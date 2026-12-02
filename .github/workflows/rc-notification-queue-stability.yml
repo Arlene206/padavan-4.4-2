@@ -511,4 +511,9 @@ jobs:
               "trunk/user/rc/src/tests/conntrack_flush_policy.c",
           )
           filters = workflow.split("jobs:", 1)[0]
-          push_filters, pr_filters = filters.split("
+          push_filters, pr_filters = filters.split("  pull_request:", 1)
+          for path in paths:
+              assert push_filters.count(path) == 1, path
+              assert pr_filters.count(path) == 1, path
+          print("PID 1 notification queue and service restart status contract: PASS")
+          PY
