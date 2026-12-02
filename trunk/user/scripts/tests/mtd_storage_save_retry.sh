@@ -58,6 +58,38 @@ run_mtd()
 		sh "$sandbox/mtd_storage.sh" "$1"
 	fi
 }
+# A dangling symlink and a directory are both present lock markers.
+# The legacy -f test missed both and could flash storage during a save barrier.
+ln -s "$sandbox/private/missing-lock-target" "$sandbox/private/.storage_locked"
+if run_mtd save; then
+	echo "dangling storage save-lock symlink was ignored" >&2
+	exit 1
+fi
+[ -L "$sandbox/private/.storage_locked" ] || {
+	echo "save-lock symlink was unexpectedly changed" >&2
+	exit 1
+}
+[ ! -s "$MTD_WRITE_LOG" ] || {
+	echo "dangling save-lock symlink reached flash write" >&2
+	exit 1
+}
+rm -f "$sandbox/private/.storage_locked"
+
+mkdir "$sandbox/private/.storage_locked"
+if run_mtd save; then
+	echo "directory storage save-lock marker was ignored" >&2
+	exit 1
+fi
+[ -d "$sandbox/private/.storage_locked" ] || {
+	echo "save-lock directory was unexpectedly changed" >&2
+	exit 1
+}
+[ ! -s "$MTD_WRITE_LOG" ] || {
+	echo "directory save-lock marker reached flash write" >&2
+	exit 1
+}
+rmdir "$sandbox/private/.storage_locked"
+
 MTD_WRITE_FAIL=0 run_mtd save
 [ -s "$sandbox/private/storage_md5" ] || { echo "initial hash checkpoint missing" >&2; exit 1; }
 

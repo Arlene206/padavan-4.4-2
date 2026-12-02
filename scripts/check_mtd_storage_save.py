@@ -26,7 +26,11 @@ assert 'MTD failure unexpectedly succeeded' in test
 assert 'MTD storage save retry regression: PASS' in test
 
 cli = source.split('save)', 1)[1].split(';;', 1)[0]
+assert 'if [ -e "$slk" ] || [ -L "$slk" ]; then' in cli
+assert cli.index('if [ -e "$slk" ] || [ -L "$slk" ]; then') < cli.index('func_get_mtd')
 assert cli.index('func_tarb') < cli.index('func_save')
+assert "dangling storage save-lock symlink was ignored" in test
+assert "directory storage save-lock marker was ignored" in test
 
 backup_match = re.search(r"(?ms)^func_backup\(\)\n\{(.*?)^\}\s*$", source)
 if backup_match is None:

@@ -1761,7 +1761,11 @@ load)
 	func_load
 	;;
 save)
-	[ -f "$slk" ] && exit 1
+	# Any lock-marker object must block persistence. -f alone follows symlinks
+	# and misses dangling links/directories, potentially bypassing the save barrier.
+	if [ -e "$slk" ] || [ -L "$slk" ]; then
+		exit 1
+	fi
 	func_get_mtd
 	func_mdir || exit 1
 	func_tarb
