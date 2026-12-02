@@ -178,15 +178,95 @@ test_invalid_arguments_fail_closed(void)
 	return 0;
 }
 
+static unsigned int injected_read_interruptions;
+static int injected_read_saw_exec_eof;
+static pid_t injected_stop_pid;
+static int injected_stop_signal;
+
+static ssize_t
+read_exec_eof_then_interrupt(int fd, void *buffer, size_t length)
+{
+	ssize_t count;
+
+	if (!injected_read_saw_exec_eof) {
+		do {
+			count = read(fd, buffer, length);
+		} while (count < 0 && errno == EINTR);
+		if (count != 0)
+			return count;
+		injected_read_saw_exec_eof = 1;
+	}
+
+	++injected_read_interruptions;
+	errno = EINTR;
+	return -1;
+}
+
+static int
+record_and_kill_child(pid_t child, int signal_number)
+{
+	injected_stop_pid = child;
+	injected_stop_signal = signal_number;
+	return kill(child, signal_number);
+}
+
+static int
+wait_for_child_signal(pid_t child, int expected_signal)
+{
+	int status;
+	pid_t result;
+
+	do {
+		result = waitpid(child, &status, 0);
+	} while (result < 0 && errno == EINTR);
+	assert(result == child);
+	assert(WIFSIGNALED(status));
+	assert(WTERMSIG(status) == expected_signal);
+	return 0;
+}
+
+static int
+test_interrupted_exec_handshake_kills_launched_worker(void)
+{
+	char *argv[] = { "/bin/sleep", "30", NULL };
+	pid_t child = (pid_t)-1;
+	int status;
+	sigset_t before_mask, after_mask;
+
+	assert(sigprocmask(SIG_SETMASK, NULL, &before_mask) == 0);
+	injected_read_interruptions = 0;
+	injected_read_saw_exec_eof = 0;
+	injected_stop_pid = (pid_t)-1;
+	injected_stop_signal = 0;
+
+	errno = 0;
+	status = rc_detached_exec_start_with_ops(
+		argv, &child, read_exec_eof_then_interrupt, record_and_kill_child);
+	assert(status == EINTR);
+	assert(errno == EINTR);
+	assert(child > 0);
+	/* The fake reader waited for CLOEXEC EOF, proving exec had already won. */
+	assert(injected_read_saw_exec_eof == 1);
+	assert(injected_read_interruptions ==
+	       RC_DETACHED_EXEC_MAX_EINTR_RETRIES + 1U);
+	assert(injected_stop_pid == child);
+	assert(injected_stop_signal == SIGKILL);
+	assert(sigprocmask(SIG_SETMASK, NULL, &after_mask) == 0);
+	assert(sigismember(&after_mask, SIGCHLD) ==
+	       sigismember(&before_mask, SIGCHLD));
+	return wait_for_child_signal(child, SIGKILL);
+}
+
 int
 main(void)
 {
 	assert(test_exec_success_returns_while_worker_is_running() == 0);
+	assert(test_interrupted_exec_handshake_kills_launched_worker() == 0);
 	assert(test_missing_executable_reports_enoent() == 0);
 	assert(test_non_executable_file_reports_eacces() == 0);
 	assert(test_missing_script_interpreter_reports_enoent() == 0);
 	assert(test_executable_script_without_shebang_uses_shell_fallback() == 0);
 	assert(test_invalid_arguments_fail_closed() == 0);
-	puts("Detached worker exec-status handshake: PASS");
+	puts("Detached worker exec-status handshake and failure rollback: PASS");
 	return 0;
 }

@@ -10,6 +10,9 @@
 
 #define RC_DETACHED_EXEC_MAX_EINTR_RETRIES 16U
 
+typedef ssize_t (*rc_detached_exec_read_fn)(int, void *, size_t);
+typedef int (*rc_detached_exec_kill_fn)(pid_t, int);
+
 /* Report a child-side exec error without waiting for the worker itself. */
 static int
 rc_detached_exec_write_error(int fd, int child_error)
@@ -43,7 +46,8 @@ rc_detached_exec_write_error(int fd, int child_error)
 
 /* EOF on the close-on-exec pipe means exec succeeded; a frame means failure. */
 static int
-rc_detached_exec_read_error(int fd, int *child_error, size_t *received)
+rc_detached_exec_read_error(int fd, int *child_error, size_t *received,
+			   rc_detached_exec_read_fn read_child)
 {
 	char *buffer;
 	size_t completed = 0;
@@ -51,7 +55,7 @@ rc_detached_exec_read_error(int fd, int *child_error, size_t *received)
 	ssize_t count;
 	int status;
 
-	if (!child_error || !received) {
+	if (!child_error || !received || !read_child) {
 		errno = EINVAL;
 		return EINVAL;
 	}
@@ -60,7 +64,8 @@ rc_detached_exec_read_error(int fd, int *child_error, size_t *received)
 
 	while (completed < sizeof(*child_error)) {
 		errno = 0;
-		count = read(fd, buffer + completed, sizeof(*child_error) - completed);
+		count = read_child(fd, buffer + completed,
+				   sizeof(*child_error) - completed);
 		if (count < 0) {
 			status = errno > 0 ? errno : EIO;
 			if (status == EINTR &&
@@ -85,27 +90,86 @@ rc_detached_exec_read_error(int fd, int *child_error, size_t *received)
 	return 0;
 }
 
+static int
+rc_detached_exec_block_sigchld(sigset_t *blocked_mask, sigset_t *original_mask)
+{
+	if (!blocked_mask || !original_mask)
+		return EINVAL;
+
+	errno = 0;
+	if (sigemptyset(blocked_mask) < 0)
+		return errno > 0 ? errno : EIO;
+	errno = 0;
+	if (sigaddset(blocked_mask, SIGCHLD) < 0)
+		return errno > 0 ? errno : EIO;
+	errno = 0;
+	if (sigprocmask(SIG_BLOCK, blocked_mask, original_mask) < 0)
+		return errno > 0 ? errno : EIO;
+	return 0;
+}
+
+static int
+rc_detached_exec_restore_mask(const sigset_t *original_mask)
+{
+	if (!original_mask)
+		return EINVAL;
+
+	errno = 0;
+	if (sigprocmask(SIG_SETMASK, original_mask, NULL) < 0)
+		return errno > 0 ? errno : EIO;
+	return 0;
+}
+
 /*
- * Start an absolute-path executable asynchronously, but synchronously verify
- * that execv() succeeded. The worker's later exit status is intentionally not
- * observed here; PID 1's normal SIGCHLD reaper remains responsible for it.
+ * Stop a child whose exec handshake cannot be trusted. SIGCHLD remains
+ * blocked until this completes, so the reaper cannot collect the child and
+ * permit its PID to be reused before the targeted signal is sent.
  */
 static int
-rc_detached_exec_start(char *const argv[], pid_t *child_pid)
+rc_detached_exec_stop_unverified_child(pid_t child,
+				       rc_detached_exec_kill_fn signal_child)
+{
+	int status;
+
+	if (child <= 0 || !signal_child)
+		return EINVAL;
+
+	errno = 0;
+	if (signal_child(child, SIGKILL) == 0)
+		return 0;
+	status = errno > 0 ? errno : EIO;
+	return status == ESRCH ? 0 : status;
+}
+
+/*
+ * Start an absolute-path executable asynchronously, but synchronously verify
+ * that execvp() succeeded. The worker's later exit status is intentionally not
+ * observed here; PID 1's normal SIGCHLD reaper remains responsible for it.
+ *
+ * The read and signal operations are injectable so parent-side handshake
+ * failures can prove that an already-executed worker is rolled back.
+ */
+static int
+rc_detached_exec_start_with_ops(char *const argv[], pid_t *child_pid,
+				rc_detached_exec_read_fn read_child,
+				rc_detached_exec_kill_fn signal_child)
 {
 	int exec_pipe[2];
 	int descriptor_flags;
 	int child_error = 0;
 	int read_status;
+	int cleanup_status = 0;
+	int mask_status;
 	int signal_number;
 	int fd;
+	sigset_t blocked_mask, original_mask;
 	pid_t child;
 	sigset_t empty_mask;
 	size_t received = 0;
 
 	if (child_pid)
 		*child_pid = (pid_t)-1;
-	if (!argv || !argv[0] || !argv[0][0]) {
+	if (!argv || !argv[0] || !argv[0][0] || !read_child || !signal_child) {
 		errno = EINVAL;
 		return EINVAL;
 	}
@@ -126,11 +190,28 @@ rc_detached_exec_start(char *const argv[], pid_t *child_pid)
 		return saved_errno;
 	}
 
+	mask_status = rc_detached_exec_block_sigchld(
+		&blocked_mask, &original_mask);
+	if (mask_status != 0) {
+		close(exec_pipe[0]);
+		close(exec_pipe[1]);
+		errno = mask_status;
+		return mask_status;
+	}
+
 	child = fork();
 	if (child < 0) {
 		int saved_errno = errno > 0 ? errno : EIO;
+
 		close(exec_pipe[0]);
 		close(exec_pipe[1]);
+		mask_status = rc_detached_exec_restore_mask(&original_mask);
+		if (mask_status != 0) {
+			/* Best effort: do not strand PID 1's child-reaper signal. */
+			(void)sigprocmask(SIG_UNBLOCK, &blocked_mask, NULL);
+			errno = mask_status;
+			return mask_status;
+		}
 		errno = saved_errno;
 		return saved_errno;
 	}
@@ -166,9 +247,29 @@ rc_detached_exec_start(char *const argv[], pid_t *child_pid)
 
 	close(exec_pipe[1]);
 	read_status = rc_detached_exec_read_error(exec_pipe[0], &child_error,
-						  &received);
+						  &received, read_child);
 	close(exec_pipe[0]);
+	if (read_status != 0)
+		cleanup_status = rc_detached_exec_stop_unverified_child(
+			child, signal_child);
+
+	mask_status = rc_detached_exec_restore_mask(&original_mask);
+	if (mask_status != 0) {
+		/*
+		 * If the mask cannot be restored, do not leave a launched worker
+		 * behind while PID 1's child reaper remains blocked.
+		 */
+		if (read_status == 0)
+			(void)rc_detached_exec_stop_unverified_child(child, signal_child);
+		(void)sigprocmask(SIG_UNBLOCK, &blocked_mask, NULL);
+		errno = mask_status;
+		return mask_status;
+	}
 	if (read_status != 0) {
+		if (cleanup_status != 0) {
+			errno = cleanup_status;
+			return cleanup_status;
+		}
 		errno = read_status;
 		return read_status;
 	}
@@ -182,6 +283,12 @@ rc_detached_exec_start(char *const argv[], pid_t *child_pid)
 		child_error = EIO;
 	errno = child_error;
 	return child_error;
+}
+
+static int
+rc_detached_exec_start(char *const argv[], pid_t *child_pid)
+{
+	return rc_detached_exec_start_with_ops(argv, child_pid, read, kill);
 }
 
 #endif /* PADAVAN_DETACHED_EXEC_START_H */

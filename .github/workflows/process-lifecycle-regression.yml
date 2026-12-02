@@ -166,6 +166,8 @@ on:
       - "trunk/user/rc/src/rc_nvram_legacy_migration_policy.h"
       - "trunk/user/rc/src/tests/rc_nvram_legacy_migration_policy.c"
       - "trunk/user/rc/src/rc.c"
+      - "trunk/user/rc/src/detached_exec_start.h"
+      - "trunk/user/rc/src/tests/detached_exec_start.c"
       - "trunk/user/rc/src/firmware_update_stop_policy.h"
       - "trunk/user/rc/src/tests/firmware_update_stop_policy.c"
       - "trunk/user/rc/src/wan_nvram_status_policy.h"
@@ -516,6 +518,8 @@ on:
       - "trunk/user/rc/src/rc_nvram_legacy_migration_policy.h"
       - "trunk/user/rc/src/tests/rc_nvram_legacy_migration_policy.c"
       - "trunk/user/rc/src/rc.c"
+      - "trunk/user/rc/src/detached_exec_start.h"
+      - "trunk/user/rc/src/tests/detached_exec_start.c"
       - "trunk/user/rc/src/firmware_update_stop_policy.h"
       - "trunk/user/rc/src/tests/firmware_update_stop_policy.c"
       - "trunk/user/rc/src/wan_nvram_status_policy.h"
@@ -2023,6 +2027,15 @@ jobs:
 
       - name: Verify RWFS mount and Optware readiness integration
         run: python3 scripts/check_rwfs_mount_integration.py
+      - name: Compile and run detached worker exec-handshake and rollback regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/detached_exec_start.c \
+            -o "$RUNNER_TEMP/detached-exec-start"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/detached-exec-start"
       - name: Verify shared-library and RC integration boundaries
         run: python3 scripts/check_process_lifecycle_integration.py
 

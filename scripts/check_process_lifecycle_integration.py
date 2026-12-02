@@ -3338,3 +3338,37 @@ for prototype in (
 ):
     assert prototype in rc_header
 print("RC single-daemon stop wrappers preserve lifecycle errors: PASS")
+
+
+# A failed parent-side exec-status read must not leave the detached worker
+# running after the startup caller receives an error. SIGCHLD is held until the
+# exact child is stopped so PID 1 cannot reap it and permit PID reuse mid-cleanup.
+detached_exec = Path("trunk/user/rc/src/detached_exec_start.h").read_text()
+detached_exec_test = Path("trunk/user/rc/src/tests/detached_exec_start.c").read_text()
+detached_process_workflow = Path(".github/workflows/process-lifecycle-regression.yml").read_text()
+detached_xy_workflow = Path(".github/workflows/xy-c1-firmware-validation.yml").read_text()
+detached_read_failure = detached_exec.split(
+    "if (read_status != 0)", 1
+)[1].split("mask_status = rc_detached_exec_restore_mask", 1)[0]
+assert "rc_detached_exec_stop_unverified_child(" in detached_read_failure
+assert "child, signal_child);" in detached_read_failure
+assert "signal_child(child, SIGKILL)" in detached_exec
+assert "sigprocmask(SIG_BLOCK, blocked_mask, original_mask)" in detached_exec
+assert "sigprocmask(SIG_SETMASK, original_mask, NULL)" in detached_exec
+assert "return rc_detached_exec_start_with_ops(argv, child_pid, read, kill);" in detached_exec
+assert "test_interrupted_exec_handshake_kills_launched_worker" in detached_exec_test
+assert "injected_read_saw_exec_eof == 1" in detached_exec_test
+assert "sigismember(&after_mask, SIGCHLD)" in detached_exec_test
+assert "wait_for_child_signal(child, SIGKILL)" in detached_exec_test
+for path in (
+    "trunk/user/rc/src/detached_exec_start.h",
+    "trunk/user/rc/src/tests/detached_exec_start.c",
+):
+    assert detached_process_workflow.count('      - "{}"'.format(path)) == 2
+assert detached_process_workflow.count(
+    "Compile and run detached worker exec-handshake and rollback regression"
+) == 1
+assert detached_xy_workflow.count(
+    '      - "trunk/user/rc/src/detached_exec_start.h"'
+) == 2
+print("RC detached worker handshake failure rollback and regression integration: PASS")
