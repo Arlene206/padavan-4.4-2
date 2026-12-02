@@ -1,3 +1,16 @@
+## 2026-12-02 11:19:16 CST (UTC+8) — Propagate MTD image read failures to storage save status
+
+- Parent checkpoint: `eef8cc7d2c64c5f19bd82183272997e91ba5044a` (the preceding concurrent commit added shared fail-closed save-lock creation to restore/erase/reset).
+- Root cause: `mtd_write()` retried only EINTR/EAGAIN but, after any other image-file `read()` error, broke the inner loop and padded the incomplete block with `0xff`. The partial block could be written and the utility could return success, allowing `mtd_storage.sh::func_save()` to publish a hash for an incomplete archive.
+- Added a GNU89-compatible image-block reader policy with explicit full-block / clean-EOF / hard-error results. Hard errors preserve partial bytes without padding; short final blocks retain legacy `0xff` padding. `CMD_WRITE` now propagates failure to process exit status, suppresses reboot on failure, and checks final MTD close.
+- Regression covers partial read then EIO without padding, immediate EIO, EINTR/EAGAIN retry followed by a short clean EOF, and empty EOF. Isolated local `cc -std=gnu89 -Wall -Wextra -Werror` run: **MTD image read failure propagation regression: PASS**.
+- Added the test to the MTD workflow and registered `mtd.c` plus its policy header in XY-C1 production-input paths; the firmware path-detector test now protects that registration.
+- Parent `eef8cc7` exact-head CI: MTD shell #46801256904, Process #46801256887, USB storage #46801256857, GPIO #46801256943 and HTTPD security #46801256858 PASS. XY-C1 #46801256849 host checks passed, but Build XY-C1 was still IN_PROGRESS at this checkpoint; TRX/artifact pending.
+- The writer-read source/test/checker/workflow/doc tree is an atomic commit rebased on `eef8cc7`; verify its new exact-SHA MTD and XY-C1 runs. No MIPS/uClibc target build or router L4 result is claimed.
+- Next: audit remaining unchecked MTD seek/ioctl/erase/write and multi-partition rollover errors, starting with `lseek` and `MEMUNLOCK`.
+
+---
+
 ## 2026-12-02 — Require full-sync durability at the UDB commit boundary
 
 - `8500272920b6fed7fc27cd856a2313f22e1123a2` closes a crash-consistency gap: UDB's two-file commit marker now requires journaling and full-sync durability on both index and record streams. The guard is checked before marker or data/log opens, and rejects a stream whose public `JFile.fullSync` mode is disabled.

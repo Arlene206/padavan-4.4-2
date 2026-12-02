@@ -9,6 +9,9 @@ on:
       - "trunk/user/scripts/tests/mtd_storage_save_retry.sh"
       - "trunk/user/scripts/tests/mtd_storage_load_transaction.sh"
       - "trunk/user/scripts/tests/mtd_storage_backup_failure.sh"
+      - "trunk/user/mtd_write/src/mtd.c"
+      - "trunk/user/mtd_write/src/mtd_image_read.h"
+      - "trunk/user/mtd_write/tests/mtd_image_read.c"
   pull_request:
     paths:
       - ".github/workflows/mtd-storage-save-retry.yml"
@@ -17,6 +20,9 @@ on:
       - "trunk/user/scripts/tests/mtd_storage_save_retry.sh"
       - "trunk/user/scripts/tests/mtd_storage_load_transaction.sh"
       - "trunk/user/scripts/tests/mtd_storage_backup_failure.sh"
+      - "trunk/user/mtd_write/src/mtd.c"
+      - "trunk/user/mtd_write/src/mtd_image_read.h"
+      - "trunk/user/mtd_write/tests/mtd_image_read.c"
 
 permissions:
   contents: read
@@ -34,5 +40,11 @@ jobs:
         run: sh trunk/user/scripts/tests/mtd_storage_load_transaction.sh
       - name: Run MTD storage backup failure/integrity/cleanup regression
         run: sh trunk/user/scripts/tests/mtd_storage_backup_failure.sh
+      - name: Run MTD writer image read-error regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            trunk/user/mtd_write/tests/mtd_image_read.c \
+            -o "$RUNNER_TEMP/mtd-image-read-test"
+          "$RUNNER_TEMP/mtd-image-read-test"
       - name: Verify MTD storage load/save and backup safety contracts
         run: python3 scripts/check_mtd_storage_save.py

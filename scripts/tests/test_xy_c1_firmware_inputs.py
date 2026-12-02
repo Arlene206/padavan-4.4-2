@@ -237,6 +237,16 @@ class FirmwareInputPathTests(unittest.TestCase):
                 self.assertIn('      - "' + path + '"', workflow)
                 self.assertFalse(is_non_firmware_input(path))
 
+    def test_mtd_writer_source_triggers_xy_c1_firmware_build(self):
+        workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        for path in (
+            "trunk/user/mtd_write/src/mtd.c",
+            "trunk/user/mtd_write/src/mtd_image_read.h",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(workflow.count(f'      - "{path}"'), 1)
+                self.assertFalse(is_non_firmware_input(path))
+
     def test_spindown_script_triggers_xy_c1_firmware_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
         path = "trunk/user/scripts/files/sbin/spindown.sh"

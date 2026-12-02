@@ -46,6 +46,7 @@
 #include <mtd/mtd-user.h>
 //#include "fis.h"
 #include "mtd.h"
+#include "mtd_image_read.h"
 
 //#include <libubox/md5.h>
 
@@ -468,8 +469,9 @@ mtd_write(int imagefd, const char *mtd, char *fis_layout, size_t part_offset)
 {
 	char *next = NULL;
 	char *str = NULL;
-	int fd, result;
-	ssize_t r, w, e;
+	int fd, result, read_status;
+	ssize_t w, e;
+	size_t image_block_length;
 	ssize_t skip = 0;
 	uint32_t offset = 0;
 	int jffs2_replaced = 0;
@@ -535,7 +537,6 @@ next:
 		mtd = str;
 	}
 
-	r = 0;
 
 resume:
 	next = strchr(mtd, ':');
@@ -559,32 +560,19 @@ resume:
 	w = e = 0;
 	
 	for (;;) {
-		/* buffer may contain data already (from trx check or last mtd partition write attempt) */
-		while (buflen < erasesize) {
-			r = read(imagefd, buf + buflen, erasesize - buflen);
-			if (r < 0) {
-				if ((errno == EINTR) || (errno == EAGAIN))
-					continue;
-				else {
-					perror("read");
-					break;
-				}
-			}
-
-			if (r == 0)
-				break;
-
-			buflen += r;
+		/* Preserve bytes already consumed by image_check() or a prior partition. */
+		image_block_length = (size_t)buflen;
+		read_status = mtd_image_read_block(read, imagefd, buf,
+						   (size_t)erasesize,
+						   &image_block_length);
+		if (read_status < 0) {
+			perror("read");
+			close(fd);
+			return -1;
 		}
-
-		if (buflen == 0)
+		buflen = (int)image_block_length;
+		if (read_status == 0)
 			break;
-
-		if (buflen < erasesize) {
-			/* Pad block to eraseblock size */
-			memset(&buf[buflen], 0xff, erasesize - buflen);
-			buflen = erasesize;
-		}
 
 		if (skip > 0) {
 			skip -= buflen;
@@ -712,7 +700,10 @@ resume:
 	}
 #endif
 
-	close(fd);
+	if (close(fd) < 0) {
+		perror("close MTD device");
+		return -1;
+	}
 	return 0;
 }
 
@@ -792,7 +783,7 @@ static void do_reboot(void)
 
 int main (int argc, char **argv)
 {
-	int ch, i, boot, imagefd = 0, force, unlocked;
+	int ch, i, boot, imagefd = 0, force, unlocked, command_status = 0;
 	char *erase[MAX_ARGS], *device = NULL;
 	char *fis_layout = NULL;
 	size_t offset = 0, data_size = 0, part_offset = 0, dump_len = 0;
@@ -996,7 +987,8 @@ int main (int argc, char **argv)
 		case CMD_WRITE:
 			if (!unlocked)
 				mtd_unlock(device);
-			mtd_write(imagefd, device, fis_layout, part_offset);
+			if (mtd_write(imagefd, device, fis_layout, part_offset) < 0)
+				command_status = 1;
 			break;
 		case CMD_JFFS2WRITE:
 			if (!unlocked)
@@ -1025,8 +1017,8 @@ int main (int argc, char **argv)
 
 	sync();
 
-	if (boot)
+	if (boot && command_status == 0)
 		do_reboot();
 
-	return 0;
+	return command_status;
 }

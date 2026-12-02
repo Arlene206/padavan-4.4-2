@@ -48,6 +48,8 @@ on:
       - "trunk/user/aliddns/aliddns-ipv4.sh"
       - "trunk/user/aliddns/ddns_script.sh"
       - "trunk/user/aliddns/src/**"
+      - "trunk/user/mtd_write/src/mtd.c"
+      - "trunk/user/mtd_write/src/mtd_image_read.h"
       - "trunk/user/shared/src/pids.c"
       - "trunk/user/shared/src/bin_sem_asus.c"
       - "trunk/user/shared/scripts/process_lifecycle.sh"

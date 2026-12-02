@@ -2,34 +2,31 @@
 
 ## Current repository state
 
-- Main source/test head: `cf9ab7ba186b8252c3c28b69a8ace3b18b8bba69` (parent `48f6a207a641296f9e8084838f36542476262a63`). Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; read-only).
-- Closed UDB durability slice:
-  - `8500272920b6fed7fc27cd856a2313f22e1123a2`: the two-file commit-marker protocol now requires both index and record streams to have journaling **and** `fullSync` enabled before opening transaction streams. This prevents a mutable `JFile.fullSync=0` from reducing WAL/data persistence to `fflush` without `fsync`.
-  - `48f6a207a641296f9e8084838f36542476262a63`: concurrent follow-up repaired the generic regression checker after its exact-`8500272` run failed on a source-contract mismatch. Exact generic workflow #46796922844 on `48f6a20` passed.
-  - `cf9ab7ba186b8252c3c28b69a8ace3b18b8bba69`: regression test changes `fullSync` after a transaction begins for index and records in turn; commit must fail closed, then reopening must retain the last durable value and exclude the rejected write.
-- Exact-head CI for `cf9ab7b`:
-  - SkipDBv2 Schedule Restore / host build / CTest #46797312826: **PASS**, CTest **59/59**; `udb_transaction_lifecycle_test` passed (test #6, 0.14 sec).
-  - Generic SkipDBv2 regression #46797312831: **PASS**.
-  - Process inventory #46797312825: **PASS**.
-  - NVRAM transaction-boundary audit #46797312839: **PASS**.
-  - XY-C1 validation #46797312872: workflow **SUCCESS** for host/integration checks, but Build XY-C1, TRX verification and artifact upload were **SKIPPED** after the production-input detector found no firmware production changes. This SHA produced no new firmware artifact; do not claim a new L3 firmware build.
-- Earlier generic run #46796752362 on `8500272` failed in the checker contract step; the concurrent checker correction at `48f6a20` is exact-head green (#46796922844). Do not report the initial failure as a CTest failure.
-- Host CTest proves host-level validation only. No physical-router L4 result is claimed.
+- Main parent for this active slice: `eef8cc7d2c64c5f19bd82183272997e91ba5044a`. Fetch the live `main` ref before any later write; this commit rebases the writer-read fix onto that parent without replacing its changes.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only. Never update or merge it.
+- The latest parent also added `func_create_storage_save_lock()` in `mtd_storage.sh`, rejecting symlink and non-regular save-lock markers across restore, erase, reset and CLI reset; regressions cover dangling-marker targets. Do not redo that slice.
+- Existing MTD storage shell protections include bounded 8 MiB decompression, full-partition all-`0xff` comparison before clearing the post-erase save barrier, private staged extraction and a required regular non-symlink `start_script.sh`.
+- This slice closes a separate writer gap in `trunk/user/mtd_write/src/mtd.c`: non-retryable image-file read errors after a partial erase block previously fell through to `0xff` padding, could write the partial archive and return success. A shared reader policy distinguishes full block, clean EOF and hard I/O failure; the failed partial block is never padded/written. `CMD_WRITE` propagates failure to process exit status, suppresses reboot on failure and checks final MTD close.
+- `trunk/user/rc/src/rc.c::write_storage_to_mtd()` wraps `doSystem("/sbin/mtd_storage.sh %s", "save")`. Its callers cover firmware-update pre-flash persistence (failure aborts flashing), startup crontab persistence (failure is aggregated while crond activation continues) and gated shutdown persistence. `func_save()` only publishes the new hash after `mtd_write` succeeds.
+- PR #1 remains closed/unmerged; do not port it. CA trust-store bootstrap hardening and the OpenSSL 3 EVP_MAC HMAC helper are already present in evolved form on current `main`, with host tests/source contracts.
 
-## Verified adjacent audit notes
+## Exact parent-SHA verification
 
-- `net_lan.c::start_lan()`'s initial AP hostname publication error is deliberately retried: DNSMasq preparation calls `update_hosts_ap()` and refuses launch if the republish fails. It is not a silent success gap; do not add duplicate status plumbing there without a new finding.
-- `shutdown_router()` calls status-bearing `stop_wan()`; `stop_wan_locked()`'s WAN daemon inventory includes `xupnpd`, `udpxy` and `msd_lite`. The legacy void wrappers in `net.c` should not be changed blindly without tracing non-WAN call sites.
+- Parent `eef8cc7d2c64c5f19bd82183272997e91ba5044a`: MTD shell save/load/backup #46801256904 **PASS**; Process inventory #46801256887 **PASS**; USB storage hotplug #46801256857 **PASS**; GPIO #46801256943 **PASS**; HTTPD auth/security #46801256858 **PASS**.
+- Parent XY-C1 #46801256849 had completed all host checks and production-input detection; the actual XY-C1 build was **IN_PROGRESS** at this checkpoint, with TRX and artifact steps pending. Poll its final result separately; it is not a build of this writer-read commit.
+- Prior parent `32ee019`: USB storage hotplug #46800172355 PASS; XY-C1 #46800172199 succeeded only as host validation, with Build/TRX/artifact stages SKIPPED. No L3 claim from that run.
+- The isolated local GNU89 host regression passed for partial read + EIO (and no padding), immediate EIO, EINTR/EAGAIN retry plus short clean EOF, and empty EOF. Exact-head MTD/XY-C1 Actions for this commit still need verification. No local MIPS/uClibc build or physical-router L4 claim.
 
 ## Next session first task
 
-- Continue the roadmap's P2 storage/config writer hardening. Locate the actual definition and full caller chain of `write_storage_to_mtd()` (the shutdown persistence call is in `rc.c`), then inspect its staging, link/path validation, write/close/fsync/rename and parent-directory durability behavior. Pick one concrete failure/race, add a focused regression, run its targeted workflow, and make one atomic commit. Do not assume `services_stor.c` owns this function; the symbol was not found there.
-- Keep `REFACTOR_ROADMAP.md` unchanged unless necessary; it is already close to the workflow's file-size guard.
+- Continue auditing remaining `mtd_write()` I/O failure propagation: unchecked `lseek`, `MEMUNLOCK`/ioctl, MTD write/erase return values and multi-partition rollover. Start with one concrete false-success path, add fault-injection coverage and verify exact-SHA Actions. Do not repeat the completed storage-save caller chain, read-error fix or save-lock symlink audit.
+- If these writer paths are sound, continue the roadmap's P2 privileged storage/configuration writers.
 
-# Cross-session execution mandate
+## Cross-session execution mandate
 
 - Keep each source change to one logical slice and one atomic main commit. Build the complete Git tree first, create one commit, then update main once with a non-forced compare-and-swap against the exact expected SHA.
 - Before context exhaustion, finish the active safe slice, record its parent commit SHA, tests, exact-SHA Actions state and next first task in this handoff. Do not ask the user what to do next, and do not repeat completed audits.
+
 ## Closed slice — Require full-sync durability for UDB's two-file transaction marker
 
 - Production commit `8500272920b6fed7fc27cd856a2313f22e1123a2` replaces the journaling-only UDB gate with `UDB_transactionPersistenceEnabled_()`, requiring both index and records streams to be openable, journaled and `fullSync`-enabled. The early guard runs before commit-marker or data/log stream opens.

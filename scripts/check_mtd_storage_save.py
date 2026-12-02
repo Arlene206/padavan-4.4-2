@@ -8,6 +8,9 @@ source = (ROOT / "trunk/user/scripts/files/sbin/mtd_storage.sh").read_text()
 test = (ROOT / "trunk/user/scripts/tests/mtd_storage_save_retry.sh").read_text()
 load_test = (ROOT / "trunk/user/scripts/tests/mtd_storage_load_transaction.sh").read_text()
 backup_test = (ROOT / "trunk/user/scripts/tests/mtd_storage_backup_failure.sh").read_text()
+mtd_writer = (ROOT / "trunk/user/mtd_write/src/mtd.c").read_text()
+mtd_read_header = (ROOT / "trunk/user/mtd_write/src/mtd_image_read.h").read_text()
+mtd_read_test = (ROOT / "trunk/user/mtd_write/tests/mtd_image_read.c").read_text()
 
 match = re.search(r"(?ms)^func_save\(\)\n\{(.*?)^\}\s*$", source)
 if match is None:
@@ -69,4 +72,28 @@ assert "backup cleanup failure unexpectedly reported success" in backup_test
 assert "backup retry after cleanup failure did not recover" in backup_test
 assert "MTD storage backup cleanup failure and retry regression: PASS" in backup_test
 
-print("MTD storage save/backup status propagation contract: PASS")
+writer_body_start = mtd_writer.index("mtd_write(int imagefd")
+writer_start = mtd_writer.rfind("static int", 0, writer_body_start)
+writer_end = mtd_writer.index("static void usage", writer_body_start)
+writer = mtd_writer[writer_start:writer_end]
+assert '#include "mtd_image_read.h"' in mtd_writer
+assert "mtd_image_read_block(read, imagefd, buf" in writer
+assert "if (read_status < 0)" in writer and "return -1;" in writer
+assert "if (close(fd) < 0)" in writer
+assert "if (mtd_write(imagefd, device, fis_layout, part_offset) < 0)" in mtd_writer
+assert "command_status = 1;" in mtd_writer
+assert "if (boot && command_status == 0)" in mtd_writer
+assert "return command_status;" in mtd_writer
+assert "errno == EINTR || errno == EAGAIN" in mtd_read_header
+assert "memset(buffer + *buffer_length, 0xff" in mtd_read_header
+assert "return -1;" in mtd_read_header
+for token in (
+    "read_partial_then_eio",
+    "read_eio",
+    "read_interrupted_then_short_eof",
+    "read_empty_eof",
+    "MTD image read failure propagation regression: PASS",
+):
+    assert token in mtd_read_test, "MTD writer regression misses " + token
+
+print("MTD storage save/backup and writer read-error propagation contract: PASS")
