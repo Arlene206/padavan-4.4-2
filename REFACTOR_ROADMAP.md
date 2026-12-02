@@ -1,3 +1,11 @@
+## 2026-12-02 — Validate the public in-memory UDB free-list cache
+
+- Public `UDBRecords_firstEmptyRecord()` now validates the exposed cached `firstEmptyPos` against the physical record chain and requires a persisted EMPTY row before returning it; a payload-interior fake header is rejected.
+- Compaction validates the cache once per bounded time slice and uses a private known-position helper inside the inner loop, preserving its fast iterative path.
+- Regression forges the in-memory cache to a valid-looking EMPTY header embedded in a live payload and checks rejection/cache reset/payload integrity. Exact-head Actions for this slice are pending; L3/L4 are not claimed.
+
+---
+
 ## 2026-12-02 — Validate public UDB record headers at physical boundaries
 
 - Public `UDBRecord_readHeader()` now verifies the requested offset against the complete physical record chain before exposing an on-disk header; header-shaped payload bytes are rejected.

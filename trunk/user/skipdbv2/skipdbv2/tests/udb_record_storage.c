@@ -733,6 +733,14 @@ static int test_first_empty_pointer_rejects_payload_header(void)
         goto restore;
     }
 
+    /* The exposed in-memory cache must be validated independently of disk metadata. */
+    db->records->firstEmptyPos = fake_pos;
+    if (UDBRecords_firstEmptyRecord(db->records) != NULL ||
+        db->records->firstEmptyPos != 0 || !UDB_isOpen(db)) {
+        fprintf(stderr, "UDB in-memory free-list cache trusted a payload-interior header\n");
+        goto restore;
+    }
+
     restored = UDB_at_(db, pid);
     if (!UDB_isOpen(db) || restored.data == NULL ||
         restored.size != sizeof(payload) ||

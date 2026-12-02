@@ -1,3 +1,15 @@
+## 2026-12-02 — Validate the public in-memory UDB free-list cache
+
+- Parent main SHA: `9cfff547b6365813bd95f00c8e69c0f9b84c8246`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Public `UDBRecords_firstEmptyRecord()` previously trusted the exposed in-memory `firstEmptyPos` and parsed it using the raw known-position reader. A caller could point the cache into a live record payload containing a valid-looking EMPTY header, causing it to be returned as free space.
+- The public accessor now validates the cache with `UDBRecord_headerAtBoundary_()`, requires the persisted tag to be EMPTY, and falls back to the validated sequential scan when stale. A private known-position helper is reserved for compaction after the public cache validation.
+- Compaction performs this full-chain cache check once at the beginning of each bounded time slice; inner iterations use the private helper, so it does not add a full-file scan per moved row.
+- Added a regression that directly forges the in-memory `firstEmptyPos` to an EMPTY header embedded in a live payload, then verifies rejection, cache clearing, database openness, and intact payload. The source checker enforces both public validation and the compaction fast-path split.
+- Predecessor exact-head SkipDBv2 #46828744262 on `9cfff547` passed the full workflow (all 59 CTest cases); Process inventory #46828744401 passed. NVRAM #46828744377 and XY-C1 #46828744276 were still in progress at last observation. No L3 claim without same-SHA Build/TRX/artifact PASS; L4 remains NOT VERIFIED.
+- Current free-list slice requires a new exact-head SkipDBv2 build/CTest before it can be called complete.
+
+---
+
 ## 2026-12-02 — Validate public UDB record headers at physical boundaries
 
 - Main parent for this slice: `7ef2bfa2fb57dceb524f1bfcf37c4a7ced68ab8c`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.

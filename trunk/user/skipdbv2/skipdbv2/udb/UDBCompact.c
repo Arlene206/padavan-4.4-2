@@ -63,7 +63,7 @@ static int UDB_compactStepOnce_(UDB *self)
 		NULL == self->records || NULL == self->index)
 		return 0;
 
-	firstEmptyRecord = UDBRecords_firstEmptyRecord(self->records);
+	firstEmptyRecord = UDBRecords_firstEmptyRecordAtKnownPosition_(self->records);
 	/* A corrupt header makes UDBRecords close its streams so that a failed
 	 * scan cannot be mistaken for an empty free list or a truncation target. */
 	if (!UDB_compactionStreamsAreOpen_(self)) {
@@ -187,6 +187,17 @@ int UDB_compactStepFor_(UDB *self, double maxSeconds)
 	int count = 0;
 	int has_time_budget = maxSeconds > 0.0 &&
 		clock_gettime(CLOCK_MONOTONIC, &started) == 0;
+
+	if (NULL == self || !self->isOpen || self->withinTransaction ||
+		NULL == self->records || NULL == self->index)
+		return 0;
+
+	/* Validate the public cache once; following loop updates are trusted. */
+	(void)UDBRecords_firstEmptyRecord(self->records);
+	if (!UDB_compactionStreamsAreOpen_(self)) {
+		UDB_close(self);
+		return 0;
+	}
 
 	for (;;) {
 		double elapsed;

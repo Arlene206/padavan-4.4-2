@@ -533,6 +533,7 @@ checks = {
         "record->file != self->file)",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordsInternal.h": [
+        "UDBRecords_firstEmptyRecordAtKnownPosition_(UDBRecords *self)",
         "UDBRecords_firstEmptyRecordPosAtKnownPosition_(UDBRecords *self,",
         "UDBRecord *UDBRecords_recordAtKnownPosition_(UDBRecords *self, PID_TYPE pos)",
         "UDBRecord *UDBRecords_recordAfterKnownPosition_(UDBRecords *self,",
@@ -547,6 +548,9 @@ checks = {
         "UDBRecord_headerAtBoundary_(self->file, pos, &header)",
         "header.tag != RECORD_TAG_EMPTY",
         "UDBRecord_headerAtBoundary_(self->file, pos, &candidate_header)",
+        "UDBRecord_headerAtBoundary_(self->file, self->firstEmptyPos",
+        "persisted_header.tag == RECORD_TAG_EMPTY",
+        "UDBRecords_firstEmptyRecordAtKnownPosition_(UDBRecords *self)",
         "candidate_header.tag != RECORD_TAG_EMPTY",
         "return UDBRecords_firstEmptyRecordPosAtKnownPosition_(self, pos);",
         "static int UDBRecords_isValidEmptyPosition_(PID_TYPE pos, size_t file_size)",
@@ -687,6 +691,8 @@ checks = {
         "static int UDB_compactionStreamsAreOpen_(UDB *self)",
         "UDB_compactionStreamsAreOpen_(self)",
         "UDBRecords_recordAfterKnownPosition_(self->records, firstEmptyRecord)",
+        "UDBRecords_firstEmptyRecordAtKnownPosition_(self->records)",
+        "(void)UDBRecords_firstEmptyRecord(self->records);
         "firstEmptyRecord came from the validated free-list cache.",
         "static int UDB_compactStepOnce_(UDB *self)",
         "int UDB_compactStepFor_(UDB *self, double maxSeconds)",
@@ -833,6 +839,7 @@ checks = {
         "corrupt record chain left record data/journal streams open",
         "test_first_empty_pointer_rejects_payload_header",
         "UDB free-list getter trusted a payload-interior header",
+        "UDB in-memory free-list cache trusted a payload-interior header",
         "UDB free-list pointer accepted a live record offset",
         "rejecting a forged free-list pointer changed the row payload",
         "UDBRecord_saveWithDatum_(record, input)",
@@ -7381,6 +7388,39 @@ if "UDBRecords_firstEmptyRecordPosAtKnownPosition_" not in records_internal:
     raise SystemExit("trusted UDB free-list setter is missing from the internal-only header")
 if "UDBRecords_firstEmptyRecordPosAtKnownPosition_" in records_header:
     raise SystemExit("trusted UDB free-list setter leaked into the public API header")
+if "UDBRecords_firstEmptyRecordAtKnownPosition_" not in records_internal:
+    raise SystemExit("trusted first-empty cache reader is missing from the internal header")
+if "UDBRecords_firstEmptyRecordAtKnownPosition_" in records_header:
+    raise SystemExit("trusted first-empty cache reader leaked into the public API header")
+public_empty_start = udb_record_freelist.find(
+    "UDBRecord *UDBRecords_firstEmptyRecord(UDBRecords *self)"
+)
+public_empty_end = udb_record_freelist.find(chr(10) + "}", public_empty_start)
+public_empty_body = (
+    udb_record_freelist[public_empty_start:public_empty_end]
+    if public_empty_start >= 0 and public_empty_end > public_empty_start else ""
+)
+if (
+    "UDBRecord_headerAtBoundary_(self->file, self->firstEmptyPos" not in public_empty_body or
+    "persisted_header.tag == RECORD_TAG_EMPTY" not in public_empty_body
+):
+    raise SystemExit("public first-empty lookup must validate its cached physical boundary")
+compact_once_start = records_compact_semantic.find("static int UDB_compactStepOnce_(UDB *self)")
+compact_once_end = records_compact_semantic.find("int UDB_compactStepFor_", compact_once_start)
+compact_once_body = (
+    records_compact_semantic[compact_once_start:compact_once_end]
+    if compact_once_start >= 0 and compact_once_end > compact_once_start else ""
+)
+compact_for_body = (
+    records_compact_semantic[compact_once_end:]
+    if compact_once_end >= 0 else ""
+)
+if (
+    "UDBRecords_firstEmptyRecordAtKnownPosition_(self->records)" not in compact_once_body or
+    "UDBRecords_firstEmptyRecord(self->records)" in compact_once_body or
+    "(void)UDBRecords_firstEmptyRecord(self->records);" not in compact_for_body
+):
+    raise SystemExit("compaction must validate its cache once, then use the trusted fast helper")
 if "UDBRecords_firstEmptyRecordPosAtKnownPosition_(self, pos)" not in records_cursor_semantic:
     raise SystemExit("record removal bypasses the trusted setter after boundary validation")
 public_after_start = records_cursor_semantic.find(

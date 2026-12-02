@@ -138,23 +138,55 @@ int UDBRecords_firstEmptyRecordPos_(UDBRecords *self, PID_TYPE pos)
 	return UDBRecords_firstEmptyRecordPosAtKnownPosition_(self, pos);
 }
 
+/*
+ * Compaction fast path for a firstEmptyPos checked at the start of its bounded
+ * time slice, or written by a trusted operation during that same slice.
+ */
+UDBRecord *UDBRecords_firstEmptyRecordAtKnownPosition_(UDBRecords *self)
+{
+	if (NULL == self || NULL == self->file || NULL == self->file->file ||
+		NULL == self->record || NULL == self->firstEmptyRecord ||
+		self->firstEmptyPos == 0)
+		return NULL;
+
+	UDBRecord_setJFile_(self->firstEmptyRecord, self->file);
+	UDBRecord_setPos_(self->firstEmptyRecord, self->firstEmptyPos);
+	if (UDBRecord_readHeaderAtKnownPosition_(self->firstEmptyRecord) &&
+		UDBRecord_isEmpty(self->firstEmptyRecord))
+		return self->firstEmptyRecord;
+
+	return NULL;
+}
+
+/*
+ * Public callers can mutate the exposed firstEmptyPos cache. Verify it against
+ * the persisted physical chain before trusting a header-shaped byte sequence.
+ */
 UDBRecord *UDBRecords_firstEmptyRecord(UDBRecords *self)
 {
 	UDBRecord *found;
-	if (NULL == self || NULL == self->file ||
+	UDBRecordHeader persisted_header;
+
+	if (NULL == self || NULL == self->file || NULL == self->file->file ||
 		NULL == self->record || NULL == self->firstEmptyRecord)
 		return NULL;
 
 	if (self->firstEmptyPos) {
-		UDBRecord_setPos_(self->firstEmptyRecord, self->firstEmptyPos);
-		if (UDBRecord_readHeaderAtKnownPosition_(self->firstEmptyRecord) &&
-			UDBRecord_isEmpty(self->firstEmptyRecord))
+		if (UDBRecord_headerAtBoundary_(self->file, self->firstEmptyPos,
+				&persisted_header) &&
+			persisted_header.tag == RECORD_TAG_EMPTY) {
+			UDBRecord_setJFile_(self->firstEmptyRecord, self->file);
+			UDBRecord_setPos_(self->firstEmptyRecord, self->firstEmptyPos);
+			self->firstEmptyRecord->header = persisted_header;
 			return self->firstEmptyRecord;
+		}
+		self->firstEmptyPos = 0;
 	}
 
-	/* Recover a stale/corrupt first-empty pointer by scanning validated records. */
+	/* Recover stale metadata by scanning only validated physical records. */
 	found = UDBRecords_findFirstEmptyRecord(self);
 	if (found) {
+		UDBRecord_setJFile_(self->firstEmptyRecord, self->file);
 		UDBRecord_setPos_(self->firstEmptyRecord, UDBRecord_pos(found));
 		self->firstEmptyRecord->header = found->header;
 		self->firstEmptyPos = UDBRecord_pos(found);
