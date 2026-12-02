@@ -4515,7 +4515,7 @@ if (
 ):
     raise SystemExit("JFile queries must reject either incomplete half of an active journal stream pair")
 stream_pair_start = jfile_journal_source.find(
-    "static int JFile_validateStreamPair_(JFile *self)"
+    "int JFile_validateStreamPair_(JFile *self)"
 )
 stream_pair_end = jfile_journal_source.find(chr(10) + "}", stream_pair_start)
 stream_pair_body = (
@@ -8481,6 +8481,38 @@ if (
     cmake_text[udb_index_cmake_start:udb_index_cmake_end]
 ):
     raise SystemExit("UDB index ftell/fseek regression is not built with its fault-injection wrappers")
+
+
+jfile_fwrite_start = jfile_source_text.find("size_t JFile_fwrite(")
+jfile_fwrite_end = jfile_source_text.find(chr(10) + "size_t JFile_fread(", jfile_fwrite_start)
+jfile_fwrite_body = (
+    jfile_source_text[jfile_fwrite_start:jfile_fwrite_end]
+    if jfile_fwrite_start >= 0 and jfile_fwrite_end > jfile_fwrite_start
+    else ""
+)
+jfile_fread_start = jfile_source_text.find("size_t JFile_fread(")
+jfile_fread_end = jfile_source_text.find(chr(10) + "int JFile_fputc(", jfile_fread_start)
+jfile_fread_body = (
+    jfile_source_text[jfile_fread_start:jfile_fread_end]
+    if jfile_fread_start >= 0 and jfile_fread_end > jfile_fread_start
+    else ""
+)
+write_pair_guard = jfile_fwrite_body.find("JFile_validateStreamPair_(self)")
+write_journal_branch = jfile_fwrite_body.find("if (self->journalingOn)")
+read_pair_guard = jfile_fread_body.find("JFile_validateStreamPair_(self)")
+read_file_guard = jfile_fread_body.find("NULL == self->file")
+if (
+    not jfile_fwrite_body or not jfile_fread_body or
+    "int JFile_validateStreamPair_(JFile *self);" not in jfile_internal_header or
+    min(write_pair_guard, write_journal_branch, read_pair_guard, read_file_guard) < 0 or
+    write_pair_guard > write_journal_branch or
+    read_pair_guard > read_file_guard or
+    "test_jfile_io_entry_points_reject_incomplete_stream_pair" not in journal_test or
+    "JFile read/write APIs accepted an incomplete journal pair" not in journal_test or
+    "JFile %s accepted an incomplete journal stream pair" not in journal_test or
+    "incomplete-pair %s changed committed data or journal state" not in journal_test
+):
+    raise SystemExit("JFile read/write APIs must reject incomplete journal stream pairs before touching either stream")
 
 jfile_fread_start = jfile_source_text.find("size_t JFile_fread(")
 jfile_fread_end = jfile_source_text.find(chr(10) + "int JFile_fputc(", jfile_fread_start)

@@ -1,3 +1,11 @@
+## 2026-12-02 — Validate JFile stream pairs before reads and writes
+
+- Found that `JFile_fwrite()` in journal mode checked only the journal FILE: if the data FILE had been closed after an I/O failure it could append a new journal record without a data stream. The inverse state also remained partial: write returned on a missing journal but left data FILE open; read could return data with its journal missing.
+- Exported the shared internal `JFile_validateStreamPair_()` and call it from both `JFile_fread()` and `JFile_fwrite()` before either stream is used. Added four regression combinations (read/write × missing data/journal), requiring failure, both streams closed with `EIO`, and durable payload/log state unchanged after reopen. The Python source contract requires both guards, the internal declaration and all four test registrations.
+- Parent `7ed3565a676467471b5296788bb1d8e779ac0d1f`. No local compiler/test available; exact-head Actions pending. Current production source includes `1446e14...`, so the earlier XY-C1 PASS on `840c1ca...` does not validate this production state.
+
+---
+
 ## 2026-12-02 — Record exact XY-C1 result and production-SHA boundary
 
 - XY-C1 run #46942055847 completed SUCCESS on exact production SHA `840c1ca448be2d52d9640c4c5084cce0fd550c64`. Build XY-C1, TRX verification and artifact upload all passed; L3 is verified on that source SHA.

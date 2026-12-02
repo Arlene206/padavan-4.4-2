@@ -379,6 +379,8 @@ size_t JFile_fwrite(JFile *self, void *buf, size_t size, size_t nobjs)
 	/* A zero-byte write must not create a journal record with no payload. */
 	if (total == 0)
 		return 0;
+	if (!JFile_validateStreamPair_(self))
+		return 0;
 	if (self->pos < 0 || total > (size_t)LONG_MAX ||
 		self->pos > LONG_MAX - (long)total)
 		return 0;
@@ -465,11 +467,14 @@ size_t JFile_fread(JFile *self, void *buf, size_t size, size_t nobjs)
 	size_t total, nobjsRead;
 	long next_pos;
 
-	if (NULL == self || NULL == self->file ||
+	if (NULL == self ||
 		(size > 0 && nobjs > (size_t)-1 / size) ||
-		(size > 0 && NULL == buf) || self->pos < 0)
+		(size > 0 && NULL == buf))
 		return 0;
 	if (size == 0 || nobjs == 0)
+		return 0;
+	if (!JFile_validateStreamPair_(self) ||
+		NULL == self->file || self->pos < 0)
 		return 0;
 	total = size * nobjs;
 	/* Match JFile_fwrite: never request bytes outside the signed seek range. */

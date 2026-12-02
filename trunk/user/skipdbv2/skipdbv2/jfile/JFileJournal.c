@@ -22,7 +22,7 @@ static int JFile_streamPairIsConsistent_(JFile *self)
 		((NULL == self->file) == (NULL == self->log));
 }
 
-static int JFile_validateStreamPair_(JFile *self)
+int JFile_validateStreamPair_(JFile *self)
 {
 	if (!JFile_streamPairIsConsistent_(self)) {
 		JFile_closeAfterPersistenceFailure_(self, EIO);

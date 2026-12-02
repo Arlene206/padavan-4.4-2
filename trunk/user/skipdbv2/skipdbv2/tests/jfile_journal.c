@@ -593,6 +593,81 @@ done:
 	return passed;
 }
 
+
+static int test_io_entry_point_rejects_incomplete_stream_pair_(
+	int missing_data, int use_read)
+{
+	JFile *file = JFile_new();
+	const char committed[] = "durable-before-incomplete-io";
+	const char rejected[] = "must-not-touch-incomplete-pair";
+	char readback[sizeof(committed)];
+	char path[128];
+	FILE *stream;
+	int path_len, passed = 0;
+	size_t io_result;
+
+	if (NULL == file)
+		return 0;
+	path_len = snprintf(path, sizeof(path), "jfile_incomplete_io_%d_%d_%ld",
+		missing_data, use_read, (long)getpid());
+	if (path_len < 0 || (size_t)path_len >= sizeof(path))
+		goto done;
+	JFile_setPath_(file, path);
+	JFile_remove(file);
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_fwrite(file, (void *)committed, sizeof(committed), 1) != 1)
+		goto done;
+	JFile_commitToFile(file);
+	if (NULL == file->file || NULL == file->log ||
+		!file_contains(file, 0, committed))
+		goto done;
+
+	file->pos = use_read ? 0 : file->maxPos;
+	stream = missing_data ? file->file : file->log;
+	if (missing_data)
+		file->file = NULL;
+	else
+		file->log = NULL;
+	if (fclose(stream) != 0)
+		goto done;
+
+	errno = 0;
+	if (use_read)
+		io_result = JFile_fread(file, readback, sizeof(committed), 1);
+	else
+		io_result = JFile_fwrite(file, (void *)rejected, sizeof(rejected), 1);
+	if (io_result != 0 || file->file != NULL || file->log != NULL ||
+		errno != EIO) {
+		fprintf(stderr, "JFile %s accepted an incomplete journal stream pair\n",
+			use_read ? "fread" : "fwrite");
+		goto done;
+	}
+
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_logSize(file) != 0 || file->maxPos != (long)sizeof(committed) ||
+		!file_contains(file, 0, committed)) {
+		fprintf(stderr, "incomplete-pair %s changed committed data or journal state\n",
+			use_read ? "read" : "write");
+		goto done;
+	}
+	passed = 1;
+
+done:
+	JFile_remove(file);
+	JFile_free(file);
+	return passed;
+}
+
+static int test_jfile_io_entry_points_reject_incomplete_stream_pair(void)
+{
+	return test_io_entry_point_rejects_incomplete_stream_pair_(0, 0) &&
+		test_io_entry_point_rejects_incomplete_stream_pair_(0, 1) &&
+		test_io_entry_point_rejects_incomplete_stream_pair_(1, 0) &&
+		test_io_entry_point_rejects_incomplete_stream_pair_(1, 1);
+}
+
 static int test_missing_journal_commit_fails_closed_(int use_file_commit)
 {
 	JFile *file = JFile_new();
@@ -1082,6 +1157,10 @@ int main(void)
 	}
 	if (!test_write_log_if_needed_fails_closed_on_ftell_error()) {
 		fprintf(stderr, "JFile log replay helper ignored a failed position query\n");
+		goto done;
+	}
+	if (!test_jfile_io_entry_points_reject_incomplete_stream_pair()) {
+		fprintf(stderr, "JFile read/write APIs accepted an incomplete journal pair\n");
 		goto done;
 	}
 	if (!test_missing_journal_commit_methods_fail_closed()) {
