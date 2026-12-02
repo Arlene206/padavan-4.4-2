@@ -40,6 +40,39 @@ mtd_io_open_with_retry(mtd_io_open_fn open_file, const char *path, int flags)
         }
     }
 }
+
+typedef int (*mtd_io_ioctl_fn)(int fd, unsigned long request, ...);
+
+/*
+ * Retry only EINTR for read-only queries and idempotent control operations.
+ * Callers must not use this for destructive ioctls whose completion may be
+ * ambiguous after interruption (for example MEMERASE).
+ */
+static inline int
+mtd_io_ioctl_with_retry(mtd_io_ioctl_fn ioctl_file, int fd,
+                        unsigned long request, void *argument)
+{
+    unsigned int interruptions = 0;
+
+    if (!ioctl_file || fd < 0 || !argument) {
+        errno = EINVAL;
+        return -1;
+    }
+    for (;;) {
+        int result;
+
+        errno = 0;
+        result = ioctl_file(fd, request, argument);
+        if (result >= 0)
+            return result;
+        if (!mtd_io_should_retry(&interruptions, 0)) {
+            if (errno == 0)
+                errno = EIO;
+            return -1;
+        }
+    }
+}
+
 /* Reset only after observable positive I/O progress. */
 static void mtd_io_retry_progress(unsigned int *interruptions)
 {

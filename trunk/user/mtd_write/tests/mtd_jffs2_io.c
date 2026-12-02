@@ -2,10 +2,12 @@
 #include <fcntl.h>
 #include <stdint.h>
 #include <sys/stat.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/types.h>
 #include "mtd_jffs2_io.h"
+#include "mtd_io_retry_policy.h"
 static int erase_calls, erase_fd, erase_offset, erase_error;
 static int write_calls, write_error_at, write_error, seek_calls, seek_error;
 static ssize_t write_results[8];
@@ -131,6 +133,44 @@ static int mock_close(int fd)
         return -1;
     }
     return 0;
+}
+
+
+static int ioctl_calls, ioctl_fd, ioctl_request;
+static int ioctl_interruptions, ioctl_error, ioctl_result, ioctl_output;
+static void
+reset_ioctl(void)
+{
+    ioctl_calls = ioctl_fd = ioctl_request = 0;
+    ioctl_interruptions = ioctl_error = ioctl_result = ioctl_output = 0;
+    errno = 0;
+}
+
+static int
+mock_ioctl(int fd, unsigned long request, ...)
+{
+    va_list arguments;
+    void *argument;
+
+    ++ioctl_calls;
+    ioctl_fd = fd;
+    ioctl_request = (int)request;
+    va_start(arguments, request);
+    argument = va_arg(arguments, void *);
+    va_end(arguments);
+
+    if (ioctl_interruptions > 0) {
+        --ioctl_interruptions;
+        errno = EINTR;
+        return -1;
+    }
+    if (ioctl_error) {
+        errno = ioctl_error;
+        return -1;
+    }
+    if (argument)
+        *(int *)argument = ioctl_output;
+    return ioctl_result;
 }
 
 int main(void)
@@ -385,6 +425,46 @@ int main(void)
     if (mtd_jffs2_close_source(mock_close, 31, ENOSPC) != -1 ||
         errno != ENOSPC || close_calls != 1)
         return fail("source close failure replaced the earlier read error");
+
+
+    reset_ioctl();
+    ioctl_interruptions = 2;
+    ioctl_result = 1;
+    ioctl_output = 0x1234;
+    {
+        int value = 0;
+        status = mtd_io_ioctl_with_retry(mock_ioctl, 12, 0x1000UL, &value);
+        if (status != 1 || value != 0x1234 || ioctl_calls != 3 ||
+            ioctl_fd != 12 || ioctl_request != 0x1000)
+            return fail("safe MTD ioctl did not retry EINTR or preserve positive result");
+    }
+
+    reset_ioctl();
+    ioctl_interruptions = (int)MTD_IO_MAX_INTERRUPTS + 1;
+    errno = 0;
+    {
+        int value = 0;
+        status = mtd_io_ioctl_with_retry(mock_ioctl, 13, 0x1001UL, &value);
+        if (status != -1 || errno != EINTR ||
+            ioctl_calls != (int)MTD_IO_MAX_INTERRUPTS + 1)
+            return fail("persistent safe MTD ioctl EINTR was not bounded");
+    }
+
+    reset_ioctl();
+    ioctl_error = EIO;
+    errno = 0;
+    {
+        int value = 0;
+        status = mtd_io_ioctl_with_retry(mock_ioctl, 14, 0x1002UL, &value);
+        if (status != -1 || errno != EIO || ioctl_calls != 1)
+            return fail("hard MTD ioctl error was retried or overwritten");
+    }
+
+    reset_ioctl();
+    errno = 0;
+    status = mtd_io_ioctl_with_retry(NULL, 15, 0x1003UL, &ioctl_output);
+    if (status != -1 || errno != EINVAL || ioctl_calls != 0)
+        return fail("missing MTD ioctl callback was accepted");
 
     puts("JFFS2 MTD output failure propagation regression: PASS");
     return 0;

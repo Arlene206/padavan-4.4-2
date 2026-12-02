@@ -158,7 +158,7 @@ int mtd_check_open(const char *mtd)
 		return -1;
 	}
 
-	if (ioctl(fd, MEMGETINFO, &mtdInfo) < 0) {
+	if (mtd_io_ioctl_with_retry(ioctl, fd, MEMGETINFO, &mtdInfo) < 0) {
 		saved_errno = errno ? errno : EIO;
 		fprintf(stderr, "Could not get MTD device info from %s\n", mtd);
 		close(fd);
@@ -189,7 +189,7 @@ int mtd_block_is_bad(int fd, int offset)
 
 	if (mtd_type_is_nand(mtdtype, MTD_NANDFLASH,
 			     MTD_MLCNANDFLASH)) {
-		r = ioctl(fd, MEMGETBADBLOCK, &o);
+		r = mtd_io_ioctl_with_retry(ioctl, fd, MEMGETBADBLOCK, &o);
 		if (r < 0)
 			return -1;
 	}
@@ -202,7 +202,7 @@ int mtd_erase_block(int fd, int offset)
 
 	mtdEraseInfo.start = offset;
 	mtdEraseInfo.length = erasesize;
-	ioctl(fd, MEMUNLOCK, &mtdEraseInfo);
+	(void)mtd_io_ioctl_with_retry(ioctl, fd, MEMUNLOCK, &mtdEraseInfo);
 	if (ioctl (fd, MEMERASE, &mtdEraseInfo) < 0)
 		return -1;
 
@@ -375,7 +375,7 @@ static int mtd_check(const char *mtd, size_t partition_offset,
 static int
 mtd_unlock_ioctl(int fd, void *lock_info)
 {
-	return ioctl(fd, MEMUNLOCK, lock_info);
+	return mtd_io_ioctl_with_retry(ioctl, fd, MEMUNLOCK, lock_info);
 }
 
 static int
@@ -462,7 +462,7 @@ mtd_erase_one_block(void *opaque, size_t offset)
 	erase_info.start = (uint32_t)offset;
 	erase_info.length = (uint32_t)erasesize;
 	/* MEMUNLOCK is best-effort on devices which do not implement it. */
-	(void)ioctl(context->fd, MEMUNLOCK, &erase_info);
+	(void)mtd_io_ioctl_with_retry(ioctl, context->fd, MEMUNLOCK, &erase_info);
 	if (ioctl(context->fd, MEMERASE, &erase_info) < 0) {
 		saved_errno = errno ? errno : EIO;
 		fprintf(stderr, "Failed to erase block on %s at 0x%zx\n",

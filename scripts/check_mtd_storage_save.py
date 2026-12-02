@@ -349,8 +349,17 @@ mtd_open_source = mtd_writer[mtd_open_start:mtd_open_end]
 assert mtd_open_source.count("mtd_io_open_with_retry(open, dev, flags)") == 2
 assert "return mtd_io_open_with_retry(open, mtd, flags);" in mtd_open_source
 assert "open(dev, flags)" not in mtd_open_source
+assert "mtd_io_ioctl_with_retry(ioctl, fd, MEMGETINFO, &mtdInfo)" in mtd_writer
+assert "mtd_io_ioctl_with_retry(ioctl, fd, MEMGETBADBLOCK, &o)" in mtd_writer
+assert "mtd_io_ioctl_with_retry(ioctl, fd, MEMUNLOCK, lock_info)" in mtd_writer
+assert "mtd_io_ioctl_with_retry(ioctl, context->fd, MEMUNLOCK, &erase_info)" in mtd_writer
+assert "ioctl(context->fd, MEMERASE, &erase_info)" in mtd_writer
 assert "mtd_io_open_with_retry" in mtd_io_retry_header
 assert "mtd_io_should_retry(&interruptions, 0)" in mtd_io_retry_header
+assert "mtd_io_ioctl_with_retry" in mtd_io_retry_header
+assert "safe MTD ioctl did not retry EINTR" in mtd_jffs2_io_test
+assert "persistent safe MTD ioctl EINTR was not bounded" in mtd_jffs2_io_test
+assert "hard MTD ioctl error was retried or overwritten" in mtd_jffs2_io_test
 assert "MTD device open did not retry EINTR with original flags" in mtd_jffs2_io_test
 assert "persistent MTD device-open EINTR was not bounded" in mtd_jffs2_io_test
 assert "non-EINTR MTD open error was retried or overwritten" in mtd_jffs2_io_test
