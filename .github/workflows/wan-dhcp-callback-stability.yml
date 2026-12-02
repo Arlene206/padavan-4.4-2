@@ -2041,7 +2041,7 @@ jobs:
 
           ppp_branch = wan_start[wan_start.index("int i_pppoe, i_pppoe_man, i_demand, wanx_status;"):]
           ppp_branch = ppp_branch[:ppp_branch.index("else if (wan_proto == IPV4_WAN_PROTO_IPOE_DHCP")]
-          abort_guard = "if (!i_pppoe && wanx_status != 0)"
+          abort_guard = "if (modem_wan_start_ppp_physical_failure_is_fatal(i_pppoe, wanx_status))"
           restore_call = "restore_wan_after_firewall_failure(unit, wan_ifname);"
           assert abort_guard in ppp_branch
           ppp_failure = ppp_branch[ppp_branch.index(abort_guard):]
