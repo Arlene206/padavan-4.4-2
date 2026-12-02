@@ -464,7 +464,7 @@ def check_rc_optional_daemon_enable_reads():
     assert compact_rstats_start.index("if(!already_running){") < compact_rstats_start.index('eval("/sbin/rstats")')
     assert compact_rstats_start.index("service_start_probe_wait(") < compact_rstats_start.index("process_pidfile_read_identity(")
     assert "process_presence_start_postcondition(start_status,process_state)" in compact_rstats_start
-    assert "cannot verify rstats readiness" in compact_rstats_start
+    assert "cannotverifyrstatsreadiness(status=%d)" in compact_rstats_start
     assert "existing rstats daemon did not publish a valid PID identity" in rstats_start
     assert 'optional_daemon_rollback_failed_start("rstats",-1,ETIMEDOUT)' in compact_rstats_start
 
