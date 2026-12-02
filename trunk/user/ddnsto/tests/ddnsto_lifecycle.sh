@@ -71,6 +71,15 @@ if [ "${TEST_UNKNOWN_AFTER_LAUNCH:-0}" = 1 ]; then
 	printf '%s\n' "$pidof_call_count" > "$TEST_PIDOF_CALLS"
 	[ "$pidof_call_count" -lt 4 ] || exit 2
 fi
+if [ "${TEST_APPEAR_ON_PIDOF_CALL:-0}" -gt 0 ]; then
+	pidof_call_count=$(cat "$TEST_PIDOF_CALLS" 2>/dev/null || echo 0)
+	pidof_call_count=$((pidof_call_count + 1))
+	printf '%s\n' "$pidof_call_count" > "$TEST_PIDOF_CALLS"
+	if [ "$pidof_call_count" -eq "$TEST_APPEAR_ON_PIDOF_CALL" ]; then
+		echo 12345 > "$TEST_DAEMON_PID"
+		echo running > "$TEST_STATE"
+	fi
+fi
 case "$(cat "$TEST_STATE")" in
 	running)
 		if [ -s "$TEST_DAEMON_PID" ]; then
@@ -336,6 +345,27 @@ fi
 DDNSTO_PROC_ROOT="$saved_proc_root"
 export DDNSTO_PROC_ROOT
 echo "DDNSTO pidof absence is verified against procfs; ambiguous and unreadable scans fail closed: PASS"
+
+# A process appearing during the shared procfs post-scan must be re-sampled
+# and then pass DDNSTO's stricter UID/executable-inode identity checks.
+: > "$TEST_PIDOF_CALLS"
+: > "$TEST_DAEMON_PID"
+echo stopped > "$TEST_STATE"
+TEST_APPEAR_ON_PIDOF_CALL=3
+export TEST_APPEAR_ON_PIDOF_CALL
+if ddnsto_process_state; then
+	race_status=0
+else
+	race_status=$?
+fi
+unset TEST_APPEAR_ON_PIDOF_CALL
+[ "$race_status" -eq 0 ] ||
+	fail "same-name process appearing during procfs post-scan was not revalidated (status=$race_status)"
+[ "$ddnsto_process_pids" = 12345 ] ||
+	fail "procfs race recheck did not publish the identity-validated PID"
+echo stopped > "$TEST_STATE"
+: > "$TEST_DAEMON_PID"
+echo "DDNSTO procfs start race is re-sampled and identity-validated: PASS"
 
 # Process inventory errors and malformed PID lists are UNKNOWN, never ABSENT.
 for unknown_state in error malformed empty-success inconsistent; do

@@ -1,3 +1,12 @@
+## 2026-12-02 — Revalidate DDNSTO after a process appears during procfs scan
+
+- DDNSTO lifecycle #46927548321 failed on exact SHA `1f6cd6528cc4ad8d73a9b4b0d21d702dd188a7f2`, attempt 2. The available job log failed at the initial detached start with `initial start did not confirm daemon presence`, after all preceding lock/stop safety cases passed.
+- Root cause was a tri-state mismatch: `pl_process_state()` returned 0 when a process appeared between its procfs snapshot and post-scan recheck, but `ddnsto_confirm_absent()` translated that presence into UNKNOWN. Startup then aborted rather than resampling PID and running DDNSTO's strict UID/executable-inode checks.
+- The launcher now performs one bounded fresh identity-validated sample when this race is observed; repeated ambiguity remains UNKNOWN. The new test injects appearance exactly on the shared helper's third pidof call and checks the validated PID list. Lock ordering and safety assertions are unchanged.
+- Source/test/handoff/dev-log are staged as one atomic commit from parent `0a43da46a9c1bd76b88296de39a730609eb89f81`. Exact-head Actions are PENDING; no local test PASS is claimed.
+
+---
+
 ## 2026-12-02 — Preserve chronological PID 1 boot initialization errors
 
 - `init_main_loop()` executes `init_time()`, optional boot-node preparation via `init_nodes()`, and then `init_sysctl()`. The previous merge order applied the later sysctl result before `optional_node_status`, so an early device-node failure could be hidden by a later sysctl failure. The new `init_router_result_first_error()` preserves the first nonzero status in operation order while retaining the existing degraded-boot and fatal-prerequisite boundaries.

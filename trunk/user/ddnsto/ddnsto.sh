@@ -47,7 +47,7 @@ start_zero() {
 	return 1
 }
 
-# Return 0 for RUNNING, 1 only for confirmed ABSENT, and 2 for UNKNOWN.
+# Procfs recheck: 0=candidate appeared (revalidate), 1=confirmed ABSENT, 2=UNKNOWN.
 # A failed or malformed pidof result must never authorize a new daemon launch.
 ddnsto_confirm_absent() {
 	[ -r "$DDNSTO_PROCESS_LIFECYCLE_LIB" ] || return 2
@@ -55,7 +55,9 @@ ddnsto_confirm_absent() {
 	export PL_PROC_ROOT
 	. "$DDNSTO_PROCESS_LIFECYCLE_LIB" || return 2
 	if pl_process_state ddnsto; then
-		return 2
+		# A same-name process appeared during the procfs scan. The caller
+		# must resample pidof and validate UID/executable inode before use.
+		return 0
 	else
 		ddnsto_procfs_status=$?
 	fi
@@ -64,6 +66,10 @@ ddnsto_confirm_absent() {
 }
 
 ddnsto_process_state() {
+	case "${1:-0}" in
+		0|1) ddnsto_process_recheck_attempt=${1:-0} ;;
+		*) return 2 ;;
+	esac
 	ddnsto_process_pids=
 	if ddnsto_pid_output=$(pidof ddnsto 2>/dev/null); then
 		ddnsto_pidof_status=0
@@ -109,8 +115,18 @@ ddnsto_process_state() {
 			;;
 		1)
 			[ -z "$ddnsto_pid_output" ] || return 2
-			ddnsto_confirm_absent
-			return $?
+			if ddnsto_confirm_absent; then
+				# The shared procfs scan saw a same-name process after
+				# pidof's initial miss. Re-sample once and apply DDNSTO's
+				# stricter UID/executable-inode validation before RUNNING.
+				[ "$ddnsto_process_recheck_attempt" -eq 0 ] || return 2
+				ddnsto_process_state 1
+				return $?
+			else
+				ddnsto_procfs_status=$?
+			fi
+			[ "$ddnsto_procfs_status" -eq 1 ] && return 1
+			return 2
 			;;
 		*) return 2 ;;
 	esac
