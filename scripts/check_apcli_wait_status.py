@@ -62,17 +62,21 @@ def require(condition, message):
 
 
 launch_wanx = body(WAN, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)")
-launch_wait = "launch_status = rc_wan_apcli_wait_status(\n\t\t\twait_apcli_connected(man_ifname, 3));"
-require(launch_wait in launch_wanx, "launch_wanx must convert an AP-client timeout to ETIMEDOUT")
-launch_failure = launch_wanx.index("if (launch_status != 0)")
-launch_return = launch_wanx.index("return launch_status;", launch_failure)
-for later_start in ("start_udhcpc_wan(", "start_zcip_wan(", "ifconfig("):
-    require(launch_return < launch_wanx.index(later_start), "AP-client timeout must abort before " + later_start)
+require("wait_apcli_connected(" not in launch_wanx,
+        "physical WAN setup helper must not own the protocol association gate")
+
+apcli_wait = body(WAN, "wan_apcli_wait_status_if_needed(char *ifname)")
+require("if (!is_man_wisp(ifname))" in apcli_wait and "return 0;" in apcli_wait,
+        "AP-client polling must remain conditional on WISP interface identity")
+require("rc_wan_apcli_wait_status(wait_apcli_connected(ifname, 3))" in
+        "".join(apcli_wait.split()),
+        "AP-client helper must normalize timeout and wait errors")
 
 wan_start = body(WAN, "start_wan(void)")
-ipoe_wait = "vlan_result = rc_wan_apcli_wait_status(\n\t\t\t\t\twait_apcli_connected(wan_ifname, 3));"
-require(ipoe_wait in wan_start, "IPoE startup must check the AP-client wait result")
-failure = wan_start.index("if (vlan_result != 0)", wan_start.index(ipoe_wait))
+ipoe_wait = "vlan_result = wan_apcli_wait_status_if_needed(wan_ifname);"
+require(wan_start.count(ipoe_wait) == 3,
+        "USB RAS, regular PPP and IPoE startup must all check AP-client association")
+failure = wan_start.index("if (vlan_result != 0)", wan_start.rindex(ipoe_wait))
 failure_end = wan_start.index("continue;", failure)
 failure_body = wan_start[failure:failure_end]
 failure_compact = "".join(failure_body.split())
@@ -89,10 +93,47 @@ require("aborting IPoE WAN activation" in failure_body,
         "IPoE timeout must be diagnosed")
 require(failure_end < wan_start.index("ifconfig(wan_ifname, IFUP, wan_addr, wan_mask)"),
         "IPoE static address publication must remain behind the AP-client gate")
-require(WAN.count("wait_apcli_connected(") == 3,
-        "every wait_apcli_connected use must remain visible to this contract")
-require(WAN.count("rc_wan_apcli_wait_status(\n") == 2,
-        "both wait call sites must convert timeout into a failure status")
+
+# PPPoE may tolerate a missing physical IPv4 lease, but it must never bypass
+# the explicit AP-client association prerequisite on a WISP WAN.
+ppp_signature = "if (wan_proto == IPV4_WAN_PROTO_PPPOE ||"
+usb_ppp = body(wan_start, ppp_signature)
+usb_gate = "vlan_result = wan_apcli_wait_status_if_needed(wan_ifname);"
+require(usb_gate in usb_ppp, "USB modem RAS must gate PPP startup on AP-client association")
+usb_gate_pos = usb_ppp.index(usb_gate)
+usb_failure_pos = usb_ppp.index("if (vlan_result != 0)", usb_gate_pos)
+usb_failure_end = usb_ppp.index("continue;", usb_failure_pos)
+usb_failure = usb_ppp[usb_failure_pos:usb_failure_end]
+require("set_wan_unit_error_status(unit, 1)" in usb_failure,
+        "USB RAS AP-client failure must publish WAN error state")
+require("restore_wan_after_firewall_failure" in usb_failure,
+        "USB RAS AP-client failure must restore WAN runtime identity")
+require(usb_failure_end < usb_ppp.index("launch_wanx("),
+        "USB RAS physical helper must not run after AP-client association failure")
+usb_modem_launch = wan_start.index("launch_wan_modem_ras(")
+require(wan_start.index(usb_gate) < usb_failure_end < usb_modem_launch,
+        "USB RAS launch must remain behind the AP-client gate")
+
+require(wan_start.count(ppp_signature) == 2,
+        "USB and regular PPP branches must both be explicitly represented")
+standard_ppp_start = wan_start.rindex(ppp_signature)
+standard_ppp = body(wan_start[standard_ppp_start:], ppp_signature)
+standard_gate_pos = standard_ppp.index(usb_gate)
+standard_failure_pos = standard_ppp.index("if (vlan_result != 0)", standard_gate_pos)
+standard_failure_end = standard_ppp.index("continue;", standard_failure_pos)
+standard_failure = standard_ppp[standard_failure_pos:standard_failure_end]
+require("set_wan_unit_error_status(unit, 1)" in standard_failure,
+        "regular PPP AP-client failure must publish WAN error state")
+require("restore_wan_after_firewall_failure" in standard_failure,
+        "regular PPP AP-client failure must restore WAN runtime identity")
+require(standard_failure_end < standard_ppp.index("launch_wanx("),
+        "regular PPP physical helper must not run after AP-client association failure")
+require(standard_failure_end < standard_ppp.index("launch_wan_pppd("),
+        "PPPoE/PPTP/L2TP must not launch pppd before AP-client association")
+require(WAN.count("wait_apcli_connected(") == 2,
+        "only the shared helper and wait definition may reference AP-client polling")
+require(WAN.count("rc_wan_apcli_wait_status(wait_apcli_connected(ifname, 3))") == 1,
+        "AP-client polling must have one normalized status conversion boundary")
 require('#include "apcli_wait_policy.h"' in WAN, "production source must include the tested policy")
 wait_fn = body(WAN, "wait_apcli_connected(const char *ifname, int wait_sec)")
 require("service_wait_microseconds(500000U) != 0" in wait_fn,
@@ -145,4 +186,4 @@ require('"trunk/user/rc/src/apcli_wait_policy.h"' in xy_filters,
 require('"trunk/user/rc/src/service_wait_policy.h"' in xy_filters,
         "XY-C1 product build must watch the shared interrupt-safe wait policy")
 
-print("AP-client WISP timeout blocks physical and IPoE WAN activation: PASS")
+print("AP-client WISP timeout blocks PPP and IPoE WAN activation: PASS")

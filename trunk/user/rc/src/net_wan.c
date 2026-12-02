@@ -3339,6 +3339,24 @@ launch_viptv_wan(void)
 	return ret;
 }
 
+static int
+wan_apcli_wait_status_if_needed(char *ifname)
+{
+	int wait_status;
+
+	if (!ifname || !*ifname)
+		return EINVAL;
+	if (!is_man_wisp(ifname))
+		return 0;
+
+	wait_status = rc_wan_apcli_wait_status(wait_apcli_connected(ifname, 3));
+	if (wait_status != 0)
+		logmessage(LOGNAME,
+			   "AP-client WAN interface %s did not associate before protocol startup (status=%d)",
+			   ifname, wait_status);
+	return wait_status;
+}
+
 static int man_up_internal(char *, int, int, int *);
 
 static int
@@ -3381,17 +3399,6 @@ launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)
 	if (!is_valid_ipv4(man_addr) || !is_valid_ipv4(man_mask))
 		man_mask = NULL;
 
-	/* Do not launch a physical WAN client until the AP-client link is ready. */
-	if (is_man_wisp(man_ifname)) {
-		launch_status = rc_wan_apcli_wait_status(
-			wait_apcli_connected(man_ifname, 3));
-		if (launch_status != 0) {
-			logmessage(LOGNAME,
-				   "AP-client WAN interface %s did not associate before physical WAN setup (status=%d)",
-				   man_ifname, launch_status);
-			return launch_status;
-		}
-	}
 
 	if (use_zcip || !is_valid_ipv4(man_addr)) {
 		/* PPPoE connection not needed WAN physical address first, skip wait DHCP lease */
@@ -3987,6 +3994,22 @@ start_wan(void)
 							wan_start_status, vlan_result);
 						continue;
 					}
+					vlan_result = wan_apcli_wait_status_if_needed(wan_ifname);
+					if (vlan_result != 0) {
+						wan_start_status = rc_first_service_start_status(
+							wan_start_status, vlan_result);
+						logmessage(LOGNAME,
+							   "aborting USB modem RAS startup because AP-client interface %s did not associate (status=%d)",
+							   wan_ifname, vlan_result);
+						vlan_result = set_wan_unit_error_status(unit, 1);
+						wan_start_status = rc_first_service_start_status(
+							wan_start_status, vlan_result);
+						vlan_result = restore_wan_after_firewall_failure(
+							unit, wan_ifname);
+						wan_start_status = rc_first_service_start_status(
+							wan_start_status, vlan_result);
+						continue;
+					}
 					wanx_status = 0;
 					if (!i_pppoe || i_pppoe_man == 1)
 						wanx_status = launch_wanx(wan_ifname, unit, 0, 0);
@@ -4091,6 +4114,22 @@ start_wan(void)
 				continue;
 			}
 			
+			vlan_result = wan_apcli_wait_status_if_needed(wan_ifname);
+			if (vlan_result != 0) {
+				wan_start_status = rc_first_service_start_status(
+					wan_start_status, vlan_result);
+				logmessage(LOGNAME,
+					   "aborting WAN PPP startup because AP-client interface %s did not associate (status=%d)",
+					   wan_ifname, vlan_result);
+				vlan_result = set_wan_unit_error_status(unit, 1);
+				wan_start_status = rc_first_service_start_status(
+					wan_start_status, vlan_result);
+				vlan_result = restore_wan_after_firewall_failure(
+					unit, wan_ifname);
+				wan_start_status = rc_first_service_start_status(
+					wan_start_status, vlan_result);
+				continue;
+			}
 			wanx_status = 0;
 			if (!i_pppoe || i_pppoe_man == 1)
 				wanx_status = launch_wanx(wan_ifname, unit, !i_pppoe, 0);
@@ -4222,21 +4261,18 @@ start_wan(void)
 				continue;
 			}
 			
-			/* Do not publish static/DHCP WAN state until WISP association is ready. */
-			if (is_man_wisp(wan_ifname)) {
-				vlan_result = rc_wan_apcli_wait_status(
-					wait_apcli_connected(wan_ifname, 3));
-				if (vlan_result != 0) {
-					wan_start_status = rc_first_service_start_status(
-						wan_start_status, vlan_result);
-					logmessage(LOGNAME,
-						   "aborting IPoE WAN activation because AP-client interface %s did not associate (status=%d)",
-						   wan_ifname, vlan_result);
-					vlan_result = set_wan_unit_error_status(unit, 1);
-					wan_start_status = rc_first_service_start_status(
-						wan_start_status, vlan_result);
-					continue;
-				}
+			/* Keep IPoE address/lease activation behind AP-client association. */
+			vlan_result = wan_apcli_wait_status_if_needed(wan_ifname);
+			if (vlan_result != 0) {
+				wan_start_status = rc_first_service_start_status(
+					wan_start_status, vlan_result);
+				logmessage(LOGNAME,
+					   "aborting IPoE WAN activation because AP-client interface %s did not associate (status=%d)",
+					   wan_ifname, vlan_result);
+				vlan_result = set_wan_unit_error_status(unit, 1);
+				wan_start_status = rc_first_service_start_status(
+					wan_start_status, vlan_result);
+				continue;
 			}
 			
 			/* Assign static IP address to i/f */
