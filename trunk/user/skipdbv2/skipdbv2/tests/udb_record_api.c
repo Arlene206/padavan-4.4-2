@@ -376,6 +376,14 @@ static int test_truncated_payload_read_closes_database(void)
             sizeof(UDBRecordHeader) - sizeof(payload))
         goto done;
 
+    /*
+     * The successful read above may leave payload bytes in stdio's input
+     * buffer. Discard that buffer before changing the file through another fd,
+     * otherwise the following read can return stale bytes after ftruncate().
+     */
+    if (fseek(db->records->file->file, 0, SEEK_END) != 0)
+        goto done;
+
     /* Truncate after open so JFile's cached committed extent is stale. */
     truncated_size = (off_t)record_pos +
         (off_t)sizeof(UDBRecordHeader) + (off_t)sizeof(payload) - 1;

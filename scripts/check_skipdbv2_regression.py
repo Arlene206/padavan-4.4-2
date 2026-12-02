@@ -712,10 +712,10 @@ checks = {
         "JFile_needsSync reported clean state after ftell failure",
         "jfile_fail_fwrite_call = 3",
         "jfile_fail_fflush_once = 1",
-        "failed rollback flush left an inconsistent stream pair open",
-        "dirty-state query treated a missing journal as clean",
-        "journal-size query treated a missing journal as empty",
-        "replay helper left the data stream open without its journal",
+        "failed rollback flush did not close the complete persistence pair",
+        "file->file != NULL || file->log != NULL || errno != EIO",
+        "JFile_open(file);",
+        "JFile_logSize(file) != 0",
         "test_missing_journal_commit_methods_fail_closed",
         "commit API kept an open stream after journal loss",
         "committed data was lost after fail-closed commit",
@@ -7934,6 +7934,7 @@ udb_record_api_test = Path(
 for token in (
     "test_truncated_payload_read_closes_database",
     "UDBRecord_readDatum(record)",
+    "fseek(db->records->file->file, 0, SEEK_END)",
     "short payload read returned an empty value without closing the database",
     "database remained open after a truncated committed payload",
 ):
