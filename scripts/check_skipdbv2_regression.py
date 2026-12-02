@@ -7169,11 +7169,29 @@ for symbol in prefix_symbols:
         raise SystemExit("SkipDB prefix implementation missing from prefix module: " + symbol)
 if skipdb_prefix_text.count("static int SkipDB_keyHasPrefix_(") != 1:
     raise SystemExit("SkipDB prefix predicate does not have a single private owner")
+# Datum carries bytes and a length, not a CString/binary tag. Keep the
+# legacy CString wrapper explicit and expose byte-preserving variants.
+prefix_header_text = (skipdb_root / "SkipDB.h").read_text()
+prefix_test_text = Path("trunk/user/skipdbv2/skipdbv2/tests/skipdb_prefix.c").read_text()
 if (
     "prefix_len = prefix.size;" not in skipdb_prefix_text or
-    "prefix.data[prefix.size - 1] == 0" not in skipdb_prefix_text
+    "strip_cstring_terminator && prefix.data[prefix_len - 1] == 0" not in skipdb_prefix_text or
+    "memcmp(key.data, prefix.data, prefix_len) == 0" not in skipdb_prefix_text
 ):
-    raise SystemExit("SkipDB prefix length must preserve raw byte datums")
+    raise SystemExit("SkipDB prefix predicate must preserve complete byte spans")
+for symbol in (
+    "SkipDB_list_first_bytes",
+    "SkipDB_list_next_bytes",
+    "SkipDB_list_prefix_bytes",
+):
+    if symbol not in prefix_header_text or symbol not in skipdb_prefix_text:
+        raise SystemExit("SkipDB byte-prefix API is missing: " + symbol)
+for regression in (
+    "binary prefix with trailing NUL cursor boundary mismatch",
+    "binary prefix with trailing NUL callback boundary mismatch",
+):
+    if regression not in prefix_test_text:
+        raise SystemExit("SkipDB binary-prefix regression is missing: " + regression)
 if "SkipDBInternal.h" not in skipdb_prefix_text:
     raise SystemExit("SkipDB prefix module is missing its private implementation contract")
 if cmake_text.count("skipdb/SkipDBPrefix.c") != 1:
