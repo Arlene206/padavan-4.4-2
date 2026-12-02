@@ -1,4 +1,4 @@
-name: SkipDBv2 Schedule Restore Regression
+name: SkipDBv2 Build and Scheduler Restore Regression
 
 on:
   push:
@@ -25,9 +25,20 @@ permissions:
 jobs:
   schedule-restore:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 25
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Verify persisted scheduler restore failure propagation
         run: python3 scripts/check_skipdbv2_schedule_restore.py
+
+      - name: Configure SkipDBv2
+        run: |
+          cmake -S trunk/user/skipdbv2/skipdbv2 -B build/skipdbv2 \
+            -DSKIPDB_BUILD_TESTS=ON
+
+      - name: Build SkipDBv2 and regression fixtures
+        run: cmake --build build/skipdbv2 --parallel 2
+
+      - name: Run SkipDBv2 regression suite
+        run: ctest --test-dir build/skipdbv2 --output-on-failure
