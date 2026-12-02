@@ -795,6 +795,7 @@ checks = {
         "empty-source move rejection did not survive recovery",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDB.c": [
+        '#include "UDBInternal.h"',
         "PID_TYPE UDB_nextPid(UDB *self)",
         "PID_TYPE UDB_allocPid(UDB *self)",
         "void UDB_show(UDB *self)",

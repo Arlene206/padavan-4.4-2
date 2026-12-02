@@ -6,7 +6,7 @@ UDB ioDoc(
 		docDescription("")
 		*/
 
-#include "UDB.h"
+#include "UDBInternal.h"
 #include <stdio.h>
 
 PID_TYPE UDB_nextPid(UDB *self)
