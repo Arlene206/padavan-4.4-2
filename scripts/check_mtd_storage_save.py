@@ -188,7 +188,8 @@ assert writer.index("mtd_rollover_finish_partition(write, close, fd,") < writer.
 rollover_close_failure = writer[writer.index("mtd_rollover_finish_partition(write, close, fd,"):writer.index("mtd = next;")]
 assert "mtd_write_cleanup_failure(close, free, -1," in rollover_close_failure
 assert "str, saved_errno)" in rollover_close_failure
-assert "mtd_rollover_partition_progress_valid(" in rollover_close_failure
+rollover_progress_block = writer[writer.index('if (e >= mtdsize)'):writer.index('bad_block_status = mtd_block_is_bad(fd, (int)e)')]
+assert "mtd_rollover_partition_progress_valid(" in rollover_progress_block
 assert "while (written_total < length)" in mtd_rollover_header
 assert "errno == EINTR" in mtd_rollover_header
 assert "written_total += (size_t)written" in mtd_rollover_header
@@ -407,7 +408,10 @@ assert "errno = saved_errno" in mtd_check_source
 assert "mtd_strdup_checked(strdup, mtd, &str)" in mtd_write_source
 assert "copy MTD device list" in mtd_write_source
 assert "mtd_write_all(write, fd, buf, (size_t)buflen)" in mtd_write_source
-assert "mtd_rollover_is_partition_exhausted((size_t)mtdsize" in mtd_write_source
+assert "mtd_rollover_is_partition_exhausted(" in mtd_write_source
+assert "mtdsize, (size_t)e, next != NULL" in mtd_write_source
+assert "int saved_errno = ENOSPC;" in rollover_progress_block
+assert "str, saved_errno);" in rollover_progress_block
 assert "mid-partition erase failure incorrectly permitted rollover" in mtd_rollover_test
 assert "end-of-partition erase failure did not permit rollover" in mtd_rollover_test
 assert "mtd_rollover_partition_progress_valid(" in mtd_write_source

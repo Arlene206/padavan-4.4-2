@@ -1,3 +1,13 @@
+## 2026-12-02 UTC — Bind MTD rollover checks to the physical-boundary source region
+
+- Parent main SHA: ac099690b9429b20c30f782da28a737bbb3fe7cf.
+- Exact-SHA MTD #46814855062 passed all shell and GNU89/ASan/UBSan C regressions but failed at checker line 191: `mtd_rollover_partition_progress_valid()` executes before the descriptor-close helper, not inside the close helper's source slice.
+- Moved that assertion to the end-of-partition-to-bad-block-query region and replaced the remaining single-line `mtd_rollover_is_partition_exhausted((size_t)mtdsize...)` match with stable function/argument-fragment checks. Added assertions for saved ENOSPC cleanup in the final-partition branch.
+- Exact SHA handoff #46814855021, NFQUEUE #46814855052, select #46814855065 and 802.1x #46814855032 queued/in progress; UDP #46814854897 in progress. Production XY-C1 #46814739578 on `898f3a5` remained at Build XY-C1 at last poll.
+- Resulting commit: THIS COMMIT.
+
+---
+
 ## 2026-12-02 UTC — Make rollover checker robust to wrapped function arguments
 
 - Parent main SHA: a9f35192057a72e14315f1ce6f9bd580820bd715.
