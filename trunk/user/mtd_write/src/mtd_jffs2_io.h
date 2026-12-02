@@ -61,7 +61,7 @@ mtd_jffs2_open_source(mtd_jffs2_open_fn open_file, const char *path)
         errno = EINVAL;
         return -1;
     }
-    fd = mtd_io_open_with_retry(open_file, path, O_RDONLY);
+    fd = mtd_io_open_with_retry(open_file, path, O_RDONLY | O_NONBLOCK);
     return fd;
 }
 
@@ -78,6 +78,10 @@ mtd_jffs2_get_source_size(mtd_jffs2_fstat_fn stat_file, int fd,
     if (stat_file(fd, status) < 0) {
         if (errno == 0)
             errno = EIO;
+        return -1;
+    }
+    if (!S_ISREG(status->st_mode)) {
+        errno = EINVAL;
         return -1;
     }
     if (status->st_size < 0 || (uint64_t)status->st_size > 0xffffffffULL) {

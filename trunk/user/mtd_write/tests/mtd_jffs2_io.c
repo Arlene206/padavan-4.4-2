@@ -42,6 +42,7 @@ static int open_repeat_errors, read_repeat_errors;
 static int open_results[4], open_errors[4];
 static int fstat_calls, fstat_error, fstat_result;
 static off_t fstat_size;
+static mode_t fstat_mode;
 static int read_calls, read_error_at, read_error;
 static ssize_t read_results[8];
 static int close_calls, close_error, close_fd;
@@ -58,7 +59,7 @@ static void reset(void)
     open_repeat_errors = read_repeat_errors = 0;
     memset(open_results, 0, sizeof(open_results));
     memset(open_errors, 0, sizeof(open_errors));
-    fstat_calls = 0; fstat_error = 0; fstat_result = 0; fstat_size = 0;
+    fstat_calls = 0; fstat_error = 0; fstat_result = 0; fstat_size = 0; fstat_mode = S_IFREG | 0644;
     read_calls = 0; read_error_at = -1; read_error = 0;
     memset(read_results, 0, sizeof(read_results));
     close_calls = 0; close_error = 0; close_fd = -1;
@@ -101,6 +102,7 @@ static int mock_fstat(int fd, struct stat *status)
         return -1;
     memset(status, 0, sizeof(*status));
     status->st_size = fstat_size;
+    status->st_mode = fstat_mode;
     return 0;
 }
 
@@ -207,7 +209,7 @@ int main(void)
     open_results[0] = -1; open_errors[0] = EINTR;
     open_results[1] = 21;
     if (mtd_jffs2_open_source(mock_open, "/input.bin") != 21 ||
-        open_calls != 2 || open_flags != O_RDONLY)
+        open_calls != 2 || open_flags != (O_RDONLY | O_NONBLOCK))
         return fail("interrupted source open was not retried read-only");
 
     reset();
@@ -268,6 +270,17 @@ int main(void)
         if (mtd_jffs2_get_source_size(mock_fstat, 25, &status, &source_size) != -1 ||
             errno != EFBIG)
             return fail("oversized JFFS2 inode length was truncated");
+    }
+
+    reset();
+    fstat_mode = S_IFIFO | 0600;
+    fstat_size = 0;
+    {
+        struct stat status;
+        uint32_t source_size = 0;
+        if (mtd_jffs2_get_source_size(mock_fstat, 38, &status, &source_size) != -1 ||
+            errno != EINVAL || source_size != 0)
+            return fail("non-regular JFFS2 source was accepted");
     }
 
     reset();

@@ -346,6 +346,9 @@ assert "persistent MTD device-open EINTR was not bounded" in mtd_jffs2_io_test
 assert "non-EINTR MTD open error was retried or overwritten" in mtd_jffs2_io_test
 assert "mtd_jffs2_open_source(open, name)" in mtd_jffs2
 assert "mtd_jffs2_get_source_size(fstat, fd, &st, source_size)" in mtd_jffs2
+assert "O_RDONLY | O_NONBLOCK" in mtd_jffs2_io_header
+assert "if (!S_ISREG(status->st_mode))" in mtd_jffs2_io_header
+assert "non-regular JFFS2 source was accepted" in mtd_jffs2_io_test
 assert "mtd_jffs2_read_source(read, fd, wbuf" in mtd_jffs2
 assert "mtd_jffs2_close_source(close, fd, io_error)" in mtd_jffs2
 assert "f_offset != *source_size" in mtd_jffs2
