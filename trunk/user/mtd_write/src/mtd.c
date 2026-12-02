@@ -213,17 +213,17 @@ image_check(int imagefd, const char *mtd)
 {
 	uint32_t magic;
 	int ret = 1;
-	int bufread;
+	int read_status;
+	size_t header_length;
 
-	while (buflen < sizeof(magic)) {
-		bufread = read(imagefd, buf + buflen, sizeof(magic) - buflen);
-		if (bufread < 1)
-			break;
+	header_length = (size_t)buflen;
+	read_status = mtd_image_read_exact_prefix(read, imagefd, buf,
+						 sizeof(magic), &header_length);
+	buflen = (int)header_length;
+	if (read_status < 0)
+		return -1;
 
-		buflen += bufread;
-	}
-
-	if (buflen < sizeof(magic)) {
+	if (read_status == 0) {
 		fprintf(stdout, "Could not get image magic\n");
 		return 0;
 	}
@@ -1063,6 +1063,8 @@ int main (int argc, char **argv)
 		cmd = CMD_DUMP;
 		device = argv[1];
 	} else if ((strcmp(argv[0], "write") == 0) && (argc == 3)) {
+		int image_status;
+
 		cmd = CMD_WRITE;
 		device = argv[2];
 
@@ -1082,7 +1084,12 @@ int main (int argc, char **argv)
 			exit(1);
 		}
 		/* check trx file before erasing or writing anything */
-		if (!image_check(imagefd, device) && !force) {
+		image_status = image_check(imagefd, device);
+		if (image_status < 0) {
+			perror("read image header");
+			exit(1);
+		}
+		if (image_status == 0 && !force) {
 			fprintf(stderr, "Image check failed.\n");
 			exit(1);
 		}

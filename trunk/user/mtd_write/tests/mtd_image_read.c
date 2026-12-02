@@ -70,6 +70,71 @@ read_empty_eof(int fd, void *buffer, size_t length)
     return 0;
 }
 
+
+static ssize_t
+read_prefix_interrupted_then_short(int fd, void *buffer, size_t length)
+{
+    int call = mock_calls++;
+
+    (void)fd;
+    if (call == 0) {
+        errno = EINTR;
+        return -1;
+    }
+    if (call == 1) {
+        errno = EAGAIN;
+        return -1;
+    }
+    if (call == 2) {
+        if (length < 2) {
+            errno = EINVAL;
+            return -1;
+        }
+        memcpy(buffer, "TR", 2);
+        return 2;
+    }
+    if (call == 3) {
+        if (length < 2) {
+            errno = EINVAL;
+            return -1;
+        }
+        memcpy(buffer, "X!", 2);
+        return 2;
+    }
+    return 0;
+}
+
+static ssize_t
+read_prefix_partial_then_error(int fd, void *buffer, size_t length)
+{
+    (void)fd;
+    if (mock_calls++ == 0) {
+        if (length < 2) {
+            errno = EINVAL;
+            return -1;
+        }
+        memcpy(buffer, "TR", 2);
+        return 2;
+    }
+    errno = EIO;
+    return -1;
+}
+
+static ssize_t
+read_prefix_short_eof(int fd, void *buffer, size_t length)
+{
+    (void)fd;
+    if (mock_calls++ == 0) {
+        if (length < 2) {
+            errno = EINVAL;
+            return -1;
+        }
+        memcpy(buffer, "TR", 2);
+        return 2;
+    }
+    return 0;
+}
+
 static int
 fail(const char *message)
 {
@@ -127,6 +192,33 @@ main(void)
                                   sizeof(buffer), &length);
     if (status != 0 || length != 0 || (unsigned char)buffer[0] != 0x5a)
         return fail("empty EOF was not preserved as a clean end-of-image");
+
+
+    memset(buffer, 0x5a, sizeof(buffer));
+    length = 0;
+    mock_calls = 0;
+    status = mtd_image_read_exact_prefix(read_prefix_interrupted_then_short,
+                                         0, buffer, 4, &length);
+    if (status != 1 || length != 4 || memcmp(buffer, "TRX!", 4) != 0)
+        return fail("header prefix read did not retry EINTR/EAGAIN and short reads");
+
+    memset(buffer, 0x5a, sizeof(buffer));
+    length = 0;
+    mock_calls = 0;
+    errno = 0;
+    status = mtd_image_read_exact_prefix(read_prefix_partial_then_error,
+                                         0, buffer, 4, &length);
+    if (status != -1 || errno != EIO || length != 2 ||
+        memcmp(buffer, "TR", 2) != 0)
+        return fail("header prefix hard error was confused with clean EOF");
+
+    memset(buffer, 0x5a, sizeof(buffer));
+    length = 0;
+    mock_calls = 0;
+    status = mtd_image_read_exact_prefix(read_prefix_short_eof,
+                                         0, buffer, 4, &length);
+    if (status != 0 || length != 2 || memcmp(buffer, "TR", 2) != 0)
+        return fail("short header EOF was not distinguished from a hard error");
 
     puts("MTD image read failure propagation regression: PASS");
     return 0;

@@ -102,6 +102,12 @@ writer_end = mtd_writer.index("static void usage", writer_body_start)
 writer = mtd_writer[writer_start:writer_end]
 assert '#include "mtd_image_read.h"' in mtd_writer
 assert "mtd_image_read_block(read, imagefd, buf" in writer
+assert "mtd_image_read_exact_prefix(read, imagefd, buf" in image_check_source
+assert "if (read_status < 0)" in image_check_source
+assert "image_status < 0" in mtd_writer
+assert "image_status == 0 && !force" in mtd_writer
+assert "read_prefix_interrupted_then_short" in mtd_read_test
+assert "read_prefix_partial_then_error" in mtd_read_test
 assert "if (read_status < 0)" in writer and "return -1;" in writer
 assert "if (close(fd) < 0 && fixup_status == 0)" in writer
 assert "if (fixup_status < 0)" in writer
@@ -181,6 +187,9 @@ for token in (
 buffer_start = mtd_writer.index("int mtd_write_buffer(")
 buffer_end = mtd_writer.index("\nstatic int\nimage_check", buffer_start)
 buffer_writer = mtd_writer[buffer_start:buffer_end]
+image_check_start = mtd_writer.index("static int\nimage_check(")
+image_check_end = mtd_writer.index("\nstatic int", image_check_start + 10)
+image_check_source = mtd_writer[image_check_start:image_check_end]
 assert '#include "mtd_write_all.h"' in mtd_writer
 assert "mtd_seek_absolute(lseek, fd, (size_t)offset)" in buffer_writer
 assert "mtd_write_all(write, fd, buf, (size_t)length)" in buffer_writer

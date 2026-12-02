@@ -8,6 +8,43 @@
 
 typedef ssize_t (*mtd_image_read_fn)(int, void *, size_t);
 
+/*
+ * Read a fixed-size prefix without padding it. Return 1 when complete, 0
+ * on clean EOF before length bytes, and -1 on a hard input error.
+ */
+static int
+mtd_image_read_exact_prefix(mtd_image_read_fn read_image, int image_fd,
+                            char *buffer, size_t length,
+                            size_t *buffer_length)
+{
+    if (!read_image || !buffer || !buffer_length ||
+        *buffer_length > length) {
+        errno = EINVAL;
+        return -1;
+    }
+
+    while (*buffer_length < length) {
+        size_t remaining = length - *buffer_length;
+        ssize_t bytes_read = read_image(image_fd,
+                                        buffer + *buffer_length,
+                                        remaining);
+
+        if (bytes_read < 0) {
+            if (errno == EINTR || errno == EAGAIN)
+                continue;
+            return -1;
+        }
+        if (bytes_read == 0)
+            return 0;
+        if ((size_t)bytes_read > remaining) {
+            errno = EIO;
+            return -1;
+        }
+        *buffer_length += (size_t)bytes_read;
+    }
+    return 1;
+}
+
 /* Return 1 for a complete/padded block, 0 for EOF, and -1 for read failure. */
 static int
 mtd_image_read_block(mtd_image_read_fn read_image, int image_fd,
