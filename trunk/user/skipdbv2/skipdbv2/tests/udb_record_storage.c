@@ -670,6 +670,95 @@ done:
     return passed;
 }
 
+static int test_compaction_exact_fit_invalidates_cursor_cache(void)
+{
+    UDB *db = UDB_new();
+    unsigned char payload[] = {0x21, 0x43, 0x65, 0x87, 0xa9};
+    Datum value = {sizeof(payload), payload};
+    PID_TYPE first_pid = 0, second_pid = 0;
+    PID_TYPE hole_pos, hole_pid, hole_size, total_size;
+    UDBRecord *hole, *next, *cursor;
+    char path[128];
+    int path_len, passed = 0;
+
+    if (db == NULL)
+        return 0;
+    path_len = snprintf(path, sizeof(path), "udb_compact_exact_fit_%ld",
+        (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path))
+        goto done;
+
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    UDB_beginTransaction(db);
+    first_pid = UDB_put_(db, value);
+    second_pid = UDB_put_(db, value);
+    if (!UDB_isOpen(db) || first_pid == 0 || second_pid == 0)
+        goto done;
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    UDB_beginTransaction(db);
+    UDB_removeAt_(db, first_pid);
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    hole = UDBRecords_firstEmptyRecord(db->records);
+    next = hole ? UDBRecords_recordAfter_(db->records, hole) : NULL;
+    if (hole == NULL || next == NULL || !UDBRecord_isEmpty(hole) ||
+        UDBRecord_isEmpty(next) || UDBRecord_pid(next) != second_pid)
+        goto done;
+
+    hole_pos = UDBRecord_pos(hole);
+    hole_pid = UDBRecord_pid(hole);
+    hole_size = UDBRecord_size(hole);
+    total_size = UDBRecord_totalSize(hole);
+    if (total_size == 0 || total_size != UDBRecord_totalSize(next))
+        goto done;
+
+    if (UDB_compactStep(db) != 1 || !UDB_isOpen(db)) {
+        fprintf(stderr, "exact-fit compaction step failed\n");
+        goto done;
+    }
+
+    cursor = db->records->record;
+    if (cursor == NULL ||
+        UDBRecord_pos(cursor) != hole_pos + total_size ||
+        !UDBRecord_isEmpty(cursor) || UDBRecord_pid(cursor) != hole_pid ||
+        UDBRecord_size(cursor) != hole_size || cursor->data == NULL ||
+        UArray_size(cursor->data) != 0) {
+        fprintf(stderr, "exact-fit compaction cursor retained stale row state\n");
+        goto done;
+    }
+
+    {
+        Datum restored = UDB_at_(db, second_pid);
+        if (!UDB_isOpen(db) || restored.data == NULL ||
+            restored.size != sizeof(payload) ||
+            memcmp(restored.data, payload, sizeof(payload)) != 0) {
+            fprintf(stderr, "exact-fit compaction damaged the moved row\n");
+            goto done;
+        }
+    }
+    if (UDBRecords_firstEmptyRecordPos(db->records) != hole_pos + total_size ||
+        !UDB_isOpen(db))
+        goto done;
+
+    passed = 1;
+
+done:
+    UDB_delete(db);
+    UDB_free(db);
+    return passed;
+}
+
+
 static int test_public_header_tombstone_clears_cache(void)
 {
     UDB *db = UDB_new();
@@ -985,6 +1074,11 @@ int main(void)
 
     if (!test_compaction_splits_larger_hole()) {
         fprintf(stderr, "larger-hole compaction split regression failed\n");
+        return EXIT_FAILURE;
+    }
+
+    if (!test_compaction_exact_fit_invalidates_cursor_cache()) {
+        fprintf(stderr, "exact-fit compaction cache regression failed\n");
         return EXIT_FAILURE;
     }
 

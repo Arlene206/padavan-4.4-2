@@ -961,6 +961,11 @@ checks = {
         "compaction lost the residual empty extent",
         "compaction did not tombstone the old live row",
         "compaction retained retired source payload bytes",
+        "static int test_compaction_exact_fit_invalidates_cursor_cache(void)",
+        "exact-fit compaction step failed",
+        "exact-fit compaction cursor retained stale row state",
+        "exact-fit compaction damaged the moved row",
+        "exact-fit compaction cache regression failed",
         "physical record chain broke after larger-hole compaction",
         "larger-hole compaction split regression failed",
         "destination_value.data == NULL",
@@ -4073,13 +4078,21 @@ tombstone_source = compact_body.find("record->header.tag = RECORD_TAG_EMPTY;")
 update_pid_map = compact_body.find(
     "UDBIndex_setPos_forPid_(self->index, oldEmptyPos,"
 )
+exact_fit_header_sync = compact_body.find(
+    "record->header = firstEmptyRecord->header;"
+)
+exact_fit_cache_clear = compact_body.find(
+    "UArray_setSize_(record->data, 0);", exact_fit_header_sync
+)
 if (
     not compact_body or min(hole_extent, row_extent, short_remainder_guard,
-        move_row, resize_remainder, tombstone_source, update_pid_map) < 0 or
+        move_row, resize_remainder, tombstone_source, update_pid_map,
+        exact_fit_header_sync, exact_fit_cache_clear) < 0 or
     not (hole_extent < short_remainder_guard < move_row < resize_remainder <
-         tombstone_source < update_pid_map)
+         tombstone_source < update_pid_map < exact_fit_header_sync <
+         exact_fit_cache_clear)
 ):
-    raise SystemExit("UDB compaction must bound a residual extent, split larger holes, tombstone the old row, and update the PID map last")
+    raise SystemExit("UDB compaction must validate extents and synchronize exact-fit tombstone cursor state")
 
 compact_test = Path(
     "trunk/user/skipdbv2/skipdbv2/tests/udb_record_storage.c"
@@ -4088,12 +4101,15 @@ for needle in (
     "static int test_compaction_splits_larger_hole(void)",
     "compaction did not tombstone the old live row",
     "compaction retained retired source payload bytes",
+    "static int test_compaction_exact_fit_invalidates_cursor_cache(void)",
+    "exact-fit compaction cursor retained stale row state",
     "static int test_public_header_tombstone_clears_cache(void)",
     "public tombstone header save retained cached payload",
     "physical record chain broke after larger-hole compaction",
 ):
     if needle not in compact_test:
-        raise SystemExit("UDB tombstone cache regression coverage is missing: " + needle)
+        raise SystemExit("UDB tombstone/compaction cache regression coverage is missing: " + needle)
+
 
 
 commit_marker_source = Path(

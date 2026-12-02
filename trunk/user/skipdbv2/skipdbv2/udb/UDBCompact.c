@@ -169,6 +169,16 @@ static int UDB_compactStepOnce_(UDB *self)
 			UDB_close(self);
 			return 0;
 		}
+		if (emptyTotalSize == recordTotalSize) {
+			/*
+			 * Exact-fit compaction stores the tombstone through
+			 * firstEmptyRecord, but the reusable cursor is still the source
+			 * record. Keep its cached metadata and bytes consistent with disk.
+			 */
+			record->header = firstEmptyRecord->header;
+			if (record->data != NULL)
+				UArray_setSize_(record->data, 0);
+		}
 		/* The empty extent's former PID stays free; never map it to a row. */
 	}
 

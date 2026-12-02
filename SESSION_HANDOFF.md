@@ -2,20 +2,22 @@
 
 ## Current repository state
 
-- Parent main for the active centralized tombstone-cache slice: `c956feaa9add5b511feb849750f032e2c27b8d40`.
+- Parent main for the active exact-fit compaction cursor fix: `123df21eb0eeca67143a3e9725a27ac9adeb62fb`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; unchanged).
-- UDB header/data/cursor APIs validate persisted physical boundaries; payload reads reject tombstones and clear stale bytes on failure. Successful EMPTY-header writes now invalidate payload caches centrally in `UDBRecord_saveHeaderAtKnownPosition_()`, covering removal, public `saveHeader`, and compaction source tombstones.
-- Exact `4bccb49`: SkipDBv2 CTest 59/59; NVRAM, AI, Process, 802.1x, MiniUPnP and XY-C1 Build/TRX/artifact PASS (artifact #15582102022, 12,900,220 bytes). Firmware L3 verified for that exact SHA; hardware L4 NOT VERIFIED.
-- Exact `afbef6a`: SkipDBv2 failed its pre-build integration check because the checker expected a one-line removal cache clear. Exact `c956fea`: integration checks passed and Configure was running at last poll; build/CTest not confirmed. AI, 802.1x and MiniUPnP select/NFQUEUE/UDP passed.
-- This slice centralizes invalidation and adds public-header/compaction regressions; exact-head CI pending.
+- UDB public header/data/cursor APIs validate persisted physical boundaries and clear stale payloads on rejected reads. Successful EMPTY-header writes centrally clear the writer object's cache; public header tombstoning and larger-hole compaction are regression-covered.
+- Exact `4bccb49`: SkipDBv2 59/59; NVRAM, AI, Process, 802.1x, MiniUPnP and XY-C1 Build/TRX/artifact PASS (artifact #15582102022, 12,900,220 bytes). Firmware L3 is verified only for that exact SHA; hardware L4 is NOT VERIFIED.
+- Exact `c956fea`: SkipDBv2 integration, Configure, full build and regression tests PASS; AI handoff, 802.1x and MiniUPnP select/NFQUEUE/UDP PASS.
+- Exact `123df21`: SkipDBv2 #46839734314, NVRAM #46839734746, AI #46839734415, Process #46839734316, 802.1x #46839734328, MiniUPnP select/NFQUEUE/UDP #46839734674/#46839734513/#46839734780 PASS. XY-C1 #46839734349 remained at Build XY-C1; TRX/artifact pending, so no L3 claim for this SHA.
+- This slice updates exact-fit compaction's reusable source cursor after PID-map update and adds a same-sized two-record regression. Exact-head CI pending.
 
-## Active task — verify centralized tombstone cache invalidation
+## Active task — verify exact-fit compaction cursor synchronization
 
-1. Require exact-head source contracts, Configure, full build and CTest.
-2. Verify remove/public header-save/compaction tombstone paths clear bytes only after successful header persistence.
-3. Ensure failed writes and NORMAL header writes retain their existing payload cache.
-4. Continue bounded recovery/storage audit; preserve O(1) PID-index lookups. L3 requires exact-SHA firmware Build/TRX/artifact; L4 is hardware-only.
+1. Require exact-head integration contracts, Configure, complete SkipDBv2 build and CTest.
+2. Confirm exact-fit compaction leaves the old source cursor matching the persisted EMPTY header with an empty data cache; verify the moved live PID remains readable.
+3. Poll exact-SHA XY-C1 Build/TRX/artifact independently; claim L3 only if all pass on the same SHA. L4 remains hardware-only.
+4. Continue bounded UDB storage/recovery review while preserving O(1) PID-index runtime lookup.
 
+## Cross-session execution mandate
 ## Cross-session execution mandate
 
 

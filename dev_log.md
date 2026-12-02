@@ -1,3 +1,13 @@
+## 2026-12-02 — Synchronize the exact-fit compaction tombstone cursor
+
+- Parent main SHA: `123df21eb0eeca67143a3e9725a27ac9adeb62fb`.
+- Exact-SHA `123df21` SkipDBv2 #46839734314 PASS (integration contract, Configure, full build and CTest); NVRAM #46839734746 PASS; AI handoff #46839734415, Process #46839734316, 802.1x #46839734328, and MiniUPnP select/NFQUEUE/UDP #46839734674/#46839734513/#46839734780 PASS.
+- XY-C1 #46839734349 remained in `Build XY-C1` at the last poll; TRX verification and artifact upload were pending. No L3 claim for `123df21`; hardware L4 remains unverified.
+- Exact-fit compaction writes the source tombstone through `firstEmptyRecord`, but `UDBRecords.record` still points to the source `record` object. After the PID-map update, its cached header was still NORMAL and its data buffer still contained the moved row's bytes, even though that source position is now EMPTY on disk.
+- After the PID-map update, synchronize the reusable source cursor header from `firstEmptyRecord` and clear its cached bytes. A same-sized two-row regression checks tag/PID/extent/cache and verifies the moved PID still reads correctly. Exact-head Actions pending.
+
+---
+
 ## 2026-12-02 — Invalidate tombstone payloads in every successful header-write path
 
 - Parent main SHA: `c956feaa9add5b511feb849750f032e2c27b8d40`.
