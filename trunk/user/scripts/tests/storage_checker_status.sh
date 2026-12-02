@@ -33,11 +33,16 @@ done
 
 # A missing key keeps the historical empty/default value; a backend failure
 # must remain nonzero so automount cannot accidentally start a repair tool.
-NVRAM_TEST_MODE_FILE="/tmp/storage-fsck-nvram-mode"
-test_tmp="/tmp/storage-fsck-nvram-test"
-rm -rf "$test_tmp"
+# Isolate each invocation in a private directory. Fixed /tmp names collide
+# when CI jobs or local test runs execute concurrently.
+umask 077
+test_tmp=$(mktemp -d "${TMPDIR:-/tmp}/storage-fsck-nvram-test.XXXXXX") || {
+	echo "failed to create isolated storage checker test directory" >&2
+	exit 1
+}
+NVRAM_TEST_MODE_FILE="$test_tmp/mode"
 mkdir -p "$test_tmp/bin"
-trap 'rm -rf "$test_tmp" "$NVRAM_TEST_MODE_FILE"' EXIT HUP INT TERM
+trap 'rm -rf "$test_tmp"' EXIT HUP INT TERM
 export NVRAM_TEST_MODE_FILE
 cat > "$test_tmp/bin/nvram" <<'MOCK'
 #!/bin/sh
