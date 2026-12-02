@@ -78,6 +78,8 @@ shared_pidfile_policy = (root / "trunk/user/shared/src/shutils_pidfile_policy.h"
 shared_pidfile_test = (root / "trunk/user/shared/src/tests/shutils_pidfile_policy.c").read_text()
 shared_pidfile_open_test = (root / "trunk/user/shared/tests/shutils_pidfile_open.c").read_text()
 pids_source = (root / "trunk/user/shared/src/pids.c").read_text()
+process_readdir_policy = (root / "trunk/user/shared/src/process_readdir_policy.h").read_text()
+process_readdir_test = (root / "trunk/user/shared/src/tests/process_readdir_policy.c").read_text()
 process_inventory = (root / "trunk/user/shared/src/process_inventory.c").read_text()
 process_inventory_test = (root / "trunk/user/shared/src/tests/process_inventory.c").read_text()
 pids_presence_policy = (root / "trunk/user/shared/src/pids_presence_policy.h").read_text()
@@ -445,6 +447,16 @@ pppoe_test = (root / "trunk/user/rc/src/tests/pppoe_relay_policy.c").read_text()
 assert "process_inventory.o" in shared_makefile
 assert '#include "process_inventory.h"' in shared_header
 assert "process_inventory_scan(appname, &snapshot)" in pids_source
+legacy_procps_scan = c_function_body(pids_source, "procps_scan(")
+assert "process_readdir_next(readdir, sp->dir, &entry)" in legacy_procps_scan
+assert "scan_errno = readdir_status < 0 ? (errno ? errno : EIO) : 0" in legacy_procps_scan
+legacy_find_pid = c_function_body(pids_source, "find_pid_by_name(")
+assert "if (errno != 0)" in legacy_find_pid
+assert "free(pidList)" in legacy_find_pid
+assert "process_readdir_next" in process_readdir_policy
+assert "process_io_retry_interrupted(&interruptions)" in process_readdir_policy
+assert "persistent readdir EINTR was not bounded" in process_readdir_test
+assert "hard readdir error was treated as end-of-directory" in process_readdir_test
 legacy_read_to_buf = c_function_body(pids_source, "read_to_buf(")
 assert "process_io_open_with_retry(filename, O_RDONLY" in legacy_read_to_buf
 assert "process_io_system_open, NULL" in legacy_read_to_buf

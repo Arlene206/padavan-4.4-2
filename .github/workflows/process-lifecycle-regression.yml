@@ -293,6 +293,8 @@ on:
       - "trunk/user/shared/src/process_inventory.c"
       - "trunk/user/shared/src/process_inventory.h"
       - "trunk/user/shared/src/process_io_retry_policy.h"
+      - "trunk/user/shared/src/process_readdir_policy.h"
+      - "trunk/user/shared/src/tests/process_readdir_policy.c"
       - "trunk/user/shared/src/process_pidfile.c"
       - "trunk/user/shared/src/flash_mtd.c"
       - "trunk/user/shared/src/process_pidfile.h"
@@ -757,6 +759,16 @@ jobs:
             -o "$RUNNER_TEMP/busybox-procps-io-policy"
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             "$RUNNER_TEMP/busybox-procps-io-policy"
+      - name: Compile and run legacy procps readdir error regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer \
+            -I trunk/user/shared/src \
+            trunk/user/shared/src/tests/process_readdir_policy.c \
+            -o "$RUNNER_TEMP/process-readdir-policy"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/process-readdir-policy"
       - name: Verify BusyBox procfs readers use bounded interrupted-open retries
         run: |
           python3 - <<'PY'

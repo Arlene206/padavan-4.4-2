@@ -17,6 +17,7 @@
 #include "process_inventory.h"
 #include "pids_presence_policy.h"
 #include "process_io_retry_policy.h"
+#include "process_readdir_policy.h"
 
 enum {
         PSSCAN_PID      = 1 << 0,
@@ -248,6 +249,8 @@ procps_status_t* procps_scan(procps_status_t* sp, int flags)
 	long tasknice;
 	unsigned pid;
 	int n;
+	int readdir_status;
+	int scan_errno;
 	struct stat sb;
 
 	if (!sp) {
@@ -257,9 +260,11 @@ procps_status_t* procps_scan(procps_status_t* sp, int flags)
 	}
 
 	for (;;) {
-		entry = readdir(sp->dir);
-		if (entry == NULL) {
+		readdir_status = process_readdir_next(readdir, sp->dir, &entry);
+		if (readdir_status <= 0) {
+			scan_errno = readdir_status < 0 ? (errno ? errno : EIO) : 0;
 			free_procps_scan(sp);
+			errno = scan_errno;
 			return NULL;
 		}
 		pid = bb_strtou(entry->d_name, NULL, 10);
@@ -438,6 +443,7 @@ pid_t* find_pid_by_name(const char *procName)
 	pidList = xzalloc(sizeof(*pidList));
 	if (!pidList)
 		return NULL;
+	errno = 0;
 	while ((p = procps_scan(p, PSSCAN_PID|PSSCAN_COMM|PSSCAN_ARGVN))) {
 		if (comm_match(p, procName)
 		/* or we require argv0 to match (essential for matching reexeced /proc/self/exe)*/
@@ -458,6 +464,12 @@ pid_t* find_pid_by_name(const char *procName)
 		}
 	}
 
+	if (errno != 0) {
+		scan_errno = errno;
+		free(pidList);
+		errno = scan_errno;
+		return NULL;
+	}
 	pidList[i] = 0;
 	return pidList;
 }
