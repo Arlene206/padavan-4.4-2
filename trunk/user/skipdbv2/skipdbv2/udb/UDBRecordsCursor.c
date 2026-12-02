@@ -50,6 +50,21 @@ static int UDBRecords_nextPosition_(UDBRecord *record, PID_TYPE *next_pos)
 		return 0;
 
 	file = record->file;
+	if (file->maxPos < 0)
+		return 0;
+	/*
+	 * Exactly EOF is the normal end-of-records sentinel. It can occur after
+	 * UDBRecords_newRecord() or after compaction truncates a trailing tombstone;
+	 * neither case is a corrupt header or a reason to close the data/journal pair.
+	 */
+	if (record->pos == (PID_TYPE)file->maxPos) {
+		record->header.tag = RECORD_TAG_EMPTY;
+		record->header.pid = 0;
+		record->header.size = 0;
+		if (record->data != NULL)
+			UArray_setSize_(record->data, 0);
+		return 0;
+	}
 	previous_header = record->header;
 	previous_pos = file->pos;
 	previous_max = file->maxPos;

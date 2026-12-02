@@ -1,3 +1,13 @@
+## 2026-12-02 — Treat exact EOF as a normal UDB record-iteration boundary
+
+- Parent `a73f5b562bb6ba9f510b51bbbfb54cd8115ac13b` passed exact-SHA SkipDBv2 #46970935039 (60/60), AI handoff #46970935337, Process inventory #46970934965 and NVRAM audit #46970935063; XY-C1 #46970935012 was still in Build XY-C1 with TRX/artifact pending.
+- Parent `91cff54e30e2cc14ad98a975094846f673cdb48d` added a distinct record-read correction: unavailable streams now clear payload bytes without destroying the last known cached header metadata. Its exact-SHA CI was still IN_PROGRESS at this checkpoint (SkipDBv2 #46971882378, AI docs #46971882408, Process #46971882363, NVRAM #46971882449, XY #46971882479); do not conflate these pending checks with a pass.
+- Compaction audit found `UDBRecords_nextPosition_()` attempted a row-header read when the cursor was exactly at EOF after a trailing tombstone was truncated. That path then treated a normal end-of-chain as corruption and closed the healthy data/journal pair. Exact EOF can also be a cursor value produced by `UDBRecords_newRecord()`.
+- The iterator now recognizes exact EOF before attempting a header read, clears stale header and payload cache, and returns a normal no-record result. The new regression removes the only row, compacts the trailing tombstone so `maxPos == sizeof(PID_TYPE)`, then verifies `UDBRecords_nextRecord()` returns NULL while UDB and both streams remain open.
+- No local compiler/test is available; exact-SHA SkipDBv2 and AI docs Actions are the validation gate for this slice.
+
+---
+
 ## 2026-12-03 05:12 CST — Preserve UDB header metadata when record streams are unavailable
 
 - The public `UDBRecord_readDatum()` path treated a closed or incomplete data/journal pair as a corrupt record: it cleared the payload cache, then overwrote the last known header with EMPTY/PID 0/size 0. This contradicted the adjacent `UDBRecord_readHeader()` contract and the trusted payload reader, both of which distinguish unavailable storage from corrupt on-disk metadata.

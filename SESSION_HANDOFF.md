@@ -1,42 +1,44 @@
-# Current handoff — 2026-12-03 05:12 CST (preserve UDB header on unavailable reads)
+# Current handoff — 2026-12-02 (UDB next-record EOF after tail compaction)
 
 ## Current repository state
 
-- Repository `Arlene206/padavan-4.4-2`; active branch `main`; parent SHA for this atomic source/test/checker/docs slice: `a73f5b562bb6ba9f510b51bbbfb54cd8115ac13b`.
+- Repository `Arlene206/padavan-4.4-2`; active branch `main`; parent SHA for this atomic source/test/checker/docs slice: `91cff54e30e2cc14ad98a975094846f673cdb48d`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- Main-only development; no local checkout or local compiler/build tree in this session.
-- Legacy PR #1 remains closed/unmerged; its CA trust-store changes were superseded by main commit `74b66ff960457379518d13c723c44a3515e6a228`.
+- Main-only development; no local checkout or local compiler/build tree available in this session.
+- Legacy PR #1 remains closed/unmerged and superseded by main commit `74b66ff960457379518d13c723c44a3515e6a228`.
 
 ## Active task
 
-- The UDB record cache/lifecycle fixes now on main cover failed relocation, append rollback, EOF/row cursor movement, JFile rebinding and same-object database path reopening: `8dfd8f6`, `2693150`, `470caa2`, `b9d0f1d`, `9b1bc25` and `a73f5b5`.
-- New defect: `UDBRecord_readDatum()` reset a record's cached header to EMPTY/PID 0/size 0 when its data or journal stream was unavailable. A closed stream is not evidence that the persisted header is corrupt; the public `UDBRecord_readHeader()` and trusted payload reader already preserve that distinction.
-- This slice clears stale payload bytes on the unavailable-stream path while preserving cached tag/PID/size. Corrupt physical boundaries and invalid persisted headers continue to clear metadata. The closed-stream regression checks empty Datum, payload-cache invalidation, metadata/position/JFile cursor preservation and the existing header-read behavior. The source checker pins the no-header-reset contract.
+- The previous UDB cursor/cache/lifecycle fixes cover failed move/append rollback, row/EOF reposition, JFile rebinding, same-object path switches, and preserving cached header metadata when record storage is unavailable.
+- Parent `91cff54e30e2cc14ad98a975094846f673cdb48d` preserves cached tag/PID/size when `UDBRecord_readDatum()` finds an unavailable stream; it invalidates payload bytes only. Its unavailable-stream regression pins metadata, cursor and empty Datum behavior.
+- Compaction audit found an iterator boundary bug: removing the only row then truncating the trailing tombstone leaves the shared cursor exactly at the new file EOF. `UDBRecords_nextPosition_()` previously attempted a header read there and treated this valid end sentinel as a corrupt chain, closing the healthy data/journal pair.
+- This slice handles exact EOF before attempting any header read, clears the stale header and payload cache, and returns normal end-of-chain. A regression creates one record, removes it, compacts its trailing tombstone to the four-byte metadata prefix, then calls `UDBRecords_nextRecord()` and asserts the database plus both streams remain open.
+- Continue the priority order from the handoff: close concrete UDB correctness defects first, then move to the independent P1 queue (PID 1/RC startup-result propagation, distinct service lifecycle/rollback callers, network/wireless state consistency, privileged storage/configuration boundaries).
 
 ## Verification boundary
 
-- Parent `a73f5b562bb6ba9f510b51bbbfb54cd8115ac13b`: SkipDBv2 #46970935039 SUCCESS (firmware integration contracts, Configure, all targets and regression tests); AI handoff #46970935337, Process inventory #46970934965, MiniUPnP NFQUEUE #46970935046, select bounds #46970934951, UDP framing #46970935016 and 802.1x #46970935107 SUCCESS.
-- Parent NVRAM audit #46970935063 and XY-C1 Firmware Validation #46970935012 were IN_PROGRESS at the last check. Do not transfer these parent results to the current source SHA.
-- The current source/test/checker slice is committed as one atomic main commit (THIS COMMIT); its exact-head Actions must be inspected. No local compile/test result is claimed. Firmware L3 and physical-router L4 remain NOT VERIFIED.
+- Parent `a73f5b562bb6ba9f510b51bbbfb54cd8115ac13b`: SkipDBv2 #46970935039 SUCCESS (60/60); AI handoff #46970935337, Process inventory #46970934965, NVRAM audit #46970935063, MiniUPnP NFQUEUE #46970935046, select bounds #46970934951, UDP framing #46970935016 and 802.1x #46970935107 SUCCESS. XY-C1 #46970935012 remained IN_PROGRESS at Build XY-C1; TRX/artifact not terminal.
+- Parent `91cff54e30e2cc14ad98a975094846f673cdb48d`: SkipDBv2 #46971882378, AI handoff #46971882408, Process inventory #46971882363, NVRAM #46971882449 and XY-C1 #46971882479 were IN_PROGRESS at checkpoint time; select bounds #46971882504, UDP framing #46971882532, NFQUEUE #46971882333 and 802.1x #46971882445 had completed SUCCESS.
+- Current tail-compaction EOF fix is one atomic source/test/checker/docs commit (THIS COMMIT); exact-SHA SkipDBv2 and AI handoff must be checked. No local compile/test result is claimed. Firmware L3 and router hardware L4 remain NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and exact-head push Actions for THIS COMMIT. Confirm SkipDBv2 Configure/build/regression tests and the AI handoff contract; inspect exact failing job logs before modifying anything.
-2. Recheck parent NVRAM #46970935063 and XY-C1 #46970935012, plus the new exact-SHA runs. Firmware L3 requires Build XY-C1, TRX verification and artifact upload on one exact production SHA; hardware L4 is separate.
-3. Keep advancing independent P1 roadmap work while any Actions remain pending: PID 1/RC startup-result propagation, distinct service lifecycle/rollback callers, network/wireless state consistency and privileged storage/configuration boundaries. Do not re-open closed slices without new evidence.
+1. Fetch live main and exact-head push Actions for THIS COMMIT. Confirm SkipDBv2 integration contracts, Configure, build and regression suite; confirm AI handoff contract. Inspect exact failing logs if either fails.
+2. Recheck the parent XY-C1 run #46971882479 and current SHA's XY-C1 run. Do not claim L3 without Build XY-C1, TRX verification and artifact upload on the same exact production SHA.
+3. Continue the P1 roadmap queue with a concrete, testable issue after this EOF boundary is green; do not re-audit closed work without new evidence.
 
 ## Mandatory handoff checkpoint
 
-Every session MUST perform a handoff checkpoint before ending. The checkpoint is mandatory; a document edit is conditional. Record exact first action, commit SHA, test evidence and Actions state.
+Every session MUST perform a handoff checkpoint before ending. The checkpoint is mandatory; update it when material facts change. Record exact first action, exact commit SHA, tests and Actions state.
 
 # Cross-session execution mandate
 
-Continue the same development stream across ChatGPT conversations. Every logical source/test/checker slice is one atomic main commit. Before context exhaustion, finish a safe slice, update this handoff when facts materially change, and leave the next GPT an exact first action/SHA. Before context exhaustion, do not ask the user what to do next; continue independent work while Actions are pending.
+Continue the same development stream across ChatGPT conversations. Every logical source/test/checker slice is one atomic main commit. Before context exhaustion, finish a safe slice, update this handoff when material facts change, and leave the next GPT an exact first action and SHA. Before context exhaustion, do not ask the user what to do next; continue independent work while Actions are pending.
 
 ## Commit protocol
 
-- Re-fetch main before tree creation and immediately before ref update. Create all blobs, one complete tree and one commit with the observed parent; update only `main` with `force:false` and exact `expected_sha`.
-- If main moves, inspect intervening commits and rebuild from the new parent. Never force-push, create feature branches/PRs, or modify the frozen backup. PENDING is not PASS.
+- Re-fetch main before tree creation and immediately before ref update. Create every blob, one complete tree and one commit with the observed parent; update only `main` with `force:false` and exact `expected_sha`.
+- If main moves, inspect intervening commits and rebuild from the new parent. Never force-push, create feature branches/PRs, or modify the frozen backup.
 
 ---
 # Previous engineering checkpoints and closed-slice history (historical; superseded by the active checkpoint above)

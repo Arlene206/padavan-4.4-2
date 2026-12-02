@@ -1103,6 +1103,9 @@ checks = {
         "UDB move accepted a forward destination and duplicated a live row",
         "test_move_rejects_unrepresentable_residual_hole",
         "UDB move accepted a hole with an unrepresentable residual fragment",
+        "static int test_next_record_at_eof_after_tail_compaction(void)",
+        "tail-hole compaction did not leave a valid EOF cursor",
+        "next-record at EOF closed a healthy compacted database",
         "static int test_compaction_splits_larger_hole(void)",
         "larger-hole compaction step failed",
         "compaction damaged the moved row payload",
@@ -8271,6 +8274,34 @@ if udb_record_move.count("UDBRecord_readHeaderAtKnownPosition_(&probe)") != 2:
     raise SystemExit("physical-boundary scanner must use the private raw header reader")
 if udb_record_cursor.count("UDBRecord_readHeaderAtKnownPosition_(") != 2:
     raise SystemExit("trusted record cursor paths must use the private raw header reader")
+next_position_start = udb_record_cursor.find(
+    "static int UDBRecords_nextPosition_(UDBRecord *record, PID_TYPE *next_pos)"
+)
+next_position_end = udb_record_cursor.find(chr(10) + "}", next_position_start)
+next_position_body = (
+    udb_record_cursor[next_position_start:next_position_end]
+    if next_position_start >= 0 and next_position_end > next_position_start else ""
+)
+eof_guard = next_position_body.find(
+    "if (record->pos == (PID_TYPE)file->maxPos)"
+)
+eof_cache_clear = next_position_body.find(
+    "UArray_setSize_(record->data, 0);", eof_guard
+)
+eof_header_clear = next_position_body.find(
+    "record->header.pid = 0;", eof_guard
+)
+eof_header_failure = next_position_body.find(
+    "if (!UDBRecord_readHeaderAtKnownPosition_(record))"
+)
+if (
+    min(eof_guard, eof_cache_clear, eof_header_clear, eof_header_failure) < 0 or
+    not (eof_guard < eof_cache_clear < eof_header_failure and
+         eof_guard < eof_header_clear < eof_header_failure)
+):
+    raise SystemExit(
+        "UDB next-record traversal must treat an exact-EOF cursor as a normal end sentinel before attempting a header read"
+    )
 if '#include "../jfile/JFileInternal.h"' not in udb_record_cursor:
     raise SystemExit("record cursor must use the shared JFile pair validator")
 for start_marker in (

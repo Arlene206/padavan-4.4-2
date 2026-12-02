@@ -935,6 +935,76 @@ done:
     return passed;
 }
 
+
+static int test_next_record_at_eof_after_tail_compaction(void)
+{
+    UDB *db = UDB_new();
+    unsigned char payload[] = {0x19, 0x2a, 0x3b, 0x4c, 0x5d};
+    Datum value = {sizeof(payload), payload};
+    UDBRecord *record;
+    PID_TYPE pid = 0;
+    char path[128];
+    int path_len, passed = 0;
+
+    if (db == NULL)
+        return 0;
+    path_len = snprintf(path, sizeof(path), "udb_tail_compact_eof_%ld",
+        (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path))
+        goto done;
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    UDB_beginTransaction(db);
+    pid = UDB_put_(db, value);
+    if (!UDB_isOpen(db) || pid == 0)
+        goto done;
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    record = UDBRecords_firstRecord(db->records);
+    if (record == NULL || UDBRecord_pid(record) != pid)
+        goto done;
+    if (UDBRecord_readDatum(record).data == NULL)
+        goto done;
+
+    UDB_beginTransaction(db);
+    UDB_removeAt_(db, pid);
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db) || !UDBRecord_isEmpty(db->records->record))
+        goto done;
+
+    /* The trailing empty extent is removed and the shared cursor is at EOF. */
+    if (UDB_compactStep(db) != 0 || !UDB_isOpen(db) ||
+        db->records->file->maxPos != (long)sizeof(PID_TYPE) ||
+        db->records->record->pos != (PID_TYPE)db->records->file->maxPos) {
+        fprintf(stderr, "tail-hole compaction did not leave a valid EOF cursor\\n");
+        goto done;
+    }
+
+    /*
+     * Traversing from that cursor must be a normal end-of-chain result.
+     * Previously the attempted header read treated EOF as corruption and
+     * closed an otherwise healthy data/journal pair.
+     */
+    if (UDBRecords_nextRecord(db->records) != NULL || !UDB_isOpen(db) ||
+        db->records->file->file == NULL || db->records->file->log == NULL) {
+        fprintf(stderr, "next-record at EOF closed a healthy compacted database\\n");
+        goto done;
+    }
+
+    passed = 1;
+
+done:
+    UDB_delete(db);
+    UDB_free(db);
+    return passed;
+}
+
 static int test_compaction_splits_larger_hole(void)
 {
     UDB *compact_db = UDB_new();
@@ -2676,6 +2746,10 @@ int main(void)
         return EXIT_FAILURE;
     }
 
+    if (!test_next_record_at_eof_after_tail_compaction()) {
+        fprintf(stderr, "tail-compaction EOF cursor regression failed\\n");
+        return EXIT_FAILURE;
+    }
     if (!test_compaction_splits_larger_hole()) {
         fprintf(stderr, "larger-hole compaction split regression failed\n");
         return EXIT_FAILURE;
