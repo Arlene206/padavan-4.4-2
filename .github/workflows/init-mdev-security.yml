@@ -227,8 +227,8 @@ jobs:
           assert "init_mdev_retry_state_is_pending(&mdev_retry_state)" in main_loop
           assert "init_mdev_retry_state_record_result(&mdev_retry_state" in main_loop
           assert main_loop.count("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)") == 2
-          assert main_loop.index("init_signals();") < main_loop.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
-          alarm_block = main_loop[main_loop.index("if (signal_state.alarm_pending)"):]
+          assert main_loop_compact.index("init_signals();") < main_loop_compact.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
+          alarm_block = main_loop_compact[main_loop_compact.index("if(signal_state.alarm_pending)"):]
           assert alarm_block.index("init_mdev_retry_state_record_result") < alarm_block.index("on_deferred_hotplug_dev")
           assert "dev_init.sh already completed mdev -s" in alarm_block
           assert "dev_init_status == 0 && mdev_init_status != 0" in retry_policy
@@ -403,12 +403,16 @@ jobs:
               assert token in test, token
 
           main_loop = body(init, "init_main_loop(void)")
-          assert "init_router_result_first_error(sysctl_status, optional_node_status)" in main_loop
-          assert "init_router_result_first_error(sysctl_status, early_sysctl_status)" in main_loop
-          assert main_loop.index("init_router_result_first_error(sysctl_status, optional_node_status)") < main_loop.index("init_router_result_first_error(sysctl_status, early_sysctl_status)")
-          assert "init_router_result_merge_boot_status" in main_loop
-          assert "router_init_status, mdev_status" in main_loop
-          assert main_loop.index("init_router_result_merge_sysctl_status") < main_loop.index("init_router_result_merge_boot_status") < main_loop.index("router_ready =")
+          main_loop_compact = "".join(main_loop.split())
+          optional_node_merge = "sysctl_status=init_router_result_first_error(sysctl_status,optional_node_status);"
+          early_sysctl_merge = "sysctl_status=init_router_result_first_error(sysctl_status,early_sysctl_status);"
+          router_init_call = "router_init_status=init_router();"
+          assert optional_node_merge in main_loop_compact
+          assert early_sysctl_merge in main_loop_compact
+          assert main_loop_compact.index(optional_node_merge) < main_loop_compact.index(early_sysctl_merge) < main_loop_compact.index(router_init_call)
+          assert "init_router_result_merge_boot_status" in main_loop_compact
+          assert "router_init_status,mdev_status" in main_loop_compact
+          assert main_loop_compact.index("init_router_result_merge_sysctl_status") < main_loop_compact.index("init_router_result_merge_boot_status") < main_loop_compact.index("router_ready=")
           assert "init_router_result_merge_boot_status" in result_policy
           assert "return init_router_result_merge_boot_status(router_status, sysctl_status);" in result_policy
           for token in (

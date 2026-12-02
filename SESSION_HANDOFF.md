@@ -18,12 +18,12 @@
 - Mdev config security #46933811875 FAILS only at its final inline Python source contract. The GNU89/ASan/UBSan PID 1/mdev policy binaries and the preceding PID 1 boot initialization contract passed. Root cause: this workflow still asserted the removed legacy assignment `if (sysctl_status == 0) sysctl_status = optional_node_status;`; production now merges clock, optional-node and sysctl results through `init_router_result_first_error()`.
 - AliyunDrive WebDAV lifecycle #46933811859 was IN_PROGRESS at last poll; treat as PENDING until a completed conclusion is available.
 
-## Current atomic follow-up
+## Current validation repair
 
 - `.github/workflows/init-mdev-security.yml` now checks the actual two first-error helper calls and asserts their chronological order before `init_router()`, after removing whitespace from the C function body. This preserves the production behavior and restores a meaningful source contract instead of reinstating obsolete code.
 - The workflow update, this handoff, roadmap evidence and dev-log checkpoint are staged as one atomic commit on parent `020d59b632ec791758adce98d3cc807fe7dff9ab`. Exact-head Actions are PENDING until they report results. This is a workflow/checker-only change; no new firmware L3 claim.
 
-## Active first actions
+## Active task
 
 1. Inspect exact-head `init-mdev-security`, `process-lifecycle-regression`, `validate-handoff-records` and the pending AliyunDrive job. Repair any new failure from its first causal log.
 2. Resume one concrete uncovered SkipDBv2/JFile persistence boundary, preserving direct-reopen semantics, O(1) PID-index lookup, recent UDB parent-stream reconciliation, fullSync marker durability, dirty-queue OOM and binary-prefix fixes.

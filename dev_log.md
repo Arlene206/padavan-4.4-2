@@ -1,3 +1,12 @@
+## 2026-12-02 — Complete duplicated PID 1 mdev inline contract and handoff heading repair
+
+- Exact-head mdev run #46934008951 on `27803f9ea9b7b7403759c109e288cbfb85b7aebd` still failed at inline checker line 294: a second copy of the PID 1 assertions retained raw multiline main_loop token/order checks after the first copy was corrected. The inline checker now compacts the function body and tests both chronological first-error merges plus their position before router initialization. Signal/alarm ordering and deferred-retry block extraction also use the compact view.
+- AI handoff run #46934008837 failed because the validator requires the literal heading `## Active task`; the concurrent handoff update had renamed it to `## Active first actions`. Restored the required heading while retaining its task sequence.
+- On `27803f9ea9b7b7403759c109e288cbfb85b7aebd`, MiniUPnP NFQUEUE #46934008880, select bounds #46934008858, UDP #46934008802 and 802.1x #46934008819 PASS. XY-C1 #46934008843 was still building at last poll; no new L3 claim. AI and mdev exact-head rerun pending.
+- Checker/workflow/handoff-only correction; no production source change or local test execution is claimed.
+
+---
+
 ## 2026-12-02 — Align mdev workflow contract with PID 1 first-error merge
 
 - On main SHA `020d59b632ec791758adce98d3cc807fe7dff9ab`, Process lifecycle #46933811871 and AI handoff validation #46933811904 PASS. The mdev security job #46933811875 passed its GNU89/ASan/UBSan policy binaries and the shared boot initialization contract, then failed only in the workflow's final inline Python assertion.
