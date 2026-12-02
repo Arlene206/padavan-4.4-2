@@ -9,6 +9,7 @@ scheduler = (MANAGER / "skipd_scheduler.c").read_text(encoding="utf-8")
 internal = (MANAGER / "skipd_internal.h").read_text(encoding="utf-8")
 main_source = (MANAGER / "skipd.c").read_text(encoding="utf-8")
 search_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBSearch.c").read_text(encoding="utf-8")
+links_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBRecordLinks.c").read_text(encoding="utf-8")
 cmake_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/CMakeLists.txt").read_text(encoding="utf-8")
 oom_test_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/tests/skipdb_lazy_record_oom.c").read_text(encoding="utf-8")
 assert "skipdb_lazy_record_oom_test" in cmake_source
@@ -30,6 +31,10 @@ assert "UDB_close(self->udb);" in record_alloc_failure, (
     "lazy record allocation failure can be mistaken for normal prefix-scan EOF"
 )
 assert "errno = ENOMEM;" in record_alloc_failure
+forward_pid_failure = links_source[links_source.index("r = SkipDB_recordAtPid_(db, p->pid);"):links_source.index("if (!SkipDBRecord_cachedReferenceIsValid_(self, p, r))", links_source.index("r = SkipDB_recordAtPid_(db, p->pid);"))]
+assert "if (SkipDB_isOpen(db))" in forward_pid_failure
+assert "UDB_close(SkipDB_udb(db));" in forward_pid_failure
+assert forward_pid_failure.index("if (SkipDB_isOpen(db))") < forward_pid_failure.index("UDB_close(SkipDB_udb(db));")
 
 for declaration in (
     "int server_init_delay(EV_P_ skipd_server *server);",

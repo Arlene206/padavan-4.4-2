@@ -150,11 +150,14 @@ SkipDBRecord *SkipDBRecord_recordAtLevel_(SkipDBRecord *self, int level)
 		SkipDB *db = (SkipDB *)self->sdb;
 		r = SkipDB_recordAtPid_(db, p->pid);
 		if (NULL == r) {
-			/* A nonzero forward PID is authoritative; treating a missing row
-			 * as an ordinary end-of-list would silently hide later records. */
-			fprintf(stderr, "SkipDB: invalid forward reference to PID %lu\n",
-				(unsigned long)p->pid);
-			UDB_close(SkipDB_udb(db));
+			/* A nonzero forward PID is authoritative. If the lower-level
+			 * lookup already closed the database, preserve its precise I/O or
+			 * allocation error instead of reporting a second missing-row error. */
+			if (SkipDB_isOpen(db)) {
+				fprintf(stderr, "SkipDB: invalid forward reference to PID %lu\n",
+					(unsigned long)p->pid);
+				UDB_close(SkipDB_udb(db));
+			}
 			return NULL;
 		}
 		if (!SkipDBRecord_cachedReferenceIsValid_(self, p, r))
