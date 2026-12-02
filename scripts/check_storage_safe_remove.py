@@ -1952,7 +1952,7 @@ require(achk_read_at < achk_gate_at and
 for checker_command in ("/sbin/fsck.fat -a", "/sbin/chkntfs -a", "/sbin/e2fsck -p"):
     require(achk_read_at < fsck_automount.index(checker_command),
             "filesystem checker command is reachable before achk_enable validation: " + checker_command)
-require("Filesystem checker NVRAM read distinguishes missing key from backend failure: PASS" in fsck_status_test,
+require("Filesystem checker NVRAM read distinguishes missing, backend and invalid values: PASS" in fsck_status_test,
         "missing checked filesystem-checker NVRAM regression")
 for path in ("trunk/user/scripts/files/sbin/storage_fsck_status.sh",
              "trunk/user/scripts/tests/storage_checker_status.sh"):
