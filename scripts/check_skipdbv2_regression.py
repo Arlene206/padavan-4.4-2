@@ -635,14 +635,25 @@ checks = {
         "scan->validEnd = cursor",
     ],
     "trunk/user/skipdbv2/skipdbv2/jfile/JFileSync.c": [
+        '#include "JFileSyncPolicy.h"',
+        "static int JFile_platformHardSync_(int fd)",
+        "return JFile_retrySyncOperation_(JFile_platformHardSync_, fd)",
         "int JFile_hardSyncFileDescriptor_(JFile *self, int fd)",
         "int JFile_truncateLogTo_(JFile *self, long size)",
+    ],
+    "trunk/user/skipdbv2/skipdbv2/jfile/JFileSyncPolicy.h": [
+        "#define JFILE_SYNC_MAX_INTERRUPTS 8U",
+        "JFile_retrySyncOperation_(JFileSyncOperation_ operation, int fd)",
+        "interruptions >= JFILE_SYNC_MAX_INTERRUPTS",
+        "errno != EINTR",
+        "return -1;",
+    ],
+    "trunk/user/skipdbv2/skipdbv2/tests/jfile_journal.c": [
         "ftruncate(fd, target)",
         "JFile_hardSyncFileDescriptor_(self, fd)",
         "void JFile_syncLogWritesToDisk(JFile *self)",
         "static void JFile_closeFailedStream_(FILE **stream)",
-        "while (result == -1 && errno == EINTR)",
-        "return result;",
+        "JFile_retrySyncOperation_(JFile_platformHardSync_, fd)",
         "errno = EBADF;",
         "errno = EINVAL;",
         "JFile_closeFailedStream_(&self->file)",
@@ -651,6 +662,11 @@ checks = {
         "void JFile_truncate_(JFile *self, off_t size)",
     ],
     "trunk/user/skipdbv2/skipdbv2/tests/jfile_journal.c": [
+        "test_hard_sync_retries_are_bounded",
+        "__wrap_fsync",
+        "JFILE_SYNC_MAX_INTERRUPTS + 1",
+        "persistent fsync EINTR was not bounded at the hard-sync API",
+        "hard-sync retry did not reach success after bounded EINTR",
         "test_truncate_commits_pending_journal_once",
         "test_failed_journal_rollback_flush_closes_stream",
         "test_needs_sync_reports_ftell_failure",
@@ -1222,7 +1238,7 @@ checks = {
         "${PROJECT_SOURCE_DIR}/tests/skipdb_record_storage.c",
         "jfile_journal_test",
         "JFILE_TEST_LINK_WRAP=1",
-        "-Wl,--wrap=fwrite -Wl,--wrap=fflush -Wl,--wrap=ftell",
+        "-Wl,--wrap=fwrite -Wl,--wrap=fflush -Wl,--wrap=ftell -Wl,--wrap=fsync",
         "add_test(NAME jfile_journal_test COMMAND jfile_journal_test)",
         "ADD_EXECUTABLE(uarray_name_lookup_test",
         "${PROJECT_SOURCE_DIR}/tests/uarray_name_lookup.c",
@@ -4336,10 +4352,11 @@ sync_source = Path("trunk/user/skipdbv2/skipdbv2/jfile/JFileSync.c").read_text()
 sync_start = sync_source.find("int JFile_hardSyncFileDescriptor_(JFile *self, int fd)")
 sync_end = sync_source.find("\n}", sync_start)
 sync_body = sync_source[sync_start:sync_end] if sync_start >= 0 and sync_end > sync_start else ""
-sync_retry = sync_body.rfind("while (result == -1 && errno == EINTR);")
-sync_return = sync_body.find("return result;", sync_retry)
-if not sync_body or sync_retry < 0 or sync_return < sync_retry:
-    raise SystemExit("JFile hard-sync helper must return the fsync/F_FULLFSYNC result after EINTR retries")
+if (
+    not sync_body or
+    "JFile_retrySyncOperation_(JFile_platformHardSync_, fd)" not in sync_body
+):
+    raise SystemExit("JFile hard-sync helper must use the bounded retry policy for fsync/F_FULLFSYNC")
 
 truncate_start = sync_source.find(
     "void JFile_truncate_(JFile *self, off_t size)"

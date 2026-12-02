@@ -1,3 +1,12 @@
+## 2026-12-02 — Bound repeated EINTR during JFile durability barriers
+
+- Parent main SHA: 6f05cc73d6d3f9ed795623997f68e6350893da72.
+- JFile_hardSyncFileDescriptor_ previously retried fsync/F_FULLFSYNC on EINTR without a bound. Persistent interruption could keep a database commit inside its durability barrier indefinitely.
+- Added a shared eight-retry policy used by both platform branches. The ninth consecutive EINTR remains a hard failure; existing callers close the failed stream, causing the coordinated UDB transaction to abort rather than claim durability.
+- The Linux journal regression wraps the real fsync() at the public hard-sync entry point. It covers persistent EINTR (bounded failure after nine calls) and eight EINTR followed by a successful real sync.
+- No local checkout/build was available. Exact-head SkipDBv2 Configure/build/CTest, AI handoff and XY-C1 Build/TRX/artifact checks are pending; no L3/L4 claim is made.
+
+---
 ## 2026-12-02 — Reject duplicate unindexed live UDB PIDs during startup
 
 - Parent main SHA: `cffbf9ff50a29522f96ad1cf7a4677055467f2a5`.

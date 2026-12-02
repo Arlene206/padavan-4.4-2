@@ -2,27 +2,25 @@
 
 ## Current repository state
 
-- Active branch: `main`; current production source head is `e54e512d5c7deb9f2cf713af18b7534f85cd9402` (`Reject duplicate unindexed live physical UDB PIDs at startup`).
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; unchanged).
-- Current exact-head host checks: SkipDBv2 Regression #46848756692 PASS, including Configure/build and CTest 59/59; Schedule Restore #46848756502 PASS; AI handoff #46848756569 PASS; Process lifecycle inventory #46848756678 PASS; MiniUPnP select/NFQUEUE/UDP #46848756508/#46848756506/#46848756838 PASS; 802.1x #46848756511 PASS; NVRAM transaction audit #46848756606 PASS.
-- Exact-head XY-C1 Firmware Validation #46848756486 is IN_PROGRESS at Build XY-C1; TRX verification and artifact upload are PENDING. Do not claim L3 until all three succeed on the same production SHA. Hardware L4 is NOT VERIFIED.
-- MTD retry hardening is in `ac0214c0dfbb5675dc430b5cd37565edbcf33857`; strict numeric CLI parsing is in `cffbf9ff50a29522f96ad1cf7a4677055467f2a5`. Exact MTD writer host workflow #46847980097 PASS, including the MTD numeric argument parsing regression step; the current e54e XY-C1 build is the outstanding firmware verification for these production changes.
-- Prior UDB startup PID allocator reconciliation is in `e464780daaf866a986ee084da9bc9933f89e6bd9`. The current duplicate-unindexed-PID rejection is in `e54e512d5c7deb9f2cf713af18b7534f85cd9402`; exact SkipDBv2 build and 59/59 CTest pass, with test #5 `udb_record_storage_test` passing.
-- PR #1 is closed and unmerged; its AliDDNS HMAC/CA-bootstrap work is already superseded/present in main.
+- Active branch: main; parent main SHA for the JFile durability-barrier retry slice: 6f05cc73d6d3f9ed795623997f68e6350893da72.
+- Frozen backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807 (read-only; unchanged).
+- Exact e54e512d5c7deb9f2cf713af18b7534f85cd9402: SkipDBv2 Regression #46848756692 PASS (Configure, all targets built, CTest 59/59); Scheduler Restore #46848756502 PASS; AI handoff #46848756569 PASS; Process inventory #46848756678 PASS; NVRAM audit #46848756606 PASS; MiniUPnP select/UDP/NFQUEUE and 802.1x #46848756508/#46848756838/#46848756506/#46848756511 PASS. XY-C1 #46848756486 passed host validations and was building firmware; TRX verification/artifact upload were pending at last poll. L3 is not claimed; hardware L4 remains NOT VERIFIED.
+- Main currently advances through documentation-only checkpoint 6f05cc73d6d3f9ed795623997f68e6350893da72. The current source slice is based on that head and preserves its refreshed roadmap/handoff evidence.
+- Exact cffbf9ff50a29522f96ad1cf7a4677055467f2a5 strict MTD numeric parsing source SHA: MTD writer host workflow #46847980097 is documented as PASS; current-head XY-C1 is the firmware gate for production changes.
+- UDB low-level callers may append unindexed caller-assigned PIDs; live physical PIDs must remain unique. Startup rejects duplicate unindexed rows without changing O(1) indexed runtime lookup.
+- PR #1 is closed and unmerged; AliDDNS HMAC/CA-bootstrap work is superseded/present in main.
 
-## Active task — Close exact-head firmware validation, then continue focused UDB storage review
+## Active task — Bound repeated EINTR during JFile durability barriers
 
-- First poll XY-C1 #46848756486 for `e54e512d5c7deb9f2cf713af18b7534f85cd9402`; verify Build XY-C1, Verify TRX output, and artifact upload individually. NVRAM, SkipDBv2, AI handoff, Process inventory, MiniUPnP and 802.1x host checks already pass on this SHA.
-- After the firmware gate closes, continue with a focused review of UDB startup rejection and transaction recovery: verify failed startup after duplicate unindexed physical PIDs leaves the persisted record/index files unchanged and the next clean open still fails closed. Add a regression only if a concrete mutation/recovery defect is found.
-- Preserve valid caller-assigned unindexed physical rows when unique; reject duplicate live PIDs; keep indexed runtime PID lookup O(1).
-
-## Completed source slices in the current work window
-
-- Bounded no-progress MTD I/O retry loops across image input, NAND dump, image verification, JFFS2 source open/read and write-all paths. Eight consecutive retries are allowed; the next interruption fails with its original errno. Positive I/O progress resets the budget; EAGAIN remains opt-in for image input.
-- Replaced permissive MTD `strtoul(optarg, 0, 0)` parsing for `-s/-p/-l/-o/-c` with full-string base-0 validation, negative-input rejection and destination-width checks; `-s` rejects values above INT_MAX.
-- Added persistent EINTR/EAGAIN, retry-progress, malformed numeric, overflow and truncation regression cases; MTD host CI passed on the exact source/test commits.
+- JFile_hardSyncFileDescriptor_ previously looped indefinitely if fsync() or Apple F_FULLFSYNC repeatedly returned EINTR.
+- A shared eight-retry helper applies to both platform callbacks. The ninth consecutive interruption returns failure; existing sync wrappers close the stream and cause the enclosing UDB commit to abort.
+- The Linux journal test wraps real fsync() and checks persistent-EINTR bounded failure plus success after eight interruptions.
+- No local checkout/build is available. Exact-head SkipDBv2 Configure/build/CTest and AI handoff must be checked, then XY-C1 Build/TRX/artifact separately. No L3/L4 claim without exact evidence.
 
 ## Cross-session execution mandate
+
+Before context exhaustion, finish each safe slice in one atomic main commit, inspect exact-SHA Actions, and keep this handoff accurate. Continue independent work while CI is pending; never modify the frozen backup, weaken compatibility, change O(1) indexed runtime lookup, or claim L3/L4 without exact evidence.
+
 
 Before context exhaustion, finish each safe slice in one atomic main commit, inspect exact-SHA Actions, and keep this handoff accurate. Continue independent work while CI is pending; never modify the frozen backup, weaken compatibility, change O(1) indexed runtime lookup, or claim L3/L4 without exact evidence.
 
@@ -248,12 +246,10 @@ Before ending this session or handing work to another GPT:
 # Cross-session execution mandate
 
 Before context exhaustion, finish each safe slice in one atomic main commit per logical task, inspect exact-SHA Actions, and perform the mandatory end-of-session accuracy checkpoint. Keep the frozen backup untouched; preserve O(1) PID-index lookup behavior; never claim tests or firmware validation without exact evidence.
-
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and the frozen backup refs; record their exact SHAs.
-2. Poll XY-C1 #46848756486 for production source `e54e512d5c7deb9f2cf713af18b7534f85cd9402`. Require Build XY-C1, TRX verification and artifact upload all SUCCESS on that exact SHA before claiming L3; inspect the corresponding job log for any failure.
-3. Confirm NVRAM #46848756606 and other exact-head host checks remain PASS; do not infer hardware L4 from CI.
-4. Once the firmware gate is closed, review failed-startup cleanup after duplicate unindexed PID detection in `UDBRecovery.c`; test on-disk index/record preservation only if code inspection exposes a concrete risk.
-5. Continue source-level stability work, retaining permitted unique unindexed rows and O(1) indexed PID lookups. Keep the frozen backup read-only.
-
+1. Fetch live main and frozen backup refs; record exact SHAs before writing.
+2. Check exact-head SkipDBv2 Regression, Scheduler Restore, AI handoff, Process inventory and XY-C1 runs for the JFile sync retry commit. Inspect failures and keep host tests separate from firmware Build/TRX/artifact.
+3. Re-query XY-C1 #46848756486 for e54e512d5c7deb9f2cf713af18b7534f85cd9402; it must finish Build, TRX verification and artifact upload on that same SHA before L3 can be claimed.
+4. Review remaining SkipDBv2 allocation/recovery paths for confirmed defects, preserving unique unindexed rows and O(1) indexed lookup.
+5. Keep backup 72f4f157a084f8184b9597ca5bf334b8080e5807 read-only; hardware L4 remains NOT VERIFIED.

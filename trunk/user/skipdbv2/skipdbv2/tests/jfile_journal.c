@@ -1,4 +1,5 @@
 #include "JFileInternal.h"
+#include "../jfile/JFileSyncPolicy.h"
 #include <errno.h>
 #include <limits.h>
 #include <sys/stat.h>
@@ -14,10 +15,14 @@ static unsigned int jfile_fail_fwrite_call;
 static int jfile_fail_fflush_once;
 static FILE *jfile_ftell_failure_stream;
 static int jfile_fail_ftell_once;
+static int jfile_sync_failure_fd = -1;
+static unsigned int jfile_sync_interruptions;
+static unsigned int jfile_sync_calls;
 
 size_t __real_fwrite(const void *ptr, size_t size, size_t count, FILE *stream);
 int __real_fflush(FILE *stream);
 long __real_ftell(FILE *stream);
+int __real_fsync(int fd);
 
 size_t __wrap_fwrite(const void *ptr, size_t size, size_t count, FILE *stream)
 {
@@ -48,6 +53,20 @@ long __wrap_ftell(FILE *stream)
 	}
 	return __real_ftell(stream);
 }
+
+int __wrap_fsync(int fd)
+{
+	if (fd == jfile_sync_failure_fd) {
+		++jfile_sync_calls;
+		if (jfile_sync_interruptions > 0) {
+			--jfile_sync_interruptions;
+			errno = EINTR;
+			return -1;
+		}
+	}
+	return __real_fsync(fd);
+}
+
 #endif
 
 static int file_contains(JFile *file, long offset, const char *expected)
@@ -240,6 +259,60 @@ done:
 }
 
 #ifdef JFILE_TEST_LINK_WRAP
+static int test_hard_sync_retries_are_bounded(void)
+{
+	JFile *file = NULL;
+	char path[128];
+	int path_len, fd, result, passed = 0;
+
+	file = JFile_new();
+	if (file == NULL)
+		return 0;
+	path_len = snprintf(path, sizeof(path), "jfile_sync_eintr_test_%ld",
+		(long)getpid());
+	if (path_len < 0 || (size_t)path_len >= sizeof(path))
+		goto done;
+	JFile_setPath_(file, path);
+	JFile_remove(file);
+	JFile_open(file);
+	if (file->file == NULL || file->log == NULL)
+		goto done;
+	fd = fileno(file->file);
+	if (fd < 0)
+		goto done;
+
+	jfile_sync_failure_fd = fd;
+	jfile_sync_interruptions = JFILE_SYNC_MAX_INTERRUPTS + 1;
+	jfile_sync_calls = 0;
+	errno = 0;
+	result = JFile_hardSyncFileDescriptor_(file, fd);
+	if (result != -1 || errno != EINTR ||
+		jfile_sync_calls != JFILE_SYNC_MAX_INTERRUPTS + 1) {
+		fprintf(stderr, "persistent fsync EINTR was not bounded at the hard-sync API\n");
+		goto done;
+	}
+
+	/* Eight interrupted attempts may be retried; the ninth can succeed. */
+	jfile_sync_interruptions = JFILE_SYNC_MAX_INTERRUPTS;
+	jfile_sync_calls = 0;
+	errno = 0;
+	result = JFile_hardSyncFileDescriptor_(file, fd);
+	if (result != 0 ||
+		jfile_sync_calls != JFILE_SYNC_MAX_INTERRUPTS + 1) {
+		fprintf(stderr, "hard-sync retry did not reach success after bounded EINTR\n");
+		goto done;
+	}
+	passed = 1;
+
+done:
+	jfile_sync_failure_fd = -1;
+	jfile_sync_interruptions = 0;
+	jfile_sync_calls = 0;
+	JFile_remove(file);
+	JFile_free(file);
+	return passed;
+}
+
 static int test_failed_journal_rollback_flush_closes_stream(void)
 {
 	JFile *file = JFile_new();
@@ -378,6 +451,10 @@ int main(void)
 	}
 	if (!test_needs_sync_reports_ftell_failure()) {
 		fprintf(stderr, "JFile dirty-state query ignored ftell failure\n");
+		goto done;
+	}
+	if (!test_hard_sync_retries_are_bounded()) {
+		fprintf(stderr, "JFile hard-sync EINTR retry regression failed\n");
 		goto done;
 	}
 #endif
