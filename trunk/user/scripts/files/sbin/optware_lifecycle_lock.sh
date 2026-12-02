@@ -297,6 +297,16 @@ optware_lifecycle_umount_opt()
 # Preserve NVRAM backend errors instead of collapsing them into an empty
 # selector. A missing key remains a successful empty result.
 # Report failures when removable-storage startup notification cannot be stored.
+# Distinguish a missing optional /opt directory from an unsafe symlink.
+# Return 0 for a real directory, 1 when absent/not a directory, and 3 for a symlink.
+optware_lifecycle_check_opt_source()
+{
+	[ "$#" -eq 1 ] && [ -n "$1" ] || return 2
+	[ ! -L "$1" ] || return 3
+	[ -d "$1" ] || return 1
+	return 0
+}
+
 optware_lifecycle_request_mount_start()
 {
 	[ "$#" -eq 0 ] || return 2

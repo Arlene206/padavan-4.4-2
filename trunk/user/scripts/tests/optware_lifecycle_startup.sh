@@ -218,6 +218,64 @@ fi
 }
 echo "Optware mount-start NVRAM marker propagates set errors: PASS"
 
+# Removable media must not redirect the /opt bind mount through a symlink.
+mkdir -p "$tmpdir/opt-source-real"
+: > "$tmpdir/opt-source-file"
+ln -s "$tmpdir/opt-source-real" "$tmpdir/opt-source-link"
+ln -s "$tmpdir/opt-source-missing" "$tmpdir/opt-source-dangling"
+optware_lifecycle_check_opt_source "$tmpdir/opt-source-real" || {
+	echo "real Optware source directory was rejected" >&2
+	exit 1
+}
+if optware_lifecycle_check_opt_source "$tmpdir/opt-source-link"; then
+	echo "symbolic-link Optware source directory was accepted" >&2
+	exit 1
+else
+	opt_source_status=$?
+fi
+[ "$opt_source_status" -eq 3 ] || {
+	echo "symbolic-link Optware source returned unexpected status: $opt_source_status" >&2
+	exit 1
+}
+if optware_lifecycle_check_opt_source "$tmpdir/opt-source-dangling"; then
+	echo "dangling symbolic-link Optware source directory was accepted" >&2
+	exit 1
+else
+	opt_source_status=$?
+fi
+[ "$opt_source_status" -eq 3 ] || {
+	echo "dangling symbolic-link Optware source returned unexpected status: $opt_source_status" >&2
+	exit 1
+}
+optware_lifecycle_check_opt_source "$tmpdir/opt-source-file" && {
+	echo "non-directory Optware source was accepted" >&2
+	exit 1
+}
+opt_source_status=$?
+[ "$opt_source_status" -eq 1 ] || {
+	echo "non-directory Optware source returned unexpected status: $opt_source_status" >&2
+	exit 1
+}
+optware_lifecycle_check_opt_source "$tmpdir/opt-source-missing" && {
+	echo "missing Optware source was accepted" >&2
+	exit 1
+}
+opt_source_status=$?
+[ "$opt_source_status" -eq 1 ] || {
+	echo "missing Optware source returned unexpected status: $opt_source_status" >&2
+	exit 1
+}
+optware_lifecycle_check_opt_source && {
+	echo "Optware source helper accepted missing arguments" >&2
+	exit 1
+}
+opt_source_status=$?
+[ "$opt_source_status" -eq 2 ] || {
+	echo "Optware source helper returned unexpected argument status: $opt_source_status" >&2
+	exit 1
+}
+echo "Optware mount rejects symlinked /opt sources: PASS"
+
 # Package updaters must run without inheriting the lock and their failures
 # must remain visible to opt-start.sh instead of being converted to success.
 write_mock "$tmpdir/bin/updater-success" <<'MOCK'

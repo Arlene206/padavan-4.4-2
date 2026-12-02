@@ -113,6 +113,17 @@ require('nvram settmp usb_opt_start=1' in mount_start_helper and
 require('optware_lifecycle_request_mount_start' in mount_caller and
         'nvram settmp usb_opt_start=1' not in mount_caller,
         "removable-storage mount must fail when startup notification cannot be persisted")
+require('optware_lifecycle_check_opt_source()' in helper and
+        '[ ! -L "$1" ] || return 3' in helper,
+        "Optware bind source helper must reject final-component symlinks")
+opt_source_guard = mount_caller.index('optware_lifecycle_check_opt_source "$2/opt"')
+opt_source_status = mount_caller.index('opt_source_status=$?', opt_source_guard)
+opt_bind = mount_caller.index('mount -o bind "$2/opt" /opt')
+require(opt_source_guard < opt_source_status < opt_bind and
+        'refusing unsafe or symbolic-link Optware source directory' in mount_caller,
+        "opt-mount must reject symlinked removable /opt sources before binding")
+require('Optware mount rejects symlinked /opt sources: PASS' in start_test,
+        "missing removable /opt source symlink regression")
 require('Optware mount-start NVRAM marker propagates set errors: PASS' in start_test,
         "missing Optware mount-start NVRAM write regression")
 require('optware_lifecycle_run_package_updater()' in helper and

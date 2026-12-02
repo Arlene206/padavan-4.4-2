@@ -40,10 +40,18 @@ if mountpoint -q /opt; then
 	exit 0
 fi
 
-# check dir "opt" exist on the drive root
-if [ ! -d "$2/opt" ]; then
+# check dir "opt" exist on the drive root. Never follow a symlink
+# supplied by a removable filesystem into an unrelated host directory.
+optware_lifecycle_check_opt_source "$2/opt"
+opt_source_status=$?
+if [ "$opt_source_status" -eq 1 ]; then
 	optware_release_lifecycle_lock
 	exit 0
+fi
+if [ "$opt_source_status" -ne 0 ]; then
+	logger -t "$self_name" "refusing unsafe or symbolic-link Optware source directory [$2/opt]"
+	optware_release_lifecycle_lock
+	exit 1
 fi
 
 logger -t "${self_name}" "started [$@]"
