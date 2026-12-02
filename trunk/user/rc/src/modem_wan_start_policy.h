@@ -343,9 +343,10 @@ modem_wan_unplug_interface_down_result(int ifconfig_status,
 }
 
 /*
- * PPTP/L2TP require a working physical IPv4 underlay. PPPoE receives its
- * address over the PPP session, so a missing physical lease remains
- * best-effort; a WISP association failure is gated separately.
+ * Shared by USB RAS and regular PPP startup so their underlay decisions do
+ * not drift. PPTP/L2TP require a working physical IPv4 underlay; PPPoE
+ * receives its address over the PPP session, so a missing physical lease
+ * remains best-effort. WISP association failure is gated independently.
  */
 static inline int
 modem_wan_start_ppp_physical_failure_is_fatal(int is_pppoe, int wanx_status)
