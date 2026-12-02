@@ -39,8 +39,11 @@ mtd_write_cleanup_header = (ROOT / "trunk/user/mtd_write/src/mtd_write_cleanup_p
 mtd_write_cleanup_test = (ROOT / "trunk/user/mtd_write/tests/mtd_write_cleanup_policy.c").read_text()
 mtd_close_result_header = (ROOT / "trunk/user/mtd_write/src/mtd_close_result_policy.h").read_text()
 mtd_close_result_test = (ROOT / "trunk/user/mtd_write/tests/mtd_close_result_policy.c").read_text()
+mtd_buffer_header = (ROOT / "trunk/user/mtd_write/src/mtd_buffer_policy.h").read_text()
+mtd_buffer_test = (ROOT / "trunk/user/mtd_write/tests/mtd_buffer_policy.c").read_text()
 mtd_type_test = (ROOT / "trunk/user/mtd_write/tests/mtd_type_policy.c").read_text()
 mtd_workflow = (ROOT / ".github/workflows/mtd-storage-save-retry.yml").read_text()
+xy_workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
 
 match = re.search(r"(?ms)^func_save\(\)\n\{(.*?)^\}\s*$", source)
 if match is None:
@@ -376,10 +379,23 @@ mtd_write_end = mtd_writer.index("\nstatic void usage", mtd_write_start)
 mtd_write_source = mtd_writer[mtd_write_start:mtd_write_end]
 assert "mtd_strdup_checked(strdup, mtd, &str)" in mtd_check_source
 assert "if (str)" in mtd_check_source and "free(str)" in mtd_check_source
-assert "if (!buf)" in mtd_check_source and "saved_errno = errno ? errno : ENOMEM" in mtd_check_source
+assert "mtd_buffer_reserve(realloc, &buf, &buf_capacity" in mtd_check_source
+assert "static size_t buf_capacity = 0;" in mtd_writer
+assert "saved_errno = errno ? errno : ENOMEM" in mtd_check_source
 assert "close(fd)" in mtd_check_source
 assert "mtd_close_result(0, 0, close_status, close_errno" in mtd_check_source
 assert "Could not close MTD device" in mtd_check_source
+assert '#include "mtd_buffer_policy.h"' in mtd_writer
+assert "required <= *capacity" in mtd_buffer_header
+assert "errno = 0;" in mtd_buffer_header and "errno = ENOMEM;" in mtd_buffer_header
+for token in (
+    "larger later partition did not grow",
+    "smaller partition caused a needless shrink",
+    "failed growth did not preserve buffer",
+    "allocator failure without errno did not become ENOMEM",
+    "MTD multi-partition image buffer capacity regression: PASS",
+):
+    assert token in mtd_buffer_test, "MTD buffer-capacity test misses " + token
 assert "errno = saved_errno" in mtd_check_source
 assert "mtd_strdup_checked(strdup, mtd, &str)" in mtd_write_source
 assert "copy MTD device list" in mtd_write_source
@@ -423,6 +439,10 @@ assert "mtd_close_result(result, operation_errno, close_status" in mtd_writer
 assert "operation failure over a secondary close failure" in mtd_close_result_header
 assert "close failure replaced the original erase error" in mtd_close_result_test
 assert mtd_workflow.count('      - "trunk/user/mtd_write/src/mtd_close_result_policy.h"') == 2
+assert mtd_workflow.count('      - "trunk/user/mtd_write/src/mtd_buffer_policy.h"') == 2
+assert mtd_workflow.count('      - "trunk/user/mtd_write/tests/mtd_buffer_policy.c"') == 2
+assert "Run MTD multi-partition buffer capacity regression" in mtd_workflow
+assert "trunk/user/mtd_write/src/mtd_buffer_policy.h" in xy_workflow
 assert mtd_workflow.count('      - "trunk/user/mtd_write/tests/mtd_close_result_policy.c"') == 2
 assert "Run MTD close error precedence regression" in mtd_workflow
 assert mtd_workflow.count('      - "trunk/user/mtd_write/src/mtd_write_cleanup_policy.h"') == 2

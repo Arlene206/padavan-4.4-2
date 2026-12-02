@@ -1,3 +1,16 @@
+## 2026-12-02 UTC — Size the MTD image buffer for every partition in a target list
+
+- Parent main SHA: ac2c857fa2ce25ae374b5fa5295f8c85d6e33e84.
+- `mtd_check()` allocated the global image buffer using only the first partition's erase size. A later colon-separated partition can expose a larger erase size; on rollover, `mtd_check_open()` updates global `erasesize`, then `mtd_image_read_block()` could overrun the smaller first-partition allocation.
+- Added `mtd_buffer_reserve()` and a tracked capacity. Preflight grows the reusable buffer for every partition without shrinking it; successful `realloc` preserves already-read image-prefix bytes, and allocation failure leaves the old pointer/capacity intact and maps a missing allocator errno to ENOMEM.
+- Added a sanitizer-enabled regression for 4 KiB → 16 KiB partition growth, no shrink on smaller later partitions, content preservation, allocation failure/errno precedence and missing callback validation. MTD workflow filters/build step and XY-C1 production-input detector include the new header.
+- Local validation: GNU89 `-Wall -Wextra -Werror`, AddressSanitizer, UndefinedBehaviorSanitizer and leak detection — PASS.
+- Parent exact-SHA MTD #46812679657 and AI handoff #46812679659 PASS on `ac2c857fa2ce25ae374b5fa5295f8c85d6e33e84`. XY-C1 #46812679658 was still at `Build XY-C1`; NVRAM #46812679606 was auditing raw ioctl paths. This production-header change should trigger a new exact-SHA target build; no Build/TRX/artifact result is claimed.
+- No physical-router L4 claim.
+- Resulting commit: THIS COMMIT.
+
+---
+
 ## 2026-12-02 UTC — Propagate MTD preflight descriptor close failures
 
 - Parent main SHA: 7ee93aaab405d4e1993dc8123ed45137569469be.

@@ -2,22 +2,22 @@
 
 ## Current repository state
 
-- Main SHA at the start of this MTD preflight-close slice: 7ee93aaab405d4e1993dc8123ed45137569469be. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
-- Exact parent MTD workflow #46812485125 PASS, including the unlock-return regression, all prior MTD tests and static checker. AI handoff contract #46812485188 PASS. MiniUPnP suites #46812485101/#46812485082/#46812485060, 802.1x #46812485198, and process inventory #46812485033 PASS on the parent SHA.
-- XY-C1 #46812485111 and NVRAM boundary #46812485055 were IN_PROGRESS at last poll. The XY workflow had reached the firmware build path on the earlier head; inspect exact commit runs and require Build, TRX verification and artifact upload before an L3 claim.
+- Main SHA at the start of this MTD multi-partition buffer slice: ac2c857fa2ce25ae374b5fa5295f8c85d6e33e84. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
+- Parent exact-SHA MTD workflow #46812679657 PASS, including the preflight-close check and all writer/storage regressions. AI handoff contract #46812679659 PASS.
+- XY-C1 #46812679658 was at `Build XY-C1` and NVRAM #46812679606 was auditing raw ioctl paths at last poll. The buffer policy header is a production input and is now included in both MTD trigger paths and the XY-C1 change detector; inspect exact-SHA firmware Build/TRX/artifact after this commit.
 - No physical-router validation has been performed; hardware L4 is NOT VERIFIED.
 
-## Active task — Propagate MTD preflight close failures
+## Active task — Prevent image-buffer overflow across mixed-geometry MTD partitions
 
-- `mtd_check()` opened all target partitions as a preflight check but ignored each successful descriptor's `close(fd)` result. It could therefore return success even when descriptor closure failed.
-- Successful preflight close now goes through `mtd_close_result()`. A close error is logged, the copied colon-list string is freed, the saved errno is restored, and preflight rejects the target before a write command proceeds.
-- Existing close-result regression covers close failure after an otherwise successful operation; its message now names MTD preflight. The static checker requires the shared result policy call inside `mtd_check()`.
+- The image buffer was allocated once at the first target partition's erase size. The preflight loop then opened later partitions and changed global `erasesize`, but it never enlarged the buffer. During rollover to a later partition with a larger erase block, `mtd_image_read_block()` could overrun the original allocation.
+- Added a tracked buffer capacity and `mtd_buffer_reserve()`; `mtd_check()` now grows the buffer for each partition and never shrinks it. Failed `realloc` leaves the original pointer/capacity intact and maps a missing allocator errno to ENOMEM.
+- Regression covers mixed partition geometries (4 KiB → 16 KiB), no needless shrink, preservation of previously buffered image bytes, realloc failure and error fallback. MTD workflow compiles with ASan/UBSan; XY-C1 detector tracks the new production header.
 
 ## Exact validation and next action
 
-- Local close-result regression: GNU89 `-Wall -Wextra -Werror`, ASan/UBSan and leak detection PASS.
-- Parent MTD #46812485125 PASS and AI handoff #46812485188 PASS. Parent XY-C1 #46812485111 and NVRAM #46812485055 were still running at last poll.
-- Next GPT first action: inspect exact-head MTD, XY-C1, NVRAM and handoff runs for this change. If XY remains PENDING, audit any additional MTD preflight/open/close paths that may silently discard a descriptor error. Never claim firmware L3 without exact-SHA Build/TRX/artifact success.
+- Local capacity regression: GNU89 `-Wall -Wextra -Werror`, ASan/UBSan and leak detection PASS.
+- Parent MTD #46812679657 PASS and AI handoff #46812679659 PASS. Parent XY-C1 #46812679658 was at Build XY-C1; NVRAM #46812679606 was auditing raw ioctl paths.
+- Next GPT first action: inspect exact-head MTD, XY-C1, NVRAM and handoff runs for this commit. Confirm the new buffer checker and test pass; firmware L3 only after exact-SHA Build, TRX verification and artifact upload all pass. Then continue target-fixup and remaining MTD error-path audit.
 - No hardware L4 claim.
 
 ## Cross-session execution mandate

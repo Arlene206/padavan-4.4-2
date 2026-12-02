@@ -60,6 +60,7 @@
 #include "mtd_type_policy.h"
 #include "mtd_write_cleanup_policy.h"
 #include "mtd_close_result_policy.h"
+#include "mtd_buffer_policy.h"
 
 //#include <libubox/md5.h>
 
@@ -94,6 +95,7 @@ enum mtd_image_format {
 };
 
 static char *buf = NULL;
+static size_t buf_capacity = 0;
 static char *imagefile = NULL;
 static enum mtd_image_format imageformat = MTD_IMAGE_FORMAT_UNKNOWN;
 static char *jffs2file = NULL, *jffs2dir = JFFS2_DEFAULT_DIR;
@@ -287,16 +289,14 @@ static int mtd_check(const char *mtd)
 			return 0;
 		}
 
-		if (!buf) {
-			buf = malloc(erasesize);
-			if (!buf) {
-				saved_errno = errno ? errno : ENOMEM;
-				close(fd);
-				if (str)
-					free(str);
-				errno = saved_errno;
-				return 0;
-			}
+		if (mtd_buffer_reserve(realloc, &buf, &buf_capacity,
+				       (size_t)erasesize) < 0) {
+			saved_errno = errno ? errno : ENOMEM;
+			close(fd);
+			if (str)
+				free(str);
+			errno = saved_errno;
+			return 0;
 		}
 
 		{
