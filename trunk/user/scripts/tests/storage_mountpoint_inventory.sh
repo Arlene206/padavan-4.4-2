@@ -173,9 +173,9 @@ expect_status 1 /media/usb "$mounts"
 printf '/dev/sda1 /media/usb ext4 rw 0 0\n/dev/sdb1 /media/usb ext4 rw 0 0\n' > "$mounts"
 expect_status 1 /media/usb "$mounts"
 
-# A mountpoint absent from the inventory is UNKNOWN, not a foreign-owner result.
+# An empty procfs snapshot cannot prove that the mountpoint is absent.
 : > "$mounts"
-expect_status 2 /media/usb "$mounts"
+expect_status 3 /media/usb "$mounts"
 
 # An unreadable inventory is UNKNOWN, not an absent mountpoint.
 mkdir "$tmpdir/not-a-mount-table"
@@ -189,6 +189,13 @@ expect_status 3 /media/usb "$mounts"
 # unmount based on an incomplete or shifted mount-table record.
 printf '/dev/sda1 /media/usb ext4 rw 0 0 unexpected\n' > "$mounts"
 expect_status 3 /media/usb "$mounts"
+
+# A complete-looking six-column final row without a newline is truncated.
+# Command substitution must not manufacture the missing procfs terminator.
+printf '%s' '/dev/sda1 /media/usb ext4 rw 0 0' > "$mounts"
+expect_status 3 /media/usb "$mounts"
+echo "Automount mount ownership inventory rejects unterminated rows: PASS"
+
 
 # Swap activation must distinguish an active device, a fully inventoried
 # inactive device, and an unreadable or malformed /proc/swaps snapshot.

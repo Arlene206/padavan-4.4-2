@@ -159,6 +159,7 @@ daemon_wait_policy = read("trunk/user/rc/src/service_daemon_wait_policy.h")
 workflow = read(".github/workflows/storage-hotplug-stability.yml")
 xy_workflow = read(".github/workflows/xy-c1-firmware-validation.yml")
 fsck_automount = read("trunk/user/scripts/files/sbin/automount.sh")
+mount_owner_test = read("trunk/user/scripts/tests/storage_mountpoint_inventory.sh")
 fsck_status_policy = read("trunk/user/scripts/files/sbin/storage_fsck_status.sh")
 fsck_status_test = read("trunk/user/scripts/tests/storage_checker_status.sh")
 push_at = workflow.index("  push:\n    paths:\n")
@@ -1950,6 +1951,17 @@ require('case "$_storage_fsck_achk_enable" in' in fsck_status_policy and
 require("nvram get achk_enable" not in fsck_automount and
         "achk_enable=$(storage_fsck_read_achk_enable)" in fsck_automount,
         "automount must not use the unchecked filesystem-checker NVRAM getter")
+mount_owner_start = fsck_automount.index("mount_from_device()")
+mount_owner_end = fsck_automount.index("\\n}\\n", mount_owner_start)
+mount_owner_reader = fsck_automount[mount_owner_start:mount_owner_end]
+require('cat "$mounts_file" 2>/dev/null && printf' in mount_owner_reader and
+        'mount_inventory=${mount_inventory%.}' in mount_owner_reader and
+        "records == 0" in mount_owner_reader and
+        "unterminated rows: PASS" in mount_owner_test,
+        "automount mount ownership must reject empty and unterminated procfs snapshots")
+require('trunk/user/scripts/tests/storage_mountpoint_inventory.sh' in workflow and
+        workflow.count('"trunk/user/scripts/tests/storage_mountpoint_inventory.sh"') >= 2,
+        "storage push/PR filters must run the mount-owner inventory regression")
 achk_read_at = fsck_automount.index("achk_enable=$(storage_fsck_read_achk_enable)")
 achk_gate_at = fsck_automount.index('if [ "$achk_enable" != "0" ]', achk_read_at)
 achk_error_block = fsck_automount[achk_read_at:achk_gate_at]

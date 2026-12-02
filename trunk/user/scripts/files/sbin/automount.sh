@@ -455,16 +455,29 @@ mount_from_device()
 		mounts_file=$2
 	fi
 
-	# Read errors and malformed records are UNKNOWN, never "not mounted".
-	if mount_inventory=$(cat "$mounts_file" 2>/dev/null); then
-		:
+	# Preserve the procfs record terminator across command substitution.
+	# Without the sentinel, an unterminated final row could be mistaken for a
+	# complete mount record and authorize an unsafe unmount.
+	if mount_inventory=$(cat "$mounts_file" 2>/dev/null && printf '.'); then
+		case "$mount_inventory" in
+			*.) mount_inventory=${mount_inventory%.} ;;
+			*) return 3 ;;
+		esac
 	else
 		return 3
 	fi
+	case "$mount_inventory" in
+		*'
+') ;;
+		*) return 3 ;;
+	esac
 
 	if mount_state=$(printf '%s\n' "$mount_inventory" | awk -v mount="$1" -v device="$dev_full" '
 		NF == 0 { next }
 		NF != 6 { invalid = 1; next }
+		{
+			records++
+		}
 		$2 == mount {
 			if ($1 == device)
 				found = 1
@@ -472,7 +485,7 @@ mount_from_device()
 				conflict = 1
 		}
 		END {
-			if (invalid)
+			if (invalid || records == 0)
 				print "unknown"
 			else if (conflict)
 				print "foreign"
