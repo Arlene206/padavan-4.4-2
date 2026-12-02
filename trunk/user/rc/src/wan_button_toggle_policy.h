@@ -8,6 +8,27 @@
  * button action. Other probe failures are UNKNOWN and must not start or stop
  * WAN services based on an unverified state.
  */
+/*
+ * WAN buttons are router-only. Unknown or malformed router/AP mode must
+ * suppress the action, while preserving the checked NVRAM error for logs.
+ */
+static inline int
+wan_button_router_action_status(int read_status, int is_ap_mode,
+                                int *allowed)
+{
+        if (allowed == NULL)
+                return EINVAL;
+
+        *allowed = 0;
+        if (read_status != 0)
+                return read_status > 0 ? read_status : EIO;
+        if (is_ap_mode != 0 && is_ap_mode != 1)
+                return EINVAL;
+
+        *allowed = (is_ap_mode == 0);
+        return 0;
+}
+
 static inline int
 wan_button_toggle_decide(int probe_status, int interface_is_up,
                          int *disconnect)

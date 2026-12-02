@@ -203,6 +203,22 @@ assert "return storage_status;" in reset_action
 assert "return nvram_status;" in reset_action
 assert "return exit_status;" in reset_action
 
+mode_gate = function_body(btn_action, "ez_action_router_mode_allowed(")
+assert "get_ap_mode_status(&is_ap_mode)" in mode_gate
+assert "wan_button_router_action_status(" in mode_gate
+assert "if (status != 0)" in mode_gate
+assert "cannot determine router/AP mode; skipping WAN button action" in mode_gate
+assert "test_router_mode_gate_requires_a_successful_checked_read" in wan_toggle_test
+assert "wan_button_router_action_status" in wan_toggle_policy
+for action, label in (
+    ("ez_action_wan_down(void)", "WAN disconnect"),
+    ("ez_action_wan_reconnect(void)", "WAN reconnect"),
+    ("ez_action_wan_toggle(void)", "WAN toggle"),
+):
+    action_body = function_body(btn_action, action)
+    assert 'ez_action_router_mode_allowed("' + label + '")' in action_body
+    assert "get_ap_mode()" not in action_body
+
 wan_toggle_action = function_body(btn_action, "ez_action_wan_toggle(void)")
 assert '#include "wan_button_toggle_policy.h"' in btn_action
 assert "get_interface_flags(wan_ifname)" in wan_toggle_action

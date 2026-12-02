@@ -116,10 +116,27 @@ ez_action_usb_saferemoval(int port)
 #endif
 }
 
+static int
+ez_action_router_mode_allowed(const char *action)
+{
+	int is_ap_mode = 0, allowed = 0;
+	int status;
+
+	status = get_ap_mode_status(&is_ap_mode);
+	status = wan_button_router_action_status(status, is_ap_mode, &allowed);
+	if (status != 0) {
+		logmessage("gpio_btn",
+			   "cannot determine router/AP mode; skipping WAN button action %s (status=%d)",
+			   action, status);
+		return 0;
+	}
+	return allowed;
+}
+
 static void
 ez_action_wan_down(void)
 {
-	if (get_ap_mode())
+	if (!ez_action_router_mode_allowed("WAN disconnect"))
 		return;
 
 	logmessage("gpio_btn", "Perform ez-button %s...", "WAN disconnect");
@@ -130,7 +147,7 @@ ez_action_wan_down(void)
 static void
 ez_action_wan_reconnect(void)
 {
-	if (get_ap_mode())
+	if (!ez_action_router_mode_allowed("WAN reconnect"))
 		return;
 
 	logmessage("gpio_btn", "Perform ez-button %s...", "WAN reconnect");
@@ -147,7 +164,7 @@ ez_action_wan_toggle(void)
 	int should_disconnect;
 	int status;
 
-	if (get_ap_mode())
+	if (!ez_action_router_mode_allowed("WAN toggle"))
 		return;
 
 	wan_ifname = get_man_ifname(0);

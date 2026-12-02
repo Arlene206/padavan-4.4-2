@@ -42,6 +42,26 @@ test_probe_errors_suppress_both_wan_actions(void)
 }
 
 static void
+test_router_mode_gate_requires_a_successful_checked_read(void)
+{
+        int allowed = 99;
+
+        assert(wan_button_router_action_status(0, 0, &allowed) == 0);
+        assert(allowed == 1);
+        assert(wan_button_router_action_status(0, 1, &allowed) == 0);
+        assert(allowed == 0);
+
+        allowed = 99;
+        assert(wan_button_router_action_status(EACCES, 0, &allowed) == EACCES);
+        assert(allowed == 0);
+        assert(wan_button_router_action_status(-1, 0, &allowed) == EIO);
+        assert(allowed == 0);
+        assert(wan_button_router_action_status(0, 2, &allowed) == EINVAL);
+        assert(allowed == 0);
+        assert(wan_button_router_action_status(0, 0, NULL) == EINVAL);
+}
+
+static void
 test_invalid_output_is_rejected(void)
 {
         assert(wan_button_toggle_decide(0, 1, NULL) == EINVAL);
@@ -53,6 +73,7 @@ main(void)
         test_verified_interface_state_selects_one_action();
         test_only_absent_interface_errors_keep_reconnect_semantics();
         test_probe_errors_suppress_both_wan_actions();
+        test_router_mode_gate_requires_a_successful_checked_read();
         test_invalid_output_is_rejected();
         puts("WAN button toggle fail-closed policy: PASS");
         return 0;
