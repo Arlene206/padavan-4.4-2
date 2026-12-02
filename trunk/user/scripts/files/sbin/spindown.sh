@@ -50,14 +50,82 @@ if ! flock 9; then
 	exit 1
 fi
 
-# Return 0 when the disk or one of its partitions is mounted, 1 only
-# after a complete mount-table read proves it is absent, and 2 on any error.
+# Compare a mount source to the real block-device identity. /dev/disk/by-*
+# and /dev/disk/by-id entries are symlinks, so string-prefix checks alone can
+# miss a mounted partition and incorrectly allow hdparm to stop its disk.
+# Return 0 for the disk/partition, 1 for an unrelated source, 2 if unknown.
+spindown_mount_source_matches_device() {
+	spindown_mount_source=$1
+	spindown_mount_device=$2
+	spindown_mount_device_root=$3
+
+	case "$spindown_mount_source" in
+		"$spindown_mount_device_root/$spindown_mount_device") return 0 ;;
+		"$spindown_mount_device_root/$spindown_mount_device"*)
+			spindown_source_suffix=${spindown_mount_source#"$spindown_mount_device_root/$spindown_mount_device"}
+			case "$spindown_mount_device" in
+				mmcblk[0-9]*)
+					case "$spindown_source_suffix" in p[1-9]*) spindown_source_suffix=${spindown_source_suffix#p} ;; *) spindown_source_suffix=invalid ;; esac
+					;;
+				*)
+					;;
+			esac
+			case "$spindown_source_suffix" in
+				''|0*|*[!0-9]*) ;;
+				*) return 0 ;;
+			esac
+			;;
+		"$spindown_mount_device_root"/*) ;;
+		*) return 1 ;;
+	esac
+
+	spindown_source_identity=$(stat -L -c '%F:%t:%T' "$spindown_mount_source" 2>/dev/null) || return 2
+	case "$spindown_source_identity" in
+		"block special file:"*) ;;
+		*) return 1 ;;
+	esac
+
+	case "$spindown_mount_device" in
+		mmcblk[0-9]*) set -- "$spindown_mount_device_root/$spindown_mount_device" "$spindown_mount_device_root/$spindown_mount_device"p[1-9]* ;;
+		*) set -- "$spindown_mount_device_root/$spindown_mount_device" "$spindown_mount_device_root/$spindown_mount_device"[1-9]* ;;
+	esac
+	for spindown_candidate do
+		[ -e "$spindown_candidate" ] || continue
+		spindown_candidate_name=${spindown_candidate#"$spindown_mount_device_root"/}
+		case "$spindown_candidate_name" in
+			"$spindown_mount_device") ;;
+			"$spindown_mount_device"*)
+				spindown_candidate_suffix=${spindown_candidate_name#"$spindown_mount_device"}
+				case "$spindown_mount_device" in
+					mmcblk[0-9]*)
+						case "$spindown_candidate_suffix" in p[1-9]*) spindown_candidate_suffix=${spindown_candidate_suffix#p} ;; *) continue ;; esac
+						;;
+					*) ;;
+				esac
+				case "$spindown_candidate_suffix" in
+					''|0*|*[!0-9]*) continue ;;
+					*) ;;
+				esac
+				;;
+			*) continue ;;
+		esac
+		spindown_candidate_identity=$(stat -L -c '%F:%t:%T' "$spindown_candidate" 2>/dev/null) || return 2
+		[ "$spindown_candidate_identity" = "$spindown_source_identity" ] && return 0
+	done
+	return 1
+}
+
+# Return 0 when the disk or one of its partitions is mounted, 1 only after a
+# complete mount-table read proves it is absent, and 2 on any incomplete read.
+# The optional device-root parameter allows alias resolution to be regression
+# tested against a temporary /dev tree; production callers use /dev.
 spindown_mount_status() {
 	spindown_device=$1
 	spindown_mounts_file=$2
+	spindown_device_root=${3:-/dev}
 
 	if [ -z "$spindown_device" ] || [ -z "$spindown_mounts_file" ] ||
-	   [ ! -r "$spindown_mounts_file" ]; then
+	   [ -z "$spindown_device_root" ] || [ ! -r "$spindown_mounts_file" ]; then
 		return 2
 	fi
 	if spindown_mount_snapshot=$(cat "$spindown_mounts_file" && printf '.'); then
@@ -75,7 +143,8 @@ spindown_mount_status() {
 ') ;;
 		*) return 2 ;;
 	esac
-	printf '%s' "$spindown_mount_snapshot" | awk -v dev="/dev/$spindown_device" '
+
+	if ! spindown_mount_sources=$(printf '%s' "$spindown_mount_snapshot" | awk -v root="$spindown_device_root" '
 NF == 0 { next }
 NF != 6 {
 	invalid = 1
@@ -83,25 +152,29 @@ NF != 6 {
 }
 {
 	records++
-	source = $1
-	if (source == dev) {
-		found = 1
-	} else if (index(source, dev) == 1) {
-		suffix = substr(source, length(dev) + 1)
-		if (suffix ~ /^[0-9]+$/ || suffix ~ /^p[0-9]+$/)
-			found = 1
-	}
+	if (index($1, root "/") == 1)
+		print $1
 }
 END {
 	if (invalid || records == 0)
 		exit 2
-	exit !found
-}'
-	spindown_awk_status=$?
-	case "$spindown_awk_status" in
-		0|1) return "$spindown_awk_status" ;;
-		*) return 2 ;;
-	esac
+}'); then
+		return 2
+	fi
+
+	while IFS= read -r spindown_mount_source; do
+		[ -n "$spindown_mount_source" ] || continue
+		spindown_mount_source_matches_device "$spindown_mount_source" "$spindown_device" "$spindown_device_root"
+		spindown_source_status=$?
+		case "$spindown_source_status" in
+			0) return 0 ;;
+			1) ;;
+			*) return 2 ;;
+		esac
+	done <<EOF_SPINDOWN_MOUNT_SOURCES
+$spindown_mount_sources
+EOF_SPINDOWN_MOUNT_SOURCES
+	return 1
 }
 
 # Return 0 for an active swap partition, 1 when a complete /proc/swaps

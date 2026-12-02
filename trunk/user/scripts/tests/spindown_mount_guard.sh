@@ -5,7 +5,7 @@ script=${1:-trunk/user/scripts/files/sbin/spindown.sh}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' 0 HUP INT TERM
 
-sed -n '/^spindown_mount_status() {$/,/^# Refuse to spin down/{ /^# Refuse to spin down/d; p; }' "$script" > "$tmp/mount-function.sh"
+sed -n '/^spindown_mount_source_matches_device() {$/,/^# Refuse to spin down/{ /^# Refuse to spin down/d; p; }' "$script" > "$tmp/mount-function.sh"
 [ -s "$tmp/mount-function.sh" ] || {
 	echo "could not extract spindown_mount_status" >&2
 	exit 1
@@ -22,6 +22,50 @@ spindown_mount_status sda "$tmp/mounts" && status=0 || status=$?
 
 spindown_mount_status sda1 "$tmp/mounts" && status=0 || status=$?
 [ "$status" -eq 0 ]
+
+# A /dev/disk/by-uuid source must be compared with the target block node.
+mkdir -p "$tmp/dev/disk/by-uuid" "$tmp/stat-bin"
+: > "$tmp/dev/sda" "$tmp/dev/sda1" "$tmp/dev/sdb" "$tmp/dev/sdb1"
+: > "$tmp/dev/mmcblk0" "$tmp/dev/mmcblk0p1"
+ln -s "$tmp/dev/sda1" "$tmp/dev/disk/by-uuid/sda-volume"
+ln -s "$tmp/dev/sdb1" "$tmp/dev/disk/by-uuid/sdb-volume"
+ln -s "$tmp/dev/mmcblk0p1" "$tmp/dev/disk/by-uuid/mmc-volume"
+cat > "$tmp/stat-bin/stat" <<'EOF_SPINDOWN_STAT'
+#!/bin/sh
+[ "${1:-}" = "-L" ] && [ "${2:-}" = "-c" ] && [ "${3:-}" = "%F:%t:%T" ] || exit 1
+case "${4:-}" in
+	"$SPINDOWN_TEST_DEVICE_ROOT/sda") printf 'block special file:8:0\\n' ;;
+	"$SPINDOWN_TEST_DEVICE_ROOT/sda1"|"$SPINDOWN_TEST_DEVICE_ROOT/disk/by-uuid/sda-volume") printf 'block special file:8:1\\n' ;;
+	"$SPINDOWN_TEST_DEVICE_ROOT/sdb") printf 'block special file:8:16\\n' ;;
+	"$SPINDOWN_TEST_DEVICE_ROOT/sdb1"|"$SPINDOWN_TEST_DEVICE_ROOT/disk/by-uuid/sdb-volume") printf 'block special file:8:17\\n' ;;
+	"$SPINDOWN_TEST_DEVICE_ROOT/mmcblk0") printf 'block special file:179:0\\n' ;;
+	"$SPINDOWN_TEST_DEVICE_ROOT/mmcblk0p1"|"$SPINDOWN_TEST_DEVICE_ROOT/disk/by-uuid/mmc-volume") printf 'block special file:179:1\\n' ;;
+	*) exit 1 ;;
+esac
+EOF_SPINDOWN_STAT
+chmod 755 "$tmp/stat-bin/stat"
+spindown_test_mount_status()
+{
+	(
+		PATH="$tmp/stat-bin:$PATH"
+		SPINDOWN_TEST_DEVICE_ROOT="$tmp/dev"
+		export PATH SPINDOWN_TEST_DEVICE_ROOT
+		spindown_mount_status "$@"
+	)
+}
+printf '%s /mnt/usb ext4 rw 0 0\\n' "$tmp/dev/disk/by-uuid/sda-volume" > "$tmp/alias-mounts"
+spindown_test_mount_status sda "$tmp/alias-mounts" "$tmp/dev" && status=0 || status=$?
+[ "$status" -eq 0 ]
+spindown_test_mount_status sdb "$tmp/alias-mounts" "$tmp/dev" && status=0 || status=$?
+[ "$status" -eq 1 ]
+printf '%s /mnt/mmc ext4 rw 0 0\\n' "$tmp/dev/disk/by-uuid/mmc-volume" > "$tmp/alias-mounts"
+spindown_test_mount_status mmcblk0 "$tmp/alias-mounts" "$tmp/dev" && status=0 || status=$?
+[ "$status" -eq 0 ]
+ln -s "$tmp/dev/missing" "$tmp/dev/disk/by-uuid/broken"
+printf '%s /mnt/broken ext4 rw 0 0\\n' "$tmp/dev/disk/by-uuid/broken" > "$tmp/alias-mounts"
+spindown_test_mount_status sda "$tmp/alias-mounts" "$tmp/dev" && status=0 || status=$?
+[ "$status" -eq 2 ]
+echo "spindown device symlink aliases resolve to backing disk: PASS"
 
 cat > "$tmp/mounts" <<'EOF'
 /dev/sdaa /mnt/other ext4 rw 0 0
