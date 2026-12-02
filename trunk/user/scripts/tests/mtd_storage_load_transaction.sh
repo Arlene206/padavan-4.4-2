@@ -150,6 +150,8 @@ if run_load; then echo "blank MTD unexpectedly loaded" >&2; exit 1; fi
 [ ! -e "$sandbox/private/.storage_locked" ] || exit 1
 
 # Bound decompression bombs before they can exhaust the RAM-backed tmpfs.
+printf '%s\n' 'previous-checkpoint' > "$sandbox/private/storage_md5"
+: > "$sandbox/private/.storage_locked"
 export BZCAT_EMPTY=0 BZCAT_STATUS=0 BZCAT_OVERSIZE=1
 if run_load; then echo "oversized MTD decompression unexpectedly succeeded" >&2; exit 1; fi
 assert_old_storage
