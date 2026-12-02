@@ -101,7 +101,8 @@ writer = mtd_writer[writer_start:writer_end]
 assert '#include "mtd_image_read.h"' in mtd_writer
 assert "mtd_image_read_block(read, imagefd, buf" in writer
 assert "if (read_status < 0)" in writer and "return -1;" in writer
-assert "if (close(fd) < 0)" in writer
+assert "if (close(fd) < 0 && fixup_status == 0)" in writer
+assert "if (fixup_status < 0)" in writer
 assert "if (mtd_write(imagefd, device, fis_layout, part_offset) < 0)" in mtd_writer
 assert "command_status = 1;" in mtd_writer
 assert "if (boot && command_status == 0)" in mtd_writer
@@ -330,6 +331,21 @@ assert "free(str)" in mtd_writer[mtd_writer.index("static int mtd_check("):mtd_w
 assert "mtd_strdup_checked" in mtd_strdup_header
 assert "allocator ENOMEM was not propagated" in mtd_strdup_test
 assert "missing allocator errno did not become ENOMEM" in mtd_strdup_test
+
+mtd_check_start = mtd_writer.index("static int mtd_check(")
+mtd_check_end = mtd_writer.index("\nstatic int", mtd_check_start + 12)
+mtd_check_source = mtd_writer[mtd_check_start:mtd_check_end]
+mtd_write_start = mtd_writer.index("static int\nmtd_write(int imagefd,")
+mtd_write_end = mtd_writer.index("\nstatic void usage", mtd_write_start)
+mtd_write_source = mtd_writer[mtd_write_start:mtd_write_end]
+assert "mtd_strdup_checked(strdup, mtd, &str)" in mtd_check_source
+assert "if (str)" in mtd_check_source and "free(str)" in mtd_check_source
+assert "if (!buf)" in mtd_check_source and "errno = ENOMEM" in mtd_check_source
+assert "mtd_strdup_checked(strdup, mtd, &str)" in mtd_write_source
+assert "copy MTD device list" in mtd_write_source
+assert "allocator ENOMEM was not propagated" in mtd_strdup_test
+assert "missing allocator errno did not become ENOMEM" in mtd_strdup_test
+
 assert mtd_workflow.count('      - "trunk/user/mtd_write/src/mtd_strdup_policy.h"') == 2
 assert mtd_workflow.count('      - "trunk/user/mtd_write/tests/mtd_strdup_policy.c"') == 2
 assert "Run MTD device-list allocation regression" in mtd_workflow
