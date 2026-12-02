@@ -1,3 +1,13 @@
+## 2026-12-02 UTC — JFFS2 read/seek/close hardening checkpoint
+
+- Parent: `03b144154373fa71272de94094531b83475eebd5`.
+- JFFS2 append command now propagates `mtd_write_jffs2()` status to the CLI. `add_file()` rejects stat/open/read/close failures and distinguishes clean EOF from hard read errors; both callers propagate its failure.
+- Append output seek uses checked absolute-seek policy. Output MTD descriptor close sites are guarded; source checker enforces the no-unchecked-output-close contract.
+- The MTD workflow and XY-C1 production-input detector track JFFS2 source and its read-policy header. Exact-head Actions above must be read as pending or concluded; docs-only handoff update does not itself validate firmware.
+- Next: audit JFFS2 buffered-output `prep_eraseblock()`, `pad()`, and `pad_jffs2()` for erase/write/seek failure propagation. No MIPS/uClibc or physical router L4 claim.
+
+---
+
 ## 2026-12-02 UTC — JFFS2 append/read/seek failure propagation checkpoint
 
 - Parent: 5a44929ce4288bc3919e962bc5d68ad7301fd5f4.
