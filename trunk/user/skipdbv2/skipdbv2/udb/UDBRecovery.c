@@ -23,6 +23,67 @@ int UDB_streamsOpen_(UDB *self)
 		self->records->file->file != NULL && self->records->file->log != NULL;
 }
 
+/*
+ * Reconcile the persisted PID index with the physical record chain before
+ * exposing the database. The first pass proves every live row has its exact
+ * index mapping; the second counts all nonzero slots and rejects extra
+ * mappings into payload bytes or holes. This is O(data file + index file)
+ * once at startup, leaving indexed reads O(1).
+ */
+static int UDB_validateIndexRecordBindings_(UDB *self)
+{
+	long pid_count;
+	PID_TYPE pid;
+	size_t live_records = 0, indexed_records = 0;
+	UDBRecord *record;
+
+	if (!UDB_streamsOpen_(self))
+		return 0;
+	pid_count = UDBIndex_pidCount(self->index);
+	if (pid_count <= 0)
+		goto invalid;
+
+	record = UDBRecords_firstRecord(self->records);
+	while (record != NULL) {
+		if (!UDBRecord_isEmpty(record)) {
+			PID_TYPE row_pid = UDBRecord_pid(record);
+			PID_TYPE mapped_pos;
+
+			if (row_pid == 0 || row_pid >= (PID_TYPE)pid_count)
+				goto invalid;
+			mapped_pos = UDBIndex_posForPid_(self->index, row_pid);
+			if (ferror(self->index->file->file) ||
+				mapped_pos != UDBRecord_pos(record))
+				goto invalid;
+			if (live_records == (size_t)-1)
+				goto invalid;
+			++live_records;
+		}
+		record = UDBRecords_nextRecord(self->records);
+	}
+	if (!UDB_streamsOpen_(self))
+		goto invalid;
+
+	for (pid = 1; pid < (PID_TYPE)pid_count; ++pid) {
+		PID_TYPE mapped_pos = UDBIndex_posForPid_(self->index, pid);
+
+		if (ferror(self->index->file->file))
+			goto invalid;
+		if (mapped_pos != 0) {
+			if (indexed_records == (size_t)-1)
+				goto invalid;
+			++indexed_records;
+		}
+	}
+	if (indexed_records != live_records)
+		goto invalid;
+	return 1;
+
+invalid:
+	fprintf(stderr, "UDB: PID index does not match the physical record chain; refusing startup\\n");
+	return 0;
+}
+
 void UDB_open(UDB *self)
 {
 	const char *artifact_paths[4];
@@ -137,6 +198,12 @@ void UDB_open(UDB *self)
 			UDB_close(self);
 			return;
 		}
+	}
+
+	/* Expose only a database whose durable PID mappings match its physical rows. */
+	if (!UDB_validateIndexRecordBindings_(self)) {
+		UDB_close(self);
+		return;
 	}
 
 	/* Persist directories containing data, commit marker, and both journals. */

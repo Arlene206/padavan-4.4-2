@@ -63,6 +63,11 @@ checks = {
         "if (!UDB_transactionPersistenceEnabled_(self))",
         "coordinated transactions require journaling and full sync on both files",
         "int UDB_streamsOpen_(UDB *self)",
+        "static int UDB_validateIndexRecordBindings_(UDB *self)",
+        "UDBIndex_posForPid_(self->index, row_pid)",
+        "if (indexed_records != live_records)",
+        "if (!UDB_validateIndexRecordBindings_(self))",
+        "PID index does not match the physical record chain",
         "void UDB_open(UDB *self)",
         "if (marker_created && UDBCommitMarker_write(&self->commitMarker, 0) != 0)",
         "UDBCommitMarker_syncParentDirectory(self->commitMarker.path) != 0",
@@ -807,6 +812,8 @@ checks = {
         "Compaction may only overwrite a real free extent with enough capacity.",
     ],
     "trunk/user/skipdbv2/skipdbv2/tests/udb_record_storage.c": [
+        "test_open_rejects_pid_index_payload_pointer",
+        "UDB opened with a PID mapping into a payload-interior header",
         "test_index_read_eof_closes_database",
         "UDB index EOF was mistaken for a missing PID",
         "UDBRecord_readDatum returned payload from a forged interior header",
@@ -7270,6 +7277,33 @@ for module, forbidden in (
     for symbol in forbidden:
         if symbol in content:
             raise SystemExit(f"cross-layer ownership leak in {module}: {symbol}")
+
+udb_recovery_source = (udb_root / "UDBRecovery.c").read_text()
+index_binding_start = udb_recovery_source.find(
+    "static int UDB_validateIndexRecordBindings_(UDB *self)"
+)
+index_binding_end = udb_recovery_source.find(
+    chr(10) + "void UDB_open(UDB *self)", index_binding_start
+)
+index_binding_body = (
+    udb_recovery_source[index_binding_start:index_binding_end]
+    if index_binding_start >= 0 and index_binding_end > index_binding_start else ""
+)
+if (
+    not index_binding_body or
+    "UDBRecords_firstRecord(self->records)" not in index_binding_body or
+    "UDBRecords_nextRecord(self->records)" not in index_binding_body or
+    "UDBIndex_posForPid_(self->index, row_pid)" not in index_binding_body or
+    "indexed_records != live_records" not in index_binding_body
+):
+    raise SystemExit("startup must reconcile live rows with every nonzero PID-index entry")
+open_validation_call = udb_recovery_source.find(
+    "if (!UDB_validateIndexRecordBindings_(self))"
+)
+if open_validation_call < 0 or open_validation_call < udb_recovery_source.find(
+    "if (recovering) {"
+):
+    raise SystemExit("PID-index reconciliation must run after replay and index/record opening")
 
 record_header = (udb_root / "UDBRecord.h").read_text()
 if "UArray *UDBRecord_data(UDBRecord *self);" not in record_header:

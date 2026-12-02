@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <limits.h>
 
 static int test_index_read_eof_closes_database(void)
 {
@@ -182,6 +183,91 @@ static int test_remove_rejects_header_shaped_payload(void)
         NULL == restored.data ||
         memcmp(restored.data, payload, sizeof(payload)) != 0) {
         fprintf(stderr, "rejecting a payload offset changed the owning row\n");
+        goto done;
+    }
+    passed = 1;
+
+done:
+    UDB_delete(db);
+    UDB_free(db);
+    return passed;
+}
+
+static int test_open_rejects_pid_index_payload_pointer(void)
+{
+    UDB *db = UDB_new();
+    unsigned char payload[sizeof(UDBRecordHeader) + 8];
+    UDBRecordHeader fake_header;
+    Datum input = {sizeof(payload), payload};
+    UDBRecord *record;
+    UDBIndexEntry forged_entry;
+    PID_TYPE pid, fake_pos;
+    long path_len, index_offset;
+    FILE *data_file, *index_file;
+    char path[128];
+    int passed = 0;
+
+    if (NULL == db)
+        return 0;
+    memset(payload, 0x5a, sizeof(payload));
+    memset(&fake_header, 0, sizeof(fake_header));
+
+    path_len = snprintf(path, sizeof(path), "udb_index_payload_pointer_%ld",
+        (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path))
+        goto done;
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    UDB_beginTransaction(db);
+    pid = UDB_put_(db, input);
+    if (!UDB_isOpen(db) || pid == 0)
+        goto done;
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    record = UDBRecords_firstRecord(db->records);
+    if (NULL == record || UDBRecord_pid(record) != pid || !UDB_isOpen(db))
+        goto done;
+    fake_pos = UDBRecord_pos(record) + sizeof(UDBRecordHeader) + 1;
+    fake_header.tag = RECORD_TAG_NORMAL;
+    fake_header.pid = pid;
+    fake_header.size = 0;
+
+    /* Place a valid-looking row header inside the real row's payload bytes. */
+    data_file = db->records->file->file;
+    if (NULL == data_file || fflush(data_file) != 0 ||
+        fseek(data_file, (long)(UDBRecord_pos(record) +
+            sizeof(UDBRecordHeader) + 1), SEEK_SET) != 0 ||
+        fwrite(&fake_header, sizeof(fake_header), 1, data_file) != 1 ||
+        fflush(data_file) != 0) {
+        if (data_file)
+            clearerr(data_file);
+        goto done;
+    }
+
+    if (pid > (PID_TYPE)LONG_MAX / sizeof(UDBIndexEntry))
+        goto done;
+    index_offset = (long)(pid * sizeof(UDBIndexEntry));
+    forged_entry.pos = fake_pos;
+    index_file = db->index->file->file;
+    if (NULL == index_file || fflush(index_file) != 0 ||
+        fseek(index_file, index_offset, SEEK_SET) != 0 ||
+        fwrite(&forged_entry, sizeof(forged_entry), 1, index_file) != 1 ||
+        fflush(index_file) != 0) {
+        if (index_file)
+            clearerr(index_file);
+        goto done;
+    }
+
+    UDB_close(db);
+    UDB_open(db);
+    if (UDB_isOpen(db)) {
+        fprintf(stderr, "UDB opened with a PID mapping into a payload-interior header\\n");
         goto done;
     }
     passed = 1;
@@ -492,6 +578,11 @@ int main(void)
     char foreign_path[128];
     int path_len, foreign_path_len;
     int result = EXIT_FAILURE;
+
+    if (!test_open_rejects_pid_index_payload_pointer()) {
+        fprintf(stderr, "payload-header PID-index startup validation regression failed\\n");
+        return EXIT_FAILURE;
+    }
 
     if (!test_record_lookup_closes_on_corrupt_chain()) {
         fprintf(stderr, "corrupt-chain record lookup regression failed\\n");
