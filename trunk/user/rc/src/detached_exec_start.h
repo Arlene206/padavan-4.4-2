@@ -120,6 +120,47 @@ rc_detached_exec_restore_mask(const sigset_t *original_mask)
 	return 0;
 }
 
+static int
+rc_detached_exec_original_mask_has_sigchld(const sigset_t *original_mask)
+{
+	int member;
+
+	if (!original_mask)
+		return EINVAL;
+
+	errno = 0;
+	member = sigismember(original_mask, SIGCHLD);
+	if (member < 0)
+		return errno > 0 ? errno : EIO;
+	return member;
+}
+
+/*
+ * SIGCHLD is blocked during the fork/handshake critical section. If exact
+ * mask restoration fails, only unblock it when the saved caller mask had it
+ * unblocked; never override an intentional pre-existing block.
+ */
+static int
+rc_detached_exec_fallback_restore_sigchld(const sigset_t *original_mask,
+					  const sigset_t *blocked_mask)
+{
+	int originally_blocked;
+
+	if (!blocked_mask)
+		return EINVAL;
+	originally_blocked =
+		rc_detached_exec_original_mask_has_sigchld(original_mask);
+	if (originally_blocked < 0)
+		return originally_blocked;
+	if (originally_blocked)
+		return 0;
+
+	errno = 0;
+	if (sigprocmask(SIG_UNBLOCK, blocked_mask, NULL) < 0)
+		return errno > 0 ? errno : EIO;
+	return 0;
+}
+
 /*
  * Stop a child whose exec handshake cannot be trusted. SIGCHLD remains
  * blocked until this completes, so the reaper cannot collect the child and
@@ -208,7 +249,8 @@ rc_detached_exec_start_with_ops(char *const argv[], pid_t *child_pid,
 		mask_status = rc_detached_exec_restore_mask(&original_mask);
 		if (mask_status != 0) {
 			/* Best effort: do not strand PID 1's child-reaper signal. */
-			(void)sigprocmask(SIG_UNBLOCK, &blocked_mask, NULL);
+			(void)rc_detached_exec_fallback_restore_sigchld(
+				&original_mask, &blocked_mask);
 			errno = mask_status;
 			return mask_status;
 		}
@@ -261,7 +303,8 @@ rc_detached_exec_start_with_ops(char *const argv[], pid_t *child_pid,
 		 */
 		if (read_status == 0)
 			(void)rc_detached_exec_stop_unverified_child(child, signal_child);
-		(void)sigprocmask(SIG_UNBLOCK, &blocked_mask, NULL);
+		(void)rc_detached_exec_fallback_restore_sigchld(
+		&original_mask, &blocked_mask);
 		errno = mask_status;
 		return mask_status;
 	}

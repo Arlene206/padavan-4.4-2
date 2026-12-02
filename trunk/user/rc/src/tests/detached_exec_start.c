@@ -257,11 +257,31 @@ test_interrupted_exec_handshake_kills_launched_worker(void)
 	return wait_for_child_signal(child, SIGKILL);
 }
 
+static int
+test_sigchld_fallback_preserves_original_mask(void)
+{
+	sigset_t original_mask, blocked_mask;
+
+	assert(sigemptyset(&original_mask) == 0);
+	assert(sigemptyset(&blocked_mask) == 0);
+	assert(sigaddset(&blocked_mask, SIGCHLD) == 0);
+	assert(rc_detached_exec_original_mask_has_sigchld(&original_mask) == 0);
+	assert(sigaddset(&original_mask, SIGCHLD) == 0);
+	assert(rc_detached_exec_original_mask_has_sigchld(&original_mask) == 1);
+	assert(rc_detached_exec_fallback_restore_sigchld(
+		&original_mask, &blocked_mask) == 0);
+	assert(rc_detached_exec_original_mask_has_sigchld(NULL) == EINVAL);
+	assert(rc_detached_exec_fallback_restore_sigchld(
+		NULL, &blocked_mask) == EINVAL);
+	return 0;
+}
+
 int
 main(void)
 {
 	assert(test_exec_success_returns_while_worker_is_running() == 0);
 	assert(test_interrupted_exec_handshake_kills_launched_worker() == 0);
+	assert(test_sigchld_fallback_preserves_original_mask() == 0);
 	assert(test_missing_executable_reports_enoent() == 0);
 	assert(test_non_executable_file_reports_eacces() == 0);
 	assert(test_missing_script_interpreter_reports_enoent() == 0);

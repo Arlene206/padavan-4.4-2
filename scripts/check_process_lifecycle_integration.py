@@ -3372,3 +3372,14 @@ assert detached_xy_workflow.count(
     '      - "trunk/user/rc/src/detached_exec_start.h"'
 ) == 2
 print("RC detached worker handshake failure rollback and regression integration: PASS")
+
+
+# SIGCHLD's emergency unblock fallback must respect the caller's pre-fork mask.
+detached_exec = Path("trunk/user/rc/src/detached_exec_start.h").read_text()
+detached_exec_test = Path("trunk/user/rc/src/tests/detached_exec_start.c").read_text()
+assert "rc_detached_exec_original_mask_has_sigchld(original_mask)" in detached_exec
+assert "if (originally_blocked)" in detached_exec
+assert "test_sigchld_fallback_preserves_original_mask" in detached_exec_test
+assert "assert(rc_detached_exec_fallback_restore_sigchld(" in detached_exec_test
+assert "SIG_UNBLOCK, &blocked_mask" not in detached_exec
+print("RC detached worker SIGCHLD fallback preserves the original signal mask: PASS")
