@@ -299,7 +299,19 @@ static int mtd_check(const char *mtd)
 			}
 		}
 
-		close(fd);
+		{
+			int close_status = close(fd);
+			int close_errno = close_status < 0 ? (errno ? errno : EIO) : 0;
+
+			if (mtd_close_result(0, 0, close_status, close_errno,
+					    &saved_errno) < 0) {
+				fprintf(stderr, "Could not close MTD device: %s\n", mtd);
+				if (str)
+					free(str);
+				errno = saved_errno;
+				return 0;
+			}
+		}
 		mtd = next;
 	} while (next);
 

@@ -2,23 +2,22 @@
 
 ## Current repository state
 
-- Main SHA at the start of this MTD unlock slice: 681ff09d16f471690c67d529940eb3a9b62e9eb1. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
-- Exact parent MTD workflow #46811993317 on `681ff09d16f471690c67d529940eb3a9b62e9eb1` PASS. It executed all storage and MTD regression cases, including rollover, unlock, dump, verify, close-error precedence, JFFS2 and final static checker.
-- AI handoff contract #46811993332 PASS. Process inventory #46811993383 and process lifecycle #46811993241/#46811993189/#46811993237/#46811993156 pass. NVRAM #46811993146 was still in progress through its raw userland ioctl audit at last poll.
-- XY-C1 #46811993257 on `681ff09d16f471690c67d529940eb3a9b62e9eb1` had reached the `Build XY-C1` step and remained IN_PROGRESS. This slice modifies an existing production header already tracked by the XY-C1 input detector; inspect the new exact-SHA run and require Build, TRX verification and artifact upload before claiming firmware L3.
+- Main SHA at the start of this MTD preflight-close slice: 7ee93aaab405d4e1993dc8123ed45137569469be. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
+- Exact parent MTD workflow #46812485125 PASS, including the unlock-return regression, all prior MTD tests and static checker. AI handoff contract #46812485188 PASS. MiniUPnP suites #46812485101/#46812485082/#46812485060, 802.1x #46812485198, and process inventory #46812485033 PASS on the parent SHA.
+- XY-C1 #46812485111 and NVRAM boundary #46812485055 were IN_PROGRESS at last poll. The XY workflow had reached the firmware build path on the earlier head; inspect exact commit runs and require Build, TRX verification and artifact upload before an L3 claim.
 - No physical-router validation has been performed; hardware L4 is NOT VERIFIED.
 
-## Active task — Make MTD unlock open failures return errors
+## Active task — Propagate MTD preflight close failures
 
-- `mtd_unlock()` returned an integer status but terminated the entire process with `exit(1)` when opening/validating an MTD partition failed. The caller could not receive the failure and the duplicated colon-separated device list was not freed.
-- The open-failure path now records the first normalized errno, marks the command failed and continues to independent partitions in the list; after the loop, `mtd_unlock()` frees its string and returns the preserved error. MEMUNLOCK and close errors share the first-error policy.
-- The existing unlock test now checks the first-error helper for initial errno, later-error precedence and missing-errno fallback. The source checker asserts the unlock helper contains no process exit and that the open failure follows the return/continue path.
+- `mtd_check()` opened all target partitions as a preflight check but ignored each successful descriptor's `close(fd)` result. It could therefore return success even when descriptor closure failed.
+- Successful preflight close now goes through `mtd_close_result()`. A close error is logged, the copied colon-list string is freed, the saved errno is restored, and preflight rejects the target before a write command proceeds.
+- Existing close-result regression covers close failure after an otherwise successful operation; its message now names MTD preflight. The static checker requires the shared result policy call inside `mtd_check()`.
 
 ## Exact validation and next action
 
-- Local test: GNU89 `-Wall -Wextra -Werror`, ASan/UBSan and leak detection PASS.
-- Parent exact-head MTD #46811993317 PASS; AI handoff #46811993332 PASS. Parent XY-C1 #46811993257 was still running at Build XY-C1; no TRX/artifact claim.
-- Next GPT first action: inspect exact-head MTD, XY-C1, NVRAM and handoff runs for this commit. If firmware is still pending, continue auditing the MTD fixup weak-callback behavior and remaining descriptor/error paths. Never infer firmware L3 from host tests or an ancestor build.
+- Local close-result regression: GNU89 `-Wall -Wextra -Werror`, ASan/UBSan and leak detection PASS.
+- Parent MTD #46812485125 PASS and AI handoff #46812485188 PASS. Parent XY-C1 #46812485111 and NVRAM #46812485055 were still running at last poll.
+- Next GPT first action: inspect exact-head MTD, XY-C1, NVRAM and handoff runs for this change. If XY remains PENDING, audit any additional MTD preflight/open/close paths that may silently discard a descriptor error. Never claim firmware L3 without exact-SHA Build/TRX/artifact success.
 - No hardware L4 claim.
 
 ## Cross-session execution mandate

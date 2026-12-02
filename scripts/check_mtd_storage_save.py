@@ -378,6 +378,8 @@ assert "mtd_strdup_checked(strdup, mtd, &str)" in mtd_check_source
 assert "if (str)" in mtd_check_source and "free(str)" in mtd_check_source
 assert "if (!buf)" in mtd_check_source and "saved_errno = errno ? errno : ENOMEM" in mtd_check_source
 assert "close(fd)" in mtd_check_source
+assert "mtd_close_result(0, 0, close_status, close_errno" in mtd_check_source
+assert "Could not close MTD device" in mtd_check_source
 assert "errno = saved_errno" in mtd_check_source
 assert "mtd_strdup_checked(strdup, mtd, &str)" in mtd_write_source
 assert "copy MTD device list" in mtd_write_source

@@ -1,3 +1,16 @@
+## 2026-12-02 UTC — Propagate MTD preflight descriptor close failures
+
+- Parent main SHA: 7ee93aaab405d4e1993dc8123ed45137569469be.
+- `mtd_check()` opened every partition for preflight and then discarded `close(fd)` results. A close error could therefore be reported as a successful write-target preflight.
+- Successful preflight now passes the close result through the shared `mtd_close_result()` policy. A failed close logs the affected partition, frees the colon-list copy, restores the close errno and rejects the target before any write begins. The earlier allocation-failure path continues to preserve its primary ENOMEM.
+- The close-result regression now names the preflight case explicitly, while the static checker binds this policy call to `mtd_check()`.
+- Local validation: existing close-result helper regression under GNU89 `-Wall -Wextra -Werror`, ASan/UBSan and leak detection — PASS.
+- Parent exact-SHA MTD #46812485125 and AI handoff #46812485188 PASS on `7ee93aaab405d4e1993dc8123ed45137569469be`. XY-C1 #46812485111 and NVRAM #46812485055 were still running at last poll; no target Build/TRX/artifact claim.
+- No physical-router L4 claim.
+- Resulting commit: THIS COMMIT.
+
+---
+
 ## 2026-12-02 UTC — Return MTD unlock-open failures to the caller
 
 - Parent main SHA: 681ff09d16f471690c67d529940eb3a9b62e9eb1.

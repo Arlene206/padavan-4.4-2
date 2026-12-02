@@ -17,7 +17,7 @@ int main(void)
         return fail("missing primary errno did not become EIO");
     if (mtd_close_result(0,0,-1,EBADF,&result_errno)!=-1 ||
         result_errno!=EBADF)
-        return fail("close failure after successful erase was ignored");
+        return fail("close failure after successful MTD preflight was ignored");
     if (mtd_close_result(0,0,0,0,&result_errno)!=0 || result_errno!=0)
         return fail("successful erase/close reported failure");
     errno=0;
