@@ -3989,27 +3989,6 @@ jobs:
                       raise SystemExit(f"missing XY-C1 integration contract: {path}: {needle}")
               print(f"OK: {path}")
 
-          # RC must not see skipd as running until database recovery, persisted
-          # task restoration and event-loop registration have all completed.
-          skipd_source = Path("trunk/user/skipdbv2/skipdbv2/mgr/skipd.c").read_text()
-          skipd_main = skipd_source[skipd_source.index("int main("):]
-          skipd_startup_order = [
-              skipd_main.index("if (server_init(server, max_queue) != 0)"),
-              skipd_main.index("server_init_delay(EV_A_ server);"),
-              skipd_main.index("server_init_time(EV_A_ server);"),
-              skipd_main.index("if (!SkipDB_isOpen(server->db))"),
-              skipd_main.index("ev_io_init(&server->io"),
-              skipd_main.index("ev_io_start(EV_A_ &server->io);"),
-              skipd_main.index("ev_timer_init(EV_A_ &server->watcher"),
-              skipd_main.index("skipd_daemonize(server->pid_path)"),
-              skipd_main.index("ev_loop(EV_A_ 0);"),
-          ]
-          if skipd_startup_order != sorted(skipd_startup_order):
-              raise SystemExit("skipd must daemonize only after database and event-loop initialization")
-          if skipd_main.count("skipd_daemonize(server->pid_path)") != 1:
-              raise SystemExit("skipd daemonization must have exactly one checked startup site")
-          print("SkipDBv2 daemon PID is published only after successful readiness setup: PASS")
-
           sync_source = Path("trunk/user/skipdbv2/skipdbv2/jfile/JFileSync.c").read_text()
           sync_start = sync_source.find("int JFile_hardSyncFileDescriptor_(JFile *self, int fd)")
           sync_end = sync_source.find("\n}", sync_start)

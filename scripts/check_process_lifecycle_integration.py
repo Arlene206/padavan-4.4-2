@@ -3216,3 +3216,24 @@ for marker in (
     assert marker in dropbear_lifecycle_test
 print("Dropbear private storage, daemon arguments and crash-recoverable host-key rotation: PASS")
 print("Dropbear configure-time hardening remains enabled: PASS")
+
+
+# SkipDBv2 must not become process-visible before database/timer recovery.
+# RC's start postcondition is process presence, so fork only after every
+# operation that can still reject initialization has completed.
+skipd_source = (root / "trunk/user/skipdbv2/skipdbv2/mgr/skipd.c").read_text()
+skipd_main = skipd_source[skipd_source.index("int main("):]
+skipd_startup_order = [
+    skipd_main.index("if (server_init(server, max_queue) != 0)"),
+    skipd_main.index("server_init_delay(EV_A_ server);"),
+    skipd_main.index("server_init_time(EV_A_ server);"),
+    skipd_main.index("if (!SkipDB_isOpen(server->db))"),
+    skipd_main.index("ev_io_init(&server->io"),
+    skipd_main.index("ev_io_start(EV_A_ &server->io);"),
+    skipd_main.index("ev_timer_init(EV_A_ &server->watcher"),
+    skipd_main.index("skipd_daemonize(server->pid_path)"),
+    skipd_main.index("ev_loop(EV_A_ 0);"),
+]
+assert skipd_startup_order == sorted(skipd_startup_order)
+assert skipd_main.count("skipd_daemonize(server->pid_path)") == 1
+print("SkipDBv2 daemon PID publication follows database and event-loop initialization: PASS")
