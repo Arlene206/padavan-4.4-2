@@ -1,15 +1,9 @@
-## 2026-12-02 follow-up — Current-source filesystem-checker NVRAM guard
+## 2026-12-02 — Validate automatic filesystem-check selector values
 
-- Current source head `c206fcfaad6f0675a0735fd5304c0151a14feb09`; backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains frozen.
-- `automount.sh` uses checked `achk_enable` reads only when an applicable fsck binary exists; backend failures abort before repair/mount while missing keys preserve the old default. Regression covers normal, missing, failure and argument cases.
-- Exact-head Actions: #46869726757 XY-C1 Firmware Validation: in_progress; #46869726745 NVRAM transaction boundary audit: in_progress; #46869726771 SkipDBv2 Regression: in_progress; #46869726925 Process lifecycle inventory - c206fcfaad6f0675a0735fd5304c0151a14feb09: completed/success. Storage/XY paths include the policy and regression files. L3/L4 are not claimed.
-
----
-
-## 2026-12-02 — Fail closed on filesystem-checker NVRAM read errors
-
-- `automount.sh` previously treated an NVRAM backend failure as an empty `achk_enable`, which is the legacy default-on path and could launch automatic FAT/NTFS/ext repair. It now uses checked NVRAM access only when the matching fsck tool exists; a failed read aborts before fsck or mount, releases the prepared mountpoint and lock fd. Missing key behavior remains unchanged.
-- Regression checks disabled/enabled/missing/error/argument cases. `storage-hotplug-stability` now runs the policy regression; storage and XY-C1 path filters watch the policy/test files. Source commit `96f184b`; source head before this handoff refresh `0d0437f1efe3787a6be70efe4b0397df8e767f7a`. Exact Actions: XY-C1 Firmware Validation #46869002145: in_progress; Process lifecycle inventory - 0d0437f1efe3787a6be70efe4b0397df8e767f7a #46869002023: completed/success; SkipDBv2 Regression #46869001974: completed/success; NVRAM transaction boundary audit #46869002052: completed/success.
+- `automount.sh` uses checked NVRAM reads when an applicable checker is present; backend read errors abort before filesystem repair or mount, while a missing key preserves legacy empty/default-on semantics. Strict validation accepts only empty, `0`, or `1`; malformed values (`2`, `-1`, `yes`, `01`) return 22 and fail closed.
+- Regression covers disabled/enabled/missing/backend failure/invalid arguments and malformed selector values. Storage workflow push and pull-request path filters both include the policy and test; HTTPD static contract tracks the common preflight.
+- Exact source/test chain: `ef020e0` strict parser; `b418c52` shell fixture newline correction; `99603d9` private temporary test state; `76220d1` umbrella checker marker correction. USB storage #46870809478 PASS on `76220d1` (FSCK step 47 and caller-graph/eject gate step 49); HTTPD #46870431705 and Process #46870431601 PASS on `99603d9`. XY-C1 #46870809316 skipped firmware Build/TRX/artifact; no L3 claim.
+- Latest production SHA `a893a1e` adds JFile journal-position fail-closed handling; exact SkipDB #46871224267, NVRAM #46871224217, Process #46871224299 and XY-C1 #46871224292 were pending at the latest checkpoint.
 
 ---
 

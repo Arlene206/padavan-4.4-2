@@ -1,3 +1,14 @@
+## 2026-12-02 — Reject malformed automatic filesystem-check selectors and repair exact-source CI
+
+- Parent main: `905ef015d05bb808f44ea6f0fb15c6b320d5b762`; strict selector source commit: `ef020e0795cbde25533244ed0aa7249f182e03f7`.
+- `storage_fsck_read_achk_enable()` now accepts only the legacy missing/empty value and explicit `0` or `1`. Any other successful NVRAM payload returns 22; the automount caller's checked-status gate aborts before fsck or mount. Backend read failures still preserve their original nonzero status.
+- Extended the shell mock/regression for `2`, `-1`, `yes` and `01`; local mocked shell validation passed. Static contracts now pin the accepted value domain and the storage workflow push/PR filters both watch the helper and regression files. HTTPD's inline source contract now checks the common early preflight instead of requiring policy sourcing inside the ext-only branch.
+- Atomic CI corrections: `b418c52` corrected escaped newlines in the shell fixture after HTTPD #46870036297 exposed the fixture mismatch; `99603d9` isolated test state in a private temporary directory; `76220d1` updated the umbrella checker's expected PASS marker after USB #46870431589 failed at that stale marker (the FSCK runtime step itself had passed).
+- Exact verification: USB storage #46870809478 PASS on `76220d1` (FSCK step 47 and storage/eject gate step 49 PASS); HTTPD #46870431705 and Process inventory #46870431601 PASS on `99603d9`; AI handoff contract #46870221403 PASS on `b418c52`. XY-C1 #46870809316 on `76220d1` reported success but skipped Build/TRX/artifact, so no L3 claim.
+- Latest production SHA is `a893a1e`, which adds the separate JFile first-journal-position fail-closed fix. Exact-head SkipDBv2 #46871224267, NVRAM audit #46871224217, Process inventory #46871224299 and XY-C1 #46871224292 were in progress at this checkpoint. Hardware/runtime L4 is not verified.
+
+---
+
 ## 2026-12-02 follow-up — Current-source state after filesystem-check NVRAM guard
 
 - Current source head before this documentation refresh: `c206fcfaad6f0675a0735fd5304c0151a14feb09`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
