@@ -3786,7 +3786,7 @@ if (
         public_datum_end) < 0 or
     clear_helper_pos > known_header_start or
     known_header_body.count("UDBRecord_clearPayload_(self)") != 4 or
-    public_header_body.count("UDBRecord_clearPayload_(self)") != 2 or
+    public_header_body.count("UDBRecord_clearPayload_(self)") != 3 or
     public_datum_body.count("UDBRecord_clearPayload_(self)") != 3 or
     public_datum_body.find("UDBRecord_clearPayload_(self)") >
         public_datum_body.find("self->header.tag = RECORD_TAG_EMPTY")
