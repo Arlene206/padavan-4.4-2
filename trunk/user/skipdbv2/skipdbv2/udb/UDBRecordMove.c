@@ -74,7 +74,7 @@ int UDBRecord_moveToPos_(UDBRecord *self, PID_TYPE newPos)
     long old_pos, old_max;
 
     if (NULL == self || NULL == self->file || self->file->file == NULL ||
-        self->file->maxPos < 0 || !JFile_needsSync(self->file) ||
+        self->file->maxPos < 0 ||
         self->pos > (PID_TYPE)LONG_MAX ||
         self->pos < (PID_TYPE)sizeof(PID_TYPE) ||
         newPos > (PID_TYPE)LONG_MAX ||
@@ -122,6 +122,13 @@ int UDBRecord_moveToPos_(UDBRecord *self, PID_TYPE newPos)
         destinationTotalSize < totalSize ||
         (destinationTotalSize > totalSize &&
          destinationTotalSize - totalSize < sizeof(UDBRecordHeader)))
+        goto failed;
+
+    /*
+     * Keep source/destination validation active for all callers, but never
+     * start the copy stage unless the caller has prepared the transaction log.
+     */
+    if (!JFile_needsSync(self->file))
         goto failed;
 
     ba = UDBRecord_data(self);

@@ -2,19 +2,20 @@
 
 ## Current repository state
 
-- Parent main for the active SkipDBv2 checker-count repair: `90157f253a998c5e072a1c7b2d1995ea9172de95`.
+- Parent main for the active record-relocation precondition ordering: `28c757b862409ef3a341a64ed9804a77b108a09d`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; unchanged).
-- Current production slices include tombstone-safe payload reads, validated free-list cache/compaction, restricted UDB tail truncation, and the prepared-journal guard on low-level record relocation.
-- Exact predecessor `948f2e6`: AI handoff #46832004048, Process #46832003931, 802.1x #46832004573, MiniUPnP select/NFQUEUE/UDP #46832004052/#46832004105/#46832003973 and NVRAM #46832004024 PASS. SkipDBv2 #46832003969 failed before Configure because the checker expected 8 `UDBRecords_hasReadyStreams_()` occurrences while source now has 9 (definition plus call sites). No build or CTest was run.
-- Exact `90157f2`: AI handoff #46832613462, Process #46832613415, 802.1x #46832613221, MiniUPnP select/NFQUEUE/UDP #46832613222/#46832613469/#46832613372 PASS. SkipDBv2 #46832613312 was still running at dependency installation; NVRAM #46832613262 and XY-C1 #46832613243 were IN_PROGRESS. L3/L4 NOT VERIFIED.
-- This checker-only follow-up raises the expected total occurrence count to 9. The exact-head regression must pass source contracts, Configure, all targets and CTest 59/59 before the UDB truncation/move slices can be marked complete.
+- UDB tail truncation checks physical boundaries, empty suffix rows, persisted free-list pointer safety and a clean journal. Low-level record relocation rejects clean-journal writes.
+- Exact `28c757b`: SkipDBv2 #46832793330 PASS — integration source contracts, Configure, all targets, and CTest 59/59. AI handoff #46832793169, 802.1x #46832793339 and MiniUPnP select/NFQUEUE/UDP #46832793176/#46832793298/#46832793360 PASS.
+- Exact predecessor `90157f2`: SkipDBv2 #46832613312 FAILED before Configure; the source checker still expected 8 stream-readiness occurrences after the truncate helper added the ninth. Checker count was corrected in `28c757b`, and the exact-head SkipDBv2 run then passed.
+- Review found the move helper's journal gate was initially placed in its argument check, causing invalid geometry cases to short-circuit before existing boundary/extent regressions. The gate now follows physical source/destination validation but remains before buffer mutation or journal writes; a source-order checker contract enforces this.
+- L3/L4 remain NOT VERIFIED. L3 requires same-SHA firmware Build + TRX + artifact PASS; L4 requires hardware/router verification.
 
-## Active task — validate SkipDBv2 truncation and move hardening
+## Active task — verify record-relocation guard ordering
 
-1. Confirm the checker-only count repair succeeds on exact main SHA; require Configure, complete build and CTest 59/59.
-2. Inspect and fix any later compile or regression failure in the tail-truncation and unjournaled-move tests.
-3. Poll same-SHA NVRAM and XY-C1; no L3 claim without Build + TRX + artifact PASS on one SHA. L4 remains NOT VERIFIED.
-4. Continue auditing public UDB mutators and compaction ordering while preserving O(1) PID-index reads.
+1. Require exact-head SkipDBv2 source check, Configure, full build and CTest 59/59.
+2. Ensure existing malformed-offset, live-destination, forward-move and residual-fragment cases still exercise geometry validation, while a valid clean-journal relocation remains rejected.
+3. Check compaction's journal-before-copy order and ensure no runtime PID-index path became linear.
+4. Continue other bounded public UDB API audits; record actual same-SHA CI results and keep L3/L4 unverified absent required evidence.
 
 ## Cross-session execution mandate
 

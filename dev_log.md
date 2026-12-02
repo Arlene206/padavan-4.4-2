@@ -1,3 +1,13 @@
+## 2026-12-02 — Preserve UDB relocation geometry checks before journal gating
+
+- Parent main SHA: `28c757b862409ef3a341a64ed9804a77b108a09d`; readiness-count checker fix committed as `28c757b862409ef3a341a64ed9804a77b108a09d`.
+- Exact #46832613312 on `90157f2` failed before Configure because the checker expected 8 readiness-helper occurrences while the truncation helper brought the source count to 9. The checker was corrected, and exact #46832793330 on `28c757b` then passed the source contracts, Configure, full build and CTest 59/59.
+- Review of the relocation guard found that checking `JFile_needsSync()` in the initial argument condition caused invalid-destination tests to short-circuit before the physical boundary/extent checks. The guard is now after source/destination geometry validation and before buffer acquisition or journal I/O.
+- Added a static source-order assertion for destination validation < journal guard < buffer mutation. The existing valid clean-journal regression still verifies rejection without appending a journal record.
+- This ordering adjustment requires new exact-head source/build/CTest validation. L3/L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-02 — Correct the SkipDBv2 readiness-call checker count
 
 - Parent main SHA: `90157f253a998c5e072a1c7b2d1995ea9172de95`; UDB truncation and relocation guards are in `948f2e60f402971bf5d001ff634f2701144a2292` and `90157f253a998c5e072a1c7b2d1995ea9172de95`.

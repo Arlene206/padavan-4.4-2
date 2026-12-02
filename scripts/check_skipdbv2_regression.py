@@ -3903,6 +3903,30 @@ records_storage_source = Path(
 if records_storage_source.count("UDBRecords_hasReadyStreams_(") != 9:
     raise SystemExit("UDB record and journal stream readiness is not centralized")
 
+record_move_source_for_journal_guard = Path(
+    "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordMove.c"
+).read_text()
+move_start = record_move_source_for_journal_guard.find(
+    "int UDBRecord_moveToPos_(UDBRecord *self, PID_TYPE newPos)"
+)
+move_end = record_move_source_for_journal_guard.find(chr(10) + "failed:", move_start)
+move_body = (
+    record_move_source_for_journal_guard[move_start:move_end]
+    if move_start >= 0 and move_end > move_start else ""
+)
+destination_validation = move_body.find("if (!UDBRecord_isEmpty(&destination)")
+journal_precondition = move_body.find("if (!JFile_needsSync(self->file))")
+buffer_mutation = move_body.find("ba = UDBRecord_data(self)")
+if (
+    not move_body or destination_validation < 0 or journal_precondition < 0 or
+    buffer_mutation < 0 or
+    not destination_validation < journal_precondition < buffer_mutation
+):
+    raise SystemExit(
+        "UDB relocation must validate physical geometry before its journal gate and buffer mutation"
+    )
+
+
 index_free_source = Path(
     "trunk/user/skipdbv2/skipdbv2/udb/UDBIndexFreeList.c"
 ).read_text()
