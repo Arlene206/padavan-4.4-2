@@ -1,33 +1,35 @@
-# Current handoff — 2026-12-03 05:37 CST (WAN route checker aligned with aggregate readiness)
+# Current handoff — 2026-12-03 05:40 CST (WAN route checker green; host-only XY-C1)
 
 ## Current repository state
 
-- Repository `Arlene206/padavan-4.4-2`; active `main`; parent for this checker-only correction: `e912ba667cec5897e4cded4acd0fc828d86a0109`.
+- Repository `Arlene206/padavan-4.4-2`; active `main`; docs checkpoint parent: `cbc029dea7a255e81e41d6c0ce7403758390436e`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- No local checkout/compiler/build tree. Main-only; no force pushes or PR branches.
-- Commit `0893f32c8b026d651916f62f896860c78fff49ce` fixed WAN fail-open by passing aggregate `switch_config_status` (VLAN/base/storm/link) plus PHY status to the readiness publisher. Commit `e912ba667cec5897e4cded4acd0fc828d86a0109` aligned Process/Wireless/Firewall checkers, but missed one duplicated embedded WAN-route copy.
+- No local checkout/compiler/build tree. Main-only.
+- Commit `0893f32c8b026d651916f62f896860c78fff49ce` fixed WAN fail-open by passing aggregate `switch_config_status` (VLAN/base/storm/link) plus PHY status to the readiness publisher.
+- Commit `e912ba667cec5897e4cded4acd0fc828d86a0109` synchronized Process/Wireless/Firewall checkers; commit `cbc029dea7a255e81e41d6c0ce7403758390436e` synchronized the final WAN-route embedded checker and passed its exact-SHA workflow.
 
-## Active task
+## Current verification
 
-- On exact SHA `e912ba667cec5897e4cded4acd0fc828d86a0109`, Process lifecycle #46975813491 SUCCESS, Firewall #46975813689 SUCCESS, Wireless #46975813471 SUCCESS, AI handoff #46975813580 SUCCESS, MiniUPnP UDP/select/NFQUEUE SUCCESS, 802.1x SUCCESS and Workflow Size Guard SUCCESS.
-- WAN route #46975814133 failed only at step 60. The embedded script traceback Python line 86 mapped to the stale assertion requiring deleted `switch_vlan_setup_status` in `init_bridge()`. All prior route steps, including its WAN VLAN/bridge regression, passed.
-- This atomic correction updates that final embedded contract to require default-closed status, aggregate VLAN/base/storm/link outcomes, PHY reconciliation and aggregate readiness publication. No C source changes in this correction.
+- Exact SHA `cbc029dea7a255e81e41d6c0ce7403758390436e`: WAN route #46976415097 SUCCESS (including step 60); AI handoff #46976415099 SUCCESS; workflow-size guard #46976415062 SUCCESS; 802.1x #46976415108 SUCCESS; MiniUPnP select #46976415090, UDP #46976415098 and NFQUEUE #46976415202 all SUCCESS.
+- XY-C1 #46976415321 completed SUCCESS as host-only validation. The detector found no firmware production input changes, so Build XY-C1, TRX verification and artifact upload were SKIPPED. This is not firmware L3.
+- Parent `e912ba6`: Process lifecycle #46975813491, Firewall #46975813689 and Wireless #46975813471 SUCCESS. cbc changed only workflow/docs, so no C source changed since those checks; they remain explicitly parent-SHA results.
+- No local compile/test was run. No physical-router L4 claim.
 
-## Verification boundary
+## Active next task
 
-- Parent `e912ba667cec5897e4cded4acd0fc828d86a0109`: Process PASS and the other statuses above are true for that exact SHA. WAN route was FAIL solely due to the stale embedded assertion; this correction must be validated on its own exact SHA.
-- No local build/test environment. Firmware L3 requires Build XY-C1, TRX verification and artifact upload on one exact SHA; physical-router L4 remains NOT VERIFIED.
+- Continue P1 network/wireless and service lifecycle review without reopening closed switch-readiness or UDB slices.
+- Remaining net_wan legacy getters deserve call-path-based review only: get_wan_unit/get_man_ifname use safe cached string getters but fall back to unit 0; front_led_wan affects only LED presentation; DHCP callback gateway nvram_safe_get is used only for logging after the checked lease snapshot. Do not change these absent a proven unsafe caller.
+- net_lan.c::has_lan_gw4() still uses nvram_safe_get("lan_gateway_t"), but no in-repo caller was found. Confirm any caller before treating this as an operational defect.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and exact-SHA push Actions for THIS COMMIT. Require WAN route step 60 and all remaining route checks to pass.
-2. Recheck Process lifecycle, Firewall, Wireless, SkipDBv2 and NVRAM on this same SHA; distinguish pending/cancelled from failed runs.
-3. Check XY-C1 Build, TRX verification and artifact upload on the same SHA before any firmware L3 claim.
-4. Continue independent source-backed network/wireless and service-lifecycle audit while Actions are pending.
+1. Fetch live main and current Actions. Main should point at THIS docs checkpoint commit (the parent above plus this atomic docs update).
+2. Continue source-backed P1 audit around service start/restart error propagation and privileged network state. Prove concrete caller behavior before changing code; add regression and exact-SHA Actions for confirmed defects.
+3. Keep XY-C1 L3 distinct: only a same-SHA Build XY-C1 + TRX verification + artifact upload PASS establishes L3. Current #46976415321 is host-only.
 
 ## Mandatory handoff checkpoint
 
-Before ending, leave exact first action, commit SHA, regression evidence and Actions state. Continue independent safe work; do not ask the user to choose a task.
+Before ending, record exact first action, commit SHA, regression evidence and Actions state. Continue safe work while independent workflows are pending.
 
 # Cross-session execution mandate
 
