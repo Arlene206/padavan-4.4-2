@@ -7940,7 +7940,7 @@ for start_marker in (
     end = udb_record_write.find(chr(10) + "}", start)
     body = udb_record_write[start:end] if start >= 0 and end > start else ""
     validation = body.find("JFile_validateStreamPair_(self->file)")
-    data_guard = body.find("self->file->file == NULL")
+    data_guard = body.find("NULL == self->file->file")
     if not body or validation < 0 or data_guard < 0 or validation > data_guard:
         raise SystemExit(
             "public record header mutations must validate the complete persistence pair first"
