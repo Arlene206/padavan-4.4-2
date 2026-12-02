@@ -179,7 +179,7 @@ for token in (
 assert '#include "mtd_rollover_policy.h"' in mtd_writer
 assert "mtd_rollover_finish_partition(write, close, fd," in writer
 assert writer.index("mtd_rollover_finish_partition(write, close, fd,") < writer.index("mtd = next;")
-assert "return -1;" in writer[writer.index("mtd_rollover_finish_partition(write, close, fd,"):writer.index("mtd = next;")]
+assert "mtd_write_cleanup_failure(close, free, -1, str, saved_errno)" in writer[writer.index("mtd_rollover_finish_partition(write, close, fd,"):writer.index("mtd = next;")]
 assert "written" in mtd_rollover_header and "close_file(fd) < 0" in mtd_rollover_header
 for token in (
     "mtd_rollover_finish_partition", "mock_write_error = ENOSPC",
