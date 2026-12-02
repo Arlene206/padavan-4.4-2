@@ -1,3 +1,12 @@
+## 2026-12-02 — Cover UDB index and records journal FILE error reconciliation
+
+- Extended `udb_index_read_fail_closed.c` with a shared regression helper that closes the underlying descriptor while retaining each journal `FILE *`, triggers a stdio read error, verifies `UDB_isOpen()` closes all five persistence streams, and then reopens the DB and validates the committed record.
+- Injected separately into `db->index->file->log` and `db->records->file->log`. Updated `check_skipdbv2_regression.py` so both call sites and the `ferror(stream)` guard are required by CI.
+- This closes a test gap for two streams already protected by `UDB_streamsOpen_()`; production code is unchanged. Exact-head SkipDBv2 workflow pending. No local compile is claimed.
+- Exact checker-only head `70c11390...`: process lifecycle, WAN route, handoff and workflow-size checks PASS. L3 remains verified only on production SHA `4b109ad4...`; hardware L4 unverified.
+
+---
+
 ## 2026-12-02 — Normalize wrapped PHY-quiesce source contracts
 
 - Exact main `b76746b7d687e23894e24c16b4c172d9c9e29cb6`: handoff #46935317273 and workflow-size #46935317321 PASS. Process lifecycle #46935317393 completed the preceding host regressions, then failed one inline assertion because the PHY-quiesce `rc_bridge_init_record()` call is split over multiple C lines. WAN route #46935317277 passed standalone checker and host regression steps, then failed the same literal-in-raw-body assertion.

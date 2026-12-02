@@ -48,6 +48,51 @@ static int value_is(UDB *db, PID_TYPE pid, const char *expected)
         memcmp(value.data, expected, expected_size) == 0;
 }
 
+static int parent_recovers_after_stream_error(UDB *db, FILE **stream_slot,
+    PID_TYPE pid, const char *payload, const char *label)
+{
+    FILE *stream;
+    unsigned char probe = 0;
+    int fd;
+
+    if (db == NULL || stream_slot == NULL || (stream = *stream_slot) == NULL) {
+        fprintf(stderr, "%s journal stream is unavailable before injection\\n",
+            label);
+        return 0;
+    }
+    if (fseek(stream, 0, SEEK_END) != 0 ||
+        (fd = fileno(stream)) < 0 || close(fd) != 0) {
+        fprintf(stderr, "could not prepare %s journal FILE error fault\\n",
+            label);
+        return 0;
+    }
+
+    errno = 0;
+    if (fread(&probe, 1, 1, stream) != 0 || !ferror(stream) ||
+        !db->isOpen || *stream_slot != stream) {
+        fprintf(stderr, "%s journal FILE fault did not retain its stdio error\\n",
+            label);
+        return 0;
+    }
+    if (UDB_isOpen(db) || db->isOpen || *stream_slot != NULL ||
+        db->index->file->file != NULL || db->index->file->log != NULL ||
+        db->records->file->file != NULL || db->records->file->log != NULL ||
+        db->commitMarker.file != NULL) {
+        fprintf(stderr,
+            "UDB status accepted a failed %s journal stream with a pending stdio error\\n",
+            label);
+        return 0;
+    }
+
+    UDB_open(db);
+    if (!UDB_isOpen(db) || !value_is(db, pid, payload)) {
+        fprintf(stderr, "database did not recover after %s journal stream error\\n",
+            label);
+        return 0;
+    }
+    return 1;
+}
+
 int main(void)
 {
     static const char payload[] = "index-read-must-fail-closed";
@@ -589,8 +634,15 @@ int main(void)
         goto done;
     }
 
+    if (!parent_recovers_after_stream_error(db, &db->index->file->log,
+            pid, payload, "index") ||
+        !parent_recovers_after_stream_error(db, &db->records->file->log,
+            pid, payload, "records")) {
+        goto done;
+    }
+
     result = EXIT_SUCCESS;
-    puts("UDB parent status reconciles failed sub-object streams and recovers: PASS");
+    puts("UDB parent status reconciles failed data, journal and marker streams: PASS");
 
 done:
     target_ftell_stream = NULL;

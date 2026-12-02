@@ -8456,7 +8456,11 @@ for needle in (
     "UDB status accepted a records FILE with a pending stdio error",
     "ferror(records_stream)",
     "missing PID lookup left a stale parent after records I/O failure",
-    "UDB parent status reconciles failed sub-object streams and recovers: PASS",
+    "parent_recovers_after_stream_error",
+    "&db->index->file->log",
+    "&db->records->file->log",
+    "ferror(stream)",
+    "UDB parent status reconciles failed data, journal and marker streams: PASS",
 ):
     if needle not in udb_index_failure_test:
         raise SystemExit("UDB parent lifecycle regression is incomplete: " + needle)
