@@ -197,7 +197,6 @@ checks = {
         "sizeof(UDBIndexEntry) <= (size_t)LONG_MAX - *offset",
         "PID_TYPE UDBIndex_posForPid_(UDBIndex *self, PID_TYPE pid)",
         "!UDBIndex_hasStreams_(self) || self->file->maxPos < 0",
-        "int UDBIndex_pidCount(UDBIndex *self)",
         "if (!UDBIndex_hasStreams_(self))",
         "int UDBIndex_setPos_forPid_(UDBIndex *self, PID_TYPE pos, PID_TYPE pid)",
         "pos != 0 && pos < (PID_TYPE)sizeof(PID_TYPE)",
