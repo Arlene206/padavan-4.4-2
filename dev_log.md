@@ -1,8 +1,22 @@
+## 2026-12-02 — Reject stdio-error streams in UDB parent health checks
+
+- UDB_streamsOpen_ previously treated any non-NULL FILE pointer as healthy. A failed stdio operation can leave a live FILE pointer with ferror set, so parent status could still report the database open. The predicate now rejects ferror on the commit marker, both data streams and both journal streams.
+- The regression forces EBADF on the records FILE while preserving its FILE object, verifies ferror is set, then requires UDB_isOpen() to close every sibling stream and the commit marker before UDB_open() recovers the committed value.
+- Exact source SHA 47087f16e4ea0e57f997126e5d5be0ecbfaf0cd1: Process inventory #46896899994 PASS; SkipDBv2 Regression #46896899962, Build/Scheduler #46896899780, NVRAM #46896899739 and XY-C1 #46896899996 IN_PROGRESS. No L2/L3/L4 completion claim yet.
+
+---
+## 2026-12-02 — Include commit marker in UDB parent health checks
+
+- UDB_streamsOpen_ now requires the commit-marker FILE to remain open in addition to the index and records data/journal pairs. A missing marker stream can no longer leave UDB_isOpen() reporting a false healthy state.
+- Regression coverage closes the marker FILE while both JFile pairs remain healthy, checks that UDB_isOpen() closes the parent and all sibling streams, then verifies UDB_open() recovers the committed value.
+- Exact source SHA 55ee006c5f369f2e45b530d6e765f235b8ae657b: Build and Scheduler Restore #46896435518 PASS; Process inventory #46896435506 PASS; SkipDBv2 Regression #46896435521 and XY-C1 #46896435427 IN_PROGRESS at last observation; NVRAM #46896435507 CANCELLED. The next source SHA extends this guard with stdio error-indicator checks.
+
+---
 ## 2026-12-02 — Reconcile stale UDB parent state before direct reopen
 
 - UDB_open previously returned on the cached self->isOpen flag without checking whether a child JFile had already closed after an I/O error. It now validates the paired index/records streams through UDB_isOpen before taking the idempotent fast path; an inconsistent parent is closed and then follows the normal coordinated recovery/open sequence.
 - Added a fault-injection regression that closes the records JFile on post-read ftell, calls UDB_open directly while the parent flag is still stale, and verifies the committed record survives. The SkipDBv2 source contract now binds both the guard and regression.
-- Validation: source/test/checker changes are THIS COMMIT. The preceding exact-main SkipDBv2, Process inventory and NVRAM Actions passed; the preceding XY-C1 firmware workflow was still running. No local checkout was available for a local build. This production-source commit requires its own exact-SHA firmware Build, TRX and artifact checks before L3; hardware L4 remains unverified.
+- Validation: source/test/checker changes are THIS COMMIT. Exact-head Actions on source SHA 3f12d36db6cec0d591e5d7160239f64174f8227e: SkipDBv2 Regression #46896173636 PASS; SkipDBv2 Build and Scheduler Restore #46896173285 PASS; Process inventory #46896173151 PASS; MiniUPnP UDP #46896173104, NFQUEUE #46896173149 and select #46896173139 PASS; 802.1x #46896173450 PASS. NVRAM audit #46896173251 was CANCELLED, not PASS, and XY-C1 #46896173215 remained IN_PROGRESS. AI handoff documentation run #46896173090 failed because the handoff lacked the exact required heading '## Active task'; the follow-up handoff update restores that section. No local checkout was available for a local build. This production-source commit requires its own exact-SHA firmware Build, TRX and artifact checks before L3; hardware L4 remains unverified.
 
 ---
 ## 2026-12-02 — Fail closed on incomplete automount mount-owner inventories
