@@ -2,27 +2,24 @@
 
 ## Current repository state
 
-- Active branch: main; parent main SHA for the JFile durability-barrier retry slice: 6f05cc73d6d3f9ed795623997f68e6350893da72.
-- Frozen backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807 (read-only; unchanged).
-- Exact e54e512d5c7deb9f2cf713af18b7534f85cd9402: SkipDBv2 Regression #46848756692 PASS (Configure, all targets built, CTest 59/59); Scheduler Restore #46848756502 PASS; AI handoff #46848756569 PASS; Process inventory #46848756678 PASS; NVRAM audit #46848756606 PASS; MiniUPnP select/UDP/NFQUEUE and 802.1x #46848756508/#46848756838/#46848756506/#46848756511 PASS. XY-C1 #46848756486 passed host validations and was building firmware; TRX verification/artifact upload were pending at last poll. L3 is not claimed; hardware L4 remains NOT VERIFIED.
-- Main currently advances through documentation-only checkpoint 6f05cc73d6d3f9ed795623997f68e6350893da72. The current source slice is based on that head and preserves its refreshed roadmap/handoff evidence.
-- Exact cffbf9ff50a29522f96ad1cf7a4677055467f2a5 strict MTD numeric parsing source SHA: MTD writer host workflow #46847980097 is documented as PASS; current-head XY-C1 is the firmware gate for production changes.
-- UDB low-level callers may append unindexed caller-assigned PIDs; live physical PIDs must remain unique. Startup rejects duplicate unindexed rows without changing O(1) indexed runtime lookup.
-- PR #1 is closed and unmerged; AliDDNS HMAC/CA-bootstrap work is superseded/present in main.
+- Active branch: `main`; latest main SHA `6cf878cd9397ff5111d9d52af92868dfa7bce5ea` includes the bounded JFile durability-barrier retry fix. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and is read-only.
+- Exact-source SkipDBv2 Regression #46850284803 PASS: Configure/build succeeded and CTest passed 59/59, including `udb_record_storage_test` with the repeated-fsync-EINTR regression. Schedule Restore #46850284781 PASS.
+- Exact-source Process inventory #46850284639, MiniUPnP UDP/NFQUEUE/select #46850284581/#46850284800/#46850284980 and 802.1x #46850284545 PASS. NVRAM transaction audit #46850284636 is still in progress at the latest poll.
+- Exact-source XY-C1 Firmware Validation #46850284864 is still in Build XY-C1; TRX verification and artifact upload are pending. Do not claim L3 until all three succeed on this production SHA. Hardware L4 remains NOT VERIFIED.
+- AI handoff documentation check #46850285046 failed only because `REFACTOR_ROADMAP.md` was 132,096 bytes, 1,024 bytes over its 128 KiB limit. This correction compresses a stale broad RC queue summary and records current evidence; a new exact-head docs run is required.
+- MTD bounded-retry source `ac0214c0dfbb5675dc430b5cd37565edbcf33857` and strict numeric parser source `cffbf9ff50a29522f96ad1cf7a4677055467f2a5` have MTD host workflow #46847980097 PASS, including the numeric parser regression. The current XY-C1 run includes those production inputs.
+- UDB startup duplicate-unindexed-PID protection is in `e54e512d5c7deb9f2cf713af18b7534f85cd9402`; it preserves unique caller-assigned unindexed physical rows and O(1) indexed runtime lookup.
+- PR #1 remains closed and unmerged; its AliDDNS HMAC/CA-bootstrap work is superseded/present in main.
 
-## Active task — Bound repeated EINTR during JFile durability barriers
+## Active task — Close exact-head firmware validation, then continue UDB durability/recovery review
 
-- JFile_hardSyncFileDescriptor_ previously looped indefinitely if fsync() or Apple F_FULLFSYNC repeatedly returned EINTR.
-- A shared eight-retry helper applies to both platform callbacks. The ninth consecutive interruption returns failure; existing sync wrappers close the stream and cause the enclosing UDB commit to abort.
-- The Linux journal test wraps real fsync() and checks persistent-EINTR bounded failure plus success after eight interruptions.
-- No local checkout/build is available. Exact-head SkipDBv2 Configure/build/CTest and AI handoff must be checked, then XY-C1 Build/TRX/artifact separately. No L3/L4 claim without exact evidence.
+- First poll XY-C1 #46850284864 for `6cf878cd9397ff5111d9d52af92868dfa7bce5ea` and NVRAM #46850284636. Verify Build XY-C1, TRX verification, artifact upload, and the transaction-audit conclusion separately.
+- The SkipDBv2 source/test gate already passed 59/59 on this exact SHA. Inspect the current AI handoff rerun after this size correction; never reinterpret a docs-only green run as firmware evidence.
+- Continue source-level UDB recovery/durability review only where a concrete error path is verified. The record cursor closes the stream when a header read/chain check fails, and startup checks stream-open state; do not add speculative EOF handling.
+- Keep the backup frozen, indexed runtime PID lookup O(1), and hardware L4 marked NOT VERIFIED.
 
 ## Cross-session execution mandate
 
-Before context exhaustion, finish each safe slice in one atomic main commit, inspect exact-SHA Actions, and keep this handoff accurate. Continue independent work while CI is pending; never modify the frozen backup, weaken compatibility, change O(1) indexed runtime lookup, or claim L3/L4 without exact evidence.
-
-
-Before context exhaustion, finish each safe slice in one atomic main commit, inspect exact-SHA Actions, and keep this handoff accurate. Continue independent work while CI is pending; never modify the frozen backup, weaken compatibility, change O(1) indexed runtime lookup, or claim L3/L4 without exact evidence.
 
 ## Closed slice — Require full-sync durability for UDB's two-file transaction marker
 
@@ -218,17 +215,11 @@ Before context exhaustion, finish each safe slice in one atomic main commit, ins
 
 ## Verification boundary
 
-- Current production source `e54e512d5c7deb9f2cf713af18b7534f85cd9402`: SkipDBv2 build/CTest 59/59, Schedule Restore, AI handoff, Process inventory, NVRAM, MiniUPnP select/NFQUEUE/UDP and 802.1x PASS. XY-C1 #46848756486 is IN_PROGRESS at Build; TRX/artifact pending. No L3 claim yet; physical-router L4 NOT VERIFIED.
-- MTD retry and numeric-parser host regressions PASS: exact MTD workflow #46847980097, including `Run MTD numeric argument parsing regression` step success. Current-head XY-C1 remains the firmware gate for these changes.
+- Production source `6cf878cd9397ff5111d9d52af92868dfa7bce5ea`: SkipDBv2 build + CTest 59/59, Scheduler Restore, Process inventory, MiniUPnP UDP/NFQUEUE/select and 802.1x PASS.
+- NVRAM audit #46850284636 remains IN_PROGRESS; XY-C1 #46850284864 remains IN_PROGRESS at Build with TRX/artifact pending. No L3 claim; physical L4 NOT VERIFIED.
+- AI handoff #46850285046 failed its 128 KiB roadmap byte limit (132,096 bytes); this follow-up reduces the live roadmap below the hard limit. New exact-head docs validation is pending.
+- MTD host workflow #46847980097 PASS, including strict numeric parser; current XY-C1 is the outstanding same-source firmware gate.
 
-- WAN GPIO button production SHA 80877f2e07f699e9ebfd52d95ebf81832bce968c: GPIO #46766447922, NVRAM #46766447952 and Process inventory #46766448254 PASS; exact XY-C1 #46766447773 passed Build, TRX verification and artifact upload. L3 VERIFIED; physical-router L4 NOT VERIFIED.
-- Wireless manual guest checker repair: exact Wireless #46770483141 PASS. XY-C1 #46770483090 on checker-only SHA c6462784d97b83108711ac677eaf667f7fd253b7 was host-only and skipped Build/TRX/artifact as expected.
-- Watchdog checked wireless scheduler: source SHA e6bb9353c9321c896ce2f9a98ce7dd4ced8ec723; exact checker follow-up d4f945496828e6b4c4bd1879b4a7c0de1cec1c88 watchdog run #46770713831 PASS. Latest production SHA ea68cca2d211c0edba5694b0312503c51e1b0f56: watchdog #46770973809, NVRAM #46770973896, Process inventory #46770973909, Process umbrella #46770973901, DNSMasq #46770973752, HTTPD auth #46770973808 and AI docs #46770973827 PASS. Exact XY-C1 #46770973779 is IN_PROGRESS at Build; TRX/artifact PENDING. L2 host/Actions verified; L3 pending.
-- AP-client reconnect probe preservation: production SHA 84f450f355b6c03b616cd256ab420d6a18f1f3eb; Wireless #46760219579, Process inventory #46760219152, Process lifecycle #46760219593, NVRAM #46760219607 and HTTPD #46760219309 PASS; exact XY-C1 #46760219051 passed Build/TRX/artifact. L3 VERIFIED; physical-router L4 NOT VERIFIED.
-- IPTV VLAN proxy transitions: production SHA 252aa079b12d67bba5f71b4c7fee57bec8b49632; Firewall #46759839901, WAN DHCP #46759840066 and WAN route #46759839875 PASS; exact XY-C1 #46759704137 passed Build/TRX/artifact. L3 VERIFIED; physical-router L4 NOT VERIFIED.
-- VgaClamp checked NVRAM/driver-result handling: production SHA 5c553b15f9a1bb4275df221db645335055af0c7a; exact XY-C1 #46764164552 passed Build/TRX/artifact. L3 VERIFIED; physical-router L4 NOT VERIFIED.
-- Current exact head `ebe114472c5d41e67cd1cffeb68bd9f4e2e7b700`: CTest 59/59, schedule restore, Process inventory, NVRAM audit and handoff validation PASS; XY-C1 #46794627827 still at Build, TRX/artifact pending. The generic zero-job workflow #46794624826 failed without executing a job.
-- No local build or hardware L4 claim is made.
 
 ## Mandatory handoff checkpoint
 
@@ -248,8 +239,9 @@ Before ending this session or handing work to another GPT:
 Before context exhaustion, finish each safe slice in one atomic main commit per logical task, inspect exact-SHA Actions, and perform the mandatory end-of-session accuracy checkpoint. Keep the frozen backup untouched; preserve O(1) PID-index lookup behavior; never claim tests or firmware validation without exact evidence.
 ## Exact first action for the next GPT
 
-1. Fetch live main and frozen backup refs; record exact SHAs before writing.
-2. Check exact-head SkipDBv2 Regression, Scheduler Restore, AI handoff, Process inventory and XY-C1 runs for the JFile sync retry commit. Inspect failures and keep host tests separate from firmware Build/TRX/artifact.
-3. Re-query XY-C1 #46848756486 for e54e512d5c7deb9f2cf713af18b7534f85cd9402; it must finish Build, TRX verification and artifact upload on that same SHA before L3 can be claimed.
-4. Review remaining SkipDBv2 allocation/recovery paths for confirmed defects, preserving unique unindexed rows and O(1) indexed lookup.
-5. Keep backup 72f4f157a084f8184b9597ca5bf334b8080e5807 read-only; hardware L4 remains NOT VERIFIED.
+1. Fetch the live `main` and frozen backup refs; record their exact SHAs.
+2. Poll the AI handoff documentation run triggered by this commit; require PASS and inspect any failure log.
+3. Poll NVRAM audit #46850284636 and XY-C1 #46850284864 on source `6cf878cd9397ff5111d9d52af92868dfa7bce5ea`. L3 requires Build XY-C1, TRX verification and artifact upload all SUCCESS on this exact SHA.
+4. Keep host and firmware evidence separate. SkipDBv2 Regression #46850284803 already passed CTest 59/59; physical-router L4 remains NOT VERIFIED.
+5. Continue UDB durability/recovery review only where a concrete correctness defect is proven. Preserve unique unindexed rows, fail-closed duplicate PID detection, and O(1) indexed runtime lookup.
+

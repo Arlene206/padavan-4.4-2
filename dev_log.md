@@ -1,3 +1,12 @@
+## 2026-12-02 — Exact-head verification of bounded JFile durability retries
+
+- Production source SHA: `6cf878cd9397ff5111d9d52af92868dfa7bce5ea`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- SkipDBv2 Regression #46850284803 PASS: Configure/build succeeded and CTest reported 59/59, including the persistent-fsync-EINTR bound and eight-interruptions-then-success regression.
+- Scheduler Restore #46850284781 PASS; Process inventory #46850284639, MiniUPnP UDP/NFQUEUE/select #46850284581/#46850284800/#46850284980, and 802.1x #46850284545 PASS. NVRAM audit #46850284636 and XY-C1 #46850284864 were still in progress at the latest poll.
+- AI handoff #46850285046 failed only because the roadmap was 1,024 bytes above its 128 KiB ceiling. This follow-up compresses stale queue detail and refreshes the exact evidence; no firmware or hardware claim is made.
+
+---
+
 ## 2026-12-02 — Bound repeated EINTR during JFile durability barriers
 
 - Parent main SHA: 6f05cc73d6d3f9ed795623997f68e6350893da72.
