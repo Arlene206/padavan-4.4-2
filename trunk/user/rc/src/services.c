@@ -377,31 +377,40 @@ start_syslogd(void)
 int
 start_klogd(void)
 {
-	int start_status, attempt, scan_error, start_errno;
+	int start_status, attempt, scan_error, start_errno, already_running;
 	enum process_presence process_state;
 
 	start_status = optional_daemon_start_status("klogd", "klogd");
-	if (start_status > 0)
-		return 0;
 	if (start_status < 0)
 		return start_status;
+	already_running = (start_status > 0);
 
 	/*
-	 * BusyBox klogd daemonizes by default before opening the kernel log.
-	 * Verify the detached reader, not only the short-lived launcher.
+	 * BusyBox klogd daemonizes before opening the kernel log. A concurrent
+	 * caller must not accept that short pre-initialization process window as
+	 * ready; wait for it to survive the same postcondition probe as a launch.
 	 */
-	errno = 0;
-	start_status = eval("/sbin/klogd");
-	if (start_status != 0) {
-		logmessage(LOGNAME, "klogd launcher failed (status=%d)", start_status);
-		start_errno = errno;
-		return optional_daemon_rollback_failed_start("klogd", start_status, start_errno);
+	if (!already_running) {
+		errno = 0;
+		start_status = eval("/sbin/klogd");
+		if (start_status != 0) {
+			start_errno = errno > 0 ? errno :
+				(start_status > 0 ? start_status : EIO);
+			logmessage(LOGNAME, "klogd launcher failed (status=%d)", start_status);
+			return optional_daemon_rollback_failed_start(
+				"klogd", start_status, start_errno);
+		}
 	}
 
 	start_status = service_start_probe_wait("klogd", PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS);
 	if (start_status != 0) {
-		start_errno = errno;
-		return optional_daemon_rollback_failed_start("klogd", start_status, start_errno);
+		start_errno = errno > 0 ? errno : EIO;
+		if (already_running) {
+			errno = start_errno;
+			return start_errno;
+		}
+		return optional_daemon_rollback_failed_start(
+			"klogd", start_status, start_errno);
 	}
 	for (attempt = 0; attempt < PROCESS_PRESENCE_START_PROBE_ATTEMPTS; attempt++) {
 		process_state = optional_daemon_presence("klogd", &scan_error);
@@ -412,18 +421,30 @@ start_klogd(void)
 			logmessage(LOGNAME, "cannot verify klogd startup (scan_error=%d)",
 				   errno);
 			start_errno = errno;
-			return optional_daemon_rollback_failed_start("klogd", -1, start_errno);
+			if (already_running)
+				return start_errno;
+			return optional_daemon_rollback_failed_start(
+				"klogd", -1, start_errno);
 		}
 		if (attempt + 1 < PROCESS_PRESENCE_START_PROBE_ATTEMPTS) {
 			start_status = service_start_probe_wait("klogd", PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS);
 			if (start_status != 0) {
-				start_errno = errno;
-				return optional_daemon_rollback_failed_start("klogd", start_status, start_errno);
+				start_errno = errno > 0 ? errno : EIO;
+				if (already_running) {
+					errno = start_errno;
+					return start_errno;
+				}
+				return optional_daemon_rollback_failed_start(
+					"klogd", start_status, start_errno);
 			}
 		}
 	}
 
 	errno = ETIMEDOUT;
+	if (already_running) {
+		logmessage(LOGNAME, "existing klogd did not remain running during readiness probe");
+		return ETIMEDOUT;
+	}
 	logmessage(LOGNAME, "klogd did not remain running after launch");
 	return optional_daemon_rollback_failed_start("klogd", -1, ETIMEDOUT);
 }

@@ -1036,6 +1036,21 @@ assert "action_result = -1;" in syslog_restart
 assert "logger_stop_status == 0 && start_logger(0) != 0" in time_restart
 assert "logger_stop_status != 0" in time_restart
 
+
+klogd_start = c_function_body(services_source, "start_klogd(void)")
+assert 'optional_daemon_start_status("klogd", "klogd")' in klogd_start
+assert "already_running = (start_status > 0);" in klogd_start
+assert "if (start_status > 0)" not in klogd_start
+assert "if (!already_running)" in klogd_start
+assert 'eval("/sbin/klogd")' in klogd_start
+assert klogd_start.index("if (!already_running)") < klogd_start.index('eval("/sbin/klogd")')
+assert klogd_start.index('eval("/sbin/klogd")') < klogd_start.index("service_start_probe_wait(")
+assert klogd_start.index("service_start_probe_wait(") < klogd_start.index("optional_daemon_presence(")
+assert "existing klogd did not remain running during readiness probe" in klogd_start
+assert "if (already_running)" in klogd_start
+assert "process_presence_start_postcondition(start_status, process_state)" in klogd_start
+assert "return 0;" not in klogd_start[:klogd_start.index("service_start_probe_wait(")]
+
 logger_policy = (root / "trunk/user/rc/src/logger_start_policy.h").read_text()
 logger_test = (root / "trunk/user/rc/src/tests/logger_start_policy.c").read_text()
 logger_start = services_source.split("int\nstart_logger(int showinfo)", 1)[1].split("\n}\n", 1)[0]
