@@ -106,6 +106,7 @@ checks = {
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBTransaction.c": [
         "int UDB_isInTransaction(UDB *self)",
+        "if (!UDB_isInTransaction(self))",
         "void UDB_beginTransaction(UDB *self)",
         "void UDB_commitTransaction(UDB *self)",
         "UDBIndex_prepareCommit(self->index)",
@@ -8431,6 +8432,8 @@ for needle in (
     "JFile_fread(db->index->file, &probe, sizeof(probe), 1)",
     "UDB_compactStep left a stale parent after PID-index I/O failure",
     "UDB_removeAt_(db, empty_pid)",
+    "UDB_commitTransaction(db)",
+    "UDB_commitTransaction left a stale parent after records I/O failure",
     "missing PID lookup left a stale parent after records I/O failure",
     "UDB parent status reconciles failed sub-object streams and recovers: PASS",
 ):

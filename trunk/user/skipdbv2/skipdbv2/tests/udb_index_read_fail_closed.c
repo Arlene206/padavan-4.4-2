@@ -298,6 +298,46 @@ int main(void)
     }
 
     /*
+     * Commit is also a public lifecycle boundary. A low-level records read can
+     * close one JFile while the UDB transaction flag is still set; commit
+     * must reconcile before pre-committing the healthy sibling journal.
+     */
+    UDB_beginTransaction(db);
+    if (!db->withinTransaction || !UDB_isOpen(db)) {
+        fprintf(stderr, "test transaction failed to start before commit fault injection\n");
+        goto done;
+    }
+    JFile_setPosition_(db->records->file, 0);
+    target_ftell_stream = db->records->file->file;
+    fail_target_ftell_once = 1;
+    errno = 0;
+    {
+        PID_TYPE record_probe = 0;
+        if (JFile_fread(db->records->file, &record_probe,
+                sizeof(record_probe), 1) != 0 ||
+            fail_target_ftell_once || db->records->file->file != NULL ||
+            db->records->file->log != NULL || !db->isOpen ||
+            !db->withinTransaction || db->index->file->file == NULL ||
+            db->index->file->log == NULL) {
+            fprintf(stderr, "commit fault injection did not isolate the records JFile\n");
+            goto done;
+        }
+    }
+    target_ftell_stream = NULL;
+    UDB_commitTransaction(db);
+    if (db->isOpen || db->withinTransaction ||
+        db->index->file->file != NULL || db->index->file->log != NULL ||
+        db->records->file->log != NULL || db->commitMarker.file != NULL) {
+        fprintf(stderr, "UDB_commitTransaction left a stale parent after records I/O failure\n");
+        goto done;
+    }
+    UDB_open(db);
+    if (!UDB_isOpen(db) || !value_is(db, pid, payload)) {
+        fprintf(stderr, "database did not recover after transaction commit reconciliation\n");
+        goto done;
+    }
+
+    /*
      * Compaction can return normally when there are no holes. It must still
      * reconcile an index JFile that a low-level read closed independently.
      */

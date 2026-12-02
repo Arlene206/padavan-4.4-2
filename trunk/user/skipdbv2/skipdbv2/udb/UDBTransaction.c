@@ -35,7 +35,7 @@ void UDB_beginTransaction(UDB *self)
 
 void UDB_commitTransaction(UDB *self)
 {
-	if (NULL == self || !self->isOpen || !self->withinTransaction)
+	if (!UDB_isInTransaction(self))
 		return;
 
 	UDBIndex_preCommit(self->index);
