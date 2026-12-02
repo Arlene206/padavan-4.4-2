@@ -525,6 +525,59 @@ done:
 	JFile_free(file);
 	return passed;
 }
+static int test_write_log_if_needed_fails_closed_on_ftell_error(void)
+{
+	JFile *file = JFile_new();
+	const char committed[] = "write-log-if-needed-durable-value";
+	char path[128];
+	int path_len, passed = 0;
+
+	if (NULL == file)
+		return 0;
+	path_len = snprintf(path, sizeof(path), "jfile_write_log_if_needed_test_%ld",
+		(long)getpid());
+	if (path_len < 0 || (size_t)path_len >= sizeof(path))
+		goto done;
+	JFile_setPath_(file, path);
+	JFile_remove(file);
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_fwrite(file, (void *)committed, sizeof(committed), 1) != 1)
+		goto done;
+
+	/* Commit the journal record before forcing the helper's position query to fail. */
+	JFile_syncLogWritesToDisk(file);
+	if (NULL == file->file || NULL == file->log || JFile_logSize(file) == 0)
+		goto done;
+
+	jfile_ftell_failure_stream = file->log;
+	jfile_fail_ftell_once = 1;
+	errno = 0;
+	JFile_writeLogToFileIfNeeded(file);
+	if (jfile_fail_ftell_once || errno != EIO ||
+		file->file != NULL || file->log != NULL) {
+		fprintf(stderr, "write-log-if-needed ignored an ftell failure or left streams open\n");
+		goto done;
+	}
+	jfile_ftell_failure_stream = NULL;
+
+	/* Startup must replay the intact durable journal after the fail-closed path. */
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_logSize(file) != 0 || !file_contains(file, 0, committed)) {
+		fprintf(stderr, "committed journal was not recovered after helper ftell failure\n");
+		goto done;
+	}
+	passed = 1;
+
+done:
+	jfile_ftell_failure_stream = NULL;
+	jfile_fail_ftell_once = 0;
+	JFile_remove(file);
+	JFile_free(file);
+	return passed;
+}
+
 static int test_file_position_failure_closes_streams(void)
 {
 	JFile *file = JFile_new();
@@ -826,6 +879,10 @@ int main(void)
 	}
 	if (!test_needs_sync_reports_ftell_failure()) {
 		fprintf(stderr, "JFile dirty-state query ignored ftell failure\n");
+		goto done;
+	}
+	if (!test_write_log_if_needed_fails_closed_on_ftell_error()) {
+		fprintf(stderr, "JFile log replay helper ignored a failed position query\n");
 		goto done;
 	}
 	if (!test_file_position_failure_closes_streams()) {

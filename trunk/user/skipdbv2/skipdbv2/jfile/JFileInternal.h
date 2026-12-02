@@ -21,6 +21,7 @@ int JFile_truncateLogTo_(JFile *self, long size);
 int JFile_hardSyncFileDescriptor_(JFile *self, int fd);
 FILE *JFile_openManagedFile_(const char *path, int *created);
 void JFile_writeLogToFile(JFile *self);
+void JFile_writeLogToFileIfNeeded(JFile *self);
 void JFile_syncFileWritesToDisk(JFile *self);
 void JFile_syncLogWritesToDisk(JFile *self);
 #ifdef __cplusplus

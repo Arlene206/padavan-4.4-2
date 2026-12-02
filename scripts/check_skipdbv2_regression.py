@@ -4459,6 +4459,28 @@ if (
 ):
     raise SystemExit("JFile_logSize must distinguish a failed ftell from an empty journal")
 
+write_if_needed_start = jfile_journal_source.find(
+    "void JFile_writeLogToFileIfNeeded(JFile *self)"
+)
+write_if_needed_end = jfile_journal_source.find(chr(10) + "}", write_if_needed_start)
+write_if_needed_body = (
+    jfile_journal_source[write_if_needed_start:write_if_needed_end]
+    if write_if_needed_start >= 0 and write_if_needed_end > write_if_needed_start else ""
+)
+jfile_internal_header = Path(
+    "trunk/user/skipdbv2/skipdbv2/jfile/JFileInternal.h"
+).read_text()
+if (
+    not write_if_needed_body or
+    "log_pos = ftell(self->log);" not in write_if_needed_body or
+    "if (log_pos < 0)" not in write_if_needed_body or
+    "JFile_closeAfterPersistenceFailure_(self, errno);" not in write_if_needed_body or
+    "void JFile_writeLogToFileIfNeeded(JFile *self);" not in jfile_internal_header or
+    "test_write_log_if_needed_fails_closed_on_ftell_error" not in journal_test or
+    "write-log-if-needed ignored an ftell failure or left streams open" not in journal_test
+):
+    raise SystemExit("JFile replay-if-needed helper must fail closed when journal position is unknown")
+
 line_source = Path("trunk/user/skipdbv2/skipdbv2/basekit/UArray_stream.c").read_text()
 cursor_source = Path("trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBCursor.c").read_text()
 ctor_start = cursor_source.find("SkipDBCursor *SkipDBCursor_newWithDB_(SkipDB *sdb)")

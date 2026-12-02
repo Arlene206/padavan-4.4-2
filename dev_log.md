@@ -1,8 +1,16 @@
+## 2026-12-02 — Fail closed when JFile's replay helper cannot query journal position
+
+- `JFile_writeLogToFileIfNeeded()` previously used a direct `ftell() > 0` condition; `ftell() == -1` silently bypassed replay and left the coordinated file/journal streams open. It now checks the return value and closes both streams with normalized `EIO` on an unknown journal position.
+- Added an internal prototype and a wrapped-`ftell` regression that starts from a durable committed journal, verifies the helper closes both streams after the injected position-query failure, then reopens and confirms startup replays the committed value. The SkipDBv2 checker pins the failure gate and regression.
+- Parent `0014aa73729a40cd2be5972e245a3a0431ac259f`. Prior exact-head SkipDBv2 #46938307540 for `0014aa7` is IN_PROGRESS at last observation; this follow-up's exact-head Actions are pending. No local compile is claimed.
+
+---
+
 ## 2026-12-02 — Distinguish JFile journal-position errors from an empty log
 
 - `JFile_logSize()` previously converted an `ftell()` failure into zero, which could make callers mistake an unknown journal position for an empty journal. It now returns `(size_t)-1` on position-query failure, sets `EIO` if the platform leaves errno unset, and keeps the existing zero result for a null/closed log.
 - Extended the wrapped-`ftell` regression to inject and verify the sentinel and errno independently of the existing `JFile_needsSync()` fault case. The SkipDBv2 static checker now pins the implementation, API comment and regression.
-- Parent `403c7fbc1ed9590214e92e52548c1eb53daddf02`; exact-head SkipDBv2 #46936226845 (Configure, all targets, CTest), Process #46936226610 and AI handoff #46936226616 passed on the parent test slice. The newest parent commit changes only handoff/devlog. XY-C1 #46936226885 was host-only (firmware Build/TRX/artifact skipped). New exact-head Actions pending; no local compile is claimed.
+- Parent `403c7fbc1ed9590214e92e52548c1eb53daddf02`; exact-head SkipDBv2 #46936226845 (Configure, all targets, CTest), Process #46936226610 and AI handoff #46936226616 passed on the parent test slice. The newest parent commit changes only handoff/devlog. XY-C1 #46936226885 was host-only (firmware Build/TRX/artifact skipped). Exact-head SkipDBv2 #46938307540 is IN_PROGRESS on this SHA; no local compile is claimed.
 
 ---
 

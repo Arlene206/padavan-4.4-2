@@ -18,7 +18,18 @@ static void JFile_closeAfterPersistenceFailure_(JFile *self, int error_number)
 
 void JFile_writeLogToFileIfNeeded(JFile *self)
 {
-	if (self && self->log && ftell(self->log) > 0)
+	long log_pos;
+
+	if (NULL == self || NULL == self->log)
+		return;
+
+	errno = 0;
+	log_pos = ftell(self->log);
+	if (log_pos < 0) {
+		JFile_closeAfterPersistenceFailure_(self, errno);
+		return;
+	}
+	if (log_pos > 0)
 		JFile_writeLogToFile(self);
 }
 
