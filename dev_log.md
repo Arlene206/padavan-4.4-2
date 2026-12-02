@@ -1,3 +1,10 @@
+## 2026-12-02 — Reconcile stale UDB parent state before direct reopen
+
+- UDB_open previously returned on the cached self->isOpen flag without checking whether a child JFile had already closed after an I/O error. It now validates the paired index/records streams through UDB_isOpen before taking the idempotent fast path; an inconsistent parent is closed and then follows the normal coordinated recovery/open sequence.
+- Added a fault-injection regression that closes the records JFile on post-read ftell, calls UDB_open directly while the parent flag is still stale, and verifies the committed record survives. The SkipDBv2 source contract now binds both the guard and regression.
+- Validation: source/test/checker changes are THIS COMMIT. The preceding exact-main SkipDBv2, Process inventory and NVRAM Actions passed; the preceding XY-C1 firmware workflow was still running. No local checkout was available for a local build. This production-source commit requires its own exact-SHA firmware Build, TRX and artifact checks before L3; hardware L4 remains unverified.
+
+---
 ## 2026-12-02 — Fail closed on incomplete automount mount-owner inventories
 
 - Source change: `mount_from_device()` retains the final record terminator across command substitution via a sentinel; empty inventories and unterminated final rows return UNKNOWN (3), not a safe-to-unmount/foreign-owner result.

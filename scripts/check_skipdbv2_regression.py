@@ -8313,6 +8313,9 @@ for needle in (
     "target_fseek_stream = db->index->file->file",
     "index fseek failure did not close the parent database",
     "database did not recover after index fseek failure",
+    "direct reopen fault did not close the records JFile",
+    "direct reopen fixture did not retain the stale parent flag",
+    "UDB_open did not reconcile and recover a failed records JFile",
 ):
     if needle not in udb_index_failure_test:
         raise SystemExit("UDB index read fail-closed regression is incomplete: " + needle)
@@ -8357,6 +8360,8 @@ if (
 udb_recovery_source = Path(
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecovery.c"
 ).read_text()
+if "if (self->isOpen && UDB_isOpen(self))" not in udb_recovery_source:
+    raise SystemExit("UDB_open must reconcile stale parent streams before its idempotent early return")
 if udb_recovery_source.count("NULL == self->index->file ||") < 2 or \
    udb_recovery_source.count("NULL == self->index->file->file") < 2:
     raise SystemExit("UDB recovery must check for a closed PID-index stream before reading FILE error flags")

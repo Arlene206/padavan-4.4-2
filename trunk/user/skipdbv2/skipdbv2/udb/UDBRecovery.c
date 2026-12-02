@@ -175,9 +175,19 @@ void UDB_open(UDB *self)
 	const char *artifact_paths[4];
 	int marker, recovering, marker_created = 0;
 
-	if (NULL == self || NULL == self->commitMarker.path || self->isOpen ||
-		NULL == self->index || NULL == self->records ||
-		NULL == self->index->file || NULL == self->records->file)
+	if (NULL == self)
+		return;
+	/*
+	 * A child JFile can fail closed without updating the parent's cached flag.
+	 * Validate an apparently-open database before preserving UDB_open's
+	 * idempotent fast path; UDB_isOpen closes a stale parent so recovery below
+	 * can reopen both files and the commit marker as one persistence unit.
+	 */
+	if (self->isOpen && UDB_isOpen(self))
+		return;
+	if (NULL == self->commitMarker.path || NULL == self->index ||
+		NULL == self->records || NULL == self->index->file ||
+		NULL == self->records->file)
 		return;
 	/* Reject unsafe modes before creating/opening marker, data, or journal files. */
 	if (!UDB_transactionPersistenceEnabled_(self)) {

@@ -464,6 +464,36 @@ int main(void)
         }
     }
 
+    /*
+     * UDB_open is itself a recovery boundary. A low-level JFile failure can
+     * close one child while leaving the parent's cached isOpen flag set.
+     * Reopen must reconcile that stale flag rather than return early.
+     */
+    JFile_setPosition_(db->records->file, 0);
+    target_ftell_stream = db->records->file->file;
+    fail_target_ftell_once = 1;
+    errno = 0;
+    {
+        PID_TYPE reopen_probe = 0;
+        if (JFile_fread(db->records->file, &reopen_probe,
+                sizeof(reopen_probe), 1) != 0 ||
+            fail_target_ftell_once || db->records->file->file != NULL ||
+            db->records->file->log != NULL) {
+            fprintf(stderr, "direct reopen fault did not close the records JFile\n");
+            goto done;
+        }
+    }
+    target_ftell_stream = NULL;
+    if (!db->isOpen) {
+        fprintf(stderr, "direct reopen fixture did not retain the stale parent flag\n");
+        goto done;
+    }
+    UDB_open(db);
+    if (!UDB_isOpen(db) || !value_is(db, pid, payload)) {
+        fprintf(stderr, "UDB_open did not reconcile and recover a failed records JFile\n");
+        goto done;
+    }
+
     result = EXIT_SUCCESS;
     puts("UDB parent status reconciles failed sub-object streams and recovers: PASS");
 

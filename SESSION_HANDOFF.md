@@ -1,19 +1,25 @@
-# Current handoff — 2026-12-02 (storage inventory follow-up)
+# Current handoff — 2026-12-02 (UDB direct-reopen recovery)
 
 ## State at this checkpoint
-- Main before this handoff-only commit: `20c8b3bc3b210e971dd874960f695f62bc40b74b`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (untouched).
-- `automount.sh::mount_from_device()` now preserves the final proc-mounts newline with a sentinel, strips the sentinel without normalizing the record, rejects an unterminated final row, and treats an empty inventory as UNKNOWN (status 3). Regression: `storage_mountpoint_inventory.sh` includes empty and unterminated six-field snapshots.
-- The first workflow attempt against the mount-owner change exposed a stale inline source-contract assertion (it still expected the old direct `cat` assignment). The workflow contract was updated to match the sentinel parser and the regression. Exact-head CI observation: USB run #46881909088 completed/success; Verify disk spindown fails closed when mount inventory is unavailable=success; Verify automount mount-owner inventory fails closed=success; Verify filesystem-check NVRAM reads fail closed=success; Verify whole storage caller graph, operation locks and failure propagation=success; Verify checked storage eject and firmware persistence gates=success.
-- Earlier storage hardening remains in place: `achk_enable` only accepts missing/empty, 0, 1; malformed values fail closed; physical eject and spindown correlate symlink aliases using canonical block-node identity, and active swap entries are checked before disk spindown.
-- Firmware build evidence: XY-C1 #46881073145 on 5d42cd6 completed/success; Build XY-C1=skipped; Verify TRX output=skipped; Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9=skipped. Do not mark L3 unless Build XY-C1, TRX verification and artifact upload all PASS on the same production-source SHA. Hardware/runtime L4 is NOT VERIFIED.
+
+- Source/test parent before this atomic change: 1b39181de2001c75aea2e9f8b1e5299052845acc. This commit makes UDB_open() reconcile the cached parent-open flag through UDB_isOpen() before treating an already-open database as an idempotent no-op. If an index or records JFile failed closed independently, the parent is closed and the normal marker/journal recovery path can reopen the complete pair.
+- Regression: udb_index_read_fail_closed.c injects a records-JFile post-read ftell failure, verifies the parent flag remains stale, calls UDB_open() directly (without a prior UDB_isOpen()), then verifies the committed payload remains readable. check_skipdbv2_regression.py binds the source and test contracts.
+- The two commits immediately preceding this slice extended transaction pre-commit validation and made UDB_isInTransaction() reconcile failed child streams even outside an active transaction. Preserve those changes; do not re-audit already-covered paths without a new failure.
+- Before this commit, exact-main SkipDBv2 Regression #46895355317 and NVRAM audit #46895355324 were IN_PROGRESS; Process inventory #46895355343 was SUCCESS; XY-C1 #46895355410 was IN_PROGRESS. These are parent-SHA results, not validation of THIS COMMIT.
+- Local host build was unavailable because this session has no checkout. Exact Actions on THIS COMMIT must determine host/firmware validation. Do not claim L3 unless Build XY-C1, TRX verification and artifact upload all pass on the same production-source SHA. Hardware/runtime L4 remains NOT VERIFIED.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; read-only and untouched.
 
 ## First next action
-1. Confirm the current main SHA and poll its exact Actions; inspect any failed job logs and repair the precise failing assertion/test without re-auditing completed storage work.
-2. Continue the next concrete storage hotplug issue only after reading the caller and existing regression. If no concrete storage defect remains, resume SkipDBv2/JFile boundary audit; no speculative lifecycle changes.
-3. Keep source/test changes atomic (complete tree, one commit, expected-SHA non-force update). Update this handoff again before context exhaustion.
 
-# Current handoff — 2026-12-02
+1. Fetch the live main SHA and inspect its exact push Actions. Start with SkipDBv2 Regression; inspect the first causal failure and repair it without reverting the recent UDB transaction/facade changes.
+2. Inspect the exact-SHA XY-C1 run independently. L3 requires Build, TRX verification and artifact upload to pass on the same source SHA; no parent or test-only run substitutes.
+3. If those checks pass or remain pending, continue a bounded SkipDBv2/JFile boundary audit only where a concrete unhandled failure mode is demonstrated; otherwise rotate to the next higher-priority module in the whole-repository roadmap. Do not return to the already-fixed storage mount snapshot or nested-partition issues.
+4. Keep development on main, build one complete Git tree per logical multi-file change, update with force:false and the exact expected SHA, and keep the frozen backup unchanged.
+
+---
+
+# Previous engineering checkpoints and closed-slice history (historical; superseded by the active checkpoint above)
+
 
 ## 2026-12-02 — Protect parent disks from nested mounted and swap partitions
 
@@ -31,7 +37,7 @@
 - The first storage run failure was a test-fixture escaping error, not a source regression. The corrected exact-head Storage run is green; do not reopen this already-passing regression unless a new failing case appears.
 - Keep the main-only workflow: prepare complete blobs, create one tree and one commit per logical multi-file task, then update main with `force:false` and the observed expected SHA. Never force-push or mutate the frozen backup.
 
-## Active task — complete exact-source firmware validation and resume the storage queue
+## Superseded storage follow-up (historical; do not resume unless new evidence appears)
 
 - Check the terminal result and logs for XY-C1 #46879635744 on source SHA `634e00c7607df36779fa475c7ba30dd695622364`. The build is independent of the two later test-only commits; source blobs are unchanged on current main.
 - If XY-C1 fails, inspect the exact failing step/log and fix only a demonstrated source or build defect. If it passes, record Build/TRX/artifact evidence and close L3 for this production SHA; still do not claim physical-router L4.
@@ -255,9 +261,7 @@ Before ending this session or handing work to another GPT:
 Before context exhaustion, finish each safe slice in one atomic main commit per logical task, inspect exact-SHA Actions, and perform the mandatory end-of-session accuracy checkpoint. Keep the frozen backup untouched; preserve O(1) PID-index lookup behavior; never claim tests or firmware validation without exact evidence.
 ## Exact first action for the next GPT
 
-1. Fetch the live `main` and frozen backup refs; verify current main has not advanced and the backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Poll XY-C1 #46879635744 for exact production source SHA `634e00c7607df36779fa475c7ba30dd695622364`. Inspect Build, TRX verification and artifact upload independently; retrieve logs for any failure. Do not infer a result from the later test-only descendants.
-3. The corrected exact-main Storage run #46880115317 and Process inventory #46880115221 both PASS on `1d924867f8bdbf9e4774edb8499706300fd8c88b`. The first Storage failure #46879635858 was the double-escaped fixture newline and is superseded by the passing run; do not rerun unless new evidence appears.
-4. Continue with a fresh, specific issue from the storage/MTD/JFFS2 queue. Preserve the existing mount-snapshot and nested-partition regressions; do not repeat their audits.
-5. Keep the backup branch read-only, make small atomic main commits, verify each resulting SHA's Actions, and update this handoff after the next material checkpoint.
-
+1. Fetch live main and inspect the Actions runs whose head_sha exactly matches it; do not rely on parent-SHA results recorded above.
+2. Repair any failing SkipDBv2 source/test/checker step from its first causal log. If host tests pass, confirm XY-C1 Build, TRX verification and artifact upload independently on that same production-source SHA before claiming L3.
+3. Resume only a concrete uncovered SkipDBv2/JFile failure boundary, preserving the recent UDB parent-stream reconciliation and direct-reopen behavior. If that area has no demonstrated next defect, rotate to the next highest-priority whole-repository module.
+4. Continue main-only atomic commits with a non-forced expected-SHA update. Keep the frozen backup read-only and hardware L4 explicitly unverified.
