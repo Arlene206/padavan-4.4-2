@@ -1,34 +1,26 @@
 # Current handoff — 2026-12-02
 
-## 2026-12-02 — Spindown mount-snapshot completeness
+## 2026-12-02 — Protect parent disks from nested mounted and swap partitions
 
-- Source commit: `cfe13a78e4006bcc2e25cf948042bcdb1c3671ff` — `spindown_mount_status()` now preserves a sentinel while reading the mount table and rejects snapshots whose final newline is missing. Before this, command substitution stripped trailing newlines, so a truncated but six-column final row could be treated as a complete inventory and an unrelated/omitted mount could incorrectly lead to a disk being considered idle.
-- Regression: `trunk/user/scripts/tests/spindown_mount_guard.sh` now checks that a six-column unterminated mount row returns UNKNOWN (2); `.github/workflows/storage-hotplug-stability.yml` checks the implementation and regression marker.
-- A local POSIX-shell reproducer passed `sh -n`; complete, unterminated, and empty snapshots returned 1 (absent), 2 (unknown), and 2 (unknown), respectively. This is not a substitute for the repository CI run.
-- Main at handoff creation: `9c9aa817ed9bcb0aa7eeef5724c6d1f1bcc4badf`; source commit is reachable from main: `true` (ahead; main ahead=2, behind=0). Backup branch checked: `72f4f157a084f8184b9597ca5bf334b8080e5807` (do not modify).
-- CI for the exact source SHA has not been conclusively verified in this handoff. The next session must query Actions by `head_sha=cfe13a78e4006bcc2e25cf948042bcdb1c3671ff`, inspect the Storage Hotplug job and logs if it fails, and only then mark the fix PASS.
-- The older handoff item about a duplicate `jfile_journal.c` key in `scripts/check_skipdbv2_regression.py` was rechecked: the current checker has distinct source-contract entries and no duplicate key. Do not repeat that audit unless the checker changes.
-- Next independent review after CI: verify whether mount sources supplied through device symlink aliases are mapped to their backing disk before spindown. Do not change behavior without a reproducible case and regression test.
-
+- Production source commit: `634e00c7607df36779fa475c7ba30dd695622364`. The spindown matcher previously accepted only a single decimal partition suffix, so a mounted or active-swap nested node such as `/dev/sda1p2` was not considered a child of disk `sda`. This could let spindown treat a disk with a live descendant partition as idle.
+- The source now validates hierarchical suffixes (`1`, `1p2`, `1p2p3`) with every component positive decimal and no leading zeros. The same identity-aware matcher is used for direct mount sources, /dev/disk symlink aliases and /proc/swaps, preserving safe parent-disk and immediate-parent matching.
+- Regression coverage includes direct `/dev/sda1p2`, a by-UUID symlink to that nested partition, parent disk / immediate parent / unrelated disk outcomes, nested active-swap aliases and invalid suffixes. A fixture newline was corrected in `96e9f589b3d3b863b2580ca2bd2eb7ee1fc64362`; nested swap coverage is in `1d924867f8bdbf9e4774edb8499706300fd8c88b`.
+- A focused local POSIX-shell test of the production matcher behavior passed. Exact-main USB storage workflow #46880115317 and Process inventory #46880115221 both completed SUCCESS on `1d924867f8bdbf9e4774edb8499706300fd8c88b`. The full storage run includes the spindown regression and BusyBox ash lifecycle coverage.
+- The earlier exact-source storage run #46879635858 on `634e00c7607df36779fa475c7ba30dd695622364` failed only because the new test fixture wrote a literal `\\n`, creating an intentionally incomplete mount snapshot; the production fail-closed check correctly returned UNKNOWN. The corrected descendant's exact-main storage run is SUCCESS.
+- XY-C1 workflow #46879635744 is for the exact production source commit `634e00c7607df36779fa475c7ba30dd695622364`; at this checkpoint Build XY-C1 is IN_PROGRESS and TRX/artifact steps are pending. Do not claim L3 until Build, TRX verification and artifact upload all succeed on that exact source SHA. Physical-router L4 remains NOT VERIFIED.
+- Main at this handoff: `1d924867f8bdbf9e4774edb8499706300fd8c88b`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. Main-only development, no work branch or PR.
 
 ## Current repository state
 
-- Live `main`: `014f40fbf216ac80a1cb5211c993aa7b2e868aab` (Reject noncanonical removable block-device aliases). Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
-- Previous production SHA `a893a1ed15afcb18dec396dccd2f302d5a7ff62c` makes `JFile_fwrite()` fail closed when the journal offset cannot be determined. Exact SkipDBv2 #46871224267, NVRAM #46871224217 and Process inventory #46871224299 PASS. Its XY-C1 #46871224292 remains IN_PROGRESS at Build; TRX and artifact are pending. No L3 claim.
-- Current production SHA `014f40fbf216ac80a1cb5211c993aa7b2e868aab` applies the shared canonical removable block-device name validator to safe-eject mount/swap matching and rejects zero or leading-zero partition aliases. Exact USB storage #46873198377 (including storage eject inventory and filesystem-check/caller-graph gates), AP/router mode #46873198354, HTTPD #46873198627, Process inventory #46873198412 and NVRAM audit #46873198669 PASS. Exact XY-C1 #46873198596 remains IN_PROGRESS at Build; TRX verification and artifact upload are PENDING. Do not claim L3 until all three firmware stages pass on this exact SHA.
-- The earlier handoff's next-action request to fix a duplicate `jfile_journal.c` key is stale: the current checker contains 179 unique dictionary path keys, with separate `JFileSync.c` and `tests/jfile_journal.c` entries; exact SkipDBv2 #46871224267 passes on `a893a1e`. Do not repeat this task unless a fresh failing case appears.
-- Filesystem-checker NVRAM hardening remains validated on its recorded exact heads: strict selector parser `ef020e0`, test-fixture fixes `b418c52` / `99603d9`, and storage umbrella alignment `76220d1`. USB storage #46870809478 PASS on `76220d1`; HTTPD #46870431705 and Process inventory #46870431601 PASS on `99603d9`. XY-C1 #46870809316 skipped firmware Build/TRX/artifact, so it is not L3 evidence.
-- Physical-router/runtime L4 remains NOT VERIFIED.
+- Live main is the SHA above. The spindown nested-partition source/test slice is L2 host/Actions verified; the corresponding XY-C1 firmware validation remains pending at Build.
+- The first storage run failure was a test-fixture escaping error, not a source regression. The corrected exact-head Storage run is green; do not reopen this already-passing regression unless a new failing case appears.
+- Keep the main-only workflow: prepare complete blobs, create one tree and one commit per logical multi-file task, then update main with `force:false` and the observed expected SHA. Never force-push or mutate the frozen backup.
 
-## Active task — finish exact-source XY-C1 validation
+## Active task — complete exact-source firmware validation and resume the storage queue
 
-- Poll XY-C1 #46873198596 for production SHA `014f40fbf216ac80a1cb5211c993aa7b2e868aab` and inherited XY-C1 #46871224292 for `a893a1ed15afcb18dec396dccd2f302d5a7ff62c`. Inspect job logs if either fails.
-- For `014f40f`, L3 requires Build XY-C1, TRX verification and artifact upload all SUCCESS on that same SHA. A later docs/test-only descendant does not substitute. Physical hardware L4 remains unverified.
-- Continue storage/UDB/JFile review only when a concrete defect is demonstrated; keep the frozen backup read-only and retain fail-closed recovery behavior and O(1) indexed PID lookup.
-
-## Cross-session execution mandate
-
-Before context exhaustion, finish each safe slice in one atomic main commit per logical task, inspect exact-SHA Actions, and perform the mandatory end-of-session accuracy checkpoint. Keep the frozen backup untouched; preserve O(1) PID-index lookup behavior; never claim tests or firmware validation without exact evidence.
+- Check the terminal result and logs for XY-C1 #46879635744 on source SHA `634e00c7607df36779fa475c7ba30dd695622364`. The build is independent of the two later test-only commits; source blobs are unchanged on current main.
+- If XY-C1 fails, inspect the exact failing step/log and fix only a demonstrated source or build defect. If it passes, record Build/TRX/artifact evidence and close L3 for this production SHA; still do not claim physical-router L4.
+- After that, continue the current roadmap queue with a concrete, reproducible storage/MTD/JFFS2 issue. Do not re-audit the closed duplicate checker-key, already-fixed mount snapshot newline, or nested mount/swap alias work.
 
 ## Closed slice — Require full-sync durability for UDB's two-file transaction marker
 
@@ -248,9 +240,9 @@ Before ending this session or handing work to another GPT:
 Before context exhaustion, finish each safe slice in one atomic main commit per logical task, inspect exact-SHA Actions, and perform the mandatory end-of-session accuracy checkpoint. Keep the frozen backup untouched; preserve O(1) PID-index lookup behavior; never claim tests or firmware validation without exact evidence.
 ## Exact first action for the next GPT
 
-1. Fetch the live `main` and frozen backup refs; record their exact SHAs.
-2. Poll XY-C1 #46873198596 on production SHA `014f40fbf216ac80a1cb5211c993aa7b2e868aab` and #46871224292 on `a893a1ed15afcb18dec396dccd2f302d5a7ff62c`; inspect failure logs and keep each SHA's evidence separate.
-3. Confirm Build XY-C1, TRX verification and artifact upload all SUCCESS on the exact `014f40f` SHA before claiming L3. Physical-router L4 remains NOT VERIFIED.
-4. Check AI handoff documentation contract #46874129682 for docs checkpoint `56e30b574e61abbd57efdaa829c3dcc9b123c6e2`; this was documentation-only and does not establish firmware validation.
-5. Continue storage/UDB/JFile review only on a demonstrated defect. The duplicate checker-key follow-up is already closed: its dictionary keys are unique and SkipDBv2 #46871224267 passed. Preserve O(1) indexed PID lookup and keep backup `72f4f157a084f8184b9597ca5bf334b8080e5807` read-only.
+1. Fetch the live `main` and frozen backup refs; verify current main has not advanced and the backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Poll XY-C1 #46879635744 for exact production source SHA `634e00c7607df36779fa475c7ba30dd695622364`. Inspect Build, TRX verification and artifact upload independently; retrieve logs for any failure. Do not infer a result from the later test-only descendants.
+3. The corrected exact-main Storage run #46880115317 and Process inventory #46880115221 both PASS on `1d924867f8bdbf9e4774edb8499706300fd8c88b`. The first Storage failure #46879635858 was the double-escaped fixture newline and is superseded by the passing run; do not rerun unless new evidence appears.
+4. Continue with a fresh, specific issue from the storage/MTD/JFFS2 queue. Preserve the existing mount-snapshot and nested-partition regressions; do not repeat their audits.
+5. Keep the backup branch read-only, make small atomic main commits, verify each resulting SHA's Actions, and update this handoff after the next material checkpoint.
 

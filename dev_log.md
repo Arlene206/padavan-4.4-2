@@ -1,3 +1,12 @@
+## 2026-12-02 — Protect parent disks from nested mounted and swap partitions
+
+- The spindown matcher previously rejected the hierarchical suffix `1p2`, so `/dev/sda1p2` did not protect parent disk `sda` from being treated as idle. The source now validates positive decimal partition components separated by `p`, and shares the rule between direct mount and block-alias candidate matching.
+- The regression covers direct nested mounts, a by-UUID symlink to a nested partition, parent and immediate-parent protection, unrelated-disk non-matches, nested active-swap aliases, and invalid/leading-zero components. The first fixture attempt used a double-escaped newline and correctly triggered UNKNOWN; the fixture was corrected before the passing run.
+- Production source commit: `634e00c7607df36779fa475c7ba30dd695622364`. Exact-main USB storage #46880115317 and Process inventory #46880115221 PASS on `1d924867f8bdbf9e4774edb8499706300fd8c88b`. Focused local POSIX-shell matcher regression PASS.
+- Exact XY-C1 #46879635744 targets the production source SHA and was IN_PROGRESS at Build; TRX/artifact pending. No L3 or L4 claim until the exact evidence completes.
+
+---
+
 ## 2026-12-02 — Canonical removable block-device aliases in safe-eject inventory
 
 - Production SHA `014f40fbf216ac80a1cb5211c993aa7b2e868aab` now applies the shared canonical sd/mmcblk name validator to physical-eject disk/partition and raw-swap matching. Zero and leading-zero partition aliases are rejected; regression coverage includes both naming families.
