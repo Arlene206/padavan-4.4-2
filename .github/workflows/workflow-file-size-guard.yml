@@ -1,0 +1,24 @@
+name: GitHub Actions Workflow File Size Guard
+
+on:
+  push:
+    paths:
+      - ".github/workflows/**"
+      - "scripts/check_github_workflow_file_sizes.py"
+  pull_request:
+    paths:
+      - ".github/workflows/**"
+      - "scripts/check_github_workflow_file_sizes.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  workflow-size:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Enforce workflow size safety budget
+        run: python3 scripts/check_github_workflow_file_sizes.py
