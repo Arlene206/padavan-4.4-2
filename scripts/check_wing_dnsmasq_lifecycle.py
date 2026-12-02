@@ -72,7 +72,12 @@ assert start.count('if ! proxy "$1" "$_PROTO" "$_HOST" "$_PORT"; then') == 1
 assert start.count('if ! proxy "$1" "$_PROTO" 127.0.0.1 1080; then') == 1
 assert "return 1" in start
 
+wing_test = (ROOT / "trunk/user/wing/tests/wing_dnsmasq_lifecycle.sh").read_text()
+assert wing_test.startswith("#!/bin/bash\\n")
+
 workflow = (ROOT / ".github/workflows/dnsmasq-lifecycle.yml").read_text()
+assert "bash -n trunk/user/wing/tests/wing_dnsmasq_lifecycle.sh" in workflow
+assert "bash trunk/user/wing/tests/wing_dnsmasq_lifecycle.sh" in workflow
 filters = workflow.split("jobs:", 1)[0]
 push_filters, pr_filters = filters.split("  pull_request:", 1)
 for path in (
