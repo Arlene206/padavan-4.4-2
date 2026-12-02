@@ -148,8 +148,9 @@ def compact(source: str) -> str:
 ras_credential_writer = compact(body(USB_SOURCE, "write_pppd_ras_credential("))
 ras_conf_writer = compact(body(USB_SOURCE, "write_pppd_ras_conf("))
 mtu_reader = compact(body(USB_SOURCE, "get_modem_mtu_status(int *mtu)"))
-assert 'nvram_get_checked("modem_mtu",&stored_value)' in mtu_reader
-assert "modem_wan_mtu_read_status(api_result,saved_errno,stored_value,mtu)" in mtu_reader
+mtu_reader_compact = "".join(mtu_reader.split())
+assert 'nvram_get_checked("modem_mtu",&stored_value)' in mtu_reader_compact
+assert "modem_wan_mtu_read_status(api_result,saved_errno,stored_value,mtu)" in mtu_reader_compact
 assert 'nvram_safe_get_int("modem_mtu"' not in USB_SOURCE
 assert "test_modem_mtu_read_preserves_defaults_and_backend_errors();" in WAN_TEST
 ras_launch = compact(body(USB_SOURCE, "launch_wan_modem_ras(int unit)"))
