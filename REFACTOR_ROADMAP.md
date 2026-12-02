@@ -1,3 +1,11 @@
+## 2026-12-02 follow-up — Current-source filesystem-checker NVRAM guard
+
+- Current source head `c206fcfaad6f0675a0735fd5304c0151a14feb09`; backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains frozen.
+- `automount.sh` uses checked `achk_enable` reads only when an applicable fsck binary exists; backend failures abort before repair/mount while missing keys preserve the old default. Regression covers normal, missing, failure and argument cases.
+- Exact-head Actions: #46869726757 XY-C1 Firmware Validation: in_progress; #46869726745 NVRAM transaction boundary audit: in_progress; #46869726771 SkipDBv2 Regression: in_progress; #46869726925 Process lifecycle inventory - c206fcfaad6f0675a0735fd5304c0151a14feb09: completed/success. Storage/XY paths include the policy and regression files. L3/L4 are not claimed.
+
+---
+
 ## 2026-12-02 — Fail closed on filesystem-checker NVRAM read errors
 
 - `automount.sh` previously treated an NVRAM backend failure as an empty `achk_enable`, which is the legacy default-on path and could launch automatic FAT/NTFS/ext repair. It now uses checked NVRAM access only when the matching fsck tool exists; a failed read aborts before fsck or mount, releases the prepared mountpoint and lock fd. Missing key behavior remains unchanged.

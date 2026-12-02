@@ -1,3 +1,11 @@
+## 2026-12-02 follow-up — Current-source state after filesystem-check NVRAM guard
+
+- Current source head before this documentation refresh: `c206fcfaad6f0675a0735fd5304c0151a14feb09`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- The `achk_enable` guard and regression are present: checked NVRAM reader is wired into automount; private test temp: not verified.
+- Exact-head CI: #46869726757 XY-C1 Firmware Validation: in_progress; #46869726745 NVRAM transaction boundary audit: in_progress; #46869726771 SkipDBv2 Regression: in_progress; #46869726925 Process lifecycle inventory - c206fcfaad6f0675a0735fd5304c0151a14feb09: completed/success. Do not label pending as PASS. Recent source history: `c206fcfa` Reject JFile path changes while streams are open; `3fc2c543` Refresh handoff for filesystem-checker NVRAM hardening; `0d0437f1` Fail closed when JFile stream position becomes unknown; `96f184b7` Fail closed on filesystem-checker NVRAM read errors.
+
+---
+
 ## 2026-12-02 — Prevent NVRAM errors from enabling automatic filesystem repair
 
 - Found `automount.sh` used unchecked `nvram get achk_enable`. Empty output is the historical default-on state, so a backend read failure could silently run `fsck.fat -a`, `chkntfs -a` or `e2fsck -p`, despite an explicit setting being unavailable.
