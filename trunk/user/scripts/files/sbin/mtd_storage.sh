@@ -109,6 +109,39 @@ EOF_MTD_INFO
 	mtd_part_dev="/dev/mtdblock$mtd_idx"
 }
 
+# Return success only when the complete MTD block device reads as erased flash.
+# A failed/partial read, missing applet, short output or cleanup failure is UNKNOWN
+# and must keep the post-erase save lock in place.
+func_mtd_partition_is_erased()
+{
+	local erased_tmp erased_size erased_status
+
+	erased_tmp=$(func_mk_private_stage_file "${tmp}.erased") || return 1
+	if [ -z "$erased_tmp" ] || [ -L "$erased_tmp" ] || [ ! -f "$erased_tmp" ]; then
+		[ -n "$erased_tmp" ] && func_remove_private_stage_file "$erased_tmp" >/dev/null 2>&1 || :
+		return 1
+	fi
+	if ! (dd if=/dev/zero bs="$mtd_part_size" count=1 2>/dev/null | tr '\000' '\377') > "$erased_tmp"; then
+		func_remove_private_stage_file "$erased_tmp" >/dev/null 2>&1 || :
+		return 1
+	fi
+	erased_size=$(stat -c %s "$erased_tmp" 2>/dev/null)
+	if [ "$erased_size" != "$mtd_part_size" ]; then
+		func_remove_private_stage_file "$erased_tmp" >/dev/null 2>&1 || :
+		return 1
+	fi
+
+	if cmp -s "$mtd_part_dev" "$erased_tmp"; then
+		erased_status=0
+	else
+		erased_status=1
+	fi
+	if ! func_remove_private_stage_file "$erased_tmp"; then
+		return 1
+	fi
+	return "$erased_status"
+}
+
 func_mdir()
 {
 	if [ -L "$dir_storage" ] || [ -f "$dir_storage" ] ||
@@ -359,19 +392,31 @@ func_start_apps()
 func_load()
 {
 	local fsz load_storage backup_storage storage_parent storage_name backup_suffix had_storage hash_tmp
+	local load_max_blocks=16384
 
-	# A decompressor can emit a prefix and still report corruption.
-	if ! bzcat "$mtd_part_dev" > "$tmp" 2>/dev/null; then
+	# Remove stale scratch data first so a failed limit setup cannot mistake an
+	# empty file left by an earlier interrupted boot for an erased partition.
+	if ! rm -f "$tmp"; then
+		result=1
+		logger -t "Storage load" "Cannot clear stale MTD decompression scratch file: $tmp"
+		return 1
+	fi
+
+	# A small/corrupt flash image can expand enormously. RLIMIT_FSIZE is measured
+	# in 512-byte blocks: 16384 blocks cap decompression at 8 MiB, matching restore.
+	if ! (ulimit -f "$load_max_blocks" && bzcat "$mtd_part_dev" > "$tmp") 2>/dev/null; then
 		fsz=$(stat -c %s "$tmp" 2>/dev/null)
 		if [ "$fsz" = "0" ]; then
-			# A successful erase leaves a one-shot save lock until the next boot
-			# confirms that the MTD is blank and default storage can be recreated.
-			# Keep the lock if the stale hash cannot be removed: func_save() must
-			# not mistake the blank partition for an unchanged saved snapshot.
-			if ! rm -f "$hsh"; then
-				logger -t "Storage load" "Unable to clear storage hash for an empty MTD partition; save lock retained"
-			elif ! rm -f "$slk"; then
-				logger -t "Storage load" "Unable to clear save lock for an empty MTD partition"
+			# bzcat can fail before producing output for both an erased partition
+			# and arbitrary corrupt data. Only an all-0xff read proves erase.
+			if func_mtd_partition_is_erased; then
+				if ! rm -f "$hsh"; then
+					logger -t "Storage load" "Unable to clear storage hash for an erased MTD partition; save lock retained"
+				elif ! rm -f "$slk"; then
+					logger -t "Storage load" "Unable to clear save lock for an erased MTD partition"
+				fi
+			else
+				logger -t "Storage load" "MTD decompression produced no data but the full partition is not confirmed erased; save lock retained"
 			fi
 		fi
 		result=1
@@ -392,10 +437,14 @@ func_load()
 	if [ "$fsz" -le 0 ]; then
 		result=1
 		rm -f "$tmp"
-		if ! rm -f "$hsh"; then
-			logger -t "Storage load" "Unable to clear storage hash for an empty MTD partition; save lock retained"
-		elif ! rm -f "$slk"; then
-			logger -t "Storage load" "Unable to clear save lock for an empty MTD partition"
+		if func_mtd_partition_is_erased; then
+			if ! rm -f "$hsh"; then
+				logger -t "Storage load" "Unable to clear storage hash for an erased MTD partition; save lock retained"
+			elif ! rm -f "$slk"; then
+				logger -t "Storage load" "Unable to clear save lock for an erased MTD partition"
+			fi
+		else
+			logger -t "Storage load" "Empty decompression output does not prove the MTD partition is erased; save lock retained"
 		fi
 		logger -t "Storage load" "Empty storage data in MTD partition: $mtd_part_dev"
 		return 1

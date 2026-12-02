@@ -20,6 +20,8 @@ printf '%s\n' 'mtd100: 00010000 00010000 "Storage"' > "$sandbox/proc-mtd"
 printf '%s\n' 'previous configuration' > "$sandbox/etc/storage/previous.conf"
 printf '%s\n' 'previous-checkpoint' > "$sandbox/private/storage_md5"
 : > "$sandbox/private/.storage_locked"
+# Simulated 64 KiB flash starts in the erased 0xff state.
+dd if=/dev/zero bs=65536 count=1 2>/dev/null | tr '\000' '\377' > "$sandbox/mtdblock100"
 printf '%s\n' 'new configuration' > "$sandbox/archive/config.conf"
 printf '%s\n' 'second entry' > "$sandbox/archive/secondary.conf"
 real_tar=$(command -v tar)
@@ -30,6 +32,7 @@ sed \
   -e "s|^lock_dir=.*|lock_dir=\"$sandbox/private\"|" \
   -e "s|^tmp=.*|tmp=\"$sandbox/private/storage.tar\"|" \
   -e "s|^hsh=.*|hsh=\"$sandbox/private/storage_md5\"|" \
+  -e "s|/dev/mtdblock|$sandbox/mtdblock|g" \
   -e "s|/proc/mtd|$sandbox/proc-mtd|g" \
   "$repo_root/trunk/user/scripts/files/sbin/mtd_storage.sh" > "$sandbox/mtd_storage.sh"
 
@@ -47,6 +50,10 @@ EOF_RM
 cat > "$sandbox/bin/bzcat" <<'EOF'
 #!/bin/sh
 printf '%s\n' "$*" >> "$BZCAT_LOG"
+if [ "${BZCAT_OVERSIZE:-0}" = 1 ]; then
+	dd if=/dev/zero bs=8388609 count=1 2>/dev/null
+	exit $?
+fi
 [ "${BZCAT_EMPTY:-0}" = 1 ] || cat "$BZCAT_FIXTURE"
 exit "${BZCAT_STATUS:-0}"
 EOF
@@ -125,6 +132,15 @@ if run_load; then echo "malformed Storage MTD record unexpectedly succeeded" >&2
 printf '%s\n' 'mtd100: 00010000 00010000 "Storage"' > "$sandbox/proc-mtd"
 : > "$BZCAT_LOG"
 export BZCAT_STATUS=2 TAR_FAIL=0 MV_FAIL_AT=0 BZCAT_EMPTY=1
+# Corrupt non-empty flash can make bzcat fail before emitting any bytes.
+printf '\000' | dd of="$sandbox/mtdblock100" bs=1 count=1 conv=notrunc 2>/dev/null
+if run_load; then echo "corrupt non-empty MTD unexpectedly loaded" >&2; exit 1; fi
+assert_old_storage
+[ ! -s "$TAR_LOG" ] || { echo "tar ran for corrupt empty-output MTD data" >&2; exit 1; }
+
+# Restore the full erased-flash pattern; only this exact state may release the lock.
+dd if=/dev/zero bs=65536 count=1 2>/dev/null | tr '\000' '\377' > "$sandbox/mtdblock100"
+: > "$BZCAT_LOG"
 : > "$TAR_LOG"
 if run_load; then echo "blank MTD unexpectedly loaded" >&2; exit 1; fi
 [ ! -s "$TAR_LOG" ] || { echo "tar ran after blank MTD decompression failed" >&2; exit 1; }
@@ -133,6 +149,15 @@ if run_load; then echo "blank MTD unexpectedly loaded" >&2; exit 1; fi
 [ ! -e "$sandbox/private/storage_md5" ] || exit 1
 [ ! -e "$sandbox/private/.storage_locked" ] || exit 1
 
+# Bound decompression bombs before they can exhaust the RAM-backed tmpfs.
+export BZCAT_EMPTY=0 BZCAT_STATUS=0 BZCAT_OVERSIZE=1
+if run_load; then echo "oversized MTD decompression unexpectedly succeeded" >&2; exit 1; fi
+assert_old_storage
+[ ! -e "$sandbox/private/storage.tar" ] || {
+	echo "oversized MTD decompression left its partial scratch file" >&2
+	exit 1
+}
+unset BZCAT_OVERSIZE
 # A blank partition must remain save-locked if its stale hash cannot be removed.
 printf '%s\n' 'previous-checkpoint' > "$sandbox/private/storage_md5"
 : > "$sandbox/private/.storage_locked"
@@ -186,8 +211,8 @@ for scratch in "$sandbox/etc"/.storage.load.* "$sandbox/etc"/.storage.load-backu
 	[ ! -e "$scratch" ] || { echo "successful load left scratch data: $scratch" >&2; exit 1; }
 done
 [ -s "$BZCAT_LOG" ] || { echo "MTD load did not read the selected partition" >&2; exit 1; }
-grep -Fqx '/dev/mtdblock100' "$BZCAT_LOG" || { echo "MTD index >=100 was truncated: $(cat "$BZCAT_LOG")" >&2; exit 1; }
-if grep -Fqx '/dev/mtdblock10' "$BZCAT_LOG"; then
+grep -Fqx '$sandbox/mtdblock100' "$BZCAT_LOG" || { echo "MTD index >=100 was truncated: $(cat "$BZCAT_LOG")" >&2; exit 1; }
+if grep -Fqx '$sandbox/mtdblock10' "$BZCAT_LOG"; then
 	echo "MTD load selected truncated /dev/mtdblock10" >&2
 	exit 1
 fi

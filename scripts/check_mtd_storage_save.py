@@ -6,6 +6,7 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 source = (ROOT / "trunk/user/scripts/files/sbin/mtd_storage.sh").read_text()
 test = (ROOT / "trunk/user/scripts/tests/mtd_storage_save_retry.sh").read_text()
+load_test = (ROOT / "trunk/user/scripts/tests/mtd_storage_load_transaction.sh").read_text()
 backup_test = (ROOT / "trunk/user/scripts/tests/mtd_storage_backup_failure.sh").read_text()
 
 match = re.search(r"(?ms)^func_save\(\)\n\{(.*?)^\}\s*$", source)
@@ -31,6 +32,20 @@ assert cli.index('if [ -e "$slk" ] || [ -L "$slk" ]; then') < cli.index('func_ge
 assert cli.index('func_tarb') < cli.index('func_save')
 assert "dangling storage save-lock symlink was ignored" in test
 assert "directory storage save-lock marker was ignored" in test
+
+load_match = re.search(r"(?ms)^func_load\(\)\n\{(.*?)^\}\s*$", source)
+if load_match is None:
+    load_match = re.search(r"(?ms)^func_load\(\)\n\{(.*?)^\}\n", source)
+assert load_match is not None, "func_load() definition missing"
+load = load_match.group(1)
+assert "local load_max_blocks=16384" in load
+assert 'ulimit -f "$load_max_blocks"' in load
+assert load.count("func_mtd_partition_is_erased") == 2
+assert 'cmp -s "$mtd_part_dev" "$erased_tmp"' in source
+assert 'bs="$mtd_part_size" count=1' in source
+assert "BZCAT_OVERSIZE=1" in load_test
+assert "corrupt non-empty MTD unexpectedly loaded" in load_test
+assert "only this exact state may release the lock" in load_test
 
 backup_match = re.search(r"(?ms)^func_backup\(\)\n\{(.*?)^\}\s*$", source)
 if backup_match is None:
