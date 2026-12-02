@@ -718,11 +718,14 @@ require(ip4_proto_read in wan_ip4 and
 require("get_usb_modem_wan(" not in source,
         "WAN networking code must not consume the lossy legacy modem boolean API")
 
-reconnect = "".join(body(source, "notify_on_internet_state_changed(int has_internet, long elapsed)").split())
-reconnect_read = "modem_identity_status=get_usb_modem_wan_status(0,&is_modem_wan)"
-require(reconnect_read in reconnect and "if(modem_identity_status!=0)" in reconnect and
-        reconnect.index(reconnect_read) < reconnect.index('queue_internet_lost_action("auto_wan_reconnect"'),
-        "automatic reconnect must not publish modem priority after an identity read error")
+loss_policy = "".join(body(
+    source, "queue_internet_lost_action_from_policy(int *skip_hook)"
+).split())
+reconnect_read = "get_modem_wan_start_config_status(&modem_priority,&modem_devnum)"
+reconnect_queue = 'queue_internet_lost_action("auto_wan_reconnect"'
+require(reconnect_read in loss_policy and "modem_config_status!=0" in loss_policy and
+        loss_policy.index(reconnect_read) < loss_policy.index(reconnect_queue),
+        "automatic reconnect must not publish modem priority after a checked configuration read error")
 
 link_restored = "".join(body(source, "notify_on_wan_ether_link_restored(void)").split())
 link_proto_read = "status=get_wan_unit_proto_checked_status(unit,&wan_proto)"

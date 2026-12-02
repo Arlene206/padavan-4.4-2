@@ -340,7 +340,16 @@ jobs:
           modem_selector_compact = "".join(modem_selector.split())
           assert "get_modem_wan_start_config_status(&modem_priority,&modem_devnum)" in modem_selector_compact
           assert "if(status!=0)" in modem_selector_compact
-          assert "get_modem_devnum()" not in modem_selector
+          # Ignore the explanatory comment mentioning the legacy wrapper;
+          # reject an actual function reference in executable selector code.
+          selector_comment_start = modem_selector.find("/*")
+          selector_comment_end = modem_selector.find("*/", selector_comment_start)
+          assert selector_comment_start >= 0 and selector_comment_end > selector_comment_start
+          modem_selector_code = (
+              modem_selector[:selector_comment_start] +
+              modem_selector[selector_comment_end + 2:]
+          )
+          assert "get_modem_devnum()" not in modem_selector_code
           assert "modem_wan_select_device_status(" in modem_selector
           assert "if (has_link < 0)" in modem_selector
           assert "link_probe_status = errno > 0 ? errno : EIO;" in modem_selector
