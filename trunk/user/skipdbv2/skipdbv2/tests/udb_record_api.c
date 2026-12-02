@@ -591,6 +591,103 @@ static int test_record_read_apis_close_incomplete_pairs(void)
     return 1;
 }
 
+
+static int test_records_cursor_closes_incomplete_pair_(
+    int missing_data, int operation)
+{
+    UDB *db = UDB_new();
+    JFile *file;
+    FILE *lost_stream;
+    UDBRecord *record_result = NULL;
+    PID_TYPE pid, record_pos;
+    char path[160];
+    int path_len, close_result, result = 0;
+    const char payload[] = "committed-before-cursor-readiness-failure";
+
+    if (NULL == db)
+        return 0;
+    path_len = snprintf(path, sizeof(path), "udb_cursor_pair_%d_%d_%ld",
+        missing_data, operation, (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path))
+        goto done;
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    UDB_beginTransaction(db);
+    pid = UDB_put_(db, Datum_FromCString_(payload));
+    if (pid == 0 || !UDB_isOpen(db))
+        goto done;
+    record_pos = UDBRecord_pos(db->records->record);
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db) || record_pos == 0 || !has_value(db, pid, payload))
+        goto done;
+    if (NULL == UDBRecords_recordAtPos_(db->records, record_pos))
+        goto done;
+
+    file = db->records->file;
+    if (file == NULL || file->file == NULL || file->log == NULL)
+        goto done;
+    lost_stream = missing_data ? file->file : file->log;
+    if (missing_data)
+        file->file = NULL;
+    else
+        file->log = NULL;
+    close_result = fclose(lost_stream);
+    if (close_result != 0)
+        goto done;
+
+    errno = 0;
+    switch (operation) {
+    case 0:
+        record_result = UDBRecords_firstRecord(db->records);
+        break;
+    case 1:
+        record_result = UDBRecords_newRecord(db->records);
+        break;
+    case 2:
+        record_result = UDBRecords_nextRecord(db->records);
+        break;
+    default:
+        goto done;
+    }
+    if (record_result != NULL || file->file != NULL || file->log != NULL ||
+        errno != EIO) {
+        fprintf(stderr, "records cursor left an incomplete persistence pair open (op=%d data=%d journal=%d errno=%d)\n",
+            operation, file->file != NULL, file->log != NULL, errno);
+        goto done;
+    }
+
+    UDB_close(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db) || !has_value(db, pid, payload)) {
+        fprintf(stderr, "records cursor failure damaged committed data\n");
+        goto done;
+    }
+    result = 1;
+
+done:
+    UDB_delete(db);
+    UDB_free(db);
+    return result;
+}
+
+static int test_records_cursor_closes_incomplete_pairs(void)
+{
+    int missing_data, operation;
+
+    for (missing_data = 0; missing_data <= 1; ++missing_data) {
+        for (operation = 0; operation <= 2; ++operation) {
+            if (!test_records_cursor_closes_incomplete_pair_(
+                    missing_data, operation))
+                return 0;
+        }
+    }
+    return 1;
+}
+
 int main(void)
 {
     UDB empty_db = {0};
@@ -739,6 +836,9 @@ int main(void)
         goto done;
 
     if (!test_record_read_apis_close_incomplete_pairs())
+        goto done;
+
+    if (!test_records_cursor_closes_incomplete_pairs())
         goto done;
 
     result = EXIT_SUCCESS;

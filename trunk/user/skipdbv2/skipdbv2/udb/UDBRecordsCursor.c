@@ -3,14 +3,25 @@
 #include "UDBRecordInternal.h"
 #include "UDBRecordsInternal.h"
 #include <stdio.h>
+#include "../jfile/JFileInternal.h"
 #include <limits.h>
+
+
+
+/* Every cursor operation must reject and close a half-open journal pair. */
+static int UDBRecords_hasDataStream_(JFile *file)
+{
+	return file != NULL && JFile_validateStreamPair_(file) &&
+		file->file != NULL;
+}
 
 // ops -------------------------------------------------- 
 
 UDBRecord *UDBRecords_firstRecord(UDBRecords *self)
 {
-	if (NULL == self || NULL == self->file || NULL == self->file->file ||
-		NULL == self->record || self->file->maxPos < (long)sizeof(PID_TYPE))
+	if (NULL == self || NULL == self->file ||
+		!UDBRecords_hasDataStream_(self->file) || NULL == self->record ||
+		self->file->maxPos < (long)sizeof(PID_TYPE))
 		return NULL;
 	/* The data file begins with firstEmptyPos at offset zero. */
 	return UDBRecords_recordAtKnownPosition_(self, sizeof(PID_TYPE));
@@ -19,7 +30,7 @@ UDBRecord *UDBRecords_firstRecord(UDBRecords *self)
 UDBRecord *UDBRecords_newRecord(UDBRecords *self)
 {
 	if (NULL == self || NULL == self->record || NULL == self->file ||
-		NULL == self->file->file || self->file->maxPos < 0)
+		!UDBRecords_hasDataStream_(self->file) || self->file->maxPos < 0)
 		return NULL;
 	UDBRecord_setPosToEnd(self->record);
 	return self->record;
@@ -34,7 +45,7 @@ static int UDBRecords_nextPosition_(UDBRecord *record, PID_TYPE *next_pos)
 	long previous_pos, previous_max;
 
 	if (NULL == record || NULL == next_pos || NULL == record->file ||
-		NULL == record->file->file ||
+		!UDBRecords_hasDataStream_(record->file) ||
 		record->pos < (PID_TYPE)sizeof(PID_TYPE))
 		return 0;
 
@@ -131,8 +142,8 @@ UDBRecord *UDBRecords_recordAtKnownPosition_(UDBRecords *self, PID_TYPE pos)
 	long file_size;
 
 	if (NULL == self || NULL == self->record || NULL == self->file ||
-		NULL == self->file->file || pos < (PID_TYPE)sizeof(PID_TYPE) ||
-		pos > (PID_TYPE)LONG_MAX)
+		!UDBRecords_hasDataStream_(self->file) ||
+		pos < (PID_TYPE)sizeof(PID_TYPE) || pos > (PID_TYPE)LONG_MAX)
 		return NULL;
 	file_size = self->file->maxPos;
 	if (file_size < 0 || pos > (PID_TYPE)file_size) {
@@ -173,8 +184,8 @@ UDBRecord *UDBRecords_recordAtPos_(UDBRecords *self, PID_TYPE pos)
 	long file_size;
 
 	if (NULL == self || NULL == self->record || NULL == self->file ||
-		NULL == self->file->file || pos < (PID_TYPE)sizeof(PID_TYPE) ||
-		pos > (PID_TYPE)LONG_MAX)
+		!UDBRecords_hasDataStream_(self->file) ||
+		pos < (PID_TYPE)sizeof(PID_TYPE) || pos > (PID_TYPE)LONG_MAX)
 		return NULL;
 	file_size = self->file->maxPos;
 	if (file_size < 0 || pos > (PID_TYPE)file_size) {

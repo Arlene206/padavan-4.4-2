@@ -7961,6 +7961,12 @@ for token in (
     "fseek(db->records->file->file, 0, SEEK_END)",
     "short payload read returned an empty value without closing the database",
     "database remained open after a truncated committed payload",
+    "test_records_cursor_closes_incomplete_pairs",
+    "UDBRecords_firstRecord(db->records)",
+    "UDBRecords_newRecord(db->records)",
+    "UDBRecords_nextRecord(db->records)",
+    "records cursor left an incomplete persistence pair open",
+    "records cursor failure damaged committed data",
 ):
     if token not in udb_record_api_test:
         raise SystemExit("UDB public payload short-read regression is missing: " + token)
@@ -7968,6 +7974,21 @@ if udb_record_move.count("UDBRecord_readHeaderAtKnownPosition_(&probe)") != 2:
     raise SystemExit("physical-boundary scanner must use the private raw header reader")
 if udb_record_cursor.count("UDBRecord_readHeaderAtKnownPosition_(") != 2:
     raise SystemExit("trusted record cursor paths must use the private raw header reader")
+if '#include "../jfile/JFileInternal.h"' not in udb_record_cursor:
+    raise SystemExit("record cursor must use the shared JFile pair validator")
+for start_marker in (
+    "UDBRecord *UDBRecords_firstRecord(UDBRecords *self)",
+    "UDBRecord *UDBRecords_newRecord(UDBRecords *self)",
+    "static int UDBRecords_nextPosition_(UDBRecord *record, PID_TYPE *next_pos)",
+    "UDBRecord *UDBRecords_recordAtKnownPosition_(UDBRecords *self, PID_TYPE pos)",
+    "UDBRecord *UDBRecords_recordAtPos_(UDBRecords *self, PID_TYPE pos)",
+):
+    start = udb_record_cursor.find(start_marker)
+    end = udb_record_cursor.find(chr(10) + "}", start)
+    body = udb_record_cursor[start:end] if start >= 0 and end > start else ""
+    if not body or "UDBRecords_hasDataStream_(" not in body:
+        raise SystemExit("UDB record cursor entrypoints must validate the complete data/journal pair")
+
 if udb_record_freelist.count("UDBRecord_readHeaderAtKnownPosition_(") != 1 or \
    "UDBRecord_readHeader(" in udb_record_freelist:
     raise SystemExit("cached free-list header reads must use the private raw reader")
