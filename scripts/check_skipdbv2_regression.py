@@ -824,6 +824,9 @@ checks = {
         "int UDBRecord_saveWithDatum_(UDBRecord *self, Datum d)",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordRead.c": [
+        "static void UDBRecord_clearPayload_(UDBRecord *self)",
+        "NULL == self->file->file",
+        "UDBRecord_clearPayload_(self)",
         "int UDBRecord_readHeader(UDBRecord *self)",
         "Datum UDBRecord_readDatumAtKnownPosition_(UDBRecord *self)",
         "Datum UDBRecord_readDatum(UDBRecord *self)",
@@ -856,6 +859,7 @@ checks = {
         "test_index_read_eof_closes_database",
         "UDB index EOF was mistaken for a missing PID",
         "UDBRecord_readDatum returned payload from a forged interior header",
+        "failed boundary read retained stale record payload",
         "test_record_lookup_closes_on_corrupt_chain",
         "corrupt record chain left record data/journal streams open",
         "test_first_empty_pointer_rejects_payload_header",

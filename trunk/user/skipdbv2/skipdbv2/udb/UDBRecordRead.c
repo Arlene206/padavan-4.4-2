@@ -57,6 +57,12 @@ int UDBRecord_readHeaderAtKnownPosition_(UDBRecord *self)
  * that the offset is a physical row boundary before exposing its header.
  * Internal cursor/index callers use the private constant-time reader above.
  */
+static void UDBRecord_clearPayload_(UDBRecord *self)
+{
+    if (self != NULL && self->data != NULL)
+        UArray_setSize_(self->data, 0);
+}
+
 int UDBRecord_readHeader(UDBRecord *self)
 {
     UDBRecordHeader persisted_header;
@@ -87,7 +93,8 @@ Datum UDBRecord_readDatumAtKnownPosition_(UDBRecord *self)
 
     d.size = 0;
     d.data = NULL;
-    if (NULL == self || NULL == self->file || self->file->maxPos < 0)
+    if (NULL == self || NULL == self->file ||
+        NULL == self->file->file || self->file->maxPos < 0)
         return d;
 
     old_header = self->header;
@@ -96,8 +103,7 @@ Datum UDBRecord_readDatumAtKnownPosition_(UDBRecord *self)
     if (!UDBRecord_readHeaderAtKnownPosition_(self))
         goto failed;
     if (self->header.tag != RECORD_TAG_NORMAL) {
-        if (self->data)
-            UArray_setSize_(self->data, 0);
+        UDBRecord_clearPayload_(self);
         self->file->pos = old_pos;
         self->file->maxPos = old_max;
         return d;
@@ -135,6 +141,7 @@ Datum UDBRecord_readDatumAtKnownPosition_(UDBRecord *self)
     return d;
 
 failed:
+    UDBRecord_clearPayload_(self);
     self->header = old_header;
     self->file->pos = old_pos;
     self->file->maxPos = old_max;
@@ -154,13 +161,16 @@ Datum UDBRecord_readDatum(UDBRecord *self)
     d.size = 0;
     d.data = NULL;
     if (NULL == self || NULL == self->file || NULL == self->file->file ||
-        !UDBRecord_headerAtBoundary_(self->file, self->pos, &persisted_header))
+        self->file->maxPos < 0)
         return d;
+    if (!UDBRecord_headerAtBoundary_(self->file, self->pos, &persisted_header)) {
+        UDBRecord_clearPayload_(self);
+        return d;
+    }
 
     self->header = persisted_header;
     if (persisted_header.tag != RECORD_TAG_NORMAL) {
-        if (self->data)
-            UArray_setSize_(self->data, 0);
+        UDBRecord_clearPayload_(self);
         return d;
     }
 

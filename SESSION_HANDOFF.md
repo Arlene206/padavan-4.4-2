@@ -2,19 +2,19 @@
 
 ## Current repository state
 
-- Parent main for the active live-source relocation guard: `971571138f88a9ebafcbe0540ab49ca37a3a3e50`.
+- Parent main for the active stale-payload read guard: `2cd215de301b1e098eb07576af613d14e5ef4134`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; unchanged).
-- UDB truncation validates exact record boundaries, empty discarded suffixes, persisted free-list pointer safety and clean-journal state. Record relocation validates source/destination geometry, requires a live source, and requires a prepared journal before payload copying.
-- Exact `9715711`: SkipDBv2 #46833090118 PASS — XY-C1 source integration contracts, Configure, full build, and CTest 59/59. NVRAM transaction boundary #46833090151 PASS. AI handoff #46833090050, Process #46833090267, 802.1x #46833090071 and MiniUPnP select/NFQUEUE/UDP #46833090261/#46833090159/#46833090062 PASS.
-- Exact `9715711` XY-C1 firmware job #46833090041 remained in cross-build at last poll; TRX verification and artifact upload were still pending. L3 is NOT VERIFIED until all three pass on one SHA; hardware/router L4 remains NOT VERIFIED.
-- Current audit found the low-level relocation helper could copy an already-empty source row into an earlier hole if a caller supplied a dirty journal. Compaction never does this; the helper now rejects tombstoned sources as well as clean-journal calls, with a recovery regression.
+- UDB public header/data/cursor APIs validate physical record boundaries; payload reads reject tombstones. Tail truncation requires an exact boundary, an all-empty discarded suffix, no dangling free-list pointer and a clean journal. Low-level relocation validates geometry, requires a NORMAL source and a prepared journal.
+- Exact `2cd215d`: SkipDBv2 source contracts, Configure, full build and CTest 59/59 PASS; NVRAM boundary audit PASS; AI handoff, Process, 802.1x and MiniUPnP select/NFQUEUE/UDP PASS.
+- Exact `2cd215d` XY-C1 firmware validation #46833991917 was still building at last poll (Build XY-C1 in progress; TRX verification and artifact upload pending). L3 is NOT VERIFIED until all same-SHA Build/TRX/artifact steps pass; L4 remains NOT VERIFIED.
+- New API audit found public `UDBRecord_readDatum()` returns an empty Datum on an invalid offset but retained bytes from a previous successful read in the caller-owned `UDBRecord.data` buffer. Failed reads now clear that buffer while closed streams remain non-mutating; regression added.
 
-## Active task — validate live-source relocation guard
+## Active task — verify failed-read buffer clearing
 
-1. Require exact-head SkipDBv2 source checks, Configure, full build and CTest 59/59.
-2. Confirm valid compaction moves still pass, while empty-source, forward, undersized-residual, malformed-offset and clean-journal moves reject without data changes.
-3. Poll exact-SHA XY-C1 through Build, TRX and artifact upload; keep L3/L4 unverified until fully evidenced.
-4. Continue bounded public UDB mutator review without weakening O(1) PID-index lookups.
+1. Require exact-head SkipDBv2 source contracts, Configure, full build and CTest 59/59.
+2. Confirm an invalid payload-interior lookup returns no Datum and clears the prior cached payload, while a closed stream preserves its cached state.
+3. Poll exact-SHA XY-C1 Build, TRX and artifact. L3/L4 remain unverified absent full evidence.
+4. Continue bounded UDB persistence/API audit without weakening O(1) PID-index reads.
 
 ## Cross-session execution mandate
 

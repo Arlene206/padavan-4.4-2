@@ -1035,6 +1035,26 @@ int main(void)
         goto done;
     }
 
+    /*
+     * A failed public lookup must not leave a previous row's payload in the
+     * caller-owned record buffer. Closed streams still preserve cached state.
+     */
+    clone = UDBRecord_clone(record);
+    if (NULL == clone) {
+        fprintf(stderr, "unable to clone payload for failed-read regression\n");
+        goto done;
+    }
+    UDBRecord_setPos_(clone,
+        saved_pos + sizeof(UDBRecordHeader) + (PID_TYPE)1);
+    restored = UDBRecord_readDatum(clone);
+    if (restored.data != NULL || restored.size != 0 ||
+        NULL == clone->data || clone->data->size != 0 || !UDB_isOpen(db)) {
+        fprintf(stderr, "failed boundary read retained stale record payload\n");
+        goto done;
+    }
+    UDBRecord_free(clone);
+    clone = NULL;
+
     /* A closed stream is unavailable, not a corrupt record header. */
     {
         UDBRecordHeader saved_header = record->header;

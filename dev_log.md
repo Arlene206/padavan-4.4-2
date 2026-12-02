@@ -1,3 +1,14 @@
+## 2026-12-02 — Clear stale payload buffers after failed record reads
+
+- Parent main SHA: `2cd215de301b1e098eb07576af613d14e5ef4134`; tombstoned-source relocation guard committed as `2cd215de301b1e098eb07576af613d14e5ef4134`.
+- Public `UDBRecord_readDatum()` returned an empty Datum for an invalid physical offset but left an earlier successful payload in the caller-owned `UDBRecord.data` buffer. The known-position payload reader also retained old bytes on malformed-header/extent failures.
+- Added a shared buffer-clear helper and clear cached bytes on failed boundary/header/payload reads and tombstones. Closed or unavailable streams return before mutation, preserving the existing closed-stream contract.
+- Added a regression that clones a record with a populated payload buffer, points the clone into the owning payload, calls the public reader, and requires an empty Datum plus an empty cached buffer.
+- Exact `2cd215d`: SkipDBv2 build + CTest 59/59 PASS; NVRAM, AI handoff, Process, 802.1x and MiniUPnP select/NFQUEUE/UDP PASS. XY-C1 firmware build was still in progress; TRX/artifact pending.
+- Exact-head validation of this failed-read-buffer fix is pending. L3/L4 are not claimed.
+
+---
+
 ## 2026-12-02 — Reject relocation from a tombstoned UDB record
 
 - Parent main SHA: `971571138f88a9ebafcbe0540ab49ca37a3a3e50`; geometry-before-journal ordering committed as `971571138f88a9ebafcbe0540ab49ca37a3a3e50`.
