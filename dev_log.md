@@ -1,3 +1,14 @@
+## 2026-12-02 — Startup PID-index reconciliation checkpoint
+
+- Source checkpoint: `123dca840734a646f4a368b5548820941d1a255a` (`unknown`); frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Startup validation was added in `ed68179` to enforce a bijection between live physical records and nonzero PID-index slots, detecting persisted index offsets into payload interiors without adding runtime O(n) work.
+- The first exact-head regression run for `ed68179` exposed two compatibility failures: the low-level record-storage test reopens a manually written PID 77 row without an index entry, and empty-index startup must accept `pid_count == 0`. The follow-up patch is reflected as `not present` on the source checkpoint.
+- Exact-head workflow states:
+- SkipDBv2 Regression #46825063189: in_progress/PENDING
+- Next: inspect exact source-SHA regression logs, ensure validation uses a temporary cursor and restores file positions, then proceed with the next independent UDB consistency issue. Do not claim L3 until same-SHA Build/TRX/artifact are PASS; L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-02 UTC — Close JFile rollback/dirty-state and UDB free-list boundary gaps
 
 - Main parent at start of this slice: `95c364e81a7a0f87476305b553030542b88b2935`; frozen backup remained `72f4f157a084f8184b9597ca5bf334b8080e5807`.

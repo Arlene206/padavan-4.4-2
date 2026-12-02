@@ -1,3 +1,11 @@
+## 2026-12-02 — PID-index startup reconciliation
+
+- Added a startup-only physical-record/PID-index bijection check in `UDBRecovery.c` to reject stale or forged mappings into payloads while preserving O(1) indexed runtime access (`ed68179`).
+- Exact-head tests exposed compatibility requirements: allow a truly empty index (`pid_count == 0`), avoid mutating the live record cursor during validation, and keep low-level test rows indexed when reopening a UDB.
+- Source checkpoint `123dca840734a646f4a368b5548820941d1a255a`; exact-head Actions are recorded in `SESSION_HANDOFF.md`. L3 is not claimed without same-SHA Build, TRX verification, and artifact upload; L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-02 — Harden JFile and UDB free-list persistence boundaries
 
 - `JFile_fwrite` now fails closed if a failed partial journal write cannot be flushed before rollback; `JFile_needsSync` treats `ftell` failure as dirty. Both have injected stdio failure regressions (`f6ae775`, `8e65e9f`).

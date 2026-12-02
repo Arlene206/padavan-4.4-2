@@ -2,32 +2,23 @@
 
 ## Current repository state
 
-- Main at this checkpoint: `145ab842c38c6173507574775a6d577164972b81`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
-- This session's source commits:
-  - `f6ae7755adf10183f150f1a761ca322a23a8589f` — fail closed when a partial JFile journal write cannot be flushed before rollback; injected fwrite/fflush failure regression.
-  - `8e65e9fad9f47fb5274b7c6bee72f22806a6626c` — treat a failed `ftell()` in `JFile_needsSync()` as dirty/pending, not clean; injected ftell regression.
-  - `b6b49a727e64ff683f04c2c4f2050f5ad62367af` — split public UDB free-list pointer writes from trusted internal known-boundary writes. Its first SkipDBv2 run failed at the XY-C1 integration-contract checker because the two callers did not include the new internal header; corrected in `31b60ba1d1ef10fab47d44cf8aabb12bf0d4bdb5`.
-  - `31b60ba1d1ef10fab47d44cf8aabb12bf0d4bdb5` — add the missing internal-header includes to FreeList/Cursor and checker contract. Exact SkipDBv2 #46820748773: integration contracts, Configure, all targets and regression tests PASS.
-  - `c458ed26e4633ce060c59b813c32dc51e70f49ba` — validate persisted first-empty metadata against the physical record chain and require the target header to be EMPTY; payload-shaped fake header regression. Exact SkipDBv2 #46820930173: all steps PASS.
-  - `145ab842c38c6173507574775a6d577164972b81` — make the public first-empty setter reject live-record boundaries as well as payload-interior offsets; regression checks both with no journal mutation. Exact SkipDBv2 #46821066939: integration contracts, Configure, full target build and regression tests PASS.
-- Exact `145ab842` Process lifecycle inventory #46821066979: PASS. NVRAM transaction boundary audit #46821067064 and XY-C1 Firmware Validation #46821067015 were IN_PROGRESS at checkpoint; no result is claimed for either.
-- Earlier exact `8e65e9f` evidence: SkipDBv2 #46819664161 PASS, Scheduler Restore #46819664259 PASS, Process inventory #46819664232 PASS, NVRAM audit #46819664195 PASS. XY-C1 #46819664234 remained in progress; no same-SHA firmware/TRX/artifact claim.
-- Exact `f6ae775` SkipDBv2 #46819324247 and Scheduler Restore #46819324278 PASS; Process inventory #46819324326 PASS. XY-C1 #46819324272 remained in progress; NVRAM #46819324290 was cancelled.
-- The transient `b6b49a7` regression failure was a missing include in the newly changed implementation modules, not a production test assertion failure; the exact corrected head `31b60ba` passed the full SkipDBv2 job.
-- MTD production fixes `bd76518c73785d35c9a56a8d075e1ff0152b2bf3` and `084f73d1d849a37b0fbbb2bbae658e1d543233bc` remain previously validated. Exact production XY-C1 #46816500823 on `084f73d` passed Build, TRX verification and artifact upload. Hardware/router L4 remains NOT VERIFIED.
+- Source checkpoint before this handoff-only commit: `123dca840734a646f4a368b5548820941d1a255a` (`unknown`).
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; expected frozen SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`).
+- Recent source work includes JFile rollback/dirty-state hardening (`f6ae775`, `8e65e9f`), UDB free-list and public cursor boundary checks (`b6b49a7` through `bdfa4a7`), O(1) PID-index path preservation (`8122a7c`), and startup PID-index/record-chain reconciliation (`ed68179`).
+- The startup reconciliation validates every live physical row against its PID index position and compares the number of nonzero index mappings with the live-row count. It is designed as a one-time O(data + index) open check; indexed PID reads remain O(1).
+- Startup validator correction detected on this source checkpoint: `NOT PRESENT`; low-level record fixture index mapping: `NOT PRESENT`. Do not claim the earlier startup validator is green until exact-head regression checks pass.
+- Exact-head Actions for `123dca840734a646f4a368b5548820941d1a255a`:
+- SkipDBv2 Regression #46825063189: in_progress/PENDING
+- The earlier `ed68179` SkipDBv2 run failed because startup validation rejected existing test states (closed-header recovery and SkipDB prefix fixture). The next session must inspect the corrected exact-head run and logs, and fix any remaining regression before proceeding.
+- Production XY-C1 / TRX / artifact upload must all pass on the same SHA before claiming L3. Router/hardware L4 remains NOT VERIFIED.
 
-## Active task — finish exact-head validation and continue UDB boundary audit
+## Active task — verify startup reconciliation fix, then continue bounded UDB audit
 
-- First poll the exact current SHA `145ab842c38c6173507574775a6d577164972b81`: XY-C1 run #46821067015/job #143254639788 and NVRAM audit #46821067064/job #143254742870. Require Build XY-C1, TRX verification and artifact upload all PASS on this same SHA before claiming current L3. Do not infer L3 from the host SkipDBv2 job.
-- Then continue a bounded audit of public `UDBRecords_recordAtPos_()` semantics versus its trusted cursor call sites. Keep indexed PID reads O(1); do not add a physical-chain O(n) scan to the hot lookup path without a separate design. If exposing a boundary-checked public wrapper, split the validated internal fast path first and cover both with regressions.
-- Keep hardware/router L4 marked NOT VERIFIED.
-
-## Exact validation and next action
-
-- Exact current SkipDBv2 evidence: #46821066939 PASS (source contracts, configure, all targets, regression tests).
-- Exact current Process inventory evidence: #46821066979 PASS.
-- Exact current NVRAM and XY-C1 results: PENDING at checkpoint; inspect exact job steps/logs rather than assuming pass.
-- First next action is to poll #46821067015 / #46821067064 for the current SHA, then continue the UDB cursor boundary audit if either remains pending.
+1. Poll every workflow attached to source SHA `123dca840734a646f4a368b5548820941d1a255a`; inspect failed job logs, not just run conclusions.
+2. Confirm the startup validator accepts a newly created empty index (`pid_count == 0`) and preserves the active records cursor and logical JFile positions while using a temporary scan cursor.
+3. Confirm the low-level record-storage fixture maps its manually-created PID 77 row before reopening, so it models a valid UDB index/data pair.
+4. Keep indexed PID reads and updates on the private O(1) known-position path. Do not introduce O(n) record-chain walks into hot lookup paths.
+5. After exact-head tests pass, continue auditing startup/recovery invariants. Keep the backup branch unchanged.
 
 ## Cross-session execution mandate
 
@@ -259,9 +250,9 @@ Before ending this session or handing work to another GPT:
 Before context exhaustion, finish the safe slice, update exact-SHA verification state, and leave the next GPT a precise first action. Continue the same implementation stream across GPT conversations. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Verify the exact current main head and frozen backup before any write. Main at checkpoint: `145ab842c38c6173507574775a6d577164972b81`; backup: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Poll XY-C1 #46821067015/job #143254639788 and NVRAM audit #46821067064/job #143254742870 for `145ab842c38c6173507574775a6d577164972b81`. L3 requires Build XY-C1, TRX verification and artifact upload PASS on this exact SHA; hardware L4 remains NOT VERIFIED.
-3. Continue the UDB public `UDBRecords_recordAtPos_()` boundary semantics audit without adding O(n) validation to indexed hot reads. Prefer a private validated fast path plus boundary-checked public wrapper if warranted.
-4. If an action fails, retrieve its exact job log, fix the cause with one complete tree/one atomic commit, and inspect the new SHA's workflows. Never describe a cancelled or pending run as PASS.
-5. Keep `backup/pre-plugin-overhaul-2026-11-14` unchanged. Use expected-SHA, non-forced CAS updates only.
+1. Read the current main SHA and verify the frozen backup SHA; do not repeat prior full audits.
+2. Poll the exact source SHA `123dca840734a646f4a368b5548820941d1a255a` Actions shown above. Resolve any SkipDBv2 or scheduler regression from its job logs; do not infer PASS from a different SHA.
+3. Confirm the empty-index and low-level PID 77 fixture corrections are present and covered by regression tests.
+4. Preserve O(1) PID-index lookup/update paths; continue only with independently validated atomic source fixes.
+5. Require same-SHA XY-C1 Build + TRX verification + artifact upload PASS for L3. Hardware/router L4 remains NOT VERIFIED.
 
