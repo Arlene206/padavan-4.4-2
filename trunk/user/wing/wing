@@ -497,25 +497,29 @@ sscmd()
 
 start()
 {
-	if [ -z $2 ]; then
-		[ -z $WING_URL ] && usage
+	local proxy_host proxy_port proxy_status
+	if [ -z "$2" ]; then
+		[ -z "$WING_URL" ] && usage
 	else
 		WING_URL=$2
 	fi
 
-	parse_url $WING_URL
-	if [ $_PROTO = socks5 ]; then
-		[ -z $_PORT ] && _PORT=1080
-		if ! proxy "$1" "$_PROTO" "$_HOST" "$_PORT"; then
-			echo "Wing could not prepare the proxy network policy." >&2
-			return 1
-		fi
+	parse_url "$WING_URL"
+	if [ "$_PROTO" = socks5 ]; then
+		[ -z "$_PORT" ] && _PORT=1080
+		proxy_host="$_HOST"
+		proxy_port="$_PORT"
 	else
-		[ -z $_PORT ] && _PORT=443
-		if ! proxy "$1" "$_PROTO" 127.0.0.1 1080; then
-			echo "Wing could not prepare the proxy network policy." >&2
-			return 1
-		fi
+		[ -z "$_PORT" ] && _PORT=443
+		proxy_host=127.0.0.1
+		proxy_port=1080
+	fi
+	if proxy "$1" "$_PROTO" "$proxy_host" "$proxy_port"; then
+		:
+	else
+		proxy_status=$?
+		echo "Wing could not prepare the proxy network policy (status=$proxy_status)." >&2
+		return "$proxy_status"
 	fi
 
 	case "$_PROTO" in
@@ -532,51 +536,53 @@ start()
 		XCMD="trojan -c /tmp/trojan.conf"
 		;;
 	ssr*)
-		if [ -z $_USER ]; then
-			parse_uri `decode_b64 $_HOST`
-			split_str _PORT _TEXT : $_PORT
-			split_str _PATH _TEXT : $_TEXT
-			split_str _USER _TEXT : $_TEXT
-			split_str _HASH _TEXT : $_TEXT
-			split_str _PASS _TEXT : $_TEXT
-			_PASS=`decode_b64 $_PASS`
-			_obfsparam=`decode_b64 $_obfsparam`
-			_protoparam=`decode_b64 $_protoparam`
+		if [ -z "$_USER" ]; then
+			parse_uri `decode_b64 "$_HOST"`
+			split_str _PORT _TEXT : "$_PORT"
+			split_str _PATH _TEXT : "$_TEXT"
+			split_str _USER _TEXT : "$_TEXT"
+			split_str _HASH _TEXT : "$_TEXT"
+			split_str _PASS _TEXT : "$_TEXT"
+			_PASS=`decode_b64 "$_PASS"`
+			_obfsparam=`decode_b64 "$_obfsparam"`
+			_protoparam=`decode_b64 "$_protoparam"`
 			_QUERY="protoparam=$_protoparam&obfsparam=$_obfsparam"
 		fi
 		if type ssr-client >/dev/null 2>&1; then
 			echo "{\"password\":\"$_PASS\",\"method\":\"$_USER\",\"protocol\":\"$_PATH\",\"protocol_param\":\"$_protoparam\",\"obfs\":\"$_HASH\",\"obfs_param\":\"$_obfsparam\",\"client_settings\":{\"server\":\"$_HOST\",\"server_port\":$_PORT,\"listen_address\":\"0.0.0.0\",\"listen_port\":1080}}" > /tmp/ssr.conf
 			XCMD="ssr-client -c /tmp/ssr.conf"
 		else
-			sscmd $1 ssr "-O $_PATH -G $_protoparam -o $_HASH -g $_obfsparam"
+			sscmd "$1" ssr "-O $_PATH -G $_protoparam -o $_HASH -g $_obfsparam"
 		fi
 		;;
 	ss*)
-		if [ -z $_USER ]; then
-			parse_uri `decode_b64 $_HOST`
-		elif [ -z $_PASS ]; then
-			split_str _USER _PASS : `decode_b64 $_USER`
+		if [ -z "$_USER" ]; then
+			parse_uri `decode_b64 "$_HOST"`
+		elif [ -z "$_PASS" ]; then
+			split_str _USER _PASS : `decode_b64 "$_USER"`
 		fi
 		if type ss-redir >/dev/null 2>&1; then
-			sscmd $1 ss
+			sscmd "$1" ss
 		else
-			sscmd $1 ss-orig
+			sscmd "$1" ss-orig
 		fi
 		;;
 	*)
-		[ $_PROTO != socks5 ] && usage
-		return
+		if [ "$_PROTO" != socks5 ]; then
+			usage
+		fi
+		return 0
 		;;
 	esac
 
 	echo "export WING_URL=`make_url`"
 	echo
-	if [ $1 -ge 5 ]; then
+	if [ "$1" -ge 5 ]; then
 		$XCMD &
-	elif [ $1 -ge 2 ]; then
+	elif [ "$1" -ge 2 ]; then
 		nohup "$XCMD" &> /tmp/wing.log &
 	else
-if [ $_OS = PADAVAN ]; then
+if [ "$_OS" = PADAVAN ]; then
 		$XCMD &
 else
 		$XCMD

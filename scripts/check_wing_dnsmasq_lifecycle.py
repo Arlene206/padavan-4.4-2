@@ -120,9 +120,13 @@ assert 'if wing_restart_dnsmasq_config; then' in proxy
 assert 'if wing_restart_dnsmasq_config; then' in proxy[rollback_failure:]
 
 start = function_body(wing, "start()")
-assert start.count('if ! proxy "$1" "$_PROTO" "$_HOST" "$_PORT"; then') == 1
-assert start.count('if ! proxy "$1" "$_PROTO" 127.0.0.1 1080; then') == 1
-assert "return 1" in start
+assert start.count('if proxy "$1" "$_PROTO" "$proxy_host" "$proxy_port"; then') == 1
+assert 'proxy_status=$?' in start
+assert 'return "$proxy_status"' in start
+assert 'proxy_host="$_HOST"' in start
+assert 'proxy_host=127.0.0.1' in start
+assert 'return 0' in start
+assert 'Wing start() preserves proxy errors and returns success for SOCKS5 mode' in test
 
 wing_test = (ROOT / "trunk/user/wing/tests/wing_dnsmasq_lifecycle.sh").read_text()
 assert wing_test.startswith("#!/bin/bash\n")

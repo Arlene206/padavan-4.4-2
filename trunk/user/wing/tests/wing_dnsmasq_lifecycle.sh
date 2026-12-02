@@ -13,6 +13,7 @@ fail()
 }
 sed -n -e '/^wing_restart_dnsmasq_config()$/,/^}/p' \
 	-e '/^wing_remove_dnsmasq_gfwlist_line()$/,/^}/p' \
+	-e '/^start()$/,/^}/p' \
 	-e '/^wing_iptables_delete_all()$/,/^}/p' \
 	-e '/^wing_remove_nat_redirects()$/,/^}/p' \
 	-e '/^wing_add_nat_redirects()$/,/^}/p' \
@@ -355,3 +356,47 @@ kill -0 "$proxy_pid" 2>/dev/null || fail "Wing successful setup did not retain i
 wing_terminate_ipt2socks "$proxy_pid" || fail "Wing failed to reap its own ipt2socks child"
 if kill -0 "$proxy_pid" 2>/dev/null; then fail "Wing listener cleanup left the child alive"; fi
 echo "Wing successful SOCKS setup retains listener and owner cleanup is bounded: PASS"
+
+# The CLI start() wrapper must not erase proxy error statuses, and the direct
+# SOCKS5 listener mode is a successful terminal path rather than status 1.
+WING_START_CALL_LOG="$TEST_DIR/start-call.log"
+: > "$WING_START_CALL_LOG"
+WING_TEST_PROTO=socks5
+WING_TEST_PROXY_STATUS=37
+parse_url()
+{
+	_PROTO="$WING_TEST_PROTO"
+	_HOST=192.0.2.10
+	_PORT=1080
+	_USER=method
+	_PASS=secret
+}
+proxy()
+{
+	printf '%s\n' "$*" >> "$WING_START_CALL_LOG"
+	return "$WING_TEST_PROXY_STATUS"
+}
+usage()
+{
+	printf 'usage\n' >> "$WING_START_CALL_LOG"
+	return 99
+}
+if start 5 socks5://example.invalid; then status=0; else status=$?; fi
+[[ "$status" == 37 ]] || fail "Wing start() masked proxy startup status (got $status)"
+grep -Fqx '5 socks5 192.0.2.10 1080' "$WING_START_CALL_LOG" || fail "Wing start() passed incorrect SOCKS5 listener arguments"
+if grep -Fqx usage "$WING_START_CALL_LOG"; then fail "Wing valid SOCKS5 start was routed to usage"; fi
+
+: > "$WING_START_CALL_LOG"
+WING_TEST_PROTO=ss
+WING_TEST_PROXY_STATUS=43
+if start 5 ss://example.invalid; then status=0; else status=$?; fi
+[[ "$status" == 43 ]] || fail "Wing non-SOCKS start() masked proxy startup status (got $status)"
+grep -Fqx '5 ss 127.0.0.1 1080' "$WING_START_CALL_LOG" || fail "Wing non-SOCKS start() changed local proxy listener arguments"
+
+: > "$WING_START_CALL_LOG"
+WING_TEST_PROTO=socks5
+WING_TEST_PROXY_STATUS=0
+start 5 socks5://example.invalid || fail "Wing successful SOCKS5 start() returned failure"
+grep -Fqx '5 socks5 192.0.2.10 1080' "$WING_START_CALL_LOG" || fail "Wing successful SOCKS5 start() skipped proxy setup"
+if grep -Fqx usage "$WING_START_CALL_LOG"; then fail "Wing successful SOCKS5 start() called usage"; fi
+echo "Wing start() preserves proxy errors and returns success for SOCKS5 mode: PASS"
