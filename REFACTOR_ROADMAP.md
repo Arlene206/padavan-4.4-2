@@ -1,34 +1,13 @@
-## 2026-12-02 — Exercise compaction against a forged public free-list cache
+## 2026-12-02 — Harden public UDB record and free-list trust boundaries
 
-- Extended the in-memory cache regression to call `UDB_compactStep()` with a forged payload-interior EMPTY-header offset. The call must return zero work, clear the invalid cache, keep the database open, and preserve live data.
-- Parent `6196f336` passed SkipDBv2 source checks, full build and CTest 59/59; this extension requires a new exact-head run.
-- L3/L4 are not claimed.
-
----
-
-## 2026-12-02 — Correct free-list cache checker syntax
-
-- The first exact SkipDBv2 run for the in-memory free-list cache slice stopped at Python parsing: a missing closing quote in a source-map string caused an unterminated string literal at line 695. No configure/build/CTest steps ran.
-- Corrected the checker literal only; production/test changes are unchanged. New exact-head Actions are pending; L3/L4 are not claimed.
+- Public record header/data/cursor entry points validate persisted physical boundaries; the public free-list accessor validates its exposed in-memory cache. Raw known-position helpers remain private so PID-index lookups stay O(1).
+- Compaction validates the public cache once per bounded time slice and uses a private fast helper inside the loop. Regression covers header-shaped payload offsets, direct cache forgeries, and compaction preflight.
+- Exact SkipDBv2 #46829646909 on `6196f336`: checker/build PASS, CTest 59/59 PASS. Compaction-specific cache assertion is newly added and pending exact-head CI.
+- Current AI handoff contract failure #46829950126 was documentation-only: `REFACTOR_ROADMAP.md` measured 131,351 UTF-8 bytes, 279 bytes over the 131,072-byte limit. This consolidated checkpoint replaces four redundant top entries and restores size headroom.
+- L3/L4 are not inferred from host regression; exact-SHA XY-C1 Build/TRX/artifact evidence is required for L3, and hardware L4 remains NOT VERIFIED.
 
 ---
 
-## 2026-12-02 — Validate the public in-memory UDB free-list cache
-
-- Public `UDBRecords_firstEmptyRecord()` now validates the exposed cached `firstEmptyPos` against the physical record chain and requires a persisted EMPTY row before returning it; a payload-interior fake header is rejected.
-- Compaction validates the cache once per bounded time slice and uses a private known-position helper inside the inner loop, preserving its fast iterative path.
-- Regression forges the in-memory cache to a valid-looking EMPTY header embedded in a live payload and checks rejection/cache reset/payload integrity. Exact-head Actions for this slice are pending; L3/L4 are not claimed.
-
----
-
-## 2026-12-02 — Validate public UDB record headers at physical boundaries
-
-- Public `UDBRecord_readHeader()` now verifies the requested offset against the complete physical record chain before exposing an on-disk header; header-shaped payload bytes are rejected.
-- The raw decoder is private and retained for already trusted chain/cursor/payload/free-list positions. PID-index operations keep their O(1) lookup/read path.
-- Regression covers valid-boundary acceptance, payload-interior rejection, and JFile cursor preservation; exact-head Actions for this slice are pending. L3/L4 are not claimed.
-- Next: verify exact-main SkipDBv2 Actions, then continue auditing externally supplied UDB record structs.
-
----
 ## 2026-12-02 — PID-index startup reconciliation
 
 - Added a startup-only physical-record/PID-index bijection check in `UDBRecovery.c` to reject stale or forged mappings into payloads while preserving O(1) indexed runtime access (`ed68179`).

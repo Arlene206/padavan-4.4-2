@@ -1,3 +1,14 @@
+## 2026-12-02 — Add compaction preflight regression and restore roadmap size headroom
+
+- Parent main SHA: `1bf634c161754f496abe458ea9bba0672a77a424`; public free-list cache implementation is in `f32f4f4f9f55995b9c449a9ca61f520d422a597f`.
+- Exact SkipDBv2 #46829950279 on `1bf634c161754f496abe458ea9bba0672a77a424` passed source checks, full build and CTest 59/59. Process inventory #46829950067, 802.1x #46829950114 and MiniUPnP select/NFQUEUE/UDP #46829950237/#46829950210/#46829950303 passed.
+- Exact AI handoff #46829950126 failed only because the UTF-8 size of `REFACTOR_ROADMAP.md` was 131,351 bytes, 279 above its 131,072-byte hard limit. Consolidated the four newest duplicate roadmap checkpoints into one accurate status entry; preserved the historical module dashboard and priority queue.
+- Added a regression that forges `firstEmptyPos` to a payload-interior EMPTY header and enters through public `UDB_compactStep()`. It must return zero work, clear the cache, keep the DB open, and preserve the record.
+- NVRAM #46829950291 and XY-C1 #46829950172 were in progress at the last poll. No L3 claim without same-SHA Build/TRX/artifact PASS; hardware L4 remains NOT VERIFIED.
+- New exact-head SkipDBv2 and AI handoff checks are pending.
+
+---
+
 ## 2026-12-02 — Exercise compaction against a forged in-memory free-list cache
 
 - Parent main SHA: `6196f3365af0b73952fbcfe8c06574e961bfe111`; free-list cache implementation `f32f4f4f9f55995b9c449a9ca61f520d422a597f`, checker syntax repair `b19605d1ff69f93735d5e346448b23009c6d15bc`, and checker count adjustment `6196f3365af0b73952fbcfe8c06574e961bfe111`.

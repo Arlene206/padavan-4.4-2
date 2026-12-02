@@ -841,6 +841,7 @@ checks = {
         "UDB free-list getter trusted a payload-interior header",
         "UDB in-memory free-list cache trusted a payload-interior header",
         "UDB compaction trusted a payload-interior first-empty cache",
+        "UDB compaction trusted a payload-interior first-empty cache",
         "UDB free-list pointer accepted a live record offset",
         "rejecting a forged free-list pointer changed the row payload",
         "UDBRecord_saveWithDatum_(record, input)",
