@@ -357,29 +357,57 @@ elif [ $_OS = MACOS ]; then
 fi
 }
 
+wing_terminate_ipt2socks()
+{
+	local pid="$1" kill_status
+	case "$pid" in
+		""|*[!0-9]*) return 2 ;;
+	esac
+	if kill -0 "$pid" 2>/dev/null; then
+		kill "$pid" 2>/dev/null || :
+		sleep 1 || :
+		if kill -0 "$pid" 2>/dev/null; then
+			if kill -9 "$pid" 2>/dev/null; then
+				:
+			else
+				kill_status=$?
+				if kill -0 "$pid" 2>/dev/null; then
+					return "$kill_status"
+				fi
+			fi
+		fi
+	fi
+	wait "$pid" 2>/dev/null || :
+	return 0
+}
+
 proxy()
 {
+	local IPT2SOCKS_CMD="" IPT2SOCKS_LAUNCH_MODE="" IPT2SOCKS_PID=""
+	local GFWLIST_ADDED=0 inject_status cleanup_status rollback_status append_status
 	prepare
 if [ $_OS = PADAVAN ]; then
 	ulimit -n 65536
 
-	# ipt2socks
+	# Prepare the listener command now, but do not launch it until DNSMasq
+	# configuration has been published and reloaded successfully.
 	case "$2" in
 	*socks5)
-		local IPT2SOCKS_CMD="ipt2socks -s $3 -p $4 -b 0.0.0.0 -l 1088 -T -4 -R -j `cat /proc/cpuinfo|grep processor|wc -l`"
+		IPT2SOCKS_CMD="ipt2socks -s $3 -p $4 -b 0.0.0.0 -l 1088 -T -4 -R -j `cat /proc/cpuinfo|grep processor|wc -l`"
 		if [ $1 -ge 5 ]; then
-			$IPT2SOCKS_CMD &
+			IPT2SOCKS_LAUNCH_MODE=normal
 		elif [ $1 -ge 2 ]; then
-			nohup $IPT2SOCKS_CMD &> /tmp/ipt2socks.log &
+			IPT2SOCKS_LAUNCH_MODE=quiet
 		elif [ $2 != socks5 ]; then
-			nohup $IPT2SOCKS_CMD -v &> /tmp/ipt2socks.log &
+			IPT2SOCKS_LAUNCH_MODE=verbose_log
 		else
-			$IPT2SOCKS_CMD -v &
+			IPT2SOCKS_LAUNCH_MODE=verbose
 		fi
 		WING_NAT=0
 		;;
 	*)
 		WING_NAT=1
+		;;
 	esac
 
 	# iptables
@@ -389,20 +417,65 @@ if [ $_OS = PADAVAN ]; then
 	# dnsmasq
 	GFWLIST_LINE="gfwlist=$_GFWLIST_CONF"
 	if ! grep -Fqx "$GFWLIST_LINE" "$_DNSMASQ_CONF" > /dev/null; then
-		if ! printf '%s\n' "$GFWLIST_LINE" >> "$_DNSMASQ_CONF"; then
+		if printf '%s\n' "$GFWLIST_LINE" >> "$_DNSMASQ_CONF"; then
+			GFWLIST_ADDED=1
+		else
+			append_status=$?
 			echo "Wing could not update the DNSMasq GFW list setting." >&2
-			return 1
+			return "$append_status"
 		fi
-		if ! wing_restart_dnsmasq_config; then
-			if ! wing_remove_dnsmasq_gfwlist_line; then
-				echo "Wing could not roll back the GFW list setting after DNSMasq restart failure." >&2
+		if wing_restart_dnsmasq_config; then
+			:
+		else
+			rollback_status=$?
+			if wing_remove_dnsmasq_gfwlist_line; then
+				if ! wing_restart_dnsmasq_config; then
+					cleanup_status=$?
+					echo "Wing could not reload DNSMasq after rolling back the GFW list setting (status=$cleanup_status)." >&2
+				fi
+			else
+				cleanup_status=$?
+				echo "Wing could not roll back the GFW list setting after DNSMasq restart failure (status=$cleanup_status)." >&2
 			fi
 			echo "Wing could not restart DNS/DHCP after enabling the GFW list." >&2
-			return 1
+			return "$rollback_status"
 		fi
 	fi
 fi
-	inject -A $3 $4
+	if [ -n "$IPT2SOCKS_CMD" ]; then
+		case "$IPT2SOCKS_LAUNCH_MODE" in
+			normal) $IPT2SOCKS_CMD & ;;
+			quiet) nohup $IPT2SOCKS_CMD &> /tmp/ipt2socks.log & ;;
+			verbose_log) nohup $IPT2SOCKS_CMD -v &> /tmp/ipt2socks.log & ;;
+			*) $IPT2SOCKS_CMD -v & ;;
+		esac
+		IPT2SOCKS_PID=$!
+	fi
+	if inject -A "$3" "$4"; then
+		return 0
+	else
+		inject_status=$?
+	fi
+	if [ -n "$IPT2SOCKS_PID" ]; then
+		if wing_terminate_ipt2socks "$IPT2SOCKS_PID"; then
+			:
+		else
+			cleanup_status=$?
+			echo "Wing could not stop newly-started ipt2socks after network-policy failure (status=$cleanup_status)." >&2
+		fi
+	fi
+	if [ "$GFWLIST_ADDED" -eq 1 ]; then
+		if wing_remove_dnsmasq_gfwlist_line; then
+			if ! wing_restart_dnsmasq_config; then
+				cleanup_status=$?
+				echo "Wing could not reload DNSMasq after rolling back failed proxy startup (status=$cleanup_status)." >&2
+			fi
+		else
+			cleanup_status=$?
+			echo "Wing could not remove GFW list setting after proxy startup failure (status=$cleanup_status)." >&2
+		fi
+	fi
+	return "$inject_status"
 }
 
 sscmd()

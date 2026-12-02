@@ -30,6 +30,7 @@ stop = function_body(wing, "stop()")
 iptables_delete = function_body(wing, "wing_iptables_delete_all()")
 redirect_remove = function_body(wing, "wing_remove_nat_redirects()")
 redirect_add = function_body(wing, "wing_add_nat_redirects()")
+terminate_ipt2socks = function_body(wing, "wing_terminate_ipt2socks()")
 restart = function_body(wing, "wing_restart_dnsmasq_config()")
 
 assert "_WING_RESTART_DHCPD=/sbin/restart_dhcpd" in wing
@@ -78,6 +79,15 @@ assert "first_status=$?" in redirect_remove and 'return "$first_status"' in redi
 assert 'wing_remove_nat_redirects' in inject
 assert 'wing_add_nat_redirects' in inject
 assert 'case "$1" in' in inject
+assert 'IPT2SOCKS_CMD=""' in proxy and 'GFWLIST_ADDED=0' in proxy
+assert proxy.index('if wing_restart_dnsmasq_config; then') < proxy.index('IPT2SOCKS_PID=$!') < proxy.index('if inject -A')
+assert 'wing_terminate_ipt2socks "$IPT2SOCKS_PID"' in proxy
+assert 'return "$inject_status"' in proxy
+assert 'wait "$pid" 2>/dev/null || :' in terminate_ipt2socks
+assert 'kill -9 "$pid"' in terminate_ipt2socks
+assert 'Wing DNSMasq startup failure prevents ipt2socks launch' in test
+assert 'Wing NAT startup failure reaps its owned listener' in test
+assert 'Wing successful SOCKS setup retains listener' in test
 assert 'output_missing=1' in redirect_add
 assert redirect_add.index('iptables -t nat -A OUTPUT') < redirect_add.index('iptables -t nat -A PREROUTING')
 assert 'wing_iptables_delete_all nat OUTPUT' in redirect_add

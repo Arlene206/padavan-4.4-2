@@ -16,6 +16,8 @@ sed -n -e '/^wing_restart_dnsmasq_config()$/,/^}/p' \
 	-e '/^wing_iptables_delete_all()$/,/^}/p' \
 	-e '/^wing_remove_nat_redirects()$/,/^}/p' \
 	-e '/^wing_add_nat_redirects()$/,/^}/p' \
+	-e '/^wing_terminate_ipt2socks()$/,/^}/p' \
+	-e '/^proxy()$/,/^}/p' \
 	-e '/^stop()$/,/^}/p' "$SOURCE" > "$TEST_DIR/restart-function.sh"
 [ -s "$TEST_DIR/restart-function.sh" ] || {
 	echo "could not extract Wing DNSMasq restart wrapper" >&2
@@ -263,3 +265,79 @@ if wing_add_nat_redirects; then fail "Wing NAT installer ignored PREROUTING quer
 	fail "Wing NAT installer failed to roll back after PREROUTING query error"
 unset WING_FAIL_CHECK_RULE WING_FAIL_CHECK_STATUS
 echo "Wing NAT redirect installation rolls back after state-query errors: PASS"
+
+# Proxy startup now launches ipt2socks only after DNSMasq reload succeeds,
+# and rolls back the child plus the config line if firewall policy setup fails.
+prepare() { :; }
+ipset() { return 0; }
+WING_IPT2SOCKS_PID_FILE="$TEST_DIR/ipt2socks.pid"
+export WING_IPT2SOCKS_PID_FILE
+mkdir -p "$TEST_DIR/proxy-bin"
+cat > "$TEST_DIR/proxy-bin/ipt2socks" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$$" > "$WING_IPT2SOCKS_PID_FILE"
+exec sleep 30
+EOF
+chmod 700 "$TEST_DIR/proxy-bin/ipt2socks"
+PATH="$TEST_DIR/proxy-bin:$PATH"
+export PATH
+inject()
+{
+	printf 'inject %s\n' "$*" >> "$TEST_DIR/proxy-inject.log"
+	if [ "${WING_PROXY_INJECT_STATUS:-0}" -ne 0 ]; then
+		local attempt=0
+		while [ ! -s "$WING_IPT2SOCKS_PID_FILE" ] && [ "$attempt" -lt 30 ]; do
+			sleep 0.1
+			attempt=$((attempt + 1))
+		done
+	fi
+	return "${WING_PROXY_INJECT_STATUS:-0}"
+}
+_OS=PADAVAN
+_DNSMASQ_CONF="$TEST_DIR/proxy-dnsmasq.conf"
+_GFWLIST_CONF="$TEST_DIR/gfwlist.txt"
+_WING_RESTART_DHCPD="$TEST_DIR/restart_dhcpd"
+: > "$_DNSMASQ_CONF"
+: > "$TEST_DIR/proxy-inject.log"
+: > "$WING_TEST_LOG"
+: > "$WING_TEST_STATUS"
+WING_TEST_STATUS=41
+export WING_TEST_STATUS
+WING_PROXY_INJECT_STATUS=0
+export WING_PROXY_INJECT_STATUS
+rm -f "$WING_IPT2SOCKS_PID_FILE"
+if proxy 1 socks5 192.0.2.10 1080; then fail "Wing launched proxy despite DNSMasq reload failure"; else status=$?; fi
+[[ "$status" == 41 ]] || fail "Wing changed DNSMasq restart failure status to $status"
+[[ ! -s "$WING_IPT2SOCKS_PID_FILE" ]] || fail "Wing launched ipt2socks before DNSMasq was ready"
+if grep -Fqx "gfwlist=$_GFWLIST_CONF" "$_DNSMASQ_CONF"; then fail "Wing left GFW list config after DNSMasq start failure"; fi
+[[ "$(wc -l < "$WING_TEST_LOG" | tr -d ' ')" == 2 ]] || fail "Wing did not reload DNSMasq after removing the failed GFW list config"
+echo "Wing DNSMasq startup failure prevents ipt2socks launch and reloads rollback: PASS"
+
+: > "$_DNSMASQ_CONF"
+: > "$WING_TEST_LOG"
+: > "$TEST_DIR/proxy-inject.log"
+rm -f "$WING_IPT2SOCKS_PID_FILE"
+WING_TEST_STATUS=0
+WING_PROXY_INJECT_STATUS=37
+export WING_TEST_STATUS WING_PROXY_INJECT_STATUS
+if proxy 1 socks5 192.0.2.10 1080; then fail "Wing ignored proxy NAT injection failure"; else status=$?; fi
+[[ "$status" == 37 ]] || fail "Wing changed proxy NAT injection failure status to $status"
+[[ -s "$WING_IPT2SOCKS_PID_FILE" ]] || fail "Wing did not start the SOCKS listener before NAT injection"
+proxy_pid=$(cat "$WING_IPT2SOCKS_PID_FILE")
+if kill -0 "$proxy_pid" 2>/dev/null; then fail "Wing left ipt2socks running after NAT injection failure"; fi
+if grep -Fqx "gfwlist=$_GFWLIST_CONF" "$_DNSMASQ_CONF"; then fail "Wing left its newly-added DNSMasq GFW list setting after NAT failure"; fi
+[[ "$(wc -l < "$WING_TEST_LOG" | tr -d ' ')" == 2 ]] || fail "Wing did not reload DNSMasq after NAT failure rollback"
+echo "Wing NAT startup failure reaps its owned listener and rolls back DNSMasq: PASS"
+
+: > "$_DNSMASQ_CONF"
+: > "$WING_TEST_LOG"
+rm -f "$WING_IPT2SOCKS_PID_FILE"
+WING_PROXY_INJECT_STATUS=0
+export WING_PROXY_INJECT_STATUS
+proxy 1 socks5 192.0.2.10 1080 || fail "Wing successful SOCKS proxy setup failed"
+[[ -s "$WING_IPT2SOCKS_PID_FILE" ]] || fail "Wing successful setup did not launch ipt2socks"
+proxy_pid=$(cat "$WING_IPT2SOCKS_PID_FILE")
+kill -0 "$proxy_pid" 2>/dev/null || fail "Wing successful setup did not retain its listener"
+wing_terminate_ipt2socks "$proxy_pid" || fail "Wing failed to reap its own ipt2socks child"
+if kill -0 "$proxy_pid" 2>/dev/null; then fail "Wing listener cleanup left the child alive"; fi
+echo "Wing successful SOCKS setup retains listener and owner cleanup is bounded: PASS"
