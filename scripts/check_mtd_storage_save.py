@@ -35,6 +35,8 @@ mtd_strdup_test = (ROOT / "trunk/user/mtd_write/tests/mtd_strdup_policy.c").read
 mtd_geometry_header = (ROOT / "trunk/user/mtd_write/src/mtd_geometry_policy.h").read_text()
 mtd_geometry_test = (ROOT / "trunk/user/mtd_write/tests/mtd_geometry_policy.c").read_text()
 mtd_type_header = (ROOT / "trunk/user/mtd_write/src/mtd_type_policy.h").read_text()
+mtd_write_cleanup_header = (ROOT / "trunk/user/mtd_write/src/mtd_write_cleanup_policy.h").read_text()
+mtd_write_cleanup_test = (ROOT / "trunk/user/mtd_write/tests/mtd_write_cleanup_policy.c").read_text()
 mtd_type_test = (ROOT / "trunk/user/mtd_write/tests/mtd_type_policy.c").read_text()
 mtd_workflow = (ROOT / ".github/workflows/mtd-storage-save-retry.yml").read_text()
 
@@ -387,6 +389,15 @@ assert '#include "mtd_type_policy.h"' in mtd_writer
 assert "mtd_type_is_nand(mtdtype, MTD_NANDFLASH" in mtd_writer
 assert "MLC/TLC NAND was not classified as NAND" in mtd_type_test
 assert "NOR flash was incorrectly classified as NAND" in mtd_type_test
+assert '#include "mtd_write_cleanup_policy.h"' in mtd_writer
+assert "mtd_write_cleanup_failure(close, free, fd, str, saved_errno)" in writer
+assert "if (str)" in writer and "free(str)" in writer
+assert "errno = failure_errno ? failure_errno : EIO" in mtd_write_cleanup_header
+assert "close error overwrote the primary I/O error" in mtd_write_cleanup_test
+assert "already-closed descriptor cleanup" in mtd_write_cleanup_test
+assert mtd_workflow.count('      - "trunk/user/mtd_write/src/mtd_write_cleanup_policy.h"') == 2
+assert mtd_workflow.count('      - "trunk/user/mtd_write/tests/mtd_write_cleanup_policy.c"') == 2
+assert "Run MTD write cleanup regression" in mtd_workflow
 assert mtd_workflow.count('      - "trunk/user/mtd_write/src/mtd_type_policy.h"') == 2
 assert mtd_workflow.count('      - "trunk/user/mtd_write/tests/mtd_type_policy.c"') == 2
 assert "Run MTD NAND type classification regression" in mtd_workflow

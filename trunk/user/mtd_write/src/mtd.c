@@ -58,6 +58,7 @@
 #include "mtd_strdup_policy.h"
 #include "mtd_geometry_policy.h"
 #include "mtd_type_policy.h"
+#include "mtd_write_cleanup_policy.h"
 
 //#include <libubox/md5.h>
 
@@ -622,7 +623,7 @@ next:
 			saved_errno = errno ? errno : EINVAL;
 			fprintf(stderr, "Failed to validate the new FIS partition table\n");
 			errno = saved_errno;
-			return -1;
+			return mtd_write_cleanup_failure(close, free, -1, str, saved_errno);
 		}
 		if (ret == 0)
 			fis_layout = NULL;
@@ -649,15 +650,14 @@ resume:
 	if (fd < 0) {
 		int saved_errno = errno ? errno : EIO;
 		fprintf(stderr, "Could not open mtd device: %s\n", mtd);
-		errno = saved_errno;
-		return -1;
+		return mtd_write_cleanup_failure(close, free, -1, str, saved_errno);
 	}
 	if (part_offset > 0) {
 		fprintf(stderr, "Seeking on mtd device '%s' to: %zu\n", mtd, part_offset);
 		if (mtd_seek_absolute(lseek, fd, part_offset) < 0) {
+			int saved_errno = errno ? errno : EIO;
 			perror("seek to MTD partition offset");
-			close(fd);
-			return -1;
+			return mtd_write_cleanup_failure(close, free, fd, str, saved_errno);
 		}
 	}
 
@@ -672,9 +672,9 @@ resume:
 						   (size_t)erasesize,
 						   &image_block_length);
 		if (read_status < 0) {
+			int saved_errno = errno ? errno : EIO;
 			perror("read");
-			close(fd);
-			return -1;
+			return mtd_write_cleanup_failure(close, free, fd, str, saved_errno);
 		}
 		buflen = (int)image_block_length;
 		if (read_status == 0)
@@ -700,9 +700,7 @@ resume:
 				if (skip < 0) {
 					int saved_errno = errno ? errno : EIO;
 					perror("append JFFS2 data");
-					close(fd);
-					errno = saved_errno;
-					return -1;
+					return mtd_write_cleanup_failure(close, free, fd, str, saved_errno);
 				}
 				jffs2_replaced = 1;
 
@@ -732,9 +730,7 @@ resume:
 				if (bad_block_status < 0) {
 					int saved_errno = errno ? errno : EIO;
 					perror("get MTD erase block status");
-					close(fd);
-					errno = saved_errno;
-					return -1;
+					return mtd_write_cleanup_failure(close, free, fd, str, saved_errno);
 				}
 				if (bad_block_status > 0) {
 					if (!quiet)
@@ -745,9 +741,9 @@ resume:
 
 					/* Move the file pointer past the bad erase block. */
 					if (mtd_seek_relative(lseek, fd, (off_t)erasesize) < 0) {
+						int saved_errno = errno ? errno : EIO;
 						perror("seek past bad MTD erase block");
-						close(fd);
-						return -1;
+						return mtd_write_cleanup_failure(close, free, fd, str, saved_errno);
 					}
 					continue;
 				}
@@ -757,8 +753,9 @@ resume:
 						if (mtd_rollover_finish_partition(write, close, fd,
 								buf + offset,
 								(w < e) ? (size_t)(e - w) : 0) < 0) {
+							int saved_errno = errno ? errno : EIO;
 							perror("finish MTD partition before rollover");
-							return -1;
+							return mtd_write_cleanup_failure(close, free, -1, str, saved_errno);
 						}
 						if (w < e)
 							offset = e - w;
@@ -770,9 +767,7 @@ resume:
 					} else {
 						int saved_errno = errno ? errno : EIO;
 						fprintf(stderr, "Failed to erase block\n");
-						close(fd);
-						errno = saved_errno;
-						return -1;
+						return mtd_write_cleanup_failure(close, free, fd, str, saved_errno);
 					}
 				}
 
@@ -787,9 +782,7 @@ resume:
 		if (mtd_write_all(write, fd, buf + offset, (size_t)buflen) < 0) {
 			int saved_errno = errno ? errno : EIO;
 			perror("write MTD image");
-			close(fd);
-			errno = saved_errno;
-			return -1;
+			return mtd_write_cleanup_failure(close, free, fd, str, saved_errno);
 		}
 		w += buflen;
 
@@ -841,13 +834,22 @@ resume:
 #endif
 
 	if (close(fd) < 0 && fixup_status == 0) {
+		int saved_errno = errno ? errno : EIO;
 		perror("close MTD device");
+		if (str)
+			free(str);
+		errno = saved_errno;
 		return -1;
 	}
 	if (fixup_status < 0) {
-		errno = fixup_errno ? fixup_errno : EIO;
+		int saved_errno = fixup_errno ? fixup_errno : EIO;
+		if (str)
+			free(str);
+		errno = saved_errno;
 		return -1;
 	}
+	if (str)
+		free(str);
 	return 0;
 }
 
