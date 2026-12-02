@@ -1,3 +1,12 @@
+## 2026-12-02 — Normalize PID 1 source-contract ordering and restore roadmap CI headroom
+
+- Process lifecycle runs #46931586542 (PID 1 source SHA `c25c40deedf068de323c571fbf23ec87bf7a891b`) and #46932423180 (production descendant `9a8aae2685c3c53b8079b61e5f82465c29774187`) failed at the same raw `loop.index()` expression. The C calls span multiple lines; existing presence checks already normalized whitespace, but the later order checks did not. The preceding PID 1 clock-policy and boot-script regressions passed. Both duplicated blocks now build and use `loop_compact` for ordering and slicing.
+- AI handoff #46932280223, #46932423179 and #46933520111 failed because `REFACTOR_ROADMAP.md` was 131300 bytes, above the 131072-byte hard limit. The active queue is now concise while the full whole-repository module dashboard remains. Historical snapshots were not changed.
+- DDNSTO #46932280595 and Process inventory #46932280364 PASS on `fee39ff8f081722e317936b261590cf8ac056039`; XY-C1 #46932280182 completed Build/TRX/artifact. Wireless radio #46932423089 PASS and XY-C1 #46932423106 completed Build/TRX/artifact on `9a8aae2685c3c53b8079b61e5f82465c29774187`. Physical L4 is not verified.
+- Atomic checker/handoff/roadmap repair parent: `1e9b0b8d12cca5e8b6d119e4d8a39b4c261497fb`. Exact-head Actions for this commit are pending; no local test run is claimed.
+
+---
+
 ## 2026-12-02 — Preserve checked peer-band schedule state during DBDC restart
 
 - In `restart_wifi_wl()` and `restart_wifi_rt()`, the peer radio was first read through checked `*_radio_x` NVRAM access but then passed through legacy boolean `is_radio_allowed_wl/rt()`. Those wrappers could collapse a schedule backend error into “radio disabled”, allowing a partial-band restart even though the peer target was unknown.

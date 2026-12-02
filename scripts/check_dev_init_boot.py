@@ -137,6 +137,7 @@ nodes = c_function(init, "init_nodes(int *optional_status)")
 node_prepare = c_function(init, "init_optional_device_node(const char *path, dev_t device)")
 node_recorder = c_function(init, "init_nodes_record_optional_status(int first_status, const char *path,")
 loop = c_function(init, "init_main_loop(void)")
+loop_compact = " ".join(loop.split())
 clock_init = c_function(init, "init_time(void)")
 sysctl = c_function(init, "init_sysctl(void)")
 sysctl_recorder = c_function(init, "init_sysctl_record_status(")
@@ -223,7 +224,7 @@ assert "if (first_status == 0)" in node_recorder
 assert 'nvram_node_result = init_nodes(&optional_node_status);' in loop
 assert "init_router_result_first_error(sysctl_status, optional_node_status)" in " ".join(loop.split())
 assert "init_router_result_first_error(sysctl_status, early_sysctl_status)" in " ".join(loop.split())
-assert loop.index("init_router_result_first_error(sysctl_status, optional_node_status)") < loop.index("init_router_result_first_error(sysctl_status, early_sysctl_status)") < loop.index("router_init_status = init_router();")
+assert loop_compact.index("init_router_result_first_error(sysctl_status, optional_node_status)") < loop_compact.index("init_router_result_first_error(sysctl_status, early_sysctl_status)") < loop_compact.index("router_init_status = init_router();")
 assert "rc_boot_device_node_is_secure" in boot_device_policy
 for token in ("S_ISCHR", "st_rdev != expected_device", "st_nlink != 1",
               "(mode & 0600) != 0600", "(mode & 0111) != 0",
@@ -246,8 +247,8 @@ assert "return status;" in clock_init
 assert "sysctl_status = init_time();" in loop
 assert "early_sysctl_status = init_sysctl();" in loop
 assert "init_router_result_first_error(sysctl_status, early_sysctl_status)" in " ".join(loop.split())
-assert loop.index("sysctl_status = init_time();") < loop.index('dev_init_status = system("dev_init.sh')
-assert loop.index("sysctl_status = init_time();") < loop.index('dev_init_status = system("dev_init.sh') < loop.index("init_nodes(&optional_node_status)") < loop.index("mdev_status = init_mdev();") < loop.index("early_sysctl_status = init_sysctl();") < loop.index("init_router_result_first_error(sysctl_status, optional_node_status)") < loop.index("init_router_result_first_error(sysctl_status, early_sysctl_status)") < loop.index("router_init_status = init_router();")
+assert loop_compact.index("sysctl_status = init_time();") < loop_compact.index('dev_init_status = system("dev_init.sh')
+assert loop_compact.index("sysctl_status = init_time();") < loop_compact.index('dev_init_status = system("dev_init.sh') < loop_compact.index("init_nodes(&optional_node_status)") < loop_compact.index("mdev_status = init_mdev();") < loop_compact.index("early_sysctl_status = init_sysctl();") < loop_compact.index("init_router_result_first_error(sysctl_status, optional_node_status)") < loop_compact.index("init_router_result_first_error(sysctl_status, early_sysctl_status)") < loop_compact.index("router_init_status = init_router();")
 for token in ("ops->read_time(NULL)", "ops->to_local_time(&current_time, &broken_down)",
               "ops->make_time(&broken_down)", "ops->set_system_time(&normalized_time)",
               "errno > 0 ? errno : EIO", "errno > 0 ? errno : EOVERFLOW",
@@ -319,9 +320,9 @@ assert "sysctl_status = init_sysctl();" in loop
 assert "init_router_result_merge_sysctl_status" in loop
 assert "init_router_result_merge_boot_status" in loop
 assert "router_init_status, mdev_status" in loop
-assert loop.index("router_init_status = init_router();") < loop.index("init_router_result_merge_sysctl_status")
-assert loop.index("init_router_result_merge_sysctl_status") < loop.index("init_router_result_merge_boot_status")
-assert loop.index("init_router_result_merge_boot_status") < loop.index("router_ready =")
+assert loop_compact.index("router_init_status = init_router();") < loop_compact.index("init_router_result_merge_sysctl_status")
+assert loop_compact.index("init_router_result_merge_sysctl_status") < loop_compact.index("init_router_result_merge_boot_status")
+assert loop_compact.index("init_router_result_merge_boot_status") < loop_compact.index("router_ready =")
 assert "init_mdev_retry_state_is_pending(&mdev_retry_state)" in loop
 assert "return first_status;" in sysctl
 assert "early boot sysctl initialization failed" in sysctl_recorder
@@ -492,14 +493,14 @@ assert "autostart_status" in router and "started_script_status" in router
 assert "init_router_status_is_ready" in result_policy and "init_router_status_is_degraded" in result_policy
 for token in ("init_router_result_from_boot_status(0)", "init_router_result_from_boot_status(EIO)", "init_router_result_from_boot_status(-EINTR)", "init_router_status_is_ready(INIT_ROUTER_RESULT_DEGRADED)", "!init_router_status_is_ready(INIT_ROUTER_RESULT_FATAL)", "init_router_status_is_degraded(INIT_ROUTER_RESULT_DEGRADED)", "init_router_result_merge_sysctl_status(INIT_ROUTER_RESULT_READY, EIO)", "init_router_result_merge_sysctl_status(INIT_ROUTER_RESULT_FATAL, EIO)"):
     assert token in result_test, "missing router result regression: " + token
-assert loop.index("dev_init_status = system") < loop.index("init_router()")
+assert loop_compact.index("dev_init_status = system") < loop_compact.index("init_router()")
 assert '#include "init_mdev_retry_policy.h"' in init
 assert "mdev_status = init_mdev();" in loop
 assert "init_mdev_retry_state_begin(&mdev_retry_state, dev_init_status" in loop
 assert "init_mdev_retry_state_record_result(&mdev_retry_state" in loop
 assert loop.count("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)") == 2
-assert loop.index("init_signals();") < loop.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
-alarm_block = loop[loop.index("if (signal_state.alarm_pending)"):]
+assert loop_compact.index("init_signals();") < loop_compact.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
+alarm_block = loop_compact[loop_compact.index("if (signal_state.alarm_pending)"):]
 assert alarm_block.index("init_mdev_retry_state_record_result") < alarm_block.index("on_deferred_hotplug_dev")
 assert "dev_init.sh already completed mdev -s" in alarm_block
 assert "dev_init_status == 0 && mdev_init_status != 0" in retry_policy
@@ -576,6 +577,7 @@ nodes = c_function(init, "init_nodes(int *optional_status)")
 node_prepare = c_function(init, "init_optional_device_node(const char *path, dev_t device)")
 node_recorder = c_function(init, "init_nodes_record_optional_status(int first_status, const char *path,")
 loop = c_function(init, "init_main_loop(void)")
+loop_compact = " ".join(loop.split())
 sysctl = c_function(init, "init_sysctl(void)")
 sysctl_recorder = c_function(init, "init_sysctl_record_status(")
 router = c_function(rc, "init_router(void)")
@@ -650,7 +652,7 @@ assert "if (first_status == 0)" in node_recorder
 assert 'nvram_node_result = init_nodes(&optional_node_status);' in loop
 assert "init_router_result_first_error(sysctl_status, optional_node_status)" in " ".join(loop.split())
 assert "init_router_result_first_error(sysctl_status, early_sysctl_status)" in " ".join(loop.split())
-assert loop.index("init_router_result_first_error(sysctl_status, optional_node_status)") < loop.index("init_router_result_first_error(sysctl_status, early_sysctl_status)") < loop.index("router_init_status = init_router();")
+assert loop_compact.index("init_router_result_first_error(sysctl_status, optional_node_status)") < loop_compact.index("init_router_result_first_error(sysctl_status, early_sysctl_status)") < loop_compact.index("router_init_status = init_router();")
 assert "rc_boot_device_node_is_secure" in boot_device_policy
 for token in ("S_ISCHR", "st_rdev != expected_device", "st_nlink != 1",
               "(mode & 0600) != 0600", "(mode & 0111) != 0",
@@ -706,9 +708,9 @@ assert "sysctl_status = init_sysctl();" in loop
 assert "init_router_result_merge_sysctl_status" in loop
 assert "init_router_result_merge_boot_status" in loop
 assert "router_init_status, mdev_status" in loop
-assert loop.index("router_init_status = init_router();") < loop.index("init_router_result_merge_sysctl_status")
-assert loop.index("init_router_result_merge_sysctl_status") < loop.index("init_router_result_merge_boot_status")
-assert loop.index("init_router_result_merge_boot_status") < loop.index("router_ready =")
+assert loop_compact.index("router_init_status = init_router();") < loop_compact.index("init_router_result_merge_sysctl_status")
+assert loop_compact.index("init_router_result_merge_sysctl_status") < loop_compact.index("init_router_result_merge_boot_status")
+assert loop_compact.index("init_router_result_merge_boot_status") < loop_compact.index("router_ready =")
 assert "init_mdev_retry_state_is_pending(&mdev_retry_state)" in loop
 assert "return first_status;" in sysctl
 assert "early boot sysctl initialization failed" in sysctl_recorder
@@ -820,14 +822,14 @@ assert "autostart_status" in router and "started_script_status" in router
 assert "init_router_status_is_ready" in result_policy and "init_router_status_is_degraded" in result_policy
 for token in ("init_router_result_from_boot_status(0)", "init_router_result_from_boot_status(EIO)", "init_router_result_from_boot_status(-EINTR)", "init_router_status_is_ready(INIT_ROUTER_RESULT_DEGRADED)", "!init_router_status_is_ready(INIT_ROUTER_RESULT_FATAL)", "init_router_status_is_degraded(INIT_ROUTER_RESULT_DEGRADED)", "init_router_result_merge_sysctl_status(INIT_ROUTER_RESULT_READY, EIO)", "init_router_result_merge_sysctl_status(INIT_ROUTER_RESULT_FATAL, EIO)"):
     assert token in result_test, "missing router result regression: " + token
-assert loop.index("dev_init_status = system") < loop.index("init_router()")
+assert loop_compact.index("dev_init_status = system") < loop_compact.index("init_router()")
 assert '#include "init_mdev_retry_policy.h"' in init
 assert "mdev_status = init_mdev();" in loop
 assert "init_mdev_retry_state_begin(&mdev_retry_state, dev_init_status" in loop
 assert "init_mdev_retry_state_record_result(&mdev_retry_state" in loop
 assert loop.count("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)") == 2
-assert loop.index("init_signals();") < loop.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
-alarm_block = loop[loop.index("if (signal_state.alarm_pending)"):]
+assert loop_compact.index("init_signals();") < loop_compact.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
+alarm_block = loop_compact[loop_compact.index("if (signal_state.alarm_pending)"):]
 assert alarm_block.index("init_mdev_retry_state_record_result") < alarm_block.index("on_deferred_hotplug_dev")
 assert "dev_init.sh already completed mdev -s" in alarm_block
 assert "dev_init_status == 0 && mdev_init_status != 0" in retry_policy
