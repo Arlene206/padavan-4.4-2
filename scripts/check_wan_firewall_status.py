@@ -516,9 +516,14 @@ for index, position in enumerate(firewall_sites):
 # All ordinary PPP recovery failures must use the wrapper that takes the
 # physical WAN interface down if miniupnp/firewall restoration is incomplete.
 ppp_physical_failure_marker = "if (modem_wan_start_ppp_physical_failure_is_fatal(i_pppoe, wanx_status))"
-ppp_physical_failure_positions = [
-    match.start() for match in re.finditer(re.escape(ppp_physical_failure_marker), start)
-]
+ppp_physical_failure_positions = []
+search_from = 0
+while True:
+    position = start.find(ppp_physical_failure_marker, search_from)
+    if position < 0:
+        break
+    ppp_physical_failure_positions.append(position)
+    search_from = position + len(ppp_physical_failure_marker)
 require(len(ppp_physical_failure_positions) == 2,
         "USB RAS and ordinary PPP must share the tested physical-underlay failure policy")
 for position in ppp_physical_failure_positions:
