@@ -79,6 +79,10 @@ spindown_mount_source_matches_device() {
 		*) return 1 ;;
 	esac
 
+	# Only symlink mount sources need identity resolution. Direct /dev nodes
+	# naming another disk are conclusively unrelated; do not turn a missing
+	# synthetic test node or stale direct path into an UNKNOWN inventory.
+	[ -L "$spindown_mount_source" ] || return 1
 	spindown_source_identity=$(stat -L -c '%F:%t:%T' "$spindown_mount_source" 2>/dev/null) || return 2
 	case "$spindown_source_identity" in
 		"block special file:"*) ;;
