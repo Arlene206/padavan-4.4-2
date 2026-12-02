@@ -594,6 +594,100 @@ done:
 }
 
 
+
+static int test_journal_metadata_api_rejects_incomplete_pair_(
+	int missing_data, int operation)
+{
+	JFile *file = JFile_new();
+	const char committed[] = "committed-before-journal-metadata-api";
+	char path[128];
+	FILE *stream;
+	int path_len, passed = 0;
+
+	if (NULL == file)
+		return 0;
+	path_len = snprintf(path, sizeof(path), "jfile_metadata_pair_%d_%d_%ld",
+		missing_data, operation, (long)getpid());
+	if (path_len < 0 || (size_t)path_len >= sizeof(path))
+		goto done;
+	JFile_setPath_(file, path);
+	JFile_remove(file);
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_fwrite(file, (void *)committed, sizeof(committed), 1) != 1)
+		goto done;
+	JFile_commitToFile(file);
+	if (NULL == file->file || NULL == file->log ||
+		!file_contains(file, 0, committed))
+		goto done;
+
+	stream = missing_data ? file->file : file->log;
+	if (missing_data)
+		file->file = NULL;
+	else
+		file->log = NULL;
+	if (fclose(stream) != 0)
+		goto done;
+
+	errno = 0;
+	switch (operation) {
+	case 0:
+		if (JFile_lastCommitPosition(file) != -1)
+			goto invalid_pair;
+		break;
+	case 1:
+		if (JFile_verifyLog(file))
+			goto invalid_pair;
+		break;
+	case 2:
+		JFile_clipLogToLastCompletedTransaction(file);
+		break;
+	case 3:
+		JFile_truncate_(file, 0);
+		break;
+	case 4:
+		if (JFile_clipLog(file) != -1)
+			goto invalid_pair;
+		break;
+	default:
+		goto done;
+	}
+	if (file->file != NULL || file->log != NULL || errno != EIO)
+		goto invalid_pair;
+
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_logSize(file) != 0 ||
+		file->maxPos != (long)sizeof(committed) ||
+		!file_contains(file, 0, committed))
+		goto done;
+	passed = 1;
+	goto done;
+
+invalid_pair:
+	fprintf(stderr, "JFile journal metadata API %d accepted an incomplete stream pair\n",
+		operation);
+
+done:
+	JFile_remove(file);
+	JFile_free(file);
+	return passed;
+}
+
+static int test_journal_metadata_apis_reject_incomplete_pairs(void)
+{
+	int missing_data, operation;
+
+	for (missing_data = 0; missing_data <= 1; ++missing_data) {
+		for (operation = 0; operation < 5; ++operation) {
+			if (!test_journal_metadata_api_rejects_incomplete_pair_(
+					missing_data, operation))
+				return 0;
+		}
+	}
+	return 1;
+}
+
 static int test_io_entry_point_rejects_incomplete_stream_pair_(
 	int missing_data, int use_read)
 {
@@ -1161,6 +1255,10 @@ int main(void)
 	}
 	if (!test_jfile_io_entry_points_reject_incomplete_stream_pair()) {
 		fprintf(stderr, "JFile read/write APIs accepted an incomplete journal pair\n");
+		goto done;
+	}
+	if (!test_journal_metadata_apis_reject_incomplete_pairs()) {
+		fprintf(stderr, "JFile journal metadata APIs accepted an incomplete stream pair\n");
 		goto done;
 	}
 	if (!test_missing_journal_commit_methods_fail_closed()) {

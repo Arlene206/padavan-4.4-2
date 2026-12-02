@@ -210,6 +210,9 @@ int JFile_clipLog(JFile *self)
 {
 	if (NULL == self || NULL == self->logPath)
 		return -1;
+	/* Startup may begin with both streams closed; reject only a one-sided pair. */
+	if (!JFile_validateStreamPair_(self))
+		return -1;
 
 	if (NULL == self->log) {
 		/* Reopen through the same no-symlink, regular-file checks as startup. */
@@ -229,7 +232,11 @@ void JFile_truncate_(JFile *self, off_t size)
 	off_t target;
 	int fd;
 
-	if (NULL == self || NULL == self->file || NULL == self->log ||
+	if (NULL == self)
+		return;
+	if (!JFile_validateStreamPair_(self))
+		return;
+	if (NULL == self->file || NULL == self->log ||
 		size < 0 || size > (off_t)LONG_MAX)
 		return;
 	/* JFile_commitToFile commits the pending journal exactly once before replay. */

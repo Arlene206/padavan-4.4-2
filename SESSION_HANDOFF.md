@@ -1,35 +1,35 @@
-# Current handoff — 2026-12-02 (JFile stream-pair I/O entry points)
+# Current handoff — 2026-12-02 (JFile journal stream-pair API coverage)
 
 ## Repository state
 
-- Parent main SHA for this source/test slice: `7ed3565a676467471b5296788bb1d8e779ac0d1f`.
+- Parent main SHA for this slice: `bf1205ee73072bca064bd94eb17519cf84f9ddde`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; read-only).
-- Main-only. No local checkout/toolchain; no local build/test is claimed.
+- Main-only. No local checkout/toolchain; no local compile/test is claimed.
 
-## Persistence stream-pair fixes
+## Recent JFile consistency work
 
-- `840c1ca...` added fail-closed behavior to commit entry points for one-sided journal/data streams. Exact SkipDBv2 and dependent checks passed. XY-C1 #46942055847 also passed Build, TRX and artifact on that exact SHA; L3 is verified for `840c1ca...` only.
-- `1446e14...` extended the consistency rule to dirty-state, journal-size and replay-if-needed queries. This is the latest production-source commit; its own exact XY-C1 Build/TRX/artifact is still required.
-- `4ba8ba9...` adds inverse missing-data tests for commit APIs. `3a5120...` moves the helper before its caller for C89; `252b2a...` fixes the checker syntax; `7ed356...` records the firmware-SHA boundary.
-- New I/O invariant: before this slice, `JFile_fwrite()` only checked that the journal existed, so it could append a journal transaction while the data stream was missing. Conversely, with the data stream open and journal missing, reads/writes returned or proceeded without closing the orphan. `JFile_fread()` could return stale data when the data FILE remained but journal FILE was missing.
-- This slice exports the shared internal pair validator and calls it before either read or write touches a journaling-enabled stream pair. Four fault cases cover fread/fwrite with either the data or journal stream missing. Each must return failure, close both FILEs with `EIO`, and leave the last committed payload and journal unchanged after reopen.
+- `840c1ca...`: commit APIs fail closed on missing one-sided streams. Exact SkipDBv2/dependent checks and XY-C1 Build/TRX/artifact passed on that SHA only.
+- `1446e14...`: shared consistency checks added to dirty-state, log-size and replay-if-needed helpers.
+- `bf1205e...`: exported the internal validator and made `JFile_fread/fwrite` reject incomplete journal/data pairs before reading or appending. Four test variants cover read/write × missing data/log streams.
+- This slice extends the same rule to `JFile_lastCommitPosition`, `JFile_verifyLog`, `JFile_clipLogToLastCompletedTransaction`, `JFile_clipLog` and `JFile_truncate_`. These public helpers previously inspected or mutated the surviving journal or returned early when only one stream remained. The validator runs before use; `JFile_clipLog` still supports its intentional startup use when both stream pointers are initially NULL.
+- Added ten regression combinations (five helpers × missing data/log), each requiring an error/fail-closed close with `EIO`, and successful reopen with the last committed data and empty journal unchanged.
 
-## Exact CI status
+## Validation status
 
-- Exact SHA `840c1ca...`: SkipDBv2 #46942055794 PASS, NVRAM #46942055865, inventory #46942055674, handoff #46942055874, bounds #46942055942, signal/FD_SET #46942055801, NFQUEUE #46942055779 and UDP #46942055672 PASS; XY-C1 #46942055847 Build/TRX/artifact PASS.
-- Latest production source SHA `1446e14...` is not firmware-verified by the earlier inherited XY-C1 run. Exact runs for later test/checker commits were not exposed at the last poll.
-- No local compiler/Python test has been run. L4 physical-router validation is NOT VERIFIED.
+- Exact SHA `840c1ca...`: SkipDBv2 #46942055794, NVRAM #46942055865, inventory #46942055674, handoff #46942055874, bounds #46942055942, signal/FD_SET #46942055801, NFQUEUE #46942055779, UDP #46942055672, and XY-C1 #46942055847 all PASS on that exact source.
+- Latest production source `1446e14...` has not received its own exact-source XY-C1 Build/TRX/artifact result. Later test/source-contract commits have not exposed exact-head Actions through the GitHub checks/runs API at the last poll.
+- `bf1205e...` and this slice are not locally compiled/tested; CI must decide. Physical-router L4 remains NOT VERIFIED.
 
 ## Next task
 
-1. Inspect exact-head SkipDBv2 source contract, Configure, all targets and CTest for this slice. Repair failures based on exact job logs.
-2. Run XY-C1 Build, TRX verification and artifact on current production source including `1446e14...`; do not assign L3 until all three pass for that production SHA or a later one.
-3. Continue the next concrete persistence invariant after I/O stream-pair tests pass. Preserve direct-reopen semantics, parent-stream reconciliation, durable commit markers and O(1) PID lookup.
+1. Inspect exact-head SkipDBv2 source-contract, Configure, all targets and CTest for the newest commit. Fix only failures evidenced by logs.
+2. Get XY-C1 Build/TRX/artifact on the latest production source (now including `1446e14...` and `bf1205e...` if no later code changes); keep L3 tied to the exact SHA.
+3. Continue reviewing remaining UDB/JFile persistence entry points, retaining direct-reopen behavior, parent-stream reconciliation, durable transaction markers and O(1) PID lookup.
 
 ## Commit protocol
 
-- Re-fetch main before tree creation and before expected-SHA ref update; create all blobs, one complete tree and one commit, update only main with `force:false` and exact `expected_sha`.
-- If main moves, rebuild on its new head. Never force-push, create branches/PRs, or touch the frozen backup.
+- Fetch main before tree creation and again before updating ref. Create all blobs, one complete tree and one commit with the observed parent; update only main with `force:false` and exact `expected_sha`.
+- If main moves, rebuild on the new head. Never force-push, create branches/PRs or touch the frozen backup.
 - PENDING is not PASS.
 
 ---

@@ -1,3 +1,11 @@
+## 2026-12-02 — Fail closed in remaining journal inspection and maintenance APIs
+
+- Extended the shared stream-pair validation to `JFile_lastCommitPosition()`, `JFile_verifyLog()`, `JFile_clipLogToLastCompletedTransaction()`, `JFile_clipLog()` and `JFile_truncate_()`. Before this, these helpers could inspect or mutate a surviving journal while its data FILE was absent, or silently return while a live FILE remained orphaned.
+- `JFile_clipLog()` validates before opening a standalone journal, preserving its startup case where both FILE pointers begin NULL. Added ten regression combinations (5 APIs × missing data/journal), checking EIO, both FILEs closed and committed data/journal state unchanged after reopen. Source checker pins each validator call and test integration.
+- Parent `bf1205ee73072bca064bd94eb17519cf84f9ddde`. No local compilation/test is available and exact-head Actions remain unverified; firmware L3 cannot be inferred from the older `840c1ca...` XY-C1 run.
+
+---
+
 ## 2026-12-02 — Validate JFile stream pairs before reads and writes
 
 - Found that `JFile_fwrite()` in journal mode checked only the journal FILE: if the data FILE had been closed after an I/O failure it could append a new journal record without a data stream. The inverse state also remained partial: write returned on a missing journal but left data FILE open; read could return data with its journal missing.

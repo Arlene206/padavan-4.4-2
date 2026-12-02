@@ -248,8 +248,11 @@ size_t JFile_logSize(JFile *self)
 long JFile_lastCommitPosition(JFile *self)
 {
 	JFileJournalScan scan;
-	if (NULL == self || NULL == self->log ||
-		JFileJournal_scan_(self, &scan) != 0)
+	if (NULL == self)
+		return -1;
+	if (!JFile_validateStreamPair_(self))
+		return -1;
+	if (NULL == self->log || JFileJournal_scan_(self, &scan) != 0)
 		return -1;
 	return scan.committedEnd;
 }
@@ -257,8 +260,11 @@ long JFile_lastCommitPosition(JFile *self)
 int JFile_verifyLog(JFile *self)
 {
 	JFileJournalScan scan;
-	if (NULL == self || NULL == self->log ||
-		JFileJournal_scan_(self, &scan) != 0)
+	if (NULL == self)
+		return 0;
+	if (!JFile_validateStreamPair_(self))
+		return 0;
+	if (NULL == self->log || JFileJournal_scan_(self, &scan) != 0)
 		return 0;
 	return scan.validEnd == scan.logEnd &&
 		scan.committedEnd == scan.logEnd;
@@ -268,7 +274,9 @@ void JFile_clipLogToLastCompletedTransaction(JFile *self)
 {
 	JFileJournalScan scan;
 
-	if (NULL == self || NULL == self->log)
+	if (NULL == self)
+		return;
+	if (!JFile_validateStreamPair_(self) || NULL == self->log)
 		return;
 	if (JFileJournal_scan_(self, &scan) != 0 ||
 		scan.committedEnd < 0 || scan.committedEnd > scan.logEnd)

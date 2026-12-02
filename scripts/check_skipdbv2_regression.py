@@ -4553,6 +4553,36 @@ if (
     journal_test.find("static int test_missing_journal_commit_methods_fail_closed(void)")
 ):
     raise SystemExit("JFile inverse-stream regression must be declared before its first call")
+
+journal_metadata_contracts = (
+    ("long JFile_lastCommitPosition(JFile *self)", "int JFile_verifyLog(JFile *self)"),
+    ("int JFile_verifyLog(JFile *self)", "void JFile_clipLogToLastCompletedTransaction(JFile *self)"),
+    ("void JFile_clipLogToLastCompletedTransaction(JFile *self)", None),
+)
+for start_marker, end_marker in journal_metadata_contracts:
+    start = jfile_journal_source.find(start_marker)
+    end = jfile_journal_source.find(chr(10) + "}", start)
+    body = jfile_journal_source[start:end] if start >= 0 and end > start else ""
+    if not body or "JFile_validateStreamPair_(self)" not in body:
+        raise SystemExit("JFile journal metadata and maintenance APIs must validate the coupled stream pair")
+jfile_sync_source = Path(
+    "trunk/user/skipdbv2/skipdbv2/jfile/JFileSync.c"
+).read_text()
+for start_marker in (
+    "int JFile_clipLog(JFile *self)",
+    "void JFile_truncate_(JFile *self, off_t size)",
+):
+    start = jfile_sync_source.find(start_marker)
+    end = jfile_sync_source.find(chr(10) + "}", start)
+    body = jfile_sync_source[start:end] if start >= 0 and end > start else ""
+    if not body or "JFile_validateStreamPair_(self)" not in body:
+        raise SystemExit("JFile clipping and truncation APIs must reject a one-sided live stream pair")
+if (
+    "test_journal_metadata_apis_reject_incomplete_pairs" not in journal_test or
+    "JFile journal metadata API %d accepted an incomplete stream pair" not in journal_test
+):
+    raise SystemExit("JFile journal metadata one-sided stream regression coverage is missing")
+
 write_if_needed_start = jfile_journal_source.find(
     "void JFile_writeLogToFileIfNeeded(JFile *self)"
 )
