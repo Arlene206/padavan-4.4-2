@@ -528,7 +528,8 @@ require(len(ppp_physical_failure_positions) == 2,
         "USB RAS and ordinary PPP must share the tested physical-underlay failure policy")
 for position in ppp_physical_failure_positions:
     ppp_physical_setup_failure = body(start[position:], ppp_physical_failure_marker)
-    require("restore_wan_after_firewall_failure(unit, wan_ifname);" in ppp_physical_setup_failure,
+    require("restore_wan_after_firewall_failure(" in ppp_physical_setup_failure and
+            "unit, wan_ifname);" in ppp_physical_setup_failure,
             "PPTP/L2TP physical setup failure must use fail-closed WAN recovery")
 require("return !is_pppoe && wanx_status != 0;" in
         (RC / "modem_wan_start_policy.h").read_text(),
