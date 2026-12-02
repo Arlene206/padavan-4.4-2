@@ -38,7 +38,7 @@ spindown_mount_status sda1 "$tmp/mounts" && status=0 || status=$?
 [ "$status" -eq 0 ]
 
 # A nested partition remains part of its parent disk's active mount inventory.
-printf '/dev/sda1p2 /mnt/nested ext4 rw 0 0\\n' > "$tmp/nested-mounts"
+printf '/dev/sda1p2 /mnt/nested ext4 rw 0 0\n' > "$tmp/nested-mounts"
 spindown_mount_status sda "$tmp/nested-mounts" && status=0 || status=$?
 [ "$status" -eq 0 ]
 spindown_mount_status sda1 "$tmp/nested-mounts" && status=0 || status=$?
