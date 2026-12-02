@@ -596,6 +596,83 @@ done:
 
 
 
+
+static int test_journal_write_rollback_failure_closes_pair_(int fail_flush)
+{
+	JFile *file = JFile_new();
+	const char committed[] = "durable-before-journal-write-failure";
+	const char rejected[] = "must-not-survive-failed-journal-rollback";
+	char path[128];
+	int path_len, passed = 0;
+	size_t result;
+
+	if (NULL == file)
+		return 0;
+	path_len = snprintf(path, sizeof(path), "jfile_write_rollback_%d_%ld",
+		fail_flush, (long)getpid());
+	if (path_len < 0 || (size_t)path_len >= sizeof(path))
+		goto done;
+	JFile_setPath_(file, path);
+	JFile_remove(file);
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_fwrite(file, (void *)committed, sizeof(committed), 1) != 1)
+		goto done;
+	JFile_commitToFile(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_logSize(file) != 0 || !file_contains(file, 0, committed))
+		goto done;
+
+	/* Fail the first journal record write, then fail its recovery step. */
+	jfile_failure_stream = file->log;
+	jfile_fail_fwrite_call = 1;
+	if (fail_flush) {
+		jfile_fail_fflush_once = 1;
+	} else {
+		jfile_fseek_failure_stream = file->log;
+		jfile_fail_fseek_once = 1;
+	}
+	errno = 0;
+	result = JFile_fwrite(file, (void *)rejected, sizeof(rejected), 1);
+	jfile_failure_stream = NULL;
+	jfile_fail_fwrite_call = 0;
+	jfile_fail_fflush_once = 0;
+	jfile_fseek_failure_stream = NULL;
+	jfile_fail_fseek_once = 0;
+	if (result != 0 || file->file != NULL || file->log != NULL ||
+		errno != EIO) {
+		fprintf(stderr, "failed journal rollback left the data/journal pair open\n");
+		goto done;
+	}
+
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_logSize(file) != 0 ||
+		file->maxPos != (long)sizeof(committed) ||
+		!file_contains(file, 0, committed) ||
+		file_contains(file, 0, rejected)) {
+		fprintf(stderr, "failed journal rollback damaged committed data or retained rejected bytes\n");
+		goto done;
+	}
+	passed = 1;
+
+done:
+	jfile_failure_stream = NULL;
+	jfile_fail_fwrite_call = 0;
+	jfile_fail_fflush_once = 0;
+	jfile_fseek_failure_stream = NULL;
+	jfile_fail_fseek_once = 0;
+	JFile_remove(file);
+	JFile_free(file);
+	return passed;
+}
+
+static int test_journal_write_rollback_failures_close_pair(void)
+{
+	return test_journal_write_rollback_failure_closes_pair_(1) &&
+		test_journal_write_rollback_failure_closes_pair_(0);
+}
+
 static int test_maintenance_persistence_failure_closes_pair_(int truncate_data)
 {
 	JFile *file = JFile_new();
@@ -1329,6 +1406,10 @@ int main(void)
 	}
 	if (!test_maintenance_persistence_failures_close_both_streams()) {
 		fprintf(stderr, "JFile maintenance failure left a partial stream pair open\n");
+		goto done;
+	}
+	if (!test_journal_write_rollback_failures_close_pair()) {
+		fprintf(stderr, "journal write rollback failure left a partial stream pair open\n");
 		goto done;
 	}
 	if (!test_missing_journal_commit_methods_fail_closed()) {

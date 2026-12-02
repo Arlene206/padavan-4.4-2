@@ -8573,6 +8573,38 @@ jfile_fread_body = (
     if jfile_fread_start >= 0 and jfile_fread_end > jfile_fread_start
     else ""
 )
+
+journal_write_rollback_start = jfile_fwrite_body.find(
+    "if (fwrite(&old_pos, sizeof(old_pos), 1, log) != 1 ||"
+)
+journal_write_rollback_flush = jfile_fwrite_body.find(
+    "if (fflush(log) != 0)", journal_write_rollback_start
+)
+journal_write_rollback_truncate = jfile_fwrite_body.find(
+    "if (ftruncate(fileno(log), (off_t)log_start) != 0)",
+    journal_write_rollback_flush
+)
+journal_write_rollback_seek = jfile_fwrite_body.find(
+    "if (fseek(log, log_start, SEEK_SET) != 0)",
+    journal_write_rollback_truncate
+)
+journal_write_rollback_close = jfile_fwrite_body.find(
+    "JFile_closeAfterPersistenceFailure_(self,", journal_write_rollback_seek
+)
+if (
+    min(journal_write_rollback_start, journal_write_rollback_flush,
+        journal_write_rollback_truncate, journal_write_rollback_seek,
+        journal_write_rollback_close) < 0 or
+    not (journal_write_rollback_start < journal_write_rollback_flush <
+         journal_write_rollback_truncate < journal_write_rollback_seek <
+         journal_write_rollback_close) or
+    "int rollback_errno = 0;" not in jfile_fwrite_body or
+    "test_journal_write_rollback_failures_close_pair" not in journal_test or
+    "failed journal rollback left the data/journal pair open" not in journal_test or
+    "failed journal rollback damaged committed data or retained rejected bytes" not in journal_test
+):
+    raise SystemExit("JFile_fwrite must close both streams when journal rollback cannot be completed")
+
 seek_failure = jfile_fread_body.find(
     "if (fseek(self->file, self->pos, SEEK_SET) != 0) {"
 )

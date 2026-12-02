@@ -399,36 +399,33 @@ size_t JFile_fwrite(JFile *self, void *buf, size_t size, size_t nobjs)
 			return 0;
 		}
 		if (fwrite(&old_pos, sizeof(old_pos), 1, log) != 1 ||
-			fwrite(&total, sizeof(total), 1, log) != 1 ||
-			fwrite(buf, size, nobjs, log) != nobjs ||
+			fwrite(&total, sizeof(total), 1, log) != nobjs ||
 			fputc(JFILE_END_TRANSACTION_ITEM, log) == EOF) {
 			int write_errno = errno;
+			int rollback_errno = 0;
 
 			/*
 			 * Do not truncate while failed stdio output may still be buffered.
-			 * If flush fails, the stream is unsafe to reuse: close it and let
-			 * startup discard the incomplete journal tail.
+			 * If flushing or rollback fails, the journal state is ambiguous:
+			 * close the complete persistence pair and let startup recover it.
 			 */
 			if (fflush(log) != 0) {
-				int flush_errno = errno;
-				(void)fclose(log);
-				self->log = NULL;
-				errno = flush_errno ? flush_errno :
-					(write_errno ? write_errno : EIO);
-				return 0;
-			}
-			clearerr(log);
-			if (ftruncate(fileno(log), (off_t)log_start) == 0) {
-				clearerr(log);
-				if (fseek(log, log_start, SEEK_SET) != 0) {
-					fclose(log);
-					self->log = NULL;
-				}
+				rollback_errno = errno ? errno : EIO;
 			} else {
-				fclose(log);
-				self->log = NULL;
+				clearerr(log);
+				if (ftruncate(fileno(log), (off_t)log_start) != 0) {
+					rollback_errno = errno ? errno : EIO;
+				} else {
+					clearerr(log);
+					if (fseek(log, log_start, SEEK_SET) != 0)
+						rollback_errno = errno ? errno : EIO;
+				}
 			}
-			errno = write_errno ? write_errno : EIO;
+			if (rollback_errno != 0)
+				JFile_closeAfterPersistenceFailure_(self,
+					write_errno ? write_errno : rollback_errno);
+			else
+				errno = write_errno ? write_errno : EIO;
 			return 0;
 		}
 		nobjsWritten = nobjs;

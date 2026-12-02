@@ -1,31 +1,32 @@
-# Current handoff — 2026-12-02 (JFile maintenance failure closes both streams)
+# Current handoff — 2026-12-02 (JFile journal-write rollback failure)
 
 ## Repository state
 
-- Parent main SHA for this slice: `acb9185d6081bc347960eb914bfa2c1bf6c785c2`.
+- Parent main SHA for this slice: `3c05c85192eb67e38f55b45da92a5b8f1f510940`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; read-only).
 - Main-only. No local checkout/toolchain; no local compile/test is claimed.
 
-## JFile persistence invariants addressed
+## Persistence fixes in this session
 
-- `840c1ca...`: fail closed from commit APIs on one-sided streams; exact SkipDBv2/dependent checks plus XY-C1 Build/TRX/artifact passed on that SHA only.
-- `1446e14...`: stream-pair checks for dirty-state, journal-size and replay-if-needed.
-- `bf1205e...`: read/write entry points now reject incomplete journal/data pairs; four regression variants.
-- `acb9185...`: last-commit metadata, log verification, journal clipping and data truncation now reject one-sided live pairs; ten regression variants.
-- New defect: when `JFile_clipLog()` failed to flush/truncate its journal, it closed only the journal FILE while leaving the data FILE open. Similarly, `JFile_truncate_()` closed only the data FILE after flush/truncate/sync failure. These public maintenance APIs could return with a broken half-open persistence unit. The ordinary callers may detect this later, but the low-level API itself must fail closed.
-- Exported the shared persistence-pair close helper in the internal header and changed both maintenance error paths to close both streams while preserving the primary errno. Added injected-fflush regressions for journal clipping and data truncation, verifying both streams close with EIO and the last committed payload survives a clean reopen.
+- `840c1ca...`: commit APIs fail closed on one-sided streams; exact SkipDBv2/dependent checks and XY-C1 Build/TRX/artifact passed on that SHA only.
+- `1446e14...`: dirty-state, journal-size and replay helpers validate the stream pair.
+- `bf1205e...`: read/write entry points reject incomplete data/journal pairs.
+- `acb9185...`: journal metadata/clip/truncate helpers reject one-sided stream pairs.
+- `3c05c85...`: clipping and data truncation now close both streams when their own flush/truncate/sync fails; injected flush regressions cover both APIs.
+- New defect: when a journaled `JFile_fwrite()` failed mid-record and its recovery flush, log truncate, or reposition also failed, its old error paths closed only `self->log`. The data FILE remained open, so the public write returned with an orphaned half-pair.
+- Changed all three rollback failure points to converge on `JFile_closeAfterPersistenceFailure_()`, preserving the original write error (or rollback error if no earlier errno existed). Added wrapped failure cases for both flush and rollback-seek failures; both require full pair closure with EIO and a reopen that retains the previous committed payload while discarding the rejected write.
 
 ## CI and validation boundary
 
-- Exact SHA `840c1ca...`: SkipDBv2 #46942055794, NVRAM #46942055865, inventory #46942055674, handoff #46942055874, bounds #46942055942, signal #46942055801, NFQUEUE #46942055779, UDP #46942055672, and XY-C1 #46942055847 passed on that SHA; firmware Build/TRX/artifact validated only there.
-- Latest production changes after `840c1ca...` (`1446e14...`, `bf1205e...`, `acb9185...`, and this slice) do not have exact-SHA Actions visible through the GitHub checks/runs API. Do not inherit the older firmware result.
-- No local compile/test is available. L3 for current production HEAD is pending exact Build + TRX + artifact. Physical-router L4 is NOT VERIFIED.
+- Exact SHA `840c1ca...`: SkipDBv2 #46942055794 and dependent NVRAM/inventory/handoff/bounds/signal/NFQUEUE/UDP checks passed; XY-C1 #46942055847 Build, TRX verification and artifact upload all passed on that SHA.
+- Production-source descendants `1446e14...`, `bf1205e...`, `acb9185...`, `3c05c85...` and this slice have no exact-SHA Actions visible through the GitHub checks/runs API. Do not inherit the older firmware result.
+- No local compiler/test is available. Current L3 needs exact latest-SHA Build + TRX + artifact. Physical-router L4 is NOT VERIFIED.
 
 ## Next task
 
-1. Inspect the exact-head SkipDBv2 source contract, Configure, all-target build and CTest after this slice. Actions have not appeared for the latest bot-pushed commits; do not claim results without exact SHA checks.
-2. Review other persistence failure paths for any function that closes just one stream after a data/journal failure. Preserve the special log-only startup flow in `JFile_truncateLogTo_()`.
-3. Run XY-C1 Build/TRX/artifact against the latest production SHA and keep L3 pinned to that exact commit.
+1. Inspect remaining JFile/UDB rollback failure paths, especially `UDBRecord_rollbackSave()` and `UDB_rollbackJournalAppend()`, for one-sided stream closure after rollback failure. Determine whether callers always close the owning UDB before returning; add regression coverage for the public boundary if not.
+2. Check exact-head SkipDBv2 source contract, Configure, all-target build and CTest if Actions become available. Do not report a test result for a SHA without its own run.
+3. Run XY-C1 Build/TRX/artifact against the latest production source and keep L3 pinned to that exact SHA.
 
 ## Commit protocol
 
@@ -34,7 +35,6 @@
 - PENDING is not PASS.
 
 ---
-
 # Previous engineering checkpoints and closed-slice history (historical; superseded by the active checkpoint above)
 
 

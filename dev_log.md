@@ -1,3 +1,10 @@
+## 2026-12-02 — Fail closed when journaled JFile write rollback fails
+
+- `JFile_fwrite()` previously closed only the journal FILE when a failed record write could not be flushed or rolled back by truncate/reposition, leaving the data FILE open despite an ambiguous journaled transaction.
+- All three rollback failure points now call the shared pair-close helper, retaining the original write error or the rollback error when no earlier errno was set. Added linker-wrapped regressions for flush and rollback-seek failures; they require both streams closed with EIO and the old committed payload intact after reopen, with rejected bytes absent.
+- Parent `3c05c85192eb67e38f55b45da92a5b8f1f510940`. No local compile/test available and no exact-head Actions visible for recent commits; firmware L3 remains tied only to `840c1ca...`.
+
+---
 ## 2026-12-02 — Close the full persistence pair on maintenance I/O failure
 
 - `JFile_clipLog()` previously closed only the log FILE when flush/truncate failed, and `JFile_truncate_()` closed only the data FILE after a failed flush/truncate/hard-sync. Both could return with one half of a journaled persistence unit still open.
