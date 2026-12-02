@@ -389,8 +389,13 @@ size_t JFile_fwrite(JFile *self, void *buf, size_t size, size_t nobjs)
 		if (NULL == log)
 			return 0;
 		log_start = ftell(log);
-		if (log_start < 0)
+		if (log_start < 0) {
+			int saved_errno = errno ? errno : EIO;
+			/* Without the journal offset, no subsequent append can be rolled back safely. */
+			JFile_close(self);
+			errno = saved_errno;
 			return 0;
+		}
 		if (fwrite(&old_pos, sizeof(old_pos), 1, log) != 1 ||
 			fwrite(&total, sizeof(total), 1, log) != 1 ||
 			fwrite(buf, size, nobjs, log) != nobjs ||

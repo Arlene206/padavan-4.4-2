@@ -516,6 +516,25 @@ static int test_file_position_failure_closes_streams(void)
 		goto done;
 	JFile_setPath_(file, path);
 	JFile_remove(file);
+
+	/* A failed tell before the first journal append must also fail closed. */
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log)
+		goto done;
+	jfile_ftell_failure_stream = file->log;
+	jfile_fail_ftell_once = 1;
+	errno = 0;
+	if (JFile_fwrite(file, (void *)initial, sizeof(initial), 1) != 0 ||
+		file->file != NULL || file->log != NULL || errno != EIO) {
+		fprintf(stderr, "journal ftell failure left streams open or lost its error\n");
+		goto done;
+	}
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log || file->maxPos != 0) {
+		fprintf(stderr, "journal ftell failure left an unexpected committed write\n");
+		goto done;
+	}
+	JFile_close(file);
 	JFile_setJournalingOn_(file, 0);
 	JFile_open(file);
 	if (NULL == file->file || NULL == file->log ||
