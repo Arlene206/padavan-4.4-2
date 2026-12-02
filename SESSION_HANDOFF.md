@@ -1,40 +1,39 @@
-# Current handoff — 2026-12-03 05:40 CST (WAN route checker green; host-only XY-C1)
+# Current handoff — 2026-12-03 05:48 CST (require mdev coldplug configuration)
 
 ## Current repository state
 
-- Repository `Arlene206/padavan-4.4-2`; active `main`; docs checkpoint parent: `cbc029dea7a255e81e41d6c0ce7403758390436e`.
+- Repository `Arlene206/padavan-4.4-2`; active `main`; previous main baseline `5f3417ea7c7a0872751a796dbae6d5aec1273ce1`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- No local checkout/compiler/build tree. Main-only.
-- Commit `0893f32c8b026d651916f62f896860c78fff49ce` fixed WAN fail-open by passing aggregate `switch_config_status` (VLAN/base/storm/link) plus PHY status to the readiness publisher.
-- Commit `e912ba667cec5897e4cded4acd0fc828d86a0109` synchronized Process/Wireless/Firewall checkers; commit `cbc029dea7a255e81e41d6c0ce7403758390436e` synchronized the final WAN-route embedded checker and passed its exact-SHA workflow.
+- WAN route checker repair is exact-head verified: WAN route run #46976415097 PASS, including step 60. AI handoff #46976415099, MiniUPnP NFQUEUE/UDP/select #46976415202/#46976415098/#46976415090, 802.1x #46976415108 and workflow-size guard #46976415062 also PASS on `cbc029dea7a255e81e41d6c0ce7403758390436e`.
+- XY-C1 #46976415321 completed its host policy/source suite, but Build XY-C1, TRX verification and artifact upload were SKIPPED because no firmware production input changed in that checker/docs-only commit. It is not an L3 firmware validation. Physical-router L4 remains NOT VERIFIED.
+- Docs checkpoint `5f3417ea7c7a0872751a796dbae6d5aec1273ce1` recorded the above validation. Its AI handoff run #46976961786 failed at the heading contract because the section was titled `## Active next task` instead of the required `## Active task`; this checkpoint restores the required heading.
+- No local checkout/compiler/build tree. Main-only; no force pushes or PR branches.
 
-## Current verification
+## Active task
 
-- Exact SHA `cbc029dea7a255e81e41d6c0ce7403758390436e`: WAN route #46976415097 SUCCESS (including step 60); AI handoff #46976415099 SUCCESS; workflow-size guard #46976415062 SUCCESS; 802.1x #46976415108 SUCCESS; MiniUPnP select #46976415090, UDP #46976415098 and NFQUEUE #46976415202 all SUCCESS.
-- XY-C1 #46976415321 completed SUCCESS as host-only validation. The detector found no firmware production input changes, so Build XY-C1, TRX verification and artifact upload were SKIPPED. This is not firmware L3.
-- Parent `e912ba6`: Process lifecycle #46975813491, Firewall #46975813689 and Wireless #46975813471 SUCCESS. cbc changed only workflow/docs, so no C source changed since those checks; they remain explicitly parent-SHA results.
-- No local compile/test was run. No physical-router L4 claim.
+- `dev_init.sh` previously ignored failure from `ln -sf /etc_ro/mdev.conf /etc/mdev.conf` immediately before `mdev -s`. A failed link could therefore let the initial coldplug scan proceed without the intended mdev policy while the script still reached `exit 0`.
+- This slice introduces `required_symlink()`, makes the mdev configuration link a fatal pre-coldplug prerequisite, adds shell fault-injection coverage for the `ln` failure, and extends `check_dev_init_boot.py` to enforce the helper and link-before-scan ordering. The Process lifecycle workflow already watches all three paths.
+- Source parent: `5f3417ea7c7a0872751a796dbae6d5aec1273ce1`. No local shell/host test execution is available in this session; do not claim validation until this commit's exact-main Actions complete.
 
-## Active next task
+## Verification boundary
 
-- Continue P1 network/wireless and service lifecycle review without reopening closed switch-readiness or UDB slices.
-- Remaining net_wan legacy getters deserve call-path-based review only: get_wan_unit/get_man_ifname use safe cached string getters but fall back to unit 0; front_led_wan affects only LED presentation; DHCP callback gateway nvram_safe_get is used only for logging after the checked lease snapshot. Do not change these absent a proven unsafe caller.
-- net_lan.c::has_lan_gw4() still uses nvram_safe_get("lan_gateway_t"), but no in-repo caller was found. Confirm any caller before treating this as an operational defect.
+- Previous WAN route host/source contract results apply to `cbc029dea7a255e81e41d6c0ce7403758390436e`, not this source-changing commit.
+- The new source/test/checker slice is NOT YET VERIFIED until exact-main Process lifecycle and AI handoff Actions pass. XY-C1 must report Build XY-C1, TRX verification and artifact upload all SUCCESS on this same SHA before firmware L3 can be claimed.
+- No local compiler or firmware build tree is available in this session. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and current Actions. Main should point at THIS docs checkpoint commit (the parent above plus this atomic docs update).
-2. Continue source-backed P1 audit around service start/restart error propagation and privileged network state. Prove concrete caller behavior before changing code; add regression and exact-SHA Actions for confirmed defects.
-3. Keep XY-C1 L3 distinct: only a same-SHA Build XY-C1 + TRX verification + artifact upload PASS establishes L3. Current #46976415321 is host-only.
+1. Fetch live main and exact-SHA push Actions for THIS COMMIT. Require Process lifecycle's `dev_init_boot_policy.sh` and `check_dev_init_boot.py` steps to pass; inspect failure logs rather than weakening the contract.
+2. Check AI handoff validation and XY-C1 on the same SHA. Claim firmware L3 only if Build XY-C1, TRX verification and artifact upload all complete successfully on this source SHA.
+3. Continue the PID 1 boot-prerequisite/status audit from `init_main_loop()` and `dev_init.sh`, pursuing a distinct reproducible defect rather than repeating the just-fixed link path.
 
 ## Mandatory handoff checkpoint
 
-Before ending, record exact first action, commit SHA, regression evidence and Actions state. Continue safe work while independent workflows are pending.
+The checkpoint is mandatory; a document edit is conditional. Before ending, verify that live refs, exact-head Actions, validation limits and this first action remain accurate. Continue independent safe work; do not ask the user to choose a task.
 
-# Cross-session execution mandate
+## Cross-session execution mandate
 
 One atomic Git tree/commit per logical source/test/checker slice. Re-fetch main before tree creation and immediately before ref update; update only `main` with `force:false` and exact `expected_sha`. Never force-push, create feature branches/PRs, or modify the frozen backup.
-
 
 ---
 # Previous engineering checkpoints and closed-slice history (historical; superseded by the active checkpoint above)

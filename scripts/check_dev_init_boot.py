@@ -109,6 +109,11 @@ assert storage_fill_call < start_script_call, (
     "unsafe or incomplete persistent storage must block custom startup-script execution")
 assert "mtd_storage.sh load" in normalized, (
     "best-effort MTD load must remain available for blank first-boot partitions")
+symlink_policy = shell_function("required_symlink")
+assert 'if ! ln -sf "$1" "$2"; then' in symlink_policy
+assert 'required symlink creation failed:' in symlink_policy
+assert "return 1" in symlink_policy
+
 lock_policy = shell_function("required_lock_file")
 assert "( set -C; : > \"$lock_path\" )" in lock_policy
 assert "umask 077" in lock_policy and "[ -L \"$lock_path\" ]" in lock_policy
@@ -122,6 +127,11 @@ assert module_lock_provision < aliyundrive_lock_provision < normalized.index("md
 assert aliyundrive_lock_provision < optware_lock_provision < normalized.index("mdev -s || exit 1")
 assert normalized.index("required_dir 1777 /tmp || exit 1") < lock_provision < normalized.index("mdev -s || exit 1")
 assert "chmod 700 /tmp/rc_notification /tmp/rc_action_incomplete" not in script
+mdev_config_link = normalized.index(
+    "required_symlink /etc_ro/mdev.conf /etc/mdev.conf || exit 1")
+mdev_scan = normalized.index("mdev -s || exit 1")
+assert mdev_config_link < mdev_scan, (
+    "the required mdev configuration link must be established before coldplug")
 assert "mdev -s || exit 1" in normalized
 assert script.rstrip().endswith("exit 0")
 assert script.index("/etc/storage/start_script.sh") < script.rindex("exit 0")

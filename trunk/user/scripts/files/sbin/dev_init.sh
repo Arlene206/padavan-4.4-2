@@ -23,6 +23,15 @@ required_dir()
 	return 0
 }
 
+required_symlink()
+{
+	if ! ln -sf "$1" "$2"; then
+		echo "dev_init: required symlink creation failed: $1 -> $2" >&2
+		return 1
+	fi
+	return 0
+}
+
 required_lock_file()
 {
 	lock_path=$1
@@ -93,7 +102,7 @@ required_mount -t devpts devpts /dev/pts || exit 1
 
 mount -t debugfs debugfs /sys/kernel/debug
 
-ln -sf /etc_ro/mdev.conf /etc/mdev.conf
+required_symlink /etc_ro/mdev.conf /etc/mdev.conf || exit 1
 mdev -s || exit 1
 
 # create dirs

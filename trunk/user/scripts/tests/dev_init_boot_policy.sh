@@ -2,7 +2,7 @@
 set -eu
 
 repo_root=$(CDPATH= cd -- "$(dirname "$0")/../../../.." && pwd)
-policy=$(sed -n '/^required_mount()/,/^}/p; /^required_dir()/,/^}/p; /^required_lock_file()/,/^}/p; /^required_storage_fill()/,/^}/p' \
+policy=$(sed -n '/^required_mount()/,/^}/p; /^required_dir()/,/^}/p; /^required_symlink()/,/^}/p; /^required_lock_file()/,/^}/p; /^required_storage_fill()/,/^}/p' \
 	"$repo_root/trunk/user/scripts/files/sbin/dev_init.sh")
 [ -n "$policy" ] || {
 	echo "could not extract dev_init required setup helpers" >&2
@@ -124,4 +124,25 @@ fi
 PATH=$saved_path
 export PATH
 
-echo "dev_init required mount/directory, storage-fill gate and private lock provisioning policy: PASS"
+# The initial mdev coldplug scan depends on this exact configuration link.
+ln_calls=0
+ln_status=0
+ln()
+{
+	ln_calls=$((ln_calls + 1))
+	[ "$#" -eq 3 ] || return 90
+	[ "$1" = "-sf" ] || return 91
+	[ "$2" = "/etc_ro/mdev.conf" ] || return 92
+	[ "$3" = "/etc/mdev.conf" ] || return 93
+	return "$ln_status"
+}
+required_symlink /etc_ro/mdev.conf /etc/mdev.conf
+[ "$ln_calls" -eq 1 ] || exit 14
+ln_status=1
+if required_symlink /etc_ro/mdev.conf /etc/mdev.conf; then
+	echo "required_symlink accepted a failed mdev config link" >&2
+	exit 15
+fi
+[ "$ln_calls" -eq 2 ] || exit 16
+
+echo "dev_init required mount/directory, mdev coldplug link, storage-fill gate and private lock provisioning policy: PASS"
