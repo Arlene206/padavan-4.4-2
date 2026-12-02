@@ -351,6 +351,7 @@ static int test_truncated_payload_read_closes_database(void)
     char path[128];
     int path_len, fd = -1, result = 0;
     off_t truncated_size;
+    long committed_max_pos;
     const char payload[] = "payload-must-not-be-mistaken-for-an-empty-record";
     char disk_payload[sizeof(payload)];
 
@@ -372,6 +373,7 @@ static int test_truncated_payload_read_closes_database(void)
         goto done;
     record_pos = UDBRecord_pos(db->records->record);
     UDB_commitTransaction(db);
+    committed_max_pos = db->records->file->maxPos;
     if (!UDB_isOpen(db) ||
         record_pos > (PID_TYPE)LONG_MAX -
             sizeof(UDBRecordHeader) - sizeof(payload))
@@ -399,6 +401,17 @@ static int test_truncated_payload_read_closes_database(void)
         goto done;
     close(fd);
     fd = -1;
+
+    /*
+     * Reopen the streams after the external truncation so stdio cannot satisfy
+     * the read from bytes buffered before ftruncate. Restore JFile's original
+     * committed extent to model external truncation behind its cached metadata.
+     */
+    JFile_close(db->records->file);
+    JFile_open(db->records->file);
+    if (db->records->file->file == NULL || db->records->file->log == NULL)
+        goto done;
+    db->records->file->maxPos = committed_max_pos;
 
     record = UDBRecords_recordAtPos_(db->records, record_pos);
     if (NULL == record)
