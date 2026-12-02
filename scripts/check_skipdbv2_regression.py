@@ -3812,7 +3812,7 @@ if (
 payload_read_start = record_read_source.find(
     "Datum UDBRecord_readDatumAtKnownPosition_(UDBRecord *self)"
 )
-payload_read_end = record_read_source.find("\\n}", payload_read_start)
+payload_read_end = record_read_source.find(chr(10) + "}", payload_read_start)
 payload_read_body = (
     record_read_source[payload_read_start:payload_read_end]
     if payload_read_start >= 0 and payload_read_end > payload_read_start else ""
