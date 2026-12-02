@@ -771,10 +771,11 @@ resume:
 				if (e >= mtdsize) {
 					if (!mtd_rollover_is_partition_exhausted(
 							(size_t)mtdsize, (size_t)e, next != NULL)) {
-						errno = ENOSPC;
+						int saved_errno = ENOSPC;
+
 						fprintf(stderr, "No next MTD partition after %s\n", mtd);
 						return mtd_write_cleanup_failure(close, free, fd,
-									  str, errno);
+									  str, saved_errno);
 					}
 					if (mtd_rollover_partition_progress_valid(
 							(size_t)mtdsize, (size_t)erasesize,

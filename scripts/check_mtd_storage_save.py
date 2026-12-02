@@ -185,7 +185,9 @@ for token in (
 assert '#include "mtd_rollover_policy.h"' in mtd_writer
 assert "mtd_rollover_finish_partition(write, close, fd," in writer
 assert writer.index("mtd_rollover_finish_partition(write, close, fd,") < writer.index("mtd = next;")
-assert "mtd_write_cleanup_failure(close, free, -1, str, saved_errno)" in writer[writer.index("mtd_rollover_finish_partition(write, close, fd,"):writer.index("mtd = next;")]
+rollover_close_failure = writer[writer.index("mtd_rollover_finish_partition(write, close, fd,"):writer.index("mtd = next;")]
+assert "mtd_write_cleanup_failure(close, free, -1," in rollover_close_failure
+assert "str, saved_errno)" in rollover_close_failure
 assert "while (written_total < length)" in mtd_rollover_header
 assert "errno == EINTR" in mtd_rollover_header
 assert "written_total += (size_t)written" in mtd_rollover_header

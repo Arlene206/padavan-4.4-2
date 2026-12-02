@@ -2,26 +2,25 @@
 
 ## Current repository state
 
-- Main SHA at the start of this NAND rollover-accounting slice: b2207921e9c59ac07f8ce9a319a4f7cd63f16048. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
-- MTD #46813411652 PASS and AI handoff #46813411669 PASS on exact SHA `b2207921e9c59ac07f8ce9a319a4f7cd63f16048`; the earlier #46813136669 failure on `37114a42` was corrected by replacing the two stale buffer checker assertions. All C tests, including the buffer-capacity regression, passed on 37114a42.
-- On `37114a42`, process inventory #46813136679, process lifecycle #46813136655, 802.1x #46813136579, workflow-size #46813136576, and MiniUPnP select/NFQUEUE/UDP #46813136603/#46813136636/#46813136651 PASS. NVRAM #46813136821 PASS.
-- XY-C1 #46813136595 on `37114a42` was still in `Build XY-C1` at last poll; firmware Build/TRX/artifact success is not confirmed. This slice changes MTD production source and geometry/rollover policy headers, so exact-head target validation is required.
+- Main SHA at the start of this checker repair: 898f3a50ab5d9d6caa1e711cb5c40a9ad9b7fa5b. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
+- Exact SHA MTD run #46814495387 failed only in the final Python checker at line 188: the assertion compared a multi-line `mtd_write_cleanup_failure(close, free, -1, str, saved_errno)` call as one literal string. All MTD shell and C regressions passed, including the new geometry validation test; the final checker stopped before reporting completion.
+- This repair normalizes the whitespace-sensitive checker contract into two stable fragments. It also preserves ENOSPC in a local variable before printing the final-partition error, avoiding a possible stderr-side errno overwrite.
+- Exact SHA AI handoff #46814495390 PASS; process inventory #46814495427 PASS; MiniUPnP select #46814495456, UDP #46814495481 and NFQUEUE #46814495534 PASS. NVRAM #46814495688 and 802.1x #46814495500 were still running at last poll.
+- XY-C1 #46814495421 was in `Build XY-C1`; no Build/TRX/artifact result yet.
 - No physical-router validation has been performed; hardware L4 is NOT VERIFIED.
 
-## Active task — Make MTD partition rollover safe on NAND and incompatible erase geometry
+## Active task — Fix rollover checker formatting and preserve final ENOSPC
 
-- The prior rollover path queried `MEMGETBADBLOCK` at `e == mtdsize`, an out-of-range offset that can fail before advancing to the next listed partition.
-- On NAND with skipped bad blocks, `e - w` equals skipped physical space once the partition is consumed. The old code tried to write that many bytes beyond the partition, advanced a buffer offset beyond valid data, and retained the previous partition's `skip_bad_blocks` count.
-- Rollover now checks the physical end before any bad-block ioctl, verifies that good-block bytes written plus bad-block bytes skipped exactly consume the partition, closes without a fabricated tail write, and resets `w`, `e`, and `skip_bad_blocks` for the next partition.
-- The writer's block stream assumes one erase-block size across all partitions. Preflight rejects mixed erase sizes before any erase/write, and rejects partition sizes not divisible by erase size. This is deliberately fail-closed rather than carrying incompatible block sizes.
-- Regression tests cover complete progress with zero/one/multiple bad blocks, premature/oversized/unaligned progress, matching/mismatched erase geometry, and partition-size alignment.
+- The production close failure branch is correct, but the checker incorrectly assumed all five function arguments fit on one physical line. The actual call wraps after `-1,`; update the checker to assert call prefix and trailing arguments independently.
+- The final-partition branch now stores `ENOSPC` before `fprintf()`, then passes the saved error to cleanup.
+- The preceding exact SHA MTD workflow ran all its shell and C regressions successfully. Only the final Python source contract failed.
 
 ## Exact validation and next action
 
-- Parent exact-SHA MTD #46813411652 PASS and AI handoff #46813411669 PASS on `b2207921e9c59ac07f8ce9a319a4f7cd63f16048`. Parent XY-C1 #46813136595 on `37114a42` remained at Build XY-C1; NVRAM #46813136821 PASS.
-- Updated geometry and rollover regression needs local GNU89/ASan/UBSan validation, then exact-head MTD Actions.
-- Next GPT first action: inspect exact-SHA MTD, XY-C1 and AI handoff workflows. Firmware L3 requires Build, TRX verification and artifact upload all passing on this SHA. No physical hardware L4 claim.
-- Continue independent MTD command-dispatch/fixup-callback audit afterwards.
+- Parent SHA #46814495387: shell tests PASS; buffer-capacity, close-result, geometry and JFFS2 C regressions PASS; source checker FAIL at the whitespace-sensitive rollover-close assertion.
+- Parent exact-SHA handoff #46814495390 PASS. MiniUPnP select/UDP/NFQUEUE and process inventory PASS. NVRAM and 802.1x were pending; XY-C1 #46814495421 was running Build XY-C1.
+- Next GPT first action: inspect exact-head MTD, XY-C1, NVRAM, 802.1x and handoff runs for this commit. Firmware L3 only if Build, TRX verification and artifact upload all succeed on this exact source SHA. No hardware L4 claim.
+- Then continue independent MTD write-path audits.
 
 ## Cross-session execution mandate
 

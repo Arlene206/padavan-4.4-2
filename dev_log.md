@@ -1,3 +1,14 @@
+## 2026-12-02 UTC — Fix MTD rollover checker whitespace and preserve final ENOSPC
+
+- Parent main SHA: 898f3a50ab5d9d6caa1e711cb5c40a9ad9b7fa5b.
+- Exact-SHA MTD run #46814495387 ran all shell checks and C regressions successfully, including buffer capacity, close error, geometry and JFFS2 tests; the final Python checker failed at line 188 because its one-line literal did not match the production call's wrapped arguments.
+- Replaced the whitespace-sensitive assertion with separate call-prefix and trailing-argument assertions. Also saved ENOSPC before `fprintf()` in the no-next-partition path, so logging cannot accidentally replace the error returned to the caller.
+- Exact-SHA AI handoff #46814495390 PASS; process inventory #46814495427 PASS; MiniUPnP select/UDP/NFQUEUE #46814495456/#46814495481/#46814495534 PASS. NVRAM #46814495688 and 802.1x #46814495500 were pending; XY-C1 #46814495421 was at Build XY-C1. No firmware L3/L4 claim.
+- Exact Actions on this corrected head are authoritative.
+- Resulting commit: THIS COMMIT.
+
+---
+
 ## 2026-12-02 UTC — Correct NAND bad-block accounting and reject incompatible MTD erase geometry
 
 - Parent main SHA: b2207921e9c59ac07f8ce9a319a4f7cd63f16048.
