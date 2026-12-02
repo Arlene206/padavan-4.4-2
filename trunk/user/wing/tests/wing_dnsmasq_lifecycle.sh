@@ -5,7 +5,8 @@ ROOT=$(CDPATH= cd "$SCRIPT_DIR/../../../../" && pwd)
 SOURCE="$ROOT/trunk/user/wing/wing"
 TEST_DIR=$(mktemp -d "${TMPDIR:-/tmp}/wing-dnsmasq-lifecycle.XXXXXX")
 trap 'rm -rf "$TEST_DIR"' 0 1 2 15
-sed -n '/^wing_restart_dnsmasq_config()$/,/^}/p' "$SOURCE" > "$TEST_DIR/restart-function.sh"
+sed -n -e '/^wing_restart_dnsmasq_config()$/,/^}/p' \
+	-e '/^wing_remove_dnsmasq_gfwlist_line()$/,/^}/p' "$SOURCE" > "$TEST_DIR/restart-function.sh"
 [ -s "$TEST_DIR/restart-function.sh" ] || {
 	echo "could not extract Wing DNSMasq restart wrapper" >&2
 	exit 1
@@ -38,3 +39,21 @@ if wing_restart_dnsmasq_config; then status=0; else status=$?; fi
 	exit 1
 }
 printf '%s\n' "Wing managed DNSMasq restart status propagation: PASS"
+
+# Exact-path escaping must not remove a similar but distinct DNSMasq option.
+_DNSMASQ_CONF="$TEST_DIR/dnsmasq.conf"
+_GFWLIST_CONF="/etc/storage/dnsmasq/gfwlist.txt"
+export _DNSMASQ_CONF _GFWLIST_CONF
+printf '%s\n' \
+	'server=1.1.1.1' \
+	'gfwlist=/etc/storage/dnsmasq/gfwlist.txt' \
+	'gfwlist=/etc/storage/dnsmasq/gfwlistXtxt' > "$_DNSMASQ_CONF"
+wing_remove_dnsmasq_gfwlist_line
+if grep -Fqx 'gfwlist=/etc/storage/dnsmasq/gfwlist.txt' "$_DNSMASQ_CONF"; then
+	echo "Wing exact-line cleanup left the GFW list setting behind" >&2
+	exit 1
+fi
+if ! grep -Fqx 'gfwlist=/etc/storage/dnsmasq/gfwlistXtxt' "$_DNSMASQ_CONF"; then
+	echo "Wing GFW list cleanup removed a similar but distinct setting" >&2
+	exit 1
+fi

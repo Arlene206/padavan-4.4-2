@@ -60,6 +60,20 @@ restart_dhcpd = function_body(services, "restart_dhcpd(void)")
 assert "dnsmasq_lifecycle_lock_acquire()" in restart_dhcpd
 assert "status = restart_dhcpd_locked();" in restart_dhcpd
 
+
+remove_helper = function_body(wing, "wing_remove_dnsmasq_gfwlist_line()")
+assert "_WING_GFWLIST_SED_LINE=" in remove_helper
+assert "sed -i" in remove_helper and '"$_DNSMASQ_CONF"' in remove_helper
+assert "wing_remove_dnsmasq_gfwlist_line" in proxy
+restart_failure = proxy.index("if ! wing_restart_dnsmasq_config; then")
+rollback_failure = proxy.index("if ! wing_remove_dnsmasq_gfwlist_line; then", restart_failure)
+assert restart_failure < rollback_failure < proxy.index("return 1", rollback_failure)
+
+start = function_body(wing, "start()")
+assert start.count('if ! proxy "$1" "$_PROTO" "$_HOST" "$_PORT"; then') == 1
+assert start.count('if ! proxy "$1" "$_PROTO" 127.0.0.1 1080; then') == 1
+assert "return 1" in start
+
 workflow = (ROOT / ".github/workflows/dnsmasq-lifecycle.yml").read_text()
 filters = workflow.split("jobs:", 1)[0]
 push_filters, pr_filters = filters.split("  pull_request:", 1)

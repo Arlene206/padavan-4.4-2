@@ -22,6 +22,14 @@ wing_restart_dnsmasq_config()
 	"$_WING_RESTART_DHCPD"
 }
 
+wing_remove_dnsmasq_gfwlist_line()
+{
+	GFWLIST_LINE="gfwlist=$_GFWLIST_CONF"
+	_WING_GFWLIST_SED_LINE=${GFWLIST_LINE//./\\.}
+	_WING_GFWLIST_SED_LINE=${_WING_GFWLIST_SED_LINE//\//\\\/}
+	sed -i "/^$_WING_GFWLIST_SED_LINE\$/d" "$_DNSMASQ_CONF"
+}
+
 usage()
 {
 	echo "Usage: $0 <[start]|restart|stop|pause|resume|status|update|help>"
@@ -259,6 +267,9 @@ if [ $_OS = PADAVAN ]; then
 			return 1
 		fi
 		if ! wing_restart_dnsmasq_config; then
+			if ! wing_remove_dnsmasq_gfwlist_line; then
+				echo "Wing could not roll back the GFW list setting after DNSMasq restart failure." >&2
+			fi
 			echo "Wing could not restart DNS/DHCP after enabling the GFW list." >&2
 			return 1
 		fi
@@ -291,10 +302,16 @@ start()
 	parse_url $WING_URL
 	if [ $_PROTO = socks5 ]; then
 		[ -z $_PORT ] && _PORT=1080
-		proxy $1 $_PROTO $_HOST $_PORT
+		if ! proxy "$1" "$_PROTO" "$_HOST" "$_PORT"; then
+			echo "Wing could not prepare the proxy network policy." >&2
+			return 1
+		fi
 	else
 		[ -z $_PORT ] && _PORT=443
-		proxy $1 $_PROTO 127.0.0.1 1080
+		if ! proxy "$1" "$_PROTO" 127.0.0.1 1080; then
+			echo "Wing could not prepare the proxy network policy." >&2
+			return 1
+		fi
 	fi
 
 	case "$_PROTO" in
@@ -377,10 +394,7 @@ if [ $_OS = PADAVAN ]; then
 	[ "$1" == "-R" ] && return
 
 	prepare
-	GFWLIST_LINE="gfwlist=$_GFWLIST_CONF"
-	_WING_GFWLIST_SED_LINE=${GFWLIST_LINE//./\\.}
-	_WING_GFWLIST_SED_LINE=${_WING_GFWLIST_SED_LINE//\//\\\/}
-	if ! sed -i "/^$_WING_GFWLIST_SED_LINE\$/d" "$_DNSMASQ_CONF"; then
+	if ! wing_remove_dnsmasq_gfwlist_line; then
 		echo "Wing could not remove the DNSMasq GFW list setting." >&2
 		return 1
 	fi
