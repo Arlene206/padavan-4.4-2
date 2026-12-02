@@ -1596,6 +1596,9 @@ config_smb_fastpath_status(int check_pid)
 	in_addr_t lan_ip = 0;
 	int configured = 0;
 	int selector_read_status, selector_status;
+	int presence_status = 0, address_status = 0;
+	int should_probe_lan_ip = 0, lan_ip_available = 0;
+	int lookup_errno = 0;
 	int write_status, publish_status;
 
 	selector_read_status = storage_read_integer_status("st_samba_fp", 0,
@@ -1609,7 +1612,7 @@ config_smb_fastpath_status(int check_pid)
 			   selector_status);
 	} else if (configured == 1) {
 		if (!check_pid) {
-			lan_ip = get_lan_ip4();
+			should_probe_lan_ip = 1;
 		} else {
 			struct process_snapshot snapshot;
 			enum process_presence state;
@@ -1619,22 +1622,35 @@ config_smb_fastpath_status(int check_pid)
 			state = process_inventory_scan("smbd", &snapshot);
 			scan_error = snapshot.error;
 			process_snapshot_release(&snapshot);
-			if (samba_fastpath_should_enable(1, state)) {
-				lan_ip = get_lan_ip4();
-			} else if (state == PROCESS_PRESENCE_UNKNOWN) {
+			presence_status = samba_fastpath_presence_status(state, scan_error);
+			if (presence_status != 0) {
 				logmessage("Samba Server",
-					   "cannot verify smbd for fastpath; disabling acceleration (errno %d)",
-					   scan_error ? scan_error : EIO);
-			} else if (state != PROCESS_PRESENCE_ABSENT) {
-				logmessage("Samba Server",
-					   "invalid smbd inventory state for fastpath; disabling acceleration");
+					   "cannot verify smbd state for fastpath; disabling acceleration (status=%d)",
+					   presence_status);
+			} else if (samba_fastpath_should_enable(1, state)) {
+				should_probe_lan_ip = 1;
 			}
 		}
 	}
-	if (lan_ip == INADDR_ANY)
-		lan_ip = 0;
 
-	/* Publish the safe disabled state even when the selector read failed. */
+	if (should_probe_lan_ip) {
+		/* get_lan_ip4() carries checked socket/ioctl errors through errno. */
+		errno = 0;
+		lan_ip = get_lan_ip4();
+		lookup_errno = (lan_ip == INADDR_ANY && errno > 0) ? errno : 0;
+		address_status = samba_fastpath_address_status(
+			lookup_errno, lan_ip != INADDR_ANY, &lan_ip_available);
+		if (address_status != 0) {
+			logmessage("Samba Server",
+				   "cannot verify LAN address for SMB fastpath; disabling acceleration (status=%d)",
+				   address_status);
+			lan_ip = 0;
+		} else if (!lan_ip_available) {
+			lan_ip = 0;
+		}
+	}
+
+	/* Publish the safe disabled state even when a selector/probe failed. */
 	write_status = fput_int("/proc/net/netfilter/nf_fp_smb", ntohl(lan_ip));
 	publish_status = samba_fastpath_config_status(write_status);
 	if (publish_status != 0)
@@ -1645,6 +1661,14 @@ config_smb_fastpath_status(int check_pid)
 	if (selector_status != 0) {
 		errno = selector_status;
 		return selector_status;
+	}
+	if (presence_status != 0) {
+		errno = presence_status;
+		return presence_status;
+	}
+	if (address_status != 0) {
+		errno = address_status;
+		return address_status;
 	}
 	if (publish_status != 0) {
 		errno = publish_status;

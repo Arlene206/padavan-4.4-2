@@ -37,6 +37,33 @@ main(void)
 	assert(samba_fastpath_config_status(EACCES) == EACCES);
 	assert(samba_fastpath_config_status(-1) == EIO);
 
+	assert(samba_fastpath_presence_status(PROCESS_PRESENCE_RUNNING, 0) == 0);
+	assert(samba_fastpath_presence_status(PROCESS_PRESENCE_ABSENT, 0) == 0);
+	assert(samba_fastpath_presence_status(PROCESS_PRESENCE_UNKNOWN, EACCES) == EACCES);
+	assert(samba_fastpath_presence_status(PROCESS_PRESENCE_UNKNOWN, 0) == EIO);
+	assert(samba_fastpath_presence_status(PROCESS_PRESENCE_UNKNOWN, -1) == EIO);
+	assert(samba_fastpath_presence_status((enum process_presence)9, 0) == EINVAL);
+
+	{
+		int available = 91;
+
+		assert(samba_fastpath_address_status(0, 1, &available) == 0);
+		assert(available == 1);
+		assert(samba_fastpath_address_status(0, 0, &available) == 0);
+		assert(available == 0);
+		assert(samba_fastpath_address_status(EADDRNOTAVAIL, 0, &available) == 0);
+		assert(available == 0);
+		assert(samba_fastpath_address_status(EACCES, 0, &available) == EACCES);
+		assert(available == 0);
+		assert(samba_fastpath_address_status(EIO, 0, &available) == EIO);
+		assert(available == 0);
+		assert(samba_fastpath_address_status(-1, 0, &available) == EIO);
+		assert(available == 0);
+		assert(samba_fastpath_address_status(0, 2, &available) == EINVAL);
+		assert(available == 0);
+		assert(samba_fastpath_address_status(0, 1, NULL) == EINVAL);
+	}
+
 	assert(samba_fastpath_stop_result(0, 0) == 0);
 	/* No proc hook means this kernel has no SMB fastpath state to clear. */
 	assert(samba_fastpath_stop_result(0, ENOENT) == 0);
@@ -46,6 +73,6 @@ main(void)
 	assert(samba_fastpath_stop_result(-2, EIO) == -2);
 	assert(samba_fastpath_stop_result(7, EIO) == 7);
 
-	puts("Samba fastpath process-presence and stop-state policy: PASS");
+	puts("Samba fastpath process-presence, address-status and stop-state policy: PASS");
 	return 0;
 }

@@ -45,8 +45,18 @@ require("publish_status=samba_fastpath_config_status(write_status);" in compact 
         "if(publish_status!=0)" in compact,
         "sysfs failure must be normalized and exposed")
 require("errno=selector_status;returnselector_status;" in compact and
+        "errno=presence_status;returnpresence_status;" in compact and
+        "errno=address_status;returnaddress_status;" in compact and
         "errno=publish_status;returnpublish_status;" in compact,
-        "selector and publication failures must both be returned")
+        "selector, process, address and publication failures must be returned")
+require("samba_fastpath_presence_status(state,scan_error)" in compact,
+        "UNKNOWN process inventory must propagate its captured scan error")
+require("samba_fastpath_address_status(lookup_errno,lan_ip!=INADDR_ANY,&lan_ip_available)" in compact,
+        "LAN address probe must distinguish no address from backend errors")
+require("errno=0;lan_ip=get_lan_ip4();" in compact,
+        "LAN address probe must clear and capture errno around the checked getter")
+require("if(address_status!=0)" in compact and "lan_ip=0;" in compact,
+        "failed LAN address probes must publish the safe disabled address")
 require('selector_read_status=storage_read_integer_status("st_samba_fp",0,&configured);' in compact,
         "selector must be read through the checked NVRAM API")
 require("samba_fastpath_selector_status(selector_read_status,configured,&configured)" in compact,
@@ -74,6 +84,16 @@ for case in (
     "samba_fastpath_config_status(EIO) == EIO",
     "samba_fastpath_config_status(EACCES) == EACCES",
     "samba_fastpath_config_status(-1) == EIO",
+    "samba_fastpath_presence_status(PROCESS_PRESENCE_RUNNING, 0) == 0",
+    "samba_fastpath_presence_status(PROCESS_PRESENCE_ABSENT, 0) == 0",
+    "samba_fastpath_presence_status(PROCESS_PRESENCE_UNKNOWN, EACCES) == EACCES",
+    "samba_fastpath_presence_status((enum process_presence)9, 0) == EINVAL",
+    "samba_fastpath_address_status(0, 1, &available) == 0",
+    "samba_fastpath_address_status(EADDRNOTAVAIL, 0, &available) == 0",
+    "samba_fastpath_address_status(EACCES, 0, &available) == EACCES",
+    "samba_fastpath_address_status(-1, 0, &available) == EIO",
+    "samba_fastpath_address_status(0, 2, &available) == EINVAL",
+    "samba_fastpath_address_status(0, 1, NULL) == EINVAL",
 ):
     require(case in test, "regression test missing " + case)
 

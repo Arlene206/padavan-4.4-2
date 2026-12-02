@@ -552,6 +552,12 @@ jobs:
           assert 'process_inventory_scan("smbd", &snapshot)' in fastpath
           assert "samba_fastpath_should_enable(1, state)" in fastpath
           assert "PROCESS_PRESENCE_UNKNOWN" in fastpath
+          assert "samba_fastpath_presence_status(state, scan_error)" in fastpath
+          assert "samba_fastpath_address_status(" in fastpath
+          assert "errno = 0;" in fastpath and "lan_ip = get_lan_ip4();" in fastpath
+          assert "presence_status" in fastpath and "address_status" in fastpath
+          assert "errno = presence_status;" in fastpath
+          assert "errno = address_status;" in fastpath
           assert "write_status = fput_int(" in fastpath
           assert "failed to update SMB fastpath state" in fastpath
           assert "process_snapshot_release(&snapshot)" in fastpath
@@ -568,6 +574,15 @@ jobs:
               assert selector_case in fastpath_test, selector_case
           assert "samba_fastpath_should_enable" in fastpath_policy
           assert "configured == 1 && smbd_presence == PROCESS_PRESENCE_RUNNING" in fastpath_policy
+          assert "samba_fastpath_presence_status" in fastpath_policy
+          assert "samba_fastpath_address_status" in fastpath_policy
+          for status_case in (
+              "samba_fastpath_presence_status(PROCESS_PRESENCE_UNKNOWN, EACCES) == EACCES",
+              "samba_fastpath_presence_status(PROCESS_PRESENCE_UNKNOWN, 0) == EIO",
+              "samba_fastpath_address_status(EADDRNOTAVAIL, 0, &available) == 0",
+              "samba_fastpath_address_status(EACCES, 0, &available) == EACCES",
+          ):
+              assert status_case in fastpath_test, status_case
           assert "fastpath_write_status == 0 || fastpath_write_status == ENOENT" in fastpath_policy
           assert "Samba fastpath process-presence and stop-state policy: PASS" in fastpath_test
           stop_samba = function_body(stor, "stop_samba_locked(int force_stop)")
