@@ -811,7 +811,7 @@ checks = {
         "(PID_TYPE)self->file->maxPos - self->pos < sizeof(UDBRecordHeader)",
         "if (!UDBRecord_headerAtBoundary_(self->file, self->pos, &stored_header))",
         "self->header = stored_header;",
-        "if (self->data != NULL)",
+        "if (self->header.tag == RECORD_TAG_EMPTY && self->data != NULL)",
         "UArray_setSize_(self->data, 0);",
         "self->pos < (PID_TYPE)sizeof(PID_TYPE)",
         "self->pos > (PID_TYPE)self->file->maxPos",
@@ -933,6 +933,8 @@ checks = {
         "UDBRecord_readHeader exposed tombstoned payload",
         "trusted header reader exposed tombstoned payload",
         "UDBRecord_readHeaderAtKnownPosition_(trusted_clone)",
+        "test_public_header_tombstone_clears_cache",
+        "public tombstone header save retained cached payload",
         "UDBRecord_setPosToEnd(NULL);",
         "UDBRecord_pos(NULL) != 0",
         "UDBRecord_show(NULL);",
@@ -958,6 +960,7 @@ checks = {
         "compaction did not persist the residual-hole boundary",
         "compaction lost the residual empty extent",
         "compaction did not tombstone the old live row",
+        "compaction retained retired source payload bytes",
         "physical record chain broke after larger-hole compaction",
         "larger-hole compaction split regression failed",
         "destination_value.data == NULL",
@@ -3699,22 +3702,29 @@ if (
 record_write_source = Path(
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordWrite.c"
 ).read_text()
-remove_start = record_write_source.find("int UDBRecord_remove(UDBRecord *self)")
-remove_end = record_write_source.find("\n// save", remove_start)
-remove_body = (
-    record_write_source[remove_start:remove_end]
-    if remove_start >= 0 and remove_end > remove_start else ""
+header_writer_start = record_write_source.find(
+    "int UDBRecord_saveHeaderAtKnownPosition_(UDBRecord *self)"
 )
-remove_write_pos = remove_body.find("UDBRecord_saveHeaderAtKnownPosition_(self)")
-remove_guard_pos = remove_body.find("if (self->data != NULL)")
-remove_clear_pos = remove_body.find("UArray_setSize_(self->data, 0);")
-remove_success_pos = remove_body.find("return 1;", remove_clear_pos)
+header_writer_end = record_write_source.find(
+    "\n/* Public saves may only update", header_writer_start
+)
+header_writer_body = (
+    record_write_source[header_writer_start:header_writer_end]
+    if header_writer_start >= 0 and header_writer_end > header_writer_start else ""
+)
+empty_guard_pos = header_writer_body.find(
+    "self->header.tag == RECORD_TAG_EMPTY && self->data != NULL"
+)
+clear_cache_pos = header_writer_body.find("UArray_setSize_(self->data, 0);")
+success_return_pos = header_writer_body.find("return 1;", clear_cache_pos)
 if (
-    min(remove_start, remove_end, remove_write_pos, remove_guard_pos,
-        remove_clear_pos, remove_success_pos) < 0 or
-    not (remove_write_pos < remove_guard_pos < remove_clear_pos < remove_success_pos)
+    min(header_writer_start, header_writer_end, empty_guard_pos,
+        clear_cache_pos, success_return_pos) < 0 or
+    not (empty_guard_pos < clear_cache_pos < success_return_pos)
 ):
-    raise SystemExit("successful UDB record removal must clear the cached payload")
+    raise SystemExit(
+        "successful UDB empty-header writes must clear the cached payload"
+    )
 
 records_free_source = Path(
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordsFreeList.c"
@@ -4077,10 +4087,14 @@ compact_test = Path(
 for needle in (
     "static int test_compaction_splits_larger_hole(void)",
     "compaction did not tombstone the old live row",
+    "compaction retained retired source payload bytes",
+    "static int test_public_header_tombstone_clears_cache(void)",
+    "public tombstone header save retained cached payload",
     "physical record chain broke after larger-hole compaction",
 ):
     if needle not in compact_test:
-        raise SystemExit("UDB larger-hole compaction regression coverage is missing: " + needle)
+        raise SystemExit("UDB tombstone cache regression coverage is missing: " + needle)
+
 
 commit_marker_source = Path(
     "trunk/user/skipdbv2/skipdbv2/udb/UDBCommitMarker.c"

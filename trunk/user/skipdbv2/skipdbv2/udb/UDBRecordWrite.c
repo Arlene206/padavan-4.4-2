@@ -51,8 +51,6 @@ int UDBRecord_remove(UDBRecord *self)
         UDBRecord_restoreFileState_(self->file, old_pos, old_max);
         return 0;
     }
-    if (self->data != NULL)
-        UArray_setSize_(self->data, 0);
     return 1;
 }
 
@@ -88,8 +86,12 @@ int UDBRecord_saveHeaderAtKnownPosition_(UDBRecord *self)
     old_max = self->file->maxPos;
     JFile_setPosition_(self->file, (long)self->pos);
     if (JFile_fwrite(self->file, (unsigned char *)&self->header,
-                     sizeof(UDBRecordHeader), 1) == 1)
+                     sizeof(UDBRecordHeader), 1) == 1) {
+        /* Tombstones have no readable payload, including after compaction. */
+        if (self->header.tag == RECORD_TAG_EMPTY && self->data != NULL)
+            UArray_setSize_(self->data, 0);
         return 1;
+    }
     UDBRecord_restoreFileState_(self->file, old_pos, old_max);
     return 0;
 }

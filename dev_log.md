@@ -1,3 +1,13 @@
+## 2026-12-02 — Invalidate tombstone payloads in every successful header-write path
+
+- Parent main SHA: `c956feaa9add5b511feb849750f032e2c27b8d40`.
+- Exact-SHA SkipDBv2 run #46839031526 passed integration contracts and entered CMake Configure; build/CTest were pending at last poll. Same-SHA AI handoff, 802.1x and MiniUPnP select/NFQUEUE/UDP passed.
+- Audit found compaction writes a source row's EMPTY header through `UDBRecord_saveHeaderAtKnownPosition_()` directly, bypassing the cache clear in `UDBRecord_remove()`. Public `UDBRecord_saveHeader()` uses the same helper and had the same gap.
+- Centralized invalidation in the successful known-position header writer: after header persistence succeeds, clear cached bytes when the new tag is EMPTY. This covers removal, public header saves and compaction tombstones; failed writes preserve cache.
+- Added regression checks for the retained compaction cursor after a larger-hole move and public header-only tombstoning using an intentionally aborted transaction. Exact-head CI pending.
+
+---
+
 ## 2026-12-02 — Update UDB tombstone integration contract for split C statements
 
 - Parent main SHA: `afbef6a77558de87de39a2c2a6f589876fdedc7a`.

@@ -2,22 +2,22 @@
 
 ## Current repository state
 
-- Parent main for the active UDB integration-checker repair: `afbef6a77558de87de39a2c2a6f589876fdedc7a`.
+- Parent main for the active centralized tombstone-cache slice: `c956feaa9add5b511feb849750f032e2c27b8d40`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; unchanged).
-- UDB public header/data/cursor APIs validate persisted boundaries; payload reads reject tombstones and clear stale bytes on failures. Header-only public/trusted readers clear cached payloads for EMPTY records; successful removal clears its cache after a successful tombstone write. PID-index runtime access remains O(1).
-- Exact `4bccb49`: SkipDBv2 CTest 59/59, NVRAM, AI, Process, 802.1x, MiniUPnP and XY-C1 Build/TRX/artifact PASS (artifact #15582102022, 12,900,220 bytes). L3 VERIFIED only for this exact source SHA; hardware L4 NOT VERIFIED.
-- Exact `213d15b`: SkipDBv2, NVRAM, AI, Process, 802.1x and MiniUPnP PASS; XY-C1 remained in Build at last recorded poll.
-- Exact `65298a`, `2e93e0d`, `3281155`, and `afbef6a`: SkipDBv2 failed before Configure in checker contracts only (malformed string, formatting-sensitive checker, escaped newline, and one-line-vs-two-line statement expectation); no C compilation/CTest ran for these failures.
-- Exact `afbef6a`: AI handoff #46838693905, 802.1x #46838693869 and MiniUPnP select/NFQUEUE/UDP #46838693896/#46838694065/#46838693889 PASS. Latest commit updates only the integration expectation; exact-head CI pending.
+- UDB header/data/cursor APIs validate persisted physical boundaries; payload reads reject tombstones and clear stale bytes on failure. Successful EMPTY-header writes now invalidate payload caches centrally in `UDBRecord_saveHeaderAtKnownPosition_()`, covering removal, public `saveHeader`, and compaction source tombstones.
+- Exact `4bccb49`: SkipDBv2 CTest 59/59; NVRAM, AI, Process, 802.1x, MiniUPnP and XY-C1 Build/TRX/artifact PASS (artifact #15582102022, 12,900,220 bytes). Firmware L3 verified for that exact SHA; hardware L4 NOT VERIFIED.
+- Exact `afbef6a`: SkipDBv2 failed its pre-build integration check because the checker expected a one-line removal cache clear. Exact `c956fea`: integration checks passed and Configure was running at last poll; build/CTest not confirmed. AI, 802.1x and MiniUPnP select/NFQUEUE/UDP passed.
+- This slice centralizes invalidation and adds public-header/compaction regressions; exact-head CI pending.
 
-## Active task — verify UDB tombstone cache invalidation
+## Active task — verify centralized tombstone cache invalidation
 
-1. Require exact-head static checker, Configure, full SkipDBv2 build and CTest 59/59.
-2. Verify removal plus public/trusted header readers clear tombstone payload caches while preserving persisted PID/extent.
-3. Audit public cursor aliasing introduced by tombstone cache clearing: `UDBRecords_recordAfter_()` copies caller's `UDBRecord` and must not clear the caller-owned data buffer while validating the next header.
-4. Continue bounded UDB storage/recovery review; retain O(1) PID-index reads. Firmware L3 must be tied to exact source SHA with Build/TRX/artifact; L4 is hardware-only.
+1. Require exact-head source contracts, Configure, full build and CTest.
+2. Verify remove/public header-save/compaction tombstone paths clear bytes only after successful header persistence.
+3. Ensure failed writes and NORMAL header writes retain their existing payload cache.
+4. Continue bounded recovery/storage audit; preserve O(1) PID-index lookups. L3 requires exact-SHA firmware Build/TRX/artifact; L4 is hardware-only.
 
 ## Cross-session execution mandate
+
 
 
 

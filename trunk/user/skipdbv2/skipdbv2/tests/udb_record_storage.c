@@ -618,6 +618,14 @@ static int test_compaction_splits_larger_hole(void)
         fprintf(stderr, "larger-hole compaction step failed\n");
         goto done;
     }
+    /* The compaction cursor remains on the retired source extent. */
+    if (compact_db->records->record == NULL ||
+        !UDBRecord_isEmpty(compact_db->records->record) ||
+        compact_db->records->record->data == NULL ||
+        UArray_size(compact_db->records->record->data) != 0) {
+        fprintf(stderr, "compaction retained retired source payload bytes\n");
+        goto done;
+    }
     {
         Datum restored = UDB_at_(compact_db, small_pid);
         if (!UDB_isOpen(compact_db) || restored.data == NULL ||
@@ -661,6 +669,65 @@ done:
     UDB_free(compact_db);
     return passed;
 }
+
+static int test_public_header_tombstone_clears_cache(void)
+{
+    UDB *db = UDB_new();
+    UDBRecord *record;
+    Datum value = Datum_FromCString_("public-header-tombstone-cache");
+    Datum loaded;
+    PID_TYPE pid;
+    char path[128];
+    int path_len, passed = 0;
+
+    if (db == NULL)
+        return 0;
+    path_len = snprintf(path, sizeof(path), "udb_public_header_tombstone_%ld",
+        (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path))
+        goto done;
+
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    UDB_beginTransaction(db);
+    pid = UDB_put_(db, value);
+    if (!UDB_isOpen(db) || pid == 0)
+        goto done;
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    record = UDBRecords_firstRecord(db->records);
+    if (record == NULL || UDBRecord_pid(record) != pid)
+        goto done;
+    loaded = UDBRecord_readDatum(record);
+    if (loaded.data == NULL || loaded.size != value.size ||
+        memcmp(loaded.data, value.data, value.size) != 0 ||
+        record->data == NULL || UArray_size(record->data) != value.size)
+        goto done;
+
+    /* Abort after exercising the public low-level header API. */
+    UDB_beginTransaction(db);
+    record->header.tag = RECORD_TAG_EMPTY;
+    if (!UDBRecord_saveHeader(record) || !UDB_isOpen(db) ||
+        !UDBRecord_isEmpty(record) || record->data == NULL ||
+        UArray_size(record->data) != 0) {
+        fprintf(stderr, "public tombstone header save retained cached payload\\n");
+        goto done;
+    }
+    UDB_close(db);
+    passed = 1;
+
+done:
+    UDB_delete(db);
+    UDB_free(db);
+    return passed;
+}
+
 
 static int test_first_empty_pointer_rejects_payload_header(void)
 {
@@ -918,6 +985,11 @@ int main(void)
 
     if (!test_compaction_splits_larger_hole()) {
         fprintf(stderr, "larger-hole compaction split regression failed\n");
+        return EXIT_FAILURE;
+    }
+
+    if (!test_public_header_tombstone_clears_cache()) {
+        fprintf(stderr, "public tombstone-header cache regression failed\\n");
         return EXIT_FAILURE;
     }
 
