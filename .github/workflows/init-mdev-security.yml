@@ -228,8 +228,12 @@ jobs:
           assert "init_mdev_retry_state_record_result(&mdev_retry_state" in main_loop
           assert main_loop.count("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)") == 2
           assert main_loop_compact.index("init_signals();") < main_loop_compact.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
-          alarm_block = main_loop_compact[main_loop_compact.index("if(signal_state.alarm_pending)"):]
-          assert alarm_block.index("init_mdev_retry_state_record_result") < alarm_block.index("on_deferred_hotplug_dev")
+          alarm_marker = "if (signal_state.alarm_pending)"
+          alarm_start = main_loop.find(alarm_marker)
+          assert alarm_start >= 0
+          alarm_block = main_loop[alarm_start:]
+          alarm_block_compact = "".join(alarm_block.split())
+          assert alarm_block_compact.index("init_mdev_retry_state_record_result") < alarm_block_compact.index("on_deferred_hotplug_dev")
           assert "dev_init.sh already completed mdev -s" in alarm_block
           assert "dev_init_status == 0 && mdev_init_status != 0" in retry_policy
           assert "if (mdev_init_status == 0)" in retry_policy

@@ -1,3 +1,11 @@
+## 2026-12-02 — Preserve raw mdev retry diagnostic while normalizing source ordering
+
+- Exact-head mdev run #46934120462 on `71d611d5156cc41a21bb31dd7752cc5b10c7b269` passed all eight GNU89/ASan/UBSan PID 1/mdev policy binaries and the boot status contract. The final inline source assertion failed at line 121 because the alarm block had been whitespace-compacted before checking the human-readable message `dev_init.sh already completed mdev -s`; this was a checker-only false negative.
+- The alarm block is now sliced from the raw `init_main_loop()` body, preserving the diagnostic text assertion, with a separate compact copy used only to compare deferred mdev result-recording order against `on_deferred_hotplug_dev`.
+- AI handoff #46934120489, workflow-size #46934120493, MiniUPnP select/NFQUEUE/UDP #46934120552/#46934120488/#46934120537 and 802.1x #46934120507 PASS on this exact SHA. XY-C1 #46934120643 succeeded as host-only validation and skipped firmware Build/TRX/artifact; L3 not verified. No production source change or L4 claim.
+
+---
+
 ## 2026-12-02 — Complete duplicated PID 1 mdev inline contract and handoff heading repair
 
 - Exact-head mdev run #46934008951 on `27803f9ea9b7b7403759c109e288cbfb85b7aebd` still failed at inline checker line 294: a second copy of the PID 1 assertions retained raw multiline main_loop token/order checks after the first copy was corrected. The inline checker now compacts the function body and tests both chronological first-error merges plus their position before router initialization. Signal/alarm ordering and deferred-retry block extraction also use the compact view.

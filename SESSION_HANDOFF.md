@@ -14,9 +14,11 @@
 
 ## Exact CI on current parent SHA
 
-- `020d59b632ec791758adce98d3cc807fe7dff9ab`: Process lifecycle #46933811871 PASS; handoff validator #46933811904 PASS; HTTPD, bounds, UDP/NFQUEUE and signal checks PASS.
-- Mdev config security #46933811875 FAILS only at its final inline Python source contract. The GNU89/ASan/UBSan PID 1/mdev policy binaries and the preceding PID 1 boot initialization contract passed. Root cause: this workflow still asserted the removed legacy assignment `if (sysctl_status == 0) sysctl_status = optional_node_status;`; production now merges clock, optional-node and sysctl results through `init_router_result_first_error()`.
-- AliyunDrive WebDAV lifecycle #46933811859 was IN_PROGRESS at last poll; treat as PENDING until a completed conclusion is available.
+- `27803f9ea9b7b7403759c109e288cbfb85b7aebd`: MiniUPnP select/NFQUEUE/UDP and 802.1x passed. Mdev #46934008951 failed again at the duplicate inline source-contract block; AI handoff #46934008837 also failed because the exact required heading was absent.
+- `71d611d5156cc41a21bb31dd7752cc5b10c7b269`: AI handoff #46934120489 PASS; workflow-size #46934120493 PASS; MiniUPnP select/NFQUEUE/UDP and 802.1x #46934120552/#46934120488/#46934120537/#46934120507 PASS. XY-C1 #46934120643 completed successfully but deliberately skipped Build XY-C1, TRX verification and artifact upload (host-only validation); do not claim L3.
+- Mdev #46934120462 passed all eight GNU89/ASan/UBSan policy binaries and its PID 1 boot status contract; its inline check failed at line 121 because the compacted alarm block removed spaces from a human-readable diagnostic string. The order check remains compacted, while the diagnostic string is now checked against the raw alarm block.
+- No hardware L4 or firmware L3 is claimed. No local checkout/build is available.
+
 
 ## Current validation repair
 
