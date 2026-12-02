@@ -153,6 +153,7 @@
                 /* Persisted keys are length-delimited; never log them as %s
                  * until their complete NUL-terminated representation is known. */
                 skipd_log(SKIPD_DEBUG, "delay read key/value error\n");
+                errno = 0;
                 record = SkipDB_list_next(server->db, skey, cursor);
                 continue;
             }
@@ -175,7 +176,14 @@
             }
         }
 
+        errno = 0;
         record = SkipDB_list_next(server->db, skey, cursor);
+    }
+
+    if (restore_status == 0 && !SkipDB_isOpen(server->db)) {
+        skipd_log(SKIPD_DEBUG, "database failed while advancing persisted delay schedules\n");
+        restore_status = -1;
+        restore_errno = errno != 0 ? errno : EIO;
     }
 
     if(NULL != cursor) {
@@ -223,6 +231,7 @@
                 ((char*)dkey.data)[dkey.size - 1] != '\0' ||
                 memchr(dkey.data, '\0', dkey.size - 1) != NULL) {
                 skipd_log(SKIPD_DEBUG, "time read key/value error\n");
+                errno = 0;
                 record = SkipDB_list_next(server->db, skey, cursor);
                 continue;
             }
@@ -231,6 +240,7 @@
             static_buffer[time_len] = '\0';
             if (!next_daily_delay(static_buffer, time(NULL), &timer_delay)) {
                 skipd_log(SKIPD_DEBUG, "time schedule value error\n");
+                errno = 0;
                 record = SkipDB_list_next(server->db, skey, cursor);
                 continue;
             }
@@ -249,7 +259,14 @@
             ev_timer_start(EV_A_ &time_obj->watcher);
         }
 
+        errno = 0;
         record = SkipDB_list_next(server->db, skey, cursor);
+    }
+
+    if (restore_status == 0 && !SkipDB_isOpen(server->db)) {
+        skipd_log(SKIPD_DEBUG, "database failed while advancing persisted time schedules\n");
+        restore_status = -1;
+        restore_errno = errno != 0 ? errno : EIO;
     }
 
     if (NULL != cursor)

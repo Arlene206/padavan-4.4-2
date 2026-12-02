@@ -61,6 +61,14 @@ for name, body, allocation, null_check in restore_functions:
     assert 0 <= cursor_start - errno_reset < 40
     assert errno_reset < cursor_start < cursor_failure < cursor_status < closed_db < closed_errno < loop_start
     assert allocation_pos < null_pos < failure_pos < alloc_errno < break_pos < release_pos < errno_pos < return_pos
+    lines = body.splitlines()
+    for line_number, line in enumerate(lines):
+        if "record = SkipDB_list_next(server->db, skey, cursor);" in line:
+            assert line_number > 0 and lines[line_number - 1].strip() == "errno = 0;"
+    end_failure = body.index("if (restore_status == 0 && !SkipDB_isOpen(server->db))")
+    end_errno = body.index("restore_errno = errno != 0 ? errno : EIO;", end_failure)
+    cursor_release = body.index("SkipDBCursor_release(cursor)", end_errno)
+    assert end_failure < end_errno < cursor_release
     assert "int restore_status = 0;" in body
     assert "int restore_errno = 0;" in body
 
