@@ -631,7 +631,7 @@ checks = {
         "JFile_closeAfterPersistenceFailure_(self, saved_errno);",
         "JFile_closeAfterPersistenceFailure_(self, errno);",
         "static int JFile_streamPairIsConsistent_(JFile *self)",
-        "static int JFile_validateStreamPair_(JFile *self)",
+        "int JFile_validateStreamPair_(JFile *self)",
         "JFile_streamPairIsConsistent_(self)",
         "JFile_validateStreamPair_(self)",
         "int JFile_needsSync(JFile *self)",
