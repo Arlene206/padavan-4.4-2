@@ -7896,6 +7896,23 @@ if (
     "self->header = persisted_header;" not in public_datum_body
 ):
     raise SystemExit("record payload readers must not expose tombstoned data")
+if (
+    '#include "../jfile/JFileInternal.h"' not in udb_record_read or
+    "JFile_closeAfterPersistenceFailure_(self->file, errno);" not in known_datum_body
+):
+    raise SystemExit("short committed payload reads must close the complete JFile persistence pair")
+
+udb_record_api_test = Path(
+    "trunk/user/skipdbv2/skipdbv2/tests/udb_record_api.c"
+).read_text()
+for token in (
+    "test_truncated_payload_read_closes_database",
+    "UDBRecord_readDatum(record)",
+    "short payload read returned an empty value without closing the database",
+    "database remained open after a truncated committed payload",
+):
+    if token not in udb_record_api_test:
+        raise SystemExit("UDB public payload short-read regression is missing: " + token)
 if udb_record_move.count("UDBRecord_readHeaderAtKnownPosition_(&probe)") != 2:
     raise SystemExit("physical-boundary scanner must use the private raw header reader")
 if udb_record_cursor.count("UDBRecord_readHeaderAtKnownPosition_(") != 2:

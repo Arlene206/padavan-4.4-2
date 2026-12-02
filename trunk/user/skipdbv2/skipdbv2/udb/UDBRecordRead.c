@@ -1,6 +1,8 @@
 /* Bounded UDB record-header validation and payload reads. */
 #include "UDB.h"
 #include "UDBRecordInternal.h"
+#include "../jfile/JFileInternal.h"
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <limits.h>
@@ -129,11 +131,14 @@ Datum UDBRecord_readDatumAtKnownPosition_(UDBRecord *self)
         goto failed;
     }
 
+    errno = 0;
     JFile_fseek(self->file, (long)(self->pos + sizeof(UDBRecordHeader)), SEEK_SET);
     if (self->file->pos != (long)(self->pos + sizeof(UDBRecordHeader)) ||
         (size > 0 && JFile_fread(self->file,
             (unsigned char *)UArray_bytes(ba), (size_t)size, 1) != 1)) {
         UArray_setSize_(ba, 0);
+        if (self->file->file != NULL)
+            JFile_closeAfterPersistenceFailure_(self->file, errno);
         goto failed;
     }
 

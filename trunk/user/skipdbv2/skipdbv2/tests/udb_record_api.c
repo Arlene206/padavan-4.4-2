@@ -1,5 +1,8 @@
 #include "UDB.h"
 
+#include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -338,6 +341,77 @@ done:
     return result;
 }
 
+
+static int test_truncated_payload_read_closes_database(void)
+{
+    UDB *db = UDB_new();
+    UDBRecord *record;
+    Datum value;
+    PID_TYPE pid, record_pos;
+    char path[128];
+    int path_len, fd = -1, result = 0;
+    off_t truncated_size;
+    const char payload[] = "payload-must-not-be-mistaken-for-an-empty-record";
+
+    if (NULL == db)
+        return 0;
+    path_len = snprintf(path, sizeof(path), "udb_short_payload_read_%ld",
+        (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path))
+        goto done;
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    UDB_beginTransaction(db);
+    pid = UDB_put_(db, Datum_FromCString_(payload));
+    if (pid == 0 || !UDB_isOpen(db))
+        goto done;
+    record_pos = UDBRecord_pos(db->records->record);
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db) || !has_value(db, pid, payload) ||
+        record_pos > (PID_TYPE)LONG_MAX -
+            sizeof(UDBRecordHeader) - sizeof(payload))
+        goto done;
+
+    /* Truncate after open so JFile's cached committed extent is stale. */
+    truncated_size = (off_t)record_pos +
+        (off_t)sizeof(UDBRecordHeader) + (off_t)sizeof(payload) - 1;
+    fd = open(db->records->file->path, O_WRONLY);
+    if (fd < 0 || ftruncate(fd, truncated_size) != 0)
+        goto done;
+    close(fd);
+    fd = -1;
+
+    record = UDBRecords_recordAtPos_(db->records, record_pos);
+    if (NULL == record)
+        goto done;
+    errno = 0;
+    value = UDBRecord_readDatum(record);
+    if (value.data != NULL || value.size != 0 ||
+        db->records->file->file != NULL ||
+        db->records->file->log != NULL || errno != EIO) {
+        fprintf(stderr, "short payload read returned an empty value without closing the database\\n");
+        goto done;
+    }
+    if (UDB_isOpen(db)) {
+        fprintf(stderr, "database remained open after a truncated committed payload\\n");
+        goto done;
+    }
+
+    result = 1;
+    puts("udb short payload read failure closed the persistence pair");
+
+done:
+    if (fd >= 0)
+        close(fd);
+    UDB_delete(db);
+    UDB_free(db);
+    return result;
+}
+
 int main(void)
 {
     UDB empty_db = {0};
@@ -477,6 +551,9 @@ int main(void)
         goto done;
 
     if (!test_record_move_rejects_empty_source())
+        goto done;
+
+    if (!test_truncated_payload_read_closes_database())
         goto done;
 
     result = EXIT_SUCCESS;
