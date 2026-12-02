@@ -86,6 +86,11 @@ static void test_invalid_arguments_fail_closed(void)
 	assert(fd==-1);
 	assert(watchdog_instance_lock_acquire_with_ops(path,NULL,test_open,test_stat,test_flock,test_close)==EINVAL);
 	assert(watchdog_instance_lock_acquire_with_ops(path,&fd,NULL,test_stat,test_flock,test_close)==EINVAL);
+	/* Exercise the production wrapper so its static default operations stay
+	 * covered by this translation unit's strict -Werror build. */
+	assert(watchdog_instance_lock_acquire(NULL,&fd)==EINVAL);
+	assert(fd==-1);
+	assert(watchdog_instance_lock_acquire(path,NULL)==EINVAL);
 	seed=mkstemp(path); assert(seed>=0); assert(close(seed)==0);
 	assert(acquire(path,&fd)==0); assert(fd>=0); assert(close(fd)==0); assert(unlink(path)==0);
 }
