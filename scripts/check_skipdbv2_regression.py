@@ -4520,7 +4520,7 @@ if (
     not needs_sync_body or
     "JFile_validateStreamPair_(self)" not in needs_sync_body or
     "return 1;" not in needs_sync_body or
-    "dirty-state query treated a missing journal as clean" not in journal_test
+    "test_metadata_queries_close_incomplete_pairs" not in journal_test
 ):
     raise SystemExit("JFile dirty-state query must report a missing journal on an open journaled file")
 consistency_start = jfile_journal_source.find(
