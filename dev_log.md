@@ -1,3 +1,14 @@
+## 2026-12-02 — Fail closed on WISP association and required USB RAS underlay failures
+
+- `start_wan()` had a status-domain bug: `launch_wanx()` mixed AP-client association timeout with physical IPv4 setup status, while PPPoE intentionally tolerates a missing physical lease. As a result, PPPoE could continue without a ready WISP/AP-client link. Added `wan_apcli_wait_status_if_needed()` and explicit gates for USB RAS PPP, ordinary PPPoE/PPTP/L2TP and IPoE; a WISP wait error now sets WAN error state, restores WAN runtime identity and skips protocol activation. The physical `launch_wanx()` helper no longer owns the AP-client wait.
+- USB modem RAS previously continued into firewall/RAS launch after required physical setup failure. PPTP/L2TP now abort and restore WAN identity; PPPoE retains best-effort handling for a missing physical IPv4 lease. Both regular PPP and USB RAS use the shared `modem_wan_start_ppp_physical_failure_is_fatal()` policy.
+- Regression coverage: AP-client caller contract checks all three WISP gates; modem policy C test verifies the four-case PPPoE/non-PPPoE truth table and RAS abort/best-effort outcomes. Updated WAN route, firewall and DHCP callback source contracts to bind to the new helper.
+- Source commits: `427906e304a6cf47a8f42b74e8c03728f7f2d3b6`, `72c5a66043b26f9b0557e1fd9c1af311b78f7da9`, `8bf04b2ae6cc985091d3d4312e036c063d68878a`, `5549f70fa8e28cd851aeaf4da696ea24c9bf58c1`. Checker/doc follow-ups: `5973520f53d595a02218d71e7e3f71846a5d01fc`, `63751c87f147078b5e4784d0d0be7e879afb53ca`, `cd8152a8a622042c9165d16b1eef382bd201811a`, `47d06405194af1c3ccf3921f86805a1da2f8e888`, `1521ba1643788df6874f905f920a6da29e9d7ff7`.
+- Exact Actions: on `1521ba1`, WAN DHCP callback #46987433372 PASS, AI handoff docs #46987433404 PASS, and workflow size guard #46987433417 PASS. On `5973520`, WAN route status #46986755651 PASS. On source tree `47d0640`, Process lifecycle #46987342082, NVRAM boundary #46987342039, AP/router checked-consumer #46987342048 and USB WDM/NDIS #46987342049 PASS. XY-C1 #46987342145 / job 143844571769 was still building; TRX/artifact pending. No firmware L3 or physical-router L4 claim.
+- Several earlier red CI results were stale source-contract/test-quality mismatches and were repaired; the final relevant WAN route and DHCP callback contracts above passed. No local firmware build or hardware test was run. Main before the handoff commit: `1521ba1643788df6874f905f920a6da29e9d7ff7`; frozen backup unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+
+---
+
 ## 2026-12-03 — Roll back detached RC workers when the exec-status handshake fails
 
 - Process-lifecycle review found a concrete startup leak: the detached launcher could exhaust its bounded parent-side exec-status pipe read retries after `execvp()` had already succeeded, then return an error while the launched worker remained active. A caller could treat the start as failed and retry, creating an untracked duplicate.

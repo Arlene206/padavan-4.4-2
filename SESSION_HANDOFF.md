@@ -1,48 +1,51 @@
-# Current handoff — 2026-12-03 (detached-worker exec-handshake rollback)
+# Current handoff — 2026-12-02 (WISP and USB RAS WAN startup fail-closed)
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; active `main`: `ed85ac9153943ff4c1507a852ad2a90e0b369feb`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
-- Three atomic source commits in this development slice:
-  - `42ff17c4dac569d385707882d184ee6ba04dda22` — roll back a detached worker when the parent-side exec-status pipe read fails.
-  - `736a911279da34c114be3a51efd8363238d0c0e7` — preserve the caller's pre-existing SIGCHLD mask in the cleanup fallback.
-  - `ed85ac9153943ff4c1507a852ad2a90e0b369feb` — propagate the positive errno returned by invalid saved-mask inspection.
-- Exact-head Actions for `ed85ac9153943ff4c1507a852ad2a90e0b369feb`:
-  - Process inventory and lifecycle fail-closed regression #46983367362, job 143830410166: SUCCESS, 124/124. The detached-worker exec-handshake rollback regression and RC integration-boundary check both passed.
-  - Process inventory #46983367393, job 143830309898: SUCCESS, 5/5; generated inventory artifact #15661411221 (analysis artifact, not firmware output).
-  - NVRAM transaction boundary audit #46983367435, job 143830477224: SUCCESS, 24/24.
-  - AP/router mode checked-consumer regression #46983367369, job 143830307699: SUCCESS, 6/6.
-  - PID 1 notification queue stability regression #46983367354, job 143830307871: SUCCESS, 12/12.
-  - XY-C1 Firmware Validation #46983367346, job 143830308052: IN_PROGRESS at `Build XY-C1`; production-input detector SUCCESS, TRX verification PENDING, artifact upload PENDING. Do not claim firmware L3 until the build, TRX verification and upload succeed on this exact SHA.
-- No physical-router test evidence; L4 remains NOT VERIFIED. No local firmware checkout/compiler/build environment was available; executable tests and firmware validation are from GitHub Actions only.
+- Repository: `Arlene206/padavan-4.4-2`.
+- Main immediately before this documentation commit: `1521ba1643788df6874f905f920a6da29e9d7ff7`; this handoff commit is its documentation-only child. Re-read the live ref at the next session start.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
+- No branch or PR was created. All changes were committed to main using complete Git trees and non-forced expected-SHA ref updates.
+- Latest source-bearing commit for this slice: `47d06405194af1c3ccf3921f86805a1da2f8e888` (comment-only clarification to the shared PPP underlay policy). The subsequent `1521ba1` commit changes only the DHCP callback workflow contract. Thus current firmware production inputs are identical to the source tree tested by the exact-SHA XY-C1 run below.
 
-## Active task completed
+## Active task
 
-The detached launcher in `trunk/user/rc/src/detached_exec_start.h` uses a close-on-exec error pipe to distinguish successful `execvp()` from child-side exec failure. If the parent exhausted its bounded read/EINTR retries after the child had already exec'd, it could return an error while leaving the launched worker running and unaccounted for by the startup caller.
+Two caller-level WAN startup defects were fixed.
 
-The source now blocks SIGCHLD around the fork/handshake critical section, saving the original mask. If the parent cannot complete the handshake, it signals the exact child with SIGKILL before restoring the mask, preventing PID 1's SIGCHLD reaper from reaping/reusing that PID before rollback. The production wrapper uses normal `read()`/`kill()`; the regression injects a reader that first consumes actual close-on-exec EOF (proving `exec` succeeded), then returns EINTR beyond the retry budget. It launches a real `/bin/sleep` worker and verifies the child died by SIGKILL using `waitpid()`, and that the parent SIGCHLD mask was restored.
+1. WISP/AP-client readiness was checked inside `launch_wanx()`, whose nonzero result is intentionally tolerated by the PPPoE path because PPPoE receives its IPv4 address over PPP. That conflated AP-client association failure with an absent physical IPv4 lease, allowing PPPoE to proceed without an associated AP-client link. The new `wan_apcli_wait_status_if_needed()` boundary is separate from physical WAN configuration and is checked explicitly by USB RAS PPP, regular PPP (PPPoE/PPTP/L2TP), and IPoE startup. Failure records WAN error state, restores the prior WAN runtime identity and skips protocol activation. `launch_wanx()` no longer hides the WISP wait.
+2. USB modem RAS startup previously logged and aggregated physical-underlay setup errors but still proceeded to firewall/RAS launch. PPTP/L2TP require a working physical IPv4 underlay, so the USB RAS path now aborts and restores WAN identity for non-PPPoE physical setup failures. PPPoE remains best-effort for a missing physical IPv4 lease.
 
-The fallback for a rare mask-restore failure now unblocks SIGCHLD only if the caller's saved mask had it unblocked. A policy test covers both saved-mask states and invalid input. The follow-up correction propagates positive errno values from saved-mask inspection instead of treating them as a valid blocked state.
+The duplicated PPP underlay decision is centralized in `modem_wan_start_ppp_physical_failure_is_fatal()` in `trunk/user/rc/src/modem_wan_start_policy.h`, used by USB RAS and regular PPP startup. The GNU89 policy regression now asserts a four-case truth table (PPPoE/non-PPPoE × success/failure), explicitly proves PPPoE best-effort behavior and verifies PPTP/L2TP abort before RAS launch.
 
-The Process lifecycle workflow compiles this regression as GNU89 with `-Wall -Wextra -Werror -fsanitize=address,undefined` and runs it with ASan/UBSan. The executable regression and integration-boundary check passed on exact SHA `ed85ac9`.
+Key source/test commits in order:
+- `427906e304a6cf47a8f42b74e8c03728f7f2d3b6` — separate WISP association gating from physical WAN/lease status; gate PPP and IPoE.
+- `72c5a66043b26f9b0557e1fd9c1af311b78f7da9` — abort USB RAS on required physical-underlay failure.
+- `8bf04b2ae6cc985091d3d4312e036c063d68878a` — share the PPP physical-failure policy across callers.
+- `5549f70fa8e28cd851aeaf4da696ea24c9bf58c1` — make the C tests assert both policy outcomes and add the truth table.
+- `5973520f53d595a02218d71e7e3f71846a5d01fc` — synchronize firewall status assertions with the shared helper and split call formatting.
+- `63751c87f147078b5e4784d0d0be7e879afb53ca`, `cd8152a8a622042c9165d16b1eef382bd201811a`, `1521ba1643788df6874f905f920a6da29e9d7ff7` — align the WAN DHCP callback workflow's embedded PPP recovery contract with the new helper and normalize C whitespace before comparison.
+- `47d06405194af1c3ccf3921f86805a1da2f8e888` — clarify the shared underlay policy comment.
+
+The intermediate checker-only failures were repaired, not treated as source passes: AP-client source whitespace matching; USB RAS checker duplicate source extraction and regex escaping; PPP recovery checker use of a missing regex import and split C-call formatting; and the DHCP callback workflow's stale pre-helper predicate plus whitespace normalization. The C policy test's previous early-return assertions were replaced with direct assertions so a policy regression cannot silently pass.
 
 ## Verification boundary
 
-- Current source SHA `ed85ac9153943ff4c1507a852ad2a90e0b369feb`: Process lifecycle, Process inventory, NVRAM audit, AP/router status consumers and PID 1 notification-queue regression all PASS.
-- Exact-SHA XY-C1 run #46983367346 / job 143830308052 remains the only observed validation in progress at the last poll. Build XY-C1 is running; Verify TRX output and upload-artifact have not started. L3 remains NOT VERIFIED.
-- Results from earlier SHAs that were cancelled or still running do not replace the exact-head checks above. Do not transfer earlier firmware artifacts to SHA `ed85ac9`.
-- No local compiler, test or firmware build was run. L4 has no physical hardware evidence.
+Exact Actions observed:
+- Current main before this handoff, `1521ba1643788df6874f905f920a6da29e9d7ff7`: WAN DHCP callback state stability regression #46987433372 PASS; AI handoff documentation contract #46987433404 PASS; GitHub Actions workflow file-size guard #46987433417 PASS.
+- `5973520f53d595a02218d71e7e3f71846a5d01fc`: WAN route operation status regression #46986755651 PASS. The same SHA's XY-C1 orchestration completed successfully as a host-only run, but Build XY-C1 and TRX/artifact stages were skipped because that commit changed no production input.
+- Production source tree `47d06405194af1c3ccf3921f86805a1da2f8e888`: Process inventory/lifecycle #46987342082 PASS; NVRAM transaction boundary audit #46987342039 PASS; AP/router checked-consumer #46987342048 PASS; USB modem WDM/NDIS #46987342049 PASS. XY-C1 #46987342145 / job 143844571769 was IN_PROGRESS at `Build XY-C1`; TRX verification and artifact upload were still pending at the last poll. Do not claim firmware L3 unless all three stages finish successfully on this source tree.
+- On `8bf04b2`, the WAN DHCP callback check failed on an obsolete `if (!i_pppoe && wanx_status != 0)` contract; its follow-up was updated and exact-SHA #46987433372 on `1521ba1` now passes.
+- No local firmware checkout/compiler/build was available. No physical-router test evidence: L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Poll XY-C1 run #46983367346, job 143830308052, for exact head SHA `ed85ac9153943ff4c1507a852ad2a90e0b369feb`. Confirm `Build XY-C1`, `Verify TRX output` and `upload-artifact`; if it fails, fetch that job's logs and fix only the demonstrated failure.
-2. Continue the remaining concrete process-lifecycle caller audit using inventory artifact #15661411221 and current `main`. The shared `kill_services()` preflight/wait/escalation contract and several critical callers have been reviewed; prioritize an unreviewed, caller-backed failure path rather than repeating completed checks.
-3. Keep firmware L3 and physical-router L4 explicitly separate. Do not claim L3 based on host regression alone or L4 based on a successful cross-build.
+1. Poll XY-C1 run #46987342145, job 143844571769, for source tree `47d06405194af1c3ccf3921f86805a1da2f8e888`. Confirm `Build XY-C1`, `Verify TRX output`, and artifact upload; if any fails, inspect that exact job's logs and fix only the demonstrated issue. Until all three pass, L3 is NOT VERIFIED.
+2. Re-read the live main SHA and confirm the frozen backup still points to `72f4f157a084f8184b9597ca5bf334b8080e5807`. The handoff documentation commit is a child of `1521ba1643788df6874f905f920a6da29e9d7ff7`; do not assume that parent is still the live head.
+3. Resume the next distinct, caller-backed item in `REFACTOR_ROADMAP.md`; do not repeat the closed WISP/USB RAS source audit or already-passing checker corrections. Preserve the main-only atomic-tree/expected-SHA workflow.
 
 ## Mandatory handoff checkpoint
 
-Before ending, refresh main, frozen backup and exact-head Actions; record only verified outcomes; preserve the full historical engineering log. Update `SESSION_HANDOFF.md` and prepend to `dev_log.md` in one atomic docs commit.
+Before ending, refresh main, frozen backup and exact-head Actions; record only verified outcomes; preserve the complete historical engineering log. Update `SESSION_HANDOFF.md` and prepend `dev_log.md` in one atomic documentation commit. Do not truncate or rotate the root log unless its complete-record count reaches the documented rotation threshold.
 
 ## Cross-session execution mandate
 
