@@ -1,5 +1,6 @@
 /* UDB record lookup and payload-read operations. */
 #include "UDBInternal.h"
+#include "UDBRecordsInternal.h"
 #include <stdio.h>
 
 UDBRecord *UDB_recordAtPid_(UDB *self, PID_TYPE pid)
@@ -18,7 +19,8 @@ UDBRecord *UDB_recordAtPid_(UDB *self, PID_TYPE pid)
 		}
 		return NULL;
 	}
-	record = UDBRecords_recordAtPos_(self->records, pos);
+	/* PID-index offsets are trusted internal mappings; keep lookup O(1). */
+	record = UDBRecords_recordAtKnownPosition_(self->records, pos);
 	if (NULL == record || UDBRecord_isEmpty(record) ||
 		UDBRecord_pid(record) != pid) {
 		fprintf(stderr, "UDB: PID %lu maps to an invalid record; closing database\n",

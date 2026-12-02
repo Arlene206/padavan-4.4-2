@@ -502,6 +502,9 @@ checks = {
         "UDBRecord *UDBRecords_newRecord(UDBRecords *self)",
         "NULL == self->file->file || self->file->maxPos < 0",
         "UDBRecord *UDBRecords_recordAtPos_(UDBRecords *self, PID_TYPE pos)",
+        "UDBRecord *UDBRecords_recordAtKnownPosition_(UDBRecords *self, PID_TYPE pos)",
+        "UDBRecord_headerAtBoundary_(self->file, pos, &persisted_header)",
+        "return UDBRecords_recordAtKnownPosition_(self, pos);",
         "pos < (PID_TYPE)sizeof(PID_TYPE)",
         "UDBRecord *UDBRecords_nextRecord(UDBRecords *self)",
         "UDBRecord *UDBRecords_recordAfter_(UDBRecords *self, UDBRecord *record)",
@@ -517,6 +520,8 @@ checks = {
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordsInternal.h": [
         "UDBRecords_firstEmptyRecordPosAtKnownPosition_(UDBRecords *self,",
+        "UDBRecord *UDBRecords_recordAtKnownPosition_(UDBRecords *self, PID_TYPE pos)",
+        "Use only for positions derived from the PID index or a validated physical",
         "Only call after validating or constructing the target physical boundary.",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordsFreeList.c": [
@@ -714,6 +719,9 @@ checks = {
         "UDBRecord *UDB_recordAtPid_(UDB *self, PID_TYPE pid);",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRead.c": [
+        '#include "UDBRecordsInternal.h"',
+        "UDBRecords_recordAtKnownPosition_(self->records, pos)",
+        "PID-index offsets are trusted internal mappings; keep lookup O(1).",
         "UDBRecord *UDB_recordAtPid_(UDB *self, PID_TYPE pid)",
         "Datum UDB_at_(UDB *self, PID_TYPE pid)",
         "UDBRecord_pid(record) != pid",
@@ -800,6 +808,10 @@ checks = {
         "UDBRecord_saveHeader(&metadata_probe)",
         "UDBRecords_firstEmptyRecordPos_(db->records, forged.pos)",
         "UDB free-list pointer accepted a payload-interior offset",
+        "UDBRecords_recordAtPos_(db->records, forged.pos)",
+        "UDBRecords_recordAtPos_ accepted a payload-interior offset",
+        "UDBRecords_recordAtPos_ rejected a real record boundary",
+        "UDBRecords_recordAfter_ accepted a payload-interior offset",
         "record header writer accepted reserved metadata offset",
         "record header writer accepted a position past EOF",
         "max_before + (PID_TYPE)1",
@@ -3489,10 +3501,44 @@ records_cursor_source = Path(
 ).read_text()
 if records_cursor_source.count("UDBRecords_nextPosition_(") != 3:
     raise SystemExit("UDB sequential/relative cursor offsets are not centralized")
+if records_cursor_source.count("UDBRecords_recordAtKnownPosition_(") != 5:
+    raise SystemExit("UDB trusted cursor lookups are not centralized")
+public_lookup_start = records_cursor_source.find(
+    "UDBRecord *UDBRecords_recordAtPos_(UDBRecords *self, PID_TYPE pos)"
+)
+public_lookup_end = records_cursor_source.find(
+    chr(10) + "int UDBRecords_removeRecord_", public_lookup_start
+)
+public_lookup_body = (
+    records_cursor_source[public_lookup_start:public_lookup_end]
+    if public_lookup_start >= 0 and public_lookup_end > public_lookup_start else ""
+)
+if (
+    not public_lookup_body or
+    public_lookup_body.find("UDBRecord_headerAtBoundary_(self->file, pos, &persisted_header)") < 0 or
+    public_lookup_body.find("UDBRecord_headerAtBoundary_(self->file, pos, &persisted_header)") >
+        public_lookup_body.find("UDBRecords_recordAtKnownPosition_(self, pos)")
+):
+    raise SystemExit("public UDB record lookup must validate physical boundaries before using the fast path")
 
 record_read_source = Path(
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordRead.c"
 ).read_text()
+udb_read_source = Path(
+    "trunk/user/skipdbv2/skipdbv2/udb/UDBRead.c"
+).read_text()
+records_public_header = Path(
+    "trunk/user/skipdbv2/skipdbv2/udb/UDBRecords.h"
+).read_text()
+records_internal_header = Path(
+    "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordsInternal.h"
+).read_text()
+if "UDBRecords_recordAtKnownPosition_" in records_public_header or \
+   "UDBRecords_recordAtKnownPosition_" not in records_internal_header:
+    raise SystemExit("trusted UDB position lookup must remain internal-only")
+if "UDBRecords_recordAtKnownPosition_(self->records, pos)" not in udb_read_source or \
+   "UDBRecords_recordAtPos_(self->records, pos)" in udb_read_source:
+    raise SystemExit("PID-index lookup must retain the O(1) trusted position path")
 if record_read_source.count("UDBRecord_payloadFitsFile_(") != 4:
     raise SystemExit("UDB record extents are not centralized")
 

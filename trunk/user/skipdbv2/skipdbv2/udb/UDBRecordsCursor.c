@@ -12,7 +12,7 @@ UDBRecord *UDBRecords_firstRecord(UDBRecords *self)
 		NULL == self->record || self->file->maxPos < (long)sizeof(PID_TYPE))
 		return NULL;
 	/* The data file begins with firstEmptyPos at offset zero. */
-	return UDBRecords_recordAtPos_(self, sizeof(PID_TYPE));
+	return UDBRecords_recordAtKnownPosition_(self, sizeof(PID_TYPE));
 }
 
 UDBRecord *UDBRecords_newRecord(UDBRecords *self)
@@ -74,22 +74,32 @@ UDBRecord *UDBRecords_nextRecord(UDBRecords *self)
 		return NULL;
 	if (!UDBRecords_nextPosition_(self->record, &nextPos))
 		return NULL;
-	return UDBRecords_recordAtPos_(self, nextPos);
+	return UDBRecords_recordAtKnownPosition_(self, nextPos);
 }
 
 UDBRecord *UDBRecords_recordAfter_(UDBRecords *self, UDBRecord *record)
 {
 	PID_TYPE nextPos;
+	UDBRecordHeader persisted_header;
+
 	if (NULL == self || NULL == record || NULL == self->record ||
 		NULL == self->file || record->file != self->file)
 		return NULL;
+	/* This API accepts an external record pointer; reject payload offsets. */
+	if (!UDBRecord_headerAtBoundary_(self->file, record->pos,
+			&persisted_header))
+		return NULL;
 	if (!UDBRecords_nextPosition_(record, &nextPos))
 		return NULL;
-	return UDBRecords_recordAtPos_(self, nextPos);
+	return UDBRecords_recordAtKnownPosition_(self, nextPos);
 }
 
 
-UDBRecord *UDBRecords_recordAtPos_(UDBRecords *self, PID_TYPE pos)
+/*
+ * Fast path for offsets derived from a validated cursor or the PID index.
+ * Arbitrary externally supplied offsets must use recordAtPos_() below.
+ */
+UDBRecord *UDBRecords_recordAtKnownPosition_(UDBRecords *self, PID_TYPE pos)
 {
 	long file_size;
 
@@ -123,6 +133,39 @@ UDBRecord *UDBRecords_recordAtPos_(UDBRecords *self, PID_TYPE pos)
 		(unsigned long)pos);
 	JFile_close(self->file);
 	return NULL;
+}
+
+/*
+ * Public arbitrary-offset lookup must prove that the requested position is a
+ * physical record boundary. Header-shaped bytes inside payload data are not
+ * records, even when they form a syntactically valid UDBRecordHeader.
+ */
+UDBRecord *UDBRecords_recordAtPos_(UDBRecords *self, PID_TYPE pos)
+{
+	UDBRecordHeader persisted_header;
+	long file_size;
+
+	if (NULL == self || NULL == self->record || NULL == self->file ||
+		NULL == self->file->file || pos < (PID_TYPE)sizeof(PID_TYPE) ||
+		pos > (PID_TYPE)LONG_MAX)
+		return NULL;
+	file_size = self->file->maxPos;
+	if (file_size < 0 || pos > (PID_TYPE)file_size) {
+		fprintf(stderr, "UDBRecords: record position is beyond end of file\n");
+		JFile_close(self->file);
+		return NULL;
+	}
+	if (pos == (PID_TYPE)file_size)
+		return NULL;
+	if ((PID_TYPE)file_size - pos < sizeof(UDBRecordHeader)) {
+		fprintf(stderr, "UDBRecords: truncated record header\n");
+		JFile_close(self->file);
+		return NULL;
+	}
+	if (!UDBRecord_headerAtBoundary_(self->file, pos, &persisted_header))
+		return NULL;
+
+	return UDBRecords_recordAtKnownPosition_(self, pos);
 }
 
 int UDBRecords_removeRecord_(UDBRecords *self, UDBRecord *record)

@@ -5,4 +5,9 @@
 /* Only call after validating or constructing the target physical boundary. */
 int UDBRecords_firstEmptyRecordPosAtKnownPosition_(UDBRecords *self,
                                                    PID_TYPE pos);
+/*
+ * Use only for positions derived from the PID index or a validated physical
+ * record cursor. Arbitrary externally supplied offsets use recordAtPos_().
+ */
+UDBRecord *UDBRecords_recordAtKnownPosition_(UDBRecords *self, PID_TYPE pos);
 #endif

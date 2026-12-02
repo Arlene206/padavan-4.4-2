@@ -60,6 +60,23 @@ static int test_remove_rejects_header_shaped_payload(void)
         goto done;
     }
 
+    /* A syntactically valid header inside payload bytes is not a row. */
+    if (UDBRecords_recordAtPos_(db->records, forged.pos) != NULL ||
+        !UDB_isOpen(db)) {
+        fprintf(stderr, "UDBRecords_recordAtPos_ accepted a payload-interior offset\n");
+        goto done;
+    }
+    if (UDBRecords_recordAtPos_(db->records, UDBRecord_pos(record)) == NULL ||
+        UDBRecord_pid(db->records->record) != pid || !UDB_isOpen(db)) {
+        fprintf(stderr, "UDBRecords_recordAtPos_ rejected a real record boundary\n");
+        goto done;
+    }
+    if (UDBRecords_recordAfter_(db->records, &forged) != NULL ||
+        !UDB_isOpen(db)) {
+        fprintf(stderr, "UDBRecords_recordAfter_ accepted a payload-interior offset\n");
+        goto done;
+    }
+
     UDB_beginTransaction(db);
     if (!db->withinTransaction) {
         fprintf(stderr, "unable to begin payload-header rejection transaction\n");
