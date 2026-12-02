@@ -202,10 +202,8 @@ int JFile_needsSync(JFile *self)
 
 	if (NULL == self)
 		return 0;
-	if (!JFile_streamPairIsConsistent_(self)) {
-		errno = EIO;
+	if (!JFile_validateStreamPair_(self))
 		return 1;
-	}
 	if (NULL == self->log)
 		return 0;
 	/*
@@ -228,10 +226,8 @@ size_t JFile_logSize(JFile *self)
 
 	if (NULL == self)
 		return 0;
-	if (!JFile_streamPairIsConsistent_(self)) {
-		errno = EIO;
+	if (!JFile_validateStreamPair_(self))
 		return (size_t)-1;
-	}
 	if (NULL == self->log)
 		return 0;
 

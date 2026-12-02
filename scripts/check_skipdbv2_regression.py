@@ -4478,7 +4478,9 @@ if (
     "Returns (size_t)-1 when the journal position cannot be queried." not in jfile_header or
     "JFile_logSize(file) != (size_t)-1" not in journal_test or
     "JFile_logSize returned zero after ftell failure" not in journal_test or
-    "JFile_streamPairIsConsistent_(self)" not in log_size_body or
+    "test_metadata_queries_close_incomplete_pairs" not in journal_test or
+    "metadata query left a partial persistence pair open" not in journal_test or
+    "JFile_validateStreamPair_(self)" not in log_size_body or
     "errno = EIO;" not in log_size_body
 ):
     raise SystemExit("JFile_logSize must distinguish a failed or missing journal from an empty journal")
@@ -4491,7 +4493,7 @@ needs_sync_body = (
 )
 if (
     not needs_sync_body or
-    "JFile_streamPairIsConsistent_(self)" not in needs_sync_body or
+    "JFile_validateStreamPair_(self)" not in needs_sync_body or
     "errno = EIO;" not in needs_sync_body or
     "return 1;" not in needs_sync_body or
     "dirty-state query treated a missing journal as clean" not in journal_test
@@ -4509,8 +4511,8 @@ if (
     not consistency_body or
     "self->journalingOn" not in consistency_body or
     "((NULL == self->file) == (NULL == self->log))" not in consistency_body or
-    "JFile_streamPairIsConsistent_(self)" not in needs_sync_body or
-    "JFile_streamPairIsConsistent_(self)" not in log_size_body or
+    "JFile_validateStreamPair_(self)" not in needs_sync_body or
+    "JFile_validateStreamPair_(self)" not in log_size_body or
     "test_missing_data_stream_fails_closed" not in journal_test
 ):
     raise SystemExit("JFile queries must reject either incomplete half of an active journal stream pair")

@@ -1093,6 +1093,86 @@ static int test_missing_journal_commit_methods_fail_closed(void)
 		test_missing_data_commit_fails_closed_(0);
 }
 
+
+static int test_metadata_query_closes_incomplete_pair_(
+	int missing_data, int query_size)
+{
+	JFile *file = JFile_new();
+	const char committed[] = "durable-before-metadata-query";
+	char path[144];
+	FILE *stream;
+	int path_len, passed = 0;
+
+	if (NULL == file)
+		return 0;
+	path_len = snprintf(path, sizeof(path), "jfile_metadata_query_%d_%d_%ld",
+		missing_data, query_size, (long)getpid());
+	if (path_len < 0 || (size_t)path_len >= sizeof(path))
+		goto done;
+	JFile_setPath_(file, path);
+	JFile_remove(file);
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_fwrite(file, (void *)committed, sizeof(committed), 1) != 1)
+		goto done;
+	JFile_commitToFile(file);
+	if (NULL == file->file || NULL == file->log ||
+		!file_contains(file, 0, committed))
+		goto done;
+
+	/* Lose either half of the active journaled stream pair. */
+	stream = missing_data ? file->file : file->log;
+	if (missing_data)
+		file->file = NULL;
+	else
+		file->log = NULL;
+	if (fclose(stream) != 0)
+		goto done;
+
+	errno = 0;
+	if (query_size) {
+		if (JFile_logSize(file) != (size_t)-1 || errno != EIO) {
+			fprintf(stderr, "journal-size query accepted an incomplete stream pair\n");
+			goto done;
+		}
+	} else if (!JFile_needsSync(file) || errno != EIO) {
+		fprintf(stderr, "dirty-state query accepted an incomplete stream pair\n");
+		goto done;
+	}
+	if (file->file != NULL || file->log != NULL) {
+		fprintf(stderr, "metadata query left a partial persistence pair open\n");
+		goto done;
+	}
+
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_logSize(file) != 0 || file->maxPos != (long)sizeof(committed) ||
+		!file_contains(file, 0, committed)) {
+		fprintf(stderr, "metadata query failure damaged committed data\n");
+		goto done;
+	}
+	passed = 1;
+
+done:
+	JFile_remove(file);
+	JFile_free(file);
+	return passed;
+}
+
+static int test_metadata_queries_close_incomplete_pairs(void)
+{
+	int missing_data, query_size;
+
+	for (missing_data = 0; missing_data <= 1; ++missing_data) {
+		for (query_size = 0; query_size <= 1; ++query_size) {
+			if (!test_metadata_query_closes_incomplete_pair_(
+					missing_data, query_size))
+				return 0;
+		}
+	}
+	return 1;
+}
+
 static int test_missing_data_stream_fails_closed(void)
 {
 	JFile *file = JFile_new();
@@ -1121,15 +1201,6 @@ static int test_missing_data_stream_fails_closed(void)
 	file->file = NULL;
 
 	errno = 0;
-	if (!JFile_needsSync(file) || errno != EIO) {
-		fprintf(stderr, "dirty-state query treated a missing data stream as clean\n");
-		goto done;
-	}
-	errno = 0;
-	if (JFile_logSize(file) != (size_t)-1 || errno != EIO) {
-		fprintf(stderr, "journal-size query treated a missing data stream as empty\n");
-		goto done;
-	}
 	JFile_writeLogToFileIfNeeded(file);
 	if (file->file != NULL || file->log != NULL || errno != EIO) {
 		fprintf(stderr, "replay helper kept journal open without its data stream\n");
@@ -1480,6 +1551,10 @@ int main(void)
 	}
 	if (!test_missing_journal_commit_methods_fail_closed()) {
 		fprintf(stderr, "commit APIs did not fail closed after journal loss\n");
+		goto done;
+	}
+	if (!test_metadata_queries_close_incomplete_pairs()) {
+		fprintf(stderr, "JFile metadata queries did not close incomplete stream pairs\n");
 		goto done;
 	}
 	if (!test_missing_data_stream_fails_closed()) {
