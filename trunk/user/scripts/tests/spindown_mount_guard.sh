@@ -25,9 +25,10 @@ spindown_mount_status sda1 "$tmp/mounts" && status=0 || status=$?
 
 # A /dev/disk/by-uuid source must be compared with the target block node.
 mkdir -p "$tmp/dev/disk/by-uuid" "$tmp/stat-bin"
-touch "$tmp/dev/sda" "$tmp/dev/sda1" "$tmp/dev/sdb" "$tmp/dev/sdb1"
+touch "$tmp/dev/sda" "$tmp/dev/sda1" "$tmp/dev/sda1p2" "$tmp/dev/sdb" "$tmp/dev/sdb1"
 touch "$tmp/dev/mmcblk0" "$tmp/dev/mmcblk0p1"
 ln -s "$tmp/dev/sda1" "$tmp/dev/disk/by-uuid/sda-volume"
+ln -s "$tmp/dev/sda1p2" "$tmp/dev/disk/by-uuid/sda-nested-volume"
 ln -s "$tmp/dev/sdb1" "$tmp/dev/disk/by-uuid/sdb-volume"
 ln -s "$tmp/dev/mmcblk0p1" "$tmp/dev/disk/by-uuid/mmc-volume"
 cat > "$tmp/stat-bin/stat" <<'EOF_SPINDOWN_STAT'
@@ -36,6 +37,7 @@ cat > "$tmp/stat-bin/stat" <<'EOF_SPINDOWN_STAT'
 case "${4:-}" in
 	"$SPINDOWN_TEST_DEVICE_ROOT/sda") printf 'block special file:8:0\n' ;;
 	"$SPINDOWN_TEST_DEVICE_ROOT/sda1"|"$SPINDOWN_TEST_DEVICE_ROOT/disk/by-uuid/sda-volume") printf 'block special file:8:1\n' ;;
+	"$SPINDOWN_TEST_DEVICE_ROOT/sda1p2"|"$SPINDOWN_TEST_DEVICE_ROOT/disk/by-uuid/sda-nested-volume") printf 'block special file:8:2\n' ;;
 	"$SPINDOWN_TEST_DEVICE_ROOT/sdb") printf 'block special file:8:16\n' ;;
 	"$SPINDOWN_TEST_DEVICE_ROOT/sdb1"|"$SPINDOWN_TEST_DEVICE_ROOT/disk/by-uuid/sdb-volume") printf 'block special file:8:17\n' ;;
 	"$SPINDOWN_TEST_DEVICE_ROOT/mmcblk0") printf 'block special file:179:0\n' ;;
@@ -58,6 +60,9 @@ spindown_test_mount_status sda "$tmp/alias-mounts" "$tmp/dev" && status=0 || sta
 [ "$status" -eq 0 ]
 spindown_test_mount_status sdb "$tmp/alias-mounts" "$tmp/dev" && status=0 || status=$?
 [ "$status" -eq 1 ]
+printf '%s /mnt/nested ext4 rw 0 0\n' "$tmp/dev/disk/by-uuid/sda-nested-volume" > "$tmp/alias-mounts"
+spindown_test_mount_status sda1 "$tmp/alias-mounts" "$tmp/dev" && status=0 || status=$?
+[ "$status" -eq 0 ]
 printf '%s /mnt/mmc ext4 rw 0 0\n' "$tmp/dev/disk/by-uuid/mmc-volume" > "$tmp/alias-mounts"
 spindown_test_mount_status mmcblk0 "$tmp/alias-mounts" "$tmp/dev" && status=0 || status=$?
 [ "$status" -eq 0 ]

@@ -71,6 +71,9 @@ spindown_mount_source_matches_device() {
 					;;
 			esac
 			case "$spindown_source_suffix" in
+				p[1-9]*) spindown_source_suffix=${spindown_source_suffix#p} ;;
+			esac
+			case "$spindown_source_suffix" in
 				''|0*|*[!0-9]*) ;;
 				*) return 0 ;;
 			esac
@@ -91,7 +94,7 @@ spindown_mount_source_matches_device() {
 
 	case "$spindown_mount_device" in
 		mmcblk[0-9]*) set -- "$spindown_mount_device_root/$spindown_mount_device" "$spindown_mount_device_root/$spindown_mount_device"p[1-9]* ;;
-		*) set -- "$spindown_mount_device_root/$spindown_mount_device" "$spindown_mount_device_root/$spindown_mount_device"[1-9]* ;;
+		*) set -- "$spindown_mount_device_root/$spindown_mount_device" "$spindown_mount_device_root/$spindown_mount_device"[1-9]* "$spindown_mount_device_root/$spindown_mount_device"p[1-9]* ;;
 	esac
 	for spindown_candidate do
 		[ -e "$spindown_candidate" ] || continue
@@ -105,6 +108,9 @@ spindown_mount_source_matches_device() {
 						case "$spindown_candidate_suffix" in p[1-9]*) spindown_candidate_suffix=${spindown_candidate_suffix#p} ;; *) continue ;; esac
 						;;
 					*) ;;
+				esac
+				case "$spindown_candidate_suffix" in
+					p[1-9]*) spindown_candidate_suffix=${spindown_candidate_suffix#p} ;;
 				esac
 				case "$spindown_candidate_suffix" in
 					''|0*|*[!0-9]*) continue ;;
