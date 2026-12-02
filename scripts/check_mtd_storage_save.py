@@ -204,4 +204,10 @@ for token in (
 ):
     assert token in mtd_unlock_test, "MTD unlock regression misses " + token
 
-print("MTD storage save/backup and writer read/seek/erase/rollover/buffer/unlock failure contracts: PASS")
+jffs2_start = mtd_writer.index("case CMD_JFFS2WRITE:")
+jffs2_end = mtd_writer.index("case CMD_FIXTRX:", jffs2_start)
+jffs2_command = mtd_writer[jffs2_start:jffs2_end]
+assert "if (mtd_write_jffs2(device, imagefile, jffs2dir) < 0)" in jffs2_command
+assert "command_status = 1;" in jffs2_command
+
+print("MTD storage save/backup and writer read/seek/erase/rollover/buffer/unlock/JFFS2 failure contracts: PASS")

@@ -956,7 +956,8 @@ int main (int argc, char **argv)
 		case CMD_JFFS2WRITE:
 			if (!unlocked)
 				mtd_unlock(device);
-			mtd_write_jffs2(device, imagefile, jffs2dir);
+			if (mtd_write_jffs2(device, imagefile, jffs2dir) < 0)
+				command_status = 1;
 			break;
 		case CMD_FIXTRX:
 			if (mtd_fixtrx) {

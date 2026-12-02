@@ -2,30 +2,30 @@
 
 ## Current repository state
 
-- Live source parent at the start of this slice: 9393fb0d72d4647ffc5e6d806256b93b3114b07c; fetch live main before any subsequent write.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; read-only and must not be updated or merged.
-- MTD writer has separate fail-closed boundaries: hard image-read errors are not padded/written; absolute and relative seeks are checked; bad-block erase status is propagated; rollover tail writes and closes are checked; exported mtd_write_buffer handles short writes/errors. Existing MTD shell restore/save safeguards include bounded BZ2 decompression, full all-0xff erase verification, private staged extraction, regular non-symlink start script and fail-closed save-lock marker creation.
-- Active fix is explicit mtd unlock <partition>: prior mtd_unlock discarded MEMUNLOCK ioctl and close results, while CMD_UNLOCK always returned success. New policy checks both operations, always attempts close after ioctl error, preserves primary errno, aggregates failures for colon-separated devices, and only makes explicit CMD_UNLOCK fatal. Automatic unlock attempts before erase/write remain best-effort; erase/write have their own checked results.
-- rc.c::write_storage_to_mtd() wraps doSystem("/sbin/mtd_storage.sh %s", "save"). Firmware update checks save before flashing; startup crontab aggregates save failures while continuing crond activation; shutdown save is teardown-gated. Hash checkpoint is published only after successful mtd_write.
-- Old PR #1 is closed/unmerged; do not port it. Its CA trust-store bootstrap and OpenSSL 3 EVP_MAC HMAC changes already exist on main in evolved form.
+- Current main parent for this work: e1ec49fcf7dde6d3ce44a4a8a4e34270ed8e93f5. Always fetch live main before writing.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; read-only.
+- MTD writer protections completed: image-read errors fail closed; absolute partition and relative bad-block seeks checked; bad-block erase status propagated; cross-partition tail write and close checked; exported mtd_write_buffer handles short writes/failures; explicit CMD_UNLOCK now propagates MEMUNLOCK and close failures. Automatic unlock before erase/write remains best effort because later erase/write operations have their own status checks.
+- Active change: CMD_JFFS2WRITE previously ignored mtd_write_jffs2()'s int return. It now sets command_status=1 when that operation fails. Internal JFFS2 generator I/O helpers still require separate audit; do not claim all JFFS2 failure modes are fixed.
+- MTD shell protections include bounded decompression, full-partition erase verification, private staged extraction, regular non-symlink start_script.sh and symlink/non-regular save-lock rejection.
+- rc.c::write_storage_to_mtd() gates firmware update on save result, aggregates crontab persistence failure at startup while continuing crond activation, and only persists on teardown-gated shutdown. Hash checkpoint is published only after successful mtd_write.
+- PR #1 is closed/unmerged; do not port it. CA trust-store bootstrap and OpenSSL 3 EVP_MAC HMAC changes are already on main.
 
-## Exact verification checkpoints
+## Exact validation
 
-- Parent 9393fb0d72d4647ffc5e6d806256b93b3114b07c: MTD workflow #46803243840 PASS (image-read, seek, erase, rollover, buffer-write tests + source checker); AI handoff #46803243864 PASS. XY-C1 #46803243952, Process, NVRAM and file-size guard were running/pending at last observation; poll before treating them as finished.
-- Parent 49049fa25ab884e07f5d216a50263abe255e1d0f: MTD workflow #46802902253 PASS, including source-checker repair after earlier checker selector failure.
-- Parent 3717946110f39c3c121dd66abecac34eb401eacd: initial MTD #46802797257 failed only in Python checker selector (ValueError due escaped newline); its compiled image-read, seek and erase tests passed before checker. Fixed by 49049fa.
-- Parent 9cf72a3432245a6505accd64b7fff64bca74d0be: MTD #46802348358 PASS. Parent b02aa519fd7f51ac25603e345920ed64651f66cc: MTD #46801731108 PASS.
-- Local GNU89 tests passed for image-read, seek, rollover, buffer-write and the new unlock helper. New exact-SHA MTD/XY-C1 checks must be inspected after commit. No MIPS/uClibc target build or physical-router L4 claim unless Build/TRX/artifact and hardware testing are completed.
+- Parent 9393fb0d72d4647ffc5e6d806256b93b3114b07c: MTD #46803243840 PASS including image-read, seek, erase, rollover and buffer-write test/checker; handoff #46803243864 PASS. XY-C1 #46803243952 was in progress on CCache at last poll; recheck build/TRX/artifact and other host workflows.
+- Unlock commit c31fa4501f7602be830160b19cb1150c686c429e: unlock regression step PASS, but MTD #46803980113 failed at checker with ValueError for an escaped-newline function selector. All shell and C regression steps before checker passed.
+- Current main parent fixes that selector using the actual function declaration and a robust source boundary. Checker-only commit did not trigger path-filtered MTD workflow; this JFFS2 mtd.c commit will re-run it.
+- Local GNU89 host tests passed for image-read, seek, rollover, buffer-write and unlock helper. Exact-SHA MTD/XY-C1 for this JFFS2 caller fix pending. No MIPS/uClibc or physical-router L4 claim.
 
 ## Next session first task
 
-- Inspect mtd_write_jffs2() and CMD_JFFS2WRITE: determine whether the implementation can fail while CLI exits 0; add focused regression and propagate returned status if supported by implementation contract.
-- Then inspect target-specific post-write hooks (trx_fixup, mtd_fixtrx, mtd_fixseama, mtd_fixwrgg, mtd_resetbc) for actionable failure statuses without turning documented best-effort paths into hard failures.
+- Audit JFFS2 generator internals in jffs2.c: unchecked lseek, write, erase, bad-block traversal, source-file open/read/close and trx_fixup return. Distinguish hard read error from clean EOF and avoid returning err=0 after partial construction. Add targeted callback-based tests for I/O policy before changing all generator functions.
+- Inspect target-specific hooks only when implementation contract establishes returned failure is actionable.
 
 ## Cross-session execution mandate
 
-- One logical task per atomic complete Git tree/commit. Update main once with force:false and expected SHA; never force push. Re-fetch live ref before writes because concurrent commits have appeared repeatedly.
-- Continue independent work while Actions are pending; fix failures using exact logs. Before context exhaustion, finish the active safe slice and hand off exact SHAs, tests, CI status and next first task. Do not repeat completed audits.
+- One logical slice per atomic complete Git tree/commit. Update main once using force:false and expected SHA; never force push. Re-fetch live main before writes because concurrent commits have repeatedly arrived.
+- Continue independent work while Actions are pending; fix failures using exact logs. Before context exhaustion, hand off exact SHAs, tests, CI state and next first task. Do not repeat completed audits.
 
 ## Closed slice — Require full-sync durability for UDB's two-file transaction marker
 

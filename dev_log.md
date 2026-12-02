@@ -1,3 +1,14 @@
+## 2026-12-02 UTC — Propagate JFFS2 append result to CLI status
+
+- Parent: e1ec49fcf7dde6d3ce44a4a8a4e34270ed8e93f5.
+- Root cause: mtd_write_jffs2() already returns -1 on allocation/no-space/open failures, but CMD_JFFS2WRITE discarded the int and the CLI returned command_status unchanged.
+- Changed command dispatch to set command_status=1 on mtd_write_jffs2() failure; reboot is already gated on command_status==0.
+- Added source-contract assertion in check_mtd_storage_save.py. Existing MTD workflow watches mtd.c and will re-run the full MTD host regression set for this commit.
+- Unlock helper host test passed. MTD workflow #46803980113 passed shell syntax/save/load/backup and all image-read/seek/erase/rollover/buffer/unlock C regression steps, then failed only at Python checker selector; the current main commit fixed its escaped-newline boundary.
+- Next: audit internal jffs2.c source read/write/erase/seek/close failure paths; caller status propagation alone does not imply every internal failure is detected.
+
+---
+
 ## 2026-12-02 UTC — Propagate explicit MTD unlock failures
 
 - Parent: 9393fb0d72d4647ffc5e6d806256b93b3114b07c.
