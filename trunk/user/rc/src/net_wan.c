@@ -6561,11 +6561,26 @@ queue_internet_lost_action_from_policy(int *skip_hook)
 		return queue_internet_lost_action("auto_wan_reconnect_pause",
 					  "automatic WAN reconnect pause");
 #if defined (USE_USB_SUPPORT)
-	case 3:
-		if (get_modem_devnum()) {
-			int priority_status, modem_identity_status;
-			int is_modem_wan = 0;
+	case 3: {
+		int modem_priority = 0, modem_devnum = 0;
+		int modem_config_status, priority_status, modem_identity_status;
+		int is_modem_wan = 0;
 
+		errno = 0;
+		modem_config_status = get_modem_wan_start_config_status(
+			&modem_priority, &modem_devnum);
+		saved_errno = errno;
+		if (modem_config_status != 0) {
+			action_error = detect_internet_operation_error(
+				modem_config_status, saved_errno);
+			logmessage(LOGNAME,
+				   "cannot read USB modem startup configuration before automatic reconnect (status=%d)",
+				   modem_config_status);
+			errno = action_error;
+			return action_error;
+		}
+
+		if (modem_devnum > 0) {
 			errno = 0;
 			modem_identity_status = get_usb_modem_wan_status(
 				0, &is_modem_wan);
@@ -6597,6 +6612,7 @@ queue_internet_lost_action_from_policy(int *skip_hook)
 						  "automatic WAN reconnect");
 		}
 		break;
+	}
 #endif
 	}
 
@@ -7500,11 +7516,19 @@ select_usb_modem_to_wan(void)
 #endif
 
 #if defined (USE_USB_SUPPORT)
-	/* check modem enabled and ready */
-	modem_devnum = get_modem_devnum();
+	/* Read modem readiness and priority together; never clear WAN ownership
+	 * just because the legacy get_modem_devnum() wrapper returned its 0 error
+	 * sentinel after a failed NVRAM snapshot. */
+	status = get_modem_wan_start_config_status(&modem_priority, &modem_devnum);
+	if (status != 0) {
+		logmessage(LOGNAME,
+			   "aborting USB modem WAN selection because startup configuration is unavailable (status=%d)",
+			   status);
+		errno = status;
+		return status;
+	}
 	if (modem_devnum) {
-		priority_status = get_nvram_int_checked_status("modem_prio",
-							 &modem_priority);
+		priority_status = 0;
 		if (priority_status == 0 && modem_priority == 2) {
 			wisp_status = get_apcli_wisp_ifname_status(&wisp_ifname);
 			if (wisp_status != 0) {

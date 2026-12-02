@@ -338,12 +338,22 @@ jobs:
 
           modem_selector = body(wan_network, "select_usb_modem_to_wan(void)")
           modem_selector_compact = "".join(modem_selector.split())
-          assert 'get_nvram_int_checked_status("modem_prio",&modem_priority)' in modem_selector_compact
+          assert "get_modem_wan_start_config_status(&modem_priority,&modem_devnum)" in modem_selector_compact
+          assert "if(status!=0)" in modem_selector_compact
+          assert "get_modem_devnum()" not in modem_selector
           assert "modem_wan_select_device_status(" in modem_selector
-          assert 'nvram_get_int("modem_prio")' not in modem_selector
           assert "if (has_link < 0)" in modem_selector
           assert "link_probe_status = errno > 0 ? errno : EIO;" in modem_selector
-          assert modem_selector.index('get_nvram_int_checked_status("modem_prio"') < modem_selector.index("modem_wan_select_device_status(") < modem_selector.index("set_usb_modem_dev_wan(")
+          assert modem_selector.index("get_modem_wan_start_config_status(") < modem_selector.index("modem_wan_select_device_status(") < modem_selector.index("set_usb_modem_dev_wan(")
+          assert modem_selector.index("if (status != 0)") < modem_selector.index("set_usb_modem_dev_wan(")
+
+          loss_policy = body(wan_network, "queue_internet_lost_action_from_policy(int *skip_hook)")
+          loss_compact = "".join(loss_policy.split())
+          assert "get_modem_wan_start_config_status(&modem_priority,&modem_devnum)" in loss_compact
+          assert "modem_config_status!=0" in loss_compact
+          assert "if(modem_devnum>0)" in loss_compact
+          assert "get_modem_devnum()" not in loss_policy
+          assert loss_policy.index("get_modem_wan_start_config_status(") < loss_policy.index('queue_internet_lost_action("auto_wan_reconnect"')
           ethernet_probe = body(wan_network, "get_wan_ether_link_direct(int is_ap_mode)")
           assert 'get_nvram_int_checked_status("wan_src_phy", &wan_src_phy)' in ethernet_probe
           assert 'nvram_get_int("wan_src_phy")' not in ethernet_probe
