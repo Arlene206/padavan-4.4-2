@@ -130,6 +130,14 @@ require('Optware package updater preserves failure status and closes lifecycle f
 require('. /sbin/optware_lifecycle_lock.sh || exit 1' in mount_caller and
         'optware_lifecycle_lock_acquire' in mount_caller,
         "Optware mount must serialize with service startup")
+require('optware_lifecycle_read_enable_mode' in mount_caller and
+        'nvram get optw_enable' not in mount_caller,
+        "removable Optware mount must fail closed when the NVRAM selector read fails")
+mount_selector_source = mount_caller.index('. /sbin/optware_lifecycle_lock.sh || exit 1')
+mount_selector_read = mount_caller.index('optware_lifecycle_read_enable_mode')
+mount_selector_gate = mount_caller.index('[ "$optw_enable" != "1"')
+require(mount_selector_source < mount_selector_read < mount_selector_gate,
+        "removable Optware mount must load checked NVRAM policy before gating on its selector")
 require('. /sbin/optware_lifecycle_lock.sh || exit 1' in stop_caller and
         'optware_lifecycle_lock_try_acquire' in stop_caller,
         "Optware teardown must retain the nonblocking lock-order policy")

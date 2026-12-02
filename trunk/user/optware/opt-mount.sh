@@ -17,7 +17,11 @@ optware_release_lifecycle_lock()
 }
 
 if [ -z "$mtd_device" ] ; then
-	optw_enable=`nvram get optw_enable`
+	. /sbin/optware_lifecycle_lock.sh || exit 1
+	if ! optw_enable=$(optware_lifecycle_read_enable_mode); then
+		logger -t "$self_name" "cannot read optw_enable from NVRAM; refusing removable-storage startup"
+		exit 1
+	fi
 	[ "$optw_enable" != "1" -a "$optw_enable" != "2" ] && exit 0
 else
 	# Internal MTD/UBI startup is not covered by the removable-storage caller.
