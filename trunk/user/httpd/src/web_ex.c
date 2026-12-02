@@ -4945,11 +4945,16 @@ static void
 do_nvram_file(const char *url, FILE *stream)
 {
 	char *nvram_file = PROFILE_FIFO_DOWNLOAD;
+	int save_result;
 
 	unlink(nvram_file);
 	if (get_login_safe()) {
-		eval("/usr/sbin/nvram", "save", nvram_file);
-		do_file(nvram_file, stream);
+		save_result = eval("/usr/sbin/nvram", "save", nvram_file);
+		if (save_result == 0 && f_exists(nvram_file)) {
+			do_file(nvram_file, stream);
+		} else {
+			websError(stream, 500, "Unable to create a valid NVRAM settings backup.\\n");
+		}
 		unlink(nvram_file);
 	}
 }

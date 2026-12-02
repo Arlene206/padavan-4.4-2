@@ -871,11 +871,20 @@ jobs:
           )[0]
           httpd_header = Path("trunk/user/httpd/src/httpd.h").read_text()
           assert '"/tmp/.httpd-private/settings_d.prf"' in httpd_header
-          assert download.index("unlink(nvram_file);") < download.index(
-              'eval("/usr/sbin/nvram", "save", nvram_file)'
-          ) < download.index("do_file(nvram_file, stream)") < download.rindex(
-              "unlink(nvram_file);"
+          assert "int save_result;" in download
+          save_call = download.index(
+              'save_result = eval("/usr/sbin/nvram", "save", nvram_file)'
           )
+          save_guard = download.index(
+              "if (save_result == 0 && f_exists(nvram_file))"
+          )
+          send_profile = download.index("do_file(nvram_file, stream)")
+          report_failure = download.index(
+              'websError(stream, 500, "Unable to create a valid NVRAM settings backup.'
+          )
+          assert download.index("unlink(nvram_file);") < save_call
+          assert save_call < save_guard < send_profile < report_failure
+          assert send_profile < download.rindex("unlink(nvram_file);")
 
           header_check = restore.index("nvram_profile_parse_header")
           payload_read = restore.index("fread(buf")
