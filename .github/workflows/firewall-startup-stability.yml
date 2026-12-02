@@ -308,14 +308,25 @@ jobs:
           bridge = body(net_lan, "init_bridge(int is_ap_mode, int *switch_wan_status)")
           bridge_compact = " ".join(bridge.split())
           assert "if (switch_wan_status) *switch_wan_status = EIO;" in bridge_compact
-          assert "int switch_vlan_setup_status = is_ap_mode ? 0 : EIO;" in bridge_compact
+          assert "int switch_config_status = 0;" in bridge_compact
+          assert "switch_vlan_setup_status" not in bridge_compact
           assert "int init_bridge(int is_ap_mode, int *switch_wan_status);" in rc_header
           vlan_config = bridge_compact.index("operation_status = switch_config_vlan(1);")
-          vlan_capture = bridge_compact.index("switch_vlan_setup_status = operation_status;", vlan_config)
-          vlan_record = bridge_compact.index('rc_bridge_init_record(&bridge_status, "switch VLAN setup", operation_status);', vlan_capture)
+          vlan_aggregate = bridge_compact.index("switch_config_status = rc_first_service_start_status( switch_config_status, operation_status);", vlan_config)
+          vlan_record = bridge_compact.index('rc_bridge_init_record(&bridge_status, "switch VLAN setup", operation_status);', vlan_aggregate)
           phy_reconcile = bridge_compact.index("switch_power_status = rc_bridge_init_switch_phy_reconcile(")
           wan_ready_publish = bridge_compact.index("*switch_wan_status = rc_bridge_init_wan_readiness_status(", phy_reconcile)
-          assert vlan_config < vlan_capture < vlan_record < phy_reconcile < wan_ready_publish
+          switch_aggregations = []
+          for switch_call in ("operation_status = switch_config_base();", "operation_status = switch_config_storm();", "operation_status = switch_config_link();"):
+              call_pos = bridge_compact.index(switch_call)
+              aggregate_pos = bridge_compact.index("switch_config_status = rc_first_service_start_status( switch_config_status, operation_status);", call_pos)
+              switch_aggregations.append((call_pos, aggregate_pos))
+              assert call_pos < aggregate_pos
+          assert vlan_config < vlan_aggregate < vlan_record
+          assert all(vlan_record < call < aggregate < phy_reconcile for call, aggregate in switch_aggregations)
+          assert phy_reconcile < wan_ready_publish
+          assert "*switch_wan_status = rc_bridge_init_wan_readiness_status( switch_config_status, switch_power_status);" in bridge_compact
+          assert "rc_bridge_init_wan_readiness_status(ENXIO, 0) == ENXIO" in bridge_test
           assert 'rc_bridge_init_record(&bridge_status, "quiesce WAN PHY after switch topology failure", switch_power_status);' in bridge_compact
           assert "rc_bridge_init_wan_readiness_status" in bridge_policy
           assert "test_wan_readiness_requires_confirmed_switch_isolation_and_phy" in bridge_test

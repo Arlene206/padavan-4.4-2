@@ -1,3 +1,12 @@
+## 2026-12-03 05:34 CST — Align WAN readiness checkers with aggregate switch status
+
+- Exact-SHA `0893f32c8b026d651916f62f896860c78fff49ce` confirmed `init_bridge()` publishes WAN readiness from aggregate `switch_config_status` (VLAN, base, storm-control and link results) plus PHY reconciliation. WAN status is initialized to `EIO` before bridge preflight.
+- CI exposed stale duplicated source contracts that still required the removed VLAN-only `switch_vlan_setup_status`: `check_guest_lan_isolation_status.py` (Process and Wireless), `check_wan_vlan_setup.py` (WAN route), and the embedded assertion in Firewall Startup Stability. These were checker drift after the source fix, not compiler/runtime failures.
+- All three contracts now require default-closed WAN status; aggregate each VLAN/base/storm/link result before PHY reconciliation; publish WAN readiness only from aggregate switch and PHY results; and keep a non-VLAN `ENXIO` setup failure blocking even if WAN quiesce succeeds.
+- Parent `0893f32` Actions: Process #46974887053 step 55, Wireless #46974886861 step 3, WAN route #46974886998 step 41, Firewall #46974886660 step 11 failed at those stale assertions. This SHA is not validated until its own exact-head Actions complete. No local compile/build/test environment.
+
+---
+
 ## 2026-12-03 05:29 CST — Block WAN startup after any switch configuration failure
 
 - Source review found a fail-closed gap in the readiness handoff: `init_bridge()` aggregates VLAN, switch base, storm-control and link configuration into `switch_config_status` and deliberately powers down the WAN PHY if any of them fail. But it published WAN readiness using only `switch_vlan_setup_status` plus the status of the successful quiesce operation. Thus a base/storm/link failure with a successful PHY-off operation became status 0 and could pass PID 1's firewall/WAN-start gate.

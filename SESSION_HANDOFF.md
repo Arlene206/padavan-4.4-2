@@ -1,37 +1,35 @@
-# Current handoff — 2026-12-03 05:29 CST (full switch setup gates WAN readiness)
+# Current handoff — 2026-12-03 05:34 CST (aggregate switch readiness checker alignment)
 
 ## Current repository state
 
-- Repository `Arlene206/padavan-4.4-2`; active `main`; parent for this atomic readiness fix: `2bad564aa88ddb17aa4e39db1b0434b2b49a6bc8`.
+- Repository `Arlene206/padavan-4.4-2`; active `main`; parent for this atomic checker-alignment commit: `0893f32c8b026d651916f62f896860c78fff49ce`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- Main-only. No local checkout/compiler/build tree. Legacy PR #1 remains closed/unmerged and superseded by `74b66ff960457379518d13c723c44a3515e6a228`.
-- Concurrent commit `1f73772abddd9a516aafddf9999ef3c0e68bf415` fixed UDB cursor-position header/payload identity invalidation. Commit `2bad564aa88ddb17aa4e39db1b0434b2b49a6bc8` restored explicit WAN/LAN switch port apply/status calls required by the existing Process lifecycle source contract; exact Actions were pending at the last check.
+- No local checkout/compiler/build tree. Main-only.
+- Commit `0893f32c8b026d651916f62f896860c78fff49ce` fixed fail-open WAN readiness: VLAN/base/storm/link results aggregate into `switch_config_status`; readiness uses that aggregate plus WAN PHY result; regression covers non-VLAN error with successful quiesce.
 
 ## Active task
 
-- `6b69e4c` propagated switch link-setting NVRAM read errors and preflighted all WAN/LAN selectors before PHY writes.
-- Follow-up source review found its fail-closed path was not complete: `init_bridge()` accumulated VLAN, base, storm-control and link-configuration failures in `switch_config_status` and quiesced WAN PHY on any failure, but published readiness from only `switch_vlan_setup_status` and the result of that successful quiesce. A non-VLAN failure could therefore be converted back to READY and pass PID 1's WAN-start gate even while WAN PHY was intentionally powered down.
-- This fix passes aggregate `switch_config_status` into `rc_bridge_init_wan_readiness_status()`. The policy regression includes a base/storm/link failure with successful WAN quiesce; Process workflow static contract now requires aggregate status and removes the VLAN-only sentinel.
+- Parent `0893f32` revealed stale static assertions in `scripts/check_guest_lan_isolation_status.py`, `scripts/check_wan_vlan_setup.py`, and `.github/workflows/firewall-startup-stability.yml`. They still required deleted VLAN-only `switch_vlan_setup_status`.
+- This slice aligns those checkers with aggregate switch status, default-closed WAN status, per-operation result aggregation before PHY reconciliation, and the `ENXIO` non-VLAN error regression. Process, Wireless, WAN route and Firewall workflows run these checks.
 
 ## Verification boundary
 
-- Parent `2bad564aa88ddb17aa4e39db1b0434b2b49a6bc8`: exact-head Actions must not be counted as validation of this new SHA. Earlier process run #46973726720 exposed an embedded static-contract mismatch from computed `port_id`; commit `2bad564` restores the existing explicit WAN/LAN path required by that test.
-- No local compilation or tests. Exact-head Process lifecycle workflow must pass both the switch WAN readiness integration and checked link NVRAM source contract. Also check NVRAM audit, SkipDBv2 and XY-C1.
-- Firmware L3 requires Build XY-C1, TRX verification and artifact upload on one exact SHA. Physical-router L4 remains NOT VERIFIED.
+- Parent `0893f32c8b026d651916f62f896860c78fff49ce`: Process #46974887053 step 55, Wireless #46974886861 step 3, WAN route #46974886998 step 41, Firewall #46974886660 step 11 failed at obsolete static contracts. These are parent failures, not results for this checker update.
+- Exact-head Actions must validate this commit. No local compile/test. Firmware L3 requires Build XY-C1, TRX verification and artifact upload on one exact SHA; hardware L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and exact-head Actions for THIS COMMIT. Inspect Process lifecycle, especially aggregate switch readiness and switch-link NVRAM preflight; fix exact-SHA failures before advancing.
-2. Require NVRAM transaction boundary and SkipDBv2 workflows to pass on this SHA; distinguish cancelled workflows from failures.
-3. Check XY-C1 Build, TRX verification and artifact upload on the same SHA before any firmware L3 claim. Continue independent network/wireless and service lifecycle audit while jobs are pending.
+1. Fetch live main and exact-SHA Actions for THIS COMMIT. Confirm Process, Wireless, WAN route and Firewall readiness checks pass; inspect any further mismatches.
+2. Check SkipDBv2/NVRAM and XY-C1 on this same SHA; do not transfer statuses from parent 0893.
+3. Continue independent source-backed network/wireless and service lifecycle work while Actions are pending.
 
 ## Mandatory handoff checkpoint
 
-Before ending, leave exact first action, commit SHA, test evidence and current Actions state. Continue independent safe work while CI is pending.
+Before ending, record exact first action, commit SHA, regression evidence and Actions state. Continue independent work; do not ask the user to choose a task.
 
 # Cross-session execution mandate
 
-Use one atomic Git tree/commit per logical source/test/checker slice. Re-fetch main before tree creation and immediately before updating the ref; update only `main` with `force:false` and exact `expected_sha`. Never force-push, create feature branches/PRs, or modify the frozen backup.
+Use one atomic Git tree/commit per logical source/test/checker slice. Re-fetch main before tree creation and immediately before ref update; update only `main` using `force:false` and exact `expected_sha`. Never force-push, create feature branches/PRs, or modify the frozen backup.
 
 
 ---
