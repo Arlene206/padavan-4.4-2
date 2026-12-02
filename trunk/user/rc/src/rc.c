@@ -3045,19 +3045,19 @@ handle_notifications(void)
 		}
 		else if (strcmp(entry->d_name, RCN_RESTART_CHNROUTE_UPD) == 0)
 		{
-			update_chnroute();
+			action_result = rc_notify_merge_action_result(action_result, update_chnroute());
 		}
 		else if (strcmp(entry->d_name, RCN_RESTART_GFWLIST_UPD) == 0)
 		{
-			update_gfwlist();
+			action_result = rc_notify_merge_action_result(action_result, update_gfwlist());
 		}
 		else if (strcmp(entry->d_name, RCN_RESTART_DLINK) == 0)
 		{
-			update_dlink();
+			action_result = rc_notify_merge_action_result(action_result, update_dlink());
 		}
 		else if (strcmp(entry->d_name, RCN_RESTART_REDLINK) == 0)
 		{
-			reset_dlink();
+			action_result = rc_notify_merge_action_result(action_result, reset_dlink());
 		}
 #endif
 #if defined(APP_VLMCSD)

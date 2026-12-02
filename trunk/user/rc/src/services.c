@@ -1714,19 +1714,19 @@ int restart_ss_tunnel(void)
 	return start_ss_tunnel_with_mode(ss_tunnel_mode);
 }
 
-void update_chnroute(void){
-	eval("/bin/sh","-c","/usr/bin/update_chnroute.sh force &");
+int update_chnroute(void){
+	return eval("/bin/sh","-c","/usr/bin/update_chnroute.sh force &");
 }
 
-void update_gfwlist(void){
-	eval("/bin/sh","-c","/usr/bin/update_gfwlist.sh force &");
+int update_gfwlist(void){
+	return eval("/bin/sh","-c","/usr/bin/update_gfwlist.sh force &");
 }
-void update_dlink(void){
-	eval("/bin/sh","-c","/usr/bin/update_dlink.sh start &");
+int update_dlink(void){
+	return eval("/bin/sh","-c","/usr/bin/update_dlink.sh start &");
 }
 
-void reset_dlink(void){
-	eval("/bin/sh","-c","/usr/bin/update_dlink.sh reset &");
+int reset_dlink(void){
+	return eval("/bin/sh","-c","/usr/bin/update_dlink.sh reset &");
 }
 #endif
 

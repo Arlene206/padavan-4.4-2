@@ -248,6 +248,33 @@ jobs:
               assert "return stop_status;" in restart_body if name == "restart_sshd" else "stop_status" in restart_body
           assert "rc_notify_merge_action_result(action_result, restart_sshd())" in handler
           assert "rc_notify_merge_action_result(action_result, restart_lltd())" in handler
+
+          # Detached update workers still need their synchronous launcher status
+          # to reach the notification queue; otherwise PID 1 consumes a marker
+          # even when it cannot start the shell worker at all.
+          update_workers = (
+              ("update_chnroute", RCN_RESTART_CHNROUTE_UPD,
+               'eval("/bin/sh","-c","/usr/bin/update_chnroute.sh force &")'),
+              ("update_gfwlist", RCN_RESTART_GFWLIST_UPD,
+               'eval("/bin/sh","-c","/usr/bin/update_gfwlist.sh force &")'),
+              ("update_dlink", RCN_RESTART_DLINK,
+               'eval("/bin/sh","-c","/usr/bin/update_dlink.sh start &")'),
+              ("reset_dlink", RCN_RESTART_REDLINK,
+               'eval("/bin/sh","-c","/usr/bin/update_dlink.sh reset &")'),
+          )
+          for name, event_name, launcher in update_workers:
+              declaration = "int " + name + "(void);"
+              assert declaration in rc_header, name
+              assert "void " + name + "(void);" not in rc_header, name
+              worker = function_body(services, "int " + name + "(void)")
+              compact_worker = "".join(worker.split())
+              assert "return" + "".join(launcher.split()) + ";" in compact_worker, name
+              event = function_body(
+                  handler, "else if (strcmp(entry->d_name, " + event_name + ") == 0)"
+              )
+              assert "rc_notify_merge_action_result(action_result, " + name + "())" in event, name
+              assert name + "();" not in event, name
+
           services = open("trunk/user/rc/src/services.c").read()
           optional_policy = (ROOT / "trunk/user/rc/src/optional_daemon_policy.h").read_text()
           optional_test = (ROOT / "trunk/user/rc/src/tests/optional_daemon_policy.c").read_text()

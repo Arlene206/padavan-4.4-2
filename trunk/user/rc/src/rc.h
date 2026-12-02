@@ -596,10 +596,10 @@ int restart_ss(void);
 int stop_ss_tunnel(void);
 int start_ss_tunnel(void);
 int restart_ss_tunnel(void);
-void update_chnroute(void);
-void update_gfwlist(void);
-void update_dlink(void);
-void reset_dlink(void);
+int update_chnroute(void);
+int update_gfwlist(void);
+int update_dlink(void);
+int reset_dlink(void);
 #endif
 #if defined(APP_VLMCSD)
 int is_vlmcsd_run(void);
