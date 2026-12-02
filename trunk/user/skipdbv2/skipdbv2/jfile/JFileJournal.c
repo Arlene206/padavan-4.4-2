@@ -20,8 +20,13 @@ void JFile_writeLogToFileIfNeeded(JFile *self)
 {
 	long log_pos;
 
-	if (NULL == self || NULL == self->log)
+	if (NULL == self)
 		return;
+	if (NULL == self->log) {
+		if (self->journalingOn && NULL != self->file)
+			JFile_closeAfterPersistenceFailure_(self, EIO);
+		return;
+	}
 
 	errno = 0;
 	log_pos = ftell(self->log);
@@ -175,22 +180,42 @@ int JFile_needsSync(JFile *self)
 {
 	long pos;
 
-	if (NULL == self || NULL == self->log)
+	if (NULL == self)
 		return 0;
+	if (NULL == self->log) {
+		if (self->journalingOn && NULL != self->file) {
+			errno = EIO;
+			return 1;
+		}
+		return 0;
+	}
 	/*
 	 * A failed position query is not evidence that the journal is empty.
 	 * Report dirty so callers cannot treat an unreadable journal as clean.
 	 */
+	errno = 0;
 	pos = ftell(self->log);
-	return pos < 0 || pos != 0;
+	if (pos < 0) {
+		if (errno == 0)
+			errno = EIO;
+		return 1;
+	}
+	return pos != 0;
 }
 
 size_t JFile_logSize(JFile *self)
 {
 	long pos;
 
-	if (NULL == self || NULL == self->log)
+	if (NULL == self)
 		return 0;
+	if (NULL == self->log) {
+		if (self->journalingOn && NULL != self->file) {
+			errno = EIO;
+			return (size_t)-1;
+		}
+		return 0;
+	}
 
 	errno = 0;
 	pos = ftell(self->log);

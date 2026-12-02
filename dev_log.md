@@ -1,3 +1,11 @@
+## 2026-12-02 — Keep a missing journal from appearing clean
+
+- The rollback-flush fault test proves an open JFile can retain its data FILE after the journal FILE has been closed. With journaling still enabled, the old `JFile_needsSync()` returned clean, `JFile_logSize()` returned zero and the replay-if-needed helper no-oped.
+- Missing journal on an open journaling-enabled JFile now yields dirty / `(size_t)-1` with `EIO`; the replay helper closes the remaining data stream. Regression asserts all three states before reopen and verifies the previously committed record remains intact.
+- Parent `d6d36775b8568fc0864bfd11019470ef450750b8`; exact SkipDBv2 #46939385486 passed the full target build and CTest 60/60. New exact-head Actions pending; no local compile is claimed.
+
+---
+
 ## 2026-12-02 — Fail closed when JFile's replay helper cannot query journal position
 
 - `JFile_writeLogToFileIfNeeded()` previously used a direct `ftell() > 0` condition; `ftell() == -1` silently bypassed replay and left the coordinated file/journal streams open. It now checks the return value and closes both streams with normalized `EIO` on an unknown journal position.

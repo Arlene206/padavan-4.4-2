@@ -1,35 +1,35 @@
-# Current handoff — 2026-12-02 (JFile journal position failure paths)
+# Current handoff — 2026-12-02 (JFile missing-journal state)
 
 ## Repository state
 
-- Parent main SHA for this follow-up: `0014aa73729a40cd2be5972e245a3a0431ac259f`.
+- Parent main SHA for this slice: `d6d36775b8568fc0864bfd11019470ef450750b8`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; read-only).
-- Main-only. No local checkout/toolchain; no local compile or test result is claimed.
+- Main-only. No local checkout/toolchain; no local compilation is claimed.
 
-## Recent SkipDBv2/JFile work
+## Completed JFile position-query slices
 
-- `129cb04764d64b934fbef6e1101f4ace73789ebc` plus diagnostic follow-up `7659b0c44f1fed9d4c32245ebbf6d146a62c683c` added separate UDB index-journal and records-journal stdio-error tests. Exact SkipDBv2 #46936226845 passed Configure, full target build and CTest.
-- `0014aa73729a40cd2be5972e245a3a0431ac259f` changes `JFile_logSize()` to return `(size_t)-1` rather than zero when `ftell()` fails, documents the sentinel, and adds wrapped-`ftell` regression plus a static checker.
-- Exact-head SkipDBv2 #46938307540 is currently IN_PROGRESS (job #143665676830); other exact-head Actions were queued/in progress at last check. No combined status has been reported yet.
-- XY-C1 firmware L3 remains verified only for production SHA `4b109ad4e0f9735a41235686ad194a3846218088` (Build/TRX/artifact all passed in #46934381965). Test/docs-only XY jobs were host-only and skipped firmware build. Physical-router L4 is NOT VERIFIED.
+- `0014aa73729a40cd2be5972e245a3a0431ac259f`: `JFile_logSize()` returns the documented `(size_t)-1` sentinel on `ftell()` failure and has a wrapped-`ftell` regression. Exact-head SkipDBv2 #46938307540 passed all targets and CTest 60/60.
+- `d6d36775b8568fc0864bfd11019470ef450750b8`: `JFile_writeLogToFileIfNeeded()` fails closed when its `ftell()` fails; its regression creates a committed journal, injects the failure and verifies reopen replays the durable value. Exact-head SkipDBv2 #46939385486 passed all targets and CTest 60/60.
+- On `d6d367...`, UDP #46939385378, NFQUEUE #46939385392, AI handoff #46939384990 and 802.1x #46939384935 passed. Process #46939385480, XY-C1 #46939385404 and NVRAM #46939385354 were in progress at last check.
+- Firmware L3 remains verified only for production SHA `4b109ad4e0f9735a41235686ad194a3846218088` (#46934381965 Build/TRX/artifact pass). Test-only XY jobs do not create new firmware L3 evidence. Physical-router L4 is NOT VERIFIED.
 
-## Active JFile fix
+## Active defect
 
-- `JFile_writeLogToFileIfNeeded()` previously used `ftell(self->log) > 0` directly in its condition. A failed position query returned -1, silently skipping journal replay while leaving the coordinated streams open.
-- This slice captures the query result, closes both persistence streams with normalized `EIO` on failure, and adds a regression with an already committed journal: force the `ftell` failure, require fail-closed state, reopen, and verify the durable value is replayed.
-- Exact-head SkipDBv2 and dependent Actions are pending for this follow-up. The preceding `JFile_logSize()` commit's exact SkipDBv2 job remains in progress at last observation.
+- The existing rollback-flush regression proves an open JFile can retain its data FILE after the journal FILE has been closed. With journaling still enabled, `JFile_needsSync()` reports clean, `JFile_logSize()` reports zero, and the replay-if-needed helper silently returns.
+- This slice treats a missing journal on an open, journaling-enabled JFile as an I/O failure: dirty-state query reports dirty with `EIO`, log-size query returns `(size_t)-1` with `EIO`, and replay-if-needed closes the remaining data stream. The regression verifies all three behaviors and then reopens to check the previous committed data survives.
+- Exact-head SkipDBv2 and dependent Actions are pending; no local build/test claim.
 
 ## Next task
 
-1. Inspect exact-head SkipDBv2 regression and all Actions for the new commit; investigate any actual failure.
-2. Once both JFile position-query regressions pass, continue with a separate concrete UDB/JFile persistence invariant; preserve parent-stream checks, direct-reopen semantics, full-sync commit-marker durability and O(1) PID lookup.
-3. Keep L3 tied to the exact production firmware SHA; do not claim physical L4.
+1. Inspect the new exact SHA's SkipDBv2 run and dependent Actions; repair any actual failure from its logs.
+2. Continue only with a concrete persistence invariant, preserving parent-stream reconciliation, direct-reopen behavior, durable transaction markers and O(1) PID lookup.
+3. Keep L3 tied to the exact production SHA and L4 unverified.
 
 ## Commit protocol
 
-- Re-fetch main, create all changed blobs, one complete tree and one commit on the observed parent; update main only with `force:false` and `expected_sha`.
-- Re-fetch main before ref update. If it moved, rebuild the entire tree on the new head. Never force-push or modify the frozen backup.
-- PENDING is not PASS; host-only XY-C1 is not firmware validation.
+- Re-fetch main before tree creation and again before the ref update. Put all complete blobs into one tree and one commit; update main with `force:false` and `expected_sha`.
+- If main moves, rebuild on the new parent. Never force-push, create a PR/work branch, or touch the frozen backup.
+- PENDING is not PASS; host-only XY-C1 is not firmware Build/TRX/artifact validation.
 
 ---
 

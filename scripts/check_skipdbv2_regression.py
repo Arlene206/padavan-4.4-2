@@ -4455,10 +4455,26 @@ if (
     "return (size_t)-1;" not in log_size_body or
     "Returns (size_t)-1 when the journal position cannot be queried." not in jfile_header or
     "JFile_logSize(file) != (size_t)-1" not in journal_test or
-    "JFile_logSize returned zero after ftell failure" not in journal_test
+    "JFile_logSize returned zero after ftell failure" not in journal_test or
+    "self->journalingOn && NULL != self->file" not in log_size_body or
+    "errno = EIO;" not in log_size_body
 ):
-    raise SystemExit("JFile_logSize must distinguish a failed ftell from an empty journal")
+    raise SystemExit("JFile_logSize must distinguish a failed or missing journal from an empty journal")
 
+needs_sync_start = jfile_journal_source.find("int JFile_needsSync(JFile *self)")
+needs_sync_end = jfile_journal_source.find(chr(10) + "}", needs_sync_start)
+needs_sync_body = (
+    jfile_journal_source[needs_sync_start:needs_sync_end]
+    if needs_sync_start >= 0 and needs_sync_end > needs_sync_start else ""
+)
+if (
+    not needs_sync_body or
+    "self->journalingOn && NULL != self->file" not in needs_sync_body or
+    "errno = EIO;" not in needs_sync_body or
+    "return 1;" not in needs_sync_body or
+    "dirty-state query treated a missing journal as clean" not in journal_test
+):
+    raise SystemExit("JFile dirty-state query must report a missing journal on an open journaled file")
 write_if_needed_start = jfile_journal_source.find(
     "void JFile_writeLogToFileIfNeeded(JFile *self)"
 )
@@ -4475,9 +4491,12 @@ if (
     "log_pos = ftell(self->log);" not in write_if_needed_body or
     "if (log_pos < 0)" not in write_if_needed_body or
     "JFile_closeAfterPersistenceFailure_(self, errno);" not in write_if_needed_body or
+    "JFile_closeAfterPersistenceFailure_(self, EIO);" not in write_if_needed_body or
+    "self->journalingOn && NULL != self->file" not in write_if_needed_body or
     "void JFile_writeLogToFileIfNeeded(JFile *self);" not in jfile_internal_header or
     "test_write_log_if_needed_fails_closed_on_ftell_error" not in journal_test or
-    "write-log-if-needed ignored an ftell failure or left streams open" not in journal_test
+    "write-log-if-needed ignored an ftell failure or left streams open" not in journal_test or
+    "replay helper left the data stream open without its journal" not in journal_test
 ):
     raise SystemExit("JFile replay-if-needed helper must fail closed when journal position is unknown")
 

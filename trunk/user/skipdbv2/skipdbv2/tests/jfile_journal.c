@@ -441,8 +441,23 @@ static int test_failed_journal_rollback_flush_closes_stream(void)
 		goto done;
 	jfile_failure_stream = NULL;
 	jfile_fail_fwrite_call = 0;
-	if (file->log != NULL) {
-		fprintf(stderr, "failed rollback flush left a writable journal stream open\n");
+	if (file->log != NULL || NULL == file->file) {
+		fprintf(stderr, "failed rollback flush left an inconsistent stream pair open\n");
+		goto done;
+	}
+	errno = 0;
+	if (!JFile_needsSync(file) || errno != EIO) {
+		fprintf(stderr, "dirty-state query treated a missing journal as clean\n");
+		goto done;
+	}
+	errno = 0;
+	if (JFile_logSize(file) != (size_t)-1 || errno != EIO) {
+		fprintf(stderr, "journal-size query treated a missing journal as empty\n");
+		goto done;
+	}
+	JFile_writeLogToFileIfNeeded(file);
+	if (file->file != NULL || file->log != NULL || errno != EIO) {
+		fprintf(stderr, "replay helper left the data stream open without its journal\n");
 		goto done;
 	}
 
