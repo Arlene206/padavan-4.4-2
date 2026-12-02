@@ -2684,7 +2684,11 @@ for marker in (
     assert marker in char_to_ascii_test, marker
 
 misc_init = c_function_body(rc_source, "nvram_convert_misc_values(void)")
-assert misc_init.count("char_to_ascii(buff, sizeof(buff), nvram_wlan_get(") == 2
+assert misc_init.count("char_to_ascii(buff, sizeof(buff), wlan_value)") == 2
+assert "rc_nvram_wlan_read_checked(" in misc_init
+assert "rc_nvram_wlan_read_int_checked(" in misc_init
+assert "nvram_wlan_get(" not in misc_init
+assert "nvram_wlan_get_int(" not in misc_init
 assert "char buff[RC_CHAR_TO_ASCII_MAX_OUTPUT_SIZE];" in misc_init
 assert misc_init.count("if (char_to_ascii(") == 2
 assert "return status;" in misc_init
