@@ -173,6 +173,82 @@ mock_ioctl(int fd, unsigned long request, ...)
     return ioctl_result;
 }
 
+
+static int proc_fopen_calls, proc_fopen_interrupts, proc_fopen_error;
+static const char *proc_fopen_path, *proc_fopen_mode;
+static FILE *proc_fopen_result;
+static int proc_fgets_calls, proc_fgets_interrupts, proc_fgets_error;
+static int proc_fgets_eof, proc_ferror_state, proc_clearerr_calls;
+
+static void reset_proc_stream(void)
+{
+    proc_fopen_calls = proc_fopen_interrupts = proc_fopen_error = 0;
+    proc_fopen_path = proc_fopen_mode = NULL;
+    proc_fopen_result = NULL;
+    proc_fgets_calls = proc_fgets_interrupts = proc_fgets_error = 0;
+    proc_fgets_eof = proc_ferror_state = proc_clearerr_calls = 0;
+    errno = 0;
+}
+
+static FILE *mock_proc_fopen(const char *path, const char *mode)
+{
+    ++proc_fopen_calls;
+    proc_fopen_path = path;
+    proc_fopen_mode = mode;
+    if (proc_fopen_interrupts > 0) {
+        --proc_fopen_interrupts;
+        errno = EINTR;
+        return NULL;
+    }
+    if (proc_fopen_error) {
+        errno = proc_fopen_error;
+        return NULL;
+    }
+    return proc_fopen_result;
+}
+
+static char *mock_proc_fgets(char *buffer, int capacity, FILE *stream)
+{
+    (void)stream;
+    ++proc_fgets_calls;
+    if (proc_fgets_interrupts > 0) {
+        --proc_fgets_interrupts;
+        proc_ferror_state = 1;
+        errno = EINTR;
+        return NULL;
+    }
+    if (proc_fgets_error) {
+        proc_ferror_state = 1;
+        errno = proc_fgets_error;
+        return NULL;
+    }
+    if (proc_fgets_eof) {
+        proc_ferror_state = 0;
+        return NULL;
+    }
+    if (capacity < 5) {
+        proc_ferror_state = 1;
+        errno = ERANGE;
+        return NULL;
+    }
+    proc_ferror_state = 0;
+    strcpy(buffer, "mtd0: 00010000 \"rootfs\"\n");
+    return buffer;
+}
+
+static int mock_proc_ferror(FILE *stream)
+{
+    (void)stream;
+    return proc_ferror_state;
+}
+
+static void mock_proc_clearerr(FILE *stream)
+{
+    (void)stream;
+    ++proc_clearerr_calls;
+    proc_ferror_state = 0;
+}
+
 int main(void)
 {
     char buffer[16] = {'a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p'};
@@ -465,6 +541,99 @@ int main(void)
     status = mtd_io_ioctl_with_retry(NULL, 15, 0x1003UL, &ioctl_output);
     if (status != -1 || errno != EINVAL || ioctl_calls != 0)
         return fail("missing MTD ioctl callback was accepted");
+
+
+    reset_proc_stream();
+    proc_fopen_interrupts = 2;
+    proc_fopen_result = (FILE *)1;
+    {
+        FILE *stream = mtd_io_fopen_with_retry(mock_proc_fopen, "/proc/mtd", "r");
+        if (stream != (FILE *)1 || proc_fopen_calls != 3 ||
+            strcmp(proc_fopen_path, "/proc/mtd") != 0 ||
+            strcmp(proc_fopen_mode, "r") != 0)
+            return fail("procfs table open did not retry EINTR with original path and mode");
+    }
+
+    reset_proc_stream();
+    proc_fopen_interrupts = (int)MTD_IO_MAX_INTERRUPTS + 1;
+    errno = 0;
+    if (mtd_io_fopen_with_retry(mock_proc_fopen, "/proc/mtd", "r") != NULL ||
+        errno != EINTR || proc_fopen_calls != (int)MTD_IO_MAX_INTERRUPTS + 1)
+        return fail("persistent procfs table open EINTR was not bounded");
+
+    reset_proc_stream();
+    proc_fopen_error = EACCES;
+    errno = 0;
+    if (mtd_io_fopen_with_retry(mock_proc_fopen, "/proc/mtd", "r") != NULL ||
+        errno != EACCES || proc_fopen_calls != 1)
+        return fail("hard procfs table open error was retried or overwritten");
+
+    reset_proc_stream();
+    proc_fgets_interrupts = 1;
+    {
+        char line[64];
+        int read_status = mtd_io_fgets_with_retry(
+            mock_proc_fgets, mock_proc_ferror, mock_proc_clearerr,
+            line, (int)sizeof(line), (FILE *)1);
+        if (read_status != 1 || proc_fgets_calls != 2 ||
+            proc_clearerr_calls != 1 ||
+            strcmp(line, "mtd0: 00010000 \"rootfs\"\n") != 0)
+            return fail("procfs table read did not clear and retry EINTR");
+    }
+
+    reset_proc_stream();
+    proc_fgets_interrupts = (int)MTD_IO_MAX_INTERRUPTS + 1;
+    errno = 0;
+    {
+        char line[64];
+        int read_status = mtd_io_fgets_with_retry(
+            mock_proc_fgets, mock_proc_ferror, mock_proc_clearerr,
+            line, (int)sizeof(line), (FILE *)1);
+        if (read_status != -1 || errno != EINTR ||
+            proc_fgets_calls != (int)MTD_IO_MAX_INTERRUPTS + 1)
+            return fail("persistent procfs table read EINTR was not bounded");
+    }
+
+    reset_proc_stream();
+    proc_fgets_error = EIO;
+    errno = 0;
+    {
+        char line[64];
+        int read_status = mtd_io_fgets_with_retry(
+            mock_proc_fgets, mock_proc_ferror, mock_proc_clearerr,
+            line, (int)sizeof(line), (FILE *)1);
+        if (read_status != -1 || errno != EIO || proc_fgets_calls != 1)
+            return fail("hard procfs table read error was treated as EOF");
+    }
+
+    reset_proc_stream();
+    proc_fgets_eof = 1;
+    errno = EACCES;
+    {
+        char line[64];
+        int read_status = mtd_io_fgets_with_retry(
+            mock_proc_fgets, mock_proc_ferror, mock_proc_clearerr,
+            line, (int)sizeof(line), (FILE *)1);
+        if (read_status != 0 || errno != 0 || proc_fgets_calls != 1)
+            return fail("clean procfs table EOF inherited stale errno");
+    }
+
+    reset_proc_stream();
+    errno = EACCES;
+    {
+        char line[64];
+        int read_status = mtd_io_fgets_with_retry(
+            mock_proc_fgets, mock_proc_ferror, mock_proc_clearerr,
+            line, (int)sizeof(line), (FILE *)1);
+        if (read_status != 1 || errno != 0)
+            return fail("successful procfs table read retained stale errno");
+    }
+
+    errno = 0;
+    if (mtd_io_fgets_with_retry(NULL, mock_proc_ferror, mock_proc_clearerr,
+                                buffer, (int)sizeof(buffer), (FILE *)1) != -1 ||
+        errno != EINVAL)
+        return fail("missing procfs read callback was accepted");
 
     puts("JFFS2 MTD output failure propagation regression: PASS");
     return 0;

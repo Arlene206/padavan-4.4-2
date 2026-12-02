@@ -357,6 +357,15 @@ assert "ioctl(context->fd, MEMERASE, &erase_info)" in mtd_writer
 assert "mtd_io_open_with_retry" in mtd_io_retry_header
 assert "mtd_io_should_retry(&interruptions, 0)" in mtd_io_retry_header
 assert "mtd_io_ioctl_with_retry" in mtd_io_retry_header
+assert "mtd_io_fopen_with_retry" in mtd_io_retry_header
+assert "mtd_io_fgets_with_retry" in mtd_io_retry_header
+assert "mtd_io_fopen_with_retry(fopen, \"/proc/mtd\", \"r\")" in mtd_open_source
+assert "mtd_io_fgets_with_retry(" in mtd_open_source
+assert "if (read_status < 0)" in mtd_open_source
+assert "fgets(dev, sizeof(dev), fp)" not in mtd_open_source
+assert "hard procfs table read error was treated as EOF" in mtd_jffs2_io_test
+assert "persistent procfs table read EINTR was not bounded" in mtd_jffs2_io_test
+assert "clean procfs table EOF inherited stale errno" in mtd_jffs2_io_test
 assert "safe MTD ioctl did not retry EINTR" in mtd_jffs2_io_test
 assert "persistent safe MTD ioctl EINTR was not bounded" in mtd_jffs2_io_test
 assert "hard MTD ioctl error was retried or overwritten" in mtd_jffs2_io_test

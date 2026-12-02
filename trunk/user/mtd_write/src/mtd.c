@@ -117,12 +117,15 @@ int mtd_open(const char *mtd, bool block)
 	char dev[PATH_MAX];
 	int i;
 	int ret;
+	int read_status;
 	int flags = O_RDWR | O_SYNC;
 	char name[PATH_MAX];
 
 	snprintf(name, sizeof(name), "\"%s\"", mtd);
-	if ((fp = fopen("/proc/mtd", "r"))) {
-		while (fgets(dev, sizeof(dev), fp)) {
+	fp = mtd_io_fopen_with_retry(fopen, "/proc/mtd", "r");
+	if (fp) {
+		while ((read_status = mtd_io_fgets_with_retry(
+			fgets, ferror, clearerr, dev, (int)sizeof(dev), fp)) > 0) {
 			if (sscanf(dev, "mtd%d:", &i) && strstr(dev, name)) {
 				snprintf(dev, sizeof(dev), "/dev/mtd%s/%d", (block ? "block" : ""), i);
 				ret = mtd_io_open_with_retry(open, dev, flags);
@@ -131,15 +134,30 @@ int mtd_open(const char *mtd, bool block)
 					ret = mtd_io_open_with_retry(open, dev, flags);
 				}
 				{
-					int open_errno = errno;
-					fclose(fp);
+					int open_errno = errno ? errno : EIO;
+					if (fclose(fp) < 0 && ret >= 0) {
+						int close_errno = errno ? errno : EIO;
+						close(ret);
+						errno = close_errno;
+						return -1;
+					}
 					if (ret < 0)
-						errno = open_errno ? open_errno : EIO;
+						errno = open_errno;
 				}
 				return ret;
 			}
 		}
-		fclose(fp);
+		if (read_status < 0) {
+			int read_errno = errno ? errno : EIO;
+			fclose(fp);
+			errno = read_errno;
+			return -1;
+		}
+		if (fclose(fp) < 0) {
+			if (errno == 0)
+				errno = EIO;
+			return -1;
+		}
 	}
 
 	return mtd_io_open_with_retry(open, mtd, flags);
