@@ -348,8 +348,11 @@ int main(int argc, char **argv)
      * pre-ready window and incorrectly accept a daemon that exits on the
      * post-restore SkipDB_isOpen() check.
      */
-    if (daemon)
+    if (daemon) {
         skipd_daemonize(server->pid_path);
+        /* The loop and its watchers were initialized before fork(). */
+        ev_loop_fork(EV_A);
+    }
 
     // Run our loop, ostensibly forever
     ev_loop(EV_A_ 0);

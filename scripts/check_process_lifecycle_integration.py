@@ -3232,6 +3232,7 @@ skipd_startup_order = [
     skipd_main.index("ev_io_start(EV_A_ &server->io);"),
     skipd_main.index("ev_timer_init(EV_A_ &server->watcher"),
     skipd_main.index("skipd_daemonize(server->pid_path)"),
+    skipd_main.index("ev_loop_fork(EV_A);"),
     skipd_main.index("ev_loop(EV_A_ 0);"),
 ]
 assert skipd_startup_order == sorted(skipd_startup_order)
