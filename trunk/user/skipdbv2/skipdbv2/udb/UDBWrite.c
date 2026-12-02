@@ -1,5 +1,6 @@
 /* UDB append, replacement, and removal operations. */
 #include "UDBInternal.h"
+#include "../jfile/JFileInternal.h"
 #include "UDBIndexInternal.h"
 #include "UDBRecordInternal.h"
 #include "UDBRecordsInternal.h"
@@ -55,13 +56,7 @@ static int UDB_rollbackJournalAppend(JFile *file, long log_start,
 			file->maxPos = old_max_pos;
 			return 1;
 		}
-		if (file->log) {
-			fclose(file->log);
-			file->log = NULL;
-		}
-		return 0;
-	}
-	if (file->file && old_pos == old_max_pos &&
+	} else if (file->file && old_pos == old_max_pos &&
 		ftruncate(fileno(file->file), (off_t)old_max_pos) == 0 &&
 		fseek(file->file, old_pos, SEEK_SET) == 0) {
 		clearerr(file->file);
@@ -69,10 +64,9 @@ static int UDB_rollbackJournalAppend(JFile *file, long log_start,
 		file->maxPos = old_max_pos;
 		return 1;
 	}
-	if (file->file) {
-		fclose(file->file);
-		file->file = NULL;
-	}
+
+	/* A failed rollback makes the whole data/journal pair unsafe to reuse. */
+	JFile_closeAfterPersistenceFailure_(file, errno);
 	return 0;
 }
 

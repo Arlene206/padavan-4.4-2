@@ -8541,6 +8541,79 @@ for needle in (
     if needle not in udb_index_failure_test:
         raise SystemExit("UDB index read fail-closed regression is incomplete: " + needle)
 
+
+udb_record_write_source = Path(
+    "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordWrite.c"
+).read_text()
+udb_record_rollback_start = udb_record_write_source.find(
+    "static int UDBRecord_rollbackSave("
+)
+udb_record_rollback_end = udb_record_write_source.find(
+    chr(10) + "int UDBRecord_saveWithDatum_", udb_record_rollback_start
+)
+udb_record_rollback_body = (
+    udb_record_write_source[udb_record_rollback_start:udb_record_rollback_end]
+    if udb_record_rollback_start >= 0 and udb_record_rollback_end > udb_record_rollback_start
+    else ""
+)
+udb_write_source = Path(
+    "trunk/user/skipdbv2/skipdbv2/udb/UDBWrite.c"
+).read_text()
+udb_append_rollback_start = udb_write_source.find(
+    "static int UDB_rollbackJournalAppend("
+)
+udb_append_rollback_end = udb_write_source.find(
+    chr(10) + "static int UDB_append_withPid_", udb_append_rollback_start
+)
+udb_append_rollback_body = (
+    udb_write_source[udb_append_rollback_start:udb_append_rollback_end]
+    if udb_append_rollback_start >= 0 and udb_append_rollback_end > udb_append_rollback_start
+    else ""
+)
+if (
+    '#include "../jfile/JFileInternal.h"' not in udb_record_write_source or
+    '#include "../jfile/JFileInternal.h"' not in udb_write_source or
+    "JFile_closeAfterPersistenceFailure_(file, errno);" not in udb_record_rollback_body or
+    "JFile_closeAfterPersistenceFailure_(file, errno);" not in udb_append_rollback_body or
+    "fclose(file->log)" in udb_record_rollback_body or
+    "fclose(file->log)" in udb_append_rollback_body or
+    "fclose(file->file)" in udb_record_rollback_body or
+    "fclose(file->file)" in udb_append_rollback_body
+):
+    raise SystemExit("UDB record and journal append rollback failures must close both streams")
+
+udb_record_write_test = Path(
+    "trunk/user/skipdbv2/skipdbv2/tests/udb_record_storage.c"
+).read_text()
+for needle in (
+    "__wrap_fwrite",
+    "__wrap_ftruncate",
+    "udb_record_fail_fwrite_call = 4",
+    "udb_record_fail_ftruncate_call = 2",
+    "UDBRecord_saveWithDatum_(",
+    "record rollback failure left a partial data/journal pair open",
+    "committed record was lost after rollback failure recovery",
+    "rejected record survived rollback failure recovery",
+):
+    if needle not in udb_record_write_test:
+        raise SystemExit("UDB record rollback pair-close regression is incomplete: " + needle)
+
+udb_record_storage_cmake_start = cmake_text.find(
+    "ADD_EXECUTABLE(udb_record_storage_test"
+)
+udb_record_storage_cmake_end = cmake_text.find(
+    "add_test(NAME udb_record_storage_test",
+    udb_record_storage_cmake_start
+)
+if (
+    udb_record_storage_cmake_start < 0 or udb_record_storage_cmake_end < 0 or
+    "-Wl,--wrap=fwrite" not in
+    cmake_text[udb_record_storage_cmake_start:udb_record_storage_cmake_end] or
+    "-Wl,--wrap=ftruncate" not in
+    cmake_text[udb_record_storage_cmake_start:udb_record_storage_cmake_end]
+):
+    raise SystemExit("UDB record rollback regression is not built with its fault-injection wrappers")
+
 udb_index_cmake_start = cmake_text.find(
     "ADD_EXECUTABLE(udb_index_read_fail_closed_test"
 )

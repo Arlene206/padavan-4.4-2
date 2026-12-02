@@ -137,6 +137,11 @@ if(SKIPDB_BUILD_TESTS)
     ADD_EXECUTABLE(udb_record_storage_test
         ${PROJECT_SOURCE_DIR}/tests/udb_record_storage.c)
     TARGET_LINK_LIBRARIES(udb_record_storage_test skipdb m)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
+        target_compile_definitions(udb_record_storage_test PRIVATE UDB_RECORD_WRITE_TEST_WRAP=1)
+        SET_TARGET_PROPERTIES(udb_record_storage_test PROPERTIES
+            LINK_FLAGS "-Wl,--wrap=fwrite -Wl,--wrap=ftruncate")
+    endif()
     add_test(NAME udb_record_storage_test COMMAND udb_record_storage_test)
 
     ADD_EXECUTABLE(udb_transaction_lifecycle_test

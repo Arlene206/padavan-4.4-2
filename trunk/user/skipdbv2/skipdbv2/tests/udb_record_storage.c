@@ -1,6 +1,42 @@
 #include "UDB.h"
 #include "UDBRecordInternal.h"
 
+#include <errno.h>
+#include <sys/types.h>
+
+#ifdef UDB_RECORD_WRITE_TEST_WRAP
+static FILE *udb_record_failure_stream;
+static unsigned int udb_record_fail_fwrite_call;
+static int udb_record_failure_fd = -1;
+static unsigned int udb_record_fail_ftruncate_call;
+
+size_t __real_fwrite(const void *ptr, size_t size, size_t count, FILE *stream);
+int __real_ftruncate(int fd, off_t length);
+
+size_t __wrap_fwrite(const void *ptr, size_t size, size_t count, FILE *stream)
+{
+    if (stream == udb_record_failure_stream &&
+        udb_record_fail_fwrite_call > 0 &&
+        --udb_record_fail_fwrite_call == 0) {
+        errno = EIO;
+        return 0;
+    }
+    return __real_fwrite(ptr, size, count, stream);
+}
+
+int __wrap_ftruncate(int fd, off_t length)
+{
+    if (fd == udb_record_failure_fd &&
+        udb_record_fail_ftruncate_call > 0 &&
+        --udb_record_fail_ftruncate_call == 0) {
+        errno = EIO;
+        return -1;
+    }
+    return __real_ftruncate(fd, length);
+}
+#endif
+
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1484,6 +1520,101 @@ done:
     return passed;
 }
 
+
+#ifdef UDB_RECORD_WRITE_TEST_WRAP
+static int test_record_save_rollback_failure_closes_pair(void)
+{
+    UDB *db = UDB_new();
+    UDBRecord *record;
+    JFile *file;
+    PID_TYPE pid, rejected_pid;
+    Datum restored;
+    char path[160];
+    int path_len, save_result, passed = 0;
+    const char baseline[] = "durable-before-record-rollback-failure";
+
+    if (NULL == db)
+        return 0;
+    path_len = snprintf(path, sizeof(path), "udb_record_rollback_%ld",
+        (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path))
+        goto done;
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    UDB_beginTransaction(db);
+    pid = UDB_put_(db, Datum_FromCString_(baseline));
+    if (!UDB_isOpen(db) || pid == 0)
+        goto done;
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db) || pid == (PID_TYPE)LONG_MAX)
+        goto done;
+
+    UDB_beginTransaction(db);
+    record = UDBRecords_newRecord(db->records);
+    file = db->records->file;
+    if (record == NULL || file == NULL || file->file == NULL ||
+        file->log == NULL)
+        goto done;
+    rejected_pid = pid + 1;
+    UDBRecord_pid_(record, rejected_pid);
+
+    /*
+     * The row header uses three fwrite calls. Fail the first write of the
+     * payload transaction, let JFile roll that item back, then fail the
+     * outer record rollback's second ftruncate.
+     */
+    udb_record_failure_stream = file->log;
+    udb_record_fail_fwrite_call = 4;
+    udb_record_failure_fd = fileno(file->log);
+    udb_record_fail_ftruncate_call = 2;
+    errno = 0;
+    save_result = UDBRecord_saveWithDatum_(
+        record, Datum_FromCString_("rejected-uncommitted-record"));
+    udb_record_failure_stream = NULL;
+    udb_record_fail_fwrite_call = 0;
+    udb_record_failure_fd = -1;
+    udb_record_fail_ftruncate_call = 0;
+
+    if (save_result != 0 || file->file != NULL || file->log != NULL ||
+        errno != EIO) {
+        fprintf(stderr, "record rollback failure left a partial data/journal pair open\n");
+        goto done;
+    }
+
+    /* The incomplete record transaction must not disturb prior committed data. */
+    UDB_close(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+    restored = UDB_at_(db, pid);
+    if (!UDB_isOpen(db) || restored.data == NULL ||
+        restored.size != sizeof(baseline) ||
+        memcmp(restored.data, baseline, sizeof(baseline)) != 0) {
+        fprintf(stderr, "committed record was lost after rollback failure recovery\n");
+        goto done;
+    }
+    restored = UDB_at_(db, rejected_pid);
+    if (!UDB_isOpen(db) || restored.data != NULL || restored.size != 0) {
+        fprintf(stderr, "rejected record survived rollback failure recovery\n");
+        goto done;
+    }
+    passed = 1;
+
+done:
+    udb_record_failure_stream = NULL;
+    udb_record_fail_fwrite_call = 0;
+    udb_record_failure_fd = -1;
+    udb_record_fail_ftruncate_call = 0;
+    UDB_delete(db);
+    UDB_free(db);
+    return passed;
+}
+#endif
+
 int main(void)
 {
     if (!test_startup_rejects_duplicate_unindexed_physical_pids()) {
@@ -2353,6 +2484,12 @@ int main(void)
         }
     }
 
+#ifdef UDB_RECORD_WRITE_TEST_WRAP
+    if (!test_record_save_rollback_failure_closes_pair()) {
+        fprintf(stderr, "UDB record rollback failure did not close the complete persistence pair\n");
+        goto done;
+    }
+#endif
     result = EXIT_SUCCESS;
     puts("udb record storage test passed");
 

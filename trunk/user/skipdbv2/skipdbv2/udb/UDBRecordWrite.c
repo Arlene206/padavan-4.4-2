@@ -1,5 +1,6 @@
 /* UDB record-header persistence, append, and removal operations. */
 #include "UDB.h"
+#include "../jfile/JFileInternal.h"
 #include "UDBRecordInternal.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -130,6 +131,7 @@ static int UDBRecord_rollbackSave(UDBRecord *self, long log_start,
                                   long old_file_pos, long old_max_pos)
 {
     JFile *file = self->file;
+
     if (file->journalingOn) {
         if (file->log && log_start >= 0 &&
             fflush(file->log) == 0 &&
@@ -139,25 +141,16 @@ static int UDBRecord_rollbackSave(UDBRecord *self, long log_start,
             UDBRecord_restoreFileState_(file, old_file_pos, old_max_pos);
             return 1;
         }
-        if (file->log) {
-            fclose(file->log);
-            file->log = NULL;
-        }
-        return 0;
-    }
-
-    /* Record saves append at EOF, so truncation safely removes a partial row. */
-    if (file->file && old_file_pos == old_max_pos &&
-        ftruncate(fileno(file->file), (off_t)old_max_pos) == 0 &&
-        fseek(file->file, old_file_pos, SEEK_SET) == 0) {
+    } else if (file->file && old_file_pos == old_max_pos &&
+               ftruncate(fileno(file->file), (off_t)old_max_pos) == 0 &&
+               fseek(file->file, old_file_pos, SEEK_SET) == 0) {
         clearerr(file->file);
         UDBRecord_restoreFileState_(file, old_file_pos, old_max_pos);
         return 1;
     }
-    if (file->file) {
-        fclose(file->file);
-        file->file = NULL;
-    }
+
+    /* A failed rollback makes the whole data/journal pair unsafe to reuse. */
+    JFile_closeAfterPersistenceFailure_(file, errno);
     return 0;
 }
 
