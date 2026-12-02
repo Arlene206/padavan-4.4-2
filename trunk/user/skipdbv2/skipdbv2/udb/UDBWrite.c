@@ -1,13 +1,44 @@
 /* UDB append, replacement, and removal operations. */
 #include "UDBInternal.h"
+#include "UDBIndexInternal.h"
+#include "UDBRecordInternal.h"
 #include "UDBRecordsInternal.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <limits.h>
 #include <fcntl.h>
 #include <errno.h>
 #include <unistd.h>
 #include <sys/stat.h>
+
+
+/* Tombstone a journal-only row using the extent captured when it was appended. */
+static int UDB_tombstonePendingRecord_(UDB *self, PID_TYPE pid,
+	PID_TYPE pos, PID_TYPE size)
+{
+	UDBRecord *staged;
+
+	if (self == NULL || self->records == NULL || self->records->file == NULL ||
+		self->records->record == NULL ||
+		pos < (PID_TYPE)sizeof(PID_TYPE) || pos > (PID_TYPE)LONG_MAX ||
+		size > (PID_TYPE)LONG_MAX)
+		return 0;
+
+	/* Reuse the shared cursor so a cached payload is invalidated with the tag. */
+	staged = self->records->record;
+	UDBRecord_setJFile_(staged, self->records->file);
+	UDBRecord_setPos_(staged, pos);
+	staged->header.tag = RECORD_TAG_EMPTY;
+	staged->header.pid = pid;
+	staged->header.size = size;
+	if (!UDBRecord_saveHeaderAtKnownPosition_(staged))
+		return 0;
+	if ((!self->records->firstEmptyPos || pos < self->records->firstEmptyPos) &&
+		!UDBRecords_firstEmptyRecordPosAtKnownPosition_(self->records, pos))
+		return 0;
+	return 1;
+}
 
 static int UDB_rollbackJournalAppend(JFile *file, long log_start,
                                       long old_pos, long old_max_pos)
@@ -71,7 +102,8 @@ static int UDB_append_withPid_(UDB *self, Datum d, PID_TYPE pid)
 	UDBRecord_pid_(record, pid);
 	if (!UDBRecord_saveWithDatum_(record, d))
 		return 0;
-	if (!UDBIndex_setPos_forPid_(self->index, UDBRecord_pos(record), pid)) {
+	if (!UDBIndex_setPos_forPid_(self->index, UDBRecord_pos(record), pid) ||
+		!UDBIndex_setPendingRecordSize_(self->index, pid, (PID_TYPE)d.size)) {
 		UDB_rollbackJournalAppend(record_file, log_start, old_max_pos,
 			old_max_pos);
 		return 0;
@@ -100,7 +132,8 @@ PID_TYPE UDB_put_(UDB *self, Datum d) // returns pid
 
 void UDB_at_put_(UDB *self, PID_TYPE pid, Datum d)
 {
-	PID_TYPE old_pos;
+	PID_TYPE old_pos, staged_size = 0;
+	int pending_mapping, staged_record = 0;
 	UDBRecord *old_record;
 
 	if (!UDB_isInTransaction(self))
@@ -110,11 +143,17 @@ void UDB_at_put_(UDB *self, PID_TYPE pid, Datum d)
 		return;
 	}
 
-	/* Retain the old location before UDBRecords_newRecord reuses its cursor. */
-	old_pos = UDBIndex_posForPid_(self->index, pid);
+	/* The disk index is committed state; consult the transaction overlay first. */
+	pending_mapping = UDBIndex_transactionMappingForPid_(self->index, pid,
+		&old_pos, &staged_size, &staged_record);
+	if (pending_mapping < 0) {
+		UDB_close(self);
+		return;
+	}
+	if (pending_mapping == 0)
+		old_pos = UDBIndex_posForPid_(self->index, pid);
 	if (old_pos == 0) {
-		/* Newly allocated PIDs have no index mapping until their first write.
-		 * Only accept IDs actually reserved by the allocator, never arbitrary gaps. */
+		/* Only accept a PID actually reserved by the allocator. */
 		if (!UDBIndex_isReservedPid_(self->index, pid)) {
 			UDB_close(self);
 			return;
@@ -123,6 +162,15 @@ void UDB_at_put_(UDB *self, PID_TYPE pid, Datum d)
 			UDB_close(self);
 		return;
 	}
+
+	if (pending_mapping > 0) {
+		/* A prior append in this transaction is not yet readable from the data file. */
+		if (!staged_record || !UDB_append_withPid_(self, d, pid) ||
+			!UDB_tombstonePendingRecord_(self, pid, old_pos, staged_size))
+			UDB_close(self);
+		return;
+	}
+
 	old_record = UDBRecords_recordAtKnownPosition_(self->records, old_pos);
 	if (NULL == old_record || UDBRecord_isEmpty(old_record) ||
 		UDBRecord_pid(old_record) != pid) {
@@ -136,25 +184,44 @@ void UDB_at_put_(UDB *self, PID_TYPE pid, Datum d)
 		return;
 	}
 
-	/* The index now points at the new row; retire the superseded row as a hole. */
+	/* The index now points at the new row; retire the superseded persisted row. */
 	old_record = UDBRecords_recordAtKnownPosition_(self->records, old_pos);
 	if (NULL == old_record || UDBRecord_isEmpty(old_record) ||
 		UDBRecord_pid(old_record) != pid ||
-		!UDBRecords_removeRecord_(self->records, old_record)) {
+		!UDBRecords_removeRecord_(self->records, old_record))
 		UDB_close(self);
-	}
 }
-
 void UDB_removeAt_(UDB *self, PID_TYPE pid)
 {
+	PID_TYPE pos, size = 0;
+	int pending_mapping, staged_record = 0;
 	UDBRecord *record;
-	if (!UDB_isInTransaction(self))
+
+	if (!UDB_isInTransaction(self) || pid == 0)
 		return;
-	record = UDB_recordAtPid_(self, pid);
-	if (NULL == record)
+	pending_mapping = UDBIndex_transactionMappingForPid_(self->index, pid,
+		&pos, &size, &staged_record);
+	if (pending_mapping < 0) {
+		UDB_close(self);
 		return;
-	if (!UDBRecords_removeRecord_(self->records, record) ||
-		!UDBIndex_setPos_forPid_(self->index, 0, pid)) {
+	}
+	if (pending_mapping > 0) {
+		if (pos == 0)
+			return;
+		if (!staged_record || !UDB_tombstonePendingRecord_(self, pid, pos, size)) {
+			UDB_close(self);
+			return;
+		}
+	} else {
+		record = UDB_recordAtPid_(self, pid);
+		if (NULL == record)
+			return;
+		if (!UDBRecords_removeRecord_(self->records, record)) {
+			UDB_close(self);
+			return;
+		}
+	}
+	if (!UDBIndex_setPos_forPid_(self->index, 0, pid)) {
 		/* Leave the global marker uncommitted; reopening will discard this tx. */
 		UDB_close(self);
 	}

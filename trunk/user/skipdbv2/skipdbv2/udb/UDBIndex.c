@@ -3,10 +3,29 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+static void UDBIndex_clearPendingMappings_(UDBIndex *self)
+{
+	size_t i, count;
+
+	if (self == NULL)
+		return;
+	self->transactionActive = 0;
+	if (!PHash_hasValidStorage_(self->pendingMappings))
+		return;
+	count = (size_t)self->pendingMappings->tableSize * 2;
+	for (i = 0; i < count; ++i) {
+		PHashRecord *record = self->pendingMappings->records + i;
+		if (record->key != NULL)
+			free(record->value);
+	}
+	PHash_clean(self->pendingMappings);
+}
+
 int UDBIndex_isValid_(UDBIndex *self)
 {
 	return self != NULL && self->file != NULL &&
-		self->holes != NULL && self->reserved != NULL;
+		self->holes != NULL && self->reserved != NULL &&
+		PHash_hasValidStorage_(self->pendingMappings);
 }
 
 int UDBIndex_hasFile_(UDBIndex *self)
@@ -28,7 +47,9 @@ UDBIndex *UDBIndex_new(void)
 	self->file = JFile_new();
 	self->holes = List_new();
 	self->reserved = List_new();
-	if (NULL == self->file || NULL == self->holes || NULL == self->reserved)
+	self->pendingMappings = PHash_new();
+	if (NULL == self->file || NULL == self->holes || NULL == self->reserved ||
+		NULL == self->pendingMappings)
 		goto failed;
 
 	UDBIndex_setPath_(self, "default");
@@ -51,6 +72,7 @@ void UDBIndex_free(UDBIndex *self)
 	JFile_free(self->file);
 	List_free(self->holes);
 	List_free(self->reserved);
+	PHash_free(self->pendingMappings);
 	free(self);
 }
 
@@ -138,14 +160,18 @@ void UDBIndex_close(UDBIndex *self)
 	if (NULL != self) {
 		JFile_close(self->file);
 		List_removeAll(self->reserved);
+		UDBIndex_clearPendingMappings_(self);
 	}
 }
 
 
 void UDBIndex_begin(UDBIndex *self)
 {
-	if (self && self->file && self->file->file && self->file->log)
+	if (self && self->file && self->file->file && self->file->log) {
+		UDBIndex_clearPendingMappings_(self);
+		self->transactionActive = 1;
 		JFile_begin(self->file);
+	}
 }
 
 
@@ -167,7 +193,8 @@ void UDBIndex_commit(UDBIndex *self)
 		JFile_close(self->file);
 		return;
 	}
-	(void)JFile_applyLogToFile(self->file);
+	if (JFile_applyLogToFile(self->file))
+		UDBIndex_clearPendingMappings_(self);
 }
 
 

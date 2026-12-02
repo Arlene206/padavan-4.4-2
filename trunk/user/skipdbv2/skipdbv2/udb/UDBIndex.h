@@ -9,6 +9,7 @@ docDescription("An on-disk array of indexes into the data file.")
 #define UDBIndex_DEFINED 1
 
 #include "List.h"
+#include "PHash.h"
 #include "UDBRecord.h"
 #include "JFile.h"
 
@@ -27,6 +28,8 @@ typedef struct
     JFile *file;
     List *holes;
     List *reserved;
+    PHash *pendingMappings;
+    int transactionActive;
     PID_TYPE maxPid;
 } UDBIndex;
 

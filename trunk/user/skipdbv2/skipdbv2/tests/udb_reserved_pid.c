@@ -88,6 +88,27 @@ int main(void)
         goto done;
     }
 
+    /* Multiple replacements of one committed PID in one transaction must
+     * retire each journal-only intermediate row before reopening. */
+    UDB_beginTransaction(db);
+    UDB_at_put_(db, first_pid, Datum_FromCString_("updated-intermediate"));
+    UDB_at_put_(db, first_pid, Datum_FromCString_("updated"));
+    if (!UDB_isOpen(db) || !db->withinTransaction) {
+        fprintf(stderr, "repeated replacement of a committed PID aborted the transaction\n");
+        goto done;
+    }
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db) || !has_value(db, first_pid, "updated")) {
+        fprintf(stderr, "repeated replacement did not preserve the latest value\n");
+        goto done;
+    }
+    UDB_close(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db) || !has_value(db, first_pid, "updated")) {
+        fprintf(stderr, "repeated replacement produced an invalid database on reopen\n");
+        goto done;
+    }
+
     /* Corrupt the persisted hole offset to point one byte into the first
      * row. That byte resembles RECORD_TAG_EMPTY on little-endian systems;
      * opening must recover a real record boundary before compaction. */
@@ -307,6 +328,54 @@ int main(void)
         !has_value(db, reused_pid, "reused-before-first-write")) {
         fprintf(stderr, "committed data was damaged by rejected PID write\n");
         goto done;
+    }
+
+    /* A newly allocated PID can be replaced repeatedly before the same commit. */
+    {
+        PID_TYPE transient_pid;
+        UDB_beginTransaction(db);
+        transient_pid = UDB_put_(db, Datum_FromCString_("transient-first"));
+        if (transient_pid == 0 || !UDB_isOpen(db)) {
+            fprintf(stderr, "transient PID append failed\n");
+            goto done;
+        }
+        UDB_at_put_(db, transient_pid, Datum_FromCString_("transient-middle"));
+        UDB_at_put_(db, transient_pid, Datum_FromCString_("transient-final"));
+        if (!UDB_isOpen(db)) {
+            fprintf(stderr, "repeated replacement of a new PID aborted\n");
+            goto done;
+        }
+        UDB_commitTransaction(db);
+        if (!UDB_isOpen(db) || !has_value(db, transient_pid, "transient-final")) {
+            fprintf(stderr, "repeated new-PID replacement lost the final value\n");
+            goto done;
+        }
+        UDB_close(db);
+        UDB_open(db);
+        if (!UDB_isOpen(db) || !has_value(db, transient_pid, "transient-final")) {
+            fprintf(stderr, "repeated new-PID replacement broke startup validation\n");
+            goto done;
+        }
+
+        /* Update then remove the staged row: no live unindexed row may remain. */
+        UDB_beginTransaction(db);
+        UDB_at_put_(db, transient_pid, Datum_FromCString_("transient-delete"));
+        UDB_removeAt_(db, transient_pid);
+        if (!UDB_isOpen(db)) {
+            fprintf(stderr, "delete after staged replacement aborted\n");
+            goto done;
+        }
+        UDB_commitTransaction(db);
+        if (!UDB_isOpen(db)) {
+            fprintf(stderr, "delete after staged replacement failed to commit\n");
+            goto done;
+        }
+        UDB_close(db);
+        UDB_open(db);
+        if (!UDB_isOpen(db) || UDB_at_(db, transient_pid).data != NULL) {
+            fprintf(stderr, "delete after staged replacement left a live unindexed row\n");
+            goto done;
+        }
     }
 
     /* Simulate a crash after applying the index file but before applying data. */

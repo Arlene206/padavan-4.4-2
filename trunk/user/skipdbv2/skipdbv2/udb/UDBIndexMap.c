@@ -1,6 +1,7 @@
 /* Fixed-width PID-to-record offset mapping operations. */
 #include "UDBIndexInternal.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <limits.h>
 
 /* Reserve free-list capacity before zeroing a mapping in the journal. */
@@ -40,6 +41,42 @@ int UDBIndex_offsetForPid_(PID_TYPE pid, size_t *offset)
 		return 0;
 	/* The complete fixed-width slot must fit within signed file offsets. */
 	return sizeof(UDBIndexEntry) <= (size_t)LONG_MAX - *offset;
+}
+
+
+int UDBIndex_transactionMappingForPid_(UDBIndex *self, PID_TYPE pid,
+	PID_TYPE *pos, PID_TYPE *size, int *has_record)
+{
+	UDBIndexPendingMapping *pending;
+
+	if (!UDBIndex_isValid_(self) || pos == NULL ||
+		size == NULL || has_record == NULL)
+		return -1;
+	if (pid == 0 || !self->transactionActive)
+		return 0;
+	pending = (UDBIndexPendingMapping *)PHash_at_(self->pendingMappings,
+		(void *)pid);
+	if (pending == NULL)
+		return 0;
+	*pos = pending->pos;
+	*size = pending->size;
+	*has_record = pending->hasRecord;
+	return 1;
+}
+
+int UDBIndex_setPendingRecordSize_(UDBIndex *self, PID_TYPE pid, PID_TYPE size)
+{
+	UDBIndexPendingMapping *pending;
+
+	if (!UDBIndex_isValid_(self) || !self->transactionActive || pid == 0)
+		return 0;
+	pending = (UDBIndexPendingMapping *)PHash_at_(self->pendingMappings,
+		(void *)pid);
+	if (pending == NULL || pending->pos == 0 || size > (PID_TYPE)LONG_MAX)
+		return 0;
+	pending->size = size;
+	pending->hasRecord = 1;
+	return 1;
 }
 
 PID_TYPE UDBIndex_posForPid_(UDBIndex *self, PID_TYPE pid)
@@ -91,14 +128,22 @@ int UDBIndex_setPos_forPid_(UDBIndex *self, PID_TYPE pos, PID_TYPE pid)
 		(pid == 0 && pos != 0))
 		return 0;
 
-	old_pos = UDBIndex_posForPid_(self, pid);
-	/*
-	 * A newly reserved slot can extend the logical journaled length before
-	 * its entry reaches the data file. EOF therefore means "not mapped yet"
-	 * for this transaction-owned PID; hard read errors remain fatal.
-	 */
-	if (ferror(self->file->file))
-		return 0;
+	{
+		PID_TYPE pending_size;
+		int pending_has_record;
+		int pending_result = UDBIndex_transactionMappingForPid_(self, pid,
+			&old_pos, &pending_size, &pending_has_record);
+		(void)pending_size;
+		(void)pending_has_record;
+		if (pending_result < 0)
+			return 0;
+		if (pending_result == 0) {
+			old_pos = UDBIndex_posForPid_(self, pid);
+			/* A hard read error remains fatal; reserved-PID EOF is handled below. */
+			if (ferror(self->file->file))
+				return 0;
+		}
+	}
 	was_reserved = UDBIndex_hasReservation_(self, pid);
 	/* Never manufacture mappings or free PIDs from an arbitrary unmapped slot. */
 	if (pid != 0 && old_pos == 0 && !was_reserved)
@@ -109,23 +154,63 @@ int UDBIndex_setPos_forPid_(UDBIndex *self, PID_TYPE pos, PID_TYPE pid)
 		!UDBIndex_prepareReleaseHole_(self, pid))
 		return 0;
 
-	previous_file_pos = self->file->pos;
-	previous_max_pos = self->file->maxPos;
-	entry.pos = pos;
-	JFile_setPosition_(self->file, (long)offset);
-	if (JFile_fwrite(self->file, (unsigned char *)&entry,
-			 sizeof(UDBIndexEntry), 1) != 1) {
-		self->file->pos = previous_file_pos;
-		self->file->maxPos = previous_max_pos;
-		return 0;
-	}
+	{
+		UDBIndexPendingMapping *pending = NULL;
+		int pending_created = 0;
 
-	if (pos == 0) {
-		if (pid != 0 && (old_pos != 0 || was_reserved))
-			return UDBIndex_releasePid_(self, pid);
-		UDBIndex_unreservePid_(self, pid);
-	} else {
-		UDBIndex_forgetPid_(self, pid);
+		/* Reserve an overlay entry before journaling so OOM cannot lose it later. */
+		if (self->transactionActive && pid != 0) {
+			pending = (UDBIndexPendingMapping *)PHash_at_(self->pendingMappings,
+				(void *)pid);
+			if (pending == NULL) {
+				pending = (UDBIndexPendingMapping *)calloc(1, sizeof(*pending));
+				if (pending == NULL)
+					return 0;
+				pending->pos = old_pos;
+				PHash_at_put_(self->pendingMappings, (void *)pid, pending);
+				if (PHash_at_(self->pendingMappings, (void *)pid) != pending) {
+					free(pending);
+					return 0;
+				}
+				pending_created = 1;
+			}
+		}
+
+		previous_file_pos = self->file->pos;
+		previous_max_pos = self->file->maxPos;
+		entry.pos = pos;
+		JFile_setPosition_(self->file, (long)offset);
+		if (JFile_fwrite(self->file, (unsigned char *)&entry,
+				 sizeof(UDBIndexEntry), 1) != 1) {
+			self->file->pos = previous_file_pos;
+			self->file->maxPos = previous_max_pos;
+			if (pending_created) {
+				PHash_removeKey_(self->pendingMappings, (void *)pid);
+				free(pending);
+			}
+			return 0;
+		}
+
+		if (pos == 0) {
+			if (pid != 0 && (old_pos != 0 || was_reserved)) {
+				if (!UDBIndex_releasePid_(self, pid)) {
+					if (pending_created) {
+						PHash_removeKey_(self->pendingMappings, (void *)pid);
+						free(pending);
+					}
+					return 0;
+				}
+			} else {
+				UDBIndex_unreservePid_(self, pid);
+			}
+		} else {
+			UDBIndex_forgetPid_(self, pid);
+		}
+		if (pending != NULL) {
+			pending->pos = pos;
+			pending->size = 0;
+			pending->hasRecord = 0;
+		}
 	}
 	return 1;
 }
