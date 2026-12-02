@@ -1,34 +1,35 @@
-# Current handoff — 2026-12-02 (UDB stream health reconciliation)
+# Current handoff — 2026-12-02 (PID 1 notification result retention)
 
 ## Current repository state
 
-- Current production source/test/checker SHA: 47087f16e4ea0e57f997126e5d5be0ecbfaf0cd1. The UDB parent health predicate now covers the commit-marker FILE and detects stdio error indicators on the marker, index data/journal, and records data/journal streams.
-- Recent UDB fixes: 3f12d36db6cec0d591e5d7160239f64174f8227e makes UDB_open() reconcile a stale parent flag before its idempotent return; 55ee006c5f369f2e45b530d6e765f235b8ae657b adds the marker FILE to UDB_streamsOpen_(); 47087f16e4ea0e57f997126e5d5be0ecbfaf0cd1 rejects FILE pointers with ferror set.
-- Regressions cover direct UDB_open() after a child JFile closes, a missing marker FILE while data streams remain open, and a records FILE whose underlying descriptor was closed and whose stdio error indicator remains set. Each case verifies parent closure and recovery of the committed payload.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807, untouched and read-only.
+- Current source fix: 72c2d60f4139d95f19a70217f2cdc7bb48948b34. PID 1 `handle_notifications()` processes a bounded batch of queued markers and keeps one sticky failure result for the whole batch. Three event branches previously overwrote that accumulated result with the latest status: storage unplug (`umount_ejected()`), NFS restart (`restart_nfsd()`), and ADSC/infosvr restart (`restart_infosvr()`). They now all pass through `rc_notify_merge_action_result()`, so a later success cannot erase an earlier event failure and silently consume its retry marker.
+- Regression additions: a GNU89 batch-policy test runs failure → success → success and requires the batch result to remain failed. The PID 1 notification workflow's source contract now asserts all three production call sites use the sticky merge and rejects the direct-assignment form.
+- UDB parent-stream work remains in main: direct UDB_open() recovery, commit-marker inclusion, stdio-error checks, and the follow-up marker error regression/diagnostic fixes. Preserve these changes; do not repeat their audit without a new failure.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched and read-only.
 
 ## Active task
 
-- Complete exact-head validation for the latest UDB stream-health guard (source SHA 47087f16e4ea0e57f997126e5d5be0ecbfaf0cd1), and fix the AI handoff documentation contract failure from the previous handoff refresh. Preserve the recent transaction, facade, direct-reopen and commit-marker checks.
+- Validate the PID 1 notification sticky-result fix on its exact source SHA and continue the roadmap's P1 RC startup/status propagation queue. This source commit has not yet had a complete exact-head Actions run at the time this checkpoint was prepared.
 
 ## Verification boundary
 
-- Exact source SHA 47087f16e4ea0e57f997126e5d5be0ecbfaf0cd1: Process inventory #46896899994 SUCCESS; SkipDBv2 Regression #46896899962 IN_PROGRESS; SkipDBv2 Build and Scheduler Restore #46896899780 IN_PROGRESS; NVRAM transaction boundary audit #46896899739 IN_PROGRESS; XY-C1 Firmware Validation #46896899996 IN_PROGRESS.
-- Previous exact source SHA 55ee006c5f369f2e45b530d6e765f235b8ae657b: Process inventory #46896435506 SUCCESS and Build/Scheduler #46896435518 SUCCESS; SkipDBv2 Regression #46896435521 and XY-C1 #46896435427 remained IN_PROGRESS at last observation; NVRAM #46896435507 was CANCELLED, not PASS.
-- Source SHA 3f12d36db6cec0d591e5d7160239f64174f8227e passed SkipDBv2 Regression #46896173636, Build/Scheduler #46896173285, Process inventory #46896173151, MiniUPnP UDP/NFQUEUE/select #46896173104/#46896173149/#46896173139, and 802.1x #46896173450. NVRAM #46896173251 was CANCELLED. AI handoff documentation #46896173090 FAILED because the handoff did not contain the exact required heading '## Active task'; this update restores the required active checkpoint structure.
-- No local checkout was available. Host/L2 evidence for SHA 47087 is pending its exact dedicated regression run. Do not claim L3 unless Build XY-C1, TRX verification and artifact upload pass on the same production-source SHA. Hardware/router L4 remains NOT VERIFIED.
+- Previous UDB production source SHA `47087f16e4ea0e57f997126e5d5be0ecbfaf0cd1`: SkipDBv2 Regression #46896899962 PASS; Build and Scheduler Restore #46896899780 PASS; Process inventory #46896899994 PASS; NVRAM transaction boundary audit #46896899739 PASS. XY-C1 Firmware Validation #46896899996 was still IN_PROGRESS at latest observation; do not claim L3 until its Build, TRX verification and artifact upload complete on the same production source.
+- Subsequent UDB regression-only commits `8f79dd941789b7557429e881f6be7d338b5c3376`, `ffb190634d7f09e377c0dbbd4b06e7b034946043`, and `963a6b790027c39778596574c290f96040f6a7e1` added commit-marker stdio-error coverage and repaired test diagnostics. Their exact SkipDB regression runs passed at the observed heads; the current 963a6b Actions were queued/in progress. Their XY-C1 success did not replace the still-running exact production-source run on 47087.
+- The new PID 1 source commit changes `rc.c`, the batch regression, and `.github/workflows/rc-notification-queue-stability.yml`. The complete exact-head notification, Process, NVRAM, SkipDB and XY-C1 runs must be checked after the final push tip is live. No local checkout was available, so no local compile/build is claimed.
+- Do not claim firmware L3 unless Build XY-C1, TRX verification and artifact upload all pass for the same source tree. Hardware/router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect Actions by exact head_sha. For production source SHA 47087f16e4ea0e57f997126e5d5be0ecbfaf0cd1, inspect SkipDBv2 Regression #46896899962, Build/Scheduler #46896899780, NVRAM #46896899739, and XY-C1 #46896899996. A pending run is not a blocker; inspect and repair actual failures.
-2. Verify the AI handoff documentation workflow triggered by THIS COMMIT. The previous run #46896173090 failed solely because '## Active task' was missing; this current checkpoint restores that exact heading. If the new run fails, inspect its log before further edits.
-3. Do not transfer parent-SHA results to SHA 47087. L3 requires Build XY-C1, TRX verification and artifact upload all passing on the same production-source SHA; hardware L4 remains unverified.
-4. Continue only a concrete uncovered UDB/JFile failure boundary. If the current parent-stream checks have no remaining reproducible gap, rotate to the next highest-priority module in REFACTOR_ROADMAP.md.
-5. Keep development on main with one complete tree/commit per logical slice and a non-forced expected-SHA update. Do not modify the frozen backup.
+1. Fetch live `main`; identify the tip containing source commit `72c2d60f4139d95f19a70217f2cdc7bb48948b34` and inspect its exact-head Actions. PID 1 notification queue stability must pass the new integration assertions and the failure→success→success unit case.
+2. Check exact-head Process inventory, NVRAM transaction boundary and SkipDBv2 regression independently. Pending jobs do not block other work; repair actual failures from the first causal log.
+3. Inspect XY-C1 Build, TRX verification and artifact upload on the same production-source tree. The earlier `47087` run #46896899996 remains an independent in-progress firmware gate until it concludes.
+4. Continue the P1 RC startup/status propagation queue from `REFACTOR_ROADMAP.md`; choose one demonstrable ignored/overwritten result path, add a focused regression and preserve first-error/sticky-status semantics. Do not repeat already-fixed work.
+5. Use one complete Git tree per logical source/test change, main-only non-forced expected-SHA updates, and keep the frozen backup untouched.
 
 ---
 
 # Previous engineering checkpoints and closed-slice history (historical; superseded by the active checkpoint above)
+
 
 
 

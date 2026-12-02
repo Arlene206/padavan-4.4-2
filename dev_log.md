@@ -1,8 +1,16 @@
+## 2026-12-02 — Keep PID 1 notification batch failures sticky
+
+- handle_notifications() processes up to ten notification markers in one batch and uses a single action_result to decide whether failed markers remain retryable. The storage unplug, NFS restart and ADSC/infosvr restart branches directly assigned their operation result, so a later successful event could overwrite an earlier failure and allow its marker to be consumed. All three now use rc_notify_merge_action_result(), preserving the batch's sticky failure state.
+- Added a GNU89 regression for failure → success → success and extended the notification workflow's inline source contract to require the merged call at all three production sites and reject direct assignment.
+- Source/test/workflow atomic commit: 72c2d60f4139d95f19a70217f2cdc7bb48948b34 (parent 963a6b790027c39778596574c290f96040f6a7e1).
+- No local checkout was available. Exact-head Actions for the final push tip, including PID 1 notification queue stability, Process, NVRAM, SkipDBv2 and XY-C1, must establish the validation result; no local compile or firmware L3/L4 claim is made.
+
+---
 ## 2026-12-02 — Reject stdio-error streams in UDB parent health checks
 
 - UDB_streamsOpen_ previously treated any non-NULL FILE pointer as healthy. A failed stdio operation can leave a live FILE pointer with ferror set, so parent status could still report the database open. The predicate now rejects ferror on the commit marker, both data streams and both journal streams.
 - The regression forces EBADF on the records FILE while preserving its FILE object, verifies ferror is set, then requires UDB_isOpen() to close every sibling stream and the commit marker before UDB_open() recovers the committed value.
-- Exact source SHA 47087f16e4ea0e57f997126e5d5be0ecbfaf0cd1: Process inventory #46896899994 PASS; SkipDBv2 Regression #46896899962, Build/Scheduler #46896899780, NVRAM #46896899739 and XY-C1 #46896899996 IN_PROGRESS. No L2/L3/L4 completion claim yet.
+- Exact source SHA 47087f16e4ea0e57f997126e5d5be0ecbfaf0cd1: Process inventory #46896899994 PASS; SkipDBv2 Regression #46896899962 PASS; SkipDBv2 Build and Scheduler Restore #46896899780 PASS; NVRAM transaction boundary audit #46896899739 PASS; XY-C1 Firmware Validation #46896899996 remained IN_PROGRESS at last observation.
 
 ---
 ## 2026-12-02 — Include commit marker in UDB parent health checks
