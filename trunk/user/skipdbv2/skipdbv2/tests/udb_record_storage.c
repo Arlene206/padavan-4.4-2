@@ -1527,7 +1527,8 @@ static int test_record_header_save_failure_restores_cache_and_cursor(void)
     UDB *db = UDB_new();
     UDBRecord *record;
     JFile *file;
-    PID_TYPE pid;
+    PID_TYPE pid, eof_pid;
+    UDBRecordHeader caller_header;
     Datum restored;
     const char payload[] = "record-header-save-rollback";
     char path[160];
@@ -1585,6 +1586,44 @@ static int test_record_header_save_failure_restores_cache_and_cursor(void)
         restored.size != sizeof(payload) ||
         memcmp(restored.data, payload, sizeof(payload)) != 0) {
         fprintf(stderr, "failed record-header save changed the persisted row\n");
+        goto done;
+    }
+
+    /*
+     * An EOF save has no persisted header to restore. A failed append must
+     * preserve the caller's staged header rather than copy uninitialized
+     * bytes from the existing-row validation path.
+     */
+    if (pid >= (PID_TYPE)LONG_MAX)
+        goto done;
+    record = UDBRecords_newRecord(db->records);
+    file = db->records->file;
+    if (record == NULL || file == NULL || file->file == NULL ||
+        file->log == NULL || record->pos != (PID_TYPE)file->maxPos)
+        goto done;
+    eof_pid = pid + 1;
+    record->header.tag = RECORD_TAG_NORMAL;
+    record->header.pid = eof_pid;
+    record->header.size = 0;
+    caller_header = record->header;
+
+    /* Exercise cursor rollback independently of the EOF append offset. */
+    JFile_setPosition_(file, 0);
+    old_file_pos = file->pos;
+    old_max_pos = file->maxPos;
+    udb_record_failure_stream = file->log;
+    udb_record_fail_fwrite_call = 1;
+    errno = 0;
+    save_result = UDBRecord_saveHeader(record);
+    udb_record_failure_stream = NULL;
+    udb_record_fail_fwrite_call = 0;
+
+    if (save_result != 0 || record->header.tag != caller_header.tag ||
+        record->header.pid != caller_header.pid ||
+        record->header.size != caller_header.size ||
+        file->pos != old_file_pos || file->maxPos != old_max_pos ||
+        file->file == NULL || file->log == NULL || !UDB_isOpen(db)) {
+        fprintf(stderr, "EOF header-save failure did not restore the caller header and cursor\n");
         goto done;
     }
     passed = 1;
