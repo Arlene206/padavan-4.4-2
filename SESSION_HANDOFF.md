@@ -1,35 +1,37 @@
-# Current handoff — 2026-12-03 05:34 CST (aggregate switch readiness checker alignment)
+# Current handoff — 2026-12-03 05:37 CST (WAN route checker aligned with aggregate readiness)
 
 ## Current repository state
 
-- Repository `Arlene206/padavan-4.4-2`; active `main`; parent for this atomic checker-alignment commit: `0893f32c8b026d651916f62f896860c78fff49ce`.
+- Repository `Arlene206/padavan-4.4-2`; active `main`; parent for this checker-only correction: `e912ba667cec5897e4cded4acd0fc828d86a0109`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- No local checkout/compiler/build tree. Main-only.
-- Commit `0893f32c8b026d651916f62f896860c78fff49ce` fixed fail-open WAN readiness: VLAN/base/storm/link results aggregate into `switch_config_status`; readiness uses that aggregate plus WAN PHY result; regression covers non-VLAN error with successful quiesce.
+- No local checkout/compiler/build tree. Main-only; no force pushes or PR branches.
+- Commit `0893f32c8b026d651916f62f896860c78fff49ce` fixed WAN fail-open by passing aggregate `switch_config_status` (VLAN/base/storm/link) plus PHY status to the readiness publisher. Commit `e912ba667cec5897e4cded4acd0fc828d86a0109` aligned Process/Wireless/Firewall checkers, but missed one duplicated embedded WAN-route copy.
 
 ## Active task
 
-- Parent `0893f32` revealed stale static assertions in `scripts/check_guest_lan_isolation_status.py`, `scripts/check_wan_vlan_setup.py`, and `.github/workflows/firewall-startup-stability.yml`. They still required deleted VLAN-only `switch_vlan_setup_status`.
-- This slice aligns those checkers with aggregate switch status, default-closed WAN status, per-operation result aggregation before PHY reconciliation, and the `ENXIO` non-VLAN error regression. Process, Wireless, WAN route and Firewall workflows run these checks.
+- On exact SHA `e912ba667cec5897e4cded4acd0fc828d86a0109`, Process lifecycle #46975813491 SUCCESS, Firewall #46975813689 SUCCESS, Wireless #46975813471 SUCCESS, AI handoff #46975813580 SUCCESS, MiniUPnP UDP/select/NFQUEUE SUCCESS, 802.1x SUCCESS and Workflow Size Guard SUCCESS.
+- WAN route #46975814133 failed only at step 60. The embedded script traceback Python line 86 mapped to the stale assertion requiring deleted `switch_vlan_setup_status` in `init_bridge()`. All prior route steps, including its WAN VLAN/bridge regression, passed.
+- This atomic correction updates that final embedded contract to require default-closed status, aggregate VLAN/base/storm/link outcomes, PHY reconciliation and aggregate readiness publication. No C source changes in this correction.
 
 ## Verification boundary
 
-- Parent `0893f32c8b026d651916f62f896860c78fff49ce`: Process #46974887053 step 55, Wireless #46974886861 step 3, WAN route #46974886998 step 41, Firewall #46974886660 step 11 failed at obsolete static contracts. These are parent failures, not results for this checker update.
-- Exact-head Actions must validate this commit. No local compile/test. Firmware L3 requires Build XY-C1, TRX verification and artifact upload on one exact SHA; hardware L4 remains NOT VERIFIED.
+- Parent `e912ba667cec5897e4cded4acd0fc828d86a0109`: Process PASS and the other statuses above are true for that exact SHA. WAN route was FAIL solely due to the stale embedded assertion; this correction must be validated on its own exact SHA.
+- No local build/test environment. Firmware L3 requires Build XY-C1, TRX verification and artifact upload on one exact SHA; physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and exact-SHA Actions for THIS COMMIT. Confirm Process, Wireless, WAN route and Firewall readiness checks pass; inspect any further mismatches.
-2. Check SkipDBv2/NVRAM and XY-C1 on this same SHA; do not transfer statuses from parent 0893.
-3. Continue independent source-backed network/wireless and service lifecycle work while Actions are pending.
+1. Fetch live main and exact-SHA push Actions for THIS COMMIT. Require WAN route step 60 and all remaining route checks to pass.
+2. Recheck Process lifecycle, Firewall, Wireless, SkipDBv2 and NVRAM on this same SHA; distinguish pending/cancelled from failed runs.
+3. Check XY-C1 Build, TRX verification and artifact upload on the same SHA before any firmware L3 claim.
+4. Continue independent source-backed network/wireless and service-lifecycle audit while Actions are pending.
 
 ## Mandatory handoff checkpoint
 
-Before ending, record exact first action, commit SHA, regression evidence and Actions state. Continue independent work; do not ask the user to choose a task.
+Before ending, leave exact first action, commit SHA, regression evidence and Actions state. Continue independent safe work; do not ask the user to choose a task.
 
 # Cross-session execution mandate
 
-Use one atomic Git tree/commit per logical source/test/checker slice. Re-fetch main before tree creation and immediately before ref update; update only `main` using `force:false` and exact `expected_sha`. Never force-push, create feature branches/PRs, or modify the frozen backup.
+One atomic Git tree/commit per logical source/test/checker slice. Re-fetch main before tree creation and immediately before ref update; update only `main` with `force:false` and exact `expected_sha`. Never force-push, create feature branches/PRs, or modify the frozen backup.
 
 
 ---

@@ -1,3 +1,12 @@
+## 2026-12-03 05:37 CST — Finish aggregate WAN readiness contract alignment
+
+- Exact-SHA Process lifecycle #46975813491 completed SUCCESS on `e912ba667cec5897e4cded4acd0fc828d86a0109`; Firewall #46975813689, Wireless #46975813471, AI handoff #46975813580, MiniUPnP UDP/select/NFQUEUE, 802.1x and workflow-size guard also completed SUCCESS.
+- The remaining WAN route workflow #46975814133 failed only at step 60, "Verify route result propagation and cleanup ordering". Its traceback is embedded Python line 86, which maps directly to its stale assertion requiring deleted `switch_vlan_setup_status` in `bridge_start`. This was the fourth duplicated stale contract missed in the previous checker synchronization; all earlier route steps, including WAN VLAN/bridge regression, passed.
+- Updated the WAN route workflow's embedded source audit to require default-closed WAN status, aggregate VLAN/base/storm/link results before PHY reconciliation, publish readiness only from aggregate switch status plus PHY result, and retain the non-VLAN `ENXIO` readiness regression. No C runtime behavior changed in this checker-only correction.
+- No local compiler/build tree was available. This is one atomic workflow/docs commit; exact-head WAN route Actions are the validation gate.
+
+---
+
 ## 2026-12-03 05:34 CST — Align WAN readiness checkers with aggregate switch status
 
 - Exact-SHA `0893f32c8b026d651916f62f896860c78fff49ce` confirmed `init_bridge()` publishes WAN readiness from aggregate `switch_config_status` (VLAN, base, storm-control and link results) plus PHY reconciliation. WAN status is initialized to `EIO` before bridge preflight.
