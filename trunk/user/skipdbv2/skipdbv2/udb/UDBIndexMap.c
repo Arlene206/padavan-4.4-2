@@ -85,7 +85,9 @@ PID_TYPE UDBIndex_posForPid_(UDBIndex *self, PID_TYPE pid)
 {
 	UDBIndexEntry entry;
 	size_t file_size, offset;
-	long previous_file_pos, previous_max_pos;
+	long previous_file_pos, previous_max_pos, read_end_pos;
+	PID_TYPE pending_pos = 0, pending_size = 0;
+	int pending_has_record = 0, pending_mapping;
 	int read_ok;
 
 	if (!UDBIndex_hasStreams_(self) || self->file->maxPos < 0 ||
@@ -104,11 +106,26 @@ PID_TYPE UDBIndex_posForPid_(UDBIndex *self, PID_TYPE pid)
 	errno = 0;
 	read_ok = JFile_fread(self->file, (unsigned char *)&entry,
 			      sizeof(UDBIndexEntry), 1) == 1;
+	read_end_pos = self->file->pos;
 	/* Mapping lookup is observational; do not leak its internal seek. */
 	self->file->pos = previous_file_pos;
 	self->file->maxPos = previous_max_pos;
 	if (!read_ok) {
-		/* Cached extent and physical bytes disagree; the index pair is unusable. */
+		/*
+		 * A new PID has no physical index slot until its transaction commits.
+		 * Treat only a zero-byte EOF for a reserved or pending PID as expected;
+		 * a partial slot or an EOF in a committed mapping is corruption.
+		 */
+		pending_mapping = UDBIndex_transactionMappingForPid_(self, pid,
+			&pending_pos, &pending_size, &pending_has_record);
+		if (errno == 0 && pending_mapping >= 0 &&
+			self->transactionActive && self->file->file != NULL &&
+			!ferror(self->file->file) && feof(self->file->file) &&
+			read_end_pos == (long)offset &&
+			(pending_mapping == 1 || UDBIndex_hasReservation_(self, pid))) {
+			clearerr(self->file->file);
+			return 0;
+		}
 		JFile_closeAfterPersistenceFailure_(self->file, errno ? errno : EIO);
 		return 0;
 	}
