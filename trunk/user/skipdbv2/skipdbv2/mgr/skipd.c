@@ -317,9 +317,6 @@ int main(int argc, char **argv)
         return EXIT_FAILURE;
     }
 
-    if (daemon)
-        skipd_daemonize(server->pid_path);
-
     /* Register persisted timers before accepting clients. Otherwise a delay/time
      * command created during a delayed startup scan would be scheduled twice. */
     server_init_delay(EV_A_ server);
@@ -343,6 +340,16 @@ int main(int argc, char **argv)
     //update at 2s after write
     ev_timer_init(EV_A_ &server->watcher, server_sync_tick, 0.0, 2.0);
     //ev_timer_start(EV_A_ &server->watcher);
+
+    /*
+     * Do not publish the daemon PID or let the launching shell report success
+     * until database recovery, persisted timer restoration, and all event
+     * watchers are initialized. Otherwise RC can observe skipd in this
+     * pre-ready window and incorrectly accept a daemon that exits on the
+     * post-restore SkipDB_isOpen() check.
+     */
+    if (daemon)
+        skipd_daemonize(server->pid_path);
 
     // Run our loop, ostensibly forever
     ev_loop(EV_A_ 0);
