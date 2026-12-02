@@ -7,6 +7,15 @@
 #include "bb_archive.h"
 #include "safe_extract_path.h"
 
+/* Quiet extraction still has to fail when an archive member cannot be
+ * created. Otherwise tar can report success after publishing a partial tree.
+ */
+static void archive_extract_fail_if_quiet(archive_handle_t *archive_handle)
+{
+	if (archive_handle->ah_flags & ARCHIVE_EXTRACT_QUIET)
+		exit(EXIT_FAILURE);
+}
+
 void FAST_FUNC data_extract_all(archive_handle_t *archive_handle)
 {
 	file_header_t *file_header = archive_handle->file_header;
@@ -117,40 +126,13 @@ void FAST_FUNC data_extract_all(archive_handle_t *archive_handle)
 	) {
 		/* hard link */
 		res = link(file_header->link_target, file_header->name);
-		if ((res == -1) && !(archive_handle->ah_flags & ARCHIVE_EXTRACT_QUIET)) {
-			bb_perror_msg("can't create %slink "
-					"from %s to %s", "hard",
-					file_header->name,
-					file_header->link_target);
+		if (res == -1) {
+			archive_extract_fail_if_quiet(archive_handle);
+			bb_perror_msg_and_die("can't create %slink from %s to %s", "hard",
+					file_header->name, file_header->link_target);
 		}
 		/* Hardlinks have no separate mode/ownership, skip chown/chmod */
 		goto ret;
-	}
-
-	/* Create the filesystem entry */
-	switch (file_header->mode & S_IFMT) {
-	case S_IFREG: {
-		/* Regular file */
-		char *dst_name;
-		int flags = O_WRONLY | O_CREAT | O_EXCL;
-		dst_name = file_header->name;
-#ifdef ARCHIVE_REPLACE_VIA_RENAME
-		if (archive_handle->ah_flags & ARCHIVE_REPLACE_VIA_RENAME)
-			/* rpm-style temp file name */
-			dst_name = xasprintf("%s;%x", dst_name, (int)getpid());
-#endif
-		dst_fd = xopen3(dst_name,
-			flags,
-			file_header->mode
-			);
-		bb_copyfd_exact_size(archive_handle->src_fd, dst_fd, file_header->size);
-		close(dst_fd);
-#ifdef ARCHIVE_REPLACE_VIA_RENAME
-		if (archive_handle->ah_flags & ARCHIVE_REPLACE_VIA_RENAME) {
-			xrename(dst_name, file_header->name);
-			free(dst_name);
-		}
-#endif
 		break;
 	}
 	case S_IFDIR:
@@ -158,22 +140,19 @@ void FAST_FUNC data_extract_all(archive_handle_t *archive_handle)
 		if ((res == -1)
 		 && (errno != EISDIR) /* btw, Linux doesn't return this */
 		 && (errno != EEXIST)
-		 && !(archive_handle->ah_flags & ARCHIVE_EXTRACT_QUIET)
 		) {
-			bb_perror_msg("can't make dir %s", file_header->name);
+			archive_extract_fail_if_quiet(archive_handle);
+			bb_perror_msg_and_die("can't make dir %s", file_header->name);
 		}
 		break;
 	case S_IFLNK:
 		/* Symlink */
 //TODO: what if file_header->link_target == NULL (say, corrupted tarball?)
 		res = symlink(file_header->link_target, file_header->name);
-		if ((res == -1)
-		 && !(archive_handle->ah_flags & ARCHIVE_EXTRACT_QUIET)
-		) {
-			bb_perror_msg("can't create %slink "
-				"from %s to %s", "sym",
-				file_header->name,
-				file_header->link_target);
+		if (res == -1) {
+			archive_extract_fail_if_quiet(archive_handle);
+			bb_perror_msg_and_die("can't create %slink from %s to %s", "sym",
+					file_header->name, file_header->link_target);
 		}
 		break;
 	case S_IFSOCK:
@@ -181,10 +160,9 @@ void FAST_FUNC data_extract_all(archive_handle_t *archive_handle)
 	case S_IFCHR:
 	case S_IFIFO:
 		res = mknod(file_header->name, file_header->mode, file_header->device);
-		if ((res == -1)
-		 && !(archive_handle->ah_flags & ARCHIVE_EXTRACT_QUIET)
-		) {
-			bb_perror_msg("can't create node %s", file_header->name);
+		if (res == -1) {
+			archive_extract_fail_if_quiet(archive_handle);
+			bb_perror_msg_and_die("can't create node %s", file_header->name);
 		}
 		break;
 	default:

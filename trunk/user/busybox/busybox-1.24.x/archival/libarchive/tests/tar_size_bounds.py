@@ -294,6 +294,27 @@ def assert_hardlink_type_requires_a_target_and_preserves_valid_links(busybox):
             raise AssertionError("extractor created a regular file for an empty hard link")
 
 
+def assert_missing_hardlink_target_returns_failure(busybox):
+    with tempfile.TemporaryDirectory(prefix="busybox-tar-missing-hardlink-") as directory:
+        root = pathlib.Path(directory)
+        archive = root / "missing-hardlink-target.tar"
+        output = root / "output"
+        output.mkdir()
+        hardlink_header = make_header(
+            "orphan-alias", b"1", octal_field(0, 12), linkname=b"missing-source"
+        )
+        archive.write_bytes(hardlink_header + bytes(1024))
+
+        result = extract_archive(busybox, archive, output)
+        member = output / "orphan-alias"
+        if result.returncode == 0:
+            raise AssertionError(
+                "failed hard-link creation was reported as a successful extraction"
+            )
+        if member.exists() or member.is_symlink():
+            raise AssertionError("extractor published an orphan hard-link member")
+
+
 def main():
     if len(sys.argv) != 2:
         print("usage: tar_size_bounds.py BUSYBOX", file=sys.stderr)
@@ -311,7 +332,8 @@ def main():
     assert_regular_entries_ignore_linkname(busybox)
     assert_gnu_longlink_is_not_attached_to_regular_file(busybox)
     assert_hardlink_type_requires_a_target_and_preserves_valid_links(busybox)
-    print("BusyBox tar size, PAX-span, link-target classification, and symlink-target regressions: PASS")
+    assert_missing_hardlink_target_returns_failure(busybox)
+    print("BusyBox tar size, PAX-span, link-target, extraction-failure and symlink-target regressions: PASS")
     return 0
 
 
