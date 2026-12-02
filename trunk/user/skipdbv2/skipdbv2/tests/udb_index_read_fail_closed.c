@@ -545,7 +545,7 @@ int main(void)
         db->records->file->file != NULL || db->records->file->log != NULL ||
         db->index->file->file != NULL || db->index->file->log != NULL ||
         db->commitMarker.file != NULL) {
-        fprintf(stderr, "UDB status accepted a commit-marker FILE with a pending stdio error\\n");
+        fprintf(stderr, "UDB status accepted a commit-marker FILE with a pending stdio error\n");
         goto done;
     }
     UDB_open(db);
