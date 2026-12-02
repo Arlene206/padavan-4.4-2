@@ -1176,8 +1176,204 @@ done:
     return passed;
 }
 
+
+static int test_startup_protects_unindexed_physical_pids(void)
+{
+    UDB *high_db = UDB_new();
+    UDB *hole_db = UDB_new();
+    UDBRecord *record;
+    unsigned char high_raw_payload[] = {0x31, 0x00, 0x82, 0xfe};
+    unsigned char high_managed_payload[] = {0x43, 0x54, 0x65};
+    unsigned char seed_payload[] = {0x10, 0x20};
+    unsigned char hole_raw_payload[] = {0x71, 0x00, 0x92, 0xfd};
+    unsigned char hole_managed_payload[] = {0x93, 0xa4, 0xb5};
+    Datum high_raw = {sizeof(high_raw_payload), high_raw_payload};
+    Datum high_managed = {sizeof(high_managed_payload), high_managed_payload};
+    Datum seed = {sizeof(seed_payload), seed_payload};
+    Datum hole_raw = {sizeof(hole_raw_payload), hole_raw_payload};
+    Datum hole_managed = {sizeof(hole_managed_payload), hole_managed_payload};
+    Datum restored;
+    PID_TYPE managed_pid, seed_pid;
+    char high_path[128], hole_path[128];
+    int high_path_len, hole_path_len;
+    int found_unindexed_row = 0;
+    int passed = 0;
+
+    if (high_db == NULL || hole_db == NULL)
+        goto done;
+    high_path_len = snprintf(high_path, sizeof(high_path),
+        "udb_unindexed_high_pid_%ld", (long)getpid());
+    hole_path_len = snprintf(hole_path, sizeof(hole_path),
+        "udb_unindexed_hole_pid_%ld", (long)getpid());
+    if (high_path_len < 0 || (size_t)high_path_len >= sizeof(high_path) ||
+        hole_path_len < 0 || (size_t)hole_path_len >= sizeof(hole_path))
+        goto done;
+
+    /* A high caller-assigned PID must raise the allocator high-water mark. */
+    UDB_setPath_(high_db, high_path);
+    UDB_delete(high_db);
+    UDB_open(high_db);
+    if (!UDB_isOpen(high_db))
+        goto done;
+
+    UDB_beginTransaction(high_db);
+    if (!high_db->withinTransaction)
+        goto done;
+    record = UDBRecords_newRecord(high_db->records);
+    if (record == NULL)
+        goto done;
+    UDBRecord_pid_(record, (PID_TYPE)1);
+    if (!UDBRecord_saveWithDatum_(record, high_raw) || !UDB_isOpen(high_db))
+        goto done;
+    UDB_commitTransaction(high_db);
+    if (!UDB_isOpen(high_db))
+        goto done;
+
+    UDB_close(high_db);
+    UDB_open(high_db);
+    if (!UDB_isOpen(high_db))
+        goto done;
+    UDB_beginTransaction(high_db);
+    managed_pid = UDB_put_(high_db, high_managed);
+    if (!UDB_isOpen(high_db) || managed_pid != (PID_TYPE)2) {
+        fprintf(stderr, "startup reused PID occupied by an unindexed physical row\n");
+        goto done;
+    }
+    UDB_commitTransaction(high_db);
+    if (!UDB_isOpen(high_db))
+        goto done;
+
+    UDB_close(high_db);
+    UDB_open(high_db);
+    if (!UDB_isOpen(high_db))
+        goto done;
+    restored = UDB_at_(high_db, (PID_TYPE)1);
+    if (!UDB_isOpen(high_db) || restored.data != NULL || restored.size != 0)
+        goto done;
+    restored = UDB_at_(high_db, (PID_TYPE)2);
+    if (!UDB_isOpen(high_db) || restored.data == NULL ||
+        restored.size != sizeof(high_managed_payload) ||
+        memcmp(restored.data, high_managed_payload,
+            sizeof(high_managed_payload)) != 0)
+        goto done;
+
+    record = UDBRecords_firstRecord(high_db->records);
+    if (record == NULL || UDBRecord_pid(record) != (PID_TYPE)1 ||
+        UDBRecord_isEmpty(record) || !UDB_isOpen(high_db))
+        goto done;
+    restored = UDBRecord_readDatum(record);
+    if (restored.data == NULL || restored.size != sizeof(high_raw_payload) ||
+        memcmp(restored.data, high_raw_payload, sizeof(high_raw_payload)) != 0)
+        goto done;
+
+    /*
+     * Also protect a low-level row which occupies a PID already present in
+     * the index's free-list after the indexed row was removed.
+     */
+    UDB_setPath_(hole_db, hole_path);
+    UDB_delete(hole_db);
+    UDB_open(hole_db);
+    if (!UDB_isOpen(hole_db))
+        goto done;
+
+    UDB_beginTransaction(hole_db);
+    seed_pid = UDB_put_(hole_db, seed);
+    if (!UDB_isOpen(hole_db) || seed_pid != (PID_TYPE)1)
+        goto done;
+    UDB_commitTransaction(hole_db);
+    if (!UDB_isOpen(hole_db))
+        goto done;
+
+    UDB_beginTransaction(hole_db);
+    UDB_removeAt_(hole_db, seed_pid);
+    if (!UDB_isOpen(hole_db))
+        goto done;
+    UDB_commitTransaction(hole_db);
+    if (!UDB_isOpen(hole_db))
+        goto done;
+
+    UDB_beginTransaction(hole_db);
+    if (!hole_db->withinTransaction)
+        goto done;
+    record = UDBRecords_newRecord(hole_db->records);
+    if (record == NULL)
+        goto done;
+    UDBRecord_pid_(record, (PID_TYPE)1);
+    if (!UDBRecord_saveWithDatum_(record, hole_raw) || !UDB_isOpen(hole_db))
+        goto done;
+    UDB_commitTransaction(hole_db);
+    if (!UDB_isOpen(hole_db))
+        goto done;
+
+    UDB_close(hole_db);
+    UDB_open(hole_db);
+    if (!UDB_isOpen(hole_db))
+        goto done;
+    UDB_beginTransaction(hole_db);
+    managed_pid = UDB_put_(hole_db, hole_managed);
+    if (!UDB_isOpen(hole_db) || managed_pid != (PID_TYPE)2) {
+        fprintf(stderr, "startup reused a PID retained by an unindexed physical row in a released index hole\n");
+        goto done;
+    }
+    UDB_commitTransaction(hole_db);
+    if (!UDB_isOpen(hole_db))
+        goto done;
+
+    UDB_close(hole_db);
+    UDB_open(hole_db);
+    if (!UDB_isOpen(hole_db))
+        goto done;
+    restored = UDB_at_(hole_db, (PID_TYPE)1);
+    if (!UDB_isOpen(hole_db) || restored.data != NULL || restored.size != 0)
+        goto done;
+    restored = UDB_at_(hole_db, (PID_TYPE)2);
+    if (!UDB_isOpen(hole_db) || restored.data == NULL ||
+        restored.size != sizeof(hole_managed_payload) ||
+        memcmp(restored.data, hole_managed_payload,
+            sizeof(hole_managed_payload)) != 0)
+        goto done;
+
+    record = UDBRecords_firstRecord(hole_db->records);
+    while (record != NULL) {
+        if (!UDBRecord_isEmpty(record) &&
+            UDBRecord_pid(record) == (PID_TYPE)1) {
+            restored = UDBRecord_readDatum(record);
+            if (restored.data != NULL &&
+                restored.size == sizeof(hole_raw_payload) &&
+                memcmp(restored.data, hole_raw_payload,
+                    sizeof(hole_raw_payload)) == 0) {
+                found_unindexed_row = 1;
+                break;
+            }
+        }
+        record = UDBRecords_nextRecord(hole_db->records);
+    }
+    if (!UDB_isOpen(hole_db) || !found_unindexed_row) {
+        fprintf(stderr, "unindexed physical row was lost during PID-hole reconciliation\n");
+        goto done;
+    }
+
+    passed = 1;
+
+done:
+    if (high_db != NULL) {
+        UDB_delete(high_db);
+        UDB_free(high_db);
+    }
+    if (hole_db != NULL) {
+        UDB_delete(hole_db);
+        UDB_free(hole_db);
+    }
+    return passed;
+}
+
 int main(void)
 {
+    if (!test_startup_protects_unindexed_physical_pids()) {
+        fprintf(stderr, "unindexed physical PID allocator reconciliation regression failed\n");
+        return EXIT_FAILURE;
+    }
+
     if (!test_uncommitted_pid_lookup_preserves_database()) {
         fprintf(stderr, "uncommitted PID lookup regression failed\\n");
         return EXIT_FAILURE;

@@ -1,5 +1,6 @@
 /* Coordinated two-file validation and crash recovery for UDB. */
 #include "UDBInternal.h"
+#include "UDBIndexInternal.h"
 #include <stdio.h>
 #include <errno.h>
 
@@ -51,10 +52,12 @@ static int UDB_validateIndexRecordBindings_(UDB *self)
 
 			if (row_pid == 0)
 				goto invalid;
+			/* Low-level rows still occupy their caller-assigned physical PID. */
+			if (row_pid > self->index->maxPid)
+				self->index->maxPid = row_pid;
 			/*
-			 * The low-level record API can store caller-assigned PIDs without
-			 * participating in the PID index. Validate any slot that exists,
-			 * but do not reject an otherwise valid unindexed physical row.
+			 * Validate any index slot that exists. A zero mapping is reusable
+			 * only when no live physical row already owns that PID.
 			 */
 			if (row_pid < (PID_TYPE)pid_count) {
 				PID_TYPE mapped_pos = UDBIndex_posForPid_(self->index, row_pid);
@@ -62,7 +65,9 @@ static int UDB_validateIndexRecordBindings_(UDB *self)
 				if (ferror(self->index->file->file) ||
 					feof(self->index->file->file))
 					goto invalid;
-				if (mapped_pos != 0) {
+				if (mapped_pos == 0) {
+					UDBIndex_removeHole_(self->index, row_pid);
+				} else {
 					if (mapped_pos != UDBRecord_pos(record) ||
 						matched_mappings == (size_t)-1)
 						goto invalid;

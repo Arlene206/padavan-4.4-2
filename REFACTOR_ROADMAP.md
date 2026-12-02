@@ -1,8 +1,9 @@
-## 2026-12-02 — Harden public UDB record and free-list trust boundaries
+## 2026-12-02 — Reserve unindexed physical UDB PIDs during startup allocator reconstruction
 
-- UDB public APIs validate physical boundaries and clear stale payload caches on rejected/tombstone reads, successful appends and compaction cursor transitions. Relative cursor probes protect caller-owned snapshots. PID-index runtime reads remain O(1).
-- Exact `4bccb49`: SkipDBv2 59/59; NVRAM/AI/Process/802.1x/MiniUPnP and XY-C1 Build/TRX/artifact PASS (artifact #15582102022, 12,900,220 bytes). Firmware L3 verified for that exact SHA only; hardware L4 NOT VERIFIED.
-- Exact `85700d4`: SkipDBv2 59/59, 802.1x and MiniUPnP PASS; AI handoff-doc validation failed because archived mandatory accuracy-checkpoint content was truncated. The historical section is restored in a documentation repair; NVRAM/XY-C1 were not triggered for this SHA.
+- Startup reconciliation now reserves caller-assigned PIDs from valid low-level physical rows even when they have no index mapping: advance the PID high-water mark and remove a same-PID reusable hole. Managed indexed runtime lookups remain O(1).
+- Regression covers a PID beyond index EOF and a PID occupying a released in-range hole; both paths close/reopen, allocate PID 2, reopen again, and verify the raw physical payload survives.
+- Exact predecessor `85700d4`: SkipDBv2 Configure/build/CTest 59/59 PASS; MiniUPnP select/NFQUEUE/UDP and 802.1x PASS. AI handoff #46842657768 had a historical checkpoint omission, subsequently repaired.
+- Exact `0c0d030`: AI handoff #46842994099 failed only because root dev_log reached 122 records; this commit archives 103 records and retains 20. No product-source or firmware validation is inferred.
 
 ---
 

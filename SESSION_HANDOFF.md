@@ -2,22 +2,26 @@
 
 ## Current repository state
 
-- Current main for the append-cache slice: `85700d4f96bc4485d862fe41a34eb264a55599f4`.
+- Active branch: `main`; parent of this unindexed-PID allocation fix: `0c0d030a94383a56ebf155961e5f53fb749b6c4e`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; unchanged).
-- UDB public read APIs validate physical record boundaries and clear stale payload caches on rejected/tombstone reads. Successful EMPTY-header writes invalidate writer caches; exact-fit compaction synchronizes the retired source cursor; relative cursor probes protect caller-owned payload snapshots.
-- Exact `85700d4`: SkipDBv2 #46842657650 PASS, including CMake Configure, full target build and CTest 59/59. The append-cache regression is included in `udb_record_storage_test` and passed.
-- Exact `85700d4`: 802.1x #46842657731 PASS; MiniUPnP select/NFQUEUE/UDP #46842657618/#46842657732/#46842657785 PASS. AI handoff #46842657768 FAILED because the immediately preceding handoff refresh had removed the required historical end-of-session accuracy checkpoint; this commit restores the full historical checkpoint content.
-- No NVRAM or XY-C1 workflow run was returned for exact `85700d4`; firmware L3 is NOT VERIFIED for this SHA. Hardware L4 remains NOT VERIFIED.
-- `UDBRecords_newRecord()` reuses `records->record` at EOF. `UDBRecord_saveWithDatum_()` now clears its prior cached bytes only after the complete append payload write succeeds. Regression loads row A, appends row B through the same cursor, checks an empty cache, commits and reads row B back.
+- The low-level UDB record API intentionally permits caller-assigned physical PIDs without index mappings. Startup reconciliation must treat those live rows as occupied while preserving O(1) managed PID-index reads.
+- Exact `85700d4`: SkipDBv2 #46842657650 PASS, including Configure, full build and CTest 59/59; MiniUPnP select/NFQUEUE/UDP #46842657618/#46842657732/#46842657785 and 802.1x #46842657731 PASS.
+- Exact `0c0d030`: AI handoff #46842994099 FAIL solely because `dev_log.md` had 122 root records (the required rotation is included in this commit); MiniUPnP select/UDP/NFQUEUE #46842994027/#46842993883/#46842993969 and 802.1x #46842993933 PASS. No SkipDB/NVRAM/XY-C1 run was triggered for this docs-only SHA.
+- Product-source `4db6a9d`: NVRAM #46842337803 PASS; XY-C1 #46842338000 was at Build XY-C1 at last poll; TRX/artifact outcome not yet confirmed.
+- The only existing firmware L3 claim is source SHA `4bccb49bd1c5660bcdddbbfa0b6d04a16e75276d`, with same-SHA Build/TRX/artifact PASS. Hardware L4 remains NOT VERIFIED.
+- PR #1 is closed and unmerged; its AliDDNS HMAC/CA-bootstrap work is already superseded/present in main.
 
-## Active task — finish append-cache verification and continue UDB audit
+## Active task — reserve unindexed physical UDB record PIDs during startup
 
-1. Re-run the AI handoff documentation contract after restoring the mandatory accuracy-checkpoint section.
-2. Confirm exact-SHA SkipDBv2 remains green and inspect any failed checker output before continuing.
-3. Poll exact-SHA NVRAM / XY-C1 only if those workflows are triggered; L3 requires same-SHA Build, TRX and uploaded artifact.
-4. Continue bounded UDB write/recovery review while preserving O(1) PID-index runtime lookups.
+- `UDB_validateIndexRecordBindings_()` accepts valid low-level physical rows without mappings, but previously left their caller-assigned PIDs available to the allocator. The defect covered both PIDs beyond index EOF and PIDs represented by an existing zero-mapping hole.
+- The fix advances `index->maxPid` for every higher live physical row and removes any same-PID zero-mapping hole during startup scanning. Runtime indexed lookup paths are unchanged.
+- Added close/reopen regressions for each allocation path, checking the next managed PID is 2 and the raw PID-1 payload remains intact.
+- The root development log had already crossed its 120-record governance boundary. This commit archives 103 oldest complete records in `docs/dev-log/2026/12/part-052.md`, updates the index, and retains exactly the newest 20 root records.
+- This commit has no local build result. Exact-head SkipDBv2 Configure/build/CTest and AI handoff archive validation are pending. Do not claim L3 until the same production SHA passes Build XY-C1, TRX verification and artifact upload; hardware L4 remains unverified.
 
 ## Cross-session execution mandate
+
+Before context exhaustion, finish each safe slice in one atomic main commit, inspect exact-SHA Actions, and keep the handoff accurate. Continue independent tasks while CI is pending; do not modify the frozen backup, weaken compatibility, or change O(1) runtime PID-index behavior.
 
 ## Closed slice — Require full-sync durability for UDB's two-file transaction marker
 
@@ -245,8 +249,8 @@ Before context exhaustion, finish each safe slice in one atomic main commit per 
 
 ## Exact first action for the next GPT
 
-1. Verify current `main` and frozen backup refs.
-2. Poll exact current main SHA's SkipDBv2 and AI handoff Actions; inspect failures rather than treating PENDING as PASS.
-3. Confirm the preserved `## Verification boundary` and `## Mandatory handoff checkpoint` remain present.
-4. Continue bounded UDB write/recovery review; verify the append-cache regression remains in the exact-head CTest run.
-5. Claim firmware L3 only with same-SHA Build XY-C1, TRX verification and artifact upload. Hardware/router L4 remains NOT VERIFIED.
+1. Fetch live `main` and the frozen backup refs; do not trust copied SHAs.
+2. Check exact-head SkipDBv2 and AI handoff runs for this PID allocator commit. Inspect any failure log and distinguish source preflight, Configure/build and CTest.
+3. Verify the 103-record `part-052.md` archive, index size/hash and 20-record root log are accepted by the AI handoff validator.
+4. Poll XY-C1 #46842338000 for production SHA `4db6a9d`; claim L3 only if Build, TRX and artifact all pass on that same SHA.
+5. Continue repository-wide stability work after this UDB allocator slice; preserve O(1) indexed runtime reads. Hardware L4 remains NOT VERIFIED.
