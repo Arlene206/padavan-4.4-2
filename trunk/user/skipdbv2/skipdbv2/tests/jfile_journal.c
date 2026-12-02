@@ -492,6 +492,17 @@ static int test_needs_sync_reports_ftell_failure(void)
 
 	jfile_ftell_failure_stream = file->log;
 	jfile_fail_ftell_once = 1;
+	errno = 0;
+	if (JFile_logSize(file) != (size_t)-1 || errno != EIO) {
+		fprintf(stderr, "JFile_logSize returned zero after ftell failure\n");
+		goto done;
+	}
+	jfile_ftell_failure_stream = NULL;
+	jfile_fail_ftell_once = 0;
+
+	jfile_ftell_failure_stream = file->log;
+	jfile_fail_ftell_once = 1;
+	errno = 0;
 	if (!JFile_needsSync(file)) {
 		fprintf(stderr, "JFile_needsSync reported clean state after ftell failure\n");
 		goto done;

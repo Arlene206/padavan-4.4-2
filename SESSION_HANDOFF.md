@@ -1,40 +1,34 @@
-# Current handoff — 2026-12-02 (workflow contract sync and next SkipDBv2 review)
+# Current handoff — 2026-12-02 (JFile journal position error reporting)
 
 ## Repository state
 
-- Current main at handoff update: `7659b0c44f1fed9d4c32245ebbf6d146a62c683c`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
-- No local checkout/toolchain was available in the current execution. Do not claim local GNU89, ASan/UBSan, firmware build/TRX or physical-router results.
+- Parent main SHA for this atomic JFile change: `403c7fbc1ed9590214e92e52548c1eb53daddf02`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; read-only).
+- Main-only development. No local checkout/toolchain is available; do not claim local compilation or tests.
 
-## Completed source and workflow slices
+## Closed UDB journal-stream regression
 
-1. DDNSTO bounded post-scan identity revalidation: `fee39ff8f081722e317936b261590cf8ac056039`.
-2. PID 1 boot-error chronological first-error retention (clock → optional nodes → early sysctls): `c25c40deedf068de323c571fbf23ec87bf7a891b`.
-3. Wireless DBDC checked peer-band schedule/NVRAM target resolution and rollback: `9a8aae2685c3c53b8079b61e5f82465c29774187`.
-4. Switch WAN readiness is fail-closed until VLAN isolation and WAN PHY reconciliation are both confirmed. Source/policy/test/workflow commit: `4b109ad4e0f9735a41235686ad194a3846218088`.
-5. Firewall startup workflow's stale `switch_vlan_status` token was corrected to `switch_wan_status`: `cb5b1c52c001805dc638ca66816394ebc8e7429a`.
-6. External source contracts were aligned to the new switch readiness API: `230c65a1bcc3e5e8f6749fa61c9b32077fb9c4b5`.
-7. The two inline workflow source contracts were also updated for the renamed API and readiness publication ordering: `b76746b7d687e23894e24c16b4c172d9c9e29cb6` (process-lifecycle and WAN-route workflow files only).
+- Commit `129cb04764d64b934fbef6e1101f4ace73789ebc` added separate index-journal and records-journal stdio-error injections; `7659b0c44f1fed9d4c32245ebbf6d146a62c683c` corrected the test diagnostic escaping.
+- Exact-head SkipDBv2 run #46936226845 passed Configure, all SkipDBv2 targets and CTest. Process inventory #46936226610 and AI handoff contract #46936226616 passed.
+- XY-C1 #46936226885 completed host-only; firmware input detection passed, but Build, TRX verification and artifact upload were skipped because the changes were test/docs-only. This is not a new firmware L3 validation. Existing L3 remains tied to production SHA `4b109ad4e0f9735a41235686ad194a3846218088`; physical-router L4 is NOT VERIFIED.
 
-## CI evidence
+## Active JFile persistence fix
 
-- Exact push Actions lookup for `b76746b7d687e23894e24c16b4c172d9c9e29cb6`: no exact-head runs returned.
-- Combined commit status for that SHA: no combined status contexts returned.
-- Treat missing exact-head run/status evidence as **PENDING**, not PASS. An ancestor workflow run is not evidence for this SHA.
-- XY-C1 L3 remains **NOT VERIFIED** until Build, TRX verification and artifact upload all succeed on one exact production SHA. Physical-router L4 remains **NOT VERIFIED**.
+- `JFile_logSize()` currently maps `ftell() == -1` to zero, making an unknown journal position indistinguishable from a genuinely empty log. This is the same unsafe false-clean ambiguity already prevented in `JFile_needsSync()`.
+- This slice changes the query failure result to the documented `(size_t)-1` sentinel, normalizes a missing errno to `EIO`, and adds wrapped-`ftell` regression coverage plus a static source-contract check. A closed/null log retains its existing zero result for compatibility.
+- Exact-head SkipDBv2 and dependent Actions are pending for the new commit; no local test execution is claimed.
 
 ## Next task
 
-1. Re-check exact-head Actions for `b76746b7d687e23894e24c16b4c172d9c9e29cb6` and the current main tip `7659b0c44f1fed9d4c32245ebbf6d146a62c683c`. Inspect actual failing job logs before changing code.
-2. Continue the P1 startup/result-propagation queue only with a concrete caller-level defect, preserving fail-closed semantics and existing degraded-boot contracts.
-3. Resume the independent SkipDBv2/JFile review. Files examined include `UDBIndex.c`, `UDBIndexFreeList.c`, `UDBRecordsStorage.c`, `UDBRecord.c`, `JFile.c`, `JFileJournal.c`, `JFileJournalScan.c`, and UDB lifecycle/JFile journal tests. No new SkipDBv2 defect has been proven yet; do not turn a hypothesis into a fix. Trace an observable invariant violation and add a targeted regression before changing production code.
-4. Check XY-C1 Build + TRX verification + artifact upload on one exact production SHA before any L3 claim.
+1. Inspect the exact new SHA's SkipDBv2 regression and all triggered Actions; diagnose and repair any genuine failure.
+2. If the log-size error contract passes, continue with a separate, evidence-backed JFile/UDB persistence boundary. Do not repeat the closed journal-stream, marker full-sync, dirty-queue OOM or binary-prefix work.
+3. Preserve O(1) PID-index lookup, parent-stream reconciliation and direct-reopen behavior. Keep L3 tied to the exact production input SHA and L4 unverified.
 
-## Commit discipline
+## Implementation protocol
 
-- For every multi-file slice, create all complete blobs, then one tree, then one commit with the observed parent; update only `main` with `force:false` and the exact `expected_sha`.
-- Re-fetch main before every write. Never force-push or modify the frozen backup.
-- PASS/FAIL/PENDING is assigned only from exact-head Actions evidence. PENDING does not block independent work.
+- Re-fetch main before each write. Create all modified blobs, one complete Git tree and one commit on the observed parent, then update only main with `force:false` and `expected_sha`.
+- If main moves, rebuild the complete tree on the new head. Never force-push, create a work branch/PR, or modify the frozen backup.
+- PENDING is not PASS; a host-only XY-C1 run is not firmware Build/TRX/artifact validation.
 
 ---
 

@@ -1,3 +1,11 @@
+## 2026-12-02 — Distinguish JFile journal-position errors from an empty log
+
+- `JFile_logSize()` previously converted an `ftell()` failure into zero, which could make callers mistake an unknown journal position for an empty journal. It now returns `(size_t)-1` on position-query failure, sets `EIO` if the platform leaves errno unset, and keeps the existing zero result for a null/closed log.
+- Extended the wrapped-`ftell` regression to inject and verify the sentinel and errno independently of the existing `JFile_needsSync()` fault case. The SkipDBv2 static checker now pins the implementation, API comment and regression.
+- Parent `403c7fbc1ed9590214e92e52548c1eb53daddf02`; exact-head SkipDBv2 #46936226845 (Configure, all targets, CTest), Process #46936226610 and AI handoff #46936226616 passed on the parent test slice. The newest parent commit changes only handoff/devlog. XY-C1 #46936226885 was host-only (firmware Build/TRX/artifact skipped). New exact-head Actions pending; no local compile is claimed.
+
+---
+
 ## 2026-12-02 — Align inline workflow contracts with switch WAN readiness API
 
 - The production switch readiness change is `4b109ad4e0f9735a41235686ad194a3846218088`: `init_bridge()` reports a fail-closed `switch_wan_status` only after VLAN setup and WAN PHY reconciliation. Commit `cb5b1c52c001805dc638ca66816394ebc8e7429a` corrected the firewall workflow's stale source-contract token; `230c65a1bcc3e5e8f6749fa61c9b32077fb9c4b5` updated the external checkers; `b76746b7d687e23894e24c16b4c172d9c9e29cb6` aligned the process-lifecycle and WAN-route inline assertions and their ordering checks.
@@ -10,7 +18,7 @@
 
 - Extended `udb_index_read_fail_closed.c` with a shared regression helper that closes the underlying descriptor while retaining each journal `FILE *`, triggers a stdio read error, verifies `UDB_isOpen()` closes all five persistence streams, and then reopens the DB and validates the committed record.
 - Injected separately into `db->index->file->log` and `db->records->file->log`. Updated `check_skipdbv2_regression.py` so both call sites and the `ferror(stream)` guard are required by CI.
-- Corrected newline escaping in the helper diagnostics before CI compile. This closes a test gap for two streams already protected by `UDB_streamsOpen_()`; production code is unchanged. Exact-head SkipDBv2 workflow pending. No local compile is claimed.
+- Corrected newline escaping in the helper diagnostics before CI compile. This closes a test gap for two streams already protected by `UDB_streamsOpen_()`; production code is unchanged. Exact-head SkipDBv2 #46936226845 passed Configure, full target build and CTest on `7659b0c`; no local compile is claimed.
 - Exact checker-only head `70c11390...`: process lifecycle, WAN route, handoff and workflow-size checks PASS. L3 remains verified only on production SHA `4b109ad4...`; hardware L4 unverified.
 
 ---

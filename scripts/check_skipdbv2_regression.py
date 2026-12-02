@@ -4436,6 +4436,29 @@ if (
 ):
     raise SystemExit("JFile pending-journal truncation regression coverage is missing")
 
+jfile_journal_source = Path(
+    "trunk/user/skipdbv2/skipdbv2/jfile/JFileJournal.c"
+).read_text()
+log_size_start = jfile_journal_source.find("size_t JFile_logSize(JFile *self)")
+log_size_end = jfile_journal_source.find(chr(10) + "}", log_size_start)
+log_size_body = (
+    jfile_journal_source[log_size_start:log_size_end]
+    if log_size_start >= 0 and log_size_end > log_size_start else ""
+)
+jfile_header = Path(
+    "trunk/user/skipdbv2/skipdbv2/jfile/JFile.h"
+).read_text()
+if (
+    not log_size_body or
+    "pos = ftell(self->log);" not in log_size_body or
+    "if (errno == 0)" not in log_size_body or
+    "return (size_t)-1;" not in log_size_body or
+    "Returns (size_t)-1 when the journal position cannot be queried." not in jfile_header or
+    "JFile_logSize(file) != (size_t)-1" not in journal_test or
+    "JFile_logSize returned zero after ftell failure" not in journal_test
+):
+    raise SystemExit("JFile_logSize must distinguish a failed ftell from an empty journal")
+
 line_source = Path("trunk/user/skipdbv2/skipdbv2/basekit/UArray_stream.c").read_text()
 cursor_source = Path("trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBCursor.c").read_text()
 ctor_start = cursor_source.find("SkipDBCursor *SkipDBCursor_newWithDB_(SkipDB *sdb)")

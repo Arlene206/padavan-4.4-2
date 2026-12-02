@@ -177,10 +177,18 @@ int JFile_needsSync(JFile *self)
 size_t JFile_logSize(JFile *self)
 {
 	long pos;
+
 	if (NULL == self || NULL == self->log)
 		return 0;
+
+	errno = 0;
 	pos = ftell(self->log);
-	return pos < 0 ? 0 : (size_t)pos;
+	if (pos < 0) {
+		if (errno == 0)
+			errno = EIO;
+		return (size_t)-1;
+	}
+	return (size_t)pos;
 }
 
 long JFile_lastCommitPosition(JFile *self)

@@ -93,6 +93,7 @@ void JFile_remove(JFile *self);
 void JFile_truncate_(JFile *self, off_t size);
 
 void JFile_setTrueFlush_(JFile *self, int aBool);
+/* Returns (size_t)-1 when the journal position cannot be queried. */
 size_t JFile_logSize(JFile *self);
 int JFile_needsSync(JFile *self);
 long JFile_lastCommitPosition(JFile *self);
