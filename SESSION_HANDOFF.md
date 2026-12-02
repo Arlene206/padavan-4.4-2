@@ -2,32 +2,32 @@
 
 ## Repository state
 
-- Parent main SHA for this test-only extension: `70c11390c3a3a4c5ba8a34cb6e3bbeae4c1b30ed`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged, read-only).
-- Main-only. No local checkout/toolchain is available; do not claim local tests or hardware validation.
+- Parent main SHA for this small test diagnostic correction: `129cb04764d64b934fbef6e1101f4ace73789ebc`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged).
+- Main-only. No local checkout or toolchain is available; do not claim local test execution.
 
-## Switch WAN-readiness work — closed
+## Closed switch WAN-readiness work
 
-- Production source `4b109ad4e0f9735a41235686ad194a3846218088` carries the fail-closed `switch_wan_status` through bridge setup to the firewall WAN gate. Exact-SHA XY-C1 job #46934381965 passed host regressions, Build XY-C1, TRX verification and artifact upload: L3 VERIFIED on this SHA. Physical-router L4 NOT VERIFIED.
-- Latest checker fix `70c11390c3a3a4c5ba8a34cb6e3bbeae4c1b30ed` passed exact-head Process lifecycle #46935476987, WAN route #46935476968, handoff validation #46935476990 and workflow-size #46935476995. NFQUEUE, UDP, bounds and signal-deferral checks also PASS. XY-C1 #46935476986 succeeded as host-only; Build/TRX/artifact steps were skipped because no production firmware input changed. This is not a new L3 build.
+- Production SHA `4b109ad4e0f9735a41235686ad194a3846218088` passed exact XY-C1 Build, TRX verification and artifact upload in #46934381965. L3 VERIFIED on this SHA only; physical-router L4 NOT VERIFIED.
+- Checker-only SHA `70c11390c3a3a4c5ba8a34cb6e3bbeae4c1b30ed`: Process lifecycle #46935476987, WAN route #46935476968, handoff #46935476990, workflow-size #46935476995, bounds #46935477019, UDP #46935477026, signal/FD_SET #46935477001 and NFQUEUE #46935477005 PASS. XY-C1 was host-only; Build/TRX/artifact steps were skipped because no production input changed.
 
-## Current SkipDBv2 regression task
+## Active UDB journal-stream regression
 
-- `UDB_streamsOpen_()` validates stdio error indicators for the commit marker, both data streams and both journal streams. Existing parent lifecycle tests explicitly fault the marker and records data FILEs, but did not independently inject an error into either journal FILE.
-- `tests/udb_index_read_fail_closed.c` now uses one helper to fault each journal descriptor, force the stdio error indicator, require `UDB_isOpen()` to close the entire parent persistence unit, then reopen and verify committed data survives. It exercises the index journal and records journal separately.
-- `scripts/check_skipdbv2_regression.py` now guards these exact test call sites and the shared `ferror(stream)` assertion. Exact-head Linux SkipDBv2 regression is PENDING until Actions report; no local compile is claimed.
+- Existing `UDB_streamsOpen_()` checks `ferror()` on the commit marker, index data/journal and records data/journal FILEs. Prior parent-lifecycle regression fault-injected marker and records data streams, but did not individually exercise the two journal FILE error indicators.
+- Commit `129cb04764d64b934fbef6e1101f4ace73789ebc` adds a shared fault-injection helper to `udb_index_read_fail_closed.c`. It closes each journal descriptor while retaining the FILE object, triggers a stdio read error, verifies the parent closes every persistence stream, then reopens and verifies the committed record remains.
+- A tiny follow-up fixes diagnostic newline escaping in the new helper before CI compile. Exact-head SkipDBv2 regression is pending; no local compile is claimed.
 
 ## Active task
 
-1. Inspect exact-head SkipDBv2 regression, process inventory, handoff and workflow-size checks. Diagnose any first causal failure and repair it.
-2. If the journal-stream fault regressions pass, continue from a new evidence-backed UDB/JFile persistence boundary; preserve direct-reopen semantics, O(1) PID-index lookup, parent-stream reconciliation, fullSync marker durability, dirty-queue OOM and binary-prefix protections.
-3. Keep L3 exact-SHA semantics; physical-router L4 remains unverified.
+1. Inspect exact-head SkipDBv2 Linux regression, NVRAM transaction boundary, handoff and inventory results. If the new stream-fault test fails, use its log to diagnose the fixture or parent reconciliation.
+2. After it passes, continue one new evidence-backed UDB/JFile persistence boundary; do not repeat closed parent-stream, fullSync durability, dirty-queue OOM or binary-prefix fixes without new evidence.
+3. Preserve direct-reopen semantics and O(1) PID-index lookup. Keep hardware L4 unverified.
 
 ## Implementation protocol
 
-- Multi-file changes: create all complete blobs, one Git tree and one commit on the observed parent; update only `main` with `force:false` and `expected_sha`.
-- Re-fetch main before writing. If it moves, rebuild the full tree on the new parent. Never force-push or modify the frozen backup.
-- Exact-head CI only: PENDING is not PASS and never blocks independent work.
+- Create all changed blobs, one complete Git tree and one commit on the observed parent; update only `main` with `force:false` and `expected_sha`.
+- Re-fetch main before every write. If it moves, rebuild on the new head. Never force-push or modify the frozen backup.
+- Exact-head CI only: PENDING is not PASS.
 
 
 ---

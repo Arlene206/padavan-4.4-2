@@ -56,13 +56,13 @@ static int parent_recovers_after_stream_error(UDB *db, FILE **stream_slot,
     int fd;
 
     if (db == NULL || stream_slot == NULL || (stream = *stream_slot) == NULL) {
-        fprintf(stderr, "%s journal stream is unavailable before injection\\n",
+        fprintf(stderr, "%s journal stream is unavailable before injection\n",
             label);
         return 0;
     }
     if (fseek(stream, 0, SEEK_END) != 0 ||
         (fd = fileno(stream)) < 0 || close(fd) != 0) {
-        fprintf(stderr, "could not prepare %s journal FILE error fault\\n",
+        fprintf(stderr, "could not prepare %s journal FILE error fault\n",
             label);
         return 0;
     }
@@ -70,7 +70,7 @@ static int parent_recovers_after_stream_error(UDB *db, FILE **stream_slot,
     errno = 0;
     if (fread(&probe, 1, 1, stream) != 0 || !ferror(stream) ||
         !db->isOpen || *stream_slot != stream) {
-        fprintf(stderr, "%s journal FILE fault did not retain its stdio error\\n",
+        fprintf(stderr, "%s journal FILE fault did not retain its stdio error\n",
             label);
         return 0;
     }
@@ -79,14 +79,14 @@ static int parent_recovers_after_stream_error(UDB *db, FILE **stream_slot,
         db->records->file->file != NULL || db->records->file->log != NULL ||
         db->commitMarker.file != NULL) {
         fprintf(stderr,
-            "UDB status accepted a failed %s journal stream with a pending stdio error\\n",
+            "UDB status accepted a failed %s journal stream with a pending stdio error\n",
             label);
         return 0;
     }
 
     UDB_open(db);
     if (!UDB_isOpen(db) || !value_is(db, pid, payload)) {
-        fprintf(stderr, "database did not recover after %s journal stream error\\n",
+        fprintf(stderr, "database did not recover after %s journal stream error\n",
             label);
         return 0;
     }

@@ -2,7 +2,7 @@
 
 - Extended `udb_index_read_fail_closed.c` with a shared regression helper that closes the underlying descriptor while retaining each journal `FILE *`, triggers a stdio read error, verifies `UDB_isOpen()` closes all five persistence streams, and then reopens the DB and validates the committed record.
 - Injected separately into `db->index->file->log` and `db->records->file->log`. Updated `check_skipdbv2_regression.py` so both call sites and the `ferror(stream)` guard are required by CI.
-- This closes a test gap for two streams already protected by `UDB_streamsOpen_()`; production code is unchanged. Exact-head SkipDBv2 workflow pending. No local compile is claimed.
+- Corrected newline escaping in the helper diagnostics before CI compile. This closes a test gap for two streams already protected by `UDB_streamsOpen_()`; production code is unchanged. Exact-head SkipDBv2 workflow pending. No local compile is claimed.
 - Exact checker-only head `70c11390...`: process lifecycle, WAN route, handoff and workflow-size checks PASS. L3 remains verified only on production SHA `4b109ad4...`; hardware L4 unverified.
 
 ---
