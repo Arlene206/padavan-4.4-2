@@ -722,14 +722,14 @@ checks = {
         '#include "UDBRecordsInternal.h"',
         "UDBRecords_recordAtKnownPosition_(self->records, pos)",
         "PID-index offsets are trusted internal mappings; keep lookup O(1).",
-    "trunk/user/skipdbv2/skipdbv2/udb/UDBWrite.c": [
-        '#include "UDBRecordsInternal.h"',
-        "UDBRecords_recordAtKnownPosition_(self->records, old_pos)",
-    ],
         "UDBRecord *UDB_recordAtPid_(UDB *self, PID_TYPE pid)",
         "Datum UDB_at_(UDB *self, PID_TYPE pid)",
         "UDBRecord_pid(record) != pid",
         "failed reading payload for PID",
+    ],
+    "trunk/user/skipdbv2/skipdbv2/udb/UDBWrite.c": [
+        '#include "UDBRecordsInternal.h"',
+        "UDBRecords_recordAtKnownPosition_(self->records, old_pos)",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecord.c": [
         "UDBRecord *UDBRecord_new(void)",
