@@ -210,6 +210,9 @@ static int test_remove_rejects_header_shaped_payload(void)
         goto done;
     }
 
+    /* Keep subsequent removal checks on the original payload-interior offset. */
+    forged.pos = UDBRecord_pos(record) + sizeof(UDBRecordHeader) + 1;
+
     UDB_beginTransaction(db);
     if (!db->withinTransaction) {
         fprintf(stderr, "unable to begin payload-header rejection transaction\n");

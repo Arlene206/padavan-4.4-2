@@ -857,6 +857,7 @@ checks = {
         "UDBRecords_recordAtPos_ rejected a real record boundary",
         "UDBRecords_recordAfter_ accepted a payload-interior offset",
         "UDBRecords_recordAfter_ trusted a forged cached header size",
+        "Keep subsequent removal checks on the original payload-interior offset.",
         "record header writer accepted reserved metadata offset",
         "record header writer accepted a position past EOF",
         "max_before + (PID_TYPE)1",
