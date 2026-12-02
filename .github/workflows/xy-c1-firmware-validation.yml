@@ -59,6 +59,7 @@ on:
       - "trunk/user/mtd_write/src/mtd_fixup_policy.h"
       - "trunk/user/mtd_write/src/mtd_strdup_policy.h"
       - "trunk/user/mtd_write/src/mtd_geometry_policy.h"
+      - "trunk/user/mtd_write/src/mtd_type_policy.h"
       - "trunk/user/mtd_write/src/jffs2.c"
       - "trunk/user/mtd_write/src/mtd_jffs2_io.h"
       - "trunk/user/shared/src/pids.c"

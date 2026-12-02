@@ -57,6 +57,7 @@
 #include "mtd_fixup_policy.h"
 #include "mtd_strdup_policy.h"
 #include "mtd_geometry_policy.h"
+#include "mtd_type_policy.h"
 
 //#include <libubox/md5.h>
 
@@ -173,8 +174,8 @@ int mtd_block_is_bad(int fd, int offset)
 	int r = 0;
 	loff_t o = offset;
 
-	if (mtdtype == MTD_NANDFLASH)
-	{
+	if (mtd_type_is_nand(mtdtype, MTD_NANDFLASH,
+			     MTD_MLCNANDFLASH)) {
 		r = ioctl(fd, MEMGETBADBLOCK, &o);
 		if (r < 0)
 			return -1;

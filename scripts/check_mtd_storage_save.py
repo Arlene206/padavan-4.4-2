@@ -34,6 +34,8 @@ mtd_strdup_header = (ROOT / "trunk/user/mtd_write/src/mtd_strdup_policy.h").read
 mtd_strdup_test = (ROOT / "trunk/user/mtd_write/tests/mtd_strdup_policy.c").read_text()
 mtd_geometry_header = (ROOT / "trunk/user/mtd_write/src/mtd_geometry_policy.h").read_text()
 mtd_geometry_test = (ROOT / "trunk/user/mtd_write/tests/mtd_geometry_policy.c").read_text()
+mtd_type_header = (ROOT / "trunk/user/mtd_write/src/mtd_type_policy.h").read_text()
+mtd_type_test = (ROOT / "trunk/user/mtd_write/tests/mtd_type_policy.c").read_text()
 mtd_workflow = (ROOT / ".github/workflows/mtd-storage-save-retry.yml").read_text()
 
 match = re.search(r"(?ms)^func_save\(\)\n\{(.*?)^\}\s*$", source)
@@ -100,6 +102,9 @@ writer_body_start = mtd_writer.index("mtd_write(int imagefd")
 writer_start = mtd_writer.rfind("static int", 0, writer_body_start)
 writer_end = mtd_writer.index("static void usage", writer_body_start)
 writer = mtd_writer[writer_start:writer_end]
+image_check_start = mtd_writer.index("static int\nimage_check(")
+image_check_end = mtd_writer.index("\nstatic int", image_check_start + 10)
+image_check_source = mtd_writer[image_check_start:image_check_end]
 assert '#include "mtd_image_read.h"' in mtd_writer
 assert "mtd_image_read_block(read, imagefd, buf" in writer
 assert "mtd_image_read_exact_prefix(read, imagefd, buf" in image_check_source
@@ -378,6 +383,13 @@ assert "device size overflowed the signed globals" in mtd_geometry_test
 assert "zero erase size was accepted" in mtd_geometry_test
 assert mtd_workflow.count('      - "trunk/user/mtd_write/src/mtd_geometry_policy.h"') == 2
 assert mtd_workflow.count('      - "trunk/user/mtd_write/tests/mtd_geometry_policy.c"') == 2
+assert '#include "mtd_type_policy.h"' in mtd_writer
+assert "mtd_type_is_nand(mtdtype, MTD_NANDFLASH" in mtd_writer
+assert "MLC/TLC NAND was not classified as NAND" in mtd_type_test
+assert "NOR flash was incorrectly classified as NAND" in mtd_type_test
+assert mtd_workflow.count('      - "trunk/user/mtd_write/src/mtd_type_policy.h"') == 2
+assert mtd_workflow.count('      - "trunk/user/mtd_write/tests/mtd_type_policy.c"') == 2
+assert "Run MTD NAND type classification regression" in mtd_workflow
 assert "Run MTD geometry validation regression" in mtd_workflow
 
 print("MTD storage save/backup and writer read/seek/erase/rollover/buffer/unlock/JFFS2/dump/verify/fixup/allocation/geometry failure contracts: PASS")
