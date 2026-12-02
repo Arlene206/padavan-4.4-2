@@ -62,20 +62,24 @@ header_check_pos = skipdb_lifecycle_source.index("if (NULL == self->header)", ro
 assert root_read_pos < open_failed_pos < header_check_pos
 assert "root open reported success or stayed open after dirty queue OOM" in dirty_queue_test_source
 
-# UDB's two-file commit marker requires both streams to journal before open.
-journal_gate_start = udb_recovery_source.index("static int UDB_journalingEnabled_(UDB *self)")
+# UDB's two-file commit marker requires journals and full-sync barriers on both streams before open.
+journal_gate_start = udb_recovery_source.index("static int UDB_transactionPersistenceEnabled_(UDB *self)")
 journal_gate_end = udb_recovery_source.index("int UDB_streamsOpen_(UDB *self)", journal_gate_start)
 journal_gate = udb_recovery_source[journal_gate_start:journal_gate_end]
 assert "self->index->file->journalingOn" in journal_gate
 assert "self->records->file->journalingOn" in journal_gate
+assert "self->index->file->fullSync" in journal_gate
+assert "self->records->file->fullSync" in journal_gate
 open_start = udb_recovery_source.index("void UDB_open(UDB *self)")
-early_gate = udb_recovery_source.index("if (!UDB_journalingEnabled_(self))", open_start)
+early_gate = udb_recovery_source.index("if (!UDB_transactionPersistenceEnabled_(self))", open_start)
 marker_open = udb_recovery_source.index("UDBCommitMarker_open", open_start)
 assert early_gate < marker_open
-assert "coordinated transactions require journaling on both files" in udb_recovery_source
+assert "coordinated transactions require journaling and full sync on both files" in udb_recovery_source
 assert "rejects_non_journaled_stream(db, UDBIndex_jfile(db->index)" in udb_lifecycle_test_source
 assert "rejects_non_journaled_stream(db, UDBRecords_jfile(db->records)" in udb_lifecycle_test_source
 assert "opened files before rejecting it" in udb_lifecycle_test_source
+assert "rejects_non_full_sync_stream(db, UDBIndex_jfile(db->index)" in udb_lifecycle_test_source
+assert "rejects_non_full_sync_stream(db, UDBRecords_jfile(db->records)" in udb_lifecycle_test_source
 assert "SkipDB_isOpen(db)" in oom_test_source
 
 record_alloc_start = search_source.index("record = SkipDBRecord_newWithDB_(self);")

@@ -58,6 +58,10 @@ checks = {
         "void UDB_close(UDB *self)",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecovery.c": [
+        "static int UDB_transactionPersistenceEnabled_(UDB *self)",
+        "self->index->file->fullSync && self->records->file->fullSync",
+        "if (!UDB_transactionPersistenceEnabled_(self))",
+        "coordinated transactions require journaling and full sync on both files",
         "int UDB_streamsOpen_(UDB *self)",
         "void UDB_open(UDB *self)",
         "if (marker_created && UDBCommitMarker_write(&self->commitMarker, 0) != 0)",
@@ -66,6 +70,12 @@ checks = {
         "JFile_applyLogToFile(self->index->file)",
         "JFile_applyLogToFile(self->records->file)",
         "UDBCommitMarker_syncParentDirectory(self->commitMarker.path)",
+    ],
+    "trunk/user/skipdbv2/skipdbv2/tests/udb_transaction_lifecycle.c": [
+        "rejects_non_full_sync_stream",
+        "rejects_non_full_sync_stream(db, UDBIndex_jfile(db->index)",
+        "rejects_non_full_sync_stream(db, UDBRecords_jfile(db->records)",
+        "full sync disabled or opened files before rejecting it",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBTransaction.c": [
         "int UDB_isInTransaction(UDB *self)",

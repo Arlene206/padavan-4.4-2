@@ -48,6 +48,38 @@ static int rejects_non_journaled_stream(UDB *db, JFile *file,
     return 1;
 }
 
+static int rejects_non_full_sync_stream(UDB *db, JFile *file,
+    const char *stream_name)
+{
+    int old_full_sync;
+
+    if (NULL == db || NULL == file)
+        return 0;
+    old_full_sync = file->fullSync;
+    if (!old_full_sync) {
+        fprintf(stderr, "%s default full-sync mode is disabled\n",
+            stream_name);
+        return 0;
+    }
+
+    file->fullSync = 0;
+    UDB_open(db);
+    if (UDB_isOpen(db) || db->commitMarker.file != NULL ||
+        db->index->file->file != NULL || db->index->file->log != NULL ||
+        db->records->file->file != NULL || db->records->file->log != NULL) {
+        fprintf(stderr,
+            "UDB accepted %s with full sync disabled or opened files before rejecting it\n",
+            stream_name);
+        UDB_close(db);
+        file->fullSync = old_full_sync;
+        return 0;
+    }
+
+    file->fullSync = old_full_sync;
+    return 1;
+}
+
+
 int main(void)
 {
     UDB *db = UDB_new();
@@ -84,6 +116,13 @@ int main(void)
     if (!rejects_non_journaled_stream(db, UDBIndex_jfile(db->index),
             "index") ||
         !rejects_non_journaled_stream(db, UDBRecords_jfile(db->records),
+            "records")) {
+        goto done;
+    }
+
+    if (!rejects_non_full_sync_stream(db, UDBIndex_jfile(db->index),
+            "index") ||
+        !rejects_non_full_sync_stream(db, UDBRecords_jfile(db->records),
             "records")) {
         goto done;
     }
