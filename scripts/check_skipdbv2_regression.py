@@ -1071,7 +1071,9 @@ checks = {
         "cursor reposition retained the previous row payload cache",
         "next record payload was not readable after cache invalidation",
         "test_file_rebind_invalidates_payload_cache",
-        "file rebind retained the previous record payload cache",
+        "file rebind retained previous record identity or payload cache",
+        "UDBRecord_pos(record) != 0",
+        "record->header.tag != RECORD_TAG_EMPTY",
         "test_reopen_path_switch_invalidates_record_cache",
         "reopening another database retained the prior path's payload cache",
         "reopened database row payload did not match its own file",
@@ -7984,14 +7986,20 @@ set_file_body = (
     if set_file_start >= 0 and set_file_end > set_file_start else ""
 )
 file_change = set_file_body.find("self->file != file")
+file_pos_reset = set_file_body.find("self->pos = 0;")
+file_header_reset = set_file_body.find("self->header.tag = RECORD_TAG_EMPTY;")
+file_pid_reset = set_file_body.find("self->header.pid = 0;")
+file_size_reset = set_file_body.find("self->header.size = 0;")
 file_cache_clear = set_file_body.find("UArray_setSize_(self->data, 0);")
 file_store = set_file_body.find("self->file = file;")
 if (
-    min(file_change, file_cache_clear, file_store) < 0 or
-    not (file_change < file_cache_clear < file_store)
+    min(file_change, file_pos_reset, file_header_reset, file_pid_reset,
+        file_size_reset, file_cache_clear, file_store) < 0 or
+    not (file_change < file_pos_reset < file_header_reset < file_pid_reset <
+         file_size_reset < file_cache_clear < file_store)
 ):
     raise SystemExit(
-        "rebinding a UDB record to a different JFile must invalidate its old payload cache"
+        "rebinding a UDB record to a different JFile must reset its position, header and payload cache before changing file identity"
     )
 set_to_end_start = udb_record_core.find("void UDBRecord_setPosToEnd(UDBRecord *self)")
 set_to_end_end = udb_record_core.find(chr(10) + "}", set_to_end_start)

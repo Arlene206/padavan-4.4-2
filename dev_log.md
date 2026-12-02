@@ -1,3 +1,12 @@
+## 2026-12-02 — Reset UDB record position and header when rebinding its backing file
+
+- The prior `UDBRecord_setJFile_()` fix invalidated payload bytes on a different JFile but retained `pos` and cached header metadata. The public `UDBRecord_pos()`, `UDBRecord_pid()`, `UDBRecord_size()` and `UDBRecord_isEmpty()` accessors could therefore report the old file's row after rebinding, before any new header read.
+- On a changed backing JFile the setter now resets position to zero, marks the header empty, clears PID/size and invalidates payload bytes before storing the new file pointer. Same-file assignment remains a no-op for the record cursor.
+- Extended `test_file_rebind_invalidates_payload_cache()` to prime position, NORMAL tag, PID, declared size and payload, then assert all old identity state is cleared after rebinding. The static source checker now requires the full reset ordering.
+- Parent `dccf7d24734ce68057f1ae99e269cd9107a51313`: SkipDBv2 #46972212521, AI handoff #46972212632, Process #46972212680 and NVRAM #46972212574 all SUCCESS; XY-C1 #46972212579 remains IN_PROGRESS at Build XY-C1 (42 preceding steps passed; TRX/artifact pending). No local compiler/test result.
+
+---
+
 ## 2026-12-02 — Treat exact EOF as a normal UDB record-iteration boundary
 
 - Parent `a73f5b562bb6ba9f510b51bbbfb54cd8115ac13b` passed exact-SHA SkipDBv2 #46970935039 (60/60), AI handoff #46970935337, Process inventory #46970934965 and NVRAM audit #46970935063; XY-C1 #46970935012 was still in Build XY-C1 with TRX/artifact pending.

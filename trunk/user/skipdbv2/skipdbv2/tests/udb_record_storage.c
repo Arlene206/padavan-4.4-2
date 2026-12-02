@@ -1498,11 +1498,27 @@ static int test_file_rebind_invalidates_payload_cache(void)
         goto done;
     memcpy(UArray_bytes(cache), payload, sizeof(payload));
 
-    /* The cache belongs to original_file and cannot follow a new JFile. */
+    /*
+     * Prime all file-scoped cursor state. A different JFile cannot inherit
+     * this offset, tag, PID, size, or payload from the original file.
+     */
+    UDBRecord_setPos_(record, (PID_TYPE)37);
+    record->header.tag = RECORD_TAG_NORMAL;
+    record->header.pid = (PID_TYPE)91;
+    record->header.size = (PID_TYPE)sizeof(payload);
+    UArray_setSize_(cache, sizeof(payload));
+    if (UArray_size(cache) != sizeof(payload) || UArray_bytes(cache) == NULL)
+        goto done;
+    memcpy(UArray_bytes(cache), payload, sizeof(payload));
+
     UDBRecord_setJFile_(record, replacement_file);
     if (record->file != replacement_file ||
+        UDBRecord_pos(record) != 0 ||
+        record->header.tag != RECORD_TAG_EMPTY ||
+        UDBRecord_pid(record) != 0 || UDBRecord_size(record) != 0 ||
+        !UDBRecord_isEmpty(record) ||
         record->data == NULL || UArray_size(record->data) != 0) {
-        fprintf(stderr, "file rebind retained the previous record payload cache\\n");
+        fprintf(stderr, "file rebind retained previous record identity or payload cache\\n");
         goto done;
     }
 

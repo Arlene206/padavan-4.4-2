@@ -52,8 +52,18 @@ UArray *UDBRecord_data(UDBRecord *self)
 void UDBRecord_setJFile_(UDBRecord *self, JFile *file)
 {
     if (self) {
-        if (self->file != file && self->data != NULL)
-            UArray_setSize_(self->data, 0);
+        if (self->file != file) {
+            /*
+             * Position, header and payload all describe one physical file.
+             * None of that identity can survive a backing-file change.
+             */
+            self->pos = 0;
+            self->header.tag = RECORD_TAG_EMPTY;
+            self->header.pid = 0;
+            self->header.size = 0;
+            if (self->data != NULL)
+                UArray_setSize_(self->data, 0);
+        }
         self->file = file;
     }
 }
