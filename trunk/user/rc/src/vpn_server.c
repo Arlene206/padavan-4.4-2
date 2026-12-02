@@ -33,6 +33,7 @@
 #include "vpn_server_restart_policy.h"
 #include "vpn_server_callback_policy.h"
 #include "vpn_server_config_policy.h"
+#include "vpn_ap_mode_policy.h"
 #include "route_status_policy.h"
 #include "ppp_options_file.h"
 #include "ppp_callback_link_policy.h"
@@ -704,7 +705,7 @@ start_vpn_server_locked(void)
 	enum process_presence process_state;
 	int marker_status, rollback_status;
 	int enabled, config_status, acl_count = 0;
-	int acl_address_status;
+	int acl_address_status, ap_mode = 0, should_run_router_service;
 	unsigned int acl_addresses[MAX_CLIENTS_NUM];
 	struct vpn_server_acl_entry acl_entries[MAX_CLIENTS_NUM];
 	char *vpns_cfg = "/etc/pptpd.conf";
@@ -720,7 +721,20 @@ start_vpn_server_locked(void)
 		errno = config_status;
 		return -1;
 	}
-	if (!enabled || get_ap_mode())
+	if (!enabled)
+		return 0;
+
+	config_status = get_ap_mode_status(&ap_mode);
+	config_status = vpn_ap_mode_router_service_status(
+		config_status, ap_mode, &should_run_router_service);
+	if (config_status != 0) {
+		logmessage(VPNS_LOG_NAME,
+			   "cannot determine router/AP mode; refusing VPN server operation (status=%d)",
+			   config_status);
+		errno = config_status;
+		return -1;
+	}
+	if (!should_run_router_service)
 		return 0;
 
 	config_status = vpn_server_read_type_status(&i_type);
@@ -1200,11 +1214,23 @@ restart_vpn_server(void)
 {
 	int lock_fd, start_status, stop_status, saved_errno = 0, restore_status;
 	int release_status, restart_status = 0, release_errno, firewall_status;
+	int ap_mode = 0, ap_mode_status, should_run_router_service;
 #if defined(APP_NFSD)
 	int nfs_reload_status;
 #endif
 
-	if (get_ap_mode())
+	ap_mode_status = get_ap_mode_status(&ap_mode);
+	ap_mode_status = vpn_ap_mode_router_service_status(
+		ap_mode_status, ap_mode, &should_run_router_service);
+	if (ap_mode_status != 0) {
+		saved_errno = ap_mode_status;
+		logmessage(VPNS_LOG_NAME,
+			   "cannot determine router/AP mode; refusing VPN server restart (status=%d)",
+			   saved_errno);
+		errno = saved_errno;
+		return -1;
+	}
+	if (!should_run_router_service)
 		return 0;
 	lock_fd = vpn_server_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
@@ -1300,7 +1326,20 @@ reapply_vpn_server_locked(void)
 		errno = config_status;
 		return -1;
 	}
-	if (!enabled || get_ap_mode())
+	if (!enabled)
+		return 0;
+
+	config_status = get_ap_mode_status(&ap_mode);
+	config_status = vpn_ap_mode_router_service_status(
+		config_status, ap_mode, &should_run_router_service);
+	if (config_status != 0) {
+		logmessage(VPNS_LOG_NAME,
+			   "cannot determine router/AP mode; refusing VPN server operation (status=%d)",
+			   config_status);
+		errno = config_status;
+		return -1;
+	}
+	if (!should_run_router_service)
 		return 0;
 
 	config_status = vpn_server_read_type_status(&i_type);

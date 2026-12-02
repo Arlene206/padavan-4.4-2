@@ -31,6 +31,7 @@
 #include "process_presence_start_policy.h"
 #include "vpn_client_restart_policy.h"
 #include "vpn_client_nvram_policy.h"
+#include "vpn_ap_mode_policy.h"
 #include "route_status_policy.h"
 #include "ppp_options_file.h"
 #include "ppp_callback_link_policy.h"
@@ -414,12 +415,24 @@ start_vpn_client_locked(void)
 	FILE *fp;
 	int i_type, i_mppe, i_auth, xl2tpd_status, saved_errno, cleanup_status;
 	int scan_error, pppd_wait_status, pppd_launch_status;
+	int ap_mode = 0, ap_mode_status, should_run_router_service;
 	int pppd_rollback_status;
 	enum process_presence pppd_state;
 	struct vpn_client_start_config config;
 	char *vpnc_opt;
 
-	if (get_ap_mode())
+	ap_mode_status = get_ap_mode_status(&ap_mode);
+	ap_mode_status = vpn_ap_mode_router_service_status(
+		ap_mode_status, ap_mode, &should_run_router_service);
+	if (ap_mode_status != 0) {
+		saved_errno = ap_mode_status;
+		logmessage(VPNC_LOG_NAME,
+			   "cannot determine router/AP mode; refusing VPN client startup (status=%d)",
+			   saved_errno);
+		errno = saved_errno;
+		return -1;
+	}
+	if (!should_run_router_service)
 		return 1;
 	if (vpn_client_read_start_config_snapshot(&config) != 0) {
 		saved_errno = errno ? errno : EIO;
@@ -972,8 +985,20 @@ restart_vpn_client_locked(void)
 {
 	int stop_status, start_status, restore_status, firewall_status;
 	int saved_errno = 0;
+	int ap_mode = 0, ap_mode_status, should_run_router_service;
 
-	if (get_ap_mode())
+	ap_mode_status = get_ap_mode_status(&ap_mode);
+	ap_mode_status = vpn_ap_mode_router_service_status(
+		ap_mode_status, ap_mode, &should_run_router_service);
+	if (ap_mode_status != 0) {
+		saved_errno = ap_mode_status;
+		logmessage(VPNC_LOG_NAME,
+			   "cannot determine router/AP mode; refusing VPN client restart (status=%d)",
+			   saved_errno);
+		errno = saved_errno;
+		return -1;
+	}
+	if (!should_run_router_service)
 		return 0;
 
 	xl2tpd_killed_vpnc = 0;

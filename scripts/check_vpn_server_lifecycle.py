@@ -62,6 +62,7 @@ cert_script=read("trunk/user/openvpn/openvpn-cert.sh")
 cert_input_policy=read("trunk/user/rc/src/openvpn_cert_input_policy.h")
 cert_input_policy_test=read("trunk/user/rc/src/tests/openvpn_cert_input_policy.c")
 config_policy=read("trunk/user/rc/src/vpn_server_config_policy.h")
+ap_mode_policy=read("trunk/user/rc/src/vpn_ap_mode_policy.h")
 config_policy_test=read("trunk/user/rc/src/tests/vpn_server_config_policy.c")
 route_status_policy=read("trunk/user/rc/src/route_status_policy.h")
 route_status_test=read("trunk/user/rc/src/tests/route_status_policy.c")
@@ -228,7 +229,11 @@ type_reader=body(vpn,"vpn_server_read_type_status(int *type)")
 ordered(start_gate,[
     "config_status = vpn_server_read_enabled_status(&enabled);",
     "if (config_status != 0)",
-    "if (!enabled || get_ap_mode())",
+    "if (!enabled)",
+    "config_status = get_ap_mode_status(&ap_mode);",
+    "config_status = vpn_ap_mode_router_service_status(",
+    "if (config_status != 0)",
+    "if (!should_run_router_service)",
     "config_status = vpn_server_read_type_status(&i_type);",
     "if (config_status != 0)",
     "if (clear_vpns_lease_file() != 0)"
@@ -246,7 +251,11 @@ reapply_gate=body(vpn,"reapply_vpn_server_locked(void)")
 ordered(reapply_gate,[
     "config_status = vpn_server_read_enabled_status(&enabled);",
     "if (config_status != 0)",
-    "if (!enabled || get_ap_mode())",
+    "if (!enabled)",
+    "config_status = get_ap_mode_status(&ap_mode);",
+    "config_status = vpn_ap_mode_router_service_status(",
+    "if (config_status != 0)",
+    "if (!should_run_router_service)",
     "config_status = vpn_server_read_type_status(&i_type);",
     "if (config_status != 0)"
 ],"VPN server fail-closed reapply configuration")
@@ -366,6 +375,10 @@ require("read_status < 0" in config_policy and "read_status == 0" in config_poli
         "strtol(value, &end, 10)" in config_policy and
         "parsed > 2" in config_policy,
         "VPN config policy must distinguish absent/error and validate type bounds")
+require("vpn_ap_mode_router_service_status" in ap_mode_policy and
+        "read_status != 0" in ap_mode_policy and
+        "test_router_service_requires_checked_ap_mode" in config_policy_test,
+        "VPN client/server AP-mode backend errors must be unit tested and propagated")
 require("vpn_server_config_int_status" in config_policy and
         "parsed < minimum || parsed > maximum" in config_policy,
         "VPN ACL integer policy must distinguish absent/error and enforce bounds")
@@ -796,12 +809,30 @@ require("kill_services(svcs_l2tp, 5, 1)" in rpl2tp_start and
         "rp-L2TP delay failure must roll back the newly launched daemon before returning")
 
 client_start=body(vpn_client,"start_vpn_client_locked(void)")
+require('#include "vpn_ap_mode_policy.h"' in vpn_client and
+        "test_router_service_requires_checked_ap_mode" in config_policy_test and
+        "vpn_ap_mode_router_service_status" in ap_mode_policy,
+        "VPN router-only startup must share the checked AP-mode policy regression")
+ordered(client_start,[
+    "ap_mode_status = get_ap_mode_status(&ap_mode);",
+    "ap_mode_status = vpn_ap_mode_router_service_status(",
+    "if (ap_mode_status != 0)",
+    "if (!should_run_router_service)",
+    "vpn_client_read_start_config_snapshot(&config)"
+],"VPN client checked AP-mode startup")
 require("xl2tpd_status == 1" in client_start and "xl2tpd_status < 0" in client_start,
         "VPNC control must only target a confirmed running daemon")
 server_start=body(vpn,"start_vpn_server_locked(void)")
 require("xl2tpd_status < 0" in server_start,
         "L2TP server start must propagate unknown daemon state")
 server_restart=body(vpn,"restart_vpn_server(void)")
+ordered(server_restart,[
+    "ap_mode_status = get_ap_mode_status(&ap_mode);",
+    "ap_mode_status = vpn_ap_mode_router_service_status(",
+    "if (ap_mode_status != 0)",
+    "if (!should_run_router_service)",
+    "vpn_server_lifecycle_lock_acquire()"
+],"VPN server checked AP-mode restart")
 shared_restore=body(vpn,"restore_shared_xl2tpd_locked(const char *phase)")
 require("vpn_server_read_shared_xl2tpd_dependencies(" in shared_restore and
         "vpn_server_restart_should_attempt_restore_shared_xl2tpd(" in shared_restore and
@@ -814,6 +845,13 @@ require('restore_shared_xl2tpd_locked("after incomplete VPN teardown")' in serve
         'restore_shared_xl2tpd_locked("after VPN server restart")' in server_restart,
         "VPN server restart must restore shared clients after abort and normal restart")
 client_restart=body(vpn_client,"restart_vpn_client_locked(void)")
+ordered(client_restart,[
+    "ap_mode_status = get_ap_mode_status(&ap_mode);",
+    "ap_mode_status = vpn_ap_mode_router_service_status(",
+    "if (ap_mode_status != 0)",
+    "if (!should_run_router_service)",
+    "stop_vpn_client_force()"
+],"VPN client checked AP-mode restart")
 require("restore_status < 0" in client_restart and "start_status = -1" in client_restart,
         "VPNC restart must propagate failed shared daemon restoration")
 

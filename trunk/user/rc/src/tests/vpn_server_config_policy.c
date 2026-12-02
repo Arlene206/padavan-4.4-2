@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #include "vpn_server_config_policy.h"
+#include "vpn_ap_mode_policy.h"
 
 static void
 test_runtime_marker_write_status_requires_success(void)
@@ -361,10 +362,31 @@ test_route_netmask_validation(void)
 	assert(vpn_server_route_netmask_status(0xffffff01U) == EINVAL);
 }
 
+static void
+test_router_service_requires_checked_ap_mode(void)
+{
+	int should_run = 1;
+
+	assert(vpn_ap_mode_router_service_status(0, 0, &should_run) == 0);
+	assert(should_run == 1);
+	assert(vpn_ap_mode_router_service_status(0, 1, &should_run) == 0);
+	assert(should_run == 0);
+
+	should_run = 1;
+	assert(vpn_ap_mode_router_service_status(EACCES, 0, &should_run) == EACCES);
+	assert(should_run == 0);
+	assert(vpn_ap_mode_router_service_status(-1, 0, &should_run) == EIO);
+	assert(should_run == 0);
+	assert(vpn_ap_mode_router_service_status(0, 2, &should_run) == EINVAL);
+	assert(should_run == 0);
+	assert(vpn_ap_mode_router_service_status(0, 0, NULL) == EINVAL);
+}
+
 int
 main(void)
 {
 	test_runtime_marker_write_status_requires_success();
+	test_router_service_requires_checked_ap_mode();
 	test_enable_missing_key_is_disabled();
 	test_enable_requires_exact_one();
 	test_enable_backend_error_fails_closed();
