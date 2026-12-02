@@ -290,7 +290,7 @@ command_unlock_end = mtd_writer.index("case CMD_VERIFY:", command_unlock_start)
 command_unlock = mtd_writer[command_unlock_start:command_unlock_end]
 assert '#include "mtd_unlock_policy.h"' in mtd_writer
 assert "mtd_unlock_and_close(mtd_unlock_ioctl, close, fd," in unlock_writer
-assert "ioctl(fd, MEMUNLOCK, lock_info)" in unlock_writer
+assert "mtd_io_ioctl_with_retry(ioctl, fd, MEMUNLOCK, lock_info)" in unlock_writer
 assert "if (!str)" in unlock_writer and "errno = ENOMEM;" in unlock_writer
 assert "if (status < 0)" in unlock_writer and "errno = saved_errno;" in unlock_writer
 assert "exit(1);" not in unlock_writer
