@@ -7296,7 +7296,8 @@ if (
     "UDBRecords_firstRecord(self->records)" not in index_binding_body or
     "UDBRecords_nextRecord(self->records)" not in index_binding_body or
     "UDBIndex_posForPid_(self->index, row_pid)" not in index_binding_body or
-    "indexed_records != live_records" not in index_binding_body
+    "if (mapped_pos != 0)" not in index_binding_body or
+    "indexed_mappings != matched_mappings" not in index_binding_body
 ):
     raise SystemExit("startup must reconcile live rows with every nonzero PID-index entry")
 open_validation_call = udb_recovery_source.find(
