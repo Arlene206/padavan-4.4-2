@@ -1952,7 +1952,7 @@ require("nvram get achk_enable" not in fsck_automount and
         "achk_enable=$(storage_fsck_read_achk_enable)" in fsck_automount,
         "automount must not use the unchecked filesystem-checker NVRAM getter")
 mount_owner_start = fsck_automount.index("mount_from_device()")
-mount_owner_end = fsck_automount.index("\\n}\\n", mount_owner_start)
+mount_owner_end = fsck_automount.index("\n}\n", mount_owner_start)
 mount_owner_reader = fsck_automount[mount_owner_start:mount_owner_end]
 require('cat "$mounts_file" 2>/dev/null && printf' in mount_owner_reader and
         'mount_inventory=${mount_inventory%.}' in mount_owner_reader and
