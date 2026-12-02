@@ -2618,8 +2618,11 @@ restart_rstats(void)
 int
 start_lltd(void)
 {
-	int start_status, attempt, scan_error, start_errno;
+	int start_status, attempt, start_errno, already_running;
+	int pidfile_status;
 	enum process_presence process_state;
+	struct process_identity identity;
+	char pidfile_path[80];
 
 	{
 		int enabled = 0;
@@ -2632,41 +2635,64 @@ start_lltd(void)
 			return 0;
 	}
 
+	/* Keep this path identical to lldt_pidfile_format_path("lld2d", IFNAME_BR). */
+	pidfile_status = snprintf(pidfile_path, sizeof(pidfile_path),
+				  "/var/run/lld2d-%s.pid", IFNAME_BR);
+	if (pidfile_status < 0) {
+		start_errno = errno > 0 ? errno : EIO;
+		errno = start_errno;
+		return start_errno;
+	}
+	if ((size_t)pidfile_status >= sizeof(pidfile_path)) {
+		errno = ENAMETOOLONG;
+		return ENAMETOOLONG;
+	}
+
 	start_status = optional_daemon_start_status("lld2d", "lld2d");
-	if (start_status > 0)
-		return 0;
 	if (start_status < 0)
 		return start_status;
+	already_running = (start_status > 0);
 
 	/*
-	 * lld2d double-forks before publishing its per-interface PID file and
-	 * entering the packet event loop. eval() observes only the exiting parent.
+	 * lld2d double-forks before publishing its per-interface PID identity
+	 * and entering the packet event loop. A process-name match is not ready.
+	 * A concurrent caller waits for the same PID identity but must not launch
+	 * or roll back the other caller's daemon.
 	 */
-	errno = 0;
-	start_status = eval("/bin/lld2d", IFNAME_BR);
-	if (start_status != 0) {
-		start_errno = errno > 0 ? errno :
-			(start_status > 0 ? start_status : EIO);
-		logmessage(LOGNAME, "LLTD daemon launch failed (status=%d)", start_status);
-		return optional_daemon_rollback_failed_start(
-			"lld2d", start_status, start_errno);
+	if (!already_running) {
+		errno = 0;
+		start_status = eval("/bin/lld2d", IFNAME_BR);
+		if (start_status != 0) {
+			start_errno = errno > 0 ? errno :
+				(start_status > 0 ? start_status : EIO);
+			logmessage(LOGNAME, "LLTD daemon launch failed (status=%d)", start_status);
+			return optional_daemon_rollback_failed_start(
+				"lld2d", start_status, start_errno);
+		}
 	}
 
 	start_status = service_start_probe_wait("LLTD", PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS);
 	if (start_status != 0) {
 		start_errno = errno > 0 ? errno : EIO;
+		if (already_running) {
+			errno = start_errno;
+			return start_errno;
+		}
 		return optional_daemon_rollback_failed_start(
 			"lld2d", start_status, start_errno);
 	}
 	for (attempt = 0; attempt < PROCESS_PRESENCE_START_PROBE_ATTEMPTS; attempt++) {
-		process_state = optional_daemon_presence("lld2d", &scan_error);
+		process_state = process_pidfile_read_identity(
+			pidfile_path, "lld2d", &identity);
 		if (process_presence_start_postcondition(start_status, process_state) == 0)
 			return 0;
 		if (process_state == PROCESS_PRESENCE_UNKNOWN) {
-			start_errno = scan_error > 0 ? scan_error : EIO;
+			start_errno = errno > 0 ? errno : EIO;
 			errno = start_errno;
-			logmessage(LOGNAME, "cannot verify LLTD startup (scan_error=%d)",
-				   errno);
+			logmessage(LOGNAME, "cannot verify LLTD readiness (status=%d)",
+				   start_errno);
+			if (already_running)
+				return start_errno;
 			return optional_daemon_rollback_failed_start(
 				"lld2d", -1, start_errno);
 		}
@@ -2674,6 +2700,10 @@ start_lltd(void)
 			start_status = service_start_probe_wait("LLTD", PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS);
 			if (start_status != 0) {
 				start_errno = errno > 0 ? errno : EIO;
+				if (already_running) {
+					errno = start_errno;
+					return start_errno;
+				}
 				return optional_daemon_rollback_failed_start(
 					"lld2d", start_status, start_errno);
 			}
@@ -2681,7 +2711,12 @@ start_lltd(void)
 	}
 
 	errno = ETIMEDOUT;
-	logmessage(LOGNAME, "LLTD daemon did not remain running after launch");
+	if (already_running) {
+		logmessage(LOGNAME,
+			   "existing LLTD daemon did not publish a valid PID identity");
+		return ETIMEDOUT;
+	}
+	logmessage(LOGNAME, "LLTD daemon did not remain ready after launch");
 	return optional_daemon_rollback_failed_start("lld2d", -1, ETIMEDOUT);
 }
 

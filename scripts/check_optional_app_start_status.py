@@ -468,9 +468,23 @@ def check_rc_optional_daemon_enable_reads():
     assert "existing rstats daemon did not publish a valid PID identity" in rstats_start
     assert 'optional_daemon_rollback_failed_start("rstats",-1,ETIMEDOUT)' in compact_rstats_start
 
+    # LLTD publishes a per-interface PID/start-time identity only after
+    # packet-interface setup. Concurrent starters must wait for that marker.
+    lltd_start = extract_c_function_body(services, "start_lltd(void)")
+    compact_lltd_start = "".join(lltd_start.split())
+    assert 'snprintf(pidfile_path,sizeof(pidfile_path),"/var/run/lld2d-%s.pid",IFNAME_BR)' in compact_lltd_start
+    assert 'process_pidfile_read_identity(pidfile_path,"lld2d",&identity)' in compact_lltd_start
+    assert 'optional_daemon_presence("lld2d",&scan_error)' not in compact_lltd_start
+    assert "already_running=(start_status>0);" in compact_lltd_start
+    assert "if(start_status>0)" not in compact_lltd_start
+    assert "if(!already_running)" in compact_lltd_start
+    assert "if(already_running)" in compact_lltd_start
+    assert "cannotverifyLLTDreadiness(status=%d)" in compact_lltd_start
+    assert "existingLLTDdaemondidnotpublishavalidPIDidentity" in compact_lltd_start
+    assert compact_lltd_start.index("service_start_probe_wait(") < compact_lltd_start.index("process_pidfile_read_identity(")
+
     detached_start_cases = (
         ("start_ttyd_with_mode(int ttyd_mode)", "ttyd", "start_status", "start_errno"),
-        ("start_lltd(void)", "lld2d", "start_status", "start_errno"),
         ("start_skipdbv2(void)", "skipd", "launch_status", "launch_errno"),
     )
     for signature, process_name, status_var, errno_var in detached_start_cases:

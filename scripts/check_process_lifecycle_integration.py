@@ -2236,32 +2236,36 @@ assert xy_workflow.count("trunk/user/rc/src/watchdog_process_executable_policy.h
 print("watchdog process inventory tri-state recovery/start integration: PASS")
 
 
-lltd_start = services_source.split("int\nstart_lltd(void)", 1)[1].split("\n}", 1)[0]
+lltd_start = c_function_body(services_source, "start_lltd(void)")
+compact_lltd_start = "".join(lltd_start.split())
 lltd_launcher = 'start_status = eval("/bin/lld2d", IFNAME_BR);'
 assert '"lltd_enable", "1", 0, &enabled' in lltd_start
 assert "if (config_status != 0)" in lltd_start
 assert "if (!enabled)" in lltd_start
 assert 'nvram_invmatch("lltd_enable", "1")' not in lltd_start
-assert "if (start_status > 0)" in lltd_start and "if (start_status < 0)" in lltd_start
 assert lltd_launcher in lltd_start
-assert 'logmessage(LOGNAME, "LLTD daemon launch failed (status=%d)", start_status);' in lltd_start
-assert "process_presence_start_postcondition" in lltd_start
-assert 'optional_daemon_presence("lld2d", &scan_error)' in lltd_start
+assert 'snprintf(pidfile_path, sizeof(pidfile_path), "/var/run/lld2d-%s.pid", IFNAME_BR)' in compact_lltd_start
+assert 'process_pidfile_read_identity(pidfile_path, "lld2d", &identity)' in compact_lltd_start
+assert 'optional_daemon_presence("lld2d", &scan_error)' not in compact_lltd_start
+assert "already_running = (start_status > 0);" in lltd_start
+assert "if (start_status > 0)" not in lltd_start
+assert "if (already_running)" in lltd_start
+assert "cannot verify LLTD readiness (status=%d)" in lltd_start
+assert "existing LLTD daemon did not publish a valid PID identity" in lltd_start
+assert "process_presence_start_postcondition(start_status, process_state)" in lltd_start
 assert "PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS" in lltd_start
 assert "PROCESS_PRESENCE_START_PROBE_ATTEMPTS" in lltd_start
 assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in lltd_start
-assert "process_state == PROCESS_PRESENCE_UNKNOWN" in lltd_start
-assert "errno = scan_error > 0 ? scan_error : EIO;" in lltd_start
-assert "errno = ETIMEDOUT;" in lltd_start
-lltd_preflight = lltd_start.index('optional_daemon_start_status("lld2d", "lld2d")')
-lltd_launch_at = lltd_start.index(lltd_launcher)
-lltd_wait_at = lltd_start.index('service_start_probe_wait("LLTD", PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS);', lltd_launch_at)
-lltd_probe_at = lltd_start.index("for (attempt = 0; attempt < PROCESS_PRESENCE_START_PROBE_ATTEMPTS; attempt++)", lltd_launch_at)
-lltd_inventory_at = lltd_start.index('optional_daemon_presence("lld2d", &scan_error)', lltd_probe_at)
-lltd_postcondition_at = lltd_start.index("process_presence_start_postcondition(start_status, process_state)", lltd_inventory_at)
-assert lltd_preflight < lltd_launch_at < lltd_wait_at < lltd_probe_at < lltd_inventory_at < lltd_postcondition_at
-assert "if (process_presence_start_postcondition(start_status, process_state) == 0)" in lltd_start
-assert "return 0;" in lltd_start[lltd_postcondition_at:]
+assert 'optional_daemon_rollback_failed_start("lld2d", -1, ETIMEDOUT)' in compact_lltd_start
+lltd_preflight = compact_lltd_start.index('optional_daemon_start_status("lld2d","lld2d")')
+lltd_launch_guard = compact_lltd_start.index("if(!already_running)")
+lltd_launch_at = compact_lltd_start.index('eval("/bin/lld2d",IFNAME_BR)')
+lltd_wait_at = compact_lltd_start.index('service_start_probe_wait("LLTD",PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS)')
+lltd_probe_at = compact_lltd_start.index("for(attempt=0;attempt<PROCESS_PRESENCE_START_PROBE_ATTEMPTS;attempt++)")
+lltd_identity_at = compact_lltd_start.index('process_pidfile_read_identity(pidfile_path,"lld2d",&identity)')
+lltd_postcondition_at = compact_lltd_start.index("process_presence_start_postcondition(start_status,process_state)")
+assert lltd_preflight < lltd_launch_guard < lltd_launch_at < lltd_wait_at < lltd_probe_at < lltd_identity_at < lltd_postcondition_at
+assert compact_lltd_start.count("if(already_running)") >= 3
 
 # rstats is checked separately below using its published PID/start-time identity.
 
