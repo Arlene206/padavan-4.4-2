@@ -174,6 +174,36 @@ int main(void)
         return fail("invalid NAND page geometry erased a block");
 
     reset();
+    open_repeat_errors = 2;
+    open_error = EINTR;
+    open_results[2] = 23;
+    if (mtd_io_open_with_retry(mock_open, "/dev/mtd0", O_RDWR | O_SYNC) != 23 ||
+        open_calls != 3 || open_flags != (O_RDWR | O_SYNC))
+        return fail("MTD device open did not retry EINTR with original flags");
+
+    reset();
+    open_repeat_errors = (int)MTD_IO_MAX_INTERRUPTS + 1;
+    open_error = EINTR;
+    errno = 0;
+    if (mtd_io_open_with_retry(mock_open, "/dev/mtd0", O_RDWR | O_SYNC) != -1 ||
+        errno != EINTR || open_calls != (int)MTD_IO_MAX_INTERRUPTS + 1)
+        return fail("persistent MTD device-open EINTR was not bounded");
+
+    reset();
+    open_error_at = 0;
+    open_error = EACCES;
+    errno = 0;
+    if (mtd_io_open_with_retry(mock_open, "/dev/mtd0", O_RDWR | O_SYNC) != -1 ||
+        errno != EACCES || open_calls != 1)
+        return fail("non-EINTR MTD open error was retried or overwritten");
+
+    reset();
+    errno = 0;
+    if (mtd_io_open_with_retry(NULL, "/dev/mtd0", O_RDWR | O_SYNC) != -1 ||
+        errno != EINVAL)
+        return fail("missing MTD open callback was accepted");
+
+    reset();
     open_results[0] = -1; open_errors[0] = EINTR;
     open_results[1] = 21;
     if (mtd_jffs2_open_source(mock_open, "/input.bin") != 21 ||

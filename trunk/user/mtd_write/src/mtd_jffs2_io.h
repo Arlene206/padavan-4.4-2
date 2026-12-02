@@ -61,17 +61,8 @@ mtd_jffs2_open_source(mtd_jffs2_open_fn open_file, const char *path)
         errno = EINVAL;
         return -1;
     }
-    {
-        unsigned int interruptions = 0;
-        for (;;) {
-            errno = 0;
-            fd = open_file(path, O_RDONLY);
-            if (fd >= 0) return fd;
-            if (!mtd_io_should_retry(&interruptions, 0)) break;
-        }
-    }
-    if (errno == 0) errno = EIO;
-    return -1;
+    fd = mtd_io_open_with_retry(open_file, path, O_RDONLY);
+    return fd;
 }
 
 /* JFFS2 raw inode isize is an unsigned 32-bit field. */

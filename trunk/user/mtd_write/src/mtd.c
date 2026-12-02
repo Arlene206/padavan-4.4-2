@@ -63,6 +63,7 @@
 #include "mtd_buffer_policy.h"
 #include "mtd_write_offset_policy.h"
 #include "mtd_parse_size_policy.h"
+#include "mtd_io_retry_policy.h"
 
 //#include <libubox/md5.h>
 
@@ -124,18 +125,24 @@ int mtd_open(const char *mtd, bool block)
 		while (fgets(dev, sizeof(dev), fp)) {
 			if (sscanf(dev, "mtd%d:", &i) && strstr(dev, name)) {
 				snprintf(dev, sizeof(dev), "/dev/mtd%s/%d", (block ? "block" : ""), i);
-				if ((ret=open(dev, flags))<0) {
+				ret = mtd_io_open_with_retry(open, dev, flags);
+				if (ret < 0) {
 					snprintf(dev, sizeof(dev), "/dev/mtd%s%d", (block ? "block" : ""), i);
-					ret=open(dev, flags);
+					ret = mtd_io_open_with_retry(open, dev, flags);
 				}
-				fclose(fp);
+				{
+					int open_errno = errno;
+					fclose(fp);
+					if (ret < 0)
+						errno = open_errno ? open_errno : EIO;
+				}
 				return ret;
 			}
 		}
 		fclose(fp);
 	}
 
-	return open(mtd, flags);
+	return mtd_io_open_with_retry(open, mtd, flags);
 }
 
 int mtd_check_open(const char *mtd)

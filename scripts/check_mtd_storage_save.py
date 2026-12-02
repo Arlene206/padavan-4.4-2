@@ -332,6 +332,18 @@ assert "(int32_t)*source_size" not in mtd_jffs2
 assert "(int32_t)f_offset" not in mtd_jffs2
 assert "0xffffffffULL" in mtd_jffs2_io_header
 
+assert '#include "mtd_io_retry_policy.h"' in mtd_writer
+mtd_open_start = mtd_writer.index("int mtd_open(")
+mtd_open_end = mtd_writer.index("\nint mtd_check_open(", mtd_open_start)
+mtd_open_source = mtd_writer[mtd_open_start:mtd_open_end]
+assert mtd_open_source.count("mtd_io_open_with_retry(open, dev, flags)") == 2
+assert "return mtd_io_open_with_retry(open, mtd, flags);" in mtd_open_source
+assert "open(dev, flags)" not in mtd_open_source
+assert "mtd_io_open_with_retry" in mtd_io_retry_header
+assert "mtd_io_should_retry(&interruptions, 0)" in mtd_io_retry_header
+assert "MTD device open did not retry EINTR with original flags" in mtd_jffs2_io_test
+assert "persistent MTD device-open EINTR was not bounded" in mtd_jffs2_io_test
+assert "non-EINTR MTD open error was retried or overwritten" in mtd_jffs2_io_test
 assert "mtd_jffs2_open_source(open, name)" in mtd_jffs2
 assert "mtd_jffs2_get_source_size(fstat, fd, &st, source_size)" in mtd_jffs2
 assert "mtd_jffs2_read_source(read, fd, wbuf" in mtd_jffs2
