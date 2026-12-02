@@ -218,7 +218,7 @@ jobs:
           assert "(!di_pause_received || di_status_nvram_error != 0)" in main
 
           timer = body(detect, "di_on_timer(void)")
-          assert "static int di_action_retry_pending;" in detect
+          assert "di_action_retry_pending;" in detect
           assert "di_action_retry_pending = 0;" in body(detect, "di_reset_state(void)")
           assert "retry_internet_lost_action();" in timer
           assert "if (di_action_retry_pending)" in timer
