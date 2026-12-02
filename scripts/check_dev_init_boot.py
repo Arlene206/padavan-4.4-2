@@ -456,9 +456,13 @@ assert 'int copyscripts_status = system("/usr/bin/copyscripts.sh");' in router
 assert "rc_first_service_start_status(boot_services_status,copyscripts_status)" in router_compact
 assert "rc_first_service_start_status(boot_services_status,started_script_status)" in router_compact
 assert "rc_first_service_start_status(boot_services_status,autostart_status)" in router_compact
-assert router.index('system("/usr/bin/copyscripts.sh")') < router.index('system("/etc/storage/started_script.sh &")')
-assert router.index('system("/etc/storage/started_script.sh &")') < router.index('system("/usr/bin/autostart.sh &")')
-assert router.index('system("/usr/bin/autostart.sh &")') < router.index("one or more boot service startup operations failed")
+started_script_dispatch = 'start_detached_script("/etc/storage/started_script.sh")'
+autostart_dispatch = 'start_detached_script("/usr/bin/autostart.sh")'
+assert router.index('system("/usr/bin/copyscripts.sh")') < router.index(started_script_dispatch)
+assert router.index(started_script_dispatch) < router.index(autostart_dispatch)
+assert router.index(autostart_dispatch) < router.index("one or more boot service startup operations failed")
+assert 'system("/etc/storage/started_script.sh &")' not in router
+assert 'system("/usr/bin/autostart.sh &")' not in router
 assert router.index("one or more boot service startup operations failed") < router.index("return init_router_result_from_boot_status")
 assert "copyscripts_ca_status=0" in copyscripts
 assert "if ! install_ca_trust_store; then" in copyscripts
