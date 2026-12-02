@@ -15,6 +15,8 @@ static unsigned int jfile_fail_fwrite_call;
 static int jfile_fail_fflush_once;
 static FILE *jfile_ftell_failure_stream;
 static int jfile_fail_ftell_once;
+static FILE *jfile_fseek_failure_stream;
+static int jfile_fail_fseek_once;
 static int jfile_sync_failure_fd = -1;
 static unsigned int jfile_sync_interruptions;
 static unsigned int jfile_sync_calls;
@@ -22,7 +24,18 @@ static unsigned int jfile_sync_calls;
 size_t __real_fwrite(const void *ptr, size_t size, size_t count, FILE *stream);
 int __real_fflush(FILE *stream);
 long __real_ftell(FILE *stream);
+int __real_fseek(FILE *stream, long offset, int whence);
 int __real_fsync(int fd);
+
+int __wrap_fseek(FILE *stream, long offset, int whence)
+{
+	if (stream == jfile_fseek_failure_stream && jfile_fail_fseek_once) {
+		jfile_fail_fseek_once = 0;
+		errno = EIO;
+		return -1;
+	}
+	return __real_fseek(stream, offset, whence);
+}
 
 size_t __wrap_fwrite(const void *ptr, size_t size, size_t count, FILE *stream)
 {
@@ -495,6 +508,8 @@ static int test_needs_sync_reports_ftell_failure(void)
 done:
 	jfile_ftell_failure_stream = NULL;
 	jfile_fail_ftell_once = 0;
+	jfile_fseek_failure_stream = NULL;
+	jfile_fail_fseek_once = 0;
 	JFile_remove(file);
 	JFile_free(file);
 	return passed;
@@ -543,6 +558,30 @@ static int test_file_position_failure_closes_streams(void)
 	JFile_commitToFile(file);
 	if (NULL == file->file || NULL == file->log)
 		goto done;
+
+	/*
+	 * A direct write whose fseek fails must close both streams. The failed
+	 * seek cannot be treated like a harmless short write because the physical
+	 * stream position is no longer a trustworthy continuation point.
+	 */
+	JFile_setPosition_(file, 0);
+	jfile_fseek_failure_stream = file->file;
+	jfile_fail_fseek_once = 1;
+	errno = 0;
+	if (JFile_fwrite(file, (void *)replacement, sizeof(replacement), 1) != 0 ||
+		file->file != NULL || file->log != NULL || errno != EIO) {
+		fprintf(stderr, "direct fwrite fseek failure left an open stream or lost its error\n");
+		goto done;
+	}
+	jfile_fseek_failure_stream = NULL;
+
+	/* The rejected write did not alter the previously committed bytes. */
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		!file_contains(file, 0, initial)) {
+		fprintf(stderr, "direct fwrite fseek failure changed committed file data\n");
+		goto done;
+	}
 
 	/* A failed tell after fread leaves the stream cursor ahead of self->pos. */
 	JFile_setPosition_(file, 0);

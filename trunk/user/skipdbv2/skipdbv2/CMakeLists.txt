@@ -242,7 +242,7 @@ if(SKIPDB_BUILD_TESTS)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
         target_compile_definitions(jfile_journal_test PRIVATE JFILE_TEST_LINK_WRAP=1)
         SET_TARGET_PROPERTIES(jfile_journal_test PROPERTIES
-            LINK_FLAGS "-Wl,--wrap=fwrite -Wl,--wrap=fflush -Wl,--wrap=ftell -Wl,--wrap=fsync")
+            LINK_FLAGS "-Wl,--wrap=fwrite -Wl,--wrap=fflush -Wl,--wrap=ftell -Wl,--wrap=fseek -Wl,--wrap=fsync")
     endif()
     add_test(NAME jfile_journal_test COMMAND jfile_journal_test)
 

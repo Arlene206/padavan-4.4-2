@@ -432,8 +432,15 @@ size_t JFile_fwrite(JFile *self, void *buf, size_t size, size_t nobjs)
 		nobjsWritten = nobjs;
 		self->pos = old_pos + (long)total;
 	} else {
-		if (NULL == self->file || fseek(self->file, old_pos, SEEK_SET) != 0)
+		if (NULL == self->file)
 			return 0;
+		if (fseek(self->file, old_pos, SEEK_SET) != 0) {
+			int saved_errno = errno ? errno : EIO;
+			/* Do not reuse a direct-write stream after repositioning fails. */
+			JFile_close(self);
+			errno = saved_errno;
+			return 0;
+		}
 		nobjsWritten = fwrite(buf, size, nobjs, self->file);
 		{
 			long next_pos = ftell(self->file);
