@@ -3,6 +3,9 @@
 #include <errno.h>
 #include <stddef.h>
 #include <sys/types.h>
+#include <stdint.h>
+#include <fcntl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 #include "mtd_write_all.h"
 typedef off_t (*mtd_jffs2_seek_fn)(int, off_t, int);
@@ -42,4 +45,97 @@ mtd_jffs2_flush_eraseblock(mtd_jffs2_erase_fn erase_block,
     }
     return 0;
 }
+typedef int (*mtd_jffs2_open_fn)(const char *, int, ...);
+typedef int (*mtd_jffs2_fstat_fn)(int, struct stat *);
+typedef ssize_t (*mtd_jffs2_read_fn)(int, void *, size_t);
+typedef int (*mtd_jffs2_close_fn)(int);
+
+/* Open the exact source object that will be inspected and streamed. */
+static int
+mtd_jffs2_open_source(mtd_jffs2_open_fn open_file, const char *path)
+{
+    int fd;
+
+    if (!open_file || !path) {
+        errno = EINVAL;
+        return -1;
+    }
+    do {
+        errno = 0;
+        fd = open_file(path, O_RDONLY);
+    } while (fd < 0 && errno == EINTR);
+    if (fd < 0 && errno == 0)
+        errno = EIO;
+    return fd;
+}
+
+/* JFFS2 raw inode isize is an unsigned 32-bit field. */
+static int
+mtd_jffs2_get_source_size(mtd_jffs2_fstat_fn stat_file, int fd,
+                          struct stat *status, uint32_t *file_size)
+{
+    if (!stat_file || !status || !file_size) {
+        errno = EINVAL;
+        return -1;
+    }
+    errno = 0;
+    if (stat_file(fd, status) < 0) {
+        if (errno == 0)
+            errno = EIO;
+        return -1;
+    }
+    if (status->st_size < 0 || (uint64_t)status->st_size > 0xffffffffULL) {
+        errno = EFBIG;
+        return -1;
+    }
+    *file_size = (uint32_t)status->st_size;
+    return 0;
+}
+
+/* A transient EINTR must not be confused with EOF or a hard read failure. */
+static ssize_t
+mtd_jffs2_read_source(mtd_jffs2_read_fn read_file, int fd,
+                      void *buffer, size_t length)
+{
+    ssize_t bytes_read;
+
+    if (!read_file || (!buffer && length != 0)) {
+        errno = EINVAL;
+        return -1;
+    }
+    do {
+        errno = 0;
+        bytes_read = read_file(fd, buffer, length);
+    } while (bytes_read < 0 && errno == EINTR);
+    if (bytes_read < 0 && errno == 0)
+        errno = EIO;
+    return bytes_read;
+}
+
+/* Always close, while retaining an earlier stat/read/output error. */
+static int
+mtd_jffs2_close_source(mtd_jffs2_close_fn close_file, int fd,
+                       int primary_error)
+{
+    int close_status;
+    int close_error;
+
+    if (!close_file) {
+        errno = primary_error ? primary_error : EINVAL;
+        return -1;
+    }
+    errno = 0;
+    close_status = close_file(fd);
+    close_error = errno;
+    if (primary_error) {
+        errno = primary_error;
+        return -1;
+    }
+    if (close_status < 0) {
+        errno = close_error ? close_error : EIO;
+        return -1;
+    }
+    return 0;
+}
+
 #endif

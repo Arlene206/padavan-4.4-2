@@ -1,3 +1,14 @@
+## 2026-12-02 UTC — JFFS2 source input errors fail closed
+
+- Parent: 02bb4fb424f17003d409eafa76e373bd8d14c903 (docs-only descendant of JFFS2 output source SHA 5a44929ce4288bc3919e962bc5d68ad7301fd5f4).
+- The JFFS2 source-file path now opens once and fstats the same read-only descriptor; source sizes are checked against the unsigned 32-bit inode field. Open/read retry EINTR; hard errors and missing errno are not treated as EOF; streamed bytes must match the fstat size; close is always attempted and cannot overwrite a primary error.
+- Both embedded and standalone append paths require add_file() success. Buffer-construction helpers stop after an output error, preventing additional directory/inode nodes from being generated after a failed flush.
+- The MTD host workflow already compiles the expanded callback regression with GNU89/Werror/ASan/UBSan. Tests cover open retry/failure, fstat error and UINT32 size bound, read EINTR/EOF/hard error, and close/primary-error precedence.
+- This callback regression has not been run locally; exact new-SHA MTD Actions are pending. Previous output-flush SHA 5a44929... MTD Actions #46805186099 passed. XY-C1 on that source SHA failed at link because mtd.c references missing indicate_writing() and mtd_dump(); no TRX/artifact was produced.
+- Next: inspect exact current Actions, then repair those two missing mtd.c routines and rerun XY-C1. No target build or hardware L4 claim.
+
+---
+
 ## 2026-12-02 UTC — JFFS2 read/seek/close hardening checkpoint
 
 - Parent: `03b144154373fa71272de94094531b83475eebd5`.

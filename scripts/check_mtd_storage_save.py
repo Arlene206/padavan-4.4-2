@@ -230,4 +230,28 @@ for token in (
 ):
     assert token in mtd_jffs2_io_test, "JFFS2 writer regression misses " + token
 
+assert "ri.isize = *source_size;" in mtd_jffs2
+assert "ri.offset = f_offset;" in mtd_jffs2
+assert "(int32_t)*source_size" not in mtd_jffs2
+assert "(int32_t)f_offset" not in mtd_jffs2
+assert "0xffffffffULL" in mtd_jffs2_io_header
+
+assert "mtd_jffs2_open_source(open, name)" in mtd_jffs2
+assert "mtd_jffs2_get_source_size(fstat, fd, &st, source_size)" in mtd_jffs2
+assert "mtd_jffs2_read_source(read, fd, wbuf" in mtd_jffs2
+assert "mtd_jffs2_close_source(close, fd, io_error)" in mtd_jffs2
+assert "f_offset != *source_size" in mtd_jffs2
+assert "add_file(filename, target_ino, &source_size) < 0" in mtd_jffs2
+assert "get_filesize(" not in mtd_jffs2
+for token in (
+    "open_errors[0] = EINTR",
+    "fstat_error = EACCES",
+    "0x100000000ULL",
+    "read_error = EINTR",
+    "read_error = EIO",
+    "close_error = EBADF",
+    "source close failure replaced the earlier read error",
+):
+    assert token in mtd_jffs2_io_test, "JFFS2 input regression misses " + token
+
 print("MTD storage save/backup and writer read/seek/erase/rollover/buffer/unlock/JFFS2 failure contracts: PASS")

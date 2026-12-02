@@ -59,7 +59,7 @@ static void record_io_error(void)
 
 static void prep_eraseblock(void);
 
-static int write_output_eraseblock(int datasize, int nand_pages)
+static int write_output_eraseblock(size_t datasize, int nand_pages)
 {
 	int bad_block;
 	size_t page_size = 0;
@@ -78,12 +78,12 @@ static int write_output_eraseblock(int datasize, int nand_pages)
 	if (mtdofs > mtdsize - erasesize) { errno = ENOSPC; return -1; }
 	if (mtd_jffs2_flush_eraseblock(mtd_erase_block, write, lseek, outfd,
 			mtdofs, buf, (size_t)erasesize, page_size,
-			datasize > 0 ? (size_t)datasize : 0) < 0)
+			datasize) < 0)
 		return -1;
 	mtdofs += erasesize;
 	return 0;
 }
-static void pad_jffs2(int size, int datasize)
+static void pad_jffs2(int size, size_t datasize)
 {
 	if (io_error) return;
 	if ((ofs % size == 0) && (ofs < erasesize)) return;
@@ -111,16 +111,6 @@ static inline int rbytes(void)
 	return erasesize - (ofs % erasesize);
 }
 
-static int get_filesize(const char *name)
-{
-	struct stat st;
-
-	if (stat(name, &st)) {
-		fprintf(stderr, "File %s does not exist\n", name);
-		return 0;
-	}
-	return st.st_size;
-}
 
 static inline void add_data(char *ptr, int len)
 {
@@ -145,10 +135,16 @@ static int add_dirent(const char *name, const char type, int parent)
 {
 	struct jffs2_raw_dirent *de;
 
+	if (io_error)
+		return -1;
 	if (ofs - erasesize < sizeof(struct jffs2_raw_dirent) + strlen(name))
 		pad(erasesize);
+	if (io_error)
+		return -1;
 
 	prep_eraseblock();
+	if (io_error)
+		return -1;
 	last_ino++;
 	memset(buf + ofs, 0, sizeof(struct jffs2_raw_dirent));
 	de = (struct jffs2_raw_dirent *) (buf + ofs);
@@ -169,6 +165,8 @@ static int add_dirent(const char *name, const char type, int parent)
 
 	ofs += sizeof(struct jffs2_raw_dirent) + de->nsize;
 	pad(4);
+	if (io_error)
+		return -1;
 
 	return de->ino;
 }
@@ -179,10 +177,16 @@ static int add_dir(const char *name, int parent)
 	int inode;
 
 	inode = add_dirent(name, IFTODT(S_IFDIR), parent);
+	if (inode < 0 || io_error)
+		return -1;
 
 	if (rbytes() < sizeof(ri))
 		pad(erasesize);
+	if (io_error)
+		return -1;
 	prep_eraseblock();
+	if (io_error)
+		return -1;
 
 	memset(&ri, 0, sizeof(ri));
 	ri.magic = JFFS2_MAGIC_BITMASK;
@@ -201,20 +205,40 @@ static int add_dir(const char *name, int parent)
 
 	add_data((char *) &ri, sizeof(ri));
 	pad(4);
+	if (io_error)
+		return -1;
 	return inode;
 }
 
-static void add_file(const char *name, int parent)
+static int add_file(const char *name, int parent, uint32_t *source_size)
 {
-	int inode, f_offset = 0, fd;
+	uint32_t f_offset = 0;
+	int inode, fd, result = -1;
+	ssize_t bytes_read;
 	struct jffs2_raw_inode ri;
 	struct stat st;
 	char wbuf[4096];
 	const char *fname;
 
-	if (stat(name, &st)) {
-		fprintf(stderr, "File %s does not exist\n", name);
-		return;
+	if (!source_size || io_error) {
+		if (!source_size && !io_error) {
+			errno = EINVAL;
+			record_io_error();
+		}
+		return -1;
+	}
+	*source_size = 0;
+
+	fd = mtd_jffs2_open_source(open, name);
+	if (fd < 0) {
+		fprintf(stderr, "Could not open JFFS2 source file %s\n", name);
+		record_io_error();
+		return -1;
+	}
+	if (mtd_jffs2_get_source_size(fstat, fd, &st, source_size) < 0) {
+		fprintf(stderr, "Could not stat JFFS2 source file %s\n", name);
+		record_io_error();
+		goto close_input;
 	}
 
 	fname = strrchr(name, '/');
@@ -224,45 +248,57 @@ static void add_file(const char *name, int parent)
 		fname = name;
 
 	inode = add_dirent(fname, IFTODT(S_IFREG), parent);
+	if (inode < 0 || io_error)
+		goto close_input;
+
 	memset(&ri, 0, sizeof(ri));
 	ri.magic = JFFS2_MAGIC_BITMASK;
 	ri.nodetype = JFFS2_NODETYPE_INODE;
-
 	ri.ino = inode;
 	ri.mode = st.st_mode;
 	ri.uid = ri.gid = 0;
 	ri.atime = st.st_atime;
 	ri.ctime = st.st_ctime;
 	ri.mtime = st.st_mtime;
-	ri.isize = st.st_size;
+	ri.isize = *source_size;
 	ri.compr = 0;
 	ri.usercompr = 0;
 
-	fd = open(name, 0);
-	if (fd < 0) {
-		fprintf(stderr, "File %s does not exist\n", name);
-		return;
-	}
-
 	for (;;) {
-		int len = 0;
+		int len = rbytes() - sizeof(ri);
 
-		for (;;) {
-			len = rbytes() - sizeof(ri);
-			if (len > 128)
-				break;
-
+		while (len <= 128) {
 			pad(erasesize);
+			if (io_error)
+				goto close_input;
 			prep_eraseblock();
+			if (io_error)
+				goto close_input;
+			len = rbytes() - sizeof(ri);
 		}
-
-		if (len > sizeof(wbuf))
+		if (len > (int)sizeof(wbuf))
 			len = sizeof(wbuf);
 
-		len = read(fd, wbuf, len);
-		if (len <= 0)
+		bytes_read = mtd_jffs2_read_source(read, fd, wbuf, (size_t)len);
+		if (bytes_read < 0) {
+			record_io_error();
+			goto close_input;
+		}
+		if (bytes_read == 0) {
+			if (f_offset != *source_size) {
+				errno = EIO;
+				record_io_error();
+				goto close_input;
+			}
 			break;
+		}
+		if ((uint64_t)f_offset + (uint64_t)bytes_read > *source_size) {
+			errno = EFBIG;
+			record_io_error();
+			goto close_input;
+		}
 
+		len = (int)bytes_read;
 		ri.totlen = sizeof(ri) + len;
 		ri.hdr_crc = crc32(0, &ri, sizeof(struct jffs2_unknown_node) - 4);
 		ri.version = ++last_version;
@@ -270,14 +306,29 @@ static void add_file(const char *name, int parent)
 		ri.csize = ri.dsize = len;
 		ri.node_crc = crc32(0, &ri, sizeof(ri) - 8);
 		ri.data_crc = crc32(0, wbuf, len);
-		f_offset += len;
+		f_offset += (uint32_t)len;
 		add_data((char *) &ri, sizeof(ri));
 		add_data(wbuf, len);
+		if (io_error)
+			goto close_input;
 		pad(4);
+		if (io_error)
+			goto close_input;
 		prep_eraseblock();
+		if (io_error)
+			goto close_input;
 	}
 
-	close(fd);
+	result = 0;
+
+close_input:
+	if (mtd_jffs2_close_source(close, fd, io_error) < 0 && !io_error)
+		record_io_error();
+	if (io_error) {
+		errno = io_error;
+		return -1;
+	}
+	return result;
 }
 
 int mtd_replace_jffs2(const char *mtd, int fd, int ofs, const char *filename)
@@ -292,9 +343,15 @@ int mtd_replace_jffs2(const char *mtd, int fd, int ofs, const char *filename)
 	if (!buf) { record_io_error(); return -1; }
 	target_ino = 1;
 	if (!last_ino) last_ino = 1;
-	add_file(filename, target_ino);
-	if (mtdtype == MTD_NANDFLASH) pad_jffs2(erasesize, get_filesize(filename));
-	else pad(erasesize);
+	{
+		uint32_t source_size;
+		if (add_file(filename, target_ino, &source_size) < 0)
+			goto done;
+		if (mtdtype == MTD_NANDFLASH)
+			pad_jffs2(erasesize, source_size);
+		else
+			pad(erasesize);
+	}
 	if (io_error) goto done;
 	add_data(JFFS2_EOF, sizeof(JFFS2_EOF) - 1);
 	pad(erasesize);
@@ -379,10 +436,20 @@ int mtd_write_jffs2(const char *mtd, const char *filename, const char *dir)
 	}
 	ofs = 0;
 	if (!last_ino) last_ino = 1;
-	if (!target_ino) target_ino = add_dir(dir, 1);
-	add_file(filename, target_ino);
-	if (mtdtype == MTD_NANDFLASH) pad_jffs2(erasesize, get_filesize(filename));
-	else pad(erasesize);
+	if (!target_ino) {
+		target_ino = add_dir(dir, 1);
+		if (target_ino < 0 || io_error)
+			goto done;
+	}
+	{
+		uint32_t source_size;
+		if (add_file(filename, target_ino, &source_size) < 0)
+			goto done;
+		if (mtdtype == MTD_NANDFLASH)
+			pad_jffs2(erasesize, source_size);
+		else
+			pad(erasesize);
+	}
 	if (io_error) { errno = io_error; goto done; }
 	add_data(JFFS2_EOF, sizeof(JFFS2_EOF) - 1);
 	pad(erasesize);

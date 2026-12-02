@@ -2,33 +2,25 @@
 
 ## Current repository state
 
-- Source parent being handed off: `03b144154373fa71272de94094531b83475eebd5`. Always fetch live main before creating the next tree; concurrent commits have arrived during previous sessions.
+- Current live main before this source-input slice: `02bb4fb424f17003d409eafa76e373bd8d14c903`; this was a docs-only descendant of source commit `5a44929ce4288bc3919e962bc5d68ad7301fd5f4`. Fetch live main again before any next write.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only, never update or merge.
-- MTD writer fail-closed slices: image-read hard errors are not padded/written; absolute partition and relative bad-block seeks are checked; erase errors are propagated; rollover tail writes and descriptor closes are checked; exported `mtd_write_buffer()` loops on short writes and reports failures; explicit `CMD_UNLOCK` propagates MEMUNLOCK/close errors. Automatic pre-erase/pre-write unlock remains best-effort because erase/write operations have independent status paths.
-- JFFS2: `CMD_JFFS2WRITE` propagates `mtd_write_jffs2()` failure; source-file stat/open/read/close errors propagate through `add_file()`; read distinguishes clean EOF from EIO and retries EINTR; append output seek verifies exact offset; output MTD close errors are checked. Both output descriptor close sites are now guarded (unwrapped close(outfd) occurrences: 0).
-- MTD shell save/restore guards include bounded decompression, full-partition erased-state verification before releasing save barrier, private staged extraction, regular non-symlink start script, and symlink/non-regular save-lock rejection.
-- `rc.c::write_storage_to_mtd()` gates firmware flashing on save success; startup crontab save failure is aggregated while crond activation continues; shutdown persistence is teardown-gated. Save hash publication follows successful MTD write.
-- PR #1 is closed/unmerged; do not port it. Its CA trust-store bootstrap and OpenSSL 3 EVP_MAC HMAC changes already exist on main.
+- Completed MTD writer slices: image-read/seek/erase/rollover/buffer-write errors, explicit unlock ioctl/close, JFFS2 command status, JFFS2 bad-block/erase/page-write/seek/final-seek/output-close checks. Embedded and standalone append callers stop on failed JFFS2 output.
+- JFFS2 source-input defect is fixed in THIS COMMIT: open read-only then fstat the same descriptor; retry open/read on EINTR; normalize missing errno; enforce the unsigned 32-bit JFFS2 inode length limit; compare streamed byte count with the fstat size; always close and preserve the primary error over close failure. Both append entry points require add_file() success. Callback regression covers input open/fstat/read/close faults.
+- Exact parent SHA `5a44929ce4288bc3919e962bc5d68ad7301fd5f4`: MTD storage/load/save/backup workflow #46805186099 **PASS**, including JFFS2 output sanitizer test and source checker. MIPS cross-compiler successfully compiled `jffs2.o` on that SHA.
+- The same exact-parent XY-C1 firmware workflow #46805185992 **FAIL** at the mtd_write link stage. Linker errors: undefined `indicate_writing` (multiple call sites) and `mtd_dump`; compiler only emitted implicit-declaration warnings before link. TRX verification and artifact upload were skipped. These references are in the unchanged `mtd.c` and are independent of the JFFS2 output/source-input patch. Do not claim firmware L3 or TRX/artifact success.
+- The docs-only descendant `03b144154373fa71272de94094531b83475eebd5` had AI handoff and 802.1x/MiniUPnP Actions pass; `02bb4fb424f17003d409eafa76e373bd8d14c903` updated handoff docs only. No MIPS/uClibc build or physical-router L4 claim.
+- MTD storage shell still has bounded decompression, erased-state verification before releasing save barrier, private staged extraction, regular non-symlink start-script validation and save-lock symlink/non-regular rejection. Do not repeat those audits.
 
-## Exact-head Actions for `03b144154373fa71272de94094531b83475eebd5`
+## Exact validation and next action
 
-- MiniUPnP NFQUEUE SSDP packet framing regression #46805346156: completed/success
-- MiniUPnP select descriptor bounds regression #46805346129: completed/success
-- MiniUPnP UDP datagram receive framing regression #46805346139: completed/success
-- 802.1x event-loop signal and descriptor safety #46805346165: completed/success
-- AI handoff documentation contract #46805346121: completed/success
-
-Previously observed exact-SHA validation: image-read MTD #46801731108 PASS; seek MTD #46802348358 PASS; checker repair MTD #46802902253 PASS; buffer-write MTD #46803243840 PASS. Unlock MTD #46803980113 failed only in the Python source checker (escaped-newline selector ValueError) after the C regression steps had passed; that selector was corrected on main. Do not claim MIPS/uClibc target build, XY-C1 Build/TRX/artifact success, or router L4 unless the exact current run confirms it.
-
-## Next session first task
-
-- Continue the JFFS2 buffered-output audit in `mtd.c`: inspect `prep_eraseblock()`, `pad()`, and `pad_jffs2()` for ignored `mtd_erase_block()`, `write()`, and `lseek()` results. Propagate failure without continuing to construct or write an incomplete JFFS2 image; add a focused callback-based test. Avoid redoing the already completed source-read, append-caller, append-seek and output-close fixes.
-- After JFFS2 output helpers are sound, inspect target-specific post-write hooks only where their implementation documents an actionable return contract.
+- Parent source SHA `5a44929ce4288bc3919e962bc5d68ad7301fd5f4`: MTD #46805186099 **PASS**. XY-C1 #46805185992 **FAIL** at link due the two missing symbols above; logs were inspected, and Build/TRX/artifact must be rerun after fixing them.
+- The new source-input callback regression is added to the existing GNU89/Werror/ASan/UBSan MTD workflow. It has **not** been executed locally in this session; exact new-SHA MTD Actions are pending. Do not report it as passed until the job completes.
+- Next GPT first task: inspect exact new-SHA MTD Actions and test output, then restore/implement the missing `indicate_writing()` and `mtd_dump()` routines in `mtd.c` with checked seek/read/stdout-write/close behavior and CLI status propagation. Re-run the XY-C1 target build; do not treat the old link failure as a JFFS2 regression.
 
 ## Cross-session execution mandate
 
-- One logical slice per complete atomic Git tree/commit. Update main once with `force:false` and exact expected SHA; never force push. Re-fetch main before writing and reconcile concurrent commits.
-- Continue independent work while Actions are pending; fix failures using exact logs. Record exact SHAs, host tests, Actions conclusions and the next first task before handoff. Do not ask the user what to do next or repeat completed audits.
+- One logical slice per complete atomic Git tree/commit. Fetch live main and its tree immediately before writing; make one commit with that exact parent, then update main once with `force:false` and matching `expected_sha`. Never force-push or modify the frozen backup.
+- Continue independent work while Actions are pending. Inspect exact-SHA job logs; distinguish host C regressions from MIPS target build, TRX verification and artifact publication. Record exact commit/test/CI status and next task before handoff.
 
 ## Closed slice — Require full-sync durability for UDB's two-file transaction marker
 

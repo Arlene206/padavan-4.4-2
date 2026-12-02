@@ -1,4 +1,7 @@
 #include <errno.h>
+#include <fcntl.h>
+#include <stdint.h>
+#include <sys/stat.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/types.h>
@@ -42,12 +45,84 @@ static void reset(void)
     memset(write_lengths, 0, sizeof(write_lengths));
     memset(received, 0, sizeof(received));
     write_bytes = 0; seek_offset = 0; seek_whence = 0; seek_fd = -1;
+    open_calls = 0; open_error_at = -1; open_error = 0; open_fd = 7; open_flags = 0;
+    memset(open_results, 0, sizeof(open_results));
+    memset(open_errors, 0, sizeof(open_errors));
+    fstat_calls = 0; fstat_error = 0; fstat_result = 0; fstat_size = 0;
+    read_calls = 0; read_error_at = -1; read_error = 0;
+    memset(read_results, 0, sizeof(read_results));
+    close_calls = 0; close_error = 0; close_fd = -1;
+    errno = 0;
 }
 static int fail(const char *message)
 {
     fprintf(stderr, "JFFS2 MTD output failure propagation regression: FAIL: %s\n", message);
     return 1;
 }
+
+static int open_calls, open_error_at, open_error, open_fd, open_flags;
+static int open_results[4], open_errors[4];
+static int fstat_calls, fstat_error, fstat_result;
+static off_t fstat_size;
+static int read_calls, read_error_at, read_error;
+static ssize_t read_results[8];
+static int close_calls, close_error, close_fd;
+
+static int mock_open(const char *path, int flags, ...)
+{
+    int call = open_calls++;
+    (void)path;
+    open_flags = flags;
+    if (open_error_at >= 0 && call == open_error_at && open_error) {
+        errno = open_error;
+        return -1;
+    }
+    if (call < 4 && open_errors[call]) {
+        errno = open_errors[call];
+        return open_results[call];
+    }
+    return call < 4 ? open_results[call] : open_fd;
+}
+
+static int mock_fstat(int fd, struct stat *status)
+{
+    fstat_calls++;
+    (void)fd;
+    if (fstat_error) {
+        errno = fstat_error;
+        return -1;
+    }
+    if (fstat_result < 0)
+        return -1;
+    memset(status, 0, sizeof(*status));
+    status->st_size = fstat_size;
+    return 0;
+}
+
+static ssize_t mock_read(int fd, void *buffer, size_t length)
+{
+    int call = read_calls++;
+    (void)fd;
+    (void)buffer;
+    (void)length;
+    if (read_error_at >= 0 && call == read_error_at && read_error) {
+        errno = read_error;
+        return -1;
+    }
+    return read_results[call];
+}
+
+static int mock_close(int fd)
+{
+    close_calls++;
+    close_fd = fd;
+    if (close_error) {
+        errno = close_error;
+        return -1;
+    }
+    return 0;
+}
+
 int main(void)
 {
     char buffer[16] = {'a','b','c','d','e','f','g','h','i','j','k','l','m','n','o','p'};
@@ -89,6 +164,119 @@ int main(void)
     status = mtd_jffs2_flush_eraseblock(mock_erase, mock_write, mock_lseek, 14, 144, buffer, 16, 6, 4);
     if (status != -1 || errno != EINVAL || erase_calls != 0)
         return fail("invalid NAND page geometry erased a block");
+
+    reset();
+    open_results[0] = -1; open_errors[0] = EINTR;
+    open_results[1] = 21;
+    if (mtd_jffs2_open_source(mock_open, "/input.bin") != 21 ||
+        open_calls != 2 || open_flags != O_RDONLY)
+        return fail("interrupted source open was not retried read-only");
+
+    reset();
+    open_results[0] = -1; open_errors[0] = ENOENT;
+    if (mtd_jffs2_open_source(mock_open, "/missing.bin") != -1 ||
+        errno != ENOENT || open_calls != 1)
+        return fail("source open failure was not preserved");
+
+    reset();
+    open_results[0] = -1;
+    errno = 0;
+    if (mtd_jffs2_open_source(mock_open, "/broken.bin") != -1 ||
+        errno != EIO)
+        return fail("source open failure without errno was not normalized");
+
+    reset();
+    fstat_size = 1234;
+    {
+        struct stat status;
+        uint32_t source_size = 0;
+        if (mtd_jffs2_get_source_size(mock_fstat, 22, &status, &source_size) != 0 ||
+            fstat_calls != 1 || source_size != 1234)
+            return fail("source fstat size was not captured");
+    }
+
+    reset();
+    fstat_error = EACCES;
+    {
+        struct stat status;
+        uint32_t source_size = 0;
+        if (mtd_jffs2_get_source_size(mock_fstat, 23, &status, &source_size) != -1 ||
+            errno != EACCES)
+            return fail("source fstat error was not preserved");
+    }
+
+    reset();
+    fstat_size = (off_t)0xffffffffULL;
+    {
+        struct stat status;
+        uint32_t source_size = 0;
+        if (mtd_jffs2_get_source_size(mock_fstat, 24, &status, &source_size) != 0 ||
+            source_size != 0xffffffffU)
+            return fail("maximum unsigned JFFS2 inode size was rejected");
+    }
+
+    reset();
+    fstat_size = (off_t)0x100000000ULL;
+    {
+        struct stat status;
+        uint32_t source_size = 0;
+        if (mtd_jffs2_get_source_size(mock_fstat, 25, &status, &source_size) != -1 ||
+            errno != EFBIG)
+            return fail("oversized JFFS2 inode length was truncated");
+    }
+
+    reset();
+    read_results[0] = -1;
+    read_results[1] = 3;
+    read_results[2] = 0;
+    read_error_at = 0;
+    read_error = EINTR;
+    {
+        char bytes[8];
+        if (mtd_jffs2_read_source(mock_read, 26, bytes, sizeof(bytes)) != 3 ||
+            mtd_jffs2_read_source(mock_read, 26, bytes, sizeof(bytes)) != 0 ||
+            read_calls != 3)
+            return fail("source read did not retry EINTR or distinguish EOF");
+    }
+
+    reset();
+    read_error_at = 0;
+    read_error = EIO;
+    {
+        char bytes[8];
+        if (mtd_jffs2_read_source(mock_read, 27, bytes, sizeof(bytes)) != -1 ||
+            errno != EIO)
+            return fail("hard source read error was treated as EOF");
+    }
+
+    reset();
+    read_error_at = 0;
+    read_results[0] = -1;
+    errno = 0;
+    {
+        char bytes[8];
+        if (mtd_jffs2_read_source(mock_read, 28, bytes, sizeof(bytes)) != -1 ||
+            errno != EIO)
+            return fail("source read failure without errno was not normalized");
+    }
+
+    reset();
+    if (mtd_jffs2_close_source(mock_close, 29, 0) != 0 ||
+        close_calls != 1 || close_fd != 29)
+        return fail("source descriptor was not closed");
+
+    reset();
+    close_error = EBADF;
+    if (mtd_jffs2_close_source(mock_close, 30, 0) != -1 ||
+        errno != EBADF || close_calls != 1)
+        return fail("source close failure was ignored");
+
+    reset();
+    close_error = EBADF;
+    if (mtd_jffs2_close_source(mock_close, 31, ENOSPC) != -1 ||
+        errno != ENOSPC || close_calls != 1)
+        return fail("source close failure replaced the earlier read error");
+
     puts("JFFS2 MTD output failure propagation regression: PASS");
     return 0;
 }
