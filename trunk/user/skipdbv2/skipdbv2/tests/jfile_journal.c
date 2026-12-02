@@ -123,6 +123,86 @@ done:
 	return passed;
 }
 
+static int test_path_setters_reject_open_streams(void)
+{
+	JFile *file = JFile_new();
+	const char payload[] = "live-path-must-not-change";
+	char old_path[128], old_log_path[160];
+	char new_path[128], new_log_dir[128], expected_log_path[256];
+	int path_len, log_len, new_len, dir_len, expected_len, passed = 0;
+
+	if (NULL == file)
+		return 0;
+	path_len = snprintf(old_path, sizeof(old_path),
+		"jfile_open_path_setter_test_%ld", (long)getpid());
+	log_len = snprintf(old_log_path, sizeof(old_log_path), "%s.log", old_path);
+	new_len = snprintf(new_path, sizeof(new_path),
+		"jfile_reconfigured_path_setter_test_%ld", (long)getpid());
+	dir_len = snprintf(new_log_dir, sizeof(new_log_dir),
+		"jfile_reconfigured_log_setter_test_%ld", (long)getpid());
+	if (path_len < 0 || (size_t)path_len >= sizeof(old_path) ||
+		log_len < 0 || (size_t)log_len >= sizeof(old_log_path) ||
+		new_len < 0 || (size_t)new_len >= sizeof(new_path) ||
+		dir_len < 0 || (size_t)dir_len >= sizeof(new_log_dir))
+		goto done;
+
+	JFile_setPath_(file, old_path);
+	JFile_remove(file);
+	JFile_open(file);
+	if (file->file == NULL || file->log == NULL ||
+		strcmp(file->path, old_path) != 0 ||
+		strcmp(file->logPath, old_log_path) != 0)
+		goto done;
+
+	/* A live stream must not be rebound by changing its future open paths. */
+	JFile_setPath_(file, new_path);
+	JFile_setPath_withExtension_(file, new_path, "db");
+	JFile_setLogPath_(file, new_log_dir);
+	if (strcmp(file->path, old_path) != 0 ||
+		strcmp(file->logPath, old_log_path) != 0) {
+		fprintf(stderr, "JFile path setter changed a live stream's path metadata\n");
+		goto done;
+	}
+	if (JFile_fwrite(file, (void *)payload, sizeof(payload), 1) != 1)
+		goto done;
+	JFile_commitToFile(file);
+	if (file->file == NULL || file->log == NULL ||
+		!file_contains(file, 0, payload))
+		goto done;
+	JFile_close(file);
+	JFile_open(file);
+	if (file->file == NULL || file->log == NULL ||
+		!file_contains(file, 0, payload))
+		goto done;
+	JFile_close(file);
+	JFile_remove(file);
+
+	/* A closed instance remains reconfigurable, including its log directory. */
+	JFile_setPath_(file, new_path);
+	expected_len = snprintf(expected_log_path, sizeof(expected_log_path),
+		"%s.log", new_path);
+	if (expected_len < 0 || (size_t)expected_len >= sizeof(expected_log_path) ||
+		strcmp(file->path, new_path) != 0 ||
+		strcmp(file->logPath, expected_log_path) != 0) {
+		fprintf(stderr, "JFile path setter rejected a closed instance\n");
+		goto done;
+	}
+	JFile_setLogPath_(file, new_log_dir);
+	expected_len = snprintf(expected_log_path, sizeof(expected_log_path),
+		"%s/%s.log", new_log_dir, new_path);
+	if (expected_len < 0 || (size_t)expected_len >= sizeof(expected_log_path) ||
+		strcmp(file->logPath, expected_log_path) != 0) {
+		fprintf(stderr, "JFile log-path setter rejected a closed instance\n");
+		goto done;
+	}
+	passed = 1;
+
+done:
+	JFile_remove(file);
+	JFile_free(file);
+	return passed;
+}
+
 static int append_crash_tail(const char *path)
 {
 	const unsigned char tail = 0x5a;
@@ -530,6 +610,10 @@ int main(void)
 	}
 	if (!test_path_setter_aliases()) {
 		fprintf(stderr, "JFile path setters did not preserve aliased source storage\n");
+		goto done;
+	}
+	if (!test_path_setters_reject_open_streams()) {
+		fprintf(stderr, "JFile path setters mutated a live stream or rejected a closed instance\n");
 		goto done;
 	}
 	errno = 0;

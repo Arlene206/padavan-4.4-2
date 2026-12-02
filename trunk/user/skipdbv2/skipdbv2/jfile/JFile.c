@@ -59,7 +59,8 @@ void JFile_setPath_(JFile *self, const char *path)
 	size_t path_len;
 	char *new_path, *new_log_path;
 
-	if (NULL == self || NULL == path)
+	/* Live FILE streams remain bound to their original paths and inodes. */
+	if (NULL == self || NULL == path || NULL != self->file || NULL != self->log)
 		return;
 	path_len = strlen(path);
 	if (path_len > (size_t)-1 - 5)
@@ -100,7 +101,9 @@ void JFile_setLogPath_(JFile *self, const char *path)
 	size_t path_len, name_len, need_slash, total_len;
 	char *new_log_path;
 
-	if (NULL == self || NULL == path || NULL == self->path)
+	/* Do not detach an open journal from its associated data file. */
+	if (NULL == self || NULL == path || NULL == self->path ||
+		NULL != self->file || NULL != self->log)
 		return;
 	file_name = JFile_fileName_(self);
 	if (file_name && (*file_name == '/' || *file_name == '\\'))
