@@ -97,6 +97,15 @@ for marker in (
 require('. /sbin/optware_lifecycle_lock.sh || exit 1' in start_caller and
         'optware_lifecycle_lock_acquire' in start_caller,
         "Optware boot startup must use the checked blocking lock")
+require('optware_lifecycle_read_enable_mode()' in helper and
+        'nvram get_checked optw_enable' in helper and
+        'return "$_optware_enable_status"' in helper,
+        "Optware selector reads must distinguish missing keys from backend failures")
+require(start_caller.count('optware_lifecycle_read_enable_mode') == 2 and
+        'nvram get optw_enable' not in start_caller,
+        "both Optware startup selector reads must use checked NVRAM access")
+require('Optware startup distinguishes missing selector from NVRAM backend failure: PASS' in start_test,
+        "missing checked Optware selector regression")
 require('optware_lifecycle_run_package_updater()' in helper and
         '"$1" 9>&-' in helper and 'return "$_optware_updater_status"' in helper,
         "Optware package updater must not inherit the lifecycle fd and must preserve its result")

@@ -128,6 +128,54 @@ if ! optware_lifecycle_start_services "$tmpdir/services-empty"; then
 	exit 1
 fi
 
+# Checked NVRAM reads must preserve backend errors and missing-key semantics.
+write_mock "$tmpdir/bin/nvram" <<'MOCK'
+[ "$1" = "get_checked" ] && [ "$2" = "optw_enable" ] || exit 64
+case "${NVRAM_TEST_MODE:-missing}" in
+	mode1) printf '1\n' ;;
+	mode2) printf '2\n' ;;
+	missing) exit 0 ;;
+	failure) exit 37 ;;
+	*) exit 65 ;;
+esac
+MOCK
+NVRAM_TEST_MODE=mode1 optware_lifecycle_read_enable_mode > "$tmpdir/nvram-mode"
+[ "$(cat "$tmpdir/nvram-mode")" = "1" ] || {
+	echo "checked Optware selector read lost mode 1" >&2
+	exit 1
+}
+NVRAM_TEST_MODE=mode2 optware_lifecycle_read_enable_mode > "$tmpdir/nvram-mode"
+[ "$(cat "$tmpdir/nvram-mode")" = "2" ] || {
+	echo "checked Optware selector read lost mode 2" >&2
+	exit 1
+}
+NVRAM_TEST_MODE=missing optware_lifecycle_read_enable_mode > "$tmpdir/nvram-mode"
+[ ! -s "$tmpdir/nvram-mode" ] || {
+	echo "missing Optware selector did not remain empty" >&2
+	exit 1
+}
+if NVRAM_TEST_MODE=failure optware_lifecycle_read_enable_mode > "$tmpdir/nvram-mode"; then
+	echo "NVRAM backend failure was reported as a successful Optware selector read" >&2
+	exit 1
+else
+	nvram_status=$?
+fi
+[ "$nvram_status" -eq 37 ] || {
+	echo "Optware NVRAM read error status was not preserved: $nvram_status" >&2
+	exit 1
+}
+if optware_lifecycle_read_enable_mode unexpected; then
+	echo "Optware selector helper accepted unexpected arguments" >&2
+	exit 1
+else
+	nvram_status=$?
+fi
+[ "$nvram_status" -eq 2 ] || {
+	echo "Optware selector helper returned incorrect argument error: $nvram_status" >&2
+exit 1
+}
+echo "Optware startup distinguishes missing selector from NVRAM backend failure: PASS"
+
 # Package updaters must run without inheriting the lock and their failures
 # must remain visible to opt-start.sh instead of being converted to success.
 write_mock "$tmpdir/bin/updater-success" <<'MOCK'

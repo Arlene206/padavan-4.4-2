@@ -294,6 +294,19 @@ optware_lifecycle_umount_opt()
 	return 1
 }
 
+# Preserve NVRAM backend errors instead of collapsing them into an empty
+# selector. A missing key remains a successful empty result.
+optware_lifecycle_read_enable_mode()
+{
+	[ "$#" -eq 0 ] || return 2
+	_optware_enable_value=$(nvram get_checked optw_enable) || {
+		_optware_enable_status=$?
+		return "$_optware_enable_status"
+	}
+	[ -n "$_optware_enable_value" ] || return 0
+	printf '%s\n' "$_optware_enable_value"
+}
+
 # Run a package bootstrapper without leaking the lifecycle lock to it.
 # Preserve the updater's exit status so the startup caller can fail closed.
 optware_lifecycle_run_package_updater()

@@ -2,17 +2,24 @@
 
 self_name="opt-start.sh"
 
-optw_enable=`nvram get optw_enable`
-[ "$optw_enable" != "1" -a "$optw_enable" != "2" ] && exit 0
-
 . /sbin/optware_lifecycle_lock.sh || exit 1
+
+if ! optw_enable=$(optware_lifecycle_read_enable_mode); then
+	logger -t "${self_name}" "cannot read optw_enable from NVRAM; refusing startup"
+	exit 1
+fi
+[ "$optw_enable" != "1" -a "$optw_enable" != "2" ] && exit 0
 if ! optware_lifecycle_lock_acquire; then
 	logger -t "${self_name}" "cannot acquire Optware lifecycle lock; refusing startup"
 	exit 1
 fi
 
 # Recheck configuration and mount state after entering the lifecycle critical section.
-optw_enable=`nvram get optw_enable`
+if ! optw_enable=$(optware_lifecycle_read_enable_mode); then
+	logger -t "${self_name}" "cannot re-read optw_enable from NVRAM; refusing startup"
+	optware_lifecycle_lock_release
+	exit 1
+fi
 if [ "$optw_enable" != "1" -a "$optw_enable" != "2" ]; then
 	optware_lifecycle_lock_release
 	exit 0
