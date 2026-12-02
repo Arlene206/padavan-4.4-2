@@ -21,9 +21,11 @@ static int UDB_transactionPersistenceEnabled_(UDB *self)
 int UDB_streamsOpen_(UDB *self)
 {
 	return UDB_transactionPersistenceEnabled_(self) &&
-		self->commitMarker.file != NULL &&
-		self->index->file->file != NULL && self->index->file->log != NULL &&
-		self->records->file->file != NULL && self->records->file->log != NULL;
+		self->commitMarker.file != NULL && !ferror(self->commitMarker.file) &&
+		self->index->file->file != NULL && !ferror(self->index->file->file) &&
+		self->index->file->log != NULL && !ferror(self->index->file->log) &&
+		self->records->file->file != NULL && !ferror(self->records->file->file) &&
+		self->records->file->log != NULL && !ferror(self->records->file->log);
 }
 
 /* Overflow-checked growth for the startup-only set of unindexed PIDs. */

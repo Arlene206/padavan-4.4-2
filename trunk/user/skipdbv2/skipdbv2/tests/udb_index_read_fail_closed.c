@@ -518,6 +518,41 @@ int main(void)
         goto done;
     }
 
+    /*
+     * A FILE can remain non-NULL after stdio reports a read error. Parent
+     * health must reject that state as well as a stream that was closed.
+     */
+    {
+        FILE *records_stream = db->records->file->file;
+        unsigned char probe = 0;
+        int records_fd;
+        if (fseek(records_stream, 0, SEEK_END) != 0 ||
+            (records_fd = fileno(records_stream)) < 0 ||
+            close(records_fd) != 0) {
+            fprintf(stderr, "could not prepare a live FILE error-indicator fault\n");
+            goto done;
+        }
+        errno = 0;
+        if (fread(&probe, 1, 1, records_stream) != 0 ||
+            !ferror(records_stream) || !db->isOpen ||
+            db->records->file->file != records_stream) {
+            fprintf(stderr, "records FILE fault did not retain its stdio error indicator\n");
+            goto done;
+        }
+    }
+    if (UDB_isOpen(db) || db->isOpen ||
+        db->records->file->file != NULL || db->records->file->log != NULL ||
+        db->index->file->file != NULL || db->index->file->log != NULL ||
+        db->commitMarker.file != NULL) {
+        fprintf(stderr, "UDB status accepted a records FILE with a pending stdio error\n");
+        goto done;
+    }
+    UDB_open(db);
+    if (!UDB_isOpen(db) || !value_is(db, pid, payload)) {
+        fprintf(stderr, "database did not recover after records FILE error reconciliation\n");
+        goto done;
+    }
+
     result = EXIT_SUCCESS;
     puts("UDB parent status reconciles failed sub-object streams and recovers: PASS");
 
