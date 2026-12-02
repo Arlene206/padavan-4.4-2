@@ -26,6 +26,9 @@ mtd_unlock_header = (ROOT / "trunk/user/mtd_write/src/mtd_unlock_policy.h").read
 mtd_unlock_test = (ROOT / "trunk/user/mtd_write/tests/mtd_unlock_policy.c").read_text()
 mtd_dump_header = (ROOT / "trunk/user/mtd_write/src/mtd_dump_policy.h").read_text()
 mtd_dump_test = (ROOT / "trunk/user/mtd_write/tests/mtd_dump_policy.c").read_text()
+mtd_verify_header = (ROOT / "trunk/user/mtd_write/src/mtd_verify_policy.h").read_text()
+mtd_verify_test = (ROOT / "trunk/user/mtd_write/tests/mtd_verify_policy.c").read_text()
+mtd_workflow = (ROOT / ".github/workflows/mtd-storage-save-retry.yml").read_text()
 
 match = re.search(r"(?ms)^func_save\(\)\n\{(.*?)^\}\s*$", source)
 if match is None:
