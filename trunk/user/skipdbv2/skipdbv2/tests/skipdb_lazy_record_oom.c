@@ -102,9 +102,14 @@ int main(void)
         goto done;
     }
 
-    record = SkipDB_list_first(db, Datum_FromCString_("a"), &cursor);
-    if (!record_key_is(record, "alpha") || NULL == cursor) {
-        fprintf(stderr, "prefix lookup did not position on the first lazy record\n");
+    cursor = SkipDB_createCursor(db);
+    if (NULL == cursor) {
+        fprintf(stderr, "could not allocate traversal cursor\n");
+        goto done;
+    }
+    record = SkipDBCursor_first(cursor);
+    if (!record_key_is(record, "alpha")) {
+        fprintf(stderr, "cursor first did not position on the first lazy record\n");
         goto done;
     }
 
