@@ -397,12 +397,18 @@ jobs:
               assert token in test, token
 
           main_loop = body(init, "init_main_loop(void)")
+          assert "init_router_result_first_error(sysctl_status, optional_node_status)" in main_loop
+          assert "init_router_result_first_error(sysctl_status, early_sysctl_status)" in main_loop
+          assert main_loop.index("init_router_result_first_error(sysctl_status, optional_node_status)") < main_loop.index("init_router_result_first_error(sysctl_status, early_sysctl_status)")
           assert "init_router_result_merge_boot_status" in main_loop
           assert "router_init_status, mdev_status" in main_loop
           assert main_loop.index("init_router_result_merge_sysctl_status") < main_loop.index("init_router_result_merge_boot_status") < main_loop.index("router_ready =")
           assert "init_router_result_merge_boot_status" in result_policy
           assert "return init_router_result_merge_boot_status(router_status, sysctl_status);" in result_policy
           for token in (
+              "init_router_result_first_error(0, ENOENT)",
+              "init_router_result_first_error(EACCES, EIO)",
+              "assert(first_status == ENOENT)",
               "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_READY, EIO)",
               "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_DEGRADED, 0)",
               "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_FATAL, EIO)",

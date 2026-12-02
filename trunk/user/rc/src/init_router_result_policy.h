@@ -11,6 +11,13 @@ enum init_router_result {
 	INIT_ROUTER_RESULT_DEGRADED = 1
 };
 
+/* Retain the earliest nonzero status while independent boot work continues. */
+static inline int
+init_router_result_first_error(int first_status, int next_status)
+{
+	return first_status != 0 ? first_status : next_status;
+}
+
 static inline int
 init_router_result_from_boot_status(int boot_status)
 {

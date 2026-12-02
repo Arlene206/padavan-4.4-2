@@ -5,6 +5,8 @@
 int
 main(void)
 {
+	int first_status;
+
 	assert(init_router_result_from_boot_status(0) == INIT_ROUTER_RESULT_READY);
 	assert(init_router_result_from_boot_status(EIO) == INIT_ROUTER_RESULT_DEGRADED);
 	assert(init_router_result_from_boot_status(-EINTR) == INIT_ROUTER_RESULT_DEGRADED);
@@ -54,6 +56,24 @@ main(void)
 	assert(init_router_result_merge_boot_status(INIT_ROUTER_RESULT_FATAL, EIO) ==
 	       INIT_ROUTER_RESULT_FATAL);
 	assert(init_router_result_merge_boot_status(2, EIO) == 2);
+
+	/*
+	 * Clock initialization runs first, optional node setup next, and early
+	 * sysctl setup last. A later failure must not replace an earlier cause.
+	 */
+	assert(init_router_result_first_error(0, 0) == 0);
+	assert(init_router_result_first_error(0, ENOENT) == ENOENT);
+	assert(init_router_result_first_error(EACCES, EIO) == EACCES);
+	assert(init_router_result_first_error(-EINTR, EIO) == -EINTR);
+
+	first_status = init_router_result_first_error(0, 0);
+	first_status = init_router_result_first_error(first_status, ENOENT);
+	first_status = init_router_result_first_error(first_status, EIO);
+	assert(first_status == ENOENT);
+
+	first_status = init_router_result_first_error(ETIMEDOUT, EACCES);
+	first_status = init_router_result_first_error(first_status, EIO);
+	assert(first_status == ETIMEDOUT);
 
 	/* Stale NTP state cannot survive if either per-boot reset failed. */
 	assert(init_router_ntp_state_reset_succeeded(0, 0));

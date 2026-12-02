@@ -221,8 +221,9 @@ assert "return nvram_result;" in nodes
 assert "optional boot device" in node_recorder
 assert "if (first_status == 0)" in node_recorder
 assert 'nvram_node_result = init_nodes(&optional_node_status);' in loop
-assert "if (sysctl_status == 0) sysctl_status = optional_node_status;" in " ".join(loop.split())
-assert loop.index("sysctl_status = init_sysctl();") < loop.index("sysctl_status = optional_node_status;") < loop.index("router_init_status = init_router();")
+assert "init_router_result_first_error(sysctl_status, optional_node_status)" in " ".join(loop.split())
+assert "init_router_result_first_error(sysctl_status, early_sysctl_status)" in " ".join(loop.split())
+assert loop.index("init_router_result_first_error(sysctl_status, optional_node_status)") < loop.index("init_router_result_first_error(sysctl_status, early_sysctl_status)") < loop.index("router_init_status = init_router();")
 assert "rc_boot_device_node_is_secure" in boot_device_policy
 for token in ("S_ISCHR", "st_rdev != expected_device", "st_nlink != 1",
               "(mode & 0600) != 0600", "(mode & 0111) != 0",
@@ -244,9 +245,9 @@ assert "PID 1 system clock initialization failed" in clock_init
 assert "return status;" in clock_init
 assert "sysctl_status = init_time();" in loop
 assert "early_sysctl_status = init_sysctl();" in loop
-assert "if (sysctl_status == 0) sysctl_status = early_sysctl_status;" in " ".join(loop.split())
+assert "init_router_result_first_error(sysctl_status, early_sysctl_status)" in " ".join(loop.split())
 assert loop.index("sysctl_status = init_time();") < loop.index('dev_init_status = system("dev_init.sh')
-assert loop.index("early_sysctl_status = init_sysctl();") < loop.index("sysctl_status = optional_node_status;") < loop.index("router_init_status = init_router();")
+assert loop.index("sysctl_status = init_time();") < loop.index('dev_init_status = system("dev_init.sh') < loop.index("init_nodes(&optional_node_status)") < loop.index("mdev_status = init_mdev();") < loop.index("early_sysctl_status = init_sysctl();") < loop.index("init_router_result_first_error(sysctl_status, optional_node_status)") < loop.index("init_router_result_first_error(sysctl_status, early_sysctl_status)") < loop.index("router_init_status = init_router();")
 for token in ("ops->read_time(NULL)", "ops->to_local_time(&current_time, &broken_down)",
               "ops->make_time(&broken_down)", "ops->set_system_time(&normalized_time)",
               "errno > 0 ? errno : EIO", "errno > 0 ? errno : EOVERFLOW",
@@ -368,6 +369,11 @@ assert "test_disable_treats_missing_override_as_success" in gai_test
 assert "status == ENOENT ? 0 : status" in gai_policy
 assert "init_router_result_merge_boot_status" in result_policy
 assert "return init_router_result_merge_boot_status(router_status, sysctl_status);" in result_policy
+assert "init_router_result_first_error" in result_policy
+for token in ("init_router_result_first_error(0, ENOENT)",
+              "init_router_result_first_error(EACCES, EIO)",
+              "assert(first_status == ENOENT)"):
+    assert token in result_test, "chronological boot first-error regression missing: " + token
 assert "init_router_result_merge_sysctl_status" in result_policy
 for required in (
     "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_READY, EIO)",
@@ -642,8 +648,9 @@ assert "return nvram_result;" in nodes
 assert "optional boot device" in node_recorder
 assert "if (first_status == 0)" in node_recorder
 assert 'nvram_node_result = init_nodes(&optional_node_status);' in loop
-assert "if (sysctl_status == 0) sysctl_status = optional_node_status;" in " ".join(loop.split())
-assert loop.index("sysctl_status = init_sysctl();") < loop.index("sysctl_status = optional_node_status;") < loop.index("router_init_status = init_router();")
+assert "init_router_result_first_error(sysctl_status, optional_node_status)" in " ".join(loop.split())
+assert "init_router_result_first_error(sysctl_status, early_sysctl_status)" in " ".join(loop.split())
+assert loop.index("init_router_result_first_error(sysctl_status, optional_node_status)") < loop.index("init_router_result_first_error(sysctl_status, early_sysctl_status)") < loop.index("router_init_status = init_router();")
 assert "rc_boot_device_node_is_secure" in boot_device_policy
 for token in ("S_ISCHR", "st_rdev != expected_device", "st_nlink != 1",
               "(mode & 0600) != 0600", "(mode & 0111) != 0",
@@ -749,6 +756,11 @@ assert "test_disable_treats_missing_override_as_success" in gai_test
 assert "status == ENOENT ? 0 : status" in gai_policy
 assert "init_router_result_merge_boot_status" in result_policy
 assert "return init_router_result_merge_boot_status(router_status, sysctl_status);" in result_policy
+assert "init_router_result_first_error" in result_policy
+for token in ("init_router_result_first_error(0, ENOENT)",
+              "init_router_result_first_error(EACCES, EIO)",
+              "assert(first_status == ENOENT)"):
+    assert token in result_test, "chronological boot first-error regression missing: " + token
 assert "init_router_result_merge_sysctl_status" in result_policy
 for required in (
     "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_READY, EIO)",

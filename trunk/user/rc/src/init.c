@@ -1008,11 +1008,15 @@ init_main_loop(void)
 				   mdev_status);
 	}
 	early_sysctl_status = init_sysctl();
-	if (sysctl_status == 0)
-		sysctl_status = early_sysctl_status;
+	/*
+	 * Keep the first failure in operation order: clock, optional boot nodes,
+	 * then early sysctls. The optional-node checks run before init_sysctl().
+	 */
+	sysctl_status = init_router_result_first_error(sysctl_status,
+						       optional_node_status);
+	sysctl_status = init_router_result_first_error(sysctl_status,
+						       early_sysctl_status);
 	/* Clock/sysctl/optional device errors degrade boot; NVRAM remains fatal. */
-	if (sysctl_status == 0)
-		sysctl_status = optional_node_status;
 
 	/* Setup console */
 	if (init_console(0))
