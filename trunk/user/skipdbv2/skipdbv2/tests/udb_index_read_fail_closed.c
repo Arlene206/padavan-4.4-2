@@ -519,6 +519,42 @@ int main(void)
     }
 
     /*
+     * A commit-marker FILE can remain non-NULL after its descriptor becomes
+     * unusable. Verify that the parent-health predicate checks its stdio error
+     * indicator independently of the index and records streams.
+     */
+    {
+        FILE *marker_stream = db->commitMarker.file;
+        unsigned char marker_probe = 0;
+        int marker_fd;
+        if (fseek(marker_stream, 0, SEEK_SET) != 0 ||
+            (marker_fd = fileno(marker_stream)) < 0 ||
+            close(marker_fd) != 0) {
+            fprintf(stderr, "could not prepare commit-marker FILE error fault\\n");
+            goto done;
+        }
+        errno = 0;
+        if (fread(&marker_probe, 1, 1, marker_stream) != 0 ||
+            !ferror(marker_stream) || !db->isOpen ||
+            db->commitMarker.file != marker_stream) {
+            fprintf(stderr, "commit-marker FILE fault did not retain its stdio error indicator\\n");
+            goto done;
+        }
+    }
+    if (UDB_isOpen(db) || db->isOpen ||
+        db->records->file->file != NULL || db->records->file->log != NULL ||
+        db->index->file->file != NULL || db->index->file->log != NULL ||
+        db->commitMarker.file != NULL) {
+        fprintf(stderr, "UDB status accepted a commit-marker FILE with a pending stdio error\\n");
+        goto done;
+    }
+    UDB_open(db);
+    if (!UDB_isOpen(db) || !value_is(db, pid, payload)) {
+        fprintf(stderr, "database did not recover after commit-marker FILE error reconciliation\\n");
+        goto done;
+    }
+
+    /*
      * A FILE can remain non-NULL after stdio reports a read error. Parent
      * health must reject that state as well as a stream that was closed.
      */

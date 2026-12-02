@@ -8451,6 +8451,8 @@ for needle in (
     "UDB_commitTransaction left a stale parent after records I/O failure",
     "UDBCommitMarker_close(&db->commitMarker)",
     "UDB status accepted a missing commit-marker stream",
+    "ferror(marker_stream)",
+    "UDB status accepted a commit-marker FILE with a pending stdio error",
     "UDB status accepted a records FILE with a pending stdio error",
     "ferror(records_stream)",
     "missing PID lookup left a stale parent after records I/O failure",
