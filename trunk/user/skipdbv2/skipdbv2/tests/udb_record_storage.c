@@ -12,6 +12,7 @@ static int test_remove_rejects_header_shaped_payload(void)
     UDBRecordHeader embedded_header;
     Datum input = {sizeof(payload), payload};
     Datum restored;
+    Datum forged_datum;
     UDBRecord *record;
     UDBRecord forged = {0};
     PID_TYPE pid;
@@ -24,7 +25,7 @@ static int test_remove_rejects_header_shaped_payload(void)
     memset(&embedded_header, 0, sizeof(embedded_header));
     embedded_header.tag = RECORD_TAG_NORMAL;
     embedded_header.pid = 77;
-    embedded_header.size = 0;
+    embedded_header.size = 2;
     memcpy(payload + 1, &embedded_header, sizeof(embedded_header));
 
     path_len = snprintf(path, sizeof(path), "udb_remove_payload_header_%ld",
@@ -61,6 +62,13 @@ static int test_remove_rejects_header_shaped_payload(void)
     }
 
     /* A syntactically valid header inside payload bytes is not a row. */
+    forged_datum = UDBRecord_readDatum(&forged);
+    if (forged_datum.size != 0 || forged_datum.data != NULL ||
+        db->records->file->file == NULL || db->records->file->log == NULL ||
+        !UDB_isOpen(db)) {
+        fprintf(stderr, "UDBRecord_readDatum returned payload from a forged interior header\\n");
+        goto done;
+    }
     if (UDBRecords_recordAtPos_(db->records, forged.pos) != NULL ||
         !UDB_isOpen(db)) {
         fprintf(stderr, "UDBRecords_recordAtPos_ accepted a payload-interior offset\n");

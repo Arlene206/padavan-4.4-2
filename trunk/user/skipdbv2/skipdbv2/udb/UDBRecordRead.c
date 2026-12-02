@@ -51,7 +51,7 @@ int UDBRecord_readHeader(UDBRecord *self)
     return 1;
 }
 
-Datum UDBRecord_readDatum(UDBRecord *self)
+Datum UDBRecord_readDatumAtKnownPosition_(UDBRecord *self)
 {
     UArray *ba;
     Datum d;
@@ -106,4 +106,23 @@ failed:
     self->file->pos = old_pos;
     self->file->maxPos = old_max;
     return d;
+}
+
+/*
+ * Public record values may carry arbitrary caller-supplied positions. Validate
+ * their physical origin before returning payload bytes; UDB_at_ uses the
+ * private trusted path to retain constant-time PID-index lookup.
+ */
+Datum UDBRecord_readDatum(UDBRecord *self)
+{
+    Datum d;
+    UDBRecordHeader persisted_header;
+
+    d.size = 0;
+    d.data = NULL;
+    if (NULL == self || NULL == self->file || NULL == self->file->file ||
+        !UDBRecord_headerAtBoundary_(self->file, self->pos, &persisted_header))
+        return d;
+
+    return UDBRecord_readDatumAtKnownPosition_(self);
 }

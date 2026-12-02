@@ -725,6 +725,9 @@ checks = {
         "UDBRecord *UDB_recordAtPid_(UDB *self, PID_TYPE pid);",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRead.c": [
+        '#include "UDBRecordInternal.h"',
+        "UDBRecord_readDatumAtKnownPosition_(record)",
+        "UDBRecords_recordAtKnownPosition_(self->records, pos)",
         '#include "UDBRecordsInternal.h"',
         "UDBRecords_recordAtKnownPosition_(self->records, pos)",
         "PID-index offsets are trusted internal mappings; keep lookup O(1).",
@@ -781,7 +784,9 @@ checks = {
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordRead.c": [
         "int UDBRecord_readHeader(UDBRecord *self)",
+        "Datum UDBRecord_readDatumAtKnownPosition_(UDBRecord *self)",
         "Datum UDBRecord_readDatum(UDBRecord *self)",
+        "UDBRecord_headerAtBoundary_(self->file, self->pos, &persisted_header)",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordMove.c": [
         "int corrupt_chain = 0;",
@@ -798,6 +803,7 @@ checks = {
         "Compaction may only overwrite a real free extent with enough capacity.",
     ],
     "trunk/user/skipdbv2/skipdbv2/tests/udb_record_storage.c": [
+        "UDBRecord_readDatum returned payload from a forged interior header",
         "test_record_lookup_closes_on_corrupt_chain",
         "corrupt record chain left record data/journal streams open",
         "test_first_empty_pointer_rejects_payload_header",
@@ -7274,7 +7280,8 @@ if "static int UDBRecord_headerAtBoundary_(" in udb_record_move:
 if "int UDBRecord_headerAtBoundary_(" not in udb_record_move or \
    "int UDBRecord_headerAtBoundary_(" not in record_header:
     raise SystemExit("UDB physical-boundary validator is not declared and implemented")
-if "UDBRecord_saveHeaderAtKnownPosition_" not in udb_record_internal:
+if "UDBRecord_saveHeaderAtKnownPosition_" not in udb_record_internal or \
+   "UDBRecord_readDatumAtKnownPosition_" not in udb_record_internal:
     raise SystemExit("trusted UDB header writer is missing from the internal-only header")
 if "UDBRecord_saveHeaderAtKnownPosition_" in record_header:
     raise SystemExit("trusted UDB header writer leaked into the public API header")

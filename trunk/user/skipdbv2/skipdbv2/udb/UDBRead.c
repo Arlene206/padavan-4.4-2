@@ -1,6 +1,7 @@
 /* UDB record lookup and payload-read operations. */
 #include "UDBInternal.h"
 #include "UDBRecordsInternal.h"
+#include "UDBRecordInternal.h"
 #include <stdio.h>
 
 UDBRecord *UDB_recordAtPid_(UDB *self, PID_TYPE pid)
@@ -46,7 +47,7 @@ Datum UDB_at_(UDB *self, PID_TYPE pid)
 	
 	{
 		JFile *file = self->records->file;
-		d = UDBRecord_readDatum(record);
+		d = UDBRecord_readDatumAtKnownPosition_(record);
 		/* A failed payload read must not masquerade as a missing/empty value. */
 		if ((file && file->file && ferror(file->file)) ||
 			(record->header.size > 0 && NULL == d.data)) {
