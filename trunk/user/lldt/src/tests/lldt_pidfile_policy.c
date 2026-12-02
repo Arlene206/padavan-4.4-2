@@ -120,6 +120,27 @@ test_pidfile_descriptor_validation(void)
 	assert(lldt_pidfile_validate_regular_file(NULL, expected_uid) == -1);
 	assert(errno == EPERM);
 }
+static void
+test_stale_pid_reuse_does_not_block_lltd_start(void)
+{
+	/* A different live process can reuse a stale pid without being lld2d. */
+	errno = 0;
+	assert(lldt_pidfile_existing_pid_is_running(1, 0) == 0);
+	assert(lldt_pidfile_existing_pid_is_running(0, 0) == 0);
+	assert(lldt_pidfile_existing_pid_is_running(1, 1) == 1);
+
+	errno = EACCES;
+	assert(lldt_pidfile_existing_pid_is_running(-1, 0) == -1);
+	assert(errno == EACCES);
+	errno = 0;
+	assert(lldt_pidfile_existing_pid_is_running(2, 0) == -1);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(lldt_pidfile_existing_pid_is_running(0, 1) == -1);
+	assert(errno == EIO);
+}
+
+
 static int
 test_pidfile_lock_serializes_competing_open(void)
 {
@@ -191,6 +212,8 @@ main(void)
 
 test_interface_name_and_pidfile_path_identity();
 	puts("LLTD full interface-name/PID-path identity regression: PASS");
+	test_stale_pid_reuse_does_not_block_lltd_start();
+	puts("LLTD PID reuse and tri-state legacy identity regression: PASS");
 	test_pidfile_descriptor_validation();
 	puts("LLTD PID-file descriptor ownership/mode/hard-link regression: PASS");
 	puts("LLTD bounded PID-file parser regression: PASS");

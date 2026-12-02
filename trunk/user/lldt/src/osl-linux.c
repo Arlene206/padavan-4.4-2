@@ -64,6 +64,8 @@
 
 #include "globals.h"
 #include "lldt_pidfile_policy.h"
+#include <process_inventory.h>
+#include <process_pidfile.h>
 
 #include "packetio.h"
 
@@ -151,16 +153,20 @@ void
 osl_write_pidfile(osl_t *osl)
 {
 	int pidfile_lock_fd;
-
     char pidfile[80];
-    char pidbuf[LLDT_PIDFILE_MAX_TEXT + 1];
+    char pidbuf[64];
     int fd;
     int ret;
     int saved_errno;
     pid_t pid;
     struct stat st;
+    struct process_snapshot snapshot;
+    struct process_identity identity;
+    enum process_presence process_state;
     size_t pidbuf_length;
-    size_t written;
+    size_t i;
+    int pid_matches;
+    int existing_process;
     ssize_t io_status;
 
     ret = lldt_pidfile_format_path(pidfile, sizeof(pidfile),
@@ -205,71 +211,77 @@ osl_write_pidfile(osl_t *osl)
         if (pidbuf_length == sizeof(pidbuf))
             die("osl_write_pidfile: pre-existing %s has an oversized PID record\n",
                 pidfile);
-        if (lldt_pidfile_parse_pid(pidbuf, pidbuf_length, &pid) != 0)
-            die("osl_write_pidfile: couldn't parse PID record in %s: %s\n",
-                pidfile, strerror(errno));
 
-        ret = kill(pid, 0);
-        if (ret == 0)
-            die("osl_write_pidfile: %s contains pid %ld which is still running; aborting\n",
-                pidfile, (long)pid);
-        saved_errno = errno;
-        if (saved_errno != ESRCH)
+        if (lldt_pidfile_parse_pid(pidbuf, pidbuf_length, &pid) == 0)
         {
-            errno = saved_errno;
-            die("osl_write_pidfile: cannot verify whether pid %ld from %s is stale: %s\n",
-                (long)pid, pidfile, strerror(errno));
+            /* Legacy PID-only files cannot prove start time. Confirm the PID
+             * still names lld2d; a bare PID probe can mistake unrelated PID
+             * reuse for a live duplicate.
+             */
+            process_state = process_inventory_scan("lld2d", &snapshot);
+            if (process_state == PROCESS_PRESENCE_UNKNOWN)
+            {
+                saved_errno = snapshot.error > 0 ? snapshot.error :
+                    (errno > 0 ? errno : EIO);
+                process_snapshot_release(&snapshot);
+                (void)close(fd);
+                errno = saved_errno;
+                die("osl_write_pidfile: cannot verify legacy PID identity: %s\n",
+                    strerror(errno));
+            }
+            pid_matches = 0;
+            for (i = 0; i < snapshot.count; i++) {
+                if (snapshot.items[i].pid == pid) {
+                    pid_matches = 1;
+                    break;
+                }
+            }
+            existing_process = lldt_pidfile_existing_pid_is_running(
+                process_state, pid_matches);
+            process_snapshot_release(&snapshot);
+            if (existing_process < 0)
+            {
+                saved_errno = errno > 0 ? errno : EIO;
+                (void)close(fd);
+                errno = saved_errno;
+                die("osl_write_pidfile: invalid legacy PID identity state: %s\n",
+                    strerror(errno));
+            }
         }
-        if (close(fd) != 0)
-            die("osl_write_pidfile: closing pre-existing %s failed: %s\n",
-                pidfile, strerror(errno));
-    }
-
-    /* Refuse symlinks and special files before truncating the PID record. */
-    fd = open(pidfile, O_WRONLY | O_CREAT | O_NONBLOCK | O_NOFOLLOW, 0644);
-    if (fd < 0)
-        die("osl_write_pidfile: open %s for write/create: %s\n",
-            pidfile, strerror(errno));
-    if (fstat(fd, &st) != 0)
-        die("osl_write_pidfile: stat %s for write failed: %s\n",
-            pidfile, strerror(errno));
-    if (lldt_pidfile_validate_regular_file(&st, geteuid()) != 0)
-        die("osl_write_pidfile: refusing unsafe PID file %s: %s\n",
-            pidfile, strerror(errno));
-    if (ftruncate(fd, 0) != 0)
-        die("osl_write_pidfile: truncate %s failed: %s\n",
-            pidfile, strerror(errno));
-
-    ret = snprintf(pidbuf, sizeof(pidbuf), "%ld\n", (long)getpid());
-    if (ret < 0 || ret >= (int)sizeof(pidbuf))
-    {
-        errno = EOVERFLOW;
-        die("osl_write_pidfile: current PID does not fit PID record\n");
-    }
-    pidbuf_length = (size_t)ret;
-    written = 0;
-    while (written < pidbuf_length)
-    {
-        do {
-            io_status = write(fd, pidbuf + written, pidbuf_length - written);
-        } while (io_status < 0 && errno == EINTR);
-        if (io_status < 0)
-            die("osl_write_pidfile: writing PID record to %s failed: %s\n",
-                pidfile, strerror(errno));
-        if (io_status == 0)
+        else
         {
-            errno = EIO;
-            die("osl_write_pidfile: short write to PID file %s\n", pidfile);
+            /* New records carry PID plus /proc start_time. The shared reader
+             * also distinguishes stale identity from inaccessible procfs.
+             */
+            if (close(fd) != 0)
+                die("osl_write_pidfile: closing legacy PID file %s failed: %s\n",
+                    pidfile, strerror(errno));
+            fd = -1;
+            process_state = process_pidfile_read_identity(
+                pidfile, "lld2d", &identity);
+            if (process_state == PROCESS_PRESENCE_UNKNOWN)
+                die("osl_write_pidfile: cannot verify PID/start-time identity: %s\n",
+                    strerror(errno));
+            existing_process = (process_state == PROCESS_PRESENCE_RUNNING);
         }
-        written += (size_t)io_status;
+
+        if (existing_process)
+            die("osl_write_pidfile: %s still identifies a running lld2d process; aborting\n",
+                pidfile);
+        if (fd >= 0 && close(fd) != 0)
+            die("osl_write_pidfile: closing stale PID file %s failed: %s\n",
+                pidfile, strerror(errno));
     }
-    if (close(fd) != 0)
-        die("osl_write_pidfile: closing PID file %s failed: %s\n",
+
+    /* Publish a PID/start-time record atomically. Keep the per-interface
+     * sidecar lock held across the legacy check and replacement.
+     */
+    if (process_pidfile_write(pidfile, "lld2d") != 0)
+        die("osl_write_pidfile: publishing PID identity for %s failed: %s\n",
             pidfile, strerror(errno));
-if (close(pidfile_lock_fd) != 0)
+    if (close(pidfile_lock_fd) != 0)
 		die("Unable to release LLTD pidfile lock");
 }
-
 
 
 /* Open "interface", and add packetio_recv_handler(state) as the IO

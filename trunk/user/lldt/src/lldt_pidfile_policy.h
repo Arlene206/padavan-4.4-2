@@ -134,4 +134,29 @@ lldt_pidfile_format_path(char *path, size_t path_size,
 	return 0;
 }
 
+/*
+ * Decide whether a legacy PID-only record still names a live LLTD process.
+ * inventory_status uses process_presence values: -1 UNKNOWN, 0 ABSENT, 1 RUNNING.
+ * A PID missing from a complete LLTD inventory is stale even when it has been
+ * reused by an unrelated process.
+ */
+static inline int
+lldt_pidfile_existing_pid_is_running(int inventory_status, int pid_matches)
+{
+	if (inventory_status < 0) {
+		if (errno == 0)
+			errno = EIO;
+		return -1;
+	}
+	if (inventory_status > 1 || (pid_matches != 0 && pid_matches != 1)) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (inventory_status == 0 && pid_matches != 0) {
+		errno = EIO;
+		return -1;
+	}
+	return inventory_status == 1 && pid_matches == 1;
+}
+
 #endif /* PADAVAN_LLDT_PIDFILE_POLICY_H */

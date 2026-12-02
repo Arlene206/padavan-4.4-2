@@ -2334,13 +2334,17 @@ assert '#include "lldt_pidfile_policy.h"' in lldt_osl_source
 assert "lldt_pidfile_parse_pid(pidbuf, pidbuf_length, &pid)" in lldt_pidfile_writer
 assert "pidbuf_length == sizeof(pidbuf)" in lldt_pidfile_writer
 assert "O_NOFOLLOW" in lldt_pidfile_writer and "O_NONBLOCK" in lldt_pidfile_writer
-assert lldt_pidfile_writer.count("fstat(fd, &st)") == 2
+assert lldt_pidfile_writer.count("fstat(fd, &st)") == 1
 lldt_pidfile_read_validation = lldt_pidfile_writer.index(
     "lldt_pidfile_validate_regular_file(&st, geteuid())")
-lldt_pidfile_write_validation = lldt_pidfile_writer.rindex(
-    "lldt_pidfile_validate_regular_file(&st, geteuid())")
 assert lldt_pidfile_read_validation < lldt_pidfile_writer.index("io_status = read")
-assert lldt_pidfile_write_validation < lldt_pidfile_writer.index("ftruncate(fd, 0)")
+assert 'process_inventory_scan("lld2d", &snapshot)' in lldt_pidfile_writer
+assert "lldt_pidfile_existing_pid_is_running(" in lldt_pidfile_writer
+assert "process_pidfile_read_identity(" in lldt_pidfile_writer
+assert 'process_pidfile_write(pidfile, "lld2d")' in lldt_pidfile_writer
+assert "kill(pid, 0)" not in lldt_pidfile_writer
+assert "ftruncate(fd, 0)" not in lldt_pidfile_writer
+assert "while (written < pidbuf_length)" not in lldt_pidfile_writer
 lldt_pidfile_lock = c_function_body(lldt_osl_source,
                                     "osl_open_pidfile_lock(const char *pidfile)")
 assert lldt_pidfile_lock.index("fstat(fd, &lock_stat)") < lldt_pidfile_lock.index(
@@ -2354,10 +2358,13 @@ for marker in ("S_ISREG(st->st_mode)", "st->st_uid != expected_uid",
     assert marker in lldt_pidfile_policy, marker
 assert "test_pidfile_descriptor_validation" in lldt_pidfile_test
 assert "LLTD PID-file descriptor ownership/mode/hard-link regression: PASS" in lldt_pidfile_test
-assert "if (saved_errno != ESRCH)" in lldt_pidfile_writer
-assert "if (ret == 0)" in lldt_pidfile_writer
-assert "ftruncate(fd, 0)" in lldt_pidfile_writer
-assert "while (written < pidbuf_length)" in lldt_pidfile_writer
+assert "test_stale_pid_reuse_does_not_block_lltd_start" in lldt_pidfile_test
+assert "LLTD PID reuse and tri-state legacy identity regression: PASS" in lldt_pidfile_test
+assert "lldt_pidfile_existing_pid_is_running" in lldt_pidfile_policy
+assert "process_inventory_scan(\"lld2d\", &snapshot)" in lldt_pidfile_writer
+assert "lldt_pidfile_existing_pid_is_running" in lldt_pidfile_writer
+assert "process_pidfile_read_identity" in lldt_pidfile_writer
+assert 'process_pidfile_write(pidfile, "lld2d")' in lldt_pidfile_writer
 assert "strtol(" not in lldt_pidfile_writer
 assert "#define LLDT_PIDFILE_MAX_TEXT 11U" in lldt_pidfile_policy
 assert "value > ((unsigned long)INT_MAX - digit) / 10UL" in lldt_pidfile_policy
