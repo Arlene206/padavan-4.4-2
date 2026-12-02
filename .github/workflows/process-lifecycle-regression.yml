@@ -178,6 +178,7 @@ on:
       - "trunk/user/shared/src/rtutils.c"
       - "trunk/user/shared/src/rtutils.h"
       - "trunk/user/shared/src/wlan_nvram_write_policy.h"
+      - "trunk/user/shared/src/wlan_nvram_read_policy.h"
       - "trunk/user/shared/tests/wlan_nvram_write_policy.c"
       - "trunk/user/rc/src/rc_notify_batch_policy.h"
       - "trunk/user/rc/src/rstats.c"
@@ -527,6 +528,7 @@ on:
       - "trunk/user/shared/src/rtutils.c"
       - "trunk/user/shared/src/rtutils.h"
       - "trunk/user/shared/src/wlan_nvram_write_policy.h"
+      - "trunk/user/shared/src/wlan_nvram_read_policy.h"
       - "trunk/user/shared/tests/wlan_nvram_write_policy.c"
       - "trunk/user/rc/src/rc_notify_batch_policy.h"
       - "trunk/user/rc/src/rstats.c"
@@ -2920,6 +2922,10 @@ jobs:
           assert "rc_nvram_wlan_set_int_checked(" in boot
           assert "nvram_wlan_set(" not in boot
           assert "nvram_wlan_set_int(" not in boot
+          assert "nvram_wlan_get(" not in boot
+          assert "nvram_wlan_get_int(" not in boot
+          assert "rc_nvram_wlan_read_checked(" in boot
+          assert "rc_nvram_wlan_read_int_checked(" in boot
           for band, keys in (
               (1, ("ssid", "ssid2", "wpa_mode", "gmode", "HT_BW", "stream_tx", "stream_rx")),
               (0, ("ssid", "ssid2", "gmode", "HT_BW", "stream_tx", "stream_rx")),
@@ -2930,7 +2936,10 @@ jobs:
           assert 'return status;' in boot
           assert "nvram_wlan_set_status" in header
           assert "nvram_wlan_set_int_status" in header
+          assert "nvram_wlan_get_checked" in header
           assert "wlan_nvram_write_value_status(" in shared
+          assert "wlan_nvram_read_value_status(" in shared
+          assert "return nvram_get_checked(name, value);" in shared
           assert "wlan_nvram_write_int_status(" in shared
           assert "return nvram_set(name, value);" in shared
           assert "wlan_nvram_write_status(api_result, saved_errno)" in policy
@@ -2939,7 +2948,10 @@ jobs:
                        "test_integer_values_use_checked_string_write",
                        "test_backend_errno_is_preserved",
                        "test_missing_errno_and_unexpected_positive_result_fail_closed",
-                       "test_invalid_arguments_do_not_touch_backend"):
+                       "test_invalid_arguments_do_not_touch_backend",
+                       "test_checked_read_preserves_band_and_tristate",
+                       "test_checked_read_errors_fail_closed",
+                       "test_checked_read_invalid_arguments_fail_closed"):
               assert case in regression, "missing regression case: " + case
 
           print("Boot-critical WLAN NVRAM checked-write source contract: PASS")

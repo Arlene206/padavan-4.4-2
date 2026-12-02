@@ -28,6 +28,8 @@ extern void  nvram_wlan_set(int is_aband, const char *param, char *value);
 extern void  nvram_wlan_set_int(int is_aband, const char *param, int value);
 extern int   nvram_wlan_set_status(int is_aband, const char *param, const char *value);
 extern int   nvram_wlan_set_int_status(int is_aband, const char *param, int value);
+/* Returns 1 when present, 0 when absent, or -1 on read failure. */
+extern int   nvram_wlan_get_checked(int is_aband, const char *param, char **value);
 extern char* nvram_wlan_get(int is_aband, const char *param);
 extern int   nvram_wlan_get_int(int is_aband, const char *param);
 

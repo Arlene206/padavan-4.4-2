@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "wlan_nvram_write_policy.h"
+#include "wlan_nvram_read_policy.h"
 
 struct fake_nvram {
 	int calls;
@@ -116,6 +117,95 @@ test_invalid_arguments_do_not_touch_backend(void)
 	assert(fake.calls == 0);
 }
 
+struct fake_nvram_reader {
+	int calls;
+	int result;
+	int failure_errno;
+	const char *value;
+	char name[64];
+};
+
+static int
+fake_get(void *opaque, const char *name, char **value)
+{
+	struct fake_nvram_reader *fake = (struct fake_nvram_reader *)opaque;
+
+	fake->calls++;
+	snprintf(fake->name, sizeof(fake->name), "%s", name);
+	if (fake->result == 1)
+		*value = (char *)fake->value;
+	if (fake->result < 0)
+		errno = fake->failure_errno;
+	return fake->result;
+}
+
+static void
+test_checked_read_preserves_band_and_tristate(void)
+{
+	struct fake_nvram_reader fake;
+	char *value = NULL;
+	char name[64];
+
+	memset(&fake, 0, sizeof(fake));
+	fake.result = 1;
+	fake.value = "router-ssid";
+	assert(wlan_nvram_param_name(0, "ssid", name, sizeof(name)) == 0);
+	assert(wlan_nvram_read_value_status(name, &value, fake_get, &fake) == 1);
+	assert(strcmp(fake.name, "rt_ssid") == 0);
+	assert(value && strcmp(value, "router-ssid") == 0);
+
+	memset(&fake, 0, sizeof(fake));
+	fake.result = 0;
+	value = (char *)1;
+	assert(wlan_nvram_param_name(1, "gmode", name, sizeof(name)) == 0);
+	assert(wlan_nvram_read_value_status(name, &value, fake_get, &fake) == 0);
+	assert(strcmp(fake.name, "wl_gmode") == 0);
+	assert(value == NULL);
+}
+
+static void
+test_checked_read_errors_fail_closed(void)
+{
+	struct fake_nvram_reader fake;
+	char *value = NULL;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.result = -1;
+	fake.failure_errno = EIO;
+	assert(wlan_nvram_read_value_status("rt_ssid", &value,
+					    fake_get, &fake) == -1);
+	assert(errno == EIO && value == NULL);
+
+	memset(&fake, 0, sizeof(fake));
+	fake.result = -1;
+	fake.failure_errno = 0;
+	assert(wlan_nvram_read_value_status("rt_ssid", &value,
+					    fake_get, &fake) == -1);
+	assert(errno == EIO && value == NULL);
+
+	memset(&fake, 0, sizeof(fake));
+	fake.result = 2;
+	assert(wlan_nvram_read_value_status("rt_ssid", &value,
+					    fake_get, &fake) == -1);
+	assert(errno == EIO && value == NULL);
+}
+
+static void
+test_checked_read_invalid_arguments_fail_closed(void)
+{
+	struct fake_nvram_reader fake;
+	char *value = NULL;
+
+	memset(&fake, 0, sizeof(fake));
+	assert(wlan_nvram_read_value_status(NULL, &value, fake_get, &fake) == -1);
+	assert(errno == EINVAL);
+	assert(wlan_nvram_read_value_status("rt_ssid", NULL, fake_get, &fake) == -1);
+	assert(errno == EINVAL);
+	assert(wlan_nvram_read_value_status("rt_ssid", &value, NULL, &fake) == -1);
+	assert(errno == EINVAL);
+	assert(fake.calls == 0);
+}
+
 int
 main(void)
 {
@@ -124,6 +214,9 @@ main(void)
 	test_backend_errno_is_preserved();
 	test_missing_errno_and_unexpected_positive_result_fail_closed();
 	test_invalid_arguments_do_not_touch_backend();
-	puts("WLAN NVRAM checked-write policy regression: PASS");
+	test_checked_read_preserves_band_and_tristate();
+	test_checked_read_errors_fail_closed();
+	test_checked_read_invalid_arguments_fail_closed();
+	puts("WLAN NVRAM checked read/write policy regression: PASS");
 	return 0;
 }

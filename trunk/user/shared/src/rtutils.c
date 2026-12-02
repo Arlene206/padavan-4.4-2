@@ -38,6 +38,7 @@
 #include "netutils.h"
 #include "rtutils.h"
 #include "wlan_nvram_write_policy.h"
+#include "wlan_nvram_read_policy.h"
 
 static const char *wifn_list[][4] = {
 	{IFNAME_2G_MAIN, IFNAME_2G_GUEST, IFNAME_2G_APCLI, IFNAME_2G_WDS0},
@@ -339,6 +340,35 @@ nvram_wlan_set_int_status(int is_aband, const char *param, int value)
 {
 	return wlan_nvram_write_int_status(is_aband, param, value,
 					   nvram_wlan_set_backend, NULL);
+}
+
+static int
+nvram_wlan_get_backend(void *context, const char *name, char **value)
+{
+	(void)context;
+	return nvram_get_checked(name, value);
+}
+
+/* Returns 1 when present, 0 when absent, or -1 on read failure. */
+int
+nvram_wlan_get_checked(int is_aband, const char *param, char **value)
+{
+	char name[64];
+	int status;
+
+	if (!value) {
+		errno = EINVAL;
+		return -1;
+	}
+	*value = NULL;
+	status = wlan_nvram_param_name(is_aband, param, name, sizeof(name));
+	if (status != 0) {
+		errno = status;
+		return -1;
+	}
+
+	return wlan_nvram_read_value_status(name, value,
+					    nvram_wlan_get_backend, NULL);
 }
 
 /*

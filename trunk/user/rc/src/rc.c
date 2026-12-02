@@ -836,10 +836,51 @@ rc_nvram_wlan_set_int_checked(int is_aband, const char *param, int value)
 }
 
 static int
+rc_nvram_wlan_read_checked(int is_aband, const char *param,
+			   char **value, int *present)
+{
+	int api_result, status;
+
+	if (!present) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	*present = 0;
+	errno = 0;
+	api_result = nvram_wlan_get_checked(is_aband, param, value);
+	if (api_result < 0) {
+		status = errno ? errno : EIO;
+		logmessage(LOGNAME,
+			   "Router initialization stopped: cannot read %s_%s (status=%d)",
+			   is_aband ? "wl" : "rt", param, status);
+		return status;
+	}
+	*present = api_result;
+	return 0;
+}
+
+static int
+rc_nvram_wlan_read_int_checked(int is_aband, const char *param, int *value)
+{
+	char *text = NULL;
+	int present, status;
+
+	if (!value)
+		return EINVAL;
+	status = rc_nvram_wlan_read_checked(is_aband, param, &text, &present);
+	if (status != 0)
+		return status;
+	*value = (present && text) ? atoi(text) : 0;
+	return 0;
+}
+
+static int
 nvram_convert_misc_values(void)
 {
 	char buff[RC_CHAR_TO_ASCII_MAX_OUTPUT_SIZE];
 	char *sw_mode_value = NULL;
+	char *wlan_value = NULL;
+	int wlan_present, wlan_int_value;
 	int sw_mode, status, api_result, saved_errno;
 	int ntpc_counter_reset_status, ntp_ready_reset_status;
 
@@ -871,14 +912,18 @@ nvram_convert_misc_values(void)
 		LED_CONTROL(LED_ROUTER, LED_ON);
 
 #if BOARD_HAS_5G_RADIO
-	if (strlen(nvram_wlan_get(1, "ssid")) < 1) {
+	status = rc_nvram_wlan_read_checked(1, "ssid", &wlan_value, &wlan_present);
+	if (status != 0)
+		return status;
+	if (!wlan_present || !wlan_value || !*wlan_value) {
 		status = rc_nvram_wlan_set_checked(1, "ssid", DEF_WLAN_5G_SSID);
 		if (status != 0)
 			return status;
+		wlan_value = DEF_WLAN_5G_SSID;
 	}
 
 	memset(buff, 0, sizeof(buff));
-	if (char_to_ascii(buff, sizeof(buff), nvram_wlan_get(1, "ssid")) != 0) {
+	if (char_to_ascii(buff, sizeof(buff), wlan_value) != 0) {
 		status = errno ? errno : EIO;
 		logmessage(LOGNAME, "unable to encode 5 GHz SSID (status=%d)", status);
 		return status;
@@ -887,59 +932,84 @@ nvram_convert_misc_values(void)
 	if (status != 0)
 		return status;
 
-	if (strlen(nvram_wlan_get(1, "wpa_mode")) < 1) {
+	status = rc_nvram_wlan_read_checked(1, "wpa_mode", &wlan_value, &wlan_present);
+	if (status != 0)
+		return status;
+	if (!wlan_present || !wlan_value || !*wlan_value) {
 		status = rc_nvram_wlan_set_int_checked(1, "wpa_mode", 0);
 		if (status != 0)
 			return status;
 	}
 
 #if BOARD_HAS_5G_11AC
-	if (strlen(nvram_wlan_get(1, "gmode")) < 1) {
+	status = rc_nvram_wlan_read_checked(1, "gmode", &wlan_value, &wlan_present);
+	if (status != 0)
+		return status;
+	if (!wlan_present || !wlan_value || !*wlan_value) {
 		status = rc_nvram_wlan_set_int_checked(1, "gmode", 4); // a/n/ac Mixed
 		if (status != 0)
 			return status;
 	}
 
-	if (nvram_wlan_get_int(1, "HT_BW") > 3) {
+	status = rc_nvram_wlan_read_int_checked(1, "HT_BW", &wlan_int_value);
+	if (status != 0)
+		return status;
+	if (wlan_int_value > 3) {
 		status = rc_nvram_wlan_set_int_checked(1, "HT_BW", 3);
 		if (status != 0)
 			return status;
 	}
 #else
-	if (strlen(nvram_wlan_get(1, "gmode")) < 1) {
+	status = rc_nvram_wlan_read_checked(1, "gmode", &wlan_value, &wlan_present);
+	if (status != 0)
+		return status;
+	if (!wlan_present || !wlan_value || !*wlan_value) {
 		status = rc_nvram_wlan_set_int_checked(1, "gmode", 2); // a/n Mixed
 		if (status != 0)
 			return status;
 	}
 
-	if (nvram_wlan_get_int(1, "HT_BW") > 1) {
+	status = rc_nvram_wlan_read_int_checked(1, "HT_BW", &wlan_int_value);
+	if (status != 0)
+		return status;
+	if (wlan_int_value > 1) {
 		status = rc_nvram_wlan_set_int_checked(1, "HT_BW", 1);
 		if (status != 0)
 			return status;
 	}
 #endif
 
-	if (nvram_wlan_get_int(1, "stream_tx") > BOARD_NUM_ANT_5G_TX) {
+	status = rc_nvram_wlan_read_int_checked(1, "stream_tx", &wlan_int_value);
+	if (status != 0)
+		return status;
+	if (wlan_int_value > BOARD_NUM_ANT_5G_TX) {
 		status = rc_nvram_wlan_set_int_checked(1, "stream_tx", BOARD_NUM_ANT_5G_TX);
 		if (status != 0)
 			return status;
 	}
 
-	if (nvram_wlan_get_int(1, "stream_rx") > BOARD_NUM_ANT_5G_RX) {
+	status = rc_nvram_wlan_read_int_checked(1, "stream_rx", &wlan_int_value);
+	if (status != 0)
+		return status;
+	if (wlan_int_value > BOARD_NUM_ANT_5G_RX) {
 		status = rc_nvram_wlan_set_int_checked(1, "stream_rx", BOARD_NUM_ANT_5G_RX);
 		if (status != 0)
 			return status;
 	}
 #endif
 
-	if (strlen(nvram_wlan_get(0, "ssid")) < 1) {
+	status = rc_nvram_wlan_read_checked(0, "ssid", &wlan_value, &wlan_present);
+	if (status != 0)
+		return status;
+	if (!wlan_present || !wlan_value || !*wlan_value) {
 		status = rc_nvram_wlan_set_checked(0, "ssid", DEF_WLAN_2G_SSID);
 		if (status != 0)
 			return status;
+		wlan_value = DEF_WLAN_2G_SSID;
 	}
 
 	memset(buff, 0, sizeof(buff));
-	if (char_to_ascii(buff, sizeof(buff), nvram_wlan_get(0, "ssid")) != 0) {
+	if (char_to_ascii(buff, sizeof(buff), wlan_value) != 0) {
 		status = errno ? errno : EIO;
 		logmessage(LOGNAME, "unable to encode 2.4 GHz SSID (status=%d)", status);
 		return status;
@@ -948,25 +1018,37 @@ nvram_convert_misc_values(void)
 	if (status != 0)
 		return status;
 
-	if (strlen(nvram_wlan_get(0, "gmode")) < 1) {
+	status = rc_nvram_wlan_read_checked(0, "gmode", &wlan_value, &wlan_present);
+	if (status != 0)
+		return status;
+	if (!wlan_present || !wlan_value || !*wlan_value) {
 		status = rc_nvram_wlan_set_int_checked(0, "gmode", 2); // b/g/n Mixed
 		if (status != 0)
 			return status;
 	}
 
-	if (nvram_wlan_get_int(0, "HT_BW") > 1) {
+	status = rc_nvram_wlan_read_int_checked(0, "HT_BW", &wlan_int_value);
+	if (status != 0)
+		return status;
+	if (wlan_int_value > 1) {
 		status = rc_nvram_wlan_set_int_checked(0, "HT_BW", 1);
 		if (status != 0)
 			return status;
 	}
 
-	if (nvram_wlan_get_int(0, "stream_tx") > BOARD_NUM_ANT_2G_TX) {
+	status = rc_nvram_wlan_read_int_checked(0, "stream_tx", &wlan_int_value);
+	if (status != 0)
+		return status;
+	if (wlan_int_value > BOARD_NUM_ANT_2G_TX) {
 		status = rc_nvram_wlan_set_int_checked(0, "stream_tx", BOARD_NUM_ANT_2G_TX);
 		if (status != 0)
 			return status;
 	}
 
-	if (nvram_wlan_get_int(0, "stream_rx") > BOARD_NUM_ANT_2G_RX) {
+	status = rc_nvram_wlan_read_int_checked(0, "stream_rx", &wlan_int_value);
+	if (status != 0)
+		return status;
+	if (wlan_int_value > BOARD_NUM_ANT_2G_RX) {
 		status = rc_nvram_wlan_set_int_checked(0, "stream_rx", BOARD_NUM_ANT_2G_RX);
 		if (status != 0)
 			return status;
