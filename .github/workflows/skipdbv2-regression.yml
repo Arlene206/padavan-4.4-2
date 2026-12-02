@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - ".github/workflows/skipdbv2-regression.yml"
+      - "scripts/check_skipdbv2_schedule_restore.py"
       - ".github/workflows/build.yml"
       - "trunk/user/skipdbv2/skipdbv2/**"
       - "trunk/user/skipdbv2/Makefile"
@@ -21,6 +22,7 @@ on:
   pull_request:
     paths:
       - ".github/workflows/skipdbv2-regression.yml"
+      - "scripts/check_skipdbv2_schedule_restore.py"
       - ".github/workflows/build.yml"
       - "trunk/user/skipdbv2/skipdbv2/**"
       - "trunk/user/skipdbv2/Makefile"
@@ -7333,32 +7335,6 @@ jobs:
               for needle in needles:
                   if needle not in content:
                       raise SystemExit(f"skipd ownership contract missing: {module}: {needle}")
-          scheduler_source = (manager_root / "skipd_scheduler.c").read_text()
-          delay_start = scheduler_source.index("int server_init_delay(")
-          time_start = scheduler_source.index("int server_init_time(")
-          sync_start = scheduler_source.index("void server_sync(")
-          delay_restore = scheduler_source[delay_start:time_start]
-          time_restore = scheduler_source[time_start:sync_start]
-          for name, body, alloc_call, null_check in (
-              ("delay", delay_restore, "malloc(sizeof(delay_cmd))", "if(NULL == delay_obj)"),
-              ("time", time_restore, "calloc(1, sizeof(time_cmd))", "if (NULL == time_obj)"),
-          ):
-              alloc = body.index(alloc_call)
-              null_test = body.index(null_check, alloc)
-              failure = body.index("restore_status = -1;", null_test)
-              stop = body.index("break;", failure)
-              release = body.index("SkipDBCursor_release(cursor)", stop)
-              returned = body.index("return restore_status;", release)
-              if not (alloc < null_test < failure < stop < release < returned):
-                  raise SystemExit(f"{name} schedule allocation failure does not reach a post-cursor error return")
-              if "errno = ENOMEM;" not in body:
-                  raise SystemExit(f"{name} schedule allocation failure does not preserve ENOMEM")
-          skipd_main = (manager_root / "skipd.c").read_text()
-          if "restore_status = server_init_delay(EV_A_ server);" not in skipd_main or \
-             "restore_status = server_init_time(EV_A_ server);" not in skipd_main or \
-             "if (restore_status != 0)" not in skipd_main:
-              raise SystemExit("skipd startup does not gate readiness on persisted timer restoration")
-
           command_source = (manager_root / "skipd_command.c").read_text()
           if command_source.count("SkipDB_beginTransaction(server->db);") != 1 or \
              command_source.count("SkipDB_at_put_(server->db, dkey, value)") != 1 or \
@@ -7697,6 +7673,9 @@ jobs:
           print("XY-C1 SkipDBv2 and GPIO hotplug integration contracts passed.")
           PY
 
+
+      - name: Verify persisted scheduler restore failure propagation
+        run: python3 scripts/check_skipdbv2_schedule_restore.py
 
       - name: Configure
         run: |

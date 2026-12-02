@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Pin SkipDBv2 persisted timer allocation failures to the startup gate."""
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MANAGER = ROOT / "trunk/user/skipdbv2/skipdbv2/mgr"
+scheduler = (MANAGER / "skipd_scheduler.c").read_text(encoding="utf-8")
+internal = (MANAGER / "skipd_internal.h").read_text(encoding="utf-8")
+main_source = (MANAGER / "skipd.c").read_text(encoding="utf-8")
+
+for declaration in (
+    "int server_init_delay(EV_P_ skipd_server *server);",
+    "int server_init_time(EV_P_ skipd_server *server);",
+):
+    assert declaration in internal, f"missing status-bearing declaration: {declaration}"
+
+delay_start = scheduler.index("int server_init_delay(")
+time_start = scheduler.index("int server_init_time(")
+sync_start = scheduler.index("void server_sync(")
+restore_functions = (
+    ("delay", scheduler[delay_start:time_start],
+     "malloc(sizeof(delay_cmd))", "if(NULL == delay_obj)"),
+    ("time", scheduler[time_start:sync_start],
+     "calloc(1, sizeof(time_cmd))", "if (NULL == time_obj)"),
+)
+for name, body, allocation, null_check in restore_functions:
+    allocation_pos = body.index(allocation)
+    null_pos = body.index(null_check, allocation_pos)
+    failure_pos = body.index("restore_status = -1;", null_pos)
+    break_pos = body.index("break;", failure_pos)
+    release_pos = body.index("SkipDBCursor_release(cursor)", break_pos)
+    errno_pos = body.index("errno = ENOMEM;", release_pos)
+    return_pos = body.index("return restore_status;", errno_pos)
+    assert allocation_pos < null_pos < failure_pos < break_pos < release_pos < errno_pos < return_pos
+    assert "int restore_status = 0;" in body
+
+main = main_source[main_source.index("int main("):]
+startup_order = [
+    main.index("if (server_init(server, max_queue) != 0)"),
+    main.index("restore_status = server_init_delay(EV_A_ server);"),
+    main.index("if (restore_status == 0)"),
+    main.index("restore_status = server_init_time(EV_A_ server);"),
+    main.index("if (restore_status == 0 && !SkipDB_isOpen(server->db))"),
+    main.index("if (restore_status != 0)"),
+    main.index("ev_io_init(&server->io"),
+    main.index("skipd_daemonize(server->pid_path)"),
+]
+assert startup_order == sorted(startup_order)
+
+failure_cleanup = main[
+    main.index("if (restore_status != 0)"):
+    main.index("ev_io_init(&server->io")
+]
+for cleanup in (
+    "close(server->fd);",
+    "SkipDB_close(server->db);",
+    "unix_socket_release_instance_lock();",
+    "skipd_script_cleanup();",
+    "return EXIT_FAILURE;",
+):
+    assert cleanup in failure_cleanup, f"missing startup failure cleanup: {cleanup}"
+
+print("SkipDBv2 persisted schedule OOM failures block daemon readiness: PASS")
