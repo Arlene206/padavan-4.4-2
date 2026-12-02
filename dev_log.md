@@ -1,4 +1,13 @@
-## 2026-12-03 — Clear stale UDB cursor cache after a failed record append
+## 2026-12-02 — Invalidate the UDB payload cache as soon as the cursor moves to EOF
+
+- `UDBRecords_newRecord()` reuses the shared `UDBRecord` cursor and calls `UDBRecord_setPosToEnd()`. The latter previously changed `self->pos` without invalidating `self->data`; a caller could observe the previous row's cached payload while the record cursor already pointed at EOF, before any append was attempted.
+- `UDBRecord_setPosToEnd()` now clears the cached UArray only after a valid non-negative EOF position is obtained. The existing append cache regression explicitly repositions with `UDBRecords_newRecord()` and asserts the prior payload cache is empty before invoking `UDB_put_()`. The source-contract checker verifies the successful-position guard and ordering.
+- Parent main `269315055fc010b7d53de69cdf4dfb2d746efd15`: SkipDBv2 #46968251464 SUCCESS, Configure/build PASS and CTest 60/60; AI handoff #46968251178, Process inventory #46968251508, MiniUPnP UDP/NFQUEUE, select bounds and 802.1x audits SUCCESS.
+- Parent NVRAM #46968251314 remained in the raw ioctl/kernel caller audit; XY-C1 #46968251633 remained in Build XY-C1 with TRX/artifact pending. No result is transferred to the current source SHA. No local build/test claim.
+
+---
+
+## 2026-12-02 — Clear stale UDB cursor cache after a failed record append
 
 - Follow-up audit found a second stale-cache boundary in the public `UDBRecord_saveWithDatum_()` API. `UDBRecords_newRecord()` moves the shared record cursor to EOF but retains its previous row cache. If the appended row's header journal write succeeds and its payload journal write fails, JFile and the outer save rollback can restore the journal while the cursor still points at EOF; returning the previous row's cached bytes from `UDBRecord_data()` is invalid.
 - The failed-save path now clears `self->data` after rollback and before restoring the caller header. The injected regression primes the old payload, reuses the cursor at EOF, fails the fourth journal `fwrite` (first payload-record write after the header's three journal writes), confirms the append journal is fully rolled back and the pair remains open, then reopens and verifies the prior committed row is unchanged.
@@ -7,7 +16,7 @@
 
 ---
 
-## 2026-12-03 — Invalidate the UDB record payload cache after failed relocation
+## 2026-12-02 — Invalidate the UDB record payload cache after failed relocation
 
 - Targeted review of `UDBRecord_moveToPos_()` found that its scratch buffer is the caller's reusable `UArray`. After reading the full source record into that buffer, a destination journal write could fail while JFile successfully rolled the journal back; the move returned 0 with the database still open but left the cached payload replaced by raw header+payload bytes.
 - The failed destination-write branch now clears the scratch-filled array before returning, matching the existing short-source-read and successful tombstone cache invalidation behavior. Added `test_move_write_failure_clears_source_cache()`: first journal `fwrite` is injected to fail, the test checks the journal length is restored, both streams stay open, the source header is retained and cached payload is empty, then close/reopen proves the committed source payload and destination hole are unchanged. The source-contract checker requires this ordering and regression.

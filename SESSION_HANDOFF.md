@@ -1,37 +1,35 @@
-# Current handoff — 2026-12-03 (UDB append failure cache integrity)
+# Current handoff — 2026-12-02 (UDB cursor reposition invalidates cached payload)
 
 ## Current repository state
 
-- Repository `Arlene206/padavan-4.4-2`, default branch `main`; source parent for the current slice: `8dfd8f604595c38733d794dd478998d93d7eaeba`.
+- Repository `Arlene206/padavan-4.4-2`; default branch `main`; parent SHA for this source/test/checker/docs slice: `269315055fc010b7d53de69cdf4dfb2d746efd15`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- Main-only development. No local checkout or local compiler/build tree in this session.
-- Legacy PR #1 is closed/unmerged and superseded by main commit `74b66ff960457379518d13c723c44a3515e6a228`; no unique PR-only change to port.
+- Main-only development. No local checkout or local compiler/build tree is available in this session.
+- Legacy PR #1 is closed/unmerged and its maintainer confirmed the CA trust-store work was superseded by main commit `74b66ff960457379518d13c723c44a3515e6a228`; no unique PR-only change remains.
 
 ## Active task
 
-- Previous commit `8dfd8f604595c38733d794dd478998d93d7eaeba` fixes stale source-payload cache exposure when a record move's destination journal write fails.
-- Exact-SHA SkipDBv2 run #46967536068 on `8dfd8f6...`: SUCCESS; Configure PASS, all-target Build PASS, CTest 60/60 PASS, including the new injected move-write failure regression.
-- Exact-SHA AI handoff validation #46967535666: SUCCESS. Process lifecycle inventory #46967535621: SUCCESS.
-- A second UDB cache boundary is now being fixed: `UDBRecords_newRecord()` reuses the shared cursor and moves it to append EOF without replacing its old cached data. When `UDBRecord_saveWithDatum_()` partially writes the header journal then the payload write fails and rolls back successfully, the cursor remains at EOF but still exposes the prior row's payload cache. The new failure path clears this cache after rollback; an injected fourth-`fwrite` regression checks the journal size, open pair and previous persisted row after reopen.
-- The static source checker pins the rollback -> cache clear -> header restore ordering.
+- Previous source commit `269315055fc010b7d53de69cdf4dfb2d746efd15` fixed the second stale-cache case in `UDBRecord_saveWithDatum_()`: a failed append rollback could leave the shared cursor pointing at EOF with bytes from the previous row.
+- Targeted follow-up found the earlier boundary: `UDBRecords_newRecord()` calls `UDBRecord_setPosToEnd()`, which changed the reusable record cursor's position but left its old payload UArray intact until the append operation completed. A caller examining `UDBRecord_data()` between cursor reposition and save could still observe the previous row's payload at EOF.
+- This slice invalidates the cached UArray immediately when `UDBRecord_setPosToEnd()` successfully changes the cursor to EOF. The existing `test_append_invalidates_reused_record_cache()` now explicitly asserts the cache is empty immediately after `UDBRecords_newRecord()`, before calling `UDB_put_()`. The source checker pins the position-update-before-cache-clear ordering.
+- The previous SHA's exact-SHA SkipDBv2 run #46968251464 succeeded: Configure/build PASS, CTest 60/60 PASS. Exact-SHA AI handoff #46968251178, Process inventory #46968251508 and MiniUPnP UDP/NFQUEUE, select bounds and 802.1x regression workflows all succeeded.
 
 ## Verification boundary
 
-- Current parent SHA `8dfd8f604595c38733d794dd478998d93d7eaeba`: SkipDBv2 and AI handoff docs checks PASS; Process lifecycle inventory PASS. These do not certify the new current change, which must be checked on its own resulting SHA.
-- XY-C1 Firmware Validation #46967535913 on `8dfd8f6...` was still running; Build/TRX/artifact stages had not completed. NVRAM transaction boundary audit #46967536016 was still auditing raw ioctl paths and kernel NVRAM callers. Neither is L3 evidence for the new source SHA.
-- Earlier NVRAM run #46965847376 passed on `0d3cefdc...`; earlier XY #46965847344 on that SHA was still pending at last inspection.
-- AI handoff run #46966346624 on docs SHA `9ff32b6...` had failed because required `## Active task` was missing; the corrected handoff passed on `8dfd8f6...` in run #46967535666.
-- No local test/build result is claimed. Router hardware L4 remains NOT VERIFIED.
+- Current source slice is committed in one atomic main commit (THIS COMMIT); its exact-SHA SkipDBv2 and AI handoff Actions must be checked after push. No local compile/build/test result is claimed.
+- Previous SHA `269315055fc010b7d53de69cdf4dfb2d746efd15`: NVRAM transaction boundary audit #46968251314 was still running at last inspection, with 21 earlier stages successful and raw ioctl/kernel caller audit active.
+- Previous SHA XY-C1 Firmware Validation #46968251633 was still running, with Build XY-C1 active and TRX verification/artifact upload pending. These parent results must not be attributed to this new SHA. No L3 claim. Router hardware L4 remains NOT VERIFIED.
+- The handoff/docs contract passed on parent SHA in #46968251178. The earlier docs run #46966346624 failure for missing `## Active task` was corrected on #8dfd8f6 and passed subsequently.
 
 ## Exact first action for the next GPT
 
-1. Fetch current main, then exact-head push Actions for the current append-cache commit. Confirm SkipDBv2 Configure/build/CTest and AI handoff validation; investigate any failure on that exact SHA.
-2. Recheck XY-C1 #46967535913 and NVRAM #46967536016 on their exact parent SHA; if they finish successfully, record their full result, but do not transfer validation to a different production SHA.
-3. Continue UDB public API review only where a reproducible persistence/cache invariant is violated; preserve one logical atomic main commit per source slice.
+1. Fetch live main and exact-head push Actions for THIS COMMIT. Confirm SkipDBv2 Configure/build/CTest and AI handoff docs; inspect logs if either fails.
+2. Recheck NVRAM #46968251314 and XY-C1 #46968251633 on their own exact SHA. The NVRAM final ioctl/kernel audit and XY-C1 Build/TRX/artifact state were pending; do not treat these parent runs as validation for the new SHA.
+3. Continue UDB record/storage review only when a reproducible persistence, cache or transaction invariant is found; use an atomic main commit with focused regression coverage.
 
 ## Mandatory handoff checkpoint
 
-Every session MUST perform a handoff checkpoint before ending. The checkpoint is mandatory; a document edit is conditional. Preserve the exact first action, commit SHA, test evidence and CI state.
+Every session MUST perform a handoff checkpoint before ending. The checkpoint is mandatory; a document edit is conditional. Preserve exact first action, exact commit SHA, test evidence and Actions state.
 
 # Cross-session execution mandate
 

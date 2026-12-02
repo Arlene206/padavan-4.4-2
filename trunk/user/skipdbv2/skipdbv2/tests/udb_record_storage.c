@@ -1181,8 +1181,17 @@ static int test_append_invalidates_reused_record_cache(void)
         UArray_size(record->data) != sizeof(old_payload))
         goto done;
 
-    /* UDB_put_ reuses records->record at EOF, including its cached UArray. */
+    /*
+     * Explicitly moving the shared cursor to EOF must invalidate the previous
+     * row's payload before a subsequent append has a chance to succeed/fail.
+     */
     UDB_beginTransaction(db);
+    if (UDBRecords_newRecord(db->records) != record ||
+        UDBRecord_pos(record) != (PID_TYPE)db->records->file->maxPos ||
+        record->data == NULL || UArray_size(record->data) != 0) {
+        fprintf(stderr, "new-record cursor retained the previous row payload cache\\n");
+        goto done;
+    }
     new_pid = UDB_put_(db, new_value);
     if (!UDB_isOpen(db) || new_pid == 0 || new_pid == old_pid ||
         UDBRecord_pid(record) != new_pid) {

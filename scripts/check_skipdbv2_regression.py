@@ -1064,6 +1064,8 @@ checks = {
         "append did not reuse the expected record cursor",
         "append left a stale cached record payload",
         "appended row payload was not readable",
+        "UDBRecords_newRecord(db->records) != record",
+        "new-record cursor retained the previous row payload cache",
         "test_public_header_tombstone_clears_cache",
         "public tombstone header save retained cached payload",
         "test_record_after_preserves_caller_payload_cache",
@@ -7933,6 +7935,21 @@ if (release_body.find("UDBIndex_pushHole_(self, pid)") < 0 or
     raise SystemExit("PID reservation must be released only after hole insertion succeeds")
 
 udb_record_core = Path("trunk/user/skipdbv2/skipdbv2/udb/UDBRecord.c").read_text()
+set_to_end_start = udb_record_core.find("void UDBRecord_setPosToEnd(UDBRecord *self)")
+set_to_end_end = udb_record_core.find(chr(10) + "}", set_to_end_start)
+set_to_end_body = (
+    udb_record_core[set_to_end_start:set_to_end_end]
+    if set_to_end_start >= 0 and set_to_end_end > set_to_end_start else ""
+)
+position_update = set_to_end_body.find("self->pos = (PID_TYPE)pos;")
+payload_invalidation = set_to_end_body.find("UArray_setSize_(self->data, 0);")
+if (
+    position_update < 0 or payload_invalidation < position_update or
+    "if (pos >= 0)" not in set_to_end_body
+):
+    raise SystemExit(
+        "moving a reusable UDB record cursor to EOF must invalidate its prior payload cache"
+    )
 for moved_definition in (
     "UDBRecord_saveWithDatum_(",
     "UDBRecord_readHeader(",

@@ -73,8 +73,12 @@ void UDBRecord_setPosToEnd(UDBRecord *self)
     if (NULL == self || NULL == self->file)
         return;
     pos = JFile_setPositionToEnd(self->file);
-    if (pos >= 0)
+    if (pos >= 0) {
         self->pos = (PID_TYPE)pos;
+        /* The cursor no longer refers to the row whose payload was cached. */
+        if (self->data != NULL)
+            UArray_setSize_(self->data, 0);
+    }
 }
 
 void UDBRecord_pid_(UDBRecord *self, PID_TYPE pid)
