@@ -53,19 +53,33 @@ while pos < len(source):
 assert end is not None, "unterminated osl_write_pidfile()"
 writer = source[opening + 1:end]
 lock_open = writer.index("osl_open_pidfile_lock(pidfile)")
-first_pid_open = writer.index("open(pidfile")
-last_pid_open = writer.rindex("open(pidfile")
+pid_open = writer.index("open(pidfile")
+pid_read = writer.index("read(fd, pidbuf + pidbuf_length")
+identity_read = writer.index('process_pidfile_read_identity(\n                pidfile, "lld2d", &identity)')
+publish = writer.index('process_pidfile_write(pidfile, "lld2d")')
 lock_close = writer.index("close(pidfile_lock_fd)")
-assert lock_open < first_pid_open < last_pid_open < lock_close
+assert lock_open < pid_open < pid_read < identity_read < publish < lock_close
+assert writer.count("open(pidfile") == 1
+assert "process_inventory_scan(\"lld2d\", &snapshot)" in writer
+assert "ftruncate(fd, 0)" not in writer
 assert "O_NOFOLLOW" in source and "O_NONBLOCK" in source
 assert "st_uid != expected_uid" in policy
 assert "st_nlink != 1" in policy
 assert "lldt_pidfile_validate_regular_file(&lock_stat, geteuid())" in source
-assert source.count("lldt_pidfile_validate_regular_file(&st, geteuid())") == 2
-read_stat = writer.index("lldt_pidfile_validate_regular_file(&st, geteuid())")
-write_stat = writer.rindex("lldt_pidfile_validate_regular_file(&st, geteuid())")
-truncate_pid = writer.index("ftruncate(fd, 0)")
-assert first_pid_open < read_stat < write_stat < truncate_pid
+assert "lldt_pidfile_validate_regular_file(&st, geteuid())" in writer
+assert "S_ISREG(st->st_mode)" in policy
+
+shared_pidfile = (ROOT / "trunk/user/shared/src/process_pidfile.c").read_text(encoding="utf-8")
+shared_start = shared_pidfile.index("\nprocess_pidfile_write(")
+shared_end = shared_pidfile.index("\nint\nprocess_pidfile_signal", shared_start)
+shared_writer = shared_pidfile[shared_start:shared_end]
+temp_create = shared_writer.index("mkstemp(temp_path)")
+temp_mode = shared_writer.index("fchmod(fd, 0644)", temp_create)
+temp_write = shared_writer.index("process_pidfile_write_all(fd, record, (size_t)length)", temp_mode)
+temp_close = shared_writer.index("if (close(fd) < 0)", temp_write)
+temp_publish = shared_writer.index("rename(temp_path, path)", temp_close)
+assert temp_create < temp_mode < temp_write < temp_close < temp_publish
+assert "unlink(temp_path)" in shared_writer
 assert "lldt_pidfile_validate_regular_file" in policy
 assert "st_uid != expected_uid" in policy
 assert "st_nlink != 1" in policy
