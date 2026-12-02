@@ -103,4 +103,23 @@ detect_internet_select_should_retry(int select_status, int select_error,
 	return select_status < 0 && select_error == EINTR && !pause_received;
 }
 
+/*
+ * Router/AP mode is part of the probe snapshot. Do not accept an unreadable
+ * selector as the conservative AP fallback used by legacy boolean callers:
+ * this monitor must defer its probe and retry the complete snapshot instead.
+ */
+static inline int
+detect_internet_ap_mode_status(int read_status, int ap_mode_value,
+			       int *ap_mode)
+{
+	if (!ap_mode)
+		return EINVAL;
+	if (read_status != 0)
+		return read_status > 0 ? read_status : EIO;
+	if (ap_mode_value != 0 && ap_mode_value != 1)
+		return EINVAL;
+	*ap_mode = ap_mode_value;
+	return 0;
+}
+
 #endif /* DETECT_INTERNET_HOST_POLICY_H */

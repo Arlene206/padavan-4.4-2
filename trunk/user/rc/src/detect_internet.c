@@ -234,7 +234,8 @@ di_load_settings(void)
 {
 	struct sockaddr_in host_snapshot[DI_MAX_HOSTS];
 	int host_ok_snapshot[DI_MAX_HOSTS];
-	int i, i_items, port, poll_mode, status, previous_error;
+	int i, i_items, port, poll_mode, ap_mode_value, ap_mode;
+	int status, previous_error;
 	char nvram_addr[16], nvram_port[16], address[16];
 	in_addr_t address_value;
 
@@ -276,6 +277,13 @@ di_load_settings(void)
 	if (status != 0)
 		goto read_failed;
 
+	/* AP/router mode is part of this same all-or-nothing probe snapshot. */
+	ap_mode_value = 0;
+	status = get_ap_mode_status(&ap_mode_value);
+	status = detect_internet_ap_mode_status(status, ap_mode_value, &ap_mode);
+	if (status != 0)
+		goto read_failed;
+
 	/*
 	 * Commit the complete candidate only after every NVRAM read succeeds.
 	 * Failed refreshes keep the previous snapshot but suppress probes until
@@ -287,7 +295,7 @@ di_load_settings(void)
 	di_host_total = i_items;
 	di_host_next = (i_items > 1) ? rand_seed_by_time() % i_items : 0;
 	di_poll_mode = poll_mode;
-	di_is_ap_mode = get_ap_mode();
+	di_is_ap_mode = ap_mode;
 	di_settings_error = 0;
 	if (previous_error != 0)
 		logmessage("detect_internet",

@@ -228,6 +228,25 @@ test_select_retries_only_non_pause_interruptions(void)
 }
 
 static void
+test_ap_mode_backend_failure_defers_snapshot_commit(void)
+{
+	int ap_mode = 7;
+
+	assert(detect_internet_ap_mode_status(0, 0, &ap_mode) == 0);
+	assert(ap_mode == 0);
+	assert(detect_internet_ap_mode_status(0, 1, &ap_mode) == 0);
+	assert(ap_mode == 1);
+
+	assert(detect_internet_ap_mode_status(EACCES, 0, &ap_mode) == EACCES);
+	assert(ap_mode == 1);
+	assert(detect_internet_ap_mode_status(-1, 0, &ap_mode) == EIO);
+	assert(ap_mode == 1);
+	assert(detect_internet_ap_mode_status(0, 2, &ap_mode) == EINVAL);
+	assert(ap_mode == 1);
+	assert(detect_internet_ap_mode_status(0, 0, NULL) == EINVAL);
+}
+ 
+static void
 test_invalid_policy_arguments_fail_closed(void)
 {
 	struct fake_nvram fake;
@@ -260,6 +279,7 @@ main(void)
 	test_poll_mode_uses_legacy_range_fallback();
 	test_select_fdset_bounds_before_fd_set();
 	test_select_retries_only_non_pause_interruptions();
+	test_ap_mode_backend_failure_defers_snapshot_commit();
 	test_invalid_policy_arguments_fail_closed();
 	puts("detect_internet checked endpoint settings policy: PASS");
 	return 0;

@@ -153,6 +153,20 @@ jobs:
           assert "struct sockaddr_in host_snapshot[DI_MAX_HOSTS];" in load_settings
           assert "detect_internet_read_endpoint(" in load_settings
           assert 'detect_internet_read_int_setting(detect_internet_nvram_get_checked,NULL,"di_poll_mode",0,1,0,&poll_mode)' in load_settings_compact
+          assert "detect_internet_ap_mode_status" in host_policy
+          assert "test_ap_mode_backend_failure_defers_snapshot_commit" in host_test
+          ap_mode_read = load_settings_compact.index("status=get_ap_mode_status(&ap_mode_value);")
+          ap_mode_policy = load_settings_compact.index(
+              "status=detect_internet_ap_mode_status(status,ap_mode_value,&ap_mode);",
+              ap_mode_read
+          )
+          ap_mode_failure = load_settings_compact.index(
+              "if(status!=0)gotoread_failed;", ap_mode_policy
+          )
+          snapshot_commit = load_settings_compact.index("memcpy(di_host_sa,host_snapshot,sizeof(di_host_sa));")
+          assert ap_mode_read < ap_mode_policy < ap_mode_failure < snapshot_commit
+          assert "di_is_ap_mode=ap_mode;" in load_settings_compact
+          assert "get_ap_mode()" not in load_settings
           assert "nvram_safe_get(" not in load_settings
           assert "nvram_safe_get_int(" not in load_settings
           assert "memcpy(di_host_sa,host_snapshot,sizeof(di_host_sa));" in load_settings_compact
