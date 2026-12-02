@@ -120,9 +120,10 @@ for token in (
 
 
 mtd_erase_start = mtd_writer.index("mtd_erase(const char *mtd)")
-mtd_erase_end = mtd_writer.index("static int\\nmtd_write(", mtd_erase_start)
+mtd_write_start = mtd_writer.index("mtd_write(int imagefd", mtd_erase_start)
+mtd_erase_end = mtd_writer.rfind("static int", mtd_erase_start, mtd_write_start)
 mtd_erase = mtd_writer[mtd_erase_start:mtd_erase_end]
-main_erase_start = mtd_writer.index("\\twhile (erase[i] != NULL)")
+main_erase_start = mtd_writer.index("while (erase[i] != NULL)")
 main_erase_end = mtd_writer.index("switch (cmd)", main_erase_start)
 main_erase = mtd_writer[main_erase_start:main_erase_end]
 assert '#include "mtd_erase_blocks.h"' in mtd_writer
