@@ -1,3 +1,12 @@
+## 2026-12-02 — Invalidate UDB payload cache when rebinding the record to another JFile
+
+- Continued the record identity audit: `UDBRecord_setJFile_()` changes the backing persistence object but previously retained a cached UArray from the old file. This is observable without any disk operation through the public `UDBRecord_data()` accessor.
+- The setter now clears cached payload bytes only when the backing `JFile *` changes, leaving same-file rebinding untouched. Added `test_file_rebind_invalidates_payload_cache()`, which creates a cached record buffer, switches the record to a different JFile, and asserts the previous payload is gone. Static checker pins the invalidation before replacing the file pointer.
+- Parent `b9d0f1ddc97a53fd59f4dd0ea2cfd10b2fc612f8`: SkipDBv2 #46969395413 SUCCESS / CTest 60/60; AI handoff #46969395518 and Process inventory #46969395383 SUCCESS; MiniUPnP UDP/NFQUEUE, select bounds and 802.1x SUCCESS.
+- Parent NVRAM #46969395419 (raw ioctl/kernel audit) and XY-C1 #46969395357 (Build XY-C1; TRX/artifact pending) remained IN_PROGRESS. Current source slice has no local compiler/test result and awaits exact-SHA Actions.
+
+---
+
 ## 2026-12-02 — Invalidate cached payload whenever the UDB record cursor changes rows
 
 - The prior EOF-only invalidation exposed a general shared-cursor invariant: `UDBRecords_nextRecord()` reuses the same `UDBRecord` object and changes its position with `UDBRecord_setPos_()`. The old payload UArray therefore remained available after the header had moved to another normal row. Callers reading `UDBRecord_data()` before the next explicit payload read could receive the previous row's bytes.

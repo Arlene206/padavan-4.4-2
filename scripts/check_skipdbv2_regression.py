@@ -1069,6 +1069,8 @@ checks = {
         "test_cursor_reposition_invalidates_payload_cache",
         "cursor reposition retained the previous row payload cache",
         "next record payload was not readable after cache invalidation",
+        "test_file_rebind_invalidates_payload_cache",
+        "file rebind retained the previous record payload cache",
         "test_public_header_tombstone_clears_cache",
         "public tombstone header save retained cached payload",
         "test_record_after_preserves_caller_payload_cache",
@@ -7938,6 +7940,22 @@ if (release_body.find("UDBIndex_pushHole_(self, pid)") < 0 or
     raise SystemExit("PID reservation must be released only after hole insertion succeeds")
 
 udb_record_core = Path("trunk/user/skipdbv2/skipdbv2/udb/UDBRecord.c").read_text()
+set_file_start = udb_record_core.find("void UDBRecord_setJFile_(UDBRecord *self, JFile *file)")
+set_file_end = udb_record_core.find(chr(10) + "}", set_file_start)
+set_file_body = (
+    udb_record_core[set_file_start:set_file_end]
+    if set_file_start >= 0 and set_file_end > set_file_start else ""
+)
+file_change = set_file_body.find("self->file != file")
+file_cache_clear = set_file_body.find("UArray_setSize_(self->data, 0);")
+file_store = set_file_body.find("self->file = file;")
+if (
+    min(file_change, file_cache_clear, file_store) < 0 or
+    not (file_change < file_cache_clear < file_store)
+):
+    raise SystemExit(
+        "rebinding a UDB record to a different JFile must invalidate its old payload cache"
+    )
 set_to_end_start = udb_record_core.find("void UDBRecord_setPosToEnd(UDBRecord *self)")
 set_to_end_end = udb_record_core.find(chr(10) + "}", set_to_end_start)
 set_to_end_body = (

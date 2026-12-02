@@ -1295,6 +1295,45 @@ done:
     return passed;
 }
 
+
+static int test_file_rebind_invalidates_payload_cache(void)
+{
+    JFile *original_file = JFile_new();
+    JFile *replacement_file = JFile_new();
+    UDBRecord *record = UDBRecord_new();
+    UArray *cache;
+    unsigned char payload[] = {0x42, 0x53, 0x64, 0x75};
+    int passed = 0;
+
+    if (original_file == NULL || replacement_file == NULL || record == NULL)
+        goto done;
+    UDBRecord_setJFile_(record, original_file);
+    cache = UDBRecord_data(record);
+    if (cache == NULL)
+        goto done;
+    UArray_setSize_(cache, sizeof(payload));
+    if (UArray_size(cache) != sizeof(payload) ||
+        UArray_bytes(cache) == NULL)
+        goto done;
+    memcpy(UArray_bytes(cache), payload, sizeof(payload));
+
+    /* The cache belongs to original_file and cannot follow a new JFile. */
+    UDBRecord_setJFile_(record, replacement_file);
+    if (record->file != replacement_file ||
+        record->data == NULL || UArray_size(record->data) != 0) {
+        fprintf(stderr, "file rebind retained the previous record payload cache\\n");
+        goto done;
+    }
+
+    passed = 1;
+
+done:
+    UDBRecord_free(record);
+    JFile_free(original_file);
+    JFile_free(replacement_file);
+    return passed;
+}
+
 static int test_public_header_tombstone_clears_cache(void)
 {
     UDB *db = UDB_new();
@@ -2542,6 +2581,10 @@ int main(void)
     }
     if (!test_cursor_reposition_invalidates_payload_cache()) {
         fprintf(stderr, "cursor reposition payload-cache regression failed\\n");
+        return EXIT_FAILURE;
+    }
+    if (!test_file_rebind_invalidates_payload_cache()) {
+        fprintf(stderr, "file rebind payload-cache regression failed\\n");
         return EXIT_FAILURE;
     }
 

@@ -51,8 +51,11 @@ UArray *UDBRecord_data(UDBRecord *self)
 
 void UDBRecord_setJFile_(UDBRecord *self, JFile *file)
 {
-    if (self)
+    if (self) {
+        if (self->file != file && self->data != NULL)
+            UArray_setSize_(self->data, 0);
         self->file = file;
+    }
 }
 
 void UDBRecord_setPos_(UDBRecord *self, PID_TYPE pos)
