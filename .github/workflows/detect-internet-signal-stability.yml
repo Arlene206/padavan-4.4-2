@@ -277,9 +277,9 @@ jobs:
           assert "cannot enqueue %s after Internet loss" in notification_error
           wan_notify = body(wan, "notify_on_internet_state_changed(")
           assert "notify_rc(" not in wan_notify
-          assert 'queue_internet_lost_action(RCN_RESTART_REBOOT, "router auto-reboot")' in wan_notify
-          assert 'queue_internet_lost_action("auto_wan_reconnect_pause"' in wan_notify
-          assert 'queue_internet_lost_action("auto_wan_reconnect"' in wan_notify
+          assert 'queue_internet_lost_action(RCN_RESTART_REBOOT, "router auto-reboot")' in loss_policy
+          assert 'queue_internet_lost_action("auto_wan_reconnect_pause"' in loss_policy
+          assert 'queue_internet_lost_action("auto_wan_reconnect"' in loss_policy
           assert 'hook_status = doSystem("%s %d %ld", script_inet, has_internet, elapsed);' in wan_notify
           assert "if (hook_status != 0)" in wan_notify
           assert "internet state hook failed" in wan_notify
