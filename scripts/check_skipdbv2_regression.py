@@ -8314,4 +8314,35 @@ if (
 ):
     raise SystemExit("UDB index ftell regression is not built with its fault-injection wrapper")
 
+udb_recovery_source = Path(
+    "trunk/user/skipdbv2/skipdbv2/udb/UDBRecovery.c"
+).read_text()
+if udb_recovery_source.count("NULL == self->index->file ||") < 2 or \
+   udb_recovery_source.count("NULL == self->index->file->file") < 2:
+    raise SystemExit("UDB recovery must check for a closed PID-index stream before reading FILE error flags")
+
+udb_index_freelist = Path(
+    "trunk/user/skipdbv2/skipdbv2/udb/UDBIndexFreeList.c"
+).read_text()
+if (
+    "NULL == self->file->file ||" not in udb_index_freelist or
+    "pos != 0 || ferror(self->file->file)" not in udb_index_freelist
+):
+    raise SystemExit("UDB PID free-list helpers must tolerate JFile closing the index stream")
+
+udb_index_map = Path(
+    "trunk/user/skipdbv2/skipdbv2/udb/UDBIndexMap.c"
+).read_text()
+if "NULL == self->file->file || ferror(self->file->file)" not in udb_index_map:
+    raise SystemExit("UDB PID mapping updates must not inspect FILE flags after JFile closed the index stream")
+
+for needle in (
+    "UDBIndex_findHoles(db->index) != 0",
+    "UDBIndex_setPos_forPid_(db->index, mapped_pos, pid)",
+    "PID free-list scan did not fail safely",
+    "PID mapping update dereferenced or accepted a closed index stream",
+):
+    if needle not in udb_index_failure_test:
+        raise SystemExit("UDB index read failure call-site regression missing: " + needle)
+
 print("XY-C1 SkipDBv2 and GPIO hotplug integration contracts passed.")

@@ -154,6 +154,53 @@ int main(void)
         }
     }
 
+    /*
+     * Free-list scans and mapping updates also inspect FILE flags after a PID
+     * lookup. They must return failure, not dereference a stream that JFile
+     * closed after its post-read ftell failed.
+     */
+    target_ftell_stream = db->index->file->file;
+    fail_target_ftell_once = 1;
+    errno = 0;
+    if (UDBIndex_findHoles(db->index) != 0 || fail_target_ftell_once ||
+        db->index->file->file != NULL) {
+        fprintf(stderr, "PID free-list scan did not fail safely after index ftell error\n");
+        goto done;
+    }
+    target_ftell_stream = NULL;
+    UDB_close(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db) || !value_is(db, pid, payload)) {
+        fprintf(stderr, "database did not recover after free-list scan failure\n");
+        goto done;
+    }
+
+    {
+        PID_TYPE mapped_pos = UDBIndex_posForPid_(db->index, pid);
+        int set_result;
+        if (mapped_pos == 0) {
+            fprintf(stderr, "PID mapping was unavailable before update fault injection\n");
+            goto done;
+        }
+        UDB_beginTransaction(db);
+        target_ftell_stream = db->index->file->file;
+        fail_target_ftell_once = 1;
+        errno = 0;
+        set_result = UDBIndex_setPos_forPid_(db->index, mapped_pos, pid);
+        target_ftell_stream = NULL;
+        if (set_result != 0 || fail_target_ftell_once ||
+            db->index->file->file != NULL) {
+            fprintf(stderr, "PID mapping update dereferenced or accepted a closed index stream\n");
+            goto done;
+        }
+    }
+    UDB_close(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db) || !value_is(db, pid, payload)) {
+        fprintf(stderr, "database did not recover after PID mapping update failure\n");
+        goto done;
+    }
+
     UDB_close(db);
     UDB_open(db);
     if (!UDB_isOpen(db) || !value_is(db, pid, payload)) {

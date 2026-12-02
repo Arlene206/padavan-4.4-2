@@ -145,7 +145,7 @@ int UDBIndex_setPos_forPid_(UDBIndex *self, PID_TYPE pos, PID_TYPE pid)
 		if (pending_result == 0) {
 			old_pos = UDBIndex_posForPid_(self, pid);
 			/* A hard read error remains fatal; reserved-PID EOF is handled below. */
-			if (ferror(self->file->file))
+			if (NULL == self->file->file || ferror(self->file->file))
 				return 0;
 		}
 	}

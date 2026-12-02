@@ -133,7 +133,8 @@ int UDBIndex_findHoles(UDBIndex *self)
 	while (pid > 1) {
 		--pid;
 		if (!UDBIndex_posForPid_(self, pid)) {
-			if (ferror(self->file->file) || feof(self->file->file))
+			if (NULL == self->file || NULL == self->file->file ||
+				ferror(self->file->file) || feof(self->file->file))
 				return 0;
 			if (!UDBIndex_pushAndVerify_(self->holes, (void *)pid))
 				return 0;
@@ -217,8 +218,15 @@ PID_TYPE UDBIndex_allocPid(UDBIndex *self)
 
 int UDBIndex_isReservedPid_(UDBIndex *self, PID_TYPE pid)
 {
-	if (!UDBIndex_hasFile_(self) || !UDBIndex_hasReservation_(self, pid) ||
-		UDBIndex_posForPid_(self, pid) != 0 || ferror(self->file->file))
+	PID_TYPE pos;
+
+	if (!UDBIndex_hasFile_(self) ||
+		!UDBIndex_hasReservation_(self, pid))
+		return 0;
+	pos = UDBIndex_posForPid_(self, pid);
+	/* JFile closes its own streams when the post-read position query fails. */
+	if (NULL == self->file || NULL == self->file->file ||
+		pos != 0 || ferror(self->file->file))
 		return 0;
 	/*
 	 * A fresh PID may be represented only in the journal until commit. Do not

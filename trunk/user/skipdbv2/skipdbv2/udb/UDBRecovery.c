@@ -103,7 +103,9 @@ static int UDB_validateIndexRecordBindings_(UDB *self)
 			if (row_pid < (PID_TYPE)pid_count) {
 				PID_TYPE mapped_pos = UDBIndex_posForPid_(self->index, row_pid);
 
-				if (ferror(self->index->file->file) ||
+				if (NULL == self->index->file ||
+					NULL == self->index->file->file ||
+					ferror(self->index->file->file) ||
 					feof(self->index->file->file))
 					goto invalid;
 				if (mapped_pos == 0) {
@@ -145,8 +147,10 @@ static int UDB_validateIndexRecordBindings_(UDB *self)
 	for (pid = 1; pid < (PID_TYPE)pid_count; ++pid) {
 		PID_TYPE mapped_pos = UDBIndex_posForPid_(self->index, pid);
 
-		if (ferror(self->index->file->file) ||
-			feof(self->index->file->file))
+		if (NULL == self->index->file ||
+					NULL == self->index->file->file ||
+					ferror(self->index->file->file) ||
+					feof(self->index->file->file))
 			goto invalid;
 		if (mapped_pos != 0) {
 			if (indexed_mappings == (size_t)-1)
