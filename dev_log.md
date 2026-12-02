@@ -1,3 +1,11 @@
+## 2026-12-02 — Normalize wrapped PHY-quiesce source contracts
+
+- Exact main `b76746b7d687e23894e24c16b4c172d9c9e29cb6`: handoff #46935317273 and workflow-size #46935317321 PASS. Process lifecycle #46935317393 completed the preceding host regressions, then failed one inline assertion because the PHY-quiesce `rc_bridge_init_record()` call is split over multiple C lines. WAN route #46935317277 passed standalone checker and host regression steps, then failed the same literal-in-raw-body assertion.
+- Corrected both workflow assertions to search their already whitespace-compacted function bodies. No production C changed; exact-head rerun pending.
+- Exact production source SHA `4b109ad4e0f9735a41235686ad194a3846218088`: XY-C1 #46934381965 passed host regressions, Build XY-C1, TRX verification and artifact upload. L3 verified on that SHA; physical hardware L4 unverified.
+
+---
+
 ## 2026-12-02 — Finish switch WAN-readiness consumer checker migration
 
 - On main SHA `2e09f659ba1bdc86788d73c5f6293160a09cb59a`, Wireless radio #46934863318, WAN DHCP callback #46934863278, HTTPD security #46934863299, AI handoff #46934863294 and workflow-size #46934863296 passed. Process lifecycle #46934863303 failed only when its inline source checker still expected `init_bridge(is_ap_mode, &switch_vlan_status)`; prior host policy/regression steps completed successfully.

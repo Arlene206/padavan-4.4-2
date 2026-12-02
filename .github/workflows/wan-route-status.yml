@@ -780,7 +780,7 @@ jobs:
           wan_publish = bridge_start_compact.index("*switch_wan_status = rc_bridge_init_wan_readiness_status(", power_reconcile)
           assert bridge_start_compact.index("switch_config_link()") < power_reconcile
           assert vlan_config < vlan_capture < vlan_record < power_reconcile < wan_publish
-          assert 'rc_bridge_init_record(&bridge_status, "quiesce WAN PHY after switch topology failure", switch_power_status);' in bridge_start
+          assert 'rc_bridge_init_record(&bridge_status, "quiesce WAN PHY after switch topology failure", switch_power_status);' in bridge_start_compact
           assert "rc_bridge_init_wan_readiness_status" in bridge_init_policy
           assert "test_wan_readiness_requires_confirmed_switch_isolation_and_phy" in bridge_init_test
           assert "if (switch_setup_status != 0)" in bridge_init_policy
