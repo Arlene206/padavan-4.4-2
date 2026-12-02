@@ -12,9 +12,12 @@
 static FILE *jfile_failure_stream;
 static unsigned int jfile_fail_fwrite_call;
 static int jfile_fail_fflush_once;
+static FILE *jfile_ftell_failure_stream;
+static int jfile_fail_ftell_once;
 
 size_t __real_fwrite(const void *ptr, size_t size, size_t count, FILE *stream);
 int __real_fflush(FILE *stream);
+long __real_ftell(FILE *stream);
 
 size_t __wrap_fwrite(const void *ptr, size_t size, size_t count, FILE *stream)
 {
@@ -34,6 +37,16 @@ int __wrap_fflush(FILE *stream)
 		return EOF;
 	}
 	return __real_fflush(stream);
+}
+
+long __wrap_ftell(FILE *stream)
+{
+	if (stream == jfile_ftell_failure_stream && jfile_fail_ftell_once) {
+		jfile_fail_ftell_once = 0;
+		errno = EIO;
+		return -1;
+	}
+	return __real_ftell(stream);
 }
 #endif
 
@@ -289,6 +302,52 @@ done:
 }
 #endif
 
+#ifdef JFILE_TEST_LINK_WRAP
+static int test_needs_sync_reports_ftell_failure(void)
+{
+	JFile *file = JFile_new();
+	const char pending[] = "pending-journal-record";
+	char path[128];
+	int path_len, passed = 0;
+
+	if (NULL == file)
+		return 0;
+	path_len = snprintf(path, sizeof(path), "jfile_needs_sync_test_%ld",
+		(long)getpid());
+	if (path_len < 0 || (size_t)path_len >= sizeof(path))
+		goto done;
+	JFile_setPath_(file, path);
+	JFile_remove(file);
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_fwrite(file, (void *)pending, sizeof(pending), 1) != 1 ||
+		JFile_logSize(file) == 0)
+		goto done;
+
+	jfile_ftell_failure_stream = file->log;
+	jfile_fail_ftell_once = 1;
+	if (!JFile_needsSync(file)) {
+		fprintf(stderr, "JFile_needsSync reported clean state after ftell failure\n");
+		goto done;
+	}
+	jfile_ftell_failure_stream = NULL;
+	jfile_fail_ftell_once = 0;
+
+	JFile_commitToFile(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_logSize(file) != 0)
+		goto done;
+	passed = 1;
+
+done:
+	jfile_ftell_failure_stream = NULL;
+	jfile_fail_ftell_once = 0;
+	JFile_remove(file);
+	JFile_free(file);
+	return passed;
+}
+#endif
+
 int main(void)
 {
 	JFile *file = NULL;
@@ -315,6 +374,10 @@ int main(void)
 #ifdef JFILE_TEST_LINK_WRAP
 	if (!test_failed_journal_rollback_flush_closes_stream()) {
 		fprintf(stderr, "failed journal rollback flush did not fail closed\n");
+		goto done;
+	}
+	if (!test_needs_sync_reports_ftell_failure()) {
+		fprintf(stderr, "JFile dirty-state query ignored ftell failure\n");
 		goto done;
 	}
 #endif

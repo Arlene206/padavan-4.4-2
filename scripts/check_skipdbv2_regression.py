@@ -560,6 +560,8 @@ checks = {
         "NULL == self->file && NULL == self->log",
     ],
     "trunk/user/skipdbv2/skipdbv2/jfile/JFileJournal.c": [
+        "int JFile_needsSync(JFile *self)",
+        "return pos < 0 || pos != 0;",
         "static int JFile_applyLogToFile_(JFile *self, int clear_log)",
         "JFileJournalScan scan;",
         "JFileJournal_scan_(self, &scan)",
@@ -596,6 +598,9 @@ checks = {
     "trunk/user/skipdbv2/skipdbv2/tests/jfile_journal.c": [
         "test_truncate_commits_pending_journal_once",
         "test_failed_journal_rollback_flush_closes_stream",
+        "test_needs_sync_reports_ftell_failure",
+        "jfile_fail_ftell_once = 1",
+        "JFile_needsSync reported clean state after ftell failure",
         "jfile_fail_fwrite_call = 3",
         "jfile_fail_fflush_once = 1",
         "failed rollback flush left a writable journal stream open",
@@ -1049,7 +1054,7 @@ checks = {
         "${PROJECT_SOURCE_DIR}/tests/skipdb_record_storage.c",
         "jfile_journal_test",
         "JFILE_TEST_LINK_WRAP=1",
-        "-Wl,--wrap=fwrite -Wl,--wrap=fflush",
+        "-Wl,--wrap=fwrite -Wl,--wrap=fflush -Wl,--wrap=ftell",
         "add_test(NAME jfile_journal_test COMMAND jfile_journal_test)",
         "ADD_EXECUTABLE(uarray_name_lookup_test",
         "${PROJECT_SOURCE_DIR}/tests/uarray_name_lookup.c",

@@ -147,7 +147,16 @@ void JFile_commitToLog(JFile *self)
 
 int JFile_needsSync(JFile *self)
 {
-	return JFile_logSize(self) != 0;
+	long pos;
+
+	if (NULL == self || NULL == self->log)
+		return 0;
+	/*
+	 * A failed position query is not evidence that the journal is empty.
+	 * Report dirty so callers cannot treat an unreadable journal as clean.
+	 */
+	pos = ftell(self->log);
+	return pos < 0 || pos != 0;
 }
 
 size_t JFile_logSize(JFile *self)
