@@ -1,3 +1,11 @@
+## 2026-12-02 — Record exact XY-C1 result and production-SHA boundary
+
+- XY-C1 run #46942055847 completed SUCCESS on exact production SHA `840c1ca448be2d52d9640c4c5084cce0fd550c64`. Build XY-C1, TRX verification and artifact upload all passed; L3 is verified on that source SHA.
+- Later production commit `1446e14e2a0034432d46bf9115efc8935ca8c4c3` changed `JFileJournal.c`, so the inherited firmware result cannot validate current main. Current production SHA still needs its own Build/TRX/artifact result.
+- Parent for this documentation update: `252b2a42ae5034e1ed682e503731feca65b59c80`. Exact-head checks for the more recent test/checker descendants were not visible at the last poll.
+
+---
+
 ## 2026-12-02 — Remove stray indentation from JFile source checker
 
 - Follow-up review of the C89 declaration-order commit found a stray indented `raise SystemExit` line after a new source-order assertion in `check_skipdbv2_regression.py`. It would make the Python checker fail to parse.

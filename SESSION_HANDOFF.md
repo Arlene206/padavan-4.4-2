@@ -1,33 +1,39 @@
-# Current handoff — 2026-12-02 (JFile regression checker syntax correction)
+# Current handoff — 2026-12-02 (JFile stream-pair validation and CI state)
 
 ## Repository state
 
-- Parent main SHA for this checker correction: `3a512020e3e7d5d9a11e5d4b235aa1ca1944edf1`.
+- Parent main SHA for this handoff update: `252b2a42ae5034e1ed682e503731feca65b59c80`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; read-only).
-- Main-only. No local checkout/toolchain; no local test is claimed.
+- Main-only. No local checkout/toolchain is available; no local build or test is claimed.
 
-## JFile persistence stream work
+## JFile changes
 
-- `840c1ca448be2d52d9640c4c5084cce0fd550c64`: fail-closed handling in both public commit APIs when exactly one journal/data stream remains open. Its exact-head SkipDBv2, NVRAM, inventory, handoff, bounds, signal, NFQUEUE and UDP checks passed.
-- `1446e14e2a0034432d46bf9115efc8935ca8c4c3`: symmetric stream-pair detection in dirty-state, journal-size and replay-if-needed APIs.
-- `4ba8ba9bdf2b5947642625f8b59f571d22b3037b`: regression added missing-data state coverage for both commit APIs.
-- `3a512020e3e7d5d9a11e5d4b235aa1ca1944edf1`: moved the inverse-stream test helper before its first caller to preserve C89 declaration rules and added a source-contract ordering assertion.
-- Post-commit inspection found an accidental stray indented line in the Python checker after the new order assertion. This follow-up removes it. No compile or Actions result is claimed for the affected test commits until the exact-head regression passes.
+- `840c1ca448be2d52d9640c4c5084cce0fd550c64`: commit APIs fail closed with `EIO` when a journaled JFile has only one stream open.
+- `1446e14e2a0034432d46bf9115efc8935ca8c4c3`: symmetric stream-pair validation now also protects `JFile_needsSync()`, `JFile_logSize()` and `JFile_writeLogToFileIfNeeded()`. This is the newest production-source change in main.
+- `4ba8ba9bdf2b5947642625f8b59f571d22b3037b`: test both public commit entry points with the data stream missing while the journal remains open.
+- `3a512020e3e7d5d9a11e5d4b235aa1ca1944edf1`: move the inverse test helper before first use and pin this C89 declaration order in the static checker.
+- `252b2a42ae5034e1ed682e503731feca65b59c80`: remove the stray duplicate indented statement in the Python source checker. The final checker block is syntactically well-formed by source inspection, but exact-head CI remains needed.
+
+## Exact CI evidence
+
+- Production SHA `840c1ca...` exact SkipDBv2 #46942055794 PASS: Configure, all targets and CTest. NVRAM #46942055865, inventory #46942055674, handoff #46942055874, bounds #46942055942, signal/FD_SET #46942055801, NFQUEUE #46942055779 and UDP receive #46942055672 PASS.
+- XY-C1 #46942055847 completed SUCCESS on that same production SHA: `Build XY-C1`, `Verify TRX output` and artifact upload all completed SUCCESS. L3 is VERIFIED for source SHA `840c1ca...` only.
+- Important limit: `1446e14...` subsequently changed production `JFileJournal.c` and is now part of main. Therefore the XY-C1 pass on `840c...` does NOT validate the latest production source `1446e14...`. L3 for current production HEAD remains pending exact-source Build + TRX + artifact.
+- No exact-head workflow runs were visible for `1446e14...`, `4ba8ba9...`, `3a5120...` or `252b2a...` at the last poll. Do not turn the inherited 840c CI into a claim about these descendants.
+- Physical-router L4 remains NOT VERIFIED.
 
 ## Next task
 
-1. Inspect exact-head SkipDBv2 Python source contract, Configure, all targets and CTest after this fix; use job logs for any failure.
-2. Poll XY-C1 #46942055847 for exact production SHA `840c1ca...`: Build, TRX verification and artifact must all pass on that SHA before L3 promotion.
-3. Continue the next concrete persistence invariant after the stream-pair checks pass, preserving direct-reopen, parent-stream reconciliation, durable markers and O(1) PID lookup.
+1. Establish exact-head SkipDBv2 CI for `252b2a...`; verify Python source checker, Configure, all targets and CTest. The test helper's declaration order is corrected; inspect logs if any step fails.
+2. Obtain exact production-source XY-C1 validation for `1446e14...` (or a later production descendant): Build, TRX verification and artifact must all pass together.
+3. Continue with the next reproducible UDB/JFile durability invariant. Preserve direct-reopen semantics, parent-stream reconciliation, durable commit markers and O(1) PID lookup.
 
 ## Commit protocol
 
-- Re-fetch main before tree creation and ref update; create the complete changed tree and one commit; update only main with `force:false` and exact `expected_sha`.
-- If main moves, rebuild from its new head. Never force-push, create branches/PRs, or alter the frozen backup.
-- PENDING is not PASS. Firmware L3 remains only the previously verified production SHA `4b109ad4e0f9735a41235686ad194a3846218088`; physical L4 is NOT VERIFIED.
-
----
-
+- Re-fetch main before tree creation and ref update. Build one complete tree and one commit, update only main with `force:false` and exact `expected_sha`.
+- If main moves, rebuild from the new parent. Never force-push, create branches/PRs, or alter the frozen backup.
+- PENDING is not PASS.
+ 
 # Previous engineering checkpoints and closed-slice history (historical; superseded by the active checkpoint above)
 
 
