@@ -7359,7 +7359,8 @@ public_after_body = (
 )
 if "UDBRecord_headerAtBoundary_(self->file, record->pos" not in public_after_body:
     raise SystemExit("public relative record lookup must validate arbitrary input positions")
-if "UDBRecords_recordAfterKnownPosition_(self, record)" not in public_after_body:
+if ("UDBRecords_recordAfterKnownPosition_(self, record)" not in public_after_body and
+    "UDBRecords_recordAfterKnownPosition_(self, &persisted_record)" not in public_after_body):
     raise SystemExit("public relative record lookup must delegate only after validation")
 if "UDBRecords_recordAfterKnownPosition_(self->records, firstEmptyRecord)" not in records_compact_semantic:
     raise SystemExit("compaction must use the trusted free-list cursor to avoid repeated full-chain scans")
