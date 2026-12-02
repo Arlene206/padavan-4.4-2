@@ -1,3 +1,14 @@
+## 2026-12-03 05:56 CST — Retry PID 1 notification queue directory read errors
+
+- Reviewed `handle_notifications()`: the first bounded `readdir()` loop treated an I/O error exactly like EOF because it did not clear/check `errno`. The later bounded-batch scan did log read failures, but did not preserve a retry request. Since SIGUSR1 notifications can coalesce, remaining queue items could stay on disk with no further wakeup.
+- Commit `6fdce85e337f83b8769e7b5aea66d507c519c051` records open/fdopendir/dirfd/readdir failures, retries through the existing PID 1 SIGALRM path after five seconds, and preserves any earlier alarm deadline. The retry is drained in main context only when router readiness is established; it does not execute work inside a signal handler.
+- Added a GNU89 policy regression for retry-state transitions and a Process lifecycle source contract for both readdir loops, error capture, retry callback and SIGALRM wiring.
+- Exact SHA `6fdce85e337f83b8769e7b5aea66d507c519c051`: Process lifecycle #46979122732 PASS (including RC notification regression step 102 and source contract); Process inventory #46979123761 PASS; AI handoff #46979122673 PASS; PID 1 notification queue #46979122562 PASS. All 50 current push workflow runs had no failures at the latest scan: 49 completed successfully and XY-C1 #46979124073 remained IN_PROGRESS at Build XY-C1; TRX verification and artifact upload were still pending.
+- Earlier source SHA `39b443cf123531a47d7c309074cf83b57f450e08` completed XY-C1 Build, TRX verification and artifact upload successfully, producing artifact `XY-C1-firmware-39b443cf123531a47d7c309074cf83b57f450e08` (ID `15658845841`, 12,907,129 bytes). That L3 evidence applies to SHA39 only, not the newer RC source change at SHA6fd. Physical-router L4 remains NOT VERIFIED.
+- No local checkout/compiler/build tree is available in this session. GNU89 compilation and sanitizer test ran in GitHub Actions; do not claim local build or L3 for SHA6fd until its exact-SHA Build, TRX and artifact steps succeed.
+
+---
+
 ## 2026-12-03 05:48 CST — Gate early mdev coldplug on its configuration link
 
 - `dev_init.sh` previously ignored the status of `ln -sf /etc_ro/mdev.conf /etc/mdev.conf` and immediately ran `mdev -s`. If link creation failed, the initial coldplug scan could proceed without the intended rule set while required device initialization still appeared successful.

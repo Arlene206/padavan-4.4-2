@@ -1,40 +1,42 @@
-# Current handoff — 2026-12-03 05:52 CST (restore complete development log after validator finding)
+# Current handoff — 2026-12-03 05:56 CST (PID 1 notification read-error retry)
 
 ## Current repository state
 
-- Repository `Arlene206/padavan-4.4-2`; active `main`; source/test/checker commit `39b443cf123531a47d7c309074cf83b57f450e08`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- Source slice: `dev_init.sh` now gates `mdev -s` on successful creation of the required `/etc/mdev.conf` symlink; the shell test injects an `ln` error and `check_dev_init_boot.py` enforces ordering.
-- Exact source-SHA Process lifecycle #46977366813 PASS, including the PID 1 boot prerequisite shell regression and Python source checker. Dedicated PID 1 mdev configuration security #46977366848 PASS. Process inventory #46977366841 PASS; HTTPD security #46977366744, 802.1x #46977366772, and MiniUPnP select/UDP/NFQUEUE #46977366835/#46977366923/#46977366987 PASS.
-- AI handoff #46977366939 failed only because commit `5f3417ea7c7a0872751a796dbae6d5aec1273ce1` replaced the 104,743-character, 848-line live `dev_log.md` with a one-entry file. The current two-entry file did not meet the validator's minimum of 20 complete newest entries. This docs-only correction restores the complete `cbc029d` log and appends both later valid entries.
-- XY-C1 #46977366873 remains IN_PROGRESS on the exact source SHA `39b443cf123531a47d7c309074cf83b57f450e08`; Build XY-C1 is still running and TRX/artifact steps are not yet complete.
-- No local checkout/compiler/build tree. Main-only; no force pushes or PR branches.
+- Repository `Arlene206/padavan-4.4-2`; active `main`: `6fdce85e337f83b8769e7b5aea66d507c519c051`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only. No force push, side branch or PR.
+- Latest product-source slice `6fdce85e337f83b8769e7b5aea66d507c519c051` fixes PID 1 notification directory read failures. The bounded queue scan now distinguishes EOF from `readdir()` errors in both passes, preserves the error, and schedules a five-second SIGALRM retry without postponing an earlier deferred alarm. Open/fdopendir/dirfd failures also schedule retry. The retry is executed from PID 1 main context only when router-ready.
+- Exact SHA6fd Process lifecycle #46979122732 PASS, including GNU89/ASan/UBSan RC notification policy test step 102 and Python source contract; Process inventory #46979123761 PASS; AI handoff #46979122673 PASS; PID 1 notification queue #46979122562 PASS. USB storage #46979123735, AliyunDrive #46979122611, DNSMasq #46979124190, EEPROM/MTD #46979122567 and the other observed completed runs also PASS. Latest scan of 50 exact-head push workflow runs had 49 completed SUCCESS and no FAIL; only XY-C1 #46979124073 remained IN_PROGRESS.
+- XY-C1 #46979124073 exact source SHA6fd: input detector SUCCESS; Build XY-C1 IN_PROGRESS; TRX verification and artifact upload PENDING. No L3 claim for SHA6fd yet.
+- Previous product SHA `39b443cf123531a47d7c309074cf83b57f450e08` did complete Build XY-C1, TRX verification and artifact upload SUCCESS, yielding artifact ID `15658845841`, 12,907,129 bytes. That validates only SHA39. Physical hardware L4 remains NOT VERIFIED.
+- The mdev config-link fail-closed fix remains in SHA39 and was exact-SHA Process/mdev validated. Complete historical engineering log remains intact; this checkpoint prepends a new entry to the existing 107,819-character / 869-line `dev_log.md` rather than replacing its history.
+- No local checkout/compiler/build tree is available. All reported executable tests/builds are from the named GitHub Actions runs.
 
 ## Active task
 
-- The mdev coldplug configuration-link defect and its shell/source regressions are implemented and host-validated on exact source SHA `39b443cf123531a47d7c309074cf83b57f450e08`.
-- The immediate remaining validation work is to rerun the AI handoff validator after the log restoration, then inspect XY-C1 Build/TRX/artifact completion for the same product source SHA. Continue independent PID 1/service lifecycle audit while those workflows are pending; do not reopen the completed mdev slice without new failing evidence.
+- Latest completed source task: make PID 1 notification queue handling recover from transient directory open/iteration errors instead of silently treating `readdir()` failure as EOF and stranding queued events.
+- No further source defect was proven in the follow-on PID 1/bridge/service-start audit during this session. Continue from exact source callers and testable failure paths; do not reopen closed work without new evidence.
 
 ## Verification boundary
 
-- Exact source SHA `39b443cf123531a47d7c309074cf83b57f450e08`: Process lifecycle PASS; dedicated mdev config security PASS. The production script, shell fault-injection test and source contract all passed in the exact-main run.
-- AI handoff #46977366939 FAIL is a documentation-history integrity failure, not a product-source or shell-test failure. The full pre-truncation history has now been restored in this checkpoint; verify the correction's own exact-main AI handoff run before declaring docs green.
-- XY-C1 #46977366873 still IN_PROGRESS; no L3 claim unless Build XY-C1, TRX verification and artifact upload all succeed on the same production source SHA. Physical-router L4 remains NOT VERIFIED.
-- No local compiler, shell runtime or firmware build tree was available to this session; the shell test was executed in GitHub Actions only.
+- SHA6fd: Process lifecycle, RC notification policy regression, source wiring contract, Process inventory and PID 1 notification queue workflows PASS. The current source diff is not yet L3 validated.
+- SHA6fd XY-C1 #46979124073: Build is IN_PROGRESS; TRX and artifact upload have not completed. Recheck the exact run; only claim L3 when Build XY-C1, Verify TRX output and upload-artifact all succeed on this source SHA.
+- SHA39 artifact #15658845841 validates its own source SHA only; do not reuse it as evidence for SHA6fd.
+- No physical router test evidence. L4 remains NOT VERIFIED.
+- No local build/test execution.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and the exact-head push Actions for THIS docs correction. The AI handoff validator must confirm at least 20 newest complete `dev_log.md` entries and pass the live handoff/roadmap/archive checks.
-2. Recheck XY-C1 run #46977366873 for Build, TRX verification and artifact upload against product source SHA `39b443cf123531a47d7c309074cf83b57f450e08`; do not treat a docs-only descendant as a different firmware input.
-3. Continue the distinct PID 1 and service-lifecycle audit from the next concrete caller-backed defect; do not repeat the completed mdev-link regression.
+1. Fetch live `main`, frozen backup, and exact-SHA workflow runs for `6fdce85e337f83b8769e7b5aea66d507c519c051`. Recheck XY-C1 #46979124073 job 143814889361: Build, TRX verification, artifact upload and conclusion. Inspect logs if it failed; do not wait while unrelated independent source audits can proceed.
+2. Confirm the AI handoff validator runs on this docs checkpoint and that `dev_log.md` still contains its full prior history (at least 800 lines and over 100 KB).
+3. Continue the PID 1/service lifecycle audit with a distinct caller-backed failure path. Avoid speculative modifications and do not repeat the finished mdev-link or readdir-retry slices.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Before ending, verify the live refs, exact-head Actions, log/archive integrity, validation limits and first action remain accurate.
+The checkpoint is mandatory; a document edit is conditional. Before ending, verify that live refs, exact-head Actions, archived development log, validation boundaries and the next action remain accurate.
 
 ## Cross-session execution mandate
 
-One atomic Git tree/commit per logical source/test/checker slice. Re-fetch main before tree creation and immediately before ref update; update only `main` with `force:false` and exact `expected_sha`. Never force-push, create feature branches/PRs, or modify the frozen backup.
+One atomic Git tree/commit per logical slice. Re-fetch `main` before tree creation and immediately before ref update; update only `main` with `force:false` and exact `expected_sha`. Never force-push, create side branches/PRs, or modify the frozen backup.
 
 ---
 # Previous engineering checkpoints and closed-slice history (historical; superseded by the active checkpoint above)
