@@ -578,6 +578,119 @@ done:
 	return passed;
 }
 
+static int test_journal_failures_close_both_streams(void)
+{
+	JFile *file = JFile_new();
+	const char payload[] = "journal-replay-must-recover";
+	const char pending[] = "journal-position-must-fail-closed";
+	char path[160];
+	int path_len, passed = 0;
+
+	if (NULL == file)
+		return 0;
+
+	path_len = snprintf(path, sizeof(path), "jfile_replay_failure_test_%ld",
+		(long)getpid());
+	if (path_len < 0 || (size_t)path_len >= sizeof(path))
+		goto done;
+	JFile_setPath_(file, path);
+	JFile_remove(file);
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_fwrite(file, (void *)payload, sizeof(payload), 1) != 1)
+		goto done;
+	JFile_commitToLog(file);
+	if (NULL == file->file || NULL == file->log || !JFile_verifyLog(file))
+		goto done;
+
+	/* A failed replay write must close both streams but retain its journal. */
+	jfile_failure_stream = file->file;
+	jfile_fail_fwrite_call = 1;
+	errno = 0;
+	if (JFile_applyLogToFile(file) != 0 ||
+		file->file != NULL || file->log != NULL || errno != EIO) {
+		fprintf(stderr, "journal replay failure left a partially applied database open\\n");
+		goto done;
+	}
+	jfile_failure_stream = NULL;
+	jfile_fail_fwrite_call = 0;
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		!file_contains(file, 0, payload) || JFile_logSize(file) != 0) {
+		fprintf(stderr, "recovered journal was not replayed after transient failure\\n");
+		goto done;
+	}
+	JFile_close(file);
+
+	/* ftell failure while committing must close the data stream too. */
+	path_len = snprintf(path, sizeof(path), "jfile_commit_position_test_%ld",
+		(long)getpid());
+	if (path_len < 0 || (size_t)path_len >= sizeof(path))
+		goto done;
+	JFile_setPath_(file, path);
+	JFile_remove(file);
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_fwrite(file, (void *)pending, sizeof(pending), 1) != 1)
+		goto done;
+	jfile_ftell_failure_stream = file->log;
+	jfile_fail_ftell_once = 1;
+	errno = 0;
+	JFile_commitToLog(file);
+	if (file->file != NULL || file->log != NULL || errno != EIO) {
+		fprintf(stderr, "journal commit position failure left a database stream open\\n");
+		goto done;
+	}
+	jfile_ftell_failure_stream = NULL;
+	jfile_fail_ftell_once = 0;
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		file->maxPos != 0 || JFile_logSize(file) != 0) {
+		fprintf(stderr, "uncommitted journal tail survived failed commit recovery\\n");
+		goto done;
+	}
+	JFile_close(file);
+
+	/* An unreadable journal scan must not leave its data stream usable. */
+	path_len = snprintf(path, sizeof(path), "jfile_clip_position_test_%ld",
+		(long)getpid());
+	if (path_len < 0 || (size_t)path_len >= sizeof(path))
+		goto done;
+	JFile_setPath_(file, path);
+	JFile_remove(file);
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_fwrite(file, (void *)pending, sizeof(pending), 1) != 1)
+		goto done;
+	jfile_ftell_failure_stream = file->log;
+	jfile_fail_ftell_once = 1;
+	errno = 0;
+	JFile_clipLogToLastCompletedTransaction(file);
+	if (file->file != NULL || file->log != NULL || errno != EIO) {
+		fprintf(stderr, "journal clipping failure left a database stream open\\n");
+		goto done;
+	}
+	jfile_ftell_failure_stream = NULL;
+	jfile_fail_ftell_once = 0;
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		file->maxPos != 0 || JFile_logSize(file) != 0) {
+		fprintf(stderr, "incomplete journal was not discarded after failed clipping\\n");
+		goto done;
+	}
+
+	passed = 1;
+
+done:
+	jfile_failure_stream = NULL;
+	jfile_fail_fwrite_call = 0;
+	jfile_ftell_failure_stream = NULL;
+	jfile_fail_ftell_once = 0;
+	JFile_remove(file);
+	JFile_free(file);
+	return passed;
+}
+
 #endif
 
 int main(void)
@@ -614,6 +727,10 @@ int main(void)
 	}
 	if (!test_file_position_failure_closes_streams()) {
 		fprintf(stderr, "JFile data position query failure did not fail closed\n");
+		goto done;
+	}
+	if (!test_journal_failures_close_both_streams()) {
+		fprintf(stderr, "JFile journal failure did not close both streams and recover safely\\n");
 		goto done;
 	}
 	if (!test_hard_sync_retries_are_bounded()) {

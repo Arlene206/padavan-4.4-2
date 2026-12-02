@@ -1,10 +1,20 @@
 /* Transaction journal replay, validation, and commit orchestration. */
 #include "JFileInternal.h"
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <limits.h>
 #include <sys/types.h>
 #include <unistd.h>
+
+/* Close both halves of a journaled file after an ambiguous journal failure. */
+static void JFile_closeAfterJournalFailure_(JFile *self, int error_number)
+{
+	if (error_number == 0)
+		error_number = EIO;
+	JFile_close(self);
+	errno = error_number;
+}
 
 void JFile_writeLogToFileIfNeeded(JFile *self)
 {
@@ -88,13 +98,14 @@ static int JFile_applyLogToFile_(JFile *self, int clear_log)
 	return 1;
 
 fatalError:
-	fprintf(stderr, "JFile: FATAL ERROR: invalid log file '%s' - may result in inconsistency\n",
+{
+	int saved_errno = errno ? errno : EIO;
+
+	fprintf(stderr, "JFile: FATAL ERROR: invalid log file '%s' - may result in inconsistency\\n",
 		(self && self->logPath) ? self->logPath : "(unknown)");
-	if (self && self->log) {
-		fclose(self->log);
-		self->log = NULL;
-	}
+	JFile_closeAfterJournalFailure_(self, saved_errno);
 	return 0;
+}
 }
 
 void JFile_writeLogToFile(JFile *self)
@@ -134,8 +145,7 @@ void JFile_commitToLog(JFile *self)
 			return;
 		log_pos = ftell(self->log);
 		if (log_pos < 0) {
-			fclose(self->log);
-			self->log = NULL;
+			JFile_closeAfterJournalFailure_(self, errno);
 			return;
 		}
 		if (log_pos > 0)
@@ -205,8 +215,11 @@ void JFile_clipLogToLastCompletedTransaction(JFile *self)
 	return;
 
 fail:
-	fprintf(stderr, "JFile: unable to trim journal '%s' safely\n",
+{
+	int saved_errno = errno ? errno : EIO;
+
+	fprintf(stderr, "JFile: unable to trim journal '%s' safely\\n",
 		self->logPath ? self->logPath : "(unknown)");
-	fclose(self->log);
-	self->log = NULL;
+	JFile_closeAfterJournalFailure_(self, saved_errno);
+}
 }
