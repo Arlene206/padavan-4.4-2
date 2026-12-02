@@ -131,7 +131,8 @@ int UDBRecords_firstEmptyRecordPos_(UDBRecords *self, PID_TYPE pos)
 
 	if (pos != 0 &&
 		(NULL == self || NULL == self->file ||
-		 !UDBRecord_headerAtBoundary_(self->file, pos, &header)))
+		 !UDBRecord_headerAtBoundary_(self->file, pos, &header) ||
+		 header.tag != RECORD_TAG_EMPTY))
 		return 0;
 	return UDBRecords_firstEmptyRecordPosAtKnownPosition_(self, pos);
 }

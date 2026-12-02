@@ -65,6 +65,11 @@ static int test_remove_rejects_header_shaped_payload(void)
         fprintf(stderr, "unable to begin payload-header rejection transaction\n");
         goto done;
     }
+    if (UDBRecords_firstEmptyRecordPos_(db->records, UDBRecord_pos(record)) ||
+        JFile_logSize(db->records->file) != 0) {
+        fprintf(stderr, "UDB free-list pointer accepted a live record offset\n");
+        goto done;
+    }
     if (UDBRecords_firstEmptyRecordPos_(db->records, forged.pos) ||
         JFile_logSize(db->records->file) != 0) {
         fprintf(stderr, "UDB free-list pointer accepted a payload-interior offset\n");
