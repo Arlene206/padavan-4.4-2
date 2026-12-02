@@ -1,44 +1,46 @@
-# Current handoff — 2026-12-03 (UDB failed-move payload cache rollback)
+# Current handoff — 2026-12-03 (UDB append failure cache integrity)
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; default branch `main`; parent SHA for this source/test/checker/docs slice: `9ff32b675a12f4c0d9a500c0e5d35cb73d0e8996`.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
-- Main-only development. No local checkout, compiler or CMake build tree is available in this session.
-- Legacy PR #1 is closed/unmerged and explicitly superseded by main commit `74b66ff960457379518d13c723c44a3515e6a228`; its diverged 17-commit branch has no unique outstanding work to port.
+- Repository `Arlene206/padavan-4.4-2`, default branch `main`; source parent for the current slice: `8dfd8f604595c38733d794dd478998d93d7eaeba`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
+- Main-only development. No local checkout or local compiler/build tree in this session.
+- Legacy PR #1 is closed/unmerged and superseded by main commit `74b66ff960457379518d13c723c44a3515e6a228`; no unique PR-only change to port.
 
 ## Active task
 
-- Targeted UDB record move audit found a concrete cache-integrity defect in `UDBRecord_moveToPos_()`: the routine reuses `self->data` as a scratch buffer for the raw record image (header + payload). If the destination `JFile_fwrite()` fails but JFile's journal rollback succeeds, the move returns failure and leaves the database open, yet the record's cached payload still contains the scratch image.
-- This slice clears the scratch-filled `UArray` on destination-write failure while preserving the old header/cursor and leaving the prior committed row untouched.
-- New linker-injected regression `test_move_write_failure_clears_source_cache()` primes the caller's payload cache, prepares a valid move transaction, fails the first journal `fwrite`, checks the log rollback and cache invalidation, then closes/reopens to verify the original row and destination hole remain intact.
-- The source-contract checker now requires the write-failure cache clear to occur before the failure return.
+- Previous commit `8dfd8f604595c38733d794dd478998d93d7eaeba` fixes stale source-payload cache exposure when a record move's destination journal write fails.
+- Exact-SHA SkipDBv2 run #46967536068 on `8dfd8f6...`: SUCCESS; Configure PASS, all-target Build PASS, CTest 60/60 PASS, including the new injected move-write failure regression.
+- Exact-SHA AI handoff validation #46967535666: SUCCESS. Process lifecycle inventory #46967535621: SUCCESS.
+- A second UDB cache boundary is now being fixed: `UDBRecords_newRecord()` reuses the shared cursor and moves it to append EOF without replacing its old cached data. When `UDBRecord_saveWithDatum_()` partially writes the header journal then the payload write fails and rolls back successfully, the cursor remains at EOF but still exposes the prior row's payload cache. The new failure path clears this cache after rollback; an injected fourth-`fwrite` regression checks the journal size, open pair and previous persisted row after reopen.
+- The static source checker pins the rollback -> cache clear -> header restore ordering.
 
 ## Verification boundary
 
-- On the previous source SHA `0d3cefdc6244ca5df8dee48407631077c80e2c42`, SkipDBv2 run #46965847305 passed Configure, all-target Build and CTest 60/60; Process lifecycle #46965847386 and NVRAM transaction audit #46965847376 also succeeded on that exact SHA.
-- XY-C1 Firmware Validation #46965847344 on `0d3cefdc...` was still building at last inspection; Build XY-C1 was in progress and TRX verification/artifact upload pending. No L3 claim.
-- Documentation validation on the docs checkpoint `9ff32b675a12...` failed in run #46966346624 only because the handoff omitted required heading `## Active task`. This refreshed handoff restores every required top-level section. The failure is recorded, not relabeled as a pass.
-- The current move-cache source/test/checker/handoff/dev-log slice is committed as one atomic main commit (THIS COMMIT); its exact-SHA SkipDBv2 and AI handoff Actions must be inspected before closure. No local test result is claimed. Router hardware L4 remains NOT VERIFIED.
+- Current parent SHA `8dfd8f604595c38733d794dd478998d93d7eaeba`: SkipDBv2 and AI handoff docs checks PASS; Process lifecycle inventory PASS. These do not certify the new current change, which must be checked on its own resulting SHA.
+- XY-C1 Firmware Validation #46967535913 on `8dfd8f6...` was still running; Build/TRX/artifact stages had not completed. NVRAM transaction boundary audit #46967536016 was still auditing raw ioctl paths and kernel NVRAM callers. Neither is L3 evidence for the new source SHA.
+- Earlier NVRAM run #46965847376 passed on `0d3cefdc...`; earlier XY #46965847344 on that SHA was still pending at last inspection.
+- AI handoff run #46966346624 on docs SHA `9ff32b6...` had failed because required `## Active task` was missing; the corrected handoff passed on `8dfd8f6...` in run #46967535666.
+- No local test/build result is claimed. Router hardware L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and exact-head push runs for THIS COMMIT. Confirm `SkipDBv2 Regression` Configure, all-target Build and every CTest result, plus `AI handoff documentation contract`. Fix any failure on the failing exact SHA.
-2. Recheck XY-C1 #46965847344; it is tied to parent `0d3cefdc...`, so a successful result there does not certify this new source SHA. Run Build/TRX/artifact against a current production SHA before claiming L3.
-3. Continue only with a concrete UDB persistence/cache defect backed by a targeted regression; preserve one atomic main commit per logical task.
+1. Fetch current main, then exact-head push Actions for the current append-cache commit. Confirm SkipDBv2 Configure/build/CTest and AI handoff validation; investigate any failure on that exact SHA.
+2. Recheck XY-C1 #46967535913 and NVRAM #46967536016 on their exact parent SHA; if they finish successfully, record their full result, but do not transfer validation to a different production SHA.
+3. Continue UDB public API review only where a reproducible persistence/cache invariant is violated; preserve one logical atomic main commit per source slice.
 
 ## Mandatory handoff checkpoint
 
-Every session MUST perform a handoff checkpoint before ending. The checkpoint is mandatory; a document edit is conditional. Record the exact first action, exact commit SHA, tests and Actions state without promoting PENDING to PASS.
+Every session MUST perform a handoff checkpoint before ending. The checkpoint is mandatory; a document edit is conditional. Preserve the exact first action, commit SHA, test evidence and CI state.
 
 # Cross-session execution mandate
 
-Continue the same development stream across ChatGPT conversations. Each logical source/test/checker slice is one atomic main commit. Before context exhaustion, finish a safe slice, update this handoff when material facts change, and leave the next GPT an exact first action and exact SHA. Before context exhaustion, do not ask the user what to do next; continue independent work while Actions are pending.
+Continue the same development stream across ChatGPT conversations. Every logical source/test/checker slice is one atomic main commit. Before context exhaustion, finish a safe slice, update this handoff when material facts change, and leave the next GPT an exact first action and exact SHA. Before context exhaustion, do not ask the user what to do next; continue independent work while Actions are pending.
 
 ## Commit protocol
 
-- Re-fetch main before tree creation and immediately before ref update. Create every blob, one complete tree and one commit with the observed parent; update only main with `force:false` and exact `expected_sha`.
-- If main moves, inspect the intervening commits and rebuild from the new parent. Never force-push, create feature branches/PRs, or modify the frozen backup. PENDING is not PASS.
+- Re-fetch main before tree creation and immediately before ref update. Create all blobs, one complete tree and one commit with the observed parent; update only `main` with `force:false` and exact `expected_sha`.
+- If main moves, inspect intervening commits and rebuild from the new parent. Never force-push, create feature branches/PRs, or modify the frozen backup. PENDING is not PASS.
 
 ---
 # Previous engineering checkpoints and closed-slice history (historical; superseded by the active checkpoint above)

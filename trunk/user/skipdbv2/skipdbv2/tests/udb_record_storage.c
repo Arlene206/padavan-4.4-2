@@ -639,6 +639,113 @@ done:
 }
 #endif
 
+
+#ifdef UDB_RECORD_WRITE_TEST_WRAP
+static int test_failed_append_invalidates_reused_record_cache(void)
+{
+    UDB *db = UDB_new();
+    unsigned char old_payload[] = {0x18, 0x29, 0x3a, 0x4b};
+    unsigned char new_payload[] = {0x5c, 0x6d, 0x7e, 0x8f, 0x90};
+    Datum old_value, new_value, loaded;
+    UDBRecord *record;
+    JFile *file;
+    PID_TYPE old_pid = 0, failed_pid;
+    char path[160];
+    int path_len, passed = 0, save_result, injected, save_errno;
+    size_t log_before;
+
+    if (db == NULL)
+        return 0;
+    old_value.size = sizeof(old_payload);
+    old_value.data = old_payload;
+    new_value.size = sizeof(new_payload);
+    new_value.data = new_payload;
+    path_len = snprintf(path, sizeof(path), "udb_failed_append_cache_%ld",
+        (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path))
+        goto done;
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    UDB_beginTransaction(db);
+    old_pid = UDB_put_(db, old_value);
+    if (!UDB_isOpen(db) || old_pid == 0)
+        goto done;
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    record = UDBRecords_firstRecord(db->records);
+    if (record == NULL || UDBRecord_pid(record) != old_pid)
+        goto done;
+    loaded = UDBRecord_readDatum(record);
+    if (loaded.data == NULL || loaded.size != sizeof(old_payload) ||
+        memcmp(loaded.data, old_payload, sizeof(old_payload)) != 0 ||
+        record->data == NULL || UArray_size(record->data) != sizeof(old_payload))
+        goto done;
+
+    UDB_beginTransaction(db);
+    file = db->records->file;
+    if (!db->withinTransaction || file == NULL || file->log == NULL ||
+        UDBRecords_newRecord(db->records) != record ||
+        UDBRecord_pos(record) != (PID_TYPE)file->maxPos)
+        goto done;
+    failed_pid = old_pid + 1;
+    if (failed_pid == 0)
+        goto done;
+    UDBRecord_pid_(record, failed_pid);
+    log_before = JFile_logSize(file);
+
+    /*
+     * The header journal record uses three fwrite calls. Fail the first
+     * fwrite of the following payload record, then allow both rollbacks.
+     */
+    udb_record_failure_stream = file->log;
+    udb_record_fail_fwrite_call = 4;
+    errno = 0;
+    save_result = UDBRecord_saveWithDatum_(record, new_value);
+    injected = udb_record_fail_fwrite_call == 0;
+    save_errno = errno;
+    udb_record_failure_stream = NULL;
+    udb_record_fail_fwrite_call = 0;
+
+    if (save_result != 0 || !injected || save_errno != EIO ||
+        JFile_logSize(file) != log_before || !UDB_isOpen(db) ||
+        file->file == NULL || file->log == NULL) {
+        fprintf(stderr, "failed append did not roll back the prepared record journal\n");
+        goto done;
+    }
+    if (record->data == NULL || UArray_size(record->data) != 0) {
+        fprintf(stderr, "failed append retained the previous row's payload cache\n");
+        goto done;
+    }
+
+    UDB_close(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+    loaded = UDB_at_(db, old_pid);
+    if (!UDB_isOpen(db) || loaded.data == NULL ||
+        loaded.size != sizeof(old_payload) ||
+        memcmp(loaded.data, old_payload, sizeof(old_payload)) != 0) {
+        fprintf(stderr, "failed append changed the previously committed row\n");
+        goto done;
+    }
+
+    passed = 1;
+
+done:
+    udb_record_failure_stream = NULL;
+    udb_record_fail_fwrite_call = 0;
+    UDB_delete(db);
+    UDB_free(db);
+    return passed;
+}
+#endif
+
 static int test_move_rejects_unrepresentable_residual_hole(void)
 {
     UDB *db = UDB_new();
@@ -2251,6 +2358,12 @@ int main(void)
 #ifdef UDB_RECORD_WRITE_TEST_WRAP
     if (!test_move_write_failure_clears_source_cache()) {
         fprintf(stderr, "move write-failure payload-cache regression failed\\n");
+        return EXIT_FAILURE;
+    }
+#endif
+#ifdef UDB_RECORD_WRITE_TEST_WRAP
+    if (!test_failed_append_invalidates_reused_record_cache()) {
+        fprintf(stderr, "failed-append payload-cache regression failed\\n");
         return EXIT_FAILURE;
     }
 #endif

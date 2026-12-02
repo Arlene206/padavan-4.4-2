@@ -215,6 +215,12 @@ int UDBRecord_saveWithDatum_(UDBRecord *self, Datum d)
 
 failed:
     UDBRecord_rollbackSave(self, log_start, old_file_pos, old_max_pos);
+    /*
+     * This cursor has been moved to the append EOF; its previous row cache
+     * no longer describes the failed append position.
+     */
+    if (self->data != NULL)
+        UArray_setSize_(self->data, 0);
     self->header = old_header;
     return 0;
 }

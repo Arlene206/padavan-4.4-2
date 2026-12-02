@@ -1,3 +1,12 @@
+## 2026-12-03 — Clear stale UDB cursor cache after a failed record append
+
+- Follow-up audit found a second stale-cache boundary in the public `UDBRecord_saveWithDatum_()` API. `UDBRecords_newRecord()` moves the shared record cursor to EOF but retains its previous row cache. If the appended row's header journal write succeeds and its payload journal write fails, JFile and the outer save rollback can restore the journal while the cursor still points at EOF; returning the previous row's cached bytes from `UDBRecord_data()` is invalid.
+- The failed-save path now clears `self->data` after rollback and before restoring the caller header. The injected regression primes the old payload, reuses the cursor at EOF, fails the fourth journal `fwrite` (first payload-record write after the header's three journal writes), confirms the append journal is fully rolled back and the pair remains open, then reopens and verifies the prior committed row is unchanged.
+- Parent main: `8dfd8f604595c38733d794dd478998d93d7eaeba`. Its exact-SHA SkipDBv2 #46967536068 passed Configure/build/CTest 60/60; AI handoff #46967535666 and Process lifecycle #46967535621 passed. Current append-cache slice has no local compiler/test run; its exact-SHA Actions are pending.
+- XY-C1 #46967535913 and NVRAM #46967536016 on parent `8dfd8f6...` were still active at last inspection; no L3 claim.
+
+---
+
 ## 2026-12-03 — Invalidate the UDB record payload cache after failed relocation
 
 - Targeted review of `UDBRecord_moveToPos_()` found that its scratch buffer is the caller's reusable `UArray`. After reading the full source record into that buffer, a destination journal write could fail while JFile successfully rolled the journal back; the move returned 0 with the database still open but left the cached payload replaced by raw header+payload bytes.

@@ -1132,6 +1132,10 @@ checks = {
         "failed record move exposed its scratch record image as cached payload",
         "failed record move changed the committed source row",
         "failed record move changed the committed destination hole",
+        "test_failed_append_invalidates_reused_record_cache",
+        "udb_record_fail_fwrite_call = 4",
+        "failed append retained the previous row's payload cache",
+        "failed append changed the previously committed row",
     ],
 
     "trunk/user/skipdbv2/skipdbv2/tests/commit_marker.c": [
@@ -8034,6 +8038,21 @@ if (
     pair_validation > data_stream_guard
 ):
     raise SystemExit("public record append must validate the data/journal pair before checking the data stream")
+
+save_failure_start = record_save_body.find("failed:")
+save_rollback = record_save_body.find(
+    "UDBRecord_rollbackSave(self, log_start, old_file_pos, old_max_pos);",
+    save_failure_start
+)
+save_cache_clear = record_save_body.find("UArray_setSize_(self->data, 0);", save_failure_start)
+save_header_restore = record_save_body.find("self->header = old_header;", save_failure_start)
+if (
+    min(save_failure_start, save_rollback, save_cache_clear, save_header_restore) < 0 or
+    not (save_failure_start < save_rollback < save_cache_clear < save_header_restore)
+):
+    raise SystemExit(
+        "a failed append must discard the previous row cache after rolling back its journal"
+    )
 
 move_start = udb_record_move.find("int UDBRecord_moveToPos_(UDBRecord *self, PID_TYPE newPos)")
 move_end = udb_record_move.find(chr(10) + "}", move_start)
