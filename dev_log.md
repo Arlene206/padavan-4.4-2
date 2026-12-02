@@ -1,3 +1,14 @@
+## 2026-12-02 — Restore mandatory AI handoff accuracy checkpoint
+
+- Parent main SHA: `85700d4f96bc4485d862fe41a34eb264a55599f4`.
+- Exact-SHA SkipDBv2 #46842657650 PASS: Configure, full build and CTest 59/59, including the append-cache storage regression.
+- Exact-SHA 802.1x #46842657731 and MiniUPnP select/NFQUEUE/UDP #46842657618/#46842657732/#46842657785 PASS.
+- Exact-SHA AI handoff #46842657768 FAILED because the prior handoff refresh had truncated the archived `## Verification boundary` and `## Mandatory handoff checkpoint` sections, including the required sentence `The checkpoint is mandatory; a document edit is conditional.`.
+- Restored the complete historical handoff section from the pre-truncation revision and reinstated the required end-of-session accuracy checkpoint. No production source/test changes in this repair.
+- Exact `85700d4` has no NVRAM or XY-C1 run in the Actions list; do not claim L3 for it. Exact-head AI documentation revalidation pending.
+
+---
+
 ## 2026-12-02 — Repair append-cache checker and handoff contract
 
 - Parent main SHA: `4db6a9dd6af4f6a0bf63bf8bbb545c1e1ffa3ebf`.

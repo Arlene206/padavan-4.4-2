@@ -1,9 +1,8 @@
 ## 2026-12-02 — Harden public UDB record and free-list trust boundaries
 
-- UDB public APIs validate physical record boundaries and clear stale payload caches on failed/tombstone reads, successful tombstone writes, reused cursor appends, and compaction cursor transitions. Relative cursor probes preserve caller-owned payload snapshots.
-- Exact `4bccb49`: SkipDBv2 CTest 59/59, NVRAM/AI/Process/802.1x/MiniUPnP and XY-C1 Build/TRX/artifact PASS (artifact #15582102022, 12,900,220 bytes). Firmware L3 VERIFIED only for that exact SHA; hardware L4 NOT VERIFIED.
-- Exact `54e82d3`: SkipDBv2, NVRAM, AI, Process, 802.1x and MiniUPnP PASS; XY-C1 was still at Build XY-C1 at last poll.
-- Exact `4db6a9d`: SkipDBv2 checker preflight failed on a double-escaped newline; AI handoff failed because the final mandate omitted the required context-exhaustion phrase. Neither failure reached C compilation/CTest; checker/docs repair is committed separately.
+- UDB public APIs validate physical boundaries and clear stale payload caches on rejected/tombstone reads, successful appends and compaction cursor transitions. Relative cursor probes protect caller-owned snapshots. PID-index runtime reads remain O(1).
+- Exact `4bccb49`: SkipDBv2 59/59; NVRAM/AI/Process/802.1x/MiniUPnP and XY-C1 Build/TRX/artifact PASS (artifact #15582102022, 12,900,220 bytes). Firmware L3 verified for that exact SHA only; hardware L4 NOT VERIFIED.
+- Exact `85700d4`: SkipDBv2 59/59, 802.1x and MiniUPnP PASS; AI handoff-doc validation failed because archived mandatory accuracy-checkpoint content was truncated. The historical section is restored in a documentation repair; NVRAM/XY-C1 were not triggered for this SHA.
 
 ---
 
