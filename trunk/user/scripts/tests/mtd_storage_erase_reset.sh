@@ -161,6 +161,16 @@ expect_failure erase "save-lock creation"
 assert_old_storage
 [ ! -s "$MTD_WRITE_LOG" ]
 
+prepare_case erase-save-lock-dangling-symlink
+ln -s "$base/private/missing-save-lock-target" "$base/private/.storage_locked"
+expect_failure erase "unsafe save-lock symlink"
+[ -L "$base/private/.storage_locked" ]
+[ ! -e "$base/private/missing-save-lock-target" ]
+[ -e "$base/private/storage_md5" ]
+assert_old_storage
+[ ! -s "$STOP_LOG" ]
+[ ! -s "$MTD_WRITE_LOG" ]
+
 prepare_case erase-hash-removal-failure
 FAIL_RM_PATH="$base/private/storage_md5"
 export FAIL_RM_PATH
@@ -201,6 +211,16 @@ export FAIL_TOUCH_PATH
 expect_failure reset "save-lock creation"
 assert_old_storage
 [ -e "$base/private/storage_md5" ]
+assert_no_service_calls
+
+prepare_case reset-save-lock-dangling-symlink
+ln -s "$base/private/missing-save-lock-target" "$base/private/.storage_locked"
+expect_failure reset "unsafe save-lock symlink"
+[ -L "$base/private/.storage_locked" ]
+[ ! -e "$base/private/missing-save-lock-target" ]
+assert_old_storage
+[ -e "$base/private/storage_md5" ]
+[ ! -s "$STOP_LOG" ]
 assert_no_service_calls
 
 prepare_case reset-stop-failure

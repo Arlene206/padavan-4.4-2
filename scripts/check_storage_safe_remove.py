@@ -1375,8 +1375,8 @@ require('tar xf "$tmp" -C "$dir_storage"' not in mtd_load and
 restore_start = mtd_storage.index("func_restore()")
 restore_end = mtd_storage.index("\nfunc_erase()", restore_start)
 restore_body = mtd_storage[restore_start:restore_end]
-require('if ! touch "$slk"; then' in restore_body and
-        restore_body.index('if ! touch "$slk"; then') < restore_body.index('stat -c %s "$rtbz"') <
+require('if ! func_create_storage_save_lock; then' in restore_body and
+        restore_body.index('if ! func_create_storage_save_lock; then') < restore_body.index('stat -c %s "$rtbz"') <
         restore_body.index("func_stop_apps"),
         "restore must establish the save barrier before validating or replacing its archive")
 require('rtbz="/tmp/.httpd-private/storage-restore.tar.bz2"' in mtd_storage and
@@ -1463,13 +1463,13 @@ require('if func_mtd_partition_is_erased; then' in empty_size_branch and
 erase_start = mtd_storage.index("func_erase()")
 erase_end = mtd_storage.index("\nfunc_reset()", erase_start)
 erase_body = mtd_storage[erase_start:erase_end]
-for token in ('if ! touch "$slk"; then',
+for token in ('if ! func_create_storage_save_lock; then',
               'if ! mtd_write erase "$mtd_part_name"; then',
               'if ! rm -f "$hsh"; then',
               'if ! rm -rf "$dir_storage"; then',
               'if ! mkdir -p -m 755 "$dir_storage"; then'):
     require(token in erase_body, "MTD erase postcondition check misses " + token)
-require(erase_body.index('if ! touch "$slk"; then') <
+require(erase_body.index('if ! func_create_storage_save_lock; then') <
         erase_body.index('if ! func_stop_apps; then') <
         erase_body.index('if ! mtd_write erase "$mtd_part_name"; then') <
         erase_body.index('if ! rm -f "$hsh"; then') <
@@ -1479,15 +1479,28 @@ require(erase_body.index('if ! touch "$slk"; then') <
 require("MTD erase failed; storage save lock retained" in erase_body,
         "uncertain or partial MTD erase must retain the save lock")
 
+save_lock_helper = body(mtd_storage, "func_create_storage_save_lock()")
+require('[ -L "$slk" ] || { [ -e "$slk" ] && [ ! -f "$slk" ]; }' in save_lock_helper and
+        'touch "$slk"' in save_lock_helper and
+        mtd_storage.count('if ! func_create_storage_save_lock; then') == 4 and
+        'if ! touch "$slk"; then' not in mtd_storage,
+        "all save-barrier creation paths must reject symlink and non-regular markers before touch")
+require("erase-save-lock-dangling-symlink" in mtd_storage_erase_reset_test and
+        "reset-save-lock-dangling-symlink" in mtd_storage_erase_reset_test and
+        "missing-save-lock-target" in mtd_storage_erase_reset_test and
+        "restore followed a dangling save-lock symlink" in mtd_storage_restore_test and
+        "missing-save-lock-target" in mtd_storage_restore_test,
+        "erase/reset/restore tests must prove dangling marker links are rejected without creating their targets")
+
 reset_start = mtd_storage.index("func_reset()")
 reset_end = mtd_storage.index("\nfunc_fill()", reset_start)
 reset_body = mtd_storage[reset_start:reset_end]
-for token in ('if ! touch "$slk"; then',
+for token in ('if ! func_create_storage_save_lock; then',
               'if ! rm -f "$hsh"; then',
               'if ! rm -rf "$dir_storage"; then',
               'if ! mkdir -p -m 755 "$dir_storage"; then'):
     require(token in reset_body, "storage reset postcondition check misses " + token)
-require(reset_body.index('if ! touch "$slk"; then') <
+require(reset_body.index('if ! func_create_storage_save_lock; then') <
         reset_body.index('if ! rm -f "$hsh"; then') <
         reset_body.index('if ! rm -rf "$dir_storage"; then') <
         reset_body.index('if ! mkdir -p -m 755 "$dir_storage"; then'),
@@ -1721,7 +1734,7 @@ require('rm -rf "$stage_storage" "$tmp_storage"' in restore_stop and
 reset_start = mtd_storage.index("\nreset)\n", mtd_storage.index('case "$1" in'))
 reset_end = mtd_storage.index("\n\t;;", reset_start)
 reset_case = mtd_storage[reset_start:reset_end]
-require(reset_case.index('touch "$slk"') < reset_case.index("func_stop_apps") <
+require(reset_case.index('func_create_storage_save_lock') < reset_case.index("func_stop_apps") <
         reset_case.index("func_reset") < reset_case.index("func_fill") and
         "elif ! func_stop_apps; then" in reset_case,
         "storage reset must establish its save barrier and confirm rstats stop before deleting settings")

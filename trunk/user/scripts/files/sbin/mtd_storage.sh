@@ -67,6 +67,15 @@ if ! flock -n 9; then
 	exit 1
 fi
 
+func_create_storage_save_lock()
+{
+	if [ -L "$slk" ] || { [ -e "$slk" ] && [ ! -f "$slk" ]; }; then
+		logger -t "Storage" "Unsafe storage save lock marker: $slk"
+		return 1
+	fi
+	touch "$slk"
+}
+
 func_get_mtd()
 {
 	local mtd_info mtd_idx mtd_hex
@@ -725,7 +734,7 @@ func_restore()
 	[ ! -f "$rtbz" ] && exit 1
 
 	# Block concurrent MTD saves before reading or replacing the restore archive.
-	if ! touch "$slk"; then
+	if ! func_create_storage_save_lock; then
 		result=1
 		logger -t "Storage restore" "Cannot create storage save lock before restore: $slk"
 		return 1
@@ -921,7 +930,7 @@ func_restore()
 func_erase()
 {
 	# Block concurrent persistence before touching the flash partition.
-	if ! touch "$slk"; then
+	if ! func_create_storage_save_lock; then
 		result=1
 		logger -t "Storage" "Cannot create storage save lock before MTD erase: $slk"
 		return 1
@@ -960,7 +969,7 @@ func_erase()
 func_reset()
 {
 	# Keep persistence disabled until the replacement defaults are complete.
-	if ! touch "$slk"; then
+	if ! func_create_storage_save_lock; then
 		result=1
 		logger -t "Storage reset" "Cannot create storage save lock: $slk"
 		return 1
@@ -1845,7 +1854,7 @@ erase)
 	;;
 reset)
 	# Establish the save barrier before stopping apps or touching the tree.
-	if ! touch "$slk"; then
+	if ! func_create_storage_save_lock; then
 		result=1
 		logger -t "Storage reset" "Cannot create storage save lock: $slk"
 	elif ! func_stop_apps; then

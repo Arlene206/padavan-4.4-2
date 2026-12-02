@@ -195,6 +195,20 @@ test ! -e "$sandbox/private/storage_locked"
 test ! -s "$RSTAT_KILL_LOG"
 test ! -s "$MV_COUNT_FILE"
 
+# A dangling save-lock symlink must not create its target or mutate live storage.
+ln -s "$sandbox/private/missing-save-lock-target" "$sandbox/private/storage_locked"
+if run_restore; then
+	echo "restore followed a dangling save-lock symlink" >&2
+	exit 1
+fi
+test -L "$sandbox/private/storage_locked"
+test ! -e "$sandbox/private/missing-save-lock-target"
+grep -Fqx 'old=preserve-me' "$sandbox/storage/original.conf"
+test -s "$sandbox/private/storage-restore.tar.bz2"
+test ! -s "$RSTAT_KILL_LOG"
+test ! -s "$MV_COUNT_FILE"
+rm "$sandbox/private/storage_locked"
+
 # A sub-64 KiB compressed upload must not expand without bound into tmpfs.
 mkdir -p "$sandbox/oversized"
 cp "$sandbox/incoming/start_script.sh" "$sandbox/oversized/start_script.sh"
