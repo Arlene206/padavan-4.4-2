@@ -199,13 +199,15 @@ rc_bridge_init_switch_phy_reconcile(int switch_setup_status,
 
 
 /*
- * WAN is ready only after switch VLAN isolation and PHY reconciliation have
- * both completed successfully. A preflight failure remains fail-closed.
+ * WAN is ready only after the complete switch configuration (VLAN, base,
+ * storm-control and link setup) and PHY reconciliation both succeed.
+ * A non-VLAN switch failure deliberately leaves WAN powered down, so it must
+ * block WAN startup even when the quiesce operation itself succeeds.
  */
 static inline int
-rc_bridge_init_wan_readiness_status(int vlan_status, int phy_status)
+rc_bridge_init_wan_readiness_status(int switch_setup_status, int phy_status)
 {
-	return vlan_status != 0 ? vlan_status : phy_status;
+	return switch_setup_status != 0 ? switch_setup_status : phy_status;
 }
 
 /*

@@ -1,3 +1,12 @@
+## 2026-12-03 05:29 CST — Block WAN startup after any switch configuration failure
+
+- Source review found a fail-closed gap in the readiness handoff: `init_bridge()` aggregates VLAN, switch base, storm-control and link configuration into `switch_config_status` and deliberately powers down the WAN PHY if any of them fail. But it published WAN readiness using only `switch_vlan_setup_status` plus the status of the successful quiesce operation. Thus a base/storm/link failure with a successful PHY-off operation became status 0 and could pass PID 1's firewall/WAN-start gate.
+- The readiness publisher now consumes the complete `switch_config_status`, not only the VLAN result. The policy test explicitly covers a non-VLAN setup error alongside successful quiesce; the Process lifecycle workflow now checks the aggregate status reaches WAN readiness and that the stale VLAN-only sentinel is gone.
+- This is a separate follow-on fix to checked switch link NVRAM handling; it closes the downstream fail-open path that would otherwise defeat the earlier error propagation. No local compile/test result is claimed; exact-SHA Process lifecycle and firmware Actions are the validation gate.
+- Parent `2bad564aa88ddb17aa4e39db1b0434b2b49a6bc8` had exact-head Actions in progress at the last check, including Process lifecycle and XY-C1. Do not transfer those parent results to this commit.
+
+---
+
 ## 2026-12-03 05:26 CST — Preserve explicit WAN/LAN switch port status contracts
 
 - Exact-SHA Process lifecycle run #46973726720 on parent `6b69e4c52a05f886ad93cac32da3485e6b62dc7d` failed at step 107, “Verify LAN startup error propagation through PID 1 and LAN restart.” Its embedded source audit still expects explicit `phy_set_link_port(SWAPI_PORT_WAN,...)` and `phy_set_link_port(SWAPI_PORT_LAN1+i,...)` calls with separate one-line WAN/LAN status records. The checked-NVRAM patch had hidden these behind a calculated `port_id`; this was a source-contract mismatch, not a compiler/runtime regression.

@@ -741,6 +741,12 @@ test_wan_readiness_requires_confirmed_switch_isolation_and_phy(void)
 	assert(rc_bridge_init_wan_readiness_status(EIO, 0) == EIO);
 	assert(rc_bridge_init_wan_readiness_status(-1, 0) == -1);
 
+	/*
+	 * Base, storm-control or link setup can also fail after VLAN succeeds.
+	 * Successful WAN-PHY quiesce must not turn that setup failure into READY.
+	 */
+	assert(rc_bridge_init_wan_readiness_status(ENXIO, 0) == ENXIO);
+
 	/* PHY enable/quiesce failures independently block WAN. */
 	assert(rc_bridge_init_wan_readiness_status(0, EIO) == EIO);
 	assert(rc_bridge_init_wan_readiness_status(0, ETIMEDOUT) == ETIMEDOUT);

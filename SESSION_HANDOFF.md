@@ -1,37 +1,37 @@
-# Current handoff — 2026-12-03 05:26 CST (explicit switch port status paths)
+# Current handoff — 2026-12-03 05:29 CST (full switch setup gates WAN readiness)
 
 ## Current repository state
 
-- Repository `Arlene206/padavan-4.4-2`; active `main`; source parent for this corrective slice: `1f73772abddd9a516aafddf9999ef3c0e68bf415`.
+- Repository `Arlene206/padavan-4.4-2`; active `main`; parent for this atomic readiness fix: `2bad564aa88ddb17aa4e39db1b0434b2b49a6bc8`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- Concurrent UDB commit `1f73772abddd9a516aafddf9999ef3c0e68bf415` is included in this parent; it invalidates cached header/tag/PID/size/payload when a record cursor changes offset, with same-position preservation regression.
-- No local checkout/compiler/build tree. Legacy PR #1 remains closed/unmerged and superseded by `74b66ff960457379518d13c723c44a3515e6a228`.
+- Main-only. No local checkout/compiler/build tree. Legacy PR #1 remains closed/unmerged and superseded by `74b66ff960457379518d13c723c44a3515e6a228`.
+- Concurrent commit `1f73772abddd9a516aafddf9999ef3c0e68bf415` fixed UDB cursor-position header/payload identity invalidation. Commit `2bad564aa88ddb17aa4e39db1b0434b2b49a6bc8` restored explicit WAN/LAN switch port apply/status calls required by the existing Process lifecycle source contract; exact Actions were pending at the last check.
 
 ## Active task
 
-- Commit `6b69e4c52a05f886ad93cac32da3485e6b62dc7d` introduced checked NVRAM reads for all WAN/LAN switch link-speed and flow-control settings, preserving legacy missing/out-of-range defaults while propagating backend failures. It snapshots every selector before touching any PHY.
-- Its exact-SHA Process lifecycle run #46973726720 failed at step 107 because the embedded source audit requires explicit `phy_set_link_port(SWAPI_PORT_WAN,...)`, `phy_set_link_port(SWAPI_PORT_LAN1+i,...)`, and per-port WAN/LAN status records. The first patch consolidated application behind a computed `port_id`, making this static contract fail even though all earlier workflow steps passed.
-- This corrective slice restores those explicit port-specific calls and status records while retaining complete NVRAM preflight before the first PHY setting. The local source checker pins both port paths and the ordering.
+- `6b69e4c` propagated switch link-setting NVRAM read errors and preflighted all WAN/LAN selectors before PHY writes.
+- Follow-up source review found its fail-closed path was not complete: `init_bridge()` accumulated VLAN, base, storm-control and link-configuration failures in `switch_config_status` and quiesced WAN PHY on any failure, but published readiness from only `switch_vlan_setup_status` and the result of that successful quiesce. A non-VLAN failure could therefore be converted back to READY and pass PID 1's WAN-start gate even while WAN PHY was intentionally powered down.
+- This fix passes aggregate `switch_config_status` into `rc_bridge_init_wan_readiness_status()`. The policy regression includes a base/storm/link failure with successful WAN quiesce; Process workflow static contract now requires aggregate status and removes the VLAN-only sentinel.
 
 ## Verification boundary
 
-- Parent `6b69e4c`: process inventory #46973726843 SUCCESS; AI handoff #46973727279 SUCCESS; numerous other regression workflows SUCCESS. Process lifecycle #46973726720 FAILED only at source-contract step 107. NVRAM audit #46973727233 CANCELLED after its first 23 steps passed; it did not report a failing assertion. XY-C1 #46973726780 was IN_PROGRESS at Build XY-C1. These results apply only to the parent SHA.
-- This corrective source/checker/handoff change is one atomic main commit (THIS COMMIT). Inspect exact-head Process lifecycle, NVRAM and SkipDBv2 Actions. No local compile/test is claimed.
-- Do not claim firmware L3 until Build XY-C1, TRX verification and artifact upload pass on the same exact production SHA. Physical-router L4 remains NOT VERIFIED.
+- Parent `2bad564aa88ddb17aa4e39db1b0434b2b49a6bc8`: exact-head Actions must not be counted as validation of this new SHA. Earlier process run #46973726720 exposed an embedded static-contract mismatch from computed `port_id`; commit `2bad564` restores the existing explicit WAN/LAN path required by that test.
+- No local compilation or tests. Exact-head Process lifecycle workflow must pass both the switch WAN readiness integration and checked link NVRAM source contract. Also check NVRAM audit, SkipDBv2 and XY-C1.
+- Firmware L3 requires Build XY-C1, TRX verification and artifact upload on one exact SHA. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch current main and exact-head Actions for THIS COMMIT. Require Process lifecycle step 107 and its WAN checked-NVRAM integration, plus NVRAM audit and SkipDBv2 regression, to pass. Inspect exact failing logs if not.
-2. Check exact-SHA XY-C1 through Build XY-C1, TRX verification and artifact upload; only terminal success on the same SHA establishes firmware L3.
-3. Continue the independent network/wireless and service lifecycle audit queue with source-backed defects and regression coverage.
+1. Fetch live main and exact-head Actions for THIS COMMIT. Inspect Process lifecycle, especially aggregate switch readiness and switch-link NVRAM preflight; fix exact-SHA failures before advancing.
+2. Require NVRAM transaction boundary and SkipDBv2 workflows to pass on this SHA; distinguish cancelled workflows from failures.
+3. Check XY-C1 Build, TRX verification and artifact upload on the same SHA before any firmware L3 claim. Continue independent network/wireless and service lifecycle audit while jobs are pending.
 
 ## Mandatory handoff checkpoint
 
-Before ending, leave exact first action, commit SHA, test evidence and current Actions state. Continue independent work while Actions are pending; do not ask the user to choose the next task.
+Before ending, leave exact first action, commit SHA, test evidence and current Actions state. Continue independent safe work while CI is pending.
 
 # Cross-session execution mandate
 
-Keep logical source/test/checker changes atomic. Create all blobs, one complete Git tree and a commit from the observed parent; update only `main` with `force:false` and exact `expected_sha`, re-fetching main before update. Never force-push, create feature branches/PRs, or modify the frozen backup.
+Use one atomic Git tree/commit per logical source/test/checker slice. Re-fetch main before tree creation and immediately before updating the ref; update only `main` with `force:false` and exact `expected_sha`. Never force-push, create feature branches/PRs, or modify the frozen backup.
 
 
 ---

@@ -346,7 +346,6 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	rc_bridge_init_status_t bridge_status;
 	int operation_status;
 	int switch_config_status = 0;
-	int switch_vlan_setup_status = is_ap_mode ? 0 : EIO;
 	int switch_power_status;
 	int rt_ap_start_status = 0;
 	int wl_ap_start_status = 0;
@@ -446,7 +445,6 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	{
 		/* set switch bridge mode and vlan isolation */
 		operation_status = switch_config_vlan(1);
-		switch_vlan_setup_status = operation_status;
 		switch_config_status = rc_first_service_start_status(
 			switch_config_status, operation_status);
 		rc_bridge_init_record(&bridge_status, "switch VLAN setup", operation_status);
@@ -503,10 +501,10 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 			   "switch topology setup incomplete (status=%d); WAN PHY left powered down",
 			   switch_config_status);
 	}
-	/* Publish WAN readiness only after VLAN and PHY state are both known. */
+	/* Publish WAN readiness only after all switch setup and PHY state are known. */
 	if (switch_wan_status)
 		*switch_wan_status = rc_bridge_init_wan_readiness_status(
-			switch_vlan_setup_status, switch_power_status);
+			switch_config_status, switch_power_status);
 
 #if defined (USE_SINGLE_MAC)
 	if (!is_ap_mode)
