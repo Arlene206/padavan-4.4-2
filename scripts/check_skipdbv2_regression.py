@@ -508,6 +508,8 @@ checks = {
         "pos < (PID_TYPE)sizeof(PID_TYPE)",
         "UDBRecord *UDBRecords_nextRecord(UDBRecords *self)",
         "UDBRecord *UDBRecords_recordAfter_(UDBRecords *self, UDBRecord *record)",
+        "UDBRecord *UDBRecords_recordAfterKnownPosition_(UDBRecords *self,",
+        "return UDBRecords_recordAfterKnownPosition_(self, record);",
         "static int UDBRecords_nextPosition_(UDBRecord *record, PID_TYPE *next_pos)",
         "UDBRecordHeader previous_header;",
         "if (!UDBRecord_readHeader(record))",
@@ -521,6 +523,8 @@ checks = {
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordsInternal.h": [
         "UDBRecords_firstEmptyRecordPosAtKnownPosition_(UDBRecords *self,",
         "UDBRecord *UDBRecords_recordAtKnownPosition_(UDBRecords *self, PID_TYPE pos)",
+        "UDBRecord *UDBRecords_recordAfterKnownPosition_(UDBRecords *self,",
+        "Use only with a record returned from the trusted free-list cache or a",
         "Use only for positions derived from the PID index or a validated physical",
         "Only call after validating or constructing the target physical boundary.",
     ],
@@ -670,6 +674,8 @@ checks = {
         "UDBRecords_firstEmptyRecordPosAtKnownPosition_(self->records,",
         "static int UDB_compactionStreamsAreOpen_(UDB *self)",
         "UDB_compactionStreamsAreOpen_(self)",
+        "UDBRecords_recordAfterKnownPosition_(self->records, firstEmptyRecord)",
+        "firstEmptyRecord came from the validated free-list cache.",
         "static int UDB_compactStepOnce_(UDB *self)",
         "int UDB_compactStepFor_(UDB *self, double maxSeconds)",
         "clock_gettime(CLOCK_MONOTONIC, &started)",
@@ -7277,6 +7283,22 @@ if "UDBRecords_firstEmptyRecordPosAtKnownPosition_" in records_header:
     raise SystemExit("trusted UDB free-list setter leaked into the public API header")
 if "UDBRecords_firstEmptyRecordPosAtKnownPosition_(self, pos)" not in records_cursor_semantic:
     raise SystemExit("record removal bypasses the trusted setter after boundary validation")
+public_after_start = records_cursor_semantic.find(
+    "UDBRecord *UDBRecords_recordAfter_(UDBRecords *self, UDBRecord *record)"
+)
+public_after_end = records_cursor_semantic.find(
+    chr(10) + "/*\n * Fast path", public_after_start
+)
+public_after_body = (
+    records_cursor_semantic[public_after_start:public_after_end]
+    if public_after_start >= 0 and public_after_end > public_after_start else ""
+)
+if "UDBRecord_headerAtBoundary_(self->file, record->pos" not in public_after_body:
+    raise SystemExit("public relative record lookup must validate arbitrary input positions")
+if "UDBRecords_recordAfterKnownPosition_(self, record)" not in public_after_body:
+    raise SystemExit("public relative record lookup must delegate only after validation")
+if "UDBRecords_recordAfterKnownPosition_(self->records, firstEmptyRecord)" not in records_compact_semantic:
+    raise SystemExit("compaction must use the trusted free-list cursor to avoid repeated full-chain scans")
 if records_compact_semantic.count("UDBRecords_firstEmptyRecordPosAtKnownPosition_(") != 3:
     raise SystemExit("compaction must use the trusted setter for its known boundaries")
 remove_start = udb_record_write.find("int UDBRecord_remove(UDBRecord *self)")

@@ -73,7 +73,8 @@ static int UDB_compactStepOnce_(UDB *self)
 	if (NULL == firstEmptyRecord || !UDBRecord_isEmpty(firstEmptyRecord))
 		return 0;
 
-	record = UDBRecords_recordAfter_(self->records, firstEmptyRecord);
+/* firstEmptyRecord came from the validated free-list cache. */
+	record = UDBRecords_recordAfterKnownPosition_(self->records, firstEmptyRecord);
 	/*
 	 * A larger hole must leave room for a complete residual header. The
 	 * destination can otherwise fit the row, but the remainder would be too

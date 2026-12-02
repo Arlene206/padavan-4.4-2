@@ -77,21 +77,36 @@ UDBRecord *UDBRecords_nextRecord(UDBRecords *self)
 	return UDBRecords_recordAtKnownPosition_(self, nextPos);
 }
 
-UDBRecord *UDBRecords_recordAfter_(UDBRecords *self, UDBRecord *record)
+/*
+ * Internal relative lookup for a record position already trusted by the
+ * free-list cache or a validated cursor. Keep compaction from rescanning the
+ * entire file for every hole/row pair.
+ */
+UDBRecord *UDBRecords_recordAfterKnownPosition_(UDBRecords *self,
+                                                UDBRecord *record)
 {
 	PID_TYPE nextPos;
+
+	if (NULL == self || NULL == record || NULL == self->record ||
+		NULL == self->file || record->file != self->file)
+		return NULL;
+	if (!UDBRecords_nextPosition_(record, &nextPos))
+		return NULL;
+	return UDBRecords_recordAtKnownPosition_(self, nextPos);
+}
+
+/* Public callers may supply arbitrary record pointers, so verify the origin. */
+UDBRecord *UDBRecords_recordAfter_(UDBRecords *self, UDBRecord *record)
+{
 	UDBRecordHeader persisted_header;
 
 	if (NULL == self || NULL == record || NULL == self->record ||
 		NULL == self->file || record->file != self->file)
 		return NULL;
-	/* This API accepts an external record pointer; reject payload offsets. */
 	if (!UDBRecord_headerAtBoundary_(self->file, record->pos,
 			&persisted_header))
 		return NULL;
-	if (!UDBRecords_nextPosition_(record, &nextPos))
-		return NULL;
-	return UDBRecords_recordAtKnownPosition_(self, nextPos);
+	return UDBRecords_recordAfterKnownPosition_(self, record);
 }
 
 
