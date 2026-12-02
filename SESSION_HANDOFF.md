@@ -2,25 +2,24 @@
 
 ## Current repository state
 
-- Main at start of checker follow-up: `977ddee7bfce00e1027638ceedad5d4b3aedc334`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
-- MTD production fixes: `bd76518c73785d35c9a56a8d075e1ff0152b2bf3` maps `-p` to absolute NAND bad-block/erase/JFFS2 offsets and validates partition windows; `084f73d1d849a37b0fbbb2bbae658e1d543233bc` bounds every write, including no-erase mode. Exact MTD #46816500555 on `084f73d` PASS; NVRAM #46816500567 on `084f73d` PASS.
-- UDB payload-header removal repair `977ddee7bfce00e1027638ceedad5d4b3aedc334` exports the physical-boundary walker from `UDBRecordMove.c` and uses it in `UDBRecord_remove()`. Regression embeds a plausible header in live payload and checks both direct and wrapper removal reject it without journal mutation, preserving the owner payload.
-- Exact SkipDBv2 #46817202789 on `977ddee` failed in the source integration checker before configure/build/CTest. Log identifies two stale expectations: it still required `UDBRecord_remove()` to call `UDBRecord_readHeader(self)`, and expected the physical-boundary helper to remain static. This follow-up aligns both source contracts with the shared helper and zero-initializes the fake header including padding.
-- Exact AI handoff #46817202761, MiniUPnP UDP #46817202756, select #46817202810, 802.1x #46817202865, NFQUEUE #46817202902 and Process inventory #46817202930 PASS on `977ddee`.
-- NVRAM #46817202864 and XY-C1 firmware validation #46817202814 were IN_PROGRESS at last poll on exact SHA `977ddee`. Firmware Build/TRX/artifact must be reported separately; no hardware L4.
+- Main at start of checker syntax repair: 3d3d724bdac1e02c4cacd31db8ec3649dc4981f8; frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807, read-only.
+- MTD production fixes: bd76518c73785d35c9a56a8d075e1ff0152b2bf3 maps -p to absolute NAND bad-block/erase/JFFS2 offsets; 084f73d1d849a37b0fbbb2bbae658e1d543233bc bounds every MTD write to remaining physical capacity. Exact MTD #46816500555 and NVRAM #46816500567 on 084f73d PASS.
+- UDB removal boundary fix 977ddee7bfce00e1027638ceedad5d4b3aedc334 exports the record extent-chain validator for UDBRecord_remove and adds a payload-embedded fake-header regression.
+- SkipDBv2 #46817202789 on 977ddee failed at stale source contracts before CMake/CTest. Checker follow-up 3d3d724bdac1e02c4cacd31db8ec3649dc4981f8 updated those expectations, but left an unterminated Python string in the UDBRecordMove.c source-contract list. Exact run #46817518649 failed at Python parsing before configure/build/CTest. This commit closes the string. The C regression has not yet run.
+- On exact SHA 977ddee, ancillary AI handoff #46817202761, UDP #46817202756, select #46817202810, 802.1x #46817202865, NFQUEUE #46817202902, Process inventory #46817202930 and NVRAM #46817202864 PASS. XY-C1 #46817202814 remained IN_PROGRESS on 977ddee.
+- Hardware router L4 remains NOT VERIFIED.
 
 ## Active task — Complete UDB removal-boundary validation
 
-- The checker now expects the shared exported helper in the Move module and its use in `UDBRecord_remove()`.
-- Run exact-head SkipDBv2 workflow. Require source contract PASS, configure/build all targets PASS, and full CTest PASS before closing this slice.
-- Poll exact SHA NVRAM and XY-C1; do not infer hardware L4.
+- Run exact-head SkipDBv2 workflow. Require source contract PASS, configure/build all targets PASS, and full CTest PASS.
+- Poll XY-C1 run #46817202814 and record Build, TRX validation and artifact upload separately.
+- Continue the UDB/JFile persistence error-propagation audit after validation.
 
 ## Exact validation and next action
 
-- Parent SkipDBv2 #46817202789: FAIL at the static source checker due to stale ownership tokens. Configure/build/CTest skipped; no C-test result was produced.
-- Parent exact ancillary AI handoff/UDP/select/802.1x/NFQUEUE/Process inventory: PASS.
-- Parent exact NVRAM #46817202864 and XY-C1 #46817202814 remained IN_PROGRESS at last poll.
-- First next action: inspect the exact-head SkipDBv2 run for this checker correction. If it reaches CTest and exposes a boundary regression issue, fix the actual defect rather than weakening the test. Continue the UDB persistence error-propagation audit after validation.
+- Parent SkipDBv2 #46817518649: FAIL due Python SyntaxError at checker line 735; configure/build/CTest skipped.
+- First next action: inspect exact-head SkipDBv2 workflow from this syntax repair. If CTest exposes a boundary regression issue, fix the underlying issue.
+- NVRAM #46817202864 on 977ddee PASS; XY-C1 #46817202814 on 977ddee was still running at last poll.
 
 ## Cross-session execution mandate
 

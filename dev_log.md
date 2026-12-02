@@ -1,3 +1,13 @@
+## 2026-12-02 UTC — Repair SkipDBv2 source checker syntax
+
+- Parent main SHA: 3d3d724bdac1e02c4cacd31db8ec3649dc4981f8; frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- SkipDBv2 #46817518649 on 3d3d724 failed in Python parsing before source checks: the updated source contract omitted a closing quote and comma for the exported UDBRecord_headerAtBoundary_ matcher. Fixed the exact list entry.
+- The checker continues to require removal to use the shared physical-boundary helper and the helper definition to be externally visible. No production or test source changed.
+- On prior SHA 977ddee, AI handoff, UDP, select, 802.1x, NFQUEUE, Process inventory and NVRAM checks passed; XY-C1 was still pending.
+- Resulting commit: THIS COMMIT.
+
+---
+
 ## 2026-12-02 UTC — Align UDB boundary checker with shared helper
 
 - Parent main SHA: `977ddee7bfce00e1027638ceedad5d4b3aedc334`; frozen backup: `72f4f157a084f8184b9597ca5bf334b8080e5807`.

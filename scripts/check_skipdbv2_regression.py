@@ -732,7 +732,7 @@ checks = {
         "Datum UDBRecord_readDatum(UDBRecord *self)",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordMove.c": [
-        "int UDBRecord_headerAtBoundary_(JFile *file, PID_TYPE targetPos,
+        "int UDBRecord_headerAtBoundary_(JFile *file, PID_TYPE targetPos,",
         "int UDBRecord_moveToPos_(UDBRecord *self, PID_TYPE newPos)",
         "UDBRecordHeader old_header, destination_header;",
         "UDBRecord_headerAtBoundary_(self->file, self->pos, &self->header)",
