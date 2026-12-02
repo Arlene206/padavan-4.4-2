@@ -1,3 +1,12 @@
+## 2026-12-03 — Clear cached UDB header metadata when a record cursor changes position
+
+- The previous file-rebind fix reset position/header/data on a backing-file switch, but `UDBRecord_setPos_()` still invalidated only payload bytes. The cached header (tag, PID and size) is also tied to a physical offset; public accessors could therefore report the old row after changing the cursor, including `UDBRecord_setPosToEnd()`.
+- The setter now clears cached tag/PID/size and payload when the offset changes, before storing the new position. Same-position assignments preserve the valid identity/cache. The two-row regression now asserts same-position preservation and complete header/payload invalidation on a changed position; subsequent traversal must still load the next row normally.
+- Concurrent parent commit `6b69e4c52a05f886ad93cac32da3485e6b62dc7d` fixed switch link NVRAM read propagation with a checked policy and all-port preflight; preserved its source/test/checker changes in this rebase.
+- Parent SHA `6558a3d21927b33fdfe83fe8c7b9a8094dcbf474`: SkipDBv2, AI handoff, Process lifecycle and 802.1x PASS; NVRAM audit CANCELLED after 23 successful stages (no failed step); XY-C1 still IN_PROGRESS at Build, with TRX/artifact pending. No local build/test result.
+
+---
+
 ## 2026-12-03 05:22 CST — Preserve switch link-setting NVRAM failures
 
 - `switch_config_link()` read WAN and LAN speed/flow selectors through `nvram_safe_get_int()`. That getter calls `nvram_get_int()`, which converts a failed checked read into zero; the range helper can then treat zero as a valid AUTO mode or silently apply the fallback. Unlike the adjacent switch base/storm setup, these NVRAM backend errors never reached bridge startup status or the WAN PHY fail-closed reconciliation.

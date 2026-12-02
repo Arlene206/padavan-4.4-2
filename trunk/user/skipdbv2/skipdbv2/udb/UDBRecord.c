@@ -71,8 +71,17 @@ void UDBRecord_setJFile_(UDBRecord *self, JFile *file)
 void UDBRecord_setPos_(UDBRecord *self, PID_TYPE pos)
 {
     if (self) {
-        if (self->pos != pos && self->data != NULL)
-            UArray_setSize_(self->data, 0);
+        if (self->pos != pos) {
+            /*
+             * The cached header and payload describe the old record offset.
+             * Clear both before the cursor starts referring to a new row.
+             */
+            self->header.tag = RECORD_TAG_EMPTY;
+            self->header.pid = 0;
+            self->header.size = 0;
+            if (self->data != NULL)
+                UArray_setSize_(self->data, 0);
+        }
         self->pos = pos;
     }
 }

@@ -1357,6 +1357,30 @@ static int test_cursor_reposition_invalidates_payload_cache(void)
         goto done;
     }
 
+    /*
+     * The public position setter must invalidate the whole cached record
+     * identity, not just payload bytes. Repeating the same position preserves
+     * a valid cache; changing the offset drops PID/size/tag and payload.
+     */
+    {
+        PID_TYPE loaded_pos = UDBRecord_pos(next);
+        UDBRecord_setPos_(next, loaded_pos);
+        if (UDBRecord_pid(next) != second_pid ||
+            UDBRecord_size(next) != sizeof(second_payload) ||
+            UArray_size(next->data) != sizeof(second_payload)) {
+            fprintf(stderr, "same-position assignment invalidated a valid record cache\\n");
+            goto done;
+        }
+        UDBRecord_setPos_(next, loaded_pos + 1);
+        if (UDBRecord_pos(next) != loaded_pos + 1 ||
+            next->header.tag != RECORD_TAG_EMPTY ||
+            UDBRecord_pid(next) != 0 || UDBRecord_size(next) != 0 ||
+            !UDBRecord_isEmpty(next) || UArray_size(next->data) != 0) {
+            fprintf(stderr, "record position change retained stale header or payload state\\n");
+            goto done;
+        }
+    }
+
     passed = 1;
 
 done:

@@ -1070,6 +1070,8 @@ checks = {
         "test_cursor_reposition_invalidates_payload_cache",
         "cursor reposition retained the previous row payload cache",
         "next record payload was not readable after cache invalidation",
+        "same-position assignment invalidated a valid record cache",
+        "record position change retained stale header or payload state",
         "test_file_rebind_invalidates_payload_cache",
         "file rebind retained previous record identity or payload cache",
         "UDBRecord_pos(record) != 0",
@@ -8014,16 +8016,21 @@ position_setter_body = (
     if position_setter_start >= 0 and position_setter_end > position_setter_start else ""
 )
 position_change = position_setter_body.find("self->pos != pos")
+position_header_clear = position_setter_body.find("self->header.tag = RECORD_TAG_EMPTY;")
+position_pid_clear = position_setter_body.find("self->header.pid = 0;")
+position_size_clear = position_setter_body.find("self->header.size = 0;")
 position_cache_clear = position_setter_body.find("UArray_setSize_(self->data, 0);")
 position_store = position_setter_body.find("self->pos = pos;")
 end_delegates = "UDBRecord_setPos_(self, (PID_TYPE)pos);" in set_to_end_body
 if (
-    min(position_change, position_cache_clear, position_store) < 0 or
-    not (position_change < position_cache_clear < position_store) or
+    min(position_change, position_header_clear, position_pid_clear,
+        position_size_clear, position_cache_clear, position_store) < 0 or
+    not (position_change < position_header_clear < position_pid_clear <
+         position_size_clear < position_cache_clear < position_store) or
     not end_delegates or "if (pos >= 0)" not in set_to_end_body
 ):
     raise SystemExit(
-        "changing a UDB record cursor position must invalidate its previous payload cache"
+        "changing a UDB record cursor position must invalidate its header and payload cache while preserving same-position identity"
     )
 for moved_definition in (
     "UDBRecord_saveWithDatum_(",
