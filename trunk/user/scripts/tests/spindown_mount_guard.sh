@@ -55,6 +55,15 @@ spindown_test_mount_status()
 		spindown_mount_status "$@"
 	)
 }
+spindown_test_swap_status()
+{
+	(
+		PATH="$tmp/stat-bin:$PATH"
+		SPINDOWN_TEST_DEVICE_ROOT="$tmp/dev"
+		export PATH SPINDOWN_TEST_DEVICE_ROOT
+		spindown_swap_status "$@"
+	)
+}
 printf '%s /mnt/usb ext4 rw 0 0\n' "$tmp/dev/disk/by-uuid/sda-volume" > "$tmp/alias-mounts"
 spindown_test_mount_status sda "$tmp/alias-mounts" "$tmp/dev" && status=0 || status=$?
 [ "$status" -eq 0 ]
@@ -71,6 +80,29 @@ printf '%s /mnt/broken ext4 rw 0 0\n' "$tmp/dev/disk/by-uuid/broken" > "$tmp/ali
 spindown_test_mount_status sda "$tmp/alias-mounts" "$tmp/dev" && status=0 || status=$?
 [ "$status" -eq 2 ]
 echo "spindown device symlink aliases resolve to backing disk: PASS"
+
+# Active swap partitions may also be recorded under /dev/disk symlink names.
+cat > "$tmp/alias-swaps" <<EOF_ALIAS_SWAPS
+Filename Type Size Used Priority
+$tmp/dev/disk/by-uuid/sda-volume partition 1024 0 -2
+EOF_ALIAS_SWAPS
+spindown_test_swap_status sda "$tmp/alias-swaps" "$tmp/dev" && status=0 || status=$?
+[ "$status" -eq 0 ]
+spindown_test_swap_status sdb "$tmp/alias-swaps" "$tmp/dev" && status=0 || status=$?
+[ "$status" -eq 1 ]
+cat > "$tmp/alias-swaps" <<EOF_ALIAS_SWAPS
+Filename Type Size Used Priority
+$tmp/dev/disk/by-uuid/mmc-volume partition 1024 0 -2
+EOF_ALIAS_SWAPS
+spindown_test_swap_status mmcblk0 "$tmp/alias-swaps" "$tmp/dev" && status=0 || status=$?
+[ "$status" -eq 0 ]
+cat > "$tmp/alias-swaps" <<EOF_ALIAS_SWAPS
+Filename Type Size Used Priority
+$tmp/dev/disk/by-uuid/broken partition 1024 0 -2
+EOF_ALIAS_SWAPS
+spindown_test_swap_status sda "$tmp/alias-swaps" "$tmp/dev" && status=0 || status=$?
+[ "$status" -eq 2 ]
+echo "spindown active swap symlink aliases resolve to backing disk: PASS"
 
 cat > "$tmp/mounts" <<'EOF'
 /dev/sdaa /mnt/other ext4 rw 0 0

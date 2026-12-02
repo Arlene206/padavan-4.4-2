@@ -192,9 +192,10 @@ EOF_SPINDOWN_MOUNT_SOURCES
 spindown_swap_status() {
 	spindown_device=$1
 	spindown_swaps_file=$2
+	spindown_device_root=${3:-/dev}
 
 	if [ -z "$spindown_device" ] || [ -z "$spindown_swaps_file" ] ||
-	   [ ! -r "$spindown_swaps_file" ]; then
+	   [ -z "$spindown_device_root" ] || [ ! -r "$spindown_swaps_file" ]; then
 		return 2
 	fi
 	if spindown_swap_snapshot=$(cat "$spindown_swaps_file" && printf '.'); then
@@ -210,7 +211,8 @@ spindown_swap_status() {
 ') ;;
 		*) return 2 ;;
 	esac
-	printf '%s' "$spindown_swap_snapshot" | awk -v dev="/dev/$spindown_device" '
+
+	if ! spindown_swap_sources=$(printf '%s' "$spindown_swap_snapshot" | awk '
 NR == 1 {
 	if (NF != 5 || $1 != "Filename" || $2 != "Type" || $3 != "Size" ||
 	    $4 != "Used" || $5 != "Priority")
@@ -224,25 +226,30 @@ NF == 0 { next }
 		invalid = 1
 		next
 	}
-	source = $1
-	if (source == dev) {
-		found = 1
-	} else if (index(source, dev) == 1) {
-		suffix = substr(source, length(dev) + 1)
-		if (suffix ~ /^[0-9]+$/ || suffix ~ /^p[0-9]+$/)
-			found = 1
-	}
+	if ($2 == "partition")
+		print $1
 }
 END {
 	if (NR == 0 || invalid)
 		exit 2
-	exit !found
-}'
-	spindown_awk_status=$?
-	case "$spindown_awk_status" in
-		0|1) return "$spindown_awk_status" ;;
-		*) return 2 ;;
-	esac
+}'); then
+		return 2
+	fi
+
+	while IFS= read -r spindown_swap_source; do
+		[ -n "$spindown_swap_source" ] || continue
+		spindown_mount_source_matches_device "$spindown_swap_source" "$spindown_device" "$spindown_device_root"
+		spindown_swap_source_status=$?
+		case "$spindown_swap_source_status" in
+			0) return 0 ;;
+			1) ;;
+			*) return 2 ;;
+		esac
+	done <<EOF_SPINDOWN_SWAP_SOURCES
+$spindown_swap_sources
+EOF_SPINDOWN_SWAP_SOURCES
+
+	return 1
 }
 
 # Refuse to spin down a mounted disk or any of its partitions.

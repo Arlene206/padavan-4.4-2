@@ -1199,6 +1199,8 @@ jobs:
           assert 'stat -c %h "$lock_file"' in spindown
           assert 'if ! spindown_validate_lock_file "$spindown_lock_file"; then' in spindown
           assert "spindown_mount_source_matches_device()" in spindown
+          assert 'spindown_mount_source_matches_device "$spindown_swap_source" "$spindown_device" "$spindown_device_root"' in spindown
+          assert "spindown active swap symlink aliases resolve to backing disk: PASS" in spindown_test
           assert "stat -L -c '%F:%t:%T'" in spindown
           assert '[ -L "$spindown_mount_source" ] || return 1' in spindown
           assert "by-uuid/sda-volume" in spindown_test
