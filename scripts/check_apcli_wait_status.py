@@ -68,8 +68,7 @@ require("wait_apcli_connected(" not in launch_wanx,
 apcli_wait = body(WAN, "wan_apcli_wait_status_if_needed(char *ifname)")
 require("if (!is_man_wisp(ifname))" in apcli_wait and "return 0;" in apcli_wait,
         "AP-client polling must remain conditional on WISP interface identity")
-require("rc_wan_apcli_wait_status(wait_apcli_connected(ifname, 3))" in
-        "".join(apcli_wait.split()),
+require("rc_wan_apcli_wait_status(wait_apcli_connected(ifname, 3))" in apcli_wait,
         "AP-client helper must normalize timeout and wait errors")
 
 wan_start = body(WAN, "start_wan(void)")
