@@ -392,8 +392,21 @@ size_t JFile_fwrite(JFile *self, void *buf, size_t size, size_t nobjs)
 			fwrite(&total, sizeof(total), 1, log) != 1 ||
 			fwrite(buf, size, nobjs, log) != nobjs ||
 			fputc(JFILE_END_TRANSACTION_ITEM, log) == EOF) {
-			/* Remove a partial record so later writes cannot hide behind it. */
-			(void)fflush(log);
+			int write_errno = errno;
+
+			/*
+			 * Do not truncate while failed stdio output may still be buffered.
+			 * If flush fails, the stream is unsafe to reuse: close it and let
+			 * startup discard the incomplete journal tail.
+			 */
+			if (fflush(log) != 0) {
+				int flush_errno = errno;
+				(void)fclose(log);
+				self->log = NULL;
+				errno = flush_errno ? flush_errno :
+					(write_errno ? write_errno : EIO);
+				return 0;
+			}
 			clearerr(log);
 			if (ftruncate(fileno(log), (off_t)log_start) == 0) {
 				clearerr(log);
@@ -405,6 +418,7 @@ size_t JFile_fwrite(JFile *self, void *buf, size_t size, size_t nobjs)
 				fclose(log);
 				self->log = NULL;
 			}
+			errno = write_errno ? write_errno : EIO;
 			return 0;
 		}
 		nobjsWritten = nobjs;

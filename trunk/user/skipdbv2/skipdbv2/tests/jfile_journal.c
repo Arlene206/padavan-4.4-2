@@ -8,6 +8,35 @@
 #include <fcntl.h>
 #include <unistd.h>
 
+#ifdef JFILE_TEST_LINK_WRAP
+static FILE *jfile_failure_stream;
+static unsigned int jfile_fail_fwrite_call;
+static int jfile_fail_fflush_once;
+
+size_t __real_fwrite(const void *ptr, size_t size, size_t count, FILE *stream);
+int __real_fflush(FILE *stream);
+
+size_t __wrap_fwrite(const void *ptr, size_t size, size_t count, FILE *stream)
+{
+	if (stream == jfile_failure_stream && jfile_fail_fwrite_call > 0 &&
+		--jfile_fail_fwrite_call == 0) {
+		errno = EIO;
+		return 0;
+	}
+	return __real_fwrite(ptr, size, count, stream);
+}
+
+int __wrap_fflush(FILE *stream)
+{
+	if (stream == jfile_failure_stream && jfile_fail_fflush_once) {
+		jfile_fail_fflush_once = 0;
+		errno = EIO;
+		return EOF;
+	}
+	return __real_fflush(stream);
+}
+#endif
+
 static int file_contains(JFile *file, long offset, const char *expected)
 {
 	char actual[128];
@@ -197,6 +226,69 @@ done:
 	return passed;
 }
 
+#ifdef JFILE_TEST_LINK_WRAP
+static int test_failed_journal_rollback_flush_closes_stream(void)
+{
+	JFile *file = JFile_new();
+	const char committed[] = "durable-before-failed-write";
+	const char partial[] = "must-not-become-a-journal-record";
+	char path[128];
+	int path_len, passed = 0;
+
+	if (NULL == file)
+		return 0;
+	path_len = snprintf(path, sizeof(path), "jfile_rollback_flush_test_%ld",
+		(long)getpid());
+	if (path_len < 0 || (size_t)path_len >= sizeof(path))
+		goto done;
+	JFile_setPath_(file, path);
+	JFile_remove(file);
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log)
+		goto done;
+	if (JFile_fwrite(file, (void *)committed, sizeof(committed), 1) != 1)
+		goto done;
+	JFile_commitToFile(file);
+	if (NULL == file->file || NULL == file->log ||
+		!file_contains(file, 0, committed) ||
+		file->maxPos != (long)sizeof(committed))
+		goto done;
+
+	JFile_setPosition_(file, file->maxPos);
+	jfile_failure_stream = file->log;
+	jfile_fail_fwrite_call = 3; /* Fail payload after the two journal fields. */
+	jfile_fail_fflush_once = 1;
+	if (JFile_fwrite(file, (void *)partial, sizeof(partial), 1) != 0)
+		goto done;
+	jfile_failure_stream = NULL;
+	jfile_fail_fwrite_call = 0;
+	if (file->log != NULL) {
+		fprintf(stderr, "failed rollback flush left a writable journal stream open\n");
+		goto done;
+	}
+
+	/* Closing/reopening must trim any incomplete bytes emitted on close. */
+	JFile_close(file);
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_logSize(file) != 0 ||
+		file->maxPos != (long)sizeof(committed) ||
+		!file_contains(file, 0, committed)) {
+		fprintf(stderr, "reopen did not discard the failed-write journal tail\n");
+		goto done;
+	}
+	passed = 1;
+
+done:
+	jfile_failure_stream = NULL;
+	jfile_fail_fwrite_call = 0;
+	jfile_fail_fflush_once = 0;
+	JFile_remove(file);
+	JFile_free(file);
+	return passed;
+}
+#endif
+
 int main(void)
 {
 	JFile *file = NULL;
@@ -220,6 +312,12 @@ int main(void)
 		fprintf(stderr, "truncate closed streams while a journal commit was pending\n");
 		goto done;
 	}
+#ifdef JFILE_TEST_LINK_WRAP
+	if (!test_failed_journal_rollback_flush_closes_stream()) {
+		fprintf(stderr, "failed journal rollback flush did not fail closed\n");
+		goto done;
+	}
+#endif
 
 	file = JFile_new();
 	if (NULL == file) {
