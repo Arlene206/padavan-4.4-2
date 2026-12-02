@@ -203,6 +203,7 @@ fi
 
 cat > "$test_dir/malformed-opkg.conf" <<'EOF'
 src/gz entware https:///missing-host
+src/gz missing-host https://?query
 src/custom other https://packages.example.invalid/entware
 EOF
 if optware_bootstrap_config_is_secure "$test_dir/malformed-opkg.conf"; then

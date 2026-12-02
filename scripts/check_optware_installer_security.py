@@ -61,6 +61,7 @@ require(policy_branch < existing_branch < existing_guard < existing_exit,
         "existing opkg must load and enforce feed policy before the success short-circuit")
 require("optware_bootstrap_config_is_secure" in policy and
         "source_count == 0" in policy and 'substr(url, 1, 8) == "https://"' in policy and
+        'https_host_start ~ /[A-Za-z0-9]/' in policy and 'https_host_start == "["' in policy and
         'substr(url, 1, 6) == "file:/"' in policy and
         'substr(url, 1, 7) != "file://"' in policy and
         'substr(url, 1, 8) == "file:///"' in policy,

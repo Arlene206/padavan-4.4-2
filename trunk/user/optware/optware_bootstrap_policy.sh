@@ -112,8 +112,11 @@ optware_bootstrap_config_is_secure()
                               length(url) > 6 &&
                               (substr(url, 1, 7) != "file://" ||
                                substr(url, 1, 8) == "file:///"))
+            https_host_start = substr(url, 9, 1)
             secure_url = ((substr(url, 1, 8) == "https://" &&
-                           length(url) > 8 && substr(url, 9, 1) != "/") ||
+                           length(url) > 8 &&
+                           (https_host_start ~ /[A-Za-z0-9]/ ||
+                            https_host_start == "[")) ||
                           local_file_url)
             if (($1 != "src" && $1 != "src/gz") || NF != 3 || !secure_url)
                 invalid = 1
