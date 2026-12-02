@@ -781,6 +781,22 @@ assert "return stop_status == 0;" in service_policy
 assert "test_lan_restart_rollback_only_restarts_confirmed_stops" in service_test
 
 router_restart = c_function_body(lan, "full_restart_lan(void)")
+logger_policy = (root / "trunk/user/rc/src/logger_start_policy.h").read_text()
+logger_test = (root / "trunk/user/rc/src/tests/logger_start_policy.c").read_text()
+logger_restart = c_function_body(lan, "full_restart_lan(void)")
+logger_compact = compact(logger_restart)
+logger_read = logger_compact.index('log_remote_api_result=nvram_get_checked("log_ipaddr",&log_remote_nvram_value);')
+logger_classify = logger_compact.index("rc_logger_nvram_address_status(", logger_read)
+logger_defer = logger_compact.index("rc_logger_remote_start_deferred(", logger_classify)
+logger_restart_gate = logger_compact.index("if(log_remote)", logger_defer)
+assert logger_read < logger_classify < logger_defer < logger_restart_gate
+assert "log_remote = nvram_invmatch(" not in logger_restart
+assert "restart_status=rc_first_service_start_status(restart_status,log_remote_status);" in logger_compact
+assert "remote syslog setting is unknown during LAN restart" in logger_restart
+assert "rc_logger_remote_start_deferred" in logger_policy
+assert "rc_logger_nvram_address_status(-1,EACCES" in compact(logger_test)
+assert "rc_logger_remote_start_deferred(EIO,NULL,&defer_until_lan)" in compact(logger_test)
+
 router_abort = router_restart[router_restart.index("if (lan_status != 0)"):]
 router_restore = router_abort.index("start_lan(0, 1)")
 router_dns_start = router_abort.index("start_dns_dhcpd_locked(is_ap_mode)")

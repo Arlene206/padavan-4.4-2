@@ -82,6 +82,8 @@ on:
       - "trunk/user/rc/src/tests/wan_viptv_static_policy.c"
       - "trunk/user/busybox/busybox-1.24.x/networking/zcip.c"
       - "trunk/user/rc/src/net_lan.c"
+      - "trunk/user/rc/src/logger_start_policy.h"
+      - "trunk/user/rc/src/tests/logger_start_policy.c"
       - "trunk/user/rc/src/lan_dhcp_callback_policy.h"
       - "trunk/user/rc/src/tests/lan_dhcp_callback_policy.c"
       - "trunk/user/rc/src/bridge_init_policy.h"
@@ -173,6 +175,8 @@ on:
       - "trunk/user/busybox/busybox-1.24.x/networking/zcip.c"
 
       - "trunk/user/rc/src/net_lan.c"
+      - "trunk/user/rc/src/logger_start_policy.h"
+      - "trunk/user/rc/src/tests/logger_start_policy.c"
       - "trunk/user/rc/src/lan_dhcp_callback_policy.h"
       - "trunk/user/rc/src/tests/lan_dhcp_callback_policy.c"
       - "trunk/user/rc/src/bridge_init_policy.h"
@@ -210,6 +214,14 @@ jobs:
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/rc/src trunk/user/rc/src/tests/wan_nvram_status_policy.c -o /tmp/wan-nvram-status-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/wan-nvram-status-policy
           python3 scripts/check_lan_dhcp_deconfig.py
+      - name: Compile and run checked remote logger configuration regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/logger_start_policy.c \
+            -o /tmp/logger-start-policy
+          ASAN_OPTIONS=detect_leaks=1 /tmp/logger-start-policy
       - name: Verify WAN DHCP dltime publication follows successful lease processing
         run: python3 scripts/check_wan_dhcp_dltime_publication.py
       - name: Verify WAN DHCP metadata matches BusyBox's effective lease duration

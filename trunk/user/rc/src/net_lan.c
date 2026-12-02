@@ -50,6 +50,7 @@
 #include "switch.h"
 #include "switch_status_policy.h"
 #include "service_start_status.h"
+#include "logger_start_policy.h"
 #include "bridge_config_policy.h"
 #include "bridge_init_policy.h"
 #include "udhcpc_script_link_policy.h"
@@ -2102,9 +2103,12 @@ int
 full_restart_lan(void)
 {
 	int is_wan_err = 0, is_lan_stp = 0;
-	int is_ap_mode, log_remote, lan_status;
+	int is_ap_mode, log_remote = 0, lan_status;
 	int ap_mode_status, wan_err_status, lan_stp_status;
 	int api_result, saved_errno;
+	int log_remote_api_result, log_remote_saved_errno, log_remote_status;
+	char *log_remote_nvram_value = NULL;
+	char log_remote_address[NVRAM_MAX_VALUE_LEN + 1];
 	int dnsmasq_lock, dnsmasq_lock_errno, release_status;
 	int dnsmasq_status, dnsmasq_start_status, vpn_status;
 	int lan_start_status, wait_status;
@@ -2120,7 +2124,23 @@ full_restart_lan(void)
 			   ap_mode_status);
 		return ap_mode_status;
 	}
-	log_remote = nvram_invmatch("log_ipaddr", "");
+	errno = 0;
+	log_remote_api_result = nvram_get_checked("log_ipaddr", &log_remote_nvram_value);
+	log_remote_saved_errno = errno;
+	log_remote_status = rc_logger_nvram_address_status(
+		log_remote_api_result, log_remote_saved_errno,
+		log_remote_nvram_value, log_remote_address,
+		sizeof(log_remote_address));
+	log_remote_status = rc_logger_remote_start_deferred(
+		log_remote_status, log_remote_address, &log_remote);
+	if (log_remote_status != 0) {
+		errno = log_remote_status;
+		logmessage(LOGNAME,
+			   "remote syslog setting is unknown during LAN restart; conservatively restarting logger after LAN setup (status=%d)",
+			   log_remote_status);
+		restart_status = rc_first_service_start_status(
+			restart_status, log_remote_status);
+	}
 	if (!is_ap_mode) {
 		wan_err_status = get_wan_unit_value_int_status(0, "err",
 							      &is_wan_err);
