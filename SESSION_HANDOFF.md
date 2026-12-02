@@ -2,21 +2,22 @@
 
 ## Current repository state
 
-- Active branch: `main`; latest main SHA `f0a1f13bdaee9819e5a88121030e91f0708eb37f` is a documentation-only checkpoint after production source SHA `6cf878cd9397ff5111d9d52af92868dfa7bce5ea`, which contains the bounded JFile durability-barrier retry fix. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and is read-only.
-- Exact-source SkipDBv2 Regression #46850284803 PASS: Configure/build succeeded and CTest passed 59/59, including `udb_record_storage_test` with the repeated-fsync-EINTR regression. Schedule Restore #46850284781 PASS.
-- Exact-source Process inventory #46850284639, MiniUPnP UDP/NFQUEUE/select #46850284581/#46850284800/#46850284980 and 802.1x #46850284545 PASS. NVRAM transaction audit #46850284636 is still in progress at the latest poll.
-- Exact-source XY-C1 Firmware Validation #46850284864 is still in Build XY-C1; TRX verification and artifact upload are pending. Do not claim L3 until all three succeed on this production SHA. Hardware L4 remains NOT VERIFIED.
-- AI handoff #46850285046 initially failed because `REFACTOR_ROADMAP.md` was 132,096 bytes, 1,024 bytes over its 128 KiB limit. Documentation-only follow-up #46851220961 PASS on `f0a1f13bdaee9819e5a88121030e91f0708eb37f`; the roadmap is now 126,667 bytes. This does not establish a firmware build.
-- MTD bounded-retry source `ac0214c0dfbb5675dc430b5cd37565edbcf33857` and strict numeric parser source `cffbf9ff50a29522f96ad1cf7a4677055467f2a5` have MTD host workflow #46847980097 PASS, including the numeric parser regression. The current XY-C1 run includes those production inputs.
-- UDB startup duplicate-unindexed-PID protection is in `e54e512d5c7deb9f2cf713af18b7534f85cd9402`; it preserves unique caller-assigned unindexed physical rows and O(1) indexed runtime lookup.
-- PR #1 remains closed and unmerged; its AliDDNS HMAC/CA-bootstrap work is superseded/present in main.
+- Active branch: `main`; current production/source SHA: `9116efbd00991230de1f3341e2339c08439ebb0f`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is immutable and was not modified.
+- This session completed seven atomic source commits: MTD rollover bounded EINTR (`61944d3`); firewall rollback preserves primary errno (`638609e`); JFFS2 partition reads complete short reads and bound EINTR (`051d0df`); legacy procps open uses bounded EINTR retry (`d07cc25`); MTD device opens use a shared bounded retry helper (`a8250d5`); JFFS2 source rejects non-regular files using nonblocking open plus fstat (`8e2ecea`); retry helper declaration order corrected (`9116efb`).
+- Exact-current-SHA MTD storage regression #46857374639 PASS on `9116efbd00991230de1f3341e2339c08439ebb0f`. It includes image read/seek, erase, rollover, offset, buffer, unlock, dump, verify, fixup, cleanup, NAND type, geometry, JFFS2 output/partition I/O, and final storage safety contracts.
+- Exact-current-SHA Process inventory #46857374745 PASS and NVRAM transaction boundary audit #46857374788 PASS on `9116efbd00991230de1f3341e2339c08439ebb0f`.
+- Exact-current-SHA XY-C1 Firmware Validation #46857374852 is still running at `Build XY-C1`; the 42 preceding workflow steps had succeeded at the last poll. TRX verification and artifact upload are pending. Do not claim L3 until Build, TRX and artifact all pass on this exact production SHA.
+- Historical L3 reference only: XY-C1 #46855227589 passed Build, TRX verification and artifact upload on production SHA `051d0df436be152fb8e1bd6b50bbd7c8e63d3a21`. That run does not validate the later commits now in `main`.
+- MTD exact-head run #46856944587 failed at compile on `a8250d5` because `mtd_io_open_with_retry()` preceded its `mtd_io_should_retry()` declaration in the header. Commit `9116efb` moved the adapter below the primitive; MTD workflow #46857374639 then passed all steps on the corrected current SHA.
+- The firewall rollback errno-preservation change at `638609e` passed its exact Firewall Startup Stability regression #46854640515. The JFFS2 short-read change at `051d0df` passed MTD #46855227621; that same product SHA also passed Process Inventory #46855227536, NVRAM audit #46855227558 and XY-C1 Build/TRX/artifact #46855227589.
+- Physical router/hardware L4 remains NOT VERIFIED. No claim is made for live NAND/MTD hardware or runtime router behavior.
 
-## Active task — Restore the JFileSync source-contract assertions
+## Active task — Exact-current-SHA XY-C1 firmware validation
 
-- Production fix and journal CTest passed on source SHA `6cf878cd9397ff5111d9d52af92868dfa7bce5ea`. The Python source-contract dictionary contains the `tests/jfile_journal.c` key twice; its first list actually contains JFileSync.c assertions and is shadowed by the second key. Move those source assertions into the `JFileSync.c` list, remove the duplicate key, and keep true journal-test assertions under the sole test key. Poll XY-C1 #46850284864 and NVRAM #46850284636 separately.
-- The SkipDBv2 source/test gate already passed 59/59 on this exact SHA. Inspect the current AI handoff rerun after this size correction; never reinterpret a docs-only green run as firmware evidence.
-- Continue source-level UDB recovery/durability review only where a concrete error path is verified. The record cursor closes the stream when a header read/chain check fails, and startup checks stream-open state; do not add speculative EOF handling.
-- Keep the backup frozen, indexed runtime PID lookup O(1), and hardware L4 marked NOT VERIFIED.
+- Current production source SHA is `9116efbd00991230de1f3341e2339c08439ebb0f`; exact XY-C1 run #46857374852 is at `Build XY-C1`. Poll this run and inspect its job steps.
+- If Build succeeds, confirm `Verify TRX output` and artifact upload also succeed. Only then record L3 for `9116efbd00991230de1f3341e2339c08439ebb0f`. If Build/TRX/artifact fails, fetch the failing job logs, identify the actual source/toolchain failure, fix it with a separate atomic source commit and rerun the exact-head gate.
+- MTD #46857374639, Process Inventory #46857374745 and NVRAM audit #46857374788 are already PASS on this exact source SHA; do not repeat their audits absent new evidence.
+- Continue with the next concrete source defect after checking CI; preserve main-only writes, complete-tree atomic commits, expected-SHA non-force ref updates, and the frozen backup. Do not spend time re-auditing completed work.
 
 ## Cross-session execution mandate
 

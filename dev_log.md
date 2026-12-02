@@ -1,3 +1,66 @@
+## 2026-12-02 — Correct MTD retry helper declaration order
+
+- Parent main SHA: `8e2ecea9ed525e8f637db3f54ce24c0bcc7b9fa9`; source commit: `9116efbd00991230de1f3341e2339c08439ebb0f`.
+- Exact MTD workflow #46856944587 on parent `a8250d5` failed compiling the first image-read test: `mtd_io_open_with_retry()` called `mtd_io_should_retry()` before its static definition, triggering an implicit declaration and conflicting static declaration under `-Werror`.
+- Moved the open adapter below the retry primitive in `trunk/user/mtd_write/src/mtd_io_retry_policy.h`; no behavior/API change beyond fixing declaration order.
+- Exact current MTD workflow #46857374639 PASS with all MTD host regressions and source contracts. Process Inventory #46857374745 PASS and NVRAM audit #46857374788 PASS on this SHA. XY-C1 #46857374852 was still at Build XY-C1 when checkpointed; TRX/artifact pending. L3 not yet claimed; hardware L4 NOT VERIFIED.
+
+---
+
+## 2026-12-02 — Reject non-regular JFFS2 source files
+
+- Parent main SHA: `a8250d51c76b5d281247a9b2ca56ff2ce31a89d1`; source commit: `8e2ecea9ed525e8f637db3f54ce24c0bcc7b9fa9`.
+- JFFS2 source ingestion opened paths read-only but could block indefinitely when a supplied path resolved to a FIFO. A later fstat did not help because open itself could wait for a writer.
+- Opened the source with `O_RDONLY | O_NONBLOCK`, then required `S_ISREG(st_mode)` before accepting the source size. Added an injected FIFO-mode regression and updated the source contract.
+- This commit's changes are included in descendant `9116efb`, whose MTD workflow #46857374639 passed. Exact 8e2-specific run was not separately used as validation. No L3/L4 claim for this individual source SHA.
+
+---
+
+## 2026-12-02 — Bound interrupted MTD device opens
+
+- Parent main SHA: `d07cc258e836f6ea4aba5dfa264d9d70b02df8e0`; source commit: `a8250d51c76b5d281247a9b2ca56ff2ce31a89d1`.
+- `mtd_open()` had raw opens for both `/proc/mtd`-resolved paths and the direct fallback. Persistent EINTR could make a firmware update fail on a transient signal rather than retrying safely.
+- Added shared `mtd_io_open_with_retry()`, used it for both resolved paths and the fallback, preserved the final open errno across `fclose()`, and routed JFFS2 source open through the same adapter. Tests cover EINTR→success, bounded persistent EINTR, non-EINTR errors and invalid callbacks.
+- Exact MTD workflow #46856944587 FAILED at compile due to the adapter being placed above the retry primitive declaration. This real CI failure is corrected by descendant `9116efb`; exact descendant MTD workflow #46857374639 PASS. No firmware L3 claim for this failed SHA.
+
+---
+
+## 2026-12-02 — Bound legacy procps process-file opens
+
+- Parent main SHA: `051d0df436be152fb8e1bd6b50bbd7c8e63d3a21`; source commit: `d07cc258e836f6ea4aba5dfa264d9d70b02df8e0`.
+- Legacy `read_to_buf()` in `trunk/user/shared/src/pids.c` already used bounded retry for the subsequent read, but still called raw `open()`. An EINTR on the open path could prematurely end legacy procfs scanning.
+- Reused `process_io_open_with_retry()` and `process_io_system_open`; added a source-contract assertion scoped to `read_to_buf()`.
+- Exact Process inventory/lifecycle regression #46856396883 PASS. XY-C1 #46856396914 was still running at Build when superseded by later source commits; no L3 claim for this SHA.
+
+---
+
+## 2026-12-02 — Complete short and interrupted JFFS2 partition reads
+
+- Parent main SHA: `638609e3d0d38db951cf0aced6abdee112f68a1b`; source commit: `051d0df436be152fb8e1bd6b50bbd7c8e63d3a21`.
+- `mtd_write_jffs2()` treated one short `read(outfd, ..., erasesize)` as end-of-space. POSIX permits short reads without EOF, and EINTR could be misclassified as a partial block.
+- Added `mtd_jffs2_read_eraseblock()` to complete each eraseblock across short reads, retry consecutive EINTR within the shared eight-interruption budget and reset the budget after positive progress. It distinguishes a full block, clean partial EOF and hard read failure. Added short-read, EINTR, partial EOF, EIO and persistent EINTR regressions.
+- Exact MTD #46855227621 PASS; Process Inventory #46855227536 and NVRAM audit #46855227558 PASS. Exact product-source XY-C1 #46855227589 PASS including Build XY-C1, TRX verification and artifact upload. This SHA is L3 VERIFIED; hardware L4 NOT VERIFIED.
+
+---
+
+## 2026-12-02 — Preserve firewall staging errno across rollback
+
+- Parent main SHA: `61944d317bd40e93b66036a8a70d7e0f720421f9`; source commit: `638609e3d0d38db951cf0aced6abdee112f68a1b`.
+- Core firewall restore staging failure invoked rollback and snapshot cleanup callbacks that could overwrite the primary operation's errno.
+- Added `firewall_restore_transaction_abort_preserving_errno()` and used it in the staging-failure cleanup path. Regressions simulate rollback and unlink callbacks changing errno; the primary ENOSPC remains observable and errno-less failure is normalized to EIO. Workflow source contract binds the actual call site.
+- Exact Firewall Startup Stability regression #46854640515 PASS. NVRAM boundary #46854640801, WAN DHCP #46854640620, Process #46854640527, AP/router mode #46854640467, AI handoff #46854640464, IPv6 service #46854640388, WAN route #46854640353, Fullcone NAT #46854640349 and HTTPD Security #46854640683 also PASS. XY-C1 #46854640346 was still in progress at last observation; no L3 claim. Hardware L4 NOT VERIFIED.
+
+---
+
+## 2026-12-02 — Bound MTD rollover tail-write interruptions
+
+- Parent main SHA: `eee9dc2f3aa2959c3380d75935754d62e5598cb0`; source commit: `61944d317bd40e93b66036a8a70d7e0f720421f9`.
+- MTD partition rollover tail writes retried EINTR indefinitely, allowing an update operation to spin without observable progress.
+- Reused the shared bounded MTD retry budget, reset it only after positive write progress, and added persistent-EINTR/descriptor-cleanup and interruption-progress-reset regressions plus source-contract assertions.
+- Exact MTD storage workflow #46853771634 PASS. No exact product-source Build/TRX/artifact result was established for this SHA; L3/L4 not claimed.
+
+---
+
 ## 2026-12-02 — Exact-head verification of bounded JFile durability retries
 
 - Production source SHA: `6cf878cd9397ff5111d9d52af92868dfa7bce5ea`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
