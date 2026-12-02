@@ -20,9 +20,7 @@ watchdog_ntp_ip_lookup_status(int lookup_status, int address_is_available,
         return EINVAL;
 
     *available = 0;
-    if (lookup_status == EADDRNOTAVAIL ||
-        lookup_status == ENODEV ||
-        lookup_status == ENXIO)
+    if (lookup_status == EADDRNOTAVAIL)
         return 0;
     if (lookup_status != 0)
         return lookup_status > 0 ? lookup_status : EIO;

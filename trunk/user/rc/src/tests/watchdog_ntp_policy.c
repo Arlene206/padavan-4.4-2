@@ -129,9 +129,9 @@ test_ntp_ip_lookup_status_distinguishes_no_address_from_errors(void)
     available = 99;
     CHECK(watchdog_ntp_ip_lookup_status(EADDRNOTAVAIL, 1, &available) == 0);
     CHECK(available == 0);
-    CHECK(watchdog_ntp_ip_lookup_status(ENODEV, 1, &available) == 0);
+    CHECK(watchdog_ntp_ip_lookup_status(ENODEV, 1, &available) == ENODEV);
     CHECK(available == 0);
-    CHECK(watchdog_ntp_ip_lookup_status(ENXIO, 1, &available) == 0);
+    CHECK(watchdog_ntp_ip_lookup_status(ENXIO, 1, &available) == ENXIO);
     CHECK(available == 0);
     CHECK(watchdog_ntp_ip_lookup_status(EACCES, 1, &available) == EACCES);
     CHECK(available == 0);
