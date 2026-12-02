@@ -4677,7 +4677,7 @@ if (
     "void JFile_writeLogToFileIfNeeded(JFile *self);" not in jfile_internal_header or
     "test_write_log_if_needed_fails_closed_on_ftell_error" not in journal_test or
     "write-log-if-needed ignored an ftell failure or left streams open" not in journal_test or
-    "replay helper left the data stream open without its journal" not in journal_test
+    "committed journal was not recovered after helper ftell failure" not in journal_test
 ):
     raise SystemExit("JFile replay-if-needed helper must fail closed when journal position is unknown")
 
