@@ -1,3 +1,15 @@
+## 2026-12-02 — Public relative-cursor header trust boundary
+
+- Source checkpoint: `b42798e0d5466e2f30322cfb027f0b8b14057530` (`unknown`); backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Hardened public `UDBRecords_recordAfter_()`: after validating the caller's position against the physical chain, it copies the persisted header into a temporary record before deriving the next position. This prevents a forged cached `header.size` on an otherwise genuine record boundary from advancing into payload bytes.
+- Regression added: `UDBRecords_recordAfter_ trusted a forged cached header size`; checker contract updated.
+- Implementation/test/checker markers: implementation present / regression present / checker present.
+- Exact source-SHA Actions:
+- SkipDBv2 Regression #46826018605: completed/failure (linux-regression=failure)
+- Next: inspect the exact-SHA SkipDBv2 result and continue auditing public record-pointer entry points. L3 requires same-SHA Build/TRX/artifact; L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-02 — Startup PID-index reconciliation checkpoint
 
 - Source checkpoint: `123dca840734a646f4a368b5548820941d1a255a` (`unknown`); frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
