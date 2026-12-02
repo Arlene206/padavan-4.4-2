@@ -1722,7 +1722,9 @@ assert watchdog_start.index('module_smart_load("rt_timer_wdg", NULL)') < watchdo
     'module_status = is_module_loaded_status("rt_timer_wdg")'
 )
 assert "if (!module_smart_load(" not in watchdog_start
-assert "if (module_status < 0)" in watchdog_start
+assert "probe_error = rc_watchdog_cpu_module_probe_error(module_status);" in watchdog_start
+assert "if (probe_error != 0)" in watchdog_start
+assert "if (module_status < 0)" not in watchdog_start
 assert "return probe_error;" in watchdog_start
 assert "if (module_status != 1)" in watchdog_start
 assert "CPU watchdog module startup failed" in watchdog_start
