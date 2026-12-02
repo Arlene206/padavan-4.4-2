@@ -1,0 +1,31 @@
+name: SkipDBv2 Schedule Restore Regression
+
+on:
+  push:
+    paths:
+      - ".github/workflows/skipdbv2-schedule-restore-regression.yml"
+      - "scripts/check_skipdbv2_schedule_restore.py"
+      - "trunk/user/skipdbv2/skipdbv2/mgr/skipd.c"
+      - "trunk/user/skipdbv2/skipdbv2/mgr/skipd_internal.h"
+      - "trunk/user/skipdbv2/skipdbv2/mgr/skipd_scheduler.c"
+  pull_request:
+    paths:
+      - ".github/workflows/skipdbv2-schedule-restore-regression.yml"
+      - "scripts/check_skipdbv2_schedule_restore.py"
+      - "trunk/user/skipdbv2/skipdbv2/mgr/skipd.c"
+      - "trunk/user/skipdbv2/skipdbv2/mgr/skipd_internal.h"
+      - "trunk/user/skipdbv2/skipdbv2/mgr/skipd_scheduler.c"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  schedule-restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Verify persisted scheduler restore failure propagation
+        run: python3 scripts/check_skipdbv2_schedule_restore.py

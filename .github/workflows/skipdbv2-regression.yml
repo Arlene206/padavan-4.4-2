@@ -4,7 +4,6 @@ on:
   push:
     paths:
       - ".github/workflows/skipdbv2-regression.yml"
-      - "scripts/check_skipdbv2_schedule_restore.py"
       - ".github/workflows/build.yml"
       - "trunk/user/skipdbv2/skipdbv2/**"
       - "trunk/user/skipdbv2/Makefile"
@@ -22,7 +21,6 @@ on:
   pull_request:
     paths:
       - ".github/workflows/skipdbv2-regression.yml"
-      - "scripts/check_skipdbv2_schedule_restore.py"
       - ".github/workflows/build.yml"
       - "trunk/user/skipdbv2/skipdbv2/**"
       - "trunk/user/skipdbv2/Makefile"
@@ -7335,6 +7333,7 @@ jobs:
               for needle in needles:
                   if needle not in content:
                       raise SystemExit(f"skipd ownership contract missing: {module}: {needle}")
+
           command_source = (manager_root / "skipd_command.c").read_text()
           if command_source.count("SkipDB_beginTransaction(server->db);") != 1 or \
              command_source.count("SkipDB_at_put_(server->db, dkey, value)") != 1 or \
@@ -7673,9 +7672,6 @@ jobs:
           print("XY-C1 SkipDBv2 and GPIO hotplug integration contracts passed.")
           PY
 
-
-      - name: Verify persisted scheduler restore failure propagation
-        run: python3 scripts/check_skipdbv2_schedule_restore.py
 
       - name: Configure
         run: |
