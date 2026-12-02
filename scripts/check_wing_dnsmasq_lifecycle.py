@@ -85,6 +85,8 @@ assert 'wing_terminate_ipt2socks "$IPT2SOCKS_PID"' in proxy
 assert 'return "$inject_status"' in proxy
 assert 'wait "$pid" 2>/dev/null || :' in terminate_ipt2socks
 assert 'kill -9 "$pid"' in terminate_ipt2socks
+assert "if ! wing_restart_dnsmasq_config" not in proxy
+assert "Wing rollback preserves pre-existing DNSMasq state" in test
 assert 'Wing DNSMasq startup failure prevents ipt2socks launch' in test
 assert 'Wing NAT startup failure reaps its owned listener' in test
 assert 'Wing successful SOCKS setup retains listener' in test

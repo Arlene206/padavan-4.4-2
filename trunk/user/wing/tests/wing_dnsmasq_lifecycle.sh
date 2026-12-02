@@ -300,7 +300,6 @@ _WING_RESTART_DHCPD="$TEST_DIR/restart_dhcpd"
 : > "$_DNSMASQ_CONF"
 : > "$TEST_DIR/proxy-inject.log"
 : > "$WING_TEST_LOG"
-: > "$WING_TEST_STATUS"
 WING_TEST_STATUS=41
 export WING_TEST_STATUS
 WING_PROXY_INJECT_STATUS=0
@@ -328,6 +327,23 @@ if kill -0 "$proxy_pid" 2>/dev/null; then fail "Wing left ipt2socks running afte
 if grep -Fqx "gfwlist=$_GFWLIST_CONF" "$_DNSMASQ_CONF"; then fail "Wing left its newly-added DNSMasq GFW list setting after NAT failure"; fi
 [[ "$(wc -l < "$WING_TEST_LOG" | tr -d ' ')" == 2 ]] || fail "Wing did not reload DNSMasq after NAT failure rollback"
 echo "Wing NAT startup failure reaps its owned listener and rolls back DNSMasq: PASS"
+
+
+# A pre-existing DNSMasq line belongs to prior service state and must not be
+# removed when a later Wing firewall setup attempt fails.
+: > "$_DNSMASQ_CONF"
+printf '%s\n' "gfwlist=$_GFWLIST_CONF" >> "$_DNSMASQ_CONF"
+: > "$WING_TEST_LOG"
+rm -f "$WING_IPT2SOCKS_PID_FILE"
+WING_PROXY_INJECT_STATUS=36
+export WING_PROXY_INJECT_STATUS
+if proxy 1 socks5 192.0.2.10 1080; then fail "Wing ignored NAT failure with pre-existing DNSMasq config"; else status=$?; fi
+[[ "$status" == 36 ]] || fail "Wing changed proxy failure with pre-existing DNS config to $status"
+grep -Fqx "gfwlist=$_GFWLIST_CONF" "$_DNSMASQ_CONF" || fail "Wing removed a DNSMasq line not created by this start"
+[[ ! -s "$WING_TEST_LOG" ]] || fail "Wing restarted DNSMasq while preserving pre-existing config"
+proxy_pid=$(cat "$WING_IPT2SOCKS_PID_FILE")
+if kill -0 "$proxy_pid" 2>/dev/null; then fail "Wing left its listener alive after failure with pre-existing config"; fi
+echo "Wing rollback preserves pre-existing DNSMasq state: PASS"
 
 : > "$_DNSMASQ_CONF"
 : > "$WING_TEST_LOG"

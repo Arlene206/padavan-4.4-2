@@ -429,7 +429,9 @@ if [ $_OS = PADAVAN ]; then
 		else
 			rollback_status=$?
 			if wing_remove_dnsmasq_gfwlist_line; then
-				if ! wing_restart_dnsmasq_config; then
+				if wing_restart_dnsmasq_config; then
+					:
+				else
 					cleanup_status=$?
 					echo "Wing could not reload DNSMasq after rolling back the GFW list setting (status=$cleanup_status)." >&2
 				fi
@@ -466,7 +468,9 @@ fi
 	fi
 	if [ "$GFWLIST_ADDED" -eq 1 ]; then
 		if wing_remove_dnsmasq_gfwlist_line; then
-			if ! wing_restart_dnsmasq_config; then
+			if wing_restart_dnsmasq_config; then
+				:
+			else
 				cleanup_status=$?
 				echo "Wing could not reload DNSMasq after rolling back failed proxy startup (status=$cleanup_status)." >&2
 			fi
