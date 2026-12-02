@@ -4,6 +4,8 @@ set -e -o pipefail
 
 NAME=chnroute
 CHNROUTE_URL="$(nvram get ss_chnroute_url)"
+CHNROUTE_APNIC_URL="http://ftp.apnic.net/apnic/stats/apnic/delegated-apnic-latest"
+. /usr/bin/chnroute_download.sh
 
 log() {
 	logger -t "$NAME" "$@"
@@ -16,12 +18,7 @@ log "CHNRoute 开始更新..."
 [ ! -d /etc/storage/chinadns/ ] && mkdir /etc/storage/chinadns/
 rm -f /tmp/chinadns_chnroute.txt
 
-if [ -z "$CHNROUTE_URL" ]; then
-	curl -s -o /tmp/chinadns_chnroute.txt --connect-timeout 10 --retry 3 "$CHNROUTE_URL"
-else
-	curl -s --connect-timeout 10 --retry 3 http://ftp.apnic.net/apnic/stats/apnic/delegated-apnic-latest | \
-		awk -F\| '/CN\|ipv4/ { printf("%s/%d\n", $4, 32-log($5)/log(2)) }' > /tmp/chinadns_chnroute.txt
-fi
+chnroute_download "$CHNROUTE_URL" "$CHNROUTE_APNIC_URL" /tmp/chinadns_chnroute.txt
 
 mv -f /tmp/chinadns_chnroute.txt /etc/storage/chinadns/chnroute.txt
 mtd_storage.sh save >/dev/null 2>&1
