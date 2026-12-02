@@ -56,6 +56,7 @@
 #include "mtd_verify_policy.h"
 #include "mtd_fixup_policy.h"
 #include "mtd_strdup_policy.h"
+#include "mtd_geometry_policy.h"
 
 //#include <libubox/md5.h>
 
@@ -134,22 +135,35 @@ int mtd_check_open(const char *mtd)
 {
 	struct mtd_info_user mtdInfo;
 	int fd;
+	int checked_size, checked_erase_size, checked_write_size;
+	int saved_errno;
 
 	fd = mtd_open(mtd, false);
-	if(fd < 0) {
+	if (fd < 0) {
 		fprintf(stderr, "Could not open mtd device: %s\n", mtd);
 		return -1;
 	}
 
-	if(ioctl(fd, MEMGETINFO, &mtdInfo)) {
+	if (ioctl(fd, MEMGETINFO, &mtdInfo) < 0) {
+		saved_errno = errno ? errno : EIO;
 		fprintf(stderr, "Could not get MTD device info from %s\n", mtd);
 		close(fd);
+		errno = saved_errno;
 		return -1;
 	}
-	mtdsize = mtdInfo.size;
-	erasesize = mtdInfo.erasesize;
+	if (mtd_geometry_to_int(mtdInfo.size, mtdInfo.erasesize,
+			mtdInfo.writesize, &checked_size, &checked_erase_size,
+			&checked_write_size) < 0) {
+		saved_errno = errno ? errno : EINVAL;
+		fprintf(stderr, "Invalid or unsupported MTD geometry from %s\n", mtd);
+		close(fd);
+		errno = saved_errno;
+		return -1;
+	}
+	mtdsize = checked_size;
+	erasesize = checked_erase_size;
 	mtdtype = mtdInfo.type;
-	writesize = mtdInfo.writesize;
+	writesize = checked_write_size;
 
 	return fd;
 }

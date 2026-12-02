@@ -250,6 +250,7 @@ class FirmwareInputPathTests(unittest.TestCase):
             "trunk/user/mtd_write/src/mtd_verify_policy.h",
             "trunk/user/mtd_write/src/mtd_fixup_policy.h",
             "trunk/user/mtd_write/src/mtd_strdup_policy.h",
+            "trunk/user/mtd_write/src/mtd_geometry_policy.h",
             "trunk/user/mtd_write/src/jffs2.c",
             "trunk/user/mtd_write/src/mtd_jffs2_io.h",
         ):

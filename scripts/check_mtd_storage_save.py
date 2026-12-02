@@ -32,6 +32,8 @@ mtd_fixup_header = (ROOT / "trunk/user/mtd_write/src/mtd_fixup_policy.h").read_t
 mtd_fixup_test = (ROOT / "trunk/user/mtd_write/tests/mtd_fixup_policy.c").read_text()
 mtd_strdup_header = (ROOT / "trunk/user/mtd_write/src/mtd_strdup_policy.h").read_text()
 mtd_strdup_test = (ROOT / "trunk/user/mtd_write/tests/mtd_strdup_policy.c").read_text()
+mtd_geometry_header = (ROOT / "trunk/user/mtd_write/src/mtd_geometry_policy.h").read_text()
+mtd_geometry_test = (ROOT / "trunk/user/mtd_write/tests/mtd_geometry_policy.c").read_text()
 mtd_workflow = (ROOT / ".github/workflows/mtd-storage-save-retry.yml").read_text()
 
 match = re.search(r"(?ms)^func_save\(\)\n\{(.*?)^\}\s*$", source)
@@ -356,4 +358,17 @@ assert mtd_workflow.count('      - "trunk/user/mtd_write/src/mtd_strdup_policy.h
 assert mtd_workflow.count('      - "trunk/user/mtd_write/tests/mtd_strdup_policy.c"') == 2
 assert "Run MTD device-list allocation regression" in mtd_workflow
 
-print("MTD storage save/backup and writer read/seek/erase/rollover/buffer/unlock/JFFS2/dump/verify/fixup/allocation failure contracts: PASS")
+
+assert '#include "mtd_geometry_policy.h"' in mtd_writer
+assert "mtd_geometry_to_int(mtdInfo.size, mtdInfo.erasesize" in mtd_writer
+assert "close(fd)" in mtd_writer[mtd_writer.index("int mtd_check_open("):mtd_writer.index("\nint mtd_block_is_bad")]
+assert "errno = saved_errno" in mtd_writer[mtd_writer.index("int mtd_check_open("):mtd_writer.index("\nint mtd_block_is_bad")]
+assert "size > (uint32_t)INT_MAX" in mtd_geometry_header
+assert "erase_size > (uint32_t)INT_MAX" in mtd_geometry_header
+assert "device size overflowed the signed globals" in mtd_geometry_test
+assert "zero erase size was accepted" in mtd_geometry_test
+assert mtd_workflow.count('      - "trunk/user/mtd_write/src/mtd_geometry_policy.h"') == 2
+assert mtd_workflow.count('      - "trunk/user/mtd_write/tests/mtd_geometry_policy.c"') == 2
+assert "Run MTD geometry validation regression" in mtd_workflow
+
+print("MTD storage save/backup and writer read/seek/erase/rollover/buffer/unlock/JFFS2/dump/verify/fixup/allocation/geometry failure contracts: PASS")
