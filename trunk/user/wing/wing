@@ -357,25 +357,153 @@ elif [ $_OS = MACOS ]; then
 fi
 }
 
+# Snapshot the PID, procfs start time, comm and executable of the
+# child we created. Re-check the complete identity before every signal so a
+# quickly-recycled PID is never escalated against an unrelated process.
+wing_ipt2socks_read_stat()
+{
+	local pid="$1" stat_line stat_comm stat_tail
+	case "$pid" in ""|0*|*[!0-9]*) return 2 ;; esac
+	[ "${#pid}" -le 10 ] || return 2
+	if ! IFS= read -r stat_line < "/proc/$pid/stat"; then
+		[ -d "/proc/$pid" ] && return 2
+		return 1
+	fi
+	stat_comm=$(printf '%s\n' "$stat_line" | sed -n 's/^[0-9][0-9]* (\(.*\)) .*/\1/p')
+	stat_tail=$(printf '%s\n' "$stat_line" | sed -n 's/^[0-9][0-9]* (.*) //p')
+	[ -n "$stat_comm" ] && [ -n "$stat_tail" ] || return 2
+	set -- $stat_tail
+	[ "$#" -ge 20 ] || return 2
+	case "$1" in R|S|D|Z|T|t|X|x|K|W|P|I) ;; *) return 2 ;; esac
+	case "${20}" in ""|*[!0-9]*) return 2 ;; esac
+	WING_IPT2SOCKS_STAT_COMM="$stat_comm"
+	WING_IPT2SOCKS_STAT_STATE="$1"
+	WING_IPT2SOCKS_STAT_START_TIME="${20}"
+	case "$1" in Z|X|x) return 1 ;; esac
+	return 0
+}
+
+wing_ipt2socks_read_identity()
+{
+	local pid="$1" first_comm first_start first_exe second_exe status
+	if wing_ipt2socks_read_stat "$pid"; then
+		:
+	else
+		status=$?
+		return "$status"
+	fi
+	first_comm="$WING_IPT2SOCKS_STAT_COMM"
+	first_start="$WING_IPT2SOCKS_STAT_START_TIME"
+	if first_exe=$(readlink "/proc/$pid/exe" 2>/dev/null); then
+		:
+	else
+		[ -d "/proc/$pid" ] && return 2
+		return 1
+	fi
+	[ -n "$first_exe" ] || return 2
+
+	if wing_ipt2socks_read_stat "$pid"; then
+		:
+	else
+		status=$?
+		return "$status"
+	fi
+	[ "$WING_IPT2SOCKS_STAT_COMM" = "$first_comm" ] &&
+		[ "$WING_IPT2SOCKS_STAT_START_TIME" = "$first_start" ] || return 2
+	if second_exe=$(readlink "/proc/$pid/exe" 2>/dev/null); then
+		:
+	else
+		[ -d "/proc/$pid" ] && return 2
+		return 1
+	fi
+	[ "$second_exe" = "$first_exe" ] || return 2
+	WING_IPT2SOCKS_IDENTITY_COMM="$first_comm"
+	WING_IPT2SOCKS_IDENTITY_START_TIME="$first_start"
+	WING_IPT2SOCKS_IDENTITY_EXE="$first_exe"
+	return 0
+}
+
+wing_capture_ipt2socks_identity()
+{
+	local pid="$1" attempt=0 status
+	while [ "$attempt" -lt 30 ]; do
+		if wing_ipt2socks_read_identity "$pid"; then
+			return 0
+		else
+			status=$?
+		fi
+		[ "$status" -eq 1 ] && return 1
+		attempt=$((attempt + 1))
+		sleep 0.1 || return 2
+	done
+	return 2
+}
+
+wing_ipt2socks_identity_matches()
+{
+	local pid="$1" expected_start="$2" expected_comm="$3" expected_exe="$4" status
+	if wing_ipt2socks_read_identity "$pid"; then
+		:
+	else
+		status=$?
+		return "$status"
+	fi
+	[ "$WING_IPT2SOCKS_IDENTITY_START_TIME" = "$expected_start" ] &&
+		[ "$WING_IPT2SOCKS_IDENTITY_COMM" = "$expected_comm" ] &&
+		[ "$WING_IPT2SOCKS_IDENTITY_EXE" = "$expected_exe" ]
+}
+
 wing_terminate_ipt2socks()
 {
-	local pid="$1" kill_status
-	case "$pid" in
-		""|*[!0-9]*) return 2 ;;
-	esac
-	if kill -0 "$pid" 2>/dev/null; then
-		kill "$pid" 2>/dev/null || :
-		sleep 1 || :
-		if kill -0 "$pid" 2>/dev/null; then
-			if kill -9 "$pid" 2>/dev/null; then
-				:
+	local pid="$1" expected_start="$2" expected_comm="$3" expected_exe="$4"
+	local status kill_status
+	case "$pid" in ""|0*|*[!0-9]*) return 2 ;; esac
+	case "$expected_start" in ""|*[!0-9]*) return 2 ;; esac
+	[ -n "$expected_comm" ] && [ -n "$expected_exe" ] || return 2
+
+	if wing_ipt2socks_identity_matches "$pid" "$expected_start" "$expected_comm" "$expected_exe"; then
+		:
+	else
+		status=$?
+		[ "$status" -eq 1 ] && {
+			wait "$pid" 2>/dev/null || :
+			return 0
+		}
+		return "$status"
+	fi
+
+	if kill -TERM "$pid" 2>/dev/null; then
+		:
+	else
+		kill_status=$?
+		if wing_ipt2socks_identity_matches "$pid" "$expected_start" "$expected_comm" "$expected_exe"; then
+			return "$kill_status"
+		else
+			status=$?
+			[ "$status" -eq 1 ] && {
+				wait "$pid" 2>/dev/null || :
+				return 0
+			}
+			return "$status"
+		fi
+	fi
+
+	sleep 1 || :
+	if wing_ipt2socks_identity_matches "$pid" "$expected_start" "$expected_comm" "$expected_exe"; then
+		if kill -KILL "$pid" 2>/dev/null; then
+			:
+		else
+			kill_status=$?
+			if wing_ipt2socks_identity_matches "$pid" "$expected_start" "$expected_comm" "$expected_exe"; then
+				return "$kill_status"
 			else
-				kill_status=$?
-				if kill -0 "$pid" 2>/dev/null; then
-					return "$kill_status"
-				fi
+				status=$?
+				[ "$status" -eq 1 ] || return "$status"
 			fi
 		fi
+	else
+		status=$?
+		[ "$status" -eq 1 ] || return "$status"
 	fi
 	wait "$pid" 2>/dev/null || :
 	return 0
@@ -384,6 +512,7 @@ wing_terminate_ipt2socks()
 proxy()
 {
 	local IPT2SOCKS_CMD="" IPT2SOCKS_LAUNCH_MODE="" IPT2SOCKS_PID=""
+	local IPT2SOCKS_START_TIME="" IPT2SOCKS_COMM="" IPT2SOCKS_EXE=""
 	local GFWLIST_ADDED=0 inject_status cleanup_status rollback_status append_status
 	prepare
 if [ $_OS = PADAVAN ]; then
@@ -452,18 +581,29 @@ fi
 			*) $IPT2SOCKS_CMD -v & ;;
 		esac
 		IPT2SOCKS_PID=$!
+		if wing_capture_ipt2socks_identity "$IPT2SOCKS_PID"; then
+			IPT2SOCKS_START_TIME="$WING_IPT2SOCKS_IDENTITY_START_TIME"
+			IPT2SOCKS_COMM="$WING_IPT2SOCKS_IDENTITY_COMM"
+			IPT2SOCKS_EXE="$WING_IPT2SOCKS_IDENTITY_EXE"
+		else
+			inject_status=$?
+			echo "Wing could not establish ipt2socks process identity (status=$inject_status)." >&2
+		fi
 	fi
-	if inject -A "$3" "$4"; then
-		return 0
-	else
-		inject_status=$?
+	if [ -z "$inject_status" ]; then
+		if inject -A "$3" "$4"; then
+			return 0
+		else
+			inject_status=$?
+		fi
 	fi
 	if [ -n "$IPT2SOCKS_PID" ]; then
-		if wing_terminate_ipt2socks "$IPT2SOCKS_PID"; then
+		if [ -n "$IPT2SOCKS_START_TIME" ] &&
+		   wing_terminate_ipt2socks "$IPT2SOCKS_PID" "$IPT2SOCKS_START_TIME" "$IPT2SOCKS_COMM" "$IPT2SOCKS_EXE"; then
 			:
 		else
 			cleanup_status=$?
-			echo "Wing could not stop newly-started ipt2socks after network-policy failure (status=$cleanup_status)." >&2
+			echo "Wing could not safely stop newly-started ipt2socks after network-policy failure (status=$cleanup_status)." >&2
 		fi
 	fi
 	if [ "$GFWLIST_ADDED" -eq 1 ]; then

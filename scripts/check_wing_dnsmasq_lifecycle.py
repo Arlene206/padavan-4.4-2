@@ -30,6 +30,10 @@ stop = function_body(wing, "stop()")
 iptables_delete = function_body(wing, "wing_iptables_delete_all()")
 redirect_remove = function_body(wing, "wing_remove_nat_redirects()")
 redirect_add = function_body(wing, "wing_add_nat_redirects()")
+read_stat = function_body(wing, "wing_ipt2socks_read_stat()")
+read_identity = function_body(wing, "wing_ipt2socks_read_identity()")
+capture_identity = function_body(wing, "wing_capture_ipt2socks_identity()")
+identity_matches = function_body(wing, "wing_ipt2socks_identity_matches()")
 terminate_ipt2socks = function_body(wing, "wing_terminate_ipt2socks()")
 restart = function_body(wing, "wing_restart_dnsmasq_config()")
 
@@ -85,8 +89,18 @@ assert 'IPT2SOCKS_CMD=""' in proxy and 'GFWLIST_ADDED=0' in proxy
 assert proxy.index('if wing_restart_dnsmasq_config; then') < proxy.index('IPT2SOCKS_PID=$!') < proxy.index('if inject -A')
 assert 'wing_terminate_ipt2socks "$IPT2SOCKS_PID"' in proxy
 assert 'return "$inject_status"' in proxy
-assert 'wait "$pid" 2>/dev/null || :' in terminate_ipt2socks
-assert 'kill -9 "$pid"' in terminate_ipt2socks
+assert 'stat_fields' not in read_stat
+assert 'stat_tail' in read_stat and '${20}' in read_stat
+assert 'readlink "/proc/$pid/exe"' in read_identity
+assert read_identity.index('wing_ipt2socks_read_stat "$pid"') < read_identity.index('readlink "/proc/$pid/exe"') < read_identity.rindex('wing_ipt2socks_read_stat "$pid"')
+assert 'return 2' in identity_matches
+assert 'wing_ipt2socks_identity_matches "$pid"' in terminate_ipt2socks
+assert terminate_ipt2socks.index('wing_ipt2socks_identity_matches "$pid"') < terminate_ipt2socks.index('kill -TERM "$pid"')
+assert terminate_ipt2socks.index('sleep 1') < terminate_ipt2socks.rindex('wing_ipt2socks_identity_matches "$pid"') < terminate_ipt2socks.index('kill -KILL "$pid"')
+assert 'wing_capture_ipt2socks_identity "$IPT2SOCKS_PID"' in proxy
+assert 'wing_terminate_ipt2socks "$IPT2SOCKS_PID" "$IPT2SOCKS_START_TIME"' in proxy
+assert 'Wing ipt2socks cleanup refuses stale PID identities' in test
+assert 'kill -0 "$foreign_pid"' in test
 assert "if ! wing_restart_dnsmasq_config" not in proxy
 assert "Wing rollback preserves pre-existing DNSMasq state" in test
 assert 'Wing DNSMasq startup failure prevents ipt2socks launch' in test

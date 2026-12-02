@@ -353,7 +353,9 @@ proxy 1 socks5 192.0.2.10 1080 || fail "Wing successful SOCKS proxy setup failed
 [[ -s "$WING_IPT2SOCKS_PID_FILE" ]] || fail "Wing successful setup did not launch ipt2socks"
 proxy_pid=$(cat "$WING_IPT2SOCKS_PID_FILE")
 kill -0 "$proxy_pid" 2>/dev/null || fail "Wing successful setup did not retain its listener"
-wing_terminate_ipt2socks "$proxy_pid" || fail "Wing failed to reap its own ipt2socks child"
+wing_capture_ipt2socks_identity "$proxy_pid" || fail "Wing could not capture its test listener identity"
+wing_terminate_ipt2socks "$proxy_pid" "$WING_IPT2SOCKS_IDENTITY_START_TIME" "$WING_IPT2SOCKS_IDENTITY_COMM" "$WING_IPT2SOCKS_IDENTITY_EXE" ||
+	fail "Wing failed to reap its own ipt2socks child"
 if kill -0 "$proxy_pid" 2>/dev/null; then fail "Wing listener cleanup left the child alive"; fi
 echo "Wing successful SOCKS setup retains listener and owner cleanup is bounded: PASS"
 
@@ -400,3 +402,21 @@ start 5 socks5://example.invalid || fail "Wing successful SOCKS5 start() returne
 grep -Fqx '5 socks5 192.0.2.10 1080' "$WING_START_CALL_LOG" || fail "Wing successful SOCKS5 start() skipped proxy setup"
 if grep -Fqx usage "$WING_START_CALL_LOG"; then fail "Wing successful SOCKS5 start() called usage"; fi
 echo "Wing start() preserves proxy errors and returns success for SOCKS5 mode: PASS"
+
+# A stale owner snapshot must never signal a process after its PID identity
+# has changed. The real child is then terminated using its verified snapshot.
+sleep 30 &
+foreign_pid=$!
+wing_capture_ipt2socks_identity "$foreign_pid" || fail "could not capture control process identity"
+foreign_start_time=$((WING_IPT2SOCKS_IDENTITY_START_TIME + 1))
+if wing_terminate_ipt2socks "$foreign_pid" "$foreign_start_time" "$WING_IPT2SOCKS_IDENTITY_COMM" "$WING_IPT2SOCKS_IDENTITY_EXE"; then
+	fail "Wing terminated a process whose start time did not match the owner snapshot"
+else
+	identity_status=$?
+fi
+[[ "$identity_status" == 2 ]] || fail "Wing changed stale-identity rejection status to $identity_status"
+kill -0 "$foreign_pid" 2>/dev/null || fail "Wing signalled a foreign process after PID identity mismatch"
+wing_terminate_ipt2socks "$foreign_pid" "$WING_IPT2SOCKS_IDENTITY_START_TIME" "$WING_IPT2SOCKS_IDENTITY_COMM" "$WING_IPT2SOCKS_IDENTITY_EXE" ||
+	fail "Wing could not clean up the control process with a matching identity"
+if kill -0 "$foreign_pid" 2>/dev/null; then fail "Wing identity-matched cleanup left the control process alive"; fi
+echo "Wing ipt2socks cleanup refuses stale PID identities: PASS"
