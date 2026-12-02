@@ -692,7 +692,7 @@ checks = {
         "UDB_compactionStreamsAreOpen_(self)",
         "UDBRecords_recordAfterKnownPosition_(self->records, firstEmptyRecord)",
         "UDBRecords_firstEmptyRecordAtKnownPosition_(self->records)",
-        "(void)UDBRecords_firstEmptyRecord(self->records);
+        "(void)UDBRecords_firstEmptyRecord(self->records);",
         "firstEmptyRecord came from the validated free-list cache.",
         "static int UDB_compactStepOnce_(UDB *self)",
         "int UDB_compactStepFor_(UDB *self, double maxSeconds)",

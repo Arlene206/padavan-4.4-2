@@ -2,22 +2,22 @@
 
 ## Current repository state
 
-- Parent main SHA for the active public free-list cache fix: `9cfff547b6365813bd95f00c8e69c0f9b84c8246`.
+- Parent main for the current checker-only repair: `f32f4f4f9f55995b9c449a9ca61f520d422a597f`; free-list cache implementation/test commit: `f32f4f4f9f55995b9c449a9ca61f520d422a597f`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; unchanged).
-- Public `UDBRecord_readHeader()` validates arbitrary offsets against the physical record chain; raw header parsing remains private and trusted PID-index/cursor payload paths preserve O(1) lookup.
-- Public `UDBRecords_recordAfter_()` also advances using its persisted header, not caller-controlled cached `header.size`.
-- Exact predecessor #46828744262 (`SkipDBv2 Regression`, SHA `9cfff547b6365813bd95f00c8e69c0f9b84c8246`) passed source checker, configuration, full build and CTest 59/59. Process inventory #46828744401 passed. NVRAM #46828744377 and XY-C1 #46828744276 were still running at last observation.
-- Prior exact SHA #46827972555 (`bf1a697`) had SkipDBv2 PASS 59/59 and Process inventory PASS; NVRAM #46827972425 and XY-C1 #46827972457 had been pending at last observation. NVRAM on parent `abef60f9` later completed PASS as #46828381598; its XY-C1 #46828381635 was still running at last poll.
-- Main's latest source slice `9cfff547` also added regression-backed UDB move constraints: reject a forward destination (avoids duplicate live PID rows) and reject a residual hole too small for a physical header. Its exact SkipDBv2 validation is the passing #46828744262.
-- The new issue is public `UDBRecords_firstEmptyRecord()` trusting the caller-mutable in-memory `firstEmptyPos` cache even though disk metadata loading itself checks boundaries. A forged cache into a payload-interior fake EMPTY header can be misclassified as free space.
+- Public `UDBRecord_readHeader()` validates arbitrary offsets against the physical record chain. Public `UDBRecords_recordAfter_()` advances using the persisted header, not caller-controlled cached `header.size`.
+- The free-list implementation now validates exposed in-memory `firstEmptyPos` values before accepting an EMPTY header; a private helper serves compaction only after its bounded-slice preflight. The new test forges a payload-interior EMPTY cache and checks rejection/reset/payload integrity.
+- Exact SkipDBv2 #46828997972 on `f32f4f4` failed before source checks/build/tests because a source-map string in `scripts/check_skipdbv2_regression.py` was missing its closing quote (Python SyntaxError, line 695). Configure, compilation and CTest were skipped. This follow-up fixes only that literal.
+- On exact `f32f4f4`: Process inventory #46828997933 PASS; AI handoff #46828997922 PASS; MiniUPnP NFQUEUE #46828997837 PASS; MiniUPnP UDP #46828997860 PASS; MiniUPnP select-FD #46828997995 PASS; 802.1x #46828998117 PASS. NVRAM #46828997906 and XY-C1 #46828997908 were pending at last poll.
+- The predecessor `9cfff547` had SkipDBv2 #46828744262 PASS with full build/CTest 59/59, Process #46828744401 PASS; its NVRAM #46828744377 was later cancelled and XY-C1 #46828744276 remained in progress at last poll. NVRAM on older SHA `abef60f9` #46828381598 PASS; XY-C1 #46828381635 remained running at last poll.
+- Do not claim L3 until Build XY-C1, TRX verification, and artifact upload all pass on the same SHA. Hardware/router L4 remains NOT VERIFIED.
 
-## Active task — verify and complete in-memory free-list cache hardening
+## Active task — verify the corrected free-list cache slice
 
-1. Confirm live main still equals `9cfff547b6365813bd95f00c8e69c0f9b84c8246` and the backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never alter the backup.
-2. The public accessor must validate `firstEmptyPos` using `UDBRecord_headerAtBoundary_()`, accept only a persisted EMPTY header, clear stale cache values, and recover through a validated physical scan.
-3. Keep compaction efficient: validate the public cache once at the start of a bounded `UDB_compactStepFor_()` slice; use an internal known-position helper only inside the slice and for boundaries produced by trusted compaction operations. Do not add per-row full-file scans.
-4. The regression must forge the in-memory cache to an EMPTY header embedded in a live payload, then prove accessor rejection, cache reset, open database, and unchanged payload. Run exact-head SkipDBv2 checker/build/59-case CTest; fix any failures from exact logs.
-5. Check the pending NVRAM and XY-C1 workflows for `9cfff547` (and predecessor XY run #46828381635) separately. L3 requires same-SHA Build + TRX verification + artifact upload; L4 remains NOT VERIFIED.
+1. Confirm live main still equals `f32f4f4f9f55995b9c449a9ca61f520d422a597f` and the frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify the backup.
+2. Inspect the new exact-head SkipDBv2 run after this checker-only correction. Require the Python integration contracts, Configure, all targets, and CTest 59/59 to pass. If another failure occurs, read the exact job log and fix the concrete cause.
+3. Confirm the in-memory cache test rejects the fake EMPTY header embedded in the payload, clears `firstEmptyPos`, keeps the database open, and preserves the live payload.
+4. Ensure compaction validates its public cache once per bounded time slice and uses the private known-position helper in the inner loop; avoid per-row physical-chain scans.
+5. Poll exact-SHA NVRAM and XY-C1 actions. L3 requires same-SHA Build + TRX verification + artifact upload PASS; L4 remains NOT VERIFIED.
 
 ## Cross-session execution mandate
 

@@ -1,3 +1,13 @@
+## 2026-12-02 — Fix the free-list checker literal and rerun exact-head validation
+
+- Parent main SHA: `f32f4f4f9f55995b9c449a9ca61f520d422a597f`; the free-list implementation/test slice is committed as `f32f4f4f9f55995b9c449a9ca61f520d422a597f`.
+- Exact SkipDBv2 #46828997972 failed before the source-contract checks ran: `scripts/check_skipdbv2_regression.py` contained a missing closing quote in the UDBCompact source-map string for the one-time free-list preflight. The Python parser reported an unterminated string literal at line 695. Configure/build/CTest were skipped; no C source or regression failed.
+- This checker-only follow-up closes that string literal. The underlying cache validation, in-memory payload-interior regression, and bounded compaction fast-path code are unchanged.
+- On exact SHA `f32f4f4`: Process inventory #46828997933 passed; AI handoff #46828997922, MiniUPnP NFQUEUE #46828997837, UDP #46828997860, select-FD #46828997995, and 802.1x #46828998117 passed. NVRAM #46828997906 and XY-C1 #46828997908 were still running at last observation.
+- A corrected exact-head SkipDBv2 run must pass source checks, full build and CTest 59/59 before this slice is complete. L3 is not claimed without same-SHA Build/TRX/artifact PASS; L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-02 — Validate the public in-memory UDB free-list cache
 
 - Parent main SHA: `9cfff547b6365813bd95f00c8e69c0f9b84c8246`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.

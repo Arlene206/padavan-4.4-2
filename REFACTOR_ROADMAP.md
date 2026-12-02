@@ -1,3 +1,10 @@
+## 2026-12-02 — Correct free-list cache checker syntax
+
+- The first exact SkipDBv2 run for the in-memory free-list cache slice stopped at Python parsing: a missing closing quote in a source-map string caused an unterminated string literal at line 695. No configure/build/CTest steps ran.
+- Corrected the checker literal only; production/test changes are unchanged. New exact-head Actions are pending; L3/L4 are not claimed.
+
+---
+
 ## 2026-12-02 — Validate the public in-memory UDB free-list cache
 
 - Public `UDBRecords_firstEmptyRecord()` now validates the exposed cached `firstEmptyPos` against the physical record chain and requires a persisted EMPTY row before returning it; a payload-interior fake header is rejected.
