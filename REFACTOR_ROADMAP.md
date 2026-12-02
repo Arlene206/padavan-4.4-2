@@ -1,3 +1,11 @@
+## 2026-12-02 — Fail closed on existing Entware feeds and updater failures
+
+- `opt-opkg-upd.sh` now validates existing `opkg.conf` before its installed-opkg success return. Only HTTPS and local `file:/` feeds are accepted; HTTP/FTP, malformed/unknown directives, missing/empty feeds and symlinked configs fail closed.
+- `opt-start.sh` mode 2 previously skipped validation when opkg already existed and discarded updater errors. It now validates existing installs and fails startup on updater failures. The shared updater adapter closes lifecycle fd 9 and preserves the updater status.
+- On `fba2756`, the updater status/descriptor test passed; USB hotplug #46861056588 passed with firmware BusyBox ash tests. Current Process #46861709557 is pending; inventory #46861709436 PASS; XY-C1 #46861709420 is building. No L3/L4 claim.
+
+---
+
 ## 2026-12-02 — Bound repeated EINTR during JFile durability barriers
 
 - `JFile_hardSyncFileDescriptor_()` previously retried `fsync()`/Apple `F_FULLFSYNC` indefinitely on repeated EINTR. Shared policy allows eight consecutive retries; the next interruption fails, and existing callers close the failed persistence stream so UDB aborts rather than claiming durability.
@@ -591,7 +599,7 @@ Current implementation checkpoint (2026-11-23):
 - VERIFIED L2 — ZeroTier planet import: cleanup failures return nonzero; committed file/NVRAM and old snapshots preserved. ZeroTier/AI/Process/WAN PASS on `b585247`; XY-C1 pending.
 
 ## Priority queue
-- P1 — Exact production SHA `9116efbd00991230de1f3341e2339c08439ebb0f`: MTD host #46857374639, Process inventory #46857374745 and NVRAM boundary #46857374788 PASS. XY-C1 #46857374852 remains at Build XY-C1; TRX/artifact pending. Earlier source SHA `051d0df436be152fb8e1bd6b50bbd7c8e63d3a21` passed Build/TRX/artifact (#46855227589), but that does not validate later commits. Current L3 awaits exact-SHA Build/TRX/artifact; hardware L4 NOT VERIFIED.
+- P1 — Exact production SHA `0296d722acc9162fdfe8210e9c6a3d4a98490683`: Process inventory #46861709436 PASS; exact Process regression #46861709557 and XY-C1 #46861709420 are in progress (XY at Build; TRX/artifact pending). MTD #46859992265 PASS on source-compatible ancestor `39bb3f2`; current-main L3 awaits exact Build/TRX/artifact; hardware L4 NOT VERIFIED.
 - L2 — Checked AP/router-mode consumers: watchdog, sysctl refresh and WAN GPIO actions now use the status-bearing mode API; static scanner covers RC/shared C sources. Watchdog #46780198516, router #46780097120, GPIO #46780331678, Process #46780331676, NVRAM #46780331769 and scanner #46780729257 PASS. Firmware validation waits on exact `998eeec` build.
 - L2 — LAN remote logger restart config: `full_restart_lan()` now copies checked `log_ipaddr` before cache invalidation and conservatively restarts logger on unknown config while returning the NVRAM error. Exact WAN callback #46781547688 on `0cdef41` PASS; production tree's XY-C1 #46781467301 pending.
 - L2 — VPN server reapply compile repair: `reapply_vpn_server_locked()` now declares/initializes checked AP-mode outputs; exact VPN lifecycle #46781467297 PASS. Firmware verification is included in XY-C1 #46781467301.

@@ -1,3 +1,14 @@
+## 2026-12-02 — Validate Entware feeds and propagate Optware startup failures
+
+- Parent before the feed-policy slice: `fc7ada4b461d407b14ec23ac79bf387aa3a57491`; source commit: `3cf281caa84937e2d28302166e77d513290101a8`.
+- `opt-opkg-upd.sh` originally trusted an installed `/opt/bin/opkg` and returned success without validating `/opt/etc/opkg.conf`. Added a fail-closed shared parser: HTTPS and local `file:/` feeds are supported; HTTP/FTP, malformed/unknown source directives, empty/no-source configs and symlinked config files are rejected. Regression cases and static source contracts were added.
+- `opt-start.sh` had two caller-side bypasses: mode 2 discarded updater failure, and an existing-opkg file check skipped the validator. Added `optware_lifecycle_run_package_updater()` to close lock fd 9 and preserve exit status; both package managers use it, and Entware startup now invokes the updater for an existing opkg so its validation-only path runs.
+- Atomic follow-ups: `d84e2f3eaaf3ab4b227a0dcdd3e7b7bde85292dc` (failure propagation/helper/tests), `d1a673f8cefe781ed2c4696ccf3fb8fe91db451e` (correct `/proc/self/fd/9` test fixture), `fba275629359f0a1e2886b3f31ef7719f881dc9e` (remove existing-opkg bypass). Current main includes concurrent procps follow-ups `6f8ebc8` and `0296d72`.
+- Exact test evidence on `fba2756`: Optware startup test printed `Optware package updater preserves failure status and closes lifecycle fd: PASS`; USB storage hotplug #46861056588 PASS, including BusyBox ash lifecycle tests. Overall Process #46861056533 failed later at the concurrent procps checker; `6f8ebc8` corrected the matcher/path parity and `0296d72` completed the scan-errno state. Current Process #46861709557 is in progress; Process inventory #46861709436 PASS. XY-C1 #46861709420 is building; L3 not claimed.
+- Related MTD checker mismatch on `fc7ada4` was corrected by `39bb3f2`; exact MTD #46859992265 PASS. Frozen backup unchanged; hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-02 — Correct MTD retry helper declaration order
 
 - Parent main SHA: `8e2ecea9ed525e8f637db3f54ce24c0bcc7b9fa9`; source commit: `9116efbd00991230de1f3341e2339c08439ebb0f`.

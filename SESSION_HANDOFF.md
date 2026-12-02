@@ -2,23 +2,19 @@
 
 ## Current repository state
 
-- Active branch: `main`; current production/source SHA: `9116efbd00991230de1f3341e2339c08439ebb0f`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is immutable and was not modified.
-- This session completed seven atomic source commits: MTD rollover bounded EINTR (`61944d3`); firewall rollback preserves primary errno (`638609e`); JFFS2 partition reads complete short reads and bound EINTR (`051d0df`); legacy procps open uses bounded EINTR retry (`d07cc25`); MTD device opens use a shared bounded retry helper (`a8250d5`); JFFS2 source rejects non-regular files using nonblocking open plus fstat (`8e2ecea`); retry helper declaration order corrected (`9116efb`).
-- Exact-current-SHA MTD storage regression #46857374639 PASS on `9116efbd00991230de1f3341e2339c08439ebb0f`. It includes image read/seek, erase, rollover, offset, buffer, unlock, dump, verify, fixup, cleanup, NAND type, geometry, JFFS2 output/partition I/O, and final storage safety contracts.
-- Exact-current-SHA Process inventory #46857374745 PASS and NVRAM transaction boundary audit #46857374788 PASS on `9116efbd00991230de1f3341e2339c08439ebb0f`.
-- Exact-current-SHA XY-C1 Firmware Validation #46857374852 is still running at `Build XY-C1`; the 42 preceding workflow steps had succeeded at the last poll. TRX verification and artifact upload are pending. Do not claim L3 until Build, TRX and artifact all pass on this exact production SHA.
-- Historical L3 reference only: XY-C1 #46855227589 passed Build, TRX verification and artifact upload on production SHA `051d0df436be152fb8e1bd6b50bbd7c8e63d3a21`. That run does not validate the later commits now in `main`.
-- MTD exact-head run #46856944587 failed at compile on `a8250d5` because `mtd_io_open_with_retry()` preceded its `mtd_io_should_retry()` declaration in the header. Commit `9116efb` moved the adapter below the primitive; MTD workflow #46857374639 then passed all steps on the corrected current SHA.
-- The firewall rollback errno-preservation change at `638609e` passed its exact Firewall Startup Stability regression #46854640515. The JFFS2 short-read change at `051d0df` passed MTD #46855227621; that same product SHA also passed Process Inventory #46855227536, NVRAM audit #46855227558 and XY-C1 Build/TRX/artifact #46855227589.
-- Physical router/hardware L4 remains NOT VERIFIED. No claim is made for live NAND/MTD hardware or runtime router behavior.
+- Active branch: `main`; current source SHA: `0296d722acc9162fdfe8210e9c6a3d4a98490683`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
+- Recent MTD slice: `c237be6` rejects unsafe image paths; `fc7ada4` bounds retry for idempotent MTD ioctls while leaving destructive erase un-retried; `39bb3f2` aligns the source contract. Exact MTD regression #46859992265 PASS on `39bb3f2`.
+- Entware/Optware slice: `3cf281c` validates existing and freshly-installed opkg feeds (HTTPS/local file only; rejects HTTP/FTP, malformed, empty and symlinked configs); `d84e2f3` propagates updater failures and closes lifecycle fd 9; `d1a673f` fixes the descriptor regression fixture; `fba2756` invokes the validation-aware updater even when opkg already exists, preventing a boot-time bypass.
+- Exact-source Optware evidence on `fba2756`: Process job #46861056533 emitted `Optware package updater preserves failure status and closes lifecycle fd: PASS` and completed that lifecycle step before an unrelated procps source-contract assertion failed. USB storage hotplug #46861056588 PASS, including firmware BusyBox ash lifecycle tests.
+- Concurrent procps slice: `eaafb46` adds bounded EINTR/error-aware readdir handling; `6f8ebc8` fixes its function-signature checker and mirrors workflow path filters; `0296d72` declares/restores scan errno in `find_pid_by_name()`. The older fba Process failure was the stale procps source matcher, not the Optware regression.
+- Current exact-head Process regression #46861709557 is in progress; Process inventory #46861709436 PASS. Exact current XY-C1 #46861709420 is building; TRX verification and artifact upload are pending. Do not claim L3 until all three firmware stages pass on the current production tree. Hardware/runtime L4 remains NOT VERIFIED.
+- AI handoff documentation contract #46861626199 PASS on `6f8ebc8`. MTD #46859992265 PASS on `39bb3f2`; its checker-only follow-up is included in current main.
 
-## Active task — Exact-current-SHA XY-C1 firmware validation
+## Active task — exact-current-SHA validation and next repair
 
-- Current production source SHA is `9116efbd00991230de1f3341e2339c08439ebb0f`; exact XY-C1 run #46857374852 is at `Build XY-C1`. Poll this run and inspect its job steps.
-- If Build succeeds, confirm `Verify TRX output` and artifact upload also succeed. Only then record L3 for `9116efbd00991230de1f3341e2339c08439ebb0f`. If Build/TRX/artifact fails, fetch the failing job logs, identify the actual source/toolchain failure, fix it with a separate atomic source commit and rerun the exact-head gate.
-- MTD #46857374639, Process Inventory #46857374745 and NVRAM audit #46857374788 are already PASS on this exact source SHA; do not repeat their audits absent new evidence.
-- Continue with the next concrete source defect after checking CI; preserve main-only writes, complete-tree atomic commits, expected-SHA non-force ref updates, and the frozen backup. Do not spend time re-auditing completed work.
-
+- Poll current Process #46861709557 and XY-C1 #46861709420. Confirm Process reaches PASS; for XY confirm Build, TRX verification and artifact upload all succeed. On failure, inspect the exact job logs and fix the concrete cause.
+- Process inventory #46861709436 is already PASS; MTD #46859992265 already passed on the MTD source slice. Do not repeat those audits absent new evidence.
+- Continue with the next unreviewed source defect after those checks. Keep main-only writes, complete-tree atomic commits, expected-SHA non-force ref updates and the frozen backup.
 ## Cross-session execution mandate
 
 
