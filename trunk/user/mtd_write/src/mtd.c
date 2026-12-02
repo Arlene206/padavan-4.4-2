@@ -53,6 +53,7 @@
 #include "mtd_write_all.h"
 #include "mtd_unlock_policy.h"
 #include "mtd_dump_policy.h"
+#include "mtd_verify_policy.h"
 
 //#include <libubox/md5.h>
 
@@ -463,6 +464,65 @@ done:
 	if (result < 0)
 		errno = saved_errno ? saved_errno : EIO;
 	return result;
+}
+
+
+static int
+mtd_verify_bad_block(void *context, size_t offset)
+{
+	int fd = *(int *)context;
+	if (offset > INT_MAX) { errno = EOVERFLOW; return -1; }
+	return mtd_block_is_bad(fd, (int)offset);
+}
+
+static int
+mtd_verify_image(const char *mtd, const char *filename, size_t part_offset)
+{
+	int image_fd = -1, close_image_fd = 0, mtd_fd = -1;
+	int result = -1, saved_errno = 0;
+	char *image_buffer = NULL, *mtd_buffer = NULL;
+
+	if (strcmp(filename, "-") == 0) {
+		image_fd = STDIN_FILENO;
+	} else {
+		image_fd = open(filename, O_RDONLY);
+		if (image_fd < 0) { perror("open verification image"); return -1; }
+		close_image_fd = 1;
+	}
+	mtd_fd = mtd_check_open(mtd);
+	if (mtd_fd < 0) goto done;
+	if (mtdsize <= 0 || erasesize <= 0 || part_offset > (size_t)mtdsize) {
+		errno = EINVAL; goto done;
+	}
+	image_buffer = malloc((size_t)erasesize);
+	mtd_buffer = malloc((size_t)erasesize);
+	if (!image_buffer || !mtd_buffer) {
+		if (!errno) errno = ENOMEM;
+		goto done;
+	}
+	result = mtd_verify_compare(mtd_verify_bad_block, lseek, read, &mtd_fd,
+				    image_fd, mtd_fd, (size_t)mtdsize,
+				    (size_t)erasesize, part_offset,
+				    image_buffer, mtd_buffer, (size_t)erasesize);
+done:
+	if (result < 0) saved_errno = errno ? errno : EIO;
+	free(image_buffer);
+	free(mtd_buffer);
+	if (mtd_fd >= 0 && close(mtd_fd) < 0 && result == 0) {
+		result = -1; saved_errno = errno ? errno : EIO;
+	}
+	if (close_image_fd && close(image_fd) < 0 && result == 0) {
+		result = -1; saved_errno = errno ? errno : EIO;
+	}
+	if (result < 0) {
+		if (!saved_errno) saved_errno = EIO;
+		fprintf(stderr,"Verification of %s against %s failed: %s\n",
+			filename,mtd,strerror(saved_errno));
+		errno = saved_errno; return -1;
+	}
+	if (quiet < 2)
+		fprintf(stderr,"Verification of %s against %s succeeded\n",filename,mtd);
+	return 0;
 }
 
 static int
@@ -1007,7 +1067,8 @@ int main (int argc, char **argv)
 				command_status = 1;
 			break;
 		case CMD_VERIFY:
-		//	mtd_verify(device, imagefile);
+			if (mtd_verify_image(device, imagefile, part_offset) < 0)
+				command_status = 1;
 			break;
 		case CMD_DUMP:
 			if (mtd_dump(device, offset, dump_len) < 0)
