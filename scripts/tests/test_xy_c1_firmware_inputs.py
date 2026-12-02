@@ -25,6 +25,12 @@ class FirmwareInputPathTests(unittest.TestCase):
         self.assertIn("group: xy-c1-firmware-validation-${{ github.ref }}-${{ github.sha }}", workflow)
         self.assertIn("cancel-in-progress: false", workflow)
 
+    def test_wing_runtime_script_triggers_xy_c1_firmware_build(self):
+        workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        source_path = '      - "trunk/user/wing/wing"'
+        self.assertEqual(workflow.count(source_path), 1)
+        self.assertFalse(is_non_firmware_input("trunk/user/wing/wing"))
+
     def test_dns_forwarder_source_triggers_firmware_validation(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
         source_path = '      - "trunk/user/dns-forwarder/**"'

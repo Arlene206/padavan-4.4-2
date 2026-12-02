@@ -15,6 +15,13 @@ else
 	_GFWLIST_CONF_RO=$(cd "${0%/*}"; pwd)/gfwlist.txt
 fi
 
+_WING_RESTART_DHCPD=/sbin/restart_dhcpd
+
+wing_restart_dnsmasq_config()
+{
+	"$_WING_RESTART_DHCPD"
+}
+
 usage()
 {
 	echo "Usage: $0 <[start]|restart|stop|pause|resume|status|update|help>"
@@ -246,10 +253,15 @@ if [ $_OS = PADAVAN ]; then
 
 	# dnsmasq
 	GFWLIST_LINE="gfwlist=$_GFWLIST_CONF"
-	if ! grep "$GFWLIST_LINE" $_DNSMASQ_CONF > /dev/null; then
-		killall dnsmasq
-		echo "$GFWLIST_LINE" >> $_DNSMASQ_CONF
-		dnsmasq
+	if ! grep -Fqx "$GFWLIST_LINE" "$_DNSMASQ_CONF" > /dev/null; then
+		if ! printf '%s\n' "$GFWLIST_LINE" >> "$_DNSMASQ_CONF"; then
+			echo "Wing could not update the DNSMasq GFW list setting." >&2
+			return 1
+		fi
+		if ! wing_restart_dnsmasq_config; then
+			echo "Wing could not restart DNS/DHCP after enabling the GFW list." >&2
+			return 1
+		fi
 	fi
 fi
 	inject -A $3 $4
@@ -365,9 +377,17 @@ if [ $_OS = PADAVAN ]; then
 	[ "$1" == "-R" ] && return
 
 	prepare
-	sed -i /gfwlist=${_GFWLIST_CONF//\//\\/}/d $_DNSMASQ_CONF
-	killall dnsmasq
-	dnsmasq
+	GFWLIST_LINE="gfwlist=$_GFWLIST_CONF"
+	_WING_GFWLIST_SED_LINE=${GFWLIST_LINE//./\\.}
+	_WING_GFWLIST_SED_LINE=${_WING_GFWLIST_SED_LINE//\//\\\/}
+	if ! sed -i "/^$_WING_GFWLIST_SED_LINE\$/d" "$_DNSMASQ_CONF"; then
+		echo "Wing could not remove the DNSMasq GFW list setting." >&2
+		return 1
+	fi
+	if ! wing_restart_dnsmasq_config; then
+		echo "Wing could not restart DNS/DHCP after disabling the GFW list." >&2
+		return 1
+	fi
 fi
 
 	echo Wing service stopped

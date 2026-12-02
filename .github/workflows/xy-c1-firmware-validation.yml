@@ -148,6 +148,7 @@ on:
       - "trunk/user/smartdns/**"
       - "trunk/user/adguardhome/**"
       - "trunk/user/dns-forwarder/**"
+      - "trunk/user/wing/wing"
       - "trunk/user/transmission/transmission.sh"
       - "trunk/user/aria2/aria.sh"
       - "trunk/user/scripts/tests/storage_app_start_status.sh"

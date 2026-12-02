@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Verify Wing changes DNSMasq config only through the locked RC lifecycle."""
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def function_body(source: str, signature: str) -> str:
+    start = source.find(signature)
+    assert start >= 0, "missing function: " + signature
+    brace = source.find("{", start + len(signature))
+    assert brace >= 0, "missing function body: " + signature
+    depth = 0
+    for pos in range(brace, len(source)):
+        if source[pos] == "{":
+            depth += 1
+        elif source[pos] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[brace + 1:pos]
+    raise AssertionError("unterminated function: " + signature)
+
+
+wing = (ROOT / "trunk/user/wing/wing").read_text()
+proxy = function_body(wing, "proxy()")
+stop = function_body(wing, "stop()")
+restart = function_body(wing, "wing_restart_dnsmasq_config()")
+
+assert "_WING_RESTART_DHCPD=/sbin/restart_dhcpd" in wing
+assert restart.strip() == '"$_WING_RESTART_DHCPD"'
+assert 'grep -Fqx "$GFWLIST_LINE" "$_DNSMASQ_CONF"' in proxy
+append = "printf '%s\\n' \"$GFWLIST_LINE\" >> \"$_DNSMASQ_CONF\""
+append_at = proxy.index(append)
+restart_at = proxy.index("if ! wing_restart_dnsmasq_config; then")
+assert append_at < restart_at
+assert "if ! " + append in proxy
+assert proxy.index("return 1", proxy.index("if ! " + append)) < restart_at
+
+assert '[ "$1" == "-R" ] && return' in stop
+remove = 'sed -i "/^$_WING_GFWLIST_SED_LINE\\$/d" "$_DNSMASQ_CONF"'
+remove_at = stop.index(remove)
+stop_restart_at = stop.index("if ! wing_restart_dnsmasq_config; then")
+assert stop.index('[ "$1" == "-R" ] && return') < remove_at < stop_restart_at
+assert stop.index("return 1", stop.index("if ! " + remove)) < stop_restart_at
+assert 'GFWLIST_LINE="gfwlist=$_GFWLIST_CONF"' in stop
+assert "_WING_GFWLIST_SED_LINE=" in stop
+
+dns_config_callers = proxy + stop
+assert not re.search(r"^\s*killall\s+dnsmasq\b", dns_config_callers, re.M)
+assert not re.search(r"^\s*(?:nohup\s+)?dnsmasq(?:\s|$)", dns_config_callers, re.M)
+
+rc_makefile = (ROOT / "trunk/user/rc/Makefile").read_text()
+rc = (ROOT / "trunk/user/rc/src/rc.c").read_text()
+services = (ROOT / "trunk/user/rc/src/services_ex.c").read_text()
+assert '$(LN) rc $(ROMFSDIR)/sbin/restart_dhcpd' in rc_makefile
+assert 'else if (!strcmp(base, "restart_dhcpd"))' in rc
+assert "ret = restart_dhcpd();" in rc
+restart_dhcpd = function_body(services, "restart_dhcpd(void)")
+assert "dnsmasq_lifecycle_lock_acquire()" in restart_dhcpd
+assert "status = restart_dhcpd_locked();" in restart_dhcpd
+
+workflow = (ROOT / ".github/workflows/dnsmasq-lifecycle.yml").read_text()
+filters = workflow.split("jobs:", 1)[0]
+push_filters, pr_filters = filters.split("  pull_request:", 1)
+for path in (
+    "trunk/user/wing/wing",
+    "trunk/user/wing/tests/wing_dnsmasq_lifecycle.sh",
+    "scripts/check_wing_dnsmasq_lifecycle.py",
+):
+    entry = f'      - "{path}"'
+    assert push_filters.count(entry) == 1, "push path missing/duplicated: " + path
+    assert pr_filters.count(entry) == 1, "pull_request path missing/duplicated: " + path
+
+xy_workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+assert xy_workflow.count('      - "trunk/user/wing/wing"') == 1
+
+print("Wing DNSMasq managed-lifecycle source and workflow contract: PASS")

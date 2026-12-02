@@ -81,6 +81,9 @@ on:
       - "scripts/check_smartdns_lifecycle.py"
       - "trunk/user/scripts/files/usr/bin/autostart.sh"
       - "scripts/check_smartdns_dnsmasq_config.py"
+      - "trunk/user/wing/wing"
+      - "trunk/user/wing/tests/wing_dnsmasq_lifecycle.sh"
+      - "scripts/check_wing_dnsmasq_lifecycle.py"
   pull_request:
     paths:
       - ".github/workflows/dnsmasq-lifecycle.yml"
@@ -161,6 +164,9 @@ on:
       - "scripts/check_smartdns_lifecycle.py"
       - "trunk/user/scripts/files/usr/bin/autostart.sh"
       - "scripts/check_smartdns_dnsmasq_config.py"
+      - "trunk/user/wing/wing"
+      - "trunk/user/wing/tests/wing_dnsmasq_lifecycle.sh"
+      - "scripts/check_wing_dnsmasq_lifecycle.py"
   workflow_dispatch:
 
 permissions:
@@ -1334,3 +1340,10 @@ jobs:
           print("DNSMasq postconditions and RC service status propagation contract: PASS")
           PY
 
+
+      - name: Verify Wing DNSMasq updates use the managed RC lifecycle
+        run: |
+          set -eu
+          sh -n trunk/user/wing/tests/wing_dnsmasq_lifecycle.sh
+          sh trunk/user/wing/tests/wing_dnsmasq_lifecycle.sh
+          python3 scripts/check_wing_dnsmasq_lifecycle.py
