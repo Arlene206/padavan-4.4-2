@@ -403,10 +403,18 @@ for token in (
 assert "errno = saved_errno" in mtd_check_source
 assert "mtd_strdup_checked(strdup, mtd, &str)" in mtd_write_source
 assert "copy MTD device list" in mtd_write_source
-assert "mtd_write_all(write, fd, buf + offset, (size_t)buflen)" in mtd_write_source
+assert "mtd_write_all(write, fd, buf, (size_t)buflen)" in mtd_write_source
 assert "mtd_rollover_is_partition_exhausted((size_t)mtdsize" in mtd_write_source
 assert "mid-partition erase failure incorrectly permitted rollover" in mtd_rollover_test
 assert "end-of-partition erase failure did not permit rollover" in mtd_rollover_test
+assert "mtd_rollover_partition_progress_valid(" in mtd_write_source
+assert "skip_bad_blocks = 0;" in mtd_write_source
+assert "NULL, 0) < 0" in mtd_write_source
+assert "buf + offset" not in mtd_write_source
+assert "bad-block byte count beyond partition size was accepted" in mtd_rollover_test
+assert "unwritten good blocks" in mtd_rollover_test
+assert mtd_write_source.index("if (e >= mtdsize)") < mtd_write_source.index("mtd_block_is_bad(fd, (int)e)")
+assert "No next MTD partition after %s" in mtd_write_source
 assert "Error writing image." not in mtd_write_source
 assert "exit(1)" not in mtd_write_source
 assert "Failed to erase block" in mtd_write_source and "close(fd)" in mtd_write_source
@@ -426,6 +434,10 @@ assert "size > (uint32_t)INT_MAX" in mtd_geometry_header
 assert "erase_size > (uint32_t)INT_MAX" in mtd_geometry_header
 assert "device size overflowed the signed globals" in mtd_geometry_test
 assert "zero erase size was accepted" in mtd_geometry_test
+assert "size % erase_size != 0" in mtd_geometry_header
+assert "mtd_geometry_compatible(first_erasesize, erasesize)" in mtd_check_source
+assert "Incompatible MTD erase geometry" in mtd_check_source
+assert "mixed erase geometries were accepted" in mtd_geometry_test
 assert mtd_workflow.count('      - "trunk/user/mtd_write/src/mtd_geometry_policy.h"') == 2
 assert mtd_workflow.count('      - "trunk/user/mtd_write/tests/mtd_geometry_policy.c"') == 2
 assert '#include "mtd_type_policy.h"' in mtd_writer

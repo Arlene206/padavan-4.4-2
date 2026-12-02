@@ -1,3 +1,16 @@
+## 2026-12-02 UTC — Correct NAND bad-block accounting and reject incompatible MTD erase geometry
+
+- Parent main SHA: b2207921e9c59ac07f8ce9a319a4f7cd63f16048.
+- Rollover queried `MEMGETBADBLOCK` at `e == mtdsize`, an out-of-range offset that can abort before the next partition opens. It also treated `e - w` (skipped NAND bad-block bytes after partition exhaustion) as a tail to write beyond the partition, advanced a buffer offset beyond valid data, and did not reset `skip_bad_blocks`.
+- Rollover now detects physical partition end before bad-block/erase ioctls, validates `written_bytes == partition_size - skipped_bad_bytes` and erase alignment, closes the old descriptor without a bogus tail, then resets `w`, `e`, and `skip_bad_blocks`. The final partition reports ENOSPC without an out-of-range bad-block query; the invalid buffer offset is removed.
+- Preflight rejects non-erase-aligned partition sizes and mixed erase sizes in a colon-separated image stream before any flash write. The current writer consumes erase-sized blocks and cannot safely carry a differently sized block to the next partition.
+- Added regression cases for equal/different erase geometry, partition-size alignment, zero/one/multiple bad blocks, premature rollover, overshoot and unaligned progress. Existing MTD workflow compiles these tests with GNU89 and sanitizer flags.
+- Parent exact-SHA MTD #46813411652 PASS and AI handoff #46813411669 PASS on `b2207921e9c59ac07f8ce9a319a4f7cd63f16048`; parent NVRAM #46813136821 PASS. Parent XY-C1 #46813136595 on `37114a42` remained in Build XY-C1 and does not validate this production update.
+- Local test/ASan results to be recorded after execution. No physical-router L4 claim.
+- Resulting commit: THIS COMMIT.
+
+---
+
 ## 2026-12-02 UTC — Repair the MTD buffer-capacity checker after allocation refactor
 
 - Parent main SHA: 37114a42d7aa66fc6750956f852c313cbe3635dd.

@@ -6,12 +6,35 @@
 typedef ssize_t (*mtd_rollover_write_fn)(int, const void *, size_t);
 typedef int (*mtd_rollover_close_fn)(int);
 
-/* Only a failed erase at/past the physical partition end may roll over. */
+/* Rollover is only valid after all good blocks in this partition are consumed. */
 static int
 mtd_rollover_is_partition_exhausted(size_t partition_size,
                                     size_t erase_offset, int has_next)
 {
     return has_next && partition_size > 0 && erase_offset >= partition_size;
+}
+
+/* Ensure good-block writes plus skipped bad blocks consume the partition. */
+static int
+mtd_rollover_partition_progress_valid(size_t partition_size,
+                                      size_t erase_size,
+                                      size_t skipped_bad_bytes,
+                                      size_t written_bytes)
+{
+    if (partition_size == 0 || erase_size == 0 ||
+        partition_size % erase_size != 0 ||
+        skipped_bad_bytes % erase_size != 0 ||
+        written_bytes % erase_size != 0 ||
+        skipped_bad_bytes > partition_size ||
+        written_bytes > partition_size - skipped_bad_bytes) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (written_bytes != partition_size - skipped_bad_bytes) {
+        errno = EIO;
+        return -1;
+    }
+    return 0;
 }
 
 /* Complete the tail despite short writes/EINTR, then close exactly once. */

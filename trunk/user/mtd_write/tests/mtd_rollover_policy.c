@@ -180,6 +180,32 @@ main(void)
     if (mtd_rollover_is_partition_exhausted(0, 0, 1))
         return fail("zero-size partition incorrectly permitted rollover");
 
+    errno = 0;
+    if (mtd_rollover_partition_progress_valid(64, 16, 0, 64) != 0)
+        return fail("full good-block partition progress was rejected");
+    errno = 0;
+    if (mtd_rollover_partition_progress_valid(64, 16, 16, 48) != 0)
+        return fail("one skipped bad block was not excluded from rollover progress");
+    errno = 0;
+    if (mtd_rollover_partition_progress_valid(64, 16, 32, 32) != 0)
+        return fail("multiple skipped bad blocks were not excluded from rollover progress");
+    errno = 0;
+    if (mtd_rollover_partition_progress_valid(64, 16, 16, 32) != -1 ||
+        errno != EIO)
+        return fail("premature rollover with unwritten good blocks was accepted");
+    errno = 0;
+    if (mtd_rollover_partition_progress_valid(64, 16, 65, 0) != -1 ||
+        errno != EINVAL)
+        return fail("bad-block byte count beyond partition size was accepted");
+    errno = 0;
+    if (mtd_rollover_partition_progress_valid(64, 16, 16, 49) != -1 ||
+        errno != EINVAL)
+        return fail("unaligned rollover write progress was accepted");
+    errno = 0;
+    if (mtd_rollover_partition_progress_valid(65, 16, 0, 65) != -1 ||
+        errno != EINVAL)
+        return fail("non-erase-aligned partition was accepted for rollover");
+
     puts("MTD partition rollover failure propagation regression: PASS");
     return 0;
 }

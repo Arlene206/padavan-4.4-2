@@ -268,6 +268,7 @@ static int mtd_check(const char *mtd)
 	char *str = NULL;
 	int fd;
 	int saved_errno;
+	int first_erasesize = 0;
 
 	if (strchr(mtd, ':')) {
 		if (mtd_strdup_checked(strdup, mtd, &str) < 0)
@@ -286,6 +287,26 @@ static int mtd_check(const char *mtd)
 		if (fd < 0) {
 			if (str)
 				free(str);
+			return 0;
+		}
+
+		if (first_erasesize == 0) {
+			first_erasesize = erasesize;
+		} else if (mtd_geometry_compatible(first_erasesize, erasesize) < 0) {
+			int close_status;
+			int close_errno;
+
+			saved_errno = errno ? errno : EINVAL;
+			close_status = close(fd);
+			close_errno = close_status < 0 ? (errno ? errno : EIO) : 0;
+			(void)mtd_close_result(-1, saved_errno, close_status,
+					       close_errno, &saved_errno);
+			fprintf(stderr,
+				"Incompatible MTD erase geometry for device: %s\n",
+				mtd);
+			if (str)
+				free(str);
+			errno = saved_errno;
 			return 0;
 		}
 
@@ -590,7 +611,6 @@ mtd_write(int imagefd, const char *mtd, char *fis_layout, size_t part_offset)
 	ssize_t w, e;
 	size_t image_block_length;
 	ssize_t skip = 0;
-	uint32_t offset = 0;
 	int jffs2_replaced = 0;
 	int skip_bad_blocks = 0;
 	int bad_block_status;
@@ -734,7 +754,6 @@ resume:
 				e += skip;
 				skip -= buflen;
 				buflen = 0;
-				offset = 0;
 				continue;
 			}
 			/* no EOF marker, make sure we figure out the last inode number
@@ -742,68 +761,81 @@ resume:
 			mtd_parse_jffs2data(buf, jffs2dir);
 		}
 
-		/* need to erase the next block before writing data to it */
-		if(!no_erase)
-		{
+		/* Need to erase the next block before writing data to it. */
+		if (!no_erase) {
 			while (w + buflen > e - skip_bad_blocks) {
 				if (!quiet)
 					fprintf(stderr, "\b\b\b[e]");
+
+				/* Check partition end before querying an out-of-range bad block. */
+				if (e >= mtdsize) {
+					if (!mtd_rollover_is_partition_exhausted(
+							(size_t)mtdsize, (size_t)e, next != NULL)) {
+						errno = ENOSPC;
+						fprintf(stderr, "No next MTD partition after %s\n", mtd);
+						return mtd_write_cleanup_failure(close, free, fd,
+									  str, errno);
+					}
+					if (mtd_rollover_partition_progress_valid(
+							(size_t)mtdsize, (size_t)erasesize,
+							(size_t)skip_bad_blocks, (size_t)w) < 0) {
+						int saved_errno = errno ? errno : EIO;
+						fprintf(stderr,
+							"Inconsistent MTD partition progress before rollover: %s\n",
+							mtd);
+						return mtd_write_cleanup_failure(close, free, fd,
+									  str, saved_errno);
+					}
+					if (mtd_rollover_finish_partition(write, close, fd,
+								  NULL, 0) < 0) {
+						int saved_errno = errno ? errno : EIO;
+						perror("close MTD partition before rollover");
+						return mtd_write_cleanup_failure(close, free, -1,
+									  str, saved_errno);
+					}
+
+					w = 0;
+					e = 0;
+					skip_bad_blocks = 0;
+					mtd = next;
+					fprintf(stderr, "\b\b\b   \n");
+					goto resume;
+				}
 
 				bad_block_status = mtd_block_is_bad(fd, (int)e);
 				if (bad_block_status < 0) {
 					int saved_errno = errno ? errno : EIO;
 					perror("get MTD erase block status");
-					return mtd_write_cleanup_failure(close, free, fd, str, saved_errno);
+					return mtd_write_cleanup_failure(close, free, fd,
+								  str, saved_errno);
 				}
 				if (bad_block_status > 0) {
 					if (!quiet)
 						fprintf(stderr, "\nSkipping bad block at 0x%08zx   ", e);
-
 					skip_bad_blocks += erasesize;
 					e += erasesize;
-
-					/* Move the file pointer past the bad erase block. */
 					if (mtd_seek_relative(lseek, fd, (off_t)erasesize) < 0) {
 						int saved_errno = errno ? errno : EIO;
 						perror("seek past bad MTD erase block");
-						return mtd_write_cleanup_failure(close, free, fd, str, saved_errno);
+						return mtd_write_cleanup_failure(close, free, fd,
+									  str, saved_errno);
 					}
 					continue;
 				}
 
 				if (mtd_erase_block(fd, e) < 0) {
-					if (mtd_rollover_is_partition_exhausted((size_t)mtdsize,
-									 (size_t)e, next != NULL)) {
-						if (mtd_rollover_finish_partition(write, close, fd,
-								buf + offset,
-								(w < e) ? (size_t)(e - w) : 0) < 0) {
-							int saved_errno = errno ? errno : EIO;
-							perror("finish MTD partition before rollover");
-							return mtd_write_cleanup_failure(close, free, -1, str, saved_errno);
-						}
-						if (w < e)
-							offset = e - w;
-						w = 0;
-						e = 0;
-						mtd = next;
-						fprintf(stderr, "\b\b\b   \n");
-						goto resume;
-					} else {
-						int saved_errno = errno ? errno : EIO;
-						fprintf(stderr, "Failed to erase block\n");
-						return mtd_write_cleanup_failure(close, free, fd, str, saved_errno);
-					}
+					int saved_errno = errno ? errno : EIO;
+					fprintf(stderr, "Failed to erase block\n");
+					return mtd_write_cleanup_failure(close, free, fd,
+								  str, saved_errno);
 				}
-
-				/* erase the chunk */
 				e += erasesize;
 			}
 		}
-
 		if (!quiet)
 			fprintf(stderr, "\b\b\b[w]");
 
-		if (mtd_write_all(write, fd, buf + offset, (size_t)buflen) < 0) {
+		if (mtd_write_all(write, fd, buf, (size_t)buflen) < 0) {
 			int saved_errno = errno ? errno : EIO;
 			perror("write MTD image");
 			return mtd_write_cleanup_failure(close, free, fd, str, saved_errno);
@@ -811,7 +843,6 @@ resume:
 		w += buflen;
 
 		buflen = 0;
-		offset = 0;
 	}
 
 	if (jffs2_replaced) {

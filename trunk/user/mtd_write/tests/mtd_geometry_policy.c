@@ -52,6 +52,23 @@ int main(void)
         errno != EINVAL)
         return fail("missing geometry output pointer was accepted");
 
+    errno = 0;
+    if (mtd_geometry_to_int(0x10001, 0x1000, 1,
+                            &size, &erase, &write) != -1 || errno != EINVAL)
+        return fail("partition size not aligned to erase size was accepted");
+
+    errno = 0;
+    if (mtd_geometry_compatible(0x1000, 0x1000) != 0)
+        return fail("matching partition erase geometry was rejected");
+
+    errno = 0;
+    if (mtd_geometry_compatible(0x1000, 0x2000) != -1 || errno != EINVAL)
+        return fail("mixed erase geometries were accepted for one image stream");
+
+    errno = 0;
+    if (mtd_geometry_compatible(0, 0x1000) != -1 || errno != EINVAL)
+        return fail("missing reference erase geometry was accepted");
+
     puts("MTD geometry validation regression: PASS");
     return 0;
 }

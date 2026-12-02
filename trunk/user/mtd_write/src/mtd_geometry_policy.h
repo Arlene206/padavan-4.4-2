@@ -20,9 +20,25 @@ mtd_geometry_to_int(uint32_t size, uint32_t erase_size, uint32_t write_size,
         errno = EOVERFLOW;
         return -1;
     }
+    if (size % erase_size != 0) {
+        errno = EINVAL;
+        return -1;
+    }
     *size_out = (int)size;
     *erase_out = (int)erase_size;
     *write_out = (int)write_size;
+    return 0;
+}
+
+/* A single image stream can only roll across equal erase block sizes. */
+static int
+mtd_geometry_compatible(int expected_erase_size, int actual_erase_size)
+{
+    if (expected_erase_size <= 0 || actual_erase_size <= 0 ||
+        expected_erase_size != actual_erase_size) {
+        errno = EINVAL;
+        return -1;
+    }
     return 0;
 }
 
