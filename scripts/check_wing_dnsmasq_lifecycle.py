@@ -24,7 +24,10 @@ def function_body(source: str, signature: str) -> str:
 
 wing = (ROOT / "trunk/user/wing/wing").read_text()
 proxy = function_body(wing, "proxy()")
+inject = function_body(wing, "inject()")
 stop = function_body(wing, "stop()")
+iptables_delete = function_body(wing, "wing_iptables_delete_all()")
+redirect_remove = function_body(wing, "wing_remove_nat_redirects()")
 restart = function_body(wing, "wing_restart_dnsmasq_config()")
 
 assert "_WING_RESTART_DHCPD=/sbin/restart_dhcpd" in wing
@@ -63,6 +66,22 @@ assert 'GFWLIST_LINE="gfwlist=$_GFWLIST_CONF"' in remove_helper
 assert "_WING_GFWLIST_SED_LINE=" in remove_helper
 assert "sed -i" in remove_helper and '"$_DNSMASQ_CONF"' in remove_helper
 assert "wing_remove_dnsmasq_gfwlist_line" in proxy
+assert 'while [ "$attempt" -lt 64 ]' in iptables_delete
+assert 'iptables -t "$table" -C "$chain" "$@"' in iptables_delete
+assert 'iptables -t "$table" -D "$chain" "$@"' in iptables_delete
+assert 'if [ "$check_status" -eq 1 ]; then' in iptables_delete
+assert 'return "$check_status"' in iptables_delete
+assert redirect_remove.index("nat OUTPUT") < redirect_remove.index("nat PREROUTING")
+assert "first_status=$?" in redirect_remove and 'return "$first_status"' in redirect_remove
+assert 'wing_remove_nat_redirects' in inject
+assert 'if inject -D 2> /dev/null; then' in stop
+stop_cleanup_failure = stop.index("wing_inject_status=$?")
+stop_daemon_kill = stop.index("killall trojan")
+assert stop.index("if inject -D 2> /dev/null; then") < stop_cleanup_failure < stop_daemon_kill
+assert 'return "$wing_inject_status"' in stop[stop_cleanup_failure:stop_daemon_kill]
+assert "leaving proxy processes running" in stop
+assert "Wing NAT redirect cleanup preserves iptables backend failures" in test
+assert "Wing stop leaves proxy daemons alive when NAT redirect cleanup fails" in test
 restart_failure = proxy.index("if ! wing_restart_dnsmasq_config; then")
 rollback_failure = proxy.index("if ! wing_remove_dnsmasq_gfwlist_line; then", restart_failure)
 assert restart_failure < rollback_failure < proxy.index("return 1", rollback_failure)

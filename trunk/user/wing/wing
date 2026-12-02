@@ -185,11 +185,68 @@ fi
 	fi
 }
 
+wing_iptables_delete_all()
+{
+	local table="$1" chain="$2" check_status attempt=0
+	shift 2
+	while [ "$attempt" -lt 64 ]; do
+		if iptables -t "$table" -C "$chain" "$@" >/dev/null 2>&1; then
+			if iptables -t "$table" -D "$chain" "$@" >/dev/null 2>&1; then
+				:
+			else
+				return $?
+			fi
+		else
+			check_status=$?
+			if [ "$check_status" -eq 1 ]; then
+				return 0
+			fi
+			return "$check_status"
+		fi
+		attempt=$((attempt + 1))
+	done
+	if iptables -t "$table" -C "$chain" "$@" >/dev/null 2>&1; then
+		return 1
+	else
+		check_status=$?
+		if [ "$check_status" -eq 1 ]; then
+			return 0
+		fi
+		return "$check_status"
+	fi
+}
+
+wing_remove_nat_redirects()
+{
+	local first_status=0 status
+	if wing_iptables_delete_all nat OUTPUT -p tcp -m set --match-set gfwlist dst -j REDIRECT --to-port 1088; then
+		:
+	else
+		first_status=$?
+	fi
+	if wing_iptables_delete_all nat PREROUTING -p tcp -m set --match-set gfwlist dst -j REDIRECT --to-port 1088; then
+		:
+	else
+		status=$?
+		if [ "$first_status" -eq 0 ]; then
+			first_status=$status
+		fi
+	fi
+	return "$first_status"
+}
+
 inject()
 {
 if [ $_OS = PADAVAN ]; then
-	iptables -t nat $1 OUTPUT -p tcp -m set --match-set gfwlist dst -j REDIRECT --to-port 1088
-	iptables -t nat $1 PREROUTING -p tcp -m set --match-set gfwlist dst -j REDIRECT --to-port 1088
+	case "$1" in
+	-D)
+		wing_remove_nat_redirects
+		;;
+	*)
+		iptables -t nat "$1" OUTPUT -p tcp -m set --match-set gfwlist dst -j REDIRECT --to-port 1088 || return $?
+		iptables -t nat "$1" PREROUTING -p tcp -m set --match-set gfwlist dst -j REDIRECT --to-port 1088
+		;;
+	esac
 elif [ $_OS = MACOS ]; then
 	if [ -z "$WING_NETWORK" ]; then
 		local SDEV=`route get example.com 2> /dev/null | grep interface`
@@ -383,8 +440,13 @@ fi
 
 stop()
 {
-	inject -D 2> /dev/null
-
+	if inject -D 2> /dev/null; then
+		:
+	else
+		wing_inject_status=$?
+		echo "Wing could not remove proxy redirect rules; leaving proxy processes running (status=$wing_inject_status)." >&2
+		return "$wing_inject_status"
+	fi
 
 	killall trojan ssr-local ssr-redir ss-local ss-redir ipt2socks 2> /dev/null
 	rm /tmp/trojan.conf /tmp/ssr.conf /tmp/wing.log /tmp/ipt2socks.log 2> /dev/null
