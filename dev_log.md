@@ -1,3 +1,12 @@
+## 2026-12-02 — Correct escaped newline in UDB removal source contract
+
+- Parent main SHA: `32811557803941e20eb2ed4a4001d9ac51ced069`.
+- Exact-SHA SkipDBv2 run #46838404586 failed before Configure. The previous static-contract repair still searched for the literal two-character sequence `\\n` because its Python source contained a double-escaped newline marker; consequently the remove-function range was empty.
+- Corrected the Python literal to `"\n// save"` (one source backslash, interpreted as a newline) while retaining ordered checks for persisted header write → data NULL guard → buffer clear → success return.
+- No production or regression-test files changed in this checker-only repair. Exact-head CI pending; no L3/L4 claim.
+
+---
+
 ## 2026-12-02 — Align tombstone-removal checker with C formatting
 
 - Parent main SHA: `2e93e0d4e12682e5c72cb7ea0bc0df3e94c314e7`; tombstone cache invalidation source and runtime regression are committed in `65298a00ef4b505fa7d10ea0fab160e40e80a43b`.

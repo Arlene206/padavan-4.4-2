@@ -1,9 +1,8 @@
 ## 2026-12-02 — Harden public UDB record and free-list trust boundaries
 
-- Public header/data/cursor APIs validate persisted physical boundaries; payload reads reject tombstones and clear stale bytes. Public/trusted header-only reads and successful removals now clear tombstone payload caches. PID-index lookups remain O(1).
-- Exact `4bccb49`: SkipDBv2 59/59, NVRAM, AI, Process, 802.1x, MiniUPnP and XY-C1 Build/TRX/artifact PASS; artifact #15582102022 (12,900,220 bytes). L3 VERIFIED for that exact SHA; hardware L4 NOT VERIFIED.
-- Exact `213d15b`: SkipDBv2, NVRAM, AI, Process, 802.1x and MiniUPnP PASS; XY-C1 remained in Build at last recorded poll.
-- Exact `65298a` and `2e93e0d` SkipDBv2 runs failed before Configure in static checker contracts (first syntax, then formatting-sensitive removal check), so neither is a source/build/test failure. Latest checker repair is committed separately; exact-head validation pending.
+- Public header/data/cursor paths validate physical boundaries; payload reads reject tombstones and clear stale bytes. Public/trusted header-only reads and successful removals also clear tombstone payload caches. PID-index runtime access remains O(1).
+- Exact `4bccb49`: SkipDBv2 59/59, NVRAM, AI, Process, 802.1x, MiniUPnP and XY-C1 Build/TRX/artifact PASS (artifact #15582102022, 12,900,220 bytes). L3 VERIFIED only for that source SHA; L4 NOT VERIFIED.
+- Exact `65298a`, `2e93e0d`, `3281155`: SkipDBv2 runs failed in static checker preflight only; Configure/build/tests were skipped. Each failure was traced to a checker defect and has a separate repair commit; latest exact-head validation is pending.
 
 ---
 

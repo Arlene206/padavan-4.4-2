@@ -3699,7 +3699,7 @@ record_write_source = Path(
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordWrite.c"
 ).read_text()
 remove_start = record_write_source.find("int UDBRecord_remove(UDBRecord *self)")
-remove_end = record_write_source.find("\\n// save", remove_start)
+remove_end = record_write_source.find("\n// save", remove_start)
 remove_body = (
     record_write_source[remove_start:remove_end]
     if remove_start >= 0 and remove_end > remove_start else ""
