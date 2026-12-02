@@ -254,6 +254,47 @@ int main(void)
             return fail("source read did not retry EINTR or distinguish EOF");
     }
 
+    /* Existing partition reads must fill across legal short reads. */
+    reset();
+    read_results[0] = 3;
+    read_results[1] = 5;
+    if (mtd_jffs2_read_eraseblock(mock_read, 33, buffer, 8) != 0 ||
+        read_calls != 2)
+        return fail("existing JFFS2 eraseblock short reads were not completed");
+
+    reset();
+    read_error_at = 0;
+    read_error = EINTR;
+    read_results[1] = 3;
+    read_results[2] = 5;
+    if (mtd_jffs2_read_eraseblock(mock_read, 34, buffer, 8) != 0 ||
+        read_calls != 3)
+        return fail("existing JFFS2 eraseblock read did not retry EINTR");
+
+    reset();
+    read_results[0] = 3;
+    read_results[1] = 0;
+    errno = 0;
+    if (mtd_jffs2_read_eraseblock(mock_read, 35, buffer, 8) != 1 ||
+        errno != ENOSPC || read_calls != 2)
+        return fail("partial eraseblock EOF was not distinguished from read failure");
+
+    reset();
+    read_error_at = 0;
+    read_error = EIO;
+    errno = 0;
+    if (mtd_jffs2_read_eraseblock(mock_read, 36, buffer, 8) != -1 ||
+        errno != EIO || read_calls != 1)
+        return fail("existing partition read error was treated as end-of-space");
+
+    reset();
+    read_repeat_errors = (int)MTD_IO_MAX_INTERRUPTS + 1;
+    read_error = EINTR;
+    errno = 0;
+    if (mtd_jffs2_read_eraseblock(mock_read, 37, buffer, 8) != -1 ||
+        errno != EINTR || read_calls != (int)MTD_IO_MAX_INTERRUPTS + 1)
+        return fail("persistent partition-read EINTR was not bounded");
+
     reset();
     read_repeat_errors = (int)MTD_IO_MAX_INTERRUPTS + 1;
     read_error = EINTR;

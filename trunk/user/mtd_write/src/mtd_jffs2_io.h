@@ -121,6 +121,49 @@ mtd_jffs2_read_source(mtd_jffs2_read_fn read_file, int fd,
     return -1;
 }
 
+/*
+ * Read a complete erase block from the existing JFFS2 partition. read(2) may
+ * legally return short data, and EINTR must not be mistaken for end-of-space.
+ * Return 0 on a full block, 1 on clean EOF before it, and -1 on hard error.
+ */
+static int
+mtd_jffs2_read_eraseblock(mtd_jffs2_read_fn read_file, int fd,
+                          void *buffer, size_t length)
+{
+    size_t received = 0;
+    unsigned int interruptions = 0;
+
+    if (!read_file || (!buffer && length != 0) || length == 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    while (received < length) {
+        size_t remaining = length - received;
+        ssize_t count;
+
+        errno = 0;
+        count = read_file(fd, (char *)buffer + received, remaining);
+        if (count < 0) {
+            if (mtd_io_should_retry(&interruptions, 0))
+                continue;
+            if (errno == 0)
+                errno = EIO;
+            return -1;
+        }
+        if (count == 0) {
+            errno = ENOSPC;
+            return 1;
+        }
+        if ((size_t)count > remaining) {
+            errno = EIO;
+            return -1;
+        }
+        received += (size_t)count;
+        mtd_io_retry_progress(&interruptions);
+    }
+    return 0;
+}
+
 /* Always close, while retaining an earlier stat/read/output error. */
 static int
 mtd_jffs2_close_source(mtd_jffs2_close_fn close_file, int fd,

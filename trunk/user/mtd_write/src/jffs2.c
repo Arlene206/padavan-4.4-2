@@ -394,7 +394,7 @@ void mtd_parse_jffs2data(const char *buf, const char *dir)
 int mtd_write_jffs2(const char *mtd, const char *filename, const char *dir)
 {
 	int err = -1, fdeof = 0, saved_error = 0;
-	ssize_t bytes_read;
+	int read_status;
 	io_error = 0;
 	mtdofs = 0;
 	outfd = mtd_check_open(mtd);
@@ -406,13 +406,14 @@ int mtd_write_jffs2(const char *mtd, const char *filename, const char *dir)
 	if (!*dir) target_ino = 1;
 	for (;;) {
 		struct jffs2_unknown_node *node = (struct jffs2_unknown_node *)buf;
-		bytes_read = read(outfd, buf, erasesize);
-		if (bytes_read != erasesize) {
+		read_status = mtd_jffs2_read_eraseblock(read, outfd, buf,
+						       (size_t)erasesize);
+		if (read_status > 0) {
 			fdeof = 1;
-			if (bytes_read < 0) { if (errno == 0) errno = EIO; }
-			else errno = ENOSPC;
 			break;
 		}
+		if (read_status < 0)
+			goto done;
 		mtdofs += erasesize;
 		if (node->magic == 0x8519) {
 			fprintf(stderr, "Error: wrong endianness filesystem\n");

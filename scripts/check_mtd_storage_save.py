@@ -314,6 +314,10 @@ assert "if (skip < 0)" in writer and "append JFFS2 data" in writer
 assert "if (close(outfd) < 0 && err == 0)" in mtd_jffs2
 assert "seek_result != (off_t)mtdofs" in mtd_jffs2
 assert "mtd_write_all(write_file, fd, buffer, erase_size)" in mtd_jffs2_io_header
+assert "mtd_jffs2_read_eraseblock(read, outfd, buf" in mtd_jffs2
+assert "bytes_read = read(outfd, buf, erasesize)" not in mtd_jffs2
+assert "mtd_io_should_retry(&interruptions, 0)" in mtd_jffs2_io_header
+assert "mtd_io_retry_progress(&interruptions)" in mtd_jffs2_io_header
 for token in (
     "erase_error = EIO", "write_error = ENOSPC", "write_error = EIO",
     "seek_error = ESPIPE", "zero-progress MTD page write was accepted",
@@ -341,6 +345,11 @@ for token in (
     "0x100000000ULL",
     "read_error = EINTR",
     "read_error = EIO",
+    "existing JFFS2 eraseblock short reads were not completed",
+    "existing JFFS2 eraseblock read did not retry EINTR",
+    "partial eraseblock EOF was not distinguished from read failure",
+    "existing partition read error was treated as end-of-space",
+    "persistent partition-read EINTR was not bounded",
     "persistent JFFS2 source-open interruption was not bounded",
     "persistent JFFS2 source-read interruption was not bounded",
     "close_error = EBADF",
