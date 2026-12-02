@@ -1114,6 +1114,8 @@ jobs:
               raise AssertionError("incomplete function: " + signature)
 
           source = Path("trunk/user/rc/src/net.c").read_text()
+          policy = Path("trunk/user/rc/src/pppoe_relay_policy.h").read_text()
+          test = Path("trunk/user/rc/src/tests/pppoe_relay_policy.c").read_text()
           confirm = function_body(source, "pppoe_relay_confirm_started")
           rollback = function_body(source, "pppoe_relay_rollback_failed_start")
           stop = function_body(source, "pppoe_relay_rollback_stop")
@@ -1134,9 +1136,7 @@ jobs:
           assert "pppoe_relay_rollback_failed_start" in confirm
           assert "pppoe_relay_failed_start_rollback_with_ops" in rollback
           assert "kill_services(service_names, 3, 1)" in stop
-          policy = Path("trunk/user/rc/src/pppoe_relay_policy.h").read_text()
           assert "presence == PROCESS_PRESENCE_RUNNING" in policy
-          test = Path("trunk/user/rc/src/tests/pppoe_relay_policy.c").read_text()
           for case in (
               "test_failed_launch_with_no_surviving_relay_skips_stop",
               "test_failed_launch_stops_only_after_running_scan_and_verifies_absence",
