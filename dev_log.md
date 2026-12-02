@@ -1,3 +1,16 @@
+## 2026-12-02 UTC — Return MTD unlock-open failures to the caller
+
+- Parent main SHA: 681ff09d16f471690c67d529940eb3a9b62e9eb1.
+- `mtd_unlock()` was a status-returning helper but called `exit(1)` when `mtd_check_open()` failed. This bypassed its own string cleanup and prevented callers from receiving the failure result.
+- Open failures now record a normalized errno, mark the operation failed, and continue to independent partitions in a colon-separated request. The helper returns the first error after freeing the duplicated device list. MEMUNLOCK/close failures use the same first-error policy.
+- Extended the existing unlock regression to verify first-error retention, later-error precedence and EIO fallback when the open callback reports no errno. The source checker now rejects process exit from `mtd_unlock()` and binds the return/continue path.
+- Local validation: GNU89 `-Wall -Wextra -Werror`, AddressSanitizer, UndefinedBehaviorSanitizer and leak detection — PASS.
+- Parent exact-SHA MTD workflow #46811993317 on `681ff09d16f471690c67d529940eb3a9b62e9eb1` PASS, including rollover, close-result and all existing writer regressions. AI handoff #46811993332 PASS; process inventory #46811993383 and MiniUPnP/802.1x suites #46811993156/#46811993189/#46811993237/#46811993241 PASS. XY-C1 #46811993257 was still in Build XY-C1 on the parent SHA; its Build/TRX/artifact result is not claimed.
+- No physical-router L4 claim.
+- Resulting commit: THIS COMMIT.
+
+---
+
 ## 2026-12-02 UTC — Complete MTD partition rollover tail writes and refresh checker contracts
 
 - Parent main SHA: 55942bf43be7ea0fe1396fb1ffe9ea3766480a9a.

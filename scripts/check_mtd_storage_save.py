@@ -237,12 +237,18 @@ assert "mtd_unlock_and_close(mtd_unlock_ioctl, close, fd," in unlock_writer
 assert "ioctl(fd, MEMUNLOCK, lock_info)" in unlock_writer
 assert "if (!str)" in unlock_writer and "errno = ENOMEM;" in unlock_writer
 assert "if (status < 0)" in unlock_writer and "errno = saved_errno;" in unlock_writer
+assert "exit(1);" not in unlock_writer
+assert "mtd_unlock_first_error(saved_errno, unlock_errno)" in unlock_writer
+assert "mtd = next;\n\t\t\tcontinue;" in unlock_writer
 assert "mtd_unlock(erase[i]) < 0 && cmd == CMD_UNLOCK" in pre_erase
 assert "mtd_unlock(device) < 0" in command_unlock and "command_status = 1;" in command_unlock
 assert "status = -1;" in mtd_unlock_header and "close_file(fd) < 0" in mtd_unlock_header
 for token in (
     "ioctl_error=ENOTTY", "close_error=EBADF",
     "primary MEMUNLOCK error", "successful unlock and close",
+    "mtd_unlock_first_error(0,ENOTTY)",
+    "later partition error replaced the first error",
+    "missing open failure errno did not become EIO",
     "MTD unlock failure propagation regression: PASS",
 ):
     assert token in mtd_unlock_test, "MTD unlock regression misses " + token

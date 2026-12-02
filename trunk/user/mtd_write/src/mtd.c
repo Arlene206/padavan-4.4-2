@@ -345,8 +345,12 @@ mtd_unlock(const char *mtd)
 
 		fd = mtd_check_open(mtd);
 		if (fd < 0) {
+			unlock_errno = errno ? errno : EIO;
 			fprintf(stderr, "Could not open mtd device: %s\n", mtd);
-			exit(1);
+			saved_errno = mtd_unlock_first_error(saved_errno, unlock_errno);
+			status = -1;
+			mtd = next;
+			continue;
 		}
 
 		if (quiet < 2)
@@ -359,8 +363,7 @@ mtd_unlock(const char *mtd)
 			unlock_errno = errno ? errno : EIO;
 			fprintf(stderr, "Failed to unlock MTD device %s: %s\n",
 				mtd, strerror(unlock_errno));
-			if (status == 0)
-				saved_errno = unlock_errno;
+			saved_errno = mtd_unlock_first_error(saved_errno, unlock_errno);
 			status = -1;
 		}
 		mtd = next;

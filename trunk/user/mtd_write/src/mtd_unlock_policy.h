@@ -3,6 +3,14 @@
 #include <errno.h>
 typedef int (*mtd_unlock_ioctl_fn)(int, void *);
 typedef int (*mtd_unlock_close_fn)(int);
+/* Retain the first failure across a multi-partition unlock request. */
+static int
+mtd_unlock_first_error(int saved_errno, int failure_errno)
+{
+    if (saved_errno)
+        return saved_errno;
+    return failure_errno ? failure_errno : EIO;
+}
 /* An unlock request succeeds only when both MEMUNLOCK and close succeed. */
 static int
 mtd_unlock_and_close(mtd_unlock_ioctl_fn unlock_ioctl,

@@ -49,6 +49,12 @@ int main(void)
     status=mtd_unlock_and_close(NULL,mock_close,45,&marker);
     if(status!=-1||errno!=EINVAL||close_calls!=0)
         return fail("missing unlock callback was not rejected");
+    if(mtd_unlock_first_error(0,ENOTTY)!=ENOTTY)
+        return fail("first unlock error was not retained");
+    if(mtd_unlock_first_error(ENOSPC,EBADF)!=ENOSPC)
+        return fail("later partition error replaced the first error");
+    if(mtd_unlock_first_error(0,0)!=EIO)
+        return fail("missing open failure errno did not become EIO");
     puts("MTD unlock failure propagation regression: PASS");
     return 0;
 }

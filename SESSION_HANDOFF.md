@@ -2,24 +2,23 @@
 
 ## Current repository state
 
-- Main SHA at the start of this MTD rollover slice: 55942bf43be7ea0fe1396fb1ffe9ea3766480a9a. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and is read-only.
-- The MTD writer currently has checked image reads, seeks, erase operations, partition-boundary rollover, buffered writes, unlock/cleanup, fail-closed dump/verify/fixup status and JFFS2 input/output error propagation. The prior exact-head MTD host run #46811526909 on `5c8aa736d5fa250b575cfdc35448988425bee890` passed.
-- On parent `55942bf43be7ea0fe1396fb1ffe9ea3766480a9a`, MTD run #46811738729 failed only at a stale checker assertion that expected `if (close(fd) < 0)` in `mtd_erase()`; the implementation now uses `mtd_close_result()`. All preceding C and shell tests passed, including close-error precedence. This slice updates the checker to the live contract.
-- XY-C1 #46811738869 on parent `55942bf43be7ea0fe1396fb1ffe9ea3766480a9a` was IN_PROGRESS at the last poll. Because this slice modifies a production header tracked by the XY-C1 input detector, a new exact-SHA firmware validation is required. Do not claim L3 until Build, TRX verification and artifact upload pass on the same source SHA.
+- Main SHA at the start of this MTD unlock slice: 681ff09d16f471690c67d529940eb3a9b62e9eb1. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
+- Exact parent MTD workflow #46811993317 on `681ff09d16f471690c67d529940eb3a9b62e9eb1` PASS. It executed all storage and MTD regression cases, including rollover, unlock, dump, verify, close-error precedence, JFFS2 and final static checker.
+- AI handoff contract #46811993332 PASS. Process inventory #46811993383 and process lifecycle #46811993241/#46811993189/#46811993237/#46811993156 pass. NVRAM #46811993146 was still in progress through its raw userland ioctl audit at last poll.
+- XY-C1 #46811993257 on `681ff09d16f471690c67d529940eb3a9b62e9eb1` had reached the `Build XY-C1` step and remained IN_PROGRESS. This slice modifies an existing production header already tracked by the XY-C1 input detector; inspect the new exact-SHA run and require Build, TRX verification and artifact upload before claiming firmware L3.
 - No physical-router validation has been performed; hardware L4 is NOT VERIFIED.
 
-## Active task — Complete MTD rollover tail writes
+## Active task — Make MTD unlock open failures return errors
 
-- `mtd_rollover_finish_partition()` previously treated a positive short `write()` as fatal and did not retry `EINTR`. The final bytes from the old partition must be fully written before the old descriptor is closed and the next partition is selected.
-- The policy now loops over remaining bytes, retries `EINTR`, rejects zero progress and over-reported lengths, and attempts to close the old descriptor exactly once. A write error stays primary if close also fails; invalid tail arguments close an available descriptor before returning `EINVAL`.
-- The regression covers full and partial writes, interruption, partial write followed by `ENOSPC`, close-error precedence, zero progress, over-reporting, empty tails and invalid input. Source checker assertions bind the completion loop and the updated erase-close contract.
-- The modified header and test are already in the MTD workflow and XY-C1 production-input allowlists.
+- `mtd_unlock()` returned an integer status but terminated the entire process with `exit(1)` when opening/validating an MTD partition failed. The caller could not receive the failure and the duplicated colon-separated device list was not freed.
+- The open-failure path now records the first normalized errno, marks the command failed and continues to independent partitions in the list; after the loop, `mtd_unlock()` frees its string and returns the preserved error. MEMUNLOCK and close errors share the first-error policy.
+- The existing unlock test now checks the first-error helper for initial errno, later-error precedence and missing-errno fallback. The source checker asserts the unlock helper contains no process exit and that the open failure follows the return/continue path.
 
 ## Exact validation and next action
 
-- Local regression: GNU89 `-Wall -Wextra -Werror`, ASan/UBSan and leak detection PASS.
-- Parent MTD #46811738729 failed only at the stale close-result source matcher; the new checker contract is included here. Earlier exact parent MTD #46811526909 on 5c8aa PASS.
-- Parent XY-C1 #46811738869 was IN_PROGRESS; its SHA predates this new header. Check exact-head MTD and XY-C1 Actions for this slice first. If the target build is still pending, continue the independent audit of MTD weak target-fixup availability/return semantics and command-dispatch cleanup/error paths. Do not infer firmware L3 from host tests or ancestor builds.
+- Local test: GNU89 `-Wall -Wextra -Werror`, ASan/UBSan and leak detection PASS.
+- Parent exact-head MTD #46811993317 PASS; AI handoff #46811993332 PASS. Parent XY-C1 #46811993257 was still running at Build XY-C1; no TRX/artifact claim.
+- Next GPT first action: inspect exact-head MTD, XY-C1, NVRAM and handoff runs for this commit. If firmware is still pending, continue auditing the MTD fixup weak-callback behavior and remaining descriptor/error paths. Never infer firmware L3 from host tests or an ancestor build.
 - No hardware L4 claim.
 
 ## Cross-session execution mandate
