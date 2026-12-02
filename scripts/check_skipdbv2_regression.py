@@ -139,7 +139,7 @@ checks = {
         "void UDBIndex_commit(UDBIndex *self)",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBIndexFreeList.c": [
-        "if (ferror(self->file->file) || feof(self->file->file))",
+        "NULL == self->file->file || ferror(self->file->file) || feof(self->file->file)",
         "A fresh PID may be represented only in the journal until commit.",
         "static int UDBIndex_pidListsHaveValidStorage_(UDBIndex *self)",
         "List_hasValidStorage_(self->holes)",
@@ -166,7 +166,7 @@ checks = {
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBIndexMap.c": [
         "A newly reserved slot can extend the logical journaled length",
-        "if (ferror(self->file->file))",
+        "NULL == self->file->file || ferror(self->file->file)",
         "static int UDBIndex_prepareReleaseHole_(UDBIndex *self, PID_TYPE pid)",
         "!List_hasValidStorage_(holes)",
         "List_indexOf_(holes, (void *)pid)",
