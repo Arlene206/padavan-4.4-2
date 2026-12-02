@@ -1193,9 +1193,9 @@ init_main_loop(void)
 		}
 
 		/*
-		 * SIGCHLD handlers have a finite EINTR budget. Continue a deferred
-		 * WNOHANG drain here, outside signal context, and pace persistent
-		 * interruption so PID 1 cannot spin while preserving the wakeup.
+		 * SIGCHLD handlers have finite child-count and EINTR budgets.
+		 * Continue a deferred WNOHANG drain here, outside signal context,
+		 * and pace persistent interruption so PID 1 cannot spin.
 		 */
 		if (signal_state.reap_pending && !signal_state.shutdown_pending) {
 			pid1_signal_reap_available_children(&signal_state, waitpid);

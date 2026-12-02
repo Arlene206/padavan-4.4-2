@@ -235,7 +235,7 @@ struct fake_waitpid_step {
 	int error_number;
 };
 
-static struct fake_waitpid_step fake_waitpid_steps[PID1_SIGNAL_REAP_MAX_EINTR_RETRIES + 3U];
+static struct fake_waitpid_step fake_waitpid_steps[PID1_SIGNAL_REAP_MAX_CHILDREN + PID1_SIGNAL_REAP_MAX_EINTR_RETRIES + 3U];
 static int fake_waitpid_step_count;
 static int fake_waitpid_step_index;
 
@@ -336,6 +336,44 @@ test_pid1_signal_reaper_bounds_and_resumes(void)
 }
 
 static void
+test_pid1_signal_reaper_bounds_child_storm_and_resumes(void)
+{
+	pid1_signal_state_t state = { 0, 0, 0, 0, 0, 0, 0 };
+	unsigned int i;
+
+	pid1_signal_record_console_shell(&state, (sig_atomic_t)4321);
+	fake_waitpid_step_count = (int)PID1_SIGNAL_REAP_MAX_CHILDREN;
+	fake_waitpid_step_index = 0;
+	for (i = 0; i < PID1_SIGNAL_REAP_MAX_CHILDREN; i++) {
+		fake_waitpid_steps[i].result = (pid_t)(10000U + i);
+		fake_waitpid_steps[i].error_number = 0;
+	}
+
+	errno = EBUSY;
+	pid1_signal_reap_available_children(&state, fake_pid1_waitpid);
+
+	assert(fake_waitpid_step_index == (int)PID1_SIGNAL_REAP_MAX_CHILDREN);
+	assert(state.reap_pending == 1);
+	assert(state.console_shell_pid == (sig_atomic_t)4321);
+	assert(errno == EBUSY);
+
+	/* The main-loop drain resumes after the signal-context child budget. */
+	fake_waitpid_step_count = 2;
+	fake_waitpid_step_index = 0;
+	fake_waitpid_steps[0].result = (pid_t)4321;
+	fake_waitpid_steps[0].error_number = 0;
+	fake_waitpid_steps[1].result = 0;
+	fake_waitpid_steps[1].error_number = 0;
+	pid1_signal_reap_available_children(&state, fake_pid1_waitpid);
+
+	assert(fake_waitpid_step_index == 2);
+	assert(state.reap_pending == 0);
+	assert(state.console_shell_pid == 0);
+	assert(state.console_shell_reaped == 1);
+	assert(errno == EBUSY);
+}
+
+static void
 test_pid1_signal_shutdown_quiescence(void)
 {
 	assert(pid1_signal_shutdown_quiesce_required(0, 0) == 0);
@@ -353,6 +391,7 @@ main(void)
 	assert(test_pid1_signal_mask_update_reports_failures() == 0);
 	test_pid1_signal_reaper_preserves_errno();
 	test_pid1_signal_reaper_bounds_and_resumes();
+	test_pid1_signal_reaper_bounds_child_storm_and_resumes();
 	pid1_signal_state_t state = { 0, 0, 0, 0, 0, 0, 0 };
 
 	pid1_signal_record_event(&state, SIGUSR1);

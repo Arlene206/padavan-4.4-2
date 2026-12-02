@@ -7,6 +7,7 @@
 #include <sys/wait.h>
 
 #define PID1_SIGNAL_REAP_MAX_EINTR_RETRIES 8U
+#define PID1_SIGNAL_REAP_MAX_CHILDREN 32U
 
 typedef int (*pid1_signal_set_empty_fn)(sigset_t *);
 typedef int (*pid1_signal_set_add_fn)(sigset_t *, int);
@@ -129,9 +130,9 @@ pid1_signal_take_console_shell_reaped(pid1_signal_state_t *state)
 typedef pid_t (*pid1_signal_waitpid_fn)(pid_t, int *, int);
 
 /*
- * Keep SIGCHLD handling bounded. If a signal storm exhausts this budget,
- * publish a pending drain for PID 1's main loop instead of losing the only
- * wakeup for an already-exited child.
+ * Keep SIGCHLD handling bounded by both child count and EINTR retries. If
+ * either budget is exhausted, publish a pending drain for PID 1's main loop
+ * instead of losing the only wakeup for an already-exited child.
  */
 static inline void
 pid1_signal_reap_available_children(pid1_signal_state_t *state,
@@ -142,6 +143,7 @@ pid1_signal_reap_available_children(pid1_signal_state_t *state,
 
 	if (state && wait_child) {
 		unsigned int interruptions = 0;
+		unsigned int reaped_children = 0;
 
 		state->reap_pending = 0;
 		for (;;) {
@@ -151,6 +153,11 @@ pid1_signal_reap_available_children(pid1_signal_state_t *state,
 				pid1_signal_record_child_reaped(
 					state, (sig_atomic_t)child_pid);
 				interruptions = 0;
+				++reaped_children;
+				if (reaped_children >= PID1_SIGNAL_REAP_MAX_CHILDREN) {
+					state->reap_pending = 1;
+					break;
+				}
 				continue;
 			}
 			if (child_pid < 0 && errno == EINTR) {

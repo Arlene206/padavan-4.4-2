@@ -302,9 +302,12 @@ assert "pid1_signal_empty_set" in signal_policy and "pid1_signal_add_set" in sig
 signal_reaper = c_function(signal_policy, "pid1_signal_reap_available_children(")
 signal_reaper_compact = " ".join(signal_reaper.split())
 assert "PID1_SIGNAL_REAP_MAX_EINTR_RETRIES 8U" in signal_policy
+assert "PID1_SIGNAL_REAP_MAX_CHILDREN 32U" in signal_policy
 assert "interruptions >= PID1_SIGNAL_REAP_MAX_EINTR_RETRIES" in signal_reaper_compact
+assert "reaped_children >= PID1_SIGNAL_REAP_MAX_CHILDREN" in signal_reaper_compact
 assert "state->reap_pending = 1;" in signal_reaper
 assert "test_pid1_signal_reaper_bounds_and_resumes();" in signal_test
+assert "test_pid1_signal_reaper_bounds_child_storm_and_resumes();" in signal_test
 assert "state.reap_pending == 1" in signal_test and "state.reap_pending == 0" in signal_test
 child_shell = c_function(init, "run_shell(int timeout, int nowait)")
 child_shell_compact = "".join(child_shell.split())
