@@ -10,6 +10,7 @@ on:
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/watchdog.c"
       - "trunk/user/rc/src/init.c"
+      - "trunk/user/rc/src/watchdog.c"
       - "trunk/user/rc/src/timezone_env_policy.h"
       - "trunk/user/rc/src/tests/timezone_env_policy.c"
   pull_request:
@@ -31,7 +32,7 @@ concurrency:
 
 jobs:
   timezone-env:
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

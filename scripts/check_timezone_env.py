@@ -66,6 +66,8 @@ paths = (
     ".github/workflows/timezone-env-stability.yml",
     "scripts/check_timezone_env.py",
     "trunk/user/rc/src/rc.c",
+    "trunk/user/rc/src/init.c",
+    "trunk/user/rc/src/watchdog.c",
     "trunk/user/rc/src/timezone_env_policy.h",
     "trunk/user/rc/src/tests/timezone_env_policy.c",
 )
@@ -106,4 +108,5 @@ assert watchdog_compact.index("timezone_status=setenv_tz();") < watchdog_compact
 )
 assert "cannotrefreshkerneltimezone;preservingpreviousoffset" in watchdog_compact
 assert "setkernel_tz();" not in watchdog_timer
+assert "if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'" in workflow
 print("RC timezone checked-read and failure-preserving integration: PASS")
