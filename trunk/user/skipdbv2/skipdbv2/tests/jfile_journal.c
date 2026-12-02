@@ -956,9 +956,9 @@ static int test_missing_journal_commit_fails_closed_(int use_file_commit)
 {
 	JFile *file = JFile_new();
 	const char committed[] = "durable-before-missing-journal-commit";
-	const char partial[] = "uncommittable-after-journal-stream-loss";
 	char path[128];
 	int path_len, passed = 0;
+	FILE *stream;
 
 	if (NULL == file)
 		return 0;
@@ -977,15 +977,10 @@ static int test_missing_journal_commit_fails_closed_(int use_file_commit)
 		!file_contains(file, 0, committed))
 		goto done;
 
-	JFile_setPosition_(file, file->maxPos);
-	jfile_failure_stream = file->log;
-	jfile_fail_fwrite_call = 3;
-	jfile_fail_fflush_once = 1;
-	if (JFile_fwrite(file, (void *)partial, sizeof(partial), 1) != 0)
-		goto done;
-	jfile_failure_stream = NULL;
-	jfile_fail_fwrite_call = 0;
-	if (NULL == file->file || NULL != file->log)
+	/* Simulate a lost journal independently of the rollback-failure path. */
+	stream = file->log;
+	file->log = NULL;
+	if (fclose(stream) != 0)
 		goto done;
 
 	errno = 0;
@@ -1007,9 +1002,6 @@ static int test_missing_journal_commit_fails_closed_(int use_file_commit)
 	passed = 1;
 
 done:
-	jfile_failure_stream = NULL;
-	jfile_fail_fwrite_call = 0;
-	jfile_fail_fflush_once = 0;
 	JFile_remove(file);
 	JFile_free(file);
 	return passed;
