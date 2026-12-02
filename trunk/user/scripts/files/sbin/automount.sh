@@ -536,7 +536,35 @@ if ! automount_prepare_mountpoint /media "$dev_mount"; then
 	exit 1
 fi
 
-achk_enable=`nvram get achk_enable`
+achk_enable=0
+case "$ID_FS_TYPE" in
+	msdos|vfat) fsck_nvram_tool=/sbin/fsck.fat ;;
+	ntfs) fsck_nvram_tool=/sbin/chkntfs ;;
+	ext4|ext3|ext2) fsck_nvram_tool=/sbin/e2fsck ;;
+	*) fsck_nvram_tool= ;;
+esac
+if [ -n "$fsck_nvram_tool" ] && [ -x "$fsck_nvram_tool" ]; then
+	if [ ! -r /sbin/storage_fsck_status.sh ]; then
+		logger -t "automount" "Missing filesystem-check status policy; refusing to mount $dev_full"
+		rmdir "$dev_mount"
+		exec 8>&-
+		exit 1
+	fi
+	. /sbin/storage_fsck_status.sh || {
+		logger -t "automount" "Cannot load filesystem-check status policy; refusing to mount $dev_full"
+		rmdir "$dev_mount"
+		exec 8>&-
+		exit 1
+	}
+	achk_enable=$(storage_fsck_read_achk_enable)
+	achk_enable_status=$?
+	if [ "$achk_enable_status" -ne 0 ]; then
+		logger -t "automount" "Unable to read filesystem-check setting from NVRAM (status=$achk_enable_status); refusing to mount $dev_full"
+		rmdir "$dev_mount"
+		exec 8>&-
+		exit 1
+	fi
+fi
 
 if [ "$ID_FS_TYPE" == "msdos" -o "$ID_FS_TYPE" == "vfat" ] ; then
 	if [ "$achk_enable" != "0" ] && [ -x /sbin/fsck.fat ] ; then
@@ -545,7 +573,6 @@ if [ "$ID_FS_TYPE" == "msdos" -o "$ID_FS_TYPE" == "vfat" ] ; then
 			rmdir "$dev_mount"
 			exit 1
 		fi
-		. /sbin/storage_fsck_status.sh
 		fsck_fat_result_path="/tmp/fsck.fat_result_$1"
 		fsck_fat_result_tmp=$(automount_create_private_log "$fsck_fat_result_path") || {
 			logger -t "automount" "Unable to create a private FAT checker log for $dev_full"
@@ -598,7 +625,6 @@ elif [ "$ID_FS_TYPE" == "ntfs" ] ; then
 			rmdir "$dev_mount"
 			exit 1
 		fi
-		. /sbin/storage_fsck_status.sh
 		chkntfs_result_path="/tmp/chkntfs_result_$1"
 		chkntfs_result_tmp=$(automount_create_private_log "$chkntfs_result_path") || {
 			logger -t "automount" "Unable to create a private NTFS checker log for $dev_full"
@@ -661,7 +687,6 @@ elif [ "$ID_FS_TYPE" == "ext4" -o "$ID_FS_TYPE" == "ext3" -o "$ID_FS_TYPE" == "e
 			logger -t "automount" "Missing e2fsck status policy; refusing to mount $dev_full"
 			exit 1
 		fi
-		. /sbin/storage_fsck_status.sh
 		e2fsck_result_path="/tmp/e2fsck_result_$1"
 		e2fsck_result_tmp=$(automount_create_private_log "$e2fsck_result_path") || {
 			logger -t "automount" "Unable to create a private ext filesystem checker log for $dev_full"

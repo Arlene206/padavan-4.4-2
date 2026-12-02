@@ -30,4 +30,65 @@ for status in 1 2 3 4 8 16 32 128 255 invalid ''; do
 	fi
 done
 
+
+# A missing key keeps the historical empty/default value; a backend failure
+# must remain nonzero so automount cannot accidentally start a repair tool.
+NVRAM_TEST_MODE_FILE="/tmp/storage-fsck-nvram-mode"
+test_tmp="/tmp/storage-fsck-nvram-test"
+rm -rf "$test_tmp"
+mkdir -p "$test_tmp/bin"
+trap 'rm -rf "$test_tmp" "$NVRAM_TEST_MODE_FILE"' EXIT HUP INT TERM
+export NVRAM_TEST_MODE_FILE
+cat > "$test_tmp/bin/nvram" <<'MOCK'
+#!/bin/sh
+[ "$1" = "get_checked" ] && [ "$2" = "achk_enable" ] || exit 64
+case "$(cat "$NVRAM_TEST_MODE_FILE")" in
+	disabled) printf '0\n' ;;
+	enabled) printf '1\n' ;;
+	missing) exit 0 ;;
+	failure) exit 37 ;;
+	*) exit 65 ;;
+esac
+MOCK
+chmod 755 "$test_tmp/bin/nvram"
+PATH="$test_tmp/bin:$PATH"
+export PATH
+printf '%s\n' disabled > "$NVRAM_TEST_MODE_FILE"
+[ "$(storage_fsck_read_achk_enable)" = "0" ] || {
+	echo "explicitly disabled filesystem checker setting was lost" >&2
+	exit 1
+}
+printf '%s\n' enabled > "$NVRAM_TEST_MODE_FILE"
+[ "$(storage_fsck_read_achk_enable)" = "1" ] || {
+	echo "enabled filesystem checker setting was lost" >&2
+	exit 1
+}
+printf '%s\n' missing > "$NVRAM_TEST_MODE_FILE"
+[ -z "$(storage_fsck_read_achk_enable)" ] || {
+	echo "missing filesystem checker setting did not preserve the empty default" >&2
+	exit 1
+}
+printf '%s\n' failure > "$NVRAM_TEST_MODE_FILE"
+if storage_fsck_read_achk_enable; then
+	echo "NVRAM backend failure was treated as a successful filesystem checker read" >&2
+	exit 1
+else
+	achk_read_status=$?
+fi
+[ "$achk_read_status" -eq 37 ] || {
+	echo "filesystem checker NVRAM failure status was not preserved: $achk_read_status" >&2
+	exit 1
+}
+if storage_fsck_read_achk_enable unexpected; then
+	echo "filesystem checker NVRAM helper accepted unexpected arguments" >&2
+	exit 1
+else
+	achk_read_status=$?
+fi
+[ "$achk_read_status" -eq 2 ] || {
+	echo "filesystem checker NVRAM helper returned wrong argument status: $achk_read_status" >&2
+	exit 1
+}
+echo "Filesystem checker NVRAM read distinguishes missing key from backend failure: PASS"
+
 echo "FAT verification and NTFS fail-closed checker status policy: PASS"

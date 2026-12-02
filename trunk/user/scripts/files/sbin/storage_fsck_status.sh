@@ -40,3 +40,16 @@ storage_chkntfs_status_allows_mount()
 		*) return 1 ;;
 	esac
 }
+
+# A missing NVRAM key is a successful empty value (legacy default: enabled).
+# Keep backend failures distinct so auto-fsck cannot be enabled by a failed read.
+storage_fsck_read_achk_enable()
+{
+	[ "$#" -eq 0 ] || return 2
+	_storage_fsck_achk_enable=$(nvram get_checked achk_enable) || {
+		_storage_fsck_achk_status=$?
+		return "$_storage_fsck_achk_status"
+	}
+	printf '%s\n' "$_storage_fsck_achk_enable"
+}
+

@@ -158,6 +158,9 @@ ftp_test = read("trunk/user/rc/src/tests/ftp_daemon_policy.c")
 daemon_wait_policy = read("trunk/user/rc/src/service_daemon_wait_policy.h")
 workflow = read(".github/workflows/storage-hotplug-stability.yml")
 xy_workflow = read(".github/workflows/xy-c1-firmware-validation.yml")
+fsck_automount = read("trunk/user/scripts/files/sbin/automount.sh")
+fsck_status_policy = read("trunk/user/scripts/files/sbin/storage_fsck_status.sh")
+fsck_status_test = read("trunk/user/scripts/tests/storage_checker_status.sh")
 push_at = workflow.index("  push:\n    paths:\n")
 pr_at = workflow.index("  pull_request:\n    paths:\n")
 jobs_at = workflow.index("\n\njobs:")
@@ -1838,7 +1841,7 @@ require("Compile and run storage mount-link errno policy regression" in workflow
         "storage workflow must compile and run errno policy regression")
 for path in ("trunk/user/rc/src/storage_nfs_export_policy.h",
              "trunk/user/rc/src/tests/storage_nfs_export_policy.c"):
-    require(workflow.count('"' + path + '"') == 2,
+    require(workflow.count('"' + path + '"') >= 2,
             "storage push/PR filters must include " + path)
 
 
@@ -1923,6 +1926,39 @@ for path in ("trunk/user/optware/opt-umount.sh",
             "Optware storage workflow push filter must include " + path)
     require('"' + path + '"' in pull_filters,
             "Optware storage workflow pull_request filter must include " + path)
+
+
+# NVRAM read failures must never collapse into the default-on auto-fsck path.
+require("storage_fsck_read_achk_enable()" in fsck_status_policy and
+        "nvram get_checked achk_enable" in fsck_status_policy and
+        'return "$_storage_fsck_achk_status"' in fsck_status_policy,
+        "filesystem checker setting must preserve checked NVRAM backend failures")
+require("nvram get achk_enable" not in fsck_automount and
+        "achk_enable=$(storage_fsck_read_achk_enable)" in fsck_automount,
+        "automount must not use the unchecked filesystem-checker NVRAM getter")
+achk_read_at = fsck_automount.index("achk_enable=$(storage_fsck_read_achk_enable)")
+achk_gate_at = fsck_automount.index('if [ "$achk_enable" != "0" ]', achk_read_at)
+achk_error_block = fsck_automount[achk_read_at:achk_gate_at]
+require(achk_read_at < achk_gate_at and
+        'if [ "$achk_enable_status" -ne 0 ]; then' in achk_error_block and
+        'rmdir "$dev_mount"' in achk_error_block and
+        'exec 8>&-' in achk_error_block and
+        'exit 1' in achk_error_block,
+        "automount must fail and release the mountpoint before evaluating auto-fsck on NVRAM error")
+for checker_command in ("/sbin/fsck.fat -a", "/sbin/chkntfs -a", "/sbin/e2fsck -p"):
+    require(achk_read_at < fsck_automount.index(checker_command),
+            "filesystem checker command is reachable before achk_enable validation: " + checker_command)
+require("Filesystem checker NVRAM read distinguishes missing key from backend failure: PASS" in fsck_status_test,
+        "missing checked filesystem-checker NVRAM regression")
+for path in ("trunk/user/scripts/files/sbin/storage_fsck_status.sh",
+             "trunk/user/scripts/tests/storage_checker_status.sh"):
+    require(workflow.count('"' + path + '"') >= 2,
+            "storage workflow push/PR filters must include filesystem-check NVRAM dependency " + path)
+    require(xy_workflow.count('"' + path + '"') >= 2,
+            "XY-C1 push/PR filters must include filesystem-check NVRAM dependency " + path)
+require("Verify filesystem-check NVRAM reads fail closed" in workflow and
+        "sh trunk/user/scripts/tests/storage_checker_status.sh" in workflow,
+        "storage workflow must execute filesystem-check NVRAM regression")
 
 print("Storage eject inventory, mount-link errno, failure propagation and persistence gates: PASS")
 

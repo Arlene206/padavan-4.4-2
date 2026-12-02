@@ -71,6 +71,8 @@ on:
       - "trunk/user/libdisk/src/storage_swap_policy.h"
       - "trunk/user/rc/src/tests/storage_swap_policy.c"
       - "trunk/user/scripts/files/sbin/automount.sh"
+      - "trunk/user/scripts/files/sbin/storage_fsck_status.sh"
+      - "trunk/user/scripts/tests/storage_checker_status.sh"
       - "trunk/user/scripts/files/sbin/dev_init.sh"
       - "trunk/user/scripts/tests/dev_init_boot_policy.sh"
       - "trunk/user/scripts/tests/storage_mountpoint_inventory.sh"
@@ -676,6 +678,12 @@ jobs:
           set -eu
           sh -n trunk/user/scripts/files/sbin/automount.sh
           sh trunk/user/scripts/tests/storage_mountpoint_inventory.sh
+      - name: Verify filesystem-check NVRAM reads fail closed
+        run: |
+          set -eu
+          sh -n trunk/user/scripts/files/sbin/storage_fsck_status.sh
+          sh -n trunk/user/scripts/tests/storage_checker_status.sh
+          sh trunk/user/scripts/tests/storage_checker_status.sh
       - name: Verify whole storage caller graph, operation locks and failure propagation
         run: |
           python3 - <<'PY'
