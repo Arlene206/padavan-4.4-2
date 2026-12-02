@@ -132,6 +132,14 @@ fi
 NVRAM_TEST_MODE_FILE="$tmpdir/nvram-test-mode"
 export NVRAM_TEST_MODE_FILE
 write_mock "$tmpdir/bin/nvram" <<'MOCK'
+if [ "$1" = "settmp" ]; then
+	[ "$2" = "usb_opt_start=1" ] || exit 64
+	case "$(cat "$NVRAM_TEST_MODE_FILE")" in
+		set-success) exit 0 ;;
+		set-failure) exit 41 ;;
+		*) exit 65 ;;
+	esac
+fi
 [ "$1" = "get_checked" ] && [ "$2" = "optw_enable" ] || exit 64
 case "$(cat "$NVRAM_TEST_MODE_FILE")" in
 	mode1) printf '1\n' ;;
@@ -181,6 +189,34 @@ fi
 exit 1
 }
 echo "Optware startup distinguishes missing selector from NVRAM backend failure: PASS"
+
+printf '%s\n' set-success > "$NVRAM_TEST_MODE_FILE"
+optware_lifecycle_request_mount_start || {
+	echo "successful Optware mount-start notification was reported as failure" >&2
+	exit 1
+}
+printf '%s\n' set-failure > "$NVRAM_TEST_MODE_FILE"
+if optware_lifecycle_request_mount_start; then
+	echo "failed Optware mount-start notification was reported as success" >&2
+	exit 1
+else
+	nvram_status=$?
+fi
+[ "$nvram_status" -eq 41 ] || {
+	echo "Optware mount-start NVRAM error status was not preserved: $nvram_status" >&2
+	exit 1
+}
+if optware_lifecycle_request_mount_start unexpected; then
+	echo "Optware mount-start helper accepted unexpected arguments" >&2
+	exit 1
+else
+	nvram_status=$?
+fi
+[ "$nvram_status" -eq 2 ] || {
+	echo "Optware mount-start helper returned incorrect argument error: $nvram_status" >&2
+	exit 1
+}
+echo "Optware mount-start NVRAM marker propagates set errors: PASS"
 
 # Package updaters must run without inheriting the lock and their failures
 # must remain visible to opt-start.sh instead of being converted to success.

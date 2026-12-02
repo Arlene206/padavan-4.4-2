@@ -106,6 +106,15 @@ require(start_caller.count('optware_lifecycle_read_enable_mode') == 2 and
         "both Optware startup selector reads must use checked NVRAM access")
 require('Optware startup distinguishes missing selector from NVRAM backend failure: PASS' in start_test,
         "missing checked Optware selector regression")
+mount_start_helper = helper[helper.index('optware_lifecycle_request_mount_start()'):helper.index('optware_lifecycle_read_enable_mode()')]
+require('nvram settmp usb_opt_start=1' in mount_start_helper and
+        'return 0' not in mount_start_helper,
+        "Optware mount-start notification helper must preserve the NVRAM setter result")
+require('optware_lifecycle_request_mount_start' in mount_caller and
+        'nvram settmp usb_opt_start=1' not in mount_caller,
+        "removable-storage mount must fail when startup notification cannot be persisted")
+require('Optware mount-start NVRAM marker propagates set errors: PASS' in start_test,
+        "missing Optware mount-start NVRAM write regression")
 require('optware_lifecycle_run_package_updater()' in helper and
         '"$1" 9>&-' in helper and 'return "$_optware_updater_status"' in helper,
         "Optware package updater must not inherit the lifecycle fd and must preserve its result")

@@ -233,7 +233,10 @@ fi
 
 # mark opt needed start
 if [ -z "$mtd_device" ] ; then
-	nvram settmp usb_opt_start=1
+	if ! optware_lifecycle_request_mount_start; then
+		logger -t "$self_name" "cannot request Optware startup; NVRAM update failed"
+		exit 1
+	fi
 	exit 0
 fi
 

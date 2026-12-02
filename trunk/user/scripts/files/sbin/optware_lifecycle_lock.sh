@@ -296,6 +296,13 @@ optware_lifecycle_umount_opt()
 
 # Preserve NVRAM backend errors instead of collapsing them into an empty
 # selector. A missing key remains a successful empty result.
+# Report failures when removable-storage startup notification cannot be stored.
+optware_lifecycle_request_mount_start()
+{
+	[ "$#" -eq 0 ] || return 2
+	nvram settmp usb_opt_start=1
+}
+
 optware_lifecycle_read_enable_mode()
 {
 	[ "$#" -eq 0 ] || return 2
