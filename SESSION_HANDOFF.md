@@ -2,22 +2,24 @@
 
 ## Current repository state
 
-- Main SHA at the start of this MTD multi-partition buffer slice: ac2c857fa2ce25ae374b5fa5295f8c85d6e33e84. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
-- Parent exact-SHA MTD workflow #46812679657 PASS, including the preflight-close check and all writer/storage regressions. AI handoff contract #46812679659 PASS.
-- XY-C1 #46812679658 was at `Build XY-C1` and NVRAM #46812679606 was auditing raw ioctl paths at last poll. The buffer policy header is a production input and is now included in both MTD trigger paths and the XY-C1 change detector; inspect exact-SHA firmware Build/TRX/artifact after this commit.
+- Main SHA at the start of this checker repair: 37114a42d7aa66fc6750956f852c313cbe3635dd. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
+- Exact-SHA MTD run #46813136669 failed only in the final static source checker at two obsolete assertions expecting `if (!buf)` in `mtd_check()`. All shell regressions and all MTD C regressions passed on this SHA, including the new mixed-partition buffer growth test. The implementation replaced the old nullable one-shot allocation with `mtd_buffer_reserve()`; the checker still asserted the removed pattern.
+- The checker now binds `mtd_buffer_reserve(realloc, &buf, &buf_capacity, ...)`, the tracked capacity, and ENOMEM handling. No production MTD behavior is changed in this checker-only slice.
+- On 37114a42d7aa66fc6750956f852c313cbe3635dd: AI handoff #46813136580 PASS; workflow-size guard #46813136576 PASS; MiniUPnP select/NFQUEUE/UDP #46813136603/#46813136636/#46813136651 PASS; 802.1x #46813136579 PASS; process inventory #46813136679 PASS; process-lifecycle regression #46813136655 PASS.
+- XY-C1 #46813136595 was still in `Build XY-C1` at last poll, so no firmware Build/TRX/artifact success is claimed. NVRAM audit #46813136821 was still in the raw ioctl/kernel caller audit. Check these again against the current head.
 - No physical-router validation has been performed; hardware L4 is NOT VERIFIED.
 
-## Active task — Prevent image-buffer overflow across mixed-geometry MTD partitions
+## Active task — Repair stale MTD buffer source assertions
 
-- The image buffer was allocated once at the first target partition's erase size. The preflight loop then opened later partitions and changed global `erasesize`, but it never enlarged the buffer. During rollover to a later partition with a larger erase block, `mtd_image_read_block()` could overrun the original allocation.
-- Added a tracked buffer capacity and `mtd_buffer_reserve()`; `mtd_check()` now grows the buffer for each partition and never shrinks it. Failed `realloc` leaves the original pointer/capacity intact and maps a missing allocator errno to ENOMEM.
-- Regression covers mixed partition geometries (4 KiB → 16 KiB), no needless shrink, preservation of previously buffered image bytes, realloc failure and error fallback. MTD workflow compiles with ASan/UBSan; XY-C1 detector tracks the new production header.
+- The new buffer policy is integrated and its standalone GNU89/ASan/UBSan test passed on the previous SHA. The failing MTD workflow then reached the final Python source checker, where the old `if (!buf)` checks had not been updated.
+- Replaced the two stale checks with assertions for `mtd_buffer_reserve()` in the actual `mtd_check()` body, the global capacity tracker and ENOMEM fallback in the helper. This commit changes only the checker and the handoff/log.
+- The exact failing job log confirms the only failure was the first obsolete `if (!buf)` assertion; there were no failed C tests.
 
 ## Exact validation and next action
 
-- Local capacity regression: GNU89 `-Wall -Wextra -Werror`, ASan/UBSan and leak detection PASS.
-- Parent MTD #46812679657 PASS and AI handoff #46812679659 PASS. Parent XY-C1 #46812679658 was at Build XY-C1; NVRAM #46812679606 was auditing raw ioctl paths.
-- Next GPT first action: inspect exact-head MTD, XY-C1, NVRAM and handoff runs for this commit. Confirm the new buffer checker and test pass; firmware L3 only after exact-SHA Build, TRX verification and artifact upload all pass. Then continue target-fixup and remaining MTD error-path audit.
+- Parent SHA #46813136669: all MTD shell tests and every C regression PASSED, including `MTD multi-partition image buffer capacity regression: PASS`; final checker failed on the stale `if (!buf)` contract.
+- Parent AI handoff #46813136580, workflow-size #46813136576, MiniUPnP #46813136603/#46813136636/#46813136651, 802.1x #46813136579, process inventory #46813136679 and process lifecycle #46813136655 PASS.
+- Next GPT first action: inspect exact-head MTD, XY-C1, NVRAM and AI handoff workflows for this checker repair. XY firmware L3 requires Build, TRX verification and artifact upload all successful on the same source SHA. Then resume independent MTD mixed-geometry rollover audit.
 - No hardware L4 claim.
 
 ## Cross-session execution mandate

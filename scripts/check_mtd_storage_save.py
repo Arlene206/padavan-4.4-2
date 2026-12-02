@@ -364,8 +364,12 @@ assert "Run MTD target fixup status regression" in mtd_workflow
 
 assert '#include "mtd_strdup_policy.h"' in mtd_writer
 assert "mtd_strdup_checked(strdup, mtd, &str)" in mtd_writer
-assert "if (!buf)" in mtd_writer[mtd_writer.index("static int mtd_check("):mtd_writer.index("static int",mtd_writer.index("static int mtd_check(")+12)]
-assert "if (!buf)" in mtd_writer and "errno = ENOMEM" in mtd_writer
+assert "mtd_buffer_reserve(realloc, &buf, &buf_capacity" in mtd_writer[
+    mtd_writer.index("static int mtd_check("):
+    mtd_writer.index("static int", mtd_writer.index("static int mtd_check(") + 12)
+]
+assert "static size_t buf_capacity = 0;" in mtd_writer
+assert "errno = ENOMEM" in mtd_buffer_header
 assert "free(str)" in mtd_writer[mtd_writer.index("static int mtd_check("):mtd_writer.index("static int",mtd_writer.index("static int mtd_check(")+12)]
 assert "mtd_strdup_checked" in mtd_strdup_header
 assert "allocator ENOMEM was not propagated" in mtd_strdup_test

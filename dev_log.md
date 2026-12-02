@@ -1,3 +1,14 @@
+## 2026-12-02 UTC — Repair the MTD buffer-capacity checker after allocation refactor
+
+- Parent main SHA: 37114a42d7aa66fc6750956f852c313cbe3635dd.
+- Exact MTD workflow #46813136669 passed all shell regressions and every C test, including the new ASan/UBSan mixed-partition buffer-capacity regression. It failed only at the final `check_mtd_storage_save.py` assertion expecting the removed `if (!buf)` allocation pattern inside `mtd_check()`.
+- Updated the static contract to require `mtd_buffer_reserve(realloc, &buf, &buf_capacity, ...)` in the actual preflight body, the global capacity tracker, and ENOMEM fallback in the new policy. No production code changed.
+- Parent exact-SHA AI handoff #46813136580, workflow-size #46813136576, MiniUPnP #46813136603/#46813136636/#46813136651, 802.1x #46813136579, process inventory #46813136679 and process-lifecycle regression #46813136655 PASS. XY-C1 #46813136595 remained in Build XY-C1; NVRAM audit #46813136821 remained in raw ioctl/kernel caller audit. No firmware L3 or hardware L4 claim.
+- Local Python checker source assertions reviewed against current integration; exact Actions rerun on this new commit is the authoritative validation.
+- Resulting commit: THIS COMMIT.
+
+---
+
 ## 2026-12-02 UTC — Size the MTD image buffer for every partition in a target list
 
 - Parent main SHA: ac2c857fa2ce25ae374b5fa5295f8c85d6e33e84.
