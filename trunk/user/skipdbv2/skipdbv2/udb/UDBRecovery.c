@@ -24,17 +24,18 @@ int UDB_streamsOpen_(UDB *self)
 }
 
 /*
- * Reconcile the persisted PID index with the physical record chain before
- * exposing the database. The first pass proves every live row has its exact
- * index mapping; the second counts all nonzero slots and rejects extra
- * mappings into payload bytes or holes. This is O(data file + index file)
- * once at startup, leaving indexed reads O(1).
+ * Reconcile every nonzero PID-index entry with the physical record chain
+ * before exposing the database. Some low-level UDBRecord callers append rows
+ * without allocating an index PID; those unindexed rows are valid, but every
+ * mapping that does exist must resolve to exactly one live row with the same
+ * PID. This is O(data file + index file) once at startup; indexed reads remain
+ * O(1).
  */
 static int UDB_validateIndexRecordBindings_(UDB *self)
 {
 	long pid_count;
 	PID_TYPE pid;
-	size_t live_records = 0, indexed_records = 0;
+	size_t matched_mappings = 0, indexed_mappings = 0;
 	UDBRecord *record;
 
 	if (!UDB_streamsOpen_(self))
@@ -47,17 +48,27 @@ static int UDB_validateIndexRecordBindings_(UDB *self)
 	while (record != NULL) {
 		if (!UDBRecord_isEmpty(record)) {
 			PID_TYPE row_pid = UDBRecord_pid(record);
-			PID_TYPE mapped_pos;
 
-			if (row_pid == 0 || row_pid >= (PID_TYPE)pid_count)
+			if (row_pid == 0)
 				goto invalid;
-			mapped_pos = UDBIndex_posForPid_(self->index, row_pid);
-			if (ferror(self->index->file->file) ||
-				mapped_pos != UDBRecord_pos(record))
-				goto invalid;
-			if (live_records == (size_t)-1)
-				goto invalid;
-			++live_records;
+			/*
+			 * The low-level record API can store caller-assigned PIDs without
+			 * participating in the PID index. Validate any slot that exists,
+			 * but do not reject an otherwise valid unindexed physical row.
+			 */
+			if (row_pid < (PID_TYPE)pid_count) {
+				PID_TYPE mapped_pos = UDBIndex_posForPid_(self->index, row_pid);
+
+				if (ferror(self->index->file->file) ||
+					feof(self->index->file->file))
+					goto invalid;
+				if (mapped_pos != 0) {
+					if (mapped_pos != UDBRecord_pos(record) ||
+						matched_mappings == (size_t)-1)
+						goto invalid;
+					++matched_mappings;
+				}
+			}
 		}
 		record = UDBRecords_nextRecord(self->records);
 	}
@@ -67,15 +78,17 @@ static int UDB_validateIndexRecordBindings_(UDB *self)
 	for (pid = 1; pid < (PID_TYPE)pid_count; ++pid) {
 		PID_TYPE mapped_pos = UDBIndex_posForPid_(self->index, pid);
 
-		if (ferror(self->index->file->file))
+		if (ferror(self->index->file->file) ||
+			feof(self->index->file->file))
 			goto invalid;
 		if (mapped_pos != 0) {
-			if (indexed_records == (size_t)-1)
+			if (indexed_mappings == (size_t)-1)
 				goto invalid;
-			++indexed_records;
+			++indexed_mappings;
 		}
 	}
-	if (indexed_records != live_records)
+	/* A nonzero mapping without one matching physical row is corruption. */
+	if (indexed_mappings != matched_mappings)
 		goto invalid;
 	return 1;
 
