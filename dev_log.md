@@ -1,3 +1,13 @@
+## 2026-12-02 UTC — Make MTD offset checker tolerate wrapped helper arguments
+
+- Parent main SHA: 893a0789f398339d93548e964f6995cb4227eade; frozen backup unchanged at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- MTD #46816029228 on checker parent `893a0789` completed all shell and C regressions successfully but failed at source checker line 484 because the new offset policy call wraps its arguments across source lines.
+- Replaced two literal argument-substring assertions with whitespace-tolerant regular expressions for the preflight and per-open offset window calls. No production source or C tests changed.
+- Same SHA AI handoff #46816029167, UDP #46816029169, 802.1x #46816029177, NFQUEUE #46816029208 and select #46816029238 all PASS. XY-C1 #46815861172 and NVRAM #46815861080 on production source SHA `bd76518` remained in progress at last poll.
+- Resulting commit: THIS COMMIT.
+
+---
+
 ## 2026-12-02 UTC — Align MTD offset checker with physical-address paths
 
 - Parent main SHA: bd76518c73785d35c9a56a8d075e1ff0152b2bf3; frozen backup: 72f4f157a084f8184b9597ca5bf334b8080e5807.

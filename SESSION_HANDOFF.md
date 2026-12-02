@@ -2,24 +2,24 @@
 
 ## Current repository state
 
-- Main at the start of this checker follow-up: bd76518c73785d35c9a56a8d075e1ff0152b2bf3. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
-- Production MTD offset fix commit `bd76518c73785d35c9a56a8d075e1ff0152b2bf3` corrects `-p`: MTD bad-block and erase ioctls now receive `part_offset + e`; JFFS2 append uses the same absolute offset; rollover is constrained to the remaining write window. The per-partition offset is preflighted before any write, and erase-required operations require erase alignment.
-- Exact MTD run #46815861316 on `bd76518` passed every shell and C regression, including the new MTD partition-offset mapping regression under GNU89/Werror/ASan/UBSan. The source contract failed at line 193 only because its old source-slice delimiters still referenced the pre-fix `e >= mtdsize` and relative bad-block call. A second stale assertion still expected a relative JFFS2 argument. Both checker expectations are corrected here; production code/test did not fail.
-- Exact AI handoff #46815861111, Process lifecycle inventory #46815861181 and workflow-size guard #46815861306 PASS on `bd76518`. NVRAM audit #46815861080 and XY-C1 #46815861172 were still IN_PROGRESS at last poll.
-- No physical-router L4 validation has been performed. Do not claim L3 unless the exact production SHA's Build, TRX verification and artifact upload all succeed.
+- Main at the start of this checker whitespace follow-up: 893a0789f398339d93548e964f6995cb4227eade. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
+- Production offset correction `bd76518c73785d35c9a56a8d075e1ff0152b2bf3`: `-p` is now handled as a physical MTD offset for NAND bad-block queries, erase ioctls and JFFS2 append; rollover uses remaining capacity. Preflight validates every colon-separated partition before mutation and requires erase alignment only when erasing.
+- MTD #46815861316 on `bd76518` passed all shell/C tests, including the offset mapping regression, then failed at checker line 484: new source matching was whitespace-sensitive across the wrapped function arguments. This checker-only follow-up changes those two source assertions to whitespace-tolerant regular expressions.
+- The prior checker repair `893a0789f398339d93548e964f6995cb4227eade` also fixed the stale rollover slice and JFFS2 relative-offset expectation; MTD exact run #46816029228 failed only on the new whitespace matcher. No C or shell regression failed.
+- Exact AI handoff #46816029167, MiniUPnP UDP #46816029169, 802.1x #46816029177, NFQUEUE #46816029208 and select #46816029238 PASS on `893a078`. XY-C1 #46815861172 and NVRAM audit #46815861080 on production SHA `bd76518` were still IN_PROGRESS at last poll.
+- Hardware L4 remains NOT VERIFIED.
 
-## Active task — Verify the MTD -p physical offset mapping repair
+## Active task — Finish MTD offset validation
 
-- The production change keeps write stream counters relative to the chosen start, but translates every NAND bad-block query, erase ioctl and JFFS2 append offset into physical coordinates.
-- The exact MTD C/shell regressions pass on `bd76518`; this checker-only follow-up aligns the source slicing and JFFS2 argument contract with those changes.
-- Re-run the complete MTD workflow on this commit. If it passes, continue audit of MTD image-size/partition bounds and then independent UDB persistence I/O propagation.
+- No production source changes in this checker follow-up. Next exact MTD run must complete the complete shell/C tests and Python checker.
+- Then poll XY-C1 Build/TRX/artifact and NVRAM audit for the exact production SHA `bd76518c73785d35c9a56a8d075e1ff0152b2bf3`.
+- Continue with the MTD no-erase write-capacity boundary audit and independent UDB storage I/O error propagation.
 
 ## Exact validation and next action
 
-- Parent exact-SHA MTD #46815861316: all shell tests and 20+ C policy regressions PASS, including offset mapping; final Python source checker FAIL on two stale assertions (source-slice delimiters and JFFS2 relative offset token).
-- Parent exact-SHA AI handoff #46815861111 PASS; Process inventory #46815861181 PASS; workflow file-size guard #46815861306 PASS.
-- Poll XY-C1 #46815861172 and NVRAM audit #46815861080 on production SHA `bd76518c73785d35c9a56a8d075e1ff0152b2bf3`. Firmware L3 requires Build + TRX + artifact upload on exact production SHA; host-only success is insufficient.
-- First action for the next GPT: inspect the exact MTD workflow run triggered by this checker commit. If PASS, inspect the completed XY-C1 and NVRAM runs, then choose the next confirmed write-path defect. No hardware L4 claim.
+- Parent MTD #46816029228: all shell/C tests PASS; checker FAIL only at line 484 due a line-wrap-sensitive assertion.
+- Parent handoff #46816029167, MiniUPnP UDP/NFQUEUE/select #46816029169/#46816029208/#46816029238 and 802.1x #46816029177 PASS.
+- First next action: inspect the exact MTD Actions run triggered by this checker commit. Do not count PENDING as PASS. Check production XY-C1/NVRAM separately. No physical-router L4 claim.
 
 ## Cross-session execution mandate
 
