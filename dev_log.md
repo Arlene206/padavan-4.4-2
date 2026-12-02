@@ -1,3 +1,12 @@
+## 2026-12-03 05:26 CST — Preserve explicit WAN/LAN switch port status contracts
+
+- Exact-SHA Process lifecycle run #46973726720 on parent `6b69e4c52a05f886ad93cac32da3485e6b62dc7d` failed at step 107, “Verify LAN startup error propagation through PID 1 and LAN restart.” Its embedded source audit still expects explicit `phy_set_link_port(SWAPI_PORT_WAN,...)` and `phy_set_link_port(SWAPI_PORT_LAN1+i,...)` calls with separate one-line WAN/LAN status records. The checked-NVRAM patch had hidden these behind a calculated `port_id`; this was a source-contract mismatch, not a compiler/runtime regression.
+- Rebased after concurrent UDB commit `1f73772abddd9a516aafddf9999ef3c0e68bf415` (clear cached record header when record cursor changes). Restored the explicit WAN and LAN apply calls and individual status records while keeping the complete WAN/LAN NVRAM preflight before the first PHY operation. The source checker now asserts explicit port paths and ensures the last LAN selector is read before WAN PHY apply.
+- Parent #46973726720: 105 preceding steps passed; only static source-contract step 107 failed. Parent process inventory #46973726843 and AI handoff #46973727279 passed; NVRAM audit #46973727233 was cancelled after 23 stages completed, not failed. Parent XY-C1 #46973726780 was still building; do not transfer to this commit.
+- This corrective source/checker/handoff change is one atomic commit (THIS COMMIT). Exact-SHA process lifecycle and NVRAM checks must pass; no local build/test is claimed.
+
+---
+
 ## 2026-12-03 — Clear cached UDB header metadata when a record cursor changes position
 
 - The previous file-rebind fix reset position/header/data on a backing-file switch, but `UDBRecord_setPos_()` still invalidated only payload bytes. The cached header (tag, PID and size) is also tied to a physical offset; public accessors could therefore report the old row after changing the cursor, including `UDBRecord_setPosToEnd()`.

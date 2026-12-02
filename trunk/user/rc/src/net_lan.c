@@ -887,7 +887,7 @@ switch_config_link(void)
     int flow_modes[BOARD_NUM_ETH_EPHY];
     int operation_status;
     int read_status;
-    int i, port_id;
+    int i;
     char nvram_param[20];
 
     rc_bridge_init_status_reset(&link_status);
@@ -929,13 +929,13 @@ switch_config_link(void)
     }
 
     /* No switch port is touched until every WAN/LAN selector is readable. */
-    for (i = 0; i < BOARD_NUM_ETH_EPHY; i++) {
-        port_id = (i == 0) ? SWAPI_PORT_WAN : SWAPI_PORT_LAN1 + i - 1;
-        operation_status = phy_set_link_port(
-            port_id, link_modes[i], flow_modes[i]);
-        rc_bridge_init_record(&link_status,
-                              (i == 0) ? "WAN link control" : "LAN link control",
-                              operation_status);
+    operation_status = phy_set_link_port(SWAPI_PORT_WAN, link_modes[0], flow_modes[0]);
+    rc_bridge_init_record(&link_status, "WAN link control", operation_status);
+
+    for (i = 0; i < BOARD_NUM_ETH_EPHY-1; i++) {
+        operation_status = phy_set_link_port(SWAPI_PORT_LAN1+i,
+                                              link_modes[i+1], flow_modes[i+1]);
+        rc_bridge_init_record(&link_status, "LAN link control", operation_status);
     }
 
     if (link_status.first_status != 0)

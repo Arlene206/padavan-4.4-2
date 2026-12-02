@@ -1,46 +1,38 @@
-# Current handoff — 2026-12-03 (UDB position change clears cached record identity)
+# Current handoff — 2026-12-03 05:26 CST (explicit switch port status paths)
 
 ## Current repository state
 
-- Repository `Arlene206/padavan-4.4-2`; active `main`; parent for this slice: `6b69e4c52a05f886ad93cac32da3485e6b62dc7d`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only. Legacy PR #1 remains closed/unmerged and superseded by `74b66ff960457379518d13c723c44a3515e6a228`.
-- Main-only development; no local checkout/compiler/build tree.
+- Repository `Arlene206/padavan-4.4-2`; active `main`; source parent for this corrective slice: `1f73772abddd9a516aafddf9999ef3c0e68bf415`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
+- Concurrent UDB commit `1f73772abddd9a516aafddf9999ef3c0e68bf415` is included in this parent; it invalidates cached header/tag/PID/size/payload when a record cursor changes offset, with same-position preservation regression.
+- No local checkout/compiler/build tree. Legacy PR #1 remains closed/unmerged and superseded by `74b66ff960457379518d13c723c44a3515e6a228`.
 
 ## Active task
 
-- Prior UDB commits through `6558a3d21927b33fdfe83fe8c7b9a8094dcbf474` close failed-write payload leaks, cursor payload reuse, file rebinding and path-switch cache state.
-- The public `UDBRecord_setPos_()` still invalidated only payload bytes. The cached header tag/PID/size also belongs to the old physical offset; after a move, public metadata accessors could report the previous row until the next explicit header read. This also affects `UDBRecord_setPosToEnd()` because it delegates to `setPos_()`.
-- This slice clears tag/PID/size/payload on a changed position before storing the new offset, while preserving the cache for a same-position assignment. The two-row regression now checks both paths and confirms normal next-row header/payload reload still works.
-
-## Other current workstream
-
-- Commit `6b69e4c52a05f886ad93cac32da3485e6b62dc7d` independently fixed switch link NVRAM handling: `switch_config_link()` used `nvram_safe_get_int()` which collapsed backend failures into zero. New checked integer-range policy preserves legacy numeric-prefix/default behavior but propagates NVRAM I/O errors; all WAN/LAN link/flow selectors are read before any PHY setting is applied.
-- That RC change includes `wan_nvram_status_policy.c` regression and the PID1 integration checker update. This slice rebases on it; do not overwrite those concurrent modifications.
+- Commit `6b69e4c52a05f886ad93cac32da3485e6b62dc7d` introduced checked NVRAM reads for all WAN/LAN switch link-speed and flow-control settings, preserving legacy missing/out-of-range defaults while propagating backend failures. It snapshots every selector before touching any PHY.
+- Its exact-SHA Process lifecycle run #46973726720 failed at step 107 because the embedded source audit requires explicit `phy_set_link_port(SWAPI_PORT_WAN,...)`, `phy_set_link_port(SWAPI_PORT_LAN1+i,...)`, and per-port WAN/LAN status records. The first patch consolidated application behind a computed `port_id`, making this static contract fail even though all earlier workflow steps passed.
+- This corrective slice restores those explicit port-specific calls and status records while retaining complete NVRAM preflight before the first PHY setting. The local source checker pins both port paths and the ordering.
 
 ## Verification boundary
 
-- Parent `6558a3d21927b33fdfe83fe8c7b9a8094dcbf474`: SkipDBv2 #46973354662 SUCCESS, AI handoff #46973354914 SUCCESS, Process lifecycle #46973354734 SUCCESS, 802.1x #46973354755 SUCCESS. NVRAM boundary audit #46973354741 ended CANCELLED after 23 stages passed (no failing step); XY-C1 #46973354870 remains IN_PROGRESS at Build XY-C1 with 42 steps passed and six pending. This is parent-only evidence.
-- Current position/header slice is one atomic source/test/checker/handoff/dev-log commit (THIS COMMIT). Exact-SHA SkipDBv2/AI/Process and all relevant audit runs must be checked after push. No local compiler/test result is claimed.
-- Firmware L3 only after Build XY-C1, TRX verification and artifact upload pass on one exact production SHA. Router hardware L4 remains NOT VERIFIED.
+- Parent `6b69e4c`: process inventory #46973726843 SUCCESS; AI handoff #46973727279 SUCCESS; numerous other regression workflows SUCCESS. Process lifecycle #46973726720 FAILED only at source-contract step 107. NVRAM audit #46973727233 CANCELLED after its first 23 steps passed; it did not report a failing assertion. XY-C1 #46973726780 was IN_PROGRESS at Build XY-C1. These results apply only to the parent SHA.
+- This corrective source/checker/handoff change is one atomic main commit (THIS COMMIT). Inspect exact-head Process lifecycle, NVRAM and SkipDBv2 Actions. No local compile/test is claimed.
+- Do not claim firmware L3 until Build XY-C1, TRX verification and artifact upload pass on the same exact production SHA. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch current main and exact-head push Actions for THIS COMMIT; confirm SkipDBv2 configure/build/CTest and AI handoff/Process checks. Inspect failing job logs on exact SHA.
-2. Recheck XY-C1 #46973354870 at parent `6558a3d...`; do not transfer parent results to this commit. Run Build/TRX/artifact on one exact current SHA before L3.
-3. Continue UDB cursor/transaction review only with a reproducible invariant, then the P1 PID 1/RC, service lifecycle and network/wireless queue.
+1. Fetch current main and exact-head Actions for THIS COMMIT. Require Process lifecycle step 107 and its WAN checked-NVRAM integration, plus NVRAM audit and SkipDBv2 regression, to pass. Inspect exact failing logs if not.
+2. Check exact-SHA XY-C1 through Build XY-C1, TRX verification and artifact upload; only terminal success on the same SHA establishes firmware L3.
+3. Continue the independent network/wireless and service lifecycle audit queue with source-backed defects and regression coverage.
 
 ## Mandatory handoff checkpoint
 
-Before ending, record exact first action, commit SHA, tests and Actions state. Do not ask the user to choose a next task; continue independent work while Actions are pending.
+Before ending, leave exact first action, commit SHA, test evidence and current Actions state. Continue independent work while Actions are pending; do not ask the user to choose the next task.
 
 # Cross-session execution mandate
 
-Continue the same development stream across ChatGPT conversations. Each logical source/test/checker slice is one atomic main commit. Before context exhaustion, finish a safe slice, update this handoff when material facts change, and leave the next GPT an exact first action and SHA.
+Keep logical source/test/checker changes atomic. Create all blobs, one complete Git tree and a commit from the observed parent; update only `main` with `force:false` and exact `expected_sha`, re-fetching main before update. Never force-push, create feature branches/PRs, or modify the frozen backup.
 
-## Commit protocol
-
-- Re-fetch main before tree creation and immediately before ref update. Create every changed blob, one complete tree and one commit with the observed parent; update only `main` using `force:false` and exact `expected_sha`.
-- If main moves, inspect intervening commits and rebuild from the new parent. Never force-push, create feature branches/PRs, or modify the frozen backup.
 
 ---
 # Previous engineering checkpoints and closed-slice history (historical; superseded by the active checkpoint above)
