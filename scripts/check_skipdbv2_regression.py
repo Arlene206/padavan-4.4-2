@@ -519,7 +519,9 @@ checks = {
         "UDBRecord *UDBRecords_nextRecord(UDBRecords *self)",
         "UDBRecord *UDBRecords_recordAfter_(UDBRecords *self, UDBRecord *record)",
         "UDBRecord *UDBRecords_recordAfterKnownPosition_(UDBRecords *self,",
-        "return UDBRecords_recordAfterKnownPosition_(self, record);",
+        "persisted_record = *record;",
+        "persisted_record.header = persisted_header;",
+        "return UDBRecords_recordAfterKnownPosition_(self, &persisted_record);",
         "static int UDBRecords_nextPosition_(UDBRecord *record, PID_TYPE *next_pos)",
         "UDBRecordHeader previous_header;",
         "if (!UDBRecord_readHeader(record))",
@@ -854,6 +856,7 @@ checks = {
         "UDBRecords_recordAtPos_ accepted a payload-interior offset",
         "UDBRecords_recordAtPos_ rejected a real record boundary",
         "UDBRecords_recordAfter_ accepted a payload-interior offset",
+        "UDBRecords_recordAfter_ trusted a forged cached header size",
         "record header writer accepted reserved metadata offset",
         "record header writer accepted a position past EOF",
         "max_before + (PID_TYPE)1",
@@ -7360,6 +7363,22 @@ if "UDBRecords_recordAfterKnownPosition_(self, record)" not in public_after_body
     raise SystemExit("public relative record lookup must delegate only after validation")
 if "UDBRecords_recordAfterKnownPosition_(self->records, firstEmptyRecord)" not in records_compact_semantic:
     raise SystemExit("compaction must use the trusted free-list cursor to avoid repeated full-chain scans")
+public_after_start = records_cursor_semantic.find(
+    "UDBRecord *UDBRecords_recordAfter_(UDBRecords *self, UDBRecord *record)"
+)
+public_after_end = records_cursor_semantic.find(
+    chr(10) + "/*\n * Fast path", public_after_start
+)
+public_after_body = (
+    records_cursor_semantic[public_after_start:public_after_end]
+    if public_after_start >= 0 and public_after_end > public_after_start else ""
+)
+if (
+    "UDBRecord_headerAtBoundary_(self->file, record->pos" not in public_after_body or
+    "persisted_record.header = persisted_header" not in public_after_body or
+    "UDBRecords_recordAfterKnownPosition_(self, &persisted_record)" not in public_after_body
+):
+    raise SystemExit("public recordAfter must advance using the persisted header, not caller-controlled cached metadata")
 if records_compact_semantic.count("UDBRecords_firstEmptyRecordPosAtKnownPosition_(") != 3:
     raise SystemExit("compaction must use the trusted setter for its known boundaries")
 remove_start = udb_record_write.find("int UDBRecord_remove(UDBRecord *self)")

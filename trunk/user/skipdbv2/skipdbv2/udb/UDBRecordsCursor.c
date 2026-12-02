@@ -99,6 +99,7 @@ UDBRecord *UDBRecords_recordAfterKnownPosition_(UDBRecords *self,
 UDBRecord *UDBRecords_recordAfter_(UDBRecords *self, UDBRecord *record)
 {
 	UDBRecordHeader persisted_header;
+	UDBRecord persisted_record;
 
 	if (NULL == self || NULL == record || NULL == self->record ||
 		NULL == self->file || record->file != self->file)
@@ -106,7 +107,15 @@ UDBRecord *UDBRecords_recordAfter_(UDBRecords *self, UDBRecord *record)
 	if (!UDBRecord_headerAtBoundary_(self->file, record->pos,
 			&persisted_header))
 		return NULL;
-	return UDBRecords_recordAfterKnownPosition_(self, record);
+
+	/*
+	 * The caller owns the record cursor and may have modified its cached
+	 * header. Advance using the on-disk header verified at this boundary,
+	 * never using caller-controlled size metadata.
+	 */
+	persisted_record = *record;
+	persisted_record.header = persisted_header;
+	return UDBRecords_recordAfterKnownPosition_(self, &persisted_record);
 }
 
 
