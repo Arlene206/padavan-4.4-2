@@ -91,13 +91,17 @@ assert 'wing_terminate_ipt2socks "$IPT2SOCKS_PID"' in proxy
 assert 'return "$inject_status"' in proxy
 assert 'stat_fields' not in read_stat
 assert 'stat_tail' in read_stat and '${20}' in read_stat
+assert '"/proc/$pid/stat" 2>/dev/null' in read_stat
 assert 'readlink "/proc/$pid/exe"' in read_identity
 assert read_identity.index('wing_ipt2socks_read_stat "$pid"') < read_identity.index('readlink "/proc/$pid/exe"') < read_identity.rindex('wing_ipt2socks_read_stat "$pid"')
 assert 'return 2' in identity_matches
 assert 'return 0' in identity_matches
 assert 'wing_ipt2socks_identity_matches "$pid"' in terminate_ipt2socks
 assert terminate_ipt2socks.index('wing_ipt2socks_identity_matches "$pid"') < terminate_ipt2socks.index('kill -TERM "$pid"')
-assert terminate_ipt2socks.index('sleep 1') < terminate_ipt2socks.rindex('wing_ipt2socks_identity_matches "$pid"') < terminate_ipt2socks.index('kill -KILL "$pid"')
+sleep_at = terminate_ipt2socks.index('sleep 1')
+kill_gate_at = terminate_ipt2socks.index('if wing_ipt2socks_identity_matches "$pid"', sleep_at)
+kill_signal_at = terminate_ipt2socks.index('if kill -KILL "$pid"', sleep_at)
+assert sleep_at < kill_gate_at < kill_signal_at
 assert 'wing_capture_ipt2socks_identity "$IPT2SOCKS_PID"' in proxy
 assert 'wing_terminate_ipt2socks "$IPT2SOCKS_PID" "$IPT2SOCKS_START_TIME"' in proxy
 assert 'Wing ipt2socks cleanup refuses stale PID identities' in test

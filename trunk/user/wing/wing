@@ -365,7 +365,7 @@ wing_ipt2socks_read_stat()
 	local pid="$1" stat_line stat_comm stat_tail
 	case "$pid" in ""|0*|*[!0-9]*) return 2 ;; esac
 	[ "${#pid}" -le 10 ] || return 2
-	if ! IFS= read -r stat_line < "/proc/$pid/stat"; then
+	if ! IFS= read -r stat_line < "/proc/$pid/stat" 2>/dev/null; then
 		[ -d "/proc/$pid" ] && return 2
 		return 1
 	fi
