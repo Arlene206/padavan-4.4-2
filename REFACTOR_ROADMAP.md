@@ -1,3 +1,10 @@
+## 2026-12-02 — Reject malformed and negative MTD numeric options
+
+- Replaced permissive `strtoul(optarg, 0, 0)` handling for `-s/-p/-l/-o/-c` with strict base-0 parsing, complete input consumption, negative rejection and destination-width validation.
+- `-s` now rejects values above INT_MAX rather than silently truncating. Added host regression for syntax and integer/size overflow boundaries; exact MTD and XY-C1 checks are pending.
+
+---
+
 ## 2026-12-02 — Bound consecutive MTD writer I/O interruptions
 
 - Shared MTD policy caps no-progress EINTR retries at eight and resets after positive I/O progress. Image-input reads retain bounded legacy EAGAIN retries; other synchronous paths retry EINTR only.

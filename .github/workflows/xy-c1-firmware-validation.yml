@@ -49,6 +49,7 @@ on:
       - "trunk/user/aliddns/ddns_script.sh"
       - "trunk/user/aliddns/src/**"
       - "trunk/user/mtd_write/src/mtd.c"
+      - "trunk/user/mtd_write/src/mtd_parse_size_policy.h"
       - "trunk/user/mtd_write/src/mtd_buffer_policy.h"
       - "trunk/user/mtd_write/src/mtd_image_read.h"
       - "trunk/user/mtd_write/src/mtd_seek_policy.h"

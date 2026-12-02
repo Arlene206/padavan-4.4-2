@@ -13,7 +13,9 @@ on:
       - "trunk/user/mtd_write/src/mtd_buffer_policy.h"
       - "trunk/user/mtd_write/src/mtd_image_read.h"
       - "trunk/user/mtd_write/src/mtd_io_retry_policy.h"
+      - "trunk/user/mtd_write/src/mtd_parse_size_policy.h"
       - "trunk/user/mtd_write/tests/mtd_image_read.c"
+      - "trunk/user/mtd_write/tests/mtd_parse_size_policy.c"
       - "trunk/user/mtd_write/src/mtd_seek_policy.h"
       - "trunk/user/mtd_write/tests/mtd_seek_policy.c"
       - "trunk/user/mtd_write/src/mtd_erase_blocks.h"
@@ -58,7 +60,9 @@ on:
       - "trunk/user/mtd_write/src/mtd_buffer_policy.h"
       - "trunk/user/mtd_write/src/mtd_image_read.h"
       - "trunk/user/mtd_write/src/mtd_io_retry_policy.h"
+      - "trunk/user/mtd_write/src/mtd_parse_size_policy.h"
       - "trunk/user/mtd_write/tests/mtd_image_read.c"
+      - "trunk/user/mtd_write/tests/mtd_parse_size_policy.c"
       - "trunk/user/mtd_write/src/mtd_seek_policy.h"
       - "trunk/user/mtd_write/tests/mtd_seek_policy.c"
       - "trunk/user/mtd_write/src/mtd_erase_blocks.h"
@@ -108,6 +112,13 @@ jobs:
         run: sh trunk/user/scripts/tests/mtd_storage_load_transaction.sh
       - name: Run MTD storage backup failure/integrity/cleanup regression
         run: sh trunk/user/scripts/tests/mtd_storage_backup_failure.sh
+      - name: Run MTD numeric argument parsing regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/mtd_write/src \
+            trunk/user/mtd_write/tests/mtd_parse_size_policy.c \
+            -o "$RUNNER_TEMP/mtd-parse-size-test"
+          ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/mtd-parse-size-test"
       - name: Run MTD writer image read-error regression
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror \

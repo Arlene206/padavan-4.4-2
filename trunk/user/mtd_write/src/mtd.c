@@ -62,6 +62,7 @@
 #include "mtd_close_result_policy.h"
 #include "mtd_buffer_policy.h"
 #include "mtd_write_offset_policy.h"
+#include "mtd_parse_size_policy.h"
 
 //#include <libubox/md5.h>
 
@@ -1083,11 +1084,9 @@ int main (int argc, char **argv)
 				jffs2file = optarg;
 				break;
 			case 's':
-				errno = 0;
-				jffs2_skip_bytes = strtoul(optarg, 0, 0);
-				if (errno) {
-						fprintf(stderr, "-s: illegal numeric string\n");
-						usage();
+				if (mtd_parse_nonnegative_int(optarg, &jffs2_skip_bytes) < 0) {
+					fprintf(stderr, "-s: illegal numeric string\n");
+					usage();
 				}
 				break;
 			case 'q':
@@ -1105,33 +1104,25 @@ int main (int argc, char **argv)
 				jffs2dir = optarg;
 				break;
 			case 'p':
-				errno = 0;
-				part_offset = strtoul(optarg, 0, 0);
-				if (errno) {
+				if (mtd_parse_size(optarg, &part_offset) < 0) {
 					fprintf(stderr, "-p: illegal numeric string\n");
 					usage();
 				}
 				break;
 			case 'l':
-				errno = 0;
-				dump_len = strtoul(optarg, 0, 0);
-				if (errno) {
+				if (mtd_parse_size(optarg, &dump_len) < 0) {
 					fprintf(stderr, "-l: illegal numeric string\n");
 					usage();
 				}
 				break;
 			case 'o':
-				errno = 0;
-				offset = strtoul(optarg, 0, 0);
-				if (errno) {
+				if (mtd_parse_size(optarg, &offset) < 0) {
 					fprintf(stderr, "-o: illegal numeric string\n");
 					usage();
 				}
 				break;
 			case 'c':
-				errno = 0;
-				data_size = strtoul(optarg, 0, 0);
-				if (errno) {
+				if (mtd_parse_size(optarg, &data_size) < 0) {
 					fprintf(stderr, "-c: illegal numeric string\n");
 					usage();
 				}

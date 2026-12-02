@@ -1,3 +1,13 @@
+## 2026-12-02 — Reject malformed and negative MTD numeric options
+
+- Parent main SHA: `ac0214c0dfbb5675dc430b5cd37565edbcf33857`.
+- MTD CLI options `-s/-p/-l/-o/-c` used `strtoul(optarg, 0, 0)` without an end pointer. Inputs such as `12junk` were accepted as 12, and negative values such as `-1` could wrap to a large unsigned value; `-s` could also truncate when stored in int.
+- Added strict base-0 parsing with complete-string validation, negative rejection, size_t round-trip bounds and an explicit INT_MAX check for `-s`. Existing decimal/octal/hex syntax and leading whitespace/plus compatibility remain.
+- Added a standalone boundary regression for valid bases, suffixes, negative values, malformed octal/hex, overflow and int truncation. MTD host and XY-C1 workflow path filters now watch the production parser header.
+- Exact predecessor `ac0214c`: MTD writer regression and AI handoff PASS; XY-C1 cross-build still in progress at last poll. This parser slice has no result yet; no L3/L4 claim.
+
+---
+
 ## 2026-12-02 — Bound consecutive MTD writer I/O interruptions
 
 - Parent main SHA: `e464780daaf866a986ee084da9bc9933f89e6bd9`.

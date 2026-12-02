@@ -9,6 +9,8 @@ test = (ROOT / "trunk/user/scripts/tests/mtd_storage_save_retry.sh").read_text()
 load_test = (ROOT / "trunk/user/scripts/tests/mtd_storage_load_transaction.sh").read_text()
 backup_test = (ROOT / "trunk/user/scripts/tests/mtd_storage_backup_failure.sh").read_text()
 mtd_writer = (ROOT / "trunk/user/mtd_write/src/mtd.c").read_text()
+mtd_parse_header = (ROOT / "trunk/user/mtd_write/src/mtd_parse_size_policy.h").read_text()
+mtd_parse_test = (ROOT / "trunk/user/mtd_write/tests/mtd_parse_size_policy.c").read_text()
 mtd_read_header = (ROOT / "trunk/user/mtd_write/src/mtd_image_read.h").read_text()
 mtd_io_retry_header = (ROOT / "trunk/user/mtd_write/src/mtd_io_retry_policy.h").read_text()
 mtd_read_test = (ROOT / "trunk/user/mtd_write/tests/mtd_image_read.c").read_text()
@@ -141,6 +143,22 @@ for retry_header in (mtd_read_header, mtd_dump_header, mtd_write_all_header,
     assert "mtd_io_retry_progress(&interruptions)" in retry_header, "missing retry budget reset after progress"
 assert "memset(buffer + *buffer_length, 0xff" in mtd_read_header
 assert "return -1;" in mtd_read_header
+assert '#include "mtd_parse_size_policy.h"' in mtd_writer
+assert "mtd_parse_nonnegative_int(optarg, &jffs2_skip_bytes)" in mtd_writer
+for variable in ("part_offset", "dump_len", "offset", "data_size"):
+    assert "mtd_parse_size(optarg, &" + variable + ")" in mtd_writer
+assert "strtoul(optarg" not in mtd_writer
+assert "*first == '-'" in mtd_parse_header
+assert "*end !=" in mtd_parse_header
+assert "(unsigned long)(size_t)parsed != parsed" in mtd_parse_header
+assert "parsed > (size_t)INT_MAX" in mtd_parse_header
+for token in (
+    '"12junk"', '"-1"', '" -1"', '"08"', '"0x"', '"12 "',
+    "unsigned-long overflow was not rejected",
+    "integer overflow or truncation was accepted",
+    "MTD numeric argument parsing regression: PASS",
+):
+    assert token in mtd_parse_test, "MTD numeric parser regression misses " + token
 for token in (
     "read_partial_then_eio",
     "read_eio",
@@ -536,6 +554,10 @@ assert mtd_workflow.count('      - "trunk/user/mtd_write/tests/mtd_write_offset_
 assert "Run MTD partition-offset mapping regression" in mtd_workflow
 
 assert mtd_workflow.count('      - "trunk/user/mtd_write/src/mtd_io_retry_policy.h"') == 2
+assert mtd_workflow.count('      - "trunk/user/mtd_write/src/mtd_parse_size_policy.h"') == 2
+assert mtd_workflow.count('      - "trunk/user/mtd_write/tests/mtd_parse_size_policy.c"') == 2
+assert xy_workflow.count('      - "trunk/user/mtd_write/src/mtd_io_retry_policy.h"') == 1
+assert xy_workflow.count('      - "trunk/user/mtd_write/src/mtd_parse_size_policy.h"') == 1
 assert xy_workflow.count('      - "trunk/user/mtd_write/src/mtd_io_retry_policy.h"') == 1
 
 print("MTD storage save/backup and bounded I/O retry/read/seek/erase/rollover/buffer/unlock/JFFS2/dump/verify/fixup/allocation/geometry/offset failure contracts: PASS")
