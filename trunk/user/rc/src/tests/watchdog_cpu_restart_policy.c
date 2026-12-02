@@ -191,6 +191,11 @@ test_invalid_probe_state_fails_closed(void)
 	probe_override = 2;
 	assert(rc_watchdog_cpu_restart_verified("rt_timer_wdg", 1, &mock_ops) == EIO);
 	assert(load_calls == 1 && probe_calls == 1);
+
+	reset_case(1, 0, 0, 0, 0);
+	probe_override = INT_MIN;
+	assert(rc_watchdog_cpu_restart_verified("rt_timer_wdg", 1, &mock_ops) == EIO);
+	assert(load_calls == 1 && probe_calls == 1);
 }
 
 static void
@@ -213,6 +218,8 @@ test_invalid_inputs_fail_before_side_effects(void)
 	assert(rc_watchdog_cpu_restart_verified("rt_timer_wdg", 1, &no_load) == EINVAL);
 	assert(rc_watchdog_cpu_restart_verified("rt_timer_wdg", 0, &no_unload) == EINVAL);
 	assert(rc_watchdog_cpu_restart_verified("rt_timer_wdg", 1, &no_probe) == EINVAL);
+	assert(rc_watchdog_cpu_restart_verified("rt_timer_wdg", 2, &mock_ops) == EINVAL);
+	assert(rc_watchdog_cpu_restart_verified("rt_timer_wdg", -1, &mock_ops) == EINVAL);
 	assert(load_calls == 0 && unload_calls == 0 && probe_calls == 0);
 }
 

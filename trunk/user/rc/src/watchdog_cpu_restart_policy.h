@@ -2,6 +2,7 @@
 #define RC_WATCHDOG_CPU_RESTART_POLICY_H
 
 #include <errno.h>
+#include <limits.h>
 #include <stddef.h>
 
 /*
@@ -39,7 +40,8 @@ rc_watchdog_cpu_restart_verified(const char *module_name, int should_load,
 	int probe_status;
 
 	if (!module_name || module_name[0] == '\0' || !ops ||
-	    !ops->load || !ops->unload || !ops->is_loaded)
+	    !ops->load || !ops->unload || !ops->is_loaded ||
+	    (should_load != 0 && should_load != 1))
 		return EINVAL;
 
 	if (should_load)
@@ -49,8 +51,11 @@ rc_watchdog_cpu_restart_verified(const char *module_name, int should_load,
 
 	/* An unreadable sysfs state is not proof that the module is absent. */
 	probe_status = ops->is_loaded(module_name);
-	if (probe_status < 0)
+	if (probe_status < 0) {
+		if (probe_status == INT_MIN)
+			return EIO;
 		return -probe_status;
+	}
 	if (probe_status > 1)
 		return EIO;
 	if (probe_status == 1)
