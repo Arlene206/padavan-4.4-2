@@ -1,3 +1,11 @@
+## 2026-12-02 — Align SkipDBv2 checker with fail-closed missing-journal handling
+
+- Exact SkipDBv2 #46940570855 on `9f531918cfca90a305ed33465a26f7ea1a8af42e` failed at step 4 before Configure/build/CTest. The source-contract script still pinned the old one-line `JFile_needsSync()` return and the pre-change rollback-failure diagnostic.
+- Updated the static contract to require the missing-journal branch (`journalingOn` plus live data stream), `EIO` dirty result, and the new regression diagnostics for dirty status, log-size sentinel and closing the remaining data stream. The implementation/test commit is unchanged.
+- Parent `9f531918cfca90a305ed33465a26f7ea1a8af42e`; exact-head rerun pending. No local build/test is claimed.
+
+---
+
 ## 2026-12-02 — Keep a missing journal from appearing clean
 
 - The rollback-flush fault test proves an open JFile can retain its data FILE after the journal FILE has been closed. With journaling still enabled, the old `JFile_needsSync()` returned clean, `JFile_logSize()` returned zero and the replay-if-needed helper no-oped.

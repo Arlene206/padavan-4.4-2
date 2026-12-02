@@ -1,34 +1,34 @@
-# Current handoff — 2026-12-02 (JFile missing-journal state)
+# Current handoff — 2026-12-02 (JFile missing-journal checker alignment)
 
 ## Repository state
 
-- Parent main SHA for this slice: `d6d36775b8568fc0864bfd11019470ef450750b8`.
+- Parent main SHA for this checker correction: `9f531918cfca90a305ed33465a26f7ea1a8af42e`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; read-only).
 - Main-only. No local checkout/toolchain; no local compilation is claimed.
 
-## Completed JFile position-query slices
+## Recently completed JFile fixes
 
-- `0014aa73729a40cd2be5972e245a3a0431ac259f`: `JFile_logSize()` returns the documented `(size_t)-1` sentinel on `ftell()` failure and has a wrapped-`ftell` regression. Exact-head SkipDBv2 #46938307540 passed all targets and CTest 60/60.
-- `d6d36775b8568fc0864bfd11019470ef450750b8`: `JFile_writeLogToFileIfNeeded()` fails closed when its `ftell()` fails; its regression creates a committed journal, injects the failure and verifies reopen replays the durable value. Exact-head SkipDBv2 #46939385486 passed all targets and CTest 60/60.
-- On `d6d367...`, UDP #46939385378, NFQUEUE #46939385392, AI handoff #46939384990 and 802.1x #46939384935 passed. Process #46939385480, XY-C1 #46939385404 and NVRAM #46939385354 were in progress at last check.
-- Firmware L3 remains verified only for production SHA `4b109ad4e0f9735a41235686ad194a3846218088` (#46934381965 Build/TRX/artifact pass). Test-only XY jobs do not create new firmware L3 evidence. Physical-router L4 is NOT VERIFIED.
+- `0014aa73729a40cd2be5972e245a3a0431ac259f`: `JFile_logSize()` returns `(size_t)-1` rather than zero when `ftell()` fails. Exact SkipDBv2 #46938307540 passed all targets and CTest 60/60.
+- `d6d36775b8568fc0864bfd11019470ef450750b8`: `JFile_writeLogToFileIfNeeded()` fails closed after a failed journal-position query. Exact SkipDBv2 #46939385486 passed all targets and CTest 60/60.
+- `9f531918cfca90a305ed33465a26f7ea1a8af42e`: an open journaled JFile with its journal FILE missing now reports dirty / `(size_t)-1` with `EIO`; replay-if-needed closes the remaining data FILE. The existing rollback-flush fault test covers all three states and verifies the previously committed value after reopen.
 
-## Active defect
+## CI failure and correction
 
-- The existing rollback-flush regression proves an open JFile can retain its data FILE after the journal FILE has been closed. With journaling still enabled, `JFile_needsSync()` reports clean, `JFile_logSize()` reports zero, and the replay-if-needed helper silently returns.
-- This slice treats a missing journal on an open, journaling-enabled JFile as an I/O failure: dirty-state query reports dirty with `EIO`, log-size query returns `(size_t)-1` with `EIO`, and replay-if-needed closes the remaining data stream. The regression verifies all three behaviors and then reopens to check the previous committed data survives.
-- Exact-head SkipDBv2 and dependent Actions are pending; no local build/test claim.
+- Exact SkipDBv2 run #46940570855 failed at step 4, `Verify XY-C1 firmware integration contracts`, because `scripts/check_skipdbv2_regression.py` still required the obsolete literal `return pos < 0 || pos != 0;` and the old rollback-test diagnostic.
+- The failure occurred before CMake Configure, target build or CTest. It is a stale checker contract, not evidence of a compiler or runtime regression. The current correction checks the explicit missing-journal branch, errno/sentinel behavior and the new regression messages.
+- Exact-head Process #46940570902, AI handoff #46940571001, UDP #46940570974 and 802.1x #46940570872 passed. NFQUEUE #46940571029 and XY-C1 #46940570847 were in progress at last observation.
+- Firmware L3 remains verified only for production SHA `4b109ad4e0f9735a41235686ad194a3846218088` (#46934381965 Build/TRX/artifact pass). Physical-router L4 is NOT VERIFIED.
 
 ## Next task
 
-1. Inspect the new exact SHA's SkipDBv2 run and dependent Actions; repair any actual failure from its logs.
-2. Continue only with a concrete persistence invariant, preserving parent-stream reconciliation, direct-reopen behavior, durable transaction markers and O(1) PID lookup.
-3. Keep L3 tied to the exact production SHA and L4 unverified.
+1. Check the exact-head rerun for this checker fix. Require Configure, full SkipDBv2 target build and CTest before treating the missing-journal slice as verified.
+2. Diagnose any actual failure from its job logs; do not restore the stale source assertion.
+3. Continue with an evidence-backed persistence invariant, preserving UDB parent-stream reconciliation, direct-reopen behavior, full-sync transaction marker durability and O(1) PID lookup.
 
 ## Commit protocol
 
-- Re-fetch main before tree creation and again before the ref update. Put all complete blobs into one tree and one commit; update main with `force:false` and `expected_sha`.
-- If main moves, rebuild on the new parent. Never force-push, create a PR/work branch, or touch the frozen backup.
+- Re-fetch main before tree creation and again before ref update. Create all changed blobs, one tree and one commit; update only main with `force:false` and `expected_sha`.
+- If main moves, rebuild on the new parent. Never force-push, create branches/PRs, or modify the frozen backup.
 - PENDING is not PASS; host-only XY-C1 is not firmware Build/TRX/artifact validation.
 
 ---
