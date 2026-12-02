@@ -1012,7 +1012,7 @@ static int test_compaction_splits_larger_hole(void)
     unsigned char small_payload[] = {0x31, 0x42, 0x53, 0x64};
     Datum large_value = {sizeof(large_payload), large_payload};
     Datum small_value = {sizeof(small_payload), small_payload};
-    PID_TYPE large_pid = 0, small_pid = 0, hole_pos = 0;
+    PID_TYPE large_pid = 0, small_pid = 0, hole_pos = 0, hole_pid = 0;
     PID_TYPE hole_total_size, record_total_size, expected_empty_pos;
     char path[128];
     int path_len, passed = 0;
@@ -1054,6 +1054,7 @@ static int test_compaction_splits_larger_hole(void)
             UDBRecord_isEmpty(next) || UDBRecord_pid(next) != small_pid)
             goto done;
         hole_pos = UDBRecord_pos(hole);
+        hole_pid = UDBRecord_pid(hole);
         hole_total_size = UDBRecord_totalSize(hole);
         record_total_size = UDBRecord_totalSize(next);
         if (hole_total_size <= record_total_size ||
@@ -1087,6 +1088,15 @@ static int test_compaction_splits_larger_hole(void)
         !UDB_isOpen(compact_db)) {
         fprintf(stderr, "compaction did not persist the residual-hole boundary\n");
         goto done;
+    }
+    {
+        UDBRecord *residual = UDBRecords_firstEmptyRecord(compact_db->records);
+        if (residual == NULL || !UDBRecord_isEmpty(residual) ||
+            UDBRecord_pos(residual) != expected_empty_pos ||
+            UDBRecord_pid(residual) != hole_pid) {
+            fprintf(stderr, "compaction residual hole lost its original PID identity\n");
+            goto done;
+        }
     }
 
     {

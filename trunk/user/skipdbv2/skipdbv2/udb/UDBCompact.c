@@ -60,7 +60,7 @@ static int UDB_compactionStreamsAreOpen_(UDB *self)
 static int UDB_compactStepOnce_(UDB *self)
 {
 	UDBRecord *firstEmptyRecord, *record;
-	PID_TYPE oldEmptyPos, newEmptyPos, newSize;
+	PID_TYPE oldEmptyPos, oldEmptyPid, newEmptyPos, newSize;
 	PID_TYPE emptyTotalSize = 0, recordTotalSize = 0;
 
 	if (NULL == self || !UDB_isOpen(self) || self->withinTransaction ||
@@ -136,6 +136,7 @@ static int UDB_compactStepOnce_(UDB *self)
 		}
 	} else {
 		oldEmptyPos = UDBRecord_pos(firstEmptyRecord);
+		oldEmptyPid = UDBRecord_pid(firstEmptyRecord);
 		if (recordTotalSize > (PID_TYPE)-1 - oldEmptyPos) {
 			UDB_close(self);
 			return 0;
@@ -148,6 +149,8 @@ static int UDB_compactStepOnce_(UDB *self)
 		}
 
 		UDBRecord_setPos_(firstEmptyRecord, newEmptyPos);
+		/* A position change clears cached identity; keep the tombstone PID. */
+		UDBRecord_pid_(firstEmptyRecord, oldEmptyPid);
 		if (emptyTotalSize > recordTotalSize) {
 			PID_TYPE remainderTotalSize = emptyTotalSize - recordTotalSize;
 

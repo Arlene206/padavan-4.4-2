@@ -817,6 +817,8 @@ checks = {
         "if (compactions > INT_MAX - count)",
         "emptyTotalSize - recordTotalSize < sizeof(UDBRecordHeader)",
         "UDBRecord_moveToPos_(record, oldEmptyPos)",
+        "oldEmptyPid = UDBRecord_pid(firstEmptyRecord);",
+        "UDBRecord_pid_(firstEmptyRecord, oldEmptyPid);",
         "UDBRecord_saveHeaderAtKnownPosition_(firstEmptyRecord)",
         "UDBRecord_saveHeaderAtKnownPosition_(record)",
         "UDBRecord_size_(firstEmptyRecord,",
@@ -1114,6 +1116,7 @@ checks = {
         "larger-hole compaction step failed",
         "compaction damaged the moved row payload",
         "compaction did not persist the residual-hole boundary",
+        "compaction residual hole lost its original PID identity",
         "compaction lost the residual empty extent",
         "compaction did not tombstone the old live row",
         "compaction retained retired source payload bytes",
@@ -4384,6 +4387,12 @@ short_remainder_guard = compact_body.find(
     "emptyTotalSize - recordTotalSize < sizeof(UDBRecordHeader)"
 )
 move_row = compact_body.find("UDBRecord_moveToPos_(record, oldEmptyPos)")
+hole_pid_capture = compact_body.find("oldEmptyPid = UDBRecord_pid(firstEmptyRecord);")
+position_reset = compact_body.find("UDBRecord_setPos_(firstEmptyRecord, newEmptyPos);")
+hole_pid_restore = compact_body.find("UDBRecord_pid_(firstEmptyRecord, oldEmptyPid);")
+residual_save = compact_body.find(
+    "UDBRecord_saveHeaderAtKnownPosition_(firstEmptyRecord)", hole_pid_restore
+)
 resize_remainder = compact_body.find(
     "remainderTotalSize - sizeof(UDBRecordHeader)"
 )
@@ -4399,9 +4408,11 @@ exact_fit_cache_clear = compact_body.find(
 )
 if (
     not compact_body or min(hole_extent, row_extent, short_remainder_guard,
-        move_row, resize_remainder, tombstone_source, update_pid_map,
+        move_row, hole_pid_capture, position_reset, hole_pid_restore,
+        residual_save, resize_remainder, tombstone_source, update_pid_map,
         exact_fit_header_sync, exact_fit_cache_clear) < 0 or
-    not (hole_extent < short_remainder_guard < move_row < resize_remainder <
+    not (hole_extent < short_remainder_guard < move_row < hole_pid_capture <
+         position_reset < hole_pid_restore < residual_save < resize_remainder <
          tombstone_source < update_pid_map < exact_fit_header_sync <
          exact_fit_cache_clear)
 ):
@@ -4430,6 +4441,12 @@ for needle in (
 ):
     if needle not in compact_test:
         raise SystemExit("UDB tombstone/compaction cache regression coverage is missing: " + needle)
+
+if (
+    "hole_pid = UDBRecord_pid(hole);" not in compact_test or
+    "UDBRecord_pid(residual) != hole_pid" not in compact_test
+):
+    raise SystemExit("UDB compaction must preserve the original PID when splitting a larger empty extent")
 
 
 
