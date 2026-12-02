@@ -3900,7 +3900,7 @@ if record_write_source.count("UDBRecord_restoreFileState_(") != 6:
 records_storage_source = Path(
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordsStorage.c"
 ).read_text()
-if records_storage_source.count("UDBRecords_hasReadyStreams_(") != 8:
+if records_storage_source.count("UDBRecords_hasReadyStreams_(") != 9:
     raise SystemExit("UDB record and journal stream readiness is not centralized")
 
 index_free_source = Path(

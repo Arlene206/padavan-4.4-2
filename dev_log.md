@@ -1,3 +1,13 @@
+## 2026-12-02 — Correct the SkipDBv2 readiness-call checker count
+
+- Parent main SHA: `90157f253a998c5e072a1c7b2d1995ea9172de95`; UDB truncation and relocation guards are in `948f2e60f402971bf5d001ff634f2701144a2292` and `90157f253a998c5e072a1c7b2d1995ea9172de95`.
+- Exact SkipDBv2 run #46832003969 on `948f2e6` failed in the Python source-contract step with `UDB record and journal stream readiness is not centralized`. The source now has 9 matches: one helper definition plus eight call sites; the checker still expected 8.
+- Updated the centralized-readiness contract to the actual count of 9. The failure occurred before Configure, compilation or CTest; it was not a C implementation/test failure.
+- On exact `90157f2`, SkipDBv2 #46832613312 was still installing dependencies/source validation had not started at last poll. AI handoff #46832613462, Process #46832613415, 802.1x #46832613221 and MiniUPnP select/NFQUEUE/UDP #46832613222/#46832613469/#46832613372 passed; NVRAM #46832613262 and XY-C1 #46832613243 were running.
+- New exact-head SkipDBv2, NVRAM and XY-C1 checks are required. No L3/L4 claim.
+
+---
+
 ## 2026-12-02 — Require a prepared journal before UDB record relocation
 
 - Parent main SHA: `948f2e60f402971bf5d001ff634f2701144a2292`; UDB truncation safety guard committed as `948f2e60f402971bf5d001ff634f2701144a2292`.

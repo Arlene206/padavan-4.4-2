@@ -2,18 +2,19 @@
 
 ## Current repository state
 
-- Parent main for the active UDB record-move journal guard: `948f2e60f402971bf5d001ff634f2701144a2292`.
+- Parent main for the active SkipDBv2 checker-count repair: `90157f253a998c5e072a1c7b2d1995ea9172de95`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; unchanged).
-- UDB truncation validates an exact boundary, an all-empty discarded suffix, persisted first-empty pointer safety, and clean journal state; exact-head verification remains pending on commit `948f2e6`.
-- Exact `948f2e6`: AI handoff #46832004048, Process #46832003931, 802.1x #46832004573, and MiniUPnP select/NFQUEUE/UDP #46832004052/#46832004105/#46832003973 PASS. SkipDBv2 #46832003969, NVRAM #46832004024 and XY-C1 #46832004311 were IN_PROGRESS at last poll. L3/L4 NOT VERIFIED.
-- API audit found the low-level copy helper `UDBRecord_moveToPos_()` could append a relocation to the journal even when no UDB transaction had prepared a durable journal state. Compaction prepares the free-list update before calling this helper; the guard now requires a dirty journal and has a direct regression proving an unjournaled move leaves the source and hole untouched.
+- Current production slices include tombstone-safe payload reads, validated free-list cache/compaction, restricted UDB tail truncation, and the prepared-journal guard on low-level record relocation.
+- Exact predecessor `948f2e6`: AI handoff #46832004048, Process #46832003931, 802.1x #46832004573, MiniUPnP select/NFQUEUE/UDP #46832004052/#46832004105/#46832003973 and NVRAM #46832004024 PASS. SkipDBv2 #46832003969 failed before Configure because the checker expected 8 `UDBRecords_hasReadyStreams_()` occurrences while source now has 9 (definition plus call sites). No build or CTest was run.
+- Exact `90157f2`: AI handoff #46832613462, Process #46832613415, 802.1x #46832613221, MiniUPnP select/NFQUEUE/UDP #46832613222/#46832613469/#46832613372 PASS. SkipDBv2 #46832613312 was still running at dependency installation; NVRAM #46832613262 and XY-C1 #46832613243 were IN_PROGRESS. L3/L4 NOT VERIFIED.
+- This checker-only follow-up raises the expected total occurrence count to 9. The exact-head regression must pass source contracts, Configure, all targets and CTest 59/59 before the UDB truncation/move slices can be marked complete.
 
-## Active task — validate UDB record-move journal guard
+## Active task — validate SkipDBv2 truncation and move hardening
 
-1. Require exact-head SkipDBv2 source checks, complete build and CTest 59/59; inspect and repair any exact-SHA failure.
-2. Confirm a valid source-to-hole copy is rejected before any journal write when the journal is clean; verify source data, destination tombstone and database state remain unchanged.
-3. Poll exact-SHA NVRAM and XY-C1; do not infer firmware L3 without same-SHA Build/TRX/artifact PASS. Hardware L4 remains NOT VERIFIED.
-4. Continue auditing external UDB low-level mutators and compaction call ordering.
+1. Confirm the checker-only count repair succeeds on exact main SHA; require Configure, complete build and CTest 59/59.
+2. Inspect and fix any later compile or regression failure in the tail-truncation and unjournaled-move tests.
+3. Poll same-SHA NVRAM and XY-C1; no L3 claim without Build + TRX + artifact PASS on one SHA. L4 remains NOT VERIFIED.
+4. Continue auditing public UDB mutators and compaction ordering while preserving O(1) PID-index reads.
 
 ## Cross-session execution mandate
 
