@@ -798,9 +798,10 @@ checks = {
         "PID_TYPE UDB_nextPid(UDB *self)",
         "PID_TYPE UDB_allocPid(UDB *self)",
         "void UDB_show(UDB *self)",
-        "if (NULL == self || NULL == self->records)",
+        "if (!UDB_isOpen(self) || NULL == self->records)",
+        "(void)UDB_isOpen(self);",
         "void UDB_showIndex(UDB *self)",
-        "if (NULL == self || NULL == self->index)",
+        "if (!UDB_isOpen(self) || NULL == self->index)",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBInternal.h": [
         "int UDB_isInTransaction(UDB *self);",
