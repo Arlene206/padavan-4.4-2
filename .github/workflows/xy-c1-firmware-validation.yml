@@ -617,6 +617,8 @@ on:
       - "trunk/user/rc/src/watchdog_wireless_state_policy.h"
       - "trunk/user/rc/src/tests/watchdog_wireless_state_policy.c"
       - "trunk/user/rc/src/watchdog.c"
+      - "trunk/user/rc/src/watchdog_instance_lock_policy.h"
+      - "trunk/user/rc/src/tests/watchdog_instance_lock_policy.c"
       - "trunk/user/rc/src/watchdog_process_executable_policy.h"
       - "trunk/user/rc/src/watchdog_httpd_probe_policy.h"
       - "trunk/user/rc/src/detect_link.c"

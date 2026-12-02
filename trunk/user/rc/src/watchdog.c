@@ -40,6 +40,7 @@
 #include "process_presence_start_policy.h"
 #include "detached_daemon_start_policy.h"
 #include "watchdog_signal_policy.h"
+#include "watchdog_instance_lock_policy.h"
 #include "watchdog_ntp_policy.h"
 #include "watchdog_wireless_state_policy.h"
 #include "timezone_env_policy.h"
@@ -56,6 +57,7 @@
 #define WD_NOTIFY_ID_WIFI5	2
 
 #define WD_PID_FILE		"/var/run/watchdog.pid"
+#define WD_LOCK_FILE		"/var/run/watchdog.lock"
 
 enum
 {
@@ -81,6 +83,9 @@ static struct itimerval wd_itv;
 
 /* Signal handlers only record events; the watchdog loop owns all work. */
 static volatile sig_atomic_t wd_pending_events = 0;
+
+/* Held for the entire daemon lifetime to serialize watchdog instances. */
+static int watchdog_instance_lock_fd = -1;
 
 static int
 wd_alarmtimer(unsigned long sec, unsigned long usec)
@@ -1811,6 +1816,27 @@ watchdog_main(int argc, char *argv[])
 		(void)sigprocmask(SIG_SETMASK, &original_mask, NULL);
 		errno = saved_errno;
 		perror("daemon");
+		return saved_errno;
+	}
+
+	/*
+	 * start_watchdog() checks process inventory before launch, but that is
+	 * only a snapshot: concurrent rc callers can both observe ABSENT. Acquire
+	 * a kernel-held lock before publishing shared selector/PID state and keep
+	 * its descriptor open for the daemon's complete lifetime.
+	 */
+	saved_errno = watchdog_instance_lock_acquire(
+		WD_LOCK_FILE, &watchdog_instance_lock_fd);
+	if (saved_errno != 0) {
+		if (saved_errno == EWOULDBLOCK || saved_errno == EAGAIN)
+			logmessage("watchdog",
+				   "another instance owns singleton lock %s; exiting",
+				   WD_LOCK_FILE);
+		else
+			logmessage("watchdog",
+				   "cannot acquire singleton lock %s (status=%d)",
+				   WD_LOCK_FILE, saved_errno);
+		errno = saved_errno;
 		return saved_errno;
 	}
 
