@@ -1345,7 +1345,9 @@ mtd_load_start = mtd_storage.index("func_load()")
 mtd_load_end = mtd_storage.index("\nfunc_tarb()", mtd_load_start)
 mtd_load = mtd_storage[mtd_load_start:mtd_load_end]
 for token in ('load_storage=$(func_mk_private_stage_dir "${storage_parent}/.${storage_name}.load")',
-              'if ! bzcat "$mtd_part_dev" > "$tmp" 2>/dev/null; then',
+              'local load_max_blocks=16384',
+              'if ! (ulimit -f "$load_max_blocks" && bzcat "$mtd_part_dev" > "$tmp") 2>/dev/null; then',
+              'if [ -L "$load_storage/start_script.sh" ] || [ ! -f "$load_storage/start_script.sh" ]; then',
               'if ! tar xf "$tmp" -C "$load_storage" 2>/dev/null; then',
               'if ! md5sum "$tmp" > "$hash_tmp"; then',
               'mv "$dir_storage" "$backup_storage"',
@@ -1357,7 +1359,8 @@ for token in ('load_storage=$(func_mk_private_stage_dir "${storage_parent}/.${st
 lock_cleanup_check = 'if ! rm -f "$slk"; then'
 require(mtd_load.count(lock_cleanup_check) == 3,
         "MTD load must check zero-byte decompression failure, empty stream and successful-load cleanup")
-require(mtd_load.index('if ! bzcat') < mtd_load.index('if ! tar xf') <
+require(mtd_load.index('if ! (ulimit -f "$load_max_blocks"') < mtd_load.index('if ! tar xf') <
+        mtd_load.index('if [ -L "$load_storage/start_script.sh" ]') <
         mtd_load.index('if ! md5sum') < mtd_load.index('mv "$dir_storage" "$backup_storage"') <
         mtd_load.index('mv "$load_storage" "$dir_storage"') <
         mtd_load.index('if ! mv -f "$hash_tmp" "$hsh"') <
@@ -1441,17 +1444,21 @@ require('RESTORE_FAIL_MV_AT="2,3" run_restore' in mtd_storage_restore_test and
         "restore transaction regression must preserve rollback data and keep rstats stopped after double rename failure")
 
 # func_erase() creates the one-shot marker to stop runtime repopulating flash.
-# At next boot only zero-byte output proves the partition is blank and allows
-# the lock to be released; nonempty failed decompression remains fail-closed.
-bzcat_failure = mtd_load.split('if ! bzcat "$mtd_part_dev" > "$tmp" 2>/dev/null; then', 1)[1].split(chr(10) + "\tfi", 1)[0]
+# A zero-byte decompression failure is not enough to establish an erase: only a
+# complete byte-for-byte 0xff partition comparison may release the save barrier.
+bzcat_failure = mtd_load.split('if ! (ulimit -f "$load_max_blocks" && bzcat "$mtd_part_dev" > "$tmp") 2>/dev/null; then', 1)[1].split(chr(10) + "\t\tfi", 1)[0]
 require('if [ "$fsz" = "0" ]; then' in bzcat_failure and
+        'if func_mtd_partition_is_erased; then' in bzcat_failure and
         'if ! rm -f "$hsh"; then' in bzcat_failure and
-        'elif ! rm -f "$slk"; then' in bzcat_failure,
-        "zero-byte failed decompression must remove the stale hash before releasing the one-shot lock")
+        'elif ! rm -f "$slk"; then' in bzcat_failure and
+        'full partition is not confirmed erased' in bzcat_failure,
+        "zero-byte failed decompression must prove erased flash before releasing the one-shot lock")
 empty_size_branch = mtd_load.split('if [ "$fsz" -le 0 ]; then', 1)[1].split(chr(10) + "\tfi", 1)[0]
-require('if ! rm -f "$hsh"; then' in empty_size_branch and
-        'elif ! rm -f "$slk"; then' in empty_size_branch,
-        "successful empty decompression must remove the stale hash before releasing the one-shot lock")
+require('if func_mtd_partition_is_erased; then' in empty_size_branch and
+        'if ! rm -f "$hsh"; then' in empty_size_branch and
+        'elif ! rm -f "$slk"; then' in empty_size_branch and
+        'Empty decompression output does not prove the MTD partition is erased' in empty_size_branch,
+        "successful empty decompression must prove erased flash before releasing the one-shot lock")
 # Destructive erase/reset must preserve a save barrier across uncertain outcomes.
 erase_start = mtd_storage.index("func_erase()")
 erase_end = mtd_storage.index("\nfunc_reset()", erase_start)
