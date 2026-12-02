@@ -11,6 +11,8 @@ rc_source = (RC / "rc.c").read_text()
 rc_header = (RC / "rc.h").read_text()
 policy = (RC / "wireless_guest_isolation_policy.h").read_text()
 regression = (RC / "tests/wireless_guest_isolation_policy.c").read_text()
+bridge_policy = (RC / "bridge_init_policy.h").read_text()
+bridge_regression = (RC / "tests/bridge_init_policy.c").read_text()
 
 
 def function_body(source, signature, last=False):
@@ -294,15 +296,20 @@ for signature in ("int\nrestart_wifi_wl(int radio_on, int need_reload_conf)",
     assert "intrestart_status=0;" in compact
     assert "returnwireless_radio_restart_status(isolation_status,restart_status);" in compact
 
-init_bridge = function_body(lan, "int\ninit_bridge(int is_ap_mode, int *switch_vlan_status)")
+init_bridge = function_body(lan, "int\ninit_bridge(int is_ap_mode, int *switch_wan_status)")
 assert 'rc_bridge_init_record(&bridge_status, "guest LAN isolation", guest_isolation_status);' in init_bridge
 init_bridge_compact = " ".join(init_bridge.split())
-assert "if (switch_vlan_status) *switch_vlan_status = 0;" in init_bridge_compact
-assert "*switch_vlan_status = operation_status;" in init_bridge_compact
+assert "if (switch_wan_status) *switch_wan_status = EIO;" in init_bridge_compact
+assert "int switch_vlan_setup_status = is_ap_mode ? 0 : EIO;" in init_bridge_compact
+assert "switch_vlan_setup_status = operation_status;" in init_bridge_compact
 vlan_config = init_bridge_compact.index("operation_status = switch_config_vlan(1);")
-vlan_capture = init_bridge_compact.index("*switch_vlan_status = operation_status;", vlan_config)
+vlan_capture = init_bridge_compact.index("switch_vlan_setup_status = operation_status;", vlan_config)
 vlan_record = init_bridge_compact.index('rc_bridge_init_record(&bridge_status, "switch VLAN setup", operation_status);', vlan_capture)
-assert vlan_config < vlan_capture < vlan_record
+phy_reconcile = init_bridge_compact.index("switch_power_status = rc_bridge_init_switch_phy_reconcile(")
+wan_ready_publish = init_bridge_compact.index("*switch_wan_status = rc_bridge_init_wan_readiness_status(", phy_reconcile)
+assert vlan_config < vlan_capture < vlan_record < phy_reconcile < wan_ready_publish
+assert "rc_bridge_init_wan_readiness_status" in bridge_policy
+assert "test_wan_readiness_requires_confirmed_switch_isolation_and_phy" in bridge_regression
 assert "rt_guest_state_status = wireless_guest_rt_guest_is_up(&rt_guest_was_up);" in init_bridge
 assert "wl_guest_state_status = wireless_guest_wl_guest_is_up(&wl_guest_was_up);" in init_bridge
 assert '"inspect 2.4GHz guest AP before startup"' in init_bridge

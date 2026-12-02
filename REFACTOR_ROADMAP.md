@@ -1,3 +1,11 @@
+## 2026-12-02 — Update remaining consumers of switch WAN-readiness status
+
+- Production SHA `4b109ad4e0f9735a41235686ad194a3846218088` renamed `init_bridge()`'s exported status and firewall policy argument from VLAN-only `switch_vlan_status` to `switch_wan_status`, published only after VLAN setup and PHY reconciliation.
+- Exact source-SHA Wireless #46934381983 and WAN DHCP #46934381980 failed at the old function signature; HTTPD security #46934381815 retained old firewall gate/argument assertions. Firewall Startup's inline policy argument was corrected by checker-only commit `cb5b1c52c001805dc638ca66816394ebc8e7429a`. This repair updates the remaining consumers without weakening the status/order contract.
+- Rerun Wireless, WAN DHCP and HTTPD checks on this exact commit. XY-C1 #46934381965 was pending at last poll; no firmware L3 or physical-router L4 claim.
+
+---
+
 ## 2026-12-02 — Repair PID 1 source-contract whitespace and restore roadmap headroom
 
 - Process regression on PID 1 first-error source SHA `c25c40deedf068de323c571fbf23ec87bf7a891b` and descendant `9a8aae2685c3c53b8079b61e5f82465c29774187` failed in `check_dev_init_boot.py`: the checker first normalized whitespace to find the wrapped C calls, then used raw `loop.index()` for ordering and could not find the same multiline calls. The preceding PID 1 policy and boot-script regressions passed. Both duplicated source-contract blocks now compare a single whitespace-normalized loop view.

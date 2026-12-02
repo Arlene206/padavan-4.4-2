@@ -1,3 +1,11 @@
+## 2026-12-02 — Align Wireless, WAN DHCP and HTTPD consumers with switch readiness
+
+- Production SHA `4b109ad4e0f9735a41235686ad194a3846218088` renamed the `init_bridge()` out-parameter and firewall policy value from VLAN-only `switch_vlan_status` to `switch_wan_status`, published after VLAN setup and switch-PHY reconciliation. Wireless radio #46934381983 and WAN DHCP callback #46934381980 failed at old signature assertions; HTTPD security #46934381815 retained the old firewall policy gate/argument. The firewall workflow's stale policy argument was already fixed by `cb5b1c52c001805dc638ca66816394ebc8e7429a`.
+- Updated guest-isolation checking to assert the fail-closed default, VLAN status capture, PHY-reconciliation ordering and final readiness publication. Updated the WAN DHCP checker signature and both HTTPD firewall gate/argument assertions. Runtime logic and existing C regressions are unchanged.
+- Parent `cb5b1c52c001805dc638ca66816394ebc8e7429a`. Exact-head Actions reruns pending. No local compile, firmware L3 or router hardware L4 is claimed.
+
+---
+
 ## 2026-12-02 — Gate WAN startup on complete switch PHY readiness
 
 - `init_bridge()` previously reported only the VLAN configuration result to `init_router()`; its `rc_bridge_init_switch_phy_reconcile()` result was recorded in bridge diagnostics but not propagated to the firewall's WAN-startup gate. The exported status also started at zero, so failures during bridge preflight could return without blocking WAN startup.

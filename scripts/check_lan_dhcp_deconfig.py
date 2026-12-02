@@ -919,7 +919,7 @@ assert 'nvram_get_int("led_ether_t")' not in led_update
 assert "cannot read Ethernet LED configuration; preserving hardware state" in led_update
 assert led_update_compact.index('lan_nvram_get_int_status("ether_led0", &led0)') < led_update_compact.index("if (status != 0)")
 assert led_update_compact.index("if (status != 0)") < led_update_compact.index("phy_led_mode_")
-bridge_init = c_function_body(lan, "init_bridge(int is_ap_mode, int *switch_vlan_status)")
+bridge_init = c_function_body(lan, "init_bridge(int is_ap_mode, int *switch_wan_status)")
 bridge_init_compact = compact(bridge_init)
 wireless_marker = 'operation_status = nvram_set_int_temp("reload_svc_wl", 0);'
 router_marker = 'operation_status = nvram_set_int_temp("reload_svc_rt", 0);'

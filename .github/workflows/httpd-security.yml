@@ -4393,7 +4393,7 @@ jobs:
           assert "firewall_restore_transaction_finish" in transaction_test
           # Initial boot must not expose WAN until required NAT and filter rules are installed.
           assert "firewall_startup_policy_allows_wan" in startup_policy
-          assert "if (switch_vlan_status != 0)" in startup_policy
+          assert "if (switch_wan_status != 0)" in startup_policy
           assert "if (nat_required && nat_restore_status != 0)" in startup_policy
           assert "if (ipv6_disable_required && ipv6_disable_status != 0)" in startup_policy
           assert "test_disabled_ipv6_requires_verified_global_disable" in startup_test
@@ -4429,7 +4429,7 @@ jobs:
           assert " ".join(startup_status_call.split()) == (
               "firewall_enable_status, nat_enable_status, firewall_enabled, "
               "ipv4_filter_status, ipv6_filter_required, ipv6_filter_status, "
-              "nat_required, nat_restore_status, switch_vlan_status, "
+              "nat_required, nat_restore_status, switch_wan_status, "
               "ipv6_disable_required, ipv6_init_status"
           )
           assert "ipv4_filter_status = ipt_filter_default();" in boot

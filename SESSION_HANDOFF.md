@@ -14,16 +14,15 @@
 
 ## Exact CI / verification state
 
-- Exact push query for source SHA `4b109ad4e0f9735a41235686ad194a3846218088` returned no Actions runs; combined status was empty. Treat focused firewall/bridge tests as **PENDING**, not PASS. Re-query this exact SHA and inspect the first actual failing job/log.
-- No local checkout or compiler run is available in this environment. Do not claim local test execution.
-- Previous exact-source XY-C1 Build/TRX/artifact evidence for DDNSTO SHA `fee39ff8f081722e317936b261590cf8ac056039` and wireless DBDC SHA `9a8aae2685c3c53b8079b61e5f82465c29774187` remains valid only for those older source SHAs. No L3 claim for `4b109ad`.
-- Physical-router L4 remains NOT VERIFIED.
+- Production source SHA `4b109ad4e0f9735a41235686ad194a3846218088`: Firewall Startup #46934381997, Wireless radio #46934381983, WAN DHCP callback #46934381980 and HTTPD security #46934381815 failed at stale static source contracts after the relevant compiled checks passed. They expected the previous `switch_vlan_status` parameter/direct VLAN publication or the previous firewall-policy gate/argument.
+- Checker-only descendant `cb5b1c52c001805dc638ca66816394ebc8e7429a` corrected the Firewall Startup inline argument assertion; its Firewall Startup #46934617279, AI handoff #46934617270 and workflow-size #46934617227 were IN_PROGRESS at last poll.
+- This atomic checker repair updates the remaining Wireless guest-isolation, WAN DHCP and HTTPD contracts. No local compiler execution is available. XY-C1 #46934381965 was pending at last poll; no L3 claim. Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Check exact-head Actions for `4b109ad4e0f9735a41235686ad194a3846218088`, especially `firewall-startup-stability`, and fetch the first causal job log if any check fails. Confirm the source-contract path checks and GNU89/ASan/UBSan test step completed.
-2. Check XY-C1 Build, TRX verification and artifact upload on one exact production SHA before claiming L3; hardware L4 needs real router testing.
-3. Continue to the next independent source defect after this gate is validated. Do not reopen the closed DDNSTO scan race, PID 1 first-error order or DBDC restart-target fixes absent new evidence.
+1. Inspect exact-head Actions for this checker repair. Confirm Wireless radio, WAN DHCP callback and HTTPD security checks pass; recheck Firewall Startup on its newer checker-only descendant. Repair any new failure from its first causal log.
+2. Verify XY-C1 Build, TRX verification and artifact upload on one exact production source SHA before claiming L3.
+3. Resume one distinct SkipDBv2/JFile persistence boundary; preserve direct-reopen semantics, O(1) PID-index lookup, parent-stream reconciliation, fullSync marker durability and existing dirty-queue OOM/binary-prefix fixes. Physical-router L4 remains NOT VERIFIED.
 
 ## Implementation protocol
 
