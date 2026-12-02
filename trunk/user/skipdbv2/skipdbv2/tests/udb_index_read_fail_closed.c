@@ -9,8 +9,21 @@
 static FILE *target_ftell_stream;
 static int fail_target_ftell_once;
 static unsigned int successful_ftells_before_failure;
+static FILE *target_fseek_stream;
+static int fail_target_fseek_once;
 
 long __real_ftell(FILE *stream);
+int __real_fseek(FILE *stream, long offset, int whence);
+
+int __wrap_fseek(FILE *stream, long offset, int whence)
+{
+    if (stream == target_fseek_stream && fail_target_fseek_once) {
+        fail_target_fseek_once = 0;
+        errno = EIO;
+        return -1;
+    }
+    return __real_fseek(stream, offset, whence);
+}
 
 long __wrap_ftell(FILE *stream)
 {
@@ -198,6 +211,29 @@ int main(void)
     UDB_open(db);
     if (!UDB_isOpen(db) || !value_is(db, pid, payload)) {
         fprintf(stderr, "database did not recover after PID mapping update failure\n");
+        goto done;
+    }
+
+    /*
+     * A failed fseek need not set the FILE error indicator. JFile_fread must
+     * therefore close the coupled data/journal streams rather than let UDB
+     * mistake a failed index lookup for an absent PID.
+     */
+    target_fseek_stream = db->index->file->file;
+    fail_target_fseek_once = 1;
+    errno = 0;
+    failed_read = UDB_at_(db, pid);
+    target_fseek_stream = NULL;
+    if (fail_target_fseek_once || failed_read.data != NULL ||
+        UDB_isOpen(db) || db->index->file->file != NULL ||
+        db->records->file->file != NULL) {
+        fprintf(stderr, "index fseek failure did not close the parent database\n");
+        goto done;
+    }
+
+    UDB_open(db);
+    if (!UDB_isOpen(db) || !value_is(db, pid, payload)) {
+        fprintf(stderr, "database did not recover after index fseek failure\n");
         goto done;
     }
 

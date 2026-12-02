@@ -8296,6 +8296,10 @@ for needle in (
     "index ftell failure did not close the parent database",
     "successful_ftells_before_failure = 1",
     "zero-length record read ftell failure did not close the parent database",
+    "__wrap_fseek",
+    "target_fseek_stream = db->index->file->file",
+    "index fseek failure did not close the parent database",
+    "database did not recover after index fseek failure",
 ):
     if needle not in udb_index_failure_test:
         raise SystemExit("UDB index read fail-closed regression is incomplete: " + needle)
@@ -8310,9 +8314,32 @@ udb_index_cmake_end = cmake_text.find(
 if (
     udb_index_cmake_start < 0 or udb_index_cmake_end < 0 or
     "-Wl,--wrap=ftell" not in
+    cmake_text[udb_index_cmake_start:udb_index_cmake_end] or
+    "-Wl,--wrap=fseek" not in
     cmake_text[udb_index_cmake_start:udb_index_cmake_end]
 ):
-    raise SystemExit("UDB index ftell regression is not built with its fault-injection wrapper")
+    raise SystemExit("UDB index ftell/fseek regression is not built with its fault-injection wrappers")
+
+jfile_fread_start = jfile_source_text.find("size_t JFile_fread(")
+jfile_fread_end = jfile_source_text.find(chr(10) + "int JFile_fputc(", jfile_fread_start)
+jfile_fread_body = (
+    jfile_source_text[jfile_fread_start:jfile_fread_end]
+    if jfile_fread_start >= 0 and jfile_fread_end > jfile_fread_start
+    else ""
+)
+seek_failure = jfile_fread_body.find(
+    "if (fseek(self->file, self->pos, SEEK_SET) != 0) {"
+)
+seek_close = jfile_fread_body.find("JFile_close(self);", seek_failure)
+seek_errno = jfile_fread_body.find("errno = saved_errno;", seek_close)
+seek_return = jfile_fread_body.find("return 0;", seek_errno)
+read_call = jfile_fread_body.find("nobjsRead = fread", seek_failure)
+if (
+    not jfile_fread_body or
+    min(seek_failure, seek_close, seek_errno, seek_return, read_call) < 0 or
+    not (seek_failure < seek_close < seek_errno < seek_return < read_call)
+):
+    raise SystemExit("JFile_fread must close its coupled streams and preserve errno when repositioning fails")
 
 udb_recovery_source = Path(
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecovery.c"

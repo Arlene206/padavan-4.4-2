@@ -469,8 +469,13 @@ size_t JFile_fread(JFile *self, void *buf, size_t size, size_t nobjs)
 	if (total > (size_t)LONG_MAX ||
 		self->pos > LONG_MAX - (long)total)
 		return 0;
-	if (fseek(self->file, self->pos, SEEK_SET) != 0)
+	if (fseek(self->file, self->pos, SEEK_SET) != 0) {
+		int saved_errno = errno ? errno : EIO;
+		/* A failed reposition leaves the stream state unsuitable for reuse. */
+		JFile_close(self);
+		errno = saved_errno;
 		return 0;
+	}
 	nobjsRead = fread(buf, size, nobjs, self->file);
 	next_pos = ftell(self->file);
 	if (next_pos < 0) {

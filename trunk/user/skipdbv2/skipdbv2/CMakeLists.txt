@@ -208,7 +208,7 @@ if(SKIPDB_BUILD_TESTS)
             ${PROJECT_SOURCE_DIR}/tests/udb_index_read_fail_closed.c)
         TARGET_LINK_LIBRARIES(udb_index_read_fail_closed_test skipdb m)
         SET_TARGET_PROPERTIES(udb_index_read_fail_closed_test PROPERTIES
-            LINK_FLAGS "-Wl,--wrap=ftell")
+            LINK_FLAGS "-Wl,--wrap=ftell -Wl,--wrap=fseek")
         add_test(NAME udb_index_read_fail_closed_test
             COMMAND udb_index_read_fail_closed_test)
     endif()
