@@ -108,9 +108,13 @@ optware_bootstrap_config_is_secure()
         $1 ~ /^src(\/|$)/ {
             source_count++
             url = $3
+            local_file_url = (substr(url, 1, 6) == "file:/" &&
+                              length(url) > 6 &&
+                              (substr(url, 1, 7) != "file://" ||
+                               substr(url, 1, 8) == "file:///"))
             secure_url = ((substr(url, 1, 8) == "https://" &&
                            length(url) > 8 && substr(url, 9, 1) != "/") ||
-                          (substr(url, 1, 6) == "file:/" && length(url) > 6))
+                          local_file_url)
             if (($1 != "src" && $1 != "src/gz") || NF != 3 || !secure_url)
                 invalid = 1
         }

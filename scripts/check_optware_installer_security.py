@@ -61,7 +61,9 @@ require(policy_branch < existing_branch < existing_guard < existing_exit,
         "existing opkg must load and enforce feed policy before the success short-circuit")
 require("optware_bootstrap_config_is_secure" in policy and
         "source_count == 0" in policy and 'substr(url, 1, 8) == "https://"' in policy and
-        'substr(url, 1, 6) == "file:/"' in policy,
+        'substr(url, 1, 6) == "file:/"' in policy and
+        'substr(url, 1, 7) != "file://"' in policy and
+        'substr(url, 1, 8) == "file:///"' in policy,
         "missing fail-closed HTTPS/local-file feed validator")
 require("chmod +x $INSTALLER" not in updater and "sh $INSTALLER" not in updater,
         "do not execute the unvalidated fixed-path installer")
@@ -149,6 +151,7 @@ for token in (
     "accepts HTTPS and local-file source configuration: PASS",
     "rejects HTTP/FTP/malformed/empty source configuration: PASS",
     "refuses symlink package configuration: PASS",
+    "Entware rejects file feeds with remote URI authorities: PASS",
 ):
     require(token in ipkg_transport_test, "missing ipkg transport regression: " + token)
 require("src optware http://ipkg.nslu2-linux.org/" in read("trunk/user/optware/ipkg.conf"),

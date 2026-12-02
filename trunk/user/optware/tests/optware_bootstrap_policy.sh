@@ -169,6 +169,7 @@ cat > "$test_dir/secure-opkg.conf" <<'EOF'
 # Comments are not executable feed declarations: http://legacy.invalid
 src/gz entware https://bin.entware.net/mipselsf-k3.4
 src local file:/opt/packages
+src local-absolute file:///opt/packages-absolute
 dest root /
 EOF
 optware_bootstrap_config_is_secure "$test_dir/secure-opkg.conf" || {
@@ -189,6 +190,14 @@ src/gz entware ftp://packages.example.invalid/entware
 EOF
 if optware_bootstrap_config_is_secure "$test_dir/ftp-opkg.conf"; then
     echo "existing Entware FTP feed was accepted" >&2
+    exit 1
+fi
+
+cat > "$test_dir/remote-file-opkg.conf" <<'EOF'
+src/gz entware file://packages.example.invalid/entware
+EOF
+if optware_bootstrap_config_is_secure "$test_dir/remote-file-opkg.conf"; then
+    echo "remote-authority file feed was accepted as local" >&2
     exit 1
 fi
 
@@ -220,3 +229,4 @@ if optware_bootstrap_config_is_secure "$test_dir/linked-opkg.conf"; then
 fi
 
 echo "Existing Entware installations cannot bypass HTTPS feed validation: PASS"
+echo "Entware rejects file feeds with remote URI authorities: PASS"
