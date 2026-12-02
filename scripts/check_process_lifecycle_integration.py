@@ -2921,6 +2921,31 @@ for marker in (
 ):
     assert marker in notification_dispatch, marker
 
+di_notification = notification_dispatch.split(
+    "strcmp(entry->d_name, RCN_RESTART_DI)", 1
+)[1].split("strcmp(entry->d_name, RCN_RESTART_DHCPD)", 1)[0]
+di_notification_compact = "".join(di_notification.split())
+assert "has_wan_ip4(0)" not in di_notification
+assert "rc_wan_ip4_lookup_status(" in di_notification
+assert "errno=0;wan_address=get_wan_ip4(0);" in di_notification_compact
+assert (
+    "wan_ip_status=rc_wan_ip4_lookup_status("
+    "(wan_address==INADDR_ANY&&errno>0)?errno:0,"
+    "wan_address!=INADDR_ANY,&wan_ip_available);"
+) in di_notification_compact
+wan_ip_error = di_notification.index("if (wan_ip_status != 0)")
+wan_ip_error_merge = di_notification.index(
+    "rc_notify_merge_action_result(action_result, wan_ip_status)"
+)
+wan_ip_detect = di_notification.index("notify_run_detect_internet(2)", wan_ip_error)
+assert wan_ip_error < wan_ip_error_merge < wan_ip_detect
+assert "Internet detection skipped because WAN address cannot be verified" in di_notification
+assert "rc_wan_ip4_lookup_status(" in wan_nvram_policy_header
+assert "test_wan_ip4_lookup_status_preserves_backend_errors" in wan_nvram_test
+assert (
+    "test_wan_ip4_lookup_status_preserves_backend_errors();"
+) in wan_nvram_test
+
 nat_reload = c_function_body(net_source, "reload_nat_modules(void)")
 assert "get_ap_mode_status(&is_ap_mode)" in nat_reload
 assert "aborting NAT helper reload because AP/router mode cannot be verified" in nat_reload

@@ -670,4 +670,28 @@ rc_wan_nvram_set_all_values(const struct rc_wan_nvram_value *values,
 }
 
 
+
+/*
+ * get_wan_ip4() returns INADDR_ANY for both a genuinely absent address and
+ * checked NVRAM/interface lookup failures (the latter are carried in errno).
+ * Keep those outcomes distinct before a PID 1 notification decides to skip
+ * its Internet-detection refresh.
+ */
+static inline int
+rc_wan_ip4_lookup_status(int lookup_status, int address_is_available,
+			 int *available)
+{
+	if (!available)
+		return EINVAL;
+	*available = 0;
+	if (lookup_status == EADDRNOTAVAIL)
+		return 0;
+	if (lookup_status != 0)
+		return lookup_status > 0 ? lookup_status : EIO;
+	if (address_is_available != 0 && address_is_available != 1)
+		return EINVAL;
+	*available = address_is_available;
+	return 0;
+}
+
 #endif /* PADAVAN_WAN_NVRAM_STATUS_POLICY_H */

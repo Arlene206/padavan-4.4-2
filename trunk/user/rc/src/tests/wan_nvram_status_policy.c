@@ -2674,6 +2674,31 @@ test_checked_integer_parser_rejects_malformed_and_overflow(void)
 	assert(rc_wan_nvram_parse_int_value(NULL, &value) == EINVAL);
 }
 
+static void
+test_wan_ip4_lookup_status_preserves_backend_errors(void)
+{
+	int available = 91;
+
+	assert(rc_wan_ip4_lookup_status(0, 1, &available) == 0);
+	assert(available == 1);
+	assert(rc_wan_ip4_lookup_status(0, 0, &available) == 0);
+	assert(available == 0);
+	assert(rc_wan_ip4_lookup_status(EADDRNOTAVAIL, 0, &available) == 0);
+	assert(available == 0);
+
+	available = 91;
+	assert(rc_wan_ip4_lookup_status(EACCES, 0, &available) == EACCES);
+	assert(available == 0);
+	assert(rc_wan_ip4_lookup_status(EIO, 0, &available) == EIO);
+	assert(available == 0);
+	assert(rc_wan_ip4_lookup_status(-1, 0, &available) == EIO);
+	assert(available == 0);
+	assert(rc_wan_ip4_lookup_status(0, 2, &available) == EINVAL);
+	assert(available == 0);
+	assert(rc_wan_ip4_lookup_status(0, 1, NULL) == EINVAL);
+}
+
+
 int
 main(void)
 {
@@ -2704,6 +2729,7 @@ main(void)
 	test_dhcp6_6rd_selector_preserves_missing_value_and_backend_errors();
 	test_checked_string_match_rejects_invalid_arguments();
 	test_wisp_active_status_requires_checked_identity();
+	test_wan_ip4_lookup_status_preserves_backend_errors();
 	test_success_ignores_stale_errno();
 	test_failure_preserves_errno();
 	test_failure_without_errno_falls_back_to_eio();

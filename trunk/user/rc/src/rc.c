@@ -3233,9 +3233,29 @@ handle_notifications(void)
 					   ap_mode_status);
 				action_result = rc_notify_merge_action_result(
 					action_result, ap_mode_status);
-			} else if (is_ap_mode || has_wan_ip4(0)) {
+			} else if (is_ap_mode) {
 				action_result = rc_notify_merge_action_result(
 					action_result, notify_run_detect_internet(2));
+			} else {
+				unsigned long wan_address;
+				int wan_ip_available = 0, wan_ip_status;
+
+				/* get_wan_ip4() reports checked identity/probe errors through errno. */
+				errno = 0;
+				wan_address = get_wan_ip4(0);
+				wan_ip_status = rc_wan_ip4_lookup_status(
+					(wan_address == INADDR_ANY && errno > 0) ? errno : 0,
+					wan_address != INADDR_ANY, &wan_ip_available);
+				if (wan_ip_status != 0) {
+					logmessage(LOGNAME,
+						   "Internet detection skipped because WAN address cannot be verified (status=%d)",
+						   wan_ip_status);
+					action_result = rc_notify_merge_action_result(
+						action_result, wan_ip_status);
+				} else if (wan_ip_available) {
+					action_result = rc_notify_merge_action_result(
+						action_result, notify_run_detect_internet(2));
+				}
 			}
 		}
 		else if (strcmp(entry->d_name, RCN_RESTART_DHCPD) == 0)
