@@ -1,41 +1,37 @@
-# Current handoff — 2026-12-02 (UDB file rebind resets complete record identity)
+# Current handoff — 2026-12-03 05:22 CST (checked switch link-setting reads)
 
 ## Current repository state
 
-- Repository `Arlene206/padavan-4.4-2`; active branch `main`; source parent for this slice: `dccf7d24734ce68057f1ae99e269cd9107a51313`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only. Legacy PR #1 remains closed/unmerged and superseded by main commit `74b66ff960457379518d13c723c44a3515e6a228`.
-- Main-only development; no local checkout or compiler/build tree available.
+- Repository `Arlene206/padavan-4.4-2`; active branch `main`; source parent for this atomic slice: `6558a3d21927b33fdfe83fe8c7b9a8094dcbf474`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
+- Main-only development; no local checkout/compiler/build tree in this session. Legacy PR #1 remains closed/unmerged and is superseded by `74b66ff960457379518d13c723c44a3515e6a228`.
 
 ## Active task
 
-- Previous exact EOF iterator fix is `dccf7d24734ce68057f1ae99e269cd9107a51313`: `UDBRecords_nextPosition_()` treats a cursor exactly at EOF as the normal end sentinel after tail-hole compaction; regression keeps the DB and both streams open.
-- During the follow-up record-identity audit, the public `UDBRecord_setJFile_()` was still only clearing the cached payload UArray when switching files. Its `pos` and cached header tag/PID/size also identify the previous physical file. A caller that rebinds the record and asks the public metadata accessors before reading a header could see the previous file's record identity.
-- This slice resets position to zero, sets the cached header to an empty zero-PID/zero-size state, and clears cached payload bytes before assigning a different JFile. The regression primes all four pieces of old identity, rebinds to another JFile, and asserts all previous state is gone.
+- Recent UDB source slices are `91cff54` (preserve cached metadata when storage is unavailable), `dccf7d2` (normal EOF after tail-hole compaction) and `6558a3d` (reset cursor/header/payload identity when rebinding JFile).
+- The independent LAN switch audit found `switch_config_link()` used `nvram_safe_get_int()` for every WAN/LAN link-speed and flow-control selector. That API path collapses an NVRAM backend read error into numeric zero; zero may be accepted as a normal setting, so bridge initialization did not report the failed configuration read and could proceed with a fabricated default.
+- This slice uses `nvram_get_checked()` with a checked legacy-integer range policy. Missing and out-of-range values retain the previous default behavior; backend failures remain errno-style failures. All WAN/LAN selectors are read before the first PHY operation to avoid partial configuration on a late read error.
 
 ## Verification boundary
 
-- Exact-SHA `dccf7d24734ce68057f1ae99e269cd9107a51313`: SkipDBv2 Regression #46972212521 SUCCESS; AI handoff docs #46972212632 SUCCESS; Process lifecycle #46972212680 SUCCESS; NVRAM boundary audit #46972212574 SUCCESS (24/24 stages).
-- XY-C1 Firmware Validation #46972212579 on this SHA remains IN_PROGRESS; Build XY-C1 is active, 42 preceding steps passed, with 6 steps pending. TRX verification/artifact upload not terminal. Do not claim firmware L3 until Build, TRX and artifact upload pass on one exact production SHA. Physical-router L4 remains NOT VERIFIED.
-- The current file-rebind identity slice is a single atomic source/test/checker/docs commit (THIS COMMIT); exact-SHA SkipDBv2 and AI handoff checks must be inspected after push. No local compile/test result is claimed.
+- Parent `6558a3d21927b33fdfe83fe8c7b9a8094dcbf474`: SkipDBv2 #46973354662, Process lifecycle #46973354734, NVRAM audit #46973354741, 802.1x #46973354755, MiniUPnP UDP #46973354509, select #46973354666, NFQUEUE #46973354858, AI docs #46973354914 and XY-C1 #46973354870 were IN_PROGRESS at the last check. These parent results do not validate this new slice.
+- This source/policy/test/checker/handoff set is one atomic main commit (THIS COMMIT). Inspect exact-head Actions; no local compile/test result is claimed.
+- XY-C1 L3 requires Build XY-C1, TRX verification and artifact upload to pass on the same exact production SHA; physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and exact-head push Actions for THIS COMMIT. Confirm SkipDBv2 Configure/build/CTest and AI handoff docs; inspect exact logs for any failure.
-2. Recheck XY-C1 #46972212579 on its own SHA; it must finish Build XY-C1, TRX verification and artifact upload before L3 is claimed.
-3. Continue the UDB record identity/API audit only with a demonstrable state leak or persistence regression. Then continue the remaining P1 PID 1/RC startup, service lifecycle, and network/wireless consistency queue.
+1. Fetch live main and this commit's exact-head push Actions. Require the process lifecycle workflow's PID 1 integration checker and WAN NVRAM policy regression to pass, along with the other applicable checks. Inspect exact failing job logs.
+2. Recheck XY-C1 #46973354870 only as evidence for parent `6558a3d21927b33fdfe83fe8c7b9a8094dcbf474`; do not transfer its result to this commit or claim L3 without same-SHA Build/TRX/artifact success.
+3. Continue independent network/wireless consistency and service lifecycle audits from the P1 queue; keep changes source-backed and regression-tested.
 
 ## Mandatory handoff checkpoint
 
-Every session MUST perform a handoff checkpoint before ending. The checkpoint is mandatory; document updates are conditional. Preserve exact first action, SHA, Actions state and test evidence.
+Before ending, leave an exact first action, commit/SHA, test evidence and current Actions state. Do not ask the user to choose the next task; continue independent work while Actions are pending.
 
 # Cross-session execution mandate
 
-Continue the same development stream across ChatGPT conversations. Each logical source/test/checker slice is one atomic main commit. Before context exhaustion, finish a safe slice, update this handoff when material facts change, and leave the next GPT an exact first action and SHA. Before context exhaustion, do not ask the user what to do next; continue independent work while Actions are pending.
+Continue the same development stream. Keep logical source/test/checker slices atomic; use a complete Git tree/commit, then update only `main` with `force:false` and the exact expected SHA. Re-fetch main immediately before ref update. Never force-push, create feature branches/PRs, or modify the frozen backup.
 
-## Commit protocol
-
-- Re-fetch main before tree creation and immediately before ref update. Create all blobs, one complete tree and one commit with the observed parent; update only `main` with `force:false` and exact `expected_sha`.
-- If main moves, inspect intervening commits and rebuild from the new parent. Never force-push, create feature branches/PRs, or modify the frozen backup.
 
 ---
 # Previous engineering checkpoints and closed-slice history (historical; superseded by the active checkpoint above)

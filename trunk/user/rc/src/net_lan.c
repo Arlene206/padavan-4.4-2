@@ -202,6 +202,31 @@ lan_nvram_get_int_before_switch_apply(const char *param_name, int *value)
 }
 
 static int
+lan_nvram_get_link_option_status(const char *param_name, int minimum,
+                                 int maximum, int fallback, int *normalized)
+{
+    char *stored_value = NULL;
+    int api_result, saved_errno, status;
+
+    if (!param_name || !param_name[0] || !normalized)
+        return EINVAL;
+
+    errno = 0;
+    api_result = nvram_get_checked(param_name, &stored_value);
+    saved_errno = errno;
+    status = rc_wan_nvram_legacy_int_range_status(
+        api_result, saved_errno, stored_value,
+        minimum, maximum, fallback, normalized);
+    if (status != 0) {
+        logmessage(LOGNAME,
+                   "cannot read switch link setting %s before hardware configuration (status=%d)",
+                   param_name, status);
+        errno = status;
+    }
+    return status;
+}
+
+static int
 lan_nvram_get_int_range_logged_status(const char *param_name,
 				      int minimum, int maximum,
 				      int fallback, int *normalized)
@@ -857,36 +882,68 @@ config_bridge(int is_ap_mode)
 int
 switch_config_link(void)
 {
-	rc_bridge_init_status_t link_status;
-	int operation_status;
-	int i, i_flow_mode, i_link_mode;
-	char nvram_param[20];
+    rc_bridge_init_status_t link_status;
+    int link_modes[BOARD_NUM_ETH_EPHY];
+    int flow_modes[BOARD_NUM_ETH_EPHY];
+    int operation_status;
+    int read_status;
+    int i, port_id;
+    char nvram_param[20];
 
-	rc_bridge_init_status_reset(&link_status);
-	i_link_mode = nvram_safe_get_int("ether_link_wan", SWAPI_LINK_SPEED_MODE_AUTO,
-			SWAPI_LINK_SPEED_MODE_AUTO, SWAPI_LINK_SPEED_MODE_FORCE_POWER_OFF);
-	i_flow_mode = nvram_safe_get_int("ether_flow_wan", SWAPI_LINK_FLOW_CONTROL_TX_RX,
-			SWAPI_LINK_FLOW_CONTROL_TX_RX, SWAPI_LINK_FLOW_CONTROL_DISABLE);
-	operation_status = phy_set_link_port(SWAPI_PORT_WAN, i_link_mode, i_flow_mode);
-	rc_bridge_init_record(&link_status, "WAN link control", operation_status);
+    rc_bridge_init_status_reset(&link_status);
 
-	for (i = 0; i < BOARD_NUM_ETH_EPHY-1; i++) {
-		snprintf(nvram_param, sizeof(nvram_param), "ether_link_lan%d", i+1);
-		i_link_mode = nvram_safe_get_int(nvram_param, SWAPI_LINK_SPEED_MODE_AUTO,
-				SWAPI_LINK_SPEED_MODE_AUTO, SWAPI_LINK_SPEED_MODE_FORCE_POWER_OFF);
-		snprintf(nvram_param, sizeof(nvram_param), "ether_flow_lan%d", i+1);
-		i_flow_mode = nvram_safe_get_int(nvram_param, SWAPI_LINK_FLOW_CONTROL_TX_RX,
-				SWAPI_LINK_FLOW_CONTROL_TX_RX, SWAPI_LINK_FLOW_CONTROL_DISABLE);
-		operation_status = phy_set_link_port(SWAPI_PORT_LAN1+i, i_link_mode, i_flow_mode);
-		rc_bridge_init_record(&link_status, "LAN link control", operation_status);
-	}
+    /*
+     * Read the complete port configuration before changing any PHY. The old
+     * safe getter mapped NVRAM backend errors to zero, making an unavailable
+     * setting indistinguishable from the legacy AUTO/default value.
+     */
+    read_status = lan_nvram_get_link_option_status(
+        "ether_link_wan", SWAPI_LINK_SPEED_MODE_AUTO,
+        SWAPI_LINK_SPEED_MODE_FORCE_POWER_OFF,
+        SWAPI_LINK_SPEED_MODE_AUTO, &link_modes[0]);
+    if (read_status != 0)
+        return read_status;
+    read_status = lan_nvram_get_link_option_status(
+        "ether_flow_wan", SWAPI_LINK_FLOW_CONTROL_TX_RX,
+        SWAPI_LINK_FLOW_CONTROL_DISABLE,
+        SWAPI_LINK_FLOW_CONTROL_TX_RX, &flow_modes[0]);
+    if (read_status != 0)
+        return read_status;
 
-	if (link_status.first_status != 0)
-		logmessage(LOGNAME,
-			   "switch port link configuration incomplete: %s failed first (status=%d; failed_operations=%u)",
-			   link_status.first_operation ? link_status.first_operation : "unknown",
-			   link_status.first_status, link_status.failure_count);
-	return rc_bridge_init_result(&link_status);
+    for (i = 0; i < BOARD_NUM_ETH_EPHY-1; i++) {
+        snprintf(nvram_param, sizeof(nvram_param), "ether_link_lan%d", i+1);
+        read_status = lan_nvram_get_link_option_status(
+            nvram_param, SWAPI_LINK_SPEED_MODE_AUTO,
+            SWAPI_LINK_SPEED_MODE_FORCE_POWER_OFF,
+            SWAPI_LINK_SPEED_MODE_AUTO, &link_modes[i+1]);
+        if (read_status != 0)
+            return read_status;
+
+        snprintf(nvram_param, sizeof(nvram_param), "ether_flow_lan%d", i+1);
+        read_status = lan_nvram_get_link_option_status(
+            nvram_param, SWAPI_LINK_FLOW_CONTROL_TX_RX,
+            SWAPI_LINK_FLOW_CONTROL_DISABLE,
+            SWAPI_LINK_FLOW_CONTROL_TX_RX, &flow_modes[i+1]);
+        if (read_status != 0)
+            return read_status;
+    }
+
+    /* No switch port is touched until every WAN/LAN selector is readable. */
+    for (i = 0; i < BOARD_NUM_ETH_EPHY; i++) {
+        port_id = (i == 0) ? SWAPI_PORT_WAN : SWAPI_PORT_LAN1 + i - 1;
+        operation_status = phy_set_link_port(
+            port_id, link_modes[i], flow_modes[i]);
+        rc_bridge_init_record(&link_status,
+                              (i == 0) ? "WAN link control" : "LAN link control",
+                              operation_status);
+    }
+
+    if (link_status.first_status != 0)
+        logmessage(LOGNAME,
+                   "switch port link configuration incomplete: %s failed first (status=%d; failed_operations=%u)",
+                   link_status.first_operation ? link_status.first_operation : "unknown",
+                   link_status.first_status, link_status.failure_count);
+    return rc_bridge_init_result(&link_status);
 }
 
 int

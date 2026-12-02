@@ -218,6 +218,56 @@ rc_wan_nvram_int_range_status(int read_status, int value,
 	return 0;
 }
 
+/*
+ * Checked counterpart of nvram_safe_get_int(). Preserve its historic
+ * atoi()+range-fallback behavior for present or missing values, but do not
+ * turn a failed NVRAM open/read/close into an ordinary zero/default.
+ */
+static inline int
+rc_wan_nvram_legacy_int_range_status(int api_result, int saved_errno,
+                                     const char *text, int minimum,
+                                     int maximum, int fallback,
+                                     int *normalized)
+{
+    int status, configured_value = 0;
+    int parse_errno, previous_errno;
+    char *end;
+    long parsed;
+
+    if (!normalized || minimum > maximum ||
+        fallback < minimum || fallback > maximum)
+        return EINVAL;
+
+    status = rc_wan_nvram_read_status(api_result, saved_errno);
+    if (status != 0)
+        return status;
+
+    if (api_result == 1) {
+        if (!text)
+            return EIO;
+
+        previous_errno = errno;
+        errno = 0;
+        end = (char *)text;
+        parsed = strtol(text, &end, 10);
+        parse_errno = errno;
+        errno = previous_errno;
+
+        /* Match atoi() for non-numeric and numeric-prefix values. */
+        if (end == text)
+            configured_value = 0;
+        else if (parse_errno == ERANGE ||
+                 parsed < INT_MIN || parsed > INT_MAX)
+            configured_value = fallback;
+        else
+            configured_value = (int)parsed;
+    }
+
+    return rc_wan_nvram_int_range_status(
+        0, configured_value, minimum, maximum, fallback, normalized);
+}
+
+
 
 /*
  * Transport selection affects both the PPP/NDIS stop path and interface

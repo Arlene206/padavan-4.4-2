@@ -1,3 +1,13 @@
+## 2026-12-03 05:22 CST — Preserve switch link-setting NVRAM failures
+
+- `switch_config_link()` read WAN and LAN speed/flow selectors through `nvram_safe_get_int()`. That getter calls `nvram_get_int()`, which converts a failed checked read into zero; the range helper can then treat zero as a valid AUTO mode or silently apply the fallback. Unlike the adjacent switch base/storm setup, these NVRAM backend errors never reached bridge startup status or the WAN PHY fail-closed reconciliation.
+- Added a checked legacy-integer range helper: successful/missing values retain the prior `atoi()` numeric-prefix and range-fallback behavior, while an NVRAM open/read/close error is returned unchanged. `switch_config_link()` now snapshots all WAN/LAN link and flow selectors before applying any PHY setting, so a late LAN NVRAM failure cannot leave a partially applied port configuration.
+- Regression coverage checks present numeric-prefix values, missing-key fallback for both zero/nonzero minima, out-of-range and integer-overflow fallback, backend errno preservation, invalid API results and output stability. The PID 1 integration checker pins checked reads and the all-ports-before-hardware ordering.
+- Parent `6558a3d21927b33fdfe83fe8c7b9a8094dcbf474`: the source's exact-head Actions were still running at investigation time (SkipDBv2 #46973354662, process lifecycle #46973354734, NVRAM #46973354741, 802.1x #46973354755, MiniUPnP UDP #46973354509/select #46973354666/NFQUEUE #46973354858, AI docs #46973354914 and XY-C1 #46973354870). Do not transfer those parent runs to this new source SHA.
+- This is one atomic source/policy/test/checker/handoff commit (THIS COMMIT). No local compiler/build/test is available; exact-SHA Actions are the validation gate. Firmware L3 and physical-router L4 are not claimed.
+
+---
+
 ## 2026-12-02 — Reset UDB record position and header when rebinding its backing file
 
 - The prior `UDBRecord_setJFile_()` fix invalidated payload bytes on a different JFile but retained `pos` and cached header metadata. The public `UDBRecord_pos()`, `UDBRecord_pid()`, `UDBRecord_size()` and `UDBRecord_isEmpty()` accessors could therefore report the old file's row after rebinding, before any new header read.

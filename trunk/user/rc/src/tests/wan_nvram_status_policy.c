@@ -203,6 +203,57 @@ test_unexpected_nonzero_result_is_not_success(void)
 
 
 static void
+test_legacy_checked_integer_range_preserves_defaults_and_read_errors(void)
+{
+    int normalized = 91;
+
+    /* Present integer and historic numeric-prefix parsing remain compatible. */
+    assert(rc_wan_nvram_legacy_int_range_status(
+               1, EBUSY, "2trailing", 0, 4, 0, &normalized) == 0);
+    assert(normalized == 2);
+
+    /* Missing values still flow through the same zero/range fallback as before. */
+    normalized = 91;
+    assert(rc_wan_nvram_legacy_int_range_status(
+               0, EACCES, NULL, 2, 5, 2, &normalized) == 0);
+    assert(normalized == 2);
+    normalized = 91;
+    assert(rc_wan_nvram_legacy_int_range_status(
+               0, EACCES, NULL, 0, 5, 0, &normalized) == 0);
+    assert(normalized == 0);
+
+    /* Invalid/out-of-range numeric settings still use the legacy fallback. */
+    normalized = 91;
+    assert(rc_wan_nvram_legacy_int_range_status(
+               1, 0, "9", 0, 4, 1, &normalized) == 0);
+    assert(normalized == 1);
+    normalized = 91;
+    assert(rc_wan_nvram_legacy_int_range_status(
+               1, 0, "999999999999999999999", 0, 4, 1, &normalized) == 0);
+    assert(normalized == 1);
+
+    /* A failed NVRAM open/read/close is no longer normalized into a default. */
+    normalized = 91;
+    assert(rc_wan_nvram_legacy_int_range_status(
+               -1, EACCES, NULL, 0, 4, 0, &normalized) == EACCES);
+    assert(normalized == 91);
+    assert(rc_wan_nvram_legacy_int_range_status(
+               -1, 0, NULL, 0, 4, 0, &normalized) == EIO);
+    assert(normalized == 91);
+    assert(rc_wan_nvram_legacy_int_range_status(
+               2, 0, "1", 0, 4, 0, &normalized) == EIO);
+    assert(normalized == 91);
+    assert(rc_wan_nvram_legacy_int_range_status(
+               1, 0, NULL, 0, 4, 0, &normalized) == EIO);
+    assert(normalized == 91);
+    assert(rc_wan_nvram_legacy_int_range_status(
+               1, 0, "1", 0, 4, 5, &normalized) == EINVAL);
+    assert(normalized == 91);
+    assert(rc_wan_nvram_legacy_int_range_status(
+               1, 0, "1", 0, 4, 0, NULL) == EINVAL);
+}
+
+static void
 test_checked_integer_range_preserves_valid_values_and_legacy_fallback(void)
 {
 	int normalized = 91;
@@ -2716,6 +2767,7 @@ main(void)
 	test_checked_read_without_errno_falls_back_to_eio();
 	test_checked_read_rejects_unexpected_result();
 	test_modem_transport_selection_fails_closed_on_read_error();
+	test_legacy_checked_integer_range_preserves_defaults_and_read_errors();
 	test_checked_integer_range_preserves_valid_values_and_legacy_fallback();
 	test_checked_integer_range_preserves_read_errors_and_output();
 	test_checked_integer_read_preserves_missing_default();

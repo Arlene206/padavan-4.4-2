@@ -11,6 +11,9 @@ console_policy = (root / "trunk/user/rc/src/pid1_console_policy.h").read_text()
 console_test = (root / "trunk/user/rc/src/tests/pid1_console_policy.c").read_text()
 net = (root / "trunk/user/rc/src/net.c").read_text()
 net6 = (root / "trunk/user/rc/src/net6.c").read_text()
+net_lan = (root / "trunk/user/rc/src/net_lan.c").read_text()
+wan_nvram_policy = (root / "trunk/user/rc/src/wan_nvram_status_policy.h").read_text()
+wan_nvram_test = (root / "trunk/user/rc/src/tests/wan_nvram_status_policy.c").read_text()
 rc_header = (root / "trunk/user/rc/src/rc.h").read_text()
 tcp_policy = (root / "trunk/user/rc/src/tcp_tweaks_policy.h").read_text()
 tcp_test = (root / "trunk/user/rc/src/tests/tcp_tweaks_policy.c").read_text()
@@ -944,3 +947,24 @@ assert "CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 1U" in storage_time_test
 assert "storage_time_file_fsync_eintr_failures" in storage_time_test
 
 print("PID 1 persisted system-time boot-status propagation contract: PASS")
+
+switch_link = c_function(net_lan, "switch_config_link(void)")
+link_option_reader = c_function(
+    net_lan, "lan_nvram_get_link_option_status("
+)
+assert "nvram_safe_get_int(" not in switch_link
+assert "lan_nvram_get_link_option_status(" in switch_link
+assert "nvram_get_checked(" in link_option_reader
+assert "rc_wan_nvram_legacy_int_range_status(" in link_option_reader
+assert "rc_wan_nvram_legacy_int_range_status" in wan_nvram_policy
+assert "test_legacy_checked_integer_range_preserves_defaults_and_read_errors" in wan_nvram_test
+assert "test_legacy_checked_integer_range_preserves_defaults_and_read_errors();" in wan_nvram_test
+link_preflight = switch_link.index("for (i = 0; i < BOARD_NUM_ETH_EPHY-1; i++)")
+link_apply = switch_link.index("phy_set_link_port(")
+assert link_preflight < link_apply
+assert switch_link.index('"ether_link_wan"') < link_apply
+assert switch_link.index('"ether_flow_wan"') < link_apply
+assert "return read_status;" in switch_link
+
+print("Switch link NVRAM error propagation and all-port preflight contract: PASS")
+
