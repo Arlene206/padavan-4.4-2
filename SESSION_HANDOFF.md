@@ -2,24 +2,25 @@
 
 ## Current repository state
 
-- Live main at slice start: 7a147265531dd5ae1eb0e44f8a3b714e0547afd7. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807, read-only.
-- Completed MTD writer protections: image read/seek/erase/rollover/buffer/unlock failures, JFFS2 output and source-file input failure propagation. On exact main 7a147..., MTD workflow #46806940394 PASS, including repaired GNU89/Werror/ASan/UBSan JFFS2 source-input regression and all existing storage tests. The test declaration-order failure on 19de... was corrected and is now verified PASS.
-- XY-C1 build triggered by JFFS2 production source on 19de433... remains IN_PROGRESS as of last poll (run #46806723280); prior source SHA 5a449... had confirmed link failure for undefined indicate_writing and mtd_dump. TRX and artifact are not yet claimed.
-- This slice restores the missing write-status helper and a tested fail-closed MTD dump path. It also changes bad-block ioctl errors from process exit to returned errors and makes image-write/dump callers propagate them.
-- No local physical-router test has been made; no L4 claim.
+- Main SHA at the start of this MTD rollover slice: 55942bf43be7ea0fe1396fb1ffe9ea3766480a9a. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and is read-only.
+- The MTD writer currently has checked image reads, seeks, erase operations, partition-boundary rollover, buffered writes, unlock/cleanup, fail-closed dump/verify/fixup status and JFFS2 input/output error propagation. The prior exact-head MTD host run #46811526909 on `5c8aa736d5fa250b575cfdc35448988425bee890` passed.
+- On parent `55942bf43be7ea0fe1396fb1ffe9ea3766480a9a`, MTD run #46811738729 failed only at a stale checker assertion that expected `if (close(fd) < 0)` in `mtd_erase()`; the implementation now uses `mtd_close_result()`. All preceding C and shell tests passed, including close-error precedence. This slice updates the checker to the live contract.
+- XY-C1 #46811738869 on parent `55942bf43be7ea0fe1396fb1ffe9ea3766480a9a` was IN_PROGRESS at the last poll. Because this slice modifies a production header tracked by the XY-C1 input detector, a new exact-SHA firmware validation is required. Do not claim L3 until Build, TRX verification and artifact upload pass on the same source SHA.
+- No physical-router validation has been performed; hardware L4 is NOT VERIFIED.
 
-## Active task — Restore mtd_dump and writing-status helpers
+## Active task — Complete MTD rollover tail writes
 
-- XY-C1 previously failed linking because mtd.c called indicate_writing() and mtd_dump() without definitions. mtd_dump is restored with exact seek validation, bad-block skipping, complete EINTR/short reads and stdout writes, explicit-length completion and descriptor-close checks. The CLI now sets failure status when dump fails.
-- The shared bad-block query returns ioctl errors instead of exiting the process; image-write and dump callers distinguish negative errors from actual bad blocks.
-- New mtd_dump_policy.h regression covers full/default copy, bad-block skip, explicit-length truncation, unaligned offset, EINTR, short reads/writes, hard read/write failure, EOF, failed seek and bad-block query failure. MTD Actions compile it with GNU89/Werror/ASan/UBSan; XY-C1 path detection includes the new production header.
-- Exact new-SHA MTD/XY-C1 Actions are pending after this commit. The new test has not yet run locally.
+- `mtd_rollover_finish_partition()` previously treated a positive short `write()` as fatal and did not retry `EINTR`. The final bytes from the old partition must be fully written before the old descriptor is closed and the next partition is selected.
+- The policy now loops over remaining bytes, retries `EINTR`, rejects zero progress and over-reported lengths, and attempts to close the old descriptor exactly once. A write error stays primary if close also fails; invalid tail arguments close an available descriptor before returning `EINVAL`.
+- The regression covers full and partial writes, interruption, partial write followed by `ENOSPC`, close-error precedence, zero progress, over-reporting, empty tails and invalid input. Source checker assertions bind the completion loop and the updated erase-close contract.
+- The modified header and test are already in the MTD workflow and XY-C1 production-input allowlists.
 
 ## Exact validation and next action
 
-- Exact SHA 7a147... MTD #46806940394 PASS, including JFFS2 source-input regression. NVRAM #46806940225 was in progress at last poll. Older XY-C1 run #46806723280 still needs a final result; its exact-source SHA differs from current main.
-- New dump helper regression is added to the MTD workflow but has not run yet. New exact-SHA firmware Build/TRX/artifact is pending.
-- Next GPT first action: inspect this commit's exact-head MTD test and XY-C1 Build/TRX/artifact. If dump regression passes, continue auditing mtd_write() status/close/weak fixup paths and mtd_block_is_bad() callers. Never claim firmware success before TRX and artifact steps pass.
+- Local regression: GNU89 `-Wall -Wextra -Werror`, ASan/UBSan and leak detection PASS.
+- Parent MTD #46811738729 failed only at the stale close-result source matcher; the new checker contract is included here. Earlier exact parent MTD #46811526909 on 5c8aa PASS.
+- Parent XY-C1 #46811738869 was IN_PROGRESS; its SHA predates this new header. Check exact-head MTD and XY-C1 Actions for this slice first. If the target build is still pending, continue the independent audit of MTD weak target-fixup availability/return semantics and command-dispatch cleanup/error paths. Do not infer firmware L3 from host tests or ancestor builds.
+- No hardware L4 claim.
 
 ## Cross-session execution mandate
 

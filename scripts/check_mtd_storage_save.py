@@ -162,7 +162,8 @@ main_erase_end = mtd_writer.index("switch (cmd)", main_erase_start)
 main_erase = mtd_writer[main_erase_start:main_erase_end]
 assert '#include "mtd_erase_blocks.h"' in mtd_writer
 assert "mtd_erase_blocks((size_t)mtdsize, (size_t)erasesize" in mtd_erase
-assert "if (close(fd) < 0)" in mtd_erase
+assert "int close_status = close(fd);" in mtd_erase
+assert "mtd_close_result(result, operation_errno, close_status" in mtd_erase
 assert "if (mtd_erase(erase[i]) < 0)" in main_erase
 assert "if (command_status != 0)" in main_erase
 assert "goto sync_and_exit;" in main_erase
@@ -182,12 +183,21 @@ assert '#include "mtd_rollover_policy.h"' in mtd_writer
 assert "mtd_rollover_finish_partition(write, close, fd," in writer
 assert writer.index("mtd_rollover_finish_partition(write, close, fd,") < writer.index("mtd = next;")
 assert "mtd_write_cleanup_failure(close, free, -1, str, saved_errno)" in writer[writer.index("mtd_rollover_finish_partition(write, close, fd,"):writer.index("mtd = next;")]
-assert "written" in mtd_rollover_header and "close_file(fd) < 0" in mtd_rollover_header
+assert "while (written_total < length)" in mtd_rollover_header
+assert "errno == EINTR" in mtd_rollover_header
+assert "written_total += (size_t)written" in mtd_rollover_header
+assert "close_file(fd) < 0" in mtd_rollover_header
 for token in (
     "mtd_rollover_finish_partition", "mock_write_error = ENOSPC",
-    "mock_write_result = 2", "mock_close_error = EBADF",
-    "failed rollover tail write was accepted",
-    "short rollover tail write was accepted",
+    "mock_write_error = EINTR", "mock_write_error_call = 2",
+    "mock_write_result = 2", "mock_write_result = 0",
+    "mock_write_overreport = 1", "mock_close_error = EBADF",
+    "partial rollover tail write was not completed",
+    "interrupted rollover tail write was not retried",
+    "primary write error was overwritten by close",
+    "zero-progress rollover tail write was accepted",
+    "over-reported rollover tail write was accepted",
+    "invalid tail did not fail and close the old descriptor",
     "rollover descriptor close failure was ignored",
     "MTD partition rollover failure propagation regression: PASS",
 ):

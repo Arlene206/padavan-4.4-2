@@ -1,3 +1,16 @@
+## 2026-12-02 UTC — Complete MTD partition rollover tail writes and refresh checker contracts
+
+- Parent main SHA: 55942bf43be7ea0fe1396fb1ffe9ea3766480a9a.
+- Review found that the rollover helper treated a legal positive short `write()` as fatal and did not retry `EINTR`. The MTD tail must be fully written before the old partition is closed and the next partition is selected.
+- Updated `mtd_rollover_finish_partition()` with an offset-aware completion loop, EINTR retry, zero-progress and over-report rejection, exactly-once close, and primary-write-error preservation when close also fails. Invalid tail input closes a supplied descriptor before returning `EINVAL`.
+- Expanded the GNU89 regression for partial-write completion, interruption, partial-write-then-`ENOSPC`, close-error precedence, zero progress, over-reporting, empty-tail and invalid-input cleanup. Updated the source checker to require those cases and to match the new `mtd_close_result()` erase-close aggregation rather than the removed inline close check.
+- Local validation: GNU89 `-Wall -Wextra -Werror`, AddressSanitizer, UndefinedBehaviorSanitizer and leak detection — PASS.
+- Exact parent MTD run #46811738729 on `55942bf43be7ea0fe1396fb1ffe9ea3766480a9a` failed only in the stale source checker assertion for the newly factored close-result policy. All preceding shell and MTD tests passed, including the new close-error precedence regression. Checker-only fix is included in this slice.
+- XY-C1 run #46811738869 on parent SHA `55942bf43be7ea0fe1396fb1ffe9ea3766480a9a` was IN_PROGRESS at last poll; this new production header change should trigger a new exact-source target build. No physical-router L4 claim.
+- Resulting commit: THIS COMMIT.
+
+---
+
 ## 2026-12-02 UTC — Restore fail-closed MTD dump and writing-status helpers
 
 - Parent main SHA: 7a147265531dd5ae1eb0e44f8a3b714e0547afd7.
