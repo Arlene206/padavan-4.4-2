@@ -515,9 +515,19 @@ for index, position in enumerate(firewall_sites):
 
 # All ordinary PPP recovery failures must use the wrapper that takes the
 # physical WAN interface down if miniupnp/firewall restoration is incomplete.
-ppp_physical_setup_failure = body(start, "if (!i_pppoe && wanx_status != 0)")
-require("restore_wan_after_firewall_failure(unit, wan_ifname);" in ppp_physical_setup_failure,
-        "PPTP/L2TP physical setup failure must use fail-closed WAN recovery")
+ppp_physical_failure_marker = "if (modem_wan_start_ppp_physical_failure_is_fatal(i_pppoe, wanx_status))"
+ppp_physical_failure_positions = [
+    match.start() for match in re.finditer(re.escape(ppp_physical_failure_marker), start)
+]
+require(len(ppp_physical_failure_positions) == 2,
+        "USB RAS and ordinary PPP must share the tested physical-underlay failure policy")
+for position in ppp_physical_failure_positions:
+    ppp_physical_setup_failure = body(start[position:], ppp_physical_failure_marker)
+    require("restore_wan_after_firewall_failure(unit, wan_ifname);" in ppp_physical_setup_failure,
+            "PPTP/L2TP physical setup failure must use fail-closed WAN recovery")
+require("return !is_pppoe && wanx_status != 0;" in
+        (RC / "modem_wan_start_policy.h").read_text(),
+        "shared PPP underlay policy must preserve PPPoE best-effort semantics")
 require("restore_wan_after_ppp_start_failure(unit, wan_ifname);" not in start,
         "start_wan must not bypass physical-WAN force-down on failed recovery")
 
