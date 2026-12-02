@@ -529,6 +529,26 @@ modem_wan_unplug_notification_required(int identity_status, int is_modem)
 	return identity_status != 0 || is_modem != 0;
 }
 
+/*
+ * A deferred USB hotplug is retryable work. Do not silently consume it when
+ * the router/AP selector is unreadable; only a successfully read AP mode may
+ * suppress router-only modem auto-start.
+ */
+static inline int
+modem_wan_ap_mode_start_status(int ap_mode_status, int is_ap_mode,
+			       int *should_start)
+{
+	if (!should_start)
+		return EINVAL;
+	*should_start = 0;
+	if (ap_mode_status != 0)
+		return ap_mode_status > 0 ? ap_mode_status : EIO;
+	if (is_ap_mode != 0 && is_ap_mode != 1)
+		return EINVAL;
+	*should_start = (is_ap_mode == 0);
+	return 0;
+}
+
 /* Do not auto-select a modem unless the current WAN identity is known. */
 
 /* Use exact device identity when known; unknown metadata keeps legacy fail-closed behavior. */

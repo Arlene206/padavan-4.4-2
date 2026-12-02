@@ -987,6 +987,21 @@ modem_start = compact(body(SERVICES_USB_SOURCE, "try_start_usb_modem_to_wan(void
 assert "return try_wan_reconnect(1, 0);" in modem_start
 assert "return;" not in modem_start
 modem_start_tokens = "".join(modem_start.split())
+assert "ap_mode_status=get_ap_mode_status(&ap_mode)" in modem_start_tokens
+assert "modem_wan_ap_mode_start_status(ap_mode_status,ap_mode,&should_start)" in modem_start_tokens
+assert "if(ap_mode_status!=0)" in modem_start_tokens
+assert "returnap_mode_status;" in modem_start_tokens
+assert "cannotdetermine router/APmode;preservingeventforretry" in modem_start_tokens
+assert "get_ap_mode()" not in modem_start_tokens
+assert (modem_start_tokens.index("ap_mode_status=get_ap_mode_status(&ap_mode)") <
+        modem_start_tokens.index("modem_wan_ap_mode_start_status(") <
+        modem_start_tokens.index("if(ap_mode_status!=0)") <
+        modem_start_tokens.index("returnap_mode_status;") <
+        modem_start_tokens.index("if(!should_start)"))
+assert "test_modem_ap_mode_read_failure_preserves_hotplug_retry" in WAN_TEST
+assert "test_modem_ap_mode_read_failure_preserves_hotplug_retry();" in WAN_TEST
+assert "modem_wan_ap_mode_start_status" in POLICY_SOURCE
+
 assert "modem_config_status=get_modem_wan_start_config_status(&modem_prio,&modem_devnum)" in modem_start_tokens
 assert "if(modem_config_status!=0)" in modem_start_tokens
 assert "returnmodem_config_status;" in modem_start_tokens

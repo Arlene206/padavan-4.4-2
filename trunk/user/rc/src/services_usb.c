@@ -878,10 +878,28 @@ try_start_usb_modem_to_wan(void)
 {
 	int modem_prio, modem_devnum, has_link;
 	int modem_config_status, modem_identity_status, link_status, wisp_status;
+	int ap_mode, ap_mode_status, should_start;
 	int is_modem_wan = 0;
 	const char *wisp_ifname = NULL;
 
-	if (get_ap_mode())
+	/*
+	 * An unreadable router/AP selector is not proof that this is an AP.
+	 * Propagate the error so PID 1 keeps the USB hotplug event queued and can
+	 * retry once NVRAM becomes readable; legacy get_ap_mode() would silently
+	 * classify the unknown state as AP and drop this WAN-start opportunity.
+	 */
+	ap_mode = 1;
+	ap_mode_status = get_ap_mode_status(&ap_mode);
+	ap_mode_status = modem_wan_ap_mode_start_status(
+		ap_mode_status, ap_mode, &should_start);
+	if (ap_mode_status != 0) {
+		errno = ap_mode_status;
+		logmessage("USB hotplug",
+			   "cannot determine router/AP mode; preserving event for retry (status=%d)",
+			   ap_mode_status);
+		return ap_mode_status;
+	}
+	if (!should_start)
 		return 0;
 
 	/* Read priority and modem readiness as one checked configuration snapshot. */

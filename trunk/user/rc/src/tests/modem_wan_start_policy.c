@@ -1092,6 +1092,32 @@ test_modem_auto_start_requires_known_non_modem_identity(void)
 	assert(!modem_wan_auto_start_allowed(ENOSPC, 1));
 }
 
+static void
+test_modem_ap_mode_read_failure_preserves_hotplug_retry(void)
+{
+	int should_start = 1;
+
+	assert(modem_wan_ap_mode_start_status(0, 0, &should_start) == 0);
+	assert(should_start == 1);
+
+	should_start = 1;
+	assert(modem_wan_ap_mode_start_status(0, 1, &should_start) == 0);
+	assert(should_start == 0);
+
+	should_start = 1;
+	assert(modem_wan_ap_mode_start_status(EACCES, 0, &should_start) == EACCES);
+	assert(should_start == 0);
+
+	should_start = 1;
+	assert(modem_wan_ap_mode_start_status(-1, 0, &should_start) == EIO);
+	assert(should_start == 0);
+
+	should_start = 1;
+	assert(modem_wan_ap_mode_start_status(0, 2, &should_start) == EINVAL);
+	assert(should_start == 0);
+	assert(modem_wan_ap_mode_start_status(0, 0, NULL) == EINVAL);
+}
+
 
 static void
 test_modem_restart_requires_known_identity(void)
@@ -1164,6 +1190,7 @@ main(void)
 	test_unplug_notification_is_conservative_on_unknown_identity();
 	test_unplug_notification_prefers_exact_device_identity();
 	test_modem_auto_start_requires_known_non_modem_identity();
+	test_modem_ap_mode_read_failure_preserves_hotplug_retry();
 	test_modem_restart_requires_known_identity();
 	test_modem_hotplug_retry_mask_preserves_failed_and_coalesced_events();
 	test_modem_unplug_rule_read_fails_closed();
