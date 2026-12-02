@@ -1,3 +1,16 @@
+## 2026-12-02 — Preserve USB modem config-read errors across WAN selection and reconnect
+
+- `select_usb_modem_to_wan()` used `get_modem_devnum()`, whose legacy zero sentinel collapses a failed checked NVRAM snapshot into “no modem”; this could proceed to clear selected WAN ownership. It now calls `get_modem_wan_start_config_status()` directly and aborts without mutating selection on failure.
+- The automatic `di_lost_action == 3` reconnect path had the same lossy sentinel and could report success without queueing reconnect. It now propagates the checked configuration error so `detect_internet` can retry the one-shot action.
+- The USB modem identity workflow now asserts both production call sites use the status-bearing snapshot and reject the legacy wrapper. Commit: `6fd1e0aea828cc7e36f8d7384d0e656fa480ac65`. Exact-head Actions were not returned at checkpoint; no local firmware build or hardware test is claimed.
+
+## 2026-12-02 — Repair detect-link LED notification regression assertion
+
+- The exact `6c1748e` detect-link workflow failure was caused by checking for the bare-call substring inside a valid returned expression. Replaced the overbroad assertion with a check for the actual bare statement while retaining the assertion that the callback returns the notification status.
+- Commit: `3b3a06b6510f2d62b04ce8b8ca72047947a86662`. Exact-SHA Actions were not returned at checkpoint; this is a CI-checker fix, not a production-code change.
+
+---
+
 ## 2026-12-02 — Report detached PID 1 boot-script exec failures
 
 - `init_router()` used `system("script &")` for the optional persistent user startup script and packaged `autostart.sh`; the returned status belongs to the intermediary shell and cannot report a failed target `exec`.
