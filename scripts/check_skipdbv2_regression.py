@@ -523,6 +523,8 @@ checks = {
         '#include "UDBRecordsInternal.h"',
         "int UDBRecords_firstEmptyRecordPosAtKnownPosition_(UDBRecords *self, PID_TYPE pos)",
         "UDBRecord_headerAtBoundary_(self->file, pos, &header)",
+        "UDBRecord_headerAtBoundary_(self->file, pos, &candidate_header)",
+        "candidate_header.tag != RECORD_TAG_EMPTY",
         "return UDBRecords_firstEmptyRecordPosAtKnownPosition_(self, pos);",
         "static int UDBRecords_isValidEmptyPosition_(PID_TYPE pos, size_t file_size)",
         "UDBRecords_isValidEmptyPosition_(pos, file_size)",
@@ -773,6 +775,9 @@ checks = {
         "Compaction may only overwrite a real free extent with enough capacity.",
     ],
     "trunk/user/skipdbv2/skipdbv2/tests/udb_record_storage.c": [
+        "test_first_empty_pointer_rejects_payload_header",
+        "UDB free-list getter trusted a payload-interior header",
+        "rejecting a forged free-list pointer changed the row payload",
         "UDBRecord_saveWithDatum_(record, input)",
         "UDBRecords_firstEmptyRecordPos(db->records)",
         "UDBRecords_firstEmptyRecordPos_(db->records, 0)",

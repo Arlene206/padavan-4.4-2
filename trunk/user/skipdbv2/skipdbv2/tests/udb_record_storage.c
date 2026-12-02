@@ -208,6 +208,109 @@ done:
     return passed;
 }
 
+static int test_first_empty_pointer_rejects_payload_header(void)
+{
+    UDB *db = UDB_new();
+    unsigned char payload[sizeof(UDBRecordHeader) + 8];
+    UDBRecordHeader embedded_header;
+    Datum input = {sizeof(payload), payload};
+    Datum restored;
+    UDBRecord *record;
+    PID_TYPE pid, fake_pos = 0, saved_empty_pos = 0;
+    long saved_file_pos = 0, saved_max_pos = 0;
+    FILE *data_file = NULL;
+    char path[128];
+    int path_len, metadata_corrupted = 0, passed = 0;
+
+    if (NULL == db)
+        return 0;
+    memset(payload, 0x5a, sizeof(payload));
+    memset(&embedded_header, 0, sizeof(embedded_header));
+    embedded_header.tag = RECORD_TAG_EMPTY;
+    embedded_header.pid = 77;
+    embedded_header.size = 0;
+    memcpy(payload + 1, &embedded_header, sizeof(embedded_header));
+
+    path_len = snprintf(path, sizeof(path), "udb_first_empty_payload_header_%ld",
+        (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path))
+        goto done;
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    UDB_beginTransaction(db);
+    pid = UDB_put_(db, input);
+    if (!UDB_isOpen(db) || pid == 0)
+        goto done;
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    record = UDBRecords_firstRecord(db->records);
+    if (NULL == record || UDBRecord_pid(record) != pid)
+        goto done;
+    fake_pos = UDBRecord_pos(record) + sizeof(UDBRecordHeader) + 1;
+
+    data_file = db->records->file->file;
+    saved_file_pos = db->records->file->pos;
+    saved_max_pos = db->records->file->maxPos;
+    if (fflush(data_file) != 0 ||
+        fseek(data_file, 0, SEEK_SET) != 0 ||
+        fread(&saved_empty_pos, sizeof(saved_empty_pos), 1, data_file) != 1 ||
+        fseek(data_file, 0, SEEK_SET) != 0 ||
+        fwrite(&fake_pos, sizeof(fake_pos), 1, data_file) != 1 ||
+        fflush(data_file) != 0) {
+        clearerr(data_file);
+        goto done;
+    }
+    metadata_corrupted = 1;
+    clearerr(data_file);
+    if (fseek(data_file, saved_file_pos, SEEK_SET) != 0)
+        goto restore;
+    db->records->file->pos = saved_file_pos;
+    db->records->file->maxPos = saved_max_pos;
+
+    if (UDBRecords_firstEmptyRecordPos(db->records) != 0 ||
+        UDBRecords_firstEmptyRecord(db->records) != NULL ||
+        !UDB_isOpen(db)) {
+        fprintf(stderr, "UDB free-list getter trusted a payload-interior header\n");
+        goto restore;
+    }
+
+    restored = UDB_at_(db, pid);
+    if (!UDB_isOpen(db) || restored.data == NULL ||
+        restored.size != sizeof(payload) ||
+        memcmp(restored.data, payload, sizeof(payload)) != 0) {
+        fprintf(stderr, "rejecting a forged free-list pointer changed the row payload\n");
+        goto restore;
+    }
+    passed = 1;
+
+restore:
+    if (metadata_corrupted && data_file != NULL) {
+        if (fflush(data_file) != 0 ||
+            fseek(data_file, 0, SEEK_SET) != 0 ||
+            fwrite(&saved_empty_pos, sizeof(saved_empty_pos), 1, data_file) != 1 ||
+            fflush(data_file) != 0) {
+            clearerr(data_file);
+            passed = 0;
+        } else {
+            clearerr(data_file);
+            (void)fseek(data_file, saved_file_pos, SEEK_SET);
+            db->records->file->pos = saved_file_pos;
+            db->records->file->maxPos = saved_max_pos;
+        }
+    }
+
+done:
+    UDB_delete(db);
+    UDB_free(db);
+    return passed;
+}
+
 int main(void)
 {
     UDB *db = NULL;
@@ -233,6 +336,11 @@ int main(void)
 
     if (!test_remove_rejects_header_shaped_payload()) {
         fprintf(stderr, "payload-header removal boundary regression failed\n");
+        return EXIT_FAILURE;
+    }
+
+    if (!test_first_empty_pointer_rejects_payload_header()) {
+        fprintf(stderr, "payload-header free-list pointer regression failed\n");
         return EXIT_FAILURE;
     }
 

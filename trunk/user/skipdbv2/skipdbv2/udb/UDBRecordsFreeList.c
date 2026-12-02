@@ -68,8 +68,18 @@ PID_TYPE UDBRecords_firstEmptyRecordPos(UDBRecords *self)
 		self->firstEmptyPos = 0;
 		return 0;
 	}
-	if (pos != 0 && !UDBRecords_isValidEmptyPosition_(pos, file_size))
-		pos = 0;
+	if (pos != 0) {
+		UDBRecordHeader candidate_header;
+
+		/*
+		 * The offset-zero value is only a hint. Verify that it names a real
+		 * empty extent in the physical chain; payload bytes may mimic headers.
+		 */
+		if (!UDBRecords_isValidEmptyPosition_(pos, file_size) ||
+			!UDBRecord_headerAtBoundary_(self->file, pos, &candidate_header) ||
+			candidate_header.tag != RECORD_TAG_EMPTY)
+			pos = 0;
+	}
 
 	self->firstEmptyPos = pos;
 	/* A metadata query must not disturb a caller's physical record cursor. */
