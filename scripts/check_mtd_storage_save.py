@@ -179,8 +179,9 @@ for token in (
 ):
     assert token in mtd_write_all_test, "MTD buffer-write test misses " + token
 
-unlock_start = mtd_writer.index("static int\\nmtd_unlock_ioctl(")
-unlock_end = mtd_writer.index("\\nstruct mtd_erase_context", unlock_start)
+unlock_body_start = mtd_writer.index("mtd_unlock_ioctl(int fd, void *lock_info)")
+unlock_start = mtd_writer.rfind("static int", 0, unlock_body_start)
+unlock_end = mtd_writer.index("struct mtd_erase_context", unlock_body_start)
 unlock_writer = mtd_writer[unlock_start:unlock_end]
 pre_erase_start = mtd_writer.index("while (erase[i] != NULL)")
 pre_erase_end = mtd_writer.index("switch (cmd)", pre_erase_start)
