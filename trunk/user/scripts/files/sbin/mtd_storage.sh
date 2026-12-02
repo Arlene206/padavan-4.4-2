@@ -473,6 +473,15 @@ func_load()
 		logger -t "Storage load" "Unable to extract storage archive from MTD partition: $mtd_part_dev"
 		return 1
 	fi
+	# MTD boot snapshots and HTTP restore archives share the same required
+	# startup entry point. Reject missing or symlinked scripts before publish.
+	if [ -L "$load_storage/start_script.sh" ] || [ ! -f "$load_storage/start_script.sh" ]; then
+		result=1
+		rm -rf "$load_storage"
+		rm -f "$tmp"
+		logger -t "Storage load" "Invalid start_script.sh in MTD storage archive"
+		return 1
+	fi
 	if ! chmod 755 "$load_storage"; then
 		result=1
 		rm -rf "$load_storage"

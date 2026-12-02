@@ -41,6 +41,10 @@ load = load_match.group(1)
 assert "local load_max_blocks=16384" in load
 assert 'ulimit -f "$load_max_blocks"' in load
 assert load.count("func_mtd_partition_is_erased") == 2
+assert '[ -L "$load_storage/start_script.sh" ] || [ ! -f "$load_storage/start_script.sh" ];' in load
+assert "Invalid start_script.sh in MTD storage archive" in load
+assert "MTD archive without start_script.sh unexpectedly loaded" in load_test
+assert "MTD archive with symlinked start_script.sh unexpectedly loaded" in load_test
 assert 'cmp -s "$mtd_part_dev" "$erased_tmp"' in source
 assert 'bs="$mtd_part_size" count=1' in source
 assert "BZCAT_OVERSIZE=1" in load_test

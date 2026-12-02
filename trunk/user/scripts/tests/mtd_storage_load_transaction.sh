@@ -24,8 +24,10 @@ printf '%s\n' 'previous-checkpoint' > "$sandbox/private/storage_md5"
 dd if=/dev/zero bs=65536 count=1 2>/dev/null | tr '\000' '\377' > "$sandbox/mtdblock100"
 printf '%s\n' 'new configuration' > "$sandbox/archive/config.conf"
 printf '%s\n' 'second entry' > "$sandbox/archive/secondary.conf"
+printf '%s\n' '#!/bin/sh' > "$sandbox/archive/start_script.sh"
+chmod 755 "$sandbox/archive/start_script.sh"
 real_tar=$(command -v tar)
-"$real_tar" -cf "$sandbox/full.tar" -C "$sandbox/archive" config.conf secondary.conf
+"$real_tar" -cf "$sandbox/full.tar" -C "$sandbox/archive" config.conf secondary.conf start_script.sh
 sed \
   -e "s|^dir_storage=.*|dir_storage=\"$sandbox/etc/storage\"|" \
   -e "s|^slk=.*|slk=\"$sandbox/private/.storage_locked\"|" \
@@ -201,6 +203,23 @@ export TAR_FAIL=0 MV_FAIL_AT=2
 if run_load; then echo "injected storage publish failure unexpectedly succeeded" >&2; exit 1; fi
 assert_old_storage
 
+# A valid tar that omits the mandatory startup script must not replace storage.
+mkdir -p "$sandbox/missing-start"
+printf '%s\n' 'new=must-not-publish-without-start-script' > "$sandbox/missing-start/config.conf"
+"$real_tar" -cf "$sandbox/missing-start.tar" -C "$sandbox/missing-start" .
+export BZCAT_FIXTURE="$sandbox/missing-start.tar"
+if run_load; then echo "MTD archive without start_script.sh unexpectedly loaded" >&2; exit 1; fi
+assert_old_storage
+
+# A symlink to an existing executable is not a regular startup script.
+mkdir -p "$sandbox/symlink-start"
+ln -s /bin/sh "$sandbox/symlink-start/start_script.sh"
+"$real_tar" -cf "$sandbox/symlink-start.tar" -C "$sandbox/symlink-start" .
+export BZCAT_FIXTURE="$sandbox/symlink-start.tar"
+if run_load; then echo "MTD archive with symlinked start_script.sh unexpectedly loaded" >&2; exit 1; fi
+assert_old_storage
+
+export BZCAT_FIXTURE="$sandbox/full.tar"
 export MV_FAIL_AT=0
 : > "$MV_COUNT_FILE"
 if ! run_load; then echo "valid storage load unexpectedly failed" >&2; exit 1; fi
