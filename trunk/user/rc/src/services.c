@@ -41,6 +41,10 @@
 #include "infosvr_lifecycle_lock.h"
 #include "networkmap_lifecycle_lock.h"
 
+#if defined(APP_SHADOWSOCKS)
+#include "detached_exec_start.h"
+#endif
+
 static int optional_daemon_start_status(const char *service_name, const char *process_name);
 static int service_enabled_mode_status(const char *service_name, const char *nvram_key, int *enabled);
 static int stop_httpd_locked(void);
@@ -1714,19 +1718,32 @@ int restart_ss_tunnel(void)
 	return start_ss_tunnel_with_mode(ss_tunnel_mode);
 }
 
-int update_chnroute(void){
-	return eval("/bin/sh","-c","/usr/bin/update_chnroute.sh force &");
+int update_chnroute(void)
+{
+	char *argv[] = { "/usr/bin/update_chnroute.sh", "force", NULL };
+
+	return rc_detached_exec_start(argv, NULL);
 }
 
-int update_gfwlist(void){
-	return eval("/bin/sh","-c","/usr/bin/update_gfwlist.sh force &");
-}
-int update_dlink(void){
-	return eval("/bin/sh","-c","/usr/bin/update_dlink.sh start &");
+int update_gfwlist(void)
+{
+	char *argv[] = { "/usr/bin/update_gfwlist.sh", "force", NULL };
+
+	return rc_detached_exec_start(argv, NULL);
 }
 
-int reset_dlink(void){
-	return eval("/bin/sh","-c","/usr/bin/update_dlink.sh reset &");
+int update_dlink(void)
+{
+	char *argv[] = { "/usr/bin/update_dlink.sh", "start", NULL };
+
+	return rc_detached_exec_start(argv, NULL);
+}
+
+int reset_dlink(void)
+{
+	char *argv[] = { "/usr/bin/update_dlink.sh", "reset", NULL };
+
+	return rc_detached_exec_start(argv, NULL);
 }
 #endif
 
