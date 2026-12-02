@@ -248,7 +248,7 @@ redsocks_config_paths_validate()
 
 func_start(){
 MODE=true
-local redsocks_config_tmp_dir="" redsocks_config_tmp="" redsocks_config_status
+local redsocks_config_tmp_dir="" redsocks_config_tmp="" redsocks_config_status redsocks_save_status
 	if [ ! -f "$REDSOCKS_CONF" ] && [ -z "$ARG2" ] && [ -z "$ARG3" ]; then
 		logger -t "$BINARY_NAME" "CONFIG FILE NOT FOUND"
 		return 0
@@ -378,8 +378,21 @@ EOF
 			logger -t "$BINARY_NAME" "Redsocks config staging directory cleanup failed"
 			return 1
 		fi
-		func_save
-		logger -t "$BINARY_NAME" "CONFIG FILE SAVED."
+		if func_save; then
+			logger -t "$BINARY_NAME" "CONFIG FILE SAVED."
+		else
+			redsocks_save_status=$?
+			if redsocks_config_paths_validate &&
+			   [ -f "$REDSOCKS_CONF" ] && [ ! -L "$REDSOCKS_CONF" ]; then
+				if ! rm -f "$REDSOCKS_CONF"; then
+					logger -t "$BINARY_NAME" "cannot remove unpersisted generated config"
+				fi
+			else
+				logger -t "$BINARY_NAME" "config path changed after persistence failure; preserving current path"
+			fi
+			logger -t "$BINARY_NAME" "CONFIG FILE SAVE FAILED (status=$redsocks_save_status)"
+			return "$redsocks_save_status"
+		fi
 		redsocks_start_and_verify || return $?
 	else
 		redsocks_start_and_verify || return $?

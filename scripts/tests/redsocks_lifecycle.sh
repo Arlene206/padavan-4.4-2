@@ -9,10 +9,11 @@ TEST_SIGNALS="$TEST_TMP/signals"
 TEST_SLEEP_LOG="$TEST_TMP/sleep.log"
 TEST_START_LOG="$TEST_TMP/start.log"
 TEST_LOG="$TEST_TMP/launcher.log"
+TEST_SAVE_LOG="$TEST_TMP/save.log"
 TEST_PROC_ROOT="$TEST_TMP/proc"
 RED_SOCKS_PROC_ROOT="$TEST_PROC_ROOT"
 mkdir -p "$TEST_PROC_ROOT"
-export TEST_STATE TEST_SIGNALS TEST_SLEEP_LOG TEST_START_LOG TEST_LOG TEST_PROC_ROOT RED_SOCKS_PROC_ROOT
+export TEST_STATE TEST_SIGNALS TEST_SLEEP_LOG TEST_START_LOG TEST_LOG TEST_SAVE_LOG TEST_PROC_ROOT RED_SOCKS_PROC_ROOT
 
 BINARY_NAME=redsocks
 REDSOCKS_DIR="$TEST_TMP"
@@ -125,7 +126,10 @@ func_redsocks() {
   esac
   return 0
 }
-func_save() { :; }
+func_save() {
+  printf 'save\n' >> "$TEST_SAVE_LOG"
+  return "${TEST_SAVE_STATUS:-0}"
+}
 
 fail() { echo "Redsocks lifecycle regression: FAIL: $*" >&2; exit 1; }
 reset() {
@@ -134,6 +138,8 @@ reset() {
   : > "$TEST_SLEEP_LOG"
   : > "$TEST_START_LOG"
   : > "$TEST_LOG"
+  : > "$TEST_SAVE_LOG"
+  TEST_SAVE_STATUS=0
   unset TEST_SLEEP_FAIL TEST_TERM_MODE TEST_KILL_MODE TEST_EXE_MODE TEST_REPLACE_AFTER_SLEEP
   TEST_LAUNCH_STATUS=0
   TEST_LAUNCH_STATE=running
@@ -310,6 +316,23 @@ func_start || fail "generated-config detached startup failed"
 [[ "$(cat "$TEST_STATE")" == running ]] || fail "generated-config launch skipped readiness"
 grep -Fqx 'ip = 192.0.2.10;' "$REDSOCKS_CONF" || fail "validated endpoint address was not emitted"
 grep -Fqx 'port = 1080;' "$REDSOCKS_CONF" || fail "leading-zero port was not normalized"
+[[ "$(cat "$TEST_SAVE_LOG")" == save ]] || fail "generated config did not invoke persistent storage save"
+
+# Failed flash persistence must preserve the error and roll back the newly
+# published config, so a later start cannot mistake it for saved state.
+reset absent
+rm -f "$REDSOCKS_CONF"
+ARG2=192.0.2.10
+ARG3=1080
+TEST_SAVE_STATUS=29
+if func_start; then fail "generated config ignored persistent storage save failure"; else save_result=$?; fi
+[[ "$save_result" == 29 ]] || fail "persistence failure status was changed to $save_result"
+[[ "$(cat "$TEST_SAVE_LOG")" == save ]] || fail "persistence failure did not invoke the save helper"
+[[ ! -e "$REDSOCKS_CONF" && ! -L "$REDSOCKS_CONF" ]] || fail "unpersisted generated config was retained after save failure"
+[[ ! -s "$TEST_START_LOG" ]] || fail "Redsocks launched after persistence failed"
+if grep -F "CONFIG FILE SAVED." "$TEST_LOG" >/dev/null; then fail "failed persistence was logged as saved"; fi
+grep -F "CONFIG FILE SAVE FAILED (status=29)" "$TEST_LOG" >/dev/null || fail "persistence failure was not logged"
+echo "Redsocks generated config persistence failures abort and roll back publication: PASS"
 # Symlinked config directories and config files must be rejected before a
 # currently running process is stopped or a privileged write follows the link.
 REAL_CONFIG_DIR="$TEST_TMP/redsocks-real"

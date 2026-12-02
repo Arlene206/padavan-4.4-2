@@ -79,6 +79,13 @@ require('redsocks_process_state' in start and
         "start must refuse duplicate launch when existing daemon stop fails")
 require('func_stop && func_start' in source,
         "restart must gate replacement start on successful stop")
+require('func_save' in start and
+        'if func_save; then' in start and
+        'redsocks_save_status=$?' in start and
+        'return "$redsocks_save_status"' in start and
+        start.index('if func_save; then') < start.index('CONFIG FILE SAVED.') <
+        start.index('redsocks_start_and_verify'),
+        "generated config must propagate persistent-storage save failures and abort before daemon launch")
 port_normalize = body("redsocks_port_normalize()")
 require('[[ "$port" =~ ^[0-9]{1,5}$ ]]' in port_normalize and
         'numeric=$((10#$port))' in port_normalize and
