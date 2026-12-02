@@ -51,6 +51,7 @@
 #include "mtd_erase_blocks.h"
 #include "mtd_rollover_policy.h"
 #include "mtd_write_all.h"
+#include "mtd_unlock_policy.h"
 
 //#include <libubox/md5.h>
 
@@ -277,19 +278,33 @@ static int mtd_check(const char *mtd)
 }
 
 static int
+mtd_unlock_ioctl(int fd, void *lock_info)
+{
+	return ioctl(fd, MEMUNLOCK, lock_info);
+}
+
+static int
 mtd_unlock(const char *mtd)
 {
 	struct erase_info_user mtdLockInfo;
 	char *next = NULL;
 	char *str = NULL;
 	int fd;
+	int status = 0;
+	int saved_errno = 0;
 
 	if (strchr(mtd, ':')) {
 		str = strdup(mtd);
+		if (!str) {
+			errno = ENOMEM;
+			return -1;
+		}
 		mtd = str;
 	}
 
 	do {
+		int unlock_errno;
+
 		next = strchr(mtd, ':');
 		if (next) {
 			*next = 0;
@@ -297,7 +312,7 @@ mtd_unlock(const char *mtd)
 		}
 
 		fd = mtd_check_open(mtd);
-		if(fd < 0) {
+		if (fd < 0) {
 			fprintf(stderr, "Could not open mtd device: %s\n", mtd);
 			exit(1);
 		}
@@ -307,15 +322,23 @@ mtd_unlock(const char *mtd)
 
 		mtdLockInfo.start = 0;
 		mtdLockInfo.length = mtdsize;
-		ioctl(fd, MEMUNLOCK, &mtdLockInfo);
-		close(fd);
+		if (mtd_unlock_and_close(mtd_unlock_ioctl, close, fd,
+					 &mtdLockInfo) < 0) {
+			unlock_errno = errno ? errno : EIO;
+			fprintf(stderr, "Failed to unlock MTD device %s: %s\n",
+				mtd, strerror(unlock_errno));
+			if (status == 0)
+				saved_errno = unlock_errno;
+			status = -1;
+		}
 		mtd = next;
 	} while (next);
 
 	if (str)
 		free(str);
-
-	return 0;
+	if (status < 0)
+		errno = saved_errno;
+	return status;
 }
 
 struct mtd_erase_context {
@@ -895,7 +918,8 @@ int main (int argc, char **argv)
 	i = 0;
 	unlocked = 0;
 	while (erase[i] != NULL) {
-		mtd_unlock(erase[i]);
+		if (mtd_unlock(erase[i]) < 0 && cmd == CMD_UNLOCK)
+			command_status = 1;
 		if (mtd_erase(erase[i]) < 0)
 			command_status = 1;
 		if (strcmp(erase[i], device) == 0)
@@ -908,8 +932,8 @@ int main (int argc, char **argv)
 
 	switch (cmd) {
 		case CMD_UNLOCK:
-			if (!unlocked)
-				mtd_unlock(device);
+			if (!unlocked && mtd_unlock(device) < 0)
+				command_status = 1;
 			break;
 		case CMD_VERIFY:
 		//	mtd_verify(device, imagefile);

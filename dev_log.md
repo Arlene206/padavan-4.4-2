@@ -1,3 +1,16 @@
+## 2026-12-02 UTC — Propagate explicit MTD unlock failures
+
+- Parent: 9393fb0d72d4647ffc5e6d806256b93b3114b07c.
+- Root cause: mtd_unlock() ignored ioctl(fd, MEMUNLOCK, ...) and close(fd), then returned 0. The explicit CMD_UNLOCK caller also discarded its result, reporting success after a failed unlock.
+- Added a GNU89 policy helper that requires MEMUNLOCK and close to succeed, always attempts close even after ioctl failure, and preserves the first errno. mtd_unlock() now aggregates failures over colon-separated devices, handles strdup allocation failure, and emits per-device diagnostics.
+- Only explicit CMD_UNLOCK promotes unlock failure to process failure. Automatic pre-erase/pre-write unlock remains best effort because later erase/write operations have independent checked statuses.
+- Host fault injection covers success, ENOTTY with close still required, EBADF close failure, dual errors preserving ioctl errno, and invalid callback. Local cc -std=gnu89 -Wall -Wextra -Werror passed: MTD unlock failure propagation regression: PASS.
+- MTD workflow and XY-C1 path detector include the policy header/test. Exact-SHA MTD/XY-C1 Actions pending after this commit.
+- Prior MTD checkpoints: 9cf72a3 checks seek errors; 90b691c introduced erase-result propagation; 3717946 added rollover tail-write/close checks; 49049fa repaired checker source boundaries; f7855df fixed erase diagnostics; 9393fb0 checks exported buffer writes. MTD CI #46802902253 passed after checker repair and #46803243840 passed through buffer-write tests.
+- Next: audit mtd_write_jffs2() and CMD_JFFS2WRITE result propagation.
+
+---
+
 ## 2026-12-02 11:19:16 CST (UTC+8) — Propagate MTD image read failures to storage save status
 
 - Parent checkpoint: `eef8cc7d2c64c5f19bd82183272997e91ba5044a` (the preceding concurrent commit added shared fail-closed save-lock creation to restore/erase/reset).

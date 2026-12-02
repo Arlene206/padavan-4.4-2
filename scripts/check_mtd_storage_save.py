@@ -19,6 +19,8 @@ mtd_rollover_header = (ROOT / "trunk/user/mtd_write/src/mtd_rollover_policy.h").
 mtd_rollover_test = (ROOT / "trunk/user/mtd_write/tests/mtd_rollover_policy.c").read_text()
 mtd_write_all_header = (ROOT / "trunk/user/mtd_write/src/mtd_write_all.h").read_text()
 mtd_write_all_test = (ROOT / "trunk/user/mtd_write/tests/mtd_write_all.c").read_text()
+mtd_unlock_header = (ROOT / "trunk/user/mtd_write/src/mtd_unlock_policy.h").read_text()
+mtd_unlock_test = (ROOT / "trunk/user/mtd_write/tests/mtd_unlock_policy.c").read_text()
 
 match = re.search(r"(?ms)^func_save\(\)\n\{(.*?)^\}\s*$", source)
 if match is None:
@@ -177,4 +179,28 @@ for token in (
 ):
     assert token in mtd_write_all_test, "MTD buffer-write test misses " + token
 
-print("MTD storage save/backup and writer read/seek/erase/rollover/buffer failure contracts: PASS")
+unlock_start = mtd_writer.index("static int\\nmtd_unlock_ioctl(")
+unlock_end = mtd_writer.index("\\nstruct mtd_erase_context", unlock_start)
+unlock_writer = mtd_writer[unlock_start:unlock_end]
+pre_erase_start = mtd_writer.index("while (erase[i] != NULL)")
+pre_erase_end = mtd_writer.index("switch (cmd)", pre_erase_start)
+pre_erase = mtd_writer[pre_erase_start:pre_erase_end]
+command_unlock_start = mtd_writer.index("case CMD_UNLOCK:")
+command_unlock_end = mtd_writer.index("case CMD_VERIFY:", command_unlock_start)
+command_unlock = mtd_writer[command_unlock_start:command_unlock_end]
+assert '#include "mtd_unlock_policy.h"' in mtd_writer
+assert "mtd_unlock_and_close(mtd_unlock_ioctl, close, fd," in unlock_writer
+assert "ioctl(fd, MEMUNLOCK, lock_info)" in unlock_writer
+assert "if (!str)" in unlock_writer and "errno = ENOMEM;" in unlock_writer
+assert "if (status < 0)" in unlock_writer and "errno = saved_errno;" in unlock_writer
+assert "mtd_unlock(erase[i]) < 0 && cmd == CMD_UNLOCK" in pre_erase
+assert "mtd_unlock(device) < 0" in command_unlock and "command_status = 1;" in command_unlock
+assert "status = -1;" in mtd_unlock_header and "close_file(fd) < 0" in mtd_unlock_header
+for token in (
+    "ioctl_error=ENOTTY", "close_error=EBADF",
+    "primary MEMUNLOCK error", "successful unlock and close",
+    "MTD unlock failure propagation regression: PASS",
+):
+    assert token in mtd_unlock_test, "MTD unlock regression misses " + token
+
+print("MTD storage save/backup and writer read/seek/erase/rollover/buffer/unlock failure contracts: PASS")

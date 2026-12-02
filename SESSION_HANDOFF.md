@@ -2,30 +2,30 @@
 
 ## Current repository state
 
-- Main parent for this active slice: `eef8cc7d2c64c5f19bd82183272997e91ba5044a`. Fetch the live `main` ref before any later write; this commit rebases the writer-read fix onto that parent without replacing its changes.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only. Never update or merge it.
-- The latest parent also added `func_create_storage_save_lock()` in `mtd_storage.sh`, rejecting symlink and non-regular save-lock markers across restore, erase, reset and CLI reset; regressions cover dangling-marker targets. Do not redo that slice.
-- Existing MTD storage shell protections include bounded 8 MiB decompression, full-partition all-`0xff` comparison before clearing the post-erase save barrier, private staged extraction and a required regular non-symlink `start_script.sh`.
-- This slice closes a separate writer gap in `trunk/user/mtd_write/src/mtd.c`: non-retryable image-file read errors after a partial erase block previously fell through to `0xff` padding, could write the partial archive and return success. A shared reader policy distinguishes full block, clean EOF and hard I/O failure; the failed partial block is never padded/written. `CMD_WRITE` propagates failure to process exit status, suppresses reboot on failure and checks final MTD close.
-- `trunk/user/rc/src/rc.c::write_storage_to_mtd()` wraps `doSystem("/sbin/mtd_storage.sh %s", "save")`. Its callers cover firmware-update pre-flash persistence (failure aborts flashing), startup crontab persistence (failure is aggregated while crond activation continues) and gated shutdown persistence. `func_save()` only publishes the new hash after `mtd_write` succeeds.
-- PR #1 remains closed/unmerged; do not port it. CA trust-store bootstrap hardening and the OpenSSL 3 EVP_MAC HMAC helper are already present in evolved form on current `main`, with host tests/source contracts.
+- Live source parent at the start of this slice: 9393fb0d72d4647ffc5e6d806256b93b3114b07c; fetch live main before any subsequent write.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; read-only and must not be updated or merged.
+- MTD writer has separate fail-closed boundaries: hard image-read errors are not padded/written; absolute and relative seeks are checked; bad-block erase status is propagated; rollover tail writes and closes are checked; exported mtd_write_buffer handles short writes/errors. Existing MTD shell restore/save safeguards include bounded BZ2 decompression, full all-0xff erase verification, private staged extraction, regular non-symlink start script and fail-closed save-lock marker creation.
+- Active fix is explicit mtd unlock <partition>: prior mtd_unlock discarded MEMUNLOCK ioctl and close results, while CMD_UNLOCK always returned success. New policy checks both operations, always attempts close after ioctl error, preserves primary errno, aggregates failures for colon-separated devices, and only makes explicit CMD_UNLOCK fatal. Automatic unlock attempts before erase/write remain best-effort; erase/write have their own checked results.
+- rc.c::write_storage_to_mtd() wraps doSystem("/sbin/mtd_storage.sh %s", "save"). Firmware update checks save before flashing; startup crontab aggregates save failures while continuing crond activation; shutdown save is teardown-gated. Hash checkpoint is published only after successful mtd_write.
+- Old PR #1 is closed/unmerged; do not port it. Its CA trust-store bootstrap and OpenSSL 3 EVP_MAC HMAC changes already exist on main in evolved form.
 
-## Exact parent-SHA verification
+## Exact verification checkpoints
 
-- Parent `eef8cc7d2c64c5f19bd82183272997e91ba5044a`: MTD shell save/load/backup #46801256904 **PASS**; Process inventory #46801256887 **PASS**; USB storage hotplug #46801256857 **PASS**; GPIO #46801256943 **PASS**; HTTPD auth/security #46801256858 **PASS**.
-- Parent XY-C1 #46801256849 had completed all host checks and production-input detection; the actual XY-C1 build was **IN_PROGRESS** at this checkpoint, with TRX and artifact steps pending. Poll its final result separately; it is not a build of this writer-read commit.
-- Prior parent `32ee019`: USB storage hotplug #46800172355 PASS; XY-C1 #46800172199 succeeded only as host validation, with Build/TRX/artifact stages SKIPPED. No L3 claim from that run.
-- The isolated local GNU89 host regression passed for partial read + EIO (and no padding), immediate EIO, EINTR/EAGAIN retry plus short clean EOF, and empty EOF. Exact-head MTD/XY-C1 Actions for this commit still need verification. No local MIPS/uClibc build or physical-router L4 claim.
+- Parent 9393fb0d72d4647ffc5e6d806256b93b3114b07c: MTD workflow #46803243840 PASS (image-read, seek, erase, rollover, buffer-write tests + source checker); AI handoff #46803243864 PASS. XY-C1 #46803243952, Process, NVRAM and file-size guard were running/pending at last observation; poll before treating them as finished.
+- Parent 49049fa25ab884e07f5d216a50263abe255e1d0f: MTD workflow #46802902253 PASS, including source-checker repair after earlier checker selector failure.
+- Parent 3717946110f39c3c121dd66abecac34eb401eacd: initial MTD #46802797257 failed only in Python checker selector (ValueError due escaped newline); its compiled image-read, seek and erase tests passed before checker. Fixed by 49049fa.
+- Parent 9cf72a3432245a6505accd64b7fff64bca74d0be: MTD #46802348358 PASS. Parent b02aa519fd7f51ac25603e345920ed64651f66cc: MTD #46801731108 PASS.
+- Local GNU89 tests passed for image-read, seek, rollover, buffer-write and the new unlock helper. New exact-SHA MTD/XY-C1 checks must be inspected after commit. No MIPS/uClibc target build or physical-router L4 claim unless Build/TRX/artifact and hardware testing are completed.
 
 ## Next session first task
 
-- Continue auditing remaining `mtd_write()` I/O failure propagation: unchecked `lseek`, `MEMUNLOCK`/ioctl, MTD write/erase return values and multi-partition rollover. Start with one concrete false-success path, add fault-injection coverage and verify exact-SHA Actions. Do not repeat the completed storage-save caller chain, read-error fix or save-lock symlink audit.
-- If these writer paths are sound, continue the roadmap's P2 privileged storage/configuration writers.
+- Inspect mtd_write_jffs2() and CMD_JFFS2WRITE: determine whether the implementation can fail while CLI exits 0; add focused regression and propagate returned status if supported by implementation contract.
+- Then inspect target-specific post-write hooks (trx_fixup, mtd_fixtrx, mtd_fixseama, mtd_fixwrgg, mtd_resetbc) for actionable failure statuses without turning documented best-effort paths into hard failures.
 
 ## Cross-session execution mandate
 
-- Keep each source change to one logical slice and one atomic main commit. Build the complete Git tree first, create one commit, then update main once with a non-forced compare-and-swap against the exact expected SHA.
-- Before context exhaustion, finish the active safe slice, record its parent commit SHA, tests, exact-SHA Actions state and next first task in this handoff. Do not ask the user what to do next, and do not repeat completed audits.
+- One logical task per atomic complete Git tree/commit. Update main once with force:false and expected SHA; never force push. Re-fetch live ref before writes because concurrent commits have appeared repeatedly.
+- Continue independent work while Actions are pending; fix failures using exact logs. Before context exhaustion, finish the active safe slice and hand off exact SHAs, tests, CI status and next first task. Do not repeat completed audits.
 
 ## Closed slice — Require full-sync durability for UDB's two-file transaction marker
 
