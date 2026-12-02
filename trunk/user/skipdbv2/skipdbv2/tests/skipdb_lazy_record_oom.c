@@ -2,8 +2,8 @@
 
 #include <errno.h>
 #include <stdio.h>
-#include <string.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 
 static int fail_next_cursor_allocation;
@@ -75,7 +75,7 @@ int main(void)
         !SkipDB_at_put_(db, Datum_FromCString_("apple"),
             Datum_FromCString_("second")) ||
         !SkipDB_isOpen(db)) {
-        fprintf(stderr, "could not create lazy-record fixture\\n");
+        fprintf(stderr, "could not create lazy-record fixture\n");
         goto done;
     }
     SkipDB_commitTransaction(db);

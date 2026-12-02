@@ -18,7 +18,9 @@ assert "fail_next_cursor_allocation" in oom_test_source
 assert "size == sizeof(SkipDBCursor)" in oom_test_source
 assert "SkipDB_list_next(db, Datum_FromCString_(\"a\"), cursor)" in oom_test_source
 assert "next-record allocation failure did not preserve ENOMEM" in oom_test_source
-assert "if (SkipDB_isOpen(db))" in oom_test_source
+assert "first/next record allocation failures close the database" in oom_test_source
+assert "record_key_is(record, \"alpha\")" in oom_test_source
+assert "SkipDB_isOpen(db)" in oom_test_source
 
 record_alloc_start = search_source.index("record = SkipDBRecord_newWithDB_(self);")
 record_alloc_end = search_source.index("BStream_setData_length_(self->stream", record_alloc_start)
