@@ -741,6 +741,13 @@ static int test_first_empty_pointer_rejects_payload_header(void)
         goto restore;
     }
 
+    db->records->firstEmptyPos = fake_pos;
+    if (UDB_compactStep(db) != 0 ||
+        db->records->firstEmptyPos != 0 || !UDB_isOpen(db)) {
+        fprintf(stderr, "UDB compaction trusted a payload-interior first-empty cache\\n");
+        goto restore;
+    }
+
     restored = UDB_at_(db, pid);
     if (!UDB_isOpen(db) || restored.data == NULL ||
         restored.size != sizeof(payload) ||

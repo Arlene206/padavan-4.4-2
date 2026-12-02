@@ -1,3 +1,11 @@
+## 2026-12-02 — Exercise compaction against a forged public free-list cache
+
+- Extended the in-memory cache regression to call `UDB_compactStep()` with a forged payload-interior EMPTY-header offset. The call must return zero work, clear the invalid cache, keep the database open, and preserve live data.
+- Parent `6196f336` passed SkipDBv2 source checks, full build and CTest 59/59; this extension requires a new exact-head run.
+- L3/L4 are not claimed.
+
+---
+
 ## 2026-12-02 — Correct free-list cache checker syntax
 
 - The first exact SkipDBv2 run for the in-memory free-list cache slice stopped at Python parsing: a missing closing quote in a source-map string caused an unterminated string literal at line 695. No configure/build/CTest steps ran.

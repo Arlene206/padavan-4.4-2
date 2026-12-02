@@ -1,3 +1,14 @@
+## 2026-12-02 — Exercise compaction against a forged in-memory free-list cache
+
+- Parent main SHA: `6196f3365af0b73952fbcfe8c06574e961bfe111`; free-list cache implementation `f32f4f4f9f55995b9c449a9ca61f520d422a597f`, checker syntax repair `b19605d1ff69f93735d5e346448b23009c6d15bc`, and checker count adjustment `6196f3365af0b73952fbcfe8c06574e961bfe111`.
+- Exact SkipDBv2 #46828997972 on `f32f4f4` initially stopped at a Python syntax error (missing quote at line 695). Exact #46829252893 on `b19605d` then stopped at a semantic checker count: the new preflight added one call to the centralized stream-readiness helper. The subsequent checker-only adjustment expected the fourth occurrence.
+- Exact SkipDBv2 #46829646909 on `6196f33` now PASS: source checker, configure, full build, and CTest 59/59. This validates the cache fix and direct forged-cache regression.
+- Extended the regression once more to forge `firstEmptyPos` and invoke public `UDB_compactStep()`; this verifies the compaction preflight cannot consume a header-shaped payload offset. Expected outcome is zero compaction steps, cache cleared, DB still open and payload intact.
+- Exact `b19605d` NVRAM #46828997906 has since completed PASS. XY-C1 #46828997908 remained in progress at last poll; no L3 claim without same-SHA Build/TRX/artifact PASS. L4 remains NOT VERIFIED.
+- This new test-path commit triggers another exact-head SkipDBv2 run.
+
+---
+
 ## 2026-12-02 — Fix the free-list checker literal and rerun exact-head validation
 
 - Parent main SHA: `f32f4f4f9f55995b9c449a9ca61f520d422a597f`; the free-list implementation/test slice is committed as `f32f4f4f9f55995b9c449a9ca61f520d422a597f`.
