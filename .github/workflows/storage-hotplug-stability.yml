@@ -2262,7 +2262,7 @@ jobs:
           assert samba_restart.index("run_samba()") < samba_restart.index("file_unlock(storage_lock);")
           assert samba_restart.index("start_wins()") < samba_restart.index("file_unlock(storage_lock);")
           assert samba_restart.count("file_unlock(storage_lock);") == 1
-          assert 'action_result = restart_nfsd();' in rc and 'ret = stop_nfsd();' in rc
+          assert 'action_result = rc_notify_merge_action_result(action_result, restart_nfsd());' in rc and 'ret = stop_nfsd();' in rc
           assert 'ret = stop_ftpsamba();' in rc
           for applet_call in (
               'ret = stop_ftp();', 'ret = stop_samba(0);',
