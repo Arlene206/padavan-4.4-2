@@ -412,6 +412,80 @@ done:
     return result;
 }
 
+
+static int test_records_readiness_closes_incomplete_pair_(int missing_data)
+{
+    UDB *db = UDB_new();
+    JFile *file;
+    FILE *lost_stream;
+    PID_TYPE pid;
+    char path[144];
+    int path_len, close_result, result = 0;
+    const char payload[] = "committed-before-records-readiness-failure";
+
+    if (NULL == db)
+        return 0;
+    path_len = snprintf(path, sizeof(path), "udb_records_readiness_%d_%ld",
+        missing_data, (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path))
+        goto done;
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    UDB_beginTransaction(db);
+    pid = UDB_put_(db, Datum_FromCString_(payload));
+    if (pid == 0 || !UDB_isOpen(db))
+        goto done;
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db) || !has_value(db, pid, payload))
+        goto done;
+
+    file = db->records->file;
+    if (file == NULL || file->file == NULL || file->log == NULL)
+        goto done;
+    lost_stream = missing_data ? file->file : file->log;
+    if (missing_data)
+        file->file = NULL;
+    else
+        file->log = NULL;
+    close_result = fclose(lost_stream);
+    if (close_result != 0)
+        goto done;
+
+    /*
+     * Truncation's readiness guard runs before its later dirty-journal check.
+     * It must therefore validate and close the surviving half itself.
+     */
+    errno = 0;
+    if (UDBRecords_truncate_(db->records, (off_t)sizeof(PID_TYPE)) ||
+        file->file != NULL || file->log != NULL || errno != EIO) {
+        fprintf(stderr, "records readiness left a partial stream pair open\\n");
+        goto done;
+    }
+
+    UDB_close(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db) || !has_value(db, pid, payload)) {
+        fprintf(stderr, "records readiness failure damaged committed data\\n");
+        goto done;
+    }
+    result = 1;
+
+done:
+    UDB_delete(db);
+    UDB_free(db);
+    return result;
+}
+
+static int test_records_readiness_closes_both_missing_stream_cases(void)
+{
+    return test_records_readiness_closes_incomplete_pair_(1) &&
+        test_records_readiness_closes_incomplete_pair_(0);
+}
+
 int main(void)
 {
     UDB empty_db = {0};
@@ -554,6 +628,9 @@ int main(void)
         goto done;
 
     if (!test_truncated_payload_read_closes_database())
+        goto done;
+
+    if (!test_records_readiness_closes_both_missing_stream_cases())
         goto done;
 
     result = EXIT_SUCCESS;

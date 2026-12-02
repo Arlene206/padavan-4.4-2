@@ -1,5 +1,6 @@
 /* UDBRecords lifecycle, startup validation, and journal delegation. */
 #include "UDB.h"
+#include "../jfile/JFileInternal.h"
 #include "UDBRecordInternal.h"
 #include <stdio.h>
 #include <limits.h>
@@ -9,6 +10,7 @@
 static int UDBRecords_hasReadyStreams_(UDBRecords *self)
 {
 	return self != NULL && self->file != NULL &&
+		JFile_validateStreamPair_(self->file) &&
 		self->file->file != NULL && self->file->log != NULL;
 }
 

@@ -4122,6 +4122,33 @@ records_storage_source = Path(
 ).read_text()
 if records_storage_source.count("UDBRecords_hasReadyStreams_(") != 9:
     raise SystemExit("UDB record and journal stream readiness is not centralized")
+records_storage_ready_start = records_storage_source.find(
+    "static int UDBRecords_hasReadyStreams_(UDBRecords *self)"
+)
+records_storage_ready_end = records_storage_source.find(
+    chr(10) + "}", records_storage_ready_start
+)
+records_storage_ready_body = (
+    records_storage_source[records_storage_ready_start:records_storage_ready_end]
+    if records_storage_ready_start >= 0 and records_storage_ready_end > records_storage_ready_start else ""
+)
+if (
+    '#include "../jfile/JFileInternal.h"' not in records_storage_source or
+    "JFile_validateStreamPair_(self->file)" not in records_storage_ready_body
+):
+    raise SystemExit("UDB records readiness must fail closed on an incomplete journal/data pair")
+
+udb_records_api_readiness_test = Path(
+    "trunk/user/skipdbv2/skipdbv2/tests/udb_record_api.c"
+).read_text()
+for token in (
+    "test_records_readiness_closes_both_missing_stream_cases",
+    "UDBRecords_truncate_(db->records, (off_t)sizeof(PID_TYPE))",
+    "records readiness left a partial stream pair open",
+    "records readiness failure damaged committed data",
+):
+    if token not in udb_records_api_readiness_test:
+        raise SystemExit("UDB records readiness pair-close regression is missing: " + token)
 
 record_move_source_for_journal_guard = Path(
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordMove.c"
