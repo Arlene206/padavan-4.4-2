@@ -94,6 +94,7 @@ assert 'stat_tail' in read_stat and '${20}' in read_stat
 assert 'readlink "/proc/$pid/exe"' in read_identity
 assert read_identity.index('wing_ipt2socks_read_stat "$pid"') < read_identity.index('readlink "/proc/$pid/exe"') < read_identity.rindex('wing_ipt2socks_read_stat "$pid"')
 assert 'return 2' in identity_matches
+assert 'return 0' in identity_matches
 assert 'wing_ipt2socks_identity_matches "$pid"' in terminate_ipt2socks
 assert terminate_ipt2socks.index('wing_ipt2socks_identity_matches "$pid"') < terminate_ipt2socks.index('kill -TERM "$pid"')
 assert terminate_ipt2socks.index('sleep 1') < terminate_ipt2socks.rindex('wing_ipt2socks_identity_matches "$pid"') < terminate_ipt2socks.index('kill -KILL "$pid"')

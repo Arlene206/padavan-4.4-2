@@ -448,9 +448,12 @@ wing_ipt2socks_identity_matches()
 		status=$?
 		return "$status"
 	fi
-	[ "$WING_IPT2SOCKS_IDENTITY_START_TIME" = "$expected_start" ] &&
-		[ "$WING_IPT2SOCKS_IDENTITY_COMM" = "$expected_comm" ] &&
-		[ "$WING_IPT2SOCKS_IDENTITY_EXE" = "$expected_exe" ]
+	if [ "$WING_IPT2SOCKS_IDENTITY_START_TIME" = "$expected_start" ] &&
+	   [ "$WING_IPT2SOCKS_IDENTITY_COMM" = "$expected_comm" ] &&
+	   [ "$WING_IPT2SOCKS_IDENTITY_EXE" = "$expected_exe" ]; then
+		return 0
+	fi
+	return 2
 }
 
 wing_terminate_ipt2socks()
