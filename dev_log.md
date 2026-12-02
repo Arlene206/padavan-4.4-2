@@ -1,3 +1,13 @@
+## 2026-12-02 — Repair append-cache checker and handoff contract
+
+- Parent main SHA: `4db6a9dd6af4f6a0bf63bf8bbb545c1e1ffa3ebf`.
+- Exact-SHA SkipDBv2 #46842337802 FAILED in the source-contract preflight because the new append checker searched for a literal backslash-n marker instead of the actual newline before `failed:`; Configure/build/CTest did not run.
+- Exact-SHA AI handoff #46842337792 FAILED because the refreshed final mandate omitted the required literal phrase `Before context exhaustion`. The handoff validator identified this exact missing rule.
+- Other completed checks on `4db6a9d`: Process #46842337773, 802.1x #46842337847, MiniUPnP select/NFQUEUE/UDP #46842337789/#46842337871/#46842337813 PASS. NVRAM #46842337803 and XY-C1 #46842338000 were still IN_PROGRESS at last poll.
+- Fixed the Python newline search and restored the literal handoff checkpoint phrase while keeping a single final cross-session mandate. Production source/test changes from `4db6a9d` are unchanged; exact-head rerun pending.
+
+---
+
 ## 2026-12-02 — Clear stale UDB record cache after successful append
 
 - Parent main SHA: `54e82d352d80353a4e26d832126012d33370b5b0`.

@@ -3742,7 +3742,7 @@ if (
 datum_writer_start = record_write_source.find(
     "int UDBRecord_saveWithDatum_(UDBRecord *self, Datum d)"
 )
-datum_writer_end = record_write_source.find("\\nfailed:", datum_writer_start)
+datum_writer_end = record_write_source.find("\nfailed:", datum_writer_start)
 datum_writer_body = (
     record_write_source[datum_writer_start:datum_writer_end]
     if datum_writer_start >= 0 and datum_writer_end > datum_writer_start else ""
