@@ -275,4 +275,28 @@ for token in (
 ):
     assert token in mtd_dump_test, "MTD dump regression misses " + token
 
-print("MTD storage save/backup and writer read/seek/erase/rollover/buffer/unlock/JFFS2/dump failure contracts: PASS")
+
+assert '#include "mtd_verify_policy.h"' in mtd_writer
+assert "static int\nmtd_verify_image(" in mtd_writer
+assert "mtd_verify_compare(mtd_verify_bad_block, lseek, read," in mtd_writer
+assert "if (mtd_verify_image(device, imagefile, part_offset) < 0)" in mtd_writer
+assert 'strcmp(filename, "-") == 0' in mtd_writer
+assert "mtd_verify_read_some" in mtd_verify_header
+assert "mtd_verify_read_exact" in mtd_verify_header
+assert "mtd_seek_relative(seek_file, mtd_fd, seek_length)" in mtd_verify_header
+assert mtd_workflow.count('      - "trunk/user/mtd_write/src/mtd_verify_policy.h"') == 2
+assert mtd_workflow.count('      - "trunk/user/mtd_write/tests/mtd_verify_policy.c"') == 2
+assert "Run MTD image verification regression" in mtd_workflow
+for token in (
+    "badblock=0",
+    "ieintr=feintr=1",
+    "ierror=EIO",
+    "ferror=EIO",
+    "baderror=EIO",
+    "seekrel=ESPIPE",
+    "all-bad partition",
+    "MTD image verification regression: PASS",
+):
+    assert token in mtd_verify_test, "MTD verify regression misses " + token
+
+print("MTD storage save/backup and writer read/seek/erase/rollover/buffer/unlock/JFFS2/dump/verify failure contracts: PASS")
