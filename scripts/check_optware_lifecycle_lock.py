@@ -103,7 +103,14 @@ require('optware_lifecycle_run_package_updater()' in helper and
 require(start_caller.count('optware_lifecycle_run_package_updater /usr/bin/opt-ipkg-upd.sh') == 1 and
         start_caller.count('optware_lifecycle_run_package_updater /usr/bin/opt-opkg-upd.sh') == 1,
         "both Optware and Entware bootstrappers must use the checked updater adapter")
-entware_updater = start_caller.index('optware_lifecycle_run_package_updater /usr/bin/opt-opkg-upd.sh')
+entware_branch = start_caller.index('elif [ "$optw_enable" == "2" ]')
+entware_conflict = start_caller.index('if [ -f /opt/bin/ipkg ]', entware_branch)
+entware_updater = start_caller.index('optware_lifecycle_run_package_updater /usr/bin/opt-opkg-upd.sh', entware_branch)
+entware_block = start_caller[entware_branch:]
+require('if [ ! -f /opt/bin/opkg ]' not in entware_block and
+        entware_conflict < entware_updater and
+        'The updater validates an already-installed opkg/configuration' in entware_block,
+        "Entware startup must validate even an existing opkg/configuration instead of bypassing its updater")
 entware_error = start_caller.index('Entware package bootstrap/update failed', entware_updater)
 entware_release = start_caller.index('optware_lifecycle_lock_release', entware_error)
 entware_exit = start_caller.index('exit 1', entware_release)

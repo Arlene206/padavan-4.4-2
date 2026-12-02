@@ -49,17 +49,17 @@ if [ "$optw_enable" == "1" ] ; then
 		fi
 	fi
 elif [ "$optw_enable" == "2" ] ; then
-	if [ ! -f /opt/bin/opkg ] ; then
-		if [ -f /opt/bin/ipkg ] ; then
-			logger -t "Entware:" "WARNING! Optware detected (/opt). Please remove Optware first!"
-			optware_lifecycle_lock_release
-			exit 0
-		fi
-		if ! optware_lifecycle_run_package_updater /usr/bin/opt-opkg-upd.sh; then
-			logger -t "opt-start.sh" "Entware package bootstrap/update failed"
-			optware_lifecycle_lock_release
-			exit 1
-		fi
+	if [ -f /opt/bin/ipkg ] ; then
+		logger -t "Entware:" "WARNING! Optware detected (/opt). Please remove Optware first!"
+		optware_lifecycle_lock_release
+		exit 0
+	fi
+	# The updater validates an already-installed opkg/configuration and exits
+	# without network access; do not let the existence check bypass that gate.
+	if ! optware_lifecycle_run_package_updater /usr/bin/opt-opkg-upd.sh; then
+		logger -t "opt-start.sh" "Entware package bootstrap/update failed"
+		optware_lifecycle_lock_release
+		exit 1
 	fi
 fi
 
