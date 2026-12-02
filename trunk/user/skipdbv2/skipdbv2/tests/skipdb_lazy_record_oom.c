@@ -2,11 +2,25 @@
 
 #include <errno.h>
 #include <stdio.h>
+#include <string.h>
 #include <stdlib.h>
 #include <unistd.h>
 
 static int fail_next_cursor_allocation;
 static int fail_next_record_allocation;
+
+static int record_key_is(SkipDBRecord *record, const char *expected)
+{
+    Datum key;
+    size_t expected_size;
+
+    if (NULL == record || NULL == expected)
+        return 0;
+    key = SkipDBRecord_keyDatum(record);
+    expected_size = strlen(expected) + 1;
+    return key.data != NULL && key.size == expected_size &&
+        memcmp(key.data, expected, expected_size) == 0;
+}
 
 void *__real_calloc(size_t count, size_t size);
 
@@ -57,8 +71,11 @@ int main(void)
     SkipDB_beginTransaction(db);
     if (!SkipDB_at_put_(db, Datum_FromCString_("alpha"),
             Datum_FromCString_("scheduled")) ||
+        !SkipDB_isOpen(db) ||
+        !SkipDB_at_put_(db, Datum_FromCString_("apple"),
+            Datum_FromCString_("second")) ||
         !SkipDB_isOpen(db)) {
-        fprintf(stderr, "could not create lazy-record fixture\n");
+        fprintf(stderr, "could not create lazy-record fixture\\n");
         goto done;
     }
     SkipDB_commitTransaction(db);
@@ -85,33 +102,55 @@ int main(void)
         goto done;
     }
 
+    record = SkipDB_list_first(db, Datum_FromCString_("a"), &cursor);
+    if (!record_key_is(record, "alpha") || NULL == cursor) {
+        fprintf(stderr, "prefix lookup did not position on the first lazy record\n");
+        goto done;
+    }
+
+    /* Fail the second record load to cover SkipDB_list_next(), not just the
+     * initial lookup path used by the scheduler's first persisted entry. */
+    fail_next_record_allocation = 1;
+    errno = 0;
+    record = SkipDB_list_next(db, Datum_FromCString_("a"), cursor);
+    if (fail_next_record_allocation) {
+        fprintf(stderr, "next-record allocation fault was not reached\n");
+        goto done;
+    }
+    if (NULL != record || SkipDB_isOpen(db)) {
+        fprintf(stderr, "next-record allocation failure was not fail-closed\n");
+        goto done;
+    }
+    if (errno != ENOMEM) {
+        fprintf(stderr, "next-record allocation failure did not preserve ENOMEM\n");
+        goto done;
+    }
+    SkipDBCursor_release(cursor);
+    cursor = NULL;
+
+    if (!SkipDB_open(db) || !SkipDB_isOpen(db)) {
+        fprintf(stderr, "database failed to reopen after next-record allocation failure\n");
+        goto done;
+    }
+
     fail_next_record_allocation = 1;
     errno = 0;
     record = SkipDB_list_first(db, Datum_FromCString_("alpha"), &cursor);
     if (fail_next_record_allocation) {
-        fprintf(stderr, "record allocation fault was not reached\n");
+        fprintf(stderr, "initial record allocation fault was not reached\n");
         goto done;
     }
-    if (NULL != record) {
-        fprintf(stderr, "prefix lookup returned a record after allocation failure\n");
+    if (NULL != record || NULL == cursor || SkipDB_isOpen(db)) {
+        fprintf(stderr, "initial record allocation failure was not fail-closed\n");
         goto done;
     }
-    if (NULL == cursor) {
-        fprintf(stderr, "prefix cursor creation failed before record lookup\n");
-        goto done;
-    }
-    if (SkipDB_isOpen(db)) {
-        fprintf(stderr, "lazy record allocation failure left the database open\n");
-        goto done;
-    }
-
     if (errno != ENOMEM) {
-        fprintf(stderr, "lazy record allocation failure did not preserve ENOMEM\n");
+        fprintf(stderr, "initial record allocation failure did not preserve ENOMEM\n");
         goto done;
     }
 
     result = EXIT_SUCCESS;
-    puts("SkipDB lazy record allocation failure closes the database: PASS");
+    puts("SkipDB lazy first/next record allocation failures close the database: PASS");
 
 done:
     if (cursor)
