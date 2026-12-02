@@ -1,38 +1,39 @@
-# Current handoff — 2026-12-02 (UDB JFile rebinding cache integrity)
+# Current handoff — 2026-12-02 (UDB same-object database reopen cache reset)
 
 ## Current repository state
 
-- Repository `Arlene206/padavan-4.4-2`, default branch `main`; parent SHA for this source/test/checker/docs slice: `b9d0f1ddc97a53fd59f4dd0ea2cfd10b2fc612f8`.
+- Repository `Arlene206/padavan-4.4-2`; active branch `main`; parent SHA for this source/test/checker/docs slice: `9b1bc25666999044236b9ee012d394f97af906a3`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- Main-only development. No local checkout or local compiler/build tree is available in this session.
-- Legacy PR #1 is closed/unmerged and its CA trust-store changes were superseded by main commit `74b66ff960457379518d13c723c44a3515e6a228`.
+- Main-only development; no local checkout or local compiler/build tree in this session.
+- Legacy PR #1 remains closed/unmerged; its CA trust-store changes were superseded by main commit `74b66ff960457379518d13c723c44a3515e6a228`.
 
 ## Active task
 
-- Prior UDB cache commits:
-  - `8dfd8f604595c38733d794dd478998d93d7eaeba`: clear scratch payload cache after failed record move.
-  - `269315055fc010b7d53de69cdf4dfb2d746efd15`: clear reused EOF cursor cache after failed append.
-  - `470caa226e96e2def72e209834b778bcadac77eb`: invalidate cache when a cursor moves to EOF.
-  - `b9d0f1ddc97a53fd59f4dd0ea2cfd10b2fc612f8`: centralize payload invalidation when record position changes; a two-row regression verifies `UDBRecords_nextRecord()` clears old payload before loading the next row.
-- The current slice closes the remaining record-identity transition: `UDBRecord_setJFile_()` previously allowed an object to change backing `JFile` while retaining payload cached from the prior file. It now clears the cached UArray only when the file pointer actually changes. The new focused test binds a cached record first to one JFile then a different JFile and verifies the cache is empty after rebinding.
-- The checker enforces file-change guard -> cache clear -> file pointer update.
+- Prior cache-integrity fixes on main:
+  - `8dfd8f604595c38733d794dd478998d93d7eaeba`: failed move does not expose scratch image as cached payload.
+  - `269315055fc010b7d53de69cdf4dfb2d746efd15`: failed append clears reused EOF cursor cache.
+  - `470caa226e96e2def72e209834b778bcadac77eb`: EOF movement invalidates cache.
+  - `b9d0f1ddc97a53fd59f4dd0ea2cfd10b2fc612f8`: any changed record position invalidates payload cache.
+  - `9b1bc25666999044236b9ee012d394f97af906a3`: a different `JFile *` rebinding invalidates payload cache.
+- New defect: a closed `UDB` can change path through `UDB_setPath_()` while retaining the same embedded `JFile` object. Its shared `UDBRecord` cursors can retain a cached payload/position from the old database. If the new file has a row at the same physical offset, `UDBRecords_firstRecord()` does not change the position, so the old cache can be observed under the new row header.
+- This slice resets both reusable record cursors (position, header and payload cache) and the first-empty hint at `UDBRecords_finishOpening()` before scanning the opened database. A path-switch regression uses one `UDB` object to cache a row from DB A, open/populate DB B, then reopen DB A at the same record offset and asserts the cache is empty before re-reading A's row.
 
 ## Verification boundary
 
-- Exact SHA `b9d0f1ddc97a53fd59f4dd0ea2cfd10b2fc612f8`: SkipDBv2 Regression #46969395413 SUCCESS; Configure/build PASS, CTest 60/60 PASS (including cursor reposition test); AI handoff #46969395518 SUCCESS; Process lifecycle #46969395383 SUCCESS; MiniUPnP UDP #46969395411, NFQUEUE #46969395430, select bounds #46969395409 and 802.1x #46969395475 all SUCCESS.
-- NVRAM audit #46969395419 on this SHA remained in the raw ioctl/kernel caller audit (21 prior checks successful). XY-C1 #46969395357 remained in Build XY-C1; TRX validation and artifact upload pending. Do not claim L3.
-- Parent SHA `470caa226e96e2def72e209834b778bcadac77eb` also had SkipDBv2 #46968990513, AI handoff #46968990531 and NVRAM #46968990665 SUCCESS; parent XY-C1 #46968990571 was still building. Do not transfer that firmware state.
-- No local compile/test result is claimed. Physical router L4 remains NOT VERIFIED.
+- Parent `9b1bc25666999044236b9ee012d394f97af906a3`: SkipDBv2 #46970123064 SUCCESS; AI handoff #46970122978 SUCCESS; Process inventory #46970122949 SUCCESS; NVRAM audit #46970122964 SUCCESS; MiniUPnP NFQUEUE #46970123313, select bounds #46970123017, UDP framing #46970123141 and 802.1x #46970123079 SUCCESS.
+- Parent XY-C1 Firmware Validation #46970123042 remained IN_PROGRESS; Build/TRX/artifact not terminal. Do not claim L3.
+- Previous parent `b9d0f1d...` SkipDBv2 #46969395413 passed CTest 60/60, AI handoff and Process inventory passed, and NVRAM #46969395419 later passed all 24 stages. XY-C1 #46969395357 remained in progress at build.
+- Current source slice is committed as one atomic main commit (THIS COMMIT); exact-SHA SkipDBv2 and AI handoff Actions must be checked. No local test/build result is claimed. Router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and exact-head push runs for THIS COMMIT; confirm SkipDBv2 Configure/build/CTest and AI handoff.
-2. Recheck NVRAM #46969395419 and XY-C1 #46969395357 at their exact parent SHA. If they remain pending, continue independent work rather than wait.
-3. Continue UDB public API/storage review only with demonstrable identity, persistence or cache invariant failures backed by regression tests.
+1. Fetch exact-head push Actions for THIS COMMIT, especially SkipDBv2 Configure/build/CTest and AI handoff; inspect failing logs if any.
+2. Recheck XY-C1 #46970123042 on its parent SHA; complete Build/TRX/artifact validation on one exact production SHA before any L3 claim.
+3. Continue UDB lifecycle/persistence review only for demonstrated state or cache leaks across open, close, path changes or recovery, each with targeted regression coverage.
 
 ## Mandatory handoff checkpoint
 
-Every session MUST perform a handoff checkpoint before ending. The checkpoint is mandatory; a document edit is conditional. Record exact first action, exact SHA, tests and Actions state.
+Every session MUST perform a handoff checkpoint before ending. The checkpoint is mandatory; a document edit is conditional. Record exact first action, commit SHA, test evidence and Actions state.
 
 # Cross-session execution mandate
 

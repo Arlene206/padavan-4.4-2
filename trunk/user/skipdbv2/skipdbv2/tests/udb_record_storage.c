@@ -1296,6 +1296,117 @@ done:
 }
 
 
+
+static int test_reopen_path_switch_invalidates_record_cache(void)
+{
+    UDB *db = UDB_new();
+    unsigned char first_payload[] = {0x11, 0x22, 0x33, 0x44, 0x55};
+    unsigned char second_payload[] = {0xa1, 0xb2, 0xc3, 0xd4, 0xe5, 0xf6};
+    Datum first_input = {sizeof(first_payload), first_payload};
+    Datum second_input = {sizeof(second_payload), second_payload};
+    Datum loaded;
+    UDBRecord *record;
+    PID_TYPE first_pid = 0, second_pid = 0;
+    char first_path[128], second_path[128];
+    int first_len, second_len, passed = 0;
+    int first_path_ready = 0, second_path_ready = 0;
+
+    if (db == NULL)
+        return 0;
+    first_len = snprintf(first_path, sizeof(first_path),
+        "udb_reopen_cache_a_%ld", (long)getpid());
+    second_len = snprintf(second_path, sizeof(second_path),
+        "udb_reopen_cache_b_%ld", (long)getpid());
+    if (first_len < 0 || (size_t)first_len >= sizeof(first_path) ||
+        second_len < 0 || (size_t)second_len >= sizeof(second_path))
+        goto done;
+    first_path_ready = 1;
+    second_path_ready = 1;
+
+    UDB_setPath_(db, first_path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+    UDB_beginTransaction(db);
+    first_pid = UDB_put_(db, first_input);
+    if (!UDB_isOpen(db) || first_pid == 0)
+        goto done;
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    record = UDBRecords_firstRecord(db->records);
+    if (record == NULL || UDBRecord_pid(record) != first_pid)
+        goto done;
+    loaded = UDBRecord_readDatum(record);
+    if (loaded.data == NULL || loaded.size != sizeof(first_payload) ||
+        memcmp(loaded.data, first_payload, sizeof(first_payload)) != 0 ||
+        record->data == NULL ||
+        UArray_size(record->data) != sizeof(first_payload))
+        goto done;
+
+    /* Reuse the same UDB/JFile structs for a second database at the same row offset. */
+    UDB_close(db);
+    UDB_setPath_(db, second_path);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+    UDB_beginTransaction(db);
+    second_pid = UDB_put_(db, second_input);
+    if (!UDB_isOpen(db) || second_pid == 0)
+        goto done;
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    record = UDBRecords_firstRecord(db->records);
+    if (record == NULL || UDBRecord_pid(record) != second_pid)
+        goto done;
+    loaded = UDBRecord_readDatum(record);
+    if (loaded.data == NULL || loaded.size != sizeof(second_payload) ||
+        memcmp(loaded.data, second_payload, sizeof(second_payload)) != 0 ||
+        record->data == NULL ||
+        UArray_size(record->data) != sizeof(second_payload))
+        goto done;
+
+    /* Switching back leaves position 4 unchanged; open must invalidate the B cache. */
+    UDB_close(db);
+    UDB_setPath_(db, first_path);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+    record = UDBRecords_firstRecord(db->records);
+    if (record == NULL || UDBRecord_pid(record) != first_pid ||
+        record->data == NULL || UArray_size(record->data) != 0) {
+        fprintf(stderr, "reopening another database retained the prior path's payload cache\\n");
+        goto done;
+    }
+    loaded = UDBRecord_readDatum(record);
+    if (loaded.data == NULL || loaded.size != sizeof(first_payload) ||
+        memcmp(loaded.data, first_payload, sizeof(first_payload)) != 0) {
+        fprintf(stderr, "reopened database row payload did not match its own file\\n");
+        goto done;
+    }
+
+    passed = 1;
+
+done:
+    if (db != NULL) {
+        UDB_close(db);
+        if (first_path_ready) {
+            UDB_setPath_(db, first_path);
+            UDB_delete(db);
+        }
+        if (second_path_ready) {
+            UDB_setPath_(db, second_path);
+            UDB_delete(db);
+        }
+        UDB_free(db);
+    }
+    return passed;
+}
+
 static int test_file_rebind_invalidates_payload_cache(void)
 {
     JFile *original_file = JFile_new();
@@ -2581,6 +2692,10 @@ int main(void)
     }
     if (!test_cursor_reposition_invalidates_payload_cache()) {
         fprintf(stderr, "cursor reposition payload-cache regression failed\\n");
+        return EXIT_FAILURE;
+    }
+    if (!test_reopen_path_switch_invalidates_record_cache()) {
+        fprintf(stderr, "reopened path payload-cache regression failed\\n");
         return EXIT_FAILURE;
     }
     if (!test_file_rebind_invalidates_payload_cache()) {

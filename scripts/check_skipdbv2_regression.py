@@ -1071,6 +1071,9 @@ checks = {
         "next record payload was not readable after cache invalidation",
         "test_file_rebind_invalidates_payload_cache",
         "file rebind retained the previous record payload cache",
+        "test_reopen_path_switch_invalidates_record_cache",
+        "reopening another database retained the prior path's payload cache",
+        "reopened database row payload did not match its own file",
         "test_public_header_tombstone_clears_cache",
         "public tombstone header save retained cached payload",
         "test_record_after_preserves_caller_payload_cache",
@@ -4259,6 +4262,36 @@ records_storage_ready_body = (
     records_storage_source[records_storage_ready_start:records_storage_ready_end]
     if records_storage_ready_start >= 0 and records_storage_ready_end > records_storage_ready_start else ""
 )
+records_reset_start = records_storage_source.find(
+    "static void UDBRecords_resetCursor_(UDBRecord *record)"
+)
+records_reset_end = records_storage_source.find(chr(10) + "}", records_reset_start)
+records_reset_body = (
+    records_storage_source[records_reset_start:records_reset_end]
+    if records_reset_start >= 0 and records_reset_end > records_reset_start else ""
+)
+records_finish_start = records_storage_source.find(
+    "int UDBRecords_finishOpening(UDBRecords *self)"
+)
+records_finish_end = records_storage_source.find(chr(10) + "}", records_finish_start)
+records_finish_body = (
+    records_storage_source[records_finish_start:records_finish_end]
+    if records_finish_start >= 0 and records_finish_end > records_finish_start else ""
+)
+reset_record = records_finish_body.find("UDBRecords_resetCursor_(self->record);")
+reset_empty = records_finish_body.find("UDBRecords_resetCursor_(self->firstEmptyRecord);")
+reset_first_empty = records_finish_body.find("self->firstEmptyPos = 0;")
+startup_scan = records_finish_body.find("JFile_setPositionToEnd(self->file)")
+if (
+    "record->pos = 0;" not in records_reset_body or
+    "memset(&record->header, 0, sizeof(record->header));" not in records_reset_body or
+    "UArray_setSize_(record->data, 0);" not in records_reset_body or
+    min(reset_record, reset_empty, reset_first_empty, startup_scan) < 0 or
+    not (reset_record < startup_scan and reset_empty < startup_scan and reset_first_empty < startup_scan)
+):
+    raise SystemExit(
+        "UDB records startup must reset both reusable cursors and their payload caches before scanning the newly opened file"
+    )
 if (
     '#include "../jfile/JFileInternal.h"' not in records_storage_source or
     "JFile_validateStreamPair_(self->file)" not in records_storage_ready_body

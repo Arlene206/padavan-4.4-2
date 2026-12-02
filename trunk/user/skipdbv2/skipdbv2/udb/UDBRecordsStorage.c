@@ -3,6 +3,7 @@
 #include "../jfile/JFileInternal.h"
 #include "UDBRecordInternal.h"
 #include <stdio.h>
+#include <string.h>
 #include <limits.h>
 #include <sys/types.h>
 
@@ -12,6 +13,17 @@ static int UDBRecords_hasReadyStreams_(UDBRecords *self)
 	return self != NULL && self->file != NULL &&
 		JFile_validateStreamPair_(self->file) &&
 		self->file->file != NULL && self->file->log != NULL;
+}
+
+/* Clear reusable record cursors when a JFile is opened or rebound. */
+static void UDBRecords_resetCursor_(UDBRecord *record)
+{
+	if (record == NULL)
+		return;
+	record->pos = 0;
+	memset(&record->header, 0, sizeof(record->header));
+	if (record->data != NULL)
+		UArray_setSize_(record->data, 0);
 }
 
 void UDBRecords_open(UDBRecords *self)
@@ -31,6 +43,15 @@ int UDBRecords_finishOpening(UDBRecords *self)
 	if (NULL == self || !UDBRecords_hasReadyStreams_(self) ||
 		NULL == self->record || NULL == self->firstEmptyRecord)
 		return 0;
+
+	/*
+	 * A closed UDB can be rebound to another path while retaining the same
+	 * JFile object. Its old cursor positions and payload caches do not belong
+	 * to the newly opened database and must not survive startup validation.
+	 */
+	UDBRecords_resetCursor_(self->record);
+	UDBRecords_resetCursor_(self->firstEmptyRecord);
+	self->firstEmptyPos = 0;
 
 	data_size = JFile_setPositionToEnd(self->file);
 	if (data_size < 0 ||

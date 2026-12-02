@@ -1,3 +1,12 @@
+## 2026-12-02 — Reset UDB record cursors when reopening or switching database paths
+
+- Reopening a UDB through the same object can switch to another on-disk path without changing the embedded `JFile *`. The record and first-empty cursors therefore retained old position/header/data caches; after opening a different database whose first row occupied the same offset, `UDBRecords_firstRecord()` could expose the previous file's payload.
+- Added `UDBRecords_resetCursor_()` and invoke it for both reusable cursors at the start of `UDBRecords_finishOpening()`, clearing position, header and cached payload before physical-chain/free-list scanning. Also reset `firstEmptyPos`.
+- New regression uses one UDB instance and two distinct paths: cache a row from A, open/populate B, cache B's row at the same offset, then reopen A. It asserts the B cache is empty before re-reading A and verifies A's original payload. The checker pins the reset helper and its placement before startup scanning.
+- Parent `9b1bc25666999044236b9ee012d394f97af906a3`: SkipDBv2 #46970123064, AI docs #46970122978, Process inventory #46970122949, NVRAM audit #46970122964, MiniUPnP NFQUEUE/select/UDP and 802.1x all SUCCESS. Parent XY-C1 #46970123042 remained IN_PROGRESS; no L3. No local compiler/test result.
+
+---
+
 ## 2026-12-02 — Invalidate UDB payload cache when rebinding the record to another JFile
 
 - Continued the record identity audit: `UDBRecord_setJFile_()` changes the backing persistence object but previously retained a cached UArray from the old file. This is observable without any disk operation through the public `UDBRecord_data()` accessor.
