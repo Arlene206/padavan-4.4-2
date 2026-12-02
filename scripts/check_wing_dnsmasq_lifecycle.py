@@ -38,10 +38,12 @@ assert restart.strip() == '"$_WING_RESTART_DHCPD"'
 assert 'grep -Fqx "$GFWLIST_LINE" "$_DNSMASQ_CONF"' in proxy
 append = "printf '%s\\n' \"$GFWLIST_LINE\" >> \"$_DNSMASQ_CONF\""
 append_at = proxy.index(append)
-restart_at = proxy.index("if ! wing_restart_dnsmasq_config; then")
-assert append_at < restart_at
-assert "if ! " + append in proxy
-assert proxy.index("return 1", proxy.index("if ! " + append)) < restart_at
+restart_at = proxy.index("if wing_restart_dnsmasq_config; then")
+listener_launch_at = proxy.index("IPT2SOCKS_PID=$!")
+assert append_at < restart_at < listener_launch_at
+assert "if " + append in proxy
+assert 'append_status=$?' in proxy
+assert 'return "$append_status"' in proxy
 
 assert '[ "$1" == "-R" ] && return' in stop
 remove_at = stop.index("if ! wing_remove_dnsmasq_gfwlist_line; then")
@@ -110,9 +112,12 @@ assert 'return "$wing_inject_status"' in stop[stop_cleanup_failure:stop_daemon_k
 assert "leaving proxy processes running" in stop
 assert "Wing NAT redirect cleanup preserves iptables backend failures" in test
 assert "Wing stop leaves proxy daemons alive when NAT redirect cleanup fails" in test
-restart_failure = proxy.index("if ! wing_restart_dnsmasq_config; then")
-rollback_failure = proxy.index("if ! wing_remove_dnsmasq_gfwlist_line; then", restart_failure)
-assert restart_failure < rollback_failure < proxy.index("return 1", rollback_failure)
+restart_failure = proxy.index("if wing_restart_dnsmasq_config; then")
+rollback_failure = proxy.index("if wing_remove_dnsmasq_gfwlist_line; then", restart_failure)
+assert restart_failure < rollback_failure < proxy.index('return "$rollback_status"', rollback_failure)
+assert 'rollback_status=$?' in proxy
+assert 'if wing_restart_dnsmasq_config; then' in proxy
+assert 'if wing_restart_dnsmasq_config; then' in proxy[rollback_failure:]
 
 start = function_body(wing, "start()")
 assert start.count('if ! proxy "$1" "$_PROTO" "$_HOST" "$_PORT"; then') == 1
