@@ -101,7 +101,7 @@ fatalError:
 {
 	int saved_errno = errno ? errno : EIO;
 
-	fprintf(stderr, "JFile: FATAL ERROR: invalid log file '%s' - may result in inconsistency\\n",
+	fprintf(stderr, "JFile: FATAL ERROR: invalid log file '%s' - may result in inconsistency\n",
 		(self && self->logPath) ? self->logPath : "(unknown)");
 	JFile_closeAfterJournalFailure_(self, saved_errno);
 	return 0;
@@ -218,7 +218,7 @@ fail:
 {
 	int saved_errno = errno ? errno : EIO;
 
-	fprintf(stderr, "JFile: unable to trim journal '%s' safely\\n",
+	fprintf(stderr, "JFile: unable to trim journal '%s' safely\n",
 		self->logPath ? self->logPath : "(unknown)");
 	JFile_closeAfterJournalFailure_(self, saved_errno);
 }
