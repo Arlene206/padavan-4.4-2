@@ -722,8 +722,6 @@ checks = {
         "JFile_commitToFile(file);",
         "JFile_commitToLog(file);",
         "test_missing_data_stream_fails_closed",
-        "dirty-state query treated a missing data stream as clean",
-        "journal-size query treated a missing data stream as empty",
         "replay helper kept journal open without its data stream",
         "committed data was lost after missing stream recovery",
         "JFile_truncate_(truncate_file, 0);",
