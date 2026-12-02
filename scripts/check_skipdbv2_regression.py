@@ -911,6 +911,7 @@ checks = {
         "UDBRecord_saveHeaderAtKnownPosition_(self)",
         "static int UDBRecord_rollbackSave(UDBRecord *self, long log_start,",
         "int UDBRecord_saveWithDatum_(UDBRecord *self, Datum d)",
+        "JFile_validateStreamPair_(self->file)",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordRead.c": [
         "static void UDBRecord_clearPayload_(UDBRecord *self)",
@@ -1074,6 +1075,11 @@ checks = {
         "first_value.data[0] != 0x7b",
         "occupied-destination",
         "UDB_delete(foreign_db);",
+        "test_record_save_rejects_incomplete_pair",
+        "UDBRecord_saveWithDatum_ accepted or left an incomplete persistence pair open",
+        "file->log = NULL;",
+        "fclose(lost_log)",
+        "errno != EIO",
     ],
 
     "trunk/user/skipdbv2/skipdbv2/tests/commit_marker.c": [
@@ -7892,6 +7898,20 @@ if "int UDBRecord_readHeaderAtKnownPosition_(UDBRecord *self);" not in udb_recor
     raise SystemExit("trusted UDB header reader is missing from the internal-only header")
 if "UDBRecord_readHeaderAtKnownPosition_" in record_header:
     raise SystemExit("trusted UDB header reader leaked into the public API header")
+record_save_start = udb_record_write.find("int UDBRecord_saveWithDatum_(UDBRecord *self, Datum d)")
+record_save_end = udb_record_write.find(chr(10) + "}", record_save_start)
+record_save_body = (
+    udb_record_write[record_save_start:record_save_end]
+    if record_save_start >= 0 and record_save_end > record_save_start else ""
+)
+pair_validation = record_save_body.find("JFile_validateStreamPair_(self->file)")
+data_stream_guard = record_save_body.find("self->file->file == NULL")
+if (
+    not record_save_body or pair_validation < 0 or data_stream_guard < 0 or
+    pair_validation > data_stream_guard
+):
+    raise SystemExit("public record append must validate the data/journal pair before checking the data stream")
+
 public_header_start = udb_record_read.find("int UDBRecord_readHeader(UDBRecord *self)")
 public_header_end = udb_record_read.find(
     "Datum UDBRecord_readDatumAtKnownPosition_", public_header_start

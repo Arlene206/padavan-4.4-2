@@ -169,6 +169,7 @@ int UDBRecord_saveWithDatum_(UDBRecord *self, Datum d)
     long old_file_pos, old_max_pos, log_start = -1;
 
     if (NULL == self || NULL == self->file ||
+        !JFile_validateStreamPair_(self->file) ||
         (d.size > 0 && NULL == d.data) ||
         self->file->file == NULL || self->file->maxPos < 0 ||
         d.size > (size_t)LONG_MAX - sizeof(UDBRecordHeader) ||

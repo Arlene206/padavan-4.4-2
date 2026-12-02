@@ -1636,6 +1636,91 @@ done:
     return passed;
 }
 
+
+static int test_record_save_rejects_incomplete_pair(void)
+{
+    UDB *db = UDB_new();
+    UDBRecord *record;
+    JFile *file;
+    FILE *lost_log;
+    PID_TYPE pid, rejected_pid;
+    Datum restored;
+    char path[160];
+    int path_len, save_result, passed = 0;
+    const char baseline[] = "durable-before-missing-journal";
+
+    if (NULL == db)
+        return 0;
+    path_len = snprintf(path, sizeof(path), "udb_record_missing_journal_%ld",
+        (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path))
+        goto done;
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    UDB_beginTransaction(db);
+    pid = UDB_put_(db, Datum_FromCString_(baseline));
+    if (!UDB_isOpen(db) || pid == 0)
+        goto done;
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db) || pid == (PID_TYPE)LONG_MAX)
+        goto done;
+
+    UDB_beginTransaction(db);
+    record = UDBRecords_newRecord(db->records);
+    file = db->records->file;
+    if (record == NULL || file == NULL || file->file == NULL ||
+        file->log == NULL)
+        goto done;
+    rejected_pid = pid + 1;
+    UDBRecord_pid_(record, rejected_pid);
+
+    /*
+     * A journaled JFile is one persistence pair. A direct record save must
+     * close the surviving data stream when its journal disappears, rather
+     * than returning early and leaving a half-open pair reusable.
+     */
+    lost_log = file->log;
+    file->log = NULL;
+    if (fclose(lost_log) != 0)
+        goto done;
+    errno = 0;
+    save_result = UDBRecord_saveWithDatum_(
+        record, Datum_FromCString_("must-not-append"));
+    if (save_result != 0 || file->file != NULL || file->log != NULL ||
+        errno != EIO) {
+        fprintf(stderr, "UDBRecord_saveWithDatum_ accepted or left an incomplete persistence pair open\\n");
+        goto done;
+    }
+
+    /* Reopening must retain the prior commit and discard the rejected write. */
+    UDB_close(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+    restored = UDB_at_(db, pid);
+    if (!UDB_isOpen(db) || restored.data == NULL ||
+        restored.size != sizeof(baseline) ||
+        memcmp(restored.data, baseline, sizeof(baseline)) != 0) {
+        fprintf(stderr, "committed record was lost after missing-journal rejection\\n");
+        goto done;
+    }
+    restored = UDB_at_(db, rejected_pid);
+    if (!UDB_isOpen(db) || restored.data != NULL || restored.size != 0) {
+        fprintf(stderr, "record append survived an incomplete-pair rejection\\n");
+        goto done;
+    }
+    passed = 1;
+
+done:
+    UDB_delete(db);
+    UDB_free(db);
+    return passed;
+}
+
 static int test_record_save_rollback_failure_closes_pair(void)
 {
     UDB *db = UDB_new();
@@ -2605,6 +2690,10 @@ int main(void)
     }
     if (!test_record_save_rollback_failure_closes_pair()) {
         fprintf(stderr, "UDB record rollback failure did not close the complete persistence pair\n");
+        goto done;
+    }
+    if (!test_record_save_rejects_incomplete_pair()) {
+        fprintf(stderr, "UDB record save did not close an incomplete persistence pair\\n");
         goto done;
     }
 #endif
