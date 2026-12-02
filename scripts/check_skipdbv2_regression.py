@@ -3904,7 +3904,7 @@ if skipdb_write_source.count("SkipDB_datumIsValid_(") != 6:
 compact_source = Path(
     "trunk/user/skipdbv2/skipdbv2/udb/UDBCompact.c"
 ).read_text()
-if compact_source.count("UDB_compactionStreamsAreOpen_(") != 3:
+if compact_source.count("UDB_compactionStreamsAreOpen_(") != 4:
     raise SystemExit("UDB compaction stream readiness is not centralized")
 
 compact_start = compact_source.find(
