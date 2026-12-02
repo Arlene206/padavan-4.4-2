@@ -7,7 +7,7 @@
 #include <sys/types.h>
 #include <unistd.h>
 
-/* Close both halves of a journaled file after an ambiguous journal failure. */
+/* Close both halves of a managed file after an ambiguous persistence failure. */
 static void JFile_closeAfterPersistenceFailure_(JFile *self, int error_number)
 {
 	if (error_number == 0)
