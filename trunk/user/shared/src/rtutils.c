@@ -37,6 +37,7 @@
 #include "nvram_linux.h"
 #include "netutils.h"
 #include "rtutils.h"
+#include "wlan_nvram_write_policy.h"
 
 static const char *wifn_list[][4] = {
 	{IFNAME_2G_MAIN, IFNAME_2G_GUEST, IFNAME_2G_APCLI, IFNAME_2G_WDS0},
@@ -319,24 +320,41 @@ calc_mcast_tx_mode(int i_val, int is_aband, int *p_mmcs)
 	return i_mphy;
 }
 
+static int
+nvram_wlan_set_backend(void *context, const char *name, const char *value)
+{
+	(void)context;
+	return nvram_set(name, value);
+}
+
+int
+nvram_wlan_set_status(int is_aband, const char *param, const char *value)
+{
+	return wlan_nvram_write_value_status(is_aband, param, value,
+					     nvram_wlan_set_backend, NULL);
+}
+
+int
+nvram_wlan_set_int_status(int is_aband, const char *param, int value)
+{
+	return wlan_nvram_write_int_status(is_aband, param, value,
+					   nvram_wlan_set_backend, NULL);
+}
+
+/*
+ * Preserve the historical void API for existing callers. Boot-critical
+ * publication uses the checked variants above and must inspect their status.
+ */
 void
 nvram_wlan_set(int is_aband, const char *param, char *value)
 {
-	char wlan_param[64];
-	const char *prefix = (is_aband) ? "wl" : "rt";
-
-	snprintf(wlan_param, sizeof(wlan_param), "%s_%s", prefix, param);
-	nvram_set(wlan_param, value);
+	(void)nvram_wlan_set_status(is_aband, param, value);
 }
 
 void
 nvram_wlan_set_int(int is_aband, const char *param, int value)
 {
-	char wlan_param[64];
-	const char *prefix = (is_aband) ? "wl" : "rt";
-
-	snprintf(wlan_param, sizeof(wlan_param), "%s_%s", prefix, param);
-	nvram_set_int(wlan_param, value);
+	(void)nvram_wlan_set_int_status(is_aband, param, value);
 }
 
 char*

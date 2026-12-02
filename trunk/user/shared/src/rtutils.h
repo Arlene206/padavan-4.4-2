@@ -26,6 +26,8 @@ extern int calc_mcast_tx_mode(int i_val, int is_aband, int *p_mmcs);
 
 extern void  nvram_wlan_set(int is_aband, const char *param, char *value);
 extern void  nvram_wlan_set_int(int is_aband, const char *param, int value);
+extern int   nvram_wlan_set_status(int is_aband, const char *param, const char *value);
+extern int   nvram_wlan_set_int_status(int is_aband, const char *param, int value);
 extern char* nvram_wlan_get(int is_aband, const char *param);
 extern int   nvram_wlan_get_int(int is_aband, const char *param);
 

@@ -175,6 +175,10 @@ on:
       - "trunk/user/rc/src/tests/nvram_restore_policy.c"
       - "trunk/user/shared/src/nvram_linux.c"
       - "trunk/user/shared/src/nvram_linux.h"
+      - "trunk/user/shared/src/rtutils.c"
+      - "trunk/user/shared/src/rtutils.h"
+      - "trunk/user/shared/src/wlan_nvram_write_policy.h"
+      - "trunk/user/shared/tests/wlan_nvram_write_policy.c"
       - "trunk/user/rc/src/rc_notify_batch_policy.h"
       - "trunk/user/rc/src/rstats.c"
       - "trunk/user/rc/src/service_lifecycle_policy.h"
@@ -520,6 +524,10 @@ on:
       - "trunk/user/rc/src/tests/nvram_restore_policy.c"
       - "trunk/user/shared/src/nvram_linux.c"
       - "trunk/user/shared/src/nvram_linux.h"
+      - "trunk/user/shared/src/rtutils.c"
+      - "trunk/user/shared/src/rtutils.h"
+      - "trunk/user/shared/src/wlan_nvram_write_policy.h"
+      - "trunk/user/shared/tests/wlan_nvram_write_policy.c"
       - "trunk/user/rc/src/rc_notify_batch_policy.h"
       - "trunk/user/rc/src/rstats.c"
       - "trunk/user/rc/src/service_lifecycle_policy.h"
@@ -2870,6 +2878,72 @@ jobs:
             -I trunk/user/rc/src trunk/user/rc/src/tests/dnsmasq_file.c \
             -o "$RUNNER_TEMP/dnsmasq-file-policy"
           ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/dnsmasq-file-policy"
+
+      - name: Compile and run checked WLAN NVRAM publication regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/shared/src \
+            trunk/user/shared/tests/wlan_nvram_write_policy.c \
+            -o "$RUNNER_TEMP/wlan-nvram-write-policy"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/wlan-nvram-write-policy"
+
+      - name: Verify boot-critical WLAN NVRAM write failures abort initialization
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          def function_body(source, signature):
+              start = source.find(signature)
+              assert start >= 0, "missing function: " + signature
+              brace = source.find("{", start + len(signature))
+              assert brace >= 0, "missing function body: " + signature
+              depth = 0
+              for pos in range(brace, len(source)):
+                  if source[pos] == "{":
+                      depth += 1
+                  elif source[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return source[brace + 1:pos]
+              raise AssertionError("unterminated function: " + signature)
+
+          rc = Path("trunk/user/rc/src/rc.c").read_text()
+          shared = Path("trunk/user/shared/src/rtutils.c").read_text()
+          header = Path("trunk/user/shared/src/rtutils.h").read_text()
+          policy = Path("trunk/user/shared/src/wlan_nvram_write_policy.h").read_text()
+          regression = Path("trunk/user/shared/tests/wlan_nvram_write_policy.c").read_text()
+
+          boot = function_body(rc, "nvram_convert_misc_values(void)")
+          assert "rc_nvram_wlan_set_checked(" in boot
+          assert "rc_nvram_wlan_set_int_checked(" in boot
+          assert "nvram_wlan_set(" not in boot
+          assert "nvram_wlan_set_int(" not in boot
+          for band, keys in (
+              (1, ("ssid", "ssid2", "wpa_mode", "gmode", "HT_BW", "stream_tx", "stream_rx")),
+              (0, ("ssid", "ssid2", "gmode", "HT_BW", "stream_tx", "stream_rx")),
+          ):
+              for key in keys:
+                  assert ('rc_nvram_wlan_set_checked(%d, "%s"' % (band, key) in boot or
+                          'rc_nvram_wlan_set_int_checked(%d, "%s"' % (band, key) in boot), (band, key)
+          assert 'return status;' in boot
+          assert "nvram_wlan_set_status" in header
+          assert "nvram_wlan_set_int_status" in header
+          assert "wlan_nvram_write_value_status(" in shared
+          assert "wlan_nvram_write_int_status(" in shared
+          assert "return nvram_set(name, value);" in shared
+          assert "wlan_nvram_write_status(api_result, saved_errno)" in policy
+          assert "ENAMETOOLONG" in policy and "saved_errno" in policy
+          for case in ("test_radio_band_names_and_values",
+                       "test_integer_values_use_checked_string_write",
+                       "test_backend_errno_is_preserved",
+                       "test_missing_errno_and_unexpected_positive_result_fail_closed",
+                       "test_invalid_arguments_do_not_touch_backend"):
+              assert case in regression, "missing regression case: " + case
+
+          print("Boot-critical WLAN NVRAM checked-write source contract: PASS")
+          PY
 
       - name: Verify RC user-config copy errors abort staged publication
         run: |
