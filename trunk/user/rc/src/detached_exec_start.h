@@ -150,7 +150,7 @@ rc_detached_exec_fallback_restore_sigchld(const sigset_t *original_mask,
 		return EINVAL;
 	originally_blocked =
 		rc_detached_exec_original_mask_has_sigchld(original_mask);
-	if (originally_blocked < 0)
+	if (originally_blocked != 0 && originally_blocked != 1)
 		return originally_blocked;
 	if (originally_blocked)
 		return 0;
@@ -304,7 +304,7 @@ rc_detached_exec_start_with_ops(char *const argv[], pid_t *child_pid,
 		if (read_status == 0)
 			(void)rc_detached_exec_stop_unverified_child(child, signal_child);
 		(void)rc_detached_exec_fallback_restore_sigchld(
-		&original_mask, &blocked_mask);
+			&original_mask, &blocked_mask);
 		errno = mask_status;
 		return mask_status;
 	}
