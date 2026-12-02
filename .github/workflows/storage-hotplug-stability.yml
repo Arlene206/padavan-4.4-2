@@ -1961,7 +1961,10 @@ jobs:
           assert 'spindown_mount_snapshot=${spindown_mount_snapshot%.}' in spindown
           assert 'case "$spindown_mount_snapshot" in' in spindown
           assert "spindown mount inventory requires trailing newline: PASS" in spindown_test
-          assert "suffix ~ /^[0-9]+$/ || suffix ~ /^p[0-9]+$/" in spindown
+          assert 'p[1-9]*) spindown_source_suffix=${spindown_source_suffix#p} ;;' in spindown
+          assert 'p[1-9]*) spindown_candidate_suffix=${spindown_candidate_suffix#p} ;;' in spindown
+          assert '"$spindown_mount_device_root/$spindown_mount_device"p[1-9]*' in spindown
+          assert "sda-nested-volume" in spindown_test
           assert '0) exit 1 ;; # mounted; do not spin down' in spindown
           assert '*) exit 1 ;; # cannot prove the disk is unused' in spindown
           assert 'if [ ! -r "/sys/block/$1/removable" ]; then' in spindown
