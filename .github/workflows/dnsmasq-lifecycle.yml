@@ -1344,6 +1344,6 @@ jobs:
       - name: Verify Wing DNSMasq updates use the managed RC lifecycle
         run: |
           set -eu
-          sh -n trunk/user/wing/tests/wing_dnsmasq_lifecycle.sh
-          sh trunk/user/wing/tests/wing_dnsmasq_lifecycle.sh
+          bash -n trunk/user/wing/tests/wing_dnsmasq_lifecycle.sh
+          bash trunk/user/wing/tests/wing_dnsmasq_lifecycle.sh
           python3 scripts/check_wing_dnsmasq_lifecycle.py
