@@ -86,6 +86,112 @@ static int test_index_readiness_closes_both_missing_stream_cases(void)
         test_index_readiness_closes_incomplete_pair_(0);
 }
 
+
+static int test_index_io_queries_close_incomplete_pair_(
+    int operation, int missing_data)
+{
+    UDB *db = UDB_new();
+    JFile *file;
+    FILE *lost_stream;
+    PID_TYPE pid;
+    long expected_count;
+    char path[160];
+    int path_len, query_rejected = 0, result = 0;
+    const char payload[] = "committed-before-index-query-pair-loss";
+
+    if (db == NULL)
+        return 0;
+    path_len = snprintf(path, sizeof(path), "udb_index_query_pair_%d_%d_%ld",
+        operation, missing_data, (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path))
+        goto done;
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    UDB_beginTransaction(db);
+    pid = UDB_put_(db, Datum_FromCString_(payload));
+    if (!UDB_isOpen(db) || pid == 0)
+        goto done;
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db) || !has_value(db, pid, payload))
+        goto done;
+
+    file = db->index->file;
+    if (file == NULL || file->file == NULL || file->log == NULL)
+        goto done;
+    lost_stream = missing_data ? file->file : file->log;
+    if (missing_data)
+        file->file = NULL;
+    else
+        file->log = NULL;
+    if (fclose(lost_stream) != 0)
+        goto done;
+
+    errno = 0;
+    switch (operation) {
+        case 0:
+            query_rejected = UDBIndex_posForPid_(db->index, pid) == 0;
+            break;
+        case 1:
+            query_rejected = UDBIndex_pidCount(db->index) == -1;
+            break;
+        case 2:
+            query_rejected = UDBIndex_nextPid(db->index) == 0;
+            break;
+        case 3:
+            query_rejected = !UDBIndex_findHoles(db->index);
+            break;
+        case 4:
+            query_rejected = UDBIndex_allocPid(db->index) == 0;
+            break;
+        case 5:
+            query_rejected = !UDBIndex_isReservedPid_(db->index, pid);
+            break;
+        default:
+            goto done;
+    }
+    if (!query_rejected || file->file != NULL || file->log != NULL ||
+        errno != EIO) {
+        fprintf(stderr,
+            "index I/O query did not close an incomplete pair "
+            "(operation=%d missing_data=%d)\\n",
+            operation, missing_data);
+        goto done;
+    }
+
+    UDB_close(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db) || !has_value(db, pid, payload)) {
+        fprintf(stderr, "index query pair failure damaged committed data\\n");
+        goto done;
+    }
+    expected_count = UDBIndex_pidCount(db->index);
+    if (expected_count <= (long)pid)
+        goto done;
+    result = 1;
+
+done:
+    UDB_delete(db);
+    UDB_free(db);
+    return result;
+}
+
+static int test_index_io_queries_close_both_missing_stream_sides(void)
+{
+    int operation, missing_data;
+    for (missing_data = 0; missing_data <= 1; ++missing_data) {
+        for (operation = 0; operation < 6; ++operation) {
+            if (!test_index_io_queries_close_incomplete_pair_(
+                    operation, missing_data))
+                return 0;
+        }
+    }
+    return 1;
+}
+
 int main(void)
 {
     UDB *db = UDB_new();
@@ -106,6 +212,10 @@ int main(void)
     UDB_setPath_(db, path);
     if (!test_index_readiness_closes_both_missing_stream_cases())
         goto done;
+    if (!test_index_io_queries_close_both_missing_stream_sides()) {
+        fprintf(stderr, "index I/O APIs left an incomplete persistence pair open\\n");
+        goto done;
+    }
     UDB_delete(db);
     UDB_open(db);
     if (!UDB_isOpen(db) || UDBIndex_nextPid(db->index) != 1) {

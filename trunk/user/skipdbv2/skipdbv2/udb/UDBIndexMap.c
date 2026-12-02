@@ -86,8 +86,7 @@ PID_TYPE UDBIndex_posForPid_(UDBIndex *self, PID_TYPE pid)
 	long previous_file_pos, previous_max_pos;
 	int read_ok;
 
-	if (NULL == self || NULL == self->file || NULL == self->file->file ||
-		self->file->maxPos < 0 ||
+	if (!UDBIndex_hasStreams_(self) || self->file->maxPos < 0 ||
 		!UDBIndex_offsetForPid_(pid, &offset))
 		return 0;
 
@@ -224,7 +223,7 @@ long UDBIndex_pidCount(UDBIndex *self)
 {
 	long end_pos, previous_file_pos, previous_max_pos;
 
-	if (NULL == self || NULL == self->file || NULL == self->file->file)
+	if (!UDBIndex_hasStreams_(self))
 		return -1;
 	previous_file_pos = self->file->pos;
 	previous_max_pos = self->file->maxPos;

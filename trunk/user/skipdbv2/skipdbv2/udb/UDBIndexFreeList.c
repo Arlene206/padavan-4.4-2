@@ -121,7 +121,7 @@ int UDBIndex_findHoles(UDBIndex *self)
 	PID_TYPE pid;
 	long pid_count;
 
-	if (!UDBIndex_pidListsHaveValidStorage_(self) || NULL == self->file->file)
+	if (!UDBIndex_hasStreams_(self) || !UDBIndex_pidListsHaveValidStorage_(self))
 		return 0;
 	pid_count = UDBIndex_pidCount(self);
 	if (pid_count <= 0)
@@ -184,7 +184,7 @@ PID_TYPE UDBIndex_allocPid(UDBIndex *self)
 	size_t offset;
 	long end_pos;
 
-	if (!UDBIndex_hasFile_(self) || !UDBIndex_pidListsHaveValidStorage_(self))
+	if (!UDBIndex_hasStreams_(self) || !UDBIndex_pidListsHaveValidStorage_(self))
 		return 0;
 
 	hole = (PID_TYPE)List_top(self->holes);
@@ -220,7 +220,7 @@ int UDBIndex_isReservedPid_(UDBIndex *self, PID_TYPE pid)
 {
 	PID_TYPE pos;
 
-	if (!UDBIndex_hasFile_(self) ||
+	if (!UDBIndex_hasStreams_(self) ||
 		!UDBIndex_hasReservation_(self, pid))
 		return 0;
 	pos = UDBIndex_posForPid_(self, pid);
