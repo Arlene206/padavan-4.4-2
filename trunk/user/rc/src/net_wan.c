@@ -4021,6 +4021,16 @@ start_wan(void)
 						logmessage(LOGNAME, "WAN physical interface setup incomplete on %s (status=%d)",
 							wan_ifname, wanx_status);
 					}
+					if (!i_pppoe && wanx_status != 0) {
+						logmessage(LOGNAME,
+							   "aborting USB modem RAS startup for unit %d: physical WAN setup failed (status=%d)",
+							   unit, wanx_status);
+						vlan_result = restore_wan_after_firewall_failure(
+							unit, wan_ifname);
+						wan_start_status = rc_first_service_start_status(
+							wan_start_status, vlan_result);
+						continue;
+					}
 				}
 				
 				/* Rebuild required firewall policy before exposing the RAS client. */

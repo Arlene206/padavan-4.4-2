@@ -479,7 +479,30 @@ for operation in (
     assert "wan_start_status = rc_first_service_start_status" in failure_path, (
         operation + " failures must reach the WAN startup result"
     )
-wanx = compact(body(WAN_SOURCE, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)"))
+usb_ras_start = wan_start.index("char *ppp_ifname = IFNAME_RAS;")
+usb_ras_end = wan_start.index(
+    "/* Rebuild required firewall policy before exposing the RAS client. */",
+    usb_ras_start,
+)
+usb_ras_branch = wan_start[usb_ras_start:usb_ras_end]
+usb_wanx_error = usb_ras_branch.index("if (wanx_status != 0)")
+usb_wanx_abort = usb_ras_branch.index(
+    "if (!i_pppoe && wanx_status != 0)", usb_wanx_error
+)
+assert usb_wanx_error < usb_wanx_abort
+usb_wanx_capture = re.search(
+    r"wan_start_status\\s*=\\s*rc_first_service_start_status\\s*\\(\\s*wan_start_status\\s*,\\s*wanx_status\\s*\\)\\s*;",
+    usb_ras_branch[usb_wanx_error:usb_wanx_abort],
+)
+assert usb_wanx_capture, "USB RAS physical WAN setup failures must reach start_wan() status"
+usb_wanx_abort_end = usb_ras_branch.index("continue;", usb_wanx_abort)
+usb_wanx_abort_body = usb_ras_branch[usb_wanx_abort:usb_wanx_abort_end]
+assert "restore_wan_after_firewall_failure" in usb_wanx_abort_body
+assert "aborting USB modem RAS startup" in usb_wanx_abort_body
+assert usb_wanx_abort_end > usb_wanx_abort
+assert "launch_wan_modem_ras(unit)" not in usb_wanx_abort_body
+
+wanx = compact(body(WAN_SOURCE, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)"))wanx = compact(body(WAN_SOURCE, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)"))
 static_man_validation = "if (!dhcp_lease_ipv4_is_valid(man_addr) || !dhcp_lease_netmask_is_valid(man_mask))"
 assert static_man_validation in wanx, "static MAN must reject malformed IPv4 address/netmask"
 man_invalid_pos = wanx.index(static_man_validation)
@@ -589,10 +612,9 @@ assert "wan_start_status = rc_first_service_start_status" in ipoe_branch[dhcp_po
 
 aggregate_pattern = r"wan_start_status\s*=\s*rc_first_service_start_status\s*\(\s*wan_start_status\s*,\s*vlan_result\s*\)\s*;"
 aggregate_matches = list(re.finditer(aggregate_pattern, wan_start))
-# Checked NVRAM failures and the new USB/standard-PPP WISP association
-# gates feed first-error aggregation as well; 6 gate/rollback aggregation sites
-# increase the checked start_wan() total from 39 to 45.
-assert len(aggregate_matches) == 45
+# Checked NVRAM failures, WISP association gates and USB RAS physical-WAN
+# rollback feed first-error aggregation; the checked start_wan() total is 46.
+assert len(aggregate_matches) == 46
 
 # Each checked protocol/interface pair publication failure retains both
 # results: the failed NVRAM write and the physical-WAN recovery attempt.
