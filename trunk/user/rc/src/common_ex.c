@@ -515,8 +515,16 @@ int
 restart_all_sysctl(void)
 {
 	int restart_status = 0;
+	int is_ap_mode = 0, ap_mode_status;
 
-	if (!get_ap_mode()) {
+	ap_mode_status = get_ap_mode_status(&is_ap_mode);
+	if (ap_mode_status != 0) {
+		restart_status = ap_mode_status;
+		logmessage(LOGNAME,
+			   "cannot determine router/AP mode; refusing router-specific sysctl refresh (status=%d)",
+			   ap_mode_status);
+		errno = ap_mode_status;
+	} else if (!is_ap_mode) {
 		int operation_status;
 		int passthrough_status;
 		int syncookies_enabled = 1;

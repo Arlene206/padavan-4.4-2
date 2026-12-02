@@ -61,6 +61,18 @@ for marker in (
     assert marker in regression, marker
 assert "int update_router_mode(void);" in header
 
+sysctl = body(common, "restart_all_sysctl(void)")
+sysctl_compact = " ".join(sysctl.split())
+mode_read = sysctl.index("ap_mode_status = get_ap_mode_status(&is_ap_mode)")
+mode_error = sysctl.index("if (ap_mode_status != 0)", mode_read)
+router_gate = sysctl.index("else if (!is_ap_mode)", mode_error)
+first_router_operation = sysctl.index("set_nf_conntrack()", router_gate)
+assert mode_read < mode_error < router_gate < first_router_operation
+assert "restart_status = ap_mode_status;" in sysctl
+assert "refusing router-specific sysctl refresh" in sysctl
+assert "get_ap_mode()" not in sysctl
+assert "return restart_status;" in sysctl
+
 full_wan = body(wan, "full_restart_wan(void)")
 mode_read = full_wan.index("ap_mode_status = get_ap_mode_status(&is_ap_mode)")
 mode_error = full_wan.index("if (ap_mode_status != 0)", mode_read)
