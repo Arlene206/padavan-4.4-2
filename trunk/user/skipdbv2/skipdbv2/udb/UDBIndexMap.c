@@ -128,9 +128,14 @@ int UDBIndex_setPos_forPid_(UDBIndex *self, PID_TYPE pos, PID_TYPE pid)
 		(pid == 0 && pos != 0))
 		return 0;
 
+	/*
+	 * A newly reserved slot can extend the logical journaled length before
+	 * its entry reaches the data file. EOF therefore means "not mapped yet"
+	 * for this transaction-owned PID; hard read errors remain fatal.
+	 */
 	{
-		PID_TYPE pending_size;
-		int pending_has_record;
+		PID_TYPE pending_size = 0;
+		int pending_has_record = 0;
 		int pending_result = UDBIndex_transactionMappingForPid_(self, pid,
 			&old_pos, &pending_size, &pending_has_record);
 		(void)pending_size;
