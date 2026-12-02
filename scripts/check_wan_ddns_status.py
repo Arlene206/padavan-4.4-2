@@ -149,17 +149,26 @@ for marker in (
     require(marker in POLICY_TEST, f"host regression is missing {marker}")
 
 writer = function_body(SERVICES_SOURCE, "write_inadyn_conf(const char *conf_file)")
-snapshot_call = writer.index("rc_wan_nvram_copy_snapshot(")
+snapshot_reader = function_body(SERVICES_SOURCE, "inadyn_config_nvram_snapshot_read(char **config_value)")
+snapshot_call = writer.index("inadyn_config_nvram_snapshot_read(config_value)")
 parse_first = writer.index('inadyn_parse_config_integer("ddns_period"')
 config_open = writer.index("inadyn_config_file_open(conf_file")
 require(snapshot_call < parse_first < config_open,
         "Inadyn writer must snapshot configuration before validating/staging")
+require("rc_wan_nvram_copy_value(" in snapshot_reader and
+        "if (status == 0 && ddns_source == 2)" in snapshot_reader and
+        'inadyn_config_nvram_names[INADYN_CFG_MAN_IFNAME]' in snapshot_reader,
+        "Inadyn MAN interface must be conditionally read from the checked NVRAM transaction")
+require("get_man_ifname(" not in writer and
+        "config_value[INADYN_CFG_MAN_IFNAME]" in writer,
+        "Inadyn MAN config must consume the checked snapshot, not the lossy getter")
 for key in (
     "ddns_period", "ddns_forced", "ddns_source", "ddns_ipv6", "ddns_ssl",
     "ddns_wildcard_x", "ddns2_ssl", "ddns2_wildcard_x", "ddns_checkip",
     "ddns2_checkip", "ddns_server_x", "ddns_hostname_x", "ddns_hostname2_x",
     "ddns_hostname3_x", "ddns_username_x", "ddns_passwd_x", "ddns_cst_svr",
     "ddns_cst_url", "ddns2_server", "ddns2_hname", "ddns2_user", "ddns2_pass",
+    "wan0_ifname",
 ):
     require(f'"{key}"' in SERVICES_SOURCE, f"Inadyn config snapshot omits {key}")
 require("nvram_safe_get(" not in writer and

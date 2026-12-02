@@ -184,12 +184,12 @@ config_writer = body("write_inadyn_conf(const char *conf_file)")
 snapshot_reader = body("inadyn_config_nvram_snapshot_read(char **config_value)")
 assert "rc_wan_nvram_copy_value(" in snapshot_reader
 assert "inadyn_config_file_read_integer_status(" in snapshot_reader
-assert "if (ddns_source == 2)" in snapshot_reader
+assert "if (status == 0 && ddns_source == 2)" in snapshot_reader
 assert "INADYN_CFG_MAN_IFNAME" in snapshot_reader
 assert 'inadyn_config_nvram_names[INADYN_CFG_MAN_IFNAME]' in snapshot_reader
 assert "inadyn_nvram_snapshot_end(&transaction)" in snapshot_reader
 assert "rc_wan_nvram_write_status(end_result, end_errno)" in snapshot_reader
-assert snapshot_reader.index("inadyn_config_file_read_integer_status(") < snapshot_reader.index("if (ddns_source == 2)") < snapshot_reader.index('config_value[INADYN_CFG_MAN_IFNAME]')
+assert snapshot_reader.index("inadyn_config_file_read_integer_status(") < snapshot_reader.index("if (status == 0 && ddns_source == 2)") < snapshot_reader.index('config_value[INADYN_CFG_MAN_IFNAME]')
 assert "inadyn_config_nvram_snapshot_read(config_value)" in config_writer
 assert "get_man_ifname(" not in config_writer
 assert "config_value[INADYN_CFG_MAN_IFNAME]" in config_writer
