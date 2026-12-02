@@ -47,6 +47,7 @@
 //#include "fis.h"
 #include "mtd.h"
 #include "mtd_image_read.h"
+#include "mtd_seek_policy.h"
 
 //#include <libubox/md5.h>
 
@@ -552,7 +553,11 @@ resume:
 	}
 	if (part_offset > 0) {
 		fprintf(stderr, "Seeking on mtd device '%s' to: %zu\n", mtd, part_offset);
-		lseek(fd, part_offset, SEEK_SET);
+		if (mtd_seek_absolute(lseek, fd, part_offset) < 0) {
+			perror("seek to MTD partition offset");
+			close(fd);
+			return -1;
+		}
 	}
 
 	indicate_writing(mtd);
@@ -622,8 +627,12 @@ resume:
 					skip_bad_blocks += erasesize;
 					e += erasesize;
 
-					// Move the file pointer along over the bad block.
-					lseek(fd, erasesize, SEEK_CUR);
+					/* Move the file pointer past the bad erase block. */
+					if (mtd_seek_relative(lseek, fd, (off_t)erasesize) < 0) {
+						perror("seek past bad MTD erase block");
+						close(fd);
+						return -1;
+					}
 					continue;
 				}
 

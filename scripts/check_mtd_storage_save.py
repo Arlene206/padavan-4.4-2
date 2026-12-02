@@ -11,6 +11,8 @@ backup_test = (ROOT / "trunk/user/scripts/tests/mtd_storage_backup_failure.sh").
 mtd_writer = (ROOT / "trunk/user/mtd_write/src/mtd.c").read_text()
 mtd_read_header = (ROOT / "trunk/user/mtd_write/src/mtd_image_read.h").read_text()
 mtd_read_test = (ROOT / "trunk/user/mtd_write/tests/mtd_image_read.c").read_text()
+mtd_seek_header = (ROOT / "trunk/user/mtd_write/src/mtd_seek_policy.h").read_text()
+mtd_seek_test = (ROOT / "trunk/user/mtd_write/tests/mtd_seek_policy.c").read_text()
 
 match = re.search(r"(?ms)^func_save\(\)\n\{(.*?)^\}\s*$", source)
 if match is None:
@@ -96,4 +98,20 @@ for token in (
 ):
     assert token in mtd_read_test, "MTD writer regression misses " + token
 
-print("MTD storage save/backup and writer read-error propagation contract: PASS")
+assert '#include "mtd_seek_policy.h"' in mtd_writer
+assert "mtd_seek_absolute(lseek, fd, part_offset)" in writer
+assert "mtd_seek_relative(lseek, fd, (off_t)erasesize)" in writer
+assert "errno = EOVERFLOW;" in mtd_seek_header
+assert "actual != target" in mtd_seek_header
+assert "seek_file(fd, offset, SEEK_CUR) < 0" in mtd_seek_header
+for token in (
+    "mtd_seek_absolute", "mtd_seek_relative",
+    "absolute seek error was ignored",
+    "absolute seek that landed at the wrong offset was accepted",
+    "bad-block relative seek error was ignored",
+    "absolute offset that cannot fit in off_t was accepted",
+    "MTD seek failure propagation regression: PASS",
+):
+    assert token in mtd_seek_test, "MTD seek regression misses " + token
+
+print("MTD storage save/backup, image-read and seek failure propagation contracts: PASS")

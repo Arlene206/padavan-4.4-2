@@ -50,6 +50,7 @@ on:
       - "trunk/user/aliddns/src/**"
       - "trunk/user/mtd_write/src/mtd.c"
       - "trunk/user/mtd_write/src/mtd_image_read.h"
+      - "trunk/user/mtd_write/src/mtd_seek_policy.h"
       - "trunk/user/shared/src/pids.c"
       - "trunk/user/shared/src/bin_sem_asus.c"
       - "trunk/user/shared/scripts/process_lifecycle.sh"

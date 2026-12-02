@@ -1,0 +1,50 @@
+#include <errno.h>
+#include <stdio.h>
+#include <sys/types.h>
+#include "../src/mtd_seek_policy.h"
+static off_t mock_result;
+static int mock_error, mock_calls, mock_fd, mock_whence;
+static off_t mock_offset;
+static off_t mock_lseek(int fd, off_t offset, int whence)
+{
+    mock_calls++; mock_fd=fd; mock_offset=offset; mock_whence=whence;
+    if (mock_error) { errno=mock_error; return (off_t)-1; }
+    return mock_result;
+}
+static int fail(const char *message)
+{
+    fprintf(stderr,"MTD seek failure propagation regression: FAIL: %s\n",message);
+    return 1;
+}
+int main(void)
+{
+    int status;
+    mock_calls=0; mock_error=0; mock_result=(off_t)1234;
+    status=mtd_seek_absolute(mock_lseek,7,(size_t)1234);
+    if(status!=0||mock_calls!=1||mock_fd!=7||mock_offset!=(off_t)1234||mock_whence!=SEEK_SET)
+        return fail("absolute seek did not preserve the exact requested offset");
+    mock_calls=0; mock_error=EIO; errno=0;
+    status=mtd_seek_absolute(mock_lseek,8,(size_t)4096);
+    if(status!=-1||errno!=EIO||mock_calls!=1)
+        return fail("absolute seek error was ignored");
+    mock_calls=0; mock_error=0; mock_result=(off_t)4095; errno=0;
+    status=mtd_seek_absolute(mock_lseek,9,(size_t)4096);
+    if(status!=-1||errno!=EIO||mock_calls!=1)
+        return fail("absolute seek that landed at the wrong offset was accepted");
+    mock_calls=0; mock_error=ESPIPE; errno=0;
+    status=mtd_seek_relative(mock_lseek,10,(off_t)65536);
+    if(status!=-1||errno!=ESPIPE||mock_calls!=1||mock_whence!=SEEK_CUR||mock_offset!=(off_t)65536)
+        return fail("bad-block relative seek error was ignored");
+    mock_calls=0; mock_error=0; mock_result=(off_t)81920;
+    status=mtd_seek_relative(mock_lseek,11,(off_t)65536);
+    if(status!=0||mock_calls!=1||mock_whence!=SEEK_CUR)
+        return fail("successful bad-block relative seek was rejected");
+    errno=0; status=mtd_seek_absolute(mock_lseek,12,(size_t)-1);
+    if(status!=-1||errno!=EOVERFLOW)
+        return fail("absolute offset that cannot fit in off_t was accepted");
+    errno=0; status=mtd_seek_absolute(NULL,13,(size_t)1);
+    if(status!=-1||errno!=EINVAL)
+        return fail("missing seek operation was not rejected");
+    puts("MTD seek failure propagation regression: PASS");
+    return 0;
+}
