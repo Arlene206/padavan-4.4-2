@@ -1,38 +1,48 @@
-# Current handoff — 2026-12-03 05:56 CST (PID 1 notification read-error retry)
+# Current handoff — 2026-12-03 (detached-worker exec-handshake rollback)
 
 ## Current repository state
 
-- Repository `Arlene206/padavan-4.4-2`; active `main`: `6fdce85e337f83b8769e7b5aea66d507c519c051`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only. No force push, side branch or PR.
-- Latest product-source slice `6fdce85e337f83b8769e7b5aea66d507c519c051` fixes PID 1 notification directory read failures. The bounded queue scan now distinguishes EOF from `readdir()` errors in both passes, preserves the error, and schedules a five-second SIGALRM retry without postponing an earlier deferred alarm. Open/fdopendir/dirfd failures also schedule retry. The retry is executed from PID 1 main context only when router-ready.
-- Exact SHA6fd Process lifecycle #46979122732 PASS, including GNU89/ASan/UBSan RC notification policy test step 102 and Python source contract; Process inventory #46979123761 PASS; AI handoff #46979122673 PASS; PID 1 notification queue #46979122562 PASS. USB storage #46979123735, AliyunDrive #46979122611, DNSMasq #46979124190, EEPROM/MTD #46979122567 and the other observed completed runs also PASS. Latest scan of 50 exact-head push workflow runs had 49 completed SUCCESS and no FAIL; only XY-C1 #46979124073 remained IN_PROGRESS.
-- XY-C1 #46979124073 exact source SHA6fd: input detector SUCCESS; Build XY-C1 IN_PROGRESS; TRX verification and artifact upload PENDING. No L3 claim for SHA6fd yet.
-- Previous product SHA `39b443cf123531a47d7c309074cf83b57f450e08` did complete Build XY-C1, TRX verification and artifact upload SUCCESS, yielding artifact ID `15658845841`, 12,907,129 bytes. That validates only SHA39. Physical hardware L4 remains NOT VERIFIED.
-- The mdev config-link fail-closed fix remains in SHA39 and was exact-SHA Process/mdev validated. Complete historical engineering log remains intact; this checkpoint prepends a new entry to the existing 107,819-character / 869-line `dev_log.md` rather than replacing its history.
-- No local checkout/compiler/build tree is available. All reported executable tests/builds are from the named GitHub Actions runs.
+- Repository: `Arlene206/padavan-4.4-2`; active `main`: `ed85ac9153943ff4c1507a852ad2a90e0b369feb`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
+- Three atomic source commits in this development slice:
+  - `42ff17c4dac569d385707882d184ee6ba04dda22` — roll back a detached worker when the parent-side exec-status pipe read fails.
+  - `736a911279da34c114be3a51efd8363238d0c0e7` — preserve the caller's pre-existing SIGCHLD mask in the cleanup fallback.
+  - `ed85ac9153943ff4c1507a852ad2a90e0b369feb` — propagate the positive errno returned by invalid saved-mask inspection.
+- Exact-head Actions for `ed85ac9153943ff4c1507a852ad2a90e0b369feb`:
+  - Process inventory and lifecycle fail-closed regression #46983367362, job 143830410166: SUCCESS, 124/124. The detached-worker exec-handshake rollback regression and RC integration-boundary check both passed.
+  - Process inventory #46983367393, job 143830309898: SUCCESS, 5/5; generated inventory artifact #15661411221 (analysis artifact, not firmware output).
+  - NVRAM transaction boundary audit #46983367435, job 143830477224: SUCCESS, 24/24.
+  - AP/router mode checked-consumer regression #46983367369, job 143830307699: SUCCESS, 6/6.
+  - PID 1 notification queue stability regression #46983367354, job 143830307871: SUCCESS, 12/12.
+  - XY-C1 Firmware Validation #46983367346, job 143830308052: IN_PROGRESS at `Build XY-C1`; production-input detector SUCCESS, TRX verification PENDING, artifact upload PENDING. Do not claim firmware L3 until the build, TRX verification and upload succeed on this exact SHA.
+- No physical-router test evidence; L4 remains NOT VERIFIED. No local firmware checkout/compiler/build environment was available; executable tests and firmware validation are from GitHub Actions only.
 
-## Active task
+## Active task completed
 
-- Latest completed source task: make PID 1 notification queue handling recover from transient directory open/iteration errors instead of silently treating `readdir()` failure as EOF and stranding queued events.
-- No further source defect was proven in the follow-on PID 1/bridge/service-start audit during this session. Continue from exact source callers and testable failure paths; do not reopen closed work without new evidence.
+The detached launcher in `trunk/user/rc/src/detached_exec_start.h` uses a close-on-exec error pipe to distinguish successful `execvp()` from child-side exec failure. If the parent exhausted its bounded read/EINTR retries after the child had already exec'd, it could return an error while leaving the launched worker running and unaccounted for by the startup caller.
+
+The source now blocks SIGCHLD around the fork/handshake critical section, saving the original mask. If the parent cannot complete the handshake, it signals the exact child with SIGKILL before restoring the mask, preventing PID 1's SIGCHLD reaper from reaping/reusing that PID before rollback. The production wrapper uses normal `read()`/`kill()`; the regression injects a reader that first consumes actual close-on-exec EOF (proving `exec` succeeded), then returns EINTR beyond the retry budget. It launches a real `/bin/sleep` worker and verifies the child died by SIGKILL using `waitpid()`, and that the parent SIGCHLD mask was restored.
+
+The fallback for a rare mask-restore failure now unblocks SIGCHLD only if the caller's saved mask had it unblocked. A policy test covers both saved-mask states and invalid input. The follow-up correction propagates positive errno values from saved-mask inspection instead of treating them as a valid blocked state.
+
+The Process lifecycle workflow compiles this regression as GNU89 with `-Wall -Wextra -Werror -fsanitize=address,undefined` and runs it with ASan/UBSan. The executable regression and integration-boundary check passed on exact SHA `ed85ac9`.
 
 ## Verification boundary
 
-- SHA6fd: Process lifecycle, RC notification policy regression, source wiring contract, Process inventory and PID 1 notification queue workflows PASS. The current source diff is not yet L3 validated.
-- SHA6fd XY-C1 #46979124073: Build is IN_PROGRESS; TRX and artifact upload have not completed. Recheck the exact run; only claim L3 when Build XY-C1, Verify TRX output and upload-artifact all succeed on this source SHA.
-- SHA39 artifact #15658845841 validates its own source SHA only; do not reuse it as evidence for SHA6fd.
-- No physical router test evidence. L4 remains NOT VERIFIED.
-- No local build/test execution.
+- Current source SHA `ed85ac9153943ff4c1507a852ad2a90e0b369feb`: Process lifecycle, Process inventory, NVRAM audit, AP/router status consumers and PID 1 notification-queue regression all PASS.
+- Exact-SHA XY-C1 run #46983367346 / job 143830308052 remains the only observed validation in progress at the last poll. Build XY-C1 is running; Verify TRX output and upload-artifact have not started. L3 remains NOT VERIFIED.
+- Results from earlier SHAs that were cancelled or still running do not replace the exact-head checks above. Do not transfer earlier firmware artifacts to SHA `ed85ac9`.
+- No local compiler, test or firmware build was run. L4 has no physical hardware evidence.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`, frozen backup, and exact-SHA workflow runs for `6fdce85e337f83b8769e7b5aea66d507c519c051`. Recheck XY-C1 #46979124073 job 143814889361: Build, TRX verification, artifact upload and conclusion. Inspect logs if it failed; do not wait while unrelated independent source audits can proceed.
-2. Confirm the AI handoff validator runs on this docs checkpoint and that `dev_log.md` still contains its full prior history (at least 800 lines and over 100 KB).
-3. Continue the PID 1/service lifecycle audit with a distinct caller-backed failure path. Avoid speculative modifications and do not repeat the finished mdev-link or readdir-retry slices.
+1. Poll XY-C1 run #46983367346, job 143830308052, for exact head SHA `ed85ac9153943ff4c1507a852ad2a90e0b369feb`. Confirm `Build XY-C1`, `Verify TRX output` and `upload-artifact`; if it fails, fetch that job's logs and fix only the demonstrated failure.
+2. Continue the remaining concrete process-lifecycle caller audit using inventory artifact #15661411221 and current `main`. The shared `kill_services()` preflight/wait/escalation contract and several critical callers have been reviewed; prioritize an unreviewed, caller-backed failure path rather than repeating completed checks.
+3. Keep firmware L3 and physical-router L4 explicitly separate. Do not claim L3 based on host regression alone or L4 based on a successful cross-build.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Before ending, verify that live refs, exact-head Actions, archived development log, validation boundaries and the next action remain accurate.
+Before ending, refresh main, frozen backup and exact-head Actions; record only verified outcomes; preserve the full historical engineering log. Update `SESSION_HANDOFF.md` and prepend to `dev_log.md` in one atomic docs commit.
 
 ## Cross-session execution mandate
 

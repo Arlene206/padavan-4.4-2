@@ -1,3 +1,15 @@
+## 2026-12-03 — Roll back detached RC workers when the exec-status handshake fails
+
+- Process-lifecycle review found a concrete startup leak: the detached launcher could exhaust its bounded parent-side exec-status pipe read retries after `execvp()` had already succeeded, then return an error while the launched worker remained active. A caller could treat the start as failed and retry, creating an untracked duplicate.
+- Source commit `42ff17c4dac569d385707882d184ee6ba04dda22` adds an injectable read/signal seam, blocks SIGCHLD around fork and handshake, and kills the exact worker if the parent-side handshake fails before restoring the caller's signal mask. The regression first reads real CLOEXEC EOF and then injects more than the EINTR retry budget; it verifies the real `/bin/sleep` child is SIGKILLed and reaped with the expected signal. The Process lifecycle workflow compiles/runs it under GNU89, `-Wall -Wextra -Werror`, ASan and UBSan.
+- Follow-up commit `736a911279da34c114be3a51efd8363238d0c0e7` ensures the rare SIGCHLD-unblock fallback respects a pre-existing caller mask. Its test checks both saved-mask states and invalid input. Commit `ed85ac9153943ff4c1507a852ad2a90e0b369feb` fixes positive-errno propagation from the saved-mask query.
+- Exact SHA `ed85ac9153943ff4c1507a852ad2a90e0b369feb`: Process lifecycle #46983367362 SUCCESS (124/124, including detached-worker runtime regression and integration contract); Process inventory #46983367393 SUCCESS; NVRAM audit #46983367435 SUCCESS; AP/router consumer regression #46983367369 SUCCESS; PID 1 notification queue #46983367354 SUCCESS.
+- Exact-head XY-C1 #46983367346 / job 143830308052 remains IN_PROGRESS at Build XY-C1; input detection succeeded, but TRX verification and artifact upload are still pending. Firmware L3 is NOT VERIFIED. No local build was performed; physical-router L4 is NOT VERIFIED.
+- During follow-up review, checked the shared service-stop transaction's full preflight, identity validation, SIGTERM wait, SIGKILL re-preflight and caller behavior in several WAN, DNSMasq, Samba, storage, VPN and watchdog paths. No additional defect was proven; do not modify these paths on speculation. Continue with a distinct unreviewed caller-backed lifecycle failure case.
+- Main: `ed85ac9153943ff4c1507a852ad2a90e0b369feb`. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. No branch/PR/force push; source commits used complete Git trees and expected-SHA non-forced ref updates.
+
+---
+
 ## 2026-12-03 05:56 CST — Retry PID 1 notification queue directory read errors
 
 - Reviewed `handle_notifications()`: the first bounded `readdir()` loop treated an I/O error exactly like EOF because it did not clear/check `errno`. The later bounded-batch scan did log read failures, but did not preserve a retry request. Since SIGUSR1 notifications can coalesce, remaining queue items could stay on disk with no further wakeup.
