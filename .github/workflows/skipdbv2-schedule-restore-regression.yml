@@ -16,6 +16,8 @@ on:
       - "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBWrite.c"
       - "trunk/user/skipdbv2/skipdbv2/tests/skipdb_dirty_queue_oom.c"
       - "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDB.c"
+      - "trunk/user/skipdbv2/skipdbv2/udb/UDBRecovery.c"
+      - "trunk/user/skipdbv2/skipdbv2/tests/udb_transaction_lifecycle.c"
       - "trunk/user/skipdbv2/skipdbv2/CMakeLists.txt"
       - "trunk/user/skipdbv2/skipdbv2/tests/skipdb_lazy_record_oom.c"
   pull_request:
@@ -33,6 +35,8 @@ on:
       - "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBWrite.c"
       - "trunk/user/skipdbv2/skipdbv2/tests/skipdb_dirty_queue_oom.c"
       - "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDB.c"
+      - "trunk/user/skipdbv2/skipdbv2/udb/UDBRecovery.c"
+      - "trunk/user/skipdbv2/skipdbv2/tests/udb_transaction_lifecycle.c"
       - "trunk/user/skipdbv2/skipdbv2/CMakeLists.txt"
       - "trunk/user/skipdbv2/skipdbv2/tests/skipdb_lazy_record_oom.c"
   workflow_dispatch:

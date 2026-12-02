@@ -14,6 +14,40 @@ static int has_value(UDB *db, PID_TYPE pid, const char *expected)
         memcmp(value.data, expected, expected_size) == 0;
 }
 
+static int rejects_non_journaled_stream(UDB *db, JFile *file,
+    const char *stream_name)
+{
+    if (NULL == db || NULL == file)
+        return 0;
+
+    JFile_setJournalingOn_(file, 0);
+    if (file->journalingOn) {
+        fprintf(stderr, "%s journaling mode could not be disabled before open\n",
+            stream_name);
+        return 0;
+    }
+
+    UDB_open(db);
+    if (UDB_isOpen(db) ||
+        db->index->file->file != NULL || db->index->file->log != NULL ||
+        db->records->file->file != NULL || db->records->file->log != NULL) {
+        fprintf(stderr,
+            "UDB accepted %s with journaling disabled or opened files before rejecting it\n",
+            stream_name);
+        UDB_close(db);
+        JFile_setJournalingOn_(file, 1);
+        return 0;
+    }
+
+    JFile_setJournalingOn_(file, 1);
+    if (!file->journalingOn) {
+        fprintf(stderr, "%s journaling mode could not be restored\n",
+            stream_name);
+        return 0;
+    }
+    return 1;
+}
+
 int main(void)
 {
     UDB *db = UDB_new();
@@ -47,6 +81,13 @@ int main(void)
     }
 
     UDB_delete(db);
+    if (!rejects_non_journaled_stream(db, UDBIndex_jfile(db->index),
+            "index") ||
+        !rejects_non_journaled_stream(db, UDBRecords_jfile(db->records),
+            "records")) {
+        goto done;
+    }
+
     UDB_open(db);
     if (!UDB_isOpen(db)) {
         fprintf(stderr, "database open failed\n");

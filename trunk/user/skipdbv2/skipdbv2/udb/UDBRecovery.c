@@ -3,10 +3,21 @@
 #include <stdio.h>
 #include <errno.h>
 
-int UDB_streamsOpen_(UDB *self)
+/*
+ * UDB's commit marker makes the two-file transaction atomic only when both
+ * data streams journal their writes. A live FILE + log pair is insufficient:
+ * journaling-off streams write through before the marker can protect a crash.
+ */
+static int UDB_journalingEnabled_(UDB *self)
 {
 	return self != NULL && self->index != NULL && self->records != NULL &&
 		self->index->file != NULL && self->records->file != NULL &&
+		self->index->file->journalingOn && self->records->file->journalingOn;
+}
+
+int UDB_streamsOpen_(UDB *self)
+{
+	return UDB_journalingEnabled_(self) &&
 		self->index->file->file != NULL && self->index->file->log != NULL &&
 		self->records->file->file != NULL && self->records->file->log != NULL;
 }
@@ -20,6 +31,11 @@ void UDB_open(UDB *self)
 		NULL == self->index || NULL == self->records ||
 		NULL == self->index->file || NULL == self->records->file)
 		return;
+	/* Reject unsafe modes before creating/opening marker, data, or journal files. */
+	if (!UDB_journalingEnabled_(self)) {
+		fprintf(stderr, "UDB: coordinated transactions require journaling on both files\n");
+		return;
+	}
 
 	artifact_paths[0]=self->index->file->path;
 	artifact_paths[1]=self->index->file->logPath;
