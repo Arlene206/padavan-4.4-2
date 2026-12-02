@@ -2299,7 +2299,7 @@ jobs:
           assert "return rc_first_service_start_status(start_status, stop_status);" in iptv
           assert "test_first_failure_is_returned_after_all_operations" in bridge_regression
 
-          init_bridge = body(lan, "init_bridge(int is_ap_mode, int *switch_vlan_status)")
+          init_bridge = body(lan, "init_bridge(int is_ap_mode, int *switch_wan_status)")
           switch_vlan = body(lan, "switch_config_vlan(int first_call)")
           switch_vlan_restart = body(lan, "restart_switch_config_vlan(void)")
           switch_base = body(lan, "switch_config_base(void)")
@@ -2313,8 +2313,8 @@ jobs:
           bridge_add = body(netutils, "br_add_del_bridge(const char *brname, int is_add)")
           bridge_member_add = body(netutils, "br_add_del_if_internal(const char *brname, const char *ifname, int is_add,")
           module_loader = body(lan, "init_bridge_load_module_verified(const char *module_name, const char *module_param)")
-          assert ("int" + chr(10) + "init_bridge(int is_ap_mode, int *switch_vlan_status)") in lan
-          assert "int init_bridge(int is_ap_mode, int *switch_vlan_status);" in header
+          assert ("int" + chr(10) + "init_bridge(int is_ap_mode, int *switch_wan_status)") in lan
+          assert "int init_bridge(int is_ap_mode, int *switch_wan_status);" in header
           assert "operation_status = switch_config_vlan(1);" in init_bridge
           bridge_compact = " ".join(init_bridge.split())
           assert "if (rc_bridge_init_guest_ap_rollback_required(&bridge_status))" in bridge_compact
@@ -2354,7 +2354,8 @@ jobs:
           assert "nvram_get_checked(name, &stored_value)" in checked_wireless_reader
           assert "wireless_radio_nvram_int_status(" in checked_wireless_reader
           assert "int wireless_nvram_get_int_status(const char *name, int *value);" in header
-          assert "if (switch_vlan_status) *switch_vlan_status = 0;" in bridge_compact
+          assert "if (switch_wan_status) *switch_wan_status = EIO;" in bridge_compact
+          assert "int switch_vlan_setup_status = is_ap_mode ? 0 : EIO;" in bridge_compact
           assert "char lan_hwaddr[24];" in init_bridge
           assert 'nvram_safe_get("lan_hwaddr")' not in init_bridge
           lan_mac_read = bridge_compact.index('operation_status = rc_wan_nvram_copy_value( lan_nvram_get_checked, NULL, "lan_hwaddr", lan_hwaddr, sizeof(lan_hwaddr));')
@@ -2364,9 +2365,14 @@ jobs:
           assert "test_bridge_lan_hwaddr_cache_copy_is_stable" in bridge_init_regression
           assert "test_bridge_lan_hwaddr_read_error_aborts_preflight" in bridge_init_regression
           vlan_config = bridge_compact.index("operation_status = switch_config_vlan(1);")
-          vlan_capture = bridge_compact.index("*switch_vlan_status = operation_status;", vlan_config)
+          vlan_capture = bridge_compact.index("switch_vlan_setup_status = operation_status;", vlan_config)
           vlan_record = bridge_compact.index('rc_bridge_init_record(&bridge_status, "switch VLAN setup", operation_status);', vlan_capture)
-          assert vlan_config < vlan_capture < vlan_record
+          phy_reconcile = bridge_compact.index("switch_power_status = rc_bridge_init_switch_phy_reconcile(")
+          wan_publish = bridge_compact.index("*switch_wan_status = rc_bridge_init_wan_readiness_status(", phy_reconcile)
+          assert vlan_config < vlan_capture < vlan_record < phy_reconcile < wan_publish
+          assert 'rc_bridge_init_record(&bridge_status, "quiesce WAN PHY after switch topology failure", switch_power_status);' in init_bridge
+          assert "rc_bridge_init_wan_readiness_status" in bridge_init_policy
+          assert "test_wan_readiness_requires_confirmed_switch_isolation_and_phy" in bridge_init_regression
           assert 'rc_bridge_init_record(&bridge_status, "switch VLAN setup", operation_status);' in init_bridge
 
           start_lan_compact = " ".join(start_lan.split())
@@ -2508,10 +2514,14 @@ jobs:
           assert "operation_status = full_restart_wan();" in switch_vlan_restart
           assert "return start_status;" in switch_vlan_restart
           assert "int restart_switch_config_vlan(void);" in header
-          assert "int bridge_start_status = init_bridge(is_ap_mode, &switch_vlan_status);" in init_body
-          assert "int switch_vlan_status = 0;" in init_body
+          assert "int switch_wan_status = EIO;" in init_body
+          assert "int bridge_start_status = init_bridge(is_ap_mode, &switch_wan_status);" in init_body
           assert "boot_services_status, bridge_start_status);" in init_body
-          assert "init_bridge(is_ap_mode, &switch_vlan_status);" in init_body
+          assert "init_bridge(is_ap_mode, &switch_wan_status);" in init_body
+          wan_gate = init_body.index("firewall_startup_policy_wan_failure_status(")
+          wan_status_arg = init_body.index("switch_wan_status", wan_gate)
+          wan_start = init_body.index("start_wan();", wan_status_arg)
+          assert wan_gate < wan_status_arg < wan_start
           switch_notifications = body(init, "handle_notifications(void)")
           assert "get_ap_mode_status(&is_ap_mode)" in switch_notifications
           assert "bridge configuration skipped because AP/router mode cannot be verified" in switch_notifications
