@@ -1,5 +1,6 @@
 /* UDB record-header persistence, append, and removal operations. */
 #include "UDB.h"
+#include "UDBRecordInternal.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <limits.h>
@@ -45,7 +46,7 @@ int UDBRecord_remove(UDBRecord *self)
     /* Preserve the persisted PID and payload extent; only change the tag. */
     self->header = stored_header;
     self->header.tag = RECORD_TAG_EMPTY;
-    if (!UDBRecord_saveHeader(self)) {
+    if (!UDBRecord_saveHeaderAtKnownPosition_(self)) {
         self->header = stored_header;
         UDBRecord_restoreFileState_(self->file, old_pos, old_max);
         return 0;
@@ -55,7 +56,11 @@ int UDBRecord_remove(UDBRecord *self)
 
 // save ----------------------------------------- 
 
-int UDBRecord_saveHeader(UDBRecord *self)
+/*
+ * Internal writer for operations that have already validated or constructed
+ * the physical extent (append, remove, and compaction).
+ */
+int UDBRecord_saveHeaderAtKnownPosition_(UDBRecord *self)
 {
     long old_pos, old_max;
 
@@ -66,6 +71,13 @@ int UDBRecord_saveHeader(UDBRecord *self)
         self->pos > (PID_TYPE)LONG_MAX ||
         self->pos > (PID_TYPE)self->file->maxPos ||
         self->pos > (PID_TYPE)LONG_MAX - (PID_TYPE)sizeof(UDBRecordHeader) ||
+        self->header.pid == 0 ||
+        (self->header.tag != RECORD_TAG_NORMAL &&
+         self->header.tag != RECORD_TAG_EMPTY) ||
+        self->header.size > (PID_TYPE)LONG_MAX -
+            (PID_TYPE)sizeof(UDBRecordHeader) ||
+        self->pos > (PID_TYPE)LONG_MAX -
+            (PID_TYPE)sizeof(UDBRecordHeader) - self->header.size ||
         (self->pos < (PID_TYPE)self->file->maxPos &&
          (PID_TYPE)self->file->maxPos - self->pos < sizeof(UDBRecordHeader)))
         return 0;
@@ -78,6 +90,36 @@ int UDBRecord_saveHeader(UDBRecord *self)
         return 1;
     UDBRecord_restoreFileState_(self->file, old_pos, old_max);
     return 0;
+}
+
+/* Public saves may only update a persisted row at a real boundary, keeping
+ * its PID and extent fixed, or append a new header at EOF. */
+int UDBRecord_saveHeader(UDBRecord *self)
+{
+    UDBRecordHeader persisted_header;
+
+    if (NULL == self || NULL == self->file || NULL == self->file->file ||
+        self->file->maxPos < 0 ||
+        self->pos < (PID_TYPE)sizeof(PID_TYPE) ||
+        self->pos > (PID_TYPE)LONG_MAX ||
+        self->pos > (PID_TYPE)self->file->maxPos ||
+        self->header.pid == 0 ||
+        (self->header.tag != RECORD_TAG_NORMAL &&
+         self->header.tag != RECORD_TAG_EMPTY))
+        return 0;
+
+    if (self->pos < (PID_TYPE)self->file->maxPos) {
+        if (!UDBRecord_headerAtBoundary_(self->file, self->pos,
+                                         &persisted_header) ||
+            persisted_header.pid != self->header.pid ||
+            persisted_header.size != self->header.size ||
+            (persisted_header.tag != self->header.tag &&
+             !(persisted_header.tag == RECORD_TAG_NORMAL &&
+               self->header.tag == RECORD_TAG_EMPTY)))
+            return 0;
+    }
+
+    return UDBRecord_saveHeaderAtKnownPosition_(self);
 }
 
 static int UDBRecord_rollbackSave(UDBRecord *self, long log_start,
@@ -144,7 +186,7 @@ int UDBRecord_saveWithDatum_(UDBRecord *self, Datum d)
     old_header = self->header;
     self->header.tag = RECORD_TAG_NORMAL;
     self->header.size = d.size;
-    if (!UDBRecord_saveHeader(self))
+    if (!UDBRecord_saveHeaderAtKnownPosition_(self))
         goto failed;
     if (d.size > 0 &&
         JFile_fwrite(self->file, d.data, d.size, 1) != 1)

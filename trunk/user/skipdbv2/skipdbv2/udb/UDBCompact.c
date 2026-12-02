@@ -1,5 +1,6 @@
 /* UDB record-space compaction operations. */
 #include "UDB.h"
+#include "UDBRecordInternal.h"
 #include <sys/types.h>
 #include <time.h>
 #include <limits.h>
@@ -123,7 +124,7 @@ static int UDB_compactStepOnce_(UDB *self)
 		UDBRecord_size_(firstEmptyRecord, newSize);
 		/* An empty extent may retain a PID that now maps to a newer live row.
 		 * Merging physical extents must not alter either PID mapping. */
-		if (!UDBRecord_saveHeader(firstEmptyRecord)) {
+		if (!UDBRecord_saveHeaderAtKnownPosition_(firstEmptyRecord)) {
 			UDB_close(self);
 			return 0;
 		}
@@ -147,16 +148,16 @@ static int UDB_compactStepOnce_(UDB *self)
 			/* Split the original hole and tombstone its former live row. */
 			UDBRecord_size_(firstEmptyRecord,
 				remainderTotalSize - sizeof(UDBRecordHeader));
-			if (!UDBRecord_saveHeader(firstEmptyRecord)) {
+			if (!UDBRecord_saveHeaderAtKnownPosition_(firstEmptyRecord)) {
 				UDB_close(self);
 				return 0;
 			}
 			record->header.tag = RECORD_TAG_EMPTY;
-			if (!UDBRecord_saveHeader(record)) {
+			if (!UDBRecord_saveHeaderAtKnownPosition_(record)) {
 				UDB_close(self);
 				return 0;
 			}
-		} else if (!UDBRecord_saveHeader(firstEmptyRecord)) {
+		} else if (!UDBRecord_saveHeaderAtKnownPosition_(firstEmptyRecord)) {
 			/* An exact-fit hole naturally becomes the old row's tombstone. */
 			UDB_close(self);
 			return 0;

@@ -61,7 +61,18 @@ static int test_remove_rejects_header_shaped_payload(void)
     }
 
     UDB_beginTransaction(db);
-    if (!db->withinTransaction ||
+    if (!db->withinTransaction) {
+        fprintf(stderr, "unable to begin payload-header rejection transaction\n");
+        goto done;
+    }
+    forged.header.tag = RECORD_TAG_EMPTY;
+    if (UDBRecord_saveHeader(&forged) ||
+        JFile_logSize(db->records->file) != 0) {
+        fprintf(stderr, "UDB header save accepted a payload-interior offset\n");
+        goto done;
+    }
+    if (!UDBRecord_readHeader(&forged) ||
+        forged.header.tag != RECORD_TAG_NORMAL ||
         UDBRecord_remove(&forged) ||
         UDBRecords_removeRecord_(db->records, &forged) ||
         JFile_logSize(db->records->file) != 0) {

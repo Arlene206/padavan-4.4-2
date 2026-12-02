@@ -646,6 +646,8 @@ checks = {
         "if (compactions > INT_MAX - count)",
         "emptyTotalSize - recordTotalSize < sizeof(UDBRecordHeader)",
         "UDBRecord_moveToPos_(record, oldEmptyPos)",
+        "UDBRecord_saveHeaderAtKnownPosition_(firstEmptyRecord)",
+        "UDBRecord_saveHeaderAtKnownPosition_(record)",
         "UDBRecord_size_(firstEmptyRecord,",
         "remainderTotalSize - sizeof(UDBRecordHeader)",
         "record->header.tag = RECORD_TAG_EMPTY;",
@@ -724,6 +726,11 @@ checks = {
         "self->pos > (PID_TYPE)self->file->maxPos",
         "(PID_TYPE)self->file->maxPos - self->pos < sizeof(UDBRecordHeader)",
         "int UDBRecord_saveHeader(UDBRecord *self)",
+        "int UDBRecord_saveHeaderAtKnownPosition_(UDBRecord *self)",
+        "UDBRecord_headerAtBoundary_(self->file, self->pos,",
+        "persisted_header.pid != self->header.pid",
+        "persisted_header.size != self->header.size",
+        "UDBRecord_saveHeaderAtKnownPosition_(self)",
         "static int UDBRecord_rollbackSave(UDBRecord *self, long log_start,",
         "int UDBRecord_saveWithDatum_(UDBRecord *self, Datum d)",
     ],
@@ -7146,11 +7153,16 @@ udb_record_write = (udb_root / "UDBRecordWrite.c").read_text()
 udb_record_storage_test = Path(
     "trunk/user/skipdbv2/skipdbv2/tests/udb_record_storage.c"
 ).read_text()
+udb_record_internal = (udb_root / "UDBRecordInternal.h").read_text()
 if "static int UDBRecord_headerAtBoundary_(" in udb_record_move:
     raise SystemExit("UDB physical-boundary validator must be shared with record removal")
 if "int UDBRecord_headerAtBoundary_(" not in udb_record_move or \
    "int UDBRecord_headerAtBoundary_(" not in record_header:
     raise SystemExit("UDB physical-boundary validator is not declared and implemented")
+if "UDBRecord_saveHeaderAtKnownPosition_" not in udb_record_internal:
+    raise SystemExit("trusted UDB header writer is missing from the internal-only header")
+if "UDBRecord_saveHeaderAtKnownPosition_" in record_header:
+    raise SystemExit("trusted UDB header writer leaked into the public API header")
 remove_start = udb_record_write.find("int UDBRecord_remove(UDBRecord *self)")
 remove_end = udb_record_write.find("// save", remove_start)
 remove_body = (
@@ -7166,6 +7178,8 @@ for token in (
     "UDBRecords_removeRecord_(db->records, &forged)",
     "UDB removal accepted a header-shaped payload offset",
     "rejecting a payload offset changed the owning row",
+    "UDBRecord_saveHeader(&forged)",
+    "UDB header save accepted a payload-interior offset",
 ):
     if token not in udb_record_storage_test:
         raise SystemExit("UDB payload-header boundary regression missing: " + token)

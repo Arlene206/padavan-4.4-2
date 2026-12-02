@@ -1,3 +1,15 @@
+## 2026-12-02 UTC — Guard public UDB header writes with physical boundaries
+
+- Parent main SHA: `95c364e81a7a0f87476305b553030542b88b2935`; frozen backup unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- `UDBRecord_saveHeader()` was a remaining arbitrary-offset write path. A caller could forge a UDBRecord with an offset inside a payload, set its cached header, and journal new header bytes over user data.
+- Split out `UDBRecord_saveHeaderAtKnownPosition_()` in a private internal header for callers that already validate or construct a physical extent. Public saves validate existing offsets through the persisted extent chain, preserve PID/payload size and permit only NORMAL→EMPTY tag changes. EOF append remains supported.
+- Updated removal, append and all four compaction header writes to use the internal helper. Compaction's residual-hole split cannot use a disk-only boundary check because the new residual boundary is constructed inside the previous empty extent during the transaction.
+- Extended the forged payload-header regression to attempt a public header save and assert rejection with zero journal bytes before testing direct/wrapper removal rejection and owner payload preservation. Static checker verifies trusted helper is internal-only and the call sites are wired.
+- Parent SkipDBv2 #46817933291 on `95c364e`: checker, Configure, full build and regression tests PASS. Parent NVRAM #46817933372: PASS. Parent XY-C1 #46817933346: host-only PASS; Build/TRX/artifact skipped because no firmware inputs changed.
+- Resulting commit: THIS COMMIT.
+
+---
+
 ## 2026-12-02 UTC — Fix UDB payload-boundary test API usage
 
 - Parent main SHA: 856aec4cf060646ccdc80c2c680eeac9d824be76; frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.

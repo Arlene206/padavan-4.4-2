@@ -2,24 +2,28 @@
 
 ## Current repository state
 
-- Main at start of test compile correction: 856aec4cf060646ccdc80c2c680eeac9d824be76; frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807, read-only.
-- MTD fixes: bd76518c73785d35c9a56a8d075e1ff0152b2bf3 fixes physical -p offsets for NAND bad-block, erase and JFFS2; 084f73d1d849a37b0fbbb2bbae658e1d543233bc enforces remaining-capacity boundaries including no-erase writes. Exact MTD #46816500555 and NVRAM #46816500567 PASS.
-- UDB payload-interior removal issue is fixed in 977ddee7bfce00e1027638ceedad5d4b3aedc334 with shared physical extent-chain validation and an embedded-header regression.
-- SkipDBv2 checker syntax correction is in 856aec4cf060646ccdc80c2c680eeac9d824be76. Exact SkipDBv2 #46817720021 passed checker and Configure but failed compiling the new test: test used UDB_recordAtPid_, an internal function declared in UDBInternal.h, while including public UDB.h. Simplified the fixture to use UDBRecords_firstRecord() on its fresh single-row test database, checking the PID before proceeding. The regression has not yet completed CTest.
-- Exact SHA 977ddee ancillary actions: AI, MiniUPnP UDP/select/NFQUEUE, 802.1x, Process inventory and NVRAM passed. XY-C1 job #143242786242 on exact SHA 3d3d724 completed host tests successfully, but Build XY-C1, TRX verification and artifact upload were skipped because no firmware production inputs changed. This is host-only validation, not L3 firmware build.
-- Hardware router L4 remains NOT VERIFIED.
+- Main at start of UDB header-write hardening: `95c364e81a7a0f87476305b553030542b88b2935`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
+- MTD production fixes: `bd76518c73785d35c9a56a8d075e1ff0152b2bf3` maps `-p` to absolute NAND bad-block/erase/JFFS2 offsets; `084f73d1d849a37b0fbbb2bbae658e1d543233bc` bounds every write to remaining physical capacity. Exact MTD #46816500555, NVRAM #46816500567, and XY-C1 firmware Build/TRX/artifact on `084f73d` PASS.
+- UDB removal integrity fix `977ddee7bfce00e1027638ceedad5d4b3aedc334` proves caller-supplied offsets are actual physical record boundaries before tombstoning.
+- Exact SkipDBv2 #46817933291 on `95c364e81a7a0f87476305b553030542b88b2935`: source contracts, Configure, full Build and regression tests PASS.
+- Exact `95c364e` ancillary AI handoff #46817933282, MiniUPnP select #46817933277/NFQUEUE #46817933265/UDP #46817933414, 802.1x #46817933299, Process inventory #46817933363, NVRAM audit #46817933372, and XY-C1 host validation #46817933346 PASS. XY-C1 detected no firmware production input changes; firmware Build, TRX and upload were skipped, so this is host-only.
+- XY-C1 exact production SHA `084f73d` run #46816500823 completed PASS: Build XY-C1, TRX verification and artifact upload all succeeded. Hardware router L4 remains NOT VERIFIED.
+- Audit found a sibling issue in public `UDBRecord_saveHeader()`: it wrote caller-provided header bytes at any header-sized in-file offset. Compaction legitimately creates residual-hole headers inside an old hole, so internal code uses a private-header trusted writer only after the compaction path has established the extent.
+- Current slice separates public boundary-checked saves from internal `UDBRecord_saveHeaderAtKnownPosition_()`. Public existing-record updates require a real physical boundary, preserve persisted PID/size and permit only NORMAL→EMPTY. EOF append remains supported. Append/removal/compaction call the private helper through a non-public internal header. A forged payload-header regression attempts both save and removal and asserts no journal mutation.
 
-## Active task — Complete UDB removal-boundary validation
+## Active task — Verify UDB header-write hardening
 
-- Re-run exact-head SkipDBv2 after correcting the test's internal function reference.
-- Require configure/build all targets and complete CTest PASS. Continue UDB/JFile write and sync failure-propagation audit after that.
-- Avoid claiming physical firmware Build/TRX for test-only commits; L3 on a production-source commit requires all three steps.
+- Run exact-SHA SkipDBv2: source checker, Configure, full Build and CTest must all PASS. Inspect run steps.
+- Continue UDB/JFile recovery/write-failure audit after this slice.
+- Keep trusted writer limited to internal call sites that independently establish or construct a physical extent; it must not be declared in public `UDBRecord.h`.
 
 ## Exact validation and next action
 
-- Parent SkipDBv2 #46817720021: checker PASS, Configure PASS, Build failed because of implicit declaration UDB_recordAtPid_ in test source; Run regression tests skipped.
-- First next action: poll exact SHA SkipDBv2 for this test compile correction; inspect CTest. No C-tests pass yet for the UDB boundary change.
-- XY-C1 exact 3d3d724 host checks PASS, firmware Build/TRX/artifact skipped. NVRAM on 3d3d724 remained pending at last poll.
+- Parent SkipDBv2 #46817933291 on `95c364e`: source contract, Configure, all targets and regression tests PASS.
+- Parent XY-C1 #46817933346 on `95c364e`: host-only validation PASS; Build/TRX/upload skipped due to no changed firmware production inputs.
+- Parent NVRAM #46817933372 on `95c364e`: PASS.
+- Production XY-C1 #46816500823 on `084f73d`: Build, TRX verification and artifact upload PASS.
+- First next action: inspect exact-head SkipDBv2 Actions for this commit; if compaction regression fails, preserve and fix it. Hardware L4 not verified.
 
 ## Cross-session execution mandate
 
