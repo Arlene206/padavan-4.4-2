@@ -591,7 +591,7 @@ mtd_verify_image(const char *mtd, const char *filename, size_t part_offset)
 	if (strcmp(filename, "-") == 0) {
 		image_fd = STDIN_FILENO;
 	} else {
-		image_fd = open(filename, O_RDONLY);
+		image_fd = mtd_image_open_regular_file(open, fstat, close, filename);
 		if (image_fd < 0) { perror("open verification image"); return -1; }
 		close_image_fd = 1;
 	}
@@ -1185,7 +1185,7 @@ int main (int argc, char **argv)
 			imagefd = 0;
 		} else {
 			imagefile = argv[1];
-			if ((imagefd = open(argv[1], O_RDONLY)) < 0) {
+			if ((imagefd = mtd_image_open_regular_file(open, fstat, close, argv[1])) < 0) {
 				fprintf(stderr, "Couldn't open image file: %s!\n", imagefile);
 				exit(1);
 			}

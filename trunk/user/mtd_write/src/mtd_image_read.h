@@ -2,12 +2,56 @@
 #define MTD_IMAGE_READ_H
 
 #include <errno.h>
+#include <fcntl.h>
 #include <stddef.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <sys/types.h>
 #include "mtd_io_retry_policy.h"
 
 typedef ssize_t (*mtd_image_read_fn)(int, void *, size_t);
+typedef int (*mtd_image_fstat_fn)(int, struct stat *);
+typedef int (*mtd_image_close_fn)(int);
+
+/*
+ * Input image paths must not block on FIFOs or other special files. Open
+ * nonblocking, then pin the accepted descriptor to a regular file before
+ * handing it to the image reader. Cleanup must not replace the primary error.
+ */
+static int
+mtd_image_open_regular_file(mtd_io_open_fn open_image,
+                            mtd_image_fstat_fn fstat_image,
+                            mtd_image_close_fn close_image,
+                            const char *filename)
+{
+    struct stat status;
+    int fd;
+    int saved_errno;
+
+    if (!fstat_image || !close_image || !filename || !*filename) {
+        errno = EINVAL;
+        return -1;
+    }
+
+    fd = mtd_io_open_with_retry(open_image, filename,
+                                O_RDONLY | O_NONBLOCK);
+    if (fd < 0)
+        return -1;
+
+    if (fstat_image(fd, &status) < 0) {
+        saved_errno = errno ? errno : EIO;
+        (void)close_image(fd);
+        errno = saved_errno;
+        return -1;
+    }
+    if (!S_ISREG(status.st_mode)) {
+        saved_errno = EINVAL;
+        (void)close_image(fd);
+        errno = saved_errno;
+        return -1;
+    }
+    return fd;
+}
 
 /*
  * Read a fixed-size prefix without padding it. Return 1 when complete, 0

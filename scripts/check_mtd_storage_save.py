@@ -123,6 +123,16 @@ assert "mtd_image_read_exact_prefix(read, imagefd, buf" in image_check_source
 assert "if (read_status < 0)" in image_check_source
 assert "image_status < 0" in mtd_writer
 assert "image_status == 0 && !force" in mtd_writer
+assert "image_fd = mtd_image_open_regular_file(open, fstat, close, filename)" in mtd_writer
+assert "imagefd = mtd_image_open_regular_file(open, fstat, close, argv[1])" in mtd_writer
+assert "image_fd = open(filename, O_RDONLY)" not in mtd_writer
+assert "imagefd = open(argv[1], O_RDONLY)" not in mtd_writer
+assert "mtd_image_open_regular_file" in mtd_read_header
+assert "O_RDONLY | O_NONBLOCK" in mtd_read_header
+assert "S_ISREG(status.st_mode)" in mtd_read_header
+assert "persistent image open EINTR was not bounded" in mtd_read_test
+assert "non-regular image input was accepted" in mtd_read_test
+assert "image fstat failure was hidden by descriptor cleanup" in mtd_read_test
 assert "read_prefix_interrupted_then_short" in mtd_read_test
 assert "read_prefix_partial_then_error" in mtd_read_test
 assert "if (read_status < 0)" in writer and "return -1;" in writer

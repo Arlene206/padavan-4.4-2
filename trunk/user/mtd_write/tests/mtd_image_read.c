@@ -1,6 +1,8 @@
 #include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <sys/types.h>
 
 #include "../src/mtd_image_read.h"
@@ -10,6 +12,67 @@
 static int mock_calls;
 static int persistent_interrupt_calls;
 static int persistent_interrupt_error;
+static int image_open_calls, image_open_interrupts, image_open_error;
+static int image_open_flags, image_open_fd;
+static int image_fstat_calls, image_fstat_error;
+static int image_close_calls, image_close_error;
+static mode_t image_file_mode;
+
+static void
+reset_image_open(void)
+{
+    image_open_calls = image_open_interrupts = image_open_error = 0;
+    image_open_flags = 0;
+    image_open_fd = 42;
+    image_fstat_calls = image_fstat_error = 0;
+    image_close_calls = image_close_error = 0;
+    image_file_mode = S_IFREG | 0644;
+    errno = 0;
+}
+
+static int
+mock_image_open(const char *path, int flags, ...)
+{
+    (void)path;
+    ++image_open_calls;
+    image_open_flags = flags;
+    if (image_open_interrupts > 0) {
+        --image_open_interrupts;
+        errno = EINTR;
+        return -1;
+    }
+    if (image_open_error) {
+        errno = image_open_error;
+        return -1;
+    }
+    return image_open_fd;
+}
+
+static int
+mock_image_fstat(int fd, struct stat *status)
+{
+    (void)fd;
+    ++image_fstat_calls;
+    if (image_fstat_error) {
+        errno = image_fstat_error;
+        return -1;
+    }
+    memset(status, 0, sizeof(*status));
+    status->st_mode = image_file_mode;
+    return 0;
+}
+
+static int
+mock_image_close(int fd)
+{
+    (void)fd;
+    ++image_close_calls;
+    if (image_close_error) {
+        errno = image_close_error;
+        return -1;
+    }
+    return 0;
+}
 
 static ssize_t
 read_partial_then_eio(int fd, void *buffer, size_t length)
@@ -273,6 +336,54 @@ main(void)
     if (status != 1 || length != 4 || memcmp(buffer, "TRX!", 4) != 0 ||
         mock_calls != (int)MTD_IO_MAX_INTERRUPTS + 2)
         return fail("image header retry budget was not reset after progress");
+
+
+    reset_image_open();
+    image_open_interrupts = 1;
+    status = mtd_image_open_regular_file(mock_image_open, mock_image_fstat,
+                                         mock_image_close, "/tmp/image.trx");
+    if (status != 42 || image_open_calls != 2 ||
+        image_open_flags != (O_RDONLY | O_NONBLOCK) ||
+        image_fstat_calls != 1 || image_close_calls != 0)
+        return fail("image open did not retry EINTR with nonblocking regular-file validation");
+
+    reset_image_open();
+    image_file_mode = S_IFIFO | 0600;
+    image_close_error = EBADF;
+    errno = 0;
+    status = mtd_image_open_regular_file(mock_image_open, mock_image_fstat,
+                                         mock_image_close, "/tmp/image.pipe");
+    if (status != -1 || errno != EINVAL || image_open_calls != 1 ||
+        image_fstat_calls != 1 || image_close_calls != 1)
+        return fail("non-regular image input was accepted or cleanup hid its error");
+
+    reset_image_open();
+    image_fstat_error = EACCES;
+    image_close_error = EBADF;
+    errno = 0;
+    status = mtd_image_open_regular_file(mock_image_open, mock_image_fstat,
+                                         mock_image_close, "/tmp/image.trx");
+    if (status != -1 || errno != EACCES || image_close_calls != 1)
+        return fail("image fstat failure was hidden by descriptor cleanup");
+
+    reset_image_open();
+    image_open_error = EINTR;
+    errno = 0;
+    status = mtd_image_open_regular_file(mock_image_open, mock_image_fstat,
+                                         mock_image_close, "/tmp/image.trx");
+    if (status != -1 || errno != EINTR ||
+        image_open_calls != (int)MTD_IO_MAX_INTERRUPTS + 1 ||
+        image_fstat_calls != 0 || image_close_calls != 0)
+        return fail("persistent image open EINTR was not bounded");
+
+    reset_image_open();
+    image_open_error = EACCES;
+    errno = 0;
+    status = mtd_image_open_regular_file(mock_image_open, mock_image_fstat,
+                                         mock_image_close, "/tmp/image.trx");
+    if (status != -1 || errno != EACCES || image_open_calls != 1 ||
+        image_fstat_calls != 0)
+        return fail("hard image open error was retried or overwritten");
 
     puts("MTD image read failure propagation regression: PASS");
     return 0;
