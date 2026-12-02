@@ -2,22 +2,23 @@
 
 ## Current repository state
 
-- Parent main for the active UDB removal-checker fix: `32811557803941e20eb2ed4a4001d9ac51ced069`.
+- Parent main for the active UDB integration-checker repair: `afbef6a77558de87de39a2c2a6f589876fdedc7a`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; unchanged).
-- UDB public header/data/cursor paths validate persisted physical boundaries; payload reads reject tombstones and clear stale bytes on failure. Public/trusted header-only reads clear cached payloads on EMPTY headers; successful `UDBRecord_remove()` clears its data cache only after the tombstone header write succeeds. Runtime PID-index reads remain O(1).
-- Exact `4bccb49`: SkipDBv2 CTest 59/59, NVRAM, AI, Process, 802.1x, MiniUPnP and XY-C1 Build/TRX/artifact PASS (artifact #15582102022, 12,900,220 bytes). Firmware L3 verified for that SHA; hardware L4 NOT VERIFIED.
-- Exact `213d15b`: SkipDBv2, NVRAM, AI, Process, 802.1x and MiniUPnP PASS; XY-C1 had remained in Build at last historical poll.
-- Exact `65298a`, `2e93e0d`, and `3281155`: SkipDBv2 #46837057640, #46837426046, #46838404586 failed in the integration/static checker before Configure (respectively malformed Python string, single-line C formatting assumption, and double-escaped newline range marker); no C compilation/CTest ran for these failures.
-- Exact `3281155`: AI handoff, 802.1x and MiniUPnP select/NFQUEUE/UDP passed. This slice fixes only the checker marker; exact-head rerun pending.
+- UDB public header/data/cursor APIs validate persisted boundaries; payload reads reject tombstones and clear stale bytes on failures. Header-only public/trusted readers clear cached payloads for EMPTY records; successful removal clears its cache after a successful tombstone write. PID-index runtime access remains O(1).
+- Exact `4bccb49`: SkipDBv2 CTest 59/59, NVRAM, AI, Process, 802.1x, MiniUPnP and XY-C1 Build/TRX/artifact PASS (artifact #15582102022, 12,900,220 bytes). L3 VERIFIED only for this exact source SHA; hardware L4 NOT VERIFIED.
+- Exact `213d15b`: SkipDBv2, NVRAM, AI, Process, 802.1x and MiniUPnP PASS; XY-C1 remained in Build at last recorded poll.
+- Exact `65298a`, `2e93e0d`, `3281155`, and `afbef6a`: SkipDBv2 failed before Configure in checker contracts only (malformed string, formatting-sensitive checker, escaped newline, and one-line-vs-two-line statement expectation); no C compilation/CTest ran for these failures.
+- Exact `afbef6a`: AI handoff #46838693905, 802.1x #46838693869 and MiniUPnP select/NFQUEUE/UDP #46838693896/#46838694065/#46838693889 PASS. Latest commit updates only the integration expectation; exact-head CI pending.
 
-## Active task — validate tombstone cache invalidation
+## Active task — verify UDB tombstone cache invalidation
 
-1. Require exact-head checker, Configure, full SkipDBv2 build and CTest 59/59.
-2. Verify live removal and public/trusted header readers clear retained data while preserving persisted PID/extent.
-3. Check exact-SHA XY-C1 Build/TRX/artifact separately; only claim L3 if all pass on same source SHA.
-4. Continue bounded UDB storage/recovery review while preserving O(1) PID-index lookups.
+1. Require exact-head static checker, Configure, full SkipDBv2 build and CTest 59/59.
+2. Verify removal plus public/trusted header readers clear tombstone payload caches while preserving persisted PID/extent.
+3. Audit public cursor aliasing introduced by tombstone cache clearing: `UDBRecords_recordAfter_()` copies caller's `UDBRecord` and must not clear the caller-owned data buffer while validating the next header.
+4. Continue bounded UDB storage/recovery review; retain O(1) PID-index reads. Firmware L3 must be tied to exact source SHA with Build/TRX/artifact; L4 is hardware-only.
 
 ## Cross-session execution mandate
+
 
 
 

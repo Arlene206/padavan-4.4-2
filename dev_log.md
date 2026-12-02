@@ -1,3 +1,12 @@
+## 2026-12-02 — Update UDB tombstone integration contract for split C statements
+
+- Parent main SHA: `afbef6a77558de87de39a2c2a6f589876fdedc7a`.
+- Exact-SHA SkipDBv2 run #46838694014 failed in the workflow's pre-build integration contract check: it expected the removal cache clear to appear on one C source line, but `UDBRecordWrite.c` intentionally uses a two-line NULL guard and buffer-clear call.
+- Updated the integration source contract to require both actual statements independently. The source-level ordered contract introduced in the preceding checker repair still verifies that persistence succeeds before the cache clear and success return.
+- Configure/build/CTest were skipped on that failed run. Exact-head rerun pending; same-SHA AI handoff, 802.1x and MiniUPnP select/NFQUEUE/UDP passed. No L3/L4 claim.
+
+---
+
 ## 2026-12-02 — Correct escaped newline in UDB removal source contract
 
 - Parent main SHA: `32811557803941e20eb2ed4a4001d9ac51ced069`.

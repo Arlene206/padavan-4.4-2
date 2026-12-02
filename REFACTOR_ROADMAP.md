@@ -1,8 +1,8 @@
 ## 2026-12-02 — Harden public UDB record and free-list trust boundaries
 
-- Public header/data/cursor paths validate physical boundaries; payload reads reject tombstones and clear stale bytes. Public/trusted header-only reads and successful removals also clear tombstone payload caches. PID-index runtime access remains O(1).
-- Exact `4bccb49`: SkipDBv2 59/59, NVRAM, AI, Process, 802.1x, MiniUPnP and XY-C1 Build/TRX/artifact PASS (artifact #15582102022, 12,900,220 bytes). L3 VERIFIED only for that source SHA; L4 NOT VERIFIED.
-- Exact `65298a`, `2e93e0d`, `3281155`: SkipDBv2 runs failed in static checker preflight only; Configure/build/tests were skipped. Each failure was traced to a checker defect and has a separate repair commit; latest exact-head validation is pending.
+- Public header/data/cursor APIs validate physical boundaries; payload reads reject tombstones, rejected public offsets invalidate metadata, and tombstone header/removal paths clear stale data. PID-index runtime reads remain O(1).
+- Exact `4bccb49`: SkipDBv2 59/59, NVRAM, AI, Process, 802.1x, MiniUPnP and XY-C1 Build/TRX/artifact PASS (artifact #15582102022, 12,900,220 bytes); L3 VERIFIED for that SHA, L4 NOT VERIFIED.
+- Recent exact-SHA SkipDBv2 runs through `afbef6a` failed in static pre-build integration/source contracts only; no C compilation or CTest ran. Each checker defect is documented and repaired in a follow-up commit; latest source-contract update is pending exact-head validation.
 
 ---
 
