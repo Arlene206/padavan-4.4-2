@@ -1,3 +1,13 @@
+## 2026-12-02 UTC — Align MTD offset checker with physical-address paths
+
+- Parent main SHA: bd76518c73785d35c9a56a8d075e1ff0152b2bf3; frozen backup: 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Exact MTD run #46815861316 on production SHA `bd76518c73785d35c9a56a8d075e1ff0152b2bf3` passed every shell and C regression, including the new offset-mapping test. The final static checker failed only because its rollover slice still searched for the old relative boundary and bad-block call; it also expected the old relative JFFS2 argument.
+- Updated the slice to track the new remaining-capacity condition and absolute bad-block query, and updated the JFFS2 call contract to require the translated physical offset. No production code or test changes in this follow-up.
+- Same SHA AI handoff #46815861111, Process inventory #46815861181 and workflow-size guard #46815861306 PASS. NVRAM #46815861080 and XY-C1 #46815861172 were still running at the last poll.
+- Resulting commit: THIS COMMIT.
+
+---
+
 ## 2026-12-02 UTC — Bind MTD rollover checks to the physical-boundary source region
 
 - Parent main SHA: ac099690b9429b20c30f782da28a737bbb3fe7cf.

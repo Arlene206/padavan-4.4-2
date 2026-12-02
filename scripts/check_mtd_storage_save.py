@@ -190,7 +190,7 @@ assert writer.index("mtd_rollover_finish_partition(write, close, fd,") < writer.
 rollover_close_failure = writer[writer.index("mtd_rollover_finish_partition(write, close, fd,"):writer.index("mtd = next;")]
 assert "mtd_write_cleanup_failure(close, free, -1," in rollover_close_failure
 assert "str, saved_errno)" in rollover_close_failure
-rollover_progress_block = writer[writer.index('if (e >= mtdsize)'):writer.index('bad_block_status = mtd_block_is_bad(fd, (int)e)')]
+rollover_progress_block = writer[writer.index('if ((size_t)e >= partition_capacity)'):writer.index('bad_block_status = mtd_block_is_bad(fd, (int)physical_offset)')]
 assert "mtd_rollover_partition_progress_valid(" in rollover_progress_block
 assert "while (written_total < length)" in mtd_rollover_header
 assert "errno == EINTR" in mtd_rollover_header
@@ -272,7 +272,7 @@ assert '#include "mtd_jffs2_io.h"' in mtd_jffs2
 assert "mtd_jffs2_flush_eraseblock(mtd_erase_block, write, lseek" in mtd_jffs2
 assert "if (lseek(outfd, erasesize, SEEK_CUR) < 0)" in mtd_jffs2
 assert "if (io_error)" in mtd_jffs2
-assert "skip = mtd_replace_jffs2(mtd, fd, e, jffs2file);" in writer
+assert "skip = mtd_replace_jffs2(mtd, fd, (int)physical_offset, jffs2file);" in writer
 assert "if (skip < 0)" in writer and "append JFFS2 data" in writer
 assert "if (close(outfd) < 0 && err == 0)" in mtd_jffs2
 assert "seek_result != (off_t)mtdofs" in mtd_jffs2
