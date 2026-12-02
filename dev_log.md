@@ -1,3 +1,12 @@
+## 2026-12-02 — Checked AP-mode consumers, LAN logger state and VPN reapply build repair
+
+- Checked AP/router-mode consumers were migrated from the lossy Boolean API: watchdog timer (#5c6623b), router-only sysctl refresh (#7957ea0), and WAN GPIO disconnect/reconnect/toggle (#76a57fc). Added a static scan over every C source under RC/shared; exact scanner #46780729257 and AI handoff #46780725752 PASS. Watchdog workflow fix #4b07cf6 has exact watchdog regression #46780198516 PASS.
+- `9c7a3c6` replaces the lossy LAN restart `log_ipaddr` lookup with checked NVRAM read, immediate local copy and conservative remote-logger restart on read error. Two initial WAN callback runs failed only on whitespace-sensitive checker assertions; final correction is `0cdef41`. Exact WAN callback #46781547688 passed all steps, including checked remote logger regression and LAN source contract.
+- Exact XY-C1 builds for `5c6623b`, `7957ea0` and `76a57fc` exposed a real compile error in VPN server reapply: local `ap_mode` and `should_run_router_service` were undeclared. `998eeec` declares and initializes them and strengthens the checker; exact VPN server lifecycle #46781467297 PASS. Firmware build #46781467301 on exact `998eeec` was IN_PROGRESS at Build; no L3 claim yet.
+- Earlier exact L3 closures confirmed: watchdog wireless `ea68cca` (#46770973779, artifact #15552522689), ZeroTier ownership `64b6766` (#46776169631, artifact #15554158638), timezone guard `ac6de3a` (#46776563945, artifact #15555521494). Each exact SHA passed Build/TRX/artifact upload. Hardware L4 remains unverified.
+
+---
+
 ## 2026-12-02 — Gate watchdog kernel-timezone updates on checked TZ refresh
 
 - `watchdog_on_timer()` previously called `setkernel_tz()` directly. Since the kernel offset is derived from `localtime_r()`, a failed `time_zone_x` NVRAM read or TZ environment update could leave libc using stale inherited timezone state and publish the wrong kernel offset.
