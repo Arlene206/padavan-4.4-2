@@ -4021,7 +4021,7 @@ start_wan(void)
 						logmessage(LOGNAME, "WAN physical interface setup incomplete on %s (status=%d)",
 							wan_ifname, wanx_status);
 					}
-					if (!i_pppoe && wanx_status != 0) {
+					if (modem_wan_start_ppp_physical_failure_is_fatal(i_pppoe, wanx_status)) {
 						logmessage(LOGNAME,
 							   "aborting USB modem RAS startup for unit %d: physical WAN setup failed (status=%d)",
 							   unit, wanx_status);
@@ -4153,7 +4153,7 @@ start_wan(void)
 				logmessage(LOGNAME, "WAN physical interface setup incomplete on %s (status=%d)",
 					   wan_ifname, wanx_status);
 			}
-			if (!i_pppoe && wanx_status != 0) {
+			if (modem_wan_start_ppp_physical_failure_is_fatal(i_pppoe, wanx_status)) {
 				logmessage(LOGNAME, "aborting WAN PPP startup for unit %d: physical WAN setup failed (status=%d)",
 					   unit, wanx_status);
 				vlan_result = restore_wan_after_firewall_failure(unit, wan_ifname);

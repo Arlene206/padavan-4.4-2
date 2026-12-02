@@ -342,6 +342,17 @@ modem_wan_unplug_interface_down_result(int ifconfig_status,
 	return interface_error > 0 ? interface_error : EIO;
 }
 
+/*
+ * PPTP/L2TP require a working physical IPv4 underlay. PPPoE receives its
+ * address over the PPP session, so a missing physical lease remains
+ * best-effort; a WISP association failure is gated separately.
+ */
+static inline int
+modem_wan_start_ppp_physical_failure_is_fatal(int is_pppoe, int wanx_status)
+{
+	return !is_pppoe && wanx_status != 0;
+}
+
 /* Preserve the first failed transition; DHCP status matters only afterward. */
 static inline int
 modem_wan_start_status(int migration_status, int dhcp_status)

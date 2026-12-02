@@ -487,7 +487,7 @@ usb_ras_end = wan_start.index(
 usb_ras_branch = wan_start[usb_ras_start:usb_ras_end]
 usb_wanx_error = usb_ras_branch.index("if (wanx_status != 0)")
 usb_wanx_abort = usb_ras_branch.index(
-    "if (!i_pppoe && wanx_status != 0)", usb_wanx_error
+    "if (modem_wan_start_ppp_physical_failure_is_fatal(i_pppoe, wanx_status))", usb_wanx_error
 )
 assert usb_wanx_error < usb_wanx_abort
 usb_wanx_capture = re.search(
@@ -502,6 +502,9 @@ assert "aborting USB modem RAS startup" in usb_wanx_abort_body
 assert usb_wanx_abort_end > usb_wanx_abort
 assert "launch_wan_modem_ras(unit)" not in usb_wanx_abort_body
 
+assert "modem_wan_start_ppp_physical_failure_is_fatal" in POLICY_SOURCE
+assert "test_ras_pppoe_physical_setup_error_survives_ras_launch" in WAN_TEST
+assert "test_ras_tunnel_physical_setup_error_aborts_before_ras_launch" in WAN_TEST
 wanx = compact(body(WAN_SOURCE, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)"))
 
 static_man_validation = "if (!dhcp_lease_ipv4_is_valid(man_addr) || !dhcp_lease_netmask_is_valid(man_mask))"
@@ -518,7 +521,7 @@ assert "invalid static WAN IPv4 address or netmask" in man_invalid_path
 assert 'logmessage(LOGNAME, "MAN interface %s MTU setup incomplete (status=%d)"' in wanx
 assert "if (mtu_status != 0)" in wanx
 wanx_error_pos = ppp_branch.index("if (wanx_status != 0)")
-wanx_abort_pos = ppp_branch.index("if (!i_pppoe && wanx_status != 0)")
+wanx_abort_pos = ppp_branch.index("if (modem_wan_start_ppp_physical_failure_is_fatal(i_pppoe, wanx_status))")
 wanx_capture = re.search(
     r"wan_start_status\s*=\s*rc_first_service_start_status\s*\(\s*wan_start_status\s*,\s*wanx_status\s*\)\s*;",
     ppp_branch[wanx_error_pos:wanx_abort_pos],
