@@ -177,6 +177,18 @@ for key, destination in (
     assert f'fields[' in ras_conf_writer and f'"{key}"' in ras_conf_writer
     assert f'fields[' in ras_conf_writer and f'destination = {destination};' in ras_conf_writer
 assert "rc_wan_nvram_copy_snapshot(" in ras_conf_writer
+for key, destination in (
+    ("modem_mtu", "modem_mtu_value"),
+    ("modem_dnsa", "modem_dnsa_value"),
+    ("modem_dbg", "modem_dbg_value"),
+):
+    assert f'"{key}"' in ras_conf_writer
+    assert f"destination={destination};" in "".join(ras_conf_writer.split())
+assert "fields,7,usb_modem_nvram_transaction_begin" in "".join(ras_conf_writer.split())
+assert 'nvram_invmatch("modem_dnsa"' not in ras_conf_writer
+assert 'nvram_get_int("modem_dbg"' not in ras_conf_writer
+assert 'strcmp(modem_dnsa_value,"0")!=0' in "".join(ras_conf_writer.split())
+assert "atoi(modem_dbg_value)==1" in "".join(ras_conf_writer.split())
 assert "usb_modem_nvram_transaction_begin" in ras_conf_writer
 assert "usb_modem_nvram_transaction_get" in ras_conf_writer
 assert "usb_modem_nvram_transaction_end" in ras_conf_writer

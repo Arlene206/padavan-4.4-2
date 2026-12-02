@@ -262,10 +262,11 @@ write_pppd_ras_conf(const char* call_path, const char *modem_node, int unit)
 {
 	FILE *fp;
 	struct nvram_transaction transaction;
-	struct rc_wan_nvram_snapshot_field fields[4];
+	struct rc_wan_nvram_snapshot_field fields[7];
 	int modem_type, vid = 0, pid = 0, saved_errno;
 	int snapshot_status, modem_type_status, mtu_status, modem_mtu;
 	char modem_type_value[32], user[256], pass[256], isp[256];
+	char modem_mtu_value[32], modem_dnsa_value[32], modem_dbg_value[32];
 	const char *failed_credential = NULL;
 	char tmp[256], *connect;
 
@@ -284,9 +285,18 @@ write_pppd_ras_conf(const char* call_path, const char *modem_node, int unit)
 	fields[3].param_name = "modem_isp";
 	fields[3].destination = isp;
 	fields[3].destination_size = sizeof(isp);
+	fields[4].param_name = "modem_mtu";
+	fields[4].destination = modem_mtu_value;
+	fields[4].destination_size = sizeof(modem_mtu_value);
+	fields[5].param_name = "modem_dnsa";
+	fields[5].destination = modem_dnsa_value;
+	fields[5].destination_size = sizeof(modem_dnsa_value);
+	fields[6].param_name = "modem_dbg";
+	fields[6].destination = modem_dbg_value;
+	fields[6].destination_size = sizeof(modem_dbg_value);
 
 	snapshot_status = rc_wan_nvram_copy_snapshot(
-		fields, 4, usb_modem_nvram_transaction_begin,
+		fields, 7, usb_modem_nvram_transaction_begin,
 		usb_modem_nvram_transaction_get,
 		usb_modem_nvram_transaction_end, &transaction);
 	if (snapshot_status != 0) {
@@ -309,11 +319,12 @@ write_pppd_ras_conf(const char* call_path, const char *modem_node, int unit)
 		return 0;
 	}
 
-	mtu_status = get_modem_mtu_status(&modem_mtu);
+	mtu_status = modem_wan_mtu_read_status(1, 0, modem_mtu_value,
+						 &modem_mtu);
 	if (mtu_status != 0) {
 		saved_errno = mtu_status;
 		logmessage(LOGNAME,
-			   "cannot read USB modem MTU before PPP peer publication (status=%d)",
+			   "invalid USB modem MTU in PPP peer snapshot (status=%d)",
 			   saved_errno);
 		errno = saved_errno;
 		return 0;
@@ -356,13 +367,13 @@ write_pppd_ras_conf(const char* call_path, const char *modem_node, int unit)
 
 	fprintf(fp, "noipdefault\n");
 
-	if (nvram_invmatch("modem_dnsa", "0"))
+	if (strcmp(modem_dnsa_value, "0") != 0)
 		fprintf(fp, "usepeerdns\n");
 
 	fprintf(fp, "minunit %d\n", RAS_PPP_UNIT);
 	fprintf(fp, "linkname wan%d\n", unit);
 
-	if (nvram_get_int("modem_dbg") == 1)
+	if (atoi(modem_dbg_value) == 1)
 		fprintf(fp, "debug\n");
 
 	connect = "Generic_conn.scr";
