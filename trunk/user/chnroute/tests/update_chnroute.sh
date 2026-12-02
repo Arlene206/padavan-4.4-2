@@ -28,7 +28,7 @@ custom)
 		fi
 	done
 	[ -n "$output" ] || exit 91
-	printf '198.51.100.0/24\\n203.0.113.0/24\\n' > "$output"
+	printf '198.51.100.0/24\n203.0.113.0/24\n' > "$output"
 	;;
 apnic)
 	cat <<'APNIC_FIXTURE'
