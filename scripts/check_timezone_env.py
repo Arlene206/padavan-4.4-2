@@ -98,12 +98,12 @@ assert "rc_timezone_kernel_update_after_env" in policy
 # derived from stale inherited libc TZ state. Require the same checked gate
 # used by PID 1 startup.
 watchdog_timer = body(watchdog, "watchdog_on_timer(void)")
-watchdog_compact = " ".join(watchdog_timer.split())
-assert "timezone_status = setenv_tz();" in watchdog_compact
-assert "rc_timezone_kernel_update_after_env(timezone_status, setkernel_tz)" in watchdog_compact
-assert watchdog_compact.index("timezone_status = setenv_tz();") < watchdog_compact.index(
-    "rc_timezone_kernel_update_after_env(timezone_status, setkernel_tz)"
+watchdog_compact = "".join(watchdog_timer.split())
+assert "timezone_status=setenv_tz();" in watchdog_compact
+assert "rc_timezone_kernel_update_after_env(timezone_status,setkernel_tz)" in watchdog_compact
+assert watchdog_compact.index("timezone_status=setenv_tz();") < watchdog_compact.index(
+    "rc_timezone_kernel_update_after_env(timezone_status,setkernel_tz)"
 )
-assert "cannot refresh kernel timezone; preserving previous offset" in watchdog_compact
-assert "setkernel_tz();" not in watchdog_compact
+assert "cannotrefreshkerneltimezone;preservingpreviousoffset" in watchdog_compact
+assert "setkernel_tz();" not in watchdog_timer
 print("RC timezone checked-read and failure-preserving integration: PASS")
