@@ -2012,6 +2012,96 @@ done:
 }
 #endif
 
+static int test_free_list_query_closes_missing_data_stream_(int operation)
+{
+    UDB *db = UDB_new();
+    JFile *file;
+    FILE *lost_data;
+    PID_TYPE pid;
+    Datum restored;
+    const char baseline[] = "committed-before-free-list-pair-loss";
+    char path[160];
+    int path_len, passed = 0, query_result = 0;
+
+    if (NULL == db)
+        return 0;
+    path_len = snprintf(path, sizeof(path), "udb_free_list_pair_%d_%ld",
+        operation, (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path))
+        goto done;
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    UDB_beginTransaction(db);
+    pid = UDB_put_(db, Datum_FromCString_(baseline));
+    if (!UDB_isOpen(db) || pid == 0)
+        goto done;
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    file = db->records->file;
+    if (file == NULL || file->file == NULL || file->log == NULL)
+        goto done;
+    lost_data = file->file;
+    file->file = NULL;
+    if (fclose(lost_data) != 0)
+        goto done;
+
+    errno = 0;
+    switch (operation) {
+        case 0:
+            query_result = UDBRecords_firstEmptyRecordPos(db->records) == 0;
+            break;
+        case 1:
+            query_result = UDBRecords_firstEmptyRecord(db->records) == NULL;
+            break;
+        case 2:
+            query_result = !UDBRecords_firstEmptyRecordPos_(db->records, 0);
+            break;
+        default:
+            goto done;
+    }
+    if (!query_result || file->file != NULL || file->log != NULL ||
+        errno != EIO) {
+        fprintf(stderr,
+            "free-list query did not close a missing-data pair (operation=%d)\n",
+            operation);
+        goto done;
+    }
+
+    UDB_close(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+    restored = UDB_at_(db, pid);
+    if (!UDB_isOpen(db) || restored.data == NULL ||
+        restored.size != sizeof(baseline) ||
+        memcmp(restored.data, baseline, sizeof(baseline)) != 0) {
+        fprintf(stderr, "free-list pair failure damaged committed data\n");
+        goto done;
+    }
+    passed = 1;
+
+done:
+    UDB_delete(db);
+    UDB_free(db);
+    return passed;
+}
+
+static int test_free_list_queries_reject_missing_data_stream(void)
+{
+    int operation;
+    for (operation = 0; operation < 3; ++operation) {
+        if (!test_free_list_query_closes_missing_data_stream_(operation))
+            return 0;
+    }
+    return 1;
+}
+
 int main(void)
 {
     if (!test_move_short_read_closes_pair()) {
@@ -2038,6 +2128,11 @@ int main(void)
         fprintf(stderr, "index EOF read regression failed\\n");
         return EXIT_FAILURE;
     }
+    if (!test_free_list_queries_reject_missing_data_stream()) {
+        fprintf(stderr, "free-list queries left a partial persistence pair open\n");
+        return EXIT_FAILURE;
+    }
+
 
     UDB *db = NULL;
     UDB *foreign_db = NULL;

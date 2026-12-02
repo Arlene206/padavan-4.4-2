@@ -2,8 +2,17 @@
 #include "UDB.h"
 #include "UDBRecordInternal.h"
 #include "UDBRecordsInternal.h"
+#include "../jfile/JFileInternal.h"
 #include <stdio.h>
 #include <limits.h>
+
+/* Close an incomplete persistence pair before exposing free-list state. */
+static int UDBRecords_hasDataStream_(JFile *file)
+{
+    if (NULL == file || !JFile_validateStreamPair_(file))
+        return 0;
+    return file->file != NULL;
+}
 
 // first empty record ------------------------------------ 
 
@@ -50,7 +59,8 @@ PID_TYPE UDBRecords_firstEmptyRecordPos(UDBRecords *self)
 	size_t file_size;
 	long old_file_pos, old_max_pos;
 
-	if (NULL == self || NULL == self->file || NULL == self->file->file || self->file->maxPos < 0)
+	if (NULL == self || !UDBRecords_hasDataStream_(self->file) ||
+		self->file->maxPos < 0)
 		return 0;
 	file_size = (size_t)self->file->maxPos;
 	if (file_size < sizeof(PID_TYPE)) {
@@ -94,7 +104,7 @@ int UDBRecords_firstEmptyRecordPosAtKnownPosition_(UDBRecords *self, PID_TYPE po
 	PID_TYPE old_empty;
 	long old_file_pos, old_max_pos;
 
-	if (NULL == self || NULL == self->file || self->file->file == NULL ||
+	if (NULL == self || !UDBRecords_hasDataStream_(self->file) ||
 		self->file->log == NULL || self->file->maxPos < 0 ||
 		(self->file->maxPos > 0 &&
 		 (size_t)self->file->maxPos < sizeof(PID_TYPE)) ||
@@ -144,7 +154,7 @@ int UDBRecords_firstEmptyRecordPos_(UDBRecords *self, PID_TYPE pos)
  */
 UDBRecord *UDBRecords_firstEmptyRecordAtKnownPosition_(UDBRecords *self)
 {
-	if (NULL == self || NULL == self->file || NULL == self->file->file ||
+	if (NULL == self || !UDBRecords_hasDataStream_(self->file) ||
 		NULL == self->record || NULL == self->firstEmptyRecord ||
 		self->firstEmptyPos == 0)
 		return NULL;
@@ -167,7 +177,7 @@ UDBRecord *UDBRecords_firstEmptyRecord(UDBRecords *self)
 	UDBRecord *found;
 	UDBRecordHeader persisted_header;
 
-	if (NULL == self || NULL == self->file || NULL == self->file->file ||
+	if (NULL == self || !UDBRecords_hasDataStream_(self->file) ||
 		NULL == self->record || NULL == self->firstEmptyRecord)
 		return NULL;
 

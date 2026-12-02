@@ -3895,6 +3895,23 @@ records_free_source = Path(
 ).read_text()
 if records_free_source.count("UDBRecords_isValidEmptyPosition_(") != 3:
     raise SystemExit("UDB free-list position bounds are not centralized")
+if (
+    "static int UDBRecords_hasDataStream_(JFile *file)" not in records_free_source or
+    "JFile_validateStreamPair_(file)" not in records_free_source
+):
+    raise SystemExit("UDB free-list accessors must validate the complete stream pair")
+for signature in (
+    "PID_TYPE UDBRecords_firstEmptyRecordPos(UDBRecords *self)",
+    "int UDBRecords_firstEmptyRecordPosAtKnownPosition_(UDBRecords *self, PID_TYPE pos)",
+    "UDBRecord *UDBRecords_firstEmptyRecordAtKnownPosition_(UDBRecords *self)",
+    "UDBRecord *UDBRecords_firstEmptyRecord(UDBRecords *self)",
+):
+    start = records_free_source.find(signature)
+    end = records_free_source.find(chr(10) + "}", start)
+    body = records_free_source[start:end] if start >= 0 and end > start else ""
+    if not body or body.find("UDBRecords_hasDataStream_(self->file)") < 0:
+        raise SystemExit("UDB free-list public and trusted queries must close incomplete stream pairs")
+
 free_get_start = records_free_source.find(
     "PID_TYPE UDBRecords_firstEmptyRecordPos(UDBRecords *self)"
 )
@@ -3958,6 +3975,21 @@ if (
     raise SystemExit(
         "UDB free-list metadata read/write must restore the prior cursor on success"
     )
+
+udb_free_list_test_source = Path(
+    "trunk/user/skipdbv2/skipdbv2/tests/udb_record_storage.c"
+).read_text()
+for token in (
+    "test_free_list_query_closes_missing_data_stream_",
+    "test_free_list_queries_reject_missing_data_stream",
+    "UDBRecords_firstEmptyRecordPos(db->records)",
+    "UDBRecords_firstEmptyRecord(db->records)",
+    "UDBRecords_firstEmptyRecordPos_(db->records, 0)",
+    "free-list query did not close a missing-data pair",
+    "free-list pair failure damaged committed data",
+):
+    if token not in udb_free_list_test_source:
+        raise SystemExit("UDB free-list incomplete-pair regression is missing " + token)
 
 record_storage_source = Path(
     "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBRecordStorage.c"
