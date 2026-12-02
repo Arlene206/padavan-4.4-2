@@ -117,6 +117,34 @@ test_ntp_ready_publication_retries_only_after_a_real_step(void)
 }
 
 static int
+test_ntp_ip_lookup_status_distinguishes_no_address_from_errors(void)
+{
+    int available = 99;
+
+    CHECK(watchdog_ntp_ip_lookup_status(0, 1, &available) == 0);
+    CHECK(available == 1);
+    CHECK(watchdog_ntp_ip_lookup_status(0, 0, &available) == 0);
+    CHECK(available == 0);
+
+    available = 99;
+    CHECK(watchdog_ntp_ip_lookup_status(EADDRNOTAVAIL, 1, &available) == 0);
+    CHECK(available == 0);
+    CHECK(watchdog_ntp_ip_lookup_status(ENODEV, 1, &available) == 0);
+    CHECK(available == 0);
+    CHECK(watchdog_ntp_ip_lookup_status(ENXIO, 1, &available) == 0);
+    CHECK(available == 0);
+    CHECK(watchdog_ntp_ip_lookup_status(EACCES, 1, &available) == EACCES);
+    CHECK(available == 0);
+    CHECK(watchdog_ntp_ip_lookup_status(-1, 1, &available) == EIO);
+    CHECK(available == 0);
+    CHECK(watchdog_ntp_ip_lookup_status(0, 2, &available) == EINVAL);
+    CHECK(available == 0);
+    CHECK(watchdog_ntp_ip_lookup_status(0, 1, NULL) == EINVAL);
+    return 0;
+}
+
+
+static int
 test_ntp_gateway_status_distinguishes_absent_and_failed_reads(void)
 {
     int available = 99;
@@ -488,6 +516,7 @@ main(void)
 	test_ntp_step_requires_nonempty_offset();
 	test_ntp_ready_publication_retries_only_after_a_real_step();
 	test_ntp_counter_advance_rejects_corruption_and_saturates();
+	CHECK(test_ntp_ip_lookup_status_distinguishes_no_address_from_errors() == 0);
 	CHECK(test_ntp_gateway_status_distinguishes_absent_and_failed_reads() == 0);
 	test_deferred_wanup_requires_checked_deadline();
 	test_ntp_ready_decision_requires_both_checked_reads();

@@ -258,12 +258,22 @@ assert 'watchdog_nvram_read_int_status(\n\t\t\t"deferred_wanup_t", 0, &deferred_
 assert "watchdog_deferred_wanup_due(" in _inet_handler
 assert 'nvram_get_int("deferred_wanup_t")' not in _inet_handler
 assert _inet_handler.index("watchdog_nvram_read_int_status(") < _inet_handler.index("notify_rc(\"deferred_wan_connect\")")
+assert "watchdog_wan_ip_available(" in _inet_handler
+assert "watchdog_lan_ip_available(" in _inet_handler
+assert "has_wan_ip4(" not in _inet_handler
+assert "has_lan_ip4(" not in _inet_handler
+assert "cannot determine WAN IPv4 address; retrying next watchdog cycle" in _inet_handler
+assert "cannot determine LAN IPv4 address; retrying next watchdog cycle" in _inet_handler
 assert "watchdog_wan_gateway_available(" in _inet_handler
 assert "watchdog_lan_gateway_available(" in _inet_handler
+assert _inet_handler.index("watchdog_wan_ip_available(") < _inet_handler.index("watchdog_wan_gateway_available(")
+assert _inet_handler.index("watchdog_lan_ip_available(") < _inet_handler.index("watchdog_lan_gateway_available(")
 assert "has_wan_gw4()" not in _inet_handler
 assert "has_lan_gw4()" not in _inet_handler
 assert "cannot read WAN gateway; retrying next watchdog cycle" in _inet_handler
 assert "cannot read LAN gateway; retrying next watchdog cycle" in _inet_handler
+assert "test_ntp_ip_lookup_status_distinguishes_no_address_from_errors" in _ntp_test
+assert "watchdog_ntp_ip_lookup_status(" in _ntp_policy
 assert "test_ntp_gateway_status_distinguishes_absent_and_failed_reads" in _ntp_test
 _wan_gateway_reader = function_body(_ntp_watchdog, "watchdog_wan_gateway_available(int *available)")
 _lan_gateway_reader = function_body(_ntp_watchdog, "watchdog_lan_gateway_available(int *available)")

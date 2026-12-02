@@ -501,6 +501,44 @@ ntpc_ready_handler(void)
 static int wd_wan_gateway_read_error = 0;
 static int wd_lan_gateway_read_error = 0;
 
+
+static int wd_wan_ip_read_error = 0;
+static int wd_lan_ip_read_error = 0;
+
+static int
+watchdog_wan_ip_available(int *available)
+{
+	in_addr_t address;
+	int lookup_status;
+
+	if (!available)
+		return EINVAL;
+	*available = 0;
+	errno = 0;
+	address = get_wan_ip4(0);
+	lookup_status = (address == INADDR_ANY && errno > 0) ? errno : 0;
+	return watchdog_ntp_ip_lookup_status(
+		lookup_status, address != INADDR_ANY, available);
+}
+
+
+static int
+watchdog_lan_ip_available(int *available)
+{
+	in_addr_t address;
+	int lookup_status;
+
+	if (!available)
+		return EINVAL;
+	*available = 0;
+	errno = 0;
+	address = get_lan_ip4();
+	lookup_status = (address == INADDR_ANY && errno > 0) ? errno : 0;
+	return watchdog_ntp_ip_lookup_status(
+		lookup_status, address != INADDR_ANY, available);
+}
+
+
 static int
 watchdog_wan_gateway_available(int *available)
 {
@@ -547,6 +585,7 @@ watchdog_lan_gateway_available(int *available)
 static void
 inet_handler(int is_ap_mode)
 {
+	int ip_available, ip_status;
 	int gateway_available, gateway_status;
 
 	if (!is_ap_mode)
@@ -568,7 +607,19 @@ inet_handler(int is_ap_mode)
 			return;
 		}
 		
-		if (has_wan_ip4(0)) {
+		ip_status = watchdog_wan_ip_available(&ip_available);
+		if (ip_status != 0) {
+			if (wd_wan_ip_read_error != ip_status)
+				logmessage("NTP Client",
+					   "cannot determine WAN IPv4 address; retrying next watchdog cycle (status=%d)",
+					   ip_status);
+			wd_wan_ip_read_error = ip_status;
+		} else {
+			if (wd_wan_ip_read_error != 0)
+				logmessage("NTP Client", "WAN IPv4 address lookup recovered");
+			wd_wan_ip_read_error = 0;
+		}
+		if (ip_status == 0 && ip_available) {
 			gateway_status = watchdog_wan_gateway_available(
 				&gateway_available);
 			if (gateway_status != 0) {
@@ -590,7 +641,19 @@ inet_handler(int is_ap_mode)
 	}
 	else
 	{
-		if (has_lan_ip4()) {
+		ip_status = watchdog_lan_ip_available(&ip_available);
+		if (ip_status != 0) {
+			if (wd_lan_ip_read_error != ip_status)
+				logmessage("NTP Client",
+					   "cannot determine LAN IPv4 address; retrying next watchdog cycle (status=%d)",
+					   ip_status);
+			wd_lan_ip_read_error = ip_status;
+		} else {
+			if (wd_lan_ip_read_error != 0)
+				logmessage("NTP Client", "LAN IPv4 address lookup recovered");
+			wd_lan_ip_read_error = 0;
+		}
+		if (ip_status == 0 && ip_available) {
 			gateway_status = watchdog_lan_gateway_available(
 				&gateway_available);
 			if (gateway_status != 0) {

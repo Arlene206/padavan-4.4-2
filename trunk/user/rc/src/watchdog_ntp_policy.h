@@ -9,6 +9,32 @@
 #define WATCHDOG_NTP_SERVER_COUNT 2
 
 /*
+ * A missing/unconfigured network interface is an ordinary no-address state,
+ * but permission, descriptor and transient ioctl failures must be surfaced.
+ */
+static inline int
+watchdog_ntp_ip_lookup_status(int lookup_status, int address_is_available,
+                              int *available)
+{
+    if (!available)
+        return EINVAL;
+
+    *available = 0;
+    if (lookup_status == EADDRNOTAVAIL ||
+        lookup_status == ENODEV ||
+        lookup_status == ENXIO)
+        return 0;
+    if (lookup_status != 0)
+        return lookup_status > 0 ? lookup_status : EIO;
+    if (address_is_available != 0 && address_is_available != 1)
+        return EINVAL;
+
+    *available = address_is_available;
+    return 0;
+}
+
+
+/*
  * Gateway NVRAM backend failures must not collapse into "no gateway".
  * A successful absent/invalid value is an ordinary no-refresh decision;
  * a failed read is surfaced so the watchdog logs once and retries next tick.
