@@ -57,8 +57,12 @@ SkipDBRecord *SkipDB_recordAtPid_(SkipDB *self, PID_TYPE pid)
 	data = UDB_at_(SkipDB_udb(self), pid);
 	if (data.size > 0 && data.data != NULL) {
 		record = SkipDBRecord_newWithDB_(self);
-		if (NULL == record)
+		if (NULL == record) {
+			/* A failed lazy decode must not look like normal end-of-list to
+			 * prefix iterators. Close the UDB so callers can fail closed. */
+			UDB_close(self->udb);
 			return NULL;
+		}
 		BStream_setData_length_(self->stream, data.data, data.size);
 		if (!SkipDBRecord_fromStream_(record, self->stream) ||
 			(record->level == 0 && pid != self->headerPid)) {

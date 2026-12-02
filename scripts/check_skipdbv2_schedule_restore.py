@@ -8,6 +8,15 @@ MANAGER = ROOT / "trunk/user/skipdbv2/skipdbv2/mgr"
 scheduler = (MANAGER / "skipd_scheduler.c").read_text(encoding="utf-8")
 internal = (MANAGER / "skipd_internal.h").read_text(encoding="utf-8")
 main_source = (MANAGER / "skipd.c").read_text(encoding="utf-8")
+search_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBSearch.c").read_text(encoding="utf-8")
+
+record_alloc_start = search_source.index("record = SkipDBRecord_newWithDB_(self);")
+record_alloc_end = search_source.index("BStream_setData_length_(self->stream", record_alloc_start)
+record_alloc_failure = search_source[record_alloc_start:record_alloc_end]
+assert "if (NULL == record)" in record_alloc_failure
+assert "UDB_close(self->udb);" in record_alloc_failure, (
+    "lazy record allocation failure can be mistaken for normal prefix-scan EOF"
+)
 
 for declaration in (
     "int server_init_delay(EV_P_ skipd_server *server);",

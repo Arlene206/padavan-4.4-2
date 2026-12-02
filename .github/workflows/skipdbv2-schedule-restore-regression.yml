@@ -8,6 +8,7 @@ on:
       - "trunk/user/skipdbv2/skipdbv2/mgr/skipd.c"
       - "trunk/user/skipdbv2/skipdbv2/mgr/skipd_internal.h"
       - "trunk/user/skipdbv2/skipdbv2/mgr/skipd_scheduler.c"
+      - "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBSearch.c"
   pull_request:
     paths:
       - ".github/workflows/skipdbv2-schedule-restore-regression.yml"
@@ -15,6 +16,7 @@ on:
       - "trunk/user/skipdbv2/skipdbv2/mgr/skipd.c"
       - "trunk/user/skipdbv2/skipdbv2/mgr/skipd_internal.h"
       - "trunk/user/skipdbv2/skipdbv2/mgr/skipd_scheduler.c"
+      - "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBSearch.c"
   workflow_dispatch:
 
 permissions:
