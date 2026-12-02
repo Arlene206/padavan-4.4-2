@@ -491,7 +491,7 @@ usb_wanx_abort = usb_ras_branch.index(
 )
 assert usb_wanx_error < usb_wanx_abort
 usb_wanx_capture = re.search(
-    r"wan_start_status\\s*=\\s*rc_first_service_start_status\\s*\\(\\s*wan_start_status\\s*,\\s*wanx_status\\s*\\)\\s*;",
+    r"wan_start_status\s*=\s*rc_first_service_start_status\s*\(\s*wan_start_status\s*,\s*wanx_status\s*\)\s*;",
     usb_ras_branch[usb_wanx_error:usb_wanx_abort],
 )
 assert usb_wanx_capture, "USB RAS physical WAN setup failures must reach start_wan() status"
@@ -502,7 +502,8 @@ assert "aborting USB modem RAS startup" in usb_wanx_abort_body
 assert usb_wanx_abort_end > usb_wanx_abort
 assert "launch_wan_modem_ras(unit)" not in usb_wanx_abort_body
 
-wanx = compact(body(WAN_SOURCE, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)"))wanx = compact(body(WAN_SOURCE, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)"))
+wanx = compact(body(WAN_SOURCE, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)"))
+
 static_man_validation = "if (!dhcp_lease_ipv4_is_valid(man_addr) || !dhcp_lease_netmask_is_valid(man_mask))"
 assert static_man_validation in wanx, "static MAN must reject malformed IPv4 address/netmask"
 man_invalid_pos = wanx.index(static_man_validation)
