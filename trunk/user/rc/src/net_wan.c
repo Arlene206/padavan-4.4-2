@@ -6490,7 +6490,7 @@ notify_on_wan_ether_link_restored(void)
 	return 0;
 }
 
-static void
+static int
 queue_internet_lost_action(const char *event_name, const char *action_name)
 {
 	int status, saved_errno;
@@ -6499,83 +6499,128 @@ queue_internet_lost_action(const char *event_name, const char *action_name)
 	status = notify_rc_status(event_name);
 	saved_errno = detect_internet_notification_error(status, errno);
 	if (saved_errno == 0)
-		return;
+		return 0;
 
 	logmessage(LOGNAME,
 		   "cannot enqueue %s after Internet loss (status=%d, errno=%d)",
 		   action_name, status, saved_errno);
 	errno = saved_errno;
+	return saved_errno;
 }
 
+static int
+queue_internet_lost_action_from_policy(int *skip_hook)
+{
+	int is_ap_mode, ap_mode_status, saved_errno, action_error;
+	int fail_action_value = 0, fail_action = 0, fail_action_status;
 
-void
+	if (!skip_hook) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	*skip_hook = 0;
+
+	errno = 0;
+	ap_mode_status = get_ap_mode_status(&is_ap_mode);
+	saved_errno = errno;
+	if (ap_mode_status != 0) {
+		action_error = detect_internet_operation_error(
+			ap_mode_status, saved_errno);
+		logmessage(LOGNAME,
+			   "router Internet-loss actions suppressed because AP/router mode cannot be verified (status=%d)",
+			   ap_mode_status);
+		errno = action_error;
+		return action_error;
+	}
+	if (is_ap_mode)
+		return 0;
+
+	errno = 0;
+	fail_action_status = get_nvram_int_checked_status(
+		"di_lost_action", &fail_action_value);
+	saved_errno = errno;
+	fail_action_status = rc_wan_internet_loss_action_status(
+		fail_action_status, fail_action_value, &fail_action);
+	if (fail_action_status != 0) {
+		action_error = detect_internet_operation_error(
+			fail_action_status, saved_errno);
+		logmessage(LOGNAME,
+			   "router Internet-loss automatic action suppressed because di_lost_action cannot be read (status=%d)",
+			   fail_action_status);
+		errno = action_error;
+		return action_error;
+	}
+
+	switch (fail_action)
+	{
+	case 1:
+		*skip_hook = 1;
+		logmessage(LOGNAME, "Perform router auto-reboot on %s event", "Internet lost");
+		return queue_internet_lost_action(RCN_RESTART_REBOOT, "router auto-reboot");
+	case 2:
+		return queue_internet_lost_action("auto_wan_reconnect_pause",
+					  "automatic WAN reconnect pause");
+#if defined (USE_USB_SUPPORT)
+	case 3:
+		if (get_modem_devnum()) {
+			int priority_status, modem_identity_status;
+			int is_modem_wan = 0;
+
+			errno = 0;
+			modem_identity_status = get_usb_modem_wan_status(
+				0, &is_modem_wan);
+			saved_errno = errno;
+			if (modem_identity_status != 0) {
+				action_error = detect_internet_operation_error(
+					modem_identity_status, saved_errno);
+				logmessage(LOGNAME,
+					   "cannot read modem WAN identity before automatic reconnect (status=%d)",
+					   modem_identity_status);
+				errno = action_error;
+				return action_error;
+			}
+
+			errno = 0;
+			priority_status = wan_nvram_int_status(
+				"modem_prio", is_modem_wan ? 0 : 1);
+			saved_errno = errno;
+			if (priority_status != 0) {
+				action_error = detect_internet_operation_error(
+					priority_status, saved_errno);
+				logmessage(LOGNAME,
+					   "cannot publish modem priority before automatic reconnect (status=%d)",
+					   priority_status);
+				errno = action_error;
+				return action_error;
+			}
+			return queue_internet_lost_action("auto_wan_reconnect",
+						  "automatic WAN reconnect");
+		}
+		break;
+#endif
+	}
+
+	return 0;
+}
+
+int
+retry_internet_lost_action(void)
+{
+	int skip_hook = 0;
+
+	return queue_internet_lost_action_from_policy(&skip_hook);
+}
+
+int
 notify_on_internet_state_changed(int has_internet, long elapsed)
 {
 	const char *script_inet = SCRIPT_INTERNET_STATE;
-	int hook_status;
+	int hook_status, action_status = 0, skip_hook = 0;
 
 	if (!has_internet) {
-		int is_ap_mode, ap_mode_status;
-
-		ap_mode_status = get_ap_mode_status(&is_ap_mode);
-		if (ap_mode_status != 0) {
-			logmessage(LOGNAME,
-				   "router Internet-loss actions suppressed because AP/router mode cannot be verified (status=%d)",
-				   ap_mode_status);
-		} else if (!is_ap_mode) {
-			int fail_action_value = 0, fail_action = 0;
-			int fail_action_status;
-
-			fail_action_status = get_nvram_int_checked_status(
-				"di_lost_action", &fail_action_value);
-			fail_action_status = rc_wan_internet_loss_action_status(
-				fail_action_status, fail_action_value, &fail_action);
-			if (fail_action_status != 0) {
-				errno = fail_action_status;
-				logmessage(LOGNAME,
-					   "router Internet-loss automatic action suppressed because di_lost_action cannot be read (status=%d)",
-					   fail_action_status);
-			} else {
-				switch (fail_action)
-				{
-				case 1:
-					logmessage(LOGNAME, "Perform router auto-reboot on %s event", "Internet lost");
-					queue_internet_lost_action(RCN_RESTART_REBOOT, "router auto-reboot");
-					return;
-				case 2:
-					queue_internet_lost_action("auto_wan_reconnect_pause",
-							   "automatic WAN reconnect pause");
-					break;
-#if defined (USE_USB_SUPPORT)
-				case 3:
-					if (get_modem_devnum()) {
-						int priority_status, modem_identity_status;
-						int is_modem_wan = 0;
-
-						modem_identity_status = get_usb_modem_wan_status(
-							0, &is_modem_wan);
-						if (modem_identity_status != 0) {
-							logmessage(LOGNAME,
-								   "cannot read modem WAN identity before automatic reconnect (status=%d)",
-								   modem_identity_status);
-							break;
-						}
-						priority_status = wan_nvram_int_status(
-							"modem_prio", is_modem_wan ? 0 : 1);
-						if (priority_status != 0) {
-							logmessage(LOGNAME,
-								   "cannot publish modem priority before automatic reconnect (status=%d)",
-								   priority_status);
-							break;
-						}
-						queue_internet_lost_action("auto_wan_reconnect",
-								   "automatic WAN reconnect");
-					}
-					break;
-#endif
-				}
-			}
-		}
+		action_status = queue_internet_lost_action_from_policy(&skip_hook);
+		if (skip_hook)
+			return action_status;
 	}
 
 	if (check_if_file_exist(script_inet)) {
@@ -6585,6 +6630,8 @@ notify_on_internet_state_changed(int has_internet, long elapsed)
 				   "internet state hook failed (state=%d, elapsed=%ld, wait status=%d)",
 				   has_internet, elapsed, hook_status);
 	}
+
+	return action_status;
 }
 
 static int get_wan_dns_static_status(int *is_static);

@@ -83,6 +83,16 @@ test_notification_queue_failure_preserves_errno_or_falls_back(void)
 }
 
 static int
+test_failed_one_shot_action_uses_fast_retry_cadence(void)
+{
+	CHECK(detect_internet_notification_next_period(5UL, 0, 1) == 1UL);
+	CHECK(detect_internet_notification_next_period(55UL, 0, 1) == 1UL);
+	CHECK(detect_internet_notification_next_period(5UL, ENOSPC, 0) == 1UL);
+	CHECK(detect_internet_notification_next_period(5UL, 0, 0) == 5UL);
+	return 0;
+}
+
+static int
 test_launcher_and_pidfile_errors_are_normalized(void)
 {
 	CHECK(detect_internet_operation_error(0, EPERM) == 0);
@@ -140,6 +150,7 @@ main(void)
 	CHECK(test_latest_control_request_wins() == 0);
 	CHECK(test_termination_is_fail_safe_and_sticky() == 0);
 	CHECK(test_notification_queue_failure_preserves_errno_or_falls_back() == 0);
+	CHECK(test_failed_one_shot_action_uses_fast_retry_cadence() == 0);
 	CHECK(test_launcher_and_pidfile_errors_are_normalized() == 0);
 	CHECK(test_pause_treats_absence_as_noop_and_reports_identity_failure() == 0);
 	CHECK(test_resume_delay_store_failure_is_not_ignored() == 0);

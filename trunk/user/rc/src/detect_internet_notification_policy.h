@@ -41,4 +41,15 @@ detect_internet_notification_error(int queue_status, int queue_errno)
 	return detect_internet_operation_error(queue_status, queue_errno);
 }
 
+/* Retry one-shot action delivery independently of the normal probe cadence. */
+static inline unsigned long
+detect_internet_notification_next_period(unsigned long normal_period,
+					 int publish_status,
+					 int action_retry_pending)
+{
+	if (publish_status != 0 || action_retry_pending)
+		return 1UL;
+	return normal_period;
+}
+
 #endif /* DETECT_INTERNET_NOTIFICATION_POLICY_H */

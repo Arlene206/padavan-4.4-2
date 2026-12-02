@@ -56,6 +56,7 @@ static long                  di_time_last_activity;
 static long                  di_time_last_state;
 static long                  di_time_diff_state;
 static long                  di_time_fail_event;
+static int                   di_action_retry_pending;
 static volatile sig_atomic_t di_pause_received = 0;
 static struct itimerval      di_itv;
 static volatile sig_atomic_t di_pending_events;
@@ -212,6 +213,7 @@ di_reset_state(void)
 	di_host_next = 0;
 
 	di_time_fail_event = 0;
+	di_action_retry_pending = 0;
 	di_time_last_state = uptime();
 	di_time_diff_state = 0;
 
@@ -435,14 +437,33 @@ di_on_timer(void)
 	if (di_pause_received)
 		link_internet = 0;
 
-	if (link_internet == 1 && di_time_fail_event)
+	if (link_internet == 1 && di_time_fail_event) {
 		di_time_fail_event = 0;
+		di_action_retry_pending = 0;
+	}
 
 	if ((di_time_fail_event > 0) && (now >= di_time_fail_event)) {
+		int action_status = 0;
+
 		di_time_fail_event = 0;
-		
-		if (link_internet == 0 && di_poll_mode != 0 && !di_pause_received)
-			notify_on_internet_state_changed(0, di_time_diff_state);
+
+		if (link_internet == 0 && di_poll_mode != 0 && !di_pause_received) {
+			if (di_action_retry_pending)
+				action_status = retry_internet_lost_action();
+			else
+				action_status = notify_on_internet_state_changed(
+					0, di_time_diff_state);
+
+			if (action_status != 0) {
+				di_action_retry_pending = 1;
+				di_time_fail_event = now + 1;
+				logmessage("detect_internet",
+					   "Internet-loss action notification failed (status=%d); retrying",
+					   action_status);
+			} else {
+				di_action_retry_pending = 0;
+			}
+		}
 	}
 
 	if (link_internet != DI_STATUS_INIT && di_status != link_internet) {
@@ -469,20 +490,32 @@ di_on_timer(void)
 		}
 		if (di_poll_mode != 0 && !di_pause_received) {
 			long fail_delay = (long)lost_delay;
-			
+			int notify_status;
+
 			if (link_internet || fail_delay == 0) {
-				notify_on_internet_state_changed(link_internet, di_time_diff_state);
+				notify_status = notify_on_internet_state_changed(
+					link_internet, di_time_diff_state);
+				if (!link_internet && notify_status != 0) {
+					di_action_retry_pending = 1;
+					di_time_fail_event = now + 1;
+					logmessage("detect_internet",
+						   "Internet-loss action notification failed (status=%d); retrying",
+						   notify_status);
+				} else {
+					di_action_retry_pending = 0;
+				}
 			} else {
 				di_time_fail_event = now + fail_delay;
+				di_action_retry_pending = 0;
 				di_time_diff_state += fail_delay;
 			}
 		}
-		
 		di_time_last_state = now;
 	}
 
 	if (!di_pause_received) {
-		unsigned long next_period = publish_status != 0 ? 1 : period_next;
+		unsigned long next_period = detect_internet_notification_next_period(
+			period_next, publish_status, di_action_retry_pending);
 
 		if (di_itv.it_value.tv_sec != next_period)
 			di_alarmtimer(next_period);

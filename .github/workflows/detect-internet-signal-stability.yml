@@ -218,6 +218,29 @@ jobs:
           assert "(!di_pause_received || di_status_nvram_error != 0)" in main
 
           timer = body(detect, "di_on_timer(void)")
+          assert "static int di_action_retry_pending;" in detect
+          assert "di_action_retry_pending = 0;" in body(detect, "di_reset_state(void)")
+          assert "retry_internet_lost_action();" in timer
+          assert "if (di_action_retry_pending)" in timer
+          assert "di_time_fail_event = now + 1;" in timer
+          assert "detect_internet_notification_next_period(" in timer
+          loss_queue = body(wan, "queue_internet_lost_action(const char *event_name, const char *action_name)")
+          assert "return saved_errno;" in loss_queue
+          loss_policy = body(wan, "queue_internet_lost_action_from_policy(int *skip_hook)")
+          assert "return queue_internet_lost_action(" in loss_policy
+          retry_action = body(wan, "retry_internet_lost_action(void)")
+          assert "return queue_internet_lost_action_from_policy(&skip_hook);" in retry_action
+          state_notify = body(wan, "notify_on_internet_state_changed(int has_internet, long elapsed)")
+          assert "action_status = queue_internet_lost_action_from_policy(&skip_hook);" in state_notify
+          assert "return action_status;" in state_notify
+          assert "check_if_file_exist(script_inet)" in state_notify
+          assert "check_if_file_exist(script_inet)" not in retry_action
+          assert "int notify_on_internet_state_changed(int has_internet, long elapsed);" in header
+          assert "int retry_internet_lost_action(void);" in header
+          assert "void notify_on_internet_state_changed(int has_internet, long elapsed);" not in header
+          assert "test_failed_one_shot_action_uses_fast_retry_cadence" in test
+          assert "test_failed_one_shot_action_uses_fast_retry_cadence() == 0" in test
+          assert "detect_internet_notification_next_period" in notification_policy
           settings_guard = timer.index("if (di_settings_error != 0)")
           settings_reload = timer.index("settings_status = di_load_settings();", settings_guard)
           settings_error = timer.index("if (settings_status != 0)", settings_reload)
