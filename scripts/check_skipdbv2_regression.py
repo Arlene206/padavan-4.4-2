@@ -630,11 +630,13 @@ checks = {
         "JFile_close(self);",
         "JFile_closeAfterPersistenceFailure_(self, saved_errno);",
         "JFile_closeAfterPersistenceFailure_(self, errno);",
+        "static int JFile_streamPairIsConsistent_(JFile *self)",
         "static int JFile_validateStreamPair_(JFile *self)",
+        "JFile_streamPairIsConsistent_(self)",
         "JFile_validateStreamPair_(self)",
         "int JFile_needsSync(JFile *self)",
         "if (NULL == self->log)",
-        "self->journalingOn && NULL != self->file",
+        "JFile_streamPairIsConsistent_(self)",
         "errno = EIO;",
         "if (pos < 0)",
         "return 1;",
@@ -718,6 +720,11 @@ checks = {
         "committed data was lost after fail-closed commit",
         "JFile_commitToFile(file);",
         "JFile_commitToLog(file);",
+        "test_missing_data_stream_fails_closed",
+        "dirty-state query treated a missing data stream as clean",
+        "journal-size query treated a missing data stream as empty",
+        "replay helper kept journal open without its data stream",
+        "committed data was lost after missing stream recovery",
         "JFile_truncate_(truncate_file, 0);",
         "truncate_file->maxPos != 0",
         "truncate closed streams while a journal commit was pending",
@@ -4471,7 +4478,7 @@ if (
     "Returns (size_t)-1 when the journal position cannot be queried." not in jfile_header or
     "JFile_logSize(file) != (size_t)-1" not in journal_test or
     "JFile_logSize returned zero after ftell failure" not in journal_test or
-    "self->journalingOn && NULL != self->file" not in log_size_body or
+    "JFile_streamPairIsConsistent_(self)" not in log_size_body or
     "errno = EIO;" not in log_size_body
 ):
     raise SystemExit("JFile_logSize must distinguish a failed or missing journal from an empty journal")
@@ -4484,12 +4491,29 @@ needs_sync_body = (
 )
 if (
     not needs_sync_body or
-    "self->journalingOn && NULL != self->file" not in needs_sync_body or
+    "JFile_streamPairIsConsistent_(self)" not in needs_sync_body or
     "errno = EIO;" not in needs_sync_body or
     "return 1;" not in needs_sync_body or
     "dirty-state query treated a missing journal as clean" not in journal_test
 ):
     raise SystemExit("JFile dirty-state query must report a missing journal on an open journaled file")
+consistency_start = jfile_journal_source.find(
+    "static int JFile_streamPairIsConsistent_(JFile *self)"
+)
+consistency_end = jfile_journal_source.find(chr(10) + "}", consistency_start)
+consistency_body = (
+    jfile_journal_source[consistency_start:consistency_end]
+    if consistency_start >= 0 and consistency_end > consistency_start else ""
+)
+if (
+    not consistency_body or
+    "self->journalingOn" not in consistency_body or
+    "((NULL == self->file) == (NULL == self->log))" not in consistency_body or
+    "JFile_streamPairIsConsistent_(self)" not in needs_sync_body or
+    "JFile_streamPairIsConsistent_(self)" not in log_size_body or
+    "test_missing_data_stream_fails_closed" not in journal_test
+):
+    raise SystemExit("JFile queries must reject either incomplete half of an active journal stream pair")
 stream_pair_start = jfile_journal_source.find(
     "static int JFile_validateStreamPair_(JFile *self)"
 )
@@ -4512,8 +4536,7 @@ commit_to_log_body = (
 )
 if (
     not stream_pair_body or
-    "self->journalingOn" not in stream_pair_body or
-    "((NULL == self->file) != (NULL == self->log))" not in stream_pair_body or
+    "JFile_streamPairIsConsistent_(self)" not in stream_pair_body or
     "JFile_closeAfterPersistenceFailure_(self, EIO);" not in stream_pair_body or
     "JFile_validateStreamPair_(self)" not in commit_to_file_body or
     "JFile_validateStreamPair_(self)" not in commit_to_log_body or
@@ -4536,8 +4559,7 @@ if (
     "log_pos = ftell(self->log);" not in write_if_needed_body or
     "if (log_pos < 0)" not in write_if_needed_body or
     "JFile_closeAfterPersistenceFailure_(self, errno);" not in write_if_needed_body or
-    "JFile_closeAfterPersistenceFailure_(self, EIO);" not in write_if_needed_body or
-    "self->journalingOn && NULL != self->file" not in write_if_needed_body or
+    "JFile_validateStreamPair_(self)" not in write_if_needed_body or
     "void JFile_writeLogToFileIfNeeded(JFile *self);" not in jfile_internal_header or
     "test_write_log_if_needed_fails_closed_on_ftell_error" not in journal_test or
     "write-log-if-needed ignored an ftell failure or left streams open" not in journal_test or

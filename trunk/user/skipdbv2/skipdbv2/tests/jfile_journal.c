@@ -662,6 +662,63 @@ static int test_missing_journal_commit_methods_fail_closed(void)
 		test_missing_journal_commit_fails_closed_(0);
 }
 
+static int test_missing_data_stream_fails_closed(void)
+{
+	JFile *file = JFile_new();
+	const char committed[] = "durable-before-missing-data-stream";
+	char path[128];
+	int path_len, passed = 0;
+
+	if (NULL == file)
+		return 0;
+	path_len = snprintf(path, sizeof(path), "jfile_missing_data_stream_%ld",
+		(long)getpid());
+	if (path_len < 0 || (size_t)path_len >= sizeof(path))
+		goto done;
+	JFile_setPath_(file, path);
+	JFile_remove(file);
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_fwrite(file, (void *)committed, sizeof(committed), 1) != 1)
+		goto done;
+	JFile_commitToFile(file);
+	if (NULL == file->file || NULL == file->log ||
+		!file_contains(file, 0, committed))
+		goto done;
+	if (fclose(file->file) != 0)
+		goto done;
+	file->file = NULL;
+
+	errno = 0;
+	if (!JFile_needsSync(file) || errno != EIO) {
+		fprintf(stderr, "dirty-state query treated a missing data stream as clean\n");
+		goto done;
+	}
+	errno = 0;
+	if (JFile_logSize(file) != (size_t)-1 || errno != EIO) {
+		fprintf(stderr, "journal-size query treated a missing data stream as empty\n");
+		goto done;
+	}
+	JFile_writeLogToFileIfNeeded(file);
+	if (file->file != NULL || file->log != NULL || errno != EIO) {
+		fprintf(stderr, "replay helper kept journal open without its data stream\n");
+		goto done;
+	}
+
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_logSize(file) != 0 || !file_contains(file, 0, committed)) {
+		fprintf(stderr, "committed data was lost after missing stream recovery\n");
+		goto done;
+	}
+	passed = 1;
+
+done:
+	JFile_remove(file);
+	JFile_free(file);
+	return passed;
+}
+
 static int test_file_position_failure_closes_streams(void)
 {
 	JFile *file = JFile_new();
@@ -971,6 +1028,10 @@ int main(void)
 	}
 	if (!test_missing_journal_commit_methods_fail_closed()) {
 		fprintf(stderr, "commit APIs did not fail closed after journal loss\n");
+		goto done;
+	}
+	if (!test_missing_data_stream_fails_closed()) {
+		fprintf(stderr, "JFile APIs did not fail closed after data stream loss\n");
 		goto done;
 	}
 	if (!test_file_position_failure_closes_streams()) {

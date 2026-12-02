@@ -1,3 +1,11 @@
+## 2026-12-02 — Detect either missing half of an active JFile stream pair
+
+- `JFile_truncate_()` and `JFile_syncFileWritesToDisk()` can close the data FILE while leaving its journal FILE open. In journaling mode an empty journal then looked clean and had size zero, and replay-if-needed could no-op.
+- Added a pure symmetric stream-pair consistency predicate. `JFile_needsSync()` reports dirty / `EIO`; `JFile_logSize()` returns `(size_t)-1` / `EIO`; replay-if-needed closes the remaining stream. Regression manually injects the missing-data state after a durable commit and verifies recovery preserves the committed record.
+- Parent `840c1ca448be2d52d9640c4c5084cce0fd550c64`; exact SkipDBv2 #46942055794 passed all targets and CTest 60/60. Exact-head XY-C1 #46942055847 was still building; no new L3 is claimed. New exact-head Actions pending.
+
+---
+
 ## 2026-12-02 — Fail closed when JFile commit APIs see a broken journal pair
 
 - `JFile_commitToFile()` and `JFile_commitToLog()` previously returned without closing anything when journaling was enabled and exactly one managed stream remained open. The state is reproducible via the existing rollback-flush injection, where the journal FILE is closed but the data FILE survives.

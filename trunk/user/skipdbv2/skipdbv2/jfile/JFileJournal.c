@@ -16,10 +16,15 @@ static void JFile_closeAfterPersistenceFailure_(JFile *self, int error_number)
 	errno = error_number;
 }
 /* A journaled file and its journal are one persistence unit. */
+static int JFile_streamPairIsConsistent_(JFile *self)
+{
+	return NULL == self || !self->journalingOn ||
+		((NULL == self->file) == (NULL == self->log));
+}
+
 static int JFile_validateStreamPair_(JFile *self)
 {
-	if (self->journalingOn &&
-		((NULL == self->file) != (NULL == self->log))) {
+	if (!JFile_streamPairIsConsistent_(self)) {
 		JFile_closeAfterPersistenceFailure_(self, EIO);
 		return 0;
 	}
@@ -32,11 +37,10 @@ void JFile_writeLogToFileIfNeeded(JFile *self)
 
 	if (NULL == self)
 		return;
-	if (NULL == self->log) {
-		if (self->journalingOn && NULL != self->file)
-			JFile_closeAfterPersistenceFailure_(self, EIO);
+	if (!JFile_validateStreamPair_(self))
 		return;
-	}
+	if (NULL == self->log)
+		return;
 
 	errno = 0;
 	log_pos = ftell(self->log);
@@ -198,13 +202,12 @@ int JFile_needsSync(JFile *self)
 
 	if (NULL == self)
 		return 0;
-	if (NULL == self->log) {
-		if (self->journalingOn && NULL != self->file) {
-			errno = EIO;
-			return 1;
-		}
-		return 0;
+	if (!JFile_streamPairIsConsistent_(self)) {
+		errno = EIO;
+		return 1;
 	}
+	if (NULL == self->log)
+		return 0;
 	/*
 	 * A failed position query is not evidence that the journal is empty.
 	 * Report dirty so callers cannot treat an unreadable journal as clean.
@@ -225,13 +228,12 @@ size_t JFile_logSize(JFile *self)
 
 	if (NULL == self)
 		return 0;
-	if (NULL == self->log) {
-		if (self->journalingOn && NULL != self->file) {
-			errno = EIO;
-			return (size_t)-1;
-		}
-		return 0;
+	if (!JFile_streamPairIsConsistent_(self)) {
+		errno = EIO;
+		return (size_t)-1;
 	}
+	if (NULL == self->log)
+		return 0;
 
 	errno = 0;
 	pos = ftell(self->log);
