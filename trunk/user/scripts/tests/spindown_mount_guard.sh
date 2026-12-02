@@ -53,6 +53,13 @@ spindown_mount_status sda "$tmp/mounts" && status=0 || status=$?
 spindown_mount_status sda "$tmp/empty" && status=0 || status=$?
 [ "$status" -eq 2 ]
 
+# A six-column final row without its terminating newline may be a truncated
+# read; do not interpret that snapshot as proof that the target disk is absent.
+printf '/dev/sdb1 /mnt/other ext4 rw 0 0' > "$tmp/missing-mount-newline"
+spindown_mount_status sda "$tmp/missing-mount-newline" && status=0 || status=$?
+[ "$status" -eq 2 ]
+echo "spindown mount inventory requires trailing newline: PASS"
+
 # /proc/mounts does not include swap partitions. Validate the separate
 # swap inventory and reject active, malformed, empty and unreadable tables.
 cat > "$tmp/swaps" <<'EOF_SWAP'
