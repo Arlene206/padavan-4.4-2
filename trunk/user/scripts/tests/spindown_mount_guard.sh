@@ -34,12 +34,12 @@ cat > "$tmp/stat-bin/stat" <<'EOF_SPINDOWN_STAT'
 #!/bin/sh
 [ "${1:-}" = "-L" ] && [ "${2:-}" = "-c" ] && [ "${3:-}" = "%F:%t:%T" ] || exit 1
 case "${4:-}" in
-	"$SPINDOWN_TEST_DEVICE_ROOT/sda") printf 'block special file:8:0\\n' ;;
-	"$SPINDOWN_TEST_DEVICE_ROOT/sda1"|"$SPINDOWN_TEST_DEVICE_ROOT/disk/by-uuid/sda-volume") printf 'block special file:8:1\\n' ;;
-	"$SPINDOWN_TEST_DEVICE_ROOT/sdb") printf 'block special file:8:16\\n' ;;
-	"$SPINDOWN_TEST_DEVICE_ROOT/sdb1"|"$SPINDOWN_TEST_DEVICE_ROOT/disk/by-uuid/sdb-volume") printf 'block special file:8:17\\n' ;;
-	"$SPINDOWN_TEST_DEVICE_ROOT/mmcblk0") printf 'block special file:179:0\\n' ;;
-	"$SPINDOWN_TEST_DEVICE_ROOT/mmcblk0p1"|"$SPINDOWN_TEST_DEVICE_ROOT/disk/by-uuid/mmc-volume") printf 'block special file:179:1\\n' ;;
+	"$SPINDOWN_TEST_DEVICE_ROOT/sda") printf 'block special file:8:0\n' ;;
+	"$SPINDOWN_TEST_DEVICE_ROOT/sda1"|"$SPINDOWN_TEST_DEVICE_ROOT/disk/by-uuid/sda-volume") printf 'block special file:8:1\n' ;;
+	"$SPINDOWN_TEST_DEVICE_ROOT/sdb") printf 'block special file:8:16\n' ;;
+	"$SPINDOWN_TEST_DEVICE_ROOT/sdb1"|"$SPINDOWN_TEST_DEVICE_ROOT/disk/by-uuid/sdb-volume") printf 'block special file:8:17\n' ;;
+	"$SPINDOWN_TEST_DEVICE_ROOT/mmcblk0") printf 'block special file:179:0\n' ;;
+	"$SPINDOWN_TEST_DEVICE_ROOT/mmcblk0p1"|"$SPINDOWN_TEST_DEVICE_ROOT/disk/by-uuid/mmc-volume") printf 'block special file:179:1\n' ;;
 	*) exit 1 ;;
 esac
 EOF_SPINDOWN_STAT
@@ -53,16 +53,16 @@ spindown_test_mount_status()
 		spindown_mount_status "$@"
 	)
 }
-printf '%s /mnt/usb ext4 rw 0 0\\n' "$tmp/dev/disk/by-uuid/sda-volume" > "$tmp/alias-mounts"
+printf '%s /mnt/usb ext4 rw 0 0\n' "$tmp/dev/disk/by-uuid/sda-volume" > "$tmp/alias-mounts"
 spindown_test_mount_status sda "$tmp/alias-mounts" "$tmp/dev" && status=0 || status=$?
 [ "$status" -eq 0 ]
 spindown_test_mount_status sdb "$tmp/alias-mounts" "$tmp/dev" && status=0 || status=$?
 [ "$status" -eq 1 ]
-printf '%s /mnt/mmc ext4 rw 0 0\\n' "$tmp/dev/disk/by-uuid/mmc-volume" > "$tmp/alias-mounts"
+printf '%s /mnt/mmc ext4 rw 0 0\n' "$tmp/dev/disk/by-uuid/mmc-volume" > "$tmp/alias-mounts"
 spindown_test_mount_status mmcblk0 "$tmp/alias-mounts" "$tmp/dev" && status=0 || status=$?
 [ "$status" -eq 0 ]
 ln -s "$tmp/dev/missing" "$tmp/dev/disk/by-uuid/broken"
-printf '%s /mnt/broken ext4 rw 0 0\\n' "$tmp/dev/disk/by-uuid/broken" > "$tmp/alias-mounts"
+printf '%s /mnt/broken ext4 rw 0 0\n' "$tmp/dev/disk/by-uuid/broken" > "$tmp/alias-mounts"
 spindown_test_mount_status sda "$tmp/alias-mounts" "$tmp/dev" && status=0 || status=$?
 [ "$status" -eq 2 ]
 echo "spindown device symlink aliases resolve to backing disk: PASS"
