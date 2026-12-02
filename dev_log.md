@@ -1,3 +1,14 @@
+## 2026-12-02 — Validate public UDB record headers at physical boundaries
+
+- Main parent for this slice: `7ef2bfa2fb57dceb524f1bfcf37c4a7ced68ab8c`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Public `UDBRecord_readHeader()` previously parsed any syntactically valid header at the caller's byte offset, including a fake header embedded in a live record payload. It now verifies the complete physical record chain before publishing the persisted header; invalid payload-interior offsets fail closed.
+- Moved the raw parser behind `UDBRecordInternal.h` and switched the chain walker, trusted cursor, payload, and free-list paths to that helper. PID-indexed record access remains on the trusted O(1) path; only untrusted public offsets pay for boundary validation.
+- Added real-boundary acceptance and payload-interior rejection regressions, including JFile cursor preservation; extended the SkipDBv2 source checker for public/private reader separation.
+- Predecessor exact-head SkipDBv2 #46826252122 passed build and all 59/59 CTest cases. The earlier #46826018605 failed because its regression fixture reused the real row offset instead of restoring the payload-interior offset; this was corrected before #46826252122. New slice Actions are pending until the resulting main SHA is checked.
+- L3 is not claimed without same-SHA Build/TRX/artifact PASS; hardware/router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-02 — Public relative-cursor header trust boundary
 
 - Source checkpoint: `b42798e0d5466e2f30322cfb027f0b8b14057530` (`unknown`); backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.

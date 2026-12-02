@@ -1,5 +1,6 @@
 /* Persisted first-empty offset and recoverable free-list metadata. */
 #include "UDB.h"
+#include "UDBRecordInternal.h"
 #include "UDBRecordsInternal.h"
 #include <stdio.h>
 #include <limits.h>
@@ -146,7 +147,7 @@ UDBRecord *UDBRecords_firstEmptyRecord(UDBRecords *self)
 
 	if (self->firstEmptyPos) {
 		UDBRecord_setPos_(self->firstEmptyRecord, self->firstEmptyPos);
-		if (UDBRecord_readHeader(self->firstEmptyRecord) &&
+		if (UDBRecord_readHeaderAtKnownPosition_(self->firstEmptyRecord) &&
 			UDBRecord_isEmpty(self->firstEmptyRecord))
 			return self->firstEmptyRecord;
 	}

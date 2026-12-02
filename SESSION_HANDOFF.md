@@ -2,21 +2,21 @@
 
 ## Current repository state
 
-- Main source checkpoint: `b42798e0d5466e2f30322cfb027f0b8b14057530` (`unknown`).
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; expected frozen SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`).
-- Recent validated SkipDBv2 work includes JFile rollback/dirty-state handling, UDB free-list and cursor boundary checks, and a startup PID-index/record-chain consistency pass. The startup pass is a one-time O(data + index) check; indexed PID operations retain O(1) paths.
-- Latest public relative-cursor hardening: source implementation `present`, regression fixture `present`, checker contract `present`. The public `UDBRecords_recordAfter_()` copies the verified on-disk header before deriving the next position, so a caller cannot forge its cached `header.size` to steer the cursor into payload bytes.
-- Exact-head Actions for `b42798e0d5466e2f30322cfb027f0b8b14057530`:
-- SkipDBv2 Regression #46826018605: completed/failure (linux-regression=failure)
-- L3 must not be claimed unless Build XY-C1, TRX verification, and artifact upload all pass on the same SHA. Hardware/router L4 remains NOT VERIFIED.
+- Parent main SHA for the current atomic UDB reader slice: `7ef2bfa2fb57dceb524f1bfcf37c4a7ced68ab8c`; the commit containing this checkpoint advances main once from that parent.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; expected frozen SHA unchanged).
+- The latest predecessor SkipDBv2 run #46826252122 on `7ef2bfa2fb57dceb524f1bfcf37c4a7ced68ab8c` passed Configure, all targets, and CTest 59/59. The earlier #46826018605 failure was a test-fixture mistake: the forged record position was not restored to its payload-interior offset before the removal assertion. Commit `7ef2bfa` fixed that fixture; it did not mask a production failure.
+- Public relative-cursor boundary hardening is present and validated. This slice extends the same trust boundary to public `UDBRecord_readHeader()`.
+- The raw header decoder is now private in `UDBRecordInternal.h`; known-position chain/cursor/payload/free-list code uses it directly. Arbitrary public offsets use the complete physical-chain validator. PID-index lookup/read continues using the trusted O(1) path.
+- The current slice adds direct regressions for a valid physical header and a header-shaped sequence embedded in payload data, including JFile cursor preservation. Exact-head Actions for the resulting main SHA must be checked after this commit.
+- Do not claim L3 unless Build XY-C1, TRX verification, and artifact upload all pass on the same SHA. Hardware/router L4 remains NOT VERIFIED.
 
-## Active task — verify public relative-cursor hardening and continue UDB integrity audit
+## Active task — validate public UDB header-read boundary hardening, then continue the API audit
 
-1. Inspect the exact-head SkipDBv2 workflow for `b42798e0d5466e2f30322cfb027f0b8b14057530`. Resolve any failed step from its job log; do not infer PASS from a parent or sibling SHA.
-2. Confirm the new regression rejects a forged cached header size at a genuine record boundary while leaving the database open.
-3. Continue auditing public UDB record-pointer APIs for caller-controlled cached metadata. Keep trusted internal compaction/index paths O(1) or linear as designed; do not add full-chain scans to hot lookup paths.
-4. Poll same-SHA XY-C1 and NVRAM workflows if present. L3 requires Build + TRX verification + artifact upload PASS on that same SHA; L4 remains NOT VERIFIED.
-5. Preserve the frozen backup branch and use complete-tree, single-commit, expected-SHA non-forced updates.
+1. Fetch live main and frozen backup refs once. Confirm the backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not touch it.
+2. Inspect `SkipDBv2 Regression` Actions triggered by the resulting main SHA. Require source checker, Configure, full build, and all CTest cases to pass. On failure, inspect the exact job log and fix the concrete cause on main.
+3. Confirm the new public `UDBRecord_readHeader()` regression rejects a valid-looking payload-interior header, accepts a genuine boundary, and preserves JFile position/maxPos on rejection.
+4. Continue the bounded audit of remaining public UDB APIs that accept caller-supplied record structs/positions. Keep PID-index and known-position internal paths free of full-chain scans.
+5. Check other exact-head Actions without inferring firmware L3 from host-only success. L3 requires same-SHA Build + TRX verification + artifact upload; L4 remains NOT VERIFIED.
 
 ## Cross-session execution mandate
 

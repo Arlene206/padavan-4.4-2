@@ -1,5 +1,6 @@
 /* Bounds-checked physical record relocation for UDB compaction. */
 #include "UDB.h"
+#include "UDBRecordInternal.h"
 #include <stdlib.h>
 #include <limits.h>
 
@@ -30,7 +31,7 @@ int UDBRecord_headerAtBoundary_(JFile *file, PID_TYPE targetPos,
         PID_TYPE extent;
 
         probe.pos = cursor;
-        if (!UDBRecord_readHeader(&probe)) {
+        if (!UDBRecord_readHeaderAtKnownPosition_(&probe)) {
             corrupt_chain = 1;
             goto done;
         }
@@ -46,7 +47,7 @@ int UDBRecord_headerAtBoundary_(JFile *file, PID_TYPE targetPos,
         goto done;
 
     probe.pos = targetPos;
-    if (!UDBRecord_readHeader(&probe)) {
+    if (!UDBRecord_readHeaderAtKnownPosition_(&probe)) {
         corrupt_chain = 1;
         goto done;
     }

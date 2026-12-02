@@ -855,6 +855,8 @@ checks = {
         "UDBRecords_recordAtPos_(db->records, forged.pos)",
         "UDBRecords_recordAtPos_ accepted a payload-interior offset",
         "UDBRecords_recordAtPos_ rejected a real record boundary",
+        "UDBRecord_readHeader accepted a payload-interior offset",
+        "UDBRecord_readHeader rejected a genuine record boundary",
         "UDBRecords_recordAfter_ accepted a payload-interior offset",
         "UDBRecords_recordAfter_ trusted a forged cached header size",
         "Keep subsequent removal checks on the original payload-interior offset.",
@@ -7328,6 +7330,9 @@ udb_record_storage_test = Path(
     "trunk/user/skipdbv2/skipdbv2/tests/udb_record_storage.c"
 ).read_text()
 udb_record_internal = (udb_root / "UDBRecordInternal.h").read_text()
+udb_record_read = (udb_root / "UDBRecordRead.c").read_text()
+udb_record_cursor = (udb_root / "UDBRecordsCursor.c").read_text()
+udb_record_freelist = (udb_root / "UDBRecordsFreeList.c").read_text()
 if "static int UDBRecord_headerAtBoundary_(" in udb_record_move:
     raise SystemExit("UDB physical-boundary validator must be shared with record removal")
 if "int UDBRecord_headerAtBoundary_(" not in udb_record_move or \
@@ -7338,6 +7343,30 @@ if "UDBRecord_saveHeaderAtKnownPosition_" not in udb_record_internal or \
     raise SystemExit("trusted UDB header writer is missing from the internal-only header")
 if "UDBRecord_saveHeaderAtKnownPosition_" in record_header:
     raise SystemExit("trusted UDB header writer leaked into the public API header")
+if "int UDBRecord_readHeaderAtKnownPosition_(UDBRecord *self);" not in udb_record_internal:
+    raise SystemExit("trusted UDB header reader is missing from the internal-only header")
+if "UDBRecord_readHeaderAtKnownPosition_" in record_header:
+    raise SystemExit("trusted UDB header reader leaked into the public API header")
+public_header_start = udb_record_read.find("int UDBRecord_readHeader(UDBRecord *self)")
+public_header_end = udb_record_read.find(
+    "Datum UDBRecord_readDatumAtKnownPosition_", public_header_start
+)
+public_header_body = (
+    udb_record_read[public_header_start:public_header_end]
+    if public_header_start >= 0 and public_header_end > public_header_start else ""
+)
+if (
+    "UDBRecord_headerAtBoundary_(self->file, self->pos" not in public_header_body or
+    "self->header = persisted_header;" not in public_header_body
+):
+    raise SystemExit("public UDBRecord_readHeader must validate the physical record chain")
+if udb_record_move.count("UDBRecord_readHeaderAtKnownPosition_(&probe)") != 2:
+    raise SystemExit("physical-boundary scanner must use the private raw header reader")
+if udb_record_cursor.count("UDBRecord_readHeaderAtKnownPosition_(") != 2:
+    raise SystemExit("trusted record cursor paths must use the private raw header reader")
+if udb_record_freelist.count("UDBRecord_readHeaderAtKnownPosition_(") != 1 or \
+   "UDBRecord_readHeader(" in udb_record_freelist:
+    raise SystemExit("cached free-list header reads must use the private raw reader")
 records_header = (udb_root / "UDBRecords.h").read_text()
 records_internal = (udb_root / "UDBRecordsInternal.h").read_text()
 records_cursor_semantic = (udb_root / "UDBRecordsCursor.c").read_text()

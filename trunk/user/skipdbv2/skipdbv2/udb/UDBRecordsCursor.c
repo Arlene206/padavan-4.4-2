@@ -1,5 +1,6 @@
 /* Validated physical record cursor and mutation operations. */
 #include "UDB.h"
+#include "UDBRecordInternal.h"
 #include "UDBRecordsInternal.h"
 #include <stdio.h>
 #include <limits.h>
@@ -41,7 +42,7 @@ static int UDBRecords_nextPosition_(UDBRecord *record, PID_TYPE *next_pos)
 	previous_header = record->header;
 	previous_pos = file->pos;
 	previous_max = file->maxPos;
-	if (!UDBRecord_readHeader(record)) {
+	if (!UDBRecord_readHeaderAtKnownPosition_(record)) {
 		/* A broken chain must not be advanced using stale cached metadata. */
 		record->header = previous_header;
 		file->pos = previous_pos;
@@ -150,7 +151,7 @@ UDBRecord *UDBRecords_recordAtKnownPosition_(UDBRecords *self, PID_TYPE pos)
 	UDBRecord_setJFile_(self->record, self->file);
 	UDBRecord_setPos_(self->record, pos);
 
-	if (UDBRecord_readHeader(self->record))
+	if (UDBRecord_readHeaderAtKnownPosition_(self->record))
 		return self->record;
 
 	fprintf(stderr, "UDBRecords: invalid record header at position %lu\n",

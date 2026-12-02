@@ -1,11 +1,11 @@
-## 2026-12-02 — Use persisted metadata for public relative UDB cursor
+## 2026-12-02 — Validate public UDB record headers at physical boundaries
 
-- Public `UDBRecords_recordAfter_()` now derives the next physical position from the on-disk header after boundary validation, rather than trusting caller-controlled cached `header.size`.
-- Regression covers a forged cached size at a genuine record boundary and verifies the database stays open. Source/test/checker markers and exact-SHA Actions are recorded in `SESSION_HANDOFF.md`.
-- Runtime PID lookup/update remains O(1); hardware/router L4 is NOT VERIFIED.
+- Public `UDBRecord_readHeader()` now verifies the requested offset against the complete physical record chain before exposing an on-disk header; header-shaped payload bytes are rejected.
+- The raw decoder is private and retained for already trusted chain/cursor/payload/free-list positions. PID-index operations keep their O(1) lookup/read path.
+- Regression covers valid-boundary acceptance, payload-interior rejection, and JFile cursor preservation; exact-head Actions for this slice are pending. L3/L4 are not claimed.
+- Next: verify exact-main SkipDBv2 Actions, then continue auditing externally supplied UDB record structs.
 
 ---
-
 ## 2026-12-02 — PID-index startup reconciliation
 
 - Added a startup-only physical-record/PID-index bijection check in `UDBRecovery.c` to reject stale or forged mappings into payloads while preserving O(1) indexed runtime access (`ed68179`).

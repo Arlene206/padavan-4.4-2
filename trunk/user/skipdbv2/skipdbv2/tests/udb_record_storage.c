@@ -163,16 +163,32 @@ static int test_remove_rejects_header_shaped_payload(void)
     record = UDBRecords_firstRecord(db->records);
     if (NULL == record || UDBRecord_pid(record) != pid || !UDB_isOpen(db))
         goto done;
+    if (!UDBRecord_readHeader(record) || UDBRecord_pid(record) != pid ||
+        UDBRecord_size(record) != sizeof(payload)) {
+        fprintf(stderr, "UDBRecord_readHeader rejected a genuine record boundary\n");
+        goto done;
+    }
     forged.file = db->records->file;
     forged.pos = UDBRecord_pos(record) + sizeof(UDBRecordHeader) + 1;
 
-    /* Prove the payload bytes deliberately resemble a valid persisted row. */
-    if (!UDBRecord_readHeader(&forged) ||
-        forged.header.tag != RECORD_TAG_NORMAL ||
-        forged.header.pid != embedded_header.pid ||
-        forged.header.size != embedded_header.size) {
-        fprintf(stderr, "payload-header fixture did not form a valid fake record\n");
-        goto done;
+    /*
+     * The payload bytes deliberately resemble a valid row header, but the
+     * public reader must reject them because the offset is not a row boundary.
+     */
+    {
+        long old_file_pos = db->records->file->pos;
+        long old_file_max = db->records->file->maxPos;
+
+        if (UDBRecord_readHeader(&forged) ||
+            !UDBRecord_isEmpty(&forged) ||
+            UDBRecord_pid(&forged) != 0 ||
+            UDBRecord_size(&forged) != 0 ||
+            db->records->file->pos != old_file_pos ||
+            db->records->file->maxPos != old_file_max ||
+            !UDB_isOpen(db)) {
+            fprintf(stderr, "UDBRecord_readHeader accepted a payload-interior offset\n");
+            goto done;
+        }
     }
 
     /* A syntactically valid header inside payload bytes is not a row. */

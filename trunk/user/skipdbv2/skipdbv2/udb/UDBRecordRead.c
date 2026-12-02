@@ -1,5 +1,6 @@
 /* Bounded UDB record-header validation and payload reads. */
 #include "UDB.h"
+#include "UDBRecordInternal.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <limits.h>
@@ -15,7 +16,7 @@ static int UDBRecord_payloadFitsFile_(UDBRecord *self, size_t file_size, PID_TYP
     return payload_size <= file_size - self->pos - sizeof(UDBRecordHeader);
 }
 
-int UDBRecord_readHeader(UDBRecord *self)
+int UDBRecord_readHeaderAtKnownPosition_(UDBRecord *self)
 {
     int objectsRead;
     size_t file_size;
@@ -51,6 +52,31 @@ int UDBRecord_readHeader(UDBRecord *self)
     return 1;
 }
 
+/*
+ * Public record structs may contain arbitrary caller-supplied offsets. Prove
+ * that the offset is a physical row boundary before exposing its header.
+ * Internal cursor/index callers use the private constant-time reader above.
+ */
+int UDBRecord_readHeader(UDBRecord *self)
+{
+    UDBRecordHeader persisted_header;
+
+    if (NULL == self || NULL == self->file || NULL == self->file->file ||
+        self->file->maxPos < 0)
+        return 0;
+
+    if (!UDBRecord_headerAtBoundary_(self->file, self->pos,
+                                     &persisted_header)) {
+        self->header.tag = RECORD_TAG_EMPTY;
+        self->header.pid = 0;
+        self->header.size = 0;
+        return 0;
+    }
+
+    self->header = persisted_header;
+    return 1;
+}
+
 Datum UDBRecord_readDatumAtKnownPosition_(UDBRecord *self)
 {
     UArray *ba;
@@ -67,7 +93,7 @@ Datum UDBRecord_readDatumAtKnownPosition_(UDBRecord *self)
     old_header = self->header;
     old_pos = self->file->pos;
     old_max = self->file->maxPos;
-    if (!UDBRecord_readHeader(self))
+    if (!UDBRecord_readHeaderAtKnownPosition_(self))
         goto failed;
 
     /* Payload boundaries must come from the persisted, validated header. */
