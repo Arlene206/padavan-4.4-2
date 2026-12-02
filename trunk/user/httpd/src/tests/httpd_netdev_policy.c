@@ -13,6 +13,25 @@ int main(void)
 	assert(httpd_netdev_status_from_errno(ENODEV) == ENODEV);
 	assert(httpd_netdev_status_from_errno(0) == EIO);
 
+	assert(httpd_netdev_interface_addr_state(
+		HTTPD_IF_STATE_EXIST, EACCES, 0) == HTTPD_IF_STATE_EXIST);
+	assert(httpd_netdev_interface_addr_state(
+		HTTPD_IF_STATE_UP, 0, 1) == HTTPD_IF_STATE_HAS_ADDR);
+	assert(httpd_netdev_interface_addr_state(
+		HTTPD_IF_STATE_UP, 0, 0) == HTTPD_IF_STATE_UP);
+	assert(httpd_netdev_interface_addr_state(
+		HTTPD_IF_STATE_UP, EADDRNOTAVAIL, 0) == HTTPD_IF_STATE_UP);
+	assert(httpd_netdev_interface_addr_state(
+		HTTPD_IF_STATE_UP, EACCES, 0) == HTTPD_IF_STATE_ADDR_UNKNOWN);
+	assert(httpd_netdev_interface_addr_state(
+		HTTPD_IF_STATE_UP, EIO, 0) == HTTPD_IF_STATE_ADDR_UNKNOWN);
+	assert(httpd_netdev_interface_addr_state(
+		HTTPD_IF_STATE_UP, -1, 0) == HTTPD_IF_STATE_ADDR_UNKNOWN);
+	assert(httpd_netdev_interface_addr_state(
+		HTTPD_IF_STATE_UP, EADDRNOTAVAIL, 1) == HTTPD_IF_STATE_ADDR_UNKNOWN);
+	assert(httpd_netdev_interface_addr_state(
+		HTTPD_IF_STATE_UP, 0, 2) == HTTPD_IF_STATE_ADDR_UNKNOWN);
+
 	assert(httpd_netdev_parse_counters(
 		"100 2 3 4 5 6 7 8 200 9 10 11 12 13 14 15\n", &rx, &tx) == 0);
 	assert(rx == 100 && tx == 200);

@@ -1790,10 +1790,6 @@ ej_notify_services(int eid, webs_t wp, int argc, char **argv)
 	return 0;
 }
 
-#define IF_STATE_EXIST		1
-#define IF_STATE_UP		2
-#define IF_STATE_HAS_ADDR	3
-
 static int
 get_if_state(const char *ifname, char addr4[INET_ADDRSTRLEN])
 {
@@ -1802,14 +1798,20 @@ get_if_state(const char *ifname, char addr4[INET_ADDRSTRLEN])
 	int iflags = get_interface_flags(ifname);
 
 	if (iflags >= 0) {
-		ifstate = IF_STATE_EXIST;
+		ifstate = HTTPD_IF_STATE_EXIST;
 		if (iflags & IFF_UP) {
-			ifstate = IF_STATE_UP;
+			int lookup_errno;
+
+			ifstate = HTTPD_IF_STATE_UP;
+			errno = 0;
 			addr4_in.s_addr = get_interface_addr4(ifname);
-			if (addr4_in.s_addr != INADDR_ANY) {
-				ifstate = IF_STATE_HAS_ADDR;
+			lookup_errno = (addr4_in.s_addr == INADDR_ANY && errno > 0) ?
+				errno : 0;
+			ifstate = httpd_netdev_interface_addr_state(
+				ifstate, lookup_errno,
+				addr4_in.s_addr != INADDR_ANY);
+			if (ifstate == HTTPD_IF_STATE_HAS_ADDR)
 				strcpy(addr4, inet_ntoa(addr4_in));
-			}
 		}
 	}
 
@@ -2027,7 +2029,7 @@ wanlink_hook(int eid, webs_t wp, int argc, char **argv)
 				strcpy(wan_desc, "Static IP");
 		}
 		
-		if (wan_ifstate == IF_STATE_HAS_ADDR) {
+		if (wan_ifstate == HTTPD_IF_STATE_HAS_ADDR) {
 			wan0_ip = addr4_wan;
 			wan0_gw = nvram_safe_get(strcat_r(prefix, "gateway", tmp));
 			if (!is_valid_ipv4(wan0_gw)) {
@@ -2050,7 +2052,9 @@ wanlink_hook(int eid, webs_t wp, int argc, char **argv)
 			wan0_ip = "---";
 			wan0_gw = "---";
 			wan_uptime = 0;
-			if (ppp_mode) {
+			if (wan_ifstate == HTTPD_IF_STATE_ADDR_UNKNOWN) {
+				status_code = INET_STATE_NETIF_NOT_READY;
+			} else if (ppp_mode) {
 				if (ppp_mode == 2) {
 					char *l2tpd = "xl2tpd";
 #if defined (APP_RPL2TP)
@@ -2061,7 +2065,7 @@ wanlink_hook(int eid, webs_t wp, int argc, char **argv)
 				} else
 					status_code = (pids("pppd")) ? INET_STATE_PPP_WAIT : INET_STATE_PPP_INACTIVE;
 			} else {
-				if (wan_ifstate == IF_STATE_UP) {
+				if (wan_ifstate == HTTPD_IF_STATE_UP) {
 					int wan_err = nvram_get_int(strcat_r(prefix, "err", tmp));
 					status_code = (wan_err == 1) ? INET_STATE_SUBNETS_CONFLICT : INET_STATE_NETIF_WAIT_DHCP;
 				} else
@@ -2082,7 +2086,7 @@ wanlink_hook(int eid, webs_t wp, int argc, char **argv)
 		else if (phy_failed == 3)
 			status_code = INET_STATE_NO_BS_LINK;
 		
-		if (man_ifstate == IF_STATE_HAS_ADDR) {
+		if (man_ifstate == HTTPD_IF_STATE_HAS_ADDR) {
 			wanx_ip = addr4_man;
 			wanx_gw = nvram_safe_get("wanx_gateway");
 			if (!is_valid_ipv4(wanx_gw))
@@ -2146,7 +2150,7 @@ wanlink_hook(int eid, webs_t wp, int argc, char **argv)
 		
 		wan_ifstate = get_if_state(IFNAME_BR, addr4_wan);
 		
-		if (wan_ifstate == IF_STATE_HAS_ADDR) {
+		if (wan_ifstate == HTTPD_IF_STATE_HAS_ADDR) {
 			wan0_ip = addr4_wan;
 			wan0_gw = nvram_safe_get("lan_gateway_t");
 			if (!is_valid_ipv4(wan0_gw)) {
@@ -2156,7 +2160,7 @@ wanlink_hook(int eid, webs_t wp, int argc, char **argv)
 		} else {
 			wan0_ip = "---";
 			wan0_gw = "---";
-			status_code = (wan_ifstate == IF_STATE_UP) ? INET_STATE_NETIF_WAIT_DHCP : INET_STATE_NETIF_NOT_READY;
+			status_code = (wan_ifstate == HTTPD_IF_STATE_UP) ? INET_STATE_NETIF_WAIT_DHCP : INET_STATE_NETIF_NOT_READY;
 		}
 	}
 

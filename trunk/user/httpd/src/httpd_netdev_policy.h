@@ -7,6 +7,34 @@
 
 #define HTTPD_NETDEV_MAX_ENTRIES 64
 
+#define HTTPD_IF_STATE_EXIST        1
+#define HTTPD_IF_STATE_UP           2
+#define HTTPD_IF_STATE_HAS_ADDR     3
+#define HTTPD_IF_STATE_ADDR_UNKNOWN 4
+
+/*
+ * An interface that is up but has no IPv4 address is normally waiting for
+ * DHCP. Do not report that state when the SIOCGIFADDR probe actually failed.
+ * EADDRNOTAVAIL is the expected no-address result; other errno values mean
+ * that interface address state is currently unknown.
+ */
+static inline int
+httpd_netdev_interface_addr_state(int ifstate, int lookup_errno,
+				  int address_available)
+{
+	if (ifstate != HTTPD_IF_STATE_UP)
+		return ifstate;
+	if (address_available != 0 && address_available != 1)
+		return HTTPD_IF_STATE_ADDR_UNKNOWN;
+	if (lookup_errno == EADDRNOTAVAIL)
+		return address_available ?
+			HTTPD_IF_STATE_ADDR_UNKNOWN : HTTPD_IF_STATE_UP;
+	if (lookup_errno != 0)
+		return HTTPD_IF_STATE_ADDR_UNKNOWN;
+	return address_available ?
+		HTTPD_IF_STATE_HAS_ADDR : HTTPD_IF_STATE_UP;
+}
+
 typedef struct {
 	char ifdesc[64];
 	int ifindex;
