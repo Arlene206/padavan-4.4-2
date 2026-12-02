@@ -941,6 +941,7 @@ checks = {
         "Compaction may only overwrite a real free extent with enough capacity.",
         "if (newPos > self->pos)",
         "destinationTotalSize - totalSize < sizeof(UDBRecordHeader)",
+        "JFile_closeAfterPersistenceFailure_(self->file, EIO);",
     ],
     "trunk/user/skipdbv2/skipdbv2/tests/udb_record_storage.c": [
         "test_startup_rejects_duplicate_unindexed_physical_pids",
@@ -1080,6 +1081,10 @@ checks = {
         "file->log = NULL;",
         "fclose(lost_log)",
         "errno != EIO",
+        "test_move_short_read_closes_pair",
+        "ftruncate(fileno(data_file), truncated_size)",
+        "short record payload read left the data/journal pair open",
+        "UDB remained open after a short compaction source read",
     ],
 
     "trunk/user/skipdbv2/skipdbv2/tests/commit_marker.c": [
@@ -7911,6 +7916,21 @@ if (
     pair_validation > data_stream_guard
 ):
     raise SystemExit("public record append must validate the data/journal pair before checking the data stream")
+
+move_start = udb_record_move.find("int UDBRecord_moveToPos_(UDBRecord *self, PID_TYPE newPos)")
+move_end = udb_record_move.find(chr(10) + "}", move_start)
+move_body = (
+    udb_record_move[move_start:move_end]
+    if move_start >= 0 and move_end > move_start else ""
+)
+short_read_check = move_body.find("JFile_fread(self->file, data, totalSize, 1) != 1")
+short_read_close = move_body.find("JFile_closeAfterPersistenceFailure_(self->file, EIO);")
+short_read_failure = move_body.find("goto failed;", short_read_check)
+if (
+    not move_body or short_read_check < 0 or short_read_close < short_read_check or
+    short_read_failure < short_read_close
+):
+    raise SystemExit("UDB record relocation must close the persistence pair after a short source read")
 
 public_header_start = udb_record_read.find("int UDBRecord_readHeader(UDBRecord *self)")
 public_header_end = udb_record_read.find(

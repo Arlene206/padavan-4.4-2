@@ -4,6 +4,7 @@
 #include "../jfile/JFileInternal.h"
 #include <stdlib.h>
 #include <limits.h>
+#include <errno.h>
 
 /*
  * Resolve a physical record boundary by walking validated persisted extents.
@@ -146,6 +147,8 @@ int UDBRecord_moveToPos_(UDBRecord *self, PID_TYPE newPos)
     JFile_setPosition_(self->file, (long)self->pos);
     if (JFile_fread(self->file, data, totalSize, 1) != 1) {
         UArray_setSize_(ba, 0);
+        /* A short read contradicts the cached physical extent. */
+        JFile_closeAfterPersistenceFailure_(self->file, EIO);
         goto failed;
     }
 

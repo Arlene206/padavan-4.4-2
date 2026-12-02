@@ -404,6 +404,108 @@ done:
 }
 
 
+
+static int test_move_short_read_closes_pair(void)
+{
+    UDB *db = UDB_new();
+    unsigned char hole_payload[96];
+    unsigned char live_payload[] = {0x21, 0x43, 0x65, 0x87};
+    Datum hole_value = {sizeof(hole_payload), hole_payload};
+    Datum live_value = {sizeof(live_payload), live_payload};
+    PID_TYPE hole_pid = 0, live_pid = 0, hole_pos = 0, source_pos = 0;
+    UDBRecord *record, *hole, *source;
+    JFile *file;
+    FILE *data_file;
+    off_t truncated_size;
+    char path[160];
+    int path_len, passed = 0, move_result;
+
+    if (db == NULL)
+        return 0;
+    memset(hole_payload, 0xa5, sizeof(hole_payload));
+    path_len = snprintf(path, sizeof(path), "udb_move_short_read_%ld",
+        (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path))
+        goto done;
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    UDB_beginTransaction(db);
+    hole_pid = UDB_put_(db, hole_value);
+    live_pid = UDB_put_(db, live_value);
+    if (!UDB_isOpen(db) || hole_pid == 0 || live_pid == 0)
+        goto done;
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    record = UDBRecords_firstRecord(db->records);
+    if (record == NULL || UDBRecord_pid(record) != hole_pid)
+        goto done;
+    hole_pos = UDBRecord_pos(record);
+    record = UDBRecords_nextRecord(db->records);
+    if (record == NULL || UDBRecord_pid(record) != live_pid)
+        goto done;
+    source_pos = UDBRecord_pos(record);
+
+    UDB_beginTransaction(db);
+    UDB_removeAt_(db, hole_pid);
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    hole = UDBRecords_firstEmptyRecord(db->records);
+    source = hole ? UDBRecords_recordAfter_(db->records, hole) : NULL;
+    if (hole == NULL || source == NULL ||
+        UDBRecord_pos(hole) != hole_pos ||
+        UDBRecord_pos(source) != source_pos ||
+        !UDBRecord_isEmpty(hole) || UDBRecord_isEmpty(source) ||
+        UDBRecord_pid(source) != live_pid)
+        goto done;
+
+    UDB_beginTransaction(db);
+    if (!db->withinTransaction ||
+        !UDBRecords_firstEmptyRecordPos_(db->records, hole_pos) ||
+        JFile_logSize(db->records->file) == 0)
+        goto done;
+
+    /*
+     * Keep the source header readable but truncate its payload after one byte.
+     * JFile retains the old maxPos, so the move must detect the short read.
+     */
+    file = db->records->file;
+    data_file = file->file;
+    truncated_size = (off_t)source_pos +
+        (off_t)sizeof(UDBRecordHeader) + 1;
+    if (data_file == NULL || fflush(data_file) != 0 ||
+        ftruncate(fileno(data_file), truncated_size) != 0) {
+        if (data_file)
+            clearerr(data_file);
+        goto done;
+    }
+    clearerr(data_file);
+
+    errno = 0;
+    move_result = UDBRecord_moveToPos_(source, hole_pos);
+    if (move_result != 0 || file->file != NULL || file->log != NULL) {
+        fprintf(stderr, "short record payload read left the data/journal pair open\\n");
+        goto done;
+    }
+    if (UDB_isOpen(db)) {
+        fprintf(stderr, "UDB remained open after a short compaction source read\\n");
+        goto done;
+    }
+    passed = 1;
+
+done:
+    UDB_delete(db);
+    UDB_free(db);
+    return passed;
+}
+
 static int test_move_rejects_unrepresentable_residual_hole(void)
 {
     UDB *db = UDB_new();
@@ -1816,6 +1918,11 @@ done:
 
 int main(void)
 {
+    if (!test_move_short_read_closes_pair()) {
+        fprintf(stderr, "move short-read pair-closure regression failed\\n");
+        return EXIT_FAILURE;
+    }
+
     if (!test_startup_rejects_duplicate_unindexed_physical_pids()) {
         fprintf(stderr, "duplicate unindexed physical PID startup regression failed\n");
         return EXIT_FAILURE;
