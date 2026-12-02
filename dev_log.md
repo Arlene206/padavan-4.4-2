@@ -1,3 +1,12 @@
+## 2026-12-02 — Invalidate cached payload whenever the UDB record cursor changes rows
+
+- The prior EOF-only invalidation exposed a general shared-cursor invariant: `UDBRecords_nextRecord()` reuses the same `UDBRecord` object and changes its position with `UDBRecord_setPos_()`. The old payload UArray therefore remained available after the header had moved to another normal row. Callers reading `UDBRecord_data()` before the next explicit payload read could receive the previous row's bytes.
+- `UDBRecord_setPos_()` now clears the cached payload only when the position actually changes; `UDBRecord_setPosToEnd()` delegates to this common setter. Added a two-row regression that primes the first row's payload, advances the shared cursor, asserts the cache is empty before reading the second row, and checks the second payload still round-trips.
+- Parent `470caa226e96e2def72e209834b778bcadac77eb`. That SHA's SkipDBv2/AI handoff Actions had not yet become visible at last poll; no local toolchain/test is available. Earlier exact-SHA SkipDB #46968251464 on `269315055fc...` passed CTest 60/60; AI handoff #46968251178 and Process inventory #46968251508 passed.
+- NVRAM #46968251314 and XY-C1 #46968251633 remained pending on parent `269315...`; no L3 claim.
+
+---
+
 ## 2026-12-02 — Invalidate the UDB payload cache as soon as the cursor moves to EOF
 
 - `UDBRecords_newRecord()` reuses the shared `UDBRecord` cursor and calls `UDBRecord_setPosToEnd()`. The latter previously changed `self->pos` without invalidating `self->data`; a caller could observe the previous row's cached payload while the record cursor already pointed at EOF, before any append was attempted.

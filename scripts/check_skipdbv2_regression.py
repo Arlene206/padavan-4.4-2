@@ -1066,6 +1066,9 @@ checks = {
         "appended row payload was not readable",
         "UDBRecords_newRecord(db->records) != record",
         "new-record cursor retained the previous row payload cache",
+        "test_cursor_reposition_invalidates_payload_cache",
+        "cursor reposition retained the previous row payload cache",
+        "next record payload was not readable after cache invalidation",
         "test_public_header_tombstone_clears_cache",
         "public tombstone header save retained cached payload",
         "test_record_after_preserves_caller_payload_cache",
@@ -7941,14 +7944,23 @@ set_to_end_body = (
     udb_record_core[set_to_end_start:set_to_end_end]
     if set_to_end_start >= 0 and set_to_end_end > set_to_end_start else ""
 )
-position_update = set_to_end_body.find("self->pos = (PID_TYPE)pos;")
-payload_invalidation = set_to_end_body.find("UArray_setSize_(self->data, 0);")
+position_setter_start = udb_record_core.find("void UDBRecord_setPos_(UDBRecord *self, PID_TYPE pos)")
+position_setter_end = udb_record_core.find(chr(10) + "}", position_setter_start)
+position_setter_body = (
+    udb_record_core[position_setter_start:position_setter_end]
+    if position_setter_start >= 0 and position_setter_end > position_setter_start else ""
+)
+position_change = position_setter_body.find("self->pos != pos")
+position_cache_clear = position_setter_body.find("UArray_setSize_(self->data, 0);")
+position_store = position_setter_body.find("self->pos = pos;")
+end_delegates = "UDBRecord_setPos_(self, (PID_TYPE)pos);" in set_to_end_body
 if (
-    position_update < 0 or payload_invalidation < position_update or
-    "if (pos >= 0)" not in set_to_end_body
+    min(position_change, position_cache_clear, position_store) < 0 or
+    not (position_change < position_cache_clear < position_store) or
+    not end_delegates or "if (pos >= 0)" not in set_to_end_body
 ):
     raise SystemExit(
-        "moving a reusable UDB record cursor to EOF must invalidate its prior payload cache"
+        "changing a UDB record cursor position must invalidate its previous payload cache"
     )
 for moved_definition in (
     "UDBRecord_saveWithDatum_(",
