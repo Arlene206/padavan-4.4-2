@@ -15,6 +15,8 @@ oom_test_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/tests/skipdb_lazy_record
 prefix_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBPrefix.c").read_text(encoding="utf-8")
 prefix_header = (ROOT / "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDB.h").read_text(encoding="utf-8")
 prefix_test_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/tests/skipdb_prefix.c").read_text(encoding="utf-8")
+const dirty_write_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBWrite.c").read_text(encoding="utf-8")
+const dirty_queue_test_source = (ROOT / "trunk/user/skipdbv2/skipdbv2/tests/skipdb_dirty_queue_oom.c").read_text(encoding="utf-8")
 assert "skipdb_lazy_record_oom_test" in cmake_source
 assert 'LINK_FLAGS "-Wl,--wrap=calloc"' in cmake_source
 assert "fail_next_record_allocation" in oom_test_source
@@ -38,6 +40,17 @@ assert "SkipDB_list_prefixWithPolicy_(self, k, ctx, callback, 0)" in prefix_sour
 assert "binary prefix with trailing NUL cursor boundary mismatch" in prefix_test_source
 assert "binary prefix with trailing NUL callback boundary mismatch" in prefix_test_source
 assert "add_test(NAME skipdb_prefix_test COMMAND skipdb_prefix_test)" in cmake_source
+
+# A failed dirtyRecords growth closes UDB; public write APIs must report failure.
+assert "if (!SkipDB_isOpen(self))" in dirty_write_source
+assert "skipdb_dirty_queue_oom_test" in cmake_source
+assert '"-Wl,--wrap=io_freerealloc"' in cmake_source
+for failure_message in (
+    "insert reported success or kept the database open after dirty queue OOM",
+    "update reported success or kept the database open after dirty queue OOM",
+    "replace reported success or kept the database open after dirty queue OOM",
+):
+    assert failure_message in dirty_queue_test_source
 assert "SkipDB_isOpen(db)" in oom_test_source
 
 record_alloc_start = search_source.index("record = SkipDBRecord_newWithDB_(self);")

@@ -24,6 +24,9 @@ int SkipDB_replace_put_(SkipDB *self, Datum k, Datum v)
 		return 0;
 	SkipDBRecord_valueDatum_(record, v);
 	SkipDBRecord_markAsDirty(record);
+	/* A failed dirty-queue append closes UDB and aborts this transaction. */
+	if (!SkipDB_isOpen(self))
+		return 0;
 	return 1;
 }
 
@@ -48,6 +51,11 @@ static int SkipDB_recordAt_put_inner(SkipDB *self, Datum k, Datum v, SkipDBRecor
 	if (record) {
 		SkipDBRecord_valueDatum_(record, v);
 		SkipDBRecord_markAsDirty(record);
+		/* A failed dirty-queue append must not be reported as a successful write. */
+		if (!SkipDB_isOpen(self)) {
+			SkipDB_clearUpdate(self);
+			return 0;
+		}
 		if (pp)
 			*pp = record;
 		return 1;
@@ -98,6 +106,12 @@ static int SkipDB_recordAt_put_inner(SkipDB *self, Datum k, Datum v, SkipDBRecor
 	}
 
 	SkipDBRecord_markAsDirty(record);
+	if (!SkipDB_isOpen(self)) {
+		/* The new row is not linked yet, so it is safe to discard it. */
+		SkipDBRecord_dealloc(record);
+		SkipDB_clearUpdate(self);
+		return 0;
+	}
 	for (level--; level >= 0; --level) {
 		SkipDBRecord *previous = self->update[level];
 		if (NULL == previous) {
@@ -112,12 +126,24 @@ static int SkipDB_recordAt_put_inner(SkipDB *self, Datum k, Datum v, SkipDBRecor
 			if (next) {
 				SkipDBRecord_previousRecord_(next, record);
 				SkipDBRecord_markAsDirty(next);
+				if (!SkipDB_isOpen(self)) {
+					SkipDB_clearUpdate(self);
+					return 0;
+				}
 			}
 		}
 		SkipDBRecord_atLevel_setRecord_(previous, level, record);
 		SkipDBRecord_markAsDirty(previous);
+		if (!SkipDB_isOpen(self)) {
+			SkipDB_clearUpdate(self);
+			return 0;
+		}
 	}
 	SkipDBRecord_markAsDirty(record);
+	if (!SkipDB_isOpen(self)) {
+		SkipDB_clearUpdate(self);
+		return 0;
+	}
 	if (pp)
 		*pp = record;
 	return 1;

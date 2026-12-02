@@ -196,6 +196,13 @@ if(SKIPDB_BUILD_TESTS)
             LINK_FLAGS "-Wl,--wrap=calloc")
         add_test(NAME skipdb_lazy_record_oom_test
             COMMAND skipdb_lazy_record_oom_test)
+        ADD_EXECUTABLE(skipdb_dirty_queue_oom_test
+            ${PROJECT_SOURCE_DIR}/tests/skipdb_dirty_queue_oom.c)
+        TARGET_LINK_LIBRARIES(skipdb_dirty_queue_oom_test skipdb m)
+        SET_TARGET_PROPERTIES(skipdb_dirty_queue_oom_test PROPERTIES
+            LINK_FLAGS "-Wl,--wrap=io_freerealloc")
+        add_test(NAME skipdb_dirty_queue_oom_test
+            COMMAND skipdb_dirty_queue_oom_test)
     endif()
     ADD_EXECUTABLE(ipc_io_test
         ${PROJECT_SOURCE_DIR}/tests/ipc_io.c)
