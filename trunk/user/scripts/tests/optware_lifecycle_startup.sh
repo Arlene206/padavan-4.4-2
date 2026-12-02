@@ -131,11 +131,11 @@ fi
 # Package updaters must run without inheriting the lock and their failures
 # must remain visible to opt-start.sh instead of being converted to success.
 write_mock "$tmpdir/bin/updater-success" <<'MOCK'
-[ ! -e "/proc/$/fd/9" ] || exit 90
+[ ! -e "/proc/self/fd/9" ] || exit 90
 exit 0
 MOCK
 write_mock "$tmpdir/bin/updater-fail" <<'MOCK'
-[ ! -e "/proc/$/fd/9" ] || exit 90
+[ ! -e "/proc/self/fd/9" ] || exit 90
 exit 23
 MOCK
 optware_lifecycle_run_package_updater "$tmpdir/bin/updater-success" || {
