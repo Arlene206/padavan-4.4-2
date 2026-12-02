@@ -535,7 +535,10 @@ checks = {
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordsCursor.c": [
         '#include "UDBRecordsInternal.h"',
         "UDBRecord *UDBRecords_newRecord(UDBRecords *self)",
-        "NULL == self->file->file || self->file->maxPos < 0",
+        '#include "../jfile/JFileInternal.h"',
+        "static int UDBRecords_hasDataStream_(JFile *file)",
+        "JFile_validateStreamPair_(file)",
+        "!UDBRecords_hasDataStream_(self->file) || self->file->maxPos < 0",
         "UDBRecord *UDBRecords_recordAtPos_(UDBRecords *self, PID_TYPE pos)",
         "UDBRecord *UDBRecords_recordAtKnownPosition_(UDBRecords *self, PID_TYPE pos)",
         "UDBRecord_headerAtBoundary_(self->file, pos, &persisted_header)",
