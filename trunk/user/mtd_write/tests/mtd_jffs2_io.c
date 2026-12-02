@@ -38,6 +38,7 @@ static off_t mock_lseek(int fd, off_t offset, int whence)
     return (off_t)1000 + offset;
 }
 static int open_calls, open_error_at, open_error, open_fd, open_flags;
+static int open_repeat_errors, read_repeat_errors;
 static int open_results[4], open_errors[4];
 static int fstat_calls, fstat_error, fstat_result;
 static off_t fstat_size;
@@ -54,6 +55,7 @@ static void reset(void)
     memset(received, 0, sizeof(received));
     write_bytes = 0; seek_offset = 0; seek_whence = 0; seek_fd = -1;
     open_calls = 0; open_error_at = -1; open_error = 0; open_fd = 7; open_flags = 0;
+    open_repeat_errors = read_repeat_errors = 0;
     memset(open_results, 0, sizeof(open_results));
     memset(open_errors, 0, sizeof(open_errors));
     fstat_calls = 0; fstat_error = 0; fstat_result = 0; fstat_size = 0;
@@ -73,6 +75,9 @@ static int mock_open(const char *path, int flags, ...)
     int call = open_calls++;
     (void)path;
     open_flags = flags;
+    if (open_repeat_errors > 0) {
+        --open_repeat_errors; errno = open_error; return -1;
+    }
     if (open_error_at >= 0 && call == open_error_at && open_error) {
         errno = open_error;
         return -1;
@@ -105,6 +110,9 @@ static ssize_t mock_read(int fd, void *buffer, size_t length)
     (void)fd;
     (void)buffer;
     (void)length;
+    if (read_repeat_errors > 0) {
+        --read_repeat_errors; errno = read_error; return -1;
+    }
     if (read_error_at >= 0 && call == read_error_at && read_error) {
         errno = read_error;
         return -1;
@@ -173,6 +181,13 @@ int main(void)
         return fail("interrupted source open was not retried read-only");
 
     reset();
+    open_repeat_errors = (int)MTD_IO_MAX_INTERRUPTS + 1;
+    open_error = EINTR;
+    if (mtd_jffs2_open_source(mock_open, "/interrupted.bin") != -1 ||
+        errno != EINTR || open_calls != (int)MTD_IO_MAX_INTERRUPTS + 1)
+        return fail("persistent JFFS2 source-open interruption was not bounded");
+
+    reset();
     open_results[0] = -1; open_errors[0] = ENOENT;
     if (mtd_jffs2_open_source(mock_open, "/missing.bin") != -1 ||
         errno != ENOENT || open_calls != 1)
@@ -237,6 +252,16 @@ int main(void)
             mtd_jffs2_read_source(mock_read, 26, bytes, sizeof(bytes)) != 0 ||
             read_calls != 3)
             return fail("source read did not retry EINTR or distinguish EOF");
+    }
+
+    reset();
+    read_repeat_errors = (int)MTD_IO_MAX_INTERRUPTS + 1;
+    read_error = EINTR;
+    {
+        char bytes[8]; errno = 0;
+        if (mtd_jffs2_read_source(mock_read, 32, bytes, sizeof(bytes)) != -1 ||
+            errno != EINTR || read_calls != (int)MTD_IO_MAX_INTERRUPTS + 1)
+            return fail("persistent JFFS2 source-read interruption was not bounded");
     }
 
     reset();

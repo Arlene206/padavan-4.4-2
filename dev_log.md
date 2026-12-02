@@ -1,3 +1,13 @@
+## 2026-12-02 — Bound consecutive MTD writer I/O interruptions
+
+- Parent main SHA: `e464780daaf866a986ee084da9bc9933f89e6bd9`.
+- Image input, NAND dump, image verification, JFFS2 source open/read and MTD write-all paths retried persistent EINTR indefinitely; image input also retried persistent EAGAIN. These synchronous firmware update/dump operations could spin forever without progress.
+- Added a shared eight-retry budget, reset only after positive I/O progress. The ninth consecutive interruption fails with its original errno; legacy EAGAIN retry remains opt-in for image input only.
+- Regressions cover persistent EINTR/EAGAIN, progress resets, and the affected image/dump/verify/JFFS2/write paths. MTD host and XY-C1 path filters include the new production policy header.
+- Exact predecessor `e464780`: SkipDBv2, AI handoff, Process inventory, MiniUPnP and 802.1x checks PASS; NVRAM audit and XY-C1 Build/TRX/artifact were pending at last poll. This slice has no result yet; no L3/L4 claim.
+
+---
+
 ## 2026-12-02 — Reserve unindexed physical UDB PIDs during startup allocation
 
 - Parent main SHA: `0c0d030a94383a56ebf155961e5f53fb749b6c4e`.

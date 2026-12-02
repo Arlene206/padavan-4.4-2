@@ -6,6 +6,7 @@
 #include <string.h>
 #include <sys/types.h>
 #include "mtd_seek_policy.h"
+#include "mtd_io_retry_policy.h"
 typedef int (*mtd_verify_bad_block_fn)(void *, size_t);
 typedef ssize_t (*mtd_verify_read_fn)(int, void *, size_t);
 
@@ -14,6 +15,7 @@ mtd_verify_read_some(mtd_verify_read_fn read_file, int fd, void *buffer,
                      size_t limit, size_t *read_length, int *eof)
 {
     size_t total = 0;
+    unsigned int interruptions = 0;
     if (!read_file || (!buffer && limit) || !read_length || !eof) {
         errno = EINVAL; return -1;
     }
@@ -24,13 +26,14 @@ mtd_verify_read_some(mtd_verify_read_fn read_file, int fd, void *buffer,
         errno = 0;
         count = read_file(fd, (char *)buffer + total, remaining);
         if (count < 0) {
-            if (errno == EINTR) continue;
+            if (mtd_io_should_retry(&interruptions, 0)) continue;
             if (!errno) errno = EIO;
             return -1;
         }
         if (!count) { *eof = 1; break; }
         if ((size_t)count > remaining) { errno = EIO; return -1; }
         total += (size_t)count;
+        mtd_io_retry_progress(&interruptions);
     }
     *read_length = total;
     return 0;
@@ -41,6 +44,7 @@ mtd_verify_read_exact(mtd_verify_read_fn read_file, int fd,
                       void *buffer, size_t length)
 {
     size_t total = 0;
+    unsigned int interruptions = 0;
     if (!read_file || (!buffer && length)) { errno = EINVAL; return -1; }
     while (total < length) {
         size_t remaining = length - total;
@@ -48,12 +52,13 @@ mtd_verify_read_exact(mtd_verify_read_fn read_file, int fd,
         errno = 0;
         count = read_file(fd, (char *)buffer + total, remaining);
         if (count < 0) {
-            if (errno == EINTR) continue;
+            if (mtd_io_should_retry(&interruptions, 0)) continue;
             if (!errno) errno = EIO;
             return -1;
         }
         if (!count || (size_t)count > remaining) { errno = EIO; return -1; }
         total += (size_t)count;
+        mtd_io_retry_progress(&interruptions);
     }
     return 0;
 }

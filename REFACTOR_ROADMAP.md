@@ -1,3 +1,10 @@
+## 2026-12-02 — Bound consecutive MTD writer I/O interruptions
+
+- Shared MTD policy caps no-progress EINTR retries at eight and resets after positive I/O progress. Image-input reads retain bounded legacy EAGAIN retries; other synchronous paths retry EINTR only.
+- Applied to image input, NAND dump, image verification, JFFS2 source open/read and write-all helpers. Exact-host MTD and XY-C1 verification is pending; L3/L4 are not claimed.
+
+---
+
 ## 2026-12-02 — Reserve unindexed physical UDB PIDs during startup allocator reconstruction
 
 - Startup reconciliation now reserves caller-assigned PIDs from valid low-level physical rows even when they have no index mapping: advance the PID high-water mark and remove a same-PID reusable hole. Managed indexed runtime lookups remain O(1).

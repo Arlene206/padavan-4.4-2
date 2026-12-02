@@ -6,6 +6,7 @@
 #include <sys/types.h>
 #include "mtd_seek_policy.h"
 #include "mtd_write_all.h"
+#include "mtd_io_retry_policy.h"
 typedef int (*mtd_dump_bad_block_fn)(void *, size_t);
 typedef ssize_t (*mtd_dump_read_fn)(int, void *, size_t);
 
@@ -14,6 +15,7 @@ mtd_dump_read_exact(mtd_dump_read_fn read_file, int fd,
                     void *buffer, size_t length)
 {
     size_t received = 0;
+    unsigned int interruptions = 0;
     if (!read_file || (!buffer && length != 0)) {
         errno = EINVAL;
         return -1;
@@ -24,7 +26,7 @@ mtd_dump_read_exact(mtd_dump_read_fn read_file, int fd,
         errno = 0;
         count = read_file(fd, (char *)buffer + received, remaining);
         if (count < 0) {
-            if (errno == EINTR)
+            if (mtd_io_should_retry(&interruptions, 0))
                 continue;
             if (errno == 0)
                 errno = EIO;
@@ -35,6 +37,7 @@ mtd_dump_read_exact(mtd_dump_read_fn read_file, int fd,
             return -1;
         }
         received += (size_t)count;
+        mtd_io_retry_progress(&interruptions);
     }
     return 0;
 }

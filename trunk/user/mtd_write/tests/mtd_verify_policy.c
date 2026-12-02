@@ -33,13 +33,13 @@ static ssize_t readfn(int fd,void *buf,size_t len)
 {
  size_t n,avail;
  if(fd==IMAGE_FD){
-  ireads++;if(ieintr){ieintr=0;errno=EINTR;return -1;}
+  ireads++;if(ieintr>0){ieintr--;errno=EINTR;return -1;}
   if(ierror){errno=ierror;return -1;}if(ipos>=ilen)return 0;
   avail=ilen-ipos;n=len<avail?len:avail;if(maxread&&n>maxread)n=maxread;
   memcpy(buf,image+ipos,n);ipos+=n;return (ssize_t)n;
  }
  if(fd==MTD_FD){
-  freads++;if(feintr){feintr=0;errno=EINTR;return -1;}
+  freads++;if(feintr>0){feintr--;errno=EINTR;return -1;}
   if(flash_error){errno=flash_error;return -1;}if(fpos>=flen)return 0;
   avail=flen-fpos;n=len<avail?len:avail;if(maxread&&n>maxread)n=maxread;
   memcpy(buf,flash+fpos,n);fpos+=n;return (ssize_t)n;
@@ -73,6 +73,12 @@ int main(void)
  reset();memcpy(image,"ABCD",4);memcpy(flash,"ABCD",4);ilen=flen=4;
  maxread=2;ieintr=feintr=1;r=verify(4,4,0);
  if(r||ireads<4||freads<3)return fail("short/EINTR retry");
+
+ reset();memcpy(image,"ABCD",4);ilen=4;ieintr=(int)MTD_IO_MAX_INTERRUPTS+1;errno=0;r=verify(4,4,0);
+ if(r!=-1||errno!=EINTR||ireads!=(int)MTD_IO_MAX_INTERRUPTS+1||freads)return fail("persistent image verify EINTR loop was not bounded");
+
+ reset();memcpy(image,"ABCD",4);memcpy(flash,"ABCD",4);ilen=flen=4;feintr=(int)MTD_IO_MAX_INTERRUPTS+1;errno=0;r=verify(4,4,0);
+ if(r!=-1||errno!=EINTR||freads!=(int)MTD_IO_MAX_INTERRUPTS+1)return fail("persistent flash verify EINTR loop was not bounded");
 
  reset();memcpy(image,"ABCD",4);ilen=4;ierror=EIO;errno=0;r=verify(4,4,0);
  if(r!=-1||errno!=EIO||freads)return fail("image read error");

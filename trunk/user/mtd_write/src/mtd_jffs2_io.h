@@ -8,6 +8,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include "mtd_write_all.h"
+#include "mtd_io_retry_policy.h"
 typedef off_t (*mtd_jffs2_seek_fn)(int, off_t, int);
 typedef int (*mtd_jffs2_erase_fn)(int, int);
 /* Erase one JFFS2 output block and check every write/skip used to fill it. */
@@ -60,13 +61,17 @@ mtd_jffs2_open_source(mtd_jffs2_open_fn open_file, const char *path)
         errno = EINVAL;
         return -1;
     }
-    do {
-        errno = 0;
-        fd = open_file(path, O_RDONLY);
-    } while (fd < 0 && errno == EINTR);
-    if (fd < 0 && errno == 0)
-        errno = EIO;
-    return fd;
+    {
+        unsigned int interruptions = 0;
+        for (;;) {
+            errno = 0;
+            fd = open_file(path, O_RDONLY);
+            if (fd >= 0) return fd;
+            if (!mtd_io_should_retry(&interruptions, 0)) break;
+        }
+    }
+    if (errno == 0) errno = EIO;
+    return -1;
 }
 
 /* JFFS2 raw inode isize is an unsigned 32-bit field. */
@@ -103,13 +108,17 @@ mtd_jffs2_read_source(mtd_jffs2_read_fn read_file, int fd,
         errno = EINVAL;
         return -1;
     }
-    do {
-        errno = 0;
-        bytes_read = read_file(fd, buffer, length);
-    } while (bytes_read < 0 && errno == EINTR);
-    if (bytes_read < 0 && errno == 0)
-        errno = EIO;
-    return bytes_read;
+    {
+        unsigned int interruptions = 0;
+        for (;;) {
+            errno = 0;
+            bytes_read = read_file(fd, buffer, length);
+            if (bytes_read >= 0) return bytes_read;
+            if (!mtd_io_should_retry(&interruptions, 0)) break;
+        }
+    }
+    if (errno == 0) errno = EIO;
+    return -1;
 }
 
 /* Always close, while retaining an earlier stat/read/output error. */

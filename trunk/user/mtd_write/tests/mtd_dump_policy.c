@@ -9,6 +9,7 @@ static size_t source_position, source_length, output_length, max_read, max_write
 static int bad_block_offset, bad_query_error, read_error_once;
 static int read_hard_error, write_error, seek_error;
 static int seek_calls, read_calls, write_calls, bad_calls;
+static int persistent_read_calls;
 
 static void reset(void)
 {
@@ -70,6 +71,11 @@ static ssize_t mock_write(int fd, const void *buffer, size_t length)
     memcpy(output_data + output_length, buffer, count);
     output_length += count;
     return (ssize_t)count;
+}
+static ssize_t read_persistent_eintr(int fd, void *buffer, size_t length)
+{
+    (void)fd; (void)buffer; (void)length;
+    ++persistent_read_calls; errno = EINTR; return -1;
 }
 static int dump(size_t part_size, size_t erase_size,
                 size_t start, size_t length, int to_end)
@@ -147,6 +153,19 @@ int main(void)
     status = dump(8, 4, 4, 5, 0);
     if (status != -1 || errno != ENOSPC)
         return fail("dump length beyond partition was accepted");
+
+    reset();
+    {
+        char buffer[8];
+        persistent_read_calls = 0; errno = 0;
+        status = mtd_dump_copy_range(mock_bad_block, mock_lseek,
+            read_persistent_eintr, mock_write, NULL, 40, 1,
+            8, 4, 0, 4, 0, buffer, sizeof(buffer));
+        if (status != -1 || errno != EINTR ||
+            persistent_read_calls != (int)MTD_IO_MAX_INTERRUPTS + 1 ||
+            write_calls != 0)
+            return fail("persistent MTD dump read interruption was not bounded");
+    }
 
     puts("MTD dump read/seek/write failure regression: PASS");
     return 0;

@@ -65,6 +65,7 @@ on:
       - "trunk/user/mtd_write/src/mtd_close_result_policy.h"
       - "trunk/user/mtd_write/src/jffs2.c"
       - "trunk/user/mtd_write/src/mtd_jffs2_io.h"
+      - "trunk/user/mtd_write/src/mtd_io_retry_policy.h"
       - "trunk/user/shared/src/pids.c"
       - "trunk/user/shared/src/bin_sem_asus.c"
       - "trunk/user/shared/scripts/process_lifecycle.sh"

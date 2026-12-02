@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <string.h>
 #include <sys/types.h>
+#include "mtd_io_retry_policy.h"
 
 typedef ssize_t (*mtd_image_read_fn)(int, void *, size_t);
 
@@ -17,6 +18,8 @@ mtd_image_read_exact_prefix(mtd_image_read_fn read_image, int image_fd,
                             char *buffer, size_t length,
                             size_t *buffer_length)
 {
+    unsigned int interruptions = 0;
+
     if (!read_image || !buffer || !buffer_length ||
         *buffer_length > length) {
         errno = EINVAL;
@@ -30,8 +33,10 @@ mtd_image_read_exact_prefix(mtd_image_read_fn read_image, int image_fd,
                                         remaining);
 
         if (bytes_read < 0) {
-            if (errno == EINTR || errno == EAGAIN)
+            if (mtd_io_should_retry(&interruptions, 1))
                 continue;
+            if (errno == 0)
+                errno = EIO;
             return -1;
         }
         if (bytes_read == 0)
@@ -41,6 +46,7 @@ mtd_image_read_exact_prefix(mtd_image_read_fn read_image, int image_fd,
             return -1;
         }
         *buffer_length += (size_t)bytes_read;
+        mtd_io_retry_progress(&interruptions);
     }
     return 1;
 }
@@ -50,6 +56,8 @@ static int
 mtd_image_read_block(mtd_image_read_fn read_image, int image_fd,
                      char *buffer, size_t block_size, size_t *buffer_length)
 {
+    unsigned int interruptions = 0;
+
     if (!read_image || !buffer || !buffer_length ||
         *buffer_length > block_size) {
         errno = EINVAL;
@@ -63,8 +71,10 @@ mtd_image_read_block(mtd_image_read_fn read_image, int image_fd,
                                         remaining);
 
         if (bytes_read < 0) {
-            if (errno == EINTR || errno == EAGAIN)
+            if (mtd_io_should_retry(&interruptions, 1))
                 continue;
+            if (errno == 0)
+                errno = EIO;
             return -1;
         }
         if (bytes_read == 0)
@@ -74,6 +84,7 @@ mtd_image_read_block(mtd_image_read_fn read_image, int image_fd,
             return -1;
         }
         *buffer_length += (size_t)bytes_read;
+        mtd_io_retry_progress(&interruptions);
     }
 
     if (*buffer_length == 0)

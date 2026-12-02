@@ -10,6 +10,7 @@ load_test = (ROOT / "trunk/user/scripts/tests/mtd_storage_load_transaction.sh").
 backup_test = (ROOT / "trunk/user/scripts/tests/mtd_storage_backup_failure.sh").read_text()
 mtd_writer = (ROOT / "trunk/user/mtd_write/src/mtd.c").read_text()
 mtd_read_header = (ROOT / "trunk/user/mtd_write/src/mtd_image_read.h").read_text()
+mtd_io_retry_header = (ROOT / "trunk/user/mtd_write/src/mtd_io_retry_policy.h").read_text()
 mtd_read_test = (ROOT / "trunk/user/mtd_write/tests/mtd_image_read.c").read_text()
 mtd_seek_header = (ROOT / "trunk/user/mtd_write/src/mtd_seek_policy.h").read_text()
 mtd_seek_test = (ROOT / "trunk/user/mtd_write/tests/mtd_seek_policy.c").read_text()
@@ -129,7 +130,15 @@ assert "if (mtd_write(imagefd, device, fis_layout, part_offset) < 0)" in mtd_wri
 assert "command_status = 1;" in mtd_writer
 assert "if (boot && command_status == 0)" in mtd_writer
 assert "return command_status;" in mtd_writer
-assert "errno == EINTR || errno == EAGAIN" in mtd_read_header
+assert "mtd_io_should_retry(&interruptions, 1)" in mtd_read_header
+assert "#define MTD_IO_MAX_INTERRUPTS 8U" in mtd_io_retry_header
+assert "if (*interruptions >= MTD_IO_MAX_INTERRUPTS)" in mtd_io_retry_header
+for retry_header in (mtd_read_header, mtd_dump_header, mtd_write_all_header,
+                     mtd_verify_header, mtd_jffs2_io_header):
+    assert "mtd_io_should_retry" in retry_header, "missing bounded MTD retry policy"
+for retry_header in (mtd_read_header, mtd_dump_header, mtd_write_all_header,
+                     mtd_verify_header):
+    assert "mtd_io_retry_progress(&interruptions)" in retry_header, "missing retry budget reset after progress"
 assert "memset(buffer + *buffer_length, 0xff" in mtd_read_header
 assert "return -1;" in mtd_read_header
 for token in (
@@ -137,6 +146,9 @@ for token in (
     "read_eio",
     "read_interrupted_then_short_eof",
     "read_empty_eof",
+    "persistent MTD image read interruption was not bounded",
+    "persistent MTD image EAGAIN loop was not bounded",
+    "image header retry budget was not reset after progress",
     "MTD image read failure propagation regression: PASS",
 ):
     assert token in mtd_read_test, "MTD writer regression misses " + token
@@ -222,11 +234,13 @@ assert '#include "mtd_write_all.h"' in mtd_writer
 assert "mtd_seek_absolute(lseek, fd, (size_t)offset)" in buffer_writer
 assert "mtd_write_all(write, fd, buf, (size_t)length)" in buffer_writer
 assert "if (offset < 0 || length < 0 || (!buf && length > 0))" in buffer_writer
-assert "errno == EINTR" in mtd_write_all_header and "written_total += (size_t)written" in mtd_write_all_header
+assert "mtd_io_should_retry(&interruptions, 0)" in mtd_write_all_header and "written_total += (size_t)written" in mtd_write_all_header
 assert "written == 0" in mtd_write_all_header and "errno = EIO" in mtd_write_all_header
 for token in (
     "results[0] = 2", "errors[0] = EINTR", "errors[0] = ENOSPC",
     "results[0] = 0", "results[0] = 6",
+    "persistent MTD write interruption was not bounded",
+    "partial write did not reset the consecutive retry budget",
     "MTD buffer write failure propagation regression: PASS",
 ):
     assert token in mtd_write_all_test, "MTD buffer-write test misses " + token
@@ -304,6 +318,8 @@ for token in (
     "0x100000000ULL",
     "read_error = EINTR",
     "read_error = EIO",
+    "persistent JFFS2 source-open interruption was not bounded",
+    "persistent JFFS2 source-read interruption was not bounded",
     "close_error = EBADF",
     "source close failure replaced the earlier read error",
 ):
@@ -324,6 +340,7 @@ for token in (
     "bad_block_offset = 4", "read_error_once = 1", "read_hard_error = EIO",
     "write_error = ENOSPC", "seek_error = ESPIPE", "bad_query_error = EIO",
     "explicit dump length silently truncated",
+    "persistent MTD dump read interruption was not bounded",
     "MTD dump read/seek/write failure regression: PASS",
 ):
     assert token in mtd_dump_test, "MTD dump regression misses " + token
@@ -334,6 +351,8 @@ assert "static int\nmtd_verify_image(" in mtd_writer
 assert "mtd_verify_compare(mtd_verify_bad_block, lseek, read," in mtd_writer
 assert "if (mtd_verify_image(device, imagefile, part_offset) < 0)" in mtd_writer
 assert 'strcmp(filename, "-") == 0' in mtd_writer
+assert "persistent image verify EINTR loop was not bounded" in mtd_verify_test
+assert "persistent flash verify EINTR loop was not bounded" in mtd_verify_test
 assert "mtd_verify_read_some" in mtd_verify_header
 assert "mtd_verify_read_exact" in mtd_verify_header
 assert "mtd_seek_relative(seek_file, mtd_fd, seek_length)" in mtd_verify_header
@@ -516,4 +535,7 @@ assert mtd_workflow.count('      - "trunk/user/mtd_write/src/mtd_write_offset_po
 assert mtd_workflow.count('      - "trunk/user/mtd_write/tests/mtd_write_offset_policy.c"') == 2
 assert "Run MTD partition-offset mapping regression" in mtd_workflow
 
-print("MTD storage save/backup and writer read/seek/erase/rollover/buffer/unlock/JFFS2/dump/verify/fixup/allocation/geometry/offset failure contracts: PASS")
+assert mtd_workflow.count('      - "trunk/user/mtd_write/src/mtd_io_retry_policy.h"') == 2
+assert xy_workflow.count('      - "trunk/user/mtd_write/src/mtd_io_retry_policy.h"') == 1
+
+print("MTD storage save/backup and bounded I/O retry/read/seek/erase/rollover/buffer/unlock/JFFS2/dump/verify/fixup/allocation/geometry/offset failure contracts: PASS")

@@ -8,6 +8,8 @@
 #define TEST_BLOCK_SIZE 8
 
 static int mock_calls;
+static int persistent_interrupt_calls;
+static int persistent_interrupt_error;
 
 static ssize_t
 read_partial_then_eio(int fd, void *buffer, size_t length)
@@ -102,6 +104,34 @@ read_prefix_interrupted_then_short(int fd, void *buffer, size_t length)
         return 2;
     }
     return 0;
+}
+
+static ssize_t
+read_persistent_interrupt(int fd, void *buffer, size_t length)
+{
+    (void)fd; (void)buffer; (void)length;
+    ++persistent_interrupt_calls;
+    errno = persistent_interrupt_error;
+    return -1;
+}
+static ssize_t
+read_prefix_progress_then_eintr(int fd, void *buffer, size_t length)
+{
+    int call = mock_calls++;
+    (void)fd;
+    if (call == 0) {
+        if (length < 1) { errno = EINVAL; return -1; }
+        memcpy(buffer, "T", 1);
+        return 1;
+    }
+    if (call <= (int)MTD_IO_MAX_INTERRUPTS) { errno = EINTR; return -1; }
+    if (call == (int)MTD_IO_MAX_INTERRUPTS + 1) {
+        if (length < 3) { errno = EINVAL; return -1; }
+        memcpy(buffer, "RX!", 3);
+        return 3;
+    }
+    errno = EIO;
+    return -1;
 }
 
 static ssize_t
@@ -219,6 +249,30 @@ main(void)
                                          0, buffer, 4, &length);
     if (status != 0 || length != 2 || memcmp(buffer, "TR", 2) != 0)
         return fail("short header EOF was not distinguished from a hard error");
+
+    persistent_interrupt_calls = 0;
+    persistent_interrupt_error = EINTR;
+    memset(buffer, 0x5a, sizeof(buffer)); length = 0; errno = 0;
+    status = mtd_image_read_block(read_persistent_interrupt, 0, buffer,
+                                  sizeof(buffer), &length);
+    if (status != -1 || errno != EINTR ||
+        persistent_interrupt_calls != (int)MTD_IO_MAX_INTERRUPTS + 1)
+        return fail("persistent MTD image read interruption was not bounded");
+
+    persistent_interrupt_calls = 0;
+    persistent_interrupt_error = EAGAIN; length = 0; errno = 0;
+    status = mtd_image_read_exact_prefix(read_persistent_interrupt, 0,
+                                         buffer, 4, &length);
+    if (status != -1 || errno != EAGAIN ||
+        persistent_interrupt_calls != (int)MTD_IO_MAX_INTERRUPTS + 1)
+        return fail("persistent MTD image EAGAIN loop was not bounded");
+
+    mock_calls = 0; length = 0;
+    status = mtd_image_read_exact_prefix(read_prefix_progress_then_eintr,
+                                         0, buffer, 4, &length);
+    if (status != 1 || length != 4 || memcmp(buffer, "TRX!", 4) != 0 ||
+        mock_calls != (int)MTD_IO_MAX_INTERRUPTS + 2)
+        return fail("image header retry budget was not reset after progress");
 
     puts("MTD image read failure propagation regression: PASS");
     return 0;

@@ -3,10 +3,10 @@
 #include <string.h>
 #include <sys/types.h>
 #include "../src/mtd_write_all.h"
-static ssize_t results[8];
-static int errors[8];
+static ssize_t results[24];
+static int errors[24];
 static int call_count, received_fd;
-static size_t requested[8];
+static size_t requested[24];
 static char received[32];
 static size_t received_length;
 static void reset(void)
@@ -42,6 +42,7 @@ static int fail(const char *message)
 int main(void)
 {
     int status;
+    int i;
     const char payload[] = "abcde";
     reset();
     results[0] = 5;
@@ -74,6 +75,25 @@ int main(void)
     status = mtd_write_all(mock_write, 35, payload, 5);
     if (status != -1 || errno != EIO)
         return fail("zero-progress write was accepted");
+    reset();
+    for (i = 0; i < (int)MTD_IO_MAX_INTERRUPTS + 1; ++i) errors[i] = EINTR;
+    errno = 0;
+    status = mtd_write_all(mock_write, 38, payload, 5);
+    if (status != -1 || errno != EINTR ||
+        call_count != (int)MTD_IO_MAX_INTERRUPTS + 1)
+        return fail("persistent MTD write interruption was not bounded");
+
+    reset();
+    for (i = 0; i < (int)MTD_IO_MAX_INTERRUPTS; ++i) errors[i] = EINTR;
+    results[MTD_IO_MAX_INTERRUPTS] = 2;
+    for (i = (int)MTD_IO_MAX_INTERRUPTS + 1;
+         i < (int)MTD_IO_MAX_INTERRUPTS * 2 + 1; ++i) errors[i] = EINTR;
+    results[(int)MTD_IO_MAX_INTERRUPTS * 2 + 1] = 3;
+    status = mtd_write_all(mock_write, 39, payload, 5);
+    if (status != 0 || call_count != (int)MTD_IO_MAX_INTERRUPTS * 2 + 2 ||
+        received_length != 5 || memcmp(received, payload, 5) != 0)
+        return fail("partial write did not reset the consecutive retry budget");
+
     reset();
     results[0] = 6;
     errno = 0;
