@@ -2245,7 +2245,7 @@ assert "if (!enabled)" in lltd_start
 assert 'nvram_invmatch("lltd_enable", "1")' not in lltd_start
 assert lltd_launcher in lltd_start
 assert 'snprintf(pidfile_path,sizeof(pidfile_path),"/var/run/lld2d-%s.pid",IFNAME_BR)' in compact_lltd_start
-assert 'process_pidfile_read_identity(pidfile_path, "lld2d", &identity)' in compact_lltd_start
+assert 'process_pidfile_read_identity(pidfile_path,"lld2d",&identity)' in compact_lltd_start
 assert 'optional_daemon_presence("lld2d", &scan_error)' not in compact_lltd_start
 assert "already_running = (start_status > 0);" in lltd_start
 assert "if (start_status > 0)" not in lltd_start
@@ -2256,7 +2256,7 @@ assert "process_presence_start_postcondition(start_status, process_state)" in ll
 assert "PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS" in lltd_start
 assert "PROCESS_PRESENCE_START_PROBE_ATTEMPTS" in lltd_start
 assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in lltd_start
-assert 'optional_daemon_rollback_failed_start("lld2d", -1, ETIMEDOUT)' in compact_lltd_start
+assert 'optional_daemon_rollback_failed_start("lld2d",-1,ETIMEDOUT)' in compact_lltd_start
 lltd_preflight = compact_lltd_start.index('optional_daemon_start_status("lld2d","lld2d")')
 lltd_launch_guard = compact_lltd_start.index("if(!already_running)")
 lltd_launch_at = compact_lltd_start.index('eval("/bin/lld2d",IFNAME_BR)')
