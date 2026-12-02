@@ -735,6 +735,9 @@ checks = {
         "UDBRecord *UDB_recordAtPid_(UDB *self, PID_TYPE pid);",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRead.c": [
+        "feof(self->index->file->file) &&",
+        "!self->withinTransaction",
+        "clearerr(self->index->file->file)",
         "feof(self->index->file->file)",
         '#include "UDBRecordInternal.h"',
         "UDBRecord_readDatumAtKnownPosition_(record)",
@@ -814,6 +817,9 @@ checks = {
         "Compaction may only overwrite a real free extent with enough capacity.",
     ],
     "trunk/user/skipdbv2/skipdbv2/tests/udb_record_storage.c": [
+        "test_uncommitted_pid_lookup_preserves_database",
+        "uncommitted PID lookup closed the active database",
+        "committed PID mapping was not readable after pending EOF",
         "test_open_rejects_pid_index_payload_pointer",
         "UDB opened with a PID mapping into a payload-interior header",
         "test_index_read_eof_closes_database",

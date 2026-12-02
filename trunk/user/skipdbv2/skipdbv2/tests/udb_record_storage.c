@@ -6,6 +6,60 @@
 #include <unistd.h>
 #include <limits.h>
 
+
+static int test_uncommitted_pid_lookup_preserves_database(void)
+{
+    UDB *db = UDB_new();
+    unsigned char payload[] = {0x91, 0x82, 0x73};
+    Datum input = {sizeof(payload), payload};
+    Datum pending, committed;
+    PID_TYPE pid;
+    char path[128];
+    int path_len, passed = 0;
+
+    if (NULL == db)
+        return 0;
+    path_len = snprintf(path, sizeof(path), "udb_pending_pid_read_%ld",
+        (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path))
+        goto done;
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    UDB_beginTransaction(db);
+    pid = UDB_put_(db, input);
+    if (!UDB_isOpen(db) || pid == 0)
+        goto done;
+
+    /* The new index mapping exists only in the journal before commit. */
+    pending = UDB_at_(db, pid);
+    if (pending.size != 0 || pending.data != NULL || !UDB_isOpen(db) ||
+        db->index->file->file == NULL || db->index->file->log == NULL) {
+        fprintf(stderr, "uncommitted PID lookup closed the active database\\n");
+        goto done;
+    }
+
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db))
+        goto done;
+    committed = UDB_at_(db, pid);
+    if (!UDB_isOpen(db) || committed.data == NULL ||
+        committed.size != sizeof(payload) ||
+        memcmp(committed.data, payload, sizeof(payload)) != 0) {
+        fprintf(stderr, "committed PID mapping was not readable after pending EOF\\n");
+        goto done;
+    }
+    passed = 1;
+
+done:
+    UDB_delete(db);
+    UDB_free(db);
+    return passed;
+}
+
 static int test_index_read_eof_closes_database(void)
 {
     UDB *db = UDB_new();
@@ -553,6 +607,11 @@ done:
 
 int main(void)
 {
+    if (!test_uncommitted_pid_lookup_preserves_database()) {
+        fprintf(stderr, "uncommitted PID lookup regression failed\\n");
+        return EXIT_FAILURE;
+    }
+
     if (!test_index_read_eof_closes_database()) {
         fprintf(stderr, "index EOF read regression failed\\n");
         return EXIT_FAILURE;

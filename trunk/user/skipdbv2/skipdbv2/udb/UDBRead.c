@@ -13,11 +13,22 @@ UDBRecord *UDB_recordAtPid_(UDB *self, PID_TYPE pid)
 	pos = UDBIndex_posForPid_(self->index, pid);
 	UDBRecord *record;
 	if (!pos) {
-		if (self->index->file && self->index->file->file &&
-			(ferror(self->index->file->file) ||
-			feof(self->index->file->file))) {
-			fprintf(stderr, "UDB: PID index read error; closing database\n");
-			UDB_close(self);
+		if (self->index->file && self->index->file->file) {
+			int read_error = ferror(self->index->file->file);
+			int unexpected_eof = feof(self->index->file->file) &&
+				!self->withinTransaction;
+
+			/*
+			 * A new PID mapping is journal-only until transaction commit, so
+			 * its on-disk slot can legitimately read as EOF inside the writer
+			 * transaction. Outside a transaction, EOF means a truncated index.
+			 */
+			if (read_error || unexpected_eof) {
+				fprintf(stderr, "UDB: PID index read error; closing database\n");
+				UDB_close(self);
+			} else if (feof(self->index->file->file)) {
+				clearerr(self->index->file->file);
+			}
 		}
 		return NULL;
 	}
