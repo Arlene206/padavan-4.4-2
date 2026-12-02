@@ -46,6 +46,10 @@ assert 'bs="$mtd_part_size" count=1' in source
 assert "BZCAT_OVERSIZE=1" in load_test
 assert "corrupt non-empty MTD unexpectedly loaded" in load_test
 assert "only this exact state may release the lock" in load_test
+assert 'while IFS= read -r mtd_read_arg; do' in load_test
+assert '[ "$mtd_read_arg" = "$sandbox/mtdblock100" ]' in load_test
+assert '[ "$mtd_read_arg" = "$sandbox/mtdblock10" ]' in load_test
+assert 'grep -Fqx "$sandbox/mtdblock100"' not in load_test
 
 backup_match = re.search(r"(?ms)^func_backup\(\)\n\{(.*?)^\}\s*$", source)
 if backup_match is None:

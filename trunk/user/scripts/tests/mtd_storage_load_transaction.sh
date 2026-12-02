@@ -213,11 +213,20 @@ for scratch in "$sandbox/etc"/.storage.load.* "$sandbox/etc"/.storage.load-backu
 	[ ! -e "$scratch" ] || { echo "successful load left scratch data: $scratch" >&2; exit 1; }
 done
 [ -s "$BZCAT_LOG" ] || { echo "MTD load did not read the selected partition" >&2; exit 1; }
-grep -Fqx "$sandbox/mtdblock100" "$BZCAT_LOG" || { echo "MTD index >=100 was truncated: $(cat "$BZCAT_LOG")" >&2; exit 1; }
-if grep -Fqx "$sandbox/mtdblock10" "$BZCAT_LOG"; then
-	echo "MTD load selected truncated /dev/mtdblock10" >&2
+mtd_read_seen=0
+while IFS= read -r mtd_read_arg; do
+	if [ "$mtd_read_arg" = "$sandbox/mtdblock100" ]; then
+		mtd_read_seen=1
+	fi
+	if [ "$mtd_read_arg" = "$sandbox/mtdblock10" ]; then
+		echo "MTD load selected truncated /dev/mtdblock10" >&2
+		exit 1
+	fi
+done < "$BZCAT_LOG"
+[ "$mtd_read_seen" -eq 1 ] || {
+	echo "MTD index >=100 was truncated: $(cat "$BZCAT_LOG")" >&2
 	exit 1
-fi
+}
 # A symlinked /etc/storage path must not redirect privileged fill writes.
 mkdir -p "$sandbox/outside-storage"
 "$real_rm" -rf "$sandbox/etc/storage"
