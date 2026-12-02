@@ -3240,9 +3240,11 @@ skipd_source = (root / "trunk/user/skipdbv2/skipdbv2/mgr/skipd.c").read_text()
 skipd_main = skipd_source[skipd_source.index("int main("):]
 skipd_startup_order = [
     skipd_main.index("if (server_init(server, max_queue) != 0)"),
-    skipd_main.index("server_init_delay(EV_A_ server);"),
-    skipd_main.index("server_init_time(EV_A_ server);"),
-    skipd_main.index("if (!SkipDB_isOpen(server->db))"),
+    skipd_main.index("restore_status = server_init_delay(EV_A_ server);"),
+    skipd_main.index("if (restore_status == 0)"),
+    skipd_main.index("restore_status = server_init_time(EV_A_ server);"),
+    skipd_main.index("if (restore_status == 0 && !SkipDB_isOpen(server->db))"),
+    skipd_main.index("if (restore_status != 0)"),
     skipd_main.index("ev_io_init(&server->io"),
     skipd_main.index("ev_io_start(EV_A_ &server->io);"),
     skipd_main.index("ev_timer_init(EV_A_ &server->watcher"),
@@ -3252,4 +3254,10 @@ skipd_startup_order = [
 ]
 assert skipd_startup_order == sorted(skipd_startup_order)
 assert skipd_main.count("skipd_daemonize(server->pid_path)") == 1
+failure_cleanup = skipd_main[skipd_main.index("if (restore_status != 0)"):skipd_main.index("ev_io_init(&server->io")]
+assert "unix_socket_release_instance_lock();" in failure_cleanup
+scheduler_source = Path("trunk/user/skipdbv2/skipdbv2/mgr/skipd_scheduler.c").read_text()
+assert "int server_init_delay(" in scheduler_source
+assert "int server_init_time(" in scheduler_source
+print("SkipDBv2 persisted schedule allocation failures block daemon readiness: PASS")
 print("SkipDBv2 daemon PID publication follows database and event-loop initialization: PASS")

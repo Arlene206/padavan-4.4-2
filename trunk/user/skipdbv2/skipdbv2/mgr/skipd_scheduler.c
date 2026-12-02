@@ -114,7 +114,7 @@
 }
 
 
- void server_init_delay(EV_P_ skipd_server *server) {
+ int server_init_delay(EV_P_ skipd_server *server) {
     int n1;
     size_t delay_len;
     char *p1;
@@ -122,6 +122,7 @@
     SkipDBCursor* cursor = NULL;
     SkipDBRecord* record;
     delay_cmd* delay_obj;
+    int restore_status = 0;
 
     //Init hear
     skey = Datum_FromCString_("__delay__");
@@ -149,6 +150,7 @@
                 delay_obj = (delay_cmd*)malloc(sizeof(delay_cmd));
                 if(NULL == delay_obj) {
                     skipd_log(SKIPD_DEBUG, "delay out of memory\n");
+                    restore_status = -1;
                     break;
                 }
                 memcpy(delay_obj->key, dkey.data, dkey.size);
@@ -166,9 +168,12 @@
     if(NULL != cursor) {
         SkipDBCursor_release(cursor);
     }
+    if (restore_status != 0)
+        errno = ENOMEM;
+    return restore_status;
 }
 
- void server_init_time(EV_P_ skipd_server *server) {
+ int server_init_time(EV_P_ skipd_server *server) {
     size_t time_len;
     char *p1;
     double timer_delay;
@@ -176,6 +181,7 @@
     SkipDBCursor* cursor = NULL;
     SkipDBRecord* record;
     time_cmd* time_obj;
+    int restore_status = 0;
 
     skey = Datum_FromCString_("__time__");
     record = SkipDB_list_first(server->db, skey, &cursor);
@@ -207,6 +213,7 @@
             time_obj = (time_cmd*)calloc(1, sizeof(time_cmd));
             if (NULL == time_obj) {
                 skipd_log(SKIPD_DEBUG, "out of memory\n");
+                restore_status = -1;
                 break;
             }
             memcpy(time_obj->key, dkey.data, dkey.size);
@@ -221,6 +228,9 @@
 
     if (NULL != cursor)
         SkipDBCursor_release(cursor);
+    if (restore_status != 0)
+        errno = ENOMEM;
+    return restore_status;
 }
 
  void server_sync(EV_P_ skipd_server* server) {

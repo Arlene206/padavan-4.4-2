@@ -224,6 +224,7 @@ static int check_dbpath(skipd_server* server)
 int main(int argc, char **argv)
 {
     int n = 0, daemon = 0, max_queue = 64;
+    int restore_status;
     int syslog_options = LOG_PID | LOG_PERROR | LOG_DEBUG;
     skipd_server *server;
     //struct ev_periodic every_few_seconds;
@@ -317,16 +318,24 @@ int main(int argc, char **argv)
         return EXIT_FAILURE;
     }
 
-    /* Register persisted timers before accepting clients. Otherwise a delay/time
-     * command created during a delayed startup scan would be scheduled twice. */
-    server_init_delay(EV_A_ server);
-    server_init_time(EV_A_ server);
-    if (!SkipDB_isOpen(server->db)) {
+    /* Restore every persisted timer before publishing daemon readiness. */
+    restore_status = server_init_delay(EV_A_ server);
+    if (restore_status == 0)
+        restore_status = server_init_time(EV_A_ server);
+    if (restore_status == 0 && !SkipDB_isOpen(server->db)) {
+        errno = EIO;
         skipd_log(SKIPD_DEBUG,
             "database became invalid while restoring scheduled tasks; refusing startup\n");
+        restore_status = -1;
+    }
+    if (restore_status != 0) {
+        skipd_log(SKIPD_DEBUG,
+            "persisted scheduled-task restoration failed: %s; refusing startup\n",
+            strerror(errno));
         close(server->fd);
         server->fd = -1;
         SkipDB_close(server->db);
+        unix_socket_release_instance_lock();
         skipd_script_cleanup();
         return EXIT_FAILURE;
     }

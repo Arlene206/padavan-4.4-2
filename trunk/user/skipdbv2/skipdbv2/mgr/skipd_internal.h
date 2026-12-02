@@ -130,8 +130,8 @@ void delay_cmd_cb(EV_P_ ev_timer *watcher, int revents);
 void time_cmd_cb(EV_P_ ev_timer *watcher, int revents);
 void server_sync(EV_P_ skipd_server *server);
 void server_sync_tick(EV_P_ ev_timer *watcher, int revents);
-void server_init_delay(EV_P_ skipd_server *server);
-void server_init_time(EV_P_ skipd_server *server);
+int server_init_delay(EV_P_ skipd_server *server);
+int server_init_time(EV_P_ skipd_server *server);
 void server_switch(skipd_server *server);
 int server_init(skipd_server *server, int max_queue);
 
