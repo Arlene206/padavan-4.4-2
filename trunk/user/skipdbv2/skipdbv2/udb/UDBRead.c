@@ -14,7 +14,8 @@ UDBRecord *UDB_recordAtPid_(UDB *self, PID_TYPE pid)
 	UDBRecord *record;
 	if (!pos) {
 		if (self->index->file && self->index->file->file &&
-			ferror(self->index->file->file)) {
+			(ferror(self->index->file->file) ||
+			feof(self->index->file->file))) {
 			fprintf(stderr, "UDB: PID index read error; closing database\n");
 			UDB_close(self);
 		}

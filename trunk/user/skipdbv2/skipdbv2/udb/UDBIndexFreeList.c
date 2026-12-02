@@ -133,7 +133,7 @@ int UDBIndex_findHoles(UDBIndex *self)
 	while (pid > 1) {
 		--pid;
 		if (!UDBIndex_posForPid_(self, pid)) {
-			if (ferror(self->file->file))
+			if (ferror(self->file->file) || feof(self->file->file))
 				return 0;
 			if (!UDBIndex_pushAndVerify_(self->holes, (void *)pid))
 				return 0;
@@ -218,7 +218,8 @@ PID_TYPE UDBIndex_allocPid(UDBIndex *self)
 int UDBIndex_isReservedPid_(UDBIndex *self, PID_TYPE pid)
 {
 	if (!UDBIndex_hasFile_(self) || !UDBIndex_hasReservation_(self, pid) ||
-		UDBIndex_posForPid_(self, pid) != 0 || ferror(self->file->file))
+		UDBIndex_posForPid_(self, pid) != 0 ||
+		(ferror(self->file->file) || feof(self->file->file)))
 		return 0;
 	return 1;
 }

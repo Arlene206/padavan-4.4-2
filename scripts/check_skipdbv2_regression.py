@@ -124,6 +124,8 @@ checks = {
         "void UDBIndex_commit(UDBIndex *self)",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBIndexFreeList.c": [
+        "if (ferror(self->file->file) || feof(self->file->file))",
+        "(ferror(self->file->file) || feof(self->file->file))",
         "static int UDBIndex_pidListsHaveValidStorage_(UDBIndex *self)",
         "List_hasValidStorage_(self->holes)",
         "List_hasValidStorage_(self->reserved)",
@@ -148,6 +150,7 @@ checks = {
         "UDBIndex_removeHole_(self, pid);",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBIndexMap.c": [
+        "if (ferror(self->file->file) || feof(self->file->file))",
         "static int UDBIndex_prepareReleaseHole_(UDBIndex *self, PID_TYPE pid)",
         "!List_hasValidStorage_(holes)",
         "List_indexOf_(holes, (void *)pid)",
@@ -725,6 +728,7 @@ checks = {
         "UDBRecord *UDB_recordAtPid_(UDB *self, PID_TYPE pid);",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRead.c": [
+        "feof(self->index->file->file)",
         '#include "UDBRecordInternal.h"',
         "UDBRecord_readDatumAtKnownPosition_(record)",
         "UDBRecords_recordAtKnownPosition_(self->records, pos)",
@@ -803,6 +807,8 @@ checks = {
         "Compaction may only overwrite a real free extent with enough capacity.",
     ],
     "trunk/user/skipdbv2/skipdbv2/tests/udb_record_storage.c": [
+        "test_index_read_eof_closes_database",
+        "UDB index EOF was mistaken for a missing PID",
         "UDBRecord_readDatum returned payload from a forged interior header",
         "test_record_lookup_closes_on_corrupt_chain",
         "corrupt record chain left record data/journal streams open",

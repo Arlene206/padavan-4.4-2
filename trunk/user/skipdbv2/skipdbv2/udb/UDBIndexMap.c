@@ -92,7 +92,7 @@ int UDBIndex_setPos_forPid_(UDBIndex *self, PID_TYPE pos, PID_TYPE pid)
 		return 0;
 
 	old_pos = UDBIndex_posForPid_(self, pid);
-	if (ferror(self->file->file))
+	if (ferror(self->file->file) || feof(self->file->file))
 		return 0;
 	was_reserved = UDBIndex_hasReservation_(self, pid);
 	/* Never manufacture mappings or free PIDs from an arbitrary unmapped slot. */

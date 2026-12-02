@@ -5,6 +5,65 @@
 #include <string.h>
 #include <unistd.h>
 
+static int test_index_read_eof_closes_database(void)
+{
+    UDB *db = UDB_new();
+    unsigned char payload[] = {0x12, 0x34, 0x56};
+    Datum input = {sizeof(payload), payload};
+    Datum restored;
+    PID_TYPE pid;
+    size_t offset;
+    FILE *index_file;
+    char path[128];
+    int path_len, passed = 0;
+
+    if (NULL == db)
+        return 0;
+    path_len = snprintf(path, sizeof(path), "udb_index_eof_read_%ld",
+        (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path))
+        goto done;
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    UDB_beginTransaction(db);
+    pid = UDB_put_(db, input);
+    if (!UDB_isOpen(db) || pid == 0)
+        goto done;
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db) ||
+        (size_t)pid > (size_t)-1 / sizeof(UDBIndexEntry))
+        goto done;
+
+    /* Simulate external truncation after open, leaving cached maxPos stale. */
+    offset = (size_t)pid * sizeof(UDBIndexEntry);
+    index_file = db->index->file->file;
+    if (NULL == index_file || fflush(index_file) != 0 ||
+        ftruncate(fileno(index_file), (off_t)offset) != 0) {
+        if (index_file)
+            clearerr(index_file);
+        goto done;
+    }
+    clearerr(index_file);
+
+    restored = UDB_at_(db, pid);
+    if (restored.size != 0 || restored.data != NULL || UDB_isOpen(db) ||
+        db->index->file->file != NULL || db->index->file->log != NULL) {
+        fprintf(stderr, "UDB index EOF was mistaken for a missing PID\\n");
+        goto done;
+    }
+    passed = 1;
+
+done:
+    UDB_delete(db);
+    UDB_free(db);
+    return passed;
+}
+
+
 static int test_remove_rejects_header_shaped_payload(void)
 {
     UDB *db = UDB_new();
@@ -408,6 +467,11 @@ done:
 
 int main(void)
 {
+    if (!test_index_read_eof_closes_database()) {
+        fprintf(stderr, "index EOF read regression failed\\n");
+        return EXIT_FAILURE;
+    }
+
     UDB *db = NULL;
     UDB *foreign_db = NULL;
     UDBRecord *record = NULL;
