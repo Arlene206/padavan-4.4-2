@@ -1,38 +1,39 @@
-# Current handoff — 2026-12-02 (PID 1 checker repair, DDNSTO and DBDC validation)
+# Current handoff — 2026-12-02 (mdev workflow first-error contract follow-up)
 
 ## Repository state
 
-- Main before this atomic validation repair: `1e9b0b8d12cca5e8b6d119e4d8a39b4c261497fb` (documentation-only checkpoint); production source baseline: `9a8aae2685c3c53b8079b61e5f82465c29774187`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and never a development target.
-- Main-only development. No local checkout/toolchain was available; no local compiler/test execution is claimed.
+- Parent main SHA for this atomic workflow/checkpoint repair: `020d59b632ec791758adce98d3cc807fe7dff9ab`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
+- Main-only development. No local checkout/toolchain was available; do not claim local GNU89/ASan/UBSan, firmware build or hardware test.
 
-## Material source work in this slice
+## Material source work and validation
 
-1. **DDNSTO post-scan startup race** — source/test commit `fee39ff8f081722e317936b261590cf8ac056039`. A process found during the shared procfs post-scan is now re-sampled once through DDNSTO's strict PID, UID and executable-inode checks. Exact DDNSTO lifecycle #46932280595 and Process inventory #46932280364 passed; XY-C1 #46932280182 also completed Build, TRX verification and artifact upload on the same SHA.
-2. **PID 1 first-error chronology** — source commit `c25c40deedf068de323c571fbf23ec87bf7a891b`. Boot result ordering is clock → optional device nodes → early sysctls. Its Process regression exposed a checker defect: multiline C calls were whitespace-normalized for presence assertions but not for raw ordering comparisons. The PID 1 runtime policy and preceding boot-script tests passed before the checker failed. This commit fixes both duplicated ordering-check blocks without weakening the source contract.
-3. **DBDC radio restart target resolution** — production source `9a8aae2685c3c53b8079b61e5f82465c29774187`. Both restart directions use the status-bearing peer-band helper and abort/rollback on unknown NVRAM, schedule or clock state. Wireless radio regression #46932423089 passed; XY-C1 #46932423106 completed Build, TRX verification and artifact upload on that exact source SHA.
+1. **DDNSTO post-scan startup race** — source/test commit `fee39ff8f081722e317936b261590cf8ac056039`. Exact DDNSTO lifecycle #46932280595 and Process inventory #46932280364 PASS; XY-C1 #46932280182 completed Build, TRX verification and artifact upload on that same SHA.
+2. **PID 1 first-error chronology** — source commit `c25c40deedf068de323c571fbf23ec87bf7a891b`. First boot error is retained in clock → optional device nodes → early sysctl order. Shared `check_dev_init_boot.py` whitespace/order checker is now corrected.
+3. **DBDC radio restart-target resolution** — production SHA `9a8aae2685c3c53b8079b61e5f82465c29774187`. Wireless radio #46932423089 PASS and XY-C1 #46932423106 passed Build/TRX/artifact on that exact source SHA. L3 verified; physical-router L4 NOT VERIFIED.
 
-## Exact CI / verification state
+## Exact CI on current parent SHA
 
-- `fee39ff8f081722e317936b261590cf8ac056039`: DDNSTO lifecycle #46932280595 PASS; Process inventory #46932280364 PASS; XY-C1 #46932280182 PASS with Build XY-C1, Verify TRX output and artifact upload all completed successfully.
-- `c25c40deedf068de323c571fbf23ec87bf7a891b`: Process regression #46931586542 FAIL at `scripts/check_dev_init_boot.py` line 226. The log shows the PID 1 clock policy and boot-script regressions passed before the source checker raised `ValueError: substring not found`.
-- `9a8aae2685c3c53b8079b61e5f82465c29774187`: Wireless radio #46932423089 PASS; Process regression #46932423180 FAIL for the same checker assertion; Process inventory #46932422972 and NVRAM audit #46932422964 PASS. XY-C1 #46932423106 completed Build/TRX/artifact successfully. L3 is VERIFIED for this production SHA; physical-router L4 is NOT VERIFIED.
-- Documentation SHA `1e9b0b8d12cca5e8b6d119e4d8a39b4c261497fb`: AI handoff run #46933520111 FAIL because the roadmap was 131300 bytes against a 131072-byte limit. This commit restores headroom. Exact-head CI for this repair remains to be checked.
-- No local checkout, GNU89/ASan/UBSan execution, firmware build or hardware test is claimed. The firmware Build/TRX/artifact evidence above comes from the exact successful GitHub Actions run.
+- `020d59b632ec791758adce98d3cc807fe7dff9ab`: Process lifecycle #46933811871 PASS; handoff validator #46933811904 PASS; HTTPD, bounds, UDP/NFQUEUE and signal checks PASS.
+- Mdev config security #46933811875 FAILS only at its final inline Python source contract. The GNU89/ASan/UBSan PID 1/mdev policy binaries and the preceding PID 1 boot initialization contract passed. Root cause: this workflow still asserted the removed legacy assignment `if (sysctl_status == 0) sysctl_status = optional_node_status;`; production now merges clock, optional-node and sysctl results through `init_router_result_first_error()`.
+- AliyunDrive WebDAV lifecycle #46933811859 was IN_PROGRESS at last poll; treat as PENDING until a completed conclusion is available.
 
-## Active task
+## Current atomic follow-up
 
-1. Inspect Actions attached to the new exact main SHA. Confirm the Process regression and AI handoff documentation contract pass; diagnose any other failing job from its log.
-2. Continue one distinct P1 startup/result-propagation defect. Trace production caller, cleanup and retry semantics before editing; use the whole-repository module matrix and the concise priority queue, not stale historical run notes.
-3. For each new production source slice, require exact-SHA host regressions and check whether XY-C1 Build, TRX verification and artifact upload actually executed before claiming L3. Physical L4 remains NOT VERIFIED.
+- `.github/workflows/init-mdev-security.yml` now checks the actual two first-error helper calls and asserts their chronological order before `init_router()`, after removing whitespace from the C function body. This preserves the production behavior and restores a meaningful source contract instead of reinstating obsolete code.
+- The workflow update, this handoff, roadmap evidence and dev-log checkpoint are staged as one atomic commit on parent `020d59b632ec791758adce98d3cc807fe7dff9ab`. Exact-head Actions are PENDING until they report results. This is a workflow/checker-only change; no new firmware L3 claim.
+
+## Active first actions
+
+1. Inspect exact-head `init-mdev-security`, `process-lifecycle-regression`, `validate-handoff-records` and the pending AliyunDrive job. Repair any new failure from its first causal log.
+2. Resume one concrete uncovered SkipDBv2/JFile persistence boundary, preserving direct-reopen semantics, O(1) PID-index lookup, recent UDB parent-stream reconciliation, fullSync marker durability, dirty-queue OOM and binary-prefix fixes.
+3. Require Build XY-C1, TRX verification and artifact upload on one exact production SHA before claiming L3. Hardware L4 remains NOT VERIFIED.
 
 ## Implementation protocol
 
-- Multi-file changes: create all blobs, one complete tree, one commit with the observed parent, then update only `main` non-force with `expected_sha`.
-- Re-fetch main before writing. If it moved, rebuild against the new head. Never force-push, modify the frozen backup, or create intermediate commits.
-- PASS/FAIL/PENDING applies only to runs for the exact `head_sha`; PENDING never blocks independent work.
-
-
+- Multi-file changes: create all blobs, one complete Git tree and one commit with the observed parent; update only `main` using non-forced compare-and-swap with `expected_sha`.
+- Re-fetch main before each write. If it moves, rebuild the full tree on the new head. Never force-push or modify the frozen backup.
+- PASS/FAIL/PENDING applies only to Actions for the exact `head_sha`; PENDING never blocks independent work.
 
 ---
 
@@ -281,7 +282,6 @@ Before ending this session or handing work to another GPT:
 Before context exhaustion, finish each safe slice in one atomic main commit per logical task, inspect exact-SHA Actions, and perform the mandatory end-of-session accuracy checkpoint. Keep the frozen backup untouched; preserve O(1) PID-index lookup behavior; never claim tests or firmware validation without exact evidence.
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect the Actions runs whose head_sha exactly matches it; do not rely on parent-SHA results recorded above.
-2. Repair any failing SkipDBv2 source/test/checker step from its first causal log. If host tests pass, confirm XY-C1 Build, TRX verification and artifact upload independently on that same production-source SHA before claiming L3.
-3. Resume only a concrete uncovered SkipDBv2/JFile failure boundary, preserving the recent UDB parent-stream reconciliation and direct-reopen behavior. If that area has no demonstrated next defect, rotate to the next highest-priority whole-repository module.
-4. Continue main-only atomic commits with a non-forced expected-SHA update. Keep the frozen backup read-only and hardware L4 explicitly unverified.
+1. Fetch live `main` and inspect exact-head `init-mdev-security`, Process lifecycle, handoff validation and any still-pending AliyunDrive run. Do not reuse ancestor results.
+2. If CI is green, continue a concrete uncovered SkipDBv2/JFile persistence defect; preserve existing transaction, direct-reopen, parent-stream and PID-index contracts.
+3. Continue main-only atomic commits with expected-SHA non-force updates; check exact production-source Build/TRX/artifact before any L3 claim. Keep the backup untouched and physical L4 unverified.

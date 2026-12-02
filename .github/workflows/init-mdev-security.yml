@@ -214,7 +214,13 @@ jobs:
                         "rc_boot_device_node_is_secure(NULL"):
               assert token in boot_device_test, token
           assert 'nvram_node_result = init_nodes(&optional_node_status);' in main_loop
-          assert "if (sysctl_status == 0) sysctl_status = optional_node_status;" in " ".join(main_loop.split())
+          main_loop_compact = "".join(main_loop.split())
+          optional_node_merge = "sysctl_status=init_router_result_first_error(sysctl_status,optional_node_status);"
+          early_sysctl_merge = "sysctl_status=init_router_result_first_error(sysctl_status,early_sysctl_status);"
+          router_init_call = "router_init_status=init_router();"
+          assert optional_node_merge in main_loop_compact
+          assert early_sysctl_merge in main_loop_compact
+          assert main_loop_compact.index(optional_node_merge) < main_loop_compact.index(early_sysctl_merge) < main_loop_compact.index(router_init_call)
           assert '#include "init_mdev_retry_policy.h"' in init
           assert "mdev_status = init_mdev();" in main_loop
           assert "init_mdev_retry_state_begin(&mdev_retry_state, dev_init_status" in main_loop

@@ -1,3 +1,11 @@
+## 2026-12-02 — Align mdev workflow contract with PID 1 first-error merge
+
+- On main SHA `020d59b632ec791758adce98d3cc807fe7dff9ab`, Process lifecycle #46933811871 and AI handoff validation #46933811904 PASS. The mdev security job #46933811875 passed its GNU89/ASan/UBSan policy binaries and the shared boot initialization contract, then failed only in the workflow's final inline Python assertion.
+- The stale assertion still required `if (sysctl_status == 0) sysctl_status = optional_node_status;`, which was correctly removed when `init_main_loop()` adopted `init_router_result_first_error()`. The inline contract now checks both clock/optional-node and early-sysctl merges after whitespace compaction, and verifies they precede `init_router()`.
+- This follow-up updates the workflow and current handoff/evidence atomically. Exact-head workflow rerun is pending; no new source test or firmware L3 result is claimed.
+
+---
+
 ## 2026-12-02 — Normalize PID 1 source-contract ordering and restore roadmap CI headroom
 
 - Process lifecycle runs #46931586542 (PID 1 source SHA `c25c40deedf068de323c571fbf23ec87bf7a891b`) and #46932423180 (production descendant `9a8aae2685c3c53b8079b61e5f82465c29774187`) failed at the same raw `loop.index()` expression. The C calls span multiple lines; existing presence checks already normalized whitespace, but the later order checks did not. The preceding PID 1 clock-policy and boot-script regressions passed. Both duplicated blocks now build and use `loop_compact` for ordering and slicing.
