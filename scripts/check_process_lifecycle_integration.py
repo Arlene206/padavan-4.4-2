@@ -2852,7 +2852,11 @@ mode_aggregate = router_init.index(
     "boot_services_status = rc_first_service_start_status(",
     mode_fallback
 )
-bridge_start = router_init.index("init_bridge(is_ap_mode, &switch_vlan_status);")
+bridge_start = router_init.index("init_bridge(is_ap_mode, &switch_wan_status);")
+switch_status_default = router_init.index("switch_wan_status = EIO;")
+wan_gate = router_init.index("firewall_startup_policy_wan_failure_status(", bridge_start)
+assert switch_status_default < bridge_start < wan_gate
+assert "switch_wan_status" in router_init[bridge_start:wan_gate]
 assert mode_read < mode_failure < mode_fallback < mode_aggregate < bridge_start
 assert "blocking WAN startup" in router_init
 

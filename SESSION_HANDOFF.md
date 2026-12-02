@@ -1,34 +1,40 @@
-# Current handoff — 2026-12-02 (switch WAN readiness fail-closed gate)
+# Current handoff — 2026-12-02 (complete switch WAN-readiness consumer migration)
 
 ## Repository state
 
-- Current production source SHA: `4b109ad4e0f9735a41235686ad194a3846218088`, parent `78d0485044d9bc2e689be2e4806ff52b846ee8d9`.
+- Parent main SHA for this atomic checker repair: `2e09f659ba1bdc86788d73c5f6293160a09cb59a`; production source slice remains `4b109ad4e0f9735a41235686ad194a3846218088`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- Main-only work. No local checkout/toolchain was available; do not claim local GNU89/ASan/UBSan, firmware build/TRX or hardware results.
+- Main-only development. No local checkout/toolchain is available; do not claim local GNU89/ASan/UBSan, firmware build or physical-router validation.
 
-## Material source work
+## Production source slice
 
-1. **Switch WAN readiness gate** — `4b109ad4e0f9735a41235686ad194a3846218088`. `init_bridge()` previously exported only `switch_config_vlan(1)` status while silently dropping the result of `rc_bridge_init_switch_phy_reconcile()`. `init_router()` also initialized the exported status to zero before bridge preflight, so a checked selector/NVRAM/preflight early return could leave WAN startup unblocked.
-2. The out-parameter is now explicitly `switch_wan_status`. It defaults to `EIO` and is published only after VLAN setup and PHY reconciliation. The readiness helper preserves the first nonzero VLAN/PHY status; WAN startup remains blocked when either VLAN isolation or WAN PHY state is unverified. PHY-quiesce failure is also added to bridge error accounting. Existing behavior is retained when unrelated topology setup fails but the WAN PHY is confirmed quiesced.
-3. Added GNU89 regression cases for failed/unverified VLAN status, failed PHY power/reconciliation status, first-error precedence and successful readiness. Firewall-policy tests also prove that disabled firewall/NAT settings cannot bypass a PHY readiness error. `.github/workflows/firewall-startup-stability.yml` now compiles the bridge policy regression with ASan/UBSan and checks publication ordering and both push/PR path filters.
+- `4b109ad4e0f9735a41235686ad194a3846218088` propagates complete switch WAN readiness from `init_bridge()` to the firewall WAN-startup gate. It initializes the out-parameter to `EIO`, retains VLAN configuration status, reconciles WAN PHY state, and publishes only after both values are known. The first nonzero status blocks WAN; tests cover VLAN/PHY failures, ordering and success.
+- Physical-router L4 remains NOT VERIFIED. Do not claim fresh L3 firmware validation until Build XY-C1, TRX verification and artifact upload all complete on this same production SHA.
 
-## Exact CI / verification state
+## Exact CI evidence
 
-- Production source SHA `4b109ad4e0f9735a41235686ad194a3846218088`: Firewall Startup #46934381997, Wireless radio #46934381983, WAN DHCP callback #46934381980 and HTTPD security #46934381815 failed at stale static source contracts after the relevant compiled checks passed. They expected the previous `switch_vlan_status` parameter/direct VLAN publication or the previous firewall-policy gate/argument.
-- Checker-only descendant `cb5b1c52c001805dc638ca66816394ebc8e7429a` corrected the Firewall Startup inline argument assertion; its Firewall Startup #46934617279, AI handoff #46934617270 and workflow-size #46934617227 were IN_PROGRESS at last poll.
-- This atomic checker repair updates the remaining Wireless guest-isolation, WAN DHCP and HTTPD contracts. No local compiler execution is available. XY-C1 #46934381965 was pending at last poll; no L3 claim. Physical-router L4 remains NOT VERIFIED.
+- Production SHA `4b109ad4e0f9735a41235686ad194a3846218088`: WAN DHCP callback #46934381980, Wireless radio #46934381983, process lifecycle #46934381957 and WAN route #46934381972 exposed stale static checker references to the old `switch_vlan_status` argument. The relevant preceding compiled/regression steps passed; these were checker contract failures, not evidence of runtime failure.
+- Checker descendant `cb5b1c52c001805dc638ca66816394ebc8e7429a`: Firewall Startup #46934617279 PASS, handoff validator #46934617270 PASS and workflow-size #46934617227 PASS.
+- Checker descendant `2e09f659ba1bdc86788d73c5f6293160a09cb59a`: Wireless radio #46934863318 PASS, WAN DHCP callback #46934863278 PASS, HTTPD security #46934863299 PASS, handoff validator #46934863294 PASS and workflow-size #46934863296 PASS. XY-C1 host/integration #46934863315 succeeded with Build/TRX/artifact steps SKIPPED because no production firmware input changed; this is not L3.
+- The same `2e09f65` process-lifecycle run #46934863303 failed at `scripts/check_process_lifecycle_integration.py:2855`, which still passed `&switch_vlan_status`. WAN-route run #46934381972 failed at `scripts/check_wan_vlan_setup.py:393` on the old function signature. This repair updates both stale contracts.
+
+## Current checker repair
+
+- `scripts/check_wan_vlan_setup.py` now binds to `switch_wan_status` and asserts fail-closed initialization, VLAN result capture, PHY reconciliation and delayed publication through `rc_bridge_init_wan_readiness_status()`, backed by the bridge readiness regression.
+- `scripts/check_process_lifecycle_integration.py` now checks the new `switch_wan_status` call, its `EIO` default and propagation into the WAN firewall gate.
+- Checker-only changes; no production C changed. Exact-head WAN-route and process-lifecycle Actions must confirm this repair. No local test execution is claimed.
 
 ## Active task
 
-1. Inspect exact-head Actions for this checker repair. Confirm Wireless radio, WAN DHCP callback and HTTPD security checks pass; recheck Firewall Startup on its newer checker-only descendant. Repair any new failure from its first causal log.
-2. Verify XY-C1 Build, TRX verification and artifact upload on one exact production source SHA before claiming L3.
-3. Resume one distinct SkipDBv2/JFile persistence boundary; preserve direct-reopen semantics, O(1) PID-index lookup, parent-stream reconciliation, fullSync marker durability and existing dirty-queue OOM/binary-prefix fixes. Physical-router L4 remains NOT VERIFIED.
+1. Inspect exact-head `wan-route-status`, `process-lifecycle-regression`, `validate-handoff-records` and `workflow-size`; repair any first causal failure from its log.
+2. Recheck the production SHA `4b109ad4...` XY-C1 run. Only claim L3 if Build, TRX and artifact steps pass on that exact SHA.
+3. Continue one concrete unrepaired SkipDBv2/JFile persistence boundary after the readiness consumer checks are green. Preserve direct-reopen semantics, O(1) PID-index lookup, parent-stream reconciliation, fullSync marker durability, dirty-queue OOM and binary-prefix fixes.
 
 ## Implementation protocol
 
-- Multi-file changes: create all complete blobs, one Git tree and one commit with the observed parent; update only `main` using `force:false` and `expected_sha`.
-- Re-fetch `main` before each write. If it moves, rebuild the complete tree on the new parent. Never force-push or modify the frozen backup.
-- CI is PASS/FAIL/PENDING only for exact `head_sha` evidence. PENDING never blocks independent work.
+- Multi-file change: create all complete blobs, one Git tree and one commit on the observed parent; update only `main` with `force:false` and `expected_sha`.
+- Re-fetch `main` before every write. If it moves, rebuild the complete tree from the new head. Never force-push or modify the frozen backup.
+- CI results are exact-`head_sha` only; PENDING is not PASS and must not block unrelated work.
 
 
 ---

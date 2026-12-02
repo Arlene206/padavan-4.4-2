@@ -1,3 +1,12 @@
+## 2026-12-02 — Finish switch WAN-readiness consumer checker migration
+
+- On main SHA `2e09f659ba1bdc86788d73c5f6293160a09cb59a`, Wireless radio #46934863318, WAN DHCP callback #46934863278, HTTPD security #46934863299, AI handoff #46934863294 and workflow-size #46934863296 passed. Process lifecycle #46934863303 failed only when its inline source checker still expected `init_bridge(is_ap_mode, &switch_vlan_status)`; prior host policy/regression steps completed successfully.
+- WAN route #46934381972 on production SHA `4b109ad4e0f9735a41235686ad194a3846218088` failed its first source-contract step because `check_wan_vlan_setup.py` still used the old function signature. This checkpoint updates that script and process-lifecycle's stale `init_bridge()` caller check, and strengthens readiness publication ordering assertions.
+- The `2e09f65` XY-C1 host/integration job #46934863315 passed host validation; Build XY-C1, TRX verification and artifact upload were SKIPPED because no firmware production inputs changed. Exact production-SHA #46934381965 was still in progress at last poll. No L3 or physical-router L4 claim.
+- This atomic commit is checker/docs only. No local compiler run is available; exact-head WAN-route/process/handoff/size Actions remain pending.
+
+---
+
 ## 2026-12-02 — Align Wireless, WAN DHCP and HTTPD consumers with switch readiness
 
 - Production SHA `4b109ad4e0f9735a41235686ad194a3846218088` renamed the `init_bridge()` out-parameter and firewall policy value from VLAN-only `switch_vlan_status` to `switch_wan_status`, published after VLAN setup and switch-PHY reconciliation. Wireless radio #46934381983 and WAN DHCP callback #46934381980 failed at old signature assertions; HTTPD security #46934381815 retained the old firewall policy gate/argument. The firewall workflow's stale policy argument was already fixed by `cb5b1c52c001805dc638ca66816394ebc8e7429a`.

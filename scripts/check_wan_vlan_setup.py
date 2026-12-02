@@ -390,10 +390,21 @@ require(vlan_transaction.index("status = ops->power_wan(0);") <
         "if (status != 0)" in vlan_transaction and
         "return ops->set_bridge_mode(bridge_mode, isolated_mode);" in vlan_transaction,
         "switch VLAN topology must quiesce WAN first, abort on the first failed rule, and apply bridge mode last")
-switch_startup = body(lan, "init_bridge(int is_ap_mode, int *switch_vlan_status)")
-require("rc_bridge_init_switch_phy_reconcile(" in switch_startup and
-        "switch_config_status = rc_first_service_start_status(" in switch_startup,
-        "switch startup must reconcile PHY power only after aggregated switch-configuration status")
+switch_startup = body(lan, "init_bridge(int is_ap_mode, int *switch_wan_status)")
+switch_startup_compact = " ".join(switch_startup.split())
+require("if (switch_wan_status) *switch_wan_status = EIO;" in switch_startup_compact and
+        "int switch_vlan_setup_status = is_ap_mode ? 0 : EIO;" in switch_startup_compact,
+        "switch WAN readiness must default closed before bridge preflight")
+vlan_config = switch_startup_compact.index("operation_status = switch_config_vlan(1);")
+vlan_capture = switch_startup_compact.index("switch_vlan_setup_status = operation_status;", vlan_config)
+phy_reconcile = switch_startup_compact.index("switch_power_status = rc_bridge_init_switch_phy_reconcile(")
+wan_publish = switch_startup_compact.index("*switch_wan_status = rc_bridge_init_wan_readiness_status(", phy_reconcile)
+require(vlan_config < vlan_capture < phy_reconcile < wan_publish and
+        "switch_config_status = rc_first_service_start_status(" in switch_startup_compact,
+        "switch startup must publish WAN readiness only after VLAN result and PHY reconciliation")
+require("rc_bridge_init_wan_readiness_status" in bridge_init_policy and
+        "test_wan_readiness_requires_confirmed_switch_isolation_and_phy" in bridge_init_test,
+        "switch WAN readiness must preserve first error and have regression coverage")
 switch_restart = body(lan, "restart_switch_config_vlan(void)")
 runtime_wan_restore = switch_restart.index("rc_bridge_vlan_topology_restore_wan(")
 require("wan_quiesce_status = phy_ports_wan_power(0);" in switch_restart and
