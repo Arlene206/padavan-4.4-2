@@ -11,6 +11,8 @@
 #include <sys/types.h>
 #include <unistd.h>
 
+#define NVRAM_PROFILE_FILE_IO_RETRY_LIMIT 8U
+
 struct nvram_profile_file_ops {
     int (*mkstemp_fn)(char *template_path);
     int (*fchmod_fn)(int fd, mode_t mode);
@@ -31,6 +33,7 @@ nvram_profile_file_write_segment(int fd, const void *buffer, size_t length,
 {
     const unsigned char *cursor = (const unsigned char *)buffer;
     size_t written = 0;
+    unsigned int interruptions = 0;
 
     if (!buffer && length != 0) {
         errno = EINVAL;
@@ -40,8 +43,12 @@ nvram_profile_file_write_segment(int fd, const void *buffer, size_t length,
     while (written < length) {
         ssize_t result = ops->write_fn(fd, cursor + written, length - written);
         if (result < 0) {
-            if (errno == EINTR)
+            if (errno == EINTR) {
+                if (interruptions >= NVRAM_PROFILE_FILE_IO_RETRY_LIMIT)
+                    return -1;
+                ++interruptions;
                 continue;
+            }
             return -1;
         }
         if (result == 0) {
@@ -49,6 +56,7 @@ nvram_profile_file_write_segment(int fd, const void *buffer, size_t length,
             return -1;
         }
         written += (size_t)result;
+        interruptions = 0;
     }
 
     return 0;
@@ -68,7 +76,7 @@ nvram_profile_file_sync_fd(int fd,
         status = ops->fsync_fn(fd);
         if (status == 0 || errno != EINTR)
             return status;
-        if (interruptions >= 8U)
+        if (interruptions >= NVRAM_PROFILE_FILE_IO_RETRY_LIMIT)
             return status;
         ++interruptions;
     }

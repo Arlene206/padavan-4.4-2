@@ -36,6 +36,10 @@ static ssize_t test_write(int fd, const void *buffer, size_t length)
         errno = EIO;
         return -1;
     }
+    if (write_mode == 3) {
+        errno = EINTR;
+        return -1;
+    }
     return write(fd, buffer, length);
 }
 
@@ -231,6 +235,17 @@ int main(void)
     write_calls = 0;
     last_temp[0] = '\0';
     assert(save(target, &ops) < 0);
+    expect_file(target, "last-good");
+    expect_temp_removed();
+
+    /* Repeated write interruption is bounded and keeps the old profile. */
+    ops_init(&ops);
+    reset_faults();
+    write_mode = 3;
+    last_temp[0] = '\0';
+    errno = 0;
+    assert(save(target, &ops) < 0 && errno == EINTR);
+    assert(write_calls == 9);
     expect_file(target, "last-good");
     expect_temp_removed();
 
