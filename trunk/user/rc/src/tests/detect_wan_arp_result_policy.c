@@ -288,6 +288,27 @@ test_arp_probe_requires_complete_request_transmission(void)
 }
 
 static int
+test_ap_mode_read_failure_suppresses_gateway_probe_cycle(void)
+{
+    int ap_mode = 1;
+
+    CHECK(detect_wan_arp_ap_mode_read_status(0, 0, &ap_mode) == 0);
+    CHECK(ap_mode == 0);
+    CHECK(detect_wan_arp_ap_mode_read_status(0, 1, &ap_mode) == 0);
+    CHECK(ap_mode == 1);
+
+    ap_mode = 1;
+    CHECK(detect_wan_arp_ap_mode_read_status(EACCES, 0, &ap_mode) == EACCES);
+    CHECK(ap_mode == 0);
+    CHECK(detect_wan_arp_ap_mode_read_status(-1, 1, &ap_mode) == EIO);
+    CHECK(ap_mode == 0);
+    CHECK(detect_wan_arp_ap_mode_read_status(0, 2, &ap_mode) == EINVAL);
+    CHECK(ap_mode == 0);
+    CHECK(detect_wan_arp_ap_mode_read_status(0, 0, NULL) == EINVAL);
+    return 0;
+}
+
+static int
 test_dhcp_renew_requires_three_real_no_reply_probes(void)
 {
     CHECK(detect_wan_arp_should_renew(1, 3, 3, 0, 1, 0));
@@ -313,6 +334,7 @@ main(void)
     CHECK(test_probe_result_keeps_local_errors_distinct() == 0);
     CHECK(test_arp_probe_requires_complete_request_transmission() == 0);
     CHECK(test_dhcp_renew_requires_three_real_no_reply_probes() == 0);
+    CHECK(test_ap_mode_read_failure_suppresses_gateway_probe_cycle() == 0);
     puts("WAN ARP reply validation and DHCP-renewal policy: PASS");
     return 0;
 }

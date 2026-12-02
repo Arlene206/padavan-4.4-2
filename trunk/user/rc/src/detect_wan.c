@@ -393,10 +393,28 @@ static int
 poll_gateway(void)
 {
     int count, probe_count, probe_status, probe_error, link_up, renew_status;
-    int ap_mode = get_ap_mode();
+    int ap_mode = 0, ap_mode_value, ap_mode_read_status, ap_mode_status;
+    int previous_ap_mode_error = 0;
 
     while (!dw_stopping)
     {
+        ap_mode_value = 0;
+        ap_mode_read_status = get_ap_mode_status(&ap_mode_value);
+        ap_mode_status = detect_wan_arp_ap_mode_read_status(
+            ap_mode_read_status, ap_mode_value, &ap_mode);
+        if (ap_mode_status != 0) {
+            if (previous_ap_mode_error != ap_mode_status)
+                logmessage("detect_wan",
+                           "cannot read router/AP mode (status=%d); skipping gateway probe and DHCP renew",
+                           ap_mode_status);
+            previous_ap_mode_error = ap_mode_status;
+            detect_wan_wait(5);
+            continue;
+        }
+        if (previous_ap_mode_error != 0)
+            logmessage("detect_wan", "router/AP mode read recovered");
+        previous_ap_mode_error = 0;
+
         count = 0;
         probe_count = 0;
         probe_error = 0;

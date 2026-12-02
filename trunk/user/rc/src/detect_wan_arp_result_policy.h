@@ -220,6 +220,26 @@ detect_wan_arp_probe_result(int reply_received, int operation_error)
     return reply_received ? DETECT_WAN_ARP_PROBE_REPLY :
                             DETECT_WAN_ARP_PROBE_NO_REPLY;
 }
+/*
+ * The gateway monitor chooses different interfaces and DHCP client behavior
+ * for router and AP modes. A failed NVRAM read must suppress that entire
+ * cycle; it is not evidence that the device is an AP.
+ */
+static inline int
+detect_wan_arp_ap_mode_read_status(int read_status, int ap_mode_value,
+                                   int *ap_mode)
+{
+    if (!ap_mode)
+        return EINVAL;
+    *ap_mode = 0;
+    if (read_status != 0)
+        return read_status > 0 ? read_status : EIO;
+    if (ap_mode_value != 0 && ap_mode_value != 1)
+        return EINVAL;
+    *ap_mode = ap_mode_value;
+    return 0;
+}
+
 /* Renewal needs three real no-reply probes, no local errors, and link-up. */
 static inline int
 detect_wan_arp_should_renew(int retries_exhausted, int probe_count,
