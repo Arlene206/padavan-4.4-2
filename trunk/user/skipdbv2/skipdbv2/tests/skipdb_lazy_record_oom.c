@@ -89,7 +89,7 @@ int main(void)
     }
 
     if (errno != ENOMEM) {
-        fprintf(stderr, "lazy record allocation failure did not preserve ENOMEM\\n");
+        fprintf(stderr, "lazy record allocation failure did not preserve ENOMEM\n");
         goto done;
     }
 

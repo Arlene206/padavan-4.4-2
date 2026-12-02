@@ -41,8 +41,8 @@ restore_functions = (
      "calloc(1, sizeof(time_cmd))", "if (NULL == time_obj)"),
 )
 for name, body, allocation, null_check in restore_functions:
-    errno_reset = body.index("errno = 0;")
     cursor_start = body.index("record = SkipDB_list_first(server->db, skey, &cursor);")
+    errno_reset = body.rfind("errno = 0;", 0, cursor_start)
     cursor_failure = body.index("if (NULL == cursor)", cursor_start)
     cursor_status = body.index("restore_errno = errno != 0 ? errno :", cursor_failure)
     closed_db = body.index("else if (NULL == record && !SkipDB_isOpen(server->db))", cursor_failure)
@@ -56,6 +56,7 @@ for name, body, allocation, null_check in restore_functions:
     release_pos = body.index("SkipDBCursor_release(cursor)", break_pos)
     errno_pos = body.index("errno = restore_errno;", release_pos)
     return_pos = body.index("return restore_status;", errno_pos)
+    assert 0 <= cursor_start - errno_reset < 40
     assert errno_reset < cursor_start < cursor_failure < cursor_status < closed_db < closed_errno < loop_start
     assert allocation_pos < null_pos < failure_pos < alloc_errno < break_pos < release_pos < errno_pos < return_pos
     assert "int restore_status = 0;" in body
