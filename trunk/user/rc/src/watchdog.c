@@ -44,6 +44,7 @@
 #include "watchdog_wireless_state_policy.h"
 #include "timezone_env_policy.h"
 #include "watchdog_httpd_probe_policy.h"
+#include "ap_mode_read_policy.h"
 #include "wan_nvram_status_policy.h"
 
 #include "service_wait_policy.h"
@@ -66,6 +67,7 @@ enum
 };
 
 static int svcStatus[ACTIVEITEMS] = {-1, -1, -1, -1};
+static int wd_ap_mode_read_error = 0;
 
 static int ntpc_timer = -1;
 static int ntpc_server_idx = 0;
@@ -1031,11 +1033,24 @@ watchdog_on_sigusr1(void)
 static void
 watchdog_on_timer(void)
 {
-	int is_ap_mode, timezone_status;
+	int is_ap_mode = 0, timezone_status, ap_mode_status;
 
 	if (wd_pending_events & WD_PENDING_TERMINATE)
 		return;
-	is_ap_mode = get_ap_mode();
+	ap_mode_status = get_ap_mode_status(&is_ap_mode);
+	if (ap_mode_status != 0) {
+		is_ap_mode = rc_ap_mode_read_legacy_fallback(
+			ap_mode_status, is_ap_mode);
+		if (wd_ap_mode_read_error != ap_mode_status)
+			logmessage("watchdog",
+				   "cannot determine router/AP mode; using conservative AP behavior for this cycle (status=%d)",
+				   ap_mode_status);
+		wd_ap_mode_read_error = ap_mode_status;
+	} else {
+		if (wd_ap_mode_read_error != 0)
+			logmessage("watchdog", "router/AP mode read recovered");
+		wd_ap_mode_read_error = 0;
+	}
 
 	/* Retry readiness persistence even while WAN connectivity is down. */
 	ntpc_ready_handler();
