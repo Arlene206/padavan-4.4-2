@@ -52,6 +52,7 @@
 #include "mtd_rollover_policy.h"
 #include "mtd_write_all.h"
 #include "mtd_unlock_policy.h"
+#include "mtd_dump_policy.h"
 
 //#include <libubox/md5.h>
 
@@ -159,10 +160,7 @@ int mtd_block_is_bad(int fd, int offset)
 	{
 		r = ioctl(fd, MEMGETBADBLOCK, &o);
 		if (r < 0)
-		{
-			fprintf(stderr, "Failed to get erase block status\n");
-			exit(1);
-		}
+			return -1;
 	}
 	return r;
 }
@@ -410,6 +408,63 @@ mtd_erase(const char *mtd)
 	return result;
 }
 
+static void
+indicate_writing(const char *mtd)
+{
+	if (quiet < 2)
+		fprintf(stderr, "\nWriting from %s to %s ... ", imagefile, mtd);
+	if (!quiet)
+		fprintf(stderr, " [ ]");
+}
+
+static int
+mtd_dump_bad_block(void *context, size_t offset)
+{
+	int fd = *(int *)context;
+	if (offset > INT_MAX) {
+		errno = EOVERFLOW;
+		return -1;
+	}
+	return mtd_block_is_bad(fd, (int)offset);
+}
+
+static int
+mtd_dump(const char *mtd, size_t part_offset, size_t dump_size)
+{
+	int fd, result = -1, saved_errno = 0;
+	char *dump_buffer = NULL;
+
+	fd = mtd_check_open(mtd);
+	if (fd < 0)
+		return -1;
+	if (mtdsize < 0 || erasesize <= 0) {
+		errno = EINVAL;
+		goto done;
+	}
+	dump_buffer = malloc((size_t)erasesize);
+	if (!dump_buffer) {
+		if (errno == 0)
+			errno = ENOMEM;
+		goto done;
+	}
+	result = mtd_dump_copy_range(mtd_dump_bad_block, lseek, read, write,
+				     &fd, fd, STDOUT_FILENO,
+				     (size_t)mtdsize, (size_t)erasesize,
+				     part_offset, dump_size, dump_size == 0,
+				     dump_buffer, (size_t)erasesize);
+done:
+	if (result < 0)
+		saved_errno = errno ? errno : EIO;
+	free(dump_buffer);
+	if (close(fd) < 0 && result == 0) {
+		result = -1;
+		saved_errno = errno ? errno : EIO;
+	}
+	if (result < 0)
+		errno = saved_errno ? saved_errno : EIO;
+	return result;
+}
+
 static int
 mtd_write(int imagefd, const char *mtd, char *fis_layout, size_t part_offset)
 {
@@ -422,6 +477,7 @@ mtd_write(int imagefd, const char *mtd, char *fis_layout, size_t part_offset)
 	uint32_t offset = 0;
 	int jffs2_replaced = 0;
 	int skip_bad_blocks = 0;
+	int bad_block_status;
 
 #ifdef FIS_SUPPORT
 	static struct fis_part new_parts[MAX_ARGS];
@@ -572,7 +628,15 @@ resume:
 				if (!quiet)
 					fprintf(stderr, "\b\b\b[e]");
 
-				if (mtd_block_is_bad(fd, e)) {
+				bad_block_status = mtd_block_is_bad(fd, (int)e);
+				if (bad_block_status < 0) {
+					int saved_errno = errno ? errno : EIO;
+					perror("get MTD erase block status");
+					close(fd);
+					errno = saved_errno;
+					return -1;
+				}
+				if (bad_block_status > 0) {
 					if (!quiet)
 						fprintf(stderr, "\nSkipping bad block at 0x%08zx   ", e);
 
@@ -946,7 +1010,8 @@ int main (int argc, char **argv)
 		//	mtd_verify(device, imagefile);
 			break;
 		case CMD_DUMP:
-			mtd_dump(device, offset, dump_len);
+			if (mtd_dump(device, offset, dump_len) < 0)
+				command_status = 1;
 			break;
 		case CMD_ERASE:
 			if (!unlocked)

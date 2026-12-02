@@ -2,26 +2,29 @@
 
 ## Current repository state
 
-- Current live main before this source-input slice: `02bb4fb424f17003d409eafa76e373bd8d14c903`; this was a docs-only descendant of source commit `5a44929ce4288bc3919e962bc5d68ad7301fd5f4`. Fetch live main again before any next write.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only, never update or merge.
-- Completed MTD writer slices: image-read/seek/erase/rollover/buffer-write errors, explicit unlock ioctl/close, JFFS2 command status, JFFS2 bad-block/erase/page-write/seek/final-seek/output-close checks. Embedded and standalone append callers stop on failed JFFS2 output.
-- JFFS2 source-input defect is fixed in THIS COMMIT: open read-only then fstat the same descriptor; retry open/read on EINTR; normalize missing errno; enforce the unsigned 32-bit JFFS2 inode length limit; compare streamed byte count with the fstat size; always close and preserve the primary error over close failure. Both append entry points require add_file() success. Callback regression covers input open/fstat/read/close faults.
-- Exact parent SHA `5a44929ce4288bc3919e962bc5d68ad7301fd5f4`: MTD storage/load/save/backup workflow #46805186099 **PASS**, including JFFS2 output sanitizer test and source checker. MIPS cross-compiler successfully compiled `jffs2.o` on that SHA.
-- The same exact-parent XY-C1 firmware workflow #46805185992 **FAIL** at the mtd_write link stage. Linker errors: undefined `indicate_writing` (multiple call sites) and `mtd_dump`; compiler only emitted implicit-declaration warnings before link. TRX verification and artifact upload were skipped. These references are in the unchanged `mtd.c` and are independent of the JFFS2 output/source-input patch. Do not claim firmware L3 or TRX/artifact success.
-- The docs-only descendant `03b144154373fa71272de94094531b83475eebd5` had AI handoff and 802.1x/MiniUPnP Actions pass; `02bb4fb424f17003d409eafa76e373bd8d14c903` updated handoff docs only. No MIPS/uClibc build or physical-router L4 claim.
-- MTD storage shell still has bounded decompression, erased-state verification before releasing save barrier, private staged extraction, regular non-symlink start-script validation and save-lock symlink/non-regular rejection. Do not repeat those audits.
+- Live main at slice start: 7a147265531dd5ae1eb0e44f8a3b714e0547afd7. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807, read-only.
+- Completed MTD writer protections: image read/seek/erase/rollover/buffer/unlock failures, JFFS2 output and source-file input failure propagation. On exact main 7a147..., MTD workflow #46806940394 PASS, including repaired GNU89/Werror/ASan/UBSan JFFS2 source-input regression and all existing storage tests. The test declaration-order failure on 19de... was corrected and is now verified PASS.
+- XY-C1 build triggered by JFFS2 production source on 19de433... remains IN_PROGRESS as of last poll (run #46806723280); prior source SHA 5a449... had confirmed link failure for undefined indicate_writing and mtd_dump. TRX and artifact are not yet claimed.
+- This slice restores the missing write-status helper and a tested fail-closed MTD dump path. It also changes bad-block ioctl errors from process exit to returned errors and makes image-write/dump callers propagate them.
+- No local physical-router test has been made; no L4 claim.
+
+## Active task — Restore mtd_dump and writing-status helpers
+
+- XY-C1 previously failed linking because mtd.c called indicate_writing() and mtd_dump() without definitions. mtd_dump is restored with exact seek validation, bad-block skipping, complete EINTR/short reads and stdout writes, explicit-length completion and descriptor-close checks. The CLI now sets failure status when dump fails.
+- The shared bad-block query returns ioctl errors instead of exiting the process; image-write and dump callers distinguish negative errors from actual bad blocks.
+- New mtd_dump_policy.h regression covers full/default copy, bad-block skip, explicit-length truncation, unaligned offset, EINTR, short reads/writes, hard read/write failure, EOF, failed seek and bad-block query failure. MTD Actions compile it with GNU89/Werror/ASan/UBSan; XY-C1 path detection includes the new production header.
+- Exact new-SHA MTD/XY-C1 Actions are pending after this commit. The new test has not yet run locally.
 
 ## Exact validation and next action
 
-- Parent source SHA `5a44929ce4288bc3919e962bc5d68ad7301fd5f4`: MTD #46805186099 **PASS**. XY-C1 #46805185992 **FAIL** at link due missing `indicate_writing` and `mtd_dump`; TRX/artifact skipped.
-- Source/input implementation commit `19de43398f5c837f55089adb041789ccd6cb8564` is present. Its exact MTD workflow #46806723322 **FAIL** only while compiling the new JFFS2 test: `reset()` referenced mock-state globals declared later in the C file. All preceding MTD host regressions (save/retry/load/backup/image-read/seek/erase/rollover/buffer/unlock) **PASS**; the JFFS2 test did not run and the static checker was skipped. THIS COMMIT moves those declarations before `reset()`; rerun the exact test on this commit.
-- XY-C1 #46806723280 on `19de433...` was still **IN_PROGRESS** at last poll. Its Build/TRX/artifact result must be inspected independently. No new JFFS2 input test pass, firmware L3 or router L4 claim yet.
-- Next GPT first task: inspect exact-SHA MTD test result; then inspect XY-C1 logs. Repair the missing `indicate_writing()` and `mtd_dump()` definitions in `mtd.c` with checked output/seek/read/close and command-status propagation, then rerun target Build/TRX/artifact.
+- Exact SHA 7a147... MTD #46806940394 PASS, including JFFS2 source-input regression. NVRAM #46806940225 was in progress at last poll. Older XY-C1 run #46806723280 still needs a final result; its exact-source SHA differs from current main.
+- New dump helper regression is added to the MTD workflow but has not run yet. New exact-SHA firmware Build/TRX/artifact is pending.
+- Next GPT first action: inspect this commit's exact-head MTD test and XY-C1 Build/TRX/artifact. If dump regression passes, continue auditing mtd_write() status/close/weak fixup paths and mtd_block_is_bad() callers. Never claim firmware success before TRX and artifact steps pass.
 
 ## Cross-session execution mandate
 
-- One logical slice per complete atomic Git tree/commit. Fetch live main and its tree immediately before writing; make one commit with that exact parent, then update main once with `force:false` and matching `expected_sha`. Never force-push or modify the frozen backup.
-- Continue independent work while Actions are pending. Inspect exact-SHA job logs; distinguish host C regressions from MIPS target build, TRX verification and artifact publication. Record exact commit/test/CI status and next task before handoff.
+- One logical slice per complete Git tree and one commit. Fetch current main SHA/tree immediately before writing; create one commit using that exact parent; move main once with force:false and matching expected_sha. Never force-push or change the frozen backup.
+- Continue independent work while Actions are pending. Record the actual exact-SHA job conclusions, including host test vs target Build/TRX/artifact, before handoff.
 
 ## Closed slice — Require full-sync durability for UDB's two-file transaction marker
 

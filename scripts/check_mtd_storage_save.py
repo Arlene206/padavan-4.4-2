@@ -24,6 +24,8 @@ mtd_jffs2_io_header = (ROOT / "trunk/user/mtd_write/src/mtd_jffs2_io.h").read_te
 mtd_jffs2_io_test = (ROOT / "trunk/user/mtd_write/tests/mtd_jffs2_io.c").read_text()
 mtd_unlock_header = (ROOT / "trunk/user/mtd_write/src/mtd_unlock_policy.h").read_text()
 mtd_unlock_test = (ROOT / "trunk/user/mtd_write/tests/mtd_unlock_policy.c").read_text()
+mtd_dump_header = (ROOT / "trunk/user/mtd_write/src/mtd_dump_policy.h").read_text()
+mtd_dump_test = (ROOT / "trunk/user/mtd_write/tests/mtd_dump_policy.c").read_text()
 
 match = re.search(r"(?ms)^func_save\(\)\n\{(.*?)^\}\s*$", source)
 if match is None:
@@ -254,4 +256,23 @@ for token in (
 ):
     assert token in mtd_jffs2_io_test, "JFFS2 input regression misses " + token
 
-print("MTD storage save/backup and writer read/seek/erase/rollover/buffer/unlock/JFFS2 failure contracts: PASS")
+assert '#include "mtd_dump_policy.h"' in mtd_writer
+assert "static void\nindicate_writing(" in mtd_writer
+assert "static int\nmtd_dump(" in mtd_writer
+assert "mtd_dump_copy_range(mtd_dump_bad_block, lseek, read, write," in mtd_writer
+assert "if (mtd_dump(device, offset, dump_len) < 0)" in mtd_writer
+assert "bad_block_status < 0" in mtd_writer
+assert "return -1;" in mtd_writer[mtd_writer.index("int mtd_block_is_bad("):mtd_writer.index("int mtd_erase_block(")]
+assert "mtd_seek_absolute(seek_file, fd, start_offset)" in mtd_dump_header
+assert "mtd_seek_relative(seek_file, fd, seek_length)" in mtd_dump_header
+assert "mtd_write_all(write_file, output_fd, buffer, chunk)" in mtd_dump_header
+assert "mtd_dump_read_exact(read_file, fd, buffer, chunk)" in mtd_dump_header
+for token in (
+    "bad_block_offset = 4", "read_error_once = 1", "read_hard_error = EIO",
+    "write_error = ENOSPC", "seek_error = ESPIPE", "bad_query_error = EIO",
+    "explicit dump length silently truncated",
+    "MTD dump read/seek/write failure regression: PASS",
+):
+    assert token in mtd_dump_test, "MTD dump regression misses " + token
+
+print("MTD storage save/backup and writer read/seek/erase/rollover/buffer/unlock/JFFS2/dump failure contracts: PASS")

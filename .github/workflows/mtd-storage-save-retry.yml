@@ -21,6 +21,8 @@ on:
       - "trunk/user/mtd_write/src/mtd_write_all.h"
       - "trunk/user/mtd_write/tests/mtd_write_all.c"
       - "trunk/user/mtd_write/src/mtd_unlock_policy.h"
+      - "trunk/user/mtd_write/src/mtd_dump_policy.h"
+      - "trunk/user/mtd_write/tests/mtd_dump_policy.c"
       - "trunk/user/mtd_write/tests/mtd_unlock_policy.c"
       - "trunk/user/mtd_write/src/jffs2.c"
       - "trunk/user/mtd_write/src/mtd_jffs2_io.h"
@@ -45,6 +47,8 @@ on:
       - "trunk/user/mtd_write/src/mtd_write_all.h"
       - "trunk/user/mtd_write/tests/mtd_write_all.c"
       - "trunk/user/mtd_write/src/mtd_unlock_policy.h"
+      - "trunk/user/mtd_write/src/mtd_dump_policy.h"
+      - "trunk/user/mtd_write/tests/mtd_dump_policy.c"
       - "trunk/user/mtd_write/tests/mtd_unlock_policy.c"
       - "trunk/user/mtd_write/src/jffs2.c"
       - "trunk/user/mtd_write/src/mtd_jffs2_io.h"
@@ -102,6 +106,13 @@ jobs:
             trunk/user/mtd_write/tests/mtd_unlock_policy.c \
             -o "$RUNNER_TEMP/mtd-unlock-test"
           "$RUNNER_TEMP/mtd-unlock-test"
+      - name: Run MTD dump read/seek/write failure regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/mtd_write/src \
+            trunk/user/mtd_write/tests/mtd_dump_policy.c \
+            -o "$RUNNER_TEMP/mtd-dump-policy-test"
+          ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/mtd-dump-policy-test"
       - name: Run JFFS2 MTD output failure regression
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \

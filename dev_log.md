@@ -1,3 +1,15 @@
+## 2026-12-02 UTC — Restore fail-closed MTD dump and writing-status helpers
+
+- Parent main SHA: 7a147265531dd5ae1eb0e44f8a3b714e0547afd7.
+- XY-C1 link diagnostics showed two preexisting references in mtd.c without definitions: indicate_writing() and mtd_dump(). Restored the status helper and a checked MTD dump implementation.
+- mtd_dump_policy.h provides injectable range-copy logic: exact start seek, bad-block boundary detection/skipping, EINTR/short-read completion, full stdout writes, explicit requested-length checks and partition-bound validation. mtd_dump() preserves errno through cleanup and reports close errors; CMD_DUMP now propagates failure to the CLI result.
+- mtd_block_is_bad() now returns MEMGETBADBLOCK ioctl errors instead of terminating the process. Image-write and dump callers handle negative query results distinctly from bad blocks.
+- Added sanitizer-enabled MTD regression for default/explicit ranges, bad-block skip, unaligned offset, EINTR, short read/write, hard read/write, early EOF, bad-block seek and query errors. Workflow filters and XY-C1 input detector include the new production header.
+- Exact new-SHA tests/target Build/TRX/artifact pending. Parent SHA 7a147... MTD workflow #46806940394 PASS including JFFS2 input regression. No router L4 claim.
+- Resulting commit: THIS COMMIT.
+
+---
+
 ## 2026-12-02 UTC — Repair JFFS2 input regression declaration order
 
 - Parent: 19de43398f5c837f55089adb041789ccd6cb8564.
