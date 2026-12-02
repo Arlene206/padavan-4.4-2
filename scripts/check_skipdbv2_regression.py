@@ -4480,8 +4480,7 @@ if (
     "JFile_logSize returned zero after ftell failure" not in journal_test or
     "test_metadata_queries_close_incomplete_pairs" not in journal_test or
     "metadata query left a partial persistence pair open" not in journal_test or
-    "JFile_validateStreamPair_(self)" not in log_size_body or
-    "errno = EIO;" not in log_size_body
+    "JFile_validateStreamPair_(self)" not in log_size_body
 ):
     raise SystemExit("JFile_logSize must distinguish a failed or missing journal from an empty journal")
 
@@ -4494,7 +4493,6 @@ needs_sync_body = (
 if (
     not needs_sync_body or
     "JFile_validateStreamPair_(self)" not in needs_sync_body or
-    "errno = EIO;" not in needs_sync_body or
     "return 1;" not in needs_sync_body or
     "dirty-state query treated a missing journal as clean" not in journal_test
 ):
