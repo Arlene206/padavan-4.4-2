@@ -1,35 +1,36 @@
-# Current handoff — 2026-12-03 05:48 CST (require mdev coldplug configuration)
+# Current handoff — 2026-12-03 05:52 CST (restore complete development log after validator finding)
 
 ## Current repository state
 
-- Repository `Arlene206/padavan-4.4-2`; active `main`; previous main baseline `5f3417ea7c7a0872751a796dbae6d5aec1273ce1`.
+- Repository `Arlene206/padavan-4.4-2`; active `main`; source/test/checker commit `39b443cf123531a47d7c309074cf83b57f450e08`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- WAN route checker repair is exact-head verified: WAN route run #46976415097 PASS, including step 60. AI handoff #46976415099, MiniUPnP NFQUEUE/UDP/select #46976415202/#46976415098/#46976415090, 802.1x #46976415108 and workflow-size guard #46976415062 also PASS on `cbc029dea7a255e81e41d6c0ce7403758390436e`.
-- XY-C1 #46976415321 completed its host policy/source suite, but Build XY-C1, TRX verification and artifact upload were SKIPPED because no firmware production input changed in that checker/docs-only commit. It is not an L3 firmware validation. Physical-router L4 remains NOT VERIFIED.
-- Docs checkpoint `5f3417ea7c7a0872751a796dbae6d5aec1273ce1` recorded the above validation. Its AI handoff run #46976961786 failed at the heading contract because the section was titled `## Active next task` instead of the required `## Active task`; this checkpoint restores the required heading.
+- Source slice: `dev_init.sh` now gates `mdev -s` on successful creation of the required `/etc/mdev.conf` symlink; the shell test injects an `ln` error and `check_dev_init_boot.py` enforces ordering.
+- Exact source-SHA Process lifecycle #46977366813 PASS, including the PID 1 boot prerequisite shell regression and Python source checker. Dedicated PID 1 mdev configuration security #46977366848 PASS. Process inventory #46977366841 PASS; HTTPD security #46977366744, 802.1x #46977366772, and MiniUPnP select/UDP/NFQUEUE #46977366835/#46977366923/#46977366987 PASS.
+- AI handoff #46977366939 failed only because commit `5f3417ea7c7a0872751a796dbae6d5aec1273ce1` replaced the 104,743-character, 848-line live `dev_log.md` with a one-entry file. The current two-entry file did not meet the validator's minimum of 20 complete newest entries. This docs-only correction restores the complete `cbc029d` log and appends both later valid entries.
+- XY-C1 #46977366873 remains IN_PROGRESS on the exact source SHA `39b443cf123531a47d7c309074cf83b57f450e08`; Build XY-C1 is still running and TRX/artifact steps are not yet complete.
 - No local checkout/compiler/build tree. Main-only; no force pushes or PR branches.
 
 ## Active task
 
-- `dev_init.sh` previously ignored failure from `ln -sf /etc_ro/mdev.conf /etc/mdev.conf` immediately before `mdev -s`. A failed link could therefore let the initial coldplug scan proceed without the intended mdev policy while the script still reached `exit 0`.
-- This slice introduces `required_symlink()`, makes the mdev configuration link a fatal pre-coldplug prerequisite, adds shell fault-injection coverage for the `ln` failure, and extends `check_dev_init_boot.py` to enforce the helper and link-before-scan ordering. The Process lifecycle workflow already watches all three paths.
-- Source parent: `5f3417ea7c7a0872751a796dbae6d5aec1273ce1`. No local shell/host test execution is available in this session; do not claim validation until this commit's exact-main Actions complete.
+- The mdev coldplug configuration-link defect and its shell/source regressions are implemented and host-validated on exact source SHA `39b443cf123531a47d7c309074cf83b57f450e08`.
+- The immediate remaining validation work is to rerun the AI handoff validator after the log restoration, then inspect XY-C1 Build/TRX/artifact completion for the same product source SHA. Continue independent PID 1/service lifecycle audit while those workflows are pending; do not reopen the completed mdev slice without new failing evidence.
 
 ## Verification boundary
 
-- Previous WAN route host/source contract results apply to `cbc029dea7a255e81e41d6c0ce7403758390436e`, not this source-changing commit.
-- The new source/test/checker slice is NOT YET VERIFIED until exact-main Process lifecycle and AI handoff Actions pass. XY-C1 must report Build XY-C1, TRX verification and artifact upload all SUCCESS on this same SHA before firmware L3 can be claimed.
-- No local compiler or firmware build tree is available in this session. Physical-router L4 remains NOT VERIFIED.
+- Exact source SHA `39b443cf123531a47d7c309074cf83b57f450e08`: Process lifecycle PASS; dedicated mdev config security PASS. The production script, shell fault-injection test and source contract all passed in the exact-main run.
+- AI handoff #46977366939 FAIL is a documentation-history integrity failure, not a product-source or shell-test failure. The full pre-truncation history has now been restored in this checkpoint; verify the correction's own exact-main AI handoff run before declaring docs green.
+- XY-C1 #46977366873 still IN_PROGRESS; no L3 claim unless Build XY-C1, TRX verification and artifact upload all succeed on the same production source SHA. Physical-router L4 remains NOT VERIFIED.
+- No local compiler, shell runtime or firmware build tree was available to this session; the shell test was executed in GitHub Actions only.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and exact-SHA push Actions for THIS COMMIT. Require Process lifecycle's `dev_init_boot_policy.sh` and `check_dev_init_boot.py` steps to pass; inspect failure logs rather than weakening the contract.
-2. Check AI handoff validation and XY-C1 on the same SHA. Claim firmware L3 only if Build XY-C1, TRX verification and artifact upload all complete successfully on this source SHA.
-3. Continue the PID 1 boot-prerequisite/status audit from `init_main_loop()` and `dev_init.sh`, pursuing a distinct reproducible defect rather than repeating the just-fixed link path.
+1. Fetch live main and the exact-head push Actions for THIS docs correction. The AI handoff validator must confirm at least 20 newest complete `dev_log.md` entries and pass the live handoff/roadmap/archive checks.
+2. Recheck XY-C1 run #46977366873 for Build, TRX verification and artifact upload against product source SHA `39b443cf123531a47d7c309074cf83b57f450e08`; do not treat a docs-only descendant as a different firmware input.
+3. Continue the distinct PID 1 and service-lifecycle audit from the next concrete caller-backed defect; do not repeat the completed mdev-link regression.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Before ending, verify that live refs, exact-head Actions, validation limits and this first action remain accurate. Continue independent safe work; do not ask the user to choose a task.
+The checkpoint is mandatory; a document edit is conditional. Before ending, verify the live refs, exact-head Actions, log/archive integrity, validation limits and first action remain accurate.
 
 ## Cross-session execution mandate
 
