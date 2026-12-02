@@ -7,6 +7,7 @@ source = (ROOT / "trunk/user/lldt/src/osl-linux.c").read_text(encoding="utf-8")
 policy = (ROOT / "trunk/user/lldt/src/lldt_pidfile_policy.h").read_text(encoding="utf-8")
 test = (ROOT / "trunk/user/lldt/src/tests/lldt_pidfile_policy.c").read_text(encoding="utf-8")
 init_script = (ROOT / "trunk/user/lldt/src/S75lld2").read_text(encoding="utf-8")
+main_source = (ROOT / "trunk/user/lldt/src/main.c").read_text(encoding="utf-8")
 workflow = (ROOT / ".github/workflows/lldt-pidfile-lock.yml").read_text(encoding="utf-8")
 
 signature = "osl_write_pidfile(osl_t *osl)"
@@ -106,5 +107,18 @@ assert not any(
     line.lstrip().startswith(("rm ", "/bin/rm ")) and ".pid" in line
     for line in init_script.splitlines()
 ), "LLDT startup wrapper must not remove an existing PID record"
+# The daemon must not publish its identity while its last fallible
+# capability setup is still pending. RC treats the PID identity as ready.
+main_call_order = [
+    main_source.index("osl_interface_open(g_osl, g_interface, NULL);"),
+    main_source.index("osl_get_hwaddr(g_osl, &g_hwaddr);"),
+    main_source.index("osl_drop_privs(g_osl);"),
+    main_source.index("osl_write_pidfile(g_osl);"),
+    main_source.index("event_mainloop();"),
+]
+assert main_call_order == sorted(main_call_order)
+assert main_source.index("osl_drop_privs(g_osl);") < main_source.index("osl_write_pidfile(g_osl);")
+
 assert workflow.count('      - "trunk/user/lldt/src/S75lld2"') == 2
+assert workflow.count('      - "trunk/user/lldt/src/main.c"') == 2
 print("LLDT pidfile concurrency and startup-wrapper contract: PASS")

@@ -295,9 +295,10 @@ main(int argc, char **argv)
     }
     DEBUG({printf("%s: listening on interface %s\n", g_Progname, g_interface);})
 
-    osl_write_pidfile(g_osl);
-
+    /* Publish readiness only after the final fallible privilege setup. */
     osl_drop_privs(g_osl);
+
+    osl_write_pidfile(g_osl);
 
     /* add IO handlers & run main event loop forever */
     event_mainloop();
