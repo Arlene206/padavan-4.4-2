@@ -48,10 +48,21 @@ require("mktemp" not in updater and
         'unexpected mktemp use in Entware bootstrap regression' in regression and
         "Entware private staging uses bounded BusyBox mkdir with mktemp unavailable: PASS" in regression,
         "Entware bootstrap staging must work without disabled BusyBox CONFIG_MKTEMP")
-require(updater.count("http://") == 1 and "grep -q 'http://' /opt/etc/opkg.conf" in updater,
-        "the only HTTP literal in the updater must be the residual-feed rejection guard")
-require("grep -q 'http://' /opt/etc/opkg.conf" in updater,
-        "launcher must reject residual plaintext package feeds")
+require(updater.count("optware_bootstrap_config_is_secure /opt/etc/opkg.conf") == 2 and
+        "Existing Entware opkg binary is not executable" in updater and
+        "Existing Entware feed configuration is missing, unsafe or uses an insecure source" in updater and
+        "Entware package configuration is missing, unsafe or contains an insecure source" in updater,
+        "both installed and newly bootstrapped Entware must validate all package feed transports")
+policy_branch = updater.index('. "$bootstrap_helper"')
+existing_branch = updater.index("if [ -f /opt/bin/opkg ]; then")
+existing_guard = updater.index("optware_bootstrap_config_is_secure /opt/etc/opkg.conf", existing_branch)
+existing_exit = updater.index("exit 0", existing_branch)
+require(policy_branch < existing_branch < existing_guard < existing_exit,
+        "existing opkg must load and enforce feed policy before the success short-circuit")
+require("optware_bootstrap_config_is_secure" in policy and
+        "source_count == 0" in policy and 'substr(url, 1, 8) == "https://"' in policy and
+        'substr(url, 1, 6) == "file:/"' in policy,
+        "missing fail-closed HTTPS/local-file feed validator")
 require("chmod +x $INSTALLER" not in updater and "sh $INSTALLER" not in updater,
         "do not execute the unvalidated fixed-path installer")
 

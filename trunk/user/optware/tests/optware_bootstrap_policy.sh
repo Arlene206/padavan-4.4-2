@@ -163,3 +163,60 @@ if optware_bootstrap_patch_installer "$source_installer" "$test_dir/existing.sh"
 fi
 [ "$(cat "$test_dir/existing.sh")" = 'preserve-existing' ]
 echo "installer patching rejects symlink inputs and preserves existing targets: PASS"
+
+# Existing installations must not bypass package-feed transport validation.
+cat > "$test_dir/secure-opkg.conf" <<'EOF'
+# Comments are not executable feed declarations: http://legacy.invalid
+src/gz entware https://bin.entware.net/mipselsf-k3.4
+src local file:/opt/packages
+dest root /
+EOF
+optware_bootstrap_config_is_secure "$test_dir/secure-opkg.conf" || {
+    echo "secure HTTPS/local Entware feeds were rejected" >&2
+    exit 1
+}
+
+cat > "$test_dir/http-opkg.conf" <<'EOF'
+src/gz entware http://bin.entware.net/mipselsf-k3.4
+EOF
+if optware_bootstrap_config_is_secure "$test_dir/http-opkg.conf"; then
+    echo "existing Entware HTTP feed was accepted" >&2
+    exit 1
+fi
+
+cat > "$test_dir/ftp-opkg.conf" <<'EOF'
+src/gz entware ftp://packages.example.invalid/entware
+EOF
+if optware_bootstrap_config_is_secure "$test_dir/ftp-opkg.conf"; then
+    echo "existing Entware FTP feed was accepted" >&2
+    exit 1
+fi
+
+cat > "$test_dir/malformed-opkg.conf" <<'EOF'
+src/gz entware https:///missing-host
+src/custom other https://packages.example.invalid/entware
+EOF
+if optware_bootstrap_config_is_secure "$test_dir/malformed-opkg.conf"; then
+    echo "malformed Entware source declarations were accepted" >&2
+    exit 1
+fi
+
+printf '%s\\n' 'dest root /' > "$test_dir/no-feed-opkg.conf"
+if optware_bootstrap_config_is_secure "$test_dir/no-feed-opkg.conf"; then
+    echo "Entware config without a package source was accepted" >&2
+    exit 1
+fi
+
+: > "$test_dir/empty-opkg.conf"
+if optware_bootstrap_config_is_secure "$test_dir/empty-opkg.conf"; then
+    echo "empty Entware feed configuration was accepted" >&2
+    exit 1
+fi
+
+ln -s "$test_dir/secure-opkg.conf" "$test_dir/linked-opkg.conf"
+if optware_bootstrap_config_is_secure "$test_dir/linked-opkg.conf"; then
+    echo "symlinked Entware feed configuration was accepted" >&2
+    exit 1
+fi
+
+echo "Existing Entware installations cannot bypass HTTPS feed validation: PASS"

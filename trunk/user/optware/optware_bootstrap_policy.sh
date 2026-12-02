@@ -92,3 +92,31 @@ optware_bootstrap_patch_installer()
     fi
     return 0
 }
+
+# Validate every configured Entware feed before treating an installation as
+# complete. Keep local file feeds for offline deployments; all remote feeds
+# must use HTTPS, and malformed/unknown source directives fail closed.
+optware_bootstrap_config_is_secure()
+{
+    [ "$#" -eq 1 ] || return 2
+    obc_config=$1
+    [ -f "$obc_config" ] && [ ! -L "$obc_config" ] &&
+        [ -s "$obc_config" ] && [ -r "$obc_config" ] || return 1
+
+    awk '
+        /^[[:space:]]*#/ || /^[[:space:]]*$/ { next }
+        $1 ~ /^src(\/|$)/ {
+            source_count++
+            url = $3
+            secure_url = ((substr(url, 1, 8) == "https://" &&
+                           length(url) > 8 && substr(url, 9, 1) != "/") ||
+                          (substr(url, 1, 6) == "file:/" && length(url) > 6))
+            if (($1 != "src" && $1 != "src/gz") || NF != 3 || !secure_url)
+                invalid = 1
+        }
+        END {
+            if (source_count == 0 || invalid)
+                exit 1
+        }
+    ' "$obc_config"
+}

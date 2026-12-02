@@ -29,7 +29,19 @@ for bootstrap_target in /opt/bin/opkg /opt/etc/opkg.conf; do
         optware_bootstrap_fail "Refusing unsafe Entware target: $bootstrap_target"
     fi
 done
-[ -f /opt/bin/opkg ] && exit 0
+[ -f "$bootstrap_helper" ] && [ ! -L "$bootstrap_helper" ] && [ -r "$bootstrap_helper" ] ||
+    optware_bootstrap_fail "Verified Entware bootstrap policy is unavailable"
+. "$bootstrap_helper" || optware_bootstrap_fail "Cannot load Entware bootstrap policy"
+
+# An installed opkg binary does not make an old package-feed configuration
+# trustworthy. Validate it on every bootstrap check, not only after download.
+if [ -f /opt/bin/opkg ]; then
+    [ -x /opt/bin/opkg ] ||
+        optware_bootstrap_fail "Existing Entware opkg binary is not executable"
+    optware_bootstrap_config_is_secure /opt/etc/opkg.conf ||
+        optware_bootstrap_fail "Existing Entware feed configuration is missing, unsafe or uses an insecure source"
+    exit 0
+fi
 
 [ -f "$ca_bundle" ] && [ ! -L "$ca_bundle" ] && [ -s "$ca_bundle" ] && [ -r "$ca_bundle" ] ||
     optware_bootstrap_fail "CA trust bundle is missing, empty, unreadable or unsafe: $ca_bundle"
@@ -37,9 +49,6 @@ for bootstrap_command in wget openssl awk sed grep wc mountpoint mkdir rm; do
     command -v "$bootstrap_command" >/dev/null 2>&1 ||
         optware_bootstrap_fail "Required verified-download command is unavailable: $bootstrap_command"
 done
-[ -f "$bootstrap_helper" ] && [ ! -L "$bootstrap_helper" ] && [ -r "$bootstrap_helper" ] ||
-    optware_bootstrap_fail "Verified Entware bootstrap policy is unavailable"
-. "$bootstrap_helper" || optware_bootstrap_fail "Cannot load Entware bootstrap policy"
 
 SSL_CERT_FILE=$ca_bundle
 export SSL_CERT_FILE
@@ -83,12 +92,7 @@ fi
     optware_bootstrap_fail "Entware installer did not publish an executable /opt/bin/opkg"
 [ -f /opt/etc/opkg.conf ] && [ ! -L /opt/etc/opkg.conf ] && [ -s /opt/etc/opkg.conf ] && [ -r /opt/etc/opkg.conf ] ||
     optware_bootstrap_fail "Entware installer did not publish a readable /opt/etc/opkg.conf"
-if grep -q 'http://' /opt/etc/opkg.conf; then
-    optware_bootstrap_fail "Entware package configuration still contains an insecure HTTP feed"
-else
-    bootstrap_grep_status=$?
-    [ "$bootstrap_grep_status" -eq 1 ] ||
-        optware_bootstrap_fail "Cannot verify Entware package feed URLs"
-fi
+optware_bootstrap_config_is_secure /opt/etc/opkg.conf ||
+    optware_bootstrap_fail "Entware package configuration is missing, unsafe or contains an insecure source"
 logger -t "$self_name" "Entware bootstrap completed using verified HTTPS feeds"
 exit 0
