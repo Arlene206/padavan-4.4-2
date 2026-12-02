@@ -19,6 +19,8 @@ typedef struct JFileJournalScan {
 int JFileJournal_scan_(JFile *self, JFileJournalScan *scan);
 /* Validate and close an incomplete journaled data/log stream pair. */
 int JFile_validateStreamPair_(JFile *self);
+/* Close both streams and preserve the primary persistence error. */
+void JFile_closeAfterPersistenceFailure_(JFile *self, int error_number);
 int JFile_truncateLogTo_(JFile *self, long size);
 int JFile_hardSyncFileDescriptor_(JFile *self, int fd);
 FILE *JFile_openManagedFile_(const char *path, int *created);

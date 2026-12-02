@@ -221,7 +221,7 @@ int JFile_clipLog(JFile *self)
 			return errno == ENOENT ? 0 : -1;
 	}
 	if (JFile_truncateLogTo_(self, 0) != 0) {
-		JFile_closeFailedStream_(&self->log);
+		JFile_closeAfterPersistenceFailure_(self, errno);
 		return -1;
 	}
 	return 0;
@@ -268,6 +268,6 @@ void JFile_truncate_(JFile *self, off_t size)
 	return;
 
 fail:
-	/* This API is void; close the stream so UDB's checks abort the transaction. */
-	JFile_closeFailedStream_(&self->file);
+	/* A failed truncate invalidates the whole journaled persistence pair. */
+	JFile_closeAfterPersistenceFailure_(self, errno);
 }

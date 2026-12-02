@@ -595,6 +595,72 @@ done:
 
 
 
+
+static int test_maintenance_persistence_failure_closes_pair_(int truncate_data)
+{
+	JFile *file = JFile_new();
+	const char committed[] = "durable-before-maintenance-failure";
+	char path[128];
+	int path_len, passed = 0;
+
+	if (NULL == file)
+		return 0;
+	path_len = snprintf(path, sizeof(path), "jfile_maintenance_failure_%d_%ld",
+		truncate_data, (long)getpid());
+	if (path_len < 0 || (size_t)path_len >= sizeof(path))
+		goto done;
+	JFile_setPath_(file, path);
+	JFile_remove(file);
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_fwrite(file, (void *)committed, sizeof(committed), 1) != 1)
+		goto done;
+	JFile_commitToFile(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_logSize(file) != 0 || !file_contains(file, 0, committed))
+		goto done;
+
+	/* Fail the next maintenance flush after the initial commit is durable. */
+	jfile_failure_stream = truncate_data ? file->file : file->log;
+	jfile_fail_fflush_once = 1;
+	errno = 0;
+	if (truncate_data)
+		JFile_truncate_(file, 0);
+	else if (JFile_clipLog(file) == 0)
+		goto invalid_pair;
+	jfile_failure_stream = NULL;
+	jfile_fail_fflush_once = 0;
+	if (file->file != NULL || file->log != NULL || errno != EIO)
+		goto invalid_pair;
+
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_logSize(file) != 0 ||
+		file->maxPos != (long)sizeof(committed) ||
+		!file_contains(file, 0, committed)) {
+		fprintf(stderr, "maintenance failure damaged committed data or journal state\n");
+		goto done;
+	}
+	passed = 1;
+	goto done;
+
+invalid_pair:
+	fprintf(stderr, "JFile maintenance failure left a partial stream pair open\n");
+
+done:
+	jfile_failure_stream = NULL;
+	jfile_fail_fflush_once = 0;
+	JFile_remove(file);
+	JFile_free(file);
+	return passed;
+}
+
+static int test_maintenance_persistence_failures_close_both_streams(void)
+{
+	return test_maintenance_persistence_failure_closes_pair_(0) &&
+		test_maintenance_persistence_failure_closes_pair_(1);
+}
+
 static int test_journal_metadata_api_rejects_incomplete_pair_(
 	int missing_data, int operation)
 {
@@ -1259,6 +1325,10 @@ int main(void)
 	}
 	if (!test_journal_metadata_apis_reject_incomplete_pairs()) {
 		fprintf(stderr, "JFile journal metadata APIs accepted an incomplete stream pair\n");
+		goto done;
+	}
+	if (!test_maintenance_persistence_failures_close_both_streams()) {
+		fprintf(stderr, "JFile maintenance failure left a partial stream pair open\n");
 		goto done;
 	}
 	if (!test_missing_journal_commit_methods_fail_closed()) {

@@ -8,7 +8,7 @@
 #include <unistd.h>
 
 /* Close both halves of a managed file after an ambiguous persistence failure. */
-static void JFile_closeAfterPersistenceFailure_(JFile *self, int error_number)
+void JFile_closeAfterPersistenceFailure_(JFile *self, int error_number)
 {
 	if (error_number == 0)
 		error_number = EIO;

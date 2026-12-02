@@ -4583,6 +4583,28 @@ if (
 ):
     raise SystemExit("JFile journal metadata one-sided stream regression coverage is missing")
 
+
+if (
+    "void JFile_closeAfterPersistenceFailure_(JFile *self, int error_number)" not in jfile_journal_source or
+    "void JFile_closeAfterPersistenceFailure_(JFile *self, int error_number);" not in jfile_internal_header
+):
+    raise SystemExit("JFile persistence-pair failure close helper must be shared with maintenance APIs")
+for start_marker in (
+    "int JFile_clipLog(JFile *self)",
+    "void JFile_truncate_(JFile *self, off_t size)",
+):
+    start = jfile_sync_source.find(start_marker)
+    end = jfile_sync_source.find(chr(10) + "}", start)
+    body = jfile_sync_source[start:end] if start >= 0 and end > start else ""
+    if not body or "JFile_closeAfterPersistenceFailure_(self, errno);" not in body:
+        raise SystemExit("JFile maintenance failures must close both streams, not only the failing FILE")
+if (
+    "test_maintenance_persistence_failures_close_both_streams" not in journal_test or
+    "JFile maintenance failure left a partial stream pair open" not in journal_test or
+    "maintenance failure damaged committed data or journal state" not in journal_test
+):
+    raise SystemExit("JFile maintenance failure pair-cleanup regression is missing")
+
 write_if_needed_start = jfile_journal_source.find(
     "void JFile_writeLogToFileIfNeeded(JFile *self)"
 )

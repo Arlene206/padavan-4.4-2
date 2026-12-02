@@ -1,3 +1,11 @@
+## 2026-12-02 — Close the full persistence pair on maintenance I/O failure
+
+- `JFile_clipLog()` previously closed only the log FILE when flush/truncate failed, and `JFile_truncate_()` closed only the data FILE after a failed flush/truncate/hard-sync. Both could return with one half of a journaled persistence unit still open.
+- Exported the common `JFile_closeAfterPersistenceFailure_()` from the internal header and use it in both error paths to close the pair and preserve the error. Added wrapped flush-failure regressions for both APIs; they require EIO, both FILE pointers NULL, and the previously committed payload/journal state intact after reopen.
+- Parent `acb9185d6081bc347960eb914bfa2c1bf6c785c2`. No local compiler/test available; exact-head Actions remain unavailable for recent commits. Do not infer L3 from the older `840c1ca...` XY-C1 pass.
+
+---
+
 ## 2026-12-02 — Fail closed in remaining journal inspection and maintenance APIs
 
 - Extended the shared stream-pair validation to `JFile_lastCommitPosition()`, `JFile_verifyLog()`, `JFile_clipLogToLastCompletedTransaction()`, `JFile_clipLog()` and `JFile_truncate_()`. Before this, these helpers could inspect or mutate a surviving journal while its data FILE was absent, or silently return while a live FILE remained orphaned.
