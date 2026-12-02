@@ -809,6 +809,7 @@ checks = {
         "UDBRecord *UDB_recordAtPid_(UDB *self, PID_TYPE pid);",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRead.c": [
+        "!UDB_isOpen(self)",
         "feof(self->index->file->file) &&",
         "!self->withinTransaction",
         "clearerr(self->index->file->file)",
@@ -8284,6 +8285,7 @@ udb_read_source = Path(
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRead.c"
 ).read_text()
 if (
+    "NULL == self || !UDB_isOpen(self)" not in udb_read_source or
     "if (NULL == self->index->file || NULL == self->index->file->file)" not in
     udb_read_source or
     "PID index stream unavailable; closing database" not in udb_read_source or
@@ -8428,6 +8430,8 @@ for needle in (
     "UDB_nextPid left the parent open after a sub-object I/O failure",
     "JFile_fread(db->index->file, &probe, sizeof(probe), 1)",
     "UDB_compactStep left a stale parent after PID-index I/O failure",
+    "UDB_removeAt_(db, empty_pid)",
+    "missing PID lookup left a stale parent after records I/O failure",
     "UDB parent status reconciles failed sub-object streams and recovers: PASS",
 ):
     if needle not in udb_index_failure_test:

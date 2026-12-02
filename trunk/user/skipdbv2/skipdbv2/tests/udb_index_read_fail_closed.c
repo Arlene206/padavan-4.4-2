@@ -329,6 +329,69 @@ int main(void)
         goto done;
     }
 
+    /*
+     * A tombstoned PID has a valid zero index mapping, so its lookup normally
+     * returns "missing" without reading the records file. If that sibling
+     * JFile has already failed closed, the parent still must be reconciled.
+     */
+    UDB_beginTransaction(db);
+    UDB_removeAt_(db, empty_pid);
+    if (!db->withinTransaction || !UDB_isOpen(db)) {
+        fprintf(stderr, "zero-length PID removal failed before stale-parent test\n");
+        goto done;
+    }
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db)) {
+        fprintf(stderr, "zero-length PID removal did not commit\n");
+        goto done;
+    }
+    {
+        Datum removed = UDB_at_(db, empty_pid);
+        if (!UDB_isOpen(db) || removed.data != NULL || removed.size != 0) {
+            fprintf(stderr, "removed PID did not become a normal missing lookup\n");
+            goto done;
+        }
+    }
+
+    JFile_setPosition_(db->records->file, 0);
+    target_ftell_stream = db->records->file->file;
+    fail_target_ftell_once = 1;
+    errno = 0;
+    {
+        PID_TYPE record_probe = 0;
+        if (JFile_fread(db->records->file, &record_probe,
+                sizeof(record_probe), 1) != 0 ||
+            fail_target_ftell_once || db->records->file->file != NULL ||
+            db->records->file->log != NULL || !db->isOpen ||
+            db->index->file->file == NULL || db->index->file->log == NULL) {
+            fprintf(stderr, "direct records stream fault did not isolate the child JFile\n");
+            goto done;
+        }
+    }
+    target_ftell_stream = NULL;
+    {
+        Datum missing = UDB_at_(db, empty_pid);
+        if (missing.data != NULL || missing.size != 0 || db->isOpen ||
+            db->withinTransaction || db->index->file->file != NULL ||
+            db->index->file->log != NULL || db->records->file->log != NULL ||
+            db->commitMarker.file != NULL) {
+            fprintf(stderr, "missing PID lookup left a stale parent after records I/O failure\n");
+            goto done;
+        }
+    }
+    UDB_open(db);
+    if (!UDB_isOpen(db) || !value_is(db, pid, payload)) {
+        fprintf(stderr, "database did not recover after missing PID stream reconciliation\n");
+        goto done;
+    }
+    {
+        Datum missing = UDB_at_(db, empty_pid);
+        if (!UDB_isOpen(db) || missing.data != NULL || missing.size != 0) {
+            fprintf(stderr, "removed PID was resurrected after records stream recovery\n");
+            goto done;
+        }
+    }
+
     result = EXIT_SUCCESS;
     puts("UDB parent status reconciles failed sub-object streams and recovers: PASS");
 

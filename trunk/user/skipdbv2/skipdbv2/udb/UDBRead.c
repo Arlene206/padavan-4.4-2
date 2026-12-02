@@ -7,7 +7,7 @@
 UDBRecord *UDB_recordAtPid_(UDB *self, PID_TYPE pid)
 {
 	PID_TYPE pos;
-	if (NULL == self || !self->isOpen || NULL == self->index ||
+	if (NULL == self || !UDB_isOpen(self) || NULL == self->index ||
 		NULL == self->records)
 		return NULL;
 	pos = UDBIndex_posForPid_(self->index, pid);
