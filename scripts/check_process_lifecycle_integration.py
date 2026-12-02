@@ -2244,7 +2244,7 @@ assert "if (config_status != 0)" in lltd_start
 assert "if (!enabled)" in lltd_start
 assert 'nvram_invmatch("lltd_enable", "1")' not in lltd_start
 assert lltd_launcher in lltd_start
-assert 'snprintf(pidfile_path, sizeof(pidfile_path), "/var/run/lld2d-%s.pid", IFNAME_BR)' in compact_lltd_start
+assert 'snprintf(pidfile_path,sizeof(pidfile_path),"/var/run/lld2d-%s.pid",IFNAME_BR)' in compact_lltd_start
 assert 'process_pidfile_read_identity(pidfile_path, "lld2d", &identity)' in compact_lltd_start
 assert 'optional_daemon_presence("lld2d", &scan_error)' not in compact_lltd_start
 assert "already_running = (start_status > 0);" in lltd_start
