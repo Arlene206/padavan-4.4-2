@@ -316,11 +316,12 @@ bridge_wireless_nvram_read_int(void *context, const char *name, int *value)
 }
 
 int
-init_bridge(int is_ap_mode, int *switch_vlan_status)
+init_bridge(int is_ap_mode, int *switch_wan_status)
 {
 	rc_bridge_init_status_t bridge_status;
 	int operation_status;
 	int switch_config_status = 0;
+	int switch_vlan_setup_status = is_ap_mode ? 0 : EIO;
 	int switch_power_status;
 	int rt_ap_start_status = 0;
 	int wl_ap_start_status = 0;
@@ -347,8 +348,8 @@ init_bridge(int is_ap_mode, int *switch_vlan_status)
 	char lan_hwaddr[24];
 
 	rc_bridge_init_status_reset(&bridge_status);
-	if (switch_vlan_status)
-		*switch_vlan_status = 0;
+	if (switch_wan_status)
+		*switch_wan_status = EIO;
 
 #if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
 	/*
@@ -420,8 +421,7 @@ init_bridge(int is_ap_mode, int *switch_vlan_status)
 	{
 		/* set switch bridge mode and vlan isolation */
 		operation_status = switch_config_vlan(1);
-		if (switch_vlan_status)
-			*switch_vlan_status = operation_status;
+		switch_vlan_setup_status = operation_status;
 		switch_config_status = rc_first_service_start_status(
 			switch_config_status, operation_status);
 		rc_bridge_init_record(&bridge_status, "switch VLAN setup", operation_status);
@@ -467,6 +467,9 @@ init_bridge(int is_ap_mode, int *switch_vlan_status)
 		rc_bridge_init_record(&bridge_status, "power up switch PHYs",
 				      switch_power_status);
 	} else if (switch_power_status != 0) {
+		rc_bridge_init_record(&bridge_status,
+			"quiesce WAN PHY after switch topology failure",
+			switch_power_status);
 		logmessage(LOGNAME,
 			   "switch topology setup failed (status=%d) and WAN PHY quiesce failed (status=%d)",
 			   switch_config_status, switch_power_status);
@@ -475,6 +478,10 @@ init_bridge(int is_ap_mode, int *switch_vlan_status)
 			   "switch topology setup incomplete (status=%d); WAN PHY left powered down",
 			   switch_config_status);
 	}
+	/* Publish WAN readiness only after VLAN and PHY state are both known. */
+	if (switch_wan_status)
+		*switch_wan_status = rc_bridge_init_wan_readiness_status(
+			switch_vlan_setup_status, switch_power_status);
 
 #if defined (USE_SINGLE_MAC)
 	if (!is_ap_mode)

@@ -17,7 +17,7 @@ firewall_startup_policy_wan_failure_status(int firewall_enable_read_status,
                                            int ipv6_filter_status,
                                            int nat_required,
                                            int nat_restore_status,
-                                           int switch_vlan_status,
+                                           int switch_wan_status,
                                            int ipv6_disable_required,
                                            int ipv6_disable_status)
 {
@@ -25,8 +25,8 @@ firewall_startup_policy_wan_failure_status(int firewall_enable_read_status,
 		return firewall_enable_read_status;
 	if (nat_enable_read_status != 0)
 		return nat_enable_read_status;
-	if (switch_vlan_status != 0)
-		return switch_vlan_status;
+	if (switch_wan_status != 0)
+		return switch_wan_status;
 	if (nat_required && nat_restore_status != 0)
 		return nat_restore_status;
 	if (ipv6_disable_required && ipv6_disable_status != 0)
@@ -48,14 +48,14 @@ firewall_startup_policy_allows_wan(int firewall_enabled,
                                    int ipv6_filter_status,
                                    int nat_required,
                                    int nat_restore_status,
-                                   int switch_vlan_status,
+                                   int switch_wan_status,
                                    int ipv6_disable_required,
                                    int ipv6_disable_status)
 {
 	return firewall_startup_policy_wan_failure_status(
 		0, 0, firewall_enabled, ipv4_filter_status,
 		ipv6_filter_required, ipv6_filter_status, nat_required,
-		nat_restore_status, switch_vlan_status,
+		nat_restore_status, switch_wan_status,
 		ipv6_disable_required, ipv6_disable_status) == 0;
 }
 
@@ -70,7 +70,7 @@ firewall_startup_policy_allows_wan_checked(int firewall_enable_read_status,
                                            int ipv6_filter_status,
                                            int nat_required,
                                            int nat_restore_status,
-                                           int switch_vlan_status,
+                                           int switch_wan_status,
                                            int ipv6_disable_required,
                                            int ipv6_disable_status)
 {
@@ -78,7 +78,7 @@ firewall_startup_policy_allows_wan_checked(int firewall_enable_read_status,
 		firewall_enable_read_status, nat_enable_read_status,
 		firewall_enabled, ipv4_filter_status, ipv6_filter_required,
 		ipv6_filter_status, nat_required, nat_restore_status,
-		switch_vlan_status, ipv6_disable_required,
+		switch_wan_status, ipv6_disable_required,
 		ipv6_disable_status) == 0;
 }
 

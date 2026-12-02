@@ -1852,7 +1852,7 @@ init_router(void)
 	int storage_save_status, dnsmasq_start_status;
 	int boot_modules_status, boot_services_status;
 	int rwfs_mount_status;
-	int switch_vlan_status = 0;
+	int switch_wan_status = EIO;
 	int nvram_setup_status, legacy_migration_status;
 	int eeprom_params_status;
 	int legacy_migration_changed = 0;
@@ -2043,7 +2043,7 @@ init_router(void)
 			boot_services_status, loopback_start_status);
 	}
 	{
-		int bridge_start_status = init_bridge(is_ap_mode, &switch_vlan_status);
+		int bridge_start_status = init_bridge(is_ap_mode, &switch_wan_status);
 		if (bridge_start_status != 0)
 			logmessage(LOGNAME, "LAN bridge boot initialization incomplete (status=%d)", bridge_start_status);
 		boot_services_status = rc_first_service_start_status(
@@ -2165,7 +2165,7 @@ init_router(void)
 				ipv6_filter_status,
 				nat_required,
 				nat_restore_status,
-				switch_vlan_status,
+				switch_wan_status,
 				ipv6_disable_required,
 				ipv6_init_status);
 		if (firewall_startup_status != 0) {
@@ -2175,9 +2175,9 @@ init_router(void)
 				logmessage(LOGNAME,
 					   "Blocking WAN startup: firewall/NAT enable state could not be read (firewall=%d NAT=%d)",
 					   firewall_enable_status, nat_enable_status);
-			else if (switch_vlan_status != 0)
-				logmessage(LOGNAME, "Blocking WAN startup: required switch VLAN isolation could not be verified (status=%d)",
-					   switch_vlan_status);
+			else if (switch_wan_status != 0)
+				logmessage(LOGNAME, "Blocking WAN startup: switch VLAN isolation or WAN PHY readiness could not be verified (status=%d)",
+					   switch_wan_status);
 			else if (ipv6_disable_required && ipv6_init_status != 0)
 				logmessage(LOGNAME, "Blocking WAN startup: IPv6 is configured disabled but global disable sysctls could not be verified (status=%d)",
 					   ipv6_init_status);

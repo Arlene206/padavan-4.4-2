@@ -199,6 +199,16 @@ rc_bridge_init_switch_phy_reconcile(int switch_setup_status,
 
 
 /*
+ * WAN is ready only after switch VLAN isolation and PHY reconciliation have
+ * both completed successfully. A preflight failure remains fail-closed.
+ */
+static inline int
+rc_bridge_init_wan_readiness_status(int vlan_status, int phy_status)
+{
+	return vlan_status != 0 ? vlan_status : phy_status;
+}
+
+/*
  * Runtime VLAN reconfiguration deliberately leaves WAN quiesced while the
  * table and bridge mode change. Restore WAN only after the complete topology
  * update has succeeded; a failed update stays fail-closed.

@@ -45,14 +45,15 @@ test_firewall_failure_degrades_router_readiness(void)
 }
 
 static void
-test_switch_vlan_isolation_is_always_required(void)
+test_switch_wan_readiness_is_always_required(void)
 {
-	/* Disabled firewall/NAT settings cannot bypass switch isolation. */
+	/* Disabled firewall/NAT settings cannot bypass switch WAN readiness. */
 	assert(firewall_startup_policy_allows_wan(0, -1, 0, -1, 0, -1, 0, 0, 0));
 	assert(!firewall_startup_policy_allows_wan(0, -1, 0, -1, 0, -1, EIO, 0, 0));
+	assert(!firewall_startup_policy_allows_wan(0, -1, 0, -1, 0, -1, ETIMEDOUT, 0, 0));
 	assert(!firewall_startup_policy_allows_wan(0, -1, 0, -1, 0, -1, -1, 0, 0));
 
-	/* A VLAN failure also blocks WAN when NAT and firewall rules succeeded. */
+	/* VLAN isolation and failed WAN PHY reconciliation both block WAN. */
 	assert(!firewall_startup_policy_allows_wan(1, 0, 0, 0, 1, 0, EIO, 0, 0));
 }
 
@@ -109,7 +110,7 @@ main(void)
 
 	test_unreadable_firewall_enable_state_blocks_wan();
 	test_firewall_failure_degrades_router_readiness();
-	test_switch_vlan_isolation_is_always_required();
+	test_switch_wan_readiness_is_always_required();
 	test_disabled_ipv6_requires_verified_global_disable();
 	return 0;
 }

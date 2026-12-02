@@ -735,6 +735,23 @@ test_switch_phy_power_stays_quiesced_after_incomplete_setup(void)
 
 
 static void
+test_wan_readiness_requires_confirmed_switch_isolation_and_phy(void)
+{
+	/* A failed or unverified VLAN configuration blocks WAN. */
+	assert(rc_bridge_init_wan_readiness_status(EIO, 0) == EIO);
+	assert(rc_bridge_init_wan_readiness_status(-1, 0) == -1);
+
+	/* PHY enable/quiesce failures independently block WAN. */
+	assert(rc_bridge_init_wan_readiness_status(0, EIO) == EIO);
+	assert(rc_bridge_init_wan_readiness_status(0, ETIMEDOUT) == ETIMEDOUT);
+
+	/* The earliest switch-readiness error wins. */
+	assert(rc_bridge_init_wan_readiness_status(EACCES, EIO) == EACCES);
+	assert(rc_bridge_init_wan_readiness_status(-1, EIO) == -1);
+	assert(rc_bridge_init_wan_readiness_status(0, 0) == 0);
+}
+
+static void
 test_runtime_vlan_restore_reenables_wan_only_after_success(void)
 {
 	reset_switch_actions();
@@ -788,6 +805,7 @@ main(void)
 	test_vlan_topology_propagates_bridge_mode_failure();
 	test_vlan_topology_rejects_incomplete_operations_before_side_effects();
 	test_switch_phy_power_stays_quiesced_after_incomplete_setup();
+	test_wan_readiness_requires_confirmed_switch_isolation_and_phy();
 	test_runtime_vlan_restore_reenables_wan_only_after_success();
 	puts("RC bridge/VLAN fail-closed topology policy: PASS");
 	return 0;

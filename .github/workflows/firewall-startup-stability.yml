@@ -76,6 +76,8 @@ on:
       - "trunk/user/rc/src/tests/firewall_startup_policy.c"
       - ".github/workflows/firewall-startup-stability.yml"
       - "trunk/user/rc/src/net_lan.c"
+      - "trunk/user/rc/src/bridge_init_policy.h"
+      - "trunk/user/rc/src/tests/bridge_init_policy.c"
   pull_request:
     paths:
       - "trunk/user/rc/src/rc.c"
@@ -151,6 +153,8 @@ on:
       - "trunk/user/rc/src/tests/firewall_startup_policy.c"
       - ".github/workflows/firewall-startup-stability.yml"
       - "trunk/user/rc/src/net_lan.c"
+      - "trunk/user/rc/src/bridge_init_policy.h"
+      - "trunk/user/rc/src/tests/bridge_init_policy.c"
   workflow_dispatch:
 
 jobs:
@@ -187,6 +191,12 @@ jobs:
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/rc/src trunk/user/rc/src/tests/firewall_startup_policy.c -o "$RUNNER_TEMP/firewall_startup_policy"
           ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/firewall_startup_policy"
 
+      - name: Compile and run switch bridge WAN-readiness regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/rc/src trunk/user/rc/src/tests/bridge_init_policy.c -o "$RUNNER_TEMP/bridge_init_policy"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/bridge_init_policy"
+
       - name: Compile and run optional VTS translation-port read regression
         run: |
           set -eu
@@ -216,6 +226,8 @@ jobs:
           policy = Path("trunk/user/rc/src/firewall_startup_policy.h").read_text()
           workflow = Path(".github/workflows/firewall-startup-stability.yml").read_text()
           startup_test = Path("trunk/user/rc/src/tests/firewall_startup_policy.c").read_text()
+          bridge_policy = Path("trunk/user/rc/src/bridge_init_policy.h").read_text()
+          bridge_test = Path("trunk/user/rc/src/tests/bridge_init_policy.c").read_text()
 
           def body(source, signature):
               start = source.index(signature)
@@ -291,30 +303,36 @@ jobs:
           assert startup.index("if (firewall_startup_status != 0)") < startup.index("start_wan();")
           assert "set_ipv4_forward(0);" in startup
           assert "required NAT table or restrictive IPv4/IPv6 firewall filters" in startup
-          assert "required switch VLAN isolation could not be verified" in startup
+          assert "switch VLAN isolation or WAN PHY readiness could not be verified" in startup
 
-          bridge = body(net_lan, "init_bridge(int is_ap_mode, int *switch_vlan_status)")
+          bridge = body(net_lan, "init_bridge(int is_ap_mode, int *switch_wan_status)")
           bridge_compact = " ".join(bridge.split())
-          assert "if (switch_vlan_status) *switch_vlan_status = 0;" in bridge_compact
-          assert "int init_bridge(int is_ap_mode, int *switch_vlan_status);" in rc_header
+          assert "if (switch_wan_status) *switch_wan_status = EIO;" in bridge_compact
+          assert "int switch_vlan_setup_status = is_ap_mode ? 0 : EIO;" in bridge_compact
+          assert "int init_bridge(int is_ap_mode, int *switch_wan_status);" in rc_header
           vlan_config = bridge_compact.index("operation_status = switch_config_vlan(1);")
-          vlan_capture = bridge_compact.index("*switch_vlan_status = operation_status;", vlan_config)
+          vlan_capture = bridge_compact.index("switch_vlan_setup_status = operation_status;", vlan_config)
           vlan_record = bridge_compact.index('rc_bridge_init_record(&bridge_status, "switch VLAN setup", operation_status);', vlan_capture)
-          assert vlan_config < vlan_capture < vlan_record
+          phy_reconcile = bridge_compact.index("switch_power_status = rc_bridge_init_switch_phy_reconcile(")
+          wan_ready_publish = bridge_compact.index("*switch_wan_status = rc_bridge_init_wan_readiness_status(", phy_reconcile)
+          assert vlan_config < vlan_capture < vlan_record < phy_reconcile < wan_ready_publish
+          assert 'rc_bridge_init_record(&bridge_status, "quiesce WAN PHY after switch topology failure", switch_power_status);' in bridge_compact
+          assert "rc_bridge_init_wan_readiness_status" in bridge_policy
+          assert "test_wan_readiness_requires_confirmed_switch_isolation_and_phy" in bridge_test
 
           router_init = body(rc, "init_router(void)")
           router_compact = " ".join(router_init.split())
-          assert "int switch_vlan_status = 0;" in router_compact
-          assert "init_bridge(is_ap_mode, &switch_vlan_status)" in router_compact
+          assert "int switch_wan_status = EIO;" in router_compact
+          assert "init_bridge(is_ap_mode, &switch_wan_status)" in router_compact
           policy_call = router_compact.index("firewall_startup_status = firewall_startup_policy_wan_failure_status(")
-          policy_vlan_arg = router_compact.index("switch_vlan_status", policy_call)
+          policy_wan_arg = router_compact.index("switch_wan_status", policy_call)
           wan_start = router_compact.index("start_wan();")
           status_merge = router_compact.index("boot_services_status = rc_first_service_start_status(", policy_call)
           status_merge_end = router_compact.index(";", status_merge)
           assert "boot_services_status, firewall_startup_status" in router_compact[status_merge:status_merge_end]
-          assert policy_call < policy_vlan_arg < status_merge < wan_start
-          assert "Blocking WAN startup: required switch VLAN isolation could not be verified" in router_init
-          switch_vlan_gate = policy.index("if (switch_vlan_status != 0)")
+          assert policy_call < policy_wan_arg < status_merge < wan_start
+          assert "Blocking WAN startup: switch VLAN isolation or WAN PHY readiness could not be verified" in router_init
+          switch_vlan_gate = policy.index("if (switch_wan_status != 0)")
           nat_gate = policy.index("if (nat_required && nat_restore_status != 0)")
           ipv6_disable_gate = policy.index("if (ipv6_disable_required && ipv6_disable_status != 0)")
           firewall_bypass = policy.index("if (!firewall_enabled)")
@@ -1178,6 +1196,8 @@ jobs:
               "trunk/user/rc/src/rc.c",
               "trunk/user/rc/src/rc.h",
               "trunk/user/rc/src/net_lan.c",
+              "trunk/user/rc/src/bridge_init_policy.h",
+              "trunk/user/rc/src/tests/bridge_init_policy.c",
               "trunk/user/rc/src/wireless_module_load_policy.h",
               "trunk/user/rc/src/tests/wireless_module_load_policy.c",
               "trunk/user/rc/src/firewall_startup_policy.h",
