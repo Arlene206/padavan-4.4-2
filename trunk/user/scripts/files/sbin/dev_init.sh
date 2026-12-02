@@ -83,12 +83,13 @@ required_dir 755 /media || exit 1
 mount -t tmpfs tmpfs /mnt   -o size=8K
 required_mount -t tmpfs tmpfs /tmp   -o size=$size_tmp || exit 1
 required_dir 1777 /tmp || exit 1
-# mdev may start disk hotplug workers. Pre-create a root-owned lock in
-# sticky /tmp before scanning devices; callers must never create lock paths.
+# mdev may start hotplug workers. Reserve root-owned lock paths in sticky /tmp
+# before coldplug so unprivileged users cannot unlink or replace them.
 required_lock_file /tmp/automount_mountpoint.lock || exit 1
 required_lock_file /tmp/automount_fs_module.lock || exit 1
 required_lock_file /tmp/aliyundrive-webdav.lock || exit 1
 required_lock_file /tmp/optware-lifecycle.lock || exit 1
+required_lock_file /tmp/watchdog.lock || exit 1
 
 # PID 1 notification queues carry privileged service actions.
 required_dir 700 /tmp/rc_notification || exit 1
@@ -96,10 +97,6 @@ required_dir 700 /tmp/rc_action_incomplete || exit 1
 
 required_mount -t tmpfs tmpfs /var   -o size=$size_var || exit 1
 required_dir 777 /var/run || exit 1
-# /var/run remains world-writable for legacy PID/lock users. Keep the watchdog
-# lock in a root-only child so unprivileged users cannot unlink or replace it.
-required_dir 700 /var/run/.watchdog || exit 1
-required_lock_file /var/run/.watchdog/watchdog.lock || exit 1
 
 required_dir 755 /dev/pts || exit 1
 required_mount -t devpts devpts /dev/pts || exit 1

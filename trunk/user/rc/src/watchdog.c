@@ -57,7 +57,7 @@
 #define WD_NOTIFY_ID_WIFI5	2
 
 #define WD_PID_FILE		"/var/run/watchdog.pid"
-#define WD_LOCK_FILE		"/var/run/.watchdog/watchdog.lock"
+#define WD_LOCK_FILE		"/tmp/watchdog.lock"
 
 enum
 {

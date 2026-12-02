@@ -27,11 +27,7 @@ mkdir()
 {
 	mkdir_calls=$((mkdir_calls + 1))
 	[ "$1" = "-p" ] || return 90
-	if [ "$2" = "$tmpdir/watchdog-private" ] && [ "$mkdir_status" -eq 0 ]; then
-		command mkdir -p "$2"
-		return $?
-	fi
-	return "$mkdir_status"
+		return "$mkdir_status"
 }
 
 chmod_calls=0
@@ -39,11 +35,7 @@ chmod_status=0
 chmod()
 {
 	chmod_calls=$((chmod_calls + 1))
-	if [ "$2" = "$tmpdir/watchdog-private" ] && [ "$chmod_status" -eq 0 ]; then
-		command chmod "$1" "$2"
-		return $?
-	fi
-	return "$chmod_status"
+		return "$chmod_status"
 }
 
 required_mount -t proc proc /proc
@@ -82,13 +74,6 @@ fi
 [ "$mkdir_calls" -eq 4 ] && [ "$chmod_calls" -eq 2 ] || exit 11
 mkdir_status=0
 chmod_status=0
-
-# The watchdog lock requires a private directory because /var/run itself is
-# intentionally writable by legacy non-root users.
-required_dir 700 "$tmpdir/watchdog-private"
-[ "$(stat -c %a "$tmpdir/watchdog-private")" = 700 ]
-required_lock_file "$tmpdir/watchdog-private/watchdog.lock"
-[ "$(stat -c %a "$tmpdir/watchdog-private/watchdog.lock")" = 600 ]
 
 # Lock creation is exclusive, private and umask-preserving. Existing files
 # and symlinks are rejected rather than truncated or followed.

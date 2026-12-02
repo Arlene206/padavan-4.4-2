@@ -303,8 +303,8 @@ jobs:
           pidfile_at = main.index("process_pidfile_write(WD_PID_FILE")
           assert daemon_at < lock_at < selector_at < pidfile_at
           assert '#define WD_LOCK_FILE' in source
-          assert '/var/run/.watchdog/watchdog.lock' in source
-          assert '/var/run/watchdog.lock' not in source
+          assert '"/tmp/watchdog.lock"' in source
+          assert '"/var/run/watchdog.lock"' not in source
           assert "watchdog_instance_lock_fd = -1" in source
           assert "flock_file(fd, LOCK_EX | LOCK_NB)" in policy
           assert "O_CLOEXEC | O_NOFOLLOW" in policy
