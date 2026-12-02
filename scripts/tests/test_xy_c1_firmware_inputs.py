@@ -280,6 +280,21 @@ class FirmwareInputPathTests(unittest.TestCase):
                 self.assertIn('      - "' + path + '"', workflow)
                 self.assertFalse(is_non_firmware_input(path))
 
+    def test_skipdbv2_production_sources_trigger_xy_c1_firmware_build(self):
+        workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        self.assertEqual(workflow.count('      - "trunk/user/skipdbv2/**"'), 1)
+        for path in (
+            "trunk/user/skipdbv2/Makefile",
+            "trunk/user/skipdbv2/skipdbv2/mgr/skipd.c",
+            "trunk/user/skipdbv2/skipdbv2/mgr/skipd_scheduler.c",
+            "trunk/user/skipdbv2/skipdbv2/skipdb/SkipDBSearch.c",
+        ):
+            with self.subTest(path=path):
+                self.assertFalse(is_non_firmware_input(path))
+        self.assertTrue(is_non_firmware_input(
+            "trunk/user/skipdbv2/skipdbv2/tests/skipdb_lazy_record_oom.c"
+        ))
+
     def test_lldt_startup_wrapper_triggers_xy_c1_firmware_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
         path = "trunk/user/lldt/src/S75lld2"

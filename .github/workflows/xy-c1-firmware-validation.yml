@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "Makefile"
+      - "trunk/user/skipdbv2/**"
       - "trunk/user/nvram/**"
       - "trunk/user/miniupnpd/**"
       - "trunk/user/vsftpd/src/**"
