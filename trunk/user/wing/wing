@@ -235,6 +235,60 @@ wing_remove_nat_redirects()
 	return "$first_status"
 }
 
+wing_add_nat_redirects()
+{
+	local output_missing=0 status cleanup_status
+	if iptables -t nat -C OUTPUT -p tcp -m set --match-set gfwlist dst -j REDIRECT --to-port 1088 >/dev/null 2>&1; then
+		:
+	else
+		status=$?
+		if [ "$status" -ne 1 ]; then
+			return "$status"
+		fi
+		output_missing=1
+		if ! iptables -t nat -A OUTPUT -p tcp -m set --match-set gfwlist dst -j REDIRECT --to-port 1088; then
+			status=$?
+			if ! wing_iptables_delete_all nat OUTPUT -p tcp -m set --match-set gfwlist dst -j REDIRECT --to-port 1088; then
+				cleanup_status=$?
+				echo "Wing could not roll back OUTPUT redirect after add failure (status=$cleanup_status)." >&2
+			fi
+			return "$status"
+		fi
+	fi
+
+	if iptables -t nat -C PREROUTING -p tcp -m set --match-set gfwlist dst -j REDIRECT --to-port 1088 >/dev/null 2>&1; then
+		return 0
+	else
+		status=$?
+	fi
+	if [ "$status" -ne 1 ]; then
+		if [ "$output_missing" -eq 1 ]; then
+			if ! wing_iptables_delete_all nat OUTPUT -p tcp -m set --match-set gfwlist dst -j REDIRECT --to-port 1088; then
+				cleanup_status=$?
+				echo "Wing could not roll back newly-added OUTPUT redirect after PREROUTING query failure (status=$cleanup_status)." >&2
+			fi
+		fi
+		return "$status"
+	fi
+
+	if iptables -t nat -A PREROUTING -p tcp -m set --match-set gfwlist dst -j REDIRECT --to-port 1088; then
+		return 0
+	else
+		status=$?
+	fi
+	if ! wing_iptables_delete_all nat PREROUTING -p tcp -m set --match-set gfwlist dst -j REDIRECT --to-port 1088; then
+		cleanup_status=$?
+		echo "Wing could not roll back PREROUTING redirect after add failure (status=$cleanup_status)." >&2
+	fi
+	if [ "$output_missing" -eq 1 ]; then
+		if ! wing_iptables_delete_all nat OUTPUT -p tcp -m set --match-set gfwlist dst -j REDIRECT --to-port 1088; then
+			cleanup_status=$?
+			echo "Wing could not roll back newly-added OUTPUT redirect after PREROUTING add failure (status=$cleanup_status)." >&2
+		fi
+	fi
+	return "$status"
+}
+
 inject()
 {
 if [ $_OS = PADAVAN ]; then
@@ -242,9 +296,15 @@ if [ $_OS = PADAVAN ]; then
 	-D)
 		wing_remove_nat_redirects
 		;;
+	-A)
+		wing_add_nat_redirects
+		;;
+	-C)
+		iptables -t nat -C OUTPUT -p tcp -m set --match-set gfwlist dst -j REDIRECT --to-port 1088 >/dev/null 2>&1 || return $?
+		iptables -t nat -C PREROUTING -p tcp -m set --match-set gfwlist dst -j REDIRECT --to-port 1088 >/dev/null 2>&1
+		;;
 	*)
-		iptables -t nat "$1" OUTPUT -p tcp -m set --match-set gfwlist dst -j REDIRECT --to-port 1088 || return $?
-		iptables -t nat "$1" PREROUTING -p tcp -m set --match-set gfwlist dst -j REDIRECT --to-port 1088
+		return 2
 		;;
 	esac
 elif [ $_OS = MACOS ]; then

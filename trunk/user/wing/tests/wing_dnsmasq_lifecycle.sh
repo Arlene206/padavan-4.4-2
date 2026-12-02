@@ -15,6 +15,7 @@ sed -n -e '/^wing_restart_dnsmasq_config()$/,/^}/p' \
 	-e '/^wing_remove_dnsmasq_gfwlist_line()$/,/^}/p' \
 	-e '/^wing_iptables_delete_all()$/,/^}/p' \
 	-e '/^wing_remove_nat_redirects()$/,/^}/p' \
+	-e '/^wing_add_nat_redirects()$/,/^}/p' \
 	-e '/^stop()$/,/^}/p' "$SOURCE" > "$TEST_DIR/restart-function.sh"
 [ -s "$TEST_DIR/restart-function.sh" ] || {
 	echo "could not extract Wing DNSMasq restart wrapper" >&2
@@ -92,6 +93,13 @@ iptables()
 		done
 		return 1
 		;;
+	-A)
+		if [ "${WING_FAIL_ADD_RULE:-}" = "$rule" ]; then
+			return "${WING_FAIL_ADD_STATUS:-31}"
+		fi
+		WING_TEST_RULES+=("$rule")
+		return 0
+		;;
 	-D)
 		if [ "${WING_FAIL_DELETE_RULE:-}" = "$rule" ]; then
 			return "${WING_FAIL_DELETE_STATUS:-23}"
@@ -148,7 +156,7 @@ echo "Wing NAT redirect cleanup preserves iptables backend failures: PASS"
 # The bounded duplicate drain must not spin forever if the kernel keeps
 # reporting a matching rule after every successful deletion.
 for ((index=0; index<65; index++)); do WING_TEST_RULES+=("$WING_OUTPUT_RULE"); done
-if wing_iptables_delete_all nat OUTPUT -p tcp -m set --match-set gfwlist dst -j REDIRECT --to-ports 1088; then
+if wing_iptables_delete_all nat OUTPUT -p tcp -m set --match-set gfwlist dst -j REDIRECT --to-port 1088; then
 	fail "Wing NAT cleanup accepted more than its bounded duplicate budget"
 else
 	status=$?
@@ -185,3 +193,47 @@ if grep -Fqx 'killall' "$WING_STOP_LOG"; then fail "Wing stop killed proxy proce
 if grep -Fqx 'rm' "$WING_STOP_LOG"; then fail "Wing stop removed runtime state after redirect cleanup failed"; fi
 unset -f rm
 echo "Wing stop leaves proxy daemons alive when NAT redirect cleanup fails: PASS"
+
+# Installing the two NAT hooks is an idempotent transaction. If the second
+# hook cannot be added, roll back only rules created by this invocation.
+WING_TEST_RULES=()
+wing_add_nat_redirects || fail "Wing could not add both NAT redirect rules"
+[[ "${#WING_TEST_RULES[@]}" == 2 ]] || fail "Wing NAT installer did not add exactly two hooks"
+[[ "${WING_TEST_RULES[0]}" == "$WING_OUTPUT_RULE" && "${WING_TEST_RULES[1]}" == "$WING_PREROUTING_RULE" ]] ||
+	fail "Wing NAT installer added unexpected hooks or wrong order"
+wing_add_nat_redirects || fail "Wing NAT installer was not idempotent"
+[[ "${#WING_TEST_RULES[@]}" == 2 ]] || fail "Wing NAT retry duplicated an existing hook"
+echo "Wing NAT redirect installation is idempotent: PASS"
+
+WING_TEST_RULES=()
+WING_FAIL_ADD_RULE="$WING_PREROUTING_RULE"
+WING_FAIL_ADD_STATUS=31
+export WING_FAIL_ADD_RULE WING_FAIL_ADD_STATUS
+if wing_add_nat_redirects; then fail "Wing NAT installer ignored PREROUTING append failure"; else status=$?; fi
+[[ "$status" == 31 ]] || fail "Wing NAT installer changed PREROUTING append status to $status"
+[[ "${#WING_TEST_RULES[@]}" == 0 ]] || fail "Wing NAT installer left a partial OUTPUT redirect after PREROUTING failure"
+unset WING_FAIL_ADD_RULE WING_FAIL_ADD_STATUS
+echo "Wing NAT redirect installation rolls back partial append: PASS"
+
+# If OUTPUT was present before this transaction, a failed PREROUTING append
+# must not remove that pre-existing rule during rollback.
+WING_TEST_RULES=("$WING_OUTPUT_RULE")
+WING_FAIL_ADD_RULE="$WING_PREROUTING_RULE"
+WING_FAIL_ADD_STATUS=32
+export WING_FAIL_ADD_RULE WING_FAIL_ADD_STATUS
+if wing_add_nat_redirects; then fail "Wing NAT installer ignored second append failure with existing OUTPUT hook"; else status=$?; fi
+[[ "$status" == 32 ]] || fail "Wing NAT installer changed second append failure status to $status"
+[[ "${#WING_TEST_RULES[@]}" == 1 && "${WING_TEST_RULES[0]}" == "$WING_OUTPUT_RULE" ]] ||
+	fail "Wing NAT rollback deleted an OUTPUT hook that predated the transaction"
+unset WING_FAIL_ADD_RULE WING_FAIL_ADD_STATUS
+echo "Wing NAT rollback preserves pre-existing redirect state: PASS"
+
+WING_TEST_RULES=()
+WING_FAIL_CHECK_RULE="$WING_PREROUTING_RULE"
+WING_FAIL_CHECK_STATUS=33
+export WING_FAIL_CHECK_RULE WING_FAIL_CHECK_STATUS
+if wing_add_nat_redirects; then fail "Wing NAT installer ignored PREROUTING query failure"; else status=$?; fi
+[[ "$status" == 33 && "${#WING_TEST_RULES[@]}" == 0 ]] ||
+	fail "Wing NAT installer failed to roll back after PREROUTING query error"
+unset WING_FAIL_CHECK_RULE WING_FAIL_CHECK_STATUS
+echo "Wing NAT redirect installation rolls back after state-query errors: PASS"

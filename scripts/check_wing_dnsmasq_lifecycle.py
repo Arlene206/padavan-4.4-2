@@ -28,6 +28,7 @@ inject = function_body(wing, "inject()")
 stop = function_body(wing, "stop()")
 iptables_delete = function_body(wing, "wing_iptables_delete_all()")
 redirect_remove = function_body(wing, "wing_remove_nat_redirects()")
+redirect_add = function_body(wing, "wing_add_nat_redirects()")
 restart = function_body(wing, "wing_restart_dnsmasq_config()")
 
 assert "_WING_RESTART_DHCPD=/sbin/restart_dhcpd" in wing
@@ -74,6 +75,16 @@ assert 'return "$check_status"' in iptables_delete
 assert redirect_remove.index("nat OUTPUT") < redirect_remove.index("nat PREROUTING")
 assert "first_status=$?" in redirect_remove and 'return "$first_status"' in redirect_remove
 assert 'wing_remove_nat_redirects' in inject
+assert 'wing_add_nat_redirects' in inject
+assert 'case "$1" in' in inject
+assert 'output_missing=1' in redirect_add
+assert redirect_add.index('iptables -t nat -A OUTPUT') < redirect_add.index('iptables -t nat -A PREROUTING')
+assert 'wing_iptables_delete_all nat OUTPUT' in redirect_add
+assert 'wing_iptables_delete_all nat PREROUTING' in redirect_add
+assert 'return "$status"' in redirect_add
+assert 'iptables -t nat -C PREROUTING' in redirect_add
+assert 'Wing NAT redirect installation rolls back partial append' in test
+assert 'Wing NAT rollback preserves pre-existing redirect state' in test
 assert 'if inject -D 2> /dev/null; then' in stop
 stop_cleanup_failure = stop.index("wing_inject_status=$?")
 stop_daemon_kill = stop.index("killall trojan")
