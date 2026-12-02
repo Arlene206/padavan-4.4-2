@@ -258,7 +258,20 @@ assert 'watchdog_nvram_read_int_status(\n\t\t\t"deferred_wanup_t", 0, &deferred_
 assert "watchdog_deferred_wanup_due(" in _inet_handler
 assert 'nvram_get_int("deferred_wanup_t")' not in _inet_handler
 assert _inet_handler.index("watchdog_nvram_read_int_status(") < _inet_handler.index("notify_rc(\"deferred_wan_connect\")")
-
+assert "watchdog_wan_gateway_available(" in _inet_handler
+assert "watchdog_lan_gateway_available(" in _inet_handler
+assert "has_wan_gw4()" not in _inet_handler
+assert "has_lan_gw4()" not in _inet_handler
+assert "cannot read WAN gateway; retrying next watchdog cycle" in _inet_handler
+assert "cannot read LAN gateway; retrying next watchdog cycle" in _inet_handler
+assert "test_ntp_gateway_status_distinguishes_absent_and_failed_reads" in _ntp_test
+_wan_gateway_reader = function_body(_ntp_watchdog, "watchdog_wan_gateway_available(int *available)")
+_lan_gateway_reader = function_body(_ntp_watchdog, "watchdog_lan_gateway_available(int *available)")
+assert 'get_wan_unit_value_copy_status(\n\t\t0, "gateway"' in _wan_gateway_reader
+assert "watchdog_ntp_gateway_status(" in _wan_gateway_reader
+assert 'nvram_get_checked("lan_gateway_t", &gateway)' in _lan_gateway_reader
+assert "rc_wan_nvram_read_status(api_result, saved_errno)" in _lan_gateway_reader
+assert "watchdog_ntp_gateway_status(" in _lan_gateway_reader
 
 
 assert "watchdog_ntp_step_publish_status" in _ntp_policy

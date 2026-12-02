@@ -497,9 +497,58 @@ ntpc_ready_handler(void)
 }
 
 
+
+static int wd_wan_gateway_read_error = 0;
+static int wd_lan_gateway_read_error = 0;
+
+static int
+watchdog_wan_gateway_available(int *available)
+{
+	char gateway[16];
+	int read_status;
+
+	if (!available)
+		return EINVAL;
+	*available = 0;
+	gateway[0] = '\0';
+	read_status = get_wan_unit_value_copy_status(
+		0, "gateway", gateway, sizeof(gateway));
+	return watchdog_ntp_gateway_status(
+		read_status,
+		read_status == 0 ? is_valid_ipv4(gateway) : 0,
+		available);
+}
+
+
+static int
+watchdog_lan_gateway_available(int *available)
+{
+	char *gateway = NULL;
+	int api_result, saved_errno, read_status, valid_gateway = 0;
+
+	if (!available)
+		return EINVAL;
+	*available = 0;
+
+	errno = 0;
+	api_result = nvram_get_checked("lan_gateway_t", &gateway);
+	saved_errno = errno;
+	read_status = rc_wan_nvram_read_status(api_result, saved_errno);
+	if (read_status == 0 && api_result == 1 && !gateway)
+		read_status = EIO;
+	if (read_status == 0 && api_result == 1)
+		valid_gateway = is_valid_ipv4(gateway);
+
+	return watchdog_ntp_gateway_status(
+		read_status, valid_gateway, available);
+}
+
+
 static void
 inet_handler(int is_ap_mode)
 {
+	int gateway_available, gateway_status;
+
 	if (!is_ap_mode)
 	{
 		int deferred_wanup = 0, deferred_wanup_due = 0;
@@ -519,16 +568,45 @@ inet_handler(int is_ap_mode)
 			return;
 		}
 		
-		if (has_wan_ip4(0) && has_wan_gw4())
-		{
-			/* sync time to ntp server if necessary */
-			ntpc_handler();
+		if (has_wan_ip4(0)) {
+			gateway_status = watchdog_wan_gateway_available(
+				&gateway_available);
+			if (gateway_status != 0) {
+				if (wd_wan_gateway_read_error != gateway_status)
+					logmessage("NTP Client",
+						   "cannot read WAN gateway; retrying next watchdog cycle (status=%d)",
+						   gateway_status);
+				wd_wan_gateway_read_error = gateway_status;
+			} else {
+				if (wd_wan_gateway_read_error != 0)
+					logmessage("NTP Client", "WAN gateway read recovered");
+				wd_wan_gateway_read_error = 0;
+				if (gateway_available) {
+					/* sync time to ntp server if necessary */
+					ntpc_handler();
+				}
+			}
 		}
 	}
 	else
 	{
-		if (has_lan_ip4() && has_lan_gw4())
-			ntpc_handler();
+		if (has_lan_ip4()) {
+			gateway_status = watchdog_lan_gateway_available(
+				&gateway_available);
+			if (gateway_status != 0) {
+				if (wd_lan_gateway_read_error != gateway_status)
+					logmessage("NTP Client",
+						   "cannot read LAN gateway; retrying next watchdog cycle (status=%d)",
+						   gateway_status);
+				wd_lan_gateway_read_error = gateway_status;
+			} else {
+				if (wd_lan_gateway_read_error != 0)
+					logmessage("NTP Client", "LAN gateway read recovered");
+				wd_lan_gateway_read_error = 0;
+				if (gateway_available)
+					ntpc_handler();
+			}
+		}
 	}
 }
 

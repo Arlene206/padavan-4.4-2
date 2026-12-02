@@ -116,6 +116,28 @@ test_ntp_ready_publication_retries_only_after_a_real_step(void)
 	assert(watchdog_ntp_ready_retry_required(4, 2));
 }
 
+static int
+test_ntp_gateway_status_distinguishes_absent_and_failed_reads(void)
+{
+    int available = 99;
+
+    CHECK(watchdog_ntp_gateway_status(0, 1, &available) == 0);
+    CHECK(available == 1);
+    CHECK(watchdog_ntp_gateway_status(0, 0, &available) == 0);
+    CHECK(available == 0);
+
+    available = 99;
+    CHECK(watchdog_ntp_gateway_status(EACCES, 1, &available) == EACCES);
+    CHECK(available == 0);
+    CHECK(watchdog_ntp_gateway_status(-1, 1, &available) == EIO);
+    CHECK(available == 0);
+    CHECK(watchdog_ntp_gateway_status(0, 2, &available) == EINVAL);
+    CHECK(available == 0);
+    CHECK(watchdog_ntp_gateway_status(0, 1, NULL) == EINVAL);
+    return 0;
+}
+
+
 static void
 test_deferred_wanup_requires_checked_deadline(void)
 {
@@ -466,6 +488,7 @@ main(void)
 	test_ntp_step_requires_nonempty_offset();
 	test_ntp_ready_publication_retries_only_after_a_real_step();
 	test_ntp_counter_advance_rejects_corruption_and_saturates();
+	CHECK(test_ntp_gateway_status_distinguishes_absent_and_failed_reads() == 0);
 	test_deferred_wanup_requires_checked_deadline();
 	test_ntp_ready_decision_requires_both_checked_reads();
 	CHECK(test_ntp_server_pair_copies_cache_before_next_read() == 0);

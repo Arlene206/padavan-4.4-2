@@ -8,6 +8,29 @@
 
 #define WATCHDOG_NTP_SERVER_COUNT 2
 
+/*
+ * Gateway NVRAM backend failures must not collapse into "no gateway".
+ * A successful absent/invalid value is an ordinary no-refresh decision;
+ * a failed read is surfaced so the watchdog logs once and retries next tick.
+ */
+static inline int
+watchdog_ntp_gateway_status(int read_status, int gateway_is_ipv4,
+                            int *available)
+{
+    if (!available)
+        return EINVAL;
+
+    *available = 0;
+    if (read_status != 0)
+        return read_status > 0 ? read_status : EIO;
+    if (gateway_is_ipv4 != 0 && gateway_is_ipv4 != 1)
+        return EINVAL;
+
+    *available = gateway_is_ipv4;
+    return 0;
+}
+
+
 /* Try the other configured source after every one-shot ntpd attempt. */
 static inline int
 watchdog_ntp_next_server_index(int attempted_index, int *next_index)
