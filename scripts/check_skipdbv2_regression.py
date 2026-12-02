@@ -8083,7 +8083,7 @@ for token in (
     "UDBRecord_readDatum(record)",
     "record read left a partial stream pair open",
     "committed record was lost after record-read failure",
-    "fseek(db->records->file->file, 0, SEEK_END)",
+    "pread(fd, disk_payload, sizeof(payload)",
     "(off_t)strlen(payload) - 1",
     "short payload read returned an empty value without closing the database",
     "database remained open after a truncated committed payload",
