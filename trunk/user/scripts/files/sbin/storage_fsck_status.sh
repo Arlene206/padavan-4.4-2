@@ -50,6 +50,10 @@ storage_fsck_read_achk_enable()
 		_storage_fsck_achk_status=$?
 		return "$_storage_fsck_achk_status"
 	}
+	case "$_storage_fsck_achk_enable" in
+		''|0|1) ;;
+		*) return 22 ;;
+	esac
 	printf '%s\n' "$_storage_fsck_achk_enable"
 }
 

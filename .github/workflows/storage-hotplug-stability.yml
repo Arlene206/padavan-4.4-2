@@ -193,6 +193,8 @@ on:
       - "trunk/user/libdisk/src/storage_swap_policy.h"
       - "trunk/user/rc/src/tests/storage_swap_policy.c"
       - "trunk/user/scripts/files/sbin/automount.sh"
+      - "trunk/user/scripts/files/sbin/storage_fsck_status.sh"
+      - "trunk/user/scripts/tests/storage_checker_status.sh"
       - "trunk/user/scripts/files/sbin/dev_init.sh"
       - "trunk/user/scripts/tests/dev_init_boot_policy.sh"
       - "trunk/user/scripts/tests/storage_mountpoint_inventory.sh"

@@ -1933,6 +1933,10 @@ require("storage_fsck_read_achk_enable()" in fsck_status_policy and
         "nvram get_checked achk_enable" in fsck_status_policy and
         'return "$_storage_fsck_achk_status"' in fsck_status_policy,
         "filesystem checker setting must preserve checked NVRAM backend failures")
+require('case "$_storage_fsck_achk_enable" in' in fsck_status_policy and
+        '""|0|1)' in fsck_status_policy and "return 22" in fsck_status_policy and
+        "invalid-leading-zero" in fsck_status_test,
+        "filesystem checker selector must reject malformed and non-boolean values")
 require("nvram get achk_enable" not in fsck_automount and
         "achk_enable=$(storage_fsck_read_achk_enable)" in fsck_automount,
         "automount must not use the unchecked filesystem-checker NVRAM getter")

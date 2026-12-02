@@ -3750,7 +3750,14 @@ jobs:
           ext_start = automount.index('elif [ "$ID_FS_TYPE" == "ext4"')
           ext_end = automount.index('elif [ "$ID_FS_TYPE" == "xfs"', ext_start)
           ext_branch = automount[ext_start:ext_end]
-          assert ". /sbin/storage_fsck_status.sh" in ext_branch
+          preflight_load = automount.index(". /sbin/storage_fsck_status.sh")
+          preflight_read = automount.index("achk_enable=$(storage_fsck_read_achk_enable)")
+          preflight_error = automount.index('if [ "$achk_enable_status" -ne 0 ]', preflight_read)
+          assert preflight_load < preflight_read < preflight_error < ext_start
+          for checker_command in ("/sbin/fsck.fat -a -v", "/sbin/chkntfs -a -f --verbose", "/sbin/e2fsck -p -v"):
+              assert preflight_error < automount.index(checker_command), f"FSCK NVRAM preflight must precede {checker_command}"
+          assert '""|0|1)' in policy and "return 22" in policy
+          assert "invalid-two" in fat_test and "invalid-text" in fat_test
           assert "e2fsck_status=$?" in ext_branch
           assert ext_branch.index("/sbin/e2fsck -p -v") < ext_branch.index("e2fsck_status=$?")
           assert ext_branch.index("e2fsck_status=$?") < ext_branch.index("storage_e2fsck_status_allows_mount")
