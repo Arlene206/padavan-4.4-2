@@ -52,7 +52,7 @@ def main() -> None:
     assert "errno = 0;" in interface_state
     assert "addr4_in.s_addr = get_interface_addr4(ifname);" in interface_state
     assert (
-        "lookup_errno = (addr4_in.s_addr == INADDR_ANY && errno > 0) ? errno : 0;"
+        "lookup_errno=(addr4_in.s_addr==INADDR_ANY&&errno>0)?errno:0;"
         in interface_state_compact
     )
     assert (
