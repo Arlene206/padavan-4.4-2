@@ -90,6 +90,7 @@ for token in (
     "unknown installer HTTP origins fail closed: PASS",
     "installer patching rejects symlink inputs and preserves existing targets: PASS",
     "Entware package feeds are upgraded to HTTPS before opkg update: PASS",
+    "Entware rejects file feeds with remote URI authorities: PASS",
     "wget -T 60",
 ):
     require(token in regression, "missing Entware bootstrap regression: " + token)
@@ -152,7 +153,6 @@ for token in (
     "accepts HTTPS and local-file source configuration: PASS",
     "rejects HTTP/FTP/malformed/empty source configuration: PASS",
     "refuses symlink package configuration: PASS",
-    "Entware rejects file feeds with remote URI authorities: PASS",
 ):
     require(token in ipkg_transport_test, "missing ipkg transport regression: " + token)
 require("src optware http://ipkg.nslu2-linux.org/" in read("trunk/user/optware/ipkg.conf"),
