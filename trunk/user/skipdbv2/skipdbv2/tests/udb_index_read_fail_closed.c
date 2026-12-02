@@ -530,14 +530,14 @@ int main(void)
         if (fseek(marker_stream, 0, SEEK_SET) != 0 ||
             (marker_fd = fileno(marker_stream)) < 0 ||
             close(marker_fd) != 0) {
-            fprintf(stderr, "could not prepare commit-marker FILE error fault\\n");
+            fprintf(stderr, "could not prepare commit-marker FILE error fault\n");
             goto done;
         }
         errno = 0;
         if (fread(&marker_probe, 1, 1, marker_stream) != 0 ||
             !ferror(marker_stream) || !db->isOpen ||
             db->commitMarker.file != marker_stream) {
-            fprintf(stderr, "commit-marker FILE fault did not retain its stdio error indicator\\n");
+            fprintf(stderr, "commit-marker FILE fault did not retain its stdio error indicator\n");
             goto done;
         }
     }
