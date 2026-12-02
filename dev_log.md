@@ -1,3 +1,13 @@
+## 2026-12-02 — Invalidate UDB payload caches when rows become tombstones
+
+- Parent main SHA: `213d15b68b091e595e2835c22d65af77cf357d77`; rejected-header cache invalidation is committed there.
+- A valid EMPTY/tombstone header still left a previous NORMAL row's bytes in `UDBRecord.data` when callers used either header-only reader. Successful `UDBRecord_remove()` also retained its prior payload in the same object.
+- Clear cached payload bytes after a successful tombstone write and whenever public or trusted header reads accept an EMPTY header. Failed writes preserve the old cache; closed streams remain non-mutating.
+- Extended the low-level storage regression using deep clones: removal clears the live object's buffer, public and trusted header reads clear cloned stale payloads, and persisted PID/extent metadata remains unchanged.
+- Exact-head CI is pending; prior exact `4bccb49` XY-C1 Build/TRX/artifact passed (artifact #15582102022, 12,900,220 bytes). No L4 claim.
+
+---
+
 ## 2026-12-02 — Clear stale UDB metadata on rejected header reads
 
 - Parent main SHA: `4bccb49bd1c5660bcdddbbfa0b6d04a16e75276d`; failed payload-buffer clearing landed in that parent.

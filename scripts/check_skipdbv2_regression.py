@@ -811,6 +811,7 @@ checks = {
         "(PID_TYPE)self->file->maxPos - self->pos < sizeof(UDBRecordHeader)",
         "if (!UDBRecord_headerAtBoundary_(self->file, self->pos, &stored_header))",
         "self->header = stored_header;",
+        "if (self->data != NULL) UArray_setSize_(self->data, 0);",
         "self->pos < (PID_TYPE)sizeof(PID_TYPE)",
         "self->pos > (PID_TYPE)self->file->maxPos",
         "(PID_TYPE)self->file->maxPos - self->pos < sizeof(UDBRecordHeader)",
@@ -831,6 +832,8 @@ checks = {
         "Datum UDBRecord_readDatumAtKnownPosition_(UDBRecord *self)",
         "Datum UDBRecord_readDatum(UDBRecord *self)",
         "UDBRecord_headerAtBoundary_(self->file, self->pos, &persisted_header)",
+        "if (self->header.tag == RECORD_TAG_EMPTY)",
+        "UDBRecord_clearPayload_(self)",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordMove.c": [
         "int corrupt_chain = 0;",
@@ -924,7 +927,12 @@ checks = {
         "removal accepted a truncated record position",
         "record tombstone did not preserve persisted PID/extent",
         "UDBRecord_readDatum exposed a tombstoned payload",
-        "UDBRecord_setPosToEnd(NULL);",
+        "record removal retained tombstoned payload bytes",
+        "record tombstone did not preserve metadata or clear payload",
+        "UDBRecord_readHeader exposed tombstoned payload",
+        "trusted header reader exposed tombstoned payload",
+        "UDBRecord_readHeaderAtKnownPosition_(trusted_clone)",
+        "UDBRecord_setPosToEnd(NULL);
         "UDBRecord_pos(NULL) != 0",
         "UDBRecord_show(NULL);",
         "null_file_record.pos != (PID_TYPE)23",
@@ -3686,6 +3694,22 @@ if (
     raise SystemExit(
         "failed UDB header reads must clear payload bytes and invalidate public metadata"
     )
+
+record_write_source = Path(
+    "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordWrite.c"
+).read_text()
+remove_start = record_write_source.find("int UDBRecord_remove(UDBRecord *self)")
+remove_end = record_write_source.find("\n// save", remove_start)
+remove_body = (
+    record_write_source[remove_start:remove_end]
+    if remove_start >= 0 and remove_end > remove_start else ""
+)
+if (
+    "if (self->data != NULL) UArray_setSize_(self->data, 0);" not in remove_body or
+    remove_body.find("UDBRecord_saveHeaderAtKnownPosition_(self)") >
+        remove_body.find("UArray_setSize_(self->data, 0);")
+):
+    raise SystemExit("successful UDB record removal must clear the cached payload")
 
 records_free_source = Path(
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordsFreeList.c"

@@ -51,6 +51,8 @@ int UDBRecord_remove(UDBRecord *self)
         UDBRecord_restoreFileState_(self->file, old_pos, old_max);
         return 0;
     }
+    if (self->data != NULL)
+        UArray_setSize_(self->data, 0);
     return 1;
 }
 

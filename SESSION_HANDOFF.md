@@ -2,21 +2,22 @@
 
 ## Current repository state
 
-- Parent main for the active UDB rejected-header cache invalidation slice: `4bccb49bd1c5660bcdddbbfa0b6d04a16e75276d`.
+- Parent main for the active UDB tombstone cache invalidation slice: `213d15b68b091e595e2835c22d65af77cf357d77`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; unchanged).
-- Public UDB header/data/cursor paths validate persisted physical boundaries; payload reads reject tombstones and clear stale bytes on read failures. Tail truncation requires an exact boundary, all-empty suffix, safe free-list pointer and clean journal. Relocation validates geometry, requires a NORMAL source and prepared journal. PID-index lookups retain their O(1) trusted path.
-- Exact `4bccb49`: SkipDBv2 source contracts, Configure, full build and CTest 59/59 PASS; NVRAM #46835086245, AI handoff #46835086604, Process #46835086461, 802.1x #46835086412, and MiniUPnP select/NFQUEUE/UDP #46835086243/#46835086321/#46835086580 PASS.
-- Exact `4bccb49` XY-C1 workflow #46835086241 remains IN_PROGRESS at Build XY-C1; TRX verification and artifact upload are PENDING. Firmware L3 is NOT VERIFIED; hardware L4 remains NOT VERIFIED.
-- Follow-up audit found public and trusted header readers could retain an earlier payload after a failed boundary/extent read; public readDatum could also retain stale cached PID/size. This slice clears stale bytes and invalidates metadata without mutating state when streams are closed/unavailable.
+- Public UDB header/data/cursor paths validate persisted physical boundaries; payload reads reject tombstones and clear stale bytes on failed reads. Header-only reads and successful removals now also invalidate cached payload bytes on EMPTY/tombstone rows. PID-index lookups remain O(1); tail truncation and compaction keep their boundary/journal guards.
+- Exact `4bccb49`: SkipDBv2 build + CTest 59/59, NVRAM, AI handoff, Process, 802.1x and MiniUPnP PASS; XY-C1 Build/TRX/artifact all PASS (#46835086241, artifact #15582102022, 12,900,220 bytes). L3 is verified for that exact production SHA; physical hardware L4 is NOT VERIFIED.
+- Exact `213d15b`: AI handoff #46836202617, Process #46836202745, NVRAM #46836202595, 802.1x #46836202752, MiniUPnP select/NFQUEUE/UDP #46836202845/#46836202651/#46836202620 PASS. SkipDBv2 #46836202652 remained IN_PROGRESS at dependency installation; XY-C1 #46836202614 remained IN_PROGRESS at Build, TRX/artifact PENDING. No L3 claim for `213d15b`.
+- Current audit found a valid tombstone header could leave an earlier live payload in the record object's cache, and successful direct removal retained bytes too. This slice clears those caches while preserving persisted PID/extent metadata and failed-write state.
 
-## Active task — verify rejected-header cache invalidation
+## Active task — verify UDB tombstone cache invalidation
 
-1. Require exact-head SkipDBv2 source contracts, Configure, full build and CTest 59/59.
-2. Confirm failed public payload/header boundary reads and trusted truncated-header reads clear cached bytes and reset public metadata; closed streams remain non-mutating.
-3. Poll exact-SHA XY-C1 Build, TRX and artifact separately. Do not claim L3/L4 without full evidence.
-4. Continue bounded public UDB mutator/persistence review while preserving O(1) PID-index reads.
+1. Require exact-head SkipDBv2 source contracts, Configure, full build and CTest.
+2. Confirm successful removal clears the mutated object's payload and both public/trusted header readers clear cloned data when the persisted tag is EMPTY.
+3. Poll exact-SHA XY-C1 Build, TRX and artifact separately; L3 applies only to an exact source SHA with all three steps passing. L4 remains hardware-only.
+4. Continue bounded UDB persistence review without weakening O(1) PID-index reads.
 
 ## Cross-session execution mandate
+
 
 
 

@@ -58,6 +58,8 @@ int UDBRecord_readHeaderAtKnownPosition_(UDBRecord *self)
         return 0;
     }
 
+    if (self->header.tag == RECORD_TAG_EMPTY)
+        UDBRecord_clearPayload_(self);
     return 1;
 }
 
@@ -79,6 +81,8 @@ int UDBRecord_readHeader(UDBRecord *self)
     }
 
     self->header = persisted_header;
+    if (self->header.tag == RECORD_TAG_EMPTY)
+        UDBRecord_clearPayload_(self);
     return 1;
 }
 

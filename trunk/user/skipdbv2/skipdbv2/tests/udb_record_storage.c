@@ -868,6 +868,7 @@ int main(void)
     UDB *foreign_db = NULL;
     UDBRecord *record = NULL;
     UDBRecord *clone = NULL;
+    UDBRecord *trusted_clone = NULL;
     UDBRecord *probe = NULL;
     UDBRecord *foreign_record = NULL;
     UDBRecord *foreign_source_clone = NULL;
@@ -1458,7 +1459,13 @@ int main(void)
         goto done;
     }
 
-    /* Removal must ignore stale cached PID/size and preserve on-disk metadata. */
+    /* Removal must ignore stale cached PID/size and invalidate cached payloads. */
+    clone = UDBRecord_clone(record);
+    trusted_clone = UDBRecord_clone(record);
+    if (clone == NULL || trusted_clone == NULL) {
+        fprintf(stderr, "unable to clone payload for tombstone-header regressions\n");
+        goto done;
+    }
     record->header.pid = 0;
     record->header.size = 0;
     UDB_beginTransaction(db);
@@ -1466,13 +1473,38 @@ int main(void)
         fprintf(stderr, "record tombstone write failed\n");
         goto done;
     }
+    if (record->data == NULL || UArray_size(record->data) != 0) {
+        fprintf(stderr, "record removal retained tombstoned payload bytes\n");
+        goto done;
+    }
     UDB_commitTransaction(db);
     if (!UDB_isOpen(db) || !UDBRecord_readHeader(record) ||
         !UDBRecord_isEmpty(record) || UDBRecord_pid(record) != 77 ||
-        UDBRecord_size(record) != sizeof(payload)) {
-        fprintf(stderr, "record tombstone did not preserve persisted PID/extent\n");
+        UDBRecord_size(record) != sizeof(payload) || record->data == NULL ||
+        UArray_size(record->data) != 0) {
+        fprintf(stderr, "record tombstone did not preserve metadata or clear payload\n");
         goto done;
     }
+
+    if (!UDBRecord_readHeader(clone) || !UDBRecord_isEmpty(clone) ||
+        UDBRecord_pid(clone) != 77 || UDBRecord_size(clone) != sizeof(payload) ||
+        clone->data == NULL || UArray_size(clone->data) != 0) {
+        fprintf(stderr, "UDBRecord_readHeader exposed tombstoned payload\n");
+        goto done;
+    }
+    UDBRecord_free(clone);
+    clone = NULL;
+
+    if (!UDBRecord_readHeaderAtKnownPosition_(trusted_clone) ||
+        !UDBRecord_isEmpty(trusted_clone) ||
+        UDBRecord_pid(trusted_clone) != 77 ||
+        UDBRecord_size(trusted_clone) != sizeof(payload) ||
+        trusted_clone->data == NULL || UArray_size(trusted_clone->data) != 0) {
+        fprintf(stderr, "trusted header reader exposed tombstoned payload\n");
+        goto done;
+    }
+    UDBRecord_free(trusted_clone);
+    trusted_clone = NULL;
 
     restored = UDBRecord_readDatum(record);
     if (restored.data != NULL || restored.size != 0 ||
@@ -1667,6 +1699,7 @@ done:
     if (foreign_record && (!foreign_db || foreign_record != foreign_db->records->record))
         UDBRecord_free(foreign_record);
     if (clone) UDBRecord_free(clone);
+    if (trusted_clone) UDBRecord_free(trusted_clone);
     if (probe) UDBRecord_free(probe);
     if (record) UDBRecord_free(record);
     UDB_delete(foreign_db);
