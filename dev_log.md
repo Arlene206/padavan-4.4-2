@@ -1,3 +1,12 @@
+## 2026-12-02 — Preserve chronological PID 1 boot initialization errors
+
+- `init_main_loop()` executes `init_time()`, optional boot-node preparation via `init_nodes()`, and then `init_sysctl()`. The previous merge order applied the later sysctl result before `optional_node_status`, so an early device-node failure could be hidden by a later sysctl failure. The new `init_router_result_first_error()` preserves the first nonzero status in operation order while retaining the existing degraded-boot and fatal-prerequisite boundaries.
+- Added GNU89 policy cases for clean status, first/next errors, negative statuses, an optional-node `ENOENT` surviving later `EIO`, and an earlier clock error surviving subsequent failures. Updated both duplicated PID 1 source-contract sections and the mdev workflow's inline source/test contract.
+- Atomic source/test/checker/workflow commit: `c25c40deedf068de323c571fbf23ec87bf7a891b` (parent `09f6ac68db231352982949f39fc7711bea029645`). Exact-head Actions had not appeared at the documentation checkpoint; CI is **PENDING**. No local checkout, firmware build or physical test is claimed.
+- DDNSTO concurrent stop/start run #46927548321 remains queued without jobs/logs; it was not modified or re-labelled as diagnosed.
+
+---
+
 ## 2026-12-02 — Fix extracted WAN status contracts and close CHNRoute/boot-launch validation
 
 - CHNRoute updater source commit `15a0c9e1f8e45ea896d035658b36302f5d155e55` corrected the inverted custom-URL/APNIC fallback branch and added a separately tested downloader helper. Follow-up test commits `840bdcad`, `576c761` and `099572f` corrected fixture escaping, checked production-script/ROMFS integration and reset injected curl failure state between cases. Exact CHNRoute workflow #46927792868 PASS on `099572fbc44a1223fa78d40012624f546f75ee18`.

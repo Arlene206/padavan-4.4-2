@@ -1,46 +1,38 @@
-# Current handoff — 2026-12-02 (WAN status contracts, detached launch and CHNRoute)
+# Current handoff — 2026-12-02 (PID 1 boot error chronology and DDNSTO concurrency)
 
 ## Repository state
 
-- Code tip before this documentation checkpoint: `b057d3a8fa9c3e30a8a81c8c460d3cd3e2a58821`. This documentation-only commit follows it; fetch live `main` for the resulting documentation SHA.
+- Source/test/checker/workflow baseline is commit `c25c40deedf068de323c571fbf23ec87bf7a891b`, parented by `09f6ac68db231352982949f39fc7711bea029645`. This slice is atomic across `init.c`, the result policy/header test, the PID 1 source checker and its Actions workflow. The following documentation checkpoint records this SHA.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; keep it read-only.
-- All source changes in this session were committed atomically on `main`; no force push and no backup mutation.
-- No local checkout was available. Do not claim a local firmware build or target hardware validation.
+- No local checkout was available. Do not claim local GNU89/ASan/UBSan, firmware build or physical-router validation.
 
-## Material source fixes in this development slice
+## Material source fixes in the current development slice
 
-1. CHNRoute custom URL selection was inverted: an empty `ss_chnroute_url` attempted an empty URL, while a configured custom URL was ignored in favor of APNIC. The updater now uses the configured URL when non-empty and otherwise parses APNIC CN IPv4 delegated records. HTTP failures propagate, and regression tests cover URL selection, CIDR derivation, updater/helper/ROMFS integration and curl failures. Source commit `15a0c9e1f8e45ea896d035658b36302f5d155e55`; test follow-ups `840bdcadcadb83c730aa8cfc197803f618b915c1`, `576c761813e3da7d14477ba612c609c615ba32e8`, `099572fbc44a1223fa78d40012624f546f75ee18`.
-2. Detached RC updater launch now verifies the target `exec` via a close-on-exec error pipe instead of treating an intermediary shell's background-launch status as proof. GNU89 regression covers success, ENOENT, EACCES, absent shebang interpreter and invalid input. Commit `49f466fbcdaedb349a00eceade64894e4c3ee903`.
-3. PID 1 optional user startup and packaged `autostart.sh` now use the same detached exec-status handshake, retaining executable no-shebang shell fallback. Commit `1f6cd6528cc4ad8d73a9b4b0d21d702dd188a7f2`; duplicate stale source assertions were corrected in `63ea4e31782b4e4bdfc67914b349c942aa0bc4bf` and `6c9e55ad3fbdca063ff4a08f46536fe23dc5c027`.
-4. USB modem WAN selection/reconnect preserves checked NVRAM snapshot failures instead of collapsing them to a zero/no-modem sentinel. Production commit `6fd1e0aea828cc7e36f8d7384d0e656fa480ac65`.
-5. CI source contracts were realigned with helper extraction: `2c54eaae84febae5045c15788761b0116f2073e9`, `a4105ffb793ef5380ee2ae09fd496960ca5bcd23`, `f2e28fa141cf02fa9ba7f14a144c08459870b10e`, and `b057d3a8fa9c3e30a8a81c8c460d3cd3e2a58821`. The last commit moved Process inventory AP-mode and WAN deferred reconnect assertions to `queue_internet_lost_action_from_policy()`; the production behavior was already in that helper.
+1. CHNRoute custom URL selection was corrected: configured `ss_chnroute_url` is used when non-empty; otherwise APNIC CN IPv4 delegated records are parsed. Regression coverage includes URL selection, CIDR derivation, integration and curl failure. Exact workflow #46927792868 PASS on `099572fbc44a1223fa78d40012624f546f75ee18`.
+2. Detached RC updater launch now verifies the target `exec` via a close-on-exec error pipe. Exact PID 1 notification queue #46925346453 PASS on `49f466fbcdaedb349a00eceade64894e4c3ee903`.
+3. PID 1 optional user startup and packaged `autostart.sh` use the same detached exec-status handshake, including executable no-shebang shell fallback. PID 1 mdev #46929150296 PASS on `6c9e55ad3fbdca063ff4a08f46536fe23dc5c027`.
+4. USB modem WAN selection/reconnect now preserves checked NVRAM snapshot failures rather than collapsing them to a no-modem sentinel. USB WDM/NDIS #46929685726 PASS on `f2e28fa141cf02fa9ba7f14a144c08459870b10e`; descendant Process #46929995228 and WAN route #46929994212 PASS on `b057d3a8fa9c3e30a8a81c8c460d3cd3e2a58821`.
+5. `init_main_loop()` previously merged early sysctl errors before optional boot-node errors, even though optional nodes are initialized first. When both failed, later sysctl status replaced the earlier device-node failure. New `init_router_result_first_error()` merges clock → optional nodes → early sysctls, and a GNU89 policy regression asserts earlier `ENOENT`/clock errors survive later `EIO`. Commit: `c25c40deedf068de323c571fbf23ec87bf7a891b`.
 
 ## Exact CI evidence
 
-- CHNRoute custom URL/APNIC regression #46927792868: **SUCCESS** on exact SHA `099572fbc44a1223fa78d40012624f546f75ee18`.
-- PID 1 notification queue (detached updater exec handshake) #46925346453: **SUCCESS** on exact SHA `49f466fbcdaedb349a00eceade64894e4c3ee903`.
-- PID 1 mdev security #46929150296 and AliyunDrive WebDAV #46929150235: **SUCCESS** on `6c9e55ad3fbdca063ff4a08f46536fe23dc5c027`; AI handoff #46929150348, 802.1x #46929150284, MiniUPnP select #46929150321, MiniUPnP UDP #46929150307 and NFQUEUE #46929150188 also **SUCCESS** on that SHA.
-- USB modem WDM/NDIS identity #46929685726, workflow-size guard #46929685729, AI handoff #46929685667: **SUCCESS** on `f2e28fa141cf02fa9ba7f14a144c08459870b10e`.
-- Process lifecycle #46929995228 and WAN route operation status #46929994212: **SUCCESS** on exact code SHA `b057d3a8fa9c3e30a8a81c8c460d3cd3e2a58821`.
-- Superseded failures: WAN route #46929685695 on `f2e28fa` and Process inventory #46929150190 on `6c9e55a` were stale source-contract failures after production logic moved into helper functions; the corresponding descendant exact-source runs on `b057d3a` passed. Do not reopen without a new failing run.
-- DDNSTO lifecycle concurrency run #46927548321 on `1f6cd65` previously exposed the serialized stop/start assertion. A rerun was requested but GitHub still reports the run as `queued`, attempt 1, with no jobs/logs available. It is **NOT VERIFIED**; investigate the real lock/wait behavior rather than weakening the assertion.
-- No exact-current-source XY-C1 Build + TRX + artifact completion was established in this slice. Firmware L3 is **NOT VERIFIED**; physical-router L4 remains **NOT VERIFIED**.
+- Source commit `c25c40deedf068de323c571fbf23ec87bf7a891b`: PID 1 mdev/security workflow and exact-head Actions have not yet appeared in the GitHub query; combined status was empty. Treat as **PENDING**, not PASS.
+- DDNSTO lifecycle run #46927548321 is still **QUEUED** on old SHA `1f6cd6528cc4ad8d73a9b4b0d21d702dd188a7f2`, attempt 1; it has no jobs or downloadable logs. The reported concurrent start/stop assertion is unresolved. Do not weaken the lock-order assertion or claim a source diagnosis without an actual job log.
+- Exact current-source XY-C1 Build + TRX verification + artifact completion was not established in this slice. Firmware L3 is **NOT VERIFIED**; physical-router L4 is **NOT VERIFIED**.
 
 ## Active work queue
 
-1. First check live `main` and its exact-head Actions after this documentation checkpoint. Confirm the AI handoff and workflow-size guard triggered by this update; any result from an ancestor SHA is not evidence for the new tip.
-2. Diagnose DDNSTO concurrent stop/start at `trunk/user/ddnsto/ddnsto.sh` and `trunk/user/ddnsto/tests/ddnsto_lifecycle.sh`. The observed failure was `start did not proceed after the serialized stop released the lock`; obtain a real run/log first and preserve the lock serialization contract.
-3. Resume P1 RC startup-result propagation from `REFACTOR_ROADMAP.md`: find one concrete unchecked/overwritten return path; trace all callers and cleanup, make one source/test/workflow slice, then verify exact-SHA Actions.
-4. Check exact-head XY-C1 Build/TRX/artifact for production-source commits when available. Claim L3 only when all three succeed on the same production source SHA; never infer hardware L4.
+1. Check exact-head Actions for the current documentation commit (AI handoff and workflow-size guard) and for source SHA `c25c40deedf068de323c571fbf23ec87bf7a891b`. Inspect the first real failing step if any.
+2. Resume DDNSTO concurrent stop/start diagnosis at `trunk/user/ddnsto/ddnsto.sh` and `trunk/user/ddnsto/tests/ddnsto_lifecycle.sh`. First obtain a run with an actual job/log; the current queued run has no diagnostic evidence. Preserve lock serialization and the assertion that replacement start occurs only after TERM-END.
+3. Continue P1 RC startup-result propagation from `REFACTOR_ROADMAP.md`: identify a concrete unchecked/overwritten status path, trace callers/cleanup, and add one atomic source/test/workflow slice with first-error and independent-operation semantics.
+4. Check exact-source XY-C1 Build/TRX/artifact for production commits when available. Claim L3 only if all three succeed on one production SHA; never infer physical L4.
 
 ## Implementation protocol
 
-- For every multi-file slice: fetch live parent, create all blobs, create one complete tree and one commit, then update only `main` with `force:false` and `expected_sha=<observed parent>`.
-- If main moves, stop and rebuild the complete tree on the new parent; never force-push or commit partial files.
-- Treat Actions as PASS/FAIL/PENDING by exact `head_sha`. On FAIL inspect first causal log and fix the underlying issue; on PENDING continue independent work.
-- Keep tests aligned to actual helper boundaries, but test behavioral contracts rather than weakening meaningful safety assertions.
-- Do not repeat completed audits for CHNRoute URL selection, detached updater launch, PID 1 detached boot scripts, PID 1 sticky notification batching, detect-link LED notification, or USB modem checked startup snapshots unless new evidence appears.
-
+- Multi-file source slices use complete blobs → one Git tree → one commit → a non-force `main` ref update with the observed `expected_sha`.
+- If `main` moves, rebuild the complete tree on its new parent. Never force-push, mutate the frozen backup, or create partial commits.
+- Check Actions by exact `head_sha`; PENDING never blocks independent work, and a run on an ancestor is not evidence for the current source.
+- No local checkout or firmware toolchain was available in this session. Do not claim local builds or target hardware results.
 
 ---
 

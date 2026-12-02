@@ -1,3 +1,7 @@
+## 2026-12-02 — Preserve chronological PID 1 boot initialization errors
+
+`init_main_loop()` now preserves the first nonzero boot status in operation order: clock setup, optional device nodes, then early sysctls. Previously, an optional node failure could be overwritten by a later sysctl failure. The new first-error policy has GNU89 regression coverage and PID 1 source/workflow assertions. Source/test/checker/workflow commit `c25c40deedf068de323c571fbf23ec87bf7a891b`; exact-head Actions pending. NVRAM and required device-init fatal gates, mdev retry and independent initialization remain unchanged.
+
 ## 2026-12-02 — Report detached PID 1 boot-script exec failures
 
 - `init_router()` now checks actual exec success for the persistent user startup script and packaged `autostart.sh` through the close-on-exec pipe helper, instead of treating a successful background intermediary shell as proof that the script started.
