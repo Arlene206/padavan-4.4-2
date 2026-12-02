@@ -1,3 +1,14 @@
+## 2026-12-02 — Fix extracted WAN status contracts and close CHNRoute/boot-launch validation
+
+- CHNRoute updater source commit `15a0c9e1f8e45ea896d035658b36302f5d155e55` corrected the inverted custom-URL/APNIC fallback branch and added a separately tested downloader helper. Follow-up test commits `840bdcad`, `576c761` and `099572f` corrected fixture escaping, checked production-script/ROMFS integration and reset injected curl failure state between cases. Exact CHNRoute workflow #46927792868 PASS on `099572fbc44a1223fa78d40012624f546f75ee18`.
+- Detached update-worker exec-status handshake commit `49f466fbcdaedb349a00eceade64894e4c3ee903`; PID 1 notification workflow #46925346453 PASS on that exact SHA. PID 1 boot-script detached launch was committed in `1f6cd6528cc4ad8d73a9b4b0d21d702dd188a7f2`; duplicate stale source contracts were corrected through `63ea4e3` and `6c9e55a`. On `6c9e55a`, PID 1 mdev #46929150296 and AliyunDrive WebDAV #46929150235 PASS.
+- Checked WAN modem config-read errors were preserved in `6fd1e0a`; source-contract fixes followed in `a4105ff`, `f2e28fa` and `b057d3a`. USB modem WDM/NDIS workflow #46929685726 PASS on `f2e28fa141cf02fa9ba7f14a144c08459870b10e`. The f2 WAN route checker still failed because action-selection logic had moved into `queue_internet_lost_action_from_policy()`; b057 updated that contract and the Process AP-mode source contract to the same helper boundary. Exact b057 Process #46929995228 and WAN route #46929994212 both PASS.
+- Frozen backup remained `72f4f157a084f8184b9597ca5bf334b8080e5807`. No local checkout/firmware build or hardware test was available. XY-C1 L3 and physical L4 are not claimed.
+- DDNSTO concurrent stop/start run #46927548321 on `1f6cd65` remains queued after a rerun request; no usable new job logs were returned. Retain as an unresolved task.
+- Documentation checkpoint parent/code tip: `b057d3a8fa9c3e30a8a81c8c460d3cd3e2a58821`; verify the new docs commit's exact-head AI handoff and size-guard workflows before treating this checkpoint as complete.
+
+---
+
 ## 2026-12-02 — Repair duplicate PID 1 boot-script source contract
 
 - The PID 1 mdev security workflow on descendant SHA `63ea4e31782b4e4bdfc67914b349c942aa0bc4bf` passed its mdev staging, retry, node-policy, child-reap, console-recovery and boot-result host tests, then failed in `scripts/check_dev_init_boot.py` at a second, stale assertion expecting `system("... &")` for the user and firmware startup scripts.
