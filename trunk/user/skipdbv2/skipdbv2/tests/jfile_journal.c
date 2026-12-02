@@ -642,7 +642,7 @@ static int test_missing_journal_commit_fails_closed_(int use_file_commit)
 	JFile_open(file);
 	if (NULL == file->file || NULL == file->log ||
 		JFile_logSize(file) != 0 || !file_contains(file, 0, committed)) {
-		fprintf(stderr, "committed data was lost after fail-closed commit\\n");
+		fprintf(stderr, "committed data was lost after fail-closed commit\n");
 		goto done;
 	}
 	passed = 1;
@@ -659,7 +659,9 @@ done:
 static int test_missing_journal_commit_methods_fail_closed(void)
 {
 	return test_missing_journal_commit_fails_closed_(1) &&
-		test_missing_journal_commit_fails_closed_(0);
+		test_missing_journal_commit_fails_closed_(0) &&
+		test_missing_data_commit_fails_closed_(1) &&
+		test_missing_data_commit_fails_closed_(0);
 }
 
 static int test_missing_data_stream_fails_closed(void)
@@ -709,6 +711,61 @@ static int test_missing_data_stream_fails_closed(void)
 	if (NULL == file->file || NULL == file->log ||
 		JFile_logSize(file) != 0 || !file_contains(file, 0, committed)) {
 		fprintf(stderr, "committed data was lost after missing stream recovery\n");
+		goto done;
+	}
+	passed = 1;
+
+done:
+	JFile_remove(file);
+	JFile_free(file);
+	return passed;
+}
+
+
+static int test_missing_data_commit_fails_closed_(int use_file_commit)
+{
+	JFile *file = JFile_new();
+	const char committed[] = "durable-before-missing-data-commit";
+	char path[128];
+	int path_len, passed = 0;
+	FILE *stream;
+
+	if (NULL == file)
+		return 0;
+	path_len = snprintf(path, sizeof(path), "jfile_missing_data_commit_%d_%ld",
+		use_file_commit, (long)getpid());
+	if (path_len < 0 || (size_t)path_len >= sizeof(path))
+		goto done;
+	JFile_setPath_(file, path);
+	JFile_remove(file);
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_fwrite(file, (void *)committed, sizeof(committed), 1) != 1)
+		goto done;
+	JFile_commitToFile(file);
+	if (NULL == file->file || NULL == file->log ||
+		!file_contains(file, 0, committed))
+		goto done;
+
+	/* A missing data FILE must not leave an orphaned journal after commit. */
+	stream = file->file;
+	file->file = NULL;
+	if (fclose(stream) != 0)
+		goto done;
+	errno = 0;
+	if (use_file_commit)
+		JFile_commitToFile(file);
+	else
+		JFile_commitToLog(file);
+	if (NULL != file->file || NULL != file->log || errno != EIO) {
+		fprintf(stderr, "commit API kept an open journal after data loss\n");
+		goto done;
+	}
+
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_logSize(file) != 0 || !file_contains(file, 0, committed)) {
+		fprintf(stderr, "committed data was lost after fail-closed data commit\n");
 		goto done;
 	}
 	passed = 1;

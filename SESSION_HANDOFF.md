@@ -1,39 +1,36 @@
-# Current handoff — 2026-12-02 (symmetric JFile stream-pair health)
+# Current handoff — 2026-12-02 (JFile inverse commit-stream fault coverage)
 
 ## Repository state
 
-- Parent main SHA for this slice: `840c1ca448be2d52d9640c4c5084cce0fd550c64`.
+- Parent main SHA for this test-only slice: `1446e14e2a0034432d46bf9115efc8935ca8c4c3`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; read-only).
-- Main-only. No local checkout/toolchain; no local compilation is claimed.
+- Main-only. No local checkout/toolchain; no local build/test is claimed.
 
-## Verified JFile slices
+## Completed symmetric stream-pair fixes
 
-- `0014aa73729a40cd2be5972e245a3a0431ac259f`: journal-position query errors now return `(size_t)-1`; SkipDBv2 #46938307540 passed all targets and CTest 60/60.
-- `d6d36775b8568fc0864bfd11019470ef450750b8`: replay helper fails closed on `ftell()` error; SkipDBv2 #46939385486 passed all targets and CTest 60/60.
-- `9f531918cfca90a305ed33465a26f7ea1a8af42e`: missing journal is dirty/unknown-size; exact SkipDBv2 #46940570855 initially failed at the static checker before build. The checker alignment `3456ae0466ef2522cf554b32317b6c04e16cee62` then passed SkipDBv2 #46941115482 and CTest 60/60.
-- `840c1ca448be2d52d9640c4c5084cce0fd550c64`: shared validator makes `JFile_commitToFile()` and `JFile_commitToLog()` close a partial pair; SkipDBv2 #46942055794 passed CTest 60/60, Process #46942055674 and AI contract #46942055874 passed. UDP #46942055672, NFQUEUE #46942055779, Select #46942055942, NVRAM #46942055865 and 802.1x #46942055801 were pending/in progress at last check.
-- Correction to an earlier status typo: for `3456ae...`, #46941115038 is 802.1x, not Process; no Process run was established on that SHA.
-- XY-C1 runs #46940570847 (`9f531...`) and #46942055847 (`840c1...`) remain in progress at last check. For `840c...`, build step 43 `Build XY-C1` was active. No new L3 is claimed. Existing L3 remains bound only to production SHA `4b109ad4e0f9735a41235686ad194a3846218088` (#46934381965 Build/TRX/artifact PASS); physical L4 NOT VERIFIED.
+- `840c1ca448be2d52d9640c4c5084cce0fd550c64` made the two public JFile commit APIs fail closed with `EIO` on a one-sided journaling stream pair.
+- Exact-head checks for `840c1ca...`: SkipDBv2 #46942055794 PASS (Configure, all targets, CTest); NVRAM #46942055865 PASS; inventory #46942055674 PASS; handoff #46942055874 PASS; bounds #46942055942 PASS; signal/FD_SET #46942055801 PASS; NFQUEUE #46942055779 PASS; UDP receive #46942055672 PASS.
+- `1446e14e2a0034432d46bf9115efc8935ca8c4c3` extended the same consistency predicate to `JFile_needsSync()`, `JFile_logSize()`, and replay-if-needed. This closes the inverse failure where a data-stream error leaves the journal open but an empty journal was incorrectly reported as clean/size zero. Its exact-head Actions were not yet visible at the time of this checkpoint.
+- XY-C1 #46942055847 for production SHA `840c1ca...` was still running at the last reliable observation. Since `JFileJournal.c` is production input, L3 is not promoted until Build + TRX verification + artifact all pass on the same SHA. Existing L3 remains bound only to `4b109ad4e0f9735a41235686ad194a3846218088` (#46934381965); physical-router L4 is NOT VERIFIED.
 
-## Active defect
+## Current regression expansion
 
-- `JFile_truncate_()` and `JFile_syncFileWritesToDisk()` can close the data stream on I/O failure while the journal stream remains open. In journaling mode, `JFile_needsSync()` could then report clean when the journal is empty, `JFile_logSize()` could report zero, and replay-if-needed could no-op.
-- This slice introduces a pure symmetric stream-pair consistency predicate. Queries report dirty / `(size_t)-1` with `EIO` if either half is missing; replay-if-needed closes the remaining half. A regression simulates missing data stream after a durable commit, checks all three outcomes and verifies reopen preserves the committed record.
-- Exact-head SkipDBv2 and dependent Actions are pending. No local compilation is claimed.
+- Existing tests cover both commit APIs when the journal stream is missing and both state-query/replay helpers when the data stream is missing.
+- This slice adds the missing cross-check: when the data FILE is absent but the journal remains, exercise both commit entry points independently; both must close the orphaned journal with `EIO`, and reopening must preserve the last committed bytes.
+- The static checker now requires both inverse commit fault paths and their runner registration. It also fixes the prior test diagnostic's double-escaped newline.
+- Exact-head Actions for this test-only commit are pending; no local compiler execution is claimed.
 
 ## Next task
 
-1. Inspect exact-head SkipDBv2 source-contract, Configure, all targets and CTest; fix any real failure from logs.
-2. Continue with a separate concrete persistence invariant only after the stream-pair regression passes.
-3. Check exact XY-C1 runs above for Build/TRX/artifact; do not infer L3 from an in-progress build.
+1. Inspect exact-head SkipDBv2 contract, Configure/build/CTest and dependent workflows for `1446e14...` plus this test follow-up; repair genuine failures from job logs.
+2. Poll XY-C1 #46942055847 and record Build/TRX/artifact results for its exact production SHA. Do not assign L3 unless all three pass on that SHA.
+3. Continue the next evidence-backed UDB/JFile persistence invariant, preserving direct-reopen semantics, parent-stream reconciliation, durable commit markers and O(1) PID lookup.
 
 ## Commit protocol
 
-- Re-fetch main before tree creation and ref update. Complete blobs in one tree and one commit; update main with `force:false` and `expected_sha` only.
-- If main moves, rebuild on the new parent. Never force-push, create PR/work branches, or modify frozen backup.
-- PENDING is not PASS; host-only XY-C1 is not firmware validation.
-
----
+- Re-fetch main before tree creation and before expected-SHA ref update. Create every changed blob, one complete tree and one commit with the observed parent; update only main with `force:false` and exact `expected_sha`.
+- If main moves, rebuild on the new parent. Never force-push, create branches/PRs, or touch the frozen backup.
+- PENDING is not PASS.
 
 # Current handoff — 2026-12-02 (UDB journal-stream health regression)
 

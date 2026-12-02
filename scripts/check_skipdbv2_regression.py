@@ -4540,7 +4540,12 @@ if (
     "JFile_closeAfterPersistenceFailure_(self, EIO);" not in stream_pair_body or
     "JFile_validateStreamPair_(self)" not in commit_to_file_body or
     "JFile_validateStreamPair_(self)" not in commit_to_log_body or
-    "test_missing_journal_commit_methods_fail_closed" not in journal_test
+    "test_missing_journal_commit_methods_fail_closed" not in journal_test or
+    "static int test_missing_data_commit_fails_closed_(int use_file_commit)" not in journal_test or
+    "commit API kept an open journal after data loss" not in journal_test or
+    "committed data was lost after fail-closed data commit" not in journal_test or
+    "test_missing_data_commit_fails_closed_(1)" not in journal_test or
+    "test_missing_data_commit_fails_closed_(0)" not in journal_test
 ):
     raise SystemExit("JFile commit APIs must fail closed when the journal stream pair is incomplete")
 write_if_needed_start = jfile_journal_source.find(

@@ -1,3 +1,11 @@
+## 2026-12-02 — Exercise commit APIs with a missing data stream
+
+- Extended the stream-pair regression to complement the existing missing-journal path: detach/close the data FILE while the journal remains open, invoke each public commit API independently, require both streams closed with `EIO`, then reopen and verify the prior committed payload remains intact.
+- The existing missing-data query/replay regression is retained. The source-contract checker now requires both commit API calls and their recovery assertion. Corrected a double-escaped newline in the pre-existing journal-loss diagnostic.
+- Parent `1446e14e2a0034432d46bf9115efc8935ca8c4c3`; exact-head Actions for this test-only extension are pending. The preceding SHA `840c1ca...` passed SkipDBv2, NVRAM, inventory, handoff, bounds, signal/FD_SET, NFQUEUE and UDP checks; its XY-C1 run was still in progress. No local build/test is claimed.
+
+---
+
 ## 2026-12-02 — Detect either missing half of an active JFile stream pair
 
 - `JFile_truncate_()` and `JFile_syncFileWritesToDisk()` can close the data FILE while leaving its journal FILE open. In journaling mode an empty journal then looked clean and had size zero, and replay-if-needed could no-op.
