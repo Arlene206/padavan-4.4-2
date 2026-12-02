@@ -1991,6 +1991,26 @@ jobs:
             trunk/user/rc/src/tests/rc_notify_batch_policy.c \
             -o "$RUNNER_TEMP/rc-notify-batch-policy"
           ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/rc-notify-batch-policy"
+          python3 - <<'PY'
+          from pathlib import Path
+
+          rc = Path("trunk/user/rc/src/rc.c").read_text()
+          init = Path("trunk/user/rc/src/init.c").read_text()
+          header = Path("trunk/user/rc/src/rc.h").read_text()
+          compact = " ".join(rc.split())
+          assert "errno = 0; entry = readdir(directory);" in compact
+          assert "errno = 0; pending_entry = readdir(directory);" in compact
+          assert "queue_read_error = errno;" in compact
+          assert 'rc_notify_schedule_read_retry("iterate notification directory",' in compact
+          assert "rc_notify_read_retry_state_take(&rc_notify_read_retry_state);" in compact
+          retry_callback = rc.split("rc_notify_retry_deferred_read_error(void)", 1)[1]
+          assert "rc_notify_read_retry_state_is_pending" in retry_callback
+          assert "handle_notifications();" in retry_callback
+          alarm_block = init.split("if (signal_state.alarm_pending)", 1)[1]
+          assert "rc_notify_retry_deferred_read_error();" in alarm_block
+          assert "void rc_notify_retry_deferred_read_error(void);" in header
+          print("RC notification directory read errors schedule a delayed bounded retry: PASS")
+          PY
       - name: Compile and run firmware-update first-stop errno policy regression
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \

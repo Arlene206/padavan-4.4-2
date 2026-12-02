@@ -50,6 +50,30 @@ test_deferred_hotplug_retry_lifecycle(void)
 }
 
 static void
+test_notification_directory_read_retry_lifecycle(void)
+{
+	rc_notify_read_retry_state_t state = { 0 };
+
+	assert(RC_NOTIFY_READ_RETRY_DELAY_SECONDS == 5);
+	assert(!rc_notify_read_retry_state_is_pending(&state));
+	rc_notify_read_retry_state_record(&state, 0);
+	assert(!rc_notify_read_retry_state_is_pending(&state));
+	rc_notify_read_retry_state_record(&state, EIO);
+	assert(rc_notify_read_retry_state_is_pending(&state));
+	assert(rc_notify_read_retry_state_take(&state));
+	assert(!rc_notify_read_retry_state_is_pending(&state));
+	assert(!rc_notify_read_retry_state_take(&state));
+	rc_notify_read_retry_state_record(&state, EACCES);
+	assert(rc_notify_read_retry_state_is_pending(&state));
+	rc_notify_read_retry_state_record(&state, 0);
+	assert(rc_notify_read_retry_state_take(&state));
+	assert(!rc_notify_read_retry_state_take(&state));
+	rc_notify_read_retry_state_record(NULL, EIO);
+	assert(!rc_notify_read_retry_state_is_pending(NULL));
+	assert(!rc_notify_read_retry_state_take(NULL));
+}
+
+static void
 test_batch_error_is_sticky_after_later_success(void)
 {
 	int result = 0;
@@ -78,6 +102,7 @@ main(void)
 	assert(rc_notify_merge_action_result(-1, 0) == -1);
 	assert(rc_notify_merge_action_result(-1, EBUSY) == -1);
 	test_batch_error_is_sticky_after_later_success();
+	test_notification_directory_read_retry_lifecycle();
 	test_deferred_hotplug_event_retry_mapping();
 	test_deferred_hotplug_retry_lifecycle();
 

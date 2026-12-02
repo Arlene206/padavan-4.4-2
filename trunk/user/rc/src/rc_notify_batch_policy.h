@@ -44,6 +44,39 @@ rc_notify_batch_should_requeue(unsigned int entries_seen, int queue_pending,
 	       entries_seen >= RC_NOTIFY_BATCH_LIMIT;
 }
 
+#define RC_NOTIFY_READ_RETRY_DELAY_SECONDS 5
+
+typedef struct {
+	int pending;
+} rc_notify_read_retry_state_t;
+
+static inline void
+rc_notify_read_retry_state_record(rc_notify_read_retry_state_t *state,
+				  int read_status)
+{
+	if (state && read_status != 0)
+		state->pending = 1;
+}
+
+static inline int
+rc_notify_read_retry_state_is_pending(const rc_notify_read_retry_state_t *state)
+{
+	return state && state->pending != 0;
+}
+
+/* Consume the scheduled retry when a new queue-drain pass begins. */
+static inline int
+rc_notify_read_retry_state_take(rc_notify_read_retry_state_t *state)
+{
+	int pending;
+
+	if (!state)
+		return 0;
+	pending = state->pending != 0;
+	state->pending = 0;
+	return pending;
+}
+
 /* Notification handlers retain the incomplete marker only for negative
  * action results. Normalize errno-style positive service failures as well. */
 static inline int

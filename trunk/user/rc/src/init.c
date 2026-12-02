@@ -1255,6 +1255,8 @@ init_main_loop(void)
 			if (router_ready)
 				on_deferred_hotplug_dev();
 #endif
+			if (router_ready)
+				rc_notify_retry_deferred_read_error();
 		}
 	}
 }

@@ -2596,32 +2596,77 @@ rc_notify_retry_deferred_hotplug_events(void)
 	if (rc_deferred_hotplug_retry_mask) alarm(5);
 }
 
+
+static rc_notify_read_retry_state_t rc_notify_read_retry_state = { 0 };
+
+static void
+rc_notify_schedule_read_retry(const char *operation, int read_status)
+{
+	unsigned int previous_alarm;
+
+	if (read_status <= 0)
+		read_status = EIO;
+	rc_notify_read_retry_state_record(&rc_notify_read_retry_state,
+					  read_status);
+
+	/*
+	 * SIGALRM is shared by deferred PID 1 work. Move the retry earlier when
+	 * its current deadline is later, but never postpone an earlier deadline.
+	 */
+	previous_alarm = alarm(RC_NOTIFY_READ_RETRY_DELAY_SECONDS);
+	if (previous_alarm > 0 &&
+	    previous_alarm < RC_NOTIFY_READ_RETRY_DELAY_SECONDS)
+		alarm(previous_alarm);
+
+	logmessage(LOGNAME,
+		   "RC notification queue %s failed (errno=%d); retry scheduled",
+		   operation ? operation : "read", read_status);
+}
+
 void
 handle_notifications(void)
 {
 	int i, stop_handle = 0, queue_pending = 0;
 	int notify_dir_fd, incomplete_dir_fd, queue_fd;
+	int queue_read_error = 0;
 	DIR *directory;
 	struct dirent *pending_entry;
 
+	/* An explicit SIGUSR1 pass supersedes any delayed read-error retry. */
+	rc_notify_read_retry_state_take(&rc_notify_read_retry_state);
+
 	notify_dir_fd = rc_notify_queue_open_dir(DIR_RC_NOTIFY, 0);
-	if (notify_dir_fd < 0)
+	if (notify_dir_fd < 0) {
+		rc_notify_schedule_read_retry("open notification directory", errno);
 		return;
+	}
 	incomplete_dir_fd = rc_notify_queue_open_dir(DIR_RC_INCOMPLETE, 0);
 	if (incomplete_dir_fd < 0) {
+		int open_error = errno;
+
 		close(notify_dir_fd);
+		rc_notify_schedule_read_retry("open incomplete-marker directory",
+					      open_error);
 		return;
 	}
 	directory = fdopendir(notify_dir_fd);
 	if (!directory) {
+		int directory_error = errno;
+
 		close(notify_dir_fd);
 		close(incomplete_dir_fd);
+		rc_notify_schedule_read_retry("open notification directory stream",
+					      directory_error);
 		return;
 	}
 	queue_fd = dirfd(directory);
 	if (queue_fd < 0) {
+		int directory_error = errno;
+
 		closedir(directory);
 		close(incomplete_dir_fd);
+		rc_notify_schedule_read_retry("obtain notification directory descriptor",
+					      directory_error);
 		return;
 	}
 
@@ -2631,9 +2676,13 @@ handle_notifications(void)
 		struct dirent *entry;
 		int action_result = 0;
 		
+		errno = 0;
 		entry = readdir(directory);
-		if (!entry)
+		if (!entry) {
+			if (errno != 0)
+				queue_read_error = errno;
 			break;
+		}
 		if (strcmp(entry->d_name, ".") == 0)
 			continue;
 		if (strcmp(entry->d_name, "..") == 0)
@@ -3612,8 +3661,12 @@ handle_notifications(void)
 			errno = 0;
 			pending_entry = readdir(directory);
 			if (!pending_entry) {
-				if (errno != 0)
-					logmessage(LOGNAME, "cannot inspect remaining RC notifications (errno=%d)", errno);
+				if (errno != 0) {
+					queue_read_error = errno;
+					logmessage(LOGNAME,
+						   "cannot inspect remaining RC notifications (errno=%d)",
+						   queue_read_error);
+				}
 				break;
 			}
 			if (!rc_notify_event_name_is_safe(pending_entry->d_name))
@@ -3627,6 +3680,10 @@ handle_notifications(void)
 	if (rc_notify_batch_should_requeue(i, queue_pending, stop_handle) &&
 	    kill(1, SIGUSR1) != 0)
 		logmessage(LOGNAME, "cannot reschedule remaining RC notifications (errno=%d)", errno);
+
+	if (queue_read_error != 0)
+		rc_notify_schedule_read_retry("iterate notification directory",
+					      queue_read_error);
 
 	closedir(directory);
 	close(incomplete_dir_fd);
@@ -4063,3 +4120,10 @@ main(int argc, char **argv)
 	return ret;
 }
 
+
+void
+rc_notify_retry_deferred_read_error(void)
+{
+	if (rc_notify_read_retry_state_is_pending(&rc_notify_read_retry_state))
+		handle_notifications();
+}
