@@ -129,9 +129,11 @@ if ! optware_lifecycle_start_services "$tmpdir/services-empty"; then
 fi
 
 # Checked NVRAM reads must preserve backend errors and missing-key semantics.
+NVRAM_TEST_MODE_FILE="$tmpdir/nvram-test-mode"
+export NVRAM_TEST_MODE_FILE
 write_mock "$tmpdir/bin/nvram" <<'MOCK'
 [ "$1" = "get_checked" ] && [ "$2" = "optw_enable" ] || exit 64
-case "${NVRAM_TEST_MODE:-missing}" in
+case "$(cat "$NVRAM_TEST_MODE_FILE")" in
 	mode1) printf '1\n' ;;
 	mode2) printf '2\n' ;;
 	missing) exit 0 ;;
@@ -139,22 +141,26 @@ case "${NVRAM_TEST_MODE:-missing}" in
 	*) exit 65 ;;
 esac
 MOCK
-NVRAM_TEST_MODE=mode1 optware_lifecycle_read_enable_mode > "$tmpdir/nvram-mode"
+printf '%s\n' mode1 > "$NVRAM_TEST_MODE_FILE"
+optware_lifecycle_read_enable_mode > "$tmpdir/nvram-mode"
 [ "$(cat "$tmpdir/nvram-mode")" = "1" ] || {
 	echo "checked Optware selector read lost mode 1" >&2
 	exit 1
 }
-NVRAM_TEST_MODE=mode2 optware_lifecycle_read_enable_mode > "$tmpdir/nvram-mode"
+printf '%s\n' mode2 > "$NVRAM_TEST_MODE_FILE"
+optware_lifecycle_read_enable_mode > "$tmpdir/nvram-mode"
 [ "$(cat "$tmpdir/nvram-mode")" = "2" ] || {
 	echo "checked Optware selector read lost mode 2" >&2
 	exit 1
 }
-NVRAM_TEST_MODE=missing optware_lifecycle_read_enable_mode > "$tmpdir/nvram-mode"
+printf '%s\n' missing > "$NVRAM_TEST_MODE_FILE"
+optware_lifecycle_read_enable_mode > "$tmpdir/nvram-mode"
 [ ! -s "$tmpdir/nvram-mode" ] || {
 	echo "missing Optware selector did not remain empty" >&2
 	exit 1
 }
-if NVRAM_TEST_MODE=failure optware_lifecycle_read_enable_mode > "$tmpdir/nvram-mode"; then
+printf '%s\n' failure > "$NVRAM_TEST_MODE_FILE"
+if optware_lifecycle_read_enable_mode > "$tmpdir/nvram-mode"; then
 	echo "NVRAM backend failure was reported as a successful Optware selector read" >&2
 	exit 1
 else
