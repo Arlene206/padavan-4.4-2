@@ -8,7 +8,7 @@
 #include <unistd.h>
 
 /* Close both halves of a journaled file after an ambiguous journal failure. */
-static void JFile_closeAfterJournalFailure_(JFile *self, int error_number)
+static void JFile_closeAfterPersistenceFailure_(JFile *self, int error_number)
 {
 	if (error_number == 0)
 		error_number = EIO;
@@ -103,7 +103,7 @@ fatalError:
 
 	fprintf(stderr, "JFile: FATAL ERROR: invalid log file '%s' - may result in inconsistency\n",
 		(self && self->logPath) ? self->logPath : "(unknown)");
-	JFile_closeAfterJournalFailure_(self, saved_errno);
+	JFile_closeAfterPersistenceFailure_(self, saved_errno);
 	return 0;
 }
 }
@@ -145,13 +145,18 @@ void JFile_commitToLog(JFile *self)
 			return;
 		log_pos = ftell(self->log);
 		if (log_pos < 0) {
-			JFile_closeAfterJournalFailure_(self, errno);
+			JFile_closeAfterPersistenceFailure_(self, errno);
 			return;
 		}
-		if (log_pos > 0)
+		if (log_pos > 0) {
 			JFile_syncLogWritesToDisk(self);
-	} else {
+			if (NULL == self->log)
+				JFile_closeAfterPersistenceFailure_(self, errno);
+		}
+	} else if (NULL != self->file) {
 		JFile_syncFileWritesToDisk(self);
+		if (NULL == self->file)
+			JFile_closeAfterPersistenceFailure_(self, errno);
 	}
 }
 
@@ -220,6 +225,6 @@ fail:
 
 	fprintf(stderr, "JFile: unable to trim journal '%s' safely\n",
 		self->logPath ? self->logPath : "(unknown)");
-	JFile_closeAfterJournalFailure_(self, saved_errno);
+	JFile_closeAfterPersistenceFailure_(self, saved_errno);
 }
 }

@@ -678,6 +678,59 @@ static int test_journal_failures_close_both_streams(void)
 		fprintf(stderr, "incomplete journal was not discarded after failed clipping\n");
 		goto done;
 	}
+	JFile_close(file);
+
+	/* A failed journal flush must close the data stream after log teardown. */
+	path_len = snprintf(path, sizeof(path), "jfile_log_sync_failure_test_%ld",
+		(long)getpid());
+	if (path_len < 0 || (size_t)path_len >= sizeof(path))
+		goto done;
+	JFile_setPath_(file, path);
+	JFile_remove(file);
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_fwrite(file, (void *)pending, sizeof(pending), 1) != 1)
+		goto done;
+	jfile_failure_stream = file->log;
+	jfile_fail_fflush_once = 1;
+	errno = 0;
+	JFile_commitToLog(file);
+	if (file->file != NULL || file->log != NULL || errno != EIO) {
+		fprintf(stderr, "journal flush failure left the data stream open\n");
+		goto done;
+	}
+	jfile_failure_stream = NULL;
+	jfile_fail_fflush_once = 0;
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		file->maxPos != 0 || JFile_logSize(file) != 0) {
+		fprintf(stderr, "failed journal flush left an incomplete transaction\n");
+		goto done;
+	}
+	JFile_close(file);
+
+	/* Direct-write durability failure must not leave the companion log open. */
+	path_len = snprintf(path, sizeof(path), "jfile_data_sync_failure_test_%ld",
+		(long)getpid());
+	if (path_len < 0 || (size_t)path_len >= sizeof(path))
+		goto done;
+	JFile_setPath_(file, path);
+	JFile_remove(file);
+	JFile_setJournalingOn_(file, 0);
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_fwrite(file, (void *)payload, sizeof(payload), 1) != 1)
+		goto done;
+	jfile_failure_stream = file->file;
+	jfile_fail_fflush_once = 1;
+	errno = 0;
+	JFile_commitToLog(file);
+	if (file->file != NULL || file->log != NULL || errno != EIO) {
+		fprintf(stderr, "direct-write durability failure left the journal stream open\n");
+		goto done;
+	}
+	jfile_failure_stream = NULL;
+	jfile_fail_fflush_once = 0;
 
 	passed = 1;
 

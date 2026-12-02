@@ -616,7 +616,7 @@ checks = {
     ],
     "trunk/user/skipdbv2/skipdbv2/jfile/JFileJournal.c": [
         "#include <errno.h>",
-        "static void JFile_closeAfterJournalFailure_(JFile *self, int error_number)",
+        "static void JFile_closeAfterPersistenceFailure_(JFile *self, int error_number)",
         "JFile_close(self);",
         "JFile_closeAfterJournalFailure_(self, saved_errno);",
         "JFile_closeAfterJournalFailure_(self, errno);",
@@ -667,6 +667,8 @@ checks = {
     ],
     "trunk/user/skipdbv2/skipdbv2/tests/jfile_journal.c": [
         "test_journal_failures_close_both_streams",
+        "journal flush failure left the data stream open",
+        "direct-write durability failure left the journal stream open",
         "JFile_applyLogToFile(file) != 0",
         "journal replay failure left a partially applied database open",
         "recovered journal was not replayed after transient failure",
