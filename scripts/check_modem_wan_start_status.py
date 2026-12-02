@@ -205,10 +205,11 @@ assert ras_conf_compact.index("if(snapshot_status!=0)") < ras_conf_compact.index
 assert ras_conf_compact.index("if(modem_type_status!=0)") < ras_conf_compact.index("ppp_options_file_open(call_path)")
 assert "if (snapshot_status != 0)" in ras_conf_writer
 assert "if (modem_type_status != 0)" in ras_conf_writer
-assert "mtu_status = get_modem_mtu_status(&modem_mtu);" in ras_conf_writer
+mtu_snapshot_read = "modem_wan_mtu_read_status(1,0,modem_mtu_value,&modem_mtu)"
+assert mtu_snapshot_read in ras_conf_compact
+assert "get_modem_mtu_status(&modem_mtu)" not in ras_conf_compact
 assert "if (mtu_status != 0)" in ras_conf_writer
-assert "modem_mtu" in ras_conf_writer
-assert ras_conf_writer.index("get_modem_mtu_status(&modem_mtu)") < ras_conf_writer.index("ppp_options_file_open(call_path)")
+assert ras_conf_compact.index(mtu_snapshot_read) < ras_conf_compact.index("if(mtu_status!=0)") < ras_conf_compact.index("ppp_options_file_open(call_path)")
 assert ras_conf_compact.index("rc_wan_nvram_copy_snapshot(") < ras_conf_compact.index(
     "ppp_options_file_open(call_path)"
 )
