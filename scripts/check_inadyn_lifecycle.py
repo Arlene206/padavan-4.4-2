@@ -181,11 +181,23 @@ assert "inadyn_config_file_read_verbose_status" in config_file_header
 assert "test_checked_verbosity_preserves_legacy_defaults_and_backend_errors" in config_file_test
 
 config_writer = body("write_inadyn_conf(const char *conf_file)")
+snapshot_reader = body("inadyn_config_nvram_snapshot_read(char **config_value)")
+assert "rc_wan_nvram_copy_value(" in snapshot_reader
+assert "inadyn_config_file_read_integer_status(" in snapshot_reader
+assert "if (ddns_source == 2)" in snapshot_reader
+assert "INADYN_CFG_MAN_IFNAME" in snapshot_reader
+assert 'inadyn_config_nvram_names[INADYN_CFG_MAN_IFNAME]' in snapshot_reader
+assert "inadyn_nvram_snapshot_end(&transaction)" in snapshot_reader
+assert "rc_wan_nvram_write_status(end_result, end_errno)" in snapshot_reader
+assert snapshot_reader.index("inadyn_config_file_read_integer_status(") < snapshot_reader.index("if (ddns_source == 2)") < snapshot_reader.index('config_value[INADYN_CFG_MAN_IFNAME]')
+assert "inadyn_config_nvram_snapshot_read(config_value)" in config_writer
+assert "get_man_ifname(" not in config_writer
+assert "config_value[INADYN_CFG_MAN_IFNAME]" in config_writer
 assert config_writer.count("inadyn_config_file_clear_sensitive(") == 2
 assert config_writer.count("free(config_storage);") == 2
 assert config_writer.index("inadyn_config_file_clear_sensitive(") < config_writer.index("free(config_storage);")
 assert config_writer.rindex("inadyn_config_file_clear_sensitive(") < config_writer.rindex("free(config_storage);")
-snapshot_call = config_writer.index("rc_wan_nvram_copy_snapshot(")
+snapshot_call = config_writer.index("inadyn_config_nvram_snapshot_read(config_value)")
 parse_first = config_writer.index('inadyn_parse_config_integer("ddns_period"')
 config_open = config_writer.index("inadyn_config_file_open(")
 assert snapshot_call < parse_first < config_open
@@ -203,7 +215,7 @@ for key in ("ddns_period", "ddns_forced", "ddns_source", "ddns_ipv6",
             "ddns_checkip", "ddns2_checkip", "ddns_server_x", "ddns_hostname_x",
             "ddns_hostname2_x", "ddns_hostname3_x", "ddns_username_x",
             "ddns_passwd_x", "ddns_cst_svr", "ddns_cst_url", "ddns2_server",
-            "ddns2_hname", "ddns2_user", "ddns2_pass"):
+            "ddns2_hname", "ddns2_user", "ddns2_pass", "wan0_ifname"):
     assert '"' + key + '"' in config_names, "snapshot omits " + key
 assert 'i_ddns1_wildcard ? "true" : "false"' in config_writer
 assert 'i_ddns2_ssl ? "true" : "false"' in config_writer

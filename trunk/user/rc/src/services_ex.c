@@ -3674,6 +3674,7 @@ enum inadyn_config_nvram_field {
 	INADYN_CFG_DDNS2_HOSTNAME,
 	INADYN_CFG_DDNS2_USERNAME,
 	INADYN_CFG_DDNS2_PASSWORD,
+	INADYN_CFG_MAN_IFNAME,
 	INADYN_CFG_FIELD_COUNT
 };
 
@@ -3685,7 +3686,8 @@ static const char *const inadyn_config_nvram_names[INADYN_CFG_FIELD_COUNT] = {
 	"ddns_checkip", "ddns2_checkip", "ddns_server_x", "ddns_hostname_x",
 	"ddns_hostname2_x", "ddns_hostname3_x", "ddns_username_x",
 	"ddns_passwd_x", "ddns_cst_svr", "ddns_cst_url", "ddns2_server",
-	"ddns2_hname", "ddns2_user", "ddns2_pass"
+	"ddns2_hname", "ddns2_user", "ddns2_pass",
+	"wan0_ifname"
 };
 
 static int
@@ -3705,6 +3707,76 @@ static int
 inadyn_nvram_snapshot_end(void *context)
 {
 	return nvram_transaction_end((struct nvram_transaction *)context);
+}
+
+/*
+ * Read the management interface only when DDNS uses the MAN address source.
+ * The selector and interface name must come from the same locked NVRAM
+ * generation; get_man_ifname() uses nvram_safe_get() and hides backend errors.
+ */
+static int
+inadyn_config_nvram_snapshot_read(char **config_value)
+{
+	struct nvram_transaction transaction;
+	size_t field_index;
+	int begin_result, begin_errno, status, end_result, end_errno, end_status;
+	int ddns_source = 0;
+
+	if (!config_value)
+		return EINVAL;
+	for (field_index = 0; field_index < INADYN_CFG_FIELD_COUNT; field_index++) {
+		if (!config_value[field_index])
+			return EINVAL;
+		config_value[field_index][0] = '\0';
+	}
+
+	memset(&transaction, 0, sizeof(transaction));
+	transaction.lock_fd = -1;
+	errno = 0;
+	begin_result = inadyn_nvram_snapshot_begin(&transaction);
+	begin_errno = errno;
+	status = rc_wan_nvram_write_status(begin_result, begin_errno);
+	if (status != 0) {
+		errno = status;
+		return status;
+	}
+
+	for (field_index = 0; field_index < INADYN_CFG_FIELD_COUNT; field_index++) {
+		if (field_index == INADYN_CFG_MAN_IFNAME)
+			continue;
+		status = rc_wan_nvram_copy_value(
+			inadyn_nvram_snapshot_get, &transaction,
+			inadyn_config_nvram_names[field_index],
+			config_value[field_index], INADYN_CONFIG_VALUE_SIZE);
+		if (status != 0)
+			break;
+	}
+
+	if (status == 0)
+		status = inadyn_config_file_read_integer_status(
+			1, 0, config_value[INADYN_CFG_DDNS_SOURCE], 0, 0, 2,
+			&ddns_source);
+	if (status == 0 && ddns_source == 2) {
+		status = rc_wan_nvram_copy_value(
+			inadyn_nvram_snapshot_get, &transaction,
+			inadyn_config_nvram_names[INADYN_CFG_MAN_IFNAME],
+			config_value[INADYN_CFG_MAN_IFNAME],
+			INADYN_CONFIG_VALUE_SIZE);
+	}
+
+	errno = 0;
+	end_result = inadyn_nvram_snapshot_end(&transaction);
+	end_errno = errno;
+	end_status = rc_wan_nvram_write_status(end_result, end_errno);
+	if (status == 0)
+		status = end_status;
+
+	if (status != 0) {
+		for (field_index = 0; field_index < INADYN_CFG_FIELD_COUNT; field_index++)
+			config_value[field_index][0] = '\0';
+		errno = status;
+	}
+	return status;
 }
 
 static int
@@ -3730,8 +3802,6 @@ write_inadyn_conf(const char *conf_file)
 {
 	FILE *fp = NULL;
 	char staged_path[PATH_MAX] = { 0 };
-	struct nvram_transaction transaction;
-	struct rc_wan_nvram_snapshot_field fields[INADYN_CFG_FIELD_COUNT];
 	char *config_storage;
 	char *config_value[INADYN_CFG_FIELD_COUNT];
 	size_t field_index;
@@ -3742,7 +3812,6 @@ write_inadyn_conf(const char *conf_file)
 	char *ddns1_hname[3], *ddns1_user, *ddns1_pass, *ddns1_svr, *ddns1_url;
 	char *ddns2_hname,    *ddns2_user, *ddns2_pass;
 	const char *ddns1_svc, *ddns2_svc;
-	const char *management_ifname;
 	char wan_ifname[16];
 
 	config_storage = (char *)calloc(INADYN_CFG_FIELD_COUNT,
@@ -3752,19 +3821,10 @@ write_inadyn_conf(const char *conf_file)
 		logmessage(LOGNAME, "cannot allocate Inadyn NVRAM snapshot");
 		return 0;
 	}
-	for (field_index = 0; field_index < INADYN_CFG_FIELD_COUNT; field_index++) {
+	for (field_index = 0; field_index < INADYN_CFG_FIELD_COUNT; field_index++)
 		config_value[field_index] = config_storage +
 			field_index * INADYN_CONFIG_VALUE_SIZE;
-		fields[field_index].param_name = inadyn_config_nvram_names[field_index];
-		fields[field_index].destination = config_value[field_index];
-		fields[field_index].destination_size = INADYN_CONFIG_VALUE_SIZE;
-	}
-	memset(&transaction, 0, sizeof(transaction));
-	transaction.lock_fd = -1;
-	read_status = rc_wan_nvram_copy_snapshot(
-		fields, INADYN_CFG_FIELD_COUNT, inadyn_nvram_snapshot_begin,
-		inadyn_nvram_snapshot_get, inadyn_nvram_snapshot_end,
-		&transaction);
+	read_status = inadyn_config_nvram_snapshot_read(config_value);
 	if (read_status != 0) {
 		saved_errno = read_status;
 		logmessage(LOGNAME,
@@ -3821,8 +3881,10 @@ write_inadyn_conf(const char *conf_file)
 			goto failed;
 		}
 	} else if (i_ddns_source == 2) {
-		management_ifname = get_man_ifname(0);
-		if (management_ifname != NULL && management_ifname[0] != '\0') {
+		const char *management_ifname =
+			config_value[INADYN_CFG_MAN_IFNAME];
+
+		if (management_ifname[0] != '\0') {
 			interface_status = wan_ifname_copy(wan_ifname, sizeof(wan_ifname),
 							 management_ifname);
 			if (interface_status != 0) {
