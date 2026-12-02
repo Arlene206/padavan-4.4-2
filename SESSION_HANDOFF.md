@@ -2,25 +2,23 @@
 
 ## Current repository state
 
-- Main SHA at the start of this checker repair: 898f3a50ab5d9d6caa1e711cb5c40a9ad9b7fa5b. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
-- Exact SHA MTD run #46814495387 failed only in the final Python checker at line 188: the assertion compared a multi-line `mtd_write_cleanup_failure(close, free, -1, str, saved_errno)` call as one literal string. All MTD shell and C regressions passed, including the new geometry validation test; the final checker stopped before reporting completion.
-- This repair normalizes the whitespace-sensitive checker contract into two stable fragments. It also preserves ENOSPC in a local variable before printing the final-partition error, avoiding a possible stderr-side errno overwrite.
-- Exact SHA AI handoff #46814495390 PASS; process inventory #46814495427 PASS; MiniUPnP select #46814495456, UDP #46814495481 and NFQUEUE #46814495534 PASS. NVRAM #46814495688 and 802.1x #46814495500 were still running at last poll.
-- XY-C1 #46814495421 was in `Build XY-C1`; no Build/TRX/artifact result yet.
-- No physical-router validation has been performed; hardware L4 is NOT VERIFIED.
+- Main SHA at the start of this MTD checker repair: a9f35192057a72e14315f1ce6f9bd580820bd715. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
+- MTD #46814495387 on parent `898f3a50ab5d9d6caa1e711cb5c40a9ad9b7fa5b` ran every shell and C regression successfully; only the Python source checker failed because its expected `mtd_write_cleanup_failure(...,-1,str,saved_errno)` token was written as one physical line while the production call wraps arguments. This checker repair splits the assertion and includes progress policy context.
+- AI handoff #46814495390, process inventory #46814495427, MiniUPnP select/UDP/NFQUEUE #46814495456/#46814495481/#46814495534 and 802.1x #46814495500 PASS on `898f3a5`. NVRAM #46814495688 was still in its raw ioctl audit.
+- XY-C1 #46814495421 on `898f3a5` was in Build XY-C1 at last poll; not yet evidence of successful build/TRX/artifact upload. New commit changes only checker/docs; its firmware workflow rerun may be host-only if no production source changed.
+- No physical-router validation; hardware L4 NOT VERIFIED.
 
-## Active task — Fix rollover checker formatting and preserve final ENOSPC
+## Active task — Make MTD checker independent of line wrapping
 
-- The production close failure branch is correct, but the checker incorrectly assumed all five function arguments fit on one physical line. The actual call wraps after `-1,`; update the checker to assert call prefix and trailing arguments independently.
-- The final-partition branch now stores `ENOSPC` before `fprintf()`, then passes the saved error to cleanup.
-- The preceding exact SHA MTD workflow ran all its shell and C regressions successfully. Only the final Python source contract failed.
+- The prior checker update fixed the production source contract but itself retained a whitespace-sensitive string for a multi-line call. The source implementation is correct; the matcher now asserts prefix and trailing argument fragments independently.
+- No production MTD code changes in this checker-only follow-up.
 
 ## Exact validation and next action
 
-- Parent SHA #46814495387: shell tests PASS; buffer-capacity, close-result, geometry and JFFS2 C regressions PASS; source checker FAIL at the whitespace-sensitive rollover-close assertion.
-- Parent exact-SHA handoff #46814495390 PASS. MiniUPnP select/UDP/NFQUEUE and process inventory PASS. NVRAM and 802.1x were pending; XY-C1 #46814495421 was running Build XY-C1.
-- Next GPT first action: inspect exact-head MTD, XY-C1, NVRAM, 802.1x and handoff runs for this commit. Firmware L3 only if Build, TRX verification and artifact upload all succeed on this exact source SHA. No hardware L4 claim.
-- Then continue independent MTD write-path audits.
+- Parent exact-SHA MTD #46814495387: all shell and C regressions PASS (including the new geometry validation regression); source checker failed at line 188 on its one-line argument matcher.
+- Parent AI handoff #46814495390, process inventory #46814495427, MiniUPnP select/UDP/NFQUEUE and 802.1x PASS. NVRAM audit was still running; XY-C1 build was in progress on parent source.
+- Next GPT first action: inspect exact-head MTD and handoff checks for this change, then confirm XY-C1 source Build/TRX/artifact status for the production SHA `898f3a5`. No L3 unless all three target stages pass; no hardware L4 claim.
+- Continue remaining independent MTD and platform call-site audit.
 
 ## Cross-session execution mandate
 

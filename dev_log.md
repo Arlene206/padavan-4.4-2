@@ -1,3 +1,13 @@
+## 2026-12-02 UTC — Make rollover checker robust to wrapped function arguments
+
+- Parent main SHA: a9f35192057a72e14315f1ce6f9bd580820bd715.
+- Exact-SHA MTD #46814495387 on `898f3a50ab5d9d6caa1e711cb5c40a9ad9b7fa5b` passed all shell and C tests but failed at checker line 188 because the five-argument close cleanup call wraps across lines.
+- Split the assertion into stable function-prefix and trailing-argument checks and bind it to the progress-validation portion of the rollover block. This is a checker-only repair.
+- On parent `898f3a5`, AI handoff #46814495390, process inventory #46814495427, MiniUPnP select/UDP/NFQUEUE #46814495456/#46814495481/#46814495534 and 802.1x #46814495500 PASS. NVRAM #46814495688 and XY-C1 #46814495421 were still running.
+- Resulting commit: THIS COMMIT.
+
+---
+
 ## 2026-12-02 UTC — Fix MTD rollover checker whitespace and preserve final ENOSPC
 
 - Parent main SHA: 898f3a50ab5d9d6caa1e711cb5c40a9ad9b7fa5b.
