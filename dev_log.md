@@ -1,3 +1,13 @@
+## 2026-12-02 UTC — Repair JFFS2 input regression declaration order
+
+- Parent: 19de43398f5c837f55089adb041789ccd6cb8564.
+- Exact MTD Actions #46806723322 caught a C test harness issue before executing the new input cases: reset() initialized callback-state globals declared later, so GNU89 compilation failed with undeclared identifiers. All earlier MTD host regressions in the same job passed; the new JFFS2 test and final static checker were skipped.
+- Moved the mock open/fstat/read/close state declarations above reset(); no production code changed in this repair.
+- Exact-SHA rerun is pending. Do not report the JFFS2 source-input callback test as passing until it compiles and executes.
+- Separate XY-C1 run #46806723280 was still in progress; its previous source SHA link failure on missing indicate_writing/mtd_dump requires investigation.
+
+---
+
 ## 2026-12-02 UTC — JFFS2 source input errors fail closed
 
 - Parent: 02bb4fb424f17003d409eafa76e373bd8d14c903 (docs-only descendant of JFFS2 output source SHA 5a44929ce4288bc3919e962bc5d68ad7301fd5f4).

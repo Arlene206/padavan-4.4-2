@@ -37,6 +37,14 @@ static off_t mock_lseek(int fd, off_t offset, int whence)
     if (seek_error) { errno = seek_error; return (off_t)-1; }
     return (off_t)1000 + offset;
 }
+static int open_calls, open_error_at, open_error, open_fd, open_flags;
+static int open_results[4], open_errors[4];
+static int fstat_calls, fstat_error, fstat_result;
+static off_t fstat_size;
+static int read_calls, read_error_at, read_error;
+static ssize_t read_results[8];
+static int close_calls, close_error, close_fd;
+
 static void reset(void)
 {
     erase_calls = erase_fd = erase_offset = erase_error = 0;
@@ -59,14 +67,6 @@ static int fail(const char *message)
     fprintf(stderr, "JFFS2 MTD output failure propagation regression: FAIL: %s\n", message);
     return 1;
 }
-
-static int open_calls, open_error_at, open_error, open_fd, open_flags;
-static int open_results[4], open_errors[4];
-static int fstat_calls, fstat_error, fstat_result;
-static off_t fstat_size;
-static int read_calls, read_error_at, read_error;
-static ssize_t read_results[8];
-static int close_calls, close_error, close_fd;
 
 static int mock_open(const char *path, int flags, ...)
 {

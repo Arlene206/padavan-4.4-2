@@ -13,9 +13,10 @@
 
 ## Exact validation and next action
 
-- Parent source SHA `5a44929ce4288bc3919e962bc5d68ad7301fd5f4`: MTD #46805186099 **PASS**. XY-C1 #46805185992 **FAIL** at link due the two missing symbols above; logs were inspected, and Build/TRX/artifact must be rerun after fixing them.
-- The new source-input callback regression is added to the existing GNU89/Werror/ASan/UBSan MTD workflow. It has **not** been executed locally in this session; exact new-SHA MTD Actions are pending. Do not report it as passed until the job completes.
-- Next GPT first task: inspect exact new-SHA MTD Actions and test output, then restore/implement the missing `indicate_writing()` and `mtd_dump()` routines in `mtd.c` with checked seek/read/stdout-write/close behavior and CLI status propagation. Re-run the XY-C1 target build; do not treat the old link failure as a JFFS2 regression.
+- Parent source SHA `5a44929ce4288bc3919e962bc5d68ad7301fd5f4`: MTD #46805186099 **PASS**. XY-C1 #46805185992 **FAIL** at link due missing `indicate_writing` and `mtd_dump`; TRX/artifact skipped.
+- Source/input implementation commit `19de43398f5c837f55089adb041789ccd6cb8564` is present. Its exact MTD workflow #46806723322 **FAIL** only while compiling the new JFFS2 test: `reset()` referenced mock-state globals declared later in the C file. All preceding MTD host regressions (save/retry/load/backup/image-read/seek/erase/rollover/buffer/unlock) **PASS**; the JFFS2 test did not run and the static checker was skipped. THIS COMMIT moves those declarations before `reset()`; rerun the exact test on this commit.
+- XY-C1 #46806723280 on `19de433...` was still **IN_PROGRESS** at last poll. Its Build/TRX/artifact result must be inspected independently. No new JFFS2 input test pass, firmware L3 or router L4 claim yet.
+- Next GPT first task: inspect exact-SHA MTD test result; then inspect XY-C1 logs. Repair the missing `indicate_writing()` and `mtd_dump()` definitions in `mtd.c` with checked output/seek/read/close and command-status propagation, then rerun target Build/TRX/artifact.
 
 ## Cross-session execution mandate
 
