@@ -250,12 +250,16 @@ static int test_remove_rejects_header_shaped_payload(void)
         fprintf(stderr, "UDB header save accepted a payload-interior offset\n");
         goto done;
     }
-    if (!UDBRecord_readHeader(&forged) ||
-        forged.header.tag != RECORD_TAG_NORMAL ||
-        UDBRecord_remove(&forged) ||
+    /*
+     * Public readHeader rejected this payload-interior offset above. Restore
+     * the hostile cached header to verify removal independently validates the
+     * physical record chain instead of trusting caller-supplied metadata.
+     */
+    forged.header = embedded_header;
+    if (UDBRecord_remove(&forged) ||
         UDBRecords_removeRecord_(db->records, &forged) ||
         JFile_logSize(db->records->file) != 0) {
-        fprintf(stderr, "UDB removal accepted a header-shaped payload offset\n");
+        fprintf(stderr, "UDB removal accepted a header-shaped payload offset\\n");
         goto done;
     }
     UDB_commitTransaction(db);

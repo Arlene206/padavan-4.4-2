@@ -7424,6 +7424,7 @@ for token in (
     "test_remove_rejects_header_shaped_payload",
     "memcpy(payload + 1, &embedded_header, sizeof(embedded_header))",
     "UDBRecord_remove(&forged)",
+    "forged.header = embedded_header;",
     "UDBRecords_removeRecord_(db->records, &forged)",
     "UDB removal accepted a header-shaped payload offset",
     "rejecting a payload offset changed the owning row",
