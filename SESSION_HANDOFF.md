@@ -2,25 +2,25 @@
 
 ## Current repository state
 
-- Main at start of this UDB record-boundary repair: `084f73d1d849a37b0fbbb2bbae658e1d543233bc`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
-- MTD production fixes are committed: `bd76518c73785d35c9a56a8d075e1ff0152b2bf3` corrects absolute `-p` offsets for NAND bad-block/erase/JFFS2 operations and remaining-window rollover; `084f73d1d849a37b0fbbb2bbae658e1d543233bc` bounds every MTD write, including no-erase mode, against remaining physical capacity. Exact MTD #46816500555 for `084f73d` PASS (all shell/C tests and Python source checker).
-- Exact NVRAM transaction audit #46816500567 on `084f73d` PASS. XY-C1 firmware validation #46816500823 on the same source SHA remains IN_PROGRESS in its cross-build job #143239331159. Build/TRX/artifact results must be checked individually; no hardware L4 validation.
-- New UDB audit found a confirmed integrity flaw: `UDBRecord_remove()` trusted a valid-looking header at the caller-supplied byte offset, while the record-move path already had a physical-boundary walker. Since `UDBRecord` is public and `UDBRecords_removeRecord_()` checked only file ownership, header-shaped bytes embedded in a live row payload could be overwritten as an "empty record" tag, corrupting user data.
-- Current slice shares the boundary walker with removal and adds a regression fixture whose payload embeds a valid-looking `UDBRecordHeader`. The test verifies both direct removal and the records wrapper reject the forged interior offset without journaling a mutation and that the owning row payload remains byte-identical.
+- Main at start of checker follow-up: `977ddee7bfce00e1027638ceedad5d4b3aedc334`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
+- MTD production fixes: `bd76518c73785d35c9a56a8d075e1ff0152b2bf3` maps `-p` to absolute NAND bad-block/erase/JFFS2 offsets and validates partition windows; `084f73d1d849a37b0fbbb2bbae658e1d543233bc` bounds every write, including no-erase mode. Exact MTD #46816500555 on `084f73d` PASS; NVRAM #46816500567 on `084f73d` PASS.
+- UDB payload-header removal repair `977ddee7bfce00e1027638ceedad5d4b3aedc334` exports the physical-boundary walker from `UDBRecordMove.c` and uses it in `UDBRecord_remove()`. Regression embeds a plausible header in live payload and checks both direct and wrapper removal reject it without journal mutation, preserving the owner payload.
+- Exact SkipDBv2 #46817202789 on `977ddee` failed in the source integration checker before configure/build/CTest. Log identifies two stale expectations: it still required `UDBRecord_remove()` to call `UDBRecord_readHeader(self)`, and expected the physical-boundary helper to remain static. This follow-up aligns both source contracts with the shared helper and zero-initializes the fake header including padding.
+- Exact AI handoff #46817202761, MiniUPnP UDP #46817202756, select #46817202810, 802.1x #46817202865, NFQUEUE #46817202902 and Process inventory #46817202930 PASS on `977ddee`.
+- NVRAM #46817202864 and XY-C1 firmware validation #46817202814 were IN_PROGRESS at last poll on exact SHA `977ddee`. Firmware Build/TRX/artifact must be reported separately; no hardware L4.
 
-## Active task — Close UDB physical-boundary removal hole
+## Active task — Complete UDB removal-boundary validation
 
-- Export the existing validated extent-chain helper from `UDBRecordMove.c` through the record header; removal must use the on-disk header only after the complete physical chain proves the target is a row boundary.
-- Keep valid tombstone removals and compaction behavior unchanged.
-- Run exact-SHA SkipDBv2 regression workflow, including `udb_record_storage_test` and the full CTest suite. If a checker or C test fails, fix the actual mismatch before moving on.
-- In parallel, finish polling XY-C1 #46816500823 on production SHA `084f73d1d849a37b0fbbb2bbae658e1d543233bc`; NVRAM #46816500567 has already passed.
+- The checker now expects the shared exported helper in the Move module and its use in `UDBRecord_remove()`.
+- Run exact-head SkipDBv2 workflow. Require source contract PASS, configure/build all targets PASS, and full CTest PASS before closing this slice.
+- Poll exact SHA NVRAM and XY-C1; do not infer hardware L4.
 
 ## Exact validation and next action
 
-- Parent MTD #46816500555 on `084f73d`: PASS; NVRAM transaction boundary #46816500567: PASS.
-- XY-C1 #46816500823: currently IN_PROGRESS at Build job #143239331159. Do not infer a new firmware image before Build, TRX verification and artifact upload are all successful.
-- New UDB boundary test is added to existing `udb_record_storage_test`, already registered in CMake and watched by `.github/workflows/skipdbv2-regression.yml`. Await exact-head SkipDBv2 result and inspect all test steps.
-- First next action: poll SkipDBv2 and XY-C1 exact SHA Actions, then continue the independent UDB journal/close error-propagation audit. Hardware L4 remains NOT VERIFIED.
+- Parent SkipDBv2 #46817202789: FAIL at the static source checker due to stale ownership tokens. Configure/build/CTest skipped; no C-test result was produced.
+- Parent exact ancillary AI handoff/UDP/select/802.1x/NFQUEUE/Process inventory: PASS.
+- Parent exact NVRAM #46817202864 and XY-C1 #46817202814 remained IN_PROGRESS at last poll.
+- First next action: inspect the exact-head SkipDBv2 run for this checker correction. If it reaches CTest and exposes a boundary regression issue, fix the actual defect rather than weakening the test. Continue the UDB persistence error-propagation audit after validation.
 
 ## Cross-session execution mandate
 

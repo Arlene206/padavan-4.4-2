@@ -21,6 +21,7 @@ static int test_remove_rejects_header_shaped_payload(void)
     if (NULL == db)
         return 0;
     memset(payload, 0xa5, sizeof(payload));
+    memset(&embedded_header, 0, sizeof(embedded_header));
     embedded_header.tag = RECORD_TAG_NORMAL;
     embedded_header.pid = 77;
     embedded_header.size = 0;

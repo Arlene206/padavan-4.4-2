@@ -1,3 +1,13 @@
+## 2026-12-02 UTC — Align UDB boundary checker with shared helper
+
+- Parent main SHA: `977ddee7bfce00e1027638ceedad5d4b3aedc334`; frozen backup: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Exact SkipDBv2 #46817202789 failed before configure/build/CTest: the source-contract list expected the old `UDBRecord_readHeader(self)` body and required the boundary helper to remain static. The production change intentionally exports that helper and has removal consume the validated on-disk header.
+- Updated both stale source-checker expectations and zero-initialized the fake embedded record header before copying it into the payload, including structure padding.
+- Exact SHA AI handoff #46817202761, MiniUPnP UDP #46817202756, select #46817202810, 802.1x #46817202865, NFQUEUE #46817202902 and Process inventory #46817202930 PASS. NVRAM #46817202864 and XY-C1 #46817202814 remained in progress at last poll.
+- Resulting commit: THIS COMMIT.
+
+---
+
 ## 2026-12-02 UTC — Reject UDB removal offsets inside record payloads
 
 - Parent main SHA: `084f73d1d849a37b0fbbb2bbae658e1d543233bc`; frozen backup: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
