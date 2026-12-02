@@ -386,7 +386,7 @@ static int test_truncated_payload_read_closes_database(void)
 
     /* Truncate after open so JFile's cached committed extent is stale. */
     truncated_size = (off_t)record_pos +
-        (off_t)sizeof(UDBRecordHeader) + (off_t)sizeof(payload) - 1;
+        (off_t)sizeof(UDBRecordHeader) + (off_t)strlen(payload) - 1;
     fd = open(db->records->file->path, O_WRONLY);
     if (fd < 0 || ftruncate(fd, truncated_size) != 0)
         goto done;

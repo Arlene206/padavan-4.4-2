@@ -3789,7 +3789,7 @@ if (
         public_datum_end) < 0 or
     clear_helper_pos > known_header_start or
     known_header_body.count("UDBRecord_clearPayload_(self)") != 4 or
-    public_header_body.count("UDBRecord_clearPayload_(self)") != 3 or
+    public_header_body.count("UDBRecord_clearPayload_(self)") != 2 or
     public_datum_body.count("UDBRecord_clearPayload_(self)") != 3 or
     public_datum_body.find("UDBRecord_clearPayload_(self)") >
         public_datum_body.find("self->header.tag = RECORD_TAG_EMPTY")
@@ -7962,6 +7962,7 @@ for token in (
     "record read left a partial stream pair open",
     "committed record was lost after record-read failure",
     "fseek(db->records->file->file, 0, SEEK_END)",
+    "(off_t)strlen(payload) - 1",
     "short payload read returned an empty value without closing the database",
     "database remained open after a truncated committed payload",
     "test_records_cursor_closes_incomplete_pairs",

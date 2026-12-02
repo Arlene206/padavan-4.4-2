@@ -78,14 +78,14 @@ int UDBRecord_readHeader(UDBRecord *self)
 
     if (NULL == self || NULL == self->file)
         return 0;
+    /*
+     * A closed stream is unavailable, not evidence that the cached record
+     * header is corrupt. Leave caller-owned metadata untouched until a read
+     * can actually be performed.
+     */
     if (!JFile_validateStreamPair_(self->file) ||
-        NULL == self->file->file || self->file->maxPos < 0) {
-        UDBRecord_clearPayload_(self);
-        self->header.tag = RECORD_TAG_EMPTY;
-        self->header.pid = 0;
-        self->header.size = 0;
+        NULL == self->file->file || self->file->maxPos < 0)
         return 0;
-    }
 
     if (!UDBRecord_headerAtBoundary_(self->file, self->pos,
                                      &persisted_header)) {
