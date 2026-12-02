@@ -2,24 +2,25 @@
 
 ## Current repository state
 
-- Active branch: `main`; parent of this unindexed-PID allocation fix: `0c0d030a94383a56ebf155961e5f53fb749b6c4e`.
+- Active branch: `main`; parent main SHA for the current UDB duplicate-PID slice: `cffbf9ff50a29522f96ad1cf7a4677055467f2a5`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; unchanged).
-- The low-level UDB record API intentionally permits caller-assigned physical PIDs without index mappings. Startup reconciliation must treat those live rows as occupied while preserving O(1) managed PID-index reads.
-- Exact `85700d4`: SkipDBv2 #46842657650 PASS, including Configure, full build and CTest 59/59; MiniUPnP select/NFQUEUE/UDP #46842657618/#46842657732/#46842657785 and 802.1x #46842657731 PASS.
-- Exact `0c0d030`: AI handoff #46842994099 FAIL solely because `dev_log.md` had 122 root records (the required rotation is included in this commit); MiniUPnP select/UDP/NFQUEUE #46842994027/#46842993883/#46842993969 and 802.1x #46842993933 PASS. No SkipDB/NVRAM/XY-C1 run was triggered for this docs-only SHA.
-- Product-source `4db6a9d`: NVRAM #46842337803 PASS; XY-C1 #46842338000 was at Build XY-C1 at last poll; TRX/artifact outcome not yet confirmed.
-- The only existing firmware L3 claim is source SHA `4bccb49bd1c5660bcdddbbfa0b6d04a16e75276d`, with same-SHA Build/TRX/artifact PASS. Hardware L4 remains NOT VERIFIED.
+- The prior unindexed-PID allocator fix is in `e464780daaf866a986ee084da9bc9933f89e6bd9`. Exact-head SkipDBv2 build/CTest, AI handoff, Process inventory, NVRAM, MiniUPnP, 802.1x and XY-C1 Build/TRX/artifact all PASS; physical-router L4 is NOT VERIFIED.
+- Parent `cffbf9ff` adds strict MTD numeric parsing. At the last status query, its Actions were still IN_PROGRESS; check them separately rather than inferring their outcome from this UDB slice.
+- The low-level UDB record API may append caller-assigned physical PIDs without index mappings. Such unindexed rows are valid, but two live physical rows must not share one PID.
 - PR #1 is closed and unmerged; its AliDDNS HMAC/CA-bootstrap work is already superseded/present in main.
 
-## Active task — reserve unindexed physical UDB record PIDs during startup
+## Active task — Reject duplicate unindexed live physical UDB PIDs
 
-- `UDB_validateIndexRecordBindings_()` accepts valid low-level physical rows without mappings, but previously left their caller-assigned PIDs available to the allocator. The defect covered both PIDs beyond index EOF and PIDs represented by an existing zero-mapping hole.
-- The fix advances `index->maxPid` for every higher live physical row and removes any same-PID zero-mapping hole during startup scanning. Runtime indexed lookup paths are unchanged.
-- Added close/reopen regressions for each allocation path, checking the next managed PID is 2 and the raw PID-1 payload remains intact.
-- The root development log had already crossed its 120-record governance boundary. This commit archives 103 oldest complete records in `docs/dev-log/2026/12/part-052.md`, updates the index, and retains exactly the newest 20 root records.
-- This commit has no local build result. Exact-head SkipDBv2 Configure/build/CTest and AI handoff archive validation are pending. Do not claim L3 until the same production SHA passes Build XY-C1, TRX verification and artifact upload; hardware L4 remains unverified.
+- Startup reconciliation already preserves PIDs represented by unindexed physical rows, including PIDs above index EOF and PIDs occupying zero-mapping holes. A remaining gap allowed two unindexed live rows to claim the same PID because each independently had no nonzero mapping.
+- The current source slice gathers only unindexed live PIDs with overflow-checked dynamic allocation, sorts them once, and rejects adjacent duplicates. Existing indexed rows continue to be validated by exact PID-to-position matching; runtime indexed lookups remain O(1).
+- Added close/reopen regressions for duplicate PID 64 beyond index EOF and duplicate PID 1 in a released index hole. Both must make startup fail closed.
+- This commit has no local build result. Exact-head SkipDBv2 Configure/build/CTest, source-contract and AI handoff Actions must be checked. Do not claim L3 without same-SHA XY-C1 Build, TRX verification and artifact upload; physical L4 remains NOT VERIFIED.
 
 ## Cross-session execution mandate
+
+Before context exhaustion, finish each safe slice in one atomic main commit, inspect exact-SHA Actions, and keep the handoff accurate. Continue independent tasks while CI is pending; do not modify the frozen backup, weaken compatibility, or change O(1) runtime PID-index behavior.
+
+
 
 Before context exhaustion, finish each safe slice in one atomic main commit, inspect exact-SHA Actions, and keep the handoff accurate. Continue independent tasks while CI is pending; do not modify the frozen backup, weaken compatibility, or change O(1) runtime PID-index behavior.
 
@@ -254,3 +255,10 @@ Before context exhaustion, finish each safe slice in one atomic main commit per 
 3. Verify the 103-record `part-052.md` archive, index size/hash and 20-record root log are accepted by the AI handoff validator.
 4. Poll XY-C1 #46842338000 for production SHA `4db6a9d`; claim L3 only if Build, TRX and artifact all pass on that same SHA.
 5. Continue repository-wide stability work after this UDB allocator slice; preserve O(1) indexed runtime reads. Hardware L4 remains NOT VERIFIED.
+
+## Exact first action for the next GPT
+
+1. Fetch live `main` and the frozen backup refs; record their exact SHAs and do not assume a compare-and-swap succeeded.
+2. Check the exact-head SkipDBv2 Regression, AI handoff and XY-C1 Actions for this duplicate-PID commit. Inspect failing job logs; keep host CTest, firmware Build/TRX/artifact and hardware L4 as separate verification levels.
+3. If the UDB slice passes, continue with a focused review of low-level UDB append semantics and PID uniqueness under repeated append/remove/compaction; preserve permitted unindexed rows and O(1) indexed runtime lookup.
+4. Check the pending predecessor `cffbf9ff` MTD numeric-parser Actions independently. The frozen backup remains read-only; do not claim physical-router L4.

@@ -1367,8 +1367,130 @@ done:
     return passed;
 }
 
+static int test_startup_rejects_duplicate_unindexed_physical_pids(void)
+{
+    UDB *high_db = UDB_new();
+    UDB *hole_db = UDB_new();
+    UDBRecord *record;
+    unsigned char first_payload[] = {0x31, 0x42, 0x53};
+    unsigned char second_payload[] = {0x64, 0x75, 0x86};
+    unsigned char seed_payload[] = {0x17, 0x28};
+    Datum first = {sizeof(first_payload), first_payload};
+    Datum second = {sizeof(second_payload), second_payload};
+    Datum seed = {sizeof(seed_payload), seed_payload};
+    PID_TYPE seed_pid;
+    char high_path[128], hole_path[128];
+    int high_path_len, hole_path_len;
+    int passed = 0;
+
+    if (high_db == NULL || hole_db == NULL)
+        goto done;
+    high_path_len = snprintf(high_path, sizeof(high_path),
+        "udb_duplicate_unindexed_high_%ld", (long)getpid());
+    hole_path_len = snprintf(hole_path, sizeof(hole_path),
+        "udb_duplicate_unindexed_hole_%ld", (long)getpid());
+    if (high_path_len < 0 || (size_t)high_path_len >= sizeof(high_path) ||
+        hole_path_len < 0 || (size_t)hole_path_len >= sizeof(hole_path))
+        goto done;
+
+    /* Two unindexed rows beyond index EOF must not share one physical PID. */
+    UDB_setPath_(high_db, high_path);
+    UDB_delete(high_db);
+    UDB_open(high_db);
+    if (!UDB_isOpen(high_db))
+        goto done;
+    UDB_beginTransaction(high_db);
+    if (!high_db->withinTransaction)
+        goto done;
+    record = UDBRecords_newRecord(high_db->records);
+    if (record == NULL)
+        goto done;
+    UDBRecord_pid_(record, (PID_TYPE)64);
+    if (!UDBRecord_saveWithDatum_(record, first) || !UDB_isOpen(high_db))
+        goto done;
+    record = UDBRecords_newRecord(high_db->records);
+    if (record == NULL)
+        goto done;
+    UDBRecord_pid_(record, (PID_TYPE)64);
+    if (!UDBRecord_saveWithDatum_(record, second) || !UDB_isOpen(high_db))
+        goto done;
+    UDB_commitTransaction(high_db);
+    if (!UDB_isOpen(high_db))
+        goto done;
+    UDB_close(high_db);
+    UDB_open(high_db);
+    if (UDB_isOpen(high_db)) {
+        fprintf(stderr, "duplicate PID beyond index EOF was accepted\n");
+        goto done;
+    }
+
+    /* Repeat with an in-range PID whose index mapping is a reusable hole. */
+    UDB_setPath_(hole_db, hole_path);
+    UDB_delete(hole_db);
+    UDB_open(hole_db);
+    if (!UDB_isOpen(hole_db))
+        goto done;
+    UDB_beginTransaction(hole_db);
+    seed_pid = UDB_put_(hole_db, seed);
+    if (!UDB_isOpen(hole_db) || seed_pid != (PID_TYPE)1)
+        goto done;
+    UDB_commitTransaction(hole_db);
+    if (!UDB_isOpen(hole_db))
+        goto done;
+    UDB_beginTransaction(hole_db);
+    UDB_removeAt_(hole_db, seed_pid);
+    if (!UDB_isOpen(hole_db))
+        goto done;
+    UDB_commitTransaction(hole_db);
+    if (!UDB_isOpen(hole_db))
+        goto done;
+
+    UDB_beginTransaction(hole_db);
+    if (!hole_db->withinTransaction)
+        goto done;
+    record = UDBRecords_newRecord(hole_db->records);
+    if (record == NULL)
+        goto done;
+    UDBRecord_pid_(record, seed_pid);
+    if (!UDBRecord_saveWithDatum_(record, first) || !UDB_isOpen(hole_db))
+        goto done;
+    record = UDBRecords_newRecord(hole_db->records);
+    if (record == NULL)
+        goto done;
+    UDBRecord_pid_(record, seed_pid);
+    if (!UDBRecord_saveWithDatum_(record, second) || !UDB_isOpen(hole_db))
+        goto done;
+    UDB_commitTransaction(hole_db);
+    if (!UDB_isOpen(hole_db))
+        goto done;
+    UDB_close(hole_db);
+    UDB_open(hole_db);
+    if (UDB_isOpen(hole_db)) {
+        fprintf(stderr, "duplicate PID in a released index hole was accepted\n");
+        goto done;
+    }
+
+    passed = 1;
+
+done:
+    if (high_db != NULL) {
+        UDB_delete(high_db);
+        UDB_free(high_db);
+    }
+    if (hole_db != NULL) {
+        UDB_delete(hole_db);
+        UDB_free(hole_db);
+    }
+    return passed;
+}
+
 int main(void)
 {
+    if (!test_startup_rejects_duplicate_unindexed_physical_pids()) {
+        fprintf(stderr, "duplicate unindexed physical PID startup regression failed\n");
+        return EXIT_FAILURE;
+    }
+
     if (!test_startup_protects_unindexed_physical_pids()) {
         fprintf(stderr, "unindexed physical PID allocator reconciliation regression failed\n");
         return EXIT_FAILURE;

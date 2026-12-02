@@ -1,3 +1,13 @@
+## 2026-12-02 — Reject duplicate unindexed live UDB PIDs during startup
+
+- Parent main SHA: `cffbf9ff50a29522f96ad1cf7a4677055467f2a5`.
+- Startup intentionally accepts low-level physical records whose caller-assigned PIDs have no index mapping, but two live unindexed rows may not claim the same PID. Existing index-position checks reject duplicate indexed rows; they did not detect duplicate rows when both mappings were absent or zero.
+- Startup now gathers only unindexed live PIDs, uses overflow-checked allocation and sorts once to reject duplicates. Existing indexed mapping validation and O(1) runtime lookups are unchanged; O(n log n) sorting applies only to the unindexed startup set.
+- Added close/reopen regressions for duplicate PID 64 beyond index EOF and duplicate PID 1 in a released index hole. Both fixtures require startup to fail closed.
+- No local checkout/build was available in this environment. Exact-head SkipDBv2 build/CTest and AI handoff validation are pending; no L3/L4 claim is made.
+
+---
+
 ## 2026-12-02 — Reject malformed and negative MTD numeric options
 
 - Parent main SHA: `ac0214c0dfbb5675dc430b5cd37565edbcf33857`.

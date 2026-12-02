@@ -59,6 +59,11 @@ checks = {
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecovery.c": [
         '#include "UDBIndexInternal.h"',
+        "#include <stdlib.h>",
+        "static int UDB_appendUnindexedPid_(",
+        "qsort(unindexed_pids",
+        "unindexed_pids[i] == unindexed_pids[i - 1]",
+        "duplicate unindexed physical PID",
         "static int UDB_transactionPersistenceEnabled_(UDB *self)",
         "self->index->file->fullSync && self->records->file->fullSync",
         "if (!UDB_transactionPersistenceEnabled_(self))",
@@ -860,6 +865,9 @@ checks = {
         "destinationTotalSize - totalSize < sizeof(UDBRecordHeader)",
     ],
     "trunk/user/skipdbv2/skipdbv2/tests/udb_record_storage.c": [
+        "test_startup_rejects_duplicate_unindexed_physical_pids",
+        "duplicate PID beyond index EOF was accepted",
+        "duplicate PID in a released index hole was accepted",
         "test_uncommitted_pid_lookup_preserves_database",
         "uncommitted PID lookup closed the active database",
         "committed PID mapping was not readable after pending EOF",

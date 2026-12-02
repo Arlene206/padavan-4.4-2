@@ -3,6 +3,7 @@
 #include "UDBIndexInternal.h"
 #include <stdio.h>
 #include <errno.h>
+#include <stdlib.h>
 
 /*
  * UDB's commit marker makes the two-file transaction atomic only when both
@@ -24,6 +25,44 @@ int UDB_streamsOpen_(UDB *self)
 		self->records->file->file != NULL && self->records->file->log != NULL;
 }
 
+/* Overflow-checked growth for the startup-only set of unindexed PIDs. */
+static int UDB_appendUnindexedPid_(PID_TYPE **pids, size_t *count,
+                                  size_t *capacity, PID_TYPE pid)
+{
+	PID_TYPE *resized;
+	size_t next_capacity;
+
+	if (pids == NULL || count == NULL || capacity == NULL ||
+		*count > *capacity || (*capacity != 0 && *pids == NULL))
+		return 0;
+	if (*count == *capacity) {
+		if (*capacity == 0) {
+			next_capacity = 16;
+		} else {
+			if (*capacity > (size_t)-1 / 2)
+				return 0;
+			next_capacity = *capacity * 2;
+		}
+		if (next_capacity > (size_t)-1 / sizeof(**pids))
+			return 0;
+		resized = (PID_TYPE *)realloc(*pids,
+			next_capacity * sizeof(**pids));
+		if (resized == NULL)
+			return 0;
+		*pids = resized;
+		*capacity = next_capacity;
+	}
+	(*pids)[(*count)++] = pid;
+	return 1;
+}
+
+static int UDB_comparePids_(const void *left, const void *right)
+{
+	PID_TYPE a = *(const PID_TYPE *)left;
+	PID_TYPE b = *(const PID_TYPE *)right;
+	return (a > b) - (a < b);
+}
+
 /*
  * Reconcile every nonzero PID-index entry with the physical record chain
  * before exposing the database. Some low-level UDBRecord callers append rows
@@ -37,6 +76,8 @@ static int UDB_validateIndexRecordBindings_(UDB *self)
 	long pid_count;
 	PID_TYPE pid;
 	size_t matched_mappings = 0, indexed_mappings = 0;
+	size_t unindexed_count = 0, unindexed_capacity = 0, i;
+	PID_TYPE *unindexed_pids = NULL;
 	UDBRecord *record;
 
 	if (!UDB_streamsOpen_(self))
@@ -66,6 +107,9 @@ static int UDB_validateIndexRecordBindings_(UDB *self)
 					feof(self->index->file->file))
 					goto invalid;
 				if (mapped_pos == 0) {
+					if (!UDB_appendUnindexedPid_(&unindexed_pids,
+						&unindexed_count, &unindexed_capacity, row_pid))
+						goto invalid;
 					UDBIndex_removeHole_(self->index, row_pid);
 				} else {
 					if (mapped_pos != UDBRecord_pos(record) ||
@@ -73,12 +117,30 @@ static int UDB_validateIndexRecordBindings_(UDB *self)
 						goto invalid;
 					++matched_mappings;
 				}
+			} else {
+				if (!UDB_appendUnindexedPid_(&unindexed_pids,
+					&unindexed_count, &unindexed_capacity, row_pid))
+					goto invalid;
 			}
 		}
 		record = UDBRecords_nextRecord(self->records);
 	}
 	if (!UDB_streamsOpen_(self))
 		goto invalid;
+
+	/* Nonzero mappings are checked against physical positions above. Sort the
+	 * remaining unindexed PIDs once so duplicate raw rows fail closed in
+	 * O(n log n), without changing the O(1) indexed runtime lookup path. */
+	if (unindexed_count > 1) {
+		qsort(unindexed_pids, unindexed_count, sizeof(*unindexed_pids),
+			UDB_comparePids_);
+		for (i = 1; i < unindexed_count; ++i) {
+			if (unindexed_pids[i] == unindexed_pids[i - 1]) {
+				fprintf(stderr, "UDB: duplicate unindexed physical PID; refusing startup\n");
+				goto invalid;
+			}
+		}
+	}
 
 	for (pid = 1; pid < (PID_TYPE)pid_count; ++pid) {
 		PID_TYPE mapped_pos = UDBIndex_posForPid_(self->index, pid);
@@ -95,9 +157,11 @@ static int UDB_validateIndexRecordBindings_(UDB *self)
 	/* A nonzero mapping without one matching physical row is corruption. */
 	if (indexed_mappings != matched_mappings)
 		goto invalid;
+	free(unindexed_pids);
 	return 1;
 
 invalid:
+	free(unindexed_pids);
 	fprintf(stderr, "UDB: PID index does not match the physical record chain; refusing startup\\n");
 	return 0;
 }
