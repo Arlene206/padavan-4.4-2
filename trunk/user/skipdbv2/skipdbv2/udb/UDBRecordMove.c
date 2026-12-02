@@ -65,7 +65,7 @@ done:
 
 int UDBRecord_moveToPos_(UDBRecord *self, PID_TYPE newPos)
 {
-    PID_TYPE totalSize;
+    PID_TYPE totalSize, destinationTotalSize;
     size_t file_size;
     unsigned char *data;
     UArray *ba;
@@ -105,8 +105,15 @@ int UDBRecord_moveToPos_(UDBRecord *self, PID_TYPE newPos)
     if (!UDBRecord_headerAtBoundary_(self->file, newPos, &destination_header))
         goto failed;
     destination.header = destination_header;
+    destinationTotalSize = UDBRecord_totalSize(&destination);
+    /*
+     * Any residual extent must hold a complete empty-record header. Otherwise
+     * the copied row would leave an unparseable fragment in the physical chain.
+     */
     if (!UDBRecord_isEmpty(&destination) ||
-        UDBRecord_totalSize(&destination) < totalSize)
+        destinationTotalSize < totalSize ||
+        (destinationTotalSize > totalSize &&
+         destinationTotalSize - totalSize < sizeof(UDBRecordHeader)))
         goto failed;
 
     ba = UDBRecord_data(self);
