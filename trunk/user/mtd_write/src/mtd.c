@@ -749,7 +749,8 @@ resume:
 				}
 
 				if (mtd_erase_block(fd, e) < 0) {
-					if (next) {
+					if (mtd_rollover_is_partition_exhausted((size_t)mtdsize,
+									 (size_t)e, next != NULL)) {
 						if (mtd_rollover_finish_partition(write, close, fd,
 								buf + offset,
 								(w < e) ? (size_t)(e - w) : 0) < 0) {

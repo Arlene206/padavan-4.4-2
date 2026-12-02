@@ -364,6 +364,9 @@ assert "errno = saved_errno" in mtd_check_source
 assert "mtd_strdup_checked(strdup, mtd, &str)" in mtd_write_source
 assert "copy MTD device list" in mtd_write_source
 assert "mtd_write_all(write, fd, buf + offset, (size_t)buflen)" in mtd_write_source
+assert "mtd_rollover_is_partition_exhausted((size_t)mtdsize" in mtd_write_source
+assert "mid-partition erase failure incorrectly permitted rollover" in mtd_rollover_test
+assert "end-of-partition erase failure did not permit rollover" in mtd_rollover_test
 assert "Error writing image." not in mtd_write_source
 assert "exit(1)" not in mtd_write_source
 assert "Failed to erase block" in mtd_write_source and "close(fd)" in mtd_write_source

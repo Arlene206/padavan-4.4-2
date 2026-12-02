@@ -82,6 +82,16 @@ int main(void)
     status = mtd_rollover_finish_partition(mock_write, mock_close, 25, NULL, 0);
     if (status != 0 || mock_write_calls != 0 || mock_close_calls != 1)
         return fail("rollover without a tail did not close exactly once");
+
+    if (!mtd_rollover_is_partition_exhausted(16, 16, 1))
+        return fail("end-of-partition erase failure did not permit rollover");
+    if (mtd_rollover_is_partition_exhausted(16, 12, 1))
+        return fail("mid-partition erase failure incorrectly permitted rollover");
+    if (mtd_rollover_is_partition_exhausted(16, 16, 0))
+        return fail("last partition incorrectly permitted rollover");
+    if (mtd_rollover_is_partition_exhausted(0, 0, 1))
+        return fail("zero-size partition incorrectly permitted rollover");
+
     puts("MTD partition rollover failure propagation regression: PASS");
     return 0;
 }

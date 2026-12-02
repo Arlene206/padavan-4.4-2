@@ -5,6 +5,15 @@
 #include <sys/types.h>
 typedef ssize_t (*mtd_rollover_write_fn)(int, const void *, size_t);
 typedef int (*mtd_rollover_close_fn)(int);
+
+/* Only a failed erase at/past the physical partition end may roll over. */
+static int
+mtd_rollover_is_partition_exhausted(size_t partition_size,
+                                    size_t erase_offset, int has_next)
+{
+    return has_next && partition_size > 0 && erase_offset >= partition_size;
+}
+
 /* The old partition's final bytes and descriptor must both complete before rollover. */
 static int
 mtd_rollover_finish_partition(mtd_rollover_write_fn write_file,
