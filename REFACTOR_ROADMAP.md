@@ -1,8 +1,9 @@
 ## 2026-12-02 — Harden public UDB record and free-list trust boundaries
 
-- Public header/data/cursor APIs validate persisted boundaries; payload reads reject tombstones, clear stale payloads and invalidate rejected public metadata. Header-only reads and successful removals now clear cached bytes for tombstones. PID-index lookups remain O(1).
-- Exact `4bccb49`: SkipDBv2 59/59, NVRAM, AI handoff, Process, 802.1x and MiniUPnP PASS; XY-C1 Build/TRX/artifact PASS (#46835086241, artifact #15582102022, 12,900,220 bytes). L3 VERIFIED for that exact source SHA; hardware L4 NOT VERIFIED.
-- Exact `213d15b`: AI handoff, Process, NVRAM, 802.1x and MiniUPnP PASS; SkipDBv2 #46836202652 still in dependency installation and XY-C1 #46836202614 still in Build at last check. No L3 claim for `213d15b`.
+- Public header/data/cursor APIs validate persisted boundaries; payload reads reject tombstones, clear stale payloads and invalidate rejected public metadata. Header-only reads and successful removals clear cached bytes for tombstones. PID-index lookups remain O(1).
+- Exact `4bccb49`: SkipDBv2 59/59, NVRAM, AI, Process, 802.1x, MiniUPnP and XY-C1 Build/TRX/artifact PASS (artifact #15582102022, 12,900,220 bytes). L3 VERIFIED for that exact SHA; hardware L4 NOT VERIFIED.
+- Exact `213d15b`: SkipDBv2, NVRAM, AI, Process, 802.1x and MiniUPnP PASS; XY-C1 #46836202614 was still building at last poll.
+- Exact `65298a`: SkipDBv2 #46837057640 failed before Configure from an unterminated checker string, not a source/build/test failure. AI, Process, 802.1x and MiniUPnP passed; NVRAM/XY-C1 pending at last poll. Checker repair is committed separately; exact rerun pending.
 
 ---
 

@@ -1,3 +1,13 @@
+## 2026-12-02 — Repair SkipDBv2 tombstone-cache regression contract
+
+- Parent main SHA: `65298a00ef4b505fa7d10ea0fab160e40e80a43b`; source cache invalidation slice committed as `65298a00ef4b505fa7d10ea0fab160e40e80a43b`.
+- Exact-SHA SkipDBv2 run #46837057640 failed before Configure because Python reported an unterminated string literal at checker line 935. The job log identified the malformed `UDBRecord_setPosToEnd(NULL);` assertion.
+- Repaired checker syntax, aligned the tombstone diagnostic matcher with the updated regression, and corrected expected clear-helper counts for successful EMPTY-header paths (known-position reader 3, public reader 2).
+- Exact-SHA revalidation pending. Same-SHA AI handoff, Process, 802.1x, and MiniUPnP select/NFQUEUE/UDP passed; NVRAM and XY-C1 remained in progress at last poll. XY-C1 had not reached Build.
+- No production source change in this repair; no L3/L4 claim.
+
+---
+
 ## 2026-12-02 — Invalidate UDB payload caches when rows become tombstones
 
 - Parent main SHA: `213d15b68b091e595e2835c22d65af77cf357d77`; rejected-header cache invalidation is committed there.

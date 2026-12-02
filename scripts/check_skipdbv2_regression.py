@@ -925,14 +925,14 @@ checks = {
         "record move accepted reserved metadata offset",
         "truncated record header was accepted",
         "removal accepted a truncated record position",
-        "record tombstone did not preserve persisted PID/extent",
+        "record tombstone did not preserve metadata or clear payload",
         "UDBRecord_readDatum exposed a tombstoned payload",
         "record removal retained tombstoned payload bytes",
         "record tombstone did not preserve metadata or clear payload",
         "UDBRecord_readHeader exposed tombstoned payload",
         "trusted header reader exposed tombstoned payload",
         "UDBRecord_readHeaderAtKnownPosition_(trusted_clone)",
-        "UDBRecord_setPosToEnd(NULL);
+        "UDBRecord_setPosToEnd(NULL);",
         "UDBRecord_pos(NULL) != 0",
         "UDBRecord_show(NULL);",
         "null_file_record.pos != (PID_TYPE)23",
@@ -3685,8 +3685,8 @@ if (
         public_header_start, public_header_end, public_datum_start,
         public_datum_end) < 0 or
     clear_helper_pos > known_header_start or
-    known_header_body.count("UDBRecord_clearPayload_(self)") != 2 or
-    public_header_body.count("UDBRecord_clearPayload_(self)") != 1 or
+    known_header_body.count("UDBRecord_clearPayload_(self)") != 3 or
+    public_header_body.count("UDBRecord_clearPayload_(self)") != 2 or
     public_datum_body.count("UDBRecord_clearPayload_(self)") != 2 or
     public_datum_body.find("UDBRecord_clearPayload_(self)") >
         public_datum_body.find("self->header.tag = RECORD_TAG_EMPTY")
