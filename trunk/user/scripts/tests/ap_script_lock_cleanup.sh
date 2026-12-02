@@ -189,3 +189,72 @@ run_case helper_only keep
 run_case both keep
 run_case none remove
 printf '%s\n' "AP relay lock cleanup process-presence regression: PASS"
+
+# Existing monitors are hot-reconfigured through the published profile. Do
+# not SIGTERM them: the shell may still be waiting for a long child sleep when
+# ps is sampled, and an immediate sample used to suppress the replacement.
+if grep -Fq 'killall sh_apauto.sh' "$SOURCE"; then
+	echo "AP monitor restart still uses process-name-wide killall" >&2
+	exit 1
+fi
+if ! grep -Fq 'ap_start_auto_monitor "$ap_auto_script" "$1"' "$SOURCE"; then
+	echo "AP monitor startup does not use the tested lifecycle helper" >&2
+	exit 1
+fi
+sed -n '/^ap_start_auto_monitor()$/,/^}/p' "$SOURCE" > "$TMP_DIR/ap-auto-start-function.sh"
+[ -s "$TMP_DIR/ap-auto-start-function.sh" ] || {
+	echo "could not extract AP monitor lifecycle helper" >&2
+	exit 1
+}
+AP_AUTO_START_HELPER="$TMP_DIR/ap-auto-start-function.sh"
+AP_MONITOR_LAUNCH_LOG="$TMP_DIR/ap-auto-launch.log"
+export AP_MONITOR_LAUNCH_LOG
+
+(
+	. "$AP_AUTO_START_HELPER"
+	ps()
+	{
+		printf '%s\\n' "123 /home/root/.sh_apauto.1.0/sh_apauto.sh"
+	}
+	existing_dir="$TMP_DIR/existing-monitor"
+	mkdir "$existing_dir"
+	existing_script="$existing_dir/sh_apauto.sh"
+	printf '%s\\n' '#!/bin/sh' 'exit 0' > "$existing_script"
+	chmod 700 "$existing_script"
+	ap_start_auto_monitor "$existing_script" replacement
+	[ ! -e "$existing_script" ] || {
+		echo "AP monitor created a duplicate while an existing monitor was present" >&2
+		exit 1
+	}
+	[ ! -e "$AP_MONITOR_LAUNCH_LOG" ] || {
+		echo "AP monitor launched a duplicate while an existing monitor was present" >&2
+		exit 1
+	}
+	[ ! -e "$existing_dir" ] || {
+		echo "AP monitor did not clean its discarded private script directory" >&2
+		exit 1
+	}
+)
+
+(
+	. "$AP_AUTO_START_HELPER"
+	ps() { :; }
+	new_dir="$TMP_DIR/new-monitor"
+	mkdir "$new_dir"
+	new_script="$new_dir/sh_apauto.sh"
+	cat > "$new_script" <<'EOF'
+#!/bin/sh
+printf '%s\\n' "$1" > "$AP_MONITOR_LAUNCH_LOG"
+EOF
+	chmod 700 "$new_script"
+	ap_start_auto_monitor "$new_script" fresh-start
+	wait
+	[ "$(cat "$AP_MONITOR_LAUNCH_LOG")" = "fresh-start" ] || {
+		echo "AP monitor did not launch when no existing monitor was present" >&2
+		exit 1
+	}
+	rm -f "$new_script"
+	rmdir "$new_dir"
+)
+printf '%s\\n' "AP monitor preserves running instance and starts only when absent: PASS"
+

@@ -121,6 +121,24 @@ ap_publish_tmp_config()
 	return 0
 )
 
+# Keep the current monitor alive: it rereads the atomically published profile
+# on every loop. Sending SIGTERM and immediately probing ps can observe the
+# shell while it is still waiting for a child, then discard the replacement.
+ap_start_auto_monitor()
+{
+	_ap_auto_script=$1
+	_ap_auto_argument=${2-}
+	_ap_auto_dir=${_ap_auto_script%/*}
+
+	if [ -z "$(ps -w | grep sh_apauto.sh | grep -v grep)" ]; then
+		"$_ap_auto_script" "$_ap_auto_argument" &
+		return 0
+	fi
+
+	rm -f "$_ap_auto_script" || return 1
+	rmdir "$_ap_auto_dir" 2>/dev/null
+}
+
 nvram set ap_check=0
 
 # AP连接成功条件，【0】 连上AP即可，不检查是否联网；【1】 连上AP并连上Internet互联网。
@@ -174,7 +192,6 @@ if [ "$rt_mode_x" -gt 2 ] || [ "$wl_mode_x" -gt 2 ]; then
 		exit 1
 	fi
 fi
-killall sh_apauto.sh
 if [ -f /tmp/ap2g5g ] ; then
 ap_auto_dir=$(
 	umask 077
@@ -386,9 +403,8 @@ radio5_apcli=`nvram get radio5_apcli`
 done
 EOF
 if chmod 700 "$ap_auto_script"; then
-	if [ -z "$(ps -w | grep sh_apauto.sh | grep -v grep)" ]; then
-		"$ap_auto_script" "$1" &
-	else
+	if ! ap_start_auto_monitor "$ap_auto_script" "$1"; then
+		logger -t "AP 中继" "无法安全保留或启动连接守护"
 		rm -f "$ap_auto_script"
 		rmdir "$ap_auto_dir" 2>/dev/null
 	fi
