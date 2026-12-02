@@ -1,3 +1,12 @@
+## 2026-12-02 — Fail closed on incomplete automount mount-owner inventories
+
+- Source change: `mount_from_device()` retains the final record terminator across command substitution via a sentinel; empty inventories and unterminated final rows return UNKNOWN (3), not a safe-to-unmount/foreign-owner result.
+- Added shell regression for an empty `/proc/mounts` snapshot and a complete-looking six-column final row lacking LF. Static source contracts were synchronized after the first USB workflow attempt exposed an obsolete assertion expecting the previous direct `cat` capture.
+- Main before this handoff checkpoint: `20c8b3bc3b210e971dd874960f695f62bc40b74b`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- CI: USB run #46881909088 completed/success; Verify disk spindown fails closed when mount inventory is unavailable=success; Verify automount mount-owner inventory fails closed=success; Verify filesystem-check NVRAM reads fail closed=success; Verify whole storage caller graph, operation locks and failure propagation=success; Verify checked storage eject and firmware persistence gates=success. Firmware: XY-C1 #46881073145 on 5d42cd6 completed/success; Build XY-C1=skipped; Verify TRX output=skipped; Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9=skipped; no L3 claim unless Build, TRX verification and artifact upload passed on one production SHA. Hardware L4 remains unverified.
+
+---
+
 ## 2026-12-02 — Protect parent disks from nested mounted and swap partitions
 
 - The spindown matcher previously rejected the hierarchical suffix `1p2`, so `/dev/sda1p2` did not protect parent disk `sda` from being treated as idle. The source now validates positive decimal partition components separated by `p`, and shares the rule between direct mount and block-alias candidate matching.

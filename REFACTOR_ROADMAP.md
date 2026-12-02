@@ -1,3 +1,11 @@
+## 2026-12-02 — Treat incomplete automount mount-owner snapshots as UNKNOWN
+
+- `mount_from_device()` now checks a retained final newline before parsing `/proc/mounts`; empty or unterminated inventories fail closed with status 3.
+- Regression covers an empty mount table and an otherwise well-formed six-column record whose final newline is missing. Workflow inline source assertions were updated after the old `cat`-assignment contract caused a real CI failure.
+- Exact main at handoff preparation: `20c8b3bc3b210e971dd874960f695f62bc40b74b`. CI evidence: USB run #46881909088 completed/success; Verify disk spindown fails closed when mount inventory is unavailable=success; Verify automount mount-owner inventory fails closed=success; Verify filesystem-check NVRAM reads fail closed=success; Verify whole storage caller graph, operation locks and failure propagation=success; Verify checked storage eject and firmware persistence gates=success. XY-C1 evidence: XY-C1 #46881073145 on 5d42cd6 completed/success; Build XY-C1=skipped; Verify TRX output=skipped; Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9=skipped; do not infer L3 from a skipped firmware build or a run on a different SHA.
+
+---
+
 ## 2026-12-02 — Canonical removable block-device aliases in safe-eject inventory
 
 - Safe-eject mount and raw-swap matching now share canonical `sd*` / `mmcblk*` validation; zero and leading-zero partition aliases fail closed. Regression covers both families.

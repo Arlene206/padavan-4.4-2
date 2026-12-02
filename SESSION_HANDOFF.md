@@ -1,3 +1,18 @@
+# Current handoff — 2026-12-02 (storage inventory follow-up)
+
+## State at this checkpoint
+- Main before this handoff-only commit: `20c8b3bc3b210e971dd874960f695f62bc40b74b`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (untouched).
+- `automount.sh::mount_from_device()` now preserves the final proc-mounts newline with a sentinel, strips the sentinel without normalizing the record, rejects an unterminated final row, and treats an empty inventory as UNKNOWN (status 3). Regression: `storage_mountpoint_inventory.sh` includes empty and unterminated six-field snapshots.
+- The first workflow attempt against the mount-owner change exposed a stale inline source-contract assertion (it still expected the old direct `cat` assignment). The workflow contract was updated to match the sentinel parser and the regression. Exact-head CI observation: USB run #46881909088 completed/success; Verify disk spindown fails closed when mount inventory is unavailable=success; Verify automount mount-owner inventory fails closed=success; Verify filesystem-check NVRAM reads fail closed=success; Verify whole storage caller graph, operation locks and failure propagation=success; Verify checked storage eject and firmware persistence gates=success.
+- Earlier storage hardening remains in place: `achk_enable` only accepts missing/empty, 0, 1; malformed values fail closed; physical eject and spindown correlate symlink aliases using canonical block-node identity, and active swap entries are checked before disk spindown.
+- Firmware build evidence: XY-C1 #46881073145 on 5d42cd6 completed/success; Build XY-C1=skipped; Verify TRX output=skipped; Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9=skipped. Do not mark L3 unless Build XY-C1, TRX verification and artifact upload all PASS on the same production-source SHA. Hardware/runtime L4 is NOT VERIFIED.
+
+## First next action
+1. Confirm the current main SHA and poll its exact Actions; inspect any failed job logs and repair the precise failing assertion/test without re-auditing completed storage work.
+2. Continue the next concrete storage hotplug issue only after reading the caller and existing regression. If no concrete storage defect remains, resume SkipDBv2/JFile boundary audit; no speculative lifecycle changes.
+3. Keep source/test changes atomic (complete tree, one commit, expected-SHA non-force update). Update this handoff again before context exhaustion.
+
 # Current handoff — 2026-12-02
 
 ## 2026-12-02 — Protect parent disks from nested mounted and swap partitions
