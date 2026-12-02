@@ -119,7 +119,7 @@ static void
 test_retry_marker_and_queue_failures_preserve_marker_errno(void)
 {
 	assert(storage_deferred_retry_queue_status(-1, EBUSY, EACCES) == EBUSY);
-	assert(storage_deferred_retry_queue_status(1, 0, EIO) == EIO);
+	assert(storage_deferred_retry_queue_status(1, 0, EIO) == 1);
 	assert(storage_deferred_retry_queue_status(-1, 0, -1) == EIO);
 }
 

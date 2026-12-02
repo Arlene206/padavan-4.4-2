@@ -71,7 +71,8 @@ storage_deferred_retry_queue_status(int marker_result, int marker_errno,
 {
 	if (marker_result == 0 || queue_status == 0)
 		return 0;
-	return marker_errno > 0 ? marker_errno : EIO;
+	return marker_errno > 0 ? marker_errno :
+		(marker_result > 0 ? marker_result : EIO);
 }
 
 #endif /* PADAVAN_STORAGE_DEFERRED_START_POLICY_H */
