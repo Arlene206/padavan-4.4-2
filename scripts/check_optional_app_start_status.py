@@ -453,9 +453,23 @@ def check_rc_optional_daemon_enable_reads():
             assert "cannot read crond logging mode" in start_body
             assert "continuing with default logging" in start_body
 
+    # rstats publishes a PID/start-time identity only after allocation. A
+    # process-name match is not a valid readiness signal for this daemon.
+    rstats_start = extract_c_function_body(services, "start_rstats(void)")
+    compact_rstats_start = "".join(rstats_start.split())
+    assert 'service_nvram_match_status("rstats_enable","1",0,&enabled);' in compact_rstats_start
+    assert "process_pidfile_read_identity(RSTATS_PID_FILE,\"rstats\",&identity)" in compact_rstats_start
+    assert 'optional_daemon_presence("rstats",&scan_error)' not in compact_rstats_start
+    assert "already_running=(start_status>0);" in compact_rstats_start
+    assert compact_rstats_start.index("if(!already_running){") < compact_rstats_start.index('eval("/sbin/rstats")')
+    assert compact_rstats_start.index("service_start_probe_wait(") < compact_rstats_start.index("process_pidfile_read_identity(")
+    assert "process_presence_start_postcondition(start_status,process_state)" in compact_rstats_start
+    assert "cannot verify rstats readiness" in compact_rstats_start
+    assert "existing rstats daemon did not publish a valid PID identity" in rstats_start
+    assert 'optional_daemon_rollback_failed_start("rstats",-1,ETIMEDOUT)' in compact_rstats_start
+
     detached_start_cases = (
         ("start_ttyd_with_mode(int ttyd_mode)", "ttyd", "start_status", "start_errno"),
-        ("start_rstats(void)", "rstats", "start_status", "start_errno"),
         ("start_lltd(void)", "lld2d", "start_status", "start_errno"),
         ("start_skipdbv2(void)", "skipd", "launch_status", "launch_errno"),
     )
