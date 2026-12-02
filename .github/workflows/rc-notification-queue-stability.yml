@@ -253,13 +253,13 @@ jobs:
           # to reach the notification queue; otherwise PID 1 consumes a marker
           # even when it cannot start the shell worker at all.
           update_workers = (
-              ("update_chnroute", RCN_RESTART_CHNROUTE_UPD,
+              ("update_chnroute", "RCN_RESTART_CHNROUTE_UPD",
                'eval("/bin/sh","-c","/usr/bin/update_chnroute.sh force &")'),
-              ("update_gfwlist", RCN_RESTART_GFWLIST_UPD,
+              ("update_gfwlist", "RCN_RESTART_GFWLIST_UPD",
                'eval("/bin/sh","-c","/usr/bin/update_gfwlist.sh force &")'),
-              ("update_dlink", RCN_RESTART_DLINK,
+              ("update_dlink", "RCN_RESTART_DLINK",
                'eval("/bin/sh","-c","/usr/bin/update_dlink.sh start &")'),
-              ("reset_dlink", RCN_RESTART_REDLINK,
+              ("reset_dlink", "RCN_RESTART_REDLINK",
                'eval("/bin/sh","-c","/usr/bin/update_dlink.sh reset &")'),
           )
           for name, event_name, launcher in update_workers:
