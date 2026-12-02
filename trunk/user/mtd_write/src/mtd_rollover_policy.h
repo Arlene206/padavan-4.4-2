@@ -3,6 +3,7 @@
 #include <errno.h>
 #include <stddef.h>
 #include <sys/types.h>
+#include "mtd_io_retry_policy.h"
 typedef ssize_t (*mtd_rollover_write_fn)(int, const void *, size_t);
 typedef int (*mtd_rollover_close_fn)(int);
 
@@ -44,6 +45,7 @@ mtd_rollover_finish_partition(mtd_rollover_write_fn write_file,
                               int fd, const void *buffer, size_t length)
 {
     size_t written_total = 0;
+    unsigned int interruptions = 0;
     int status = 0;
     int saved_errno = 0;
 
@@ -64,7 +66,7 @@ mtd_rollover_finish_partition(mtd_rollover_write_fn write_file,
         written = write_file(fd, (const char *)buffer + written_total,
                              remaining);
         if (written < 0) {
-            if (errno == EINTR)
+            if (mtd_io_should_retry(&interruptions, 0))
                 continue;
             status = -1;
             saved_errno = errno ? errno : EIO;
@@ -76,6 +78,7 @@ mtd_rollover_finish_partition(mtd_rollover_write_fn write_file,
             break;
         }
         written_total += (size_t)written;
+        mtd_io_retry_progress(&interruptions);
     }
 
     errno = 0;

@@ -8,6 +8,7 @@ static ssize_t mock_write_result;
 static int mock_write_error, mock_write_error_call, mock_write_overreport;
 static int mock_close_result, mock_close_error;
 static int mock_write_calls, mock_close_calls, mock_fd;
+static int mock_persistent_eintr;
 static size_t mock_total_written;
 static char mock_data[32];
 
@@ -18,6 +19,10 @@ mock_write(int fd, const void *buffer, size_t length)
 
     mock_write_calls++;
     mock_fd = fd;
+    if (mock_persistent_eintr) {
+        errno = EINTR;
+        return -1;
+    }
     if (mock_write_error && mock_write_calls == mock_write_error_call) {
         errno = mock_write_error;
         return -1;
@@ -35,6 +40,36 @@ mock_write(int fd, const void *buffer, size_t length)
         memcpy(mock_data + mock_total_written, buffer, (size_t)result);
         mock_total_written += (size_t)result;
     }
+    return result;
+}
+
+
+static ssize_t
+mock_write_progress_after_interruptions(int fd, const void *buffer,
+                                        size_t length)
+{
+    int call = mock_write_calls++;
+    ssize_t result;
+
+    mock_fd = fd;
+    if ((unsigned int)call < MTD_IO_MAX_INTERRUPTS ||
+        ((unsigned int)call > MTD_IO_MAX_INTERRUPTS &&
+         (unsigned int)call <= MTD_IO_MAX_INTERRUPTS * 2U)) {
+        errno = EINTR;
+        return -1;
+    }
+
+    result = call == (int)MTD_IO_MAX_INTERRUPTS ? 2 : (ssize_t)length;
+    if (result <= 0 || (size_t)result > length) {
+        errno = EIO;
+        return -1;
+    }
+    if (mock_total_written + (size_t)result > sizeof(mock_data)) {
+        errno = EOVERFLOW;
+        return -1;
+    }
+    memcpy(mock_data + mock_total_written, buffer, (size_t)result);
+    mock_total_written += (size_t)result;
     return result;
 }
 
@@ -68,6 +103,7 @@ reset_mocks(void)
     mock_write_overreport = 0;
     mock_close_result = 0;
     mock_close_error = 0;
+    mock_persistent_eintr = 0;
     mock_write_calls = 0;
     mock_close_calls = 0;
     mock_fd = -1;
@@ -118,6 +154,29 @@ main(void)
         mock_total_written != tail_length ||
         memcmp(mock_data, tail, tail_length) != 0)
         return fail("interrupted rollover tail write was not retried");
+
+
+    reset_mocks();
+    mock_persistent_eintr = 1;
+    mock_close_error = EBADF;
+    errno = 0;
+    status = mtd_rollover_finish_partition(mock_write, mock_close, 31,
+                                           tail, tail_length);
+    if (status != -1 || errno != EINTR ||
+        mock_write_calls != (int)MTD_IO_MAX_INTERRUPTS + 1 ||
+        mock_close_calls != 1)
+        return fail("persistent rollover tail EINTR was not bounded or descriptor leaked");
+
+    reset_mocks();
+    errno = 0;
+    status = mtd_rollover_finish_partition(
+        mock_write_progress_after_interruptions, mock_close, 32,
+        tail, tail_length);
+    if (status != 0 ||
+        mock_write_calls != (int)(MTD_IO_MAX_INTERRUPTS * 2U + 2U) ||
+        mock_close_calls != 1 || mock_total_written != tail_length ||
+        memcmp(mock_data, tail, tail_length) != 0)
+        return fail("rollover retry budget was not reset after progress");
 
     reset_mocks();
     mock_write_result = 2;

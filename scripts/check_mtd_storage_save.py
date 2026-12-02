@@ -136,10 +136,10 @@ assert "mtd_io_should_retry(&interruptions, 1)" in mtd_read_header
 assert "#define MTD_IO_MAX_INTERRUPTS 8U" in mtd_io_retry_header
 assert "if (*interruptions >= MTD_IO_MAX_INTERRUPTS)" in mtd_io_retry_header
 for retry_header in (mtd_read_header, mtd_dump_header, mtd_write_all_header,
-                     mtd_verify_header, mtd_jffs2_io_header):
+                     mtd_verify_header, mtd_jffs2_io_header, mtd_rollover_header):
     assert "mtd_io_should_retry" in retry_header, "missing bounded MTD retry policy"
 for retry_header in (mtd_read_header, mtd_dump_header, mtd_write_all_header,
-                     mtd_verify_header):
+                     mtd_verify_header, mtd_rollover_header):
     assert "mtd_io_retry_progress(&interruptions)" in retry_header, "missing retry budget reset after progress"
 assert "memset(buffer + *buffer_length, 0xff" in mtd_read_header
 assert "return -1;" in mtd_read_header
@@ -223,12 +223,17 @@ assert "str, saved_errno)" in rollover_close_failure
 rollover_progress_block = writer[writer.index('if ((size_t)e >= partition_capacity)'):writer.index('bad_block_status = mtd_block_is_bad(fd, (int)physical_offset)')]
 assert "mtd_rollover_partition_progress_valid(" in rollover_progress_block
 assert "while (written_total < length)" in mtd_rollover_header
-assert "errno == EINTR" in mtd_rollover_header
+assert "mtd_io_should_retry(&interruptions, 0)" in mtd_rollover_header
+assert "mtd_io_retry_progress(&interruptions)" in mtd_rollover_header
 assert "written_total += (size_t)written" in mtd_rollover_header
 assert "close_file(fd) < 0" in mtd_rollover_header
 for token in (
     "mtd_rollover_finish_partition", "mock_write_error = ENOSPC",
     "mock_write_error = EINTR", "mock_write_error_call = 2",
+    "mock_persistent_eintr = 1", "MTD_IO_MAX_INTERRUPTS + 1",
+    "MTD_IO_MAX_INTERRUPTS * 2U + 2U",
+    "persistent rollover tail EINTR was not bounded",
+    "rollover retry budget was not reset after progress",
     "mock_write_result = 2", "mock_write_result = 0",
     "mock_write_overreport = 1", "mock_close_error = EBADF",
     "partial rollover tail write was not completed",
