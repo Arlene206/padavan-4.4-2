@@ -1,5 +1,6 @@
 /* Persisted first-empty offset and recoverable free-list metadata. */
 #include "UDB.h"
+#include "UDBRecordsInternal.h"
 #include <stdio.h>
 #include <limits.h>
 

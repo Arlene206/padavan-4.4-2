@@ -498,6 +498,7 @@ checks = {
         "int UDBRecords_truncate_(UDBRecords *self, off_t size)",
     ],
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordsCursor.c": [
+        '#include "UDBRecordsInternal.h"',
         "UDBRecord *UDBRecords_newRecord(UDBRecords *self)",
         "NULL == self->file->file || self->file->maxPos < 0",
         "UDBRecord *UDBRecords_recordAtPos_(UDBRecords *self, PID_TYPE pos)",

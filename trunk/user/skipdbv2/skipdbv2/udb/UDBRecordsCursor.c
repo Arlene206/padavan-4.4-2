@@ -1,5 +1,6 @@
 /* Validated physical record cursor and mutation operations. */
 #include "UDB.h"
+#include "UDBRecordsInternal.h"
 #include <stdio.h>
 #include <limits.h>
 
