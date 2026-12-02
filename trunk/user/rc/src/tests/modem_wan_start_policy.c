@@ -751,6 +751,15 @@ test_early_wan_abort_preserves_first_error(void)
 }
 
 static void
+test_ppp_physical_failure_policy_truth_table(void)
+{
+	assert(!modem_wan_start_ppp_physical_failure_is_fatal(0, 0));
+	assert(modem_wan_start_ppp_physical_failure_is_fatal(0, EBUSY));
+	assert(!modem_wan_start_ppp_physical_failure_is_fatal(1, 0));
+	assert(!modem_wan_start_ppp_physical_failure_is_fatal(1, EBUSY));
+}
+
+static void
 test_ras_pppoe_physical_setup_error_survives_ras_launch(void)
 {
 	int status = 0;
@@ -761,8 +770,7 @@ test_ras_pppoe_physical_setup_error_survives_ras_launch(void)
 
 	status = rc_first_service_start_status(status, wanx_status);
 	/* PPPoE may still establish its own address after a physical lease error. */
-	if (modem_wan_start_ppp_physical_failure_is_fatal(is_pppoe, wanx_status))
-		return;
+	assert(!modem_wan_start_ppp_physical_failure_is_fatal(is_pppoe, wanx_status));
 	ras_launch_attempts++;
 	status = rc_first_service_start_status(status, ras_launch_status);
 
@@ -781,14 +789,10 @@ test_ras_tunnel_physical_setup_error_aborts_before_ras_launch(void)
 	int ras_launch_attempts = 0;
 
 	status = rc_first_service_start_status(status, wanx_status);
-	if (modem_wan_start_ppp_physical_failure_is_fatal(is_pppoe, wanx_status)) {
-		/* Restore the published RAS identity before continuing to next WAN. */
-		restore_attempts++;
-		status = rc_first_service_start_status(status, restore_status);
-	} else {
-		ras_launch_attempts++;
-		status = rc_first_service_start_status(status, EIO);
-	}
+	assert(modem_wan_start_ppp_physical_failure_is_fatal(is_pppoe, wanx_status));
+	/* Restore the published RAS identity before continuing to next WAN. */
+	restore_attempts++;
+	status = rc_first_service_start_status(status, restore_status);
 
 	assert(restore_attempts == 1);
 	assert(ras_launch_attempts == 0);
@@ -808,8 +812,7 @@ test_manual_pppoe_physical_setup_failure_is_reported_without_blocking_pppd(void)
 	 * physical IPv4 lease and must retain the existing best-effort PPP attempt. */
 	if (wanx_status != 0)
 		status = rc_first_service_start_status(status, wanx_status);
-	if (modem_wan_start_ppp_physical_failure_is_fatal(is_pppoe, wanx_status))
-		return;
+	assert(!modem_wan_start_ppp_physical_failure_is_fatal(is_pppoe, wanx_status));
 
 	pppd_attempts++;
 	status = rc_first_service_start_status(status, pppd_status);
@@ -1258,6 +1261,7 @@ main(void)
 	test_first_modem_error_survives_best_effort_followup();
 	test_first_wan_error_survives_usb_modem_and_later_wan_failures();
 	test_early_wan_abort_preserves_first_error();
+	test_ppp_physical_failure_policy_truth_table();
 	test_ras_pppoe_physical_setup_error_survives_ras_launch();
 	test_ras_tunnel_physical_setup_error_aborts_before_ras_launch();
 	test_manual_pppoe_physical_setup_failure_is_reported_without_blocking_pppd();

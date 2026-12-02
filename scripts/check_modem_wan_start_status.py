@@ -503,6 +503,7 @@ assert usb_wanx_abort_end > usb_wanx_abort
 assert "launch_wan_modem_ras(unit)" not in usb_wanx_abort_body
 
 assert "modem_wan_start_ppp_physical_failure_is_fatal" in POLICY_SOURCE
+assert "test_ppp_physical_failure_policy_truth_table" in WAN_TEST
 assert "test_ras_pppoe_physical_setup_error_survives_ras_launch" in WAN_TEST
 assert "test_ras_tunnel_physical_setup_error_aborts_before_ras_launch" in WAN_TEST
 wanx = compact(body(WAN_SOURCE, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)"))
