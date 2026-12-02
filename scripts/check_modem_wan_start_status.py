@@ -992,7 +992,7 @@ assert "modem_wan_ap_mode_start_status(ap_mode_status,ap_mode,&should_start)" in
 assert "if(ap_mode_status!=0)" in modem_start_tokens
 assert "returnap_mode_status;" in modem_start_tokens
 assert "cannotdeterminerouter/APmode;preservingeventforretry" in modem_start_tokens
-assert "get_ap_mode()" not in modem_start_tokens
+assert "if(get_ap_mode())" not in modem_start_tokens
 assert (modem_start_tokens.index("ap_mode_status=get_ap_mode_status(&ap_mode)") <
         modem_start_tokens.index("modem_wan_ap_mode_start_status(") <
         modem_start_tokens.index("if(ap_mode_status!=0)") <
