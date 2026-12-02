@@ -7927,13 +7927,37 @@ if (
     "JFile_closeAfterPersistenceFailure_(self->file, errno);" not in known_datum_body
 ):
     raise SystemExit("short committed payload reads must close the complete JFile persistence pair")
+for start_marker in (
+    "int UDBRecord_readHeaderAtKnownPosition_(UDBRecord *self)",
+    "int UDBRecord_readHeader(UDBRecord *self)",
+    "Datum UDBRecord_readDatumAtKnownPosition_(UDBRecord *self)",
+    "Datum UDBRecord_readDatum(UDBRecord *self)",
+):
+    start = udb_record_read.find(start_marker)
+    end = udb_record_read.find(chr(10) + "}", start)
+    body = udb_record_read[start:end] if start >= 0 and end > start else ""
+    if not body or "JFile_validateStreamPair_(self->file)" not in body:
+        raise SystemExit("UDB record read entrypoints must validate the complete data/journal pair")
+for start_marker, validation in (
+    ("int UDBRecord_headerAtBoundary_(JFile *file", "JFile_validateStreamPair_(file)"),
+    ("int UDBRecord_moveToPos_(UDBRecord *self, PID_TYPE newPos)", "JFile_validateStreamPair_(self->file)"),
+):
+    start = udb_record_move.find(start_marker)
+    end = udb_record_move.find(chr(10) + "}", start)
+    body = udb_record_move[start:end] if start >= 0 and end > start else ""
+    if not body or validation not in body:
+        raise SystemExit("UDB record boundary and relocation entrypoints must validate the complete data/journal pair")
 
 udb_record_api_test = Path(
     "trunk/user/skipdbv2/skipdbv2/tests/udb_record_api.c"
 ).read_text()
 for token in (
     "test_truncated_payload_read_closes_database",
+    "test_record_read_apis_close_incomplete_pairs",
+    "UDBRecord_readHeader(record)",
     "UDBRecord_readDatum(record)",
+    "record read left a partial stream pair open",
+    "committed record was lost after record-read failure",
     "fseek(db->records->file->file, 0, SEEK_END)",
     "short payload read returned an empty value without closing the database",
     "database remained open after a truncated committed payload",

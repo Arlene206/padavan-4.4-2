@@ -1,6 +1,7 @@
 /* Bounds-checked physical record relocation for UDB compaction. */
 #include "UDB.h"
 #include "UDBRecordInternal.h"
+#include "../jfile/JFileInternal.h"
 #include <stdlib.h>
 #include <limits.h>
 
@@ -17,7 +18,8 @@ int UDBRecord_headerAtBoundary_(JFile *file, PID_TYPE targetPos,
     int found = 0;
     int corrupt_chain = 0;
 
-    if (NULL == file || NULL == file->file || file->maxPos < 0 ||
+    if (NULL == file || !JFile_validateStreamPair_(file) ||
+        NULL == file->file || file->maxPos < 0 ||
         NULL == header || targetPos < (PID_TYPE)sizeof(PID_TYPE) ||
         targetPos > (PID_TYPE)LONG_MAX ||
         targetPos >= (PID_TYPE)file->maxPos)
@@ -73,8 +75,9 @@ int UDBRecord_moveToPos_(UDBRecord *self, PID_TYPE newPos)
     UDBRecord destination = {0};
     long old_pos, old_max;
 
-    if (NULL == self || NULL == self->file || self->file->file == NULL ||
-        self->file->maxPos < 0 ||
+    if (NULL == self || NULL == self->file ||
+        !JFile_validateStreamPair_(self->file) ||
+        self->file->file == NULL || self->file->maxPos < 0 ||
         self->pos > (PID_TYPE)LONG_MAX ||
         self->pos < (PID_TYPE)sizeof(PID_TYPE) ||
         newPos > (PID_TYPE)LONG_MAX ||

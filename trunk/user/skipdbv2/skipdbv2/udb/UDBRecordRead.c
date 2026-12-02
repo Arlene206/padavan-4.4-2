@@ -30,9 +30,16 @@ int UDBRecord_readHeaderAtKnownPosition_(UDBRecord *self)
     int objectsRead;
     size_t file_size;
 
-    if (NULL == self || NULL == self->file || NULL == self->file->file ||
-        self->file->maxPos < 0)
+    if (NULL == self || NULL == self->file)
         return 0;
+    if (!JFile_validateStreamPair_(self->file) ||
+        NULL == self->file->file || self->file->maxPos < 0) {
+        UDBRecord_clearPayload_(self);
+        self->header.tag = RECORD_TAG_EMPTY;
+        self->header.pid = 0;
+        self->header.size = 0;
+        return 0;
+    }
 
     file_size = (size_t)self->file->maxPos;
     if (!UDBRecord_payloadFitsFile_(self, file_size, 0)) {
@@ -69,9 +76,16 @@ int UDBRecord_readHeader(UDBRecord *self)
 {
     UDBRecordHeader persisted_header;
 
-    if (NULL == self || NULL == self->file || NULL == self->file->file ||
-        self->file->maxPos < 0)
+    if (NULL == self || NULL == self->file)
         return 0;
+    if (!JFile_validateStreamPair_(self->file) ||
+        NULL == self->file->file || self->file->maxPos < 0) {
+        UDBRecord_clearPayload_(self);
+        self->header.tag = RECORD_TAG_EMPTY;
+        self->header.pid = 0;
+        self->header.size = 0;
+        return 0;
+    }
 
     if (!UDBRecord_headerAtBoundary_(self->file, self->pos,
                                      &persisted_header)) {
@@ -98,9 +112,13 @@ Datum UDBRecord_readDatumAtKnownPosition_(UDBRecord *self)
 
     d.size = 0;
     d.data = NULL;
-    if (NULL == self || NULL == self->file ||
-        NULL == self->file->file || self->file->maxPos < 0)
+    if (NULL == self || NULL == self->file)
         return d;
+    if (!JFile_validateStreamPair_(self->file) ||
+        NULL == self->file->file || self->file->maxPos < 0) {
+        UDBRecord_clearPayload_(self);
+        return d;
+    }
 
     old_header = self->header;
     old_pos = self->file->pos;
@@ -168,9 +186,16 @@ Datum UDBRecord_readDatum(UDBRecord *self)
 
     d.size = 0;
     d.data = NULL;
-    if (NULL == self || NULL == self->file || NULL == self->file->file ||
-        self->file->maxPos < 0)
+    if (NULL == self || NULL == self->file)
         return d;
+    if (!JFile_validateStreamPair_(self->file) ||
+        NULL == self->file->file || self->file->maxPos < 0) {
+        UDBRecord_clearPayload_(self);
+        self->header.tag = RECORD_TAG_EMPTY;
+        self->header.pid = 0;
+        self->header.size = 0;
+        return d;
+    }
     if (!UDBRecord_headerAtBoundary_(self->file, self->pos, &persisted_header)) {
         UDBRecord_clearPayload_(self);
         self->header.tag = RECORD_TAG_EMPTY;

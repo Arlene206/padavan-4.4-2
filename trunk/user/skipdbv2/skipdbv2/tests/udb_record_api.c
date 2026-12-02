@@ -494,6 +494,103 @@ static int test_records_readiness_closes_both_missing_stream_cases(void)
         test_records_readiness_closes_incomplete_pair_(0);
 }
 
+
+static int test_record_read_closes_incomplete_pair_(
+    int missing_data, int read_header)
+{
+    UDB *db = UDB_new();
+    UDBRecord *record;
+    JFile *file;
+    FILE *lost_stream;
+    PID_TYPE pid, record_pos;
+    Datum value;
+    char path[160];
+    int path_len, close_result, read_result = 0, result = 0;
+    const char payload[] = "record-read-before-incomplete-pair";
+
+    if (NULL == db)
+        return 0;
+    path_len = snprintf(path, sizeof(path), "udb_record_read_pair_%d_%d_%ld",
+        missing_data, read_header, (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path))
+        goto done;
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    UDB_beginTransaction(db);
+    pid = UDB_put_(db, Datum_FromCString_(payload));
+    if (pid == 0 || !UDB_isOpen(db))
+        goto done;
+    record_pos = UDBRecord_pos(db->records->record);
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db) || record_pos == 0 || !has_value(db, pid, payload))
+        goto done;
+
+    record = UDBRecords_recordAtPos_(db->records, record_pos);
+    file = db->records->file;
+    if (record == NULL || file == NULL || file->file == NULL || file->log == NULL)
+        goto done;
+
+    lost_stream = missing_data ? file->file : file->log;
+    if (missing_data)
+        file->file = NULL;
+    else
+        file->log = NULL;
+    close_result = fclose(lost_stream);
+    if (close_result != 0)
+        goto done;
+
+    errno = 0;
+    if (read_header) {
+        read_result = UDBRecord_readHeader(record);
+        if (read_result != 0) {
+            fprintf(stderr, "record header read accepted an incomplete persistence pair\n");
+            goto done;
+        }
+    } else {
+        value = UDBRecord_readDatum(record);
+        if (value.data != NULL || value.size != 0) {
+            fprintf(stderr, "record payload read accepted an incomplete persistence pair\n");
+            goto done;
+        }
+    }
+    if (file->file != NULL || file->log != NULL || errno != EIO) {
+        fprintf(stderr, "record read left a partial stream pair open (data=%d journal=%d errno=%d)\n",
+            file->file != NULL, file->log != NULL, errno);
+        goto done;
+    }
+
+    UDB_close(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db) || !has_value(db, pid, payload)) {
+        fprintf(stderr, "committed record was lost after record-read failure\n");
+        goto done;
+    }
+    result = 1;
+
+done:
+    UDB_delete(db);
+    UDB_free(db);
+    return result;
+}
+
+static int test_record_read_apis_close_incomplete_pairs(void)
+{
+    int missing_data, read_header;
+
+    for (missing_data = 0; missing_data <= 1; ++missing_data) {
+        for (read_header = 0; read_header <= 1; ++read_header) {
+            if (!test_record_read_closes_incomplete_pair_(
+                    missing_data, read_header))
+                return 0;
+        }
+    }
+    return 1;
+}
+
 int main(void)
 {
     UDB empty_db = {0};
@@ -639,6 +736,9 @@ int main(void)
         goto done;
 
     if (!test_records_readiness_closes_both_missing_stream_cases())
+        goto done;
+
+    if (!test_record_read_apis_close_incomplete_pairs())
         goto done;
 
     result = EXIT_SUCCESS;
