@@ -408,9 +408,13 @@ jobs:
           timer_body = body(watchdog, "watchdog_on_timer(void)")
           timer_calls = ("svc_timecheck();", "httpd_process_check();",
                          "dnsmasq_process_check();", "inet_handler(is_ap_mode);",
-                         "setkernel_tz();", "storage_save_time(10);")
+                         "rc_timezone_kernel_update_after_env(", "storage_save_time(10);")
           positions = [timer_body.index(call) for call in timer_calls]
           assert positions == sorted(positions)
+          assert "timezone_status = setenv_tz();" in timer_body
+          assert timer_body.index("timezone_status = setenv_tz();") < timer_body.index(
+              "rc_timezone_kernel_update_after_env("
+          )
           assert timer_body.count("wd_pending_events & WD_PENDING_TERMINATE") >= 6
 
           schedule = body(watchdog, "svc_timecheck(void)")
