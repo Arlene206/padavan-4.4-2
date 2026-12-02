@@ -250,7 +250,7 @@ int main(void)
      * transaction or leave its other streams/commit marker live.
      */
     UDB_beginTransaction(db);
-    if (!UDB_isInTransaction(db)) {
+    if (!db->withinTransaction || !UDB_isOpen(db)) {
         fprintf(stderr, "test transaction failed to start before public cursor fault injection\\n");
         goto done;
     }
@@ -263,10 +263,10 @@ int main(void)
         goto done;
     }
     target_ftell_stream = NULL;
-    if (UDB_isInTransaction(db) || db->isOpen || db->withinTransaction ||
+    if (UDB_allocPid(db) != 0 || db->isOpen || db->withinTransaction ||
         db->index->file->file != NULL || db->index->file->log != NULL ||
         db->records->file->log != NULL || db->commitMarker.file != NULL) {
-        fprintf(stderr, "transaction status left a stale open parent after cursor I/O failure\\n");
+        fprintf(stderr, "transaction API left a stale open parent after cursor I/O failure\\n");
         goto done;
     }
     UDB_open(db);
@@ -285,10 +285,10 @@ int main(void)
         goto done;
     }
     target_ftell_stream = NULL;
-    if (UDB_isOpen(db) || db->isOpen || db->index->file->file != NULL ||
+    if (UDB_nextPid(db) != 0 || db->isOpen || db->index->file->file != NULL ||
         db->index->file->log != NULL || db->records->file->log != NULL ||
         db->commitMarker.file != NULL) {
-        fprintf(stderr, "UDB_isOpen left the parent open after a sub-object I/O failure\\n");
+        fprintf(stderr, "UDB_nextPid left the parent open after a sub-object I/O failure\\n");
         goto done;
     }
     UDB_open(db);

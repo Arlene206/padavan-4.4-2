@@ -8399,14 +8399,21 @@ if (
 udb_facade_source = Path(
     "trunk/user/skipdbv2/skipdbv2/udb/UDB.c"
 ).read_text()
+if (
+    "/* A failed low-level cursor read closes its JFile; reconcile the parent. */" not in
+    udb_facade_source or
+    "(void)UDB_isOpen(self);" not in udb_facade_source
+):
+    raise SystemExit("UDB diagnostic traversal must reconcile parent state after low-level read failures")
+
 for needle in ("UDB_isOpen(self)", "UDB_isInTransaction(self)"):
     if needle not in udb_facade_source:
         raise SystemExit("UDB facade bypasses the reconciled lifecycle guard: " + needle)
 
 for needle in (
     "UDBRecords_firstRecord(db->records)",
-    "transaction status left a stale open parent after cursor I/O failure",
-    "UDB_isOpen left the parent open after a sub-object I/O failure",
+    "transaction API left a stale open parent after cursor I/O failure",
+    "UDB_nextPid left the parent open after a sub-object I/O failure",
     "UDB parent status reconciles failed sub-object streams and recovers: PASS",
 ):
     if needle not in udb_index_failure_test:

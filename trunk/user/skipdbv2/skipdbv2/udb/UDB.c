@@ -31,15 +31,18 @@ void UDB_show(UDB *self)
 	printf("UDB Records:\n");
 	
 	while (record)
-	{	
+	{
 		UDBRecord_show(record);
 		record = UDBRecords_nextRecord(self->records);
 	}
+	/* A failed low-level cursor read closes its JFile; reconcile the parent. */
+	(void)UDB_isOpen(self);
 }
 
 void UDB_showIndex(UDB *self)
 {
-	if (NULL == self || NULL == self->index)
+	if (!UDB_isOpen(self) || NULL == self->index)
 		return;
 	UDBIndex_show(self->index);
+	(void)UDB_isOpen(self);
 }
