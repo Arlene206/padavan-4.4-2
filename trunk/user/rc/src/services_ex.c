@@ -4278,7 +4278,7 @@ inadyn_rollback_failed_start(int start_status, int start_errno,
 static int
 start_ddns_locked(int clear_cache)
 {
-	int verbose_idx = nvram_safe_get_int("ddns_verbose", 0, 0, 2);
+	int verbose_idx = 0;
 	char* ddns_verbose_str[] = { "err", "notice", "debug" };
 	char* startup_delay;
 	int stop_status;
@@ -4295,8 +4295,10 @@ start_ddns_locked(int clear_cache)
 	struct inadyn_config_file_snapshot config_snapshot;
 	int is_ap_mode, ap_mode_status;
 	int enabled_api_result, enabled_status, ddns_enabled;
+	int verbose_api_result, verbose_status, verbose_saved_errno;
 	int saved_errno;
 	char *enabled_value = NULL;
+	char *verbose_value = NULL;
 	enum process_presence previous_presence;
 
 	ap_mode_status = get_ap_mode_status(&is_ap_mode);
@@ -4309,6 +4311,24 @@ start_ddns_locked(int clear_cache)
 	}
 	if (is_ap_mode)
 		return -1;
+
+	/*
+	 * Read the verbosity selector through the checked API before any daemon
+	 * stop. Preserve the legacy zero fallback for absent/malformed values,
+	 * but never convert an NVRAM backend error into an apparently valid level.
+	 */
+	errno = 0;
+	verbose_api_result = nvram_get_checked("ddns_verbose", &verbose_value);
+	verbose_saved_errno = errno;
+	verbose_status = inadyn_config_file_read_verbose_status(
+		verbose_api_result, verbose_saved_errno, verbose_value, &verbose_idx);
+	if (verbose_status != 0) {
+		errno = verbose_status;
+		logmessage(LOGNAME,
+			   "Inadyn start aborted because verbosity state cannot be read (status=%d)",
+			   verbose_status);
+		return verbose_status;
+	}
 
 	/*
 	 * Read the enable flag before stopping the existing daemon. An NVRAM

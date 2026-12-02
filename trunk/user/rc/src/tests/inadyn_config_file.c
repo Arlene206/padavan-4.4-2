@@ -121,6 +121,41 @@ test_checked_integer_status_preserves_defaults_and_rejects_errors(void)
 }
 
 static void
+test_checked_verbosity_preserves_legacy_defaults_and_backend_errors(void)
+{
+	int result = 77;
+
+	assert(inadyn_config_file_read_verbose_status(0, 0, NULL, &result) == 0);
+	assert(result == 0);
+	assert(inadyn_config_file_read_verbose_status(1, 0, "1", &result) == 0);
+	assert(result == 1);
+	assert(inadyn_config_file_read_verbose_status(1, 0, "2", &result) == 0);
+	assert(result == 2);
+	/* Preserve atoi plus the old inclusive [0,2] safe-get clamp. */
+	assert(inadyn_config_file_read_verbose_status(1, 0, " 1tail", &result) == 0);
+	assert(result == 1);
+	assert(inadyn_config_file_read_verbose_status(1, 0, "malformed", &result) == 0);
+	assert(result == 0);
+	assert(inadyn_config_file_read_verbose_status(1, 0, "", &result) == 0);
+	assert(result == 0);
+	assert(inadyn_config_file_read_verbose_status(1, 0, "-1", &result) == 0);
+	assert(result == 0);
+	assert(inadyn_config_file_read_verbose_status(1, 0, "3", &result) == 0);
+	assert(result == 0);
+	assert(inadyn_config_file_read_verbose_status(1, 0,
+					      "999999999999999999999999", &result) == 0);
+	assert(result == 0);
+
+	result = 77;
+	assert(inadyn_config_file_read_verbose_status(-1, EACCES, NULL, &result) == EACCES);
+	assert(result == 0);
+	assert(inadyn_config_file_read_verbose_status(-1, 0, NULL, &result) == EIO);
+	assert(inadyn_config_file_read_verbose_status(2, 0, "1", &result) == EIO);
+	assert(inadyn_config_file_read_verbose_status(1, 0, NULL, &result) == EIO);
+	assert(inadyn_config_file_read_verbose_status(1, 0, "1", NULL) == EINVAL);
+}
+
+static void
 test_sensitive_snapshot_clear_wipes_every_byte(void)
 {
 	unsigned char secret[64];
@@ -603,6 +638,7 @@ main(void)
 
 	test_nvram_snapshot_copies_rotating_cache_and_invalidates_failed_tuple();
 	test_checked_integer_status_preserves_defaults_and_rejects_errors();
+	test_checked_verbosity_preserves_legacy_defaults_and_backend_errors();
 	test_sensitive_snapshot_clear_wipes_every_byte();
 	test_quoted_setting_escapes_configuration_delimiters();
 	test_quoted_setting_rejects_control_bytes();

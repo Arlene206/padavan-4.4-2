@@ -73,6 +73,39 @@ inadyn_config_file_read_integer_status(int api_result, int saved_errno,
 	return 0;
 }
 
+/*
+ * Keep nvram_safe_get_int("ddns_verbose", 0, 0, 2) defaults, but distinguish
+ * an NVRAM backend error so DDNS restart can preserve the existing daemon.
+ * The old atoi-based getter accepts numeric prefixes and maps malformed or
+ * out-of-range values back to the configured default (zero).
+ */
+static inline int
+inadyn_config_file_read_verbose_status(int api_result, int saved_errno,
+                                        const char *value, int *verbosity)
+{
+	char *end;
+	long parsed;
+
+	if (!verbosity)
+		return EINVAL;
+	*verbosity = 0;
+	if (api_result < 0)
+		return saved_errno > 0 ? saved_errno : EIO;
+	if (api_result == 0)
+		return 0;
+	if (api_result != 1 || !value)
+		return EIO;
+
+	errno = 0;
+	parsed = strtol(value, &end, 10);
+	if (end == value || errno == ERANGE ||
+	    parsed < 0 || parsed > 2 || parsed < INT_MIN || parsed > INT_MAX)
+		return 0;
+
+	*verbosity = (int)parsed;
+	return 0;
+}
+
 /* Do not leave DDNS usernames/passwords in the PID 1 heap after use.
  * Volatile stores prevent the compiler from optimizing away the wipe. */
 static inline void

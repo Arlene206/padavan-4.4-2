@@ -177,6 +177,8 @@ assert "inadyn_config_file_clear_sensitive" in config_file_header
 assert "volatile unsigned char *cursor" in config_file_header
 assert "test_sensitive_snapshot_clear_wipes_every_byte" in config_file_test
 assert "test_checked_integer_status_preserves_defaults_and_rejects_errors" in config_file_test
+assert "inadyn_config_file_read_verbose_status" in config_file_header
+assert "test_checked_verbosity_preserves_legacy_defaults_and_backend_errors" in config_file_test
 
 config_writer = body("write_inadyn_conf(const char *conf_file)")
 assert config_writer.count("inadyn_config_file_clear_sensitive(") == 2
@@ -245,11 +247,18 @@ assert "trunk/user/rc/src/inadyn_config_file.h" in workflow
 assert "trunk/user/rc/src/tests/inadyn_config_file.c" in workflow
 
 start = body("start_ddns_locked(int clear_cache)")
+start_verbose_read = start.index('verbose_api_result = nvram_get_checked("ddns_verbose", &verbose_value)')
+start_verbose_policy = start.index("inadyn_config_file_read_verbose_status(", start_verbose_read)
+start_verbose_error = start.index("if (verbose_status != 0)", start_verbose_policy)
 start_enable_read = start.index('enabled_api_result = nvram_get_checked("ddns_enable_x", &enabled_value)')
 start_enable_policy = start.index("enabled_status = inadyn_ddns_enabled_status(", start_enable_read)
 start_enable_error = start.index("if (enabled_status != 0)", start_enable_policy)
 start_enable_return = start.index("return enabled_status;", start_enable_error)
 start_inventory = start.index("inadyn_process_presence(&scan_error)", start_enable_return)
+assert start.index("int verbose_idx = 0;") < start_verbose_read
+assert start_verbose_read < start_verbose_policy < start_verbose_error < start_enable_read
+assert start.index("return verbose_status;", start_verbose_error) < start_inventory
+assert 'nvram_safe_get_int("ddns_verbose"' not in start
 start_stop = start.index("stop_status = stop_ddns_locked()", start_inventory)
 start_disabled_gate = start.index("if (!ddns_enabled)", start_stop)
 start_cache = start.index("inadyn_prepare_cache_directory(", start_disabled_gate)
