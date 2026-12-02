@@ -546,7 +546,7 @@ mtd_write(int imagefd, const char *mtd, char *fis_layout, size_t part_offset)
 {
 	char *next = NULL;
 	char *str = NULL;
-	int fd, result, read_status;
+	int fd, read_status;
 	int fixup_status = 0, fixup_errno = 0;
 	ssize_t w, e;
 	size_t image_block_length;
@@ -761,14 +761,12 @@ resume:
 		if (!quiet)
 			fprintf(stderr, "\b\b\b[w]");
 
-		if ((result = write(fd, buf + offset, buflen)) < buflen) {
-			if (result < 0) {
-				fprintf(stderr, "Error writing image.\n");
-				exit(1);
-			} else {
-				fprintf(stderr, "Insufficient space.\n");
-				exit(1);
-			}
+		if (mtd_write_all(write, fd, buf + offset, (size_t)buflen) < 0) {
+			int saved_errno = errno ? errno : EIO;
+			perror("write MTD image");
+			close(fd);
+			errno = saved_errno;
+			return -1;
 		}
 		w += buflen;
 

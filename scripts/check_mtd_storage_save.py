@@ -345,6 +345,8 @@ assert "close(fd)" in mtd_check_source
 assert "errno = saved_errno" in mtd_check_source
 assert "mtd_strdup_checked(strdup, mtd, &str)" in mtd_write_source
 assert "copy MTD device list" in mtd_write_source
+assert "mtd_write_all(write, fd, buf + offset, (size_t)buflen)" in mtd_write_source
+assert "Error writing image." not in mtd_write_source
 assert "allocator ENOMEM was not propagated" in mtd_strdup_test
 assert "missing allocator errno did not become ENOMEM" in mtd_strdup_test
 
