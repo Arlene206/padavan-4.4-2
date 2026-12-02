@@ -436,6 +436,7 @@ pid_t* find_pid_by_name(const char *procName)
 {
 	pid_t* pidList;
 	int i = 0;
+	int scan_errno;
 	procps_status_t* p = NULL;
 
 	if (!procName)
