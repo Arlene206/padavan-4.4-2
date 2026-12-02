@@ -109,8 +109,9 @@ require("restore_wan_after_firewall_failure" in usb_failure,
         "USB RAS AP-client failure must restore WAN runtime identity")
 require(usb_failure_end < usb_ppp.index("launch_wanx("),
         "USB RAS physical helper must not run after AP-client association failure")
-usb_modem_launch = wan_start.index("launch_wan_modem_ras(")
-require(wan_start.index(usb_gate) < usb_failure_end < usb_modem_launch,
+usb_ppp_start = wan_start.index(ppp_signature)
+usb_modem_launch = wan_start.index("launch_wan_modem_ras(", usb_ppp_start)
+require(usb_ppp_start + usb_gate_pos < usb_ppp_start + usb_failure_end < usb_modem_launch,
         "USB RAS launch must remain behind the AP-client gate")
 
 require(wan_start.count(ppp_signature) == 2,
