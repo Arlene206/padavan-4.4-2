@@ -153,8 +153,15 @@ int UDBRecord_moveToPos_(UDBRecord *self, PID_TYPE newPos)
     }
 
     JFile_setPosition_(self->file, (long)newPos);
-    if (JFile_fwrite(self->file, data, totalSize, 1) != 1)
+    if (JFile_fwrite(self->file, data, totalSize, 1) != 1) {
+        /*
+         * The reusable UArray now contains the raw record image, not the
+         * caller's cached payload. A failed write must not expose those bytes
+         * through the still-live record cursor.
+         */
+        UArray_setSize_(ba, 0);
         goto failed;
+    }
     return 1;
 
 failed:

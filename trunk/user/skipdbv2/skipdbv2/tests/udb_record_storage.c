@@ -506,6 +506,139 @@ done:
     return passed;
 }
 
+
+#ifdef UDB_RECORD_WRITE_TEST_WRAP
+static int test_move_write_failure_clears_source_cache(void)
+{
+    UDB *db = UDB_new();
+    unsigned char hole_payload[96];
+    unsigned char live_payload[] = {0x21, 0x43, 0x65, 0x87, 0xa9};
+    Datum hole_value, live_value, loaded;
+    UDBRecord *record, *hole, *source;
+    JFile *file;
+    PID_TYPE hole_pid = 0, live_pid = 0, hole_pos = 0, source_pos = 0;
+    char path[160];
+    int path_len, passed = 0, move_result, move_errno;
+    size_t log_before;
+
+    if (db == NULL)
+        return 0;
+    memset(hole_payload, 0xa5, sizeof(hole_payload));
+    hole_value.size = sizeof(hole_payload);
+    hole_value.data = hole_payload;
+    live_value.size = sizeof(live_payload);
+    live_value.data = live_payload;
+    path_len = snprintf(path, sizeof(path), "udb_move_write_failure_%ld",
+        (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path))
+        goto done;
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    UDB_beginTransaction(db);
+    hole_pid = UDB_put_(db, hole_value);
+    live_pid = UDB_put_(db, live_value);
+    if (!UDB_isOpen(db) || hole_pid == 0 || live_pid == 0)
+        goto done;
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    record = UDBRecords_firstRecord(db->records);
+    if (record == NULL || UDBRecord_pid(record) != hole_pid)
+        goto done;
+    hole_pos = UDBRecord_pos(record);
+    record = UDBRecords_nextRecord(db->records);
+    if (record == NULL || UDBRecord_pid(record) != live_pid)
+        goto done;
+    source_pos = UDBRecord_pos(record);
+
+    UDB_beginTransaction(db);
+    UDB_removeAt_(db, hole_pid);
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    hole = UDBRecords_firstEmptyRecord(db->records);
+    source = hole ? UDBRecords_recordAfter_(db->records, hole) : NULL;
+    if (hole == NULL || source == NULL ||
+        UDBRecord_pos(hole) != hole_pos ||
+        UDBRecord_pos(source) != source_pos ||
+        !UDBRecord_isEmpty(hole) || UDBRecord_isEmpty(source) ||
+        UDBRecord_pid(source) != live_pid)
+        goto done;
+
+    loaded = UDBRecord_readDatum(source);
+    if (loaded.data == NULL || loaded.size != sizeof(live_payload) ||
+        memcmp(loaded.data, live_payload, sizeof(live_payload)) != 0 ||
+        source->data == NULL ||
+        UArray_size(source->data) != sizeof(live_payload))
+        goto done;
+
+    /* Prepare a real transaction so the move reaches its destination write. */
+    UDB_beginTransaction(db);
+    file = db->records->file;
+    if (!db->withinTransaction || file == NULL ||
+        !UDBRecords_firstEmptyRecordPos_(db->records, hole_pos) ||
+        JFile_logSize(file) == 0 || file->log == NULL)
+        goto done;
+    log_before = JFile_logSize(file);
+
+    /* Fail the first journal fwrite; JFile's local rollback should succeed. */
+    udb_record_failure_stream = file->log;
+    udb_record_fail_fwrite_call = 1;
+    errno = 0;
+    move_result = UDBRecord_moveToPos_(source, hole_pos);
+    move_errno = errno;
+    udb_record_failure_stream = NULL;
+    udb_record_fail_fwrite_call = 0;
+
+    if (move_result != 0 || move_errno != EIO ||
+        JFile_logSize(file) != log_before || !UDB_isOpen(db) ||
+        file->file == NULL || file->log == NULL) {
+        fprintf(stderr, "failed record move did not roll back its journal write\n");
+        goto done;
+    }
+    if (source->header.tag != RECORD_TAG_NORMAL ||
+        UDBRecord_pid(source) != live_pid ||
+        source->data == NULL || UArray_size(source->data) != 0) {
+        fprintf(stderr, "failed record move exposed its scratch record image as cached payload\n");
+        goto done;
+    }
+
+    /* Discard the uncommitted metadata journal and verify committed bytes. */
+    UDB_close(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+    loaded = UDB_at_(db, live_pid);
+    if (!UDB_isOpen(db) || loaded.data == NULL ||
+        loaded.size != sizeof(live_payload) ||
+        memcmp(loaded.data, live_payload, sizeof(live_payload)) != 0) {
+        fprintf(stderr, "failed record move changed the committed source row\n");
+        goto done;
+    }
+    loaded = UDB_at_(db, hole_pid);
+    if (!UDB_isOpen(db) || loaded.data != NULL || loaded.size != 0 ||
+        UDBRecords_firstEmptyRecordPos(db->records) != hole_pos) {
+        fprintf(stderr, "failed record move changed the committed destination hole\n");
+        goto done;
+    }
+
+    passed = 1;
+
+done:
+    udb_record_failure_stream = NULL;
+    udb_record_fail_fwrite_call = 0;
+    UDB_delete(db);
+    UDB_free(db);
+    return passed;
+}
+#endif
+
 static int test_move_rejects_unrepresentable_residual_hole(void)
 {
     UDB *db = UDB_new();
@@ -2115,6 +2248,12 @@ int main(void)
         fprintf(stderr, "move short-read pair-closure regression failed\\n");
         return EXIT_FAILURE;
     }
+#ifdef UDB_RECORD_WRITE_TEST_WRAP
+    if (!test_move_write_failure_clears_source_cache()) {
+        fprintf(stderr, "move write-failure payload-cache regression failed\\n");
+        return EXIT_FAILURE;
+    }
+#endif
 
     if (!test_startup_rejects_duplicate_unindexed_physical_pids()) {
         fprintf(stderr, "duplicate unindexed physical PID startup regression failed\n");

@@ -1,3 +1,12 @@
+## 2026-12-03 — Invalidate the UDB record payload cache after failed relocation
+
+- Targeted review of `UDBRecord_moveToPos_()` found that its scratch buffer is the caller's reusable `UArray`. After reading the full source record into that buffer, a destination journal write could fail while JFile successfully rolled the journal back; the move returned 0 with the database still open but left the cached payload replaced by raw header+payload bytes.
+- The failed destination-write branch now clears the scratch-filled array before returning, matching the existing short-source-read and successful tombstone cache invalidation behavior. Added `test_move_write_failure_clears_source_cache()`: first journal `fwrite` is injected to fail, the test checks the journal length is restored, both streams stay open, the source header is retained and cached payload is empty, then close/reopen proves the committed source payload and destination hole are unchanged. The source-contract checker requires this ordering and regression.
+- Parent main `9ff32b675a12f4c0d9a500c0e5d35cb73d0e8996`. No local compiler/test is available; exact-SHA SkipDBv2 and AI handoff Actions remain PENDING for THIS COMMIT.
+- Docs checkpoint #46966346624 on parent `9ff32b...` failed only because `SESSION_HANDOFF.md` lacked mandatory section `## Active task`. This checkpoint restores required headings and records the failure for exact-SHA rerun. No CI pass is inferred from older SHA `0d3cefd...`.
+
+---
+
 ## 2026-12-03 — Resolve staged PID-index EOF and validate UDB stream-pair begin
 
 - Exact source checkpoint `0d3cefdc6244ca5df8dee48407631077c80e2c42` resolves a three-test SkipDBv2 regression on parent `ab86fcff5950ebd380c59c7e641d3dc262f6c46d`. The parent workflow #46964598429 had Configure/build PASS but CTest failed `udb_record_storage_test`, `skipdb_core_layers_test`, and `skipdb_prefix_test` (57/60).

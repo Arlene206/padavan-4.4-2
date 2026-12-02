@@ -1127,6 +1127,11 @@ checks = {
         "ftruncate(fileno(data_file), truncated_size)",
         "short record payload read left the data/journal pair open",
         "UDB remained open after a short compaction source read",
+        "test_move_write_failure_clears_source_cache",
+        "udb_record_fail_fwrite_call = 1",
+        "failed record move exposed its scratch record image as cached payload",
+        "failed record move changed the committed source row",
+        "failed record move changed the committed destination hole",
     ],
 
     "trunk/user/skipdbv2/skipdbv2/tests/commit_marker.c": [
@@ -8044,6 +8049,19 @@ if (
     short_read_failure < short_read_close
 ):
     raise SystemExit("UDB record relocation must close the persistence pair after a short source read")
+
+move_write_check = move_body.find(
+    "JFile_fwrite(self->file, data, totalSize, 1) != 1"
+)
+move_write_cache_clear = move_body.find("UArray_setSize_(ba, 0);", move_write_check)
+move_write_failure = move_body.find("goto failed;", move_write_check)
+if (
+    move_write_check < 0 or move_write_cache_clear < move_write_check or
+    move_write_failure < move_write_cache_clear
+):
+    raise SystemExit(
+        "a failed record relocation write must invalidate the scratch-filled payload cache"
+    )
 
 public_header_start = udb_record_read.find("int UDBRecord_readHeader(UDBRecord *self)")
 public_header_end = udb_record_read.find(
