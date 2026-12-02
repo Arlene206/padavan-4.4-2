@@ -710,12 +710,12 @@ iptv_proxy_rollback_failed_start(const char *process_name,
 	return result;
 }
 
-void
+int
 stop_udpxy(void)
 {
 	char* svcs[] = { "udpxy", "msd_lite", NULL };
 
-	kill_services(svcs, 3, 1);
+	return kill_services(svcs, 3, 1);
 }
 
 int
@@ -855,15 +855,15 @@ is_xupnpd_support(void)
 	return check_if_file_exist("/usr/bin/xupnpd");
 }
 
-void
+int
 stop_xupnpd(void)
 {
 	char* svcs[] = { "xupnpd", NULL };
 
 	if (!is_xupnpd_support())
-		return;
+		return 0;
 
-	kill_services(svcs, 3, 1);
+	return kill_services(svcs, 3, 1);
 }
 
 static enum process_presence

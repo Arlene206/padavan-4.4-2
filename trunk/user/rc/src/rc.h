@@ -217,10 +217,10 @@ int create_vlan_iface(const char *dev_ifname, int vid, int prio, int mtu, const 
 int create_vlan_iface_tracked(const char *dev_ifname, int vid, int prio, int mtu, const char *hwaddr, int do_up, int *created_out);
 int remove_vlan_iface(const char *vlan_ifname);
 #if defined (APP_XUPNPD)
-void stop_xupnpd(void);
+int stop_xupnpd(void);
 int start_xupnpd(char *wan_ifname);
 #endif
-void stop_udpxy(void);
+int stop_udpxy(void);
 int start_udpxy(char *wan_ifname);
 int stop_igmpproxy(char *wan_ifname);
 int start_igmpproxy(char *wan_ifname);
@@ -533,8 +533,8 @@ int  manual_change_guest_wl(int radio_on);
 int  timecheck_wifi(int is_aband, const char *nv_date, const char *nv_time1, const char *nv_time2);
 
 /* services.c */
-void stop_syslogd();
-void stop_klogd();
+int stop_syslogd(void);
+int stop_klogd(void);
 int start_syslogd();
 int start_klogd();
 int start_infosvr(void);

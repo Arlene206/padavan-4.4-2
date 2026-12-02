@@ -3283,3 +3283,27 @@ assert "int server_init_delay(" in scheduler_source
 assert "int server_init_time(" in scheduler_source
 print("SkipDBv2 persisted schedule allocation failures block daemon readiness: PASS")
 print("SkipDBv2 daemon PID publication follows database and event-loop initialization: PASS")
+
+# Public single-daemon stop entry points must preserve kill_services failures.
+# Returning void hid process-inventory, signal and postcondition errors from
+# service callers even though the common lifecycle layer already reports them.
+net_stop_udpxy = c_function_body(net_source, "stop_udpxy(void)")
+assert "return kill_services(svcs, 3, 1);" in net_stop_udpxy
+assert "kill_services(svcs, 3, 1);" not in net_stop_udpxy.replace(
+    "return kill_services(svcs, 3, 1);", ""
+)
+net_stop_xupnpd = c_function_body(net_source, "stop_xupnpd(void)")
+assert "if (!is_xupnpd_support())" in net_stop_xupnpd
+assert "return 0;" in net_stop_xupnpd
+assert "return kill_services(svcs, 3, 1);" in net_stop_xupnpd
+logger_services_source = (root / "trunk/user/rc/src/services.c").read_text()
+for stop_name, daemon in (("stop_syslogd", "syslogd"), ("stop_klogd", "klogd")):
+    stop_body = c_function_body(logger_services_source, stop_name + "(void)")
+    assert "return kill_services(svcs, 3, 1);" in stop_body
+    assert '"%s"' % daemon in stop_body
+for prototype in (
+    "int stop_xupnpd(void);", "int stop_udpxy(void);",
+    "int stop_syslogd(void);", "int stop_klogd(void);",
+):
+    assert prototype in rc_header
+print("RC single-daemon stop wrappers preserve lifecycle errors: PASS")

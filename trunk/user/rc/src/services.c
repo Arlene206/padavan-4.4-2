@@ -236,18 +236,18 @@ optional_daemon_rollback_failed_start(const char *service_name,
 	return result;
 }
 
-void
+int
 stop_syslogd(void)
 {
 	char* svcs[] = { "syslogd", NULL };
-	kill_services(svcs, 3, 1);
+	return kill_services(svcs, 3, 1);
 }
 
-void
+int
 stop_klogd(void)
 {
 	char* svcs[] = { "klogd", NULL };
-	kill_services(svcs, 3, 1);
+	return kill_services(svcs, 3, 1);
 }
 
 int
