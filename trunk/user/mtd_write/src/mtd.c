@@ -565,6 +565,7 @@ mtd_write(int imagefd, const char *mtd, char *fis_layout, size_t part_offset)
 		const char *tmp = mtd;
 		char *word, *brkt;
 		int ret;
+		int saved_errno;
 
 		memset(&old_parts, 0, sizeof(old_parts));
 		memset(&new_parts, 0, sizeof(new_parts));
@@ -603,8 +604,10 @@ next:
 		}
 		ret = fis_validate(old_parts, n_old, new_parts, n_new);
 		if (ret < 0) {
+			saved_errno = errno ? errno : EINVAL;
 			fprintf(stderr, "Failed to validate the new FIS partition table\n");
-			exit(1);
+			errno = saved_errno;
+			return -1;
 		}
 		if (ret == 0)
 			fis_layout = NULL;
@@ -628,9 +631,11 @@ resume:
 	}
 
 	fd = mtd_check_open(mtd);
-	if(fd < 0) {
+	if (fd < 0) {
+		int saved_errno = errno ? errno : EIO;
 		fprintf(stderr, "Could not open mtd device: %s\n", mtd);
-		exit(1);
+		errno = saved_errno;
+		return -1;
 	}
 	if (part_offset > 0) {
 		fprintf(stderr, "Seeking on mtd device '%s' to: %zu\n", mtd, part_offset);
@@ -748,8 +753,11 @@ resume:
 						fprintf(stderr, "\b\b\b   \n");
 						goto resume;
 					} else {
+						int saved_errno = errno ? errno : EIO;
 						fprintf(stderr, "Failed to erase block\n");
-						exit(1);
+						close(fd);
+						errno = saved_errno;
+						return -1;
 					}
 				}
 
