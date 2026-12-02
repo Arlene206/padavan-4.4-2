@@ -1,37 +1,42 @@
-# Current handoff — 2026-12-02 (JFile persistence stream-pair hardening)
+# Current handoff — 2026-12-02 (JFile sync and UDB rollback pair hardening)
 
 ## Repository state
 
-- Parent main SHA for this handoff repair: `736126b527d98d73bb7172ee8da15c2bb797a49d`.
+- Latest production/test source commit: `19332feb1739a76e9ad0ac210c7914fa35571f43`.
+- Pre-slice parent: `32305b017ced5eeaa3dc41e6e87994707257916d`; earlier JFile sync-fix commit: `4377edb04ac30660ef054dd088c5ce9926019e80`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; read-only).
-- Main-only. No local checkout/toolchain; no local compile/test is claimed.
+- Main-only development. No local checkout or target/toolchain is available in this environment; no local compile or test execution is claimed.
 
-## JFile persistence fixes in this session
+## Active task
 
-- `840c1ca...`: commit APIs fail closed on one-sided streams; exact SkipDBv2/dependent host checks plus XY-C1 Build/TRX/artifact passed on that SHA only.
-- `1446e14...`: dirty-state, journal-size and replay helpers validate the stream pair.
-- `bf1205e...`: public reads/writes reject incomplete data/journal pairs.
-- `acb9185...`: last-commit metadata, log verification, journal clipping and data truncation reject incomplete pairs.
-- `3c05c85...`: `JFile_clipLog()` and `JFile_truncate_()` now close both streams when maintenance flush/truncate/sync fails.
-- `2a742cc...`: `JFile_fwrite()` closes both streams if journal-record flush/truncate/reposition rollback fails. A post-commit review caught a temporary transcription error in the payload append; `736126b...` restores the exact header + payload + end-marker write order and adds a source-contract check for it.
-- `736126b527d98d73bb7172ee8da15c2bb797a49d` is the current source/test/checker head. The full production write sequence has been re-read from GitHub after correction. The rollback regression injects failed journal write followed by failed flush or failed rollback seek, and requires both streams closed plus durable data retained after reopen.
+Continue the SkipDBv2 JFile/UDB persistence-boundary review. Three focused changes are committed; exact-head host CI is still unverified.
 
-## CI and validation boundary
+## Completed slices
 
-- Exact SHA `840c1ca...`: SkipDBv2 #46942055794, NVRAM #46942055865, inventory #46942055674, handoff #46942055874, bounds #46942055942, signal/FD_SET #46942055801, NFQUEUE #46942055779, UDP #46942055672 and XY-C1 #46942055847 passed. XY-C1 Build, TRX verification and artifact upload all passed on that SHA only.
-- No exact-SHA Actions were exposed for production/test descendants `1446e14...`, `bf1205e...`, `acb9185...`, `3c05c85...`, `2a742cc...`, or `736126b...`. No local build or regression binary can be run in this environment.
-- The earlier firmware result does not validate current production source. L3 on current HEAD remains pending an exact-source Build + TRX verification + artifact upload. Physical-router L4 is NOT VERIFIED.
+- `4377edb04ac30660ef054dd088c5ce9926019e80`: In journaled mode, failures in `JFile_syncFileWritesToDisk()` and `JFile_syncLogWritesToDisk()` now close the complete data/log pair. Non-journal mode retains its single-stream close behavior. Added injected fflush failures for both low-level sync APIs and source-contract assertions.
+- `32305b017ced5eeaa3dc41e6e87994707257916d`: Corrected the new regression's C diagnostic newline escapes; no production behavior changed.
+- `19332feb1739a76e9ad0ac210c7914fa35571f43`: `UDBRecord_rollbackSave()` and `UDB_rollbackJournalAppend()` now call the shared pair-close helper when rollback cannot complete, instead of closing only one FILE. Added a direct `UDBRecord_saveWithDatum_()` fault-injection regression: fail the payload transaction's first journal write, allow its local rollback, then fail the outer record rollback truncate. The test requires both streams closed and verifies that a prior committed record survives reopen while the rejected PID remains absent. CMake wraps fwrite/ftruncate for this Linux/GNU test and the Python source checker binds its contract.
+- Audited the rollback call graph: `UDB_rollbackJournalAppend()` is called only from `UDB_append_withPid_()`; its `UDB_put_()` and `UDB_at_put_()` callers close the parent database when append fails. The helper itself is now independently pair-safe as well.
 
-## Next task
+## Validation boundary
 
-1. Inspect `UDBRecord_rollbackSave()` and `UDB_rollbackJournalAppend()` failure paths; prove callers close the owning UDB before returning, or fix exposed one-sided stream closure with focused regressions.
-2. Inspect exact-head SkipDBv2 source-contract/Configure/all-target/CTest runs if GitHub exposes them. Do not claim compilation or test success without the run SHA.
-3. Run XY-C1 Build/TRX/artifact against the latest production source and keep L3 pinned to that exact SHA.
+- Queried exact-SHA Actions runs and combined statuses for `4377edb...`, `32305b0...` and `19332feb...`; no workflow runs or status checks were exposed for those SHAs. Treat all three source/test slices as CI **PENDING**, not PASS.
+- No local configure, build, CTest or regression binary could be run. The new runtime tests are committed but not claimed as executed.
+- Historical host/firmware PASS evidence on `840c1ca...` applies only to that older SHA. It does not validate the latest source.
+- XY-C1 Build + TRX verification + artifact upload on the latest production source remain PENDING; firmware L3 is not established. Physical-router L4 remains NOT VERIFIED.
+
+## Exact first actions for the next GPT
+
+1. Read the live `main` and frozen backup refs once, then query Actions/status for the exact current source SHA. Do not repeat completed audits or infer status from ancestor runs.
+2. If exact-head SkipDBv2 regression runs are exposed, inspect the source-contract, Configure, all-target build and CTest jobs; fix any root cause on main with one complete atomic tree/commit.
+3. Continue a focused JFile/UDB failure-path review, especially error propagation from short stdio reads and the remaining persistence helper boundaries. Add regressions only for demonstrated behavior.
+4. Obtain an XY-C1 Build, TRX verification and artifact upload for the latest production-source SHA before making any L3 claim. Physical L4 still requires actual router evidence.
 
 ## Commit protocol
 
-- Re-fetch main before tree creation and again before expected-SHA ref update. Create all blobs, one complete tree and one commit with the observed parent; update only main with `force:false` and exact `expected_sha`.
-- If main moves, rebuild from its new head. Never force-push, create branches/PRs or touch the frozen backup. PENDING is not PASS.
+- Re-fetch main before staging and immediately before the ref update; create all blobs, one complete tree and one commit per logical task.
+- Update only `main` with `force:false` and the exact `expected_sha`. If main moves, rebuild against its new head. Never force-push, create work branches/PRs or modify the frozen backup.
+- PENDING is not PASS. Keep source, host-test, firmware and physical-router evidence separate.
 
 ---
 # Previous engineering checkpoints and closed-slice history (historical; superseded by the active checkpoint above)

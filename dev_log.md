@@ -1,3 +1,17 @@
+## 2026-12-02 — Close UDB persistence pair after failed record rollback
+
+- `UDBRecord_rollbackSave()` and `UDB_rollbackJournalAppend()` previously closed only the data or journal FILE on failed rollback. They now use `JFile_closeAfterPersistenceFailure_()` to close both streams while preserving the failure errno.
+- Added a direct `UDBRecord_saveWithDatum_()` regression in `udb_record_storage_test`: fail the payload transaction's journal write, let its local rollback succeed, then inject failure into the outer record rollback truncate. The test checks both streams are closed and the previous committed row survives reopen while the rejected PID remains absent.
+- CMake enables fwrite/ftruncate wrappers only for Linux/GNU; the source checker verifies the fail-closed path, runtime test and linker configuration. Commit `19332feb1739a76e9ad0ac210c7914fa35571f43`.
+- Exact-SHA Actions were not exposed and no local compile/CTest was available. This regression is committed but not yet verified as executed.
+
+## 2026-12-02 — Close both JFile streams after low-level sync failure
+
+- In journaling mode, a failed data-file or journal durability barrier now closes the whole persistence pair. Non-journaling behavior still closes only the affected stream.
+- Added injected fflush regressions for both sync entry points, checking closed pointers, preserved EIO and committed-data survival after reopen. Added static source-contract checks.
+- Commit `4377edb04ac30660ef054dd088c5ce9926019e80`; a follow-up test-only commit `32305b017ced5eeaa3dc41e6e87994707257916d` corrected C newline escapes in the diagnostics.
+- No exact-SHA Actions or local build/test evidence was available; status remains PENDING.
+
 ## 2026-12-02 — Restore the JFile transaction payload write
 
 - Review of `2a742cc...` immediately found a transcription error in the rollback rewrite: the data payload append had been dropped and the length-header write compared against `nobjs`. Restored the original two-header + payload + end-marker order.

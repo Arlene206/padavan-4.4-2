@@ -1,3 +1,11 @@
+## 2026-12-02 — Close JFile sync and UDB record-rollback stream-pair gaps
+
+- Production commits `4377edb04ac30660ef054dd088c5ce9926019e80` and `19332feb1739a76e9ad0ac210c7914fa35571f43` close both FILE streams when journaled JFile durability barriers or UDB record/journal rollback operations cannot complete. Non-journal behavior is preserved.
+- Added linker-fault regressions for both JFile sync entry points and direct `UDBRecord_saveWithDatum_()` rollback failure, plus source-checker and CMake wrapper contracts. Commit `32305b017ced5eeaa3dc41e6e87994707257916d` fixes only the diagnostic newline escapes.
+- Exact-SHA Actions for these descendants were not exposed; no local configure/build/CTest was available. The source/test slices remain CI PENDING. XY-C1 Build/TRX/artifact and physical-router L4 are not verified on these SHAs.
+
+---
+
 ## 2026-12-02 — Update remaining consumers of switch WAN-readiness status
 
 - Production SHA `4b109ad4e0f9735a41235686ad194a3846218088` renamed `init_bridge()`'s exported status and firewall policy argument from VLAN-only `switch_vlan_status` to `switch_wan_status`, published only after VLAN setup and PHY reconciliation.
