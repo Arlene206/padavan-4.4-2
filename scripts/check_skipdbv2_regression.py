@@ -626,7 +626,7 @@ checks = {
     ],
     "trunk/user/skipdbv2/skipdbv2/jfile/JFileJournal.c": [
         "#include <errno.h>",
-        "static void JFile_closeAfterPersistenceFailure_(JFile *self, int error_number)",
+        "void JFile_closeAfterPersistenceFailure_(JFile *self, int error_number)",
         "JFile_close(self);",
         "JFile_closeAfterPersistenceFailure_(self, saved_errno);",
         "JFile_closeAfterPersistenceFailure_(self, errno);",
