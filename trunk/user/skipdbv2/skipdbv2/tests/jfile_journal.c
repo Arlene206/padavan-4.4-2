@@ -609,7 +609,7 @@ static int test_journal_failures_close_both_streams(void)
 	errno = 0;
 	if (JFile_applyLogToFile(file) != 0 ||
 		file->file != NULL || file->log != NULL || errno != EIO) {
-		fprintf(stderr, "journal replay failure left a partially applied database open\\n");
+		fprintf(stderr, "journal replay failure left a partially applied database open\n");
 		goto done;
 	}
 	jfile_failure_stream = NULL;
@@ -617,7 +617,7 @@ static int test_journal_failures_close_both_streams(void)
 	JFile_open(file);
 	if (NULL == file->file || NULL == file->log ||
 		!file_contains(file, 0, payload) || JFile_logSize(file) != 0) {
-		fprintf(stderr, "recovered journal was not replayed after transient failure\\n");
+		fprintf(stderr, "recovered journal was not replayed after transient failure\n");
 		goto done;
 	}
 	JFile_close(file);
@@ -638,7 +638,7 @@ static int test_journal_failures_close_both_streams(void)
 	errno = 0;
 	JFile_commitToLog(file);
 	if (file->file != NULL || file->log != NULL || errno != EIO) {
-		fprintf(stderr, "journal commit position failure left a database stream open\\n");
+		fprintf(stderr, "journal commit position failure left a database stream open\n");
 		goto done;
 	}
 	jfile_ftell_failure_stream = NULL;
@@ -646,7 +646,7 @@ static int test_journal_failures_close_both_streams(void)
 	JFile_open(file);
 	if (NULL == file->file || NULL == file->log ||
 		file->maxPos != 0 || JFile_logSize(file) != 0) {
-		fprintf(stderr, "uncommitted journal tail survived failed commit recovery\\n");
+		fprintf(stderr, "uncommitted journal tail survived failed commit recovery\n");
 		goto done;
 	}
 	JFile_close(file);
@@ -667,7 +667,7 @@ static int test_journal_failures_close_both_streams(void)
 	errno = 0;
 	JFile_clipLogToLastCompletedTransaction(file);
 	if (file->file != NULL || file->log != NULL || errno != EIO) {
-		fprintf(stderr, "journal clipping failure left a database stream open\\n");
+		fprintf(stderr, "journal clipping failure left a database stream open\n");
 		goto done;
 	}
 	jfile_ftell_failure_stream = NULL;
@@ -675,7 +675,7 @@ static int test_journal_failures_close_both_streams(void)
 	JFile_open(file);
 	if (NULL == file->file || NULL == file->log ||
 		file->maxPos != 0 || JFile_logSize(file) != 0) {
-		fprintf(stderr, "incomplete journal was not discarded after failed clipping\\n");
+		fprintf(stderr, "incomplete journal was not discarded after failed clipping\n");
 		goto done;
 	}
 
@@ -730,7 +730,7 @@ int main(void)
 		goto done;
 	}
 	if (!test_journal_failures_close_both_streams()) {
-		fprintf(stderr, "JFile journal failure did not close both streams and recover safely\\n");
+		fprintf(stderr, "JFile journal failure did not close both streams and recover safely\n");
 		goto done;
 	}
 	if (!test_hard_sync_retries_are_bounded()) {
