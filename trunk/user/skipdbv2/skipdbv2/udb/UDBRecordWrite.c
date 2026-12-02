@@ -195,6 +195,9 @@ int UDBRecord_saveWithDatum_(UDBRecord *self, Datum d)
     if (d.size > 0 &&
         JFile_fwrite(self->file, d.data, d.size, 1) != 1)
         goto failed;
+    /* The cursor may be reused from another row; do not expose its old cache. */
+    if (self->data != NULL)
+        UArray_setSize_(self->data, 0);
     return 1;
 
 failed:

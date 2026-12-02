@@ -1,3 +1,13 @@
+## 2026-12-02 — Clear stale UDB record cache after successful append
+
+- Parent main SHA: `54e82d352d80353a4e26d832126012d33370b5b0`.
+- Exact-SHA `54e82d3`: SkipDBv2 #46840986771, NVRAM #46840986226, AI handoff #46840986288, Process #46840986808, 802.1x #46840986244, MiniUPnP select/NFQUEUE/UDP #46840986188/#46840986396/#46840986266 PASS. XY-C1 #46840986723 remained at Build XY-C1; TRX/artifact were pending at last poll. No L3 claim for this SHA.
+- `UDBRecords_newRecord()` reuses the shared record cursor at EOF. If that object previously loaded a different row, `UDBRecord_saveWithDatum_()` overwrote its header and appended the new payload but left its old non-empty `data` cache intact.
+- Clear the cache only after the new payload has been fully written. Failed writes retain the old cache/rollback state. The regression loads row A, appends row B through the same cursor, checks the cache is empty, commits, and verifies row B can be read back.
+- Exact-head checker, build and CTest pending.
+
+---
+
 ## 2026-12-02 — Preserve caller-owned payload snapshots during UDB relative cursor traversal
 
 - Parent main SHA: `04915486952a71ad2d4e58600513b30c4b42b45f`.

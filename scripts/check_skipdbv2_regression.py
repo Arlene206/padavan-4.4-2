@@ -934,6 +934,10 @@ checks = {
         "UDBRecord_readHeader exposed tombstoned payload",
         "trusted header reader exposed tombstoned payload",
         "UDBRecord_readHeaderAtKnownPosition_(trusted_clone)",
+        "test_append_invalidates_reused_record_cache",
+        "append did not reuse the expected record cursor",
+        "append left a stale cached record payload",
+        "appended row payload was not readable",
         "test_public_header_tombstone_clears_cache",
         "public tombstone header save retained cached payload",
         "test_record_after_preserves_caller_payload_cache",
@@ -3735,6 +3739,32 @@ if (
         "successful UDB empty-header writes must clear the cached payload"
     )
 
+datum_writer_start = record_write_source.find(
+    "int UDBRecord_saveWithDatum_(UDBRecord *self, Datum d)"
+)
+datum_writer_end = record_write_source.find("\\nfailed:", datum_writer_start)
+datum_writer_body = (
+    record_write_source[datum_writer_start:datum_writer_end]
+    if datum_writer_start >= 0 and datum_writer_end > datum_writer_start else ""
+)
+payload_write_pos = datum_writer_body.find(
+    "JFile_fwrite(self->file, d.data, d.size, 1)"
+)
+append_cache_clear_pos = datum_writer_body.find(
+    "UArray_setSize_(self->data, 0);"
+)
+append_success_pos = datum_writer_body.find(
+    "return 1;", append_cache_clear_pos
+)
+if (
+    min(datum_writer_start, datum_writer_end, payload_write_pos,
+        append_cache_clear_pos, append_success_pos) < 0 or
+    not (payload_write_pos < append_cache_clear_pos < append_success_pos)
+):
+    raise SystemExit(
+        "successful UDB datum appends must invalidate the reused record cache"
+    )
+
 records_free_source = Path(
     "trunk/user/skipdbv2/skipdbv2/udb/UDBRecordsFreeList.c"
 ).read_text()
@@ -4107,6 +4137,10 @@ for needle in (
     "compaction retained retired source payload bytes",
     "static int test_compaction_exact_fit_invalidates_cursor_cache(void)",
     "exact-fit compaction cursor retained stale row state",
+    "static int test_append_invalidates_reused_record_cache(void)",
+    "append did not reuse the expected record cursor",
+    "append left a stale cached record payload",
+    "appended row payload was not readable",
     "static int test_public_header_tombstone_clears_cache(void)",
     "public tombstone header save retained cached payload",
     "physical record chain broke after larger-hole compaction",

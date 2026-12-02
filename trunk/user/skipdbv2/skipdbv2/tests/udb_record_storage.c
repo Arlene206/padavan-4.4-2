@@ -759,6 +759,83 @@ done:
 }
 
 
+static int test_append_invalidates_reused_record_cache(void)
+{
+    UDB *db = UDB_new();
+    unsigned char old_payload[] = {0x11, 0x22, 0x33, 0x44};
+    unsigned char new_payload[] = {0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff};
+    Datum old_value = {sizeof(old_payload), old_payload};
+    Datum new_value = {sizeof(new_payload), new_payload};
+    Datum loaded;
+    UDBRecord *record;
+    PID_TYPE old_pid = 0, new_pid = 0;
+    char path[128];
+    int path_len, passed = 0;
+
+    if (db == NULL)
+        return 0;
+    path_len = snprintf(path, sizeof(path), "udb_append_cache_%ld",
+        (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path))
+        goto done;
+
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    UDB_beginTransaction(db);
+    old_pid = UDB_put_(db, old_value);
+    if (!UDB_isOpen(db) || old_pid == 0)
+        goto done;
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    record = UDBRecords_firstRecord(db->records);
+    if (record == NULL || UDBRecord_pid(record) != old_pid)
+        goto done;
+    loaded = UDBRecord_readDatum(record);
+    if (loaded.data == NULL || loaded.size != sizeof(old_payload) ||
+        memcmp(loaded.data, old_payload, sizeof(old_payload)) != 0 ||
+        record->data == NULL ||
+        UArray_size(record->data) != sizeof(old_payload))
+        goto done;
+
+    /* UDB_put_ reuses records->record at EOF, including its cached UArray. */
+    UDB_beginTransaction(db);
+    new_pid = UDB_put_(db, new_value);
+    if (!UDB_isOpen(db) || new_pid == 0 || new_pid == old_pid ||
+        UDBRecord_pid(record) != new_pid) {
+        fprintf(stderr, "append did not reuse the expected record cursor\\n");
+        goto done;
+    }
+    if (record->data == NULL || UArray_size(record->data) != 0) {
+        fprintf(stderr, "append left a stale cached record payload\\n");
+        goto done;
+    }
+
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db))
+        goto done;
+    loaded = UDB_at_(db, new_pid);
+    if (!UDB_isOpen(db) || loaded.data == NULL ||
+        loaded.size != sizeof(new_payload) ||
+        memcmp(loaded.data, new_payload, sizeof(new_payload)) != 0) {
+        fprintf(stderr, "appended row payload was not readable\\n");
+        goto done;
+    }
+
+    passed = 1;
+
+done:
+    UDB_delete(db);
+    UDB_free(db);
+    return passed;
+}
+
+
 static int test_public_header_tombstone_clears_cache(void)
 {
     UDB *db = UDB_new();
@@ -1170,6 +1247,11 @@ int main(void)
 
     if (!test_compaction_exact_fit_invalidates_cursor_cache()) {
         fprintf(stderr, "exact-fit compaction cache regression failed\n");
+        return EXIT_FAILURE;
+    }
+
+    if (!test_append_invalidates_reused_record_cache()) {
+        fprintf(stderr, "append record-cache regression failed\\n");
         return EXIT_FAILURE;
     }
 

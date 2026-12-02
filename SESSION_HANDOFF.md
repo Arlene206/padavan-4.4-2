@@ -2,36 +2,21 @@
 
 ## Current repository state
 
-- Active branch: `main`. Parent main before this cursor-cache follow-up: `04915486952a71ad2d4e58600513b30c4b42b45f`; resolve the follow-up commit from the live main ref.
+- Current main parent for this append-cache slice: `54e82d352d80353a4e26d832126012d33370b5b0`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; unchanged).
-- UDB public header/data/cursor APIs validate persisted physical boundaries; tombstone reads clear stale caches, and successful EMPTY-header writes clear the writer cache only after persistence. Exact-fit compaction now synchronizes the reusable source cursor after retiring a row. PID-index runtime lookups remain O(1).
-- Exact `4bccb49`: SkipDBv2 CTest 59/59 and NVRAM, AI, Process, 802.1x, MiniUPnP and XY-C1 Build/TRX/artifact PASS (artifact #15582102022, 12,900,220 bytes). L3 applies only to that SHA; hardware L4 NOT VERIFIED.
-- Exact `c956fea`: SkipDBv2 Configure/build/CTest 59/59 PASS; AI handoff, 802.1x and MiniUPnP select/NFQUEUE/UDP PASS.
-- Exact `123df21`: SkipDBv2 Configure/build/CTest 59/59 PASS; Process, AI handoff, NVRAM, 802.1x and MiniUPnP select/NFQUEUE/UDP PASS. XY-C1 #46839734349 was still building at last poll; TRX/artifact pending.
-- Exact base `0491548`: current exact-fit compaction cursor regression was pushed; SkipDBv2 #46840666983 and XY-C1 #46840667029 were in progress at early steps, while AI handoff #46840667038 passed. Re-check the exact-head runs rather than treating pending results as validation.
-- No L3 claim for the recent UDB changes until Build, TRX verification and artifact upload pass on one exact source SHA. L4 remains hardware-only.
+- UDB public read APIs validate physical record boundaries and clear stale payload caches on rejected/tombstone reads. Successful EMPTY-header writes invalidate writer caches; exact-fit compaction synchronizes the retired source cursor; relative cursor probes detach temporary record views from caller-owned payload arrays.
+- Exact `54e82d3`: SkipDBv2 #46840986771 PASS; NVRAM #46840986226 PASS; AI handoff #46840986288 PASS; Process #46840986808 PASS; 802.1x #46840986244 PASS; MiniUPnP select/NFQUEUE/UDP #46840986188/#46840986396/#46840986266 PASS.
+- Exact `54e82d3` XY-C1 #46840986723 was still in `Build XY-C1`; TRX verification and artifact upload were PENDING at last poll. No L3 claim for this SHA. Hardware L4 remains NOT VERIFIED.
+- This slice fixes a separate stale-cache case: `UDBRecords_newRecord()` reuses `records->record` at EOF, but `UDBRecord_saveWithDatum_()` previously retained bytes loaded from a different row after appending the new header and payload. The cache is now cleared only after the full payload write succeeds.
 
-## Active task — preserve caller-owned UDB payload snapshots during relative cursor probes
+## Active task — verify append cache invalidation
 
-- Confirmed aliasing path: `UDBRecords_recordAfter_()` makes a shallow temporary `UDBRecord` copy; when the supplied persisted row is EMPTY, `UDBRecords_nextPosition_()` reads that header and tombstone invalidation can clear the aliased caller `UArray`. The public cursor operation only needs the persisted header/extent and must not mutate the caller's cached snapshot.
-- This commit sets the temporary `persisted_record.data = NULL` before header validation, retaining the on-disk header trust check and the existing O(1) PID-index path.
-- Added a regression that loads a live row into a deep clone, tombstones that same persisted row, calls `UDBRecords_recordAfter_()` on the clone, verifies the next live PID, and confirms the clone's header metadata and payload bytes remain unchanged.
-- Exact-head SkipDBv2 source checker, Configure, all-target build and CTest must be checked on the resulting main SHA. No local checkout/build was available here. Also verify AI handoff and exact-SHA firmware/integration runs; do not infer L3 from an earlier source SHA.
-- After this regression passes, continue the bounded UDB recovery/storage review, preserving O(1) PID-index runtime lookups. L4 is hardware-only.
+1. Require exact-head SkipDBv2 source contracts, Configure, complete build and all CTest cases.
+2. Confirm the append regression loads row A, appends row B through the same cursor, observes an empty cache, commits, and reads row B back correctly.
+3. Poll exact-SHA XY-C1 Build/TRX/artifact independently; claim L3 only when all three pass on the same SHA. Hardware L4 is not verified.
+4. Continue bounded UDB persistence review while preserving O(1) PID-index runtime lookups.
 
 ## Cross-session execution mandate
-## Cross-session execution mandate
-
-
-
-
-
-
-
-
-
-- One logical slice per complete Git tree and one commit. Fetch current main SHA/tree immediately before writing; create one commit using that exact parent; move main once with force:false and matching expected_sha. Never force-push or change the frozen backup.
-- Continue independent work while Actions are pending. Record the actual exact-SHA job conclusions, including host test vs target Build/TRX/artifact, before handoff.
 
 ## Closed slice — Require full-sync durability for UDB's two-file transaction marker
 
@@ -255,12 +240,12 @@ Before ending this session or handing work to another GPT:
 
 # Cross-session execution mandate
 
-Before context exhaustion, finish the safe slice, update exact-SHA verification state, and leave the next GPT a precise first action. Continue the same implementation stream across GPT conversations. Do not ask the user what to do next.
+Finish each safe source/test slice, commit atomically, check exact-SHA Actions, and update this handoff before context exhaustion. Keep the frozen backup untouched; preserve O(1) PID-index lookup behavior; never claim a test, commit, or firmware validation without exact evidence.
+
 ## Exact first action for the next GPT
 
-1. Verify main and frozen backup SHAs; avoid repeating completed startup audits.
-2. Poll exact source SHA `b42798e0d5466e2f30322cfb027f0b8b14057530` workflows listed above. Inspect any failure log and fix the failing assertion or implementation before proceeding.
-3. Verify the public `UDBRecords_recordAfter_()` persisted-header regression is included and passes.
-4. Continue the UDB API boundary audit with attention to externally supplied record structures and cached header fields; preserve the O(1) PID-index fast path.
-5. Do not claim L3 without same-SHA Build XY-C1, TRX verification, and artifact upload; hardware/router L4 remains NOT VERIFIED.
-
+1. Verify current `main` and frozen backup refs.
+2. Poll the exact current main SHA's SkipDBv2 and XY-C1 runs. Inspect failure logs; PENDING is not PASS.
+3. Verify `test_append_invalidates_reused_record_cache` and the source-checker ordering contract on the same SHA.
+4. Continue bounded UDB write/recovery review; preserve O(1) PID-index reads.
+5. Claim firmware L3 only with same-SHA Build XY-C1, TRX verification, and artifact upload. Hardware/router L4 remains NOT VERIFIED.
