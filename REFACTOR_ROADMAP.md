@@ -1,3 +1,12 @@
+## 2026-12-02 — Close SkipDBv2 dirty-queue OOM propagation gaps
+
+- Added length-delimited byte-prefix APIs while preserving CString compatibility; regression covers a binary prefix ending in NUL and adjacent nonmatching keys (`fa5aed26`).
+- Fixed insert/update/replace false-success after dirty-record queue allocation failure, with injected realloc-failure coverage and reopen verification (`2285629`).
+- Extended the OOM regression to fresh database root creation and fixed `SkipDB_open()` to return failure whenever root loading closes UDB (`ebe1144`).
+- Exact `ebe114472c5d41e67cd1cffeb68bd9f4e2e7b700` host regression: Build PASS, CTest 59/59 PASS; Process inventory, NVRAM audit and handoff contract PASS. XY-C1 Build was still running; TRX/artifact pending, so L3 is not claimed.
+
+---
+
 ## 2026-12-02 — Restore AI roadmap size headroom after watchdog handoff update
 
 - AI handoff check #46771549111 failed only because REFACTOR_ROADMAP.md grew to 132,070 bytes, above the 131,072-byte limit. Compact redundant historical P1 narratives and remove the superseded 2026-11-25 checkpoint while retaining the module dashboard and priority queue.

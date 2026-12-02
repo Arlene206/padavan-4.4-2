@@ -2,29 +2,16 @@
 
 ## Current repository state
 
-- Code head before this documentation-only checkpoint: `0cdef4185ca72c4464c8e14ee6383899837f7b29`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged). All source changes used complete Git trees, one commit per slice and non-forced expected-SHA updates.
-- Exact firmware L3 closures confirmed:
-  - Watchdog scheduled wireless radio/guest state: `ea68cca2d211c0edba5694b0312503c51e1b0f56`, XY-C1 #46770973779 Build/TRX/upload PASS; artifact #15552522689 (12,894,447 bytes).
-  - ZeroTier route ownership rollback: `64b6766221bad274ccc7bb3382eafff86adfda15`, XY-C1 #46776169631 Build/TRX/upload PASS; artifact #15554158638 (12,894,159 bytes).
-  - Watchdog kernel-timezone guard: `ac6de3a26ccf4c8c25049d4e33e44f2dc845dddb`, XY-C1 #46776563945 Build/TRX/upload PASS; artifact #15555521494 (12,894,091 bytes).
-  - These establish L3 firmware validation only; physical-router L4 remains NOT VERIFIED.
-- Checked AP/router-mode consumer migration:
-  - `5c6623bfa2d3bd2b835ec22758d73fb5e02cde58` changes watchdog timer to checked mode reads and conservative AP fallback; exact watchdog #46780198516 PASS on workflow-fix descendant `4b07cf6370def8f7f563c00094fbb543b790dc0b`.
-  - `7957ea03761b1a4275d1aaa86e269b8a31ef49ad` gates router-only sysctl refresh on successful checked mode read; router-mode regression #46780097120 PASS.
-  - `76a57fcf98d6dfe2127ba836476bce860938389b` gates WAN disconnect/reconnect/toggle GPIO actions on confirmed router mode; GPIO #46780331678, Process inventory #46780331676 and NVRAM audit #46780331769 PASS.
-  - `11d98788d7cd7dd6e3e92efd7d1705b1ac95cb76` adds a static guard over all RC/shared C sources to reject direct legacy `get_ap_mode()` use; checked-consumer regression #46780729257 and AI handoff #46780725752 PASS.
-  - `4b07cf6370def8f7f563c00094fbb543b790dc0b` repairs doubled shell continuation slashes in the watchdog test workflow; exact watchdog regression #46780198516 PASS.
-- LAN remote logger config now preserves NVRAM read errors:
-  - `9c7a3c697053af8ac7fd7e4d08ff7dc30f5428f4` replaces lossy `nvram_invmatch("log_ipaddr", "")` in `full_restart_lan()` with a checked read, immediate local copy, conservative logger restart on unknown config and first-error propagation.
-  - Checker whitespace follow-ups are `c6d8e8943d45825ce3234a62834ca9c48efdc2aa` and `0cdef4185ca72c4464c8e14ee6383899837f7b29`. The first two exact WAN callback runs failed only on whitespace-sensitive Python assertions (#46781184616 and #46781378151); final exact WAN callback #46781547688 on `0cdef` passed all steps, including the new checked remote logger regression and LAN source contract.
-- Firmware compile issue found by exact XY builds:
-  - #46779928175 (`5c6623b`), #46780097087 (`7957ea0`) and #46780331782 (`76a57fc`) failed at Build XY-C1 because `reapply_vpn_server_locked()` used undeclared `ap_mode` and `should_run_router_service`.
-  - `998eeec096fa60ce50d3bfa13da70c11d3b9464c` declares and initializes both outputs and strengthens the source checker. Exact VPN server lifecycle #46781467297 PASS; Process inventory, NVRAM audit, PPP, AP-mode, firewall and HTTPD checks on that SHA PASS.
-- Exact current firmware status:
-  - XY-C1 #46781184727 for `9c7a3c6`: IN_PROGRESS at Build XY-C1.
-  - XY-C1 #46781467301 for `998eeec` (includes the VPN declaration fix and LAN logger source change): IN_PROGRESS at Build XY-C1; TRX/artifact PENDING. This is the critical exact production-source build to poll.
-  - XY-C1 #46781547693 for `0cdef41`: COMPLETED SUCCESS but Build/TRX/artifact SKIPPED because that commit only fixes a Python checker; host-only, not L3.
-- Watchdog's main NTP schedule and checked state reads are status-bearing. A follow-up candidate is that `has_wan_gw4()` and `has_lan_gw4()` still reduce gateway configuration reads to Boolean presence through legacy getters; assess whether this silently defers NTP after a transient backend error. This candidate is not yet implemented or claimed as a confirmed high-severity defect.
+- Current source/test head: `ebe114472c5d41e67cd1cffeb68bd9f4e2e7b700` (parent `8a626f968db74679d024047c1a925f0083b3f335`). Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged and read-only).
+- Recent SkipDBv2 correctness slices:
+  - `fa5aed26a7a776caeacfcd8043792877f4f98706`: preserve trailing NUL bytes in binary prefix queries through explicit `*_bytes` APIs while retaining legacy CString semantics.
+  - `2285629ed524c68bcc328f832c6803c6270626d8`: public insert/update/replace writes now report failure when dirty-record queue growth fails and the UDB transaction is aborted.
+  - `8a626f968db74679d024047c1a925f0083b3f335`: repair Python syntax in the regression source checker after the first exact-head workflow exposed the typo.
+  - `ebe114472c5d41e67cd1cffeb68bd9f4e2e7b700`: `SkipDB_open()` now fails when root-record setup closes UDB after dirty-queue allocation failure; extend the injected OOM regression to cover a fresh database root.
+- Exact-head validation on `ebe1144`: SkipDB schedule/build workflow #46794627919 PASS; CTest reported **59/59 passed**, including `skipdb_dirty_queue_oom_test`. Process inventory #46794627981 PASS; AI handoff contract #46794627816 PASS; NVRAM transaction-boundary audit #46794627791 PASS.
+- Exact XY-C1 firmware workflow #46794627827 is still IN_PROGRESS at Build XY-C1; TRX verification and artifact upload are PENDING. Do not claim L3 until all three complete successfully on this same SHA.
+- Separate generic workflow #46794624826 (`.github/workflows/skipdbv2-regression.yml`) concluded FAILURE with zero jobs and no executable job log. The dedicated schedule/CTest run above passed; do not misattribute the zero-job workflow anomaly to its C tests.
+- Host CI proves L2 only. No physical-router L4 result is claimed.
 
 # Cross-session execution mandate
 
@@ -144,17 +131,23 @@
 - Initial `init_mdev()` status is merged into `router_init_status` before `router_ready`. READY degrades for a nonzero component result; FATAL and unknown states are preserved; deferred retry/event-loop behavior remains active.
 - Exact source SHA `b51fedea960d839c8e1dc107ab5ac21b47fce568`: PID 1 mdev #46716276595, Process inventory #46716276600, Process lifecycle #46716276440, AI handoff #46716276488 and XY-C1 #46716276635 all PASS. XY-C1 includes Build, TRX verification and artifact #15525232049 (12,890,976 bytes). Hardware L4 is not established.
 
+## Closed slice — SkipDBv2 dirty-queue OOM propagation and binary prefix boundaries
+
+- Binary prefix query APIs now distinguish length-delimited bytes from legacy CString prefixes. A prefix ending in NUL matches only the exact binary key family; cursor and callback regressions cover adjacent nonmatching keys (`fa5aed26`).
+- Dirty-queue allocation failure now remains fail-closed through insert, update and replace APIs; the regression injects `io_freerealloc` failure and confirms failed writes do not persist after reopen (`2285629`).
+- A follow-up found the same false-success path during initial root creation. `SkipDB_open()` now checks UDB state immediately after root loading; the same allocator fault is injected into an empty database and requires open to return 0 (`ebe1144`).
+- Exact `ebe114472c5d41e67cd1cffeb68bd9f4e2e7b700` schedule-restore workflow #46794627919 built all regression targets and passed **59/59 CTest cases**. Inventory, NVRAM audit and handoff contract passed. XY-C1 build is still pending, so no L3 claim.
+
 ## Active task
 
-### P1 — Complete exact XY-C1 validation of the latest production-source tree
+### P1 — Close exact XY-C1 validation for the current SkipDBv2 source head
 
-- Poll exact XY-C1 #46781467301 for `998eeec096fa60ce50d3bfa13da70c11d3b9464c`. Require Build XY-C1, TRX verification and artifact upload all SUCCESS on that exact SHA before claiming L3 for the consolidated AP-mode, LAN logger and VPN compile fixes.
-- Record ancestor XY-C1 #46781184727 on `9c7a3c6`; it was still at Build when last checked and may expose the now-fixed VPN declaration defect.
-- Exact WAN DHCP callback #46781547688 on `0cdef4185ca72c4464c8e14ee6383899837f7b29` PASS. Checker-only XY-C1 #46781547693 is host-only and explicitly skipped Build/TRX/artifact.
-- The old XY-C1 failures on `5c6623b`, `7957ea0` and `76a57fc` share one compile root cause in `vpn_server.c`; the missing initialized locals were fixed in `998eeec`, and the exact VPN lifecycle #46781467297 passes.
-- After exact firmware validation, continue the watchdog gateway-read review: `has_wan_gw4()` uses `get_wan_unit_value()` and `has_lan_gw4()` uses `nvram_safe_get()`. Determine whether to add checked status-bearing readers and an NTP retry/error regression; preserve current behavior for missing/empty gateway values. This has not been implemented.
-- The AP/router-mode consumer audit is closed: the global RC/shared C scanner is in place and passed (#46780729257). Do not repeat it unless a future commit adds a consumer.
-
+- Poll XY-C1 #46794627827 on exact SHA `ebe114472c5d41e67cd1cffeb68bd9f4e2e7b700` (job #143165539558). At the last poll, production-input detection passed and Build XY-C1 was IN_PROGRESS; TRX verification and artifact upload were PENDING.
+- Require Build, TRX verification and artifact upload all SUCCESS on that same SHA before claiming L3. If a step fails, inspect its exact job log and repair the cause in a new atomic commit.
+- Same-SHA host checks already PASS: schedule/CTest #46794627919 (59/59), Process inventory #46794627981, NVRAM audit #46794627791 and AI handoff #46794627816.
+- The generic `skipdbv2-regression.yml` run #46794624826 has zero jobs and a FAILURE conclusion; it did not execute the test suite. Keep it separate from the passing dedicated schedule/CTest job.
+- Once the firmware run is closed, continue the independent storage audit at `udb/UDBRecordWrite.c`, `UDBRecordsStorage.c` and `UDBRecovery.c`: trace short-write/flush/metadata-allocation failures through transaction commit and recovery, adding fault injection only for a confirmed propagation gap.
+- The frozen backup remains read-only. No hardware L4 claim.
 
 ### Recently closed — Firefly credential parser and firmware delivery
 
@@ -225,6 +218,7 @@
 - AP-client reconnect probe preservation: production SHA 84f450f355b6c03b616cd256ab420d6a18f1f3eb; Wireless #46760219579, Process inventory #46760219152, Process lifecycle #46760219593, NVRAM #46760219607 and HTTPD #46760219309 PASS; exact XY-C1 #46760219051 passed Build/TRX/artifact. L3 VERIFIED; physical-router L4 NOT VERIFIED.
 - IPTV VLAN proxy transitions: production SHA 252aa079b12d67bba5f71b4c7fee57bec8b49632; Firewall #46759839901, WAN DHCP #46759840066 and WAN route #46759839875 PASS; exact XY-C1 #46759704137 passed Build/TRX/artifact. L3 VERIFIED; physical-router L4 NOT VERIFIED.
 - VgaClamp checked NVRAM/driver-result handling: production SHA 5c553b15f9a1bb4275df221db645335055af0c7a; exact XY-C1 #46764164552 passed Build/TRX/artifact. L3 VERIFIED; physical-router L4 NOT VERIFIED.
+- Current exact head `ebe114472c5d41e67cd1cffeb68bd9f4e2e7b700`: CTest 59/59, schedule restore, Process inventory, NVRAM audit and handoff validation PASS; XY-C1 #46794627827 still at Build, TRX/artifact pending. The generic zero-job workflow #46794624826 failed without executing a job.
 - No local build or hardware L4 claim is made.
 
 ## Mandatory handoff checkpoint
@@ -245,9 +239,9 @@ Before ending this session or handing work to another GPT:
 Before context exhaustion, finish the safe slice, update exact-SHA verification state, and leave the next GPT a precise first action. Continue the same implementation stream across GPT conversations. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Poll exact XY-C1 #46781467301 (`998eeec096fa60ce50d3bfa13da70c11d3b9464c`) and inspect Build, TRX verification and artifact upload; this is the latest production-source SHA. Record exact artifact ID and byte size if successful.
-2. Record ancestor XY-C1 #46781184727 (`9c7a3c6`) if completed. Its tree predates the VPN undeclared-local fix in `998eeec`; inspect logs rather than repeating source changes.
-3. If Build/TRX fails on `998eeec`, fetch the job log and fix the actual cause in a new atomic source commit. Do not claim L3 from host-only `0cdef` run #46781547693.
-4. After firmware validation, review the watchdog gateway gap: `has_wan_gw4()` / `has_lan_gw4()` currently map legacy getter results to Boolean presence before `inet_handler()` decides whether to call `ntpc_handler()`. Check missing-key semantics and add a regression/source contract only if it materially improves retry observability; no gateway should remain a normal no-NTP decision.
-5. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Main-only, complete-tree atomic commits, expected-SHA CAS, `force:false`; no L4 claims without physical-router evidence.
+1. Poll exact XY-C1 #46794627827 for SHA `ebe114472c5d41e67cd1cffeb68bd9f4e2e7b700`, job #143165539558. Require Build XY-C1, TRX verification and artifact upload to succeed on the same SHA; capture artifact ID/size.
+2. If the build is still pending, do not wait idle: continue the independent UDB persistence audit in `UDBRecordWrite.c`, `UDBRecordsStorage.c` and `UDBRecovery.c`; identify one concrete short-write/flush/allocation propagation defect, add a targeted regression, then atomic-commit it.
+3. If XY-C1 fails, inspect the exact failing step log before changing code. Do not infer firmware success from host CTest 59/59.
+4. Exact host evidence already PASS: schedule/CTest #46794627919, Process inventory #46794627981, NVRAM audit #46794627791, AI handoff #46794627816. Generic workflow #46794624826 failed with zero jobs; it did not run a test.
+5. Re-read branch refs before any write. Main at checkpoint: `ebe114472c5d41e67cd1cffeb68bd9f4e2e7b700`; frozen backup: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Use complete Git tree + one commit + expected-SHA non-forced CAS; never modify backup. Physical-router L4 remains NOT VERIFIED.
 

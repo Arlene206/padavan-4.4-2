@@ -1,3 +1,14 @@
+## 2026-12-02 — Close SkipDBv2 dirty-queue OOM propagation gaps
+
+- `fa5aed26a7a776caeacfcd8043792877f4f98706` adds explicit byte-span prefix APIs so a binary prefix ending in NUL is not truncated; cursor and callback regressions cover neighboring keys.
+- `2285629ed524c68bcc328f832c6803c6270626d8` makes insert/update/replace report dirty-queue allocation failures. The first exact regression exposed a Python `const` typo in the checker; `8a626f968db74679d024047c1a925f0083b3f335` corrects the checker.
+- A further review found root creation could leave `SkipDB_open()` returning a nonzero PID after dirty-queue OOM closed UDB. `ebe114472c5d41e67cd1cffeb68bd9f4e2e7b700` checks UDB immediately after root loading and injects the same realloc failure during fresh-database open.
+- Exact `ebe1144` schedule-restore #46794627919 PASS: build succeeded and CTest passed **59/59**, including the expanded dirty-queue OOM regression. Process inventory #46794627981, AI handoff #46794627816 and NVRAM audit #46794627791 PASS. Exact XY-C1 #46794627827 remained IN_PROGRESS at Build XY-C1; TRX/artifact pending. No L3 claim yet; physical-router L4 unverified.
+- Generic `.github/workflows/skipdbv2-regression.yml` #46794624826 ended FAILURE with zero jobs; the dedicated CTest workflow passed, so the no-job anomaly remains separate and unexplained.
+- Next: close exact XY-C1 Build/TRX/artifact on `ebe1144`; in parallel audit UDB write/storage/recovery error propagation for a concrete defect.
+
+---
+
 ## 2026-12-02 — Checked AP-mode consumers, LAN logger state and VPN reapply build repair
 
 - Checked AP/router-mode consumers were migrated from the lossy Boolean API: watchdog timer (#5c6623b), router-only sysctl refresh (#7957ea0), and WAN GPIO disconnect/reconnect/toggle (#76a57fc). Added a static scan over every C source under RC/shared; exact scanner #46780729257 and AI handoff #46780725752 PASS. Watchdog workflow fix #4b07cf6 has exact watchdog regression #46780198516 PASS.
