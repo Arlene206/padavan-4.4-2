@@ -3982,12 +3982,15 @@ udb_free_list_test_source = Path(
     "trunk/user/skipdbv2/skipdbv2/tests/udb_record_storage.c"
 ).read_text()
 for token in (
-    "test_free_list_query_closes_missing_data_stream_",
-    "test_free_list_queries_reject_missing_data_stream",
+    "test_free_list_query_closes_incomplete_stream_pair_",
+    "test_free_list_queries_reject_both_missing_stream_sides",
+    "test_free_list_query_closes_incomplete_stream_pair_",
+    "lost_stream = missing_data ? file->file : file->log",
+    "free-list query did not close an incomplete stream pair",
     "UDBRecords_firstEmptyRecordPos(db->records)",
     "UDBRecords_firstEmptyRecord(db->records)",
     "UDBRecords_firstEmptyRecordPos_(db->records, 0)",
-    "free-list query did not close a missing-data pair",
+    "free-list query did not close an incomplete stream pair",
     "free-list pair failure damaged committed data",
 ):
     if token not in udb_free_list_test_source:

@@ -7,7 +7,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/types.h>
-#include <sys/stat.h>
 #include <unistd.h>
 
 static int has_value(UDB *db, PID_TYPE pid, const char *expected)
@@ -351,9 +350,7 @@ static int test_truncated_payload_read_closes_database(void)
     PID_TYPE pid, record_pos;
     char path[128];
     int path_len, fd = -1, result = 0;
-    off_t truncated_size, physical_size = -1;
-    struct stat physical_stat;
-    int physical_stat_result = -1;
+    off_t truncated_size;
     const char payload[] = "payload-must-not-be-mistaken-for-an-empty-record";
 
     if (NULL == db)
@@ -395,9 +392,6 @@ static int test_truncated_payload_read_closes_database(void)
         goto done;
     close(fd);
     fd = -1;
-    physical_stat_result = stat(db->records->file->path, &physical_stat);
-    if (physical_stat_result == 0)
-        physical_size = physical_stat.st_size;
 
     record = UDBRecords_recordAtPos_(db->records, record_pos);
     if (NULL == record)
@@ -408,20 +402,6 @@ static int test_truncated_payload_read_closes_database(void)
         db->records->file->file != NULL ||
         db->records->file->log != NULL || errno != EIO) {
         fprintf(stderr, "short payload read returned an empty value without closing the database\n");
-        fprintf(stderr,
-            "short-read diagnostic: value=%p size=%lu data_stream=%p journal_stream=%p "
-            "errno=%d header_tag=%d header_pid=%lu header_size=%lu record_pos=%lu "
-            "maxPos=%ld logical_pos=%ld truncated_size=%lld physical_size=%lld stat=%d "
-            "stream_error=%d stream_eof=%d\\n",
-            value.data, (unsigned long)value.size,
-            (void *)db->records->file->file, (void *)db->records->file->log,
-            errno, record->header.tag, (unsigned long)record->header.pid,
-            (unsigned long)record->header.size, (unsigned long)record_pos,
-            db->records->file->maxPos, db->records->file->pos,
-            (long long)truncated_size, (long long)physical_size,
-            physical_stat_result,
-            db->records->file->file ? ferror(db->records->file->file) : -1,
-            db->records->file->file ? feof(db->records->file->file) : -1);
         goto done;
     }
     if (UDB_isOpen(db)) {

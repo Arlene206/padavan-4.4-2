@@ -2012,11 +2012,12 @@ done:
 }
 #endif
 
-static int test_free_list_query_closes_missing_data_stream_(int operation)
+static int test_free_list_query_closes_incomplete_stream_pair_(
+    int operation, int missing_data)
 {
     UDB *db = UDB_new();
     JFile *file;
-    FILE *lost_data;
+    FILE *lost_stream;
     PID_TYPE pid;
     Datum restored;
     const char baseline[] = "committed-before-free-list-pair-loss";
@@ -2025,8 +2026,8 @@ static int test_free_list_query_closes_missing_data_stream_(int operation)
 
     if (NULL == db)
         return 0;
-    path_len = snprintf(path, sizeof(path), "udb_free_list_pair_%d_%ld",
-        operation, (long)getpid());
+    path_len = snprintf(path, sizeof(path), "udb_free_list_pair_%d_%d_%ld",
+        missing_data, operation, (long)getpid());
     if (path_len < 0 || (size_t)path_len >= sizeof(path))
         goto done;
     UDB_setPath_(db, path);
@@ -2046,9 +2047,12 @@ static int test_free_list_query_closes_missing_data_stream_(int operation)
     file = db->records->file;
     if (file == NULL || file->file == NULL || file->log == NULL)
         goto done;
-    lost_data = file->file;
-    file->file = NULL;
-    if (fclose(lost_data) != 0)
+    lost_stream = missing_data ? file->file : file->log;
+    if (missing_data)
+        file->file = NULL;
+    else
+        file->log = NULL;
+    if (fclose(lost_stream) != 0)
         goto done;
 
     errno = 0;
@@ -2068,8 +2072,8 @@ static int test_free_list_query_closes_missing_data_stream_(int operation)
     if (!query_result || file->file != NULL || file->log != NULL ||
         errno != EIO) {
         fprintf(stderr,
-            "free-list query did not close a missing-data pair (operation=%d)\n",
-            operation);
+            "free-list query did not close an incomplete stream pair (missing_data=%d operation=%d)\n",
+            missing_data, operation);
         goto done;
     }
 
@@ -2092,12 +2096,15 @@ done:
     return passed;
 }
 
-static int test_free_list_queries_reject_missing_data_stream(void)
+static int test_free_list_queries_reject_both_missing_stream_sides(void)
 {
-    int operation;
-    for (operation = 0; operation < 3; ++operation) {
-        if (!test_free_list_query_closes_missing_data_stream_(operation))
-            return 0;
+    int operation, missing_data;
+    for (missing_data = 0; missing_data <= 1; ++missing_data) {
+        for (operation = 0; operation < 3; ++operation) {
+            if (!test_free_list_query_closes_incomplete_stream_pair_(
+                    operation, missing_data))
+                return 0;
+        }
     }
     return 1;
 }
@@ -2128,7 +2135,7 @@ int main(void)
         fprintf(stderr, "index EOF read regression failed\\n");
         return EXIT_FAILURE;
     }
-    if (!test_free_list_queries_reject_missing_data_stream()) {
+    if (!test_free_list_queries_reject_both_missing_stream_sides()) {
         fprintf(stderr, "free-list queries left a partial persistence pair open\n");
         return EXIT_FAILURE;
     }
