@@ -38,13 +38,10 @@ assert "if ! " + append in proxy
 assert proxy.index("return 1", proxy.index("if ! " + append)) < restart_at
 
 assert '[ "$1" == "-R" ] && return' in stop
-remove = 'sed -i "/^$_WING_GFWLIST_SED_LINE\\$/d" "$_DNSMASQ_CONF"'
-remove_at = stop.index(remove)
+remove_at = stop.index("if ! wing_remove_dnsmasq_gfwlist_line; then")
 stop_restart_at = stop.index("if ! wing_restart_dnsmasq_config; then")
 assert stop.index('[ "$1" == "-R" ] && return') < remove_at < stop_restart_at
-assert stop.index("return 1", stop.index("if ! " + remove)) < stop_restart_at
-assert 'GFWLIST_LINE="gfwlist=$_GFWLIST_CONF"' in stop
-assert "_WING_GFWLIST_SED_LINE=" in stop
+assert stop.index("return 1", remove_at) < stop_restart_at
 
 dns_config_callers = proxy + stop
 assert not re.search(r"^\s*killall\s+dnsmasq\b", dns_config_callers, re.M)
@@ -62,6 +59,7 @@ assert "status = restart_dhcpd_locked();" in restart_dhcpd
 
 
 remove_helper = function_body(wing, "wing_remove_dnsmasq_gfwlist_line()")
+assert 'GFWLIST_LINE="gfwlist=$_GFWLIST_CONF"' in remove_helper
 assert "_WING_GFWLIST_SED_LINE=" in remove_helper
 assert "sed -i" in remove_helper and '"$_DNSMASQ_CONF"' in remove_helper
 assert "wing_remove_dnsmasq_gfwlist_line" in proxy
