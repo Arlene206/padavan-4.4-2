@@ -551,8 +551,8 @@ jobs:
           fastpath_compact = "".join(fastpath.split())
           assert 'process_inventory_scan("smbd", &snapshot)' in fastpath
           assert "samba_fastpath_should_enable(1, state)" in fastpath
-          assert "PROCESS_PRESENCE_UNKNOWN" in fastpath
           assert "samba_fastpath_presence_status(state, scan_error)" in fastpath
+          assert "PROCESS_PRESENCE_UNKNOWN" in fastpath_policy
           assert "samba_fastpath_address_status(" in fastpath
           assert "errno = 0;" in fastpath and "lan_ip = get_lan_ip4();" in fastpath
           assert "presence_status" in fastpath and "address_status" in fastpath
