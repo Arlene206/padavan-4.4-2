@@ -2206,7 +2206,14 @@ init_router(void)
 								      service_start_status);
 	}
 
-	notify_leds_detect_link();
+	{
+		int led_notify_status = notify_leds_detect_link();
+
+		if (led_notify_status != 0)
+			logmessage(LOGNAME,
+				   "initial detect_link LED refresh notification failed (status=%d errno=%d)",
+				   led_notify_status, errno);
+	}
 
 	{
 		int optware_start_status = start_rwfs_optware();
@@ -3329,7 +3336,7 @@ handle_notifications(void)
 		}
 		else if (strcmp(entry->d_name, RCN_RESTART_TWEAKS) == 0)
 		{
-			notify_leds_detect_link();
+			action_result = rc_notify_merge_action_result(action_result, notify_leds_detect_link());
 		}
 		else if (strcmp(entry->d_name, RCN_RESTART_NETFILTER) == 0)
 		{

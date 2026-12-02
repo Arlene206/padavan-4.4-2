@@ -511,18 +511,17 @@ notify_reset_detect_link(void)
     return status;
 }
 
-void
+int
 notify_leds_detect_link(void)
 {
-	(void)process_pidfile_signal(DL_PID_FILE, "detect_link", SIGHUP);
+	return process_pidfile_signal(DL_PID_FILE, "detect_link", SIGHUP);
 }
 
 static int
 dl_refresh_front_led(void *context)
 {
 	(void)context;
-	notify_leds_detect_link();
-	return 0;
+	return notify_leds_detect_link();
 }
 
 static int

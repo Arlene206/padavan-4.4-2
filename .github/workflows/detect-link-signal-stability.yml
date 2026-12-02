@@ -273,7 +273,9 @@ jobs:
           assert "detect_link_notification_status(status, saved_errno)" in reset_notify
           assert "return status;" in reset_notify
           assert "monitor reset start/notification failed" in reset_notify
-          assert 'process_pidfile_signal(DL_PID_FILE, "detect_link", SIGHUP)' in led_notify
+          assert 'return process_pidfile_signal(DL_PID_FILE, "detect_link", SIGHUP);' in led_notify
+          assert "void notify_leds_detect_link(void);" not in header
+          assert "int notify_leds_detect_link(void);" in header
           assert "kill_pidfile_s(DL_PID_FILE" not in reset_notify + led_notify
           assert 'process_pidfile_write(DL_PID_FILE, "detect_link")' in main
           assert 'kill_services_with_pidfiles(services, pidfiles, "detect_link", 0, 3, 1)' in stop_notify
@@ -282,8 +284,14 @@ jobs:
           assert "detect_link_led_publish_status(" in show_leds
           assert show_leds.index('nvram_set_int_temp("led_front_t"') < show_leds.index("detect_link_led_publish_status(")
           assert "return status;" in show_leds
+          tweaks = body(dispatcher, 'else if (strcmp(entry->d_name, RCN_RESTART_TWEAKS) == 0)')
+          assert "rc_notify_merge_action_result(action_result, notify_leds_detect_link())" in tweaks
+          assert "notify_leds_detect_link();" not in tweaks
+          assert "int led_notify_status = notify_leds_detect_link();" in dispatcher
+          assert "if (led_notify_status != 0)" in dispatcher
           led_refresh = body(detect, "dl_refresh_front_led(void *context)")
-          assert "notify_leds_detect_link();" in led_refresh
+          assert "return notify_leds_detect_link();" in led_refresh
+          assert "notify_leds_detect_link();" not in led_refresh
           show_ether_leds = body(detect, "show_hide_ether_leds(int is_show)")
           assert "detect_link_led_publish_status(" in show_ether_leds
           assert show_ether_leds.index('nvram_set_int_temp("led_ether_t"') < show_ether_leds.index("detect_link_led_publish_status(")
