@@ -1,3 +1,13 @@
+## 2026-12-02 — Preserve caller-owned payload snapshots during UDB relative cursor traversal
+
+- Parent main SHA: `04915486952a71ad2d4e58600513b30c4b42b45f`.
+- `UDBRecords_recordAfter_()` shallow-copied a caller-supplied record, then its private relative-position probe called `UDBRecord_readHeaderAtKnownPosition_()` on that copy. If the supplied row had since become EMPTY, tombstone invalidation cleared the aliased caller-owned `UArray` even though the traversal only needed persisted PID/extent metadata.
+- Set the private `persisted_record.data` pointer to NULL before probing. Added a storage regression that clones and loads a live row, removes that same persisted row, traverses to the next live row, and verifies the caller's detached snapshot bytes/metadata were not mutated. Added checker expectations for both the source guard and regression call.
+- Exact predecessor host SkipDBv2 #46839734314 passed CTest 59/59; exact-fit follow-up base `0491548` SkipDBv2 #46840666983 was still running at dependency setup, and XY-C1 #46840667029 was still in pre-build setup. AI handoff #46840667038 passed. No local build result; this commit's exact-head Actions pending.
+- L3/L4 are not claimed for this change.
+
+---
+
 ## 2026-12-02 — Synchronize the exact-fit compaction tombstone cursor
 
 - Parent main SHA: `123df21eb0eeca67143a3e9725a27ac9adeb62fb`.

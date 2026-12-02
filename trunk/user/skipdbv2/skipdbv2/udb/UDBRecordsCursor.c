@@ -115,6 +115,8 @@ UDBRecord *UDBRecords_recordAfter_(UDBRecords *self, UDBRecord *record)
 	 * never using caller-controlled size metadata.
 	 */
 	persisted_record = *record;
+	/* The private header probe must not mutate the caller's cached payload. */
+	persisted_record.data = NULL;
 	persisted_record.header = persisted_header;
 	return UDBRecords_recordAfterKnownPosition_(self, &persisted_record);
 }

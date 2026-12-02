@@ -1,10 +1,9 @@
 ## 2026-12-02 — Harden public UDB record and free-list trust boundaries
 
-- Public UDB APIs validate physical boundaries; failed/tombstone reads clear stale data. Successful EMPTY-header writes clear the writer object's cache. Public header tombstoning and larger-hole compaction paths are regression-covered.
-- Exact `4bccb49`: SkipDBv2 59/59, NVRAM, AI, Process, 802.1x, MiniUPnP and XY-C1 Build/TRX/artifact PASS (artifact #15582102022, 12,900,220 bytes). L3 verified for that SHA only; hardware L4 NOT VERIFIED.
-- Exact `c956fea`: SkipDBv2 integration, Configure, build and CTest PASS.
-- Exact `123df21`: SkipDBv2 build/regression, NVRAM and all host workflow checks PASS; XY-C1 remained at Build XY-C1, TRX/artifact pending. Exact-fit compaction cursor synchronization is the next source/test slice and needs exact-head CI.
-
+- Public UDB APIs validate persisted physical boundaries; rejected/tombstone reads clear stale bytes and successful EMPTY-header writes clear the writer's cache after persistence. Exact-fit compaction synchronizes the retired source cursor. Relative cursor validation now detaches its temporary record view from caller-owned payload storage. PID-index runtime reads remain O(1).
+- Exact `4bccb49`: SkipDBv2 CTest 59/59; NVRAM, AI, Process, 802.1x, MiniUPnP and XY-C1 Build/TRX/artifact PASS (artifact #15582102022, 12,900,220 bytes). L3 VERIFIED only for that SHA; hardware L4 NOT VERIFIED.
+- Exact `c956fea` and `123df21`: SkipDBv2 build/CTest 59/59 and respective recorded host integration checks PASS. Exact-fit compaction follow-up `0491548` has SkipDBv2/XY-C1 checks running; no L3 claim.
+- THIS COMMIT isolates `UDBRecords_recordAfter_()` probes from caller-owned `UArray` storage and covers a tombstoned starting row plus live successor; exact-head validation pending.
 
 ---
 

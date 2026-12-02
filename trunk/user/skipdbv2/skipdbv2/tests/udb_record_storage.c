@@ -1008,6 +1008,97 @@ done:
     return passed;
 }
 
+
+static int test_record_after_preserves_caller_payload_cache(void)
+{
+    UDB *db = UDB_new();
+    UDBRecord *cursor;
+    UDBRecord *snapshot = NULL;
+    UDBRecord *next;
+    unsigned char first_payload[] = {0x21, 0x00, 0x43, 0x85, 0xfe};
+    unsigned char second_payload[] = {0x66, 0x77, 0x88};
+    Datum first_input = {sizeof(first_payload), first_payload};
+    Datum second_input = {sizeof(second_payload), second_payload};
+    Datum loaded;
+    PID_TYPE first_pid, second_pid;
+    char path[128];
+    int path_len, passed = 0;
+
+    if (db == NULL)
+        return 0;
+    path_len = snprintf(path, sizeof(path), "udb_record_after_empty_cache_%ld",
+        (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path))
+        goto done;
+
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    UDB_beginTransaction(db);
+    first_pid = UDB_put_(db, first_input);
+    second_pid = UDB_put_(db, second_input);
+    if (!UDB_isOpen(db) || first_pid == 0 || second_pid == 0 ||
+        first_pid == second_pid)
+        goto done;
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    cursor = UDBRecords_firstRecord(db->records);
+    if (cursor == NULL || UDBRecord_pid(cursor) != first_pid)
+        goto done;
+    snapshot = UDBRecord_clone(cursor);
+    if (snapshot == NULL)
+        goto done;
+    loaded = UDBRecord_readDatum(snapshot);
+    if (loaded.data == NULL || loaded.size != sizeof(first_payload) ||
+        memcmp(loaded.data, first_payload, sizeof(first_payload)) != 0 ||
+        snapshot->data == NULL ||
+        UArray_size(snapshot->data) != sizeof(first_payload))
+        goto done;
+
+    /* Retain a loaded snapshot while its persisted row becomes a tombstone. */
+    UDB_beginTransaction(db);
+    if (!db->withinTransaction)
+        goto done;
+    UDB_removeAt_(db, first_pid);
+    if (!UDB_isOpen(db))
+        goto done;
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db))
+        goto done;
+
+    next = UDBRecords_recordAfter_(db->records, snapshot);
+    if (next == NULL || UDBRecord_isEmpty(next) ||
+        UDBRecord_pid(next) != second_pid ||
+        UDBRecord_size(next) != sizeof(second_payload) ||
+        !UDB_isOpen(db))
+        goto done;
+
+    if (snapshot->header.tag != RECORD_TAG_NORMAL ||
+        UDBRecord_pid(snapshot) != first_pid ||
+        UDBRecord_size(snapshot) != sizeof(first_payload) ||
+        snapshot->data == NULL ||
+        UArray_size(snapshot->data) != sizeof(first_payload) ||
+        memcmp(UArray_bytes(snapshot->data), first_payload,
+            sizeof(first_payload)) != 0) {
+        fprintf(stderr, "recordAfter traversal cleared caller-owned payload cache\n");
+        goto done;
+    }
+
+    passed = 1;
+
+done:
+    if (snapshot != NULL)
+        UDBRecord_free(snapshot);
+    UDB_delete(db);
+    UDB_free(db);
+    return passed;
+}
+
 int main(void)
 {
     if (!test_uncommitted_pid_lookup_preserves_database()) {
@@ -1084,6 +1175,11 @@ int main(void)
 
     if (!test_public_header_tombstone_clears_cache()) {
         fprintf(stderr, "public tombstone-header cache regression failed\\n");
+        return EXIT_FAILURE;
+    }
+
+    if (!test_record_after_preserves_caller_payload_cache()) {
+        fprintf(stderr, "recordAfter payload-cache alias regression failed\n");
         return EXIT_FAILURE;
     }
 
