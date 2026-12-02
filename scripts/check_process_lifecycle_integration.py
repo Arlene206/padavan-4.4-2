@@ -2312,6 +2312,10 @@ rstats_ready_probe = 'process_pidfile_read_identity(RSTATS_PID_FILE, "rstats", &
 assert rstats_ready_probe in rstats_start
 assert rstats_start.index("service_start_probe_wait(") < rstats_start.index(rstats_ready_probe)
 assert 'optional_daemon_presence("rstats", &scan_error)' not in rstats_start
+assert "already_running = (start_status > 0);" in rstats_start
+assert "if (start_status > 0)" not in rstats_start
+assert rstats_start.index("if (!already_running)") < rstats_start.index('eval("/sbin/rstats")')
+assert "if (already_running)" in rstats_start
 assert "process_presence_start_postcondition(start_status, process_state)" in rstats_start
 assert "cannot verify rstats readiness" in rstats_start
 

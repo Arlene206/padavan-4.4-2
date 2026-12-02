@@ -2517,7 +2517,7 @@ stop_rstats(void)
 int
 start_rstats(void)
 {
-	int start_status, attempt, start_errno;
+	int start_status, attempt, start_errno, already_running;
 	enum process_presence process_state;
 	struct process_identity identity;
 
@@ -2533,29 +2533,35 @@ start_rstats(void)
 	}
 
 	start_status = optional_daemon_start_status("rstats", "rstats");
-	if (start_status > 0)
-		return 0;
 	if (start_status < 0)
 		return start_status;
+	already_running = (start_status > 0);
 
 	/*
-	 * rstats daemonizes before allocating and publishing its PID file.
-	 * eval() only observes the parent; verify that the child completes this
-	 * startup work and remains present before reporting success.
+	 * Do not accept a process-name match as readiness. A concurrent caller can
+	 * observe the child after daemon() but before allocation and PID publish.
+	 * Wait for the start-time-bound PID identity in either case; only launch
+	 * or roll back a process that this invocation actually created.
 	 */
-	errno = 0;
-	start_status = eval("/sbin/rstats");
-	if (start_status != 0) {
-		start_errno = errno > 0 ? errno :
-			(start_status > 0 ? start_status : EIO);
-		logmessage(LOGNAME, "rstats daemon launch failed (status=%d)", start_status);
-		return optional_daemon_rollback_failed_start(
-			"rstats", start_status, start_errno);
+	if (!already_running) {
+		errno = 0;
+		start_status = eval("/sbin/rstats");
+		if (start_status != 0) {
+			start_errno = errno > 0 ? errno :
+				(start_status > 0 ? start_status : EIO);
+			logmessage(LOGNAME, "rstats daemon launch failed (status=%d)", start_status);
+			return optional_daemon_rollback_failed_start(
+				"rstats", start_status, start_errno);
+		}
 	}
 
 	start_status = service_start_probe_wait("rstats", PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS);
 	if (start_status != 0) {
 		start_errno = errno > 0 ? errno : EIO;
+		if (already_running) {
+			errno = start_errno;
+			return start_errno;
+		}
 		return optional_daemon_rollback_failed_start(
 			"rstats", start_status, start_errno);
 	}
@@ -2570,6 +2576,8 @@ start_rstats(void)
 			errno = start_errno;
 			logmessage(LOGNAME, "cannot verify rstats readiness (status=%d)",
 				   start_errno);
+			if (already_running)
+				return start_errno;
 			return optional_daemon_rollback_failed_start(
 				"rstats", -1, start_errno);
 		}
@@ -2577,6 +2585,10 @@ start_rstats(void)
 			start_status = service_start_probe_wait("rstats", PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS);
 			if (start_status != 0) {
 				start_errno = errno > 0 ? errno : EIO;
+				if (already_running) {
+					errno = start_errno;
+					return start_errno;
+				}
 				return optional_daemon_rollback_failed_start(
 					"rstats", start_status, start_errno);
 			}
@@ -2584,6 +2596,11 @@ start_rstats(void)
 	}
 
 	errno = ETIMEDOUT;
+	if (already_running) {
+		logmessage(LOGNAME,
+			   "existing rstats daemon did not publish a valid PID identity");
+		return ETIMEDOUT;
+	}
 	logmessage(LOGNAME, "rstats daemon did not remain running after launch");
 	return optional_daemon_rollback_failed_start("rstats", -1, ETIMEDOUT);
 }
