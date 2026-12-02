@@ -419,6 +419,66 @@ done:
 	JFile_free(file);
 	return passed;
 }
+static int test_file_position_failure_closes_streams(void)
+{
+	JFile *file = JFile_new();
+	const char initial[] = "direct-file-position";
+	const char replacement[] = "replacement-content";
+	char readback[sizeof(initial)];
+	char path[128];
+	int path_len, passed = 0;
+
+	if (NULL == file)
+		return 0;
+	path_len = snprintf(path, sizeof(path), "jfile_position_failure_test_%ld",
+		(long)getpid());
+	if (path_len < 0 || (size_t)path_len >= sizeof(path))
+		goto done;
+	JFile_setPath_(file, path);
+	JFile_remove(file);
+	JFile_setJournalingOn_(file, 0);
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log ||
+		JFile_fwrite(file, (void *)initial, sizeof(initial), 1) != 1)
+		goto done;
+	JFile_commitToFile(file);
+	if (NULL == file->file || NULL == file->log)
+		goto done;
+
+	/* A failed tell after fread leaves the stream cursor ahead of self->pos. */
+	JFile_setPosition_(file, 0);
+	jfile_ftell_failure_stream = file->file;
+	jfile_fail_ftell_once = 1;
+	errno = 0;
+	if (JFile_fread(file, readback, sizeof(readback), 1) != 0 ||
+		file->file != NULL || file->log != NULL || errno != EIO) {
+		fprintf(stderr, "fread ftell failure left an open stream or stale cursor\n");
+		goto done;
+	}
+
+	/* Reopen, then inject the same failure after a direct write. */
+	JFile_open(file);
+	if (NULL == file->file || NULL == file->log)
+		goto done;
+	JFile_setPosition_(file, 0);
+	jfile_ftell_failure_stream = file->file;
+	jfile_fail_ftell_once = 1;
+	errno = 0;
+	if (JFile_fwrite(file, (void *)replacement, sizeof(replacement), 1) != 0 ||
+		file->file != NULL || file->log != NULL || errno != EIO) {
+		fprintf(stderr, "fwrite ftell failure left an open stream or stale cursor\n");
+		goto done;
+	}
+	passed = 1;
+
+done:
+	jfile_ftell_failure_stream = NULL;
+	jfile_fail_ftell_once = 0;
+	JFile_remove(file);
+	JFile_free(file);
+	return passed;
+}
+
 #endif
 
 int main(void)
@@ -451,6 +511,10 @@ int main(void)
 	}
 	if (!test_needs_sync_reports_ftell_failure()) {
 		fprintf(stderr, "JFile dirty-state query ignored ftell failure\n");
+		goto done;
+	}
+	if (!test_file_position_failure_closes_streams()) {
+		fprintf(stderr, "JFile data position query failure did not fail closed\n");
 		goto done;
 	}
 	if (!test_hard_sync_retries_are_bounded()) {

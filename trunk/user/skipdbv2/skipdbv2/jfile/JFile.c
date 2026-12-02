@@ -429,8 +429,14 @@ size_t JFile_fwrite(JFile *self, void *buf, size_t size, size_t nobjs)
 		nobjsWritten = fwrite(buf, size, nobjs, self->file);
 		{
 			long next_pos = ftell(self->file);
-			if (next_pos >= 0)
-				self->pos = next_pos;
+			if (next_pos < 0) {
+				int saved_errno = errno ? errno : EIO;
+				/* The physical cursor advanced but the logical offset is unknown. */
+				JFile_close(self);
+				errno = saved_errno;
+				return 0;
+			}
+			self->pos = next_pos;
 		}
 	}
 
@@ -459,8 +465,14 @@ size_t JFile_fread(JFile *self, void *buf, size_t size, size_t nobjs)
 		return 0;
 	nobjsRead = fread(buf, size, nobjs, self->file);
 	next_pos = ftell(self->file);
-	if (next_pos >= 0)
-		self->pos = next_pos;
+	if (next_pos < 0) {
+		int saved_errno = errno ? errno : EIO;
+		/* Do not let the next read reuse a stale logical position. */
+		JFile_close(self);
+		errno = saved_errno;
+		return 0;
+	}
+	self->pos = next_pos;
 	return nobjsRead;
 }
 
