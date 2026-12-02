@@ -203,6 +203,14 @@ if(SKIPDB_BUILD_TESTS)
             LINK_FLAGS "-Wl,--wrap=io_freerealloc")
         add_test(NAME skipdb_dirty_queue_oom_test
             COMMAND skipdb_dirty_queue_oom_test)
+
+        ADD_EXECUTABLE(udb_index_read_fail_closed_test
+            ${PROJECT_SOURCE_DIR}/tests/udb_index_read_fail_closed.c)
+        TARGET_LINK_LIBRARIES(udb_index_read_fail_closed_test skipdb m)
+        SET_TARGET_PROPERTIES(udb_index_read_fail_closed_test PROPERTIES
+            LINK_FLAGS "-Wl,--wrap=ftell")
+        add_test(NAME udb_index_read_fail_closed_test
+            COMMAND udb_index_read_fail_closed_test)
     endif()
     ADD_EXECUTABLE(ipc_io_test
         ${PROJECT_SOURCE_DIR}/tests/ipc_io.c)

@@ -8273,4 +8273,42 @@ if "int skipdb_ipc_finalize_request(" not in request_impl_text or \
 if "skipdb_ipc_format_request(" not in request_test_text:
     raise SystemExit("IPC request-frame regression cases are missing")
 
+udb_read_source = Path(
+    "trunk/user/skipdbv2/skipdbv2/udb/UDBRead.c"
+).read_text()
+if (
+    "if (NULL == self->index->file || NULL == self->index->file->file)" not in
+    udb_read_source or
+    "PID index stream unavailable; closing database" not in udb_read_source
+):
+    raise SystemExit("UDB must close the parent database when JFile tears down the PID index stream")
+
+udb_index_failure_test = Path(
+    "trunk/user/skipdbv2/skipdbv2/tests/udb_index_read_fail_closed.c"
+).read_text()
+for needle in (
+    "__wrap_ftell",
+    "target_ftell_stream = db->index->file->file",
+    "fail_target_ftell_once",
+    "UDB_isOpen(db)",
+    "UDB_open(db)",
+    "index ftell failure did not close the parent database",
+):
+    if needle not in udb_index_failure_test:
+        raise SystemExit("UDB index read fail-closed regression is incomplete: " + needle)
+
+udb_index_cmake_start = cmake_text.find(
+    "ADD_EXECUTABLE(udb_index_read_fail_closed_test"
+)
+udb_index_cmake_end = cmake_text.find(
+    "add_test(NAME udb_index_read_fail_closed_test",
+    udb_index_cmake_start
+)
+if (
+    udb_index_cmake_start < 0 or udb_index_cmake_end < 0 or
+    "-Wl,--wrap=ftell" not in
+    cmake_text[udb_index_cmake_start:udb_index_cmake_end]
+):
+    raise SystemExit("UDB index ftell regression is not built with its fault-injection wrapper")
+
 print("XY-C1 SkipDBv2 and GPIO hotplug integration contracts passed.")

@@ -13,7 +13,15 @@ UDBRecord *UDB_recordAtPid_(UDB *self, PID_TYPE pid)
 	pos = UDBIndex_posForPid_(self->index, pid);
 	UDBRecord *record;
 	if (!pos) {
-		if (self->index->file && self->index->file->file) {
+		/*
+		 * JFile_fread closes its own streams when the post-read ftell fails.
+		 * In that case there is no FILE left for ferror/feof to inspect, but
+		 * the parent UDB must still be closed as one failed persistence unit.
+		 */
+		if (NULL == self->index->file || NULL == self->index->file->file) {
+			fprintf(stderr, "UDB: PID index stream unavailable; closing database\n");
+			UDB_close(self);
+		} else {
 			int read_error = ferror(self->index->file->file);
 			int unexpected_eof = feof(self->index->file->file) &&
 				!self->withinTransaction;

@@ -1,0 +1,123 @@
+#include "UDB.h"
+
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+static FILE *target_ftell_stream;
+static int fail_target_ftell_once;
+
+long __real_ftell(FILE *stream);
+
+long __wrap_ftell(FILE *stream)
+{
+    if (stream == target_ftell_stream && fail_target_ftell_once) {
+        fail_target_ftell_once = 0;
+        errno = EIO;
+        return -1;
+    }
+    return __real_ftell(stream);
+}
+
+static int value_is(UDB *db, PID_TYPE pid, const char *expected)
+{
+    Datum value = UDB_at_(db, pid);
+    size_t expected_size = strlen(expected) + 1;
+
+    return value.data != NULL && value.size == expected_size &&
+        memcmp(value.data, expected, expected_size) == 0;
+}
+
+int main(void)
+{
+    static const char payload[] = "index-read-must-fail-closed";
+    UDB *db = UDB_new();
+    PID_TYPE pid = 0;
+    char path[160];
+    int path_len;
+    int result = EXIT_FAILURE;
+    Datum failed_read;
+
+    if (NULL == db) {
+        fprintf(stderr, "UDB allocation failed\n");
+        return EXIT_FAILURE;
+    }
+
+    path_len = snprintf(path, sizeof(path), "udb_index_read_fail_closed_%ld",
+        (long)getpid());
+    if (path_len < 0 || (size_t)path_len >= sizeof(path)) {
+        fprintf(stderr, "test database path overflow\n");
+        goto done;
+    }
+
+    UDB_setPath_(db, path);
+    UDB_delete(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db)) {
+        fprintf(stderr, "test database failed to open\n");
+        goto done;
+    }
+
+    UDB_beginTransaction(db);
+    pid = UDB_put_(db, Datum_FromCString_(payload));
+    if (pid == 0 || !UDB_isOpen(db)) {
+        fprintf(stderr, "test record append failed\n");
+        goto done;
+    }
+    UDB_commitTransaction(db);
+    if (!UDB_isOpen(db) || !value_is(db, pid, payload)) {
+        fprintf(stderr, "test record did not commit\n");
+        goto done;
+    }
+
+    if (NULL == db->index || NULL == db->index->file ||
+        NULL == db->index->file->file || NULL == db->records ||
+        NULL == db->records->file || NULL == db->records->file->file) {
+        fprintf(stderr, "test database streams are unavailable before injection\n");
+        goto done;
+    }
+
+    /*
+     * JFile_fread succeeds in reading the index slot, then fails its ftell.
+     * JFile closes the index JFile streams; UDB must close the companion data
+     * stream and commit marker rather than report the PID as merely absent.
+     */
+    target_ftell_stream = db->index->file->file;
+    fail_target_ftell_once = 1;
+    errno = 0;
+    failed_read = UDB_at_(db, pid);
+    target_ftell_stream = NULL;
+
+    if (fail_target_ftell_once || failed_read.data != NULL ||
+        UDB_isOpen(db) || db->index->file->file != NULL ||
+        db->records->file->file != NULL) {
+        fprintf(stderr,
+            "index ftell failure did not close the parent database\n");
+        goto done;
+    }
+
+    UDB_open(db);
+    if (!UDB_isOpen(db) || !value_is(db, pid, payload)) {
+        fprintf(stderr, "database did not recover the committed value after index read failure\n");
+        goto done;
+    }
+
+    UDB_close(db);
+    UDB_open(db);
+    if (!UDB_isOpen(db) || !value_is(db, pid, payload)) {
+        fprintf(stderr, "committed value did not survive a second reopen\n");
+        goto done;
+    }
+
+    result = EXIT_SUCCESS;
+    puts("UDB index ftell failure closes parent database and recovers: PASS");
+
+done:
+    target_ftell_stream = NULL;
+    fail_target_ftell_once = 0;
+    UDB_delete(db);
+    UDB_free(db);
+    return result;
+}
