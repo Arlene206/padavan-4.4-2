@@ -846,6 +846,20 @@ require("vpn_server_read_shared_xl2tpd_dependencies(" in shared_restore and
 require('restore_shared_xl2tpd_locked("after incomplete VPN teardown")' in server_restart and
         'restore_shared_xl2tpd_locked("after VPN server restart")' in server_restart,
         "VPN server restart must restore shared clients after abort and normal restart")
+firmware_stop = body(vpn, "stop_vpn_server_under_lifecycle_lock(void)")
+ordered(firmware_stop, [
+    "xl2tpd_stop_attempted_vpns = 0;",
+    "stop_status = stop_vpn_server_locked();",
+    "if (stop_status != 0)",
+    "saved_errno = errno ? errno : EIO;",
+    'restore_shared_xl2tpd_locked("after incomplete firmware VPN teardown")',
+    "if (restore_status != 0)",
+    "logmessage(VPNS_LOG_NAME,",
+    "errno = saved_errno;",
+    "return stop_status;"
+], "firmware caller partial VPN teardown rollback")
+require("static int\\nrestore_shared_xl2tpd_locked(const char *phase);" in vpn,
+        "firmware VPN stop wrapper must forward-declare shared rollback helper")
 client_restart=body(vpn_client,"restart_vpn_client_locked(void)")
 ordered(client_restart,[
     "ap_mode_status = get_ap_mode_status(&ap_mode);",

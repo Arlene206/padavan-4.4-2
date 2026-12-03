@@ -88,6 +88,7 @@ vpn_server_read_ppp_options_snapshot(struct vpn_server_ppp_options *options);
 #define VPNS_PPP_DW_SCRIPT	"/tmp/ppp/ip-down.vpns"
 
 static int xl2tpd_stop_attempted_vpns = 0;
+static int restore_shared_xl2tpd_locked(const char *phase);
 
 /* Keep the VPN lease index root-private even though the caller uses umask(0000).
  * O_NOFOLLOW, descriptor checks and fchmod prevent shared-/tmp replacement and
@@ -1017,7 +1018,7 @@ stop_vpn_server_locked(void)
 
 	/* Record the attempt before stopping the complete target set: the stop
 	 * transaction can partially succeed before reporting a later failure.
-	 * A restart must then restore the shared daemon for any WAN/VPN client. */
+	 * The failing caller must restore the daemon for any remaining WAN/VPN client. */
 	xl2tpd_stop_attempted_vpns = xl2tpd_active;
 	/* All daemons and every possible client PPP session are captured and
 	 * identity-checked before the first TERM; PPPD targets remain force-only. */
@@ -1086,7 +1087,23 @@ stop_vpn_server_locked(void)
 int
 stop_vpn_server_under_lifecycle_lock(void)
 {
-	return stop_vpn_server_locked();
+	int stop_status, restore_status, saved_errno;
+
+	/* This call may follow an unrelated restart in the same PID 1 process. */
+	xl2tpd_stop_attempted_vpns = 0;
+	stop_status = stop_vpn_server_locked();
+	if (stop_status != 0) {
+		saved_errno = errno ? errno : EIO;
+		restore_status = restore_shared_xl2tpd_locked(
+			"after incomplete firmware VPN teardown");
+		if (restore_status != 0)
+			logmessage(VPNS_LOG_NAME,
+				   "VPN server stop failed and shared xl2tpd recovery was incomplete (status=%d, errno=%d)",
+				   restore_status, errno ? errno : EIO);
+		/* Recovery is secondary: preserve the original stop failure. */
+		errno = saved_errno;
+	}
+	return stop_status;
 }
 
 int
