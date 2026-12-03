@@ -135,6 +135,33 @@ test_refuse_hardlinked_and_malformed_state(const char *directory)
 }
 
 static void
+test_missing_parent_directory_is_absent_lease(const char *directory)
+{
+	char parent[PATH_MAX], path[PATH_MAX];
+	struct vpn_client_route_lease_record parsed;
+	struct stat st;
+	int present = 1;
+
+	assert(snprintf(parent, sizeof(parent), "%s/fresh-vpnc", directory) <
+	       (int)sizeof(parent));
+	assert(snprintf(path, sizeof(path), "%s/route.lease", parent) <
+	       (int)sizeof(path));
+	errno = 0;
+	assert(lstat(parent, &st) == -1 && errno == ENOENT);
+
+	/* A clean boot has no /tmp/vpnc yet and therefore has no saved lease. */
+	errno = 0;
+	assert(vpn_client_route_lease_file_read(path, &parsed, &present) == 0);
+	assert(present == 0);
+	assert(lstat(parent, &st) == 0 && S_ISDIR(st.st_mode));
+	assert(st.st_uid == geteuid());
+	assert((st.st_mode & 07777) == S_IRWXU);
+	errno = 0;
+	assert(lstat(path, &st) == -1 && errno == ENOENT);
+	assert(rmdir(parent) == 0);
+}
+
+static void
 test_route_lease_directory_is_owner_only(const char *directory)
 {
 	char path[PATH_MAX];
@@ -157,6 +184,7 @@ main(void)
 
 	created = mkdtemp(directory);
 	assert(created != NULL);
+	test_missing_parent_directory_is_absent_lease(created);
 	test_route_lease_directory_is_owner_only(created);
 	test_atomic_publish_read_replace_and_remove(created);
 	test_refuse_symlink_and_non_private_state(created);

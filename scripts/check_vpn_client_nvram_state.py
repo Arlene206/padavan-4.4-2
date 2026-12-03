@@ -92,6 +92,7 @@ assert "test_refuse_symlink_and_non_private_state" in route_file_test
 assert "test_refuse_hardlinked_and_malformed_state" in route_file_test
 assert "(st.st_mode & 07777) != S_IRWXU" in route_file
 assert "test_route_lease_directory_is_owner_only" in route_file_test
+assert "test_missing_parent_directory_is_absent_lease" in route_file_test
 assert "test_route_lease_apply_replays_exact_route_intents" in route_policy_test
 assert "int restore_dns_from_vpnc(void);" in rc_header
 assert "void restore_dns_from_vpnc(void);" not in rc_header

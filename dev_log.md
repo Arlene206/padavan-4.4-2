@@ -1,3 +1,13 @@
+## 2026-12-03 — Cover first-boot VPN route lease parent absence
+
+- Parent main SHA: 4e9b639737592af0196d7c321afed75a6d391c9b.
+- Exact-head 4e9b639737592af0196d7c321afed75a6d391c9b: VPN lifecycle #47110919268 PASS; AI handoff #47110919089 PASS; MiniUPnP UDP #47110919060, NFQUEUE #47110919200, select #47110919368 and 802.1x #47110919114 PASS.
+- Verified fresh-boot behavior in source: reading the lease calls the secure directory readiness path, creates a missing parent as owner-only 0700, and treats the missing lease file as absent. Added a focused C regression for the missing-parent case and bound its presence in the existing NVRAM source checker.
+- Production XY-C1 #47108554465 on d9592822d682e686ee722eebfd972516b9f378ac completed successfully: Build, TRX verification and artifact upload PASS; artifact #15720084422 is unexpired. XY-C1 #47110608369 on 720839b61270a1cba1c9473da355ddd9e07f999f remained in progress at last poll, so later source is not yet firmware-build verified.
+- The new C test and exact-head workflows are pending. No local build or hardware result is claimed.
+
+---
+
 ## 2026-12-03 — Align NVRAM checker with cross-protocol PPP-owner preflight
 
 - Parent main SHA: 720839b61270a1cba1c9473da355ddd9e07f999f.
