@@ -12,10 +12,34 @@
 #include "notify_rc.h"
 #include "rc_notify_queue.h"
 
+#ifndef RC_NOTIFY_SLEEP
+#define RC_NOTIFY_SLEEP sleep
+#endif
+#define RC_NOTIFY_SLEEP_MAX_EINTR_RETRIES 8U
+
 #ifndef RC_NOTIFY_OWNER
 #define RC_NOTIFY_OWNER ((uid_t)0)
 #endif
 
+
+static int
+notify_rc_sleep_retry(unsigned int seconds)
+{
+	unsigned int remaining = seconds;
+	unsigned int retries = 0;
+
+	while (remaining > 0) {
+		remaining = RC_NOTIFY_SLEEP(remaining);
+		if (remaining == 0)
+			return 0;
+		if (retries >= RC_NOTIFY_SLEEP_MAX_EINTR_RETRIES) {
+			errno = EINTR;
+			return -1;
+		}
+		++retries;
+	}
+	return 0;
+}
 
 static int
 notify_rc_internal(const char *event_name, int wait_sec)
@@ -62,7 +86,12 @@ notify_rc_internal(const char *event_name, int wait_sec)
 					"notify_rc: cannot inspect completion marker (errno=%d)\n",
 					marker_error);
 			}
-			sleep(1);
+			if (notify_rc_sleep_retry(1) != 0) {
+				fprintf(stderr,
+					"notify_rc: wait interrupted repeatedly (errno=%d)\n",
+					errno);
+				break;
+			}
 		}
 	}
 	close(incomplete_dir_fd);

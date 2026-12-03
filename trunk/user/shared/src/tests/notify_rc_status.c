@@ -15,6 +15,7 @@ static int test_fstat_calls;
 static int test_fstat_eintr_start_call;
 static int test_fstat_eintr_remaining;
 static int test_sleep_calls;
+static int test_sleep_eintr_remaining;
 
 static int notify_rc_status_test_openat(int dir_fd, const char *name,
 					int flags, mode_t mode);
@@ -29,14 +30,14 @@ static unsigned int notify_rc_status_test_sleep(unsigned int seconds);
 #define RC_NOTIFY_QUEUE_OPENAT notify_rc_status_test_openat
 #define RC_NOTIFY_QUEUE_UNLINKAT notify_rc_status_test_unlinkat
 #define RC_NOTIFY_QUEUE_FSTAT notify_rc_status_test_fstat
-#define sleep notify_rc_status_test_sleep
+#define RC_NOTIFY_SLEEP notify_rc_status_test_sleep
 #define kill notify_rc_status_test_kill
 #include "../notify_rc.c"
 #undef kill
 #undef RC_NOTIFY_QUEUE_OPENAT
 #undef RC_NOTIFY_QUEUE_UNLINKAT
 #undef RC_NOTIFY_QUEUE_FSTAT
-#undef sleep
+#undef RC_NOTIFY_SLEEP
 
 #include <assert.h>
 #include <stdio.h>
@@ -92,6 +93,10 @@ notify_rc_status_test_sleep(unsigned int seconds)
 {
 	assert(seconds == 1);
 	++test_sleep_calls;
+	if (test_sleep_eintr_remaining > 0) {
+		--test_sleep_eintr_remaining;
+		return seconds;
+	}
 	return 0;
 }
 
@@ -219,6 +224,23 @@ test_wait_retries_after_transient_probe_error(void)
 }
 
 static void
+test_wait_retries_after_interrupted_sleep(void)
+{
+	/* One interrupted one-second sleep must be completed before advancing. */
+	test_sleep_calls = 0;
+	test_sleep_eintr_remaining = 1;
+	notify_rc_and_wait("sleep_retry", 2);
+	assert(test_sleep_calls == 3);
+	assert(test_sleep_eintr_remaining == 0);
+	assert_marker(DIR_RC_NOTIFY, "sleep_retry");
+	assert_marker(DIR_RC_INCOMPLETE, "sleep_retry");
+	assert(test_kill_calls == 5);
+
+	remove_marker(DIR_RC_NOTIFY, "sleep_retry");
+	remove_marker(DIR_RC_INCOMPLETE, "sleep_retry");
+}
+
+static void
 test_invalid_or_unsafe_queue_is_rejected(void)
 {
 	errno = 0;
@@ -258,6 +280,7 @@ main(void)
 	test_failed_enqueue_retries_incomplete_rollback();
 	test_signal_failure_keeps_queued_status_successful();
 	test_wait_retries_after_transient_probe_error();
+	test_wait_retries_after_interrupted_sleep();
 	test_invalid_or_unsafe_queue_is_rejected();
 	assert(rmdir(root) == 0);
 	puts("RC notification enqueue status regression: PASS");
