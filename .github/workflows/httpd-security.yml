@@ -2008,6 +2008,7 @@ jobs:
           init = Path("trunk/user/scripts/files/sbin/dev_init.sh").read_text()
           notify = Path("trunk/user/shared/src/notify_rc.c").read_text()
           consumer = Path("trunk/user/rc/src/rc.c").read_text()
+          consumer_compact = " ".join(consumer.split())
           helper = Path("trunk/user/shared/src/rc_notify_queue.h").read_text()
           test = Path("trunk/user/shared/src/tests/rc_notify_queue.c").read_text()
           notify_status_test = Path("trunk/user/shared/src/tests/notify_rc_status.c").read_text()
@@ -2041,7 +2042,7 @@ jobs:
           assert "fdopendir(notify_dir_fd)" in consumer
           assert "rc_notify_queue_marker_is_safe_at_ex(" in consumer
           assert "rc_notify_queue_unlinkat_retry(queue_fd, entry->d_name, 0)" in consumer
-          assert "rc_notify_queue_unlinkat_retry(incomplete_dir_fd, entry->d_name, 0)" in consumer
+          assert "rc_notify_queue_unlinkat_retry( incomplete_dir_fd, entry->d_name, 0)" in consumer_compact
           assert "marker_error == ENOENT || marker_unsafe" in consumer
           assert "symlink(victim, marker)" in test and "hard-linked" in test and "mkfifo(marker" in test
           assert "test_wait_retries_after_transient_probe_error" in notify_status_test
