@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Source and workflow contract for identity-bound VPN client pppd startup."""
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -10,9 +11,10 @@ def read(path):
 
 
 def body(source, signature):
-    start = source.find(signature)
-    assert start >= 0, "missing function: " + signature
-    opening = source.find("{", start + len(signature))
+    match = re.search(r"(?m)^[ \\t]*" + re.escape(signature), source)
+    assert match is not None, "missing function: " + signature
+    start = match.start()
+    opening = source.find("{", match.end())
     assert opening >= 0, "missing body: " + signature
     depth = 0
     for pos in range(opening, len(source)):
