@@ -165,7 +165,7 @@ assert "sqm_stop" in sqm_start_source
 assert 'CUR_IFB="${DEV:-}"' in sqm_start_source
 assert 'CUR_IFB=$(get_ifb_associated_with_if "${IFACE}")' in sqm_start_source
 assert 'CUR_IFB=$(ifb_name "${IFACE}")' in sqm_start_source
-assert sqm_start_source.index('CUR_IFB="${DEV:-}"') < sqm_start_source.index("\\nsqm_stop\\n")
+assert sqm_start_source.index('CUR_IFB="${DEV:-}"') < sqm_start_source.index(chr(10) + "sqm_stop" + chr(10))
 assert "fail-no-dev" in sqm_start_test_source and "CLEANUP:ifb-existing" in sqm_start_test_source
 assert 'rm -f "${STATE_FILE}"' in sqm_start_source
 assert 'exit "${start_status}"' in sqm_start_source

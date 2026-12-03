@@ -1,3 +1,10 @@
+## 2026-12-03 — Make SQM source-order contract newline-safe
+
+- The first correction to the IFB-order assertion double-escaped a newline literal, which would search for backslash characters rather than the shell command line. Replaced it with an explicit `chr(10)` delimiter so the checker targets the actual `sqm_stop` command.
+- The complete IFB test fixture in `b330e544249a4f976984a7a549a181579a5105bc` covers shaper-selected DEV, discovered association, deterministic fallback, state-write rollback and success. The equivalent mocked prototype passed locally; exact Actions on the newest commit remain authoritative.
+
+---
+
 ## 2026-12-03 — Correct exact-source SQM IFB ordering assertion
 
 - The IFB rollback commit's XY-C1 host contract failed because the checker used `index("sqm_stop")`, which matched the explanatory comment preceding `CUR_IFB` rather than the actual function call. The ordering assertion now searches for the standalone shell command line.
