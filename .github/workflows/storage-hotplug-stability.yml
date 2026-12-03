@@ -1247,7 +1247,7 @@ jobs:
           assert "lstat(BIN_SEM_LOCK_DIR, &lock_dir_status)" in bin_sem
           assert "file_lock_directory_policy_validate(&lock_dir_status)" in bin_sem
           assert "dir_status->st_uid != (uid_t)0" in lock_directory_policy
-          assert "S_ISDIR(dir_status.st_mode)" in lock_directory_policy
+          assert "S_ISDIR(dir_status->st_mode)" in lock_directory_policy
           assert "S_ISVTX" in lock_directory_policy
           dev_init_normalized = [" ".join(line.split()) for line in dev_init.splitlines()]
           var_mount = dev_init_normalized.index("required_mount -t tmpfs tmpfs /var -o size=$size_var || exit 1")
