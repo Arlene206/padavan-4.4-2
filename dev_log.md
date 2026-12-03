@@ -458,3 +458,15 @@
 
 ---
 
+## 2026-12-03 — Finish VPN firmware rollback snapshot/lock slice and repair CI contracts
+
+- Firmware rollback now captures VPN client/server endpoint state before teardown, restores endpoints in reverse dependency order (server before client), and fails closed when endpoint/config/process state is UNKNOWN. L2TP state is distinguished from shared `xl2tpd`: the client requires its ownership marker and confirmed up callback; the server requires its own L2TP ownership marker. Source commits: `48d953dab9e4d8d280a25087670e426974ca9a92`, `85777efb34cbcd13bfdec0b72cc99696780e79eb`, and `f0a66da128631c16ded8dbc001fcc25b1d97eaa3`.
+- `2f0d64ca422bd2b0108f7532a2cba9c63fe01ad6` acquires the shared VPN lifecycle lock before the firmware-update snapshot and holds it through client/server/residual teardown. Snapshot failure releases the lock while preserving the original error.
+- `646665855420027f129d64ebd679cb6294329ce9` makes an enabled OpenVPN profile UNKNOWN/ENOTSUP in builds without the OpenVPN backend; it can no longer fall through to a PPTP/PPPoE process check.
+- Exact SHA 646: VPN server lifecycle #47090533990, NVRAM transaction boundary #47090533868, Process inventory #47090533972, OpenVPN credential #47090533825, PPP options #47090533965, DNSMasq #47090533953, Firewall startup #47090533876, WAN route #47090533874 and AP/router checked-consumer #47090533996 PASS.
+- The first Process lifecycle #47090533832 and HTTPD #47090533994 runs exposed stale assertions that compared teardown against the first lock-release occurrence (the snapshot-failure path). Checker/workflow-only commit `c79ddd96e38c99b070406d2f331155ab33ae2288` switched those checks to the final release. Exact reruns: Process lifecycle #47091196516 PASS, HTTPD #47091196557 PASS, AI handoff docs #47091196599 PASS and workflow-size guard #47091196506 PASS.
+- XY-C1 run #47090533879 / job 144197976997 passed preceding host checks and production-input detection, but `Build XY-C1` remained IN_PROGRESS; TRX verification and artifact upload were PENDING at this checkpoint. Firmware L3 is NOT VERIFIED. Physical-router L4 is NOT VERIFIED; no local target build or hardware test was performed.
+- Current main: `c79ddd96e38c99b070406d2f331155ab33ae2288`; latest production-source SHA: `646665855420027f129d64ebd679cb6294329ce9`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+
+---
+
