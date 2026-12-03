@@ -39,3 +39,10 @@ If checkpoint facts and first action remain accurate, explicitly conclude the ch
 ## Exact first action for the next GPT
 
 Fetch the live main ref and inspect exact-head MDEV, Process, NVRAM transaction-boundary and HTTPD security Actions after the checker-integration commit. Confirm policy compilation, the duplicated boot checker, NVRAM audit, and both HTTPD inlined signal contracts all pass. Also poll XY-C1 #47170529315 on source SHA `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6` and verify Build XY-C1, TRX verification and artifact upload. Repair any failure as a separate atomic main commit without weakening the new fail-closed signal rule. Then continue the next concrete PID 1/RC startup or signal-lifecycle defect; do not repeat the completed environment, child-reaper or direct-header-trigger audits. Keep the frozen backup immutable and L4 explicitly NOT VERIFIED.
+
+
+## 2026-12-03 latest CI checkpoint
+
+- MDEV #47172087274 exposed a whitespace mismatch in the four new retry-order assertions: `loop_compact` uses single-space normalization, not whitespace removal. Corrected in the current checker-only commit.
+- HTTPD #47172087229 passed on main SHA `008dcb9822bd55cfe519055dab6b4098e89e9652`. Process #47172087210 was still running. NVRAM boundary #47171875870 was still running on `c4755ea`.
+- XY-C1 #47170529315 remains pending on product-source SHA `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6`; L4 remains NOT VERIFIED.

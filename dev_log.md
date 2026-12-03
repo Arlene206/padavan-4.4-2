@@ -1,3 +1,12 @@
+## 2026-12-03 — Correct normalized whitespace in SIGUSR1 retry-order checks
+
+- Parent main SHA: 008dcb9822bd55cfe519055dab6b4098e89e9652.
+- MDEV #47172087274 failed at line 707 because `loop_compact` is produced with `" ".join(loop.split())`, but the new retry-order contract searched for whitespace-free tokens.
+- Updated all four duplicated copies to use the actual single-space-normalized tokens while preserving the intended ordering: SIGUSR1 block → handler installation → deferred-mdev alarm scheduling.
+- HTTPD #47172087229 passed on 008dcb. Process #47172087210 was still in progress. NVRAM boundary #47171875870 was still in progress on c4755ea. XY-C1 #47170529315 remains pending for source SHA `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6`. L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Correct all duplicated SIGUSR1 retry-order contracts
 
 - Parent main SHA: c4755ea7f163010edfc1b4e56902b0df797aeedb.
