@@ -41,7 +41,8 @@ miniupnpd_failed_start_may_leave_daemon(enum process_presence state)
 enum miniupnpd_daemon_action {
 	MINIUPNPD_DAEMON_ABORT = -1,
 	MINIUPNPD_DAEMON_START = 0,
-	MINIUPNPD_DAEMON_NOTIFY = 1
+	MINIUPNPD_DAEMON_NOTIFY = 1,
+	MINIUPNPD_DAEMON_SKIP = 2
 };
 
 static int
@@ -148,10 +149,12 @@ miniupnpd_update_status(int upnp_status, int upnp_enabled,
 }
 
 static enum miniupnpd_daemon_action
-miniupnpd_action_for_presence(enum process_presence state)
+miniupnpd_action_for_presence(enum process_presence state, int allow_start)
 {
+	if (allow_start != 0 && allow_start != 1)
+		return MINIUPNPD_DAEMON_ABORT;
 	if (state == PROCESS_PRESENCE_ABSENT)
-		return MINIUPNPD_DAEMON_START;
+		return allow_start ? MINIUPNPD_DAEMON_START : MINIUPNPD_DAEMON_SKIP;
 	if (state == PROCESS_PRESENCE_RUNNING)
 		return MINIUPNPD_DAEMON_NOTIFY;
 	return MINIUPNPD_DAEMON_ABORT;

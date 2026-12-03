@@ -2137,7 +2137,7 @@ restart_firewall(void)
 	if (firewall_status != 0)
 		saved_errno = errno ? errno : firewall_status;
 
-	upnp_status = update_upnp();
+	upnp_status = firewall_status == 0 ? update_upnp() : update_upnp_no_start();
 	if (upnp_status != 0)
 		logmessage(LOGNAME, "UPnP forward refresh incomplete after firewall restart (status=%d)",
 			   upnp_status);

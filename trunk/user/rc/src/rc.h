@@ -697,6 +697,8 @@ int start_upnp(void);
 int stop_upnp(void);
 int check_upnp_wanif_changed(char *wan_ifname);
 int update_upnp(void);
+/* Refresh a running daemon without starting one when it is absent. */
+int update_upnp_no_start(void);
 int restart_upnp(void);
 int ddns_updated_main(int argc, char *argv[]);
 int notify_ddns_update(void);

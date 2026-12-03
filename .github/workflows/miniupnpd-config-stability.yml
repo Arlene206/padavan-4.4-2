@@ -13,6 +13,7 @@ on:
       - "trunk/user/rc/src/upnp_restart_policy.h"
       - "trunk/user/rc/src/tests/upnp_restart_policy.c"
       - "trunk/user/rc/src/net_wan.c"
+      - "trunk/user/rc/src/net.c"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/miniupnpd_config_file.h"
       - "trunk/user/rc/src/tests/miniupnpd_config_file.c"
@@ -78,6 +79,7 @@ on:
       - "trunk/user/rc/src/upnp_restart_policy.h"
       - "trunk/user/rc/src/service_wait_policy.h"
       - "trunk/user/rc/src/net_wan.c"
+      - "trunk/user/rc/src/net.c"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/miniupnpd_config_file.h"
       - "trunk/user/rc/src/tests/miniupnpd_config_file.c"
@@ -308,6 +310,7 @@ jobs:
           miniupnpd_makefile = Path("trunk/user/miniupnpd/miniupnpd-2.x/Makefile.linux").read_text()
           workflow = Path(".github/workflows/miniupnpd-config-stability.yml").read_text()
           wan = Path("trunk/user/rc/src/net_wan.c").read_text()
+          net = Path("trunk/user/rc/src/net.c").read_text()
           declarations = Path("trunk/user/rc/src/rc.h").read_text()
 
           def function_body(source, signature):
@@ -668,12 +671,19 @@ jobs:
           assert "PROCESS_PRESENCE_ABSENT" in check_wan
           assert "return stop_upnp_locked();" in check_wan
           assert "return 0;" in check_wan
-          update = function_body(service, "update_upnp_locked(void)")
+          update = function_body(service, "update_upnp_locked(int allow_start)")
           update_compact = " ".join(update.split())
+          assert "miniupnpd_action_for_presence(state, allow_start)" in update
+          assert "if (action == MINIUPNPD_DAEMON_SKIP)" in update
+          assert "if (action == MINIUPNPD_DAEMON_START)" in update
+          assert update.index("MINIUPNPD_DAEMON_SKIP") < update.index("MINIUPNPD_DAEMON_START")
           assert "return start_upnp_locked();" in update
           assert "return stop_upnp_locked();" in update
-          assert "miniupnpd_action_for_presence(state)" in update
           assert "miniupnpd_read_stop_policy(&should_stop)" in update
+          assert "int update_upnp_no_start(void);" in declarations
+          update_wrapper = function_body(service, "update_upnp_with_start_policy(int allow_start)")
+          assert "status = update_upnp_locked(allow_start);" in update_wrapper
+          assert 'allow_start ? "update" : "no-start update"' in update_wrapper
           assert "miniupnpd_update_should_stop(" not in update
           assert 'nvram_get_int("upnp_enable_x")' not in update
           assert 'nvram_get_int("wan_nat_x")' not in update
@@ -790,7 +800,7 @@ jobs:
           restore_firewall = restore.index("firewall_status = start_firewall_ex();")
           assert restore_stop < restore_stop_return < restore_publish < restore_publish_check < restore_publish_return < restore_firewall
           assert "return firewall_status;" in restore
-          assert "wan_upnp_status = update_upnp();" in start_wan
+          assert "wan_upnp_status = wan_up_status == 0 ? update_upnp() : update_upnp_no_start();" in " ".join(start_wan.split())
           assert "UPnP update incomplete after WAN startup" in start_wan
           assert "pid = daemonize();" in daemon_source
           daemonize_failure = daemon_source.split("if (daemon(0, 0) < 0)", 1)[1].split("pid = getpid();", 1)[0]
@@ -876,11 +886,18 @@ jobs:
 
           push_filters = workflow.split("  push:", 1)[1].split("  pull_request:", 1)[0]
           pr_filters = workflow.split("  pull_request:", 1)[1].split("  workflow_dispatch:", 1)[0]
+          firewall_restart = function_body(net, "restart_firewall(void)")
+          firewall_restart_compact = " ".join(firewall_restart.split())
+          assert "upnp_status = firewall_status == 0 ? update_upnp() : update_upnp_no_start();" in firewall_restart_compact
+          assert "firewall_status = start_firewall_ex();" in firewall_restart_compact
+          assert firewall_restart_compact.index("firewall_status = start_firewall_ex();") < firewall_restart_compact.index("upnp_status = firewall_status == 0 ?")
+
           for path in (
               ".github/workflows/miniupnpd-config-stability.yml",
               "trunk/user/rc/src/services_ex.c",
               "trunk/user/rc/src/ipv4_netmask_policy.h",
               "trunk/user/rc/src/net_wan.c",
+              "trunk/user/rc/src/net.c",
               "trunk/user/rc/src/rc.h",
               "trunk/user/rc/src/miniupnpd_config_file.h",
               "trunk/user/rc/src/tests/miniupnpd_config_file.c",

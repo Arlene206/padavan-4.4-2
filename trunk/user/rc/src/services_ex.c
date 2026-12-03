@@ -3350,7 +3350,7 @@ check_upnp_wanif_changed(char *wan_ifname)
 }
 
 static int
-update_upnp_locked(void)
+update_upnp_locked(int allow_start)
 {
 	struct process_snapshot snapshot;
 	enum process_presence state;
@@ -3361,7 +3361,7 @@ update_upnp_locked(void)
 	int service_policy_status, should_stop;
 
 	state = process_inventory_scan("miniupnpd", &snapshot);
-	action = miniupnpd_action_for_presence(state);
+	action = miniupnpd_action_for_presence(state, allow_start);
 	if (action == MINIUPNPD_DAEMON_ABORT) {
 		scan_error = snapshot.error > 0 ? snapshot.error : EIO;
 		process_snapshot_release(&snapshot);
@@ -3370,6 +3370,12 @@ update_upnp_locked(void)
 			   "UPnP update aborted: process inventory unknown (errno %d)",
 			   errno);
 		return errno;
+	}
+	if (action == MINIUPNPD_DAEMON_SKIP) {
+		process_snapshot_release(&snapshot);
+		logmessage(LOGNAME,
+			   "UPnP update skipped: daemon is absent and automatic start is not permitted");
+		return 0;
 	}
 	if (action == MINIUPNPD_DAEMON_START) {
 		process_snapshot_release(&snapshot);
@@ -3410,11 +3416,15 @@ update_upnp_locked(void)
 	return 0;
 }
 
-int
-update_upnp(void)
+static int
+update_upnp_with_start_policy(int allow_start)
 {
 	int lock_fd, status, lock_errno;
 
+	if (allow_start != 0 && allow_start != 1) {
+		errno = EINVAL;
+		return EINVAL;
+	}
 	lock_fd = miniupnpd_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
 		lock_errno = errno ? errno : EIO;
@@ -3422,8 +3432,21 @@ update_upnp(void)
 			   lock_errno);
 		return lock_errno;
 	}
-	status = update_upnp_locked();
-	return miniupnpd_lifecycle_lock_finish(lock_fd, status, "update");
+	status = update_upnp_locked(allow_start);
+	return miniupnpd_lifecycle_lock_finish(
+		lock_fd, status, allow_start ? "update" : "no-start update");
+}
+
+int
+update_upnp(void)
+{
+	return update_upnp_with_start_policy(1);
+}
+
+int
+update_upnp_no_start(void)
+{
+	return update_upnp_with_start_policy(0);
 }
 
 int

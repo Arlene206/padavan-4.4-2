@@ -534,7 +534,7 @@ assert ppp_branch.index("vlan_result = launch_wan_pppd(unit, wan_proto);", wanx_
 
 ipoe_end = wan_start.index("return wan_start_status;", ipoe_branch_start)
 ipoe_branch = wan_start[ipoe_branch_start:ipoe_end]
-upnp_reload_call = "wan_upnp_status = update_upnp();"
+upnp_reload_call = "wan_upnp_status = wan_up_status == 0 ? update_upnp() : update_upnp_no_start();"
 assert upnp_reload_call in ipoe_branch
 upnp_reload_pos = ipoe_branch.index(upnp_reload_call)
 assert ipoe_branch.index("wan_up_status = wan_up(wan_ifname, unit, 1);") < upnp_reload_pos
@@ -1272,7 +1272,8 @@ assert "test_modem_hotplug_retry_mask_preserves_failed_and_coalesced_events" in 
 
 firewall_restart = compact(body(NET_SOURCE, "restart_firewall(void)"))
 assert "int restart_firewall(void);" in HEADER
-assert "upnp_status = update_upnp();" in firewall_restart
+assert "int update_upnp_no_start(void);" in HEADER
+assert "upnp_status = firewall_status == 0 ? update_upnp() : update_upnp_no_start();" in firewall_restart
 assert "if (upnp_status != 0)" in firewall_restart
 assert "firewall_status = start_firewall_ex();" in firewall_restart
 assert "return rc_first_service_start_status(firewall_status, upnp_status);" in firewall_restart
@@ -1636,7 +1637,7 @@ assert "int start_firewall_ex(void);" in HEADER
 firewall_restart = compact(body(NET_SOURCE, "restart_firewall(void)"))
 assert "firewall_status = start_firewall_ex();" in firewall_restart
 assert "saved_errno = errno ? errno : firewall_status;" in firewall_restart
-assert "upnp_status = update_upnp();" in firewall_restart
+assert "upnp_status = firewall_status == 0 ? update_upnp() : update_upnp_no_start();" in firewall_restart
 assert firewall_restart.index("firewall_status = start_firewall_ex();") < firewall_restart.index("upnp_status = update_upnp();")
 assert "return rc_first_service_start_status(firewall_status, upnp_status);" in firewall_restart
 assert "errno = saved_errno;" in firewall_restart

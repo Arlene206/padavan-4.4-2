@@ -4442,7 +4442,7 @@ start_wan(void)
 						logmessage(LOGNAME, "static WAN route/service setup incomplete on %s (status=%d)",
 							   wan_ifname, wan_up_status);
 					/* Update UPnP forwards after WAN setup; do not hide reload failure. */
-					wan_upnp_status = update_upnp();
+					wan_upnp_status = wan_up_status == 0 ? update_upnp() : update_upnp_no_start();
 					if (wan_upnp_status != 0) {
 						wan_start_status = rc_first_service_start_status(
 							wan_start_status, wan_upnp_status);

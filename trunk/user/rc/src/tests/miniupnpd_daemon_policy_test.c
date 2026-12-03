@@ -53,13 +53,23 @@ miniupnpd_test_presence_policy(void)
 	assert(!miniupnpd_start_allowed(PROCESS_PRESENCE_RUNNING));
 	assert(!miniupnpd_start_allowed(PROCESS_PRESENCE_UNKNOWN));
 	assert(!miniupnpd_start_allowed((enum process_presence)7));
-	assert(miniupnpd_action_for_presence(PROCESS_PRESENCE_ABSENT) ==
+	assert(miniupnpd_action_for_presence(PROCESS_PRESENCE_ABSENT, 1) ==
 	       MINIUPNPD_DAEMON_START);
-	assert(miniupnpd_action_for_presence(PROCESS_PRESENCE_RUNNING) ==
+	assert(miniupnpd_action_for_presence(PROCESS_PRESENCE_ABSENT, 0) ==
+	       MINIUPNPD_DAEMON_SKIP);
+	assert(miniupnpd_action_for_presence(PROCESS_PRESENCE_RUNNING, 1) ==
 	       MINIUPNPD_DAEMON_NOTIFY);
-	assert(miniupnpd_action_for_presence(PROCESS_PRESENCE_UNKNOWN) ==
+	assert(miniupnpd_action_for_presence(PROCESS_PRESENCE_RUNNING, 0) ==
+	       MINIUPNPD_DAEMON_NOTIFY);
+	assert(miniupnpd_action_for_presence(PROCESS_PRESENCE_UNKNOWN, 1) ==
 	       MINIUPNPD_DAEMON_ABORT);
-	assert(miniupnpd_action_for_presence((enum process_presence)7) ==
+	assert(miniupnpd_action_for_presence(PROCESS_PRESENCE_UNKNOWN, 0) ==
+	       MINIUPNPD_DAEMON_ABORT);
+	assert(miniupnpd_action_for_presence((enum process_presence)7, 1) ==
+	       MINIUPNPD_DAEMON_ABORT);
+	assert(miniupnpd_action_for_presence(PROCESS_PRESENCE_ABSENT, -1) ==
+	       MINIUPNPD_DAEMON_ABORT);
+	assert(miniupnpd_action_for_presence(PROCESS_PRESENCE_ABSENT, 2) ==
 	       MINIUPNPD_DAEMON_ABORT);
 	assert(miniupnpd_presence_error(PROCESS_PRESENCE_RUNNING, 0) == 0);
 	assert(miniupnpd_presence_error(PROCESS_PRESENCE_ABSENT, 0) == 0);
