@@ -183,7 +183,6 @@ test_bounded_eintr_syscalls(int dir_fd, const char *queue, uid_t owner)
 	assert(rc_notify_queue_marker_is_safe_at(dir_fd, "retry_marker", owner) == 0);
 	length = snprintf(marker, sizeof(marker), "%s/%s", queue, "retry_marker");
 	assert(length > 0 && length < (int)sizeof(marker));
-	assert(unlink(marker) == 0);
 
 	/*
 	 * A transient marker-probe failure must not turn an existing marker into
@@ -214,6 +213,7 @@ test_bounded_eintr_syscalls(int dir_fd, const char *queue, uid_t owner)
 	reset_injected_queue_io();
 	assert(rc_notify_queue_marker_is_safe_at_ex(
 		dir_fd, "retry_marker", owner, &marker_unsafe) == 0);
+	assert(unlink(marker) == 0);
 
 	/* A permanently interrupted openat is bounded and fails with EINTR. */
 	reset_injected_queue_io();
