@@ -40,6 +40,7 @@
 #include "service_wait_policy.h"
 #include "infosvr_lifecycle_lock.h"
 #include "networkmap_lifecycle_lock.h"
+#include "crond_lifecycle_lock.h"
 
 #if defined(APP_SHADOWSOCKS)
 #include "detached_exec_start.h"
@@ -655,8 +656,8 @@ restart_infosvr(void)
 	return status;
 }
 
-int
-stop_crond(void)
+static int
+stop_crond_unlocked(void)
 {
 	char* svcs[] = { "crond", NULL };
 	return kill_services(svcs, 3, 1);
@@ -675,8 +676,8 @@ crond_process_presence(int *scan_error)
 	return presence;
 }
 
-int
-start_crond(void)
+static int
+start_crond_unlocked(void)
 {
 	char *crond_argv[] = {
 		"/usr/sbin/crond",
@@ -768,17 +769,96 @@ start_crond(void)
 	return optional_daemon_rollback_failed_start("crond", -1, ETIMEDOUT);
 }
 
-int
-restart_crond(void)
+static int
+restart_crond_unlocked(void)
 {
-	int stop_status = stop_crond();
+	int stop_status = stop_crond_unlocked();
 
 	if (!crond_restart_can_start(stop_status)) {
 		logmessage(LOGNAME, "refusing crond restart: previous daemon did not stop");
 		return stop_status;
 	}
 
-	return start_crond();
+	return start_crond_unlocked();
+}
+
+/* POSIX record locks are process-associated; all three public operations
+ * must share one lock, and restart must not release it between stop and start. */
+static int
+crond_lifecycle_lock_finish(int lock_fd, int status, const char *operation)
+{
+	int saved_errno = status > 0 ? status : errno;
+	int release_errno;
+
+	if (crond_lifecycle_lock_release(lock_fd) != 0) {
+		release_errno = errno > 0 ? errno : EIO;
+		if (status == 0) {
+			errno = release_errno;
+			logmessage(LOGNAME,
+				   "crond %s failed: cannot release lifecycle lock (status=%d)",
+				   operation, release_errno);
+			return -1;
+		}
+	}
+	errno = saved_errno;
+	return status;
+}
+
+int
+start_crond(void)
+{
+	int lock_fd, status;
+
+	lock_fd = crond_lifecycle_lock_acquire();
+	if (lock_fd < 0) {
+		int lock_status = errno > 0 ? errno : EIO;
+
+		errno = lock_status;
+		logmessage(LOGNAME,
+			   "crond startup refused: cannot acquire lifecycle lock (status=%d)",
+			   lock_status);
+		return -1;
+	}
+	status = start_crond_unlocked();
+	return crond_lifecycle_lock_finish(lock_fd, status, "startup");
+}
+
+int
+stop_crond(void)
+{
+	int lock_fd, status;
+
+	lock_fd = crond_lifecycle_lock_acquire();
+	if (lock_fd < 0) {
+		int lock_status = errno > 0 ? errno : EIO;
+
+		errno = lock_status;
+		logmessage(LOGNAME,
+			   "crond stop refused: cannot acquire lifecycle lock (status=%d)",
+			   lock_status);
+		return -1;
+	}
+	status = stop_crond_unlocked();
+	return crond_lifecycle_lock_finish(lock_fd, status, "stop");
+}
+
+int
+restart_crond(void)
+{
+	int lock_fd, status;
+
+	lock_fd = crond_lifecycle_lock_acquire();
+	if (lock_fd < 0) {
+		int lock_status = errno > 0 ? errno : EIO;
+
+		errno = lock_status;
+		logmessage(LOGNAME,
+			   "crond restart refused: cannot acquire lifecycle lock (status=%d)",
+			   lock_status);
+		return -1;
+	}
+	status = restart_crond_unlocked();
+	return crond_lifecycle_lock_finish(lock_fd, status, "restart");
 }
 
 static enum process_presence

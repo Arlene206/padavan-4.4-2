@@ -53,6 +53,8 @@ def function_body(source, signature):
 
 
 services = read("trunk/user/rc/src/services.c")
+lock = read("trunk/user/rc/src/crond_lifecycle_lock.h")
+lock_test = read("trunk/user/rc/src/tests/crond_lifecycle_lock.c")
 policy = read("trunk/user/rc/src/crond_daemon_policy.h")
 test = read("trunk/user/rc/src/tests/crond_daemon_policy.c")
 wait_policy = read("trunk/user/rc/src/service_wait_policy.h")
@@ -77,8 +79,36 @@ assert "if (process_presence == PROCESS_PRESENCE_RUNNING)" in policy
 assert "return -1;" in policy
 assert "return stop_status == 0;" in policy
 
-stop = function_body(services, "stop_crond(void)")
+stop = function_body(services, "stop_crond_unlocked(void)")
 assert "return kill_services(svcs, 3, 1);" in stop
+
+lock_finish = function_body(
+    services, "crond_lifecycle_lock_finish(int lock_fd, int status, const char *operation)"
+)
+assert "crond_lifecycle_lock_release(lock_fd)" in lock_finish
+assert "cannot release lifecycle lock" in lock_finish
+for public_name, internal_name in (
+    ("start_crond(void)", "start_crond_unlocked()"),
+    ("stop_crond(void)", "stop_crond_unlocked()"),
+    ("restart_crond(void)", "restart_crond_unlocked()"),
+):
+    public = function_body(services, public_name)
+    assert "crond_lifecycle_lock_acquire()" in public
+    assert internal_name in public
+    assert "crond_lifecycle_lock_finish(" in public
+
+assert "crond_lifecycle_lock_acquire()" in services
+assert "CROND_LIFECYCLE_LOCK_FILE \"/tmp/.crond.lifecycle.lock\"" in lock
+assert "O_NOFOLLOW | O_CLOEXEC" in lock
+assert "st.st_nlink != 1" in lock
+assert "fchmod(fd, S_IRUSR | S_IWUSR)" in lock
+for marker in (
+    "test_rejects_symlink",
+    "test_rejects_hard_link",
+    "test_serializes_processes_and_reports_timeout",
+    "crond lifecycle lock regression: PASS",
+):
+    assert marker in lock_test
 
 wait_helper = function_body(
     services, "service_start_probe_wait(const char *service_name, unsigned int seconds)"
@@ -87,7 +117,7 @@ assert "service_wait_failure_status(status)" in wait_helper
 assert "errno = status;" not in wait_helper
 assert "return status;" not in wait_helper
 
-start = function_body(services, "start_crond(void)")
+start = function_body(services, "start_crond_unlocked(void)")
 enable_read = start.index('"crond_enable", "1", 0, &enabled')
 config_failure = start.index("if (config_status != 0)", enable_read)
 disabled = start.index("if (!enabled)", config_failure)
@@ -131,13 +161,16 @@ assert "crond daemon did not remain running after launch" in start
 assert 'errno = ETIMEDOUT;' in start
 assert 'return optional_daemon_rollback_failed_start("crond", -1, ETIMEDOUT);' in start
 
-restart = function_body(services, "restart_crond(void)")
-stop_call = restart.index("stop_status = stop_crond();")
+restart = function_body(services, "restart_crond_unlocked(void)")
+stop_call = restart.index("stop_status = stop_crond_unlocked();")
 gate = restart.index("crond_restart_can_start(stop_status)")
-launch = restart.index("return start_crond();")
+launch = restart.index("return start_crond_unlocked();")
 assert stop_call < gate < launch
 assert "refusing crond restart: previous daemon did not stop" in restart
 assert "return stop_status;" in restart
+restart_public = function_body(services, "restart_crond(void)")
+assert "crond_lifecycle_lock_acquire()" in restart_public
+assert "restart_crond_unlocked()" in restart_public
 
 boot = function_body(services, "start_services_once(int is_ap_mode)")
 assert "rc_first_service_start_status(start_status, start_crond())" in boot
@@ -233,6 +266,8 @@ assert "service_wait_failure_status(-1)" in wait_test
 paths = (
     ".github/workflows/crond-lifecycle-stability.yml",
     "trunk/user/rc/src/services.c",
+    "trunk/user/rc/src/crond_lifecycle_lock.h",
+    "trunk/user/rc/src/tests/crond_lifecycle_lock.c",
     "trunk/user/rc/src/rc.h",
     "trunk/user/rc/src/rc.c",
     "trunk/user/rc/src/crond_daemon_policy.h",
