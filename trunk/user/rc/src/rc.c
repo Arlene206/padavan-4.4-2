@@ -1502,6 +1502,19 @@ firmware_update_snapshot_background_services(
 		return -1;
 #endif
 
+
+#if defined(APP_ADBYBY)
+	if (firmware_update_snapshot_background_daemon(
+		    snapshot, FIRMWARE_UPDATE_SERVICE_ADBYBY,
+		    "adbyby") != 0)
+		return -1;
+#else
+	if (firmware_update_service_snapshot_record(
+		    snapshot, FIRMWARE_UPDATE_SERVICE_ADBYBY,
+		    PROCESS_PRESENCE_ABSENT) != 0)
+		return -1;
+#endif
+
 	if (firmware_update_snapshot_eapol_service(snapshot) != 0 ||
 	    firmware_update_snapshot_iptv_service(snapshot) != 0 ||
 	    firmware_update_snapshot_usb_printer_service(snapshot) != 0 ||
@@ -1527,6 +1540,14 @@ firmware_update_snapshot_background_services(
 
 typedef int (*firmware_update_service_start_fn)(void);
 
+
+
+static int
+firmware_update_start_adbyby(void)
+{
+	/* The Adbyby script owns firewall/DNS state and the lifecycle lock. */
+	return eval("/usr/bin/adbyby.sh", "start");
+}
 
 static int
 firmware_update_start_adguardhome(void)
@@ -1804,6 +1825,10 @@ firmware_update_restore_background_services(
 		case FIRMWARE_UPDATE_SERVICE_NETWORKMAP:
 			process_name = "networkmap";
 			start_service = firmware_update_start_networkmap;
+			break;
+		case FIRMWARE_UPDATE_SERVICE_ADBYBY:
+			process_name = "adbyby";
+			start_service = firmware_update_start_adbyby;
 			break;
 		case FIRMWARE_UPDATE_SERVICE_SMARTDNS:
 			process_name = "smartdns";

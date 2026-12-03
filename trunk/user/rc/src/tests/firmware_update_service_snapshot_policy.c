@@ -66,6 +66,9 @@ record_all_absent(struct firmware_update_service_snapshot *snapshot)
 		snapshot, FIRMWARE_UPDATE_SERVICE_SMARTDNS,
 		PROCESS_PRESENCE_ABSENT) == 0);
 	assert(firmware_update_service_snapshot_record(
+		snapshot, FIRMWARE_UPDATE_SERVICE_ADBYBY,
+		PROCESS_PRESENCE_ABSENT) == 0);
+	assert(firmware_update_service_snapshot_record(
 		snapshot, FIRMWARE_UPDATE_SERVICE_USB_PRINTER,
 		PROCESS_PRESENCE_ABSENT) == 0);
 	assert(firmware_update_service_snapshot_record(
@@ -178,19 +181,23 @@ test_optional_apps_restore_in_reverse_teardown_order(void)
 		&snapshot, FIRMWARE_UPDATE_SERVICE_SMARTDNS,
 		PROCESS_PRESENCE_RUNNING) == 0);
 	assert(firmware_update_service_snapshot_record(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_ADBYBY,
+		PROCESS_PRESENCE_RUNNING) == 0);
+	assert(firmware_update_service_snapshot_record(
 		&snapshot, FIRMWARE_UPDATE_SERVICE_USB_PRINTER,
 		PROCESS_PRESENCE_RUNNING) == 0);
 
 	count = firmware_update_service_restore_order(
 		&snapshot, order, FIRMWARE_UPDATE_SERVICE_COUNT);
-	assert(count == 7);
+	assert(count == 8);
 	assert(order[0] == FIRMWARE_UPDATE_SERVICE_SMARTDNS);
-	assert(order[1] == FIRMWARE_UPDATE_SERVICE_ADGUARDHOME);
-	assert(order[2] == FIRMWARE_UPDATE_SERVICE_DNS_FORWARDER);
-	assert(order[3] == FIRMWARE_UPDATE_SERVICE_IPERF3);
-	assert(order[4] == FIRMWARE_UPDATE_SERVICE_VLMCSD);
-	assert(order[5] == FIRMWARE_UPDATE_SERVICE_SCUTCLIENT);
-	assert(order[6] == FIRMWARE_UPDATE_SERVICE_USB_PRINTER);
+	assert(order[1] == FIRMWARE_UPDATE_SERVICE_ADBYBY);
+	assert(order[2] == FIRMWARE_UPDATE_SERVICE_ADGUARDHOME);
+	assert(order[3] == FIRMWARE_UPDATE_SERVICE_DNS_FORWARDER);
+	assert(order[4] == FIRMWARE_UPDATE_SERVICE_IPERF3);
+	assert(order[5] == FIRMWARE_UPDATE_SERVICE_VLMCSD);
+	assert(order[6] == FIRMWARE_UPDATE_SERVICE_SCUTCLIENT);
+	assert(order[7] == FIRMWARE_UPDATE_SERVICE_USB_PRINTER);
 	assert(!firmware_update_service_should_restore(
 		&snapshot, FIRMWARE_UPDATE_SERVICE_MENTOHUST));
 }
