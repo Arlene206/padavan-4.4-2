@@ -1,3 +1,12 @@
+## 2026-12-03 — Align PID 1 notification checker with locked shell lifecycle ownership
+
+- Parent main SHA: `bcad54d3d42c1627f3ec54f661353d13b585da79`.
+- PID 1 notification queue workflow #47139794538 on ancestor `240aebb954b257448c77575f97f8c26c9d4634eb` failed at the stale assertion that `restart_ttyd()` must stop in C, inspect `stop_status`, then call the C start helper. The same inline checker retained the former C-side optional-daemon stop/start expectations for SCUTClient and MentoHUST.
+- Updated the inline checker to validate ttyd's checked mode read and delegation to `ttyd.sh restart`, and SCUT/MentoHUST's checked mode reads plus per-daemon shell-script start/stop/restart delegation. The C-owned vlmcsd and iperf3 contracts remain unchanged.
+- No product source changed; the exact-head Process checker helper-name correction is present on this parent and its Process workflow #47141882824 was IN_PROGRESS at the time of this handoff. This PID 1 workflow change must trigger a fresh exact-head run. No local full checkout/build is available; L3/L4 remain unverified.
+
+---
+
 ## 2026-12-03 — Correct SCUT/MentoHUST helper-name assertion in optional-app checker
 
 - Parent main SHA: `73e40ed9e7ac1f7fbf777f2a7d61eb20422ff9cc`.
