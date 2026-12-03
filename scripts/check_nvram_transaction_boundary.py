@@ -646,8 +646,8 @@ def run() -> int:
                 "signal_status==0&&init_mdev_retry_state_is_pending" not in main_body):
             failures.append("PID 1 must suppress deferred mdev retry when signal handler setup fails")
         if ("router_init_status=INIT_ROUTER_RESULT_FATAL;" not in main_body or
-                "if(dev_init_status==0&&nvram_node_result==0&&signal_status==0)router_init_status=init_router();" not in main_body or
-                "router_ready=(dev_init_status==0&&nvram_node_result==0&&signal_status==0&&init_router_status_is_ready(router_init_status));" not in main_body):
+                "if(dev_init_status==0&&nvram_node_result==0&&directory_status==0&&signal_status==0)router_init_status=init_router();" not in main_body or
+                "router_ready=(dev_init_status==0&&nvram_node_result==0&&directory_status==0&&signal_status==0&&init_router_status_is_ready(router_init_status));" not in main_body):
             failures.append("PID 1 must fail closed for an unsafe NVRAM device while allowing only READY/DEGRADED router results")
     except ValueError as error:
         failures.append(str(error))

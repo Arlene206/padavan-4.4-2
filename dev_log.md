@@ -1,3 +1,12 @@
+## 2026-12-03 — Synchronize PID 1 cwd startup-gate assertions
+
+- Parent main SHA: 4450b7e1d1947473676c7f44895a4e324f8c5f03.
+- Updated 0 stale boot-checker assertion(s) and 2 stale NVRAM-boundary assertion(s) to require `directory_status == 0`, matching the production PID 1 gate added earlier. No firmware source changed.
+- Exact parent Actions #47158607673 (PID 1 mdev), #47158607847 (Process inventory) and #47158607898 (AliyunDrive WebDAV) failed. The Process clock initialization policy test is a separate failure and remains to be diagnosed from its own step log.
+- XY-C1 L3 must remain tied to exact product-source SHA `d90e0fb2d3d1df73984d947b0aebe74aa9925f0c`; physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Reconcile duplicate PID 1 router-init gate assertions and handoff wording
 
 - Parent main SHA: 6afe558796fad6c01a78390e618f33cdbdf3b806.

@@ -33,12 +33,11 @@ If all checkpoint facts and the first action are already accurate, explicitly co
 
 ## Verification boundary
 
-- Exact ac2:
-  - FAILURE: PID1 mdev #47158607673, Process inventory/lifecycle #47158607847, AliyunDrive WebDAV #47158607898. All three reached the boot-gating checker and failed on duplicate stale `router_ready` assertions; no Python parse error remains.
-  - SUCCESS: AI handoff docs #47158607978, 802.1x #47158607887, MiniUPnP select #47158607710, UDP #47158607728, NFQUEUE #47158607753, USB storage #47158608051, HTTPD #47158607888.
-- Exact product-source L3 remains confirmed only for d90 through Build, TRX and artifact. No L4 hardware evidence.
-- Historical d90 NVRAM geometry audit #47154784865 failed during config geometry enumeration and remains a separate uninvestigated item; read its full log and checker before deciding whether it is actionable.
+- Parent main before this checker synchronization: `4450b7e1d1947473676c7f44895a4e324f8c5f03`.
+- PID 1 uses the checked `chdir("/")` status to gate router initialization and ready state. This commit synchronizes the boot and NVRAM transaction static assertions with the `directory_status == 0` condition; production C remains unchanged.
+- Exact-head PID 1 mdev security #47158607673 and AliyunDrive WebDAV #47158607898 were failing at the boot-checker contract; Process inventory/lifecycle #47158607847 also failed. The clock-policy test in the Process run is a separate failure and must be diagnosed from its own step log.
+- Product-source verification stays tied to XY-C1 run #47154784815 on SHA `d90e0fb2d3d1df73984d947b0aebe74aa9925f0c`; confirm Build, TRX and artifact steps before claiming L3. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect exact-head Actions caused by this duplicate-assertion update. Confirm PID1 mdev #47158607673, Process integration #47158607847 and AliyunDrive #47158607898 are green when rerun for the new SHA. If they fail, read the first causal line from job logs and correct it atomically. Continue independent work while Actions are pending. Once these checker regressions pass, continue the P1 PID1 environment initialization review using the verified uClibc-ng 1.0.51 `putenv()` implementation: its realloc failure returns -1 while the ENOMEM errno assignment is commented out. Add a narrowly scoped policy/test/source check; treat PATH failure as a router-startup gate while SHELL/USER/HOME failures degrade status without unnecessarily blocking router setup. Then verify the firmware build for any changed product-source SHA; preserve the exact d90 L3 boundary and keep L4 NOT VERIFIED.
+Check exact-head PID 1 mdev, Process inventory, AliyunDrive and NVRAM boundary Actions caused by this checker synchronization. Diagnose the separate Process clock-policy failure from the failed step log rather than conflating it with the source checker. If the NVRAM boundary still fails, inspect and fix the first actual failing assertion. Then continue the PID 1 `putenv()` ignored-return audit against bundled uClibc, with a regression test before production changes. Preserve L3 only for the exact product-source SHA whose XY-C1 Build, TRX and artifact steps all passed; physical L4 remains NOT VERIFIED.
