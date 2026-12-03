@@ -12,6 +12,7 @@ POLICY = BUSYBOX / "archival/libarchive/tar_size_policy.h"
 UNIT = BUSYBOX / "archival/libarchive/tests/tar_size_policy.c"
 INTEGRATION = BUSYBOX / "archival/libarchive/tests/tar_size_bounds.py"
 DATA_EXTRACT = BUSYBOX / "archival/libarchive/data_extract_all.c"
+ARCHIVE_HEADER = BUSYBOX / "include/bb_archive.h"
 SAFE_EXTRACT = BUSYBOX / "archival/libarchive/safe_extract_path.h"
 SAFE_EXTRACT_TEST = BUSYBOX / "archival/libarchive/tests/safe_extract_path.c"
 WORKFLOW = ROOT / ".github/workflows/busybox-tar-extended-header.yml"
@@ -36,6 +37,7 @@ def main():
     unit = UNIT.read_text(encoding="utf-8")
     integration = INTEGRATION.read_text(encoding="utf-8")
     data_extract = DATA_EXTRACT.read_text(encoding="utf-8")
+    archive_header = ARCHIVE_HEADER.read_text(encoding="utf-8")
     safe_extract_header = SAFE_EXTRACT.read_text(encoding="utf-8")
     safe_extract = SAFE_EXTRACT_TEST.read_text(encoding="utf-8")
     workflow = WORKFLOW.read_text(encoding="utf-8")
@@ -47,6 +49,13 @@ def main():
             and "bb_tar_extended_header_size_is_bounded" in policy
             and "bb_tar_archive_offset_advance_tar_block" in policy,
             "shared size predicate must reject negative and oversized values")
+    require("bb_tar_pax_size_to_off_t" in policy
+            and "value[i] < '0' || value[i] > '9'" in policy
+            and "digit > limit % 10ULL" in policy,
+            "PAX decimal size parser must reject non-digits and overflow")
+    require("bb_tar_archive_member_size_is_bounded" in policy
+            and "((unsigned long long)size + 511ULL) / 512ULL" in policy,
+            "member extent policy must account for padded 512-byte archive blocks")
 
     pax = between(parser, "case 'g':", "process_pax_hdr(")
     require("bb_tar_extended_header_size_is_bounded(file_header->size)" in pax,
@@ -64,6 +73,22 @@ def main():
             and 'bb_error_msg_and_die("unsupported global PAX path attribute")' in malformed_pax
             and 'bb_error_msg_and_die("unsupported global PAX linkpath attribute")' in malformed_pax,
             "global PAX member path/link overrides must fail before the next member")
+    pax_size_parse = between(
+        malformed_pax,
+        'if (is_prefixed_with(value, "size="))',
+        '/* This tar reader has no persistent global path/linkpath state.',
+    )
+    require("if (global)" in pax_size_parse
+            and '"unsupported global PAX size attribute"' in pax_size_parse
+            and "size_length == 0" in pax_size_parse
+            and "archive_handle->tar__pax_size_set = 0;" in pax_size_parse
+            and "bb_tar_pax_size_to_off_t" in pax_size_parse
+            and "archive_handle->tar__pax_size_set = 1;" in pax_size_parse,
+            "per-file PAX size must be strictly parsed, one-shot, and global size must fail closed")
+    require("off_t tar__pax_size;" in archive_header
+            and "smallint tar__pax_size_set;" in archive_header,
+            "archive handle must own per-file PAX size state")
+
     require('archive_handle->tar__longname = value[0] ? xstrdup(value) : NULL;' in malformed_pax
             and 'archive_handle->tar__linkname = value[0] ? xstrdup(value) : NULL;' in malformed_pax,
             "empty per-file PAX path/linkpath values must clear earlier GNU/PAX overrides")
@@ -113,6 +138,20 @@ def main():
                 and "%s = NULL;" % pending in pax_skip,
                 "oversized PAX metadata must discard pending GNU extension state: " + pending)
 
+    pax_apply = between(
+        parser,
+        "if (archive_handle->tar__pax_size_set) {",
+        "#if ENABLE_FEATURE_TAR_GNU_EXTENSIONS\n\tif (p_longname)",
+    )
+    require("tar.typeflag == '0' || tar.typeflag == '7'" in pax_apply
+            and "file_header->size = pax_size;" in pax_apply
+            and "nonzero PAX size for non-regular member" in pax_apply,
+            "PAX size must replace regular-file payload length and reject unsupported special-member data")
+    require("bb_tar_archive_member_size_is_bounded(archive_handle->offset, file_header->size, OFF_T_MAX)" in parser
+            and parser.index("bb_tar_archive_member_size_is_bounded(archive_handle->offset, file_header->size, OFF_T_MAX)")
+                < parser.index("if (archive_handle->filter(archive_handle) == EXIT_SUCCESS)"),
+            "member extent must be bounded before extraction or skipping")
+
     gnu = between(parser, "case 'L':", "/*\n *\tcase 'S':")
     for label, free_name, allocation in (
         ("GNU L long-name", "p_longname", "xzalloc(file_header->size + 1)"),
@@ -142,6 +181,8 @@ def main():
             "signed size rounding must not overflow near OFF_T_MAX")
 
     require("test_extended_header_size_limit" in unit
+            and "test_pax_size_decimal_parser_rejects_ambiguous_and_overflow_values" in unit
+            and "test_member_extent_check_includes_tar_block_padding" in unit
             and "test_tar_block_offset_saturates_without_signed_overflow" in unit
             and "test_pax_record_length_covers_length_prefix" in unit
             and "BB_TAR_EXTENDED_HEADER_MAX_SIZE" in unit,
@@ -160,6 +201,12 @@ def main():
             and "assert_parser_overrides_cannot_escape" in integration
             and "assert_pax_path_override_cannot_follow_symlink_parent" in integration
             and "PAX path override followed a symlink parent during extraction" in integration
+            and "assert_pax_size_overrides_member_data_and_preserves_following_header" in integration
+            and "assert_empty_pax_size_deletes_pending_override" in integration
+            and "assert_invalid_and_unsupported_pax_sizes_are_rejected" in integration
+            and "unsupported global PAX size was silently accepted" in integration
+            and "invalid per-file PAX size attribute" in integration
+            and "empty PAX size did not restore the ustar size field" in integration
             and "GNU K target override escaped extraction root" in integration
             and "name override was not sanitized inside extraction root" in integration
             and "override modified a file outside the extraction root" in integration,

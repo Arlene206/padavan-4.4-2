@@ -2,6 +2,7 @@
 #define BB_TAR_SIZE_POLICY_H
 
 #include <errno.h>
+#include <stddef.h>
 #include <sys/types.h>
 
 /*
@@ -22,6 +23,41 @@ bb_tar_size_to_off_t(unsigned long long value, off_t maximum, off_t *result)
 		return -1;
 	}
 	*result = (off_t)value;
+	return 0;
+}
+
+/*
+ * PAX size values are decimal byte counts. Parse the complete length-delimited
+ * value instead of accepting signs, whitespace, suffixes or wrapped numbers.
+ */
+static inline int
+bb_tar_pax_size_to_off_t(const char *value, size_t length,
+                         off_t maximum, off_t *result)
+{
+	unsigned long long parsed = 0;
+	unsigned long long limit;
+	size_t i;
+
+	if (!value || !result || maximum < 0 || length == 0) {
+		errno = EINVAL;
+		return -1;
+	}
+	limit = (unsigned long long)maximum;
+	for (i = 0; i < length; i++) {
+		unsigned digit;
+		if (value[i] < '0' || value[i] > '9') {
+			errno = EINVAL;
+			return -1;
+		}
+		digit = (unsigned)(value[i] - '0');
+		if (parsed > limit / 10ULL
+		 || (parsed == limit / 10ULL && digit > limit % 10ULL)) {
+			errno = EOVERFLOW;
+			return -1;
+		}
+		parsed = parsed * 10ULL + digit;
+	}
+	*result = (off_t)parsed;
 	return 0;
 }
 
@@ -49,6 +85,22 @@ bb_tar_archive_offset_advance_tar_block(off_t offset, off_t maximum)
 	if (offset > maximum - 512)
 		return maximum & ~(off_t)511;
 	return offset + 512;
+}
+
+/*
+ * Verify that the complete 512-byte padded member payload fits in the signed
+ * archive offset domain. This also guarantees the later offset update and
+ * data_align() padding addition cannot overflow.
+ */
+static inline int
+bb_tar_archive_member_size_is_bounded(off_t offset, off_t size, off_t maximum)
+{
+	unsigned long long blocks;
+
+	if (offset < 0 || size < 0 || maximum < 0 || offset > maximum)
+		return 0;
+	blocks = ((unsigned long long)size + 511ULL) / 512ULL;
+	return blocks <= (unsigned long long)(maximum - offset) / 512ULL;
 }
 
 /*

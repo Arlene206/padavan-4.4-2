@@ -81,6 +81,8 @@ typedef struct archive_handle_t {
 #define PAX_GLOBAL    1
 #if ENABLE_TAR || ENABLE_DPKG || ENABLE_DPKG_DEB
 	smallint tar__end;
+	off_t tar__pax_size;
+	smallint tar__pax_size_set;
 # if ENABLE_FEATURE_TAR_GNU_EXTENSIONS
 	char* tar__longname;
 	char* tar__linkname;

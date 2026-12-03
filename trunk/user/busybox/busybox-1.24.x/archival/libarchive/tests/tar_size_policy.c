@@ -82,6 +82,49 @@ test_extended_header_size_limit(void)
 }
 
 static void
+test_pax_size_decimal_parser_rejects_ambiguous_and_overflow_values(void)
+{
+	off_t size = 17;
+
+	assert(bb_tar_pax_size_to_off_t("0", 1, (off_t)INT_MAX, &size) == 0);
+	assert(size == 0);
+	assert(bb_tar_pax_size_to_off_t("2147483647", 10,
+					(off_t)INT_MAX, &size) == 0);
+	assert(size == (off_t)INT_MAX);
+
+	size = 17;
+	errno = 0;
+	assert(bb_tar_pax_size_to_off_t("", 0, (off_t)INT_MAX, &size) == -1);
+	assert(errno == EINVAL && size == 17);
+	errno = 0;
+	assert(bb_tar_pax_size_to_off_t("-1", 2, (off_t)INT_MAX, &size) == -1);
+	assert(errno == EINVAL && size == 17);
+	errno = 0;
+	assert(bb_tar_pax_size_to_off_t("12x", 3, (off_t)INT_MAX, &size) == -1);
+	assert(errno == EINVAL && size == 17);
+	errno = 0;
+	assert(bb_tar_pax_size_to_off_t("2147483648", 10,
+					(off_t)INT_MAX, &size) == -1);
+	assert(errno == EOVERFLOW && size == 17);
+	assert(bb_tar_pax_size_to_off_t("1", 1, (off_t)INT_MAX, NULL) == -1);
+}
+
+static void
+test_member_extent_check_includes_tar_block_padding(void)
+{
+	off_t maximum = (off_t)INT_MAX;
+	off_t last_aligned = maximum & ~(off_t)511;
+
+	assert(bb_tar_archive_member_size_is_bounded(0, 0, maximum));
+	assert(bb_tar_archive_member_size_is_bounded(0, 1, maximum));
+	assert(bb_tar_archive_member_size_is_bounded(last_aligned - 512, 1, maximum));
+	assert(bb_tar_archive_member_size_is_bounded(last_aligned, 0, maximum));
+	assert(!bb_tar_archive_member_size_is_bounded(last_aligned, 1, maximum));
+	assert(!bb_tar_archive_member_size_is_bounded((off_t)-1, 0, maximum));
+	assert(!bb_tar_archive_member_size_is_bounded(0, (off_t)-1, maximum));
+}
+
+static void
 test_tar_block_offset_saturates_without_signed_overflow(void)
 {
 	off_t maximum = (off_t)INT_MAX;
@@ -103,6 +146,8 @@ main(void)
 	test_pax_record_length_is_bounded_before_cursor_advance();
 	test_pax_record_length_covers_length_prefix();
 	test_extended_header_size_limit();
+	test_pax_size_decimal_parser_rejects_ambiguous_and_overflow_values();
+	test_member_extent_check_includes_tar_block_padding();
 	test_tar_block_offset_saturates_without_signed_overflow();
 	puts("BusyBox tar size, extended-header and offset policy regression: PASS");
 	return 0;

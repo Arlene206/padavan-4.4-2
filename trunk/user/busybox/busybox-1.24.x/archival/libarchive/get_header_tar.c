@@ -68,6 +68,9 @@ static int process_pax_hdr(archive_handle_t *archive_handle, unsigned sz, int gl
 	unsigned blk_sz;
 	int malformed = 0;
 
+	if (!bb_tar_archive_member_size_is_bounded(archive_handle->offset,
+						  (off_t)sz, OFF_T_MAX))
+		bb_error_msg_and_die("PAX extended header exceeds archive offset range");
 	blk_sz = (sz + 511) & (~511);
 	p = buf = xmalloc(blk_sz + 1);
 	xread(archive_handle->src_fd, buf, blk_sz);
@@ -80,6 +83,9 @@ static int process_pax_hdr(archive_handle_t *archive_handle, unsigned sz, int gl
 		char *end, *value, *equals;
 		unsigned len;
 		unsigned prefix_len;
+		char *size_value;
+		size_t size_length;
+		off_t pax_size;
 
 		/* Every record has this format: "LEN NAME=VALUE\n" */
 		len = bb_strtou(p, &end, 10);
@@ -119,6 +125,27 @@ static int process_pax_hdr(archive_handle_t *archive_handle, unsigned sz, int gl
 		/* Replace the validated terminating newline with NUL for xstrdup(). */
 		p[-1] = '\0';
 		value = end + 1;
+
+		/* A global size override would have to persist across every later
+		 * member. This reader deliberately supports only one-shot per-file
+		 * values, so reject a global override rather than misframe the stream.
+		 */
+		if (is_prefixed_with(value, "size=")) {
+			if (global)
+				bb_error_msg_and_die("unsupported global PAX size attribute");
+			size_value = value + sizeof("size=") - 1;
+			size_length = (size_t)(p - 1 - size_value);
+			if (size_length == 0) {
+				archive_handle->tar__pax_size_set = 0;
+				continue;
+			}
+			if (bb_tar_pax_size_to_off_t(size_value, size_length,
+						     OFF_T_MAX, &pax_size) != 0)
+				bb_error_msg_and_die("invalid per-file PAX size attribute");
+			archive_handle->tar__pax_size = pax_size;
+			archive_handle->tar__pax_size_set = 1;
+			continue;
+		}
 
 		/* This tar reader has no persistent global path/linkpath state. Applying
 		 * such records inconsistently would make later member names or link
@@ -230,6 +257,9 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 	i = 512;
 	xread(archive_handle->src_fd, &tar, i);
 #endif
+	if (!bb_tar_archive_member_size_is_bounded(archive_handle->offset,
+						  (off_t)i, OFF_T_MAX))
+		bb_error_msg_and_die("tar header exceeds archive offset range");
 	archive_handle->offset += i;
 
 	/* If there is no filename its an empty header */
@@ -401,6 +431,7 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 	case 'g':	/* pax global header */
 	case 'x': {	/* pax extended header */
 		if (!bb_tar_extended_header_size_is_bounded(file_header->size)) { /* paranoia */
+			archive_handle->tar__pax_size_set = 0;
 #if ENABLE_FEATURE_TAR_GNU_EXTENSIONS
 			/* An invalid PAX header breaks the pending GNU L/K sequence. */
 			free(p_longname);
@@ -411,6 +442,7 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 			goto skip_ext_hdr;
 		}
 		if (process_pax_hdr(archive_handle, file_header->size, (tar.typeflag == 'g')) != 0) {
+			archive_handle->tar__pax_size_set = 0;
 #if ENABLE_FEATURE_TAR_GNU_EXTENSIONS
 			/* A malformed PAX record also terminates pending GNU L/K metadata. */
 			free(p_longname);
@@ -490,6 +522,23 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 		bb_error_msg_and_die("unknown typeflag: 0x%x", tar.typeflag);
 	}
 
+	/* Apply a one-shot PAX size override only to regular data members. A
+	 * nonzero override on links or special entries is unsupported because
+	 * their type-specific data framing is not implemented here.
+	 */
+	if (archive_handle->tar__pax_size_set) {
+		off_t pax_size = archive_handle->tar__pax_size;
+		archive_handle->tar__pax_size_set = 0;
+		if (tar.typeflag == '0' || tar.typeflag == '7') {
+			if (S_ISREG(file_header->mode))
+				file_header->size = pax_size;
+			else if (pax_size != 0)
+				bb_error_msg_and_die("nonzero PAX size for non-regular member");
+		} else if (pax_size != 0) {
+			bb_error_msg_and_die("nonzero PAX size for non-regular member");
+		}
+	}
+
 #if ENABLE_FEATURE_TAR_GNU_EXTENSIONS
 	if (p_longname) {
 		file_header->name = p_longname;
@@ -515,6 +564,10 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 	/* Strip trailing '/' in directories */
 	/* Must be done after mode is set as '/' is used to check if it's a directory */
 	cp = last_char_is(file_header->name, '/');
+
+	if (!bb_tar_archive_member_size_is_bounded(archive_handle->offset,
+						  file_header->size, OFF_T_MAX))
+		bb_error_msg_and_die("tar member data exceeds archive offset range");
 
 	if (archive_handle->filter(archive_handle) == EXIT_SUCCESS) {
 		archive_handle->action_header(/*archive_handle->*/ file_header);
