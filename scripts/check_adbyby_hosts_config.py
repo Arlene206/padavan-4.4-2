@@ -349,13 +349,16 @@ require('grep -Fqx "$PROG_PATH/admem.sh"' in mem_identity and
         "'admem.sh'" in mem_identity and
         'wc -l < "$adbyby_mem_identity_dir/cmdline"' in mem_identity and
         'case "$adbyby_mem_newline_count" in' in mem_identity and
-        mem_identity.index('wc -l < "$adbyby_mem_identity_dir/cmdline"') <
-        mem_identity.index('adbyby_mem_arguments=$(tr') <
-        mem_identity.index('[ -L "$adbyby_mem_identity_dir/exe" ]') and
+        mem_identity.count('adbyby_read_process_start_time "$adbyby_mem_pid"') == 2 and
+        mem_identity.index('adbyby_mem_start_before=$(adbyby_read_process_start_time "$adbyby_mem_pid")') <
+        mem_identity.rindex('adbyby_mem_arguments=$(tr') <
+        mem_identity.index('readlink "$adbyby_mem_identity_dir/exe"') <
+        mem_identity.index('adbyby_mem_start_after=$(adbyby_read_process_start_time "$adbyby_mem_pid")') and
+        '[ "$adbyby_mem_start_after" = "$adbyby_mem_start_before" ] || return 2' in mem_identity and
         'readlink "$adbyby_mem_identity_dir/exe"' in mem_identity and
-        "$20" in mem_identity and "*/busybox" in mem_identity and
+        'start_time = $20' in process_start_time and "*/busybox" in mem_identity and
         "adbyby_mem_relative=1" in mem_identity,
-        "memory-helper identity must pin exact argv, shell executable and procfs start_time")
+        "memory-helper identity must bind argv, shell executable and cwd between matching procfs start_time samples")
 require("adbyby_mem_process_identity" in mem_snapshot and
         "ADBYBY_PROC_ROOT" in mem_snapshot and
         "adbyby_mem_process_ids" in mem_snapshot,
@@ -370,7 +373,8 @@ require("Adbyby memory-helper ignores empty non-candidate cmdline without exe: P
         "Adbyby memory-helper newline-containing argv cannot spoof exact path: PASS" in stop_test and
         "Adbyby memory-helper matching argv with missing exe metadata fails closed: PASS" in stop_test and
         "Adbyby memory-helper malformed proc metadata fails closed: PASS" in stop_test and
-        "Adbyby memory-helper PID reuse blocks stale signalling: PASS" in stop_test,
+        "Adbyby memory-helper PID reuse blocks stale signalling: PASS" in stop_test and
+        "Adbyby memory-helper revalidates PID identity across argv/exe reads: PASS" in stop_test,
         "memory-helper stop must test exact identity, malformed metadata and PID reuse")
 require("stop_mem_helper" in lifecycle_test and
         "Adbyby close attempts independent cleanup and preserves first error: PASS" in lifecycle_test,

@@ -453,9 +453,35 @@ adbyby_mem_process_identity()
 	else
 		return 1
 	fi
-	# Only a matching argv candidate needs executable and cwd validation.
+
+	# The first argv read above is only a cheap candidate filter. Once a PID
+	# appears to be the memory helper, bracket authoritative argv/exe/cwd reads
+	# with start_time samples so PID reuse cannot mix different processes.
+	adbyby_mem_start_before=$(adbyby_read_process_start_time "$adbyby_mem_pid") || return $?
+	adbyby_mem_newline_count=$(LC_ALL=C wc -l < "$adbyby_mem_identity_dir/cmdline" 2>/dev/null) || return 2
+	adbyby_mem_newline_count=$(printf '%s' "$adbyby_mem_newline_count" | tr -d '[:space:]') || return 2
+	case "$adbyby_mem_newline_count" in
+		0) ;;
+		''|*[!0-9]*) return 2 ;;
+		*) return 1 ;;
+	esac
+	adbyby_mem_arguments=$(tr '\000' '\n' < "$adbyby_mem_identity_dir/cmdline" 2>/dev/null) || return 2
+	if printf '%s\n' "$adbyby_mem_arguments" | grep -Fqx "$PROG_PATH/admem.sh"; then
+		adbyby_mem_relative=0
+	elif printf '%s\n' "$adbyby_mem_arguments" | grep -Fqx './admem.sh' ||
+	     printf '%s\n' "$adbyby_mem_arguments" | grep -Fqx 'admem.sh'; then
+		adbyby_mem_relative=1
+	else
+		return 1
+	fi
+
 	[ -L "$adbyby_mem_identity_dir/exe" ] || return 2
-	adbyby_mem_exe=$(readlink "$adbyby_mem_identity_dir/exe" 2>/dev/null) || return 2
+	if adbyby_mem_exe=$(readlink "$adbyby_mem_identity_dir/exe" 2>/dev/null); then
+		:
+	else
+		[ -d "$adbyby_mem_identity_dir" ] || return 1
+		return 2
+	fi
 	case "$adbyby_mem_exe" in
 		*/sh|*/ash|*/bash|*/dash|*/busybox|*/sh\ \(deleted\)|*/ash\ \(deleted\)|*/bash\ \(deleted\)|*/dash\ \(deleted\)|*/busybox\ \(deleted\)) ;;
 		*) return 1 ;;
@@ -465,24 +491,9 @@ adbyby_mem_process_identity()
 		adbyby_mem_cwd=$(readlink "$adbyby_mem_identity_dir/cwd" 2>/dev/null) || return 2
 		[ "$adbyby_mem_cwd" = "$PROG_PATH" ] || return 1
 	fi
-	[ -f "$adbyby_mem_identity_dir/stat" ] &&
-		[ -r "$adbyby_mem_identity_dir/stat" ] || return 2
-	adbyby_mem_stat_record=$(awk '
-		NR != 1 { invalid = 1 }
-		NR == 1 {
-			sub(/^.*\) /, "")
-			if (NF < 20 || $1 !~ /^[A-Za-z]$/ ||
-			    $20 !~ /^[0-9]+$/)
-				invalid = 1
-			else
-				printf "%s %s\n", $1, $20
-		}
-		END { if (invalid || NR != 1) exit 1 }
-	' "$adbyby_mem_identity_dir/stat" 2>/dev/null) || return 2
-	set -- $adbyby_mem_stat_record
-	[ "$#" -eq 2 ] || return 2
-	case "$1" in Z|X|x) return 1 ;; esac
-	printf '%s\n' "$2"
+	adbyby_mem_start_after=$(adbyby_read_process_start_time "$adbyby_mem_pid") || return $?
+	[ "$adbyby_mem_start_after" = "$adbyby_mem_start_before" ] || return 2
+	printf '%s\n' "$adbyby_mem_start_after"
 }
 
 adbyby_mem_process_snapshot()

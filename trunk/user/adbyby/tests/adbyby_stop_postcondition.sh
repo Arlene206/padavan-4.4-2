@@ -192,6 +192,38 @@ if adbyby_stop_mem_helper; then fail "malformed memory-helper identity was accep
 rm -rf "$ADBYBY_PROC_ROOT/325"
 echo "Adbyby memory-helper malformed proc metadata fails closed: PASS"
 
+# Recycle a candidate PID between the memory-helper start_time and exe reads.
+# The mixed observations must be UNKNOWN rather than a signalable helper.
+adbyby_test_add_mem_process 329 /bin/busybox "$PROG_PATH/admem.sh" 4050
+ADBYBY_MEM_RACE_TRIGGER="$tmp/mem-exe-race-trigger"
+export ADBYBY_MEM_RACE_TRIGGER
+ADBYBY_MEM_RACE_DURING_EXE_LOOKUP=1
+export ADBYBY_MEM_RACE_DURING_EXE_LOOKUP
+readlink()
+{
+	if [ "${ADBYBY_MEM_RACE_DURING_EXE_LOOKUP:-0}" = 1 ] &&
+	   [ "$#" -eq 1 ] &&
+	   [ "$1" = "$ADBYBY_PROC_ROOT/329/exe" ] &&
+	   [ ! -e "$ADBYBY_MEM_RACE_TRIGGER" ]; then
+		adbyby_test_old_mem_exe=$(/usr/bin/readlink "$1") || return $?
+		: > "$ADBYBY_MEM_RACE_TRIGGER"
+		printf '329 (sh) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 4051\n' > "$ADBYBY_PROC_ROOT/329/stat"
+		ln -sfn /bin/sleep "$1"
+		printf '%s\n' "$adbyby_test_old_mem_exe"
+		return 0
+	fi
+	/usr/bin/readlink "$@"
+}
+: > "$events_file"
+if adbyby_stop_mem_helper; then fail "mixed memory-helper PID/executable observations were accepted"; fi
+[ -e "$ADBYBY_MEM_RACE_TRIGGER" ] || fail "memory-helper PID-reuse injection did not run"
+[ "$(event_count 'mem_helper_kill:329')" -eq 0 ] || fail "reused memory-helper PID received SIGKILL"
+[ "$(/usr/bin/readlink "$ADBYBY_PROC_ROOT/329/exe")" = /bin/sleep ] || fail "memory-helper replacement executable was not installed"
+unset -f readlink
+unset ADBYBY_MEM_RACE_TRIGGER ADBYBY_MEM_RACE_DURING_EXE_LOOKUP
+rm -rf "$ADBYBY_PROC_ROOT/329"
+echo "Adbyby memory-helper revalidates PID identity across argv/exe reads: PASS"
+
 # Replace the PID start_time after inventory but before the pre-signal check.
 adbyby_test_add_mem_process 326 /bin/busybox "$PROG_PATH/admem.sh" 4020
 reuse_trigger="$tmp/mem-reuse-once"
