@@ -300,6 +300,7 @@ misc_stop_source = (ROOT / "trunk/user/rc/src/services.c").read_text()
 gpio_source = (ROOT / "trunk/user/rc/src/gpio_btn.c").read_text()
 dispatcher_source = (ROOT / "trunk/user/rc/src/rc.c").read_text()
 
+skipdb_start = function_body(misc_stop_source, "int\nstart_skipdbv2(void)")
 misc_stop = function_body(misc_stop_source, "stop_misc(void)")
 shutdown = function_body(dispatcher_source, "shutdown_router(int level)")
 button_signal_handler = function_body(gpio_source, "static void sig_handle(int signum)")
@@ -309,6 +310,10 @@ assert "int stop_status = kill_services(svcs, 4, 1);" in misc_stop
 assert 'record_service_stop_status(&stop_status, "SkipDBv2", stop_skipdbv2())' in misc_stop
 assert misc_stop.index("kill_services(svcs, 4, 1)") < misc_stop.index("stop_skipdbv2()")
 assert "return stop_status;" in misc_stop
+assert '#if defined(APP_SKIPDBV2)\nint start_skipdbv2(void);\n#endif' in header
+assert 'optional_daemon_start_status("SkipDBv2", "skipd")' in skipdb_start
+assert 'doSystem("/usr/sbin/skipd -d /etc/storage/db")' in skipdb_start
+assert "process_presence_start_postcondition" in skipdb_start
 assert "sigaction(SIGTERM, &sa, NULL)" in gpio_source
 assert "running = 0;" in button_signal_handler
 assert "misc_stop_status = stop_misc();" in shutdown
@@ -320,6 +325,10 @@ firmware_update = function_body(dispatcher_source, "flash_firmware(void)")
 assert "int saved_errno = errno;" in misc_restore
 assert "watchdog_status = start_watchdog();" in misc_restore
 assert "button_status = start_gpio_btn();" in misc_restore
+assert "#if defined(APP_SKIPDBV2)" in misc_restore
+assert "skipdb_status = start_skipdbv2();" in misc_restore
+assert "if (skipdb_status != 0)" in misc_restore
+assert "firmware update abort could not restore SkipDBv2" in misc_restore
 assert "if (watchdog_status != 0)" in misc_restore
 assert "if (button_status != 0)" in misc_restore
 assert "errno = saved_errno;" in misc_restore

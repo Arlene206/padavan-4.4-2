@@ -1158,6 +1158,9 @@ firmware_update_restore_misc_services(void)
 	int saved_errno = errno;
 	int watchdog_status;
 	int button_status;
+#if defined(APP_SKIPDBV2)
+	int skipdb_status;
+#endif
 
 	/*
 	 * stop_misc() can partially stop its daemon group before returning an
@@ -1176,6 +1179,19 @@ firmware_update_restore_misc_services(void)
 		logmessage(LOGNAME,
 			   "firmware update abort could not restore GPIO button daemon (status=%d)",
 			   button_status);
+
+#if defined(APP_SKIPDBV2)
+	/*
+	 * stop_misc() closes SkipDBv2 cleanly before firmware persistence.
+	 * If preparation later aborts, restart it through its idempotent,
+	 * NVRAM-aware startup path rather than leaving the database offline.
+	 */
+	skipdb_status = start_skipdbv2();
+	if (skipdb_status != 0)
+		logmessage(LOGNAME,
+			   "firmware update abort could not restore SkipDBv2 (status=%d)",
+			   skipdb_status);
+#endif
 
 	/* Recovery attempts must not replace the preparation failure errno. */
 	errno = saved_errno;

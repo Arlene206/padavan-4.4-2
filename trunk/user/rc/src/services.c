@@ -3103,7 +3103,7 @@ restart_watchdog_cpu(void)
  * skipd daemonizes before returning from doSystem(). Confirm the detached
  * database process survived the fork/session setup before reporting startup.
  */
-static int
+int
 start_skipdbv2(void)
 {
 	int preflight_status, launch_status, attempt, scan_error, launch_errno;
