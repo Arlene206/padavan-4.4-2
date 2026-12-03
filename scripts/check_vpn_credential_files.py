@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Verify VPN PPP secrets and callback paths are safely published before launch."""
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def function_body(source, signature):
-    marker = source.find(signature)
-    assert marker >= 0, f"missing function: {signature}"
-    opening = source.find("{", marker)
+    match = re.search(r"(?m)^[ \\t]*" + re.escape(signature), source)
+    assert match is not None, f"missing function: {signature}"
+    marker = match.start()
+    opening = source.find("{", match.end())
     assert opening >= 0
     depth = 0
     quote = None
