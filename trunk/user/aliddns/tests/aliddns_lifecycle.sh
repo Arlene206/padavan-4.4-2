@@ -707,17 +707,17 @@ echo "AliDDNS newline-containing argv cannot spoof NUL-separated keeper argument
 # argv with the replacement process's start_time.
 mkdir -p "$PROC_ROOT/108"
 write_proc_stat 108 1080
-printf 'sh\\000%s\\000keep\\000' "$scriptfilepath" > "$PROC_ROOT/108/cmdline"
+printf 'sh\000%s\000keep\000' "$scriptfilepath" > "$PROC_ROOT/108/cmdline"
 ALIDDNS_TEST_REAL_TR="$(command -v tr)" || { echo "tr utility is unavailable" >&2; exit 1; }
 ALIDDNS_RACE_TRIGGER="$TEST_DIR/aliddns-race-trigger"
 rm -f "$ALIDDNS_RACE_TRIGGER"
 tr() {
-	if [ "$#" -eq 2 ] && [ "$1" = '\\000' ] && [ "$2" = '\\n' ] &&
+	if [ "$#" -eq 2 ] && [ "$1" = '\000' ] && [ "$2" = '\n' ] &&
 	   [ ! -e "$ALIDDNS_RACE_TRIGGER" ]; then
 		ALIDDNS_RACE_OLD_ARGS=$("$ALIDDNS_TEST_REAL_TR" "$@") || return $?
 		: > "$ALIDDNS_RACE_TRIGGER"
 		write_proc_stat 108 2080
-		printf 'sh\\000%s\\000stop\\000' "$scriptfilepath" > "$PROC_ROOT/108/cmdline"
+		printf 'sh\000%s\000stop\000' "$scriptfilepath" > "$PROC_ROOT/108/cmdline"
 		printf '%s' "$ALIDDNS_RACE_OLD_ARGS"
 		return 0
 	fi
