@@ -10,30 +10,33 @@ Record the exact next task, commit SHA, tests and CI state before handing off. P
 
 ## Current repository state
 
-- Parent before this IGMP/MLD rollback slice: `51d98728d2f26d5694507bd6736111c6343972e7`.
+- Parent before this source-contract correction: `9cc5266bace5fc4d8d958fa41cc08dc53c335037`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (immutable).
-- Main includes storm-rate range validation commit `99d2250bc017fdbec019a00ea3b4de8c8880e8c3` and unsigned diagnostic format commit `51d98728d2f26d5694507bd6736111c6343972e7`.
-- On SHA `51d9872`: Switch CLI/RAETH #47227325814 PASS (includes ASan+UBSan storm-rate regression and unsigned-format source contract); AI docs #47227325909 PASS; workflow-size #47227325834 PASS; NVRAM audit #47227326005 PASS; 802.1x #47227325831 PASS; MiniUPnP NFQUEUE #47227325870 PASS, select #47227325926 PASS and UDP #47227325943 PASS.
-- XY-C1 #47227325841 remains IN_PROGRESS at Build XY-C1; TRX verification and artifact upload are still downstream/pending.
-- The storm-rate policy regression's local ASan+UBSan run passes with `LD_PRELOAD=$(cc -print-file-name=libasan.so)`; without that preload the local runtime loader rejects its order before test code. GitHub Actions ran the sanitizer step successfully on `99d2250`.
+- Main includes storm-rate validation `99d2250bc017fdbec019a00ea3b4de8c8880e8c3`, unsigned storm-rate diagnostic formatting `51d98728d2f26d5694507bd6736111c6343972e7`, and IGMP/MLD rollback transaction `9cc5266bace5fc4d8d958fa41cc08dc53c335037`.
+- On SHA `9cc526`: the new IGMP/MLD rollback transaction host regression passed (GNU89 + ASan/UBSan); workflow-size #47228021534 PASS; 802.1x #47228021423 PASS; AI handoff docs #47228021420 PASS.
+- Switch CLI #47228021466 FAILED only in the final pre-existing source-contract block: it still required the removed `previous_ports` and `previous_enabled` rollback statements and legacy boolean normalization. The new transaction-specific host regression itself completed successfully before that assertion. This follow-up updates those stale assertions to require the transaction helper, selector, dirty/retry guard and validation ordering. It does not change the production source.
+- XY-C1 firmware run #47228021471 was IN_PROGRESS at dependency install; its build and TRX/artifact steps had not yet started.
+- NVRAM audit #47228021483 was IN_PROGRESS in the raw userland ioctl/kernel NVRAM caller audit; earlier test/compile steps had completed.
+- Parent `51d9872` checks are PASS; do not confuse them with exact-head checks for this commit.
 
-## Active task — transactional IGMP/MLD hardware rollback
+## Active task — align legacy IGMP source contracts with transactional rollback
 
-- `esw_igmp_ports_config()` and `esw_igmp_mld_snooping()` program multiple registers and can report a failure after earlier writes succeeded. Both update paths previously restored only the software selector (`g_igmp_static_ports` or `g_igmp_snooping_enabled`), leaving partially changed hardware with no reapplication of the previous configuration.
-- Added a shared transaction helper: apply requested state; on failure restore the old software state and run the complete hardware configuration again. If recovery also fails, retain a dirty flag so a later identical request retries instead of incorrectly short-circuiting as unchanged.
-- Added host coverage for no-op, successful update, failed update with successful rollback, failed rollback, retry of dirty unchanged state, and invalid callbacks.
-- This source/test/workflow/log/handoff change is THIS COMMIT (parent `51d98728d2f26d5694507bd6736111c6343972e7`).
+- Exact-head CI exposed stale source assertions that encoded the pre-transaction implementation: direct assignment from `previous_ports`, direct assignment from `previous_enabled`, and normalization of a boolean after validation. These no longer reflect the new helper design.
+- Updated the CI source contract to assert both ioctl handlers use `mtk_esw_igmp_apply_transaction()`, preserve software selector pointers, track the dirty flag, and execute strict selector validation before the hardware feature path.
+- No production code changed in this correction; the prior new regression binary and its sanitizer run already passed.
+- Current workflow/handoff/log correction: THIS COMMIT (parent `9cc5266bace5fc4d8d958fa41cc08dc53c335037`).
 
 ## Verification boundary
 
-- Local policy regression: GNU89 PASS.
-- Local ASan+UBSan policy regression: PASS (with libasan preloaded to satisfy this container's loader order).
-- Exact-head Switch CLI/RAETH, AI documentation and workflow-size Actions for THIS COMMIT must be checked after publication.
-- No same-SHA firmware build result yet. XY-C1 #47227325841 was active at Build XY-C1 on the previous head; no TRX/artifact or physical-router L4 success is inferred.
+- Parent 9cc transaction test: GNU89 PASS, ASan+UBSan PASS.
+- Parent 9cc Switch CLI workflow result: FAIL due stale source-contract assertion at Python line 618, not due the new IGMP transaction regression. Exact failed test logs have been inspected; the updated contract must run on this commit.
+- Parent 9cc AI docs #47228021420 PASS, workflow-size #47228021534 PASS, 802.1x #47228021423 PASS.
+- XY-C1 #47228021471 and NVRAM #47228021483 remain active on parent 9cc; re-check whether they were cancelled/restarted by this follow-up push.
+- No firmware L3 or physical-router L4 success is claimed.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and frozen backup. Inspect exact-head Switch CLI/RAETH, AI docs, workflow-size and XY-C1 Actions for the IGMP transaction commit. Confirm the test proves restoration after a partially applied update and a same-value retry after failed recovery. While XY-C1 runs, continue another independent MTK ESW reliability slice; do not claim L3 before same-SHA Build, TRX verification and artifact upload all succeed. Physical L4 remains NOT VERIFIED.
+Fetch main and the frozen backup, then inspect exact-head Switch CLI/RAETH, AI docs, workflow-size, NVRAM and XY-C1 Actions for this source-contract correction. Confirm the transaction test plus the entire legacy contract pass. If Switch CLI still fails, inspect its exact failing assertion and fix it rather than rerunning old audits. Continue with another bounded source defect while firmware/NVRAM checks run. Do not claim firmware L3 until same-SHA Build XY-C1, TRX verification and artifact upload all succeed; physical L4 remains NOT VERIFIED.
 
 ## Documentation anti-churn guard
 

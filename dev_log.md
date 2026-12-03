@@ -1,3 +1,11 @@
+## 2026-12-03 — Update IGMP source contract for transactional rollback
+
+- The Switch CLI exact-head workflow on `9cc5266bace5fc4d8d958fa41cc08dc53c335037` failed in the final source-contract script because three assertions still described the older implementation: direct rollback assignments from `previous_ports`/`previous_enabled` and boolean normalization after strict validation. The newly added IGMP/MLD transaction regression itself had already passed in that run.
+- Replaced the stale assertions with checks that both selectors go through `mtk_esw_igmp_apply_transaction()`, pass the correct global selector and dirty-state pointers, and keep strict boolean validation before the hardware-feature transaction block.
+- This is a test-contract-only correction; no production code changed. Exact-head reruns are required for this commit.
+- Parent `9cc5266bace5fc4d8d958fa41cc08dc53c335037`: IGMP transaction regression GNU89 and ASan/UBSan PASS; AI docs #47228021420 PASS; workflow-size #47228021534 PASS; 802.1x #47228021423 PASS. Switch CLI #47228021466 failed on the stale assertions. XY-C1 #47228021471 and NVRAM #47228021483 remained in progress.
+- No firmware L3 or physical-router validation is implied.
+
 ## 2026-12-03 — Reapply previous IGMP/MLD hardware state after partial update failures
 
 - The IGMP static-port and snooping controls write several switch registers. On a later MDIO failure they restored only the cached software selector, so earlier successful writes could leave the hardware partially configured while a repeated request for the old selector short-circuited as unchanged.

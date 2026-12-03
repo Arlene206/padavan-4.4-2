@@ -3750,7 +3750,9 @@ jobs:
           static_ports = source.split("static int change_igmp_static_ports", 1)[1].split(
               "static int change_igmp_snooping_control", 1
           )[0]
-          assert "g_igmp_static_ports = previous_ports;" in static_ports
+          assert "mtk_esw_igmp_apply_transaction(" in static_ports
+          assert "&g_igmp_static_ports, ports_mask, &g_igmp_config_dirty" in static_ports
+          assert "if (g_igmp_config_dirty)" in static_ports
           assert "return status;" in static_ports
           snooping_control = source.split("static int change_igmp_snooping_control", 1)[1].split(
               "static int change_led_mode", 1
@@ -3760,15 +3762,16 @@ jobs:
           )
           igmp_boolean_reject = snooping_control.index("return -EINVAL;", igmp_boolean_guard)
           igmp_feature_guard = snooping_control.index(
-              "#if defined (CONFIG_RAETH_ESW_IGMP_SNOOP_HW)"
+              "#if defined (CONFIG_RAETH_ESW_IGMP_SNOOP_HW)", igmp_boolean_reject
           )
-          igmp_normalize = snooping_control.index("if (igmp_snooping_enabled)")
-          assert (
-              igmp_boolean_guard < igmp_boolean_reject <
-              igmp_feature_guard < igmp_normalize
+          igmp_transaction = snooping_control.index(
+              "mtk_esw_igmp_apply_transaction(", igmp_feature_guard
           )
+          assert igmp_boolean_guard < igmp_boolean_reject < igmp_feature_guard < igmp_transaction
           assert "test_mtk_esw_boolean_selector_is_strict" in test
-          assert "g_igmp_snooping_enabled = previous_enabled;" in snooping_control
+          assert "mtk_esw_igmp_apply_transaction(" in snooping_control
+          assert "&g_igmp_snooping_enabled, igmp_snooping_enabled" in snooping_control
+          assert "if (g_igmp_config_dirty)" in snooping_control
           assert "return status;" in snooping_control
           assert "ioctl_result = change_igmp_snooping_control(uint_value);" in ioctl_source
           assert "ioctl_result = change_igmp_static_ports(uint_value);" in ioctl_source
