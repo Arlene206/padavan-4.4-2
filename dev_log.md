@@ -1,3 +1,13 @@
+## 2026-12-03 — Checkpoint: exact-head checker runs passed; XY-C1 cross-build still running
+
+- Current main SHA: fbc8b4da35b32e877b1320bb296f33c8741bde07. The preceding documentation checkpoint changed only `SESSION_HANDOFF.md` and `dev_log.md`; firmware source tree remains identical to product-source SHA `348d8b7d9f778d9247b85f9dd0c77a1802f3bca0`.
+- XY-C1 run #47166028245 targets product-source SHA `348d8b7d9f778d9247b85f9dd0c77a1802f3bca0`. Pre-build checks passed; Build XY-C1 is IN_PROGRESS; TRX verification and artifact upload remain PENDING.
+- On 348d8, MDEV #47166027997 and Process #47166028127 passed the direct-include trigger contract. HTTPD #47166028113, USB #47166028132, AliyunDrive #47166028053, UDP #47166028103, NFQUEUE #47166028072, select #47166028209, 802.1x #47166028302, workflow-size guard #47166028121 and AI handoff #47166028204 passed.
+- fbc8 documentation-only head Actions AI handoff #47167846282, NFQUEUE #47167846109, UDP #47167846212, select #47167846085 and 802.1x #47167846186 also passed.
+- Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not claim L3 until matching product-tree Build/TRX/artifact all pass; L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Checkpoint: PID 1 firmware trigger contract passed; XY-C1 build pending
 
 - Exact main/product SHA: 348d8b7d9f778d9247b85f9dd0c77a1802f3bca0.
