@@ -1,3 +1,12 @@
+## 2026-12-03 — LED boot-status fix, WAN-safe VPN rollback and callback teardown investigation
+
+- Main checkpoint: `f0bd0dc03afc5ec1be6260402c190e08cf207341`; frozen backup: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged).
+- Source commit `44816ce69c8d726a775745091218daeaad487a9c` now folds the initial detect_link LED notification failure into `boot_services_status` with first-error semantics. Its regression verifies later Optware/Crond startup attempts still run.
+- Source commit `8615cf5e08dc5215beb2f87071affea699607e89` removes broad firmware-update teardown of residual `pppd` services and uses VPN endpoint ownership, preserving unrelated WAN PPP.
+- Checker-only commits `f2f9b7446dea4469bd628753d8bf48a866aade97`, `0d0b8580fa812f41299b008a95cf338cd440d4ad` and `f0bd0dc03afc5ec1be6260402c190e08cf207341` repair normalized source-order and endpoint-stop expectations after the source changes.
+- Exact `f0bd0dc03afc5ec1be6260402c190e08cf207341` Actions all PASS: detect-internet #47095465788; AI handoff docs #47095466127; HTTPD security #47095465980; workflow-size guard #47095465915; process lifecycle/inventory #47095465806. VPN server lifecycle #47095115489 on the immediate test-only predecessor `0d0b8580...` also PASS.
+- XY-C1 #47094656064 on production source SHA `8615cf5e...` completed Cross-build, Build XY-C1, TRX verification and artifact upload successfully. Compare confirms only checker/workflow files differ between that SHA and `f0bd0dc03afc5ec1be6260402c190e08cf207341`; current production source tree has L3 build evidence. Hardware L4 remains unverified.
+- New finding for next slice: VPN down callbacks are asynchronous PPPD children; PPPD's default child wait is 5 seconds, while callbacks may wait up to 10 seconds on the lifecycle lock held by the stop owner. PPPD can SIGTERM a blocked callback before cleanup. In server teardown, the normal down callback removes firewall/route state and prunes the lease; the stop owner currently clears the lease file without performing those per-peer actions. Next action is a deterministic regression and a lock-safe owner-side cleanup design. Do not simply enlarge the wait or make callbacks lockless.
 ## 2026-12-03 — Exact-SHA CI and VPN lock handoff checkpoint
 
 - Main at checkpoint: 5d4841621a4d9b10f2391e8840b3aa4f13721028; frozen backup: 72f4f157a084f8184b9597ca5bf334b8080e5807.
