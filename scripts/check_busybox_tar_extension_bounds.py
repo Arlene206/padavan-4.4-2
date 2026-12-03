@@ -231,7 +231,7 @@ def main():
 
     require("test_base256_first_byte_sign_extension_is_defined" in unit
             and "test_base256_byte_accumulation_rejects_signed_and_unsigned_overflow" in unit
-            and "test_extended_header_size_limit" in unit,
+            and "test_extended_header_size_limit" in unit
             and "test_pax_size_decimal_parser_rejects_ambiguous_and_overflow_values" in unit
             and "test_member_extent_check_includes_tar_block_padding" in unit
             and "last_aligned - 512, 513" in unit
