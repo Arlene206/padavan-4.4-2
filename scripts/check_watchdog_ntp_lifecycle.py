@@ -53,6 +53,8 @@ def function_body(source, signature):
 
 
 watchdog = read("trunk/user/rc/src/watchdog.c")
+wait_policy = read("trunk/user/rc/src/service_wait_policy.h")
+wait_test = read("trunk/user/rc/src/tests/service_wait_policy.c")
 policy = read("trunk/user/rc/src/watchdog_ntp_policy.h")
 test = read("trunk/user/rc/src/tests/watchdog_ntp_policy.c")
 common = read("trunk/user/rc/src/common_ex.c")
@@ -151,6 +153,8 @@ paths = (
     "trunk/user/rc/src/rc.h",
     "trunk/user/rc/src/services.c",
     "trunk/user/rc/src/net_wifi.c",
+    "trunk/user/rc/src/service_wait_policy.h",
+    "trunk/user/rc/src/tests/service_wait_policy.c",
     "trunk/user/rc/src/Makefile",
     "trunk/user/rc/Makefile",
     "scripts/check_watchdog_ntp_lifecycle.py",
@@ -248,6 +252,12 @@ assert 'nvram_get_int("ntpc_counter")' not in _ntpc_updated
 assert "test_ntp_ready_decision_requires_both_checked_reads" in _ntp_test
 _ntpc_updated_callback = function_body(
     _ntp_watchdog, "ntpc_updated_main(int argc, char *argv[])")
+_ntp_settle_wait = _ntpc_updated_callback.index("ready_status = service_wait_seconds(5);")
+_wait_failure = _ntpc_updated_callback.index("if (ready_status != 0)", _ntp_settle_wait)
+_wait_failure_return = _ntpc_updated_callback.index(
+    "return watchdog_ntp_step_publish_status(counter_status, ready_status);",
+    _wait_failure,
+)
 assert 'watchdog_nvram_read_int_status(\n\t\t"ntpc_counter", 0, &ntpc_counter)' in _ntpc_updated_callback
 assert "watchdog_ntp_counter_advance(\n\t\tntpc_counter, &next_counter)" in _ntpc_updated_callback
 assert 'nvram_get_int("ntpc_counter")' not in _ntpc_updated_callback
@@ -292,8 +302,30 @@ _status_return = _ntpc_updated_callback.index(
     "return watchdog_ntp_step_publish_status(counter_status, ready_status);"
 )
 assert _ntpc_updated_callback.index("if (!watchdog_ntp_step_has_offset(offset))") < _counter_publish
-assert _counter_publish < _ready_publish < _status_return
+assert _counter_publish < _ntp_settle_wait < _wait_failure < _wait_failure_return
+assert _wait_failure_return < _ready_publish < _status_return
+assert "sleep(5);" not in _ntpc_updated_callback
+assert "leaving ntp_ready clear" in _ntpc_updated_callback
 assert "return ready_status;" not in _ntpc_updated_callback
+
+# Interrupted HTTPD probe waits must skip recovery rather than claim the server is dead.
+_httpd_probe = function_body(watchdog, "httpd_check_v2()")
+_httpd_wait = _httpd_probe.index("if (i + 1 < 3 && service_wait_seconds(1) != 0)")
+_httpd_wait_log = _httpd_probe.index("HTTPD probe wait failed", _httpd_wait)
+_httpd_wait_cleanup = _httpd_probe.index("goto probe_cleanup;", _httpd_wait_log)
+_httpd_dead = _httpd_probe.index("probe_result = 0;", _httpd_wait_cleanup)
+assert _httpd_wait < _httpd_wait_log < _httpd_wait_cleanup < _httpd_dead
+assert "sleep(1);" not in _httpd_probe
+assert "probe_result = 1;" in _httpd_probe[_httpd_wait:_httpd_wait_cleanup]
+
+# The shared helper preserves unslept remainder and bounds repeated EINTR.
+assert "SERVICE_WAIT_MAX_INTERRUPTS" in wait_policy
+assert "seconds = remaining;" in wait_policy
+assert "test_sleep_eintr_retries_use_unslept_remainder" in wait_test
+assert "test_repeated_sleep_eintr_is_bounded" in wait_test
+assert "Compile and run bounded service-wait EINTR regression" in workflow
+assert "ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/watchdog-service-wait" in workflow
+
 assert "ntpc_ready_handler();" in _ntp_watchdog
 assert _ntp_watchdog.rindex("ntpc_ready_handler();") < _ntp_watchdog.rindex("svc_timecheck();")
 assert "ntp_ready_publish_error != status" in _ntp_watchdog

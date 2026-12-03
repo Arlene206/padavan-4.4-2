@@ -252,7 +252,14 @@ httpd_check_v2()
             goto probe_cleanup;
         }
 
-        sleep(1);
+        if (i + 1 < 3 && service_wait_seconds(1) != 0) {
+            status = errno > 0 ? errno : EIO;
+            logmessage("watchdog",
+                       "HTTPD probe wait failed; skipping liveness decision (status=%d)",
+                       status);
+            probe_result = 1;
+            goto probe_cleanup;
+        }
     }
 
     if (!httpd_live) {
@@ -1122,7 +1129,14 @@ ntpc_updated_main(int argc, char *argv[])
 	system("hwclock -w");
 #endif
 	logmessage("NTP Client", "System time changed, offset: %ss", offset);
-	sleep(5);
+	ready_status = service_wait_seconds(5);
+	if (ready_status != 0) {
+		ready_status = errno > 0 ? errno : EIO;
+		logmessage("NTP Client",
+			   "NTP readiness settle wait failed; leaving ntp_ready clear (status=%d)",
+			   ready_status);
+		return watchdog_ntp_step_publish_status(counter_status, ready_status);
+	}
 	ready_status = nvram_set_int("ntp_ready", 1);
 	if (ready_status != 0)
 		logmessage("NTP Client",

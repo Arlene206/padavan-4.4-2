@@ -1,3 +1,12 @@
+## 2026-12-03 — Keep watchdog probe and NTP readiness waits complete across EINTR
+
+- Parent main SHA: d0c29496e117f32a062a16d7a24c413b2c6e2376.
+- Fixed two timing-sensitive paths in watchdog.c. HTTPD health probing now waits the full one-second interval between retries; if the bounded shared wait fails, it skips the liveness decision and cannot trigger a false restart. NTP completion now keeps ntp_ready clear unless the full five-second settle interval completes; a wait failure is returned through the existing first-error publication policy.
+- Extended scripts/check_watchdog_ntp_lifecycle.py with source-order/fail-closed assertions and the shared wait policy's injected EINTR tests. The watchdog workflow now compiles/runs service_wait_policy.c with GNU89, ASan and UBSan and tracks it in both push and pull-request filters.
+- Exact-head Actions pending at commit creation; no local target build or physical-router result claimed.
+
+---
+
 ## 2026-12-03 — Correct GPIO startup wait checker signature
 
 - Parent main SHA: 3ec6e643fa05cf9c3f33348ff4b45e153f6319a6.
@@ -22,7 +31,7 @@
 - Parent main SHA: 8f58810f02c31fe48b0e1c30c1fa328fe2be86f8.
 - Found OpenVPN detached-start readiness converting any interrupted sleep into an immediate startup failure, and stop confirmation advancing its three probes after an early interrupted sleep. Both now use shared service_wait_seconds(): unslept time is retained, interruption retries are bounded at eight, and exhaustion fails closed.
 - Extended the VPN lifecycle source contract to cover both production call paths and the shared deterministic wait tests. The VPN workflow now runs the ASan/UBSan service-wait regression when either the helper or its test changes.
-- Exact-head Actions pending at commit creation; no local cross-build or hardware result claimed.
+- Exact-head VPN lifecycle Actions #47116830281 passed, including both OpenVPN source contracts and the ASan/UBSan bounded shared service-wait regression. No local cross-build or hardware result claimed.
 
 ---
 
