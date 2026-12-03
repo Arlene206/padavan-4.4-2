@@ -252,9 +252,15 @@ storage_nfs_export_format_ipv6_acl(const char *address, const char *prefix,
 
 	if (inet_pton(AF_INET6, address_text, &parsed_address) != 1)
 		return -1;
+	/*
+	 * IPv4-mapped addresses are not valid IPv6 LAN prefixes. Applying the
+	 * configured /48-/64 length to ::ffff:a.b.c.d would match a much wider
+	 * IPv6 prefix instead of the embedded IPv4 client address.
+	 */
 	if (IN6_IS_ADDR_UNSPECIFIED(&parsed_address) ||
 	    IN6_IS_ADDR_LOOPBACK(&parsed_address) ||
-	    IN6_IS_ADDR_MULTICAST(&parsed_address))
+	    IN6_IS_ADDR_MULTICAST(&parsed_address) ||
+	    IN6_IS_ADDR_V4MAPPED(&parsed_address))
 		return -1;
 	if (storage_nfs_export_parse_decimal_range(prefix, 64U,
 						   &prefix_length) != 0 ||
