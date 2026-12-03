@@ -70,7 +70,7 @@ def main():
     require('if (!global && is_prefixed_with(value, "linkpath="))' in malformed_pax
             and 'sizeof("linkpath=") - 1' in malformed_pax
             and "free(archive_handle->tar__linkname);" in malformed_pax
-            and "archive_handle->tar__linkname = xstrdup(value);" in malformed_pax,
+            and "archive_handle->tar__linkname = value[0] ? xstrdup(value) : NULL;" in malformed_pax,
             "per-file PAX linkpath must replace the effective GNU/PAX link target")
     malformed_cleanup = parser.split("A malformed PAX record also terminates", 1)[1]
     require("free(archive_handle->tar__sctx[" in malformed_cleanup

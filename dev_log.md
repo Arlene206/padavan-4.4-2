@@ -1,3 +1,11 @@
+## 2026-12-04 — Repair PAX empty-value source-contract assertion
+
+- Exact-head BusyBox tar run #47201777087 on `62d1b39ffc98d572bd182f94e9afcc13321df767` passed the GNU89/ASan/UBSan policy unit but failed at `Verify production parser and archive regression integration`. The checker still required unconditional `archive_handle->tar__linkname = xstrdup(value);`, which was intentionally changed by that commit to a conditional NULL assignment for zero-length PAX values.
+- Updated the source contract to require the new conditional assignment. No production source or runtime behavior changed in this repair.
+- Since the workflow stops at the checker, the host BusyBox build and archive integration steps were SKIPPED on 62d1b39. The repair requires a fresh exact-head run before the PAX empty-value implementation can be called validated.
+
+---
+
 ## 2026-12-04 — Honor PAX empty-value deletion and extension precedence
 
 - POSIX specifies that a zero-length extended-header value deletes the matching ustar field and any previously entered extended-header value; within an x header the last conflicting record wins.
