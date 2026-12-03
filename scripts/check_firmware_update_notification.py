@@ -17,6 +17,8 @@ frp_source = (ROOT / "trunk/user/frp/frp.sh").read_text()
 ddnsto_source = (ROOT / "trunk/user/ddnsto/ddnsto.sh").read_text()
 aldriver_source = (ROOT / "trunk/user/aliyundrive-webdav/aliyundrive-webdav.sh").read_text()
 iappd_source = (ROOT / "trunk/user/ralinkiappd/iappd.sh").read_text()
+wireguard_source = (ROOT / "trunk/user/wireguard/wireguard.sh").read_text()
+wireguard_test_source = (ROOT / "trunk/user/wireguard/tests/wireguard_lifecycle.sh").read_text()
 services_source = (RC_DIR / "services.c").read_text()
 cflags = (ROOT / "trunk/user/cflags.mk").read_text()
 
@@ -49,10 +51,11 @@ assert all(name in background_snapshot for name in (
     '"bin_scutclient"', '"bin_mentohust"', '"vlmcsd"', '"iperf3"',
     '"dns-forwarder"', '"AdGuardHome"', '"smartdns"', '"adbyby"', '"ttyd"', '"zerotier-one"',
     "firmware_update_snapshot_frp_service", "firmware_update_snapshot_ddnsto_service",
-    "firmware_update_snapshot_aldriver_service", "firmware_update_snapshot_iappd_service"
+    "firmware_update_snapshot_aldriver_service", "firmware_update_snapshot_iappd_service",
+    "firmware_update_snapshot_wireguard_service"
 ))
 assert all(macro in background_snapshot for macro in (
-    "APP_SCUT", "APP_MENTOHUST", "APP_VLMCSD", "APP_IPERF3", "APP_TTYD", "APP_ZEROTIER"
+    "APP_SCUT", "APP_MENTOHUST", "APP_VLMCSD", "APP_IPERF3", "APP_TTYD", "APP_ZEROTIER", "APP_WIREGUARD"
 ))
 snapshot_daemon = block(rc_source, "firmware_update_snapshot_background_daemon(")
 assert "record_status != 0" in snapshot_daemon
@@ -163,6 +166,30 @@ iappd_order = block(service_snapshot_policy, "firmware_update_service_restore_or
 assert iappd_order.index("FIRMWARE_UPDATE_SERVICE_VLMCSD") < iappd_order.index("FIRMWARE_UPDATE_SERVICE_IAPPD")
 assert iappd_order.index("FIRMWARE_UPDATE_SERVICE_IAPPD") < iappd_order.index("FIRMWARE_UPDATE_SERVICE_MENTOHUST")
 assert "test_iappd_restore_requires_original_activity_and_confirmed_absence" in service_snapshot_test
+wireguard_presence = block(rc_source, "firmware_update_wireguard_process_presence(")
+assert 'system("/usr/bin/wireguard.sh status")' in wireguard_presence
+assert "WIFEXITED(wait_status)" in wireguard_presence and "WEXITSTATUS(wait_status)" in wireguard_presence
+assert "case 3:" in wireguard_presence and "return PROCESS_PRESENCE_ABSENT" in wireguard_presence
+assert "return PROCESS_PRESENCE_UNKNOWN" in wireguard_presence
+wireguard_snapshot = block(rc_source, "firmware_update_snapshot_wireguard_service(")
+assert "APP_WIREGUARD" in wireguard_snapshot
+assert "firmware_update_wireguard_process_presence" in wireguard_snapshot
+assert "FIRMWARE_UPDATE_SERVICE_WIREGUARD" in wireguard_snapshot
+wireguard_starter = block(rc_source, "firmware_update_start_wireguard(void)")
+assert "start_wireguard()" in wireguard_starter
+assert "firmware_update_wireguard_process_presence" in wireguard_starter
+wireguard_restore = block(rc_source, "firmware_update_restore_wireguard_service(")
+assert "firmware_update_service_restore_action" in wireguard_restore
+assert "firmware_update_start_wireguard()" in wireguard_restore
+assert "status_wg()" in wireguard_source and "status)" in wireguard_source
+assert "return 3" in wireguard_source and "return 4" in wireguard_source
+assert "assert_status 3 \"$status\"" in wireguard_test_source
+assert "assert_status 4 \"$status\"" in wireguard_test_source
+assert "test_wireguard_restore_requires_original_activity_and_confirmed_absence" in service_snapshot_test
+wireguard_order = block(service_snapshot_policy, "firmware_update_service_restore_order(")
+assert wireguard_order.index("FIRMWARE_UPDATE_SERVICE_ZEROTIER") < wireguard_order.index("FIRMWARE_UPDATE_SERVICE_WIREGUARD")
+assert wireguard_order.index("FIRMWARE_UPDATE_SERVICE_WIREGUARD") < wireguard_order.index("FIRMWARE_UPDATE_SERVICE_ALDRIVER")
+assert "APP_WIREGUARD" in cflags
 frp_order = block(service_snapshot_policy, "firmware_update_service_restore_order(")
 assert frp_order.index("FIRMWARE_UPDATE_SERVICE_FRP") < frp_order.index("FIRMWARE_UPDATE_SERVICE_TTYD")
 assert "test_frp_restore_requires_original_activity_and_confirmed_absence" in service_snapshot_test
@@ -195,7 +222,8 @@ assert all(name in background_restore for name in (
     "firmware_update_restore_frp_service",
     "firmware_update_restore_ddnsto_service",
     "firmware_update_restore_aldriver_service",
-    "firmware_update_restore_iappd_service"
+    "firmware_update_restore_iappd_service",
+    "firmware_update_restore_wireguard_service"
 ))
 adguard_starter = block(rc_source, "firmware_update_start_adguardhome(void)")
 assert '"/usr/bin/adguardhome.sh", "start"' in adguard_starter

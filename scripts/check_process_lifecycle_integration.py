@@ -1017,6 +1017,12 @@ assert "firmware_update_snapshot_iappd_service(snapshot)" in firmware_snapshot
 assert "firmware_update_restore_iappd_service(snapshot)" in firmware_restore
 assert 'system("/usr/bin/iappd.sh test")' in rc_source
 assert 'system("/usr/bin/iappd.sh start")' in rc_source
+assert "firmware_update_snapshot_wireguard_service(snapshot)" in firmware_snapshot
+assert "firmware_update_restore_wireguard_service(snapshot)" in firmware_restore
+assert 'system("/usr/bin/wireguard.sh status")' in rc_source
+assert "int stop_wireguard(void)" in services_source
+assert 'eval("/usr/bin/wireguard.sh","stop")' in services_source
+assert "start_wireguard()" in rc_source
 assert "auth_stop_status = stop_8021x_all();" in flash
 assert "int vpn_client_stop_status, vpn_server_stop_status, residual_stop_status;" in flash
 assert "stop_vpn_client_under_lifecycle_lock()" in flash

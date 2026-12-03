@@ -50,6 +50,9 @@ cat > "$bin/ip" <<'STUB'
 printf 'ip %s\n' "$*" >> "$WG_TEST_EVENTS"
 case "$*" in
 	"link show dev wg0")
+		if [ "${WG_TEST_IP_SHOW_STATUS+x}" = x ]; then
+			exit "$WG_TEST_IP_SHOW_STATUS"
+		fi
 		[ -f "$WG_TEST_INTERFACE" ] && exit 0
 		exit 1
 		;;
@@ -197,6 +200,26 @@ check_nvram_read_failure wireguard_peerip 44 "$(printf 'wireguard_localip\nwireg
 
 
 sh -n "$script"
+# The read-only status command distinguishes present, absent and
+# uninspectable interface state without changing firewall, NVRAM or key files.
+: > "$WG_TEST_EVENTS"
+: > "$WG_TEST_NVRAM_LOG"
+rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_KEY_PATH"
+if /bin/sh "$script" status; then status=0; else status=$?; fi
+assert_status 3 "$status"
+[ ! -e "$WG_TEST_FIREWALL" ] || fail "status changed firewall state while absent"
+[ ! -e "$WG_TEST_KEY_PATH" ] || fail "status staged a private key while absent"
+[ ! -s "$WG_TEST_NVRAM_LOG" ] || fail "status read NVRAM instead of checking the managed interface"
+
+: > "$WG_TEST_INTERFACE"
+if /bin/sh "$script" status; then status=0; else status=$?; fi
+assert_status 0 "$status"
+[ -f "$WG_TEST_INTERFACE" ] || fail "status changed the present WireGuard interface"
+
+if WG_TEST_IP_SHOW_STATUS=2 /bin/sh "$script" status; then status=0; else status=$?; fi
+assert_status 4 "$status"
+[ -f "$WG_TEST_INTERFACE" ] || fail "unknown status changed the WireGuard interface"
+
 : > "$WG_TEST_EVENTS"
 rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_KEY_PATH"
 

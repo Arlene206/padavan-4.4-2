@@ -1,3 +1,11 @@
+## 2026-12-03 — Preserve WireGuard across firmware-update abort
+
+- Added a read-only `wireguard.sh status` contract based on the managed `wg0` interface: exit 0=present, 3=confirmed absent, 4=inspection failure/unknown. It only calls `ip link show`; it does not read NVRAM or modify interface, firewall or key state.
+- Firmware preflight records the WireGuard slot unconditionally (ABSENT when the feature is not compiled) and aborts before teardown when the live status is unknown. Rollback only calls the normal `start_wireguard()` path when the snapshot was RUNNING and the interface is now confirmed absent; this preserves its current NVRAM enable/configuration gate and verifies the interface afterwards.
+- Added policy selective-restore and reverse-order coverage (ZeroTier, WireGuard, AliyunDrive), status exit-code shell tests, firmware notification source assertions and process lifecycle linkage assertions. The existing process-lifecycle workflow already runs the WireGuard lifecycle test. No local shell/C test execution is available; the exact-SHA Actions run is authoritative.
+
+---
+
 ## 2026-12-03 — Restore Ralink IAPP after firmware-update abort
 
 - Added an unconditional tri-state snapshot for Ralink IAPP because `stop_services(0)` always invokes `/usr/bin/iappd.sh stop`. Firmware preparation queries the launcher's existing exact-process `test` action: exit 0 means RUNNING, exit 1 means confirmed ABSENT, and wait, execution or process-inventory errors become UNKNOWN and abort before teardown.

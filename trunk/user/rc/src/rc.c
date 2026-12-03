@@ -1271,6 +1271,39 @@ firmware_update_frp_process_presence(int *scan_error)
 	}
 }
 
+#if defined(APP_WIREGUARD)
+static enum process_presence
+firmware_update_wireguard_process_presence(int *scan_error)
+{
+	int wait_status;
+
+	if (scan_error)
+		*scan_error = 0;
+	errno = 0;
+	wait_status = system("/usr/bin/wireguard.sh status");
+	if (wait_status == -1) {
+		if (scan_error)
+			*scan_error = errno > 0 ? errno : EIO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (!WIFEXITED(wait_status)) {
+		if (scan_error)
+			*scan_error = EIO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	switch (WEXITSTATUS(wait_status)) {
+	case 0:
+		return PROCESS_PRESENCE_RUNNING;
+	case 3:
+		return PROCESS_PRESENCE_ABSENT;
+	default:
+		if (scan_error)
+			*scan_error = EIO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+}
+#endif
+
 static enum process_presence
 firmware_update_iappd_process_presence(int *scan_error)
 {
@@ -1444,6 +1477,36 @@ firmware_update_snapshot_iappd_service(
 		errno = scan_error;
 		logmessage(LOGNAME,
 			   "firmware update aborted: cannot confirm exact Ralink IAPP daemon state (errno=%d)",
+			   scan_error);
+		return -1;
+	}
+	return 0;
+}
+
+static int
+firmware_update_snapshot_wireguard_service(
+	struct firmware_update_service_snapshot *snapshot)
+{
+	enum process_presence presence;
+	int scan_error = 0, record_status;
+
+	if (!snapshot) {
+		errno = EINVAL;
+		return -1;
+	}
+#if defined(APP_WIREGUARD)
+	presence = firmware_update_wireguard_process_presence(&scan_error);
+#else
+	presence = PROCESS_PRESENCE_ABSENT;
+#endif
+	record_status = firmware_update_service_snapshot_record(
+		snapshot, FIRMWARE_UPDATE_SERVICE_WIREGUARD, presence);
+	if (record_status != 0) {
+		if (scan_error <= 0)
+			scan_error = EIO;
+		errno = scan_error;
+		logmessage(LOGNAME,
+			   "firmware update aborted: cannot confirm WireGuard interface state (errno=%d)",
 			   scan_error);
 		return -1;
 	}
@@ -1781,6 +1844,7 @@ firmware_update_snapshot_background_services(
 
 	if (firmware_update_snapshot_frp_service(snapshot) != 0 ||
 	    firmware_update_snapshot_ddnsto_service(snapshot) != 0 ||
+	    firmware_update_snapshot_wireguard_service(snapshot) != 0 ||
 	    firmware_update_snapshot_aldriver_service(snapshot) != 0 ||
 	    firmware_update_snapshot_eapol_service(snapshot) != 0 ||
 	    firmware_update_snapshot_iptv_service(snapshot) != 0 ||
@@ -2259,6 +2323,65 @@ firmware_update_restore_ddnsto_service(
 			   status);
 }
 
+#if defined(APP_WIREGUARD)
+static int
+firmware_update_start_wireguard(void)
+{
+	enum process_presence presence;
+	int scan_error = 0, start_status;
+
+	start_status = start_wireguard();
+	if (start_status != 0)
+		return start_status;
+	presence = firmware_update_wireguard_process_presence(&scan_error);
+	if (presence != PROCESS_PRESENCE_RUNNING) {
+		if (scan_error <= 0)
+			scan_error = EIO;
+		errno = scan_error;
+		return scan_error;
+	}
+	return 0;
+}
+#endif
+
+static void
+firmware_update_restore_wireguard_service(
+	const struct firmware_update_service_snapshot *snapshot)
+{
+#if defined(APP_WIREGUARD)
+	enum process_presence presence;
+	enum firmware_update_service_restore_action action;
+	int scan_error = 0, status;
+
+	if (!firmware_update_service_snapshot_complete(snapshot) ||
+	    !firmware_update_service_should_restore(
+		    snapshot, FIRMWARE_UPDATE_SERVICE_WIREGUARD))
+		return;
+	presence = firmware_update_wireguard_process_presence(&scan_error);
+	action = firmware_update_service_restore_action(
+		snapshot, FIRMWARE_UPDATE_SERVICE_WIREGUARD, presence);
+	if (action == FIRMWARE_UPDATE_RESTORE_SKIP)
+		return;
+	if (action == FIRMWARE_UPDATE_RESTORE_UNKNOWN) {
+		if (scan_error <= 0)
+			scan_error = EIO;
+		logmessage(LOGNAME,
+			   "firmware update rollback cannot safely restore WireGuard (errno=%d)",
+			   scan_error);
+		return;
+	}
+	/* Reuse the normal NVRAM enable gate and verify the managed wg0 interface. */
+	errno = 0;
+	status = firmware_update_start_wireguard();
+	if (status != 0)
+		logmessage(LOGNAME,
+			   "firmware update abort could not restore WireGuard (status=%d)",
+			   status);
+#else
+	(void)snapshot;
+#endif
+}
+
 static void
 firmware_update_restore_aldriver_service(
 	const struct firmware_update_service_snapshot *snapshot)
@@ -2315,6 +2438,10 @@ firmware_update_restore_background_services(
 	}
 
 	for (i = 0; i < count; i++) {
+		if (order[i] == FIRMWARE_UPDATE_SERVICE_WIREGUARD) {
+			firmware_update_restore_wireguard_service(snapshot);
+			continue;
+		}
 		if (order[i] == FIRMWARE_UPDATE_SERVICE_IAPPD) {
 			firmware_update_restore_iappd_service(snapshot);
 			continue;

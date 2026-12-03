@@ -33,6 +33,7 @@ enum firmware_update_service_slot {
 	FIRMWARE_UPDATE_SERVICE_ADGUARDHOME,
 	FIRMWARE_UPDATE_SERVICE_SMARTDNS,
 	FIRMWARE_UPDATE_SERVICE_ZEROTIER,
+	FIRMWARE_UPDATE_SERVICE_WIREGUARD,
 	FIRMWARE_UPDATE_SERVICE_ALDRIVER,
 	FIRMWARE_UPDATE_SERVICE_DDNSTO,
 	FIRMWARE_UPDATE_SERVICE_ADBYBY,
@@ -254,6 +255,8 @@ firmware_update_service_restore_order(
 		FIRMWARE_UPDATE_SERVICE_SMARTDNS,
 		/* ZeroTier is stopped after WireGuard; restore it before AliyunDrive. */
 		FIRMWARE_UPDATE_SERVICE_ZEROTIER,
+		/* WireGuard is stopped after AliyunDrive and before ZeroTier. */
+		FIRMWARE_UPDATE_SERVICE_WIREGUARD,
 		/* AliyunDrive is stopped after WireGuard and before SQM. */
 		FIRMWARE_UPDATE_SERVICE_ALDRIVER,
 		/* DDNSTO is stopped before SQM and AliyunDrive; restore it later. */

@@ -309,6 +309,30 @@ remove_firewall_rules()
 	done
 }
 
+status_wg()
+{
+	local interface_status
+
+	if require_commands ip; then
+		:
+	else
+		log "cannot inspect WireGuard interface: ip command is unavailable"
+		return 4
+	fi
+
+	if ip link show dev "$WG_IFACE" >/dev/null 2>&1; then
+		return 0
+	else
+		interface_status=$?
+	fi
+
+	if [ "$interface_status" -eq 1 ]; then
+		return 3
+	fi
+	log "cannot inspect WireGuard interface (status=$interface_status)"
+	return 4
+}
+
 stop_wg()
 {
 	stop_status=0
@@ -355,8 +379,11 @@ case "$1" in
 	stop)
 		stop_wg
 		;;
+	status)
+		status_wg
+		;;
 	*)
-		echo "Usage: $0 { start | stop }" >&2
+		echo "Usage: $0 { start | stop | status }" >&2
 		exit 2
 		;;
 esac
