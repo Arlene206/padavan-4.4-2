@@ -34,7 +34,8 @@ assert 'SMARTDNS_NO_MKTEMP' in config_test and 'MKTEMP_CALLS' in config_test
 assert 'smartdns_temp_file_create' in config_test
 named_state = body(helper, 'smartdns_named_process_state()\n{', '\n}\n\n# Return start_time')
 process_state = body(helper, 'smartdns_process_state()\n{', '\n}\n\n# Return 0 when absent')
-process_identity = body(helper, 'smartdns_process_identity()\n{', '\n}\n\n# pidof supplies')
+process_identity = body(helper, 'smartdns_process_identity()\n{', '\n}\n\n# Confirm ABSENT')
+process_start_time = body(helper, 'smartdns_read_process_start_time()\n{', '\n}\n\n# Return start_time')
 stop_state = body(helper, 'smartdns_stop_process()\n{', '\n}')
 assert '[ "$#" -eq 1 ] || return 2' in named_state
 assert 'pidof "$_smartdns_name"' in named_state
@@ -61,6 +62,8 @@ assert "procfs finds exact SmartDNS omitted beside a pidof impostor" in test
 assert 'wc -l < "$_smartdns_proc_dir/cmdline"' in process_identity
 assert 'case "$_smartdns_cmdline_lf_count" in' in process_identity
 assert 'smartdns_read_process_start_time "$_smartdns_identity_pid"' in process_identity
+assert 'prefix = expected_pid " ("' in process_start_time
+assert 'smartdns_process_confirm_absent()' in helper
 assert process_identity.index('smartdns_read_process_start_time "$_smartdns_identity_pid"') < process_identity.index('readlink "$_smartdns_proc_dir/exe"') < process_identity.rindex('smartdns_read_process_start_time "$_smartdns_identity_pid"')
 assert '[ "$_smartdns_start_time_after" = "$_smartdns_start_time_before" ] || return 2' in process_identity
 assert "PID identity rejects mixed procfs reads across start_time change" in test

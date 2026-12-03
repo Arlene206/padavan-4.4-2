@@ -279,14 +279,15 @@ pass "PID-scoped stop revalidates executable and start_time before signalling"
 : > "$KILL_LOG"
 create_smartdns_proc 2345 "$smartdns_Bin" "$smartdns_Conf" "" 62345
 SMARTDNS_TEST_REAL_READLINK=$(command -v readlink) || fail "readlink utility is unavailable"
-SMARTDNS_RACE_DONE=0
+SMARTDNS_RACE_TRIGGER="$tmpdir/smartdns-race-trigger"
+rm -f "$SMARTDNS_RACE_TRIGGER"
 readlink()
 {
     if [ "$#" -eq 1 ] &&
        [ "$1" = "$SMARTDNS_PROC_ROOT/2345/exe" ] &&
-       [ "$SMARTDNS_RACE_DONE" -eq 0 ]; then
+       [ ! -e "$SMARTDNS_RACE_TRIGGER" ]; then
         SMARTDNS_RACE_OLD_EXE=$("$SMARTDNS_TEST_REAL_READLINK" "$1") || return $?
-        SMARTDNS_RACE_DONE=1
+        : > "$SMARTDNS_RACE_TRIGGER"
         # Recycle the PID immediately after returning the old executable path.
         write_proc_stat 2345 smartdns 72345
         rm -f "$SMARTDNS_PROC_ROOT/2345/exe"
@@ -303,7 +304,7 @@ if smartdns_process_identity 2345; then
 else
     identity_race_status=$?
 fi
-[ "$SMARTDNS_RACE_DONE" -eq 1 ] || fail "PID reuse during procfs sampling was not injected"
+[ -e "$SMARTDNS_RACE_TRIGGER" ] || fail "PID reuse during procfs sampling was not injected"
 [ "$identity_race_status" -eq 2 ] || fail "mixed procfs identity returned status $identity_race_status instead of UNKNOWN"
 [ ! -s "$KILL_LOG" ] || fail "mixed procfs identity caused a process signal"
 unset -f readlink
