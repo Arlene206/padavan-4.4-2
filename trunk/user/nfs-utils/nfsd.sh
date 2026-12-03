@@ -155,7 +155,7 @@ func_process_start_time()
 {
 	local process_pid="$1"
 	local process_dir="$proc_root/$process_pid"
-	local stat_line stat_tail process_start_time
+	local stat_line stat_tail process_state process_start_time
 	local IFS=' '
 
 	[ -d "$process_dir" ] || return 1
@@ -171,6 +171,11 @@ func_process_start_time()
 	[ "$stat_tail" != "$stat_line" ] || return 2
 	set -- $stat_tail
 	[ "$#" -ge 20 ] || return 2
+	process_state=$1
+	case "$process_state" in
+		R|S|D|T|t|X|Z|x|K|W|P|I) ;;
+		*) return 2 ;;
+	esac
 	process_start_time=${20}
 	case "$process_start_time" in
 		""|*[!0-9]*) return 2 ;;

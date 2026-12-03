@@ -414,6 +414,27 @@ assert_no_command umount
 	exit 1
 }
 
+# A matching daemon with an impossible procfs task-state byte is UNKNOWN.
+# Stop must not send TERM/INT/KILL or withdraw exports from this partial identity.
+reset_fixture
+prepare_running_nfs
+sed 's/) S /) Q /' "$PROC_ROOT/124/stat" > "$tmp_dir/rpc.mountd.stat"
+mv "$tmp_dir/rpc.mountd.stat" "$PROC_ROOT/124/stat"
+mounts_before=$(cat "$MOUNTS_FILE")
+status=$(run_command "" "" stop)
+assert_failed "$status" "NFS stop with invalid process task state"
+assert_no_command kill
+assert_no_command exportfs
+assert_no_command umount
+[ -f "$STATE_DIR/nfsd" ] && [ -f "$STATE_DIR/rpc.mountd" ] || {
+	echo "invalid procfs task state disturbed NFS daemon state" >&2
+	exit 1
+}
+[ "$(cat "$MOUNTS_FILE")" = "$mounts_before" ] || {
+	echo "invalid procfs task state changed NFS mount inventory" >&2
+	exit 1
+}
+
 # An empty comm entry for a live numeric PID is UNKNOWN.
 reset_fixture
 prepare_running_nfs
