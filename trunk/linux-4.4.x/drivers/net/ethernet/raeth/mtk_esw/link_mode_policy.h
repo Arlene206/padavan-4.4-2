@@ -577,6 +577,16 @@ mtk_esw_vlan_port_masks_are_valid(unsigned int member_mask,
 }
 
 /*
+ * MT762x stores VLAN FID in a three-bit field. Reject upper and reserved
+ * bits in the packed VLAN-create UAPI word before esw_vlan_set() masks them.
+ */
+static inline int
+mtk_esw_vlan_entry_info_is_valid(unsigned int vlan4k_info)
+{
+	return (vlan4k_info & ~0x00077FFFU) == 0U;
+}
+
+/*
  * VLAN rules use VID[11:0], priority[18:16] and tagged[24].
  * All other bits are reserved and must not be silently cached.
  */

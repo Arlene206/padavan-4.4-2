@@ -3309,6 +3309,17 @@ jobs:
           vlan_create = source.split("static int vlan_create_entry", 1)[1].split(
               "static int change_port_link_mode_uapi", 1
           )[0]
+          vlan_info_guard = vlan_create.index(
+              "mtk_esw_vlan_entry_info_is_valid(vlan4k_info)"
+          )
+          vlan_mask_guard = vlan_create.index(
+              "mtk_esw_vlan_port_masks_are_valid("
+          )
+          vlan_decode = vlan_create.index("cvid = (vlan4k_info & 0x0FFF)")
+          assert vlan_info_guard < vlan_decode
+          assert vlan_mask_guard < vlan_decode
+          assert "(vlan4k_info & ~0x00077FFFU) == 0U" in policy
+          assert "test_vlan_entry_info_rejects_reserved_fields();" in test
           assert "status = esw_port_attrib_set(" in vlan_create
           assert "status = esw_vlan_pvid_set(" in vlan_create
           assert "return status;" in vlan_create
