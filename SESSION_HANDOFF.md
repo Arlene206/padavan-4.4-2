@@ -7,7 +7,7 @@ Continue the same main-only engineering job. For each logical source/test slice,
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional.
-Every session MUST inspect the live repository state, exact-head Actions, current active task, validation limits, blockers and the precise first action for the next session before context exhaustion.
+Before context exhaustion, every session MUST inspect the live repository state, exact-head Actions, current active task, validation limits, blockers and the precise first action for the next session.
 A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information.
 If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit.
 

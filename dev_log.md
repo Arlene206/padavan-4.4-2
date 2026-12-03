@@ -1,3 +1,12 @@
+## 2026-12-03 — Make the handoff checkpoint's context boundary explicit
+
+- Parent main SHA: 92662b0dd139ac7bff79f753f574096cd08c1707.
+- AI handoff docs #47147136873 failed at the exact-case requirement for the phrase `Before context exhaustion`. The checkpoint rule was present semantically but used lowercase wording; adjusted it to the exact required phrase without changing the rule.
+- USB storage #47147136869 was still running through Transmission/Aria syntax checks; the new SCUT/MentoHUST shell-owned stop assertion had not yet been reached at the last poll. XY-C1 #47147136954 was building the current source tree.
+- This is a continuity wording correction only. Exact-head AI/docs and storage Actions remain pending; L3 remains pending until XY-C1 Build/TRX/artifact completes; L4 is unverified.
+
+---
+
 ## 2026-12-03 — Align handoff checkpoint and storage stop contracts with shell ownership
 
 - Parent main SHA: b2c8cc0b0fa85d1ce85960068c6f3cb9c0c0a6b4.
