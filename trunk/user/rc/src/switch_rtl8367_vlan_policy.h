@@ -2,11 +2,12 @@
 #define SWITCH_RTL8367_VLAN_POLICY_H
 
 /*
- * The bundled RTL8367C SDK reports eight logical ports, a 4-bit FID, a
- * 3-bit 802.1p priority and 12-bit VLAN IDs (with 4095 reserved).
- * Validate full-width public API arguments before composing the ioctl word.
+ * The RTL8367 userland backend accepts logical port selectors 0..13 (the
+ * same bound used by its IGMP static-port API), and packs VLAN member/untag
+ * sets into 16-bit fields. Keep all 14 API port bits while rejecting the
+ * two unused high bits. FID is 4-bit, priority 3-bit, and VID 12-bit.
  */
-#define SWITCH_RTL8367_VALID_PORT_MASK 0xFFU
+#define SWITCH_RTL8367_VALID_PORT_MASK 0x3FFFU
 #define SWITCH_RTL8367_MAX_VID 4094
 #define SWITCH_RTL8367_MAX_FID 0x0F
 #define SWITCH_RTL8367_MAX_PRIORITY 7

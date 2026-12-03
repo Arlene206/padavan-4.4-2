@@ -885,7 +885,7 @@ jobs:
                         "priority & 0x07", "priority & 0xFF",
                         "tagged & 0xFF", "member & 0xFFFF", "untag & 0xFFFF"):
               assert token not in source
-          assert "SWITCH_RTL8367_VALID_PORT_MASK 0xFFU" in policy
+          assert "SWITCH_RTL8367_VALID_PORT_MASK 0x3FFFU" in policy
           assert "SWITCH_RTL8367_MAX_FID 0x0F" in policy
           assert "SWITCH_RTL8367_MAX_VID 4094" in policy
           print("RTL8367 public VLAN APIs validate full-width arguments before ioctl packing: PASS")

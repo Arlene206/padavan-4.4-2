@@ -1,3 +1,11 @@
+## 2026-12-03 — Preserve the RTL8367 legacy API's 14-port VLAN mask
+
+- Review caught a compatibility mismatch in the first VLAN validation draft: the bundled RTL8367C SDK reports an eight-port mask, but `switch_rtl8367.c` is the legacy `/dev/rtl8367` userland backend. Its existing IGMP static-port wrapper explicitly validates port indexes through 13, so using an 8-bit VLAN membership mask would reject valid logical ports 8..13.
+- Corrected the RTL8367 userland VLAN policy to accept `0x0000..0x3FFF`, retaining 14 logical port bits while rejecting bit 14 and above. VID/FID/priority/tag ranges and validate-before-pack behavior are unchanged.
+- Updated host cases to accept bit 13 and reject bit 14; updated the workflow's exact source-contract expected mask. The previous 8-bit draft passed local GNU89 + ASan/UBSan, but the 14-bit correction requires a fresh run.
+- Parent `bc2dc7e7fbbc4562a27ee7b7f89785b0921640f5`: workflow-size #47229459672 PASS; AI docs #47229459466 PASS; Switch CLI #47229459606 had all new VLAN steps PASS and was still running later MDIO checks; XY-C1 #47229461411, NVRAM #47229459522 and process inventory #47229459551 were in progress.
+- No firmware or physical-router validation is implied.
+
 ## 2026-12-03 — Reject RTL8367 VLAN arguments before lossy ioctl packing
 
 - The in-tree RTL8367C SDK defines eight logical ports (`RTK_MAX_NUM_OF_PORT=8`, `RTK_MAX_PORT_MASK=0xFF`) and a 4-bit FID (`RTK_FID_MAX=0xF`). The userland RTL8367 VLAN wrappers previously applied masks to VID, FID, priority, tag selector and member/untag masks before packing, so oversized/negative inputs could silently alias a different valid configuration.
