@@ -37,6 +37,7 @@
 #include "modem_sr_status_policy.h"
 #include "modem_sg_module_policy.h"
 #include "modem_wan_start_policy.h"
+#include "service_wait_policy.h"
 #include "modem_qmi_status_file.h"
 #include "modem_qmi_owner_file.h"
 
@@ -192,7 +193,7 @@ out_unlock:
 
 int mdev_sg_main(int argc, char **argv)
 {
-	int isLock, module_load_status, module_presence;
+	int isLock, module_load_status, module_presence, wait_status, wait_errno;
 	int hotplug_action;
 	int modem_zcd_api_result, modem_zcd_read_errno, modem_zcd_status, use_sr_mod;
 	char *modem_zcd_value = NULL;
@@ -244,8 +245,17 @@ int mdev_sg_main(int argc, char **argv)
 
 	if (use_sr_mod) {
 		module_load_status = module_smart_load("sr_mod", NULL);
-		if (module_load_status != 0)
-			sleep(1);
+		if (module_load_status != 0) {
+			wait_status = service_wait_seconds(1);
+			if (wait_status != 0) {
+				wait_errno = errno > 0 ? errno : EIO;
+				logmessage("USB",
+					   "cannot complete SCSI generic module settle wait for %s (errno=%d)",
+					   device_name, wait_errno);
+				file_unlock(isLock);
+				return 1;
+			}
+		}
 
 		module_presence = is_module_loaded_status("sr_mod");
 		if (modem_sg_module_ready_status(module_presence) != 0) {
@@ -283,6 +293,7 @@ int mdev_sg_main(int argc, char **argv)
 int mdev_sr_main(int argc, char **argv)
 {
 	int isLock, path_len, eject_status, unload_status, module_status;
+	int wait_status, wait_errno;
 	int hotplug_action;
 	char *device_name, *action;
 
@@ -332,7 +343,12 @@ int mdev_sr_main(int argc, char **argv)
 		logmessage("USB", "SCSI CD eject failed for %s (status=%d)",
 			   device_name, eject_status);
 
-	sleep(1);
+	wait_status = service_wait_seconds(1);
+	wait_errno = (wait_status != 0) ? (errno > 0 ? errno : EIO) : 0;
+	if (wait_status != 0)
+		logmessage("USB",
+			   "SCSI CD eject settle wait incomplete for %s (errno=%d)",
+			   device_name, wait_errno);
 	/* Always attempt safe unload. A helper success includes the in-use no-op;
 	 * if it reports failure, distinguish an already-absent module from an
 	 * unknown or still-present module before deciding whether to fail. */
@@ -342,6 +358,13 @@ int mdev_sr_main(int argc, char **argv)
 		logmessage("USB",
 			   "sr_mod unload incomplete for %s (helper=%d, presence=%d)",
 			   device_name, unload_status, module_status);
+
+	if (wait_status != 0) {
+		usb_dbg("(%s): SCSI CD settle wait incomplete; safe unload was attempted.\n",
+			device_name);
+		file_unlock(isLock);
+		return 1;
+	}
 
 	if (modem_sr_completion_status(eject_status, unload_status,
 				       module_status) != 0) {

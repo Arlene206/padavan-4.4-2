@@ -1,3 +1,13 @@
+## 2026-12-03 — Preserve USB ZeroCD settle intervals across EINTR
+
+- Parent main SHA: ab5722b6bceeb519c3bc044dedb54f829f4051a2.
+- `mdev_sg_main()` and `mdev_sr_main()` used raw one-second sleeps around SCSI-generic module readiness and CD-eject cleanup. A handled signal could return early and race the module-presence probe or unload attempt. Both use the shared bounded `service_wait_seconds()` helper now.
+- SG reports a bounded wait failure before making the module-readiness decision. CD handling still attempts the safe module unload even when the settle wait fails, then reports the overall hotplug action as failed.
+- Extended the existing storage hotplug source contract to assert both call orders and fail paths; the workflow already watches `hotplug_usb.c` and the shared wait policy/test.
+- Exact-head Actions pending at commit creation; no full firmware or physical-device result claimed.
+
+---
+
 ## 2026-12-03 — Accept wrapped Optware stop-error calls in storage source contract
 
 - Parent main SHA: 9e1ae76a2b49575019a0036800cf5f251a6ff576.

@@ -788,6 +788,24 @@ jobs:
               assert "hotplug_action = get_hotplug_action(action);" in body
               assert "if (hotplug_action < 0)" in body
               assert body.index("if (hotplug_action < 0)") < body.index("if (hotplug_action == HOTPLUG_ACTION_REMOVE)")
+
+          assert '#include "service_wait_policy.h"' in hotplug_usb
+          sg_hotplug = function_body(hotplug_usb, "int mdev_sg_main(")
+          assert "if (module_load_status != 0) {" in sg_hotplug
+          sg_wait = sg_hotplug.index("wait_status = service_wait_seconds(1);")
+          sg_wait_error = sg_hotplug.index("if (wait_status != 0)", sg_wait)
+          sg_wait_unlock = sg_hotplug.index("file_unlock(isLock);", sg_wait_error)
+          sg_probe = sg_hotplug.index('module_presence = is_module_loaded_status("sr_mod");')
+          assert sg_wait < sg_wait_error < sg_wait_unlock < sg_probe
+          assert "cannot complete SCSI generic module settle wait" in sg_hotplug
+          sr_hotplug = function_body(hotplug_usb, "int mdev_sr_main(")
+          sr_wait = sr_hotplug.index("wait_status = service_wait_seconds(1);")
+          sr_unload = sr_hotplug.index('unload_status = module_smart_unload("sr_mod", 1);')
+          sr_wait_error = sr_hotplug.index("if (wait_status != 0)", sr_unload)
+          sr_complete = sr_hotplug.index("if (modem_sr_completion_status(", sr_wait_error)
+          assert sr_wait < sr_unload < sr_wait_error < sr_complete
+          assert "safe unload was attempted" in sr_hotplug
+          assert "sleep(1)" not in sg_hotplug and "sleep(1)" not in sr_hotplug
           wdm_hotplug = function_body(hotplug_usb, "mdev_wdm_main(")
           assert wdm_hotplug.index("if (hotplug_action < 0)") < wdm_hotplug.index("unlink(QMI_CLIENT_ID)")
 
