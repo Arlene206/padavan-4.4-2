@@ -38,7 +38,7 @@ sed -e "s@/tmp/.dns-forwarder.lifecycle.lock@$tmp/lock/.lock@" \
       printf " 0" >> "$PL_PROC_ROOT/123/stat"\
       fake_index=$((fake_index + 1))\
     done\
-    printf " 2000\\\\n" >> "$PL_PROC_ROOT/123/stat"\
+    printf " 2000\n" >> "$PL_PROC_ROOT/123/stat"\
   fi' \
   -e '/dns_forwarder_signal_start="$2"/a\
   if [ "${FAKE_PID_REUSE_BEFORE_SIGNAL:-0}" = 1 ] && [ "$dns_forwarder_signal_pid" = 123 ]; then\
@@ -327,7 +327,7 @@ rm -rf "$PL_PROC_ROOT/123"
 
 # Recycle the PID while the executable symlink is being checked. The stat
 # sample after -ef must reject the mixed observations before signalling.
-printf '%s\\n' 123 > "$FAKE_RUNNING_FILE"
+printf '%s\n' 123 > "$FAKE_RUNNING_FILE"
 rm -rf "$PL_PROC_ROOT/123"
 : > "$FAKE_SIGNAL_LOG"
 FAKE_PID_REUSE_DURING_EXE_CHECK=1
