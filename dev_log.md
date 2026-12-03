@@ -720,3 +720,10 @@
 
 ---
 
+
+
+## 2026-12-03 — Correct the UPnP lifecycle checker translation unit
+
+- Exact-head process lifecycle run #47212745231 on `2e2b35843eb022157aedcc9588cd23383aea37fe` compiled and passed the modem WAN status policy regression and `check_modem_wan_start_status.py`, then failed in `check_process_lifecycle_integration.py`.
+- The checker located `start_upnp(void)` in `services_ex.c` but incorrectly searched the older `services.c` source buffer for `start_upnp_locked(void)`. The locked implementation is also defined in `services_ex.c`.
+- Corrected the source-contract lookup to use the same `lifecycle_services_ex` translation unit. No production runtime code changed; the new exact-head process lifecycle run must pass this regression before the checker repair is considered validated.

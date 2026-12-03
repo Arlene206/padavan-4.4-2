@@ -2771,7 +2771,7 @@ upnp_start_entry = c_function_body(lifecycle_services_ex, "int\nstart_upnp(void)
 assert upnp_start_entry.index("miniupnpd_lifecycle_lock_acquire()") < upnp_start_entry.index(
     "start_upnp_locked()"
 )
-upnp_start_locked = c_function_body(services_source, "start_upnp_locked(void)")
+upnp_start_locked = c_function_body(lifecycle_services_ex, "start_upnp_locked(void)")
 already_running = upnp_start_locked.index('if (state == PROCESS_PRESENCE_RUNNING)')
 config_publish = upnp_start_locked.index("miniupnpd_config_publish(")
 assert already_running < config_publish
