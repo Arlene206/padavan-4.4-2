@@ -32,6 +32,8 @@
 #include "detect_internet_nvram_policy.h"
 #include "detect_internet_host_policy.h"
 #include "process_presence_start_policy.h"
+#include "service_daemon_wait_policy.h"
+#include "service_wait_policy.h"
 #include "detect_internet_notification_policy.h"
 #include <process_inventory.h>
 #include <process_pidfile.h>
@@ -40,6 +42,7 @@
 #define DI_MAX_HOSTS	6
 #define DI_STATUS_INIT	2
 #define DI_PID_FILE	"/var/run/detect_internet.pid"
+#define DI_START_READY_ATTEMPTS	8U
 
 static struct sockaddr_in    di_host_sa[DI_MAX_HOSTS];
 static int                   di_host_ok[DI_MAX_HOSTS];
@@ -581,6 +584,46 @@ stop_detect_internet(void)
 	return kill_services_with_pidfiles(services, pidfiles, "detect_internet", 0, 3, 1);
 }
 
+static int
+detect_internet_pidfile_presence(void *context, const char *daemon_name)
+{
+	struct process_identity identity;
+
+	(void)context;
+	return process_pidfile_read_identity(DI_PID_FILE, daemon_name, &identity);
+}
+
+static int
+detect_internet_wait_sleep_us(void *context, unsigned int microseconds)
+{
+	(void)context;
+	return service_wait_microseconds(microseconds);
+}
+
+/*
+ * _eval() waits for daemon()'s launcher parent, not the detached monitor.
+ * Require its validated PID-file identity to remain present across a bounded
+ * settling interval before reporting the requested monitor as started.
+ */
+static int
+detect_internet_wait_for_ready(void)
+{
+	static const struct service_daemon_wait_ops wait_ops = {
+		detect_internet_pidfile_presence,
+		detect_internet_wait_sleep_us
+	};
+
+	if (service_daemon_wait_for_stable_presence("detect_internet",
+						    DI_START_READY_ATTEMPTS,
+						    &wait_ops, NULL) == 0) {
+		errno = 0;
+		return 0;
+	}
+	if (errno <= 0)
+		errno = EIO;
+	return errno;
+}
+
 int
 start_detect_internet(int autorun_time)
 {
@@ -590,13 +633,23 @@ start_detect_internet(int autorun_time)
 		NULL,		/* -aX */
 		NULL
 	};
+	int status;
 
 	if (autorun_time > 0) {
 		snprintf(arun, sizeof(arun), "-a%u", autorun_time);
 		di_argv[1] = arun;
 	}
 
-	return _eval(di_argv, NULL, 0, NULL);
+	status = _eval(di_argv, NULL, 0, NULL);
+	if (status != 0)
+		return status;
+
+	status = detect_internet_wait_for_ready();
+	if (status != 0)
+		logmessage("detect_internet",
+			   "daemon did not reach stable PID-file readiness after launch (status=%d)",
+			   status);
+	return status;
 }
 
 int

@@ -13,6 +13,7 @@
 } while (0)
 
 struct fake_wait {
+	const char *expected_daemon;
 	int states[MAX_EVENTS];
 	int errors[MAX_EVENTS];
 	unsigned int state_count;
@@ -29,7 +30,8 @@ fake_is_running(void *context, const char *daemon)
 	unsigned int index;
 	int state;
 
-	if (!fake || !daemon || strcmp(daemon, "detect_link") != 0) {
+	if (!fake || !daemon || !fake->expected_daemon ||
+	    strcmp(daemon, fake->expected_daemon) != 0) {
 		errno = EINVAL;
 		return PROCESS_PRESENCE_UNKNOWN;
 	}
@@ -66,6 +68,7 @@ static void
 fake_reset(struct fake_wait *fake)
 {
 	memset(fake, 0, sizeof(*fake));
+	fake->expected_daemon = "detect_link";
 }
 
 static void
@@ -100,6 +103,30 @@ test_absent_pid_file_then_stable_ready_identity(void)
 	fake_reset(&fake);
 	fake_set_states(&fake, states, NULL, 4);
 	CHECK(service_daemon_wait_for_stable_presence("detect_link", 8,
+						      &fake_ops, &fake) == 0);
+	CHECK(fake.state_index == 4);
+	CHECK(fake.delay_count == 3);
+	CHECK(fake.delays[0] == 100000U);
+	CHECK(fake.delays[1] == 100000U);
+	CHECK(fake.delays[2] == 500000U);
+	return 0;
+}
+
+static int
+test_detect_internet_daemon_reaches_stable_pidfile_readiness(void)
+{
+	struct fake_wait fake;
+	const int states[] = {
+		PROCESS_PRESENCE_ABSENT,
+		PROCESS_PRESENCE_ABSENT,
+		PROCESS_PRESENCE_RUNNING,
+		PROCESS_PRESENCE_RUNNING
+	};
+
+	fake_reset(&fake);
+	fake.expected_daemon = "detect_internet";
+	fake_set_states(&fake, states, NULL, 4);
+	CHECK(service_daemon_wait_for_stable_presence("detect_internet", 8,
 						      &fake_ops, &fake) == 0);
 	CHECK(fake.state_index == 4);
 	CHECK(fake.delay_count == 3);
@@ -204,6 +231,7 @@ int
 main(void)
 {
 	CHECK(test_absent_pid_file_then_stable_ready_identity() == 0);
+	CHECK(test_detect_internet_daemon_reaches_stable_pidfile_readiness() == 0);
 	CHECK(test_transient_daemon_exit_is_not_reported_ready() == 0);
 	CHECK(test_unknown_pid_file_state_fails_immediately() == 0);
 	CHECK(test_identity_disappearing_after_first_probe_fails() == 0);

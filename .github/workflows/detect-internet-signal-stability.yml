@@ -5,6 +5,9 @@ on:
     paths:
       - ".github/workflows/detect-internet-signal-stability.yml"
       - "trunk/user/rc/src/detect_internet.c"
+      - "trunk/user/rc/src/service_daemon_wait_policy.h"
+      - "trunk/user/rc/src/service_wait_policy.h"
+      - "trunk/user/rc/src/tests/service_daemon_wait_policy.c"
       - "trunk/user/rc/src/detect_internet_host_policy.h"
       - "trunk/user/rc/src/tests/detect_internet_host_policy.c"
       - "trunk/user/rc/src/detect_internet_signal_policy.h"
@@ -22,6 +25,9 @@ on:
     paths:
       - ".github/workflows/detect-internet-signal-stability.yml"
       - "trunk/user/rc/src/detect_internet.c"
+      - "trunk/user/rc/src/service_daemon_wait_policy.h"
+      - "trunk/user/rc/src/service_wait_policy.h"
+      - "trunk/user/rc/src/tests/service_daemon_wait_policy.c"
       - "trunk/user/rc/src/detect_internet_host_policy.h"
       - "trunk/user/rc/src/tests/detect_internet_host_policy.c"
       - "trunk/user/rc/src/detect_internet_signal_policy.h"
@@ -60,6 +66,14 @@ jobs:
             trunk/user/rc/src/tests/detect_internet_host_policy.c \
             -o /tmp/detect-internet-host-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/detect-internet-host-policy
+      - name: Compile and run bounded detached-daemon readiness regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src -I trunk/user/shared/src \
+            trunk/user/rc/src/tests/service_daemon_wait_policy.c \
+            -o /tmp/detect-internet-daemon-readiness
+          ASAN_OPTIONS=detect_leaks=1 /tmp/detect-internet-daemon-readiness
       - name: Compile and run Internet status NVRAM retry regression
         run: |
           set -eu
@@ -302,6 +316,31 @@ jobs:
           assert resume_load < resume_failure < resume_retry < resume_return < resume_delay
           assert "nvram_get_int(" not in resume_settings and "nvram_safe_get_int(" not in resume_settings
           assert 'detect_internet_read_int_setting(detect_internet_nvram_get_checked,NULL,"di_notify_delay",INT_MIN,INT_MAX,0,&delay_time)' in resume_compact
+          assert '#include "service_daemon_wait_policy.h"' in detect
+          assert '#include "service_wait_policy.h"' in detect
+          assert "DI_START_READY_ATTEMPTS 8U" in detect
+          pidfile_presence = body(
+              detect, "detect_internet_pidfile_presence(void *context, const char *daemon_name)")
+          assert "process_pidfile_read_identity(DI_PID_FILE, daemon_name, &identity)" in pidfile_presence
+          wait_sleep = body(
+              detect, "detect_internet_wait_sleep_us(void *context, unsigned int microseconds)")
+          assert "service_wait_microseconds(microseconds)" in wait_sleep
+          ready_wait = body(detect, "detect_internet_wait_for_ready(void)")
+          assert 'service_daemon_wait_for_stable_presence("detect_internet"' in ready_wait
+          assert "DI_START_READY_ATTEMPTS" in ready_wait
+          start_detect = body(detect, "start_detect_internet(int autorun_time)")
+          start_compact = "".join(start_detect.split())
+          launch_at = start_compact.index("status=_eval(di_argv,NULL,0,NULL);")
+          launch_gate = start_compact.index("if(status!=0)", launch_at)
+          ready_at = start_compact.index("status=detect_internet_wait_for_ready();", launch_gate)
+          assert launch_at < launch_gate < ready_at
+          assert "daemon did not reach stable PID-file readiness after launch" in start_detect
+          ready_test = (rc / "tests/service_daemon_wait_policy.c").read_text()
+          for marker in ("test_detect_internet_daemon_reaches_stable_pidfile_readiness",
+                         'fake.expected_daemon = "detect_internet"',
+                         "service detached-daemon readiness policy: PASS"):
+              assert marker in ready_test
+
           notify_run = body(detect, "notify_run_detect_internet(int delay_time)")
           notify_run_compact = "".join(notify_run.split())
           delay_write = notify_run_compact.index(
@@ -490,6 +529,9 @@ jobs:
           paths = (
               ".github/workflows/detect-internet-signal-stability.yml",
               "trunk/user/rc/src/detect_internet.c",
+              "trunk/user/rc/src/service_daemon_wait_policy.h",
+              "trunk/user/rc/src/service_wait_policy.h",
+              "trunk/user/rc/src/tests/service_daemon_wait_policy.c",
               "trunk/user/rc/src/detect_internet_host_policy.h",
               "trunk/user/rc/src/tests/detect_internet_host_policy.c",
               "trunk/user/rc/src/detect_internet_signal_policy.h",
