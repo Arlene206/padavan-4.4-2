@@ -172,9 +172,17 @@ def main():
         if label.startswith("GNU L"):
             branch = branch.split("case 'K':", 1)[0]
         guard = branch.find("bb_tar_extended_header_size_is_bounded(file_header->size)")
+        extent_guard = branch.find("bb_tar_archive_member_size_is_bounded(")
+        read_payload = branch.find("xread(")
+        advance_offset = branch.find("archive_handle->offset += file_header->size;")
         alloc = branch.find(allocation)
         require(guard >= 0 and alloc > guard,
                 label + " must be size-checked before xzalloc")
+        require(extent_guard >= 0
+                and "file_header->size, OFF_T_MAX))" in branch[extent_guard:read_payload]
+                and read_payload > extent_guard
+                and advance_offset > extent_guard,
+                label + " must bound padded payload extent before read/offset advance")
         require("free(" + free_name + ");" in branch[:alloc]
                 and free_name + " = NULL;" in branch[:alloc]
                 and "goto skip_ext_hdr;" in branch[:alloc],
@@ -192,6 +200,7 @@ def main():
     require("test_extended_header_size_limit" in unit
             and "test_pax_size_decimal_parser_rejects_ambiguous_and_overflow_values" in unit
             and "test_member_extent_check_includes_tar_block_padding" in unit
+            and "last_aligned - 512, 513" in unit
             and "test_tar_block_offset_saturates_without_signed_overflow" in unit
             and "test_pax_record_length_covers_length_prefix" in unit
             and "BB_TAR_EXTENDED_HEADER_MAX_SIZE" in unit,

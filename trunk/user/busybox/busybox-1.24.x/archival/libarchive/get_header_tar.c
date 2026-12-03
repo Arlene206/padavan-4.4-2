@@ -468,6 +468,9 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 			p_longname = NULL;
 			goto skip_ext_hdr;
 		}
+		if (!bb_tar_archive_member_size_is_bounded(archive_handle->offset,
+						  file_header->size, OFF_T_MAX))
+			bb_error_msg_and_die("GNU long-name payload exceeds archive offset range");
 		/* free: paranoia: tar with several consecutive longnames */
 		free(p_longname);
 		/* For paranoia reasons we allocate extra NUL char */
@@ -486,6 +489,9 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 			p_linkname = NULL;
 			goto skip_ext_hdr;
 		}
+		if (!bb_tar_archive_member_size_is_bounded(archive_handle->offset,
+						  file_header->size, OFF_T_MAX))
+			bb_error_msg_and_die("GNU long-link payload exceeds archive offset range");
 		free(p_linkname);
 		p_linkname = xzalloc(file_header->size + 1);
 		xread(archive_handle->src_fd, p_linkname, file_header->size);

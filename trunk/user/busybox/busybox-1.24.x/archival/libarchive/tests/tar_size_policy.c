@@ -118,6 +118,8 @@ test_member_extent_check_includes_tar_block_padding(void)
 	assert(bb_tar_archive_member_size_is_bounded(0, 0, maximum));
 	assert(bb_tar_archive_member_size_is_bounded(0, 1, maximum));
 	assert(bb_tar_archive_member_size_is_bounded(last_aligned - 512, 1, maximum));
+	assert(bb_tar_archive_member_size_is_bounded(last_aligned - 512, 512, maximum));
+	assert(!bb_tar_archive_member_size_is_bounded(last_aligned - 512, 513, maximum));
 	assert(bb_tar_archive_member_size_is_bounded(last_aligned, 0, maximum));
 	assert(!bb_tar_archive_member_size_is_bounded(last_aligned, 1, maximum));
 	assert(!bb_tar_archive_member_size_is_bounded((off_t)-1, 0, maximum));
