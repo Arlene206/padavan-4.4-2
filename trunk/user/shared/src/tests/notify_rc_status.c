@@ -1,12 +1,32 @@
 #define _GNU_SOURCE
+#include <errno.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <unistd.h>
+
 static char test_notify_dir[512];
 static char test_incomplete_dir[512];
+static int test_openat_create_failure_on;
+static int test_openat_create_calls;
+static int test_unlinkat_eintr_remaining;
+static int test_unlinkat_calls;
+
+static int notify_rc_status_test_openat(int dir_fd, const char *name,
+					int flags, mode_t mode);
+static int notify_rc_status_test_unlinkat(int dir_fd, const char *name,
+						  int flags);
+
 #define DIR_RC_NOTIFY test_notify_dir
 #define DIR_RC_INCOMPLETE test_incomplete_dir
 #define RC_NOTIFY_OWNER geteuid()
+#define RC_NOTIFY_QUEUE_OPENAT notify_rc_status_test_openat
+#define RC_NOTIFY_QUEUE_UNLINKAT notify_rc_status_test_unlinkat
 #define kill notify_rc_status_test_kill
 #include "../notify_rc.c"
 #undef kill
+#undef RC_NOTIFY_QUEUE_OPENAT
+#undef RC_NOTIFY_QUEUE_UNLINKAT
 
 #include <assert.h>
 #include <stdio.h>
@@ -17,6 +37,32 @@ static char test_incomplete_dir[512];
 
 static int test_kill_calls;
 static int test_kill_failure;
+
+static int
+notify_rc_status_test_openat(int dir_fd, const char *name, int flags, mode_t mode)
+{
+	if (flags & O_CREAT) {
+		++test_openat_create_calls;
+		if (test_openat_create_failure_on > 0 &&
+		    test_openat_create_calls == test_openat_create_failure_on) {
+			errno = EIO;
+			return -1;
+		}
+	}
+	return openat(dir_fd, name, flags, mode);
+}
+
+static int
+notify_rc_status_test_unlinkat(int dir_fd, const char *name, int flags)
+{
+	++test_unlinkat_calls;
+	if (test_unlinkat_eintr_remaining > 0) {
+		--test_unlinkat_eintr_remaining;
+		errno = EINTR;
+		return -1;
+	}
+	return unlinkat(dir_fd, name, flags);
+}
 
 int
 notify_rc_status_test_kill(pid_t pid, int signal_number)
@@ -55,6 +101,17 @@ assert_marker(const char *directory, const char *name)
 }
 
 static void
+assert_marker_absent(const char *directory, const char *name)
+{
+	char path[1024];
+	struct stat st;
+	int length = snprintf(path, sizeof(path), "%s/%s", directory, name);
+	assert(length > 0 && length < (int)sizeof(path));
+	errno = 0;
+	assert(lstat(path, &st) < 0 && errno == ENOENT);
+}
+
+static void
 test_queue_failure_is_reported(void)
 {
 	assert(mkdir(DIR_RC_NOTIFY, 0700) == 0);
@@ -75,6 +132,24 @@ test_success_and_duplicate_queue_are_reported(void)
 
 	assert(notify_rc_status("restart_firewall") == 0);
 	assert(test_kill_calls == 2);
+}
+
+static void
+test_failed_enqueue_retries_incomplete_rollback(void)
+{
+	test_openat_create_failure_on = 2;
+	test_openat_create_calls = 0;
+	test_unlinkat_eintr_remaining = 2;
+	test_unlinkat_calls = 0;
+	errno = 0;
+	assert(notify_rc_status("retry_cleanup") == -1);
+	assert(errno == EIO);
+	assert(test_openat_create_calls == 2);
+	assert(test_unlinkat_calls == 3);
+	assert(test_unlinkat_eintr_remaining == 0);
+	assert_marker_absent(DIR_RC_INCOMPLETE, "retry_cleanup");
+	assert(test_kill_calls == 2);
+	test_openat_create_failure_on = 0;
 }
 
 static void
@@ -125,6 +200,7 @@ main(void)
 
 	test_queue_failure_is_reported();
 	test_success_and_duplicate_queue_are_reported();
+	test_failed_enqueue_retries_incomplete_rollback();
 	test_signal_failure_keeps_queued_status_successful();
 	test_invalid_or_unsafe_queue_is_rejected();
 	assert(rmdir(root) == 0);

@@ -62,8 +62,12 @@ notify_rc_internal(const char *event_name, int wait_sec)
 
 fail:
 	saved_errno = errno ? errno : EIO;
-	if (incomplete_created && incomplete_dir_fd >= 0)
-		unlinkat(incomplete_dir_fd, event_name, 0);
+	if (incomplete_created && incomplete_dir_fd >= 0 &&
+	    rc_notify_queue_unlinkat_retry(incomplete_dir_fd, event_name, 0) != 0 &&
+	    errno != ENOENT)
+		fprintf(stderr,
+			"notify_rc: incomplete marker rollback failed (errno=%d)\n",
+			errno);
 	if (notify_dir_fd >= 0)
 		close(notify_dir_fd);
 	if (incomplete_dir_fd >= 0)
