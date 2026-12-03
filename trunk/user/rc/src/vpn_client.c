@@ -58,6 +58,9 @@
 static int xl2tpd_killed_vpnc = 0;
 
 static int
+restart_vpn_client_locked(void);
+
+static int
 control_xl2tpd(const char *cmd, const char *lac)
 {
 	char buf[32];

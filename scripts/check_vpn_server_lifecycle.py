@@ -1057,6 +1057,19 @@ full_abort = wan_full_stop.index("goto abort_resume_detect;", full_gate)
 full_fence = wan_full_stop.index(fence_call)
 require(wan_full_stop.index(vpn_stop_call) < full_kill < full_gate < full_abort < full_fence,
         "WAN full stop must fence old callbacks only after the previous daemon stop succeeds")
+restart_client_prototype = "static int\nrestart_vpn_client_locked(void);"
+restart_client_definition = "static int\nrestart_vpn_client_locked(void)\n{"
+restart_client_prototype_pos = vpn_client.find(restart_client_prototype)
+restart_client_wrapper_pos = vpn_client.find("stop_vpn_client_under_lifecycle_lock(void)")
+restart_client_call_pos = vpn_client.find(
+    "restart_status = restart_vpn_client_locked();",
+    restart_client_wrapper_pos)
+restart_client_definition_pos = vpn_client.rfind(restart_client_definition)
+require(restart_client_prototype_pos >= 0 and
+        restart_client_prototype_pos < restart_client_wrapper_pos <
+        restart_client_call_pos < restart_client_definition_pos,
+        "VPN client locked restart helper must be forward-declared before rollback use and defined afterward")
+
 require("stop_status = stop_vpn_client_locked();" in client_stop_under_lock and
         "if (stop_status != 0)" in client_stop_under_lock and
         "saved_errno = errno ? errno : EIO;" in client_stop_under_lock and
