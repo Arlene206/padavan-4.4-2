@@ -919,10 +919,21 @@ assert "if (stop_status != 0)" in vpn_client_stop
 assert "vpn_server_lifecycle_lock_acquire()" in vpn_client_stop_public
 assert "stop_vpn_client_locked()" in vpn_client_stop_public
 assert "vpn_server_lifecycle_lock_release(lock_fd)" in vpn_client_stop_public
-vpn_server_locked_wrapper = vpn_server.split(
-    "int" + chr(10) + "stop_vpn_server_under_lifecycle_lock(void)", 1
-)[1].split(chr(10) + "int" + chr(10) + "stop_vpn_server(void)", 1)[0]
-assert "return stop_vpn_server_locked();" in vpn_server_locked_wrapper
+vpn_server_locked_wrapper = c_function_body(
+    vpn_server, "stop_vpn_server_under_lifecycle_lock(void)"
+)
+ordered(vpn_server_locked_wrapper, [
+    "xl2tpd_stop_attempted_vpns = 0;",
+    "stop_status = stop_vpn_server_locked();",
+    "if (stop_status != 0)",
+    "saved_errno = errno ? errno : EIO;",
+    "restore_shared_xl2tpd_locked(",
+    "if (restore_status != 0)",
+    "logmessage(VPNS_LOG_NAME,",
+    "errno = saved_errno;",
+    "return stop_status;"
+], "firmware VPN stop rollback after partial teardown")
+assert
 rc_header_vpn = (root / "trunk/user/rc/src/rc.h").read_text()
 assert "int stop_vpn_server_under_lifecycle_lock(void);" in rc_header_vpn
 assert 'process_inventory_scan("xl2tpd", &snapshot)' in vpn_client_stop
