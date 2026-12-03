@@ -137,13 +137,15 @@ dns_forwarder_read_identity() {
     return 1
   fi
 
-  if dns_forwarder_identity_exe=$(readlink "$dns_forwarder_identity_dir/exe" 2>/dev/null); then
+  # BusyBox on supported firmware disables the readlink applet.  The ash
+  # test builtin implements -ef using stat(), so compare the procfs exe link
+  # with the configured daemon inode without adding a missing applet dependency.
+  if [ "$dns_forwarder_identity_dir/exe" -ef "$dns_forwarder_bin" ]; then
     :
   else
     [ -d "$dns_forwarder_identity_dir" ] || return 1
     return 2
   fi
-  [ "$dns_forwarder_identity_exe" = "$dns_forwarder_bin" ] || return 2
   DNS_FORWARDER_PROCESS_START_TIME="$dns_forwarder_identity_start"
   return 0
 }

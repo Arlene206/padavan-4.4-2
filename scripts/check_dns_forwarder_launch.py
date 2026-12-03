@@ -132,8 +132,11 @@ assert "pl_process_start_time" in function_body(
     launcher_script, "dns_forwarder_read_identity()"
 )
 identity_body = function_body(launcher_script, "dns_forwarder_read_identity()")
-assert 'readlink "$dns_forwarder_identity_dir/exe"' in identity_body
-assert 'dns_forwarder_identity_exe" = "$dns_forwarder_bin' in identity_body
+assert '[ "$dns_forwarder_identity_dir/exe" -ef "$dns_forwarder_bin" ]' in identity_body
+assert "readlink" not in identity_body
+busybox_config = read("trunk/configs/boards/busybox.config")
+assert "# CONFIG_READLINK is not set" in busybox_config
+assert "CONFIG_TEST=y" in busybox_config
 assert "pl_process_state dns-forwarder" in process_state_body
 assert "dns_forwarder_inventory_status" in process_state_body
 assert "pl_process_state()" in shared_process_helper
@@ -150,7 +153,8 @@ assert 'dns_forwarder_snapshot="${dns_forwarder_snapshot}' in process_state_body
 assert '123 456' in lifecycle_test
 assert '-TERM 123' in lifecycle_test and '-TERM 456' in lifecycle_test
 assert "FAKE_PIDOF_STATUS=2" in lifecycle_test
-assert "FAKE_READLINK_REUSE=1" in lifecycle_test
+assert "FAKE_PID_REUSE_BEFORE_SIGNAL=1" in lifecycle_test
+assert "FAKE_READLINK_REUSE" not in lifecycle_test
 assert "different executable" in lifecycle_test
 assert "PID reuse after snapshot capture" in lifecycle_test
 assert 'PROCESS_LIFECYCLE_LIB="$script_dir/../../shared/scripts/process_lifecycle.sh"' in lifecycle_test

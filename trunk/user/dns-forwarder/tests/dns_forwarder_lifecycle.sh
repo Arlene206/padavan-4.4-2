@@ -30,6 +30,16 @@ chmod 700 "$tmp/bin/dns-forwarder" "$tmp/bin/unrelated"
 export DNS_FORWARDER_BIN="$tmp/bin/dns-forwarder"
 sed -e "s@/tmp/.dns-forwarder.lifecycle.lock@$tmp/lock/.lock@" \
   -e 's@kill -TERM "$dns_forwarder_signal_pid"@fake_kill -TERM "$dns_forwarder_signal_pid"@' \
+  -e '/dns_forwarder_signal_start="$2"/a\
+  if [ "${FAKE_PID_REUSE_BEFORE_SIGNAL:-0}" = 1 ] && [ "$dns_forwarder_signal_pid" = 123 ]; then\
+    printf "%s (dns-forwarder) S" "$dns_forwarder_signal_pid" > "$PL_PROC_ROOT/$dns_forwarder_signal_pid/stat"\
+    fake_index=0\
+    while [ "$fake_index" -lt 18 ]; do\
+      printf " 0" >> "$PL_PROC_ROOT/$dns_forwarder_signal_pid/stat"\
+      fake_index=$((fake_index + 1))\
+    done\
+    printf " 2000\\n" >> "$PL_PROC_ROOT/$dns_forwarder_signal_pid/stat"\
+  fi' \
   "$source_script" > "$tmp/dns-forwarder.sh"
 chmod 700 "$tmp/dns-forwarder.sh"
 
@@ -83,22 +93,6 @@ printf '%s\n' "$*" >> "$FAKE_LAUNCH_LOG"
 [ "${FAKE_START_NO_PID:-0}" = 1 ] || printf '%s\n' 123 > "$FAKE_RUNNING_FILE"
 exit 0
 STUB
-cat > "$tmp/bin/readlink" <<'STUB'
-#!/bin/sh
-if [ "${FAKE_READLINK_REUSE:-0}" = 1 ] &&
-   [ "$1" = "$PL_PROC_ROOT/123/exe" ] &&
-   [ ! -e "$FAKE_READLINK_COUNT" ]; then
-  : > "$FAKE_READLINK_COUNT"
-  printf '%s (dns-forwarder) S' 123 > "$PL_PROC_ROOT/123/stat"
-  fake_index=0
-  while [ "$fake_index" -lt 18 ]; do
-    printf ' 0' >> "$PL_PROC_ROOT/123/stat"
-    fake_index=$((fake_index + 1))
-  done
-  printf ' 2000\n' >> "$PL_PROC_ROOT/123/stat"
-fi
-exec /usr/bin/readlink "$@"
-STUB
 cat > "$tmp/bin/fake_kill" <<'STUB'
 #!/bin/sh
 printf '%s %s\n' "$1" "$2" >> "$FAKE_SIGNAL_LOG"
@@ -128,7 +122,6 @@ export FAKE_RUNNING_FILE="$tmp/running"
 export FAKE_LAUNCH_LOG="$tmp/launch.log"
 export FAKE_STOP_LOG="$tmp/stop.log"
 export FAKE_SIGNAL_LOG="$tmp/signal.log"
-export FAKE_READLINK_COUNT="$tmp/readlink-count"
 : > "$FAKE_STOP_LOG"
 : > "$FAKE_SIGNAL_LOG"
 export FAKE_ENABLED=1 FAKE_KILL_FAIL=0 FAKE_KILL_KEEP=0
@@ -307,18 +300,18 @@ run_status 2 stop
 rm -f "$FAKE_RUNNING_FILE"
 rm -rf "$PL_PROC_ROOT/789"
 
-# Simulate PID reuse after snapshot capture but before the signal. The new
-# process has the same comm/executable but a different kernel start_time.
+# Simulate PID reuse after the stop snapshot but immediately before
+# identity revalidation.  The replacement has the same executable and comm,
+# but a different kernel start_time; it must never receive the signal.
 printf '%s\n' 123 > "$FAKE_RUNNING_FILE"
 rm -rf "$PL_PROC_ROOT/123"
 : > "$FAKE_SIGNAL_LOG"
-rm -f "$FAKE_READLINK_COUNT"
-FAKE_READLINK_REUSE=1
-export FAKE_READLINK_REUSE
+FAKE_PID_REUSE_BEFORE_SIGNAL=1
+export FAKE_PID_REUSE_BEFORE_SIGNAL
 run_status 1 stop
 [ ! -s "$FAKE_SIGNAL_LOG" ]
 [ "$(cat "$FAKE_RUNNING_FILE")" = 123 ]
-unset FAKE_READLINK_REUSE
+unset FAKE_PID_REUSE_BEFORE_SIGNAL
 rm -f "$FAKE_RUNNING_FILE"
 rm -rf "$PL_PROC_ROOT/123"
 
