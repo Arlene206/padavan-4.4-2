@@ -1,3 +1,46 @@
+## 2026-12-03 — Restore guest-isolation workflow dependency contract
+
+- Beijing checkpoint time (UTC+8): 2026-12-03T13:50:34. This commit adds the guest isolation policy header and regression source back to the Wireless workflow's explicit source-path contract tuple. Both paths were still present in actual push and pull-request filters; the missing tuple entries had weakened the guard against future trigger omissions.
+- The inline workflow checker continues to run the dedicated `check_guest_lan_isolation_status.py` source contract. This change does not alter firmware source.
+- Local test execution was NOT RUN (no local checkout). Exact-head Wireless and AI documentation Actions are PENDING for THIS COMMIT.
+---
+
+## 2026-12-03 — Align shutdown recovery contracts with shared firmware-abort helper
+
+- Commit `0231906ea829275b773c34cbb77e184ead9bc2b2` updates the Process lifecycle, USB storage and HTTPD consumers to assert the shared watchdog/GPIO/optional-SkipDBv2 recovery helper rather than old inline watchdog-only logic.
+- At the last exact-head observation, AI handoff docs #47045377563 and workflow-size guard #47045377476 passed. Process #47045377616, HTTPD #47045377637, USB storage #47045377510 and XY-C1 #47045377552 were IN_PROGRESS. No latest-source firmware L3 claim.
+---
+
+## 2026-12-03 — Restore SkipDBv2 after firmware-update abort
+
+- Source commit `4cab3a9928e24ca78b25caee2716ba9b13de37e3` extends firmware-abort recovery to restart optional SkipDBv2 through the checked `start_skipdbv2()` path while preserving the original preparation errno.
+- SkipDBv2 #47044551419, GPIO button #47044550919 and Process inventory #47044550727 passed. Process lifecycle #47044551246 and HTTPD #47044551004 failed stale checker contracts; USB storage #47044550947 and XY-C1 #47044550837 were in progress before downstream contract correction.
+---
+
+## 2026-12-03 — Pin checked AP DHCP guest-isolation state
+
+- Commit `d33c60f12685223430404c8ef6e276b2e795c605` strengthens the guest-isolation source checker to require checked AP DHCP reads, failure reporting, fail-closed fallback and the dedicated unknown-state regression.
+- Wireless #47043668459 passed. Process #47043668510 failed on the then-stale firmware-abort checker.
+---
+
+## 2026-12-03 — Restore watchdog and GPIO button after firmware-update abort
+
+- Commit `6b307b41aba193c2b3cafc077fb0c4958afbe6d5` adds a shared recovery helper on all four abort paths after `stop_misc()` is attempted; the initiating errno remains authoritative.
+- GPIO #47043608926 passed. XY-C1 #47043608476, USB storage #47043608659 and HTTPD #47043608857 exposed stale checker assumptions, subsequently corrected by descendant commits.
+---
+
+## 2026-12-03 — Report unknown AP DHCP state in guest isolation
+
+- Commit `efea440aa270502285e323dc9721d74ce8537991` replaces the unchecked AP DHCP boolean read with a checked selector, records read failures, and retains fail-closed drop-all INPUT behavior. Added `test_unknown_ap_dhcp_state_is_reported_and_dropped`.
+- Process #47043008090 passed. Wireless #47043004682 was an empty failed run with no jobs; descendant Wireless #47044550606 passed. Commit `0285b39d46829ef069dc7f32ce42200c8482b00e` had removed new path-contract tuple entries, restored by this checkpoint.
+---
+
+## 2026-12-03 — Preserve LAN gateway when DHCP selector is unknown
+
+- Commit `8752bf59ed8bedcf1fbc2827981c1d3eaeabb53e` makes runtime LAN gateway publication use checked DHCP server state and abort before metadata publication on UNKNOWN, avoiding an unintended switch from the lease gateway to static LAN address.
+- Regression covers AP independence, DHCP/static choice, EIO and ENODEV. WAN DHCP callback #47042483208, Process #47042483318, AP/router mode #47042483205 and XY-C1 #47042483340 passed on this source SHA. Later product changes require their own L3 validation.
+---
+
 ## 2026-12-02 — XY-C1 firmware build and TRX verification completed
 
 - XY-C1 run #47040727386 on source/workflow checkpoint `37845ef252721770416ad72d5d6acd4abd740fd4` completed SUCCESS (GitHub Actions updated 2026-12-03T05:20:30Z). Host regression steps, production-input detection, `Build XY-C1`, `Verify TRX output`, and artifact upload all passed.

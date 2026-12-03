@@ -1,56 +1,51 @@
-# Current session handoff — 2026-12-02
+# Current session handoff — 2026-12-03
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main at the start of this documentation checkpoint: `19da89e81ce57b30c541f6d47d8f1754cff6c657`.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Main's three commits after the XY-C1 source checkpoint `37845ef252721770416ad72d5d6acd4abd740fd4` changed two workflow contract files and documentation only; no production source changed.
-- Source work used complete Git trees and one atomic commit per logical task, with non-forced expected-SHA updates. No force push, PR, or backup ref update. No local firmware build or physical-router test was available.
+- Latest production-source baseline: `4cab3a9928e24ca78b25caee2716ba9b13de37e3`; latest main before this workflow/docs commit: `0231906ea829275b773c34cbb77e184ead9bc2b2`.
+- Immutable backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify, move, or delete it.
+- Recent production fixes cover checked LAN DHCP gateway selection, unknown AP DHCP guest isolation, and firmware-abort restoration of watchdog, GPIO button and optional SkipDBv2.
+- Main commit `0231906` updated three stale validator contracts to the shared recovery helper. This checkpoint restores the Wireless workflow's explicit dependency-contract tuple for the guest policy header and test; the actual push and pull-request filters already contained both paths.
+- Changes use GitHub data APIs. No local checkout, target build environment or physical router is available; no local tests were run in this session.
 
 ## Active task
 
-The CPU-watchdog caller/configuration review was completed without finding a new reproducible defect, so no speculative source change was made. The reviewed path is:
+Continue P1 service lifecycle and shutdown-result propagation. The CPU-watchdog caller/configuration review is closed; do not repeat it without new failing evidence.
 
-- `start_services_once()` includes `start_watchdog_cpu()` in the first-error startup aggregation.
-- `RCN_RESTART_WDG` dispatch merges `restart_watchdog_cpu()` into the notification action result.
-- Both paths use the checked `watchdog_cpu` NVRAM read and strict tri-state sysfs postcondition policy; the existing GNU89 policy test and source contract cover the restart behavior.
+The active product slice is the firmware-update abort recovery introduced on main:
+- `rc.c:firmware_update_restore_misc_services()` restores the watchdog and GPIO-button daemon after any abort after `stop_misc()` is attempted. With `APP_SKIPDBV2`, it also restores SkipDBv2 by the checked `start_skipdbv2()` path. Recovery errors are logged independently and the initiating errno is preserved.
+- `flash_firmware()` calls this helper on all four post-`stop_misc()` abort paths.
+- Exact source SHA: `4cab3a9928e24ca78b25caee2716ba9b13de37e3`.
 
-Continue P1 service lifecycle and shutdown-result propagation from the roadmap. Choose a distinct caller-backed defect, add a focused regression, and implement it; do not reopen the completed PID 1 console, RC queue, NFS ACL, or CPU-watchdog slices without new failing evidence.
+## Recent source and validation milestones
 
-## Completed source and validation slices
-
-- `d7ef468e758ed3adfc06530e7536540a88c80aa2` — PID 1 now captures console setup failure, disables recovery-shell launch, and merges the failure into boot DEGRADED status without blocking router initialization. Added policy regression and production source checks.
-- `0188747d4b0f9f2a50e7c306a5a0954bf6c00a87` — startup diagnostics distinguish an unavailable recovery shell from a console recovery path that actually exists.
-- `d4a568c7c81bf99c22a045b5d3601284dcb3d2ed` / `e485c34248c9b5d35cffe6f45bc4a624164558d0` — IPv6 export ACL formatting rejects IPv4-mapped and deprecated IPv4-compatible `::/96` forms rather than widening embedded IPv4 endpoints into /48–/64 prefixes. Regression tests cover dotted-decimal and hexadecimal spellings.
-- `37845ef252721770416ad72d5d6acd4abd740fd4` — XY-C1 production-input filter includes the NFS policy header and regression source.
-- `11e9c6c89b8d84aa206e0531e0f46a95b1ef84cd` — NFS workflow contract asserts those XY-C1 input paths.
-- `0231381ce7c0e4c3869dcac1a5b89df05e4598b5` — watchdog workflow contract asserts the CPU-watchdog production source and test inputs are covered by XY-C1.
-- Queue-workflow follow-ups `1ac2f870c080fa5c8f9c6b60258bdb75e0d64d59`, `15bca76e5c55239760b3accfaea6f2f1ce51d116`, `84f3bc0b8ec7d656ac40aa09d99038097068c4fb`, and `246d3bd141835c89cf8c725541d609bbc856bcd0` repaired source-variable binding and test-fixture loading in the RC notification queue checker; queue run #47038599348 then passed.
-- The initial NFS policy run exposed two incorrectly escaped test-only NUL literals. They were corrected to proper C `'\0'` literals in `e485c342...`; no production policy rollback was needed.
+- `8752bf59ed8bedcf1fbc2827981c1d3eaeabb53e`: LAN runtime gateway publication now fails closed when the checked DHCP-enable selector is UNKNOWN, preserving the previous DHCP gateway. WAN DHCP callback #47042483208, Process #47042483318, AP/router mode #47042483205, and XY-C1 #47042483340 passed on that source SHA.
+- `efea440aa270502285e323dc9721d74ce8537991`: AP guest-isolation DHCP read errors are recorded; fail-closed drop-all INPUT behavior is retained. Added `test_unknown_ap_dhcp_state_is_reported_and_dropped`. Process #47043008090 passed. The Wireless run #47043004682 was an empty failed run with no jobs. Descendant Wireless #47044550606 passed.
+- `6b307b41aba193c2b3cafc077fb0c4958afbe6d5`: a shared helper restores watchdog and GPIO button on all four firmware-abort paths. GPIO #47043608926 passed; the XY-C1, USB storage and HTTPD failures exposed stale consumers still checking the old inline implementation.
+- `4cab3a9928e24ca78b25caee2716ba9b13de37e3`: the same helper now also restores optional SkipDBv2; `start_skipdbv2()` is exported only under `APP_SKIPDBV2`. SkipDBv2 #47044551419 and GPIO #47044550919 passed.
+- `0231906ea829275b773c34cbb77e184ead9bc2b2`: process-lifecycle, storage and HTTPD contracts were moved to the shared helper. AI handoff documentation #47045377563 and workflow-size guard #47045377476 passed. Process lifecycle #47045377616, HTTPD #47045377637, USB storage #47045377510 and XY-C1 #47045377552 were IN_PROGRESS at the last check.
 
 ## Verification boundary
 
-- XY-C1 run #47040727386 on `37845ef252721770416ad72d5d6acd4abd740fd4` is SUCCESS. `Build XY-C1`, `Verify TRX output`, and artifact upload all completed successfully. Artifact: `XY-C1-firmware-37845ef252721770416ad72d5d6acd4abd740fd4`, ID `15688249960`, 12,911,174 bytes.
-- `compare_commits(37845ef..., 19da89e...)` reports three commits and only workflow/documentation files changed; no product-source files changed. The firmware artifact therefore validates the same production-source tree now on main. Firmware L3 is VERIFIED for that tree.
-- NFS daemon start/reload #47040152414 PASS on `e485c342...`; NFS trigger contract #47040874238 PASS on `11e9c6c...`; watchdog lifecycle #47041216501 PASS on `0231381...`; AI handoff documentation contract #47041606668 PASS on `19da89e...`.
-- On exact main `19da89e...`, MiniUPnP NFQUEUE #47041606619, MiniUPnP UDP datagram #47041606592, MiniUPnP descriptor bounds #47041606679, and 802.1x event-loop signal/descriptor safety #47041606601 all completed SUCCESS.
-- Physical-router/hardware L4 remains NOT VERIFIED. No live-router behavior is inferred from host tests or the cross-build.
+- XY-C1 #47045377552 is tied to the latest production source SHA `4cab3a9928e24ca78b25caee2716ba9b13de37e3`; it was IN_PROGRESS at the last poll. Do not claim firmware L3 until Build, TRX verification and artifact upload all pass for this production tree.
+- The older XY-C1 success #47040727386 on `37845ef252721770416ad72d5d6acd4abd740fd4` predates the latest LAN, wireless and firmware-abort source changes and does not verify them.
+- The current work is host/source-contract validation. Physical-router hardware L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and the frozen backup ref once; poll exact-head Actions for the resulting main SHA.
-2. Continue the P1 service lifecycle/shutdown audit with a distinct caller-backed slice (do not repeat the CPU-watchdog review just completed). Inspect stop/rollback return propagation and firmware-update/shutdown gates before changing code.
-3. For any confirmed defect, add a focused regression and perform the necessary host checks; then create all blobs, one complete Git tree, and one commit. Advance `main` only with `force:false` and the observed `expected_sha`.
-4. Inspect Actions attached to the exact source commit. PENDING is not a gate on independent work.
+1. Fetch live `main` and its exact-head push Actions. Check the terminal outcomes for Process #47045377616, HTTPD #47045377637, USB storage #47045377510 and XY-C1 #47045377552; this commit's Wireless and AI documentation runs will have their own exact SHA.
+2. Fix the first causal failure from any red run; do not weaken meaningful coverage. Confirm Build, TRX and artifact for production source `4cab3a9` before making an L3 claim.
+3. After this lifecycle slice is green, continue the P1 queue with a distinct caller-backed stop/rollback defect. Do not repeat the completed CPU-watchdog, PID 1 console, RC queue or NFS ACL slices.
+4. Continue main-only atomic commits with complete Git trees and non-forced expected-SHA ref updates. Keep the frozen backup untouched; do not create PRs or work branches.
 
 ## Mandatory handoff checkpoint
 
-Every session MUST inspect the live repository state and exact-head Actions before ending. The checkpoint is mandatory; a document edit is conditional. Update this active section when a source change or a relevant exact-head Action changes the recorded facts; if all checkpoint facts and the first action remain accurate, leave the file untouched.
+Before ending, reconcile this checkpoint with live main and exact-head Actions. Update this file only when the active task, validation boundary or first next action materially changes.
 
 ## Cross-session execution mandate
 
-This is one continuous repository effort across GPT conversations. Recover once, then execute. An audit is a means, not the default endpoint. One logical slice, one atomic main commit. Use Git data APIs to create all blobs, one tree, one commit, then update main with a non-forced compare-and-swap. Before context exhaustion, finish the current safe slice and record exact source, tests, CI status, and one concrete next action. Do not ask the user what to do next.
+Recover once, then execute. An audit is a means, not the endpoint. One coherent atomic commit per logical task; validate the landed SHA, and leave the next GPT one concrete first action.
 
 # Previous engineering checkpoints and closed-slice history (historical; superseded by the active checkpoint above)
 
