@@ -355,13 +355,19 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 		goto size0;
 	case 'g':	/* pax global header */
 	case 'x': {	/* pax extended header */
-		if ((uoff_t)file_header->size > 0xfffff) /* paranoia */
+		if (!bb_tar_extended_header_size_is_bounded(file_header->size)) /* paranoia */
 			goto skip_ext_hdr;
 		process_pax_hdr(archive_handle, file_header->size, (tar.typeflag == 'g'));
 		goto again_after_align;
 #if ENABLE_FEATURE_TAR_GNU_EXTENSIONS
 /* See http://www.gnu.org/software/tar/manual/html_node/Extensions.html */
 	case 'L':
+		if (!bb_tar_extended_header_size_is_bounded(file_header->size)) {
+			/* Discard stale metadata rather than applying it to a later member. */
+			free(p_longname);
+			p_longname = NULL;
+			goto skip_ext_hdr;
+		}
 		/* free: paranoia: tar with several consecutive longnames */
 		free(p_longname);
 		/* For paranoia reasons we allocate extra NUL char */
@@ -374,6 +380,12 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 		/* so we will do it ourself, this also saves stack */
 		goto again;
 	case 'K':
+		if (!bb_tar_extended_header_size_is_bounded(file_header->size)) {
+			/* Discard stale metadata rather than applying it to a later member. */
+			free(p_linkname);
+			p_linkname = NULL;
+			goto skip_ext_hdr;
+		}
 		free(p_linkname);
 		p_linkname = xzalloc(file_header->size + 1);
 		xread(archive_handle->src_fd, p_linkname, file_header->size);
@@ -394,13 +406,14 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 	}
  skip_ext_hdr:
 	{
-		off_t sz;
+		unsigned long long blocks;
 		bb_error_msg("warning: skipping header '%c'", tar.typeflag);
-		sz = (file_header->size + 511) & ~(off_t)511;
-		archive_handle->offset += sz;
-		sz >>= 9; /* sz /= 512 but w/o contortions for signed div */
-		while (sz--)
+		/* Round in an unsigned, wider type: size may be near OFF_T_MAX. */
+		blocks = ((unsigned long long)file_header->size + 511ULL) / 512ULL;
+		while (blocks--) {
 			xread(archive_handle->src_fd, &tar, 512);
+			archive_handle->offset += 512;
+		}
 		/* return get_header_tar(archive_handle); */
 		goto again_after_align;
 	}

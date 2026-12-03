@@ -315,6 +315,78 @@ def assert_missing_hardlink_target_returns_failure(busybox):
             raise AssertionError("extractor published an orphan hard-link member")
 
 
+
+def padded_tar_data(data):
+    return data + bytes((-len(data)) % 512)
+
+
+def assert_oversized_gnu_longname_is_skipped(busybox):
+    with tempfile.TemporaryDirectory(prefix="busybox-tar-longname-limit-") as directory:
+        root = pathlib.Path(directory)
+        archive = root / "oversized-longname.tar"
+        output = root / "output"
+        output.mkdir()
+
+        size = 0xFFFFF + 1
+        extension = make_header(
+            "././@LongLink", b"L", octal_field(size, 12)
+        )
+        member = make_header(
+            "after-longname", b"0", octal_field(2, 12)
+        )
+        archive.write_bytes(
+            extension + padded_tar_data(bytes(size))
+            + member + b"ok" + bytes(510) + bytes(1024)
+        )
+
+        result = extract_archive(busybox, archive, output)
+        extracted = output / "after-longname"
+        if result.returncode != 0:
+            raise AssertionError(
+                "oversized GNU L metadata blocked the following member: %s"
+                % result.stderr
+            )
+        if not extracted.is_file() or extracted.read_bytes() != b"ok":
+            raise AssertionError("member after oversized GNU L metadata was lost")
+
+
+def assert_oversized_gnu_longlink_is_skipped(busybox):
+    with tempfile.TemporaryDirectory(prefix="busybox-tar-longlink-limit-") as directory:
+        root = pathlib.Path(directory)
+        archive = root / "oversized-longlink.tar"
+        output = root / "output"
+        output.mkdir()
+
+        size = 0xFFFFF + 1
+        target = make_header(
+            "target-file", b"0", octal_field(2, 12)
+        )
+        extension = make_header(
+            "././@LongLink", b"K", octal_field(size, 12)
+        )
+        link = make_header(
+            "valid-link", b"2", octal_field(0, 12), linkname=b"target-file"
+        )
+        archive.write_bytes(
+            target + b"ok" + bytes(510)
+            + extension + padded_tar_data(bytes(size))
+            + link + bytes(1024)
+        )
+
+        result = extract_archive(busybox, archive, output)
+        extracted_target = output / "target-file"
+        extracted_link = output / "valid-link"
+        if result.returncode != 0:
+            raise AssertionError(
+                "oversized GNU K metadata blocked the valid link: %s"
+                % result.stderr
+            )
+        if not extracted_target.is_file() or extracted_target.read_bytes() != b"ok":
+            raise AssertionError("regular target preceding oversized GNU K was lost")
+        if not extracted_link.is_symlink() or extracted_link.readlink() != pathlib.Path("target-file"):
+            raise AssertionError("raw header link target was not used after oversized GNU K")
+
+
 def main():
     if len(sys.argv) != 2:
         print("usage: tar_size_bounds.py BUSYBOX", file=sys.stderr)
@@ -333,7 +405,9 @@ def main():
     assert_gnu_longlink_is_not_attached_to_regular_file(busybox)
     assert_hardlink_type_requires_a_target_and_preserves_valid_links(busybox)
     assert_missing_hardlink_target_returns_failure(busybox)
-    print("BusyBox tar size, PAX-span, link-target, extraction-failure and symlink-target regressions: PASS")
+    assert_oversized_gnu_longname_is_skipped(busybox)
+    assert_oversized_gnu_longlink_is_skipped(busybox)
+    print("BusyBox tar size, PAX-span, GNU extension bounds, link-target, extraction-failure and symlink-target regressions: PASS")
     return 0
 
 

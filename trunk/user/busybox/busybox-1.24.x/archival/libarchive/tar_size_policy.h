@@ -25,6 +25,19 @@ bb_tar_size_to_off_t(unsigned long long value, off_t maximum, off_t *result)
 	return 0;
 }
 
+#define BB_TAR_EXTENDED_HEADER_MAX_SIZE 0xfffffU
+
+/*
+ * PAX and GNU extension payloads are metadata, not regular file contents.
+ * Bound all of them before allocating memory based on an archive size.
+ */
+static inline int
+bb_tar_extended_header_size_is_bounded(off_t size)
+{
+	return size >= 0
+	    && (unsigned long long)size <= BB_TAR_EXTENDED_HEADER_MAX_SIZE;
+}
+
 /*
  * A PAX record's declared length is untrusted. Check it against the remaining
  * bytes before using it to advance a pointer into the allocated header.

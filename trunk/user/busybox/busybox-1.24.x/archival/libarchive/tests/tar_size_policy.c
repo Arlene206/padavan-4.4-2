@@ -60,6 +60,17 @@ test_pax_record_length_is_bounded_before_cursor_advance(void)
 	assert(!bb_tar_pax_record_length_is_bounded(1U, 0U));
 }
 
+static void
+test_extended_header_size_limit(void)
+{
+	assert(bb_tar_extended_header_size_is_bounded(0));
+	assert(bb_tar_extended_header_size_is_bounded(
+		(off_t)BB_TAR_EXTENDED_HEADER_MAX_SIZE));
+	assert(!bb_tar_extended_header_size_is_bounded(
+		(off_t)BB_TAR_EXTENDED_HEADER_MAX_SIZE + 1));
+	assert(!bb_tar_extended_header_size_is_bounded((off_t)-1));
+}
+
 int
 main(void)
 {
@@ -67,6 +78,7 @@ main(void)
 	test_rejects_values_outside_a_32_bit_off_t();
 	test_rejects_invalid_output_and_limit();
 	test_pax_record_length_is_bounded_before_cursor_advance();
-	puts("BusyBox tar size conversion regression: PASS");
+	test_extended_header_size_limit();
+	puts("BusyBox tar size and extended-header policy regression: PASS");
 	return 0;
 }

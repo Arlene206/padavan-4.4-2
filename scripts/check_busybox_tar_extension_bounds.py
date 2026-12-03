@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Check BusyBox tar extended-header size guards stay ahead of allocations."""
+
+from pathlib import Pathimport sys
+
+
+ROOT = Path(__file__).resolve().parents[1]
+BUSYBOX = ROOT / "trunk/user/busybox/busybox-1.24.x"
+PARSER = BUSYBOX / "archival/libarchive/get_header_tar.c"
+POLICY = BUSYBOX / "archival/libarchive/tar_size_policy.h"
+UNIT = BUSYBOX / "archival/libarchive/tests/tar_size_policy.c"
+INTEGRATION = BUSYBOX / "archival/libarchive/tests/tar_size_bounds.py"
+
+
+def require(condition, message):
+    if not condition:
+        raise SystemExit("BusyBox tar extension bound check failed: " + message)
+
+
+def between(text, start, end):
+    begin = text.find(start)
+    require(begin >= 0, "missing source marker: " + start)
+    finish = text.find(end, begin + len(start))
+    require(finish >= 0, "missing source marker: " + end)
+    return text[begin:finish]
+
+
+def main():
+    parser = PARSER.read_text(encoding="utf-8")
+    policy = POLICY.read_text(encoding="utf-8")
+    unit = UNIT.read_text(encoding="utf-8")
+    integration = INTEGRATION.read_text(encoding="utf-8")
+
+    require("#define BB_TAR_EXTENDED_HEADER_MAX_SIZE 0xfffffU" in policy,
+            "metadata limit must match the existing 1 MiB PAX ceiling")
+    require("size >= 0" in policy
+            and "BB_TAR_EXTENDED_HEADER_MAX_SIZE" in policy
+            and "bb_tar_extended_header_size_is_bounded" in policy,
+            "shared size predicate must reject negative and oversized values")
+
+    pax = between(parser, "case 'g':", "#if ENABLE_FEATURE_TAR_GNU_EXTENSIONS")
+    require("bb_tar_extended_header_size_is_bounded(file_header->size)" in pax,
+            "PAX/global-PAX size must be checked before its allocation")
+
+    gnu = between(parser, "case 'L':", "/*\n *\tcase 'S':")
+    for label, free_name, allocation in (
+        ("GNU L long-name", "p_longname", "xzalloc(file_header->size + 1)"),
+        ("GNU K long-link", "p_linkname", "xzalloc(file_header->size + 1)"),
+    ):
+        case_start = gnu.find("case '" + ("L" if label.startswith("GNU L") else "K") + "':")
+        require(case_start >= 0, label + " branch missing")
+        branch = gnu[case_start:]
+        if label.startswith("GNU L"):
+            branch = branch.split("case 'K':", 1)[0]
+        guard = branch.find("bb_tar_extended_header_size_is_bounded(file_header->size)")
+        alloc = branch.find(allocation)
+        require(guard >= 0 and alloc > guard,
+                label + " must be size-checked before xzalloc")
+        require("free(" + free_name + ");" in branch[:alloc]
+                and free_name + " = NULL;" in branch[:alloc]
+                and "goto skip_ext_hdr;" in branch[:alloc],
+                label + " must discard stale extension metadata and skip the payload")
+
+    skip = between(parser, " skip_ext_hdr:", "\n\tdefault:")
+    require("unsigned long long blocks" in skip
+            and "511ULL" in skip
+            and "while (blocks--)" in skip
+            and "archive_handle->offset += 512;" in skip,
+            "unknown/oversized extension payloads must use overflow-safe block rounding")
+    require("(file_header->size + 511)" not in skip,
+            "signed size rounding must not overflow near OFF_T_MAX")
+
+    require("test_extended_header_size_limit" in unit
+            and "BB_TAR_EXTENDED_HEADER_MAX_SIZE" in unit,
+            "unit regression must cover zero, limit, limit+1 and negative sizes")
+    require("assert_oversized_gnu_longname_is_skipped" in integration
+            and "assert_oversized_gnu_longlink_is_skipped" in integration,
+            "archive integration must cover both GNU L and K oversized payloads")
+
+    print("BusyBox tar PAX/GNU extension size bounds source contract: PASS")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
