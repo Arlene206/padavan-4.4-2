@@ -1,85 +1,47 @@
-# Active session checkpoint — 2026-12-02
-
-Main at checkpoint: `b8e1238da1a8ae08480638390858e8b92efe90f1`.
-Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (do not modify).
-
-## Work completed in this continuation
-
-- WAN firmware-abort recovery now snapshots whether the optional `detect_wan` gateway-ARP monitor was running before `stop_misc()`, and restores it through the existing config-aware / process-postcondition startup path only when it was previously running. This avoids starting it unnecessarily for disabled, modem, PPP, or static WAN configurations.
-- WAN startup and firmware-abort restoration share the same checked configuration gate; an unreadable `gw_arp_ping` setting remains an error rather than being interpreted as disabled.
-- The WAN source-contract checker was updated after a real range-boundary failure: it now checks the route-status accumulator in the slice beginning at the merge statement. Fix commit: `aa41baa394980a4b2cce5e484575e751df1cda73`.
-- PID 1 initialization review has a new source-contract guard against discarding integer return statuses from `init_time`, `init_nodes`, `init_mdev`, and `init_sysctl`. Current source scan found no unhandled bare calls among those integer-returning initializers.
-- Python regex escaping in the new guard was normalized in a follow-up checker-only commit. Checker guard present: `needs verification`.
-
-## Exact CI observations
-
-- Current main `b8e1238da1a8ae08480638390858e8b92efe90f1`: #47048344892 Process inventory and lifecycle fail-closed regression=queued.
-- WAN checker fix `aa41baa394980a4b2cce5e484575e751df1cda73`: #47047005930 WAN route operation status regression=success.
-- XY-C1 source baseline `4cab3a9928e24ca78b25caee2716ba9b13de37e3`: #47044551009 rstats persistence and signal lifecycle stability regression=success; #47044550670 IPv6 service-type checked-read regression=success; #47044550819 watchdog signal lifecycle stability regression=success; #47044550763 infosvr packet and signal lifecycle stability regression=success; #47044550662 RC kernel console loglevel NVRAM failure regression=success; #47044550600 PID 1 notification queue stability regression=success; #47044550936 Router mode NVRAM update failure regression=success; #47044550669 EEPROM MTD exact-read and NAND logical read/write bad-block mapping policy=success; #47044550764 Adbyby download and dnsmasq configuration stability regression=success; #47044550752 AdGuardHome config security regression=success; #47044551005 vsftpd configuration publication stability regression=success; #47044550796 DNS Forwarder launch path stability regression=success; #47044551016 Inadyn fail-closed lifecycle regression=success; #47044550823 DDNSTO lifecycle stability regression=success; #47044550806 Router runtime NVRAM reset failure regression=success; #47044550681 iNIC signal lifecycle stability regression=success; #47044550606 Wireless radio state regression=success; #47044550750 FRP asynchronous startup lifecycle regression=success; #47044550919 GPIO button daemon startup and press timing stability regression=success; #47044551071 detect_internet signal lifecycle stability regression=success; #47044550856 HTTPD daemon lifecycle stability=success; #47044550772 Telnetd lifecycle serialization regression=success; #47044550921 WAN gateway ARP probe socket stability regression=success; #47044551086 detect_link signal lifecycle stability regression=success; #47044551542 OpenVPN client credential staging regression=success; #47044551004 HTTPD Authentication and Security Regression=failure; #47044550959 RC timezone environment NVRAM failure regression=success; #47044551055 AP/router mode checked-consumer regression=success; #47044551006 miniupnpd atomic configuration publication regression=success; #47044550727 Process lifecycle inventory - 4cab3a9928e24ca78b25caee2716ba9b13de37e3=success; #47044550939 Manual DDNS hostname result failure regression=success; #47044551061 ZeroTier lifecycle stability regression=success; #47044551029 USB modem WDM/NDIS physical identity stability=success; #47044551011 DNSMasq lifecycle stability regression=success; #47044550979 NFS daemon start and reload lifecycle regression=success; #47044550923 WAN route operation status regression=success; #47044550840 VPN server lifecycle stability regression=success; #47044550986 Samba share configuration stability regression=success; #47044551019 Crond daemon lifecycle stability regression=success; #47044551158 networkmap signal lifecycle stability regression=success; #47044550956 Firewall Startup Stability Regression=success; #47044550932 AliDDNS signed API transport security regression=success; #47044551246 Process inventory and lifecycle fail-closed regression=failure; #47044551419 SkipDBv2 Regression=success; #47044551089 AliyunDrive WebDAV lifecycle stability regression=success; #47044550947 USB storage hotplug stability regression=failure; #47044550966 NVRAM transaction boundary audit=success; #47044550874 WAN DHCP callback state stability regression=success; #47044550837 XY-C1 Firmware Validation=success. Its earlier exact firmware validation #47044550837 was recorded as Build/TRX/artifact PASS; do not extend L3 to later code without a matching firmware run.
-
-The XY-C1 PASS observation applies only to its exact tested SHA, not to subsequent source changes. No physical-router validation has been performed; hardware L4 remains NOT VERIFIED.
-
-## Next concrete task
-
-Continue PID 1 startup result propagation at `trunk/user/rc/src/init.c`. Inspect each integer-returning init helper and its caller, especially `init_nodes`, optional-node status recording, `init_mdev`, and early sysctl aggregation. If any integer return is intentionally optional, document and assert that policy; if any required status is discarded or masked, fix it with a focused regression. Run the exact `init-mdev-security` / boot-source contract workflow on the new SHA before taking the next source slice.
-
-## Exact first actions for the next GPT
-
-1. Fetch live `main` and poll the exact run attached to the current SHA above.
-2. Re-read only the relevant helper/caller ranges in `init.c` and the existing `init_router_result_policy.h` regression; do not restart the broader repository audit.
-3. Preserve one-tree/one-commit atomic writes and update `main` only with `force:false` and the observed `expected_sha`. Never move the frozen backup.
-
-
----
-
 # Current session handoff — 2026-12-03
 
-## Current repository state
+## Repository and branch state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Latest production-source baseline: `4cab3a9928e24ca78b25caee2716ba9b13de37e3`; latest main before this workflow/docs commit: `0231906ea829275b773c34cbb77e184ead9bc2b2`.
-- Immutable backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify, move, or delete it.
-- Recent production fixes cover checked LAN DHCP gateway selection, unknown AP DHCP guest isolation, and firmware-abort restoration of watchdog, GPIO button and optional SkipDBv2.
-- Main commit `0231906` updated three stale validator contracts to the shared recovery helper. This checkpoint restores the Wireless workflow's explicit dependency-contract tuple for the guest policy header and test; the actual push and pull-request filters already contained both paths.
-- Changes use GitHub data APIs. No local checkout, target build environment or physical router is available; no local tests were run in this session.
+- Current `main` checkpoint before this handoff update: `d5899a6cbe21fe8c02dbc69a52fb45f10e4a98d2`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not move, rewrite, or delete it.
+- Latest production-source checkpoint: `d5899a6cbe21fe8c02dbc69a52fb45f10e4a98d2`.
+- The VPN-client partial-stop rollback is present in the latest source: a failed lock-held stop invokes the locked restart path and preserves the original stop errno.
+- The work is performed using GitHub data APIs. No local checkout, compiler/build environment, or physical router is available; local test/build execution and hardware L4 are NOT VERIFIED.
 
-## Active task
+## Active development slice
 
-Continue P1 service lifecycle and shutdown-result propagation. The CPU-watchdog caller/configuration review is closed; do not repeat it without new failing evidence.
+Continue P1 stop-result propagation and rollback correctness; do not repeat the completed checked LAN DHCP, AP guest-isolation DHCP, firmware watchdog/GPIO/SkipDBv2 recovery, or VPN-server shared-L2TP rollback work.
 
-The active product slice is the firmware-update abort recovery introduced on main:
-- `rc.c:firmware_update_restore_misc_services()` restores the watchdog and GPIO-button daemon after any abort after `stop_misc()` is attempted. With `APP_SKIPDBV2`, it also restores SkipDBv2 by the checked `start_skipdbv2()` path. Recovery errors are logged independently and the initiating errno is preserved.
-- `flash_firmware()` calls this helper on all four post-`stop_misc()` abort paths.
-- Exact source SHA: `4cab3a9928e24ca78b25caee2716ba9b13de37e3`.
+- `04b4c0b093b7075e9f262bcd658efcb085691d33`: firmware-update preparation snapshots `detect_wan` with tri-state process inventory, aborts on UNKNOWN, and restores it only if it was originally running via the identity/readiness-aware starter.
+- `3d4fbf503527b78e297dfdcee3f59f29214f08f0`: lock-held VPN-server stop now restores shared `xl2tpd` after partial teardown failure while preserving the original stop error.
+- `be37ee7bbcec4e807db80baa9ec8dd10d41572da`, `ab831afcd634b85f7675c77deca9e2c705598a81`, and `497658e530fdb9a905c73d8bba0c541a31245186`: corrected the VPN source checker to extract the helper definition after its prototype and to match the actual wrapped call/prototype formatting.
+- `692bc93a6be1c240a54be5298a5775b60b6b05ec`: the PID 1 boot checker now uses a lexical C scanner to avoid false positives from comments and string literals while catching discarded integer-returning calls.
+- `a78490fc882c5a235937b14351531b025d5f58bf`: Process lifecycle checker now asserts VPN-server rollback ordering using local marker positions instead of a nonexistent helper.
 
-## Recent source and validation milestones
+## CI evidence and limits
 
-- `8752bf59ed8bedcf1fbc2827981c1d3eaeabb53e`: LAN runtime gateway publication now fails closed when the checked DHCP-enable selector is UNKNOWN, preserving the previous DHCP gateway. WAN DHCP callback #47042483208, Process #47042483318, AP/router mode #47042483205, and XY-C1 #47042483340 passed on that source SHA.
-- `efea440aa270502285e323dc9721d74ce8537991`: AP guest-isolation DHCP read errors are recorded; fail-closed drop-all INPUT behavior is retained. Added `test_unknown_ap_dhcp_state_is_reported_and_dropped`. Process #47043008090 passed. The Wireless run #47043004682 was an empty failed run with no jobs. Descendant Wireless #47044550606 passed.
-- `6b307b41aba193c2b3cafc077fb0c4958afbe6d5`: a shared helper restores watchdog and GPIO button on all four firmware-abort paths. GPIO #47043608926 passed; the XY-C1, USB storage and HTTPD failures exposed stale consumers still checking the old inline implementation.
-- `4cab3a9928e24ca78b25caee2716ba9b13de37e3`: the same helper now also restores optional SkipDBv2; `start_skipdbv2()` is exported only under `APP_SKIPDBV2`. SkipDBv2 #47044551419 and GPIO #47044550919 passed.
-- `0231906ea829275b773c34cbb77e184ead9bc2b2`: process-lifecycle, storage and HTTPD contracts were moved to the shared helper. AI handoff documentation #47045377563 and workflow-size guard #47045377476 passed. Process lifecycle #47045377616, HTTPD #47045377637, USB storage #47045377510 and XY-C1 #47045377552 were IN_PROGRESS at the last check.
-
-## Verification boundary
-
-- XY-C1 #47045377552 is tied to the latest production source SHA `4cab3a9928e24ca78b25caee2716ba9b13de37e3`; it was IN_PROGRESS at the last poll. Do not claim firmware L3 until Build, TRX verification and artifact upload all pass for this production tree.
-- The older XY-C1 success #47040727386 on `37845ef252721770416ad72d5d6acd4abd740fd4` predates the latest LAN, wireless and firmware-abort source changes and does not verify them.
-- The current work is host/source-contract validation. Physical-router hardware L4 remains NOT VERIFIED.
+- Process lifecycle run #47049624759: `completed/success`, head `a78490fc882c5a235937b14351531b025d5f58bf`.
+- PID 1 mdev run #47049323462: `completed/success`, head `692bc93a6be1c240a54be5298a5775b60b6b05ec`.
+- XY-C1 run #47048323254: completed/success (head 3d4fbf503527b78e297dfdcee3f59f29214f08f0).
+- VPN-server stability run #47049087972: `completed/success`, head `306cf3c1e3ce1a973b1d44dd1343ad6a90375b7f`.
+- Exact-head Actions observed for current main: #47051210255 PPP options file stability=completed/success; #47051210438 XY-C1 Firmware Validation=in_progress; #47051210211 DNSMasq lifecycle stability regression=completed/failure; #47051210269 AP/router mode checked-consumer regression=completed/success; #47051210231 Process lifecycle inventory - d5899a6cbe21fe8c02dbc69a52fb45f10e4a98d2=completed/success; #47051210138 VPN server lifecycle stability regression=completed/failure; #47051210148 Firewall Startup Stability Regression=completed/success; #47051210195 WAN route operation status regression=completed/success; #47051210288 HTTPD Authentication and Security Regression=completed/success; #47051210187 Process inventory and lifecycle fail-closed regression=completed/success; #47051210164 NVRAM transaction boundary audit=completed/success.
+- These outcomes apply only to their own `head_sha`; they must not be generalized to a different source tree. A current-source XY-C1 L3 claim requires Build, TRX verification, and artifact upload on the same production-source tree.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and its exact-head push Actions. Check the terminal outcomes for Process #47045377616, HTTPD #47045377637, USB storage #47045377510 and XY-C1 #47045377552; this commit's Wireless and AI documentation runs will have their own exact SHA.
-2. Fix the first causal failure from any red run; do not weaken meaningful coverage. Confirm Build, TRX and artifact for production source `4cab3a9` before making an L3 claim.
-3. After this lifecycle slice is green, continue the P1 queue with a distinct caller-backed stop/rollback defect. Do not repeat the completed CPU-watchdog, PID 1 console, RC queue or NFS ACL slices.
-4. Continue main-only atomic commits with complete Git trees and non-forced expected-SHA ref updates. Keep the frozen backup untouched; do not create PRs or work branches.
+1. Fetch live `main`, confirm the frozen backup ref, then reconcile the exact-head push Actions listed above. In particular, verify the terminal state of XY-C1 `#47048323254` and the PID 1 mdev run `#47049323462`.
+2. If the VPN-client rollback is present, validate its exact-head Process lifecycle action and inspect logs for any assertion/build failure; otherwise implement the missing rollback only after checking the latest wrapper/source state.
+3. Once current-source Process/VPN/XY-C1 checks are green, select a distinct P1 shutdown caller with concrete failure-path evidence. Do not broaden rollback by blindly starting every optional service.
+4. Continue with one complete Git tree and one commit per logical task; use non-forced expected-SHA main updates only. No feature branches, PRs, or backup mutation.
 
 ## Mandatory handoff checkpoint
 
-Before ending, reconcile this checkpoint with live main and exact-head Actions. Update this file only when the active task, validation boundary or first next action materially changes.
+Update this file only when the active source SHA, terminal CI result, or first next action materially changes. Do not create documentation-only commit chains to chase a resulting SHA.
 
 ## Cross-session execution mandate
 
-Recover once, then execute. An audit is a means, not the endpoint. One coherent atomic commit per logical task; validate the landed SHA, and leave the next GPT one concrete first action.
+Recover once, then execute. Prefer source repair and regression coverage over repeated inventory. Record exact commit and Action SHAs; never infer PASS from a descendant or unrelated run.
 
 # Previous engineering checkpoints and closed-slice history (historical; superseded by the active checkpoint above)
 

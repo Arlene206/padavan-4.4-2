@@ -1,3 +1,11 @@
+## 2026-12-03 — P1 firmware rollback and lifecycle validation
+
+- Main checkpoint before this record: `d5899a6cbe21fe8c02dbc69a52fb45f10e4a98d2`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Latest production-source checkpoint: `d5899a6cbe21fe8c02dbc69a52fb45f10e4a98d2`.
+- Confirmed source changes in this workstream: checked `detect_wan` snapshot/restore during firmware-update abort, shared VPN-server `xl2tpd` recovery after incomplete teardown, and PID 1 discarded-status checker hardening. The latest source also restores the VPN client after a partial firmware-stop failure.
+- Exact-run observations: Process #47049624759 completed/success; PID 1 mdev #47049323462 completed/success; XY-C1 #47048323254 completed/success; VPN server #47049087972 completed/success. Each result is tied to its recorded head SHA.
+- No local tests, MIPS build, or hardware test were run. Do not claim L3/L4 beyond the exact CI artifact evidence.
+---
+
 ## 2026-12-02 — WAN abort monitor restoration and PID 1 initializer result contract
 
 - Completed the WAN gateway-ARP monitor recovery path: `detect_wan` is snapshotted before `stop_misc()` and restored after firmware-update abort only if it had been running. Restoration uses current checked WAN identity/protocol and the same idempotent process-postcondition helper as normal WAN-up.
