@@ -7,6 +7,17 @@
 #include "../tar_size_policy.h"
 
 static void
+test_base256_first_byte_sign_extension_is_defined(void)
+{
+	assert(bb_tar_base256_first_byte_value(0x80U) == 0);
+	assert(bb_tar_base256_first_byte_value(0xbfU) == 63);
+	assert(bb_tar_base256_first_byte_value(0xc0U) == -64);
+	assert(bb_tar_base256_first_byte_value(0xffU) == -1);
+	assert(bb_tar_base256_first_byte_value(0xa5U) == 37);
+	assert(bb_tar_base256_first_byte_value(0xd5U) == -43);
+}
+
+static void
 test_base256_byte_accumulation_rejects_signed_and_unsigned_overflow(void)
 {
 	unsigned long long unsigned_value = ULLONG_MAX / 256ULL;
@@ -195,6 +206,7 @@ test_tar_block_offset_saturates_without_signed_overflow(void)
 int
 main(void)
 {
+	test_base256_first_byte_sign_extension_is_defined();
 	test_base256_byte_accumulation_rejects_signed_and_unsigned_overflow();
 	test_accepts_zero_and_representable_sizes();
 	test_rejects_values_outside_a_32_bit_off_t();

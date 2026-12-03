@@ -49,12 +49,19 @@ def main():
             and "bb_tar_extended_header_size_is_bounded" in policy
             and "bb_tar_archive_offset_advance_tar_block" in policy,
             "shared size predicate must reject negative and oversized values")
+    require("bb_tar_base256_first_byte_value" in policy
+            and "int value = (int)(marker & 0x7fU);" in policy
+            and "return (value & 0x40) ? value - 0x80 : value;" in policy,
+            "GNU base-256 sign extension must avoid shifting a negative signed value")
     require("bb_tar_base256_append_unsigned_byte" in policy
             and "bb_tar_base256_append_signed_byte" in policy
             and "(ULLONG_MAX - (unsigned long long)byte) / 256ULL" in policy
             and "LLONG_MIN / 256LL" in policy,
             "GNU base-256 decoding must reject unsigned wrap and signed underflow")
-    require("bb_tar_base256_append_unsigned_byte" in parser
+    require("bb_tar_base256_first_byte_value(marker)" in parser
+            and "first <<= 1" not in parser
+            and "first >>= 1" not in parser
+            and "bb_tar_base256_append_unsigned_byte" in parser
             and "bb_tar_base256_append_signed_byte" in parser
             and "base-256 tar value overflows 64 bits" in parser
             and "base-256 tar value underflows 64 bits" in parser,
@@ -222,8 +229,9 @@ def main():
     require("(file_header->size + 511)" not in skip,
             "signed size rounding must not overflow near OFF_T_MAX")
 
-    require("test_base256_byte_accumulation_rejects_signed_and_unsigned_overflow" in unit
-            and "test_extended_header_size_limit" in unit
+    require("test_base256_first_byte_sign_extension_is_defined" in unit
+            and "test_base256_byte_accumulation_rejects_signed_and_unsigned_overflow" in unit
+            and "test_extended_header_size_limit" in unit,
             and "test_pax_size_decimal_parser_rejects_ambiguous_and_overflow_values" in unit
             and "test_member_extent_check_includes_tar_block_padding" in unit
             and "last_aligned - 512, 513" in unit

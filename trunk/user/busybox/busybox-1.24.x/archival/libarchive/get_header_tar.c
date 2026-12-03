@@ -31,8 +31,9 @@ static unsigned long long getOctal(char *str, int len)
 	/* std: "Each numeric field is terminated by one or more
 	 * <space> or NUL characters". We must support ' '! */
 	if (*end != '\0' && *end != ' ') {
-		int8_t first = str[0];
-		if (!(first & 0x80))
+		unsigned char marker = (unsigned char)str[0];
+		int first;
+		if (!(marker & 0x80))
 			bb_error_msg_and_die("corrupted octal value in tar header");
 		/*
 		 * GNU tar uses "base-256 encoding" for very large numbers.
@@ -56,8 +57,7 @@ static unsigned long long getOctal(char *str, int len)
 		 * values (uid/gid can use the full ULL range). Check every append
 		 * before shifting so wide fields cannot wrap into small file sizes.
 		 */
-		first <<= 1;
-		first >>= 1; /* now 7th bit = 6th bit */
+		first = bb_tar_base256_first_byte_value(marker);
 		if (first < 0) {
 			long long signed_value = first;
 			while (--len != 0) {

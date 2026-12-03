@@ -7,6 +7,17 @@
 #include <sys/types.h>
 
 /*
+ * Decode the low seven bits of a GNU base-256 first byte as a signed 7-bit
+ * value, without left-shifting a negative signed integer (which is undefined).
+ */
+static inline int
+bb_tar_base256_first_byte_value(unsigned char marker)
+{
+	int value = (int)(marker & 0x7fU);
+	return (value & 0x40) ? value - 0x80 : value;
+}
+
+/*
  * Append one byte to a nonnegative base-256 value without losing high bits.
  * Keep the unsigned range available to uid/gid fields; member sizes are later
  * restricted to off_t by bb_tar_size_to_off_t().
