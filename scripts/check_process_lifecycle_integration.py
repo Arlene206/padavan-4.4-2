@@ -145,7 +145,8 @@ assert "signal_services_with_pidfiles" in rc_header
 assert "service_lifecycle_notify(svc_name, signal_number, &ops, NULL)" in common_ex
 assert "service_lifecycle_notification_allowed(signal_number)" in common_ex
 pidfile_notification = c_function_body(common_ex, "signal_services_with_pidfiles(")
-assert "service_lifecycle_notify_targets(targets, count, &ops, NULL, signal_number)" in pidfile_notification
+pidfile_notification_compact = " ".join(pidfile_notification.split())
+assert "service_lifecycle_notify_targets(targets, count, &ops, NULL, signal_number)" in pidfile_notification_compact
 assert "targets[i].pidfile = pidfile_paths[i]" in pidfile_notification
 assert "service_lifecycle_notify_targets" in policy
 assert "errno = 0;\n\tstate = ops->read_pidfile" in policy
