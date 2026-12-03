@@ -1,4 +1,5 @@
 # Development log archive index
+| `docs/dev-log/2026/12/part-053.md` | 100 | 2026-12-02 — Cross-daemon process identity and PID-reuse hardening → 2026-12-03 — Roll back detached RC workers when the exec-status handshake fails | 114430 | `81430915cad9253a93fc655c18edc556c7d9fdaf` |
 | `docs/dev-log/2026/12/part-052.md` | 103 | 2026-12-01 — Bound MTD restore BZ2 expansion before extraction → 2026-12-02 — Add compaction preflight regression and restore roadmap size headroom | 113074 | `e9d50106c2cc85e4ad0e3c35b3bdd4c196832270` |
 | `docs/dev-log/2026/12/part-051.md` | 100 | 2026-12-01 — Correct IGMPproxy buildIfVc declaration and compile the patched daemon → 2026-12-01 — Correct UDPXY request-buffer source-contract expectations | 103432 | `3748bb64dde9d27f55eb8a7711493cfccd0d789c` |
 | `docs/dev-log/2026/12/part-050.md` | 100 | 2026-11-30 — Use CLOCK_MONOTONIC for COMGT elapsed-time deadlines → 2026-12-01 — Restore mandatory handoff checkpoint heading literal | 101454 | `3af141583214a261c5d80dba0a43a36d6ea5c23a` |

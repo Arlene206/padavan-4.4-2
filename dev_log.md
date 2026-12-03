@@ -1,3 +1,10 @@
+## 2026-12-03 — Add the part-053 shard to the machine-readable archive index
+
+- Exact-head AI handoff documentation workflow #47064311766 on `9e0c9f57cb59900ef33a24b62506cea250092b1b` failed because the new archive shard was described in prose but omitted from the validator's required pipe-delimited index table. Archive contents and their blob SHA/byte/record counts were consistent; the inventory check correctly caught the missing row.
+- Added the exact table row for `docs/dev-log/2026/12/part-053.md`. This commit should be validated by the exact-head documentation workflow before the rotation is considered closed.
+
+---
+
 ## 2026-12-03 — Correct DNS Forwarder guard regression expression
 
 - Follow-up to source commit `79942e644b7d39cc344e29d419c05166466e3200`: inspection of the newly committed checker caught double-escaped backslashes in its raw Python regex, which would have matched literal escape text instead of whitespace. Corrected the pattern before treating the queued regression as passing.
