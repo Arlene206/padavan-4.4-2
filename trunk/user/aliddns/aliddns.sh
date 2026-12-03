@@ -445,6 +445,45 @@ esac
 done
 }
 
+# Read /proc/PID/stat field 22 as a PID-generation marker. Return 1 for a
+# vanished PID and 2 when a live process cannot be classified safely.
+aliddns_keeper_read_start_time() {
+	aliddns_stat_pid="$1"
+	aliddns_stat_root="$2"
+	[ -n "$aliddns_stat_root" ] || aliddns_stat_root="${ALIDDNS_PROC_ROOT:-/proc}"
+	case "$aliddns_stat_pid" in
+		''|0|1|0*|*[!0-9]*) return 2 ;;
+	esac
+	aliddns_stat_dir="$aliddns_stat_root/$aliddns_stat_pid"
+	[ -d "$aliddns_stat_dir" ] || return 1
+	[ -r "$aliddns_stat_dir/stat" ] && [ -f "$aliddns_stat_dir/stat" ] || return 2
+	aliddns_start_time="$(awk -v expected_pid="$aliddns_stat_pid" '
+		NR != 1 { invalid = 1 }
+		NR == 1 {
+			prefix = expected_pid " ("
+			if (index($0, prefix) != 1)
+				invalid = 1
+			sub(/^.*\) /, "")
+			if (NF < 20 || $1 !~ /^[A-Za-z]$/ ||
+			    $20 !~ /^[0-9]+$/ ||
+			    $1 == "Z" || $1 == "X" || $1 == "x")
+				invalid = 1
+			else
+				start_time = $20
+		}
+		END {
+			if (invalid || NR != 1)
+				exit 1
+			print start_time
+		}
+	' "$aliddns_stat_dir/stat" 2>/dev/null)" || {
+		[ -d "$aliddns_stat_dir" ] || return 1
+		return 2
+	}
+	case "$aliddns_start_time" in ''|*[!0-9]*) return 2 ;; esac
+	printf '%s\n' "$aliddns_start_time"
+}
+
 # Match only the exact script-path argument followed by the "keep" action.
 # /proc cmdline is NUL-delimited; converting it to lines avoids grep-pattern
 # matches against unrelated commands that merely contain the script name.
@@ -457,6 +496,9 @@ aliddns_keeper_pid_matches() {
 	[ "$aliddns_pid" != "$$" ] || return 1
 	[ -n "$scriptfilepath" ] || return 1
 
+	# Bracket cmdline reads with start_time; otherwise a recycled PID can
+	# combine the old keeper argv with a replacement process generation.
+	aliddns_start_time_before="$(aliddns_keeper_read_start_time "$aliddns_pid" "$aliddns_proc_root")" || return $?
 	# Distinguish a confirmed non-match/process-exit from a live PID whose
 	# command-line metadata could not be read. Callers must fail closed on 2.
 	if [ ! -r "$aliddns_proc_root/$aliddns_pid/cmdline" ]; then
@@ -495,6 +537,8 @@ aliddns_keeper_pid_matches() {
 		fi
 		return 1
 	}
+	aliddns_start_time_after="$(aliddns_keeper_read_start_time "$aliddns_pid" "$aliddns_proc_root")" || return $?
+	[ "$aliddns_start_time_after" = "$aliddns_start_time_before" ] || return 2
 	# Command substitution strips trailing newlines, so append one here
 	# to preserve the final argv boundary when matching the "keep" token.
 	# "keep" must be the final argument, not merely a substring prefix.

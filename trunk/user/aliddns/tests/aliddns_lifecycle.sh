@@ -46,6 +46,7 @@ extract_function "aliddns_start_keeper() {"
 extract_function "aliddns_check () {"
 extract_function "aliddns_lifecycle_locked_action() {"
 extract_function "aliddns_lifecycle_lock_run() {"
+extract_function "aliddns_keeper_read_start_time() {"
 extract_function "aliddns_keeper_pid_matches() {"
 extract_function "aliddns_keeper_collect_matches() {"
 extract_function "aliddns_find_keeper_pids() {"
@@ -618,6 +619,15 @@ PROC_ROOT="$TEST_DIR/proc"
 KILL_LOG="$TEST_DIR/kill.log"
 SLEEP_LOG="$TEST_DIR/sleep.log"
 mkdir -p "$PROC_ROOT/self" "$PROC_ROOT/101" "$PROC_ROOT/102" "$PROC_ROOT/103" "$PROC_ROOT/104" "$PROC_ROOT/$"
+write_proc_stat() {
+	proc_stat_pid="$1"
+	proc_stat_start="$2"
+	printf '%s (sh) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 %s\n' \
+		"$proc_stat_pid" "$proc_stat_start" > "$PROC_ROOT/$proc_stat_pid/stat"
+}
+for proc_fixture_pid in 101 102 103 104; do
+	write_proc_stat "$proc_fixture_pid" "$((proc_fixture_pid * 10))"
+done
 : > "$PROC_ROOT/self/cmdline"
 scriptfilepath="$TEST_DIR/aliddns.sh"
 ALIDDNS_PROC_ROOT="$PROC_ROOT"
@@ -636,6 +646,7 @@ echo "AliDDNS keeper process identity matches exact script/keep argv: PASS"
 
 # An unreadable cmdline for a still-present PID makes the scan UNKNOWN, not ABSENT.
 mkdir -p "$PROC_ROOT/105"
+write_proc_stat 105 1050
 printf 'sh\\000%s\\000keep\\000' "$scriptfilepath" > "$PROC_ROOT/105/cmdline"
 chmod 000 "$PROC_ROOT/105/cmdline"
 if aliddns_find_keeper_pids; then
@@ -654,6 +665,7 @@ echo "AliDDNS keeper discovery refuses incomplete /proc visibility: PASS"
 # directory passes the shell's -r test but tr fails while reading it; this is
 # UNKNOWN for a still-present PID, not a confirmed process non-match.
 mkdir -p "$PROC_ROOT/106/cmdline"
+write_proc_stat 106 1060
 ALIDDNS_KEEPER_PIDS=stale-partial-result
 if aliddns_find_keeper_pids; then
 	echo "keeper discovery accepted a cmdline read error as an absent process" >&2
@@ -680,6 +692,7 @@ echo "AliDDNS cmdline read errors remain UNKNOWN and block false ABSENT stop res
 # A newline embedded in one argv item must not impersonate two NUL-separated
 # arguments (script path, then the final "keep" token).
 mkdir -p "$PROC_ROOT/107"
+write_proc_stat 107 1070
 printf 'sh\000prefix\n%s\nkeep\000' "$scriptfilepath" > "$PROC_ROOT/107/cmdline"
 aliddns_find_keeper_pids
 [ "$ALIDDNS_KEEPER_PIDS" = "101" ] || {
@@ -688,6 +701,39 @@ aliddns_find_keeper_pids
 }
 rm -rf "$PROC_ROOT/107"
 echo "AliDDNS newline-containing argv cannot spoof NUL-separated keeper arguments: PASS"
+
+
+# PID reuse during cmdline sampling must not combine one process generation's
+# argv with the replacement process's start_time.
+mkdir -p "$PROC_ROOT/108"
+write_proc_stat 108 1080
+printf 'sh\\000%s\\000keep\\000' "$scriptfilepath" > "$PROC_ROOT/108/cmdline"
+ALIDDNS_TEST_REAL_TR="$(command -v tr)" || { echo "tr utility is unavailable" >&2; exit 1; }
+ALIDDNS_RACE_TRIGGER="$TEST_DIR/aliddns-race-trigger"
+rm -f "$ALIDDNS_RACE_TRIGGER"
+tr() {
+	if [ "$#" -eq 2 ] && [ "$1" = '\\000' ] && [ "$2" = '\\n' ] &&
+	   [ ! -e "$ALIDDNS_RACE_TRIGGER" ]; then
+		ALIDDNS_RACE_OLD_ARGS=$("$ALIDDNS_TEST_REAL_TR" "$@") || return $?
+		: > "$ALIDDNS_RACE_TRIGGER"
+		write_proc_stat 108 2080
+		printf 'sh\\000%s\\000stop\\000' "$scriptfilepath" > "$PROC_ROOT/108/cmdline"
+		printf '%s' "$ALIDDNS_RACE_OLD_ARGS"
+		return 0
+	fi
+	"$ALIDDNS_TEST_REAL_TR" "$@"
+}
+identity_race_status=0
+if aliddns_keeper_pid_matches 108 "$PROC_ROOT"; then
+	identity_race_status=0
+else
+	identity_race_status=$?
+fi
+[ -e "$ALIDDNS_RACE_TRIGGER" ] || { echo "PID reuse during cmdline sampling was not injected" >&2; exit 1; }
+[ "$identity_race_status" -eq 2 ] || { echo "mixed procfs identity returned status $identity_race_status instead of UNKNOWN" >&2; exit 1; }
+unset -f tr
+rm -rf "$PROC_ROOT/108"
+echo "AliDDNS PID identity rejects mixed cmdline/stat observations across PID reuse: PASS"
 
 # A new keeper is not accepted until its exact path/final-keep argv is visible.
 ALIDDNS_PROC_ROOT="/proc"
@@ -776,6 +822,7 @@ aliddns_close
 
 # An interrupted TERM grace must not authorize early KILL.
 mkdir -p "$PROC_ROOT/101"
+write_proc_stat 101 1010
 printf 'sh\000%s\000keep\000' "$scriptfilepath" > "$PROC_ROOT/101/cmdline"
 : > "$KILL_LOG"
 : > "$SLEEP_LOG"
@@ -804,6 +851,7 @@ echo "AliDDNS interrupted TERM wait refuses premature KILL: PASS"
 
 # An interrupted post-KILL wait remains a failed stop, not a false absence.
 mkdir -p "$PROC_ROOT/101"
+write_proc_stat 101 1010
 printf 'sh\000%s\000keep\000' "$scriptfilepath" > "$PROC_ROOT/101/cmdline"
 : > "$KILL_LOG"
 : > "$SLEEP_LOG"
@@ -833,6 +881,7 @@ FAIL_SLEEP_AFTER=
 
 # A keeper ignoring TERM is escalated only after the five-second grace period.
 mkdir -p "$PROC_ROOT/101"
+write_proc_stat 101 1010
 printf 'sh\000%s\000keep\000' "$scriptfilepath" > "$PROC_ROOT/101/cmdline"
 : > "$KILL_LOG"
 : > "$SLEEP_LOG"
@@ -851,6 +900,7 @@ echo "AliDDNS keeper stop uses TERM grace then bounded KILL postcondition: PASS"
 # An unkillable matching process must fail the close gate; restart must not
 # mutate service state or dispatch a replacement keeper.
 mkdir -p "$PROC_ROOT/101"
+write_proc_stat 101 1010
 printf 'sh\000%s\000keep\000' "$scriptfilepath" > "$PROC_ROOT/101/cmdline"
 : > "$KILL_LOG"
 : > "$SLEEP_LOG"
