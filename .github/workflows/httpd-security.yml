@@ -1483,7 +1483,9 @@ jobs:
 
               show_body = body(source, "static int show_vlan_pvid_wan(void)")
               assert "if (retVal != 0)" in show_body
-              assert show_body.index("return retVal;") < show_body.index('printf("%d\\n", arg);')
+              assert 'printf("%u\\n", arg);' in show_body
+              assert 'printf("%d\\n", arg);' not in show_body
+              assert show_body.index("return retVal;") < show_body.index('printf("%u\\n", arg);')
 
           timer_body = body(detect_link, "static void\ndl_on_timer(void)")
           assert '#include "switch_status_policy.h"' in detect_link

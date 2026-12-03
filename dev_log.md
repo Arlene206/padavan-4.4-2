@@ -803,3 +803,10 @@
 - Keep the parsed value as `unsigned long`, reject it against the remaining header bytes first, and only then narrow to `unsigned` for pointer arithmetic. On 32-bit targets, `bb_strtou()` already reports range overflow; on 64-bit host builds, the remaining-length check now catches the same malformed declaration.
 - Added a GNU89 policy regression for values above UINT_MAX where the host type supports them, an archive-level crafted `4294967314 size=1\\n` record that must be skipped without changing the following member's contents, and checker assertions for the parse-before-narrow ordering.
 - This parser hardening requires a fresh exact-head BusyBox tar workflow before being considered validated.
+
+
+## 2026-12-03 — Keep HTTPD regression aligned with unsigned switch PVID output
+
+- Exact-head HTTPD Authentication and Security run `#47218985785` on `7c87ec40d5fe4c3cccf8fa5a616c89e5bf78064c` passed the earlier checks, then failed in its cross-component switch source-contract step with `ValueError: substring not found`.
+- The failure was a stale assertion in `.github/workflows/httpd-security.yml`: it still searched for `printf("%d\\n", arg);` after both switch PVID paths had correctly changed their `unsigned int arg` output to `%u`. Updated the contract to require the unsigned format and explicitly reject the old signed format while retaining the error-before-output ordering check.
+- No production code changed in this follow-up. A fresh exact-head HTTPD workflow must pass before this checker alignment is considered validated.
