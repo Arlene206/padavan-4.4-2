@@ -2029,8 +2029,10 @@ jobs:
           assert "-I$(STAGING_DIR)/include/shared" in rc_make
           assert "#ifndef _GNU_SOURCE" in consumer
           assert "fdopendir(notify_dir_fd)" in consumer
-          assert "rc_notify_queue_marker_is_safe_at(queue_fd, entry->d_name, 0)" in consumer
-          assert "unlinkat(queue_fd, entry->d_name, 0)" in consumer
+          assert "rc_notify_queue_marker_is_safe_at_ex(" in consumer
+          assert "rc_notify_queue_unlinkat_retry(queue_fd, entry->d_name, 0)" in consumer
+          assert "rc_notify_queue_unlinkat_retry(incomplete_dir_fd, entry->d_name, 0)" in consumer
+          assert "marker_error == ENOENT || marker_unsafe" in consumer
           assert "symlink(victim, marker)" in test and "hard-linked" in test and "mkfifo(marker" in test
           push_paths = workflow.split("  push:\n    paths:\n", 1)[1].split("  pull_request:\n", 1)[0]
           pr_paths = workflow.split("  pull_request:\n    paths:\n", 1)[1].split("  workflow_dispatch:", 1)[0]
