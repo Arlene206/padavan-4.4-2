@@ -1,3 +1,12 @@
+## 2026-12-03 — Align PID 1 queue contract with SSHD timeout rollback
+
+- Parent main SHA: 47688d5f47d7caef113e9b9a048ffa30439a2159.
+- The PID 1 notification queue workflow on 47688d5f47d7caef113e9b9a048ffa30439a2159 passed its compiled notification and SSHD policy regressions, then failed in its inline cross-component source contract: it still required the old direct ABSENT-only SSHD timeout return after `start_sshd_with_mode()` had been hardened to invoke `sshd_start_failure_recover()`.
+- Updated that single stale expectation to require the targeted rollback call after `ETIMEDOUT` and to reject the removed direct ABSENT return. The separate process-lifecycle SSH firewall checker was already aligned on 47688; its exact-head run is still in progress.
+- No production source changed in this slice. Exact-head queue workflow rerun pending.
+
+---
+
 ## 2026-12-03 — Align PID 1 and SSHD lifecycle contracts with current rollback flow
 
 - Parent main SHA: 04ea5926a2eb5bdba37674f54eba081e338e164e.
