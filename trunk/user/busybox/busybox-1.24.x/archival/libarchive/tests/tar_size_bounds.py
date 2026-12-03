@@ -11,6 +11,16 @@ def octal_field(value, width):
     return ("%0*o" % (width - 1, value)).encode("ascii") + b"\0"
 
 
+def make_pax_record(key, value):
+    body = ("%s=%s\n" % (key, value)).encode("ascii")
+    length = len(body) + 2
+    while True:
+        record = str(length).encode("ascii") + b" " + body
+        if len(record) == length:
+            return record
+        length = len(record)
+
+
 def make_header(name, typeflag, size_field, linkname=b""):
     if len(size_field) != 12:
         raise ValueError("TAR size field must be exactly 12 bytes")
@@ -541,6 +551,75 @@ def assert_oversized_pax_header_is_skipped(busybox):
 
 
 
+def assert_parser_overrides_cannot_escape(busybox):
+    cases = ("pax-path", "gnu-longname", "gnu-longlink")
+    payload = b"outside-data"
+
+    for label in cases:
+        with tempfile.TemporaryDirectory(
+                prefix="busybox-tar-effective-path-%s-" % label) as directory:
+            root = pathlib.Path(directory)
+            archive = root / "override.tar"
+            output = root / "output"
+            outside = root / "outside"
+            output.mkdir()
+            outside.write_bytes(b"preserve-this-file")
+
+            member = make_header(
+                "safe-member", b"0", octal_field(len(payload), 12)
+            )
+            if label == "pax-path":
+                record = make_pax_record("path", "../outside")
+                extension = make_header(
+                    "PaxHeaders/path", b"x", octal_field(len(record), 12)
+                )
+                archive.write_bytes(
+                    extension + padded_tar_data(record)
+                    + member + padded_tar_data(payload) + bytes(1024)
+                )
+            elif label == "gnu-longname":
+                longname = b"../outside\0"
+                extension = make_header(
+                    "././@LongLink", b"L", octal_field(len(longname), 12)
+                )
+                archive.write_bytes(
+                    extension + padded_tar_data(longname)
+                    + member + padded_tar_data(payload) + bytes(1024)
+                )
+            else:
+                target_payload = b"target"
+                target = make_header(
+                    "safe-target", b"0", octal_field(len(target_payload), 12)
+                )
+                linkname = b"../outside\0"
+                extension = make_header(
+                    "././@LongLink", b"K", octal_field(len(linkname), 12)
+                )
+                hardlink = make_header(
+                    "escaped-hardlink", b"1", octal_field(0, 12),
+                    linkname=b"safe-target"
+                )
+                archive.write_bytes(
+                    target + padded_tar_data(target_payload)
+                    + extension + padded_tar_data(linkname)
+                    + hardlink + bytes(1024)
+                )
+
+            result = run_tar(busybox, archive, output)
+            if result.returncode == 0:
+                raise AssertionError(
+                    "%s effective path override escaped extraction root"
+                    % label
+                )
+            if outside.read_bytes() != b"preserve-this-file":
+                raise AssertionError(
+                    "%s override modified a file outside the extraction root"
+                    % label
+                )
+            if label == "gnu-longlink" and (output / "escaped-hardlink").exists():
+                raise AssertionError("unsafe GNU K hardlink was created")
+
+
 def assert_symlink_parent_does_not_escape(busybox):
     with tempfile.TemporaryDirectory(prefix="busybox-tar-symlink-parent-") as directory:
         root = pathlib.Path(directory)
@@ -592,10 +671,11 @@ def main():
     assert_hardlink_type_requires_a_target_and_preserves_valid_links(busybox)
     assert_missing_hardlink_target_returns_failure(busybox)
     assert_symlink_parent_does_not_escape(busybox)
+    assert_parser_overrides_cannot_escape(busybox)
     assert_oversized_gnu_longname_is_skipped(busybox)
     assert_oversized_pax_header_is_skipped(busybox)
     assert_oversized_gnu_longlink_is_skipped(busybox)
-    print("BusyBox tar size, strict PAX record framing and GNU extension parsing, extraction failure, hardlink and symlink-parent safety regressions: PASS")
+    print("BusyBox tar size, strict PAX record framing, effective PAX/GNU path containment, and GNU extension parsing, extraction failure, hardlink and symlink-parent safety regressions: PASS")
     return 0
 
 
