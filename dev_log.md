@@ -1,3 +1,13 @@
+## 2026-12-03 — Update remaining MDEV deferred-retry source contract
+
+- Parent main SHA: 07d9deeae90ae67974797b52ecbabd2b2e69adc4.
+- Exact MDEV #47172447118 passed the policy tests and `scripts/check_dev_init_boot.py`, then failed in the separate hotplug-publication source contract. That inlined copy still asserted the removed `init_signals();` call before alarm scheduling.
+- Updated the final MDEV duplicate to require SIGUSR1 blocking before `init_signals(&usr1_handler_status)`, followed by the deferred-mdev alarm. No firmware source changed.
+- HTTPD #47172447386, MiniUPnP regression runs, 802.1x and AI handoff passed on 07d9. Process #47172447214 was still in progress at last poll.
+- XY-C1 #47170529315 completed SUCCESS on product-source SHA `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6`: Build XY-C1, TRX verification and artifact upload all PASS. L3 verified for that source tree; physical L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Correct normalized whitespace in SIGUSR1 retry-order checks
 
 - Parent main SHA: 008dcb9822bd55cfe519055dab6b4098e89e9652.

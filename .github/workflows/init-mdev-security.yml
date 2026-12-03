@@ -227,7 +227,10 @@ jobs:
           assert "init_mdev_retry_state_is_pending(&mdev_retry_state)" in main_loop
           assert "init_mdev_retry_state_record_result(&mdev_retry_state" in main_loop
           assert main_loop.count("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)") == 2
-          assert main_loop_compact.index("init_signals();") < main_loop_compact.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
+          assert "usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK);" in main_loop_compact
+          assert "init_signals(&usr1_handler_status)" in main_loop_compact
+          assert main_loop_compact.index("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK);") < main_loop_compact.index("init_signals(&usr1_handler_status)")
+          assert main_loop_compact.index("init_signals(&usr1_handler_status)") < main_loop_compact.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
           alarm_marker = "if (signal_state.alarm_pending)"
           alarm_start = main_loop.find(alarm_marker)
           assert alarm_start >= 0

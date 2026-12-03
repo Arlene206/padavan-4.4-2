@@ -46,3 +46,11 @@ Fetch the live main ref and inspect exact-head MDEV, Process, NVRAM transaction-
 - MDEV #47172087274 exposed a whitespace mismatch in the four new retry-order assertions: `loop_compact` uses single-space normalization, not whitespace removal. Corrected in the current checker-only commit.
 - HTTPD #47172087229 passed on main SHA `008dcb9822bd55cfe519055dab6b4098e89e9652`. Process #47172087210 was still running. NVRAM boundary #47171875870 was still running on `c4755ea`.
 - XY-C1 #47170529315 remains pending on product-source SHA `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6`; L4 remains NOT VERIFIED.
+
+
+## 2026-12-03 — MDEV workflow follow-up
+
+- On main `07d9dee`, MDEV #47172447118 passed every policy compile/test and the standalone PID 1 boot initialization status checker, then failed in a later inlined hotplug-publication source contract that still expected `init_signals();` before the retry alarm.
+- This commit updates that final duplicate to require SIGUSR1 block → `init_signals(&usr1_handler_status)` → deferred-mdev alarm ordering. The main source checker now passes through its retry-order assertions.
+- HTTPD #47172447386, MiniUPnP checks, 802.1x and AI handoff checks passed on 07d9. Process #47172447214 was still in progress at last poll.
+- XY-C1 run #47170529315 completed SUCCESS on product-source SHA `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6`, including Build XY-C1, TRX verification and artifact upload. This establishes L3 for that product tree only; physical-router L4 remains NOT VERIFIED.
