@@ -2672,7 +2672,7 @@ print("telnetd/ttyd detached-child startup postconditions, disabled sentinels an
 optional_start_contracts = (
     ("start_infosvr_unlocked(void)", "adsc_enable"),
     ("start_lltd(void)", "lltd_enable"),
-    ("start_rstats(void)", "rstats_enable"),
+    ("start_rstats_unlocked(void)", "rstats_enable"),
 )
 for signature, flag in optional_start_contracts:
     service_body = c_function_body(services_source, signature)
@@ -2693,6 +2693,19 @@ for signature, flag in optional_start_contracts:
         signature + " disabled path must be success"
     )
     assert 'nvram_invmatch("' + flag + '","1")' not in service_body_compact
+
+# The public RStats entry points serialize cross-process operations; inspect
+# implementation details above in *_unlocked() and retain wrapper guarantees.
+for public_name, unlocked_name in (
+    ("start_rstats", "start_rstats_unlocked"),
+    ("stop_rstats", "stop_rstats_unlocked"),
+    ("restart_rstats", "restart_rstats_unlocked"),
+):
+    wrapper = c_function_body(services_source, public_name + "(void)")
+    assert "rstats_lifecycle_lock_acquire()" in wrapper
+    assert "status = " + unlocked_name + "();" in wrapper
+    assert "rstats_lifecycle_lock_finish(" in wrapper
+
 infosvr_start_wrapper = c_function_body(services_source, "start_infosvr(void)")
 infosvr_start_wrapper_compact = "".join(infosvr_start_wrapper.split())
 assert infosvr_start_wrapper_compact.index("infosvr_lifecycle_lock_acquire();") < infosvr_start_wrapper_compact.index("start_infosvr_unlocked();")

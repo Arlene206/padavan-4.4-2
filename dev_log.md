@@ -1,3 +1,13 @@
+## 2026-12-03 — Align RStats integration contract with locked startup implementation
+
+- Parent main SHA: `af8e7418faad541f798cfa0bd2945281e8bcd17e`.
+- Process lifecycle run #47135051199 on `945817bfbc4c94d42d54eaa856600bc83d2267f3` completed FAILURE in `check_process_lifecycle_integration.py` at the optional-daemon contract: it attempted to locate checked `rstats_enable` and PID/readiness logic inside public `start_rstats()`. The RStats serialization change keeps these operations in `start_rstats_unlocked()`; the public start/stop/restart wrappers acquire the process-associated lock and delegate to their lock-held implementations.
+- Updated the optional-start contract to inspect `start_rstats_unlocked()` and added explicit checks that all three public RStats operations acquire the lifecycle lock, delegate to their corresponding unlocked helper, and finish/release the lock. The prior logger-stop contract correction remains in the same checker.
+- Process lifecycle run #47135465389 on parent `af8e7418faad541f798cfa0bd2945281e8bcd17e` was IN_PROGRESS when prepared and still contains this stale assertion; its result must be checked, but it cannot validate this update. No production source changed.
+- The process workflow executes this checker and its push/PR path filters include it. Exact-head Process lifecycle Actions on this commit are the required L2 evidence. Target firmware L3 and physical hardware L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Check serialized syslogd/klogd stop wrappers in process integration
 
 - Parent main SHA: `945817bfbc4c94d42d54eaa856600bc83d2267f3`.
