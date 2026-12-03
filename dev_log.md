@@ -1,3 +1,12 @@
+## 2026-12-03 — Assert telnetd readiness timeout rollback in cross-service contract
+
+- Parent main SHA: 994cf29f79ca1b2529df2a7981f043d70fe1729c.
+- Process-lifecycle run #47128199482 reached scripts/check_optional_app_start_status.py after its compiled tests and SSH firewall checker; it failed on an obsolete telnetd direct-return expectation. Commit 994cf29 aligned the success-gate assertion.
+- This follow-up also requires the explicit ETIMEDOUT call to telnetd_start_failure_recover() and rejects the obsolete ABSENT-only exit, covering the previously unasserted timeout rollback branch.
+- Exact process-lifecycle rerun pending; no production source changed.
+
+---
+
 ## 2026-12-03 — Align PID 1 queue contract with SSHD timeout rollback
 
 - Parent main SHA: 47688d5f47d7caef113e9b9a048ffa30439a2159.

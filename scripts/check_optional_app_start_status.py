@@ -534,6 +534,13 @@ def check_rc_optional_daemon_enable_reads():
     ):
         assert recovery_call in telnetd_start
     assert "process_presence_start_postcondition(start_status, process_state) == 0" in telnetd_start
+    assert 'return telnetd_start_failure_recover(-1, "readiness timeout");' in telnetd_start
+    assert "PROCESS_PRESENCE_ABSENT)" not in telnetd_start
+    timeout_status = telnetd_start.index("errno = ETIMEDOUT;")
+    timeout_recovery = telnetd_start.index(
+        'return telnetd_start_failure_recover(-1, "readiness timeout");', timeout_status
+    )
+    assert timeout_status < timeout_recovery
     assert "optional_daemon_failed_start_may_survive" in OPTIONAL_DAEMON_POLICY.read_text()
 
     for name, service_name, key in (
