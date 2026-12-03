@@ -604,6 +604,7 @@ int restart_ttyd(void);
 #if defined(APP_SHADOWSOCKS)
 int stop_ss(void);
 int start_ss(void);
+int start_ss_for_firmware_restore(void);
 int restart_ss(void);
 int stop_ss_tunnel(void);
 int start_ss_tunnel(void);

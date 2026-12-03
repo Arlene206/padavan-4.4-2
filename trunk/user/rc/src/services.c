@@ -1823,6 +1823,22 @@ int start_ss(void)
 	return start_ss_with_mode(ss_enable);
 }
 
+/* Firmware rollback distinguishes a healthy local-only start from the
+ * legacy status 1 returned when no global proxy node is configured. */
+int start_ss_for_firmware_restore(void)
+{
+	int ss_enable = 0;
+	int config_status;
+
+	config_status = service_enabled_mode_status(
+		"Shadowsocks", "ss_enable", &ss_enable);
+	if (config_status != 0)
+		return config_status;
+	if (ss_enable != 1)
+		return 0;
+	return eval("/usr/bin/shadowsocks.sh", "start-for-firmware-restore");
+}
+
 int restart_ss(void)
 {
 	int ss_enable = 0;

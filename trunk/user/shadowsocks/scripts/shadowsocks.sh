@@ -1139,6 +1139,23 @@ ssp_start() {
 	return 0
 }
 
+
+# Firmware rollback accepts the no-global-node result only when
+# every required startup stage succeeded.
+ssp_start_for_firmware_restore() {
+	local start_status
+	if ssp_start; then
+		return 0
+	else
+		start_status=$?
+	fi
+	if [ "$start_status" -eq 1 ] && [ "$SS_START_STATUS" -eq 0 ]; then
+		return 0
+	fi
+	return "$start_status"
+}
+
+
 ss_restart_dhcpd() {
 	/sbin/restart_dhcpd
 }
@@ -1377,6 +1394,13 @@ start)
 		start_AD
 	fi
 	ssp_start || exit $?
+	echo 3 > /proc/sys/vm/drop_caches
+	;;
+start-for-firmware-restore)
+	if [ $(nvram get ss_adblock) = "1" ]; then
+		start_AD
+	fi
+	ssp_start_for_firmware_restore || exit $?
 	echo 3 > /proc/sys/vm/drop_caches
 	;;
 stop)

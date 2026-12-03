@@ -19,6 +19,7 @@ sed -n \
 	-e '/^ssp_record_start_failure() {/,/^}/p' \
 	-e '/^ssp_run_pppoe_detect() {/,/^}/p' \
 	-e '/^ssp_start() {/,/^}/p' \
+	-e '/^ssp_start_for_firmware_restore() {/,/^}/p' \
 	-e '/^ressp() {/,/^}/p' \
 	-e '/^ss_dns_proxy_config_read() {/,/^}/p' \
 	-e '/^ss_restart_dns_proxy() {/,/^}/p' \
@@ -124,6 +125,12 @@ expect_ressp_status() {
 	if ressp; then actual=0; else actual=$?; fi
 	[ "$actual" -eq "$expected" ] || fail "$label returned $actual, expected $expected"
 }
+expect_firmware_restore_start_status() {
+	expected=$1
+	label=$2
+	if ssp_start_for_firmware_restore; then actual=0; else actual=$?; fi
+	[ "$actual" -eq "$expected" ] || fail "$label returned $actual, expected $expected"
+}
 expect_dns_proxy_restart_status() {
 	expected=$1
 	label=$2
@@ -191,6 +198,25 @@ not_called start_local
 not_called cgroups_enabled_probe
 not_called start_redir_tcp
 not_called pppoe_detect
+
+# Firmware rollback maps the legacy no-global result only when all required
+# startup stages succeeded; a real local-only failure remains visible.
+reset
+GLOBAL_SERVER=nil
+FAIL_RULES=1
+SOCKS5_ENABLE=local-node
+expect_firmware_restore_start_status 0 "healthy local-only rollback start"
+called start_local
+called start_watchcat
+[ "$SS_START_STATUS" -eq 0 ] || fail "healthy local-only start recorded a required-stage failure"
+
+reset
+GLOBAL_SERVER=nil
+FAIL_RULES=1
+FAIL_WATCHCAT=1
+SOCKS5_ENABLE=local-node
+expect_firmware_restore_start_status 1 "local-only rollback preserves required-stage failure"
+[ "$SS_START_STATUS" -eq 1 ] || fail "failed local-only start lost its required-stage status"
 
 # Resource-limit setup failure must not be silently reported as success.
 reset

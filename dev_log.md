@@ -1,3 +1,12 @@
+## 2026-12-03 — Preserve healthy local-only Shadowsocks during rollback
+
+- `ssp_start()` intentionally returns legacy status 1 when no global proxy node is configured, even if local service/watchdog stages succeeded. Firmware rollback previously treated every nonzero result as a failed start.
+- Added a rollback-only shell adapter that maps status 1 to success only when `SS_START_STATUS` remains zero. Required-stage failures remain nonzero; the public `start` action is unchanged.
+- Added `start_ss_for_firmware_restore()` with the checked `ss_enable` NVRAM gate, shell regressions for healthy local-only startup and a watchdog-stage failure, and C/Python source contracts.
+- Exact-head validation is pending. XY-C1 #47086848952 on parent `90862c4939eeac43c48dc7abbe0587fb11fcb709` was host-only; Build/TRX/artifact steps were SKIPPED, not L3.
+
+---
+
 ## 2026-12-03 — Align wireless VIF teardown source contract with ENODEV handling
 
 - Wireless radio workflow #47086326798 on exact SHA `219b2955defdcf0bfc7d2b625dff02cc4b2426eb` failed only in its first large source-contract step after the compiled wireless policy, Ralink, bridge-membership, and guest-isolation tests had passed.

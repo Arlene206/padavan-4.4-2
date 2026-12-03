@@ -2254,8 +2254,9 @@ firmware_update_start_shadowsocks(void)
 	enum process_presence presence;
 	int scan_error = 0, status;
 
-	/* start_ss() retains the normal checked ss_enable/NVRAM gate. */
-	status = start_ss();
+	/* Keep the checked ss_enable gate; normalize only the documented
+	 * no-global-node result when all required startup stages succeeded. */
+	status = start_ss_for_firmware_restore();
 	if (status != 0)
 		return status;
 	presence = firmware_update_shadowsocks_process_presence(&scan_error);

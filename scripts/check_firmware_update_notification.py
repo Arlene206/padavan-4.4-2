@@ -27,6 +27,7 @@ sqm_stop_source = (ROOT / "trunk/user/sqm-qos/files/usr/lib/sqm/stop-sqm").read_
 sqm_stop_test_source = (ROOT / "trunk/user/sqm-qos/tests/stop_status.sh").read_text()
 services_source = (RC_DIR / "services.c").read_text()
 shadowsocks_source = (ROOT / "trunk/user/shadowsocks/scripts/shadowsocks.sh").read_text()
+shadowsocks_test_source = (ROOT / "trunk/user/shadowsocks/tests/start_status.sh").read_text()
 cflags = (ROOT / "trunk/user/cflags.mk").read_text()
 
 
@@ -87,8 +88,20 @@ assert "APP_SHADOWSOCKS" in shadowsocks_snapshot
 assert "firmware_update_shadowsocks_process_presence" in shadowsocks_snapshot
 assert "FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS" in shadowsocks_snapshot
 shadowsocks_starter = block(rc_source, "firmware_update_start_shadowsocks(void)")
-assert "start_ss()" in shadowsocks_starter
+assert "start_ss_for_firmware_restore()" in shadowsocks_starter
 assert "firmware_update_shadowsocks_process_presence" in shadowsocks_starter
+checked_restore_start = block(services_source, "start_ss_for_firmware_restore(void)")
+checked_restore_start_compact = "".join(checked_restore_start.split())
+assert 'service_enabled_mode_status("Shadowsocks","ss_enable",&ss_enable)' in checked_restore_start_compact
+assert "if(ss_enable!=1)" in checked_restore_start_compact
+assert 'eval("/usr/bin/shadowsocks.sh","start-for-firmware-restore")' in checked_restore_start_compact
+assert "start_ss_for_firmware_restore(void)" in rc_header
+shadowsocks_restore_wrapper = block(shadowsocks_source, "ssp_start_for_firmware_restore()")
+assert 'start_status=$?' in shadowsocks_restore_wrapper
+assert '[ "$start_status" -eq 1 ] && [ "$SS_START_STATUS" -eq 0 ]' in shadowsocks_restore_wrapper
+assert 'start-for-firmware-restore)' in shadowsocks_source
+assert "expect_firmware_restore_start_status 0" in shadowsocks_test_source
+assert "expect_firmware_restore_start_status 1" in shadowsocks_test_source
 shadowsocks_restore = block(rc_source, "firmware_update_restore_shadowsocks_service(")
 assert "firmware_update_service_should_restore" in shadowsocks_restore
 assert "firmware_update_service_restore_action" in shadowsocks_restore
