@@ -89,6 +89,20 @@ aria_process_identity_matches()
 		return 1
 	}
 	[ "$aria_actual_exe" = "$aria_expected_exe" ] || return 1
+
+	# stat(2) of /proc/PID/exe and the earlier stat-file read are separate
+	# observations. Re-read start_time after resolving the executable so a
+	# PID recycled between those reads cannot inherit the earlier identity.
+	aria_identity_initial_start_time="$aria_stat_start_time"
+	if aria_proc_stat "$aria_identity_pid"; then
+		:
+	else
+		aria_identity_recheck_status=$?
+		return "$aria_identity_recheck_status"
+	fi
+	[ "$aria_stat_comm" = "aria2c" ] || return 1
+	[ "$aria_stat_start_time" = "$aria_identity_initial_start_time" ] || return 1
+
 	if [ -n "$aria_identity_required_start" ] &&
 	   [ "$aria_stat_start_time" != "$aria_identity_required_start" ]; then
 		return 1

@@ -20,13 +20,26 @@ mkdir -p "$TEST_PROC_ROOT" "$TMP_DIR/bin"
 chmod 755 "$TEST_BIN"
 EVENTS="$TMP_DIR/events"
 TEST_START_LOG="$TMP_DIR/start.log"
+TEST_EXE_REUSE_TRIGGERED="$TMP_DIR/exe-reuse-triggered"
+export TEST_EXE_REUSE_TRIGGERED
 : > "$EVENTS"; : > "$TEST_START_LOG"
 cat > "$TMP_DIR/bin/start-stop-daemon" <<'EOF'
 #!/bin/sh
 printf '%s\n' launch >> "$TEST_START_LOG"
 exit 0
 EOF
-chmod 755 "$TMP_DIR/bin/start-stop-daemon"
+cat > "$TMP_DIR/bin/stat" <<'EOF'
+#!/bin/sh
+if [ "${TEST_EXE_REUSE_ON_STAT:-0}" = 1 ] &&
+   [ "${4:-}" = "$TEST_PROC_ROOT/123/exe" ] &&
+   [ ! -e "$TEST_EXE_REUSE_TRIGGERED" ]; then
+  : > "$TEST_EXE_REUSE_TRIGGERED"
+  printf '%s (%s) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 0 0 1 0 %s\n' \
+    123 aria2c 9102 > "$TEST_PROC_ROOT/123/stat"
+fi
+exec /usr/bin/stat "$@"
+EOF
+chmod 755 "$TMP_DIR/bin/start-stop-daemon" "$TMP_DIR/bin/stat"
 PATH="$TMP_DIR/bin:$PATH"
 export PATH TEST_START_LOG
 TEST_TERM_STUCK=0
@@ -42,6 +55,9 @@ make_proc() {
 reset_state() {
   rm -rf "$TEST_PROC_ROOT"; mkdir -p "$TEST_PROC_ROOT"
   : > "$EVENTS"; : > "$TEST_START_LOG"
+  rm -f "$TEST_EXE_REUSE_TRIGGERED"
+  TEST_EXE_REUSE_ON_STAT=0
+  export TEST_EXE_REUSE_ON_STAT
   TEST_TERM_STUCK=0; TEST_SIGNAL_STATUS=0
   make_proc 1 init "$TEST_SPOOF_BIN" 1001
 }
@@ -81,6 +97,16 @@ if aria_process_identity_matches 123 3999; then fail "stale start time was accep
 aria_signal_identity HUP 123 3999 || fail "stale snapshot should be skipped"
 [ ! -s "$EVENTS" ] || fail "stale snapshot signalled replacement process"
 echo "Aria2 PID reuse/start-time fencing: PASS"
+reset_state
+make_proc 123 aria2c "$TEST_BIN" 9101
+TEST_EXE_REUSE_ON_STAT=1
+export TEST_EXE_REUSE_ON_STAT
+aria_signal_identity HUP 123 9101 || fail "a replaced PID should be skipped safely"
+[ -e "$TEST_EXE_REUSE_TRIGGERED" ] || fail "PID-reuse injection did not run during executable lookup"
+[ ! -s "$EVENTS" ] || fail "replacement process received a signal after mixed procfs reads"
+aria_proc_stat 123 || fail "replacement process stat fixture is unreadable"
+[ "$aria_stat_start_time" = 9102 ] || fail "PID-reuse fixture did not install the replacement start_time"
+echo "Aria2 revalidates start_time after executable lookup before PID-scoped signals: PASS"
 reset_state
 make_proc 123 aria2c "$TEST_BIN" 5001
 func_stop > "$TMP_DIR/graceful.out" || fail "graceful stop failed"
