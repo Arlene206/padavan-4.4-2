@@ -1,0 +1,111 @@
+#ifndef FIRMWARE_UPDATE_SERVICE_SNAPSHOT_POLICY_H
+#define FIRMWARE_UPDATE_SERVICE_SNAPSHOT_POLICY_H
+
+#include <stddef.h>
+#include <process_inventory.h>
+
+/*
+ * A firmware-update abort must restore only background daemons that were
+ * actually running before teardown. UNKNOWN is not ABSENT and invalidates the
+ * entire snapshot before any service is stopped.
+ */
+enum firmware_update_service_slot {
+	FIRMWARE_UPDATE_SERVICE_NETWORKMAP = 0,
+	FIRMWARE_UPDATE_SERVICE_LLTD,
+	FIRMWARE_UPDATE_SERVICE_DETECT_INTERNET,
+	FIRMWARE_UPDATE_SERVICE_RSTATS,
+	FIRMWARE_UPDATE_SERVICE_INFOSVR,
+	FIRMWARE_UPDATE_SERVICE_CROND,
+	FIRMWARE_UPDATE_SERVICE_COUNT
+};
+
+#define FIRMWARE_UPDATE_SERVICE_ALL_MASK \
+	((1U << FIRMWARE_UPDATE_SERVICE_COUNT) - 1U)
+
+struct firmware_update_service_snapshot {
+	unsigned int observed_mask;
+	unsigned int running_mask;
+};
+
+static inline unsigned int
+firmware_update_service_slot_mask(enum firmware_update_service_slot slot)
+{
+	if (slot < FIRMWARE_UPDATE_SERVICE_NETWORKMAP ||
+	    slot >= FIRMWARE_UPDATE_SERVICE_COUNT)
+		return 0;
+	return 1U << (unsigned int)slot;
+}
+
+static inline int
+firmware_update_service_snapshot_record(
+	struct firmware_update_service_snapshot *snapshot,
+	enum firmware_update_service_slot slot,
+	enum process_presence presence)
+{
+	unsigned int mask;
+
+	if (!snapshot)
+		return -1;
+	mask = firmware_update_service_slot_mask(slot);
+	if (!mask || (presence != PROCESS_PRESENCE_ABSENT &&
+		      presence != PROCESS_PRESENCE_RUNNING))
+		return -1;
+
+	snapshot->observed_mask |= mask;
+	if (presence == PROCESS_PRESENCE_RUNNING)
+		snapshot->running_mask |= mask;
+	else
+		snapshot->running_mask &= ~mask;
+	return 0;
+}
+
+static inline int
+firmware_update_service_snapshot_complete(
+	const struct firmware_update_service_snapshot *snapshot)
+{
+	return snapshot &&
+	       snapshot->observed_mask == FIRMWARE_UPDATE_SERVICE_ALL_MASK;
+}
+
+static inline int
+firmware_update_service_should_restore(
+	const struct firmware_update_service_snapshot *snapshot,
+	enum firmware_update_service_slot slot)
+{
+	unsigned int mask;
+
+	if (!firmware_update_service_snapshot_complete(snapshot))
+		return 0;
+	mask = firmware_update_service_slot_mask(slot);
+	return mask && (snapshot->running_mask & mask) != 0;
+}
+
+/* Undo the background-daemon stop order in reverse dependency order. */
+static inline size_t
+firmware_update_service_restore_order(
+	const struct firmware_update_service_snapshot *snapshot,
+	enum firmware_update_service_slot *order, size_t capacity)
+{
+	static const enum firmware_update_service_slot reverse_order[] = {
+		FIRMWARE_UPDATE_SERVICE_CROND,
+		FIRMWARE_UPDATE_SERVICE_INFOSVR,
+		FIRMWARE_UPDATE_SERVICE_RSTATS,
+		FIRMWARE_UPDATE_SERVICE_DETECT_INTERNET,
+		FIRMWARE_UPDATE_SERVICE_LLTD,
+		FIRMWARE_UPDATE_SERVICE_NETWORKMAP
+	};
+	size_t i, count = 0;
+
+	if (!firmware_update_service_snapshot_complete(snapshot) || !order ||
+	    capacity < FIRMWARE_UPDATE_SERVICE_COUNT)
+		return 0;
+
+	for (i = 0; i < sizeof(reverse_order) / sizeof(reverse_order[0]); i++) {
+		if (firmware_update_service_should_restore(snapshot,
+							   reverse_order[i]))
+			order[count++] = reverse_order[i];
+	}
+	return count;
+}
+
+#endif /* FIRMWARE_UPDATE_SERVICE_SNAPSHOT_POLICY_H */

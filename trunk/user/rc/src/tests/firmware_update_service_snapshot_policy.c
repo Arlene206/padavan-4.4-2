@@ -1,0 +1,135 @@
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "firmware_update_service_snapshot_policy.h"
+
+static void
+record_all_absent(struct firmware_update_service_snapshot *snapshot)
+{
+	memset(snapshot, 0, sizeof(*snapshot));
+	assert(firmware_update_service_snapshot_record(
+		snapshot, FIRMWARE_UPDATE_SERVICE_NETWORKMAP,
+		PROCESS_PRESENCE_ABSENT) == 0);
+	assert(firmware_update_service_snapshot_record(
+		snapshot, FIRMWARE_UPDATE_SERVICE_LLTD,
+		PROCESS_PRESENCE_ABSENT) == 0);
+	assert(firmware_update_service_snapshot_record(
+		snapshot, FIRMWARE_UPDATE_SERVICE_DETECT_INTERNET,
+		PROCESS_PRESENCE_ABSENT) == 0);
+	assert(firmware_update_service_snapshot_record(
+		snapshot, FIRMWARE_UPDATE_SERVICE_RSTATS,
+		PROCESS_PRESENCE_ABSENT) == 0);
+	assert(firmware_update_service_snapshot_record(
+		snapshot, FIRMWARE_UPDATE_SERVICE_INFOSVR,
+		PROCESS_PRESENCE_ABSENT) == 0);
+	assert(firmware_update_service_snapshot_record(
+		snapshot, FIRMWARE_UPDATE_SERVICE_CROND,
+		PROCESS_PRESENCE_ABSENT) == 0);
+}
+
+static void
+test_only_previously_running_services_are_restored(void)
+{
+	struct firmware_update_service_snapshot snapshot;
+	enum firmware_update_service_slot order[FIRMWARE_UPDATE_SERVICE_COUNT];
+	size_t count;
+
+	record_all_absent(&snapshot);
+	assert(firmware_update_service_snapshot_record(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_NETWORKMAP,
+		PROCESS_PRESENCE_RUNNING) == 0);
+	assert(firmware_update_service_snapshot_record(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_DETECT_INTERNET,
+		PROCESS_PRESENCE_RUNNING) == 0);
+	assert(firmware_update_service_snapshot_record(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_RSTATS,
+		PROCESS_PRESENCE_RUNNING) == 0);
+	assert(firmware_update_service_snapshot_record(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_CROND,
+		PROCESS_PRESENCE_RUNNING) == 0);
+
+	assert(firmware_update_service_snapshot_complete(&snapshot));
+	assert(firmware_update_service_should_restore(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_NETWORKMAP));
+	assert(!firmware_update_service_should_restore(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_LLTD));
+	assert(!firmware_update_service_should_restore(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_INFOSVR));
+
+	count = firmware_update_service_restore_order(
+		&snapshot, order, FIRMWARE_UPDATE_SERVICE_COUNT);
+	assert(count == 4);
+	assert(order[0] == FIRMWARE_UPDATE_SERVICE_CROND);
+	assert(order[1] == FIRMWARE_UPDATE_SERVICE_RSTATS);
+	assert(order[2] == FIRMWARE_UPDATE_SERVICE_DETECT_INTERNET);
+	assert(order[3] == FIRMWARE_UPDATE_SERVICE_NETWORKMAP);
+}
+
+static void
+test_unknown_state_invalidates_the_complete_snapshot(void)
+{
+	struct firmware_update_service_snapshot snapshot;
+	enum firmware_update_service_slot order[FIRMWARE_UPDATE_SERVICE_COUNT];
+
+	memset(&snapshot, 0, sizeof(snapshot));
+	assert(firmware_update_service_snapshot_record(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_NETWORKMAP,
+		PROCESS_PRESENCE_RUNNING) == 0);
+	assert(firmware_update_service_snapshot_record(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_LLTD,
+		PROCESS_PRESENCE_UNKNOWN) != 0);
+	assert(!firmware_update_service_snapshot_complete(&snapshot));
+	assert(!firmware_update_service_should_restore(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_NETWORKMAP));
+	assert(firmware_update_service_restore_order(
+		&snapshot, order, FIRMWARE_UPDATE_SERVICE_COUNT) == 0);
+}
+
+static void
+test_partial_snapshot_cannot_authorize_restore(void)
+{
+	struct firmware_update_service_snapshot snapshot;
+	enum firmware_update_service_slot order[FIRMWARE_UPDATE_SERVICE_COUNT];
+
+	memset(&snapshot, 0, sizeof(snapshot));
+	assert(firmware_update_service_snapshot_record(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_CROND,
+		PROCESS_PRESENCE_RUNNING) == 0);
+	assert(!firmware_update_service_snapshot_complete(&snapshot));
+	assert(firmware_update_service_restore_order(
+		&snapshot, order, FIRMWARE_UPDATE_SERVICE_COUNT) == 0);
+}
+
+static void
+test_invalid_arguments_fail_closed(void)
+{
+	struct firmware_update_service_snapshot snapshot;
+	enum firmware_update_service_slot order[FIRMWARE_UPDATE_SERVICE_COUNT];
+
+	memset(&snapshot, 0, sizeof(snapshot));
+	assert(firmware_update_service_snapshot_record(
+		&snapshot, (enum firmware_update_service_slot)-1,
+		PROCESS_PRESENCE_RUNNING) != 0);
+	assert(firmware_update_service_snapshot_record(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_COUNT,
+		PROCESS_PRESENCE_ABSENT) != 0);
+	assert(firmware_update_service_snapshot_record(
+		NULL, FIRMWARE_UPDATE_SERVICE_CROND,
+		PROCESS_PRESENCE_RUNNING) != 0);
+	assert(firmware_update_service_restore_order(
+		&snapshot, NULL, FIRMWARE_UPDATE_SERVICE_COUNT) == 0);
+	assert(firmware_update_service_restore_order(
+		&snapshot, order, 1) == 0);
+}
+
+int
+main(void)
+{
+	test_only_previously_running_services_are_restored();
+	test_unknown_state_invalidates_the_complete_snapshot();
+	test_partial_snapshot_cannot_authorize_restore();
+	test_invalid_arguments_fail_closed();
+	puts("Firmware-update background service snapshot and selective rollback: PASS");
+	return 0;
+}

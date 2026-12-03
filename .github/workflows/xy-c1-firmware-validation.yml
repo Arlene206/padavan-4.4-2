@@ -110,6 +110,8 @@ on:
       - "scripts/check_vpn_client_pppd_start.py"
       - "trunk/user/rc/src/firmware_update_stop_policy.h"
       - "trunk/user/rc/src/tests/firmware_update_stop_policy.c"
+      - "trunk/user/rc/src/firmware_update_service_snapshot_policy.h"
+      - "trunk/user/rc/src/tests/firmware_update_service_snapshot_policy.c"
       - "trunk/user/rc/src/config_file_sync.h"
       - "trunk/user/rc/src/samba_config_file.h"
       - "trunk/user/rc/src/tests/samba_config_file.c"

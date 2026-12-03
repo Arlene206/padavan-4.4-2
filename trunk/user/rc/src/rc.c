@@ -67,6 +67,7 @@ extern int mtk_esw_node_status(void);
 #include "detached_exec_start.h"
 #include "conntrack_flush_policy.h"
 #include "firmware_update_stop_policy.h"
+#include "firmware_update_service_snapshot_policy.h"
 #include "service_wait_policy.h"
 #include <process_inventory.h>
 #include "init_router_result_policy.h"
@@ -1213,6 +1214,120 @@ firmware_update_restore_misc_services(int restore_detect_wan)
 }
 
 static int
+firmware_update_snapshot_background_daemon(
+	struct firmware_update_service_snapshot *snapshot,
+	enum firmware_update_service_slot slot, const char *process_name)
+{
+	struct process_snapshot process;
+	enum process_presence presence;
+	int scan_error, record_status;
+
+	presence = process_inventory_scan(process_name, &process);
+	scan_error = process.error;
+	process_snapshot_release(&process);
+	record_status = firmware_update_service_snapshot_record(snapshot, slot,
+								 presence);
+	if (record_status != 0) {
+		if (scan_error <= 0)
+			scan_error = EIO;
+		errno = scan_error;
+		logmessage(LOGNAME,
+			   "firmware update aborted: cannot snapshot %s before teardown (state=%d, errno=%d)",
+			   process_name, presence, scan_error);
+		return -1;
+	}
+	return 0;
+}
+
+static int
+firmware_update_snapshot_background_services(
+	struct firmware_update_service_snapshot *snapshot)
+{
+	if (!snapshot) {
+		errno = EINVAL;
+		return -1;
+	}
+	memset(snapshot, 0, sizeof(*snapshot));
+
+	/*
+	 * These six daemons are explicitly stopped by stop_services(0). Capture
+	 * all states before the first shutdown action: a single UNKNOWN must abort
+	 * preparation rather than silently treating the daemon as initially down.
+	 */
+	if (firmware_update_snapshot_background_daemon(snapshot,
+			FIRMWARE_UPDATE_SERVICE_NETWORKMAP, "networkmap") != 0 ||
+	    firmware_update_snapshot_background_daemon(snapshot,
+			FIRMWARE_UPDATE_SERVICE_LLTD, "lld2d") != 0 ||
+	    firmware_update_snapshot_background_daemon(snapshot,
+			FIRMWARE_UPDATE_SERVICE_DETECT_INTERNET, "detect_internet") != 0 ||
+	    firmware_update_snapshot_background_daemon(snapshot,
+			FIRMWARE_UPDATE_SERVICE_RSTATS, "rstats") != 0 ||
+	    firmware_update_snapshot_background_daemon(snapshot,
+			FIRMWARE_UPDATE_SERVICE_INFOSVR, "infosvr") != 0 ||
+	    firmware_update_snapshot_background_daemon(snapshot,
+			FIRMWARE_UPDATE_SERVICE_CROND, "crond") != 0)
+		return -1;
+
+	if (!firmware_update_service_snapshot_complete(snapshot)) {
+		errno = EIO;
+		return -1;
+	}
+	return 0;
+}
+
+static void
+firmware_update_restore_background_services(
+	const struct firmware_update_service_snapshot *snapshot)
+{
+	enum firmware_update_service_slot order[FIRMWARE_UPDATE_SERVICE_COUNT];
+	size_t count, i;
+	int saved_errno = errno;
+	int status;
+
+	count = firmware_update_service_restore_order(
+		snapshot, order, FIRMWARE_UPDATE_SERVICE_COUNT);
+	if (!firmware_update_service_snapshot_complete(snapshot)) {
+		logmessage(LOGNAME,
+			   "firmware update rollback skipped: background-service snapshot is incomplete");
+		errno = saved_errno;
+		return;
+	}
+
+	/* Restore in reverse stop order; each start routine owns its own policy. */
+	for (i = 0; i < count; i++) {
+		errno = 0;
+		switch (order[i]) {
+		case FIRMWARE_UPDATE_SERVICE_CROND:
+			status = start_crond();
+			break;
+		case FIRMWARE_UPDATE_SERVICE_INFOSVR:
+			status = start_infosvr();
+			break;
+		case FIRMWARE_UPDATE_SERVICE_RSTATS:
+			status = start_rstats();
+			break;
+		case FIRMWARE_UPDATE_SERVICE_DETECT_INTERNET:
+			status = notify_run_detect_internet(0);
+			break;
+		case FIRMWARE_UPDATE_SERVICE_LLTD:
+			status = start_lltd();
+			break;
+		case FIRMWARE_UPDATE_SERVICE_NETWORKMAP:
+			status = start_networkmap(0);
+			break;
+		default:
+			status = EINVAL;
+			break;
+		}
+		if (status != 0)
+			logmessage(LOGNAME,
+				   "firmware update abort could not restore background service slot %d (status=%d)",
+				   order[i], status);
+	}
+	errno = saved_errno;
+}
+
+static int
 flash_firmware(void)
 {
 	const char *script_name = SCRIPT_SHUTDOWN;
@@ -1225,6 +1340,7 @@ flash_firmware(void)
 	int flash_status;
 	int misc_stop_status;
 	int restore_detect_wan;
+	struct firmware_update_service_snapshot background_services = { 0, 0 };
 
 	/*
 	 * Snapshot the WAN health monitor before any teardown. UNKNOWN is not
@@ -1250,6 +1366,13 @@ flash_firmware(void)
 		}
 		restore_detect_wan = (presence == PROCESS_PRESENCE_RUNNING);
 	}
+
+	/*
+	 * Snapshot background daemons before the first teardown action. UNKNOWN
+	 * must abort here, while the router is still fully operational.
+	 */
+	if (firmware_update_snapshot_background_services(&background_services) != 0)
+		return -1;
 
 	/* PPPD callback children share this lock; stop only after in-flight
 	 * VPN callbacks have completed, then stale children fail PID identity. */
@@ -1328,8 +1451,8 @@ flash_firmware(void)
 			   "firmware update aborted: UPnP or checked services did not stop (UPnP=%d, services=%d, first errno=%d)",
 			   upnp_stop_status, service_stop_status,
 			   saved_errno ? saved_errno : EIO);
-		if (saved_errno)
-			errno = saved_errno;
+		errno = saved_errno > 0 ? saved_errno : EIO;
+		firmware_update_restore_background_services(&background_services);
 		return -1;
 	}
 	/*
@@ -1358,15 +1481,19 @@ flash_firmware(void)
 			   "firmware update aborted: WAN/AP authentication or PPPoE relay daemons did not stop (EAPOL=%d, kabinet=%d, 802.1X=%d, relay=%d, first errno=%d)",
 			   eapol_stop_status, kabinet_stop_status, auth_stop_status,
 			   pppoe_stop_status, saved_errno ? saved_errno : EIO);
-		if (saved_errno)
-			errno = saved_errno;
+		errno = saved_errno > 0 ? saved_errno : EIO;
+		firmware_update_restore_background_services(&background_services);
 		return -1;
 	}
 	if (check_if_file_exist(script_name)) {
 		int script_status = doSystem("%s %d", script_name, 0);
 		if (script_status != 0) {
+			saved_errno = errno > 0 ? errno :
+				(script_status > 0 ? script_status : EIO);
 			logmessage(LOGNAME, "firmware update aborted: custom shutdown script failed (status=%d)",
 				   script_status);
+			errno = saved_errno;
+			firmware_update_restore_background_services(&background_services);
 			return -1;
 		}
 	}
@@ -1375,18 +1502,37 @@ flash_firmware(void)
 		saved_errno = errno ? errno : EIO;
 		logmessage(LOGNAME, "firmware update aborted: storage eject incomplete (errno=%d)", saved_errno);
 		errno = saved_errno;
+		firmware_update_restore_background_services(&background_services);
 		return -1;
 	}
 #endif
 #if defined (USE_USB_SUPPORT)
-	if (stop_usb_printer_spoolers() != 0) {
-		logmessage(LOGNAME, "firmware update aborted: USB printer daemons did not stop");
-		return -1;
+	{
+		int usb_stop_status;
+		errno = 0;
+		usb_stop_status = stop_usb_printer_spoolers();
+		if (usb_stop_status != 0) {
+			saved_errno = errno > 0 ? errno : EIO;
+			logmessage(LOGNAME, "firmware update aborted: USB printer daemons did not stop (status=%d)",
+				   usb_stop_status);
+			errno = saved_errno;
+			firmware_update_restore_background_services(&background_services);
+			return -1;
+		}
 	}
 #endif
-	if (stop_igmpproxy(NULL) != 0) {
-		logmessage(LOGNAME, "firmware update aborted: IPTV proxy daemons did not stop");
-		return -1;
+	{
+		int iptv_stop_status;
+		errno = 0;
+		iptv_stop_status = stop_igmpproxy(NULL);
+		if (iptv_stop_status != 0) {
+			saved_errno = errno > 0 ? errno : EIO;
+			logmessage(LOGNAME, "firmware update aborted: IPTV proxy daemons did not stop (status=%d)",
+				   iptv_stop_status);
+			errno = saved_errno;
+			firmware_update_restore_background_services(&background_services);
+			return -1;
+		}
 	}
 	/* Stop the watchdog only after every other fallible preparation is complete. */
 	misc_stop_status = stop_misc();
@@ -1397,6 +1543,7 @@ flash_firmware(void)
 			   misc_stop_status, misc_stop_errno);
 		firmware_update_restore_misc_services(restore_detect_wan);
 		errno = misc_stop_errno;
+		firmware_update_restore_background_services(&background_services);
 		return -1;
 	}
 	storage_time_status = storage_save_time(60);
@@ -1408,6 +1555,7 @@ flash_firmware(void)
 			   storage_time_status, storage_mtd_status);
 		firmware_update_restore_misc_services(restore_detect_wan);
 		errno = storage_errno;
+		firmware_update_restore_background_services(&background_services);
 		return -1;
 	}
 	sync();
@@ -1421,6 +1569,7 @@ flash_firmware(void)
 			   wait_errno);
 		firmware_update_restore_misc_services(restore_detect_wan);
 		errno = wait_errno;
+		firmware_update_restore_background_services(&background_services);
 		return -1;
 	}
 	errno = 0;
@@ -1432,6 +1581,7 @@ flash_firmware(void)
 			   flash_status, flash_errno);
 		firmware_update_restore_misc_services(restore_detect_wan);
 		errno = flash_errno;
+		firmware_update_restore_background_services(&background_services);
 		return -1;
 	}
 	return 0;

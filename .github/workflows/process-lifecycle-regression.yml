@@ -176,6 +176,8 @@ on:
       - "trunk/user/rc/src/tests/detached_exec_start.c"
       - "trunk/user/rc/src/firmware_update_stop_policy.h"
       - "trunk/user/rc/src/tests/firmware_update_stop_policy.c"
+      - "trunk/user/rc/src/firmware_update_service_snapshot_policy.h"
+      - "trunk/user/rc/src/tests/firmware_update_service_snapshot_policy.c"
       - "trunk/user/rc/src/wan_nvram_status_policy.h"
       - "trunk/user/rc/src/tests/wan_nvram_status_policy.c"
       - "trunk/user/rc/src/rc.h"
@@ -534,6 +536,8 @@ on:
       - "trunk/user/rc/src/tests/detached_exec_start.c"
       - "trunk/user/rc/src/firmware_update_stop_policy.h"
       - "trunk/user/rc/src/tests/firmware_update_stop_policy.c"
+      - "trunk/user/rc/src/firmware_update_service_snapshot_policy.h"
+      - "trunk/user/rc/src/tests/firmware_update_service_snapshot_policy.c"
       - "trunk/user/rc/src/wan_nvram_status_policy.h"
       - "trunk/user/rc/src/tests/wan_nvram_status_policy.c"
       - "trunk/user/rc/src/rc.h"
@@ -2046,6 +2050,42 @@ jobs:
             trunk/user/rc/src/tests/firmware_update_stop_policy.c \
             -o "$RUNNER_TEMP/firmware-update-stop-policy"
           ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/firmware-update-stop-policy"
+      - name: Compile and run firmware-update service snapshot and selective rollback regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src -I trunk/user/shared/src \
+            trunk/user/rc/src/tests/firmware_update_service_snapshot_policy.c \
+            -o "$RUNNER_TEMP/firmware-update-service-snapshot-policy"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/firmware-update-service-snapshot-policy"
+          python3 - <<'PY'
+          from pathlib import Path
+
+          rc = Path("trunk/user/rc/src/rc.c").read_text()
+          snapshot = rc.split("firmware_update_snapshot_background_services(", 1)[1].split(
+              "static void\nfirmware_update_restore_background_services", 1
+          )[0]
+          restore = rc.split("firmware_update_restore_background_services(", 1)[1].split(
+              "static int\nflash_firmware", 1
+          )[0]
+          flash = rc.split("flash_firmware(void)", 1)[1].split(
+              "static int\nstorage_load_time", 1
+          )[0]
+          assert all(name in snapshot for name in (
+              '"networkmap"', '"lld2d"', '"detect_internet"', '"rstats"',
+              '"infosvr"', '"crond"'
+          ))
+          assert "PROCESS_PRESENCE_UNKNOWN" in snapshot
+          assert "firmware_update_service_snapshot_complete(snapshot)" in snapshot
+          assert all(name in restore for name in (
+              "start_crond()", "start_infosvr()", "start_rstats()",
+              "notify_run_detect_internet(0)", "start_lltd()", "start_networkmap(0)"
+          ))
+          assert "firmware_update_service_restore_order(" in restore
+          assert flash.count("firmware_update_restore_background_services(&background_services)") >= 9
+          assert flash.index("firmware_update_snapshot_background_services(&background_services)") < flash.index("stop_vpn_client_under_lifecycle_lock()")
+          print("Firmware-update pre-teardown snapshot and abort rollback wiring: PASS")
+          PY
       - name: Verify firmware update notification status propagation
         run: python3 scripts/check_firmware_update_notification.py
 
