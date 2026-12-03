@@ -2767,7 +2767,7 @@ assert "start_upnp()" in upnp_boot_gate
 assert "if (!is_upnp_run())" not in upnp_boot_gate, (
     "boot UPnP start must not use an unlocked presence check before its lifecycle lock"
 )
-upnp_start_entry = c_function_body(services_source, "int\nstart_upnp(void)")
+upnp_start_entry = c_function_body(lifecycle_services_ex, "int\nstart_upnp(void)")
 assert upnp_start_entry.index("miniupnpd_lifecycle_lock_acquire()") < upnp_start_entry.index(
     "start_upnp_locked()"
 )

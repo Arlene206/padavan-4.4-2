@@ -1,3 +1,12 @@
+## 2026-12-04 — Point UPnP lifecycle check at its defining translation unit
+
+- Parent main SHA: `3e146398400c7ee0b8f6bc98b5c1443361918f18`.
+- Process lifecycle #47190554128 reached the new lock-order assertion and failed because the checker searched `services.c`, while the public `start_upnp()` wrapper is defined in `services_ex.c` (already loaded as `lifecycle_services_ex`). The production boot caller still routes through the lock-owning wrapper.
+- Updated the source contract to inspect the actual defining translation unit. The earlier comment false-positive has already been narrowed to the forbidden `if (!is_upnp_run())` branch.
+- The exact-head process-lifecycle regression must validate this checker correction; no runtime router claim is made.
+
+---
+
 ## 2026-12-04 — Narrow UPnP boot checker to forbidden call expression
 
 - Parent main SHA: `59a08069743a1c6597178d8aff3ea89612d00ee6`.
