@@ -221,6 +221,11 @@ require('rs_tmp_$_$RANDOM' in ipset_replace and
         ipset_replace.index('ipset -A "$stage_set"') < ipset_replace.index('ipset -W "$stage_set" "$SET_NAME"') <
         ipset_replace.index('redsocks_set_marker_ensure'),
         "country-zone entries must be fully imported into a private set before atomic swap/rename and marker publication")
+require('if [ "$marker_ready" -eq 1 ] &&' in firewall and
+        '! ipset list "$SET_NAME" >/dev/null 2>&1' in firewall and
+        'Redsocks ipset marker is stale' in firewall and
+        firewall.index('! ipset list "$SET_NAME"') < firewall.index('redsocks_ipset_replace_from_zone'),
+        "a persistent marker must not suppress recovery when its kernel ipset disappeared")
 require('if [ "$zone_updated" -eq 1 ]; then\n\t\tmarker_ready=0' in firewall and
         firewall.index('marker_ready=0') < firewall.index('redsocks_ipset_replace_from_zone') <
         firewall.index('func_save || return $?') < firewall.index('func_clean || return $?'),
@@ -260,6 +265,7 @@ for marker in ("octal-ambiguous Redsocks REMOTE_IP", "drains legacy duplicates",
                "partial firewall setup rolls back",
                "failed ipset staging preserves the live policy",
                "cache recovery refreshes ipset even when its marker survives",
+               "stale marker detects and rebuilds a missing live ipset",
                "first-time ipset replacement uses atomic rename"):
     require(marker in test, f"missing firewall regression marker: {marker}")
 print("Redsocks lifecycle source and restart contracts: PASS")

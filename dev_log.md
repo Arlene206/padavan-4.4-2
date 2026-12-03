@@ -1,3 +1,12 @@
+## 2026-12-04 — Recover Redsocks ipset when its marker outlives the kernel set
+
+- Parent main SHA: `781db47e7ba1c8302d03e3d4540f1b076648126e`.
+- Follow-up review found that the mode-0600 marker is a persistent hint, not proof that the kernel `china` set still exists. After an external ipset/netfilter reset, a surviving marker made `func_iptables()` skip set reconstruction and fail later while adding the `-m set --match-set china` rule.
+- Added a live `ipset list china` verification before accepting the marker. A missing/unverifiable set is rebuilt from the already validated cache through the private staging helper; if the set actually exists but the probe cannot complete, the rename collides and fails before firewall cleanup.
+- Added a regression that retains the marker, removes only the mock kernel set, and verifies that the set is recreated from the cache while the marker remains. The prior exact-head Redsocks shell regression and source checker both passed on SHA `53bb22e82d3be072347936cae5297197abc65fec` (run #47184861717); exact validation of this follow-up is pending.
+
+---
+
 ## 2026-12-04 — Reject non-contiguous VPN client route netmasks
 
 - Parent main SHA: `53bb22e82d3be072347936cae5297197abc65fec`.

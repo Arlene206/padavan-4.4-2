@@ -815,6 +815,13 @@ func_iptables()
 		fi
 		marker_ready=0
 	fi
+	# The marker is only a persistence hint. An ipset can be cleared while
+	# /tmp still contains the marker; verify the live set before trusting it.
+	if [ "$marker_ready" -eq 1 ] &&
+	   ! ipset list "$SET_NAME" >/dev/null 2>&1; then
+		logger -t "$BINARY_NAME" "Redsocks ipset marker is stale; rebuilding missing live set"
+		marker_ready=0
+	fi
 
 	zone_updated=0
 	if [ ! -s "$CNZONE_FILE" ]; then

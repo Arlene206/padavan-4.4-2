@@ -736,6 +736,15 @@ cmp -s "$CNZONE_FILE" "$TEST_IPSET_DIR/china" ||
   fail "surviving marker suppressed refresh of the rebuilt country-zone cache"
 echo "Redsocks cache recovery refreshes ipset even when its marker survives: PASS"
 
+# The marker can outlive the kernel ipset (for example after an external
+# firewall/ipset reset). Do not trust it without confirming the named set.
+rm -f "$TEST_IPSET_DIR/china"
+func_iptables || fail "stale marker did not recreate a missing live ipset"
+cmp -s "$CNZONE_FILE" "$TEST_IPSET_DIR/china" ||
+  fail "stale marker suppressed recreation of the missing live ipset"
+[[ -f "$LOCK" ]] || fail "missing live ipset recovery discarded the persistent marker"
+echo "Redsocks stale marker detects and rebuilds a missing live ipset: PASS"
+
 # First-time setup has no live set to swap, so the staged set must be renamed.
 rm -f "$LOCK" "$TEST_IPSET_DIR/china"
 firewall_reset
