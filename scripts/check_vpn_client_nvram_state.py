@@ -273,7 +273,7 @@ ordered(ipdown, [
     "vpn_client_route_lease_apply_record(",
     "vpn_client_route_lease_file_remove(",
     "if (route_cleanup_status == 0) {",
-    'vpn_client_nvram_set_temp_status(\n\t\tNULL, "vpnc_state_t", "0")',
+    'vpn_client_nvram_set_temp_status(\n\t\t\tNULL, "vpnc_state_t", "0")',
     "route_status = restore_dns_from_vpnc();",
     "if (check_if_file_exist(script_name))"
 ], "VPN down retains route lease until exact cleanup succeeds")

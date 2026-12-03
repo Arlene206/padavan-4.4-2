@@ -1,3 +1,11 @@
+## 2026-12-03 — Correct VPN client route-lease checker indentation
+
+- Parent main SHA: 3f71ff3c7d3b503a4c5add9ff98a4a2b294e315d.
+- Exact-head VPN lifecycle run #47105232533 exercised all VPN C regression binaries successfully, including route lease policy and secure route lease file tests. The source checker failed on an indentation-sensitive token for the nested `vpnc_state_t` update in ip-down; the production source itself had the intended nested indentation.
+- Adjusted that single expected token to match the three-tab argument indent. Re-run the VPN lifecycle on the follow-up SHA; the previous run remains recorded as FAIL, not relabelled.
+
+---
+
 ## 2026-12-03 — Wire exact VPN client route leases into PPP lifecycle
 
 - Parent main SHA: aa7003523333bda79bdccbd375851ea3b313715c.
