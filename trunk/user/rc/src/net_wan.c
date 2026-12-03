@@ -116,27 +116,12 @@ detect_wan_startup_presence(void *context, int *scan_error)
 	return presence;
 }
 
-/* Preserve the complete readiness delay when SIGCHLD or another signal
- * interrupts sleep, rather than shortening the monitor's startup window. */
+/* Preserve the startup delay and bound repeated signal interruptions. */
 static int
 detect_wan_startup_wait(void *context, unsigned int seconds)
 {
-	unsigned int remaining = seconds;
-
 	(void)context;
-	while (remaining != 0) {
-		errno = 0;
-		remaining = sleep(remaining);
-		if (remaining == 0)
-			return 0;
-		if (errno != EINTR) {
-			int wait_error = errno > 0 ? errno : EIO;
-
-			errno = wait_error;
-			return wait_error;
-		}
-	}
-	return 0;
+	return service_wait_seconds(seconds);
 }
 
 static int

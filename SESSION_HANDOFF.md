@@ -18,11 +18,9 @@ Before context exhaustion, inspect live main, exact-head Actions, active source/
 
 ## Active task
 
-The bounded VPN FIFO open/write retry change was corrected at 18904a92cd46d221a5c3265fcb7ee664403a81ab after #47113566560 exposed missing retry-counter declarations. Exact-head VPN lifecycle #47113940612 then PASSed all steps.
+The VPN control FIFO and SIGPIPE fixes are now green at 6d669f5a9e841956cc59ded9d2413e6d8425672b: exact-head VPN lifecycle #47115046779 PASS (bounded open/write retry, SIGPIPE drain retry/exhaustion, preexisting signal preservation, route lease and all remaining lifecycle regressions); AI handoff #47115046679, 802.1x #47115046846, MiniUPnP select #47115046647, NFQUEUE #47115046672 and UDP #47115046869 PASS. The previous compile failure and stale source-checker failure are both corrected and verified.
 
-The SIGPIPE drain was bounded at d0efc345c576795b56d79389f3b0ba8462caaf38 and the missing local declarations corrected at 7edb90520f6c16b4b40de0cc0f06d0ad6bc3fb13. On exact head 7ed, the FIFO unit regression itself PASSED under ASan/UBSan: successful EINTR recovery, bounded write/open loops, successful SIGPIPE drain after injected interruptions, pre-existing pending SIGPIPE preservation, and the exhaustion path that leaves a generated pending SIGPIPE blocked. VPN lifecycle then failed only in the Python source checker because its old assertion expected a direct sigtimedwait call inside write_fd(); the call has correctly moved into vpn_client_control_fifo_drain_sigpipe(). This follow-up updates that stale assertion to the helper call and verifies sigtimedwait inside the helper. No code test failure is indicated, but source integration has not passed yet.
-
-Once the checker passes, continue review of lifecycle-lock-held callback and control paths for remaining unbounded EINTR loops. Current scan found VPN client lifecycle code uses bounded shared wrappers; the WAN startup wait in net_wan.c has an ordinary sleep(remaining)/EINTR loop but is not presently confirmed to execute under the VPN lifecycle lock, so treat separately rather than folding it into this slice.
+A separate unbounded readiness wait was found in net_wan.c: detect_wan_startup_wait() retried sleep() on EINTR forever. It is not under the VPN lock, but it runs during the WAN gateway ARP monitor startup postcondition and can pin rc startup under repeated signals. The repository already has service_wait_policy.h with an eight-interruption bound and deterministic sleep-injection tests, also used by network daemon startup. This slice routes the WAN callback through that shared tested policy and extends the existing source/CI contract to guard its production call path.
 
 ## Verification boundary
 
@@ -33,4 +31,4 @@ Once the checker passes, continue review of lifecycle-lock-held callback and con
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head VPN lifecycle Actions for the SIGPIPE drain source-checker correction. Confirm source integration plus all FIFO injected SIGPIPE and EINTR tests pass. If green, continue reviewing remaining lifecycle code, then assess the separate WAN startup sleep loop. Keep the frozen backup untouched.
+Fetch exact-head Actions for the WAN startup wait integration and verify the existing ASan/UBSan service-wait EINTR tests plus the extended source contract pass. Continue searching remaining rc startup/lifecycle code for sleep/EINTR loops that bypass shared service_wait_policy, then close any clear gaps in atomic commits. Keep the frozen backup untouched.

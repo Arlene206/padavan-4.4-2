@@ -10,6 +10,7 @@ WAIT_POLICY = (ROOT / "trunk/user/rc/src/service_wait_policy.h").read_text(
 WAIT_TEST = (ROOT / "trunk/user/rc/src/tests/service_wait_policy.c").read_text(
     encoding="utf-8"
 )
+WAN_SOURCE = (ROOT / "trunk/user/rc/src/net_wan.c").read_text(encoding="utf-8")
 
 
 def function_body(source, signature):
@@ -42,4 +43,11 @@ assert "SERVICE_WAIT_MAX_INTERRUPTS" in WAIT_POLICY
 assert "seconds = remaining;" in WAIT_POLICY
 assert "test_sleep_eintr_retries_use_unslept_remainder" in WAIT_TEST
 assert "test_repeated_sleep_eintr_is_bounded" in WAIT_TEST
+
+wan_wait = function_body(WAN_SOURCE, "detect_wan_startup_wait(void *context, unsigned int seconds)")
+assert "return service_wait_seconds(seconds);" in wan_wait
+assert "sleep(" not in wan_wait
+wan_start = function_body(WAN_SOURCE, "start_detect_wan_with_readiness(void)")
+assert "detect_wan_startup_wait" in wan_start
+assert "detached_daemon_start_postcondition_with_ops" in wan_start
 print("IPTV proxy and xupnpd startup waits preserve EINTR remainders: PASS")
