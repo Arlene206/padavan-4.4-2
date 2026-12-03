@@ -2137,7 +2137,7 @@ jobs:
           )[0]
           assert '"ifname"' in eapol_helper
           assert "wan_ifname_copy" in eapol_helper
-          assert "is_ifunit_modem_status" in eapol_helper
+          assert "get_usb_modem_wan_status(0, &is_usb_modem)" in eapol_helper
           assert "get_wan_unit_proto_checked_status(0, &wan_proto)" in eapol_helper
           assert 'get_wan_unit_value_int_status(0, "auth_mode", &auth_mode)' in eapol_helper
           assert "auth_mode <= 1" in eapol_helper

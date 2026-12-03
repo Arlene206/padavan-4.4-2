@@ -4997,7 +4997,10 @@ start_auth_eapol_if_configured(void)
 {
 	char wan_ifname_nvram[16], wan_ifname[16];
 	const char *failed_read = "WAN interface identity";
-	int status, modem_unit_id = 0, wan_proto = 0, auth_mode = 0;
+	int status, wan_proto = 0, auth_mode = 0;
+#if defined (USE_USB_SUPPORT)
+	int is_usb_modem = 0;
+#endif
 
 	status = get_wan_unit_value_copy_status(
 		0, "ifname", wan_ifname_nvram, sizeof(wan_ifname_nvram));
@@ -5011,12 +5014,14 @@ start_auth_eapol_if_configured(void)
 	if (status != 0)
 		goto read_error;
 
+#if defined (USE_USB_SUPPORT)
 	failed_read = "modem identity";
-	status = is_ifunit_modem_status(wan_ifname, 0, &modem_unit_id);
+	status = get_usb_modem_wan_status(0, &is_usb_modem);
 	if (status != 0)
 		goto read_error;
-	if (modem_unit_id)
+	if (is_usb_modem)
 		return 0;
+#endif
 
 	failed_read = "WAN protocol";
 	status = get_wan_unit_proto_checked_status(0, &wan_proto);
