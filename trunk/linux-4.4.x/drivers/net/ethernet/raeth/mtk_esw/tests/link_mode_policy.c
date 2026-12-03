@@ -1074,6 +1074,18 @@ test_all_defined_speed_and_flow_modes(void)
 }
 
 static void
+test_link_mode_cache_skips_only_confirmed_applied_values(void)
+{
+	/* Zero-initialized mode is not evidence of a successful MDIO write. */
+	assert(!mtk_esw_link_mode_cache_matches(0U, 0U, 0U));
+	assert(!mtk_esw_link_mode_cache_matches(0U, 0U, 0x0101U));
+	assert(mtk_esw_link_mode_cache_matches(1U, 0U, 0U));
+	assert(!mtk_esw_link_mode_cache_matches(1U, 0U, 0x0101U));
+	assert(!mtk_esw_link_mode_cache_matches(2U, 0U, 0U));
+}
+
+
+static void
 test_reserved_speed_flow_and_bits_are_rejected(void)
 {
 	unsigned int speed;
@@ -1263,6 +1275,7 @@ main(void)
 	test_mtk_esw_vlan_rule_selector_rejects_reserved_bits();
 	test_vlan_rollback_snapshot_restores_applied_rules_and_preserves_pending();
 	test_all_defined_speed_and_flow_modes();
+	test_link_mode_cache_skips_only_confirmed_applied_values();
 	test_first_error_accumulator_preserves_first_failure();
 	test_reserved_speed_flow_and_bits_are_rejected();
 	test_phy_power_set_reads_and_writes_before_reporting_change();

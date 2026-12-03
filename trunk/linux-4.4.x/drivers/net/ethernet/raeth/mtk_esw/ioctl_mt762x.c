@@ -56,8 +56,9 @@ static u32 g_igmp_static_ports                   = 0;
 
 static u32 g_storm_rate_limit                    = ESW_DEFAULT_STORM_RATE;
 
-static u32 g_port_link_mode[ESW_EPHY_ID_MAX+1]   = {0, 0, 0, 0, 0};
-static u32 g_port_phy_power[ESW_EPHY_ID_MAX+1]   = {0, 0, 0, 0, 0};
+static u32 g_port_link_mode[ESW_EPHY_ID_MAX+1]         = {0, 0, 0, 0, 0};
+static u32 g_port_link_mode_applied[ESW_EPHY_ID_MAX+1] = {0, 0, 0, 0, 0};
+static u32 g_port_phy_power[ESW_EPHY_ID_MAX+1]         = {0, 0, 0, 0, 0};
 
 static int
 mtk_esw_link_mode_mdio_read(void *context, unsigned int phy_addr,
@@ -1249,7 +1250,9 @@ static int esw_port_phy_power(u32 phy_port_id, u32 power_on, int is_force,
 		phy_mdio_addr = CONFIG_MAC_TO_GIGAPHY_MODE_ADDR2;
 #endif
 
-	i_port_speed = (g_port_link_mode[phy_port_id] & 0x0F);
+	i_port_speed = g_port_link_mode_applied[phy_port_id] ?
+		(g_port_link_mode[phy_port_id] & 0x0F) :
+		SWAPI_LINK_SPEED_MODE_AUTO;
 	if (i_port_speed == SWAPI_LINK_SPEED_MODE_FORCE_POWER_OFF)
 		power_on = 0;
 
@@ -1870,7 +1873,9 @@ static int change_port_link_mode_uapi(u32 port_id_uapi, u32 port_link_mode)
 	if (!mtk_esw_link_mode_is_valid(port_link_mode))
 		return -EINVAL;
 
-	if (g_port_link_mode[port_id] == port_link_mode)
+	if (mtk_esw_link_mode_cache_matches(
+		    g_port_link_mode_applied[port_id],
+		    g_port_link_mode[port_id], port_link_mode))
 		return 0;
 
 	phy_mdio_addr = port_id;
@@ -1991,6 +1996,8 @@ static int change_port_link_mode_uapi(u32 port_id_uapi, u32 port_link_mode)
 		(i_port_speed <= SWAPI_LINK_SPEED_MODE_AUTO_1000_FD),
 		i_port_power, &mtk_esw_link_mode_io, NULL);
 	if (program_status != 0) {
+		/* A partial MDIO sequence leaves the hardware state unknown. */
+		g_port_link_mode_applied[port_id] = 0;
 		pr_err("%s - %s PHY link-mode programming failed (status=%d)\n",
 		       MTK_ESW_DEVNAME, get_port_desc(port_id), program_status);
 		return program_status;
@@ -2002,6 +2009,7 @@ static int change_port_link_mode_uapi(u32 port_id_uapi, u32 port_link_mode)
 	}
 
 	g_port_link_mode[port_id] = port_link_mode;
+	g_port_link_mode_applied[port_id] = 1;
 
 	if (!i_port_power) {
 		link_desc = "Power OFF";

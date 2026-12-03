@@ -31,6 +31,18 @@ mtk_esw_boolean_selector_is_valid(unsigned int value)
 	return value == 0U || value == 1U;
 }
 
+/*
+ * The static cache is not proof that hardware programming succeeded. Skip
+ * a repeated request only after a complete MDIO programming sequence.
+ */
+static inline int
+mtk_esw_link_mode_cache_matches(unsigned int applied,
+				unsigned int cached_mode,
+				unsigned int requested_mode)
+{
+	return applied == 1U && cached_mode == requested_mode;
+}
+
 static inline int
 mtk_esw_link_mode_is_valid(unsigned int link_mode)
 {

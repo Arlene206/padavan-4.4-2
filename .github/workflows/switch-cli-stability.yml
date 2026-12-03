@@ -3063,11 +3063,21 @@ jobs:
               "static void change_storm_control_broadcast", 1
           )[0]
           validate = body.index("mtk_esw_link_mode_is_valid(port_link_mode)")
-          cache = body.index("g_port_link_mode[port_id] == port_link_mode")
+          cache = body.index("mtk_esw_link_mode_cache_matches(")
           program = body.index("program_status = mtk_esw_link_mode_program(")
           program_guard = body.index("if (program_status != 0)", program)
+          cache_invalidate = body.index(
+              "g_port_link_mode_applied[port_id] = 0;", program_guard
+          )
           cache_update = body.index("g_port_link_mode[port_id] = port_link_mode;", program_guard)
-          assert validate < cache < program < program_guard < cache_update
+          applied_update = body.index(
+              "g_port_link_mode_applied[port_id] = 1;", cache_update
+          )
+          assert validate < cache < program < program_guard < cache_invalidate
+          assert cache_invalidate < cache_update < applied_update
+          assert "mtk_esw_link_mode_cache_matches(0U, 0U, 0U)" in test
+          assert "mtk_esw_link_mode_cache_matches(1U, 0U, 0U)" in test
+          assert "g_port_link_mode_applied[phy_port_id] ?" in source
           assert "return -EINVAL;" in body[validate:cache]
           assert "return program_status;" in body[program_guard:cache_update]
           assert "mii_mgr_read(" not in body and "mii_mgr_write(" not in body
