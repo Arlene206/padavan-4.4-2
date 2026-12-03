@@ -426,7 +426,7 @@ require("test_stream_flush_reports_dev_full_failure" in
         "PPP options stream close/write failure regression is missing")
 ordered(t,["vpn_server_lifecycle_lock_acquire()","if (lock_fd < 0)","return -1;","stop_vpn_server_locked()","vpn_server_lifecycle_lock_release(lock_fd)"],"stop")
 require("kill_services_with_pidfiles(svcs, pidfile_paths, \"pppd\", 1, 5, 1)" in tp and "kill_pidfile_s" not in tp,"private stop helper must preflight all PPP clients before signaling")
-restore_helper=body(vpn,"restore_shared_xl2tpd_locked(const char *phase)")
+restore_helper=body_definition(vpn,"restore_shared_xl2tpd_locked(const char *phase)")
 ordered(restore_helper,[
     "if (!xl2tpd_stop_attempted_vpns)",
     "vpn_server_read_shared_xl2tpd_dependencies(",
@@ -835,7 +835,7 @@ ordered(server_restart,[
     "if (!should_run_router_service)",
     "vpn_server_lifecycle_lock_acquire()"
 ],"VPN server checked AP-mode restart")
-shared_restore=body(vpn,"restore_shared_xl2tpd_locked(const char *phase)")
+shared_restore=body_definition(vpn,"restore_shared_xl2tpd_locked(const char *phase)")
 require("vpn_server_read_shared_xl2tpd_dependencies(" in shared_restore and
         "vpn_server_restart_should_attempt_restore_shared_xl2tpd(" in shared_restore and
         "restore_status = safe_start_xl2tpd_locked();" in shared_restore and
@@ -1523,7 +1523,7 @@ require("vpn_server_route_netmask_status" in config_policy and
         "VPN remote-LAN ACL mask validation needs unit regression")
 
 shared_dependency_reader=body(vpn,"vpn_server_read_shared_xl2tpd_dependencies(int *wan_l2tp_enabled,")
-shared_restore=body(vpn,"restore_shared_xl2tpd_locked(const char *phase)")
+shared_restore=body_definition(vpn,"restore_shared_xl2tpd_locked(const char *phase)")
 ordered(shared_dependency_reader,[
     "nvram_transaction_begin(&transaction)",
     '"l2tp_wan_t"',
