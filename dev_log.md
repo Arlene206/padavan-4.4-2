@@ -774,3 +774,11 @@
 - TAR header parsing previously assigned the 64-bit numeric value directly into `time_t`. On 32-bit router builds, positive base-256 timestamps outside the target range could wrap into a different (potentially negative) timestamp.
 - Added a checked conversion that interprets the unsigned container's high-range values as the negative two's-complement timestamps produced by the signed base-256 decoder, preserves valid negative timestamps such as -1, and rejects values that do not round-trip through target `time_t`. Unsigned `time_t` targets reject negative archive timestamps rather than silently reinterpreting them.
 - Added policy tests for negative timestamp preservation, LLONG_MIN/LLONG_MAX representability on wide vs narrow targets, and unchanged outputs on failures. Exact-head GNU89/ASan/UBSan tar policy and archive integration still need to pass before this change is considered validated.
+
+
+## 2026-12-03 — Apply fixed-width validation to TAR header checksums
+
+- The checksum path remained an exception after ordinary octal fields were hardened: two `strtoul(tar.chksum, ...)` calls accepted a leading plus sign and stopped at an embedded NUL without checking the remaining fixed-width bytes. Since the checksum field itself is excluded from the checksum sum, junk placed after that NUL could be silently ignored while the header checksum remained valid.
+- Reused `bb_tar_octal_field_to_ull()` for all eight checksum bytes, retaining leading-space and trailing NUL/space compatibility while rejecting signs and non-padding bytes after termination. The legacy OldSun signed-byte checksum comparison remains unchanged.
+- Added archive regressions that mutate an otherwise valid header to use a leading-plus checksum or a NUL followed by junk; neither member may be extracted.
+- Exact-head BusyBox tar workflow #47216530593 on parent `0a93aeb757a4d91a0804c62a6af345b18b5afd2f` passed all host policy, source-contract and archive integration steps. The checksum hardening requires a fresh exact-head run.

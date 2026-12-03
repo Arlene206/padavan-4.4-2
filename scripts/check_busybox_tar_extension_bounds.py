@@ -69,6 +69,9 @@ def main():
             and "bb_tar_device_component_to_uint(minor_value, &minor)" in parser
             and "bb_tar_device_component_to_uint(major_value, &major)" in parser,
             "tar header parser must validate owner and device fields before narrowing")
+    require("bb_tar_octal_field_to_ull(tar.chksum, sizeof(tar.chksum)" in parser
+            and "strtoul(tar.chksum" not in parser,
+            "tar checksum fields must use complete fixed-width octal validation")
     require("bb_tar_octal_field_to_ull" in policy
             and "(ULLONG_MAX - (unsigned long long)digit) / 8ULL" in policy
             and "padding = 1;" in policy,
@@ -280,6 +283,11 @@ def main():
             and "out-of-range %s device minor was ignored or truncated" in integration
             and "TAR device number fields must be exactly 8 bytes" in integration,
             "archive integration must reject out-of-range device minors even when major is zero")
+    require("assert_malformed_checksum_fields_are_rejected" in integration
+            and "malformed TAR checksum field was accepted" in integration
+            and 'header[148:156] = b"+" + checksum[1:]' in integration
+            and 'checksum[:7] + b"X"' in integration,
+            "archive integration must reject signed and post-NUL checksum junk")
     require("assert_out_of_range_owner_ids_are_rejected" in integration
             and "out-of-range tar %s was truncated to a different owner" in integration
             and 'b"\\x80\\x00\\x00\\x01\\x00\\x00\\x00\\x00"' in integration,

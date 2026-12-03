@@ -1942,6 +1942,43 @@ def assert_duplicate_local_pax_size_records_use_last_value(busybox):
 
 
 
+def assert_malformed_checksum_fields_are_rejected(busybox):
+    cases = (
+        ("leading-plus", "plus"),
+        ("embedded-nul-junk", "nul-junk"),
+    )
+    for label, malformed_kind in cases:
+        with tempfile.TemporaryDirectory(
+                prefix="busybox-tar-checksum-%s-" % label) as directory:
+            root = pathlib.Path(directory)
+            archive = root / "invalid-checksum.tar"
+            output = root / "output"
+            output.mkdir()
+            payload = b"checksum field must be canonical"
+            header = bytearray(make_header(
+                "invalid-checksum", b"0", octal_field(len(payload), 12)
+            ))
+            checksum = bytes(header[148:156])
+            if malformed_kind == "plus":
+                header[148:156] = b"+" + checksum[1:]
+            else:
+                header[148:156] = checksum[:7] + b"X"
+            archive.write_bytes(
+                bytes(header) + payload + bytes((-len(payload)) % 512) + bytes(1024)
+            )
+
+            result = run_tar(busybox, archive, output)
+            member = output / "invalid-checksum"
+            if result.returncode == 0:
+                raise AssertionError(
+                    "%s: malformed TAR checksum field was accepted" % label
+                )
+            if member.exists() or member.is_symlink():
+                raise AssertionError(
+                    "%s: member with malformed checksum was extracted" % label
+                )
+
+
 def assert_out_of_range_owner_ids_are_rejected(busybox):
     oversized = b"\x80\x00\x00\x01\x00\x00\x00\x00"
     for field_name, overrides in (
@@ -2065,6 +2102,7 @@ def main():
         b"\xff" * 4 + bytes(8),
         "negative base-256 size -2^64 wrapping to 0",
     )
+    assert_malformed_checksum_fields_are_rejected(busybox)
     assert_out_of_range_owner_ids_are_rejected(busybox)
     assert_out_of_range_device_components_are_rejected(busybox)
     assert_negative_base256_mtime_remains_supported(busybox)

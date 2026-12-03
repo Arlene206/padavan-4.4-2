@@ -352,18 +352,19 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 		sum_s += ((signed char*)&tar)[i];
 #endif
 	}
-	/* This field does not need special treatment (getOctal) */
+	/* Checksum is also a fixed-width octal field; do not let libc stop
+	 * parsing at a NUL and silently ignore bytes later in the field.
+	 */
 	{
-		char *endp; /* gcc likes temp var for &endp */
-		sum = strtoul(tar.chksum, &endp, 8);
-		if ((*endp != '\0' && *endp != ' ')
-		 || (sum_u != sum IF_FEATURE_TAR_OLDSUN_COMPATIBILITY(&& sum_s != sum))
-		) {
+		unsigned long long checksum_value;
+
+		if (bb_tar_octal_field_to_ull(tar.chksum, sizeof(tar.chksum),
+					      &checksum_value) != 0
+		 || checksum_value > ULONG_MAX) {
 			bb_error_msg_and_die("invalid tar header checksum");
 		}
+		sum = (unsigned long)checksum_value;
 	}
-	/* don't use xstrtoul, tar.chksum may have leading spaces */
-	sum = strtoul(tar.chksum, NULL, 8);
 	if (sum_u != sum IF_FEATURE_TAR_OLDSUN_COMPATIBILITY(&& sum_s != sum)) {
 		bb_error_msg_and_die("invalid tar header checksum");
 	}
