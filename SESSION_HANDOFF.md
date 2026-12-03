@@ -42,7 +42,7 @@ Earlier `27b6610...` passed XY-C1 Build/TRX/artifact #47079256254. The checker-o
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and frozen backup refs, then inspect exact-SHA Actions for the current IFB rollback commit: Process lifecycle, inventory, AI handoff, workflow-size guard and XY-C1.
+1. Fetch live `main` and frozen backup refs, then inspect exact-SHA Actions for the latest test-fixture correction and IFB rollback source: Process lifecycle, inventory, AI handoff, workflow-size guard and XY-C1.
 2. Inspect Process job logs and confirm the SQM tests run, including stop-marker status and all three IFB resolution branches. Fix any actual failure.
 3. Confirm XY-C1 Build, TRX verification and artifact upload on the exact current production source SHA. Do not attribute the `d3ed...` result to later SQM changes.
 4. Continue P1 RC/service lifecycle work only on a distinct reproducible defect. Keep commits atomic and the backup untouched.

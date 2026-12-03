@@ -1,3 +1,10 @@
+## 2026-12-03 — Repair SQM IFB regression fixture
+
+- Exact file review after the IFB rollback commit found the incremental test-file splice had retained fragments of the previous assertions and malformed the new cleanup checks. Replaced the test with a complete standalone fixture covering shaper-selected DEV, discovered IFB, deterministic fallback, state-write rollback and normal success.
+- The shell prototype for the same five branches passed locally; this corrective file commit must still be validated by exact-head Process Actions. Production source is unchanged in this correction.
+
+---
+
 ## 2026-12-03 — Preserve SQM IFB identity during failed-start rollback
 
 - Follow-up review found that all five shipped SQM shaper profiles select the ingress IFB in `DEV`, but failed-start cleanup called shared `sqm_stop()` without setting its expected `CUR_IFB`. That cleanup could remove root/ingress qdiscs and firewall rules but skip deleting the IFB qdisc/link created before failure.

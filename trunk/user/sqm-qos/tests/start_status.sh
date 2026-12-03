@@ -112,118 +112,34 @@ run_start() {
 
 # A failed shaper startup must not be converted into a successful start.
 run_start 17 fail success 31 found
-grep -q '^START
-grep -q 'Failed to write SQM state file on lo (status=23)' "$EVENT_LOG" || \
-    fail "state-file write failure was not recorded"
-[ ! -e "$SQM_STATE_DIR/lo.state" ] || fail "partial state file survived rollback"
-
-# A successful start still publishes its state and does not run rollback.
-run_start 0 success success 0
-grep -q '^START$' "$EVENT_LOG" || fail "successful shaper start was not invoked"
-! grep -q '^CLEANUP:' "$EVENT_LOG" || fail "successful start unexpectedly ran rollback"
-[ -f "$SQM_STATE_DIR/lo.state" ] || fail "successful start did not publish state"
-grep -q 'was started on lo successfully' "$EVENT_LOG" || \
-    fail "successful start message missing"
-
-echo "SQM start failure and partial-state rollback regression: PASS"
- "$EVENT_LOG" || fail "shaper start was not invoked"
-grep -q '^CLEANUP:ifb4lo
-grep -q 'Failed to write SQM state file on lo (status=23)' "$EVENT_LOG" || \
-    fail "state-file write failure was not recorded"
-[ ! -e "$SQM_STATE_DIR/lo.state" ] || fail "partial state file survived rollback"
-
-# A successful start still publishes its state and does not run rollback.
-run_start 0 success success 0
-grep -q '^START$' "$EVENT_LOG" || fail "successful shaper start was not invoked"
-! grep -q '^CLEANUP$' "$EVENT_LOG" || fail "successful start unexpectedly ran rollback"
-[ -f "$SQM_STATE_DIR/lo.state" ] || fail "successful start did not publish state"
-grep -q 'was started on lo successfully' "$EVENT_LOG" || \
-    fail "successful start message missing"
-
-echo "SQM start failure and partial-state rollback regression: PASS"
- "$EVENT_LOG" || fail "cleanup lost the IFB selected by the shaper"
+grep -q '^START$' "$EVENT_LOG" || fail "shaper start was not invoked"
+grep -q '^CLEANUP:ifb4lo$' "$EVENT_LOG" || fail "cleanup lost the IFB selected by the shaper"
 grep -q 'Failed to start SQM on lo (status=17)' "$EVENT_LOG" || \
     fail "original shaper failure status was not recorded"
 [ ! -e "$SQM_STATE_DIR/lo.state" ] || fail "failed start published a state file"
 
 # If the shaper failed before selecting DEV, discover an existing IFB.
 run_start 17 fail-no-dev success 0 found
-grep -q '^CLEANUP:ifb-existing
-grep -q 'Failed to write SQM state file on lo (status=23)' "$EVENT_LOG" || \
-    fail "state-file write failure was not recorded"
-[ ! -e "$SQM_STATE_DIR/lo.state" ] || fail "partial state file survived rollback"
-
-# A successful start still publishes its state and does not run rollback.
-run_start 0 success success 0
-grep -q '^START$' "$EVENT_LOG" || fail "successful shaper start was not invoked"
-! grep -q '^CLEANUP$' "$EVENT_LOG" || fail "successful start unexpectedly ran rollback"
-[ -f "$SQM_STATE_DIR/lo.state" ] || fail "successful start did not publish state"
-grep -q 'was started on lo successfully' "$EVENT_LOG" || \
-    fail "successful start message missing"
-
-echo "SQM start failure and partial-state rollback regression: PASS"
- "$EVENT_LOG" || fail "cleanup did not discover an existing IFB"
+grep -q '^CLEANUP:ifb-existing$' "$EVENT_LOG" || fail "cleanup did not discover an existing IFB"
 
 # If discovery finds no association, use the interface-derived IFB name.
 run_start 17 fail-no-dev success 0 missing
-grep -q '^CLEANUP:ifb4lo
-grep -q 'Failed to write SQM state file on lo (status=23)' "$EVENT_LOG" || \
-    fail "state-file write failure was not recorded"
-[ ! -e "$SQM_STATE_DIR/lo.state" ] || fail "partial state file survived rollback"
-
-# A successful start still publishes its state and does not run rollback.
-run_start 0 success success 0
-grep -q '^START$' "$EVENT_LOG" || fail "successful shaper start was not invoked"
-! grep -q '^CLEANUP$' "$EVENT_LOG" || fail "successful start unexpectedly ran rollback"
-[ -f "$SQM_STATE_DIR/lo.state" ] || fail "successful start did not publish state"
-grep -q 'was started on lo successfully' "$EVENT_LOG" || \
-    fail "successful start message missing"
-
-echo "SQM start failure and partial-state rollback regression: PASS"
- "$EVENT_LOG" || fail "cleanup did not derive the fallback IFB name"
+grep -q '^CLEANUP:ifb4lo$' "$EVENT_LOG" || fail "cleanup did not derive the fallback IFB name"
 
 # A failed state-file write also rolls back the already-started shaper.
 run_start 23 success partial-fail 0 found
-grep -q '^START
+grep -q '^START$' "$EVENT_LOG" || fail "shaper start was not invoked before state write"
+grep -q '^CLEANUP:ifb4lo$' "$EVENT_LOG" || fail "state-write failure lost the shaper-selected IFB"
 grep -q 'Failed to write SQM state file on lo (status=23)' "$EVENT_LOG" || \
     fail "state-file write failure was not recorded"
 [ ! -e "$SQM_STATE_DIR/lo.state" ] || fail "partial state file survived rollback"
 
 # A successful start still publishes its state and does not run rollback.
-run_start 0 success success 0
+run_start 0 success success 0 found
 grep -q '^START$' "$EVENT_LOG" || fail "successful shaper start was not invoked"
-! grep -q '^CLEANUP$' "$EVENT_LOG" || fail "successful start unexpectedly ran rollback"
+! grep -q '^CLEANUP:' "$EVENT_LOG" || fail "successful start unexpectedly ran rollback"
 [ -f "$SQM_STATE_DIR/lo.state" ] || fail "successful start did not publish state"
 grep -q 'was started on lo successfully' "$EVENT_LOG" || \
     fail "successful start message missing"
 
-echo "SQM start failure and partial-state rollback regression: PASS"
- "$EVENT_LOG" || fail "shaper start was not invoked before state write"
-grep -q '^CLEANUP:ifb4lo
-grep -q 'Failed to write SQM state file on lo (status=23)' "$EVENT_LOG" || \
-    fail "state-file write failure was not recorded"
-[ ! -e "$SQM_STATE_DIR/lo.state" ] || fail "partial state file survived rollback"
-
-# A successful start still publishes its state and does not run rollback.
-run_start 0 success success 0
-grep -q '^START$' "$EVENT_LOG" || fail "successful shaper start was not invoked"
-! grep -q '^CLEANUP$' "$EVENT_LOG" || fail "successful start unexpectedly ran rollback"
-[ -f "$SQM_STATE_DIR/lo.state" ] || fail "successful start did not publish state"
-grep -q 'was started on lo successfully' "$EVENT_LOG" || \
-    fail "successful start message missing"
-
-echo "SQM start failure and partial-state rollback regression: PASS"
- "$EVENT_LOG" || fail "state-write failure lost the shaper-selected IFB"
-grep -q 'Failed to write SQM state file on lo (status=23)' "$EVENT_LOG" || \
-    fail "state-file write failure was not recorded"
-[ ! -e "$SQM_STATE_DIR/lo.state" ] || fail "partial state file survived rollback"
-
-# A successful start still publishes its state and does not run rollback.
-run_start 0 success success 0
-grep -q '^START$' "$EVENT_LOG" || fail "successful shaper start was not invoked"
-! grep -q '^CLEANUP$' "$EVENT_LOG" || fail "successful start unexpectedly ran rollback"
-[ -f "$SQM_STATE_DIR/lo.state" ] || fail "successful start did not publish state"
-grep -q 'was started on lo successfully' "$EVENT_LOG" || \
-    fail "successful start message missing"
-
-echo "SQM start failure and partial-state rollback regression: PASS"
+echo "SQM failed-start IFB rollback regression: PASS"
