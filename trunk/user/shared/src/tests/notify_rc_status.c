@@ -255,7 +255,7 @@ test_invalid_or_unsafe_queue_is_rejected(void)
 	errno = 0;
 	assert(notify_rc_status("restart_upnp") == -1);
 	assert(errno == EPERM);
-	assert(test_kill_calls == 4);
+	assert(test_kill_calls == 5);
 
 	remove_marker(DIR_RC_NOTIFY, "restart_firewall");
 	remove_marker(DIR_RC_NOTIFY, "restart_dns");
