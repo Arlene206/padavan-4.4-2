@@ -563,13 +563,13 @@ jobs:
           assert "test_failed_enqueue_retries_incomplete_rollback" in notify_status_test
           assert "test_unlinkat_calls == 3" in notify_status_test
           assert "rc_notify_queue_unlinkat_retry(incomplete_dir_fd, event_name, 0)" in notify
-          assert "rc_notify_queue_marker_is_safe_at_ex(" in notify
-          assert "if (marker_error == ENOENT)" in notify
-          assert "if (marker_unsafe)" in notify
-          assert "unlink_status = rc_notify_queue_unlinkat_retry(" in notify
-          assert "queue_fd, entry->d_name, 0" in " ".join(notify.split())
-          assert "if (unlink_status != 0 && errno != ENOENT" in " ".join(notify.split())
-          assert "queue_read_error = errno > 0 ? errno : EIO" in notify
+          assert "rc_notify_queue_marker_is_safe_at_ex(" in handler
+          assert "if (marker_error == ENOENT)" in handler
+          assert "if (marker_unsafe)" in handler
+          assert "unlink_status = rc_notify_queue_unlinkat_retry(" in handler
+          assert "queue_fd, entry->d_name, 0" in " ".join(handler.split())
+          assert "if (unlink_status != 0 && errno != ENOENT" in " ".join(handler.split())
+          assert "queue_read_error = errno > 0 ? errno : EIO" in handler
           assert "test_wait_retries_after_transient_probe_error" in notify_status_test
           assert "test_fstat_eintr_remaining = 9" in notify_status_test
           assert "test_sleep_calls == 2" in notify_status_test
