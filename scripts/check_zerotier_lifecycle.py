@@ -147,7 +147,7 @@ require('start_time = $20' in process_start_time_body and
         '[ "$zt_match_argv0" = "$PROG" ]' in process_matches_body and
         '[ "$zt_match_argv1" = "$config_path" ]' in process_matches_body and
         'zt_match_comm=$(cat "$zt_match_proc_dir/comm" 2>/dev/null)' in process_matches_body and
-        "PID reuse during signal-time executable lookup" in test and
+        "Recycle a PID during signal-time executable lookup" in test and
         "reused PID received TERM or KILL" in test,
         "process identity must reject mixed pre/post procfs observations and embedded-newline argv spoofing")
 require('"$ZT_PROC_ROOT"/[0-9]*' in process_pids_body and
