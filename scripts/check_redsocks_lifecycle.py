@@ -36,8 +36,8 @@ start = source[start_offset:start_end_offset]
 stop = body("func_stop()")
 require('pidof "$BINARY_NAME"' in state and 'redsocks_pid_status' in state and
         'redsocks_read_identity "$pid"' in state and 'redsocks_identity_start' in state and
-        'return 2' in state and 'return 1' in state and 'return 0' in state,
-        "process inventory must validate target executable and preserve PID/start-time identities")
+        'return 2' in state and 'return 0' in state and 'return 1' in procfs_state,
+        "process inventory must validate target executable and preserve PID/start-time identities and delegate ABSENT to procfs")
 require('redsocks_procfs_state' in state and
         'return $?' in state and
         'ls -1 "$RED_SOCKS_PROC_ROOT"' in procfs_state and
