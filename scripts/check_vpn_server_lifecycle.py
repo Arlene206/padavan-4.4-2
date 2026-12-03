@@ -852,7 +852,9 @@ ordered(firmware_stop, [
     "stop_status = stop_vpn_server_locked();",
     "if (stop_status != 0)",
     "saved_errno = errno ? errno : EIO;",
-    'restore_shared_xl2tpd_locked("after incomplete firmware VPN teardown")',
+    "restore_shared_xl2tpd_locked(",
+    '"after incomplete firmware VPN teardown"',
+
     "if (restore_status != 0)",
     "logmessage(VPNS_LOG_NAME,",
     "errno = saved_errno;",
