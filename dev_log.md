@@ -1,3 +1,13 @@
+## 2026-12-04 — Preserve the active Redsocks firewall during ipset replacement
+
+- Parent main SHA: `2c6ae28d803e9c8cf1e638903392532f92f2d047`.
+- Confirmed a service-lifecycle failure path in `func_iptables()`: it removed the active PREROUTING/OUTPUT jumps and REDSOCKS chain before recreating/importing the referenced `china` ipset. A kernel allocation, malformed-entry, or ipset-add failure therefore returned an error after dismantling the working redirect policy.
+- Added private `hash:net` staging-set construction. Every country-zone row is imported before the active set is touched; an existing referenced set is atomically swapped, while first boot renames the staged set. Marker-publication failure attempts to restore the previous set. Failed imports clean their stage and leave the prior set and firewall intact.
+- A recovered country-zone cache now forces a live ipset refresh even when the marker file survived. Cache persistence is checked before firewall cleanup.
+- Added shell regressions for injected mid-import failure with live-set/rule preservation, retry and atomic swap, cache-missing/marker-present refresh, and first-time rename; extended the semantic source checker. Exact-head GitHub Actions validation is pending at commit creation. No local checkout, MIPS build, physical-router test, or L4 claim is available.
+
+---
+
 ## 2026-12-04 — Validate VPN server callback peer identity before down cleanup
 
 - Beijing date: 2026-12-04 (UTC+8). Parent main SHA: `add7ef178280b8345a700e9f0d88f6f63230fd1d`.

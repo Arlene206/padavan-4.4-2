@@ -199,13 +199,30 @@ require('attempt" -lt 16' in zone_stage_create and
         '[ ! -L "$stage_dir" ] && [ -d "$stage_dir" ]' in zone_stage_cleanup and
         'rmdir "$stage_dir"' in zone_stage_cleanup,
         "country-zone staging must use bounded exclusive private mkdir and securely clean its sibling directory")
+ipset_replace = body("redsocks_ipset_replace_from_zone()")
 require('redsocks_set_marker_parent_validate' in firewall and
         'redsocks_set_marker_validate' in firewall and
-        'redsocks_set_marker_ensure' in firewall and
+        'redsocks_ipset_replace_from_zone' in firewall and
         'touch "$LOCK"' not in firewall and
-        firewall.index('redsocks_set_marker_validate') < firewall.index('func_clean') and
-        firewall.index('ipset -A "$SET_NAME"') < firewall.index('redsocks_set_marker_ensure'),
-        "firewall setup must reject unsafe markers before cleanup and publish a safe marker only after ipset import")
+        firewall.index('redsocks_set_marker_validate') < firewall.index('redsocks_ipset_replace_from_zone') <
+        firewall.index('func_clean'),
+        "firewall setup must validate the marker and stage the ipset before touching the active NAT policy")
+require('rs_tmp_$_$RANDOM' in ipset_replace and
+        'ipset -N "$stage_set" hash:net' in ipset_replace and
+        'ipset -A "$stage_set" "$ipset_entry"' in ipset_replace and
+        'entry_count' in ipset_replace and
+        'ipset list "$SET_NAME"' in ipset_replace and
+        'ipset -W "$stage_set" "$SET_NAME"' in ipset_replace and
+        'ipset -E "$stage_set" "$SET_NAME"' in ipset_replace and
+        'if redsocks_set_marker_ensure; then' in ipset_replace and
+        'if [ "$swapped" -eq 1 ]; then' in ipset_replace and
+        ipset_replace.index('ipset -A "$stage_set"') < ipset_replace.index('ipset -W "$stage_set" "$SET_NAME"') <
+        ipset_replace.index('redsocks_set_marker_ensure'),
+        "country-zone entries must be fully imported into a private set before atomic swap/rename and marker publication")
+require('if [ "$zone_updated" -eq 1 ]; then\n\t\tmarker_ready=0' in firewall and
+        firewall.index('marker_ready=0') < firewall.index('redsocks_ipset_replace_from_zone') <
+        firewall.index('func_save || return $?') < firewall.index('func_clean || return $?'),
+        "a republished cache must refresh the live set, and cache persistence must precede destructive firewall cleanup")
 require('redsocks_config_paths_validate' in firewall and
         '[ "$CNZONE_FILE" = "$REDSOCKS_DIR/cn.zone" ]' in firewall and
         'if [ -L "$CNZONE_FILE" ]' in firewall and
@@ -217,7 +234,7 @@ require('redsocks_config_paths_validate' in firewall and
         'wget -O "$zone_tmp" "$CNZONE_URL"' in firewall and
         'mv -f "$zone_tmp" "$CNZONE_FILE"' in firewall and
         firewall.index('wget -O "$zone_tmp"') < firewall.index('mv -f "$zone_tmp" "$CNZONE_FILE"') <
-        firewall.index('func_clean || return $?') < firewall.index('func_save || return $?'),
+        firewall.index('func_save || return $?') < firewall.index('func_clean || return $?'),
         "country-zone downloads must avoid disabled mktemp, validate paths, stage privately, publish atomically, and retain the old firewall policy until cache completion")
 require('return "$wget_status"' in firewall and
         'redsocks_cleanup_zone_stage "$zone_tmp"' in firewall and
@@ -238,6 +255,9 @@ require('redsocks_iptables_add_rule_once PREROUTING' in firewall and
         "PREROUTING/OUTPUT publication must avoid duplicate jumps through checked wrappers")
 for marker in ("octal-ambiguous Redsocks REMOTE_IP", "drains legacy duplicates",
                "check errors fail closed", "delete failures block replacement",
-               "partial firewall setup rolls back"):
+               "partial firewall setup rolls back",
+               "failed ipset staging preserves the live policy",
+               "cache recovery refreshes ipset even when its marker survives",
+               "first-time ipset replacement uses atomic rename"):
     require(marker in test, f"missing firewall regression marker: {marker}")
 print("Redsocks lifecycle source and restart contracts: PASS")

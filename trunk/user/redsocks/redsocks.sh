@@ -689,9 +689,89 @@ redsocks_set_marker_ensure()
 	redsocks_set_marker_validate
 }
 
+redsocks_ipset_replace_from_zone()
+{
+	local stage_set="rs_tmp_$_$RANDOM" ipset_entry ipset_status
+	local entry_count=0 swapped=0
+
+	# Populate a private replacement set first. Never flush a live chain or
+	# destroy the referenced "china" set while parsing/importing untrusted data.
+	if ipset -N "$stage_set" hash:net; then
+		:
+	else
+		return $?
+	fi
+	while IFS= read -r ipset_entry || [ -n "$ipset_entry" ]; do
+		[ -n "$ipset_entry" ] || continue
+		entry_count=$((entry_count + 1))
+		if ipset -A "$stage_set" "$ipset_entry"; then
+			:
+		else
+			ipset_status=$?
+			ipset destroy "$stage_set" >/dev/null 2>&1 ||
+				logger -t "$BINARY_NAME" "cannot remove incomplete Redsocks ipset staging set"
+			return "$ipset_status"
+		fi
+	done < "$CNZONE_FILE"
+	if [ "$entry_count" -eq 0 ]; then
+		ipset destroy "$stage_set" >/dev/null 2>&1 ||
+			logger -t "$BINARY_NAME" "cannot remove empty Redsocks ipset staging set"
+		logger -t "$BINARY_NAME" "country-zone cache contains no usable network entries"
+		return 1
+	fi
+
+	# Swap is atomic for an existing referenced set; rename handles first boot.
+	if ipset list "$SET_NAME" >/dev/null 2>&1; then
+		if ipset -W "$stage_set" "$SET_NAME"; then
+			swapped=1
+		else
+			ipset_status=$?
+			ipset destroy "$stage_set" >/dev/null 2>&1 ||
+				logger -t "$BINARY_NAME" "cannot remove failed Redsocks ipset replacement"
+			return "$ipset_status"
+		fi
+	else
+		if ipset -E "$stage_set" "$SET_NAME"; then
+			stage_set=""
+		else
+			ipset_status=$?
+			ipset destroy "$stage_set" >/dev/null 2>&1 ||
+				logger -t "$BINARY_NAME" "cannot remove failed Redsocks ipset staging set"
+			return "$ipset_status"
+		fi
+	fi
+
+	if redsocks_set_marker_ensure; then
+		:
+	else
+		ipset_status=$?
+		if [ "$swapped" -eq 1 ]; then
+			if ipset -W "$stage_set" "$SET_NAME"; then
+				ipset destroy "$stage_set" >/dev/null 2>&1 ||
+					logger -t "$BINARY_NAME" "cannot remove rolled-back Redsocks ipset staging set"
+			else
+				logger -t "$BINARY_NAME" "Redsocks ipset rollback failed after marker publication error"
+			fi
+		else
+			ipset destroy "$SET_NAME" >/dev/null 2>&1 ||
+				logger -t "$BINARY_NAME" "cannot remove unmarked Redsocks ipset replacement"
+		fi
+		return "$ipset_status"
+	fi
+
+	# After a successful swap this name holds the previous set; its references
+	# remain attached to SET_NAME, so removing the old contents is now safe.
+	if [ -n "$stage_set" ]; then
+		ipset destroy "$stage_set" >/dev/null 2>&1 ||
+			logger -t "$BINARY_NAME" "cannot remove superseded Redsocks ipset"
+	fi
+	logger -t "$BINARY_NAME" "SET LOCKED"
+	return 0
+}
+
 func_iptables()
 {
-	local config_parent ipset_entry ipset_status zone_tmp wget_status publish_status zone_updated marker_ready
+	local config_parent ipset_status zone_tmp wget_status publish_status zone_updated marker_ready
 	if [ -n "$ARG2" ]; then
 		REMOTE_IP="$ARG2"
 	else
@@ -785,33 +865,25 @@ func_iptables()
 		zone_updated=1
 	fi
 
-	# Never remove a working firewall policy until its replacement cache exists.
-	func_clean || return $?
+	# A missing cache must refresh the in-memory set even when its marker survived.
 	if [ "$zone_updated" -eq 1 ]; then
-		func_save || return $?
+		marker_ready=0
 	fi
 	if [ "$marker_ready" -eq 0 ]; then
-		ipset destroy "$SET_NAME" >/dev/null 2>&1 || :
-		ipset -N "$SET_NAME" hash:net || return $?
-		while IFS= read -r ipset_entry || [ -n "$ipset_entry" ]; do
-			[ -n "$ipset_entry" ] || continue
-			if ipset -A "$SET_NAME" "$ipset_entry"; then
-				:
-			else
-				ipset_status=$?
-				ipset destroy "$SET_NAME" >/dev/null 2>&1 || :
-				return "$ipset_status"
-			fi
-		done < "$CNZONE_FILE"
-		if redsocks_set_marker_ensure; then
+		if redsocks_ipset_replace_from_zone; then
 			:
 		else
 			ipset_status=$?
-			ipset destroy "$SET_NAME" >/dev/null 2>&1 || :
 			return "$ipset_status"
 		fi
-		logger -t "$BINARY_NAME" "SET LOCKED"
 	fi
+
+	# Keep the active NAT policy until both the replacement set and its cache
+	# persistence have succeeded.
+	if [ "$zone_updated" -eq 1 ]; then
+		func_save || return $?
+	fi
+	func_clean || return $?
 
 	iptables -t nat -N "$CHAIN_NAME" >/dev/null 2>&1 || return $?
 	redsocks_iptables_add_rule "$CHAIN_NAME" -d "$REMOTE_IP" -j RETURN || return $?

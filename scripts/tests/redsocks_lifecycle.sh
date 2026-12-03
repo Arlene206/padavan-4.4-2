@@ -501,7 +501,59 @@ echo "Redsocks set marker is exclusively created as a private single-link file: 
 ARG2=192.0.2.77
 REMOTE_IP=127.0.0.1
 func_save() { :; }
-ipset() { printf 'unexpected ipset call: %s\n' "$*" >&2; return 97; }
+TEST_IPSET_DIR="$TEST_TMP/ipsets"
+mkdir -m 700 "$TEST_IPSET_DIR"
+TEST_IPSET_LOG="$TEST_TMP/ipsets.log"
+: > "$TEST_IPSET_LOG"
+ipset() {
+  local operation="$1" first="$2" second="$3" source_file target_file temporary move_status
+  printf '%s\n' "$*" >> "$TEST_IPSET_LOG"
+  case "$operation" in
+    -N)
+      [[ "$second" == hash:net ]] || return 2
+      target_file="$TEST_IPSET_DIR/$first"
+      [[ ! -e "$target_file" ]] || return 1
+      : > "$target_file"
+      ;;
+    -A)
+      target_file="$TEST_IPSET_DIR/$first"
+      [[ -f "$target_file" ]] || return 1
+      [[ "${TEST_IPSET_FAIL_ADD_ENTRY:-}" != "$second" ]] || return 23
+      printf '%s\n' "$second" >> "$target_file"
+      ;;
+    list)
+      [[ -f "$TEST_IPSET_DIR/$first" ]]
+      ;;
+    -W)
+      source_file="$TEST_IPSET_DIR/$first"
+      target_file="$TEST_IPSET_DIR/$second"
+      [[ -f "$source_file" && -f "$target_file" ]] || return 1
+      temporary="$TEST_IPSET_DIR/.swap"
+      command mv "$source_file" "$temporary" || return $?
+      if command mv "$target_file" "$source_file"; then
+        :
+      else
+        move_status=$?
+        command mv "$temporary" "$source_file" >/dev/null 2>&1 || :
+        return "$move_status"
+      fi
+      command mv "$temporary" "$target_file"
+      ;;
+    -E)
+      source_file="$TEST_IPSET_DIR/$first"
+      target_file="$TEST_IPSET_DIR/$second"
+      [[ -f "$source_file" && ! -e "$target_file" ]] || return 1
+      command mv "$source_file" "$target_file"
+      ;;
+    destroy)
+      rm -f "$TEST_IPSET_DIR/$first"
+      ;;
+    *)
+      printf 'unexpected ipset operation: %s\n' "$*" >&2
+      return 97
+      ;;
+  esac
+}
 wget() { printf 'unexpected wget call: %s\n' "$*" >&2; return 98; }
 
 iptables() {
@@ -634,6 +686,70 @@ country_zone_stages=( "$REDSOCKS_DIR"/.cn.zone.* )
 shopt -u nullglob
 wget() { printf 'unexpected wget call: %s\n' "$*" >&2; return 98; }
 echo "Redsocks country-zone download is staged, atomic and retryable after partial failure: PASS"
+
+# An ipset import error must not delete the live redirect chain or replace its
+# currently referenced set. The next invocation must recover atomically.
+rm -f "$LOCK"
+firewall_reset
+printf '%s\n' '192.0.2.0/24' > "$TEST_IPSET_DIR/china"
+printf '%s\n' 'nat|PREROUTING -p tcp -j REDSOCKS' > "$TEST_IPTABLES_RULES"
+printf '%s\n' 'REDSOCKS' > "$TEST_IPTABLES_CHAINS"
+printf '%s\n' '198.51.100.0/24' '203.0.113.0/24' > "$CNZONE_FILE"
+TEST_IPSET_FAIL_ADD_ENTRY='203.0.113.0/24'
+if func_iptables; then fail "failed staged ipset import was accepted"; else ipset_status=$?; fi
+[[ "$ipset_status" == 23 ]] || fail "staged ipset import returned status $ipset_status"
+printf '%s\n' '192.0.2.0/24' > "$TEST_TMP/expected-old-ipset"
+cmp -s "$TEST_IPSET_DIR/china" "$TEST_TMP/expected-old-ipset" ||
+  fail "failed staged import changed the live ipset contents"
+grep -Fqx 'nat|PREROUTING -p tcp -j REDSOCKS' "$TEST_IPTABLES_RULES" ||
+  fail "failed staged ipset import removed the active firewall jump"
+grep -Fqx 'REDSOCKS' "$TEST_IPTABLES_CHAINS" ||
+  fail "failed staged ipset import removed the active firewall chain"
+[[ ! -e "$LOCK" ]] || fail "failed staged ipset import published its marker"
+[[ ! -s "$TEST_IPTABLES_LOG" ]] || fail "failed staged ipset import touched active firewall rules"
+shopt -s nullglob
+staged_ipsets=( "$TEST_IPSET_DIR"/rs_tmp_* )
+[[ "${#staged_ipsets[@]}" == 0 ]] || fail "failed staged ipset import leaked a replacement set"
+shopt -u nullglob
+unset TEST_IPSET_FAIL_ADD_ENTRY
+func_iptables || fail "staged ipset retry did not recover"
+cmp -s "$CNZONE_FILE" "$TEST_IPSET_DIR/china" ||
+  fail "successful ipset swap did not publish the complete country-zone cache"
+[[ "$(firewall_rule_count 'PREROUTING -p tcp -j REDSOCKS')" == 1 ]] ||
+  fail "firewall jump was not restored after successful ipset replacement"
+[[ "$(stat -c %a "$LOCK")" == 600 ]] || fail "successful ipset replacement did not publish a private marker"
+shopt -s nullglob
+staged_ipsets=( "$TEST_IPSET_DIR"/rs_tmp_* )
+[[ "${#staged_ipsets[@]}" == 0 ]] || fail "successful ipset swap leaked the superseded set"
+shopt -u nullglob
+echo "Redsocks failed ipset staging preserves the live policy and successful retry swaps atomically: PASS"
+
+# If the cache is missing but the marker survived, force a live-set refresh.
+rm -f "$CNZONE_FILE"
+wget() {
+  [[ "$1" == "-O" && "$3" == "https://www.ipdeny.com/ipblocks/data/countries/cn.zone" ]] || return 97
+  printf '%s\n' '100.64.0.0/10' '203.0.113.0/24' > "$2"
+  return 0
+}
+func_iptables || fail "country-zone cache recovery did not refresh an existing marked set"
+cmp -s "$CNZONE_FILE" "$TEST_IPSET_DIR/china" ||
+  fail "surviving marker suppressed refresh of the rebuilt country-zone cache"
+echo "Redsocks cache recovery refreshes ipset even when its marker survives: PASS"
+
+# First-time setup has no live set to swap, so the staged set must be renamed.
+rm -f "$LOCK" "$TEST_IPSET_DIR/china"
+firewall_reset
+func_iptables || fail "first-time staged ipset rename failed"
+cmp -s "$CNZONE_FILE" "$TEST_IPSET_DIR/china" ||
+  fail "first-time ipset rename did not publish the complete cache"
+[[ -f "$LOCK" ]] || fail "first-time ipset rename did not publish its marker"
+shopt -s nullglob
+staged_ipsets=( "$TEST_IPSET_DIR"/rs_tmp_* )
+[[ "${#staged_ipsets[@]}" == 0 ]] || fail "first-time ipset rename leaked its staging set"
+shopt -u nullglob
+echo "Redsocks first-time ipset replacement uses atomic rename: PASS"
+
+wget() { printf 'unexpected wget call: %s\n' "$*" >&2; return 98; }
 firewall_reset
 printf '%s\n' 'nat|PREROUTING -p tcp -j REDSOCKS' >> "$TEST_IPTABLES_RULES"
 ARG2=010.0.0.7
