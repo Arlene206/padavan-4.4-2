@@ -206,12 +206,18 @@ int phy_storm_broadcast(unsigned int storm_rate_mbps)
 
 int phy_led_mode_green(unsigned int led_green)
 {
+	if (!switch_rtl8367_led_action_mode_is_valid(led_green))
+		return -EINVAL;
+
 
 	return rtl8367_ioctl(RTL8367_IOCTL_LED_MODE_GROUP0, 0, &led_green);
 }
 
 int phy_led_mode_yellow(unsigned int led_yellow)
 {
+	if (!switch_rtl8367_led_action_mode_is_valid(led_yellow))
+		return -EINVAL;
+
 
 	return rtl8367_ioctl(RTL8367_IOCTL_LED_MODE_GROUP1, 0, &led_yellow);
 }
@@ -307,6 +313,9 @@ int phy_ports_lan_power(int power_on)
 
 int phy_bridge_mode(unsigned int bridge_mode, int isolated_mode)
 {
+	if (!switch_rtl8367_bridge_mode_args_are_valid(bridge_mode, isolated_mode))
+		return -EINVAL;
+
 	return rtl8367_ioctl(RTL8367_IOCTL_BRIDGE_MODE, isolated_mode, &bridge_mode);
 }
 

@@ -10,28 +10,27 @@ Record exact task, parent/commit SHA, tests and CI state before handing off. Pre
 
 ## Current repository state
 
-- Parent before this multi-valued-control compatibility correction: `fa54e3279679b58a37273cfeafa014c75c06556e`.
+- Parent before this RTL8367 enumerated selector slice: `d89e2c5684e9f47a450fff9c7cf775753a61129e`.
 - Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Main has RTL8367 VLAN range/accept-mode guards and binary control selectors in `fa54e3279679b58a37273cfeafa014c75c06556e`.
-- Review caught an over-broad application of the binary guard: storm rates (1..1024 Mbps) and LED action modes (0..11) are multi-valued controls. This correction removes accidental boolean restrictions from all four storm-rate wrappers and both LED mode wrappers; only documented 0/1 APIs keep the guard.
-- Exact-head Actions for fa54 had not yet been fully checked; Switch CLI #47230014040 and related workflows from parent e04 were pending/in progress at last poll. Inspect status live for this correction.
-- Boolean control test and workflow source contract were added in fa54. This correction also pins that multi-valued APIs remain unguarded by the boolean predicate.
+- Main contains VLAN field/accept-mode validation, the 14-bit membership mask, and strict binary on/off wrappers. Commit `d89e2c5` removed over-broad boolean guards from storm-rate (1..1024) and LED modes (0..11) after review; source-contract coverage now pins that distinction.
+- Exact-head Actions for the binary wrapper commit fa54 were pending at last poll; check live status. Current task extends the policy to explicitly documented LED and bridge modes.
+- Current binary policy helper and test file are in trunk/user/rc/src.
 
-## Active task — preserve multi-valued RTL8367 control compatibility
+## Active task — validate RTL8367 LED and bridge enumerations
 
-- Four storm controls accept rates, and two LED controls accept 12 action modes; they must not be treated as boolean on/off selectors.
-- Removed the erroneous binary guard from these six functions while retaining strict 0/1 validation for power, iNIC isolation/disable, jumbo, Green Ethernet, EEE and IGMP snooping.
-- Extended source contracts to ensure the boolean helper is not applied to any multi-valued storm or LED wrapper.
-- Current source/workflow/handoff/log correction: THIS COMMIT (parent `fa54e3279679b58a37273cfeafa014c75c06556e`).
+- CLI documents LED action values 0..11 and WAN bridge mode / isolation values 0..8 and 0..3. The low-level API wrappers previously forwarded arbitrary selectors.
+- Added range predicates, returning -EINVAL in the two LED-group wrappers and bridge-mode wrapper before ioctl. Binary selectors remain separately constrained to 0/1; storm rates remain multi-valued and unrestricted by the boolean helper.
+- Host tests cover all documented boundaries and out-of-range values; the Switch CLI source contract checks validation-before-ioctl.
+- Current source/policy/test/workflow/handoff/log change: THIS COMMIT (parent `d89e2c5684e9f47a450fff9c7cf775753a61129e`).
 
 ## Verification boundary
 
-- The boolean policy predicate host test is a standalone GNU89 + sanitizer check; execute it locally and verify the full Switch CLI workflow on this commit.
+- Local test execution for the current expanded control-policy regression must be run and recorded. Exact-head Actions pending after publication.
 - No firmware L3 or physical-router L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-Fetch live main and frozen backup. Inspect exact-head Switch CLI step details for the multi-valued compatibility correction, ensure all storm/LED wrappers have no binary guard and all documented binary wrappers do. Then continue a separate proven API boundary; do not make range changes without documented CLI/SDK bounds. Do not claim firmware L3 without same-SHA Build, TRX verification and artifact upload; physical L4 remains NOT VERIFIED.
+Fetch live main and immutable backup. Check exact-head Switch CLI, AI docs, workflow-size, NVRAM/process-inventory and XY-C1 for this selector commit. Verify boolean wrappers, LED modes and bridge mode all pass the source contracts. Continue only with remaining explicitly documented API ranges; do not constrain multi-valued controls with a boolean predicate. No firmware L3 without same-SHA Build, TRX and artifact upload; physical L4 remains NOT VERIFIED.
 
 ## Documentation anti-churn guard
 

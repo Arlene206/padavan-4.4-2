@@ -956,7 +956,23 @@ jobs:
           ):
               function = body(signature)
               assert "switch_rtl8367_boolean_selector_is_valid(" + parameter + ")" not in function
-          print("RTL8367 binary selectors are validated without restricting multi-valued controls: PASS")
+          for signature, parameter in (
+              ("int phy_led_mode_green(unsigned int led_green)", "led_green"),
+              ("int phy_led_mode_yellow(unsigned int led_yellow)", "led_yellow"),
+          ):
+              function = body(signature)
+              guard = "switch_rtl8367_led_action_mode_is_valid(" + parameter + ")"
+              assert guard in function
+              assert function.index(guard) < function.index("rtl8367_ioctl(")
+              assert "return -EINVAL;" in function
+
+          bridge = body("int phy_bridge_mode(unsigned int bridge_mode, int isolated_mode)")
+          bridge_guard = "switch_rtl8367_bridge_mode_args_are_valid(bridge_mode, isolated_mode)"
+          assert bridge_guard in bridge
+          assert bridge.index(bridge_guard) < bridge.index("rtl8367_ioctl(")
+          assert "bridge_mode <= 8U" in Path("trunk/user/rc/src/switch_rtl8367_control_policy.h").read_text()
+          assert "isolated_mode <= 3" in Path("trunk/user/rc/src/switch_rtl8367_control_policy.h").read_text()
+          print("RTL8367 binary, LED and bridge selectors are validated without breaking multi-valued controls: PASS")
           PY
       - name: Verify both switch ioctl wrappers reject truncated parameters
         run: |

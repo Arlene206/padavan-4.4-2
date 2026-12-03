@@ -1,3 +1,11 @@
+## 2026-12-03 — Validate RTL8367 LED and bridge enumerations
+
+- CLI command documentation specifies LED action modes 0..11 and WAN bridge mode/isolation values 0..8 and 0..3. Their low-level wrappers previously forwarded arbitrary values directly to ioctl.
+- Added explicit range predicates and reject invalid values with `-EINVAL` before ioctl for both LED groups and the bridge-mode wrapper. Boolean on/off controls remain 0/1-only; storm-rate controls remain multi-valued and are not passed through the boolean validator.
+- Extended the GNU89 + ASan/UBSan host test and Switch CLI source contract for valid boundaries and invalid adjacent/out-of-range values.
+- Parent `d89e2c5684e9f47a450fff9c7cf775753a61129e`: the previous binary-selector change and exact-head Actions still require live verification; this commit's exact-head results are pending.
+- No firmware or physical-router validation is implied.
+
 ## 2026-12-03 — Preserve multi-valued RTL8367 storm and LED controls
 
 - Review of the new binary-selector guard found it had also been applied to four storm-rate wrappers and two LED mode wrappers. Those APIs are multi-valued (CLI documents storm rates 1..1024 and LED modes 0..11), so the bool predicate would incorrectly reject valid values.
