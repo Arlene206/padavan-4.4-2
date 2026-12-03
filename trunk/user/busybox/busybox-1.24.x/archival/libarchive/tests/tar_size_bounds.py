@@ -1944,7 +1944,7 @@ def assert_negative_base256_mtime_remains_supported(busybox):
         payload = b"negative timestamp still extracts"
         header = make_header(
             "negative-mtime", b"0", octal_field(len(payload), 12),
-            mtime_field=b"\\xff" * 12
+            mtime_field=b"\xff" * 12
         )
         archive.write_bytes(
             header + payload + bytes((-len(payload)) % 512) + bytes(1024)

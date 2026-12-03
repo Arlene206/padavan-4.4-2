@@ -235,7 +235,7 @@ def main():
     require("positive base-256 size 2^64+1 wrapping to 1" in integration
             and "negative base-256 size -2^64 wrapping to 0" in integration
             and "assert_negative_base256_mtime_remains_supported" in integration
-            and 'mtime_field=b"\\xff" * 12' in integration
+            and 'mtime_field=b"\xff" * 12' in integration
             and "assert_oversized_gnu_longname_is_skipped" in integration
             and "assert_oversized_gnu_longlink_is_skipped" in integration
             and "assert_oversized_pax_header_is_skipped" in integration
