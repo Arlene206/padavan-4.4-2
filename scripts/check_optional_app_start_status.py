@@ -574,7 +574,7 @@ def check_rc_optional_daemon_enable_reads():
             assert "nvram_get_int(" not in start_body
             assert "nvram_safe_get(" not in start_body
 
-    telnetd_start = extract_c_function_body(services, "start_telnetd(void)")
+    telnetd_start = extract_c_function_body(services, "start_telnetd_unlocked(void)\n{")
     telnetd_compact = "".join(telnetd_start.split())
     telnetd_read = 'service_nvram_match_status("telnetd","1",0,&telnet_enabled);'
     assert telnetd_read in telnetd_compact
