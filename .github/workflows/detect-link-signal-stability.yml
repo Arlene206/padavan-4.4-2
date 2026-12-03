@@ -19,6 +19,9 @@ on:
       - "trunk/user/rc/src/detect_link_dhcp_renew_policy.h"
       - "trunk/user/rc/src/detect_link_modem_reconnect_policy.h"
       - "trunk/user/rc/src/tests/detect_link_modem_reconnect_policy.c"
+      - "trunk/user/rc/src/service_daemon_wait_policy.h"
+      - "trunk/user/rc/src/service_wait_policy.h"
+      - "trunk/user/rc/src/tests/service_daemon_wait_policy.c"
       - "trunk/user/rc/src/tests/detect_link_dhcp_renew_policy.c"
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/rc.h"
@@ -47,6 +50,9 @@ on:
       - "trunk/user/rc/src/detect_link_dhcp_renew_policy.h"
       - "trunk/user/rc/src/detect_link_modem_reconnect_policy.h"
       - "trunk/user/rc/src/tests/detect_link_modem_reconnect_policy.c"
+      - "trunk/user/rc/src/service_daemon_wait_policy.h"
+      - "trunk/user/rc/src/service_wait_policy.h"
+      - "trunk/user/rc/src/tests/service_daemon_wait_policy.c"
       - "trunk/user/rc/src/tests/detect_link_dhcp_renew_policy.c"
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/rc.h"
@@ -99,6 +105,14 @@ jobs:
             trunk/user/rc/src/tests/detect_link_notification_policy.c \
             -o /tmp/detect-link-notification-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/detect-link-notification-policy
+      - name: Compile and run bounded detached-daemon readiness regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -I trunk/user/rc/src -I trunk/user/shared/src \
+            trunk/user/rc/src/tests/service_daemon_wait_policy.c \
+            -o /tmp/service-daemon-wait-policy
+          ASAN_OPTIONS=detect_leaks=1 /tmp/service-daemon-wait-policy
       - name: Compile and run WAN link NVRAM mirror retry regression
         run: |
           set -eu
@@ -174,6 +188,30 @@ jobs:
                          "detect_link bounded WAN DHCP renewal retry policy: PASS"):
               assert marker in renew_test
           assert "DETECT_LINK_MODEM_RECONNECT_RETRY_TICKS 2UL" in modem_policy
+          assert '#include "service_daemon_wait_policy.h"' in detect
+          assert '#include "service_wait_policy.h"' in detect
+          assert "DL_START_READY_ATTEMPTS 8U" in detect
+          pidfile_presence = body(detect, "detect_link_pidfile_presence(void)")
+          assert "process_pidfile_read_identity(DL_PID_FILE, daemon, &identity)" in pidfile_presence
+          wait_sleep = body(detect, "detect_link_wait_sleep_us(void)")
+          assert "service_wait_microseconds(microseconds)" in wait_sleep
+          ready_wait = body(detect, "detect_link_wait_for_ready(void)")
+          assert 'service_daemon_wait_for_stable_presence("detect_link"' in ready_wait
+          assert "DL_START_READY_ATTEMPTS" in ready_wait
+          start_detect = body(detect, "start_detect_link(void)")
+          assert "eval(\"/sbin/detect_link\")" in start_detect
+          assert "detect_link_wait_for_ready()" in start_detect
+          assert "return status;" in start_detect
+          reset_notify = body(detect, "notify_reset_detect_link(void)")
+          assert "saved_errno == ENOENT" in reset_notify
+          assert "detect_link_wait_for_ready()" in reset_notify
+          ready_test = (rc / "tests/service_daemon_wait_policy.c").read_text()
+          for marker in ("test_absent_pid_file_then_stable_ready_identity",
+                         "test_transient_daemon_exit_is_not_reported_ready",
+                         "test_unknown_pid_file_state_fails_immediately",
+                         "test_identity_disappearing_after_first_probe_fails",
+                         "service detached-daemon readiness policy: PASS"):
+              assert marker in ready_test
           assert "DETECT_LINK_MODEM_RECONNECT_MAX_RETRIES 2U" in modem_policy
           for marker in ("test_failed_notifications_schedule_bounded_retries",
                          "test_success_and_not_needed_state_clear_pending_retry",

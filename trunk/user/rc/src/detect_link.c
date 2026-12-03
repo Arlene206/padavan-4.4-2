@@ -42,11 +42,14 @@
 #include "detect_link_dhcp_renew_policy.h"
 #include "detect_link_modem_reconnect_policy.h"
 #include "process_presence_start_policy.h"
+#include "service_daemon_wait_policy.h"
+#include "service_wait_policy.h"
 #include <process_inventory.h>
 #include <process_pidfile.h>
 #include "gpio_pins.h"
 
 #define DL_POLL_INTERVAL	2 /* every 2 seconds  */
+#define DL_START_READY_ATTEMPTS	8U
 #define DL_PID_FILE		"/var/run/detect_link.pid"
 
 static unsigned long dl_counter_total = 0;
@@ -465,10 +468,60 @@ stop_detect_link(void)
 	return kill_services_with_pidfiles(services, pidfiles, "detect_link", 0, 3, 1);
 }
 
+static int
+detect_link_pidfile_presence(void *context, const char *daemon)
+{
+	struct process_identity identity;
+
+	(void)context;
+	return process_pidfile_read_identity(DL_PID_FILE, daemon, &identity);
+}
+
+static int
+detect_link_wait_sleep_us(void *context, unsigned int microseconds)
+{
+	(void)context;
+	return service_wait_microseconds(microseconds);
+}
+
+/*
+ * _eval() waits for the launcher, but detect_link daemonizes before publishing
+ * its PID file and completing startup. Require a validated PID-file identity
+ * to remain present across the bounded settling interval before reporting ready.
+ */
+static int
+detect_link_wait_for_ready(void)
+{
+	static const struct service_daemon_wait_ops wait_ops = {
+		detect_link_pidfile_presence,
+		detect_link_wait_sleep_us
+	};
+
+	if (service_daemon_wait_for_stable_presence("detect_link",
+						    DL_START_READY_ATTEMPTS,
+						    &wait_ops, NULL) == 0) {
+		errno = 0;
+		return 0;
+	}
+	if (errno <= 0)
+		errno = EIO;
+	return errno;
+}
+
 int
 start_detect_link(void)
 {
-	return eval("/sbin/detect_link");
+	int status;
+
+	status = eval("/sbin/detect_link");
+	if (status != 0)
+		return status;
+	status = detect_link_wait_for_ready();
+	if (status != 0)
+		logmessage("detect_link",
+			   "daemon did not reach stable PID-file readiness after launch (status=%d)",
+			   status);
+	return status;
 }
 
 int
@@ -498,6 +551,16 @@ notify_reset_detect_link(void)
         errno = 0;
         status = process_pidfile_signal(DL_PID_FILE, "detect_link", SIGUSR1);
         saved_errno = errno;
+        if (status != 0 && saved_errno == ENOENT) {
+            status = detect_link_wait_for_ready();
+            if (status == 0) {
+                errno = 0;
+                status = process_pidfile_signal(DL_PID_FILE, "detect_link", SIGUSR1);
+                saved_errno = errno;
+            } else {
+                saved_errno = errno;
+            }
+        }
     } else {
         status = EIO;
         saved_errno = 0;
