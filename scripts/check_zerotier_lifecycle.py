@@ -118,6 +118,7 @@ route_state_save_body = function_body(script, "zerotier_static_route_state_save(
 route_state_clear_body = function_body(script, "zerotier_static_route_state_clear()")
 route_replay_body = function_body(script, "zerotier_replay_firewall_state()")
 
+process_start_time_body = function_body(script, "zerotier_read_process_start_time()")
 process_matches_body = function_body(script, "zerotier_process_matches()")
 process_pids_body = function_body(script, "zerotier_process_pids()")
 process_state_body = function_body(script, "zerotier_process_state()")
@@ -125,7 +126,19 @@ signal_body = function_body(script, "zerotier_signal_all()")
 require('while [ "$zerotier_wait" -lt 5 ]; do' in wait_body and
         'zerotier_process_state' in wait_body and 'sleep 1' in wait_body,
         "daemon absence must be checked through five bounded one-second tri-state process polls")
-require('readlink "$zt_match_exe_path"' in process_matches_body and
+identity_initial_stat = process_matches_body.index(
+        'zerotier_read_process_start_time "$zt_match_pid"'
+)
+identity_exe = process_matches_body.index('readlink "$zt_match_exe_path"')
+identity_cmdline = process_matches_body.index('"$zt_match_cmdline"')
+identity_final_stat = process_matches_body.rindex(
+        'zerotier_read_process_start_time "$zt_match_pid"'
+)
+require('start_time = $20' in process_start_time_body and
+        process_matches_body.count('zerotier_read_process_start_time "$zt_match_pid"') == 2 and
+        identity_initial_stat < identity_exe < identity_cmdline < identity_final_stat and
+        '[ "$zt_match_start_after" = "$zt_match_start_before" ] || return 2' in process_matches_body and
+        'readlink "$zt_match_exe_path"' in process_matches_body and
         'case "$zt_match_exe" in' in process_matches_body and
         '"$PROG"' in process_matches_body and
         'wc -l < "$zt_match_cmdline"' in process_matches_body and
@@ -133,8 +146,10 @@ require('readlink "$zt_match_exe_path"' in process_matches_body and
         "tr '\\000' '\\n'" in process_matches_body and
         '[ "$zt_match_argv0" = "$PROG" ]' in process_matches_body and
         '[ "$zt_match_argv1" = "$config_path" ]' in process_matches_body and
-        'zt_match_comm=$(cat "$zt_match_proc_dir/comm" 2>/dev/null)' in process_matches_body,
-        "process identity must reject embedded-newline argv before exact NUL-separated argument matching")
+        'zt_match_comm=$(cat "$zt_match_proc_dir/comm" 2>/dev/null)' in process_matches_body and
+        "PID reuse during signal-time executable lookup" in test and
+        "reused PID received TERM or KILL" in test,
+        "process identity must reject mixed pre/post procfs observations and embedded-newline argv spoofing")
 require('"$ZT_PROC_ROOT"/[0-9]*' in process_pids_body and
         'zerotier_process_matches "$zt_scan_pid"' in process_pids_body and
         'return 2' in process_pids_body and

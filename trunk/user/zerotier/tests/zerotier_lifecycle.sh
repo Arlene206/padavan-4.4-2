@@ -114,8 +114,12 @@ test_proc_add() {
 	test_proc_exe="$2"
 	test_proc_argv0="$3"
 	test_proc_config="${4:-$config_path}"
+	test_proc_start="$5"
+	[ -n "$test_proc_start" ] || test_proc_start=100
 	mkdir -p "$ZT_PROC_ROOT/$test_proc_pid"
 	printf '%s\n' zerotier-one > "$ZT_PROC_ROOT/$test_proc_pid/comm"
+	printf '%s (zerotier-one) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 %s\n' \
+		"$test_proc_pid" "$test_proc_start" > "$ZT_PROC_ROOT/$test_proc_pid/stat"
 	ln -s "$test_proc_exe" "$ZT_PROC_ROOT/$test_proc_pid/exe"
 	printf '%s\000%s\000' "$test_proc_argv0" "$test_proc_config" > "$ZT_PROC_ROOT/$test_proc_pid/cmdline"
 }
@@ -654,6 +658,7 @@ fi
 test_proc_reset
 mkdir -p "$ZT_PROC_ROOT/4324"
 printf '%s\n' zerotier-one > "$ZT_PROC_ROOT/4324/comm"
+printf '%s (zerotier-one) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 100\n' 4324 > "$ZT_PROC_ROOT/4324/stat"
 ln -s "$PROG" "$ZT_PROC_ROOT/4324/exe"
 printf '%s\000%s\n%s\000' "$PROG" "$config_path" "unexpected-argv-suffix" > "$ZT_PROC_ROOT/4324/cmdline"
 if zerotier_process_matches 4324; then
@@ -670,6 +675,46 @@ fi
 [ ! -s "$TEST_KILL_LOG" ] || fail "stop signalled a process whose argv only spoofed the ZeroTier identity"
 [ ! -s "$TEST_SLEEP_LOG" ] || fail "stop waited for a non-matching newline-containing process"
 echo "newline-containing argv cannot spoof exact ZeroTier process identity: PASS"
+
+# Recycle a PID during signal-time executable lookup. The earlier stat and
+# exe/cmdline observations must not be combined into a signalable identity.
+: > "$TEST_KILL_LOG"
+: > "$TEST_SLEEP_LOG"
+test_proc_reset
+test_proc_add 4321 "$PROG" "$PROG" "$config_path" 100
+TEST_REUSE_TRIGGER="$TEST_TMP/zerotier-reuse-trigger"
+TEST_READLINK_COUNT="$TEST_TMP/zerotier-readlink-count"
+export TEST_REUSE_TRIGGER TEST_READLINK_COUNT
+TEST_REUSE_DURING_SIGNAL_CHECK=1
+export TEST_REUSE_DURING_SIGNAL_CHECK
+readlink() {
+	if [ "$TEST_REUSE_DURING_SIGNAL_CHECK" = 1 ] &&
+	   [ "$#" -eq 1 ] &&
+	   [ "$1" = "$ZT_PROC_ROOT/4321/exe" ]; then
+		zt_test_readlink_count=0
+		[ ! -f "$TEST_READLINK_COUNT" ] || zt_test_readlink_count=$(cat "$TEST_READLINK_COUNT")
+		zt_test_readlink_count=$((zt_test_readlink_count + 1))
+		printf '%s\n' "$zt_test_readlink_count" > "$TEST_READLINK_COUNT"
+		if [ "$zt_test_readlink_count" -eq 3 ] && [ ! -e "$TEST_REUSE_TRIGGER" ]; then
+			zt_test_original_exe=$(/usr/bin/readlink "$1") || return $?
+			: > "$TEST_REUSE_TRIGGER"
+			printf '4321 (zerotier-one) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 101\n' > "$ZT_PROC_ROOT/4321/stat"
+			ln -sfn "$TEST_TMP/reused-process" "$1"
+			printf '%s\n' "$zt_test_original_exe"
+			return 0
+		fi
+	fi
+	/usr/bin/readlink "$@"
+}
+if kill_z; then
+	fail "PID reuse during signal-time executable lookup was accepted"
+fi
+[ -e "$TEST_REUSE_TRIGGER" ] || fail "PID reuse was not injected during signal-time executable lookup"
+[ "$(cat "$TEST_READLINK_COUNT")" -eq 3 ] || fail "signal-time matcher was not reached exactly once"
+[ ! -s "$TEST_KILL_LOG" ] || fail "reused PID received TERM or KILL after mixed procfs observations"
+[ "$(awk '{print $NF}' "$ZT_PROC_ROOT/4321/stat")" = 101 ] || fail "replacement start_time was not installed"
+unset -f readlink
+unset TEST_REUSE_DURING_SIGNAL_CHECK TEST_REUSE_TRIGGER TEST_READLINK_COUNT
 
 # A non-directory proc root is UNKNOWN and must block every signal.
 : > "$TEST_KILL_LOG"

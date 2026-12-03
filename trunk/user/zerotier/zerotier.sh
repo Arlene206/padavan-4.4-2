@@ -1826,6 +1826,64 @@ start_zero() {
 	zt_moon_use_preflight=0
 	return "$zt_start_instance_status"
 }
+# Read a stable process identity token from /proc/PID/stat. The final
+# start_time field distinguishes two processes that reused the same PID.
+zerotier_read_process_start_time() {
+	zt_stat_pid="$1"
+	zt_stat_dir="$ZT_PROC_ROOT/$zt_stat_pid"
+	[ -d "$zt_stat_dir" ] || return 1
+	[ -f "$zt_stat_dir/stat" ] && [ -r "$zt_stat_dir/stat" ] || return 2
+	zt_stat_summary=$(awk '
+		NR != 1 { invalid = 1; next }
+		NR == 1 {
+			stat_line = $0
+			if (sub(/^[0-9]+ \(/, "", stat_line) != 1) {
+				invalid = 1
+				next
+			}
+			close_pos = 0
+			for (i = length(stat_line); i >= 1; i--) {
+				if (substr(stat_line, i, 2) == ") ") {
+					close_pos = i
+					break
+				}
+			}
+			if (!close_pos) {
+				invalid = 1
+				next
+			}
+			comm = substr(stat_line, 1, close_pos - 1)
+			rest = substr(stat_line, close_pos + 2)
+			count = split(rest, field, /[[:space:]]+/)
+			if (count < 20 ||
+			    field[1] !~ /^[A-Za-z]$/ ||
+			    field[20] !~ /^[0-9]+$/) {
+				invalid = 1
+				next
+			}
+			if (comm != "zerotier-one" || field[1] ~ /^[ZXx]$/)
+				print "OTHER"
+			else
+				print field[1], field[20]
+		}
+		END {
+			if (invalid || NR != 1)
+				exit 1
+		}
+	' "$zt_stat_dir/stat" 2>/dev/null) || {
+		[ -d "$zt_stat_dir" ] || return 1
+		return 2
+	}
+	case "$zt_stat_summary" in
+		OTHER) return 1 ;;
+		'') return 2 ;;
+	esac
+	set -- $zt_stat_summary
+	[ "$#" -eq 2 ] || return 2
+	case "$2" in ''|*[!0-9]*) return 2 ;; esac
+	printf '%s\n' "$2"
+}
+
 # Match only the daemon executable started by this launcher. pidof/killall
 # operate on the mutable comm name and can signal unrelated same-name processes.
 zerotier_process_matches() {
@@ -1835,6 +1893,11 @@ zerotier_process_matches() {
 	esac
 	zt_match_proc_dir="$ZT_PROC_ROOT/$zt_match_pid"
 	[ -d "$zt_match_proc_dir" ] || return 1
+
+	# /proc/PID/stat, exe and cmdline are separate observations. Capture
+	# start_time before either link/argv lookup and reject a mixed PID identity.
+	zt_match_start_before=$(zerotier_read_process_start_time "$zt_match_pid") || return $?
+
 	zt_match_exe_path="$zt_match_proc_dir/exe"
 	if [ ! -L "$zt_match_exe_path" ]; then
 		[ -d "$zt_match_proc_dir" ] || return 1
@@ -1886,6 +1949,9 @@ zerotier_process_matches() {
 	zt_match_argv0=$(printf '%s\n' "$zt_match_cmdline_text" | sed -n '1p') || return 2
 	zt_match_argv1=$(printf '%s\n' "$zt_match_cmdline_text" | sed -n '2p') || return 2
 	[ "$zt_match_argv0" = "$PROG" ] && [ "$zt_match_argv1" = "$config_path" ] || return 1
+
+	zt_match_start_after=$(zerotier_read_process_start_time "$zt_match_pid") || return $?
+	[ "$zt_match_start_after" = "$zt_match_start_before" ] || return 2
 	return 0
 }
 
