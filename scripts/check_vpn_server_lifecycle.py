@@ -9,11 +9,12 @@ def require(ok,msg):
     if not ok: raise AssertionError(msg)
 
 def body(src,sig):
-    # Match the declaration at the start of a line so a function name cannot
-    # be mistaken for the suffix of another helper (for example start_... in
-    # restart_...). Skip forward declarations before parsing a function body.
-    for match in re.finditer(r"(?m)^[ \\t]*" + re.escape(sig), src):
-        start=match.start()
+    # Match a complete function-name token. A line-start-only match rejects
+    # signatures supplied without their return-type prefix, while an
+    # unrestricted substring can confuse start_foo with restart_foo.
+    for match in re.finditer(re.escape(sig), src):
+        if match.start() and (src[match.start()-1].isalnum() or src[match.start()-1] == "_"):
+            continue
         brace=src.find("{",match.end())
         terminator=src.find(";",match.end())
         if brace < 0 or (terminator >= 0 and terminator < brace):
