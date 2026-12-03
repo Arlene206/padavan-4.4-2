@@ -660,25 +660,15 @@ start_adg(){
 
 # pidof only enumerates candidates. Bind each one to the installed binary,
 # the service's exact argument tuple and the kernel PID start_time.
-adg_process_identity() {
-  adg_identity_pid="$1"
-  case "$adg_identity_pid" in
-    ''|0|1|0*|*[!0-9]*) return 1 ;;
-  esac
-  adg_identity_dir="$ADG_PROC_ROOT/$adg_identity_pid"
-  [ -d "$adg_identity_dir" ] || return 1
-  [ -L "$adg_identity_dir/exe" ] || return 2
-  adg_identity_exe=$(readlink "$adg_identity_dir/exe" 2>/dev/null) || return 2
-  case "$adg_identity_exe" in
-    "$ADG_EXECUTABLE"|"$ADG_EXECUTABLE (deleted)") ;;
-    *) return 1 ;;
-  esac
-
-  [ -r "$adg_identity_dir/stat" ] && [ -f "$adg_identity_dir/stat" ] || return 2
-  adg_identity_start=$(awk '
+adg_read_process_start_time() {
+  adg_stat_pid="$1"
+  adg_stat_dir="$ADG_PROC_ROOT/$adg_stat_pid"
+  [ -d "$adg_stat_dir" ] || return 1
+  [ -r "$adg_stat_dir/stat" ] && [ -f "$adg_stat_dir/stat" ] || return 2
+  awk '
     NR != 1 { invalid = 1 }
     NR == 1 {
-      sub(/^.*\) /, "")
+      sub(/^.*\\) /, "")
       if (NF < 20 || $1 !~ /^[A-Za-z]$/ ||
           $20 !~ /^[0-9]+$/ ||
           $1 == "Z" || $1 == "X" || $1 == "x")
@@ -691,13 +681,40 @@ adg_process_identity() {
         exit 1
       print start_time
     }
-  ' "$adg_identity_dir/stat" 2>/dev/null) || return 2
+  ' "$adg_stat_dir/stat" 2>/dev/null || {
+    [ -d "$adg_stat_dir" ] || return 1
+    return 2
+  }
+}
+
+adg_process_identity() {
+  adg_identity_pid="$1"
+  case "$adg_identity_pid" in
+    ''|0|1|0*|*[!0-9]*) return 1 ;;
+  esac
+  adg_identity_dir="$ADG_PROC_ROOT/$adg_identity_pid"
+  [ -d "$adg_identity_dir" ] || return 1
+
+  # Capture start_time before touching /proc/PID/exe or cmdline. The second
+  # sample below must match, otherwise these procfs observations may belong to
+  # different processes after a PID reuse.
+  adg_identity_start=$(adg_read_process_start_time "$adg_identity_pid") || return $?
   case "$adg_identity_start" in
     ''|*[!0-9]*) return 2 ;;
   esac
   if [ -n "${2:-}" ] && [ "$adg_identity_start" != "$2" ]; then
     return 1
   fi
+
+  [ -L "$adg_identity_dir/exe" ] || return 2
+  adg_identity_exe=$(readlink "$adg_identity_dir/exe" 2>/dev/null) || {
+    [ -d "$adg_identity_dir" ] || return 1
+    return 2
+  }
+  case "$adg_identity_exe" in
+    "$ADG_EXECUTABLE"|"$ADG_EXECUTABLE (deleted)") ;;
+    *) return 1 ;;
+  esac
 
   [ -r "$adg_identity_dir/cmdline" ] &&
     [ -f "$adg_identity_dir/cmdline" ] &&
@@ -707,7 +724,7 @@ adg_process_identity() {
     awk -v config="$adg_identity_config" -v workdir="$ADG_WORKDIR" '
       NR == 1 {
         executable = $0
-        sub(/^.*\//, "", executable)
+        sub(/^.*\\//, "", executable)
         if (executable != "AdGuardHome")
           invalid = 1
         next
@@ -726,7 +743,10 @@ adg_process_identity() {
     '; then
     return 1
   fi
-  printf '%s\n' "$adg_identity_start"
+
+  adg_identity_recheck_start=$(adg_read_process_start_time "$adg_identity_pid") || return $?
+  [ "$adg_identity_recheck_start" = "$adg_identity_start" ] || return 1
+  printf '%s\\n' "$adg_identity_recheck_start"
 }
 
 # Return 0 for RUNNING, 1 only for confirmed ABSENT, and 2 for UNKNOWN.

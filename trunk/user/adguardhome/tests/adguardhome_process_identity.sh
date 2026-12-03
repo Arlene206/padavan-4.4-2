@@ -1,0 +1,69 @@
+#!/bin/sh
+set -eu
+
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/../../../../" && pwd)
+SCRIPT="$ROOT/trunk/user/adguardhome/adguardhome.sh"
+TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/adguardhome-identity.XXXXXX")
+trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
+
+ADG_PROC_ROOT="$TMP_DIR/proc"
+ADG_EXECUTABLE="$TMP_DIR/bin/AdGuardHome"
+ADG_CONFIG_FILE="$TMP_DIR/adg.sh"
+ADG_WORKDIR="$TMP_DIR/work"
+mkdir -p "$ADG_PROC_ROOT/123" "$TMP_DIR/bin" "$ADG_WORKDIR"
+: > "$ADG_EXECUTABLE"
+chmod 755 "$ADG_EXECUTABLE"
+: > "$ADG_CONFIG_FILE"
+export ADG_PROC_ROOT ADG_EXECUTABLE ADG_CONFIG_FILE ADG_WORKDIR
+
+fail() {
+  echo "AdGuardHome process identity regression: FAIL: $*" >&2
+  exit 1
+}
+
+write_stat() {
+  printf '%s (AdGuardHome) S 1 2 3 0 0 0 0 0 0 0 0 0 0 0 1 0 %s\\n' \
+    "$1" "${2:-90}" > "$ADG_PROC_ROOT/$1/stat"
+}
+
+write_stat 123 90
+ln -s "$ADG_EXECUTABLE" "$ADG_PROC_ROOT/123/exe"
+printf '%s\\000-c\\000%s\\000-w\\000%s\\000-v\\000' \
+  "$ADG_EXECUTABLE" "$ADG_CONFIG_FILE" "$ADG_WORKDIR" > "$ADG_PROC_ROOT/123/cmdline"
+
+# Import only the two production functions under test.
+sed -n \
+  -e '/^adg_read_process_start_time() {$/,/^}/p' \
+  -e '/^adg_process_identity() {$/,/^}/p' \
+  "$SCRIPT" > "$TMP_DIR/functions.sh"
+[ -s "$TMP_DIR/functions.sh" ] || fail "production helper extraction returned no functions"
+. "$TMP_DIR/functions.sh"
+
+readlink() {
+  if [ "${ADG_TEST_REUSE_DURING_EXE_LOOKUP:-0}" = 1 ] &&
+     [ "$1" = "$ADG_PROC_ROOT/123/exe" ] &&
+     [ ! -e "$ADG_TEST_REUSE_TRIGGERED" ]; then
+    : > "$ADG_TEST_REUSE_TRIGGERED"
+    write_stat 123 91
+  fi
+  /usr/bin/readlink "$@"
+}
+
+[ "$(adg_process_identity 123)" = 90 ] || fail "stable process identity was not accepted"
+write_stat 123 90
+ADG_TEST_REUSE_TRIGGERED="$TMP_DIR/reuse-triggered"
+export ADG_TEST_REUSE_TRIGGERED
+ADG_TEST_REUSE_DURING_EXE_LOOKUP=1
+export ADG_TEST_REUSE_DURING_EXE_LOOKUP
+if adg_process_identity 123 >/dev/null; then
+  fail "PID reuse during executable lookup was accepted"
+else
+  status=$?
+fi
+[ "$status" -eq 1 ] || fail "PID reuse returned $status instead of replaced-identity status 1"
+[ -e "$ADG_TEST_REUSE_TRIGGERED" ] || fail "PID reuse injection did not run"
+[ "$(cat "$ADG_PROC_ROOT/123/stat" | awk '{print $NF}')" = 91 ] ||
+  fail "replacement start_time fixture was not installed"
+
+echo "AdGuardHome start_time is sampled before and after executable/argv validation: PASS"
