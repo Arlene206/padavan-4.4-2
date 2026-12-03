@@ -2109,7 +2109,8 @@ jobs:
               "static void\\nfirmware_update_restore_one_service", 1
           )[0]
           assert "set_passthrough_pppoe(1)" in relay_helper
-          kabinet_helper = rc.split("start_auth_kabinet_if_configured(void)", 1)[1].split(
+          wan = Path("trunk/user/rc/src/net_wan.c").read_text()
+          kabinet_helper = wan.split("start_auth_kabinet_if_configured(void)", 1)[1].split(
               "static int\\nadd_man_gateway_routes", 1
           )[0]
           assert '"ifname_t"' in kabinet_helper
