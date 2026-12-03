@@ -2861,11 +2861,18 @@ assert mode_read < mode_failure < mode_fallback < mode_aggregate < bridge_start
 assert "blocking WAN startup" in router_init
 
 firewall_restart = c_function_body(net_source, "restart_firewall(void)")
-firewall_mode = firewall_restart.index("get_ap_mode_status(&is_ap_mode)")
-firewall_failure = firewall_restart.index("if (ap_mode_status != 0)", firewall_mode)
-firewall_mutation = firewall_restart.index("start_firewall_ex();")
+firewall_rules = c_function_body(net_source, "restart_firewall_rules(int *router_mode)")
+firewall_mode = firewall_rules.index("get_ap_mode_status(&is_ap_mode)")
+firewall_failure = firewall_rules.index("if (status != 0)", firewall_mode)
+firewall_mutation = firewall_rules.index("start_firewall_ex();")
 assert firewall_mode < firewall_failure < firewall_mutation
-assert "return ap_mode_status;" in firewall_restart[firewall_failure:firewall_mutation]
+assert "return status;" in firewall_rules[firewall_failure:firewall_mutation]
+assert "if (!router_mode)" in firewall_rules
+assert "*router_mode = 0;" in firewall_rules
+assert "*router_mode = 1;" in firewall_rules
+assert "firewall_status = restart_firewall_rules(&router_mode);" in firewall_restart
+assert "if (!router_mode)" in firewall_restart
+assert firewall_restart.index("restart_firewall_rules(&router_mode)") < firewall_restart.index("update_upnp()")
 
 for signature in (
     "full_restart_wan(void)",
