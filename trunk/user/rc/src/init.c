@@ -978,6 +978,7 @@ init_main_loop(void)
 	int dev_init_status;
 	int sysctl_status;
 	int early_sysctl_status;
+	int console_status;
 	int mdev_status;
 	int signal_status;
 	int mask_status;
@@ -1020,7 +1021,7 @@ init_main_loop(void)
 	early_sysctl_status = init_sysctl();
 	/*
 	 * Keep the first failure in operation order: clock, optional boot nodes,
-	 * then early sysctls. The optional-node checks run before init_sysctl().
+	 * early sysctls, then console setup. Optional-node checks run before init_sysctl();
 	 */
 	sysctl_status = init_router_result_first_error(sysctl_status,
 						       optional_node_status);
@@ -1029,8 +1030,15 @@ init_main_loop(void)
 	/* Clock/sysctl/optional device errors degrade boot; NVRAM remains fatal. */
 
 	/* Setup console */
-	if (init_console(0))
+	console_status = init_console(0);
+	if (console_status != 0) {
 		noconsole = 1;
+		logmessage(LOGNAME,
+			   "PID 1 console setup failed (status=%d); recovery shell disabled",
+			   console_status);
+		sysctl_status = init_router_result_first_error(sysctl_status,
+						       console_status);
+	}
 
 	chdir("/");
 	setsid();

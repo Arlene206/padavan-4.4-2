@@ -2,10 +2,34 @@
 #include <errno.h>
 #include "init_router_result_policy.h"
 
+
+static void
+test_console_failure_degrades_without_blocking_router(void)
+{
+	int early_status = 0;
+
+	/* A missing console disables the recovery shell, not router startup. */
+	early_status = init_router_result_first_error(early_status, 0); /* clock */
+	early_status = init_router_result_first_error(early_status, 0); /* optional nodes */
+	early_status = init_router_result_first_error(early_status, 0); /* early sysctls */
+	early_status = init_router_result_first_error(early_status, ENODEV); /* console */
+	assert(early_status == ENODEV);
+	assert(init_router_result_merge_sysctl_status(
+		       INIT_ROUTER_RESULT_READY, early_status) ==
+	       INIT_ROUTER_RESULT_DEGRADED);
+	assert(init_router_status_is_ready(INIT_ROUTER_RESULT_DEGRADED));
+	assert(init_router_result_merge_sysctl_status(
+		       INIT_ROUTER_RESULT_FATAL, early_status) ==
+	       INIT_ROUTER_RESULT_FATAL);
+	assert(init_router_result_first_error(EIO, ENODEV) == EIO);
+}
+
 int
 main(void)
 {
 	int first_status;
+
+	test_console_failure_degrades_without_blocking_router();
 
 	assert(init_router_result_from_boot_status(0) == INIT_ROUTER_RESULT_READY);
 	assert(init_router_result_from_boot_status(EIO) == INIT_ROUTER_RESULT_DEGRADED);

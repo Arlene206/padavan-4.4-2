@@ -251,8 +251,11 @@ assert "optional boot device" in node_recorder
 assert "if (first_status == 0)" in node_recorder
 assert 'nvram_node_result = init_nodes(&optional_node_status);' in loop
 assert "init_router_result_first_error(sysctl_status, optional_node_status)" in " ".join(loop.split())
-assert "init_router_result_first_error(sysctl_status, early_sysctl_status)" in " ".join(loop.split())
-assert loop_compact.index("init_router_result_first_error(sysctl_status, optional_node_status)") < loop_compact.index("init_router_result_first_error(sysctl_status, early_sysctl_status)") < loop_compact.index("router_init_status = init_router();")
+assert "init_router_result_first_error(sysctl_status, early_sysctl_status)" in loop_compact
+assert "console_status = init_console(0);" in loop
+assert "if (console_status != 0)" in loop
+assert "init_router_result_first_error(sysctl_status, console_status)" in loop_compact
+assert loop_compact.index("init_router_result_first_error(sysctl_status, optional_node_status)") < loop_compact.index("init_router_result_first_error(sysctl_status, early_sysctl_status)") < loop_compact.index("console_status = init_console(0);") < loop_compact.index("init_router_result_first_error(sysctl_status, console_status)") < loop_compact.index("router_init_status = init_router();")
 assert "rc_boot_device_node_is_secure" in boot_device_policy
 for token in ("S_ISCHR", "st_rdev != expected_device", "st_nlink != 1",
               "(mode & 0600) != 0600", "(mode & 0111) != 0",
@@ -274,7 +277,10 @@ assert "PID 1 system clock initialization failed" in clock_init
 assert "return status;" in clock_init
 assert "sysctl_status = init_time();" in loop
 assert "early_sysctl_status = init_sysctl();" in loop
-assert "init_router_result_first_error(sysctl_status, early_sysctl_status)" in " ".join(loop.split())
+assert "init_router_result_first_error(sysctl_status, early_sysctl_status)" in loop_compact
+assert "console_status = init_console(0);" in loop
+assert "if (console_status != 0)" in loop
+assert "init_router_result_first_error(sysctl_status, console_status)" in loop_compact
 assert loop_compact.index("sysctl_status = init_time();") < loop_compact.index('dev_init_status = system("dev_init.sh')
 assert loop_compact.index("sysctl_status = init_time();") < loop_compact.index('dev_init_status = system("dev_init.sh') < loop_compact.index("init_nodes(&optional_node_status)") < loop_compact.index("mdev_status = init_mdev();") < loop_compact.index("early_sysctl_status = init_sysctl();") < loop_compact.index("init_router_result_first_error(sysctl_status, optional_node_status)") < loop_compact.index("init_router_result_first_error(sysctl_status, early_sysctl_status)") < loop_compact.index("router_init_status = init_router();")
 for token in ("ops->read_time(NULL)", "ops->to_local_time(&current_time, &broken_down)",
@@ -407,6 +413,8 @@ for token in ("init_router_result_first_error(0, ENOENT)",
               "assert(first_status == ENOENT)"):
     assert token in result_test, "chronological boot first-error regression missing: " + token
 assert "init_router_result_merge_sysctl_status" in result_policy
+assert "test_console_failure_degrades_without_blocking_router" in result_test
+assert "test_console_failure_degrades_without_blocking_router();" in result_test
 for required in (
     "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_READY, EIO)",
     "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_DEGRADED, 0)",
@@ -572,7 +580,7 @@ assert "console_available = 0;" in console_init
 assert "if (console_available && attach_status == 0)" in console_init
 assert "if (create_session)" in console_init
 assert "if (setsid() < 0)" in console_init
-assert "if (init_console(0))" in loop
+assert "console_status = init_console(0);" in loop and "if (console_status != 0)" in loop
 assert "console_status = init_console(1);" in recovery_shell
 assert "pid1_console_attach(" in console_init
 assert "console_available ? init_console_take_control : NULL" in console_init
@@ -704,8 +712,11 @@ assert "optional boot device" in node_recorder
 assert "if (first_status == 0)" in node_recorder
 assert 'nvram_node_result = init_nodes(&optional_node_status);' in loop
 assert "init_router_result_first_error(sysctl_status, optional_node_status)" in " ".join(loop.split())
-assert "init_router_result_first_error(sysctl_status, early_sysctl_status)" in " ".join(loop.split())
-assert loop_compact.index("init_router_result_first_error(sysctl_status, optional_node_status)") < loop_compact.index("init_router_result_first_error(sysctl_status, early_sysctl_status)") < loop_compact.index("router_init_status = init_router();")
+assert "init_router_result_first_error(sysctl_status, early_sysctl_status)" in loop_compact
+assert "console_status = init_console(0);" in loop
+assert "if (console_status != 0)" in loop
+assert "init_router_result_first_error(sysctl_status, console_status)" in loop_compact
+assert loop_compact.index("init_router_result_first_error(sysctl_status, optional_node_status)") < loop_compact.index("init_router_result_first_error(sysctl_status, early_sysctl_status)") < loop_compact.index("console_status = init_console(0);") < loop_compact.index("init_router_result_first_error(sysctl_status, console_status)") < loop_compact.index("router_init_status = init_router();")
 assert "rc_boot_device_node_is_secure" in boot_device_policy
 for token in ("S_ISCHR", "st_rdev != expected_device", "st_nlink != 1",
               "(mode & 0600) != 0600", "(mode & 0111) != 0",
@@ -817,6 +828,8 @@ for token in ("init_router_result_first_error(0, ENOENT)",
               "assert(first_status == ENOENT)"):
     assert token in result_test, "chronological boot first-error regression missing: " + token
 assert "init_router_result_merge_sysctl_status" in result_policy
+assert "test_console_failure_degrades_without_blocking_router" in result_test
+assert "test_console_failure_degrades_without_blocking_router();" in result_test
 for required in (
     "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_READY, EIO)",
     "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_DEGRADED, 0)",
@@ -923,7 +936,7 @@ assert "console_available = 0;" in console_init
 assert "if (console_available && attach_status == 0)" in console_init
 assert "if (create_session)" in console_init
 assert "if (setsid() < 0)" in console_init
-assert "if (init_console(0))" in loop
+assert "console_status = init_console(0);" in loop and "if (console_status != 0)" in loop
 assert "console_status = init_console(1);" in recovery_shell
 assert "pid1_console_attach(" in console_init
 assert "console_available ? init_console_take_control : NULL" in console_init
