@@ -43,6 +43,7 @@
 #include "crond_lifecycle_lock.h"
 #include "telnetd_lifecycle_lock.h"
 #include "rstats_lifecycle_lock.h"
+#include "logger_lifecycle_lock.h"
 
 #if defined(APP_SHADOWSOCKS)
 #include "detached_exec_start.h"
@@ -252,22 +253,22 @@ optional_daemon_rollback_failed_start(const char *service_name,
 	return result;
 }
 
-int
-stop_syslogd(void)
+static int
+stop_syslogd_unlocked(void)
 {
 	char* svcs[] = { "syslogd", NULL };
 	return kill_services(svcs, 3, 1);
 }
 
-int
-stop_klogd(void)
+static int
+stop_klogd_unlocked(void)
 {
 	char* svcs[] = { "klogd", NULL };
 	return kill_services(svcs, 3, 1);
 }
 
-int
-start_syslogd(void)
+static int
+start_syslogd_unlocked(void)
 {
 	char log_ipaddr[16] = "", log_rot[8], host_dst[32];
 	char *nvram_value = NULL;
@@ -390,8 +391,8 @@ start_syslogd(void)
 	return optional_daemon_rollback_failed_start("syslogd", -1, ETIMEDOUT);
 }
 
-int
-start_klogd(void)
+static int
+start_klogd_unlocked(void)
 {
 	int start_status, attempt, scan_error, start_errno, already_running;
 	enum process_presence process_state;
@@ -463,6 +464,76 @@ start_klogd(void)
 	}
 	logmessage(LOGNAME, "klogd did not remain running after launch");
 	return optional_daemon_rollback_failed_start("klogd", -1, ETIMEDOUT);
+}
+
+
+static int
+logger_lifecycle_lock_finish(int lock_fd, int status, const char *operation)
+{
+	int saved_errno = status > 0 ? status : errno;
+	int release_errno;
+
+	if (logger_lifecycle_lock_release(lock_fd) != 0) {
+		release_errno = errno > 0 ? errno : EIO;
+		if (status == 0) {
+			status = -1;
+			saved_errno = release_errno;
+		}
+		logmessage(LOGNAME,
+			   "logger %s lifecycle lock release failed (status=%d)",
+			   operation, release_errno);
+	}
+	if (status != 0 && saved_errno > 0)
+		errno = saved_errno;
+	return status;
+}
+
+int
+stop_syslogd(void)
+{
+	int lock_fd, status;
+
+	lock_fd = logger_lifecycle_lock_acquire();
+	if (lock_fd < 0)
+		return errno > 0 ? errno : EIO;
+	status = stop_syslogd_unlocked();
+	return logger_lifecycle_lock_finish(lock_fd, status, "stop syslogd");
+}
+
+int
+stop_klogd(void)
+{
+	int lock_fd, status;
+
+	lock_fd = logger_lifecycle_lock_acquire();
+	if (lock_fd < 0)
+		return errno > 0 ? errno : EIO;
+	status = stop_klogd_unlocked();
+	return logger_lifecycle_lock_finish(lock_fd, status, "stop klogd");
+}
+
+int
+start_syslogd(void)
+{
+	int lock_fd, status;
+
+	lock_fd = logger_lifecycle_lock_acquire();
+	if (lock_fd < 0)
+		return errno > 0 ? errno : EIO;
+	status = start_syslogd_unlocked();
+	return logger_lifecycle_lock_finish(lock_fd, status, "start syslogd");
+}
+
+int
+start_klogd(void)
+{
+	int lock_fd, status;
+
+	lock_fd = logger_lifecycle_lock_acquire();
+	if (lock_fd < 0)
+		return errno > 0 ? errno : EIO;
+	status = start_klogd_unlocked();
+	return logger_lifecycle_lock_finish(lock_fd, status, "start klogd");
 }
 
 static int
@@ -3104,9 +3175,22 @@ start_logger(int showinfo)
 	int syslog_status;
 	int klog_status;
 	int settle_status = 0;
+	int lock_fd, status;
+
+
+	lock_fd = logger_lifecycle_lock_acquire();
+	if (lock_fd < 0) {
+		int lock_status = errno > 0 ? errno : EIO;
+
+		errno = lock_status;
+		logmessage(LOGNAME,
+			   "logger startup refused: cannot acquire lifecycle lock (status=%d)",
+			   lock_status);
+		return lock_status;
+	}
 
 	/* Attempt both daemons even if the first launch fails. */
-	syslog_status = start_syslogd();
+	syslog_status = start_syslogd_unlocked();
 
 	if (showinfo)
 	{
@@ -3125,20 +3209,40 @@ start_logger(int showinfo)
 		logmessage(LOGNAME, "firmware version: %s", nvram_safe_get("firmver_sub"));
 	}
 
-	klog_status = start_klogd();
+	klog_status = start_klogd_unlocked();
 	if (syslog_status != 0)
 		logmessage(LOGNAME, "syslogd startup/configuration incomplete (status=%d)", syslog_status);
 	if (klog_status != 0)
 		logmessage(LOGNAME, "klogd startup failed (status=%d)", klog_status);
 
-	return rc_logger_start_status_with_wait(syslog_status, settle_status, klog_status);
+	status = rc_logger_start_status_with_wait(syslog_status, settle_status, klog_status);
+	return logger_lifecycle_lock_finish(lock_fd, status, "start logger");
+}
+
+static int
+stop_logger_unlocked(void)
+{
+	char* svcs[] = { "klogd", "syslogd", NULL };
+	return kill_services(svcs, 3, 1);
 }
 
 int
 stop_logger(void)
 {
-	char* svcs[] = { "klogd", "syslogd", NULL };
-	return kill_services(svcs, 3, 1);
+	int lock_fd, status;
+
+	lock_fd = logger_lifecycle_lock_acquire();
+	if (lock_fd < 0) {
+		int lock_status = errno > 0 ? errno : EIO;
+
+		errno = lock_status;
+		logmessage(LOGNAME,
+			   "logger stop refused: cannot acquire lifecycle lock (status=%d)",
+			   lock_status);
+		return lock_status;
+	}
+	status = stop_logger_unlocked();
+	return logger_lifecycle_lock_finish(lock_fd, status, "stop logger");
 }
 
 static int
