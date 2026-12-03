@@ -84,7 +84,8 @@ main(void)
 	char line[VPN_SERVER_LEASE_LINE_SIZE];
 	char ifname[VPN_SERVER_LEASE_IFNAME_SIZE];
 	char interfaces[2][VPN_SERVER_LEASE_IFNAME_SIZE];
-	size_t line_length, interface_count;
+	struct vpn_server_lease_record records[2];
+	size_t line_length, interface_count, record_count;
 	FILE *fp;
 
 	assert(read_one((const unsigned char *)valid, sizeof(valid) - 1,
@@ -92,6 +93,14 @@ main(void)
 	assert(line_length == sizeof(valid) - 1);
 	assert(vpn_server_lease_parse_line(line, line_length, ifname, sizeof(ifname)) == 0);
 	assert(strcmp(ifname, "ppp10") == 0);
+	{
+		struct vpn_server_lease_record record;
+		assert(vpn_server_lease_parse_record(valid, sizeof(valid) - 1, &record) == 0);
+		assert(strcmp(record.ifname, "ppp10") == 0);
+		assert(strcmp(record.local_address, "10.0.0.1") == 0);
+		assert(strcmp(record.remote_address, "10.0.0.2") == 0);
+		assert(strcmp(record.peer_name, "Alice Smith") == 0);
+	}
 	assert(vpn_server_lease_should_keep(ifname, "ppp2"));
 	assert(!vpn_server_lease_should_keep(ifname, "ppp10"));
 
@@ -111,6 +120,23 @@ main(void)
 	fclose(fp);
 
 	fp = open_inventory(valid_two);
+	record_count = 99;
+	assert(vpn_server_lease_read_records(fp, records, 2, &record_count) == 0);
+	assert(record_count == 2);
+	assert(strcmp(records[0].ifname, "ppp10") == 0);
+	assert(strcmp(records[0].local_address, "10.0.0.1") == 0);
+	assert(strcmp(records[0].remote_address, "10.0.0.2") == 0);
+	assert(strcmp(records[0].peer_name, "Alice Smith") == 0);
+	assert(strcmp(records[1].peer_name, "Bob") == 0);
+	fclose(fp);
+
+	fp = open_inventory(invalid_after_valid);
+	record_count = 99;
+	assert(vpn_server_lease_read_records(fp, records, 2, &record_count) == -1);
+	assert(record_count == 99);
+	fclose(fp);
+
+	fp = open_inventory(valid_two);
 	interface_count = 99;
 	assert(vpn_server_lease_read_inventory(fp, interfaces, 1, &interface_count) == -1);
 	assert(interface_count == 99);
@@ -124,6 +150,11 @@ main(void)
 
 	assert(read_one((const unsigned char *)no_newline, sizeof(no_newline) - 1,
 			line, sizeof(line), &line_length) == -1);
+
+	assert(vpn_server_lease_parse_record(no_newline, sizeof(no_newline) - 1,
+					    &records[0]) == -1);
+	assert(vpn_server_lease_parse_record(empty_peer, sizeof(empty_peer) - 1,
+					    &records[0]) == -1);
 	assert(read_one((const unsigned char *)too_few, sizeof(too_few) - 1,
 			line, sizeof(line), &line_length) == 1);
 	assert(vpn_server_lease_parse_line(line, line_length, ifname, sizeof(ifname)) == -1);
