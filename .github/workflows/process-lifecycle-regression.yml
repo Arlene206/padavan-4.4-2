@@ -2073,7 +2073,7 @@ jobs:
           )[0]
           assert all(name in snapshot for name in (
               '"networkmap"', '"lld2d"', '"detect_internet"', '"rstats"',
-              '"infosvr"', '"crond"'
+              '"infosvr"', '"crond"', '"miniupnpd"'
           ))
           assert "PROCESS_PRESENCE_UNKNOWN" in snapshot
           assert "firmware_update_service_snapshot_complete(snapshot)" in snapshot
@@ -2082,6 +2082,7 @@ jobs:
               "notify_run_detect_internet(0)", "start_lltd()", "start_networkmap(0)"
           ))
           assert "firmware_update_service_restore_order(" in restore
+          assert "start_upnp()" in restore
           assert flash.count("firmware_update_restore_background_services(&background_services)") >= 9
           assert flash.index("firmware_update_snapshot_background_services(&background_services)") < flash.index("stop_vpn_client_under_lifecycle_lock()")
           print("Firmware-update pre-teardown snapshot and abort rollback wiring: PASS")

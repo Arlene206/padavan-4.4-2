@@ -1250,9 +1250,9 @@ firmware_update_snapshot_background_services(
 	memset(snapshot, 0, sizeof(*snapshot));
 
 	/*
-	 * These six daemons are explicitly stopped by stop_services(0). Capture
-	 * all states before the first shutdown action: a single UNKNOWN must abort
-	 * preparation rather than silently treating the daemon as initially down.
+	 * These six background daemons are explicitly stopped by stop_services(0);
+	 * MiniUPnP is stopped separately just before that group. Capture all seven
+	 * states before the first shutdown action: UNKNOWN must abort preparation.
 	 */
 	if (firmware_update_snapshot_background_daemon(snapshot,
 			FIRMWARE_UPDATE_SERVICE_NETWORKMAP, "networkmap") != 0 ||
@@ -1265,7 +1265,9 @@ firmware_update_snapshot_background_services(
 	    firmware_update_snapshot_background_daemon(snapshot,
 			FIRMWARE_UPDATE_SERVICE_INFOSVR, "infosvr") != 0 ||
 	    firmware_update_snapshot_background_daemon(snapshot,
-			FIRMWARE_UPDATE_SERVICE_CROND, "crond") != 0)
+			FIRMWARE_UPDATE_SERVICE_CROND, "crond") != 0 ||
+	    firmware_update_snapshot_background_daemon(snapshot,
+			FIRMWARE_UPDATE_SERVICE_UPNP, "miniupnpd") != 0)
 		return -1;
 
 	if (!firmware_update_service_snapshot_complete(snapshot)) {
@@ -1314,6 +1316,10 @@ firmware_update_restore_background_services(
 			break;
 		case FIRMWARE_UPDATE_SERVICE_NETWORKMAP:
 			status = start_networkmap(0);
+			break;
+		case FIRMWARE_UPDATE_SERVICE_UPNP:
+			/* start_upnp() rechecks current NVRAM and WAN/AP policy. */
+			status = start_upnp();
 			break;
 		default:
 			status = EINVAL;
