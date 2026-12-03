@@ -71,12 +71,13 @@ elapsed_milliseconds(const struct timeval *start, const struct timeval *end)
 int
 main(void)
 {
-	test_lock_directory_trust_boundary();
 	char disk_tag[48], partition_tag[48], ready;
 	int disk_lock, partition_lock, lock_fd, pipe_fd[2], elapsed;
 	int status;
 	pid_t child;
 	struct timeval start, finish;
+
+	test_lock_directory_trust_boundary();
 
 	if (snprintf(disk_tag, sizeof(disk_tag), "sda-regression-%ld", (long)getpid()) >=
 	    (int)sizeof(disk_tag) ||
