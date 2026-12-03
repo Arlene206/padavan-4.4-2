@@ -188,7 +188,11 @@ for token in ("test_backend_error_never_requests_stop",
               "test_missing_output_is_rejected"):
     assert token in WANIF_TEST
 
-update = body(SERVICES, "update_upnp_locked(void)")
+update = body(SERVICES, "update_upnp_locked(int allow_start)")
+assert "miniupnpd_action_for_presence(state, allow_start)" in update
+assert "if (action == MINIUPNPD_DAEMON_SKIP)" in update
+assert "if (action == MINIUPNPD_DAEMON_START)" in update
+assert update.index("MINIUPNPD_DAEMON_SKIP") < update.index("MINIUPNPD_DAEMON_START")
 assert "return start_upnp_locked();" in update
 assert "return stop_upnp_locked();" in update
 for public_call in ("start_upnp()", "stop_upnp()", "check_upnp_wanif_changed(", "update_upnp()"):
@@ -197,7 +201,8 @@ for public_call in ("start_upnp()", "stop_upnp()", "check_upnp_wanif_changed(", 
 for declaration in (
     "int start_upnp(void);", "int stop_upnp(void);",
     "int check_upnp_wanif_changed(char *wan_ifname);",
-    "int update_upnp(void);", "int restart_upnp(void);",
+    "int update_upnp(void);", "int update_upnp_no_start(void);",
+    "int restart_upnp(void);",
 ):
     assert declaration in RC_H
 
