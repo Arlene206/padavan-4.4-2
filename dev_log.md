@@ -1,3 +1,12 @@
+## 2026-12-04 — Fix DHCPv6 startup prototype and guard it in CI
+
+- Beijing date: 2026-12-04 (UTC+8). Parent main SHA: `abeba1efc1925f2304656c9e0eb1703e469f3ed0`.
+- XY-C1 run #47177676785 on product-source SHA `6047034` failed in `net_wan6.c` compilation: call/definition had `start_dhcp6c(char *, int *)`, but `rc.h:421` retained the old `int start_dhcp6c(char *)` declaration. Updated `rc.h` to the ownership-output prototype.
+- Extended `scripts/check_dhcp6c_start_presence.py` and the WAN DHCP callback inline source contract to assert the new declaration and reject the obsolete one-argument prototype. The exact `abeba1` workflow fixes passed: WAN callback #47179838640, WAN route #47179838637, AI handoff #47179838633, workflow size #47179838523, MiniUPnP UDP #47179838683, NFQUEUE #47179838529, select #47179838443 and 802.1x #47179838433.
+- XY-C1 #47179838596 for `abeba1` completed SUCCESS with Build/TRX/artifact steps SKIPPED because it contained no product-source changes. It does not validate the DHCPv6 source. New source commit requires full XY-C1 Build, TRX and artifact PASS.
+- No local checkout/build or physical device was available.
+
+---
 ## 2026-12-04 — Repair remaining DHCPv6 ownership source contracts
 
 - Beijing date: 2026-12-04 (UTC+8). Parent main SHA: `702943f58b78eb9c68410c40bed2676807b22c38`.

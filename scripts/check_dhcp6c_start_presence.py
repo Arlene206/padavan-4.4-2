@@ -5,6 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "trunk/user/rc/src/net_wan6.c").read_text(encoding="utf-8")
+HEADER = (ROOT / "trunk/user/rc/src/rc.h").read_text(encoding="utf-8")
 POLICY = (ROOT / "trunk/user/rc/src/dhcp6c_callback_generation_policy.h").read_text(encoding="utf-8")
 TEST = (ROOT / "trunk/user/rc/src/tests/dhcp6c_callback_generation.c").read_text(encoding="utf-8")
 
@@ -46,5 +47,7 @@ wan_body = SOURCE[wan_start:wan_end]
 assert "start_dhcp6c(wan_ifname, &dhcp6_client_started)" in wan_body
 assert "if (dhcp6_client_started)" in wan_body
 assert "dhcp6_client_started = 1" not in wan_body
+assert "int start_dhcp6c(char *wan_ifname, int *client_started);" in HEADER
+assert "int start_dhcp6c(char *wan_ifname);" not in HEADER
 
 print("DHCPv6 start process-presence preflight contract: PASS")

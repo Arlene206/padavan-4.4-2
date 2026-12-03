@@ -418,7 +418,7 @@ int stop_sit_tunnel(void);
 int wan6_up(char *wan_ifname, int unit);
 int wan6_down(char *wan_ifname, int unit);
 int dhcp6c_main(int argc, char **argv);
-int start_dhcp6c(char *wan_ifname);
+int start_dhcp6c(char *wan_ifname, int *client_started);
 int stop_dhcp6c(void);
 
 /* net_ppp.c */

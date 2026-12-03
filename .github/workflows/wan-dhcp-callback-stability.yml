@@ -1378,6 +1378,8 @@ jobs:
           assert "if (!wan6_dhcp && !dns6_auto && !lan6_auto)\n\t\treturn 0;" in dhcp6_start
           assert "int wan6_up(char *wan_ifname, int unit);" in rc_header
           assert "void wan6_up(char *wan_ifname, int unit);" not in rc_header
+          assert "int start_dhcp6c(char *wan_ifname, int *client_started);" in rc_header
+          assert "int start_dhcp6c(char *wan_ifname);" not in rc_header
 
           ipv6_up = body(ppp_source, "ipv6up_main(int argc, char **argv)")
           callback_start = ipv6_up.index("ipv6_status = wan6_up(ppp_ifname, unit);")
