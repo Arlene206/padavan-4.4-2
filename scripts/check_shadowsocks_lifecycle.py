@@ -186,6 +186,20 @@ require("Shadowsocks newline-containing argv cannot spoof monitor script identit
         "Shadowsocks newline-containing argv cannot spoof exact role argument: PASS" in test,
         "regression suite must cover LF spoofing of exact script and role argv")
 identity_count = shell_function(helper, "ss_process_identity_count")
+identity_snapshot = shell_function(helper, "ss_process_identity_snapshot")
+identity_matches = shell_function(helper, "ss_process_identity_matches")
+require(identity_snapshot.count('ss_read_proc_identity "$ss_snapshot_pid"') >= 2 and
+        identity_snapshot.index('ss_read_proc_identity "$ss_snapshot_pid"') <
+        identity_snapshot.rindex('readlink "$ss_snapshot_dir/exe"') <
+        identity_snapshot.rindex('ss_read_proc_identity "$ss_snapshot_pid"') and
+        '[ "$SS_PROC_START_TIME" = "$ss_snapshot_start_before" ] || return 2' in identity_snapshot,
+        "process snapshots must fence final executable/argv reads with matching start_time")
+require(identity_matches.count('ss_read_proc_identity "$ss_identity_pid"') == 2 and
+        identity_matches.index('ss_read_proc_identity "$ss_identity_pid"') <
+        identity_matches.index('readlink "$ss_identity_dir/exe"') <
+        identity_matches.rindex('ss_read_proc_identity "$ss_identity_pid"') and
+        '[ "$SS_PROC_START_TIME" = "$ss_identity_start_before" ] || return 2' in identity_matches,
+        "stop-time identity must revalidate start_time after executable/argv reads")
 require('ss_process_identity_snapshot named "$ss_count_target" "$ss_count_argument"' in identity_count and
         'case "$ss_count_status" in' in identity_count and
         "printf '0\\n'" in identity_count and

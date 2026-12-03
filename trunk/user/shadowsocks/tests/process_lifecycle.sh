@@ -421,6 +421,73 @@ ss_stop_named_processes dnsproxy
 grep -Fqx 'PID-TERM 5103' "$KILL_LOG" || fail "TERM was not scoped to the captured PID"
 if grep -Fqx 'PID-KILL 5103' "$KILL_LOG"; then fail "named stop escalated after TERM exit"; fi
 
+# PID reuse while revalidating a captured PID must fail closed even when
+# the replacement keeps the same executable path and argv.
+: > "$KILL_LOG"
+reset_proc_fixture
+add_stop_proc_fixture 5118 dnsproxy /usr/bin/dnsproxy /usr/bin/dnsproxy never_exit 4018
+SS_TEST_REAL_READLINK=$(command -v readlink) || fail "readlink utility is unavailable"
+SS_MATCH_RACE_MARKER="$TMP_DIR/match-readlink-race"
+rm -f "$SS_MATCH_RACE_MARKER"
+readlink() {
+	if [ "$#" -eq 1 ] && [ "$1" = "$SS_PROC_ROOT/5118/exe" ] &&
+	   [ ! -e "$SS_MATCH_RACE_MARKER" ]; then
+		SS_MATCH_RACE_EXE=$("$SS_TEST_REAL_READLINK" "$1") || return $?
+		: > "$SS_MATCH_RACE_MARKER"
+		printf '%s (%s) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 5018\\n' \\
+			5118 dnsproxy > "$SS_PROC_ROOT/5118/stat"
+		printf '%s\\n' "$SS_MATCH_RACE_EXE"
+		return 0
+	fi
+	"$SS_TEST_REAL_READLINK" "$@"
+}
+if ss_process_identity_matches named dnsproxy 5118 4018; then
+	match_race_status=0
+else
+	match_race_status=$?
+fi
+[ -e "$SS_MATCH_RACE_MARKER" ] || fail "PID reuse during matcher readlink was not injected"
+[ "$match_race_status" -eq 2 ] || fail "mixed matcher identity returned status $match_race_status instead of UNKNOWN"
+unset -f readlink
+[ ! -s "$KILL_LOG" ] || fail "matcher identity race caused a signal"
+echo "Shadowsocks matcher rejects PID reuse during executable lookup: PASS"
+
+# Snapshot must fence its final executable/argv reads with one stat generation.
+reset_proc_fixture
+add_stop_proc_fixture 5207 dnsproxy /usr/bin/dnsproxy /usr/bin/dnsproxy never_exit 4027
+SS_SNAPSHOT_TEST_REAL_READLINK=$(command -v readlink) || fail "readlink utility is unavailable"
+SS_SNAPSHOT_RACE_FIRST="$TMP_DIR/snapshot-readlink-first"
+SS_SNAPSHOT_RACE_MARKER="$TMP_DIR/snapshot-readlink-race"
+rm -f "$SS_SNAPSHOT_RACE_FIRST" "$SS_SNAPSHOT_RACE_MARKER"
+readlink() {
+	if [ "$#" -eq 1 ] && [ "$1" = "$SS_PROC_ROOT/5207/exe" ]; then
+		if [ ! -e "$SS_SNAPSHOT_RACE_FIRST" ]; then
+			: > "$SS_SNAPSHOT_RACE_FIRST"
+			"$SS_SNAPSHOT_TEST_REAL_READLINK" "$@"
+			return $?
+		fi
+		if [ ! -e "$SS_SNAPSHOT_RACE_MARKER" ]; then
+			SS_SNAPSHOT_RACE_EXE=$("$SS_SNAPSHOT_TEST_REAL_READLINK" "$1") || return $?
+			: > "$SS_SNAPSHOT_RACE_MARKER"
+			printf '%s (%s) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 5027\\n' \\
+				5207 dnsproxy > "$SS_PROC_ROOT/5207/stat"
+			printf '%s\\n' "$SS_SNAPSHOT_RACE_EXE"
+			return 0
+		fi
+	fi
+	"$SS_SNAPSHOT_TEST_REAL_READLINK" "$@"
+}
+if ss_process_identity_snapshot named dnsproxy; then
+	snapshot_race_status=0
+else
+	snapshot_race_status=$?
+fi
+[ -e "$SS_SNAPSHOT_RACE_MARKER" ] || fail "PID reuse during snapshot readlink was not injected"
+[ "$snapshot_race_status" -eq 2 ] || fail "mixed snapshot identity returned status $snapshot_race_status instead of UNKNOWN"
+unset -f readlink
+[ ! -s "$KILL_LOG" ] || fail "snapshot identity race caused a signal"
+echo "Shadowsocks snapshot rejects mixed procfs generations: PASS"
+
 # PID reuse to a different executable after TERM must not receive KILL.
 : > "$KILL_LOG"
 reset_proc_fixture

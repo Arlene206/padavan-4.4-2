@@ -653,6 +653,8 @@ ss_process_identity_snapshot() {
 			fi
 		fi
 
+		# Capture the PID generation before the final executable/argv reads.
+		# The earlier reads only nominate a candidate; they never authorize it.
 		if ss_read_proc_identity "$ss_snapshot_pid"; then
 			:
 		else
@@ -661,6 +663,60 @@ ss_process_identity_snapshot() {
 			return 2
 		fi
 		case "$SS_PROC_TASK_STATE" in Z|X|x) continue ;; esac
+		ss_snapshot_start_before=$SS_PROC_START_TIME
+
+		# Re-read the executable and argv under the captured generation.
+		# This prevents a recycled PID from inheriting the first observation.
+		if [ ! -L "$ss_snapshot_dir/exe" ]; then
+			[ -d "$ss_snapshot_dir" ] || continue
+			return 2
+		fi
+		if ss_snapshot_exe=$(readlink "$ss_snapshot_dir/exe" 2>/dev/null); then
+			:
+		else
+			[ -d "$ss_snapshot_dir" ] || continue
+			return 2
+		fi
+		ss_snapshot_status=0
+		case "$ss_snapshot_mode" in
+			named)
+			if ss_named_executable_matches "$ss_snapshot_target" "$ss_snapshot_exe"; then
+				:
+			else
+				ss_snapshot_status=1
+			fi
+			if [ "$ss_snapshot_status" -eq 0 ] && [ -n "$ss_snapshot_argument" ]; then
+				if ss_process_argv_has_exact "$ss_snapshot_dir" "$ss_snapshot_argument"; then
+					:
+				else
+					ss_snapshot_status=$?
+				fi
+			fi
+			;;
+			script)
+			if ss_shell_executable_matches "$ss_snapshot_exe" &&
+			   ss_script_argv_matches "$ss_snapshot_dir" "$ss_snapshot_target"; then
+				:
+			else
+				ss_snapshot_status=$?
+				[ "$ss_snapshot_status" -eq 1 ] || ss_snapshot_status=2
+			fi
+			;;
+		esac
+
+		# Re-read stat after all identifying metadata. A mismatch is UNKNOWN;
+		# never turn a mixed PID generation into a countable process.
+		if ss_read_proc_identity "$ss_snapshot_pid"; then
+			:
+		else
+			ss_snapshot_status=$?
+			[ "$ss_snapshot_status" -eq 1 ] && continue
+			return 2
+		fi
+		[ "$SS_PROC_START_TIME" = "$ss_snapshot_start_before" ] || return 2
+		case "$SS_PROC_TASK_STATE" in Z|X|x) continue ;; esac
+		[ "$ss_snapshot_status" -eq 0 ] || return 2
+
 		ss_snapshot_output="$ss_snapshot_output$ss_snapshot_pid $SS_PROC_START_TIME
 "
 	done <<EOF_PROC_IDENTITY
@@ -718,6 +774,7 @@ ss_process_identity_matches() {
 	local ss_identity_dir="${SS_PROC_ROOT:-/proc}/$3"
 	local ss_identity_exe
 	local ss_identity_status
+	local ss_identity_start_before
 
 	if ss_read_proc_identity "$ss_identity_pid"; then
 		:
@@ -726,6 +783,7 @@ ss_process_identity_matches() {
 	fi
 	[ "$SS_PROC_START_TIME" = "$ss_identity_start" ] || return 1
 	case "$SS_PROC_TASK_STATE" in Z|X|x) return 1 ;; esac
+	ss_identity_start_before=$SS_PROC_START_TIME
 	if [ ! -L "$ss_identity_dir/exe" ]; then
 		[ -d "$ss_identity_dir" ] || return 1
 		return 2
@@ -739,23 +797,39 @@ ss_process_identity_matches() {
 	case "$ss_identity_mode" in
 		named)
 			if ss_named_executable_matches "$ss_identity_target" "$ss_identity_exe"; then
-				return 0
+				ss_identity_status=0
+			else
+				ss_identity_status=1
 			fi
-			return 1
 			;;
 		script)
-			ss_shell_executable_matches "$ss_identity_exe" || return 1
-			if ss_script_argv_matches "$ss_identity_dir" "$ss_identity_target"; then
-				return 0
+			if ss_shell_executable_matches "$ss_identity_exe"; then
+				if ss_script_argv_matches "$ss_identity_dir" "$ss_identity_target"; then
+					ss_identity_status=0
+				else
+					ss_identity_status=$?
+				fi
 			else
-				ss_identity_status=$?
-				return "$ss_identity_status"
+				ss_identity_status=1
 			fi
 			;;
 		*)
 			return 2
 			;;
 	esac
+	[ "$ss_identity_status" -eq 0 ] || return "$ss_identity_status"
+
+	# Revalidate the PID generation after executable and argv observations.
+	# The same PID and argv may have been reused while readlink/cmdline ran.
+	if ss_read_proc_identity "$ss_identity_pid"; then
+		:
+	else
+		return $?
+	fi
+	[ "$SS_PROC_START_TIME" = "$ss_identity_start_before" ] || return 2
+	[ "$SS_PROC_START_TIME" = "$ss_identity_start" ] || return 1
+	case "$SS_PROC_TASK_STATE" in Z|X|x) return 1 ;; esac
+	return 0
 }
 
 ss_wait_identity_absent() {
