@@ -947,6 +947,23 @@ test_guest_flag_change_gate_fails_closed_and_detects_changes(void)
 }
 
 static int
+test_radio_interface_stop_accepts_absent_vifs_only(void)
+{
+	if (!wireless_radio_interface_stop_succeeded(0) ||
+	    !wireless_radio_interface_stop_succeeded(ENODEV))
+		return 1;
+
+	/* Permission, device I/O and generic syscall failures must remain fatal. */
+	if (wireless_radio_interface_stop_succeeded(EACCES) ||
+	    wireless_radio_interface_stop_succeeded(EPERM) ||
+	    wireless_radio_interface_stop_succeeded(EIO) ||
+	    wireless_radio_interface_stop_succeeded(-1))
+		return 1;
+
+	return 0;
+}
+
+static int
 test_radio_interface_state_preserves_probe_errors(void)
 {
 	int is_up = 9;
@@ -1049,6 +1066,7 @@ main(void)
 	    test_radio_state_transition_rejects_incomplete_operations() ||
 	    test_manual_flag_target_status_checks_before_toggling() ||
 	    test_guest_flag_change_gate_fails_closed_and_detects_changes() ||
+	    test_radio_interface_stop_accepts_absent_vifs_only() ||
 	    test_radio_interface_state_preserves_probe_errors() ||
 	    test_radio_interface_aggregate_preserves_or_semantics_and_probe_errors() ||
 	    test_radio_restart_target_resolve_fails_closed() ||

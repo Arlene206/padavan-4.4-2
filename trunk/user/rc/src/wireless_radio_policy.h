@@ -250,6 +250,16 @@ wireless_radio_status_success(int operation_status)
 	return operation_status == 0;
 }
 
+/*
+ * A VIF that has already disappeared is down for shutdown purposes. Keep
+ * every other ioctl/socket error visible so incomplete teardown stays fatal.
+ */
+static inline int
+wireless_radio_interface_stop_succeeded(int operation_status)
+{
+	return operation_status == 0 || operation_status == ENODEV;
+}
+
 typedef struct wireless_radio_state_ops {
 	int (*get_power)(void *context, int *is_on);
 	int (*set_power)(void *context, int is_on);

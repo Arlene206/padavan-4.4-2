@@ -2038,3 +2038,47 @@ jobs:
           assert "test_manual_flag_target_status_checks_before_toggling" in tests
           print("GPIO Wi-Fi checked toggle transaction contract: PASS")
           PY
+
+      - name: Verify absent optional wireless VIFs are already stopped
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          rc = Path("trunk/user/rc/src")
+          source = (rc / "net_wifi.c").read_text()
+          policy = (rc / "wireless_radio_policy.h").read_text()
+          tests = (rc / "tests/wireless_radio_policy.c").read_text()
+
+          def function_body(text, signature):
+              start = text.index(signature)
+              brace = text.index("{", start)
+              depth = 0
+              for pos in range(brace, len(text)):
+                  if text[pos] == "{":
+                      depth += 1
+                  elif text[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[brace + 1:pos]
+              raise AssertionError("unterminated function: " + signature)
+
+          body = function_body(
+              source,
+              "wireless_stop_interface(const char *ifname, const char *bridge_ifname)",
+          )
+          compact = "".join(body.split())
+          down = "ret=wif_control(ifname,0)"
+          status_gate = "if(!wireless_radio_interface_stop_succeeded(ret))"
+          absent = "if(ret==ENODEV)"
+          detach = "ret=br_add_del_if(IFNAME_BR,bridge_ifname,0)"
+          assert down in compact and status_gate in compact and absent in compact
+          assert detach in compact
+          assert compact.index(down) < compact.index(status_gate) < compact.index(absent) < compact.index(detach)
+          assert "return1;" in compact[compact.index(absent):compact.index(detach)]
+          assert "wireless_radio_interface_stop_succeeded" in policy
+          assert "operation_status == 0 || operation_status == ENODEV" in policy
+          assert "test_radio_interface_stop_accepts_absent_vifs_only" in tests
+          assert "wireless_radio_interface_stop_succeeded(ENODEV)" in tests
+          assert "wireless_radio_interface_stop_succeeded(EACCES)" in tests
+          print("Optional wireless VIF ENODEV shutdown contract: PASS")
+          PY

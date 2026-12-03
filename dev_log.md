@@ -1,3 +1,12 @@
+## 2026-12-03 — Treat absent optional wireless VIFs as already stopped
+
+- The radio shutdown loop visits optional AP-client, WDS and guest interface names even when some VIFs were never instantiated. The checked `ifconfig(SIOCGIFFLAGS)` path returns positive `ENODEV` for a missing netdevice, but `wireless_stop_interface()` collapsed that into a generic failure; the aggregate shutdown result could therefore fail despite the interface already being down.
+- The stop path now calls `wif_control()` directly, normalizes only `ENODEV` to “already absent/down”, skips bridge detach for that absent device, and continues to fail closed for permission, I/O, socket and bridge-detach errors.
+- Added a compiled policy regression for success, ENODEV and preserved EACCES/EPERM/EIO/-1 failures, plus a workflow source contract proving the production stop path uses the policy before bridge detach. The existing wireless-radio workflow path filters already cover these source/test files.
+- Exact-head wireless and XY-C1 Actions are pending; no router hardware behavior is claimed.
+
+---
+
 ## 2026-12-03 — Snapshot and restore Shadowsocks during firmware-update rollback
 
 - Fixed a real rollback gap: `stop_services(0)` stops the Shadowsocks proxy group, but the firmware-update snapshot and reverse-order restore had no Shadowsocks slot. A later independent teardown failure could leave a previously active proxy service offline.

@@ -373,8 +373,20 @@ wireless_stop_interface(const char *ifname, const char *bridge_ifname)
 {
 	int ret;
 
-	if (!wif_control_success(ifname, 0))
+	ret = wif_control(ifname, 0);
+	if (!wireless_radio_interface_stop_succeeded(ret)) {
+		logmessage(LOGNAME, "%s: failed to bring %s down before bridge detach (status=%d)",
+			   __func__, ifname, ret);
 		return 0;
+	}
+
+	/*
+	 * stop_wifi_all_* visits optional AP-client, WDS and guest VIF names.
+	 * An absent netdevice is already down and cannot still be a bridge port;
+	 * do not turn ENODEV from SIOCGIFFLAGS into a radio-shutdown failure.
+	 */
+	if (ret == ENODEV)
+		return 1;
 
 	ret = br_add_del_if(IFNAME_BR, bridge_ifname, 0);
 	if (ret != 0) {

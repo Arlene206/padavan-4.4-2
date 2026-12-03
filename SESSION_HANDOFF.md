@@ -1,35 +1,65 @@
 # Current session handoff — 2026-12-03
 
-## Repository state
+## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; never update it.
-- Main at handoff checkpoint: update this after exact-SHA Actions are inspected.
-- All writes must remain one Git Data transaction per logical slice: create every blob, one complete tree, one commit with observed parent, then non-forced `update_ref` with `expected_sha`. Never force push or make per-file commits.
-- Startup/handoff recovery was already performed for this conversation. Do not repeat a broad audit; use the first task below.
+- Parent before the wireless optional-VIF shutdown slice: `136abfa70819ed671f96883526dbe3971012ca67`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
+- Use one main-only Git Data transaction per logical slice: all blobs → one tree → one commit with observed parent → `update_ref(force:false, expected_sha:<parent>)`. No branches, PRs or force-push.
 
-## Completed this session
+## Active task
 
-- `d3ed2b5b6e4933bfbcc641b0017240bd9d2b4940`: storage safe-remove checker aligned with guarded optional `ss-tunnel.sh`; USB storage Actions #47082259888 PASS.
-- `c9daf45d4389ab594f606396c44d3c0bdedf2c02`: SQM stop propagates state-marker unlink failure.
-- `cad9262acafb745596260deedd4acb5362583bc5`: failed SQM start restores the actual IFB device.
-- `b330e544249a4f976984a7a549a181579a5105bc`: corrected the SQM start regression fixture.
-- `1972e48f33db0ea363399f263d8f58813d120116`: repaired the SQM source-order checker to target the command rather than a preceding comment; Process lifecycle Actions #47083950937 PASS.
-- `f60b9336eddb007b3f1250b4b2340ab21e5cd0fd` and `8a91b4074294f54d8376a6eb374caf0b913f5d32`: added tri-state Shadowsocks group status; corrected the PID fixtures. Dedicated Shadowsocks lifecycle #47085016077 PASS and Process lifecycle #47085016129 PASS. On #47085016144 XY-C1, the firmware build/TRX/artifact steps were SKIPPED (host-only workflow success), not L3.
-- This session's current change adds Shadowsocks to firmware-update service snapshot and selective rollback, with 64-bit masks to safely support service slot 31. The next handoff must record its exact commit and CI results.
+Validate the wireless optional-VIF shutdown fix in the current source slice.
+
+The stop-all radio paths visit optional AP-client, WDS and guest VIF names whether or not the interface was instantiated. The checked `ifconfig(SIOCGIFFLAGS)` call returns positive `ENODEV` for a missing interface, but the prior helper treated every nonzero result as a shutdown failure. The new policy treats only ENODEV as already down, skips bridge detach for an absent device, and preserves fail-closed behavior for all other errors. A compiled policy regression and a workflow source-order contract were added.
+
+## Recent completed source work
+
+- SQM startup: `27b6610efddb914bae5bcd4eb0deb765bf8d333e` fixes unconditional success after shaper or state-file failure; IFB rollback cleanup uses the selected, discovered or fallback interface.
+- SQM stop: `c9daf45d4389ab594f606396c44d3c0bdedf2c02` propagates state-marker unlink failure while retaining idempotent best-effort qdisc/iptables cleanup.
+- Shadowsocks optional tunnel: `2a74207ed3ca93adde015eb96142251348ab6224` guards the unshipped legacy `ss-tunnel.sh` helper; ENOENT is inactive, other inspection failures remain fatal.
+- Storage checker: `d3ed2b5b6e4933bfbcc641b0017240bd9d2b4940` aligns hotplug static checks with the optional tunnel helper guard.
+- Shadowsocks aggregate status: `f60b9336eddb007b3f1250b4b2340ab21e5cd0fd` adds tri-state status; `8a91b4074294f54d8376a6eb374caf0b913f5d32` repairs PID fixture literals.
+- Firmware-update rollback now snapshots/restores the Shadowsocks proxy group using tri-state status and a 64-bit service mask; source commit `136abfa70819ed671f96883526dbe3971012ca67` includes that new slice. Its exact Actions were queued/in progress at the time this handoff was prepared.
+
+## Exact-SHA CI evidence known before the current wireless slice
+
+For source tree `8a91b4074294f54d8376a6eb374caf0b913f5d32`:
+- Process lifecycle/inventory and Shadowsocks lifecycle checks passed.
+- AI handoff documentation contract passed.
+- XY-C1 workflow #47085016144 completed successfully but skipped Build/TRX/artifact steps (host-only); this is not L3.
+- The earlier source `2a74207...` has target Build/TRX/artifact success; that does not cover later SQM, Shadowsocks or RC firmware-rollback changes.
+
+For descendant `136abfa70819ed671f96883526dbe3971012ca67`:
+- Process inventory, Process lifecycle, AI handoff and XY-C1 workflows were queued or in progress at last inspection; exact conclusions must be rechecked. Do not attribute parent-source results to it.
 
 ## Verification boundary
 
-- Host-side Process lifecycle and Shadowsocks-specific tests passed on the prior exact tree SHA `8a91b4074294f54d8376a6eb374caf0b913f5d32`.
-- The latest firmware Build/TRX/artifact evidence still belongs to source SHA `2a74207ed3ca93adde015eb96142251348ab6224`. It does NOT cover later SQM and Shadowsocks product-source changes.
-- Hardware-router L4 remains NOT VERIFIED.
+- L1: source logic reviewed; current wireless code/test contract committed but exact-head workflow not yet checked.
+- L2: pending current wireless-radio, Process and other triggered host Actions.
+- L3: current tree has no verified target Build + TRX + artifact success. Parent 8a's XY-C1 host-only completion skipped those steps; older 2a build evidence does not cover intervening production changes.
+- L4: physical router flash/boot and hardware validation NOT VERIFIED.
 
-## First action for the next GPT
+## Exact first action for the next GPT
 
-1. Fetch live `main` and the frozen backup refs; inspect exact-SHA Actions for the current commit. Confirm the Process lifecycle, firmware-update service snapshot C regression, Python source-contract checks, and XY-C1 build/TRX/artifact result. Distinguish skipped build steps from L3 PASS.
-2. If any Process or XY job fails, inspect its failed step and logs, fix the underlying defect, then commit an atomic regression-tested correction.
-3. Once the current snapshot/rollback slice passes, continue the P1 firmware-update service coverage queue with a new, evidence-backed omission only; avoid re-auditing the already completed stop-order items.
+1. Fetch live `main` and frozen backup refs; inspect current exact-SHA wireless-radio-state and Process lifecycle jobs. Verify the compiled C policy test and Python source-order contract.
+2. Inspect the exact current XY-C1 run. Confirm Build, TRX verification and artifact upload all succeeded on the same source SHA; otherwise diagnose the actual failing step.
+3. If a host test fails, inspect exact logs and fix only the actual source/test issue. ENODEV alone may be treated as an absent optional interface; never normalize EACCES, EIO, or generic failures.
+4. Continue the next independent, evidence-backed lifecycle defect with an atomic main commit. Keep the frozen backup untouched.
 
-## End-of-session checkpoint requirements
+# Cross-session execution mandate
 
-Before handing over, verify exact main and backup refs, the full exact-SHA workflow state, commit SHA and test evidence. Update this file and `dev_log.md` with the precise PASS/FAIL/PENDING split. Do not claim firmware L3 for a source SHA whose Build and TRX verification were skipped; do not claim router L4 without physical validation.
+Before context exhaustion, finish each safe source/test slice in one atomic main commit per logical task, inspect exact-SHA Actions, and perform the mandatory end-of-session accuracy checkpoint. Do not ask the user what to do next or claim tests, firmware verification or hardware validation without evidence.
+
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional.
+
+Before handing work to another GPT:
+1. Re-read live `main` and frozen backup refs and record exact SHAs.
+2. Inspect Actions for the exact current commit; mark PASS, FAIL and PENDING separately. A host-only run is not a firmware build.
+3. Finish a safe source/test slice, inspect failing logs and fix root causes before claiming completion.
+4. Keep the active task, first action, CI evidence and verification boundary accurate. Update `dev_log.md` for meaningful source/test work.
+5. Do not make no-op documentation commits when checkpoint facts and first action are already accurate.
+6. Never claim L3 or physical-router L4 without exact evidence.
+7. Use one atomic Git tree and commit per logical slice, followed by a non-forced compare-and-swap update of `main`.
