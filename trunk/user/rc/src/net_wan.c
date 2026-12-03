@@ -191,11 +191,11 @@ start_detect_wan_if_absent(void)
 	if (status != 0) {
 		if (action == PROCESS_PRESENCE_START_ABORT)
 			logmessage(LOGNAME,
-				   "skipping WAN gateway ARP checker restoration because process inventory is unknown (status=%d)",
+				   "skipping gateway ARP checker start because process inventory is unknown (status=%d)",
 				   status);
 		else
 			logmessage(LOGNAME,
-				   "WAN gateway ARP checker restoration incomplete (status=%d)",
+				   "WAN gateway ARP checker startup incomplete (status=%d)",
 				   status);
 	}
 	return status;

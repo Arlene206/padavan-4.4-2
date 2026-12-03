@@ -97,50 +97,75 @@ gateway_log = wan_up.index(
     "cannot read gateway ARP checker enable setting", gateway_error
 )
 gateway_enabled = wan_up.index("else if (gateway_arp_enabled)", gateway_error)
-scan = wan_up.index(
-    'presence = process_inventory_scan("detect_wan", &snapshot);', gateway_enabled
+gateway_start = wan_up.index(
+    "route_status = start_detect_wan_if_absent();", gateway_enabled
+)
+gateway_merge = wan_up.index(
+    "status = route_status_accumulate(status, route_status);",
+    gateway_start,
+)
+gateway_log = wan_up.index(
+    "WAN gateway ARP checker startup incomplete", gateway_start
 )
 require(
     gateway_scope < gateway_read < gateway_error < gateway_merge
-    < gateway_log < gateway_enabled < scan,
-    "DHCP gateway ARP must use checked enable state and preserve read errors before process inventory",
+    < gateway_log < gateway_enabled < gateway_start,
+    "DHCP gateway ARP must use checked enable state and preserve read errors before idempotent monitor startup",
 )
 require(
     'nvram_match("gw_arp_ping", "1")' not in wan_up,
     "gateway ARP enable must not collapse NVRAM read errors to a disabled result",
 )
-release = wan_up.index("process_snapshot_release(&snapshot);", scan)
-decision = wan_up.index("action = process_presence_start_action_for_state(presence);", release)
-start_gate = wan_up.index("if (action == PROCESS_PRESENCE_START_NEW)", decision)
-launch = wan_up.index("route_status = start_detect_wan_with_readiness();", start_gate)
-status_map = wan_up.index(
-    "route_status = process_presence_start_status_for_action(", launch
+require(
+    "route_status);" in wan_up[gateway_start:gateway_merge]
+    and "return status;" in wan_up[gateway_start:],
+    "the shared monitor start result must be accumulated and returned by WAN-up",
 )
-failure_gate = wan_up.index("if (route_status != 0)", status_map)
-merge = wan_up.index("status = route_status_accumulate(status, route_status);", failure_gate)
-unknown_gate = wan_up.index("if (action == PROCESS_PRESENCE_START_ABORT)", failure_gate)
-unknown_diagnostic = wan_up.index(
+
+# The idempotent starter owns tri-state inventory, readiness confirmation,
+# status mapping and diagnostics for both normal WAN-up and firmware rollback.
+starter = body(WAN, "start_detect_wan_if_absent(void)")
+scan = starter.index(
+    'presence = process_inventory_scan("detect_wan", &snapshot);'
+)
+release = starter.index("process_snapshot_release(&snapshot);", scan)
+decision = starter.index(
+    "action = process_presence_start_action_for_state(presence);", release
+)
+start_gate = starter.index("if (action == PROCESS_PRESENCE_START_NEW)", decision)
+launch = starter.index("status = start_detect_wan_with_readiness();", start_gate)
+status_map = starter.index(
+    "status = process_presence_start_status_for_action(", launch
+)
+failure_gate = starter.index("if (status != 0)", status_map)
+unknown_gate = starter.index("if (action == PROCESS_PRESENCE_START_ABORT)", failure_gate)
+unknown_diagnostic = starter.index(
     "skipping gateway ARP checker start because process inventory is unknown",
     unknown_gate,
 )
-launch_diagnostic = wan_up.index(
+launch_diagnostic = starter.index(
     "WAN gateway ARP checker startup incomplete", unknown_diagnostic
 )
 require(
-    scan < release < decision < start_gate < launch < status_map < failure_gate
-    < merge < unknown_gate < unknown_diagnostic < launch_diagnostic,
-    "inventory and launch outcomes must be mapped, aggregated and logged in order",
+    scan < release < decision < start_gate < launch < status_map
+    < failure_gate < unknown_gate < unknown_diagnostic < launch_diagnostic,
+    "the shared idempotent starter must map UNKNOWN/RUNNING/ABSENT and log its results in order",
 )
 require(WAN.count('eval("detect_wan")') == 1,
         "the daemonizing gateway ARP launcher must be invoked exactly once")
-require("action, scan_error, route_status" in wan_up[status_map:merge],
-        "UNKNOWN status mapping must receive scan error and launch result")
 require(
-    "route_status = 0;" in wan_up[decision:start_gate]
-    and "if (action == PROCESS_PRESENCE_START_NEW)" in wan_up[decision:launch],
+    "action, scan_error, status" in starter[status_map:failure_gate],
+    "UNKNOWN status mapping must receive the inventory error and launch result",
+)
+require(
+    "status = 0;" in starter[decision:start_gate]
+    and "PROCESS_PRESENCE_START_NEW" in starter[start_gate:launch],
     "RUNNING and UNKNOWN must not launch another monitor",
 )
-require("route_status);" in wan_up[unknown_diagnostic:launch_diagnostic],
+require(
+    "status);" in starter[unknown_diagnostic:launch_diagnostic],
+    "UNKNOWN inventory must report its effective error",
+)
         "UNKNOWN inventory must report its effective error")
 
 # detect_wan() daemonizes before PID-file publication; its parent exit is not
