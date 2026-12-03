@@ -1082,8 +1082,12 @@ init_main_loop(void)
 		       nvram_node_result == 0 &&
 		       signal_status == 0 &&
 		       init_router_status_is_ready(router_init_status));
-	if (!router_ready)
-		logmessage(LOGNAME, "Router startup failed; console recovery remains available");
+	if (!router_ready) {
+		if (noconsole)
+			logmessage(LOGNAME, "Router startup failed; recovery shell unavailable");
+		else
+			logmessage(LOGNAME, "Router startup failed; console recovery remains available");
+	}
 	else if (init_router_status_is_degraded(router_init_status))
 		logmessage(LOGNAME,
 			   "Router startup reached ready state with degraded service status; PID 1 event handling remains enabled");

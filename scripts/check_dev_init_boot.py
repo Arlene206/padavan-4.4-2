@@ -422,7 +422,12 @@ for required in (
     "init_router_result_merge_boot_status(2, EIO)",
 ):
     assert required in result_test, "missing boot-result merge regression: " + required
+assert "if (!router_ready)" in loop
+assert "if (noconsole)" in loop
+assert "Router startup failed; recovery shell unavailable" in loop
+assert "Router startup failed; console recovery remains available" in loop
 assert "else if (init_router_status_is_degraded(router_init_status))" in loop
+assert loop_compact.index("if (!router_ready)") < loop_compact.index("if (noconsole)") < loop_compact.index("Router startup failed; recovery shell unavailable") < loop_compact.index("Router startup failed; console recovery remains available") < loop_compact.index("else if (init_router_status_is_degraded(router_init_status))")
 assert "PID 1 event handling remains enabled" in loop
 assert loop.count("router_init_status = init_router();") == 1
 assert "if (router_ready)" in loop and "handle_notifications();" in loop
@@ -837,7 +842,12 @@ for required in (
     "init_router_result_merge_boot_status(2, EIO)",
 ):
     assert required in result_test, "missing boot-result merge regression: " + required
+assert "if (!router_ready)" in loop
+assert "if (noconsole)" in loop
+assert "Router startup failed; recovery shell unavailable" in loop
+assert "Router startup failed; console recovery remains available" in loop
 assert "else if (init_router_status_is_degraded(router_init_status))" in loop
+assert loop_compact.index("if (!router_ready)") < loop_compact.index("if (noconsole)") < loop_compact.index("Router startup failed; recovery shell unavailable") < loop_compact.index("Router startup failed; console recovery remains available") < loop_compact.index("else if (init_router_status_is_degraded(router_init_status))")
 assert "PID 1 event handling remains enabled" in loop
 assert loop.count("router_init_status = init_router();") == 1
 assert "if (router_ready)" in loop and "handle_notifications();" in loop
