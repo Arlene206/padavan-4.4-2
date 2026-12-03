@@ -17,7 +17,7 @@ write_fake_stat() {
   mkdir -p "$PL_PROC_ROOT/$fake_pid"
   printf '%s (%s) S' "$fake_pid" "$fake_comm" > "$fake_stat"
   fake_index=0
-  while [ "$fake_index" -lt 19 ]; do
+  while [ "$fake_index" -lt 18 ]; do
     printf ' 0' >> "$fake_stat"
     fake_index=$((fake_index + 1))
   done
@@ -60,7 +60,7 @@ for fake_pid in $(cat "$FAKE_RUNNING_FILE"); do
     mkdir -p "$fake_proc_dir"
     printf '%s (dns-forwarder) S' "$fake_pid" > "$fake_proc_dir/stat"
     fake_index=0
-    while [ "$fake_index" -lt 19 ]; do
+    while [ "$fake_index" -lt 18 ]; do
       printf ' 0' >> "$fake_proc_dir/stat"
       fake_index=$((fake_index + 1))
     done
@@ -91,7 +91,7 @@ if [ "${FAKE_READLINK_REUSE:-0}" = 1 ] &&
   : > "$FAKE_READLINK_COUNT"
   printf '%s (dns-forwarder) S' 123 > "$PL_PROC_ROOT/123/stat"
   fake_index=0
-  while [ "$fake_index" -lt 19 ]; do
+  while [ "$fake_index" -lt 18 ]; do
     printf ' 0' >> "$PL_PROC_ROOT/123/stat"
     fake_index=$((fake_index + 1))
   done
@@ -286,7 +286,7 @@ printf '%s\n' 789 > "$FAKE_RUNNING_FILE"
 mkdir -p "$PL_PROC_ROOT/789"
 printf '%s (dns-forwarder) S' 789 > "$PL_PROC_ROOT/789/stat"
 fake_index=0
-while [ "$fake_index" -lt 19 ]; do
+while [ "$fake_index" -lt 18 ]; do
   printf ' 0' >> "$PL_PROC_ROOT/789/stat"
   fake_index=$((fake_index + 1))
 done
