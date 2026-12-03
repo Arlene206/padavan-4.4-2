@@ -29,6 +29,7 @@
 #include "switch_device_node_policy.h"
 #include "switch.h"
 #include "switch_link_mode_policy.h"
+#include "switch_rtl8367_vlan_policy.h"
 #include "switch_status_policy.h"
 #include "switch_cli_parse_policy.h"
 
@@ -317,24 +318,44 @@ int phy_vlan_accept_port_mode(int accept_mode, unsigned int port_pask)
 
 int phy_vlan_create_port_vid(int pvid, int priority, unsigned int member, unsigned int untag, int fid)
 {
-	unsigned int vlan4k_info = (((fid & 0x0FFF) << 16) | ((priority & 0x07) << 12) | (pvid & 0x0FFF));
-	unsigned int vlan4k_mask = (((untag & 0xFFFF) << 16) | (member & 0xFFFF));
-	
+	unsigned int vlan4k_info;
+	unsigned int vlan4k_mask;
+
+	if (!switch_rtl8367_vlan_port_vid_args_are_valid(
+		pvid, priority, member, untag, fid))
+		return -EINVAL;
+
+	vlan4k_info = (((unsigned int)fid << 16) |
+		       ((unsigned int)priority << 12) | (unsigned int)pvid);
+	vlan4k_mask = (untag << 16) | member;
+
 	return rtl8367_ioctl(RTL8367_IOCTL_VLAN_CREATE_PORT_VID, vlan4k_info, &vlan4k_mask);
 }
 
 int phy_vlan_create_entry(int vid, unsigned int member, unsigned int untag, int fid)
 {
-	unsigned int vlan4k_info = (((fid & 0x0FFF) << 16) | (vid & 0x0FFF));
-	unsigned int vlan4k_mask = (((untag & 0xFFFF) << 16) | (member & 0xFFFF));
-	
+	unsigned int vlan4k_info;
+	unsigned int vlan4k_mask;
+
+	if (!switch_rtl8367_vlan_entry_args_are_valid(vid, member, untag, fid))
+		return -EINVAL;
+
+	vlan4k_info = ((unsigned int)fid << 16) | (unsigned int)vid;
+	vlan4k_mask = (untag << 16) | member;
+
 	return rtl8367_ioctl(RTL8367_IOCTL_VLAN_CREATE_ENTRY, vlan4k_info, &vlan4k_mask);
 }
 
 int phy_vlan_rule_set(unsigned int rule_id, int vid, int priority, int tagged)
 {
-	unsigned int vlan_rule = (((tagged & 0xFF) << 24) | ((priority & 0xFF) << 16) | (vid & 0xFFFF));
-	
+	unsigned int vlan_rule;
+
+	if (!switch_rtl8367_vlan_rule_args_are_valid(vid, priority, tagged))
+		return -EINVAL;
+
+	vlan_rule = ((unsigned int)tagged << 24) |
+		    ((unsigned int)priority << 16) | (unsigned int)vid;
+
 	return rtl8367_ioctl(RTL8367_IOCTL_VLAN_RULE_SET, rule_id, &vlan_rule);
 }
 

@@ -1,0 +1,66 @@
+#include <assert.h>
+#include <stdio.h>
+
+#include "../switch_rtl8367_vlan_policy.h"
+
+static void
+test_vlan_port_masks_match_rtl8367c_port_space(void)
+{
+	assert(switch_rtl8367_vlan_port_masks_are_valid(0x00U, 0x00U));
+	assert(switch_rtl8367_vlan_port_masks_are_valid(0xFFU, 0xFFU));
+	assert(switch_rtl8367_vlan_port_masks_are_valid(0x81U, 0x01U));
+	assert(!switch_rtl8367_vlan_port_masks_are_valid(0x100U, 0x00U));
+	assert(!switch_rtl8367_vlan_port_masks_are_valid(0x01U, 0x100U));
+	assert(!switch_rtl8367_vlan_port_masks_are_valid(0x01U, 0x02U));
+}
+
+static void
+test_vlan_entry_rejects_truncating_vid_fid_and_masks(void)
+{
+	assert(switch_rtl8367_vlan_entry_args_are_valid(0, 0xFFU, 0x0FU, 0));
+	assert(switch_rtl8367_vlan_entry_args_are_valid(4094, 0x81U, 0x01U, 15));
+
+	assert(!switch_rtl8367_vlan_entry_args_are_valid(-1, 0x01U, 0x01U, 0));
+	assert(!switch_rtl8367_vlan_entry_args_are_valid(4095, 0x01U, 0x01U, 0));
+	assert(!switch_rtl8367_vlan_entry_args_are_valid(4096, 0x01U, 0x01U, 0));
+	assert(!switch_rtl8367_vlan_entry_args_are_valid(1, 0x01U, 0x01U, -1));
+	assert(!switch_rtl8367_vlan_entry_args_are_valid(1, 0x01U, 0x01U, 16));
+	assert(!switch_rtl8367_vlan_entry_args_are_valid(1, 0x101U, 0x01U, 0));
+	assert(!switch_rtl8367_vlan_entry_args_are_valid(1, 0x03U, 0x05U, 0));
+}
+
+static void
+test_port_vid_priority_boundary(void)
+{
+	assert(switch_rtl8367_vlan_port_vid_args_are_valid(0, 0, 0xFFU, 0x0FU, 0));
+	assert(switch_rtl8367_vlan_port_vid_args_are_valid(4094, 7, 0x81U, 0x01U, 15));
+	assert(!switch_rtl8367_vlan_port_vid_args_are_valid(1, -1, 0x01U, 0x01U, 0));
+	assert(!switch_rtl8367_vlan_port_vid_args_are_valid(1, 8, 0x01U, 0x01U, 0));
+	assert(!switch_rtl8367_vlan_port_vid_args_are_valid(1, 256, 0x01U, 0x01U, 0));
+}
+
+static void
+test_vlan_rule_rejects_reserved_vid_and_truncated_fields(void)
+{
+	assert(switch_rtl8367_vlan_rule_args_are_valid(0, 0, 0));
+	assert(switch_rtl8367_vlan_rule_args_are_valid(4094, 7, 1));
+	assert(!switch_rtl8367_vlan_rule_args_are_valid(-1, 0, 0));
+	assert(!switch_rtl8367_vlan_rule_args_are_valid(4095, 0, 0));
+	assert(!switch_rtl8367_vlan_rule_args_are_valid(65536, 0, 0));
+	assert(!switch_rtl8367_vlan_rule_args_are_valid(1, -1, 0));
+	assert(!switch_rtl8367_vlan_rule_args_are_valid(1, 8, 0));
+	assert(!switch_rtl8367_vlan_rule_args_are_valid(1, 256, 0));
+	assert(!switch_rtl8367_vlan_rule_args_are_valid(1, 0, -1));
+	assert(!switch_rtl8367_vlan_rule_args_are_valid(1, 0, 2));
+}
+
+int
+main(void)
+{
+	test_vlan_port_masks_match_rtl8367c_port_space();
+	test_vlan_entry_rejects_truncating_vid_fid_and_masks();
+	test_port_vid_priority_boundary();
+	test_vlan_rule_rejects_reserved_vid_and_truncated_fields();
+	puts("RTL8367 VLAN argument validation before ioctl packing: PASS");
+	return 0;
+}

@@ -71,6 +71,8 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/tests/link_mode_policy.c"
       - ".github/workflows/switch-cli-stability.yml"
       - "trunk/user/rc/src/switch_rtl8367.c"
+      - "trunk/user/rc/src/switch_rtl8367_vlan_policy.h"
+      - "trunk/user/rc/src/tests/switch_rtl8367_vlan_policy.c"
       - "trunk/user/rc/src/switch_mtk_esw.c"
       - "trunk/user/rc/src/switch_mtk_esw_link_mode_policy.h"
       - "trunk/user/rc/src/switch_link_mode_policy.h"
@@ -159,6 +161,8 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/tests/link_mode_policy.c"
       - ".github/workflows/switch-cli-stability.yml"
       - "trunk/user/rc/src/switch_rtl8367.c"
+      - "trunk/user/rc/src/switch_rtl8367_vlan_policy.h"
+      - "trunk/user/rc/src/tests/switch_rtl8367_vlan_policy.c"
       - "trunk/user/rc/src/switch_mtk_esw.c"
       - "trunk/user/rc/src/switch_mtk_esw_link_mode_policy.h"
       - "trunk/user/rc/src/switch_link_mode_policy.h"
@@ -837,6 +841,54 @@ jobs:
                         "vid & 0x0FFF", "priority & 0xFF", "tagged & 0xFF"):
               assert token not in source
           print("MTK ESW VLAN userland wrappers validate arguments before UAPI packing: PASS")
+          PY
+      - name: Compile and run RTL8367 VLAN argument packing regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/switch_rtl8367_vlan_policy.c \
+            -o /tmp/switch-rtl8367-vlan-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/switch-rtl8367-vlan-policy
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("trunk/user/rc/src")
+          source = (root / "switch_rtl8367.c").read_text()
+          policy = (root / "switch_rtl8367_vlan_policy.h").read_text()
+
+          def body(signature):
+              start = source.index(signature)
+              brace = source.index("{", start)
+              depth = 0
+              for position in range(brace, len(source)):
+                  if source[position] == "{":
+                      depth += 1
+                  elif source[position] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return source[brace + 1:position]
+              raise AssertionError("unterminated function: " + signature)
+
+          checks = (
+              ("int phy_vlan_create_port_vid(", "switch_rtl8367_vlan_port_vid_args_are_valid(", "vlan4k_info ="),
+              ("int phy_vlan_create_entry(", "switch_rtl8367_vlan_entry_args_are_valid(", "vlan4k_info ="),
+              ("int phy_vlan_rule_set(", "switch_rtl8367_vlan_rule_args_are_valid(", "vlan_rule ="),
+          )
+          for signature, guard, pack in checks:
+              function = body(signature)
+              assert guard in function
+              assert function.index(guard) < function.index(pack)
+              assert "return -EINVAL;" in function
+          for token in ("fid & 0x0FFF", "pvid & 0x0FFF", "vid & 0x0FFF",
+                        "priority & 0x07", "priority & 0xFF",
+                        "tagged & 0xFF", "member & 0xFFFF", "untag & 0xFFFF"):
+              assert token not in source
+          assert "SWITCH_RTL8367_VALID_PORT_MASK 0xFFU" in policy
+          assert "SWITCH_RTL8367_MAX_FID 0x0F" in policy
+          assert "SWITCH_RTL8367_MAX_VID 4094" in policy
+          print("RTL8367 public VLAN APIs validate full-width arguments before ioctl packing: PASS")
           PY
       - name: Verify both switch ioctl wrappers reject truncated parameters
         run: |

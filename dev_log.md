@@ -1,3 +1,12 @@
+## 2026-12-03 — Reject RTL8367 VLAN arguments before lossy ioctl packing
+
+- The in-tree RTL8367C SDK defines eight logical ports (`RTK_MAX_NUM_OF_PORT=8`, `RTK_MAX_PORT_MASK=0xFF`) and a 4-bit FID (`RTK_FID_MAX=0xF`). The userland RTL8367 VLAN wrappers previously applied masks to VID, FID, priority, tag selector and member/untag masks before packing, so oversized/negative inputs could silently alias a different valid configuration.
+- Added `switch_rtl8367_vlan_policy.h` to validate VID 0..4094, FID 0..15, priority 0..7, tagged 0/1, port mask 0..0xFF and untag subset of member. The public port-VID, VLAN-entry and rule APIs return `-EINVAL` before packing when invalid; valid fields are then shifted without truncating masks.
+- Added GNU89 + ASan/UBSan boundary regression and exact source-contract coverage. Local results will be recorded after execution; GitHub Actions must confirm the exact commit.
+- Parent `78595f3b7bc6b37aa160227cf5e25c6487d85a24`: bridge retry exact-head Switch CLI #47228689360, AI docs #47228689494, workflow-size #47228689156, 802.1x #47228689138, select #47228689100, UDP #47228689775 and NFQUEUE #47228689444 passed. NVRAM #47228689607 was cancelled during the raw ioctl/kernel API audit. XY-C1 #47228689446 remained in progress during SmartDNS checks.
+- Parent `e2f4194`: Switch CLI #47228806361, AI docs #47228806334, workflow-size #47228806327, AP/router #47228806333, process lifecycle #47228806353 and HTTPD security #47228806352 passed; NVRAM #47228806423, process inventory #47228806466, XY-C1 #47228806418 were pending/in progress.
+- No firmware or physical-router validation is implied.
+
 ## 2026-12-03 — Route bridge-mode IGMP programming through the retryable transaction
 
 - Review of the new IGMP dirty-state logic found that esw_vlan_bridge_isolate() was a second register-programming path. It directly called esw_igmp_ports_config() and conditionally esw_igmp_mld_snooping(); partial MDIO failure returned without setting g_igmp_config_dirty. A later same-selector request could then short-circuit and leave partially configured hardware.

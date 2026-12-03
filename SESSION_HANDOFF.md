@@ -1,11 +1,3 @@
-## 2026-12-03 session continuation
-- Main HEAD: `e2f419480706ff89b04e546a660622b5967d6eec` — fix(switch): validate RTL8367 link selectors before packing.
-- Backup branch remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not update it.
-- Latest source slice: shared link-mode selector validation. The RTL8367 backend now validates full-width `link_mode` and `flow_mode` before packing `flow_mode << 8`; the MTK-specific policy header forwards to the shared `switch_link_mode_policy.h`. Existing selector regression now exercises the shared helper, and the switch workflow source contract checks the RTL8367 guard ordering.
-- Validation: structural checks during tree preparation confirmed the RTL8367 guard precedes the shift. GitHub Actions for this exact HEAD: `AP/router mode checked-consumer regression` #47228806333: completed/success; `Process lifecycle inventory - e2f419480706ff89b04e546a660622b5967d6eec` #47228806353: completed/success; `GitHub Actions Workflow File Size Guard` #47228806327: completed/success; `AI handoff documentation contract` #47228806334: completed/success; `NVRAM transaction boundary audit` #47228806423: in_progress/pending; `HTTPD Authentication and Security Regression` #47228806352: completed/success; `Switch CLI ioctl failure-status regression` #47228806361: completed/success; `Process inventory and lifecycle fail-closed regression` #47228806466: in_progress/pending; `XY-C1 Firmware Validation` #47228806418: in_progress/pending.
-- First next task: inspect the exact-HEAD Switch CLI Actions result; fix any failing source-contract/test step, then continue auditing `switch_rtl8367.c` for other lossy UAPI packing paths (VLAN VID/FID/port masks) without changing established selector compatibility.
-- No local cross-build or hardware test is claimed in this session.
-
 # Current session handoff — 2026-12-03
 
 # Cross-session execution mandate
@@ -14,35 +6,33 @@ Resume from live repository state; do not repeat completed audits. For each logi
 
 ## Mandatory handoff checkpoint
 
-Record the exact next task, commit SHA, tests and CI state before handing off. Preserve historical records below the anti-churn marker.
+Record exact task, parent/commit SHA, tests and CI state before handing off. Preserve historical records below the anti-churn marker.
 
 ## Current repository state
 
-- Parent before this bridge-IGMP retry correction: abb9c42634a5b2417ccc88e038d7d9072ca9dae6.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807 (immutable).
-- Main contains storm-rate validation 99d2250bc017fdbec019a00ea3b4de8c8880e8c3, unsigned storm-rate formatting 51d98728d2f26d5694507bd6736111c6343972e7, IGMP/MLD transaction rollback 9cc5266bace5fc4d8d958fa41cc08dc53c335037, and corrected transaction CI source contract abb9c42634a5b2417ccc88e038d7d9072ca9dae6.
-- On SHA abb9c42: Switch CLI #47228394205 PASS; AI docs #47228394247 PASS; workflow-size #47228394320 PASS; 802.1x #47228394192 PASS; MiniUPnP select #47228394168 PASS, UDP #47228394286 PASS, NFQUEUE #47228394345 PASS.
-- Parent 9cc Switch CLI #47228021466 failed only on stale source assertions; abb9 rerun passed after updating them. Parent 9cc NVRAM #47228021483 completed PASS.
-- XY-C1 #47228021471 was still IN_PROGRESS at Build XY-C1 when last checked; TRX verification and artifact upload had not yet completed. Re-check exact state.
-- The transaction-specific host regression on 9cc passed GNU89 and ASan/UBSan; the corrected source-contract workflow on abb9 passed.
+- Parent before this RTL8367 VLAN validation slice: `78595f3b7bc6b37aa160227cf5e25c6487d85a24`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (immutable).
+- Main contains storm-rate validation `99d2250bc017fdbec019a00ea3b4de8c8880e8c3`, unsigned storm-rate formatting `51d98728d2f26d5694507bd6736111c6343972e7`, IGMP transaction rollback `9cc5266bace5fc4d8d958fa41cc08dc53c335037`, bridge retry fix `348767324cc7b2c6210f1f0a14c1321c21f1bbb4`, and shared RTL8367/MTK link-mode selector commit `e2f419480706ff89b04e546a660622b5967d6eec`.
+- Exact-head Actions for bridge retry SHA `3487673`: Switch CLI #47228689360 PASS; AI docs #47228689494 PASS; workflow-size #47228689156 PASS; 802.1x #47228689138 PASS; select #47228689100 PASS; UDP #47228689775 PASS; NFQUEUE #47228689444 PASS. NVRAM #47228689607 was cancelled during raw ioctl/kernel NVRAM audit (preceding host tests passed). XY-C1 #47228689446 was still running when last inspected, during SmartDNS procfs fallback step; re-check later.
+- Exact-head Actions for link-mode commit `e2f4194`: Switch CLI #47228806361 PASS; AI docs #47228806334 PASS; workflow-size #47228806327 PASS; AP/router checked consumer #47228806333 PASS; process lifecycle #47228806353 PASS; HTTPD security #47228806352 PASS. NVRAM #47228806423, process inventory #47228806466 and XY-C1 #47228806418 were still IN_PROGRESS at last query; inspect their current states.
+- The most recent auto-generated handoff doc commit before this task was `78595f3b7bc6b37aa160227cf5e25c6487d85a24`.
 
-## Active task — keep bridge-mode IGMP updates retryable after partial writes
+## Active task — RTL8367 VLAN UAPI truncation
 
-- Review found a second path that programs the same IGMP/MLD registers: esw_vlan_bridge_isolate() directly called esw_igmp_ports_config() and optionally esw_igmp_mld_snooping(). A mid-sequence MDIO failure returned without setting g_igmp_config_dirty, so the new transaction handler could still see a clean cached selector and skip hardware repair after a partial bridge-mode update.
-- Replaced the split path with esw_igmp_apply_configuration(NULL), which reapplies port policy, flood-to-CPU and IGMP/MLD modes from current state. It sets the dirty bit on any failure and clears it only after the complete sequence succeeds; bridge rollback uses the same path with the previous bridge globals restored.
-- Updated the CI source contract to require the complete apply callback and dirty-state transitions. The shared host transaction regression already covers partial failure, successful rollback, failed rollback and same-value retry.
-- Current source/workflow/handoff/log change: THIS COMMIT (parent abb9c42634a5b2417ccc88e038d7d9072ca9dae6).
+- The bundled RTL8367C SDK defines eight logical ports (`RTK_MAX_NUM_OF_PORT 8`, `RTK_MAX_PORT_MASK 0xFF`) and FID max 0xF. The userland wrappers previously masked full-width API arguments before packing: VLAN VID/FID, priority, tag flag and member/untag port masks. Invalid values could silently alias valid settings.
+- This slice adds an RTL8367-specific policy for VID 0..4094, FID 0..15, priority 0..7, boolean tagged, 8-bit port masks and untag subset of member. All three public VLAN creation/rule APIs reject invalid inputs with `-EINVAL` before composing ioctl words.
+- A GNU89 host regression covers boundaries and truncation cases; source-contract assertions ensure validation happens before packing and all masking of these input fields is removed.
+- Current source/policy/test/workflow/handoff/log change: THIS COMMIT (parent `78595f3b7bc6b37aa160227cf5e25c6487d85a24`).
 
 ## Verification boundary
 
-- Parent abb9 exact-head Switch CLI #47228394205 PASS; AI docs #47228394247 PASS; workflow size #47228394320 PASS; 802.1x #47228394192 PASS; MiniUPnP select #47228394168 PASS, UDP #47228394286 PASS and NFQUEUE #47228394345 PASS.
-- Parent transaction host policy test was GNU89 + ASan/UBSan PASS; exact-head bridge correction tests are pending after publication.
-- XY-C1 #47228021471 remains the outstanding firmware build from 9cc unless live status indicates completion; no same-SHA build/TRX/artifact pass is claimed.
-- No physical-router L4 result is claimed.
+- Policy constants are verified against the in-tree RTL8367C SDK header (`RTK_MAX_NUM_OF_PORT=8`, `RTK_MAX_PORT_MASK=0xFF`, `RTK_FID_MAX=0xF`). The 12-bit VLAN ID excludes reserved VID 4095; 802.1p priority range is 0..7.
+- This slice's local GNU89 and sanitizer test results must be recorded once executed in the current runtime. Exact-head Switch CLI/RAETH, AI docs, workflow-size and XY-C1 Actions are pending after publication.
+- No firmware L3 or physical-router L4 success is implied.
 
 ## Exact first action for the next GPT
 
-Fetch main and frozen backup. Poll exact-head Switch CLI/RAETH, AI docs, workflow-size and XY-C1 Actions for the bridge-IGMP retry commit. Ensure the new source contract and full IGMP host regression pass. Inspect any firmware compile failure in this ioctl_mt762x.c change. Continue with an independent failure-propagation or state-cache defect while Actions are pending. Do not claim firmware L3 before same-SHA Build XY-C1, TRX verification and artifact upload all succeed; physical L4 remains NOT VERIFIED.
+Fetch live `main` and immutable backup; check exact-head Switch CLI/RAETH, AI docs, workflow-size, NVRAM, process-inventory and XY-C1 Actions for this RTL8367 VLAN commit. Fix any failing assertion against the exact logs. Continue with another clearly proven RTL8367 lossy-field or MDIO state defect only after validating its actual SDK/UAPI bounds; do not guess from field widths. Do not claim L3 until same-SHA XY-C1 Build, TRX verification and artifact upload all pass; physical-router L4 remains NOT VERIFIED.
 
 ## Documentation anti-churn guard
 
