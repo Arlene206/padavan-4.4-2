@@ -29,6 +29,7 @@ result_test = (root / "trunk/user/rc/src/tests/init_router_result_policy.c").rea
 script = (root / "trunk/user/scripts/files/sbin/dev_init.sh").read_text()
 copyscripts = (root / "trunk/user/scripts/files/usr/bin/copyscripts.sh").read_text()
 workflow = (root / ".github/workflows/process-lifecycle-regression.yml").read_text()
+mdev_workflow = (root / ".github/workflows/init-mdev-security.yml").read_text()
 retry_policy = (root / "trunk/user/rc/src/init_mdev_retry_policy.h").read_text()
 retry_test = (root / "trunk/user/rc/src/tests/init_mdev_retry_policy.c").read_text()
 clock_policy = (root / "trunk/user/rc/src/pid1_clock_policy.h").read_text()
@@ -620,8 +621,8 @@ for token in ("unlink_failures = 2",
               "fcntl(parent_fd, F_GETFD)", "errno == EBADF"):
     assert token in mdev_config_test, "missing persistent mdev cleanup regression: " + token
 assert mdev_config_test.count("unlink_failures = 2") >= 2
-assert "trunk/user/rc/src/tests/init_mdev_config_file.c" in workflow
-assert "Compile and run PID 1 mdev config cleanup descriptor regression" in workflow
+assert "trunk/user/rc/src/tests/init_mdev_config_file.c" in mdev_workflow
+assert "Build and run mdev config publication regression" in mdev_workflow
 
 print("PID 1 required boot environment gating integration: PASS")
 

@@ -377,8 +377,9 @@ jobs:
           assert "config_file_sync_parent(" not in helper
           assert "unlink(" not in helper
           assert "init_mdev_config_remove_staged(&staged)" in mdev
-          assert "mdev configuration stage cleanup remains pending" in mdev
-          assert "mdev configuration publication cleanup remains pending" in mdev
+          assert mdev.count("init_mdev_config_release_parent(&staged)") == 2
+          assert "mdev configuration stage cleanup failed; orphaned stage" in mdev
+          assert "mdev configuration publication cleanup failed; orphaned stage" in mdev
           assert "INIT_MDEV_CONFIG_FSYNC" not in helper
           assert "sync_result = INIT_MDEV_CONFIG_FSYNC" not in helper
 
@@ -401,8 +402,10 @@ jobs:
                         "fsync_always_interrupt = 1",
                         "CONFIG_FILE_SYNC_MAX_EINTR_RETRIES",
                         "fsync_calls - calls_before_publish == 4",
-                        "fchmod_failures = 1", "unlink_failures = 1",
+                        "fchmod_failures = 1", "unlink_failures = 2",
                         "init_mdev_config_remove_staged(&stage)",
+                        "init_mdev_config_release_parent(&stage)",
+                        "fcntl(parent_fd, F_GETFD)", "errno == EBADF",
                         "stage.directory_fd", "stage.stage_name"):
               assert token in test, token
 
