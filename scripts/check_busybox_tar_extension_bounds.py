@@ -147,9 +147,14 @@ def main():
             and "file_header->size = pax_size;" in pax_apply
             and "nonzero PAX size for non-regular member" in pax_apply,
             "PAX size must replace regular-file payload length and reject unsupported special-member data")
-    require("bb_tar_archive_member_size_is_bounded(archive_handle->offset, file_header->size, OFF_T_MAX)" in parser
-            and parser.index("bb_tar_archive_member_size_is_bounded(archive_handle->offset, file_header->size, OFF_T_MAX)")
-                < parser.index("if (archive_handle->filter(archive_handle) == EXIT_SUCCESS)"),
+    member_extent_check = between(
+        parser,
+        "if (!bb_tar_archive_member_size_is_bounded(archive_handle->offset,",
+        'bb_error_msg_and_die("tar member data exceeds archive offset range");',
+    )
+    require("file_header->size, OFF_T_MAX))" in member_extent_check
+            and parser.index(member_extent_check) < parser.index(
+                "if (archive_handle->filter(archive_handle) == EXIT_SUCCESS)"),
             "member extent must be bounded before extraction or skipping")
 
     gnu = between(parser, "case 'L':", "/*\n *\tcase 'S':")
