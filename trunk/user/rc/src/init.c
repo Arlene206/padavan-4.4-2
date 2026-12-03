@@ -41,6 +41,7 @@
 #include "init_router_result_policy.h"
 #include "gpio_pins.h"
 #include "pid1_signal_policy.h"
+#include "service_wait_policy.h"
 #include "pid1_console_policy.h"
 #include "init_mdev_config_file.h"
 #include "init_mdev_retry_policy.h"
@@ -93,6 +94,40 @@ static const char *const environment[] = {
 static int
 reset_signals(void);
 
+/* Keep SIGCHLD (and every other catchable signal) pending during the
+ * emergency reboot grace interval; this path will not return to service. */
+static int
+pid1_emergency_shutdown_block_signals(void *context)
+{
+	sigset_t all_signals;
+
+	(void)context;
+	errno = 0;
+	if (sigfillset(&all_signals) < 0)
+		return errno > 0 ? errno : EIO;
+	return pid1_signal_update_mask(sigprocmask, SIG_BLOCK,
+				       &all_signals, NULL);
+}
+
+static int
+pid1_emergency_shutdown_terminate_children(void *context)
+{
+	(void)context;
+	if (kill(-1, SIGTERM) == 0 || errno == ESRCH)
+		return 0;
+	return errno > 0 ? errno : EIO;
+}
+
+static int
+pid1_emergency_shutdown_wait_grace(void *context)
+{
+	(void)context;
+	errno = 0;
+	if (service_wait_seconds(1) < 0)
+		return errno > 0 ? errno : EIO;
+	return 0;
+}
+
 static void
 handle_sig_fatal(int sig)
 {
@@ -100,6 +135,7 @@ handle_sig_fatal(int sig)
 	int mtd_unlock_status;
 #endif
 	int reset_status;
+	int shutdown_wait_status;
 
 	printf("%s signal: %s\n", "fatal", strsignal(sig));
 
@@ -115,8 +151,13 @@ handle_sig_fatal(int sig)
 
 	shutdown_router(0);
 
-	kill(-1, SIGTERM);
-	sleep(1);
+	shutdown_wait_status = pid1_signal_emergency_shutdown_grace_wait(
+		pid1_emergency_shutdown_block_signals,
+		pid1_emergency_shutdown_terminate_children,
+		pid1_emergency_shutdown_wait_grace, NULL);
+	if (shutdown_wait_status != 0)
+		printf("emergency shutdown grace interval incomplete (status=%d)\n",
+		       shutdown_wait_status);
 	sync();
 
 #ifdef MTD_FLASH_32M_REBOOT_BUG

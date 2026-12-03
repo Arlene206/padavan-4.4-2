@@ -382,9 +382,97 @@ test_pid1_signal_shutdown_quiescence(void)
 	assert(pid1_signal_shutdown_quiesce_required(1, 1) == 1);
 }
 
+struct pid1_emergency_shutdown_fixture {
+	int block_status;
+	int terminate_status;
+	int wait_status;
+	int calls;
+	int order[3];
+};
+
+static int
+fake_emergency_shutdown_block(void *opaque)
+{
+	struct pid1_emergency_shutdown_fixture *fixture =
+		(struct pid1_emergency_shutdown_fixture *)opaque;
+
+	fixture->order[fixture->calls] = 1;
+	fixture->calls++;
+	return fixture->block_status;
+}
+
+static int
+fake_emergency_shutdown_terminate(void *opaque)
+{
+	struct pid1_emergency_shutdown_fixture *fixture =
+		(struct pid1_emergency_shutdown_fixture *)opaque;
+
+	fixture->order[fixture->calls] = 2;
+	fixture->calls++;
+	return fixture->terminate_status;
+}
+
+static int
+fake_emergency_shutdown_wait(void *opaque)
+{
+	struct pid1_emergency_shutdown_fixture *fixture =
+		(struct pid1_emergency_shutdown_fixture *)opaque;
+
+	fixture->order[fixture->calls] = 3;
+	fixture->calls++;
+	return fixture->wait_status;
+}
+
+static void
+test_pid1_emergency_shutdown_blocks_then_terminates_then_waits(void)
+{
+	struct pid1_emergency_shutdown_fixture fixture;
+
+	memset(&fixture, 0, sizeof(fixture));
+	assert(pid1_signal_emergency_shutdown_grace_wait(
+		fake_emergency_shutdown_block, fake_emergency_shutdown_terminate,
+		fake_emergency_shutdown_wait, &fixture) == 0);
+	assert(fixture.calls == 3);
+	assert(fixture.order[0] == 1);
+	assert(fixture.order[1] == 2);
+	assert(fixture.order[2] == 3);
+
+	/* A failed mask operation must not skip terminating children or waiting. */
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.block_status = EACCES;
+	assert(pid1_signal_emergency_shutdown_grace_wait(
+		fake_emergency_shutdown_block, fake_emergency_shutdown_terminate,
+		fake_emergency_shutdown_wait, &fixture) == EACCES);
+	assert(fixture.calls == 3);
+	assert(fixture.order[0] == 1 && fixture.order[1] == 2 &&
+	       fixture.order[2] == 3);
+
+	/* A wait failure is reported when preparation and termination succeed. */
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.wait_status = EINTR;
+	assert(pid1_signal_emergency_shutdown_grace_wait(
+		fake_emergency_shutdown_block, fake_emergency_shutdown_terminate,
+		fake_emergency_shutdown_wait, &fixture) == EINTR);
+	assert(fixture.calls == 3);
+
+	/* Earlier errors are preserved while every shutdown step still runs. */
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.block_status = EACCES;
+	fixture.terminate_status = EPERM;
+	fixture.wait_status = EINTR;
+	assert(pid1_signal_emergency_shutdown_grace_wait(
+		fake_emergency_shutdown_block, fake_emergency_shutdown_terminate,
+		fake_emergency_shutdown_wait, &fixture) == EACCES);
+	assert(fixture.calls == 3);
+	assert(pid1_signal_emergency_shutdown_grace_wait(
+		NULL, fake_emergency_shutdown_terminate,
+		fake_emergency_shutdown_wait, &fixture) == EINVAL);
+}
+
 int
 main(void)
 {
+	test_pid1_emergency_shutdown_blocks_then_terminates_then_waits();
 	test_pid1_signal_shutdown_quiescence();
 	assert(test_pid1_signal_set_initialization_reports_failures() == 0);
 	assert(test_pid1_signal_installation_reports_failures() == 0);

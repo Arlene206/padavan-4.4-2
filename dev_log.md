@@ -1,3 +1,12 @@
+## 2026-12-03 — Keep PID 1 emergency shutdown grace interval intact across SIGCHLD
+
+- Parent main SHA: 67bf4c757f509649a20b5eede089014fa42b1dcf.
+- `handle_sig_fatal()` reset all PID 1 handlers except the SIGCHLD reaper, then sent SIGTERM to remaining processes and called `sleep(1)`. Each child exit could run the retained reaper and interrupt that sleep; because its remainder was ignored, a busy shutdown could reach `sync()` and reboot before children received the intended one-second grace period.
+- Added a terminal emergency-shutdown sequence that blocks catchable signals before sending SIGTERM, then uses the shared bounded EINTR-safe one-second wait before syncing/rebooting. All three stages are attempted and the first failure is logged without skipping later shutdown steps.
+- Added ordered callback regression cases and a focused GNU89 ASan/UBSan + source-contract workflow. Exact-head Actions pending at commit creation; no device reboot/runtime result claimed.
+
+---
+
 ## 2026-12-03 — Restore required handoff section heading after validator failure
 
 - Parent main SHA: e117d9268d192ee13d0cbbf0e42816dd4e66e3ff.

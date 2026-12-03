@@ -73,6 +73,31 @@ pid1_signal_status_merge(int first_status, int next_status)
 	return first_status != 0 ? first_status : next_status;
 }
 
+/*
+ * Emergency shutdown is terminal for PID 1. Block catchable signals before
+ * terminating children so SIGCHLD cannot interrupt and shorten the reboot
+ * grace interval. All three operations are attempted; retain the first error.
+ */
+typedef int (*pid1_signal_shutdown_step_fn)(void *context);
+
+static inline int
+pid1_signal_emergency_shutdown_grace_wait(
+	pid1_signal_shutdown_step_fn block_signals,
+	pid1_signal_shutdown_step_fn terminate_children,
+	pid1_signal_shutdown_step_fn wait_grace, void *context)
+{
+	int first_status, next_status;
+
+	if (!block_signals || !terminate_children || !wait_grace)
+		return EINVAL;
+
+	first_status = block_signals(context);
+	next_status = terminate_children(context);
+	first_status = pid1_signal_status_merge(first_status, next_status);
+	next_status = wait_grace(context);
+	return pid1_signal_status_merge(first_status, next_status);
+}
+
 typedef struct {
 	volatile sig_atomic_t shutdown_pending;
 	volatile sig_atomic_t shutdown_signal;
