@@ -1641,9 +1641,14 @@ flash_time = flash.index("storage_time_status = storage_save_time(60)")
 flash_mtd = flash.index("storage_mtd_status = storage_persistence_mtd_may_run(storage_time_status)")
 flash_gate = flash.index("if (!storage_persistence_complete(storage_time_status, storage_mtd_status))")
 flash_image = flash.index('eval("/tmp/mtd_write", "-r", "write", FW_IMG_NAME, FW_MTD_NAME)')
+restore_misc = body(rc, "firmware_update_restore_misc_services(void)")
+persistence_failure = body(flash, "if (!storage_persistence_complete(storage_time_status, storage_mtd_status))")
 require(flash_time < flash_mtd < flash_gate < flash_image and
-        "watchdog_status = start_watchdog();" in flash[flash_gate:flash_image],
-        "firmware image write must require successful storage persistence and recover watchdog on abort")
+        "firmware_update_restore_misc_services();" in persistence_failure and
+        "watchdog_status = start_watchdog();" in restore_misc and
+        "button_status = start_gpio_btn();" in restore_misc and
+        "errno = saved_errno;" in restore_misc,
+        "firmware image write must gate on storage persistence and restore stopped services on abort")
 startup = body(rc, "init_router(void)")
 require("storage_save_status = write_storage_to_mtd();" in startup and
         "if (storage_save_status != 0)" in startup and

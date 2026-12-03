@@ -6435,11 +6435,22 @@ jobs:
           assert flash.index("vpn_server_lifecycle_lock_acquire()") < stop_ppp_services < release_lifecycle_lock < stop_failure_gate
           assert "if (release_status != 0)" in flash
           assert "firmware update aborted: cannot lock VPN server lifecycle" in flash
-          assert "if (stop_misc() != 0)" in flash
-          assert flash.index("safe_remove_all_stor_devices(0)") < flash.index("stop_usb_printer_spoolers()") < flash.index("stop_igmpproxy(NULL)") < flash.index("if (stop_misc() != 0)") < flash.index("storage_save_time(60)") < flash.index("write_storage_to_mtd()")
-          stop_misc_failure = flash.split("if (stop_misc() != 0)", 1)[1].split("storage_save_time(60)", 1)[0]
-          assert "watchdog_status = start_watchdog();" in stop_misc_failure
-          assert "firmware update abort could not restore watchdog" in stop_misc_failure
+          assert "misc_stop_status = stop_misc();" in flash
+          assert flash.index("safe_remove_all_stor_devices(0)") < flash.index("stop_usb_printer_spoolers()") < flash.index("stop_igmpproxy(NULL)") < flash.index("misc_stop_status = stop_misc();") < flash.index("storage_save_time(60)") < flash.index("write_storage_to_mtd()")
+          misc_restore = body(rc, "firmware_update_restore_misc_services(void)")
+          assert "watchdog_status = start_watchdog();" in misc_restore
+          assert "button_status = start_gpio_btn();" in misc_restore
+          assert "errno = saved_errno;" in misc_restore
+          assert "firmware update abort could not restore watchdog" in misc_restore
+          assert "firmware update abort could not restore GPIO button daemon" in misc_restore
+          assert "firmware update abort could not restore SkipDBv2" in misc_restore
+          misc_stop_failure = body(flash, "if (misc_stop_status != 0)")
+          assert "firmware_update_restore_misc_services();" in misc_stop_failure
+          assert "errno = misc_stop_errno;" in misc_stop_failure
+          assert flash.count("firmware_update_restore_misc_services();") == 4
+          flash_write_failure = body(flash, "if (flash_status != 0)")
+          assert "firmware_update_restore_misc_services();" in flash_write_failure
+          assert "errno = flash_errno;" in flash_write_failure
 
           assert "int kill_services(char* svc_name[], int wtimeout, int forcekill);" in header
           assert "int stop_wan(void);" in header

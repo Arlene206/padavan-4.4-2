@@ -1023,18 +1023,24 @@ assert "auth_stop_status != 0 || pppoe_stop_status != 0" in flash
 assert "wpa_cli" not in flash and "wpa_supplicant" not in flash
 assert flash.index("set_passthrough_pppoe(0)") < flash.index("doSystem(\"%s %d\", script_name, 0)")
 assert flash.index("auth_stop_status = stop_8021x_all();") < flash.index("doSystem(\"%s %d\", script_name, 0)")
-assert flash.index("stop_igmpproxy(NULL)") < flash.index("stop_misc()")
-assert flash.index("stop_misc()") < flash.index("storage_save_time(60)") < flash.index("write_storage_to_mtd()")
-stop_misc_failure = flash.split("if (stop_misc() != 0)", 1)[1].split("storage_save_time(60)", 1)[0]
-assert "watchdog_status = start_watchdog();" in stop_misc_failure
-assert "firmware update abort could not restore watchdog" in stop_misc_failure
-assert "firmware write failed and watchdog recovery also failed" in flash
-assert "start_watchdog();" in stop_misc_failure
+assert flash.index("stop_igmpproxy(NULL)") < flash.index("misc_stop_status = stop_misc();")
+assert flash.index("misc_stop_status = stop_misc();") < flash.index("storage_save_time(60)") < flash.index("write_storage_to_mtd()")
+misc_restore = c_function_body(rc_source, "firmware_update_restore_misc_services(void)")
+assert "watchdog_status = start_watchdog();" in misc_restore
+assert "button_status = start_gpio_btn();" in misc_restore
+assert "errno = saved_errno;" in misc_restore
+assert "firmware update abort could not restore watchdog" in misc_restore
+assert "firmware update abort could not restore GPIO button daemon" in misc_restore
+assert "firmware update abort could not restore SkipDBv2" in misc_restore
+assert misc_restore.index("watchdog_status = start_watchdog();") < misc_restore.index("button_status = start_gpio_btn();")
+assert flash.count("firmware_update_restore_misc_services();") == 4
+misc_stop_failure = c_function_body(flash, "if (misc_stop_status != 0)")
+assert "firmware_update_restore_misc_services();" in misc_stop_failure
+assert "errno = misc_stop_errno;" in misc_stop_failure
 assert 'flash_status = eval("/tmp/mtd_write", "-r", "write", FW_IMG_NAME, FW_MTD_NAME);' in flash
-assert "if (flash_status != 0)" in flash
-flash_write_failure = flash.split("if (flash_status != 0)", 1)[1]
+flash_write_failure = c_function_body(flash, "if (flash_status != 0)")
 assert "int flash_errno = errno ? errno : EIO;" in flash_write_failure
-assert "watchdog_status = start_watchdog();" in flash_write_failure
+assert "firmware_update_restore_misc_services();" in flash_write_failure
 assert "errno = flash_errno;" in flash_write_failure
 assert "return -1;" in flash_write_failure
 assert "return 0;" in flash
