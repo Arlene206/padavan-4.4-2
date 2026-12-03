@@ -1,3 +1,13 @@
+## 2026-12-03 — Clear pending GNU metadata when skipping oversized PAX headers
+
+- Parent main SHA: `840f3e7e76ff8bb232058603f050c3a4daf66f47`.
+- Found a cross-extension stale-state bug in `get_header_tar()`: GNU L/K headers store pending name/link strings, but an oversized PAX x/g header skipped its payload without clearing those pending strings. The following unrelated member could inherit an earlier GNU name or hard-link target.
+- Oversized PAX headers now free and null both pending GNU metadata slots before skipping, under the same GNU-extension feature guard as their declarations. Valid member paths and link targets are unchanged.
+- Extended the host tar archive regression to place oversized PAX headers between GNU L/K metadata and their consumers. It verifies the next regular member keeps its own name and a later hard link uses its raw header target; the source checker enforces both cleanup operations.
+- Exact-head BusyBox tar validation is pending. Previous host attempts passed the GNU89/ASan/UBSan policy unit and parser source check but stopped at the full BusyBox host build; the latest workflow now uses a minimal tar-only configuration and requires exact-head verification.
+
+---
+
 ## 2026-12-04 — Point UPnP lifecycle check at its defining translation unit
 
 - Parent main SHA: `3e146398400c7ee0b8f6bc98b5c1443361918f18`.

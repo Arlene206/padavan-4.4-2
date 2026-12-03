@@ -408,26 +408,58 @@ def assert_oversized_pax_header_is_skipped(busybox):
         output.mkdir()
 
         size = 0xFFFFF + 1
-        extension = make_header(
+        stale_name = b"stale-name\0"
+        stale_name_header = make_header(
+            "././@LongLink", b"L", octal_field(len(stale_name), 12)
+        )
+        pax_header = make_header(
             "PaxHeaders/oversized", b"x", octal_field(size, 12)
         )
-        member = make_header(
+        after_pax = make_header(
             "after-pax", b"0", octal_field(2, 12)
         )
+        target_payload = b"ok"
+        target = make_header(
+            "target-file", b"0", octal_field(len(target_payload), 12)
+        )
+        stale_link = b"stale-target\0"
+        stale_link_header = make_header(
+            "././@LongLink", b"K", octal_field(len(stale_link), 12)
+        )
+        hardlink = make_header(
+            "alias-after-pax", b"1", octal_field(0, 12), linkname=b"target-file"
+        )
+
         archive.write_bytes(
-            extension + padded_tar_data(bytes(size))
-            + member + b"ok" + bytes(510) + bytes(1024)
+            stale_name_header + padded_tar_data(stale_name)
+            + pax_header + padded_tar_data(bytes(size))
+            + after_pax + b"ok".ljust(512, b"\0")
+            + target + target_payload.ljust(512, b"\0")
+            + stale_link_header + padded_tar_data(stale_link)
+            + pax_header + padded_tar_data(bytes(size))
+            + hardlink + bytes(1024)
         )
 
         result = extract_archive(busybox, archive, output)
         extracted = output / "after-pax"
+        stale = output / "stale-name"
+        target_path = output / "target-file"
+        alias = output / "alias-after-pax"
         if result.returncode != 0:
             raise AssertionError(
-                "oversized PAX metadata blocked the following member: %s"
+                "oversized PAX metadata blocked a following member: %s"
                 % result.stderr
             )
         if not extracted.is_file() or extracted.read_bytes() != b"ok":
-            raise AssertionError("member after oversized PAX metadata was lost")
+            raise AssertionError("GNU L name metadata survived an oversized PAX header")
+        if stale.exists() or stale.is_symlink():
+            raise AssertionError("stale GNU L metadata survived oversized PAX")
+        if not target_path.is_file() or not alias.is_file():
+            raise AssertionError("hard-link member after oversized PAX was not created")
+        if (target_path.stat().st_dev != alias.stat().st_dev
+                or target_path.stat().st_ino != alias.stat().st_ino):
+            raise AssertionError("stale GNU K metadata survived oversized PAX")
+
 
 
 def main():

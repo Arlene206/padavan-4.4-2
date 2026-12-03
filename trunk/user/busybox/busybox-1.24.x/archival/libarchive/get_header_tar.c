@@ -355,8 +355,16 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 		goto size0;
 	case 'g':	/* pax global header */
 	case 'x': {	/* pax extended header */
-		if (!bb_tar_extended_header_size_is_bounded(file_header->size)) /* paranoia */
+		if (!bb_tar_extended_header_size_is_bounded(file_header->size)) { /* paranoia */
+#if ENABLE_FEATURE_TAR_GNU_EXTENSIONS
+			/* An invalid PAX header breaks the pending GNU L/K sequence. */
+			free(p_longname);
+			p_longname = NULL;
+			free(p_linkname);
+			p_linkname = NULL;
+#endif
 			goto skip_ext_hdr;
+		}
 		process_pax_hdr(archive_handle, file_header->size, (tar.typeflag == 'g'));
 		goto again_after_align;
 #if ENABLE_FEATURE_TAR_GNU_EXTENSIONS

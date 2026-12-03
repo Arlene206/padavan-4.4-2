@@ -43,6 +43,11 @@ def main():
     pax = between(parser, "case 'g':", "#if ENABLE_FEATURE_TAR_GNU_EXTENSIONS")
     require("bb_tar_extended_header_size_is_bounded(file_header->size)" in pax,
             "PAX/global-PAX size must be checked before its allocation")
+    pax_skip = pax.split("if (!bb_tar_extended_header_size_is_bounded", 1)[1]
+    for pending in ("p_longname", "p_linkname"):
+        require("free(%s);" % pending in pax_skip
+                and "%s = NULL;" % pending in pax_skip,
+                "oversized PAX metadata must discard pending GNU extension state: " + pending)
 
     gnu = between(parser, "case 'L':", "/*\n *\tcase 'S':")
     for label, free_name, allocation in (
@@ -78,7 +83,9 @@ def main():
             "unit regression must cover zero, limit, limit+1 and negative sizes")
     require("assert_oversized_gnu_longname_is_skipped" in integration
             and "assert_oversized_gnu_longlink_is_skipped" in integration
-            and "assert_oversized_pax_header_is_skipped" in integration,
+            and "assert_oversized_pax_header_is_skipped" in integration
+            and "GNU L name metadata survived an oversized PAX header" in integration
+            and "stale GNU K metadata survived oversized PAX" in integration,
             "archive integration must cover oversized PAX, GNU L and GNU K payloads")
 
     print("BusyBox tar PAX/GNU extension size bounds source contract: PASS")
