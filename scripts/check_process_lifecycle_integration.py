@@ -2762,6 +2762,22 @@ assert "test_start_normalizes_launcher_failure_for_pid1" in infosvr_test
 boot_services = c_function_body(services_source, "start_services_once(int is_ap_mode)")
 for call in ("start_infosvr()", "start_lltd()", "start_rstats()"):
     assert call in boot_services, "missing optional daemon startup: " + call
+upnp_boot_gate = boot_services.split("if (upnp_boot_start_allowed)", 1)[1].split("} else {", 1)[0]
+assert "start_upnp()" in upnp_boot_gate
+assert "is_upnp_run()" not in upnp_boot_gate, (
+    "boot UPnP start must not use an unlocked presence check before its lifecycle lock"
+)
+upnp_start_entry = c_function_body(services_source, "int\nstart_upnp(void)")
+assert upnp_start_entry.index("miniupnpd_lifecycle_lock_acquire()") < upnp_start_entry.index(
+    "start_upnp_locked()"
+)
+upnp_start_locked = c_function_body(services_source, "start_upnp_locked(void)")
+already_running = upnp_start_locked.index('if (state == PROCESS_PRESENCE_RUNNING)')
+config_publish = upnp_start_locked.index("miniupnpd_config_publish(")
+assert already_running < config_publish
+assert "miniupnpd is already running; duplicate start skipped" in upnp_start_locked
+assert upnp_start_locked[already_running:config_publish].count("return 0;") >= 1
+print("boot UPnP start is serialized and idempotent under the MiniUPnP lifecycle lock: PASS")
 print("optional infosvr/LLTD/rstats disabled-start status aggregation: PASS")
 
 

@@ -3485,8 +3485,12 @@ start_services_once(int is_ap_mode)
 
 	if (!is_ap_mode) {
 		if (upnp_boot_start_allowed) {
-			if (!is_upnp_run())
-				start_status = rc_first_service_start_status(start_status, start_upnp());
+			/*
+			 * start_upnp() owns the MiniUPnP lifecycle lock and rechecks
+			 * process presence under it. A pre-lock is_upnp_run() check can
+			 * race with stop_upnp() and leave UPnP stopped after boot.
+			 */
+			start_status = rc_first_service_start_status(start_status, start_upnp());
 		} else {
 			int upnp_stop_status = stop_upnp();
 

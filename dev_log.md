@@ -1,3 +1,12 @@
+## 2026-12-04 — Serialize the boot-time UPnP start decision
+
+- Parent main SHA: `aff969c4d623210299bbb5d105d92a14d120d876`.
+- Found a boot race in `start_services_once()`: it called unlocked `is_upnp_run()` and skipped `start_upnp()` whenever the daemon appeared present. A concurrent `stop_upnp()` could acquire the lifecycle lock after that observation, stop the daemon, then release the lock; boot would still skip its start and leave UPnP down despite the verified boot-start policy.
+- Removed the pre-lock presence gate. When boot policy permits UPnP, PID 1 now always calls `start_upnp()`; that public entry point acquires the existing cross-process lock, and `start_upnp_locked()` makes the decision from a fresh process inventory (already-running remains an idempotent success; UNKNOWN still fails closed).
+- Extended `check_process_lifecycle_integration.py` to require the serialized boot call and confirm the locked start path retains its running-daemon no-op. Exact-head process-lifecycle and XY-C1 Actions are pending; no local checkout or router runtime test is available.
+
+---
+
 ## 2026-12-04 — BusyBox archive audit checkpoint
 
 - Main parent: `8feef4a33f8b8ba83ae59c4ee72d088eeebfacd8`; frozen backup: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged).
