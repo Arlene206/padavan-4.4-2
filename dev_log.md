@@ -1,3 +1,11 @@
+## 2026-12-03 — Add FRP to firmware-update rollback snapshots
+
+- Integrated the new FRP launcher status action (commit `42098ca0d6a816fba1093626351bd9a897780003`) into firmware preparation. APP_FRP builds now snapshot the complete managed FRPC/FRPS group using exact executable+argv+root-UID validation under the FRP lifecycle lock. Status exit 0 records RUNNING, exit 3 records ABSENT; lock/procfs/exec ambiguity poisons the full pre-teardown snapshot as UNKNOWN and aborts before service teardown.
+- On rollback, only a previously active FRP group that is now definitely absent may be restarted. The existing launcher applies current per-role NVRAM enable flags and serializes start; a successful command is followed by a second exact status query so a disabled pair cannot be mistaken for a restored daemon. Restore ordering places FRP before TTYD, reversing the documented stop sequence.
+- Added policy coverage for original-running/current-absent, still-running, unknown and originally-absent cases, plus reverse-order assertions and the firmware source contract. No local firmware/compiler or host test execution is available; exact-SHA host Actions and XY-C1 Build/TRX/artifact remain authoritative.
+
+---
+
 ## 2026-12-03 — Expose a fail-closed FRP process status action
 
 - Implemented a lock-serialized `/usr/bin/frp.sh status` action for firmware rollback. It reports exact managed-daemon presence as exit 0 (RUNNING), 3 (ABSENT), or 4 (UNKNOWN); procfs ambiguity, lock preparation/availability/timeouts and other unexpected wrapper statuses all map to UNKNOWN. The query bypasses NVRAM: configuration read failure cannot masquerade as an empty process inventory.

@@ -13,6 +13,7 @@ stop_policy = (RC_DIR / "firmware_update_stop_policy.h").read_text()
 stop_policy_test = (RC_DIR / "tests/firmware_update_stop_policy.c").read_text()
 service_snapshot_policy = (RC_DIR / "firmware_update_service_snapshot_policy.h").read_text()
 service_snapshot_test = (RC_DIR / "tests/firmware_update_service_snapshot_policy.c").read_text()
+frp_source = (ROOT / "trunk/user/frp/frp.sh").read_text()
 
 
 def block(source, signature):
@@ -41,10 +42,11 @@ background_snapshot = block(rc_source, "firmware_update_snapshot_background_serv
 assert all(name in background_snapshot for name in (
     '"networkmap"', '"lld2d"', '"detect_internet"', '"rstats"', '"infosvr"', '"crond"',
     '"bin_scutclient"', '"bin_mentohust"', '"vlmcsd"', '"iperf3"',
-    '"dns-forwarder"', '"AdGuardHome"', '"smartdns"', '"adbyby"', '"ttyd"', '"zerotier-one"'
+    '"dns-forwarder"', '"AdGuardHome"', '"smartdns"', '"adbyby"', '"ttyd"', '"zerotier-one"',
+    "firmware_update_snapshot_frp_service"
 ))
 assert all(macro in background_snapshot for macro in (
-    "APP_SCUT", "APP_MENTOHUST", "APP_VLMCSD", "APP_IPERF3", "APP_TTYD", "APP_ZEROTIER"
+    "APP_SCUT", "APP_MENTOHUST", "APP_VLMCSD", "APP_IPERF3", "APP_TTYD", "APP_ZEROTIER", "APP_FRP"
 ))
 snapshot_daemon = block(rc_source, "firmware_update_snapshot_background_daemon(")
 assert "record_status != 0" in snapshot_daemon
@@ -53,6 +55,32 @@ assert "presence != PROCESS_PRESENCE_ABSENT" in service_snapshot_policy
 assert "presence != PROCESS_PRESENCE_RUNNING" in service_snapshot_policy
 assert "snapshot->observed_mask = 0;" in service_snapshot_policy
 assert "PROCESS_PRESENCE_UNKNOWN" in service_snapshot_test
+frp_presence = block(rc_source, "firmware_update_frp_process_presence(")
+assert 'system("/usr/bin/frp.sh status")' in frp_presence
+assert "WIFEXITED(wait_status)" in frp_presence
+assert "WEXITSTATUS(wait_status)" in frp_presence
+assert "case 3" not in frp_presence
+assert "return PROCESS_PRESENCE_RUNNING" in frp_presence
+assert "return PROCESS_PRESENCE_ABSENT" in frp_presence
+assert "return PROCESS_PRESENCE_UNKNOWN" in frp_presence
+frp_snapshot = block(rc_source, "firmware_update_snapshot_frp_service(")
+assert "APP_FRP" in frp_snapshot and "firmware_update_frp_process_presence" in frp_snapshot
+assert "FIRMWARE_UPDATE_SERVICE_FRP" in frp_snapshot
+frp_starter = block(rc_source, "firmware_update_start_frp(void)")
+assert 'system("/usr/bin/frp.sh start")' in frp_starter
+assert "WIFEXITED(wait_status)" in frp_starter
+assert "firmware_update_frp_process_presence" in frp_starter
+frp_restore = block(rc_source, "firmware_update_restore_frp_service(")
+assert "firmware_update_service_should_restore" in frp_restore
+assert "firmware_update_service_restore_action" in frp_restore
+assert "PROCESS_PRESENCE_UNKNOWN" not in frp_restore or "RESTORE_UNKNOWN" in frp_restore
+assert "firmware_update_start_frp()" in frp_restore
+assert 'case "status"' in frp_source or 'status)' in frp_source
+assert "return 3" in frp_source and "return 4" in frp_source
+assert "FIRMWARE_UPDATE_SERVICE_FRP" in service_snapshot_policy
+frp_order = block(service_snapshot_policy, "firmware_update_service_restore_order(")
+assert frp_order.index("FIRMWARE_UPDATE_SERVICE_FRP") < frp_order.index("FIRMWARE_UPDATE_SERVICE_TTYD")
+assert "test_frp_restore_requires_original_activity_and_confirmed_absence" in service_snapshot_test
 iptv_snapshot = block(rc_source, "firmware_update_snapshot_iptv_service(")
 assert all('"' + name + '"' in iptv_snapshot for name in (
     "igmpproxy", "udpxy", "msd_lite", "xupnpd"
@@ -78,7 +106,8 @@ assert all(name in background_restore for name in (
     "firmware_update_start_pppoe_relay", "start_upnp",
     "firmware_update_restore_eapol_service",
     "firmware_update_restore_usb_printer_service",
-    "firmware_update_restore_iptv_service"
+    "firmware_update_restore_iptv_service",
+    "firmware_update_restore_frp_service"
 ))
 adguard_starter = block(rc_source, "firmware_update_start_adguardhome(void)")
 assert '"/usr/bin/adguardhome.sh", "start"' in adguard_starter
