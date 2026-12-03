@@ -2043,6 +2043,9 @@ static int change_jumbo_frames_accept(u32 jumbo_frames_enabled)
 {
 	int status;
 
+	if (!mtk_esw_boolean_selector_is_valid(jumbo_frames_enabled))
+		return -EINVAL;
+
 	if (jumbo_frames_enabled)
 		jumbo_frames_enabled = 1;
 
@@ -2104,6 +2107,9 @@ static int change_igmp_snooping_control(u32 igmp_snooping_enabled)
 #if defined (CONFIG_RAETH_ESW_IGMP_SNOOP_HW)
 	u32 previous_enabled;
 	int status;
+
+	if (!mtk_esw_boolean_selector_is_valid(igmp_snooping_enabled))
+		return -EINVAL;
 
 	if (igmp_snooping_enabled)
 		igmp_snooping_enabled = 1;

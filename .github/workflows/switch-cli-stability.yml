@@ -3323,6 +3323,13 @@ jobs:
           jumbo_change = source.split("static int change_jumbo_frames_accept", 1)[1].split(
               "static void change_igmp_static_ports", 1
           )[0]
+          jumbo_boolean_guard = jumbo_change.index(
+              "mtk_esw_boolean_selector_is_valid(jumbo_frames_enabled)"
+          )
+          jumbo_boolean_reject = jumbo_change.index("return -EINVAL;", jumbo_boolean_guard)
+          jumbo_normalize = jumbo_change.index("if (jumbo_frames_enabled)")
+          assert jumbo_boolean_guard < jumbo_boolean_reject < jumbo_normalize
+          assert "test_mtk_esw_boolean_selector_is_strict" in test
           jumbo_apply_at = jumbo_change.index("status = esw_jumbo_control(")
           jumbo_error_at = jumbo_change.index("if (status != 0)", jumbo_apply_at)
           jumbo_cache_at = jumbo_change.index("g_jumbo_frames_enabled = jumbo_frames_enabled;")
@@ -3544,6 +3551,13 @@ jobs:
           snooping_control = source.split("static int change_igmp_snooping_control", 1)[1].split(
               "static int change_led_mode", 1
           )[0]
+          igmp_boolean_guard = snooping_control.index(
+              "mtk_esw_boolean_selector_is_valid(igmp_snooping_enabled)"
+          )
+          igmp_boolean_reject = snooping_control.index("return -EINVAL;", igmp_boolean_guard)
+          igmp_normalize = snooping_control.index("if (igmp_snooping_enabled)")
+          assert igmp_boolean_guard < igmp_boolean_reject < igmp_normalize
+          assert "test_mtk_esw_boolean_selector_is_strict" in test
           assert "g_igmp_snooping_enabled = previous_enabled;" in snooping_control
           assert "return status;" in snooping_control
           assert "ioctl_result = change_igmp_snooping_control(uint_value);" in ioctl_source
