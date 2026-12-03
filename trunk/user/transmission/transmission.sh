@@ -136,6 +136,22 @@ transmission_process_identity_matches()
 		return 1
 	}
 	[ "$transmission_actual_exe" = "$transmission_expected_exe" ] || return 1
+
+	# /proc/PID/stat and /proc/PID/exe are independent reads. Revalidate the
+	# start_time after resolving the executable before accepting this identity.
+	transmission_identity_initial_start_time="$transmission_stat_start_time"
+	if transmission_proc_stat "$transmission_identity_pid"; then
+		:
+	else
+		transmission_identity_recheck_status=$?
+		return "$transmission_identity_recheck_status"
+	fi
+	case "$transmission_stat_comm" in
+		transmission-da|transmission-daemon) ;;
+		*) return 1 ;;
+	esac
+	[ "$transmission_stat_start_time" = "$transmission_identity_initial_start_time" ] || return 1
+
 	if [ -n "$transmission_identity_required_start" ] &&
 	   [ "$transmission_stat_start_time" != "$transmission_identity_required_start" ]; then
 		return 1
