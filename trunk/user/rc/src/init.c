@@ -1021,6 +1021,8 @@ init_main_loop(void)
 	int early_sysctl_status;
 	int console_status;
 	int chdir_result, chdir_errno, directory_status;
+	int environment_status = 0;
+	int putenv_result, putenv_errno;
 	int mdev_status;
 	int signal_status;
 	int mask_status;
@@ -1096,9 +1098,18 @@ init_main_loop(void)
 	/* Setup shell environment */
 	{
 		const char *const *e;
-		/* Make sure environs is set to something sane */
-		for (e = environment; *e; e++)
-			putenv((char *) *e);
+		/* Continue independent assignments while retaining the first failure. */
+		for (e = environment; *e; e++) {
+			errno = 0;
+			putenv_result = putenv((char *) *e);
+			putenv_errno = errno;
+			environment_status = init_router_result_from_putenv(
+				environment_status, putenv_result, putenv_errno);
+		}
+		if (environment_status != 0)
+			logmessage(LOGNAME,
+				   "PID 1 environment setup failed (status=%d); router startup disabled",
+				   environment_status);
 	}
 
 	/* Setup signal handlers */
@@ -1122,7 +1133,7 @@ init_main_loop(void)
 
 	/* Required host prerequisites gate router init; service errors are degraded, not fatal. */
 	if (dev_init_status == 0 && nvram_node_result == 0 &&
-	    directory_status == 0 && signal_status == 0)
+	    directory_status == 0 && environment_status == 0 && signal_status == 0)
 		router_init_status = init_router();
 	router_init_status = init_router_result_merge_sysctl_status(
 		router_init_status, sysctl_status);
@@ -1132,6 +1143,7 @@ init_main_loop(void)
 	router_ready = (dev_init_status == 0 &&
 		       nvram_node_result == 0 &&
 		       directory_status == 0 &&
+		       environment_status == 0 &&
 		       signal_status == 0 &&
 		       init_router_status_is_ready(router_init_status));
 	if (!router_ready) {

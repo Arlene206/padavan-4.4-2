@@ -34,6 +34,17 @@ main(void)
 	assert(init_router_result_from_chdir(-1, ENOENT) == ENOENT);
 	assert(init_router_result_from_chdir(-1, EACCES) == EACCES);
 	assert(init_router_result_from_chdir(-1, 0) == EIO);
+	/* putenv failure gates startup and preserves the first errno. */
+	first_status = init_router_result_from_putenv(0, 0, ENOMEM);
+	assert(first_status == 0);
+	assert(init_router_result_from_putenv(0, -1, ENOMEM) == ENOMEM);
+	assert(init_router_result_from_putenv(0, -1, 0) == ENOMEM);
+	first_status = init_router_result_from_putenv(0, -1, EACCES);
+	first_status = init_router_result_from_putenv(first_status, -1, ENOMEM);
+	assert(first_status == EACCES);
+	first_status = init_router_result_from_putenv(0, -1, ENOMEM);
+	first_status = init_router_result_from_putenv(first_status, 0, 0);
+	assert(first_status == ENOMEM);
 
 	test_console_failure_degrades_without_blocking_router();
 

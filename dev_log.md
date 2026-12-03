@@ -1,3 +1,12 @@
+## 2026-12-03 — Fail closed when PID 1 cannot publish its base environment
+
+- Parent main SHA: 9e6153082e8024c7f93a9b1f68a6ad1634d4fa6c.
+- `init_main_loop()` ignored all `putenv()` results while setting the base PATH/SHELL/USER/HOME environment used by subsequently started services. A failed assignment could leave service command execution with an incomplete global environment while router initialization continued.
+- Added `init_router_result_from_putenv()` to preserve the first failure, capture errno immediately for each assignment, use ENOMEM when a failing implementation leaves errno unset, and continue attempting independent environment entries. PID 1 logs the failure and gates both `init_router()` and `router_ready` on success of all entries.
+- Extended `init_router_result_policy.c` with success, ENOMEM, errno-less failure and first-error-retention cases. Updated `check_dev_init_boot.py` and `check_nvram_transaction_boundary.py` to assert per-entry capture and the new environment gate. Firmware source changed; exact-head CI and exact-source XY-C1 build are pending. Physical L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Synchronize PID 1 cwd startup-gate assertions
 
 - Parent main SHA: 4450b7e1d1947473676c7f44895a4e324f8c5f03.

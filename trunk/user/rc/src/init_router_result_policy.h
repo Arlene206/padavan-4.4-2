@@ -22,6 +22,18 @@ init_router_result_from_chdir(int call_status, int saved_errno)
 	return saved_errno > 0 ? saved_errno : EIO;
 }
 
+/* Record a failed putenv without hiding earlier environment failures. */
+static inline int
+init_router_result_from_putenv(int first_status, int call_status,
+			       int saved_errno)
+{
+	if (first_status != 0)
+		return first_status;
+	if (call_status == 0)
+		return 0;
+	return saved_errno > 0 ? saved_errno : ENOMEM;
+}
+
 /* Retain the earliest nonzero status while independent boot work continues. */
 static inline int
 init_router_result_first_error(int first_status, int next_status)

@@ -454,6 +454,15 @@ assert "directory_status = init_router_result_from_chdir(chdir_result, chdir_err
 assert "errno = 0" in loop
 assert "if (directory_status != 0)" in loop
 assert "PID 1 working-directory setup failed" in loop
+assert "putenv_result = putenv((char *) *e)" in loop
+assert "putenv_errno = errno" in loop
+assert "environment_status = init_router_result_from_putenv(environment_status, putenv_result, putenv_errno)" in loop_compact
+assert "if (environment_status != 0)" in loop
+assert "PID 1 environment setup failed" in loop
+assert "init_router_result_from_putenv" in result_policy
+assert "saved_errno > 0 ? saved_errno : ENOMEM" in result_policy
+assert "init_router_result_from_putenv(0, -1, ENOMEM)" in result_test
+assert "first_status = init_router_result_from_putenv(first_status, -1, ENOMEM)" in result_test
 assert all(line.strip() != 'chdir("/");' for line in loop.splitlines()), "PID 1 must not use an unchecked standalone chdir call"
 assert "init_router_result_from_chdir" in result_policy
 assert "init_router_result_from_chdir(-1, ENOENT)" in result_test

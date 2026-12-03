@@ -33,11 +33,11 @@ If all checkpoint facts and the first action are already accurate, explicitly co
 
 ## Verification boundary
 
-- Parent main before this checker synchronization: `4450b7e1d1947473676c7f44895a4e324f8c5f03`.
-- PID 1 uses the checked `chdir("/")` status to gate router initialization and ready state. This commit synchronizes the boot and NVRAM transaction static assertions with the `directory_status == 0` condition; production C remains unchanged.
-- Exact-head PID 1 mdev security #47158607673 and AliyunDrive WebDAV #47158607898 were failing at the boot-checker contract; Process inventory/lifecycle #47158607847 also failed. The clock-policy test in the Process run is a separate failure and must be diagnosed from its own step log.
-- Product-source verification stays tied to XY-C1 run #47154784815 on SHA `d90e0fb2d3d1df73984d947b0aebe74aa9925f0c`; confirm Build, TRX and artifact steps before claiming L3. Physical-router L4 remains NOT VERIFIED.
+- Current main before this product change: `9e6153082e8024c7f93a9b1f68a6ad1634d4fa6c`.
+- PID 1 source previously gated startup on checked root CWD and safe NVRAM state, but still ignored failures from each `putenv()` assignment. This commit now captures each result/errno, retains the first error, continues independent environment assignments, logs once and gates router initialization/ready state on complete publication.
+- The existing Process inventory workflow compiles `init_router_result_policy.c` under GNU89 with ASan/UBSan. This commit extends that test and the boot/NVRAM source checkers; exact-head Actions are pending.
+- XY-C1 L3 evidence must be confirmed against exact product-source SHA `d90e0fb2d3d1df73984d947b0aebe74aa9925f0c` (#47154784815); do not rely on the older b578 build. Physical L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Check exact-head PID 1 mdev, Process inventory, AliyunDrive and NVRAM boundary Actions caused by this checker synchronization. Diagnose the separate Process clock-policy failure from the failed step log rather than conflating it with the source checker. If the NVRAM boundary still fails, inspect and fix the first actual failing assertion. Then continue the PID 1 `putenv()` ignored-return audit against bundled uClibc, with a regression test before production changes. Preserve L3 only for the exact product-source SHA whose XY-C1 Build, TRX and artifact steps all passed; physical L4 remains NOT VERIFIED.
+Check exact-head Process inventory, PID 1 mdev, AliyunDrive and NVRAM boundary workflows. The new `init_router_result_from_putenv()` tests must run under GNU89 + ASan/UBSan, and source checks must verify per-entry errno capture plus router-start gating. Inspect and resolve the earlier Process clock initialization policy failure from its failed step output; do not assume this putenv change fixes it. If host checks pass, continue adjacent PID 1 startup-result paths. Confirm exact d90 XY-C1 Build/TRX/artifact state before claiming L3; physical L4 remains NOT VERIFIED.
