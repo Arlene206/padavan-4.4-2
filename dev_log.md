@@ -1,3 +1,11 @@
+## 2026-12-04 — BusyBox archive audit checkpoint
+
+- Main parent: `8feef4a33f8b8ba83ae59c4ee72d088eeebfacd8`; frozen backup: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged).
+- Exact-head completed push workflows: MiniUPnP select descriptor bounds regression #47187537552 PASS; 802.1x event-loop signal and descriptor safety #47187537406 PASS; AI handoff documentation contract #47187537396 PASS; MiniUPnP UDP datagram receive framing regression #47187537326 PASS; MiniUPnP NFQUEUE SSDP packet framing regression #47187537517 PASS.
+- XY-C1 #47185476702 status: PASS; jobs=[{"name":"Cross-build XY-C1 firmware","status":"completed","conclusion":"success"}]; selected steps=[{"name":"Detect firmware production input changes","status":"completed","conclusion":"success"},{"name":"Build XY-C1","status":"completed","conclusion":"success"},{"name":"Verify TRX output","status":"completed","conclusion":"success"},{"name":"Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9","status":"completed","conclusion":"success"},{"name":"Report host-only validation","status":"completed","conclusion":"skipped"}]. Do not claim L3 unless Build, TRX verification and artifact upload all pass.
+- BusyBox archive extraction audit found existing absolute/parent path, symlink-parent, hardlink-source and overwrite checks. PAX/GNU long-name effective-path override tracing remains the next investigation; no source defect is claimed at this checkpoint.
+
+---
 ## 2026-12-04 — Refresh handoff after VPN/Redsocks and verify product build
 
 - Main parent SHA: `52238b68e2884cc0a3f99715f374c80f08c3363b`; frozen backup: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged).
