@@ -311,10 +311,11 @@ bb_tar_archive_member_size_is_bounded(off_t offset, off_t size, off_t maximum)
  * bytes before using it to advance a pointer into the allocated header.
  */
 static inline int
-bb_tar_pax_record_length_is_bounded(unsigned int record_length,
+bb_tar_pax_record_length_is_bounded(unsigned long record_length,
                                     unsigned int remaining)
 {
-	return record_length != 0U && record_length <= remaining;
+	return record_length != 0UL
+	    && record_length <= (unsigned long)remaining;
 }
 
 static inline int

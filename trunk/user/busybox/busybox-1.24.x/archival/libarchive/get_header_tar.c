@@ -87,6 +87,7 @@ static int process_pax_hdr(archive_handle_t *archive_handle, unsigned sz, int gl
 
 	while (sz != 0) {
 		char *end, *value, *equals;
+		unsigned long parsed_len;
 		unsigned len;
 		unsigned prefix_len;
 		char *size_value;
@@ -94,14 +95,14 @@ static int process_pax_hdr(archive_handle_t *archive_handle, unsigned sz, int gl
 		off_t pax_size;
 
 		/* Every record has this format: "LEN NAME=VALUE\n" */
-		len = bb_strtou(p, &end, 10);
+		parsed_len = bb_strtou(p, &end, 10);
 		/* expect errno to be EINVAL, because the character
 		 * following the digits should be a space
 		 * Validate the untrusted record length before advancing p: pointer
 		 * arithmetic beyond this bounded header buffer is undefined even if
 		 * the following unsigned-underflow check would reject the record.
 		 */
-		if (!bb_tar_pax_record_length_is_bounded(len, sz)
+		if (!bb_tar_pax_record_length_is_bounded(parsed_len, sz)
 		 || errno != EINVAL
 		 || *end != ' '
 		) {
@@ -112,6 +113,8 @@ static int process_pax_hdr(archive_handle_t *archive_handle, unsigned sz, int gl
 			//		archive_handle->offset - (sz + len));
 			break;
 		}
+		/* The bound above proves this conversion fits and is nonzero. */
+		len = (unsigned)parsed_len;
 		prefix_len = (unsigned)(end + 1 - p);
 		if (!bb_tar_pax_record_length_covers_prefix(len, prefix_len)
 		 || p[len - 1] != '\n'

@@ -175,6 +175,45 @@ def assert_malformed_pax_length_does_not_skip_following_member(busybox):
             raise AssertionError("malformed PAX left stale GNU K link metadata active")
 
 
+def assert_pax_record_length_does_not_truncate_before_bounds(busybox):
+    with tempfile.TemporaryDirectory(
+            prefix="busybox-tar-pax-wide-record-length-") as directory:
+        root = pathlib.Path(directory)
+        archive = root / "wide-record-length.tar"
+        output = root / "output"
+        output.mkdir()
+
+        # 2^32 + 18 wraps to 18 when parsed into a 32-bit unsigned int.
+        # The body is deliberately an otherwise valid local size override.
+        forged_record = b"4294967314 size=1\n"
+        if len(forged_record) != 18:
+            raise AssertionError("wide PAX length fixture no longer wraps to 18")
+        extension = make_header(
+            "PaxHeaders/wide-length", b"x",
+            octal_field(len(forged_record), 12)
+        )
+        payload = b"complete-member-payload-must-survive-invalid-PAX-length"
+        member = make_header(
+            "wide-length-member", b"0", octal_field(len(payload), 12)
+        )
+        archive.write_bytes(
+            extension + padded_tar_data(forged_record)
+            + member + padded_tar_data(payload) + bytes(1024)
+        )
+
+        result = run_tar(busybox, archive, output)
+        extracted = output / "wide-length-member"
+        if result.returncode != 0:
+            raise AssertionError(
+                "invalid oversized PAX record should be skipped safely: %s"
+                % result.stderr
+            )
+        if not extracted.is_file() or extracted.read_bytes() != payload:
+            raise AssertionError(
+                "wide PAX record length was truncated before remaining-byte validation"
+            )
+
+
 def assert_malformed_pax_record_boundaries_are_rejected(busybox):
     cases = (
         ("underlength-prefix", b"x", b"2 13 path=evil\n"),
@@ -2107,6 +2146,7 @@ def main():
     assert_out_of_range_device_components_are_rejected(busybox)
     assert_negative_base256_mtime_remains_supported(busybox)
     assert_malformed_pax_length_does_not_skip_following_member(busybox)
+    assert_pax_record_length_does_not_truncate_before_bounds(busybox)
     assert_malformed_pax_record_boundaries_are_rejected(busybox)
     assert_empty_symlink_target_is_rejected(busybox)
     assert_regular_entries_ignore_linkname(busybox)

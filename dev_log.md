@@ -789,3 +789,11 @@
 - Reused `bb_tar_octal_field_to_ull()` for all eight checksum bytes, retaining leading-space and trailing NUL/space compatibility while rejecting signs and non-padding bytes after termination. The legacy OldSun signed-byte checksum comparison remains unchanged.
 - Added archive regressions that mutate an otherwise valid header to use a leading-plus checksum or a NUL followed by junk; neither member may be extracted.
 - Exact-head BusyBox tar workflow #47216530593 on parent `0a93aeb757a4d91a0804c62a6af345b18b5afd2f` passed all host policy, source-contract and archive integration steps. The checksum hardening requires a fresh exact-head run.
+
+
+## 2026-12-03 — Validate PAX record lengths before narrowing to unsigned
+
+- `process_pax_hdr()` assigned `bb_strtou()`'s `unsigned long` result directly to an `unsigned` record length before checking it against the remaining bounded PAX payload. On 64-bit hosts, a declared length of `2^32 + 18` wrapped to 18 and could be accepted as a valid 18-byte `size=1` record, silently truncating the following member to one byte.
+- Keep the parsed value as `unsigned long`, reject it against the remaining header bytes first, and only then narrow to `unsigned` for pointer arithmetic. On 32-bit targets, `bb_strtou()` already reports range overflow; on 64-bit host builds, the remaining-length check now catches the same malformed declaration.
+- Added a GNU89 policy regression for values above UINT_MAX where the host type supports them, an archive-level crafted `4294967314 size=1\\n` record that must be skipped without changing the following member's contents, and checker assertions for the parse-before-narrow ordering.
+- This parser hardening requires a fresh exact-head BusyBox tar workflow before being considered validated.

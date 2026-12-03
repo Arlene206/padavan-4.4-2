@@ -113,6 +113,10 @@ def main():
     pax_skip = pax.split("if (!bb_tar_extended_header_size_is_bounded", 1)[1]
     malformed_pax = between(parser, "static int process_pax_hdr(", "char FAST_FUNC get_header_tar")
     require("malformed = 1;" in malformed_pax
+            and "unsigned long parsed_len;" in malformed_pax
+            and "parsed_len = bb_strtou(p, &end, 10);" in malformed_pax
+            and "bb_tar_pax_record_length_is_bounded(parsed_len, sz)" in malformed_pax
+            and "len = (unsigned)parsed_len;" in malformed_pax
             and "bb_tar_pax_record_length_covers_prefix(len, prefix_len)" in malformed_pax
             and "p[len - 1] != '\\n'" in malformed_pax
             and "memchr(end + 1, '=', len - prefix_len - 1)" in malformed_pax
@@ -277,6 +281,7 @@ def main():
             and "bb_tar_archive_member_size_is_bounded(1, 0, maximum)" in unit
             and "test_tar_block_offset_saturates_without_signed_overflow" in unit
             and "test_pax_record_length_covers_length_prefix" in unit
+            and "test_pax_record_length_wider_than_remaining_is_rejected_before_narrowing" in unit
             and "BB_TAR_EXTENDED_HEADER_MAX_SIZE" in unit,
             "unit regression must cover zero, limit, limit+1 and negative sizes")
     require("assert_out_of_range_device_components_are_rejected" in integration
@@ -308,6 +313,9 @@ def main():
             and "malformed PAX left stale GNU L name metadata active" in integration
             and "malformed PAX left stale GNU K link metadata active" in integration
             and "assert_malformed_pax_record_boundaries_are_rejected" in integration
+            and "assert_pax_record_length_does_not_truncate_before_bounds" in integration
+            and 'b"4294967314 size=1\\n"' in integration
+            and "wide PAX record length was truncated before remaining-byte validation" in integration
             and "malformed PAX record overrode the survivor path" in integration
             and "malformed PAX record left stale GNU L name active" in integration
             and "assert_symlink_parent_does_not_escape" in integration

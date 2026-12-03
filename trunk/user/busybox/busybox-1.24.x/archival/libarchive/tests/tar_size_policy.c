@@ -237,6 +237,18 @@ test_pax_record_length_is_bounded_before_cursor_advance(void)
 }
 
 static void
+test_pax_record_length_wider_than_remaining_is_rejected_before_narrowing(void)
+{
+#if ULONG_MAX > UINT_MAX
+	unsigned long truncated_length = (unsigned long)UINT_MAX + 18UL;
+
+	assert(truncated_length > UINT_MAX);
+	/* A cast to unsigned would turn this malicious length into 18. */
+	assert(!bb_tar_pax_record_length_is_bounded(truncated_length, 18U));
+#endif
+}
+
+static void
 test_pax_record_length_covers_length_prefix(void)
 {
 	assert(!bb_tar_pax_record_length_covers_prefix(0U, 0U));
@@ -341,6 +353,7 @@ main(void)
 	test_rejects_values_outside_a_32_bit_off_t();
 	test_rejects_invalid_output_and_limit();
 	test_pax_record_length_is_bounded_before_cursor_advance();
+	test_pax_record_length_wider_than_remaining_is_rejected_before_narrowing();
 	test_pax_record_length_covers_length_prefix();
 	test_extended_header_size_limit();
 	test_pax_size_decimal_parser_rejects_ambiguous_and_overflow_values();
