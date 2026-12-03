@@ -10,29 +10,29 @@ Record exact task, parent/commit SHA, tests and CI state before handing off. Pre
 
 ## Current repository state
 
-- Parent before this RTL8367 VLAN accept-mode validation slice: `0ab13d2ec198809176b3162f5ec7a22f60776068`.
+- Parent before this RTL8367 binary-selector slice: `e04aeb87ee47ba16edd587758c8aee17e9f2e106`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (immutable).
-- Main includes RTL8367 lossy VLAN field validation `bc2dc7e7fbbc4562a27ee7b7f89785b0921640f5` and 14-bit port-mask correction `0ab13d2ec198809176b3162f5ec7a22f60776068`.
-- The 14-port correction regression passed locally with GNU89 + ASan/UBSan (libasan preloaded for this runner). Exact-head Switch CLI #47229744884, AI docs #47229745035, workflow-size #47229744776, NVRAM #47229744988, process inventory #47229744976, 802.1x #47229744929, select #47229744828, UDP #47229744945, NFQUEUE #47229744897 and AP/router consumer #47229744821 were in progress or pending at last poll.
-- Exact-head Switch CLI for SHA `bc2dc7e` passed all VLAN regression steps but still had later RAETH MDIO steps to finish; workflow-size and AI docs also passed. XY-C1 #47229461411 was still in progress.
+- Main includes RTL8367 VLAN field validation `bc2dc7e7fbbc4562a27ee7b7f89785b0921640f5`, 14-bit VLAN mask correction `0ab13d2ec198809176b3162f5ec7a22f60776068` and VLAN accept-mode guard `e04aeb87ee47ba16edd587758c8aee17e9f2e106`.
+- Local RTL8367 VLAN regression (VID/FID/priority/port/tag/accept-mode) passed GNU89 + ASan/UBSan for e04.
+- Exact-head Actions for e04 were pending at last poll: Switch CLI #47230014040; AI docs #47230013974; workflow-size #47230014447; NVRAM #47230014166; XY-C1 #47230014025; process inventory #47230014171/#47230014114; 802.1x #47230014547; select #47230014303; UDP #47230014681; NFQUEUE #47230014089; AP/router #47230014219; HTTPD #47230014851.
 - Backup remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 
-## Active task — validate RTL8367 VLAN accept-frame mode
+## Active task — reject non-boolean RTL8367 control selectors
 
-- The CLI documents VLAN accept mode values as 0..2, matching Realtek's `ACCEPT_FRAME_TYPE_ALL`, `ACCEPT_FRAME_TYPE_TAG_ONLY` and `ACCEPT_FRAME_TYPE_UNTAG_ONLY` enum.
-- `phy_vlan_accept_port_mode()` previously passed the mode and port mask directly to the ioctl without rejecting values >2 or port bits outside the backend's 14-bit logical port range. The kernel may reject them later, but the public wrapper should enforce its own API contract consistently with the VLAN creation setters.
-- This slice validates mode 0..2 and masks within `0x3FFF` before the ioctl; host tests cover boundaries, invalid enum values and high reserved port bits.
-- Current source/policy/test/workflow/handoff/log change: THIS COMMIT (parent `0ab13d2ec198809176b3162f5ec7a22f60776068`).
+- CLI commands 41/42 (port power), 51/52 (iNIC isolation/disable), 75 (jumbo frames), 76 (Green Ethernet), 77 (EEE) and 78 (IGMP snooping) document binary 0/1 selectors.
+- Their low-level wrappers previously forwarded arbitrary values to the ioctl. Added a shared boolean policy and `-EINVAL` guards before ioctl for whole-port, WAN, LAN, iNIC, jumbo, green, EEE and IGMP controls.
+- Host tests exercise 0, 1, 2, 255 and UINT_MAX; source-contract checks every affected wrapper's guard precedes ioctl.
+- Current source/policy/test/workflow/handoff/log change: THIS COMMIT (parent `e04aeb87ee47ba16edd587758c8aee17e9f2e106`).
 
 ## Verification boundary
 
-- Local regression for the preceding 14-bit VLAN mask correction: GNU89 + ASan/UBSan PASS.
-- This accept-mode commit's local regression and exact-head Actions are pending after publication.
-- No firmware L3 or physical-router L4 success is implied.
+- Local preceding VLAN policy regression on e04: GNU89 + ASan/UBSan PASS.
+- Current boolean-selector regression and exact-head Actions are pending after publication.
+- No firmware L3 or physical-router L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and frozen backup, then inspect exact-head Switch CLI/RAETH, AI docs, workflow-size, NVRAM, process inventory and XY-C1 Actions for the accept-mode commit. Confirm the accept-mode test is run and its source contract passes. Continue with another clearly proven RTL8367 UAPI field boundary only after checking the actual backend contract. Do not claim firmware L3 until same-SHA XY-C1 Build, TRX verification and artifact upload all pass; physical L4 remains NOT VERIFIED.
+Fetch live main and immutable backup, then inspect exact-head Switch CLI, AI docs, workflow-size, NVRAM, process-inventory, XY-C1 and security regression Actions for the boolean-selector commit. Confirm all wrapper guards and the host test pass. Continue only with clearly proven RTL8367 API bounds from explicit CLI/SDK contracts. Do not claim firmware L3 until same-SHA XY-C1 Build, TRX verification and artifact upload all pass; physical L4 remains NOT VERIFIED.
 
 ## Documentation anti-churn guard
 

@@ -30,6 +30,7 @@
 #include "switch.h"
 #include "switch_link_mode_policy.h"
 #include "switch_rtl8367_vlan_policy.h"
+#include "switch_rtl8367_control_policy.h"
 #include "switch_status_policy.h"
 #include "switch_cli_parse_policy.h"
 
@@ -179,21 +180,33 @@ int phy_status_port_bytes(int port_id_uapi, uint64_t *rx, uint64_t *tx)
 
 int phy_storm_unicast_unknown(unsigned int storm_rate_mbps)
 {
+	if (!switch_rtl8367_boolean_selector_is_valid(storm_rate_mbps))
+		return -EINVAL;
+
 	return rtl8367_ioctl(RTL8367_IOCTL_STORM_UNICAST_UNK, 0, &storm_rate_mbps);
 }
 
 int phy_storm_multicast_unknown(unsigned int storm_rate_mbps)
 {
+	if (!switch_rtl8367_boolean_selector_is_valid(storm_rate_mbps))
+		return -EINVAL;
+
 	return rtl8367_ioctl(RTL8367_IOCTL_STORM_MULTICAST_UNK, 0, &storm_rate_mbps);
 }
 
 int phy_storm_multicast(unsigned int storm_rate_mbps)
 {
+	if (!switch_rtl8367_boolean_selector_is_valid(storm_rate_mbps))
+		return -EINVAL;
+
 	return rtl8367_ioctl(RTL8367_IOCTL_STORM_MULTICAST, 0, &storm_rate_mbps);
 }
 
 int phy_storm_broadcast(unsigned int storm_rate_mbps)
 {
+	if (!switch_rtl8367_boolean_selector_is_valid(storm_rate_mbps))
+		return -EINVAL;
+
 	return rtl8367_ioctl(RTL8367_IOCTL_STORM_BROADCAST, 0, &storm_rate_mbps);
 }
 
@@ -201,11 +214,17 @@ int phy_storm_broadcast(unsigned int storm_rate_mbps)
 
 int phy_led_mode_green(unsigned int led_green)
 {
+	if (!switch_rtl8367_boolean_selector_is_valid(led_green))
+		return -EINVAL;
+
 	return rtl8367_ioctl(RTL8367_IOCTL_LED_MODE_GROUP0, 0, &led_green);
 }
 
 int phy_led_mode_yellow(unsigned int led_yellow)
 {
+	if (!switch_rtl8367_boolean_selector_is_valid(led_yellow))
+		return -EINVAL;
+
 	return rtl8367_ioctl(RTL8367_IOCTL_LED_MODE_GROUP1, 0, &led_yellow);
 }
 
@@ -213,16 +232,25 @@ int phy_led_mode_yellow(unsigned int led_yellow)
 
 int phy_green_ethernet(unsigned int green_ethernet_on)
 {
+	if (!switch_rtl8367_boolean_selector_is_valid(green_ethernet_on))
+		return -EINVAL;
+
 	return rtl8367_ioctl(RTL8367_IOCTL_GREEN_ETHERNET, 0, &green_ethernet_on);
 }
 
 int phy_eee_lpi(unsigned int eee_lpi_on)
 {
+	if (!switch_rtl8367_boolean_selector_is_valid(eee_lpi_on))
+		return -EINVAL;
+
 	return rtl8367_ioctl(RTL8367_IOCTL_EEE_LPI, 0, &eee_lpi_on);
 }
 
 int phy_jumbo_frames(unsigned int jumbo_frames_on)
 {
+	if (!switch_rtl8367_boolean_selector_is_valid(jumbo_frames_on))
+		return -EINVAL;
+
 	return rtl8367_ioctl(RTL8367_IOCTL_JUMBO_FRAMES, 0, &jumbo_frames_on);
 }
 
@@ -243,6 +271,9 @@ int phy_igmp_static_port(int static_port)
 
 int phy_igmp_snooping(unsigned int igmp_snooping_on)
 {
+	if (!switch_rtl8367_boolean_selector_is_valid(igmp_snooping_on))
+		return -EINVAL;
+
 	return rtl8367_ioctl(RTL8367_IOCTL_IGMP_SNOOPING, 0, &igmp_snooping_on);
 }
 
@@ -250,25 +281,36 @@ int phy_igmp_snooping(unsigned int igmp_snooping_on)
 
 int phy_ports_power(int power_on)
 {
-	unsigned int ports_mask = (SWAPI_PORTMASK_LAN1 |
-				   SWAPI_PORTMASK_LAN2 |
-				   SWAPI_PORTMASK_LAN3 |
-				   SWAPI_PORTMASK_LAN4 |
-				   SWAPI_PORTMASK_LAN5 |
-				   SWAPI_PORTMASK_LAN6 |
-				   SWAPI_PORTMASK_LAN7 |
-				   SWAPI_PORTMASK_WAN);
+	unsigned int ports_mask;
+
+	if (!switch_rtl8367_boolean_selector_is_valid((unsigned int)power_on))
+		return -EINVAL;
+
+	ports_mask = (SWAPI_PORTMASK_LAN1 |
+		      SWAPI_PORTMASK_LAN2 |
+		      SWAPI_PORTMASK_LAN3 |
+		      SWAPI_PORTMASK_LAN4 |
+		      SWAPI_PORTMASK_LAN5 |
+		      SWAPI_PORTMASK_LAN6 |
+		      SWAPI_PORTMASK_LAN7 |
+		      SWAPI_PORTMASK_WAN);
 	return rtl8367_ioctl(RTL8367_IOCTL_PORTS_POWER, power_on, &ports_mask);
 }
 
 int phy_ports_wan_power(int power_on)
 {
+	if (!switch_rtl8367_boolean_selector_is_valid((unsigned int)power_on))
+		return -EINVAL;
+
 	unsigned int ports_wan = 1;
 	return rtl8367_ioctl(RTL8367_IOCTL_PORTS_WAN_LAN_POWER, power_on, &ports_wan);
 }
 
 int phy_ports_lan_power(int power_on)
 {
+	if (!switch_rtl8367_boolean_selector_is_valid((unsigned int)power_on))
+		return -EINVAL;
+
 	unsigned int ports_wan = 0;
 	return rtl8367_ioctl(RTL8367_IOCTL_PORTS_WAN_LAN_POWER, power_on, &ports_wan);
 }
@@ -282,11 +324,17 @@ int phy_bridge_mode(unsigned int bridge_mode, int isolated_mode)
 
 int phy_isolate_inic(unsigned int inic_isolated)
 {
+	if (!switch_rtl8367_boolean_selector_is_valid(inic_isolated))
+		return -EINVAL;
+
 	return rtl8367_ioctl(RTL8367_IOCTL_ISOLATE_INIC, 0, &inic_isolated);
 }
 
 int phy_disable_inic(unsigned int inic_disabled)
 {
+	if (!switch_rtl8367_boolean_selector_is_valid(inic_disabled))
+		return -EINVAL;
+
 	return rtl8367_ioctl(RTL8367_IOCTL_DISABLE_INIC, 0, &inic_disabled);
 }
 

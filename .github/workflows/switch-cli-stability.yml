@@ -71,6 +71,8 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/tests/link_mode_policy.c"
       - ".github/workflows/switch-cli-stability.yml"
       - "trunk/user/rc/src/switch_rtl8367.c"
+      - "trunk/user/rc/src/switch_rtl8367_control_policy.h"
+      - "trunk/user/rc/src/tests/switch_rtl8367_control_policy.c"
       - "trunk/user/rc/src/switch_rtl8367_vlan_policy.h"
       - "trunk/user/rc/src/tests/switch_rtl8367_vlan_policy.c"
       - "trunk/user/rc/src/switch_mtk_esw.c"
@@ -161,6 +163,8 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/tests/link_mode_policy.c"
       - ".github/workflows/switch-cli-stability.yml"
       - "trunk/user/rc/src/switch_rtl8367.c"
+      - "trunk/user/rc/src/switch_rtl8367_control_policy.h"
+      - "trunk/user/rc/src/tests/switch_rtl8367_control_policy.c"
       - "trunk/user/rc/src/switch_rtl8367_vlan_policy.h"
       - "trunk/user/rc/src/tests/switch_rtl8367_vlan_policy.c"
       - "trunk/user/rc/src/switch_mtk_esw.c"
@@ -895,6 +899,52 @@ jobs:
           assert "return -EINVAL;" in accept
           assert "accept_mode >= 0 && accept_mode <= 2" in policy
           print("RTL8367 public VLAN APIs validate full-width arguments before ioctl packing: PASS")
+          PY
+      - name: Compile and run RTL8367 binary control selector regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/switch_rtl8367_control_policy.c \
+            -o /tmp/switch-rtl8367-control-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/switch-rtl8367-control-policy
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/rc/src/switch_rtl8367.c").read_text()
+          signatures = (
+              ("int phy_ports_power(int power_on)", "power_on"),
+              ("int phy_ports_wan_power(int power_on)", "(unsigned int)power_on"),
+              ("int phy_ports_lan_power(int power_on)", "(unsigned int)power_on"),
+              ("int phy_green_ethernet(unsigned int green_ethernet_on)", "green_ethernet_on"),
+              ("int phy_eee_lpi(unsigned int eee_lpi_on)", "eee_lpi_on"),
+              ("int phy_jumbo_frames(unsigned int jumbo_frames_on)", "jumbo_frames_on"),
+              ("int phy_igmp_snooping(unsigned int igmp_snooping_on)", "igmp_snooping_on"),
+              ("int phy_isolate_inic(unsigned int inic_isolated)", "inic_isolated"),
+              ("int phy_disable_inic(unsigned int inic_disabled)", "inic_disabled"),
+          )
+
+          def body(signature):
+              start = source.index(signature)
+              brace = source.index("{", start)
+              depth = 0
+              for position in range(brace, len(source)):
+                  if source[position] == "{":
+                      depth += 1
+                  elif source[position] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return source[brace + 1:position]
+              raise AssertionError("unterminated function: " + signature)
+
+          for signature, parameter in signatures:
+              function = body(signature)
+              guard = "switch_rtl8367_boolean_selector_is_valid(" + parameter + ")"
+              assert guard in function, signature
+              assert function.index(guard) < function.index("rtl8367_ioctl("), signature
+              assert "return -EINVAL;" in function, signature
+          print("RTL8367 on/off wrappers reject non-boolean selectors before ioctl: PASS")
           PY
       - name: Verify both switch ioctl wrappers reject truncated parameters
         run: |

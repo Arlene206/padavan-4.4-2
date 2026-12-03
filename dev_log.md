@@ -1,3 +1,11 @@
+## 2026-12-03 — Reject non-boolean RTL8367 on/off selectors
+
+- RTL8367 CLI commands for port power, iNIC isolation/disable, jumbo-frame acceptance, Green Ethernet, EEE and IGMP/MLD snooping document binary values, but the corresponding low-level wrappers forwarded any integer/unsigned selector to ioctl.
+- Added `switch_rtl8367_boolean_selector_is_valid()` and reject values outside 0/1 with `-EINVAL` before ioctl for whole-port, WAN, LAN, iNIC, jumbo, green, EEE and IGMP controls.
+- Added GNU89 + ASan/UBSan host coverage for 0, 1, 2, 255 and UINT_MAX, plus source-contract coverage across all nine wrappers.
+- Parent `e04aeb87ee47ba16edd587758c8aee17e9f2e106`: RTL8367 VLAN regression passed locally with GNU89 + ASan/UBSan. Switch CLI #47230014040, AI docs #47230013974, workflow-size #47230014447, NVRAM #47230014166, XY-C1 #47230014025, process inventory #47230014171/#47230014114, 802.1x #47230014547, select #47230014303, UDP #47230014681, NFQUEUE #47230014089, AP/router #47230014219 and HTTPD #47230014851 were pending/in progress at last poll.
+- No firmware or physical-router validation is implied.
+
 ## 2026-12-03 — Validate RTL8367 VLAN accept-frame mode before ioctl
 
 - `phy_vlan_accept_port_mode()` previously forwarded the selector and port mask without validating them. The CLI documents mode values 0..2, corresponding to the SDK's ALL, TAG_ONLY and UNTAG_ONLY accept-frame enum values; the legacy RTL8367 API uses a 14-bit port domain (0..13).
