@@ -80,15 +80,26 @@ def main():
         '/* This tar reader has no persistent global path/linkpath state.',
     )
     require("if (global)" in pax_size_parse
-            and '"unsupported global PAX size attribute"' in pax_size_parse
+            and "pending_global_size_set = 0;" in pax_size_parse
+            and "pending_global_size_set = 1;" in pax_size_parse
+            and "global_size_changed = 1;" in pax_size_parse
+            and '"invalid global PAX size attribute"' in pax_size_parse
+            and "archive_handle->tar__pax_size_deleted = 1;" in pax_size_parse
+            and "archive_handle->tar__pax_size_deleted = 0;" in pax_size_parse
             and "size_length == 0" in pax_size_parse
-            and "archive_handle->tar__pax_size_set = 0;" in pax_size_parse
             and "bb_tar_pax_size_to_off_t" in pax_size_parse
             and "archive_handle->tar__pax_size_set = 1;" in pax_size_parse,
-            "per-file PAX size must be strictly parsed, one-shot, and global size must fail closed")
+            "global and per-file PAX sizes must be strictly parsed with local empty-value precedence")
+    require("if (global && !malformed && global_size_changed)" in malformed_pax
+            and "archive_handle->tar__pax_global_size = pending_global_size;" in malformed_pax
+            and "archive_handle->tar__pax_global_size_set = pending_global_size_set;" in malformed_pax,
+            "malformed global PAX headers must not partially update persistent size")
     require("off_t tar__pax_size;" in archive_header
-            and "smallint tar__pax_size_set;" in archive_header,
-            "archive handle must own per-file PAX size state")
+            and "smallint tar__pax_size_set;" in archive_header
+            and "off_t tar__pax_global_size;" in archive_header
+            and "smallint tar__pax_size_deleted;" in archive_header
+            and "smallint tar__pax_global_size_set;" in archive_header,
+            "archive handle must own local and persistent global PAX size state")
 
     require('archive_handle->tar__longname = value[0] ? xstrdup(value) : NULL;' in malformed_pax
             and 'archive_handle->tar__linkname = value[0] ? xstrdup(value) : NULL;' in malformed_pax,
@@ -141,13 +152,15 @@ def main():
 
     pax_apply = between(
         parser,
-        "if (archive_handle->tar__pax_size_set) {",
+        "if (archive_handle->tar__pax_size_set",
         "#if ENABLE_FEATURE_TAR_GNU_EXTENSIONS\n\tif (p_longname)",
     )
-    require("tar.typeflag == '0' || tar.typeflag == '7'" in pax_apply
+    require("archive_handle->tar__pax_global_size_set" in pax_apply
+            and "archive_handle->tar__pax_size_deleted" in pax_apply
+            and "archive_handle->tar__pax_global_size" in pax_apply
             and "file_header->size = pax_size;" in pax_apply
             and "nonzero PAX size for non-regular member" in pax_apply,
-            "PAX size must replace regular-file payload length and reject unsupported special-member data")
+            "local PAX size must override persistent global size, with empty local values suppressing one member")
     member_extent_start = parser.rfind(
         "if (!bb_tar_archive_member_size_is_bounded(archive_handle->offset,"
     )
@@ -233,7 +246,10 @@ def main():
             and "PAX size override failed on streamed input" in integration
             and "assert_pax_size_zero_and_nonzero_hardlink_behavior" in integration
             and "nonzero PAX size on hardlink was not rejected" in integration
-            and "unsupported global PAX size was silently accepted" in integration
+            and "assert_global_pax_size_persists_and_local_override_precedes_it" in integration
+            and "assert_empty_local_pax_size_suppresses_global_for_one_member" in integration
+            and "assert_malformed_global_pax_size_does_not_commit_partial_update" in integration
+            and "invalid global PAX size was silently accepted" in integration
             and "invalid per-file PAX size attribute" in integration
             and "empty PAX size did not restore the ustar size field" in integration
             and "GNU K target override escaped extraction root" in integration

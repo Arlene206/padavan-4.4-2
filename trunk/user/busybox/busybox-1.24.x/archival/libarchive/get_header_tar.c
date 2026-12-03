@@ -67,6 +67,9 @@ static int process_pax_hdr(archive_handle_t *archive_handle, unsigned sz, int gl
 	char *buf, *p;
 	unsigned blk_sz;
 	int malformed = 0;
+	off_t pending_global_size = archive_handle->tar__pax_global_size;
+	smallint pending_global_size_set = archive_handle->tar__pax_global_size_set;
+	int global_size_changed = 0;
 
 	if (!bb_tar_archive_member_size_is_bounded(archive_handle->offset,
 						  (off_t)sz, OFF_T_MAX))
@@ -131,19 +134,34 @@ static int process_pax_hdr(archive_handle_t *archive_handle, unsigned sz, int gl
 		 * values, so reject a global override rather than misframe the stream.
 		 */
 		if (is_prefixed_with(value, "size=")) {
-			if (global)
-				bb_error_msg_and_die("unsupported global PAX size attribute");
 			size_value = value + sizeof("size=") - 1;
 			size_length = (size_t)(p - 1 - size_value);
-			if (size_length == 0) {
+			if (global) {
+				/* Stage global changes so a malformed later record cannot
+				 * partially publish this header's persistent attributes.
+				 */
+				if (size_length == 0) {
+					pending_global_size_set = 0;
+				} else {
+					if (bb_tar_pax_size_to_off_t(size_value, size_length,
+								     OFF_T_MAX, &pax_size) != 0)
+						bb_error_msg_and_die("invalid global PAX size attribute");
+					pending_global_size = pax_size;
+					pending_global_size_set = 1;
+				}
+				global_size_changed = 1;
+			} else if (size_length == 0) {
+				/* Suppress the global value for this member only. */
 				archive_handle->tar__pax_size_set = 0;
-				continue;
+				archive_handle->tar__pax_size_deleted = 1;
+			} else {
+				if (bb_tar_pax_size_to_off_t(size_value, size_length,
+							     OFF_T_MAX, &pax_size) != 0)
+					bb_error_msg_and_die("invalid per-file PAX size attribute");
+				archive_handle->tar__pax_size = pax_size;
+				archive_handle->tar__pax_size_set = 1;
+				archive_handle->tar__pax_size_deleted = 0;
 			}
-			if (bb_tar_pax_size_to_off_t(size_value, size_length,
-						     OFF_T_MAX, &pax_size) != 0)
-				bb_error_msg_and_die("invalid per-file PAX size attribute");
-			archive_handle->tar__pax_size = pax_size;
-			archive_handle->tar__pax_size_set = 1;
 			continue;
 		}
 
@@ -200,6 +218,11 @@ static int process_pax_hdr(archive_handle_t *archive_handle, unsigned sz, int gl
 	}
 
 	free(buf);
+	/* A malformed global header must not partially replace persistent values. */
+	if (global && !malformed && global_size_changed) {
+		archive_handle->tar__pax_global_size = pending_global_size;
+		archive_handle->tar__pax_global_size_set = pending_global_size_set;
+	}
 	return malformed ? -1 : 0;
 }
 
@@ -432,6 +455,7 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 	case 'x': {	/* pax extended header */
 		if (!bb_tar_extended_header_size_is_bounded(file_header->size)) { /* paranoia */
 			archive_handle->tar__pax_size_set = 0;
+			archive_handle->tar__pax_size_deleted = 0;
 #if ENABLE_FEATURE_TAR_GNU_EXTENSIONS
 			/* An invalid PAX header breaks the pending GNU L/K sequence. */
 			free(p_longname);
@@ -443,6 +467,7 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 		}
 		if (process_pax_hdr(archive_handle, file_header->size, (tar.typeflag == 'g')) != 0) {
 			archive_handle->tar__pax_size_set = 0;
+			archive_handle->tar__pax_size_deleted = 0;
 #if ENABLE_FEATURE_TAR_GNU_EXTENSIONS
 			/* A malformed PAX record also terminates pending GNU L/K metadata. */
 			free(p_longname);
@@ -528,13 +553,17 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 		bb_error_msg_and_die("unknown typeflag: 0x%x", tar.typeflag);
 	}
 
-	/* Apply a one-shot PAX size override only to regular data members. A
-	 * nonzero override on links or special entries is unsupported because
-	 * their type-specific data framing is not implemented here.
+	/*
+	 * A local x-header size overrides the persistent global g-header size.
+	 * An empty local value suppresses the global value for this member only.
 	 */
-	if (archive_handle->tar__pax_size_set) {
-		off_t pax_size = archive_handle->tar__pax_size;
-		archive_handle->tar__pax_size_set = 0;
+	if (archive_handle->tar__pax_size_set
+	 || (!archive_handle->tar__pax_size_deleted
+	     && archive_handle->tar__pax_global_size_set)
+	) {
+		off_t pax_size = archive_handle->tar__pax_size_set
+			? archive_handle->tar__pax_size
+			: archive_handle->tar__pax_global_size;
 		if (tar.typeflag == '0' || tar.typeflag == '7') {
 			if (S_ISREG(file_header->mode))
 				file_header->size = pax_size;
@@ -544,6 +573,8 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 			bb_error_msg_and_die("nonzero PAX size for non-regular member");
 		}
 	}
+	archive_handle->tar__pax_size_set = 0;
+	archive_handle->tar__pax_size_deleted = 0;
 
 #if ENABLE_FEATURE_TAR_GNU_EXTENSIONS
 	if (p_longname) {
