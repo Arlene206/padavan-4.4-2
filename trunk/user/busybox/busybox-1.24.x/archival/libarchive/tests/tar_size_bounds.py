@@ -1569,6 +1569,85 @@ def assert_pax_size_streaming_input_preserves_following_member(busybox):
             raise AssertionError("streamed PAX size corrupted following-member framing")
 
 
+
+def assert_pax_size_zero_and_nonzero_hardlink_behavior(busybox):
+    with tempfile.TemporaryDirectory(
+            prefix="busybox-tar-pax-size-hardlink-zero-") as directory:
+        root = pathlib.Path(directory)
+        archive = root / "pax-size-hardlink-zero.tar"
+        output = root / "output"
+        output.mkdir()
+
+        target_payload = b"hardlink-target-data"
+        target = make_header(
+            "target", b"0", octal_field(len(target_payload), 12)
+        )
+        record = make_pax_record("size", "0")
+        extension = make_header(
+            "PaxHeaders/hardlink-zero", b"x", octal_field(len(record), 12)
+        )
+        hardlink = make_header(
+            "hardlink-zero", b"1", octal_field(0, 12), linkname=b"target"
+        )
+        archive.write_bytes(
+            target + padded_tar_data(target_payload)
+            + extension + padded_tar_data(record)
+            + hardlink + bytes(1024)
+        )
+
+        result = run_tar(busybox, archive, output)
+        extracted_target = output / "target"
+        extracted_link = output / "hardlink-zero"
+        if result.returncode != 0:
+            raise AssertionError(
+                "zero PAX size should preserve a data-less hardlink: %s" % result.stderr
+            )
+        if (not extracted_target.is_file()
+                or extracted_target.read_bytes() != target_payload):
+            raise AssertionError("hardlink source was not extracted")
+        if not extracted_link.is_file():
+            raise AssertionError("zero-size PAX hardlink was not created")
+        target_stat = extracted_target.stat()
+        link_stat = extracted_link.stat()
+        if (target_stat.st_dev, target_stat.st_ino) != (
+                link_stat.st_dev, link_stat.st_ino):
+            raise AssertionError("zero PAX size converted a hardlink into a copy")
+
+    with tempfile.TemporaryDirectory(
+            prefix="busybox-tar-pax-size-hardlink-nonzero-") as directory:
+        root = pathlib.Path(directory)
+        archive = root / "pax-size-hardlink-nonzero.tar"
+        output = root / "output"
+        output.mkdir()
+
+        target_payload = b"hardlink-target-data"
+        target = make_header(
+            "target", b"0", octal_field(len(target_payload), 12)
+        )
+        record = make_pax_record("size", "1")
+        extension = make_header(
+            "PaxHeaders/hardlink-nonzero", b"x", octal_field(len(record), 12)
+        )
+        hardlink = make_header(
+            "hardlink-nonzero", b"1", octal_field(0, 12), linkname=b"target"
+        )
+        archive.write_bytes(
+            target + padded_tar_data(target_payload)
+            + extension + padded_tar_data(record)
+            + hardlink + bytes(1024)
+        )
+
+        result = run_tar(busybox, archive, output)
+        extracted_link = output / "hardlink-nonzero"
+        if (result.returncode == 0
+                or "nonzero PAX size for non-regular member" not in result.stderr):
+            raise AssertionError(
+                "nonzero PAX size on hardlink was not rejected: %s" % result.stderr
+            )
+        if extracted_link.exists() or extracted_link.is_symlink():
+            raise AssertionError("unsupported nonzero-size hardlink was created")
+
+
 def main():
     if len(sys.argv) != 2:
         print("usage: tar_size_bounds.py BUSYBOX", file=sys.stderr)
@@ -1601,6 +1680,7 @@ def main():
     assert_invalid_and_unsupported_pax_sizes_are_rejected(busybox)
     assert_bad_pax_headers_clear_pending_size(busybox)
     assert_pax_size_streaming_input_preserves_following_member(busybox)
+    assert_pax_size_zero_and_nonzero_hardlink_behavior(busybox)
     assert_parser_overrides_cannot_escape(busybox)
     assert_pax_path_override_cannot_follow_symlink_parent(busybox)
     assert_oversized_gnu_longname_is_skipped(busybox)
