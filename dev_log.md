@@ -1,3 +1,11 @@
+## 2026-12-03 — Tolerate the removed optional Shadowsocks tunnel helper
+
+- The current Shadowsocks UI has no tunnel controls, the package installs the current `scripts/` directory wholesale but that directory has no `ss-tunnel.sh`, and the legacy tunnel NVRAM keys remain only in defaults. Nevertheless, `stop_services()` still unconditionally called the missing script, making an optional removed feature capable of failing firmware-update teardown.
+- Added a fail-closed helper availability check: ENOENT means the obsolete optional feature is absent/inactive; permission and other lookup errors remain errors. Stop/start still invoke the legacy script when it is present, and the existing NVRAM start gate and stop-before-start restart order remain intact.
+- Extended the Shadowsocks source-contract checker and its push/PR path filters to cover `services.c`. Exact-SHA host and XY-C1 Actions are required; no firmware or hardware result is claimed here.
+
+---
+
 ## 2026-12-03 — Restore mandatory handoff checkpoint contract
 
 - Exact source SHA `27b6610efddb914bae5bcd4eb0deb765bf8d333e` passed the Process lifecycle run, including both SQM shell regressions, C rollback policy tests and firmware-notification source checks. XY-C1 remained PENDING at its target Build step.

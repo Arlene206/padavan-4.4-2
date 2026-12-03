@@ -1845,15 +1845,69 @@ int restart_ss(void)
 	return start_ss_with_mode(ss_enable);
 }
 
-int stop_ss_tunnel(void){
-	return eval("/usr/bin/ss-tunnel.sh","stop");
+/*
+ * The legacy tunnel UI and launcher were removed, but the NVRAM key and RC
+ * lifecycle hooks remain for compatibility with old configurations.  Do not
+ * turn a missing optional helper into a failure for stop_services() (notably
+ * firmware-update teardown); still fail closed for lookup errors other than
+ * an ordinary ENOENT.
+ */
+static int
+ss_tunnel_script_status(int *available)
+{
+	if (available == NULL)
+		return EINVAL;
+
+	*available = 0;
+	if (access("/usr/bin/ss-tunnel.sh", X_OK) == 0) {
+		*available = 1;
+		return 0;
+	}
+	if (errno == ENOENT)
+		return 0;
+
+	return errno > 0 ? errno : EIO;
+}
+
+int stop_ss_tunnel(void)
+{
+	int available = 0;
+	int status = ss_tunnel_script_status(&available);
+
+	if (status != 0) {
+		logmessage(LOGNAME,
+			   "Shadowsocks tunnel helper lookup failed (status=%d)",
+			   status);
+		return status;
+	}
+	if (!available) {
+		logmessage(LOGNAME,
+			   "Shadowsocks tunnel helper is not installed; legacy tunnel is inactive");
+		return 0;
+	}
+	return eval("/usr/bin/ss-tunnel.sh", "stop");
 }
 
 static int
 start_ss_tunnel_with_mode(int ss_tunnel_mode)
 {
+	int available = 0;
+	int status;
+
 	if (ss_tunnel_mode != 1)
 		return 0;
+	status = ss_tunnel_script_status(&available);
+	if (status != 0) {
+		logmessage(LOGNAME,
+			   "Shadowsocks tunnel helper lookup failed (status=%d)",
+			   status);
+		return status;
+	}
+	if (!available) {
+		logmessage(LOGNAME,
+			   "Shadowsocks tunnel helper is not installed; legacy tunnel is inactive");
+		return 0;
+	}
 	return eval("/usr/bin/ss-tunnel.sh", "start");
 }
 

@@ -25,8 +25,22 @@ def ordered(source: str, tokens: tuple[str, ...], label: str) -> None:
         require(found >= 0, f"{label}: missing or out-of-order {token!r}")
         position = found
 
+def c_function(source: str, signature: str) -> str:
+    start = source.index(signature)
+    opening = source.index("{", start)
+    depth = 0
+    for pos in range(opening, len(source)):
+        if source[pos] == "{":
+            depth += 1
+        elif source[pos] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[start:pos + 1]
+    raise AssertionError("unterminated C function: " + signature)
+
 
 script = read("trunk/user/shadowsocks/scripts/shadowsocks.sh")
+services_source = read("trunk/user/rc/src/services.c")
 monitor = read("trunk/user/shadowsocks/scripts/ss-monitor")
 helper = read("trunk/user/shadowsocks/scripts/shadowsocks_process_lifecycle.sh")
 makefile = read("trunk/user/shadowsocks/Makefile")
@@ -640,6 +654,29 @@ require("dhcp-script=/tmp/attacker.sh" in adblock_test and
         "conf-file=/tmp/attacker.conf" in adblock_test,
         "adblock regression must reject arbitrary dnsmasq directive injection")
 print("Downloaded dnsmasq directive whitelist contract: PASS")
+
+ss_tunnel_probe = c_function(services_source, "ss_tunnel_script_status(int *available)")
+ss_tunnel_stop = c_function(services_source, "stop_ss_tunnel(void)")
+ss_tunnel_start = c_function(services_source, "start_ss_tunnel_with_mode(int ss_tunnel_mode)")
+ss_tunnel_restart = c_function(services_source, "restart_ss_tunnel(void)")
+require('access("/usr/bin/ss-tunnel.sh", X_OK)' in ss_tunnel_probe and
+        "errno == ENOENT" in ss_tunnel_probe and
+        "return errno > 0 ? errno : EIO;" in ss_tunnel_probe,
+        "legacy tunnel helper lookup must distinguish ENOENT from other inspection failures")
+require("ss_tunnel_script_status(&available)" in ss_tunnel_stop and
+        "if (!available)" in ss_tunnel_stop and
+        "legacy tunnel is inactive" in ss_tunnel_stop and
+        'eval("/usr/bin/ss-tunnel.sh", "stop")' in ss_tunnel_stop,
+        "stop_services must tolerate the removed optional helper but still stop it when installed")
+require("if (ss_tunnel_mode != 1)" in ss_tunnel_start and
+        "ss_tunnel_script_status(&available)" in ss_tunnel_start and
+        "if (!available)" in ss_tunnel_start and
+        'eval("/usr/bin/ss-tunnel.sh", "start")' in ss_tunnel_start,
+        "legacy tunnel restart must preserve its NVRAM gate and avoid launching an absent helper")
+require("stop_ss_tunnel()" in ss_tunnel_restart and
+        "start_ss_tunnel_with_mode(ss_tunnel_mode)" in ss_tunnel_restart,
+        "legacy tunnel restart must preserve stop-before-start ordering")
+print("Shadowsocks legacy tunnel helper availability contract: PASS")
 
 cgroup_helpers = script[script.index("ss_cgroup_mkdir() {"):script.index("cgroups_cleanup() {")]
 cgroup_init = cgroup_helpers[cgroup_helpers.index("cgroups_init() {"):]

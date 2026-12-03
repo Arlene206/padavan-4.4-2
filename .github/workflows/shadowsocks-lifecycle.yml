@@ -16,6 +16,7 @@ on:
       - 'trunk/user/busybox/busybox-1.24.x/procps/Config.src'
       - 'trunk/user/busybox/busybox-1.24.x/procps/pgrep.c'
       - 'scripts/check_shadowsocks_lifecycle.py'
+      - 'trunk/user/rc/src/services.c'
       - '.github/workflows/shadowsocks-lifecycle.yml'
   pull_request:
     paths:
@@ -32,6 +33,7 @@ on:
       - 'trunk/user/busybox/busybox-1.24.x/procps/Config.src'
       - 'trunk/user/busybox/busybox-1.24.x/procps/pgrep.c'
       - 'scripts/check_shadowsocks_lifecycle.py'
+      - 'trunk/user/rc/src/services.c'
       - '.github/workflows/shadowsocks-lifecycle.yml'
   workflow_dispatch:
 

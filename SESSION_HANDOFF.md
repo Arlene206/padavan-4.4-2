@@ -3,37 +3,39 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; default branch `main`.
-- Current source commit: `27b6610efddb914bae5bcd4eb0deb765bf8d333e` (SQM start failure propagation and partial-setup cleanup).
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and untouched.
-- Main-only Git Data API writes are required: create every blob, one complete tree and one commit with the observed parent, then update `main` using `force:false` and exact `expected_sha`. No branches, PRs or force-pushes.
+- Main code baseline: `27b6610efddb914bae5bcd4eb0deb765bf8d333e` (SQM startup error propagation). The current main also includes handoff-validation repair `3b4e0c12a2f4e8e62ba2fcdf6184838c40f93f6e`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not update it.
+- Work only on `main`. For each logical slice, create all blobs, one complete tree, one commit with the observed parent, then update `main` with `force:false` and exact `expected_sha`. Never force-push or create branches/PRs.
 
 ## Active task
 
-Close the SQM startup status gap and complete exact-source firmware verification.
+Prevent a stale optional Shadowsocks tunnel hook from making firmware teardown fail.
 
-The SQM firmware rollback slice already provides read-only state inventory (RUNNING/ABSENT/UNKNOWN), idempotent inactive stop, first-error-preserving stop-all and selective rollback through the normal `start_sqm()` NVRAM gate. A source audit found that `start-sqm` previously chained `sqm_start && write_state_file ...` but unconditionally exited 0. Commit `27b6610efddb914bae5bcd4eb0deb765bf8d333e` now preserves the primary failure status, calls the shaper cleanup hook after failed start/state publication, removes partial state files, and returns success only after both stages succeed. Its new shell regression covers shaper failure, failed partial state write, cleanup-error status preservation and success.
+The current Shadowsocks ASP has no tunnel UI, the current package Makefile installs its scripts directory wholesale but that directory has no `ss-tunnel.sh`, and the old tunnel NVRAM keys remain only in defaults. However, `stop_services()` still invokes `stop_ss_tunnel()` unconditionally under `APP_SHADOWSOCKS`, and the function attempted to execute the absent helper. Since stop errors are collected and propagated by firmware-update teardown, a removed optional feature could block an otherwise valid update.
 
-Exact push Actions for `27b6610efddb914bae5bcd4eb0deb765bf8d333e`:
-- Process inventory and lifecycle fail-closed regression #47079256194: PASS. This includes both SQM state/stop and new SQM start rollback shell regressions, the C snapshot/rollback policy regression and firmware notification source checks.
-- Process lifecycle inventory #47079256359: PASS.
-- GitHub Actions Workflow File Size Guard #47079256286: PASS.
-- MiniUPnP UDP receive #47079256290, descriptor bounds #47079256294, NFQUEUE framing #47079256306, and 802.1x event-loop signal/descriptor #47079256390: PASS.
-- AI handoff documentation contract #47079256334: FAIL because this checkpoint rewrite omitted the validator-required exact sentence `The checkpoint is mandatory; a document edit is conditional.` and standard section headings. This document correction restores the contract; its new exact-SHA run must be checked.
-- XY-C1 Firmware Validation #47079256254: PENDING at last inspection; host checks had passed and target Build `XY-C1` was still running. TRX verification and artifact upload were pending. No L3 claim yet.
+The source slice now being committed adds a script-availability helper. An ordinary `ENOENT` treats the unsupported optional tunnel as inactive, allowing stop/start to no-op when the old helper is absent; other access/permission errors still fail closed. The legacy script is still invoked when installed, and the NVRAM gate and stop-before-start order are preserved. The Shadowsocks source-contract checker and dedicated workflow are wired to validate this behavior.
+
+## Completed SQM and verification evidence
+
+- SQM startup fail-open fixed in `27b6610efddb914bae5bcd4eb0deb765bf8d333e`: `start-sqm` returns the original shaper or state-file error, attempts cleanup and removes partial state; new shell regression covers the failure and success branches.
+- Exact run on that code SHA: Process lifecycle fail-closed #47079256194 PASS (including both SQM shell regressions, C snapshot/rollback policy and notification source contracts); inventory #47079256359 PASS; workflow-size guard #47079256286 PASS; MiniUPnP receive #47079256290 PASS; descriptor bounds #47079256294 PASS; NFQUEUE #47079256306 PASS; 802.1x #47079256390 PASS.
+- Handoff validator repair commit `3b4e0c12a2f4e8e62ba2fcdf6184838c40f93f6e` is exact-SHA AI handoff docs run #47079641076 SUCCESS.
+- XY-C1 Firmware Validation #47079256254 was still IN_PROGRESS on source SHA `27b6610efddb914bae5bcd4eb0deb765bf8d333e` at last inspection: target Build running; TRX verification and artifact upload pending. No L3 claim is made.
+- Other unrelated Actions on docs commit `3b4e0c12...` were still running at last inspection. The backup remains unchanged.
 
 ## Verification boundary
 
-- L1: source and test logic reviewed; prototype shell regression executed with mocked SQM helpers in the session container.
-- L2: exact-head Process lifecycle and other listed host Actions are PASS for `27b6610efddb914bae5bcd4eb0deb765bf8d333e`; AI handoff validator requires the document repair above.
-- L3: only PASS after target Build, TRX verification and artifact upload all succeed on one exact production-source SHA. Pending is not PASS.
-- L4: physical router flash/boot and hardware validation are NOT VERIFIED.
+- L1: source/history reviewed; SQM shell control flow was prototype-executed with mocked helpers in the session container.
+- L2: exact source-head Process and host regression runs listed above PASS; the new Shadowsocks tunnel guard needs its own exact-SHA workflow result.
+- L3: target Build + TRX verification + artifact upload must all PASS on one exact production-source SHA.
+- L4: physical router flash/boot/hardware validation NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and frozen backup refs. Inspect Actions for the document-repair commit and confirm the AI handoff contract passes.
-2. Re-check XY-C1 run #47079256254 and its job logs. Confirm Build, TRX verification and artifact upload on the exact `27b6610efddb914bae5bcd4eb0deb765bf8d333e` production source; otherwise diagnose and fix its actual failure.
-3. If XY-C1 passes, resume the unresolved Shadowsocks tunnel audit. Current UI `trunk/user/www/n56u_ribbon_fixed/Shadowsocks.asp` contains no `ss-tunnel_enable`, `ss-tunnel_remote`, `ss-tunnel_local_port` or tunnel UI, while `services.c` still calls `/usr/bin/ss-tunnel.sh` and the current package's scripts directory lacks that file. A historical script existed in `cc82d0ae9c0353e551e1e71623a977652b25d59a` but used legacy binaries/NVRAM; do not restore it blindly. Check old UI history, current startup callers, binary compatibility and exact process ownership before changing code.
-4. Continue with small atomic main commits, add regression tests and inspect exact SHA Actions. Keep the backup untouched.
+1. Fetch live `main` and the frozen backup; inspect exact push Actions for the current source commit. Confirm the Shadowsocks helper-availability source contract and the Process regression after the current slice commits.
+2. Re-check XY-C1 run #47079256254 and its job log for the original SQM source SHA; confirm Build, TRX verification and artifact upload. The current service-source change should also trigger a fresh XY-C1 workflow on its own exact SHA.
+3. If the legacy tunnel helper exists in a future package, keep its real start/stop semantics covered; the absent-file path must not hide EACCES or other lookup errors.
+4. Continue independent source repairs with small atomic main commits and exact-SHA Actions. Keep the backup untouched and do not claim physical L4.
 
 # Cross-session execution mandate
 
@@ -44,10 +46,10 @@ Before context exhaustion, finish each safe source/test slice in one atomic main
 The checkpoint is mandatory; a document edit is conditional.
 
 Before handing work to another GPT:
-1. Re-read live `main` and frozen backup refs and record the exact SHAs.
-2. Inspect Actions for the exact current commit. Mark PASS, FAIL and PENDING separately; a host-only run is not a firmware build.
-3. Finish a safe source/test slice; inspect failing logs and fix root causes before claiming completion.
+1. Re-read live `main` and frozen backup refs and record exact SHAs.
+2. Inspect Actions for the exact current commit; mark PASS, FAIL and PENDING separately. A host-only run is not a firmware build.
+3. Finish a safe source/test slice, inspect failing logs and fix root causes before claiming completion.
 4. Keep the active task, first action, CI evidence and verification boundary accurate. Update `dev_log.md` for meaningful source/test work.
-5. Do not make no-op documentation commits when checkpoint facts and first action are already accurate.
+5. Do not make no-op documentation commits when checkpoint facts and the first action are already accurate.
 6. Never claim L3 or physical-router L4 without exact evidence.
 7. Use one atomic Git tree and commit per logical slice, followed by a non-forced compare-and-swap update of `main`.
