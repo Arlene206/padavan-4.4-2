@@ -1,3 +1,12 @@
+## 2026-12-03 — Restore required handoff section heading after validator failure
+
+- Parent main SHA: e117d9268d192ee13d0cbbf0e42816dd4e66e3ff.
+- AI handoff documentation run #47124852991 failed on this SHA because the active section was titled `## Active work and CI`, while `scripts/check_ai_handoff_docs.py` explicitly requires `## Active task`. Restored the canonical heading without changing the substantive status records.
+- Exact LAN bridge settle-wait workflow #47124853176 passed all three validation steps (GNU89 ASan/UBSan bridge policy, shared wait policy, and Python source-order contract) plus checkout cleanup on e117d9268d192ee13d0cbbf0e42816dd4e66e3ff.
+- Exact-head documentation rerun is pending; no L3 firmware or physical hardware result is claimed.
+
+---
+
 ## 2026-12-03 — Preserve LAN bridge wireless settle intervals across handled signals
 
 - Parent main SHA: 417a4d8764dcf72b5e3a5730a0380c2e363e2e87.
