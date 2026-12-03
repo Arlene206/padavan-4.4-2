@@ -14,6 +14,8 @@ stop_policy_test = (RC_DIR / "tests/firmware_update_stop_policy.c").read_text()
 service_snapshot_policy = (RC_DIR / "firmware_update_service_snapshot_policy.h").read_text()
 service_snapshot_test = (RC_DIR / "tests/firmware_update_service_snapshot_policy.c").read_text()
 frp_source = (ROOT / "trunk/user/frp/frp.sh").read_text()
+ddnsto_source = (ROOT / "trunk/user/ddnsto/ddnsto.sh").read_text()
+cflags = (ROOT / "trunk/user/cflags.mk").read_text()
 
 
 def block(source, signature):
@@ -43,7 +45,7 @@ assert all(name in background_snapshot for name in (
     '"networkmap"', '"lld2d"', '"detect_internet"', '"rstats"', '"infosvr"', '"crond"',
     '"bin_scutclient"', '"bin_mentohust"', '"vlmcsd"', '"iperf3"',
     '"dns-forwarder"', '"AdGuardHome"', '"smartdns"', '"adbyby"', '"ttyd"', '"zerotier-one"',
-    "firmware_update_snapshot_frp_service"
+    "firmware_update_snapshot_frp_service", "firmware_update_snapshot_ddnsto_service"
 ))
 assert all(macro in background_snapshot for macro in (
     "APP_SCUT", "APP_MENTOHUST", "APP_VLMCSD", "APP_IPERF3", "APP_TTYD", "APP_ZEROTIER"
@@ -60,6 +62,32 @@ assert 'system("/usr/bin/frp.sh status")' in frp_presence
 assert "WIFEXITED(wait_status)" in frp_presence
 assert "WEXITSTATUS(wait_status)" in frp_presence
 assert "case 3:" in frp_presence
+ddnsto_presence = block(rc_source, "firmware_update_ddnsto_process_presence(")
+assert 'system("/usr/bin/ddnsto.sh status")' in ddnsto_presence
+assert "WIFEXITED(wait_status)" in ddnsto_presence
+assert "WEXITSTATUS(wait_status)" in ddnsto_presence
+assert "case 3:" in ddnsto_presence
+assert ddnsto_presence.index("case 3:") < ddnsto_presence.index("return PROCESS_PRESENCE_ABSENT")
+assert "return PROCESS_PRESENCE_RUNNING" in ddnsto_presence
+assert "return PROCESS_PRESENCE_UNKNOWN" in ddnsto_presence
+ddnsto_snapshot = block(rc_source, "firmware_update_snapshot_ddnsto_service(")
+assert "APP_DDNSTO" in ddnsto_snapshot
+assert "firmware_update_ddnsto_process_presence" in ddnsto_snapshot
+assert "FIRMWARE_UPDATE_SERVICE_DDNSTO" in ddnsto_snapshot
+assert "CONFIG_FIRMWARE_INCLUDE_DDNSTO" in cflags and "APP_DDNSTO" in cflags
+ddnsto_starter = block(rc_source, "firmware_update_start_ddnsto(void)")
+assert 'system("/usr/bin/ddnsto.sh start")' in ddnsto_starter
+assert "WIFEXITED(wait_status)" in ddnsto_starter
+assert "firmware_update_ddnsto_process_presence" in ddnsto_starter
+ddnsto_restore = block(rc_source, "firmware_update_restore_ddnsto_service(")
+assert "firmware_update_service_should_restore" in ddnsto_restore
+assert "firmware_update_service_restore_action" in ddnsto_restore
+assert "firmware_update_start_ddnsto()" in ddnsto_restore
+assert "status)" in ddnsto_source and "return 3" in ddnsto_source and "return 4" in ddnsto_source
+assert "FIRMWARE_UPDATE_SERVICE_DDNSTO" in service_snapshot_policy
+ddnsto_order = block(service_snapshot_policy, "firmware_update_service_restore_order(")
+assert ddnsto_order.index("FIRMWARE_UPDATE_SERVICE_DDNSTO") < ddnsto_order.index("FIRMWARE_UPDATE_SERVICE_ADBYBY")
+assert "test_ddnsto_restore_requires_original_activity_and_confirmed_absence" in service_snapshot_test
 assert frp_presence.index("case 3:") < frp_presence.index("return PROCESS_PRESENCE_ABSENT")
 assert "return PROCESS_PRESENCE_RUNNING" in frp_presence
 assert "return PROCESS_PRESENCE_ABSENT" in frp_presence
@@ -108,7 +136,8 @@ assert all(name in background_restore for name in (
     "firmware_update_restore_eapol_service",
     "firmware_update_restore_usb_printer_service",
     "firmware_update_restore_iptv_service",
-    "firmware_update_restore_frp_service"
+    "firmware_update_restore_frp_service",
+    "firmware_update_restore_ddnsto_service"
 ))
 adguard_starter = block(rc_source, "firmware_update_start_adguardhome(void)")
 assert '"/usr/bin/adguardhome.sh", "start"' in adguard_starter

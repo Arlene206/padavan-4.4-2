@@ -1,3 +1,11 @@
+## 2026-12-03 — Include DDNSTO in firmware-update service rollback
+
+- Added a dedicated DDNSTO snapshot/restore slot. Before any firmware teardown, an `APP_DDNSTO` build now queries `/usr/bin/ddnsto.sh status` under the launcher's existing flock. Only exit 0 (RUNNING) and exit 3 (confirmed ABSENT) are accepted; lock, procfs, execution and all other status failures poison the full snapshot and abort preparation before stopping services. Builds without DDNSTO record ABSENT without invoking an unavailable script.
+- Rollback restarts DDNSTO only when it was originally RUNNING and is now confirmed ABSENT. It reuses the normal launcher (therefore current checked NVRAM gates and lifecycle lock apply) and verifies the daemon is RUNNING after start. UNKNOWN never authorizes launch. The policy order places DDNSTO before Adbyby, reversing the stop sequence.
+- Added policy coverage for RUNNING/ABSENT/UNKNOWN and original-absence behavior, plus ordering assertions and static source contracts for the dedicated feature gate. Exact-SHA Actions will validate C policy, checker and XY-C1 compile; no local cross-build is available in this environment.
+
+---
+
 ## 2026-12-03 — Correct FRP and DDNSTO CI source-contract assertions
 
 - Exact-head CI for `7fd814bbb6ab7d562dc5a1dd56db27b32b003f3f` found two test-only checker defects. XY-C1 and the Process lifecycle job stopped before firmware compilation because the FRP checker incorrectly prohibited the intentional exit-3 `case` branch, although that branch maps to confirmed ABSENT. The DDNSTO shell regression passed, but its static checker incorrectly expected the lock invocation and action name to be adjacent even though the production shell command uses a line continuation and separate command arguments.

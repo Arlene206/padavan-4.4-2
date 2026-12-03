@@ -32,6 +32,7 @@ enum firmware_update_service_slot {
 	FIRMWARE_UPDATE_SERVICE_ADGUARDHOME,
 	FIRMWARE_UPDATE_SERVICE_SMARTDNS,
 	FIRMWARE_UPDATE_SERVICE_ZEROTIER,
+	FIRMWARE_UPDATE_SERVICE_DDNSTO,
 	FIRMWARE_UPDATE_SERVICE_ADBYBY,
 	FIRMWARE_UPDATE_SERVICE_USB_PRINTER,
 	FIRMWARE_UPDATE_SERVICE_UPNP,
@@ -251,7 +252,9 @@ firmware_update_service_restore_order(
 		FIRMWARE_UPDATE_SERVICE_SMARTDNS,
 		/* ZeroTier's daemon is stopped immediately before SmartDNS. */
 		FIRMWARE_UPDATE_SERVICE_ZEROTIER,
-		/* Adbyby is stopped after Shadowsocks and before DDNSTO. */
+		/* DDNSTO is stopped after Adbyby; restore it before Adbyby. */
+		FIRMWARE_UPDATE_SERVICE_DDNSTO,
+		/* Adbyby is stopped immediately before DDNSTO. */
 		FIRMWARE_UPDATE_SERVICE_ADBYBY,
 		FIRMWARE_UPDATE_SERVICE_ADGUARDHOME,
 		FIRMWARE_UPDATE_SERVICE_DNS_FORWARDER,
