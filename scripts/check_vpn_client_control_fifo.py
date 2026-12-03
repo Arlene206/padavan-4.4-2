@@ -50,6 +50,7 @@ assert "rc_io_retry_on_eintr(errno, &interruptions)" in open_wait
 assert "rc_io_retry_on_eintr(errno, &interruptions)" in write_fd
 assert "unsigned int attempt, interruptions = 0;" in open_wait
 assert "unsigned int interruptions = 0;" in write_fd
+assert "int keep_sigpipe_blocked = 0, skip_mask_restore = 0;" in write_fd
 assert "test_bounded_sleep_eintr_retries" in test
 assert "write_call_count == RC_IO_MAX_EINTR_RETRIES + 1U" in test
 assert "sigprocmask(SIG_BLOCK" in write_fd

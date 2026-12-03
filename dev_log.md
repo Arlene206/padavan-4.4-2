@@ -1,3 +1,12 @@
+## 2026-12-03 — Declare SIGPIPE drain state after exact-SHA compile failure
+
+- Parent main SHA: d0efc345c576795b56d79389f3b0ba8462caaf38.
+- Exact-head VPN lifecycle #47114521498 failed compiling vpn_client_control_fifo.h: write_fd referenced undeclared keep_sigpipe_blocked and skip_mask_restore. Earlier route lease regression passed; FIFO step did not compile, so subsequent FIFO/lifecycle checks were skipped.
+- Added both local declarations in write_fd() and checker assertions. This is a compile-fix follow-up; no passing result claimed for d0ef until this new SHA is checked.
+- d0ef also introduced bounded SIGPIPE drain with pending-signal retention; tests will validate it on the corrected exact SHA.
+
+---
+
 ## 2026-12-03 — Bound SIGPIPE drain interruptions without unblocking pending signal
 
 - Parent main SHA: 18904a92cd46d221a5c3265fcb7ee664403a81ab. Exact-head VPN lifecycle #47113940612 PASS, including all FIFO bounded-open/write and prior-pending SIGPIPE regressions; AI handoff #47113940024, AP/router #47113939983, MiniUPnP select #47113940085, NFQUEUE #47113940117, UDP #47113940126, 802.1x #47113940016 and process inventory #47113940231 PASS. NVRAM audit #47113940197 and XY-C1 #47113940113 were IN_PROGRESS at last poll.

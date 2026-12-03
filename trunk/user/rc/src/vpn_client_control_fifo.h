@@ -132,6 +132,7 @@ vpn_client_control_fifo_write_fd(int fd, const void *buffer, size_t length)
 	ssize_t written;
 	unsigned int interruptions = 0;
 	int saved_errno = 0, was_pending;
+	int keep_sigpipe_blocked = 0, skip_mask_restore = 0;
 	if (fd < 0 || !buffer || length == 0U) { errno = EINVAL; return -1; }
 	if (length > (size_t)PIPE_BUF) { errno = EMSGSIZE; return -1; }
 	if (sigemptyset(&set) != 0 || sigaddset(&set, SIGPIPE) != 0)
