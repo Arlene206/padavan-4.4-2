@@ -23,13 +23,13 @@ fail() {
 }
 
 write_stat() {
-  printf '%s (AdGuardHome) S 1 2 3 0 0 0 0 0 0 0 0 0 0 0 1 0 %s\\n' \
+  printf '%s (AdGuardHome) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 %s\n' \
     "$1" "${2:-90}" > "$ADG_PROC_ROOT/$1/stat"
 }
 
 write_stat 123 90
 ln -s "$ADG_EXECUTABLE" "$ADG_PROC_ROOT/123/exe"
-printf '%s\\000-c\\000%s\\000-w\\000%s\\000-v\\000' \
+printf '%s\000-c\000%s\000-w\000%s\000-v\000' \
   "$ADG_EXECUTABLE" "$ADG_CONFIG_FILE" "$ADG_WORKDIR" > "$ADG_PROC_ROOT/123/cmdline"
 
 # Import only the two production functions under test.

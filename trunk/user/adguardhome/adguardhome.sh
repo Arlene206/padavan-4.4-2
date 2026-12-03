@@ -668,7 +668,7 @@ adg_read_process_start_time() {
   awk '
     NR != 1 { invalid = 1 }
     NR == 1 {
-      sub(/^.*\\) /, "")
+      sub(/^.*\) /, "")
       if (NF < 20 || $1 !~ /^[A-Za-z]$/ ||
           $20 !~ /^[0-9]+$/ ||
           $1 == "Z" || $1 == "X" || $1 == "x")
@@ -724,7 +724,7 @@ adg_process_identity() {
     awk -v config="$adg_identity_config" -v workdir="$ADG_WORKDIR" '
       NR == 1 {
         executable = $0
-        sub(/^.*\\//, "", executable)
+        sub(/^.*\//, "", executable)
         if (executable != "AdGuardHome")
           invalid = 1
         next
@@ -746,7 +746,7 @@ adg_process_identity() {
 
   adg_identity_recheck_start=$(adg_read_process_start_time "$adg_identity_pid") || return $?
   [ "$adg_identity_recheck_start" = "$adg_identity_start" ] || return 1
-  printf '%s\\n' "$adg_identity_recheck_start"
+  printf '%s\n' "$adg_identity_recheck_start"
 }
 
 # Return 0 for RUNNING, 1 only for confirmed ABSENT, and 2 for UNKNOWN.
