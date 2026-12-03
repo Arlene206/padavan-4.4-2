@@ -17,8 +17,18 @@ def body(src,sig):
             continue
         brace=src.find("{",match.end())
         terminator=src.find(";",match.end())
-        if brace < 0 or (terminator >= 0 and terminator < brace):
+        if brace < 0:
             continue
+        if terminator >= 0 and terminator < brace:
+            # K&R C definitions (still used by this bundled pppd version)
+            # put parameter declarations between ')' and '{'. Distinguish
+            # them from prototypes, which terminate immediately with ';'.
+            knr_declarations = src[match.end():brace]
+            if not re.fullmatch(
+                r"\\s*(?:int\\s+[A-Za-z_]\\w*\\s*;\\s*)+",
+                knr_declarations,
+            ):
+                continue
         depth=0; state="code"; i=brace
         while i<len(src):
             ch=src[i]; nxt=src[i+1] if i+1<len(src) else ""
@@ -81,6 +91,17 @@ _body_comment_fixture=chr(10).join((
 ))
 require("return 1;" in body(_body_comment_fixture,"line_comment_probe(void)"),
         "body extraction must resume after a line comment")
+
+_body_knr_fixture=chr(10).join((
+    "static int",
+    "legacy_probe(value)",
+    "    int value;",
+    "{",
+    "    return value;",
+    "}",
+))
+require("return value;" in body(_body_knr_fixture,"legacy_probe(value)"),
+        "body extraction must accept K&R parameter declarations before the opening brace")
 def ordered(txt,tokens,label):
     pos=-1
     for token in tokens:
