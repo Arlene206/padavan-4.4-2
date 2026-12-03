@@ -1,4 +1,4 @@
-# Current session handoff — 2026-12-04
+# Current session handoff — 2026-12-03
 
 # Cross-session execution mandate
 
@@ -28,12 +28,14 @@ If checkpoint facts and first action remain accurate, explicitly conclude the ch
 - Ancillary exact-head d993 results at last poll: XY-C1 #47201395204, USB hotplug #47201395361, NVRAM #47201395327, MiniUPnP UDP #47201395326, MiniUPnP NFQUEUE #47201395316, MiniUPnP select #47201395270, AI docs #47201395271 and Process inventory #47201395235 were still IN_PROGRESS.
 - Current extractor validates final member and hardlink source names, rejects absolute/parent/symlink-parent traversal, ignores `.`/repeated `./` directory entries so archive metadata cannot chmod/chown the caller's extraction root, and skips chmod/chown for hardlinks to symlink inodes.
 - POSIX defines persistent global `path/linkpath` behavior, but this reader does not track it; the firmware policy explicitly rejects those two global member-identity overrides before extracting following members, while unrelated global `comment=` remains accepted. Per-file PAX linkpath and path are supported.
-- Current slice `62d1b39ffc98d572bd182f94e9afcc13321df767` implements zero-length per-file PAX `path/linkpath` deletion and last-record-wins within an x header, with GNU L/K fallback tests. Its exact-head BusyBox tar run #47201777087 FAILED at the source-contract step because the checker still expected unconditional `xstrdup(value)` after the implementation correctly changed to a conditional assignment for empty values. The GNU89/ASan/UBSan policy unit passed; source checker stopped the job before host BusyBox build and archive integration, which were skipped. This commit only aligns that stale checker assertion with the conditional assignment; exact-head rerun is mandatory.
-- Preserve ordinary symlink target semantics; continue the PAX field audit only after the empty-value ordering workflow passes.
+- Per-file POSIX `linkpath=` support is committed as `c83a2bbfc71099fdf6278b100860d77129c36d41`; global `path/linkpath` rejection is committed as `d993738c00fdd91016ccd1787a8ad7edc8c2299a`; zero-length per-file override deletion and last-record-wins are committed as `62d1b39ffc98d572bd182f94e9afcc13321df767`.
+- The 62d source-contract run #47201777087 exposed a stale unconditional-`xstrdup` checker expectation. Checker-only repair `d9f4393d80424623e3169527e3cec0a00c287545` fixed it; exact-head BusyBox tar #47202071355 PASSed GNU89/ASan/UBSan policy tests, source contract, safe-extract unit, host tar build and malformed/oversized PAX integration.
+- A boundary issue remains in length-delimited PAX values: `xstrdup()` treats embedded NUL as string termination. Without validation, `path=truncated\0hidden` extracts under a truncated name and `linkpath=source\0hidden` can create a hardlink to the truncated source. This slice rejects embedded NUL in per-file PAX path and linkpath values before copying, with regressions proving neither the truncated member nor alias is created.
+- Global `path/linkpath` remain explicitly unsupported and rejected; unrelated global `comment=` is accepted. Empty per-file values clear GNU/PAX overrides and fall back to ustar. Do not change legitimate symlink-target semantics.
 
 ## Verification boundary
 
-- Exact validation ancestor: `62d1b39ffc98d572bd182f94e9afcc13321df767`; BusyBox tar #47201777087 FAILED at the stale checker assertion. This checker-only repair and the skipped host/archive steps require a fresh exact-head run.
+- Exact validation ancestor: `d9f4393d80424623e3169527e3cec0a00c287545`; BusyBox tar #47202071355 PASSed the complete host workflow including archive integration. Embedded-NUL source/test changes from this parent need their own exact-head run.
 - Exact-head completed push workflows: MiniUPnP select descriptor bounds regression #47187537552 PASS; 802.1x event-loop signal and descriptor safety #47187537406 PASS; AI handoff documentation contract #47187537396 PASS; MiniUPnP UDP datagram receive framing regression #47187537326 PASS; MiniUPnP NFQUEUE SSDP packet framing regression #47187537517 PASS.
 - XY-C1 production-source run #47185476702: PASS. Jobs: [{"name":"Cross-build XY-C1 firmware","status":"completed","conclusion":"success"}]. Relevant build steps: [{"name":"Detect firmware production input changes","status":"completed","conclusion":"success"},{"name":"Build XY-C1","status":"completed","conclusion":"success"},{"name":"Verify TRX output","status":"completed","conclusion":"success"},{"name":"Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9","status":"completed","conclusion":"success"},{"name":"Report host-only validation","status":"completed","conclusion":"skipped"}]. L3 requires Build XY-C1, TRX verification and artifact upload all SUCCESS.
 - VPN lifecycle #47185295480 on `781db47` passed its policy/file/callback and source-contract tests. `add7ef` XY-C1 #47181921265 passed Build, TRX verification and artifact upload for the earlier DHCPv6 API + VPN client tree.
@@ -53,5 +55,5 @@ If checkpoint facts and first action remain accurate, explicitly conclude the ch
 
 ## Exact first action for the next GPT
 
-Fetch the live `main` SHA and inspect the BusyBox tar regression whose `head_sha` exactly matches it. Confirm the checker-only repair lets the full host BusyBox build and archive integration execute, then triage any new failure. Once the PAX empty-value/order tests pass, audit embedded NUL bytes in PAX path/linkpath values and other per-file stateful metadata. Keep the frozen backup unchanged and preserve PID-1, DHCPv6, VPN lease and Redsocks fail-closed invariants.
+Fetch the live `main` SHA and inspect its exact-head BusyBox tar Actions run. Confirm both new embedded-NUL tests execute after the host BusyBox build, and triage any failure from exact job logs. Then audit NUL and stateful override handling for the remaining PAX values consumed by this firmware parser; avoid broad changes to unrelated metadata and keep legitimate symlinks intact. Keep the frozen backup unchanged and preserve PID-1, DHCPv6, VPN lease and Redsocks fail-closed invariants.
 

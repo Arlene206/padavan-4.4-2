@@ -67,6 +67,10 @@ def main():
     require('archive_handle->tar__longname = value[0] ? xstrdup(value) : NULL;' in malformed_pax
             and 'archive_handle->tar__linkname = value[0] ? xstrdup(value) : NULL;' in malformed_pax,
             "empty per-file PAX path/linkpath values must clear earlier GNU/PAX overrides")
+    require("memchr(value, '\\0', (size_t)(p - 1 - value))" in malformed_pax
+            and "NUL byte in per-file PAX path attribute" in malformed_pax
+            and "NUL byte in per-file PAX linkpath attribute" in malformed_pax,
+            "length-delimited PAX path/linkpath values must reject embedded NUL before xstrdup")
     require('if (!global && is_prefixed_with(value, "linkpath="))' in malformed_pax
             and 'sizeof("linkpath=") - 1' in malformed_pax
             and "free(archive_handle->tar__linkname);" in malformed_pax
@@ -156,6 +160,9 @@ def main():
             and "global PAX %s was silently accepted" in integration
             and "global PAX %s allowed following member" in integration
             and "unrelated global PAX comment was rejected" in integration
+            and "assert_pax_path_and_linkpath_reject_embedded_nul" in integration
+            and "embedded NUL in PAX path was not rejected" in integration
+            and "embedded NUL in PAX linkpath was not rejected" in integration
             and "assert_pax_override_order_and_empty_value_deletion" in integration
             and "last PAX path record did not override prior name metadata" in integration
             and "last PAX linkpath record did not override prior link metadata" in integration

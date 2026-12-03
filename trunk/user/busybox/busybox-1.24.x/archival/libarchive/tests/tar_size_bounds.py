@@ -1140,6 +1140,81 @@ def assert_pax_override_order_and_empty_value_deletion(busybox):
             raise AssertionError("empty PAX linkpath did not use the ustar hardlink target")
 
 
+
+def assert_pax_path_and_linkpath_reject_embedded_nul(busybox):
+    with tempfile.TemporaryDirectory(
+            prefix="busybox-tar-pax-path-nul-") as directory:
+        root = pathlib.Path(directory)
+        archive = root / "pax-path-nul.tar"
+        output = root / "output"
+        output.mkdir()
+
+        record = make_pax_record("path", "truncated-name\0hidden")
+        extension = make_header(
+            "PaxHeaders/nul-path", b"x", octal_field(len(record), 12)
+        )
+        payload = b"must-not-be-extracted"
+        raw_member = make_header(
+            "raw-member", b"0", octal_field(len(payload), 12)
+        )
+        archive.write_bytes(
+            extension + padded_tar_data(record)
+            + raw_member + padded_tar_data(payload) + bytes(1024)
+        )
+
+        result = run_tar(busybox, archive, output)
+        truncated = output / "truncated-name"
+        raw = output / "raw-member"
+        if (result.returncode == 0
+                or "NUL byte in per-file PAX path attribute" not in result.stderr):
+            raise AssertionError(
+                "embedded NUL in PAX path was not rejected: %s" % result.stderr
+            )
+        if truncated.exists() or truncated.is_symlink():
+            raise AssertionError("PAX path was truncated at an embedded NUL")
+        if raw.exists() or raw.is_symlink():
+            raise AssertionError("member after invalid PAX path was extracted")
+
+    with tempfile.TemporaryDirectory(
+            prefix="busybox-tar-pax-linkpath-nul-") as directory:
+        root = pathlib.Path(directory)
+        archive = root / "pax-linkpath-nul.tar"
+        output = root / "output"
+        output.mkdir()
+
+        source_payload = b"preserve-the-source-inode"
+        source = make_header(
+            "source-target", b"0", octal_field(len(source_payload), 12)
+        )
+        link_record = make_pax_record("linkpath", "source-target\0hidden")
+        extension = make_header(
+            "PaxHeaders/nul-linkpath", b"x",
+            octal_field(len(link_record), 12)
+        )
+        alias = make_header(
+            "hard-alias", b"1", octal_field(0, 12),
+            linkname=b"missing-target"
+        )
+        archive.write_bytes(
+            source + padded_tar_data(source_payload)
+            + extension + padded_tar_data(link_record)
+            + alias + bytes(1024)
+        )
+
+        result = run_tar(busybox, archive, output)
+        source_path = output / "source-target"
+        alias_path = output / "hard-alias"
+        if (result.returncode == 0
+                or "NUL byte in per-file PAX linkpath attribute" not in result.stderr):
+            raise AssertionError(
+                "embedded NUL in PAX linkpath was not rejected: %s" % result.stderr
+            )
+        if not source_path.is_file() or source_path.read_bytes() != source_payload:
+            raise AssertionError("invalid PAX linkpath damaged the preceding source")
+        if alias_path.exists() or alias_path.is_symlink():
+            raise AssertionError("PAX linkpath was truncated into a valid hardlink target")
+
+
 def main():
     if len(sys.argv) != 2:
         print("usage: tar_size_bounds.py BUSYBOX", file=sys.stderr)
@@ -1165,12 +1240,13 @@ def main():
     assert_pax_linkpath_overrides_are_validated(busybox)
     assert_global_pax_path_and_linkpath_are_rejected(busybox)
     assert_pax_override_order_and_empty_value_deletion(busybox)
+    assert_pax_path_and_linkpath_reject_embedded_nul(busybox)
     assert_parser_overrides_cannot_escape(busybox)
     assert_pax_path_override_cannot_follow_symlink_parent(busybox)
     assert_oversized_gnu_longname_is_skipped(busybox)
     assert_oversized_pax_header_is_skipped(busybox)
     assert_oversized_gnu_longlink_is_skipped(busybox)
-    print("BusyBox tar size, PAX/GNU override order and empty-value deletion, rejected global member-identity overrides, and extraction safety regressions: PASS")
+    print("BusyBox tar size, PAX/GNU override order, empty-value deletion, embedded-NUL rejection, global-header policy and extraction safety regressions: PASS")
     return 0
 
 

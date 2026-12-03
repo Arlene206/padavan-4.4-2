@@ -1,3 +1,12 @@
+## 2026-12-03 — Reject embedded NUL bytes in per-file PAX path fields
+
+- PAX records are length-delimited, but the parser copies `path=` and `linkpath=` values with `xstrdup()`. An embedded NUL silently truncates the effective path or link target while leaving the rest of the PAX value ignored.
+- Both per-file path branches now scan the exact value span (excluding the parser-added terminator) with `memchr()` and fail before `xstrdup()` if a NUL byte is present.
+- Regression covers a truncated PAX member name and a truncated hardlink source. Both must return failure; the truncated member/alias must not be created, and the preceding hardlink source contents must remain intact.
+- Parent `d9f4393d80424623e3169527e3cec0a00c287545`: exact-head BusyBox tar #47202071355 PASS (GNU89/ASan/UBSan policy, source contract, safe-extract unit, host tar build and archive integration). This source/test commit requires exact-head validation.
+
+---
+
 ## 2026-12-04 — Repair PAX empty-value source-contract assertion
 
 - Exact-head BusyBox tar run #47201777087 on `62d1b39ffc98d572bd182f94e9afcc13321df767` passed the GNU89/ASan/UBSan policy unit but failed at `Verify production parser and archive regression integration`. The checker still required unconditional `archive_handle->tar__linkname = xstrdup(value);`, which was intentionally changed by that commit to a conditional NULL assignment for zero-length PAX values.

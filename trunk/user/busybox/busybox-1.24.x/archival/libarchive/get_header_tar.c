@@ -133,6 +133,8 @@ static int process_pax_hdr(archive_handle_t *archive_handle, unsigned sz, int gl
 #if ENABLE_FEATURE_TAR_GNU_EXTENSIONS
 		if (!global && is_prefixed_with(value, "path=")) {
 			value += sizeof("path=") - 1;
+			if (memchr(value, '\0', (size_t)(p - 1 - value)))
+				bb_error_msg_and_die("NUL byte in per-file PAX path attribute");
 			free(archive_handle->tar__longname);
 			/* An empty PAX value deletes a prior GNU/PAX name override. */
 			archive_handle->tar__longname = value[0] ? xstrdup(value) : NULL;
@@ -145,6 +147,8 @@ static int process_pax_hdr(archive_handle_t *archive_handle, unsigned sz, int gl
 		 */
 		if (!global && is_prefixed_with(value, "linkpath=")) {
 			value += sizeof("linkpath=") - 1;
+			if (memchr(value, '\0', (size_t)(p - 1 - value)))
+				bb_error_msg_and_die("NUL byte in per-file PAX linkpath attribute");
 			free(archive_handle->tar__linkname);
 			/* An empty PAX value deletes a prior GNU/PAX link override. */
 			archive_handle->tar__linkname = value[0] ? xstrdup(value) : NULL;
