@@ -1,3 +1,10 @@
+## 2026-12-03 — Restore exact cross-session handoff mandate
+
+- AI handoff run #47088210129 on product/source SHA `a887b73034f09e3f80bb68c53b8b17361ff86ef5` failed because the active handoff no longer contained the exact `# Cross-session execution mandate` section. Restored the required continuous-execution paragraph and recorded exact source-test CI states.
+- The underlying Shadowsocks lifecycle #47088210235 and Process lifecycle #47088209832 both PASS; XY-C1 #47088210387 is still at Build XY-C1, with TRX/artifact pending. This doc-only correction does not claim L3.
+
+---
+
 ## 2026-12-03 — Preserve healthy local-only Shadowsocks during rollback
 
 - `ssp_start()` intentionally returns legacy status 1 when no global proxy node is configured, even if local service/watchdog stages succeeded. Firmware rollback previously treated every nonzero result as a failed start.

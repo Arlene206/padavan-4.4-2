@@ -1,9 +1,15 @@
 # Current session handoff — 2026-12-03
 
+# Cross-session execution mandate
+
+Before context exhaustion, finish each safe source/test slice in one atomic main commit per logical task, inspect exact-SHA Actions, and perform the mandatory end-of-session accuracy checkpoint. Do not ask the user what to do next or claim tests, firmware verification or hardware validation without evidence.
+
+
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
 - Parent before the local-only Shadowsocks rollback correction: `90862c4939eeac43c48dc7abbe0587fb11fcb709`.
+- Product/test source SHA for this slice: `a887b73034f09e3f80bb68c53b8b17361ff86ef5`; this handoff-only correction is its descendant.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
 - Use one main-only Git Data transaction per logical slice: all blobs → one tree → one commit with observed parent → `update_ref(force:false, expected_sha:<parent>)`. No branches, PRs or force-push.
 
@@ -11,14 +17,13 @@
 
 Validate the local-only Shadowsocks firmware rollback startup adapter. The legacy `ssp_start()` status 1 for a no-global-node configuration is accepted only when `SS_START_STATUS == 0`; required-stage failures must remain failures.
 
-The stop-all radio paths visit optional AP-client, WDS and guest VIF names whether or not the interface was instantiated. The checked `ifconfig(SIOCGIFFLAGS)` call returns positive `ENODEV` for a missing interface, but the prior helper treated every nonzero result as a shutdown failure. The new policy treats only ENODEV as already down, skips bridge detach for an absent device, and preserves fail-closed behavior for all other errors. A compiled policy regression and a workflow source-order contract were added.
-
-
 ## Latest exact-SHA checkpoint
 
 - Parent 90862 Actions: Wireless #47086848936 PASS; AI handoff #47086848959 PASS; workflow-size guard #47086848888 PASS; MiniUPnP UDP #47086849066 PASS; NFQUEUE SSDP #47086849091 PASS; 802.1x #47086849119 PASS; MiniUPnP select #47086848987 PASS.
 - XY-C1 #47086848952 completed host-only; Build, TRX and artifact steps were SKIPPED, not firmware L3.
 - Firmware rollback source commit 136ab Process lifecycle #47086021996 PASS, including compiled C selective-restore regression. Initial AI handoff #47086022440 failed for a missing mandatory heading; later descendant #47086326834 PASS.
+- Exact source SHA `a887b73034f09e3f80bb68c53b8b17361ff86ef5`: Shadowsocks lifecycle #47088210235 PASS (including the new local-only restore status regression); Process lifecycle #47088209832 PASS (including the firmware snapshot C test); Process inventory #47088209809 PASS. AI docs #47088210129 failed only because this handoff had lost the required `# Cross-session execution mandate` heading; restored in this documentation correction, exact rerun pending.
+- XY-C1 #47088210387 is IN_PROGRESS at `Build XY-C1`; TRX verification and artifact upload are still pending. Do not claim L3.
 
 
 
@@ -49,16 +54,16 @@ For descendant `219b2955defdcf0bfc7d2b625dff02cc4b2426eb`:
 ## Verification boundary
 
 - L1: local-only rollback status edge case traced to the shell contract; source, shell regression and checked service wrapper are committed in this slice.
-- L2: exact-head Shadowsocks lifecycle, Process lifecycle and source-contract Actions pending.
-- L3: no verified target Build + TRX + artifact success for the current RC/SQM/Shadowsocks descendants; parent 90862 XY-C1 was host-only and skipped those steps.
+- L2: Shadowsocks lifecycle #47088210235 PASS; Process lifecycle #47088209832 PASS; Process inventory #47088209809 PASS. AI handoff #47088210129 failed on the missing cross-session mandate heading, now restored; exact rerun pending.
+- L3: current product-source SHA a887 XY-C1 #47088210387 is still building; TRX/artifact not yet verified. Parent 90862 was host-only and skipped Build/TRX/artifact.
 - L4: physical router flash/boot and hardware validation NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Re-read live `main` and frozen backup refs; inspect this exact SHA's Shadowsocks lifecycle, Process lifecycle/source-contract and AI handoff jobs.
-2. Inspect the exact XY-C1 run for this SHA. Confirm Build, TRX verification and artifact upload all succeeded on the same source SHA; a host-only run is not L3.
-3. If a regression fails, inspect its exact log and fix the source/test root cause. Confirm status 1 is normalized only when `SS_START_STATUS` is zero.
-4. Continue the next independent evidence-backed lifecycle defect; leave the frozen backup untouched.
+1. Check the AI handoff documentation rerun on this docs correction; confirm the cross-session mandate heading and all remaining governance sections pass.
+2. Inspect XY-C1 #47088210387 on product-source SHA `a887b73034f09e3f80bb68c53b8b17361ff86ef5`; Build must finish, then TRX verification and artifact upload must pass before L3 is claimed.
+3. Continue independent P1 RC/PID 1 startup-result propagation or a distinct reproducible lifecycle defect while any unrelated CI remains pending.
+4. Keep the frozen backup untouched and make the next source slice an atomic commit with exact-SHA Actions.
 
 ## Mandatory handoff checkpoint
 
