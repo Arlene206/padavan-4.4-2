@@ -625,9 +625,73 @@ redsocks_cleanup_zone_stage()
 	rmdir "$stage_dir"
 }
 
+
+# /tmp is a sticky, root-owned tmpfs provisioned before hotplug. The marker
+# must remain inside that trusted directory and must never follow an untrusted
+# symlink or accept a hard link to another file.
+redsocks_set_marker_parent_validate()
+{
+	local marker_parent metadata owner mode
+	[ -n "$LOCK" ] || return 1
+	marker_parent=$(dirname "$LOCK") || return 1
+	[ -d "$marker_parent" ] && [ ! -L "$marker_parent" ] && [ -O "$marker_parent" ] || return 1
+	command -v stat >/dev/null 2>&1 || return 1
+	metadata=$(stat -c '%u %a' "$marker_parent" 2>/dev/null) || return 1
+	read -r owner mode <<< "$metadata"
+	[ "$owner" = "$EUID" ] && [ "$mode" = 1777 ]
+}
+
+redsocks_set_marker_validate()
+{
+	local metadata owner links mode
+	redsocks_set_marker_parent_validate || return 1
+	[ -f "$LOCK" ] && [ ! -L "$LOCK" ] && [ -O "$LOCK" ] || return 1
+	metadata=$(stat -c '%u %h %a' "$LOCK" 2>/dev/null) || return 1
+	read -r owner links mode <<< "$metadata"
+	[ "$owner" = "$EUID" ] && [ "$links" = 1 ] || return 1
+	case "$mode" in ''|*[!0-7]*) return 1 ;; esac
+	if [ "$mode" != 600 ]; then
+		chmod 600 "$LOCK" || return $?
+	fi
+	metadata=$(stat -c '%u %h %a' "$LOCK" 2>/dev/null) || return 1
+	read -r owner links mode <<< "$metadata"
+	[ "$owner" = "$EUID" ] && [ "$links" = 1 ] && [ "$mode" = 600 ]
+}
+
+# O_EXCL-style creation avoids following a pre-existing or dangling symlink.
+# A racing creator is accepted only after the complete marker policy passes.
+redsocks_set_marker_ensure()
+{
+	local create_status
+	redsocks_set_marker_parent_validate || return 1
+	if [ -L "$LOCK" ] || [ -e "$LOCK" ]; then
+		redsocks_set_marker_validate
+		return $?
+	fi
+	if ( umask 077; set -C; : > "$LOCK" ) 2>/dev/null; then
+		if chmod 600 "$LOCK"; then
+			:
+		else
+			create_status=$?
+			if [ ! -L "$LOCK" ] && [ -O "$LOCK" ]; then
+				rm -f "$LOCK" >/dev/null 2>&1 || :
+			fi
+			return "$create_status"
+		fi
+	else
+		create_status=$?
+		if [ -L "$LOCK" ] || [ -e "$LOCK" ]; then
+			redsocks_set_marker_validate || return 1
+			return 0
+		fi
+		return "$create_status"
+	fi
+	redsocks_set_marker_validate
+}
+
 func_iptables()
 {
-	local config_parent ipset_entry ipset_status zone_tmp wget_status publish_status zone_updated
+	local config_parent ipset_entry ipset_status zone_tmp wget_status publish_status zone_updated marker_ready
 	if [ -n "$ARG2" ]; then
 		REMOTE_IP="$ARG2"
 	else
@@ -655,6 +719,21 @@ func_iptables()
 	   { [ -e "$CNZONE_FILE" ] && [ ! -f "$CNZONE_FILE" ]; }; then
 		logger -t "$BINARY_NAME" "unsafe country-zone cache path"
 		return 1
+	fi
+
+	# Reject hostile marker entries before downloading or removing firewall rules.
+	redsocks_set_marker_parent_validate || {
+		logger -t "$BINARY_NAME" "unsafe Redsocks ipset marker directory"
+		return 1
+	}
+	if redsocks_set_marker_validate; then
+		marker_ready=1
+	else
+		if [ -L "$LOCK" ] || [ -e "$LOCK" ]; then
+			logger -t "$BINARY_NAME" "unsafe Redsocks ipset marker; refusing firewall changes"
+			return 1
+		fi
+		marker_ready=0
 	fi
 
 	zone_updated=0
@@ -711,7 +790,7 @@ func_iptables()
 	if [ "$zone_updated" -eq 1 ]; then
 		func_save || return $?
 	fi
-	if [ ! -f "$LOCK" ]; then
+	if [ "$marker_ready" -eq 0 ]; then
 		ipset destroy "$SET_NAME" >/dev/null 2>&1 || :
 		ipset -N "$SET_NAME" hash:net || return $?
 		while IFS= read -r ipset_entry || [ -n "$ipset_entry" ]; do
@@ -724,7 +803,7 @@ func_iptables()
 				return "$ipset_status"
 			fi
 		done < "$CNZONE_FILE"
-		if touch "$LOCK"; then
+		if redsocks_set_marker_ensure; then
 			:
 		else
 			ipset_status=$?

@@ -22,6 +22,9 @@ def body(signature):
 
 state = body("redsocks_process_state()")
 procfs_state = body("redsocks_procfs_state()")
+marker_parent = body("redsocks_set_marker_parent_validate()")
+marker_validate = body("redsocks_set_marker_validate()")
+marker_ensure = body("redsocks_set_marker_ensure()")
 stat_identity = body("redsocks_read_stat_identity()")
 identity = body("redsocks_read_identity()")
 signal_snapshot = body("redsocks_signal_snapshot()")
@@ -46,6 +49,17 @@ require('redsocks_procfs_state' in state and
         'numeric_found' in procfs_state and
         'postscan_output' in procfs_state,
         "pidof status 1 must be resolved through a complete, identity-checked procfs inventory before ABSENT")
+require('[ ! -L "$marker_parent" ]' in marker_parent and
+        'stat -c \'%u %a\'' in marker_parent and
+        '[ "$mode" = 1777 ]' in marker_parent and
+        '[ -f "$LOCK" ] && [ ! -L "$LOCK" ]' in marker_validate and
+        '[ -O "$LOCK" ]' in marker_validate and
+        "stat -c '%u %h %a'" in marker_validate and
+        '[ "$links" = 1 ]' in marker_validate and
+        'chmod 600 "$LOCK"' in marker_validate and
+        'umask 077' in marker_ensure and 'set -C' in marker_ensure and
+        ': > "$LOCK"' in marker_ensure and 'redsocks_set_marker_validate' in marker_ensure,
+        "Redsocks set marker must be in a trusted sticky parent and be caller-owned, single-link, mode 0600 and exclusively created")
 require('stat_fields[19]' in stat_identity and 'readlink -f "$BINARY_PATH"' in identity and
         'readlink "$RED_SOCKS_PROC_ROOT/$pid/exe"' in identity and
         'redsocks_stat_start_time' in identity and 'return 2' in identity,
@@ -131,7 +145,7 @@ require('local redsocks_config_tmp_dir="" redsocks_config_tmp="" redsocks_config
 require('if [ "${RED_SOCKS_TEST_MODE:-0}" != 1 ]; then' in source and
         'case "$ARG1" in' in source,
         "test mode must skip only the CLI dispatcher while preserving production function definitions")
-for marker in ("UNKNOWN inventory", "pidof false-negative", "procfs root", "UNKNOWN after TERM", "sleep failure",
+for marker in ("non-sticky Redsocks marker parent", "dangling Redsocks set-marker symlink", "hard-linked Redsocks set-marker", "Redsocks set marker is exclusively created", "unsafe Redsocks set marker is rejected before firewall cleanup", "UNKNOWN inventory", "pidof false-negative", "procfs root", "UNKNOWN after TERM", "sleep failure",
                "force stop signal sequence incorrect", "stuck daemon was reported stopped",
                "replacement daemon launched after failed stop",
                "delayed detached child", "ABSENT startup timeout",
@@ -185,6 +199,13 @@ require('attempt" -lt 16' in zone_stage_create and
         '[ ! -L "$stage_dir" ] && [ -d "$stage_dir" ]' in zone_stage_cleanup and
         'rmdir "$stage_dir"' in zone_stage_cleanup,
         "country-zone staging must use bounded exclusive private mkdir and securely clean its sibling directory")
+require('redsocks_set_marker_parent_validate' in firewall and
+        'redsocks_set_marker_validate' in firewall and
+        'redsocks_set_marker_ensure' in firewall and
+        'touch "$LOCK"' not in firewall and
+        firewall.index('redsocks_set_marker_validate') < firewall.index('func_clean') and
+        firewall.index('ipset -A "$SET_NAME"') < firewall.index('redsocks_set_marker_ensure'),
+        "firewall setup must reject unsafe markers before cleanup and publish a safe marker only after ipset import")
 require('redsocks_config_paths_validate' in firewall and
         '[ "$CNZONE_FILE" = "$REDSOCKS_DIR/cn.zone" ]' in firewall and
         'if [ -L "$CNZONE_FILE" ]' in firewall and

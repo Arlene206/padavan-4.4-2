@@ -457,11 +457,47 @@ REDSOCKS_DIR="$TEST_TMP/firewall"
 mkdir -m 700 "$REDSOCKS_DIR"
 REDSOCKS_CONF="$REDSOCKS_DIR/redsocks.conf"
 CNZONE_FILE="$REDSOCKS_DIR/cn.zone"
-LOCK="$TEST_TMP/set_lock"
+TEST_MARKER_DIR="$TEST_TMP/marker-dir"
+mkdir -m 1777 "$TEST_MARKER_DIR"
+LOCK="$TEST_MARKER_DIR/set_lock"
 CHAIN_NAME=REDSOCKS
 SET_NAME=china
 printf '203.0.113.0/24\n' > "$CNZONE_FILE"
 : > "$LOCK"
+chmod 644 "$LOCK"
+redsocks_set_marker_validate || fail "legacy Redsocks set marker could not be secured"
+[[ "$(stat -c %a "$LOCK")" == 600 ]] || fail "legacy Redsocks set marker was not restricted to mode 0600"
+echo "Redsocks set marker owner, link count and permissions are validated: PASS"
+
+chmod 700 "$TEST_MARKER_DIR"
+if redsocks_set_marker_validate; then fail "non-sticky marker parent was accepted"; fi
+chmod 1777 "$TEST_MARKER_DIR"
+echo "non-sticky Redsocks marker parent is rejected: PASS"
+
+# A dangling marker symlink must not be followed to create its referent.
+rm -f "$LOCK"
+SET_MARKER_TARGET="$TEST_TMP/set-marker-target"
+rm -f "$SET_MARKER_TARGET"
+ln -s "$SET_MARKER_TARGET" "$LOCK"
+if redsocks_set_marker_ensure; then fail "dangling Redsocks set-marker symlink was accepted"; fi
+[[ -L "$LOCK" && ! -e "$SET_MARKER_TARGET" ]] || fail "dangling set-marker symlink created or replaced its target"
+echo "dangling Redsocks set-marker symlink is rejected without following it: PASS"
+
+# A hard-linked marker must not cause chmod to alter its unrelated referent.
+rm -f "$LOCK"
+printf '%s\n' 'preserve marker referent' > "$SET_MARKER_TARGET"
+ln "$SET_MARKER_TARGET" "$LOCK"
+marker_target_mode=$(stat -c %a "$SET_MARKER_TARGET")
+if redsocks_set_marker_ensure; then fail "hard-linked Redsocks set-marker was accepted"; fi
+[[ "$(stat -c %h "$SET_MARKER_TARGET")" == 2 ]] || fail "hard-linked marker was unexpectedly replaced"
+[[ "$(stat -c %a "$SET_MARKER_TARGET")" == "$marker_target_mode" ]] || fail "hard-linked marker changed referent permissions"
+echo "hard-linked Redsocks set-marker is rejected without modifying its referent: PASS"
+
+rm -f "$LOCK" "$SET_MARKER_TARGET"
+redsocks_set_marker_ensure || fail "exclusive Redsocks set-marker creation failed"
+[[ "$(stat -c %a "$LOCK")" == 600 && "$(stat -c %h "$LOCK")" == 1 ]] || fail "new Redsocks set marker is not private and single-linked"
+echo "Redsocks set marker is exclusively created as a private single-link file: PASS"
+
 ARG2=192.0.2.77
 REMOTE_IP=127.0.0.1
 func_save() { :; }
@@ -535,6 +571,22 @@ firewall_expect_clean() {
   [[ ! -s "$TEST_IPTABLES_RULES" ]] || fail "firewall rollback left active NAT rules"
   [[ ! -s "$TEST_IPTABLES_CHAINS" ]] || fail "firewall rollback left the REDSOCKS chain"
 }
+
+# A malicious marker must abort before deleting the currently active policy.
+firewall_reset
+printf '%s\n' 'nat|PREROUTING -p tcp -j REDSOCKS' > "$TEST_IPTABLES_RULES"
+printf '%s\n' 'REDSOCKS' > "$TEST_IPTABLES_CHAINS"
+rm -f "$LOCK"
+ln -s "$TEST_TMP/missing-marker-target" "$LOCK"
+if func_iptables; then fail "dangling set-marker symlink was accepted by firewall setup"; else marker_status=$?; fi
+[[ "$marker_status" == 1 ]] || fail "unsafe marker returned status $marker_status"
+[[ "$(cat "$TEST_IPTABLES_RULES")" == 'nat|PREROUTING -p tcp -j REDSOCKS' ]] || fail "unsafe marker removed an existing firewall jump"
+[[ "$(cat "$TEST_IPTABLES_CHAINS")" == REDSOCKS ]] || fail "unsafe marker removed the existing firewall chain"
+[[ ! -s "$TEST_IPTABLES_LOG" ]] || fail "unsafe marker reached iptables before rejection"
+[[ ! -e "$TEST_TMP/missing-marker-target" ]] || fail "firewall setup followed a dangling marker symlink"
+rm -f "$LOCK"
+redsocks_set_marker_ensure || fail "safe marker could not be recreated after symlink rejection"
+echo "unsafe Redsocks set marker is rejected before firewall cleanup: PASS"
 
 # Failed downloads must preserve both the old cache and the active firewall policy.
 rm -f "$CNZONE_FILE"
