@@ -63,8 +63,8 @@ dns_forwarder_restore_case = background_restore.split(
     "case FIRMWARE_UPDATE_SERVICE_DNS_FORWARDER:", 1
 )[1].split("case FIRMWARE_UPDATE_SERVICE_IPERF3:", 1)[0]
 assert re.search(
-    r"#if\\s+defined\\s*\\(\\s*APP_DNSFORWARDER\\s*\\)\\s*"
-    r"start_service\\s*=\\s*start_dnsforwarder;\\s*#endif",
+    r"#if\s+defined\s*\(\s*APP_DNSFORWARDER\s*\)\s*"
+    r"start_service\s*=\s*start_dnsforwarder;\s*#endif",
     dns_forwarder_restore_case,
 ), "DNS Forwarder rollback callback must be guarded when APP_DNSFORWARDER is disabled"
 assert all(name in background_restore for name in (

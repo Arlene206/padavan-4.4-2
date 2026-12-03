@@ -1,3 +1,10 @@
+## 2026-12-03 — Correct DNS Forwarder guard regression expression
+
+- Follow-up to source commit `79942e644b7d39cc344e29d419c05166466e3200`: inspection of the newly committed checker caught double-escaped backslashes in its raw Python regex, which would have matched literal escape text instead of whitespace. Corrected the pattern before treating the queued regression as passing.
+- The corrected expression was checked against the exact guarded `rc.c` case shape. GitHub Actions for this follow-up commit remain the authoritative execution result; no local Python run is claimed.
+
+---
+
 ## 2026-12-03 — Guard the DNS Forwarder rollback hook for disabled builds
 
 - Exact-head XY-C1 validation #47061402153 on source SHA `78ce044b7755bb1b01558b2036ee4bb4d060404d` failed in the production build: `rc.c:1876` referenced `start_dnsforwarder` while `APP_DNSFORWARDER` was disabled and therefore hid its public prototype.
