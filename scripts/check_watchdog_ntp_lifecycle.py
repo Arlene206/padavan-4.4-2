@@ -298,7 +298,7 @@ assert "watchdog_ntp_step_publish_status" in _ntp_policy
 assert "test_ntp_step_publication_status_preserves_first_failure" in _ntp_test
 _counter_publish = _ntpc_updated_callback.index('counter_status = nvram_set_int_temp("ntpc_counter"')
 _ready_publish = _ntpc_updated_callback.index('ready_status = nvram_set_int("ntp_ready", 1)')
-_status_return = _ntpc_updated_callback.index(
+_status_return = _ntpc_updated_callback.rindex(
     "return watchdog_ntp_step_publish_status(counter_status, ready_status);"
 )
 assert _ntpc_updated_callback.index("if (!watchdog_ntp_step_has_offset(offset))") < _counter_publish

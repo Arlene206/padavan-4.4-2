@@ -1,9 +1,18 @@
+## 2026-12-03 — Correct watchdog NTP wait source-check ordering
+
+- Parent main SHA: e61f50e0a51e83e7f3589190193b6c4412466528.
+- Exact-head watchdog run #47118010995 passed all compiled C regression steps, including the shared service-wait EINTR suite, then exposed a source-checker mistake: the assertion used index() and selected the new early wait-failure return instead of the final normal-completion return.
+- Changed the check to rindex() so the contract distinguishes the fail-closed branch from normal ntp_ready publication. No production source changed in this follow-up.
+- Exact-head checker rerun pending; no local target build or physical-router result claimed.
+
+---
+
 ## 2026-12-03 — Keep watchdog probe and NTP readiness waits complete across EINTR
 
 - Parent main SHA: d0c29496e117f32a062a16d7a24c413b2c6e2376.
 - Fixed two timing-sensitive paths in watchdog.c. HTTPD health probing now waits the full one-second interval between retries; if the bounded shared wait fails, it skips the liveness decision and cannot trigger a false restart. NTP completion now keeps ntp_ready clear unless the full five-second settle interval completes; a wait failure is returned through the existing first-error publication policy.
 - Extended scripts/check_watchdog_ntp_lifecycle.py with source-order/fail-closed assertions and the shared wait policy's injected EINTR tests. The watchdog workflow now compiles/runs service_wait_policy.c with GNU89, ASan and UBSan and tracks it in both push and pull-request filters.
-- Exact-head Actions pending at commit creation; no local target build or physical-router result claimed.
+- Exact-head watchdog workflow #47118010995 compiled and passed the HTTPD probe, shared EINTR wait, RC retry, signal, NTP and service-lifecycle C regression steps; the source integration checker then failed because its new ordering assertion used index() for a return that now appears once in the fail-closed wait path and once on normal completion. This is a checker-only ordering error; no C regression failed. No local target build or physical-router result claimed.
 
 ---
 
