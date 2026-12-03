@@ -1271,7 +1271,6 @@ firmware_update_frp_process_presence(int *scan_error)
 	}
 }
 
-
 static enum process_presence
 firmware_update_ddnsto_process_presence(int *scan_error)
 {
@@ -1302,9 +1301,36 @@ firmware_update_ddnsto_process_presence(int *scan_error)
 		return PROCESS_PRESENCE_UNKNOWN;
 	}
 }
+
 static int
 firmware_update_snapshot_frp_service(
-	struct firmware
+	struct firmware_update_service_snapshot *snapshot)
+{
+	enum process_presence presence;
+	int scan_error = 0, record_status;
+
+	if (!snapshot) {
+		errno = EINVAL;
+		return -1;
+	}
+#if defined(APP_FRP)
+	presence = firmware_update_frp_process_presence(&scan_error);
+#else
+	presence = PROCESS_PRESENCE_ABSENT;
+#endif
+	record_status = firmware_update_service_snapshot_record(
+		snapshot, FIRMWARE_UPDATE_SERVICE_FRP, presence);
+	if (record_status != 0) {
+		if (scan_error <= 0)
+			scan_error = EIO;
+		errno = scan_error;
+		logmessage(LOGNAME,
+			   "firmware update aborted: cannot confirm exact FRP daemon group state (errno=%d)",
+			   scan_error);
+		return -1;
+	}
+	return 0;
+}
 
 static int
 firmware_update_snapshot_ddnsto_service(
@@ -1330,32 +1356,6 @@ firmware_update_snapshot_ddnsto_service(
 		errno = scan_error;
 		logmessage(LOGNAME,
 			   "firmware update aborted: cannot confirm exact DDNSTO daemon state (errno=%d)",
-			   scan_error);
-		return -1;
-	}
-	return 0;
-}_update_service_snapshot *snapshot)
-{
-	enum process_presence presence;
-	int scan_error = 0, record_status;
-
-	if (!snapshot) {
-		errno = EINVAL;
-		return -1;
-	}
-#if defined(APP_FRP)
-	presence = firmware_update_frp_process_presence(&scan_error);
-#else
-	presence = PROCESS_PRESENCE_ABSENT;
-#endif
-	record_status = firmware_update_service_snapshot_record(
-		snapshot, FIRMWARE_UPDATE_SERVICE_FRP, presence);
-	if (record_status != 0) {
-		if (scan_error <= 0)
-			scan_error = EIO;
-		errno = scan_error;
-		logmessage(LOGNAME,
-			   "firmware update aborted: cannot confirm exact FRP daemon group state (errno=%d)",
 			   scan_error);
 		return -1;
 	}
@@ -1897,7 +1897,76 @@ firmware_update_restore_usb_printer_service(
 
 	if (!firmware_update_service_snapshot_complete(snapshot) ||
 	    !firmware_update_service_should_restore(
-		  
+		    snapshot, FIRMWARE_UPDATE_SERVICE_USB_PRINTER))
+		return;
+
+#if defined(USE_USB_SUPPORT)
+	/*
+	 * The group restart first verifies all old printer children are stopped,
+	 * then re-enumerates connected devices and applies the current NVRAM gates.
+	 */
+	errno = 0;
+	status = try_start_usb_printer_spoolers();
+	if (status != 0)
+		logmessage(LOGNAME,
+			   "firmware update abort could not restore USB printer spoolers (status=%d)",
+			   status);
+#else
+	status = 0;
+	(void)status;
+#endif
+}
+
+static void
+firmware_update_restore_eapol_service(
+	const struct firmware_update_service_snapshot *snapshot)
+{
+	struct process_snapshot supplicant, cli;
+	enum process_presence supplicant_presence, cli_presence;
+	enum firmware_update_service_restore_action action;
+	int supplicant_error, cli_error, scan_error, status;
+
+	if (!firmware_update_service_snapshot_complete(snapshot) ||
+	    !firmware_update_service_should_restore(
+		    snapshot, FIRMWARE_UPDATE_SERVICE_EAPOL))
+		return;
+
+	memset(&supplicant, 0, sizeof(supplicant));
+	supplicant_presence = process_inventory_scan(
+		"wpa_supplicant", &supplicant);
+	supplicant_error = supplicant.error;
+	process_snapshot_release(&supplicant);
+
+	memset(&cli, 0, sizeof(cli));
+	cli_presence = process_inventory_scan("wpa_cli", &cli);
+	cli_error = cli.error;
+	process_snapshot_release(&cli);
+
+	action = firmware_update_eapol_restore_action(
+		snapshot, supplicant_presence, cli_presence);
+	if (action == FIRMWARE_UPDATE_RESTORE_SKIP)
+		return;
+	if (action == FIRMWARE_UPDATE_RESTORE_UNKNOWN) {
+		scan_error = supplicant_presence == PROCESS_PRESENCE_UNKNOWN ?
+			supplicant_error : cli_error;
+		if (scan_error <= 0)
+			scan_error = EIO;
+		logmessage(LOGNAME,
+			   "firmware update rollback cannot safely restore EAPOL pair (wpa_supplicant=%d, wpa_cli=%d, errno=%d)",
+			   supplicant_presence, cli_presence, scan_error);
+		return;
+	}
+
+	/* start_auth_eapol() stops and recreates the pair as one managed unit. */
+	errno = 0;
+	status = start_auth_eapol_if_configured();
+	if (status != 0)
+		logmessage(LOGNAME,
+			   "firmware update abort could not restore EAPOL authentication (status=%d)",
+			   status);
+}
+
+static void
 firmware_update_restore_frp_service(
 	const struct firmware_update_service_snapshot *snapshot)
 {
@@ -1966,73 +2035,6 @@ firmware_update_restore_ddnsto_service(
 	if (status != 0)
 		logmessage(LOGNAME,
 			   "firmware update abort could not restore DDNSTO daemon (status=%d)",
-			   status);
-});
-	supplicant_error = supplicant.error;
-	process_snapshot_release(&supplicant);
-
-	memset(&cli, 0, sizeof(cli));
-	cli_presence = process_inventory_scan("wpa_cli", &cli);
-	cli_error = cli.error;
-	process_snapshot_release(&cli);
-
-	action = firmware_update_eapol_restore_action(
-		snapshot, supplicant_presence, cli_presence);
-	if (action == FIRMWARE_UPDATE_RESTORE_SKIP)
-		return;
-	if (action == FIRMWARE_UPDATE_RESTORE_UNKNOWN) {
-		scan_error = supplicant_presence == PROCESS_PRESENCE_UNKNOWN ?
-			supplicant_error : cli_error;
-		if (scan_error <= 0)
-			scan_error = EIO;
-		logmessage(LOGNAME,
-			   "firmware update rollback cannot safely restore EAPOL pair (wpa_supplicant=%d, wpa_cli=%d, errno=%d)",
-			   supplicant_presence, cli_presence, scan_error);
-		return;
-	}
-
-	/* start_auth_eapol() stops and recreates the pair as one managed unit. */
-	errno = 0;
-	status = start_auth_eapol_if_configured();
-	if (status != 0)
-		logmessage(LOGNAME,
-			   "firmware update abort could not restore EAPOL authentication (status=%d)",
-			   status);
-}
-
-static void
-firmware_update_restore_frp_service(
-	const struct firmware_update_service_snapshot *snapshot)
-{
-	enum process_presence presence;
-	enum firmware_update_service_restore_action action;
-	int scan_error = 0, status;
-
-	if (!firmware_update_service_snapshot_complete(snapshot) ||
-	    !firmware_update_service_should_restore(
-		    snapshot, FIRMWARE_UPDATE_SERVICE_FRP))
-		return;
-
-	presence = firmware_update_frp_process_presence(&scan_error);
-	action = firmware_update_service_restore_action(
-		snapshot, FIRMWARE_UPDATE_SERVICE_FRP, presence);
-	if (action == FIRMWARE_UPDATE_RESTORE_SKIP)
-		return;
-	if (action == FIRMWARE_UPDATE_RESTORE_UNKNOWN) {
-		if (scan_error <= 0)
-			scan_error = EIO;
-		logmessage(LOGNAME,
-			   "firmware update rollback cannot safely restore FRP daemon group (errno=%d)",
-			   scan_error);
-		return;
-	}
-
-	/* The launcher applies current per-role NVRAM gates and its lifecycle lock. */
-	errno = 0;
-	status = firmware_update_start_frp();
-	if (status != 0)
-		logmessage(LOGNAME,
-			   "firmware update abort could not restore FRP daemon group (status=%d)",
 			   status);
 }
 

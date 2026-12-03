@@ -1,3 +1,10 @@
+## 2026-12-03 — Repair DDNSTO firmware helper insertion boundaries
+
+- Review of commit `8600138b868d0fd21ac0d4f847526108e7f2c1b6` found that a stale source offset had inserted the DDNSTO snapshot helper inside the FRP snapshot function signature. Rebuilt `rc.c` from the immediately preceding clean commit and reapplied all DDNSTO helpers by exact function-body anchors, then checked brace-balanced extraction for every touched firmware helper and the two surrounding snapshot/restore functions.
+- No new behavior was added beyond the DDNSTO snapshot/rollback integration in the preceding commit. This syntax repair must pass the exact-SHA XY-C1 source checker/build and Process policy tests before the integration is considered validated.
+
+---
+
 ## 2026-12-03 — Include DDNSTO in firmware-update service rollback
 
 - Added a dedicated DDNSTO snapshot/restore slot. Before any firmware teardown, an `APP_DDNSTO` build now queries `/usr/bin/ddnsto.sh status` under the launcher's existing flock. Only exit 0 (RUNNING) and exit 3 (confirmed ABSENT) are accepted; lock, procfs, execution and all other status failures poison the full snapshot and abort preparation before stopping services. Builds without DDNSTO record ABSENT without invoking an unavailable script.
