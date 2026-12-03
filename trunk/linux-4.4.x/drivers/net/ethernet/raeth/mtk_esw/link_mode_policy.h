@@ -551,4 +551,11 @@ mtk_esw_port_id_is_valid(unsigned int port_id, unsigned int max_port_id)
 	return port_id <= max_port_id;
 }
 
+/* SWAPI VLAN accept modes are the closed enum ALL=0, TAG_ONLY=1, UNTAG_ONLY=2. */
+static inline int
+mtk_esw_vlan_accept_mode_is_valid(unsigned int accept_mode)
+{
+	return accept_mode <= 2U;
+}
+
 #endif /* MTK_ESW_LINK_MODE_POLICY_H */

@@ -1769,6 +1769,10 @@ static int vlan_accept_port_mode(u32 accept_mode, u32 port_mask)
 	u32 i, admit_frames = PORT_ACCEPT_FRAMES_ALL;
 	int status, first_error = 0;
 
+	/* Unknown selectors must not silently fall back to permissive ALL mode. */
+	if (!mtk_esw_vlan_accept_mode_is_valid(accept_mode))
+		return -EINVAL;
+
 	switch (accept_mode)
 	{
 	case SWAPI_VLAN_ACCEPT_FRAMES_UNTAG_ONLY:
@@ -1777,6 +1781,8 @@ static int vlan_accept_port_mode(u32 accept_mode, u32 port_mask)
 	case SWAPI_VLAN_ACCEPT_FRAMES_TAG_ONLY:
 		admit_frames = PORT_ACCEPT_FRAMES_TAGGED;
 		break;
+	default:
+		return -EINVAL;
 	}
 	port_mask = get_ports_mask_from_uapi(port_mask, 0);
 	for (i = 0; i <= ESW_PORT_ID_MAX; i++) {

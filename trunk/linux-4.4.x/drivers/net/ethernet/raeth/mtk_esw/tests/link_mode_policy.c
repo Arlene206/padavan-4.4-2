@@ -1155,6 +1155,17 @@ test_link_change_generation_ack_preserves_unpublished_events(void)
 
 
 static void
+test_vlan_accept_mode_rejects_unknown_selectors(void)
+{
+	assert(mtk_esw_vlan_accept_mode_is_valid(0U));
+	assert(mtk_esw_vlan_accept_mode_is_valid(1U));
+	assert(mtk_esw_vlan_accept_mode_is_valid(2U));
+	assert(!mtk_esw_vlan_accept_mode_is_valid(3U));
+	assert(!mtk_esw_vlan_accept_mode_is_valid(~0U));
+}
+
+
+static void
 test_status_port_id_rejects_invalid_uapi_sentinel(void)
 {
 	/* Port 6 is a valid CPU pseudo-port even when only PHYs 0..4 exist. */
@@ -1212,6 +1223,7 @@ main(void)
 	test_bridge_wan_phy_restore_is_fail_closed_after_partial_transition();
 	test_link_change_generation_ack_preserves_unpublished_events();
 	test_status_port_id_rejects_invalid_uapi_sentinel();
+	test_vlan_accept_mode_rejects_unknown_selectors();
 	puts("MTK ESW link-mode, MAC-table and bridge power-safety policies: PASS");
 	return 0;
 }
