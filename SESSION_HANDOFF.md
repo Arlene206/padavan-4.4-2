@@ -1,53 +1,58 @@
-# Current handoff — 2026-12-02 (Watchdog singleton lock hardened in sticky /tmp)
+# Current handoff — 2026-12-03 (MiniUPnP startup gate and lifecycle-lock-safe restart)
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main source commit: `e7508d81dded9677065e7b2e1b95ca409ce9a7cb` (`fix(watchdog): keep singleton lock in sticky tmp`). This documentation checkpoint is committed as one atomic child of that source SHA; re-read live refs before further edits.
+- Main source SHA: `b8a6b34d70fe41712040b5cb928d868ab459dee0` — MiniUPnP startup gating and non-reentrant restart callback.
+- Current main SHA: `17a8628050a4acf01bd5f89bec960344f16f7774` — checker-only follow-up for the extracted firewall-rules helper; its exact Process workflow is still running.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Main-only development. No branch or PR was created. No force update; the source commit used a complete Git tree and a non-forced expected-SHA update.
-- The two earlier same-slice lock-path attempts (`2d69c0070e9b949af04e4d3616699a3aaba23576` and `7a1f7e8b09a8128f8f36b263df64cec5442d2e43`) were superseded after security review showed that a non-sticky `/var/run` parent remained replaceable. The final source SHA below moves the singleton lock into sticky `/tmp`.
+- Main-only development. No branch or PR. No force update. Each multi-file source slice used one complete Git tree/commit and a non-forced expected-SHA update.
 
 ## Active task
 
-A watchdog singleton-lock parent-directory vulnerability was closed.
+Two MiniUPnP lifecycle defects were closed in source:
 
-The watchdog lock policy already required a root-owned regular file, one link, restrictive mode, no-follow open and a nonblocking exclusive advisory lock held for the daemon lifetime. But `/var/run` is deliberately mode 0777 and not sticky. A non-root user could unlink or replace `/var/run/watchdog.lock` despite the file being root-owned and mode 0600. Creating a private `/var/run/.watchdog` child did not solve the issue: write permission on the non-sticky parent still allowed its directory entry to be renamed or removed.
+1. An absent `miniupnpd` must not be auto-started by WAN or firewall refresh after its prerequisite failed. `update_upnp_no_start()` still refreshes an already-running daemon, but returns without launching an absent daemon. Normal successful WAN/firewall startup retains the normal update/start behavior.
+2. `restart_upnp()` holds the MiniUPnP lifecycle lock across stop → firewall → daemon start. The old callback called public `restart_firewall()`, which called another public update API and unlocked the same process-associated POSIX `fcntl` record lock before the outer restart finished. The callback now uses `restart_firewall_rules()` plus `start_upnp_locked()` through `rc_upnp_restart_after_firewall_locked()`; it does not acquire or release the lifecycle lock recursively.
 
-Final fix in `e7508d81dded9677065e7b2e1b95ca409ce9a7cb`:
-- Watchdog singleton lock path is now `/tmp/watchdog.lock`.
-- PID 1 provisions `/tmp` as a sticky mode-1777 tmpfs and exclusively creates the root-owned mode-0600 lock before `mdev -s` can launch hotplug workers.
-- Existing lock-file owner, regular-file, link-count, mode, no-follow and `flock` checks remain in force.
-- The shell regression covers exclusive creation, mode 0600, umask preservation, pre-existing-file rejection and symlink rejection. The Python boot contract requires the sticky /tmp guard, lock provisioning and coldplug order; the watchdog integration contract binds the source path.
+Source/checker commit chain:
+- `7df55bf48b828743b50abdd0b4d70c3b55c4461b` — corrected stale regression-test entry point.
+- `a51c7de2c17246a33695621439bb9208d76197f4` — no-auto-start policy, production callers, tests and workflow source contract.
+- `b205a57ad1c3c1d2676249f002281859a2acfbaa` — repaired firewall-order source checker.
+- `fe024725ce7d10c28d0c857079282aec0e3790dd` — repaired MiniUPnP lifecycle checker for the shared update wrapper.
+- `f87386c7319c8407844f42a46b06ff37f9c19f41` — repaired WAN DHCP workflow's UPnP ordering assertion.
+- `ce62b6d23963c05a64aea47248189470fa5fddad` — repaired the remaining update-policy checker contract.
+- `b8a6b34d70fe41712040b5cb928d868ab459dee0` — firewall-only rules helper and locked restart callback; host regression and both source checkers updated.
+- `17a8628050a4acf01bd5f89bec960344f16f7774` — checker-only correction after Process lifecycle integration still expected AP/router mode lookup directly inside `restart_firewall()` instead of its extracted `restart_firewall_rules()` helper.
 
-The next engineering task is to finish the exact-source firmware gate, then continue with a distinct caller-backed issue from the roadmap. Do not reopen the already-fixed /var/run lock-path attempts, the WISP/USB RAS startup slice, or the reviewed FTP/service-stop paths without new evidence.
+## Exact-SHA verification boundary
 
-## Verification boundary
+On production source SHA `b8a6b34d70fe41712040b5cb928d868ab459dee0`:
+- MiniUPnP atomic configuration publication #47011425471: SUCCESS.
+- Firewall Startup Stability #47011425578: SUCCESS, including `Compile UPnP/firewall restart result regression`.
+- WAN route status #47011425445: SUCCESS, including WAN firewall result propagation.
+- WAN DHCP callback #47011425823: SUCCESS.
+- Process inventory artifact workflow #47011426247: SUCCESS.
+- AI handoff documentation contract #47011425769 and workflow-size guard #47011425714: SUCCESS.
+- Process inventory/lifecycle integration #47011425755: FAILED only at the final source-integration checker. Runtime/policy checks earlier in that job passed, including the RC notification read-retry, detached worker rollback, and earlier process-lifecycle integration contracts. The traceback was `ValueError: substring not found` at `check_process_lifecycle_integration.py:2864`, because it searched for `get_ap_mode_status()` inside the wrapper after that code had correctly moved to `restart_firewall_rules()`.
+- Checker-only correction `17a8628050a4acf01bd5f89bec960344f16f7774` now checks the extracted helper's mode gate and the wrapper's helper/update ordering. Exact Process workflow #47011919454 was IN_PROGRESS at the last poll; do not call this correction PASS until it completes.
+- XY-C1 firmware validation #47011425680 is for exact production source SHA `b8a6b34d70fe41712040b5cb928d868ab459dee0`, job `143929986280`: input-change detection PASS, `Build XY-C1` IN_PROGRESS, `Verify TRX output` and artifact upload PENDING. Firmware L3 is NOT VERIFIED until Build, TRX verification and artifact upload all pass on this exact SHA.
+- A previous XY-C1 run #47009524914 passed Build/TRX/artifact on `b205a57ad1c3c1d2676249f002281859a2acfbaa`; it cannot prove L3 for `b8a6b34`, which changes production `net.c` and `services_ex.c`.
+- No local full firmware build or physical-router test was performed. Hardware L4 remains NOT VERIFIED.
 
-Exact Actions on source SHA `e7508d81dded9677065e7b2e1b95ca409ce9a7cb`:
-- Watchdog signal lifecycle #46998827473: SUCCESS, including the GNU89/Werror/ASan/UBSan singleton advisory-lock regression and the watchdog lock/PID-publication integration contract.
-- PID 1 mdev hotplug configuration security #46998827546: SUCCESS.
-- Process inventory and lifecycle fail-closed #46998827435: SUCCESS, including the PID 1 required-boot-environment regression.
-- USB storage hotplug stability #46998827549: SUCCESS, including the dev_init lock-before-coldplug contract.
-- Process lifecycle inventory #46998827543: SUCCESS; inventory artifact #15668548633 was produced. Treat this as lexical inventory requiring manual semantic review, not a proof of all lifecycle behavior.
-- NVRAM transaction boundary #46998827385: SUCCESS.
-- AI handoff documentation contract on the pre-documentation source head #46998827395: SUCCESS.
-- XY-C1 firmware validation #46998827581, job 143885518293: IN_PROGRESS at `Build XY-C1`; `Verify TRX output` and artifact upload were still PENDING at the last poll. Firmware L3 is NOT VERIFIED for this source SHA until all three stages pass on this exact SHA.
-- No local firmware checkout/build was available. No physical-router test was run; L4 remains NOT VERIFIED.
+## Exact first actions for the next GPT
 
-## Exact first action for the next GPT
+1. Poll Process lifecycle run #47011919454 on checker SHA `17a8628050a4acf01bd5f89bec960344f16f7774`. If it fails, inspect that run's job log and repair only the demonstrated mismatch; do not alter the working source behavior to satisfy a stale checker.
+2. Poll XY-C1 #47011425680 / job `143929986280` for production SHA `b8a6b34d70fe41712040b5cb928d868ab459dee0`. Confirm Build, TRX verification and artifact upload on that exact SHA; if any stage fails, inspect the exact failing log.
+3. Continue with a distinct caller-backed issue from the live priority queue. Do not reopen the two MiniUPnP fixes, the earlier watchdog sticky-`/tmp` lock, or already closed WAN/storage slices without new evidence.
 
-1. Poll XY-C1 run #46998827581, job 143885518293, for exact source SHA `e7508d81dded9677065e7b2e1b95ca409ce9a7cb`. Confirm `Build XY-C1`, `Verify TRX output` and artifact upload. If any stage fails, inspect that exact job's logs and fix only the demonstrated issue. Do not claim L3 while any stage is pending or failed.
-2. Re-read the live `main` and frozen backup refs. The expected main parent for this documentation checkpoint was `e7508d81dded9677065e7b2e1b95ca409ce9a7cb`; backup must remain `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-3. After the firmware gate is resolved, take the next distinct, caller-backed defect from `REFACTOR_ROADMAP.md`. Avoid repeating the watchdog lock, WISP/USB RAS, and FTP stop-path reviews already completed.
+## Handoff rules
 
-## Mandatory handoff checkpoint
-
-Before ending a session, refresh main, frozen backup and exact-head Actions; record only verified outcomes; preserve the complete historical engineering log. Keep `dev_log.md` newest-first and do not truncate or rotate it before the documented 120-record threshold or size limit. Update `SESSION_HANDOFF.md`, `dev_log.md` and any materially affected roadmap row in one atomic documentation commit. Do not create a follow-up documentation commit solely to record routine CI completion.
-
-## Cross-session execution mandate
-
-One atomic Git tree/commit per logical slice. Re-fetch `main` before tree creation and immediately before ref update; update only `main` with `force:false` and exact `expected_sha`. Never force-push, create side branches/PRs, or modify the frozen backup. When CI is PENDING, continue independent work instead of waiting.
+- Re-read live main and frozen backup before the next source edit. Never modify the backup.
+- Keep exact-SHA CI evidence separate from descendant checker-only results. PENDING means continue independent work; it does not mean PASS.
+- Use one complete tree and one commit per logical multi-file task; update main with `force:false` and the observed `expected_sha`. No branches, PRs or force pushes.
+- Preserve historical engineering records below. `dev_log.md` currently has 102 records after this entry; no rotation is due. Keep `REFACTOR_ROADMAP.md` below its 128 KiB hard limit.
+- There is no local repository checkout in this session, so host C/build scripts cannot be run locally; use the exact-source Actions jobs and report that boundary accurately.
 
 # Previous engineering checkpoints and closed-slice history (historical; superseded by the active checkpoint above)
 

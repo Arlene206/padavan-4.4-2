@@ -1,3 +1,11 @@
+## 2026-12-03 — Close MiniUPnP prerequisite gating and non-reentrant restart
+
+- Production source `b8a6b34d70fe41712040b5cb928d868ab459dee0` prevents absent miniupnpd from auto-starting after WAN/firewall prerequisite failure while preserving refresh for an already-running daemon. It also makes `restart_upnp()` keep the process-associated fcntl lifecycle lock across the complete stop/firewall/start sequence by using a rules-only firewall helper and the already-locked start primitive.
+- Exact-source MiniUPnP #47011425471, Firewall Startup #47011425578, WAN route #47011425445 and WAN DHCP #47011425823 passed. Process integration #47011425755 failed only at an obsolete source assertion expecting router-mode lookup inside `restart_firewall()`; prior runtime and integration checks passed. Checker correction `17a8628050a4acf01bd5f89bec960344f16f7774` moves the assertion to `restart_firewall_rules()`; exact Process run #47011919454 was pending at the last poll.
+- XY-C1 #47011425680 on the production SHA passed input detection but Build was still in progress; TRX/artifact pending. L3 NOT VERIFIED; hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-02 — Close JFile sync and UDB record-rollback stream-pair gaps
 
 - Production commits `4377edb04ac30660ef054dd088c5ce9926019e80` and `19332feb1739a76e9ad0ac210c7914fa35571f43` close both FILE streams when journaled JFile durability barriers or UDB record/journal rollback operations cannot complete. Non-journal behavior is preserved.
