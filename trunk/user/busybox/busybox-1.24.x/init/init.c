@@ -583,6 +583,8 @@ static void flush_pending_reaped_children(void)
 	errno = saved_errno;
 }
 
+static void check_delayed_wait_signals(void);
+
 static void waitfor(pid_t pid)
 {
 	int child_reaped, wait_status;
