@@ -118,8 +118,28 @@ require(lock_execute_body.index("flock -n 9") <
 require("ddnsto_lifecycle_lock_prepare" in lock_run_body and
         "command -v flock" in lock_run_body and
         "ddnsto_lifecycle_lock_execute" in lock_run_body and
-        "start|stop|restart)" in lock_run_body,
+        "start|stop|restart|status)" in lock_run_body,
         "all DDNSTO external lifecycle actions must fail closed behind flock")
+status_action_body = locked_action_body.split("status)", 1)[1].split(";;", 1)[0]
+require("ddnsto_process_state" in status_action_body and
+        "1) return 3" in status_action_body and
+        "*) return 4" in status_action_body and
+        "ddnsto_read_enable_state" not in status_action_body,
+        "status must return RUNNING/ABSENT/UNKNOWN without consulting NVRAM")
+status_lock_body = lock_run_body.split('if [ "$ddnsto_action" = "status" ]; then', 1)[1].split("\\n\\tfi", 1)[0]
+for marker in ("ddnsto_lifecycle_lock_path", "ddnsto_lifecycle_lock_prepare",
+               "command -v flock", "ddnsto_lifecycle_lock_execute status",
+               "0|3|4) return", "*) return 4"):
+    require(marker in status_lock_body, f"status lock wrapper omits {marker}")
+require('case "${1:-}" in\\nstart|stop|restart|status)' in script,
+        "public dispatcher must expose the locked status action")
+require('DDNSTO_PROC_ROOT="${DDNSTO_PROC_ROOT:-/proc}"' in script,
+        "procfs root must remain production-defaulted but injectable for regressions")
+for marker in ("DDNSTO status is lock-serialized",
+               "direct status did not map confirmed ABSENT to exit 3",
+               "locked status did not preserve UNKNOWN exit 4",
+               "lock-path failure did not map to UNKNOWN exit 4"):
+    require(marker in test, f"status regression omits {marker}")
 require('if ddnsto_enable_value=$(nvram get_checked ddnsto_enable)' in enable_state_body and
         'ddnsto_enable_status=$?' in enable_state_body and
         'return "$ddnsto_enable_status"' in enable_state_body,
@@ -178,7 +198,8 @@ for marker in ("spoofed executable", "foreign UID", "unreadable executable metad
                "private inode", "unsafe paths", "bounds lock contention",
                "inherited FD 9", "concurrent start", "TERM-END",
                "detached daemons do not retain FD 9", "serialized restart",
-               "numeric PID"):
+               "numeric PID", "lock-serialized", "confirmed ABSENT",
+               "exit 3", "exit 4"):
     require(marker in test, f"regression omits lifecycle lock contract {marker}")
 require('flock -n 8' in test and 'TERM-BEGIN' in test and
         'awk ' in test, "regression must exercise two independent launchers and stop/start ordering")

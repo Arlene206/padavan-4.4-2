@@ -682,4 +682,54 @@ run_action normal start || fail "disabled direct start failed"
 
 echo "DDNSTO restart is one serialized stop/start action and honors the disabled state: PASS"
 
+
+# Public status maps exact DDNSTO process inventory to RUNNING/ABSENT/UNKNOWN.
+# This query must not read NVRAM, and must use the same lifecycle lock as start/stop.
+: > "$TEST_NVRAM_LOG"
+echo running > "$TEST_STATE"
+ddnsto_lifecycle_locked_action status || fail "direct status did not report RUNNING"
+run_action unused status || fail "locked status did not preserve RUNNING"
+[ ! -s "$TEST_NVRAM_LOG" ] || fail "status unexpectedly read NVRAM while checking RUNNING"
+
+echo stopped > "$TEST_STATE"
+if ddnsto_lifecycle_locked_action status; then
+	fail "direct status treated ABSENT as RUNNING"
+else
+	status_result=$?
+fi
+[ "$status_result" -eq 3 ] || fail "direct status did not map confirmed ABSENT to exit 3"
+if run_action unused status; then
+	fail "locked status treated ABSENT as RUNNING"
+else
+	status_result=$?
+fi
+[ "$status_result" -eq 3 ] || fail "locked status did not preserve ABSENT exit 3"
+
+echo error > "$TEST_STATE"
+if ddnsto_lifecycle_locked_action status; then
+	fail "direct status treated UNKNOWN as RUNNING"
+else
+	status_result=$?
+fi
+[ "$status_result" -eq 4 ] || fail "direct status did not map UNKNOWN to exit 4"
+if run_action unused status; then
+	fail "locked status treated UNKNOWN as RUNNING"
+else
+	status_result=$?
+fi
+[ "$status_result" -eq 4 ] || fail "locked status did not preserve UNKNOWN exit 4"
+
+# A missing lock path is not evidence that the daemon is absent.
+ddnsto_lifecycle_lock_path() { return 1; }
+if ddnsto_lifecycle_lock_run status; then
+	fail "status succeeded when lifecycle lock-path resolution failed"
+else
+	status_result=$?
+fi
+[ "$status_result" -eq 4 ] || fail "lock-path failure did not map to UNKNOWN exit 4"
+ddnsto_lifecycle_lock_path() { printf '%s\\n' "$LOCK_FILE"; }
+
+: > "$TEST_NVRAM_LOG"
+echo "DDNSTO status is lock-serialized, NVRAM-independent and distinguishes RUNNING/ABSENT/UNKNOWN: PASS"
+
 echo "DDNSTO lifecycle regression: PASS"

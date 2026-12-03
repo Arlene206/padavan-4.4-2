@@ -2,7 +2,7 @@
 
 DDNSTO_BIN="/usr/bin/ddnsto"
 DDNSTO_PROCESS_LIFECYCLE_LIB="/usr/lib/process_lifecycle.sh"
-DDNSTO_PROC_ROOT="/proc"
+DDNSTO_PROC_ROOT="${DDNSTO_PROC_ROOT:-/proc}"
 DDNSTO_LOCK_WAIT_SECONDS=10
 DDNSTO_START_WAIT_ATTEMPTS=5
 
@@ -408,6 +408,18 @@ ddnsto_read_enable_state() {
 
 ddnsto_lifecycle_locked_action() {
 	case "$1" in
+		# Process-only query: NVRAM failure is irrelevant to exact presence.
+		status)
+			if ddnsto_process_state; then
+				return 0
+			else
+				ddnsto_status_result=$?
+			fi
+			case "$ddnsto_status_result" in
+				1) return 3 ;; # Confirmed ABSENT
+				*) return 4 ;; # UNKNOWN
+			esac
+			;;
 		start)
 			ddnsto_read_enable_state || return $?
 			if [ "$ddnsto_enable_value" = "1" ]; then
@@ -433,9 +445,33 @@ ddnsto_lifecycle_locked_action() {
 ddnsto_lifecycle_lock_run() {
 	ddnsto_action="$1"
 	case "$ddnsto_action" in
-		start|stop|restart) ;;
+		start|stop|restart|status) ;;
 		*) return 2 ;;
 	esac
+
+	if [ "$ddnsto_action" = "status" ]; then
+		# Status is fail-closed: lock/setup/timeout errors are UNKNOWN (4).
+		ddnsto_lock_file=$(ddnsto_lifecycle_lock_path) || return 4
+		if ! ddnsto_lifecycle_lock_prepare "$ddnsto_lock_file"; then
+			logger -t "DDNSTO" "生命周期锁准备失败，无法确认进程状态"
+			return 4
+		fi
+		if ! command -v flock >/dev/null 2>&1; then
+			logger -t "DDNSTO" "系统缺少flock，无法确认进程状态"
+			return 4
+		fi
+		if ddnsto_lifecycle_lock_execute "$ddnsto_lock_file" "$DDNSTO_LOCK_WAIT_SECONDS" \
+			ddnsto_lifecycle_locked_action status; then
+			ddnsto_status_result=0
+		else
+			ddnsto_status_result=$?
+		fi
+		case "$ddnsto_status_result" in
+			0|3|4) return "$ddnsto_status_result" ;;
+			*) return 4 ;;
+		esac
+	fi
+
 	ddnsto_lock_file=$(ddnsto_lifecycle_lock_path) || return 1
 	if ! ddnsto_lifecycle_lock_prepare "$ddnsto_lock_file"; then
 		logger -t "DDNSTO" "生命周期锁准备失败，取消服务操作"
@@ -450,7 +486,7 @@ ddnsto_lifecycle_lock_run() {
 }
 
 case "${1:-}" in
-start|stop|restart)
+start|stop|restart|status)
 	ddnsto_lifecycle_lock_run "$1"
 	;;
 *)

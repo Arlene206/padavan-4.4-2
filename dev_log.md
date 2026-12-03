@@ -1,3 +1,10 @@
+## 2026-12-03 — Add a lock-serialized DDNSTO status contract
+
+- Exposed `/usr/bin/ddnsto.sh status` using the launcher's existing exact executable-inode/UID/procfs process inventory. It returns 0 for RUNNING, 3 only for confirmed ABSENT, and 4 for UNKNOWN. The status action is NVRAM-independent and runs under the same persistent flock; path/prepare/flock/timeout/unexpected wrapper failures all become UNKNOWN (4), never false absence.
+- Made `DDNSTO_PROC_ROOT` injectable while retaining `/proc` as the production default. Extended the dedicated shell regression with direct and public-wrapper RUNNING/ABSENT/UNKNOWN checks, NVRAM-independence and lock-path failure coverage; extended the checker source contract. The host regression has not yet run locally; exact-SHA Actions will provide executable verification.
+
+---
+
 ## 2026-12-03 — Align FRP feature-gate check with its dedicated snapshot helper
 
 - Exact-SHA XY-C1 run `47065420968` for `d9339da2992c1dc1f4fae733ae433f98a0995afc` failed at the firmware notification source checker, before firmware compilation. The checker incorrectly expected `APP_FRP` inside the generic snapshot function even though FRP has a dedicated `firmware_update_snapshot_frp_service()` helper; the existing dedicated assertion already verifies `APP_FRP` at the correct location.
