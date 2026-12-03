@@ -1967,6 +1967,7 @@ jobs:
               retry_wait_failure,
           )
           assert retry_wait < retry_wait_failure < retry_wait_record
+          assert "if (attempt < 2) {\\n\\t\\t\\t\\toperation_status = service_wait_seconds(1);" in stop_worker
           assert "int stop_rwfs_optware(void);" in rc_header
           assert "storage_optware_stop_policy_result" in optware_policy
           assert "STORAGE_OPTWARE_STOP_UNKNOWN" in optware_policy_test

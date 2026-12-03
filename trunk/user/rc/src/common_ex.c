@@ -1544,7 +1544,7 @@ stop_rwfs_optware(void)
 			if (worker_presence == STORAGE_OPTWARE_STOP_ABSENT &&
 			    group_presence == STORAGE_OPTWARE_STOP_ABSENT)
 				break;
-			if (attempt < 2)
+			if (attempt < 2) {
 				operation_status = service_wait_seconds(1);
 				if (operation_status != 0)
 					rwfs_optware_record_stop_error(

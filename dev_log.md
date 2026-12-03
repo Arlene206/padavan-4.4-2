@@ -1,3 +1,11 @@
+## 2026-12-03 — Keep Optware retry wait scoped to bounded reap loop
+
+- Parent main SHA: 52f4d8aaab81ec61ea61ea8650f08c6741a01106.
+- Exact diff review caught a missing opening brace around the newly converted post-SIGKILL retry wait. Restored the intended `if (attempt < 2) { ... }` scope and strengthened the workflow source contract to require that scope explicitly.
+- This follow-up is a syntax/control-flow correction to the EINTR-safe Optware shutdown change; no build or Actions result is claimed before the corrected exact SHA is checked.
+
+---
+
 ## 2026-12-03 — Preserve Optware worker stop waits across EINTR
 
 - Parent main SHA: caf289ef3fdb3af8bb65e6702ca1b8222f3b2cde.
