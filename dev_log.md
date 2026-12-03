@@ -1,3 +1,10 @@
+## 2026-12-03 — Correct signed RTL8367 power guard source contract
+
+- Exact-head Switch CLI on 34c1bf5dedbb152c031930f5e3e277b82f23ea4f ran the new control-policy host binary successfully, then failed the Python source contract at phy_ports_power(int power_on). The production wrapper intentionally casts signed power_on to unsigned before checking 0/1, ensuring negative values are rejected; the contract expected the bare identifier and did not match the correct cast.
+- Updated only the workflow's expected guard argument to (unsigned int)power_on. Production code and behavior are unchanged. This allows subsequent LED and bridge source checks to execute.
+- Parent 34c: workflow-size #47230546467, AP/router #47230546422, 802.1x #47230546431, MiniUPnP select #47230546856 and NFQUEUE #47230546492 PASS. AI docs, XY-C1, NVRAM, process inventory, HTTPD and UDP were in progress.
+- No firmware or physical-router validation is implied.
+
 ## 2026-12-03 — Validate RTL8367 LED and bridge enumerations
 
 - CLI command documentation specifies LED action modes 0..11 and WAN bridge mode/isolation values 0..8 and 0..3. Their low-level wrappers previously forwarded arbitrary values directly to ioctl.

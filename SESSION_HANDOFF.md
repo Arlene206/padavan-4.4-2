@@ -10,27 +10,30 @@ Record exact task, parent/commit SHA, tests and CI state before handing off. Pre
 
 ## Current repository state
 
-- Parent before this RTL8367 enumerated selector slice: `d89e2c5684e9f47a450fff9c7cf775753a61129e`.
-- Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Main contains VLAN field/accept-mode validation, the 14-bit membership mask, and strict binary on/off wrappers. Commit `d89e2c5` removed over-broad boolean guards from storm-rate (1..1024) and LED modes (0..11) after review; source-contract coverage now pins that distinction.
-- Exact-head Actions for the binary wrapper commit fa54 were pending at last poll; check live status. Current task extends the policy to explicitly documented LED and bridge modes.
-- Current binary policy helper and test file are in trunk/user/rc/src.
+- Parent before this source-contract correction: 34c1bf5dedbb152c031930f5e3e277b82f23ea4f.
+- Frozen backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Main includes RTL8367 VLAN VID/FID/priority/14-port mask validation, accept-mode validation, strict binary selectors, preservation of multi-valued storm/LED selectors, LED mode 0..11 and bridge mode/isolation 0..8 / 0..3 guards.
+- Exact-head Actions for 34c1bf5: Switch CLI #47230546392 FAILED in the final Python source-contract after the new RTL8367 control host binary had passed. Workflow logs show "RTL8367 binary control selectors reject non-boolean values: PASS"; the source-contract then asserted the phy_ports_power guard as bare power_on although production code correctly casts signed power_on to (unsigned int)power_on before the strict predicate. The WAN/LAN wrappers already use that explicit cast in both source and contract.
+- Exact-head on 34c: workflow-size #47230546467 PASS; AP/router #47230546422 PASS; 802.1x #47230546431 PASS; MiniUPnP select #47230546856 PASS; NFQUEUE #47230546492 PASS. AI docs #47230546575, XY-C1 #47230546717, NVRAM #47230546486, process inventory #47230546489/#47230546325, HTTPD #47230546464 and UDP #47230546402 were in progress.
+- The LED and bridge checks in the source contract were not reached because the earlier phy_ports_power expected-argument assertion terminated the Python test. The host C test including LED and bridge boundaries completed successfully before that contract error.
+- Current task: test-only correction of the signed power wrapper's expected guard parameter; no production source changes.
 
-## Active task — validate RTL8367 LED and bridge enumerations
+## Active task — correct signed power wrapper contract
 
-- CLI documents LED action values 0..11 and WAN bridge mode / isolation values 0..8 and 0..3. The low-level API wrappers previously forwarded arbitrary selectors.
-- Added range predicates, returning -EINVAL in the two LED-group wrappers and bridge-mode wrapper before ioctl. Binary selectors remain separately constrained to 0/1; storm rates remain multi-valued and unrestricted by the boolean helper.
-- Host tests cover all documented boundaries and out-of-range values; the Switch CLI source contract checks validation-before-ioctl.
-- Current source/policy/test/workflow/handoff/log change: THIS COMMIT (parent `d89e2c5684e9f47a450fff9c7cf775753a61129e`).
+- phy_ports_power(int power_on) correctly casts the signed value to unsigned before checking the 0/1 policy. This rejects negatives (as UINT_MAX etc.) while accepting 0/1.
+- The workflow source contract incorrectly expected the bare identifier power_on, whereas the actual guard is switch_rtl8367_boolean_selector_is_valid((unsigned int)power_on).
+- Change the contract expectation to (unsigned int)power_on, then rerun Switch CLI on the new commit and ensure the LED/bridge source contracts are reached.
 
 ## Verification boundary
 
-- Local test execution for the current expanded control-policy regression must be run and recorded. Exact-head Actions pending after publication.
-- No firmware L3 or physical-router L4 result is claimed.
+- On 34c exact-head, GNU89 + ASan/UBSan control-policy executable: PASS (logged by GitHub Actions).
+- On 34c exact-head, Switch CLI Python source-contract: FAIL at phy_ports_power due argument spelling mismatch; not a product defect. Later LED/bridge assertions were not reached.
+- Parent 34c workflow-size, AP/router, 802.1x, select and NFQUEUE: PASS. Remaining actions pending at last poll.
+- No firmware L3 or physical-router L4 success is claimed.
 
 ## Exact first action for the next GPT
 
-Fetch live main and immutable backup. Check exact-head Switch CLI, AI docs, workflow-size, NVRAM/process-inventory and XY-C1 for this selector commit. Verify boolean wrappers, LED modes and bridge mode all pass the source contracts. Continue only with remaining explicitly documented API ranges; do not constrain multi-valued controls with a boolean predicate. No firmware L3 without same-SHA Build, TRX and artifact upload; physical L4 remains NOT VERIFIED.
+Poll the exact-head Switch CLI/AI/docs/workflow-size/XY-C1/NVRAM/process inventory/security actions for this test-contract correction. Ensure the signed power check now matches its cast and LED/bridge tests are reached. Then continue with verified remaining RTL8367 API selector bounds. Do not claim firmware L3 before same-SHA build, TRX verification and artifact upload; physical L4 remains NOT VERIFIED.
 
 ## Documentation anti-churn guard
 
