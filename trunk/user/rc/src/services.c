@@ -2458,7 +2458,7 @@ httpd_process_presence(int *scan_error)
 }
 
 static int
-httpd_start_wait_failure_recover(int wait_status, const char *phase)
+httpd_start_failure_recover(int wait_status, const char *phase)
 {
 	int wait_errno = errno > 0 ? errno : EIO;
 	int rollback_status;
@@ -2476,15 +2476,15 @@ httpd_start_wait_failure_recover(int wait_status, const char *phase)
 		state_status = httpd_started_state_publish_status(1);
 		if (state_status != 0)
 			logmessage(LOGNAME,
-				   "cannot publish HTTPD possibly-running state after %s wait failure (status=%d)",
+				   "cannot publish HTTPD possibly-running state after %s startup failure (status=%d)",
 				   phase, state_status);
 		logmessage(LOGNAME,
-			   "HTTPD may remain active after %s wait failure (stop_status=%d, state=%d, scan_error=%d)",
+			   "HTTPD may remain active after %s startup failure (stop_status=%d, state=%d, scan_error=%d)",
 			   phase, rollback_status, rollback_presence,
 			   rollback_scan_error);
 	} else if (rollback_status != 0) {
 		logmessage(LOGNAME,
-			   "HTTPD listener is absent after %s wait failure but rollback reported status=%d",
+			   "HTTPD listener is absent after %s startup failure but rollback reported status=%d",
 			   phase, rollback_status);
 	}
 
@@ -2624,7 +2624,7 @@ start_httpd_locked(int restart_fw)
 	launch_status = _eval(httpd_argv, NULL, 0, NULL);
 	if (launch_status != 0) {
 		logmessage(LOGNAME, "HTTPD launcher failed: %d", launch_status);
-		return httpd_start_postcondition(launch_status, PROCESS_PRESENCE_ABSENT);
+		return httpd_start_failure_recover(launch_status, "launcher");
 	}
 
 	/*
@@ -2633,7 +2633,7 @@ start_httpd_locked(int restart_fw)
 	 */
 	status = service_start_probe_wait("HTTPD", HTTPD_START_INITIAL_WAIT_SECONDS);
 	if (status != 0)
-		return httpd_start_wait_failure_recover(status, "initial startup");
+		return httpd_start_failure_recover(status, "initial startup");
 	status = -1;
 	for (attempt = 0; attempt < HTTPD_START_PROBE_ATTEMPTS; attempt++) {
 		presence = httpd_process_presence(&scan_error);
@@ -2645,13 +2645,13 @@ start_httpd_locked(int restart_fw)
 				   "cannot verify HTTPD startup postcondition; attempting listener rollback (scan_error=%d)",
 				   scan_error ? scan_error : EIO);
 			errno = scan_error > 0 ? scan_error : EIO;
-			return httpd_start_wait_failure_recover(status, "postcondition");
+			return httpd_start_failure_recover(status, "postcondition");
 		}
 
 		if (attempt + 1 < HTTPD_START_PROBE_ATTEMPTS) {
 			status = service_start_probe_wait("HTTPD", HTTPD_START_RETRY_WAIT_SECONDS);
 			if (status != 0)
-				return httpd_start_wait_failure_recover(status, "retry");
+				return httpd_start_failure_recover(status, "retry");
 		}
 	}
 

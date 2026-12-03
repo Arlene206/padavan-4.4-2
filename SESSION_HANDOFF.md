@@ -12,28 +12,26 @@ Before context exhaustion, inspect live main, exact-head Actions, active source/
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; development writes target main.
-- Main at this checkpoint: 4d0b5bfa75c84af89f35f392b5525722d9288160; detached telnetd readiness-timeout rollback has been committed and SSHD timeout rollback is the new active slice.
+- Main at this checkpoint: 326551a937ab53a5ec321c123245a013536eacb7; SSH detached-start readiness timeout rollback is committed. The HTTPD launcher-failure rollback slice is the active change.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify or delete it.
-- PR #1 is closed/unmerged and its old feature branch is not a workspace. Main contains the evolved AliDDNS HMAC helper and CA-bootstrap implementation.
+- PR #1 is closed/unmerged; its old feature branch is not a workspace. Main contains the evolved AliDDNS HMAC helper and CA-bootstrap implementation.
 
 ## Active task
 
-- GPIO startup wait checker correction passed exact run #47123088706 on 9e1ae76a2b49575019a0036800cf5f251a6ff576 (four GNU89 ASan/UBSan tests and source contract).
-- Optware bounded shutdown waits and USB SCSI ZeroCD settle waits are in main; exact storage-hotplug run #47123730006 passed on b71e64869a805a92a93ac6e4705235a4eab7455d. Current L3 must be determined from the latest exact XY-C1 run.
-- LAN bridge settle-wait slice passed exact run #47124853176 on e117d9268d192ee13d0cbbf0e42816dd4e66e3ff.
-- PID 1 emergency shutdown grace wait passed exact run #47126179799 on e036c64d76f33d4160f5dfbbeef9c9dcd132594e.
-- Telnetd startup readiness timeout was changed to invoke targeted rollback and fresh rescan on commit 4d0b5bfa75c84af89f35f392b5525722d9288160. Exact telnetd lifecycle run #47126592973 was queued at last poll; verify it after the new commit.
-- New active slice: SSHD startup timeout had the same missed rollback path. `start_sshd_with_mode()` returned a failed ABSENT postcondition after the last probe instead of calling `sshd_start_failure_recover()`. The source change, focused checker and workflow are prepared for this commit; exact-head validation pending.
-- Exact e036 checks passed for AI docs #47126179934, AP/router #47126179820, PID1 queue #47126179888, workflow size #47126179828, DNSMasq #47126179715, 802.1x #47126179772, DNS forwarder #47126179837, PID1 mdev #47126179737, MiniUPnP select/NFQUEUE/UDP #47126179801/#47126179716/#47126179977, RC timezone #47126179794, USB hotplug #47126179891, HTTPD auth #47126179797, process regression #47126180295 and process inventory #47126179854. NVRAM audit #47126179968 was cancelled, not passed.
-- XY-C1 exact run #47126179714 was still in progress at the last poll (Build stage; TRX and artifact upload not yet confirmed).
+- GPIO start-wait checker exact run #47123088706 passed all four GNU89 ASan/UBSan C regressions and the source checker.
+- LAN bridge settle-wait exact run #47124853176 and PID 1 emergency shutdown exact run #47126179799 passed their focused host tests.
+- Telnetd readiness-timeout rollback is committed in 4d0b5bfa75c84af89f35f392b5525722d9288160; exact telnetd lifecycle run #47126592973 passed all steps (lifecycle-lock ASan/UBSan regression, source contract and cleanup).
+- SSHD readiness-timeout rollback is committed in 326551a937ab53a5ec321c123245a013536eacb7. Exact SSHD workflow #47126968684 was queued at last poll; verify after the new commit.
+- HTTPD launcher-failure path skipped the existing rollback helper even though `_eval()` may have forked a detached listener before reporting an error. This slice generalizes that helper and routes launcher errors through it; exact HTTPD lifecycle validation is pending.
+- Exact e036 XY-C1 run #47126179714 and exact 326 XY-C1 run #47126967868 were in progress at last poll. Require the exact current-source SHA Build, TRX verification and artifact upload before claiming L3.
 
 ## Verification boundary
 
-- L1: source-reviewed wait/lifecycle changes cover GPIO, Optware, USB storage, WAN shutdown, LAN bridge, PID1 emergency grace, telnetd timeout rollback and SSHD timeout rollback.
-- L2: GPIO #47123088706, LAN bridge #47124853176 and PID1 emergency #47126179799 passed. Telnetd #47126592973 and new SSHD workflow require exact-head checks.
-- L3: XY-C1 #47126179714 was pending at last poll. Require Build XY-C1, TRX verification and artifact upload on the current source SHA before claiming L3.
+- L1: reviewed wait/lifecycle fixes cover GPIO, Optware, USB storage, WAN shutdown, LAN bridge, PID 1 emergency grace, telnetd timeout rollback, SSHD timeout rollback and now HTTPD launcher rollback.
+- L2: GPIO #47123088706, LAN bridge #47124853176, PID1 emergency #47126179799 and telnetd #47126592973 passed. SSHD and HTTPD exact-head tests pending.
+- L3: XY-C1 #47126967868 on 326551a937ab53a5ec321c123245a013536eacb7 was still in progress; Build, TRX and artifact upload were not yet confirmed.
 - L4: NOT VERIFIED. No physical-router flash/boot/runtime result is available. No local target build is claimed.
 
 ## Exact first action for the next GPT
 
-Inspect exact-head SSHD and telnetd startup-rollback Actions; correct any checker or build failure from its logs. Poll XY-C1 and determine whether exact-head Build, TRX and artifact upload all pass. Then inspect `start_httpd_locked()` launcher-failure handling and remaining first-party detached-daemon start routines for a concrete missing rollback path, without touching the frozen backup.
+Inspect the exact-head HTTPD, SSHD and telnetd workflows and fix any failing source contracts from the job logs. Poll XY-C1 and only mark L3 after Build, TRX verification and artifact upload all pass on a current production-source commit. Then continue checking other first-party detached-daemon start paths for cases where a failed launcher can leave a late child behind. Keep atomic main-only commits, never force-update, and keep the frozen backup untouched.

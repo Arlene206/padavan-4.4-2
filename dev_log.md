@@ -1,3 +1,12 @@
+## 2026-12-03 — Reconcile detached HTTPD after launcher failure
+
+- Parent main SHA: 326551a937ab53a5ec321c123245a013536eacb7.
+- `start_httpd_locked()` returned immediately when the `_eval()` launcher failed. HTTPD may have forked its detached listener before the launcher reports an error, so this bypassed the existing stop/rescan/publication path and could leave an active listener with stale `httpd_started` state.
+- Generalized the startup failure recovery helper name and routed launcher errors through it. The same rollback already covers initial/retry waits and uncertain post-launch inventory; it sends a targeted stop, rescans the listener and keeps published state conservative if absence cannot be confirmed.
+- Extended the existing HTTPD lifecycle workflow source contract to enforce launcher-failure recovery ordering; the existing GNU89 ASan/UBSan policy test remains part of that workflow. Exact-head results pending; no router runtime result claimed.
+
+---
+
 ## 2026-12-03 — Roll back SSH daemon when detached startup misses readiness
 
 - Parent main SHA: 4d0b5bfa75c84af89f35f392b5525722d9288160.
