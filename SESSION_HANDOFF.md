@@ -8,6 +8,12 @@
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
 - Main-only, no branch/PR, no force push. Multi-file changes were built as complete trees and committed atomically with non-forced expected-SHA updates.
 
+## Active task
+
+- The two MiniUPnP production defects and the restart diagnostic correction are implemented and source-level regressions/checkers are green.
+- Remaining release gate: complete exact-source XY-C1 L3 verification for production SHA `bde13f9e4266128dc0c1c04560878fb140af005a`. Build is in progress; TRX verification and artifact upload are pending. Do not report firmware L3 until all three pass on that exact SHA.
+- The current documentation-contract failure was caused by missing required headings in this handoff, not source behavior. Restore the canonical `## Active task` and `## Verification boundary` headings, then rerun the exact-head documentation contract.
+
 ## Closed production defects
 
 1. An absent `miniupnpd` must not be auto-started by WAN or firewall refresh after its prerequisite failed. `update_upnp_no_start()` still refreshes an already-running daemon, but safely skips an absent daemon. Successful WAN/firewall startup retains the normal update/start path.
@@ -25,7 +31,7 @@ Source/checker chain:
 - `17a8628050a4acf01bd5f89bec960344f16f7774` — Process checker follows extracted firewall-rules helper.
 - `bde13f9e4266128dc0c1c04560878fb140af005a` — neutral restart-failure diagnostic + standalone and inline contract assertions.
 
-## Exact-SHA Actions
+## Verification boundary
 
 On production behavior SHA `b8a6b34d70fe41712040b5cb928d868ab459dee0`:
 - MiniUPnP #47011425471, Firewall Startup #47011425578 (including compiled UPnP/firewall result regression), WAN route #47011425445, WAN DHCP #47011425823 and Process inventory #47011426247: SUCCESS.
