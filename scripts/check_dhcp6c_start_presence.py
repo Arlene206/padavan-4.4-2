@@ -14,16 +14,18 @@ body = SOURCE[start:end]
 
 assert body.index("if (!client_started)") < body.index("*client_started = 0;")
 assert body.index("*client_started = 0;") < body.index('process_inventory_scan("dhcp6c", &process_snapshot)')
-launch = body.index('launch_status = eval("/sbin/dhcp6c", "-D", "LL", wan_ifname)', generation)
-owned_after_cleanup = body.index("*client_started = dhcp6c_callback_start_owns_client(", launch)
-assert body.index("client_stop_status = kill_services(svcs, 16, 0);", launch) < owned_after_cleanup
 lock = body.index("dhcp6c_callback_session_lock(")
 scan = body.index('process_inventory_scan("dhcp6c", &process_snapshot)')
 release = body.index("process_snapshot_release(&process_snapshot)", scan)
 decision = body.index("dhcp6c_start_presence_status(", release)
 generation = body.index("dhcp6c_callback_session_advance(session_fd, &generation)", decision)
-launch = body.index('eval("/sbin/dhcp6c", "-D", "LL", wan_ifname)', generation)
+launch = body.index('launch_status = eval("/sbin/dhcp6c", "-D", "LL", wan_ifname)', generation)
+owned_after_cleanup = body.index("*client_started = dhcp6c_callback_start_owns_client(", launch)
+assert body.index("client_stop_status = kill_services(svcs, 16, 0);", launch) < owned_after_cleanup
 assert lock < scan < release < decision < generation < launch
+assert "*client_started = 0;" in body
+assert "dhcp6c_callback_start_owns_client(launch_status, 0, 0)" in body
+assert "launch_status, client_stop_required, client_stop_status" in body
 assert "PROCESS_PRESENCE_RUNNING" in body[decision:generation]
 assert "refusing duplicate client start" in body[decision:generation]
 assert "is_absent == 1 && is_running == 0" in POLICY

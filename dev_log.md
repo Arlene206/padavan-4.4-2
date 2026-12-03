@@ -1,3 +1,11 @@
+## 2026-12-04 — Align DHCPv6 startup source-checkers with rollback ownership API
+
+- Beijing date: 2026-12-04 (UTC+8). Parent main SHA: `6047034b45ab26f858923ec6cff7b289922b9e9f`.
+- Exact DHCPv6 IA run #47177676834 compiled and executed all GNU89/Werror/ASan/UBSan policy tests successfully, then failed because `scripts/check_dhcp6c_ia_publication.py` still searched for the removed one-argument `start_dhcp6c(char *wan_ifname)` signature. Updated the checker to the current two-argument production API.
+- The WAN DHCP callback workflow uses `scripts/check_dhcp6c_start_presence.py`, whose source-order checker referenced `generation` before assignment. Reordered the preflight → generation → launch extraction and added explicit checks for this-attempt-only rollback ownership. No firmware source changed.
+- At the last exact-head poll, WAN DHCP callback #47177676836 and Process inventory #47177676897 were IN_PROGRESS; XY-C1 #47177676785 was IN_PROGRESS. Other completed DHCPv6 IA host tests had printed PASS before the stale source contract failed. Corrected workflows and AI handoff validation must be checked on the resulting exact SHA.
+
+---
 ## 2026-12-03 — Reconcile current handoff and exact-head CI state
 
 - Parent main SHA: `489865e722c6d11bfa6d55b25ae636dff2200f45`.
