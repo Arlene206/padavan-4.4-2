@@ -41,24 +41,25 @@ enum firmware_update_service_slot {
 	FIRMWARE_UPDATE_SERVICE_ADBYBY,
 	FIRMWARE_UPDATE_SERVICE_USB_PRINTER,
 	FIRMWARE_UPDATE_SERVICE_UPNP,
+	FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS,
 	FIRMWARE_UPDATE_SERVICE_COUNT
 };
 
 #define FIRMWARE_UPDATE_SERVICE_ALL_MASK \
-	((1U << FIRMWARE_UPDATE_SERVICE_COUNT) - 1U)
+	((1ULL << FIRMWARE_UPDATE_SERVICE_COUNT) - 1ULL)
 
 struct firmware_update_service_snapshot {
-	unsigned int observed_mask;
-	unsigned int running_mask;
+	unsigned long long observed_mask;
+	unsigned long long running_mask;
 };
 
-static inline unsigned int
+static inline unsigned long long
 firmware_update_service_slot_mask(enum firmware_update_service_slot slot)
 {
 	if (slot < FIRMWARE_UPDATE_SERVICE_NETWORKMAP ||
 	    slot >= FIRMWARE_UPDATE_SERVICE_COUNT)
 		return 0;
-	return 1U << (unsigned int)slot;
+	return 1ULL << (unsigned int)slot;
 }
 
 static inline int
@@ -67,7 +68,7 @@ firmware_update_service_snapshot_record(
 	enum firmware_update_service_slot slot,
 	enum process_presence presence)
 {
-	unsigned int mask;
+	unsigned long long mask;
 
 	if (!snapshot)
 		return -1;
@@ -101,7 +102,7 @@ firmware_update_service_should_restore(
 	const struct firmware_update_service_snapshot *snapshot,
 	enum firmware_update_service_slot slot)
 {
-	unsigned int mask;
+	unsigned long long mask;
 
 	if (!firmware_update_service_snapshot_complete(snapshot))
 		return 0;
@@ -266,8 +267,9 @@ firmware_update_service_restore_order(
 		/* stop_services() stops DDNSTO, SQM, then AliyunDrive. */
 		FIRMWARE_UPDATE_SERVICE_SQM,
 		FIRMWARE_UPDATE_SERVICE_DDNSTO,
-		/* Adbyby is stopped immediately before DDNSTO. */
+		/* Adbyby and Shadowsocks are stopped before AdGuardHome. */
 		FIRMWARE_UPDATE_SERVICE_ADBYBY,
+		FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS,
 		FIRMWARE_UPDATE_SERVICE_ADGUARDHOME,
 		FIRMWARE_UPDATE_SERVICE_DNS_FORWARDER,
 		FIRMWARE_UPDATE_SERVICE_IPERF3,

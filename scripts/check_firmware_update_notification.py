@@ -26,6 +26,7 @@ sqm_start_test_source = (ROOT / "trunk/user/sqm-qos/tests/start_status.sh").read
 sqm_stop_source = (ROOT / "trunk/user/sqm-qos/files/usr/lib/sqm/stop-sqm").read_text()
 sqm_stop_test_source = (ROOT / "trunk/user/sqm-qos/tests/stop_status.sh").read_text()
 services_source = (RC_DIR / "services.c").read_text()
+shadowsocks_source = (ROOT / "trunk/user/shadowsocks/scripts/shadowsocks.sh").read_text()
 cflags = (ROOT / "trunk/user/cflags.mk").read_text()
 
 
@@ -58,10 +59,12 @@ assert all(name in background_snapshot for name in (
     '"dns-forwarder"', '"AdGuardHome"', '"smartdns"', '"adbyby"', '"ttyd"', '"zerotier-one"',
     "firmware_update_snapshot_frp_service", "firmware_update_snapshot_ddnsto_service",
     "firmware_update_snapshot_aldriver_service", "firmware_update_snapshot_iappd_service",
-    "firmware_update_snapshot_wireguard_service", "firmware_update_snapshot_aliddns_service"
+    "firmware_update_snapshot_wireguard_service", "firmware_update_snapshot_aliddns_service",
+    "firmware_update_snapshot_shadowsocks_service"
 ))
 assert all(macro in background_snapshot for macro in (
-    "APP_SCUT", "APP_MENTOHUST", "APP_VLMCSD", "APP_IPERF3", "APP_TTYD", "APP_ZEROTIER"
+    "APP_SCUT", "APP_MENTOHUST", "APP_VLMCSD", "APP_IPERF3", "APP_TTYD", "APP_ZEROTIER",
+    "firmware_update_snapshot_shadowsocks_service"
 ))
 snapshot_daemon = block(rc_source, "firmware_update_snapshot_background_daemon(")
 assert "record_status != 0" in snapshot_daemon
@@ -70,6 +73,45 @@ assert "presence != PROCESS_PRESENCE_ABSENT" in service_snapshot_policy
 assert "presence != PROCESS_PRESENCE_RUNNING" in service_snapshot_policy
 assert "snapshot->observed_mask = 0;" in service_snapshot_policy
 assert "PROCESS_PRESENCE_UNKNOWN" in service_snapshot_test
+
+shadowsocks_presence = block(rc_source, "firmware_update_shadowsocks_process_presence(")
+assert 'system("/usr/bin/shadowsocks.sh status")' in shadowsocks_presence
+assert "WIFEXITED(wait_status)" in shadowsocks_presence
+assert "WEXITSTATUS(wait_status)" in shadowsocks_presence
+assert "case 3:" in shadowsocks_presence
+assert shadowsocks_presence.index("case 3:") < shadowsocks_presence.index("return PROCESS_PRESENCE_ABSENT")
+assert "return PROCESS_PRESENCE_RUNNING" in shadowsocks_presence
+assert "return PROCESS_PRESENCE_UNKNOWN" in shadowsocks_presence
+shadowsocks_snapshot = block(rc_source, "firmware_update_snapshot_shadowsocks_service(")
+assert "APP_SHADOWSOCKS" in shadowsocks_snapshot
+assert "firmware_update_shadowsocks_process_presence" in shadowsocks_snapshot
+assert "FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS" in shadowsocks_snapshot
+shadowsocks_starter = block(rc_source, "firmware_update_start_shadowsocks(void)")
+assert "start_ss()" in shadowsocks_starter
+assert "firmware_update_shadowsocks_process_presence" in shadowsocks_starter
+shadowsocks_restore = block(rc_source, "firmware_update_restore_shadowsocks_service(")
+assert "firmware_update_service_should_restore" in shadowsocks_restore
+assert "firmware_update_service_restore_action" in shadowsocks_restore
+assert "firmware_update_start_shadowsocks()" in shadowsocks_restore
+assert "APP_SHADOWSOCKS" in cflags
+assert "status)" in shadowsocks_source and "exit 3" in shadowsocks_source and "exit 4" in shadowsocks_source
+shadowsocks_group = block(shadowsocks_source, "ss_service_presence()")
+assert "ss_named_processes_state" in shadowsocks_group
+assert "ss_process_pattern_state '/usr/bin/ss-monitor'" in shadowsocks_group
+assert all(name in shadowsocks_group for name in (
+    "v2ray", "xray", "ss-redir", "ssr-redir", "ss-local",
+    "trojan", "ipt2socks", "srelay", "ssr-server",
+    "chinadns-ng", "dns2tcp", "dnsproxy", "microsocks"
+))
+shadowsocks_order = block(service_snapshot_policy, "firmware_update_service_restore_order(")
+assert shadowsocks_order.index("FIRMWARE_UPDATE_SERVICE_ADBYBY") < shadowsocks_order.index("FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS")
+assert shadowsocks_order.index("FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS") < shadowsocks_order.index("FIRMWARE_UPDATE_SERVICE_ADGUARDHOME")
+shadowsocks_stop_order = block(services_source, "stop_services(int stopall)")
+assert shadowsocks_stop_order.index("stop_adguardhome()") < shadowsocks_stop_order.index("stop_ss()")
+assert shadowsocks_stop_order.index("stop_ss()") < shadowsocks_stop_order.index("stop_adbyby()")
+assert "test_shadowsocks_restore_requires_original_activity_and_confirmed_absence" in service_snapshot_test
+
+
 frp_presence = block(rc_source, "firmware_update_frp_process_presence(")
 assert 'system("/usr/bin/frp.sh status")' in frp_presence
 assert "WIFEXITED(wait_status)" in frp_presence

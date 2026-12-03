@@ -1,3 +1,12 @@
+## 2026-12-03 — Snapshot and restore Shadowsocks during firmware-update rollback
+
+- Fixed a real rollback gap: `stop_services(0)` stops the Shadowsocks proxy group, but the firmware-update snapshot and reverse-order restore had no Shadowsocks slot. A later independent teardown failure could leave a previously active proxy service offline.
+- Added tri-state `shadowsocks.sh status` integration to the firmware snapshot. Only confirmed RUNNING/ABSENT can be recorded; UNKNOWN aborts before the first teardown. Rollback uses the existing `start_ss()` checked NVRAM gate and verifies the process group became RUNNING before reporting restore success.
+- Added snapshot slot 31, widened the snapshot bitsets to 64-bit to avoid undefined `1U << 32`, and inserted Shadowsocks between Adbyby and AdGuardHome in reverse teardown order. Added policy-order and selective-restore regressions plus exact source-contract checks.
+- The separate legacy `ss-tunnel.sh` remains an optional helper and is not shipped in this repository's Shadowsocks ROMFS script set; its existing ENOENT-as-inactive guard remains unchanged. This slice tracks the managed main Shadowsocks proxy group exposed by `shadowsocks.sh`.
+
+---
+
 ## 2026-12-03 — Correct Shadowsocks status test fixture literals
 
 - Corrected the mock PID-list fixtures to emit actual newline-terminated PID values (rather than literal backslash-n text), and made the UNKNOWN-monitor test retain a confirmed running proxy so it proves partial uncertainty is not reported as healthy or absent.

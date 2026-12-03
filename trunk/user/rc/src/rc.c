@@ -1458,6 +1458,39 @@ firmware_update_aldriver_process_presence(int *scan_error)
 	}
 }
 
+#if defined(APP_SHADOWSOCKS)
+static enum process_presence
+firmware_update_shadowsocks_process_presence(int *scan_error)
+{
+	int wait_status;
+
+	if (scan_error)
+		*scan_error = 0;
+	errno = 0;
+	wait_status = system("/usr/bin/shadowsocks.sh status");
+	if (wait_status == -1) {
+		if (scan_error)
+			*scan_error = errno > 0 ? errno : EIO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (!WIFEXITED(wait_status)) {
+		if (scan_error)
+			*scan_error = EIO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	switch (WEXITSTATUS(wait_status)) {
+	case 0:
+		return PROCESS_PRESENCE_RUNNING;
+	case 3:
+		return PROCESS_PRESENCE_ABSENT;
+	default:
+		if (scan_error)
+			*scan_error = EIO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+}
+#endif
+
 static int
 firmware_update_snapshot_frp_service(
 	struct firmware_update_service_snapshot *snapshot)
@@ -1666,6 +1699,36 @@ firmware_update_snapshot_aldriver_service(
 }
 
 
+
+static int
+firmware_update_snapshot_shadowsocks_service(
+	struct firmware_update_service_snapshot *snapshot)
+{
+	enum process_presence presence;
+	int scan_error = 0, record_status;
+
+	if (!snapshot) {
+		errno = EINVAL;
+		return -1;
+	}
+#if defined(APP_SHADOWSOCKS)
+	presence = firmware_update_shadowsocks_process_presence(&scan_error);
+#else
+	presence = PROCESS_PRESENCE_ABSENT;
+#endif
+	record_status = firmware_update_service_snapshot_record(
+		snapshot, FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS, presence);
+	if (record_status != 0) {
+		if (scan_error <= 0)
+			scan_error = EIO;
+		errno = scan_error;
+		logmessage(LOGNAME,
+			   "firmware update aborted: cannot confirm Shadowsocks proxy group state (errno=%d)",
+			   scan_error);
+		return -1;
+	}
+	return 0;
+}
 
 static int
 firmware_update_snapshot_usb_printer_service(
@@ -1942,6 +2005,8 @@ firmware_update_snapshot_background_services(
 		    PROCESS_PRESENCE_ABSENT) != 0)
 		return -1;
 #endif
+	if (firmware_update_snapshot_shadowsocks_service(snapshot) != 0)
+		return -1;
 #if defined(APP_TTYD)
 	if (firmware_update_snapshot_background_daemon(
 		    snapshot, FIRMWARE_UPDATE_SERVICE_TTYD, "ttyd") != 0)
@@ -2181,6 +2246,28 @@ firmware_update_start_aldriver(void)
 	}
 	return 0;
 }
+
+#if defined(APP_SHADOWSOCKS)
+static int
+firmware_update_start_shadowsocks(void)
+{
+	enum process_presence presence;
+	int scan_error = 0, status;
+
+	/* start_ss() retains the normal checked ss_enable/NVRAM gate. */
+	status = start_ss();
+	if (status != 0)
+		return status;
+	presence = firmware_update_shadowsocks_process_presence(&scan_error);
+	if (presence != PROCESS_PRESENCE_RUNNING) {
+		if (scan_error <= 0)
+			scan_error = EIO;
+		errno = scan_error;
+		return scan_error;
+	}
+	return 0;
+}
+#endif
 
 
 static int
@@ -2667,6 +2754,45 @@ firmware_update_restore_aldriver_service(
 }
 
 static void
+firmware_update_restore_shadowsocks_service(
+	const struct firmware_update_service_snapshot *snapshot)
+{
+#if defined(APP_SHADOWSOCKS)
+	enum process_presence presence;
+	enum firmware_update_service_restore_action action;
+	int scan_error = 0, status;
+
+	if (!firmware_update_service_snapshot_complete(snapshot) ||
+	    !firmware_update_service_should_restore(
+		    snapshot, FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS))
+		return;
+
+	presence = firmware_update_shadowsocks_process_presence(&scan_error);
+	action = firmware_update_service_restore_action(
+		snapshot, FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS, presence);
+	if (action == FIRMWARE_UPDATE_RESTORE_SKIP)
+		return;
+	if (action == FIRMWARE_UPDATE_RESTORE_UNKNOWN) {
+		if (scan_error <= 0)
+			scan_error = EIO;
+		logmessage(LOGNAME,
+			   "firmware update rollback cannot safely restore Shadowsocks proxy group (errno=%d)",
+			   scan_error);
+		return;
+	}
+
+	errno = 0;
+	status = firmware_update_start_shadowsocks();
+	if (status != 0)
+		logmessage(LOGNAME,
+			   "firmware update abort could not restore Shadowsocks proxy group (status=%d)",
+			   status);
+#else
+	(void)snapshot;
+#endif
+}
+
+static void
 firmware_update_restore_background_services(
 	const struct firmware_update_service_snapshot *snapshot)
 {
@@ -2686,6 +2812,10 @@ firmware_update_restore_background_services(
 	}
 
 	for (i = 0; i < count; i++) {
+		if (order[i] == FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS) {
+			firmware_update_restore_shadowsocks_service(snapshot);
+			continue;
+		}
 		if (order[i] == FIRMWARE_UPDATE_SERVICE_WIREGUARD) {
 			firmware_update_restore_wireguard_service(snapshot);
 			continue;
