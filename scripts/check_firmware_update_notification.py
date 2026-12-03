@@ -33,6 +33,22 @@ assert not re.search(r"\breturn\s*;", flash), "firmware aborts must not return s
 assert flash.count("return -1;") >= 10, "all preparation abort paths must return failure"
 
 assert '#include "firmware_update_stop_policy.h"' in rc_source
+assert '#include "firmware_update_service_snapshot_policy.h"' in rc_source
+background_snapshot = block(rc_source, "firmware_update_snapshot_background_services(")
+assert all(name in background_snapshot for name in (
+    '"networkmap"', '"lld2d"', '"detect_internet"', '"rstats"', '"infosvr"', '"crond"'
+))
+assert "PROCESS_PRESENCE_UNKNOWN" in background_snapshot
+background_restore = block(rc_source, "firmware_update_restore_background_services(")
+assert all(name in background_restore for name in (
+    "start_crond()", "start_infosvr()", "start_rstats()",
+    "notify_run_detect_internet(0)", "start_lltd()", "start_networkmap(0)"
+))
+assert "firmware_update_service_restore_order(" in background_restore
+assert flash.count("firmware_update_restore_background_services(&background_services)") >= 9
+assert flash.index("firmware_update_snapshot_background_services(&background_services)") < flash.index(
+    "stop_vpn_client_under_lifecycle_lock()"
+)
 assert "return operation_errno > 0 ? operation_errno : EIO;" in stop_policy
 stop_calls = (
     "vpn_client_stop_status = stop_vpn_client_under_lifecycle_lock();",
@@ -72,8 +88,8 @@ auth_stop_failure = block(
     flash,
     "if (eapol_stop_status != 0 || kabinet_stop_status != 0 ||",
 )
-assert "if (saved_errno)" in auth_stop_failure
-assert "errno = saved_errno;" in auth_stop_failure
+assert "errno = saved_errno > 0 ? saved_errno : EIO;" in auth_stop_failure
+assert "firmware_update_restore_background_services(&background_services);" in auth_stop_failure
 assert "first errno=%d" in auth_stop_failure
 assert "firmware_update_stop_first_errno(0, EACCES, 0) == 0" in stop_policy_test
 assert "firmware_update_stop_first_errno(1, 0, 0) == EIO" in stop_policy_test
@@ -90,8 +106,8 @@ upnp_failure = block(flash, "if (upnp_stop_status != 0)")
 assert "MiniUPnPd did not stop" in upnp_failure
 assert "first errno=%d" in upnp_failure
 stop_failure = block(flash, "if (upnp_stop_status != 0 || service_stop_status != 0)")
-assert "if (saved_errno)" in stop_failure
-assert "errno = saved_errno;" in stop_failure
+assert "errno = saved_errno > 0 ? saved_errno : EIO;" in stop_failure
+assert "firmware_update_restore_background_services(&background_services);" in stop_failure
 assert "first errno=%d" in stop_failure
 assert "return -1;" in stop_failure
 assert flash.index("if (upnp_stop_status != 0 || service_stop_status != 0)") < flash.index("storage_time_status = storage_save_time(60)")

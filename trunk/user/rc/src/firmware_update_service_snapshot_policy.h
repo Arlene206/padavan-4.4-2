@@ -48,8 +48,12 @@ firmware_update_service_snapshot_record(
 		return -1;
 	mask = firmware_update_service_slot_mask(slot);
 	if (!mask || (presence != PROCESS_PRESENCE_ABSENT &&
-		      presence != PROCESS_PRESENCE_RUNNING))
+		      presence != PROCESS_PRESENCE_RUNNING)) {
+		/* Any invalid observation poisons the transaction snapshot. */
+		snapshot->observed_mask = 0;
+		snapshot->running_mask = 0;
 		return -1;
+	}
 
 	snapshot->observed_mask |= mask;
 	if (presence == PROCESS_PRESENCE_RUNNING)

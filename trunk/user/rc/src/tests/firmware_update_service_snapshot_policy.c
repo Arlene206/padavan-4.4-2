@@ -72,12 +72,14 @@ test_unknown_state_invalidates_the_complete_snapshot(void)
 	struct firmware_update_service_snapshot snapshot;
 	enum firmware_update_service_slot order[FIRMWARE_UPDATE_SERVICE_COUNT];
 
-	memset(&snapshot, 0, sizeof(snapshot));
+	record_all_absent(&snapshot);
 	assert(firmware_update_service_snapshot_record(
 		&snapshot, FIRMWARE_UPDATE_SERVICE_NETWORKMAP,
 		PROCESS_PRESENCE_RUNNING) == 0);
+	assert(firmware_update_service_snapshot_complete(&snapshot));
+	/* A later UNKNOWN observation must poison even a formerly complete snapshot. */
 	assert(firmware_update_service_snapshot_record(
-		&snapshot, FIRMWARE_UPDATE_SERVICE_LLTD,
+		&snapshot, FIRMWARE_UPDATE_SERVICE_NETWORKMAP,
 		PROCESS_PRESENCE_UNKNOWN) != 0);
 	assert(!firmware_update_service_snapshot_complete(&snapshot));
 	assert(!firmware_update_service_should_restore(
