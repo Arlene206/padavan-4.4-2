@@ -150,29 +150,31 @@ rc_notify_queue_open_dir(const char *path, uid_t owner)
 }
 
 /*
- * EPERM is returned only for a positively identified unsafe marker
- * (wrong type, ownership, link count or mode); ELOOP is O_NOFOLLOW rejecting
- * a symlink. Other errors leave marker identity UNKNOWN and must fail closed.
+ * Report unsafe identity separately from I/O errors. In particular, EPERM
+ * returned by openat/fstat is not proof that the directory entry is unsafe.
+ * A leaf ELOOP from O_NOFOLLOW and a failed metadata policy check are known
+ * unsafe; every other failure leaves identity UNKNOWN.
  */
 static inline int
-rc_notify_queue_marker_error_is_unsafe(int error_code)
-{
-	return error_code == EPERM || error_code == ELOOP;
-}
-
-static inline int
-rc_notify_queue_marker_is_safe_at(int dir_fd, const char *name, uid_t owner)
+rc_notify_queue_marker_is_safe_at_ex(int dir_fd, const char *name, uid_t owner,
+				     int *known_unsafe)
 {
 	struct stat st;
 	int fd;
+
+	if (known_unsafe)
+		*known_unsafe = 0;
 	if (!rc_notify_event_name_is_safe(name)) {
 		errno = EINVAL;
 		return -1;
 	}
 	fd = rc_notify_queue_openat_retry(dir_fd, name,
 					  O_RDONLY | O_NOFOLLOW | O_NONBLOCK, 0);
-	if (fd < 0)
+	if (fd < 0) {
+		if (known_unsafe && errno == ELOOP)
+			*known_unsafe = 1;
 		return -1;
+	}
 	if (rc_notify_queue_fstat_retry(fd, &st) != 0) {
 		int saved_errno = errno;
 		close(fd);
@@ -182,12 +184,20 @@ rc_notify_queue_marker_is_safe_at(int dir_fd, const char *name, uid_t owner)
 	if (!S_ISREG(st.st_mode) || st.st_uid != owner || st.st_nlink != 1 ||
 	    (st.st_mode & 0777) != 0600) {
 		close(fd);
+		if (known_unsafe)
+			*known_unsafe = 1;
 		errno = EPERM;
 		return -1;
 	}
 	if (close(fd) != 0)
 		return -1;
 	return 0;
+}
+
+static inline int
+rc_notify_queue_marker_is_safe_at(int dir_fd, const char *name, uid_t owner)
+{
+	return rc_notify_queue_marker_is_safe_at_ex(dir_fd, name, owner, NULL);
 }
 
 /* Return 1 when created, 0 for an existing safe marker, or -1 on failure. */

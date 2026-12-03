@@ -2679,7 +2679,7 @@ handle_notifications(void)
 	{
 		struct dirent *entry;
 		int action_result = 0;
-		int marker_error, marker_status, unlink_status;
+		int marker_error, marker_status, marker_unsafe, unlink_status;
 		
 		errno = 0;
 		entry = readdir(directory);
@@ -2700,13 +2700,13 @@ handle_notifications(void)
 		 * Only a positively identified unsafe marker may be purged. An I/O
 		 * failure leaves its identity UNKNOWN, so retain it and retry later.
 		 */
-		marker_status = rc_notify_queue_marker_is_safe_at(
-			queue_fd, entry->d_name, 0);
+		marker_status = rc_notify_queue_marker_is_safe_at_ex(
+			queue_fd, entry->d_name, 0, &marker_unsafe);
 		if (marker_status != 0) {
 			marker_error = errno > 0 ? errno : EIO;
 			if (marker_error == ENOENT)
 				continue;
-			if (rc_notify_queue_marker_error_is_unsafe(marker_error)) {
+			if (marker_unsafe) {
 				unlink_status = rc_notify_queue_unlinkat_retry(
 					queue_fd, entry->d_name, 0);
 				if (unlink_status != 0 && errno != ENOENT &&
@@ -3684,7 +3684,7 @@ handle_notifications(void)
 	 */
 	if (i >= RC_NOTIFY_BATCH_LIMIT && !stop_handle) {
 		for (;;) {
-			int marker_error, marker_status;
+			int marker_error, marker_status, marker_unsafe;
 
 			errno = 0;
 			pending_entry = readdir(directory);
@@ -3701,15 +3701,14 @@ handle_notifications(void)
 			if (!rc_notify_event_name_is_safe(pending_entry->d_name))
 				continue;
 
-			marker_status = rc_notify_queue_marker_is_safe_at(
-				queue_fd, pending_entry->d_name, 0);
+			marker_status = rc_notify_queue_marker_is_safe_at_ex(
+				queue_fd, pending_entry->d_name, 0, &marker_unsafe);
 			if (marker_status == 0) {
 				queue_pending = 1;
 				break;
 			}
 			marker_error = errno > 0 ? errno : EIO;
-			if (marker_error == ENOENT ||
-			    rc_notify_queue_marker_error_is_unsafe(marker_error))
+			if (marker_error == ENOENT || marker_unsafe)
 				continue;
 			if (queue_read_error == 0)
 				queue_read_error = marker_error;

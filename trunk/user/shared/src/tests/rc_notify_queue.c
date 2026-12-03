@@ -148,6 +148,7 @@ test_bounded_eintr_syscalls(int dir_fd, const char *queue, uid_t owner)
 	char marker[1024];
 	struct stat st;
 	int retry_fd;
+	int marker_unsafe;
 	int ret;
 	int length;
 
@@ -183,19 +184,15 @@ test_bounded_eintr_syscalls(int dir_fd, const char *queue, uid_t owner)
 	reset_injected_queue_io();
 	injected_fstat_eintr = RC_NOTIFY_QUEUE_MAX_EINTR_RETRIES + 1;
 	errno = 0;
-	assert(rc_notify_queue_marker_is_safe_at(
-		dir_fd, "retry_marker", owner) < 0);
+	marker_unsafe = 1;
+	assert(rc_notify_queue_marker_is_safe_at_ex(
+		dir_fd, "retry_marker", owner, &marker_unsafe) < 0);
 	assert(errno == EINTR);
+	assert(marker_unsafe == 0);
 	assert(injected_fstat_calls == RC_NOTIFY_QUEUE_MAX_EINTR_RETRIES + 1);
 	length = snprintf(marker, sizeof(marker), "%s/%s", queue, "retry_marker");
 	assert(length > 0 && length < (int)sizeof(marker));
 	assert(lstat(marker, &st) == 0 && S_ISREG(st.st_mode));
-	assert(rc_notify_queue_marker_error_is_unsafe(EPERM));
-	assert(rc_notify_queue_marker_error_is_unsafe(ELOOP));
-	assert(!rc_notify_queue_marker_error_is_unsafe(EINTR));
-	assert(!rc_notify_queue_marker_error_is_unsafe(EIO));
-	assert(!rc_notify_queue_marker_error_is_unsafe(EACCES));
-	assert(!rc_notify_queue_marker_error_is_unsafe(ENOENT));
 	reset_injected_queue_io();
 	assert(rc_notify_queue_marker_is_safe_at(
 		dir_fd, "retry_marker", owner) == 0);
@@ -279,12 +276,20 @@ main(void)
 
 	write_text(victim, "do-not-truncate\n");
 	assert(symlink(victim, marker) == 0);
+	marker_unsafe = 0;
+	assert(rc_notify_queue_marker_is_safe_at_ex(
+		dir_fd, "restart_firewall", owner, &marker_unsafe) < 0);
+	assert(errno == ELOOP && marker_unsafe == 1);
 	assert(rc_notify_queue_touch_at(dir_fd, "restart_firewall", owner) < 0);
 	check_text(victim, "do-not-truncate\n");
 	assert(unlink(marker) == 0);
 
 	write_text(marker, "wrong-mode\n");
 	assert(chmod(marker, 0644) == 0);
+	marker_unsafe = 0;
+	assert(rc_notify_queue_marker_is_safe_at_ex(
+		dir_fd, "restart_firewall", owner, &marker_unsafe) < 0);
+	assert(errno == EPERM && marker_unsafe == 1);
 	assert(rc_notify_queue_touch_at(dir_fd, "restart_firewall", owner) < 0);
 	assert(unlink(marker) == 0);
 
