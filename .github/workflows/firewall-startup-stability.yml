@@ -304,7 +304,7 @@ jobs:
           service_start = body(services, "start_services_once(int is_ap_mode)")
           assert "if (upnp_boot_start_allowed)" in service_start
           assert "start_upnp()" in service_start
-          deny_branch = service_start[service_start.index("} else {", service_start.index("if (allow_upnp_start)")):]
+          deny_branch = service_start[service_start.index("} else {", service_start.index("if (upnp_boot_start_allowed)")):]
           assert "stop_upnp()" in deny_branch
           assert "boot firewall/WAN prerequisites were not verified" in deny_branch
           assert "firewall_startup_policy_wan_failure_status(" in policy
