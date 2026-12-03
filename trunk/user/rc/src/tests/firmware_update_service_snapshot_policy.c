@@ -54,6 +54,9 @@ record_all_absent(struct firmware_update_service_snapshot *snapshot)
 		snapshot, FIRMWARE_UPDATE_SERVICE_IPERF3,
 		PROCESS_PRESENCE_ABSENT) == 0);
 	assert(firmware_update_service_snapshot_record(
+		snapshot, FIRMWARE_UPDATE_SERVICE_USB_PRINTER,
+		PROCESS_PRESENCE_ABSENT) == 0);
+	assert(firmware_update_service_snapshot_record(
 		snapshot, FIRMWARE_UPDATE_SERVICE_UPNP,
 		PROCESS_PRESENCE_ABSENT) == 0);
 }
@@ -153,13 +156,17 @@ test_optional_apps_restore_in_reverse_teardown_order(void)
 	assert(firmware_update_service_snapshot_record(
 		&snapshot, FIRMWARE_UPDATE_SERVICE_IPERF3,
 		PROCESS_PRESENCE_RUNNING) == 0);
+	assert(firmware_update_service_snapshot_record(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_USB_PRINTER,
+		PROCESS_PRESENCE_RUNNING) == 0);
 
 	count = firmware_update_service_restore_order(
 		&snapshot, order, FIRMWARE_UPDATE_SERVICE_COUNT);
-	assert(count == 3);
+	assert(count == 4);
 	assert(order[0] == FIRMWARE_UPDATE_SERVICE_IPERF3);
 	assert(order[1] == FIRMWARE_UPDATE_SERVICE_VLMCSD);
 	assert(order[2] == FIRMWARE_UPDATE_SERVICE_SCUTCLIENT);
+	assert(order[3] == FIRMWARE_UPDATE_SERVICE_USB_PRINTER);
 	assert(!firmware_update_service_should_restore(
 		&snapshot, FIRMWARE_UPDATE_SERVICE_MENTOHUST));
 }
@@ -217,6 +224,43 @@ test_eapol_restore_rebuilds_only_an_originally_active_pair(void)
 	assert(firmware_update_eapol_restore_action(
 		&snapshot, PROCESS_PRESENCE_UNKNOWN,
 		PROCESS_PRESENCE_ABSENT) == FIRMWARE_UPDATE_RESTORE_SKIP);
+}
+
+
+static void
+test_service_group_snapshot_reports_any_running_member(void)
+{
+	const enum process_presence none[] = {
+		PROCESS_PRESENCE_ABSENT,
+		PROCESS_PRESENCE_ABSENT,
+		PROCESS_PRESENCE_ABSENT
+	};
+	const enum process_presence active[] = {
+		PROCESS_PRESENCE_ABSENT,
+		PROCESS_PRESENCE_RUNNING,
+		PROCESS_PRESENCE_ABSENT
+	};
+	const enum process_presence uncertain[] = {
+		PROCESS_PRESENCE_RUNNING,
+		PROCESS_PRESENCE_UNKNOWN
+	};
+	const enum process_presence invalid[] = {
+		PROCESS_PRESENCE_ABSENT,
+		(enum process_presence)99
+	};
+
+	assert(firmware_update_service_group_snapshot_presence(
+		none, sizeof(none) / sizeof(none[0])) == PROCESS_PRESENCE_ABSENT);
+	assert(firmware_update_service_group_snapshot_presence(
+		active, sizeof(active) / sizeof(active[0])) == PROCESS_PRESENCE_RUNNING);
+	assert(firmware_update_service_group_snapshot_presence(
+		uncertain, sizeof(uncertain) / sizeof(uncertain[0])) == PROCESS_PRESENCE_UNKNOWN);
+	assert(firmware_update_service_group_snapshot_presence(NULL, 1) ==
+	       PROCESS_PRESENCE_UNKNOWN);
+	assert(firmware_update_service_group_snapshot_presence(none, 0) ==
+	       PROCESS_PRESENCE_UNKNOWN);
+	assert(firmware_update_service_group_snapshot_presence(
+		invalid, sizeof(invalid) / sizeof(invalid[0])) == PROCESS_PRESENCE_UNKNOWN);
 }
 
 static void
@@ -365,6 +409,7 @@ main(void)
 	test_optional_apps_restore_in_reverse_teardown_order();
 	test_eapol_snapshot_requires_both_daemons_to_agree();
 	test_eapol_restore_rebuilds_only_an_originally_active_pair();
+	test_service_group_snapshot_reports_any_running_member();
 	test_unknown_optional_app_observation_poisons_snapshot();
 	test_repeated_upnp_observations_use_latest_state();
 	test_wan_authentication_restore_reverse_teardown_order();

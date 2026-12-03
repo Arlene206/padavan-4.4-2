@@ -25,6 +25,7 @@ enum firmware_update_service_slot {
 	FIRMWARE_UPDATE_SERVICE_MENTOHUST,
 	FIRMWARE_UPDATE_SERVICE_VLMCSD,
 	FIRMWARE_UPDATE_SERVICE_IPERF3,
+	FIRMWARE_UPDATE_SERVICE_USB_PRINTER,
 	FIRMWARE_UPDATE_SERVICE_UPNP,
 	FIRMWARE_UPDATE_SERVICE_COUNT
 };
@@ -123,6 +124,25 @@ firmware_update_service_restore_action(
 	return FIRMWARE_UPDATE_RESTORE_UNKNOWN;
 }
 
+/* A service group is active when any member is running; UNKNOWN poisons it. */
+static inline enum process_presence
+firmware_update_service_group_snapshot_presence(
+	const enum process_presence *members, size_t member_count)
+{
+	size_t i;
+	int any_running = 0;
+
+	if (!members || member_count == 0)
+		return PROCESS_PRESENCE_UNKNOWN;
+	for (i = 0; i < member_count; i++) {
+		if (members[i] == PROCESS_PRESENCE_RUNNING)
+			any_running = 1;
+		else if (members[i] != PROCESS_PRESENCE_ABSENT)
+			return PROCESS_PRESENCE_UNKNOWN;
+	}
+	return any_running ? PROCESS_PRESENCE_RUNNING : PROCESS_PRESENCE_ABSENT;
+}
+
 /* Both daemons must agree before the pair can be snapshotted as stable. */
 static inline enum process_presence
 firmware_update_eapol_snapshot_presence(
@@ -185,6 +205,8 @@ firmware_update_service_restore_order(
 		FIRMWARE_UPDATE_SERVICE_VLMCSD,
 		FIRMWARE_UPDATE_SERVICE_MENTOHUST,
 		FIRMWARE_UPDATE_SERVICE_SCUTCLIENT,
+		/* Printer spoolers are stopped first inside stop_services(0). */
+		FIRMWARE_UPDATE_SERVICE_USB_PRINTER,
 		/* UPnP is stopped before the stop_services(0) group. */
 		FIRMWARE_UPDATE_SERVICE_UPNP
 	};

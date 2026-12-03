@@ -1240,6 +1240,74 @@ firmware_update_snapshot_background_daemon(
 }
 
 
+
+static int
+firmware_update_snapshot_usb_printer_service(
+	struct firmware_update_service_snapshot *snapshot)
+{
+#if defined(USE_USB_SUPPORT)
+	static const char *const process_names[] = {
+#if defined(SRV_U2EC)
+		"u2ec",
+#endif
+#if defined(SRV_LPRD)
+		"lpd",
+#endif
+		"p910nd",
+		"p9100d", "p9101d", "p9102d", "p9103d", "p9104d",
+		"p9105d", "p9106d", "p9107d", "p9108d", "p9109d"
+	};
+	enum process_presence members[
+		sizeof(process_names) / sizeof(process_names[0])];
+	struct process_snapshot process;
+	enum process_presence presence;
+	size_t i;
+	int scan_error, record_status;
+
+	if (!snapshot) {
+		errno = EINVAL;
+		return -1;
+	}
+	for (i = 0; i < sizeof(process_names) / sizeof(process_names[0]); i++) {
+		memset(&process, 0, sizeof(process));
+		members[i] = process_inventory_scan(process_names[i], &process);
+		scan_error = process.error;
+		process_snapshot_release(&process);
+		if (members[i] == PROCESS_PRESENCE_UNKNOWN) {
+			if (scan_error <= 0)
+				scan_error = EIO;
+			(void)firmware_update_service_snapshot_record(
+				snapshot, FIRMWARE_UPDATE_SERVICE_USB_PRINTER,
+				PROCESS_PRESENCE_UNKNOWN);
+			errno = scan_error;
+			logmessage(LOGNAME,
+				   "firmware update aborted: cannot snapshot USB printer daemon %s (errno=%d)",
+				   process_names[i], scan_error);
+			return -1;
+		}
+	}
+	presence = firmware_update_service_group_snapshot_presence(
+		members, sizeof(members) / sizeof(members[0]));
+	record_status = firmware_update_service_snapshot_record(
+		snapshot, FIRMWARE_UPDATE_SERVICE_USB_PRINTER, presence);
+	if (record_status != 0) {
+		errno = EIO;
+		logmessage(LOGNAME,
+			   "firmware update aborted: USB printer daemon group state is unknown");
+		return -1;
+	}
+	return 0;
+#else
+	if (!snapshot) {
+		errno = EINVAL;
+		return -1;
+	}
+	return firmware_update_service_snapshot_record(
+		snapshot, FIRMWARE_UPDATE_SERVICE_USB_PRINTER,
+		PROCESS_PRESENCE_ABSENT);
+#endif
+}
+
 static int
 firmware_update_snapshot_eapol_service(
 	struct firmware_update_service_snapshot *snapshot)
@@ -1349,6 +1417,7 @@ firmware_update_snapshot_background_services(
 #endif
 
 	if (firmware_update_snapshot_eapol_service(snapshot) != 0 ||
+	    firmware_update_snapshot_usb_printer_service(snapshot) != 0 ||
 	    firmware_update_snapshot_background_daemon(snapshot,
 			FIRMWARE_UPDATE_SERVICE_PPPOE_RELAY, "pppoe-relay") != 0 ||
 	    firmware_update_snapshot_background_daemon(snapshot,
@@ -1426,6 +1495,35 @@ firmware_update_restore_one_service(
 }
 
 
+
+static void
+firmware_update_restore_usb_printer_service(
+	const struct firmware_update_service_snapshot *snapshot)
+{
+	int status;
+
+	if (!firmware_update_service_snapshot_complete(snapshot) ||
+	    !firmware_update_service_should_restore(
+		    snapshot, FIRMWARE_UPDATE_SERVICE_USB_PRINTER))
+		return;
+
+#if defined(USE_USB_SUPPORT)
+	/*
+	 * The group restart first verifies all old printer children are stopped,
+	 * then re-enumerates connected devices and applies the current NVRAM gates.
+	 */
+	errno = 0;
+	status = try_start_usb_printer_spoolers();
+	if (status != 0)
+		logmessage(LOGNAME,
+			   "firmware update abort could not restore USB printer spoolers (status=%d)",
+			   status);
+#else
+	status = 0;
+	(void)status;
+#endif
+}
+
 static void
 firmware_update_restore_eapol_service(
 	const struct firmware_update_service_snapshot *snapshot)
@@ -1497,6 +1595,10 @@ firmware_update_restore_background_services(
 	for (i = 0; i < count; i++) {
 		if (order[i] == FIRMWARE_UPDATE_SERVICE_EAPOL) {
 			firmware_update_restore_eapol_service(snapshot);
+			continue;
+		}
+		if (order[i] == FIRMWARE_UPDATE_SERVICE_USB_PRINTER) {
+			firmware_update_restore_usb_printer_service(snapshot);
 			continue;
 		}
 		process_name = NULL;
