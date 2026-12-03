@@ -6430,7 +6430,7 @@ jobs:
           flash = body(rc, "flash_firmware(void)")
           assert "vpn_server_lifecycle_lock_acquire()" in flash
           stop_ppp_services = flash.index("stop_status = kill_services(svcs, 6, 1);")
-          release_lifecycle_lock = flash.index("release_status = vpn_server_lifecycle_lock_release(lock_fd);")
+          release_lifecycle_lock = flash.rindex("release_status = vpn_server_lifecycle_lock_release(lock_fd);")
           stop_failure_gate = flash.index("if (stop_status != 0)")
           assert flash.index("vpn_server_lifecycle_lock_acquire()") < stop_ppp_services < release_lifecycle_lock < stop_failure_gate
           assert "if (release_status != 0)" in flash

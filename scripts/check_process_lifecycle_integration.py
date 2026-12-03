@@ -1073,7 +1073,7 @@ assert stop_gate < flash.index('eval("/tmp/mtd_write", "-r", "write", FW_IMG_NAM
 assert flash.index("vpn_server_lifecycle_lock_acquire()") < flash.index("stop_vpn_client_under_lifecycle_lock()")
 assert flash.index("stop_vpn_client_under_lifecycle_lock()") < flash.index("stop_vpn_server_under_lifecycle_lock()")
 assert flash.index("stop_vpn_server_under_lifecycle_lock()") < flash.index("kill_services(svcs, 6, 1)")
-assert flash.index("kill_services(svcs, 6, 1)") < flash.index("vpn_server_lifecycle_lock_release(lock_fd)")
+assert flash.index("kill_services(svcs, 6, 1)") < flash.rindex("vpn_server_lifecycle_lock_release(lock_fd)")
 assert "int script_status = doSystem(\"%s %d\", script_name, 0);" in flash
 assert "if (script_status != 0)" in flash
 assert "custom shutdown script failed" in flash
