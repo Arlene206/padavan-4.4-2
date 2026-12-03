@@ -451,6 +451,38 @@ def assert_oversized_pax_header_is_skipped(busybox):
 
 
 
+
+def assert_symlink_parent_does_not_escape(busybox):
+    with tempfile.TemporaryDirectory(prefix="busybox-tar-symlink-parent-") as directory:
+        root = pathlib.Path(directory)
+        archive = root / "symlink-parent.tar"
+        output = root / "output"
+        outside = root / "outside"
+        output.mkdir()
+        outside.mkdir()
+
+        link_header = make_header(
+            "escape-link", b"2", octal_field(0, 12), linkname=b"../outside"
+        )
+        payload = b"outside-data"
+        child_header = make_header(
+            "escape-link/pwned.txt", b"0", octal_field(len(payload), 12)
+        )
+        archive.write_bytes(
+            link_header + child_header + payload.ljust(512, b"\\0") + bytes(1024)
+        )
+
+        result = run_tar(busybox, archive, output)
+        created_link = output / "escape-link"
+        escaped_file = outside / "pwned.txt"
+        if not created_link.is_symlink() or created_link.readlink() != pathlib.Path("../outside"):
+            raise AssertionError("archive symlink entry was not created as expected")
+        if result.returncode == 0:
+            raise AssertionError("tar followed a symlink parent during extraction")
+        if escaped_file.exists():
+            raise AssertionError("tar wrote a member outside the extraction root")
+
+
 def main():
     if len(sys.argv) != 2:
         print("usage: tar_size_bounds.py BUSYBOX", file=sys.stderr)
@@ -469,10 +501,11 @@ def main():
     assert_gnu_longlink_is_not_attached_to_regular_file(busybox)
     assert_hardlink_type_requires_a_target_and_preserves_valid_links(busybox)
     assert_missing_hardlink_target_returns_failure(busybox)
+    assert_symlink_parent_does_not_escape(busybox)
     assert_oversized_gnu_longname_is_skipped(busybox)
     assert_oversized_pax_header_is_skipped(busybox)
     assert_oversized_gnu_longlink_is_skipped(busybox)
-    print("BusyBox tar size, PAX-span, GNU extension bounds, link-target, extraction-failure and symlink-target regressions: PASS")
+    print("BusyBox tar size, PAX/GNU extension bounds, extraction failure, hardlink and symlink-parent safety regressions: PASS")
     return 0
 
 

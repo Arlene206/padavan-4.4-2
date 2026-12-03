@@ -85,8 +85,9 @@ def main():
             and "assert_oversized_gnu_longlink_is_skipped" in integration
             and "assert_oversized_pax_header_is_skipped" in integration
             and "GNU L name metadata survived an oversized PAX header" in integration
-            and "stale GNU K metadata survived oversized PAX" in integration,
-            "archive integration must cover oversized PAX, GNU L and GNU K payloads")
+            and "stale GNU K metadata survived oversized PAX" in integration
+            and "assert_symlink_parent_does_not_escape" in integration,
+            "archive integration must cover extended-header limits and symlink-parent containment")
 
     print("BusyBox tar PAX/GNU extension size bounds source contract: PASS")
     return 0
