@@ -318,7 +318,8 @@ jobs:
           assert 'detect_internet_read_int_setting(detect_internet_nvram_get_checked,NULL,"di_notify_delay",INT_MIN,INT_MAX,0,&delay_time)' in resume_compact
           assert '#include "service_daemon_wait_policy.h"' in detect
           assert '#include "service_wait_policy.h"' in detect
-          assert "DI_START_READY_ATTEMPTS 8U" in detect
+          detect_compact = "".join(detect.split())
+          assert "#defineDI_START_READY_ATTEMPTS8U" in detect_compact
           pidfile_presence = body(
               detect, "detect_internet_pidfile_presence(void *context, const char *daemon_name)")
           assert "process_pidfile_read_identity(DI_PID_FILE, daemon_name, &identity)" in pidfile_presence
