@@ -468,7 +468,7 @@ jobs:
           assert "ret = run_telnetd();" in rc
           assert "int run_telnetd(void);" in rc_header
           assert "int start_telnetd(void);" in rc_header
-          assert "telnetd lifecycle serialization regression" in telnet_lock_workflow
+          assert "Telnetd lifecycle serialization regression" in telnet_lock_workflow
           assert "telnetd cross-process lifecycle serialization and RC dispatch: PASS" in telnet_lock_checker
           telnet_lock = Path("trunk/user/rc/src/telnetd_lifecycle_lock.h").read_text()
           telnet_lock_test = Path("trunk/user/rc/src/tests/telnetd_lifecycle_lock.c").read_text()

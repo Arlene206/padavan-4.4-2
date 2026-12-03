@@ -515,16 +515,17 @@ def check_rc_optional_daemon_enable_reads():
     telnetd_recovery = extract_c_function_body(
         services, "telnetd_start_failure_recover(int failure_status, const char *phase)"
     )
-    assert "stop_telnetd()" in telnetd_recovery
+    assert "stop_telnetd_unlocked()" in telnetd_recovery
+    assert "stop_telnetd()" not in telnetd_recovery
     assert 'optional_daemon_presence("telnetd", &scan_error)' in telnetd_recovery
     assert "optional_daemon_failed_start_may_survive(after_stop)" in telnetd_recovery
-    assert telnetd_recovery.index("stop_telnetd()") < telnetd_recovery.index(
+    assert telnetd_recovery.index("stop_telnetd_unlocked()") < telnetd_recovery.index(
         'optional_daemon_presence("telnetd", &scan_error)'
     ) < telnetd_recovery.index("optional_daemon_failed_start_may_survive(after_stop)") < telnetd_recovery.index(
         "errno = failure_errno;"
     ) < telnetd_recovery.index("return failure_status;")
 
-    telnetd_start = extract_c_function_body(services, "start_telnetd(void)")
+    telnetd_start = extract_c_function_body(services, "start_telnetd_unlocked(void)\n{")
     for recovery_call in (
         'telnetd_start_failure_recover(start_status, "launcher")',
         'telnetd_start_failure_recover(start_status, "initial startup")',
