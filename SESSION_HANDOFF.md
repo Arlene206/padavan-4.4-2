@@ -2,38 +2,35 @@
 
 # Cross-session execution mandate
 
-Resume from live repository state; do not repeat completed audits. For each logical defect, modify source, add regression coverage, validate, create one complete Git tree and one atomic commit, and update main with force=false plus expected-head SHA. Never rewrite the frozen backup. Continue independent tasks while Actions are pending. Keep this checkpoint factual and leave a specific first action for the next session.
+Resume from live repository state; do not repeat completed audits. For each logical defect, modify source, add regression coverage, validate, create one complete Git tree and one atomic commit, and update main with force=false plus expected-head SHA. Never rewrite the frozen backup. Continue independent tasks while Actions are pending.
 
 ## Mandatory handoff checkpoint
 
-The exact next task, parent/commit SHA, test results and CI state must be recorded before handing off. The checkpoint is mandatory; a document edit is conditional.
+The exact next task, parent/commit SHA, test results and CI state must be recorded before handing off. Preserve historical records below the anti-churn marker.
 
 ## Current repository state
 
-- Main parent before this storm-rate slice: `45e4491a56ab0c00fe89685cd0564ff7fc7dd609`.
+- Parent before the current diagnostic-format follow-up: `99d2250bc017fdbec019a00ea3b4de8c8880e8c3`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (immutable).
-- Recent MTK ESW hardening already on main includes status-port selector bounds, link-mode selector validation, VLAN VID/FID/priority/membership/rule bounds, reserved-bit rejection, restoring VLAN accept-all, applied-PHY-mode cache tracking, and strict IGMP boolean validation outside feature-specific builds.
-- Parent `45e4491` exact-head Switch CLI/RAETH and AI handoff docs Actions are queued; no pass is inferred from their queued state.
-- XY-C1 #47226864777 and NVRAM audit #47226864789 were in progress on ancestor `9aeabff`; their completion must be checked live before claiming results.
+- Main contains storm-rate validation commit `99d2250bc017fdbec019a00ea3b4de8c8880e8c3`: accept 0–1000 Mbps, reject larger UAPI values with `-EINVAL` before hardware writes; host GNU89 and UBSan-only tests passed; local ASan execution was blocked before test code by loader-order failure.
+- On SHA `99d2250`: Switch CLI/RAETH #47227154128 was IN_PROGRESS in PHY calibration regressions; AI docs #47227154005 PASS; workflow-size #47227154087 PASS; XY-C1 #47227154051 IN_PROGRESS at checkout/ccache; NVRAM #47227154078 IN_PROGRESS at checkout.
+- Earlier parent #47226864868 Switch CLI PASS, #47226864879 AI docs PASS and #47226865151 workflow-size PASS are historical parent results only.
 
-## Active task — MTK ESW broadcast storm-rate range
+## Active task — MTK ESW storm-rate diagnostic format
 
-- CLI help documents `73 [0..1000]`, but `change_storm_control_broadcast()` previously converted values >=1024 to 0 (disabling storm control) and let 1001–1023 reach a hardware helper that clamps. Out-of-contract requests therefore caused inconsistent hardware side effects instead of an error.
-- This slice accepts exactly 0–1000 Mbps and returns `-EINVAL` for larger UAPI values before cache comparison or hardware programming.
-- Added a GNU89 host policy regression and workflow source contract checking validation-before-write ordering; the workflow's push and pull-request path filters include the new policy and test files.
-- Current production/test/workflow/handoff/log change: THIS COMMIT; parent `45e4491a56ab0c00fe89685cd0564ff7fc7dd609`.
+- `control_rate_mbps` is a `u32`, but its success diagnostic used `snprintf("%d")`, a signed/unsigned variadic format mismatch with undefined behavior.
+- This follow-up changes only the conversion to `%u` and adds a source-contract assertion tying the unsigned argument to the unsigned conversion.
+- Current source/workflow/log/handoff commit: THIS COMMIT (parent `99d2250bc017fdbec019a00ea3b4de8c8880e8c3`).
 
 ## Verification boundary
 
-- Local plain GNU89 policy compile/run: PASS.
-- Local UBSan-only policy compile/run: PASS.
-- Local ASan+UBSan binary compiled but runtime execution stopped before test code due loader-order error (`ASan runtime does not come first in initial library list`). This is not a pass; GitHub Actions must verify the sanitizers.
-- Exact-head Actions for this commit are pending after publication. Parent 45e4491's switch and docs workflows were QUEUED at recovery.
-- No same-SHA XY-C1 Build/TRX/artifact result is available. Physical-router L4 remains NOT VERIFIED.
+- Parent storm-rate policy test: local GNU89 PASS; local UBSan PASS. Local ASan+UBSan binary compiled but the runtime aborted before test code because ASan was not first in the library list. This is not a pass.
+- The format follow-up's exact-head Switch CLI/RAETH, AI docs and workflow-size runs must be checked after publication.
+- XY-C1 and NVRAM are still pending on ancestor SHA `99d2250`; no firmware build or physical-router L4 success is claimed.
 
 ## Exact first action for the next GPT
 
-Fetch current `main` and the immutable backup, then inspect exact-head Switch CLI/RAETH, AI handoff docs and workflow-size Actions for this commit. Continue independent bounded work while firmware/NVRAM workflows run. The next likely MTK ESW slice is rejecting unsupported LED selector values; first confirm actual supported modes/callers and add a host regression. Do not change undocumented device behavior.
+Fetch live main and frozen backup. Check exact-head Actions for the format follow-up, including whether the previous storm-rate test passed on SHA `99d2250`. Then continue a new bounded MTK ESW defect only after verifying its intended hardware/API semantics. Do not claim firmware L3 without same-SHA Build XY-C1, TRX verification and artifact upload; physical L4 remains NOT VERIFIED.
 
 ## Documentation anti-churn guard
 

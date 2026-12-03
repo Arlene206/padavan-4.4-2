@@ -2043,7 +2043,7 @@ static int change_storm_control_broadcast(u32 control_rate_mbps)
 
 	g_storm_rate_limit = control_rate_mbps;
 	if (control_rate_mbps > 0)
-		snprintf(rate_desc, sizeof(rate_desc), "%d mbps", control_rate_mbps);
+		snprintf(rate_desc, sizeof(rate_desc), "%u mbps", control_rate_mbps);
 	else
 		strcpy(rate_desc, "off");
 

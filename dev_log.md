@@ -1,3 +1,10 @@
+## 2026-12-03 — Use an unsigned conversion for the MTK ESW storm-rate diagnostic
+
+- `control_rate_mbps` is a `u32`, but the success log passed it to `snprintf("%d")`. That variadic signed/unsigned format mismatch is undefined behavior even though the documented rate is small and non-negative.
+- Changed the format to `%u` and extended the storm-rate source contract to pin the unsigned type/conversion pairing. No runtime policy or hardware behavior changed.
+- The parent storm-rate policy regression passed locally without sanitizers and with UBSan; the ASan+UBSan local runtime could not start test code due loader order. Exact-head Actions for the source-format follow-up remain pending.
+- Parent: `99d2250bc017fdbec019a00ea3b4de8c8880e8c3`. Physical firmware and router validation are not implied.
+
 ## 2026-12-03 — Reject out-of-range MTK ESW broadcast storm rates
 
 - CLI help specifies 0–1000 Mbps, but the ioctl handler coerced >=1024 to zero (disabling broadcast storm control) and allowed 1001–1023 to reach a clamping helper. Invalid UAPI values could alter hardware state instead of failing.

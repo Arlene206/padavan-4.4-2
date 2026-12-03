@@ -722,7 +722,9 @@ jobs:
           assert guard in function
           assert function.index(guard) < function.index("esw_storm_control(")
           assert "control_rate_mbps = 0;" not in function
-          print("MTK ESW storm-rate ioctl rejects out-of-range values before writes: PASS")
+          assert 'snprintf(rate_desc, sizeof(rate_desc), "%u mbps", control_rate_mbps);' in function
+          assert 'snprintf(rate_desc, sizeof(rate_desc), "%d mbps", control_rate_mbps);' not in function
+          print("MTK ESW storm-rate bounds and unsigned diagnostic formatting: PASS")
           PY
       - name: Compile and run MTK ESW VLAN argument packing regression
         run: |
