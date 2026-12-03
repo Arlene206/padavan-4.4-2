@@ -1465,6 +1465,30 @@ firmware_update_snapshot_background_services(
 		return -1;
 #endif
 
+
+#if defined(APP_DNSFORWARDER)
+	if (firmware_update_snapshot_background_daemon(
+		    snapshot, FIRMWARE_UPDATE_SERVICE_DNS_FORWARDER,
+		    "dns-forwarder") != 0)
+		return -1;
+#else
+	if (firmware_update_service_snapshot_record(
+		    snapshot, FIRMWARE_UPDATE_SERVICE_DNS_FORWARDER,
+		    PROCESS_PRESENCE_ABSENT) != 0)
+		return -1;
+#endif
+#if defined(APP_ADGUARDHOME)
+	if (firmware_update_snapshot_background_daemon(
+		    snapshot, FIRMWARE_UPDATE_SERVICE_ADGUARDHOME,
+		    "AdGuardHome") != 0)
+		return -1;
+#else
+	if (firmware_update_service_snapshot_record(
+		    snapshot, FIRMWARE_UPDATE_SERVICE_ADGUARDHOME,
+		    PROCESS_PRESENCE_ABSENT) != 0)
+		return -1;
+#endif
+
 	if (firmware_update_snapshot_eapol_service(snapshot) != 0 ||
 	    firmware_update_snapshot_iptv_service(snapshot) != 0 ||
 	    firmware_update_snapshot_usb_printer_service(snapshot) != 0 ||
@@ -1489,6 +1513,14 @@ firmware_update_snapshot_background_services(
 
 
 typedef int (*firmware_update_service_start_fn)(void);
+
+
+static int
+firmware_update_start_adguardhome(void)
+{
+	/* The script owns the enable/config preflight and lifecycle lock. */
+	return eval("/usr/bin/adguardhome.sh", "start");
+}
 
 static int
 firmware_update_start_detect_internet(void)
@@ -1759,6 +1791,14 @@ firmware_update_restore_background_services(
 		case FIRMWARE_UPDATE_SERVICE_NETWORKMAP:
 			process_name = "networkmap";
 			start_service = firmware_update_start_networkmap;
+			break;
+		case FIRMWARE_UPDATE_SERVICE_ADGUARDHOME:
+			process_name = "AdGuardHome";
+			start_service = firmware_update_start_adguardhome;
+			break;
+		case FIRMWARE_UPDATE_SERVICE_DNS_FORWARDER:
+			process_name = "dns-forwarder";
+			start_service = start_dnsforwarder;
 			break;
 		case FIRMWARE_UPDATE_SERVICE_IPERF3:
 			process_name = "iperf3";

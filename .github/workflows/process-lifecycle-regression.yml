@@ -2076,7 +2076,8 @@ jobs:
               '"infosvr"', '"crond"', '"pppoe-relay"',
               '"rtinicapd"', '"rt2860apd"', '"lanauth"',
               '"wpa_supplicant"', '"wpa_cli"',
-              '"bin_scutclient"', '"bin_mentohust"', '"vlmcsd"', '"iperf3"', '"miniupnpd"'
+              '"bin_scutclient"', '"bin_mentohust"', '"vlmcsd"', '"iperf3"',
+              '"dns-forwarder"', '"AdGuardHome"', '"miniupnpd"'
           ))
           snapshot_policy = Path(
               "trunk/user/rc/src/firmware_update_service_snapshot_policy.h"
@@ -2090,7 +2091,10 @@ jobs:
           assert "firmware_update_service_restore_action(" in snapshot_policy
           assert "FIRMWARE_UPDATE_RESTORE_UNKNOWN" in snapshot_policy
           assert "PROCESS_PRESENCE_UNKNOWN" in snapshot_test
-          for macro in ("APP_SCUT", "APP_MENTOHUST", "APP_VLMCSD", "APP_IPERF3"):
+          for macro in (
+              "APP_SCUT", "APP_MENTOHUST", "APP_VLMCSD", "APP_IPERF3",
+              "APP_DNSFORWARDER", "APP_ADGUARDHOME"
+          ):
               assert macro in snapshot
           eapol_snapshot = rc.split("firmware_update_snapshot_eapol_service(", 1)[1].split(
               "static int\\nfirmware_update_snapshot_background_services", 1
@@ -2123,10 +2127,15 @@ jobs:
               "firmware_update_start_detect_internet",
               "firmware_update_start_networkmap",
               "start_scutclient", "start_mentohust", "start_vlmcsd", "start_iperf3",
+              "start_dnsforwarder", "firmware_update_start_adguardhome",
               "start_upnp", "firmware_update_restore_eapol_service",
               "firmware_update_restore_iptv_service",
               "firmware_update_restore_usb_printer_service"
           ))
+          adguard_starter = rc.split("firmware_update_start_adguardhome(void)", 1)[1].split(
+              "static int\\nfirmware_update_start_detect_internet", 1
+          )[0]
+          assert '"/usr/bin/adguardhome.sh", "start"' in adguard_starter
           assert "firmware_update_service_restore_order(" in restore
           iptv_restore = rc.split("firmware_update_restore_iptv_service(", 1)[1].split(
               "static void\\nfirmware_update_restore_usb_printer_service", 1

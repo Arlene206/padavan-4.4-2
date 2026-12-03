@@ -39,7 +39,8 @@ assert '#include "firmware_update_service_snapshot_policy.h"' in rc_source
 background_snapshot = block(rc_source, "firmware_update_snapshot_background_services(")
 assert all(name in background_snapshot for name in (
     '"networkmap"', '"lld2d"', '"detect_internet"', '"rstats"', '"infosvr"', '"crond"',
-    '"bin_scutclient"', '"bin_mentohust"', '"vlmcsd"', '"iperf3"'
+    '"bin_scutclient"', '"bin_mentohust"', '"vlmcsd"', '"iperf3"',
+    '"dns-forwarder"', '"AdGuardHome"'
 ))
 assert all(macro in background_snapshot for macro in (
     "APP_SCUT", "APP_MENTOHUST", "APP_VLMCSD", "APP_IPERF3"
@@ -62,12 +63,15 @@ assert all(name in background_restore for name in (
     "firmware_update_start_detect_internet", "start_lltd",
     "firmware_update_start_networkmap", "start_scutclient",
     "start_mentohust", "start_vlmcsd", "start_iperf3",
+    "start_dnsforwarder", "firmware_update_start_adguardhome",
     "start_8021x_rt", "start_8021x_wl", "start_auth_kabinet_if_configured",
     "firmware_update_start_pppoe_relay", "start_upnp",
     "firmware_update_restore_eapol_service",
     "firmware_update_restore_usb_printer_service",
     "firmware_update_restore_iptv_service"
 ))
+adguard_starter = block(rc_source, "firmware_update_start_adguardhome(void)")
+assert '"/usr/bin/adguardhome.sh", "start"' in adguard_starter
 detect_internet_starter = block(rc_source, "firmware_update_start_detect_internet(void)")
 networkmap_starter = block(rc_source, "firmware_update_start_networkmap(void)")
 assert "notify_run_detect_internet(0)" in detect_internet_starter
