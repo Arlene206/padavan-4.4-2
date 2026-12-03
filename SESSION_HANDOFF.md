@@ -4,10 +4,14 @@
 
 Before context exhaustion, finish each safe source/test slice in one atomic main commit per logical task, inspect exact-SHA Actions, and perform the mandatory end-of-session accuracy checkpoint. Do not ask the user what to do next or claim tests, commits, builds, firmware artifacts or hardware checks without evidence. Keep work implementation-led, avoid repeating completed audits, and preserve the frozen backup branch.
 
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional. Every session must inspect the live main SHA, exact-head Actions, active source/test baseline, remaining risks and the precise first action for the next session. Update this file only when one of those facts materially changes; never create a no-op commit merely to refresh a timestamp.
+
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Main at this checkpoint: `f0bd0dc03afc5ec1be6260402c190e08cf207341`.
+- Main parent before this VPN server cleanup integration: `c5beec1acb6c884b4633a08bd75e235655527af3`; resolve the source update commit from live `main`.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it remains unchanged/read-only.
 - Main is 3 commits ahead of `8615cf5e08dc5215beb2f87071affea699607e89`. The compare contains only checker/workflow files; the firmware production source tree is unchanged from the successful XY-C1 source run on 8615.
 - Recent source commits:
@@ -21,51 +25,44 @@ Before context exhaustion, finish each safe source/test slice in one atomic main
 
 ## Active task
 
-Continue the VPN callback/teardown lock investigation. A likely lifecycle deadlock and cleanup-loss path is now source-confirmed, but no lock-policy change has been committed yet.
+The VPN server skipped-down-callback cleanup gap now has a production implementation in this checkpoint. The stop owner reads the complete bounded lease snapshot under lifecycle → lease lock order, idempotently removes each peer's firewall permission and remote-LAN route, and only then deletes the OpenVPN PID fence and lease inventory. The normal PPP down callback also removes its route and firewall permission before pruning the row; any failed side effect retains the row as retry state.
 
-Evidence collected from the current production source:
+The parser prerequisite landed on parent `c5beec1`: lease rows now expose interface, local address, remote address and peer name. This update adds an all-record cleanup iterator, production stop-owner integration with O_NOFOLLOW/root/regular-file/single-link/private-mode/size validation, and check-before-delete firewall semantics. Partial failures preserve the complete inventory; previously completed effects can be replayed safely.
 
-1. `vpn_server_lifecycle_lock.h` sets the normal lifecycle lock wait to 10 seconds. VPN up/down callbacks enter through this same lock.
-2. PPPD launches IPCP down scripts asynchronously (`run_program(..., wait=0)`). Its `child_wait` default is 5 seconds; when that timer expires, `childwait_end()` sends SIGTERM to outstanding script children.
-3. `stop_vpn_server_locked()` holds the lifecycle lock while synchronously stopping the PPPD sessions. A down callback started by PPPD therefore waits on a lock held by the caller that is waiting for PPPD to exit. The callback's 10-second lock wait outlives PPPD's 5-second child wait, so PPPD can terminate the callback before it reaches cleanup.
-4. Normal `ipdown_vpns_main()` cleanup deletes the peer's firewall permission, prunes its lease row, removes its remote-LAN route, and invokes the down hook. After stopping sessions, `stop_vpn_server_locked()` currently calls `clear_vpns_lease_file()`, which unlinks the lease inventory but does not replay those per-peer firewall/route cleanup operations. This can discard the identifiers needed to clean stale state.
-5. Client-side analogue remains to be confirmed/fixed: `ipdown_vpnc_main()` removes split-default and remote-LAN routes using `IPREMOTE`; `stop_vpn_client_locked()` does not visibly perform those route deletions itself.
+The deterministic C test models PPPD's 5-second asynchronous child wait versus the VPN lifecycle lock's 10-second wait, then verifies owner replay after one peer's route cleanup fails. The source checker ties that model to the actual `options.c` default, `childwait_end()` SIGTERM, asynchronous IPCP callback and production stop ordering.
 
-Important implementation constraints:
-
-- Do not merely increase `child_wait`: that extends the wait cycle. Do not merely reduce callback lock timeout without making the stop owner responsible for skipped cleanup.
-- Preserve the lifecycle lock's serialization and strict PPPD PID/start-time identity checks. Avoid a lockless callback fallback that could race a legitimate restart.
-- A promising server-side direction is to parse a complete, validated lease snapshot while the stop owner holds the lifecycle lock, then ensure per-peer cleanup is complete before deleting the lease file. The current lease parser validates four-field rows but only exposes the interface name; route cleanup can use `vpns_route_to_remote_lan(peer, ifname, NULL, 0)`. Preserve O_NOFOLLOW, root ownership, link-count, mode and bounded-inventory checks; do not publish partial parsing results.
-- Lock ordering is lifecycle lock → lease lock in existing callbacks. Preserve that order. Handle partial cleanup retries deliberately because firewall deletion is not necessarily idempotent.
-- Add a deterministic regression that models the PPPD child-wait/lock-owner ordering and proves both prompt child completion and retained cleanup obligations. Then add source-level integration assertions and the appropriate VPN workflow coverage.
-- Keep WAN PPP outside VPN endpoint stop sets; do not regress the fix in `8615cf5e...`.
+Do not relax PID/start-time identity checks, add lockless callback paths, broaden VPN stop sets to WAN PPP, or touch the frozen backup. The separate VPN client split-route cleanup gap remains open.
 
 ## Exact-SHA validation state
 
-- Main `f0bd0dc03afc5ec1be6260402c190e08cf207341` exact push Actions:
-  - Detect-internet signal lifecycle regression #47095465788: PASS.
-  - AI handoff documentation contract #47095466127: PASS.
-  - HTTPD authentication/security #47095465980: PASS.
-  - Workflow file-size guard #47095465915: PASS.
-  - Process lifecycle/inventory #47095465806: PASS.
-- VPN server lifecycle regression #47095115489 on `0d0b8580...`: PASS. The later `f0bd0dc03afc5ec1be6260402c190e08cf207341` commit changed other checker/workflow files only; VPN production code and its workflow inputs were unchanged.
-- XY-C1 firmware validation #47094656064 on `8615cf5e...`: completed PASS. Its single job completed the Cross-build, Build XY-C1, Verify TRX output and upload-artifact steps successfully. The current `f0bd0dc03afc5ec1be6260402c190e08cf207341` is three commits later with only checker/workflow-file differences, so the production firmware source tree is identical to the one built. This is valid L3 evidence for the current production source tree.
-- On `8615cf5e...`, older runs #47094655888 (VPN server lifecycle) and #47094656338 (detect-internet) failed due stale test expectations that were subsequently corrected. VPN checker rerun #47095115489 passed; detect-internet exact descendant #47095465788 passed. Other cancelled runs were superseded by descendant pushes.
-- Do not claim a local firmware build or physical router test: none was run in this session.
+- Parent `c5beec1acb6c884b4633a08bd75e235655527af3`:
+  - VPN server lifecycle #47098027295: PASS.
+  - Process lifecycle inventory #47098027588: PASS.
+  - HTTPD authentication/security #47098027344: PASS.
+  - AP/router mode checked-consumer #47098027299: PASS.
+  - NVRAM transaction boundary #47098027377: PASS.
+  - XY-C1 firmware validation #47098027269: IN_PROGRESS when checked; no Build/TRX/artifact result inferred.
+- Earlier exact SHA `3ec37ca7...` AI handoff docs #47097142581 failed because this file lacked the mandatory-checkpoint section. The required heading and exact statement are included here; this commit's AI docs run must verify the repair.
+- VPN, AI handoff and XY-C1 checks for this source commit are pending exact-head push Actions. Do not transfer parent PASS results to this SHA.
+- Previous XY-C1 Build/TRX/artifact #47094656064 covered product source `8615cf5e...`, not these VPN edits. L3 is NOT VERIFIED for this checkpoint.
+- No local C test, firmware build or physical router test is claimed.
+
 
 ## Recent completed source work
 
-- The PID 1 initial LED refresh notification now contributes its failure to the first-error boot status while later independent startup stages continue. A C regression proves first-error preservation and continued Optware/Crond attempts.
-- Firmware rollback no longer kills all processes named `pppd` as residual cleanup. It uses VPN client/server endpoint ownership while retaining the shared lifecycle lock and leaving unrelated WAN PPP sessions alone.
-- All multi-file source and checker changes above were committed as complete trees, not sequential contents-API file commits.
+- PID 1 initial LED notification failures now contribute to the first-error boot status while independent startup stages continue.
+- Firmware rollback uses VPN endpoint ownership instead of broad process-name killing, keeping unrelated WAN PPP sessions outside VPN stop sets.
+- Lease-record parsing landed on parent `c5beec1`; this commit integrates stop-owner peer cleanup and retry retention.
+
 
 ## Verification boundary
 
-- L1: exact CI host regressions passed on main `f0bd0dc03afc5ec1be6260402c190e08cf207341`; the RC boot service status regression is included in Process lifecycle job #47095465806.
-- L2: current production source has VPN server lifecycle #47095115489 PASS and the five exact-main suites listed above PASS. The earlier WAN/route and VPN-specific regressions from the source push are also green or superseded by corrected exact-descendant runs.
-- L3: VERIFIED for the current production source tree through XY-C1 #47094656064 on `8615cf5e...`, with Build, TRX verification and artifact upload all PASS; only non-production checker/workflow files changed afterwards.
+- L1: implementation and source-contract review are included; exact-main Actions are pending.
+- L2: the C lease cleanup/retry regression is wired into the VPN lifecycle workflow. No local host C execution is claimed in this connector-only workspace.
+- L3: NOT VERIFIED for this source checkpoint. Parent XY-C1 #47098027269 was IN_PROGRESS; earlier L3 evidence on `8615cf5e...` predates these VPN edits.
 - L4: physical router flash, boot and runtime behavior remain NOT VERIFIED.
+
 
 ## Exact first action for the next GPT
 
-Refresh the live `main` ref, then continue the VPN down-callback teardown work from the source evidence above. First inspect the complete lease-record and firewall-cleanup semantics and implement a deterministic regression; do not repeat the repository startup audit or touch the frozen backup.
+Refresh live `main` and check exact-head VPN, AI handoff and XY-C1 Actions for this commit. Fix the first causal failure directly on `main`; do not wait on pending jobs while independent work remains. Once server cleanup is green, continue the separate VPN client stop gap: make split-default and remote-LAN route deletion retry-safe and retain client session identity until both cleanups succeed. Do not repeat startup audits or touch the frozen backup.

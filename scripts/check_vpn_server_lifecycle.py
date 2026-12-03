@@ -183,6 +183,7 @@ restart_policy_test=read("trunk/user/rc/src/tests/vpn_server_restart_policy.c")
 process_pidfile=read("trunk/user/shared/src/process_pidfile.c")
 pppd_ipcp=read("trunk/user/pppd/ppp-2.4.7/pppd/ipcp.c")
 pppd_main=read("trunk/user/pppd/ppp-2.4.7/pppd/main.c")
+pppd_options=read("trunk/user/pppd/ppp-2.4.7/pppd/options.c")
 for signature,label in (
     ("ipup_vpns_main(int argc, char **argv)", "up"),
     ("ipdown_vpns_main(int argc, char **argv)", "down"),
@@ -242,11 +243,41 @@ require('#define VPN_SERVER_OPENVPN_PID_FILE' in rc_header,
         "shared OpenVPN PID-file path is not declared in rc.h")
 ordered(root_lease_clear, [
     "vpn_server_lease_lock_acquire(VPN_SERVER_LEASE_LOCK_FILE)",
+    "open(VPN_SERVER_LEASE_FILE, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)",
+    "fstat(lease_fd, &lease_stat)",
+    "vpn_server_lease_read_records(input, records, MAX_CLIENTS_NUM,",
+    "vpn_server_lease_cleanup_records(records, record_count,",
     "unlink(VPN_SERVER_OPENVPN_PID_FILE)",
     "unlink(VPN_SERVER_LEASE_FILE)",
     "vpn_server_lease_lock_release(lock_fd)",
-], "root lease clear removes PID fence before snapshot")
+], "root lease clear replays peer cleanup before removing markers")
 
+firewall_permission=body(vpn,"static int\nvpns_firewall_permission(char *ifname, int add)")
+ordered(firewall_permission, [
+    'argv[1] = "-C";',
+    "status = _eval(argv, NULL, 0, NULL);",
+    "if (status == 1)",
+    "return 0;",
+    'argv[1] = add ? "-A" : "-D";'
+], "VPN firewall removal must be retry-safe")
+lease_cleanup=body(vpn,"static int\nvpn_server_cleanup_lease_record")
+ordered(lease_cleanup, [
+    "vpns_firewall_permission(ifname, 0)",
+    "vpns_route_to_remote_lan(record->peer_name, ifname, NULL, 0)"
+], "stop owner replays firewall and peer route cleanup")
+require("vpn_server_lease_cleanup_records" in lease_policy and
+        "test_vpn_server_stop_cleanup_retries_partial_lease_cleanup" in lease_policy_test and
+        "test_pppd_child_wait_requires_stop_owner_replay" in lease_policy_test,
+        "VPN skipped-callback replay regression missing")
+pppd_childwait=body(pppd_main,"static void\nchildwait_end(arg)")
+require("int\tchild_wait = 5;" in pppd_options and
+        "VPN_SERVER_LIFECYCLE_LOCK_WAIT_SECONDS 10" in lock and
+        "kill(chp->pid, SIGTERM);" in pppd_childwait and
+        "ipcp_script_pid = run_program(script, argv, 0, ipcp_script_done," in pppd_ipcp,
+        "PPPD may kill a down callback before the VPN lock wait expires")
+stop_server=body(vpn,"stop_vpn_server_locked(void)")
+ordered(stop_server, ["kill_services_with_pidfiles","clear_vpns_lease_file()"],
+        "VPN stop owner replays cleanup after PPPD stop")
 require("#if defined(APP_OPENVPN)" in lease_lock and
         "#else /* !APP_OPENVPN */" in lease_lock,
         "PPP-only builds must retain a root-private lease lock")
@@ -1943,11 +1974,13 @@ require("ifconfig_status = _eval(ifconfig_argv, NULL, 0, NULL);" in ipup_callbac
 ipdown_callback=body(vpn,"ipdown_vpns_main(int argc, char **argv)")
 ordered(ipdown_callback,[
     "vpn_server_read_callback_mode_snapshot(&i_vuse, &i_cast)",
+    "route_status = vpns_route_to_remote_lan(peer_name, argv[1], NULL, 0)",
     "vpn_server_lease_lock_acquire",
-    "vpns_firewall_permission(argv[1], 0)",
-    "vpns_route_to_remote_lan(peer_name, argv[1], NULL, 0)",
+    "firewall_status = vpns_firewall_permission(argv[1], 0)",
+    "if (route_status == 0 && firewall_status == 0)",
+    "lease_status = vpns_prune_lease_file(argv[1], &i_clients)",
     "mode_status == 0 && i_cast == 0"
-],"VPN down callback must continue mandatory cleanup after optional mode-read failure")
+],"VPN down callback retains retry row until cleanup effects succeed")
 require('nvram_get_int("vpns_vuse")' not in ipup_callback and
         'nvram_get_int("vpns_cast")' not in ipup_callback and
         'nvram_get_int("vpns_cast")' not in ipdown_callback,

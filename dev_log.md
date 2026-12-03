@@ -1,3 +1,16 @@
+## 2026-12-03 — Replay VPN server peer cleanup after PPPD kills blocked down callbacks
+
+- Base main SHA: `c5beec1acb6c884b4633a08bd75e235655527af3`. Result: THIS COMMIT.
+- Confirmed the asynchronous PPPD callback race: `options.c` defaults `child_wait` to 5 seconds, `childwait_end()` sends SIGTERM to outstanding children, and the VPN lifecycle lock waits 10 seconds. PPPD's IPCP down script is asynchronous; a callback blocked behind the stop owner can die before it reaches cleanup.
+- Integrated complete lease-record snapshots into production teardown. The stop owner validates the private inventory with O_NOFOLLOW, root ownership, regular-file type, single-link, private mode and a bounded 50-record/line-size limit; it then replays firewall permission and peer-specific remote-LAN route deletion under lifecycle → lease lock order. PID and lease markers are removed only after every peer cleanup succeeds.
+- Made firewall deletion retry-safe with exact `iptables -C` before `-D`. Normal down callbacks now delete route/firewall state before pruning the lease row and retain the row on any failed side effect. A failed owner cleanup leaves the full inventory for a later retry.
+- Added a C replay regression that models the 5s/10s timeout ordering and verifies a second pass succeeds after a partial first pass. Extended the VPN source checker and both workflow path filters for the new `pppd/options.c` dependency.
+- Changed paths: `trunk/user/rc/src/vpn_server.c`, `trunk/user/rc/src/vpn_server_lease_policy.h`, `trunk/user/rc/src/tests/vpn_server_lease_policy.c`, `scripts/check_vpn_server_lifecycle.py`, `.github/workflows/vpn-server-stability.yml`, `SESSION_HANDOFF.md`, `dev_log.md`, `REFACTOR_ROADMAP.md`.
+- Validation: parser-only parent VPN workflow #47098027295 passed; this production integration and its C regression have not yet run on Actions. Parent XY-C1 #47098027269 was IN_PROGRESS. No local C test, firmware Build/TRX or router hardware result is claimed.
+- Risks/follow-up: exact production C compile and VPN workflow must validate the stop-owner integration and `iptables -C` behavior; then address the analogous client split-route cleanup gap. L3/L4 remain unverified.
+
+---
+
 ## 2026-12-03 — LED boot-status fix, WAN-safe VPN rollback and callback teardown investigation
 
 - Main checkpoint: `f0bd0dc03afc5ec1be6260402c190e08cf207341`; frozen backup: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged).

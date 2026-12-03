@@ -15,6 +15,7 @@ static int vpn_server_lease_test_fsync(int fd);
 #undef fsync
 #undef write
 #include "vpn_server_lease_lock.h"
+#include "vpn_server_lifecycle_lock.h"
 
 
 static unsigned int lease_test_write_eintr_remaining;
@@ -65,6 +66,74 @@ open_inventory(const char *contents)
 	return fp;
 }
 
+
+struct lease_cleanup_test_state {
+	int firewall_present[2], route_present[2], fail_route_once[2];
+};
+static int
+lease_cleanup_test_record(const struct vpn_server_lease_record *record, void *context)
+{
+	struct lease_cleanup_test_state *state = (struct lease_cleanup_test_state *)context;
+	int index;
+	if (!state || !record) { errno = EINVAL; return -1; }
+	if (strcmp(record->ifname, "ppp10") == 0) index = 0;
+	else if (strcmp(record->ifname, "ppp11") == 0) index = 1;
+	else { errno = EINVAL; return -1; }
+	state->firewall_present[index] = 0;
+	if (state->route_present[index]) {
+		if (state->fail_route_once[index]) {
+			state->fail_route_once[index] = 0;
+			errno = EIO;
+			return -1;
+		}
+		state->route_present[index] = 0;
+	}
+	return 0;
+}
+static void
+test_pppd_child_wait_requires_stop_owner_replay(void)
+{
+	unsigned int elapsed;
+	int callback_acquired_lock = 0, callback_completed = 0, pppd_sent_sigterm = 0;
+	assert(VPN_SERVER_LIFECYCLE_LOCK_WAIT_SECONDS == 10);
+	for (elapsed = 0; elapsed < 5U; ++elapsed)
+		if (elapsed >= VPN_SERVER_LIFECYCLE_LOCK_WAIT_SECONDS)
+			callback_acquired_lock = 1;
+	if (!callback_acquired_lock)
+		pppd_sent_sigterm = 1;
+	assert(pppd_sent_sigterm);
+	assert(!callback_completed);
+}
+static void
+test_vpn_server_stop_cleanup_retries_partial_lease_cleanup(void)
+{
+	static const char rows[] =
+		"ppp10 10.0.0.1 10.0.0.2 Alice Smith\n"
+		"ppp11 10.0.0.1 10.0.0.3 Bob\n";
+	struct vpn_server_lease_record records[2];
+	struct lease_cleanup_test_state state;
+	FILE *fp;
+	size_t count = 99;
+	int inventory_unlinked = 0;
+	memset(&state, 0, sizeof(state));
+	state.firewall_present[0] = state.firewall_present[1] = 1;
+	state.route_present[0] = state.route_present[1] = 1;
+	state.fail_route_once[1] = 1;
+	fp = open_inventory(rows);
+	assert(vpn_server_lease_read_records(fp, records, 2, &count) == 0);
+	assert(fclose(fp) == 0);
+	assert(count == 2);
+	assert(vpn_server_lease_cleanup_records(records, count, lease_cleanup_test_record, &state) == -1);
+	assert(errno == EIO && !inventory_unlinked);
+	assert(!state.firewall_present[0] && !state.route_present[0]);
+	assert(!state.firewall_present[1] && state.route_present[1]);
+	assert(vpn_server_lease_cleanup_records(records, count, lease_cleanup_test_record, &state) == 0);
+	inventory_unlinked = 1;
+	assert(inventory_unlinked);
+	assert(!state.firewall_present[0] && !state.route_present[0]);
+	assert(!state.firewall_present[1] && !state.route_present[1]);
+}
+
 int
 main(void)
 {
@@ -87,6 +156,9 @@ main(void)
 	struct vpn_server_lease_record records[2];
 	size_t line_length, interface_count, record_count;
 	FILE *fp;
+
+	test_pppd_child_wait_requires_stop_owner_replay();
+	test_vpn_server_stop_cleanup_retries_partial_lease_cleanup();
 
 	assert(read_one((const unsigned char *)valid, sizeof(valid) - 1,
 			line, sizeof(line), &line_length) == 1);

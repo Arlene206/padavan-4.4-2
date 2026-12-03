@@ -213,28 +213,106 @@ failed:
 	return -1;
 }
 
+static int vpns_firewall_permission(char *ifname, int add);
+
+static int
+vpn_server_cleanup_lease_record(const struct vpn_server_lease_record *record,
+                                void *context)
+{
+	char ifname[VPN_SERVER_LEASE_IFNAME_SIZE];
+	int status, saved_errno;
+	(void)context;
+	if (!record ||
+	    !firewall_ppp_interface_is_safe(record->ifname, VPN_SERVER_PPP_UNIT)) {
+		errno = EINVAL;
+		return -1;
+	}
+	memcpy(ifname, record->ifname, sizeof(ifname));
+	status = vpns_firewall_permission(ifname, 0);
+	if (status != 0) {
+		saved_errno = status > 0 ? status : (errno ? errno : EIO);
+		logmessage(VPNS_LOG_NAME,
+			   "cannot remove VPN firewall permission for %s (status=%d)",
+			   record->ifname, status);
+		errno = saved_errno;
+		return -1;
+	}
+	status = vpns_route_to_remote_lan(record->peer_name, ifname, NULL, 0);
+	if (status != 0) {
+		saved_errno = status > 0 ? status : (errno ? errno : EIO);
+		logmessage(VPNS_LOG_NAME,
+			   "cannot remove remote-LAN route for peer %s on %s (status=%d)",
+			   record->peer_name, record->ifname, status);
+		errno = saved_errno;
+		return -1;
+	}
+	return 0;
+}
+
+/* Caller holds lifecycle lock. Preserve lifecycle -> lease lock order and
+ * retain peer identifiers until every cleanup side effect has succeeded. */
 static int
 clear_vpns_lease_file(void)
 {
-	int lock_fd, result = 0, saved_errno = 0;
+	int lock_fd, lease_fd = -1, result = 0, saved_errno = 0;
+	FILE *input = NULL;
+	struct stat lease_stat;
+	struct vpn_server_lease_record records[MAX_CLIENTS_NUM];
+	size_t record_count = 0;
 
 	lock_fd = vpn_server_lease_lock_acquire(VPN_SERVER_LEASE_LOCK_FILE);
 	if (lock_fd < 0)
 		return -1;
+	lease_fd = open(VPN_SERVER_LEASE_FILE, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+	if (lease_fd < 0) {
+		if (errno != ENOENT)
+			goto failed;
+	} else {
+		if (fstat(lease_fd, &lease_stat) != 0)
+			goto failed;
+		if (!S_ISREG(lease_stat.st_mode) || lease_stat.st_uid != 0 ||
+		    lease_stat.st_nlink != 1 || (lease_stat.st_mode & 077) != 0) {
+			errno = EPERM;
+			goto failed;
+		}
+		if (lease_stat.st_size < 0 ||
+		    lease_stat.st_size > (off_t)MAX_CLIENTS_NUM * VPN_SERVER_LEASE_LINE_SIZE) {
+			errno = EOVERFLOW;
+			goto failed;
+		}
+		input = fdopen(lease_fd, "r");
+		if (!input)
+			goto failed;
+		lease_fd = -1;
+		if (vpn_server_lease_read_records(input, records, MAX_CLIENTS_NUM,
+						  &record_count) != 0)
+			goto failed;
+		if (fclose(input) != 0) {
+			input = NULL;
+			if (errno == 0)
+				errno = EIO;
+			goto failed;
+		}
+		input = NULL;
+		if (vpn_server_lease_cleanup_records(records, record_count,
+						     vpn_server_cleanup_lease_record, NULL) != 0)
+			goto failed;
+	}
 #if defined(APP_OPENVPN)
-	/* Stop may return immediately after SIGKILL. Removing the PID marker
-	 * under the callback lock fences any late, re-parented script. */
-	if (unlink(VPN_SERVER_OPENVPN_PID_FILE) != 0 && errno != ENOENT) {
-		result = -1;
-		saved_errno = errno ? errno : EIO;
-		goto out;
-	}
+	if (unlink(VPN_SERVER_OPENVPN_PID_FILE) != 0 && errno != ENOENT)
+		goto failed;
 #endif
-	if (unlink(VPN_SERVER_LEASE_FILE) != 0 && errno != ENOENT) {
-		result = -1;
-		saved_errno = errno ? errno : EIO;
-	}
+	if (unlink(VPN_SERVER_LEASE_FILE) != 0 && errno != ENOENT)
+		goto failed;
+	goto out;
+failed:
+	saved_errno = errno ? errno : EIO;
+	result = -1;
 out:
+	if (input)
+		(void)fclose(input);
+	if (lease_fd >= 0)
+		(void)close(lease_fd);
 	if (vpn_server_lease_lock_release(lock_fd) != 0 && result == 0) {
 		result = -1;
 		saved_errno = errno ? errno : EIO;
@@ -243,7 +321,6 @@ out:
 		errno = saved_errno;
 	return result;
 }
-
 
 static int
 vpn_server_read_xl2tpd_stop_set_status(int *xl2tpd_active)
@@ -1585,24 +1662,30 @@ vpns_firewall_permission(char *ifname, int add)
 {
 	char *argv[8];
 	int status;
-
-	/* Keep runtime rule mutation aligned with the strict lease-file parser. */
 	if (!firewall_ppp_interface_is_safe(ifname, VPN_SERVER_PPP_UNIT)) {
 		logmessage(VPNS_LOG_NAME, "rejecting invalid VPN firewall interface token");
 		return -1;
 	}
-
 	argv[0] = "/bin/iptables";
-	argv[1] = add ? "-A" : "-D";
 	argv[2] = IPT_CHAIN_NAME_VPN_LIST;
 	argv[3] = "-i";
 	argv[4] = ifname;
 	argv[5] = "-j";
 	argv[6] = "ACCEPT";
 	argv[7] = NULL;
-
-	/* _eval returns an ordinary exit code (or errno/wait status), not system()'s
-	 * encoded wait status. Surface failed add/delete operations in the RC log. */
+	if (!add) {
+		argv[1] = "-C";
+		status = _eval(argv, NULL, 0, NULL);
+		if (status == 1)
+			return 0;
+		if (status != 0) {
+			logmessage(VPNS_LOG_NAME,
+				   "cannot verify VPN firewall permission for %s (status %d)",
+				   ifname, status);
+			return status;
+		}
+	}
+	argv[1] = add ? "-A" : "-D";
 	status = _eval(argv, NULL, 0, NULL);
 	if (status != 0) {
 		logmessage(VPNS_LOG_NAME,
@@ -1610,10 +1693,8 @@ vpns_firewall_permission(char *ifname, int add)
 			   add ? "add" : "remove", ifname, status);
 		return status;
 	}
-
 	return 0;
 }
-
 
 /* Caller holds VPN_SERVER_LEASE_LOCK_FILE across firewall deletion and pruning. */
 static int
@@ -2332,6 +2413,12 @@ ipdown_vpns_main(int argc, char **argv)
 	logmessage(VPNS_LOG_NAME, "peer %s (%s) disconnected", argv[6], peer_name);
 	umask(0000);
 
+	route_status = vpns_route_to_remote_lan(peer_name, argv[1], NULL, 0);
+	if (route_status != 0) {
+		logmessage(VPNS_LOG_NAME, "cannot remove remote-LAN route for peer %s (status=%d)",
+			   peer_name, route_status);
+		cleanup_failed = 1;
+	}
 	lock_fd = vpn_server_lease_lock_acquire(VPN_SERVER_LEASE_LOCK_FILE);
 	if (lock_fd < 0) {
 		logmessage(VPNS_LOG_NAME, "cannot lock VPN lease inventory for disconnect (errno=%d)", errno);
@@ -2340,23 +2427,24 @@ ipdown_vpns_main(int argc, char **argv)
 		firewall_status = vpns_firewall_permission(argv[1], 0);
 		if (firewall_status != 0)
 			cleanup_failed = 1;
-		lease_status = vpns_prune_lease_file(argv[1], &i_clients);
-		if (lease_status != 0) {
+		if (route_status == 0 && firewall_status == 0) {
+			lease_status = vpns_prune_lease_file(argv[1], &i_clients);
+			if (lease_status != 0) {
+				logmessage(VPNS_LOG_NAME,
+					   "cannot safely prune VPN lease inventory (errno=%d); preserving existing file",
+					   errno);
+				cleanup_failed = 1;
+			}
+		} else {
+			lease_status = -1;
 			logmessage(VPNS_LOG_NAME,
-				   "cannot safely prune VPN lease inventory (errno=%d); preserving existing file",
-				   errno);
-			cleanup_failed = 1;
+				   "preserving VPN lease row for %s until firewall and route cleanup succeed",
+				   argv[1]);
 		}
 		if (vpn_server_lease_lock_release(lock_fd) != 0) {
 			logmessage(VPNS_LOG_NAME, "cannot release VPN lease lock after disconnect (errno=%d)", errno);
 			cleanup_failed = 1;
 		}
-	}
-	route_status = vpns_route_to_remote_lan(peer_name, argv[1], NULL, 0);
-	if (route_status != 0) {
-		logmessage(VPNS_LOG_NAME, "cannot remove remote-LAN route for peer %s (status=%d)",
-			   peer_name, route_status);
-		cleanup_failed = 1;
 	}
 	if (check_if_file_exist(script_name)) {
 		char *hook_argv[] = {

@@ -222,6 +222,29 @@ vpn_server_lease_read_inventory(FILE *fp,
 	return 0;
 }
 
+typedef int (*vpn_server_lease_cleanup_fn)(
+	const struct vpn_server_lease_record *record, void *context);
+
+static inline int
+vpn_server_lease_cleanup_records(
+	const struct vpn_server_lease_record *records, size_t record_count,
+	vpn_server_lease_cleanup_fn cleanup, void *context)
+{
+	size_t i;
+	if ((record_count && !records) || !cleanup) {
+		errno = EINVAL;
+		return -1;
+	}
+	for (i = 0; i < record_count; ++i) {
+		if (cleanup(&records[i], context) != 0) {
+			if (errno == 0)
+				errno = EIO;
+			return -1;
+		}
+	}
+	return 0;
+}
+
 /* Append through O_APPEND and force filesystem state out before close(). */
 static inline int
 vpn_server_lease_append_record(int fd, const char *record, size_t record_length)
