@@ -838,18 +838,20 @@ rm -f "$PROCESS_STATE_DIR/pidof_unknown" "$PROCESS_STATE_DIR/pgrep_unknown"
 expect_status 1 "Shadowsocks process group confirmed absent" ss_service_presence
 
 : > "$PROCESS_STATE_DIR/ssr-redir"
-printf '5300\\n' > "$PROCESS_STATE_DIR/ssr-redir.pids"
+printf '5300\n' > "$PROCESS_STATE_DIR/ssr-redir.pids"
 expect_status 0 "one active proxy makes Shadowsocks present" ss_service_presence
 rm -f "$PROCESS_STATE_DIR/ssr-redir" "$PROCESS_STATE_DIR/ssr-redir.pids"
 
 : > "$PROCESS_STATE_DIR/monitor"
-printf '5301\\n' > "$PROCESS_STATE_DIR/monitor.pids"
+printf '5301\n' > "$PROCESS_STATE_DIR/monitor.pids"
 expect_status 0 "active ss-monitor makes Shadowsocks present" ss_service_presence
 rm -f "$PROCESS_STATE_DIR/monitor" "$PROCESS_STATE_DIR/monitor.pids"
 
 : > "$PROCESS_STATE_DIR/pidof_unknown"
 expect_status 2 "unknown daemon inventory poisons Shadowsocks state" ss_service_presence
 rm -f "$PROCESS_STATE_DIR/pidof_unknown"
+: > "$PROCESS_STATE_DIR/ssr-redir"
+printf '5302\n' > "$PROCESS_STATE_DIR/ssr-redir.pids"
 : > "$PROCESS_STATE_DIR/pgrep_unknown"
 expect_status 2 "unknown monitor inventory poisons visible daemon state" ss_service_presence
 rm -f "$PROCESS_STATE_DIR/pgrep_unknown" "$PROCESS_STATE_DIR/ssr-redir" "$PROCESS_STATE_DIR/ssr-redir.pids"

@@ -1,3 +1,9 @@
+## 2026-12-03 — Correct Shadowsocks status test fixture literals
+
+- Corrected the mock PID-list fixtures to emit actual newline-terminated PID values (rather than literal backslash-n text), and made the UNKNOWN-monitor test retain a confirmed running proxy so it proves partial uncertainty is not reported as healthy or absent.
+
+---
+
 ## 2026-12-03 — Add tri-state Shadowsocks aggregate status
 
 - Added `shadowsocks.sh status`: exit 0 means at least one managed proxy/monitor is confirmed running, exit 3 means the full group is confirmed absent, and exit 4 means process inventory is UNKNOWN. The group includes every daemon that `kill_process()` stops plus `ss-monitor`; a partial/unknown scan never degrades to ABSENT.
