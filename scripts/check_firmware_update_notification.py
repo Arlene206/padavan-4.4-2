@@ -120,8 +120,13 @@ assert "stop_handle = 1;" in firmware_event
 assert "action_result = rc_notify_merge_action_result(" in firmware_event
 assert "action_result, flash_firmware());" in firmware_event
 assert "if (action_result < 0)" in handler
-assert "unlinkat(incomplete_dir_fd, entry->d_name, 0);" in handler
-assert handler.index("if (action_result < 0)") < handler.index("unlinkat(incomplete_dir_fd, entry->d_name, 0);")
+assert "rc_notify_queue_marker_is_safe_at_ex(" in handler
+assert "marker_error == ENOENT || marker_unsafe" in handler
+assert "rc_notify_queue_unlinkat_retry(incomplete_dir_fd, entry->d_name, 0)" in handler
+assert "unlinkat(incomplete_dir_fd, entry->d_name, 0);" not in handler
+assert handler.index("if (action_result < 0)") < handler.index(
+    "rc_notify_queue_unlinkat_retry(incomplete_dir_fd, entry->d_name, 0)"
+)
 
 assert "(current_result < 0 || operation_status != 0) ? -1 : 0;" in policy
 assert "rc_notify_merge_action_result(0, EBUSY) == -1" in policy_test
