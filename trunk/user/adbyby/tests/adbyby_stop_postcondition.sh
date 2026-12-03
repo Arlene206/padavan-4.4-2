@@ -332,7 +332,7 @@ rm -rf "$ADBYBY_PROC_ROOT/791"
 ADBYBY_TEST_PID_OUTPUT=123
 export ADBYBY_TEST_PID_OUTPUT
 
-# A PID reused by the same executable after inventory must not receive TERM.
+# A PID reused during the two-sample identity read must remain UNKNOWN.
 echo running > "$state_file"
 ADBYBY_TEST_PID_OUTPUT=123
 export ADBYBY_TEST_PID_OUTPUT
@@ -358,9 +358,9 @@ ADBYBY_TEST_KILL_MODE=keep
 if adbyby_close; then fail "PID start_time replacement was accepted as stopped"; fi
 unset -f awk
 [ "$(event_count 'kill:-TERM 123')" -eq 0 ] || fail "reused PID received TERM"
-[ "$(event_count 'sleep:1')" -eq 5 ] || fail "PID-reuse path did not retain bounded stop verification"
+[ "$(event_count 'sleep:1')" -eq 0 ] || fail "UNKNOWN identity should abort before stop polling"
 assert_no_cleanup pid-reuse
-echo "PID start-time replacement is not signalled: PASS"
+echo "PID replacement during identity sampling remains UNKNOWN and is not signalled: PASS"
 
 # Confirmed ABSENT is idempotent and permits cleanup without signalling.
 echo absent > "$state_file"
