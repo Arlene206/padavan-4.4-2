@@ -2052,13 +2052,18 @@ jobs:
           assert "func_process_presence rpc.mountd" in nfs_stop
           assert "func_process_presence nfsd" in nfs_stop
           nfs_process_start = function_body(nfs_script, "func_process_start_time()")
+          nfs_process_generation = function_body(nfs_script, "func_process_identity_start_time()")
           nfs_process_snapshot = function_body(nfs_script, "func_snapshot_processes()")
           nfs_process_identity = function_body(nfs_script, "func_process_identity_matches()")
           nfs_signal_snapshot = function_body(nfs_script, "func_signal_snapshot()")
           assert "stat_tail=${stat_line##*) }" in nfs_process_start
           assert "process_start_time=${20}" in nfs_process_start
-          assert "func_process_start_time" in nfs_process_snapshot
-          assert "func_process_start_time" in nfs_process_identity
+          assert "func_process_start_time" in nfs_process_generation
+          assert 'read -r process_comm < "$process_dir/comm"' in nfs_process_generation
+          assert "start_time_before" in nfs_process_generation and "start_time_after" in nfs_process_generation
+          assert '[ "$start_time_before" = "$start_time_after" ] || return 2' in nfs_process_generation
+          assert "func_process_identity_start_time" in nfs_process_snapshot
+          assert "func_process_identity_start_time" in nfs_process_identity
           assert '"$nfsd_kill_command" "-$signal_number" "$process_pid"' in nfs_signal_snapshot
           assert nfs_signal_snapshot.index("func_process_identity_matches") < nfs_signal_snapshot.index('"$nfsd_kill_command"')
           assert "func_snapshot_processes rpc.mountd" in nfs_stop
