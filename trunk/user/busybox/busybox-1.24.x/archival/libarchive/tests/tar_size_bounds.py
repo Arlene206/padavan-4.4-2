@@ -38,6 +38,23 @@ def make_archive(path, size_field):
     path.write_bytes(header + b"X" + bytes(511) + bytes(1024))
 
 
+def run_tar(busybox, archive, output):
+    # Invoke through the conventional applet symlink. This avoids making the
+    # applet name an old-style tar option on BusyBox versions/configurations
+    # that retain legacy first-argument option parsing.
+    tar = archive.parent / "tar"
+    if not tar.exists():
+        tar.symlink_to(pathlib.Path(busybox).resolve())
+    return subprocess.run(
+        [str(tar), "-xf", str(archive)],
+        cwd=str(output),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        check=False,
+    )
+
+
 def assert_rejected(busybox, size_field, label):
     with tempfile.TemporaryDirectory(prefix="busybox-tar-size-") as directory:
         root = pathlib.Path(directory)
@@ -46,14 +63,7 @@ def assert_rejected(busybox, size_field, label):
         output.mkdir()
         make_archive(archive, size_field)
 
-        result = subprocess.run(
-            [str(busybox), "tar", "-xf", str(archive)],
-            cwd=str(output),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            check=False,
-        )
+        result = run_tar(busybox, archive, output)
         member = output / "invalid-size"
         if result.returncode == 0:
             raise AssertionError("%s: malformed archive was accepted" % label)
@@ -82,14 +92,7 @@ def assert_malformed_pax_length_does_not_skip_following_member(busybox):
             + bytes(1024)
         )
 
-        result = subprocess.run(
-            [str(busybox), "tar", "-xf", str(archive)],
-            cwd=str(output),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            check=False,
-        )
+        result = run_tar(busybox, archive, output)
         survivor = output / "survivor.txt"
         if result.returncode != 0:
             raise AssertionError(
@@ -112,14 +115,7 @@ def assert_empty_symlink_target_is_rejected(busybox):
         )
         archive.write_bytes(link_header + bytes(1024))
 
-        result = subprocess.run(
-            [str(busybox), "tar", "-xf", str(archive)],
-            cwd=str(output),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            check=False,
-        )
+        result = run_tar(busybox, archive, output)
         member = output / "empty-target-link"
         if result.returncode == 0 or "empty target" not in result.stderr:
             raise AssertionError(
@@ -131,14 +127,7 @@ def assert_empty_symlink_target_is_rejected(busybox):
 
 
 def extract_archive(busybox, archive, output):
-    return subprocess.run(
-        [str(busybox), "tar", "-xf", str(archive)],
-        cwd=str(output),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        check=False,
-    )
+    return run_tar(busybox, archive, output)
 
 
 def assert_regular_entries_ignore_linkname(busybox):
