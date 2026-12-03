@@ -25,7 +25,7 @@ def body(src,sig):
             # them from prototypes, which terminate immediately with ';'.
             knr_declarations = src[match.end():brace]
             if not re.fullmatch(
-                r"\\s*(?:int\\s+[A-Za-z_]\\w*\\s*;\\s*)+",
+                r"\s*(?:int\s+[A-Za-z_]\w*\s*;\s*)+",
                 knr_declarations,
             ):
                 continue
@@ -56,11 +56,20 @@ def body_definition(src,sig):
     require(start>=0,f"missing function definition: {sig}")
     return body(src[start:],sig)
 
-_definition_fixture=(
-    "static int\\nprobe(int value);\\n"
-    "static int\\nintermediate(void)\\n{\\n return 0;\\n}\\n"
-    "static int\\nprobe(int value)\\n{\\n return value;\\n}\\n"
-)
+_definition_fixture = chr(10).join((
+    "static int",
+    "probe(int value);",
+    "static int",
+    "intermediate(void)",
+    "{",
+    "    return 0;",
+    "}",
+    "static int",
+    "probe(int value)",
+    "{",
+    "    return value;",
+    "}",
+))
 _definition_body=body_definition(_definition_fixture,"probe(int value)")
 require("return value;" in _definition_body and "return 0;" not in _definition_body,
         "function-definition extraction must skip an earlier prototype")
