@@ -643,6 +643,20 @@ frp_lifecycle_lock_execute()
 
 frp_lifecycle_locked_action()
 {
+	# Firmware rollback needs a process-only query: NVRAM read failure is not
+	# proof that both role daemons are absent.
+	if [ "$1" = "status" ]; then
+		if frp_any_running; then
+			return 0
+		else
+			frp_status=$?
+			case "$frp_status" in
+				1) return 3 ;;
+				*) return 4 ;;
+			esac
+		fi
+	fi
+
 	frp_refresh_nvram_state || {
 		logger -t "frp" "无法读取有效的FRP角色配置，拒绝执行生命周期操作。"
 		return 1
@@ -669,7 +683,27 @@ frp_lifecycle_locked_action()
 
 frp_lifecycle_lock_run()
 {
-	case "$1" in start|stop|restart|C) ;; *) return 2 ;; esac
+	case "$1" in start|stop|restart|C|status) ;; *) return 2 ;; esac
+	if [ "$1" = "status" ]; then
+		# Reserve 0=RUNNING, 3=ABSENT, 4=UNKNOWN. Every lock/setup error
+		# must become UNKNOWN rather than accidentally authorizing a restore.
+		frp_lock_file=$(frp_lifecycle_lock_path) || return 4
+		frp_lifecycle_lock_prepare "$frp_lock_file" || {
+			logger -t "frp" "生命周期锁准备失败，无法确认FRP状态。"
+			return 4
+		}
+		command -v flock >/dev/null 2>&1 || {
+			logger -t "frp" "系统缺少flock，无法确认FRP状态。"
+			return 4
+		}
+		frp_lifecycle_lock_execute "$frp_lock_file" 30 \
+			frp_lifecycle_locked_action status
+		frp_status_result=$?
+		case "$frp_status_result" in
+			0|3|4) return "$frp_status_result" ;;
+			*) return 4 ;;
+		esac
+	fi
 	frp_lock_file=$(frp_lifecycle_lock_path) || return 1
 	frp_lifecycle_lock_prepare "$frp_lock_file" || {
 		logger -t "frp" "生命周期锁准备失败，取消FRP操作。"
@@ -684,7 +718,7 @@ frp_lifecycle_lock_run()
 }
 
 case "${1:-}" in
-start|stop|restart|C)
+start|stop|restart|C|status)
 	frp_lifecycle_lock_run "$1"
 	;;
 esac

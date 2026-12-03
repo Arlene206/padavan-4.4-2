@@ -1,3 +1,10 @@
+## 2026-12-03 — Expose a fail-closed FRP process status action
+
+- Implemented a lock-serialized `/usr/bin/frp.sh status` action for firmware rollback. It reports exact managed-daemon presence as exit 0 (RUNNING), 3 (ABSENT), or 4 (UNKNOWN); procfs ambiguity, lock preparation/availability/timeouts and other unexpected wrapper statuses all map to UNKNOWN. The query bypasses NVRAM: configuration read failure cannot masquerade as an empty process inventory.
+- Added direct and public-lock-wrapper regressions for RUNNING, ABSENT, UNKNOWN and lock-path failure. Extended the dedicated FRP source contract. The shell suite has not been run locally in this environment; exact-SHA FRP Actions are required for executable confirmation.
+
+---
+
 ## 2026-12-03 — Add the part-053 shard to the machine-readable archive index
 
 - Exact-head AI handoff documentation workflow #47064311766 on `9e0c9f57cb59900ef33a24b62506cea250092b1b` failed because the new archive shard was described in prose but omitted from the validator's required pipe-delimited index table. Archive contents and their blob SHA/byte/record counts were consistent; the inventory check correctly caught the missing row.

@@ -433,6 +433,31 @@ require("TR_FAIL=1" in stop_test and 'return 74' in stop_test and
 service_pids = function_body(source, "frp_service_pids()")
 service_running = function_body(source, "frp_service_running()")
 any_running = function_body(source, "frp_any_running()")
+locked_action = function_body(source, "frp_lifecycle_locked_action()")
+lock_run = function_body(source, "frp_lifecycle_lock_run()")
+require(locked_action.index('if [ "$1" = "status" ]') <
+        locked_action.index("frp_refresh_nvram_state") and
+        "frp_any_running" in locked_action and
+        "1) return 3" in locked_action and
+        "*) return 4" in locked_action,
+        "FRP status must query exact process identity without relying on NVRAM and preserve UNKNOWN")
+require("start|stop|restart|C|status" in lock_run and
+        'frp_lifecycle_locked_action status' in lock_run and
+        'frp_lifecycle_lock_execute "$frp_lock_file" 30' in lock_run and
+        "0|3|4) return" in lock_run and
+        'frp_lock_file=$(frp_lifecycle_lock_path) || return 4' in lock_run and
+        'frp_lifecycle_lock_prepare "$frp_lock_file"' in lock_run and
+        'command -v flock' in lock_run and
+        "*) return 4" in lock_run,
+        "FRP public status must serialize and map every lock/setup error to UNKNOWN")
+require('case "${1:-}" in\nstart|stop|restart|C|status)' in source,
+        "FRP command dispatcher must expose the status action")
+for marker in ("locked status query did not preserve RUNNING",
+               "locked status query did not preserve ABSENT",
+               "locked status query mapped UNKNOWN incorrectly",
+               "lock path failure did not map to UNKNOWN",
+               "FRP rollback status distinguishes RUNNING, ABSENT and UNKNOWN under lifecycle lock: PASS"):
+    require(marker in stop_test, f"FRP rollback status regression omits {marker}")
 wait_stopped = function_body(source, "frp_wait_stopped()")
 require("return 2" in service_pids and "frp_scan_status" in service_pids and
         'frp_running_pids=$(frp_service_pids "$1") || return $?' in service_running and

@@ -331,3 +331,64 @@ expect_operator_cron_preserved
 echo "FRP stop matches exact daemon argv and preserves same-name decoys: PASS"
 echo "FRP stop escalates TERM to KILL within a bounded interval: PASS"
 echo "FRP stop reports stubborn processes and cron cleanup failures: PASS"
+
+# Firmware-update rollback status is an exact, lock-serialized tri-state query.
+# It must not depend on enable flags or NVRAM availability.
+setup_crontab
+clear_processes
+add_process 301 frpc /tmp/frp/myfrpc.ini
+frp_lifecycle_locked_action status || fail "active FRPC was not reported RUNNING"
+clear_processes
+if frp_lifecycle_locked_action status; then
+	fail "empty FRP inventory was not reported ABSENT"
+else
+	status=$?
+fi
+[ "$status" -eq 3 ] || fail "empty FRP inventory did not return the ABSENT code"
+rm -rf "$FRP_PROC_ROOT"
+printf 'unreadable-process-inventory\n' > "$FRP_PROC_ROOT"
+if frp_lifecycle_locked_action status; then
+	fail "unavailable FRP inventory was not reported UNKNOWN"
+else
+	status=$?
+fi
+[ "$status" -eq 4 ] || fail "unavailable FRP inventory did not return the UNKNOWN code"
+
+# Exercise the public status action through the actual lock wrapper as well.
+mkdir -p "$test_root/status-lock"
+chmod 700 "$test_root/status-lock"
+frp_lifecycle_lock_path()
+{
+	printf '%s\n' "$test_root/status-lock/status.lock"
+}
+rm -rf "$FRP_PROC_ROOT"
+mkdir -p "$FRP_PROC_ROOT"
+add_process 302 frps /tmp/frp/myfrps.ini
+frp_lifecycle_lock_run status || fail "locked status query did not preserve RUNNING"
+clear_processes
+if frp_lifecycle_lock_run status; then
+	fail "locked status query did not preserve ABSENT"
+else
+	status=$?
+fi
+[ "$status" -eq 3 ] || fail "locked status query mapped ABSENT incorrectly"
+rm -rf "$FRP_PROC_ROOT"
+printf 'not-a-proc-directory\n' > "$FRP_PROC_ROOT"
+if frp_lifecycle_lock_run status; then
+	fail "locked status query treated UNKNOWN as success"
+else
+	status=$?
+fi
+[ "$status" -eq 4 ] || fail "locked status query mapped UNKNOWN incorrectly"
+frp_lifecycle_lock_path()
+{
+	return 1
+}
+if frp_lifecycle_lock_run status; then
+	fail "lock path failure was reported as a known FRP state"
+else
+	status=$?
+fi
+[ "$status" -eq 4 ] || fail "lock path failure did not map to UNKNOWN"
+
+echo "FRP rollback status distinguishes RUNNING, ABSENT and UNKNOWN under lifecycle lock: PASS"
