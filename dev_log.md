@@ -1,3 +1,12 @@
+## 2026-12-03 — Match GPIO startup-wait checker to C declaration layout
+
+- Parent main SHA: b79fed324be7c77778de54d06d7dcf3ed25ba007.
+- GPIO lifecycle run #47117756760 on d0c29496e117f32a062a16d7a24c413b2c6e2376 passed all four GNU89 ASan/UBSan C regressions, then failed in the Python source contract because it expected the startup-wait helper's return type and name on one line. The actual C definition correctly places them on separate lines.
+- Corrected only the checker locator to search for the function name independent of storage-class/whitespace formatting, matching the preceding callback-contract correction. No production behavior or behavioral assertion was weakened.
+- Main also contains the Optware worker-stop bounded-wait changes and follow-up brace/checker corrections; their latest exact-head storage Actions remain pending/in progress. This GPIO correction requires its own exact-head validation.
+
+---
+
 ## 2026-12-03 — Correct Optware lifecycle checker escape sequences
 
 - Parent main SHA: 35501ff9997d8768a1513a67cea44a96d4d61fc6.
