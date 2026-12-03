@@ -727,7 +727,7 @@ else
 	status_result=$?
 fi
 [ "$status_result" -eq 4 ] || fail "lock-path failure did not map to UNKNOWN exit 4"
-ddnsto_lifecycle_lock_path() { printf '%s\\n' "$LOCK_FILE"; }
+ddnsto_lifecycle_lock_path() { printf '%s\n' "$LOCK_FILE"; }
 
 : > "$TEST_NVRAM_LOG"
 echo "DDNSTO status is lock-serialized, NVRAM-independent and distinguishes RUNNING/ABSENT/UNKNOWN: PASS"

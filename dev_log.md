@@ -1,3 +1,11 @@
+## 2026-12-03 — Harden DDNSTO status tests and keep procfs trust fixed
+
+- Exact DDNSTO run `47066206388` completed all shell lifecycle regressions, including the new RUNNING/ABSENT/UNKNOWN status cases, but its static checker stopped on an overly short status-action extraction: it ended at the inner `case` terminator before validating the UNKNOWN branch. The checker now scopes that block through the next `start)` action.
+- Kept the production procfs root hard-coded to `/proc`. The test already injects its temporary procfs root before sourcing extracted helper functions, so making a privileged launcher trust an inherited `DDNSTO_PROC_ROOT` environment variable was unnecessary and weakened process-identity trust. Restored the stable lock-path fixture's newline format.
+- Exact-SHA Actions on this correction will rerun the dedicated contract and shell suite; the previous run's shell suite itself passed, but the workflow as a whole failed the checker.
+
+---
+
 ## 2026-12-03 — Fix DDNSTO status source-check escaping
 
 - Review of the new status checker caught two over-escaped newline literals before the exact-SHA DDNSTO run completed: the wrapper-scope splitter and public dispatcher check were looking for literal backslash-n bytes rather than the source layout. Replaced them with a real Python newline/tab escape for scope extraction and a newline-independent dispatcher marker.
