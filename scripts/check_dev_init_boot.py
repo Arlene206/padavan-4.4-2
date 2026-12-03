@@ -1177,8 +1177,6 @@ assert "return read_status;" in switch_link
 
 print("Switch link NVRAM error propagation and all-port preflight contract: PASS")
 
-, loop),
-       "PID 1 must not use an unchecked standalone chdir call"
 assert "init_router_result_from_chdir" in result_policy
 assert "init_router_result_from_chdir(-1, ENOENT)" in result_test
 assert "init_router_result_from_chdir(-1, 0)" in result_test

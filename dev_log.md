@@ -1,3 +1,12 @@
+## 2026-12-03 — Remove residual PID 1 checker fragment after exact-head parse failures
+
+- Parent main SHA: 8c6bf0dd3deec4d1be3830acbbd6849701f63efb.
+- Exact-head 8c Process/mdev/AliyunDrive runs (#47157176644, #47157176485, #47157176868) failed at `check_dev_init_boot.py:1180` with `SyntaxError: unmatched ')'`. The valid line-exact assertion had already replaced the regex, but the old call's trailing `, loop),` and its message remained as two orphan lines. Removed only that fragment; the actual assertion is retained.
+- Exact-head 8c USB storage #47157177129 and AI handoff docs #47157176714 passed after the previous fixes. HTTPD #47157176395, MiniUPnP NFQUEUE #47157176627, UDP #47157176545, select #47157176841 and 802.1x #47157176277 also passed.
+- 8c XY-C1 #47157176527 passed host-only with Build/TRX/artifact skipped. d90 XY-C1 #47154784815 last observed `completed`; L3 for the d90 firmware source change is not yet asserted. L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Fix PID 1 checker syntax, storage checker indentation and mandatory handoff gate
 
 - Parent main SHA: ba2e1662b14ff045725341f979c701357cd6d4e3.

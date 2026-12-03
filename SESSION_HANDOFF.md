@@ -2,7 +2,7 @@
 
 # Cross-session execution mandate
 
-Continue the same main-only engineering job. Each logical slice uses all required blobs, one tree and one commit, creating one atomic main commit. Advance main only with a non-forced compare-and-swap using the exact parent SHA. Never force-push, create branches or PRs, and never modify the frozen backup. Inspect Actions by exact head SHA and continue independent work while checks are pending.
+Continue the same main-only engineering job. Each logical slice uses all required blobs, one complete tree and one commit, creating one atomic main commit. Advance main only with a non-forced compare-and-swap using the exact parent SHA. Never force-push, create branches or PRs, and never modify the frozen backup. Inspect Actions by exact head SHA and continue independent work while checks are pending.
 
 ## Mandatory handoff checkpoint
 
@@ -14,34 +14,29 @@ If all checkpoint facts and the first action are already accurate, explicitly co
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active development branch: `main`.
-- Parent SHA for this checker-repair slice: `ba2e1662b14ff045725341f979c701357cd6d4e3`. Fetch live main before every subsequent write.
+- Parent SHA for this follow-up checker syntax repair: `8c6bf0dd3deec4d1be3830acbbd6849701f63efb`. Fetch live main before every subsequent write.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable and unchanged.
 - Legacy PR #1 is closed and unmerged.
-- Product-source baseline with completed L3 evidence: `b5781612fb3e19ec6b66c6adfbfe7a75b31bc7c`, XY-C1 run #47150320062 passed Build, TRX verification and artifact upload (artifact `15749192132`, 12,920,191 bytes). Later commit `d90e0fb2` includes the PID 1 `chdir("/")` production change, so L3 must be independently verified for that source tree. Its XY-C1 run #47154784815 remained IN_PROGRESS at last poll. The ba2e XY-C1 run #47156122679 was host-only SUCCESS and skipped Build/TRX/artifact because no product source changed relative to its prior validation baseline.
-- Physical-router L4 remains NOT VERIFIED.
+- Prior firmware L3 producer: product-source SHA `b5781612fb3e19ec6b66c6adfbfe7a75b31bc7c`, XY-C1 #47150320062 passed Build, TRX verification and artifact upload. PID1 production change at `d90e0fb2` still requires an exact product-source L3 run. d90 XY-C1 #47154784815 latest observed state: `completed/success`; do not claim L3 until Build, TRX and artifact all succeed.
+- ba2e XY-C1 #47156122679 and 8c XY-C1 validation are host-only when product-input detector skips Build; these are not L3 producers.
+- Physical router validation L4 remains NOT VERIFIED.
 
 ## Active task
 
-### Repair the PID 1 checker, TTYD storage checker, and handoff contract failures
+### Remove the final orphaned fragment in the PID 1 static checker
 
-- Production change `d90e0fb2d3d1df73984d947b0aebe74aa9925f0c` gates router startup after a failed `chdir("/")`, records errno immediately, logs the failure and keeps PID 1's event/recovery loop available. The policy test covers success, ENOENT, EACCES and missing-errno fallback. Do not revert this behavior.
-- On exact parent `ba2e1662b14ff045725341f979c701357cd6d4e3`, Process integration #47156122771, PID 1 mdev #47156122859 and AliyunDrive WebDAV #47156122805 failed because the checker source `scripts/check_dev_init_boot.py:457` contained a malformed unterminated Python regex string. The prior intended regex patch had embedded a literal newline; the repair replaces it with a simple line-exact check that rejects only standalone unchecked `chdir("/");`.
-- Storage hotplug #47156122813 failed parsing `scripts/check_storage_safe_remove.py:1273` because a comment lost its `# SmartDNS` prefix, leaving a stray indented prose line. This repair restores the comment; the FRP loop boundary and orphan assertion were already corrected in the ba2e parent.
-- AI handoff docs #47156122741 failed because this handoff lacked the checker-required `## Mandatory handoff checkpoint` section and exact mandatory wording. This version restores that required contract and the expected `## Active task` heading.
-- TTYD remains a script-owned serialized restart transaction; storage checker and path filters now assert the script dependency and readiness/stop-status behavior.
+- The root PID1 change `d90e0fb2d3d1df73984d947b0aebe74aa9925f0c` gates router startup on successful `chdir("/")`, saves errno immediately, logs errors and leaves PID1 recovery/event handling running. Its C policy tests cover success, ENOENT, EACCES and errno fallback. Preserve this production change.
+- The initial checker correction in this lineage changed the intended negative assertion to the simple valid statement `assert all(line.strip() != 'chdir("/");' for line in loop.splitlines()),` but left two lines from the old regex call (`, loop),` and the old message). This caused exact-head 8c failures at line 1180 with `SyntaxError: unmatched ')'`.
+- Exact-head 8c: PID1 mdev #47157176485, Process lifecycle integration #47157176644, and AliyunDrive WebDAV #47157176868 failed only at that orphan fragment in `scripts/check_dev_init_boot.py`. This follow-up removes only the stray two-line fragment.
+- Exact-head 8c USB storage #47157177129 PASS; AI handoff docs #47157176714 PASS; HTTPD #47157176395 PASS; MiniUPnP NFQUEUE #47157176627, UDP #47157176545, select #47157176841 and 802.1x #47157176277 PASS. XY-C1 #47157176527 PASS but was host-only, Build/TRX/artifact skipped.
 
 ## Verification boundary
 
-- Exact-head ba2e run #47156122679 XY-C1: SUCCESS, host-only; Build, TRX and artifact upload were skipped. It is not a new L3 producer for the d90 product source.
-- ba2e HTTPD Authentication/Security #47156122863: SUCCESS.
-- ba2e MiniUPnP select #47156122709, MiniUPnP NFQUEUE #47156122782, MiniUPnP UDP #47156122819, 802.1x #47156122781 and workflow-file-size guard #47156122803: SUCCESS.
-- ba2e PID1 mdev #47156122859, Process integration #47156122771 and AliyunDrive WebDAV #47156122805: FAILURE due the same Python syntax error in `check_dev_init_boot.py`.
-- ba2e USB storage #47156122813: FAILURE due the malformed SmartDNS comment indentation in `check_storage_safe_remove.py`.
-- ba2e AI handoff docs #47156122741: FAILURE due missing mandatory checkpoint wording/heading in this document.
-- d90 XY-C1 #47154784815 was still IN_PROGRESS at last poll. L3 for the d90 product-source tree remains unconfirmed until its Build, TRX and artifact steps complete successfully.
-- Earlier d90 NVRAM transaction audit #47154784865 failed while enumerating board NVRAM geometry configuration entries; investigate separately if its exact failure is still relevant. Do not conflate it with this checker repair.
+- Exact-head 8c outcomes are recorded above. The only remaining failures were PID1 checker parse failures shared by three workflows; storage and handoff documentation were now passing.
+- d90 XY-C1 #47154784815 last fetched state: `completed`; check it again by exact SHA. The L3 gate remains unmet until it passes the actual firmware build, TRX and artifact upload.
+- d90 NVRAM boundary audit #47154784865 was FAILURE while printing multiple `BOARD_NVRAM_GEOMETRY` config references; the root cause still requires a complete log + workflow check. Do not infer a product-source fault from the truncated output.
 - L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect the exact-head Actions triggered by this repair. Confirm PID 1 mdev, Process integration and AliyunDrive WebDAV pass the corrected checker; confirm USB storage passes the final source checker; confirm AI handoff docs accepts this document. For any failure, read the first causal job log and repair it atomically, continuing independent tasks while runs are pending. Check d90 XY-C1 #47154784815 and the NVRAM geometry audit failure separately. Then resume the P1 PID 1 environment setup review: inspect uClibc-ng 1.0.51 `putenv()` implementation and semantics, trace which environment variables are essential to early service startup, and add a narrowly scoped regression before changing production behavior. Preserve L3 evidence only for the exact product SHA actually built and keep L4 unverified.
+Fetch live main and check exact-head Actions for this orphan-fragment repair. Confirm PID1 mdev, Process lifecycle and AliyunDrive pass `check_dev_init_boot.py`; no stale parse residue remains. Read actual job logs for any new assertion failure and fix it atomically while continuing independent tasks during PENDING runs. Recheck d90 XY-C1 and NVRAM audit separately. Then continue the P1 PID 1 environment setup review: uClibc-ng 1.0.51 `putenv()` returns `-1` on environment-array allocation failure; inspect its exact helper/error behaviour and trace which default variables are essential before changing production logic. Add a narrow regression before any source behavior change. Keep L3 tied to the precise product-source SHA and L4 NOT VERIFIED.
