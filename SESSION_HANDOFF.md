@@ -12,17 +12,17 @@ Before context exhaustion, inspect live main, exact-head Actions, active source/
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; development writes target main.
-- Latest cross-protocol PPP route-lease gate and checker correction: 4e9b639737592af0196d7c321afed75a6d391c9b.
+- Latest VPN route-lease EINTR read fix: 54f88ea27e780f217d9e12aeaa9a3d5f379064c7.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged.
 - Do not repeat route-lease production implementation, secure-file hardening, or WAN source-contract migration.
 
 ## Active task
 
-Reviewed the VPN route-lease crash/reboot and direct-start lifecycle. The lease is deliberately under /tmp (tmpfs), and the firmware resets paired per-boot VPN markers; a full reboot clears both the route snapshot and kernel routes, while process-only rc restarts preserve the journal. No stale reboot route-lease defect was found. A missing /tmp/vpnc parent is also now explicitly covered by the 3c7707f regression. Direct-start preflight blocks protocol switches unless both PPP ownership probes are ABSENT and the exact prior lease is cleaned.
+The VPN route-lease read starvation fix is complete at 54f88ea27e780f217d9e12aeaa9a3d5f379064c7. Its exact-head VPN lifecycle and AI handoff workflows passed; the ASan/UBSan route-lease file regression, including interrupted data/EOF reads and bounded exhaustion, passed. The preceding source review also verified that up/down callbacks acquire the common VPN lifecycle lock before touching the route journal and release it on all exit paths. The missing /tmp/vpnc parent and tmpfs reboot cases are covered/reviewed; no stale reboot route defect was found.
 
-A concrete lifecycle-stall defect remains in vpn_client_route_lease_file_read(): both read loops retried EINTR forever. The VPN route journal is read while VPN lifecycle ownership is held, so a sustained signal storm could indefinitely pin the shared lifecycle lock. This slice reuses the repository's bounded RC_IO_MAX_EINTR_RETRIES policy, resets the budget after successful read progress, and injects the read operation for deterministic regression coverage. The test covers retry-budget reset across data/EOF reads and exhaustion while proving the lease remains intact and retryable.
+A further independent lock-stall defect was found in vpn_client_control_fifo.h: open_writer_wait() retried nanosleep(EINTR) forever and write_fd() retried write(EINTR) forever while control_xl2tpd() is used under the same lifecycle lock. This slice reuses the shared eight-retry policy and adds injected regressions for successful retries, budget exhaustion, and no partial FIFO write. The SIGPIPE drain's zero-time sigtimedwait EINTR loop remains a separate edge to review; do not claim all FIFO EINTR paths are fixed until that signal-preservation case is assessed.
 
-Exact parent 3c7707f061f2b7067f34738be62308b0ba1182eb passed VPN lifecycle #47112011324 and AI handoff #47112011390, plus AP/router #47112011442, MiniUPnP UDP #47112011365, NFQUEUE #47112011401, select #47112011350, 802.1x #47112011316 and process inventory #47112011366. NVRAM audit #47112011363 was still running at last poll. This bounded-read slice requires its own exact-SHA validation; no local host build or hardware result is claimed.
+Exact parent 54f88ea27e780f217d9e12aeaa9a3d5f379064c7: VPN lifecycle #47112355625 PASS; AI handoff #47112355731 PASS; AP/router #47112355883, process inventory #47112355808, MiniUPnP select #47112355787, UDP #47112355689, NFQUEUE #47112355665 and 802.1x #47112355548 PASS. NVRAM audit #47112355634 was still in progress at last poll. XY-C1 production validation #47110608369 on 720839b61270a1cba1c9473da355ddd9e07f999f remains in progress at the Build XY-C1 step; no L3 evidence for that later source or L4 hardware result is claimed.
 
 ## Verification boundary
 
@@ -33,4 +33,4 @@ Exact parent 3c7707f061f2b7067f34738be62308b0ba1182eb passed VPN lifecycle #4711
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head VPN lifecycle/AI handoff Actions for the bounded route-lease read change. Confirm the injected EINTR tests, missing-parent test, existing route-lease security regressions and NVRAM/DNS source contract all pass. Then continue reviewing route callback journal ownership and the read/verify/unlink lifecycle for concurrency or TOCTOU gaps. Do not repeat the already completed tmpfs reboot analysis or modify the frozen backup.
+Fetch live main and exact-head VPN lifecycle/AI handoff Actions for the bounded FIFO retry change. Confirm injected sleep/write interruption tests and existing FIFO SIGPIPE tests pass. Then review the zero-time SIGPIPE drain path: repeated EINTR must not pin the lifecycle lock or unblock a still-pending SIGPIPE. Keep the frozen backup untouched.

@@ -10,8 +10,49 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
+static ssize_t vpn_client_control_fifo_test_write(
+	int fd, const void *buffer, size_t length);
+static int vpn_client_control_fifo_test_nanosleep(
+	const struct timespec *requested, struct timespec *remaining);
+#define write vpn_client_control_fifo_test_write
+#define nanosleep vpn_client_control_fifo_test_nanosleep
 #include "vpn_client_control_fifo.h"
+#undef nanosleep
+#undef write
 #define CHECK(x) do { if (!(x)) { fprintf(stderr,"FAIL %s:%d: %s errno=%d\n",__FILE__,__LINE__,#x,errno); return -1; } } while (0)
+
+static unsigned int write_eintr_remaining;
+static unsigned int write_call_count;
+static unsigned int nanosleep_eintr_remaining;
+static unsigned int nanosleep_call_count;
+
+static ssize_t
+vpn_client_control_fifo_test_write(int fd, const void *buffer, size_t length)
+{
+	write_call_count++;
+	if (write_eintr_remaining > 0U) {
+		write_eintr_remaining--;
+		errno = EINTR;
+		return -1;
+	}
+	return write(fd, buffer, length);
+}
+
+static int
+vpn_client_control_fifo_test_nanosleep(
+	const struct timespec *requested, struct timespec *remaining)
+{
+	nanosleep_call_count++;
+	if (nanosleep_eintr_remaining > 0U) {
+		nanosleep_eintr_remaining--;
+		if (remaining)
+			*remaining = *requested;
+		errno = EINTR;
+		return -1;
+	}
+	return nanosleep(requested, remaining);
+}
+
 
 static int
 path_join(char *out, size_t size, const char *dir, const char *name)
@@ -102,6 +143,26 @@ test_retryable_errors(void)
 }
 
 static int
+test_bounded_sleep_eintr_retries(void)
+{
+	nanosleep_eintr_remaining = 2U;
+	nanosleep_call_count = 0;
+	CHECK(vpn_client_control_fifo_open_writer_wait(
+		"/missing/control/fifo", 2U, 0U) < 0);
+	CHECK(errno == ENOENT);
+	CHECK(nanosleep_call_count == 3U);
+
+	nanosleep_eintr_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
+	nanosleep_call_count = 0;
+	errno = 0;
+	CHECK(vpn_client_control_fifo_open_writer_wait(
+		"/missing/control/fifo", 2U, 0U) < 0);
+	CHECK(errno == EINTR);
+	CHECK(nanosleep_call_count == RC_IO_MAX_EINTR_RETRIES + 1U);
+	return 0;
+}
+
+static int
 test_epipe_does_not_kill_process(void)
 {
 	struct sigaction old_action, action;
@@ -152,9 +213,21 @@ test_atomic_fifo_write_and_bounds(const char *fifo)
 	CHECK(rd >= 0);
 	wr = vpn_client_control_fifo_open_writer_wait(fifo, 2U, 1000U);
 	CHECK(wr >= 0);
+	write_eintr_remaining = 3U;
+	write_call_count = 0;
 	CHECK(vpn_client_control_fifo_write_fd(wr, "d VPNC", 6U) == 0);
+	CHECK(write_call_count == 4U);
 	n = read(rd, buf, sizeof(buf));
 	CHECK(n == 6 && memcmp(buf, "d VPNC", 6) == 0);
+	write_eintr_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
+	write_call_count = 0;
+	errno = 0;
+	CHECK(vpn_client_control_fifo_write_fd(wr, "x", 1U) < 0);
+	CHECK(errno == EINTR);
+	CHECK(write_call_count == RC_IO_MAX_EINTR_RETRIES + 1U);
+	errno = 0;
+	CHECK(read(rd, buf, sizeof(buf)) < 0);
+	CHECK(errno == EAGAIN || errno == EWOULDBLOCK);
 	CHECK(close(wr) == 0 && close(rd) == 0);
 	CHECK(vpn_client_control_fifo_write_fd(-1, "x", 1U) < 0 && errno == EINVAL);
 	CHECK(vpn_client_control_fifo_write_fd(1, NULL, 1U) < 0 && errno == EINVAL);
@@ -179,6 +252,7 @@ main(void)
 	CHECK(test_atomic_fifo_write_and_bounds(fifo) == 0);
 	CHECK(test_fifo_type_and_symlink(fifo,link,regular) == 0);
 	CHECK(test_retryable_errors() == 0);
+	CHECK(test_bounded_sleep_eintr_retries() == 0);
 	CHECK(test_epipe_does_not_kill_process() == 0);
 	CHECK(test_preexisting_sigpipe_is_preserved() == 0);
 	CHECK(unlink(link) == 0 && unlink(regular) == 0 && unlink(fifo) == 0);

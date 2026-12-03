@@ -45,6 +45,11 @@ assert "O_NONBLOCK | O_NOFOLLOW" in open_writer
 assert "fstat(fd, &st)" in open_writer and "S_ISFIFO(st.st_mode)" in open_writer
 assert "ENOENT" in header and "ENXIO" in header and "EINTR" in header
 assert "nanosleep(&delay, &delay)" in open_wait
+assert '#include "rc_io_retry_policy.h"' in header
+assert "rc_io_retry_on_eintr(errno, &interruptions)" in open_wait
+assert "rc_io_retry_on_eintr(errno, &interruptions)" in write_fd
+assert "test_bounded_sleep_eintr_retries" in test
+assert "write_call_count == RC_IO_MAX_EINTR_RETRIES + 1U" in test
 assert "sigprocmask(SIG_BLOCK" in write_fd
 assert "sigpending(&pending)" in write_fd
 assert "sigtimedwait(&set, NULL, &no_wait)" in write_fd

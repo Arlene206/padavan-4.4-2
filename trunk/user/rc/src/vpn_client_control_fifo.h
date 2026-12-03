@@ -9,6 +9,8 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "rc_io_retry_policy.h"
+
 static inline int
 vpn_client_control_fifo_open_writer(const char *path)
 {
@@ -54,8 +56,15 @@ vpn_client_control_fifo_open_writer_wait(const char *path,
 		}
 		delay.tv_sec = (time_t)(retry_delay_us / 1000000U);
 		delay.tv_nsec = (long)(retry_delay_us % 1000000U) * 1000L;
-		while (nanosleep(&delay, &delay) != 0)
-			if (errno != EINTR) return -1;
+		for (;;) {
+			if (nanosleep(&delay, &delay) == 0) {
+				rc_io_retry_progress(&interruptions);
+				break;
+			}
+			if (rc_io_retry_on_eintr(errno, &interruptions))
+				continue;
+			return -1;
+		}
 	}
 	errno = EIO;
 	return -1;
@@ -83,8 +92,16 @@ vpn_client_control_fifo_write_fd(int fd, const void *buffer, size_t length)
 		saved_errno = errno ? errno : EIO;
 		goto restore;
 	}
-	do { written = write(fd, buffer, length); }
-	while (written < 0 && errno == EINTR);
+	for (;;) {
+		written = write(fd, buffer, length);
+		if (written >= 0) {
+			rc_io_retry_progress(&interruptions);
+			break;
+		}
+		if (rc_io_retry_on_eintr(errno, &interruptions))
+			continue;
+		break;
+	}
 	if (written < 0) saved_errno = errno ? errno : EIO;
 	else if ((size_t)written != length) saved_errno = EIO;
 	if (saved_errno == EPIPE && !was_pending) {

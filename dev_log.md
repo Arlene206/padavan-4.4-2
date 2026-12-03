@@ -1,3 +1,12 @@
+## 2026-12-03 — Bound xl2tpd control FIFO EINTR retries
+
+- Parent main SHA: 54f88ea27e780f217d9e12aeaa9a3d5f379064c7. VPN lifecycle #47112355625 and AI handoff #47112355731 PASS; AP/router #47112355883, process inventory #47112355808, MiniUPnP select #47112355787, UDP #47112355689, NFQUEUE #47112355665 and 802.1x #47112355548 PASS. NVRAM audit #47112355634 was IN_PROGRESS at last poll.
+- Source review verified VPN PPP up/down callbacks keep the common lifecycle lock through route journal operations. Found two more unbounded waits in the xl2tpd control FIFO path: nanosleep in the writer-open retry and write to the FIFO.
+- Applied the shared eight-consecutive-EINTR retry budget, resetting after successful sleep/write progress. Added injected tests for recovery, exhaustion, and absence of partial FIFO payload after write exhaustion. SIGPIPE draining via sigtimedwait remains a separate signal-safety review item.
+- Exact-head Actions for this slice are pending at commit creation. No local host build or hardware result claimed; latest verified L3 is still older than the 720839 source baseline; L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Bound VPN route-lease file read interruptions
 
 - Parent main SHA: 3c7707f061f2b7067f34738be62308b0ba1182eb. Parent VPN lifecycle #47112011324 and AI handoff #47112011390 PASS; AP/router #47112011442, MiniUPnP UDP #47112011365, NFQUEUE #47112011401, select #47112011350, 802.1x #47112011316 and process inventory #47112011366 PASS. NVRAM audit #47112011363 was IN_PROGRESS at last poll.
