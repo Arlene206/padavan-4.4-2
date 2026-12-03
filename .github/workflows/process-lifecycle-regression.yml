@@ -28,6 +28,10 @@ on:
       - "trunk/user/scripts/tests/copyscripts_ca_status.sh"
       - "scripts/check_crontab_startup_status.py"
       - "scripts/check_firmware_update_notification.py"
+      - "trunk/user/shared/src/notify_rc.c"
+      - "trunk/user/shared/src/tests/notify_rc_status.c"
+      - "trunk/user/shared/src/rc_notify_queue.h"
+      - "trunk/user/shared/src/tests/rc_notify_queue.c"
       - "scripts/check_guest_lan_isolation_status.py"
       - "scripts/check_miniupnpd_lifecycle_lock.py"
       - "scripts/check_modem_wan_start_status.py"
@@ -382,6 +386,10 @@ on:
       - "trunk/user/scripts/tests/copyscripts_ca_status.sh"
       - "scripts/check_crontab_startup_status.py"
       - "scripts/check_firmware_update_notification.py"
+      - "trunk/user/shared/src/notify_rc.c"
+      - "trunk/user/shared/src/tests/notify_rc_status.c"
+      - "trunk/user/shared/src/rc_notify_queue.h"
+      - "trunk/user/shared/src/tests/rc_notify_queue.c"
       - "scripts/check_guest_lan_isolation_status.py"
       - "scripts/check_miniupnpd_lifecycle_lock.py"
       - "scripts/check_modem_wan_start_status.py"
@@ -2005,11 +2013,13 @@ jobs:
           rc = Path("trunk/user/rc/src/rc.c").read_text()
           init = Path("trunk/user/rc/src/init.c").read_text()
           header = Path("trunk/user/rc/src/rc.h").read_text()
+          notify = Path("trunk/user/shared/src/notify_rc.c").read_text()
+          notify_test = Path("trunk/user/shared/src/tests/notify_rc_status.c").read_text()
           compact = " ".join(rc.split())
           assert "errno = 0; entry = readdir(directory);" in compact
           assert "errno = 0; pending_entry = readdir(directory);" in compact
           assert "queue_read_error = errno;" in compact
-          assert 'rc_notify_schedule_read_retry("iterate notification directory",' in compact
+          assert 'rc_notify_schedule_read_retry("read or inspect notification queue",' in compact
           assert "rc_notify_read_retry_state_take(&rc_notify_read_retry_state);" in compact
           retry_callback = rc.split("rc_notify_retry_deferred_read_error(void)", 1)[1]
           assert "rc_notify_read_retry_state_is_pending" in retry_callback
@@ -2017,7 +2027,12 @@ jobs:
           alarm_block = init.split("if (signal_state.alarm_pending)", 1)[1]
           assert "rc_notify_retry_deferred_read_error();" in alarm_block
           assert "void rc_notify_retry_deferred_read_error(void);" in header
-          print("RC notification directory read errors schedule a delayed bounded retry: PASS")
+          assert "rc_notify_queue_marker_is_safe_at_ex(" in notify
+          assert "marker_error == ENOENT || marker_unsafe" in notify
+          assert "cannot inspect completion marker" in notify
+          assert "test_wait_retries_after_transient_probe_error" in notify_test
+          assert "test_sleep_calls == 2" in notify_test
+          print("RC notification queue and waiter retain markers across transient probe errors: PASS")
           PY
       - name: Compile and run firmware-update first-stop errno policy regression
         run: |

@@ -2022,7 +2022,9 @@ jobs:
           assert "rc_notify_queue_touch_at(notify_dir_fd, event_name, owner)" in notify
           assert "rc_notify_queue_open_dir(DIR_RC_INCOMPLETE, owner)" in notify
           assert notify.index("rc_notify_queue_touch_at(incomplete_dir_fd") < notify.index("rc_notify_queue_touch_at(notify_dir_fd") < notify.index("kill(1, SIGUSR1)")
-          assert "O_EXCL | O_NOFOLLOW" in helper and "openat(" in helper
+          assert "O_EXCL | O_NOFOLLOW" in helper
+          assert "RC_NOTIFY_QUEUE_OPENAT(" in helper
+          assert "#ifndef RC_NOTIFY_QUEUE_OPENAT" in helper
           assert "st.st_nlink != 1" in helper and "(st.st_mode & 0777) != 0600" in helper
           assert "HEADERS := $(shell ls *.h)" in shared_make
           assert "$(INSTALL) -m 644 $(HEADERS) $(DESTDIR)/include/shared" in shared_make
