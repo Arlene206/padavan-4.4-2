@@ -90,6 +90,9 @@ required_lock_file /tmp/automount_fs_module.lock || exit 1
 required_lock_file /tmp/aliyundrive-webdav.lock || exit 1
 required_lock_file /tmp/optware-lifecycle.lock || exit 1
 required_lock_file /tmp/watchdog.lock || exit 1
+# /var/run is non-sticky and world-writable; reserve the Samba process lock
+# in sticky /tmp before mdev can launch unprivileged hotplug workers.
+required_lock_file /tmp/samba-config.lock || exit 1
 
 # PID 1 notification queues carry privileged service actions.
 required_dir 700 /tmp/rc_notification || exit 1

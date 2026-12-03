@@ -10,6 +10,7 @@ TRANSACTION_TEST = Path("trunk/user/rc/src/tests/samba_config_transaction.c").re
 CONFIG_FILE_HEADER = Path("trunk/user/rc/src/samba_config_file.h").read_text()
 CONFIG_FILE_TEST = Path("trunk/user/rc/src/tests/samba_config_file.c").read_text()
 STORAGE_SERVICES = Path("trunk/user/rc/src/services_stor.c").read_text()
+DEV_INIT = Path("trunk/user/scripts/files/sbin/dev_init.sh").read_text()
 assert '#include "config_file_sync.h"' in HEADER
 assert '#include "config_file_sync.h"' in HEADER
 assert "#define CONFIG_FILE_SYNC_MAX_EINTR_RETRIES 8U" in SYNC_HEADER
@@ -48,6 +49,15 @@ assert "#define SAMBA_CONFIG_TRANSACTION_WRITE" in HEADER
 assert "test_transaction_journal_write_eintr_is_bounded" in TRANSACTION_TEST
 assert "test_transaction_journal_read_eintr_is_bounded" in TRANSACTION_TEST
 assert "test_transaction_lock_acquire_eintr_is_bounded" in TRANSACTION_TEST
+assert '#define SAMBA_CONFIG_TRANSACTION_LOCK_FILE "/tmp/samba-config.lock"' in HEADER
+assert "/var/run/samba-config.lock" not in HEADER
+assert "required_lock_file /tmp/samba-config.lock || exit 1" in DEV_INIT
+dev_init_normalized = [" ".join(line.split()) for line in DEV_INIT.splitlines()]
+tmp_ready = dev_init_normalized.index("required_dir 1777 /tmp || exit 1")
+samba_lock_ready = dev_init_normalized.index(
+    "required_lock_file /tmp/samba-config.lock || exit 1")
+coldplug = dev_init_normalized.index("mdev -s || exit 1")
+assert tmp_ready < samba_lock_ready < coldplug
 assert "transaction_script_add_eintr" in TRANSACTION_TEST
 assert "TRANSACTION_TEST_IO_SHORT" in TRANSACTION_TEST
 

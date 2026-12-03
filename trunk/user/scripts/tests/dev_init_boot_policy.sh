@@ -86,6 +86,8 @@ required_lock_file "$tmpdir/optware-lifecycle.lock"
 [ "$(stat -c %a "$tmpdir/optware-lifecycle.lock")" = 600 ]
 required_lock_file "$tmpdir/watchdog.lock"
 [ "$(stat -c %a "$tmpdir/watchdog.lock")" = 600 ]
+required_lock_file "$tmpdir/samba-config.lock"
+[ "$(stat -c %a "$tmpdir/samba-config.lock")" = 600 ]
 [ "$(stat -c %a "$tmpdir/fs-module.lock")" = 600 ]
 [ "$(umask)" = "$saved_umask" ]
 [ -f "$tmpdir/mountpoint.lock" ] && [ ! -L "$tmpdir/mountpoint.lock" ]

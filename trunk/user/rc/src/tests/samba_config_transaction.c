@@ -712,6 +712,8 @@ test_account_files_share_the_passdb_config_transaction(void)
 int
 main(void)
 {
+	/* A sticky /tmp entry prevents unprivileged replacement of this lock. */
+	assert(strcmp(SAMBA_CONFIG_TRANSACTION_LOCK_FILE, "/tmp/samba-config.lock") == 0);
 	test_config_file_unlink_retries_and_preserves_failed_path();
 	test_transaction_sync_retries_eintr();
 	test_transaction_journal_write_eintr_is_bounded();

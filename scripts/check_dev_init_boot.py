@@ -90,9 +90,12 @@ var_mount = normalized.index("required_mount -t tmpfs tmpfs /var -o size=$size_v
 tmp_guard = normalized.index("required_dir 1777 /tmp || exit 1")
 watchdog_lock_provision = normalized.index(
     "required_lock_file /tmp/watchdog.lock || exit 1")
+samba_lock_provision = normalized.index(
+    "required_lock_file /tmp/samba-config.lock || exit 1")
 mdev_scan = normalized.index("mdev -s || exit 1")
-assert tmp_guard < watchdog_lock_provision < mdev_scan, (
-    "the watchdog lock must be root-owned in sticky /tmp before device coldplug")
+assert tmp_guard < watchdog_lock_provision < samba_lock_provision < mdev_scan, (
+    "watchdog and Samba locks must be root-owned in sticky /tmp before device coldplug")
+assert "required_lock_file /var/run/samba-config.lock || exit 1" not in normalized
 assert "required_lock_file /var/run/watchdog.lock || exit 1" not in normalized
 assert "required_lock_file /var/run/.watchdog/watchdog.lock || exit 1" not in normalized
 assert "mkdir -p -m 777 /var/run" not in normalized
