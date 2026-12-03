@@ -1,3 +1,14 @@
+## 2026-12-02 — Fence daemon process identity across procfs generations
+
+- SmartDNS's process identity now brackets `/proc/PID/exe` and NUL-delimited argv reads with matching `/proc/PID/stat` start-time observations. A PID recycled between those reads returns UNKNOWN instead of combining old executable metadata with the replacement argv. The regression forces PID reuse mid-read and verifies no signal is emitted. Follow-ups restored the confirmed-absence helper, made the race marker filesystem-backed so it survives command substitution, fixed the SmartDNS checker function boundary, and moved the DNSMasq checker assertion to the extracted start-time reader.
+- AliDDNS keeper identity now uses the same pre/post start-time fence around argv inspection. Its race fixture changes the procfs generation while the NUL-to-LF conversion runs in command substitution; the helper returns UNKNOWN. A later slice tightens the task-state whitelist and rejects an invalid `Q` state.
+- ZeroTier process identity now rejects non-kernel task-state bytes and treats malformed procfs identity as UNKNOWN; the test asserts stop emits no signal and does not wait. The earlier start-time fencing and checker escape correction are in the parent chain.
+- Corrected exact-head evidence: SmartDNS DNSMasq #47023739377, Process lifecycle #47023739421, Process inventory #47023739358 and USB storage #47023739468 PASS on `f1b1a9c1b408c9126262e7592ce9914e2fb2326e`; AliDDNS #47023647999, HTTPD #47023647960 and Process inventory #47023647891 PASS on `dbc04c149662169880d99fdbc42302e750e32c00`; ZeroTier #47023880578, Process inventory #47023880512 and WAN route #47023880590 PASS on `4f73126b98def515f9731ab1190f65f69bdcf6d1`.
+- Exact latest production-source XY-C1 #47023880707 on `4f73126b98def515f9731ab1190f65f69bdcf6d1` remained IN_PROGRESS during setup/ccache, before Build XY-C1; TRX verification and artifact upload were PENDING. No firmware L3 or hardware L4 claim. No local cross-build or physical-router test was performed.
+- Main before this checkpoint commit: `4f73126b98def515f9731ab1190f65f69bdcf6d1`; backup remained `72f4f157a084f8184b9597ca5bf334b8080e5807`. Earlier checker/fixture failures were corrected on descendant commits; the PASS entries above identify the exact successful SHAs.
+
+---
+
 ## 2026-12-02 — Gate MiniUPnP startup and keep restart under one lifecycle lock
 
 - Closed a WAN/firewall prerequisite defect: a failed WAN interface setup or firewall rebuild could still call `update_upnp()`; if miniupnpd was absent, that refresh path would launch it despite the prerequisite failure. `update_upnp_no_start()` now refreshes/signals an already-running daemon but skips an absent daemon; successful WAN/firewall startup retains the normal update/start behavior. GNU89 policy coverage checks absent/running/unknown states and invalid start-policy values.

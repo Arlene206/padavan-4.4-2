@@ -1,18 +1,25 @@
 ## 2026-12-02 — Cross-daemon identity hardening checkpoint
 
-The following lifecycle slices have dedicated host-regression evidence in the current development chain:
+Three daemon-specific process-identity slices have now added generation fencing and fail-closed procfs state validation. Earlier daemon entries are retained below this checkpoint.
 
-| Component | Source / test commits | Evidence |
+| Component | Source / test commits | Exact host-side evidence |
 |---|---|---|
-| DNS Forwarder | PID/start-time snapshot, executable identity, helper-path pinning, BusyBox-compatible inode check | Dedicated lifecycle workflow #47018519388 PASS on tested SHA `c946bdc3a8f7a7f626a57c1107ecf76c2c78491d`; later source updates need exact-tip verification |
-| Aria2 | `6c3278ab47594ec8f1c2fa351b3bd394eeb14d3d`, `a1c92a3a52be74938db1484e9c03cf2c88c36a5e` | Lifecycle workflow #47017714592 PASS |
-| Transmission | `fe7f52b8041ba08458b7e2022af960d23840e12e` | Lifecycle workflow #47017864326 PASS |
-| iperf3 | `a81514f94839632cdf7519c81880cd9ffd2656ac`, `ce094cb7139d61ae1a512bf460651e65695bb3cc`, `bef4ac1d8ebb55ae6cbba6a6e9a521ebd2d4272f` | Lifecycle #47018722089 PASS; process inventory #47018722099 PASS |
-| Ralink IAPPD | `22f25961763e80d85adb3639f1760227aa8d82bb`, `9b86fbc1999a1a025c3599497a33322ec7c021fd` | Lifecycle workflow #47018998200 PASS |
+| DNS Forwarder | PID/start-time snapshot, executable identity, helper-path pinning and BusyBox-compatible inode check | Lifecycle #47018519388 PASS on tested SHA `c946bdc3a8f7a7f626a57c1107ecf76c2c78491d`; later source updates still require exact-tip validation |
+| Aria2 | `6c3278ab47594ec8f1c2fa351b3bd394eeb14d3d`, `a1c92a3a52be74938db1484e9c03cf2c88c36a5e` | Lifecycle #47017714592 PASS |
+| Transmission | `fe7f52b8041ba08458b7e2022af960d23840e12e` | Lifecycle #47017864326 PASS |
+| iperf3 | `a81514f94839632cdf7519c81880cd9ffd2656ac`, `ce094cb7139d61ae1a512bf460651e65695bb3cc`, `bef4ac1d8ebb55ae6cbba6a6e9a521ebd2d4272f` | Lifecycle #47018722089 PASS; inventory #47018722099 PASS |
+| Ralink IAPPD | `22f25961763e80d85adb3639f1760227aa8d82bb`, `9b86fbc1999a1a025c3599497a33322ec7c021fd` | Lifecycle #47018998200 PASS |
+| SmartDNS | `a1d04e431342712bc3f8aec25f62f71a8ad01967`, `06ab75f914fcc5fe359dd773b64c2356844f8134`, `1c9a3496d8526ec56f977055c9dac2f585f4a2e1`, `7de6a3bed39ac9429c89ee2866351444cdffb88f`, `f1b1a9c1b408c9126262e7592ce9914e2fb2326e` | DNSMasq #47023739377, Process lifecycle #47023739421, Process inventory #47023739358 and USB storage #47023739468 PASS on exact SHA `f1b1a9c` |
+| AliDDNS | `6b35a939f9b954004027dcc88031341df8e06996`, `02277a5c678d7803314ea03b3a4984c6c31b6b33`, `dbc04c149662169880d99fdbc42302e750e32c00` | AliDDNS #47023647999, HTTPD #47023647960 and Process inventory #47023647891 PASS on exact SHA `dbc04c1` |
+| ZeroTier | `4a49103f23935664a33b428a9576b76e2f297f71`, `f140f420eeb3859a951aafc0a0178613b1e228c6`, `4f73126b98def515f9731ab1190f65f69bdcf6d1` | ZeroTier lifecycle #47023880578, Process inventory #47023880512 and WAN route #47023880590 PASS on exact SHA `4f73126` |
 
-These results are host-side regression checks. Firmware build verification requires successful `Build XY-C1`, `Verify TRX output`, and artifact-upload steps on the same SHA; hardware behavior is not implied. At the time of this update, the active repository tip was `3aaae3afd3b80756eb256aa42b0e29fa274989e6`; inspect its exact-SHA Actions before scheduling another component or marking newer source as validated.
+SmartDNS, AliDDNS and ZeroTier now bracket executable/argv observations with `/proc/PID/stat` start-time reads so a reused PID cannot combine metadata from different process generations. Their start-time readers also reject malformed task-state bytes rather than accepting arbitrary alphabetic states. Regressions inject PID reuse or an invalid state and assert UNKNOWN/fail-closed behavior without authorizing a signal.
 
-Next: continue from the newest main commit and resolve its exact-SHA CI result first; avoid repeating the completed daemon audits above.
+Initial failed attempts were not hidden: SmartDNS first removed its confirmed-absence helper, then had a race marker scoped to a command-substitution subshell, plus stale DNSMasq checker extraction; AliDDNS first had over-escaped NUL fixture arguments; ZeroTier's checker initially expected the wrong escaped spelling for literal NUL-to-newline `tr`. Each was fixed in a separate test/helper/checker commit, and the corrected exact-head host workflows listed above passed.
+
+The latest source checkpoint before this documentation commit is `4f73126b98def515f9731ab1190f65f69bdcf6d1`. Exact-head XY-C1 #47023880707 was IN_PROGRESS at the setup/ccache step; Build XY-C1, TRX verification and artifact upload were PENDING. Firmware L3 and physical-router L4 are NOT VERIFIED. Do not treat an ancestor XY-C1 run as validation for this latest source SHA.
+
+Next: inspect #47023880707 on the exact current main tip; if it remains pending, continue the P1 RC/PID 1 startup-result propagation task or another distinct caller-backed defect. Avoid re-auditing the three daemon slices above.
 
 ## 2026-12-02 — Close MiniUPnP prerequisite gating and non-reentrant restart
 

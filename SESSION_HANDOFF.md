@@ -1,43 +1,51 @@
 # Current session handoff — 2026-12-02
 
-This is the active checkpoint. Older checkpoint notes are retained below as historical context and must not override the current state.
+This is the active cross-session checkpoint. Historical records below are preserved as context but must not override the current repository state.
 
-## Repository and branch checkpoint
+## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- `main` immediately before this documentation commit: `3aaae3afd3b80756eb256aa42b0e29fa274989e6`.
-- Latest observed tip commit: `3aaae3afd3b80756eb256aa42b0e29fa274989e6` — test(adguardhome): assert pre/post PID identity sampling.
-- Protected backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. This session did not modify it.
-- The work in this conversation was performed through GitHub Git Data API operations; no local firmware runtime or physical router was available.
+- Source checkpoint `main` before this documentation commit: `4f73126b98def515f9731ab1190f65f69bdcf6d1` — `fix(zerotier): reject invalid procfs task states`.
+- Protected backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged throughout this work.
+- All source changes used complete Git trees, one commit per logical slice, and a non-forced `main` compare-and-swap. No PR, force push, or backup update.
+- Development was performed through GitHub Git Data API and Actions. No local firmware runtime, local cross-build, physical router, or hardware test was available.
 
-## Active work and exact CI state
+## Active task
 
-The repository has recently been progressing through process-identity and PID-reuse hardening across optional daemons. Do not repeat the startup audit or re-audit already closed modules.
+Continue P1 lifecycle and startup-result hardening without re-auditing closed modules. This session closed three cross-daemon procfs identity gaps:
 
-Actions visible for the current tip at handoff time:
-- #47019666899 AdGuardHome config security regression: completed/success (3aaae3afd3b8)
+- SmartDNS: `a1d04e4` added pre/post `/proc/PID/stat` start-time bracketing around executable and argv observations; `06ab75f` restored the confirmed-absence helper without deleting neighbouring validators; `1c9a349` fixed the race fixture marker to survive command substitution and corrected the source-checker function boundary; `7de6a3b` aligned the DNSMasq checker with the extracted start-time parser; `f1b1a9c` rejects invalid procfs task-state bytes and tests that malformed state returns UNKNOWN.
+- AliDDNS: `6b35a93` added start-time bracketing around keeper argv reads; `02277a5` corrected the NUL-argument race fixture; `dbc04c1` restricts procfs state parsing to known Linux task-state bytes and tests fail-closed behavior.
+- ZeroTier: `4a49103` added pre/post start-time fencing around executable/argv/comm observations; `f140f42` repaired the checker’s literal NUL-conversion contract; `4f73126` rejects invalid task-state bytes and verifies stop does not signal or wait on malformed procfs identity.
 
-## Completed regression slices observed in this development chain
+### Exact Actions evidence
 
-- DNS Forwarder: fixed executable identity checks, PID/start-time snapshots and pre-signal revalidation; pinned the privileged helper and executable paths; removed reliance on the disabled BusyBox `readlink` applet in favor of shell `test -ef`. Dedicated lifecycle regression #47018519388 completed successfully on its tested commit (`c946bdc3a8f7a7f626a57c1107ecf76c2c78491d`). Re-check any later DNS source changes against the current tip before treating the latest tree as fully validated.
-- Aria2: process-identity validation and PID-reuse regression landed in `6c3278ab47594ec8f1c2fa351b3bd394eeb14d3d` with test-fixture follow-up `a1c92a3a52be74938db1484e9c03cf2c88c36a5e`; dedicated regression #47017714592 passed.
-- Transmission: executable identity revalidation across process lookup landed in `fe7f52b8041ba08458b7e2022af960d23840e12e`; dedicated regression #47017864326 passed.
-- iperf3: process inventory and PID-reuse revalidation landed in `a81514f94839632cdf7519c81880cd9ffd2656ac`; fixture corrections landed in `ce094cb7139d61ae1a512bf460651e65695bb3cc` and `bef4ac1d8ebb55ae6cbba6a6e9a521ebd2d4272f`. Dedicated iperf3 regression #47018722089 and process-inventory regression #47018722099 passed.
-- Ralink IAPPD: process identity is revalidated after executable lookup to prevent a PID-reuse signal. The source slice is in the parent chain around `22f25961763e80d85adb3639f1760227aa8d82bb`; the signal-time regression fixture correction is `9b86fbc1999a1a025c3599497a33322ec7c021fd`. Dedicated regression #47018998200 passed.
+- SmartDNS exact source/test SHA `f1b1a9c1b408c9126262e7592ce9914e2fb2326e`: DNSMasq lifecycle #47023739377 PASS; Process lifecycle #47023739421 PASS; Process inventory #47023739358 PASS; USB storage #47023739468 PASS. XY-C1 #47023739416 was still running at dependency installation; Build/TRX/artifact were pending at the last poll.
+- AliDDNS exact source/test SHA `dbc04c149662169880d99fdbc42302e750e32c00`: AliDDNS transport/lifecycle #47023647999 PASS; HTTPD #47023647960 PASS; Process inventory #47023647891 PASS. XY-C1 #47023647852 was running at Build XY-C1; TRX/artifact were pending at the last poll.
+- ZeroTier exact SHA `4f73126b98def515f9731ab1190f65f69bdcf6d1`: ZeroTier lifecycle #47023880578 PASS; Process inventory #47023880512 PASS; WAN route #47023880590 PASS. Exact-head XY-C1 #47023880707 was still in setup/ccache before Build; TRX and artifact upload had not run.
+- Earlier failures were investigated and corrected: SmartDNS's first source attempt removed a neighbouring helper; the following race test used a shell-local marker lost in command substitution; the DNSMasq checker expected a moved parser field. AliDDNS's first race fixture used over-escaped NUL arguments. ZeroTier's first checker mismatch expected the wrong number of backslashes for the literal `tr '\\000' '\\n'` command. The successful exact-head runs above are on the corrected descendants, not those failed attempts.
 
 ## Verification boundary
 
-- A passing host lifecycle workflow proves the corresponding test suite passed; it does not prove the firmware built or ran on hardware.
-- Only call an XY-C1 build verified when the exact commit's `Build XY-C1`, `Verify TRX output`, and artifact-upload steps all completed successfully. A skipped build is not a build pass.
-- Do not infer current-tip CI from a passing ancestor SHA. Check workflow runs by the exact current tip SHA after each source change.
-- Do not claim physical router testing unless a real device test is available.
+- Host regression PASS means only that the identified Actions passed on the stated SHA.
+- Firmware L3 is NOT VERIFIED for the current source checkpoint. It requires `Build XY-C1`, `Verify TRX output`, and artifact upload all to succeed on the same production-source SHA. The current exact-head run is #47023880707 and was still before its Build step.
+- Physical-router L4 is NOT VERIFIED. No hardware or live-router behavior is inferred from host tests.
+- Do not treat a green ancestor build as validation of later production-source changes.
 
-## Exact first action for the next session
+## Exact first action for the next GPT
 
-1. Fetch `main` and the protected backup ref once; compare with the SHAs above and read only the new commits since this checkpoint.
-2. Query Actions for the exact current tip SHA. Investigate the first failed or still-running validation for the newest source slice (the newest commit message above is the starting locator); do not repeat completed lifecycle audits.
-3. Continue the source/test/atomic-commit/Actions loop. For multi-file work, create all blobs, one complete tree and one commit, then update `main` with `force:false` and `expected_sha`. Never force-push.
-4. Before ending, update this handoff and append the actual test/CI evidence to `dev_log.md`; keep the backup branch untouched.
+1. Fetch `main` once and query exact-head Actions for its current SHA. First inspect XY-C1 #47023880707 (job 143971953668): confirm Build, TRX verification and artifact-upload final outcomes; if still pending, continue an independent source task.
+2. Continue the P1 RC/PID 1 startup-result propagation work or a distinct caller-backed lifecycle defect. Avoid repeating SmartDNS, AliDDNS and ZeroTier audits already closed above.
+3. For each source slice: add a focused regression, run available host checks, create all blobs plus one complete tree and one commit, then move `main` with `force:false` and the observed `expected_sha`.
+4. Inspect Actions attached to the exact commit SHA. Diagnose failures from job logs; a PENDING run does not block independent work.
+
+## Mandatory handoff checkpoint
+
+Every session must inspect live repository refs and exact-head Actions before ending. The checkpoint is mandatory; a document edit is conditional. If the facts above remain accurate, leave this file untouched rather than create a no-op commit. If a source commit or relevant exact-head Action changes the facts, update the active checkpoint before ending.
+
+# Cross-session execution mandate
+
+Treat this repository as one continuous development effort across ChatGPT conversations. Recover once, then execute; do not spend each session repeating completed audits. Before context exhaustion, finish the current safe slice, record its exact commit SHA and test/CI state, and leave the next GPT one concrete first action. Multi-file changes must be assembled as one complete Git tree and one atomic main commit; advance main only with a non-forced expected-SHA update. Do not ask the user what to do next.
 
 # Previous engineering checkpoints and closed-slice history (historical; superseded by the active checkpoint above)
 
