@@ -93,7 +93,6 @@ assert '("start_lltd_unlocked(void)", "lltd_enable")' in process_checker
 assert '("start_lltd_unlocked(void)", "lltd_enable")' in optional_checker
 for marker in ("test_rejects_symlink", "test_rejects_hard_link",
                "test_serializes_processes_and_preserves_inode",
-               "LLTD_LIFECYCLE_LOCK_FILE",
                "lltd_lifecycle_lock_acquire_path(NULL, 0)",
                "lltd_lifecycle_lock_release(-1)"):
     assert marker in test, marker

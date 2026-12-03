@@ -293,8 +293,10 @@ jobs:
           for name in ("restart_sshd", "restart_rstats", "restart_lltd"):
               if name == "restart_rstats":
                   restart_body = function_body(services, "restart_rstats_unlocked(void)")
+              elif name == "restart_lltd":
+                  restart_body = function_body(services, "restart_lltd_unlocked(void)")
               else:
-                  restart_body = function_body(services, "int " + name + "(void)") if name == "restart_sshd" else function_body(services, "int\n" + name + "(void)")
+                  restart_body = function_body(services, "int " + name + "(void)")
               assert "return stop_status;" in restart_body if name == "restart_sshd" else "stop_status" in restart_body
           assert "rc_notify_merge_action_result(action_result, restart_sshd())" in handler
           assert "rc_notify_merge_action_result(action_result, restart_lltd())" in handler

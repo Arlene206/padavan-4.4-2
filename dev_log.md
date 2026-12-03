@@ -1,3 +1,12 @@
+## 2026-12-03 — Correct LLTD and PID1 regression assertions after lifecycle lock split
+
+- Parent main SHA: 373cd143ac63dda17e187abb1d7cbb81b23ca7ea.
+- Exact LLTD workflow #47145546897: C GNU89/ASan/UBSan lock regression passed; source checker failed only because it searched for LLTD_LIFECYCLE_LOCK_FILE in the C test instead of the header (the header check already existed). Removed that misplaced test marker.
+- Exact PID1 queue workflow #47145546984 failed at its inline restart body loop: after the lock split, stop_status belongs to restart_lltd_unlocked(), not public restart_lltd(). Added an explicit internal-worker case while retaining public notification dispatch through restart_lltd().
+- These are test-contract fixes only; no production code changed. Exact-head LLTD, PID1, Process, XY-C1 and AI docs workflows must be checked again. L4 remains unverified.
+
+---
+
 ## 2026-12-03 — Serialize LLTD RC lifecycle transactions
 
 - Added a dedicated LLTD transaction lock, separate from lld2d's per-interface PID-publication lock. Public start/stop/restart serialize preserved readiness, identity and rollback logic; restart holds one lock across private stop/start.

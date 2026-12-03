@@ -2,33 +2,38 @@
 
 # Cross-session execution mandate
 
-Continue the same main-only engineering job. For every logical source/test slice, create one atomic main commit from all required blobs and one complete Git tree; then advance main with a non-forced expected-SHA ref update. Never use development branches or PRs, never force-push, and never modify the frozen backup. Inspect Actions for the exact pushed SHA and continue independent work while CI is pending. Do not ask the user to select or authorize the next task.
+Continue the same main-only engineering job. For each logical source/test slice, create one atomic commit from complete blobs and one Git tree, then advance main with force=false and expected_sha. Never use feature branches or PRs and never change the frozen backup. Inspect Actions by exact head SHA and continue independent tasks while checks are pending.
 
-## Mandatory handoff checkpoint
+## Repository state
 
-The checkpoint is mandatory; a document edit is conditional.
-Before context exhaustion, inspect live main, exact-head Actions, active source/test baseline, validation limits, blockers and the precise first next action. Update this file only when those facts materially change; do not create a no-op commit merely to synchronize a SHA or timestamp.
+- Repository: Arlene206/padavan-4.4-2; active branch main.
+- Parent main for current checker-fix slice: 373cd143ac63dda17e187abb1d7cbb81b23ca7ea. Fetch live main before each commit and ref update.
+- Frozen backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged.
+- Legacy PR #1 remains closed/unmerged.
 
-## Current repository state
+## LLTD RC lifecycle work
 
-- Repository: `Arlene206/padavan-4.4-2`; development writes target `main`.
-- Parent main for this LLTD source slice: `a3ce324f62d6e7b182ce4027545154a764ae7d35`. Fetch live main before work and immediately before every ref update.
-- Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable.
-- Legacy PR #1 is closed/unmerged; its former branch is not a workspace.
+- Commit 373cd143ac63dda17e187abb1d7cbb81b23ca7ea introduced the RC-wide `/tmp/.lltd.lifecycle.lock`, separate from lld2d's per-interface PID sidecar flock. Public start/stop/restart are locked; restart holds one lock while calling unlocked stop/start internals and aborts on stop failure.
+- Added hardened fcntl lock header, process serialization/inode/symlink/hardlink C test, checker, dedicated GNU89 ASan/UBSan workflow, and Process/XY-C1 path filters.
+- Process and PID1 static contracts must inspect restart_lltd_unlocked() for the stop/start internal sequence while keeping rc.c notifications on public restart_lltd().
 
-## Active task
+## CI failures diagnosed and fixes staged in this slice
 
-- LLTD start/stop/restart are serialized by a dedicated RC-level transaction lock, separate from lld2d's per-interface PID publication lock. Existing readiness, start-time PID identity and targeted rollback remain in `start_lltd_unlocked()`; private restart holds one lock across stop/start; public callers remain unchanged.
-- Added lock header/test, source checker, dedicated GNU89 ASan/UBSan workflow, and Process/XY-C1 path filters. The existing Process checker also had a ttyd restart-order false positive; its assertion now scopes to the restart arm.
-- Completed production baselines: PPTP rollback, RStats/logger serialization, crond fail-closed timezone startup, and SCUTClient/MentoHUST/ttyd shell-owned lifecycle locks.
+- LLTD run #47145546897 on 373cd: the C lock regression itself PASSED; the checker then incorrectly searched for LLTD_LIFECYCLE_LOCK_FILE in the C test, although the constant correctly lives in the header and was already checked there. Remove only that misplaced marker assertion.
+- PID1 run #47145546984 on 373cd: inline checker still fetched public restart_lltd() and expected stop_status inside it. After introducing wrappers, that logic is in restart_lltd_unlocked(); new branch directs the static check to that internal helper. Notification dispatch still uses public restart_lltd().
+- Exact Process inventory run #47145547045 was QUEUED at last query; broad Process regression #47145546653 was IN_PROGRESS.
+- XY-C1 firmware #47145547085: QUEUED at last query. New production C/header requires Build, TRX verification and artifact upload before L3 is claimed.
+- AI handoff docs #47145546808: QUEUED. Workflow-file-size guard #47145546806: SUCCESS.
+- Lock test passed under GNU89/ASan/UBSan on 373cd; checker failure was a source-contract marker only.
 
 ## Verification boundary
 
-- Process lifecycle #47143714343: FAILURE on exact parent `a3ce324f62d6e7b182ce4027545154a764ae7d35`; first cause was the ttyd checker comparing `func_stop`/`func_start` across all case arms rather than the restart arm. Corrected here; exact-head rerun required.
-- AI handoff docs #47143714487: SUCCESS on exact parent `a3ce324f62d6e7b182ce4027545154a764ae7d35`.
-- XY-C1 #47139794929: SUCCESS on earlier source SHA `240aebb954b257448c77575f97f8c26c9d4634eb` (Build, TRX and artifact upload). It predates LLTD production changes and does not validate this slice.
-- No local full checkout/build is available. L4 is NOT VERIFIED; no physical-router flash/boot/runtime evidence exists.
+- LLTD #47145546897: FAILURE on 373cd, checker-only misplaced assertion; correction in current slice.
+- PID1 #47145546984: FAILURE on 373cd, stale restart_lltd wrapper expectation; correction in current slice.
+- Prior Process #47143714343 on a3ce failed at ttyd dispatch whole-case ordering. The 373cd integration checker patch scoped ttyd ordering to its restart arm; latest broad Process run is pending.
+- Prior XY-C1 #47139794929 passed only on pre-LLTD product source 240a; it does not validate 373cd's new production code.
+- L3: pending fresh XY-C1 Build/TRX/artifact for the LLTD source. L4: NOT VERIFIED, no router flash/boot/runtime evidence.
 
-## Exact first action for the next GPT
+## Exact first action for next GPT
 
-Fetch live main and inspect exact-head LLTD lock, Process lifecycle, AI docs and XY-C1 workflows. Read causal logs for any failure; verify the GNU89 ASan/UBSan lock regression and source checker, then verify firmware Build XY-C1, TRX and artifact upload for this LLTD source SHA before claiming L3. Continue independent work while checks are pending.
+Fetch live main and exact-head runs caused by this correction. Verify LLTD lock C test and checker, PID1 inline checker, Process integration, XY-C1 Build/TRX/artifact and AI docs. On failure inspect the first assertion/log and change only the stale contract or actual defect. Once these checks pass, continue next unfinished stability item from REFACTOR_ROADMAP.md. Keep RC transaction locking distinct from per-interface PID publication locking.
