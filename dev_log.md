@@ -1,3 +1,15 @@
+## 2026-12-03 — Implement bounded per-file PAX size overrides
+
+- POSIX per-file PAX `size=` was previously ignored by BusyBox tar, so the reader could extract too few or too many bytes according to the ustar header and lose following-member framing.
+- Source commit `d977f7ab655ebde9539f672a24cf19fe278c6482` adds a strict length-delimited decimal parser (rejecting signs, suffixes, embedded NUL and values beyond `OFF_T_MAX`), last-record-wins/empty-value deletion, and one-shot application to regular data members. Global PAX size and nonzero PAX sizes on non-regular members fail closed.
+- The same source change validates padded PAX-header and member extents before reads/skips/extraction, preventing signed archive-offset overflow.
+- Unit regressions cover decimal parsing/overflow and padded-member boundaries. Integration regressions cover size larger/smaller than the ustar field, repeated values, empty deletion, zero-size payload, malformed/oversized header state clearing, global/non-regular rejection and following-member framing.
+- First exact-head run #47205809170 failed at source-contract step only: the checker expected a one-line function call, while production code wrapped the arguments. No source compile or archive integration step failed. Checker correction `e99d82faf9575b40534c4a66011699e3925e39b2` and added zero/reset coverage plus tighter checker matching in `f03db72d1bbc20d5bf431d270251bb3c2cc61a95` resolved this.
+- Exact-head BusyBox runs: e99 #47205981588 PASS; f03 #47206236405 PASS across GNU89/ASan/UBSan policy unit, parser/source-contract validation, safe-extract unit, host BusyBox build and the full malformed/oversized PAX/GNU archive suite.
+- XY-C1 source build #47205809221 for d977 was still IN_PROGRESS at handoff: Build step running; TRX verification and artifact upload pending. Physical router/MIPS runtime remains unverified.
+
+---
+
 ## 2026-12-03 — Avoid testing a freed SELinux PAX context pointer
 
 - data_extract_all() retained a local pointer to the per-file PAX SELinux context, freed the allocation after setfscreatecon(), then tested the old pointer value at the function's reset label.
