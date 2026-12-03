@@ -40,7 +40,7 @@ def main():
             and "bb_tar_archive_offset_advance_tar_block" in policy,
             "shared size predicate must reject negative and oversized values")
 
-    pax = between(parser, "case 'g':", "#if ENABLE_FEATURE_TAR_GNU_EXTENSIONS")
+    pax = between(parser, "case 'g':", "process_pax_hdr(")
     require("bb_tar_extended_header_size_is_bounded(file_header->size)" in pax,
             "PAX/global-PAX size must be checked before its allocation")
     pax_skip = pax.split("if (!bb_tar_extended_header_size_is_bounded", 1)[1]
