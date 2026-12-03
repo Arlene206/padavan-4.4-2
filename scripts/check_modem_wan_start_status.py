@@ -1271,11 +1271,17 @@ assert "test_modem_hotplug_retry_mask_preserves_failed_and_coalesced_events" in 
 ).read_text()
 
 firewall_restart = compact(body(NET_SOURCE, "restart_firewall(void)"))
+firewall_rules = compact(body(NET_SOURCE, "restart_firewall_rules(int *router_mode)"))
 assert "int restart_firewall(void);" in HEADER
+assert "int restart_firewall_rules(int *router_mode);" in HEADER
 assert "int update_upnp_no_start(void);" in HEADER
+assert "firewall_status = restart_firewall_rules(&router_mode);" in firewall_restart
+assert "if (!router_mode) return firewall_status;" in firewall_restart
 assert "upnp_status = firewall_status == 0 ? update_upnp() : update_upnp_no_start();" in firewall_restart
 assert "if (upnp_status != 0)" in firewall_restart
-assert "firewall_status = start_firewall_ex();" in firewall_restart
+assert "status = get_ap_mode_status(&is_ap_mode);" in firewall_rules
+assert "if (is_ap_mode) return 0;" in firewall_rules
+assert "status = start_firewall_ex();" in firewall_rules
 assert "return rc_first_service_start_status(firewall_status, upnp_status);" in firewall_restart
 
 notify = compact(body(RC_SOURCE, "handle_notifications(void)"))
@@ -1391,13 +1397,23 @@ assert "firewall_status = restart_firewall();" in vpn_restart
 assert "vpn_server_restart_first_error(restart_status, firewall_status)" in vpn_restart
 upnp_restart = compact(body(SERVICES_EX_SOURCE, "restart_upnp(void)"))
 assert "miniupnpd_lifecycle_lock_acquire()" in upnp_restart
-assert "rc_upnp_restart_run(stop_upnp_locked, restart_firewall)" in upnp_restart
+assert "rc_upnp_restart_run(stop_upnp_locked, restart_firewall_locked)" in upnp_restart
 assert 'miniupnpd_lifecycle_lock_finish(lock_fd, ret, "restart")' in upnp_restart
-assert upnp_restart.index("miniupnpd_lifecycle_lock_acquire()") < upnp_restart.index("rc_upnp_restart_run(stop_upnp_locked, restart_firewall)") < upnp_restart.index('miniupnpd_lifecycle_lock_finish(lock_fd, ret, "restart")')
+assert upnp_restart.index("miniupnpd_lifecycle_lock_acquire()") < upnp_restart.index("rc_upnp_restart_run(stop_upnp_locked, restart_firewall_locked)") < upnp_restart.index('miniupnpd_lifecycle_lock_finish(lock_fd, ret, "restart")')
+locked_restart = compact(body(SERVICES_EX_SOURCE, "restart_firewall_locked(void)"))
+assert "restart_firewall_rules(&router_mode)" in locked_restart
+assert "rc_upnp_restart_after_firewall_locked(" in locked_restart
+assert "start_upnp_locked" in locked_restart
+assert "miniupnpd_lifecycle_lock_acquire(" not in locked_restart
+assert "update_upnp(" not in locked_restart
+assert "update_upnp_no_start(" not in locked_restart
 assert "typedef int (*rc_upnp_firewall_restart_fn)(void);" in UPNP_POLICY_SOURCE
+assert "rc_upnp_restart_after_firewall_locked" in UPNP_POLICY_SOURCE
 upnp_runner = compact(body(UPNP_POLICY_SOURCE, "rc_upnp_restart_run("))
 assert "return restart_firewall();" in upnp_runner
 assert "test_firewall_refresh_failure_is_propagated" in UPNP_TEST_SOURCE
+assert "test_locked_restart_starts_only_after_firewall_success" in UPNP_TEST_SOURCE
+assert "test_locked_restart_skips_start_after_failure_or_in_ap_mode" in UPNP_TEST_SOURCE
 for source_name, source in (("services_stor.c", STORAGE_SOURCE), ("net6.c", NET6_SOURCE), ("vpn_server.c", VPN_SERVER_SOURCE)):
     assert not any(line.strip() == "restart_firewall();" for line in source.splitlines()), (
         "unchecked firewall result remains in " + source_name
@@ -1635,10 +1651,12 @@ assert "errno = saved_errno;" in firewall_entry
 assert "int start_firewall_ex(void);" in HEADER
 
 firewall_restart = compact(body(NET_SOURCE, "restart_firewall(void)"))
-assert "firewall_status = start_firewall_ex();" in firewall_restart
+firewall_rules = compact(body(NET_SOURCE, "restart_firewall_rules(int *router_mode)"))
+assert "firewall_status = restart_firewall_rules(&router_mode);" in firewall_restart
 assert "saved_errno = errno ? errno : firewall_status;" in firewall_restart
 assert "upnp_status = firewall_status == 0 ? update_upnp() : update_upnp_no_start();" in firewall_restart
-assert firewall_restart.index("firewall_status = start_firewall_ex();") < firewall_restart.index("upnp_status = firewall_status == 0 ?")
+assert firewall_restart.index("restart_firewall_rules(&router_mode)") < firewall_restart.index("upnp_status = firewall_status == 0 ?")
+assert "status = start_firewall_ex();" in firewall_rules
 assert "return rc_first_service_start_status(firewall_status, upnp_status);" in firewall_restart
 assert "errno = saved_errno;" in firewall_restart
 print("Core firewall restore, rollback, cleanup and UPnP first-error propagation: PASS")

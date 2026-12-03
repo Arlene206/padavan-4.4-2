@@ -16,4 +16,21 @@ rc_upnp_restart_run(rc_upnp_stop_fn stop,
         return stop_status;
     return restart_firewall();
 }
+
+/* This callback runs under the lifecycle lock and must use a locked start. */
+typedef int (*rc_upnp_start_fn)(void);
+static inline int
+rc_upnp_restart_after_firewall_locked(int firewall_status, int router_mode,
+                                      rc_upnp_start_fn start_upnp_locked)
+{
+    if (router_mode != 0 && router_mode != 1)
+        return EINVAL;
+    if (firewall_status != 0)
+        return firewall_status;
+    if (router_mode == 0)
+        return 0;
+    if (start_upnp_locked == NULL)
+        return EINVAL;
+    return start_upnp_locked();
+}
 #endif /* RC_UPNP_RESTART_POLICY_H */

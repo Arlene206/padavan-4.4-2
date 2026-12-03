@@ -6,6 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RC = ROOT / "trunk/user/rc/src"
 SERVICES = (RC / "services_ex.c").read_text()
+NET = (RC / "net.c").read_text()
 LOCK = (RC / "miniupnpd_lifecycle_lock.h").read_text()
 RETRY = (RC / "lifecycle_lock_retry_policy.h").read_text()
 INADYN_LOCK = (RC / "inadyn_lifecycle_lock.h").read_text()
@@ -131,13 +132,35 @@ for wrapper_signature in ("update_upnp(void)", "update_upnp_no_start(void)"):
     wrapper = body(SERVICES, "int\n" + wrapper_signature)
     assert "update_upnp_with_start_policy(" in wrapper
 
+restart_callback = compact(body(SERVICES, "restart_firewall_locked(void)"))
+assert "restart_firewall_rules(&router_mode)" in restart_callback
+assert "rc_upnp_restart_after_firewall_locked(" in restart_callback
+assert "start_upnp_locked" in restart_callback
+for nested_lock_api in (
+    "miniupnpd_lifecycle_lock_acquire(",
+    "update_upnp(",
+    "update_upnp_no_start(",
+    "restart_firewall(",
+):
+    assert nested_lock_api not in restart_callback
+
 restart = body(SERVICES, "int\nrestart_upnp(void)")
 assert restart.index("miniupnpd_lifecycle_lock_acquire()") < restart.index(
-    "rc_upnp_restart_run(stop_upnp_locked, restart_firewall)"
+    "rc_upnp_restart_run(stop_upnp_locked, restart_firewall_locked)"
 )
-assert restart.index("rc_upnp_restart_run(stop_upnp_locked, restart_firewall)") < restart.index(
+assert restart.index("rc_upnp_restart_run(stop_upnp_locked, restart_firewall_locked)") < restart.index(
     'miniupnpd_lifecycle_lock_finish(lock_fd, ret, "restart")'
 )
+firewall_rules = compact(body(NET, "restart_firewall_rules(int *router_mode)"))
+assert "if (!router_mode)" in firewall_rules
+assert "*router_mode = 0;" in firewall_rules
+assert "get_ap_mode_status(&is_ap_mode)" in firewall_rules
+assert "if (is_ap_mode)" in firewall_rules
+assert "*router_mode = 1;" in firewall_rules
+assert "start_firewall_ex()" in firewall_rules
+firewall_wrapper = compact(body(NET, "restart_firewall(void)"))
+assert "restart_firewall_rules(&router_mode)" in firewall_wrapper
+assert "firewall_status == 0 ? update_upnp() : update_upnp_no_start()" in firewall_wrapper
 
 start = compact(body(SERVICES, "start_upnp_locked(void)"))
 assert "miniupnpd_process_presence(&scan_error)" in start

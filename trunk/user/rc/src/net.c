@@ -2116,27 +2116,44 @@ reload_nat_modules(void)
 }
 
 int
-restart_firewall(void)
+restart_firewall_rules(int *router_mode)
 {
-	int firewall_status, upnp_status;
-	int saved_errno = 0;
-	int is_ap_mode, ap_mode_status;
+	int is_ap_mode, status;
 
-	ap_mode_status = get_ap_mode_status(&is_ap_mode);
-	if (ap_mode_status != 0) {
+	if (!router_mode) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	*router_mode = 0;
+	status = get_ap_mode_status(&is_ap_mode);
+	if (status != 0) {
 		logmessage(LOGNAME,
 			   "aborting firewall restart because AP/router mode cannot be verified (status=%d)",
-			   ap_mode_status);
-		return ap_mode_status;
+			   status);
+		return status;
 	}
 	if (is_ap_mode)
 		return 0;
 
-	/* Rebuild the core ruleset, but always attempt the independent UPnP refresh. */
-	firewall_status = start_firewall_ex();
+	*router_mode = 1;
+	status = start_firewall_ex();
+	return status;
+}
+
+int
+restart_firewall(void)
+{
+	int firewall_status, upnp_status;
+	int saved_errno = 0;
+	int router_mode = 0;
+
+	firewall_status = restart_firewall_rules(&router_mode);
+	if (!router_mode)
+		return firewall_status;
 	if (firewall_status != 0)
 		saved_errno = errno ? errno : firewall_status;
 
+	/* Refresh a running daemon after a failed firewall rebuild, but do not launch one. */
 	upnp_status = firewall_status == 0 ? update_upnp() : update_upnp_no_start();
 	if (upnp_status != 0)
 		logmessage(LOGNAME, "UPnP forward refresh incomplete after firewall restart (status=%d)",

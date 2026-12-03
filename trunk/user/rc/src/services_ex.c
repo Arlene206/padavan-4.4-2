@@ -3449,6 +3449,17 @@ update_upnp_no_start(void)
 	return update_upnp_with_start_policy(0);
 }
 
+static int
+restart_firewall_locked(void)
+{
+	int router_mode = 0;
+	int firewall_status;
+
+	firewall_status = restart_firewall_rules(&router_mode);
+	return rc_upnp_restart_after_firewall_locked(
+		firewall_status, router_mode, start_upnp_locked);
+}
+
 int
 restart_upnp(void)
 {
@@ -3461,7 +3472,7 @@ restart_upnp(void)
 			   lock_errno);
 		return lock_errno;
 	}
-	ret = rc_upnp_restart_run(stop_upnp_locked, restart_firewall);
+	ret = rc_upnp_restart_run(stop_upnp_locked, restart_firewall_locked);
 	if (ret != 0)
 		logmessage(LOGNAME, "skipping firewall restart because miniupnpd is still active (status %d)", ret);
 	return miniupnpd_lifecycle_lock_finish(lock_fd, ret, "restart");
