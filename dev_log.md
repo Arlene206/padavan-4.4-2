@@ -1,3 +1,12 @@
+## 2026-12-03 — Make the PID 1 chdir assertion a valid single-line Python statement
+
+- Parent main SHA: 244019e7956a1e059972d82631f2a953f5aa0c70.
+- Exact 244 PID1 mdev #47157813029 and Process integration #47157813004 both failed at check_dev_init_boot.py:457: the line-exact assertion had its optional message split onto the next physical line after a comma, causing SyntaxError: invalid syntax. Joined the condition and message on one line; the old orphaned regex fragment is already absent.
+- Exact 244 MiniUPnP NFQUEUE #47157813012, 802.1x #47157812988, MiniUPnP select #47157812955, MiniUPnP UDP #47157812957, AI handoff docs #47157813271, USB storage #47157812964 and HTTPD #47157812879 passed. AliyunDrive WebDAV #47157813123 was still running at last poll.
+- d90 XY-C1 #47154784815 completed SUCCESS including Build XY-C1, TRX verification and artifact upload; L3 is confirmed for product-source SHA d90e0fb2d3d1df73984d947b0aebe74aa9925f0c. Physical L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Remove residual PID 1 checker fragment after exact-head parse failures
 
 - Parent main SHA: 8c6bf0dd3deec4d1be3830acbbd6849701f63efb.
