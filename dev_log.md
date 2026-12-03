@@ -1,3 +1,10 @@
+## 2026-12-03 — Correct unsigned switch link and PHY diagnostics
+
+- Continued the switch diagnostic format audit after fixing WAN PVID output. Both MTK ESW and RTL8367 \`show_status_link()\` pass an \`unsigned int link_value\` to \`printf\` but used \`%d\`; RTL8367 PHY register diagnostics also pass the unsigned PHY address expression \`(reg >> 8) & 0x1f\` to \`%d\`. Changed these four conversions to \`%u\`; speed values remain signed \`int\` and correctly retain \`%d\`.
+- Added exact source-contract checks for the unsigned link-state and PHY-address format pairs in \`.github/workflows/switch-cli-stability.yml\`.
+- Diagnosed HTTPD run #47218985785 on parent \`7c87ec40d5fe4c3cccf8fa5a616c89e5bf78064c\`: its cross-component source contract failed with \`ValueError: substring not found\` because it still searched for old PVID \`printf("%d\\n", arg)\` after production code correctly changed to \`%u\`. Independent commit \`ad2f8da3b1405075267ab1e28f49f53a6d1686ba\` corrected that stale assertion, and its exact-head HTTPD run #47219379763 passed.
+- Parent \`ad2f8da3b1405075267ab1e28f49f53a6d1686ba\`: AI handoff docs #47219379771, workflow size guard #47219379770, HTTPD security #47219379763, MiniUPnP UDP #47219379773, NFQUEUE #47219379934, select #47219379806 and 802.1x #47219379783 passed. New source changes require fresh exact-head switch CLI and XY-C1 checks; no hardware validation is implied.
+
 ## 2026-12-03 — Match WAN PVID CLI formatting to unsigned output
 
 - The MTK ESW and RTL8367 diagnostic PVID readers store the ioctl result in `unsigned int arg` but printed it with `%d`. Passing an unsigned argument to a signed `printf` conversion is a variadic format mismatch and undefined behavior, even though valid VLAN IDs are normally small.

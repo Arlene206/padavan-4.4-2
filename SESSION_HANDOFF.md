@@ -1,21 +1,21 @@
 # Current session handoff — 2026-12-03
 
-## Live checkpoint — switch port validation and PVID formatting
+## Live checkpoint — switch diagnostic format safety
 
-- Main parent before this atomic follow-up: `5c1938ec1a8db554b3fff33ee198144e898ba0d7`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- Commit `e701ad6f9262b827b7422527f785dc069749f611` hardens MTK ESW (ports 0–5) and RTL8367 (ports 0–13) static IGMP router-port masks: `-1` is the explicit disable sentinel; invalid values fail before ioctl rather than silently submitting a zero mask. Exact-head switch workflow #47218547101 completed SUCCESS, including the new GNU89 policy regression and backend source-contract checks.
-- This follow-up fixes a variadic format mismatch in both `show_vlan_pvid_wan()` functions: the ioctl writes an `unsigned int`, so the diagnostic output now uses `%u`. The switch workflow source contract checks the backend ioctl, unsigned local and matching conversion.
-- Exact-head state for parent `5c1938ec1a8db554b3fff33ee198144e898ba0d7`: BusyBox TAR #47218699356 IN_PROGRESS; XY-C1 #47218699407 IN_PROGRESS; Process inventory #47218699445 IN_PROGRESS; USB storage #47218699378 IN_PROGRESS; NVRAM transaction audit #47218699349 IN_PROGRESS; AI handoff docs #47218699409 FAILED because this handoff's required exact first-action heading was renamed. The present commit restores the exact heading; its own docs workflow must pass.
-- Other parent checks already completed SUCCESS: MiniUPnP select #47218699323, UDP receive #47218699253, NFQUEUE #47218699444 and 802.1x #47218699363.
-- XY-C1 workflow path filters include both switch backend sources. L3 requires Build XY-C1, TRX verification and artifact upload all SUCCESS on the exact source SHA. Physical MIPS/router L4 remains NOT VERIFIED.
+- Main parent before this atomic commit: \`ad2f8da3b1405075267ab1e28f49f53a6d1686ba\`. Frozen backup \`backup/pre-plugin-overhaul-2026-11-14\`: \`72f4f157a084f8184b9597ca5bf334b8080e5807\`; do not modify it.
+- Commit \`e701ad6f9262b827b7422527f785dc069749f611\` validates static IGMP router-port indexes (MTK 0–5, RTL8367 0–13, with \`-1\` disable sentinel) before hardware ioctl; exact switch workflow #47218547101 PASS. Commit \`7c87ec40d5fe4c3cccf8fa5a616c89e5bf78064c\` corrected both WAN PVID diagnostic conversions to \`%u\`; exact switch CLI #47218985771 PASS.
+- This slice fixes the remaining unsigned switch diagnostics: both backends' link-state values and RTL8367 PHY register address diagnostics now use \`%u\`. The switch CLI workflow has exact source-contract assertions for the matching unsigned arguments and format specifiers.
+- The previous HTTPD check failure #47218985785 was a stale PVID assertion, not a runtime regression. Independent commit \`ad2f8da3b1405075267ab1e28f49f53a6d1686ba\` corrected it; exact-head HTTPD #47219379763 PASS. Its AI handoff docs #47219379771, workflow-size guard #47219379770, MiniUPnP UDP #47219379773, NFQUEUE #47219379934, select #47219379806 and 802.1x #47219379783 also PASS.
+- The current slice modifies production diagnostics and the focused source contract; exact-head switch CLI and XY-C1 Actions must be checked. L3 requires Build XY-C1, TRX verification and artifact upload all SUCCESS; physical MIPS/router L4 remains NOT VERIFIED.
 - Main-only writes use one complete Git tree/commit and a non-forced expected-SHA update. Frozen backup remains read-only.
 
 ### First actions for the next session
 
-1. Fetch live `main` and the frozen backup; inspect the exact-head switch-cli-stability, AI handoff docs and XY-C1 runs for this follow-up. Fix a real source-contract/test failure atomically.
-2. Poll the parent #47218699356 BusyBox TAR and other independent Actions to completion, recording exact conclusions rather than transferring results to a different SHA.
-3. Continue the MTK PHY/switch-init audit: trace remaining status/void wrappers and PHY/link teardown callers before changing behavior. Preserve the `-1` static-port disable sentinel and backend-specific port ranges.
+1. Fetch live \`main\` and the frozen backup; inspect exact-head switch CLI, process inventory, AI docs and XY-C1 workflows for this change.
+2. Verify the source contract checks both unsigned link-state paths and both RTL8367 PHY register diagnostics. Fix any exact-head failure before treating the slice as complete.
+3. Continue the switch/PHY caller audit with concrete error/format defects only. Preserve the IGMP \`-1\` sentinel and backend-specific port ranges.
 4. Keep PID-1, DHCPv6 rollback ownership, VPN route leases, Redsocks atomic set replacement, NVRAM transactions and USB hotplug invariants intact. L4 remains unverified until physical router testing.
+
 
 ---
 
@@ -82,14 +82,19 @@ If checkpoint facts and first action remain accurate, explicitly conclude the ch
 
 ## Current repository state
 
-- Main parent before this handoff checkpoint commit: `f03db72d1bbc20d5bf431d270251bb3c2cc61a95`.
+- Main parent before this live switch-diagnostic checkpoint: `ad2f8da3b1405075267ab1e28f49f53a6d1686ba`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
 - Product source includes PID 1 SIGUSR1 fail-closed initialization; DHCPv6 start rollback ownership with matching public prototype; VPN client VCL1 route-lease ownership, paired selector and contiguous netmask validation; VPN server bounded peer identity validation; Redsocks staged atomic ipset replacement.
 - No force-push has been used. All recent main writes are fast-forward commits guarded by expected parent SHA.
 
 ## Active task
 
-### BusyBox tar PAX/GNU extension parsing and extraction safety
+### Current task — switch diagnostic format safety
+
+- Correct unsigned printf conversions in MTK/RTL link-state output and RTL8367 PHY register diagnostics; exact-head switch CLI regression is required.
+- The PVID diagnostic `%u` change and HTTPD source-contract alignment are already committed. Exact-head HTTPD validation of the checker alignment passed on `ad2f8da3b1405075267ab1e28f49f53a6d1686ba` (#47219379763).
+
+### Historical task — BusyBox tar PAX/GNU extension parsing and extraction safety
 
 - Baseline `b9c1be27a9db356cd6e6e1029a1285a9a7907abd`: BusyBox tar #47200046221, Process inventory #47200046344, USB hotplug #47200046222, HTTPD security #47200046225 and NVRAM audit #47200046414 PASS.
 - Per-file POSIX `linkpath=` support is committed as `c83a2bbfc71099fdf6278b100860d77129c36d41`; exact-head BusyBox tar #47200805953 PASSed GNU89/ASan/UBSan size tests, source contract, safe-extract unit, host tar build and PAX/GNU archive integration.
@@ -116,6 +121,11 @@ If checkpoint facts and first action remain accurate, explicitly conclude the ch
 
 ## Verification boundary
 
+- Main before the current switch diagnostic slice: \`ad2f8da3b1405075267ab1e28f49f53a6d1686ba\`; immutable backup remains \`72f4f157a084f8184b9597ca5bf334b8080e5807\`.
+- On ad2f8da, AI handoff docs #47219379771, HTTPD #47219379763, workflow size guard #47219379770, MiniUPnP UDP #47219379773, NFQUEUE #47219379934, select #47219379806 and 802.1x #47219379783 all PASS. The new production format correction has not yet been validated by exact-head Actions.
+- HTTPD #47218985785 failed on the earlier 7c SHA due to a stale assertion expecting the old signed PVID conversion; commit ad2f8da corrected the checker and its own exact-head HTTPD run passed. No HTTPD runtime failure was observed.
+- Firmware L3 for the current switch changes is pending exact-head XY-C1 Build + TRX + artifact results; hardware L4 remains NOT VERIFIED.
+
 - Historical SELinux validation ancestor `2c4938629e5af855a0c5960be42ad5645316659b`: BusyBox tar #47203686353 PASSed context-set/reset source contracts and host archive tests. The subsequent sctx lifetime correction is covered by later exact-head BusyBox PASS runs.
 - Current production source commit: `d977f7ab655ebde9539f672a24cf19fe278c6482`; current main before this handoff commit: `f03db72d1bbc20d5bf431d270251bb3c2cc61a95`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 - Latest exact-head BusyBox tar run #47206236405 on f03: PASS. All steps passed: GNU89/ASan/UBSan policy unit; PAX/GNU boundary tests; production parser/source contract; safe-extract GNU89/ASan/UBSan unit; host BusyBox tar build; malformed/oversized GNU/PAX archive integration, including per-file PAX size override, zero-size and pending-state clearing tests.
@@ -141,6 +151,8 @@ If checkpoint facts and first action remain accurate, explicitly conclude the ch
 - This follow-up additionally requires remote netmasks to be contiguous prefix masks, both for current configuration and persisted VCL1 lease records. It also repairs the malformed-mask test so it exercises the validator rather than the NULL-output guard.
 
 ## Exact first action for the next GPT
+
+Fetch current \`main\` and frozen backup first. Inspect exact-head switch CLI, process inventory, AI docs and XY-C1 Actions for the unsigned diagnostic format fixes. Confirm both switch link-state functions and RTL8367 PHY register diagnostics use format strings matching unsigned values. Do not claim firmware L3 until Build, TRX verification and artifact upload all pass on the same SHA; physical L4 remains unverified.
 
 Fetch current `main` and the frozen backup first. Inspect exact-head switch-cli-stability and AI handoff documentation Actions, then check XY-C1 Build, TRX verification and artifact upload. The PVID format fix is not validated until its own exact-head run passes. Continue with a concrete switch/PHY caller audit while unrelated Actions are pending; do not modify the frozen backup or force-push.
 

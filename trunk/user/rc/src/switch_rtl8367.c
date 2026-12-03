@@ -465,7 +465,7 @@ static int show_status_link(unsigned int cmd, unsigned int port_id)
 	if (!portname)
 		return -1;
 
-	printf("%s link state: %d\n", portname, link_value);
+	printf("%s link state: %u\n", portname, link_value);
 
 	return retVal;
 }
@@ -630,7 +630,7 @@ static int asic_reg_get(unsigned int cmd, unsigned int reg)
 		printf("Get ASIC reg 0x%04X, value: 0x%04X\n", reg, reg_value);
 		break;
 	case RTL8367_IOCTL_PHY_REG_GET:
-		printf("Get PHY %d, reg 0x%02X, value: 0x%04X\n", (reg >> 8) & 0x1f, reg & 0x1f, reg_value);
+		printf("Get PHY %u, reg 0x%02X, value: 0x%04X\n", (reg >> 8) & 0x1f, reg & 0x1f, reg_value);
 		break;
 	}
 
@@ -651,7 +651,7 @@ static int asic_reg_set(unsigned int cmd, unsigned int reg, unsigned int reg_val
 		printf("Set ASIC reg 0x%04X, value: 0x%04X\n", reg, reg_value);
 		break;
 	case RTL8367_IOCTL_PHY_REG_SET:
-		printf("Set PHY %d, reg 0x%02X, value: 0x%04X\n", (reg >> 8) & 0x1f, reg & 0x1f, reg_value);
+		printf("Set PHY %u, reg 0x%02X, value: 0x%04X\n", (reg >> 8) & 0x1f, reg & 0x1f, reg_value);
 		break;
 	}
 

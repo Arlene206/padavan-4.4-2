@@ -447,7 +447,7 @@ static int show_status_link(unsigned int cmd, unsigned int port_id)
 	if (!portname)
 		return -1;
 
-	printf("%s link state: %d\n", portname, link_value);
+	printf("%s link state: %u\n", portname, link_value);
 
 	return retVal;
 }
