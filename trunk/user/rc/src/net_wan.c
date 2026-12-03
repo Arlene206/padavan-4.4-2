@@ -4745,16 +4745,10 @@ stop_wan_locked(void)
 		}
 	}
 #endif
-	/* Release only WAN/VIPTV DHCP clients; never signal the LAN DHCP client. */
-	if (process_pidfile_signal(udhcpc_pidfiles[0], "udhcpc", SIGUSR2) != 0 &&
-	    errno != ENOENT && errno != ESRCH) {
-		logmessage(LOGNAME, "refusing WAN teardown: WAN DHCP PID identity is unknown");
-		stop_status = -1;
-		goto abort_resume_detect;
-	}
-	if (process_pidfile_signal(udhcpc_pidfiles[1], "udhcpc", SIGUSR2) != 0 &&
-	    errno != ENOENT && errno != ESRCH) {
-		logmessage(LOGNAME, "refusing WAN teardown: VIPTV DHCP PID identity is unknown");
+	/* Preflight the complete WAN/VIPTV PID-file set before releasing either client. */
+	if (signal_services_with_pidfiles(udhcpc_pidfiles, "udhcpc", SIGUSR2) != 0) {
+		logmessage(LOGNAME,
+			   "refusing WAN teardown: WAN/VIPTV DHCP PID identity set is unknown or changed");
 		stop_status = -1;
 		goto abort_resume_detect;
 	}

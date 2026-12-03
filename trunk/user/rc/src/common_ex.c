@@ -1665,6 +1665,72 @@ signal_services_by_identity(char *svc_name[], int signal_number)
 }
 
 int
+signal_services_with_pidfiles(const char *pidfile_paths[],
+			      const char *pidfile_process_name, int signal_number)
+{
+	static const struct service_lifecycle_ops ops = {
+		service_lifecycle_scan,
+		service_lifecycle_validate,
+		service_lifecycle_send_signal,
+		service_lifecycle_sleep,
+		service_lifecycle_read_pidfile
+	};
+	struct service_lifecycle_target *targets;
+	size_t count = 0, i;
+	enum service_lifecycle_result result;
+	int saved_errno;
+
+	if (!pidfile_paths || !pidfile_process_name || !*pidfile_process_name ||
+	    !service_lifecycle_notification_allowed(signal_number)) {
+		errno = EINVAL;
+		return SERVICE_LIFECYCLE_FAILED;
+	}
+	while (pidfile_paths[count])
+		count++;
+	if (count == 0)
+		return SERVICE_LIFECYCLE_STOPPED;
+	if (count > (size_t)-1 / sizeof(*targets)) {
+		errno = EOVERFLOW;
+		return SERVICE_LIFECYCLE_FAILED;
+	}
+	targets = (struct service_lifecycle_target *)calloc(count, sizeof(*targets));
+	if (!targets) {
+		errno = ENOMEM;
+		return SERVICE_LIFECYCLE_UNKNOWN;
+	}
+	for (i = 0; i < count; i++) {
+		if (!pidfile_paths[i][0]) {
+			service_lifecycle_release_targets(targets, count);
+			errno = EINVAL;
+			return SERVICE_LIFECYCLE_FAILED;
+		}
+		targets[i].name = pidfile_process_name;
+		targets[i].pidfile = pidfile_paths[i];
+	}
+
+	errno = 0;
+	result = service_lifecycle_notify_targets(targets, count, &ops, NULL,
+						  signal_number);
+	if (result == SERVICE_LIFECYCLE_UNKNOWN && errno == 0)
+		errno = EIO;
+	else if (result == SERVICE_LIFECYCLE_CHANGED && errno == 0)
+		errno = EAGAIN;
+	else if (result == SERVICE_LIFECYCLE_FAILED && errno == 0)
+		errno = EINVAL;
+	saved_errno = errno;
+	if (result != SERVICE_LIFECYCLE_STOPPED) {
+		for (i = 0; i < count; i++)
+			logmessage(LOGNAME,
+				   "identity-bound PID-file notification %d for %s (%s) incomplete (status=%d, errno=%d)",
+				   signal_number, pidfile_process_name, pidfile_paths[i],
+				   result, saved_errno);
+	}
+	service_lifecycle_release_targets(targets, count);
+	errno = saved_errno;
+	return result;
+}
+
+int
 kill_services(char* svc_name[], int wtimeout, int forcekill)
 {
 	static const struct service_lifecycle_ops ops = {

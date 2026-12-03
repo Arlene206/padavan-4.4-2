@@ -70,6 +70,7 @@ service_lifecycle_scan_target(const struct service_lifecycle_target *target,
 		snapshot->error = EINVAL;
 		return snapshot->state;
 	}
+	errno = 0;
 	state = ops->read_pidfile(context, target->pidfile, target->name, &identity);
 	snapshot->state = state;
 	if (state == PROCESS_PRESENCE_RUNNING) {
@@ -241,6 +242,30 @@ service_lifecycle_notification_allowed(int signal_number)
 }
 
 static inline enum service_lifecycle_result
+service_lifecycle_notify_targets(struct service_lifecycle_target *targets,
+				 size_t count,
+				 const struct service_lifecycle_ops *ops,
+				 void *context, int signal_number)
+{
+	enum service_lifecycle_result result;
+
+	if ((!targets && count != 0) ||
+	    !service_lifecycle_notification_allowed(signal_number) ||
+	    !ops || !ops->scan || !ops->validate || !ops->send_signal)
+		return SERVICE_LIFECYCLE_FAILED;
+	if (count == 0)
+		return SERVICE_LIFECYCLE_STOPPED;
+	if (count > (size_t)-1 / sizeof(*targets))
+		return SERVICE_LIFECYCLE_FAILED;
+
+	result = service_lifecycle_preflight(targets, count, ops, context, 1);
+	if (result == SERVICE_LIFECYCLE_STOPPED)
+		result = service_lifecycle_signal_targets(targets, count, ops,
+							  context, signal_number);
+	return result;
+}
+
+static inline enum service_lifecycle_result
 service_lifecycle_notify(char *service_names[], int signal_number,
 			 const struct service_lifecycle_ops *ops, void *context)
 {
@@ -265,10 +290,8 @@ service_lifecycle_notify(char *service_names[], int signal_number,
 	for (i = 0; i < count; i++)
 		targets[i].name = service_names[i];
 
-	result = service_lifecycle_preflight(targets, count, ops, context, 1);
-	if (result == SERVICE_LIFECYCLE_STOPPED)
-		result = service_lifecycle_signal_targets(targets, count, ops,
-							  context, signal_number);
+	result = service_lifecycle_notify_targets(targets, count, ops, context,
+						  signal_number);
 	/* release_targets owns and frees the target array. */
 	service_lifecycle_release_targets(targets, count);
 	return result;

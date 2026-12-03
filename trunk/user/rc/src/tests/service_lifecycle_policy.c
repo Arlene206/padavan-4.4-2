@@ -587,6 +587,38 @@ test_identity_bound_notification_preflights_all_targets(void)
 }
 
 static void
+test_pidfile_notification_preflights_all_targets(void)
+{
+	struct fake_service service;
+	struct fake_context context;
+	struct service_lifecycle_target targets[2];
+
+	memset(&service, 0, sizeof(service));
+	service.name = "udhcpc";
+	service.present = 1;
+	service.pidfile_path = "/var/run/udhcpc0.pid";
+	service.pidfile_present = 1;
+	fake_setup(&context, &service, 1);
+	memset(targets, 0, sizeof(targets));
+	targets[0].name = "udhcpc";
+	targets[0].pidfile = "/var/run/udhcpc0.pid";
+	targets[1].name = "udhcpc";
+	targets[1].pidfile = "/var/run/udhcpc_viptv.pid";
+
+	/* An earlier PID-file absence must not leak errno into a later read error. */
+	errno = ENOENT;
+	assert(service_lifecycle_notify_targets(targets, 2, &fake_ops, &context,
+						SIGUSR2) == SERVICE_LIFECYCLE_UNKNOWN);
+	assert(targets[0].initial.state == PROCESS_PRESENCE_RUNNING);
+	assert(targets[1].initial.state == PROCESS_PRESENCE_UNKNOWN);
+	assert(targets[1].initial.error == EIO);
+	assert(context.notification_signals == 0);
+	assert(context.term_signals == 0 && context.kill_signals == 0);
+	process_snapshot_release(&targets[0].initial);
+	process_snapshot_release(&targets[1].initial);
+}
+
+static void
 test_unknown_notification_inventory_sends_zero_signals(void)
 {
 	struct fake_service services[2];
@@ -696,6 +728,7 @@ main(void)
 	test_pidfile_identity_change_blocks_escalation();
 	test_force_only_pidfile_target_skips_term_and_joins_kill();
 	test_identity_bound_notification_preflights_all_targets();
+	test_pidfile_notification_preflights_all_targets();
 	test_unknown_notification_inventory_sends_zero_signals();
 	test_unknown_identity_preflight_sends_zero_notification_signals();
 	test_notification_api_rejects_stop_and_unsupported_signals();

@@ -141,11 +141,18 @@ assert "test_pidfile_identity_change_blocks_escalation" in lifecycle_test
 assert "test_pidfile_unknown_blocks_entire_preflight" in lifecycle_test
 assert "test_force_only_pidfile_target_skips_term_and_joins_kill" in lifecycle_test
 assert "signal_services_by_identity" in rc_header
+assert "signal_services_with_pidfiles" in rc_header
 assert "service_lifecycle_notify(svc_name, signal_number, &ops, NULL)" in common_ex
 assert "service_lifecycle_notification_allowed(signal_number)" in common_ex
+pidfile_notification = c_function_body(common_ex, "signal_services_with_pidfiles(")
+assert "service_lifecycle_notify_targets(targets, count, &ops, NULL, signal_number)" in pidfile_notification
+assert "targets[i].pidfile = pidfile_paths[i]" in pidfile_notification
+assert "service_lifecycle_notify_targets" in policy
+assert "errno = 0;\n\tstate = ops->read_pidfile" in policy
 assert "signal_services_by_identity(httpd_services, SIGUSR1)" in net_lan_notification
 assert 'doSystem("killall %s %s", "-SIGUSR1", "httpd")' not in net_lan_notification
 assert "test_identity_bound_notification_preflights_all_targets" in lifecycle_test
+assert "test_pidfile_notification_preflights_all_targets" in lifecycle_test
 assert "test_unknown_notification_inventory_sends_zero_signals" in lifecycle_test
 net_source = (root / "trunk/user/rc/src/net.c").read_text()
 storage_services = (root / "trunk/user/rc/src/services_stor.c").read_text()
@@ -1219,14 +1226,15 @@ wan_stop = net_wan.split("static int\nstop_wan_locked(void)", 1)[1].split("\n}\n
 usb_modem = (root / "trunk/user/rc/src/usb_modem.c").read_text()
 modem_remove = usb_modem.split("int\nsafe_remove_usb_modem(void)", 1)[1].split("\n}\n", 1)[0]
 assert '"udhcpc"' not in wan_stop.split("char* svcs_wan[]", 1)[1].split("};", 1)[0]
-assert "process_pidfile_signal(udhcpc_pidfiles[0], \"udhcpc\", SIGUSR2)" in wan_stop
-assert "process_pidfile_signal(udhcpc_pidfiles[1], \"udhcpc\", SIGUSR2)" in wan_stop
+wan_dhcp_signal = 'signal_services_with_pidfiles(udhcpc_pidfiles, "udhcpc", SIGUSR2)'
+assert wan_dhcp_signal in wan_stop
+assert 'process_pidfile_signal(udhcpc_pidfiles[0]' not in wan_stop
+assert 'process_pidfile_signal(udhcpc_pidfiles[1]' not in wan_stop
 wan_dhcp_stop = 'kill_services_with_pidfiles(NULL, udhcpc_pidfiles, "udhcpc", 0, 30, 0)'
 wan_daemon_stop = "kill_services(svcs_wan, 3, 1)"
 assert wan_dhcp_stop in wan_stop
 assert wan_daemon_stop in wan_stop
-assert wan_stop.index('process_pidfile_signal(udhcpc_pidfiles[0], "udhcpc", SIGUSR2)') < wan_stop.index(wan_dhcp_stop)
-assert wan_stop.index('process_pidfile_signal(udhcpc_pidfiles[1], "udhcpc", SIGUSR2)') < wan_stop.index(wan_dhcp_stop)
+assert wan_stop.index(wan_dhcp_signal) < wan_stop.index(wan_dhcp_stop)
 assert wan_stop.index(wan_dhcp_stop) < wan_stop.index(wan_daemon_stop)
 assert "killall %s %s\", \"-SIGUSR2\", \"udhcpc\"" not in wan_stop
 assert "stop_udhcpc_wan(0)" in modem_remove
