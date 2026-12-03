@@ -3186,7 +3186,8 @@ update_lan_status(int is_auto)
 	struct lan_dhcp_runtime_snapshot snapshot;
 	struct dhcp_lease_nvram_value values[LAN_DHCP_STATUS_METADATA_COUNT];
 	const char *gateway;
-	int is_ap_mode, dhcpd_enabled, ap_mode_status;
+	int is_ap_mode, dhcpd_enabled = 0, ap_mode_status;
+	int dhcpd_read_status = 0;
 	int status, rollback_status = 0;
 
 	if (is_auto)
@@ -3199,7 +3200,22 @@ update_lan_status(int is_auto)
 			   ap_mode_status);
 		return ap_mode_status;
 	}
-	dhcpd_enabled = (!is_ap_mode && is_dhcpd_enabled(0));
+	/*
+	 * Runtime gateway metadata depends on whether the router is currently
+	 * serving DHCP. The legacy boolean wrapper maps an NVRAM read error to
+	 * "disabled", which can overwrite a live DHCP gateway with the static LAN
+	 * address. Keep UNKNOWN distinct and abort before taking/publishing state.
+	 */
+	if (!is_ap_mode) {
+		dhcpd_read_status = is_dhcpd_enabled_status(0, &dhcpd_enabled);
+		if (dhcpd_read_status != 0) {
+			errno = dhcpd_read_status;
+			logmessage(LOGNAME,
+				   "LAN status update aborted because DHCP server state cannot be read (status=%d)",
+				   dhcpd_read_status);
+			return dhcpd_read_status;
+		}
+	}
 
 	status = lan_dhcp_runtime_snapshot_copy(&snapshot);
 	if (status != 0) {
@@ -3209,12 +3225,17 @@ update_lan_status(int is_auto)
 		return status;
 	}
 
-	if (is_ap_mode)
-		gateway = snapshot.ap_gateway;
-	else if (dhcpd_enabled && snapshot.dhcp_gateway[0])
-		gateway = snapshot.dhcp_gateway;
-	else
-		gateway = snapshot.static_address;
+	status = lan_dhcp_runtime_gateway_resolve(
+		is_ap_mode, dhcpd_read_status, dhcpd_enabled,
+		snapshot.ap_gateway, snapshot.dhcp_gateway,
+		snapshot.static_address, &gateway);
+	if (status != 0) {
+		errno = status;
+		logmessage(LOGNAME,
+			   "LAN status update cannot select the runtime gateway (status=%d)",
+			   status);
+		return status;
+	}
 
 	lan_dhcp_status_metadata_prepare(
 		values, snapshot.static_address, snapshot.static_netmask,

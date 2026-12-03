@@ -212,6 +212,53 @@ test_deconfig_resolver_waits_for_static_gateway_route(void)
 	assert(!dhcp_lease_deconfig_resolver_ready(ENETUNREACH, 0, 0));
 }
 
+
+static void
+test_runtime_gateway_selection_preserves_unknown_dhcp_state(void)
+{
+	const char *gateway = "stale";
+	const char *ap_gateway = "192.0.2.1";
+	const char *dhcp_gateway = "198.51.100.1";
+	const char *static_gateway = "192.0.2.254";
+
+	/* AP gateway selection is independent of router DHCP configuration. */
+	assert(lan_dhcp_runtime_gateway_resolve(
+		1, EIO, 0, ap_gateway, NULL, NULL, &gateway) == 0);
+	assert(gateway == ap_gateway);
+
+	/* A verified router DHCP service publishes the lease router. */
+	gateway = NULL;
+	assert(lan_dhcp_runtime_gateway_resolve(
+		0, 0, 1, ap_gateway, dhcp_gateway, static_gateway, &gateway) == 0);
+	assert(gateway == dhcp_gateway);
+
+	/* Disabled DHCP or a lease without a router uses static LAN address. */
+	gateway = NULL;
+	assert(lan_dhcp_runtime_gateway_resolve(
+		0, 0, 0, ap_gateway, dhcp_gateway, static_gateway, &gateway) == 0);
+	assert(gateway == static_gateway);
+	gateway = NULL;
+	assert(lan_dhcp_runtime_gateway_resolve(
+		0, 0, 1, ap_gateway, "", static_gateway, &gateway) == 0);
+	assert(gateway == static_gateway);
+
+	/* An NVRAM read error is UNKNOWN, never a static-gateway selection. */
+	gateway = "stale";
+	assert(lan_dhcp_runtime_gateway_resolve(
+		0, EIO, 0, ap_gateway, dhcp_gateway, static_gateway, &gateway) == EIO);
+	assert(gateway == NULL);
+	gateway = "stale";
+	assert(lan_dhcp_runtime_gateway_resolve(
+		0, ENODEV, 1, ap_gateway, dhcp_gateway, static_gateway, &gateway) == ENODEV);
+	assert(gateway == NULL);
+
+	assert(lan_dhcp_runtime_gateway_resolve(
+		0, 0, 0, ap_gateway, NULL, static_gateway, &gateway) == EINVAL);
+	assert(gateway == NULL);
+	assert(lan_dhcp_runtime_gateway_resolve(
+		0, 0, 0, ap_gateway, dhcp_gateway, static_gateway, NULL) == EINVAL);
+}
+
 int
 main(void)
 {
@@ -221,6 +268,7 @@ main(void)
 	test_ap_lan_protocol_mode_read_failure_fails_closed();
 	test_host_refresh_treats_unknown_mode_as_ap();
 	test_runtime_metadata_refresh_prepares_atomic_four_key_tuple();
+	test_runtime_gateway_selection_preserves_unknown_dhcp_state();
 	test_successful_lease_commit_ignores_ancillary_refresh_failure();
 	test_watchdog_and_monitor_notification_failures_are_ancillary();
 	test_ap_same_value_renew_always_refreshes_hosts();

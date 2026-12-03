@@ -161,4 +161,36 @@ lan_dhcp_hosts_refresh_ap_mode_resolve(int mode_status, int is_ap_mode,
 	return 0;
 }
 
+/*
+ * Runtime LAN gateway publication must not treat an unreadable DHCP selector
+ * as "DHCP disabled". On AP mode, retain its independent AP gateway source;
+ * on router mode, propagate an unknown selector without selecting static data.
+ */
+static inline int
+lan_dhcp_runtime_gateway_resolve(int is_ap_mode, int dhcp_read_status,
+				 int dhcpd_enabled, const char *ap_gateway,
+				 const char *dhcp_gateway, const char *static_gateway,
+				 const char **gateway)
+{
+	if (!gateway)
+		return EINVAL;
+	*gateway = NULL;
+
+	if (is_ap_mode) {
+		if (!ap_gateway)
+			return EINVAL;
+		*gateway = ap_gateway;
+		return 0;
+	}
+
+	if (dhcp_read_status != 0)
+		return dhcp_read_status;
+	if (!dhcp_gateway || !static_gateway)
+		return EINVAL;
+
+	*gateway = (dhcpd_enabled && dhcp_gateway[0]) ?
+		dhcp_gateway : static_gateway;
+	return 0;
+}
+
 #endif /* PADAVAN_LAN_DHCP_CALLBACK_POLICY_H */

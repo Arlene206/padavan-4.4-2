@@ -829,6 +829,25 @@ assert "LAN_DHCP_STATUS_METADATA_COUNT" in runtime_update
 assert "nvram_set_temp(" not in runtime_update
 assert "int update_lan_status(int is_auto);" in rc_header
 assert "test_runtime_metadata_refresh_prepares_atomic_four_key_tuple" in callback_test
+assert "test_runtime_gateway_selection_preserves_unknown_dhcp_state" in callback_test
+dhcp_state_read = "dhcpd_read_status = is_dhcpd_enabled_status(0, &dhcpd_enabled);"
+dhcp_state_guard = "if (dhcpd_read_status != 0)"
+gateway_resolve = "status = lan_dhcp_runtime_gateway_resolve("
+assert dhcp_state_read in runtime_update
+assert "is_dhcpd_enabled(0)" not in runtime_update
+assert "LAN status update aborted because DHCP server state cannot be read" in runtime_update
+assert dhcp_state_guard in runtime_update
+dhcp_read_at = runtime_update.index(dhcp_state_read)
+dhcp_guard_at = runtime_update.index(dhcp_state_guard, dhcp_read_at)
+snapshot_at = runtime_update.index("status = lan_dhcp_runtime_snapshot_copy(&snapshot);")
+gateway_at = runtime_update.index(gateway_resolve)
+metadata_prepare_at = runtime_update.index("lan_dhcp_status_metadata_prepare(")
+metadata_publish_at = runtime_update.index("status = lan_dhcp_nvram_state_publish(")
+assert dhcp_read_at < dhcp_guard_at < snapshot_at < gateway_at < metadata_prepare_at < metadata_publish_at
+gateway_failure = runtime_update.index("if (status != 0)", gateway_at)
+gateway_return = runtime_update.index("return status;", gateway_failure)
+assert gateway_failure < gateway_return < metadata_prepare_at
+
 lan_start = c_function_body(lan, "start_lan(int is_ap_mode, int do_wait)")
 metadata_update = lan_start.index("metadata_status = update_lan_status(0)")
 dhcp_launch = lan_start.index("start_udhcpc_lan(lan_ifname)")
