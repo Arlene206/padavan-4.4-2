@@ -113,12 +113,23 @@ for public, internal, operation in (
     ("start_upnp(void)", "start_upnp_locked()", "start"),
     ("stop_upnp(void)", "stop_upnp_locked()", "stop"),
     ("check_upnp_wanif_changed(char *wan_ifname)", "check_upnp_wanif_changed_locked(wan_ifname)", "WAN check"),
-    ("update_upnp(void)", "update_upnp_locked()", "update"),
 ):
     entry = body(SERVICES, "int\n" + public)
     assert entry.index("miniupnpd_lifecycle_lock_acquire()") < entry.index(internal)
     assert entry.index(internal) < entry.index("miniupnpd_lifecycle_lock_finish(")
     assert f'"{operation}"' in entry
+
+update_entry = body(SERVICES, "update_upnp_with_start_policy(int allow_start)")
+assert update_entry.index("miniupnpd_lifecycle_lock_acquire()") < update_entry.index(
+    "update_upnp_locked(allow_start)"
+)
+assert update_entry.index("update_upnp_locked(allow_start)") < update_entry.index(
+    "miniupnpd_lifecycle_lock_finish("
+)
+assert '"update"' in update_entry and '"no-start update"' in update_entry
+for wrapper_signature in ("update_upnp(void)", "update_upnp_no_start(void)"):
+    wrapper = body(SERVICES, "int\n" + wrapper_signature)
+    assert "update_upnp_with_start_policy(" in wrapper
 
 restart = body(SERVICES, "int\nrestart_upnp(void)")
 assert restart.index("miniupnpd_lifecycle_lock_acquire()") < restart.index(
