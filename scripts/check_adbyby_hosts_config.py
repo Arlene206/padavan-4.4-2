@@ -592,18 +592,29 @@ require("if ! add_rules" in start and "return 1" in start,
 require("if ! add_rules" in updater and "return 1" in updater,
         "update/restart must not relaunch after managed rule preparation fails")
 process_identity = function_body(source, "adbyby_process_identity")
+process_start_time = function_body(source, "adbyby_read_process_start_time")
 process_snapshot = function_body(source, "adbyby_process_snapshot")
 stop_daemon = function_body(source, "adbyby_stop_daemon")
 process_state = function_body(source, "adbyby_process_state")
 require("if adbyby_pid_output=$(pidof adbyby 2>/dev/null); then" in process_snapshot
         and "adbyby_pid_status=$?" in process_snapshot,
         "pidof result must be captured safely under errexit")
-require('readlink "$adbyby_identity_dir/exe"' in process_identity and
+identity_initial_stat = process_identity.index(
+        'adbyby_read_process_start_time "$adbyby_identity_pid"'
+)
+identity_exe = process_identity.index('readlink "$adbyby_identity_dir/exe"')
+identity_recheck_stat = process_identity.rindex(
+        'adbyby_read_process_start_time "$adbyby_identity_pid"'
+)
+require('start_time = $20' in process_start_time and
+        process_identity.count('adbyby_read_process_start_time "$adbyby_identity_pid"') == 2 and
+        identity_initial_stat < identity_exe < identity_recheck_stat and
+        '[ "$adbyby_identity_recheck_start" = "$adbyby_identity_start" ] || return 2' in process_identity and
+        'readlink "$adbyby_identity_dir/exe"' in process_identity and
         '"$PROG_PATH/adbyby"' in process_identity and
         '"$PROG_PATH/adbyby (deleted)"' in process_identity and
-        'start_time = $20' in process_identity and
         'ADBYBY_PROC_ROOT' in source,
-        "Adbyby process inventory must bind the exact executable and /proc start_time")
+        "Adbyby process identity must bind the executable between matching pre/post procfs start_time samples")
 require('adbyby_process_ids="$adbyby_process_ids' in process_snapshot and
         'adbyby_stop_process_ids="$adbyby_process_ids"' in stop_daemon and
         'adbyby_process_identity "$adbyby_stop_pid"' in stop_daemon and
@@ -615,7 +626,9 @@ require("Multiple validated PIDs are signalled individually" in stop_test and
         "kill:-TERM 123" in stop_test and "kill:-TERM 456" in stop_test and
         "same-name decoys with another executable are not signalled: PASS" in stop_test and
         "unverifiable process metadata blocks signal and cleanup: PASS" in stop_test and
-        "PID start-time replacement is not signalled: PASS" in stop_test,
+        "PID start-time replacement is not signalled: PASS" in stop_test and
+        "mixed PID/executable observations were accepted" in stop_test and
+        "mixed-pid-executable-snapshot" in stop_test,
         "Adbyby stop regressions must cover multi-PID, decoy, unknown metadata and PID reuse")
 
 require("adbyby_close ||" in updater and

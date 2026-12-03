@@ -294,6 +294,44 @@ if adbyby_close; then fail "malformed process metadata was accepted as absent"; 
 assert_no_cleanup malformed-process-identity
 echo "unverifiable process metadata blocks signal and cleanup: PASS"
 
+# If PID reuse occurs between the initial stat sample and executable
+# resolution, the mixed snapshot is UNKNOWN and must not authorize cleanup.
+echo running > "$state_file"
+ADBYBY_TEST_PID_OUTPUT=791
+export ADBYBY_TEST_PID_OUTPUT
+adbyby_test_add_process 791 "$PROG_PATH/adbyby" 6000
+ADBYBY_TEST_RACE_TRIGGER="$tmp/exe-race-trigger"
+export ADBYBY_TEST_RACE_TRIGGER
+ADBYBY_TEST_RACE_DURING_EXE_LOOKUP=1
+export ADBYBY_TEST_RACE_DURING_EXE_LOOKUP
+readlink()
+{
+	if [ "${ADBYBY_TEST_RACE_DURING_EXE_LOOKUP:-0}" = 1 ] &&
+	   [ "$#" -eq 1 ] &&
+	   [ "$1" = "$ADBYBY_PROC_ROOT/791/exe" ] &&
+	   [ ! -e "$ADBYBY_TEST_RACE_TRIGGER" ]; then
+		adbyby_test_old_exe=$(/usr/bin/readlink "$1") || return $?
+		: > "$ADBYBY_TEST_RACE_TRIGGER"
+		printf '791 (adbyby) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 6001\n' > "$ADBYBY_PROC_ROOT/791/stat"
+		ln -sfn /bin/sleep "$1"
+		printf '%s\n' "$adbyby_test_old_exe"
+		return 0
+	fi
+	/usr/bin/readlink "$@"
+}
+: > "$events_file"
+if adbyby_close; then fail "mixed PID/executable observations were accepted"; fi
+[ -e "$ADBYBY_TEST_RACE_TRIGGER" ] || fail "PID-reuse injection did not run during executable lookup"
+[ "$(awk '{print $NF}' "$ADBYBY_PROC_ROOT/791/stat")" = 6001 ] || fail "replacement start_time was not installed"
+[ "$(/usr/bin/readlink "$ADBYBY_PROC_ROOT/791/exe")" = /bin/sleep ] || fail "replacement executable was not installed"
+[ "$(event_count 'kill:-TERM 791')" -eq 0 ] || fail "replacement PID received TERM"
+assert_no_cleanup mixed-pid-executable-snapshot
+unset -f readlink
+unset ADBYBY_TEST_RACE_TRIGGER ADBYBY_TEST_RACE_DURING_EXE_LOOKUP
+rm -rf "$ADBYBY_PROC_ROOT/791"
+ADBYBY_TEST_PID_OUTPUT=123
+export ADBYBY_TEST_PID_OUTPUT
+
 # A PID reused by the same executable after inventory must not receive TERM.
 echo running > "$state_file"
 ADBYBY_TEST_PID_OUTPUT=123

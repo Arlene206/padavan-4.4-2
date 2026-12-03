@@ -74,22 +74,13 @@ adbyby_start()
 
 # Use procfs executable identity and start_time, not the spoofable comm
 # name returned by pidof. The stat parser handles ')' inside comm correctly.
-adbyby_process_identity()
+adbyby_read_process_start_time()
 {
-	adbyby_identity_pid="$1"
-	case "$adbyby_identity_pid" in
-		''|0|1|0*|*[!0-9]*) return 1 ;;
-	esac
-	adbyby_identity_dir="$ADBYBY_PROC_ROOT/$adbyby_identity_pid"
-	[ -d "$adbyby_identity_dir" ] || return 1
-	[ -L "$adbyby_identity_dir/exe" ] || return 2
-	adbyby_identity_exe=$(readlink "$adbyby_identity_dir/exe" 2>/dev/null) || return 2
-	case "$adbyby_identity_exe" in
-		"$PROG_PATH/adbyby"|"$PROG_PATH/adbyby (deleted)") ;;
-		*) return 1 ;;
-	esac
-	[ -r "$adbyby_identity_dir/stat" ] && [ -f "$adbyby_identity_dir/stat" ] || return 2
-	adbyby_identity_start=$(awk '
+	adbyby_stat_pid="$1"
+	adbyby_stat_dir="$ADBYBY_PROC_ROOT/$adbyby_stat_pid"
+	[ -d "$adbyby_stat_dir" ] || return 1
+	[ -r "$adbyby_stat_dir/stat" ] && [ -f "$adbyby_stat_dir/stat" ] || return 2
+	adbyby_stat_start=$(awk '
 		NR != 1 { invalid = 1 }
 		NR == 1 {
 			sub(/^.*\) /, "")
@@ -105,11 +96,47 @@ adbyby_process_identity()
 				exit 1
 			print start_time
 		}
-	' "$adbyby_identity_dir/stat" 2>/dev/null) || return 2
-	case "$adbyby_identity_start" in
+	' "$adbyby_stat_dir/stat" 2>/dev/null) || {
+		[ -d "$adbyby_stat_dir" ] || return 1
+		return 2
+	}
+	case "$adbyby_stat_start" in
 		''|*[!0-9]*) return 2 ;;
 	esac
-	printf '%s\n' "$adbyby_identity_start"
+	printf '%s\n' "$adbyby_stat_start"
+}
+
+adbyby_process_identity()
+{
+	adbyby_identity_pid="$1"
+	case "$adbyby_identity_pid" in
+		''|0|1|0*|*[!0-9]*) return 1 ;;
+	esac
+	adbyby_identity_dir="$ADBYBY_PROC_ROOT/$adbyby_identity_pid"
+	[ -d "$adbyby_identity_dir" ] || return 1
+
+	# /proc/PID/exe and /proc/PID/stat are independent reads. Bracket the
+	# executable lookup with start_time samples and fail closed if they differ.
+	adbyby_identity_start=$(adbyby_read_process_start_time "$adbyby_identity_pid") || return $?
+	if [ -n "${2:-}" ] && [ "$adbyby_identity_start" != "$2" ]; then
+		return 1
+	fi
+
+	[ -L "$adbyby_identity_dir/exe" ] || return 2
+	if adbyby_identity_exe=$(readlink "$adbyby_identity_dir/exe" 2>/dev/null); then
+		:
+	else
+		[ -d "$adbyby_identity_dir" ] || return 1
+		return 2
+	fi
+	case "$adbyby_identity_exe" in
+		"$PROG_PATH/adbyby"|"$PROG_PATH/adbyby (deleted)") ;;
+		*) return 1 ;;
+	esac
+
+	adbyby_identity_recheck_start=$(adbyby_read_process_start_time "$adbyby_identity_pid") || return $?
+	[ "$adbyby_identity_recheck_start" = "$adbyby_identity_start" ] || return 2
+	printf '%s\n' "$adbyby_identity_recheck_start"
 }
 
 # pidof only enumerates candidates; only verified executable identities count.
