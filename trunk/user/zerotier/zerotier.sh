@@ -1856,7 +1856,7 @@ zerotier_read_process_start_time() {
 			rest = substr(stat_line, close_pos + 2)
 			count = split(rest, field, /[[:space:]]+/)
 			if (count < 20 ||
-			    field[1] !~ /^[A-Za-z]$/ ||
+			    field[1] !~ /^[RSDZTtXxKWPI]$/ ||
 			    field[20] !~ /^[0-9]+$/) {
 				invalid = 1
 				next

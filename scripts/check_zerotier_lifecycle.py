@@ -134,7 +134,8 @@ identity_cmdline = process_matches_body.index('"$zt_match_cmdline"')
 identity_final_stat = process_matches_body.rindex(
         'zerotier_read_process_start_time "$zt_match_pid"'
 )
-require('field[20] !~ /^[0-9]+$/' in process_start_time_body and
+require('field[1] !~ /^[RSDZTtXxKWPI]$/' in process_start_time_body and
+        'field[20] !~ /^[0-9]+$/' in process_start_time_body and
         process_matches_body.count('zerotier_read_process_start_time "$zt_match_pid"') == 2 and
         identity_initial_stat < identity_exe < identity_cmdline < identity_final_stat and
         '[ "$zt_match_start_after" = "$zt_match_start_before" ] || return 2' in process_matches_body and

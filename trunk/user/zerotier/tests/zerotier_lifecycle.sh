@@ -116,10 +116,11 @@ test_proc_add() {
 	test_proc_config="${4:-$config_path}"
 	test_proc_start="${5-}"
 	[ -n "$test_proc_start" ] || test_proc_start=100
+	test_proc_state="${6:-S}"
 	mkdir -p "$ZT_PROC_ROOT/$test_proc_pid"
 	printf '%s\n' zerotier-one > "$ZT_PROC_ROOT/$test_proc_pid/comm"
-	printf '%s (zerotier-one) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 %s\n' \
-		"$test_proc_pid" "$test_proc_start" > "$ZT_PROC_ROOT/$test_proc_pid/stat"
+	printf '%s (zerotier-one) %s 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 %s\n' \
+		"$test_proc_pid" "$test_proc_state" "$test_proc_start" > "$ZT_PROC_ROOT/$test_proc_pid/stat"
 	ln -s "$test_proc_exe" "$ZT_PROC_ROOT/$test_proc_pid/exe"
 	printf '%s\000%s\000' "$test_proc_argv0" "$test_proc_config" > "$ZT_PROC_ROOT/$test_proc_pid/cmdline"
 }
@@ -675,6 +676,24 @@ fi
 [ ! -s "$TEST_KILL_LOG" ] || fail "stop signalled a process whose argv only spoofed the ZeroTier identity"
 [ ! -s "$TEST_SLEEP_LOG" ] || fail "stop waited for a non-matching newline-containing process"
 echo "newline-containing argv cannot spoof exact ZeroTier process identity: PASS"
+
+# Invalid one-letter task states are not a valid procfs observation.
+: > "$TEST_KILL_LOG"
+: > "$TEST_SLEEP_LOG"
+test_proc_reset
+test_proc_add 4326 "$PROG" "$PROG" "$config_path" 100 Q
+if zerotier_process_matches 4326; then
+	fail "process identity accepted an invalid procfs task-state byte"
+else
+	zt_invalid_state_status=$?
+fi
+[ "$zt_invalid_state_status" -eq 2 ] || fail "invalid task state returned $zt_invalid_state_status instead of UNKNOWN"
+if kill_z; then
+	fail "stop treated an invalid procfs task state as ABSENT"
+fi
+[ ! -s "$TEST_KILL_LOG" ] || fail "invalid procfs task state authorized a signal"
+[ ! -s "$TEST_SLEEP_LOG" ] || fail "invalid procfs task state triggered stop waits"
+echo "invalid procfs task-state bytes fail closed without signalling: PASS"
 
 # Recycle a PID during signal-time executable lookup. The earlier stat and
 # exe/cmdline observations must not be combined into a signalable identity.
