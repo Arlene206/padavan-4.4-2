@@ -663,10 +663,14 @@ jobs:
               assert pr_filters.count(path) == 1, f"pull_request path missing/duplicated: {path}"
 
           xy_filters = xy_workflow.split("  workflow_dispatch:", 1)[0]
+          xy_source_paths = xy_workflow.split("  workflow_dispatch:", 1)[0]
+          assert '"trunk/user/rc/src/services.c"' in xy_source_paths
           for path in (
               "trunk/user/rc/src/watchdog_ntp_policy.h",
               "trunk/user/rc/src/watchdog_signal_policy.h",
               "trunk/user/rc/src/watchdog_process_executable_policy.h",
+              "trunk/user/rc/src/watchdog_cpu_restart_policy.h",
+              "trunk/user/rc/src/tests/watchdog_cpu_restart_policy.c",
           ):
               quoted = '"' + path + '"'
               assert xy_filters.count(quoted) == 1, "XY-C1 push path missing/duplicated: " + path
