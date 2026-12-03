@@ -2034,7 +2034,7 @@ jobs:
           assert ipoe_static_config.index(address_clear) < ipoe_static_config.index('set_wan_unit_error_status(unit, wan_err);')
           static_finish = wan_start[wan_start.index("/* We are done configuration */"):]
           assert "if (!wan_err)" in static_finish
-          assert static_finish.index("if (!wan_err)") < static_finish.index("wan_up(wan_ifname, unit, 1);") < static_finish.index("wan_upnp_status = update_upnp();")
+          assert static_finish.index("if (!wan_err)") < static_finish.index("wan_up(wan_ifname, unit, 1);") < static_finish.index("wan_upnp_status = wan_up_status == 0 ? update_upnp() : update_upnp_no_start();")
           assert "int ipv6_status = wan6_up(wan_ifname, unit);" in wan_start
           assert wan_start.index("/* We are done configuration */") < wan_start.index("int ipv6_status = wan6_up(wan_ifname, unit);")
 
