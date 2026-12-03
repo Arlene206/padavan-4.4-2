@@ -12,7 +12,8 @@ TEST_LOG="$TEST_TMP/launcher.log"
 TEST_SAVE_LOG="$TEST_TMP/save.log"
 TEST_PROC_ROOT="$TEST_TMP/proc"
 RED_SOCKS_PROC_ROOT="$TEST_PROC_ROOT"
-mkdir -p "$TEST_PROC_ROOT"
+mkdir -p "$TEST_PROC_ROOT/1"
+printf '%s\\n' "1 (init) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 2000" > "$TEST_PROC_ROOT/1/stat"
 export TEST_STATE TEST_SIGNALS TEST_SLEEP_LOG TEST_START_LOG TEST_LOG TEST_SAVE_LOG TEST_PROC_ROOT RED_SOCKS_PROC_ROOT
 
 BINARY_NAME=redsocks
@@ -29,7 +30,7 @@ sync_test_proc() {
   local state start_time exe_target
   state=$(cat "$TEST_STATE")
   case "$state" in
-    running|stuck|replaced)
+    running|stuck|replaced|false-negative-running)
       start_time=4000
       [[ "$state" == replaced ]] && start_time=5000
       mkdir -p "$TEST_PROC_ROOT/12345"
@@ -47,6 +48,7 @@ pidof() {
   sync_test_proc
   case "$(cat "$TEST_STATE")" in
     running|stuck|replaced) echo 12345; return 0 ;;
+    false-negative-running) return 1 ;;
     error) return 2 ;;
     malformed) echo "12345 nope"; return 0 ;;
     empty-success) return 0 ;;
@@ -155,6 +157,22 @@ done
 reset error
 if func_start; then fail "start accepted UNKNOWN process inventory"; fi
 [[ ! -s "$TEST_START_LOG" && ! -s "$TEST_SIGNALS" ]] || fail "UNKNOWN start launched or signalled a daemon"
+
+# BusyBox pidof may report ABSENT for a live process when procfs enumeration
+# is incomplete. The validated procfs fallback must still find and stop it.
+reset false-negative-running
+func_stop || fail "procfs fallback did not find a live Redsocks process hidden by pidof"
+[[ "$(cat "$TEST_SIGNALS")" == "-TERM 12345" ]] || fail "procfs fallback did not signal the captured daemon"
+[[ "$(cat "$TEST_STATE")" == absent ]] || fail "procfs fallback stop did not observe final absence"
+echo "Redsocks procfs fallback catches pidof false-negative before stop: PASS"
+
+# An unavailable procfs root cannot be treated as a complete empty inventory.
+reset absent
+saved_proc_root="$RED_SOCKS_PROC_ROOT"
+RED_SOCKS_PROC_ROOT="$TEST_TMP/missing-proc"
+if redsocks_process_state; then fail "missing procfs root was accepted as RUNNING"; else procfs_status=$?; fi
+[[ "$procfs_status" == 2 ]] || fail "missing procfs root returned status $procfs_status"
+RED_SOCKS_PROC_ROOT="$saved_proc_root"
 
 # A PID recycled under the same comm is not the original daemon and must not
 # receive KILL after the bounded TERM wait.

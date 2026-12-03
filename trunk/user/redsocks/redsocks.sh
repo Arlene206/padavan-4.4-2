@@ -92,6 +92,82 @@ redsocks_read_identity()
 	return 0
 }
 
+
+# pidof status 1 is ambiguous on BusyBox. Confirm absence from a complete
+# procfs snapshot before allowing a new daemon to start or a stop to succeed.
+redsocks_procfs_state()
+{
+	local pid proc_dir proc_listing numeric_found=0 status postscan_output
+
+	[ -d "$RED_SOCKS_PROC_ROOT" ] &&
+		[ -r "$RED_SOCKS_PROC_ROOT" ] &&
+		[ -x "$RED_SOCKS_PROC_ROOT" ] || return 2
+	command -v ls >/dev/null 2>&1 || return 2
+	proc_listing=$(ls -1 "$RED_SOCKS_PROC_ROOT" 2>/dev/null) || return 2
+	[ -n "$proc_listing" ] || return 2
+
+	while IFS= read -r pid; do
+		case "$pid" in
+			''|*[!0-9]*) continue ;;
+			0*) return 2 ;;
+		esac
+		proc_dir="$RED_SOCKS_PROC_ROOT/$pid"
+		[ -d "$proc_dir" ] || continue
+		numeric_found=1
+
+		if redsocks_read_stat_identity "$pid"; then
+			status=0
+		else
+			status=$?
+		fi
+		case "$status" in
+			0) ;;
+			1) continue ;;
+			*)
+				[ -d "$proc_dir" ] || continue
+				return 2
+				;;
+		esac
+		case "$redsocks_stat_state" in Z|X|x) continue ;; esac
+		[ "$redsocks_stat_comm" = "$BINARY_NAME" ] || continue
+
+		if redsocks_read_identity "$pid"; then
+			status=0
+		else
+			status=$?
+		fi
+		case "$status" in
+			0)
+				[ -z "${redsocks_identity_start[$pid]+present}" ] || return 2
+				redsocks_pids+=("$pid")
+				redsocks_identity_start["$pid"]="$redsocks_identity_start_time"
+				;;
+			1) continue ;;
+			*)
+				[ -d "$proc_dir" ] || continue
+				return 2
+				;;
+		esac
+	done <<EOF
+$proc_listing
+EOF
+
+	[ "$numeric_found" -eq 1 ] || return 2
+	# A matching process found in the snapshot is RUNNING. Its PID/start-time
+	# identity is retained for the existing signal-time revalidation.
+	[ "${#redsocks_pids[@]}" -gt 0 ] && return 0
+
+	# Close the start race: if a matching process appears after the snapshot,
+	# do not publish ABSENT based on the older directory listing.
+	if postscan_output=$(pidof "$BINARY_NAME" 2>/dev/null); then
+		return 2
+	else
+		status=$?
+	fi
+	[ "$status" -eq 1 ] && [ -z "$postscan_output" ] && return 1
+	return 2
+}
+
 redsocks_process_state()
 {
 	local pid status
@@ -121,7 +197,11 @@ redsocks_process_state()
 		done
 		return 0
 		;;
-	1) [ -z "$redsocks_pid_output" ] && return 1; return 2 ;;
+	1)
+		[ -z "$redsocks_pid_output" ] || return 2
+		redsocks_procfs_state
+		return $?
+		;;
 	*) return 2 ;;
 	esac
 }

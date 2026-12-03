@@ -21,6 +21,7 @@ def body(signature):
     return match.group(1)
 
 state = body("redsocks_process_state()")
+procfs_state = body("redsocks_procfs_state()")
 stat_identity = body("redsocks_read_stat_identity()")
 identity = body("redsocks_read_identity()")
 signal_snapshot = body("redsocks_signal_snapshot()")
@@ -37,6 +38,14 @@ require('pidof "$BINARY_NAME"' in state and 'redsocks_pid_status' in state and
         'redsocks_read_identity "$pid"' in state and 'redsocks_identity_start' in state and
         'return 2' in state and 'return 1' in state and 'return 0' in state,
         "process inventory must validate target executable and preserve PID/start-time identities")
+require('redsocks_procfs_state' in state and
+        'return $?' in state and
+        'ls -1 "$RED_SOCKS_PROC_ROOT"' in procfs_state and
+        'redsocks_read_stat_identity "$pid"' in procfs_state and
+        'redsocks_read_identity "$pid"' in procfs_state and
+        'numeric_found' in procfs_state and
+        'postscan_output' in procfs_state,
+        "pidof status 1 must be resolved through a complete, identity-checked procfs inventory before ABSENT")
 require('stat_fields[19]' in stat_identity and 'readlink -f "$BINARY_PATH"' in identity and
         'readlink "$RED_SOCKS_PROC_ROOT/$pid/exe"' in identity and
         'redsocks_stat_start_time' in identity and 'return 2' in identity,
@@ -122,7 +131,7 @@ require('local redsocks_config_tmp_dir="" redsocks_config_tmp="" redsocks_config
 require('if [ "${RED_SOCKS_TEST_MODE:-0}" != 1 ]; then' in source and
         'case "$ARG1" in' in source,
         "test mode must skip only the CLI dispatcher while preserving production function definitions")
-for marker in ("UNKNOWN inventory", "UNKNOWN after TERM", "sleep failure",
+for marker in ("UNKNOWN inventory", "pidof false-negative", "procfs root", "UNKNOWN after TERM", "sleep failure",
                "force stop signal sequence incorrect", "stuck daemon was reported stopped",
                "replacement daemon launched after failed stop",
                "delayed detached child", "ABSENT startup timeout",
