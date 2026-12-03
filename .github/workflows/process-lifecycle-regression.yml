@@ -30,6 +30,8 @@ on:
       - "scripts/check_firmware_update_notification.py"
       - "trunk/user/sqm-qos/files/usr/lib/sqm/run.sh"
       - "trunk/user/sqm-qos/tests/run_status.sh"
+      - "trunk/user/sqm-qos/files/usr/lib/sqm/start-sqm"
+      - "trunk/user/sqm-qos/tests/start_status.sh"
       - "trunk/user/shared/src/notify_rc.c"
       - "trunk/user/shared/src/tests/notify_rc_status.c"
       - "trunk/user/shared/src/rc_notify_queue.h"
@@ -391,6 +393,8 @@ on:
       - "scripts/check_firmware_update_notification.py"
       - "trunk/user/sqm-qos/files/usr/lib/sqm/run.sh"
       - "trunk/user/sqm-qos/tests/run_status.sh"
+      - "trunk/user/sqm-qos/files/usr/lib/sqm/start-sqm"
+      - "trunk/user/sqm-qos/tests/start_status.sh"
       - "trunk/user/shared/src/notify_rc.c"
       - "trunk/user/shared/src/tests/notify_rc_status.c"
       - "trunk/user/shared/src/rc_notify_queue.h"
@@ -1869,6 +1873,11 @@ jobs:
           sh -n trunk/user/sqm-qos/files/usr/lib/sqm/run.sh
           sh -n trunk/user/sqm-qos/tests/run_status.sh
           sh trunk/user/sqm-qos/tests/run_status.sh
+      - name: Exercise SQM start failure and partial-state rollback regression
+        run: |
+          sh -n trunk/user/sqm-qos/files/usr/lib/sqm/start-sqm
+          sh -n trunk/user/sqm-qos/tests/start_status.sh
+          sh trunk/user/sqm-qos/tests/start_status.sh
       - name: Compile and run MiniUPnP atomic config publication regression
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \

@@ -47,6 +47,26 @@ fi
 
 sqm_trace; sqm_trace "$(date): Starting." # Add some space and a date stamp to verbose log output and log files to separate runs
 sqm_log "Starting SQM script: ${SCRIPT} on ${IFACE}, in: ${DOWNLINK} Kbps, out: ${UPLINK} Kbps"
-sqm_start && write_state_file ${STATE_FILE} ${ALL_SQM_VARS} && sqm_log "${SCRIPT} was started on ${IFACE} successfully"
+if sqm_start; then
+    if write_state_file "${STATE_FILE}" ${ALL_SQM_VARS}; then
+        sqm_log "${SCRIPT} was started on ${IFACE} successfully"
+        exit 0
+    else
+        start_status=$?
+        sqm_error "Failed to write SQM state file on ${IFACE} (status=${start_status})"
+    fi
+else
+    start_status=$?
+    sqm_error "Failed to start SQM on ${IFACE} (status=${start_status})"
+fi
 
-exit 0
+# A failed start can leave qdiscs, filters or an IFB partially installed.
+# Best-effort cleanup keeps the failed launch from being reported as active.
+sqm_stop
+if rm -f "${STATE_FILE}"; then
+    :
+else
+    cleanup_status=$?
+    sqm_error "Unable to remove partial SQM state file (status=${cleanup_status})"
+fi
+exit "${start_status}"

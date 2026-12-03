@@ -21,6 +21,7 @@ wireguard_source = (ROOT / "trunk/user/wireguard/wireguard.sh").read_text()
 wireguard_test_source = (ROOT / "trunk/user/wireguard/tests/wireguard_lifecycle.sh").read_text()
 aliddns_source = (ROOT / "trunk/user/aliddns/aliddns.sh").read_text()
 sqm_run_source = (ROOT / "trunk/user/sqm-qos/files/usr/lib/sqm/run.sh").read_text()
+sqm_start_source = (ROOT / "trunk/user/sqm-qos/files/usr/lib/sqm/start-sqm").read_text()
 services_source = (RC_DIR / "services.c").read_text()
 cflags = (ROOT / "trunk/user/cflags.mk").read_text()
 
@@ -154,6 +155,12 @@ assert 'if [ "$ACTION" = "status" ]; then' in sqm_run_source
 assert sqm_run_source.index('if [ "$ACTION" = "status" ]; then') < sqm_run_source.index("update-available-qdiscs")
 assert "nvram" not in sqm_status
 assert 'exit "$stop_status"' in sqm_run_source
+assert "if sqm_start; then" in sqm_start_source
+assert 'if write_state_file "${STATE_FILE}"' in sqm_start_source
+assert "start_status=$?" in sqm_start_source
+assert "sqm_stop" in sqm_start_source
+assert 'rm -f "${STATE_FILE}"' in sqm_start_source
+assert 'exit "${start_status}"' in sqm_start_source
 aldriver_presence = block(rc_source, "firmware_update_aldriver_process_presence(")
 assert 'system("/usr/bin/aliyundrive-webdav.sh status")' in aldriver_presence
 assert "WIFEXITED(wait_status)" in aldriver_presence

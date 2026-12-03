@@ -1,3 +1,12 @@
+## 2026-12-03 — Propagate SQM startup failures and roll back partial setup
+
+- Fixed a fail-open result in `start-sqm`: the old `sqm_start && write_state_file ...` chain was followed by unconditional `exit 0`, so a failed qdisc start or state publication could be reported as successful to RC and firmware rollback.
+- The launcher now returns the original startup/state-write status, attempts the shaper's cleanup hook after either failure, removes any partially written state marker, and only reports success after both setup and state publication succeed.
+- Added a shell regression for shaper failure, partial state-file write failure (including preserving the primary status when cleanup itself reports an error), and the successful path. Wired it into Process lifecycle path filters and execution, and added a source contract.
+- Prototype regression execution in the session container passed with mocked SQM helpers and the Linux loopback interface. Exact repository-source Actions are still required; no target firmware or router validation is claimed.
+
+---
+
 ## 2026-12-03 — Repair exact-SHA source-contract regressions
 
 - Exact SHA `792c7e65dc585f6f04063f0c1fdaa35998365de5`: Process fail-closed #47072051735 failed only in the C snapshot policy test because index 6 was asserted twice in the 16-slot reverse-order fixture; XY-C1 #47072050869 stopped in the notification checker because it incorrectly searched for APP_WIREGUARD in the outer snapshot body rather than its dedicated helper.
