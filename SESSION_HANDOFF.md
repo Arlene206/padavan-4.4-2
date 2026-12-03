@@ -12,7 +12,7 @@
 
 - The two MiniUPnP production defects and the restart diagnostic correction are implemented and source-level regressions/checkers are green.
 - Remaining release gate: complete exact-source XY-C1 L3 verification for production SHA `bde13f9e4266128dc0c1c04560878fb140af005a`. Build is in progress; TRX verification and artifact upload are pending. Do not report firmware L3 until all three pass on that exact SHA.
-- The current documentation-contract failure was caused by missing required headings in this handoff, not source behavior. Restore the canonical `## Active task` and `## Verification boundary` headings, then rerun the exact-head documentation contract.
+- The prior AI handoff check #47012989871 failed because the handoff lacked the required `## Active task` heading. Commit `5964e13d4ce9533ea753255192fef3700fbe8a91` restored both `## Active task` and `## Verification boundary`; exact-head rerun #47013159504 was QUEUED at the last poll. Poll the latest main's AI handoff contract after this correction.
 
 ## Closed production defects
 
