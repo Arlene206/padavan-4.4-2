@@ -1244,6 +1244,36 @@ kill_process() {
 	return "$status"
 }
 
+# Report the complete Shadowsocks daemon group with the same tri-state
+# inventory used by stop operations. An incomplete daemon or monitor scan is
+# UNKNOWN even when another member is visible.
+ss_service_presence() {
+	local daemon_status
+	local monitor_status
+
+	if ss_named_processes_state \
+		v2ray xray \
+		ss-redir ssr-redir ss-local \
+		trojan ipt2socks srelay ssr-server \
+		chinadns-ng dns2tcp dnsproxy microsocks; then
+		daemon_status=0
+	else
+		daemon_status=$?
+	fi
+	if ss_process_pattern_state '/usr/bin/ss-monitor'; then
+		monitor_status=0
+	else
+		monitor_status=$?
+	fi
+
+	case "$daemon_status:$monitor_status" in
+		2:*|*:2) return 2 ;;
+		0:*|*:0) return 0 ;;
+		1:1) return 1 ;;
+		*) return 2 ;;
+	esac
+}
+
 # ========== 启用备用服务器 ==========
 ressp() {
 	local stage_status
@@ -1331,6 +1361,17 @@ ressp() {
 }
 
 case $1 in
+status)
+	if ss_service_presence; then
+		exit 0
+	else
+		ss_service_presence_status=$?
+	fi
+	case "$ss_service_presence_status" in
+		1) exit 3 ;; # Confirmed ABSENT
+		*) exit 4 ;; # UNKNOWN: callers must not treat an incomplete scan as absent
+	esac
+	;;
 start)
 	if [ $(nvram get ss_adblock) = "1" ]; then
 		start_AD

@@ -1,3 +1,11 @@
+## 2026-12-03 — Add tri-state Shadowsocks aggregate status
+
+- Added `shadowsocks.sh status`: exit 0 means at least one managed proxy/monitor is confirmed running, exit 3 means the full group is confirmed absent, and exit 4 means process inventory is UNKNOWN. The group includes every daemon that `kill_process()` stops plus `ss-monitor`; a partial/unknown scan never degrades to ABSENT.
+- Added mocked regression coverage for ABSENT, daemon RUNNING, monitor RUNNING, unknown daemon inventory and unknown monitor inventory; wired the Shadowsocks tree into Process lifecycle workflow path filters and execution.
+- This is the service-presence primitive needed for the separate firmware-update rollback snapshot fix; no RC snapshot wiring is included in this commit.
+
+---
+
 ## 2026-12-03 — Make SQM source-order contract newline-safe
 
 - The first correction to the IFB-order assertion double-escaped a newline literal, which would search for backslash characters rather than the shell command line. Replaced it with an explicit `chr(10)` delimiter so the checker targets the actual `sqm_stop` command.

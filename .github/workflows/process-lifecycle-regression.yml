@@ -28,6 +28,7 @@ on:
       - "trunk/user/scripts/tests/copyscripts_ca_status.sh"
       - "scripts/check_crontab_startup_status.py"
       - "scripts/check_firmware_update_notification.py"
+      - "trunk/user/shadowsocks/**"
       - "trunk/user/sqm-qos/files/usr/lib/sqm/run.sh"
       - "trunk/user/sqm-qos/tests/run_status.sh"
       - "trunk/user/sqm-qos/files/usr/lib/sqm/start-sqm"
@@ -393,6 +394,7 @@ on:
       - "trunk/user/scripts/tests/copyscripts_ca_status.sh"
       - "scripts/check_crontab_startup_status.py"
       - "scripts/check_firmware_update_notification.py"
+      - "trunk/user/shadowsocks/**"
       - "trunk/user/sqm-qos/files/usr/lib/sqm/run.sh"
       - "trunk/user/sqm-qos/tests/run_status.sh"
       - "trunk/user/sqm-qos/files/usr/lib/sqm/start-sqm"
@@ -759,6 +761,13 @@ jobs:
           if len(killall) > 120:
               print(f"  ... {len(killall) - 120} additional candidates in the full report")
           PY
+      - name: Validate Shadowsocks fail-closed process-group status
+        run: |
+          set -eu
+          sh -n trunk/user/shadowsocks/scripts/shadowsocks.sh
+          sh -n trunk/user/shadowsocks/scripts/shadowsocks_process_lifecycle.sh
+          sh -n trunk/user/shadowsocks/tests/process_lifecycle.sh
+          sh trunk/user/shadowsocks/tests/process_lifecycle.sh
       - name: Validate SmartDNS process-state and stop postconditions
         run: |
           set -eu

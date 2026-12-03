@@ -192,6 +192,7 @@ sed -n \
 	-e '/^start_dns_proxy() {/,/^}/p' \
 	-e '/^ss_launch_watchcat() {/,/^}/p' \
 	-e '/^start_watchcat() {/,/^}/p' \
+	-e '/^ss_service_presence() {/,/^}/p' \
 	"$TEST_DIR/../scripts/shadowsocks.sh" > "$TMP_DIR/dns-proxy-functions.sh"
 sed -n '/^ss_monitor_process_target() {/,/^}/p' \
 	"$TEST_DIR/../scripts/ss-monitor" >> "$TMP_DIR/dns-proxy-functions.sh"
@@ -831,4 +832,27 @@ expect_status 1 "empty DNS upstream rejected before launch" ss_dns_proxy_config_
 DNS_UPSTREAM='8.8.8.8#53'
 DNS_PDNSD_ENABLE=9
 expect_status 1 "unsupported DNS proxy backend rejected before launch" ss_dns_proxy_config_read
+# Firmware-update status must account for both proxy daemons and the watchdog.
+reset_proc_fixture
+rm -f "$PROCESS_STATE_DIR/pidof_unknown" "$PROCESS_STATE_DIR/pgrep_unknown"
+expect_status 1 "Shadowsocks process group confirmed absent" ss_service_presence
+
+: > "$PROCESS_STATE_DIR/ssr-redir"
+printf '5300\\n' > "$PROCESS_STATE_DIR/ssr-redir.pids"
+expect_status 0 "one active proxy makes Shadowsocks present" ss_service_presence
+rm -f "$PROCESS_STATE_DIR/ssr-redir" "$PROCESS_STATE_DIR/ssr-redir.pids"
+
+: > "$PROCESS_STATE_DIR/monitor"
+printf '5301\\n' > "$PROCESS_STATE_DIR/monitor.pids"
+expect_status 0 "active ss-monitor makes Shadowsocks present" ss_service_presence
+rm -f "$PROCESS_STATE_DIR/monitor" "$PROCESS_STATE_DIR/monitor.pids"
+
+: > "$PROCESS_STATE_DIR/pidof_unknown"
+expect_status 2 "unknown daemon inventory poisons Shadowsocks state" ss_service_presence
+rm -f "$PROCESS_STATE_DIR/pidof_unknown"
+: > "$PROCESS_STATE_DIR/pgrep_unknown"
+expect_status 2 "unknown monitor inventory poisons visible daemon state" ss_service_presence
+rm -f "$PROCESS_STATE_DIR/pgrep_unknown" "$PROCESS_STATE_DIR/ssr-redir" "$PROCESS_STATE_DIR/ssr-redir.pids"
+echo "Shadowsocks aggregate process-presence regression: PASS"
+
 echo "Shadowsocks process lifecycle regression: PASS"
