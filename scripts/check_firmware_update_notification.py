@@ -59,7 +59,8 @@ frp_presence = block(rc_source, "firmware_update_frp_process_presence(")
 assert 'system("/usr/bin/frp.sh status")' in frp_presence
 assert "WIFEXITED(wait_status)" in frp_presence
 assert "WEXITSTATUS(wait_status)" in frp_presence
-assert "case 3" not in frp_presence
+assert "case 3:" in frp_presence
+assert frp_presence.index("case 3:") < frp_presence.index("return PROCESS_PRESENCE_ABSENT")
 assert "return PROCESS_PRESENCE_RUNNING" in frp_presence
 assert "return PROCESS_PRESENCE_ABSENT" in frp_presence
 assert "return PROCESS_PRESENCE_UNKNOWN" in frp_presence

@@ -1,3 +1,10 @@
+## 2026-12-03 — Correct FRP and DDNSTO CI source-contract assertions
+
+- Exact-head CI for `7fd814bbb6ab7d562dc5a1dd56db27b32b003f3f` found two test-only checker defects. XY-C1 and the Process lifecycle job stopped before firmware compilation because the FRP checker incorrectly prohibited the intentional exit-3 `case` branch, although that branch maps to confirmed ABSENT. The DDNSTO shell regression passed, but its static checker incorrectly expected the lock invocation and action name to be adjacent even though the production shell command uses a line continuation and separate command arguments.
+- Corrected the FRP contract to require the exit-3-to-ABSENT mapping and the DDNSTO contract to check the lock executor and locked status action independently. Production source is unchanged in this commit. Exact-head Actions will rerun both affected workflows.
+
+---
+
 ## 2026-12-03 — Harden DDNSTO status tests and keep procfs trust fixed
 
 - Exact DDNSTO run `47066206388` completed all shell lifecycle regressions, including the new RUNNING/ABSENT/UNKNOWN status cases, but its static checker stopped on an overly short status-action extraction: it ended at the inner `case` terminator before validating the UNKNOWN branch. The checker now scopes that block through the next `start)` action.
