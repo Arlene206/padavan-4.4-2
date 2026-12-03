@@ -1638,7 +1638,7 @@ firewall_restart = compact(body(NET_SOURCE, "restart_firewall(void)"))
 assert "firewall_status = start_firewall_ex();" in firewall_restart
 assert "saved_errno = errno ? errno : firewall_status;" in firewall_restart
 assert "upnp_status = firewall_status == 0 ? update_upnp() : update_upnp_no_start();" in firewall_restart
-assert firewall_restart.index("firewall_status = start_firewall_ex();") < firewall_restart.index("upnp_status = update_upnp();")
+assert firewall_restart.index("firewall_status = start_firewall_ex();") < firewall_restart.index("upnp_status = firewall_status == 0 ?")
 assert "return rc_first_service_start_status(firewall_status, upnp_status);" in firewall_restart
 assert "errno = saved_errno;" in firewall_restart
 print("Core firewall restore, rollback, cleanup and UPnP first-error propagation: PASS")
