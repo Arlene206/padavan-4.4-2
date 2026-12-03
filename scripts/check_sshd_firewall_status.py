@@ -149,7 +149,10 @@ assert "sshd_start_postcondition(start_status, state) == 0" in start
 assert "if (state == PROCESS_PRESENCE_UNKNOWN)" in start
 assert "errno = scan_error > 0 ? scan_error : EIO;" in start
 assert "errno = ETIMEDOUT;" in start
-assert "sshd_start_postcondition(start_status, PROCESS_PRESENCE_ABSENT)" in start
+assert 'return sshd_start_failure_recover(-1, "readiness timeout");' in start
+assert "sshd_start_postcondition(start_status, PROCESS_PRESENCE_ABSENT)" not in start
+timeout_recover = start.index('return sshd_start_failure_recover(-1, "readiness timeout");')
+assert start.index("errno = ETIMEDOUT;") < timeout_recover
 assert "if (sshd_mode != 1 && sshd_mode != 2)" in start
 start_order = (
     start.index("if (sshd_mode != 1 && sshd_mode != 2)"),

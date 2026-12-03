@@ -1,3 +1,13 @@
+## 2026-12-03 — Align PID 1 and SSHD lifecycle contracts with current rollback flow
+
+- Parent main SHA: 04ea5926a2eb5bdba37674f54eba081e338e164e.
+- Current-main PID 1 notification queue run #47127298888 passed its compiled C regressions, then failed because the inline checker found the first modem-rule restart gate instead of the later modem-type restart gate. The lookup now starts after the modem-type cache publication.
+- Process lifecycle run #47127297112 passed the PPPoE relay, generic process-presence, detached-daemon and SSH firewall policy tests, then failed because check_sshd_firewall_status.py still expected the old ABSENT-only timeout return. The current production code correctly routes readiness timeout into targeted stop/rescan recovery; the checker now asserts that recovery and its ETIMEDOUT ordering.
+- A separate HTTPD auth/security run #47127297645 had failed on a stale recovery-helper name; concurrent commit 04ea5926a2eb5bdba37674f54eba081e338e164e corrected the contract, and exact HTTPD security run #47127760440 passed.
+- These are regression-contract corrections only; no production behavior changed in this commit. Exact-head reruns are pending.
+
+---
+
 ## 2026-12-03 — Reconcile detached HTTPD after launcher failure
 
 - Parent main SHA: 326551a937ab53a5ec321c123245a013536eacb7.

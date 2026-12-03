@@ -549,7 +549,9 @@ jobs:
           type_failure = modem.index("if (module_reload_status != 0)", type_reload)
           type_failed = modem.index("transition_failed = 1;", type_failure)
           type_cache = modem.index("nvram_modem_type = modem_type;", type_failed)
-          restart_gate = modem.index("if (!transition_failed && need_restart_wan)")
+          restart_gate = modem.index(
+              "if (!transition_failed && need_restart_wan)", type_cache
+          )
           assert type_change < type_publish < type_reload < type_failure < type_failed < type_cache < restart_gate
           assert "assert(rc_notify_batch_should_requeue(10, 1, 0))" in test
           assert "assert(!rc_notify_batch_should_requeue(10, 1, 1))" in test
