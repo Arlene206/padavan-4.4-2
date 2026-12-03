@@ -510,7 +510,7 @@ pl_lifecycle_lock_acquire()
         ''|*[!A-Za-z0-9_-]*) return 1 ;;
     esac
 
-    pl_lock_root=\${PL_LIFECYCLE_LOCK_ROOT:-/tmp}
+    pl_lock_root=${PL_LIFECYCLE_LOCK_ROOT:-/tmp}
     case "$pl_lock_root" in /*) ;; *) return 1 ;; esac
     [ ! -L "$pl_lock_root" ] && [ -d "$pl_lock_root" ] || return 1
 
