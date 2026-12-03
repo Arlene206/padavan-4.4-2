@@ -110,6 +110,18 @@ test_pax_size_decimal_parser_rejects_ambiguous_and_overflow_values(void)
 }
 
 static void
+test_pax_size_decimal_parser_rejects_embedded_nul(void)
+{
+	const char value[] = { '1', '\\0', '2' };
+	off_t size = 17;
+
+	errno = 0;
+	assert(bb_tar_pax_size_to_off_t(value, sizeof(value),
+					(off_t)INT_MAX, &size) == -1);
+	assert(errno == EINVAL && size == 17);
+}
+
+static void
 test_member_extent_check_includes_tar_block_padding(void)
 {
 	off_t maximum = (off_t)INT_MAX;
@@ -149,6 +161,7 @@ main(void)
 	test_pax_record_length_covers_length_prefix();
 	test_extended_header_size_limit();
 	test_pax_size_decimal_parser_rejects_ambiguous_and_overflow_values();
+	test_pax_size_decimal_parser_rejects_embedded_nul();
 	test_member_extent_check_includes_tar_block_padding();
 	test_tar_block_offset_saturates_without_signed_overflow();
 	puts("BusyBox tar size, extended-header and offset policy regression: PASS");

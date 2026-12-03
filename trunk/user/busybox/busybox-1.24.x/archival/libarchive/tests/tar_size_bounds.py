@@ -1332,7 +1332,7 @@ def assert_invalid_and_unsupported_pax_sizes_are_rejected(busybox):
             ("signed", "+1"),
             ("suffix", "12x"),
             ("overflow", "9223372036854775808"),
-            ("embedded-nul", "1\\0hidden")):
+            ("embedded-nul", "1" + chr(0) + "hidden")):
         with tempfile.TemporaryDirectory(
                 prefix="busybox-tar-pax-size-invalid-%s-" % label) as directory:
             root = pathlib.Path(directory)

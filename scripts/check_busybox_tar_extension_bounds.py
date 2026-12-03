@@ -222,6 +222,8 @@ def main():
             and "assert_pax_size_overrides_member_data_and_preserves_following_header" in integration
             and "assert_empty_pax_size_deletes_pending_override" in integration
             and "assert_invalid_and_unsupported_pax_sizes_are_rejected" in integration
+            and '("embedded-nul", "1" + chr(0) + "hidden")' in integration
+            and "test_pax_size_decimal_parser_rejects_embedded_nul" in unit
             and "assert_zero_pax_size_consumes_no_member_payload" in integration
             and "assert_bad_pax_headers_clear_pending_size" in integration
             and "assert_pax_size_streaming_input_preserves_following_member" in integration
