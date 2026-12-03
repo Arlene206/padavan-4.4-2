@@ -12,23 +12,24 @@ Before context exhaustion, inspect live main, exact-head Actions, active source/
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; development writes target main.
-- Main at this checkpoint: b79fed324be7c77778de54d06d7dcf3ed25ba007; the latest commits include the Optware shutdown-wait repair plus its source-block and checker corrections.
+- Main at this checkpoint: 417a4d8764dcf72b5e3a5730a0380c2e363e2e87.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; this owner-requested archive must never be modified or deleted.
-- PR #1 is closed/unmerged and its old feature branch is not a workspace. Current main already contains the evolved AliDDNS HMAC helper and CA-bootstrap implementation.
+- PR #1 is closed/unmerged; its old feature branch is not a development workspace. Main already contains the evolved AliDDNS HMAC helper and CA-bootstrap implementation.
 
-## Active task
+## Active work and CI
 
-- GPIO detached-daemon startup grace and retries in start_gpio_btn() use shared service_wait_seconds(); all four GNU89 ASan/UBSan C regression binaries passed on the preceding exact run. GPIO lifecycle #47117756760 on d0c29496e117f32a062a16d7a24c413b2c6e2376 failed only in the Python checker, which still expected static int and gpio_btn_startup_wait() on the same line. This commit changes only that function locator; the live-main GPIO rerun is pending.
-- Optware worker shutdown waits in common_ex.c use the shared bounded service_wait_seconds() policy for graceful stop and post-SIGKILL reaping. A missing brace around the second wait's attempt condition was corrected on main, then its source-checker newline escapes were repaired. Exact-head storage Actions on the latest source/checker commits were pending/in progress at this checkpoint; inspect the latest exact SHA, not the earlier ancestor.
-- Watchdog lifecycle #47118678188 and AI handoff #47118678292 passed on caf289ef3fdb3af8bb65e6702ca1b8222f3b2cde. Exact XY-C1 #47118678281 completed detector, MIPS firmware Build, TRX verification and artifact upload on caf289e. That L3 evidence does not cover subsequent production changes in common_ex.c.
+- GPIO startup wait source-contract correction is validated: exact run #47123088706 on 9e1ae76a2b49575019a0036800cf5f251a6ff576 passed all four GNU89 ASan/UBSan C regressions and the complete GPIO source checker.
+- Optware bounded shutdown waits and USB SCSI ZeroCD settle waits are in main. Exact b71e64869a805a92a93ac6e4705235a4eab7455d storage-hotplug run #47123730006 completed SUCCESS. The b71 XY-C1 validation #47123729963 was still in the cross-build stage at last inspection; do not call L3 verified from that run until Build, TRX and artifact upload finish.
+- Current-head 417a4d8764dcf72b5e3a5730a0380c2e363e2e87 Actions observed: AI handoff #47123989455, WAN ARP probe #47123989469, AP/router consumers #47123989538, process inventory #47123989683, UDP #47123989532, NFQUEUE #47123989446, 802.1x #47123989682, select #47123989779 and workflow size #47123989659 passed. XY-C1 #47123989658 and several additional checks were in progress at the last poll.
+- New active slice: three raw settle waits in net_lan.c/init_bridge() are converted to EINTR-safe shared waits, with failure-to-status mapping and a focused regression workflow. Exact-head checks are pending on the resulting commit.
 
 ## Verification boundary
 
-- L1: GPIO wait integration and remaining checker locator defect are source-reviewed; the checker update needs exact-head rerun.
-- L2: exact current-main GPIO and storage Actions are not yet verified; watchdog baseline Actions passed on caf289e.
-- L3: VERIFIED on caf289ef3fdb3af8bb65e6702ca1b8222f3b2cde only. Later main changes require their own exact-SHA Build XY-C1, TRX verification and artifact upload before L3 can be carried forward.
-- L4: NOT VERIFIED. No physical-router flash/boot/runtime test is available. No local build result is claimed.
+- L1: source and deterministic tests for GPIO, Optware, USB hotplug and WAN shutdown wait changes have been reviewed; GPIO C/source checks passed.
+- L2: exact storage hotplug Actions passed on b71; multiple 417a checks passed. New bridge wait regression pending.
+- L3: latest completed production XY-C1 evidence remains caf289ef3fdb3af8bb65e6702ca1b8222f3b2cde (#47118678281) only. Newer production-source changes are not L3 verified until exact-head MIPS build, TRX verification and artifact upload pass.
+- L4: NOT VERIFIED. No physical-router flash/boot/runtime test is available. No local target build result is claimed.
 
 ## Exact first action for the next GPT
 
-Fetch exact-head push Actions for this GPIO checker correction and the latest Optware/storage slice; diagnose any failed step from its job log. Then continue the detached-daemon startup/readiness audit for raw sleep()/nanosleep() waits that handled signals can shorten. Trace callers and failure semantics, fix one concrete defect with a focused regression and symmetric CI path coverage, and keep the frozen backup untouched.
+Poll the new LAN bridge settle-wait workflow and all Actions for its exact commit SHA; diagnose any failed job log and fix real issues. Check the in-progress XY-C1 runs for b71/417a, then continue auditing raw settle/readiness waits in remaining RC/user C sources. Keep main-only atomic commits, do not force-update, and keep the frozen backup untouched.

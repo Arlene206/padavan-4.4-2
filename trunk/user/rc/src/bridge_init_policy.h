@@ -210,6 +210,16 @@ rc_bridge_init_wan_readiness_status(int switch_setup_status, int phy_status)
 	return switch_setup_status != 0 ? switch_setup_status : phy_status;
 }
 
+/* Convert shared settle-wait failures into the positive status convention
+ * used by bridge initialization; a failed wait without errno is EIO. */
+static inline int
+rc_bridge_init_wait_status(int wait_status, int wait_errno)
+{
+	if (wait_status == 0)
+		return 0;
+	return wait_errno > 0 ? wait_errno : EIO;
+}
+
 /*
  * Runtime VLAN reconfiguration deliberately leaves WAN quiesced while the
  * table and bridge mode change. Restore WAN only after the complete topology

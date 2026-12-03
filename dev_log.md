@@ -1,3 +1,12 @@
+## 2026-12-03 — Preserve LAN bridge wireless settle intervals across handled signals
+
+- Parent main SHA: 417a4d8764dcf72b5e3a5730a0380c2e363e2e87.
+- `init_bridge()` used `sleep(1)` after launching AP/WDS/APCLI interfaces and two `usleep(500000)` waits before restoring station-mode radio interfaces. PID 1 signal delivery can interrupt these calls; the return values were ignored, so bridge bring-up or radio reconfiguration could run before the hardware settle interval completed.
+- Routed the one-second and both 500 ms waits through the shared bounded `service_wait_seconds()` / `service_wait_microseconds()` policy, which retries the exact unslept remainder and bounds repeated EINTR. A failed wait is converted to a positive errno/EIO, recorded in the existing bridge failure aggregate, and prevents the timing-dependent bridge-up or per-band restoration operation.
+- Added bridge wait status-policy regressions and a focused ASan/UBSan workflow with a source-order contract. Exact-head Actions pending at commit creation; no MIPS build or hardware result claimed.
+
+---
+
 ## 2026-12-03 — Bound WAN link-down probe delay during shutdown
 
 - Parent main SHA: b71e64869a805a92a93ac6e4705235a4eab7455d.

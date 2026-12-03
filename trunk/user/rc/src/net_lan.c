@@ -707,28 +707,40 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 		LED_CONTROL(LED_SW5G, LED_ON);
 #endif
 
-	sleep(1);
+	/* Wait for newly started AP/WDS interfaces before exposing the LAN bridge. */
+	operation_status = service_wait_seconds(1);
+	operation_status = rc_bridge_init_wait_status(operation_status, errno);
+	rc_bridge_init_record(&bridge_status, "wait for wireless AP startup", operation_status);
 
 #if BOARD_RAM_SIZE < 64
-	doSystem("ifconfig %s txqueuelen %d", IFNAME_2G_MAIN, SHRINK_TX_QUEUE_LEN);
-	doSystem("ifconfig %s txqueuelen %d", IFNAME_2G_GUEST, SHRINK_TX_QUEUE_LEN);
-	doSystem("ifconfig %s txqueuelen %d", IFNAME_2G_APCLI, SHRINK_TX_QUEUE_LEN);
-	doSystem("ifconfig %s txqueuelen %d", IFNAME_2G_WDS0, SHRINK_TX_QUEUE_LEN);
-	doSystem("ifconfig %s txqueuelen %d", IFNAME_2G_WDS1, SHRINK_TX_QUEUE_LEN);
-	doSystem("ifconfig %s txqueuelen %d", IFNAME_2G_WDS2, SHRINK_TX_QUEUE_LEN);
-	doSystem("ifconfig %s txqueuelen %d", IFNAME_2G_WDS3, SHRINK_TX_QUEUE_LEN);
+	if (operation_status == 0) {
+		doSystem("ifconfig %s txqueuelen %d", IFNAME_2G_MAIN, SHRINK_TX_QUEUE_LEN);
+		doSystem("ifconfig %s txqueuelen %d", IFNAME_2G_GUEST, SHRINK_TX_QUEUE_LEN);
+		doSystem("ifconfig %s txqueuelen %d", IFNAME_2G_APCLI, SHRINK_TX_QUEUE_LEN);
+		doSystem("ifconfig %s txqueuelen %d", IFNAME_2G_WDS0, SHRINK_TX_QUEUE_LEN);
+		doSystem("ifconfig %s txqueuelen %d", IFNAME_2G_WDS1, SHRINK_TX_QUEUE_LEN);
+		doSystem("ifconfig %s txqueuelen %d", IFNAME_2G_WDS2, SHRINK_TX_QUEUE_LEN);
+		doSystem("ifconfig %s txqueuelen %d", IFNAME_2G_WDS3, SHRINK_TX_QUEUE_LEN);
+	}
 #endif
 
-	operation_status = ifconfig(IFNAME_BR, IFUP, NULL, NULL);
-	rc_bridge_init_record(&bridge_status, "bring up LAN bridge", operation_status);
+	if (operation_status == 0) {
+		operation_status = ifconfig(IFNAME_BR, IFUP, NULL, NULL);
+		rc_bridge_init_record(&bridge_status, "bring up LAN bridge", operation_status);
+	}
 
 #if BOARD_HAS_5G_RADIO
 	if (!wl_radio_on || (wl_mode_x == 1 || wl_mode_x == 3)) {
-		usleep(500000);
-		operation_status = ifconfig(IFNAME_5G_MAIN, 0, NULL, NULL);
-		rc_bridge_init_record(&bridge_status, "restore 5GHz main interface down", operation_status);
-		operation_status = gen_ralink_config_5g(0);
-		rc_bridge_init_record(&bridge_status, "restore 5GHz wireless configuration", operation_status);
+		/* Preserve the hardware settle interval across handled signals. */
+		operation_status = service_wait_microseconds(500000U);
+		operation_status = rc_bridge_init_wait_status(operation_status, errno);
+		rc_bridge_init_record(&bridge_status, "wait for 5GHz radio settle", operation_status);
+		if (operation_status == 0) {
+			operation_status = ifconfig(IFNAME_5G_MAIN, 0, NULL, NULL);
+			rc_bridge_init_record(&bridge_status, "restore 5GHz main interface down", operation_status);
+			operation_status = gen_ralink_config_5g(0);
+			rc_bridge_init_record(&bridge_status, "restore 5GHz wireless configuration", operation_status);
+		}
 	}
 
 	if (wl_radio_on)
@@ -737,11 +749,16 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 
 #if !defined(USE_RT3352_MII)
 	if (!rt_radio_on || (rt_mode_x == 1 || rt_mode_x == 3)) {
-		usleep(500000);
-		operation_status = ifconfig(IFNAME_2G_MAIN, 0, NULL, NULL);
-		rc_bridge_init_record(&bridge_status, "restore 2.4GHz main interface down", operation_status);
-		operation_status = gen_ralink_config_2g(0);
-		rc_bridge_init_record(&bridge_status, "restore 2.4GHz wireless configuration", operation_status);
+		/* Do not reconfigure the band until its full settle interval passes. */
+		operation_status = service_wait_microseconds(500000U);
+		operation_status = rc_bridge_init_wait_status(operation_status, errno);
+		rc_bridge_init_record(&bridge_status, "wait for 2.4GHz radio settle", operation_status);
+		if (operation_status == 0) {
+			operation_status = ifconfig(IFNAME_2G_MAIN, 0, NULL, NULL);
+			rc_bridge_init_record(&bridge_status, "restore 2.4GHz main interface down", operation_status);
+			operation_status = gen_ralink_config_2g(0);
+			rc_bridge_init_record(&bridge_status, "restore 2.4GHz wireless configuration", operation_status);
+		}
 	}
 
 	if (rt_radio_on)

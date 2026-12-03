@@ -780,6 +780,31 @@ test_runtime_vlan_restore_reenables_wan_only_after_success(void)
 	assert(switch_action_types[0] == 1 && switch_action_values[0] == 1);
 }
 
+static void
+test_bridge_settle_wait_status_is_fail_closed(void)
+{
+	rc_bridge_init_status_t status;
+
+	/* A completed interval succeeds even when errno is stale. */
+	errno = EINTR;
+	assert(rc_bridge_init_wait_status(0, errno) == 0);
+	assert(rc_bridge_init_wait_status(0, 0) == 0);
+
+	/* Interrupted and errno-less failures become stable positive statuses. */
+	assert(rc_bridge_init_wait_status(-1, EINTR) == EINTR);
+	assert(rc_bridge_init_wait_status(-1, EACCES) == EACCES);
+	assert(rc_bridge_init_wait_status(-1, 0) == EIO);
+	assert(rc_bridge_init_wait_status(-1, -1) == EIO);
+
+	/* The wait failure reaches the existing bridge startup failure result. */
+	rc_bridge_init_status_reset(&status);
+	rc_bridge_init_record(&status, "wait for wireless AP startup",
+			      rc_bridge_init_wait_status(-1, EINTR));
+	assert(status.first_status == EINTR);
+	assert(status.failure_count == 1);
+	assert(rc_bridge_init_result(&status) == EINTR);
+}
+
 int
 main(void)
 {
@@ -813,6 +838,7 @@ main(void)
 	test_switch_phy_power_stays_quiesced_after_incomplete_setup();
 	test_wan_readiness_requires_confirmed_switch_isolation_and_phy();
 	test_runtime_vlan_restore_reenables_wan_only_after_success();
+	test_bridge_settle_wait_status_is_fail_closed();
 	puts("RC bridge/VLAN fail-closed topology policy: PASS");
 	return 0;
 }
