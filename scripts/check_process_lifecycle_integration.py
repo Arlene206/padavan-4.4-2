@@ -1672,9 +1672,9 @@ dl_notify = detect_link_source.split(
 )[1].split("\n}\n", 1)[0]
 assert "detect_link_notification_status(status, saved_errno)" in dl_notify
 assert "return status;" in dl_notify
-wan_gateway_start = net_wan.split(
-    "A failed gateway-ARP enable read is not equivalent to a disabled setting:", 1
-)[1].split("if (gateway_valid)", 1)[0]
+# The WAN gateway monitor's tri-state start gate is shared by firmware-abort
+# recovery and normal WAN-up handling; keep this contract on that helper.
+wan_gateway_start = c_function_body(net_wan, "start_detect_wan_if_absent(void)")
 for source in (detect_internet_source, detect_link_source, net_wan):
     assert '#include "process_presence_start_policy.h"' in source
     assert '#include <process_inventory.h>' in source
