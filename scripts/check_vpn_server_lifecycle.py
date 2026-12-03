@@ -34,9 +34,9 @@ def body(src,sig):
             elif state=="comment":
                 if ch=="*" and nxt=="/": state="code"; i+=2; continue
             elif state=="line":
-                if ch=="\\n": state="code"
+                if ch==chr(10): state="code"
             elif state in ("string","char"):
-                if ch=="\\\\": i+=2; continue
+                if ch==chr(92): i+=2; continue
                 if (state=="string" and ch=='"') or (state=="char" and ch=="'"): state="code"
             i+=1
     raise AssertionError(f"missing function body: {sig}")
@@ -69,6 +69,18 @@ require("return 7;" in body(_body_fixture,"start_probe(void)"),
         "body extraction must not match a helper-name suffix")
 require("return 9;" in body(_body_fixture,"restart_probe(void)"),
         "body extraction must skip the matching forward declaration")
+
+_body_comment_fixture=chr(10).join((
+    "static int",
+    "line_comment_probe(void)",
+    "{",
+    "    // braces inside comments must not close the function: }",
+    "    /* block comment } */",
+    "    return 1;",
+    "}",
+))
+require("return 1;" in body(_body_comment_fixture,"line_comment_probe(void)"),
+        "body extraction must resume after a line comment")
 def ordered(txt,tokens,label):
     pos=-1
     for token in tokens:
