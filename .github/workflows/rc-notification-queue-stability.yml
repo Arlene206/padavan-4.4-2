@@ -146,6 +146,7 @@ jobs:
           init = Path("trunk/user/rc/src/init.c").read_text()
           notify = Path("trunk/user/shared/src/notify_rc.c").read_text()
           queue = Path("trunk/user/shared/src/rc_notify_queue.h").read_text()
+          queue_test = Path("trunk/user/shared/src/tests/rc_notify_queue.c").read_text()
           notify_header = Path("trunk/user/shared/src/notify_rc.h").read_text()
           notify_status_test = Path("trunk/user/shared/src/tests/notify_rc_status.c").read_text()
           workflow = Path(".github/workflows/rc-notification-queue-stability.yml").read_text()
