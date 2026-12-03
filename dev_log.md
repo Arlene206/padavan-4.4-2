@@ -1,3 +1,12 @@
+## 2026-12-03 — Restore mandatory handoff checkpoint contract after validator failure
+
+- Parent main SHA: `e0ee55b22de101aa47ce3667cb32e30bac0264e1`.
+- AI handoff docs #47135931057 failed on this SHA with one reported contract failure: `SESSION_HANDOFF.md` did not contain the mandatory checkpoint heading and the exact statement that the checkpoint is mandatory while document edits are conditional. The prior rewrite had also replaced validator-required current-state, active-task and verification-boundary headings with different labels. Restored the mandatory end-of-session accuracy checkpoint and canonical sections while preserving the true live main base, frozen backup SHA, active CI IDs and first next action.
+- Process lifecycle #47135931427 on this parent was IN_PROGRESS at last poll. Its RStats checker update now targets `start_rstats_unlocked()` and asserts public start/stop/restart lock delegation; that source/test result remains pending.
+- This is a documentation-validator repair, not a production-source change. The exact AI handoff docs rerun on the resulting SHA must pass; L3 firmware and L4 hardware remain NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Align RStats integration contract with locked startup implementation
 
 - Parent main SHA: `af8e7418faad541f798cfa0bd2945281e8bcd17e`.
