@@ -89,35 +89,32 @@ gateway_read = wan_up.index(
     "gateway_arp_status = get_nvram_match_checked_status("
 )
 gateway_error = wan_up.index("if (gateway_arp_status != 0)", gateway_read)
-gateway_merge = wan_up.index(
+gateway_error_merge = wan_up.index(
     "status = route_status_accumulate(status, gateway_arp_status);",
     gateway_error,
 )
-gateway_log = wan_up.index(
+gateway_error_log = wan_up.index(
     "cannot read gateway ARP checker enable setting", gateway_error
 )
 gateway_enabled = wan_up.index("else if (gateway_arp_enabled)", gateway_error)
 gateway_start = wan_up.index(
     "route_status = start_detect_wan_if_absent();", gateway_enabled
 )
-gateway_merge = wan_up.index(
+gateway_start_merge = wan_up.index(
     "status = route_status_accumulate(status, route_status);",
     gateway_start,
 )
-gateway_log = wan_up.index(
-    "WAN gateway ARP checker startup incomplete", gateway_start
-)
 require(
-    gateway_scope < gateway_read < gateway_error < gateway_merge
-    < gateway_log < gateway_enabled < gateway_start,
-    "DHCP gateway ARP must use checked enable state and preserve read errors before idempotent monitor startup",
+    gateway_scope < gateway_read < gateway_error < gateway_error_merge
+    < gateway_error_log < gateway_enabled < gateway_start < gateway_start_merge,
+    "DHCP gateway ARP must use checked enable state, preserve read errors, and aggregate the shared startup result",
 )
 require(
     'nvram_match("gw_arp_ping", "1")' not in wan_up,
     "gateway ARP enable must not collapse NVRAM read errors to a disabled result",
 )
 require(
-    "route_status);" in wan_up[gateway_start:gateway_merge]
+    "route_status);" in wan_up[gateway_start:gateway_start_merge]
     and "return status;" in wan_up[gateway_start:],
     "the shared monitor start result must be accumulated and returned by WAN-up",
 )
@@ -158,15 +155,14 @@ require(
     "UNKNOWN status mapping must receive the inventory error and launch result",
 )
 require(
-    "status = 0;" in starter[decision:start_gate]
-    and "PROCESS_PRESENCE_START_NEW" in starter[start_gate:launch],
-    "RUNNING and UNKNOWN must not launch another monitor",
+    "PROCESS_PRESENCE_START_NEW" in starter[start_gate:launch]
+    and "return status;" in starter[launch_diagnostic:],
+    "only ABSENT may launch, and all outcomes must reach the caller",
 )
 require(
     "status);" in starter[unknown_diagnostic:launch_diagnostic],
     "UNKNOWN inventory must report its effective error",
 )
-        "UNKNOWN inventory must report its effective error")
 
 # detect_wan() daemonizes before PID-file publication; its parent exit is not
 # proof that the detached monitor is alive and ready.
