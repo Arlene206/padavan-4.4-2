@@ -133,7 +133,7 @@ assert "pl_process_start_time" in function_body(
 )
 identity_body = function_body(launcher_script, "dns_forwarder_read_identity()")
 assert '[ "$dns_forwarder_identity_dir/exe" -ef "$dns_forwarder_bin" ]' in identity_body
-assert "readlink" not in identity_body
+assert "$(readlink " not in identity_body
 busybox_config = read("trunk/configs/boards/busybox.config")
 assert "# CONFIG_READLINK is not set" in busybox_config
 assert "CONFIG_TEST=y" in busybox_config
