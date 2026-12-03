@@ -6330,12 +6330,13 @@ jobs:
           assert "if (ipv6_status != 0)" in stop_wan
           assert stop_wan.index("if (ipv6_status != 0)") < stop_wan.index("clear_wan_state_status();")
           callback_fence = stop_wan.index("refusing WAN interface teardown while DHCPv6 callback fencing is incomplete")
-          wan_release = stop_wan.index('process_pidfile_signal(udhcpc_pidfiles[0], "udhcpc", SIGUSR2)')
-          viptv_release = stop_wan.index('process_pidfile_signal(udhcpc_pidfiles[1], "udhcpc", SIGUSR2)')
+          wan_release = stop_wan.index('signal_services_with_pidfiles(udhcpc_pidfiles, "udhcpc", SIGUSR2)')
+          assert 'process_pidfile_signal(udhcpc_pidfiles[0]' not in stop_wan
+          assert 'process_pidfile_signal(udhcpc_pidfiles[1]' not in stop_wan
           wan_dhcp_stop = stop_wan.index('kill_services_with_pidfiles(NULL, udhcpc_pidfiles, "udhcpc", 0, 30, 0)')
           wan_daemon_stop = stop_wan.index("kill_services(svcs_wan, 3, 1)")
           interface_teardown = stop_wan.index("wan_teardown_ifdown_interfaces(")
-          assert callback_fence < wan_release < viptv_release < wan_dhcp_stop < wan_daemon_stop < interface_teardown
+          assert callback_fence < wan_release < wan_dhcp_stop < wan_daemon_stop < interface_teardown
           final_status = "stop_status = wan_teardown_first_error_status("
           callback_cleanup = "callback_cleanup_status = remove_cb_links();"
           final_gate = "if (stop_status != 0)"
