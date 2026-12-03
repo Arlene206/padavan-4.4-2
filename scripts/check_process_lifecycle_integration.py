@@ -2363,7 +2363,7 @@ assert xy_workflow.count("trunk/user/rc/src/watchdog_process_executable_policy.h
 print("watchdog process inventory tri-state recovery/start integration: PASS")
 
 
-lltd_start = c_function_body(services_source, "start_lltd(void)")
+lltd_start = c_function_body(services_source, "start_lltd_unlocked(void)")
 compact_lltd_start = "".join(lltd_start.split())
 lltd_launcher = 'start_status = eval("/bin/lld2d", IFNAME_BR);'
 assert '"lltd_enable", "1", 0, &enabled' in lltd_start
@@ -2399,10 +2399,23 @@ assert compact_lltd_start.count("if(already_running)") >= 3
 # start_lltd()/start_rstats() already implement a checked enable read and
 # return zero when disabled. Re-reading the same key with nvram_match() here
 # used to swallow a real start/configuration error when that second read failed.
-lltd_restart = c_function_body(services_source, "restart_lltd(void)")
-assert "return start_lltd();" in lltd_restart
-assert 'nvram_match("lltd_enable", "1")' not in lltd_restart
+lltd_stop = c_function_body(services_source, "stop_lltd_unlocked(void)")
+assert "return kill_services(svcs, 2, 1);" in lltd_stop
+lltd_restart = c_function_body(services_source, "restart_lltd_unlocked(void)")
+assert "stop_lltd_unlocked()" in lltd_restart
 assert "return stop_status;" in lltd_restart
+assert "return start_lltd_unlocked();" in lltd_restart
+assert 'nvram_match("lltd_enable", "1")' not in lltd_restart
+
+for public_name, unlocked_name in (
+    ("start_lltd", "start_lltd_unlocked"),
+    ("stop_lltd", "stop_lltd_unlocked"),
+    ("restart_lltd", "restart_lltd_unlocked"),
+):
+    wrapper = c_function_body(services_source, public_name + "(void)")
+    assert "lltd_lifecycle_lock_acquire()" in wrapper
+    assert "status = " + unlocked_name + "();" in wrapper
+    assert "lltd_lifecycle_lock_finish(" in wrapper
 
 rstats_restart = c_function_body(services_source, "restart_rstats_unlocked(void)")
 assert "return start_rstats_unlocked();" in rstats_restart
@@ -2679,13 +2692,15 @@ ttyd_launch_line = next(line for line in ttyd_shell.splitlines()
 assert "8>&-" in ttyd_launch_line
 ttyd_dispatch = ttyd_shell[ttyd_shell.rfind('case "$1" in'):]
 assert "restart)" in ttyd_dispatch
-assert ttyd_dispatch.index("restart)") < ttyd_dispatch.index("func_stop") < ttyd_dispatch.index("func_start")
+ttyd_restart_arm = ttyd_dispatch.split("restart)", 1)[1].split("\n\t;;", 1)[0]
+assert ttyd_restart_arm.index("func_stop") < ttyd_restart_arm.index("func_start")
+assert "if func_stop; then" in ttyd_restart_arm
 assert ttyd_dispatch.rfind("pl_lifecycle_lock_release") > ttyd_dispatch.index("restart)")
 print("SCUT/MentoHUST/ttyd shell-owned lifecycle transactions and locked detached readiness: PASS")
 
 optional_start_contracts = (
     ("start_infosvr_unlocked(void)", "adsc_enable"),
-    ("start_lltd(void)", "lltd_enable"),
+    ("start_lltd_unlocked(void)", "lltd_enable"),
     ("start_rstats_unlocked(void)", "rstats_enable"),
 )
 for signature, flag in optional_start_contracts:

@@ -1,3 +1,11 @@
+## 2026-12-03 — Serialize LLTD RC lifecycle transactions
+
+- Added a dedicated LLTD transaction lock, separate from lld2d's per-interface PID-publication lock. Public start/stop/restart serialize preserved readiness, identity and rollback logic; restart holds one lock across private stop/start.
+- Added GNU89 ASan/UBSan lock regressions, source checker/workflow and Process/XY-C1 path filters. Corrected Process checker failures on a3ce by scoping ttyd ordering to its restart arm.
+- Process #47143714343 FAILED on parent a3ce due the ttyd checker false positive; AI docs #47143714487 PASS. Prior XY-C1 #47139794929 passed Build/TRX/artifact only for pre-LLTD source 240a. Exact-head validation remains required; no local or hardware build claimed.
+
+---
+
 ## 2026-12-03 — Scope shell restart-order assertion to the restart arm
 
 - Parent main SHA: be87ff3471a819b3c54e3633b19216d9dc388116.

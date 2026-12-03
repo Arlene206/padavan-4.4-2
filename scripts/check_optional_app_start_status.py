@@ -441,7 +441,7 @@ def check_rc_optional_daemon_enable_reads():
         ("start_infosvr_unlocked(void)", "adsc_enable"),
         ("start_crond_unlocked(void)", "crond_enable"),
         ("start_rstats_unlocked(void)", "rstats_enable"),
-        ("start_lltd(void)", "lltd_enable"),
+        ("start_lltd_unlocked(void)", "lltd_enable"),
     ):
         start_body = extract_c_function_body(services, signature)
         compact_start = "".join(start_body.split())
@@ -476,7 +476,7 @@ def check_rc_optional_daemon_enable_reads():
 
     # LLTD publishes a per-interface PID/start-time identity only after
     # packet-interface setup. Concurrent starters must wait for that marker.
-    lltd_start = extract_c_function_body(services, "start_lltd(void)")
+    lltd_start = extract_c_function_body(services, "start_lltd_unlocked(void)")
     compact_lltd_start = "".join(lltd_start.split())
     assert 'snprintf(pidfile_path,sizeof(pidfile_path),"/var/run/lld2d-%s.pid",IFNAME_BR)' in compact_lltd_start
     assert 'process_pidfile_read_identity(pidfile_path,"lld2d",&identity)' in compact_lltd_start

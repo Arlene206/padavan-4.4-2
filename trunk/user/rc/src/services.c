@@ -43,6 +43,7 @@
 #include "crond_lifecycle_lock.h"
 #include "telnetd_lifecycle_lock.h"
 #include "rstats_lifecycle_lock.h"
+#include "lltd_lifecycle_lock.h"
 #include "logger_lifecycle_lock.h"
 
 #if defined(APP_SHADOWSOCKS)
@@ -2992,8 +2993,8 @@ restart_rstats(void)
 	return rstats_lifecycle_lock_finish(lock_fd, status, "restart");
 }
 
-int
-start_lltd(void)
+static int
+start_lltd_unlocked(void)
 {
 	int start_status, attempt, start_errno, already_running;
 	int pidfile_status;
@@ -3097,21 +3098,91 @@ start_lltd(void)
 	return optional_daemon_rollback_failed_start("lld2d", -1, ETIMEDOUT);
 }
 
-int
-stop_lltd(void)
+static int
+stop_lltd_unlocked(void)
 {
 	char* svcs[] = { "lld2d", NULL };
 	return kill_services(svcs, 2, 1);
 }
 
-int
-restart_lltd(void)
+static int
+restart_lltd_unlocked(void)
 {
-	int stop_status = stop_lltd();
+	int stop_status = stop_lltd_unlocked();
 
 	if (stop_status != 0)
 		return stop_status;
-	return start_lltd();
+	return start_lltd_unlocked();
+}
+
+
+/* lld2d's per-interface PID lock protects PID publication only. */
+static int
+lltd_lifecycle_lock_finish(int lock_fd, int status, const char *operation)
+{
+	int saved_errno = status > 0 ? status : errno;
+	int release_errno;
+
+	if (lltd_lifecycle_lock_release(lock_fd) != 0) {
+		release_errno = errno > 0 ? errno : EIO;
+		if (status == 0) {
+			errno = release_errno;
+			logmessage(LOGNAME,
+				   "LLTD %s failed: cannot release lifecycle lock (status=%d)",
+				   operation, release_errno);
+			return -1;
+		}
+	}
+	errno = saved_errno;
+	return status;
+}
+
+int
+start_lltd(void)
+{
+	int lock_fd, status;
+
+	lock_fd = lltd_lifecycle_lock_acquire();
+	if (lock_fd < 0) {
+		int lock_status = errno > 0 ? errno : EIO;
+		errno = lock_status;
+		logmessage(LOGNAME, "LLTD startup refused: cannot acquire lifecycle lock (status=%d)", lock_status);
+		return lock_status;
+	}
+	status = start_lltd_unlocked();
+	return lltd_lifecycle_lock_finish(lock_fd, status, "startup");
+}
+
+int
+stop_lltd(void)
+{
+	int lock_fd, status;
+
+	lock_fd = lltd_lifecycle_lock_acquire();
+	if (lock_fd < 0) {
+		int lock_status = errno > 0 ? errno : EIO;
+		errno = lock_status;
+		logmessage(LOGNAME, "LLTD stop refused: cannot acquire lifecycle lock (status=%d)", lock_status);
+		return lock_status;
+	}
+	status = stop_lltd_unlocked();
+	return lltd_lifecycle_lock_finish(lock_fd, status, "stop");
+}
+
+int
+restart_lltd(void)
+{
+	int lock_fd, status;
+
+	lock_fd = lltd_lifecycle_lock_acquire();
+	if (lock_fd < 0) {
+		int lock_status = errno > 0 ? errno : EIO;
+		errno = lock_status;
+		logmessage(LOGNAME, "LLTD restart refused: cannot acquire lifecycle lock (status=%d)", lock_status);
+		return lock_status;
+	}
+	status = restart_lltd_unlocked();
+	return lltd_lifecycle_lock_finish(lock_fd, status, "restart");
 }
 
 int
