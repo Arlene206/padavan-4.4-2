@@ -10,29 +10,28 @@ Record exact task, parent/commit SHA, tests and CI state before handing off. Pre
 
 ## Current repository state
 
-- Parent before this RTL8367 binary-selector slice: `e04aeb87ee47ba16edd587758c8aee17e9f2e106`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (immutable).
-- Main includes RTL8367 VLAN field validation `bc2dc7e7fbbc4562a27ee7b7f89785b0921640f5`, 14-bit VLAN mask correction `0ab13d2ec198809176b3162f5ec7a22f60776068` and VLAN accept-mode guard `e04aeb87ee47ba16edd587758c8aee17e9f2e106`.
-- Local RTL8367 VLAN regression (VID/FID/priority/port/tag/accept-mode) passed GNU89 + ASan/UBSan for e04.
-- Exact-head Actions for e04 were pending at last poll: Switch CLI #47230014040; AI docs #47230013974; workflow-size #47230014447; NVRAM #47230014166; XY-C1 #47230014025; process inventory #47230014171/#47230014114; 802.1x #47230014547; select #47230014303; UDP #47230014681; NFQUEUE #47230014089; AP/router #47230014219; HTTPD #47230014851.
-- Backup remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Parent before this multi-valued-control compatibility correction: `fa54e3279679b58a37273cfeafa014c75c06556e`.
+- Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Main has RTL8367 VLAN range/accept-mode guards and binary control selectors in `fa54e3279679b58a37273cfeafa014c75c06556e`.
+- Review caught an over-broad application of the binary guard: storm rates (1..1024 Mbps) and LED action modes (0..11) are multi-valued controls. This correction removes accidental boolean restrictions from all four storm-rate wrappers and both LED mode wrappers; only documented 0/1 APIs keep the guard.
+- Exact-head Actions for fa54 had not yet been fully checked; Switch CLI #47230014040 and related workflows from parent e04 were pending/in progress at last poll. Inspect status live for this correction.
+- Boolean control test and workflow source contract were added in fa54. This correction also pins that multi-valued APIs remain unguarded by the boolean predicate.
 
-## Active task — reject non-boolean RTL8367 control selectors
+## Active task — preserve multi-valued RTL8367 control compatibility
 
-- CLI commands 41/42 (port power), 51/52 (iNIC isolation/disable), 75 (jumbo frames), 76 (Green Ethernet), 77 (EEE) and 78 (IGMP snooping) document binary 0/1 selectors.
-- Their low-level wrappers previously forwarded arbitrary values to the ioctl. Added a shared boolean policy and `-EINVAL` guards before ioctl for whole-port, WAN, LAN, iNIC, jumbo, green, EEE and IGMP controls.
-- Host tests exercise 0, 1, 2, 255 and UINT_MAX; source-contract checks every affected wrapper's guard precedes ioctl.
-- Current source/policy/test/workflow/handoff/log change: THIS COMMIT (parent `e04aeb87ee47ba16edd587758c8aee17e9f2e106`).
+- Four storm controls accept rates, and two LED controls accept 12 action modes; they must not be treated as boolean on/off selectors.
+- Removed the erroneous binary guard from these six functions while retaining strict 0/1 validation for power, iNIC isolation/disable, jumbo, Green Ethernet, EEE and IGMP snooping.
+- Extended source contracts to ensure the boolean helper is not applied to any multi-valued storm or LED wrapper.
+- Current source/workflow/handoff/log correction: THIS COMMIT (parent `fa54e3279679b58a37273cfeafa014c75c06556e`).
 
 ## Verification boundary
 
-- Local preceding VLAN policy regression on e04: GNU89 + ASan/UBSan PASS.
-- Current boolean-selector regression and exact-head Actions are pending after publication.
+- The boolean policy predicate host test is a standalone GNU89 + sanitizer check; execute it locally and verify the full Switch CLI workflow on this commit.
 - No firmware L3 or physical-router L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-Fetch live main and immutable backup, then inspect exact-head Switch CLI, AI docs, workflow-size, NVRAM, process-inventory, XY-C1 and security regression Actions for the boolean-selector commit. Confirm all wrapper guards and the host test pass. Continue only with clearly proven RTL8367 API bounds from explicit CLI/SDK contracts. Do not claim firmware L3 until same-SHA XY-C1 Build, TRX verification and artifact upload all pass; physical L4 remains NOT VERIFIED.
+Fetch live main and frozen backup. Inspect exact-head Switch CLI step details for the multi-valued compatibility correction, ensure all storm/LED wrappers have no binary guard and all documented binary wrappers do. Then continue a separate proven API boundary; do not make range changes without documented CLI/SDK bounds. Do not claim firmware L3 without same-SHA Build, TRX verification and artifact upload; physical L4 remains NOT VERIFIED.
 
 ## Documentation anti-churn guard
 

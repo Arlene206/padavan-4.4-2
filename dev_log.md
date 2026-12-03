@@ -1,3 +1,11 @@
+## 2026-12-03 — Preserve multi-valued RTL8367 storm and LED controls
+
+- Review of the new binary-selector guard found it had also been applied to four storm-rate wrappers and two LED mode wrappers. Those APIs are multi-valued (CLI documents storm rates 1..1024 and LED modes 0..11), so the bool predicate would incorrectly reject valid values.
+- Removed the boolean guard from all six multi-valued wrappers while retaining 0/1 guards only for port power, iNIC isolation/disable, jumbo frames, Green Ethernet, EEE and IGMP snooping.
+- Extended the source contract to assert the boolean helper is absent from the storm and LED wrappers.
+- Parent `fa54e3279679b58a37273cfeafa014c75c06556e`: boolean control test and exact-head Actions still require verification; this correction itself is pending.
+- No firmware or physical-router validation is implied.
+
 ## 2026-12-03 — Reject non-boolean RTL8367 on/off selectors
 
 - RTL8367 CLI commands for port power, iNIC isolation/disable, jumbo-frame acceptance, Green Ethernet, EEE and IGMP/MLD snooping document binary values, but the corresponding low-level wrappers forwarded any integer/unsigned selector to ioctl.

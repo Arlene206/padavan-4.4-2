@@ -944,7 +944,19 @@ jobs:
               assert guard in function, signature
               assert function.index(guard) < function.index("rtl8367_ioctl("), signature
               assert "return -EINVAL;" in function, signature
-          print("RTL8367 on/off wrappers reject non-boolean selectors before ioctl: PASS")
+
+          # Storm rates and LED action modes are multi-valued selectors, not booleans.
+          for signature, parameter in (
+              ("int phy_storm_unicast_unknown(unsigned int storm_rate_mbps)", "storm_rate_mbps"),
+              ("int phy_storm_multicast_unknown(unsigned int storm_rate_mbps)", "storm_rate_mbps"),
+              ("int phy_storm_multicast(unsigned int storm_rate_mbps)", "storm_rate_mbps"),
+              ("int phy_storm_broadcast(unsigned int storm_rate_mbps)", "storm_rate_mbps"),
+              ("int phy_led_mode_green(unsigned int led_green)", "led_green"),
+              ("int phy_led_mode_yellow(unsigned int led_yellow)", "led_yellow"),
+          ):
+              function = body(signature)
+              assert "switch_rtl8367_boolean_selector_is_valid(" + parameter + ")" not in function
+          print("RTL8367 binary selectors are validated without restricting multi-valued controls: PASS")
           PY
       - name: Verify both switch ioctl wrappers reject truncated parameters
         run: |

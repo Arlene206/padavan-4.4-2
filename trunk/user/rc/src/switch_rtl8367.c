@@ -180,32 +180,24 @@ int phy_status_port_bytes(int port_id_uapi, uint64_t *rx, uint64_t *tx)
 
 int phy_storm_unicast_unknown(unsigned int storm_rate_mbps)
 {
-	if (!switch_rtl8367_boolean_selector_is_valid(storm_rate_mbps))
-		return -EINVAL;
 
 	return rtl8367_ioctl(RTL8367_IOCTL_STORM_UNICAST_UNK, 0, &storm_rate_mbps);
 }
 
 int phy_storm_multicast_unknown(unsigned int storm_rate_mbps)
 {
-	if (!switch_rtl8367_boolean_selector_is_valid(storm_rate_mbps))
-		return -EINVAL;
 
 	return rtl8367_ioctl(RTL8367_IOCTL_STORM_MULTICAST_UNK, 0, &storm_rate_mbps);
 }
 
 int phy_storm_multicast(unsigned int storm_rate_mbps)
 {
-	if (!switch_rtl8367_boolean_selector_is_valid(storm_rate_mbps))
-		return -EINVAL;
 
 	return rtl8367_ioctl(RTL8367_IOCTL_STORM_MULTICAST, 0, &storm_rate_mbps);
 }
 
 int phy_storm_broadcast(unsigned int storm_rate_mbps)
 {
-	if (!switch_rtl8367_boolean_selector_is_valid(storm_rate_mbps))
-		return -EINVAL;
 
 	return rtl8367_ioctl(RTL8367_IOCTL_STORM_BROADCAST, 0, &storm_rate_mbps);
 }
@@ -214,16 +206,12 @@ int phy_storm_broadcast(unsigned int storm_rate_mbps)
 
 int phy_led_mode_green(unsigned int led_green)
 {
-	if (!switch_rtl8367_boolean_selector_is_valid(led_green))
-		return -EINVAL;
 
 	return rtl8367_ioctl(RTL8367_IOCTL_LED_MODE_GROUP0, 0, &led_green);
 }
 
 int phy_led_mode_yellow(unsigned int led_yellow)
 {
-	if (!switch_rtl8367_boolean_selector_is_valid(led_yellow))
-		return -EINVAL;
 
 	return rtl8367_ioctl(RTL8367_IOCTL_LED_MODE_GROUP1, 0, &led_yellow);
 }
