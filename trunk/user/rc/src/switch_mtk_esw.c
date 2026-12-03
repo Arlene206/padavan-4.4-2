@@ -31,6 +31,7 @@
 #include "switch.h"
 #include "switch_status_policy.h"
 #include "switch_cli_parse_policy.h"
+#include "switch_mtk_esw_link_mode_policy.h"
 #include "switch_mtk_esw_vlan_policy.h"
 #include "inic_switch_backend_policy.h"
 
@@ -158,7 +159,13 @@ int phy_status_port_speed(int port_id_uapi, unsigned int *p_speed_mode)
 
 int phy_set_link_port(int port_id_uapi, unsigned int link_mode, unsigned int flow_mode)
 {
-	unsigned int port_control = (flow_mode << 8) | link_mode;
+	unsigned int port_control;
+
+	/* Validate before the flow-mode shift can truncate high bits. */
+	if (!switch_mtk_esw_link_mode_args_are_valid(link_mode, flow_mode))
+		return -EINVAL;
+
+	port_control = (flow_mode << 8) | link_mode;
 	return mtk_esw_ioctl(MTK_ESW_IOCTL_SPEED_PORT, port_id_uapi, &port_control);
 }
 
