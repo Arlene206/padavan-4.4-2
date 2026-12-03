@@ -55,14 +55,26 @@ jobs:
         run: |
           set -eu
           BB_DIR=trunk/user/busybox/busybox-1.24.x
-          make -C "$BB_DIR" defconfig
-          # BusyBox 1.24's date applet references stime(), removed from modern glibc.
-          # The host test only needs tar, so exclude date from this throwaway config.
+          # Keep this host-only build minimal: unrelated applets depend on
+          # target firmware headers or host RPC/date APIs unavailable on CI.
+          make -C "$BB_DIR" allnoconfig
           sed -i \
-            -e 's/^CONFIG_DATE=y$/# CONFIG_DATE is not set/' \
-            -e 's/^CONFIG_FEATURE_INETD_RPC=y$/# CONFIG_FEATURE_INETD_RPC is not set/' \
+            -e 's/^# CONFIG_TAR is not set$/CONFIG_TAR=y/' \
+            -e 's/^# CONFIG_FEATURE_TAR_GNU_EXTENSIONS is not set$/CONFIG_FEATURE_TAR_GNU_EXTENSIONS=y/' \
             "$BB_DIR/.config"
           yes "" | make -C "$BB_DIR" oldconfig
+          grep -q '^CONFIG_TAR=y
+      - name: Exercise malformed and oversized GNU/PAX archives
+        run: |
+          python3 trunk/user/busybox/busybox-1.24.x/archival/libarchive/tests/tar_size_bounds.py \
+            "$GITHUB_WORKSPACE/trunk/user/busybox/busybox-1.24.x/busybox"
+ "$BB_DIR/.config"
+          grep -q '^CONFIG_FEATURE_TAR_GNU_EXTENSIONS=y
+      - name: Exercise malformed and oversized GNU/PAX archives
+        run: |
+          python3 trunk/user/busybox/busybox-1.24.x/archival/libarchive/tests/tar_size_bounds.py \
+            "$GITHUB_WORKSPACE/trunk/user/busybox/busybox-1.24.x/busybox"
+ "$BB_DIR/.config"
           make -C "$BB_DIR" -j2 busybox
       - name: Exercise malformed and oversized GNU/PAX archives
         run: |
