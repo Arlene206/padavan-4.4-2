@@ -1,10 +1,11 @@
-## 2026-12-03 — Close MiniUPnP prerequisite gating and non-reentrant restart
+## 2026-12-02 — Close MiniUPnP prerequisite gating and non-reentrant restart
 
-- Production source `b8a6b34d70fe41712040b5cb928d868ab459dee0` prevents absent miniupnpd from auto-starting after WAN/firewall prerequisite failure while preserving refresh for an already-running daemon. It also makes `restart_upnp()` keep the process-associated fcntl lifecycle lock across the complete stop/firewall/start sequence by using a rules-only firewall helper and the already-locked start primitive.
-- Exact-source MiniUPnP #47011425471, Firewall Startup #47011425578, WAN route #47011425445 and WAN DHCP #47011425823 passed. Process integration #47011425755 failed only at an obsolete source assertion expecting router-mode lookup inside `restart_firewall()`; prior runtime and integration checks passed. Checker correction `17a8628050a4acf01bd5f89bec960344f16f7774` moves the assertion to `restart_firewall_rules()`; exact Process run #47011919454 was pending at the last poll.
-- XY-C1 #47011425680 on the production SHA passed input detection but Build was still in progress; TRX/artifact pending. L3 NOT VERIFIED; hardware L4 NOT VERIFIED.
+- Production source `b8a6b34d70fe41712040b5cb928d868ab459dee0` prevents absent miniupnpd from auto-starting after WAN/firewall prerequisite failure while preserving refresh of a running daemon. It also keeps `restart_upnp()` under one process-associated fcntl lock across stop/firewall/start by using a rules-only firewall helper and the locked start primitive.
+- `bde13f9e4266128dc0c1c04560878fb140af005a` removes a misleading restart-failure log attribution and source-checks the neutral message. Current main exact MiniUPnP #47012487434, Process #47012487463, WAN route #47012487405, AI docs #47012487600 and workflow-size guard #47012487432 PASS.
+- Exact current-source XY-C1 #47012487464 on `bde13f9`: Build in progress; TRX/artifact pending. Firmware L3 and hardware L4 NOT VERIFIED.
 
 ---
+
 
 ## 2026-12-02 — Close JFile sync and UDB record-rollback stream-pair gaps
 

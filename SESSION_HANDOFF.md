@@ -1,58 +1,53 @@
-# Current handoff — 2026-12-03 (MiniUPnP startup gate and lifecycle-lock-safe restart)
+# Current handoff — 2026-12-02 (MiniUPnP prerequisite gate and lock-safe restart)
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main source SHA: `b8a6b34d70fe41712040b5cb928d868ab459dee0` — MiniUPnP startup gating and non-reentrant restart callback.
-- Current main SHA: `17a8628050a4acf01bd5f89bec960344f16f7774` — checker-only follow-up for the extracted firewall-rules helper; its exact Process workflow is still running.
+- Current main SHA: `bde13f9e4266128dc0c1c04560878fb140af005a`.
+- Production behavior slice: `b8a6b34d70fe41712040b5cb928d868ab459dee0`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Main-only development. No branch or PR. No force update. Each multi-file source slice used one complete Git tree/commit and a non-forced expected-SHA update.
+- Main-only, no branch/PR, no force push. Multi-file changes were built as complete trees and committed atomically with non-forced expected-SHA updates.
 
-## Active task
+## Closed production defects
 
-Two MiniUPnP lifecycle defects were closed in source:
+1. An absent `miniupnpd` must not be auto-started by WAN or firewall refresh after its prerequisite failed. `update_upnp_no_start()` still refreshes an already-running daemon, but safely skips an absent daemon. Successful WAN/firewall startup retains the normal update/start path.
+2. `restart_upnp()` must keep the lifecycle lock across stop → firewall → start. Its former callback entered public `restart_firewall()`, which invoked another public UPnP updater; POSIX fcntl record locks are process-associated, not recursively counted, so the inner unlock could release the outer restart lock. The locked callback now uses `restart_firewall_rules()` and the already-locked `start_upnp_locked()`, without re-acquiring or releasing that lock.
+3. The restart wrapper's final diagnostic previously claimed every failure meant miniupnpd was still active, even when firewall rebuild or daemon startup failed. `bde13f9e` replaces this misleading cause attribution with a neutral sequence-failure diagnostic and pins it in source/workflow contracts.
 
-1. An absent `miniupnpd` must not be auto-started by WAN or firewall refresh after its prerequisite failed. `update_upnp_no_start()` still refreshes an already-running daemon, but returns without launching an absent daemon. Normal successful WAN/firewall startup retains the normal update/start behavior.
-2. `restart_upnp()` holds the MiniUPnP lifecycle lock across stop → firewall → daemon start. The old callback called public `restart_firewall()`, which called another public update API and unlocked the same process-associated POSIX `fcntl` record lock before the outer restart finished. The callback now uses `restart_firewall_rules()` plus `start_upnp_locked()` through `rc_upnp_restart_after_firewall_locked()`; it does not acquire or release the lifecycle lock recursively.
+Source/checker chain:
+- `7df55bf48b828743b50abdd0b4d70c3b55c4461b` — stale policy-test invocation correction.
+- `a51c7de2c17246a33695621439bb9208d76197f4` — no-auto-start policy, callers and regressions.
+- `b205a57ad1c3c1d2676249f002281859a2acfbaa` — firewall source-checker ordering correction.
+- `fe024725ce7d10c28d0c857079282aec0e3790dd` — lifecycle checker update-wrapper correction.
+- `f87386c7319c8407844f42a46b06ff37f9c19f41` — WAN DHCP inline ordering-contract correction.
+- `ce62b6d23963c05a64aea47248189470fa5fddad` — second update-policy checker correction.
+- `b8a6b34d70fe41712040b5cb928d868ab459dee0` — firewall-only rules helper + non-reentrant locked restart callback; host regression coverage.
+- `17a8628050a4acf01bd5f89bec960344f16f7774` — Process checker follows extracted firewall-rules helper.
+- `bde13f9e4266128dc0c1c04560878fb140af005a` — neutral restart-failure diagnostic + standalone and inline contract assertions.
 
-Source/checker commit chain:
-- `7df55bf48b828743b50abdd0b4d70c3b55c4461b` — corrected stale regression-test entry point.
-- `a51c7de2c17246a33695621439bb9208d76197f4` — no-auto-start policy, production callers, tests and workflow source contract.
-- `b205a57ad1c3c1d2676249f002281859a2acfbaa` — repaired firewall-order source checker.
-- `fe024725ce7d10c28d0c857079282aec0e3790dd` — repaired MiniUPnP lifecycle checker for the shared update wrapper.
-- `f87386c7319c8407844f42a46b06ff37f9c19f41` — repaired WAN DHCP workflow's UPnP ordering assertion.
-- `ce62b6d23963c05a64aea47248189470fa5fddad` — repaired the remaining update-policy checker contract.
-- `b8a6b34d70fe41712040b5cb928d868ab459dee0` — firewall-only rules helper and locked restart callback; host regression and both source checkers updated.
-- `17a8628050a4acf01bd5f89bec960344f16f7774` — checker-only correction after Process lifecycle integration still expected AP/router mode lookup directly inside `restart_firewall()` instead of its extracted `restart_firewall_rules()` helper.
+## Exact-SHA Actions
 
-## Exact-SHA verification boundary
+On production behavior SHA `b8a6b34d70fe41712040b5cb928d868ab459dee0`:
+- MiniUPnP #47011425471, Firewall Startup #47011425578 (including compiled UPnP/firewall result regression), WAN route #47011425445, WAN DHCP #47011425823 and Process inventory #47011426247: SUCCESS.
+- Process integration #47011425755 exposed a stale source checker that still expected the mode lookup inside `restart_firewall()`. Checker-only fix `17a8628` passed Process #47011919454; current SHA `bde13f9` also passed Process #47012487463.
+- AI handoff contract #47011425769 and workflow-size guard #47011425714: SUCCESS on the b8 source SHA.
+On current main SHA `bde13f9e4266128dc0c1c04560878fb140af005a`:
+- MiniUPnP #47012487434, Process lifecycle #47012487463, WAN route #47012487405, AI handoff documentation #47012487600 and workflow-size guard #47012487432: SUCCESS.
+- Exact current-source XY-C1 firmware run #47012487464 / job `143933601541`: dependency setup passed; `Build XY-C1` IN_PROGRESS; TRX verification and artifact upload PENDING. L3 is NOT VERIFIED until Build, TRX verification and artifact upload all succeed on this exact SHA.
+- Previous XY run #47009524914 passed Build/TRX/artifact on ancestor `b205a57`, but it cannot prove L3 for current main, which contains later production `net.c` / `services_ex.c` changes.
+- No local firmware build or physical-router validation was performed. Hardware L4 is NOT VERIFIED.
 
-On production source SHA `b8a6b34d70fe41712040b5cb928d868ab459dee0`:
-- MiniUPnP atomic configuration publication #47011425471: SUCCESS.
-- Firewall Startup Stability #47011425578: SUCCESS, including `Compile UPnP/firewall restart result regression`.
-- WAN route status #47011425445: SUCCESS, including WAN firewall result propagation.
-- WAN DHCP callback #47011425823: SUCCESS.
-- Process inventory artifact workflow #47011426247: SUCCESS.
-- AI handoff documentation contract #47011425769 and workflow-size guard #47011425714: SUCCESS.
-- Process inventory/lifecycle integration #47011425755: FAILED only at the final source-integration checker. Runtime/policy checks earlier in that job passed, including the RC notification read-retry, detached worker rollback, and earlier process-lifecycle integration contracts. The traceback was `ValueError: substring not found` at `check_process_lifecycle_integration.py:2864`, because it searched for `get_ap_mode_status()` inside the wrapper after that code had correctly moved to `restart_firewall_rules()`.
-- Checker-only correction `17a8628050a4acf01bd5f89bec960344f16f7774` now checks the extracted helper's mode gate and the wrapper's helper/update ordering. Exact Process workflow #47011919454 was IN_PROGRESS at the last poll; do not call this correction PASS until it completes.
-- XY-C1 firmware validation #47011425680 is for exact production source SHA `b8a6b34d70fe41712040b5cb928d868ab459dee0`, job `143929986280`: input-change detection PASS, `Build XY-C1` IN_PROGRESS, `Verify TRX output` and artifact upload PENDING. Firmware L3 is NOT VERIFIED until Build, TRX verification and artifact upload all pass on this exact SHA.
-- A previous XY-C1 run #47009524914 passed Build/TRX/artifact on `b205a57ad1c3c1d2676249f002281859a2acfbaa`; it cannot prove L3 for `b8a6b34`, which changes production `net.c` and `services_ex.c`.
-- No local full firmware build or physical-router test was performed. Hardware L4 remains NOT VERIFIED.
+## Exact first action for the next GPT
 
-## Exact first actions for the next GPT
-
-1. Poll Process lifecycle run #47011919454 on checker SHA `17a8628050a4acf01bd5f89bec960344f16f7774`. If it fails, inspect that run's job log and repair only the demonstrated mismatch; do not alter the working source behavior to satisfy a stale checker.
-2. Poll XY-C1 #47011425680 / job `143929986280` for production SHA `b8a6b34d70fe41712040b5cb928d868ab459dee0`. Confirm Build, TRX verification and artifact upload on that exact SHA; if any stage fails, inspect the exact failing log.
-3. Continue with a distinct caller-backed issue from the live priority queue. Do not reopen the two MiniUPnP fixes, the earlier watchdog sticky-`/tmp` lock, or already closed WAN/storage slices without new evidence.
+Poll XY-C1 run #47012487464, job `143933601541`, head SHA `bde13f9e4266128dc0c1c04560878fb140af005a`. Confirm Build, TRX verification and artifact upload on this same SHA. If any step fails, inspect that exact job log and repair only the demonstrated issue. Continue independent work while pending; do not infer L3 from a different SHA.
 
 ## Handoff rules
 
-- Re-read live main and frozen backup before the next source edit. Never modify the backup.
-- Keep exact-SHA CI evidence separate from descendant checker-only results. PENDING means continue independent work; it does not mean PASS.
-- Use one complete tree and one commit per logical multi-file task; update main with `force:false` and the observed `expected_sha`. No branches, PRs or force pushes.
-- Preserve historical engineering records below. `dev_log.md` currently has 102 records after this entry; no rotation is due. Keep `REFACTOR_ROADMAP.md` below its 128 KiB hard limit.
-- There is no local repository checkout in this session, so host C/build scripts cannot be run locally; use the exact-source Actions jobs and report that boundary accurately.
+- Before the next source change, read live main and confirm the frozen backup remains unchanged. Never write to the backup.
+- Keep source validation, checker-only descendants and exact-SHA firmware evidence separate. PENDING is not PASS.
+- One complete Git tree and one commit per logical multi-file change; update main with `force:false` and observed `expected_sha`. No force push, branch or PR.
+- Preserve all historical checkpoints below. `dev_log.md` has 102 records; no rotation is due. Keep `REFACTOR_ROADMAP.md` below the 128 KiB hard limit.
+- This session had no local repository checkout; local host C tests/full firmware build were not run. Report the Actions and runtime boundaries precisely.
 
 # Previous engineering checkpoints and closed-slice history (historical; superseded by the active checkpoint above)
 
