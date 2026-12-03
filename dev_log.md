@@ -1,3 +1,11 @@
+## 2026-12-03 — Route bridge-mode IGMP programming through the retryable transaction
+
+- Review of the new IGMP dirty-state logic found that esw_vlan_bridge_isolate() was a second register-programming path. It directly called esw_igmp_ports_config() and conditionally esw_igmp_mld_snooping(); partial MDIO failure returned without setting g_igmp_config_dirty. A later same-selector request could then short-circuit and leave partially configured hardware.
+- Replaced the split writes with the shared full-state esw_igmp_apply_configuration(NULL) callback. Failure marks the hardware state dirty; success clears it only after port, flood-to-CPU and MLD/IGMP configuration all complete. Existing bridge rollback runs this same callback after restoring the previous bridge globals.
+- Updated the Switch CLI source-contract to verify full callback use and the dirty-bit failure/success ordering. The helper's GNU89/ASan/UBSan regression already covers partial update failure, rollback, failed rollback and same-value retry.
+- Parent abb9c42634a5b2417ccc88e038d7d9072ca9dae6: Switch CLI #47228394205 PASS; AI docs #47228394247 PASS; workflow-size #47228394320 PASS; 802.1x #47228394192 PASS; MiniUPnP select #47228394168 PASS, UDP #47228394286 PASS, NFQUEUE #47228394345 PASS. XY-C1 #47228021471 was still building on 9cc and requires live re-check.
+- No physical-router validation is implied.
+
 ## 2026-12-03 — Update IGMP source contract for transactional rollback
 
 - The Switch CLI exact-head workflow on `9cc5266bace5fc4d8d958fa41cc08dc53c335037` failed in the final source-contract script because three assertions still described the older implementation: direct rollback assignments from `previous_ports`/`previous_enabled` and boolean normalization after strict validation. The newly added IGMP/MLD transaction regression itself had already passed in that run.

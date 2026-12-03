@@ -1208,14 +1208,17 @@ static int esw_vlan_bridge_isolate(u32 wan_bridge_mode, u32 wan_bwan_isolation, 
 
 	if (bridge_changed) {
 #if defined (CONFIG_RAETH_ESW_IGMP_SNOOP_HW)
-		status = esw_igmp_ports_config(wan_bridge_mode);
-		if (status != 0)
+		/*
+		 * Reapply the complete IGMP/MLD state. These register writes may
+		 * partially succeed; remember incomplete state so later controls
+		 * cannot incorrectly treat the cached selector as applied.
+		 */
+		status = esw_igmp_apply_configuration(NULL);
+		if (status != 0) {
+			g_igmp_config_dirty = 1;
 			return status;
-		if (g_igmp_snooping_enabled) {
-			status = esw_igmp_mld_snooping(1, 1);
-			if (status != 0)
-				return status;
 		}
+		g_igmp_config_dirty = 0;
 #endif
 		esw_show_bridge_partitions(wan_bridge_mode);
 	}

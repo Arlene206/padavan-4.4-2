@@ -3742,11 +3742,11 @@ jobs:
           bridge_isolate = source.split("static int esw_vlan_bridge_isolate", 1)[1].split(
               "static int esw_mac_to_phy_enable", 1
           )[0]
-          ports_config = bridge_isolate.index("status = esw_igmp_ports_config(")
-          ports_gate = bridge_isolate.index("if (status != 0)", ports_config)
-          mld_config = bridge_isolate.index("status = esw_igmp_mld_snooping(", ports_gate)
-          mld_gate = bridge_isolate.index("if (status != 0)", mld_config)
-          assert ports_config < ports_gate < mld_config < mld_gate
+          bridge_igmp_apply = bridge_isolate.index("status = esw_igmp_apply_configuration(NULL);")
+          bridge_igmp_gate = bridge_isolate.index("if (status != 0)", bridge_igmp_apply)
+          bridge_dirty = bridge_isolate.index("g_igmp_config_dirty = 1;", bridge_igmp_gate)
+          bridge_dirty_clear = bridge_isolate.index("g_igmp_config_dirty = 0;", bridge_igmp_gate)
+          assert bridge_igmp_apply < bridge_igmp_gate < bridge_dirty < bridge_dirty_clear
           static_ports = source.split("static int change_igmp_static_ports", 1)[1].split(
               "static int change_igmp_snooping_control", 1
           )[0]
