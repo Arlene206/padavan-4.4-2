@@ -53,27 +53,20 @@ smartdns_named_process_state()
 # Return start_time only when /proc proves this PID is the configured SmartDNS
 # executable with the complete argv tuple used by Start_smartdns().
 # Status 1 means absent/non-matching; 2 means identity unknown.
-smartdns_process_identity()
+smartdns_read_process_start_time()
 {
-    _smartdns_identity_pid=$1
-    case "$_smartdns_identity_pid" in ''|0|1|0*|*[!0-9]*) return 1 ;; esac
-    _smartdns_proc_root=${SMARTDNS_PROC_ROOT:-/proc}
-    _smartdns_proc_dir="$_smartdns_proc_root/$_smartdns_identity_pid"
-    [ -d "$_smartdns_proc_dir" ] || return 1
-    [ -L "$_smartdns_proc_dir/exe" ] || return 2
+    _smartdns_start_pid=$1
+    case "$_smartdns_start_pid" in ''|0|1|0*|*[!0-9]*) return 2 ;; esac
+    _smartdns_start_dir=${SMARTDNS_PROC_ROOT:-/proc}/$_smartdns_start_pid
+    [ -d "$_smartdns_start_dir" ] || return 2
+    [ -r "$_smartdns_start_dir/stat" ] && [ -f "$_smartdns_start_dir/stat" ] || return 2
 
-    _smartdns_expected_exe=$smartdns_Bin
-    [ -n "$_smartdns_expected_exe" ] || _smartdns_expected_exe=/usr/bin/smartdns
-    _smartdns_actual_exe=$(readlink "$_smartdns_proc_dir/exe" 2>/dev/null) || return 2
-    case "$_smartdns_actual_exe" in
-        "$_smartdns_expected_exe"|"$_smartdns_expected_exe (deleted)") ;;
-        *) return 1 ;;
-    esac
-
-    [ -r "$_smartdns_proc_dir/stat" ] && [ -f "$_smartdns_proc_dir/stat" ] || return 2
-    _smartdns_start_time=$(awk '
+    _smartdns_start_time=$(awk -v expected_pid="$_smartdns_start_pid" '
         NR != 1 { invalid = 1 }
         NR == 1 {
+            prefix = expected_pid " ("
+            if (index($0, prefix) != 1)
+                invalid = 1
             sub(/^.*\) /, "")
             if (NF < 20 || $1 !~ /^[A-Za-z]$/ ||
                 $20 !~ /^[0-9]+$/ ||
@@ -87,8 +80,32 @@ smartdns_process_identity()
                 exit 1
             print start_time
         }
-    ' "$_smartdns_proc_dir/stat" 2>/dev/null) || return 2
+    ' "$_smartdns_start_dir/stat" 2>/dev/null) || return 2
     case "$_smartdns_start_time" in ''|*[!0-9]*) return 2 ;; esac
+    printf '%s\n' "$_smartdns_start_time"
+}
+
+# Return start_time only when /proc proves this PID is the configured SmartDNS
+# executable with the complete argv tuple used by Start_smartdns(). Bracket
+# executable and argv reads with that start_time to reject mixed PID generations.
+# Status 1 means absent/non-matching; 2 means identity unknown.
+smartdns_process_identity()
+{
+    _smartdns_identity_pid=$1
+    case "$_smartdns_identity_pid" in ''|0|1|0*|*[!0-9]*) return 1 ;; esac
+    _smartdns_proc_root=${SMARTDNS_PROC_ROOT:-/proc}
+    _smartdns_proc_dir="$_smartdns_proc_root/$_smartdns_identity_pid"
+    [ -d "$_smartdns_proc_dir" ] || return 1
+    [ -L "$_smartdns_proc_dir/exe" ] || return 2
+
+    _smartdns_start_time_before=$(smartdns_read_process_start_time "$_smartdns_identity_pid") || return 2
+    _smartdns_expected_exe=$smartdns_Bin
+    [ -n "$_smartdns_expected_exe" ] || _smartdns_expected_exe=/usr/bin/smartdns
+    _smartdns_actual_exe=$(readlink "$_smartdns_proc_dir/exe" 2>/dev/null) || return 2
+    case "$_smartdns_actual_exe" in
+        "$_smartdns_expected_exe"|"$_smartdns_expected_exe (deleted)") ;;
+        *) return 1 ;;
+    esac
 
     [ -r "$_smartdns_proc_dir/cmdline" ] &&
         [ -f "$_smartdns_proc_dir/cmdline" ] &&
@@ -125,29 +142,10 @@ smartdns_process_identity()
         '; then
         return 1
     fi
-    printf '%s\n' "$_smartdns_start_time"
-}
 
-# Confirm ABSENT only after the shared helper completes its procfs
-# inventory and post-scan pidof check. A same-name process omitted by pidof
-# is UNKNOWN here because no validated PID/start-time set is available.
-smartdns_process_confirm_absent()
-{
-    _smartdns_confirm_root=${SMARTDNS_PROC_ROOT:-/proc}
-    if ! command -v pl_process_state >/dev/null 2>&1; then
-        _smartdns_shared_process_lib=${SMARTDNS_SHARED_PROCESS_LIFECYCLE_LIB:-/usr/lib/process_lifecycle.sh}
-        [ -r "$_smartdns_shared_process_lib" ] || return 2
-        . "$_smartdns_shared_process_lib" || return 2
-    fi
-    if PL_PROC_ROOT="$_smartdns_confirm_root" pl_process_state smartdns; then
-        return 2
-    else
-        _smartdns_confirm_status=$?
-    fi
-    case "$_smartdns_confirm_status" in
-        1) return 1 ;;
-        *) return 2 ;;
-    esac
+    _smartdns_start_time_after=$(smartdns_read_process_start_time "$_smartdns_identity_pid") || return 2
+    [ "$_smartdns_start_time_after" = "$_smartdns_start_time_before" ] || return 2
+    printf '%s\n' "$_smartdns_start_time_before"
 }
 
 # pidof supplies candidate PIDs only; it never authorizes process control.

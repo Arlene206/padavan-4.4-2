@@ -274,6 +274,43 @@ smartdns_signal_process_ids TERM "2345:$snapshot_start" || fail "replacement pro
 [ ! -s "$KILL_LOG" ] || fail "replacement process received a signal"
 pass "PID-scoped stop revalidates executable and start_time before signalling"
 
+# PID reuse while procfs fields are being sampled must not combine the old
+# executable link with the replacement process's stat/cmdline into one identity.
+: > "$KILL_LOG"
+create_smartdns_proc 2345 "$smartdns_Bin" "$smartdns_Conf" "" 62345
+SMARTDNS_TEST_REAL_READLINK=$(command -v readlink) || fail "readlink utility is unavailable"
+SMARTDNS_RACE_DONE=0
+readlink()
+{
+    if [ "$#" -eq 1 ] &&
+       [ "$1" = "$SMARTDNS_PROC_ROOT/2345/exe" ] &&
+       [ "$SMARTDNS_RACE_DONE" -eq 0 ]; then
+        SMARTDNS_RACE_OLD_EXE=$("$SMARTDNS_TEST_REAL_READLINK" "$1") || return $?
+        SMARTDNS_RACE_DONE=1
+        # Recycle the PID immediately after returning the old executable path.
+        write_proc_stat 2345 smartdns 72345
+        rm -f "$SMARTDNS_PROC_ROOT/2345/exe"
+        ln -s "$SMARTDNS_IMPOSTOR" "$SMARTDNS_PROC_ROOT/2345/exe"
+        printf '%s\000%s\000%s\000%s\000%s\000' \
+            "$smartdns_Bin" "-f" "-c" "$smartdns_Conf" "" > "$SMARTDNS_PROC_ROOT/2345/cmdline"
+        printf '%s\n' "$SMARTDNS_RACE_OLD_EXE"
+        return 0
+    fi
+    "$SMARTDNS_TEST_REAL_READLINK" "$@"
+}
+if smartdns_process_identity 2345; then
+    fail "mixed old executable and replacement PID metadata were accepted"
+else
+    identity_race_status=$?
+fi
+[ "$SMARTDNS_RACE_DONE" -eq 1 ] || fail "PID reuse during procfs sampling was not injected"
+[ "$identity_race_status" -eq 2 ] || fail "mixed procfs identity returned status $identity_race_status instead of UNKNOWN"
+[ ! -s "$KILL_LOG" ] || fail "mixed procfs identity caused a process signal"
+unset -f readlink
+rm -rf "$SMARTDNS_PROC_ROOT/2345"
+pass "PID identity rejects mixed procfs reads across start_time change"
+
+
 # Verify the downloaded Adblock Plus list is converted to SmartDNS syntax.
 SMARTDNS_TEST_DIR=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 . "$SMARTDNS_TEST_DIR/../smartdns_config_file.sh"

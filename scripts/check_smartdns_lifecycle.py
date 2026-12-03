@@ -60,6 +60,10 @@ assert "procfs finds exact SmartDNS omitted beside a pidof impostor" in test
 
 assert 'wc -l < "$_smartdns_proc_dir/cmdline"' in process_identity
 assert 'case "$_smartdns_cmdline_lf_count" in' in process_identity
+assert 'smartdns_read_process_start_time "$_smartdns_identity_pid"' in process_identity
+assert process_identity.index('smartdns_read_process_start_time "$_smartdns_identity_pid"') < process_identity.index('readlink "$_smartdns_proc_dir/exe"') < process_identity.rindex('smartdns_read_process_start_time "$_smartdns_identity_pid"')
+assert '[ "$_smartdns_start_time_after" = "$_smartdns_start_time_before" ] || return 2' in process_identity
+assert "PID identity rejects mixed procfs reads across start_time change" in test
 assert process_identity.index('wc -l < "$_smartdns_proc_dir/cmdline"') < process_identity.index("if ! tr '\\000' '\\n'")
 assert '*) return 2 ;;' in named_state
 assert 'smartdns_signal_process_ids TERM' in stop_state and 'smartdns_signal_process_ids KILL' in stop_state
