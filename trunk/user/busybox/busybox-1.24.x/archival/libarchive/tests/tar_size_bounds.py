@@ -1957,6 +1957,11 @@ def assert_negative_base256_mtime_remains_supported(busybox):
             )
         if not extracted.is_file() or extracted.read_bytes() != payload:
             raise AssertionError("negative base-256 mtime prevented file extraction")
+        actual_mtime = int(extracted.stat().st_mtime)
+        if actual_mtime != -1:
+            raise AssertionError(
+                "negative base-256 mtime was not restored: %s" % actual_mtime
+            )
 
 
 def main():

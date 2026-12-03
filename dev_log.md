@@ -727,3 +727,10 @@
 - Exact-head process lifecycle run #47212745231 on `2e2b35843eb022157aedcc9588cd23383aea37fe` compiled and passed the modem WAN status policy regression and `check_modem_wan_start_status.py`, then failed in `check_process_lifecycle_integration.py`.
 - The checker located `start_upnp(void)` in `services_ex.c` but incorrectly searched the older `services.c` source buffer for `start_upnp_locked(void)`. The locked implementation is also defined in `services_ex.c`.
 - Corrected the source-contract lookup to use the same `lifecycle_services_ex` translation unit. No production runtime code changed; the new exact-head process lifecycle run must pass this regression before the checker repair is considered validated.
+
+
+## 2026-12-03 — Assert negative GNU base-256 mtime restoration end to end
+
+- The current BusyBox tar host workflow #47213554070 passed every step on `d6e25a6e731cec022d516aaf828f90d5807c4e48`, including the base-256 sign-extension policy unit, parser source contract, host BusyBox build and archive integration.
+- Review found the negative-mtime integration case only checked that file data extraction succeeded. That would not detect a regression where the parser accepted the archive but silently replaced the negative timestamp. The fixture now also requires the extracted member's mtime to equal `-1`, which verifies that the signed base-256 value reached the filesystem timestamp path.
+- Re-run the complete exact-head BusyBox tar regression for the new test commit. This is host validation; MIPS/uClibc firmware and router runtime remain separate.
