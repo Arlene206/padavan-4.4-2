@@ -112,7 +112,7 @@ test_pax_size_decimal_parser_rejects_ambiguous_and_overflow_values(void)
 static void
 test_pax_size_decimal_parser_rejects_embedded_nul(void)
 {
-	const char value[] = { '1', '\\0', '2' };
+	const char value[] = { '1', 0, '2' };
 	off_t size = 17;
 
 	errno = 0;
