@@ -1,7 +1,40 @@
 #ifndef PADAVAN_STORAGE_RWFS_MOUNT_POLICY_H
 #define PADAVAN_STORAGE_RWFS_MOUNT_POLICY_H
 #include <errno.h>
+#include <stdlib.h>
 #include "storage_optware_start_policy.h"
+/* Decode the checked NVRAM API's 1=present, 0=absent, -1=error result. */
+static inline int
+storage_rwfs_mount_nvram_status(int api_result, int saved_errno,
+				const char *value, int *enabled)
+{
+	char *end;
+	long parsed;
+
+	if (!enabled)
+		return EINVAL;
+	*enabled = 0;
+	if (api_result < 0)
+		return saved_errno > 0 ? saved_errno : EIO;
+	if (api_result == 0)
+		return 0;
+	if (api_result != 1 || !value)
+		return EIO;
+	if (!value[0])
+		return 0;
+
+	errno = 0;
+	parsed = strtol(value, &end, 10);
+	if (end == value || errno == ERANGE || parsed < 0 || parsed > 1)
+		return EINVAL;
+	while (*end == ' ' || *end == 9 || *end == 13 || *end == 10)
+		end++;
+	if (*end != 0)
+		return EINVAL;
+	*enabled = (int)parsed;
+	return 0;
+}
+
 typedef struct {
 	void (*load_ubi_module)(void *context);
 	int (*ubi_module_status)(void *context);

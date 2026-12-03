@@ -1,6 +1,3 @@
-name: USB storage hotplug stability regression
-
-on:
   push:
     paths:
       - "trunk/user/rc/src/net.c"
@@ -41,6 +38,8 @@ on:
       - "trunk/user/rc/src/storage_persistence_policy.h"
       - "trunk/user/rc/src/tests/storage_persistence_policy.c"
       - "trunk/user/rc/src/common_ex.c"
+      - "trunk/user/rc/src/storage_rwfs_mount_policy.h"
+      - "trunk/user/rc/src/tests/storage_rwfs_mount_policy.c"
       - "trunk/user/rc/src/service_wait_policy.h"
       - "trunk/user/rc/src/tests/service_wait_policy.c"
       - "trunk/user/rc/src/init.c"
@@ -170,6 +169,8 @@ on:
       - "trunk/user/rc/src/storage_persistence_policy.h"
       - "trunk/user/rc/src/tests/storage_persistence_policy.c"
       - "trunk/user/rc/src/common_ex.c"
+      - "trunk/user/rc/src/storage_rwfs_mount_policy.h"
+      - "trunk/user/rc/src/tests/storage_rwfs_mount_policy.c"
       - "trunk/user/rc/src/service_wait_policy.h"
       - "trunk/user/rc/src/tests/service_wait_policy.c"
       - "trunk/user/rc/src/init.c"
@@ -523,6 +524,14 @@ jobs:
             trunk/user/rc/src/tests/storage_persistence_policy.c \
             -o /tmp/storage-persistence-policy
           /tmp/storage-persistence-policy
+      - name: Compile and run checked RWFS mount NVRAM selector regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror \\
+            -I trunk/user/rc/src \\
+            trunk/user/rc/src/tests/storage_rwfs_mount_policy.c \\
+            -o /tmp/storage-rwfs-mount-policy
+          /tmp/storage-rwfs-mount-policy
       - name: Compile and run storage eject inventory regression
         run: |
           set -eu

@@ -1007,11 +1007,25 @@ int mount_rwfs_partition(void)
 	};
 	int mtd_rwfs;
 	int mount_status;
+	int mount_nvram_result, mount_nvram_errno, mount_enabled = 0;
+	char *mount_nvram_value = NULL;
 	const char *mp_rwfs = MP_MTD_RWFS;
 
 	rwfs_mount_ready = 0;
 	rwfs_mountpoint_created = 0;
-	if (nvram_get_int("mtd_rwfs_mount") == 0)
+	errno = 0;
+	mount_nvram_result = nvram_get_checked("mtd_rwfs_mount", &mount_nvram_value);
+	mount_nvram_errno = errno;
+	mount_status = storage_rwfs_mount_nvram_status(
+		mount_nvram_result, mount_nvram_errno,
+		mount_nvram_value, &mount_enabled);
+	if (mount_status != 0) {
+		logmessage(LOGNAME,
+			   "cannot read configured RWFS mount policy (status=%d)",
+			   mount_status);
+		return mount_status;
+	}
+	if (!mount_enabled)
 		return 0;
 
 	mtd_rwfs = mtd_dev_idx(MTD_PART_NAME_RWFS);

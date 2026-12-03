@@ -1,3 +1,14 @@
+## 2026-12-03 — Fail closed when the RWFS mount selector NVRAM read fails
+
+- Parent main SHA: 5181343c6d31d7d151fa2fb120eda2a61fa39f8c.
+- Confirmed source defect: `nvram_get_int()` is implemented through `nvram_get_()`, which returns NULL for both an absent key and any checked-get backend/read/close failure; `nvram_get_int()` maps both to 0. `mount_rwfs_partition()` treated 0 as “mount disabled”, silently leaving configured RWFS unavailable when the NVRAM backend or transaction lock failed.
+- Changed RWFS startup to use `nvram_get_checked()` and a tested selector policy. Missing and empty values preserve the old disabled default; valid 0/1 are accepted; malformed values fail with EINVAL; negative backend results propagate the captured errno, falling back to EIO. Mount remains skipped only for a conclusively disabled setting.
+- Extended `storage_rwfs_mount_policy.c` with missing, backend EIO, valid 0/1, whitespace, malformed and invalid-API cases; added a GNU89 `-Wall -Wextra -Werror` workflow step, push/PR path filters and source-contract assertions. Product source changes in `common_ex.c`; exact-head storage regression and XY-C1 build are pending. No local build or physical-router validation available.
+- The preceding checker-only commit `5181343c6d31d7d151fa2fb120eda2a61fa39f8c` fixed quoted `pl_stop_named "$scutclient_exec"` / `"$mentohust_exec"` contract matching after USB run #47148700132. Its next exact-head run must also be reconciled.
+- L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Match storage stop contract against quoted shell executable
 
 - Parent main SHA: 768464c2952abb5c4df302fb9779c555f645b4d6.

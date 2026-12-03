@@ -153,6 +153,8 @@ wan = read("trunk/user/rc/src/net_wan.c")
 rc = read("trunk/user/rc/src/rc.c")
 rc_header = read("trunk/user/rc/src/rc.h")
 common_ex_source = read("trunk/user/rc/src/common_ex.c")
+rwfs_mount_policy = read("trunk/user/rc/src/storage_rwfs_mount_policy.h")
+rwfs_mount_policy_test = read("trunk/user/rc/src/tests/storage_rwfs_mount_policy.c")
 optware_policy = read("trunk/user/rc/src/storage_optware_start_policy.h")
 optware_policy_test = read("trunk/user/rc/src/tests/storage_optware_start_policy.c")
 policy = read("trunk/user/rc/src/storage_service_stop_policy.h")
@@ -1310,6 +1312,17 @@ for status_marker in (
 require(shutdown_gate < persist_gate < shutdown.index("storage_save_time(") <
         shutdown.index("write_storage_to_mtd("),
         "shutdown must power down but gate storage persistence on all service-stop/eject results")
+rwfs_mount = body(common_ex_source, "int mount_rwfs_partition(void)")
+require('nvram_get_checked("mtd_rwfs_mount"' in rwfs_mount and
+        "storage_rwfs_mount_nvram_status(" in rwfs_mount and
+        'nvram_get_int("mtd_rwfs_mount")' not in rwfs_mount,
+        "RWFS mount selector must propagate NVRAM backend errors instead of treating them as disabled")
+require("api_result < 0" in rwfs_mount_policy and
+        "saved_errno > 0 ? saved_errno : EIO" in rwfs_mount_policy and
+        "strtol(value, &end, 10)" in rwfs_mount_policy,
+        "RWFS mount selector policy must distinguish absent, invalid and backend-error values")
+require("test_nvram_mount_selector" in rwfs_mount_policy_test,
+        "RWFS mount NVRAM selector must have missing/error/value regression coverage")
 rwfs_unmount = body(common_ex_source, "int umount_rwfs_partition(void)")
 require("int umount_rwfs_partition(void);" in rc_header,
         "RWFS unmount must expose a checked status")
