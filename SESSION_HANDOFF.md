@@ -13,44 +13,34 @@ If checkpoint facts and first action remain accurate, explicitly conclude the ch
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- PID 1 SIGUSR1 production/test commit: `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6`; downstream checker integrations are committed at `c4755ea7f163010edfc1b4e56902b0df797aeedb`. The current boot-checker follow-up is parented to c4755. Fetch live main before any further write.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable.
-- Legacy PR #1 is closed and unmerged. Its head `ba48e22609e0c81ad757b06756fe91d05f39cbf6` is 17 commits ahead and 8,110 behind current main at the last comparison; it changes 13 paths. Do not resume its closed branch or assume its changes are missing without a path-by-path current-main check.
-- PID 1 product-source tree `348d8b7d9f778d9247b85f9dd0c77a1802f3bca0` has exact XY-C1 run #47166028245 SUCCESS, with Build XY-C1, TRX verification and artifact upload all PASS. This L3 result does not cover the current SIGUSR1 source change.
-- MDEV #47166027997 and Process #47166028127 passed the direct-`init.c`-include XY-C1 trigger checker for the prior source tree. The latest pre-slice main head `af19fc9` had AI handoff, 802.1x and MiniUPnP select/NFQUEUE/UDP Actions PASS. No exact-head validation for the current change exists yet.
+- Current main SHA: `489865e722c6d11bfa6d55b25ae636dff2200f45` (`test(init): align MDEV deferred retry contract`). Always refresh live main and expected parent immediately before the next write.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable. Legacy PR #1 remains closed/unmerged; do not resume it.
+- Current product source includes PID 1 SIGUSR1 fail-closed change at `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6`. Descendant commits `6749608`, `c4755ea`, `008dcb9`, `07d9dee`, and `489865e` changed checker/workflow/handoff files only, not firmware source.
+- L3 is verified for product-source SHA `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6` by XY-C1 run #47170529315: Build XY-C1, TRX verification and artifact upload all PASS. Artifact `XY-C1-firmware-67218c29a15e98cf6a9b81f1e4a1f4410486fbc6` was available and nonexpired. This does not prove physical-router L4.
 - Physical-router L4 remains NOT VERIFIED.
 
-## Active task
+## Active completed slice
 
-### Keep SIGUSR1 blocked unless PID 1 installed its event handler
+### PID 1 SIGUSR1 fail-closed initialization
 
-- Before this slice, `init_main_loop()` unblocked SIGUSR1 after `init_signals()` without knowing whether SIGUSR1's own handler installation succeeded. If the event-mask setup or SIGUSR1 `sigaction()` failed, the kernel could retain the default terminating disposition; unblocking a pending/new SIGUSR1 could then terminate PID 1 even though the boot gate correctly rejected router startup.
-- The block also occurred after handler installation, leaving an avoidable interval in which SIGUSR1 could arrive before the handler was safely established.
-- The source change moves the SIGUSR1 block before handler installation, captures the per-SIGUSR1 handler result separately from unrelated signal failures, and only unblocks when both the block and matching handler setup succeeded. If either prerequisite fails, PID 1 skips unblocking and keeps router notifications disabled.
-- Added a GNU89 policy predicate and regression cases for success, handler failure, block failure, and both failures. Updated the duplicated boot source checker and the MDEV workflow's inlined contract to require block-before-install ordering and guarded unblock.
-- Production/test commit: `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6`. The initial MDEV checker run exposed the whitespace assertion mismatch described above; the follow-up changes only the duplicated checker contract and handoff/log. No local checkout/build was available; do not claim local compilation.
+- PID 1 blocks SIGUSR1 before installing handlers, captures the SIGUSR1 handler-install result independently, and only unblocks when both block and handler installation succeeded. Deferred MDEV retry alarm scheduling is gated on successful signal setup.
+- Regression coverage includes success, handler failure, block failure and combined failure. The production policy tests compile under GNU89 with ASan/UBSan in MDEV Actions.
+- Source commit: `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6`. Checker integrations and follow-ups: `674960819ea0332a78d47e7498f8a35cd7dfc4b1`, `c4755ea7f163010edfc1b4e56902b0df797aeedb`, `008dcb9822bd55cfe519055dab6b4098e89e9652`, `07d9deeae90ae67974797b52ecbabd2b2e69adc4`, `489865e722c6d11bfa6d55b25ae636dff2200f45`.
 
 ## Verification boundary
 
-- Exact-head MDEV #47170530464 passed all GNU89/ASan/UBSan PID 1 policy tests but failed the duplicated boot checker at a whitespace-sensitive assertion; `6749608` normalizes that checker. Exact-head Process #47170529411 and HTTPD #47170529325 exposed stale copies of the old `init_signals(void)` / unconditional event-install contract; Process additionally failed the NVRAM boundary audit's old `signal_status=init_signals()` predicate. This checker integration updates `check_nvram_transaction_boundary.py` and both HTTPD inlined signal contracts to enforce block-before-install and guarded-unblock semantics. XY-C1 #47170529315 on product-source SHA `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6` was still running at last poll; it remains the required Build/TRX/artifact validation.
-- The latest completed L3 firmware validation is for product-source tree `348d8b7d9f778d9247b85f9dd0c77a1802f3bca0` only. The current source change requires a new same-source Build/TRX/artifact pass before L3 can be updated.
-- No local checkout or target build is available in this execution. Physical-router L4 remains NOT VERIFIED.
+- Current-head MDEV run #47172767060 on `489865e` completed SUCCESS.
+- Current-head XY-C1 workflow #47172767071 completed SUCCESS; its Build/TRX/upload steps were SKIPPED because this head changed checker/workflow/documentation paths, not product sources. The full product-source validation is the successful #47170529315 run on SHA `67218c`.
+- Other current-head runs on `489865e` completed SUCCESS: MiniUPnP NFQUEUE/UDP/select, 802.1x event-loop safety, AI handoff documentation and workflow size guard.
+- Follow-up validations on their exact relevant checker heads also completed SUCCESS: Process #47172447214 and HTTPD #47172447386 on `07d9dee`; NVRAM transaction-boundary #47171875870 on `c4755ea`.
+- No local checkout/build or physical device was available in this execution. Do not claim local compilation or L4.
+
+## Current investigation and next task
+
+- Reviewed the current `init_router()` boot status aggregation, `init_bridge()` operation/status recording and switch-WAN readiness gate, `start_services_once()` service status aggregation, `init_ipv6()` global configuration result aggregation, and the DNSMasq guards in `full_restart_ipv6()`. The DNSMasq start helper itself checks process presence and refuses to start when state is UNKNOWN/RUNNING. No new source defect was sufficiently established in that pass.
+- Next targeted task: trace `is_upnp_run()` used by `start_services_once()` before `start_upnp()`. Determine whether it has an error-aware RUNNING/ABSENT/UNKNOWN contract or collapses inventory/read errors into false. Trace `start_upnp()` as well; only change code if a real duplicate-start or fail-open path is proven, then add a policy regression and exact-head CI.
 
 ## Exact first action for the next GPT
 
-Fetch the live main ref and inspect exact-head MDEV, Process, NVRAM transaction-boundary and HTTPD security Actions after the checker-integration commit. Confirm policy compilation, the duplicated boot checker, NVRAM audit, and both HTTPD inlined signal contracts all pass. Also poll XY-C1 #47170529315 on source SHA `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6` and verify Build XY-C1, TRX verification and artifact upload. Repair any failure as a separate atomic main commit without weakening the new fail-closed signal rule. Then continue the next concrete PID 1/RC startup or signal-lifecycle defect; do not repeat the completed environment, child-reaper or direct-header-trigger audits. Keep the frozen backup immutable and L4 explicitly NOT VERIFIED.
+Fetch the live main ref and current Actions for its exact SHA. Then locate and inspect the definition of `is_upnp_run()` and the `start_upnp()` start path (including process inventory helpers). Verify how UNKNOWN/probe errors are handled before any launch. If a defect is confirmed, implement a small source+test slice, run relevant checks, create one complete Git tree and one commit, then advance main with `force:false` and `expected_sha` set to the exact fetched parent. Keep the frozen backup unchanged and preserve the SIGUSR1 fail-closed invariants.
 
-
-## 2026-12-03 latest CI checkpoint
-
-- MDEV #47172087274 exposed a whitespace mismatch in the four new retry-order assertions: `loop_compact` uses single-space normalization, not whitespace removal. Corrected in the current checker-only commit.
-- HTTPD #47172087229 passed on main SHA `008dcb9822bd55cfe519055dab6b4098e89e9652`. Process #47172087210 was still running. NVRAM boundary #47171875870 was still running on `c4755ea`.
-- XY-C1 #47170529315 remains pending on product-source SHA `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6`; L4 remains NOT VERIFIED.
-
-
-## 2026-12-03 — MDEV workflow follow-up
-
-- On main `07d9dee`, MDEV #47172447118 passed every policy compile/test and the standalone PID 1 boot initialization status checker, then failed in a later inlined hotplug-publication source contract that still expected `init_signals();` before the retry alarm.
-- This commit updates that final duplicate to require SIGUSR1 block → `init_signals(&usr1_handler_status)` → deferred-mdev alarm ordering. The main source checker now passes through its retry-order assertions.
-- HTTPD #47172447386, MiniUPnP checks, 802.1x and AI handoff checks passed on 07d9. Process #47172447214 was still in progress at last poll.
-- XY-C1 run #47170529315 completed SUCCESS on product-source SHA `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6`, including Build XY-C1, TRX verification and artifact upload. This establishes L3 for that product tree only; physical-router L4 remains NOT VERIFIED.

@@ -1,3 +1,14 @@
+## 2026-12-03 — Reconcile current handoff and exact-head CI state
+
+- Parent main SHA: `489865e722c6d11bfa6d55b25ae636dff2200f45`.
+- Current-head Actions all completed successfully: MDEV #47172767060; XY-C1 workflow #47172767071 (build/TRX/artifact steps skipped because no product source changed); MiniUPnP NFQUEUE #47172767337, UDP #47172767026, select #47172767097; 802.1x #47172767034; AI handoff #47172767044; workflow size guard #47172767105.
+- Product-source SHA `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6` has separate full XY-C1 run #47170529315 SUCCESS, including build, TRX verification and artifact upload. L3 remains valid for that unchanged product tree; L4 is NOT VERIFIED.
+- Process #47172447214 and HTTPD #47172447386 completed SUCCESS on `07d9dee`; NVRAM boundary #47171875870 completed SUCCESS on `c4755ea`.
+- Reviewed `init_router`, `init_bridge`, service startup aggregation, IPv6 boot setup and DNSMasq restart guards; no additional source defect confirmed. Next focused review is whether `is_upnp_run()` collapses process-probe errors before `start_upnp()`.
+- Updated `SESSION_HANDOFF.md` to remove stale pending/failure instructions and record the exact next task. No firmware source changed.
+
+---
+
 ## 2026-12-03 — Update remaining MDEV deferred-retry source contract
 
 - Parent main SHA: 07d9deeae90ae67974797b52ecbabd2b2e69adc4.
