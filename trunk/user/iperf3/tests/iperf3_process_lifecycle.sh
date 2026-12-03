@@ -13,9 +13,9 @@ mkdir -p "$BIN_DIR" "$PROC_ROOT/1"
 : > "$EVENTS"
 
 write_stat() {
-    printf '%s (%s) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 100\n' "$1" "$2" > "$PROC_ROOT/$1/stat"
+    printf '%s (%s) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 %s\\n' \
+        "$1" "$2" "${3:-100}" > "$PROC_ROOT/$1/stat"
 }
-
 write_stat 1 init
 
 cat > "$BIN_DIR/start-stop-daemon" <<'STUB'
@@ -70,6 +70,22 @@ run_action() {
     sh "$SCRIPT" "$1"
 }
 
+# Source production functions for a deterministic signal-time PID-reuse test.
+sed '/^case "$1" in/,$d' "$SCRIPT" > "$TMP_DIR/functions.sh"
+. "$TMP_DIR/functions.sh"
+
+readlink() {
+    if [ "${IPERF3_REUSE_DURING_EXE_LOOKUP:-0}" = 1 ] &&
+       [ "$#" -eq 1 ] &&
+       [ "$1" = "$IPERF3_PROC_ROOT/328/exe" ] &&
+       [ ! -e "$IPERF3_REUSE_TRIGGERED" ]; then
+        : > "$IPERF3_REUSE_TRIGGERED"
+        printf '%s (%s) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 101\\n' \
+            328 iperf3 > "$IPERF3_PROC_ROOT/328/stat"
+    fi
+    /usr/bin/readlink "$@"
+}
+
 # Create a server-shaped procfs fixture. Matching comm alone is insufficient:
 # executable path, server argv and start_time must all be available.
 write_server() {
@@ -97,6 +113,28 @@ run_action stop || fail "verified server was not stopped"
 grep -Fqx 'signal:-TERM 321' "$EVENTS" || fail "TERM was not sent to the exact server PID"
 [ ! -d "$PROC_ROOT/321" ] || fail "stop fixture did not remove the verified server"
 [ "$(grep -c '^killall:' "$EVENTS" || :)" -eq 0 ] || fail "stop used process-name-wide killall"
+
+# Recycle the PID during the executable-link lookup. The post-lookup stat
+# sample must reject the mixed identity before any PID-scoped signal.
+rm -rf "$PROC_ROOT/321"
+write_server 328
+IPERF3_EXPECTED_EXE=$(/usr/bin/readlink -f "$IPERF3_BIN")
+IPERF3_REUSE_TRIGGERED="$TMP_DIR/reuse-triggered"
+export IPERF3_REUSE_TRIGGERED
+: > "$EVENTS"
+IPERF3_REUSE_DURING_EXE_LOOKUP=1
+export IPERF3_REUSE_DURING_EXE_LOOKUP
+if iperf3_signal_one 328 100 -TERM; then
+    fail "PID replacement during executable lookup was accepted"
+else
+    action_status=$?
+fi
+[ "$action_status" -eq 1 ] || fail "PID-reuse race should be a replaced identity (status=$action_status)"
+[ -e "$IPERF3_REUSE_TRIGGERED" ] || fail "PID-reuse injection did not run during executable lookup"
+[ ! -s "$EVENTS" ] || fail "replacement process received a PID-scoped signal"
+unset IPERF3_REUSE_DURING_EXE_LOOKUP
+echo "iperf3 revalidates start_time after executable and argv lookup: PASS"
+rm -rf "$PROC_ROOT/328"
 
 # Same comm and argv are insufficient when the executable is another file.
 : > "$TMP_DIR/not-iperf3"

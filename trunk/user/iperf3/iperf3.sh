@@ -12,53 +12,60 @@ log_message() {
 # include an unrelated executable or an iperf3 client; never signal either.
 # Capture procfs start_time and revalidate it before each signal to reject PID
 # reuse. Linux 4.4 has no pidfd, so a small validate-to-signal race remains.
+# Parse one /proc/PID/stat record. Return OTHER for another comm or zombie;
+# return 2 when the record cannot be read or parsed completely.
+iperf3_read_stat_summary() {
+    iperf3_stat_pid="$1"
+    iperf3_stat_dir="$IPERF3_PROC_ROOT/$iperf3_stat_pid"
+    [ -d "$iperf3_stat_dir" ] || return 1
+    awk -v expected_pid="$iperf3_stat_pid" '
+        NR != 1 { invalid = 1; next }
+        NR == 1 {
+            prefix = expected_pid " ("
+            if (index($0, prefix) != 1) {
+                invalid = 1
+                next
+            }
+            tail = substr($0, length(prefix) + 1)
+            close_pos = 0
+            for (i = length(tail); i >= 1; i--) {
+                if (substr(tail, i, 2) == ") ") {
+                    close_pos = i
+                    break
+                }
+            }
+            if (!close_pos) {
+                invalid = 1
+                next
+            }
+            comm = substr(tail, 1, close_pos - 1)
+            rest = substr(tail, close_pos + 2)
+            count = split(rest, field, /[[:space:]]+/)
+            if (count < 20 ||
+                field[1] !~ /^[RSDZTtXxKWPI]$/ ||
+                field[20] !~ /^[0-9]+$/) {
+                invalid = 1
+                next
+            }
+            if (comm != "iperf3" || field[1] ~ /^[ZXx]$/)
+                print "OTHER"
+            else
+                print field[1], field[20]
+        }
+        END {
+            if (invalid || NR != 1)
+                exit 1
+        }
+    ' "$iperf3_stat_dir/stat" 2>/dev/null
+}
+
 iperf3_read_identity() {
     iperf3_identity_pid="$1"
     iperf3_identity_start="$2"
     iperf3_identity_dir="$IPERF3_PROC_ROOT/$iperf3_identity_pid"
     [ -d "$iperf3_identity_dir" ] || return 1
 
-    iperf3_identity_summary=$(
-        awk -v expected_pid="$iperf3_identity_pid" '
-            NR != 1 { invalid = 1; next }
-            NR == 1 {
-                prefix = expected_pid " ("
-                if (index($0, prefix) != 1) {
-                    invalid = 1
-                    next
-                }
-                tail = substr($0, length(prefix) + 1)
-                close_pos = 0
-                for (i = length(tail); i >= 1; i--) {
-                    if (substr(tail, i, 2) == ") ") {
-                        close_pos = i
-                        break
-                    }
-                }
-                if (!close_pos) {
-                    invalid = 1
-                    next
-                }
-                comm = substr(tail, 1, close_pos - 1)
-                rest = substr(tail, close_pos + 2)
-                count = split(rest, field, /[[:space:]]+/)
-                if (count < 20 ||
-                    field[1] !~ /^[RSDZTtXxKWPI]$/ ||
-                    field[20] !~ /^[0-9]+$/) {
-                    invalid = 1
-                    next
-                }
-                if (comm != "iperf3" || field[1] ~ /^[ZXx]$/)
-                    print "OTHER"
-                else
-                    print field[1], field[20]
-            }
-            END {
-                if (invalid || NR != 1)
-                    exit 1
-            }
-        ' "$iperf3_identity_dir/stat" 2>/dev/null
-    ) || {
+    iperf3_identity_summary=$(iperf3_read_stat_summary "$iperf3_identity_pid") || {
         [ -d "$iperf3_identity_dir" ] || return 1
         return 2
     }
@@ -97,7 +104,24 @@ iperf3_read_identity() {
     iperf3_identity_argv1=${iperf3_identity_args%%'
 '*}
     [ "$iperf3_identity_argv1" = "-s" ] || return 1
-    IPERF3_PROCESS_START_TIME=$iperf3_identity_start_time
+
+    # Executable and cmdline reads are separate observations from stat.
+    # Re-read stat after both so a recycled PID cannot mix process identities.
+    iperf3_identity_recheck_summary=$(iperf3_read_stat_summary "$iperf3_identity_pid") || {
+        [ -d "$iperf3_identity_dir" ] || return 1
+        return 2
+    }
+    case "$iperf3_identity_recheck_summary" in
+        OTHER) return 1 ;;
+        '') return 2 ;;
+    esac
+    set -- $iperf3_identity_recheck_summary
+    iperf3_identity_recheck_start=$2
+    case "$iperf3_identity_recheck_start" in
+        ''|*[!0-9]*) return 2 ;;
+    esac
+    [ "$iperf3_identity_recheck_start" = "$iperf3_identity_start_time" ] || return 1
+    IPERF3_PROCESS_START_TIME=$iperf3_identity_recheck_start
     return 0
 }
 
