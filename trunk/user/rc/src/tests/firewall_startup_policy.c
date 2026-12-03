@@ -120,7 +120,7 @@ main(void)
 	assert(firewall_startup_policy_allows_wan(1, 0, 1, 0, 0, 0, 0, 0, 0));
 	assert(!firewall_startup_policy_allows_wan(1, -1, 1, 0, 0, 0, 0, 0, 0));
 
-	test_upnp_boot_requires_verified_firewall_prerequisites();
+	test_upnp_boot_requires_verified_wan_and_firewall_prerequisites();
 	test_unreadable_firewall_enable_state_blocks_wan();
 	test_firewall_failure_degrades_router_readiness();
 	test_switch_wan_readiness_is_always_required();
