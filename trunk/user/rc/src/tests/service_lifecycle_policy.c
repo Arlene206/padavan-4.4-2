@@ -187,8 +187,14 @@ fake_read_pidfile(void *opaque, const char *path, const char *name,
 		return PROCESS_PRESENCE_UNKNOWN;
 	if (service->pidfile_unknown)
 		return PROCESS_PRESENCE_UNKNOWN;
-	if (!service->pidfile_present || !service->present)
+	if (!service->pidfile_present) {
+		errno = ENOENT;
 		return PROCESS_PRESENCE_ABSENT;
+	}
+	if (!service->present) {
+		errno = ESRCH;
+		return PROCESS_PRESENCE_ABSENT;
+	}
 	*identity = service->identity;
 	if (service->pidfile_change_identity_after_term &&
 	    context->term_signals > 0)
@@ -597,7 +603,7 @@ test_pidfile_notification_preflights_all_targets(void)
 	service.name = "udhcpc";
 	service.present = 1;
 	service.pidfile_path = "/var/run/udhcpc0.pid";
-	service.pidfile_present = 1;
+	service.pidfile_present = 0;
 	fake_setup(&context, &service, 1);
 	memset(targets, 0, sizeof(targets));
 	targets[0].name = "udhcpc";
@@ -605,11 +611,12 @@ test_pidfile_notification_preflights_all_targets(void)
 	targets[1].name = "udhcpc";
 	targets[1].pidfile = "/var/run/udhcpc_viptv.pid";
 
-	/* An earlier PID-file absence must not leak errno into a later read error. */
-	errno = ENOENT;
+	/* The first missing PID file leaves ENOENT; the next UNKNOWN read must not inherit it. */
+	errno = 0;
 	assert(service_lifecycle_notify_targets(targets, 2, &fake_ops, &context,
 						SIGUSR2) == SERVICE_LIFECYCLE_UNKNOWN);
-	assert(targets[0].initial.state == PROCESS_PRESENCE_RUNNING);
+	assert(targets[0].initial.state == PROCESS_PRESENCE_ABSENT);
+	assert(targets[0].initial.count == 0);
 	assert(targets[1].initial.state == PROCESS_PRESENCE_UNKNOWN);
 	assert(targets[1].initial.error == EIO);
 	assert(context.notification_signals == 0);
