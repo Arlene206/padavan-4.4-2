@@ -3,6 +3,7 @@
 - Production source `b8a6b34d70fe41712040b5cb928d868ab459dee0` prevents absent miniupnpd from auto-starting after WAN/firewall prerequisite failure while preserving refresh of a running daemon. It also keeps `restart_upnp()` under one process-associated fcntl lock across stop/firewall/start by using a rules-only firewall helper and the locked start primitive.
 - `bde13f9e4266128dc0c1c04560878fb140af005a` removes a misleading restart-failure log attribution and source-checks the neutral message. Exact-source Actions on production SHA `bde13f9`: MiniUPnP #47012487434, Process #47012487463, WAN route #47012487405, AI docs #47012487600 and workflow-size guard #47012487432 PASS.
 - Exact current-source XY-C1 #47012487464 on `bde13f9`: Build in progress; TRX/artifact pending. Firmware L3 and hardware L4 NOT VERIFIED.
+- AI handoff documentation contract #47013273661 PASS on latest documentation main `256f7e6e34aea530c77a1ff8b87382990f47c177` (the prior missing-heading failure was corrected and rerun #47013159504 PASS).
 
 ---
 

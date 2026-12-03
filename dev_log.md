@@ -6,6 +6,7 @@
 - Production source commits: `a51c7de2c17246a33695621439bb9208d76197f4` and `b8a6b34d70fe41712040b5cb928d868ab459dee0`. Checker/log follow-ups: `7df55bf48b828743b50abdd0b4d70c3b55c4461b`, `b205a57ad1c3c1d2676249f002281859a2acfbaa`, `fe024725ce7d10c28d0c857079282aec0e3790dd`, `f87386c7319c8407844f42a46b06ff37f9c19f41`, `ce62b6d23963c05a64aea47248189470fa5fddad`, `17a8628050a4acf01bd5f89bec960344f16f7774` and `bde13f9e4266128dc0c1c04560878fb140af005a`.
 - Exact production SHA `b8a6b34`: MiniUPnP #47011425471, Firewall Startup #47011425578 (compiled restart-result regression included), WAN route #47011425445, WAN DHCP #47011425823 and Process inventory #47011426247 passed. Its Process integration run #47011425755 exposed a stale mode-lookup assertion; checker-only descendant #17a8628 passed #47011919454. Production-source SHA `bde13f9`: MiniUPnP #47012487434, Process #47012487463, WAN route #47012487405, AI docs #47012487600 and workflow size #47012487432 passed.
 - Current-source XY-C1 #47012487464 / job 143933601541 on exact `bde13f9`: setup passed; Build in progress; TRX and artifact upload pending. No firmware L3 or hardware L4 claim. No local firmware build or physical-router test was run. Root log remains at 102 records; no rotation.
+- Documentation follow-up: the missing `## Active task` / `## Verification boundary` headings were restored in `5964e13d4ce9533ea753255192fef3700fbe8a91`; exact handoff validation #47013159504 PASS, then latest-main contract #47013273661 PASS on `256f7e6e34aea530c77a1ff8b87382990f47c177`.
 
 ---
 
