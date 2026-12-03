@@ -16,7 +16,11 @@ static int vpn_client_control_fifo_test_nanosleep(
 	const struct timespec *requested, struct timespec *remaining);
 #define write vpn_client_control_fifo_test_write
 #define nanosleep vpn_client_control_fifo_test_nanosleep
+static int vpn_client_control_fifo_test_sigtimedwait(
+	const sigset_t *set, siginfo_t *info, const struct timespec *timeout);
+#define sigtimedwait vpn_client_control_fifo_test_sigtimedwait
 #include "vpn_client_control_fifo.h"
+#undef sigtimedwait
 #undef nanosleep
 #undef write
 #define CHECK(x) do { if (!(x)) { fprintf(stderr,"FAIL %s:%d: %s errno=%d\n",__FILE__,__LINE__,#x,errno); return -1; } } while (0)
@@ -25,6 +29,8 @@ static unsigned int write_eintr_remaining;
 static unsigned int write_call_count;
 static unsigned int nanosleep_eintr_remaining;
 static unsigned int nanosleep_call_count;
+static unsigned int sigtimedwait_eintr_remaining;
+static unsigned int sigtimedwait_call_count;
 
 static ssize_t
 vpn_client_control_fifo_test_write(int fd, const void *buffer, size_t length)
@@ -36,6 +42,19 @@ vpn_client_control_fifo_test_write(int fd, const void *buffer, size_t length)
 		return -1;
 	}
 	return write(fd, buffer, length);
+}
+
+static int
+vpn_client_control_fifo_test_sigtimedwait(
+	const sigset_t *set, siginfo_t *info, const struct timespec *timeout)
+{
+	sigtimedwait_call_count++;
+	if (sigtimedwait_eintr_remaining > 0U) {
+		sigtimedwait_eintr_remaining--;
+		errno = EINTR;
+		return -1;
+	}
+	return sigtimedwait(set, info, timeout);
 }
 
 static int
@@ -173,7 +192,10 @@ test_epipe_does_not_kill_process(void)
 	CHECK(sigemptyset(&action.sa_mask) == 0);
 	CHECK(sigaction(SIGPIPE, &action, &old_action) == 0);
 	CHECK(pipe(p) == 0 && close(p[0]) == 0);
+	sigtimedwait_eintr_remaining = 2U;
+	sigtimedwait_call_count = 0;
 	result = vpn_client_control_fifo_write_fd(p[1], "d VPNC", 6U);
+	CHECK(sigtimedwait_call_count == 3U);
 	CHECK(result < 0 && errno == EPIPE);
 	CHECK(sigpending(&pending) == 0 && sigismember(&pending, SIGPIPE) == 0);
 	CHECK(close(p[1]) == 0);
@@ -237,6 +259,35 @@ test_atomic_fifo_write_and_bounds(const char *fifo)
 	return 0;
 }
 
+static int
+test_sigpipe_drain_exhaustion_keeps_pending_signal_blocked(void)
+{
+	sigset_t original_mask, current_mask, pipe_set, pending;
+	struct timespec zero;
+	int p[2], result, saved_errno;
+	CHECK(sigprocmask(SIG_SETMASK, NULL, &original_mask) == 0);
+	CHECK(sigemptyset(&pipe_set) == 0 && sigaddset(&pipe_set, SIGPIPE) == 0);
+	CHECK(pipe(p) == 0 && close(p[0]) == 0);
+	sigtimedwait_eintr_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
+	sigtimedwait_call_count = 0;
+	errno = 0;
+	result = vpn_client_control_fifo_write_fd(p[1], "x", 1U);
+	saved_errno = errno;
+	CHECK(result < 0 && saved_errno == EPIPE);
+	CHECK(sigtimedwait_call_count == RC_IO_MAX_EINTR_RETRIES + 1U);
+	CHECK(sigpending(&pending) == 0 && sigismember(&pending, SIGPIPE) == 1);
+	CHECK(sigprocmask(SIG_SETMASK, NULL, &current_mask) == 0);
+	CHECK(sigismember(&current_mask, SIGPIPE) == 1);
+
+	/* Consume the deliberately retained signal before restoring test state. */
+	zero.tv_sec = 0;
+	zero.tv_nsec = 0;
+	CHECK(sigtimedwait(&pipe_set, NULL, &zero) == SIGPIPE);
+	CHECK(sigprocmask(SIG_SETMASK, &original_mask, NULL) == 0);
+	CHECK(close(p[1]) == 0);
+	return 0;
+}
+
 int
 main(void)
 {
@@ -255,6 +306,7 @@ main(void)
 	CHECK(test_bounded_sleep_eintr_retries() == 0);
 	CHECK(test_epipe_does_not_kill_process() == 0);
 	CHECK(test_preexisting_sigpipe_is_preserved() == 0);
+	CHECK(test_sigpipe_drain_exhaustion_keeps_pending_signal_blocked() == 0);
 	CHECK(unlink(link) == 0 && unlink(regular) == 0 && unlink(fifo) == 0);
 	CHECK(rmdir(dir) == 0);
 	puts("VPN client control FIFO bounded-open and SIGPIPE regression: PASS");

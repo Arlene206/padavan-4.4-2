@@ -1,3 +1,12 @@
+## 2026-12-03 — Bound SIGPIPE drain interruptions without unblocking pending signal
+
+- Parent main SHA: 18904a92cd46d221a5c3265fcb7ee664403a81ab. Exact-head VPN lifecycle #47113940612 PASS, including all FIFO bounded-open/write and prior-pending SIGPIPE regressions; AI handoff #47113940024, AP/router #47113939983, MiniUPnP select #47113940085, NFQUEUE #47113940117, UDP #47113940126, 802.1x #47113940016 and process inventory #47113940231 PASS. NVRAM audit #47113940197 and XY-C1 #47113940113 were IN_PROGRESS at last poll.
+- Fixed remaining unbounded zero-time sigtimedwait EINTR retry after EPIPE. The drain temporarily blocks catchable signals; retries are bounded by shared 8-interruption policy. If a pending generated SIGPIPE cannot be consumed, return while retaining SIGPIPE blocked, rather than risking delivery on mask restore.
+- Added injected drain retry and exhaustion regressions; exhaustion asserts pending SIGPIPE remains blocked and can still be explicitly consumed. Existing pre-pending signal preservation test remains.
+- Exact-head validation pending for this slice at commit creation. No local router build/hardware test claimed.
+
+---
+
 ## 2026-12-03 — Declare bounded FIFO retry counters after exact-SHA compile failure
 
 - Parent main SHA: 455951af989ce9544ae080d9857454b4757bd9fd.

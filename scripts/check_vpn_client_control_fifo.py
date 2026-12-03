@@ -55,6 +55,12 @@ assert "write_call_count == RC_IO_MAX_EINTR_RETRIES + 1U" in test
 assert "sigprocmask(SIG_BLOCK" in write_fd
 assert "sigpending(&pending)" in write_fd
 assert "sigtimedwait(&set, NULL, &no_wait)" in write_fd
+drain = body(header, "vpn_client_control_fifo_drain_sigpipe(")
+assert "sigfillset(&all_signals)" in drain
+assert "rc_io_retry_on_eintr(errno, &interruptions)" in drain
+assert "sigismember(&pending, SIGPIPE) != 0" in drain
+assert "test_sigpipe_drain_exhaustion_keeps_pending_signal_blocked" in test
+assert "sigtimedwait_call_count == RC_IO_MAX_EINTR_RETRIES + 1U" in test
 assert "sigprocmask(SIG_SETMASK" in write_fd and "PIPE_BUF" in write_fd
 
 for marker in ("test_orphaned_fifo_open_is_nonblocking",
