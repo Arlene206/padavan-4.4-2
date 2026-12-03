@@ -77,8 +77,9 @@ def main():
             and "BB_TAR_EXTENDED_HEADER_MAX_SIZE" in unit,
             "unit regression must cover zero, limit, limit+1 and negative sizes")
     require("assert_oversized_gnu_longname_is_skipped" in integration
-            and "assert_oversized_gnu_longlink_is_skipped" in integration,
-            "archive integration must cover both GNU L and K oversized payloads")
+            and "assert_oversized_gnu_longlink_is_skipped" in integration
+            and "assert_oversized_pax_header_is_skipped" in integration,
+            "archive integration must cover oversized PAX, GNU L and GNU K payloads")
 
     print("BusyBox tar PAX/GNU extension size bounds source contract: PASS")
     return 0

@@ -328,6 +328,10 @@ def assert_oversized_gnu_longname_is_skipped(busybox):
         output.mkdir()
 
         size = 0xFFFFF + 1
+        stale_name = b"stale-name\0"
+        stale_extension = make_header(
+            "././@LongLink", b"L", octal_field(len(stale_name), 12)
+        )
         extension = make_header(
             "././@LongLink", b"L", octal_field(size, 12)
         )
@@ -335,7 +339,8 @@ def assert_oversized_gnu_longname_is_skipped(busybox):
             "after-longname", b"0", octal_field(2, 12)
         )
         archive.write_bytes(
-            extension + padded_tar_data(bytes(size))
+            stale_extension + padded_tar_data(stale_name)
+            + extension + padded_tar_data(bytes(size))
             + member + b"ok" + bytes(510) + bytes(1024)
         )
 
@@ -348,6 +353,8 @@ def assert_oversized_gnu_longname_is_skipped(busybox):
             )
         if not extracted.is_file() or extracted.read_bytes() != b"ok":
             raise AssertionError("member after oversized GNU L metadata was lost")
+        if (output / "stale-name").exists():
+            raise AssertionError("stale GNU L metadata survived an oversized extension")
 
 
 def assert_oversized_gnu_longlink_is_skipped(busybox):
@@ -361,6 +368,10 @@ def assert_oversized_gnu_longlink_is_skipped(busybox):
         target = make_header(
             "target-file", b"0", octal_field(2, 12)
         )
+        stale_target = b"stale-target\0"
+        stale_extension = make_header(
+            "././@LongLink", b"K", octal_field(len(stale_target), 12)
+        )
         extension = make_header(
             "././@LongLink", b"K", octal_field(size, 12)
         )
@@ -369,6 +380,7 @@ def assert_oversized_gnu_longlink_is_skipped(busybox):
         )
         archive.write_bytes(
             target + b"ok" + bytes(510)
+            + stale_extension + padded_tar_data(stale_target)
             + extension + padded_tar_data(bytes(size))
             + link + bytes(1024)
         )
@@ -385,6 +397,37 @@ def assert_oversized_gnu_longlink_is_skipped(busybox):
             raise AssertionError("regular target preceding oversized GNU K was lost")
         if not extracted_link.is_symlink() or extracted_link.readlink() != pathlib.Path("target-file"):
             raise AssertionError("raw header link target was not used after oversized GNU K")
+
+
+
+def assert_oversized_pax_header_is_skipped(busybox):
+    with tempfile.TemporaryDirectory(prefix="busybox-tar-pax-limit-") as directory:
+        root = pathlib.Path(directory)
+        archive = root / "oversized-pax.tar"
+        output = root / "output"
+        output.mkdir()
+
+        size = 0xFFFFF + 1
+        extension = make_header(
+            "PaxHeaders/oversized", b"x", octal_field(size, 12)
+        )
+        member = make_header(
+            "after-pax", b"0", octal_field(2, 12)
+        )
+        archive.write_bytes(
+            extension + padded_tar_data(bytes(size))
+            + member + b"ok" + bytes(510) + bytes(1024)
+        )
+
+        result = extract_archive(busybox, archive, output)
+        extracted = output / "after-pax"
+        if result.returncode != 0:
+            raise AssertionError(
+                "oversized PAX metadata blocked the following member: %s"
+                % result.stderr
+            )
+        if not extracted.is_file() or extracted.read_bytes() != b"ok":
+            raise AssertionError("member after oversized PAX metadata was lost")
 
 
 def main():
@@ -406,6 +449,7 @@ def main():
     assert_hardlink_type_requires_a_target_and_preserves_valid_links(busybox)
     assert_missing_hardlink_target_returns_failure(busybox)
     assert_oversized_gnu_longname_is_skipped(busybox)
+    assert_oversized_pax_header_is_skipped(busybox)
     assert_oversized_gnu_longlink_is_skipped(busybox)
     print("BusyBox tar size, PAX-span, GNU extension bounds, link-target, extraction-failure and symlink-target regressions: PASS")
     return 0
