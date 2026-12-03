@@ -13,7 +13,7 @@ If checkpoint facts and first action remain accurate, explicitly conclude the ch
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Current main SHA: `fbc8b4da35b32e877b1320bb296f33c8741bde07`. The latest two commits after the firmware-trigger fix are documentation-only; exact product-source tree `348d8b7d9f778d9247b85f9dd0c77a1802f3bca0` is unchanged and is the tree under XY-C1 validation. Fetch live main before every further write.
+- Fetch the live `main` ref at session start; do not rely on an embedded handoff SHA. The latest code-bearing/product-source commit is `348d8b7d9f778d9247b85f9dd0c77a1802f3bca0`; all subsequent commits in this checkpoint series changed only `SESSION_HANDOFF.md` and `dev_log.md`, leaving the firmware input tree unchanged.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and immutable.
 - Legacy PR #1 remains closed and unmerged.
 - Exact c6 Actions completed successfully for MDEV #47164800854, Process fail-closed #47164800846, Process inventory #47164800650, USB #47164800938, AliyunDrive #47164800595, NVRAM #47164800832, HTTPD #47164801308, MiniUPnP NFQUEUE #47164800804, UDP #47164800589, select #47164800795, 802.1x #47164800887, emergency shutdown #47164800623, AP/router mode #47164800835, notification queue #47164800583, and AI handoff #47164801164.
@@ -33,9 +33,9 @@ If checkpoint facts and first action remain accurate, explicitly conclude the ch
 ## Verification boundary
 
 - No local checkout is available in this execution; source checker and exact-head GitHub Actions provide validation.
-- Exact-head XY-C1 #47166028245 targets product-source SHA `348d8b7d9f778d9247b85f9dd0c77a1802f3bca0`. Pre-build input checks passed; `Build XY-C1` is IN_PROGRESS; `Verify TRX output` and `actions/upload-artifact` are PENDING. Do not claim L3 until all three pass.
+- Exact-head XY-C1 #47166028245 targets the unchanged product-source tree `348d8b7d9f778d9247b85f9dd0c77a1802f3bca0`. Pre-build input checks passed; `Build XY-C1` is IN_PROGRESS; `Verify TRX output` and `actions/upload-artifact` are PENDING. Do not claim L3 until all three pass.
 - Physical router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and poll XY-C1 #47166028245 / job #144466237476 for product-source SHA `348d8b7d9f778d9247b85f9dd0c77a1802f3bca0`. The fbc8 docs-only checkpoint and this checkpoint do not alter firmware source. Confirm Build XY-C1, Verify TRX output and artifact upload. MDEV #47166027997 and Process #47166028127 already passed the direct-include contract; fbc8's AI handoff, NFQUEUE, UDP, select and 802.1x checks also passed. If XY fails, inspect its first causal job log and repair atomically; if all three build/TRX/artifact steps pass, record L3 for the unchanged product tree and continue the next concrete PID 1/RC defect without repeating the completed environment, reaper or trigger audits. Keep the backup frozen and L4 NOT VERIFIED.
+Fetch the live main ref first, then poll XY-C1 #47166028245 / job #144466237476 for the unchanged product-source tree `348d8b7d9f778d9247b85f9dd0c77a1802f3bca0`. The documentation-only checkpoint commits do not alter firmware source. Confirm Build XY-C1, Verify TRX output and artifact upload. MDEV #47166027997 and Process #47166028127 already passed the direct-include contract; fbc8's AI handoff, NFQUEUE, UDP, select and 802.1x checks also passed. If XY fails, inspect its first causal job log and repair atomically; if all three build/TRX/artifact steps pass, record L3 for the unchanged product tree and continue the next concrete PID 1/RC defect without repeating the completed environment, reaper or trigger audits. Keep the backup frozen and L4 NOT VERIFIED.
