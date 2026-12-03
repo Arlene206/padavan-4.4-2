@@ -132,7 +132,13 @@ assert "pl_process_start_time" in function_body(
     launcher_script, "dns_forwarder_read_identity()"
 )
 identity_body = function_body(launcher_script, "dns_forwarder_read_identity()")
-assert '[ "$dns_forwarder_identity_dir/exe" -ef "$dns_forwarder_bin" ]' in identity_body
+assert "dns_forwarder_executable_matches" in identity_body
+assert identity_body.index("dns_forwarder_executable_matches") < identity_body.rindex(
+    "pl_process_start_time"
+)
+assert '"$dns_forwarder_identity_start_after" = "$dns_forwarder_identity_start"' in identity_body
+exe_match_body = function_body(launcher_script, "dns_forwarder_executable_matches()")
+assert '[ "$1" -ef "$2" ]' in exe_match_body
 assert "$(readlink " not in identity_body
 busybox_config = read("trunk/configs/boards/busybox.config")
 assert "# CONFIG_READLINK is not set" in busybox_config

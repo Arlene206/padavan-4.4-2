@@ -30,6 +30,16 @@ chmod 700 "$tmp/bin/dns-forwarder" "$tmp/bin/unrelated"
 export DNS_FORWARDER_BIN="$tmp/bin/dns-forwarder"
 sed -e "s@/tmp/.dns-forwarder.lifecycle.lock@$tmp/lock/.lock@" \
   -e 's@kill -TERM "$dns_forwarder_signal_pid"@fake_kill -TERM "$dns_forwarder_signal_pid"@' \
+  -e '/dns_forwarder_executable_matches() {/a\
+  if [ "${FAKE_PID_REUSE_DURING_EXE_CHECK:-0}" = 1 ] && [ "$1" = "$PL_PROC_ROOT/123/exe" ]; then\
+    printf "%s (dns-forwarder) S" 123 > "$PL_PROC_ROOT/123/stat"\
+    fake_index=0\
+    while [ "$fake_index" -lt 18 ]; do\
+      printf " 0" >> "$PL_PROC_ROOT/123/stat"\
+      fake_index=$((fake_index + 1))\
+    done\
+    printf " 2000\\\\n" >> "$PL_PROC_ROOT/123/stat"\
+  fi' \
   -e '/dns_forwarder_signal_start="$2"/a\
   if [ "${FAKE_PID_REUSE_BEFORE_SIGNAL:-0}" = 1 ] && [ "$dns_forwarder_signal_pid" = 123 ]; then\
     printf "%s (dns-forwarder) S" "$dns_forwarder_signal_pid" > "$PL_PROC_ROOT/$dns_forwarder_signal_pid/stat"\
@@ -312,6 +322,20 @@ run_status 1 stop
 [ ! -s "$FAKE_SIGNAL_LOG" ]
 [ "$(cat "$FAKE_RUNNING_FILE")" = 123 ]
 unset FAKE_PID_REUSE_BEFORE_SIGNAL
+rm -f "$FAKE_RUNNING_FILE"
+rm -rf "$PL_PROC_ROOT/123"
+
+# Recycle the PID while the executable symlink is being checked. The stat
+# sample after -ef must reject the mixed observations before signalling.
+printf '%s\\n' 123 > "$FAKE_RUNNING_FILE"
+rm -rf "$PL_PROC_ROOT/123"
+: > "$FAKE_SIGNAL_LOG"
+FAKE_PID_REUSE_DURING_EXE_CHECK=1
+export FAKE_PID_REUSE_DURING_EXE_CHECK
+run_status 2 stop
+[ ! -s "$FAKE_SIGNAL_LOG" ]
+[ "$(cat "$FAKE_RUNNING_FILE")" = 123 ]
+unset FAKE_PID_REUSE_DURING_EXE_CHECK
 rm -f "$FAKE_RUNNING_FILE"
 rm -rf "$PL_PROC_ROOT/123"
 

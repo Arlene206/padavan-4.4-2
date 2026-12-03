@@ -110,6 +110,12 @@ dns_forwarder_lifecycle_lock_execute() {
   return "$action_status"
 }
 
+# Compare the procfs executable link with the exact firmware binary inode.
+dns_forwarder_executable_matches() {
+  [ "$#" -eq 2 ] || return 1
+  [ "$1" -ef "$2" ]
+}
+
 # Capture a process identity only when procfs comm, executable and start_time
 # all identify the DNS Forwarder built for this firmware.
 # Return 0=verified identity, 1=gone/replaced, 2=UNKNOWN or wrong executable.
@@ -137,16 +143,28 @@ dns_forwarder_read_identity() {
     return 1
   fi
 
-  # BusyBox on supported firmware disables the readlink applet.  The ash
-  # test builtin implements -ef using stat(), so compare the procfs exe link
-  # with the configured daemon inode without adding a missing applet dependency.
-  if [ "$dns_forwarder_identity_dir/exe" -ef "$dns_forwarder_bin" ]; then
+  # BusyBox on supported firmware disables the readlink applet. The
+  # POSIX test -ef primary compares the procfs exe link with the configured
+  # daemon inode without adding a missing applet dependency.
+  if dns_forwarder_executable_matches \
+      "$dns_forwarder_identity_dir/exe" "$dns_forwarder_bin"; then
     :
   else
     [ -d "$dns_forwarder_identity_dir" ] || return 1
     return 2
   fi
-  DNS_FORWARDER_PROCESS_START_TIME="$dns_forwarder_identity_start"
+
+  # /proc/PID/stat and /proc/PID/exe are separate lookups. Recheck start_time
+  # after resolving exe so PID reuse between those observations is UNKNOWN.
+  if dns_forwarder_identity_start_after=$(pl_process_start_time \
+      "$dns_forwarder_identity_pid" dns-forwarder); then
+    :
+  else
+    return $?
+  fi
+  [ "$dns_forwarder_identity_start_after" = "$dns_forwarder_identity_start" ] || return 1
+
+  DNS_FORWARDER_PROCESS_START_TIME="$dns_forwarder_identity_start_after"
   return 0
 }
 
