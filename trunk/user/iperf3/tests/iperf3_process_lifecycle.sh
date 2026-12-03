@@ -13,7 +13,7 @@ mkdir -p "$BIN_DIR" "$PROC_ROOT/1"
 : > "$EVENTS"
 
 write_stat() {
-    printf '%s (%s) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 %s\\n' \
+    printf '%s (%s) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 %s\n' \
         "$1" "$2" "${3:-100}" > "$PROC_ROOT/$1/stat"
 }
 write_stat 1 init
@@ -80,7 +80,7 @@ readlink() {
        [ "$1" = "$IPERF3_PROC_ROOT/328/exe" ] &&
        [ ! -e "$IPERF3_REUSE_TRIGGERED" ]; then
         : > "$IPERF3_REUSE_TRIGGERED"
-        printf '%s (%s) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 101\\n' \
+        printf '%s (%s) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 101\n' \
             328 iperf3 > "$IPERF3_PROC_ROOT/328/stat"
     fi
     /usr/bin/readlink "$@"
