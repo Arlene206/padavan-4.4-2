@@ -494,13 +494,29 @@ ntpc_ready_handler(void)
 		return;
 	}
 
+	/*
+	 * ntpc_updated_main() may have been interrupted before its settle wait
+	 * completed. This daemon-side retry is the durable path: never publish
+	 * ntp_ready until a complete bounded settle interval has elapsed.
+	 */
+	status = service_wait_seconds(5);
+	if (status != 0) {
+		status = errno > 0 ? errno : EIO;
+		if (ntp_ready_publish_error != status)
+			logmessage("NTP Client",
+				   "NTP readiness settle retry failed; retaining ntp_ready clear (status=%d)",
+				   status);
+		ntp_ready_publish_error = status;
+		return;
+	}
+
 	status = nvram_set_int("ntp_ready", 1);
 	if (status != 0) {
 		if (ntp_ready_publish_error != status)
 			logmessage("NTP Client",
 				   "cannot persist NTP readiness (status=%d)", status);
 	} else if (ntp_ready_publish_error != 0) {
-		logmessage("NTP Client", "NTP readiness persistence recovered");
+		logmessage("NTP Client", "NTP readiness publication recovered");
 	}
 	ntp_ready_publish_error = status;
 }

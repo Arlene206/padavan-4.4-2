@@ -1,9 +1,18 @@
+## 2026-12-03 — Keep daemon-side NTP readiness retries behind settle wait
+
+- Parent main SHA: 00765b7f667fd8e8776a5a35459e7606a32ceceb.
+- Review found the watchdog's existing persistence-retry path could bypass the new ntpc_updated_main() settle wait: after an interrupted callback returned with ntp_ready clear, the next watchdog timer could set ntp_ready directly from ntpc_counter. The watchdog handler now completes its own bounded five-second settle wait before any retry publication; failure preserves ntp_ready clear, and success proceeds to the existing checked NVRAM write.
+- Extended the watchdog source contract to assert the retry-side wait/error gate precedes publication. The same shared service-wait regression exercises unslept remainder and bounded repeated EINTR.
+- Exact-head Actions pending at commit creation; no local target build or physical-router result claimed.
+
+---
+
 ## 2026-12-03 — Correct watchdog NTP wait source-check ordering
 
 - Parent main SHA: e61f50e0a51e83e7f3589190193b6c4412466528.
 - Exact-head watchdog run #47118010995 passed all compiled C regression steps, including the shared service-wait EINTR suite, then exposed a source-checker mistake: the assertion used index() and selected the new early wait-failure return instead of the final normal-completion return.
 - Changed the check to rindex() so the contract distinguishes the fail-closed branch from normal ntp_ready publication. No production source changed in this follow-up.
-- Exact-head checker rerun pending; no local target build or physical-router result claimed.
+- The checker correction is on main as `00765b7f667fd8e8776a5a35459e7606a32ceceb`; its exact-head watchdog rerun was still in progress at this checkpoint. No local target build or physical-router result claimed.
 
 ---
 

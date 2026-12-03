@@ -243,6 +243,14 @@ _ntpc_handler = function_body(_ntp_watchdog, "ntpc_handler(void)")
 _ntpc_updated = function_body(_ntp_watchdog, "is_ntpc_updated(void)")
 assert "watchdog_nvram_read_int_status(" in _ntpc_ready
 assert "watchdog_ntp_ready_decision(" in _ntpc_ready
+assert "status = service_wait_seconds(5);" in _ntpc_ready
+_ready_retry_wait = _ntpc_ready.index("status = service_wait_seconds(5);")
+_ready_retry_failure = _ntpc_ready.index("if (status != 0)", _ready_retry_wait)
+_ready_retry_return = _ntpc_ready.index("return;", _ready_retry_failure)
+_ready_retry_publish = _ntpc_ready.index('status = nvram_set_int("ntp_ready", 1);')
+assert _ready_retry_wait < _ready_retry_failure < _ready_retry_return < _ready_retry_publish
+assert "NTP readiness settle retry failed; retaining ntp_ready clear" in _ntpc_ready
+assert "sleep(" not in _ntpc_ready
 assert 'nvram_get_int("ntpc_counter")' not in _ntpc_ready
 assert 'nvram_get_int("ntp_ready")' not in _ntpc_ready
 assert "watchdog_nvram_read_int_status(" in _ntpc_handler
@@ -329,7 +337,7 @@ assert "ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/watchdog-
 assert "ntpc_ready_handler();" in _ntp_watchdog
 assert _ntp_watchdog.rindex("ntpc_ready_handler();") < _ntp_watchdog.rindex("svc_timecheck();")
 assert "ntp_ready_publish_error != status" in _ntp_watchdog
-assert "NTP readiness persistence recovered" in _ntp_watchdog
+assert "NTP readiness publication recovered" in _ntp_watchdog
 
 # Boot must invalidate the previous boot's persistent NTP-ready flag and
 # temporary NTP-step counter before watchdog or user autostart can trust time.
