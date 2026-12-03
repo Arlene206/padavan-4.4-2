@@ -5,8 +5,122 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <fcntl.h>
+#include <sys/stat.h>
 #include <unistd.h>
+
+static unsigned int injected_open_eintr;
+static unsigned int injected_openat_eintr;
+static unsigned int injected_fstat_eintr;
+static unsigned int injected_fchmod_eintr;
+static unsigned int injected_unlinkat_eintr;
+static unsigned int injected_open_calls;
+static unsigned int injected_openat_calls;
+static unsigned int injected_fstat_calls;
+static unsigned int injected_fchmod_calls;
+static unsigned int injected_unlinkat_calls;
+static int injected_fchmod_error;
+
+static int injected_queue_open(const char *path, int flags);
+static int injected_queue_openat(int dir_fd, const char *name,
+				 int flags, mode_t mode);
+static int injected_queue_fstat(int fd, struct stat *st);
+static int injected_queue_fchmod(int fd, mode_t mode);
+static int injected_queue_unlinkat(int dir_fd, const char *name, int flags);
+
+#define RC_NOTIFY_QUEUE_OPEN injected_queue_open
+#define RC_NOTIFY_QUEUE_OPENAT injected_queue_openat
+#define RC_NOTIFY_QUEUE_FSTAT injected_queue_fstat
+#define RC_NOTIFY_QUEUE_FCHMOD injected_queue_fchmod
+#define RC_NOTIFY_QUEUE_UNLINKAT injected_queue_unlinkat
 #include "rc_notify_queue.h"
+#undef RC_NOTIFY_QUEUE_OPEN
+#undef RC_NOTIFY_QUEUE_OPENAT
+#undef RC_NOTIFY_QUEUE_FSTAT
+#undef RC_NOTIFY_QUEUE_FCHMOD
+#undef RC_NOTIFY_QUEUE_UNLINKAT
+
+static void
+reset_injected_queue_io(void)
+{
+	injected_open_eintr = 0;
+	injected_openat_eintr = 0;
+	injected_fstat_eintr = 0;
+	injected_fchmod_eintr = 0;
+	injected_unlinkat_eintr = 0;
+	injected_open_calls = 0;
+	injected_openat_calls = 0;
+	injected_fstat_calls = 0;
+	injected_fchmod_calls = 0;
+	injected_unlinkat_calls = 0;
+	injected_fchmod_error = 0;
+}
+
+static int
+injected_queue_open(const char *path, int flags)
+{
+	++injected_open_calls;
+	if (injected_open_eintr > 0) {
+		--injected_open_eintr;
+		errno = EINTR;
+		return -1;
+	}
+	return open(path, flags);
+}
+
+static int
+injected_queue_openat(int dir_fd, const char *name, int flags, mode_t mode)
+{
+	++injected_openat_calls;
+	if (injected_openat_eintr > 0) {
+		--injected_openat_eintr;
+		errno = EINTR;
+		return -1;
+	}
+	return openat(dir_fd, name, flags, mode);
+}
+
+static int
+injected_queue_fstat(int fd, struct stat *st)
+{
+	++injected_fstat_calls;
+	if (injected_fstat_eintr > 0) {
+		--injected_fstat_eintr;
+		errno = EINTR;
+		return -1;
+	}
+	return fstat(fd, st);
+}
+
+static int
+injected_queue_fchmod(int fd, mode_t mode)
+{
+	++injected_fchmod_calls;
+	if (injected_fchmod_eintr > 0) {
+		--injected_fchmod_eintr;
+		errno = EINTR;
+		return -1;
+	}
+	if (injected_fchmod_error != 0) {
+		int saved_errno = injected_fchmod_error;
+		injected_fchmod_error = 0;
+		errno = saved_errno;
+		return -1;
+	}
+	return fchmod(fd, mode);
+}
+
+static int
+injected_queue_unlinkat(int dir_fd, const char *name, int flags)
+{
+	++injected_unlinkat_calls;
+	if (injected_unlinkat_eintr > 0) {
+		--injected_unlinkat_eintr;
+		errno = EINTR;
+		return -1;
+	}
+	return unlinkat(dir_fd, name, flags);
+}
 
 static void
 write_text(const char *path, const char *value)
@@ -26,6 +140,72 @@ check_text(const char *path, const char *expected)
 	assert(fgets(buf, sizeof(buf), fp) != NULL);
 	assert(fclose(fp) == 0);
 	assert(strcmp(buf, expected) == 0);
+}
+
+static void
+test_bounded_eintr_syscalls(int dir_fd, const char *queue, uid_t owner)
+{
+	char marker[1024];
+	struct stat st;
+	int retry_fd;
+	int ret;
+	int length;
+
+	/* Directory open and fstat tolerate a short signal-interruption burst. */
+	reset_injected_queue_io();
+	injected_open_eintr = 2;
+	injected_fstat_eintr = 2;
+	retry_fd = rc_notify_queue_open_dir(queue, owner);
+	assert(retry_fd >= 0);
+	assert(injected_open_calls == 3);
+	assert(injected_fstat_calls == 3);
+	assert(close(retry_fd) == 0);
+
+	/* openat, fchmod and fstat each retry independently, then publish safely. */
+	reset_injected_queue_io();
+	injected_openat_eintr = 3;
+	injected_fchmod_eintr = 2;
+	injected_fstat_eintr = 1;
+	ret = rc_notify_queue_touch_at(dir_fd, "retry_marker", owner);
+	assert(ret == 1);
+	assert(injected_openat_calls == 4);
+	assert(injected_fchmod_calls == 3);
+	assert(injected_fstat_calls == 2);
+	assert(rc_notify_queue_marker_is_safe_at(dir_fd, "retry_marker", owner) == 0);
+	length = snprintf(marker, sizeof(marker), "%s/%s", queue, "retry_marker");
+	assert(length > 0 && length < (int)sizeof(marker));
+	assert(unlink(marker) == 0);
+
+	/* A permanently interrupted openat is bounded and fails with EINTR. */
+	reset_injected_queue_io();
+	injected_openat_eintr = RC_NOTIFY_QUEUE_MAX_EINTR_RETRIES + 1;
+	errno = 0;
+	ret = rc_notify_queue_touch_at(dir_fd, "openat_retry_exhausted", owner);
+	assert(ret < 0 && errno == EINTR);
+	assert(injected_openat_calls == RC_NOTIFY_QUEUE_MAX_EINTR_RETRIES + 1);
+
+	/* The directory open retry budget is also bounded. */
+	reset_injected_queue_io();
+	injected_open_eintr = RC_NOTIFY_QUEUE_MAX_EINTR_RETRIES + 1;
+	errno = 0;
+	retry_fd = rc_notify_queue_open_dir(queue, owner);
+	assert(retry_fd < 0 && errno == EINTR);
+	assert(injected_open_calls == RC_NOTIFY_QUEUE_MAX_EINTR_RETRIES + 1);
+	assert(injected_fstat_calls == 0);
+
+	/* Cleanup retries EINTR without overwriting the primary fchmod failure. */
+	reset_injected_queue_io();
+	injected_fchmod_error = EPERM;
+	injected_unlinkat_eintr = 2;
+	errno = 0;
+	ret = rc_notify_queue_touch_at(dir_fd, "unlink_retry", owner);
+	assert(ret < 0 && errno == EPERM);
+	assert(injected_fchmod_calls == 1);
+	assert(injected_unlinkat_calls == 3);
+	length = snprintf(marker, sizeof(marker), "%s/%s", queue, "unlink_retry");
+	assert(length > 0 && length < (int)sizeof(marker));
+	errno = 0;
+	assert(lstat(marker, &st) < 0 && errno == ENOENT);
 }
 
 int
@@ -61,6 +241,7 @@ main(void)
 	assert(chmod(queue, 0700) == 0);
 	dir_fd = rc_notify_queue_open_dir(queue, owner);
 	assert(dir_fd >= 0);
+	test_bounded_eintr_syscalls(dir_fd, queue, owner);
 
 	ret = rc_notify_queue_touch_at(dir_fd, "restart_firewall", owner);
 	assert(ret == 1);
