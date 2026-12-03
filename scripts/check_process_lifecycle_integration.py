@@ -3440,3 +3440,15 @@ assert "test_sigchld_fallback_preserves_original_mask" in detached_exec_test
 assert "assert(rc_detached_exec_fallback_restore_sigchld(" in detached_exec_test
 assert "SIG_UNBLOCK, &blocked_mask" not in detached_exec
 print("RC detached worker SIGCHLD fallback preserves the original signal mask: PASS")
+
+# Firmware preparation must roll back a partially completed VPN-client stop.
+vpn_client_locked_wrapper = c_function_body(vpn_client, "stop_vpn_client_under_lifecycle_lock(void)")
+assert "stop_status = stop_vpn_client_locked();" in vpn_client_locked_wrapper
+assert "if (stop_status != 0)" in vpn_client_locked_wrapper
+assert "restart_status = restart_vpn_client_locked();" in vpn_client_locked_wrapper
+assert "VPN client stop failed and rollback restart was incomplete" in vpn_client_locked_wrapper
+assert "errno = saved_errno;" in vpn_client_locked_wrapper
+assert "return stop_status;" in vpn_client_locked_wrapper
+vpn_client_restart = c_function_body(vpn_client, "restart_vpn_client_locked(void)")
+assert "stop_vpn_client_force()" in vpn_client_restart
+assert "start_vpn_client_locked()" in vpn_client_restart

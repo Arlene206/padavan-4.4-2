@@ -849,7 +849,25 @@ stop_vpn_client_locked(void)
 int
 stop_vpn_client_under_lifecycle_lock(void)
 {
-	return stop_vpn_client_locked();
+	int stop_status, restart_status, saved_errno;
+
+	stop_status = stop_vpn_client_locked();
+	if (stop_status != 0) {
+		/*
+		 * The locked stop may already have torn down PPP before a later
+		 * L2TP control or OpenVPN cleanup step fails. Firmware preparation
+		 * must not leave the configured VPN client half-stopped on abort.
+		 */
+		saved_errno = errno ? errno : EIO;
+		restart_status = restart_vpn_client_locked();
+		if (restart_status != 0)
+			logmessage(LOGNAME,
+				   "VPN client stop failed and rollback restart was incomplete (status=%d, errno=%d)",
+				   restart_status, errno ? errno : EIO);
+		/* Keep the original stop error authoritative for the firmware caller. */
+		errno = saved_errno;
+	}
+	return stop_status;
 }
 
 int
