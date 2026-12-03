@@ -1,3 +1,13 @@
+## 2026-12-03 — Restore the storage workflow event header for RWFS selector CI
+
+- Parent main SHA: b5781612fb3e19ec6b66c6ad6fbfe7a75b31bc7c.
+- Storage workflow run #47150314864 on this SHA failed before job creation (GitHub reported zero jobs). Cause: the workflow file lost its top-level `name:` and `on:` declarations when the path-filter sections were reassembled. Restored the full workflow from the valid parent version, then added the RWFS header/test path to both push and pull_request filters plus the checked selector test step.
+- The new C regression is a one-line GNU89 compile command with `-Wall -Wextra -Werror`, followed by execution. This follow-up changes workflow and documentation only.
+- AI handoff docs #47150320577 and workflow-size guard #47150319967 passed on the parent. XY-C1 #47150320062 completed all host tests including the expanded RWFS policy regression; Build XY-C1 remained IN_PROGRESS and TRX/artifact PENDING at last poll. Exact-source L3 remains pending.
+- Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Fail closed when the RWFS mount selector NVRAM read fails
 
 - Parent main SHA: 5181343c6d31d7d151fa2fb120eda2a61fa39f8c.
