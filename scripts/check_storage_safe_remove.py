@@ -1182,9 +1182,40 @@ for name in ("scutclient", "mentohust", "ttyd", "ss", "ss_tunnel",
         "vlmcsd": ("vlmcsd", "vlmcsd_enable", "enabled"),
         "iperf3": ("iperf3", "iperf3_enable", "enabled"),
     }
+    if name in ("scutclient", "mentohust"):
+        # These daemons own the complete restart transaction in their shell
+        # scripts. The C wrapper checks mode before invoking one action; the
+        # script then holds one lifecycle lock across stop + optional start.
+        display_name, option_name, mode_variable = mode_wrappers[name]
+        script_path = "/usr/bin/" + name + ".sh"
+        shell_source = scutclient_script if name == "scutclient" else mentohust_script
+        require("int enabled = 0;" in restart_body and
+                "int config_status;" in restart_body and
+                "config_status = service_enabled_mode_status(" in restart_body and
+                '"' + display_name + '", "' + option_name + '", &enabled' in restart_body and
+                "if (config_status != 0)" in restart_body and
+                "return config_status;" in restart_body,
+                "restart must validate " + name + " mode before any stop side effect")
+        restart_dispatch = 'return eval("' + script_path + '", enabled ? "restart" : "stop");'
+        require(restart_dispatch in restart_body and
+                "stop_" + name + "();" not in restart_body and
+                "start_" + name + "_with_mode(" not in restart_body,
+                "restart must delegate one serialized transaction to the " + name + " script")
+        dispatch = shell_source[shell_source.rfind('case "$1" in'):]
+        restart_arm = dispatch.split("restart)", 1)[1].split(";;", 1)[0]
+        normalized_restart_arm = " ".join(restart_arm.split())
+        require("if func_stop; then func_start action_status=$? else action_status=$? fi" in normalized_restart_arm,
+                "shell restart must stop first and preserve replacement-start/stop status: " + name)
+        lock_acquire = shell_source.index("pl_lifecycle_lock_acquire " + name)
+        action_dispatch = shell_source.rfind('case "$1" in')
+        lock_release = shell_source.index("pl_lifecycle_lock_release", action_dispatch)
+        exit_status = shell_source.index('exit "$action_status"', lock_release)
+        require(lock_acquire < action_dispatch < lock_release < exit_status,
+                "one lifecycle lock must cover the full " + name + " restart transaction")
+        continue
     if name in mode_wrappers:
-        # These wrappers validate and retain a configured mode before stopping,
-        # so they never re-read mutable NVRAM between stop and replacement start.
+        # Other wrappers retain a validated mode snapshot before their
+        # explicit C-level stop/start sequence.
         display_name, option_name, mode_variable = mode_wrappers[name]
         start_call = "return start_" + name + "_with_mode(" + mode_variable + ");"
         config_read = "config_status = service_enabled_mode_status("

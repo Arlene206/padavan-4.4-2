@@ -1,3 +1,12 @@
+## 2026-12-03 — Align SCUTClient/MentoHUST restart checker with script-owned locking
+
+- Parent main SHA: ed3c38a6364c0cccf538ca6d1a6aa0786a475bef.
+- USB storage hotplug #47151015034 reached its final static checker after all preceding compiled and shell regressions passed, including the checked RWFS mount NVRAM selector test. It failed at the generic C restart-wrapper assertion for SCUTClient. The actual C wrapper correctly validates `scutclient_enable` and delegates exactly one `restart` or `stop` action to `scutclient.sh`; MentoHUST uses the same design. Each script holds one lifecycle lock across its stop→start dispatcher and exits with the original action status. The checker incorrectly expected C to split stop/start, contradicting script-owned lock ownership.
+- Updated `scripts/check_storage_safe_remove.py` to verify configuration failure before side effects, the single delegated script action, script stop→start status propagation, and lock coverage across the transaction. No production C/shell code changed.
+- AI docs #47151015100, 802.1x #47151015024 and NVRAM transaction audit #47150320494: SUCCESS. XY-C1 #47150320062 on product-source SHA b5781612fb3e19ec6b66c6ad6fbfe7a75b31bc7c: all host tests PASS (including RWFS selector); Build XY-C1 still IN_PROGRESS, TRX/artifact pending at last poll. Exact-source L3 is not yet verified; L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Restore the storage workflow event header for RWFS selector CI
 
 - Parent main SHA: b5781612fb3e19ec6b66c6ad6fbfe7a75b31bc7c.
