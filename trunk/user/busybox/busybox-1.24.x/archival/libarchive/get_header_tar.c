@@ -412,7 +412,8 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 		blocks = ((unsigned long long)file_header->size + 511ULL) / 512ULL;
 		while (blocks--) {
 			xread(archive_handle->src_fd, &tar, 512);
-			archive_handle->offset += 512;
+			archive_handle->offset = bb_tar_archive_offset_advance_tar_block(
+				archive_handle->offset, OFF_T_MAX);
 		}
 		/* return get_header_tar(archive_handle); */
 		goto again_after_align;

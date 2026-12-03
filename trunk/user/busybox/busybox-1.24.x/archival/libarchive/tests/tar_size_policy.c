@@ -71,6 +71,19 @@ test_extended_header_size_limit(void)
 	assert(!bb_tar_extended_header_size_is_bounded((off_t)-1));
 }
 
+static void
+test_tar_block_offset_saturates_without_signed_overflow(void)
+{
+	off_t maximum = (off_t)INT_MAX;
+	off_t last_aligned = maximum & ~(off_t)511;
+
+	assert(bb_tar_archive_offset_advance_tar_block(0, maximum) == 512);
+	assert(bb_tar_archive_offset_advance_tar_block(last_aligned - 512,
+						       maximum) == last_aligned);
+	assert(bb_tar_archive_offset_advance_tar_block(last_aligned,
+						       maximum) == last_aligned);
+}
+
 int
 main(void)
 {
@@ -79,6 +92,7 @@ main(void)
 	test_rejects_invalid_output_and_limit();
 	test_pax_record_length_is_bounded_before_cursor_advance();
 	test_extended_header_size_limit();
-	puts("BusyBox tar size and extended-header policy regression: PASS");
+	test_tar_block_offset_saturates_without_signed_overflow();
+	puts("BusyBox tar size, extended-header and offset policy regression: PASS");
 	return 0;
 }

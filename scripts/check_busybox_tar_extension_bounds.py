@@ -35,7 +35,8 @@ def main():
             "metadata limit must match the existing 1 MiB PAX ceiling")
     require("size >= 0" in policy
             and "BB_TAR_EXTENDED_HEADER_MAX_SIZE" in policy
-            and "bb_tar_extended_header_size_is_bounded" in policy,
+            and "bb_tar_extended_header_size_is_bounded" in policy
+            and "bb_tar_archive_offset_advance_tar_block" in policy,
             "shared size predicate must reject negative and oversized values")
 
     pax = between(parser, "case 'g':", "#if ENABLE_FEATURE_TAR_GNU_EXTENSIONS")
@@ -71,6 +72,7 @@ def main():
             "signed size rounding must not overflow near OFF_T_MAX")
 
     require("test_extended_header_size_limit" in unit
+            and "test_tar_block_offset_saturates_without_signed_overflow" in unit
             and "BB_TAR_EXTENDED_HEADER_MAX_SIZE" in unit,
             "unit regression must cover zero, limit, limit+1 and negative sizes")
     require("assert_oversized_gnu_longname_is_skipped" in integration

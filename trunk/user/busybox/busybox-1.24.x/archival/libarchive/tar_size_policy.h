@@ -39,6 +39,19 @@ bb_tar_extended_header_size_is_bounded(off_t size)
 }
 
 /*
+ * archive_handle->offset is an off_t used by data_align() only for its
+ * modulo-512 position. Saturate once its numeric range is exhausted, keeping
+ * the value block-aligned so subsequent tar header alignment remains correct.
+ */
+static inline off_t
+bb_tar_archive_offset_advance_tar_block(off_t offset, off_t maximum)
+{
+	if (offset > maximum - 512)
+		return maximum & ~(off_t)511;
+	return offset + 512;
+}
+
+/*
  * A PAX record's declared length is untrusted. Check it against the remaining
  * bytes before using it to advance a pointer into the allocated header.
  */
