@@ -84,7 +84,6 @@ typedef struct archive_handle_t {
 	off_t tar__pax_size;
 	off_t tar__pax_global_size;
 	smallint tar__pax_size_set;
-	smallint tar__pax_size_deleted;
 	smallint tar__pax_global_size_set;
 # if ENABLE_FEATURE_TAR_GNU_EXTENSIONS
 	char* tar__longname;

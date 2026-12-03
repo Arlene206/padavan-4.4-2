@@ -70,6 +70,7 @@ static int process_pax_hdr(archive_handle_t *archive_handle, unsigned sz, int gl
 	off_t pending_global_size = archive_handle->tar__pax_global_size;
 	smallint pending_global_size_set = archive_handle->tar__pax_global_size_set;
 	int global_size_changed = 0;
+	int local_size_deletes_global = 0;
 
 	if (!bb_tar_archive_member_size_is_bounded(archive_handle->offset,
 						  (off_t)sz, OFF_T_MAX))
@@ -129,9 +130,8 @@ static int process_pax_hdr(archive_handle_t *archive_handle, unsigned sz, int gl
 		p[-1] = '\0';
 		value = end + 1;
 
-		/* A global size override would have to persist across every later
-		 * member. This reader deliberately supports only one-shot per-file
-		 * values, so reject a global override rather than misframe the stream.
+		/* POSIX size records apply to this file for x headers and persist
+		 * across following files for g headers.
 		 */
 		if (is_prefixed_with(value, "size=")) {
 			size_value = value + sizeof("size=") - 1;
@@ -151,16 +151,16 @@ static int process_pax_hdr(archive_handle_t *archive_handle, unsigned sz, int gl
 				}
 				global_size_changed = 1;
 			} else if (size_length == 0) {
-				/* Suppress the global value for this member only. */
+				/* A null local value deletes the prior global value too. */
 				archive_handle->tar__pax_size_set = 0;
-				archive_handle->tar__pax_size_deleted = 1;
+				local_size_deletes_global = 1;
 			} else {
 				if (bb_tar_pax_size_to_off_t(size_value, size_length,
 							     OFF_T_MAX, &pax_size) != 0)
 					bb_error_msg_and_die("invalid per-file PAX size attribute");
 				archive_handle->tar__pax_size = pax_size;
 				archive_handle->tar__pax_size_set = 1;
-				archive_handle->tar__pax_size_deleted = 0;
+				local_size_deletes_global = 0;
 			}
 			continue;
 		}
@@ -218,10 +218,18 @@ static int process_pax_hdr(archive_handle_t *archive_handle, unsigned sz, int gl
 	}
 
 	free(buf);
-	/* A malformed global header must not partially replace persistent values. */
-	if (global && !malformed && global_size_changed) {
-		archive_handle->tar__pax_global_size = pending_global_size;
-		archive_handle->tar__pax_global_size_set = pending_global_size_set;
+	/*
+	 * Commit global-header updates only after the entire header is valid.
+	 * A valid empty local value also removes the corresponding global value;
+	 * a malformed local header must not partially mutate persistent state.
+	 */
+	if (!malformed) {
+		if (global && global_size_changed) {
+			archive_handle->tar__pax_global_size = pending_global_size;
+			archive_handle->tar__pax_global_size_set = pending_global_size_set;
+		} else if (!global && local_size_deletes_global) {
+			archive_handle->tar__pax_global_size_set = 0;
+		}
 	}
 	return malformed ? -1 : 0;
 }
@@ -455,7 +463,6 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 	case 'x': {	/* pax extended header */
 		if (!bb_tar_extended_header_size_is_bounded(file_header->size)) { /* paranoia */
 			archive_handle->tar__pax_size_set = 0;
-			archive_handle->tar__pax_size_deleted = 0;
 #if ENABLE_FEATURE_TAR_GNU_EXTENSIONS
 			/* An invalid PAX header breaks the pending GNU L/K sequence. */
 			free(p_longname);
@@ -467,7 +474,6 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 		}
 		if (process_pax_hdr(archive_handle, file_header->size, (tar.typeflag == 'g')) != 0) {
 			archive_handle->tar__pax_size_set = 0;
-			archive_handle->tar__pax_size_deleted = 0;
 #if ENABLE_FEATURE_TAR_GNU_EXTENSIONS
 			/* A malformed PAX record also terminates pending GNU L/K metadata. */
 			free(p_longname);
@@ -555,11 +561,10 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 
 	/*
 	 * A local x-header size overrides the persistent global g-header size.
-	 * An empty local value suppresses the global value for this member only.
+	 * A valid empty local value has already removed the global value.
 	 */
 	if (archive_handle->tar__pax_size_set
-	 || (!archive_handle->tar__pax_size_deleted
-	     && archive_handle->tar__pax_global_size_set)
+	 || archive_handle->tar__pax_global_size_set
 	) {
 		off_t pax_size = archive_handle->tar__pax_size_set
 			? archive_handle->tar__pax_size
@@ -574,7 +579,6 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 		}
 	}
 	archive_handle->tar__pax_size_set = 0;
-	archive_handle->tar__pax_size_deleted = 0;
 
 #if ENABLE_FEATURE_TAR_GNU_EXTENSIONS
 	if (p_longname) {

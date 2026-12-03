@@ -84,20 +84,22 @@ def main():
             and "pending_global_size_set = 1;" in pax_size_parse
             and "global_size_changed = 1;" in pax_size_parse
             and '"invalid global PAX size attribute"' in pax_size_parse
-            and "archive_handle->tar__pax_size_deleted = 1;" in pax_size_parse
-            and "archive_handle->tar__pax_size_deleted = 0;" in pax_size_parse
+            and "local_size_deletes_global = 1;" in pax_size_parse
+            and "local_size_deletes_global = 0;" in pax_size_parse
             and "size_length == 0" in pax_size_parse
             and "bb_tar_pax_size_to_off_t" in pax_size_parse
             and "archive_handle->tar__pax_size_set = 1;" in pax_size_parse,
             "global and per-file PAX sizes must be strictly parsed with local empty-value precedence")
-    require("if (global && !malformed && global_size_changed)" in malformed_pax
+    require("if (!malformed)" in malformed_pax
+            and "if (global && global_size_changed)" in malformed_pax
+            and "else if (!global && local_size_deletes_global)" in malformed_pax
+            and "archive_handle->tar__pax_global_size_set = 0;" in malformed_pax
             and "archive_handle->tar__pax_global_size = pending_global_size;" in malformed_pax
             and "archive_handle->tar__pax_global_size_set = pending_global_size_set;" in malformed_pax,
-            "malformed global PAX headers must not partially update persistent size")
+            "malformed PAX headers must not partially update or delete persistent global size")
     require("off_t tar__pax_size;" in archive_header
             and "smallint tar__pax_size_set;" in archive_header
             and "off_t tar__pax_global_size;" in archive_header
-            and "smallint tar__pax_size_deleted;" in archive_header
             and "smallint tar__pax_global_size_set;" in archive_header,
             "archive handle must own local and persistent global PAX size state")
 
@@ -156,7 +158,6 @@ def main():
         "#if ENABLE_FEATURE_TAR_GNU_EXTENSIONS\n\tif (p_longname)",
     )
     require("archive_handle->tar__pax_global_size_set" in pax_apply
-            and "archive_handle->tar__pax_size_deleted" in pax_apply
             and "archive_handle->tar__pax_global_size" in pax_apply
             and "file_header->size = pax_size;" in pax_apply
             and "nonzero PAX size for non-regular member" in pax_apply,
@@ -247,8 +248,9 @@ def main():
             and "assert_pax_size_zero_and_nonzero_hardlink_behavior" in integration
             and "nonzero PAX size on hardlink was not rejected" in integration
             and "assert_global_pax_size_persists_and_local_override_precedes_it" in integration
-            and "assert_empty_local_pax_size_suppresses_global_for_one_member" in integration
+            and "assert_empty_local_pax_size_deletes_global_size" in integration
             and "assert_malformed_global_pax_size_does_not_commit_partial_update" in integration
+            and "assert_malformed_local_pax_size_deletion_preserves_global_size" in integration
             and "invalid global PAX size was silently accepted" in integration
             and "invalid per-file PAX size attribute" in integration
             and "empty PAX size did not restore the ustar size field" in integration

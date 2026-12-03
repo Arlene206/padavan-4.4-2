@@ -1719,7 +1719,7 @@ def assert_global_pax_size_persists_and_local_override_precedes_it(busybox):
                 )
 
 
-def assert_empty_local_pax_size_suppresses_global_for_one_member(busybox):
+def assert_empty_local_pax_size_deletes_global_size(busybox):
     with tempfile.TemporaryDirectory(
             prefix="busybox-tar-empty-local-global-size-") as directory:
         root = pathlib.Path(directory)
@@ -1739,9 +1739,10 @@ def assert_empty_local_pax_size_suppresses_global_for_one_member(busybox):
         first = make_header(
             "local-empty-fallback", b"0", octal_field(len(first_payload), 12)
         )
-        second_payload = b"xy"
+        second_payload = b"global-deleted"
         second = make_header(
-            "global-still-active", b"0", octal_field(1, 12)
+            "after-local-empty-delete", b"0",
+            octal_field(len(second_payload), 12)
         )
         archive.write_bytes(
             global_header + padded_tar_data(global_record)
@@ -1753,16 +1754,16 @@ def assert_empty_local_pax_size_suppresses_global_for_one_member(busybox):
         result = run_tar(busybox, archive, output)
         if result.returncode != 0:
             raise AssertionError(
-                "empty local PAX size did not suppress the global value: %s"
+                "empty local PAX size did not delete the global value: %s"
                 % result.stderr
             )
         for name, payload in (
                 ("local-empty-fallback", first_payload),
-                ("global-still-active", second_payload)):
+                ("after-local-empty-delete", second_payload)):
             extracted = output / name
             if not extracted.is_file() or extracted.read_bytes() != payload:
                 raise AssertionError(
-                    "empty local PAX size/global persistence misframed %s" % name
+                    "empty local PAX size/global deletion misframed %s" % name
                 )
 
 
@@ -1784,9 +1785,9 @@ def assert_malformed_global_pax_size_does_not_commit_partial_update(busybox):
         )
         payload = b"ok"
         member = make_header("retained-global-size", b"0", octal_field(1, 12))
-        following_payload = b"tail"
+        following_payload = b"xy"
         following = make_header(
-            "following", b"0", octal_field(len(following_payload), 12)
+            "following", b"0", octal_field(1, 12)
         )
         archive.write_bytes(
             original_header + padded_tar_data(original)
@@ -1807,6 +1808,57 @@ def assert_malformed_global_pax_size_does_not_commit_partial_update(busybox):
             if not extracted.is_file() or extracted.read_bytes() != expected:
                 raise AssertionError(
                     "malformed global PAX update partially changed %s" % name
+                )
+
+
+
+def assert_malformed_local_pax_size_deletion_preserves_global_size(busybox):
+    with tempfile.TemporaryDirectory(
+            prefix="busybox-tar-malformed-local-size-delete-") as directory:
+        root = pathlib.Path(directory)
+        archive = root / "malformed-local-size-delete.tar"
+        output = root / "output"
+        output.mkdir()
+        global_record = make_pax_record("size", "2")
+        global_header = make_header(
+            "GlobalHead/size-two", b"g", octal_field(len(global_record), 12)
+        )
+        local_records = (
+            make_pax_record("size", "")
+            + bytes((ord("3"), ord(" "), 10))
+        )
+        local_header = make_header(
+            "PaxHeaders/malformed-empty-size", b"x",
+            octal_field(len(local_records), 12)
+        )
+        payload = b"ok"
+        member = make_header(
+            "retained-global-after-malformed-local", b"0", octal_field(1, 12)
+        )
+        following_payload = b"xy"
+        following = make_header(
+            "following-global-member", b"0", octal_field(1, 12)
+        )
+        archive.write_bytes(
+            global_header + padded_tar_data(global_record)
+            + local_header + padded_tar_data(local_records)
+            + member + padded_tar_data(payload)
+            + following + padded_tar_data(following_payload)
+            + bytes(1024)
+        )
+        result = run_tar(busybox, archive, output)
+        if result.returncode != 0:
+            raise AssertionError(
+                "malformed local deletion should preserve previous global size: %s"
+                % result.stderr
+            )
+        for name, expected in (
+                ("retained-global-after-malformed-local", payload),
+                ("following-global-member", following_payload)):
+            extracted = output / name
+            if not extracted.is_file() or extracted.read_bytes() != expected:
+                raise AssertionError(
+                    "malformed local deletion cleared global size for %s" % name
                 )
 
 
@@ -1838,8 +1890,9 @@ def main():
     assert_pax_path_and_linkpath_reject_embedded_nul(busybox)
     assert_pax_size_overrides_member_data_and_preserves_following_header(busybox)
     assert_global_pax_size_persists_and_local_override_precedes_it(busybox)
-    assert_empty_local_pax_size_suppresses_global_for_one_member(busybox)
+    assert_empty_local_pax_size_deletes_global_size(busybox)
     assert_malformed_global_pax_size_does_not_commit_partial_update(busybox)
+    assert_malformed_local_pax_size_deletion_preserves_global_size(busybox)
     assert_empty_pax_size_deletes_pending_override(busybox)
     assert_zero_pax_size_consumes_no_member_payload(busybox)
     assert_invalid_and_unsupported_pax_sizes_are_rejected(busybox)
