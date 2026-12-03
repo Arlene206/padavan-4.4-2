@@ -2075,6 +2075,7 @@ jobs:
               '"networkmap"', '"lld2d"', '"detect_internet"', '"rstats"',
               '"infosvr"', '"crond"', '"pppoe-relay"',
               '"rtinicapd"', '"rt2860apd"', '"lanauth"',
+              '"wpa_supplicant"', '"wpa_cli"',
               '"bin_scutclient"', '"bin_mentohust"', '"vlmcsd"', '"iperf3"', '"miniupnpd"'
           ))
           snapshot_policy = Path(
@@ -2091,6 +2092,13 @@ jobs:
           assert "PROCESS_PRESENCE_UNKNOWN" in snapshot_test
           for macro in ("APP_SCUT", "APP_MENTOHUST", "APP_VLMCSD", "APP_IPERF3"):
               assert macro in snapshot
+          eapol_snapshot = rc.split("firmware_update_snapshot_eapol_service(", 1)[1].split(
+              "static int\\nfirmware_update_snapshot_background_services", 1
+          )[0]
+          assert '"wpa_supplicant"' in eapol_snapshot
+          assert '"wpa_cli"' in eapol_snapshot
+          assert "firmware_update_eapol_snapshot_presence" in eapol_snapshot
+          assert "firmware_update_snapshot_eapol_service(snapshot)" in snapshot
           assert "firmware_update_service_snapshot_complete(snapshot)" in snapshot
           assert all(name in restore for name in (
               "start_crond", "start_infosvr", "start_rstats",
@@ -2099,9 +2107,18 @@ jobs:
               "firmware_update_start_detect_internet",
               "firmware_update_start_networkmap",
               "start_scutclient", "start_mentohust", "start_vlmcsd", "start_iperf3",
-              "start_upnp"
+              "start_upnp", "firmware_update_restore_eapol_service"
           ))
           assert "firmware_update_service_restore_order(" in restore
+          eapol_restore = rc.split("firmware_update_restore_eapol_service(", 1)[1].split(
+              "static void\\nfirmware_update_restore_background_services", 1
+          )[0]
+          assert '"wpa_supplicant"' in eapol_restore
+          assert '"wpa_cli"' in eapol_restore
+          assert "firmware_update_eapol_restore_action" in eapol_restore
+          assert "start_auth_eapol_if_configured()" in eapol_restore
+          assert "test_eapol_snapshot_requires_both_daemons_to_agree" in snapshot_test
+          assert "test_eapol_restore_rebuilds_only_an_originally_active_pair" in snapshot_test
           restore_one = rc.split("firmware_update_restore_one_service(", 1)[1].split(
               "static void\\nfirmware_update_restore_background_services", 1
           )[0]
@@ -2115,6 +2132,16 @@ jobs:
           )[0]
           assert "set_passthrough_pppoe(1)" in relay_helper
           wan = Path("trunk/user/rc/src/net_wan.c").read_text()
+          eapol_helper = wan.split("start_auth_eapol_if_configured(void)", 1)[1].split(
+              "int\\nstart_auth_kabinet_if_configured", 1
+          )[0]
+          assert '"ifname"' in eapol_helper
+          assert "wan_ifname_copy" in eapol_helper
+          assert "is_ifunit_modem_status" in eapol_helper
+          assert "get_wan_unit_proto_checked_status(0, &wan_proto)" in eapol_helper
+          assert 'get_wan_unit_value_int_status(0, "auth_mode", &auth_mode)' in eapol_helper
+          assert "auth_mode <= 1" in eapol_helper
+          assert "start_auth_eapol(wan_ifname, 0, auth_mode - 2)" in eapol_helper
           kabinet_helper = wan.split("start_auth_kabinet_if_configured(void)", 1)[1].split(
               "static int\\nadd_man_gateway_routes", 1
           )[0]

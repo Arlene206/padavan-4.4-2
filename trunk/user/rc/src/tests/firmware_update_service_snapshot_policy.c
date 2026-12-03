@@ -39,6 +39,9 @@ record_all_absent(struct firmware_update_service_snapshot *snapshot)
 		snapshot, FIRMWARE_UPDATE_SERVICE_LANAUTH,
 		PROCESS_PRESENCE_ABSENT) == 0);
 	assert(firmware_update_service_snapshot_record(
+		snapshot, FIRMWARE_UPDATE_SERVICE_EAPOL,
+		PROCESS_PRESENCE_ABSENT) == 0);
+	assert(firmware_update_service_snapshot_record(
 		snapshot, FIRMWARE_UPDATE_SERVICE_SCUTCLIENT,
 		PROCESS_PRESENCE_ABSENT) == 0);
 	assert(firmware_update_service_snapshot_record(
@@ -119,14 +122,18 @@ test_wan_authentication_restore_reverse_teardown_order(void)
 	assert(firmware_update_service_snapshot_record(
 		&snapshot, FIRMWARE_UPDATE_SERVICE_LANAUTH,
 		PROCESS_PRESENCE_RUNNING) == 0);
+	assert(firmware_update_service_snapshot_record(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_EAPOL,
+		PROCESS_PRESENCE_RUNNING) == 0);
 
 	count = firmware_update_service_restore_order(
 		&snapshot, order, FIRMWARE_UPDATE_SERVICE_COUNT);
-	assert(count == 4);
+	assert(count == 5);
 	assert(order[0] == FIRMWARE_UPDATE_SERVICE_PPPOE_RELAY);
 	assert(order[1] == FIRMWARE_UPDATE_SERVICE_8021X_RT);
 	assert(order[2] == FIRMWARE_UPDATE_SERVICE_8021X_WL);
 	assert(order[3] == FIRMWARE_UPDATE_SERVICE_LANAUTH);
+	assert(order[4] == FIRMWARE_UPDATE_SERVICE_EAPOL);
 }
 
 static void
@@ -155,6 +162,61 @@ test_optional_apps_restore_in_reverse_teardown_order(void)
 	assert(order[2] == FIRMWARE_UPDATE_SERVICE_SCUTCLIENT);
 	assert(!firmware_update_service_should_restore(
 		&snapshot, FIRMWARE_UPDATE_SERVICE_MENTOHUST));
+}
+
+
+static void
+test_eapol_snapshot_requires_both_daemons_to_agree(void)
+{
+	assert(firmware_update_eapol_snapshot_presence(
+		PROCESS_PRESENCE_ABSENT,
+		PROCESS_PRESENCE_ABSENT) == PROCESS_PRESENCE_ABSENT);
+	assert(firmware_update_eapol_snapshot_presence(
+		PROCESS_PRESENCE_RUNNING,
+		PROCESS_PRESENCE_RUNNING) == PROCESS_PRESENCE_RUNNING);
+	assert(firmware_update_eapol_snapshot_presence(
+		PROCESS_PRESENCE_RUNNING,
+		PROCESS_PRESENCE_ABSENT) == PROCESS_PRESENCE_UNKNOWN);
+	assert(firmware_update_eapol_snapshot_presence(
+		PROCESS_PRESENCE_ABSENT,
+		PROCESS_PRESENCE_RUNNING) == PROCESS_PRESENCE_UNKNOWN);
+	assert(firmware_update_eapol_snapshot_presence(
+		PROCESS_PRESENCE_UNKNOWN,
+		PROCESS_PRESENCE_ABSENT) == PROCESS_PRESENCE_UNKNOWN);
+	assert(firmware_update_eapol_snapshot_presence(
+		PROCESS_PRESENCE_RUNNING,
+		PROCESS_PRESENCE_UNKNOWN) == PROCESS_PRESENCE_UNKNOWN);
+}
+
+static void
+test_eapol_restore_rebuilds_only_an_originally_active_pair(void)
+{
+	struct firmware_update_service_snapshot snapshot;
+
+	record_all_absent(&snapshot);
+	assert(firmware_update_service_snapshot_record(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_EAPOL,
+		PROCESS_PRESENCE_RUNNING) == 0);
+	assert(firmware_update_eapol_restore_action(
+		&snapshot, PROCESS_PRESENCE_ABSENT,
+		PROCESS_PRESENCE_ABSENT) == FIRMWARE_UPDATE_RESTORE_START);
+	assert(firmware_update_eapol_restore_action(
+		&snapshot, PROCESS_PRESENCE_RUNNING,
+		PROCESS_PRESENCE_RUNNING) == FIRMWARE_UPDATE_RESTORE_SKIP);
+	assert(firmware_update_eapol_restore_action(
+		&snapshot, PROCESS_PRESENCE_RUNNING,
+		PROCESS_PRESENCE_ABSENT) == FIRMWARE_UPDATE_RESTORE_START);
+	assert(firmware_update_eapol_restore_action(
+		&snapshot, PROCESS_PRESENCE_ABSENT,
+		PROCESS_PRESENCE_RUNNING) == FIRMWARE_UPDATE_RESTORE_START);
+	assert(firmware_update_eapol_restore_action(
+		&snapshot, PROCESS_PRESENCE_UNKNOWN,
+		PROCESS_PRESENCE_ABSENT) == FIRMWARE_UPDATE_RESTORE_UNKNOWN);
+
+	record_all_absent(&snapshot);
+	assert(firmware_update_eapol_restore_action(
+		&snapshot, PROCESS_PRESENCE_UNKNOWN,
+		PROCESS_PRESENCE_ABSENT) == FIRMWARE_UPDATE_RESTORE_SKIP);
 }
 
 static void
@@ -301,6 +363,8 @@ main(void)
 {
 	test_only_previously_running_services_are_restored();
 	test_optional_apps_restore_in_reverse_teardown_order();
+	test_eapol_snapshot_requires_both_daemons_to_agree();
+	test_eapol_restore_rebuilds_only_an_originally_active_pair();
 	test_unknown_optional_app_observation_poisons_snapshot();
 	test_repeated_upnp_observations_use_latest_state();
 	test_wan_authentication_restore_reverse_teardown_order();

@@ -20,6 +20,7 @@ enum firmware_update_service_slot {
 	FIRMWARE_UPDATE_SERVICE_8021X_RT,
 	FIRMWARE_UPDATE_SERVICE_8021X_WL,
 	FIRMWARE_UPDATE_SERVICE_LANAUTH,
+	FIRMWARE_UPDATE_SERVICE_EAPOL,
 	FIRMWARE_UPDATE_SERVICE_SCUTCLIENT,
 	FIRMWARE_UPDATE_SERVICE_MENTOHUST,
 	FIRMWARE_UPDATE_SERVICE_VLMCSD,
@@ -122,6 +123,44 @@ firmware_update_service_restore_action(
 	return FIRMWARE_UPDATE_RESTORE_UNKNOWN;
 }
 
+/* Both daemons must agree before the pair can be snapshotted as stable. */
+static inline enum process_presence
+firmware_update_eapol_snapshot_presence(
+	enum process_presence supplicant_presence,
+	enum process_presence cli_presence)
+{
+	if (supplicant_presence == PROCESS_PRESENCE_ABSENT &&
+	    cli_presence == PROCESS_PRESENCE_ABSENT)
+		return PROCESS_PRESENCE_ABSENT;
+	if (supplicant_presence == PROCESS_PRESENCE_RUNNING &&
+	    cli_presence == PROCESS_PRESENCE_RUNNING)
+		return PROCESS_PRESENCE_RUNNING;
+	return PROCESS_PRESENCE_UNKNOWN;
+}
+
+/* A mixed live pair can be safely rebuilt through start_auth_eapol(). */
+static inline enum firmware_update_service_restore_action
+firmware_update_eapol_restore_action(
+	const struct firmware_update_service_snapshot *snapshot,
+	enum process_presence supplicant_presence,
+	enum process_presence cli_presence)
+{
+	if (!firmware_update_service_snapshot_complete(snapshot))
+		return FIRMWARE_UPDATE_RESTORE_UNKNOWN;
+	if (!firmware_update_service_should_restore(
+		    snapshot, FIRMWARE_UPDATE_SERVICE_EAPOL))
+		return FIRMWARE_UPDATE_RESTORE_SKIP;
+	if ((supplicant_presence != PROCESS_PRESENCE_ABSENT &&
+	     supplicant_presence != PROCESS_PRESENCE_RUNNING) ||
+	    (cli_presence != PROCESS_PRESENCE_ABSENT &&
+	     cli_presence != PROCESS_PRESENCE_RUNNING))
+		return FIRMWARE_UPDATE_RESTORE_UNKNOWN;
+	if (supplicant_presence == PROCESS_PRESENCE_RUNNING &&
+	    cli_presence == PROCESS_PRESENCE_RUNNING)
+		return FIRMWARE_UPDATE_RESTORE_SKIP;
+	return FIRMWARE_UPDATE_RESTORE_START;
+}
+
 /* Undo the background-daemon stop order in reverse dependency order. */
 static inline size_t
 firmware_update_service_restore_order(
@@ -134,6 +173,7 @@ firmware_update_service_restore_order(
 		FIRMWARE_UPDATE_SERVICE_8021X_RT,
 		FIRMWARE_UPDATE_SERVICE_8021X_WL,
 		FIRMWARE_UPDATE_SERVICE_LANAUTH,
+		FIRMWARE_UPDATE_SERVICE_EAPOL,
 		FIRMWARE_UPDATE_SERVICE_CROND,
 		FIRMWARE_UPDATE_SERVICE_INFOSVR,
 		FIRMWARE_UPDATE_SERVICE_RSTATS,

@@ -168,6 +168,7 @@ int  sys_stop(void);
 int  wpacli_main(int argc, char **argv);
 int  start_auth_eapol(char *ifname, int unit, int eap_algo);
 int stop_auth_eapol(void);
+int start_auth_eapol_if_configured(void);
 int  start_auth_kabinet(void);
 int  start_auth_kabinet_if_configured(void);
 int stop_auth_kabinet(void);

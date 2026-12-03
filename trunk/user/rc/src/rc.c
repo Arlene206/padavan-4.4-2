@@ -1239,6 +1239,49 @@ firmware_update_snapshot_background_daemon(
 	return 0;
 }
 
+
+static int
+firmware_update_snapshot_eapol_service(
+	struct firmware_update_service_snapshot *snapshot)
+{
+	struct process_snapshot supplicant, cli;
+	enum process_presence supplicant_presence, cli_presence, presence;
+	int supplicant_error, cli_error, scan_error, record_status;
+
+	if (!snapshot) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	memset(&supplicant, 0, sizeof(supplicant));
+	supplicant_presence = process_inventory_scan(
+		"wpa_supplicant", &supplicant);
+	supplicant_error = supplicant.error;
+	process_snapshot_release(&supplicant);
+
+	memset(&cli, 0, sizeof(cli));
+	cli_presence = process_inventory_scan("wpa_cli", &cli);
+	cli_error = cli.error;
+	process_snapshot_release(&cli);
+
+	presence = firmware_update_eapol_snapshot_presence(
+		supplicant_presence, cli_presence);
+	record_status = firmware_update_service_snapshot_record(
+		snapshot, FIRMWARE_UPDATE_SERVICE_EAPOL, presence);
+	if (record_status != 0) {
+		scan_error = supplicant_presence == PROCESS_PRESENCE_UNKNOWN ?
+			supplicant_error : cli_error;
+		if (scan_error <= 0)
+			scan_error = EIO;
+		errno = scan_error;
+		logmessage(LOGNAME,
+			   "firmware update aborted: EAPOL daemon pair is incomplete or unknown (wpa_supplicant=%d, wpa_cli=%d, errno=%d)",
+			   supplicant_presence, cli_presence, scan_error);
+		return -1;
+	}
+	return 0;
+}
+
 static int
 firmware_update_snapshot_background_services(
 	struct firmware_update_service_snapshot *snapshot)
@@ -1250,9 +1293,9 @@ firmware_update_snapshot_background_services(
 	memset(snapshot, 0, sizeof(*snapshot));
 
 	/*
-	 * Capture the optional background daemons, PPPoE relay and both Ralink
-	 * 802.1X authenticators before teardown. MiniUPnP is stopped just before
-	 * stop_services(0); UNKNOWN must abort while all services are still up.
+	 * Capture optional apps, both wired EAPOL daemons, PPPoE relay, the Ralink
+	 * 802.1X pair and all background services before teardown. MiniUPnP is
+	 * stopped separately just before stop_services(0); UNKNOWN aborts early.
 	 */
 	if (firmware_update_snapshot_background_daemon(snapshot,
 			FIRMWARE_UPDATE_SERVICE_NETWORKMAP, "networkmap") != 0 ||
@@ -1305,7 +1348,8 @@ firmware_update_snapshot_background_services(
 		return -1;
 #endif
 
-	if (firmware_update_snapshot_background_daemon(snapshot,
+	if (firmware_update_snapshot_eapol_service(snapshot) != 0 ||
+	    firmware_update_snapshot_background_daemon(snapshot,
 			FIRMWARE_UPDATE_SERVICE_PPPOE_RELAY, "pppoe-relay") != 0 ||
 	    firmware_update_snapshot_background_daemon(snapshot,
 			FIRMWARE_UPDATE_SERVICE_8021X_RT, "rtinicapd") != 0 ||
@@ -1381,6 +1425,56 @@ firmware_update_restore_one_service(
 			   process_name, status);
 }
 
+
+static void
+firmware_update_restore_eapol_service(
+	const struct firmware_update_service_snapshot *snapshot)
+{
+	struct process_snapshot supplicant, cli;
+	enum process_presence supplicant_presence, cli_presence;
+	enum firmware_update_service_restore_action action;
+	int supplicant_error, cli_error, scan_error, status;
+
+	if (!firmware_update_service_snapshot_complete(snapshot) ||
+	    !firmware_update_service_should_restore(
+		    snapshot, FIRMWARE_UPDATE_SERVICE_EAPOL))
+		return;
+
+	memset(&supplicant, 0, sizeof(supplicant));
+	supplicant_presence = process_inventory_scan(
+		"wpa_supplicant", &supplicant);
+	supplicant_error = supplicant.error;
+	process_snapshot_release(&supplicant);
+
+	memset(&cli, 0, sizeof(cli));
+	cli_presence = process_inventory_scan("wpa_cli", &cli);
+	cli_error = cli.error;
+	process_snapshot_release(&cli);
+
+	action = firmware_update_eapol_restore_action(
+		snapshot, supplicant_presence, cli_presence);
+	if (action == FIRMWARE_UPDATE_RESTORE_SKIP)
+		return;
+	if (action == FIRMWARE_UPDATE_RESTORE_UNKNOWN) {
+		scan_error = supplicant_presence == PROCESS_PRESENCE_UNKNOWN ?
+			supplicant_error : cli_error;
+		if (scan_error <= 0)
+			scan_error = EIO;
+		logmessage(LOGNAME,
+			   "firmware update rollback cannot safely restore EAPOL pair (wpa_supplicant=%d, wpa_cli=%d, errno=%d)",
+			   supplicant_presence, cli_presence, scan_error);
+		return;
+	}
+
+	/* start_auth_eapol() stops and recreates the pair as one managed unit. */
+	errno = 0;
+	status = start_auth_eapol_if_configured();
+	if (status != 0)
+		logmessage(LOGNAME,
+			   "firmware update abort could not restore EAPOL authentication (status=%d)",
+			   status);
+}
+
 static void
 firmware_update_restore_background_services(
 	const struct firmware_update_service_snapshot *snapshot)
@@ -1401,6 +1495,10 @@ firmware_update_restore_background_services(
 	}
 
 	for (i = 0; i < count; i++) {
+		if (order[i] == FIRMWARE_UPDATE_SERVICE_EAPOL) {
+			firmware_update_restore_eapol_service(snapshot);
+			continue;
+		}
 		process_name = NULL;
 		start_service = NULL;
 		switch (order[i]) {

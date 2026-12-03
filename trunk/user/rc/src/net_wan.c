@@ -4987,6 +4987,64 @@ is_ifunit_modem_status(char *wan_ifname, int unit, int *modem_unit_id)
 }
 
 
+
+/*
+ * Firmware rollback does not retain start_wan()'s callback arguments.
+ * Rebuild the same wired-IPoE EAPOL start gate from checked unit-0 settings.
+ */
+int
+start_auth_eapol_if_configured(void)
+{
+	char wan_ifname_nvram[16], wan_ifname[16];
+	const char *failed_read = "WAN interface identity";
+	int status, modem_unit_id = 0, wan_proto = 0, auth_mode = 0;
+
+	status = get_wan_unit_value_copy_status(
+		0, "ifname", wan_ifname_nvram, sizeof(wan_ifname_nvram));
+	if (status != 0)
+		goto read_error;
+	if (wan_ifname_nvram[0] == '\0')
+		return 0;
+
+	status = wan_ifname_copy(
+		wan_ifname, sizeof(wan_ifname), wan_ifname_nvram);
+	if (status != 0)
+		goto read_error;
+
+	failed_read = "modem identity";
+	status = is_ifunit_modem_status(wan_ifname, 0, &modem_unit_id);
+	if (status != 0)
+		goto read_error;
+	if (modem_unit_id)
+		return 0;
+
+	failed_read = "WAN protocol";
+	status = get_wan_unit_proto_checked_status(0, &wan_proto);
+	if (status != 0)
+		goto read_error;
+	if (wan_proto != IPV4_WAN_PROTO_IPOE_STATIC &&
+	    wan_proto != IPV4_WAN_PROTO_IPOE_DHCP)
+		return 0;
+
+	failed_read = "authentication mode";
+	status = get_wan_unit_value_int_status(0, "auth_mode", &auth_mode);
+	if (status != 0)
+		goto read_error;
+	if (auth_mode <= 1)
+		return 0;
+
+	return start_auth_eapol(wan_ifname, 0, auth_mode - 2);
+
+read_error:
+	if (status <= 0)
+		status = errno > 0 ? errno : EIO;
+	errno = status;
+	logmessage(LOGNAME,
+		   "EAPOL rollback skipped: cannot verify %s (status=%d)",
+		   failed_read, status);
+	return status;
+}
+
 /*
  * Firmware rollback has no WAN-up callback arguments. Reconstruct the exact
  * legacy Kabinet start gate from checked unit-0 configuration instead of
