@@ -56,6 +56,54 @@ bb_tar_base256_append_signed_byte(long long *value, unsigned char byte)
 }
 
 /*
+ * Parse a fixed-width tar octal field without changing adjacent header bytes.
+ * Leading spaces are permitted; after the first digit, only octal digits and
+ * trailing NUL/space padding are valid. Reject any digit or junk after padding.
+ */
+static inline int
+bb_tar_octal_field_to_ull(const char *field, size_t length,
+                          unsigned long long *result)
+{
+	unsigned long long parsed = 0;
+	size_t i;
+	int saw_digit = 0;
+	int padding = 0;
+
+	if (!field || !result || length == 0) {
+		errno = EINVAL;
+		return -1;
+	}
+	for (i = 0; i < length; i++) {
+		unsigned char ch = (unsigned char)field[i];
+		unsigned digit;
+
+		if (ch >= '0' && ch <= '7') {
+			if (padding) {
+				errno = EINVAL;
+				return -1;
+			}
+			digit = (unsigned)(ch - '0');
+			if (parsed > (ULLONG_MAX - (unsigned long long)digit) / 8ULL) {
+				errno = EOVERFLOW;
+				return -1;
+			}
+			parsed = parsed * 8ULL + (unsigned long long)digit;
+			saw_digit = 1;
+		} else if (ch == '\0') {
+			padding = 1;
+		} else if (ch == ' ') {
+			if (saw_digit)
+				padding = 1;
+		} else {
+			errno = EINVAL;
+			return -1;
+		}
+	}
+	*result = parsed;
+	return 0;
+}
+
+/*
  * TAR size fields are unsigned archive values, but BusyBox stores member
  * lengths in signed off_t. Never let a negative/base-256 or oversized value
  * wrap during that conversion: negative off_t lengths have special meaning

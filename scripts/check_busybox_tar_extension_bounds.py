@@ -49,6 +49,15 @@ def main():
             and "bb_tar_extended_header_size_is_bounded" in policy
             and "bb_tar_archive_offset_advance_tar_block" in policy,
             "shared size predicate must reject negative and oversized values")
+    require("bb_tar_octal_field_to_ull" in policy
+            and "(ULLONG_MAX - (unsigned long long)digit) / 8ULL" in policy
+            and "padding = 1;" in policy,
+            "legacy octal parser must validate fixed-width fields and reject overflow")
+    octal_parser = between(parser, "static unsigned long long getOctal(", "#define GET_OCTAL")
+    require("bb_tar_octal_field_to_ull(str, (size_t)len, &v)" in octal_parser
+            and "str[len]" not in octal_parser
+            and "strtoull" not in octal_parser,
+            "getOctal must not mutate adjacent fields or accept libc sign/truncation syntax")
     require("bb_tar_base256_first_byte_value" in policy
             and "int value = (int)(marker & 0x7fU);" in policy
             and "return (value & 0x40) ? value - 0x80 : value;" in policy,
@@ -229,6 +238,9 @@ def main():
     require("(file_header->size + 511)" not in skip,
             "signed size rounding must not overflow near OFF_T_MAX")
 
+    require("test_octal_field_parser_accepts_padding_and_full_unsigned_range" in unit
+            and "test_octal_field_parser_rejects_signs_junk_and_overflow" in unit,
+            "fixed-width octal parser must cover valid padding, full range, signs, junk and overflow")
     require("test_base256_first_byte_sign_extension_is_defined" in unit
             and "test_base256_byte_accumulation_rejects_signed_and_unsigned_overflow" in unit
             and "test_extended_header_size_limit" in unit
@@ -240,6 +252,10 @@ def main():
             and "test_pax_record_length_covers_length_prefix" in unit
             and "BB_TAR_EXTENDED_HEADER_MAX_SIZE" in unit,
             "unit regression must cover zero, limit, limit+1 and negative sizes")
+    require('"positive signed octal size"' in integration
+            and '"octal size contains digits after space padding"' in integration
+            and '"octal size contains digits after NUL padding"' in integration,
+            "archive integration must reject signed and prematurely terminated octal size fields")
     require("positive base-256 size 2^64+1 wrapping to 1" in integration
             and "negative base-256 size -2^64 wrapping to 0" in integration
             and "assert_negative_base256_mtime_remains_supported" in integration

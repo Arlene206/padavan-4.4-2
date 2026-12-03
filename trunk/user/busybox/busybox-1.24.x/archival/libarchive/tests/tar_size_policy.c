@@ -58,6 +58,58 @@ test_base256_byte_accumulation_rejects_signed_and_unsigned_overflow(void)
 }
 
 static void
+test_octal_field_parser_accepts_padding_and_full_unsigned_range(void)
+{
+	const char padded[] = { ' ', ' ', '1', '2', '3', ' ', '\0', '\0' };
+	const char empty[] = { ' ', '\0', ' ' };
+	const char maximum[] = "1777777777777777777777";
+	char adjacent[] = { '0', '0', '1', '\0', 'Z' };
+	unsigned long long value = 99;
+
+	assert(bb_tar_octal_field_to_ull(padded, sizeof(padded), &value) == 0);
+	assert(value == 0123ULL);
+	assert(bb_tar_octal_field_to_ull(empty, sizeof(empty), &value) == 0);
+	assert(value == 0ULL);
+	assert(bb_tar_octal_field_to_ull(maximum, sizeof(maximum) - 1, &value) == 0);
+	assert(value == ULLONG_MAX);
+	assert(bb_tar_octal_field_to_ull(adjacent, sizeof(adjacent) - 1, &value) == 0);
+	assert(value == 1ULL && adjacent[4] == 'Z');
+}
+
+static void
+test_octal_field_parser_rejects_signs_junk_and_overflow(void)
+{
+	const char negative[] = "-1      ";
+	const char positive[] = "+1      ";
+	const char after_space[] = { '1', ' ', '7', ' ', '\0' };
+	const char after_nul[] = { '1', '\0', '7', '\0' };
+	const char invalid_digit[] = { '8', '\0' };
+	const char overflow[] = "2000000000000000000000";
+	unsigned long long value = 17;
+
+	errno = 0;
+	assert(bb_tar_octal_field_to_ull(negative, sizeof(negative) - 1, &value) == -1);
+	assert(errno == EINVAL && value == 17);
+	errno = 0;
+	assert(bb_tar_octal_field_to_ull(positive, sizeof(positive) - 1, &value) == -1);
+	assert(errno == EINVAL && value == 17);
+	errno = 0;
+	assert(bb_tar_octal_field_to_ull(after_space, sizeof(after_space), &value) == -1);
+	assert(errno == EINVAL && value == 17);
+	errno = 0;
+	assert(bb_tar_octal_field_to_ull(after_nul, sizeof(after_nul), &value) == -1);
+	assert(errno == EINVAL && value == 17);
+	errno = 0;
+	assert(bb_tar_octal_field_to_ull(invalid_digit, sizeof(invalid_digit), &value) == -1);
+	assert(errno == EINVAL && value == 17);
+	errno = 0;
+	assert(bb_tar_octal_field_to_ull(overflow, sizeof(overflow) - 1, &value) == -1);
+	assert(errno == EOVERFLOW && value == 17);
+	assert(bb_tar_octal_field_to_ull(NULL, 1, &value) == -1);
+	assert(bb_tar_octal_field_to_ull("1", 1, NULL) == -1);
+}
+
+static void
 test_accepts_zero_and_representable_sizes(void)
 {
 	off_t size = (off_t)-1;
@@ -208,6 +260,8 @@ main(void)
 {
 	test_base256_first_byte_sign_extension_is_defined();
 	test_base256_byte_accumulation_rejects_signed_and_unsigned_overflow();
+	test_octal_field_parser_accepts_padding_and_full_unsigned_range();
+	test_octal_field_parser_rejects_signs_junk_and_overflow();
 	test_accepts_zero_and_representable_sizes();
 	test_rejects_values_outside_a_32_bit_off_t();
 	test_rejects_invalid_output_and_limit();

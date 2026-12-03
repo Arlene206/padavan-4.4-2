@@ -1975,6 +1975,17 @@ def main():
         return 2
 
     assert_rejected(busybox, b"-1".ljust(12, b" "), "negative octal size")
+    assert_rejected(busybox, b"+1".ljust(12, b" "), "positive signed octal size")
+    assert_rejected(
+        busybox,
+        b"1 7".ljust(12, b"\0"),
+        "octal size contains digits after space padding",
+    )
+    assert_rejected(
+        busybox,
+        b"1\0" + b"7".ljust(10, b"\0"),
+        "octal size contains digits after NUL padding",
+    )
     assert_rejected(busybox, b"\xff" * 12, "negative base-256 size")
     assert_rejected(
         busybox,

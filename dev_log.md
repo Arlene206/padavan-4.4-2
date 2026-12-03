@@ -744,3 +744,11 @@
 - The current BusyBox tar host workflow #47213554070 passed every step on `d6e25a6e731cec022d516aaf828f90d5807c4e48`, including the base-256 sign-extension policy unit, parser source contract, host BusyBox build and archive integration.
 - Review found the negative-mtime integration case only checked that file data extraction succeeded. That would not detect a regression where the parser accepted the archive but silently replaced the negative timestamp. The fixture now also requires the extracted member's mtime to equal `-1`, which verifies that the signed base-256 value reached the filesystem timestamp path.
 - Re-run the complete exact-head BusyBox tar regression for the new test commit. This is host validation; MIPS/uClibc firmware and router runtime remain separate.
+
+
+## 2026-12-03 — Validate fixed-width legacy TAR octal fields
+
+- Replaced the legacy `strtoull` octal conversion with `bb_tar_octal_field_to_ull()`, which scans the complete fixed-width field, accepts leading spaces and trailing NUL/space padding, rejects signs and non-octal bytes, rejects digits after padding, and checks unsigned overflow.
+- Removed the parser's `str[len] = '\\0'` write. The TAR header buffer is now left intact; the code no longer needs to parse numeric fields in reverse order or save/restore the neighboring prefix byte around device-number decoding.
+- Added GNU89 policy tests for valid padding, all-padding zero, ULLONG_MAX, overflow, signs, invalid octal digits, digits after both space and NUL padding, and preservation of the following byte. Added archive-level regressions for `+1`, `1 7`, and `1\\0 7` size fields.
+- The change is not validated until exact-head BusyBox tar extended-header Actions pass the unit compiler, source-contract checker, and host archive integration.

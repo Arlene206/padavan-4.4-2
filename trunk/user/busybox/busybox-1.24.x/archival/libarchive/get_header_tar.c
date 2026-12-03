@@ -19,60 +19,44 @@ typedef uint32_t aliased_uint32_t FIX_ALIASING;
 typedef off_t    aliased_off_t    FIX_ALIASING;
 
 /* NB: _DESTROYS_ str[len] character! */
-static unsigned long long getOctal(char *str, int len)
+static unsigned long long getOctal(const char *str, int len)
 {
-	unsigned long long v;
-	char *end;
-	/* NB: leading spaces are allowed. Using strtoull to handle that.
-	 * The downside is that we accept e.g. "-123" too :(
-	 */
-	str[len] = '\0';
-	v = strtoull(str, &end, 8);
-	/* std: "Each numeric field is terminated by one or more
-	 * <space> or NUL characters". We must support ' '! */
-	if (*end != '\0' && *end != ' ') {
-		unsigned char marker = (unsigned char)str[0];
-		int first;
-		if (!(marker & 0x80))
+	unsigned long long v = 0;
+	long long signed_value;
+	unsigned char marker;
+	int first;
+	size_t i;
+
+	if (!str || len <= 0)
+		bb_error_msg_and_die("invalid tar numeric field");
+
+	marker = (unsigned char)str[0];
+	if (!(marker & 0x80)) {
+		if (bb_tar_octal_field_to_ull(str, (size_t)len, &v) != 0)
 			bb_error_msg_and_die("corrupted octal value in tar header");
-		/*
-		 * GNU tar uses "base-256 encoding" for very large numbers.
-		 * Encoding is binary, with highest bit always set as a marker
-		 * and sign in next-highest bit:
-		 * 80 00 .. 00 - zero
-		 * bf ff .. ff - largest positive number
-		 * ff ff .. ff - minus 1
-		 * c0 00 .. 00 - smallest negative number
-		 *
-		 * Example of tar file with 8914993153 (0x213600001) byte file.
-		 * Field starts at offset 7c:
-		 * 00070  30 30 30 00 30 30 30 30  30 30 30 00 80 00 00 00  |000.0000000.....|
-		 * 00080  00 00 00 02 13 60 00 01  31 31 31 32 30 33 33 36  |.....`..11120336|
-		 *
-		 * NB: tarballs with NEGATIVE unix times encoded that way were seen!
-		 */
-		/*
-		 * Sign-extend the 7-bit first byte. Decode negatives as signed
-		 * values (preserving negative mtime support), positives as unsigned
-		 * values (uid/gid can use the full ULL range). Check every append
-		 * before shifting so wide fields cannot wrap into small file sizes.
-		 */
-		first = bb_tar_base256_first_byte_value(marker);
-		if (first < 0) {
-			long long signed_value = first;
-			while (--len != 0) {
-				if (bb_tar_base256_append_signed_byte(
-					    &signed_value, (uint8_t)*++str) != 0)
-					bb_error_msg_and_die("base-256 tar value underflows 64 bits");
-			}
-			v = (unsigned long long)signed_value;
-		} else {
-			v = (unsigned long long)first;
-			while (--len != 0) {
-				if (bb_tar_base256_append_unsigned_byte(
-					    &v, (uint8_t)*++str) != 0)
-					bb_error_msg_and_die("base-256 tar value overflows 64 bits");
-			}
+		return v;
+	}
+
+	/*
+	 * GNU tar uses base-256 encoding for large values. The high bit is the
+	 * marker and the next bit is the sign; retain signed negative timestamps
+	 * while keeping positive uid/gid fields in the full unsigned range.
+	 */
+	first = bb_tar_base256_first_byte_value(marker);
+	if (first < 0) {
+		signed_value = (long long)first;
+		for (i = 1; i < (size_t)len; i++) {
+			if (bb_tar_base256_append_signed_byte(
+				    &signed_value, (unsigned char)str[i]) != 0)
+				bb_error_msg_and_die("base-256 tar value underflows 64 bits");
+		}
+		v = (unsigned long long)signed_value;
+	} else {
+		v = (unsigned long long)first;
+		for (i = 1; i < (size_t)len; i++) {
+			if (bb_tar_base256_append_unsigned_byte(
+				    &v, (unsigned char)str[i]) != 0)
+				bb_error_msg_and_die("base-256 tar value overflows 64 bits");
 		}
 	}
 	return v;
@@ -388,15 +372,11 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 	if (!tar.typeflag) tar.typeflag = '0';
 	parse_names = (tar.typeflag >= '0' && tar.typeflag <= '7');
 
-	/* getOctal trashes subsequent field, therefore we call it
-	 * on fields in reverse order */
+	/* Fixed-width numeric parsing leaves all neighboring header fields intact. */
 	if (tar.devmajor[0]) {
-		char t = tar.prefix[0];
-		/* we trash prefix[0] here, but we DO need it later! */
 		unsigned minor = GET_OCTAL(tar.devminor);
 		unsigned major = GET_OCTAL(tar.devmajor);
 		file_header->device = makedev(major, minor);
-		tar.prefix[0] = t;
 	}
 	is_link = (tar.typeflag == '1' || tar.typeflag == '2');
 	file_header->link_target = NULL;
