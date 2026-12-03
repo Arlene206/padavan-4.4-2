@@ -1,3 +1,11 @@
+## 2026-12-03 — Fix compacted PID 1 environment gate assertion
+
+- Parent main SHA: 13dff7ee72854509a0851cfdbeef9fbfec2c1776.
+- Exact 13dff MDEV #47162808425 reached the environment assertions but failed because `loop.split()` never contains the combined token `if (!router_ready)`. Changed the check to slice normalized `loop_compact` and added a static check that errno is reset and captured immediately around each `putenv()` call.
+- Exact 13dff HTTPD #47162808584, AI handoff, process lifecycle inventory, firewall, notification queue, timezone, DNS forwarder, MiniUPnP, 802.1x, emergency shutdown, AP/router mode, DNSMasq and workflow-size guard passed. Process fail-closed, AliyunDrive, USB storage, NVRAM, watchdog and XY-C1 remained in progress at last poll.
+- Retest on this commit; exact product-source XY-C1 Build/TRX/artifact still required for L3. Physical L4 remains NOT VERIFIED.
+
+---
 ## 2026-12-03 — Keep PATH fatal and optional PID 1 environment failures degraded
 
 - Parent main SHA: cab3bc25abc851ae57ba55248c2faa966518e32e.

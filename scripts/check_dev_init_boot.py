@@ -455,6 +455,7 @@ assert "errno = 0" in loop
 assert "if (directory_status != 0)" in loop
 assert "PID 1 working-directory setup failed" in loop
 assert "putenv_result = putenv((char *) *e)" in loop
+assert "errno = 0; putenv_result = putenv((char *) *e); putenv_errno = errno;" in loop_compact
 assert "if (environment_index < INIT_ROUTER_REQUIRED_ENVIRONMENT_COUNT)" in loop
 assert "optional_environment_status = init_router_result_from_putenv( optional_environment_status, putenv_result, putenv_errno)" in loop_compact
 assert "PID 1 required PATH setup failed" in loop
@@ -470,7 +471,7 @@ assert "putenv_errno = errno" in loop
 assert "environment_status = init_router_result_from_putenv( environment_status, putenv_result, putenv_errno)" in loop_compact
 assert "if (environment_status != 0)" in loop
 assert "optional_environment_status" not in loop_compact[loop_compact.index("if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && environment_status == 0 && signal_status == 0)"):loop_compact.index("router_init_status = init_router();")]
-assert "optional_environment_status" not in " ".join(loop.split()[loop.split().index("router_ready"):loop.split().index("if (!router_ready)")])
+assert "optional_environment_status" not in loop_compact[loop_compact.index("router_ready ="):loop_compact.index("if (!router_ready)")]
 assert "PID 1 environment setup failed" not in loop
 assert "init_router_result_from_putenv" in result_policy
 assert "saved_errno > 0 ? saved_errno : ENOMEM" in result_policy
