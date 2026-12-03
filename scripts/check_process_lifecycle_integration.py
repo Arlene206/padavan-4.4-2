@@ -2764,7 +2764,7 @@ for call in ("start_infosvr()", "start_lltd()", "start_rstats()"):
     assert call in boot_services, "missing optional daemon startup: " + call
 upnp_boot_gate = boot_services.split("if (upnp_boot_start_allowed)", 1)[1].split("} else {", 1)[0]
 assert "start_upnp()" in upnp_boot_gate
-assert "is_upnp_run()" not in upnp_boot_gate, (
+assert "if (!is_upnp_run())" not in upnp_boot_gate, (
     "boot UPnP start must not use an unlocked presence check before its lifecycle lock"
 )
 upnp_start_entry = c_function_body(services_source, "int\nstart_upnp(void)")

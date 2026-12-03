@@ -1,3 +1,11 @@
+## 2026-12-04 — Narrow UPnP boot checker to forbidden call expression
+
+- Parent main SHA: `59a08069743a1c6597178d8aff3ea89612d00ee6`.
+- Process lifecycle run #47188262268 showed the UPnP contract failed because the search string appeared in the C rationale comment; it did not indicate a remaining unlocked function call. Changed the assertion to reject the concrete `if (!is_upnp_run())` gate, leaving the lock-order and idempotence assertions intact.
+- This checker-only correction requires its own exact-head process-lifecycle regression.
+
+---
+
 ## 2026-12-04 — Serialize the boot-time UPnP start decision
 
 - Parent main SHA: `aff969c4d623210299bbb5d105d92a14d120d876`.
