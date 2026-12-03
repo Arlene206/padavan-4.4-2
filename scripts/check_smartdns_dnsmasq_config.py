@@ -335,6 +335,7 @@ for path in paths:
     assert pullpaths.count(line) == 1, "PR path " + path
 
 process_identity = body(process_helper, "smartdns_process_identity")
+process_start_time = body(process_helper, "smartdns_read_process_start_time")
 process_state = body(process_helper, "smartdns_process_state")
 process_scan = body(process_helper, "smartdns_process_scan_procfs")
 assert '_smartdns_proc_root=${SMARTDNS_PROC_ROOT:-/proc}' in process_identity
@@ -344,7 +345,7 @@ assert 'unset SMARTDNS_PROC_ROOT' in process_test
 assert 'confirmed-absent process lookup uses default /proc' in process_test
 process_stop = body(process_helper, "smartdns_stop_process")
 assert "readlink" in process_identity and "cmdline" in process_identity
-assert "$20" in process_identity and "start_time" in process_helper
+assert "$20" in process_start_time and "start_time" in process_start_time
 assert "pidof smartdns" in process_state and "smartdns_process_scan_procfs" in process_state
 assert "smartdns_process_identity" in process_scan
 assert "killall" not in process_helper
