@@ -67,7 +67,7 @@ _body_fixture = chr(10).join((
 ))
 require("return 7;" in body(_body_fixture,"start_probe(void)"),
         "body extraction must not match a helper-name suffix")
-require("return 9;" in body(_body_fixture,"static int\\nrestart_probe(void)"),
+require("return 9;" in body(_body_fixture,"restart_probe(void)"),
         "body extraction must skip the matching forward declaration")
 def ordered(txt,tokens,label):
     pos=-1
