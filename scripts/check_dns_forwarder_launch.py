@@ -156,7 +156,7 @@ assert "FAKE_PIDOF_STATUS=2" in lifecycle_test
 assert "FAKE_PID_REUSE_BEFORE_SIGNAL=1" in lifecycle_test
 assert "FAKE_READLINK_REUSE" not in lifecycle_test
 assert "different executable" in lifecycle_test
-assert "PID reuse after snapshot capture" in lifecycle_test
+assert "PID reuse after the stop snapshot" in lifecycle_test
 assert 'PROCESS_LIFECYCLE_LIB="$script_dir/../../shared/scripts/process_lifecycle.sh"' in lifecycle_test
 assert 'PL_PROC_ROOT="$tmp/proc"' in lifecycle_test
 assert "4242 (dns-forwarder)" in lifecycle_test
