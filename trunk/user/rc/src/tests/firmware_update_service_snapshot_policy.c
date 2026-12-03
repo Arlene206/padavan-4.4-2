@@ -104,6 +104,12 @@ record_all_absent(struct firmware_update_service_snapshot *snapshot)
 	assert(firmware_update_service_snapshot_record(
 		snapshot, FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS,
 		PROCESS_PRESENCE_ABSENT) == 0);
+	assert(firmware_update_service_snapshot_record(
+		snapshot, FIRMWARE_UPDATE_SERVICE_VPN_SERVER,
+		PROCESS_PRESENCE_ABSENT) == 0);
+	assert(firmware_update_service_snapshot_record(
+		snapshot, FIRMWARE_UPDATE_SERVICE_VPN_CLIENT,
+		PROCESS_PRESENCE_ABSENT) == 0);
 }
 
 static void
@@ -802,10 +808,61 @@ test_invalid_arguments_fail_closed(void)
 		&snapshot, order, 1) == 0);
 }
 
+static void
+test_vpn_restore_requires_original_running_and_confirmed_current_absence(void)
+{
+	struct firmware_update_service_snapshot snapshot;
+	enum firmware_update_service_slot order[FIRMWARE_UPDATE_SERVICE_COUNT];
+	size_t count;
+
+	record_all_absent(&snapshot);
+	assert(firmware_update_service_snapshot_record(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_VPN_SERVER,
+		PROCESS_PRESENCE_RUNNING) == 0);
+	assert(firmware_update_service_snapshot_record(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_VPN_CLIENT,
+		PROCESS_PRESENCE_RUNNING) == 0);
+	assert(firmware_update_service_snapshot_complete(&snapshot));
+
+	assert(firmware_update_service_restore_action(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_VPN_SERVER,
+		PROCESS_PRESENCE_ABSENT) == FIRMWARE_UPDATE_RESTORE_START);
+	assert(firmware_update_service_restore_action(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_VPN_CLIENT,
+		PROCESS_PRESENCE_ABSENT) == FIRMWARE_UPDATE_RESTORE_START);
+	assert(firmware_update_service_restore_action(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_VPN_SERVER,
+		PROCESS_PRESENCE_RUNNING) == FIRMWARE_UPDATE_RESTORE_SKIP);
+	assert(firmware_update_service_restore_action(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_VPN_CLIENT,
+		PROCESS_PRESENCE_RUNNING) == FIRMWARE_UPDATE_RESTORE_SKIP);
+	assert(firmware_update_service_restore_action(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_VPN_SERVER,
+		PROCESS_PRESENCE_UNKNOWN) == FIRMWARE_UPDATE_RESTORE_UNKNOWN);
+	assert(firmware_update_service_restore_action(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_VPN_CLIENT,
+		PROCESS_PRESENCE_UNKNOWN) == FIRMWARE_UPDATE_RESTORE_UNKNOWN);
+
+	count = firmware_update_service_restore_order(
+		&snapshot, order, FIRMWARE_UPDATE_SERVICE_COUNT);
+	assert(count == 2);
+	assert(order[0] == FIRMWARE_UPDATE_SERVICE_VPN_SERVER);
+	assert(order[1] == FIRMWARE_UPDATE_SERVICE_VPN_CLIENT);
+
+	record_all_absent(&snapshot);
+	assert(firmware_update_service_restore_action(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_VPN_SERVER,
+		PROCESS_PRESENCE_UNKNOWN) == FIRMWARE_UPDATE_RESTORE_SKIP);
+	assert(firmware_update_service_restore_action(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_VPN_CLIENT,
+		PROCESS_PRESENCE_UNKNOWN) == FIRMWARE_UPDATE_RESTORE_SKIP);
+}
+
 int
 main(void)
 {
 	test_only_previously_running_services_are_restored();
+	test_vpn_restore_requires_original_running_and_confirmed_current_absence();
 	test_optional_apps_restore_in_reverse_teardown_order();
 	test_frp_restore_requires_original_activity_and_confirmed_absence();
 	test_iappd_restore_requires_original_activity_and_confirmed_absence();

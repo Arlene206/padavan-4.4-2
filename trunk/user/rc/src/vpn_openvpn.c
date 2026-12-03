@@ -39,6 +39,7 @@
 #include "vpn_server_lease_lock.h"
 #include <process_inventory.h>
 #include "openvpn_process_stop_policy.h"
+#include "firmware_update_vpn_service.h"
 #include "detached_daemon_start_policy.h"
 #include "openvpn_start_rollback_policy.h"
 #include "vpn_server_restart_policy.h"
@@ -1733,6 +1734,32 @@ failed:
 	(void)close(fd);
 	errno = saved_errno;
 	return PROCESS_PRESENCE_UNKNOWN;
+}
+
+enum process_presence
+firmware_update_openvpn_server_presence(int *scan_error)
+{
+	struct process_identity identity;
+	enum process_presence presence;
+
+	presence = openvpn_read_process_identity(SERVER_PID_FILE, &identity);
+	if (scan_error)
+		*scan_error = presence == PROCESS_PRESENCE_UNKNOWN ?
+			(errno > 0 ? errno : EIO) : 0;
+	return presence;
+}
+
+enum process_presence
+firmware_update_openvpn_client_presence(int *scan_error)
+{
+	struct process_identity identity;
+	enum process_presence presence;
+
+	presence = openvpn_read_process_identity(CLIENT_PID_FILE, &identity);
+	if (scan_error)
+		*scan_error = presence == PROCESS_PRESENCE_UNKNOWN ?
+			(errno > 0 ? errno : EIO) : 0;
+	return presence;
 }
 
 

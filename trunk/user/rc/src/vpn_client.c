@@ -43,6 +43,7 @@
 #include "service_wait_policy.h"
 #include "vpn_client_pppd_start_policy.h"
 #include "vpn_client_control_fifo.h"
+#include "firmware_update_vpn_service.h"
 #include "xl2tpd_start_policy.h"
 
 #define VPN_CLIENT_CONTROL_FIFO_PATH "/var/run/xl2tpd-control"
@@ -347,6 +348,83 @@ get_xl2tpd_vpnc_active(int *active)
 
 	*active = (enabled && type == 1) || l2tp_client;
 	return 0;
+}
+
+enum process_presence
+firmware_update_vpn_client_presence(int *scan_error)
+{
+	struct nvram_transaction transaction;
+	struct process_snapshot process;
+	struct process_identity identity;
+	enum process_presence presence;
+	int enabled = 0, type = 0, l2tp_marker = 0;
+	int status, saved_errno = 0, end_status;
+
+	if (scan_error)
+		*scan_error = 0;
+	if (nvram_transaction_begin(&transaction) != 0) {
+		if (scan_error)
+			*scan_error = errno > 0 ? errno : EIO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	status = vpn_client_read_transaction_int(
+		&transaction, "vpnc_enable", 0, 0, 1, &enabled);
+	if (status == 0)
+		status = vpn_client_read_transaction_int(
+			&transaction, "vpnc_type", 0, 0, 2, &type);
+	if (status == 0)
+		status = vpn_client_read_transaction_int(
+			&transaction, "l2tp_cli_t", 0, 0, 1, &l2tp_marker);
+	if (status != 0)
+		saved_errno = status;
+	end_status = nvram_transaction_end(&transaction);
+	if (status == 0 && end_status != 0)
+		saved_errno = errno > 0 ? errno : EIO;
+	if (saved_errno != 0) {
+		if (scan_error)
+			*scan_error = saved_errno;
+		errno = saved_errno;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+
+	/* A stale L2TP marker paired with a non-L2TP profile is ambiguous. */
+	if (l2tp_marker && type != 1) {
+		if (scan_error)
+			*scan_error = EINVAL;
+		errno = EINVAL;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (!enabled && !l2tp_marker)
+		return PROCESS_PRESENCE_ABSENT;
+
+#if defined(APP_OPENVPN)
+	if (enabled && type == 2)
+		return firmware_update_openvpn_client_presence(scan_error);
+#endif
+
+	if ((enabled && type == 1) || l2tp_marker) {
+		presence = process_inventory_scan("xl2tpd", &process);
+		saved_errno = process.error;
+		process_snapshot_release(&process);
+	} else if (enabled) {
+		errno = 0;
+		presence = process_pidfile_read_identity(
+			VPNC_PPP_LINK_PIDFILE, "pppd", &identity);
+		saved_errno = presence == PROCESS_PRESENCE_UNKNOWN ?
+			(errno > 0 ? errno : EIO) : 0;
+	} else {
+		return PROCESS_PRESENCE_ABSENT;
+	}
+
+	if (presence == PROCESS_PRESENCE_UNKNOWN) {
+		if (saved_errno <= 0)
+			saved_errno = EIO;
+		if (scan_error)
+			*scan_error = saved_errno;
+		errno = saved_errno;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	return presence;
 }
 
 int

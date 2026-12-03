@@ -26,6 +26,10 @@ sqm_start_test_source = (ROOT / "trunk/user/sqm-qos/tests/start_status.sh").read
 sqm_stop_source = (ROOT / "trunk/user/sqm-qos/files/usr/lib/sqm/stop-sqm").read_text()
 sqm_stop_test_source = (ROOT / "trunk/user/sqm-qos/tests/stop_status.sh").read_text()
 services_source = (RC_DIR / "services.c").read_text()
+vpn_client_source = (RC_DIR / "vpn_client.c").read_text()
+vpn_server_source = (RC_DIR / "vpn_server.c").read_text()
+vpn_openvpn_source = (RC_DIR / "vpn_openvpn.c").read_text()
+vpn_service_header = (RC_DIR / "firmware_update_vpn_service.h").read_text()
 shadowsocks_source = (ROOT / "trunk/user/shadowsocks/scripts/shadowsocks.sh").read_text()
 shadowsocks_test_source = (ROOT / "trunk/user/shadowsocks/tests/start_status.sh").read_text()
 cflags = (ROOT / "trunk/user/cflags.mk").read_text()
@@ -74,6 +78,35 @@ assert "presence != PROCESS_PRESENCE_ABSENT" in service_snapshot_policy
 assert "presence != PROCESS_PRESENCE_RUNNING" in service_snapshot_policy
 assert "snapshot->observed_mask = 0;" in service_snapshot_policy
 assert "PROCESS_PRESENCE_UNKNOWN" in service_snapshot_test
+
+assert "FIRMWARE_UPDATE_SERVICE_VPN_SERVER" in service_snapshot_policy
+assert "FIRMWARE_UPDATE_SERVICE_VPN_CLIENT" in service_snapshot_policy
+assert "firmware_update_vpn_client_presence" in vpn_service_header
+assert "firmware_update_vpn_server_presence" in vpn_service_header
+vpn_snapshot = block(rc_source, "firmware_update_snapshot_background_services(")
+assert "firmware_update_vpn_server_presence" in vpn_snapshot
+assert "firmware_update_vpn_client_presence" in vpn_snapshot
+vpn_client_presence = block(vpn_client_source, "firmware_update_vpn_client_presence(")
+assert "nvram_transaction_begin" in vpn_client_presence
+assert "process_pidfile_read_identity" in vpn_client_presence
+assert 'process_inventory_scan("xl2tpd"' in vpn_client_presence
+assert "firmware_update_openvpn_client_presence" in vpn_client_presence
+vpn_server_presence = block(vpn_server_source, "firmware_update_vpn_server_presence(")
+assert "nvram_transaction_begin" in vpn_server_presence
+assert 'process_inventory_scan("xl2tpd"' in vpn_server_presence
+assert "vpn_server_pptpd_presence" in vpn_server_presence
+assert "firmware_update_openvpn_server_presence" in vpn_server_presence
+assert "openvpn_read_process_identity(SERVER_PID_FILE" in vpn_openvpn_source
+assert "openvpn_read_process_identity(CLIENT_PID_FILE" in vpn_openvpn_source
+vpn_restore = block(rc_source, "firmware_update_restore_vpn_service(")
+assert "firmware_update_service_restore_action" in vpn_restore
+assert "FIRMWARE_UPDATE_RESTORE_UNKNOWN" in vpn_restore
+assert "start_service()" in vpn_restore
+vpn_restore_order = block(service_snapshot_policy, "firmware_update_service_restore_order(")
+assert vpn_restore_order.index("FIRMWARE_UPDATE_SERVICE_VPN_SERVER") < vpn_restore_order.index("FIRMWARE_UPDATE_SERVICE_VPN_CLIENT")
+vpn_stop_failure = block(rc_source, "flash_firmware(void)")
+assert "firmware_update_restore_background_services(&background_services);" in vpn_stop_failure
+assert "firmware update aborted: VPN client/server or residual L2TP/PPP services did not stop" in vpn_stop_failure
 
 shadowsocks_presence = block(rc_source, "firmware_update_shadowsocks_process_presence(")
 assert 'system("/usr/bin/shadowsocks.sh status")' in shadowsocks_presence

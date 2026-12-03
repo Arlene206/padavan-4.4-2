@@ -68,6 +68,7 @@ extern int mtk_esw_node_status(void);
 #include "conntrack_flush_policy.h"
 #include "firmware_update_stop_policy.h"
 #include "firmware_update_service_snapshot_policy.h"
+#include "firmware_update_vpn_service.h"
 #include "service_wait_policy.h"
 #include <process_inventory.h>
 #include "init_router_result_policy.h"
@@ -1239,6 +1240,35 @@ firmware_update_snapshot_background_daemon(
 	return 0;
 }
 
+typedef enum process_presence
+(*firmware_update_vpn_presence_fn)(int *scan_error);
+
+static int
+firmware_update_snapshot_vpn_service(
+	struct firmware_update_service_snapshot *snapshot,
+	enum firmware_update_service_slot slot,
+	firmware_update_vpn_presence_fn read_presence, const char *service_name)
+{
+	enum process_presence presence;
+	int scan_error = 0;
+
+	if (!snapshot || !read_presence || !service_name) {
+		errno = EINVAL;
+		return -1;
+	}
+	presence = read_presence(&scan_error);
+	if (firmware_update_service_snapshot_record(snapshot, slot, presence) != 0) {
+		if (scan_error <= 0)
+			scan_error = EIO;
+		errno = scan_error;
+		logmessage(LOGNAME,
+			   "firmware update aborted: cannot snapshot %s before teardown (state=%d, errno=%d)",
+			   service_name, presence, scan_error);
+		return -1;
+	}
+	return 0;
+}
+
 
 static enum process_presence
 firmware_update_frp_process_presence(int *scan_error)
@@ -2050,6 +2080,15 @@ firmware_update_snapshot_background_services(
 			FIRMWARE_UPDATE_SERVICE_UPNP, "miniupnpd") != 0)
 		return -1;
 
+	/* VPN endpoints are torn down before background services; snapshot both now. */
+	if (firmware_update_snapshot_vpn_service(
+		    snapshot, FIRMWARE_UPDATE_SERVICE_VPN_SERVER,
+		    firmware_update_vpn_server_presence, "VPN server") != 0 ||
+	    firmware_update_snapshot_vpn_service(
+		    snapshot, FIRMWARE_UPDATE_SERVICE_VPN_CLIENT,
+		    firmware_update_vpn_client_presence, "VPN client") != 0)
+		return -1;
+
 	if (!firmware_update_service_snapshot_complete(snapshot)) {
 		errno = EIO;
 		return -1;
@@ -2337,6 +2376,46 @@ firmware_update_restore_one_service(
 		logmessage(LOGNAME,
 			   "firmware update abort could not restore %s (status=%d)",
 			   process_name, status);
+}
+
+static void
+firmware_update_restore_vpn_service(
+	const struct firmware_update_service_snapshot *snapshot,
+	enum firmware_update_service_slot slot,
+	firmware_update_vpn_presence_fn read_presence,
+	firmware_update_service_start_fn start_service, const char *service_name)
+{
+	enum process_presence presence;
+	enum firmware_update_service_restore_action action;
+	int scan_error = 0, status;
+
+	if (!firmware_update_service_snapshot_complete(snapshot) ||
+	    !firmware_update_service_should_restore(snapshot, slot))
+		return;
+	presence = read_presence(&scan_error);
+	action = firmware_update_service_restore_action(snapshot, slot, presence);
+	if (action == FIRMWARE_UPDATE_RESTORE_SKIP)
+		return;
+	if (action == FIRMWARE_UPDATE_RESTORE_UNKNOWN) {
+		if (scan_error <= 0)
+			scan_error = EIO;
+		logmessage(LOGNAME,
+			   "firmware update rollback cannot safely restore %s (state=%d, errno=%d)",
+			   service_name, presence, scan_error);
+		return;
+	}
+
+	errno = 0;
+	status = start_service();
+	if (status != 0) {
+		/* A concurrent recovery may have completed despite a nonzero start result. */
+		int verify_error = 0;
+		presence = read_presence(&verify_error);
+		if (presence != PROCESS_PRESENCE_RUNNING)
+			logmessage(LOGNAME,
+				   "firmware update abort could not restore %s (status=%d, errno=%d)",
+				   service_name, status, verify_error);
+	}
 }
 
 
@@ -2813,6 +2892,18 @@ firmware_update_restore_background_services(
 	}
 
 	for (i = 0; i < count; i++) {
+		if (order[i] == FIRMWARE_UPDATE_SERVICE_VPN_SERVER) {
+			firmware_update_restore_vpn_service(
+				snapshot, order[i], firmware_update_vpn_server_presence,
+				start_vpn_server, "VPN server");
+			continue;
+		}
+		if (order[i] == FIRMWARE_UPDATE_SERVICE_VPN_CLIENT) {
+			firmware_update_restore_vpn_service(
+				snapshot, order[i], firmware_update_vpn_client_presence,
+				start_vpn_client, "VPN client");
+			continue;
+		}
 		if (order[i] == FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS) {
 			firmware_update_restore_shadowsocks_service(snapshot);
 			continue;
@@ -3068,6 +3159,7 @@ flash_firmware(void)
 			   saved_errno ? saved_errno : EIO);
 		if (saved_errno)
 			errno = saved_errno;
+		firmware_update_restore_background_services(&background_services);
 		return -1;
 	}
 	/*

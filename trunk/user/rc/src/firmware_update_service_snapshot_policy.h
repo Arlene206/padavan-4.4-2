@@ -42,6 +42,8 @@ enum firmware_update_service_slot {
 	FIRMWARE_UPDATE_SERVICE_USB_PRINTER,
 	FIRMWARE_UPDATE_SERVICE_UPNP,
 	FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS,
+	FIRMWARE_UPDATE_SERVICE_VPN_SERVER,
+	FIRMWARE_UPDATE_SERVICE_VPN_CLIENT,
 	FIRMWARE_UPDATE_SERVICE_COUNT
 };
 
@@ -280,8 +282,11 @@ firmware_update_service_restore_order(
 		FIRMWARE_UPDATE_SERVICE_SCUTCLIENT,
 		/* Printer spoolers are stopped first inside stop_services(0). */
 		FIRMWARE_UPDATE_SERVICE_USB_PRINTER,
-		/* UPnP is stopped before the stop_services(0) group. */
-		FIRMWARE_UPDATE_SERVICE_UPNP
+		/* UPnP is stopped before stop_services(0); VPN endpoints are stopped first. */
+		FIRMWARE_UPDATE_SERVICE_UPNP,
+		/* Reverse the VPN teardown: restore server transport before client tunnel. */
+		FIRMWARE_UPDATE_SERVICE_VPN_SERVER,
+		FIRMWARE_UPDATE_SERVICE_VPN_CLIENT
 	};
 	size_t i, count = 0;
 

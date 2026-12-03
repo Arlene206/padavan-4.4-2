@@ -33,6 +33,7 @@
 #include "vpn_server_restart_policy.h"
 #include "vpn_server_callback_policy.h"
 #include "vpn_server_config_policy.h"
+#include "firmware_update_vpn_service.h"
 #include "vpn_ap_mode_policy.h"
 #include "route_status_policy.h"
 #include "ppp_options_file.h"
@@ -651,6 +652,93 @@ vpn_server_pptpd_presence(int *scan_error)
 	if (scan_error)
 		*scan_error = snapshot.error;
 	process_snapshot_release(&snapshot);
+	return presence;
+}
+
+enum process_presence
+firmware_update_vpn_server_presence(int *scan_error)
+{
+	struct nvram_transaction transaction;
+	struct process_snapshot process;
+	enum process_presence presence;
+	char *value = NULL;
+	int enabled = 0, type = 0, l2tp_marker = 0;
+	int read_status, read_errno, status, end_status, saved_errno = 0;
+
+	if (scan_error)
+		*scan_error = 0;
+	if (nvram_transaction_begin(&transaction) != 0) {
+		if (scan_error)
+			*scan_error = errno > 0 ? errno : EIO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+
+	errno = 0;
+	read_status = nvram_transaction_get(&transaction, "vpns_enable", &value);
+	read_errno = errno;
+	status = vpn_server_config_enable_status(
+		read_status, read_errno, value, &enabled);
+	if (status == 0) {
+		value = NULL;
+		errno = 0;
+		read_status = nvram_transaction_get(&transaction, "vpns_type", &value);
+		read_errno = errno;
+		status = vpn_server_config_type_status(
+			read_status, read_errno, value, &type);
+	}
+	if (status == 0) {
+		value = NULL;
+		errno = 0;
+		read_status = nvram_transaction_get(&transaction, "l2tp_srv_t", &value);
+		read_errno = errno;
+		status = vpn_server_config_enable_status(
+			read_status, read_errno, value, &l2tp_marker);
+	}
+	if (status != 0)
+		saved_errno = status;
+	end_status = nvram_transaction_end(&transaction);
+	if (status == 0 && end_status != 0)
+		saved_errno = errno > 0 ? errno : EIO;
+	if (saved_errno != 0) {
+		if (scan_error)
+			*scan_error = saved_errno;
+		errno = saved_errno;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+
+	if (l2tp_marker && type != 1) {
+		if (scan_error)
+			*scan_error = EINVAL;
+		errno = EINVAL;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (!enabled && !l2tp_marker)
+		return PROCESS_PRESENCE_ABSENT;
+
+#if defined(APP_OPENVPN)
+	if (enabled && type == 2)
+		return firmware_update_openvpn_server_presence(scan_error);
+#endif
+
+	if (vpn_server_xl2tpd_should_be_in_stop_set(
+		    enabled, type, l2tp_marker)) {
+		presence = process_inventory_scan("xl2tpd", &process);
+		saved_errno = process.error;
+		process_snapshot_release(&process);
+	} else if (enabled) {
+		presence = vpn_server_pptpd_presence(&saved_errno);
+	} else {
+		return PROCESS_PRESENCE_ABSENT;
+	}
+
+	if (presence == PROCESS_PRESENCE_UNKNOWN) {
+		if (saved_errno <= 0)
+			saved_errno = EIO;
+		if (scan_error)
+			*scan_error = saved_errno;
+		errno = saved_errno;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
 	return presence;
 }
 
