@@ -106,4 +106,4 @@ jobs:
           cc -std=gnu89 -Wall -Wextra -Werror -Wno-unused-parameter -Wno-cast-function-type -fsanitize=address,undefined -DHEV_EVENT_SOURCE_SIGNAL_TESTING -I "$core" "$tests/hev_event_loop_lifecycle.c" "$core/hev-event-loop.c" "$core/hev-event-source.c" "$core/hev-event-source-fds.c" "$core/hev-event-source-signal.c" "$core/hev-slist.c" "$core/hev-memory-allocator.c" -o /tmp/dns-forwarder-event-loop
           /tmp/dns-forwarder-event-loop
       - name: Exercise DNS Forwarder lifecycle failure and lock gates
-        run: sh trunk/user/dns-forwarder/tests/dns_forwarder_lifecycle.sh
+        run: sh -x trunk/user/dns-forwarder/tests/dns_forwarder_lifecycle.sh
