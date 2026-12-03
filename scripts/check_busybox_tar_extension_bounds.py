@@ -67,7 +67,7 @@ def main():
     require("unsigned long long blocks" in skip
             and "511ULL" in skip
             and "while (blocks--)" in skip
-            and "archive_handle->offset += 512;" in skip,
+            and "bb_tar_archive_offset_advance_tar_block(" in skip,
             "unknown/oversized extension payloads must use overflow-safe block rounding")
     require("(file_header->size + 511)" not in skip,
             "signed size rounding must not overflow near OFF_T_MAX")
