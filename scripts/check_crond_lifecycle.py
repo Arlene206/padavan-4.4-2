@@ -177,7 +177,7 @@ assert "rc_first_service_start_status(start_status, start_crond())" in boot
 assert "int start_crond(void);" in header
 assert "int stop_crond(void);" in header
 assert "int restart_crond(void);" in header
-assert "stop_crond();" in services
+assert "stop_crond_unlocked();" in services
 
 # kill_services forwards the bounded TERM/KILL lifecycle result.
 kill = function_body(
