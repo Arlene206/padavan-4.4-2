@@ -22,9 +22,12 @@ def make_pax_record(key, value):
         length = len(record)
 
 
-def make_header(name, typeflag, size_field, linkname=b"", mode=0o644):
+def make_header(name, typeflag, size_field, linkname=b"", mode=0o644,
+                mtime_field=b"00000000000\0"):
     if len(size_field) != 12:
         raise ValueError("TAR size field must be exactly 12 bytes")
+    if len(mtime_field) != 12:
+        raise ValueError("TAR mtime field must be exactly 12 bytes")
     if len(linkname) > 100:
         raise ValueError("TAR linkname must fit its 100-byte header field")
     header = bytearray(512)
@@ -33,7 +36,7 @@ def make_header(name, typeflag, size_field, linkname=b"", mode=0o644):
     header[108:116] = b"0000000\0"
     header[116:124] = b"0000000\0"
     header[124:136] = size_field
-    header[136:148] = b"00000000000\0"
+    header[136:148] = mtime_field
     header[148:156] = b"        "
     header[156:157] = typeflag
     header[157:257] = linkname.ljust(100, b"\0")
@@ -1930,6 +1933,32 @@ def assert_duplicate_local_pax_size_records_use_last_value(busybox):
                 )
 
 
+
+def assert_negative_base256_mtime_remains_supported(busybox):
+    with tempfile.TemporaryDirectory(
+            prefix="busybox-tar-negative-base256-mtime-") as directory:
+        root = pathlib.Path(directory)
+        archive = root / "negative-base256-mtime.tar"
+        output = root / "output"
+        output.mkdir()
+        payload = b"negative timestamp still extracts"
+        header = make_header(
+            "negative-mtime", b"0", octal_field(len(payload), 12),
+            mtime_field=b"\\xff" * 12
+        )
+        archive.write_bytes(
+            header + payload + bytes((-len(payload)) % 512) + bytes(1024)
+        )
+        result = run_tar(busybox, archive, output)
+        extracted = output / "negative-mtime"
+        if result.returncode != 0:
+            raise AssertionError(
+                "valid negative base-256 mtime was rejected: %s" % result.stderr
+            )
+        if not extracted.is_file() or extracted.read_bytes() != payload:
+            raise AssertionError("negative base-256 mtime prevented file extraction")
+
+
 def main():
     if len(sys.argv) != 2:
         print("usage: tar_size_bounds.py BUSYBOX", file=sys.stderr)
@@ -1952,6 +1981,7 @@ def main():
         b"\xff" * 4 + bytes(8),
         "negative base-256 size -2^64 wrapping to 0",
     )
+    assert_negative_base256_mtime_remains_supported(busybox)
     assert_malformed_pax_length_does_not_skip_following_member(busybox)
     assert_malformed_pax_record_boundaries_are_rejected(busybox)
     assert_empty_symlink_target_is_rejected(busybox)
