@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Check BusyBox tar extended-header size guards stay ahead of allocations."""
 
-from pathlib import Pathimport sys
+from pathlib import Path
+import sys
 
 
 ROOT = Path(__file__).resolve().parents[1]
