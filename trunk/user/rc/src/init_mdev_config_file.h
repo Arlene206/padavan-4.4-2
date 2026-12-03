@@ -85,6 +85,37 @@ init_mdev_config_remove_staged(init_mdev_config_stage_t *stage)
     return init_mdev_config_close_parent(stage);
 }
 
+/*
+ * Last-resort owner release after the caller's cleanup retry still cannot
+ * unlink the leaf. Keep its name for diagnostics, but do not leak one parent
+ * descriptor on every failed PID 1 retry. The unpublished stage remains an
+ * inert orphan until a later cleanup can remove it.
+ */
+static inline int
+init_mdev_config_release_parent(init_mdev_config_stage_t *stage)
+{
+    int directory_fd;
+    int saved_errno = 0;
+
+    if (!stage)
+        return -EINVAL;
+    if (stage->directory_fd < 0)
+        return 0;
+
+    directory_fd = stage->directory_fd;
+    stage->directory_fd = -1;
+    if (close(directory_fd) != 0)
+        saved_errno = errno ? errno : EIO;
+
+    stage->target_name[0] = '\0';
+    /* Deliberately retain stage_name so the caller can log the orphan. */
+    if (saved_errno) {
+        errno = saved_errno;
+        return -saved_errno;
+    }
+    return 0;
+}
+
 /* Open an exclusive stage beneath a no-follow parent directory descriptor. */
 static inline int
 init_mdev_config_open(const char *path, init_mdev_config_stage_t *stage,

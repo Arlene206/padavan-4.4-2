@@ -35,6 +35,8 @@ clock_policy = (root / "trunk/user/rc/src/pid1_clock_policy.h").read_text()
 clock_test = (root / "trunk/user/rc/src/tests/pid1_clock_policy.c").read_text()
 boot_device_policy = (root / "trunk/user/rc/src/boot_device_node_policy.h").read_text()
 boot_device_test = (root / "trunk/user/rc/src/tests/boot_device_node_policy.c").read_text()
+mdev_config_policy = (root / "trunk/user/rc/src/init_mdev_config_file.h").read_text()
+mdev_config_test = (root / "trunk/user/rc/src/tests/init_mdev_config_file.c").read_text()
 shell_test = (root / "trunk/user/scripts/tests/dev_init_boot_policy.sh").read_text()
 
 
@@ -598,6 +600,28 @@ for token in ("fake_getattr", "fake_setattr", "getter_errno = 0",
               "CBAUD", "HUPCL", "TCSANOW"):
     assert token in console_test, "missing PID 1 console regression: " + token
 assert "pid1_console_configure" in console_policy
+
+
+mdev_init = c_function(init, "init_mdev(void)")
+cleanup_blocks = re.findall(
+    r"if \(init_mdev_config_remove_staged\(&staged\) != 0\) \{(.*?)\n\t\t\}",
+    mdev_init, re.S)
+assert len(cleanup_blocks) == 2, "both mdev configuration failure paths need final cleanup"
+for cleanup in cleanup_blocks:
+    assert "init_mdev_config_release_parent(&staged)" in cleanup
+    assert "stage_name" in cleanup, "unlinked stage must remain diagnosable"
+release_parent = c_function(
+    mdev_config_policy, "init_mdev_config_release_parent(")
+assert "stage->directory_fd = -1;" in release_parent
+assert "close(directory_fd)" in release_parent
+assert "stage->stage_name[0] = '\\0';" not in release_parent
+for token in ("unlink_failures = 2",
+              "init_mdev_config_release_parent(&stage)",
+              "fcntl(parent_fd, F_GETFD)", "errno == EBADF"):
+    assert token in mdev_config_test, "missing persistent mdev cleanup regression: " + token
+assert mdev_config_test.count("unlink_failures = 2") >= 2
+assert "trunk/user/rc/src/tests/init_mdev_config_file.c" in workflow
+assert "Compile and run PID 1 mdev config cleanup descriptor regression" in workflow
 
 print("PID 1 required boot environment gating integration: PASS")
 

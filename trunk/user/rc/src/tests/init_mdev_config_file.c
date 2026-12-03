@@ -147,6 +147,7 @@ main(void)
     struct stat st;
     mode_t old_umask;
     int calls_before_publish;
+    int parent_fd;
 
     old_umask = umask(0000);
     CHECK(mkdtemp(directory) != NULL);
@@ -156,18 +157,25 @@ main(void)
     CHECK(snprintf(sentinel_path, sizeof(sentinel_path), "%s/keep", blocked_path) > 0);
     CHECK(write_text_file(path, "old-policy\n") == 0);
 
-    /* Preserve the owned stage and parent descriptor if its first unlink fails. */
+    /* A persistent unlink error must not leak the parent descriptor in PID 1. */
     fchmod_failures = 1;
-    unlink_failures = 1;
+    unlink_failures = 2;
     CHECK(init_mdev_config_open(path, &stage, &fp) == -EPERM);
     CHECK(fp == NULL);
     CHECK(stage.directory_fd >= 0);
     CHECK(stage.stage_name[0] != '\0');
     CHECK(join_stage_path(staged_path, sizeof(staged_path), directory, &stage) == 0);
+    parent_fd = stage.directory_fd;
     CHECK(access(staged_path, F_OK) == 0);
-    CHECK(init_mdev_config_remove_staged(&stage) == 0);
+    CHECK(init_mdev_config_remove_staged(&stage) == -EACCES);
+    CHECK(stage.directory_fd == parent_fd);
+    CHECK(init_mdev_config_release_parent(&stage) == 0);
     CHECK(stage.directory_fd < 0);
-    CHECK(stage.stage_name[0] == '\0');
+    CHECK(stage.stage_name[0] != '\0');
+    errno = 0;
+    CHECK(fcntl(parent_fd, F_GETFD) < 0 && errno == EBADF);
+    CHECK(access(staged_path, F_OK) == 0);
+    CHECK(unlink(staged_path) == 0);
 
     CHECK(init_mdev_config_open(path, &stage, &fp) == 0);
     CHECK(fp != NULL);
@@ -208,6 +216,27 @@ main(void)
     CHECK(init_mdev_config_remove_staged(&stage) == 0);
     CHECK(stage.directory_fd < 0);
     CHECK(stage.stage_name[0] == '\0');
+
+    /* Publish failure plus a persistent caller cleanup failure also releases. */
+    CHECK(init_mdev_config_open(path, &stage, &fp) == 0);
+    CHECK(fputs("orphan-on-publish-failure\n", fp) >= 0);
+    CHECK(join_stage_path(staged_path, sizeof(staged_path), directory, &stage) == 0);
+    parent_fd = stage.directory_fd;
+    fsync_always_interrupt = 1;
+    unlink_failures = 2;
+    CHECK(init_mdev_config_publish(&fp, &stage) == -EINTR);
+    fsync_always_interrupt = 0;
+    CHECK(fp == NULL);
+    CHECK(stage.directory_fd == parent_fd);
+    CHECK(init_mdev_config_remove_staged(&stage) == -EACCES);
+    CHECK(init_mdev_config_release_parent(&stage) == 0);
+    CHECK(stage.directory_fd < 0);
+    CHECK(stage.stage_name[0] != '\0');
+    errno = 0;
+    CHECK(fcntl(parent_fd, F_GETFD) < 0 && errno == EBADF);
+    CHECK(access(staged_path, F_OK) == 0);
+    CHECK(file_equals(path, "new-policy\n"));
+    CHECK(unlink(staged_path) == 0);
 
     /* A directory-fsync error is reported after the atomic rename. */
     CHECK(init_mdev_config_open(path, &stage, &fp) == 0);
@@ -282,6 +311,6 @@ main(void)
     CHECK(rmdir(directory) == 0);
     umask(old_umask);
 
-    puts("PID 1 mdev config pinned-parent staging, atomic renameat, directory fsync and parent-path-swap regression: PASS");
+    puts("PID 1 mdev config staging, parent sync, path-swap and failed-cleanup descriptor release regression: PASS");
     return 0;
 }

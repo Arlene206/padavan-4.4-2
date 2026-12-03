@@ -849,10 +849,15 @@ init_mdev(void)
 
 	ret = init_mdev_config_open(mdev_conf, &staged, &fp);
 	if (ret != 0) {
-		if (init_mdev_config_remove_staged(&staged) != 0)
+		if (init_mdev_config_remove_staged(&staged) != 0) {
+			int cleanup_errno = errno > 0 ? errno : EIO;
+			int release_status = init_mdev_config_release_parent(&staged);
+
 			logmessage(LOGNAME,
-				   "mdev configuration stage cleanup remains pending: %s (errno=%d)",
-				   staged.stage_name, errno ? errno : EIO);
+				   "mdev configuration stage cleanup failed; orphaned stage %s (unlink status=%d, parent release=%d)",
+				   staged.stage_name[0] ? staged.stage_name : "(unknown)",
+				   cleanup_errno, release_status);
+		}
 		logmessage(LOGNAME, "Failed to stage mdev configuration: %s",
 			   strerror(-ret));
 		return ret;
@@ -886,10 +891,15 @@ init_mdev(void)
 
 	ret = init_mdev_config_publish(&fp, &staged);
 	if (ret != 0) {
-		if (init_mdev_config_remove_staged(&staged) != 0)
+		if (init_mdev_config_remove_staged(&staged) != 0) {
+			int cleanup_errno = errno > 0 ? errno : EIO;
+			int release_status = init_mdev_config_release_parent(&staged);
+
 			logmessage(LOGNAME,
-				   "mdev configuration publication cleanup remains pending: %s (errno=%d)",
-				   staged.stage_name, errno ? errno : EIO);
+				   "mdev configuration publication cleanup failed; orphaned stage %s (unlink status=%d, parent release=%d)",
+				   staged.stage_name[0] ? staged.stage_name : "(unknown)",
+				   cleanup_errno, release_status);
+		}
 		logmessage(LOGNAME, "Failed to publish mdev configuration (%s); stage entry: %s",
 			   strerror(-ret),
 			   staged.stage_name[0] ? staged.stage_name : "(already renamed or cleaned)");
