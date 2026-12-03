@@ -718,6 +718,13 @@ firmware_update_vpn_server_presence(int *scan_error)
 #if defined(APP_OPENVPN)
 	if (enabled && type == 2)
 		return firmware_update_openvpn_server_presence(scan_error);
+#else
+	if (enabled && type == 2) {
+		if (scan_error)
+			*scan_error = ENOTSUP;
+		errno = ENOTSUP;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
 #endif
 
 	if (type == 1 || l2tp_marker) {
