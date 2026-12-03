@@ -149,6 +149,17 @@ rc_notify_queue_open_dir(const char *path, uid_t owner)
 	return fd;
 }
 
+/*
+ * EPERM is returned only for a positively identified unsafe marker
+ * (wrong type, ownership, link count or mode); ELOOP is O_NOFOLLOW rejecting
+ * a symlink. Other errors leave marker identity UNKNOWN and must fail closed.
+ */
+static inline int
+rc_notify_queue_marker_error_is_unsafe(int error_code)
+{
+	return error_code == EPERM || error_code == ELOOP;
+}
+
 static inline int
 rc_notify_queue_marker_is_safe_at(int dir_fd, const char *name, uid_t owner)
 {

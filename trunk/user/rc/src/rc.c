@@ -2679,11 +2679,12 @@ handle_notifications(void)
 	{
 		struct dirent *entry;
 		int action_result = 0;
+		int marker_error, marker_status, unlink_status;
 		
 		errno = 0;
 		entry = readdir(directory);
 		if (!entry) {
-			if (errno != 0)
+			if (errno != 0 && queue_read_error == 0)
 				queue_read_error = errno;
 			break;
 		}
@@ -2694,12 +2695,36 @@ handle_notifications(void)
 		
 		if (!rc_notify_event_name_is_safe(entry->d_name))
 			continue;
-		if (rc_notify_queue_marker_is_safe_at(queue_fd, entry->d_name, 0) != 0) {
-			unlinkat(queue_fd, entry->d_name, 0);
+
+		/*
+		 * Only a positively identified unsafe marker may be purged. An I/O
+		 * failure leaves its identity UNKNOWN, so retain it and retry later.
+		 */
+		marker_status = rc_notify_queue_marker_is_safe_at(
+			queue_fd, entry->d_name, 0);
+		if (marker_status != 0) {
+			marker_error = errno > 0 ? errno : EIO;
+			if (marker_error == ENOENT)
+				continue;
+			if (rc_notify_queue_marker_error_is_unsafe(marker_error)) {
+				unlink_status = rc_notify_queue_unlinkat_retry(
+					queue_fd, entry->d_name, 0);
+				if (unlink_status != 0 && errno != ENOENT &&
+				    queue_read_error == 0)
+					queue_read_error = errno > 0 ? errno : EIO;
+			} else if (queue_read_error == 0) {
+				queue_read_error = marker_error;
+			}
 			continue;
 		}
-		if (unlinkat(queue_fd, entry->d_name, 0) != 0)
+
+		/* Do not dispatch an event until its queue marker is removed. */
+		if (rc_notify_queue_unlinkat_retry(queue_fd, entry->d_name, 0) != 0) {
+			marker_error = errno > 0 ? errno : EIO;
+			if (marker_error != ENOENT && queue_read_error == 0)
+				queue_read_error = marker_error;
 			continue;
+		}
 
 		printf("rc notification: %s\n", entry->d_name);
 
@@ -3659,23 +3684,35 @@ handle_notifications(void)
 	 */
 	if (i >= RC_NOTIFY_BATCH_LIMIT && !stop_handle) {
 		for (;;) {
+			int marker_error, marker_status;
+
 			errno = 0;
 			pending_entry = readdir(directory);
 			if (!pending_entry) {
 				if (errno != 0) {
-					queue_read_error = errno;
+					if (queue_read_error == 0)
+						queue_read_error = errno;
 					logmessage(LOGNAME,
-						   "cannot inspect remaining RC notifications (errno=%d)",
-						   queue_read_error);
+							   "cannot inspect remaining RC notifications (errno=%d)",
+							   queue_read_error);
 				}
 				break;
 			}
 			if (!rc_notify_event_name_is_safe(pending_entry->d_name))
 				continue;
-			if (rc_notify_queue_marker_is_safe_at(queue_fd, pending_entry->d_name, 0) == 0) {
+
+			marker_status = rc_notify_queue_marker_is_safe_at(
+				queue_fd, pending_entry->d_name, 0);
+			if (marker_status == 0) {
 				queue_pending = 1;
 				break;
 			}
+			marker_error = errno > 0 ? errno : EIO;
+			if (marker_error == ENOENT ||
+			    rc_notify_queue_marker_error_is_unsafe(marker_error))
+				continue;
+			if (queue_read_error == 0)
+				queue_read_error = marker_error;
 		}
 	}
 	if (rc_notify_batch_should_requeue(i, queue_pending, stop_handle) &&
@@ -3683,7 +3720,7 @@ handle_notifications(void)
 		logmessage(LOGNAME, "cannot reschedule remaining RC notifications (errno=%d)", errno);
 
 	if (queue_read_error != 0)
-		rc_notify_schedule_read_retry("iterate notification directory",
+		rc_notify_schedule_read_retry("read or inspect notification queue",
 					      queue_read_error);
 
 	closedir(directory);
