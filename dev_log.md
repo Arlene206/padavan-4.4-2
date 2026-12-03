@@ -1,3 +1,11 @@
+## 2026-12-04 — Fix Redsocks ipset fixture argv handling after exact-head failure
+
+- Parent main SHA: `568ef2f591868e24a1f9ecd37b36c2bb7349246e`.
+- Exact-head Redsocks workflow #47184472300 failed in the host fixture after all earlier process/config/marker checks passed. The failure occurred when the newly exercised two-argument `ipset list SET_NAME` command reached the test double under `set -u`; its unconditional `$3` read aborted the script before the new staged-import assertions.
+- Defaulted optional test-double arguments safely and added a source-checker assertion for the fixture contract. This is a test-only correction; the Redsocks production shell syntax check passed, but no product or lifecycle PASS is claimed until the exact-head rerun completes.
+
+---
+
 ## 2026-12-04 — Preserve the active Redsocks firewall during ipset replacement
 
 - Parent main SHA: `2c6ae28d803e9c8cf1e638903392532f92f2d047`.

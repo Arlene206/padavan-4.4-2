@@ -506,7 +506,7 @@ mkdir -m 700 "$TEST_IPSET_DIR"
 TEST_IPSET_LOG="$TEST_TMP/ipsets.log"
 : > "$TEST_IPSET_LOG"
 ipset() {
-  local operation="$1" first="$2" second="$3" source_file target_file temporary move_status
+  local operation="$1" first="${2:-}" second="${3:-}" source_file target_file temporary move_status
   printf '%s\n' "$*" >> "$TEST_IPSET_LOG"
   case "$operation" in
     -N)

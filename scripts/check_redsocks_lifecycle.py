@@ -199,6 +199,8 @@ require('attempt" -lt 16' in zone_stage_create and
         '[ ! -L "$stage_dir" ] && [ -d "$stage_dir" ]' in zone_stage_cleanup and
         'rmdir "$stage_dir"' in zone_stage_cleanup,
         "country-zone staging must use bounded exclusive private mkdir and securely clean its sibling directory")
+require('second="${3:-}"' in test,
+        "ipset test double must tolerate the two-argument list command under nounset")
 ipset_replace = body("redsocks_ipset_replace_from_zone()")
 require('redsocks_set_marker_parent_validate' in firewall and
         'redsocks_set_marker_validate' in firewall and
