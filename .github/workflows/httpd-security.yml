@@ -6429,10 +6429,13 @@ jobs:
           assert "return stop_status;" in stop_misc
           flash = body(rc, "flash_firmware(void)")
           assert "vpn_server_lifecycle_lock_acquire()" in flash
-          stop_ppp_services = flash.index("stop_status = kill_services(svcs, 6, 1);")
+          vpn_client_stop = flash.index("vpn_client_stop_status = stop_vpn_client_under_lifecycle_lock();")
+          vpn_server_stop = flash.index("vpn_server_stop_status = stop_vpn_server_under_lifecycle_lock();")
           release_lifecycle_lock = flash.rindex("release_status = vpn_server_lifecycle_lock_release(lock_fd);")
           stop_failure_gate = flash.index("if (stop_status != 0)")
-          assert flash.index("vpn_server_lifecycle_lock_acquire()") < stop_ppp_services < release_lifecycle_lock < stop_failure_gate
+          assert flash.index("vpn_server_lifecycle_lock_acquire()") < vpn_client_stop < vpn_server_stop < release_lifecycle_lock < stop_failure_gate
+          assert "kill_services(svcs, 6, 1)" not in flash
+          assert '"pppd"' not in flash
           assert "if (release_status != 0)" in flash
           assert "firmware update aborted: cannot lock VPN server lifecycle" in flash
           assert "misc_stop_status = stop_misc();" in flash

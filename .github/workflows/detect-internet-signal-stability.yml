@@ -454,8 +454,7 @@ jobs:
           stop_calls = (
               "vpn_client_stop_status = stop_vpn_client_under_lifecycle_lock();",
               "vpn_server_stop_status = stop_vpn_server_under_lifecycle_lock();",
-              "residual_stop_status = kill_services(svcs, 6, 1);",
-              "release_status = vpn_server_lifecycle_lock_release(lock_fd);",
+                        "release_status = vpn_server_lifecycle_lock_release(lock_fd);",
               "upnp_stop_status = stop_upnp();",
               "service_stop_status = stop_services(0);",
               "eapol_stop_status = stop_auth_eapol();",

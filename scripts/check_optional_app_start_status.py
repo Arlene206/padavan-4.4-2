@@ -152,7 +152,7 @@ def check_dns_forwarder_rc_shutdown_registration():
     assert "UPnP or checked services did not stop" in firmware_update_body
     stop_errno_capture = "saved_errno = firmware_update_stop_first_errno("
     assert stop_errno_capture in firmware_update_body
-    assert firmware_update_body.count(stop_errno_capture) == 10
+    assert firmware_update_body.count(stop_errno_capture) == 9
     service_stop_position = firmware_update_body.index(services_stop_call)
     service_errno_position = firmware_update_body.index(
         stop_errno_capture, service_stop_position
