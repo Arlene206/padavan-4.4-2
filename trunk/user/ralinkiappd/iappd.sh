@@ -148,6 +148,7 @@ iapp_ensure_firewall_rule() {
 # PR_SET_NAME and is never sufficient to authorize a stop signal.
 iappd_process_identity() {
   local proc_pid proc_dir proc_stat proc_name proc_fields proc_state proc_exe proc_start
+  local proc_recheck_name proc_recheck_fields proc_recheck_state proc_recheck_start
 
   proc_pid="$1"
   case "$proc_pid" in ''|0|1|0*|*[!0-9]*) return 1 ;; esac
@@ -170,6 +171,9 @@ iappd_process_identity() {
   [ "$#" -ge 20 ] || return 2
   proc_state=$1
   case "$proc_state" in Z|X|x) return 1 ;; esac
+  shift 19
+  proc_start=$1
+  case "$proc_start" in ''|*[!0-9]*) return 2 ;; esac
 
   [ -L "$proc_dir/exe" ] || return 2
   if proc_exe=$(readlink "$proc_dir/exe" 2>/dev/null); then
@@ -183,10 +187,31 @@ iappd_process_identity() {
     *) return 1 ;;
   esac
 
+  # The executable symlink and stat record are separate procfs reads. Re-read
+  # stat after resolving exe so a PID recycled between them cannot combine the
+  # previous process's executable with the replacement's saved start_time.
+  if IFS= read -r proc_stat < "$proc_dir/stat"; then
+    :
+  else
+    [ -d "$proc_dir" ] && return 2
+    return 1
+  fi
+  case "$proc_stat" in *") "*) ;; *) return 2 ;; esac
+  proc_recheck_name=${proc_stat#*(}
+  proc_recheck_name=${proc_recheck_name%)*}
+  [ "$proc_recheck_name" = "ralinkiappd" ] || return 1
+
+  proc_recheck_fields=${proc_stat##*) }
+  set -- $proc_recheck_fields
+  [ "$#" -ge 20 ] || return 2
+  proc_recheck_state=$1
+  case "$proc_recheck_state" in Z|X|x) return 1 ;; esac
   shift 19
-  proc_start=$1
-  case "$proc_start" in ''|*[!0-9]*) return 2 ;; esac
-  printf '%s\n' "$proc_start"
+  proc_recheck_start=$1
+  case "$proc_recheck_start" in ''|*[!0-9]*) return 2 ;; esac
+  [ "$proc_recheck_start" = "$proc_start" ] || return 1
+
+  printf '%s\n' "$proc_recheck_start"
 }
 
 # Return 0=RUNNING, 1=confirmed ABSENT, 2=UNKNOWN. Preserve a PID/start_time

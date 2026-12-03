@@ -79,10 +79,29 @@ fi
 exit 0
 EOF
 chmod +x "$tmp/kill-helper"
+cat > "$tmp/bin/readlink" <<'EOF'
+#!/bin/sh
+if [ "${IAPPD_TEST_REUSE_DURING_EXE_LOOKUP:-0}" = 1 ] &&
+   [ "$1" = "$PROC_ROOT/123/exe" ]; then
+  count=0
+  [ ! -f "$IAPPD_TEST_READLINK_COUNT" ] || count=$(cat "$IAPPD_TEST_READLINK_COUNT")
+  count=$((count + 1))
+  printf '%s\n' "$count" > "$IAPPD_TEST_READLINK_COUNT"
+  if [ "$count" -eq 2 ] && [ ! -e "$IAPPD_TEST_REUSE_TRIGGERED" ]; then
+    : > "$IAPPD_TEST_REUSE_TRIGGERED"
+    printf '%s\n' '123 (ralinkiappd) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 20' > "$PROC_ROOT/123/stat"
+  fi
+fi
+exec /usr/bin/readlink "$@"
+EOF
+chmod +x "$tmp/bin/readlink"
 ln -s /bin/grep "$tmp/bin/grep"
 export PATH="$tmp/bin:$PATH" STATE_DIR="$tmp/state" COMMAND_LOG="$tmp/commands" DAEMON_LOG="$tmp/daemon" RULES_FILE="$tmp/state/firewall.rules"
 : > "$RULES_FILE"
 export PROC_ROOT IAPPD_PROC_ROOT="$PROC_ROOT"
+IAPPD_TEST_READLINK_COUNT="$tmp/readlink-count"
+IAPPD_TEST_REUSE_TRIGGERED="$tmp/readlink-reuse-triggered"
+export IAPPD_TEST_READLINK_COUNT IAPPD_TEST_REUSE_TRIGGERED
 export IAPPD_KILL_HELPER="$tmp/kill-helper"
 export MOCK_START=0 MOCK_PARTIAL_START=0 MOCK_EXIT_AFTER_LAUNCH=0 MOCK_SYSCTL=0 MOCK_IPTABLES=0 MOCK_IPTABLES_FAIL_AT=0 MOCK_IPTABLES_DELETE=0 MOCK_IPTABLES_SAVE=0 MOCK_IPTABLES_CHECK=0 MOCK_KILL=0 MOCK_REMOVE=1
 export IAPPD_PROC_MODULES="$tmp/modules" IAPPD_PROC_INTERRUPTS="$tmp/interrupts"
@@ -535,6 +554,18 @@ reset; mark_running; MOCK_KILL=54
 rc=$(capture_status run restart); status "$rc" 54
 ! grep -q "^ralinkiappd " "$COMMAND_LOG" || fail "restart ran after failed stop"
 
+# Recycle the PID during signal-time executable resolution. The second
+# stat read must reject the mixed observations before TERM or KILL is issued.
+reset; mark_running
+rm -f "$IAPPD_TEST_READLINK_COUNT" "$IAPPD_TEST_REUSE_TRIGGERED"
+IAPPD_TEST_REUSE_DURING_EXE_LOOKUP=1
+export IAPPD_TEST_REUSE_DURING_EXE_LOOKUP
+rc=$(capture_status run stop); status "$rc" 1
+[ -e "$IAPPD_TEST_REUSE_TRIGGERED" ] || fail "PID-reuse injection did not run during signal-time executable lookup"
+[ "$(cat "$IAPPD_TEST_READLINK_COUNT")" -ge 2 ] || fail "signal-time executable lookup was not reached"
+! grep -q "^signal " "$COMMAND_LOG" || fail "reused PID received a signal after executable lookup"
+[ -d "$PROC_ROOT/123" ] || fail "signal-time PID-reuse fixture unexpectedly disappeared"
+unset IAPPD_TEST_REUSE_DURING_EXE_LOOKUP
 reset
 rc=$(capture_status run test); status "$rc" 1
 mark_running
