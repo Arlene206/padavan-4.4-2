@@ -42,6 +42,9 @@ record_all_absent(struct firmware_update_service_snapshot *snapshot)
 		snapshot, FIRMWARE_UPDATE_SERVICE_EAPOL,
 		PROCESS_PRESENCE_ABSENT) == 0);
 	assert(firmware_update_service_snapshot_record(
+		snapshot, FIRMWARE_UPDATE_SERVICE_IPTV,
+		PROCESS_PRESENCE_ABSENT) == 0);
+	assert(firmware_update_service_snapshot_record(
 		snapshot, FIRMWARE_UPDATE_SERVICE_SCUTCLIENT,
 		PROCESS_PRESENCE_ABSENT) == 0);
 	assert(firmware_update_service_snapshot_record(
@@ -171,6 +174,60 @@ test_optional_apps_restore_in_reverse_teardown_order(void)
 		&snapshot, FIRMWARE_UPDATE_SERVICE_MENTOHUST));
 }
 
+
+
+static void
+test_iptv_restore_rebuilds_only_an_originally_active_proxy_group(void)
+{
+	struct firmware_update_service_snapshot snapshot;
+	const enum process_presence complete[] = {
+		PROCESS_PRESENCE_RUNNING,
+		PROCESS_PRESENCE_RUNNING,
+		PROCESS_PRESENCE_RUNNING,
+		PROCESS_PRESENCE_RUNNING
+	};
+	const enum process_presence partial[] = {
+		PROCESS_PRESENCE_RUNNING,
+		PROCESS_PRESENCE_ABSENT,
+		PROCESS_PRESENCE_ABSENT,
+		PROCESS_PRESENCE_RUNNING
+	};
+	const enum process_presence absent[] = {
+		PROCESS_PRESENCE_ABSENT,
+		PROCESS_PRESENCE_ABSENT,
+		PROCESS_PRESENCE_ABSENT,
+		PROCESS_PRESENCE_ABSENT
+	};
+	const enum process_presence unknown[] = {
+		PROCESS_PRESENCE_RUNNING,
+		PROCESS_PRESENCE_UNKNOWN,
+		PROCESS_PRESENCE_ABSENT,
+		PROCESS_PRESENCE_RUNNING
+	};
+
+	record_all_absent(&snapshot);
+	assert(firmware_update_service_snapshot_record(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_IPTV,
+		PROCESS_PRESENCE_RUNNING) == 0);
+	assert(firmware_update_iptv_restore_action(
+		&snapshot, complete, sizeof(complete) / sizeof(complete[0])) ==
+		FIRMWARE_UPDATE_RESTORE_SKIP);
+	assert(firmware_update_iptv_restore_action(
+		&snapshot, partial, sizeof(partial) / sizeof(partial[0])) ==
+		FIRMWARE_UPDATE_RESTORE_START);
+	assert(firmware_update_iptv_restore_action(
+		&snapshot, unknown, sizeof(unknown) / sizeof(unknown[0])) ==
+		FIRMWARE_UPDATE_RESTORE_UNKNOWN);
+	assert(firmware_update_iptv_restore_action(
+		&snapshot, NULL, 4) == FIRMWARE_UPDATE_RESTORE_UNKNOWN);
+	assert(firmware_update_iptv_restore_action(
+		&snapshot, absent, 0) == FIRMWARE_UPDATE_RESTORE_UNKNOWN);
+
+	record_all_absent(&snapshot);
+	assert(firmware_update_iptv_restore_action(
+		&snapshot, unknown, sizeof(unknown) / sizeof(unknown[0])) ==
+		FIRMWARE_UPDATE_RESTORE_SKIP);
+}
 
 static void
 test_eapol_snapshot_requires_both_daemons_to_agree(void)
@@ -408,6 +465,7 @@ main(void)
 	test_only_previously_running_services_are_restored();
 	test_optional_apps_restore_in_reverse_teardown_order();
 	test_eapol_snapshot_requires_both_daemons_to_agree();
+	test_iptv_restore_rebuilds_only_an_originally_active_proxy_group();
 	test_eapol_restore_rebuilds_only_an_originally_active_pair();
 	test_service_group_snapshot_reports_any_running_member();
 	test_unknown_optional_app_observation_poisons_snapshot();

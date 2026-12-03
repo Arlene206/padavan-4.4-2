@@ -1308,6 +1308,55 @@ firmware_update_snapshot_usb_printer_service(
 #endif
 }
 
+
+static int
+firmware_update_snapshot_iptv_service(
+	struct firmware_update_service_snapshot *snapshot)
+{
+	static const char *const process_names[] = {
+		"igmpproxy", "udpxy", "msd_lite", "xupnpd"
+	};
+	enum process_presence members[
+		sizeof(process_names) / sizeof(process_names[0])];
+	struct process_snapshot process;
+	enum process_presence presence;
+	size_t i;
+	int scan_error;
+
+	if (!snapshot) {
+		errno = EINVAL;
+		return -1;
+	}
+	for (i = 0; i < sizeof(process_names) / sizeof(process_names[0]); i++) {
+		memset(&process, 0, sizeof(process));
+		members[i] = process_inventory_scan(process_names[i], &process);
+		scan_error = process.error;
+		process_snapshot_release(&process);
+		if (members[i] == PROCESS_PRESENCE_UNKNOWN) {
+			if (scan_error <= 0)
+				scan_error = EIO;
+			(void)firmware_update_service_snapshot_record(
+				snapshot, FIRMWARE_UPDATE_SERVICE_IPTV,
+				PROCESS_PRESENCE_UNKNOWN);
+			errno = scan_error;
+			logmessage(LOGNAME,
+				   "firmware update aborted: cannot snapshot IPTV proxy %s (errno=%d)",
+				   process_names[i], scan_error);
+			return -1;
+		}
+	}
+	presence = firmware_update_service_group_snapshot_presence(
+		members, sizeof(members) / sizeof(members[0]));
+	if (firmware_update_service_snapshot_record(
+		    snapshot, FIRMWARE_UPDATE_SERVICE_IPTV, presence) != 0) {
+		errno = EIO;
+		logmessage(LOGNAME,
+			   "firmware update aborted: IPTV proxy group state is unknown");
+		return -1;
+	}
+	return 0;
+}
+
 static int
 firmware_update_snapshot_eapol_service(
 	struct firmware_update_service_snapshot *snapshot)
@@ -1417,6 +1466,7 @@ firmware_update_snapshot_background_services(
 #endif
 
 	if (firmware_update_snapshot_eapol_service(snapshot) != 0 ||
+	    firmware_update_snapshot_iptv_service(snapshot) != 0 ||
 	    firmware_update_snapshot_usb_printer_service(snapshot) != 0 ||
 	    firmware_update_snapshot_background_daemon(snapshot,
 			FIRMWARE_UPDATE_SERVICE_PPPOE_RELAY, "pppoe-relay") != 0 ||
@@ -1495,6 +1545,68 @@ firmware_update_restore_one_service(
 }
 
 
+
+
+static void
+firmware_update_restore_iptv_service(
+	const struct firmware_update_service_snapshot *snapshot)
+{
+	static const char *const process_names[] = {
+		"igmpproxy", "udpxy", "msd_lite", "xupnpd"
+	};
+	struct process_snapshot process;
+	enum process_presence members[
+		sizeof(process_names) / sizeof(process_names[0])];
+	enum firmware_update_service_restore_action action;
+	size_t i;
+	int scan_error, is_ap_mode, mode_status, status;
+
+	if (!firmware_update_service_snapshot_complete(snapshot) ||
+	    !firmware_update_service_should_restore(
+		    snapshot, FIRMWARE_UPDATE_SERVICE_IPTV))
+		return;
+
+	for (i = 0; i < sizeof(process_names) / sizeof(process_names[0]); i++) {
+		memset(&process, 0, sizeof(process));
+		members[i] = process_inventory_scan(process_names[i], &process);
+		scan_error = process.error;
+		process_snapshot_release(&process);
+		if (members[i] == PROCESS_PRESENCE_UNKNOWN) {
+			if (scan_error <= 0)
+				scan_error = EIO;
+			logmessage(LOGNAME,
+				   "firmware update rollback cannot inspect IPTV proxy %s (errno=%d); refusing group restart",
+				   process_names[i], scan_error);
+			return;
+		}
+	}
+
+	action = firmware_update_iptv_restore_action(
+		snapshot, members, sizeof(members) / sizeof(members[0]));
+	if (action == FIRMWARE_UPDATE_RESTORE_SKIP)
+		return;
+	if (action == FIRMWARE_UPDATE_RESTORE_UNKNOWN) {
+		logmessage(LOGNAME,
+			   "firmware update rollback cannot safely restore IPTV proxy group");
+		return;
+	}
+
+	/* Use the normal router/AP IPTV orchestration and its checked settings. */
+	mode_status = get_ap_mode_status(&is_ap_mode);
+	if (mode_status != 0) {
+		errno = mode_status;
+		logmessage(LOGNAME,
+			   "firmware update rollback skipped IPTV restart: cannot verify router/AP mode (status=%d)",
+			   mode_status);
+		return;
+	}
+	errno = 0;
+	status = restart_iptv(is_ap_mode);
+	if (status != 0)
+		logmessage(LOGNAME,
+			   "firmware update abort could not restore IPTV proxy group (status=%d)",
+			   status);
+}
 
 static void
 firmware_update_restore_usb_printer_service(
@@ -1595,6 +1707,10 @@ firmware_update_restore_background_services(
 	for (i = 0; i < count; i++) {
 		if (order[i] == FIRMWARE_UPDATE_SERVICE_EAPOL) {
 			firmware_update_restore_eapol_service(snapshot);
+			continue;
+		}
+		if (order[i] == FIRMWARE_UPDATE_SERVICE_IPTV) {
+			firmware_update_restore_iptv_service(snapshot);
 			continue;
 		}
 		if (order[i] == FIRMWARE_UPDATE_SERVICE_USB_PRINTER) {

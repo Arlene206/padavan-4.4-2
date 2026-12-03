@@ -2099,6 +2099,14 @@ jobs:
           assert '"wpa_cli"' in eapol_snapshot
           assert "firmware_update_eapol_snapshot_presence" in eapol_snapshot
           assert "firmware_update_snapshot_eapol_service(snapshot)" in snapshot
+          assert "firmware_update_snapshot_iptv_service(snapshot)" in snapshot
+          iptv_snapshot = rc.split("firmware_update_snapshot_iptv_service(", 1)[1].split(
+              "static int\\nfirmware_update_snapshot_eapol_service", 1
+          )[0]
+          assert all('"' + name + '"' in iptv_snapshot for name in (
+              "igmpproxy", "udpxy", "msd_lite", "xupnpd"
+          ))
+          assert "firmware_update_service_group_snapshot_presence" in iptv_snapshot
           assert "firmware_update_snapshot_usb_printer_service(snapshot)" in snapshot
           printer_snapshot = rc.split("firmware_update_snapshot_usb_printer_service(", 1)[1].split(
               "static int\\nfirmware_update_snapshot_eapol_service", 1
@@ -2116,9 +2124,20 @@ jobs:
               "firmware_update_start_networkmap",
               "start_scutclient", "start_mentohust", "start_vlmcsd", "start_iperf3",
               "start_upnp", "firmware_update_restore_eapol_service",
+              "firmware_update_restore_iptv_service",
               "firmware_update_restore_usb_printer_service"
           ))
           assert "firmware_update_service_restore_order(" in restore
+          iptv_restore = rc.split("firmware_update_restore_iptv_service(", 1)[1].split(
+              "static void\\nfirmware_update_restore_usb_printer_service", 1
+          )[0]
+          assert all('"' + name + '"' in iptv_restore for name in (
+              "igmpproxy", "udpxy", "msd_lite", "xupnpd"
+          ))
+          assert "firmware_update_iptv_restore_action" in iptv_restore
+          assert "get_ap_mode_status(&is_ap_mode)" in iptv_restore
+          assert "restart_iptv(is_ap_mode)" in iptv_restore
+          assert "test_iptv_restore_rebuilds_only_an_originally_active_proxy_group" in snapshot_test
           printer_restore = rc.split("firmware_update_restore_usb_printer_service(", 1)[1].split(
               "static void\\nfirmware_update_restore_eapol_service", 1
           )[0]

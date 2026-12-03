@@ -51,6 +51,11 @@ assert "presence != PROCESS_PRESENCE_ABSENT" in service_snapshot_policy
 assert "presence != PROCESS_PRESENCE_RUNNING" in service_snapshot_policy
 assert "snapshot->observed_mask = 0;" in service_snapshot_policy
 assert "PROCESS_PRESENCE_UNKNOWN" in service_snapshot_test
+iptv_snapshot = block(rc_source, "firmware_update_snapshot_iptv_service(")
+assert all('"' + name + '"' in iptv_snapshot for name in (
+    "igmpproxy", "udpxy", "msd_lite", "xupnpd"
+))
+assert "firmware_update_service_group_snapshot_presence" in iptv_snapshot
 background_restore = block(rc_source, "firmware_update_restore_background_services(")
 assert all(name in background_restore for name in (
     "start_crond", "start_infosvr", "start_rstats",
@@ -60,7 +65,8 @@ assert all(name in background_restore for name in (
     "start_8021x_rt", "start_8021x_wl", "start_auth_kabinet_if_configured",
     "firmware_update_start_pppoe_relay", "start_upnp",
     "firmware_update_restore_eapol_service",
-    "firmware_update_restore_usb_printer_service"
+    "firmware_update_restore_usb_printer_service",
+    "firmware_update_restore_iptv_service"
 ))
 detect_internet_starter = block(rc_source, "firmware_update_start_detect_internet(void)")
 networkmap_starter = block(rc_source, "firmware_update_start_networkmap(void)")
