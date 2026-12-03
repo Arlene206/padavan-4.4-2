@@ -1,3 +1,13 @@
+## 2026-12-03 — Update NVRAM and HTTPD contracts for guarded SIGUSR1 setup
+
+- Parent main SHA: 674960819ea0332a78d47e7498f8a35cd7dfc4b1.
+- Exact Process run #47170529411 failed the NVRAM transaction audit because it still required the obsolete `signal_status=init_signals();` call, although PID 1 now blocks SIGUSR1 before handler installation and merges the per-signal result from `init_signals(&usr1_handler_status)`.
+- Exact HTTPD run #47170529325 had the same stale `init_signals(void)` extraction signature and event-install assertion in two inlined source-contract blocks.
+- Updated `scripts/check_nvram_transaction_boundary.py` and both HTTPD contracts to require block-before-install, capture the SIGUSR1 handler status, and allow unblock only when both statuses succeed. Existing deferred-mdev and router-ready gates remain checked.
+- The 67218 product-source XY-C1 run #47170529315 was still in progress at last poll. The exact MDEV policy compile/test passed before its earlier static checker failure. No local checkout/build was available. L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Fix whitespace-sensitive SIGUSR1 checker assertions
 
 - Parent main SHA: 67218c29a15e98cf6a9b81f1e4a1f4410486fbc6.

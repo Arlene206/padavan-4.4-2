@@ -642,8 +642,21 @@ def run() -> int:
         for token in ("signals_fatal[i]", "signals_shutdown[i]", "SIGCHLD", "signals_event[i]", "returnfirst_status;"):
             if token not in signal_init_body:
                 failures.append(f"PID 1 signal setup does not check every signal group: {token}")
-        if ("signal_status=init_signals();" not in main_body or
-                "signal_status==0&&init_mdev_retry_state_is_pending" not in main_body):
+        for token in ("if(!sigusr1_status)", "*sigusr1_status=EIO",
+                      "signals_event[i]==SIGUSR1",
+                      "status=init_signal_install_status(0,signals_event[i],&sa)",
+                      "*sigusr1_status=status", "*sigusr1_status=mask_status"):
+            if token not in signal_init_body:
+                failures.append(f"PID 1 must retain the individual SIGUSR1 setup result: {token}")
+        if ("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK);" not in main_body or
+                "signal_status=pid1_signal_status_merge(signal_status,init_signals(&usr1_handler_status));" not in main_body or
+                main_body.index("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK);") >
+                main_body.index("init_signals(&usr1_handler_status)") or
+                "pid1_signal_usr1_unblock_allowed(usr1_handler_status,usr1_block_status)" not in main_body or
+                main_body.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status,usr1_block_status)") >
+                main_body.index("control_signal(SIGUSR1,SIG_UNBLOCK)")):
+            failures.append("PID 1 must keep SIGUSR1 blocked until its handler is safely installed")
+        if "signal_status==0&&init_mdev_retry_state_is_pending" not in main_body:
             failures.append("PID 1 must suppress deferred mdev retry when signal handler setup fails")
         if ("router_init_status=INIT_ROUTER_RESULT_FATAL;" not in main_body or
                 "if(dev_init_status==0&&nvram_node_result==0&&directory_status==0&&environment_status==0&&signal_status==0)router_init_status=init_router();" not in main_body or
