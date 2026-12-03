@@ -6,10 +6,18 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def body(source, signature):
-    start = source.find(signature)
-    assert start >= 0, "missing function: " + signature
-    opening = source.find("{", start + len(signature))
-    assert opening >= 0, "missing body: " + signature
+    search_from = 0
+    while True:
+        start = source.find(signature, search_from)
+        assert start >= 0, "missing function: " + signature
+        opening = source.find("{", start + len(signature))
+        terminator = source.find(";", start + len(signature))
+        if opening >= 0 and (terminator < 0 or opening < terminator):
+            break
+        if terminator < 0:
+            raise AssertionError("missing body: " + signature)
+        # Skip a forward declaration and resolve the later function definition.
+        search_from = terminator + 1
     depth = 0
     state = "code"
     position = opening
