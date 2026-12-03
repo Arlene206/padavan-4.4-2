@@ -28,6 +28,10 @@ cat > "$TEST_ROOT/process_lifecycle.sh" <<'STUB'
 pl_process_state() { return 1; }
 pl_wait_started() { return 0; }
 pl_stop_named() { return 0; }
+# This regression isolates checked-NVRAM behavior; lifecycle locking is
+# exercised against the real shared helper by process_lifecycle.sh.
+pl_lifecycle_lock_acquire() { return 0; }
+pl_lifecycle_lock_release() { return 0; }
 STUB
 PROCESS_LIFECYCLE_LIB="$TEST_ROOT/process_lifecycle.sh"
 export PROCESS_LIFECYCLE_LIB

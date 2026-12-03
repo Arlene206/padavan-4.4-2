@@ -55,7 +55,7 @@ STUB
 cat > "$BIN/start-stop-daemon" <<'STUB'
 #!/bin/sh
 printf '%s\n' "$*" >> "$MOCK_START_LOG"
-[ ! -e "/proc/$/fd/8" ] || { echo "daemon inherited lifecycle lock fd" >> "$MOCK_EVENTS"; exit 99; }
+[ ! -e "/proc/self/fd/8" ] || { echo "daemon inherited lifecycle lock fd" >> "$MOCK_EVENTS"; exit 99; }
 [ "$MOCK_START_STATUS" -eq 0 ] || exit "$MOCK_START_STATUS"
 case "$MOCK_START_APPEARS" in
  1)
