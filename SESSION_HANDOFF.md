@@ -1,54 +1,49 @@
 # Current session handoff — 2026-12-02
 
-## 2026-12-02 session checkpoint (RC notification queue)
+## 2026-12-02 session checkpoint (NFS IPv6 export ACL + CI trigger repair)
 
-Main before this handoff update: `d4a568c7c81bf99c22a045b5d3601284dcb3d2ed`
-Preserved backup branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; do not move it).
+Main before this documentation checkpoint: `0231381ce7c0e4c3869dcac1a5b89df05e4598b5`.
+Preserved backup branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; read-only; never move it).
 
-### Completed implementation
+### Completed implementation now on main
 
-- Hardened PID 1 notification queue syscalls with bounded EINTR retries for directory/marker open, fstat, fchmod and unlinkat; marker descriptors use `O_CLOEXEC`.
-- Split marker validation into safe / positively-known-unsafe / unknown-I/O-error results. Unknown probe errors no longer authorize deletion; dequeue, batch-tail cleanup, completion cleanup and producer rollback use bounded unlink retries.
-- Kept completion markers while probes are uncertain; queue read/probe failures schedule retry. Producer wait polling now retries transient fstat errors and interrupted sleeps with a bounded retry budget.
-- Added host regressions for EINTR, access-denied EPERM, known-unsafe symlink/mode markers, batch-tail cleanup, rollback cleanup and interrupted wait sleeps.
-- Corrected related CI source contracts, compiled the notifier status regression in HTTPD security validation, and added the queue header/tests to XY-C1 firmware workflow path filters.
+- NFS IPv6 export ACL generation rejects IPv4-mapped IPv6 addresses and deprecated IPv4-compatible addresses. These representations must not be widened into an unrelated /48–/64 IPv6 LAN export.
+- Added regressions for dotted-decimal and hexadecimal embedded-IPv4 spellings; invalid results leave the output ACL empty.
+- Fixed XY-C1 workflow push path coverage for the NFS policy header and its C regression. Added an NFS workflow contract assertion so both paths must remain present exactly once.
+- The latest workflow contract follow-up also binds the XY-C1 source filter to `services.c` and both CPU-watchdog policy files, preventing a firmware build from silently missing those production inputs.
+- Do not reopen these closed NFS address-form checks or workflow path assertions without new failing evidence.
 
-### Key implementation commits
+### Relevant commits
 
-- `8eef29b657696d0eb5c6ec374c87c5282b577b71` — bounded queue syscall EINTR retries.
-- `fefd27b399112510baa9f4c70cb03654766ef5af` — distinguish known-unsafe markers from unknown probe errors.
-- `edcd7a37e4f3a618cf0e9b4ebc92c2ac9bd68e32` — retain markers on uncertain PID 1 reads/cleanup.
-- `9f3fb9bddda90feb97cac2609476cdc973a452cd` — retry producer rollback.
-- `032f6f4e4307e0cb70e53238534c1732d7d0324c` and `135674fefec1a4512e7821c5bfc517abfd302abd` — retry transient wait probes and interrupted sleeps.
-- `f496ee96207cffd882ff55ca4a5487823febdf87` — bounded interrupted-sleep regression.
-- `b24b632106b836a8aced2b45df81d32ba724d6a2` — remove known-unsafe stale markers beyond the batch limit.
-- `a6f3b31a4ec24fc9e842b3e76eaf30f7fe825f82` — close queue descriptors on exec.
-- `1b2df5dc7cf516567b1a201f1ab38a9dc016e847`, `15bca76e5c55239760b3accfaea6f2f1ce51d116`, `246d3bd141835c89cf8c725541d609bbc856bcd0` — firmware triggers and workflow contract corrections.
-- `bb017ae9c77a86dc16a73df563c143a80d2886ad` — fix the telnetd lifecycle integration checker to inspect the unlocked implementation.
-- `189f1552bef6dd122e885cd6421de430600ec071` was an accidental no-op commit (identical tree to its parent); the actual CLOEXEC code change is in `a6f3b31a4ec24fc9e842b3e76eaf30f7fe825f82`.
+- `d4a568c7c81bf99c22a045b5d3601284dcb3d2ed` — reject IPv4-mapped IPv6 export ACLs.
+- `e485c34248c9b5d35cffe6f45bc4a624164558d0` — reject deprecated IPv4-compatible ACLs and correct the C test's empty-string assertion.
+- `37845ef252721770416ad72d5d6acd4abd740fd4` — add NFS policy header/test to XY-C1 production-input triggers.
+- `11e9c6c89b8d84aa206e0531e0f46a95b1ef84cd` — assert the NFS paths remain in the XY-C1 push filter.
+- `0231381ce7c0e4c3869dcac1a5b89df05e4598b5` — extend XY-C1 trigger contract coverage to CPU watchdog policy paths and `services.c`.
 
-### Actions observations (last checked)
+### Exact Actions evidence
 
-- #47038599348 PID 1 notification queue stability regression — completed/success (SHA `246d3bd141835c89cf8c725541d609bbc856bcd0`)
-- #47038297636 XY-C1 Firmware Validation — completed/success (SHA `1b2df5dc7cf516567b1a201f1ab38a9dc016e847`)
-- #47038298202 Process inventory and lifecycle fail-closed regression — completed/success (SHA `1b2df5dc7cf516567b1a201f1ab38a9dc016e847`)
-- #47038599439 GitHub Actions Workflow File Size Guard — completed/success (SHA `246d3bd141835c89cf8c725541d609bbc856bcd0`)
-- #47038599429 AI handoff documentation contract — completed/success (SHA `246d3bd141835c89cf8c725541d609bbc856bcd0`)
-- #47037326425 PID 1 notification queue stability regression — completed/success (SHA `f496ee96207cffd882ff55ca4a5487823febdf87`)
-- #47037326314 Process lifecycle inventory - f496ee96207cffd882ff55ca4a5487823febdf87 — completed/success (SHA `f496ee96207cffd882ff55ca4a5487823febdf87`)
-- #47036626756 HTTPD Authentication and Security Regression — completed/success (SHA `43a798aabb5816cfb4386058e041cef534b371dd`)
+- NFS daemon start/reload #47040152414 — SUCCESS on source/test SHA `e485c34248c9b5d35cffe6f45bc4a624164558d0`, including IPv4/IPv6 export ACL compilation and execution.
+- NFS daemon start/reload #47040874238 — SUCCESS on trigger-fix SHA `37845ef252721770416ad72d5d6acd4abd740fd4`.
+- XY-C1 #47040727386 — attached to SHA `37845ef252721770416ad72d5d6acd4abd740fd4`; host regressions and firmware-input detection passed, but Build XY-C1 was still IN_PROGRESS at last poll, with TRX verification and artifact upload PENDING. Do not claim firmware L3 until all three finish successfully on that run.
+- On current pre-doc main SHA `0231381ce7c0e4c3869dcac1a5b89df05e4598b5`: watchdog signal lifecycle #47041216501, AI handoff documentation contract #47041216511 and workflow-file-size guard #47041216560 — all SUCCESS.
+- No physical-router/hardware validation was performed; L4 remains NOT VERIFIED.
 
-Statuses above are tied to their displayed SHAs; do not treat a run on an older SHA as validation of a newer main head.
+## Active task
 
-### Next work
+Continue the P1 CPU-watchdog module restart/caller review recorded in `REFACTOR_ROADMAP.md`. The current source has checked `watchdog_cpu` reads, tri-state sysfs postcondition verification and a GNU89 policy regression. Review the complete caller and configuration semantics for a distinct reproducible defect; do not change code based on speculative concerns. Avoid repeating already-closed NFS and PID 1 queue slices.
 
-1. Re-check queue stability and XY-C1 firmware validation against the current main SHA; inspect exact job/log results before recording PASS.
-2. Continue source-level review of the notifier queue and PID 1 event handling, preserving the queue’s fail-closed semantics.
-3. Run device-level XY-C1/L4 verification when hardware is available. No physical-router validation was performed in this session.
-4. Keep this handoff and dev log current; use complete Git trees, one commit per logical task, expected-SHA updates to main, and never force-push.
+## Verification boundary
 
-Note: PID 1 console retry was reviewed but not modified: the retry backoff runs while the main event signals are blocked, so an EINTR-driven starvation defect was not established.
+- Host/action success applies only to the exact SHA and named workflow above.
+- The XY-C1 firmware build on `37845ef...` is still pending at last observation. Current main `0231381...` changes validation contracts only after that production tree; poll the existing run before recording L3.
+- No local target firmware build or physical-router test was performed. L4 remains NOT VERIFIED.
 
+## Exact first action for the next GPT
+
+1. Fetch live `main` and poll XY-C1 run #47040727386 (head `37845ef252721770416ad72d5d6acd4abd740fd4`); inspect the exact build/log result. If it remains pending, continue an independent CPU-watchdog caller review rather than waiting.
+2. Continue the CPU-watchdog work from `trunk/user/rc/src/services.c`, `watchdog_cpu_restart_policy.h`, its C regression and the workflow contracts. Trace callers and NVRAM semantics before any source edit.
+3. Use one complete Git tree/commit per logical multi-file task and move `main` only with `force:false` plus the observed `expected_sha`. Never touch the frozen backup.
 
 This is the active cross-session checkpoint. Historical records below are preserved as context but must not override the current repository state.
 

@@ -1,3 +1,14 @@
+## 2026-12-03 — Reject embedded-IPv4 NFS ACL forms and close the XY-C1 trigger gap
+
+- NFS IPv6 export ACL formatting now rejects IPv4-mapped and deprecated IPv4-compatible addresses before applying the firmware's /48–/64 LAN prefix. Accepting these address forms and applying a broad IPv6 prefix could authorize clients outside the represented IPv4 endpoint.
+- Regression cases cover dotted-decimal and hexadecimal spellings for mapped and deprecated-compatible addresses and verify rejected calls leave the output ACL empty. Source/test commits: `d4a568c7c81bf99c22a045b5d3601284dcb3d2ed` and `e485c34248c9b5d35cffe6f45bc4a624164558d0`.
+- The exact NFS lifecycle workflow #47040152414 passed on `e485c34248c9b5d35cffe6f45bc4a624164558d0`, including compilation/execution of the IPv4/IPv6 export ACL policy regression. The same NFS lifecycle workflow #47040874238 passed on trigger-fix SHA `37845ef252721770416ad72d5d6acd4abd740fd4`.
+- Review found that XY-C1 production-input filtering omitted the NFS policy header and test. Commit `37845ef252721770416ad72d5d6acd4abd740fd4` adds both exact paths; `11e9c6c89b8d84aa206e0531e0f46a95b1ef84cd` adds an NFS workflow assertion to prevent regression. Commit `0231381ce7c0e4c3869dcac1a5b89df05e4598b5` extends the same source-filter contract to `services.c` and the CPU-watchdog policy/test.
+- XY-C1 run #47040727386 on `37845ef252721770416ad72d5d6acd4abd740fd4` passed host regressions and production-input detection; Build XY-C1 remained IN_PROGRESS and TRX/artifact steps PENDING at the last poll. Firmware L3 is NOT VERIFIED until Build, TRX verification and artifact upload all succeed on the same run.
+- Current main before the next documentation checkpoint was `0231381ce7c0e4c3869dcac1a5b89df05e4598b5`. Exact-main watchdog signal lifecycle #47041216501, AI handoff #47041216511 and workflow-size guard #47041216560 all passed. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; no physical-router L4 validation was performed.
+
+---
+
 ## 2026-12-02 — Fence daemon process identity across procfs generations
 
 - SmartDNS's process identity now brackets `/proc/PID/exe` and NUL-delimited argv reads with matching `/proc/PID/stat` start-time observations. A PID recycled between those reads returns UNKNOWN instead of combining old executable metadata with the replacement argv. The regression forces PID reuse mid-read and verifies no signal is emitted. Follow-ups restored the confirmed-absence helper, made the race marker filesystem-backed so it survives command substitution, fixed the SmartDNS checker function boundary, and moved the DNSMasq checker assertion to the extracted start-time reader.
