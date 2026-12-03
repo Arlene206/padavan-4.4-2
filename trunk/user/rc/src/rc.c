@@ -1250,9 +1250,9 @@ firmware_update_snapshot_background_services(
 	memset(snapshot, 0, sizeof(*snapshot));
 
 	/*
-	 * These six background daemons are explicitly stopped by stop_services(0);
-	 * MiniUPnP is stopped separately just before that group. Capture all seven
-	 * states before the first shutdown action: UNKNOWN must abort preparation.
+	 * Capture the optional background daemons, PPPoE relay and both Ralink
+	 * 802.1X authenticators before teardown. MiniUPnP is stopped just before
+	 * stop_services(0); UNKNOWN must abort while all services are still up.
 	 */
 	if (firmware_update_snapshot_background_daemon(snapshot,
 			FIRMWARE_UPDATE_SERVICE_NETWORKMAP, "networkmap") != 0 ||
@@ -1267,6 +1267,12 @@ firmware_update_snapshot_background_services(
 	    firmware_update_snapshot_background_daemon(snapshot,
 			FIRMWARE_UPDATE_SERVICE_CROND, "crond") != 0 ||
 	    firmware_update_snapshot_background_daemon(snapshot,
+			FIRMWARE_UPDATE_SERVICE_PPPOE_RELAY, "pppoe-relay") != 0 ||
+	    firmware_update_snapshot_background_daemon(snapshot,
+			FIRMWARE_UPDATE_SERVICE_8021X_RT, "rtinicapd") != 0 ||
+	    firmware_update_snapshot_background_daemon(snapshot,
+			FIRMWARE_UPDATE_SERVICE_8021X_WL, "rt2860apd") != 0 ||
+	    firmware_update_snapshot_background_daemon(snapshot,
 			FIRMWARE_UPDATE_SERVICE_UPNP, "miniupnpd") != 0)
 		return -1;
 
@@ -1277,58 +1283,140 @@ firmware_update_snapshot_background_services(
 	return 0;
 }
 
+
+typedef int (*firmware_update_service_start_fn)(void);
+
+static int
+firmware_update_start_detect_internet(void)
+{
+	return notify_run_detect_internet(0);
+}
+
+static int
+firmware_update_start_networkmap(void)
+{
+	return start_networkmap(0);
+}
+
+static int
+firmware_update_start_pppoe_relay(void)
+{
+	return set_passthrough_pppoe(1);
+}
+
+static void
+firmware_update_restore_one_service(
+	const struct firmware_update_service_snapshot *snapshot,
+	enum firmware_update_service_slot slot, const char *process_name,
+	firmware_update_service_start_fn start_service)
+{
+	struct process_snapshot current;
+	enum process_presence presence;
+	int scan_error, status;
+
+	if (!firmware_update_service_should_restore(snapshot, slot))
+		return;
+
+	/* A partial stop may have left the daemon alive; never launch a duplicate. */
+	presence = process_inventory_scan(process_name, &current);
+	scan_error = current.error;
+	process_snapshot_release(&current);
+	if (presence == PROCESS_PRESENCE_UNKNOWN) {
+		if (scan_error <= 0)
+			scan_error = EIO;
+		logmessage(LOGNAME,
+			   "firmware update rollback cannot inspect %s (errno=%d); refusing start",
+			   process_name, scan_error);
+		return;
+	}
+	if (presence == PROCESS_PRESENCE_RUNNING)
+		return;
+	if (presence != PROCESS_PRESENCE_ABSENT || !start_service) {
+		logmessage(LOGNAME,
+			   "firmware update rollback cannot start %s (invalid state=%d)",
+			   process_name, presence);
+		return;
+	}
+
+	errno = 0;
+	status = start_service();
+	if (status != 0)
+		logmessage(LOGNAME,
+			   "firmware update abort could not restore %s (status=%d)",
+			   process_name, status);
+}
+
 static void
 firmware_update_restore_background_services(
 	const struct firmware_update_service_snapshot *snapshot)
 {
 	enum firmware_update_service_slot order[FIRMWARE_UPDATE_SERVICE_COUNT];
+	firmware_update_service_start_fn start_service;
+	const char *process_name;
 	size_t count, i;
 	int saved_errno = errno;
-	int status;
 
 	count = firmware_update_service_restore_order(
 		snapshot, order, FIRMWARE_UPDATE_SERVICE_COUNT);
 	if (!firmware_update_service_snapshot_complete(snapshot)) {
 		logmessage(LOGNAME,
-			   "firmware update rollback skipped: background-service snapshot is incomplete");
+			   "firmware update rollback skipped: service snapshot is incomplete");
 		errno = saved_errno;
 		return;
 	}
 
-	/* Restore in reverse stop order; each start routine owns its own policy. */
 	for (i = 0; i < count; i++) {
-		errno = 0;
+		process_name = NULL;
+		start_service = NULL;
 		switch (order[i]) {
+		case FIRMWARE_UPDATE_SERVICE_PPPOE_RELAY:
+			process_name = "pppoe-relay";
+			start_service = firmware_update_start_pppoe_relay;
+			break;
+		case FIRMWARE_UPDATE_SERVICE_8021X_RT:
+			process_name = "rtinicapd";
+			start_service = start_8021x_rt;
+			break;
+		case FIRMWARE_UPDATE_SERVICE_8021X_WL:
+			process_name = "rt2860apd";
+			start_service = start_8021x_wl;
+			break;
 		case FIRMWARE_UPDATE_SERVICE_CROND:
-			status = start_crond();
+			process_name = "crond";
+			start_service = start_crond;
 			break;
 		case FIRMWARE_UPDATE_SERVICE_INFOSVR:
-			status = start_infosvr();
+			process_name = "infosvr";
+			start_service = start_infosvr;
 			break;
 		case FIRMWARE_UPDATE_SERVICE_RSTATS:
-			status = start_rstats();
+			process_name = "rstats";
+			start_service = start_rstats;
 			break;
 		case FIRMWARE_UPDATE_SERVICE_DETECT_INTERNET:
-			status = notify_run_detect_internet(0);
+			process_name = "detect_internet";
+			start_service = firmware_update_start_detect_internet;
 			break;
 		case FIRMWARE_UPDATE_SERVICE_LLTD:
-			status = start_lltd();
+			process_name = "lld2d";
+			start_service = start_lltd;
 			break;
 		case FIRMWARE_UPDATE_SERVICE_NETWORKMAP:
-			status = start_networkmap(0);
+			process_name = "networkmap";
+			start_service = firmware_update_start_networkmap;
 			break;
 		case FIRMWARE_UPDATE_SERVICE_UPNP:
-			/* start_upnp() rechecks current NVRAM and WAN/AP policy. */
-			status = start_upnp();
+			process_name = "miniupnpd";
+			start_service = start_upnp;
 			break;
 		default:
-			status = EINVAL;
-			break;
-		}
-		if (status != 0)
 			logmessage(LOGNAME,
-				   "firmware update abort could not restore background service slot %d (status=%d)",
-				   order[i], status);
+				   "firmware update rollback ignored invalid service slot %d",
+				   order[i]);
+			continue;
+		}
+		firmware_update_restore_one_service(
+			snapshot, order[i], process_name, start_service);
 	}
 	errno = saved_errno;
 }
