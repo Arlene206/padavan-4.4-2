@@ -136,11 +136,12 @@ def assert_malformed_pax_length_does_not_skip_following_member(busybox):
 
 def assert_malformed_pax_record_boundaries_are_rejected(busybox):
     cases = (
-        ("underlength-prefix", b"2 13 path=evil\n"),
-        ("missing-newline", b"13 path=evilX"),
-        ("missing-key", b"3 \n"),
+        ("underlength-prefix", b"x", b"2 13 path=evil\n"),
+        ("missing-newline", b"x", b"13 path=evilX"),
+        ("missing-key", b"x", b"3 \n"),
+        ("global-missing-key", b"g", b"3 \n"),
     )
-    for label, pax_record in cases:
+    for label, typeflag, pax_record in cases:
         with tempfile.TemporaryDirectory(
                 prefix="busybox-tar-pax-boundary-%s-" % label) as directory:
             root = pathlib.Path(directory)
@@ -153,7 +154,7 @@ def assert_malformed_pax_record_boundaries_are_rejected(busybox):
                 "././@LongLink", b"L", octal_field(len(stale_name), 12)
             )
             pax_header = make_header(
-                "PaxHeaders/" + label, b"x", octal_field(len(pax_record), 12)
+                "PaxHeaders/" + label, typeflag, octal_field(len(pax_record), 12)
             )
             survivor_payload = b"ok"
             survivor_header = make_header(
