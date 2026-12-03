@@ -1,3 +1,12 @@
+## 2026-12-03 — Handoff checkpoint: FRP, DDNSTO and AliyunDrive rollback slices
+
+- Main source checkpoint before this handoff-only commit: `4a9b706be9041f4ffa8ac997080bf0b40565a53e`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- This session added a feature-guarded DNS Forwarder rollback callback, lock-serialized tri-state status and selective rollback for FRP, DDNSTO and AliyunDrive WebDAV, matching policy/unit/source regressions, and archived the oldest 100 root devlog entries into part-053 with a validated index row.
+- Exact-main host evidence on `4a9b706be9041f4ffa8ac997080bf0b40565a53e`: AliyunDrive lifecycle #47068788073, DDNSTO lifecycle #47068788167, FRP lifecycle #47068787581, Process lifecycle inventory #47068787877, process fail-closed #47068788111, AI handoff #47068787780, EEPROM MTD #47068787632 and USB storage #47068788101 all PASS. XY-C1 #47068787764 was at Build XY-C1 with TRX/artifact pending; NVRAM audit #47068787898 was IN_PROGRESS. No L3/L4 claim.
+- Next task: poll XY-C1 and NVRAM exact-SHA results, then review the remaining AliDDNS/WireGuard/SQM/Shadowsocks/IAPP stop_services gaps without weakening process identity or restore ordering.
+
+---
+
 ## 2026-12-03 — Include AliyunDrive WebDAV in firmware-update rollback
 
 - Added a dedicated `APP_ALDRIVER` snapshot slot. Firmware preparation now queries `/usr/bin/aliyundrive-webdav.sh status` through the launcher's exact process inventory and private lifecycle flock. Exit 0 records RUNNING, exit 3 records confirmed ABSENT; lock, procfs, execution and all other errors remain UNKNOWN and abort before service teardown. Builds without the package record ABSENT without invoking a missing script.

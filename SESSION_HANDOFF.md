@@ -3,27 +3,49 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; default branch `main`.
-- Parent `main` at the start of this ZeroTier slice: `c8fd1829984ea4a950c416fbfb769ce5f5c8107a`. This checkpoint commit contains the ZeroTier rollback slice; fetch the live ref on takeover to determine the current tip.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains read-only and MUST NOT be moved, rewritten, deleted, or used as a development branch.
-- Firmware abort rollback now snapshots and selectively restores background daemons, UPnP, PPPoE relay, 802.1X/Kabinet authentication, wired EAPOL pair, USB printer group, IPTV proxy group, SCUT/MentoHUST/vlmcsd/iperf3, DNS Forwarder, AdGuardHome, SmartDNS, Adbyby and TTYD. Snapshot UNKNOWN fails before teardown; restoration checks current process state and only restarts services that were originally running and are now absent.
-- This slice adds APP_ZEROTIER tri-state snapshot/rollback using the exact launcher identity `zerotier-one`, verified by the script's `/proc` executable/argv checks, and restores through the existing checked-NVRAM `start_zerotier()` entry point. The policy test verifies reverse order after SmartDNS and before Adbyby.
-- Exact-parent Actions for `c8fd1829984ea4a950c416fbfb769ce5f5c8107a` were queued/pending when inspected, including ZeroTier #47061110039, XY-C1 firmware validation #47061110156, Process lifecycle inventory #47061110099, Process inventory and lifecycle fail-closed #47061110453, and AI handoff #47061110313. Check new Actions attached to this ZeroTier commit SHA; do not reuse parent results as exact-head validation.
-- Work is performed through GitHub Git-data APIs. No local checkout/compiler or physical router is available. Do not claim local builds/tests or hardware L4; firmware L3 requires the exact production-source XY-C1 Build/TRX/artifact run, and L4 remains NOT VERIFIED.
+- Current verified `main` before this handoff-only commit: `4a9b706be9041f4ffa8ac997080bf0b40565a53e`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. It is read-only; do not move, rewrite, delete or use it as a development branch.
+- This session started from `78ce044b7755bb1b01558b2036ee4bb4d060404d` and created the following source/test slices, each as an atomic Git-data commit with expected-SHA, non-forced main updates:
+  - `79942e644b7d39cc344e29d419c05166466e3200`: guard the optional DNS Forwarder firmware rollback callback for builds with APP_DNSFORWARDER disabled; archive 100 old devlog records as `docs/dev-log/2026/12/part-053.md`.
+  - `9e0c9f57cb59900ef33a24b62506cea250092b1b`, `4ca2adef2c4cd7ec06915e4c8ad4780011684cbf`: repair the DNS guard regression regex and add the archive shard to the required machine-readable index.
+  - `42098ca0d6a816fba1093626351bd9a897780003`, `d9339da2992c1dc1f4fae733ae433f98a0995afc`: add FRP lock-serialized RUNNING/ABSENT/UNKNOWN status and selective firmware-update snapshot/rollback.
+  - `c9d123e247b2df8e2a5fc6ef82ea360595e49e47`, `a3b74355af78414a11fcd3bb43e2ffaf8a0a4933`, `8c1a143006e2d7c6946c5e111d92c9488dac60a6`, `7fd814bbb6ab7d562dc5a1dd56db27b32b003f3f`, `15a59a2e2bbf1a7fe437d1a9087a16ce129c4375`: correct source-contract checks and add DDNSTO lock-serialized fail-closed status.
+  - `8600138b868d0fd21ac0d4f847526108e7f2c1b6`, `0b02a46086e97d819b828f55c750750a6367ba0a`: integrate DDNSTO into firmware rollback, then repair an insertion-boundary error in `rc.c` by rebuilding from the clean prior source and reapplying exact function-block insertions. The latter SHA is the corrected source.
+  - `690bfc7e0bdbcc071fc6ed53b1f17e61cfc813bd`, `4a9b706be9041f4ffa8ac997080bf0b40565a53e`: add AliyunDrive WebDAV lock-serialized status, then add APP_ALDRIVER snapshot/selective rollback with policy-order and C regression coverage.
+- Firmware rollback now records exact tri-state status for FRP, DDNSTO and AliyunDrive WebDAV. Snapshot UNKNOWN aborts before service teardown; rollback only starts a service that was originally RUNNING and is now confirmed ABSENT, through its normal launcher, followed by a RUNNING verification. Builds without a package record ABSENT without calling a missing script.
+- The AliyunDrive status command is exit 0=RUNNING, 3=confirmed ABSENT, 4=UNKNOWN. It uses the existing exact executable/UID/PID-generation identity check and pre-provisioned lifecycle flock; lock failures fail closed. Its dedicated lifecycle workflow passed on `690bfc7e0bdbcc071fc6ed53b1f17e61cfc813bd` (#47068362359).
+- No local firmware cross-build, C test binary, shell suite or physical-router test was run in this environment. Do not claim local execution. Firmware L3 is NOT VERIFIED until exact-source XY-C1 Build, TRX verification and artifact upload all pass; physical hardware L4 is NOT VERIFIED.
+
+## Exact current-source Actions
+
+All IDs below are pinned to `4a9b706be9041f4ffa8ac997080bf0b40565a53e`:
+- XY-C1 Firmware Validation #47068787764: IN_PROGRESS; job had completed source/policy checks and was at the `Build XY-C1` step. TRX verification and artifact upload were still pending.
+- AliyunDrive WebDAV lifecycle #47068788073: SUCCESS.
+- DDNSTO lifecycle #47068788167: SUCCESS.
+- FRP asynchronous lifecycle #47068787581: SUCCESS.
+- Process lifecycle inventory #47068787877: SUCCESS.
+- Process inventory/lifecycle fail-closed #47068788111: SUCCESS.
+- AI handoff documentation contract #47068787780: SUCCESS (this handoff update will trigger a new exact-SHA documentation run).
+- EEPROM MTD policy #47068787632 and USB storage hotplug #47068788101: SUCCESS.
+- NVRAM transaction boundary audit #47068787898: IN_PROGRESS.
+- A previous exact-source XY-C1 run on `690bfc7e0bdbcc071fc6ed53b1f17e61cfc813bd` (#47068362562) was also still IN_PROGRESS at last inspection; the descendant run #47068787764 is the one to use for current firmware evidence.
 
 ## Active task
 
-Continue closing `flash_firmware()` rollback gaps by accounting for every service stopped by `stop_services(0)`. Remaining optional services needing identity/config/dependency review include Ralink IAPP, Shadowsocks and its tunnel, DDNS.to, SQM, AliyunDrive WebDAV, WireGuard, AliDDNS and FRP. Do not infer daemon names from package names or blindly start services.
+Continue closing firmware rollback coverage for optional services stopped by `stop_services(0)`. Current gaps still needing a source/identity/dependency review include AliDDNS, WireGuard, SQM, Shadowsocks/tunnel and Ralink IAPP. Do not infer process identity from package names or issue unconditional starts.
+
+AliDDNS deserves particular care: its launcher currently performs NVRAM enable initialization before dispatch and defines relevant keeper identity/lifecycle helpers in the later enabled-service path. A status command must not bypass or weaken the existing exact process-identity and lock protections; first restructure or isolate only the required NVRAM-independent identity path with tests.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and the frozen backup ref once, then inspect Actions on the live SHA; do not repeat the already-completed startup audit.
-2. Continue from the remaining `stop_services(0)` list. Inspect FRP's exact daemon identity and stop/start semantics, then select the next independently safe service group.
-3. Extend the tri-state policy, source wiring, reverse-teardown regression and both firmware rollback source contracts in one logical slice. Update every complete-snapshot fixture whenever the enum changes.
-4. Commit one complete tree/commit on the observed main parent, update `main` only with `force:false` and `expected_sha`, then inspect Actions for that exact commit. PENDING checks do not block independent implementation.
+1. Fetch live `main` and the frozen backup ref once. Confirm main is this handoff commit's parent/descendant and the backup remains unchanged; do not repeat the old full startup audit.
+2. Poll exact-current-source XY-C1 #47068787764 and NVRAM audit #47068787898. If XY-C1 fails, inspect the failing step/log on that SHA and fix only the demonstrated defect. If it passes, verify TRX and artifact results before making any L3 claim.
+3. Continue the next independently safe `stop_services(0)` gap, starting with a design review of AliDDNS status/identity ordering or WireGuard interface-state semantics; add regression and firmware rollback wiring only after presence/absence/unknown states and restore ordering are provable.
+4. Use one complete Git tree/commit per logical task, update main only with `force:false` and `expected_sha`, and inspect Actions for that exact commit. Do not wait on unrelated PENDING checks.
 
 ## Mandatory handoff checkpoint
 
-Every session MUST inspect live repository state and make an end-of-session handoff accuracy decision. Update this file when the active source SHA, terminal CI evidence, or first next action materially changes; if it remains accurate, do not create a no-op commit.
+Update this file whenever the active source SHA, terminal CI evidence or first next action materially changes. Preserve all history below this marker.
 
 ## Cross-session execution mandate
 
