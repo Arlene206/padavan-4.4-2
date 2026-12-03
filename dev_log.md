@@ -1,3 +1,11 @@
+## 2026-12-03 — Add fail-closed AliDDNS keeper status
+
+- Added `/usr/bin/aliddns.sh status` under the existing lifecycle flock. It returns 0 for an exact keeper match, 3 only for a complete inventory with no keeper, and 4 when procfs/process identity cannot be confirmed. Lock path, setup, missing flock, contention/timeout and unexpected wrapper results fail closed to UNKNOWN.
+- Status bypasses NVRAM initialization/enable handling, optional helper provisioning and `initconfig`; it is read-only. Existing start/stop/restart/check actions remain unchanged.
+- Added direct and lock-wrapper regressions for RUNNING, ABSENT, UNKNOWN, NVRAM independence and lock-path failure, plus source-contract assertions. No local shell execution is claimed; exact-SHA Actions remain authoritative.
+
+---
+
 ## 2026-12-03 — Preserve WireGuard across firmware-update abort
 
 - Added a read-only `wireguard.sh status` contract based on the managed `wg0` interface: exit 0=present, 3=confirmed absent, 4=inspection failure/unknown. It only calls `ip link show`; it does not read NVRAM or modify interface, firewall or key state.

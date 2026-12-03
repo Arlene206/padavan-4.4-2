@@ -89,8 +89,10 @@ aliddns_enable_initialize() {
 	return 0
 }
 
-aliddns_enable_initialize || exit $?
-if [ "$aliddns_enable" != "0" ] ; then
+if [ "$ACTION" != "status" ]; then
+	aliddns_enable_initialize || exit $?
+fi
+if [ "$ACTION" != "status" ] && [ "$aliddns_enable" != "0" ] ; then
 #nvramshow=`nvram showall | grep '=' | grep aliddns | awk '{print gensub(/'"'"'/,"'"'"'\"'"'"'\"'"'"'","g",$0);}'| awk '{print gensub(/=/,"='\''",1,$0)"'\'';";}'` && eval $nvramshow
 
 aliddns_nvram_read_checked aliddns_interval || exit $?
@@ -151,7 +153,7 @@ aliddns_renum=$aliddns_nvram_value
 
 fi
 
-if [ ! -z "$(echo $scriptfilepath | grep -v "/tmp/script/" | grep aliddns)" ] && [ ! -s "$ALIDDNS_HELPER" ]; then
+if [ "$ACTION" != "status" ] && [ ! -z "$(echo $scriptfilepath | grep -v "/tmp/script/" | grep aliddns)" ] && [ ! -s "$ALIDDNS_HELPER" ]; then
 	if [ ! -d "$ALIDDNS_HELPER_DIR" ] && [ ! -e "$ALIDDNS_HELPER_DIR" ] && [ ! -L "$ALIDDNS_HELPER_DIR" ]; then
 		(umask 077; mkdir "$ALIDDNS_HELPER_DIR") 2>/dev/null
 	fi
@@ -1523,6 +1525,16 @@ aliddns_lifecycle_control_start() {
 
 aliddns_lifecycle_locked_action() {
 	case "$1" in
+		status)
+			# Only a complete exact keeper inventory can prove absence.
+			if ! aliddns_find_keeper_pids; then
+				return 4
+			fi
+			if [ -n "$ALIDDNS_KEEPER_PIDS" ]; then
+				return 0
+			fi
+			return 3
+			;;
 		start|restart)
 			aliddns_lifecycle_control_start
 			;;
@@ -1542,9 +1554,34 @@ aliddns_lifecycle_lock_run() {
 	aliddns_action="$1"
 	aliddns_wait_seconds="${2:-10}"
 	case "$aliddns_action" in
-		start|stop|restart|check) ;;
+		start|stop|restart|check|status) ;;
 		*) return 2 ;;
 	esac
+	if [ "$aliddns_action" = "status" ]; then
+		case "$aliddns_wait_seconds" in
+			''|*[!0-9]*) return 4 ;;
+		esac
+		aliddns_lock_file="$(aliddns_lifecycle_lock_path)" || return 4
+		if ! aliddns_lifecycle_lock_prepare "$aliddns_lock_file"; then
+			logger -t "AliDDNS" "生命周期锁准备失败，无法确认keeper状态"
+			return 4
+		fi
+		if ! command -v flock >/dev/null 2>&1; then
+			logger -t "AliDDNS" "系统缺少flock，无法确认keeper状态"
+			return 4
+		fi
+		if aliddns_lifecycle_lock_execute "$aliddns_lock_file" "$aliddns_wait_seconds" \
+			aliddns_lifecycle_locked_action status; then
+			aliddns_status_result=0
+		else
+			aliddns_status_result=$?
+		fi
+		case "$aliddns_status_result" in
+			0|3|4) return "$aliddns_status_result" ;;
+			*) return 4 ;;
+		esac
+	fi
+
 	case "$aliddns_wait_seconds" in
 		''|*[!0-9]*) return 1 ;;
 	esac
@@ -1630,10 +1667,12 @@ initconfig () {
 	return "$ddns_init_status"
 }
 
-initconfig
+if [ "$ACTION" != "status" ]; then
+	initconfig
+fi
 
 case $ACTION in
-start|stop|restart|check)
+start|stop|restart|check|status)
 	aliddns_lifecycle_lock_run "$ACTION"
 	;;
 keep)

@@ -99,6 +99,26 @@ lifecycle_lock_prepare = function_body(source, "aliddns_lifecycle_lock_prepare()
 lifecycle_lock_execute = function_body(source, "aliddns_lifecycle_lock_execute() {")
 lifecycle_control_start = function_body(source, "aliddns_lifecycle_control_start() {")
 lifecycle_locked_action = function_body(source, "aliddns_lifecycle_locked_action() {")
+
+status_action = lifecycle_locked_action.split('status)', 1)[1].split('start|restart)', 1)[0]
+require("aliddns_find_keeper_pids" in status_action and
+        "ALIDDNS_KEEPER_PIDS" in status_action and
+        "return 0" in status_action and "return 3" in status_action and
+        "return 4" in status_action,
+        "status must map the exact keeper inventory to RUNNING/ABSENT/UNKNOWN")
+require('if [ "$ACTION" != "status" ]; then' in source and
+        'if [ "$ACTION" != "status" ] && [ "$aliddns_enable" != "0" ] ; then' in source and
+        'if [ "$ACTION" != "status" ] && [ ! -z "$(echo $scriptfilepath' in source and
+        'if [ "$ACTION" != "status" ]; then\n\tinitconfig' in source,
+        "status must bypass NVRAM initialization, helper provisioning and initconfig")
+require("0|3|4) return" in lifecycle_lock_run and
+        "*) return 4" in lifecycle_lock_run and
+        'aliddns_lifecycle_lock_path)" || return 4' in lifecycle_lock_run and
+        'aliddns_lifecycle_lock_prepare "$aliddns_lock_file"' in lifecycle_lock_run and
+        "command -v flock" in lifecycle_lock_run,
+        "status must fail closed for lock setup and unexpected execution results")
+require("start|stop|restart|check|status)" in source,
+        "public dispatcher must route status through the lifecycle lock")
 lifecycle_lock_run = function_body(source, "aliddns_lifecycle_lock_run() {")
 keeper_pid_matches = function_body(source, "aliddns_keeper_pid_matches() {")
 find_keeper_pids = function_body(source, "aliddns_find_keeper_pids() {")
@@ -323,7 +343,7 @@ require('exec 9>>"$aliddns_lock_file"' in lifecycle_lock_execute and
         '[ "$aliddns_lock_attempt" -ge "$aliddns_wait_seconds" ]' in lifecycle_lock_execute and
         'exec 9>&-' in lifecycle_lock_execute,
         "AliDDNS lifecycle operations must share a bounded BusyBox descriptor flock")
-require('start|stop|restart|check' in lifecycle_lock_run and
+require('start|stop|restart|check|status' in lifecycle_lock_run and
         'aliddns_lifecycle_lock_prepare "$aliddns_lock_file"' in lifecycle_lock_run and
         'aliddns_lifecycle_lock_execute "$aliddns_lock_file"' in lifecycle_lock_run and
         'aliddns_lifecycle_lock_run "$ACTION"' in source and
@@ -393,6 +413,10 @@ require('aliddns_find_keeper_pids || return 1' in lifecycle_check and
         "failed process discovery or stop must prevent the next keeper from starting")
 for marker in (
     "AliDDNS keeper process identity matches exact script/keep argv: PASS",
+               "AliDDNS status is read-only and lock-serialized with RUNNING/ABSENT/UNKNOWN: PASS",
+               "direct status did not map confirmed absence to exit 3",
+               "locked status did not preserve UNKNOWN exit 4",
+               "lock-path failure did not map to UNKNOWN exit 4",
     "AliDDNS keeper stop uses TERM grace then bounded KILL postcondition: PASS",
     "AliDDNS interrupted TERM wait refuses premature KILL: PASS",
     "AliDDNS interrupted post-KILL wait remains an incomplete stop: PASS",

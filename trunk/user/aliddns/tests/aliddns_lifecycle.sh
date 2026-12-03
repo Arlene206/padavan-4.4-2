@@ -645,6 +645,83 @@ aliddns_find_keeper_pids
 }
 echo "AliDDNS keeper process identity matches exact script/keep argv: PASS"
 
+# Firmware status is a read-only, lock-serialized view of the exact keeper set.
+: > "$ACTION_LOG"
+aliddns_lifecycle_locked_action status || {
+	echo "FAIL: direct status did not report the existing keeper as RUNNING" >&2
+	exit 1
+}
+aliddns_lifecycle_lock_run status || {
+	echo "FAIL: locked status did not report the existing keeper as RUNNING" >&2
+	exit 1
+}
+[ ! -s "$ACTION_LOG" ] || {
+	echo "FAIL: status unexpectedly consulted NVRAM" >&2
+	exit 1
+}
+
+mv "$PROC_ROOT/101/cmdline" "$TEST_DIR/101.cmdline.saved"
+if aliddns_lifecycle_locked_action status; then
+	echo "FAIL: direct status treated an empty keeper inventory as RUNNING" >&2
+	exit 1
+else
+	status_result=$?
+fi
+[ "$status_result" -eq 3 ] || {
+	echo "FAIL: direct status did not map confirmed absence to exit 3" >&2
+	exit 1
+}
+if aliddns_lifecycle_lock_run status; then
+	echo "FAIL: locked status treated an empty keeper inventory as RUNNING" >&2
+	exit 1
+else
+	status_result=$?
+fi
+[ "$status_result" -eq 3 ] || {
+	echo "FAIL: locked status did not preserve confirmed absence exit 3" >&2
+	exit 1
+}
+mv "$TEST_DIR/101.cmdline.saved" "$PROC_ROOT/101/cmdline"
+
+mkdir -p "$TEST_DIR/unknown-proc/self"
+ALIDDNS_PROC_ROOT="$TEST_DIR/unknown-proc"
+if aliddns_lifecycle_locked_action status; then
+	echo "FAIL: direct status treated incomplete procfs as RUNNING" >&2
+	exit 1
+else
+	status_result=$?
+fi
+[ "$status_result" -eq 4 ] || {
+	echo "FAIL: direct status did not map UNKNOWN to exit 4" >&2
+	exit 1
+}
+if aliddns_lifecycle_lock_run status; then
+	echo "FAIL: locked status treated UNKNOWN as RUNNING" >&2
+	exit 1
+else
+	status_result=$?
+fi
+[ "$status_result" -eq 4 ] || {
+	echo "FAIL: locked status did not preserve UNKNOWN exit 4" >&2
+	exit 1
+}
+ALIDDNS_PROC_ROOT="$PROC_ROOT"
+
+aliddns_lifecycle_lock_path() { return 1; }
+if aliddns_lifecycle_lock_run status; then
+	echo "FAIL: status succeeded without resolving its lifecycle lock" >&2
+	exit 1
+else
+	status_result=$?
+fi
+[ "$status_result" -eq 4 ] || {
+	echo "FAIL: lock-path failure did not map to UNKNOWN exit 4" >&2
+	exit 1
+}
+aliddns_lifecycle_lock_path() { printf '%s\n' "$LOCK_FILE"; }
+echo "AliDDNS status is read-only and lock-serialized with RUNNING/ABSENT/UNKNOWN: PASS"
+
+
 # Malformed one-letter task states are not valid Linux procfs observations.
 mkdir -p "$PROC_ROOT/109"
 write_proc_stat 109 1090 Q
