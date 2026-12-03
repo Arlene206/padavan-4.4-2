@@ -214,7 +214,9 @@ printf '%s\n' '123 456' > "$FAKE_RUNNING_FILE"
 FAKE_KILL_FAIL=0 FAKE_KILL_KEEP=0
 export FAKE_KILL_FAIL FAKE_KILL_KEEP
 run_status 0 stop
-[ "$(cat "$FAKE_SIGNAL_LOG")" = "$(printf '%s\n' '-TERM 123' '-TERM 456')" ]
+[ "$(wc -l < "$FAKE_SIGNAL_LOG" | tr -d ' ')" = 2 ]
+[ "$(sed -n '1p' "$FAKE_SIGNAL_LOG")" = '-TERM 123' ]
+[ "$(sed -n '2p' "$FAKE_SIGNAL_LOG")" = '-TERM 456' ]
 [ ! -s "$FAKE_STOP_LOG" ]
 [ ! -e "$FAKE_RUNNING_FILE" ]
 

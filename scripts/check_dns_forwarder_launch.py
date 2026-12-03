@@ -162,6 +162,9 @@ assert 'start-stop-daemon -S -b -x "$dns_forwarder_bin" --' in launcher_script
 assert 'grep -F "$DNS_FORWARDER_BIN" "$FAKE_LAUNCH_LOG"' in lifecycle_test
 assert "-lt 18" in lifecycle_test
 assert "-lt 19" not in lifecycle_test
+assert "wc -l <" in lifecycle_test
+assert "sed -n" in lifecycle_test
+assert "sh -x trunk/user/dns-forwarder/tests/dns_forwarder_lifecycle.sh" not in workflow
 assert "launcher returned success but no daemon appeared" in launcher_script
 assert "restart aborted because stop did not complete" in launcher_script
 assert "nvram get_checked" in launcher_script
