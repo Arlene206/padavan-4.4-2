@@ -1,3 +1,11 @@
+## 2026-12-04 — Keep Redsocks ipset probe errors fail-closed
+
+- Parent main SHA: `516bf0563f0f6fd7f45906dad92af48d7d31f5a1`.
+- Extended the stale-marker recovery regression to inject a failed `ipset list china` while the existing set and marker are both present. The rebuild path must then fail when the staging rename collides with the existing set, clean the private stage, and leave the active ipset, marker and firewall rules unchanged.
+- Added a source-contract assertion for the injected probe error. The production stale-marker repair and its missing-set regression passed exact-head Redsocks lifecycle #47185476785 on SHA `516bf0563f0f6fd7f45906dad92af48d7d31f5a1`; this test-only follow-up requires its own exact-head run.
+
+---
+
 ## 2026-12-04 — Recover Redsocks ipset when its marker outlives the kernel set
 
 - Parent main SHA: `781db47e7ba1c8302d03e3d4540f1b076648126e`.

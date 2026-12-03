@@ -522,6 +522,7 @@ ipset() {
       printf '%s\n' "$second" >> "$target_file"
       ;;
     list)
+      [[ "${TEST_IPSET_FAIL_LIST:-}" != "$first" ]] || return 24
       [[ -f "$TEST_IPSET_DIR/$first" ]]
       ;;
     -W)
@@ -744,6 +745,26 @@ cmp -s "$CNZONE_FILE" "$TEST_IPSET_DIR/china" ||
   fail "stale marker suppressed recreation of the missing live ipset"
 [[ -f "$LOCK" ]] || fail "missing live ipset recovery discarded the persistent marker"
 echo "Redsocks stale marker detects and rebuilds a missing live ipset: PASS"
+
+# A failed live-set probe is not permission to replace an existing set. The
+# staging rename must collide safely and leave the active firewall untouched.
+cp "$TEST_IPSET_DIR/china" "$TEST_TMP/expected-probed-ipset"
+before_iptables_log=$(wc -l < "$TEST_IPTABLES_LOG" | tr -d ' ')
+TEST_IPSET_FAIL_LIST=china
+if func_iptables; then fail "unavailable ipset listing was treated as a missing set"; else ipset_status=$?; fi
+[[ "$ipset_status" != 0 ]] || fail "failed ipset listing returned success"
+cmp -s "$TEST_IPSET_DIR/china" "$TEST_TMP/expected-probed-ipset" ||
+  fail "failed ipset listing replaced the existing set"
+[[ -f "$LOCK" ]] || fail "failed ipset listing discarded its valid marker"
+[[ "$(wc -l < "$TEST_IPTABLES_LOG" | tr -d ' ')" == "$before_iptables_log" ]] ||
+  fail "failed ipset listing touched active firewall rules"
+shopt -s nullglob
+staged_ipsets=( "$TEST_IPSET_DIR"/rs_tmp_* )
+[[ "${#staged_ipsets[@]}" == 0 ]] || fail "failed ipset listing leaked a staging set"
+shopt -u nullglob
+unset TEST_IPSET_FAIL_LIST
+func_iptables || fail "ipset listing retry did not restore firewall policy"
+echo "Redsocks failed ipset probes preserve the existing set and firewall: PASS"
 
 # First-time setup has no live set to swap, so the staged set must be renamed.
 rm -f "$LOCK" "$TEST_IPSET_DIR/china"

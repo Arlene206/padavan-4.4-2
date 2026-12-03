@@ -226,6 +226,10 @@ require('if [ "$marker_ready" -eq 1 ] &&' in firewall and
         'Redsocks ipset marker is stale' in firewall and
         firewall.index('! ipset list "$SET_NAME"') < firewall.index('redsocks_ipset_replace_from_zone'),
         "a persistent marker must not suppress recovery when its kernel ipset disappeared")
+require('TEST_IPSET_FAIL_LIST' in test and
+        'failed ipset probes preserve the existing set and firewall' in test and
+        'unavailable ipset listing was treated as a missing set' in test,
+        "an inconclusive ipset listing must fail closed without replacing an existing set or touching firewall rules")
 require('if [ "$zone_updated" -eq 1 ]; then\n\t\tmarker_ready=0' in firewall and
         firewall.index('marker_ready=0') < firewall.index('redsocks_ipset_replace_from_zone') <
         firewall.index('func_save || return $?') < firewall.index('func_clean || return $?'),
