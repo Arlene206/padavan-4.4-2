@@ -62,10 +62,11 @@ static unsigned long long getOctal(char *str, int len)
 #define GET_OCTAL(a) getOctal((a), sizeof(a))
 
 /* "global" is 0 or 1 */
-static void process_pax_hdr(archive_handle_t *archive_handle, unsigned sz, int global)
+static int process_pax_hdr(archive_handle_t *archive_handle, unsigned sz, int global)
 {
 	char *buf, *p;
 	unsigned blk_sz;
+	int malformed = 0;
 
 	blk_sz = (sz + 511) & (~511);
 	p = buf = xmalloc(blk_sz + 1);
@@ -92,6 +93,7 @@ static void process_pax_hdr(archive_handle_t *archive_handle, unsigned sz, int g
 		 || *end != ' '
 		) {
 			bb_error_msg("malformed extended header, skipped");
+			malformed = 1;
 			// More verbose version:
 			//bb_error_msg("malformed extended header at %"OFF_FMT"d, skipped",
 			//		archive_handle->offset - (sz + len));
@@ -129,6 +131,7 @@ static void process_pax_hdr(archive_handle_t *archive_handle, unsigned sz, int g
 	}
 
 	free(buf);
+	return malformed ? -1 : 0;
 }
 
 char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
@@ -365,7 +368,15 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 #endif
 			goto skip_ext_hdr;
 		}
-		process_pax_hdr(archive_handle, file_header->size, (tar.typeflag == 'g'));
+		if (process_pax_hdr(archive_handle, file_header->size, (tar.typeflag == 'g')) != 0) {
+#if ENABLE_FEATURE_TAR_GNU_EXTENSIONS
+			/* A malformed PAX record also terminates pending GNU L/K metadata. */
+			free(p_longname);
+			p_longname = NULL;
+			free(p_linkname);
+			p_linkname = NULL;
+#endif
+		}
 		goto again_after_align;
 #if ENABLE_FEATURE_TAR_GNU_EXTENSIONS
 /* See http://www.gnu.org/software/tar/manual/html_node/Extensions.html */

@@ -44,6 +44,15 @@ def main():
     require("bb_tar_extended_header_size_is_bounded(file_header->size)" in pax,
             "PAX/global-PAX size must be checked before its allocation")
     pax_skip = pax.split("if (!bb_tar_extended_header_size_is_bounded", 1)[1]
+    malformed_pax = between(parser, "static int process_pax_hdr(", "char FAST_FUNC get_header_tar")
+    require("malformed = 1;" in malformed_pax
+            and "return malformed ? -1 : 0;" in malformed_pax,
+            "malformed in-buffer PAX records must report failure to the caller")
+    malformed_cleanup = parser.split("A malformed PAX record also terminates", 1)[1]
+    for pending in ("p_longname", "p_linkname"):
+        require("free(%s);" % pending in malformed_cleanup
+                and "%s = NULL;" % pending in malformed_cleanup,
+                "malformed PAX must discard pending GNU extension state: " + pending)
     for pending in ("p_longname", "p_linkname"):
         require("free(%s);" % pending in pax_skip
                 and "%s = NULL;" % pending in pax_skip,
@@ -86,6 +95,8 @@ def main():
             and "assert_oversized_pax_header_is_skipped" in integration
             and "GNU L name metadata survived an oversized PAX header" in integration
             and "stale GNU K metadata survived oversized PAX" in integration
+            and "malformed PAX left stale GNU L name metadata active" in integration
+            and "malformed PAX left stale GNU K link metadata active" in integration
             and "assert_symlink_parent_does_not_escape" in integration,
             "archive integration must cover extended-header limits and symlink-parent containment")
 

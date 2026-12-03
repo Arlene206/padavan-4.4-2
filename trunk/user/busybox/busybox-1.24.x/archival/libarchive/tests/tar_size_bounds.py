@@ -82,25 +82,56 @@ def assert_malformed_pax_length_does_not_skip_following_member(busybox):
         pax_header = make_header(
             "PaxHeaders/test", b"x", octal_field(len(pax_record), 12)
         )
-        next_header = make_header("survivor.txt", b"0", octal_field(2, 12))
+        stale_name = b"stale-name\0"
+        longname_header = make_header(
+            "././@LongLink", b"L", octal_field(len(stale_name), 12)
+        )
+        survivor_payload = b"ok"
+        next_header = make_header(
+            "survivor.txt", b"0", octal_field(len(survivor_payload), 12)
+        )
+
+        target_payload = b"target"
+        target_header = make_header(
+            "target-file", b"0", octal_field(len(target_payload), 12)
+        )
+        stale_link = b"stale-target\0"
+        longlink_header = make_header(
+            "././@LongLink", b"K", octal_field(len(stale_link), 12)
+        )
+        hardlink_header = make_header(
+            "survivor-link", b"1", octal_field(0, 12), linkname=b"target-file"
+        )
+
         archive.write_bytes(
-            pax_header
-            + pax_record.ljust(512, b"\0")
-            + next_header
-            + b"ok"
-            + bytes(510)
-            + bytes(1024)
+            longname_header + padded_tar_data(stale_name)
+            + pax_header + padded_tar_data(pax_record)
+            + next_header + padded_tar_data(survivor_payload)
+            + target_header + padded_tar_data(target_payload)
+            + longlink_header + padded_tar_data(stale_link)
+            + pax_header + padded_tar_data(pax_record)
+            + hardlink_header + bytes(1024)
         )
 
         result = run_tar(busybox, archive, output)
         survivor = output / "survivor.txt"
+        stale = output / "stale-name"
+        target = output / "target-file"
+        hardlink = output / "survivor-link"
         if result.returncode != 0:
             raise AssertionError(
                 "malformed PAX record prevented later member extraction: %s"
                 % result.stderr
             )
-        if not survivor.is_file() or survivor.read_bytes() != b"ok":
+        if not survivor.is_file() or survivor.read_bytes() != survivor_payload:
             raise AssertionError("valid member after malformed PAX record was lost")
+        if stale.exists() or stale.is_symlink():
+            raise AssertionError("malformed PAX left stale GNU L name metadata active")
+        if not target.is_file() or not hardlink.is_file():
+            raise AssertionError("hard link after malformed PAX was not created")
+        if (target.stat().st_dev != hardlink.stat().st_dev
+                or target.stat().st_ino != hardlink.stat().st_ino):
+            raise AssertionError("malformed PAX left stale GNU K link metadata active")
 
 
 def assert_empty_symlink_target_is_rejected(busybox):
