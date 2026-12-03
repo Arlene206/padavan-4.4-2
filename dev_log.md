@@ -1,3 +1,13 @@
+## 2026-12-03 — Close the XY-C1 path-filter gap for PID 1 headers
+
+- Parent main SHA: c6d63cf08b254efe57a04d02eb499218385f60a7.
+- Audited all quoted local headers directly included by `trunk/user/rc/src/init.c` against `.github/workflows/xy-c1-firmware-validation.yml` push paths. Six were missing: `gpio_pins.h`, `pid1_signal_policy.h`, `pid1_console_policy.h`, `init_mdev_config_file.h`, `nvram_device_node_policy.h` and `boot_device_node_policy.h`.
+- Added those six paths so changing any direct PID 1 header triggers the cross-build. Added a source-checker contract that validates every direct include against the workflow path list; MDEV and Process invoke this checker and watch the checker file.
+- c6 MDEV, Process, USB, AliyunDrive, NVRAM, HTTPD and related security/lifecycle Actions passed. XY-C1 #47162808551 passed Build/TRX/artifact for 13dff, but that SHA predates c6's child-reaper header change; no exact-c6 L3 claim is made. The workflow-file edit in this commit is expected to trigger a matching-head XY-C1 run.
+- Physical router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Retry PID 1 child reaping after unexpected waitpid failures
 
 - Parent main SHA: 18e9eaba078eb9a159e15f4b77bbf32b15dee48c.

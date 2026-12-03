@@ -30,6 +30,7 @@ script = (root / "trunk/user/scripts/files/sbin/dev_init.sh").read_text()
 copyscripts = (root / "trunk/user/scripts/files/usr/bin/copyscripts.sh").read_text()
 workflow = (root / ".github/workflows/process-lifecycle-regression.yml").read_text()
 mdev_workflow = (root / ".github/workflows/init-mdev-security.yml").read_text()
+xy_workflow = (root / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
 retry_policy = (root / "trunk/user/rc/src/init_mdev_retry_policy.h").read_text()
 retry_test = (root / "trunk/user/rc/src/tests/init_mdev_retry_policy.c").read_text()
 clock_policy = (root / "trunk/user/rc/src/pid1_clock_policy.h").read_text()
@@ -1923,3 +1924,11 @@ assert "return read_status;" in switch_link
 
 print("Switch link NVRAM error propagation and all-port preflight contract: PASS")
 
+
+# Every direct header included by PID 1 init.c must trigger a firmware build.
+xy_push_trigger = xy_workflow.split("  push:", 1)[1].split("\njobs:", 1)[0]
+for included_header in re.findall(r'^#include\s+"([^"\n]+)"', init, re.MULTILINE):
+    dependency = "trunk/user/rc/src/" + included_header
+    assert '"' + dependency + '"' in xy_push_trigger, (
+        "XY-C1 firmware validation does not watch a PID 1 init.c dependency: " + dependency
+    )

@@ -13,27 +13,29 @@ If checkpoint facts and first action remain accurate, explicitly conclude the ch
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Parent SHA for the PID 1 reaper unexpected-error recovery slice: `18e9eaba078eb9a159e15f4b77bbf32b15dee48c`. Fetch live main before each further write.
+- Parent SHA for this firmware-trigger dependency repair: `c6d63cf08b254efe57a04d02eb499218385f60a7`. Fetch live main before every further write.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and immutable.
 - Legacy PR #1 remains closed and unmerged.
-- Product-source commit `13dff7ee72854509a0851cfdbeef9fbfec2c1776` has exact XY-C1 run #47162808551 still building at the last poll (job #144454689502). Build was in progress; TRX verification and artifact upload were pending. Do not claim L3 until all three pass. L4 remains NOT VERIFIED.
-- Exact 18e9 checker-only commit Actions MDEV #47163185665 and Process #47163185582 passed. AliyunDrive #47163185701 and USB storage #47163185632 also passed. The 13dff NVRAM transaction-boundary #47162808606 passed. The earlier MDEV/Process checker failure on 13dff was corrected in 18e9; do not re-open it unless a new exact-head run fails.
+- Exact c6 Actions completed successfully for MDEV #47164800854, Process fail-closed #47164800846, Process inventory #47164800650, USB #47164800938, AliyunDrive #47164800595, NVRAM #47164800832, HTTPD #47164801308, MiniUPnP NFQUEUE #47164800804, UDP #47164800589, select #47164800795, 802.1x #47164800887, emergency shutdown #47164800623, AP/router mode #47164800835, notification queue #47164800583, and AI handoff #47164801164.
+- XY-C1 run #47162808551 for SHA `13dff7ee72854509a0851cfdbeef9fbfec2c1776` completed SUCCESS: Build XY-C1, Verify TRX output and artifact upload all passed. That SHA predates c6's `pid1_signal_policy.h` child-reaper change.
+- No XY-C1 run triggered for c6 SHA `c6d63cf08b254efe57a04d02eb499218385f60a7`. Confirmed path-filter defect: the workflow watched `init.c` but omitted six direct headers included by it, including `pid1_signal_policy.h`. Therefore the successful 13dff firmware build cannot be used as exact-source L3 evidence for c6. This commit adds the missing paths and a static checker contract; its workflow-file change is itself included in the XY-C1 push path filter and should trigger an exact-head build.
+- Physical router L4 remains NOT VERIFIED.
 
 ## Active task
 
-### Keep PID 1 child reaping retryable after unexpected waitpid errors
+### Ensure every direct PID 1 init.c header dependency triggers XY-C1 firmware validation
 
-- `pid1_signal_reap_available_children()` already bounded SIGCHLD-handler work by child count and EINTR retries. However, after any other `waitpid(-1, ..., WNOHANG)` error it simply broke with `reap_pending=0`. Since `ECHILD` is the only normal terminal error, an unexpected errno (or a failure without errno) could leave zombies/recovery-shell completion unobserved with no later SIGCHLD wakeup.
-- This slice sets `reap_pending` for negative waitpid results other than ECHILD. PID 1's existing main-context path retries the drain after a one-second pause; a later ECHILD or no-more-ready-child result clears pending normally. It does not log or perform non-async-safe work in the signal handler.
-- Added regression for EIO -> deferred pending -> main-context exact child reap -> ECHILD completion, plus an errno-less failure. Existing bounded EINTR/child-storm tests remain intact.
-- Exact 18e9 MDEV #47163185665 and Process #47163185582 passed; AliyunDrive #47163185701 and USB storage #47163185632 passed. Product-source XY-C1 #47162808551 still building, no L3 claim. Physical L4 NOT VERIFIED.
+- `trunk/user/rc/src/init.c` directly includes 13 local headers. The XY-C1 `push.paths` filter covered only seven of those dependencies; it omitted `gpio_pins.h`, `pid1_signal_policy.h`, `pid1_console_policy.h`, `init_mdev_config_file.h`, `nvram_device_node_policy.h` and `boot_device_node_policy.h`.
+- The omission allowed production C header changes to bypass the XY-C1 cross-build even though `init.c` itself was covered. This is a CI correctness gap rather than a runtime behavior change.
+- This slice adds all six missing direct include paths to the XY-C1 workflow and makes `check_dev_init_boot.py` assert that every quoted local header included by `init.c` appears in the XY-C1 push filter. MDEV and Process already invoke this checker and both watch the checker file, so the contract is exercised on this commit.
+- c6's PID 1 reaper implementation and regression had successful MDEV and Process checks; c6's full related Actions listed above are green.
 
 ## Verification boundary
 
-- MDEV and Process workflows compile `pid1_signal_policy.c` as GNU89 with ASan/UBSan; this new slice will trigger both exact-head checks.
-- No local checkout is available here, so do not claim local compilation. Wait for exact-head CI.
+- No local checkout is available in this execution; source checker and exact-head GitHub Actions provide validation.
+- The next XY-C1 run must match the resulting main SHA exactly. Require `Build XY-C1`, `Verify TRX output` and artifact upload to pass before claiming L3 for the c6 product source carried into that tree.
 - Physical router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head push Actions for this reaper fix. Verify MDEV and Process execute the added unexpected-wait-error regression and static source check; inspect actual job logs if anything fails. Recheck XY-C1 #47162808551 Build/TRX/artifact before claiming L3. Then continue the next concrete PID 1 or RC startup-result propagation defect, keeping the backup frozen.
+Fetch live main and its exact-head push Actions. Confirm XY-C1 Firmware Validation was triggered on this exact commit by the workflow-file path and that Build XY-C1, TRX verification and artifact upload all pass. Confirm MDEV and Process execute the new direct-include trigger contract. If any run fails, inspect the first causal job log and repair atomically; otherwise continue the next concrete PID 1/RC defect without repeating the completed environment or reaper audits. Keep the backup frozen and L4 NOT VERIFIED.
