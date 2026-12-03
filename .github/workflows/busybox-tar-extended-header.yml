@@ -58,7 +58,10 @@ jobs:
           make -C "$BB_DIR" defconfig
           # BusyBox 1.24's date applet references stime(), removed from modern glibc.
           # The host test only needs tar, so exclude date from this throwaway config.
-          sed -i 's/^CONFIG_DATE=y$/# CONFIG_DATE is not set/' "$BB_DIR/.config"
+          sed -i \
+            -e 's/^CONFIG_DATE=y$/# CONFIG_DATE is not set/' \
+            -e 's/^CONFIG_FEATURE_INETD_RPC=y$/# CONFIG_FEATURE_INETD_RPC is not set/' \
+            "$BB_DIR/.config"
           yes "" | make -C "$BB_DIR" oldconfig
           make -C "$BB_DIR" -j2 busybox
       - name: Exercise malformed and oversized GNU/PAX archives
