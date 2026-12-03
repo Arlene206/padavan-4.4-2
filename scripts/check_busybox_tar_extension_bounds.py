@@ -171,11 +171,14 @@ def main():
         "#endif",
     )
     selinux_reset = data_extract.split(" ret: ;", 1)[1]
-    require("if (setfscreatecon(sctx) != 0)" in selinux_setup
+    require("int sctx_set = 0;" in selinux_setup
+            and "if (setfscreatecon(sctx) != 0)" in selinux_setup
             and 'bb_perror_msg_and_die("cannot set SELinux creation context")' in selinux_setup
-            and "if (sctx && setfscreatecon(NULL) != 0)" in selinux_reset
-            and 'bb_perror_msg_and_die("cannot reset SELinux creation context")' in selinux_reset,
-            "SELinux set/reset failures must abort before another member inherits an unintended context")
+            and selinux_setup.index("sctx_set = 1;") < selinux_setup.index("free(archive_handle->tar__sctx[PAX_NEXT_FILE]);")
+            and "if (sctx_set && setfscreatecon(NULL) != 0)" in selinux_reset
+            and 'bb_perror_msg_and_die("cannot reset SELinux creation context")' in selinux_reset
+            and "if (sctx && setfscreatecon(NULL) != 0)" not in selinux_reset,
+            "SELinux context lifetime must be tracked separately from a freed PAX string and set/reset failures must abort")
 
     hardlink_block = between(
         data_extract,

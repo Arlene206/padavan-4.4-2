@@ -24,11 +24,13 @@ void FAST_FUNC data_extract_all(archive_handle_t *archive_handle)
 
 #if ENABLE_FEATURE_TAR_SELINUX
 	char *sctx = archive_handle->tar__sctx[PAX_NEXT_FILE];
+	int sctx_set = 0;
 	if (!sctx)
 		sctx = archive_handle->tar__sctx[PAX_GLOBAL];
 	if (sctx) { /* setfscreatecon is 4 syscalls, avoid if possible */
 		if (setfscreatecon(sctx) != 0)
 			bb_perror_msg_and_die("cannot set SELinux creation context");
+		sctx_set = 1;
 		free(archive_handle->tar__sctx[PAX_NEXT_FILE]);
 		archive_handle->tar__sctx[PAX_NEXT_FILE] = NULL;
 	}
@@ -243,7 +245,7 @@ void FAST_FUNC data_extract_all(archive_handle_t *archive_handle)
 
  ret: ;
 #if ENABLE_FEATURE_TAR_SELINUX
-	if (sctx && setfscreatecon(NULL) != 0)
+	if (sctx_set && setfscreatecon(NULL) != 0)
 		bb_perror_msg_and_die("cannot reset SELinux creation context");
 #endif
 }

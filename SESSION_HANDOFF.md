@@ -12,7 +12,7 @@ If checkpoint facts and first action remain accurate, explicitly conclude the ch
 
 ## Current repository state
 
-- Main parent before this handoff/source checkpoint commit: `a86aa460c8a2d01884be3a3cda2d50f4f4ad076e`.
+- Main parent before this handoff/source checkpoint commit: `2c4938629e5af855a0c5960be42ad5645316659b`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
 - Product source includes PID 1 SIGUSR1 fail-closed initialization; DHCPv6 start rollback ownership with matching public prototype; VPN client VCL1 route-lease ownership, paired selector and contiguous netmask validation; VPN server bounded peer identity validation; Redsocks staged atomic ipset replacement.
 - No force-push has been used. All recent main writes are fast-forward commits guarded by expected parent SHA.
@@ -32,12 +32,13 @@ If checkpoint facts and first action remain accurate, explicitly conclude the ch
 - The 62d source-contract run #47201777087 exposed a stale unconditional-`xstrdup` checker expectation. Checker-only repair `d9f4393d80424623e3169527e3cec0a00c287545` fixed it; exact-head BusyBox tar #47202071355 PASSed GNU89/ASan/UBSan policy tests, source contract, safe-extract unit, host tar build and malformed/oversized PAX integration.
 - Exact-head embedded-NUL PAX path/linkpath guard and archive tests are committed as `dbf002c04c5ff3527ec3189fa685d74891965af4`. BusyBox tar #47202666223 PASSed GNU89/ASan/UBSan policy tests, source contract, safe-extract unit, host BusyBox tar build and archive integration; both NUL path and hardlink-target tests executed in the final integration step.
 - Optional `RHT.security.selinux` PAX context values now reject embedded NUL before `xstrdup()`; exact-head a86 source contract covered that branch, but host runtime does not compile SELinux support.
-- The extractor previously ignored both `setfscreatecon(context)` and `setfscreatecon(NULL)` return values. This could silently create entries under the wrong label or continue after a failed reset. This slice makes both failures fatal, preventing extraction from continuing with an unintended creation context.
+- Both SELinux context application and reset now fail closed on nonzero return values. Exact-head #2c4938629e5af855a0c5960be42ad5645316659b BusyBox tar #47203686353 PASSed the complete GNU89/ASan/UBSan, source-contract, safe-extract, host-build and archive-integration workflow.
+- The same code previously tested the local `sctx` pointer after freeing the per-file PAX context string. The pointer's value is no longer usable after the pointed allocation is freed; this slice records successful context application in an integer flag and uses that flag for the reset path, eliminating a post-free pointer test.
 - Global `path/linkpath` remain explicitly unsupported and rejected; unrelated global `comment=` is accepted. Empty per-file values clear GNU/PAX overrides and fall back to ustar. Do not change legitimate symlink-target semantics.
 
 ## Verification boundary
 
-- Exact validation ancestor: `a86aa460c8a2d01884be3a3cda2d50f4f4ad076e`; BusyBox tar #47203102181 PASSed after embedded-NUL guards for PAX path/linkpath and the SELinux context source contract. New SELinux set/reset failure handling needs exact-head validation.
+- Exact validation ancestor: `2c4938629e5af855a0c5960be42ad5645316659b`; BusyBox tar #47203686353 PASSed both context-set and context-reset source contracts, as well as all host archive tests. The `sctx_set` post-free-lifetime correction requires its own exact-head validation.
 - Exact-head a86 BusyBox tar run #47203102181 PASSed the complete host workflow: GNU89/ASan/UBSan policy, source contract, safe-extract unit, host BusyBox tar build and malformed/oversized PAX archive integration. SELinux-specific runtime behavior is not enabled in this host build; its branch is enforced by source contract only.
 - XY-C1 production-source run #47185476702: PASS. Jobs: [{"name":"Cross-build XY-C1 firmware","status":"completed","conclusion":"success"}]. Relevant build steps: [{"name":"Detect firmware production input changes","status":"completed","conclusion":"success"},{"name":"Build XY-C1","status":"completed","conclusion":"success"},{"name":"Verify TRX output","status":"completed","conclusion":"success"},{"name":"Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9","status":"completed","conclusion":"success"},{"name":"Report host-only validation","status":"completed","conclusion":"skipped"}]. L3 requires Build XY-C1, TRX verification and artifact upload all SUCCESS.
 - VPN lifecycle #47185295480 on `781db47` passed its policy/file/callback and source-contract tests. `add7ef` XY-C1 #47181921265 passed Build, TRX verification and artifact upload for the earlier DHCPv6 API + VPN client tree.
@@ -57,5 +58,5 @@ If checkpoint facts and first action remain accurate, explicitly conclude the ch
 
 ## Exact first action for the next GPT
 
-Fetch the live `main` SHA and inspect the exact-head BusyBox tar regression for the SELinux set/reset return checks. Confirm all archive integration tests still pass and the source contract pins both fatal paths. Then consider a small SELinux-enabled compile/test harness for context application and reset failures; do not claim runtime coverage from the default host build. Keep the frozen backup unchanged and preserve PID-1, DHCPv6, VPN lease and Redsocks fail-closed invariants.
+Fetch the live `main` SHA and inspect the exact-head BusyBox tar regression for the sctx lifetime flag. Then decide whether a minimal host harness can execute SELinux set/reset error branches without requiring a live SELinux policy; if it would only test a duplicate of production logic, keep source-contract validation rather than adding a misleading test. After that, inspect PAX per-file size handling as a compatibility/security boundary without silently changing standard tar payload framing. Keep the frozen backup unchanged and preserve PID-1, DHCPv6, VPN lease and Redsocks fail-closed invariants.
 

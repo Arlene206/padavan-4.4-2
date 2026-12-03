@@ -1,3 +1,11 @@
+## 2026-12-03 — Avoid testing a freed SELinux PAX context pointer
+
+- data_extract_all() retained a local pointer to the per-file PAX SELinux context, freed the allocation after setfscreatecon(), then tested the old pointer value at the function's reset label.
+- Added an integer sctx_set flag. It becomes true only after successful context application and controls the reset call, so no post-free pointer value is evaluated.
+- Parent 2c4938629e5af855a0c5960be42ad5645316659b: BusyBox tar #47203686353 PASSed source-contract checks and the complete host archive integration. SELinux remains compile-disabled in the host job; this lifetime fix requires exact-head source-contract validation.
+
+---
+
 ## 2026-12-03 — Fail closed on SELinux creation-context set/reset errors
 
 - The archive extractor ignored the return values from setfscreatecon(context) and setfscreatecon(NULL). A rejected context could silently label an extracted object incorrectly; a failed reset could leave the previous member's context active while later members continued.
