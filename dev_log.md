@@ -1,3 +1,14 @@
+## 2026-12-02 — XY-C1 firmware build and TRX verification completed
+
+- XY-C1 run #47040727386 on source/workflow checkpoint `37845ef252721770416ad72d5d6acd4abd740fd4` completed SUCCESS (GitHub Actions updated 2026-12-03T05:20:30Z). Host regression steps, production-input detection, `Build XY-C1`, `Verify TRX output`, and artifact upload all passed.
+- Uploaded firmware artifact: `XY-C1-firmware-37845ef252721770416ad72d5d6acd4abd740fd4`, artifact ID `15688249960`, 12,911,174 bytes.
+- Compared `37845ef...` with current pre-documentation main `19da89e81ce57b30c541f6d47d8f1754cff6c657`: the three descendant commits changed only `.github/workflows/nfsd-start-stability.yml`, `.github/workflows/watchdog-signal-stability.yml`, `SESSION_HANDOFF.md`, and `dev_log.md`. No production-source files changed, so the XY-C1 build validates the same production-source tree as main. Firmware L3 is VERIFIED for the source tree containing the PID 1 console-status fixes, NFS IPv4/IPv6 export ACL hardening, and CPU-watchdog restart policy.
+- Exact supporting host checks: NFS daemon start/reload #47040152414 PASS on `e485c34248c9b5d35cffe6f45bc4a624164558d0`; NFS XY-trigger contract #47040874238 PASS on `11e9c6c89b8d84aa206e0531e0f46a95b1ef84cd`; watchdog signal lifecycle #47041216501 PASS on `0231381ce7c0e4c3869dcac1a5b89df05e4598b5`; AI handoff documentation contract #47041606668 PASS on main `19da89e...`. The same main SHA also passed MiniUPnP NFQUEUE packet framing #47041606619, UDP datagram receive framing #47041606592, select descriptor bounds #47041606679, and 802.1x event-loop signal/descriptor safety #47041606601.
+- The first NFS policy run exposed an authoring error in two test-only C NUL literals (multi-character `'\\0'`); the follow-up changed them to the correct `'\0'`. The corrected NFS exact-source run #47040152414 passed GNU89/`-Werror` IPv4/IPv6 policy compilation and execution, NFS start/reload checks, and the sanitizer-backed shared wait-policy regression.
+- Current main before this checkpoint was `19da89e81ce57b30c541f6d47d8f1754cff6c657`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Firmware L3 is verified by the same-production-tree comparison and completed Build/TRX/artifact run; physical-router/hardware L4 remains NOT VERIFIED. No local target build or physical-router test was performed.
+
+---
+
 ## 2026-12-03 — Reject embedded-IPv4 NFS ACL forms and close the XY-C1 trigger gap
 
 - NFS IPv6 export ACL formatting now rejects IPv4-mapped and deprecated IPv4-compatible addresses before applying the firmware's /48–/64 LAN prefix. Accepting these address forms and applying a broad IPv6 prefix could authorize clients outside the represented IPv4 endpoint.

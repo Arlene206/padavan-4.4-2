@@ -1,96 +1,56 @@
 # Current session handoff — 2026-12-02
 
-## 2026-12-02 session checkpoint (NFS IPv6 export ACL + CI trigger repair)
-
-Main before this documentation checkpoint: `0231381ce7c0e4c3869dcac1a5b89df05e4598b5`.
-Preserved backup branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; read-only; never move it).
-
-### Completed implementation now on main
-
-- NFS IPv6 export ACL generation rejects IPv4-mapped IPv6 addresses and deprecated IPv4-compatible addresses. These representations must not be widened into an unrelated /48–/64 IPv6 LAN export.
-- Added regressions for dotted-decimal and hexadecimal embedded-IPv4 spellings; invalid results leave the output ACL empty.
-- Fixed XY-C1 workflow push path coverage for the NFS policy header and its C regression. Added an NFS workflow contract assertion so both paths must remain present exactly once.
-- The latest workflow contract follow-up also binds the XY-C1 source filter to `services.c` and both CPU-watchdog policy files, preventing a firmware build from silently missing those production inputs.
-- Do not reopen these closed NFS address-form checks or workflow path assertions without new failing evidence.
-
-### Relevant commits
-
-- `d4a568c7c81bf99c22a045b5d3601284dcb3d2ed` — reject IPv4-mapped IPv6 export ACLs.
-- `e485c34248c9b5d35cffe6f45bc4a624164558d0` — reject deprecated IPv4-compatible ACLs and correct the C test's empty-string assertion.
-- `37845ef252721770416ad72d5d6acd4abd740fd4` — add NFS policy header/test to XY-C1 production-input triggers.
-- `11e9c6c89b8d84aa206e0531e0f46a95b1ef84cd` — assert the NFS paths remain in the XY-C1 push filter.
-- `0231381ce7c0e4c3869dcac1a5b89df05e4598b5` — extend XY-C1 trigger contract coverage to CPU watchdog policy paths and `services.c`.
-
-### Exact Actions evidence
-
-- NFS daemon start/reload #47040152414 — SUCCESS on source/test SHA `e485c34248c9b5d35cffe6f45bc4a624164558d0`, including IPv4/IPv6 export ACL compilation and execution.
-- NFS daemon start/reload #47040874238 — SUCCESS on trigger-fix SHA `37845ef252721770416ad72d5d6acd4abd740fd4`.
-- XY-C1 #47040727386 — attached to SHA `37845ef252721770416ad72d5d6acd4abd740fd4`; host regressions and firmware-input detection passed, but Build XY-C1 was still IN_PROGRESS at last poll, with TRX verification and artifact upload PENDING. Do not claim firmware L3 until all three finish successfully on that run.
-- On current pre-doc main SHA `0231381ce7c0e4c3869dcac1a5b89df05e4598b5`: watchdog signal lifecycle #47041216501, AI handoff documentation contract #47041216511 and workflow-file-size guard #47041216560 — all SUCCESS.
-- No physical-router/hardware validation was performed; L4 remains NOT VERIFIED.
-
-## Active task
-
-Continue the P1 CPU-watchdog module restart/caller review recorded in `REFACTOR_ROADMAP.md`. The current source has checked `watchdog_cpu` reads, tri-state sysfs postcondition verification and a GNU89 policy regression. Review the complete caller and configuration semantics for a distinct reproducible defect; do not change code based on speculative concerns. Avoid repeating already-closed NFS and PID 1 queue slices.
-
-## Verification boundary
-
-- Host/action success applies only to the exact SHA and named workflow above.
-- The XY-C1 firmware build on `37845ef...` is still pending at last observation. Current main `0231381...` changes validation contracts only after that production tree; poll the existing run before recording L3.
-- No local target firmware build or physical-router test was performed. L4 remains NOT VERIFIED.
-
-## Exact first action for the next GPT
-
-1. Fetch live `main` and poll XY-C1 run #47040727386 (head `37845ef252721770416ad72d5d6acd4abd740fd4`); inspect the exact build/log result. If it remains pending, continue an independent CPU-watchdog caller review rather than waiting.
-2. Continue the CPU-watchdog work from `trunk/user/rc/src/services.c`, `watchdog_cpu_restart_policy.h`, its C regression and the workflow contracts. Trace callers and NVRAM semantics before any source edit.
-3. Use one complete Git tree/commit per logical multi-file task and move `main` only with `force:false` plus the observed `expected_sha`. Never touch the frozen backup.
-
-This is the active cross-session checkpoint. Historical records below are preserved as context but must not override the current repository state.
-
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Source checkpoint `main` before this documentation commit: `4f73126b98def515f9731ab1190f65f69bdcf6d1` — `fix(zerotier): reject invalid procfs task states`.
-- Protected backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged throughout this work.
-- All source changes used complete Git trees, one commit per logical slice, and a non-forced `main` compare-and-swap. No PR, force push, or backup update.
-- Development was performed through GitHub Git Data API and Actions. No local firmware runtime, local cross-build, physical router, or hardware test was available.
+- Main at the start of this documentation checkpoint: `19da89e81ce57b30c541f6d47d8f1754cff6c657`.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
+- Main's three commits after the XY-C1 source checkpoint `37845ef252721770416ad72d5d6acd4abd740fd4` changed two workflow contract files and documentation only; no production source changed.
+- Source work used complete Git trees and one atomic commit per logical task, with non-forced expected-SHA updates. No force push, PR, or backup ref update. No local firmware build or physical-router test was available.
 
 ## Active task
 
-Continue P1 lifecycle and startup-result hardening without re-auditing closed modules. This session closed three cross-daemon procfs identity gaps:
+The CPU-watchdog caller/configuration review was completed without finding a new reproducible defect, so no speculative source change was made. The reviewed path is:
 
-- SmartDNS: `a1d04e4` added pre/post `/proc/PID/stat` start-time bracketing around executable and argv observations; `06ab75f` restored the confirmed-absence helper without deleting neighbouring validators; `1c9a349` fixed the race fixture marker to survive command substitution and corrected the source-checker function boundary; `7de6a3b` aligned the DNSMasq checker with the extracted start-time parser; `f1b1a9c` rejects invalid procfs task-state bytes and tests that malformed state returns UNKNOWN.
-- AliDDNS: `6b35a93` added start-time bracketing around keeper argv reads; `02277a5` corrected the NUL-argument race fixture; `dbc04c1` restricts procfs state parsing to known Linux task-state bytes and tests fail-closed behavior.
-- ZeroTier: `4a49103` added pre/post start-time fencing around executable/argv/comm observations; `f140f42` repaired the checker’s literal NUL-conversion contract; `4f73126` rejects invalid task-state bytes and verifies stop does not signal or wait on malformed procfs identity.
+- `start_services_once()` includes `start_watchdog_cpu()` in the first-error startup aggregation.
+- `RCN_RESTART_WDG` dispatch merges `restart_watchdog_cpu()` into the notification action result.
+- Both paths use the checked `watchdog_cpu` NVRAM read and strict tri-state sysfs postcondition policy; the existing GNU89 policy test and source contract cover the restart behavior.
 
-### Exact Actions evidence
+Continue P1 service lifecycle and shutdown-result propagation from the roadmap. Choose a distinct caller-backed defect, add a focused regression, and implement it; do not reopen the completed PID 1 console, RC queue, NFS ACL, or CPU-watchdog slices without new failing evidence.
 
-- SmartDNS exact source/test SHA `f1b1a9c1b408c9126262e7592ce9914e2fb2326e`: DNSMasq lifecycle #47023739377 PASS; Process lifecycle #47023739421 PASS; Process inventory #47023739358 PASS; USB storage #47023739468 PASS. XY-C1 #47023739416 was still running at dependency installation; Build/TRX/artifact were pending at the last poll.
-- AliDDNS exact source/test SHA `dbc04c149662169880d99fdbc42302e750e32c00`: AliDDNS transport/lifecycle #47023647999 PASS; HTTPD #47023647960 PASS; Process inventory #47023647891 PASS. XY-C1 #47023647852 was running at Build XY-C1; TRX/artifact were pending at the last poll.
-- ZeroTier exact SHA `4f73126b98def515f9731ab1190f65f69bdcf6d1`: ZeroTier lifecycle #47023880578 PASS; Process inventory #47023880512 PASS; WAN route #47023880590 PASS. Exact-head XY-C1 #47023880707 was still in setup/ccache before Build; TRX and artifact upload had not run.
-- Earlier failures were investigated and corrected: SmartDNS's first source attempt removed a neighbouring helper; the following race test used a shell-local marker lost in command substitution; the DNSMasq checker expected a moved parser field. AliDDNS's first race fixture used over-escaped NUL arguments. ZeroTier's first checker mismatch expected the wrong number of backslashes for the literal `tr '\\000' '\\n'` command. The successful exact-head runs above are on the corrected descendants, not those failed attempts.
+## Completed source and validation slices
+
+- `d7ef468e758ed3adfc06530e7536540a88c80aa2` — PID 1 now captures console setup failure, disables recovery-shell launch, and merges the failure into boot DEGRADED status without blocking router initialization. Added policy regression and production source checks.
+- `0188747d4b0f9f2a50e7c306a5a0954bf6c00a87` — startup diagnostics distinguish an unavailable recovery shell from a console recovery path that actually exists.
+- `d4a568c7c81bf99c22a045b5d3601284dcb3d2ed` / `e485c34248c9b5d35cffe6f45bc4a624164558d0` — IPv6 export ACL formatting rejects IPv4-mapped and deprecated IPv4-compatible `::/96` forms rather than widening embedded IPv4 endpoints into /48–/64 prefixes. Regression tests cover dotted-decimal and hexadecimal spellings.
+- `37845ef252721770416ad72d5d6acd4abd740fd4` — XY-C1 production-input filter includes the NFS policy header and regression source.
+- `11e9c6c89b8d84aa206e0531e0f46a95b1ef84cd` — NFS workflow contract asserts those XY-C1 input paths.
+- `0231381ce7c0e4c3869dcac1a5b89df05e4598b5` — watchdog workflow contract asserts the CPU-watchdog production source and test inputs are covered by XY-C1.
+- Queue-workflow follow-ups `1ac2f870c080fa5c8f9c6b60258bdb75e0d64d59`, `15bca76e5c55239760b3accfaea6f2f1ce51d116`, `84f3bc0b8ec7d656ac40aa09d99038097068c4fb`, and `246d3bd141835c89cf8c725541d609bbc856bcd0` repaired source-variable binding and test-fixture loading in the RC notification queue checker; queue run #47038599348 then passed.
+- The initial NFS policy run exposed two incorrectly escaped test-only NUL literals. They were corrected to proper C `'\0'` literals in `e485c342...`; no production policy rollback was needed.
 
 ## Verification boundary
 
-- Host regression PASS means only that the identified Actions passed on the stated SHA.
-- Firmware L3 is NOT VERIFIED for the current source checkpoint. It requires `Build XY-C1`, `Verify TRX output`, and artifact upload all to succeed on the same production-source SHA. The current exact-head run is #47023880707 and was still before its Build step.
-- Physical-router L4 is NOT VERIFIED. No hardware or live-router behavior is inferred from host tests.
-- Do not treat a green ancestor build as validation of later production-source changes.
+- XY-C1 run #47040727386 on `37845ef252721770416ad72d5d6acd4abd740fd4` is SUCCESS. `Build XY-C1`, `Verify TRX output`, and artifact upload all completed successfully. Artifact: `XY-C1-firmware-37845ef252721770416ad72d5d6acd4abd740fd4`, ID `15688249960`, 12,911,174 bytes.
+- `compare_commits(37845ef..., 19da89e...)` reports three commits and only workflow/documentation files changed; no product-source files changed. The firmware artifact therefore validates the same production-source tree now on main. Firmware L3 is VERIFIED for that tree.
+- NFS daemon start/reload #47040152414 PASS on `e485c342...`; NFS trigger contract #47040874238 PASS on `11e9c6c...`; watchdog lifecycle #47041216501 PASS on `0231381...`; AI handoff documentation contract #47041606668 PASS on `19da89e...`.
+- On exact main `19da89e...`, MiniUPnP NFQUEUE #47041606619, MiniUPnP UDP datagram #47041606592, MiniUPnP descriptor bounds #47041606679, and 802.1x event-loop signal/descriptor safety #47041606601 all completed SUCCESS.
+- Physical-router/hardware L4 remains NOT VERIFIED. No live-router behavior is inferred from host tests or the cross-build.
 
 ## Exact first action for the next GPT
 
-1. Fetch `main` once and query exact-head Actions for its current SHA. First inspect XY-C1 #47023880707 (job 143971953668): confirm Build, TRX verification and artifact-upload final outcomes; if still pending, continue an independent source task.
-2. Continue the P1 RC/PID 1 startup-result propagation work or a distinct caller-backed lifecycle defect. Avoid repeating SmartDNS, AliDDNS and ZeroTier audits already closed above.
-3. For each source slice: add a focused regression, run available host checks, create all blobs plus one complete tree and one commit, then move `main` with `force:false` and the observed `expected_sha`.
-4. Inspect Actions attached to the exact commit SHA. Diagnose failures from job logs; a PENDING run does not block independent work.
+1. Fetch live `main` and the frozen backup ref once; poll exact-head Actions for the resulting main SHA.
+2. Continue the P1 service lifecycle/shutdown audit with a distinct caller-backed slice (do not repeat the CPU-watchdog review just completed). Inspect stop/rollback return propagation and firmware-update/shutdown gates before changing code.
+3. For any confirmed defect, add a focused regression and perform the necessary host checks; then create all blobs, one complete Git tree, and one commit. Advance `main` only with `force:false` and the observed `expected_sha`.
+4. Inspect Actions attached to the exact source commit. PENDING is not a gate on independent work.
 
 ## Mandatory handoff checkpoint
 
-Every session must inspect live repository refs and exact-head Actions before ending. The checkpoint is mandatory; a document edit is conditional. If the facts above remain accurate, leave this file untouched rather than create a no-op commit. If a source commit or relevant exact-head Action changes the facts, update the active checkpoint before ending.
+Every session MUST inspect the live repository state and exact-head Actions before ending. The checkpoint is mandatory; a document edit is conditional. Update this active section when a source change or a relevant exact-head Action changes the recorded facts; if all checkpoint facts and the first action remain accurate, leave the file untouched.
 
-# Cross-session execution mandate
+## Cross-session execution mandate
 
-Treat this repository as one continuous development effort across ChatGPT conversations. Recover once, then execute; do not spend each session repeating completed audits. Before context exhaustion, finish the current safe slice, record its exact commit SHA and test/CI state, and leave the next GPT one concrete first action. Multi-file changes must be assembled as one complete Git tree and one atomic main commit; advance main only with a non-forced expected-SHA update. Do not ask the user what to do next.
+This is one continuous repository effort across GPT conversations. Recover once, then execute. An audit is a means, not the default endpoint. One logical slice, one atomic main commit. Use Git data APIs to create all blobs, one tree, one commit, then update main with a non-forced compare-and-swap. Before context exhaustion, finish the current safe slice and record exact source, tests, CI status, and one concrete next action. Do not ask the user what to do next.
 
 # Previous engineering checkpoints and closed-slice history (historical; superseded by the active checkpoint above)
 
