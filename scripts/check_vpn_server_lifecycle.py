@@ -2189,9 +2189,10 @@ print("PPTP and OpenVPN detached-daemon startup readiness source contracts: PASS
 require('#include "detached_daemon_start_policy.h"' in vpn,
         "PPTP rollback must use the shared detached-daemon recovery contract")
 pptpd_stop = body(vpn, "static int\nvpn_server_pptpd_rollback_stop(void *context)")
-require('char *svcs[] = { "pptpd", NULL };' in pptpd_stop and
-        "kill_services(svcs, 3, 1)" in pptpd_stop and
-        "xl2tpd" not in pptpd_stop and "stop_vpn_server_locked" not in pptpd_stop,
+pptpd_stop_code = re.sub(r"/\\*.*?\\*/|//[^\\n]*", "", pptpd_stop, flags=re.S)
+require('char *svcs[] = { "pptpd", NULL };' in pptpd_stop_code and
+        "kill_services(svcs, 3, 1)" in pptpd_stop_code and
+        "xl2tpd" not in pptpd_stop_code and "stop_vpn_server_locked" not in pptpd_stop_code,
         "PPTP rollback must stop only pptpd and must not tear down shared xl2tpd")
 pptpd_scan = body(vpn, "static enum process_presence\nvpn_server_pptpd_rollback_scan(void *context, int *scan_error)")
 require("vpn_server_pptpd_presence(scan_error)" in pptpd_scan,
