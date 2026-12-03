@@ -11,6 +11,7 @@
  */
 enum firmware_update_service_slot {
 	FIRMWARE_UPDATE_SERVICE_NETWORKMAP = 0,
+	FIRMWARE_UPDATE_SERVICE_TTYD,
 	FIRMWARE_UPDATE_SERVICE_LLTD,
 	FIRMWARE_UPDATE_SERVICE_DETECT_INTERNET,
 	FIRMWARE_UPDATE_SERVICE_RSTATS,
@@ -239,6 +240,8 @@ firmware_update_service_restore_order(
 		FIRMWARE_UPDATE_SERVICE_DETECT_INTERNET,
 		FIRMWARE_UPDATE_SERVICE_LLTD,
 		FIRMWARE_UPDATE_SERVICE_NETWORKMAP,
+		/* TTYD is stopped after SmartDNS and before FRP. */
+		FIRMWARE_UPDATE_SERVICE_TTYD,
 		/* Reverse optional-app stop order: iperf3, vlmcsd, MentoHUST, SCUT. */
 		/* stop_services() stops DNS Forwarder before AdGuardHome. */
 		/* SmartDNS is stopped after ZeroTier and before AliDDNS. */

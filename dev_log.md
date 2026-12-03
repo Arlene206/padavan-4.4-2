@@ -1,3 +1,10 @@
+## 2026-12-03 — Restore TTYD after firmware-update abort
+
+- Added an APP_TTYD tri-state process snapshot before firmware teardown using the script's exact daemon identity, `ttyd`. On abort, the existing restore policy restarts only an originally running, currently absent daemon through `start_ttyd()`, which retains the checked NVRAM gate and startup postcondition checks.
+- Added the TTYD slot to the complete-snapshot baseline and reverse-teardown policy test. The Process lifecycle workflow now checks the snapshot identity, build-option gate, restore callback and test linkage.
+- The exact parent-head Actions had not reached terminal status when this slice was prepared; inspect the new commit's Actions before treating the regression or firmware build as verified. No local build or physical-router test was performed; hardware L4 remains unverified.
+
+---
 ## 2026-12-03 — Fix VPN client rollback declaration and close exact-head firmware validation
 
 - Production source commit `b2a06efddbe424514ac18023923f003e279f1e01` adds the required static forward declaration for `restart_vpn_client_locked()` before the WAN/process-lifecycle wrapper calls it. The XY-C1 compiler had reported an implicit declaration and then rejected the later static definition; this is fixed in source, not hidden by a test-only change.

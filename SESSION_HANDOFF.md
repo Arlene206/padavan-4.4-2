@@ -3,46 +3,31 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; default branch `main`.
-- Live `main` before this handoff commit: `476ef557e077ab5abdcc927f9316f59ca9f591fc`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains untouched and MUST NOT be moved, rewritten, deleted, or used as a development branch.
-- Latest production-source commit in this slice: `b2a06efddbe424514ac18023923f003e279f1e01` (`fix(vpn): declare locked restart before rollback use`). It adds the missing static forward declaration for `restart_vpn_client_locked()` before `stop_vpn_client_under_lifecycle_lock()` calls it. This corrects the MIPS C compile failure (implicit declaration followed by a conflicting static declaration).
-- Test-only commits after that production-source checkpoint hardened the VPN C-source checker against forward-declaration suffix matches, K&R C definitions, C comments, and fixture escaping. Current VPN checker regression is green on live main.
-- Relevant commit chain after the previous source checkpoint: `5b60566a98b578f5d2bb9edbf15f47378b8ad822`, `b2a06efddbe424514ac18023923f003e279f1e01`, `602aa60ae3fc9870ab53e81a3f2543788f6fe68b`, `f27d5bae2d44a1040b15ab24bf9407ff7f9cc723`, `0d4e3acdcab4cdf7720c83915c3828a950cefbda`, `6cb9dab278380abe32b1965ed3fcb00a385d6d5b`, `f537e5f6e794759464a136a407d2e117d9301732`, `063482174bf01f2a2663729b0fc47827c7ad87fb`, `10eeec253c077df03dd3b57b915c7574a0921866`, `cf50e612ca9b9e151cebbc392b8b2ea3824ed939`, `e6b69e12cfaccbe2c138fae785b1cf7ac81d73b4`, and `476ef557e077ab5abdcc927f9316f59ca9f591fc`.
-- Work was performed through GitHub Git-data APIs. No local checkout, local compiler, or physical router was available. Do not claim local tests/build or hardware L4.
+- Parent `main` at the start of this TTYD slice: `a569dbea331a1b4a75ecca6f3dd11a627b8103d6`. This checkpoint commit contains the TTYD rollback slice; always fetch the live ref to determine the actual current tip.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains read-only and MUST NOT be moved, rewritten, deleted, or used as a development branch.
+- Firmware abort rollback now snapshots and selectively restores background daemons, UPnP, PPPoE relay, 802.1X/Kabinet authentication, wired EAPOL pair, USB printer group, IPTV proxy group, SCUT/MentoHUST/vlmcsd/iperf3, DNS Forwarder, AdGuardHome, SmartDNS and Adbyby. Snapshot UNKNOWN fails before teardown; restoration checks current process state and only restarts services that were originally running and are now absent.
+- This slice adds APP_TTYD tri-state snapshot/rollback using the exact process name `ttyd` and the existing NVRAM-aware, postcondition-checked `start_ttyd()` path. The policy test checks reverse teardown order; no service is started merely because its build option exists.
+- Exact-parent Actions for `a569dbea331a1b4a75ecca6f3dd11a627b8103d6` were mostly queued when inspected; XY-C1 firmware validation #47060885365 and the process-lifecycle and AI-handoff checks had not reached terminal results. Check new Actions attached to the TTYD commit SHA; do not reuse parent results as exact-head validation.
+- Work is being performed through GitHub Git-data APIs. No local checkout/compiler or physical router is available. Do not claim local builds/tests or hardware L4; firmware L3 must be established by the exact production-source XY-C1 Build/TRX/artifact run, and L4 remains NOT VERIFIED.
 
 ## Active task
 
-Investigate and repair the remaining firmware-update abort rollback gap in `flash_firmware()`; this is the next P1 source task, not a closed item.
-
-- Before `stop_misc()`, firmware preparation stops VPN client/server and residual daemons, UPnP, the `stop_services(0)` optional-service group, EAPOL/Kabinet/802.1x/PPPoE services, then runs the custom shutdown script, storage eject, USB printer stop, and IPTV proxy stop.
-- Several failures in those stages return immediately without restoring earlier successful stops. The later `firmware_update_restore_misc_services()` only recovers watchdog, GPIO button, SkipDBv2 (when built), and `detect_wan`; it does not restore the broader optional service group or the earlier authentication/UPnP/printing/IPTV groups.
-- Do not "fix" this by blindly calling every start function or `start_services_once()`: preserve the services that were actually active before preparation and respect NVRAM/configuration state. First inventory exact process identities, start counterparts, dependency order, and which stop hooks can partially succeed.
-- Add focused policy/unit regression coverage for snapshot tri-state handling, partial stop sequences, rollback order, original errno preservation, and repeated/unknown process observations. Implement one bounded complete source slice and validate its exact firmware inputs.
-
-## Verification boundary
-
-- XY-C1 firmware validation #47052499104 completed `success` for the exact production-source SHA `b2a06efddbe424514ac18023923f003e279f1e01`. Its `Build XY-C1`, `Verify TRX output`, and artifact-upload steps all completed `success`. Artifact: `XY-C1-firmware-b2a06efddbe424514ac18023923f003e279f1e01`, ID `15693783439`, 12,912,251 bytes. This closes L3 firmware build/TRX/artifact verification for that production-source tree.
-- VPN server lifecycle stability #47054241108 completed `success` on the exact current main SHA `476ef557e077ab5abdcc927f9316f59ca9f591fc`.
-- Process inventory and lifecycle fail-closed #47052499269 completed `success` on production-source SHA `b2a06efddbe424514ac18023923f003e279f1e01`.
-- Process lifecycle regression #47052775550 completed `success` on `f27d5bae2d44a1040b15ab24bf9407ff7f9cc723`; the later commits through current main only modify the VPN lifecycle checker and its parser fixtures, not that process-lifecycle implementation.
-- Other exact-head b2 checks observed green: DNSMasq #47052499256, Firewall #47052499229, WAN route status #47052499116, HTTPD security #47052499194, AP/router mode #47052499159, PPP options #47052499246, and NVRAM transaction audit #47052499189.
-- Earlier VPN Actions failures were diagnosed as test-checker parser/fixture defects, not uncorrected firmware-source failures. The latest exact-main VPN lifecycle workflow above is green.
-- No physical-router validation was performed; L4 remains NOT VERIFIED. No claim of hardware compatibility.
+Continue closing `flash_firmware()` rollback gaps by accounting for every service stopped by `stop_services(0)`. The current snapshot covers the services listed above; remaining optional services that still need identity/config/dependency review include Ralink IAPP, Shadowsocks and its tunnel, DDNS.to, SQM, AliyunDrive WebDAV, WireGuard, ZeroTier, AliDDNS and FRP. Do not infer daemon names from package names or blindly start services.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and the frozen backup ref once, then inspect Actions attached to the live SHA; do not repeat the completed startup audit or re-check unrelated closed slices.
-2. Start at `trunk/user/rc/src/rc.c::flash_firmware()` and the full `stop_services(0)` stop list. Map each stop hook to its actual process identity and NVRAM-aware start counterpart. Identify which can be queried with tri-state process inventory and which need explicit state snapshots.
-3. Implement a narrow snapshot/rollback policy for a complete service subset; unknown state must abort before teardown, and rollback must only restart services confirmed active before preparation. Add regression tests before changing the remaining groups.
-4. Create one complete Git tree and one atomic commit per logical slice; update `main` only with `force:false` and the observed `expected_sha`. Check the exact commit's Actions and continue independent work while unrelated checks are pending.
+1. Fetch live `main` and the frozen backup ref once, then inspect Actions on the live SHA; do not repeat the already-completed startup audit.
+2. Continue from the remaining `stop_services(0)` list. Inspect the next service's stop script, exact process identity, NVRAM-aware startup path and any required dependencies before adding a snapshot slot.
+3. Extend the tri-state policy, source wiring, reverse-order regression and both firmware rollback source contracts in one logical slice. Update all slot-baseline fixtures whenever the enum changes.
+4. Commit one complete tree/commit on the observed main parent, update `main` only with `force:false` and `expected_sha`, then inspect Actions for that exact commit. PENDING checks do not block independent implementation.
 
 ## Mandatory handoff checkpoint
 
-Every session MUST inspect live repository state and make an end-of-session handoff accuracy decision. The checkpoint is mandatory; a document edit is conditional. Update this file when the active source SHA, terminal CI evidence, or first next action materially changes; if it remains accurate, do not create a no-op commit.
+Every session MUST inspect live repository state and make an end-of-session handoff accuracy decision. Update this file when the active source SHA, terminal CI evidence, or first next action materially changes; if it remains accurate, do not create a no-op commit.
 
 ## Cross-session execution mandate
 
-Recover once, then execute. Continue the same project across GPT conversations; one logical slice, one atomic main commit. Use Git data APIs to create all blobs, one tree, and one commit, followed by a non-forced compare-and-swap ref update. Before context exhaustion, finish the current safe slice and leave the next GPT an exact first action, commit SHA, test evidence, and CI state. Do not ask the user what to do next, do not mutate the frozen backup, and never claim tests, commits, builds, firmware artifacts, or hardware checks that were not actually performed.
+Recover once, then execute. Use Git data APIs to create all blobs, one tree and one commit per logical multi-file task, followed by a non-forced compare-and-swap ref update. Do not ask the user what to do next, do not mutate the frozen backup, and never claim tests, commits, builds, firmware artifacts or hardware checks that were not actually performed.
 
 # Previous engineering checkpoints and closed-slice history (historical; superseded by the active checkpoint above)
 

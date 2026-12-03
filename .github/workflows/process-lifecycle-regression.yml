@@ -2077,7 +2077,7 @@ jobs:
               '"rtinicapd"', '"rt2860apd"', '"lanauth"',
               '"wpa_supplicant"', '"wpa_cli"',
               '"bin_scutclient"', '"bin_mentohust"', '"vlmcsd"', '"iperf3"',
-              '"dns-forwarder"', '"AdGuardHome"', '"smartdns"', '"adbyby"', '"miniupnpd"'
+              '"dns-forwarder"', '"AdGuardHome"', '"smartdns"', '"adbyby"', '"ttyd"', '"miniupnpd"'
           ))
           snapshot_policy = Path(
               "trunk/user/rc/src/firmware_update_service_snapshot_policy.h"
@@ -2093,7 +2093,7 @@ jobs:
           assert "PROCESS_PRESENCE_UNKNOWN" in snapshot_test
           for macro in (
               "APP_SCUT", "APP_MENTOHUST", "APP_VLMCSD", "APP_IPERF3",
-              "APP_DNSFORWARDER", "APP_ADGUARDHOME", "APP_SMARTDNS", "APP_ADBYBY"
+              "APP_DNSFORWARDER", "APP_ADGUARDHOME", "APP_SMARTDNS", "APP_ADBYBY", "APP_TTYD"
           ):
               assert macro in snapshot
           eapol_snapshot = rc.split("firmware_update_snapshot_eapol_service(", 1)[1].split(
@@ -2128,7 +2128,7 @@ jobs:
               "firmware_update_start_networkmap",
               "start_scutclient", "start_mentohust", "start_vlmcsd", "start_iperf3",
               "start_dnsforwarder", "firmware_update_start_adguardhome", "start_smartdns",
-              "firmware_update_start_adbyby",
+              "firmware_update_start_adbyby", "start_ttyd",
               "start_upnp", "firmware_update_restore_eapol_service",
               "firmware_update_restore_iptv_service",
               "firmware_update_restore_usb_printer_service"
@@ -2137,6 +2137,8 @@ jobs:
               "static int\\nfirmware_update_start_detect_internet", 1
           )[0]
           assert '"/usr/bin/adguardhome.sh", "start"' in adguard_starter
+          assert "FIRMWARE_UPDATE_SERVICE_TTYD" in snapshot_policy
+          assert "test_optional_apps_restore_in_reverse_teardown_order" in snapshot_test
           assert "firmware_update_service_restore_order(" in restore
           iptv_restore = rc.split("firmware_update_restore_iptv_service(", 1)[1].split(
               "static void\\nfirmware_update_restore_usb_printer_service", 1
