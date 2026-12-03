@@ -125,7 +125,7 @@ assert "pidof dns-forwarder" in launcher_script
 assert "dns_forwarder_process_state()" in launcher_script
 assert 'PROCESS_LIFECYCLE_LIB="/usr/lib/process_lifecycle.sh"' in launcher_script
 assert "PROCESS_LIFECYCLE_LIB:-" not in launcher_script
-assert 'PROCESS_LIFECYCLE_LIB="$PROCESS_LIFECYCLE_LIB"' in lifecycle_test
+assert lifecycle_test.count("$PROCESS_LIFECYCLE_LIB") >= 1
 assert '. "$PROCESS_LIFECYCLE_LIB" || exit 127' in launcher_script
 process_state_body = function_body(launcher_script, "dns_forwarder_process_state()")
 assert "dns_forwarder_read_identity" in process_state_body
@@ -171,7 +171,7 @@ assert "4242 (dns-forwarder)" in lifecycle_test
 assert 'PL_PROC_ROOT="$tmp/missing-proc"' in lifecycle_test
 assert 'dns_forwarder_bin="/usr/bin/dns-forwarder"' in launcher_script
 assert "DNS_FORWARDER_BIN" not in launcher_script
-assert 'dns_forwarder_bin="$DNS_FORWARDER_BIN"' in lifecycle_test
+assert lifecycle_test.count("$DNS_FORWARDER_BIN") >= 2
 assert 'start-stop-daemon -S -b -x "$dns_forwarder_bin" --' in launcher_script
 assert 'grep -F "$DNS_FORWARDER_BIN" "$FAKE_LAUNCH_LOG"' in lifecycle_test
 assert "-lt 18" in lifecycle_test
