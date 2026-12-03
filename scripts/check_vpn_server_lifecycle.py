@@ -269,7 +269,7 @@ require("vpn_server_lease_cleanup_records" in lease_policy and
         "test_vpn_server_stop_cleanup_retries_partial_lease_cleanup" in lease_policy_test and
         "test_pppd_child_wait_requires_stop_owner_replay" in lease_policy_test,
         "VPN skipped-callback replay regression missing")
-pppd_childwait=body(pppd_main,"static void\nchildwait_end(arg)")
+pppd_childwait=body(pppd_main,"static void\nchildwait_end(arg)\n    void *arg;")
 require("int\tchild_wait = 5;" in pppd_options and
         "VPN_SERVER_LIFECYCLE_LOCK_WAIT_SECONDS 10" in lock and
         "kill(chp->pid, SIGTERM);" in pppd_childwait and

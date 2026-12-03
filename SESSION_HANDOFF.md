@@ -11,7 +11,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session must 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Main parent before this VPN server cleanup integration: `c5beec1acb6c884b4633a08bd75e235655527af3`; resolve the source update commit from live `main`.
+- Main parent before this checker repair: `6c5151ca3b2ddd3dd1596f8eed42aea078b170d4`; server cleanup implementation is committed there, with one source-checker signature correction in this commit.
 - Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; it remains unchanged/read-only.
 - Main is 3 commits ahead of `8615cf5e08dc5215beb2f87071affea699607e89`. The compare contains only checker/workflow files; the firmware production source tree is unchanged from the successful XY-C1 source run on 8615.
 - Recent source commits:
@@ -35,16 +35,14 @@ Do not relax PID/start-time identity checks, add lockless callback paths, broade
 
 ## Exact-SHA validation state
 
-- Parent `c5beec1acb6c884b4633a08bd75e235655527af3`:
-  - VPN server lifecycle #47098027295: PASS.
-  - Process lifecycle inventory #47098027588: PASS.
-  - HTTPD authentication/security #47098027344: PASS.
-  - AP/router mode checked-consumer #47098027299: PASS.
-  - NVRAM transaction boundary #47098027377: PASS.
-  - XY-C1 firmware validation #47098027269: IN_PROGRESS when checked; no Build/TRX/artifact result inferred.
-- Earlier exact SHA `3ec37ca7...` AI handoff docs #47097142581 failed because this file lacked the mandatory-checkpoint section. The required heading and exact statement are included here; this commit's AI docs run must verify the repair.
-- VPN, AI handoff and XY-C1 checks for this source commit are pending exact-head push Actions. Do not transfer parent PASS results to this SHA.
-- Previous XY-C1 Build/TRX/artifact #47094656064 covered product source `8615cf5e...`, not these VPN edits. L3 is NOT VERIFIED for this checkpoint.
+- Parent `6c5151ca3b2ddd3dd1596f8eed42aea078b170d4`:
+  - VPN server lifecycle #47100504788: FAIL. Every C regression before the final source checker passed, including `VPN server lease inventory policy: PASS`. The first causal failure was the checker asking for a K&R function signature without its `void *arg;` declaration; this commit corrects the matcher to the actual PPPD source.
+  - AI handoff documentation #47100504586: PASS, including the mandatory checkpoint section repair.
+  - XY-C1 Firmware Validation #47100504821: IN_PROGRESS at last check; no Build/TRX/artifact success inferred.
+  - HTTPD #47100505420, 802.1x #47100504875, Firewall Startup #47100504737, MiniUPnP UDP #47100504835, NFQUEUE #47100504590, select descriptor #47100504793, AP/router #47100504712, PPP options #47100504644, workflow-size guard #47100505070, and Process lifecycle #47100504855: PASS.
+  - NVRAM transaction audit #47100504697 and process inventory/lifecycle fail-closed #47100504785 were still IN_PROGRESS.
+- This checker repair is a new exact-head commit. Its VPN workflow and Actions must be checked separately; do not transfer parent VPN FAIL or PASS to the new SHA.
+- Firmware L3 is NOT VERIFIED for the server source change until exact-source XY-C1 Build/TRX/artifact finishes successfully.
 - No local C test, firmware build or physical router test is claimed.
 
 
@@ -65,4 +63,4 @@ Do not relax PID/start-time identity checks, add lockless callback paths, broade
 
 ## Exact first action for the next GPT
 
-Refresh live `main` and check exact-head VPN, AI handoff and XY-C1 Actions for this commit. Fix the first causal failure directly on `main`; do not wait on pending jobs while independent work remains. Once server cleanup is green, continue the separate VPN client stop gap: make split-default and remote-LAN route deletion retry-safe and retain client session identity until both cleanups succeed. Do not repeat startup audits or touch the frozen backup.
+Refresh live `main` and inspect the exact-head VPN workflow for the K&R signature matcher repair. If it passes, continue the independent VPN client stop gap: find all client split-default and remote-LAN route ownership markers and make teardown retry-safe without clearing identity before successful route deletion. Check the outstanding XY-C1 result; do not repeat startup audits or touch the frozen backup.

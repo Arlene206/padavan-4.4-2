@@ -1,3 +1,12 @@
+## 2026-12-03 — Correct PPPD K&R function signature in VPN lifecycle checker
+
+- Parent main SHA: `6c5151ca3b2ddd3dd1596f8eed42aea078b170d4`.
+- Exact-head VPN workflow #47100504788 compiled and ran the new lease-policy regression successfully (`VPN server lease inventory policy: PASS`) and passed preceding C regressions. It failed only when the Python source checker searched for `childwait_end(arg)` without the K&R argument declaration. The actual PPPD definition includes `void *arg;` between the declarator and opening brace.
+- Corrected the checker to match the real K&R signature rather than changing PPPD production code. The AI handoff documentation workflow #47100504586 passed on the parent SHA. XY-C1 firmware run #47100504821 was still in progress at checkpoint.
+- This is a test-contract-only repair; it does not alter the VPN source behavior. New exact-head VPN Actions are required before the cleanup slice is considered green.
+
+---
+
 ## 2026-12-03 — Replay VPN server peer cleanup after PPPD kills blocked down callbacks
 
 - Base main SHA: `c5beec1acb6c884b4633a08bd75e235655527af3`. Result: THIS COMMIT.
