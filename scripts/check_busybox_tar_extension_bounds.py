@@ -11,6 +11,8 @@ PARSER = BUSYBOX / "archival/libarchive/get_header_tar.c"
 POLICY = BUSYBOX / "archival/libarchive/tar_size_policy.h"
 UNIT = BUSYBOX / "archival/libarchive/tests/tar_size_policy.c"
 INTEGRATION = BUSYBOX / "archival/libarchive/tests/tar_size_bounds.py"
+SAFE_EXTRACT_TEST = BUSYBOX / "archival/libarchive/tests/safe_extract_path.c"
+WORKFLOW = ROOT / ".github/workflows/busybox-tar-extended-header.yml"
 
 
 def require(condition, message):
@@ -31,6 +33,8 @@ def main():
     policy = POLICY.read_text(encoding="utf-8")
     unit = UNIT.read_text(encoding="utf-8")
     integration = INTEGRATION.read_text(encoding="utf-8")
+    safe_extract = SAFE_EXTRACT_TEST.read_text(encoding="utf-8")
+    workflow = WORKFLOW.read_text(encoding="utf-8")
 
     require("#define BB_TAR_EXTENDED_HEADER_MAX_SIZE 0xfffffU" in policy,
             "metadata limit must match the existing 1 MiB PAX ceiling")
@@ -100,7 +104,15 @@ def main():
             and "assert_symlink_parent_does_not_escape" in integration,
             "archive integration must cover extended-header limits and symlink-parent containment")
 
-    print("BusyBox tar PAX/GNU extension size bounds source contract: PASS")
+    require("test_overwrite_unlinks_symlink_without_following_target" in safe_extract
+            and "test_overwrite_unlinks_hardlink_not_shared_inode" in safe_extract
+            and "bb_archive_path_has_unsafe_component" in safe_extract,
+            "safe extraction unit regression must cover symlink/hardlink overwrite and path validation")
+    require("tests/safe_extract_path.c" in workflow
+            and "Compile and run safe extraction path regression" in workflow,
+            "safe extraction regression must run in the host CI workflow")
+
+    print("BusyBox tar PAX/GNU extension and safe extraction source contract: PASS")
     return 0
 
 

@@ -11,6 +11,9 @@ on:
       - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/tar_size_policy.h"
       - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/tests/tar_size_policy.c"
       - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/tests/tar_size_bounds.py"
+      - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/safe_extract_path.h"
+      - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/data_extract_all.c"
+      - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/tests/safe_extract_path.c"
       - "trunk/user/busybox/busybox-1.24.x/init/init.c"
   pull_request:
     paths:
@@ -21,6 +24,9 @@ on:
       - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/tar_size_policy.h"
       - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/tests/tar_size_policy.c"
       - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/tests/tar_size_bounds.py"
+      - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/safe_extract_path.h"
+      - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/data_extract_all.c"
+      - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/tests/safe_extract_path.c"
       - "trunk/user/busybox/busybox-1.24.x/init/init.c"
   workflow_dispatch:
 
@@ -51,6 +57,17 @@ jobs:
         run: "$RUNNER_TEMP/busybox-tar-size-policy"
       - name: Verify production parser and archive regression integration
         run: python3 scripts/check_busybox_tar_extension_bounds.py
+      - name: Compile and run safe extraction path regression (GNU89, ASan, UBSan)
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            trunk/user/busybox/busybox-1.24.x/archival/libarchive/tests/safe_extract_path.c \
+            -o "$RUNNER_TEMP/busybox-safe-extract-path"
+          "$RUNNER_TEMP/busybox-safe-extract-path"
       - name: Build host BusyBox with tar applet enabled
         run: |
           set -eu
