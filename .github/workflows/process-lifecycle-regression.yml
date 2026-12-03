@@ -350,9 +350,8 @@ on:
       - "trunk/user/transmission/tests/nvram_read_fail_closed.sh"
       - "trunk/user/wireguard/wireguard.sh"
       - "trunk/user/wireguard/tests/wireguard_lifecycle.sh"
-
-      # Keep AliDDNS-owned tests in their dedicated lifecycle workflow.
-      - "!trunk/user/aliddns/tests/**"
+      - "trunk/user/aliddns/aliddns.sh"
+      - "trunk/user/aliddns/tests/aliddns_lifecycle.sh"
       - "trunk/user/scripts/files/usr/bin/ap_script.sh"
       - "trunk/user/scripts/tests/ap_script_lock_cleanup.sh"
 
@@ -705,9 +704,8 @@ on:
       - "trunk/user/transmission/tests/nvram_read_fail_closed.sh"
       - "trunk/user/wireguard/wireguard.sh"
       - "trunk/user/wireguard/tests/wireguard_lifecycle.sh"
-
-      # Keep AliDDNS-owned tests in their dedicated lifecycle workflow.
-      - "!trunk/user/aliddns/tests/**"
+      - "trunk/user/aliddns/aliddns.sh"
+      - "trunk/user/aliddns/tests/aliddns_lifecycle.sh"
       - "trunk/user/scripts/files/usr/bin/ap_script.sh"
       - "trunk/user/scripts/tests/ap_script_lock_cleanup.sh"
 
@@ -1857,6 +1855,11 @@ jobs:
           sh -n trunk/user/ralinkiappd/iappd.sh
           sh -n trunk/user/ralinkiappd/tests/iappd_lifecycle.sh
           sh trunk/user/ralinkiappd/tests/iappd_lifecycle.sh
+      - name: Exercise AliDDNS keeper status and lifecycle regression
+        run: |
+          sh -n trunk/user/aliddns/aliddns.sh
+          sh -n trunk/user/aliddns/tests/aliddns_lifecycle.sh
+          sh trunk/user/aliddns/tests/aliddns_lifecycle.sh
       - name: Compile and run MiniUPnP atomic config publication regression
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \

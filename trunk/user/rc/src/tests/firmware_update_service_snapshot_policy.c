@@ -15,6 +15,9 @@ record_all_absent(struct firmware_update_service_snapshot *snapshot)
 		snapshot, FIRMWARE_UPDATE_SERVICE_TTYD,
 		PROCESS_PRESENCE_ABSENT) == 0);
 	assert(firmware_update_service_snapshot_record(
+		snapshot, FIRMWARE_UPDATE_SERVICE_ALIDDNS,
+		PROCESS_PRESENCE_ABSENT) == 0);
+	assert(firmware_update_service_snapshot_record(
 		snapshot, FIRMWARE_UPDATE_SERVICE_FRP,
 		PROCESS_PRESENCE_ABSENT) == 0);
 	assert(firmware_update_service_snapshot_record(
@@ -226,6 +229,9 @@ test_optional_apps_restore_in_reverse_teardown_order(void)
 		&snapshot, FIRMWARE_UPDATE_SERVICE_TTYD,
 		PROCESS_PRESENCE_RUNNING) == 0);
 	assert(firmware_update_service_snapshot_record(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_ALIDDNS,
+		PROCESS_PRESENCE_RUNNING) == 0);
+	assert(firmware_update_service_snapshot_record(
 		&snapshot, FIRMWARE_UPDATE_SERVICE_FRP,
 		PROCESS_PRESENCE_RUNNING) == 0);
 	assert(firmware_update_service_snapshot_record(
@@ -234,23 +240,24 @@ test_optional_apps_restore_in_reverse_teardown_order(void)
 
 	count = firmware_update_service_restore_order(
 		&snapshot, order, FIRMWARE_UPDATE_SERVICE_COUNT);
-	assert(count == 16);
+	assert(count == 17);
 	assert(order[0] == FIRMWARE_UPDATE_SERVICE_FRP);
 	assert(order[1] == FIRMWARE_UPDATE_SERVICE_TTYD);
-	assert(order[2] == FIRMWARE_UPDATE_SERVICE_SMARTDNS);
-	assert(order[3] == FIRMWARE_UPDATE_SERVICE_ZEROTIER);
-	assert(order[4] == FIRMWARE_UPDATE_SERVICE_WIREGUARD);
-	assert(order[5] == FIRMWARE_UPDATE_SERVICE_ALDRIVER);
-	assert(order[6] == FIRMWARE_UPDATE_SERVICE_DDNSTO);
-	assert(order[7] == FIRMWARE_UPDATE_SERVICE_ADBYBY);
-	assert(order[8] == FIRMWARE_UPDATE_SERVICE_ADGUARDHOME);
-	assert(order[9] == FIRMWARE_UPDATE_SERVICE_DNS_FORWARDER);
-	assert(order[10] == FIRMWARE_UPDATE_SERVICE_IPERF3);
-	assert(order[11] == FIRMWARE_UPDATE_SERVICE_VLMCSD);
-	assert(order[12] == FIRMWARE_UPDATE_SERVICE_IAPPD);
-	assert(order[13] == FIRMWARE_UPDATE_SERVICE_MENTOHUST);
-	assert(order[14] == FIRMWARE_UPDATE_SERVICE_SCUTCLIENT);
-	assert(order[15] == FIRMWARE_UPDATE_SERVICE_USB_PRINTER);
+	assert(order[2] == FIRMWARE_UPDATE_SERVICE_ALIDDNS);
+	assert(order[3] == FIRMWARE_UPDATE_SERVICE_SMARTDNS);
+	assert(order[4] == FIRMWARE_UPDATE_SERVICE_ZEROTIER);
+	assert(order[5] == FIRMWARE_UPDATE_SERVICE_WIREGUARD);
+	assert(order[6] == FIRMWARE_UPDATE_SERVICE_ALDRIVER);
+	assert(order[7] == FIRMWARE_UPDATE_SERVICE_DDNSTO);
+	assert(order[8] == FIRMWARE_UPDATE_SERVICE_ADBYBY);
+	assert(order[9] == FIRMWARE_UPDATE_SERVICE_ADGUARDHOME);
+	assert(order[10] == FIRMWARE_UPDATE_SERVICE_DNS_FORWARDER);
+	assert(order[11] == FIRMWARE_UPDATE_SERVICE_IPERF3);
+	assert(order[12] == FIRMWARE_UPDATE_SERVICE_VLMCSD);
+	assert(order[13] == FIRMWARE_UPDATE_SERVICE_IAPPD);
+	assert(order[14] == FIRMWARE_UPDATE_SERVICE_MENTOHUST);
+	assert(order[15] == FIRMWARE_UPDATE_SERVICE_SCUTCLIENT);
+	assert(order[16] == FIRMWARE_UPDATE_SERVICE_USB_PRINTER);
 }
 
 
@@ -423,6 +430,37 @@ test_ddnsto_restore_requires_original_activity_and_confirmed_absence(void)
 		&snapshot, FIRMWARE_UPDATE_SERVICE_DDNSTO));
 	assert(firmware_update_service_restore_action(
 		&snapshot, FIRMWARE_UPDATE_SERVICE_DDNSTO,
+		PROCESS_PRESENCE_UNKNOWN) == FIRMWARE_UPDATE_RESTORE_SKIP);
+}
+
+
+static void
+test_aliddns_restore_requires_original_activity_and_confirmed_absence(void)
+{
+	struct firmware_update_service_snapshot snapshot;
+
+	record_all_absent(&snapshot);
+	assert(firmware_update_service_snapshot_record(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_ALIDDNS,
+		PROCESS_PRESENCE_RUNNING) == 0);
+	assert(firmware_update_service_snapshot_complete(&snapshot));
+	assert(firmware_update_service_should_restore(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_ALIDDNS));
+	assert(firmware_update_service_restore_action(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_ALIDDNS,
+		PROCESS_PRESENCE_ABSENT) == FIRMWARE_UPDATE_RESTORE_START);
+	assert(firmware_update_service_restore_action(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_ALIDDNS,
+		PROCESS_PRESENCE_RUNNING) == FIRMWARE_UPDATE_RESTORE_SKIP);
+	assert(firmware_update_service_restore_action(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_ALIDDNS,
+		PROCESS_PRESENCE_UNKNOWN) == FIRMWARE_UPDATE_RESTORE_UNKNOWN);
+
+	record_all_absent(&snapshot);
+	assert(!firmware_update_service_should_restore(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_ALIDDNS));
+	assert(firmware_update_service_restore_action(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_ALIDDNS,
 		PROCESS_PRESENCE_UNKNOWN) == FIRMWARE_UPDATE_RESTORE_SKIP);
 }
 
@@ -696,6 +734,7 @@ main(void)
 	test_iappd_restore_requires_original_activity_and_confirmed_absence();
 	test_wireguard_restore_requires_original_activity_and_confirmed_absence();
 	test_ddnsto_restore_requires_original_activity_and_confirmed_absence();
+	test_aliddns_restore_requires_original_activity_and_confirmed_absence();
 	test_aldriver_restore_requires_original_activity_and_confirmed_absence();
 	test_eapol_snapshot_requires_both_daemons_to_agree();
 	test_iptv_restore_rebuilds_only_an_originally_active_proxy_group();

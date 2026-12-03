@@ -19,6 +19,7 @@ aldriver_source = (ROOT / "trunk/user/aliyundrive-webdav/aliyundrive-webdav.sh")
 iappd_source = (ROOT / "trunk/user/ralinkiappd/iappd.sh").read_text()
 wireguard_source = (ROOT / "trunk/user/wireguard/wireguard.sh").read_text()
 wireguard_test_source = (ROOT / "trunk/user/wireguard/tests/wireguard_lifecycle.sh").read_text()
+aliddns_source = (ROOT / "trunk/user/aliddns/aliddns.sh").read_text()
 services_source = (RC_DIR / "services.c").read_text()
 cflags = (ROOT / "trunk/user/cflags.mk").read_text()
 
@@ -52,7 +53,7 @@ assert all(name in background_snapshot for name in (
     '"dns-forwarder"', '"AdGuardHome"', '"smartdns"', '"adbyby"', '"ttyd"', '"zerotier-one"',
     "firmware_update_snapshot_frp_service", "firmware_update_snapshot_ddnsto_service",
     "firmware_update_snapshot_aldriver_service", "firmware_update_snapshot_iappd_service",
-    "firmware_update_snapshot_wireguard_service"
+    "firmware_update_snapshot_wireguard_service", "firmware_update_snapshot_aliddns_service"
 ))
 assert all(macro in background_snapshot for macro in (
     "APP_SCUT", "APP_MENTOHUST", "APP_VLMCSD", "APP_IPERF3", "APP_TTYD", "APP_ZEROTIER"
@@ -95,6 +96,33 @@ assert "FIRMWARE_UPDATE_SERVICE_DDNSTO" in service_snapshot_policy
 ddnsto_order = block(service_snapshot_policy, "firmware_update_service_restore_order(")
 assert ddnsto_order.index("FIRMWARE_UPDATE_SERVICE_DDNSTO") < ddnsto_order.index("FIRMWARE_UPDATE_SERVICE_ADBYBY")
 assert "test_ddnsto_restore_requires_original_activity_and_confirmed_absence" in service_snapshot_test
+
+aliddns_presence = block(rc_source, "firmware_update_aliddns_process_presence(")
+assert 'system("/usr/bin/aliddns.sh status")' in aliddns_presence
+assert "WIFEXITED(wait_status)" in aliddns_presence
+assert "WEXITSTATUS(wait_status)" in aliddns_presence
+assert "case 3:" in aliddns_presence
+assert aliddns_presence.index("case 3:") < aliddns_presence.index("return PROCESS_PRESENCE_ABSENT")
+assert "return PROCESS_PRESENCE_RUNNING" in aliddns_presence
+assert "return PROCESS_PRESENCE_UNKNOWN" in aliddns_presence
+aliddns_snapshot = block(rc_source, "firmware_update_snapshot_aliddns_service(")
+assert "APP_ALIDDNS" in aliddns_snapshot
+assert "firmware_update_aliddns_process_presence" in aliddns_snapshot
+assert "FIRMWARE_UPDATE_SERVICE_ALIDDNS" in aliddns_snapshot
+assert "APP_ALIDDNS" in cflags
+aliddns_starter = block(rc_source, "firmware_update_start_aliddns(void)")
+assert "start_aliddns()" in aliddns_starter
+assert "firmware_update_aliddns_process_presence" in aliddns_starter
+aliddns_restore = block(rc_source, "firmware_update_restore_aliddns_service(")
+assert "firmware_update_service_should_restore" in aliddns_restore
+assert "firmware_update_service_restore_action" in aliddns_restore
+assert "firmware_update_start_aliddns()" in aliddns_restore
+assert "status)" in aliddns_source and "return 3" in aliddns_source and "return 4" in aliddns_source
+assert "FIRMWARE_UPDATE_SERVICE_ALIDDNS" in service_snapshot_policy
+aliddns_order = block(service_snapshot_policy, "firmware_update_service_restore_order(")
+assert aliddns_order.index("FIRMWARE_UPDATE_SERVICE_TTYD") < aliddns_order.index("FIRMWARE_UPDATE_SERVICE_ALIDDNS")
+assert aliddns_order.index("FIRMWARE_UPDATE_SERVICE_ALIDDNS") < aliddns_order.index("FIRMWARE_UPDATE_SERVICE_SMARTDNS")
+assert "test_aliddns_restore_requires_original_activity_and_confirmed_absence" in service_snapshot_test
 aldriver_presence = block(rc_source, "firmware_update_aldriver_process_presence(")
 assert 'system("/usr/bin/aliyundrive-webdav.sh status")' in aldriver_presence
 assert "WIFEXITED(wait_status)" in aldriver_presence
