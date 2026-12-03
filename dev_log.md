@@ -1,3 +1,12 @@
+## 2026-12-03 — Align shared VPN lifecycle checker with route lease teardown
+
+- Parent main SHA: eda49b78253184f071b12cbb707592d3bcd095f3.
+- Exact-head run #47105452097 passed the VPN client route lease policy/file tests and `check_vpn_client_nvram_state.py` after the first checker correction. It then failed in `check_vpn_server_lifecycle.py`, which still expected the old ip-down state assignment indentation and pre-lease stop ordering.
+- Updated the shared checker to require route-lease replay after PPP teardown, DNS restoration, and guarded state clearing. Updated the down-callback expected argument indentation.
+- Exact-head run #47105452097 remains FAIL; this correction needs a new Actions result.
+
+---
+
 ## 2026-12-03 — Correct VPN client route-lease checker indentation
 
 - Parent main SHA: 3f71ff3c7d3b503a4c5add9ff98a4a2b294e315d.

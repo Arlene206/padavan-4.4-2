@@ -1336,7 +1336,7 @@ for signature,label,side_effect in (
     ("ipup_vpnc_main(int argc, char **argv)", "up",
      'vpn_client_nvram_set_temp_status(\n\t\tNULL, "vpnc_state_t", "1")'),
     ("ipdown_vpnc_main(int argc, char **argv)", "down",
-     'vpn_client_nvram_set_temp_status(\n\t\tNULL, "vpnc_state_t", "0")')
+     'vpn_client_nvram_set_temp_status(\n\t\t\tNULL, "vpnc_state_t", "0")')
 ):
     callback=body(vpn_client,signature)
     ordered(callback, [
@@ -1352,12 +1352,14 @@ for signature,label,side_effect in (
 client_stop=body(vpn_client,"static int\nstop_vpn_client_locked(void)")
 ordered(client_stop, [
     "stop_vpn_client_ppp(0)",
+    "route_cleanup_status = vpn_client_route_lease_replay_saved();",
     "restore_dns_from_vpnc()",
-    'vpn_client_nvram_set_temp_status(\n\t\tNULL, "vpnc_state_t", "0")',
+    "if (route_cleanup_status == 0) {",
+    'vpn_client_nvram_set_temp_status(\n\t\t\tNULL, "vpnc_state_t", "0")',
     'ppp_callback_link_remove_from_directory(\n\t\t    "/tmp/ppp", "/sbin/rc", VPNC_PPP_UP_SCRIPT)',
     'ppp_callback_link_remove_from_directory(\n\t\t    "/tmp/ppp", "/sbin/rc", VPNC_PPP_DW_SCRIPT)',
     "return cleanup_status;"
-], "VPN client stop must restore DNS and safely remove owned callback links")
+], "VPN client stop replays exact route lease before clearing state and removing callback links")
 ppp_callback_policy=read("trunk/user/rc/src/ppp_callback_link_policy.h")
 ppp_callback_test=read("trunk/user/rc/src/tests/ppp_callback_link_policy.c")
 require('#include "ppp_callback_link_policy.h"' in vpn_client and
