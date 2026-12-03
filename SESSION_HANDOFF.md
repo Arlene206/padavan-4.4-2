@@ -1,5 +1,55 @@
 # Current session handoff — 2026-12-02
 
+## 2026-12-02 session checkpoint (RC notification queue)
+
+Main before this handoff update: `d4a568c7c81bf99c22a045b5d3601284dcb3d2ed`
+Preserved backup branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; do not move it).
+
+### Completed implementation
+
+- Hardened PID 1 notification queue syscalls with bounded EINTR retries for directory/marker open, fstat, fchmod and unlinkat; marker descriptors use `O_CLOEXEC`.
+- Split marker validation into safe / positively-known-unsafe / unknown-I/O-error results. Unknown probe errors no longer authorize deletion; dequeue, batch-tail cleanup, completion cleanup and producer rollback use bounded unlink retries.
+- Kept completion markers while probes are uncertain; queue read/probe failures schedule retry. Producer wait polling now retries transient fstat errors and interrupted sleeps with a bounded retry budget.
+- Added host regressions for EINTR, access-denied EPERM, known-unsafe symlink/mode markers, batch-tail cleanup, rollback cleanup and interrupted wait sleeps.
+- Corrected related CI source contracts, compiled the notifier status regression in HTTPD security validation, and added the queue header/tests to XY-C1 firmware workflow path filters.
+
+### Key implementation commits
+
+- `8eef29b657696d0eb5c6ec374c87c5282b577b71` — bounded queue syscall EINTR retries.
+- `fefd27b399112510baa9f4c70cb03654766ef5af` — distinguish known-unsafe markers from unknown probe errors.
+- `edcd7a37e4f3a618cf0e9b4ebc92c2ac9bd68e32` — retain markers on uncertain PID 1 reads/cleanup.
+- `9f3fb9bddda90feb97cac2609476cdc973a452cd` — retry producer rollback.
+- `032f6f4e4307e0cb70e53238534c1732d7d0324c` and `135674fefec1a4512e7821c5bfc517abfd302abd` — retry transient wait probes and interrupted sleeps.
+- `f496ee96207cffd882ff55ca4a5487823febdf87` — bounded interrupted-sleep regression.
+- `b24b632106b836a8aced2b45df81d32ba724d6a2` — remove known-unsafe stale markers beyond the batch limit.
+- `a6f3b31a4ec24fc9e842b3e76eaf30f7fe825f82` — close queue descriptors on exec.
+- `1b2df5dc7cf516567b1a201f1ab38a9dc016e847`, `15bca76e5c55239760b3accfaea6f2f1ce51d116`, `246d3bd141835c89cf8c725541d609bbc856bcd0` — firmware triggers and workflow contract corrections.
+- `bb017ae9c77a86dc16a73df563c143a80d2886ad` — fix the telnetd lifecycle integration checker to inspect the unlocked implementation.
+- `189f1552bef6dd122e885cd6421de430600ec071` was an accidental no-op commit (identical tree to its parent); the actual CLOEXEC code change is in `a6f3b31a4ec24fc9e842b3e76eaf30f7fe825f82`.
+
+### Actions observations (last checked)
+
+- #47038599348 PID 1 notification queue stability regression — completed/success (SHA `246d3bd141835c89cf8c725541d609bbc856bcd0`)
+- #47038297636 XY-C1 Firmware Validation — completed/success (SHA `1b2df5dc7cf516567b1a201f1ab38a9dc016e847`)
+- #47038298202 Process inventory and lifecycle fail-closed regression — completed/success (SHA `1b2df5dc7cf516567b1a201f1ab38a9dc016e847`)
+- #47038599439 GitHub Actions Workflow File Size Guard — completed/success (SHA `246d3bd141835c89cf8c725541d609bbc856bcd0`)
+- #47038599429 AI handoff documentation contract — completed/success (SHA `246d3bd141835c89cf8c725541d609bbc856bcd0`)
+- #47037326425 PID 1 notification queue stability regression — completed/success (SHA `f496ee96207cffd882ff55ca4a5487823febdf87`)
+- #47037326314 Process lifecycle inventory - f496ee96207cffd882ff55ca4a5487823febdf87 — completed/success (SHA `f496ee96207cffd882ff55ca4a5487823febdf87`)
+- #47036626756 HTTPD Authentication and Security Regression — completed/success (SHA `43a798aabb5816cfb4386058e041cef534b371dd`)
+
+Statuses above are tied to their displayed SHAs; do not treat a run on an older SHA as validation of a newer main head.
+
+### Next work
+
+1. Re-check queue stability and XY-C1 firmware validation against the current main SHA; inspect exact job/log results before recording PASS.
+2. Continue source-level review of the notifier queue and PID 1 event handling, preserving the queue’s fail-closed semantics.
+3. Run device-level XY-C1/L4 verification when hardware is available. No physical-router validation was performed in this session.
+4. Keep this handoff and dev log current; use complete Git trees, one commit per logical task, expected-SHA updates to main, and never force-push.
+
+Note: PID 1 console retry was reviewed but not modified: the retry backoff runs while the main event signals are blocked, so an EINTR-driven starvation defect was not established.
+
+
 This is the active cross-session checkpoint. Historical records below are preserved as context but must not override the current repository state.
 
 ## Current repository state

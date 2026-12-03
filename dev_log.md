@@ -9,6 +9,18 @@
 
 ---
 
+## 2026-12-02 — RC notification queue hardening and validation
+
+- Added bounded EINTR retry wrappers for privileged queue open/openat/fstat/fchmod/unlinkat operations and set O_CLOEXEC on queue directory/marker descriptors.
+- Changed marker validation to expose a separate known-unsafe flag; transient EPERM/EINTR/EIO probe failures remain UNKNOWN and must not cause queue or completion marker deletion.
+- Hardened PID 1 dequeue, pending-tail cleanup, completion-marker cleanup and notifier rollback; preserved incomplete markers on uncertain probes and scheduled retries.
+- Added regressions for interrupted syscalls/sleeps, openat EPERM, known-unsafe symlink/mode entries, retry exhaustion, batch-tail stale marker removal, and rollback cleanup.
+- Updated HTTPD, Process Lifecycle, RC queue and XY-C1 workflow contracts/path filters. Queue PASS recorded on 8eef29..., 366adf..., f496ee...; HTTPD PASS recorded on 43a798...; Process Lifecycle PASS recorded on bb017... and 1b2...; see SESSION_HANDOFF.md for exact run IDs and the latest re-check status.
+- Lifecycle checker fix: bb017ae9c77a86dc16a73df563c143a80d2886ad.
+- Main checkpoint entering this doc update: d4a568c7c81bf99c22a045b5d3601284dcb3d2ed; backup/pre-plugin-overhaul-2026-11-14 remained 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- No-op SHA 189f1552bef6dd122e885cd6421de430600ec071 had the same tree as its parent; actual CLOEXEC implementation is a6f3b31a4ec24fc9e842b3e76eaf30f7fe825f82.
+- Physical XY-C1/L4 testing was not performed. The console retry wait was reviewed but left unchanged because PID 1 blocks main event signals during the backoff; no defect was demonstrated.
+
 ## 2026-12-02 — Gate MiniUPnP startup and keep restart under one lifecycle lock
 
 - Closed a WAN/firewall prerequisite defect: a failed WAN interface setup or firewall rebuild could still call `update_upnp()`; if miniupnpd was absent, that refresh path would launch it despite the prerequisite failure. `update_upnp_no_start()` now refreshes/signals an already-running daemon but skips an absent daemon; successful WAN/firewall startup retains the normal update/start behavior. GNU89 policy coverage checks absent/running/unknown states and invalid start-policy values.
