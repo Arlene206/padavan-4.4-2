@@ -62,4 +62,11 @@ bb_tar_pax_record_length_is_bounded(unsigned int record_length,
 	return record_length != 0U && record_length <= remaining;
 }
 
+static inline int
+bb_tar_pax_record_length_covers_prefix(unsigned int record_length,
+                                       unsigned int prefix_length)
+{
+	return record_length > prefix_length;
+}
+
 #endif /* BB_TAR_SIZE_POLICY_H */

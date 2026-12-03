@@ -134,6 +134,63 @@ def assert_malformed_pax_length_does_not_skip_following_member(busybox):
             raise AssertionError("malformed PAX left stale GNU K link metadata active")
 
 
+def assert_malformed_pax_record_boundaries_are_rejected(busybox):
+    cases = (
+        ("underlength-prefix", b"2 13 path=evil\n"),
+        ("missing-newline", b"13 path=evilX"),
+        ("missing-key", b"3 \n"),
+    )
+    for label, pax_record in cases:
+        with tempfile.TemporaryDirectory(
+                prefix="busybox-tar-pax-boundary-%s-" % label) as directory:
+            root = pathlib.Path(directory)
+            archive = root / "malformed-pax.tar"
+            output = root / "output"
+            output.mkdir()
+
+            stale_name = b"stale-name\0"
+            longname_header = make_header(
+                "././@LongLink", b"L", octal_field(len(stale_name), 12)
+            )
+            pax_header = make_header(
+                "PaxHeaders/" + label, b"x", octal_field(len(pax_record), 12)
+            )
+            survivor_payload = b"ok"
+            survivor_header = make_header(
+                "survivor.txt", b"0", octal_field(len(survivor_payload), 12)
+            )
+            archive.write_bytes(
+                longname_header + padded_tar_data(stale_name)
+                + pax_header + padded_tar_data(pax_record)
+                + survivor_header + padded_tar_data(survivor_payload)
+                + bytes(1024)
+            )
+
+            result = run_tar(busybox, archive, output)
+            survivor = output / "survivor.txt"
+            stale = output / "stale-name"
+            injected = output / "evil"
+            if result.returncode != 0:
+                raise AssertionError(
+                    "%s PAX record prevented later extraction: %s"
+                    % (label, result.stderr)
+                )
+            if (not survivor.is_file()
+                    or survivor.read_bytes() != survivor_payload):
+                raise AssertionError(
+                    "%s malformed PAX record overrode the survivor path" % label
+                )
+            if stale.exists() or stale.is_symlink():
+                raise AssertionError(
+                    "%s malformed PAX record left stale GNU L name active" % label
+                )
+            if injected.exists() or injected.is_symlink():
+                raise AssertionError(
+                    "%s malformed PAX record was accepted as a path override" % label
+                )
+
+
+
 def assert_empty_symlink_target_is_rejected(busybox):
     with tempfile.TemporaryDirectory(prefix="busybox-tar-symlink-") as directory:
         root = pathlib.Path(directory)
@@ -527,6 +584,7 @@ def main():
     assert_rejected(busybox, b"-1".ljust(12, b" "), "negative octal size")
     assert_rejected(busybox, b"\xff" * 12, "negative base-256 size")
     assert_malformed_pax_length_does_not_skip_following_member(busybox)
+    assert_malformed_pax_record_boundaries_are_rejected(busybox)
     assert_empty_symlink_target_is_rejected(busybox)
     assert_regular_entries_ignore_linkname(busybox)
     assert_gnu_longlink_is_not_attached_to_regular_file(busybox)
@@ -536,7 +594,7 @@ def main():
     assert_oversized_gnu_longname_is_skipped(busybox)
     assert_oversized_pax_header_is_skipped(busybox)
     assert_oversized_gnu_longlink_is_skipped(busybox)
-    print("BusyBox tar size, PAX/GNU extension bounds, extraction failure, hardlink and symlink-parent safety regressions: PASS")
+    print("BusyBox tar size, strict PAX record framing and GNU extension parsing, extraction failure, hardlink and symlink-parent safety regressions: PASS")
     return 0
 
 

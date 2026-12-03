@@ -50,8 +50,11 @@ def main():
     pax_skip = pax.split("if (!bb_tar_extended_header_size_is_bounded", 1)[1]
     malformed_pax = between(parser, "static int process_pax_hdr(", "char FAST_FUNC get_header_tar")
     require("malformed = 1;" in malformed_pax
+            and "bb_tar_pax_record_length_covers_prefix(len, prefix_len)" in malformed_pax
+            and "p[len - 1] != '\\n'" in malformed_pax
+            and "memchr(end + 1, '=', len - prefix_len - 1)" in malformed_pax
             and "return malformed ? -1 : 0;" in malformed_pax,
-            "malformed in-buffer PAX records must report failure to the caller")
+            "PAX records must cover their prefix/value, terminate with newline, and contain a keyword")
     malformed_cleanup = parser.split("A malformed PAX record also terminates", 1)[1]
     for pending in ("p_longname", "p_linkname"):
         require("free(%s);" % pending in malformed_cleanup
@@ -92,6 +95,7 @@ def main():
 
     require("test_extended_header_size_limit" in unit
             and "test_tar_block_offset_saturates_without_signed_overflow" in unit
+            and "test_pax_record_length_covers_length_prefix" in unit
             and "BB_TAR_EXTENDED_HEADER_MAX_SIZE" in unit,
             "unit regression must cover zero, limit, limit+1 and negative sizes")
     require("assert_oversized_gnu_longname_is_skipped" in integration
@@ -101,6 +105,9 @@ def main():
             and "stale GNU K metadata survived oversized PAX" in integration
             and "malformed PAX left stale GNU L name metadata active" in integration
             and "malformed PAX left stale GNU K link metadata active" in integration
+            and "assert_malformed_pax_record_boundaries_are_rejected" in integration
+            and "malformed PAX record overrode the survivor path" in integration
+            and "malformed PAX record left stale GNU L name active" in integration
             and "assert_symlink_parent_does_not_escape" in integration,
             "archive integration must cover extended-header limits and symlink-parent containment")
 

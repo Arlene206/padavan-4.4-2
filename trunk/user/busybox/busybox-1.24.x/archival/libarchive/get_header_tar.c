@@ -77,8 +77,9 @@ static int process_pax_hdr(archive_handle_t *archive_handle, unsigned sz, int gl
 	buf[sz] = '\0';
 
 	while (sz != 0) {
-		char *end, *value;
+		char *end, *value, *equals;
 		unsigned len;
+		unsigned prefix_len;
 
 		/* Every record has this format: "LEN NAME=VALUE\n" */
 		len = bb_strtou(p, &end, 10);
@@ -99,11 +100,23 @@ static int process_pax_hdr(archive_handle_t *archive_handle, unsigned sz, int gl
 			//		archive_handle->offset - (sz + len));
 			break;
 		}
+		prefix_len = (unsigned)(end + 1 - p);
+		if (!bb_tar_pax_record_length_covers_prefix(len, prefix_len)
+		 || p[len - 1] != '\n'
+		) {
+			bb_error_msg("malformed extended header, skipped");
+			malformed = 1;
+			break;
+		}
+		equals = memchr(end + 1, '=', len - prefix_len - 1);
+		if (!equals || equals == end + 1) {
+			bb_error_msg("malformed extended header, skipped");
+			malformed = 1;
+			break;
+		}
 		p += len;
 		sz -= len;
-		/* overwrite the terminating newline with NUL
-		 * (we do not bother to check that it *was* a newline)
-		 */
+		/* Replace the validated terminating newline with NUL for xstrdup(). */
 		p[-1] = '\0';
 		value = end + 1;
 
