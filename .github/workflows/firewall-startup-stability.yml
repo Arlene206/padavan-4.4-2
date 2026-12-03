@@ -294,11 +294,15 @@ jobs:
 
           assert "test_upnp_boot_requires_verified_firewall_prerequisites" in startup_test
           assert "firewall_startup_policy_upnp_boot_allowed" in policy
-          assert "int start_services_once(int is_ap_mode, int allow_upnp_start);" in rc_header
+          assert "int start_services_once(int is_ap_mode);" in rc_header
+          assert "void services_set_upnp_boot_start_allowed(int allow_upnp_start);" in rc_header
           assert "upnp_start_allowed = firewall_startup_policy_upnp_boot_allowed(" in startup
-          assert "start_services_once( is_ap_mode, upnp_start_allowed);" in " ".join(startup.split())
-          service_start = body(services, "start_services_once(int is_ap_mode, int allow_upnp_start)")
-          assert "if (allow_upnp_start)" in service_start
+          assert "services_set_upnp_boot_start_allowed(upnp_start_allowed);" in startup
+          assert "start_services_once(is_ap_mode);" in " ".join(startup.split())
+          assert "static int upnp_boot_start_allowed = 1;" in services
+          assert "services_set_upnp_boot_start_allowed(int allow_upnp_start)" in services
+          service_start = body(services, "start_services_once(int is_ap_mode)")
+          assert "if (upnp_boot_start_allowed)" in service_start
           assert "start_upnp()" in service_start
           deny_branch = service_start[service_start.index("} else {", service_start.index("if (allow_upnp_start)")):]
           assert "stop_upnp()" in deny_branch

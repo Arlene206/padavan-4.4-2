@@ -2210,9 +2210,9 @@ init_router(void)
 
 	upnp_start_allowed = firewall_startup_policy_upnp_boot_allowed(
 		is_ap_mode, firewall_startup_status);
+	services_set_upnp_boot_start_allowed(upnp_start_allowed);
 	{
-		int service_start_status = start_services_once(
-			is_ap_mode, upnp_start_allowed);
+		int service_start_status = start_services_once(is_ap_mode);
 
 		boot_services_status = rc_first_service_start_status(boot_services_status,
 								      service_start_status);

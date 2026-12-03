@@ -45,6 +45,15 @@
 #include "detached_exec_start.h"
 #endif
 
+/* Boot-only gate set by init_router() after firewall/WAN readiness is known. */
+static int upnp_boot_start_allowed = 1;
+
+void
+services_set_upnp_boot_start_allowed(int allow_upnp_start)
+{
+	upnp_boot_start_allowed = allow_upnp_start != 0;
+}
+
 static int optional_daemon_start_status(const char *service_name, const char *process_name);
 static int service_enabled_mode_status(const char *service_name, const char *nvram_key, int *enabled);
 static int stop_httpd_locked(void);
@@ -2990,7 +2999,7 @@ start_skipdbv2(void)
 #endif
 
 int
-start_services_once(int is_ap_mode, int allow_upnp_start)
+start_services_once(int is_ap_mode)
 {
 	int start_status = 0;
 	int bridge_stp_status, bridge_forward_delay_status;
@@ -3041,7 +3050,7 @@ start_services_once(int is_ap_mode, int allow_upnp_start)
 	start_status = rc_first_service_start_status(start_status, start_infosvr());
 
 	if (!is_ap_mode) {
-		if (allow_upnp_start) {
+		if (upnp_boot_start_allowed) {
 			if (!is_upnp_run())
 				start_status = rc_first_service_start_status(start_status, start_upnp());
 		} else {
