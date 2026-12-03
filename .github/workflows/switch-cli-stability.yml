@@ -64,6 +64,8 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/ioctl_mt762x.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/link_mode_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/storm_rate_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/igmp_transaction_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/tests/igmp_transaction_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/tests/storm_rate_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/mib_snapshot_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/tests/link_mode_policy.c"
@@ -149,6 +151,8 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/ioctl_mt762x.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/link_mode_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/storm_rate_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/igmp_transaction_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/tests/igmp_transaction_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/tests/storm_rate_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/mib_snapshot_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/tests/link_mode_policy.c"
@@ -725,6 +729,49 @@ jobs:
           assert 'snprintf(rate_desc, sizeof(rate_desc), "%u mbps", control_rate_mbps);' in function
           assert 'snprintf(rate_desc, sizeof(rate_desc), "%d mbps", control_rate_mbps);' not in function
           print("MTK ESW storm-rate bounds and unsigned diagnostic formatting: PASS")
+          PY
+      - name: Compile and run MTK ESW IGMP/MLD rollback transaction regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer \
+            -I trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw \
+            trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/tests/igmp_transaction_policy.c \
+            -o /tmp/mtk-esw-igmp-transaction-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/mtk-esw-igmp-transaction-policy
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw")
+          source = (root / "ioctl_mt762x.c").read_text()
+          policy = (root / "igmp_transaction_policy.h").read_text()
+
+          def function_body(signature):
+              start = source.index(signature)
+              brace = source.index("{", start)
+              depth = 0
+              for position in range(brace, len(source)):
+                  if source[position] == "{":
+                      depth += 1
+                  elif source[position] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return source[brace + 1:position]
+              raise AssertionError("unterminated function: " + signature)
+
+          static_ports = function_body("static int change_igmp_static_ports(u32 ports_mask)")
+          snooping = function_body("static int change_igmp_snooping_control(u32 igmp_snooping_enabled)")
+          apply = function_body("static int esw_igmp_apply_configuration(void *context)")
+          assert "mtk_esw_igmp_apply_transaction(" in static_ports
+          assert "mtk_esw_igmp_apply_transaction(" in snooping
+          assert "g_igmp_config_dirty" in static_ports and "g_igmp_config_dirty" in snooping
+          assert "*current_state = previous_state;" in policy
+          assert policy.index("*current_state = previous_state;") < policy.index("rollback_status = apply(context);")
+          assert "*hardware_dirty = (rollback_status != 0);" in policy
+          assert apply.index("esw_igmp_ports_config(") < apply.index("esw_igmp_flood_to_cpu(")
+          assert apply.index("esw_igmp_flood_to_cpu(") < apply.index("esw_igmp_mld_snooping(")
+          print("MTK ESW IGMP/MLD updates restore previous hardware state or remain retryable: PASS")
           PY
       - name: Compile and run MTK ESW VLAN argument packing regression
         run: |

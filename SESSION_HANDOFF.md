@@ -6,31 +6,34 @@ Resume from live repository state; do not repeat completed audits. For each logi
 
 ## Mandatory handoff checkpoint
 
-The exact next task, parent/commit SHA, test results and CI state must be recorded before handing off. Preserve historical records below the anti-churn marker.
+Record the exact next task, commit SHA, tests and CI state before handing off. Preserve historical records below the anti-churn marker.
 
 ## Current repository state
 
-- Parent before the current diagnostic-format follow-up: `99d2250bc017fdbec019a00ea3b4de8c8880e8c3`.
+- Parent before this IGMP/MLD rollback slice: `51d98728d2f26d5694507bd6736111c6343972e7`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (immutable).
-- Main contains storm-rate validation commit `99d2250bc017fdbec019a00ea3b4de8c8880e8c3`: accept 0–1000 Mbps, reject larger UAPI values with `-EINVAL` before hardware writes; host GNU89 and UBSan-only tests passed; local ASan execution was blocked before test code by loader-order failure.
-- On SHA `99d2250`: Switch CLI/RAETH #47227154128 was IN_PROGRESS in PHY calibration regressions; AI docs #47227154005 PASS; workflow-size #47227154087 PASS; XY-C1 #47227154051 IN_PROGRESS at checkout/ccache; NVRAM #47227154078 IN_PROGRESS at checkout.
-- Earlier parent #47226864868 Switch CLI PASS, #47226864879 AI docs PASS and #47226865151 workflow-size PASS are historical parent results only.
+- Main includes storm-rate range validation commit `99d2250bc017fdbec019a00ea3b4de8c8880e8c3` and unsigned diagnostic format commit `51d98728d2f26d5694507bd6736111c6343972e7`.
+- On SHA `51d9872`: Switch CLI/RAETH #47227325814 PASS (includes ASan+UBSan storm-rate regression and unsigned-format source contract); AI docs #47227325909 PASS; workflow-size #47227325834 PASS; NVRAM audit #47227326005 PASS; 802.1x #47227325831 PASS; MiniUPnP NFQUEUE #47227325870 PASS, select #47227325926 PASS and UDP #47227325943 PASS.
+- XY-C1 #47227325841 remains IN_PROGRESS at Build XY-C1; TRX verification and artifact upload are still downstream/pending.
+- The storm-rate policy regression's local ASan+UBSan run passes with `LD_PRELOAD=$(cc -print-file-name=libasan.so)`; without that preload the local runtime loader rejects its order before test code. GitHub Actions ran the sanitizer step successfully on `99d2250`.
 
-## Active task — MTK ESW storm-rate diagnostic format
+## Active task — transactional IGMP/MLD hardware rollback
 
-- `control_rate_mbps` is a `u32`, but its success diagnostic used `snprintf("%d")`, a signed/unsigned variadic format mismatch with undefined behavior.
-- This follow-up changes only the conversion to `%u` and adds a source-contract assertion tying the unsigned argument to the unsigned conversion.
-- Current source/workflow/log/handoff commit: THIS COMMIT (parent `99d2250bc017fdbec019a00ea3b4de8c8880e8c3`).
+- `esw_igmp_ports_config()` and `esw_igmp_mld_snooping()` program multiple registers and can report a failure after earlier writes succeeded. Both update paths previously restored only the software selector (`g_igmp_static_ports` or `g_igmp_snooping_enabled`), leaving partially changed hardware with no reapplication of the previous configuration.
+- Added a shared transaction helper: apply requested state; on failure restore the old software state and run the complete hardware configuration again. If recovery also fails, retain a dirty flag so a later identical request retries instead of incorrectly short-circuiting as unchanged.
+- Added host coverage for no-op, successful update, failed update with successful rollback, failed rollback, retry of dirty unchanged state, and invalid callbacks.
+- This source/test/workflow/log/handoff change is THIS COMMIT (parent `51d98728d2f26d5694507bd6736111c6343972e7`).
 
 ## Verification boundary
 
-- Parent storm-rate policy test: local GNU89 PASS; local UBSan PASS. Local ASan+UBSan binary compiled but the runtime aborted before test code because ASan was not first in the library list. This is not a pass.
-- The format follow-up's exact-head Switch CLI/RAETH, AI docs and workflow-size runs must be checked after publication.
-- XY-C1 and NVRAM are still pending on ancestor SHA `99d2250`; no firmware build or physical-router L4 success is claimed.
+- Local policy regression: GNU89 PASS.
+- Local ASan+UBSan policy regression: PASS (with libasan preloaded to satisfy this container's loader order).
+- Exact-head Switch CLI/RAETH, AI documentation and workflow-size Actions for THIS COMMIT must be checked after publication.
+- No same-SHA firmware build result yet. XY-C1 #47227325841 was active at Build XY-C1 on the previous head; no TRX/artifact or physical-router L4 success is inferred.
 
 ## Exact first action for the next GPT
 
-Fetch live main and frozen backup. Check exact-head Actions for the format follow-up, including whether the previous storm-rate test passed on SHA `99d2250`. Then continue a new bounded MTK ESW defect only after verifying its intended hardware/API semantics. Do not claim firmware L3 without same-SHA Build XY-C1, TRX verification and artifact upload; physical L4 remains NOT VERIFIED.
+Fetch live `main` and frozen backup. Inspect exact-head Switch CLI/RAETH, AI docs, workflow-size and XY-C1 Actions for the IGMP transaction commit. Confirm the test proves restoration after a partially applied update and a same-value retry after failed recovery. While XY-C1 runs, continue another independent MTK ESW reliability slice; do not claim L3 before same-SHA Build, TRX verification and artifact upload all succeed. Physical L4 remains NOT VERIFIED.
 
 ## Documentation anti-churn guard
 

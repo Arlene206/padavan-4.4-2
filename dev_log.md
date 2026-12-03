@@ -1,3 +1,12 @@
+## 2026-12-03 — Reapply previous IGMP/MLD hardware state after partial update failures
+
+- The IGMP static-port and snooping controls write several switch registers. On a later MDIO failure they restored only the cached software selector, so earlier successful writes could leave the hardware partially configured while a repeated request for the old selector short-circuited as unchanged.
+- Added a shared transactional apply helper: publish requested selector, apply the complete IGMP/MLD register configuration, and on failure restore the previous selector and reapply it. If recovery also fails, retain a dirty bit so even an identical subsequent request retries the complete hardware configuration.
+- Integrated the transaction in both static router-port and snooping controls, retained cache-only behavior for static-port changes while snooping is disabled and hardware is clean, and mark initial IGMP setup dirty when it fails.
+- Added GNU89 host regression for successful update, rollback after partial write, rollback failure, dirty same-value retry, no-op and invalid callbacks. Local GNU89 and ASan+UBSan runs: PASS.
+- Parent `51d98728d2f26d5694507bd6736111c6343972e7`: Switch CLI #47227325814, AI docs #47227325909, workflow size #47227325834, NVRAM audit #47227326005, 802.1x #47227325831, MiniUPnP NFQUEUE #47227325870, select #47227325926 and UDP #47227325943 all PASS. XY-C1 #47227325841 remains at Build XY-C1; this commit's exact-head checks are pending.
+- No physical-router validation is implied.
+
 ## 2026-12-03 — Use an unsigned conversion for the MTK ESW storm-rate diagnostic
 
 - `control_rate_mbps` is a `u32`, but the success log passed it to `snprintf("%d")`. That variadic signed/unsigned format mismatch is undefined behavior even though the documented rate is small and non-negative.

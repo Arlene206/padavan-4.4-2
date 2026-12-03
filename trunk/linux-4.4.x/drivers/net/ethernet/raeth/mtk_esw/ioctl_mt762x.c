@@ -34,6 +34,7 @@
 #include "ioctl_mt762x.h"
 #include "link_mode_policy.h"
 #include "storm_rate_policy.h"
+#include "igmp_transaction_policy.h"
 #include "mib_snapshot_policy.h"
 
 ////////////////////////////////////////////////////////////////////////////////////
@@ -53,6 +54,7 @@ static u32 g_jumbo_frames_enabled                = ESW_DEFAULT_JUMBO_FRAMES;
 #if defined (CONFIG_RAETH_ESW_IGMP_SNOOP_HW)
 static u32 g_igmp_snooping_enabled               = ESW_DEFAULT_IGMP_SNOOPING;
 static u32 g_igmp_static_ports                   = 0;
+static int g_igmp_config_dirty                   = 0;
 #endif
 
 static u32 g_storm_rate_limit                    = ESW_DEFAULT_STORM_RATE;
@@ -528,6 +530,27 @@ static int esw_igmp_mld_snooping(u32 enable_igmp, u32 enable_mld)
 	status = esw_reg_write_checked(
 		REG_ESW_PORT_PIC_P0 + 0x100*LAN_PORT_CPU, reg_pic | dst_igmp);
 	return mtk_esw_first_error(first_error, status);
+}
+
+/*
+ * Apply the full IGMP/MLD register set for the currently selected software
+ * state. Callers use this both for the requested state and for rollback.
+ */
+static int esw_igmp_apply_configuration(void *context)
+{
+	int status;
+
+	(void)context;
+	status = esw_igmp_ports_config(g_wan_bridge_mode);
+#if !defined (CONFIG_RAETH_ESW_IGMP_SNOOP_OFF)
+	if (status == 0)
+		status = esw_igmp_flood_to_cpu(
+			g_igmp_snooping_enabled && !g_igmp_static_ports);
+#endif
+	if (status == 0)
+		status = esw_igmp_mld_snooping(
+			g_igmp_snooping_enabled, g_igmp_snooping_enabled);
+	return status;
 }
 #endif
 
@@ -2080,9 +2103,8 @@ static int change_jumbo_frames_accept(u32 jumbo_frames_enabled)
 
 static int change_igmp_static_ports(u32 ports_mask)
 {
-	int status;
 #if defined (CONFIG_RAETH_ESW_IGMP_SNOOP_HW)
-	u32 previous_ports;
+	int status;
 #endif
 
 	if (!mtk_esw_port_mask_is_valid(ports_mask, SWAPI_PORTMASK_VALID))
@@ -2090,64 +2112,53 @@ static int change_igmp_static_ports(u32 ports_mask)
 	ports_mask = get_ports_mask_from_uapi(ports_mask, 0);
 
 #if defined (CONFIG_RAETH_ESW_IGMP_SNOOP_HW)
-	previous_ports = g_igmp_static_ports;
-	if (previous_ports == ports_mask)
-		return 0;
-	if (g_igmp_snooping_enabled) {
-		/* Temporarily expose the requested mask to the register builders. */
+	/* Preserve cache-only behavior while snooping is disabled and clean. */
+	if (!g_igmp_snooping_enabled && !g_igmp_config_dirty) {
 		g_igmp_static_ports = ports_mask;
-		status = esw_igmp_ports_config(g_wan_bridge_mode);
-#if !defined (CONFIG_RAETH_ESW_IGMP_SNOOP_OFF)
-		if (status == 0)
-			status = esw_igmp_flood_to_cpu(!ports_mask);
-#endif
-		if (status == 0)
-			status = esw_igmp_mld_snooping(1, 1);
-		if (status != 0) {
-			g_igmp_static_ports = previous_ports;
-			pr_err("%s: IGMP static-port update failed (status=%d)\n",
-			       MTK_ESW_DEVNAME, status);
-			return status;
-		}
+		return 0;
 	}
-	g_igmp_static_ports = ports_mask;
+
+	status = mtk_esw_igmp_apply_transaction(
+		&g_igmp_static_ports, ports_mask, &g_igmp_config_dirty,
+		esw_igmp_apply_configuration, NULL);
+	if (status != 0) {
+		if (g_igmp_config_dirty)
+			pr_err("%s: IGMP static-port update failed; hardware recovery incomplete (status=%d)\n",
+			       MTK_ESW_DEVNAME, status);
+		else
+			pr_err("%s: IGMP static-port update failed; previous hardware state restored (status=%d)\n",
+			       MTK_ESW_DEVNAME, status);
+		return status;
+	}
 #endif
 	return 0;
 }
 
 static int change_igmp_snooping_control(u32 igmp_snooping_enabled)
 {
+#if defined (CONFIG_RAETH_ESW_IGMP_SNOOP_HW)
+	int status;
+#endif
+
 	if (!mtk_esw_boolean_selector_is_valid(igmp_snooping_enabled))
 		return -EINVAL;
 
 #if defined (CONFIG_RAETH_ESW_IGMP_SNOOP_HW)
-	u32 previous_enabled;
-	int status;
+	if (g_igmp_snooping_enabled != igmp_snooping_enabled ||
+	    g_igmp_config_dirty)
+		printk("%s - hardware IGMP/MLD snooping: %s\n", MTK_ESW_DEVNAME,
+		       igmp_snooping_enabled ? "on" : "off");
 
-	if (igmp_snooping_enabled)
-		igmp_snooping_enabled = 1;
-	previous_enabled = g_igmp_snooping_enabled;
-	if (previous_enabled == igmp_snooping_enabled)
-		return 0;
-
-	/* Keep the requested state retryable if any hardware stage fails. */
-	g_igmp_snooping_enabled = igmp_snooping_enabled;
-	printk("%s - hardware IGMP/MLD snooping: %s\n", MTK_ESW_DEVNAME,
-	       igmp_snooping_enabled ? "on" : "off");
-
-	status = esw_igmp_ports_config(g_wan_bridge_mode);
-#if !defined (CONFIG_RAETH_ESW_IGMP_SNOOP_OFF)
-	if (status == 0)
-		status = esw_igmp_flood_to_cpu(
-			igmp_snooping_enabled && !g_igmp_static_ports);
-#endif
-	if (status == 0)
-		status = esw_igmp_mld_snooping(
-			igmp_snooping_enabled, igmp_snooping_enabled);
+	status = mtk_esw_igmp_apply_transaction(
+		&g_igmp_snooping_enabled, igmp_snooping_enabled,
+		&g_igmp_config_dirty, esw_igmp_apply_configuration, NULL);
 	if (status != 0) {
-		g_igmp_snooping_enabled = previous_enabled;
-		pr_err("%s: IGMP/MLD snooping update failed (status=%d)\n",
-		       MTK_ESW_DEVNAME, status);
+		if (g_igmp_config_dirty)
+			pr_err("%s: IGMP/MLD snooping update failed; hardware recovery incomplete (status=%d)\n",
+			       MTK_ESW_DEVNAME, status);
+		else
+			pr_err("%s: IGMP/MLD snooping update failed; previous hardware state restored (status=%d)\n",
+			       MTK_ESW_DEVNAME, status);
 		return status;
 	}
 #endif
@@ -2230,13 +2241,18 @@ int esw_ioctl_init_post(void)
 #if !defined (CONFIG_RAETH_ESW_IGMP_SNOOP_OFF)
 	status = esw_igmp_flood_to_cpu(
 		g_igmp_snooping_enabled && !g_igmp_static_ports);
-	if (status != 0)
+	if (status != 0) {
+		g_igmp_config_dirty = 1;
 		return status;
+	}
 #endif
 	status = esw_igmp_mld_snooping(
 		g_igmp_snooping_enabled, g_igmp_snooping_enabled);
-	if (status != 0)
+	if (status != 0) {
+		g_igmp_config_dirty = 1;
 		return status;
+	}
+	g_igmp_config_dirty = 0;
 #endif
 
 	/* Keep the mode retryable if the initial hardware update fails. */
