@@ -9,6 +9,9 @@ WAN = (RC / "net_wan.c").read_text()
 POLICY = (RC / "process_presence_start_policy.h").read_text()
 TEST = (RC / "tests/process_presence_start_policy.c").read_text()
 DETACHED_TEST = (RC / "tests/detached_daemon_start_policy.c").read_text()
+WAIT_POLICY = (RC / "service_wait_policy.h").read_text()
+WAIT_TEST = (RC / "tests/service_wait_policy.c").read_text()
+WAIT_WORKFLOW = (ROOT / ".github/workflows/net-daemon-readiness-wait.yml").read_text()
 ROUTE_STATUS_TEST = (RC / "tests/route_status_policy.c").read_text()
 RC_SOURCE = (RC / "rc.c").read_text()
 RC_HEADER = (RC / "rc.h").read_text()
@@ -177,10 +180,17 @@ require('#include "detached_daemon_start_policy.h"' in WAN
         and "scan_errno>0?scan_errno:EIO" in presence_compact
         and "*scan_error=0;" in presence_compact,
         "gateway monitor readiness must require the published PID/start-time identity")
-wait_compact = "".join(startup_wait.split())
-require("remaining=sleep(remaining);" in wait_compact
-        and "errno!=EINTR" in wait_compact,
-        "readiness waits must preserve the full interval across EINTR")
+require('#include "service_wait_policy.h"' in WAN
+        and "return service_wait_seconds(seconds);" in startup_wait
+        and "sleep(" not in startup_wait,
+        "gateway monitor startup waits must use the shared bounded EINTR policy")
+require("SERVICE_WAIT_MAX_INTERRUPTS" in WAIT_POLICY
+        and "seconds = remaining;" in WAIT_POLICY
+        and "test_sleep_eintr_retries_use_unslept_remainder" in WAIT_TEST
+        and "test_repeated_sleep_eintr_is_bounded" in WAIT_TEST,
+        "shared startup waits must preserve the unslept duration and bound repeated EINTR")
+require(WAIT_WORKFLOW.count('"trunk/user/rc/src/net_wan.c"') >= 2,
+        "startup-wait regression must run for net_wan.c changes on push and pull request")
 require('launch_status = eval("detect_wan");' in startup
         and "detached_daemon_start_postcondition_with_ops(" in startup
         and "detect_wan_startup_presence" in startup
