@@ -1265,12 +1265,16 @@ ordered(up,[
             "_eval(hook_argv, NULL, 0, NULL)",
             "vpn_server_lifecycle_lock_release(lifecycle_fd)"],"VPN up callback")
 ordered(down,["vpns_callback_lifecycle_enter(argv[1], &lifecycle_fd)",
+              "vpns_route_to_remote_lan(peer_name, argv[1], NULL, 0)",
               "vpn_server_lease_lock_acquire(VPN_SERVER_LEASE_LOCK_FILE)",
               "vpns_firewall_permission(argv[1], 0)",
+              "if (route_status == 0 && firewall_status == 0)",
               "vpns_prune_lease_file",
-              "vpns_route_to_remote_lan(peer_name, argv[1], NULL, 0)",
+              "else {",
+              "lease_status = -1;",
+              "preserving VPN lease row",
               "_eval(hook_argv, NULL, 0, NULL)",
-              "vpn_server_lifecycle_lock_release(lifecycle_fd)"],"VPN down callback")
+              "vpn_server_lifecycle_lock_release(lifecycle_fd)"],"VPN down callback route/firewall retry retention")
 require("ipcp_script(path_ipup, 0)" in pppd_ipcp and
         "ipcp_script(path_ipdown, 0)" in pppd_ipcp,
         "pppd callback scripts must remain asynchronous when taking lifecycle lock")
