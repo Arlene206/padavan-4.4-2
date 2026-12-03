@@ -860,7 +860,7 @@ ordered(firmware_stop, [
     "errno = saved_errno;",
     "return stop_status;"
 ], "firmware caller partial VPN teardown rollback")
-require("static int" + chr(10) + "restore_shared_xl2tpd_locked(const char *phase);" in vpn,
+require("static int restore_shared_xl2tpd_locked(const char *phase);" in vpn,
         "firmware VPN stop wrapper must forward-declare shared rollback helper")
 client_restart=body(vpn_client,"restart_vpn_client_locked(void)")
 ordered(client_restart,[
