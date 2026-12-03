@@ -1098,7 +1098,7 @@ for name, script in (
         shell_source = scutclient_script if name == "scutclient" else mentohust_script
         executable = "$scutclient_exec" if name == "scutclient" else "$mentohust_exec"
         stop_script = body(shell_source, "func_stop()")
-        require("pl_stop_named " + executable + " 3 2" in stop_script and
+        require(('pl_stop_named "' + executable + '" 3 2') in stop_script and
                 'stop_status=$?' in stop_script and
                 'return "$stop_status"' in stop_script,
                 "locked shell stop must verify identity-bound process absence and preserve failure: " + name)

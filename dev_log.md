@@ -1,3 +1,12 @@
+## 2026-12-03 — Match storage stop contract against quoted shell executable
+
+- Parent main SHA: 768464c2952abb5c4df302fb9779c555f645b4d6.
+- Exact USB storage hotplug run #47148700132 failed after the prior function-parser correction. The source correctly invokes `pl_stop_named "$scutclient_exec" 3 2` and `pl_stop_named "$mentohust_exec" 3 2`; the checker incorrectly searched for the variable without its shell quotes. Updated the source assertion to require the quoted expansion, retaining checks for stop-status preservation and lifecycle-lock coverage. No product source changed.
+- AI handoff docs #47148700277 passed on 768464c2952abb5c4df302fb9779c555f645b4d6, including 100-record part-054 archive/index validation and 21 root records. MiniUPnP NFQUEUE #47148700687, MiniUPnP select #47148700303, MiniUPnP UDP #47148700173 and 802.1x safety #47148700267 also passed. XY-C1 #47148700372 workflow succeeded but correctly skipped Build/TRX/artifact because this SHA had no firmware inputs; L3 remains tied to product SHA 373cd143ac63dda17e187abb1d7cbb81b23ca7ea / run #47145547085.
+- Exact-head USB storage and AI handoff Actions for this checker/doc follow-up are THIS COMMIT. No local checkout/build or hardware test was available; L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Repair storage checker extraction and rotate the root development log
 
 - Parent main SHA: 65f645d09e18980469c5010c5980e71e1ecbbf58.
