@@ -50,8 +50,13 @@ jobs:
       - name: Build host BusyBox with tar applet enabled
         run: |
           set -eu
-          make -C trunk/user/busybox/busybox-1.24.x defconfig
-          make -C trunk/user/busybox/busybox-1.24.x -j2 busybox
+          BB_DIR=trunk/user/busybox/busybox-1.24.x
+          make -C "$BB_DIR" defconfig
+          # BusyBox 1.24's date applet references stime(), removed from modern glibc.
+          # The host test only needs tar, so exclude date from this throwaway config.
+          sed -i 's/^CONFIG_DATE=y$/# CONFIG_DATE is not set/' "$BB_DIR/.config"
+          yes "" | make -C "$BB_DIR" oldconfig
+          make -C "$BB_DIR" -j2 busybox
       - name: Exercise malformed and oversized GNU/PAX archives
         run: |
           python3 trunk/user/busybox/busybox-1.24.x/archival/libarchive/tests/tar_size_bounds.py \
