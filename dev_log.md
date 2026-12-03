@@ -1,3 +1,10 @@
+## 2026-12-03 — Reject invalid MTK ESW status-port UAPI selectors
+
+- `get_port_from_uapi()` maps an unknown selector to `ESW_PORT_ID_MAX + 1` (7), while valid CPU pseudo-ports are within the documented maximum (6) but may exceed `ESW_EPHY_ID_MAX`. Both `esw_status_speed_port_uapi()` and `esw_status_link_port_uapi()` checked only the PHY maximum, so the invalid sentinel was treated like a valid CPU pseudo-port and returned success with a zero link/speed value.
+- Added a shared range predicate and check `port_id <= ESW_PORT_ID_MAX` before the intentional no-PHY CPU-port shortcut. Invalid selectors now return `-EINVAL`; valid CPU pseudo-ports retain the existing zero/no-PHY behavior.
+- Added GNU89 boundary tests for physical ports, valid CPU ports, the mapped invalid sentinel and the maximum unsigned value. Extended the switch/RAETH source contract to ensure both endpoints validate before the PHY shortcut.
+- Parent `d65e5f047aabfc55c86d3019993982d3148149a2`: exact switch/RAETH #47222065909 PASS; AI handoff docs #47222065831 PASS; workflow-size guard #47222065746 PASS; 802.1x #47222065832 PASS; MiniUPnP UDP #47222065794 PASS; NFQUEUE #47222066263 PASS; MiniUPnP select #47222065851 PASS. The new port-selector change requires fresh exact-head Actions; no firmware or physical-router validation is implied.
+
 ## 2026-12-03 — Update the legacy MTK link-event source assertion
 
 - Exact-head switch/RAETH run #47221780785 on 3ab7f3b7c2965af9aacb4ff398127e52f934d4eb failed at the existing source-contract assertion that still expected atomic_set(&g_port_link_changed, 1). The implementation intentionally replaces that one-bit callback with atomic_inc(&g_port_link_change_sequence); the new event-policy C suite had already completed successfully earlier in the same job.

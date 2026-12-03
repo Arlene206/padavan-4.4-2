@@ -1154,6 +1154,21 @@ test_link_change_generation_ack_preserves_unpublished_events(void)
 }
 
 
+static void
+test_status_port_id_rejects_invalid_uapi_sentinel(void)
+{
+	/* Port 6 is a valid CPU pseudo-port even when only PHYs 0..4 exist. */
+	assert(mtk_esw_port_id_is_valid(0U, 6U));
+	assert(mtk_esw_port_id_is_valid(4U, 6U));
+	assert(mtk_esw_port_id_is_valid(5U, 6U));
+	assert(mtk_esw_port_id_is_valid(6U, 6U));
+
+	/* get_port_from_uapi() maps every unsupported selector to max + 1. */
+	assert(!mtk_esw_port_id_is_valid(7U, 6U));
+	assert(!mtk_esw_port_id_is_valid(~0U, 6U));
+}
+
+
 int
 main(void)
 {
@@ -1196,6 +1211,7 @@ main(void)
 	test_invalid_io_and_boolean_arguments_are_rejected();
 	test_bridge_wan_phy_restore_is_fail_closed_after_partial_transition();
 	test_link_change_generation_ack_preserves_unpublished_events();
+	test_status_port_id_rejects_invalid_uapi_sentinel();
 	puts("MTK ESW link-mode, MAC-table and bridge power-safety policies: PASS");
 	return 0;
 }

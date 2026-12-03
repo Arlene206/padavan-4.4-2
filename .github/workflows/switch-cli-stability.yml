@@ -3636,6 +3636,25 @@ jobs:
           assert copy_at < copy_error_at < ack_at
           assert "if (uint_result)" in event_ioctl[copy_error_at:ack_at]
           assert "atomic_cmpxchg(&g_port_link_changed" not in source
+          speed_status_uapi = source.split(
+              "static int esw_status_speed_port_uapi(", 1
+          )[1].split("static int esw_status_link_port_uapi(", 1)[0]
+          link_status_uapi = source.split(
+              "static int esw_status_link_port_uapi(", 1
+          )[1].split("static int esw_status_link_ports(", 1)[0]
+          for status_fn in (speed_status_uapi, link_status_uapi):
+              validate_at = status_fn.index(
+                  "mtk_esw_port_id_is_valid(port_id, ESW_PORT_ID_MAX)"
+              )
+              invalid_at = status_fn.index("return -EINVAL;", validate_at)
+              cpu_at = status_fn.index("if (port_id > ESW_EPHY_ID_MAX)")
+              assert validate_at < invalid_at < cpu_at
+              assert "return 0;" in status_fn[cpu_at:]
+          assert "mtk_esw_port_id_is_valid(6U, 6U)" in test
+          assert "mtk_esw_port_id_is_valid(7U, 6U)" in test
+          assert "test_status_port_id_rejects_invalid_uapi_sentinel();" in test
+          print("MTK ESW UAPI status rejects invalid port sentinel and preserves valid CPU ports: PASS")
+
           print("MTK ESW link-change generation is acknowledged only after successful userspace publication: PASS")
 
           cl45_read = mdio_driver.split("u32 mii_mgr_read_cl45", 1)[1].split(

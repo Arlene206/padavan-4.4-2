@@ -2,7 +2,7 @@
 
 # Cross-session execution mandate
 
-Resume from the live repository state; do not repeat completed audits. For each logical defect, modify source, add regression coverage, validate, create one complete Git tree and one atomic commit, and update main with force=false plus expected-head SHA. Never rewrite the frozen backup. Continue independent tasks while Actions are pending. Keep this checkpoint factual and leave a specific first action for the next session.
+Resume from live repository state; do not repeat completed audits. For each logical defect, modify source, add regression coverage, validate, create one complete Git tree and one atomic commit, and update main with force=false plus expected-head SHA. Never rewrite the frozen backup. Continue independent tasks while Actions are pending. Keep this checkpoint factual and leave a specific first action for the next session.
 
 ## Mandatory handoff checkpoint
 
@@ -10,29 +10,30 @@ The exact next task, parent/commit SHA, test results and CI state must be record
 
 ## Current repository state
 
-- Main parent before this source-contract repair: 3ab7f3b7c2965af9aacb4ff398127e52f934d4eb.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807 (read-only).
-- The preceding commit 3ab7f3b added MTK ESW event generations and acknowledges only after successful userspace publication. It replaced the callback's one-bit atomic_set with atomic_inc and stores an acknowledged generation.
-- Earlier source fixes include MTK/RTL static IGMP router-port bounds, unsigned switch diagnostics and strict TAR PAX record-length parsing; their individual verified SHAs remain in the historical records below.
+- Main parent before this change: `d65e5f047aabfc55c86d3019993982d3148149a2`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
+- The preceding MTK ESW event-generation change's exact-head switch/RAETH #47222065909 and AI handoff docs #47222065831 both PASS. Workflow-size guard #47222065746, 802.1x #47222065832, MiniUPnP UDP #47222065794, NFQUEUE #47222066263 and select #47222065851 also PASS.
+- Existing fixes and their precise SHAs remain in the historical sections below; do not repeat those audits.
 
 ## Active task
 
-- The new generation/ack policy C unit in 3ab7f3b completed successfully in switch/RAETH run #47221780785. The job then failed in a legacy Python source assertion that still expected atomic_set(&g_port_link_changed, 1) in the callback. The current commit updates this stale assertion to atomic_inc(&g_port_link_change_sequence).
-- The new generation, ack-after-put_user, race-preservation and failure-preservation source assertions remain enabled. No kernel compile or policy-unit failure has been observed in this run.
+- Fixed an input-validation gap in MTK ESW `STATUS_LINK_PORT` and `STATUS_SPEED_PORT` ioctl paths. `get_port_from_uapi()` maps unknown selectors to `ESW_PORT_ID_MAX + 1`, but both status functions previously treated all IDs greater than `ESW_EPHY_ID_MAX` as valid no-PHY CPU ports and returned success/zero.
+- New validation rejects IDs above `ESW_PORT_ID_MAX` with `-EINVAL` before the existing no-PHY shortcut. Legitimate CPU pseudo-ports within the max continue to return success/zero.
+- Added a host policy boundary test and source-contract checks for both functions. Commit SHA pending creation from parent `d65e5f047aabfc55c86d3019993982d3148149a2`.
 
 ## Verification boundary
 
-- Parent 3ab7f3b exact switch/RAETH run #47221780785: FAILED only at the stale callback assertion after the preceding MTK ESW policy checks printed PASS. The repair commit itself has not yet run Actions.
-- Parent 3ab7f3b exact-head workflow list also included AI handoff docs, BusyBox TAR, process inventory, USB/NVRAM and XY-C1 runs; query exact conclusions before recording them. Never transfer their states to the repair SHA.
-- L3 requires same-SHA XY-C1 build, TRX verification and artifact upload. Physical MIPS/router L4 remains NOT VERIFIED.
+- Parent d65 exact-head switch/RAETH #47222065909 PASS; AI handoff docs #47222065831 PASS; workflow-size guard #47222065746 PASS; 802.1x #47222065832 PASS; MiniUPnP UDP #47222065794 PASS; NFQUEUE #47222066263 PASS; select #47222065851 PASS.
+- New code has not yet run its own exact-head Actions. Host policy tests do not substitute for an MIPS firmware build or physical-router validation.
+- Firmware L3 requires same-SHA Build XY-C1, TRX verification and artifact upload. Physical L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and frozen backup. Inspect exact-head switch/RAETH and AI handoff Actions for the stale callback assertion repair. Confirm the policy test, event-generation callback, generation snapshot and copy-before-ack source contract all pass. Continue polling independent XY-C1/NVRAM jobs without transferring results across SHAs.
+Fetch live main and the frozen backup. Inspect exact-head switch/RAETH and AI handoff Actions for the MTK ESW invalid-port-selector fix. Confirm both UAPI status functions reject the sentinel before their valid CPU-port shortcut, while valid CPU ports remain successful zero/no-PHY reads. Continue with another concrete driver defect while unrelated Actions are pending; do not claim L3/L4 without evidence.
 
 ## Documentation anti-churn guard
 
-Keep this live prefix concise and current. Preserve detailed historical records below it; do not duplicate old audits or rewrite verified history.
+Keep this live prefix concise and current. Preserve detailed historical records below it; do not repeat completed audits or rewrite verified history.
 
 ---
 

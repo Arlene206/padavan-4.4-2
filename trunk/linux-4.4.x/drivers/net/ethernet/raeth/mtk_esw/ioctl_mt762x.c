@@ -1364,6 +1364,8 @@ static int esw_status_speed_port_uapi(u32 port_id_uapi, u32 *result)
 	if (!result)
 		return -EINVAL;
 	*result = 0;
+	if (!mtk_esw_port_id_is_valid(port_id, ESW_PORT_ID_MAX))
+		return -EINVAL;
 	if (port_id > ESW_EPHY_ID_MAX)
 		return 0;
 
@@ -1408,6 +1410,8 @@ static int esw_status_link_port_uapi(u32 port_id_uapi, u32 *link)
 	if (!link)
 		return -EINVAL;
 	*link = 0;
+	if (!mtk_esw_port_id_is_valid(port_id, ESW_PORT_ID_MAX))
+		return -EINVAL;
 	if (port_id > ESW_EPHY_ID_MAX)
 		return 0;
 	return esw_status_link_port(port_id, link);

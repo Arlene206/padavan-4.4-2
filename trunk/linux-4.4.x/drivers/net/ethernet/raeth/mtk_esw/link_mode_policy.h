@@ -544,4 +544,11 @@ mtk_esw_link_change_pending(unsigned int generation,
     return generation != acknowledged_generation;
 }
 
+/* The UAPI mapper uses max_port_id + 1 as its invalid-selector sentinel. */
+static inline int
+mtk_esw_port_id_is_valid(unsigned int port_id, unsigned int max_port_id)
+{
+	return port_id <= max_port_id;
+}
+
 #endif /* MTK_ESW_LINK_MODE_POLICY_H */
