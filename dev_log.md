@@ -1,3 +1,15 @@
+## 2026-12-03 — Enforce private VPN route-lease parent directory
+
+- Parent main SHA: e82c8f046512ec0abc3bb12607442fd85f2af311.
+- Security review found that the generic PPP options directory helper permits an existing owner-owned 0755 directory. The route lease contains active interface/gateway/network identity, so its own parent must be stricter.
+- `vpn_client_route_lease_file_directory_ready()` now validates the parent directory type and owner, then enforces exact owner-only 0700 mode. It verifies the resulting mode after chmod; the shared PPP helper is unchanged.
+- Added a regression that starts with a 0755 parent and checks it is tightened to 0700 before route lease file operations; extended the client NVRAM source checker to bind the new invariant.
+- Also repaired the handoff contract's missing exact sentence: `The checkpoint is mandatory; a document edit is conditional.` The earlier AI handoff run #47106827891 failed on that omission.
+- On the parent SHA, WAN route #47106827816, MiniUPnP UDP #47106827812, MiniUPnP NFQUEUE #47106827851, MiniUPnP select #47106827720, 802.1x #47106827856 and workflow-size #47106827687 passed. XY-C1 #47106827813 completed but skipped its firmware build because no production-input changes were detected. VPN lifecycle #47106125288 passed on preceding production SHA `0e3629f0b980268d8e83f689f84598594b2070c2`.
+- New exact-head checks are pending. No local cross-build or physical-router validation is claimed.
+
+---
+
 ## 2026-12-03 — Migrate WAN route-status checks to VPN route leases
 
 - Parent main SHA: 0e3629f0b980268d8e83f689f84598594b2070c2.

@@ -88,6 +88,8 @@ assert '#include "vpn_client_route_lease_file.h"' in vpn
 assert "O_NOFOLLOW" in route_file and "openvpn_config_file_publish" in route_file
 assert "test_refuse_symlink_and_non_private_state" in route_file_test
 assert "test_refuse_hardlinked_and_malformed_state" in route_file_test
+assert "(st.st_mode & 07777) != S_IRWXU" in route_file
+assert "test_route_lease_directory_is_owner_only" in route_file_test
 assert "test_route_lease_apply_replays_exact_route_intents" in route_policy_test
 assert "int restore_dns_from_vpnc(void);" in rc_header
 assert "void restore_dns_from_vpnc(void);" not in rc_header

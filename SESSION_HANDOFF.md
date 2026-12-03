@@ -6,28 +6,34 @@ Continue the same main-only engineering job. Finish each safe source/test slice 
 
 ## Mandatory handoff checkpoint
 
+The checkpoint is mandatory; a document edit is conditional.
 Before ending, inspect live main, exact-head Actions, active source/test baseline, validation limits, blockers and the precise first next action. Update this file only when those facts materially change; never create a no-op commit merely to refresh a SHA or timestamp.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; development and validation belong on `main` only.
-- Immediately before this WAN checker repair, main was `0e3629f0b980268d8e83f689f84598594b2070c2`. The product-source baseline for the route-lease work remains `3f71ff3c7d3b503a4c5add9ff98a4a2b294e315d`; this follow-up changes a workflow source contract and canonical records only.
-- Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable and untouched.
-- VPN client route-lease source integration is complete. Do not repeat it. Recent checker-only commits `7c3e97c896a7095855f81bb20bfd1caa4ac758a7` and `0e3629f0b980268d8e83f689f84598594b2070c2` brought the VPN lifecycle contract into alignment with route-lease cleanup ordering.
+- Repository: `Arlene206/padavan-4.4-2`; all development writes target `main`.
+- Parent main at this checkpoint: `e82c8f046512ec0abc3bb12607442fd85f2af311`.
+- Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and not a development target.
+- VPN client route-lease production integration and its source-contract migrations are complete. WAN route-status checker migration is complete in `e82c8f046512ec0abc3bb12607442fd85f2af311`; do not redo either slice.
+- Current security slice tightens the route-lease parent directory to exact owner-only 0700 and adds a regression for an existing 0755 directory. The generic PPP options directory policy remains unchanged.
+
 
 ## Active task
 
-Migrate the remaining WAN route-status source contract away from the deleted `vpnc_route_dgw` and `vpnc_route_to_remote_lan` functions. The production path now uses `vpn_client_route_lease_build_record`, secure lease publication, `vpn_client_route_lease_apply_record`, and exact down-callback lease replay. The focused WAN source contract now asserts those current behaviors while preserving its existing route-status tests and symmetric push/pull_request filters.
+The route lease file helper now enforces owner-only directory access as well as strict file ownership/mode/link-count checks. A pre-existing root-owned 0755 parent is narrowed to 0700 before any lease read/write; regression coverage verifies this behavior. The focused VPN workflow also checks the helper's explicit directory-mode contract.
 
-The route-lease implementation snapshots checked NVRAM and authenticated PPP callback identity, publishes the exact interface/gateway/split-default/remote-network tuple before route additions, and retains the lease when a route deletion fails. The PPP stop owner retries this cleanup after teardown and only clears session ownership markers when route replay succeeds.
+After this exact-SHA validation, continue with a code-level review of VPN client start/restart and firmware-update rollback interactions. In particular, verify that an existing saved route lease cannot be overwritten or bypassed by a new L2TP session, and that failed route replay blocks unsafe restart without clearing ownership markers. Add a focused deterministic regression before any production behavior change.
 
 ## Exact-SHA validation state
 
-- VPN lifecycle #47106125288, push event, exact head `0e3629f0b980268d8e83f689f84598594b2070c2`: PASS. Its GNU89/ASan/UBSan policy and secure-file regressions, client NVRAM/DNS checks and VPN lifecycle source contract completed successfully.
-- AI handoff #47106125124, 802.1x #47106125053, MiniUPnP UDP #47106125043, select descriptor #47106125074 and NFQUEUE #47106125014 also PASS on the same exact main SHA.
-- WAN route-status #47105232646 on older SHA `3f71ff3c7d3b503a4c5add9ff98a4a2b294e315d`: compiled steps passed; its inline source contract failed because it still expected removed pre-lease helper functions. The workflow checker is corrected in this follow-up and should trigger because its own path remains listed in both push and pull_request filters.
-- Actions for this workflow-only follow-up are pending until fetched for the exact new SHA. No local host test/build is claimed. The route-lease production source has no exact-source XY-C1 Build/TRX/artifact result: L3 NOT VERIFIED. Physical router flash/boot/runtime L4 NOT VERIFIED.
+- Previous production baseline `0e3629f0b980268d8e83f689f84598594b2070c2`: VPN lifecycle #47106125288 PASS, including GNU89/ASan/UBSan route-lease policy and secure-file regressions, NVRAM/DNS checker and lifecycle source contract.
+- Exact head `e82c8f046512ec0abc3bb12607442fd85f2af311`: WAN route operation status #47106827816 PASS; MiniUPnP UDP framing #47106827812 PASS; MiniUPnP NFQUEUE #47106827851 PASS; MiniUPnP select bounds #47106827720 PASS; 802.1x descriptor/signal safety #47106827856 PASS; workflow-size guard #47106827687 PASS.
+- AI handoff documentation #47106827891 FAIL on `e82c8f046512ec0abc3bb12607442fd85f2af311` because the mandatory checkpoint sentence was absent. This commit adds the exact required sentence; the next exact-head run must confirm the repair.
+- XY-C1 firmware validation #47106827813 completed SUCCESS on `e82c8f046512ec0abc3bb12607442fd85f2af311`, but its production-input detector found no firmware source changes and the firmware build step was SKIPPED. This is not a firmware-build pass.
+- The secure route lease file regressions previously passed in VPN lifecycle #47106125288. Current directory-mode hardening adds a new case; its exact-head VPN/AI runs are pending.
+- No local firmware cross-build or physical-router test was performed. Firmware L3 and hardware L4 remain NOT VERIFIED.
+
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect the WAN route-status push run attached to that exact SHA. Fix the first causal failure, if any. Once WAN route-status and VPN lifecycle are both green on the current source baseline, review VPN restart and firmware-update rollback interactions with saved route-lease retention and PPP teardown. Add a focused regression before changing production behavior; do not touch the frozen backup.
+Fetch Actions for the new exact main SHA. Confirm the VPN lifecycle suite executes the route-lease file C test, including the 0755-to-0700 parent-directory regression, and confirm AI handoff docs now pass. Fix any first causal failure. Then inspect VPN client start/restart plus firmware rollback for an active lease that could be overwritten or skipped; add a deterministic regression before changing production code. Keep the frozen backup untouched.

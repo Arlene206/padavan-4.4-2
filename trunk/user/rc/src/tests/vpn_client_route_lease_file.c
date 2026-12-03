@@ -134,6 +134,21 @@ test_refuse_hardlinked_and_malformed_state(const char *directory)
 	assert(unlink(path) == 0);
 }
 
+static void
+test_route_lease_directory_is_owner_only(const char *directory)
+{
+	char path[PATH_MAX];
+	struct stat st;
+
+	assert(snprintf(path, sizeof(path), "%s/route.lease", directory) <
+	       (int)sizeof(path));
+	assert(chmod(directory, 0755) == 0);
+	assert(vpn_client_route_lease_file_directory_ready(path) == 0);
+	assert(lstat(directory, &st) == 0 && S_ISDIR(st.st_mode));
+	assert(st.st_uid == geteuid());
+	assert((st.st_mode & 07777) == S_IRWXU);
+}
+
 int
 main(void)
 {
@@ -142,6 +157,7 @@ main(void)
 
 	created = mkdtemp(directory);
 	assert(created != NULL);
+	test_route_lease_directory_is_owner_only(created);
 	test_atomic_publish_read_replace_and_remove(created);
 	test_refuse_symlink_and_non_private_state(created);
 	test_refuse_hardlinked_and_malformed_state(created);

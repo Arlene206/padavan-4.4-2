@@ -45,11 +45,34 @@ static inline int
 vpn_client_route_lease_file_directory_ready(const char *path)
 {
 	char parent[PATH_MAX];
+	struct stat st;
 
 	if (vpn_client_route_lease_file_parent(
 		    path, parent, sizeof(parent)) != 0)
 		return -1;
-	return ppp_options_directory_ready(parent);
+	if (ppp_options_directory_ready(parent) != 0)
+		return -1;
+	if (lstat(parent, &st) != 0)
+		return -1;
+	if (!S_ISDIR(st.st_mode) || st.st_uid != geteuid()) {
+		errno = EPERM;
+		return -1;
+	}
+
+	/* Route leases contain active network identity; require owner-only access.
+	 * The generic PPP options helper intentionally allows read-only 0755 dirs. */
+	if ((st.st_mode & 07777) != S_IRWXU) {
+		if (chmod(parent, S_IRWXU) != 0)
+			return -1;
+		if (lstat(parent, &st) != 0)
+			return -1;
+		if (!S_ISDIR(st.st_mode) || st.st_uid != geteuid() ||
+		    (st.st_mode & 07777) != S_IRWXU) {
+			errno = EPERM;
+			return -1;
+		}
+	}
+	return 0;
 }
 
 static inline int
