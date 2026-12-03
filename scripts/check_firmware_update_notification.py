@@ -20,6 +20,7 @@ iappd_source = (ROOT / "trunk/user/ralinkiappd/iappd.sh").read_text()
 wireguard_source = (ROOT / "trunk/user/wireguard/wireguard.sh").read_text()
 wireguard_test_source = (ROOT / "trunk/user/wireguard/tests/wireguard_lifecycle.sh").read_text()
 aliddns_source = (ROOT / "trunk/user/aliddns/aliddns.sh").read_text()
+sqm_run_source = (ROOT / "trunk/user/sqm-qos/files/usr/lib/sqm/run.sh").read_text()
 services_source = (RC_DIR / "services.c").read_text()
 cflags = (ROOT / "trunk/user/cflags.mk").read_text()
 
@@ -123,6 +124,36 @@ aliddns_order = block(service_snapshot_policy, "firmware_update_service_restore_
 assert aliddns_order.index("FIRMWARE_UPDATE_SERVICE_TTYD") < aliddns_order.index("FIRMWARE_UPDATE_SERVICE_ALIDDNS")
 assert aliddns_order.index("FIRMWARE_UPDATE_SERVICE_ALIDDNS") < aliddns_order.index("FIRMWARE_UPDATE_SERVICE_SMARTDNS")
 assert "test_aliddns_restore_requires_original_activity_and_confirmed_absence" in service_snapshot_test
+
+sqm_presence = block(rc_source, "firmware_update_sqm_process_presence(")
+assert 'system("/usr/lib/sqm/run.sh status")' in sqm_presence
+assert "WIFEXITED(wait_status)" in sqm_presence
+assert "WEXITSTATUS(wait_status)" in sqm_presence
+assert "case 3:" in sqm_presence
+assert sqm_presence.index("case 3:") < sqm_presence.index("return PROCESS_PRESENCE_ABSENT")
+assert "return PROCESS_PRESENCE_RUNNING" in sqm_presence
+assert "return PROCESS_PRESENCE_UNKNOWN" in sqm_presence
+sqm_snapshot = block(rc_source, "firmware_update_snapshot_sqm_service(")
+assert "APP_SQM" in sqm_snapshot and "FIRMWARE_UPDATE_SERVICE_SQM" in sqm_snapshot
+sqm_starter = block(rc_source, "firmware_update_start_sqm(void)")
+assert "start_sqm()" in sqm_starter and "firmware_update_sqm_process_presence" in sqm_starter
+sqm_restore = block(rc_source, "firmware_update_restore_sqm_service(")
+assert "firmware_update_service_should_restore" in sqm_restore
+assert "firmware_update_service_restore_action" in sqm_restore
+assert "firmware_update_start_sqm()" in sqm_restore
+assert "FIRMWARE_UPDATE_SERVICE_SQM" in service_snapshot_policy
+sqm_order = block(service_snapshot_policy, "firmware_update_service_restore_order(")
+assert sqm_order.index("FIRMWARE_UPDATE_SERVICE_ALDRIVER") < sqm_order.index("FIRMWARE_UPDATE_SERVICE_SQM")
+assert sqm_order.index("FIRMWARE_UPDATE_SERVICE_SQM") < sqm_order.index("FIRMWARE_UPDATE_SERVICE_DDNSTO")
+assert "test_sqm_restore_requires_original_activity_and_confirmed_absence" in service_snapshot_test
+sqm_status = block(sqm_run_source, "sqm_status()")
+assert '[ ! -L "${SQM_STATE_DIR}" ]' in sqm_status
+assert '[ -f "${state_file}" ]' in sqm_status
+assert "return 3" in sqm_status and "return 4" in sqm_status
+assert 'if [ "$ACTION" = "status" ]; then' in sqm_run_source
+assert sqm_run_source.index('if [ "$ACTION" = "status" ]; then') < sqm_run_source.index("update-available-qdiscs")
+assert "nvram" not in sqm_status
+assert 'exit "$stop_status"' in sqm_run_source
 aldriver_presence = block(rc_source, "firmware_update_aldriver_process_presence(")
 assert 'system("/usr/bin/aliyundrive-webdav.sh status")' in aldriver_presence
 assert "WIFEXITED(wait_status)" in aldriver_presence

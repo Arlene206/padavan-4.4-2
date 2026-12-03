@@ -1036,6 +1036,18 @@ aliddns_start = c_function_body(services_source, "start_aliddns(void)")
 assert "service_enabled_mode_status(" in aliddns_start
 assert '"aliddns_enable"' in aliddns_start
 assert 'eval("/usr/bin/aliddns.sh","start")' in aliddns_start
+
+sqm_stop_group = c_function_body(services_source, "stop_services(int stopall)")
+assert sqm_stop_group.index("stop_ddnsto()") < sqm_stop_group.index("stop_sqm()")
+assert sqm_stop_group.index("stop_sqm()") < sqm_stop_group.index("stop_aldriver()")
+assert "firmware_update_snapshot_sqm_service(snapshot)" in firmware_snapshot
+assert "firmware_update_restore_sqm_service(snapshot)" in firmware_restore
+sqm_start = c_function_body(services_source, "start_sqm(void)")
+assert "service_enabled_mode_status(" in sqm_start
+assert '"sqm_enable"' in sqm_start
+assert 'eval("/usr/lib/sqm/run.sh")' in sqm_start
+sqm_stop = c_function_body(services_source, "stop_sqm(void)")
+assert 'eval("/usr/lib/sqm/run.sh","stop")' in sqm_stop
 assert "auth_stop_status = stop_8021x_all();" in flash
 assert "int vpn_client_stop_status, vpn_server_stop_status, residual_stop_status;" in flash
 assert "stop_vpn_client_under_lifecycle_lock()" in flash

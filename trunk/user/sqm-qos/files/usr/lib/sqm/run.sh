@@ -11,16 +11,48 @@
 
 ACTION="${1:-start}"
 RUN_IFACE="$2"
-[ -d "${SQM_QDISC_STATE_DIR}" ] || ${SQM_LIB_DIR}/update-available-qdiscs
+
+# SQM has no resident daemon: these files describe qdisc/IFB state.
+# This observer is deliberately read-only.
+sqm_status() {
+    local state_file
+    local found=0
+    [ -n "${SQM_STATE_DIR}" ] && [ "${SQM_STATE_DIR}" != "/" ] || return 4
+    [ ! -L "${SQM_STATE_DIR}" ] || return 4
+    if [ ! -e "${SQM_STATE_DIR}" ]; then return 3; fi
+    [ -d "${SQM_STATE_DIR}" ] && [ -r "${SQM_STATE_DIR}" ] && [ -x "${SQM_STATE_DIR}" ] || return 4
+    for state_file in "${SQM_STATE_DIR}"/*.state; do
+        [ ! -L "${state_file}" ] || return 4
+        [ -e "${state_file}" ] || continue
+        [ -f "${state_file}" ] && [ -r "${state_file}" ] || return 4
+        found=1
+    done
+    [ "${found}" -eq 1 ] && return 0
+    return 3
+}
+
+if [ "$ACTION" = "status" ]; then
+    sqm_status
+    exit $?
+fi
+
+# Stopping consumes existing state files; qdisc metadata generation is start-only.
+if [ "$ACTION" != "stop" ] && [ ! -d "${SQM_QDISC_STATE_DIR}" ]; then
+    ${SQM_LIB_DIR}/update-available-qdiscs
+fi
 
 stop_statefile() {
     local f="$1"
-    # Source the state file prior to stopping; we need the variables saved in
-    # there.
-    [ -f "$f" ] && ( . "$f";
-                     IFACE=$IFACE SCRIPT=$SCRIPT SQM_DEBUG=$SQM_DEBUG \
-                          SQM_DEBUG_LOG=$SQM_DEBUG_LOG \
-                          OUTPUT_TARGET=$OUTPUT_TARGET ${SQM_LIB_DIR}/stop-sqm )
+    # Inactive is an idempotent success. Never source symlinks or non-files.
+    if [ ! -e "$f" ] && [ ! -L "$f" ]; then return 0; fi
+    [ -f "$f" ] && [ -r "$f" ] && [ ! -L "$f" ] || return 1
+    (
+        . "$f" || exit $?
+        [ -n "$IFACE" ] && [ -n "$SCRIPT" ] || exit 1
+        IFACE=$IFACE SCRIPT=$SCRIPT SQM_DEBUG=$SQM_DEBUG \
+            SQM_DEBUG_LOG=$SQM_DEBUG_LOG \
+            OUTPUT_TARGET=$OUTPUT_TARGET ${SQM_LIB_DIR}/stop-sqm
+    )
 }
 
 runmode_1(){
@@ -124,13 +156,19 @@ fi
 
 if [ "$ACTION" = "stop" ]; then
     if [ -z "$RUN_IFACE" ]; then
-        # Stopping all active interfaces
-        for f in ${SQM_STATE_DIR}/*.state; do
-            stop_statefile "$f"
+        # Continue across interfaces while preserving the first failure.
+        stop_status=0
+        for f in "${SQM_STATE_DIR}"/*.state; do
+            if stop_statefile "$f"; then
+                :
+            else
+                current_status=$?
+                [ "$stop_status" -ne 0 ] || stop_status=$current_status
+            fi
         done
-    else
-        stop_statefile "${SQM_STATE_DIR}/${RUN_IFACE}.state"
+        exit "$stop_status"
     fi
+    stop_statefile "${SQM_STATE_DIR}/${RUN_IFACE}.state"
 else
     start_sqm_section
 fi

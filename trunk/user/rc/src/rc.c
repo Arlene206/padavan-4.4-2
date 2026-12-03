@@ -1368,6 +1368,35 @@ firmware_update_ddnsto_process_presence(int *scan_error)
 
 
 static enum process_presence
+firmware_update_sqm_process_presence(int *scan_error)
+{
+	int wait_status;
+
+	if (scan_error)
+		*scan_error = 0;
+	errno = 0;
+	wait_status = system("/usr/lib/sqm/run.sh status");
+	if (wait_status == -1) {
+		if (scan_error)
+			*scan_error = errno > 0 ? errno : EIO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (!WIFEXITED(wait_status)) {
+		if (scan_error)
+			*scan_error = EIO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	switch (WEXITSTATUS(wait_status)) {
+	case 0: return PROCESS_PRESENCE_RUNNING;
+	case 3: return PROCESS_PRESENCE_ABSENT;
+	default:
+		if (scan_error)
+			*scan_error = EIO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+}
+
+static enum process_presence
 firmware_update_aliddns_process_presence(int *scan_error)
 {
 	int wait_status;
@@ -1489,6 +1518,36 @@ firmware_update_snapshot_ddnsto_service(
 	return 0;
 }
 
+
+static int
+firmware_update_snapshot_sqm_service(
+	struct firmware_update_service_snapshot *snapshot)
+{
+	enum process_presence presence;
+	int scan_error = 0, record_status;
+
+	if (!snapshot) {
+		errno = EINVAL;
+		return -1;
+	}
+#if defined(APP_SQM)
+	presence = firmware_update_sqm_process_presence(&scan_error);
+#else
+	presence = PROCESS_PRESENCE_ABSENT;
+#endif
+	record_status = firmware_update_service_snapshot_record(
+		snapshot, FIRMWARE_UPDATE_SERVICE_SQM, presence);
+	if (record_status != 0) {
+		if (scan_error <= 0)
+			scan_error = EIO;
+		errno = scan_error;
+		logmessage(LOGNAME,
+			   "firmware update aborted: cannot confirm SQM qdisc state (errno=%d)",
+			   scan_error);
+		return -1;
+	}
+	return 0;
+}
 
 static int
 firmware_update_snapshot_aliddns_service(
@@ -1907,6 +1966,7 @@ firmware_update_snapshot_background_services(
 
 	if (firmware_update_snapshot_frp_service(snapshot) != 0 ||
 	    firmware_update_snapshot_ddnsto_service(snapshot) != 0 ||
+	    firmware_update_snapshot_sqm_service(snapshot) != 0 ||
 	    firmware_update_snapshot_aliddns_service(snapshot) != 0 ||
 	    firmware_update_snapshot_wireguard_service(snapshot) != 0 ||
 	    firmware_update_snapshot_aldriver_service(snapshot) != 0 ||
@@ -2037,6 +2097,34 @@ firmware_update_start_ddnsto(void)
 	return 0;
 }
 
+
+static int
+firmware_update_start_sqm(void)
+{
+#if defined(APP_SQM)
+	enum process_presence presence;
+	int scan_error = 0;
+	int start_status;
+
+	errno = 0;
+	start_status = start_sqm();
+	if (start_status != 0) {
+		if (errno <= 0)
+			errno = EIO;
+		return start_status;
+	}
+	presence = firmware_update_sqm_process_presence(&scan_error);
+	if (presence != PROCESS_PRESENCE_RUNNING) {
+		if (scan_error <= 0)
+			scan_error = EIO;
+		errno = scan_error;
+		return scan_error;
+	}
+	return 0;
+#else
+	return 0;
+#endif
+}
 
 static int
 firmware_update_start_aliddns(void)
@@ -2433,6 +2521,42 @@ firmware_update_start_wireguard(void)
 
 
 static void
+firmware_update_restore_sqm_service(
+	const struct firmware_update_service_snapshot *snapshot)
+{
+	enum process_presence presence;
+	enum firmware_update_service_restore_action action;
+	int scan_error = 0, status;
+
+	if (!firmware_update_service_snapshot_complete(snapshot) ||
+	    !firmware_update_service_should_restore(
+		    snapshot, FIRMWARE_UPDATE_SERVICE_SQM))
+		return;
+
+	presence = firmware_update_sqm_process_presence(&scan_error);
+	action = firmware_update_service_restore_action(
+		snapshot, FIRMWARE_UPDATE_SERVICE_SQM, presence);
+	if (action == FIRMWARE_UPDATE_RESTORE_SKIP)
+		return;
+	if (action == FIRMWARE_UPDATE_RESTORE_UNKNOWN) {
+		if (scan_error <= 0)
+			scan_error = EIO;
+		logmessage(LOGNAME,
+			   "firmware update rollback cannot safely restore SQM qdisc state (errno=%d)",
+			   scan_error);
+		return;
+	}
+
+	/* start_sqm() preserves the existing checked sqm_enable/NVRAM gate. */
+	errno = 0;
+	status = firmware_update_start_sqm();
+	if (status != 0)
+		logmessage(LOGNAME,
+			   "firmware update abort could not restore SQM qdisc state (status=%d)",
+			   status);
+}
+
+static void
 firmware_update_restore_aliddns_service(
 	const struct firmware_update_service_snapshot *snapshot)
 {
@@ -2576,6 +2700,10 @@ firmware_update_restore_background_services(
 		}
 		if (order[i] == FIRMWARE_UPDATE_SERVICE_ALIDDNS) {
 			firmware_update_restore_aliddns_service(snapshot);
+			continue;
+		}
+		if (order[i] == FIRMWARE_UPDATE_SERVICE_SQM) {
+			firmware_update_restore_sqm_service(snapshot);
 			continue;
 		}
 		if (order[i] == FIRMWARE_UPDATE_SERVICE_DDNSTO) {

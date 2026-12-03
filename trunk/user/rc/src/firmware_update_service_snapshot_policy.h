@@ -36,6 +36,7 @@ enum firmware_update_service_slot {
 	FIRMWARE_UPDATE_SERVICE_ZEROTIER,
 	FIRMWARE_UPDATE_SERVICE_WIREGUARD,
 	FIRMWARE_UPDATE_SERVICE_ALDRIVER,
+	FIRMWARE_UPDATE_SERVICE_SQM,
 	FIRMWARE_UPDATE_SERVICE_DDNSTO,
 	FIRMWARE_UPDATE_SERVICE_ADBYBY,
 	FIRMWARE_UPDATE_SERVICE_USB_PRINTER,
@@ -262,7 +263,8 @@ firmware_update_service_restore_order(
 		FIRMWARE_UPDATE_SERVICE_WIREGUARD,
 		/* AliyunDrive is stopped after WireGuard and before SQM. */
 		FIRMWARE_UPDATE_SERVICE_ALDRIVER,
-		/* DDNSTO is stopped before SQM and AliyunDrive; restore it later. */
+		/* stop_services() stops DDNSTO, SQM, then AliyunDrive. */
+		FIRMWARE_UPDATE_SERVICE_SQM,
 		FIRMWARE_UPDATE_SERVICE_DDNSTO,
 		/* Adbyby is stopped immediately before DDNSTO. */
 		FIRMWARE_UPDATE_SERVICE_ADBYBY,
