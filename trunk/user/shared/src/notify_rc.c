@@ -24,6 +24,7 @@ notify_rc_internal(const char *event_name, int wait_sec)
 	int incomplete_dir_fd = -1;
 	int incomplete_created = 0;
 	int ret, i, saved_errno;
+	int marker_error, marker_status, marker_unsafe;
 	uid_t owner = RC_NOTIFY_OWNER;
 
 	if (!rc_notify_event_name_is_safe(event_name)) {
@@ -51,9 +52,16 @@ notify_rc_internal(const char *event_name, int wait_sec)
 
 	if (wait_sec > 0) {
 		for (i = 0; i < wait_sec; ++i) {
-			if (rc_notify_queue_marker_is_safe_at(incomplete_dir_fd,
-						      event_name, owner) != 0)
-				break;
+			marker_status = rc_notify_queue_marker_is_safe_at_ex(
+				incomplete_dir_fd, event_name, owner, &marker_unsafe);
+			if (marker_status != 0) {
+				marker_error = errno > 0 ? errno : EIO;
+				if (marker_error == ENOENT || marker_unsafe)
+					break;
+				fprintf(stderr,
+					"notify_rc: cannot inspect completion marker (errno=%d)\n",
+					marker_error);
+			}
 			sleep(1);
 		}
 	}

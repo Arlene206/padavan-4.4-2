@@ -11,22 +11,32 @@ static int test_openat_create_failure_on;
 static int test_openat_create_calls;
 static int test_unlinkat_eintr_remaining;
 static int test_unlinkat_calls;
+static int test_fstat_calls;
+static int test_fstat_eintr_start_call;
+static int test_fstat_eintr_remaining;
+static int test_sleep_calls;
 
 static int notify_rc_status_test_openat(int dir_fd, const char *name,
 					int flags, mode_t mode);
 static int notify_rc_status_test_unlinkat(int dir_fd, const char *name,
 						  int flags);
+static int notify_rc_status_test_fstat(int fd, struct stat *st);
+static unsigned int notify_rc_status_test_sleep(unsigned int seconds);
 
 #define DIR_RC_NOTIFY test_notify_dir
 #define DIR_RC_INCOMPLETE test_incomplete_dir
 #define RC_NOTIFY_OWNER geteuid()
 #define RC_NOTIFY_QUEUE_OPENAT notify_rc_status_test_openat
 #define RC_NOTIFY_QUEUE_UNLINKAT notify_rc_status_test_unlinkat
+#define RC_NOTIFY_QUEUE_FSTAT notify_rc_status_test_fstat
+#define sleep notify_rc_status_test_sleep
 #define kill notify_rc_status_test_kill
 #include "../notify_rc.c"
 #undef kill
 #undef RC_NOTIFY_QUEUE_OPENAT
 #undef RC_NOTIFY_QUEUE_UNLINKAT
+#undef RC_NOTIFY_QUEUE_FSTAT
+#undef sleep
 
 #include <assert.h>
 #include <stdio.h>
@@ -62,6 +72,27 @@ notify_rc_status_test_unlinkat(int dir_fd, const char *name, int flags)
 		return -1;
 	}
 	return unlinkat(dir_fd, name, flags);
+}
+
+static int
+notify_rc_status_test_fstat(int fd, struct stat *st)
+{
+	++test_fstat_calls;
+	if (test_fstat_eintr_remaining > 0 &&
+	    test_fstat_calls >= test_fstat_eintr_start_call) {
+		--test_fstat_eintr_remaining;
+		errno = EINTR;
+		return -1;
+	}
+	return fstat(fd, st);
+}
+
+static unsigned int
+notify_rc_status_test_sleep(unsigned int seconds)
+{
+	assert(seconds == 1);
+	++test_sleep_calls;
+	return 0;
 }
 
 int
@@ -164,6 +195,30 @@ test_signal_failure_keeps_queued_status_successful(void)
 }
 
 static void
+test_wait_retries_after_transient_probe_error(void)
+{
+	/*
+	 * Four setup fstats precede the first completion-marker probe. Force
+	 * that probe through its bounded EINTR budget; the next poll succeeds.
+	 */
+	test_fstat_calls = 0;
+	test_fstat_eintr_start_call = 5;
+	test_fstat_eintr_remaining = 9;
+	test_sleep_calls = 0;
+	notify_rc_and_wait("wait_retry", 2);
+	assert(test_fstat_calls == 14);
+	assert(test_fstat_eintr_remaining == 0);
+	assert(test_sleep_calls == 2);
+	assert_marker(DIR_RC_NOTIFY, "wait_retry");
+	assert_marker(DIR_RC_INCOMPLETE, "wait_retry");
+	assert(test_kill_calls == 4);
+
+	remove_marker(DIR_RC_NOTIFY, "wait_retry");
+	remove_marker(DIR_RC_INCOMPLETE, "wait_retry");
+	test_fstat_eintr_start_call = 0;
+}
+
+static void
 test_invalid_or_unsafe_queue_is_rejected(void)
 {
 	errno = 0;
@@ -178,7 +233,7 @@ test_invalid_or_unsafe_queue_is_rejected(void)
 	errno = 0;
 	assert(notify_rc_status("restart_upnp") == -1);
 	assert(errno == EPERM);
-	assert(test_kill_calls == 3);
+	assert(test_kill_calls == 4);
 
 	remove_marker(DIR_RC_NOTIFY, "restart_firewall");
 	remove_marker(DIR_RC_NOTIFY, "restart_dns");
@@ -202,6 +257,7 @@ main(void)
 	test_success_and_duplicate_queue_are_reported();
 	test_failed_enqueue_retries_incomplete_rollback();
 	test_signal_failure_keeps_queued_status_successful();
+	test_wait_retries_after_transient_probe_error();
 	test_invalid_or_unsafe_queue_is_rejected();
 	assert(rmdir(root) == 0);
 	puts("RC notification enqueue status regression: PASS");
