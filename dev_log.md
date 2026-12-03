@@ -1,3 +1,13 @@
+## 2026-12-03 — Declare bounded FIFO retry counters after exact-SHA compile failure
+
+- Parent main SHA: 455951af989ce9544ae080d9857454b4757bd9fd.
+- Exact-head VPN lifecycle #47113566560 failed during compilation of vpn_client_control_fifo.c: the two newly bounded loops referenced undeclared local interruptions counters. Route lease ASan/UBSan test had already passed; remaining steps were skipped by set -e. This was a source compile failure, not an infrastructure failure.
+- Added the missing counter declarations to open_writer_wait() and write_fd(), plus source-checker assertions to prevent recurrence.
+- On 455951: AI handoff #47113566496 PASS; AP/router #47113566631, MiniUPnP UDP #47113566546, NFQUEUE #47113566690, select #47113566541, 802.1x #47113566739 and process inventory #47113566614 PASS. NVRAM audit #47113566608 and XY-C1 #47113566545 were in progress at last poll.
+- The corrected slice requires exact-head validation. SIGPIPE zero-time sigtimedwait EINTR drain remains an independent lock-stall/signal-preservation review item. No local build or hardware result claimed.
+
+---
+
 ## 2026-12-03 — Bound xl2tpd control FIFO EINTR retries
 
 - Parent main SHA: 54f88ea27e780f217d9e12aeaa9a3d5f379064c7. VPN lifecycle #47112355625 and AI handoff #47112355731 PASS; AP/router #47112355883, process inventory #47112355808, MiniUPnP select #47112355787, UDP #47112355689, NFQUEUE #47112355665 and 802.1x #47112355548 PASS. NVRAM audit #47112355634 was IN_PROGRESS at last poll.

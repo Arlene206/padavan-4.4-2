@@ -43,7 +43,7 @@ vpn_client_control_fifo_open_writer_wait(const char *path,
 					 unsigned int retry_delay_us)
 {
 	struct timespec delay;
-	unsigned int attempt;
+	unsigned int attempt, interruptions = 0;
 	int fd, saved_errno;
 	if (!path || !path[0] || attempts == 0U) { errno = EINVAL; return -1; }
 	for (attempt = 0; attempt < attempts; attempt++) {
@@ -77,6 +77,7 @@ vpn_client_control_fifo_write_fd(int fd, const void *buffer, size_t length)
 	sigset_t set, old_set, pending;
 	struct timespec no_wait;
 	ssize_t written;
+	unsigned int interruptions = 0;
 	int saved_errno = 0, was_pending;
 	if (fd < 0 || !buffer || length == 0U) { errno = EINVAL; return -1; }
 	if (length > (size_t)PIPE_BUF) { errno = EMSGSIZE; return -1; }
