@@ -62,6 +62,7 @@ static int
 injected_queue_open(const char *path, int flags)
 {
 	++injected_open_calls;
+	assert((flags & O_CLOEXEC) != 0);
 	if (injected_open_eintr > 0) {
 		--injected_open_eintr;
 		errno = EINTR;
@@ -74,6 +75,7 @@ static int
 injected_queue_openat(int dir_fd, const char *name, int flags, mode_t mode)
 {
 	++injected_openat_calls;
+	assert((flags & O_CLOEXEC) != 0);
 	if (injected_openat_eintr > 0) {
 		--injected_openat_eintr;
 		errno = EINTR;

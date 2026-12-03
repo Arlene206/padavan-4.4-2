@@ -570,6 +570,8 @@ jobs:
           assert "test_sleep_calls == 2" in notify_status_test
           assert "test_signal_failure_keeps_queued_status_successful" in notify_status_test
           assert "O_NOFOLLOW" in queue and "st.st_nlink != 1" in queue
+          assert "O_CLOEXEC" in queue
+          assert "assert((flags & O_CLOEXEC) != 0);" in queue_test
           main_loop = function_body(init, "init_main_loop(void)")
           assert "sigaddset(&wait_mask, SIGUSR1)" in main_loop
           assert "sigsuspend(&original_mask)" in main_loop

@@ -132,7 +132,7 @@ rc_notify_queue_open_dir(const char *path, uid_t owner)
 		errno = EINVAL;
 		return -1;
 	}
-	fd = rc_notify_queue_open_retry(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+	fd = rc_notify_queue_open_retry(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
 	if (fd < 0)
 		return -1;
 	if (rc_notify_queue_fstat_retry(fd, &st) != 0) {
@@ -170,7 +170,7 @@ rc_notify_queue_marker_is_safe_at_ex(int dir_fd, const char *name, uid_t owner,
 		return -1;
 	}
 	fd = rc_notify_queue_openat_retry(dir_fd, name,
-					  O_RDONLY | O_NOFOLLOW | O_NONBLOCK, 0);
+					  O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0);
 	if (fd < 0) {
 		if (known_unsafe && errno == ELOOP)
 			*known_unsafe = 1;
@@ -212,7 +212,7 @@ rc_notify_queue_touch_at(int dir_fd, const char *name, uid_t owner)
 		return -1;
 	}
 	fd = rc_notify_queue_openat_retry(dir_fd, name,
-					  O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_NONBLOCK,
+					  O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC,
 					  0600);
 	if (fd < 0) {
 		if (errno == EEXIST &&
