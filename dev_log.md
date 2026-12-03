@@ -1,3 +1,12 @@
+## 2026-12-04 — Repair remaining DHCPv6 ownership source contracts
+
+- Beijing date: 2026-12-04 (UTC+8). Parent main SHA: `702943f58b78eb9c68410c40bed2676807b22c38`.
+- WAN callback #47178957107 on `098b298` failed late in the inline Python contract at `body(wan6_source, "start_dhcp6c(char *wan_ifname)")`; earlier policy tests and the standalone start-presence checker passed. Updated both `body()` signatures, all native-start call assertions and all tuple markers to the two-argument API. Added checks that ownership is initialized false and native rollback calls stop only under `if (dhcp6_client_started)`.
+- WAN route status #47179179033 had all C regressions PASS but failed at Python line 1092 because an index from `native_dhcp6` was compared directly with one from `wan6_up`. Rebased the readiness/start ordering comparison to the same function-body origin.
+- On exact `702943`, AI handoff #47179179022, workflow-size #47179179081, UDP #47179178921, NFQUEUE #47179179008, select #47179179140 and 802.1x #47179178982 PASS. Route #47179179033 failed as above. Source XY-C1 #47177676785 for `6047034` was still in progress; no new L3 claim.
+- This slice modifies only workflow source-check contracts and handoff/log records; firmware production source is unchanged.
+
+---
 ## 2026-12-04 — Update WAN route contract for DHCPv6 startup ownership
 
 - Beijing date: 2026-12-04 (UTC+8). Parent main SHA: `098b2980d2418a5e09bb71460ae7cb69d1aeace2`.

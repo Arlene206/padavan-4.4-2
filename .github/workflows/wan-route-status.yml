@@ -1774,11 +1774,13 @@ jobs:
           assert 'failure = "wait for native DHCPv6 interface readiness";' in native_dhcp6
           assert "goto native_failed;" in native_dhcp6
           wait_at = native_dhcp6.index("service_wait_seconds(2)")
-          client_started_init = wan6_up.index("dhcp6_client_started = 0;")
           start_at = native_dhcp6.index(
               "start_dhcp6c(wan_ifname, &dhcp6_client_started)"
           )
-          assert client_started_init < wait_at < start_at
+          native_branch = "} else if (ipv6_type == IPV6_NATIVE_DHCP6) {"
+          native_branch_offset = wan6_up.index(native_branch) + len(native_branch)
+          client_started_init = wan6_up.index("dhcp6_client_started = 0;")
+          assert client_started_init < native_branch_offset + wait_at < native_branch_offset + start_at
           native_failed = wan6_up.split("native_failed:", 1)[1]
           assert "if (dhcp6_client_started)" in native_failed
           assert "dhcp6_start_attempted" not in wan6_up

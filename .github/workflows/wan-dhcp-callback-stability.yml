@@ -1081,7 +1081,7 @@ jobs:
 
           # DHCPv6 client configuration is staged privately and published only
           # after complete write/flush/close; startup must follow the rename.
-          dhcp6_start = body(wan6_source, "start_dhcp6c(char *wan_ifname)")
+          dhcp6_start = body(wan6_source, "start_dhcp6c(char *wan_ifname, int *client_started)")
           env_cleanup_call = dhcp6_start.index("dhcp6c_callback_environment_clear(")
           env_cleanup_log = dhcp6_start.index("cannot clear temporary callback environment after client start", env_cleanup_call)
           assert dhcp6_start.index("DHCP6C_CALLBACK_IFNAME_ENV, DHCP6C_CALLBACK_GENERATION_ENV, unsetenv", env_cleanup_call) > env_cleanup_call
@@ -1170,7 +1170,7 @@ jobs:
           assert "DHCP6C_CALLBACK_GENERATION_ENV" in callback
           assert "DHCP6C_CALLBACK_IFNAME_ENV" in callback
 
-          start_dhcp6 = body(wan6_source, "int start_dhcp6c(char *wan_ifname)")
+          start_dhcp6 = body(wan6_source, "int start_dhcp6c(char *wan_ifname, int *client_started)")
           start_lock = start_dhcp6.index("dhcp6c_callback_session_lock(")
           start_advance = start_dhcp6.index("dhcp6c_callback_session_advance(")
           start_config = start_dhcp6.index("dhcp6c_config_file_open_staged(")
@@ -1205,6 +1205,9 @@ jobs:
           wan6_up = body(wan6_source, "int wan6_up(char *wan_ifname, int unit)")
           assert wan6_up.index("status = stop_dhcp6c();") < wan6_up.index("if (ipv6_type == IPV6_DISABLED)")
           native_failure = wan6_up[wan6_up.index("native_failed:"):]
+          assert "dhcp6_client_started = 0;" in wan6_up
+          assert "if (dhcp6_client_started)" in native_failure
+          assert "dhcp6_start_attempted" not in wan6_up
           assert "return operation_status;" in native_failure
           assert native_failure.index("return operation_status;") < native_failure.index("if (radv_touched)")
           assert "wan6_native_route_rollback(" in native_failure
@@ -1369,7 +1372,7 @@ jobs:
           # Propagate DHCPv6 client startup failure through PPP's IPv6-up hook.
           wan6_up = body(wan6_source, "wan6_up(char *wan_ifname, int unit)")
           assert "int wan6_up(char *wan_ifname, int unit)" in wan6_source
-          assert "WAN6_NATIVE_CHECK(start_dhcp6c(wan_ifname)" in wan6_up
+          assert "WAN6_NATIVE_CHECK(start_dhcp6c(wan_ifname, &dhcp6_client_started)" in wan6_up
           assert "return status;" in wan6_up
           assert "return 0;" in wan6_up
           assert "if (!wan6_dhcp && !dns6_auto && !lan6_auto)\n\t\treturn 0;" in dhcp6_start
@@ -1752,7 +1755,7 @@ jobs:
               'eval("ip", "-6", "route", "add"',
               "control_if_ipv6_autoconf(wan_ifname, allow_ra)",
               "control_if_ipv6_radv(wan_ifname, 1)",
-              "start_dhcp6c(wan_ifname)",
+              "start_dhcp6c(wan_ifname, &dhcp6_client_started)",
           ):
               assert operation in native_start, f"unchecked/missing native IPv6 operation: {operation}"
           assert native_start.count("wan6_native_route_note_add(") == 3
@@ -1763,7 +1766,7 @@ jobs:
           assert "clear_if_route6(wan_ifname)" not in native_start
           assert "clear_if_addr6(wan_ifname)" in native_start
           assert 'status = set_wan_unit_value_status(unit, "ifname6", wan_ifname);' in native_start
-          assert native_start.index("WAN6_NATIVE_CHECK(start_dhcp6c(wan_ifname)") < native_start.index('status = set_wan_unit_value_status(unit, "ifname6", wan_ifname);')
+          assert native_start.index("WAN6_NATIVE_CHECK(start_dhcp6c(wan_ifname, &dhcp6_client_started)") < native_start.index('status = set_wan_unit_value_status(unit, "ifname6", wan_ifname);')
           native_failed_body = native_start[native_start.index("native_failed:"):]
           rollback_steps = (
               "if (radv_touched)",
@@ -1815,7 +1818,7 @@ jobs:
               "WAN6_NATIVE_CHECK(control_if_ipv6_privacy(wan_ifname,",
               "WAN6_NATIVE_CHECK(control_if_ipv6_autoconf(wan_ifname, allow_ra)",
               "WAN6_NATIVE_CHECK(control_if_ipv6_radv(wan_ifname, 1)",
-              "WAN6_NATIVE_CHECK(start_dhcp6c(wan_ifname)",
+              "WAN6_NATIVE_CHECK(start_dhcp6c(wan_ifname, &dhcp6_client_started)",
           ):
               assert marker in native_start, f"native IPv6 operation not status-gated: {marker}"
           assert native_start.count("wan6_native_route_note_add(") == 3
