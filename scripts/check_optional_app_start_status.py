@@ -533,7 +533,7 @@ def check_rc_optional_daemon_enable_reads():
         'telnetd_start_failure_recover(start_status, "retry")',
     ):
         assert recovery_call in telnetd_start
-    assert "return process_presence_start_postcondition(start_status," in telnetd_start
+    assert "process_presence_start_postcondition(start_status, process_state) == 0" in telnetd_start
     assert "optional_daemon_failed_start_may_survive" in OPTIONAL_DAEMON_POLICY.read_text()
 
     for name, service_name, key in (
