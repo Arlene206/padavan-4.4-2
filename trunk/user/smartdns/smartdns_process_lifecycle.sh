@@ -50,9 +50,7 @@ smartdns_named_process_state()
     esac
 }
 
-# Return start_time only when /proc proves this PID is the configured SmartDNS
-# executable with the complete argv tuple used by Start_smartdns().
-# Status 1 means absent/non-matching; 2 means identity unknown.
+# Read the generation marker used to bracket independent procfs observations.
 smartdns_read_process_start_time()
 {
     _smartdns_start_pid=$1
@@ -86,8 +84,7 @@ smartdns_read_process_start_time()
 }
 
 # Return start_time only when /proc proves this PID is the configured SmartDNS
-# executable with the complete argv tuple used by Start_smartdns(). Bracket
-# executable and argv reads with that start_time to reject mixed PID generations.
+# executable with the complete argv tuple used by Start_smartdns().
 # Status 1 means absent/non-matching; 2 means identity unknown.
 smartdns_process_identity()
 {
@@ -146,6 +143,28 @@ smartdns_process_identity()
     _smartdns_start_time_after=$(smartdns_read_process_start_time "$_smartdns_identity_pid") || return 2
     [ "$_smartdns_start_time_after" = "$_smartdns_start_time_before" ] || return 2
     printf '%s\n' "$_smartdns_start_time_before"
+}
+
+# Confirm ABSENT only after the shared helper completes its procfs
+# inventory and post-scan pidof check. A same-name process omitted by pidof
+# is UNKNOWN here because no validated PID/start-time set is available.
+smartdns_process_confirm_absent()
+{
+    _smartdns_confirm_root=${SMARTDNS_PROC_ROOT:-/proc}
+    if ! command -v pl_process_state >/dev/null 2>&1; then
+        _smartdns_shared_process_lib=${SMARTDNS_SHARED_PROCESS_LIFECYCLE_LIB:-/usr/lib/process_lifecycle.sh}
+        [ -r "$_smartdns_shared_process_lib" ] || return 2
+        . "$_smartdns_shared_process_lib" || return 2
+    fi
+    if PL_PROC_ROOT="$_smartdns_confirm_root" pl_process_state smartdns; then
+        return 2
+    else
+        _smartdns_confirm_status=$?
+    fi
+    case "$_smartdns_confirm_status" in
+        1) return 1 ;;
+        *) return 2 ;;
+    esac
 }
 
 # pidof supplies candidate PIDs only; it never authorizes process control.
