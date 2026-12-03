@@ -720,11 +720,16 @@ firmware_update_vpn_server_presence(int *scan_error)
 		return firmware_update_openvpn_server_presence(scan_error);
 #endif
 
-	if (vpn_server_xl2tpd_should_be_in_stop_set(
-		    enabled, type, l2tp_marker)) {
+	if (type == 1 || l2tp_marker) {
+		if (!l2tp_marker)
+			return PROCESS_PRESENCE_ABSENT;
 		presence = process_inventory_scan("xl2tpd", &process);
 		saved_errno = process.error;
 		process_snapshot_release(&process);
+		presence = firmware_update_vpn_server_l2tp_presence(
+			enabled, type, l2tp_marker, presence);
+		if (presence == PROCESS_PRESENCE_UNKNOWN && saved_errno <= 0)
+			saved_errno = EIO;
 	} else if (enabled) {
 		presence = vpn_server_pptpd_presence(&saved_errno);
 	} else {

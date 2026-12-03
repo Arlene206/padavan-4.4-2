@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "firmware_update_service_snapshot_policy.h"
+#include "firmware_update_vpn_service.h"
 
 static void
 record_all_absent(struct firmware_update_service_snapshot *snapshot)
@@ -858,10 +859,69 @@ test_vpn_restore_requires_original_running_and_confirmed_current_absence(void)
 		PROCESS_PRESENCE_UNKNOWN) == FIRMWARE_UPDATE_RESTORE_SKIP);
 }
 
+static void
+test_vpn_l2tp_snapshot_ignores_unrelated_shared_xl2tpd(void)
+{
+	/* VPNC is not running merely because WAN/server keeps xl2tpd alive. */
+	assert(firmware_update_vpn_client_l2tp_presence(
+		1, 1, 0, 0, PROCESS_PRESENCE_RUNNING) ==
+		PROCESS_PRESENCE_ABSENT);
+	assert(firmware_update_vpn_client_l2tp_presence(
+		0, 1, 0, 0, PROCESS_PRESENCE_RUNNING) ==
+		PROCESS_PRESENCE_ABSENT);
+
+	/* The pre-connect ownership marker covers a client still dialing. */
+	assert(firmware_update_vpn_client_l2tp_presence(
+		1, 1, 1, 0, PROCESS_PRESENCE_RUNNING) ==
+		PROCESS_PRESENCE_RUNNING);
+	assert(firmware_update_vpn_client_l2tp_presence(
+		1, 1, 1, 1, PROCESS_PRESENCE_RUNNING) ==
+		PROCESS_PRESENCE_RUNNING);
+	assert(firmware_update_vpn_client_l2tp_presence(
+		1, 1, 0, 1, PROCESS_PRESENCE_RUNNING) ==
+		PROCESS_PRESENCE_UNKNOWN);
+	assert(firmware_update_vpn_client_l2tp_presence(
+		1, 1, 1, 0, PROCESS_PRESENCE_ABSENT) ==
+		PROCESS_PRESENCE_UNKNOWN);
+	assert(firmware_update_vpn_client_l2tp_presence(
+		1, 1, 1, 1, PROCESS_PRESENCE_UNKNOWN) ==
+		PROCESS_PRESENCE_UNKNOWN);
+	assert(firmware_update_vpn_client_l2tp_presence(
+		1, 0, 1, 0, PROCESS_PRESENCE_RUNNING) ==
+		PROCESS_PRESENCE_UNKNOWN);
+	assert(firmware_update_vpn_client_l2tp_presence(
+		2, 1, 1, 0, PROCESS_PRESENCE_RUNNING) ==
+		PROCESS_PRESENCE_UNKNOWN);
+
+	/* l2tp_srv_t owns the server endpoint, not the shared daemon. */
+	assert(firmware_update_vpn_server_l2tp_presence(
+		1, 1, 0, PROCESS_PRESENCE_RUNNING) ==
+		PROCESS_PRESENCE_ABSENT);
+	assert(firmware_update_vpn_server_l2tp_presence(
+		0, 1, 0, PROCESS_PRESENCE_RUNNING) ==
+		PROCESS_PRESENCE_ABSENT);
+	assert(firmware_update_vpn_server_l2tp_presence(
+		1, 1, 1, PROCESS_PRESENCE_RUNNING) ==
+		PROCESS_PRESENCE_RUNNING);
+	assert(firmware_update_vpn_server_l2tp_presence(
+		1, 1, 1, PROCESS_PRESENCE_ABSENT) ==
+		PROCESS_PRESENCE_UNKNOWN);
+	assert(firmware_update_vpn_server_l2tp_presence(
+		1, 1, 1, PROCESS_PRESENCE_UNKNOWN) ==
+		PROCESS_PRESENCE_UNKNOWN);
+	assert(firmware_update_vpn_server_l2tp_presence(
+		0, 1, 1, PROCESS_PRESENCE_RUNNING) ==
+		PROCESS_PRESENCE_UNKNOWN);
+	assert(firmware_update_vpn_server_l2tp_presence(
+		1, 0, 1, PROCESS_PRESENCE_RUNNING) ==
+		PROCESS_PRESENCE_UNKNOWN);
+}
+
 int
 main(void)
 {
 	test_only_previously_running_services_are_restored();
+	test_vpn_l2tp_snapshot_ignores_unrelated_shared_xl2tpd();
 	test_vpn_restore_requires_original_running_and_confirmed_current_absence();
 	test_optional_apps_restore_in_reverse_teardown_order();
 	test_frp_restore_requires_original_activity_and_confirmed_absence();

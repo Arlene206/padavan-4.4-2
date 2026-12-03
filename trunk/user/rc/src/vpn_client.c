@@ -357,7 +357,7 @@ firmware_update_vpn_client_presence(int *scan_error)
 	struct process_snapshot process;
 	struct process_identity identity;
 	enum process_presence presence;
-	int enabled = 0, type = 0, l2tp_marker = 0;
+	int enabled = 0, type = 0, l2tp_marker = 0, connected = 0;
 	int status, saved_errno = 0, end_status;
 
 	if (scan_error)
@@ -375,6 +375,9 @@ firmware_update_vpn_client_presence(int *scan_error)
 	if (status == 0)
 		status = vpn_client_read_transaction_int(
 			&transaction, "l2tp_cli_t", 0, 0, 1, &l2tp_marker);
+	if (status == 0)
+		status = vpn_client_read_transaction_int(
+			&transaction, "vpnc_state_t", 0, 0, 1, &connected);
 	if (status != 0)
 		saved_errno = status;
 	end_status = nvram_transaction_end(&transaction);
@@ -387,14 +390,14 @@ firmware_update_vpn_client_presence(int *scan_error)
 		return PROCESS_PRESENCE_UNKNOWN;
 	}
 
-	/* A stale L2TP marker paired with a non-L2TP profile is ambiguous. */
-	if (l2tp_marker && type != 1) {
+	/* A live L2TP ownership/state marker must belong to an L2TP profile. */
+	if ((l2tp_marker || connected) && type != 1) {
 		if (scan_error)
 			*scan_error = EINVAL;
 		errno = EINVAL;
 		return PROCESS_PRESENCE_UNKNOWN;
 	}
-	if (!enabled && !l2tp_marker)
+	if (!enabled && !l2tp_marker && !connected)
 		return PROCESS_PRESENCE_ABSENT;
 
 #if defined(APP_OPENVPN)
@@ -402,10 +405,16 @@ firmware_update_vpn_client_presence(int *scan_error)
 		return firmware_update_openvpn_client_presence(scan_error);
 #endif
 
-	if ((enabled && type == 1) || l2tp_marker) {
+	if (type == 1 || l2tp_marker || connected) {
+		if (!l2tp_marker && !connected)
+			return PROCESS_PRESENCE_ABSENT;
 		presence = process_inventory_scan("xl2tpd", &process);
 		saved_errno = process.error;
 		process_snapshot_release(&process);
+		presence = firmware_update_vpn_client_l2tp_presence(
+			enabled, type, l2tp_marker, connected, presence);
+		if (presence == PROCESS_PRESENCE_UNKNOWN && saved_errno <= 0)
+			saved_errno = EIO;
 	} else if (enabled) {
 		errno = 0;
 		presence = process_pidfile_read_identity(
