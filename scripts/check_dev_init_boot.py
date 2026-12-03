@@ -890,7 +890,7 @@ assert "signal_status = init_signals();" in loop
 assert "signal_status != 0" in loop and "PID 1 signal setup incomplete" in loop
 assert "signal_status == 0 && init_mdev_retry_state_is_pending" in loop
 assert "router_init_status = INIT_ROUTER_RESULT_FATAL;" in loop
-assert "if (dev_init_status == 0 && nvram_node_result == 0 && signal_status == 0)" in loop
+assert "if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && signal_status == 0)" in loop
 assert "router_init_status = init_router();" in loop
 assert "sysctl_status = init_sysctl();" in loop
 assert "init_router_result_merge_sysctl_status" in loop
@@ -1611,7 +1611,7 @@ assert "signal_status = init_signals();" in loop
 assert "signal_status != 0" in loop and "PID 1 signal setup incomplete" in loop
 assert "signal_status == 0 && init_mdev_retry_state_is_pending" in loop
 assert "router_init_status = INIT_ROUTER_RESULT_FATAL;" in loop
-assert "if (dev_init_status == 0 && nvram_node_result == 0 && signal_status == 0)" in loop
+assert "if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && signal_status == 0)" in loop
 assert "router_init_status = init_router();" in loop
 assert "sysctl_status = init_sysctl();" in loop
 assert "init_router_result_merge_sysctl_status" in loop

@@ -1,3 +1,13 @@
+## 2026-12-03 — Reconcile duplicate PID 1 router-init gate assertions and handoff wording
+
+- Parent main SHA: 6afe558796fad6c01a78390e618f33cdbdf3b806.
+- Exact 6afe PID1 mdev #47159454232 failed in `check_dev_init_boot.py:893`: another duplicated legacy assertion still expected the router-init gate without `directory_status == 0`. The same stale expectation appeared twice (around lines 893 and 1614); both copies now match the actual fatal chdir prerequisite.
+- Exact 6afe AI handoff docs #47159454231 failed because its checker requires the literal rule `one atomic main commit`; strengthened the cross-session execution rule to state that explicitly.
+- On 6afe, HTTPD #47159454294, MiniUPnP NFQUEUE #47159454284, MiniUPnP select #47159454387, MiniUPnP UDP #47159454242 and 802.1x #47159454338 passed. Process #47159454461, AliyunDrive #47159454308 and USB storage #47159454376 were in progress at last poll.
+- L3 remains verified only for product SHA d90e0fb2d3d1df73984d947b0aebe74aa9925f0c. No physical L4 validation.
+
+---
+
 ## 2026-12-03 — Reconcile duplicate PID 1 router_ready checker assertions
 
 - Parent main SHA: ac2ce36acf22d85ee3001ac4cf5b6033a3bb5397.

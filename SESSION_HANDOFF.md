@@ -2,7 +2,7 @@
 
 # Cross-session execution mandate
 
-Continue the same main-only engineering job. Each logical slice must create all required blobs, one complete Git tree and one commit. Advance main only with a non-forced compare-and-swap using the exact parent SHA. Never force-push, create branches or PRs, and never modify the frozen backup. Inspect Actions by exact head SHA. While an Action is pending, continue independent work.
+Continue the same main-only engineering job. Each logical slice must create all required blobs, one complete Git tree, then create one atomic main commit. Advance main only with a non-forced compare-and-swap using the exact parent SHA. Never force-push, create branches or PRs, and never modify the frozen backup. Inspect Actions by exact head SHA. While an Action is pending, continue independent work.
 
 ## Mandatory handoff checkpoint
 
