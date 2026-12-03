@@ -1,3 +1,11 @@
+## 2026-12-03 — Restore Ralink IAPP after firmware-update abort
+
+- Added an unconditional tri-state snapshot for Ralink IAPP because `stop_services(0)` always invokes `/usr/bin/iappd.sh stop`. Firmware preparation queries the launcher's existing exact-process `test` action: exit 0 means RUNNING, exit 1 means confirmed ABSENT, and wait, execution or process-inventory errors become UNKNOWN and abort before teardown.
+- Rollback restarts IAPP only when the pre-teardown snapshot was RUNNING and a fresh query confirms ABSENT. It invokes the existing `iappd.sh start` path and verifies RUNNING afterwards; the launcher also reconciles its daemon-owned TCP/UDP firewall rules. No optional-feature guard is used because the stop hook is unconditional.
+- Added the IAPP policy slot to complete-snapshot fixtures, dedicated RUNNING/ABSENT/UNKNOWN restore tests, and reverse-order coverage (after vlmcsd, before MentoHUST). Extended the firmware notification checker, process-lifecycle source contract and inline CI contract. No local C build or test execution is available; exact-SHA Actions are authoritative.
+
+---
+
 ## 2026-12-03 — Handoff checkpoint: FRP, DDNSTO and AliyunDrive rollback slices
 
 - Main source checkpoint before this handoff-only commit: `4a9b706be9041f4ffa8ac997080bf0b40565a53e`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.

@@ -1005,6 +1005,18 @@ wan_source = (root / "trunk/user/rc/src/net_wan.c").read_text()
 rc_header = (root / "trunk/user/rc/src/rc.h").read_text()
 shutdown = rc_source.split("shutdown_router(int level)", 1)[1].split("\n}\n", 1)[0]
 flash = c_function_body(rc_source, "flash_firmware(void)")
+firmware_snapshot = c_function_body(
+    rc_source, "firmware_update_snapshot_background_services("
+)
+firmware_restore = c_function_body(
+    rc_source, "firmware_update_restore_background_services("
+)
+iappd_stop_group = c_function_body(services_source, "stop_services(int stopall)")
+assert 'system("/usr/bin/iappd.sh stop")' in iappd_stop_group
+assert "firmware_update_snapshot_iappd_service(snapshot)" in firmware_snapshot
+assert "firmware_update_restore_iappd_service(snapshot)" in firmware_restore
+assert 'system("/usr/bin/iappd.sh test")' in rc_source
+assert 'system("/usr/bin/iappd.sh start")' in rc_source
 assert "auth_stop_status = stop_8021x_all();" in flash
 assert "int vpn_client_stop_status, vpn_server_stop_status, residual_stop_status;" in flash
 assert "stop_vpn_client_under_lifecycle_lock()" in flash

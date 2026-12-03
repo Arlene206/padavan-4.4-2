@@ -16,6 +16,8 @@ service_snapshot_test = (RC_DIR / "tests/firmware_update_service_snapshot_policy
 frp_source = (ROOT / "trunk/user/frp/frp.sh").read_text()
 ddnsto_source = (ROOT / "trunk/user/ddnsto/ddnsto.sh").read_text()
 aldriver_source = (ROOT / "trunk/user/aliyundrive-webdav/aliyundrive-webdav.sh").read_text()
+iappd_source = (ROOT / "trunk/user/ralinkiappd/iappd.sh").read_text()
+services_source = (RC_DIR / "services.c").read_text()
 cflags = (ROOT / "trunk/user/cflags.mk").read_text()
 
 
@@ -47,7 +49,7 @@ assert all(name in background_snapshot for name in (
     '"bin_scutclient"', '"bin_mentohust"', '"vlmcsd"', '"iperf3"',
     '"dns-forwarder"', '"AdGuardHome"', '"smartdns"', '"adbyby"', '"ttyd"', '"zerotier-one"',
     "firmware_update_snapshot_frp_service", "firmware_update_snapshot_ddnsto_service",
-    "firmware_update_snapshot_aldriver_service"
+    "firmware_update_snapshot_aldriver_service", "firmware_update_snapshot_iappd_service"
 ))
 assert all(macro in background_snapshot for macro in (
     "APP_SCUT", "APP_MENTOHUST", "APP_VLMCSD", "APP_IPERF3", "APP_TTYD", "APP_ZEROTIER"
@@ -136,6 +138,31 @@ assert "firmware_update_start_frp()" in frp_restore
 assert 'case "status"' in frp_source or 'status)' in frp_source
 assert "return 3" in frp_source and "return 4" in frp_source
 assert "FIRMWARE_UPDATE_SERVICE_FRP" in service_snapshot_policy
+iappd_presence = block(rc_source, "firmware_update_iappd_process_presence(")
+assert 'system("/usr/bin/iappd.sh test")' in iappd_presence
+assert "WIFEXITED(wait_status)" in iappd_presence and "WEXITSTATUS(wait_status)" in iappd_presence
+assert "case 1:" in iappd_presence and "return PROCESS_PRESENCE_ABSENT" in iappd_presence
+assert "return PROCESS_PRESENCE_UNKNOWN" in iappd_presence
+iappd_snapshot = block(rc_source, "firmware_update_snapshot_iappd_service(")
+assert "firmware_update_iappd_process_presence" in iappd_snapshot
+assert "FIRMWARE_UPDATE_SERVICE_IAPPD" in iappd_snapshot
+iappd_starter = block(rc_source, "firmware_update_start_iappd(void)")
+assert 'system("/usr/bin/iappd.sh start")' in iappd_starter
+assert "firmware_update_iappd_process_presence" in iappd_starter
+iappd_restore = block(rc_source, "firmware_update_restore_iappd_service(")
+assert "firmware_update_service_restore_action" in iappd_restore
+assert "firmware_update_start_iappd()" in iappd_restore
+iappd_test_action = block(iappd_source, "test_running()")
+assert "process_state" in iappd_test_action
+assert 'test) test_running; exit $? ;;' in iappd_source
+iappd_stop_group = block(services_source, "stop_services(int stopall)")
+assert 'system("/usr/bin/iappd.sh stop")' in iappd_stop_group
+assert iappd_stop_group.index("stop_mentohust()") < iappd_stop_group.index('system("/usr/bin/iappd.sh stop")')
+assert iappd_stop_group.index('system("/usr/bin/iappd.sh stop")') < iappd_stop_group.index("stop_vlmcsd()")
+iappd_order = block(service_snapshot_policy, "firmware_update_service_restore_order(")
+assert iappd_order.index("FIRMWARE_UPDATE_SERVICE_VLMCSD") < iappd_order.index("FIRMWARE_UPDATE_SERVICE_IAPPD")
+assert iappd_order.index("FIRMWARE_UPDATE_SERVICE_IAPPD") < iappd_order.index("FIRMWARE_UPDATE_SERVICE_MENTOHUST")
+assert "test_iappd_restore_requires_original_activity_and_confirmed_absence" in service_snapshot_test
 frp_order = block(service_snapshot_policy, "firmware_update_service_restore_order(")
 assert frp_order.index("FIRMWARE_UPDATE_SERVICE_FRP") < frp_order.index("FIRMWARE_UPDATE_SERVICE_TTYD")
 assert "test_frp_restore_requires_original_activity_and_confirmed_absence" in service_snapshot_test
@@ -167,7 +194,8 @@ assert all(name in background_restore for name in (
     "firmware_update_restore_iptv_service",
     "firmware_update_restore_frp_service",
     "firmware_update_restore_ddnsto_service",
-    "firmware_update_restore_aldriver_service"
+    "firmware_update_restore_aldriver_service",
+    "firmware_update_restore_iappd_service"
 ))
 adguard_starter = block(rc_source, "firmware_update_start_adguardhome(void)")
 assert '"/usr/bin/adguardhome.sh", "start"' in adguard_starter

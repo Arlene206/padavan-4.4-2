@@ -57,6 +57,9 @@ record_all_absent(struct firmware_update_service_snapshot *snapshot)
 		snapshot, FIRMWARE_UPDATE_SERVICE_MENTOHUST,
 		PROCESS_PRESENCE_ABSENT) == 0);
 	assert(firmware_update_service_snapshot_record(
+		snapshot, FIRMWARE_UPDATE_SERVICE_IAPPD,
+		PROCESS_PRESENCE_ABSENT) == 0);
+	assert(firmware_update_service_snapshot_record(
 		snapshot, FIRMWARE_UPDATE_SERVICE_VLMCSD,
 		PROCESS_PRESENCE_ABSENT) == 0);
 	assert(firmware_update_service_snapshot_record(
@@ -184,6 +187,12 @@ test_optional_apps_restore_in_reverse_teardown_order(void)
 		&snapshot, FIRMWARE_UPDATE_SERVICE_VLMCSD,
 		PROCESS_PRESENCE_RUNNING) == 0);
 	assert(firmware_update_service_snapshot_record(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_IAPPD,
+		PROCESS_PRESENCE_RUNNING) == 0);
+	assert(firmware_update_service_snapshot_record(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_MENTOHUST,
+		PROCESS_PRESENCE_RUNNING) == 0);
+	assert(firmware_update_service_snapshot_record(
 		&snapshot, FIRMWARE_UPDATE_SERVICE_IPERF3,
 		PROCESS_PRESENCE_RUNNING) == 0);
 	assert(firmware_update_service_snapshot_record(
@@ -219,7 +228,7 @@ test_optional_apps_restore_in_reverse_teardown_order(void)
 
 	count = firmware_update_service_restore_order(
 		&snapshot, order, FIRMWARE_UPDATE_SERVICE_COUNT);
-	assert(count == 13);
+	assert(count == 15);
 	assert(order[0] == FIRMWARE_UPDATE_SERVICE_FRP);
 	assert(order[1] == FIRMWARE_UPDATE_SERVICE_TTYD);
 	assert(order[2] == FIRMWARE_UPDATE_SERVICE_SMARTDNS);
@@ -231,10 +240,10 @@ test_optional_apps_restore_in_reverse_teardown_order(void)
 	assert(order[8] == FIRMWARE_UPDATE_SERVICE_DNS_FORWARDER);
 	assert(order[9] == FIRMWARE_UPDATE_SERVICE_IPERF3);
 	assert(order[10] == FIRMWARE_UPDATE_SERVICE_VLMCSD);
-	assert(order[11] == FIRMWARE_UPDATE_SERVICE_SCUTCLIENT);
-	assert(order[12] == FIRMWARE_UPDATE_SERVICE_USB_PRINTER);
-	assert(!firmware_update_service_should_restore(
-		&snapshot, FIRMWARE_UPDATE_SERVICE_MENTOHUST));
+	assert(order[11] == FIRMWARE_UPDATE_SERVICE_IAPPD);
+	assert(order[12] == FIRMWARE_UPDATE_SERVICE_MENTOHUST);
+	assert(order[13] == FIRMWARE_UPDATE_SERVICE_SCUTCLIENT);
+	assert(order[14] == FIRMWARE_UPDATE_SERVICE_USB_PRINTER);
 }
 
 
@@ -264,6 +273,36 @@ test_frp_restore_requires_original_activity_and_confirmed_absence(void)
 	record_all_absent(&snapshot);
 	assert(firmware_update_service_restore_action(
 		&snapshot, FIRMWARE_UPDATE_SERVICE_FRP,
+		PROCESS_PRESENCE_UNKNOWN) == FIRMWARE_UPDATE_RESTORE_SKIP);
+}
+
+static void
+test_iappd_restore_requires_original_activity_and_confirmed_absence(void)
+{
+	struct firmware_update_service_snapshot snapshot;
+
+	record_all_absent(&snapshot);
+	assert(firmware_update_service_snapshot_record(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_IAPPD,
+		PROCESS_PRESENCE_RUNNING) == 0);
+	assert(firmware_update_service_snapshot_complete(&snapshot));
+	assert(firmware_update_service_should_restore(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_IAPPD));
+	assert(firmware_update_service_restore_action(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_IAPPD,
+		PROCESS_PRESENCE_ABSENT) == FIRMWARE_UPDATE_RESTORE_START);
+	assert(firmware_update_service_restore_action(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_IAPPD,
+		PROCESS_PRESENCE_RUNNING) == FIRMWARE_UPDATE_RESTORE_SKIP);
+	assert(firmware_update_service_restore_action(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_IAPPD,
+		PROCESS_PRESENCE_UNKNOWN) == FIRMWARE_UPDATE_RESTORE_UNKNOWN);
+
+	record_all_absent(&snapshot);
+	assert(!firmware_update_service_should_restore(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_IAPPD));
+	assert(firmware_update_service_restore_action(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_IAPPD,
 		PROCESS_PRESENCE_UNKNOWN) == FIRMWARE_UPDATE_RESTORE_SKIP);
 }
 
@@ -617,6 +656,7 @@ main(void)
 	test_only_previously_running_services_are_restored();
 	test_optional_apps_restore_in_reverse_teardown_order();
 	test_frp_restore_requires_original_activity_and_confirmed_absence();
+	test_iappd_restore_requires_original_activity_and_confirmed_absence();
 	test_ddnsto_restore_requires_original_activity_and_confirmed_absence();
 	test_aldriver_restore_requires_original_activity_and_confirmed_absence();
 	test_eapol_snapshot_requires_both_daemons_to_agree();

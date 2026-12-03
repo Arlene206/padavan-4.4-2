@@ -1272,6 +1272,37 @@ firmware_update_frp_process_presence(int *scan_error)
 }
 
 static enum process_presence
+firmware_update_iappd_process_presence(int *scan_error)
+{
+	int wait_status;
+
+	if (scan_error)
+		*scan_error = 0;
+	errno = 0;
+	wait_status = system("/usr/bin/iappd.sh test");
+	if (wait_status == -1) {
+		if (scan_error)
+			*scan_error = errno > 0 ? errno : EIO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (!WIFEXITED(wait_status)) {
+		if (scan_error)
+			*scan_error = EIO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	switch (WEXITSTATUS(wait_status)) {
+	case 0:
+		return PROCESS_PRESENCE_RUNNING;
+	case 1:
+		return PROCESS_PRESENCE_ABSENT;
+	default:
+		if (scan_error)
+			*scan_error = EIO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+}
+
+static enum process_presence
 firmware_update_ddnsto_process_presence(int *scan_error)
 {
 	int wait_status;
@@ -1387,6 +1418,32 @@ firmware_update_snapshot_ddnsto_service(
 		errno = scan_error;
 		logmessage(LOGNAME,
 			   "firmware update aborted: cannot confirm exact DDNSTO daemon state (errno=%d)",
+			   scan_error);
+		return -1;
+	}
+	return 0;
+}
+
+static int
+firmware_update_snapshot_iappd_service(
+	struct firmware_update_service_snapshot *snapshot)
+{
+	enum process_presence presence;
+	int scan_error = 0, record_status;
+
+	if (!snapshot) {
+		errno = EINVAL;
+		return -1;
+	}
+	presence = firmware_update_iappd_process_presence(&scan_error);
+	record_status = firmware_update_service_snapshot_record(
+		snapshot, FIRMWARE_UPDATE_SERVICE_IAPPD, presence);
+	if (record_status != 0) {
+		if (scan_error <= 0)
+			scan_error = EIO;
+		errno = scan_error;
+		logmessage(LOGNAME,
+			   "firmware update aborted: cannot confirm exact Ralink IAPP daemon state (errno=%d)",
 			   scan_error);
 		return -1;
 	}
@@ -1630,6 +1687,8 @@ firmware_update_snapshot_background_services(
 			FIRMWARE_UPDATE_SERVICE_MENTOHUST, PROCESS_PRESENCE_ABSENT) != 0)
 		return -1;
 #endif
+	if (firmware_update_snapshot_iappd_service(snapshot) != 0)
+		return -1;
 #if defined(APP_VLMCSD)
 	if (firmware_update_snapshot_background_daemon(snapshot,
 			FIRMWARE_UPDATE_SERVICE_VLMCSD, "vlmcsd") != 0)
@@ -1885,6 +1944,38 @@ firmware_update_start_aldriver(void)
 }
 
 
+static int
+firmware_update_start_iappd(void)
+{
+	enum process_presence presence;
+	int wait_status, scan_error = 0, start_status;
+
+	errno = 0;
+	wait_status = system("/usr/bin/iappd.sh start");
+	if (wait_status == -1) {
+		start_status = errno > 0 ? errno : EIO;
+		errno = start_status;
+		return start_status;
+	}
+	if (!WIFEXITED(wait_status)) {
+		errno = EIO;
+		return EIO;
+	}
+	start_status = WEXITSTATUS(wait_status);
+	if (start_status != 0) {
+		errno = EIO;
+		return start_status;
+	}
+	presence = firmware_update_iappd_process_presence(&scan_error);
+	if (presence != PROCESS_PRESENCE_RUNNING) {
+		if (scan_error <= 0)
+			scan_error = EIO;
+		errno = scan_error;
+		return scan_error;
+	}
+	return 0;
+}
+
 static void
 firmware_update_restore_one_service(
 	const struct firmware_update_service_snapshot *snapshot,
@@ -2099,6 +2190,40 @@ firmware_update_restore_frp_service(
 }
 
 static void
+firmware_update_restore_iappd_service(
+	const struct firmware_update_service_snapshot *snapshot)
+{
+	enum process_presence presence;
+	enum firmware_update_service_restore_action action;
+	int scan_error = 0, status;
+
+	if (!firmware_update_service_snapshot_complete(snapshot) ||
+	    !firmware_update_service_should_restore(
+		    snapshot, FIRMWARE_UPDATE_SERVICE_IAPPD))
+		return;
+	presence = firmware_update_iappd_process_presence(&scan_error);
+	action = firmware_update_service_restore_action(
+		snapshot, FIRMWARE_UPDATE_SERVICE_IAPPD, presence);
+	if (action == FIRMWARE_UPDATE_RESTORE_SKIP)
+		return;
+	if (action == FIRMWARE_UPDATE_RESTORE_UNKNOWN) {
+		if (scan_error <= 0)
+			scan_error = EIO;
+		logmessage(LOGNAME,
+			   "firmware update rollback cannot safely restore Ralink IAPP daemon (errno=%d)",
+			   scan_error);
+		return;
+	}
+	/* The normal launcher rechecks process identity and reconciles firewall rules. */
+	errno = 0;
+	status = firmware_update_start_iappd();
+	if (status != 0)
+		logmessage(LOGNAME,
+			   "firmware update abort could not restore Ralink IAPP daemon (status=%d)",
+			   status);
+}
+
+static void
 firmware_update_restore_ddnsto_service(
 	const struct firmware_update_service_snapshot *snapshot)
 {
@@ -2190,6 +2315,10 @@ firmware_update_restore_background_services(
 	}
 
 	for (i = 0; i < count; i++) {
+		if (order[i] == FIRMWARE_UPDATE_SERVICE_IAPPD) {
+			firmware_update_restore_iappd_service(snapshot);
+			continue;
+		}
 		if (order[i] == FIRMWARE_UPDATE_SERVICE_FRP) {
 			firmware_update_restore_frp_service(snapshot);
 			continue;
