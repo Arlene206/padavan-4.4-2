@@ -160,6 +160,48 @@ bb_tar_pax_size_to_off_t(const char *value, size_t length,
 }
 
 /*
+ * The tar mtime field is parsed into an unsigned container so negative GNU
+ * base-256 timestamps retain their two's-complement bit pattern. Convert that
+ * value to time_t only when it is representable on this target (notably 32-bit
+ * router builds), otherwise the timestamp could silently wrap.
+ */
+static inline int
+bb_tar_mtime_value_to_time_t(unsigned long long value, time_t *result)
+{
+	time_t converted;
+
+	if (!result) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (value > (unsigned long long)LLONG_MAX) {
+		unsigned long long distance = ULLONG_MAX - value;
+		long long signed_value;
+
+		if (distance > (unsigned long long)LLONG_MAX
+		 || (time_t)-1 >= (time_t)0) {
+			errno = EOVERFLOW;
+			return -1;
+		}
+		signed_value = -1LL - (long long)distance;
+		converted = (time_t)signed_value;
+		if ((long long)converted != signed_value) {
+			errno = EOVERFLOW;
+			return -1;
+		}
+	} else {
+		converted = (time_t)value;
+		if (((time_t)-1 < (time_t)0 && converted < (time_t)0)
+		 || (unsigned long long)converted != value) {
+			errno = EOVERFLOW;
+			return -1;
+		}
+	}
+	*result = converted;
+	return 0;
+}
+
+/*
  * uid_t/gid_t and makedev() parameters are narrower than the archive's
  * unsigned base-256 domain on 32-bit router targets. Refuse values that would
  * otherwise silently wrap to a different owner or device number.

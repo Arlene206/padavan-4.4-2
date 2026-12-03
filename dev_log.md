@@ -767,3 +767,10 @@
 - The device-number parser was previously gated only by `tar.devmajor[0]`. A valid zero major encoded as an all-NUL field therefore bypassed parsing of a nonzero (or out-of-range) minor. Character/block members could silently become device 0:0 or reach `mknod()` with default metadata.
 - Parse major/minor fields based on the device node typeflag (`3` or `4`) instead of testing the first byte of the major field. Both components now pass the checked unsigned conversion before `makedev()`.
 - Added archive regressions for both character and block members with an all-NUL zero major and a base-256 minor of 2^32. They require the parser's explicit range diagnostic and verify no member was created.
+
+
+## 2026-12-03 — Reject TAR mtime values that do not fit target time_t
+
+- TAR header parsing previously assigned the 64-bit numeric value directly into `time_t`. On 32-bit router builds, positive base-256 timestamps outside the target range could wrap into a different (potentially negative) timestamp.
+- Added a checked conversion that interprets the unsigned container's high-range values as the negative two's-complement timestamps produced by the signed base-256 decoder, preserves valid negative timestamps such as -1, and rejects values that do not round-trip through target `time_t`. Unsigned `time_t` targets reject negative archive timestamps rather than silently reinterpreting them.
+- Added policy tests for negative timestamp preservation, LLONG_MIN/LLONG_MAX representability on wide vs narrow targets, and unchanged outputs on failures. Exact-head GNU89/ASan/UBSan tar policy and archive integration still need to pass before this change is considered validated.

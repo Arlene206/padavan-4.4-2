@@ -49,6 +49,14 @@ def main():
             and "bb_tar_extended_header_size_is_bounded" in policy
             and "bb_tar_archive_offset_advance_tar_block" in policy,
             "shared size predicate must reject negative and oversized values")
+    require("bb_tar_mtime_value_to_time_t" in policy
+            and "distance = ULLONG_MAX - value" in policy
+            and "(long long)converted != signed_value" in policy
+            and "(unsigned long long)converted != value" in policy,
+            "TAR modification times must preserve negative values and reject time_t narrowing")
+    require("bb_tar_mtime_value_to_time_t(mtime_value, &file_header->mtime)" in parser
+            and "tar modification time exceeds supported range" in parser,
+            "TAR parser must validate mtime before assigning target time_t")
     require("bb_tar_uid_value_to_uid_t" in policy
             and "bb_tar_gid_value_to_gid_t" in policy
             and "if (tar.typeflag == '3' || tar.typeflag == '4')" in parser
@@ -250,6 +258,8 @@ def main():
     require("(file_header->size + 511)" not in skip,
             "signed size rounding must not overflow near OFF_T_MAX")
 
+    require("test_tar_mtime_conversion_preserves_negative_and_rejects_narrowing" in unit,
+            "TAR mtime conversion must preserve negative values and cover narrow time_t targets")
     require("test_tar_owner_and_device_values_reject_narrowing" in unit,
             "tar owner and device conversion helpers must have narrowing regressions")
     require("test_octal_field_parser_accepts_padding_and_full_unsigned_range" in unit

@@ -110,6 +110,39 @@ test_octal_field_parser_rejects_signs_junk_and_overflow(void)
 }
 
 static void
+test_tar_mtime_conversion_preserves_negative_and_rejects_narrowing(void)
+{
+	time_t mtime = (time_t)17;
+	unsigned long long signed_min_bits = (unsigned long long)LLONG_MIN;
+
+	if ((time_t)-1 < (time_t)0) {
+		assert(bb_tar_mtime_value_to_time_t(ULLONG_MAX, &mtime) == 0);
+		assert(mtime == (time_t)-1);
+	} else {
+		errno = 0;
+		assert(bb_tar_mtime_value_to_time_t(ULLONG_MAX, &mtime) == -1);
+		assert(errno == EOVERFLOW && mtime == (time_t)17);
+	}
+
+	if (sizeof(time_t) >= sizeof(long long) && (time_t)-1 < (time_t)0) {
+		assert(bb_tar_mtime_value_to_time_t(signed_min_bits, &mtime) == 0);
+		assert(mtime == (time_t)LLONG_MIN);
+		assert(bb_tar_mtime_value_to_time_t((unsigned long long)LLONG_MAX,
+						    &mtime) == 0);
+		assert(mtime == (time_t)LLONG_MAX);
+	} else {
+		errno = 0;
+		assert(bb_tar_mtime_value_to_time_t(signed_min_bits, &mtime) == -1);
+		assert(errno == EOVERFLOW && mtime == (time_t)17);
+		errno = 0;
+		assert(bb_tar_mtime_value_to_time_t((unsigned long long)LLONG_MAX,
+						    &mtime) == -1);
+		assert(errno == EOVERFLOW && mtime == (time_t)17);
+	}
+	assert(bb_tar_mtime_value_to_time_t(0ULL, NULL) == -1);
+}
+
+static void
 test_tar_owner_and_device_values_reject_narrowing(void)
 {
 	uid_t uid = (uid_t)17;
@@ -302,6 +335,7 @@ main(void)
 	test_base256_byte_accumulation_rejects_signed_and_unsigned_overflow();
 	test_octal_field_parser_accepts_padding_and_full_unsigned_range();
 	test_octal_field_parser_rejects_signs_junk_and_overflow();
+	test_tar_mtime_conversion_preserves_negative_and_rejects_narrowing();
 	test_tar_owner_and_device_values_reject_narrowing();
 	test_accepts_zero_and_representable_sizes();
 	test_rejects_values_outside_a_32_bit_off_t();

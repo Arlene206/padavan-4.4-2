@@ -392,7 +392,12 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 	file_header->tar__uname = tar.uname[0] ? xstrndup(tar.uname, sizeof(tar.uname)) : NULL;
 	file_header->tar__gname = tar.gname[0] ? xstrndup(tar.gname, sizeof(tar.gname)) : NULL;
 #endif
-	file_header->mtime = GET_OCTAL(tar.mtime);
+	{
+		unsigned long long mtime_value = GET_OCTAL(tar.mtime);
+
+		if (bb_tar_mtime_value_to_time_t(mtime_value, &file_header->mtime) != 0)
+			bb_error_msg_and_die("tar modification time exceeds supported range");
+	}
 	if (bb_tar_size_to_off_t(GET_OCTAL(tar.size), OFF_T_MAX,
 					 &file_header->size) != 0)
 		bb_error_msg_and_die("invalid tar file size");
