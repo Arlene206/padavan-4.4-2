@@ -140,6 +140,9 @@ jobs:
           poll_body = body(detect, "poll_gateway(void)")
           assert "while (!dw_stopping)" in poll_body
           assert "while (count < MAX_ARP_RETRY && !dw_stopping)" in poll_body
+          poll_compact = "".join(poll_body.split())
+          assert "count++;detect_wan_wait(2);" in poll_compact
+          assert "sleep(2)" not in poll_body
           ap_mode_read = poll_body.index("ap_mode_read_status = get_ap_mode_status(&ap_mode_value);")
           ap_mode_policy = poll_body.index("detect_wan_arp_ap_mode_read_status(", ap_mode_read)
           ap_mode_failure = poll_body.index("if (ap_mode_status != 0)", ap_mode_policy)

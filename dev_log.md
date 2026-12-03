@@ -1,3 +1,12 @@
+## 2026-12-03 — Bound WAN link-down probe delay during shutdown
+
+- Parent main SHA: b71e64869a805a92a93ac6e4705235a4eab7455d.
+- The no-Ethernet-link branch in `poll_gateway()` used raw `sleep(2)`, unlike the surrounding monitor backoffs which use `detect_wan_wait()` and re-check the sticky SIGTERM stop flag in one-second slices. SIGTERM arriving just before that raw sleep could leave the monitor asleep for the full two seconds.
+- Replaced it with `detect_wan_wait(2)`; the existing WAN ARP workflow now asserts the retry branch uses the shutdown-aware helper and contains no raw two-second sleep.
+- Exact-head Actions pending at commit creation; no full firmware or router runtime result claimed.
+
+---
+
 ## 2026-12-03 — Preserve USB ZeroCD settle intervals across EINTR
 
 - Parent main SHA: ab5722b6bceeb519c3bc044dedb54f829f4051a2.

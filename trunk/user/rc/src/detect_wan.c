@@ -424,7 +424,7 @@ poll_gateway(void)
             if (!ap_mode && !get_wan_ether_link_cached())
             {
                 count++;
-                sleep(2);
+                detect_wan_wait(2);
             }
             else
             {
