@@ -583,10 +583,18 @@ main(void)
 	/* An IPv4-mapped address must not become a broad /48-/64 IPv6 ACL. */
 	assert(storage_nfs_export_format_ipv6_acl(
 		"::ffff:192.0.2.1", "64", ipv6_acl, sizeof(ipv6_acl)) == -1);
-	assert(ipv6_acl[0] == '\\0');
+	assert(ipv6_acl[0] == '\0');
 	assert(storage_nfs_export_format_ipv6_acl(
 		"::ffff:c000:0201", "48", ipv6_acl, sizeof(ipv6_acl)) == -1);
-	assert(ipv6_acl[0] == '\\0');
+	assert(ipv6_acl[0] == '\0');
+	/* Deprecated IPv4-compatible ::/96 literals must also fail closed. */
+	assert(storage_nfs_export_format_ipv6_acl(
+		"::192.0.2.1", "64", ipv6_acl, sizeof(ipv6_acl)) == -1);
+	assert(ipv6_acl[0] == '\0');
+	assert(storage_nfs_export_format_ipv6_acl(
+		"::c000:0201", "48", ipv6_acl, sizeof(ipv6_acl)) == -1);
+	assert(ipv6_acl[0] == '\0');
+	assert(ipv6_acl[0] == '\0');
 	assert(storage_nfs_export_format_ipv6_acl(
 		"fc00::1", "48", ipv6_acl, sizeof(ipv6_acl)) == 1);
 	assert(strcmp(ipv6_acl, "fc00::1/48") == 0);

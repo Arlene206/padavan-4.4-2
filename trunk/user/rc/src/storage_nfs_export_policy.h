@@ -226,6 +226,7 @@ storage_nfs_export_format_ipv6_acl(const char *address, const char *prefix,
 				   char *acl, size_t acl_size)
 {
 	struct in6_addr parsed_address;
+	static const unsigned char ipv4_compatible_prefix[12] = { 0 };
 	char address_text[INET6_ADDRSTRLEN];
 	const char *slash;
 	size_t address_length, acl_length;
@@ -253,14 +254,16 @@ storage_nfs_export_format_ipv6_acl(const char *address, const char *prefix,
 	if (inet_pton(AF_INET6, address_text, &parsed_address) != 1)
 		return -1;
 	/*
-	 * IPv4-mapped addresses are not valid IPv6 LAN prefixes. Applying the
-	 * configured /48-/64 length to ::ffff:a.b.c.d would match a much wider
-	 * IPv6 prefix instead of the embedded IPv4 client address.
+	 * IPv4-mapped and deprecated IPv4-compatible addresses are not valid
+	 * IPv6 LAN prefixes. Applying /48-/64 to either embedded-IPv4 form would
+	 * match a much wider IPv6 prefix instead of the represented IPv4 address.
 	 */
 	if (IN6_IS_ADDR_UNSPECIFIED(&parsed_address) ||
 	    IN6_IS_ADDR_LOOPBACK(&parsed_address) ||
 	    IN6_IS_ADDR_MULTICAST(&parsed_address) ||
-	    IN6_IS_ADDR_V4MAPPED(&parsed_address))
+	    IN6_IS_ADDR_V4MAPPED(&parsed_address) ||
+	    memcmp(parsed_address.s6_addr, ipv4_compatible_prefix,
+		   sizeof(ipv4_compatible_prefix)) == 0)
 		return -1;
 	if (storage_nfs_export_parse_decimal_range(prefix, 64U,
 						   &prefix_length) != 0 ||
