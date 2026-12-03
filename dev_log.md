@@ -1,3 +1,13 @@
+## 2026-12-03 — Checkpoint: PID 1 firmware trigger contract passed; XY-C1 build pending
+
+- Exact main/product SHA: 348d8b7d9f778d9247b85f9dd0c77a1802f3bca0.
+- XY-C1 run #47166028245 targets this exact SHA. Firmware-input detector and production-input checks passed; Build XY-C1 remains IN_PROGRESS. TRX verification and artifact upload remain PENDING.
+- MDEV #47166027997 and Process #47166028127 passed, exercising the new checker that verifies every direct `init.c` header is present in the XY-C1 push filter.
+- HTTPD #47166028113, USB storage #47166028132, AliyunDrive #47166028053, UDP #47166028103, NFQUEUE #47166028072, select bounds #47166028209, 802.1x #47166028302, workflow-size guard #47166028121 and AI handoff #47166028204 also passed.
+- Backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; L3 is pending the exact run above; physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Close the XY-C1 path-filter gap for PID 1 headers
 
 - Parent main SHA: c6d63cf08b254efe57a04d02eb499218385f60a7.
