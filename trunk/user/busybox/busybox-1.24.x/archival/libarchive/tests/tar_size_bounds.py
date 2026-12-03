@@ -606,18 +606,33 @@ def assert_parser_overrides_cannot_escape(busybox):
                 )
 
             result = run_tar(busybox, archive, output)
-            if result.returncode == 0:
-                raise AssertionError(
-                    "%s effective path override escaped extraction root"
-                    % label
-                )
+            if label == "gnu-longlink":
+                if result.returncode == 0:
+                    raise AssertionError(
+                        "GNU K target override escaped extraction root"
+                    )
+                if (output / "escaped-hardlink").exists():
+                    raise AssertionError("unsafe GNU K hardlink was created")
+            else:
+                if result.returncode != 0:
+                    raise AssertionError(
+                        "%s PAX/GNU name override failed: %s"
+                        % (label, result.stderr)
+                    )
+                sanitized = output / "outside"
+                if (not sanitized.is_file()
+                        or sanitized.read_bytes() != payload):
+                    raise AssertionError(
+                        "%s name override was not sanitized inside extraction root"
+                        % label
+                    )
+
             if outside.read_bytes() != b"preserve-this-file":
                 raise AssertionError(
                     "%s override modified a file outside the extraction root"
                     % label
                 )
-            if label == "gnu-longlink" and (output / "escaped-hardlink").exists():
-                raise AssertionError("unsafe GNU K hardlink was created")
+
 
 
 def assert_symlink_parent_does_not_escape(busybox):
