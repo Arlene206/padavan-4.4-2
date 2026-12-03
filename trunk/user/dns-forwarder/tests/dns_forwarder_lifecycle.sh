@@ -154,7 +154,7 @@ launch_count() {
 run_status 0 start
 [ -s "$FAKE_RUNNING_FILE" ]
 [ "$(launch_count)" = 1 ]
-grep -F '/usr/bin/dns-forwarder' "$FAKE_LAUNCH_LOG" >/dev/null
+grep -F "$DNS_FORWARDER_BIN" "$FAKE_LAUNCH_LOG" >/dev/null
 run_status 0 start
 [ "$(launch_count)" = 1 ]
 

@@ -159,6 +159,7 @@ assert "4242 (dns-forwarder)" in lifecycle_test
 assert 'PL_PROC_ROOT="$tmp/missing-proc"' in lifecycle_test
 assert 'dns_forwarder_bin="${DNS_FORWARDER_BIN:-/usr/bin/dns-forwarder}"' in launcher_script
 assert 'start-stop-daemon -S -b -x "$dns_forwarder_bin" --' in launcher_script
+assert 'grep -F "$DNS_FORWARDER_BIN" "$FAKE_LAUNCH_LOG"' in lifecycle_test
 assert "launcher returned success but no daemon appeared" in launcher_script
 assert "restart aborted because stop did not complete" in launcher_script
 assert "nvram get_checked" in launcher_script
