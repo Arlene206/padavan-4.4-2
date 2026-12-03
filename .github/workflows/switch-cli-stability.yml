@@ -650,6 +650,48 @@ jobs:
             -o /tmp/switch-status-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             /tmp/switch-status-policy
+      - name: Compile and run MTK ESW VLAN argument packing regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/switch_mtk_esw_vlan_policy.c \
+            -o /tmp/switch-mtk-esw-vlan-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/switch-mtk-esw-vlan-policy
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/rc/src/switch_mtk_esw.c").read_text()
+
+          def body(signature):
+              start = source.index(signature)
+              brace = source.index("{", start)
+              depth = 0
+              for position in range(brace, len(source)):
+                  if source[position] == "{":
+                      depth += 1
+                  elif source[position] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return source[brace + 1:position]
+              raise AssertionError("unterminated function: " + signature)
+
+          checks = (
+              ("int phy_vlan_create_port_vid(", "switch_mtk_esw_vlan_port_vid_args_are_valid("),
+              ("int phy_vlan_create_entry(", "switch_mtk_esw_vlan_entry_args_are_valid("),
+              ("int phy_vlan_rule_set(", "switch_mtk_esw_vlan_rule_args_are_valid("),
+          )
+          for signature, guard in checks:
+              function = body(signature)
+              assert guard in function
+              assert function.index(guard) < function.index("vlan4k_info =") if "vlan4k_info =" in function else function.index(guard) < function.index("vlan_rule =")
+          for token in ("pvid & 0x0FFF", "priority & 0x07", "fid & 0xFF",
+                        "member & 0xFFFF", "untag & 0xFFFF",
+                        "vid & 0x0FFF", "priority & 0xFF", "tagged & 0xFF"):
+              assert token not in source
+          print("MTK ESW VLAN userland wrappers validate arguments before UAPI packing: PASS")
+          PY
       - name: Verify both switch ioctl wrappers reject truncated parameters
         run: |
           python3 - <<'PY'
