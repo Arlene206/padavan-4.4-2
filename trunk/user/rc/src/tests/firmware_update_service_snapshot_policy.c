@@ -147,7 +147,7 @@ test_restore_action_requires_original_running_and_current_absence(void)
 	assert(firmware_update_service_snapshot_record(
 		&snapshot, FIRMWARE_UPDATE_SERVICE_CROND,
 		PROCESS_PRESENCE_RUNNING) == 0);
-	assert(firmware_update_service_service_restore_action(
+	assert(firmware_update_service_restore_action(
 		&snapshot, FIRMWARE_UPDATE_SERVICE_CROND,
 		PROCESS_PRESENCE_ABSENT) == FIRMWARE_UPDATE_RESTORE_START);
 	assert(firmware_update_service_restore_action(
