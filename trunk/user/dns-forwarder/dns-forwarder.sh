@@ -6,6 +6,9 @@ if [ ! -r "$PROCESS_LIFECYCLE_LIB" ]; then
   exit 127
 fi
 . "$PROCESS_LIFECYCLE_LIB" || exit 127
+
+# Match the exact executable, not merely a process comm name accepted by pidof.
+dns_forwarder_bin="${DNS_FORWARDER_BIN:-/usr/bin/dns-forwarder}"
 dns_forwarder_lifecycle_lock_path() {
   echo /tmp/.dns-forwarder.lifecycle.lock
 }
@@ -107,10 +110,48 @@ dns_forwarder_lifecycle_lock_execute() {
   return "$action_status"
 }
 
-# Return 0=RUNNING, 1=confirmed ABSENT, 2=UNKNOWN. BusyBox pidof
-# may also return 1 when procfs enumeration fails, so validate its output.
+# Capture a process identity only when procfs comm, executable and start_time
+# all identify the DNS Forwarder built for this firmware.
+# Return 0=verified identity, 1=gone/replaced, 2=UNKNOWN or wrong executable.
+dns_forwarder_read_identity() {
+  [ "$#" -eq 2 ] || return 2
+  dns_forwarder_identity_pid="$1"
+  dns_forwarder_identity_expected_start="$2"
+  case "$dns_forwarder_identity_pid" in
+    ''|0*|*[!0-9]*) return 2 ;;
+  esac
+  dns_forwarder_identity_dir="${PL_PROC_ROOT:-/proc}/$dns_forwarder_identity_pid"
+  [ -d "$dns_forwarder_identity_dir" ] || return 1
+
+  if dns_forwarder_identity_start=$(pl_process_start_time \
+      "$dns_forwarder_identity_pid" dns-forwarder); then
+    :
+  else
+    return $?
+  fi
+  case "$dns_forwarder_identity_start" in
+    ''|*[!0-9]*) return 2 ;;
+  esac
+  if [ -n "$dns_forwarder_identity_expected_start" ] &&
+     [ "$dns_forwarder_identity_start" != "$dns_forwarder_identity_expected_start" ]; then
+    return 1
+  fi
+
+  if dns_forwarder_identity_exe=$(readlink "$dns_forwarder_identity_dir/exe" 2>/dev/null); then
+    :
+  else
+    [ -d "$dns_forwarder_identity_dir" ] || return 1
+    return 2
+  fi
+  [ "$dns_forwarder_identity_exe" = "$dns_forwarder_bin" ] || return 2
+  DNS_FORWARDER_PROCESS_START_TIME="$dns_forwarder_identity_start"
+  return 0
+}
+
+# Return 0=RUNNING, 1=confirmed ABSENT, 2=UNKNOWN. The snapshot is immutable
+# PID/start_time pairs; pidof output alone never authorizes a signal.
 dns_forwarder_process_state() {
-  dns_forwarder_pids=
+  dns_forwarder_snapshot=
   if dns_forwarder_pid_output=$(pidof dns-forwarder 2>/dev/null); then
     dns_forwarder_pidof_status=0
   else
@@ -129,13 +170,40 @@ dns_forwarder_process_state() {
       set -- $dns_forwarder_pid_output
       [ "$dns_forwarder_restore_noglob" -eq 0 ] || set +f
       [ "$#" -gt 0 ] || return 2
+      dns_forwarder_seen_pids=" "
       for dns_forwarder_pid in "$@"; do
         case "$dns_forwarder_pid" in
           ''|0*|*[!0-9]*) return 2 ;;
         esac
+        case "$dns_forwarder_seen_pids" in
+          *" $dns_forwarder_pid "*) return 2 ;;
+        esac
+        dns_forwarder_seen_pids="${dns_forwarder_seen_pids}${dns_forwarder_pid} "
+
+        dns_forwarder_proc_dir="${PL_PROC_ROOT:-/proc}/$dns_forwarder_pid"
+        if [ ! -d "$dns_forwarder_proc_dir" ]; then
+          continue
+        fi
+        if dns_forwarder_read_identity "$dns_forwarder_pid" ""; then
+          dns_forwarder_snapshot="${dns_forwarder_snapshot}${dns_forwarder_pid} ${DNS_FORWARDER_PROCESS_START_TIME}
+"
+        else
+          dns_forwarder_identity_status=$?
+          [ -d "$dns_forwarder_proc_dir" ] || continue
+          # A live but unverified PID (including spoofed comm/executable) is
+          # UNKNOWN, never a reason to launch a duplicate or send a signal.
+          return 2
+        fi
       done
-      dns_forwarder_pids="$*"
-      return 0
+      [ -n "$dns_forwarder_snapshot" ] && return 0
+      # pidof may have returned a stale PID which exited before procfs lookup.
+      if pl_process_state dns-forwarder; then
+        return 2
+      else
+        dns_forwarder_inventory_status=$?
+      fi
+      [ "$dns_forwarder_inventory_status" -eq 1 ] && return 1
+      return 2
       ;;
     1)
       [ -z "$dns_forwarder_pid_output" ] || return 2
@@ -158,6 +226,25 @@ dns_forwarder_is_running() {
   dns_forwarder_process_state
 }
 
+# A PID is signalled only if the same start_time and exact executable still
+# match immediately before kill. Linux 4.4 has no pidfd signal primitive.
+dns_forwarder_signal_one() {
+  [ "$#" -eq 2 ] || return 2
+  dns_forwarder_signal_pid="$1"
+  dns_forwarder_signal_start="$2"
+  if dns_forwarder_read_identity \
+      "$dns_forwarder_signal_pid" "$dns_forwarder_signal_start"; then
+    :
+  else
+    dns_forwarder_signal_identity_status=$?
+    case "$dns_forwarder_signal_identity_status" in
+      1) return 0 ;; # vanished or PID was reused; never signal the replacement
+      *) return "$dns_forwarder_signal_identity_status" ;;
+    esac
+  fi
+  kill -TERM "$dns_forwarder_signal_pid"
+}
+
 func_stop() {
   if dns_forwarder_is_running; then
     process_status=0
@@ -173,11 +260,12 @@ func_stop() {
       ;;
   esac
 
-  # Signal only the PIDs from the validated snapshot. A name-based
-  # killall would rescan procfs and could catch a replacement process.
+  # Use the PID/start_time snapshot created by the verified inventory above.
+  # Revalidate each entry immediately before the PID-scoped signal.
   signal_status=0
-  for dns_forwarder_pid in $dns_forwarder_pids; do
-    if kill -TERM "$dns_forwarder_pid"; then
+  while IFS=' ' read -r dns_forwarder_pid dns_forwarder_start; do
+    [ -n "$dns_forwarder_pid" ] || continue
+    if dns_forwarder_signal_one "$dns_forwarder_pid" "$dns_forwarder_start"; then
       :
     else
       current_signal_status=$?
@@ -186,7 +274,9 @@ func_stop() {
         [ "$signal_status" -ne 0 ] || signal_status=1
       fi
     fi
-  done
+  done <<EOF
+$dns_forwarder_snapshot
+EOF
   if [ "$signal_status" -ne 0 ]; then
     if dns_forwarder_is_running; then
       logger -t "DNS Forwarder" "failed to signal the existing daemon (status=$signal_status)"
@@ -226,7 +316,6 @@ func_stop() {
     sleep 1
   done
 }
-
 # Keep missing NVRAM keys distinct from backend read failures. The
 # checked API returns success with an empty value for a missing key, and a
 # nonzero status when the NVRAM backend could not be read.
@@ -278,7 +367,7 @@ func_start() {
       ;;
   esac
 
-  if start-stop-daemon -S -b -x /usr/bin/dns-forwarder -- \
+  if start-stop-daemon -S -b -x "$dns_forwarder_bin" -- \
       -b "$bind_address" -p "$bind_port" -s "$server" 9>&-; then
     :
   else

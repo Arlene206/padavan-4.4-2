@@ -9,10 +9,27 @@ export PROCESS_LIFECYCLE_LIB="$script_dir/../../shared/scripts/process_lifecycle
 export PL_PROC_ROOT="$tmp/proc"
 
 mkdir -m 700 "$tmp/lock" "$tmp/bin" "$tmp/proc"
-mkdir -m 700 "$tmp/proc/1"
-printf '%s\n' '1 (init) S 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1' > "$tmp/proc/1/stat"
+write_fake_stat() {
+  fake_pid="$1"
+  fake_comm="$2"
+  fake_start="$3"
+  fake_stat="$PL_PROC_ROOT/$fake_pid/stat"
+  mkdir -p "$PL_PROC_ROOT/$fake_pid"
+  printf '%s (%s) S' "$fake_pid" "$fake_comm" > "$fake_stat"
+  fake_index=0
+  while [ "$fake_index" -lt 19 ]; do
+    printf ' 0' >> "$fake_stat"
+    fake_index=$((fake_index + 1))
+  done
+  printf ' %s\n' "$fake_start" >> "$fake_stat"
+}
+write_fake_stat 1 init 1
+: > "$tmp/bin/dns-forwarder"
+: > "$tmp/bin/unrelated"
+chmod 700 "$tmp/bin/dns-forwarder" "$tmp/bin/unrelated"
+export DNS_FORWARDER_BIN="$tmp/bin/dns-forwarder"
 sed -e "s@/tmp/.dns-forwarder.lifecycle.lock@$tmp/lock/.lock@" \
-  -e 's@kill -TERM "$dns_forwarder_pid"@fake_kill -TERM "$dns_forwarder_pid"@' \
+  -e 's@kill -TERM "$dns_forwarder_signal_pid"@fake_kill -TERM "$dns_forwarder_signal_pid"@' \
   "$source_script" > "$tmp/dns-forwarder.sh"
 chmod 700 "$tmp/dns-forwarder.sh"
 
@@ -36,6 +53,21 @@ if [ "${FAKE_PIDOF_OVERRIDE:-0}" = 1 ]; then
   exit "${FAKE_PIDOF_STATUS:-0}"
 fi
 [ -s "$FAKE_RUNNING_FILE" ] || exit 1
+for fake_pid in $(cat "$FAKE_RUNNING_FILE"); do
+  case "$fake_pid" in ''|0*|*[!0-9]*) exit 2 ;; esac
+  fake_proc_dir="$PL_PROC_ROOT/$fake_pid"
+  if [ ! -e "$fake_proc_dir/stat" ]; then
+    mkdir -p "$fake_proc_dir"
+    printf '%s (dns-forwarder) S' "$fake_pid" > "$fake_proc_dir/stat"
+    fake_index=0
+    while [ "$fake_index" -lt 19 ]; do
+      printf ' 0' >> "$fake_proc_dir/stat"
+      fake_index=$((fake_index + 1))
+    done
+    printf ' %s\n' "${FAKE_START_TIME:-1000}" >> "$fake_proc_dir/stat"
+    ln -s "$DNS_FORWARDER_BIN" "$fake_proc_dir/exe"
+  fi
+done
 cat "$FAKE_RUNNING_FILE"
 STUB
 cat > "$tmp/bin/killall" <<'STUB'
@@ -51,11 +83,31 @@ printf '%s\n' "$*" >> "$FAKE_LAUNCH_LOG"
 [ "${FAKE_START_NO_PID:-0}" = 1 ] || printf '%s\n' 123 > "$FAKE_RUNNING_FILE"
 exit 0
 STUB
+cat > "$tmp/bin/readlink" <<'STUB'
+#!/bin/sh
+if [ "${FAKE_READLINK_REUSE:-0}" = 1 ] &&
+   [ "$1" = "$PL_PROC_ROOT/123/exe" ] &&
+   [ ! -e "$FAKE_READLINK_COUNT" ]; then
+  : > "$FAKE_READLINK_COUNT"
+  printf '%s (dns-forwarder) S' 123 > "$PL_PROC_ROOT/123/stat"
+  fake_index=0
+  while [ "$fake_index" -lt 19 ]; do
+    printf ' 0' >> "$PL_PROC_ROOT/123/stat"
+    fake_index=$((fake_index + 1))
+  done
+  printf ' 2000\n' >> "$PL_PROC_ROOT/123/stat"
+fi
+exec /usr/bin/readlink "$@"
+STUB
 cat > "$tmp/bin/fake_kill" <<'STUB'
 #!/bin/sh
 printf '%s %s\n' "$1" "$2" >> "$FAKE_SIGNAL_LOG"
 [ "${FAKE_KILL_FAIL:-0}" = 0 ] || exit 1
-[ "${FAKE_KILL_KEEP:-0}" = 1 ] || rm -f "$FAKE_RUNNING_FILE"
+if [ "${FAKE_KILL_KEEP:-0}" != 1 ]; then
+  awk -v target="$2" '{ out=""; for (i = 1; i <= NF; i++) if ($i != target) out = out (out ? " " : "") $i; if (out != "") print out }' "$FAKE_RUNNING_FILE" > "$FAKE_RUNNING_FILE.tmp"
+  mv "$FAKE_RUNNING_FILE.tmp" "$FAKE_RUNNING_FILE"
+  rm -rf "$PL_PROC_ROOT/$2"
+fi
 exit 0
 STUB
 cat > "$tmp/bin/sleep" <<'STUB'
@@ -72,6 +124,7 @@ export FAKE_RUNNING_FILE="$tmp/running"
 export FAKE_LAUNCH_LOG="$tmp/launch.log"
 export FAKE_STOP_LOG="$tmp/stop.log"
 export FAKE_SIGNAL_LOG="$tmp/signal.log"
+export FAKE_READLINK_COUNT="$tmp/readlink-count"
 : > "$FAKE_STOP_LOG"
 : > "$FAKE_SIGNAL_LOG"
 export FAKE_ENABLED=1 FAKE_KILL_FAIL=0 FAKE_KILL_KEEP=0
@@ -146,6 +199,7 @@ run_status 2 start
 run_status 2 stop
 unset FAKE_PIDOF_OVERRIDE FAKE_PIDOF_STATUS FAKE_PIDOF_OUTPUT
 rm -f "$FAKE_RUNNING_FILE"
+rm -rf "$PL_PROC_ROOT/123"
 
 # Stop is idempotent and waits until the process is actually gone.
 run_status 0 stop
@@ -224,6 +278,43 @@ run_status 1 start
 [ ! -e "$FAKE_RUNNING_FILE" ]
 FAKE_START_NO_PID=0
 export FAKE_START_NO_PID
+
+
+# A same-name process with a different executable is UNKNOWN and must never
+# be stopped or treated as an absent daemon eligible for duplicate launch.
+printf '%s\n' 789 > "$FAKE_RUNNING_FILE"
+mkdir -p "$PL_PROC_ROOT/789"
+printf '%s (dns-forwarder) S' 789 > "$PL_PROC_ROOT/789/stat"
+fake_index=0
+while [ "$fake_index" -lt 19 ]; do
+  printf ' 0' >> "$PL_PROC_ROOT/789/stat"
+  fake_index=$((fake_index + 1))
+done
+printf ' 3000\n' >> "$PL_PROC_ROOT/789/stat"
+ln -s "$tmp/bin/unrelated" "$PL_PROC_ROOT/789/exe"
+: > "$FAKE_SIGNAL_LOG"
+launches_before=$(launch_count)
+run_status 2 start
+run_status 2 stop
+[ "$(launch_count)" = "$launches_before" ]
+[ ! -s "$FAKE_SIGNAL_LOG" ]
+rm -f "$FAKE_RUNNING_FILE"
+rm -rf "$PL_PROC_ROOT/789"
+
+# Simulate PID reuse after snapshot capture but before the signal. The new
+# process has the same comm/executable but a different kernel start_time.
+printf '%s\n' 123 > "$FAKE_RUNNING_FILE"
+rm -rf "$PL_PROC_ROOT/123"
+: > "$FAKE_SIGNAL_LOG"
+rm -f "$FAKE_READLINK_COUNT"
+FAKE_READLINK_REUSE=1
+export FAKE_READLINK_REUSE
+run_status 1 stop
+[ ! -s "$FAKE_SIGNAL_LOG" ]
+[ "$(cat "$FAKE_RUNNING_FILE")" = 123 ]
+unset FAKE_READLINK_REUSE
+rm -f "$FAKE_RUNNING_FILE"
+rm -rf "$PL_PROC_ROOT/123"
 
 # A competing holder of the stable lock must prevent service changes.
 lock_file="$tmp/lock/.lock"
