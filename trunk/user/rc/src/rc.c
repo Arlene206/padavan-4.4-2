@@ -3729,8 +3729,20 @@ handle_notifications(void)
 				break;
 			}
 			marker_error = errno > 0 ? errno : EIO;
-			if (marker_error == ENOENT || marker_unsafe)
+			if (marker_error == ENOENT)
 				continue;
+			if (marker_unsafe) {
+				/*
+				 * The bounded batch left this known-unsafe entry beyond
+				 * the main drain loop. Remove it here rather than leaving
+				 * stale symlinks or malformed markers indefinitely.
+				 */
+				if (rc_notify_queue_unlinkat_retry(
+					    queue_fd, pending_entry->d_name, 0) != 0 &&
+				    errno != ENOENT && queue_read_error == 0)
+					queue_read_error = errno > 0 ? errno : EIO;
+				continue;
+			}
 			if (queue_read_error == 0)
 				queue_read_error = marker_error;
 		}
