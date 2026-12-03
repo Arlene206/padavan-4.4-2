@@ -206,6 +206,7 @@ reset_fixture()
 mark_running_process()
 {
 	process_name=$1
+	process_state=${2:-S}
 	case "$process_name" in
 		rpcbind) process_pid=125; state_file="$STATE_DIR/rpcbind" ;;
 		nfsd) process_pid=123; state_file="$STATE_DIR/nfsd" ;;
@@ -215,8 +216,8 @@ mark_running_process()
 	: > "$state_file"
 	mkdir -p "$PROC_ROOT/$process_pid"
 	printf '%s\n' "$process_name" > "$PROC_ROOT/$process_pid/comm"
-	printf '%s (%s) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 12345\n' \
-		"$process_pid" "$process_name" > "$PROC_ROOT/$process_pid/stat"
+	printf '%s (%s) %s 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 12345\n' \
+		"$process_pid" "$process_name" "$process_state" > "$PROC_ROOT/$process_pid/stat"
 }
 
 prepare_running_nfs()
@@ -312,6 +313,44 @@ wait "$race_writer_pid"
 	echo "NFS process identity published a mixed-generation start time" >&2
 	exit 1
 }
+
+# Zombie and dead tasks are valid stat records but are not live daemons.
+# They must be absent from presence checks and excluded from stop snapshots.
+for dead_state in Z X x; do
+	reset_fixture
+	mark_running_process rpc.mountd "$dead_state"
+	if (
+		set +e
+		. "$tmp_dir/nfsd-functions.sh"
+		func_process_presence rpc.mountd
+	) > "$tmp_dir/dead-presence.out"; then
+		dead_presence_status=0
+	else
+		dead_presence_status=$?
+	fi
+	[ "$dead_presence_status" -eq 1 ] || {
+		echo "NFS process presence treated dead task state $dead_state as running/unknown (status=$dead_presence_status)" >&2
+		exit 1
+	}
+	[ ! -s "$tmp_dir/dead-presence.out" ] || {
+		echo "NFS process presence emitted output for dead task state $dead_state" >&2
+		exit 1
+	}
+	if (
+		set +e
+		. "$tmp_dir/nfsd-functions.sh"
+		func_snapshot_processes rpc.mountd
+	) > "$tmp_dir/dead-snapshot.out"; then
+		dead_snapshot_status=0
+	else
+		dead_snapshot_status=$?
+	fi
+	[ "$dead_snapshot_status" -eq 0 ] && [ ! -s "$tmp_dir/dead-snapshot.out" ] || {
+		echo "NFS process snapshot included dead task state $dead_state (status=$dead_snapshot_status)" >&2
+		exit 1
+	}
+done
+echo "NFS zombie/dead procfs tasks are absent and excluded from signal snapshots: PASS"
 
 # An accessible empty directory is not a valid procfs inventory.
 reset_fixture

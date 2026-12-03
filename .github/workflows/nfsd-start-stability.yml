@@ -126,6 +126,8 @@ jobs:
           assert "*) return 2 ;;" in process_start_time
           assert "NFS stop with invalid process task state" in lifecycle_test
           assert "NFS start with invalid matching process stat" in lifecycle_test
+          assert 'Z|X|x) return 1 ;;' in process_start_time
+          assert "NFS zombie/dead procfs tasks are absent and excluded from signal snapshots: PASS" in lifecycle_test
           assert '[ -d "$proc_root" ] && [ -r "$proc_root" ] || return 2' in process_presence
           assert '[ -r "$proc_root/self/comm" ] || return 2' in process_presence
           assert 'read -r process_comm < "$proc_root/self/comm"' in process_presence
