@@ -999,7 +999,7 @@ assert "unlink-by-path can race a new publisher" in udhcpc_source
 print("BusyBox udhcpc identity-bound PID-file producer integration: PASS")
 
 services_source = (root / "trunk/user/rc/src/services.c").read_text()
-logger_stop = services_source.split("int\nstop_logger(void)", 1)[1].split("\n}", 1)[0]
+logger_stop = services_source.split("static int\nstop_logger_unlocked(void)", 1)[1].split("\n}", 1)[0]
 rc_source = (root / "trunk/user/rc/src/rc.c").read_text()
 wan_source = (root / "trunk/user/rc/src/net_wan.c").read_text()
 rc_header = (root / "trunk/user/rc/src/rc.h").read_text()
