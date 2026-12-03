@@ -1,3 +1,11 @@
+## 2026-12-03 — Correct Optware lifecycle checker escape sequences
+
+- Parent main SHA: 35501ff9997d8768a1513a67cea44a96d4d61fc6.
+- The source-contract assertion introduced for the retry-block scope contained doubled Python escape sequences, which would compare literal backslashes instead of the intended newline and indentation. Corrected the assertion so it checks the actual C block layout.
+- Exact-head storage workflow was still queued/in progress during this correction; no passing result is claimed for the preceding SHA.
+
+---
+
 ## 2026-12-03 — Keep Optware retry wait scoped to bounded reap loop
 
 - Parent main SHA: 52f4d8aaab81ec61ea61ea8650f08c6741a01106.
