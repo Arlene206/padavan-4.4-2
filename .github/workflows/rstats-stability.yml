@@ -443,7 +443,7 @@ jobs:
               assert token in rstats_lock, "RStats lock invariant missing: " + token
           for token in ("test_rejects_symlink", "test_rejects_hard_link",
                         "test_serializes_processes_and_preserves_inode",
-                        "errno == EBUSY", "token == 'T'", "token == 'L'"):
+                        "if (errno != EBUSY)", "token == 'T'", "token == 'L'"):
               assert token in rstats_lock_test, "RStats lifecycle lock regression missing: " + token
 
           filters = workflow.split("jobs:", 1)[0]
