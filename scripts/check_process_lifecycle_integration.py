@@ -922,7 +922,7 @@ assert "vpn_server_lifecycle_lock_release(lock_fd)" in vpn_client_stop_public
 vpn_server_locked_wrapper = c_function_body(
     vpn_server, "stop_vpn_server_under_lifecycle_lock(void)"
 )
-ordered(vpn_server_locked_wrapper, [
+vpn_rollback_markers = [
     "xl2tpd_stop_attempted_vpns = 0;",
     "stop_status = stop_vpn_server_locked();",
     "if (stop_status != 0)",
@@ -931,8 +931,16 @@ ordered(vpn_server_locked_wrapper, [
     "if (restore_status != 0)",
     "logmessage(VPNS_LOG_NAME,",
     "errno = saved_errno;",
-    "return stop_status;"
-], "firmware VPN stop rollback after partial teardown")
+    "return stop_status;",
+]
+assert all(marker in vpn_server_locked_wrapper for marker in vpn_rollback_markers)
+vpn_rollback_positions = [
+    vpn_server_locked_wrapper.index(marker) for marker in vpn_rollback_markers
+]
+assert vpn_rollback_positions == sorted(vpn_rollback_positions), (
+    "firmware VPN stop must restore shared xl2tpd after a partial teardown "
+    "while preserving the original failure"
+)
 rc_header_vpn = (root / "trunk/user/rc/src/rc.h").read_text()
 assert "int stop_vpn_server_under_lifecycle_lock(void);" in rc_header_vpn
 assert 'process_inventory_scan("xl2tpd", &snapshot)' in vpn_client_stop
