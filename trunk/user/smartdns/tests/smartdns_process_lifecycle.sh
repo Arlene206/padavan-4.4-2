@@ -101,9 +101,10 @@ write_proc_stat()
     proc_pid=$1
     proc_comm=$2
     proc_start=$3
+    proc_state=${4:-S}
     proc_dir="$SMARTDNS_PROC_ROOT/$proc_pid"
     mkdir -p "$proc_dir"
-    printf '%s (%s) S 1' "$proc_pid" "$proc_comm" > "$proc_dir/stat"
+    printf '%s (%s) %s 1' "$proc_pid" "$proc_comm" "$proc_state" > "$proc_dir/stat"
     stat_field=5
     while [ "$stat_field" -le 21 ]; do
         printf ' 0' >> "$proc_dir/stat"
@@ -162,6 +163,11 @@ create_smartdns_proc 2348 "$smartdns_Bin" "$smartdns_Conf" "" 12348
 rm -f "$SMARTDNS_PROC_ROOT/2348/stat"
 PIDOF_OUTPUT=2348
 expect_smartdns_state 2 "incomplete proc metadata is unknown"
+create_smartdns_proc 2354 "$smartdns_Bin" "$smartdns_Conf" "" 12354
+write_proc_stat 2354 smartdns 12354 Q
+PIDOF_OUTPUT=2354
+expect_smartdns_state 2 "invalid procfs task state is UNKNOWN"
+rm -rf "$SMARTDNS_PROC_ROOT/2354"
 PIDOF_STATUS=2; PIDOF_OUTPUT=
 expect_smartdns_state 2 "pidof failure cannot prove SmartDNS absence"
 

@@ -63,6 +63,7 @@ assert 'wc -l < "$_smartdns_proc_dir/cmdline"' in process_identity
 assert 'case "$_smartdns_cmdline_lf_count" in' in process_identity
 assert 'smartdns_read_process_start_time "$_smartdns_identity_pid"' in process_identity
 assert 'prefix = expected_pid " ("' in process_start_time
+assert '$1 !~ /^[RSDZTtXxKWPI]$/' in process_start_time
 assert 'smartdns_process_confirm_absent()' in helper
 assert process_identity.index('smartdns_read_process_start_time "$_smartdns_identity_pid"') < process_identity.index('readlink "$_smartdns_proc_dir/exe"') < process_identity.rindex('smartdns_read_process_start_time "$_smartdns_identity_pid"')
 assert '[ "$_smartdns_start_time_after" = "$_smartdns_start_time_before" ] || return 2' in process_identity
