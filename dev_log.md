@@ -1,3 +1,11 @@
+## 2026-12-03 — Accept wrapped Optware stop-error calls in storage source contract
+
+- Parent main SHA: 9e1ae76a2b49575019a0036800cf5f251a6ff576.
+- USB storage hotplug run #47122925306 on b79fed324be7c77778de54d06d7dcf3ed25ba007 completed all preceding regression steps, then failed in the Python source-contract step with `ValueError: substring not found`. The checker assumed the production `rwfs_optware_record_stop_error()` call was on one line, while the valid C call is wrapped across lines.
+- Adjusted the contract to locate the call and its error argument independently, preserving the order/failure assertions without constraining C formatting. No production source change and no passing exact-head storage result is claimed yet.
+
+---
+
 ## 2026-12-03 — Match GPIO startup-wait checker to C declaration layout
 
 - Parent main SHA: b79fed324be7c77778de54d06d7dcf3ed25ba007.

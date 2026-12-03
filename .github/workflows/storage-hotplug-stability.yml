@@ -1953,20 +1953,24 @@ jobs:
           stop_wait = stop_worker.index("operation_status = service_wait_seconds(1);")
           stop_wait_failure = stop_worker.index("if (operation_status != 0)", stop_wait)
           stop_wait_record = stop_worker.index(
-              "rwfs_optware_record_stop_error(&stop_status, errno > 0 ? errno : EIO);",
-              stop_wait_failure,
+              "rwfs_optware_record_stop_error(", stop_wait_failure
+          )
+          stop_wait_status = stop_worker.index(
+              "&stop_status, errno > 0 ? errno : EIO);", stop_wait_record
           )
           force_kill = stop_worker.index("kill(-child, SIGKILL)")
-          assert stop_wait < stop_wait_failure < stop_wait_record < force_kill
+          assert stop_wait < stop_wait_failure < stop_wait_record < stop_wait_status < force_kill
           retry_wait = stop_worker.index(
               "operation_status = service_wait_seconds(1);", stop_wait + 1
           )
           retry_wait_failure = stop_worker.index("if (operation_status != 0)", retry_wait)
           retry_wait_record = stop_worker.index(
-              "rwfs_optware_record_stop_error(&stop_status, errno > 0 ? errno : EIO);",
-              retry_wait_failure,
+              "rwfs_optware_record_stop_error(", retry_wait_failure
           )
-          assert retry_wait < retry_wait_failure < retry_wait_record
+          retry_wait_status = stop_worker.index(
+              "&stop_status, errno > 0 ? errno : EIO);", retry_wait_record
+          )
+          assert retry_wait < retry_wait_failure < retry_wait_record < retry_wait_status
           assert "if (attempt < 2) {\n\t\t\t\toperation_status = service_wait_seconds(1);" in stop_worker
           assert "int stop_rwfs_optware(void);" in rc_header
           assert "storage_optware_stop_policy_result" in optware_policy
