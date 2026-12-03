@@ -33,6 +33,16 @@ void FAST_FUNC data_extract_all(archive_handle_t *archive_handle)
 	}
 #endif
 
+	/* A "." directory entry refers to the caller's extraction root. Ignore its
+	 * metadata instead of chmod/chown'ing the directory that contains output.
+	 * This also covers harmless repeated "./" spellings in real-world tarballs.
+	 */
+	if (S_ISDIR(file_header->mode)
+	 && bb_archive_path_is_current_directory(file_header->name)) {
+		data_skip(archive_handle);
+		goto ret;
+	}
+
 	/* Refuse symlink/non-directory parents before mkdir, unlink or open. */
 	if (bb_archive_path_has_unsafe_component(file_header->name,
 						S_ISDIR(file_header->mode)))

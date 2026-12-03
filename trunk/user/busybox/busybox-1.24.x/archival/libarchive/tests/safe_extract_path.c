@@ -68,6 +68,22 @@ test_symlink_target_validation_rejects_null_and_empty_values(void)
 
 
 
+static void
+test_current_directory_path_aliases(void)
+{
+	assert(bb_archive_path_is_current_directory("."));
+	assert(bb_archive_path_is_current_directory("./"));
+	assert(bb_archive_path_is_current_directory("./."));
+	assert(bb_archive_path_is_current_directory("././"));
+	assert(bb_archive_path_is_current_directory(".///./"));
+	assert(!bb_archive_path_is_current_directory("./child"));
+	assert(!bb_archive_path_is_current_directory("child/."));
+	assert(!bb_archive_path_is_current_directory("../"));
+	assert(!bb_archive_path_is_current_directory("/"));
+	assert(!bb_archive_path_is_current_directory(""));
+	assert(!bb_archive_path_is_current_directory(NULL));
+}
+
 int
 main(void)
 {
@@ -102,6 +118,7 @@ main(void)
 	test_overwrite_unlinks_symlink_without_following_target();
 	test_overwrite_unlinks_hardlink_not_shared_inode();
 	test_symlink_target_validation_rejects_null_and_empty_values();
+	test_current_directory_path_aliases();
 	assert(unlink("escape") == 0);
 	assert(unlink("plain") == 0);
 	assert(rmdir("safe") == 0);

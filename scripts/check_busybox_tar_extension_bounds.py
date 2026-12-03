@@ -12,6 +12,7 @@ POLICY = BUSYBOX / "archival/libarchive/tar_size_policy.h"
 UNIT = BUSYBOX / "archival/libarchive/tests/tar_size_policy.c"
 INTEGRATION = BUSYBOX / "archival/libarchive/tests/tar_size_bounds.py"
 DATA_EXTRACT = BUSYBOX / "archival/libarchive/data_extract_all.c"
+SAFE_EXTRACT = BUSYBOX / "archival/libarchive/safe_extract_path.h"
 SAFE_EXTRACT_TEST = BUSYBOX / "archival/libarchive/tests/safe_extract_path.c"
 WORKFLOW = ROOT / ".github/workflows/busybox-tar-extended-header.yml"
 
@@ -35,6 +36,7 @@ def main():
     unit = UNIT.read_text(encoding="utf-8")
     integration = INTEGRATION.read_text(encoding="utf-8")
     data_extract = DATA_EXTRACT.read_text(encoding="utf-8")
+    safe_extract_header = SAFE_EXTRACT.read_text(encoding="utf-8")
     safe_extract = SAFE_EXTRACT_TEST.read_text(encoding="utf-8")
     workflow = WORKFLOW.read_text(encoding="utf-8")
 
@@ -136,6 +138,27 @@ def main():
             and "hardlink ownership restoration followed the symlink into an outside file" in integration
             and "hardlink permission restoration followed the symlink into an outside file" in integration,
             "archive integration must prove hardlinks to symlinks do not chmod external targets")
+
+    root_alias_guard = between(
+        data_extract,
+        "if (S_ISDIR(file_header->mode)\n\t && bb_archive_path_is_current_directory",
+        "/* Refuse symlink/non-directory parents",
+    )
+    require("bb_archive_path_is_current_directory" in safe_extract_header
+            and "return saw_dot;" in safe_extract_header,
+            "path helper must recognize only aliases of the current directory")
+    require("data_skip(archive_handle);" in root_alias_guard
+            and "goto ret;" in root_alias_guard
+            and data_extract.index("bb_archive_path_is_current_directory")
+                < data_extract.index("bb_archive_path_has_unsafe_component"),
+            "extractor must ignore root directory metadata before filesystem operations")
+    require("test_current_directory_path_aliases" in safe_extract,
+            "safe extraction unit regression must cover dot-only path aliases")
+
+    require("assert_dot_directory_entries_preserve_extraction_root" in integration
+            and "dot directory entry changed extraction-root permissions" in integration
+            and "dot directory entry changed extraction-root ownership" in integration,
+            "archive integration must verify dot-directory headers cannot change extraction-root metadata")
 
     require("test_overwrite_unlinks_symlink_without_following_target" in safe_extract
             and "test_overwrite_unlinks_hardlink_not_shared_inode" in safe_extract

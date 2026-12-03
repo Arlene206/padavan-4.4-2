@@ -49,14 +49,15 @@ def make_archive(path, size_field):
     path.write_bytes(header + b"X" + bytes(511) + bytes(1024))
 
 
-def run_tar(busybox, archive, output, as_root=False):
+def run_tar(busybox, archive, output, as_root=False, no_same_owner=False):
     # Invoke through the conventional applet symlink. This avoids making the
     # applet name an old-style tar option on BusyBox versions/configurations
     # that retain legacy first-argument option parsing.
     tar = archive.parent / "tar"
     if not tar.exists():
         tar.symlink_to(pathlib.Path(busybox).resolve())
-    command = [str(tar), "-xf", str(archive)]
+    tar_options = "-xof" if no_same_owner else "-xf"
+    command = [str(tar), tar_options, str(archive)]
     if as_root and os.geteuid() != 0:
         command = ["sudo", "-n"] + command
     return subprocess.run(
@@ -555,6 +556,58 @@ def assert_oversized_pax_header_is_skipped(busybox):
 
 
 
+def assert_dot_directory_entries_preserve_extraction_root(busybox):
+    for member_name in (".", "./", "./.", "././"):
+        with tempfile.TemporaryDirectory(
+                prefix="busybox-tar-root-dir-") as directory:
+            root = pathlib.Path(directory)
+            archive = root / "root-directory.tar"
+            output = root / "output"
+            output.mkdir()
+            output.chmod(0o710)
+            before = output.stat()
+            before_mode = before.st_mode & 0o777
+
+            root_header = make_header(
+                member_name, b"5", octal_field(0, 12), mode=0
+            )
+            payload = b"ok"
+            file_header = make_header(
+                "after-root-entry", b"0", octal_field(len(payload), 12)
+            )
+            archive.write_bytes(
+                root_header + file_header + padded_tar_data(payload) + bytes(1024)
+            )
+
+            try:
+                result = run_tar(
+                    busybox, archive, output, as_root=True, no_same_owner=True
+                )
+                if result.returncode != 0:
+                    raise AssertionError(
+                        "dot directory entry blocked following extraction: %s"
+                        % result.stderr
+                    )
+                after = output.stat()
+                if (after.st_mode & 0o777) != before_mode:
+                    raise AssertionError(
+                        "dot directory entry changed extraction-root permissions"
+                    )
+                if after.st_uid != before.st_uid:
+                    raise AssertionError(
+                        "dot directory entry changed extraction-root ownership"
+                    )
+                extracted = output / "after-root-entry"
+                if not extracted.is_file() or extracted.read_bytes() != payload:
+                    raise AssertionError(
+                        "member after ignored dot directory entry was not extracted"
+                    )
+            finally:
+                # Restore access even when exercising the vulnerable behavior,
+                # so TemporaryDirectory cleanup remains deterministic.
+                output.chmod(before_mode)
+
+
 def assert_hardlink_to_symlink_does_not_change_target_mode(busybox):
     with tempfile.TemporaryDirectory(
             prefix="busybox-tar-hardlink-symlink-mode-") as directory:
@@ -779,6 +832,7 @@ def main():
     assert_hardlink_type_requires_a_target_and_preserves_valid_links(busybox)
     assert_missing_hardlink_target_returns_failure(busybox)
     assert_symlink_parent_does_not_escape(busybox)
+    assert_dot_directory_entries_preserve_extraction_root(busybox)
     assert_hardlink_to_symlink_does_not_change_target_mode(busybox)
     assert_parser_overrides_cannot_escape(busybox)
     assert_pax_path_override_cannot_follow_symlink_parent(busybox)

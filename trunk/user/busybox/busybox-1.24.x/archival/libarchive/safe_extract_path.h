@@ -72,7 +72,33 @@ bb_archive_path_has_unsafe_component(const char *path, int check_leaf)
 }
 
 
-/* A symlink target must exist and contain at least one byte. */
+/*
+ * A directory header for "." (or repeated "./" components) names the
+ * extraction root itself, not a child. It must not be allowed to replace the
+ * caller's ownership or permissions while extracting an untrusted archive.
+ */
+static int
+bb_archive_path_is_current_directory(const char *path)
+{
+	int saw_dot = 0;
+
+	if (!path || !path[0])
+		return 0;
+	while (*path) {
+		if (*path == '/') {
+			path++;
+			continue;
+		}
+		if (path[0] != '.' || (path[1] != '/' && path[1] != '\0'))
+			return 0;
+		saw_dot = 1;
+		path++;
+	}
+	return saw_dot;
+}
+
+
+/* A symlink target must be non-NULL and contain at least one byte. */
 static int
 bb_archive_symlink_target_is_valid(const char *target)
 {
