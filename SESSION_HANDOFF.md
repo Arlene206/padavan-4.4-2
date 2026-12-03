@@ -1,3 +1,11 @@
+## 2026-12-03 session continuation
+- Main HEAD: `e2f419480706ff89b04e546a660622b5967d6eec` — fix(switch): validate RTL8367 link selectors before packing.
+- Backup branch remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not update it.
+- Latest source slice: shared link-mode selector validation. The RTL8367 backend now validates full-width `link_mode` and `flow_mode` before packing `flow_mode << 8`; the MTK-specific policy header forwards to the shared `switch_link_mode_policy.h`. Existing selector regression now exercises the shared helper, and the switch workflow source contract checks the RTL8367 guard ordering.
+- Validation: structural checks during tree preparation confirmed the RTL8367 guard precedes the shift. GitHub Actions for this exact HEAD: `AP/router mode checked-consumer regression` #47228806333: completed/success; `Process lifecycle inventory - e2f419480706ff89b04e546a660622b5967d6eec` #47228806353: completed/success; `GitHub Actions Workflow File Size Guard` #47228806327: completed/success; `AI handoff documentation contract` #47228806334: completed/success; `NVRAM transaction boundary audit` #47228806423: in_progress/pending; `HTTPD Authentication and Security Regression` #47228806352: completed/success; `Switch CLI ioctl failure-status regression` #47228806361: completed/success; `Process inventory and lifecycle fail-closed regression` #47228806466: in_progress/pending; `XY-C1 Firmware Validation` #47228806418: in_progress/pending.
+- First next task: inspect the exact-HEAD Switch CLI Actions result; fix any failing source-contract/test step, then continue auditing `switch_rtl8367.c` for other lossy UAPI packing paths (VLAN VID/FID/port masks) without changing established selector compatibility.
+- No local cross-build or hardware test is claimed in this session.
+
 # Current session handoff — 2026-12-03
 
 # Cross-session execution mandate
