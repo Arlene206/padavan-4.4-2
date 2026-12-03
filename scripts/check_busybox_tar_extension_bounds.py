@@ -56,6 +56,10 @@ def main():
             and "return malformed ? -1 : 0;" in malformed_pax,
             "PAX records must cover their prefix/value, terminate with newline, and contain a keyword")
     malformed_cleanup = parser.split("A malformed PAX record also terminates", 1)[1]
+    require("free(archive_handle->tar__sctx[" in malformed_cleanup
+            and "PAX_GLOBAL : PAX_NEXT_FILE" in malformed_cleanup
+            and "] = NULL;" in malformed_cleanup,
+            "malformed PAX must discard partial SELinux context state")
     for pending in ("p_longname", "p_linkname"):
         require("free(%s);" % pending in malformed_cleanup
                 and "%s = NULL;" % pending in malformed_cleanup,

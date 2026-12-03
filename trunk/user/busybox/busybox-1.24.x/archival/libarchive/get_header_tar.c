@@ -389,6 +389,13 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 			free(p_linkname);
 			p_linkname = NULL;
 #endif
+#if ENABLE_FEATURE_TAR_SELINUX
+			/* Discard partial SELinux state from the rejected PAX header too. */
+			free(archive_handle->tar__sctx[
+				tar.typeflag == 'g' ? PAX_GLOBAL : PAX_NEXT_FILE]);
+			archive_handle->tar__sctx[
+				tar.typeflag == 'g' ? PAX_GLOBAL : PAX_NEXT_FILE] = NULL;
+#endif
 		}
 		goto again_after_align;
 #if ENABLE_FEATURE_TAR_GNU_EXTENSIONS
