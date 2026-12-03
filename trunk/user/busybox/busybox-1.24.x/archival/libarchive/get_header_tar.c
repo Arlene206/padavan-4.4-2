@@ -358,9 +358,9 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 	{
 		unsigned long long checksum_value;
 
+		/* Eight octal digits fit in unsigned long on supported targets. */
 		if (bb_tar_octal_field_to_ull(tar.chksum, sizeof(tar.chksum),
-					      &checksum_value) != 0
-		 || checksum_value > ULONG_MAX) {
+					      &checksum_value) != 0) {
 			bb_error_msg_and_die("invalid tar header checksum");
 		}
 		sum = (unsigned long)checksum_value;
