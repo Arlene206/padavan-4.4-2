@@ -1,3 +1,12 @@
+## 2026-12-03 — Exact-SHA validation for the Shadowsocks helper guard
+
+- Source SHA `2a74207ed3ca93adde015eb96142251348ab6224`: Shadowsocks lifecycle #47080534795 PASS; Process lifecycle #47080534823 PASS; Process inventory #47080535070 PASS; AI handoff docs #47080535003 PASS; workflow-size guard #47080535011 PASS.
+- XY-C1 #47080534880 was IN_PROGRESS at the checkpoint: host contracts had completed, target Build was running, TRX verification and artifact upload pending.
+- Prior SQM source SHA `27b6610efddb914bae5bcd4eb0deb765bf8d333e` later completed its XY-C1 Build, TRX verification and artifact upload (#47079256254). That L3 evidence does not cover the newer `services.c` source change.
+- No physical router L4 validation is claimed.
+
+---
+
 ## 2026-12-03 — Tolerate the removed optional Shadowsocks tunnel helper
 
 - The current Shadowsocks UI has no tunnel controls, the package installs the current `scripts/` directory wholesale but that directory has no `ss-tunnel.sh`, and the legacy tunnel NVRAM keys remain only in defaults. Nevertheless, `stop_services()` still unconditionally called the missing script, making an optional removed feature capable of failing firmware-update teardown.
