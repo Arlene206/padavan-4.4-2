@@ -165,6 +165,18 @@ def main():
             and "override modified a file outside the extraction root" in integration,
             "archive integration must cover extended-header limits and symlink-parent containment")
 
+    selinux_setup = between(
+        data_extract,
+        "#if ENABLE_FEATURE_TAR_SELINUX\n\tchar *sctx",
+        "#endif",
+    )
+    selinux_reset = data_extract.split(" ret: ;", 1)[1]
+    require("if (setfscreatecon(sctx) != 0)" in selinux_setup
+            and 'bb_perror_msg_and_die("cannot set SELinux creation context")' in selinux_setup
+            and "if (sctx && setfscreatecon(NULL) != 0)" in selinux_reset
+            and 'bb_perror_msg_and_die("cannot reset SELinux creation context")' in selinux_reset,
+            "SELinux set/reset failures must abort before another member inherits an unintended context")
+
     hardlink_block = between(
         data_extract,
         "/* hard link */",

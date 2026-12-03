@@ -1,3 +1,11 @@
+## 2026-12-03 — Fail closed on SELinux creation-context set/reset errors
+
+- The archive extractor ignored the return values from setfscreatecon(context) and setfscreatecon(NULL). A rejected context could silently label an extracted object incorrectly; a failed reset could leave the previous member's context active while later members continued.
+- Both operations now call bb_perror_msg_and_die() on failure. A failed set aborts before creating the current entry; a failed reset aborts before the next member can be extracted under stale context.
+- Parent a86aa460c8a2d01884be3a3cda2d50f4f4ad076e: BusyBox tar #47203102181 PASSed the full GNU89/ASan/UBSan, source-contract, safe-path, host-build and malformed-archive workflow. SELinux support is disabled in that host configuration, so the new runtime branches are source-contract checked only.
+
+---
+
 ## 2026-12-03 — Reject embedded NUL in PAX SELinux context values
 
 - The optional `RHT.security.selinux` PAX key also copies a length-delimited value with `xstrdup()`, then passes the resulting C string to `setfscreatecon()`. An embedded NUL silently changes the requested context.
