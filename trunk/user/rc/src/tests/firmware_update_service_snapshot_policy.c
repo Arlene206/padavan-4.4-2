@@ -65,7 +65,7 @@ test_only_previously_running_services_are_restored(void)
 
 	count = firmware_update_service_restore_order(
 		&snapshot, order, FIRMWARE_UPDATE_SERVICE_COUNT);
-	assert(count == 4);
+	assert(count == 5);
 	assert(order[0] == FIRMWARE_UPDATE_SERVICE_CROND);
 	assert(order[1] == FIRMWARE_UPDATE_SERVICE_RSTATS);
 	assert(order[2] == FIRMWARE_UPDATE_SERVICE_DETECT_INTERNET);
