@@ -1,3 +1,15 @@
+## 2026-12-03 — Align handoff checkpoint and storage stop contracts with shell ownership
+
+- Parent main SHA: b2c8cc0b0fa85d1ce85960068c6f3cb9c0c0a6b4.
+- Exact LLTD workflow #47146224877 on b2c8: SUCCESS; GNU89/ASan/UBSan cross-process lock regression and source checker passed.
+- Exact PID 1 queue workflow #47146224911 on b2c8: SUCCESS; internal restart_lltd_unlocked contract and public restart_lltd dispatch both passed.
+- Process inventory/integration #47146224916 on b2c8 was IN_PROGRESS at last check; XY-C1 #47145547085 on product-source SHA 373cd was still building.
+- AI handoff docs #47146224832 failed because the replacement handoff omitted the exact mandatory end-of-session accuracy checkpoint phrase. This update restores that phrase and the required handoff sections.
+- USB storage #47145546839 on 373cd failed only because its old contract expected C-owned optional_daemon_stop_status() for SCUTClient, which now delegates to the locked scutclient.sh script. The revised checker follows the C-to-shell path and asserts identity-bound pl_stop_named, stop-status propagation and lock coverage. Storage workflow path filters now include both shell scripts.
+- This slice changes regression/documentation contracts only; no firmware product source. No local full checkout/build is available; L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Correct LLTD and PID1 regression assertions after lifecycle lock split
 
 - Parent main SHA: 373cd143ac63dda17e187abb1d7cbb81b23ca7ea.

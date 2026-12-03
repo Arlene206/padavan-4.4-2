@@ -135,6 +135,8 @@ mount_link_policy = read("trunk/user/rc/src/storage_nfs_export_policy.h")
 media_link_policy = read("trunk/user/rc/src/storage_media_link_policy.h")
 mount_link_policy_test = read("trunk/user/rc/src/tests/storage_nfs_export_policy.c")
 services = read("trunk/user/rc/src/services.c")
+scutclient_script = read("trunk/user/scutclient/scripts/scutclient.sh")
+mentohust_script = read("trunk/user/mentohust/scripts/mentohust.sh")
 msd_config = read("trunk/user/rc/src/msd_lite_config_file.h")
 msd_test = read("trunk/user/rc/src/tests/msd_lite_config_file.c")
 services_usb = read("trunk/user/rc/src/services_usb.c")
@@ -1089,7 +1091,27 @@ for name, script in (
     ("aliddns", "/usr/bin/aliddns.sh"),
 ):
     stop_body = body(services, "int stop_" + name + "(void)")
-    if name in optional_identity_processes:
+    if name in ("scutclient", "mentohust"):
+        normalized = " ".join(stop_body.split())
+        require(('return eval("' + script + '", "stop");') in normalized,
+                "RC stop must propagate the shell-owned lifecycle result: " + name)
+        shell_source = scutclient_script if name == "scutclient" else mentohust_script
+        executable = "$scutclient_exec" if name == "scutclient" else "$mentohust_exec"
+        stop_script = body(shell_source, "func_stop(){")
+        require("pl_stop_named " + executable + " 3 2" in stop_script and
+                'stop_status=$?' in stop_script and
+                'return "$stop_status"' in stop_script,
+                "locked shell stop must verify identity-bound process absence and preserve failure: " + name)
+        require("pl_lifecycle_lock_acquire " + name in shell_source and
+                "pl_lifecycle_lock_release" in shell_source and
+                'exit "$action_status"' in shell_source,
+                "shell lifecycle lock must cover and propagate stop action: " + name)
+        dispatch = shell_source[shell_source.rfind('case "$1" in'):]
+        stop_arm = dispatch.split("stop)", 1)[1].split("restart)", 1)[0]
+        normalized_stop_arm = " ".join(stop_arm.split())
+        require("func_stop" in normalized_stop_arm and "action_status=$?" in normalized_stop_arm,
+                "shell stop dispatcher must preserve func_stop status: " + name)
+    elif name in optional_identity_processes:
         normalized = " ".join(stop_body.split())
         expected = ('return optional_daemon_stop_status("{0}", "{1}", '
                     'eval("{2}", "stop"));').format(
