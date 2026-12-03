@@ -1,3 +1,11 @@
+## 2026-12-03 — Validate RTL8367 VLAN accept-frame mode before ioctl
+
+- `phy_vlan_accept_port_mode()` previously forwarded the selector and port mask without validating them. The CLI documents mode values 0..2, corresponding to the SDK's ALL, TAG_ONLY and UNTAG_ONLY accept-frame enum values; the legacy RTL8367 API uses a 14-bit port domain (0..13).
+- Added a shared policy predicate requiring mode 0..2 and rejecting port-mask bits outside `0x3FFF`. The public wrapper returns `-EINVAL` before issuing the ioctl on invalid input.
+- Added host cases for all valid modes, negative/oversized selectors, bit 14 and all-high-bits masks, and extended the source contract to verify validation occurs before the ioctl.
+- Parent `0ab13d2ec198809176b3162f5ec7a22f60776068`: local 14-bit VLAN mask regression passed GNU89 + ASan/UBSan. Exact-head Switch CLI #47229744884, AI docs #47229745035, workflow-size #47229744776, NVRAM #47229744988, process inventory #47229744976, 802.1x #47229744929, select #47229744828, UDP #47229744945, NFQUEUE #47229744897 and AP/router consumer #47229744821 were in progress/pending at last poll.
+- No firmware or physical-router validation is implied.
+
 ## 2026-12-03 — Preserve the RTL8367 legacy API's 14-port VLAN mask
 
 - Review caught a compatibility mismatch in the first VLAN validation draft: the bundled RTL8367C SDK reports an eight-port mask, but `switch_rtl8367.c` is the legacy `/dev/rtl8367` userland backend. Its existing IGMP static-port wrapper explicitly validates port indexes through 13, so using an 8-bit VLAN membership mask would reject valid logical ports 8..13.

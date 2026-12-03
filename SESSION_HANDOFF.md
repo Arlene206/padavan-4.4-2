@@ -10,28 +10,29 @@ Record exact task, parent/commit SHA, tests and CI state before handing off. Pre
 
 ## Current repository state
 
-- Parent before this RTL8367 VLAN port-mask correction: `bc2dc7e7fbbc4562a27ee7b7f89785b0921640f5`.
+- Parent before this RTL8367 VLAN accept-mode validation slice: `0ab13d2ec198809176b3162f5ec7a22f60776068`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (immutable).
-- Main includes RTL8367 VLAN UAPI validation commit `bc2dc7e7fbbc4562a27ee7b7f89785b0921640f5`; its first draft used an 8-bit port mask based on the bundled RTL8367C SDK's `RTK_MAX_PORT_MASK`, but this was not the same contract as the legacy `/dev/rtl8367` userland API.
-- The legacy RTL8367 userland API validates individual IGMP static-port selectors through `switch_status_igmp_static_port_mask(..., 13U, ...)`, accepting ports 0..13. The VLAN API packs the same port selection domain into 16-bit member/untag fields. This follow-up changes the valid membership mask to 14 bits (`0x3FFF`) and covers bit 13 plus rejection of bit 14, preserving valid high logical ports.
-- On SHA `bc2dc7e`, Actions observed: workflow-size #47229459672 PASS; AI docs #47229459466 PASS; Switch CLI #47229459606 had all RTL8367 VLAN regression steps completed successfully and was still in a later RAETH MDIO calibration cleanup step; XY-C1 #47229461411 in progress; NVRAM #47229459522 in progress; process inventory #47229459551 in progress; 802.1x #47229459597, select #47229459498, UDP #47229459720, NFQUEUE #47229459392 and HTTPD #47229459428 were in progress at last query.
-- Earlier stable parent e2f4194 Switch CLI, docs and workflow-size Actions passed; inspect live status before quoting later workflow outcomes.
+- Main includes RTL8367 lossy VLAN field validation `bc2dc7e7fbbc4562a27ee7b7f89785b0921640f5` and 14-bit port-mask correction `0ab13d2ec198809176b3162f5ec7a22f60776068`.
+- The 14-port correction regression passed locally with GNU89 + ASan/UBSan (libasan preloaded for this runner). Exact-head Switch CLI #47229744884, AI docs #47229745035, workflow-size #47229744776, NVRAM #47229744988, process inventory #47229744976, 802.1x #47229744929, select #47229744828, UDP #47229744945, NFQUEUE #47229744897 and AP/router consumer #47229744821 were in progress or pending at last poll.
+- Exact-head Switch CLI for SHA `bc2dc7e` passed all VLAN regression steps but still had later RAETH MDIO steps to finish; workflow-size and AI docs also passed. XY-C1 #47229461411 was still in progress.
+- Backup remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 
-## Active task — RTL8367 VLAN UAPI truncation and 14-port compatibility
+## Active task — validate RTL8367 VLAN accept-frame mode
 
-- The three RTL8367 public VLAN APIs previously masked VID/FID/priority/tag/port values before packing. Validation now rejects invalid VID 0..4094, FID 0..15, priority 0..7, tag 0/1 and port masks outside the API's 14-port domain or with untag ports not members.
-- This correction changes only the port-mask bound from 8 to 14 logical ports; source wrapper guards and packed-field behavior are unchanged.
-- Host GNU89 + ASan/UBSan test on the 8-port draft passed, but after this port-bound correction the regression must be rerun and the exact-head CI is pending.
-- Current policy/test/workflow/handoff/log correction: THIS COMMIT (parent `bc2dc7e7fbbc4562a27ee7b7f89785b0921640f5`).
+- The CLI documents VLAN accept mode values as 0..2, matching Realtek's `ACCEPT_FRAME_TYPE_ALL`, `ACCEPT_FRAME_TYPE_TAG_ONLY` and `ACCEPT_FRAME_TYPE_UNTAG_ONLY` enum.
+- `phy_vlan_accept_port_mode()` previously passed the mode and port mask directly to the ioctl without rejecting values >2 or port bits outside the backend's 14-bit logical port range. The kernel may reject them later, but the public wrapper should enforce its own API contract consistently with the VLAN creation setters.
+- This slice validates mode 0..2 and masks within `0x3FFF` before the ioctl; host tests cover boundaries, invalid enum values and high reserved port bits.
+- Current source/policy/test/workflow/handoff/log change: THIS COMMIT (parent `0ab13d2ec198809176b3162f5ec7a22f60776068`).
 
 ## Verification boundary
 
-- The 14-bit mask is grounded in the legacy RTL8367 userland API's existing explicit max-port-id 13 guard, not the separate in-tree RTL8367C SDK constants. The new regression accepts bit 13 and rejects bit 14.
-- Switch CLI, AI docs, workflow-size, NVRAM/process inventory and XY-C1 exact-head checks must be polled for THIS COMMIT. No firmware L3 or physical-router L4 success is implied.
+- Local regression for the preceding 14-bit VLAN mask correction: GNU89 + ASan/UBSan PASS.
+- This accept-mode commit's local regression and exact-head Actions are pending after publication.
+- No firmware L3 or physical-router L4 success is implied.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and immutable backup; inspect exact-head Switch CLI/RAETH, AI docs, workflow-size, NVRAM, process-inventory and XY-C1 Actions for the 14-port correction. If Switch CLI fails, inspect the actual failing step/log. Continue with another RTL8367 lossy-field or state defect only after verifying its backend range; do not infer the legacy API range from the separate RTL8367C SDK. Do not claim L3 until same-SHA XY-C1 Build, TRX verification and artifact upload all pass; physical-router L4 remains NOT VERIFIED.
+Fetch live `main` and frozen backup, then inspect exact-head Switch CLI/RAETH, AI docs, workflow-size, NVRAM, process inventory and XY-C1 Actions for the accept-mode commit. Confirm the accept-mode test is run and its source contract passes. Continue with another clearly proven RTL8367 UAPI field boundary only after checking the actual backend contract. Do not claim firmware L3 until same-SHA XY-C1 Build, TRX verification and artifact upload all pass; physical L4 remains NOT VERIFIED.
 
 ## Documentation anti-churn guard
 

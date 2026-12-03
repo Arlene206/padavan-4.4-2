@@ -313,6 +313,9 @@ int phy_vlan_pvid_wan_get(void)
 
 int phy_vlan_accept_port_mode(int accept_mode, unsigned int port_pask)
 {
+	if (!switch_rtl8367_vlan_accept_args_are_valid(accept_mode, port_pask))
+		return -EINVAL;
+
 	return rtl8367_ioctl(RTL8367_IOCTL_VLAN_ACCEPT_PORT_MODE, accept_mode, &port_pask);
 }
 

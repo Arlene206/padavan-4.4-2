@@ -48,4 +48,13 @@ switch_rtl8367_vlan_rule_args_are_valid(int vid, int priority, int tagged)
 	       (tagged == 0 || tagged == 1);
 }
 
+/* RTL8367 CLI mode 0..2 matches ACCEPT_FRAME_TYPE_* enumeration. */
+static inline int
+switch_rtl8367_vlan_accept_args_are_valid(int accept_mode,
+                                          unsigned int port_mask)
+{
+	return accept_mode >= 0 && accept_mode <= 2 &&
+	       (port_mask & ~SWITCH_RTL8367_VALID_PORT_MASK) == 0U;
+}
+
 #endif /* SWITCH_RTL8367_VLAN_POLICY_H */

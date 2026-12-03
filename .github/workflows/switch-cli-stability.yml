@@ -888,6 +888,12 @@ jobs:
           assert "SWITCH_RTL8367_VALID_PORT_MASK 0x3FFFU" in policy
           assert "SWITCH_RTL8367_MAX_FID 0x0F" in policy
           assert "SWITCH_RTL8367_MAX_VID 4094" in policy
+          accept = source.split("int phy_vlan_accept_port_mode(", 1)[1].split("\\n}", 1)[0]
+          accept_guard = "switch_rtl8367_vlan_accept_args_are_valid(accept_mode, port_pask)"
+          assert accept_guard in accept
+          assert accept.index(accept_guard) < accept.index("rtl8367_ioctl(")
+          assert "return -EINVAL;" in accept
+          assert "accept_mode >= 0 && accept_mode <= 2" in policy
           print("RTL8367 public VLAN APIs validate full-width arguments before ioctl packing: PASS")
           PY
       - name: Verify both switch ioctl wrappers reject truncated parameters
