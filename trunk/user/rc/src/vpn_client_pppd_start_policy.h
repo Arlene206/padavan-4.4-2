@@ -105,4 +105,44 @@ vpn_client_pppd_start_policy_wait_for_identity_with_rollback(
 	return -1;
 }
 
+
+/* A live PPP/L2TP endpoint owns its saved route lease. Replay is permitted
+ * only after process inventory proves the old endpoint absent. */
+typedef int (*vpn_client_pppd_route_lease_replay_fn)(void *context);
+
+static inline int
+vpn_client_pppd_start_policy_prepare_route_lease(
+	enum process_presence presence,
+	vpn_client_pppd_route_lease_replay_fn replay_fn,
+	void *context, int *already_running)
+{
+	enum process_presence_start_action action;
+	int status;
+
+	if (!already_running) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	*already_running = 0;
+	action = process_presence_start_action_for_state(presence);
+	if (action == PROCESS_PRESENCE_START_ABORT) {
+		errno = EIO;
+		return EIO;
+	}
+	if (action == PROCESS_PRESENCE_START_NOTIFY) {
+		*already_running = 1;
+		return 0;
+	}
+	if (!replay_fn) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	status = replay_fn(context);
+	if (status < 0)
+		status = errno > 0 ? errno : EIO;
+	if (status != 0)
+		errno = status;
+	return status;
+}
+
 #endif /* PADAVAN_VPN_CLIENT_PPPD_START_POLICY_H */

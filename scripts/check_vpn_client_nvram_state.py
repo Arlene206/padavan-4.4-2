@@ -115,13 +115,21 @@ for token in (
     assert start.find(token, file_open) >= file_open, token
 assert "free(config.pppd_options);" in start
 assert "pptp_server" in start
+assert "vpn_client_pppd_start_policy_prepare_route_lease" in ppp_policy
+assert "test_route_lease_preflight_only_replays_for_absent_session" in ppp_test
+assert "firmware_update_vpn_client_presence(&scan_error)" in start
+assert "VPN client is already running; leaving its route lease untouched" in start
+assert "refusing VPN client startup while previous route lease cleanup is pending" in start
 ordered(start, [
     "vpn_client_read_start_config_snapshot(&config)",
     "if (!config.enabled)",
     "i_type = config.type",
     "if (i_type == 2)",
+    "firmware_update_vpn_client_presence(&scan_error)",
+    "vpn_client_pppd_start_policy_prepare_route_lease(",
+    "vpn_client_pppd_start_replay_route_lease",
     "vpn_client_clear_runtime_state_status()",
-], "VPN startup snapshot before runtime mutation")
+], "VPN PPP startup replays saved routes only after session absence is proven")
 
 snapshot = body(vpn, "static int\nvpn_client_read_start_config_snapshot(")
 ordered(snapshot, [

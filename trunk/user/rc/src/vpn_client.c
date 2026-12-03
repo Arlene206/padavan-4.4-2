@@ -511,10 +511,18 @@ vpn_client_pppd_start_rollback
 	(void *context);
 
 static int
+vpn_client_pppd_start_replay_route_lease(void *context)
+{
+	(void)context;
+	return vpn_client_route_lease_replay_saved();
+}
+
+static int
 start_vpn_client_locked(void)
 {
 	FILE *fp;
 	int i_type, i_mppe, i_auth, xl2tpd_status, saved_errno, cleanup_status;
+	int route_cleanup_status, already_running;
 	int scan_error, pppd_wait_status, pppd_launch_status;
 	int ap_mode = 0, ap_mode_status, should_run_router_service;
 	int pppd_rollback_status;
@@ -553,31 +561,43 @@ start_vpn_client_locked(void)
 #endif
 
 	/*
-	 * PPTP's pppd instance is detached and identified by its link-name
-	 * pidfile. Do not overwrite its options or start a duplicate instance.
+	 * PPTP uses its detached pppd pidfile. L2TP uses the checked endpoint
+	 * ownership snapshot, so a shared WAN xl2tpd alone is not considered a
+	 * VPNC connection. Only a proven-absent PPP endpoint may replay a stale
+	 * route lease; a live endpoint continues to own its saved route tuple.
 	 */
-	if (i_type != 1) {
-		scan_error = 0;
+	scan_error = 0;
+	if (i_type == 1)
+		pppd_state = firmware_update_vpn_client_presence(&scan_error);
+	else
 		pppd_state = vpn_client_pppd_start_identity(
 			(void *)VPNC_PPP_LINK_PIDFILE, &scan_error);
-		switch (process_presence_start_action_for_state(pppd_state)) {
-		case PROCESS_PRESENCE_START_NEW:
-			break;
-		case PROCESS_PRESENCE_START_NOTIFY:
-			free(config.pppd_options);
+	route_cleanup_status =
+		vpn_client_pppd_start_policy_prepare_route_lease(
+			pppd_state, vpn_client_pppd_start_replay_route_lease,
+			NULL, &already_running);
+	if (already_running) {
+		free(config.pppd_options);
+		logmessage(VPNC_LOG_NAME,
+			   "VPN client is already running; leaving its route lease untouched");
+		return 1;
+	}
+	if (route_cleanup_status != 0) {
+		if (pppd_state != PROCESS_PRESENCE_ABSENT &&
+		    pppd_state != PROCESS_PRESENCE_RUNNING) {
+			saved_errno = scan_error > 0 ? scan_error : route_cleanup_status;
 			logmessage(VPNC_LOG_NAME,
-				   "PPTP VPN client is already running; leaving it untouched");
-			return 1;
-		case PROCESS_PRESENCE_START_ABORT:
-		default:
-			saved_errno = scan_error > 0 ? scan_error : EIO;
-			free(config.pppd_options);
-			logmessage(VPNC_LOG_NAME,
-				   "cannot verify PPTP VPN client process identity; refusing startup (errno=%d)",
+				   "cannot verify VPN client session identity; refusing startup (status=%d)",
 				   saved_errno);
-			errno = saved_errno;
-			return -1;
+		} else {
+			saved_errno = route_cleanup_status;
+			logmessage(VPNC_LOG_NAME,
+				   "refusing VPN client startup while previous route lease cleanup is pending (status=%d)",
+				   saved_errno);
 		}
+		free(config.pppd_options);
+		errno = saved_errno;
+		return -1;
 	}
 
 	cleanup_status = vpn_client_clear_runtime_state_status();

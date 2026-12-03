@@ -1,3 +1,15 @@
+## 2026-12-03 — Preflight saved VPN route lease before new PPP startup
+
+- Parent main SHA: 9fc5353fbba56174d1d3bae0de82585ad3c6a55f.
+- The route-lease directory hardening and its 0755-to-0700 test passed in VPN lifecycle #47107545760. The NVRAM transaction audit #47107545916 also passed. AI handoff #47107546035 initially failed on missing literal contract wording; the docs-only correction at 9fc5353fbba56174d1d3bae0de82585ad3c6a55f passed exact-head AI run #47108049829.
+- Start-path review found that PPTP verified its detached pppd pidfile, but L2TP did not distinguish a current VPNC endpoint from a shared xl2tpd daemon. Neither PPP path replayed a previous exact-route lease before runtime DNS/state clearing and new-session setup; relying on ip-up was too late to prevent a connected PPP link from remaining without fully configured routes after replay failure.
+- Added a fail-closed preflight: PPTP uses pidfile identity, L2TP uses checked client endpoint/ownership presence, and only PROCESS_PRESENCE_ABSENT may replay the saved exact route tuple. Running sessions keep their lease and are left untouched; UNKNOWN identity or route cleanup failure blocks startup before runtime state is cleared.
+- Added injectable PPPD start-policy coverage for ABSENT/RUNNING/UNKNOWN/invalid process states and route-replay error propagation. Extended the Python source checker to verify preflight ordering before runtime mutation. ip-up replay remains defense-in-depth.
+- Firmware rollback path review: if exact lease replay fails during stop, the client marker is retained; lock-owned rollback retries stop and does not reach start while cleanup remains failed. The new direct-start preflight closes the additional bypass.
+- Exact-head VPN/AI/XY-C1 runs for this source/test commit are pending. No local build/test or physical router validation is claimed; L3/L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Repair AI handoff contract and verification boundary
 
 - Parent main SHA: 53724370c4dbf541099731cd85fc992162150b9f.

@@ -251,6 +251,74 @@ test_invalid_rollback_arguments_fail_without_invoking_cleanup(void)
 	assert(errno == EINVAL);
 }
 
+struct route_lease_start_fixture {
+	unsigned int replay_calls;
+	int replay_status;
+};
+
+static int
+fixture_route_lease_replay(void *opaque)
+{
+	struct route_lease_start_fixture *fixture =
+		(struct route_lease_start_fixture *)opaque;
+
+	fixture->replay_calls++;
+	if (fixture->replay_status != 0)
+		errno = fixture->replay_status;
+	return fixture->replay_status;
+}
+
+static void
+test_route_lease_preflight_only_replays_for_absent_session(void)
+{
+	struct route_lease_start_fixture fixture;
+	int already_running = -1;
+
+	memset(&fixture, 0, sizeof(fixture));
+	assert(vpn_client_pppd_start_policy_prepare_route_lease(
+		PROCESS_PRESENCE_ABSENT, fixture_route_lease_replay,
+		&fixture, &already_running) == 0);
+	assert(already_running == 0);
+	assert(fixture.replay_calls == 1U);
+
+	/* A current PPP/L2TP connection owns the lease and must remain untouched. */
+	fixture.replay_calls = 0;
+	already_running = 0;
+	assert(vpn_client_pppd_start_policy_prepare_route_lease(
+		PROCESS_PRESENCE_RUNNING, fixture_route_lease_replay,
+		&fixture, &already_running) == 0);
+	assert(already_running == 1);
+	assert(fixture.replay_calls == 0U);
+
+	/* Unknown identity cannot authorize destructive route replay. */
+	already_running = 0;
+	errno = 0;
+	assert(vpn_client_pppd_start_policy_prepare_route_lease(
+		PROCESS_PRESENCE_UNKNOWN, fixture_route_lease_replay,
+		&fixture, &already_running) == EIO);
+	assert(already_running == 0);
+	assert(fixture.replay_calls == 0U);
+	assert(errno == EIO);
+
+	/* A failed exact-route deletion blocks a new session. */
+	fixture.replay_status = EBUSY;
+	already_running = -1;
+	errno = 0;
+	assert(vpn_client_pppd_start_policy_prepare_route_lease(
+		PROCESS_PRESENCE_ABSENT, fixture_route_lease_replay,
+		&fixture, &already_running) == EBUSY);
+	assert(already_running == 0);
+	assert(fixture.replay_calls == 1U);
+	assert(errno == EBUSY);
+
+	/* Invalid process states also fail closed without invoking cleanup. */
+	fixture.replay_calls = 0;
+	assert(vpn_client_pppd_start_policy_prepare_route_lease(
+		(enum process_presence)99, fixture_route_lease_replay,
+		&fixture, &already_running) == EIO);
+	assert(fixture.replay_calls == 0U);
+}
+
 int
 main(void)
 {
@@ -261,6 +329,7 @@ main(void)
 	test_invalid_process_state_is_not_treated_as_running();
 	test_start_failure_rolls_back_once_and_preserves_original_status();
 	test_running_identity_does_not_trigger_rollback();
+	test_route_lease_preflight_only_replays_for_absent_session();
 	test_invalid_rollback_arguments_fail_without_invoking_cleanup();
 	puts("VPN client detached pppd identity/readiness rollback regression: PASS");
 	return 0;
