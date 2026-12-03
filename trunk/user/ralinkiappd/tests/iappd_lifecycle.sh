@@ -87,7 +87,7 @@ if [ "${IAPPD_TEST_REUSE_DURING_EXE_LOOKUP:-0}" = 1 ] &&
   [ ! -f "$IAPPD_TEST_READLINK_COUNT" ] || count=$(cat "$IAPPD_TEST_READLINK_COUNT")
   count=$((count + 1))
   printf '%s\n' "$count" > "$IAPPD_TEST_READLINK_COUNT"
-  if [ "$count" -eq 2 ] && [ ! -e "$IAPPD_TEST_REUSE_TRIGGERED" ]; then
+  if [ "$count" -eq 1 ] && [ ! -e "$IAPPD_TEST_REUSE_TRIGGERED" ]; then
     : > "$IAPPD_TEST_REUSE_TRIGGERED"
     printf '%s\n' '123 (ralinkiappd) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 20' > "$PROC_ROOT/123/stat"
   fi
@@ -554,18 +554,24 @@ reset; mark_running; MOCK_KILL=54
 rc=$(capture_status run restart); status "$rc" 54
 ! grep -q "^ralinkiappd " "$COMMAND_LOG" || fail "restart ran after failed stop"
 
-# Recycle the PID during signal-time executable resolution. The second
-# stat read must reject the mixed observations before TERM or KILL is issued.
+# Exercise the exact signal-time identity check with a previously captured
+# PID/start_time. Recycle the PID inside readlink and require the signal helper
+# to skip it before calling the test kill helper.
+sed '/^case "$1" in/,$d' "$base/iappd.sh" > "$tmp/iappd-functions.sh"
+. "$tmp/iappd-functions.sh"
 reset; mark_running
+iapp_process_ids="123:19"
 rm -f "$IAPPD_TEST_READLINK_COUNT" "$IAPPD_TEST_REUSE_TRIGGERED"
 IAPPD_TEST_REUSE_DURING_EXE_LOOKUP=1
 export IAPPD_TEST_REUSE_DURING_EXE_LOOKUP
-rc=$(capture_status run stop); status "$rc" 1
+if iappd_signal_snapshot TERM; then rc=0; else rc=$?; fi
+status "$rc" 0
 [ -e "$IAPPD_TEST_REUSE_TRIGGERED" ] || fail "PID-reuse injection did not run during signal-time executable lookup"
-[ "$(cat "$IAPPD_TEST_READLINK_COUNT")" -ge 2 ] || fail "signal-time executable lookup was not reached"
+[ "$(cat "$IAPPD_TEST_READLINK_COUNT")" -eq 1 ] || fail "signal-time executable lookup was not reached exactly once"
 ! grep -q "^signal " "$COMMAND_LOG" || fail "reused PID received a signal after executable lookup"
 [ -d "$PROC_ROOT/123" ] || fail "signal-time PID-reuse fixture unexpectedly disappeared"
 unset IAPPD_TEST_REUSE_DURING_EXE_LOOKUP
+reset
 reset
 rc=$(capture_status run test); status "$rc" 1
 mark_running
