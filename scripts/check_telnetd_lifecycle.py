@@ -69,6 +69,13 @@ launch = start.index('start_status = eval("telnetd");')
 wait = start.index('service_start_probe_wait("telnetd", PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS)')
 assert launch < wait
 assert "process_presence_start_postcondition(start_status, process_state)" in start
+timeout = start.index("errno = ETIMEDOUT;")
+timeout_log = start.index("telnetd daemon did not remain running after launch", timeout)
+timeout_recovery = start.index(
+    'return telnetd_start_failure_recover(-1, "readiness timeout");', timeout_log
+)
+assert timeout < timeout_log < timeout_recovery
+assert "PROCESS_PRESENCE_ABSENT);" not in start[timeout_recovery:]
 
 run_internal = function_body(services, "run_telnetd_unlocked(void)")
 stop = run_internal.index("stop_status = stop_telnetd_unlocked();")

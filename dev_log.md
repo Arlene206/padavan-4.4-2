@@ -1,3 +1,12 @@
+## 2026-12-03 — Roll back telnetd when detached startup misses its readiness window
+
+- Parent main SHA: e036c64d76f33d4160f5dfbbeef9c9dcd132594e.
+- The telnetd startup loop performed its final ABSENT process scan and, on timeout, returned the failed postcondition directly. Unlike launcher, wait, and inventory failures, this path skipped `telnetd_start_failure_recover()`; a detached listener appearing just after the last scan could survive while the caller was told startup failed.
+- Routed readiness timeout through the same targeted stop and fresh process-inventory reconciliation as the other startup failures. The helper preserves the primary `ETIMEDOUT` result while separately logging whether rollback confirmed absence.
+- Extended the existing telnetd source contract to enforce the timeout rollback call and ordering. The existing GNU89 ASan/UBSan lifecycle-lock test and checker workflow provide exact-head validation; no router runtime result claimed.
+
+---
+
 ## 2026-12-03 — Keep PID 1 emergency shutdown grace interval intact across SIGCHLD
 
 - Parent main SHA: 67bf4c757f509649a20b5eede089014fa42b1dcf.

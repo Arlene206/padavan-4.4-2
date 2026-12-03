@@ -1199,8 +1199,8 @@ start_telnetd_unlocked(void)
 
 	errno = ETIMEDOUT;
 	logmessage(LOGNAME, "telnetd daemon did not remain running after launch");
-	return process_presence_start_postcondition(start_status,
-					     PROCESS_PRESENCE_ABSENT);
+	/* A detached listener can appear just after the final ABSENT snapshot. */
+	return telnetd_start_failure_recover(-1, "readiness timeout");
 }
 
 /* Keep manual restart and queued stop/start notifications in one critical
