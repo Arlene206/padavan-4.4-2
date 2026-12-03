@@ -163,6 +163,8 @@ lock = function_body(launcher, "ald_run_locked() {")
 stop = function_body(launcher, "ald_kill_unlocked() {")
 start = function_body(launcher, "ald_start_unlocked() {")
 stop_wrapper = function_body(launcher, "stop_ald() {")
+status_action = function_body(launcher, "ald_status_unlocked() {")
+status_wrapper = function_body(launcher, "status_ald() {")
 require("ald_http_protocol=${ald_http_status_line%% *}" in http_ready and
         "ald_http_status=${ald_http_status_line#* }" in http_ready and
         "ald_http_status=${ald_http_status%% *}" in http_ready,
@@ -433,6 +435,15 @@ require('exec 9>&-\n        RUST_LOG=aliyundrive_webdav=warn' in start and
 
 require('kill_ald' in stop_wrapper,
         "the public stop action must propagate the checked kill_ald result")
+require("ald_process_state" in status_action and
+        "1) return 3" in status_action and "*) return 4" in status_action and
+        'NAME=aliyundrive-webdav' in status_action,
+        "firmware status must map only a confirmed absent inventory to exit 3")
+require("ald_run_locked ald_status_unlocked" in status_wrapper and
+        "0|3|4) return" in status_wrapper and "*) return 4" in status_wrapper,
+        "public status must use the pre-provisioned lifecycle lock and map lock failures to UNKNOWN")
+require('status_ald' in launcher and '  status)\n    status_ald' in launcher,
+        "the launcher dispatcher must expose the lock-serialized status action")
 
 require('$(ROMFSINST) -p +x $(THISDIR)/aliyundrive-webdav.sh /usr/bin/aliyundrive-webdav.sh' in package and
         '$(ROMFSINST) -p +x $(THISDIR)/aliyundrive-webdav /usr/bin/aliyundrive-webdav' in package and
@@ -507,6 +518,10 @@ for marker in (
     "AliyunDrive WebDAV serialized lifecycle lock and startup readiness regression: PASS",
     "AliyunDrive WebDAV bounded stop and validated-PID signaling regression: PASS",
     "AliyunDrive WebDAV duplicate-start guard and argv integrity regression: PASS",
+    "AliyunDrive WebDAV status query RUNNING/ABSENT/UNKNOWN and fail-closed flock regression: PASS",
+    "contended status did not map to UNKNOWN exit 4",
+    "UNKNOWN process inventory did not map to exit 4",
+    "lock-path failure did not map to UNKNOWN exit 4",
 ):
     require(marker in test, f"host regression missing case or result marker: {marker}")
 

@@ -1,3 +1,10 @@
+## 2026-12-03 — Expose AliyunDrive WebDAV process status for rollback
+
+- Added `/usr/bin/aliyundrive-webdav.sh status`. It reuses the existing exact UID/executable-inode/PID-generation process inventory under the pre-provisioned lifecycle flock and returns 0 for RUNNING, 3 only for confirmed ABSENT, and 4 for UNKNOWN. Lock-path, lock-contention, preparation and unexpected failures are fail-closed to UNKNOWN. The query does not read NVRAM.
+- Extended the AliyunDrive lifecycle shell regression and source checker for all three states, NVRAM independence, lock contention and missing-lock handling. The existing workflow also checks launcher syntax, QEMU daemon CLI, full lifecycle behavior, private lock provisioning and source contracts. No local shell execution is claimed; exact-SHA Actions will validate.
+
+---
+
 ## 2026-12-03 — Repair DDNSTO firmware helper insertion boundaries
 
 - Review of commit `8600138b868d0fd21ac0d4f847526108e7f2c1b6` found that a stale source offset had inserted the DDNSTO snapshot helper inside the FRP snapshot function signature. Rebuilt `rc.c` from the immediately preceding clean commit and reapplied all DDNSTO helpers by exact function-body anchors, then checked brace-balanced extraction for every touched firmware helper and the two surrounding snapshot/restore functions.

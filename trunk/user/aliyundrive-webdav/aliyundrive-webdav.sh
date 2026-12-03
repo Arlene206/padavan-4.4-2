@@ -712,12 +712,42 @@ stop_ald() {
   kill_ald
 }
 
+# Firmware rollback needs a process-only query. Lock/setup failures must never
+# be confused with confirmed absence.
+ald_status_unlocked() {
+  NAME=aliyundrive-webdav
+  if ald_process_state; then
+    return 0
+  else
+    ald_status_state=$?
+  fi
+  case "$ald_status_state" in
+    1) return 3 ;; # Confirmed ABSENT
+    *) return 4 ;; # UNKNOWN
+  esac
+}
+
+status_ald() {
+  if ald_run_locked ald_status_unlocked; then
+    ald_status_result=0
+  else
+    ald_status_result=$?
+  fi
+  case "$ald_status_result" in
+    0|3|4) return "$ald_status_result" ;;
+    *) return 4 ;;
+  esac
+}
+
 case "$1" in
   start)
     start_ald
     ;;
   stop)
     stop_ald
+    ;;
+  status)
+    status_ald
     ;;
   *)
     echo "check"

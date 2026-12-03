@@ -374,6 +374,15 @@ fi
 [ "$TEST_TERM_COUNT" -eq 0 ] && [ "$TEST_KILL_COUNT" -eq 0 ] || {
   echo "FAIL: contended stop signaled the daemon" >&2; exit 1;
 }
+if status_ald; then
+  echo "FAIL: lock contention returned a known service status" >&2
+  exit 1
+else
+  status_result=$?
+fi
+[ "$status_result" -eq 4 ] || {
+  echo "FAIL: contended status did not map to UNKNOWN exit 4" >&2; exit 1;
+}
 flock -u 8
 exec 8>&-
 
@@ -646,6 +655,58 @@ ALD_PROC_ROOT=/proc
 TEST_PROC_STAT_MODE=valid
 printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
 TEST_RUNNING=0
+
+# Firmware rollback status is independent of NVRAM and uses the stable
+# lifecycle lock. 0=RUNNING, 3=confirmed ABSENT, 4=UNKNOWN.
+TEST_RUNNING=1
+TEST_PIDOF_MODE=normal
+TEST_PROCESS_UID_MODE=owner
+TEST_EXE_IDENTITY_MODE=valid
+TEST_PROC_STAT_MODE=valid
+printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
+status_ald || {
+  echo "FAIL: status did not report a validated running daemon" >&2; exit 1;
+}
+
+TEST_RUNNING=0
+TEST_PIDOF_MODE=normal
+TEST_NVRAM_FAIL_KEY=aliyundrive_enable
+if status_ald; then
+  echo "FAIL: confirmed-absent status returned RUNNING" >&2; exit 1;
+else
+  status_result=$?
+fi
+[ "$status_result" -eq 3 ] || {
+  echo "FAIL: status did not map confirmed absence to exit 3" >&2; exit 1;
+}
+TEST_NVRAM_FAIL_KEY=
+
+TEST_PIDOF_MODE=error
+if status_ald; then
+  echo "FAIL: UNKNOWN process inventory returned RUNNING" >&2; exit 1;
+else
+  status_result=$?
+fi
+[ "$status_result" -eq 4 ] || {
+  echo "FAIL: UNKNOWN process inventory did not map to exit 4" >&2; exit 1;
+}
+
+TEST_PIDOF_MODE=normal
+ALD_LOCK_FILE="$TEST_DIR/missing-status-lock"
+if status_ald; then
+  echo "FAIL: unavailable lifecycle lock returned a known status" >&2; exit 1;
+else
+  status_result=$?
+fi
+[ "$status_result" -eq 4 ] || {
+  echo "FAIL: lock-path failure did not map to UNKNOWN exit 4" >&2; exit 1;
+}
+ALD_LOCK_FILE="$TEST_DIR/aliyundrive-webdav.lock"
+TEST_NVRAM_FAIL_KEY=
+TEST_RUNNING=0
+TEST_PROC_STAT_MODE=valid
+printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
+echo "AliyunDrive WebDAV status query RUNNING/ABSENT/UNKNOWN and fail-closed flock regression: PASS"
 
 # No-process stop is a no-op and must not signal anything.
 TEST_RUNNING=0
