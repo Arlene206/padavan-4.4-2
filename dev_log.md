@@ -1,3 +1,13 @@
+## 2026-12-03 — Repair AI handoff contract and verification boundary
+
+- Parent main SHA: 53724370c4dbf541099731cd85fc992162150b9f.
+- Exact-head AI handoff workflow #47107546035 failed because `SESSION_HANDOFF.md` lacked the required literal rule `one atomic main commit`. The mandatory checkpoint sentence was already present; the failure log identified this separate missing rule.
+- Added the exact atomic-commit rule, the explicit `Before context exhaustion` handoff rule, and the required `## Verification boundary` section with L1-L4 evidence constraints.
+- Recorded exact SHA `53724370c4dbf541099731cd85fc992162150b9f` results: VPN lifecycle #47107545760 PASS (includes route lease C tests); AP/router #47107545809 PASS; MiniUPnP NFQUEUE #47107545644 PASS; 802.1x #47107545676 PASS; select bounds #47107545844 PASS; process inventory #47107545759 PASS; UDP receive #47107545815 PASS. NVRAM transaction audit #47107545916 was IN_PROGRESS at last poll.
+- No local firmware cross-build or hardware validation is claimed. This docs-only correction requires a new AI handoff exact-SHA check.
+
+---
+
 ## 2026-12-03 — Enforce private VPN route-lease parent directory
 
 - Parent main SHA: e82c8f046512ec0abc3bb12607442fd85f2af311.

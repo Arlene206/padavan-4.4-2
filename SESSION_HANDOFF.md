@@ -4,6 +4,9 @@
 
 Continue the same main-only engineering job. Finish each safe source/test slice in an atomic commit, inspect Actions for the exact pushed SHA, and perform the mandatory end-of-session accuracy checkpoint. Do not ask the user what to do next, repeat completed work, or claim validation without evidence. Preserve the frozen backup branch permanently.
 
+Each logical task must be delivered as one atomic main commit: create the complete Git tree and commit first, then update main with an expected-SHA, non-forced ref update. Never publish multi-file work as intermediate per-file commits.
+Before context exhaustion, finish the current safe slice, update SESSION_HANDOFF.md and dev_log.md, and record the exact first next task plus commit SHA, tests, and Actions state.
+
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional.
@@ -11,12 +14,11 @@ Before ending, inspect live main, exact-head Actions, active source/test baselin
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; all development writes target `main`.
-- Parent main at this checkpoint: `e82c8f046512ec0abc3bb12607442fd85f2af311`.
-- Frozen archive: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and not a development target.
-- VPN client route-lease production integration and its source-contract migrations are complete. WAN route-status checker migration is complete in `e82c8f046512ec0abc3bb12607442fd85f2af311`; do not redo either slice.
-- Current security slice tightens the route-lease parent directory to exact owner-only 0700 and adds a regression for an existing 0755 directory. The generic PPP options directory policy remains unchanged.
-
+- Repository: `Arlene206/padavan-4.4-2`; development writes target `main`.
+- The route-lease parent-directory hardening and exact 0755-to-0700 regression are committed at `53724370c4dbf541099731cd85fc992162150b9f`.
+- Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not update it.
+- VPN client route lease implementation, secure file handling, source contracts and WAN route-status checker migration are complete. Do not repeat those slices unless a new regression identifies a concrete defect.
+- The current follow-up repairs the AI handoff checker contract and makes verification boundaries explicit.
 
 ## Active task
 
@@ -26,14 +28,26 @@ After this exact-SHA validation, continue with a code-level review of VPN client
 
 ## Exact-SHA validation state
 
-- Previous production baseline `0e3629f0b980268d8e83f689f84598594b2070c2`: VPN lifecycle #47106125288 PASS, including GNU89/ASan/UBSan route-lease policy and secure-file regressions, NVRAM/DNS checker and lifecycle source contract.
-- Exact head `e82c8f046512ec0abc3bb12607442fd85f2af311`: WAN route operation status #47106827816 PASS; MiniUPnP UDP framing #47106827812 PASS; MiniUPnP NFQUEUE #47106827851 PASS; MiniUPnP select bounds #47106827720 PASS; 802.1x descriptor/signal safety #47106827856 PASS; workflow-size guard #47106827687 PASS.
-- AI handoff documentation #47106827891 FAIL on `e82c8f046512ec0abc3bb12607442fd85f2af311` because the mandatory checkpoint sentence was absent. This commit adds the exact required sentence; the next exact-head run must confirm the repair.
-- XY-C1 firmware validation #47106827813 completed SUCCESS on `e82c8f046512ec0abc3bb12607442fd85f2af311`, but its production-input detector found no firmware source changes and the firmware build step was SKIPPED. This is not a firmware-build pass.
-- The secure route lease file regressions previously passed in VPN lifecycle #47106125288. Current directory-mode hardening adds a new case; its exact-head VPN/AI runs are pending.
-- No local firmware cross-build or physical-router test was performed. Firmware L3 and hardware L4 remain NOT VERIFIED.
+For exact main SHA `53724370c4dbf541099731cd85fc992162150b9f`:
+- VPN server lifecycle #47107545760: PASS, including the secure route-lease file and route policy C regressions.
+- AP/router mode checked-consumer #47107545809: PASS.
+- MiniUPnP NFQUEUE packet framing #47107545644: PASS.
+- 802.1x event-loop signal/descriptor safety #47107545676: PASS.
+- MiniUPnP select descriptor bounds #47107545844: PASS.
+- Process lifecycle inventory #47107545759: PASS.
+- MiniUPnP UDP receive framing #47107545815: PASS.
+- NVRAM transaction boundary #47107545916: IN_PROGRESS at last poll.
+- AI handoff documentation #47107546035: FAIL because the handoff lacked the required literal cross-session rule `one atomic main commit`. This commit adds the required phrase and the missing verification-boundary section; a new exact-head run must confirm it.
+- No local firmware cross-build or physical-router test has been run. Hosted success does not establish L3/L4 behavior.
 
+## Verification boundary
+
+- L1: focused unit/regression tests and source-contract scripts run by GitHub Actions.
+- L2: exact-commit CI and static analysis; report only the jobs that actually completed.
+- L3: firmware cross-build is verified only when the firmware build step executes and succeeds. A skipped build is not a pass.
+- L4: physical router boot, WAN/VPN behavior, reconnect and traffic validation require hardware; do not infer these from hosted CI.
+- No local cross-build or physical-router validation is claimed in this session.
 
 ## Exact first action for the next GPT
 
-Fetch Actions for the new exact main SHA. Confirm the VPN lifecycle suite executes the route-lease file C test, including the 0755-to-0700 parent-directory regression, and confirm AI handoff docs now pass. Fix any first causal failure. Then inspect VPN client start/restart plus firmware rollback for an active lease that could be overwritten or skipped; add a deterministic regression before changing production code. Keep the frozen backup untouched.
+Fetch Actions for the new exact main SHA. Confirm the AI handoff documentation check accepts the required cross-session rule and verification boundary, and inspect the NVRAM transaction audit result for `53724370c4dbf541099731cd85fc992162150b9f`. Then continue reviewing VPN client start/restart and firmware-update rollback interactions for stale route-lease handling; add a deterministic regression before changing production code. Keep the frozen backup unchanged.
