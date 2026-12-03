@@ -1,3 +1,37 @@
+# Active session checkpoint — 2026-12-02
+
+Main at checkpoint: `b8e1238da1a8ae08480638390858e8b92efe90f1`.
+Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (do not modify).
+
+## Work completed in this continuation
+
+- WAN firmware-abort recovery now snapshots whether the optional `detect_wan` gateway-ARP monitor was running before `stop_misc()`, and restores it through the existing config-aware / process-postcondition startup path only when it was previously running. This avoids starting it unnecessarily for disabled, modem, PPP, or static WAN configurations.
+- WAN startup and firmware-abort restoration share the same checked configuration gate; an unreadable `gw_arp_ping` setting remains an error rather than being interpreted as disabled.
+- The WAN source-contract checker was updated after a real range-boundary failure: it now checks the route-status accumulator in the slice beginning at the merge statement. Fix commit: `aa41baa394980a4b2cce5e484575e751df1cda73`.
+- PID 1 initialization review has a new source-contract guard against discarding integer return statuses from `init_time`, `init_nodes`, `init_mdev`, and `init_sysctl`. Current source scan found no unhandled bare calls among those integer-returning initializers.
+- Python regex escaping in the new guard was normalized in a follow-up checker-only commit. Checker guard present: `needs verification`.
+
+## Exact CI observations
+
+- Current main `b8e1238da1a8ae08480638390858e8b92efe90f1`: #47048344892 Process inventory and lifecycle fail-closed regression=queued.
+- WAN checker fix `aa41baa394980a4b2cce5e484575e751df1cda73`: #47047005930 WAN route operation status regression=success.
+- XY-C1 source baseline `4cab3a9928e24ca78b25caee2716ba9b13de37e3`: #47044551009 rstats persistence and signal lifecycle stability regression=success; #47044550670 IPv6 service-type checked-read regression=success; #47044550819 watchdog signal lifecycle stability regression=success; #47044550763 infosvr packet and signal lifecycle stability regression=success; #47044550662 RC kernel console loglevel NVRAM failure regression=success; #47044550600 PID 1 notification queue stability regression=success; #47044550936 Router mode NVRAM update failure regression=success; #47044550669 EEPROM MTD exact-read and NAND logical read/write bad-block mapping policy=success; #47044550764 Adbyby download and dnsmasq configuration stability regression=success; #47044550752 AdGuardHome config security regression=success; #47044551005 vsftpd configuration publication stability regression=success; #47044550796 DNS Forwarder launch path stability regression=success; #47044551016 Inadyn fail-closed lifecycle regression=success; #47044550823 DDNSTO lifecycle stability regression=success; #47044550806 Router runtime NVRAM reset failure regression=success; #47044550681 iNIC signal lifecycle stability regression=success; #47044550606 Wireless radio state regression=success; #47044550750 FRP asynchronous startup lifecycle regression=success; #47044550919 GPIO button daemon startup and press timing stability regression=success; #47044551071 detect_internet signal lifecycle stability regression=success; #47044550856 HTTPD daemon lifecycle stability=success; #47044550772 Telnetd lifecycle serialization regression=success; #47044550921 WAN gateway ARP probe socket stability regression=success; #47044551086 detect_link signal lifecycle stability regression=success; #47044551542 OpenVPN client credential staging regression=success; #47044551004 HTTPD Authentication and Security Regression=failure; #47044550959 RC timezone environment NVRAM failure regression=success; #47044551055 AP/router mode checked-consumer regression=success; #47044551006 miniupnpd atomic configuration publication regression=success; #47044550727 Process lifecycle inventory - 4cab3a9928e24ca78b25caee2716ba9b13de37e3=success; #47044550939 Manual DDNS hostname result failure regression=success; #47044551061 ZeroTier lifecycle stability regression=success; #47044551029 USB modem WDM/NDIS physical identity stability=success; #47044551011 DNSMasq lifecycle stability regression=success; #47044550979 NFS daemon start and reload lifecycle regression=success; #47044550923 WAN route operation status regression=success; #47044550840 VPN server lifecycle stability regression=success; #47044550986 Samba share configuration stability regression=success; #47044551019 Crond daemon lifecycle stability regression=success; #47044551158 networkmap signal lifecycle stability regression=success; #47044550956 Firewall Startup Stability Regression=success; #47044550932 AliDDNS signed API transport security regression=success; #47044551246 Process inventory and lifecycle fail-closed regression=failure; #47044551419 SkipDBv2 Regression=success; #47044551089 AliyunDrive WebDAV lifecycle stability regression=success; #47044550947 USB storage hotplug stability regression=failure; #47044550966 NVRAM transaction boundary audit=success; #47044550874 WAN DHCP callback state stability regression=success; #47044550837 XY-C1 Firmware Validation=success. Its earlier exact firmware validation #47044550837 was recorded as Build/TRX/artifact PASS; do not extend L3 to later code without a matching firmware run.
+
+The XY-C1 PASS observation applies only to its exact tested SHA, not to subsequent source changes. No physical-router validation has been performed; hardware L4 remains NOT VERIFIED.
+
+## Next concrete task
+
+Continue PID 1 startup result propagation at `trunk/user/rc/src/init.c`. Inspect each integer-returning init helper and its caller, especially `init_nodes`, optional-node status recording, `init_mdev`, and early sysctl aggregation. If any integer return is intentionally optional, document and assert that policy; if any required status is discarded or masked, fix it with a focused regression. Run the exact `init-mdev-security` / boot-source contract workflow on the new SHA before taking the next source slice.
+
+## Exact first actions for the next GPT
+
+1. Fetch live `main` and poll the exact run attached to the current SHA above.
+2. Re-read only the relevant helper/caller ranges in `init.c` and the existing `init_router_result_policy.h` regression; do not restart the broader repository audit.
+3. Preserve one-tree/one-commit atomic writes and update `main` only with `force:false` and the observed `expected_sha`. Never move the frozen backup.
+
+
+---
+
 # Current session handoff — 2026-12-03
 
 ## Current repository state
