@@ -1,3 +1,13 @@
+## 2026-12-03 — Add persistent VPN client PPP route-lease policy
+
+- Base main SHA: 2cded457d66da0901fc409fa05535b7869fb2c17.
+- Added vpn_client_route_lease_policy.h with a canonical versioned record containing pppN interface, IPv4 gateway, split-default flag and optional remote network/netmask. The parser rejects non-canonical data, malformed IPv4 values, invalid interfaces and unknown flags.
+- Route replay uses the exact saved gateway and masks, processes both split-default halves and the optional remote subnet, normalizes EEXIST/ESRCH, and continues independent operations after a failure while preserving the first error.
+- Added the policy C regression for round-trip parsing, malformed input, captured route arguments, idempotent add/delete, partial failure and default-only sessions. Wired ASan/UBSan compilation and both push/PR path filters in .github/workflows/vpn-server-stability.yml.
+- This commit is the pure policy/test foundation. No production caller has been wired yet; the next commit must add the secure state file and up/down/stop integration. Exact-head Actions pending at commit creation; no local test/build or L3/L4 result claimed.
+
+---
+
 ## 2026-12-03 — Correct PPPD K&R function signature in VPN lifecycle checker
 
 - Parent main SHA: `6c5151ca3b2ddd3dd1596f8eed42aea078b170d4`.
