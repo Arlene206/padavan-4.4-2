@@ -2,40 +2,37 @@
 
 # Cross-session execution mandate
 
-This repository is maintained as one continuous development effort across ChatGPT sessions. Resume from the live Git state and this checkpoint; do not repeat completed audits. For each independent logical defect, modify source, add regression coverage, validate, create one complete Git tree and one atomic commit, then update main only with force=false and an expected-head SHA. Never rewrite or force-push the backup branch. Continue independent work while Actions are pending. Before context exhaustion, leave the next exact task, commit SHA, test results, and CI state here.
+Resume from the live repository state; do not repeat completed audits. For each logical defect, modify source, add regression coverage, validate, create one complete Git tree and one atomic commit, and update main with force=false plus expected-head SHA. Never rewrite the frozen backup. Continue independent tasks while Actions are pending. Keep this checkpoint factual and leave a specific first action for the next session.
 
 ## Mandatory handoff checkpoint
 
-Every session must read the current Git state, update this handoff with the exact next action, and retain a useful, verifiable record. The checkpoint is mandatory; a document edit is conditional.
+The exact next task, parent/commit SHA, test results and CI state must be recorded before handing off. The checkpoint is mandatory; a document edit is conditional.
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2
-- Main parent before this live checkpoint: baa2fd5ad6840642112361f9ca60f0c519674893.
-- Frozen backup: backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184b9597ca5bf334b8080e5807 (read-only).
-- Recent source fixes include MTK/RTL static IGMP router-port validation (e701ad6f9262b827b7422527f785dc069749f611), unsigned PVID formatting (7c87ec40d5fe4c3cccf8fa5a616c89e5bf78064c), unsigned switch diagnostics (4f9a508d71d4ad52c01b66a7a4488949979e2a4c), and strict signed-PAX record length rejection (42ca34f56adbdbc1d4f8eac8cdc5815de105789f).
-- Latest exact-head workflow on the parent: AI handoff documentation #47220351155 completed SUCCESS. Previous switch CLI #47220242413 and BusyBox TAR #47219814424 results apply only to their own SHAs.
+- Main parent before this source-contract repair: 3ab7f3b7c2965af9aacb4ff398127e52f934d4eb.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807 (read-only).
+- The preceding commit 3ab7f3b added MTK ESW event generations and acknowledges only after successful userspace publication. It replaced the callback's one-bit atomic_set with atomic_inc and stores an acknowledged generation.
+- Earlier source fixes include MTK/RTL static IGMP router-port bounds, unsigned switch diagnostics and strict TAR PAX record-length parsing; their individual verified SHAs remain in the historical records below.
 
 ## Active task
 
-- Current code slice: MTK ESW link-change event publication. The ioctl previously cleared its pending flag before put_user; a bad userspace pointer could consume a notification without publishing its value.
-- The current detect_link consumer already refreshes WAN/LAN samples when the notification ioctl fails. This change strengthens the kernel API contract, not an observed stale-state failure in the existing caller.
-- The driver now uses an event generation plus an acknowledged generation. It publishes a boolean snapshot first and acknowledges only the captured generation after successful put_user; failed publication and events racing the copy remain pending.
-- Added GNU89 policy regression and exact workflow source assertions. Commit is being created from parent baa2fd5ad6840642112361f9ca60f0c519674893.
+- The new generation/ack policy C unit in 3ab7f3b completed successfully in switch/RAETH run #47221780785. The job then failed in a legacy Python source assertion that still expected atomic_set(&g_port_link_changed, 1) in the callback. The current commit updates this stale assertion to atomic_inc(&g_port_link_change_sequence).
+- The new generation, ack-after-put_user, race-preservation and failure-preservation source assertions remain enabled. No kernel compile or policy-unit failure has been observed in this run.
 
 ## Verification boundary
 
-- Parent AI handoff documentation #47220351155: SUCCESS on baa2fd5ad6840642112361f9ca60f0c519674893.
-- Prior switch CLI #47220242413: SUCCESS on cea62b99f601e860eedb1752e905a625aca8c3f5; BusyBox TAR #47219814424: SUCCESS on 42ca34f56adbdbc1d4f8eac8cdc5815de105789f. Neither validates the new event-publication slice.
-- Exact-head switch/RAETH Actions for this change have not run yet. Firmware L3 requires same-SHA Build, TRX verification and artifact upload. Physical-router L4 remains NOT VERIFIED.
+- Parent 3ab7f3b exact switch/RAETH run #47221780785: FAILED only at the stale callback assertion after the preceding MTK ESW policy checks printed PASS. The repair commit itself has not yet run Actions.
+- Parent 3ab7f3b exact-head workflow list also included AI handoff docs, BusyBox TAR, process inventory, USB/NVRAM and XY-C1 runs; query exact conclusions before recording them. Never transfer their states to the repair SHA.
+- L3 requires same-SHA XY-C1 build, TRX verification and artifact upload. Physical MIPS/router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch current main and frozen backup. Inspect exact-head switch/RAETH policy and AI handoff Actions for the MTK ESW event-generation change. Verify put_user failure leaves acknowledgement unchanged and a link event racing successful publication remains pending. Check same-SHA XY-C1 Build/TRX/artifact results if triggered; do not claim L3 or L4 without evidence.
+Fetch live main and frozen backup. Inspect exact-head switch/RAETH and AI handoff Actions for the stale callback assertion repair. Confirm the policy test, event-generation callback, generation snapshot and copy-before-ack source contract all pass. Continue polling independent XY-C1/NVRAM jobs without transferring results across SHAs.
 
 ## Documentation anti-churn guard
 
-Keep this live prefix current and concise; append one engineering-log entry per logical code fix. Preserve detailed historical records below the prefix and do not repeat completed audits.
+Keep this live prefix concise and current. Preserve detailed historical records below it; do not duplicate old audits or rewrite verified history.
 
 ---
 

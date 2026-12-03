@@ -1,3 +1,9 @@
+## 2026-12-03 — Update the legacy MTK link-event source assertion
+
+- Exact-head switch/RAETH run #47221780785 on 3ab7f3b7c2965af9aacb4ff398127e52f934d4eb failed at the existing source-contract assertion that still expected atomic_set(&g_port_link_changed, 1). The implementation intentionally replaces that one-bit callback with atomic_inc(&g_port_link_change_sequence); the new event-policy C suite had already completed successfully earlier in the same job.
+- Updated the legacy callback assertion to expect the sequence increment. The additional contract checks for generation snapshot, captured-generation ack, and put_user-before-ack remain in place. This is a stale test expectation, not a kernel compile or policy-test failure.
+- Re-run exact-head switch/RAETH and AI handoff Actions after this checker repair. Parent 3ab's other workflows and firmware state are not transferred to the repair SHA.
+
 ## 2026-12-03 — Acknowledge MTK ESW link events after user publication
 
 - The MTK ESW link-change ioctl previously cleared its pending bit before put_user. An invalid userspace pointer could return -EFAULT after consuming an unpublished notification. The current detect_link consumer mitigates this by forcing a WAN/LAN refresh on notification ioctl errors; this change hardens the kernel acknowledgement contract rather than claiming an existing stale-state failure in that caller.
