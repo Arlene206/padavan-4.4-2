@@ -84,13 +84,15 @@ firewall_startup_policy_allows_wan_checked(int firewall_enable_read_status,
 
 /*
  * UPnP can install externally reachable mappings. Its boot daemon must not
- * start unless WAN/firewall prerequisites were verified on this boot.
+ * start unless WAN and firewall startup both completed without errors.
  */
 static int
 firewall_startup_policy_upnp_boot_allowed(int is_ap_mode,
-                                           int firewall_startup_status)
+                                           int firewall_startup_status,
+                                           int wan_start_status)
 {
-	return !is_ap_mode && firewall_startup_status == 0;
+	return !is_ap_mode && firewall_startup_status == 0 &&
+		wan_start_status == 0;
 }
 
 #endif

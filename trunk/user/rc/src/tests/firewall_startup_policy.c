@@ -86,13 +86,14 @@ test_unreadable_firewall_enable_state_blocks_wan(void)
 
 
 static void
-test_upnp_boot_requires_verified_firewall_prerequisites(void)
+test_upnp_boot_requires_verified_wan_and_firewall_prerequisites(void)
 {
-	assert(firewall_startup_policy_upnp_boot_allowed(0, 0));
-	assert(!firewall_startup_policy_upnp_boot_allowed(0, EIO));
-	assert(!firewall_startup_policy_upnp_boot_allowed(0, -1));
-	assert(!firewall_startup_policy_upnp_boot_allowed(1, 0));
-	assert(!firewall_startup_policy_upnp_boot_allowed(1, EIO));
+	assert(firewall_startup_policy_upnp_boot_allowed(0, 0, 0));
+	assert(!firewall_startup_policy_upnp_boot_allowed(0, EIO, 0));
+	assert(!firewall_startup_policy_upnp_boot_allowed(0, 0, EIO));
+	assert(!firewall_startup_policy_upnp_boot_allowed(0, 0, -1));
+	assert(!firewall_startup_policy_upnp_boot_allowed(1, 0, 0));
+	assert(!firewall_startup_policy_upnp_boot_allowed(1, EIO, 0));
 }
 
 int

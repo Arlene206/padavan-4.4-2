@@ -1854,6 +1854,7 @@ init_router(void)
 	int rwfs_mount_status;
 	int firewall_startup_status = 0, upnp_start_allowed;
 	int switch_wan_status = EIO;
+	int wan_start_status = 0;
 	int nvram_setup_status, legacy_migration_status;
 	int eeprom_params_status;
 	int legacy_migration_changed = 0;
@@ -2200,7 +2201,7 @@ init_router(void)
 			}
 #endif
 		} else {
-			int wan_start_status = start_wan();
+			wan_start_status = start_wan();
 			if (wan_start_status != 0)
 				logmessage(LOGNAME, "WAN boot startup incomplete (status=%d)", wan_start_status);
 			boot_services_status = rc_first_service_start_status(
@@ -2209,7 +2210,7 @@ init_router(void)
 	}
 
 	upnp_start_allowed = firewall_startup_policy_upnp_boot_allowed(
-		is_ap_mode, firewall_startup_status);
+		is_ap_mode, firewall_startup_status, wan_start_status);
 	services_set_upnp_boot_start_allowed(upnp_start_allowed);
 	{
 		int service_start_status = start_services_once(is_ap_mode);
