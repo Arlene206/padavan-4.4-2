@@ -12,15 +12,17 @@ Before context exhaustion, inspect live main, exact-head Actions, active source/
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; development writes target main.
-- Latest VPN FIFO retry and SIGPIPE drain fixes: current main commit to be checked by exact-head Actions.
+- Latest main: b9509f08ad8ff5cdf1d2a3b6ebc8b3ff52a0c20c; OpenVPN startup/stop waits now use shared bounded EINTR policy (exact-head Actions pending).
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged.
 - Do not repeat route-lease production implementation, secure-file hardening, or WAN source-contract migration.
 
 ## Active task
 
-The VPN control FIFO and SIGPIPE fixes are now green at 6d669f5a9e841956cc59ded9d2413e6d8425672b: exact-head VPN lifecycle #47115046779 PASS (bounded open/write retry, SIGPIPE drain retry/exhaustion, preexisting signal preservation, route lease and all remaining lifecycle regressions); AI handoff #47115046679, 802.1x #47115046846, MiniUPnP select #47115046647, NFQUEUE #47115046672 and UDP #47115046869 PASS. The previous compile failure and stale source-checker failure are both corrected and verified.
+The WAN gateway readiness wait fix from b80c6ae201daf302610b7dc5bc8cacefbf6e125e is fully validated at 8f58810f02c31fe48b0e1c30c1fa328fe2be86f8: WAN route status #47116043098 PASS, Network daemon startup wait #47116043164 PASS, AI handoff #47116043000 PASS and workflow size guard #47116043031 PASS. The VPN control FIFO and SIGPIPE fixes remain green at 6d669f5a9e841956cc59ded9d2413e6d8425672b.
 
-A separate unbounded readiness wait was found in net_wan.c: detect_wan_startup_wait() retried sleep() on EINTR forever. It is not under the VPN lock, but it runs during the WAN gateway ARP monitor startup postcondition and can pin rc startup under repeated signals. The repository already has service_wait_policy.h with an eight-interruption bound and deterministic sleep-injection tests, also used by network daemon startup. This slice routes the WAN callback through that shared tested policy and extends the existing source/CI contract to guard its production call path.
+Parent b9509f08ad8ff5cdf1d2a3b6ebc8b3ff52a0c20c added OpenVPN startup/stop wait conversions to service_wait_seconds(); its exact-head VPN/OpenVPN, AI, workflow-size and other actions were in progress at the last poll.
+
+A further startup-readiness issue was found in start_gpio_btn(): the initial one-second daemonization grace period and retry intervals used raw sleep(1). SIGCHLD or another handled signal could shorten these intervals and make process-inventory checks run too early, falsely reporting a detached GPIO button daemon absent. This change routes each delay through shared service_wait_seconds() and propagates timeout/interruption errors instead of treating an interrupted wait as complete. The new policy wrapper is unit-tested for success, EINTR propagation, missing errno and invalid arguments; the shared service-wait suite covers bounded repeated EINTR and remaining-time preservation. The existing GPIO workflow already compiles the policy test under ASan/UBSan and checks production call sites.
 
 ## Verification boundary
 
@@ -31,4 +33,4 @@ A separate unbounded readiness wait was found in net_wan.c: detect_wan_startup_w
 
 ## Exact first action for the next GPT
 
-Fetch exact-head Actions for the WAN startup wait integration and verify the existing ASan/UBSan service-wait EINTR tests plus the extended source contract pass. Continue searching remaining rc startup/lifecycle code for sleep/EINTR loops that bypass shared service_wait_policy, then close any clear gaps in atomic commits. Keep the frozen backup untouched.
+Fetch exact-head GPIO button lifecycle and VPN/OpenVPN Actions for this commit. Confirm the new startup-wait error propagation regression, shared bounded EINTR tests, OpenVPN wait tests and production source contracts pass. Then continue scanning detached-daemon startup postconditions for raw sleep calls that can be shortened by signal delivery. Keep the frozen backup untouched.

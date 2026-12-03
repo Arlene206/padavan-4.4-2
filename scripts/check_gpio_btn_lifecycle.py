@@ -58,6 +58,7 @@ factory_reset_policy = read("trunk/user/rc/src/factory_reset_policy.h")
 factory_reset_test = read("trunk/user/rc/src/tests/factory_reset_policy.c")
 storage_script = read("trunk/user/scripts/files/sbin/mtd_storage.sh")
 policy = read("trunk/user/rc/src/gpio_btn_daemon_policy.h")
+wait_policy = read("trunk/user/rc/src/service_wait_policy.h")
 process_inventory = read("trunk/user/shared/src/process_inventory.h")
 test = read("trunk/user/rc/src/tests/gpio_btn_daemon_policy.c")
 timing_policy = read("trunk/user/rc/src/gpio_btn_timing_policy.h")
@@ -94,14 +95,30 @@ running_gate = start.index("presence == PROCESS_PRESENCE_RUNNING", existing)
 unknown_gate = start.index("presence == PROCESS_PRESENCE_UNKNOWN", running_gate)
 launch = start.index('launch_status = eval("/sbin/gpio_btn");')
 launch_error = start.index("if (launch_status != 0)", launch)
-grace = start.index("sleep(1);", launch_error)
-retry = start.index("attempt < GPIO_BTN_START_WAIT_ATTEMPTS", grace)
+service_wait = function_body(gpio, "static int gpio_btn_service_wait(void *context, unsigned int seconds)")
+startup_wait = function_body(gpio, "static int gpio_btn_startup_wait(void)")
+assert '#include "service_wait_policy.h"' in gpio
+assert "return service_wait_seconds(seconds);" in service_wait
+assert "gpio_btn_start_wait_status_with(" in startup_wait
+assert "gpio_btn_service_wait" in startup_wait
+assert "SERVICE_WAIT_MAX_INTERRUPTS" in wait_policy
+assert "seconds = remaining;" in wait_policy
+
+grace = start.index("status = gpio_btn_startup_wait();", launch_error)
+grace_error = start.index("if (status != 0)", grace)
+grace_return = start.index("return status;", grace_error)
+retry = start.index("attempt < GPIO_BTN_START_WAIT_ATTEMPTS", grace_return)
 first_probe = start.index("presence = gpio_btn_process_presence(&scan_error);", retry)
-assert existing < running_gate < unknown_gate < launch < launch_error < grace < retry < first_probe
+assert existing < running_gate < unknown_gate < launch < launch_error < grace < grace_error < grace_return < retry < first_probe
 assert 'gpio_btn_start_policy_status(launch_status, presence)' in start
 assert "if (presence == PROCESS_PRESENCE_UNKNOWN)" in start[first_probe:]
 unknown_post = start.index("if (presence == PROCESS_PRESENCE_UNKNOWN)", first_probe)
-assert start.index("break;", unknown_post) < start.index("sleep(1);", unknown_post)
+unknown_break = start.index("break;", unknown_post)
+retry_wait = start.index("status = gpio_btn_startup_wait();", unknown_break)
+retry_error = start.index("if (status != 0)", retry_wait)
+retry_return = start.index("return status;", retry_error)
+assert unknown_break < retry_wait < retry_error < retry_return
+assert "sleep(" not in start
 assert "pids(" not in start
 assert "return status;" in start
 assert "Button daemon did not remain running" in start
@@ -146,6 +163,7 @@ for marker in (
     "test_missing_daemon_fails_start",
     "test_launcher_error_is_preserved",
     "test_unknown_inventory_fails_closed",
+    "test_startup_wait_status_preserves_interruption",
     "PROCESS_PRESENCE_UNKNOWN",
     "GPIO button daemon startup postcondition policy: PASS",
 ):

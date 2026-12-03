@@ -1,3 +1,12 @@
+## 2026-12-03 — Preserve GPIO button daemon startup waits across EINTR
+
+- Parent main SHA: b9509f08ad8ff5cdf1d2a3b6ebc8b3ff52a0c20c. This parent concurrently converted OpenVPN startup/stop waits to shared service_wait_seconds(); exact-head VPN/OpenVPN Actions were in progress at last poll.
+- Found start_gpio_btn() using raw sleep(1) for the detached child's initial grace period and each readiness retry. A handled signal could shorten either interval and cause an early ABSENT result.
+- Routed both startup delays through shared service_wait_seconds(), which preserves the unslept remainder and bounds repeated EINTR. Added an injectable policy wrapper and regression for success, EINTR error propagation, errno-less failure and invalid inputs. Updated the production checker to require the shared helper at both wait sites.
+- Exact-head GPIO validation pending at commit creation. No local firmware build or hardware test claimed.
+
+---
+
 ## 2026-12-03 — Preserve OpenVPN lifecycle waits across EINTR
 
 - Parent main SHA: 8f58810f02c31fe48b0e1c30c1fa328fe2be86f8.

@@ -7,6 +7,25 @@
 
 #define GPIO_BTN_START_WAIT_ATTEMPTS 4
 
+typedef int (*gpio_btn_start_wait_operation)(void *context,
+					     unsigned int seconds);
+
+/* An interrupted startup delay is not evidence that the detached child is absent. */
+static inline int
+gpio_btn_start_wait_status_with(
+	gpio_btn_start_wait_operation operation, void *context,
+	unsigned int seconds)
+{
+	if (!operation || seconds == 0U) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	errno = 0;
+	if (operation(context, seconds) == 0)
+		return 0;
+	return errno > 0 ? errno : EIO;
+}
+
 /*
  * eval() waits for the launcher process, while daemon() detaches the child.
  * Only a complete process inventory may prove that the daemon is running or

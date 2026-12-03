@@ -15,6 +15,7 @@
 #include "rc.h"
 #include "gpio_pins.h"
 #include "gpio_btn_daemon_policy.h"
+#include "service_wait_policy.h"
 #include "gpio_btn_timing_policy.h"
 #include <gpioutils.h>
 
@@ -294,6 +295,20 @@ gpio_btn_process_presence(int *scan_error)
 	return presence;
 }
 
+static int
+gpio_btn_service_wait(void *context, unsigned int seconds)
+{
+	(void)context;
+	return service_wait_seconds(seconds);
+}
+
+static int
+gpio_btn_startup_wait(void)
+{
+	return gpio_btn_start_wait_status_with(
+		gpio_btn_service_wait, NULL, 1U);
+}
+
 int start_gpio_btn(void)
 {
 	int launch_status;
@@ -321,7 +336,12 @@ int start_gpio_btn(void)
 	}
 
 	/* eval() waits for the daemonizing launcher, not the detached child. */
-	sleep(1);
+	status = gpio_btn_startup_wait();
+	if (status != 0) {
+		logmessage("gpio_btn", "Cannot complete button daemon startup grace wait (status=%d)",
+			   status);
+		return status;
+	}
 	for (attempt = 0; attempt < GPIO_BTN_START_WAIT_ATTEMPTS; attempt++) {
 		presence = gpio_btn_process_presence(&scan_error);
 		status = gpio_btn_start_policy_status(launch_status, presence);
@@ -333,8 +353,14 @@ int start_gpio_btn(void)
 				   status);
 			break;
 		}
-		if (attempt + 1 < GPIO_BTN_START_WAIT_ATTEMPTS)
-			sleep(1);
+		if (attempt + 1 < GPIO_BTN_START_WAIT_ATTEMPTS) {
+			status = gpio_btn_startup_wait();
+			if (status != 0) {
+				logmessage("gpio_btn", "Cannot complete button daemon readiness wait (status=%d)",
+					   status);
+				return status;
+			}
+		}
 	}
 
 	logmessage("gpio_btn", "Button daemon did not remain running after startup (status=%d)", status);
