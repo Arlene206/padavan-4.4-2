@@ -422,6 +422,9 @@ signal_reaper_compact = " ".join(signal_reaper.split())
 assert "PID1_SIGNAL_REAP_MAX_EINTR_RETRIES 8U" in signal_policy
 assert "PID1_SIGNAL_REAP_MAX_CHILDREN 32U" in signal_policy
 assert "interruptions >= PID1_SIGNAL_REAP_MAX_EINTR_RETRIES" in signal_reaper_compact
+assert "child_pid < 0 && errno != ECHILD" in signal_reaper_compact
+assert "state->reap_pending = 1;" in signal_reaper_compact[signal_reaper_compact.index("child_pid < 0 && errno != ECHILD"):]
+assert "test_pid1_signal_reaper_retries_unexpected_wait_errors();" in signal_test
 assert "reaped_children >= PID1_SIGNAL_REAP_MAX_CHILDREN" in signal_reaper_compact
 assert "state->reap_pending = 1;" in signal_reaper
 assert "test_pid1_signal_reaper_bounds_and_resumes();" in signal_test

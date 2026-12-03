@@ -13,26 +13,27 @@ If checkpoint facts and first action remain accurate, explicitly conclude the ch
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Parent SHA for the checker assertion repair: `13dff7ee72854509a0851cfdbeef9fbfec2c1776`. Fetch live main before each further write.
+- Parent SHA for the PID 1 reaper unexpected-error recovery slice: `18e9eaba078eb9a159e15f4b77bbf32b15dee48c`. Fetch live main before each further write.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and immutable.
 - Legacy PR #1 remains closed and unmerged.
-- Exact product-source XY-C1 validation for 13dff run #47162808551 remained in progress; Build had not completed, and TRX/artifact steps remained pending. Do not claim L3 until exact-head Build, TRX and artifact all pass. L4 remains NOT VERIFIED.
+- Product-source commit `13dff7ee72854509a0851cfdbeef9fbfec2c1776` has exact XY-C1 run #47162808551 still building at the last poll (job #144454689502). Build was in progress; TRX verification and artifact upload were pending. Do not claim L3 until all three pass. L4 remains NOT VERIFIED.
+- Exact 18e9 checker-only commit Actions MDEV #47163185665 and Process #47163185582 passed. AliyunDrive #47163185701 and USB storage #47163185632 also passed. The 13dff NVRAM transaction-boundary #47162808606 passed. The earlier MDEV/Process checker failure on 13dff was corrected in 18e9; do not re-open it unless a new exact-head run fails.
 
 ## Active task
 
-### Repair the boot checker optional-environment assertion and validate PID 1 gating
+### Keep PID 1 child reaping retryable after unexpected waitpid errors
 
-- PID 1 now treats PATH as the only required base environment entry. uClibc-ng 1.0.51 `putenv()` errno-less allocation failures map to ENOMEM. Optional SHELL/USER/HOME publication failures are independently accumulated and merged as DEGRADED; they do not gate router init or ready state. All entries are still attempted, and the recovery shell keeps its explicit envp.
-- Exact 13dff MDEV #47162808425 failed in `check_dev_init_boot.py:473`: the checker tokenized `loop.split()` and searched for the combined token `if (!router_ready)`, causing ValueError. This commit changes the assertion to slice normalized `loop_compact` text and adds a source assertion that errno is cleared/captured directly around every `putenv()` call.
-- Exact 13dff HTTPD #47162808584, AI handoff #47162808403, process lifecycle inventory #47162808415, firewall #47162808325, notification queue #47162808670, timezone #47162808497, DNS forwarder #47162808416, NFQUEUE #47162808399, UDP #47162808512, 802.1x #47162808475, emergency shutdown #47162808430, select #47162808434, AP/router mode #47162808484, DNSMasq #47162808564 and workflow file-size guard #47162808594 passed.
-- At last poll Process fail-closed #47162808664, AliyunDrive #47162808558, USB storage #47162808854, NVRAM boundary #47162808606, watchdog #47162808472 and XY-C1 #47162808551 were in progress. Recheck exact-head outcomes.
+- `pid1_signal_reap_available_children()` already bounded SIGCHLD-handler work by child count and EINTR retries. However, after any other `waitpid(-1, ..., WNOHANG)` error it simply broke with `reap_pending=0`. Since `ECHILD` is the only normal terminal error, an unexpected errno (or a failure without errno) could leave zombies/recovery-shell completion unobserved with no later SIGCHLD wakeup.
+- This slice sets `reap_pending` for negative waitpid results other than ECHILD. PID 1's existing main-context path retries the drain after a one-second pause; a later ECHILD or no-more-ready-child result clears pending normally. It does not log or perform non-async-safe work in the signal handler.
+- Added regression for EIO -> deferred pending -> main-context exact child reap -> ECHILD completion, plus an errno-less failure. Existing bounded EINTR/child-storm tests remain intact.
+- Exact 18e9 MDEV #47163185665 and Process #47163185582 passed; AliyunDrive #47163185701 and USB storage #47163185632 passed. Product-source XY-C1 #47162808551 still building, no L3 claim. Physical L4 NOT VERIFIED.
 
 ## Verification boundary
 
-- MDEV/Process compile `init_router_result_policy.c` using GNU89 + ASan/UBSan. The 13dff MDEV failed before reaching later source-contract checks due the Python ValueError above; rerun exact new head.
-- This work changes `init.c`; earlier d90 L3 evidence does not transfer. Require the exact product-source SHA's Build, TRX verification and artifact upload. Physical L4 remains NOT VERIFIED.
-- No live-router validation or physical hardware testing was performed in this session.
+- MDEV and Process workflows compile `pid1_signal_policy.c` as GNU89 with ASan/UBSan; this new slice will trigger both exact-head checks.
+- No local checkout is available here, so do not claim local compilation. Wait for exact-head CI.
+- Physical router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head Actions for this checker repair. Confirm MDEV, Process and AliyunDrive execute past the source checker; inspect any first failing step rather than assuming the corrected slice is sufficient. Verify XY-C1 Build, TRX and artifact before assigning L3. Continue an independent PID 1 startup/error-propagation source task while Actions are pending. Keep the backup frozen and L4 NOT VERIFIED.
+Fetch live main and exact-head push Actions for this reaper fix. Verify MDEV and Process execute the added unexpected-wait-error regression and static source check; inspect actual job logs if anything fails. Recheck XY-C1 #47162808551 Build/TRX/artifact before claiming L3. Then continue the next concrete PID 1 or RC startup-result propagation defect, keeping the backup frozen.

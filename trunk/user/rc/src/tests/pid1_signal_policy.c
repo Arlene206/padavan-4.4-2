@@ -280,6 +280,48 @@ test_pid1_signal_reaper_preserves_errno(void)
 }
 
 static void
+test_pid1_signal_reaper_retries_unexpected_wait_errors(void)
+{
+	pid1_signal_state_t state = { 0, 0, 0, 0, 0, 0, 0 };
+
+	pid1_signal_record_console_shell(&state, (sig_atomic_t)4321);
+	fake_waitpid_step_count = 1;
+	fake_waitpid_step_index = 0;
+	fake_waitpid_steps[0].result = (pid_t)-1;
+	fake_waitpid_steps[0].error_number = EIO;
+	errno = EBUSY;
+	pid1_signal_reap_available_children(&state, fake_pid1_waitpid);
+	assert(fake_waitpid_step_index == 1);
+	assert(state.reap_pending == 1);
+	assert(state.console_shell_pid == (sig_atomic_t)4321);
+	assert(errno == EBUSY);
+
+	/* PID 1 retries in main context and reaps the exact child once available. */
+	fake_waitpid_step_count = 2;
+	fake_waitpid_step_index = 0;
+	fake_waitpid_steps[0].result = (pid_t)4321;
+	fake_waitpid_steps[0].error_number = 0;
+	fake_waitpid_steps[1].result = (pid_t)-1;
+	fake_waitpid_steps[1].error_number = ECHILD;
+	errno = EACCES;
+	pid1_signal_reap_available_children(&state, fake_pid1_waitpid);
+	assert(fake_waitpid_step_index == 2);
+	assert(state.reap_pending == 0);
+	assert(state.console_shell_pid == 0);
+	assert(state.console_shell_reaped == 1);
+	assert(errno == EACCES);
+
+	/* An unexpected failure without errno must also remain retryable. */
+	memset(&state, 0, sizeof(state));
+	fake_waitpid_step_count = 1;
+	fake_waitpid_step_index = 0;
+	fake_waitpid_steps[0].result = (pid_t)-1;
+	fake_waitpid_steps[0].error_number = 0;
+	pid1_signal_reap_available_children(&state, fake_pid1_waitpid);
+	assert(state.reap_pending == 1);
+}
+
+static void
 test_pid1_signal_reaper_bounds_and_resumes(void)
 {
 	pid1_signal_state_t state = { 0, 0, 0, 0, 0, 0, 0 };
@@ -478,6 +520,7 @@ main(void)
 	assert(test_pid1_signal_installation_reports_failures() == 0);
 	assert(test_pid1_signal_mask_update_reports_failures() == 0);
 	test_pid1_signal_reaper_preserves_errno();
+	test_pid1_signal_reaper_retries_unexpected_wait_errors();
 	test_pid1_signal_reaper_bounds_and_resumes();
 	test_pid1_signal_reaper_bounds_child_storm_and_resumes();
 	pid1_signal_state_t state = { 0, 0, 0, 0, 0, 0, 0 };

@@ -194,6 +194,9 @@ pid1_signal_reap_available_children(pid1_signal_state_t *state,
 				++interruptions;
 				continue;
 			}
+			/* ECHILD means the drain is complete; unexpected errors need retry. */
+			if (child_pid < 0 && errno != ECHILD)
+				state->reap_pending = 1;
 			break;
 		}
 	}

@@ -1,3 +1,11 @@
+## 2026-12-03 — Retry PID 1 child reaping after unexpected waitpid failures
+
+- Parent main SHA: 18e9eaba078eb9a159e15f4b77bbf32b15dee48c.
+- Fix `pid1_signal_reap_available_children()`: negative `waitpid(WNOHANG)` results other than ECHILD now set `reap_pending`, instead of silently ending the drain. Existing main-context retry waits one second between retries, while ECHILD still means the drain is complete. This prevents an unexpected waitpid failure from losing the only wakeup and leaving already-exited children unreaped.
+- Added regression for EIO -> pending -> successful exact-child reap -> ECHILD, and for failure without errno. Existing bounded EINTR and child-storm regressions remain.
+- On checker-only parent 18e9, MDEV #47163185665, Process #47163185582, AliyunDrive #47163185701 and USB storage #47163185632 passed. Product-source XY-C1 #47162808551 remained in progress, so L3 is not yet confirmed. L4 NOT VERIFIED.
+
+---
 ## 2026-12-03 — Fix compacted PID 1 environment gate assertion
 
 - Parent main SHA: 13dff7ee72854509a0851cfdbeef9fbfec2c1776.
