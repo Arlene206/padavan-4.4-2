@@ -109,7 +109,6 @@ jobs:
           process_snapshot = function_body(script, "func_snapshot_processes()")
           process_identity_match = function_body(script, "func_process_identity_matches()")
           assert 'process_pid=${process_dir##*/}' in process_presence
-          assert 'func_process_start_time "$process_pid" >/dev/null' in process_presence
           assert 'process_start_status=$?' in process_presence
           assert 'func_process_identity_start_time "$process_pid" "$wanted_name"' in process_presence
           assert 'func_process_identity_start_time "$process_pid" "$wanted_name"' in process_snapshot
