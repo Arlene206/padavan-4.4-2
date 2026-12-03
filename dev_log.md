@@ -1,3 +1,12 @@
+## 2026-12-04 — Refresh handoff and validation boundary at 6ec648b
+
+- Main parent SHA: `6ec648b69cb351c293ad7b65ba7c58286cd15578`; frozen backup branch remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Exact 6ec Actions passed: Redsocks lifecycle #47185576458, workflow-size #47185576448, MiniUPnP NFQUEUE #47185576533, UDP #47185576457, select #47185576473, 802.1x #47185576464, and AI handoff docs #47185576444.
+- VPN lifecycle #47185295480 on `781db47` passed, covering the route-lease policy/file/callback tests and the server peer-identity policy/source contracts.
+- XY-C1 #47185476702 current source validation: PENDING; jobs=[{"name":"Cross-build XY-C1 firmware","status":"in_progress","conclusion":null}]; steps=[{"name":"Detect firmware production input changes","status":"completed","conclusion":"success"},{"name":"Build XY-C1","status":"in_progress","conclusion":null},{"name":"Verify TRX output","status":"pending","conclusion":null},{"name":"Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9","status":"pending","conclusion":null}]. No L3 claim unless Build, TRX verification and artifact upload all pass.
+- BusyBox tar extraction safety was reviewed without a source change: existing checks reject absolute/parent paths and symlink/non-directory parents; symlink targets and hardlink paths are checked. No header/PAX bypass was confirmed in this pass, so the next task is to trace parser overrides to final extraction and prove a bypass before editing.
+
+---
 ## 2026-12-04 — Keep Redsocks ipset probe errors fail-closed
 
 - Parent main SHA: `516bf0563f0f6fd7f45906dad92af48d7d31f5a1`.
