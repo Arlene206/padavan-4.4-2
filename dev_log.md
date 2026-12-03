@@ -1,3 +1,13 @@
+## 2026-12-03 — Align optional-app RC checker with script-owned lifecycle transactions
+
+- Parent main SHA: `240aebb954b257448c77575f97f8c26c9d4634eb`.
+- Exact Process run #47139794710 on this SHA failed in `check_optional_app_start_status.py::check_rc_optional_daemon_enable_reads`. The first stale assertion still required `optional_daemon_presence()` in the C startup body for ttyd. Commit `240aebb954b257448c77575f97f8c26c9d4634eb` deliberately moved ttyd's inventory/readiness/rollback into `ttyd.sh` under its process lifecycle lock, and likewise moved SCUT/MentoHUST stop/start/restart into their locked scripts. The same checker also still asserted the former C stop-then-start restart implementation for those two clients.
+- Updated the checker to require the RC C wrappers to preserve checked enable reads and delegate start/stop/restart to their corresponding scripts, while the shell integration checker continues to assert real lifecycle lock acquisition/release, bounded readiness, targeted rollback, restart ordering and daemon FD closure. Kept the direct C postcondition/rollback assertions for `skipdbv2` and the separate LLTD/RStats contracts.
+- No firmware production source changed in this slice. The Process inventory workflow #47139794816 on parent `240aebb954b257448c77575f97f8c26c9d4634eb` was SUCCESS; Crond #47139794418 and Logger #47139794854 were SUCCESS; Process integration #47139794710 failed only at the stale checker assertion described above. XY-C1 #47139794929 was IN_PROGRESS on the parent at Build XY-C1; exact TRX/artifact status remained pending. This checker repair still requires exact-head Process and AI-doc validation.
+- No local full checkout was available. This update does not claim local execution; L3 remains pending and L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Isolate SCUT optional-start checker lock files from runner /tmp ownership
 
 - Parent main SHA: `dcdd57c45bcb3dc573f1e9fe8c6c1eb970ffc1a9`.

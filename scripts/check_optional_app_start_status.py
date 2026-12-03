@@ -489,8 +489,37 @@ def check_rc_optional_daemon_enable_reads():
     assert "existingLLTDdaemondidnotpublishavalidPIDidentity" in compact_lltd_start
     assert compact_lltd_start.index("service_start_probe_wait(") < compact_lltd_start.index("process_pidfile_read_identity(")
 
+    # ttyd moved its process inventory, detached-child readiness and rollback
+    # into ttyd.sh so start/stop/restart share the same process lock.
+    ttyd_start_helper = extract_c_function_body(
+        services, "start_ttyd_with_mode(int ttyd_mode)"
+    )
+    ttyd_start_wrapper = extract_c_function_body(services, "start_ttyd(void)")
+    ttyd_stop_wrapper = extract_c_function_body(services, "stop_ttyd(void)")
+    ttyd_restart_wrapper = extract_c_function_body(services, "restart_ttyd(void)")
+    compact_ttyd_start_helper = "".join(ttyd_start_helper.split())
+    compact_ttyd_start_wrapper = "".join(ttyd_start_wrapper.split())
+    compact_ttyd_restart = "".join(ttyd_restart_wrapper.split())
+    assert "if(ttyd_mode!=1)return0;" in compact_ttyd_start_helper
+    assert 'start_status=eval("/usr/bin/ttyd.sh","start");' in compact_ttyd_start_helper
+    assert "optional_daemon_presence(" not in ttyd_start_helper
+    assert "optional_daemon_start_status(" not in ttyd_start_helper
+    assert "optional_daemon_rollback_failed_start(" not in ttyd_start_helper
+    ttyd_read = 'service_enabled_mode_status("ttyd","ttyd_enable",&ttyd_mode);'
+    assert ttyd_read in compact_ttyd_start_wrapper
+    assert compact_ttyd_start_wrapper.index(ttyd_read) < compact_ttyd_start_wrapper.index("if(config_status!=0)")
+    assert compact_ttyd_start_wrapper.index("if(config_status!=0)") < compact_ttyd_start_wrapper.index(
+        "returnstart_ttyd_with_mode(ttyd_mode);"
+    )
+    assert 'eval("/usr/bin/ttyd.sh","stop")' in "".join(ttyd_stop_wrapper.split())
+    assert ttyd_read in compact_ttyd_restart
+    assert compact_ttyd_restart.index(ttyd_read) < compact_ttyd_restart.index("if(config_status!=0)")
+    assert "if(ttyd_mode!=1)returnstop_ttyd();" in compact_ttyd_restart
+    assert 'returneval("/usr/bin/ttyd.sh","restart");' in compact_ttyd_restart
+    assert "stop_status" not in ttyd_restart_wrapper
+    assert "start_ttyd_with_mode(" not in ttyd_restart_wrapper
+
     detached_start_cases = (
-        ("start_ttyd_with_mode(int ttyd_mode)", "ttyd", "start_status", "start_errno"),
         ("start_skipdbv2(void)", "skipd", "launch_status", "launch_errno"),
     )
     for signature, process_name, status_var, errno_var in detached_start_cases:
@@ -628,14 +657,21 @@ def check_rc_optional_daemon_enable_reads():
     assert "nvram_get_int(" not in aliddns_start
     assert "nvram_safe_get(" not in aliddns_start
 
-    for name, key, stop_name, start_helper in (
-        ("scutclient", "scutclient_enable", "stop_scutclient()", "start_scutclient_with_mode(enabled)"),
-        ("mentohust", "mentohust_enable", "stop_mentohust()", "start_mentohust_with_mode(enabled)"),
+    for name, key in (
+        ("scutclient", "scutclient_enable"),
+        ("mentohust", "mentohust_enable"),
     ):
         service_name = "SCUT client" if name == "scutclient" else "MentoHUST"
+        script_path = "/usr/bin/" + name + ".sh"
         start_body = extract_c_function_body(services, "start_" + name + "(void)")
+        start_helper = extract_c_function_body(
+            services, "start_" + name + "_with_mode(int enabled)"
+        )
+        stop_body = extract_c_function_body(services, "stop_" + name + "(void)")
         restart_body = extract_c_function_body(services, "restart_" + name + "(void)")
         compact_start = "".join(start_body.split())
+        compact_helper = "".join(start_helper.split())
+        compact_stop = "".join(stop_body.split())
         compact_restart = "".join(restart_body.split())
         compact_service_name = service_name.replace(" ", "")
         read_call = (
@@ -644,38 +680,24 @@ def check_rc_optional_daemon_enable_reads():
         assert read_call in compact_start
         assert read_call in compact_restart
         assert compact_start.index(read_call) < compact_start.index("if(config_status!=0)")
-        assert compact_start.index("if(config_status!=0)") < compact_start.index("return" + start_helper + ";")
+        assert compact_start.index("if(config_status!=0)") < compact_start.index(
+            "return" + name + "_with_mode(enabled);"
+        )
+        assert "if(!enabled)return0;" in compact_helper
+        assert 'returneval("' + script_path + '","start");' in compact_helper
+        assert "optional_daemon_start_status(" not in start_helper
+        assert "optional_daemon_presence(" not in start_helper
+        assert 'returneval("' + script_path + '","stop");' in compact_stop
+        assert "optional_daemon_stop_status(" not in stop_body
         assert compact_restart.index(read_call) < compact_restart.index("if(config_status!=0)")
-        assert compact_restart.index("if(config_status!=0)") < compact_restart.index(stop_name)
-        assert compact_restart.index(stop_name) < compact_restart.index("if(stop_status!=0)")
-        assert compact_restart.index("if(stop_status!=0)") < compact_restart.index("return" + start_helper + ";")
+        assert 'returneval("' + script_path + '",enabled?"restart":"stop");' in compact_restart
+        assert "stop_status" not in restart_body
+        assert "stop_" + name + "()" not in restart_body
+        assert "start_" + name + "_with_mode(" not in restart_body
         for token in ("nvram_get_int(", "nvram_safe_get("):
             assert token not in start_body
             assert token not in restart_body
 
-    ttyd_start = extract_c_function_body(services, "start_ttyd(void)")
-    ttyd_restart = extract_c_function_body(services, "restart_ttyd(void)")
-    compact_ttyd_start = "".join(ttyd_start.split())
-    compact_ttyd_restart = "".join(ttyd_restart.split())
-    ttyd_read = 'service_enabled_mode_status("ttyd","ttyd_enable",&ttyd_mode);'
-    assert ttyd_read in compact_ttyd_start
-    assert ttyd_read in compact_ttyd_restart
-    assert compact_ttyd_start.index(ttyd_read) < compact_ttyd_start.index("if(config_status!=0)")
-    assert compact_ttyd_start.index("if(config_status!=0)") < compact_ttyd_start.index(
-        "returnstart_ttyd_with_mode(ttyd_mode);"
-    )
-    assert compact_ttyd_restart.index(ttyd_read) < compact_ttyd_restart.index("if(config_status!=0)")
-    assert compact_ttyd_restart.index("if(config_status!=0)") < compact_ttyd_restart.index(
-        "stop_status=stop_ttyd();"
-    )
-    assert compact_ttyd_restart.index("stop_status=stop_ttyd();") < compact_ttyd_restart.index(
-        "if(stop_status!=0)"
-    )
-    assert compact_ttyd_restart.index("if(stop_status!=0)") < compact_ttyd_restart.index(
-        "returnstart_ttyd_with_mode(ttyd_mode);"
-    )
-    assert "ttyd_mode=nvram_get_int(" not in compact_ttyd_start
-    assert "ttyd_mode=nvram_get_int(" not in compact_ttyd_restart
 
     for name, service_name, key, mode_var, stop_name, start_helper in (
         ("ss", "Shadowsocks", "ss_enable", "ss_enable", "stop_ss()", "start_ss_with_mode(ss_enable)"),

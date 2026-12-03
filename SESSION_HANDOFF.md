@@ -12,27 +12,25 @@ Before context exhaustion, inspect live main, exact-head Actions, active source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; development writes target `main`.
-- Parent main SHA for this slice: `dcdd57c45bcb3dc573f1e9fe8c6c1eb970ffc1a9`. Fetch live main before work and immediately before every ref update.
+- Parent main SHA for this slice: `240aebb954b257448c77575f97f8c26c9d4634eb`. Fetch live main before work and immediately before every ref update.
 - Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable.
 - Legacy PR #1 is closed/unmerged; its former feature branch is not a workspace. Main contains the evolved AliDDNS/HMAC and CA-bootstrap implementation.
 
 ## Active task
 
-- Crond timezone fail-closed fix committed as `231af0a2a15a5e0498309210b5046f80dac94b28`: crond must not launch when checked TZ/NVRAM/environment setup fails. Crond lifecycle #47138283648 SUCCESS on that exact SHA; its GNU89 policy regression and source-order checker passed.
-- AI handoff docs #47138283751 SUCCESS on `231af0a2a15a5e0498309210b5046f80dac94b28`.
-- Process regression #47138284003 initially failed on 231af in the SCUT auth NVRAM fixture's use of root-owned `/tmp`. Main commit `dcdd57c45bcb3dc573f1e9fe8c6c1eb970ffc1a9` correctly isolated the auth-NVRAM fixture's lock calls and fixed a ttyd test's `/proc/self/fd/8` typo; its Process run #47138892318 then passed that fixture but failed in `check_optional_app_start_status.py::check_scutclient` for the same runner-owned lock-root assumption. This checkpoint changes that Python test environment to use its private `TemporaryDirectory` as `PL_LIFECYCLE_LOCK_ROOT`, while continuing to exercise the real flock implementation.
-- PPTP detached-start rollback, RStats lifecycle serialization and syslogd/klogd lifecycle serialization remain completed production baselines; do not repeat those changes.
+- Commit `240aebb954b257448c77575f97f8c26c9d4634eb` moved SCUTClient, MentoHUST and ttyd process checks, readiness/rollback and restart ownership into their per-daemon locked shell scripts. The first Process integration run on that SHA, #47139794710, reached `check_optional_app_start_status.py::check_rc_optional_daemon_enable_reads` and failed because that checker still expected obsolete C-side `optional_daemon_presence()` and stop/start restart logic. This slice updates C-side checker assertions to require checked NVRAM mode reads and delegation to the scripts; existing shell integration contracts still exercise real lock/readiness/rollback semantics.
+- PPTP detached-start rollback, RStats start/stop/restart serialization and syslogd/klogd lifecycle serialization are completed baselines. Do not repeat those production changes.
+- Crond timezone configuration now fails closed before scheduler launch in `231af0a2a15a5e0498309210b5046f80dac94b28`; Crond workflow #47139794418 also passed on exact production-source SHA `240aebb954b257448c77575f97f8c26c9d4634eb`.
 
 ## Verification boundary
 
-- Crond workflow #47138283648: SUCCESS on exact production SHA `231af0a2a15a5e0498309210b5046f80dac94b28`.
-- AI handoff workflow #47138283751: SUCCESS on that same SHA.
-- Process workflow #47138892318: FAILURE on `dcdd57c45bcb3dc573f1e9fe8c6c1eb970ffc1a9`, at the Python SCUT test lock-root fixture only; the previous checked-NVRAM shell regression passed. This commit's fix still needs exact-head Process validation.
-- Process inventory #47138892378: SUCCESS on `dcdd57c45bcb3dc573f1e9fe8c6c1eb970ffc1a9`.
-- XY-C1 #47138283898 on `231af0a2a15a5e0498309210b5046f80dac94b28` remained IN_PROGRESS at Build XY-C1; TRX verification and artifact upload were still pending. Do not claim L3 until all three complete successfully.
-- No local full checkout/build is available in this session. Do not claim local compilation or router execution.
-- L4: NOT VERIFIED. No physical-router flash, boot or runtime evidence is available.
+- Process lifecycle inventory #47139794816: SUCCESS on exact parent `240aebb954b257448c77575f97f8c26c9d4634eb`.
+- Crond lifecycle #47139794418: SUCCESS on exact parent `240aebb954b257448c77575f97f8c26c9d4634eb`.
+- Logger lifecycle #47139794854: SUCCESS on exact parent `240aebb954b257448c77575f97f8c26c9d4634eb`.
+- Process integration #47139794710: FAILURE on exact parent `240aebb954b257448c77575f97f8c26c9d4634eb`, first causal assertion was the stale ttyd C process-preflight expectation. The checker repair in this commit needs a new exact-head run.
+- XY-C1 firmware validation #47139794929: IN_PROGRESS on `240aebb954b257448c77575f97f8c26c9d4634eb`, last known at Build XY-C1; TRX verification and artifact upload were not yet confirmed. Do not claim L3 until Build, TRX and artifact upload all pass on the relevant production SHA.
+- No local full checkout/build is available in this session. L4 is NOT VERIFIED; no physical-router flash/boot/runtime evidence exists.
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect the Process run triggered by this lock-root fixture correction plus the pending XY-C1 #47138283898. On Process failure, read the first causal log and fix only the remaining test environment mismatch, preserving the real lifecycle-lock checks. For XY-C1, verify Build, TRX output and uploaded artifact before claiming L3. Once CI is green, continue the next real source defect or highest-priority unfinished module in `REFACTOR_ROADMAP.md`; do not repeat the completed PPTP, RStats, logger or crond changes.
+Fetch live main and inspect exact-head Process lifecycle and AI handoff documentation Actions triggered by this checker correction. On failure, read the first causal log and align only the stale contract; do not weaken shell lifecycle assertions. Also inspect XY-C1 #47139794929's Build, TRX and artifact steps. Once Process is green, continue the next independent production issue, beginning with LLTD cross-process start/stop/restart serialization; keep the per-interface PID publication lock distinct from the RC lifecycle transaction lock.
