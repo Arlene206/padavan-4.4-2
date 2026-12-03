@@ -3431,8 +3431,12 @@ assert "return kill_services(svcs, 3, 1);" in net_stop_xupnpd
 logger_services_source = (root / "trunk/user/rc/src/services.c").read_text()
 for stop_name, daemon in (("stop_syslogd", "syslogd"), ("stop_klogd", "klogd")):
     stop_body = c_function_body(logger_services_source, stop_name + "(void)")
-    assert "return kill_services(svcs, 3, 1);" in stop_body
-    assert '"%s"' % daemon in stop_body
+    unlocked_stop = c_function_body(logger_services_source, stop_name + "_unlocked(void)")
+    assert "logger_lifecycle_lock_acquire()" in stop_body
+    assert stop_name + "_unlocked()" in stop_body
+    assert "logger_lifecycle_lock_finish(" in stop_body
+    assert "return kill_services(svcs, 3, 1);" in unlocked_stop
+    assert '"%s"' % daemon in unlocked_stop
 for prototype in (
     "int stop_xupnpd(void);", "int stop_udpxy(void);",
     "int stop_syslogd(void);", "int stop_klogd(void);",

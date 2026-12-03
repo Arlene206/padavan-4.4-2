@@ -1,39 +1,31 @@
 # Current session handoff — 2026-12-03
 
-# Cross-session execution mandate
+## Cross-session execution mandate
 
-Continue the same main-only engineering job. Use one atomic main commit per logical source/test slice: create the full Git tree and commit first, then update main with an expected-SHA, non-forced ref update. Never publish multi-file work as intermediate per-file commits. Inspect Actions for the exact pushed SHA and continue independent safe work before context exhaustion. Do not ask the user what to do next or repeat completed audits.
+Continue the same main-only engineering job. Fetch live main and exact-head Actions before resuming. For multi-file work, create every blob, one complete tree and one commit whose parent is current main, then advance main with a non-forced expected-SHA update. Never create/use development branches or PRs, never force-push, and never touch the frozen backup. Do not idle on pending CI; continue independent work, and do not ask the user to choose the next task.
 
-## Mandatory handoff checkpoint
+## Repository state
 
-The checkpoint is mandatory; a document edit is conditional.
-Before context exhaustion, inspect live main, exact-head Actions, active source/test baseline, validation limits, blockers and the precise first next action. Update this file only when those facts materially change; never create a no-op commit merely to refresh a SHA or timestamp.
+- Repository: `Arlene206/padavan-4.4-2`; development writes target `main`.
+- Main parent for this checkpoint: `945817bfbc4c94d42d54eaa856600bc83d2267f3`. Always fetch live main before work and immediately before every ref update; retrieve the resulting handoff commit SHA from Git history.
+- Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable.
+- Legacy PR #1 is closed/unmerged; its former feature branch is not a workspace. Main contains the evolved AliDDNS/HMAC and CA-bootstrap implementation.
 
-## Current repository state
+## Completed engineering and test baselines
 
-- Repository: Arlene206/padavan-4.4-2; development writes target main.
-- Main at this checkpoint: 2835cb06b42e7507bb677e00e2e1dee28c3d0b6d.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; immutable, never modify or delete.
-- PR #1 is closed/unmerged and its old feature branch is not a workspace. Main contains the evolved AliDDNS HMAC helper and CA-bootstrap implementation.
+- PPTP detached-start rollback: `vpn_server.c` now stops only `pptpd`, rescans tri-state process inventory after launcher/readiness failure, preserves the primary errno and leaves shared `xl2tpd` alone. Focused policy tests and checker follow-ups are complete; VPN lifecycle push run #47133514844 SUCCESS on exact SHA `e6ef6f2d61a2e513f4592216106fa274a2c6f0ac`.
+- RStats start/stop/restart serialization is implemented in `6f577f27b385134c83d25f82b71f23d9fafffa02`; dependent callers/contracts have been aligned on main. Do not repeat that audit.
+- syslogd/klogd lifecycle serialization is implemented in `841ed5034e7d8166d392658d4b3ffdc4df494d8c`. The lock-focused logger workflow #47134312416 and AI handoff documentation workflow #47134312323 passed on exact parent `b6c72eae272304c8d2109bdba7abcfccc47d83e8`.
+- Process lifecycle integration run #47134312320 failed on `b6c72eae` because its checker still expected internal klogd startup code inside the public lock-taking wrapper. Commit `945817bfbc4c94d42d54eaa856600bc83d2267f3` moved startup assertions to `start_klogd_unlocked()` / `start_syslogd_unlocked()` and aligned `start_logger()` with the locked implementation.
+- Exact Process lifecycle run #47135051199 on `945817bf` was IN_PROGRESS when this checkpoint was prepared. Its next potential stale assertion assumed public `stop_syslogd()` / `stop_klogd()` directly call `kill_services()`; this checkpoint updates that contract to verify lock/delegation/release in public wrappers and daemon-specific `kill_services()` in unlocked implementations. Exact-head Actions are still required.
 
-## Active task
+## Validation boundary
 
-- GPIO startup wait checker correction passed exact run #47123088706; LAN bridge settle-wait exact run #47124853176; PID 1 emergency shutdown exact run #47126179799; telnetd readiness rollback #47126592973; SSHD readiness rollback #47126968684; HTTPD security #47127760440; PID1 queue rollback contract #47128696250.
-- Telnetd/SSHD/HTTPD detached-daemon failure cleanup paths were tightened on 4d0b5b, 326551 and ff222d respectively; dependent HTTPD security contract was corrected on 04ea5926.
-- PID1 queue's old modem restart gate was fixed on 47688d; queue SSHD timeout assertion was fixed and exact run #47128696250 passed on 7f3efb. The optional telnetd success-gate checker was corrected on 994cf, and the readiness rollback assertion was added on 7bca.
-- Another agent serialized RStats lifecycle operations on 6f577f27: public start/stop/restart now acquire a cross-process lock and call lock-held implementations. Its RStats-specific exact workflow initially failed only on a stale source assertion; concurrent commit 2835cb06 corrected that assertion and latest RStats workflow #47130147714 passed.
-- On exact 6f577f27, PID1 queue #47129857605 failed because its inline checker expected stop_status inside public restart_rstats(); process lifecycle #47129857837 failed because optional app checker expected NVRAM/PID identity reads inside public start_rstats(). This slice redirects both contracts to restart_rstats_unlocked()/start_rstats_unlocked(); exact reruns pending.
-- Another agent's process inventory #47129857630 on 6f577f27 passed. That inventory is lexical, not AST/interprocedural.
-- Exact XY-C1 build run #47129857615 on 6f577f27 is in progress; require Build XY-C1, TRX verification and artifact upload before claiming L3.
-- Active source review has found a specific PPTP lifecycle gap in vpn_server.c: after eval('/usr/sbin/pptpd') returns an error or bounded detached-child readiness polling fails/times out, start_vpn_server_locked() returns without stopping/rescanning a possible late detached pptpd child. Existing VPN workflow verifies tri-state startup probes but does not assert rollback for these two failure branches. Next task is targeted pptpd-only stop + fresh process inventory reconciliation, with regression/source contract and exact VPN workflow.
-
-## Verification boundary
-
-- L1: reviewed lifecycle/wait fixes cover GPIO, Optware, USB storage, WAN shutdown, LAN bridge, PID1, telnetd, SSHD, HTTPD and related startup/rollback paths.
-- L2: focused exact tests passed for GPIO #47123088706, LAN bridge #47124853176, PID1 emergency wait #47126179799, telnetd #47126592973, SSHD #47126968684, HTTPD security #47127760440, PID1 queue #47128696250 and VPN server on 6f577f27 (#47129857737). Contract reruns for RStats integration are pending.
-- L3: XY-C1 #47129857615 on 6f577f27 was in progress. Do not infer success until exact Build, TRX validation and artifact upload all finish.
-- L4: NOT VERIFIED. No physical-router flash/boot/runtime result or local MIPS build is available.
+- L1: source/contract review for PPTP rollback, RStats and syslogd/klogd lifecycle serialization.
+- L2: VPN #47133514844 PASS on `e6ef6f2`; logger #47134312416 PASS and AI docs #47134312323 PASS on `b6c72eae`; Process lifecycle #47135051199 was pending on parent `945817bf`.
+- XY-C1 run #47134312450 on `b6c72eae` remained IN_PROGRESS at last poll. Inspect Build XY-C1, TRX validation and artifact upload; an in-progress or host-only run is not an L3 pass.
+- L4: NOT VERIFIED. No physical-router flash, boot or runtime evidence is available.
 
 ## Exact first action for the next GPT
 
-Poll the PID1 queue and process-lifecycle exact-head reruns from the RStats checker fixes. Then implement the confirmed PPTP rollback gap in vpn_server.c using a PPTP-targeted stop and fresh process-inventory scan; preserve the primary launch/readiness errno and keep the L2TP path untouched. Extend the VPN lifecycle ASan/UBSan policy test and source contract for launcher, initial-wait, inventory and timeout failure recovery. Poll XY-C1 #47129857615 without waiting idle. Keep atomic main-only commits, expected-SHA non-forced ref updates, and the frozen backup untouched.
+Fetch live main and inspect the Process lifecycle push run triggered by this checkpoint. On failure, read the first causal log and repair the next stale caller contract without weakening behavior assertions. Also inspect XY-C1 #47134312450; only claim L3 if the current production SHA has completed its firmware build, TRX verification and artifact upload successfully. Then resume the highest-priority unfinished module in `REFACTOR_ROADMAP.md`, rather than revisiting the PPTP, RStats or logger lock work.

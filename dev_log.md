@@ -1,3 +1,13 @@
+## 2026-12-03 — Check serialized syslogd/klogd stop wrappers in process integration
+
+- Parent main SHA: `945817bfbc4c94d42d54eaa856600bc83d2267f3`.
+- After the preceding mainline correction moved klogd and syslogd startup assertions onto their lock-held `*_unlocked()` implementations, review of the remaining process integration checker found the same stale assumption for single-daemon stop wrappers: it required public `stop_syslogd()` and `stop_klogd()` to contain `kill_services()` directly. The production entry points now acquire the shared logger lock, delegate to target-specific unlocked helpers, and release the lock while preserving the stop result.
+- Updated the integration contract to validate lock acquisition, delegation and lock completion in each public wrapper, then verify the corresponding unlocked function targets only its named daemon and propagates `kill_services()` status.
+- Parent exact-head Process lifecycle run #47135051199 was IN_PROGRESS when this change was prepared; its result must be checked but cannot validate this new checker change. Logger workflow #47134312416 and AI handoff documentation #47134312323 passed on ancestor `b6c72eae272304c8d2109bdba7abcfccc47d83e8`. No production code changed in this slice.
+- Local full-checkout execution was unavailable. The updated Process lifecycle workflow on this exact commit is the required L2 validation; target firmware L3 and hardware L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Align lifecycle contracts with serialized RStats entry points
 
 - Parent main SHA: 2835cb06b42e7507bb677e00e2e1dee28c3d0b6d.
