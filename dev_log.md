@@ -1,3 +1,12 @@
+## 2026-12-03 — Scope shell restart-order assertion to the restart arm
+
+- Parent main SHA: be87ff3471a819b3c54e3633b19216d9dc388116.
+- Process workflow #47142572474 reached the shared RC integration checker after all prior process regressions, including the MentoHUST lock-root fixture, passed. It then failed in the SCUT/MentoHUST restart source contract: the assertion searched for func_stop/func_start in the entire case statement, so it incorrectly compared the earlier standalone stop arm against the later start text.
+- Narrowed the order assertion to the restart arm itself and retained the fail-closed `if func_stop; then func_start` gate. This changes only the static test contract, not runtime scripts.
+- AI handoff documentation #47142572245 passed on exact parent be87ff3471a819b3c54e3633b19216d9dc388116. PID 1 notification queue #47142135623 passed on a43d5c. Exact-head Process and file-size Actions are required for this correction. XY-C1 production-source baseline 240aebb... has Build/TRX/artifact PASS; L4 remains unverified.
+
+---
+
 ## 2026-12-03 — Isolate MentoHUST lifecycle test lock root from runner /tmp
 
 - Parent main SHA: a43d5c2724ef3329b980bd3f5070ad85670561b8.

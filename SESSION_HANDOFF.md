@@ -12,7 +12,7 @@ Before context exhaustion, inspect live main, exact-head Actions, active source/
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; development writes target main.
-- Parent main SHA for this slice: a43d5c2724ef3329b980bd3f5070ad85670561b8. Fetch live main before work and immediately before every ref update.
+- Parent main SHA for this slice: be87ff3471a819b3c54e3633b19216d9dc388116. Fetch live main before work and immediately before every ref update.
 - Frozen archive backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; immutable.
 - Legacy PR #1 is closed/unmerged; its former feature branch is not a workspace. Main contains the evolved AliDDNS/HMAC and CA-bootstrap implementation.
 
@@ -25,11 +25,13 @@ Before context exhaustion, inspect live main, exact-head Actions, active source/
 - Crond #47139794418 and Logger #47139794854: SUCCESS on 240a.
 - AI handoff docs #47142135461 was IN_PROGRESS at the last inspection on a43d5c2724ef3329b980bd3f5070ad85670561b8; file-size guard #47142135378 was also IN_PROGRESS.
 - XY-C1 firmware validation #47139794929: SUCCESS on product-source SHA 240aebb954b257448c77575f97f8c26c9d4634eb; Build, TRX output verification and artifact upload all passed. Subsequent commits through a43d5c2724ef3329b980bd3f5070ad85670561b8 modified only test/checker and continuity files, not firmware product source. L3 CI evidence is available for the unchanged product-source tree; L4 remains unverified.
-- Exact-head Process and AI-doc checks for this lock-root fixture change are still required.
+- The exact Process run #47142572474 on be87ff3471a819b3c54e3633b19216d9dc388116 passed the optional-app lifecycle step (including MentoHUST), then failed in `check_process_lifecycle_integration.py`: the SCUT/MentoHUST checker compared func_stop/func_start across the full case statement instead of inside the restart arm. The restart-arm assertion correction is committed next; its exact-head Process run is required.
+- AI handoff documentation #47142572245: SUCCESS on be87ff3471a819b3c54e3633b19216d9dc388116.
 
 ## Verification boundary
 
-- Process run #47141882824: FAILURE on bcad54d3d42c1627f3ec54f661353d13b585da79, now diagnosed as the missing MentoHUST test-only lock-root override; the SCUT helper-name assertion passed.
+- Process run #47141882824: FAILURE on bcad54d3d42c1627f3ec54f661353d13b585da79 due the missing MentoHUST test-only lock-root override; corrected in be87ff.
+- Process run #47142572474: FAILURE on be87ff3471a819b3c54e3633b19216d9dc388116 due the SCUT/MentoHUST restart checker comparing outside the restart case arm; corrected in this slice.
 - PID 1 notification queue #47142135623: SUCCESS on a43d5c2724ef3329b980bd3f5070ad85670561b8.
 - AI handoff docs #47142135461 and workflow-file-size guard #47142135378: IN_PROGRESS on a43d5c2724ef3329b980bd3f5070ad85670561b8 at last inspection.
 - XY-C1 #47139794929: SUCCESS on firmware source SHA 240a, with Build, TRX and artifact upload all successful.
@@ -39,4 +41,4 @@ Before context exhaustion, inspect live main, exact-head Actions, active source/
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect exact-head Process, AI handoff documentation and workflow-size Actions for this MentoHUST test fixture correction. If Process advances to another /tmp lock-root failure, set only that test harness's PL_LIFECYCLE_LOCK_ROOT to its private owner-only temporary directory; do not weaken production validation. Once Process is green, proceed with the unfinished LLTD cross-process start/stop/restart serialization task from the stability ledger; keep LLTD's per-interface PID-publication lock distinct from the RC-wide lifecycle transaction lock. L4 remains unverified.
+Fetch live main and inspect exact-head Process and workflow-size Actions for the restart-arm checker correction. The MentoHUST fixture's private lock root is already set; do not alter production lock validation. Once Process is green, proceed with LLTD cross-process start/stop/restart serialization: use a distinct RC-wide `/tmp/.lltd.lifecycle.lock`, preserve LLDT's per-interface PID-publication `flock` unchanged, and put restart stop+start under one lock. L4 remains unverified.

@@ -2642,7 +2642,12 @@ for name, stop_body, start_body, restart_body, script in (
     assert "8>&-" in launch_line, name + " daemon must not inherit lifecycle fd"
     dispatch = script_source[script_source.rfind('case "$1" in'):]
     assert "restart)" in dispatch
-    assert dispatch.index("restart)") < dispatch.index("func_stop") < dispatch.index("func_start")
+    # Earlier start/stop cases legitimately mention these helpers. Restrict
+    # ordering checks to the restart arm so they pin stop-before-start rather
+    # than comparing against unrelated earlier dispatch arms.
+    restart_arm = dispatch.split("restart)", 1)[1].split("\n\t;;", 1)[0]
+    assert restart_arm.index("func_stop") < restart_arm.index("func_start")
+    assert "if func_stop; then" in restart_arm
 
 ttyd_start = c_function_body(services_source, "start_ttyd_with_mode(int ttyd_mode)")
 ttyd_start_wrapper = c_function_body(services_source, "start_ttyd(void)")
