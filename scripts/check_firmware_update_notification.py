@@ -10,6 +10,8 @@ policy = (RC_DIR / "rc_notify_batch_policy.h").read_text()
 policy_test = (RC_DIR / "tests/rc_notify_batch_policy.c").read_text()
 stop_policy = (RC_DIR / "firmware_update_stop_policy.h").read_text()
 stop_policy_test = (RC_DIR / "tests/firmware_update_stop_policy.c").read_text()
+service_snapshot_policy = (RC_DIR / "firmware_update_service_snapshot_policy.h").read_text()
+service_snapshot_test = (RC_DIR / "tests/firmware_update_service_snapshot_policy.c").read_text()
 
 
 def block(source, signature):
@@ -38,7 +40,13 @@ background_snapshot = block(rc_source, "firmware_update_snapshot_background_serv
 assert all(name in background_snapshot for name in (
     '"networkmap"', '"lld2d"', '"detect_internet"', '"rstats"', '"infosvr"', '"crond"'
 ))
-assert "PROCESS_PRESENCE_UNKNOWN" in background_snapshot
+snapshot_daemon = block(rc_source, "firmware_update_snapshot_background_daemon(")
+assert "record_status != 0" in snapshot_daemon
+assert "process_snapshot_release(&process);" in snapshot_daemon
+assert "presence != PROCESS_PRESENCE_ABSENT" in service_snapshot_policy
+assert "presence != PROCESS_PRESENCE_RUNNING" in service_snapshot_policy
+assert "snapshot->observed_mask = 0;" in service_snapshot_policy
+assert "PROCESS_PRESENCE_UNKNOWN" in service_snapshot_test
 background_restore = block(rc_source, "firmware_update_restore_background_services(")
 assert all(name in background_restore for name in (
     "start_crond()", "start_infosvr()", "start_rstats()",

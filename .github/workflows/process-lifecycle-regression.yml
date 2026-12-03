@@ -2075,7 +2075,16 @@ jobs:
               '"networkmap"', '"lld2d"', '"detect_internet"', '"rstats"',
               '"infosvr"', '"crond"', '"miniupnpd"'
           ))
-          assert "PROCESS_PRESENCE_UNKNOWN" in snapshot
+          snapshot_policy = Path(
+              "trunk/user/rc/src/firmware_update_service_snapshot_policy.h"
+          ).read_text()
+          snapshot_test = Path(
+              "trunk/user/rc/src/tests/firmware_update_service_snapshot_policy.c"
+          ).read_text()
+          assert "presence != PROCESS_PRESENCE_ABSENT" in snapshot_policy
+          assert "presence != PROCESS_PRESENCE_RUNNING" in snapshot_policy
+          assert "snapshot->observed_mask = 0;" in snapshot_policy
+          assert "PROCESS_PRESENCE_UNKNOWN" in snapshot_test
           assert "firmware_update_service_snapshot_complete(snapshot)" in snapshot
           assert all(name in restore for name in (
               "start_crond()", "start_infosvr()", "start_rstats()",
