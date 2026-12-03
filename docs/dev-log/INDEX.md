@@ -230,3 +230,8 @@
 
 - [part-052.md](2026/12/part-052.md) — 103 complete records preserved verbatim in chronological order, from **2026-12-01 — Bound MTD restore BZ2 expansion before extraction** through **2026-12-02 — Add compaction preflight regression and restore roadmap size headroom**; 113074 UTF-8 bytes; Git blob `e9d50106c2cc85e4ad0e3c35b3bdd4c196832270`.
 - The pre-rotation root contained 122 complete records. The oldest 103 are archived without rewriting; the newest 20 complete records, including this allocator milestone, remain in root `dev_log.md`.
+
+## 2026-12-03 rolling-window rotation
+
+- [part-053.md](2026/12/part-053.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-02 — Cross-daemon process identity and PID-reuse hardening** through **2026-12-03 — Roll back detached RC workers when the exec-status handshake fails**; 114430 UTF-8 bytes; Git blob `81430915cad9253a93fc655c18edc556c7d9fdaf`.
+- The pre-rotation root contained 119 dated records. The oldest 100 were archived without rewriting; the newest 19 remain in root `dev_log.md`, followed by the new source/build-fix record (20 records total).

@@ -6,6 +6,7 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 RC_DIR = ROOT / "trunk/user/rc/src"
 rc_source = (RC_DIR / "rc.c").read_text()
+rc_header = (RC_DIR / "rc.h").read_text()
 policy = (RC_DIR / "rc_notify_batch_policy.h").read_text()
 policy_test = (RC_DIR / "tests/rc_notify_batch_policy.c").read_text()
 stop_policy = (RC_DIR / "firmware_update_stop_policy.h").read_text()
@@ -58,6 +59,14 @@ assert all('"' + name + '"' in iptv_snapshot for name in (
 ))
 assert "firmware_update_service_group_snapshot_presence" in iptv_snapshot
 background_restore = block(rc_source, "firmware_update_restore_background_services(")
+dns_forwarder_restore_case = background_restore.split(
+    "case FIRMWARE_UPDATE_SERVICE_DNS_FORWARDER:", 1
+)[1].split("case FIRMWARE_UPDATE_SERVICE_IPERF3:", 1)[0]
+assert re.search(
+    r"#if\\s+defined\\s*\\(\\s*APP_DNSFORWARDER\\s*\\)\\s*"
+    r"start_service\\s*=\\s*start_dnsforwarder;\\s*#endif",
+    dns_forwarder_restore_case,
+), "DNS Forwarder rollback callback must be guarded when APP_DNSFORWARDER is disabled"
 assert all(name in background_restore for name in (
     "start_crond", "start_infosvr", "start_rstats",
     "firmware_update_start_detect_internet", "start_lltd",

@@ -1873,7 +1873,9 @@ firmware_update_restore_background_services(
 			break;
 		case FIRMWARE_UPDATE_SERVICE_DNS_FORWARDER:
 			process_name = "dns-forwarder";
+#if defined(APP_DNSFORWARDER)
 			start_service = start_dnsforwarder;
+#endif
 			break;
 		case FIRMWARE_UPDATE_SERVICE_IPERF3:
 			process_name = "iperf3";
