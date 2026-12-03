@@ -2410,7 +2410,7 @@ assert "return stop_status;" in rstats_restart
 
 # Process-name presence is earlier than rstats initialization: its child
 # publishes a start-time-bound PID file only after allocation succeeds.
-rstats_start = c_function_body(services_source, "start_rstats(void)")
+rstats_start = c_function_body(services_source, "start_rstats_unlocked(void)")
 compact_rstats_start = "".join(rstats_start.split())
 assert '#include "process_pidfile.h"' in services_source
 assert '#include "rstats.h"' in services_source
