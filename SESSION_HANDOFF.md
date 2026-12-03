@@ -1,57 +1,54 @@
-# Current handoff — 2026-12-02 (WISP and USB RAS WAN startup fail-closed)
+# Current handoff — 2026-12-02 (Watchdog singleton lock hardened in sticky /tmp)
 
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main immediately before this documentation commit: `1521ba1643788df6874f905f920a6da29e9d7ff7`; this handoff commit is its documentation-only child. Re-read the live ref at the next session start.
+- Main source commit: `e7508d81dded9677065e7b2e1b95ca409ce9a7cb` (`fix(watchdog): keep singleton lock in sticky tmp`). This documentation checkpoint is committed as one atomic child of that source SHA; re-read live refs before further edits.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- No branch or PR was created. All changes were committed to main using complete Git trees and non-forced expected-SHA ref updates.
-- Latest source-bearing commit for this slice: `47d06405194af1c3ccf3921f86805a1da2f8e888` (comment-only clarification to the shared PPP underlay policy). The subsequent `1521ba1` commit changes only the DHCP callback workflow contract. Thus current firmware production inputs are identical to the source tree tested by the exact-SHA XY-C1 run below.
+- Main-only development. No branch or PR was created. No force update; the source commit used a complete Git tree and a non-forced expected-SHA update.
+- The two earlier same-slice lock-path attempts (`2d69c0070e9b949af04e4d3616699a3aaba23576` and `7a1f7e8b09a8128f8f36b263df64cec5442d2e43`) were superseded after security review showed that a non-sticky `/var/run` parent remained replaceable. The final source SHA below moves the singleton lock into sticky `/tmp`.
 
 ## Active task
 
-Two caller-level WAN startup defects were fixed.
+A watchdog singleton-lock parent-directory vulnerability was closed.
 
-1. WISP/AP-client readiness was checked inside `launch_wanx()`, whose nonzero result is intentionally tolerated by the PPPoE path because PPPoE receives its IPv4 address over PPP. That conflated AP-client association failure with an absent physical IPv4 lease, allowing PPPoE to proceed without an associated AP-client link. The new `wan_apcli_wait_status_if_needed()` boundary is separate from physical WAN configuration and is checked explicitly by USB RAS PPP, regular PPP (PPPoE/PPTP/L2TP), and IPoE startup. Failure records WAN error state, restores the prior WAN runtime identity and skips protocol activation. `launch_wanx()` no longer hides the WISP wait.
-2. USB modem RAS startup previously logged and aggregated physical-underlay setup errors but still proceeded to firewall/RAS launch. PPTP/L2TP require a working physical IPv4 underlay, so the USB RAS path now aborts and restores WAN identity for non-PPPoE physical setup failures. PPPoE remains best-effort for a missing physical IPv4 lease.
+The watchdog lock policy already required a root-owned regular file, one link, restrictive mode, no-follow open and a nonblocking exclusive advisory lock held for the daemon lifetime. But `/var/run` is deliberately mode 0777 and not sticky. A non-root user could unlink or replace `/var/run/watchdog.lock` despite the file being root-owned and mode 0600. Creating a private `/var/run/.watchdog` child did not solve the issue: write permission on the non-sticky parent still allowed its directory entry to be renamed or removed.
 
-The duplicated PPP underlay decision is centralized in `modem_wan_start_ppp_physical_failure_is_fatal()` in `trunk/user/rc/src/modem_wan_start_policy.h`, used by USB RAS and regular PPP startup. The GNU89 policy regression now asserts a four-case truth table (PPPoE/non-PPPoE × success/failure), explicitly proves PPPoE best-effort behavior and verifies PPTP/L2TP abort before RAS launch.
+Final fix in `e7508d81dded9677065e7b2e1b95ca409ce9a7cb`:
+- Watchdog singleton lock path is now `/tmp/watchdog.lock`.
+- PID 1 provisions `/tmp` as a sticky mode-1777 tmpfs and exclusively creates the root-owned mode-0600 lock before `mdev -s` can launch hotplug workers.
+- Existing lock-file owner, regular-file, link-count, mode, no-follow and `flock` checks remain in force.
+- The shell regression covers exclusive creation, mode 0600, umask preservation, pre-existing-file rejection and symlink rejection. The Python boot contract requires the sticky /tmp guard, lock provisioning and coldplug order; the watchdog integration contract binds the source path.
 
-Key source/test commits in order:
-- `427906e304a6cf47a8f42b74e8c03728f7f2d3b6` — separate WISP association gating from physical WAN/lease status; gate PPP and IPoE.
-- `72c5a66043b26f9b0557e1fd9c1af311b78f7da9` — abort USB RAS on required physical-underlay failure.
-- `8bf04b2ae6cc985091d3d4312e036c063d68878a` — share the PPP physical-failure policy across callers.
-- `5549f70fa8e28cd851aeaf4da696ea24c9bf58c1` — make the C tests assert both policy outcomes and add the truth table.
-- `5973520f53d595a02218d71e7e3f71846a5d01fc` — synchronize firewall status assertions with the shared helper and split call formatting.
-- `63751c87f147078b5e4784d0d0be7e879afb53ca`, `cd8152a8a622042c9165d16b1eef382bd201811a`, `1521ba1643788df6874f905f920a6da29e9d7ff7` — align the WAN DHCP callback workflow's embedded PPP recovery contract with the new helper and normalize C whitespace before comparison.
-- `47d06405194af1c3ccf3921f86805a1da2f8e888` — clarify the shared underlay policy comment.
-
-The intermediate checker-only failures were repaired, not treated as source passes: AP-client source whitespace matching; USB RAS checker duplicate source extraction and regex escaping; PPP recovery checker use of a missing regex import and split C-call formatting; and the DHCP callback workflow's stale pre-helper predicate plus whitespace normalization. The C policy test's previous early-return assertions were replaced with direct assertions so a policy regression cannot silently pass.
+The next engineering task is to finish the exact-source firmware gate, then continue with a distinct caller-backed issue from the roadmap. Do not reopen the already-fixed /var/run lock-path attempts, the WISP/USB RAS startup slice, or the reviewed FTP/service-stop paths without new evidence.
 
 ## Verification boundary
 
-Exact Actions observed:
-- Current main before this handoff, `1521ba1643788df6874f905f920a6da29e9d7ff7`: WAN DHCP callback state stability regression #46987433372 PASS; AI handoff documentation contract #46987433404 PASS; GitHub Actions workflow file-size guard #46987433417 PASS.
-- `5973520f53d595a02218d71e7e3f71846a5d01fc`: WAN route operation status regression #46986755651 PASS. The same SHA's XY-C1 orchestration completed successfully as a host-only run, but Build XY-C1 and TRX/artifact stages were skipped because that commit changed no production input.
-- Production source tree `47d06405194af1c3ccf3921f86805a1da2f8e888`: Process inventory/lifecycle #46987342082 PASS; NVRAM transaction boundary audit #46987342039 PASS; AP/router checked-consumer #46987342048 PASS; USB modem WDM/NDIS #46987342049 PASS. XY-C1 #46987342145 / job 143844571769 was IN_PROGRESS at `Build XY-C1`; TRX verification and artifact upload were still pending at the last poll. Do not claim firmware L3 unless all three stages finish successfully on this source tree.
-- On `8bf04b2`, the WAN DHCP callback check failed on an obsolete `if (!i_pppoe && wanx_status != 0)` contract; its follow-up was updated and exact-SHA #46987433372 on `1521ba1` now passes.
-- No local firmware checkout/compiler/build was available. No physical-router test evidence: L4 remains NOT VERIFIED.
+Exact Actions on source SHA `e7508d81dded9677065e7b2e1b95ca409ce9a7cb`:
+- Watchdog signal lifecycle #46998827473: SUCCESS, including the GNU89/Werror/ASan/UBSan singleton advisory-lock regression and the watchdog lock/PID-publication integration contract.
+- PID 1 mdev hotplug configuration security #46998827546: SUCCESS.
+- Process inventory and lifecycle fail-closed #46998827435: SUCCESS, including the PID 1 required-boot-environment regression.
+- USB storage hotplug stability #46998827549: SUCCESS, including the dev_init lock-before-coldplug contract.
+- Process lifecycle inventory #46998827543: SUCCESS; inventory artifact #15668548633 was produced. Treat this as lexical inventory requiring manual semantic review, not a proof of all lifecycle behavior.
+- NVRAM transaction boundary #46998827385: SUCCESS.
+- AI handoff documentation contract on the pre-documentation source head #46998827395: SUCCESS.
+- XY-C1 firmware validation #46998827581, job 143885518293: IN_PROGRESS at `Build XY-C1`; `Verify TRX output` and artifact upload were still PENDING at the last poll. Firmware L3 is NOT VERIFIED for this source SHA until all three stages pass on this exact SHA.
+- No local firmware checkout/build was available. No physical-router test was run; L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Poll XY-C1 run #46987342145, job 143844571769, for source tree `47d06405194af1c3ccf3921f86805a1da2f8e888`. Confirm `Build XY-C1`, `Verify TRX output`, and artifact upload; if any fails, inspect that exact job's logs and fix only the demonstrated issue. Until all three pass, L3 is NOT VERIFIED.
-2. Re-read the live main SHA and confirm the frozen backup still points to `72f4f157a084f8184b9597ca5bf334b8080e5807`. The handoff documentation commit is a child of `1521ba1643788df6874f905f920a6da29e9d7ff7`; do not assume that parent is still the live head.
-3. Resume the next distinct, caller-backed item in `REFACTOR_ROADMAP.md`; do not repeat the closed WISP/USB RAS source audit or already-passing checker corrections. Preserve the main-only atomic-tree/expected-SHA workflow.
+1. Poll XY-C1 run #46998827581, job 143885518293, for exact source SHA `e7508d81dded9677065e7b2e1b95ca409ce9a7cb`. Confirm `Build XY-C1`, `Verify TRX output` and artifact upload. If any stage fails, inspect that exact job's logs and fix only the demonstrated issue. Do not claim L3 while any stage is pending or failed.
+2. Re-read the live `main` and frozen backup refs. The expected main parent for this documentation checkpoint was `e7508d81dded9677065e7b2e1b95ca409ce9a7cb`; backup must remain `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+3. After the firmware gate is resolved, take the next distinct, caller-backed defect from `REFACTOR_ROADMAP.md`. Avoid repeating the watchdog lock, WISP/USB RAS, and FTP stop-path reviews already completed.
 
 ## Mandatory handoff checkpoint
 
-Before ending, refresh main, frozen backup and exact-head Actions; record only verified outcomes; preserve the complete historical engineering log. Update `SESSION_HANDOFF.md` and prepend `dev_log.md` in one atomic documentation commit. Do not truncate or rotate the root log unless its complete-record count reaches the documented rotation threshold.
+Before ending a session, refresh main, frozen backup and exact-head Actions; record only verified outcomes; preserve the complete historical engineering log. Keep `dev_log.md` newest-first and do not truncate or rotate it before the documented 120-record threshold or size limit. Update `SESSION_HANDOFF.md`, `dev_log.md` and any materially affected roadmap row in one atomic documentation commit. Do not create a follow-up documentation commit solely to record routine CI completion.
 
 ## Cross-session execution mandate
 
-One atomic Git tree/commit per logical slice. Re-fetch `main` before tree creation and immediately before ref update; update only `main` with `force:false` and exact `expected_sha`. Never force-push, create side branches/PRs, or modify the frozen backup.
+One atomic Git tree/commit per logical slice. Re-fetch `main` before tree creation and immediately before ref update; update only `main` with `force:false` and exact `expected_sha`. Never force-push, create side branches/PRs, or modify the frozen backup. When CI is PENDING, continue independent work instead of waiting.
 
----
 # Previous engineering checkpoints and closed-slice history (historical; superseded by the active checkpoint above)
 
 

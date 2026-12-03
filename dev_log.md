@@ -1,3 +1,13 @@
+## 2026-12-02 — Protect watchdog singleton lock in sticky /tmp
+
+- Security review found that the watchdog's root-owned mode-0600 singleton file was still replaceable when placed directly in `/var/run`: that directory is intentionally 0777 and non-sticky, so an unprivileged user can unlink or rename entries. A private child directory below the same non-sticky parent remains vulnerable through its parent entry.
+- Final source commit `e7508d81dded9677065e7b2e1b95ca409ce9a7cb` moves `WD_LOCK_FILE` to `/tmp/watchdog.lock`. PID 1 provisions `/tmp` as a sticky mode-1777 tmpfs; `dev_init.sh` now exclusively pre-creates the root-owned mode-0600 lock before `mdev -s`. The watchdog retains no-follow, owner, mode, link-count and flock validation. Shell and source-contract regressions bind the lock path and creation ordering.
+- Intermediate same-slice commits `2d69c0070e9b949af04e4d3616699a3aaba23576` (direct `/var/run`) and `7a1f7e8b09a8128f8f36b263df64cec5442d2e43` (private `/var/run/.watchdog`) were superseded after review showed the parent directory remained non-sticky. The final correction was a separate atomic commit; no force push or backup mutation.
+- Exact SHA `e7508d81dded9677065e7b2e1b95ca409ce9a7cb`: Watchdog signal lifecycle #46998827473 PASS; PID 1 mdev security #46998827546 PASS; Process lifecycle #46998827435 PASS; USB storage #46998827549 PASS; Process inventory #46998827543 PASS (artifact #15668548633); NVRAM boundary #46998827385 PASS; AI handoff docs #46998827395 PASS on the pre-documentation tree.
+- Exact-head XY-C1 #46998827581 / job 143885518293 remained IN_PROGRESS at `Build XY-C1`; TRX verification and artifact upload were PENDING at the last poll. Do not claim firmware L3 until Build, TRX and artifact all succeed on this exact source SHA. No local firmware build or physical-router test was run; L4 remains NOT VERIFIED. Root log had 100 complete records before this entry and now has 101, so no rotation is required.
+
+---
+
 ## 2026-12-02 — Fail closed on WISP association and required USB RAS underlay failures
 
 - `start_wan()` had a status-domain bug: `launch_wanx()` mixed AP-client association timeout with physical IPv4 setup status, while PPPoE intentionally tolerates a missing physical lease. As a result, PPPoE could continue without a ready WISP/AP-client link. Added `wan_apcli_wait_status_if_needed()` and explicit gates for USB RAS PPP, ordinary PPPoE/PPTP/L2TP and IPoE; a WISP wait error now sets WAN error state, restores WAN runtime identity and skips protocol activation. The physical `launch_wanx()` helper no longer owns the AP-client wait.
