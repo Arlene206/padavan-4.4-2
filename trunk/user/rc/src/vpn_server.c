@@ -39,6 +39,7 @@
 #include "ppp_options_file.h"
 #include "ppp_callback_link_policy.h"
 #include "process_presence_start_policy.h"
+#include "detached_daemon_start_policy.h"
 #include "service_wait_policy.h"
 #include <process_inventory.h>
 #include <process_pidfile.h>
@@ -732,6 +733,50 @@ vpn_server_pptpd_presence(int *scan_error)
 	return presence;
 }
 
+
+static int
+vpn_server_pptpd_rollback_stop(void *context)
+{
+	char *svcs[] = { "pptpd", NULL };
+
+	(void)context;
+	/* Do not call stop_vpn_server_locked(): it also owns shared xl2tpd. */
+	return kill_services(svcs, 3, 1);
+}
+
+static enum process_presence
+vpn_server_pptpd_rollback_scan(void *context, int *scan_error)
+{
+	(void)context;
+	/* Reconcile from a fresh full process inventory after the targeted stop. */
+	return vpn_server_pptpd_presence(scan_error);
+}
+
+static int
+vpn_server_pptpd_start_failure_recover(const char *phase)
+{
+	int failure_errno = errno > 0 ? errno : EIO;
+	int stop_status = 0, scan_error = 0;
+	enum process_presence final_state = PROCESS_PRESENCE_UNKNOWN;
+
+	(void)detached_daemon_start_rollback_with_ops(
+		-1, failure_errno, vpn_server_pptpd_rollback_stop,
+		vpn_server_pptpd_rollback_scan, NULL,
+		&stop_status, &final_state, &scan_error);
+	if (final_state == PROCESS_PRESENCE_ABSENT) {
+		logmessage(VPNS_LOG_NAME,
+			   "PPTP %s failed; targeted daemon rollback confirmed absence (stop_status=%d)",
+			   phase, stop_status);
+	} else {
+		logmessage(VPNS_LOG_NAME,
+			   "PPTP %s rollback incomplete (primary_errno=%d, stop_status=%d, process_state=%d, scan_error=%d)",
+			   phase, failure_errno, stop_status, final_state, scan_error);
+	}
+	/* Cleanup is secondary: retain the launch/readiness error for PID 1. */
+	errno = failure_errno;
+	return -1;
+}
+
 enum process_presence
 firmware_update_vpn_server_presence(int *scan_error)
 {
@@ -1129,9 +1174,15 @@ start_vpn_server_locked(void)
 				   "pptpd launcher failed (status=%d, errno=%d)",
 				   pptpd_status, saved_errno);
 			errno = saved_errno;
-			return -1;
+			return vpn_server_pptpd_start_failure_recover("launcher");
 		}
-		return vpn_server_pptpd_wait_for_start();
+		pptpd_status = vpn_server_pptpd_wait_for_start();
+		if (pptpd_status != 0) {
+			saved_errno = errno > 0 ? errno : EIO;
+			errno = saved_errno;
+			return vpn_server_pptpd_start_failure_recover("readiness");
+		}
+		return 0;
 	}
 
 	return 0;

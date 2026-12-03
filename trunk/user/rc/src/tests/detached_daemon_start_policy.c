@@ -15,6 +15,8 @@ struct fixture {
 	int wait_error;
 	int stop_status;
 	unsigned int stop_count;
+	const char *process_name;
+	unsigned int operation_order;
 };
 
 static enum process_presence
@@ -52,6 +54,87 @@ stop_process(void *context)
 
 	fixture->stop_count++;
 	return fixture->stop_status;
+}
+
+
+static int
+stop_pptpd_target(void *context)
+{
+	struct fixture *fixture = (struct fixture *)context;
+
+	assert(fixture->process_name != NULL);
+	assert(strcmp(fixture->process_name, "pptpd") == 0);
+	fixture->operation_order = fixture->operation_order * 10 + 1;
+	fixture->stop_count++;
+	if (fixture->stop_status != 0)
+		errno = fixture->stop_status;
+	return fixture->stop_status;
+}
+
+static enum process_presence
+scan_pptpd_target(void *context, int *scan_error)
+{
+	struct fixture *fixture = (struct fixture *)context;
+	enum process_presence state;
+
+	assert(fixture->process_name != NULL);
+	assert(strcmp(fixture->process_name, "pptpd") == 0);
+	assert(fixture->operation_order == 1);
+	fixture->operation_order = fixture->operation_order * 10 + 2;
+	state = scan_process(context, scan_error);
+	if (scan_error && *scan_error > 0)
+		errno = *scan_error;
+	return state;
+}
+
+static void
+test_pptpd_failure_recovery_is_targeted_and_reconciles(void)
+{
+	struct fixture fixture;
+	int stop_status = -1;
+	int scan_error = -1;
+	enum process_presence final_state = PROCESS_PRESENCE_UNKNOWN;
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.process_name = "pptpd";
+	fixture.states[0] = PROCESS_PRESENCE_ABSENT;
+	fixture.state_count = 1;
+	errno = 0;
+	assert(detached_daemon_start_rollback_with_ops(
+		-1, ETIMEDOUT, stop_pptpd_target, scan_pptpd_target, &fixture,
+		&stop_status, &final_state, &scan_error) == -1);
+	assert(errno == ETIMEDOUT);
+	assert(fixture.operation_order == 12);
+	assert(fixture.stop_count == 1 && fixture.state_index == 1);
+	assert(stop_status == 0);
+	assert(final_state == PROCESS_PRESENCE_ABSENT);
+	assert(scan_error == 0);
+}
+
+static void
+test_pptpd_recovery_keeps_primary_errno_when_child_remains(void)
+{
+	struct fixture fixture;
+	int stop_status = 0;
+	int scan_error = 0;
+	enum process_presence final_state = PROCESS_PRESENCE_ABSENT;
+
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.process_name = "pptpd";
+	fixture.states[0] = PROCESS_PRESENCE_RUNNING;
+	fixture.errors[0] = EACCES;
+	fixture.state_count = 1;
+	fixture.stop_status = EBUSY;
+	errno = 0;
+	assert(detached_daemon_start_rollback_with_ops(
+		-1, ETIMEDOUT, stop_pptpd_target, scan_pptpd_target, &fixture,
+		&stop_status, &final_state, &scan_error) == -1);
+	assert(errno == ETIMEDOUT);
+	assert(fixture.operation_order == 12);
+	assert(fixture.stop_count == 1 && fixture.state_index == 1);
+	assert(stop_status == EBUSY);
+	assert(final_state == PROCESS_PRESENCE_RUNNING);
+	assert(scan_error == EACCES);
 }
 
 static void
@@ -265,6 +348,8 @@ main(void)
 {
 	test_launcher_failure_is_preserved_without_probing();
 	test_failed_start_rolls_back_and_preserves_primary_error();
+	test_pptpd_failure_recovery_is_targeted_and_reconciles();
+	test_pptpd_recovery_keeps_primary_errno_when_child_remains();
 	test_running_child_after_failed_cleanup_keeps_primary_status();
 	test_unknown_rollback_inventory_preserves_primary_status();
 	test_successful_start_skips_rollback();

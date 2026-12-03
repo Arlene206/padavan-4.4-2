@@ -17,6 +17,8 @@ on:
       - 'trunk/user/shared/src/process_inventory.c'
       - 'trunk/user/shared/src/process_inventory.h'
       - 'trunk/user/rc/src/process_presence_start_policy.h'
+      - 'trunk/user/rc/src/tests/detached_daemon_start_policy.c'
+      - 'trunk/user/rc/src/detached_daemon_start_policy.h'
       - 'trunk/user/rc/src/tests/process_presence_start_policy.c'
       - 'trunk/user/rc/src/service_wait_policy.h'
       - 'trunk/user/rc/src/tests/service_wait_policy.c'
@@ -91,6 +93,8 @@ on:
       - 'trunk/user/shared/src/process_inventory.c'
       - 'trunk/user/shared/src/process_inventory.h'
       - 'trunk/user/rc/src/process_presence_start_policy.h'
+      - 'trunk/user/rc/src/tests/detached_daemon_start_policy.c'
+      - 'trunk/user/rc/src/detached_daemon_start_policy.h'
       - 'trunk/user/rc/src/tests/process_presence_start_policy.c'
       - 'trunk/user/rc/src/tests/service_wait_policy.c'
       - 'trunk/user/rc/src/service_wait_policy.h'
@@ -322,6 +326,15 @@ jobs:
             -I trunk/user/rc/src trunk/user/rc/src/tests/rc_io_retry_policy.c \
             -o /tmp/rc-io-retry-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/rc-io-retry-policy
+      - name: Compile and run PPTP detached-daemon rollback reconciliation regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src -I trunk/user/shared/src \
+            trunk/user/rc/src/tests/detached_daemon_start_policy.c \
+            -o /tmp/pptpd-detached-rollback
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/pptpd-detached-rollback
       - name: Verify VPN lifecycle serialization and caller integration
         run: python3 scripts/check_vpn_server_lifecycle.py
 
