@@ -10,7 +10,8 @@
 #include "route_status_policy.h"
 #include "vpn_client_callback_policy.h"
 
-#define VPN_CLIENT_ROUTE_LEASE_FILE "/var/run/vpnc-route.lease"
+#define VPN_CLIENT_ROUTE_LEASE_DIRECTORY "/tmp/vpnc"
+#define VPN_CLIENT_ROUTE_LEASE_FILE VPN_CLIENT_ROUTE_LEASE_DIRECTORY "/route.lease"
 #define VPN_CLIENT_ROUTE_LEASE_LINE_SIZE 128
 #define VPN_CLIENT_ROUTE_IFNAME_SIZE 16
 #define VPN_CLIENT_ROUTE_IPV4_SIZE 16

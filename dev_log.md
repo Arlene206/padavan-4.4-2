@@ -1,3 +1,13 @@
+## 2026-12-03 — Add secure VPN client route-lease file I/O
+
+- Parent main SHA: f9574474723f95b10dfd155ccf10c42bd8491ad5.
+- Added `vpn_client_route_lease_file.h` to atomically publish canonical route leases through a pinned no-symlink parent directory, fsync file and parent metadata, and validate owner, regular-file type, single-link count and exact 0600 mode on read/removal.
+- Use a private volatile `/tmp/vpnc` directory rather than assuming `/var/run` has no symlink components; this state tracks routes that disappear on reboot.
+- Added ASan/UBSan regressions for round-trip/atomic replacement/removal, symlink refusal, permissive-mode refusal, hard-link refusal and malformed-state retention. Added the helper/test to both focused-workflow path filters and the VPN job.
+- Route-policy parser width defect was fixed in `f9574474723f95b10dfd155ccf10c42bd8491ad5`; exact-head VPN lifecycle #47103340166 passed. This helper commit's Actions are pending. Production up/down/stop wiring is still next; no local C execution or firmware/hardware validation is claimed.
+
+---
+
 ## 2026-12-03 — Add persistent VPN client PPP route-lease policy
 
 - Base main SHA: 2cded457d66da0901fc409fa05535b7869fb2c17.

@@ -33,6 +33,8 @@ on:
       - 'trunk/user/rc/src/vpn_client_callback_policy.h'
       - 'trunk/user/rc/src/tests/vpn_client_callback_policy.c'
       - 'trunk/user/rc/src/vpn_client_route_lease_policy.h'
+      - 'trunk/user/rc/src/vpn_client_route_lease_file.h'
+      - 'trunk/user/rc/src/tests/vpn_client_route_lease_file.c'
       - 'trunk/user/rc/src/tests/vpn_client_route_lease_policy.c'
       - 'trunk/user/rc/src/tests/vpn_server_callback_policy.c'
       - 'trunk/user/pppd/ppp-2.4.7/pppd/ipcp.c'
@@ -106,6 +108,8 @@ on:
       - 'trunk/user/rc/src/vpn_client_callback_policy.h'
       - 'trunk/user/rc/src/tests/vpn_client_callback_policy.c'
       - 'trunk/user/rc/src/vpn_client_route_lease_policy.h'
+      - 'trunk/user/rc/src/vpn_client_route_lease_file.h'
+      - 'trunk/user/rc/src/tests/vpn_client_route_lease_file.c'
       - 'trunk/user/rc/src/tests/vpn_client_route_lease_policy.c'
       - 'trunk/user/rc/src/tests/vpn_server_callback_policy.c'
       - 'trunk/user/pppd/ppp-2.4.7/pppd/ipcp.c'
@@ -204,6 +208,15 @@ jobs:
             -o /tmp/vpn-client-route-lease-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             /tmp/vpn-client-route-lease-policy
+      - name: Compile and run secure VPN client route lease file regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/vpn_client_route_lease_file.c \
+            -o /tmp/vpn-client-route-lease-file
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/vpn-client-route-lease-file
       - name: Compile and run bounded VPN client control FIFO regression
         run: |
           set -eu

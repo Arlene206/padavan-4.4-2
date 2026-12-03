@@ -27,13 +27,13 @@ The checkpoint is mandatory; a document edit is conditional. Every session must 
 
 A reusable VPN client PPP route-lease policy and its regression have been added as the first part of the client skipped-callback cleanup slice. It captures the exact interface, gateway, split-default route intent and optional remote network/mask in a versioned canonical record. It validates pppN identity and IPv4 text, replays all independent routes, treats EEXIST/ESRCH as idempotent, and retains the first error while continuing the remaining operations.
 
-The focused VPN workflow now compiles/runs the new policy test under ASan/UBSan and watches both new paths on push and pull_request. This commit is the policy/test foundation only: vpn_client.c is not yet wired to persist/replay the file. The next source task is to add secure atomic /var/run/vpnc-route.lease I/O and call it before route installs, from the down callback, and after PPP stop before clearing status.
+The route-intent policy test initially exposed a version-token parser bug (`VCL1` was read with a three-character `%s` width); the parser now reads the complete four-character token and the exact-head VPN workflow passed on `f9574474723f95b10dfd155ccf10c42bd8491ad5` (#47103340166). A secure file-I/O layer now stages and fsyncs the canonical record through a pinned no-symlink parent directory, validates owner/type/single-link/exact-0600 mode on read/removal, and refuses symlinks, hard links, malformed data and oversized files. The dedicated directory is `/tmp/vpnc` (private and volatile, matching route lifetime), avoiding assumptions about `/var/run` symlink layout. Its ASan/UBSan regression is wired into the focused VPN workflow. Production `vpn_client.c` callbacks and stop-owner replay remain the next task.
 
 ## Exact-SHA validation state
 
 - Server cleanup base 2cded457d66da0901fc409fa05535b7869fb2c17: VPN lifecycle #47101405411 PASS. The earlier #47100776750 failure was a stale down-callback order contract, corrected by a checker-only descendant.
 - AI handoff documentation #47100776327 PASS on the prior documentation ancestor. 802.1x #47100776727, MiniUPnP UDP #47100776329, select descriptor #47100776540 and NFQUEUE #47100776467 PASS.
-- This policy/test foundation commit is new; its exact-head route-lease C test and workflow result are PENDING until Actions report.
+- Route-policy parser correction `f9574474723f95b10dfd155ccf10c42bd8491ad5`: VPN lifecycle #47103340166 PASS; AP/router #47103340145 PASS; Process inventory #47103340243 PASS. NVRAM audit #47103340172 was still IN_PROGRESS at last poll. The secure file-helper commit is a new exact-head test target; Actions pending.
 - The server production delta and new client route integration have no current exact-source XY-C1 Build/TRX/artifact result. L3 is NOT VERIFIED. No local C test, firmware build or physical-router check is claimed.
 
 
