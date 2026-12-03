@@ -119,7 +119,7 @@ assert "free(config.pppd_options);" in start
 assert "pptp_server" in start
 assert "vpn_client_pppd_start_policy_prepare_route_lease" in pppd_start_policy
 assert "test_route_lease_preflight_only_replays_for_absent_session" in pppd_start_test
-assert "firmware_update_vpn_client_presence(&scan_error)" in start
+assert "firmware_update_vpn_client_presence(&l2tp_scan_error)" in start
 assert "VPN client PPP session is already running; leaving its route lease untouched" in start
 assert "cannot verify VPN client PPP ownership; refusing startup" in start
 assert "refusing VPN client startup while previous route lease cleanup is pending" in start

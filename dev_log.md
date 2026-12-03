@@ -1,3 +1,14 @@
+## 2026-12-03 — Align NVRAM checker with cross-protocol PPP-owner preflight
+
+- Parent main SHA: 720839b61270a1cba1c9473da355ddd9e07f999f.
+- Exact 720839b61270a1cba1c9473da355ddd9e07f999f: the compiled PPPD route-preflight and combined-owner policy tests passed, as did the PPPD source-order contract. VPN lifecycle then failed at scripts/check_vpn_client_nvram_state.py line 122 because one assertion still expected firmware_update_vpn_client_presence(&scan_error), while production now uses the independent &l2tp_scan_error output.
+- Updated the single stale checker token. No production code or C test changed in this follow-up.
+- Exact 720839 AI handoff #47110608466 PASS; PPP options #47110608507, UDP #47110608548, NFQUEUE #47110608363, 802.1x #47110608476, AP/router #47110608413, firewall #47110608463, WAN route #47110608493 and DNSMasq #47110608709 PASS. Process inventory #47110608353 and XY-C1 #47110608369 were still running at last poll.
+- d959 production XY-C1 run #47108554465 remains the meaningful build candidate: input detector passed, Build XY-C1 in progress, TRX and artifact steps pending. c232 checker-only XY run #47108995722 skipped those steps.
+- Exact-head VPN validation for this checker correction is pending; no local build or hardware result is claimed.
+
+---
+
 ## 2026-12-03 — Gate all VPN protocol starts on both PPP owners
 
 - Parent main SHA: 983d134014fe66555bdb91b9ef60d11e542d1c5b.

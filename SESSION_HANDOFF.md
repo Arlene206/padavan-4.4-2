@@ -12,28 +12,25 @@ Before context exhaustion, inspect live main, exact-head Actions, active source/
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; development writes target main.
-- Saved PPP route-lease startup gate: d9592822d682e686ee722eebfd972516b9f378ac. Checker follow-ups: c232def3789a9f3a5f30f8b7fae1e234dd783e11 and 983d134014fe66555bdb91b9ef60d11e542d1c5b.
+- Cross-protocol saved-route gate: 720839b61270a1cba1c9473da355ddd9e07f999f.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; untouched.
 - Do not repeat route-lease file security or WAN route-status checker work.
 
 ## Active task
 
-Exact head 983d134014fe66555bdb91b9ef60d11e542d1c5b passed VPN lifecycle #47109284951 and AI handoff #47109285011. MiniUPnP UDP #47109285041, NFQUEUE #47109285158, select #47109284954 and 802.1x #47109284934 also passed. VPN lifecycle covered the new PPP preflight policy, source contracts, NVRAM/DNS integration, control FIFO, xl2tpd start gate and lifecycle serialization.
+The start path now probes both the PPTP pppd link-name identity and the L2TP endpoint ownership snapshot before protocol selection. A live PPP owner preserves its route lease; only ABSENT/ABSENT permits exact saved-route replay. UNKNOWN or incomplete replay blocks startup. This gate runs before the disabled-client return and the OpenVPN branch, so direct protocol switches cannot bypass it.
 
-A further review found that start_vpn_client_locked() returned directly to start_openvpn_client() before the new PPP route-lease preflight. A direct start notification after switching a profile from PPTP/L2TP to OpenVPN could therefore start OpenVPN and clear DNS/runtime state while the old PPP session still owned the saved route lease. The previous gate also returned early when the VPN client was disabled, leaving stale-lease cleanup to another stop path.
-
-This commit moves the gate ahead of both early returns. It independently probes the PPTP link-name pidfile and L2TP endpoint ownership. A combined tri-state policy allows replay only when both probes say ABSENT; RUNNING means an existing PPP owner must remain untouched; every other combination is UNKNOWN/fail-closed. The C matrix covers ABSENT/ABSENT, RUNNING on either probe, RUNNING plus UNKNOWN, UNKNOWN plus ABSENT, UNKNOWN/UNKNOWN and invalid enum states. Cleanup failure continues to block OpenVPN and PPP before runtime-state mutation.
-
-The route lease is volatile under /tmp/vpnc/route.lease. A full reboot discards both /tmp state and the kernel route table; a process-only rc restart preserves them and needs replay before launching another protocol.
+The compiled PPPD policy regression on 720839b61270a1cba1c9473da355ddd9e07f999f passed, as did the PPPD source-order contract. VPN lifecycle then stopped at scripts/check_vpn_client_nvram_state.py line 122 because one assertion still expected the old variable name &scan_error instead of the new &l2tp_scan_error. This follow-up changes that stale checker expectation only; production logic and the C policy matrix are unchanged.
 
 ## Verification boundary
 
-- Exact head 983d134014fe66555bdb91b9ef60d11e542d1c5b: VPN lifecycle #47109284951 PASS; AI handoff #47109285011 PASS; MiniUPnP UDP #47109285041 PASS; NFQUEUE #47109285158 PASS; select #47109284954 PASS; 802.1x #47109284934 PASS.
-- NVRAM transaction audit #47108554760 and process inventory #47108554738 on d9592822d682e686ee722eebfd972516b9f378ac: PASS.
-- XY-C1 production run #47108554465 remains IN_PROGRESS on d9592822d682e686ee722eebfd972516b9f378ac. Its production-input detector passed and Build XY-C1 is IN_PROGRESS; TRX verification and artifact upload are pending.
-- XY-C1 run #47108995722 on checker-only c232def3789a9f3a5f30f8b7fae1e234dd783e11 completed SUCCESS, but Build XY-C1, TRX verification and artifact upload were skipped because no production input changed.
-- No local host build/test or hardware result is claimed. L3 awaits the d959 build/TRX/artifact; L4 router flash/boot/runtime is NOT VERIFIED.
+- Parent 983d134014fe66555bdb91b9ef60d11e542d1c5b: VPN lifecycle #47109284951 PASS; AI handoff #47109285011 PASS; MiniUPnP UDP #47109285041, NFQUEUE #47109285158, select #47109284954 and 802.1x #47109284934 PASS.
+- Exact 720839b61270a1cba1c9473da355ddd9e07f999f: AI handoff #47110608466 PASS; PPP options #47110608507 PASS; MiniUPnP UDP #47110608548 PASS; NFQUEUE #47110608363 PASS; 802.1x #47110608476 PASS; AP/router #47110608413 PASS; firewall #47110608463 PASS; WAN route #47110608493 PASS; DNSMasq #47110608709 PASS.
+- VPN lifecycle #47110608414 failed only at the stale Python source assertion described above. Before that line, all C regressions (including the new combined PPP-owner matrix), PPPD source integration and previous VPN regressions passed.
+- Process inventory #47110608353 was still in progress at last poll. XY-C1 #47110608369 was still in progress before its detector/build phase.
+- Separate production XY-C1 run #47108554465 on d9592822d682e686ee722eebfd972516b9f378ac: production-input detector passed, Build XY-C1 in progress, TRX verification and artifact upload pending. Checker-only XY run #47108995722 skipped build/TRX/artifact and is not firmware evidence.
+- No local host build/test or hardware result is claimed. L3 awaits a successful production cross-build, TRX verification and uploaded artifact; L4 router flash/boot/runtime remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head VPN lifecycle and AI runs for the new cross-protocol gate. Confirm the compiled tri-state matrix, NVRAM checker, PPPD checker and OpenVPN-before-start order. Inspect the pending d959 XY-C1 build/TRX/artifact run. Then review direct-start and disabled-service teardown paths for remaining stale lease recovery gaps; keep the frozen backup untouched.
+Fetch live main and exact-head VPN lifecycle, AI handoff, process inventory and XY-C1 Actions for the checker follow-up. Confirm the updated NVRAM source contract and cross-protocol gate pass. Check whether the d959 production build completed, verify TRX and artifact if present. Continue crash/reboot route-lease and direct-start cleanup review; keep the frozen backup untouched.
