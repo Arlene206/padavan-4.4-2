@@ -11,8 +11,18 @@
 #include "dhcp6c_callback_generation_policy.h"
 
 static void
-test_start_preflight_requires_a_proven_absent_client(void)
+test_start_rollback_only_owns_a_live_client_from_this_attempt(void)
 {
+	assert(dhcp6c_callback_start_owns_client(0, 0, 0) == 1);
+	assert(dhcp6c_callback_start_owns_client(0, 1, 0) == 0);
+	assert(dhcp6c_callback_start_owns_client(0, 1, EIO) == 1);
+	assert(dhcp6c_callback_start_owns_client(-1, 0, 0) == 0);
+	assert(dhcp6c_callback_start_owns_client(-1, 1, EIO) == 0);
+	assert(dhcp6c_callback_start_owns_client(0, 2, EIO) == 0);
+}
+
+static void
+test_start_preflight_requires_a_proven_absent_client(void){
 	assert(dhcp6c_start_presence_status(1, 0, 0) == 0);
 	assert(dhcp6c_start_presence_status(0, 1, 0) == EBUSY);
 	assert(dhcp6c_start_presence_status(0, 0, EACCES) == EACCES);
@@ -456,6 +466,7 @@ test_successful_stop_invalidates_waiting_old_callback_generation(void)
 
 int main(void)
 {
+	test_start_rollback_only_owns_a_live_client_from_this_attempt();
 	test_start_preflight_requires_a_proven_absent_client();
 	test_strict_generation_parsing_and_interface_identity();
 	test_generation_overflow_and_format();

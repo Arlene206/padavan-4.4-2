@@ -1586,7 +1586,7 @@ int wan6_up(char *wan_ifname, int unit)
 	int ipv6_type, allow_ra = 0, status, operation_status;
 	int wan_dhcp_enabled = 0, wan_priv_enabled = 0, privacy_enabled = 0;
 	int address_added, radv_touched;
-	int autoconf_touched, privacy_touched, dhcp6_start_attempted;
+	int autoconf_touched, privacy_touched, dhcp6_client_started;
 	int identity_publish_failed, rollback_status;
 	struct wan6_native_route_state native_routes;
 	struct wan6_native_route_delete_context route_delete_context;
@@ -1763,7 +1763,7 @@ int wan6_up(char *wan_ifname, int unit)
 	radv_touched = 0;
 	autoconf_touched = 0;
 	privacy_touched = 0;
-	dhcp6_start_attempted = 0;
+	dhcp6_client_started = 0;
 	identity_publish_failed = 0;
 	rollback_status = 0;
 
@@ -1821,8 +1821,7 @@ int wan6_up(char *wan_ifname, int unit)
 			failure = "wait for native DHCPv6 interface readiness";
 			goto native_failed;
 		}
-		dhcp6_start_attempted = 1;
-		WAN6_NATIVE_CHECK(start_dhcp6c(wan_ifname),
+		WAN6_NATIVE_CHECK(start_dhcp6c(wan_ifname, &dhcp6_client_started),
 				  "start native DHCPv6 client");
 	} else {
 		errno = EINVAL;
@@ -1840,7 +1839,7 @@ int wan6_up(char *wan_ifname, int unit)
 	return 0;
 
 native_failed:
-	if (dhcp6_start_attempted) {
+	if (dhcp6_client_started) {
 		operation_status = stop_dhcp6c();
 		if (operation_status != 0) {
 			logmessage("WAN IPv6", "failed to stop partially started DHCPv6 client (status=%d)",
@@ -2209,7 +2208,7 @@ int dhcp6c_main(int argc, char **argv)
 	return 0;
 }
 
-int start_dhcp6c(char *wan_ifname)
+int start_dhcp6c(char *wan_ifname, int *client_started)
 {
 	char wan6_hwaddr_snapshot[32] = {0};
 	struct nvram_transaction wan6_hwaddr_transaction;
@@ -2222,7 +2221,8 @@ int start_dhcp6c(char *wan_ifname)
 	};
 	FILE *fp;
 	int duid_fd, session_fd, start_status, unlock_status;
-	int client_stop_required, client_stop_status;
+	int client_stop_required, client_stop_status = 0;
+	int launch_status;
 	int wan6_dhcp, dns6_auto, lan6_auto, setting_values[3], settings_status;
 	int sla_id, sla_len;
 	int duid_error, saved_errno, start_errno, cleanup_errno;
@@ -2240,6 +2240,11 @@ int start_dhcp6c(char *wan_ifname)
 	char staged_path[] = "/etc/.dhcp6c.conf.XXXXXX";
 	char generation_text[sizeof(unsigned long) * CHAR_BIT + 2];
 
+	if (!client_started) {
+		errno = EINVAL;
+		return -1;
+	}
+	*client_started = 0;
 	if (!wan_ifname || !wan_ifname[0]) {
 		errno = EINVAL;
 		return -1;
@@ -2457,7 +2462,8 @@ int start_dhcp6c(char *wan_ifname)
 		goto session_failed;
 
 	logmessage("DHCPv6 WAN Client", "starting on wan (%s) ...", wan_ifname);
-	start_status = eval("/sbin/dhcp6c", "-D", "LL", wan_ifname);
+	launch_status = eval("/sbin/dhcp6c", "-D", "LL", wan_ifname);
+	start_status = launch_status;
 	start_errno = errno;
 	env_cleanup_status = dhcp6c_callback_environment_clear(
 		DHCP6C_CALLBACK_IFNAME_ENV, DHCP6C_CALLBACK_GENERATION_ENV, unsetenv);
@@ -2465,7 +2471,7 @@ int start_dhcp6c(char *wan_ifname)
 	saved_errno = dhcp6c_callback_start_errno(start_status, start_errno,
 							 env_cleanup_status, cleanup_errno);
 	client_stop_required = dhcp6c_callback_start_requires_stop(
-		start_status, env_cleanup_status);
+		launch_status, env_cleanup_status);
 	if (env_cleanup_status != 0) {
 		if (client_stop_required)
 			start_status = -1;
@@ -2484,6 +2490,8 @@ int start_dhcp6c(char *wan_ifname)
 					   "failed to stop client after callback environment cleanup failure (status=%d)",
 					   client_stop_status);
 		}
+		*client_started = dhcp6c_callback_start_owns_client(
+			launch_status, client_stop_required, client_stop_status);
 		unlock_status = dhcp6c_callback_session_unlock(session_fd);
 		if (unlock_status != 0)
 			logmessage("DHCPv6 WAN Client",
@@ -2494,6 +2502,8 @@ int start_dhcp6c(char *wan_ifname)
 		return start_status;
 	}
 
+	*client_started = dhcp6c_callback_start_owns_client(
+		launch_status, 0, 0);
 	unlock_status = dhcp6c_callback_session_unlock(session_fd);
 	if (unlock_status != 0) {
 		logmessage("DHCPv6 WAN Client",

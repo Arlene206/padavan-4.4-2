@@ -102,6 +102,18 @@ dhcp6c_callback_start_requires_stop(int start_status, int cleanup_status)
 	return start_status == 0 && cleanup_status != 0;
 }
 
+/* Does this attempt still own a live process that rollback must stop? */
+static int
+dhcp6c_callback_start_owns_client(int launch_status, int cleanup_attempted,
+					  int cleanup_status)
+{
+	if (cleanup_attempted == 0)
+		return launch_status == 0;
+	if (cleanup_attempted == 1)
+		return launch_status == 0 && cleanup_status != 0;
+	return 0;
+}
+
 
 /* Always attempt both cleanups; preserve the first failure for the caller. */
 static int
