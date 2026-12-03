@@ -499,14 +499,6 @@ assert router.index(autostart_dispatch) < router.index("one or more boot service
 assert 'system("/etc/storage/started_script.sh &")' not in router
 assert 'system("/usr/bin/autostart.sh &")' not in router
 assert router.index("one or more boot service startup operations failed") < router.index("return init_router_result_from_boot_status")
-led_notify_call = router.index("int led_notify_status = notify_leds_detect_link();")
-led_notify_gate = router.index("if (led_notify_status != 0)", led_notify_call)
-led_notify_merge = re.search(
-    r"rc_first_service_start_status\s*\(\s*boot_services_status\s*,\s*led_notify_status\s*\)",
-    router[led_notify_call:])
-assert led_notify_merge, "initial detect_link LED notification failure is not included in boot result"
-assert led_notify_call < led_notify_gate < led_notify_call + led_notify_merge.start()
-assert led_notify_call + led_notify_merge.start() < router.index("int optware_start_status = start_rwfs_optware();")
 assert "copyscripts_ca_status=0" in copyscripts
 assert "if ! install_ca_trust_store; then" in copyscripts
 assert "copyscripts_ca_status=1" in copyscripts
@@ -836,14 +828,6 @@ assert router.index(autostart_dispatch) < router.index("one or more boot service
 assert 'system("/etc/storage/started_script.sh &")' not in router
 assert 'system("/usr/bin/autostart.sh &")' not in router
 assert router.index("one or more boot service startup operations failed") < router.index("return init_router_result_from_boot_status")
-led_notify_call = router.index("int led_notify_status = notify_leds_detect_link();")
-led_notify_gate = router.index("if (led_notify_status != 0)", led_notify_call)
-led_notify_merge = re.search(
-    r"rc_first_service_start_status\s*\(\s*boot_services_status\s*,\s*led_notify_status\s*\)",
-    router[led_notify_call:])
-assert led_notify_merge, "initial detect_link LED notification failure is not included in boot result"
-assert led_notify_call < led_notify_gate < led_notify_call + led_notify_merge.start()
-assert led_notify_call + led_notify_merge.start() < router.index("int optware_start_status = start_rwfs_optware();")
 assert "copyscripts_ca_status=0" in copyscripts
 assert "if ! install_ca_trust_store; then" in copyscripts
 assert "copyscripts_ca_status=1" in copyscripts

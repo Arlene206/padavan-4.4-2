@@ -2226,8 +2226,6 @@ init_router(void)
 			logmessage(LOGNAME,
 				   "initial detect_link LED refresh notification failed (status=%d errno=%d)",
 				   led_notify_status, errno);
-		boot_services_status = rc_first_service_start_status(
-			boot_services_status, led_notify_status);
 	}
 
 	{
