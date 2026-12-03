@@ -454,7 +454,8 @@ assert "directory_status = init_router_result_from_chdir(chdir_result, chdir_err
 assert "errno = 0" in loop
 assert "if (directory_status != 0)" in loop
 assert "PID 1 working-directory setup failed" in loop
-assert not re.search(r'(?m)^\s*chdir\("/"\);\s*
+assert all(line.strip() != 'chdir("/");' for line in loop.splitlines()),
+       "PID 1 must not use an unchecked standalone chdir call"
 assert "init_router_result_from_chdir" in result_policy
 assert "init_router_result_from_chdir(-1, ENOENT)" in result_test
 assert "init_router_result_from_chdir(-1, 0)" in result_test

@@ -1270,7 +1270,7 @@ for name in ("scutclient", "mentohust", "ttyd", "ss", "ss_tunnel",
             restart_body.index("return stop_status;") < restart_body.index(start_call),
             "manual stop/start wrapper must not launch after failed stop: " + name)
 
- holds one shell-level lock across its entire restart transaction;
+# SmartDNS holds one shell-level lock across its entire restart transaction;
 # the C wrapper must not split that transaction into separate stop/start calls.
 smartdns_restart = body(services, "int restart_smartdns(void)")
 require('return eval("/usr/bin/smartdns.sh","restart");' in smartdns_restart and

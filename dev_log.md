@@ -1,3 +1,14 @@
+## 2026-12-03 — Fix PID 1 checker syntax, storage checker indentation and mandatory handoff gate
+
+- Parent main SHA: ba2e1662b14ff045725341f979c701357cd6d4e3.
+- ba2e Process integration #47156122771, PID 1 mdev #47156122859 and AliyunDrive WebDAV #47156122805 all failed because `check_dev_init_boot.py:457` contained an unterminated regex string after an escaping mistake. Replaced it with an exact per-line predicate that rejects only a standalone unchecked `chdir("/");` call while allowing the valid result-capturing assignment.
+- ba2e storage hotplug #47156122813 failed at `check_storage_safe_remove.py:1273`: the SmartDNS comment lost its initial comment marker, producing an indented plain-text line. Restored the comment; no production source changed.
+- ba2e AI handoff docs #47156122741 failed because the handoff omitted the exact mandatory-checkpoint heading and wording required by `check_ai_handoff_docs.py`. Restored that section and the standard Active task heading.
+- ba2e HTTPD #47156122863, MiniUPnP select #47156122709, NFQUEUE #47156122782, UDP #47156122819, 802.1x #47156122781, workflow-size guard #47156122803 passed. ba2e XY-C1 #47156122679 passed host-only and skipped firmware build/TRX/artifact; it is not new L3 evidence for d90 product source.
+- d90 XY-C1 #47154784815 remained IN_PROGRESS at last poll. L3 for the PID 1 chdir production change is not yet confirmed. Physical L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Repair storage checker syntax and PID 1 chdir CI expectations
 
 - Parent main SHA: d90e0fb2d3d1df73984d947b0aebe74aa9925f0c.
