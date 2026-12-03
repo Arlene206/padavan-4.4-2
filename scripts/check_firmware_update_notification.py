@@ -53,10 +53,19 @@ assert "snapshot->observed_mask = 0;" in service_snapshot_policy
 assert "PROCESS_PRESENCE_UNKNOWN" in service_snapshot_test
 background_restore = block(rc_source, "firmware_update_restore_background_services(")
 assert all(name in background_restore for name in (
-    "start_crond()", "start_infosvr()", "start_rstats()",
-    "notify_run_detect_internet(0)", "start_lltd()", "start_networkmap(0)",
-    "start_scutclient", "start_mentohust", "start_vlmcsd", "start_iperf3"
+    "start_crond", "start_infosvr", "start_rstats",
+    "firmware_update_start_detect_internet", "start_lltd",
+    "firmware_update_start_networkmap", "start_scutclient",
+    "start_mentohust", "start_vlmcsd", "start_iperf3",
+    "start_8021x_rt", "start_8021x_wl", "start_auth_kabinet_if_configured",
+    "firmware_update_start_pppoe_relay", "start_upnp",
+    "firmware_update_restore_eapol_service",
+    "firmware_update_restore_usb_printer_service"
 ))
+detect_internet_starter = block(rc_source, "firmware_update_start_detect_internet(void)")
+networkmap_starter = block(rc_source, "firmware_update_start_networkmap(void)")
+assert "notify_run_detect_internet(0)" in detect_internet_starter
+assert "start_networkmap(0)" in networkmap_starter
 assert "firmware_update_service_restore_order(" in background_restore
 assert flash.count("firmware_update_restore_background_services(&background_services)") >= 9
 assert flash.index("firmware_update_snapshot_background_services(&background_services)") < flash.index(
