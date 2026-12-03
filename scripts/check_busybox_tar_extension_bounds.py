@@ -64,6 +64,9 @@ def main():
             and 'bb_error_msg_and_die("unsupported global PAX path attribute")' in malformed_pax
             and 'bb_error_msg_and_die("unsupported global PAX linkpath attribute")' in malformed_pax,
             "global PAX member path/link overrides must fail before the next member")
+    require('archive_handle->tar__longname = value[0] ? xstrdup(value) : NULL;' in malformed_pax
+            and 'archive_handle->tar__linkname = value[0] ? xstrdup(value) : NULL;' in malformed_pax,
+            "empty per-file PAX path/linkpath values must clear earlier GNU/PAX overrides")
     require('if (!global && is_prefixed_with(value, "linkpath="))' in malformed_pax
             and 'sizeof("linkpath=") - 1' in malformed_pax
             and "free(archive_handle->tar__linkname);" in malformed_pax
@@ -153,6 +156,11 @@ def main():
             and "global PAX %s was silently accepted" in integration
             and "global PAX %s allowed following member" in integration
             and "unrelated global PAX comment was rejected" in integration
+            and "assert_pax_override_order_and_empty_value_deletion" in integration
+            and "last PAX path record did not override prior name metadata" in integration
+            and "last PAX linkpath record did not override prior link metadata" in integration
+            and "empty PAX path did not restore the ustar member name" in integration
+            and "empty PAX linkpath did not use the ustar hardlink target" in integration
             and "hardlink ownership restoration followed the symlink into an outside file" in integration
             and "hardlink permission restoration followed the symlink into an outside file" in integration,
             "archive integration must prove hardlinks to symlinks do not chmod external targets")

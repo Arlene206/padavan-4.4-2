@@ -134,7 +134,8 @@ static int process_pax_hdr(archive_handle_t *archive_handle, unsigned sz, int gl
 		if (!global && is_prefixed_with(value, "path=")) {
 			value += sizeof("path=") - 1;
 			free(archive_handle->tar__longname);
-			archive_handle->tar__longname = xstrdup(value);
+			/* An empty PAX value deletes a prior GNU/PAX name override. */
+			archive_handle->tar__longname = value[0] ? xstrdup(value) : NULL;
 			continue;
 		}
 
@@ -145,7 +146,8 @@ static int process_pax_hdr(archive_handle_t *archive_handle, unsigned sz, int gl
 		if (!global && is_prefixed_with(value, "linkpath=")) {
 			value += sizeof("linkpath=") - 1;
 			free(archive_handle->tar__linkname);
-			archive_handle->tar__linkname = xstrdup(value);
+			/* An empty PAX value deletes a prior GNU/PAX link override. */
+			archive_handle->tar__linkname = value[0] ? xstrdup(value) : NULL;
 			continue;
 		}
 #endif

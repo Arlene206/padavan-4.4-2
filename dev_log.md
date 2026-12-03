@@ -1,3 +1,12 @@
+## 2026-12-04 — Honor PAX empty-value deletion and extension precedence
+
+- POSIX specifies that a zero-length extended-header value deletes the matching ustar field and any previously entered extended-header value; within an x header the last conflicting record wins.
+- Before this change, `path=` and `linkpath=` were stored as allocated empty strings, blocking fallback to raw ustar name/linkname and potentially leaving an empty effective path/target. They now free the prior GNU/PAX override and leave the pending slot NULL for an empty value.
+- Regression covers PAX records following GNU L/K, duplicate path/linkpath keys in a single x header (last value wins), and empty path/linkpath clearing prior GNU metadata with successful ustar fallback and hardlink inode identity.
+- Parent `d993738c00fdd91016ccd1787a8ad7edc8c2299a`: exact-head BusyBox tar #47201395240 PASS. This commit needs exact-head validation.
+
+---
+
 ## 2026-12-04 — Reject unsupported global PAX member-identity overrides
 
 - BusyBox does not keep persistent global PAX `path` or `linkpath` state. Silently ignoring those keys leaves the archive interpreted differently from POSIX; partially applying them without state and type-scoped handling could redirect later members or leak link targets across entry types.

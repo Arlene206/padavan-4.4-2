@@ -1001,6 +1001,145 @@ def assert_global_pax_path_and_linkpath_are_rejected(busybox):
             )
 
 
+
+def assert_pax_override_order_and_empty_value_deletion(busybox):
+    with tempfile.TemporaryDirectory(
+            prefix="busybox-tar-pax-override-order-") as directory:
+        root = pathlib.Path(directory)
+        archive = root / "pax-override-order.tar"
+        output = root / "output"
+        output.mkdir()
+
+        stale_name = b"stale-gnu-name\0"
+        longname_header = make_header(
+            "././@LongLink", b"L", octal_field(len(stale_name), 12)
+        )
+        first_name = "first-pax-name"
+        final_name = "last-pax-name"
+        name_records = (
+            make_pax_record("path", first_name)
+            + make_pax_record("path", final_name)
+        )
+        name_extension = make_header(
+            "PaxHeaders/name", b"x", octal_field(len(name_records), 12)
+        )
+        payload = b"ordered-name"
+        raw_name = make_header(
+            "raw-name", b"0", octal_field(len(payload), 12)
+        )
+
+        stale_link = b"stale-gnu-link-target\0"
+        longlink_header = make_header(
+            "././@LongLink", b"K", octal_field(len(stale_link), 12)
+        )
+        first_target = "first-link-target"
+        final_target = "last-link-target"
+        link_records = (
+            make_pax_record("linkpath", first_target)
+            + make_pax_record("linkpath", final_target)
+        )
+        link_extension = make_header(
+            "PaxHeaders/link", b"x", octal_field(len(link_records), 12)
+        )
+        raw_link = make_header(
+            "pax-symlink", b"2", octal_field(0, 12),
+            linkname=b"raw-link-target"
+        )
+
+        archive.write_bytes(
+            longname_header + padded_tar_data(stale_name)
+            + name_extension + padded_tar_data(name_records)
+            + raw_name + padded_tar_data(payload)
+            + longlink_header + padded_tar_data(stale_link)
+            + link_extension + padded_tar_data(link_records)
+            + raw_link + bytes(1024)
+        )
+
+        result = run_tar(busybox, archive, output)
+        named = output / final_name
+        stale_named = output / "stale-gnu-name"
+        linked = output / "pax-symlink"
+        if result.returncode != 0:
+            raise AssertionError(
+                "ordered PAX overrides after GNU L/K failed: %s" % result.stderr
+            )
+        if not named.is_file() or named.read_bytes() != payload:
+            raise AssertionError("last PAX path record did not override prior name metadata")
+        if stale_named.exists() or stale_named.is_symlink():
+            raise AssertionError("PAX path did not override preceding GNU L metadata")
+        if not linked.is_symlink() or os.readlink(str(linked)) != final_target:
+            raise AssertionError("last PAX linkpath record did not override prior link metadata")
+
+    with tempfile.TemporaryDirectory(
+            prefix="busybox-tar-pax-empty-delete-") as directory:
+        root = pathlib.Path(directory)
+        archive = root / "pax-empty-delete.tar"
+        output = root / "output"
+        output.mkdir()
+
+        stale_name = b"stale-name\0"
+        longname_header = make_header(
+            "././@LongLink", b"L", octal_field(len(stale_name), 12)
+        )
+        empty_path_record = make_pax_record("path", "")
+        empty_path_header = make_header(
+            "PaxHeaders/delete-name", b"x",
+            octal_field(len(empty_path_record), 12)
+        )
+        member_payload = b"raw-name-fallback"
+        raw_member = make_header(
+            "raw-member", b"0", octal_field(len(member_payload), 12)
+        )
+
+        source_payload = b"hardlink-source"
+        source_header = make_header(
+            "source-file", b"0", octal_field(len(source_payload), 12)
+        )
+        stale_link = b"stale-link-target\0"
+        longlink_header = make_header(
+            "././@LongLink", b"K", octal_field(len(stale_link), 12)
+        )
+        empty_link_record = make_pax_record("linkpath", "")
+        empty_link_header = make_header(
+            "PaxHeaders/delete-link", b"x",
+            octal_field(len(empty_link_record), 12)
+        )
+        raw_hardlink = make_header(
+            "raw-alias", b"1", octal_field(0, 12),
+            linkname=b"source-file"
+        )
+
+        archive.write_bytes(
+            longname_header + padded_tar_data(stale_name)
+            + empty_path_header + padded_tar_data(empty_path_record)
+            + raw_member + padded_tar_data(member_payload)
+            + source_header + padded_tar_data(source_payload)
+            + longlink_header + padded_tar_data(stale_link)
+            + empty_link_header + padded_tar_data(empty_link_record)
+            + raw_hardlink + bytes(1024)
+        )
+
+        result = run_tar(busybox, archive, output)
+        fallback = output / "raw-member"
+        stale_named = output / "stale-name"
+        source = output / "source-file"
+        alias = output / "raw-alias"
+        if result.returncode != 0:
+            raise AssertionError(
+                "empty PAX deletion did not fall back to ustar fields: %s"
+                % result.stderr
+            )
+        if not fallback.is_file() or fallback.read_bytes() != member_payload:
+            raise AssertionError("empty PAX path did not restore the ustar member name")
+        if stale_named.exists() or stale_named.is_symlink():
+            raise AssertionError("stale GNU L name metadata survived empty PAX path")
+        if not source.is_file() or not alias.is_file():
+            raise AssertionError("empty PAX linkpath did not restore the ustar hardlink target")
+        if (source.stat().st_dev != alias.stat().st_dev
+                or source.stat().st_ino != alias.stat().st_ino):
+            raise AssertionError("empty PAX linkpath did not use the ustar hardlink target")
+
+
 def main():
     if len(sys.argv) != 2:
         print("usage: tar_size_bounds.py BUSYBOX", file=sys.stderr)
@@ -1025,12 +1164,13 @@ def main():
     assert_hardlink_to_symlink_does_not_change_target_mode(busybox)
     assert_pax_linkpath_overrides_are_validated(busybox)
     assert_global_pax_path_and_linkpath_are_rejected(busybox)
+    assert_pax_override_order_and_empty_value_deletion(busybox)
     assert_parser_overrides_cannot_escape(busybox)
     assert_pax_path_override_cannot_follow_symlink_parent(busybox)
     assert_oversized_gnu_longname_is_skipped(busybox)
     assert_oversized_pax_header_is_skipped(busybox)
     assert_oversized_gnu_longlink_is_skipped(busybox)
-    print("BusyBox tar size, strict PAX framing, per-file path/link overrides, rejected global member-identity overrides, and extraction safety regressions: PASS")
+    print("BusyBox tar size, PAX/GNU override order and empty-value deletion, rejected global member-identity overrides, and extraction safety regressions: PASS")
     return 0
 
 
