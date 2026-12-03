@@ -125,7 +125,7 @@ func_mount_if_needed()
 func_process_presence()
 {
 	local wanted_name="$1"
-	local process_dir process_comm
+	local process_dir process_pid process_comm process_start_status
 
 	[ -d "$proc_root" ] && [ -r "$proc_root" ] || return 2
 	# An accessible ordinary directory at the /proc mountpoint is not a
@@ -142,7 +142,23 @@ func_process_presence()
 			return 2
 		fi
 		[ -n "$process_comm" ] || return 2
-		[ "$process_comm" = "$wanted_name" ] && return 0
+		[ "$process_comm" = "$wanted_name" ] || continue
+		process_pid=${process_dir##*/}
+		case "$process_pid" in
+			""|*[!0-9]*) continue ;;
+		esac
+		# A comm match is only a candidate. Require a complete stat record so
+		# malformed procfs state cannot make start/reload treat a daemon as live.
+		func_process_start_time "$process_pid" >/dev/null
+		process_start_status=$?
+		case "$process_start_status" in
+			0) return 0 ;;
+			1)
+				[ ! -d "$process_dir" ] && continue
+				return 2
+				;;
+			*) return 2 ;;
+		esac
 	done
 	return 1
 }

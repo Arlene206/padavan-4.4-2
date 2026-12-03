@@ -414,6 +414,23 @@ assert_no_command umount
 	exit 1
 }
 
+## A matching comm is not enough to classify the active service for start/reload.
+# Invalid stat data must block export reload and preserve the prior recovery table.
+reset_fixture
+prepare_running_nfs
+mark_running_process rpcbind
+sed 's/) S /) Q /' "$PROC_ROOT/124/stat" > "$tmp_dir/rpc.mountd.stat"
+mv "$tmp_dir/rpc.mountd.stat" "$PROC_ROOT/124/stat"
+status=$(run_command "" "" start)
+assert_failed "$status" "NFS start with invalid matching process stat"
+assert_no_command exportfs
+assert_no_command rpc.nfsd
+assert_no_command rpc.mountd
+[ "$(cat "$tmp_dir/var/lib/nfs/etab")" = "recovery-state" ] || {
+	echo "NFS start reset export recovery state after invalid process stat" >&2
+	exit 1
+}
+
 # A matching daemon with an impossible procfs task-state byte is UNKNOWN.
 # Stop must not send TERM/INT/KILL or withdraw exports from this partial identity.
 reset_fixture
