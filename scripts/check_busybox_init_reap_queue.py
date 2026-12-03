@@ -114,12 +114,12 @@ signal_handler = section(
 assert "init_signal_pending_record(&pending_init_signals, signo)" in signal_handler
 forward_declaration = SOURCE.index("static void check_delayed_wait_signals(void);")
 waitfor_start = SOURCE.index("static void waitfor(pid_t pid)")
-wait_signal_definition = SOURCE.index("static void check_delayed_wait_signals(void)\\n{")
+wait_signal_definition = SOURCE.index("static void check_delayed_wait_signals(void)\n{")
 assert forward_declaration < waitfor_start < wait_signal_definition
 
 urgent_wait = section(
     SOURCE,
-    "static void check_delayed_wait_signals(void)\\n{",
+    "static void check_delayed_wait_signals(void)\n{",
     "static int check_delayed_sigs(void)",
 )
 assert "init_signal_pending_take_urgent(&pending_init_signals" in urgent_wait
