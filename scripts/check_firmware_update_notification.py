@@ -101,20 +101,23 @@ assert "sleep(1);" not in flash, "pre-flash wait must not be shortened by EINTR"
 pre_flash_wait = "service_wait_seconds(1)"
 assert pre_flash_wait in flash
 assert flash.index("sync();") < flash.index(pre_flash_wait) < flash.index(write_call)
-restore_misc = block(rc_source, "firmware_update_restore_misc_services(void)")
+restore_misc = block(rc_source, "firmware_update_restore_misc_services(int restore_detect_wan)")
 assert "watchdog_status = start_watchdog();" in restore_misc
+assert "if (restore_detect_wan)" in restore_misc
+assert "start_detect_wan_if_absent();" in restore_misc
+assert 'process_inventory_scan("detect_wan", &snapshot)' in flash
 assert "button_status = start_gpio_btn();" in restore_misc
 assert "errno = saved_errno;" in restore_misc
 
 wait_failure = block(flash, "if (service_wait_seconds(1) != 0)")
 assert "int wait_errno = errno ? errno : EIO;" in wait_failure
-assert "firmware_update_restore_misc_services();" in wait_failure
+assert "firmware_update_restore_misc_services(restore_detect_wan);" in wait_failure
 assert "errno = wait_errno;" in wait_failure
 assert "return -1;" in wait_failure
 write_failure = block(flash, "if (flash_status != 0)")
 assert "int flash_errno = errno ? errno : EIO;" in write_failure
 assert "firmware write command failed (status=%d, errno=%d)" in write_failure
-assert "firmware_update_restore_misc_services();" in write_failure
+assert "firmware_update_restore_misc_services(restore_detect_wan);" in write_failure
 assert "errno = flash_errno;" in write_failure
 assert "return -1;" in write_failure
 assert flash.rstrip().endswith("return 0;"), "only successful mtd_write may report success"

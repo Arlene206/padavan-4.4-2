@@ -293,6 +293,7 @@ int  get_vlan_vid_wan(void);
 int  get_wan_bridge_mode(void);
 int  get_wan_bridge_iso_mode(int bridge_mode);
 int start_wan(void);
+int start_detect_wan_if_absent(void);
 int stop_wan(void);
 void man_up(char *man_ifname, int unit, int is_static);
 void man_down(char *man_ifname, int unit);

@@ -983,6 +983,8 @@ print("BusyBox udhcpc identity-bound PID-file producer integration: PASS")
 services_source = (root / "trunk/user/rc/src/services.c").read_text()
 logger_stop = services_source.split("int\nstop_logger(void)", 1)[1].split("\n}", 1)[0]
 rc_source = (root / "trunk/user/rc/src/rc.c").read_text()
+wan_source = (root / "trunk/user/rc/src/net_wan.c").read_text()
+rc_header = (root / "trunk/user/rc/src/rc.h").read_text()
 shutdown = rc_source.split("shutdown_router(int level)", 1)[1].split("\n}\n", 1)[0]
 flash = c_function_body(rc_source, "flash_firmware(void)")
 assert "auth_stop_status = stop_8021x_all();" in flash
@@ -1025,7 +1027,22 @@ assert flash.index("set_passthrough_pppoe(0)") < flash.index("doSystem(\"%s %d\"
 assert flash.index("auth_stop_status = stop_8021x_all();") < flash.index("doSystem(\"%s %d\", script_name, 0)")
 assert flash.index("stop_igmpproxy(NULL)") < flash.index("misc_stop_status = stop_misc();")
 assert flash.index("misc_stop_status = stop_misc();") < flash.index("storage_save_time(60)") < flash.index("write_storage_to_mtd()")
-misc_restore = c_function_body(rc_source, "firmware_update_restore_misc_services(void)")
+misc_restore = c_function_body(rc_source, "firmware_update_restore_misc_services(int restore_detect_wan)")
+assert '#include <process_inventory.h>' in rc_source
+assert 'process_inventory_scan("detect_wan", &snapshot)' in flash
+assert "if (presence == PROCESS_PRESENCE_UNKNOWN)" in flash
+assert "restore_detect_wan = (presence == PROCESS_PRESENCE_RUNNING);" in flash
+assert flash.index('process_inventory_scan("detect_wan", &snapshot)') < flash.index("vpn_server_lifecycle_lock_acquire()")
+assert "if (restore_detect_wan)" in misc_restore
+assert "start_detect_wan_if_absent();" in misc_restore
+assert "firmware update abort could not restore WAN gateway ARP checker" in misc_restore
+wan_restore = c_function_body(wan_source, "start_detect_wan_if_absent(void)")
+assert 'process_inventory_scan("detect_wan", &snapshot)' in wan_restore
+assert "process_presence_start_action_for_state(presence)" in wan_restore
+assert "PROCESS_PRESENCE_START_NEW" in wan_restore
+assert "start_detect_wan_with_readiness();" in wan_restore
+assert "process_presence_start_status_for_action(" in wan_restore
+assert "int start_detect_wan_if_absent(void);" in rc_header
 assert "watchdog_status = start_watchdog();" in misc_restore
 assert "button_status = start_gpio_btn();" in misc_restore
 assert "errno = saved_errno;" in misc_restore
@@ -1033,14 +1050,14 @@ assert "firmware update abort could not restore watchdog" in misc_restore
 assert "firmware update abort could not restore GPIO button daemon" in misc_restore
 assert "firmware update abort could not restore SkipDBv2" in misc_restore
 assert misc_restore.index("watchdog_status = start_watchdog();") < misc_restore.index("button_status = start_gpio_btn();")
-assert flash.count("firmware_update_restore_misc_services();") == 4
+assert flash.count("firmware_update_restore_misc_services(restore_detect_wan);") == 4
 misc_stop_failure = c_function_body(flash, "if (misc_stop_status != 0)")
-assert "firmware_update_restore_misc_services();" in misc_stop_failure
+assert "firmware_update_restore_misc_services(restore_detect_wan);" in misc_stop_failure
 assert "errno = misc_stop_errno;" in misc_stop_failure
 assert 'flash_status = eval("/tmp/mtd_write", "-r", "write", FW_IMG_NAME, FW_MTD_NAME);' in flash
 flash_write_failure = c_function_body(flash, "if (flash_status != 0)")
 assert "int flash_errno = errno ? errno : EIO;" in flash_write_failure
-assert "firmware_update_restore_misc_services();" in flash_write_failure
+assert "firmware_update_restore_misc_services(restore_detect_wan);" in flash_write_failure
 assert "errno = flash_errno;" in flash_write_failure
 assert "return -1;" in flash_write_failure
 assert "return 0;" in flash

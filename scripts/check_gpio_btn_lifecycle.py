@@ -320,7 +320,7 @@ assert "misc_stop_status = stop_misc();" in shutdown
 assert "misc_stop_status == 0" in shutdown
 assert shutdown.index("misc_stop_status = stop_misc();") < shutdown.index("storage_persistence_complete")
 
-misc_restore = function_body(dispatcher_source, "firmware_update_restore_misc_services(void)")
+misc_restore = function_body(dispatcher_source, "firmware_update_restore_misc_services(int restore_detect_wan)")
 firmware_update = function_body(dispatcher_source, "flash_firmware(void)")
 assert "int saved_errno = errno;" in misc_restore
 assert "watchdog_status = start_watchdog();" in misc_restore
@@ -332,15 +332,20 @@ assert "firmware update abort could not restore SkipDBv2" in misc_restore
 assert "if (watchdog_status != 0)" in misc_restore
 assert "if (button_status != 0)" in misc_restore
 assert "errno = saved_errno;" in misc_restore
+assert "if (restore_detect_wan)" in misc_restore
+assert "start_detect_wan_if_absent();" in misc_restore
+assert "firmware update abort could not restore WAN gateway ARP checker" in misc_restore
+assert 'process_inventory_scan("detect_wan", &snapshot)' in firmware_update
+assert "restore_detect_wan = (presence == PROCESS_PRESENCE_RUNNING);" in firmware_update
 
 # stop_misc() may partially stop the group even when it returns an error.
 # Every abort after that attempt must restore both watchdog and button daemon.
 misc_stop_pos = firmware_update.index("misc_stop_status = stop_misc();")
 post_misc = firmware_update[misc_stop_pos:]
-assert post_misc.count("firmware_update_restore_misc_services();") == 4
+assert post_misc.count("firmware_update_restore_misc_services(restore_detect_wan);") == 4
 assert "start_watchdog()" not in firmware_update
-assert post_misc.index("if (misc_stop_status != 0)") < post_misc.index("firmware_update_restore_misc_services();")
-assert post_misc.index("if (!storage_persistence_complete") < post_misc.index("firmware_update_restore_misc_services();", post_misc.index("if (!storage_persistence_complete"))
-assert post_misc.index("if (service_wait_seconds(1) != 0)") < post_misc.index("firmware_update_restore_misc_services();", post_misc.index("if (service_wait_seconds(1) != 0)"))
-assert post_misc.index("if (flash_status != 0)") < post_misc.index("firmware_update_restore_misc_services();", post_misc.index("if (flash_status != 0)"))
+assert post_misc.index("if (misc_stop_status != 0)") < post_misc.index("firmware_update_restore_misc_services(restore_detect_wan);")
+assert post_misc.index("if (!storage_persistence_complete") < post_misc.index("firmware_update_restore_misc_services(restore_detect_wan);", post_misc.index("if (!storage_persistence_complete"))
+assert post_misc.index("if (service_wait_seconds(1) != 0)") < post_misc.index("firmware_update_restore_misc_services(restore_detect_wan);", post_misc.index("if (service_wait_seconds(1) != 0)"))
+assert post_misc.index("if (flash_status != 0)") < post_misc.index("firmware_update_restore_misc_services(restore_detect_wan);", post_misc.index("if (flash_status != 0)"))
 print("GPIO button lifecycle and firmware-abort recovery contracts: PASS")

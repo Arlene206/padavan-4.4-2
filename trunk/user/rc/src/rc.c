@@ -68,6 +68,7 @@ extern int mtk_esw_node_status(void);
 #include "conntrack_flush_policy.h"
 #include "firmware_update_stop_policy.h"
 #include "service_wait_policy.h"
+#include <process_inventory.h>
 #include "init_router_result_policy.h"
 #include "router_runtime_nvram_reset_policy.h"
 #include "wireless_radio_policy.h"
@@ -1153,11 +1154,12 @@ erase_nvram(void)
 
 
 static void
-firmware_update_restore_misc_services(void)
+firmware_update_restore_misc_services(int restore_detect_wan)
 {
 	int saved_errno = errno;
 	int watchdog_status;
 	int button_status;
+	int detect_wan_status;
 #if defined(APP_SKIPDBV2)
 	int skipdb_status;
 #endif
@@ -1193,6 +1195,19 @@ firmware_update_restore_misc_services(void)
 			   skipdb_status);
 #endif
 
+	/*
+	 * stop_misc() also tears down detect_wan. Restart it only when it was
+	 * active before firmware preparation, using the same tri-state and
+	 * readiness checks as the normal WAN-up path.
+	 */
+	if (restore_detect_wan) {
+		detect_wan_status = start_detect_wan_if_absent();
+		if (detect_wan_status != 0)
+			logmessage(LOGNAME,
+				   "firmware update abort could not restore WAN gateway ARP checker (status=%d)",
+				   detect_wan_status);
+	}
+
 	/* Recovery attempts must not replace the preparation failure errno. */
 	errno = saved_errno;
 }
@@ -1209,6 +1224,32 @@ flash_firmware(void)
 	int storage_time_status, storage_mtd_status;
 	int flash_status;
 	int misc_stop_status;
+	int restore_detect_wan;
+
+	/*
+	 * Snapshot the WAN health monitor before any teardown. UNKNOWN is not
+	 * equivalent to ABSENT: do not begin firmware shutdown when rollback
+	 * cannot determine whether the monitor must be restored.
+	 */
+	{
+		struct process_snapshot snapshot;
+		enum process_presence presence;
+		int scan_error;
+
+		presence = process_inventory_scan("detect_wan", &snapshot);
+		scan_error = snapshot.error;
+		process_snapshot_release(&snapshot);
+		if (presence == PROCESS_PRESENCE_UNKNOWN) {
+			if (scan_error <= 0)
+				scan_error = EIO;
+			logmessage(LOGNAME,
+				   "firmware update aborted: cannot snapshot WAN gateway ARP checker before teardown (status=%d)",
+				   scan_error);
+			errno = scan_error;
+			return -1;
+		}
+		restore_detect_wan = (presence == PROCESS_PRESENCE_RUNNING);
+	}
 
 	/* PPPD callback children share this lock; stop only after in-flight
 	 * VPN callbacks have completed, then stale children fail PID identity. */
@@ -1354,7 +1395,7 @@ flash_firmware(void)
 		logmessage(LOGNAME,
 			   "firmware update aborted: miscellaneous services did not stop (status=%d, errno=%d)",
 			   misc_stop_status, misc_stop_errno);
-		firmware_update_restore_misc_services();
+		firmware_update_restore_misc_services(restore_detect_wan);
 		errno = misc_stop_errno;
 		return -1;
 	}
@@ -1365,7 +1406,7 @@ flash_firmware(void)
 		int storage_errno = errno ? errno : EIO;
 		logmessage(LOGNAME, "firmware update aborted: storage persistence failed (time status=%d, MTD status=%d)",
 			   storage_time_status, storage_mtd_status);
-		firmware_update_restore_misc_services();
+		firmware_update_restore_misc_services(restore_detect_wan);
 		errno = storage_errno;
 		return -1;
 	}
@@ -1378,7 +1419,7 @@ flash_firmware(void)
 
 		logmessage(LOGNAME, "firmware update aborted: pre-flash settling wait failed (errno=%d)",
 			   wait_errno);
-		firmware_update_restore_misc_services();
+		firmware_update_restore_misc_services(restore_detect_wan);
 		errno = wait_errno;
 		return -1;
 	}
@@ -1389,7 +1430,7 @@ flash_firmware(void)
 
 		logmessage(LOGNAME, "firmware write command failed (status=%d, errno=%d)",
 			   flash_status, flash_errno);
-		firmware_update_restore_misc_services();
+		firmware_update_restore_misc_services(restore_detect_wan);
 		errno = flash_errno;
 		return -1;
 	}

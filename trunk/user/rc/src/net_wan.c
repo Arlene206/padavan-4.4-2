@@ -168,6 +168,39 @@ start_detect_wan_with_readiness(void)
 	return startup_status;
 }
 
+/*
+ * Idempotently restore the gateway ARP checker after firmware preparation.
+ * RUNNING is a no-op; UNKNOWN procfs state must never cause a duplicate.
+ */
+int
+start_detect_wan_if_absent(void)
+{
+	struct process_snapshot snapshot;
+	enum process_presence presence;
+	enum process_presence_start_action action;
+	int scan_error, status = 0;
+
+	presence = process_inventory_scan("detect_wan", &snapshot);
+	scan_error = snapshot.error;
+	process_snapshot_release(&snapshot);
+	action = process_presence_start_action_for_state(presence);
+	if (action == PROCESS_PRESENCE_START_NEW)
+		status = start_detect_wan_with_readiness();
+	status = process_presence_start_status_for_action(
+		action, scan_error, status);
+	if (status != 0) {
+		if (action == PROCESS_PRESENCE_START_ABORT)
+			logmessage(LOGNAME,
+				   "skipping WAN gateway ARP checker restoration because process inventory is unknown (status=%d)",
+				   status);
+		else
+			logmessage(LOGNAME,
+				   "WAN gateway ARP checker restoration incomplete (status=%d)",
+				   status);
+	}
+	return status;
+}
+
 static const lan_kernel_name_ops_t wan_kernel_name_ops = {
 	wan_sethostname_status,
 	wan_setdomainname_status
@@ -5614,30 +5647,9 @@ wan_up_internal_with_route_status(char *wan_ifname, int unit,
 				   "cannot read gateway ARP checker enable setting (status=%d)",
 				   gateway_arp_status);
 		} else if (gateway_arp_enabled) {
-			struct process_snapshot snapshot;
-			enum process_presence presence;
-			enum process_presence_start_action action;
-			int scan_error;
-
-			presence = process_inventory_scan("detect_wan", &snapshot);
-			scan_error = snapshot.error;
-			process_snapshot_release(&snapshot);
-			action = process_presence_start_action_for_state(presence);
-			route_status = 0;
-			if (action == PROCESS_PRESENCE_START_NEW)
-				route_status = start_detect_wan_with_readiness();
-			route_status = process_presence_start_status_for_action(
-				action, scan_error, route_status);
-			if (route_status != 0) {
+			route_status = start_detect_wan_if_absent();
+			if (route_status != 0)
 				status = route_status_accumulate(status, route_status);
-				if (action == PROCESS_PRESENCE_START_ABORT)
-					logmessage(LOGNAME,
-						   "skipping gateway ARP checker start because process inventory is unknown (status=%d)",
-						   route_status);
-				else
-					logmessage(LOGNAME, "WAN gateway ARP checker startup incomplete (status=%d)",
-						   route_status);
-			}
 		}
 	}
 
