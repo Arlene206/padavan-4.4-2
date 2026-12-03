@@ -13,6 +13,7 @@
 #include "openvpn_config_file.h"
 #include "ppp_options_file.h"
 #include "vpn_client_route_lease_policy.h"
+#include "rc_io_retry_policy.h"
 
 static inline int
 vpn_client_route_lease_file_parent(const char *path,
@@ -129,19 +130,59 @@ vpn_client_route_lease_file_publish(
 		&fp, staged_path, path, S_IRUSR | S_IWUSR, &directory_fd);
 }
 
+/*
+ * Keep reads injectable for deterministic host regressions. A bounded retry
+ * budget prevents repeated signals from pinning the VPN lifecycle lock.
+ */
+typedef ssize_t (*vpn_client_route_lease_file_read_operation)(
+	void *context, int fd, void *buffer, size_t length);
+
+static inline ssize_t
+vpn_client_route_lease_file_read_retry(
+	int fd, void *buffer, size_t length,
+	vpn_client_route_lease_file_read_operation operation, void *context,
+	unsigned int *interruptions)
+{
+	ssize_t amount;
+
+	if (!operation || !interruptions) {
+		errno = EINVAL;
+		return -1;
+	}
+	for (;;) {
+		amount = operation(context, fd, buffer, length);
+		if (amount < 0 &&
+		    rc_io_retry_on_eintr(errno, interruptions))
+			continue;
+		if (amount >= 0)
+			rc_io_retry_progress(interruptions);
+		return amount;
+	}
+}
+
+static inline ssize_t
+vpn_client_route_lease_file_read_system(
+	void *context, int fd, void *buffer, size_t length)
+{
+	(void)context;
+	return read(fd, buffer, length);
+}
+
 /* Reject symlinks, non-regular files, hard links and non-private state. */
 static inline int
-vpn_client_route_lease_file_read(
+vpn_client_route_lease_file_read_with_ops(
 	const char *path, struct vpn_client_route_lease_record *record,
-	int *present)
+	int *present, vpn_client_route_lease_file_read_operation operation,
+	void *context)
 {
 	char line[VPN_CLIENT_ROUTE_LEASE_LINE_SIZE];
 	struct stat st;
 	size_t used = 0;
 	ssize_t amount;
+	unsigned int interruptions = 0;
 	int fd, saved_errno;
 
-	if (!path || !record || !present) {
+	if (!path || !record || !present || !operation) {
 		errno = EINVAL;
 		return -1;
 	}
@@ -169,9 +210,9 @@ vpn_client_route_lease_file_read(
 	}
 
 	while (used < (size_t)st.st_size) {
-		amount = read(fd, line + used, (size_t)st.st_size - used);
-		if (amount < 0 && errno == EINTR)
-			continue;
+		amount = vpn_client_route_lease_file_read_retry(
+			fd, line + used, (size_t)st.st_size - used,
+			operation, context, &interruptions);
 		if (amount <= 0) {
 			saved_errno = amount == 0 ? EIO : (errno ? errno : EIO);
 			(void)close(fd);
@@ -180,9 +221,8 @@ vpn_client_route_lease_file_read(
 		}
 		used += (size_t)amount;
 	}
-	do {
-		amount = read(fd, line + used, 1);
-	} while (amount < 0 && errno == EINTR);
+	amount = vpn_client_route_lease_file_read_retry(
+		fd, line + used, 1, operation, context, &interruptions);
 	if (amount != 0) {
 		saved_errno = amount > 0 ? EOVERFLOW : (errno ? errno : EIO);
 		(void)close(fd);
@@ -195,6 +235,16 @@ vpn_client_route_lease_file_read(
 		return -1;
 	*present = 1;
 	return 0;
+}
+
+/* Production path uses read(2); tests inject EINTR and short reads. */
+static inline int
+vpn_client_route_lease_file_read(
+	const char *path, struct vpn_client_route_lease_record *record,
+	int *present)
+{
+	return vpn_client_route_lease_file_read_with_ops(
+		path, record, present, vpn_client_route_lease_file_read_system, NULL);
 }
 
 /* Only unlink a state file after revalidating its inode and canonical record. */

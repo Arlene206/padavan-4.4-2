@@ -41,6 +41,75 @@ write_raw_file(const char *path, const char *data, mode_t mode)
 	assert(close(fd) == 0);
 }
 
+struct route_lease_read_fixture {
+	unsigned int interruptions_per_success;
+	unsigned int interruptions_remaining;
+	unsigned int calls;
+};
+
+static ssize_t
+route_lease_fixture_read(void *context, int fd, void *buffer, size_t length)
+{
+	struct route_lease_read_fixture *fixture =
+		(struct route_lease_read_fixture *)context;
+	ssize_t amount;
+
+	assert(fixture != NULL);
+	fixture->calls++;
+	if (fixture->interruptions_remaining > 0) {
+		fixture->interruptions_remaining--;
+		errno = EINTR;
+		return -1;
+	}
+	amount = read(fd, buffer, length);
+	if (amount >= 0)
+		fixture->interruptions_remaining =
+			fixture->interruptions_per_success;
+	return amount;
+}
+
+static void
+test_route_lease_file_read_bounds_eintr_retries(const char *directory)
+{
+	char path[PATH_MAX];
+	struct vpn_client_route_lease_record record, parsed;
+	struct route_lease_read_fixture fixture;
+	int present = 0;
+
+	assert(snprintf(path, sizeof(path), "%s/route.lease", directory) <
+	       (int)sizeof(path));
+	record = valid_record();
+	assert(vpn_client_route_lease_file_publish(path, &record) == 0);
+
+	/* A successful data read resets the budget before the trailing EOF probe. */
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.interruptions_per_success = 2U;
+	fixture.interruptions_remaining = 2U;
+	assert(vpn_client_route_lease_file_read_with_ops(
+		path, &parsed, &present, route_lease_fixture_read, &fixture) == 0);
+	assert(present);
+	assert(fixture.calls == 6U);
+	assert(strcmp(parsed.gateway, record.gateway) == 0);
+
+	/* Nine consecutive interruptions exhaust the shared eight-retry budget. */
+	memset(&fixture, 0, sizeof(fixture));
+	fixture.interruptions_per_success =
+		RC_IO_MAX_EINTR_RETRIES + 1U;
+	fixture.interruptions_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
+	present = 0;
+	errno = 0;
+	assert(vpn_client_route_lease_file_read_with_ops(
+		path, &parsed, &present, route_lease_fixture_read, &fixture) == -1);
+	assert(errno == EINTR);
+	assert(!present);
+	assert(fixture.calls == RC_IO_MAX_EINTR_RETRIES + 1U);
+
+	/* The failed read leaves the canonical lease intact and retryable. */
+	assert(vpn_client_route_lease_file_read(path, &parsed, &present) == 0);
+	assert(present);
+	assert(vpn_client_route_lease_file_remove(path) == 0);
+}
+
 static void
 test_atomic_publish_read_replace_and_remove(const char *directory)
 {
@@ -186,6 +255,7 @@ main(void)
 	assert(created != NULL);
 	test_missing_parent_directory_is_absent_lease(created);
 	test_route_lease_directory_is_owner_only(created);
+	test_route_lease_file_read_bounds_eintr_retries(created);
 	test_atomic_publish_read_replace_and_remove(created);
 	test_refuse_symlink_and_non_private_state(created);
 	test_refuse_hardlinked_and_malformed_state(created);

@@ -18,9 +18,11 @@ Before context exhaustion, inspect live main, exact-head Actions, active source/
 
 ## Active task
 
-On 4e9b639737592af0196d7c321afed75a6d391c9b, the full VPN lifecycle suite and the AI handoff, MiniUPnP UDP, NFQUEUE, select, and 802.1x workflows passed. The exact-head startup gate reconciles both PPTP pppd PID ownership and L2TP endpoint ownership before disabled-client return, OpenVPN dispatch, or PPP startup. Its tri-state policy and start ordering regressions passed.
+Reviewed the VPN route-lease crash/reboot and direct-start lifecycle. The lease is deliberately under /tmp (tmpfs), and the firmware resets paired per-boot VPN markers; a full reboot clears both the route snapshot and kernel routes, while process-only rc restarts preserve the journal. No stale reboot route-lease defect was found. A missing /tmp/vpnc parent is also now explicitly covered by the 3c7707f regression. Direct-start preflight blocks protocol switches unless both PPP ownership probes are ABSENT and the exact prior lease is cleaned.
 
-Reviewed fresh-boot behavior for the transient /tmp/vpnc/route.lease: vpn_client_route_lease_file_read() calls the parent-directory readiness helper, which safely creates a missing /tmp/vpnc directory as owner-only (0700), then treats the absent lease file as no saved route. The previous file tests covered a missing file only after the parent already existed. This commit adds a dedicated regression that starts with a missing parent directory, confirms read returns success with present == 0, verifies the recreated parent is owned by the effective uid and exactly 0700, and confirms no lease file was fabricated. The NVRAM checker explicitly requires this test to remain wired into the file regression.
+A concrete lifecycle-stall defect remains in vpn_client_route_lease_file_read(): both read loops retried EINTR forever. The VPN route journal is read while VPN lifecycle ownership is held, so a sustained signal storm could indefinitely pin the shared lifecycle lock. This slice reuses the repository's bounded RC_IO_MAX_EINTR_RETRIES policy, resets the budget after successful read progress, and injects the read operation for deterministic regression coverage. The test covers retry-budget reset across data/EOF reads and exhaustion while proving the lease remains intact and retryable.
+
+Exact parent 3c7707f061f2b7067f34738be62308b0ba1182eb passed VPN lifecycle #47112011324 and AI handoff #47112011390, plus AP/router #47112011442, MiniUPnP UDP #47112011365, NFQUEUE #47112011401, select #47112011350, 802.1x #47112011316 and process inventory #47112011366. NVRAM audit #47112011363 was still running at last poll. This bounded-read slice requires its own exact-SHA validation; no local host build or hardware result is claimed.
 
 ## Verification boundary
 
@@ -31,4 +33,4 @@ Reviewed fresh-boot behavior for the transient /tmp/vpnc/route.lease: vpn_client
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head Actions for the missing-parent regression commit. Confirm the ASan/UBSan route-lease file test and VPN lifecycle source contract pass. Re-poll XY-C1 run #47110608369; if complete, inspect Build XY-C1, TRX verification, and artifact. Then continue auditing process-only restart and route-lease cleanup interactions, especially whether stale L2TP state can be cleared safely when configuration has switched protocols. Keep the frozen backup untouched.
+Fetch live main and exact-head VPN lifecycle/AI handoff Actions for the bounded route-lease read change. Confirm the injected EINTR tests, missing-parent test, existing route-lease security regressions and NVRAM/DNS source contract all pass. Then continue reviewing route callback journal ownership and the read/verify/unlink lifecycle for concurrency or TOCTOU gaps. Do not repeat the already completed tmpfs reboot analysis or modify the frozen backup.

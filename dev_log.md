@@ -1,3 +1,13 @@
+## 2026-12-03 — Bound VPN route-lease file read interruptions
+
+- Parent main SHA: 3c7707f061f2b7067f34738be62308b0ba1182eb. Parent VPN lifecycle #47112011324 and AI handoff #47112011390 PASS; AP/router #47112011442, MiniUPnP UDP #47112011365, NFQUEUE #47112011401, select #47112011350, 802.1x #47112011316 and process inventory #47112011366 PASS. NVRAM audit #47112011363 was IN_PROGRESS at last poll.
+- Reviewed reboot behavior: /tmp is tmpfs and per-boot VPN markers reset, so a full reboot drops both the journal and kernel routes; process-only rc restarts retain the journal. Direct-start preflight gates both PPP owners. Parent 3c7707f also added explicit missing-parent/absent-lease coverage.
+- Fixed both route-lease read loops, which previously retried EINTR without a bound while lifecycle ownership was held. The shared eight-retry budget resets after successful read progress.
+- Added injectable regression for interrupted data/EOF reads, retry-budget reset, bounded exhaustion, and preservation/retryability of the lease; updated the VPN NVRAM source contract.
+- Exact-head Actions for this slice are pending at commit creation. No local host build or hardware result claimed; L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Cover first-boot VPN route lease parent absence
 
 - Parent main SHA: 4e9b639737592af0196d7c321afed75a6d391c9b.
