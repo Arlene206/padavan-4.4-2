@@ -1402,6 +1402,115 @@ def assert_invalid_and_unsupported_pax_sizes_are_rejected(busybox):
             raise AssertionError("unsupported PAX size created a symlink")
 
 
+
+def assert_zero_pax_size_consumes_no_member_payload(busybox):
+    with tempfile.TemporaryDirectory(
+            prefix="busybox-tar-pax-size-zero-") as directory:
+        root = pathlib.Path(directory)
+        archive = root / "pax-size-zero.tar"
+        output = root / "output"
+        output.mkdir()
+
+        record = make_pax_record("size", "0")
+        extension = make_header(
+            "PaxHeaders/zero-size", b"x", octal_field(len(record), 12)
+        )
+        member = make_header(
+            "empty-member", b"0", octal_field(16, 12)
+        )
+        following_payload = b"following-zero-size"
+        following = make_header(
+            "after-empty-member", b"0",
+            octal_field(len(following_payload), 12)
+        )
+        archive.write_bytes(
+            extension + padded_tar_data(record)
+            + member
+            + following + padded_tar_data(following_payload)
+            + bytes(1024)
+        )
+
+        result = run_tar(busybox, archive, output)
+        empty = output / "empty-member"
+        after = output / "after-empty-member"
+        if result.returncode != 0:
+            raise AssertionError(
+                "zero PAX size did not consume an empty payload: %s" % result.stderr
+            )
+        if not empty.is_file() or empty.read_bytes() != b"":
+            raise AssertionError("zero PAX size did not create an empty regular file")
+        if not after.is_file() or after.read_bytes() != following_payload:
+            raise AssertionError("zero PAX size misframed the following header")
+
+
+def assert_bad_pax_headers_clear_pending_size(busybox):
+    cases = (
+        ("malformed", b"3 \\n", 3),
+        ("oversized", None, 0x100000),
+    )
+    for label, malformed_record, bad_size in cases:
+        with tempfile.TemporaryDirectory(
+                prefix="busybox-tar-pax-size-clear-%s-" % label) as directory:
+            root = pathlib.Path(directory)
+            archive = root / "pax-size-clear.tar"
+            output = root / "output"
+            output.mkdir()
+
+            pending_record = make_pax_record("size", "2")
+            pending = make_header(
+                "PaxHeaders/pending-size", b"x",
+                octal_field(len(pending_record), 12)
+            )
+            if label == "malformed":
+                bad_record = malformed_record
+                bad_extension = make_header(
+                    "PaxHeaders/malformed", b"x",
+                    octal_field(len(bad_record), 12)
+                )
+                bad_payload = padded_tar_data(bad_record)
+            else:
+                bad_extension = make_header(
+                    "PaxHeaders/oversized", b"x",
+                    octal_field(bad_size, 12)
+                )
+                bad_payload = bytes(bad_size)
+
+            member_payload = b"ustar-size-must-survive"
+            member = make_header(
+                "member-after-bad-pax", b"0",
+                octal_field(len(member_payload), 12)
+            )
+            following_payload = b"following-member"
+            following = make_header(
+                "after-bad-pax", b"0",
+                octal_field(len(following_payload), 12)
+            )
+            archive.write_bytes(
+                pending + padded_tar_data(pending_record)
+                + bad_extension + bad_payload
+                + member + padded_tar_data(member_payload)
+                + following + padded_tar_data(following_payload)
+                + bytes(1024)
+            )
+
+            result = run_tar(busybox, archive, output)
+            extracted = output / "member-after-bad-pax"
+            after = output / "after-bad-pax"
+            if result.returncode != 0:
+                raise AssertionError(
+                    "%s PAX header blocked following members: %s"
+                    % (label, result.stderr)
+                )
+            if not extracted.is_file() or extracted.read_bytes() != member_payload:
+                raise AssertionError(
+                    "%s PAX header left stale per-file size metadata active" % label
+                )
+            if not after.is_file() or after.read_bytes() != following_payload:
+                raise AssertionError(
+                    "%s PAX header corrupted following archive framing" % label
+                )
+
+
 def main():
     if len(sys.argv) != 2:
         print("usage: tar_size_bounds.py BUSYBOX", file=sys.stderr)
@@ -1430,7 +1539,9 @@ def main():
     assert_pax_path_and_linkpath_reject_embedded_nul(busybox)
     assert_pax_size_overrides_member_data_and_preserves_following_header(busybox)
     assert_empty_pax_size_deletes_pending_override(busybox)
+    assert_zero_pax_size_consumes_no_member_payload(busybox)
     assert_invalid_and_unsupported_pax_sizes_are_rejected(busybox)
+    assert_bad_pax_headers_clear_pending_size(busybox)
     assert_parser_overrides_cannot_escape(busybox)
     assert_pax_path_override_cannot_follow_symlink_parent(busybox)
     assert_oversized_gnu_longname_is_skipped(busybox)

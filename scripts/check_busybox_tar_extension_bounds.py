@@ -147,13 +147,17 @@ def main():
             and "file_header->size = pax_size;" in pax_apply
             and "nonzero PAX size for non-regular member" in pax_apply,
             "PAX size must replace regular-file payload length and reject unsupported special-member data")
-    member_extent_check = between(
-        parser,
-        "if (!bb_tar_archive_member_size_is_bounded(archive_handle->offset,",
-        'bb_error_msg_and_die("tar member data exceeds archive offset range");',
+    member_extent_start = parser.rfind(
+        "if (!bb_tar_archive_member_size_is_bounded(archive_handle->offset,"
     )
-    require("file_header->size, OFF_T_MAX))" in member_extent_check
-            and parser.index(member_extent_check) < parser.index(
+    member_extent_end = parser.find(
+        'bb_error_msg_and_die("tar member data exceeds archive offset range");',
+        member_extent_start,
+    )
+    require(member_extent_start >= 0 and member_extent_end > member_extent_start
+            and "file_header->size, OFF_T_MAX))"
+                in parser[member_extent_start:member_extent_end]
+            and member_extent_start < parser.index(
                 "if (archive_handle->filter(archive_handle) == EXIT_SUCCESS)"),
             "member extent must be bounded before extraction or skipping")
 
@@ -209,6 +213,8 @@ def main():
             and "assert_pax_size_overrides_member_data_and_preserves_following_header" in integration
             and "assert_empty_pax_size_deletes_pending_override" in integration
             and "assert_invalid_and_unsupported_pax_sizes_are_rejected" in integration
+            and "assert_zero_pax_size_consumes_no_member_payload" in integration
+            and "assert_bad_pax_headers_clear_pending_size" in integration
             and "unsupported global PAX size was silently accepted" in integration
             and "invalid per-file PAX size attribute" in integration
             and "empty PAX size did not restore the ustar size field" in integration
