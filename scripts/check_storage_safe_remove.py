@@ -147,6 +147,7 @@ hotplug_stor = read("trunk/user/rc/src/hotplug_stor.c")
 notify_policy = read("trunk/user/rc/src/storage_hotplug_notify_policy.h")
 notify_policy_test = read("trunk/user/rc/src/tests/storage_hotplug_notify_policy.c")
 net = read("trunk/user/rc/src/net.c")
+wan = read("trunk/user/rc/src/net_wan.c")
 rc = read("trunk/user/rc/src/rc.c")
 rc_header = read("trunk/user/rc/src/rc.h")
 common_ex_source = read("trunk/user/rc/src/common_ex.c")
@@ -1641,14 +1642,22 @@ flash_time = flash.index("storage_time_status = storage_save_time(60)")
 flash_mtd = flash.index("storage_mtd_status = storage_persistence_mtd_may_run(storage_time_status)")
 flash_gate = flash.index("if (!storage_persistence_complete(storage_time_status, storage_mtd_status))")
 flash_image = flash.index('eval("/tmp/mtd_write", "-r", "write", FW_IMG_NAME, FW_MTD_NAME)')
-restore_misc = body(rc, "firmware_update_restore_misc_services(void)")
+restore_misc = body(rc, "firmware_update_restore_misc_services(int restore_detect_wan)")
 persistence_failure = body(flash, "if (!storage_persistence_complete(storage_time_status, storage_mtd_status))")
+detect_wan_start = body(wan, "start_detect_wan_if_absent(void)")
 require(flash_time < flash_mtd < flash_gate < flash_image and
-        "firmware_update_restore_misc_services();" in persistence_failure and
+        "firmware_update_restore_misc_services(restore_detect_wan);" in persistence_failure and
         "watchdog_status = start_watchdog();" in restore_misc and
         "button_status = start_gpio_btn();" in restore_misc and
+        "if (restore_detect_wan)" in restore_misc and
+        "start_detect_wan_if_absent();" in restore_misc and
+        'process_inventory_scan("detect_wan", &snapshot)' in flash and
+        "if (presence == PROCESS_PRESENCE_UNKNOWN)" in flash and
+        "restore_detect_wan = (presence == PROCESS_PRESENCE_RUNNING);" in flash and
+        "process_presence_start_action_for_state(presence)" in detect_wan_start and
+        "start_detect_wan_with_readiness();" in detect_wan_start and
         "errno = saved_errno;" in restore_misc,
-        "firmware image write must gate on storage persistence and restore stopped services on abort")
+        "firmware abort must preserve storage gating and restore only a pre-existing, readiness-confirmed WAN gateway monitor")
 startup = body(rc, "init_router(void)")
 require("storage_save_status = write_storage_to_mtd();" in startup and
         "if (storage_save_status != 0)" in startup and
