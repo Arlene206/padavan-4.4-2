@@ -42,6 +42,7 @@
 #include "networkmap_lifecycle_lock.h"
 #include "crond_lifecycle_lock.h"
 #include "telnetd_lifecycle_lock.h"
+#include "rstats_lifecycle_lock.h"
 
 #if defined(APP_SHADOWSOCKS)
 #include "detached_exec_start.h"
@@ -2789,15 +2790,15 @@ restart_httpd(void)
 	return httpd_lifecycle_lock_finish(lock_fd, status, "restart");
 }
 
-int
-stop_rstats(void)
+static int
+stop_rstats_unlocked(void)
 {
 	char* svcs[] = { "rstats", NULL };
 	return kill_services(svcs, 3, 1);
 }
 
-int
-start_rstats(void)
+static int
+start_rstats_unlocked(void)
 {
 	int start_status, attempt, start_errno, already_running;
 	enum process_presence process_state;
@@ -2887,14 +2888,92 @@ start_rstats(void)
 	return optional_daemon_rollback_failed_start("rstats", -1, ETIMEDOUT);
 }
 
-int
-restart_rstats(void)
+
+static int
+rstats_lifecycle_lock_finish(int lock_fd, int status, const char *operation)
 {
-	int stop_status = stop_rstats();
+	int saved_errno = status > 0 ? status : errno;
+	int release_errno;
+
+	if (rstats_lifecycle_lock_release(lock_fd) != 0) {
+		release_errno = errno > 0 ? errno : EIO;
+		if (status == 0) {
+			errno = release_errno;
+			logmessage(LOGNAME,
+				   "rstats %s failed: cannot release lifecycle lock (status=%d)",
+				   operation, release_errno);
+			return -1;
+		}
+	}
+	errno = saved_errno;
+	return status;
+}
+
+int
+stop_rstats(void)
+{
+	int lock_fd, status;
+
+	lock_fd = rstats_lifecycle_lock_acquire();
+	if (lock_fd < 0) {
+		int lock_status = errno > 0 ? errno : EIO;
+
+		errno = lock_status;
+		logmessage(LOGNAME,
+			   "rstats stop refused: cannot acquire lifecycle lock (status=%d)",
+			   lock_status);
+		return lock_status;
+	}
+	status = stop_rstats_unlocked();
+	return rstats_lifecycle_lock_finish(lock_fd, status, "stop");
+}
+
+int
+start_rstats(void)
+{
+	int lock_fd, status;
+
+	lock_fd = rstats_lifecycle_lock_acquire();
+	if (lock_fd < 0) {
+		int lock_status = errno > 0 ? errno : EIO;
+
+		errno = lock_status;
+		logmessage(LOGNAME,
+			   "rstats startup refused: cannot acquire lifecycle lock (status=%d)",
+			   lock_status);
+		return lock_status;
+	}
+	status = start_rstats_unlocked();
+	return rstats_lifecycle_lock_finish(lock_fd, status, "startup");
+}
+
+static int
+restart_rstats_unlocked(void)
+{
+	int stop_status = stop_rstats_unlocked();
 
 	if (stop_status != 0)
 		return stop_status;
-	return start_rstats();
+	return start_rstats_unlocked();
+}
+
+int
+restart_rstats(void)
+{
+	int lock_fd, status;
+
+	lock_fd = rstats_lifecycle_lock_acquire();
+	if (lock_fd < 0) {
+		int lock_status = errno > 0 ? errno : EIO;
+
+		errno = lock_status;
+		logmessage(LOGNAME,
+			   "rstats restart refused: cannot acquire lifecycle lock (status=%d)",
+			   lock_status);
+		return lock_status;
+	}
+	status = restart_rstats_unlocked();
+	return rstats_lifecycle_lock_finish(lock_fd, status, "restart");
 }
 
 int

@@ -5,6 +5,9 @@ on:
     paths:
       - ".github/workflows/rstats-stability.yml"
       - "trunk/user/rc/src/rstats.c"
+      - "trunk/user/rc/src/services.c"
+      - "trunk/user/rc/src/rstats_lifecycle_lock.h"
+      - "trunk/user/rc/src/tests/rstats_lifecycle_lock.c"
       - "trunk/user/rc/src/rstats_file_policy.h"
       - "trunk/user/rc/src/rstats_signal_policy.h"
       - "trunk/user/rc/src/rstats_time_policy.h"
@@ -20,6 +23,9 @@ on:
     paths:
       - ".github/workflows/rstats-stability.yml"
       - "trunk/user/rc/src/rstats.c"
+      - "trunk/user/rc/src/services.c"
+      - "trunk/user/rc/src/rstats_lifecycle_lock.h"
+      - "trunk/user/rc/src/tests/rstats_lifecycle_lock.c"
       - "trunk/user/rc/src/rstats_file_policy.h"
       - "trunk/user/rc/src/rstats_signal_policy.h"
       - "trunk/user/rc/src/rstats_time_policy.h"
@@ -48,6 +54,15 @@ jobs:
             trunk/user/rc/src/tests/rstats_policy_test.c \
             -o /tmp/rstats-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/rstats-policy
+      - name: Compile and run RStats cross-process lifecycle lock regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/rstats_lifecycle_lock.c \
+            -o /tmp/rstats-lifecycle-lock
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/rstats-lifecycle-lock
       - name: Verify deferred dispatch, atomic storage and applet wiring
         run: |
           set -eu
@@ -62,6 +77,8 @@ jobs:
           speed_policy = (src / "rstats_speed_ring_policy.h").read_text()
           ap_mode_policy = (src / "rstats_ap_mode_policy.h").read_text()
           test = (src / "tests/rstats_policy_test.c").read_text()
+          rstats_lock = (src / "rstats_lifecycle_lock.h").read_text()
+          rstats_lock_test = (src / "tests/rstats_lifecycle_lock.c").read_text()
           dispatcher = (src / "rc.c").read_text()
           header = (src / "rc.h").read_text()
           services = (src / "services.c").read_text()
@@ -400,12 +417,43 @@ jobs:
           assert '$(LN) rc $(ROMFSDIR)/sbin/rstats' in package_makefile
           assert "start_rstats(void)" in services and "eval(\"/sbin/rstats\")" in services
           assert "stop_rstats(void)" in services and '"rstats"' in services
+          assert '#include "rstats_lifecycle_lock.h"' in services
+          start_rstats = body(services, "start_rstats(void)")
+          stop_rstats = body(services, "stop_rstats(void)")
+          restart_rstats = body(services, "restart_rstats(void)")
+          start_rstats_unlocked = body(services, "start_rstats_unlocked(void)")
+          stop_rstats_unlocked = body(services, "stop_rstats_unlocked(void)")
+          restart_rstats_unlocked = body(services, "restart_rstats_unlocked(void)")
+          lock_finish = body(services, "rstats_lifecycle_lock_finish(int lock_fd, int status, const char *operation)")
+          for entry in (start_rstats, stop_rstats, restart_rstats):
+              assert "rstats_lifecycle_lock_acquire()" in entry
+              assert "rstats_lifecycle_lock_finish(" in entry
+          assert "start_rstats_unlocked()" in start_rstats
+          assert "stop_rstats_unlocked()" in stop_rstats
+          assert "stop_rstats_unlocked()" in restart_rstats_unlocked
+          assert "start_rstats_unlocked()" in restart_rstats_unlocked
+          assert "stop_rstats()" not in restart_rstats_unlocked
+          assert "start_rstats()" not in restart_rstats_unlocked
+          assert "restart_rstats_unlocked()" in restart_rstats
+          assert "rstats_lifecycle_lock_release(lock_fd)" in lock_finish
+          assert "return -1;" in lock_finish
+          for token in ("O_NOFOLLOW", "O_CLOEXEC", "st.st_nlink != 1",
+                        "(st.st_mode & 077) != 0", "fcntl(fd, F_SETLK, &lock)",
+                        '"/tmp/.rstats.lifecycle.lock"'):
+              assert token in rstats_lock, "RStats lock invariant missing: " + token
+          for token in ("test_rejects_symlink", "test_rejects_hard_link",
+                        "test_serializes_processes_and_preserves_inode",
+                        "errno == EBUSY", "token == 'T'", "token == 'L'"):
+              assert token in rstats_lock_test, "RStats lifecycle lock regression missing: " + token
 
           filters = workflow.split("jobs:", 1)[0]
           push_filters, pr_filters = filters.split("  pull_request:", 1)
           watched = (
               ".github/workflows/rstats-stability.yml",
               "trunk/user/rc/src/rstats.c",
+              "trunk/user/rc/src/services.c",
+              "trunk/user/rc/src/rstats_lifecycle_lock.h",
+              "trunk/user/rc/src/tests/rstats_lifecycle_lock.c",
               "trunk/user/rc/src/rstats_file_policy.h",
               "trunk/user/rc/src/rstats_signal_policy.h",
               "trunk/user/rc/src/rstats_time_policy.h",
