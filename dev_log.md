@@ -1,3 +1,11 @@
+## 2026-12-03 — Include AliyunDrive WebDAV in firmware-update rollback
+
+- Added a dedicated `APP_ALDRIVER` snapshot slot. Firmware preparation now queries `/usr/bin/aliyundrive-webdav.sh status` through the launcher's exact process inventory and private lifecycle flock. Exit 0 records RUNNING, exit 3 records confirmed ABSENT; lock, procfs, execution and all other errors remain UNKNOWN and abort before service teardown. Builds without the package record ABSENT without invoking a missing script.
+- Rollback starts AliyunDrive WebDAV only when it was active before teardown and is now confirmed absent. It uses the ordinary launcher (current checked NVRAM, flock, HTTP readiness), and the start helper verifies RUNNING afterwards. UNKNOWN never authorizes a restart. Policy ordering places AliyunDrive after ZeroTier and before DDNSTO, reversing its position in the optional-app stop sequence relative to currently snapshotted neighbors.
+- Extended the C policy test and firmware source checker for the feature gate, 0/3/UNKNOWN mapping, start verification and selective restore. No local C compile or unit test is claimed; exact-SHA host CI and XY-C1 build are authoritative.
+
+---
+
 ## 2026-12-03 — Expose AliyunDrive WebDAV process status for rollback
 
 - Added `/usr/bin/aliyundrive-webdav.sh status`. It reuses the existing exact UID/executable-inode/PID-generation process inventory under the pre-provisioned lifecycle flock and returns 0 for RUNNING, 3 only for confirmed ABSENT, and 4 for UNKNOWN. Lock-path, lock-contention, preparation and unexpected failures are fail-closed to UNKNOWN. The query does not read NVRAM.

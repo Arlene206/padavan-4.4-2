@@ -32,6 +32,7 @@ enum firmware_update_service_slot {
 	FIRMWARE_UPDATE_SERVICE_ADGUARDHOME,
 	FIRMWARE_UPDATE_SERVICE_SMARTDNS,
 	FIRMWARE_UPDATE_SERVICE_ZEROTIER,
+	FIRMWARE_UPDATE_SERVICE_ALDRIVER,
 	FIRMWARE_UPDATE_SERVICE_DDNSTO,
 	FIRMWARE_UPDATE_SERVICE_ADBYBY,
 	FIRMWARE_UPDATE_SERVICE_USB_PRINTER,
@@ -250,9 +251,11 @@ firmware_update_service_restore_order(
 		/* stop_services() stops DNS Forwarder before AdGuardHome. */
 		/* SmartDNS is stopped after ZeroTier and before AliDDNS. */
 		FIRMWARE_UPDATE_SERVICE_SMARTDNS,
-		/* ZeroTier's daemon is stopped immediately before SmartDNS. */
+		/* ZeroTier is stopped after WireGuard; restore it before AliyunDrive. */
 		FIRMWARE_UPDATE_SERVICE_ZEROTIER,
-		/* DDNSTO is stopped after Adbyby; restore it before Adbyby. */
+		/* AliyunDrive is stopped after WireGuard and before SQM. */
+		FIRMWARE_UPDATE_SERVICE_ALDRIVER,
+		/* DDNSTO is stopped before SQM and AliyunDrive; restore it later. */
 		FIRMWARE_UPDATE_SERVICE_DDNSTO,
 		/* Adbyby is stopped immediately before DDNSTO. */
 		FIRMWARE_UPDATE_SERVICE_ADBYBY,

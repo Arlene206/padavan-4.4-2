@@ -1302,6 +1302,37 @@ firmware_update_ddnsto_process_presence(int *scan_error)
 	}
 }
 
+static enum process_presence
+firmware_update_aldriver_process_presence(int *scan_error)
+{
+	int wait_status;
+
+	if (scan_error)
+		*scan_error = 0;
+	errno = 0;
+	wait_status = system("/usr/bin/aliyundrive-webdav.sh status");
+	if (wait_status == -1) {
+		if (scan_error)
+			*scan_error = errno > 0 ? errno : EIO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (!WIFEXITED(wait_status)) {
+		if (scan_error)
+			*scan_error = EIO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	switch (WEXITSTATUS(wait_status)) {
+	case 0:
+		return PROCESS_PRESENCE_RUNNING;
+	case 3:
+		return PROCESS_PRESENCE_ABSENT;
+	default:
+		if (scan_error)
+			*scan_error = EIO;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+}
+
 static int
 firmware_update_snapshot_frp_service(
 	struct firmware_update_service_snapshot *snapshot)
@@ -1356,6 +1387,36 @@ firmware_update_snapshot_ddnsto_service(
 		errno = scan_error;
 		logmessage(LOGNAME,
 			   "firmware update aborted: cannot confirm exact DDNSTO daemon state (errno=%d)",
+			   scan_error);
+		return -1;
+	}
+	return 0;
+}
+
+static int
+firmware_update_snapshot_aldriver_service(
+	struct firmware_update_service_snapshot *snapshot)
+{
+	enum process_presence presence;
+	int scan_error = 0, record_status;
+
+	if (!snapshot) {
+		errno = EINVAL;
+		return -1;
+	}
+#if defined(APP_ALDRIVER)
+	presence = firmware_update_aldriver_process_presence(&scan_error);
+#else
+	presence = PROCESS_PRESENCE_ABSENT;
+#endif
+	record_status = firmware_update_service_snapshot_record(
+		snapshot, FIRMWARE_UPDATE_SERVICE_ALDRIVER, presence);
+	if (record_status != 0) {
+		if (scan_error <= 0)
+			scan_error = EIO;
+		errno = scan_error;
+		logmessage(LOGNAME,
+			   "firmware update aborted: cannot confirm exact AliyunDrive WebDAV daemon state (errno=%d)",
 			   scan_error);
 		return -1;
 	}
@@ -1661,6 +1722,7 @@ firmware_update_snapshot_background_services(
 
 	if (firmware_update_snapshot_frp_service(snapshot) != 0 ||
 	    firmware_update_snapshot_ddnsto_service(snapshot) != 0 ||
+	    firmware_update_snapshot_aldriver_service(snapshot) != 0 ||
 	    firmware_update_snapshot_eapol_service(snapshot) != 0 ||
 	    firmware_update_snapshot_iptv_service(snapshot) != 0 ||
 	    firmware_update_snapshot_usb_printer_service(snapshot) != 0 ||
@@ -1779,6 +1841,40 @@ firmware_update_start_ddnsto(void)
 
 	/* A disabled NVRAM selector may make the launcher a no-op. */
 	presence = firmware_update_ddnsto_process_presence(&scan_error);
+	if (presence != PROCESS_PRESENCE_RUNNING) {
+		if (scan_error <= 0)
+			scan_error = EIO;
+		errno = scan_error;
+		return scan_error;
+	}
+	return 0;
+}
+
+static int
+firmware_update_start_aldriver(void)
+{
+	enum process_presence presence;
+	int wait_status, scan_error = 0, start_status;
+
+	errno = 0;
+	wait_status = system("/usr/bin/aliyundrive-webdav.sh start");
+	if (wait_status == -1) {
+		start_status = errno > 0 ? errno : EIO;
+		errno = start_status;
+		return start_status;
+	}
+	if (!WIFEXITED(wait_status)) {
+		errno = EIO;
+		return EIO;
+	}
+	start_status = WEXITSTATUS(wait_status);
+	if (start_status != 0) {
+		errno = EIO;
+		return start_status;
+	}
+
+	/* A valid script exit does not prove that HTTP readiness completed. */
+	presence = firmware_update_aldriver_process_presence(&scan_error);
 	if (presence != PROCESS_PRESENCE_RUNNING) {
 		if (scan_error <= 0)
 			scan_error = EIO;
@@ -2039,6 +2135,42 @@ firmware_update_restore_ddnsto_service(
 }
 
 static void
+firmware_update_restore_aldriver_service(
+	const struct firmware_update_service_snapshot *snapshot)
+{
+	enum process_presence presence;
+	enum firmware_update_service_restore_action action;
+	int scan_error = 0, status;
+
+	if (!firmware_update_service_snapshot_complete(snapshot) ||
+	    !firmware_update_service_should_restore(
+		    snapshot, FIRMWARE_UPDATE_SERVICE_ALDRIVER))
+		return;
+
+	presence = firmware_update_aldriver_process_presence(&scan_error);
+	action = firmware_update_service_restore_action(
+		snapshot, FIRMWARE_UPDATE_SERVICE_ALDRIVER, presence);
+	if (action == FIRMWARE_UPDATE_RESTORE_SKIP)
+		return;
+	if (action == FIRMWARE_UPDATE_RESTORE_UNKNOWN) {
+		if (scan_error <= 0)
+			scan_error = EIO;
+		logmessage(LOGNAME,
+			   "firmware update rollback cannot safely restore AliyunDrive WebDAV (errno=%d)",
+			   scan_error);
+		return;
+	}
+
+	/* Use the normal launcher for current NVRAM gates, locking and readiness. */
+	errno = 0;
+	status = firmware_update_start_aldriver();
+	if (status != 0)
+		logmessage(LOGNAME,
+			   "firmware update abort could not restore AliyunDrive WebDAV (status=%d)",
+			   status);
+}
+
+static void
 firmware_update_restore_background_services(
 	const struct firmware_update_service_snapshot *snapshot)
 {
@@ -2064,6 +2196,10 @@ firmware_update_restore_background_services(
 		}
 		if (order[i] == FIRMWARE_UPDATE_SERVICE_DDNSTO) {
 			firmware_update_restore_ddnsto_service(snapshot);
+			continue;
+		}
+		if (order[i] == FIRMWARE_UPDATE_SERVICE_ALDRIVER) {
+			firmware_update_restore_aldriver_service(snapshot);
 			continue;
 		}
 		if (order[i] == FIRMWARE_UPDATE_SERVICE_EAPOL) {
