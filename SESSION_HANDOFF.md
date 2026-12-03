@@ -14,35 +14,32 @@ If all checkpoint facts and the first action are already accurate, explicitly co
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; active branch main.
-- Current main SHA: b2c8cc0b0fa85d1ce85960068c6f3cb9c0c0a6b4. Fetch live main before each commit and ref update.
-- Frozen backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged.
-- Legacy PR #1 remains closed/unmerged.
+- Parent main for this checker/documentation slice: 65f645d09e18980469c5010c5980e71e1ecbbf58. The current commit is a direct descendant; fetch live main before every subsequent write.
+- Frozen backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged and immutable.
+- Legacy PR #1 remains closed and unmerged.
+- Product-source baseline for the recent LLTD transaction-lock work: 373cd143ac63dda17e187abb1d7cbb81b23ca7ea. Descendants through 65f645d09e18980469c5010c5980e71e1ecbbf58 changed workflows, checkers and documentation only; no firmware product source changed after this baseline.
 
 ## Active task
 
-### LLTD RC lifecycle serialization
+### Close the storage checker and handoff-documentation regressions
 
-- Commit 373cd143ac63dda17e187abb1d7cbb81b23ca7ea introduced the RC-wide `/tmp/.lltd.lifecycle.lock`, separate from lld2d's per-interface PID sidecar flock. Public start/stop/restart are locked; restart holds one lock while calling unlocked stop/start internals and aborts on stop failure.
-- Added hardened fcntl lock header, cross-process serialization/inode/symlink/hardlink C test, checker, dedicated GNU89 ASan/UBSan workflow, and Process/XY-C1 path filters.
-- Checker correction b2c8cc0b0fa85d1ce85960068c6f3cb9c0c0a6b4: LLTD workflow #47146224877 SUCCESS; PID1 queue #47146224911 SUCCESS.
-- Process inventory/integration #47146224916 was IN_PROGRESS at last check. XY-C1 #47145547085 on product-source SHA 373cd remained IN_PROGRESS at Build XY-C1. Build, TRX verification and artifact upload are required before L3 can be claimed.
-
-### Other exact-head regressions
-
-- AI handoff docs #47146224832 failed because this handoff omitted the mandatory end-of-session accuracy checkpoint wording; corrected in this slice, exact-head rerun required.
-- USB storage #47145546839 on 373cd failed at an outdated C-owned SCUTClient stop assertion. SCUTClient and MentoHUST stop now delegate to locked scripts; the checker is updated to validate the C-to-shell path, process-identity stop and status propagation.
-- Workflow-size guard #47146224738: IN_PROGRESS at last check.
+- LLTD RC start/stop/restart use the RC-wide `/tmp/.lltd.lifecycle.lock`, distinct from lld2d's per-interface PID-publication flock. Public operations serialize; restart holds one transaction lock over the unlocked stop/start internals.
+- The SCUTClient and MentoHUST lifecycle scripts own stop/start/restart transactions. Their C service wrappers delegate to the scripts; the shell stop helpers use identity-bound `pl_stop_named`, preserve status, and hold the per-daemon lifecycle lock.
+- `scripts/check_storage_safe_remove.py` had been updated to inspect those shell-owned contracts, but passed `func_stop(){` to the brace-aware `body()` helper. The helper expects `func_stop()` and locates the opening brace itself. This commit corrects that checker call; production shell/C code is unchanged.
+- Root `dev_log.md` reached 120 records. This commit archives the oldest 100 into `docs/dev-log/2026/12/part-054.md`, retains the newest 20, adds the current entry, and updates `docs/dev-log/INDEX.md` in the same atomic tree.
+- After this validation slice, continue the roadmap's P1 RC/PID 1 startup-result propagation review. The already-implemented clock → optional device-node → early-sysctl first-error ordering is closed; do not repeat it. Find the next distinct caller-backed ignored status or cleanup failure in the boot/service-start path.
 
 ## Verification boundary
 
-- LLTD #47146224877: SUCCESS on b2c8, including GNU89/ASan/UBSan process-lock regression.
-- PID1 queue #47146224911: SUCCESS on b2c8.
-- Process inventory/integration #47146224916: IN_PROGRESS on b2c8.
-- AI docs #47146224832: FAILURE on b2c8 due missing required checkpoint phrase; current handoff fixes that; rerun pending.
-- XY-C1 #47145547085: IN_PROGRESS on 373cd, at Build XY-C1; TRX verification and artifact upload still need to pass.
-- USB storage #47145546839: FAILURE on 373cd at outdated SCUTClient C-side stop contract; current slice changes checker and workflow triggers; rerun pending.
-- No local full checkout/build or physical-router validation is available. L3 is pending XY-C1 Build/TRX/artifact for 373cd. L4 is NOT VERIFIED.
+- LLTD lifecycle workflow #47146224877: SUCCESS on b2c8cc0b0fa85d1ce85960068c6f3cb9c0c0a6b4.
+- PID 1 notification queue #47146224911: SUCCESS on b2c8cc0b0fa85d1ce85960068c6f3cb9c0c0a6b4.
+- Process inventory/integration #47146224916: SUCCESS on b2c8cc0b0fa85d1ce85960068c6f3cb9c0c0a6b4.
+- XY-C1 firmware #47145547085: SUCCESS on product-source SHA 373cd143ac63dda17e187abb1d7cbb81b23ca7ea. Build XY-C1, Verify TRX output and artifact upload all completed successfully; artifact 15748221674 is 12,919,559 bytes. This verifies L3 for that product-source tree. Later descendants through 65f645d09e18980469c5010c5980e71e1ecbbf58 contain no firmware product-input changes.
+- XY-C1 #47147136954 on 92662b0: host checks SUCCESS, but Build, TRX and artifact steps were SKIPPED by the production-input detector; this is not a separate L3 result.
+- USB storage hotplug #47147136869 on 92662b0: FAILURE at the stale checker function signature `func_stop(){`; corrected in this commit, exact-head rerun pending.
+- AI handoff docs #47147398161 on 65f645d09e18980469c5010c5980e71e1ecbbf58: FAILURE because `dev_log.md` contained 120 records; this commit performs the required 100-record rotation and restores a 21-record root log, exact-head rerun pending.
+- No local full checkout/build or physical-router test was available. Product-source L3 is verified as above; physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head Actions triggered by this checker/continuity correction. Inspect AI handoff docs, USB storage, Process inventory/integration and workflow-size runs; correct only the first causal failure. Retrieve the final XY-C1 Build/TRX/artifact result for 373cd. Once these are green, continue the next unfinished high-priority stability item from REFACTOR_ROADMAP.md. Preserve locked shell ownership for SCUTClient/MentoHUST and keep LLTD's RC-wide transaction lock distinct from lld2d's per-interface PID-publication flock. L4 remains unverified.
+Fetch live main and the exact-head Actions caused by this commit. Check AI handoff documentation, USB storage hotplug and workflow-file-size guard; inspect the first causal log if any fails and fix only that contract/defect. Do not re-audit the already-passing LLTD, PID 1 or Process suites. Once these checks pass, continue P1 RC/PID 1 startup-result propagation through `trunk/user/rc/src/init.c`, `rc.c` and the service-start call graph: inspect `init_router()`, `start_services_once()` and adjacent boot/service callers for a distinct ignored return or cleanup error, preserving chronological first-error semantics and safe independent initialization. Add a targeted regression before changing production code. Keep firmware L4 explicitly unverified.
