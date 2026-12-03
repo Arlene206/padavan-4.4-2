@@ -99,6 +99,13 @@ bb_tar_archive_member_size_is_bounded(off_t offset, off_t size, off_t maximum)
 
 	if (offset < 0 || size < 0 || maximum < 0 || offset > maximum)
 		return 0;
+	/*
+	 * All tar member payloads start at a 512-byte boundary. Refuse an
+	 * unaligned cursor rather than underestimating the final padding when
+	 * validating an otherwise representable size.
+	 */
+	if (((unsigned long long)offset % 512ULL) != 0)
+		return 0;
 	blocks = ((unsigned long long)size + 511ULL) / 512ULL;
 	return blocks <= (unsigned long long)(maximum - offset) / 512ULL;
 }

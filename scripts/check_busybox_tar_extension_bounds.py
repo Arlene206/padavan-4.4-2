@@ -54,8 +54,9 @@ def main():
             and "digit > limit % 10ULL" in policy,
             "PAX decimal size parser must reject non-digits and overflow")
     require("bb_tar_archive_member_size_is_bounded" in policy
+            and "((unsigned long long)offset % 512ULL) != 0" in policy
             and "((unsigned long long)size + 511ULL) / 512ULL" in policy,
-            "member extent policy must account for padded 512-byte archive blocks")
+            "member extent policy must require a block-aligned cursor and account for padded 512-byte archive blocks")
 
     pax = between(parser, "case 'g':", "process_pax_hdr(")
     require("bb_tar_extended_header_size_is_bounded(file_header->size)" in pax,
@@ -201,6 +202,7 @@ def main():
             and "test_pax_size_decimal_parser_rejects_ambiguous_and_overflow_values" in unit
             and "test_member_extent_check_includes_tar_block_padding" in unit
             and "last_aligned - 512, 513" in unit
+            and "bb_tar_archive_member_size_is_bounded(1, 0, maximum)" in unit
             and "test_tar_block_offset_saturates_without_signed_overflow" in unit
             and "test_pax_record_length_covers_length_prefix" in unit
             and "BB_TAR_EXTENDED_HEADER_MAX_SIZE" in unit,

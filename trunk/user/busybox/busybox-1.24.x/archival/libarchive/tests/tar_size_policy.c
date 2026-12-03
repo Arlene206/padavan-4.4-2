@@ -136,6 +136,7 @@ test_member_extent_check_includes_tar_block_padding(void)
 	assert(!bb_tar_archive_member_size_is_bounded(last_aligned, 1, maximum));
 	assert(!bb_tar_archive_member_size_is_bounded((off_t)-1, 0, maximum));
 	assert(!bb_tar_archive_member_size_is_bounded(0, (off_t)-1, maximum));
+	assert(!bb_tar_archive_member_size_is_bounded(1, 0, maximum));
 }
 
 static void
