@@ -1174,6 +1174,9 @@ test_vlan_entry_info_rejects_reserved_fields(void)
 	assert(mtk_esw_vlan_entry_info_is_valid(0U));
 	assert(mtk_esw_vlan_entry_info_is_valid(1U));
 	assert(mtk_esw_vlan_entry_info_is_valid(0x00077001U));
+	assert(mtk_esw_vlan_entry_info_is_valid(0x00000000U));
+	assert(mtk_esw_vlan_entry_info_is_valid(0x00000FFEU));
+	assert(!mtk_esw_vlan_entry_info_is_valid(0x00000FFFU));
 	assert(!mtk_esw_vlan_entry_info_is_valid(0x00080001U));
 	assert(!mtk_esw_vlan_entry_info_is_valid(0x00008001U));
 	assert(!mtk_esw_vlan_entry_info_is_valid(0x00078001U));

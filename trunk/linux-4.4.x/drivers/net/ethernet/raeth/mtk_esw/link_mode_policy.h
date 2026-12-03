@@ -583,7 +583,11 @@ mtk_esw_vlan_port_masks_are_valid(unsigned int member_mask,
 static inline int
 mtk_esw_vlan_entry_info_is_valid(unsigned int vlan4k_info)
 {
-	return (vlan4k_info & ~0x00077FFFU) == 0U;
+	unsigned int vid = vlan4k_info & 0x0FFFU;
+
+	/* VID 4095 is reserved; zero remains the legacy alias for VID 1. */
+	return vid <= 4094U &&
+	       (vlan4k_info & ~0x00077FFFU) == 0U;
 }
 
 /*
