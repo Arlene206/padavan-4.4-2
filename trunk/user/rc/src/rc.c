@@ -1151,6 +1151,36 @@ erase_nvram(void)
 	return 0;
 }
 
+
+static void
+firmware_update_restore_misc_services(void)
+{
+	int saved_errno = errno;
+	int watchdog_status;
+	int button_status;
+
+	/*
+	 * stop_misc() can partially stop its daemon group before returning an
+	 * error. Restore watchdog and GPIO-button supervision on every later
+	 * firmware-preparation abort. start_gpio_btn() is identity-checked and
+	 * idempotent, so uncertain stop state cannot cause a duplicate daemon.
+	 */
+	watchdog_status = start_watchdog();
+	if (watchdog_status != 0)
+		logmessage(LOGNAME,
+			   "firmware update abort could not restore watchdog (status=%d)",
+			   watchdog_status);
+
+	button_status = start_gpio_btn();
+	if (button_status != 0)
+		logmessage(LOGNAME,
+			   "firmware update abort could not restore GPIO button daemon (status=%d)",
+			   button_status);
+
+	/* Recovery attempts must not replace the preparation failure errno. */
+	errno = saved_errno;
+}
+
 static int
 flash_firmware(void)
 {
@@ -1162,6 +1192,7 @@ flash_firmware(void)
 	int upnp_stop_status, service_stop_status;
 	int storage_time_status, storage_mtd_status;
 	int flash_status;
+	int misc_stop_status;
 
 	/* PPPD callback children share this lock; stop only after in-flight
 	 * VPN callbacks have completed, then stale children fail PID identity. */
@@ -1301,29 +1332,24 @@ flash_firmware(void)
 		return -1;
 	}
 	/* Stop the watchdog only after every other fallible preparation is complete. */
-	if (stop_misc() != 0) {
-		int watchdog_status, watchdog_errno;
-		logmessage(LOGNAME, "firmware update aborted: miscellaneous services did not stop");
-		watchdog_status = start_watchdog();
-		watchdog_errno = errno ? errno : EIO;
-		if (watchdog_status != 0)
-			logmessage(LOGNAME, "firmware update abort could not restore watchdog (status=%d, errno=%d)",
-				   watchdog_status, watchdog_errno);
+	misc_stop_status = stop_misc();
+	if (misc_stop_status != 0) {
+		int misc_stop_errno = errno ? errno : EIO;
+		logmessage(LOGNAME,
+			   "firmware update aborted: miscellaneous services did not stop (status=%d, errno=%d)",
+			   misc_stop_status, misc_stop_errno);
+		firmware_update_restore_misc_services();
+		errno = misc_stop_errno;
 		return -1;
 	}
 	storage_time_status = storage_save_time(60);
 	storage_mtd_status = storage_persistence_mtd_may_run(storage_time_status) ?
 		write_storage_to_mtd() : -1;
 	if (!storage_persistence_complete(storage_time_status, storage_mtd_status)) {
-		int storage_errno, watchdog_status, watchdog_errno;
-		storage_errno = errno ? errno : EIO;
+		int storage_errno = errno ? errno : EIO;
 		logmessage(LOGNAME, "firmware update aborted: storage persistence failed (time status=%d, MTD status=%d)",
 			   storage_time_status, storage_mtd_status);
-		watchdog_status = start_watchdog();
-		watchdog_errno = errno ? errno : EIO;
-		if (watchdog_status != 0)
-			logmessage(LOGNAME, "firmware update abort could not restore watchdog (status=%d, errno=%d)",
-				   watchdog_status, watchdog_errno);
+		firmware_update_restore_misc_services();
 		errno = storage_errno;
 		return -1;
 	}
@@ -1333,15 +1359,10 @@ flash_firmware(void)
 	 * EINTR instead of silently shortening this safety window. */
 	if (service_wait_seconds(1) != 0) {
 		int wait_errno = errno ? errno : EIO;
-		int watchdog_status, watchdog_errno;
 
 		logmessage(LOGNAME, "firmware update aborted: pre-flash settling wait failed (errno=%d)",
 			   wait_errno);
-		watchdog_status = start_watchdog();
-		watchdog_errno = errno ? errno : EIO;
-		if (watchdog_status != 0)
-			logmessage(LOGNAME, "pre-flash wait failed and watchdog recovery also failed (status=%d, errno=%d)",
-				   watchdog_status, watchdog_errno);
+		firmware_update_restore_misc_services();
 		errno = wait_errno;
 		return -1;
 	}
@@ -1349,15 +1370,10 @@ flash_firmware(void)
 	flash_status = eval("/tmp/mtd_write", "-r", "write", FW_IMG_NAME, FW_MTD_NAME);
 	if (flash_status != 0) {
 		int flash_errno = errno ? errno : EIO;
-		int watchdog_status, watchdog_errno;
 
 		logmessage(LOGNAME, "firmware write command failed (status=%d, errno=%d)",
 			   flash_status, flash_errno);
-		watchdog_status = start_watchdog();
-		watchdog_errno = errno ? errno : EIO;
-		if (watchdog_status != 0)
-			logmessage(LOGNAME, "firmware write failed and watchdog recovery also failed (status=%d, errno=%d)",
-				   watchdog_status, watchdog_errno);
+		firmware_update_restore_misc_services();
 		errno = flash_errno;
 		return -1;
 	}
