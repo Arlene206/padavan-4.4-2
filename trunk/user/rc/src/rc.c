@@ -3065,9 +3065,8 @@ static int
 flash_firmware(void)
 {
 	const char *script_name = SCRIPT_SHUTDOWN;
-	char* svcs[] = { "l2tpd", "xl2tpd", "pppd", NULL };
 	int lock_fd, stop_status = 0, release_status, release_errno, saved_errno = 0;
-	int vpn_client_stop_status, vpn_server_stop_status, residual_stop_status;
+	int vpn_client_stop_status, vpn_server_stop_status;
 	int eapol_stop_status, kabinet_stop_status, auth_stop_status, pppoe_stop_status;
 	int upnp_stop_status, service_stop_status;
 	int storage_time_status, storage_mtd_status;
@@ -3151,13 +3150,6 @@ flash_firmware(void)
 		vpn_server_stop_status, errno, saved_errno);
 	if (vpn_server_stop_status != 0 && stop_status == 0)
 		stop_status = vpn_server_stop_status;
-	/* Catch residual legacy L2TP/PPP names after identity-bound endpoint stops. */
-	errno = 0;
-	residual_stop_status = kill_services(svcs, 6, 1);
-	saved_errno = firmware_update_stop_first_errno(
-		residual_stop_status, errno, saved_errno);
-	if (residual_stop_status != 0 && stop_status == 0)
-		stop_status = residual_stop_status;
 	errno = 0;
 	release_status = vpn_server_lifecycle_lock_release(lock_fd);
 	release_errno = errno;
@@ -3173,8 +3165,8 @@ flash_firmware(void)
 	}
 	if (stop_status != 0) {
 		logmessage(LOGNAME,
-			   "firmware update aborted: VPN client/server or residual L2TP/PPP services did not stop (client=%d, server=%d, residual=%d, first errno=%d)",
-			   vpn_client_stop_status, vpn_server_stop_status, residual_stop_status,
+			   "firmware update aborted: VPN client/server endpoint stop incomplete (client=%d, server=%d, first errno=%d)",
+			   vpn_client_stop_status, vpn_server_stop_status,
 			   saved_errno ? saved_errno : EIO);
 		if (saved_errno)
 			errno = saved_errno;

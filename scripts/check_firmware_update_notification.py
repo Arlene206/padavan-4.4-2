@@ -116,7 +116,9 @@ vpn_restore_order = block(service_snapshot_policy, "firmware_update_service_rest
 assert vpn_restore_order.index("FIRMWARE_UPDATE_SERVICE_VPN_SERVER") < vpn_restore_order.index("FIRMWARE_UPDATE_SERVICE_VPN_CLIENT")
 vpn_stop_failure = block(rc_source, "flash_firmware(void)")
 assert "firmware_update_restore_background_services(&background_services);" in vpn_stop_failure
-assert "firmware update aborted: VPN client/server or residual L2TP/PPP services did not stop" in vpn_stop_failure
+assert "firmware update aborted: VPN client/server endpoint stop incomplete" in vpn_stop_failure
+assert "kill_services(svcs, 6, 1)" not in vpn_stop_failure
+assert '"pppd"' not in vpn_stop_failure
 
 # The VPN process/config snapshot and endpoint stop must be one serialized
 # lifecycle operation; otherwise start/stop can race between the two.
@@ -125,12 +127,10 @@ vpn_snapshot_index = vpn_stop_failure.index(
     "firmware_update_snapshot_background_services(&background_services)")
 vpn_client_stop_index = vpn_stop_failure.index("stop_vpn_client_under_lifecycle_lock()")
 vpn_server_stop_index = vpn_stop_failure.index("stop_vpn_server_under_lifecycle_lock()")
-vpn_residual_stop_index = vpn_stop_failure.index("kill_services(svcs, 6, 1)")
 vpn_lock_release_index = vpn_stop_failure.rindex(
     "release_status = vpn_server_lifecycle_lock_release(lock_fd);")
 assert vpn_lock_acquire < vpn_snapshot_index < vpn_client_stop_index
-assert vpn_client_stop_index < vpn_server_stop_index < vpn_residual_stop_index
-assert vpn_residual_stop_index < vpn_lock_release_index
+assert vpn_client_stop_index < vpn_server_stop_index < vpn_lock_release_index
 vpn_snapshot_failure = vpn_stop_failure[
     vpn_snapshot_index:vpn_client_stop_index]
 assert "vpn_server_lifecycle_lock_release(lock_fd)" in vpn_snapshot_failure
@@ -443,7 +443,6 @@ assert "return operation_errno > 0 ? operation_errno : EIO;" in stop_policy
 stop_calls = (
     "vpn_client_stop_status = stop_vpn_client_under_lifecycle_lock();",
     "vpn_server_stop_status = stop_vpn_server_under_lifecycle_lock();",
-    "residual_stop_status = kill_services(svcs, 6, 1);",
     "release_status = vpn_server_lifecycle_lock_release(lock_fd);",
     "upnp_stop_status = stop_upnp();",
     "service_stop_status = stop_services(0);",
