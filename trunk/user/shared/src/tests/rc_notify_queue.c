@@ -237,7 +237,7 @@ main(void)
 	char marker[1024], long_name[130];
 	struct stat st;
 	uid_t owner = geteuid();
-	int dir_fd, bad_fd, ret;
+	int dir_fd, bad_fd, marker_unsafe, ret;
 
 	assert(rc_notify_event_name_is_safe("restart_firewall"));
 	assert(rc_notify_event_name_is_safe("restart.reboot-1"));
