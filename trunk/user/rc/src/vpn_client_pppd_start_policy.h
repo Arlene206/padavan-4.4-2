@@ -145,4 +145,21 @@ vpn_client_pppd_start_policy_prepare_route_lease(
 	return status;
 }
 
+
+/* Merge independent PPP owner probes without treating UNKNOWN as ABSENT.
+ * RUNNING wins because it must prevent another protocol from taking the lease. */
+static inline enum process_presence
+vpn_client_pppd_start_policy_combine_presence(
+	enum process_presence pppd_presence,
+	enum process_presence l2tp_presence)
+{
+	if (pppd_presence == PROCESS_PRESENCE_RUNNING ||
+	    l2tp_presence == PROCESS_PRESENCE_RUNNING)
+		return PROCESS_PRESENCE_RUNNING;
+	if (pppd_presence == PROCESS_PRESENCE_ABSENT &&
+	    l2tp_presence == PROCESS_PRESENCE_ABSENT)
+		return PROCESS_PRESENCE_ABSENT;
+	return PROCESS_PRESENCE_UNKNOWN;
+}
+
 #endif /* PADAVAN_VPN_CLIENT_PPPD_START_POLICY_H */

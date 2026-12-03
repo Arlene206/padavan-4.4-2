@@ -1,3 +1,15 @@
+## 2026-12-03 — Gate all VPN protocol starts on both PPP owners
+
+- Parent main SHA: 983d134014fe66555bdb91b9ef60d11e542d1c5b.
+- Exact-head 983d134014fe66555bdb91b9ef60d11e542d1c5b: VPN lifecycle #47109284951 PASS; AI handoff #47109285011 PASS; MiniUPnP UDP #47109285041, NFQUEUE #47109285158, select #47109284954 and 802.1x #47109284934 PASS.
+- Review found start_vpn_client_locked() returned into start_openvpn_client() before the PPP route-lease preflight. A direct start after switching from PPTP/L2TP to OpenVPN could leave the previous PPP session and route lease unexamined. The disabled-client return also skipped stale-lease replay.
+- Moved the preflight ahead of the OpenVPN and disabled-client early returns. PPTP link-pidfile and L2TP endpoint ownership are now probed independently; replay is allowed only when both are ABSENT. RUNNING preserves the current owner's lease; uncertain combinations fail closed.
+- Added a GNU89 policy matrix regression and extended the PPPD and NVRAM source contracts to require both probes and preflight-before-start ordering. Exact-head CI for this slice is pending.
+- /tmp/vpnc/route.lease is volatile: a full reboot drops the snapshot and kernel routes together; process-only rc restarts preserve both and require replay before a new session.
+- d959 XY-C1 run #47108554465 remains IN_PROGRESS: production-input detector passed and cross-build is running; TRX and artifact steps are pending. c232 run #47108995722 passed host regressions but skipped build/TRX/artifact.
+
+---
+
 ## 2026-12-03 — Correct route-preflight assertions in NVRAM source checker
 
 - Parent main SHA: c232def3789a9f3a5f30f8b7fae1e234dd783e11.

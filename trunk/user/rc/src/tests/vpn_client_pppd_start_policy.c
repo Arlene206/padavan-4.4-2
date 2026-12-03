@@ -269,6 +269,39 @@ fixture_route_lease_replay(void *opaque)
 }
 
 static void
+test_route_lease_preflight_combines_all_ppp_owners(void)
+{
+	assert(vpn_client_pppd_start_policy_combine_presence(
+		PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_ABSENT) ==
+		PROCESS_PRESENCE_ABSENT);
+	assert(vpn_client_pppd_start_policy_combine_presence(
+		PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_ABSENT) ==
+		PROCESS_PRESENCE_RUNNING);
+	assert(vpn_client_pppd_start_policy_combine_presence(
+		PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_RUNNING) ==
+		PROCESS_PRESENCE_RUNNING);
+	/* A live owner prevents a second protocol even if the other probe is unknown. */
+	assert(vpn_client_pppd_start_policy_combine_presence(
+		PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_RUNNING) ==
+		PROCESS_PRESENCE_RUNNING);
+	assert(vpn_client_pppd_start_policy_combine_presence(
+		PROCESS_PRESENCE_RUNNING, (enum process_presence)99) ==
+		PROCESS_PRESENCE_RUNNING);
+	assert(vpn_client_pppd_start_policy_combine_presence(
+		PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_ABSENT) ==
+		PROCESS_PRESENCE_UNKNOWN);
+	assert(vpn_client_pppd_start_policy_combine_presence(
+		PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_UNKNOWN) ==
+		PROCESS_PRESENCE_UNKNOWN);
+	assert(vpn_client_pppd_start_policy_combine_presence(
+		PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_UNKNOWN) ==
+		PROCESS_PRESENCE_UNKNOWN);
+	assert(vpn_client_pppd_start_policy_combine_presence(
+		(enum process_presence)99, PROCESS_PRESENCE_ABSENT) ==
+		PROCESS_PRESENCE_UNKNOWN);
+}
+
+static void
 test_route_lease_preflight_only_replays_for_absent_session(void)
 {
 	struct route_lease_start_fixture fixture;
@@ -330,6 +363,7 @@ main(void)
 	test_start_failure_rolls_back_once_and_preserves_original_status();
 	test_running_identity_does_not_trigger_rollback();
 	test_route_lease_preflight_only_replays_for_absent_session();
+	test_route_lease_preflight_combines_all_ppp_owners();
 	test_invalid_rollback_arguments_fail_without_invoking_cleanup();
 	puts("VPN client detached pppd identity/readiness rollback regression: PASS");
 	return 0;
