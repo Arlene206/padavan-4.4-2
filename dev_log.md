@@ -1,3 +1,19 @@
+## 2026-12-03 — Exact-SHA CI and VPN lock handoff checkpoint
+
+- Main at checkpoint: 5d4841621a4d9b10f2391e8840b3aa4f13721028; frozen backup: 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Exact-main Actions:
+- AI handoff documentation contract #47092300180: completed/success.
+- 802.1x event-loop signal and descriptor safety #47092300241: completed/success.
+- MiniUPnP NFQUEUE SSDP packet framing regression #47092300172: completed/success.
+- MiniUPnP UDP datagram receive framing regression #47092300170: completed/success.
+- MiniUPnP select descriptor bounds regression #47092300165: completed/success.
+- Product-source 646665855420027f129d64ebd679cb6294329ce9 XY-C1: XY-C1 Firmware Validation #47090533879: completed/success (head 646665855420027f129d64ebd679cb6294329ce9).
+- Product-source 646665855420027f129d64ebd679cb6294329ce9 NVRAM audit: NVRAM transaction boundary audit #47090533868: completed/success (head 646665855420027f129d64ebd679cb6294329ce9).
+- Keep L3 unclaimed unless Build, TRX and artifact all pass on one exact product source SHA. Hardware L4 remains unverified.
+- Next investigation: determine whether synchronous VPN teardown can wait on PPPD up/down callbacks while firmware update holds the shared lifecycle lock. Do not change lock semantics without a deterministic test.
+
+---
+
 ## 2026-12-03 — Serialize VPN rollback snapshot with endpoint lifecycle
 
 - Found a race in `flash_firmware()`: VPN client/server process and NVRAM state were sampled before acquiring `vpn_server_lifecycle_lock`, while public VPN start/stop operations use that same lock. A concurrent transition in the gap could make the rollback snapshot disagree with the endpoint state subsequently stopped.

@@ -60,6 +60,18 @@ For descendant `219b2955defdcf0bfc7d2b625dff02cc4b2426eb`:
 - Wireless radio #47086326798 FAIL only on the stale source contract, now corrected here.
 - XY-C1 #47086327162 is IN_PROGRESS; Build step is running. Require the Build, TRX and artifact steps to complete on one exact source SHA before claiming L3.
 
+## Exact-SHA checkpoint — 5d4841621a4d9b10f2391e8840b3aa4f13721028
+
+- Current main source/doc checkpoint: 5d4841621a4d9b10f2391e8840b3aa4f13721028; frozen backup: 72f4f157a084f8184b9597ca5bf334b8080e5807 (unchanged).
+- Workflows attached to this exact SHA:
+- AI handoff documentation contract #47092300180: completed/success.
+- 802.1x event-loop signal and descriptor safety #47092300241: completed/success.
+- MiniUPnP NFQUEUE SSDP packet framing regression #47092300172: completed/success.
+- MiniUPnP UDP datagram receive framing regression #47092300170: completed/success.
+- MiniUPnP select descriptor bounds regression #47092300165: completed/success.
+- Earlier product-source SHA 646665855420027f129d64ebd679cb6294329ce9 had XY-C1 XY-C1 Firmware Validation #47090533879: completed/success (head 646665855420027f129d64ebd679cb6294329ce9) and NVRAM audit NVRAM transaction boundary audit #47090533868: completed/success (head 646665855420027f129d64ebd679cb6294329ce9). The XY run must complete Build, TRX and artifact on that same source SHA before any L3 claim.
+- The VPN lock test correction is test-only: both source contracts now distinguish the snapshot-preflight unlock from the final post-teardown unlock and verify primary errno preservation.
+
 ## Verification boundary
 
 - L1/source regression: VPN snapshot ownership/status helpers and the selective restore C regression are included in the Process lifecycle suite; exact checker follow-up #47091196516 PASS.
@@ -69,9 +81,10 @@ For descendant `219b2955defdcf0bfc7d2b625dff02cc4b2426eb`:
 
 ## Exact first action for the next GPT
 
-1. Poll XY-C1 run #47090533879 / job 144197976997. Inspect the Build log if it fails; require Build, TRX verification and artifact upload to PASS on this exact product-source SHA before recording L3.
-2. If the build completes, compare its production-input set with `646665855420027f129d64ebd679cb6294329ce9`; the current main descendant c79 changed only checkers/workflow files, so the product tree should remain identical.
-3. Continue one evidence-backed RC/service lifecycle defect without repeating the completed VPN snapshot/lock audit. Keep the backup branch frozen and preserve the atomic main-only tree/commit/expected-SHA workflow.
+1. Review the exact-SHA Actions above; repair any actual failing step, while treating cancellation or superseded pending runs separately from code failures.
+2. Resolve the product-source XY-C1 status for SHA 646665855420027f129d64ebd679cb6294329ce9. L3 requires successful Build, TRX verification and artifact upload on one source SHA.
+3. Continue the VPN lifecycle audit by checking whether endpoint stop waits synchronously for PPPD up/down callbacks that contend for the lifecycle lock; add a deterministic regression before changing lock policy.
+4. Keep the backup branch frozen and continue small source/test/commit/Actions slices.
 
 ## Mandatory handoff checkpoint
 
