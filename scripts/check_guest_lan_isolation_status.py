@@ -140,6 +140,25 @@ assert 'wireless_nvram_get_int_status("wl_guest_lan_isolate",&wl_guest_lan_isola
 assert 'wireless_nvram_get_int_status("rt_guest_lan_isolate",&rt_guest_lan_isolate_value)' in isolation_compact
 assert "wireless_guest_isolation_nvram_flag_status(" in isolation_body
 assert "guest LAN isolation deferred because NVRAM policy cannot be verified" in isolation_body
+dhcp_state_read = "dhcp_read_status = is_dhcpd_enabled_status(1, &configured_dhcp_enabled);"
+dhcp_state_normalize = "dhcp_read_status = wireless_guest_isolation_nvram_flag_status("
+dhcp_state_record = '"read AP DHCP server state for guest isolation"'
+dhcp_state_fail_closed = "guest isolation uses drop-all INPUT policy because AP DHCP server state cannot be read"
+assert dhcp_state_read in isolation_body
+assert dhcp_state_normalize in isolation_body
+assert dhcp_state_record in isolation_body
+assert dhcp_state_fail_closed in isolation_body
+assert "is_dhcpd_enabled(1)" not in isolation_body
+dhcp_read_pos = isolation_body.index(dhcp_state_read)
+dhcp_normalize_pos = isolation_body.index(dhcp_state_normalize, dhcp_read_pos)
+dhcp_record_pos = isolation_body.index(dhcp_state_record, dhcp_normalize_pos)
+dhcp_fallback_pos = isolation_body.index(dhcp_state_fail_closed, dhcp_record_pos)
+dhcp_ebtables_first_pos = isolation_body.index("ebtables_filter_guest_ap(", dhcp_fallback_pos)
+ebtables_baseline_pos = isolation_body.index("ebtables_failures_before = status.failure_count;")
+ebtables_rollback_pos = isolation_body.index("wireless_guest_isolation_ebtables_rollback_required(")
+assert ebtables_baseline_pos < dhcp_read_pos < dhcp_normalize_pos < dhcp_record_pos < dhcp_fallback_pos < dhcp_ebtables_first_pos < ebtables_rollback_pos
+assert "if (dhcp_read_status != 0)" in isolation_body
+assert "i_need_dhcp = 0;" in isolation_body
 assert 'nvram_wlan_get_int(1,"guest_lan_isolate")' not in isolation_compact
 assert 'nvram_wlan_get_int(0,"guest_lan_isolate")' not in isolation_compact
 wl_name_pos = isolation_body.index('"wl_guest_lan_isolate"')
@@ -365,6 +384,7 @@ for test_name in (
     "test_unknown_guest_link_state_still_requests_down",
     "test_rt_rollback_bridge_plan_covers_unknown_mode",
     "test_ebtables_setup_failure_requires_rollback_of_enabled_guest_aps",
+    "test_unknown_ap_dhcp_state_is_reported_and_dropped",
     "test_null_status_is_fail_safe",
 ):
     assert test_name in regression
