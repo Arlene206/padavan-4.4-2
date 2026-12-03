@@ -1147,7 +1147,7 @@ assert "logger_stop_status == 0 && start_logger(0) != 0" in time_restart
 assert "logger_stop_status != 0" in time_restart
 
 
-klogd_start = c_function_body(services_source, "start_klogd(void)")
+klogd_start = c_function_body(services_source, "start_klogd_unlocked(void)")
 assert 'optional_daemon_start_status("klogd", "klogd")' in klogd_start
 assert "already_running = (start_status > 0);" in klogd_start
 assert "if (start_status > 0)" not in klogd_start
@@ -1164,11 +1164,11 @@ assert "return 0;" not in klogd_start[:klogd_start.index("service_start_probe_wa
 logger_policy = (root / "trunk/user/rc/src/logger_start_policy.h").read_text()
 logger_test = (root / "trunk/user/rc/src/tests/logger_start_policy.c").read_text()
 logger_start = services_source.split("int\nstart_logger(int showinfo)", 1)[1].split("\n}\n", 1)[0]
-syslogd_start = services_source.split("int\nstart_syslogd(void)", 1)[1].split("\nint\nstart_klogd(void)", 1)[0]
+syslogd_start = services_source.split("static int\nstart_syslogd_unlocked(void)", 1)[1].split("\nstatic int\nstart_klogd_unlocked(void)", 1)[0]
 assert '#include "logger_start_policy.h"' in services_source
-assert "syslog_status = start_syslogd();" in logger_start
-assert "klog_status = start_klogd();" in logger_start
-assert logger_start.index("syslog_status = start_syslogd();") < logger_start.index("klog_status = start_klogd();")
+assert "syslog_status = start_syslogd_unlocked();" in logger_start
+assert "klog_status = start_klogd_unlocked();" in logger_start
+assert logger_start.index("syslog_status = start_syslogd_unlocked();") < logger_start.index("klog_status = start_klogd_unlocked();")
 assert "nvram_transaction_begin(&log_transaction)" in syslogd_start
 assert 'nvram_transaction_get(&log_transaction, "log_ipaddr", &nvram_value)' in syslogd_start
 assert 'nvram_transaction_get(&log_transaction, "log_port", &nvram_value)' in syslogd_start
@@ -1185,7 +1185,8 @@ assert 'nvram_safe_get("log_ipaddr")' not in syslogd_start
 assert 'nvram_safe_get_int("log_port"' not in syslogd_start
 assert 'logmessage(LOGNAME, "syslogd startup/configuration incomplete (status=%d)", syslog_status);' in logger_start
 assert 'logmessage(LOGNAME, "klogd startup failed (status=%d)", klog_status);' in logger_start
-assert "return rc_logger_start_status_with_wait(syslog_status, settle_status, klog_status);" in logger_start
+assert "status = rc_logger_start_status_with_wait(syslog_status, settle_status, klog_status);" in logger_start
+assert 'logger_lifecycle_lock_finish(lock_fd, status, "start logger")' in logger_start
 assert "service_wait_microseconds(300000U)" in logger_start
 assert "usleep(300000)" not in logger_start
 assert "settle_status = errno > 0 ? errno : EIO;" in logger_start
