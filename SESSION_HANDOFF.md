@@ -1,59 +1,43 @@
-# Current handoff — 2026-12-02 (MiniUPnP prerequisite gate and lock-safe restart)
+# Current session handoff — 2026-12-02
 
-## Current repository state
+This is the active checkpoint. Older checkpoint notes are retained below as historical context and must not override the current state.
+
+## Repository and branch checkpoint
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Latest production-source SHA: `bde13f9e4266128dc0c1c04560878fb140af005a`; the live main ref may now be a documentation-only descendant. Resolve `refs/heads/main` before the next edit.
-- Production behavior slice: `b8a6b34d70fe41712040b5cb928d868ab459dee0`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Main-only, no branch/PR, no force push. Multi-file changes were built as complete trees and committed atomically with non-forced expected-SHA updates.
+- `main` immediately before this documentation commit: `3aaae3afd3b80756eb256aa42b0e29fa274989e6`.
+- Latest observed tip commit: `3aaae3afd3b80756eb256aa42b0e29fa274989e6` — test(adguardhome): assert pre/post PID identity sampling.
+- Protected backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. This session did not modify it.
+- The work in this conversation was performed through GitHub Git Data API operations; no local firmware runtime or physical router was available.
 
-## Active task
+## Active work and exact CI state
 
-- The two MiniUPnP production defects and the restart diagnostic correction are implemented and source-level regressions/checkers are green.
-- Remaining release gate: complete exact-source XY-C1 L3 verification for production SHA `bde13f9e4266128dc0c1c04560878fb140af005a`. Build is in progress; TRX verification and artifact upload are pending. Do not report firmware L3 until all three pass on that exact SHA.
-- The prior AI handoff check #47012989871 failed because the handoff lacked the required `## Active task` heading. Commit `5964e13d4ce9533ea753255192fef3700fbe8a91` restored both required headings; exact rerun #47013159504 PASS. The latest handoff contract #47013273661 also PASS on current documentation main `256f7e6e34aea530c77a1ff8b87382990f47c177`; no documentation-validation blocker remains.
+The repository has recently been progressing through process-identity and PID-reuse hardening across optional daemons. Do not repeat the startup audit or re-audit already closed modules.
 
-## Closed production defects
+Actions visible for the current tip at handoff time:
+- #47019666899 AdGuardHome config security regression: completed/success (3aaae3afd3b8)
 
-1. An absent `miniupnpd` must not be auto-started by WAN or firewall refresh after its prerequisite failed. `update_upnp_no_start()` still refreshes an already-running daemon, but safely skips an absent daemon. Successful WAN/firewall startup retains the normal update/start path.
-2. `restart_upnp()` must keep the lifecycle lock across stop → firewall → start. Its former callback entered public `restart_firewall()`, which invoked another public UPnP updater; POSIX fcntl record locks are process-associated, not recursively counted, so the inner unlock could release the outer restart lock. The locked callback now uses `restart_firewall_rules()` and the already-locked `start_upnp_locked()`, without re-acquiring or releasing that lock.
-3. The restart wrapper's final diagnostic previously claimed every failure meant miniupnpd was still active, even when firewall rebuild or daemon startup failed. `bde13f9e` replaces this misleading cause attribution with a neutral sequence-failure diagnostic and pins it in source/workflow contracts.
+## Completed regression slices observed in this development chain
 
-Source/checker chain:
-- `7df55bf48b828743b50abdd0b4d70c3b55c4461b` — stale policy-test invocation correction.
-- `a51c7de2c17246a33695621439bb9208d76197f4` — no-auto-start policy, callers and regressions.
-- `b205a57ad1c3c1d2676249f002281859a2acfbaa` — firewall source-checker ordering correction.
-- `fe024725ce7d10c28d0c857079282aec0e3790dd` — lifecycle checker update-wrapper correction.
-- `f87386c7319c8407844f42a46b06ff37f9c19f41` — WAN DHCP inline ordering-contract correction.
-- `ce62b6d23963c05a64aea47248189470fa5fddad` — second update-policy checker correction.
-- `b8a6b34d70fe41712040b5cb928d868ab459dee0` — firewall-only rules helper + non-reentrant locked restart callback; host regression coverage.
-- `17a8628050a4acf01bd5f89bec960344f16f7774` — Process checker follows extracted firewall-rules helper.
-- `bde13f9e4266128dc0c1c04560878fb140af005a` — neutral restart-failure diagnostic + standalone and inline contract assertions.
+- DNS Forwarder: fixed executable identity checks, PID/start-time snapshots and pre-signal revalidation; pinned the privileged helper and executable paths; removed reliance on the disabled BusyBox `readlink` applet in favor of shell `test -ef`. Dedicated lifecycle regression #47018519388 completed successfully on its tested commit (`c946bdc3a8f7a7f626a57c1107ecf76c2c78491d`). Re-check any later DNS source changes against the current tip before treating the latest tree as fully validated.
+- Aria2: process-identity validation and PID-reuse regression landed in `6c3278ab47594ec8f1c2fa351b3bd394eeb14d3d` with test-fixture follow-up `a1c92a3a52be74938db1484e9c03cf2c88c36a5e`; dedicated regression #47017714592 passed.
+- Transmission: executable identity revalidation across process lookup landed in `fe7f52b8041ba08458b7e2022af960d23840e12e`; dedicated regression #47017864326 passed.
+- iperf3: process inventory and PID-reuse revalidation landed in `a81514f94839632cdf7519c81880cd9ffd2656ac`; fixture corrections landed in `ce094cb7139d61ae1a512bf460651e65695bb3cc` and `bef4ac1d8ebb55ae6cbba6a6e9a521ebd2d4272f`. Dedicated iperf3 regression #47018722089 and process-inventory regression #47018722099 passed.
+- Ralink IAPPD: process identity is revalidated after executable lookup to prevent a PID-reuse signal. The source slice is in the parent chain around `22f25961763e80d85adb3639f1760227aa8d82bb`; the signal-time regression fixture correction is `9b86fbc1999a1a025c3599497a33322ec7c021fd`. Dedicated regression #47018998200 passed.
 
 ## Verification boundary
 
-On production behavior SHA `b8a6b34d70fe41712040b5cb928d868ab459dee0`:
-- MiniUPnP #47011425471, Firewall Startup #47011425578 (including compiled UPnP/firewall result regression), WAN route #47011425445, WAN DHCP #47011425823 and Process inventory #47011426247: SUCCESS.
-- Process integration #47011425755 exposed a stale source checker that still expected the mode lookup inside `restart_firewall()`. Checker-only fix `17a8628` passed Process #47011919454; current SHA `bde13f9` also passed Process #47012487463.
-- AI handoff contract #47011425769 and workflow-size guard #47011425714: SUCCESS on the b8 source SHA.
-On current main SHA `bde13f9e4266128dc0c1c04560878fb140af005a`:
-- MiniUPnP #47012487434, Process lifecycle #47012487463, WAN route #47012487405, AI handoff documentation #47012487600 and workflow-size guard #47012487432: SUCCESS.
-- Exact current-source XY-C1 firmware run #47012487464 / job `143933601541`: dependency setup passed; `Build XY-C1` IN_PROGRESS; TRX verification and artifact upload PENDING. L3 is NOT VERIFIED until Build, TRX verification and artifact upload all succeed on this exact SHA.
-- Previous XY run #47009524914 passed Build/TRX/artifact on ancestor `b205a57`, but it cannot prove L3 for current main, which contains later production `net.c` / `services_ex.c` changes.
-- No local firmware build or physical-router validation was performed. Hardware L4 is NOT VERIFIED.
+- A passing host lifecycle workflow proves the corresponding test suite passed; it does not prove the firmware built or ran on hardware.
+- Only call an XY-C1 build verified when the exact commit's `Build XY-C1`, `Verify TRX output`, and artifact-upload steps all completed successfully. A skipped build is not a build pass.
+- Do not infer current-tip CI from a passing ancestor SHA. Check workflow runs by the exact current tip SHA after each source change.
+- Do not claim physical router testing unless a real device test is available.
 
-## Exact first action for the next GPT
+## Exact first action for the next session
 
-Poll XY-C1 run #47012487464, job `143933601541`, head SHA `bde13f9e4266128dc0c1c04560878fb140af005a`. Confirm Build, TRX verification and artifact upload on this same SHA. If any step fails, inspect that exact job log and repair only the demonstrated issue. Continue independent work while pending; do not infer L3 from a different SHA.
-
-## Handoff rules
-
-- Before the next source change, read live main and confirm the frozen backup remains unchanged. Never write to the backup.
-- Keep source validation, checker-only descendants and exact-SHA firmware evidence separate. PENDING is not PASS.
-- One complete Git tree and one commit per logical multi-file change; update main with `force:false` and observed `expected_sha`. No force push, branch or PR.
-- Preserve all historical checkpoints below. `dev_log.md` has 102 records; no rotation is due. Keep `REFACTOR_ROADMAP.md` below the 128 KiB hard limit.
-- This session had no local repository checkout; local host C tests/full firmware build were not run. Report the Actions and runtime boundaries precisely.
+1. Fetch `main` and the protected backup ref once; compare with the SHAs above and read only the new commits since this checkpoint.
+2. Query Actions for the exact current tip SHA. Investigate the first failed or still-running validation for the newest source slice (the newest commit message above is the starting locator); do not repeat completed lifecycle audits.
+3. Continue the source/test/atomic-commit/Actions loop. For multi-file work, create all blobs, one complete tree and one commit, then update `main` with `force:false` and `expected_sha`. Never force-push.
+4. Before ending, update this handoff and append the actual test/CI evidence to `dev_log.md`; keep the backup branch untouched.
 
 # Previous engineering checkpoints and closed-slice history (historical; superseded by the active checkpoint above)
 

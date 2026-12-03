@@ -1,3 +1,19 @@
+## 2026-12-02 — Cross-daemon identity hardening checkpoint
+
+The following lifecycle slices have dedicated host-regression evidence in the current development chain:
+
+| Component | Source / test commits | Evidence |
+|---|---|---|
+| DNS Forwarder | PID/start-time snapshot, executable identity, helper-path pinning, BusyBox-compatible inode check | Dedicated lifecycle workflow #47018519388 PASS on tested SHA `c946bdc3a8f7a7f626a57c1107ecf76c2c78491d`; later source updates need exact-tip verification |
+| Aria2 | `6c3278ab47594ec8f1c2fa351b3bd394eeb14d3d`, `a1c92a3a52be74938db1484e9c03cf2c88c36a5e` | Lifecycle workflow #47017714592 PASS |
+| Transmission | `fe7f52b8041ba08458b7e2022af960d23840e12e` | Lifecycle workflow #47017864326 PASS |
+| iperf3 | `a81514f94839632cdf7519c81880cd9ffd2656ac`, `ce094cb7139d61ae1a512bf460651e65695bb3cc`, `bef4ac1d8ebb55ae6cbba6a6e9a521ebd2d4272f` | Lifecycle #47018722089 PASS; process inventory #47018722099 PASS |
+| Ralink IAPPD | `22f25961763e80d85adb3639f1760227aa8d82bb`, `9b86fbc1999a1a025c3599497a33322ec7c021fd` | Lifecycle workflow #47018998200 PASS |
+
+These results are host-side regression checks. Firmware build verification requires successful `Build XY-C1`, `Verify TRX output`, and artifact-upload steps on the same SHA; hardware behavior is not implied. At the time of this update, the active repository tip was `3aaae3afd3b80756eb256aa42b0e29fa274989e6`; inspect its exact-SHA Actions before scheduling another component or marking newer source as validated.
+
+Next: continue from the newest main commit and resolve its exact-SHA CI result first; avoid repeating the completed daemon audits above.
+
 ## 2026-12-02 — Close MiniUPnP prerequisite gating and non-reentrant restart
 
 - Production source `b8a6b34d70fe41712040b5cb928d868ab459dee0` prevents absent miniupnpd from auto-starting after WAN/firewall prerequisite failure while preserving refresh of a running daemon. It also keeps `restart_upnp()` under one process-associated fcntl lock across stop/firewall/start by using a rules-only firewall helper and the locked start primitive.

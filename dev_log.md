@@ -923,3 +923,13 @@
 
 ---
 
+
+## 2026-12-02 — Cross-daemon process identity and PID-reuse hardening
+
+- DNS Forwarder: executable identity is checked against the configured firmware binary; stop operations use captured PID/start-time identities and revalidate before signalling. Privileged helper and daemon paths are fixed in the production script. The workflow fixture was adjusted for BusyBox's disabled `readlink` applet and corrected sed continuation quoting. Dedicated lifecycle run #47018519388 passed on `c946bdc3a8f7a7f626a57c1107ecf76c2c78491d`; later source changes still require exact-tip validation.
+- Aria2: process identity and PID-reuse checks landed in `6c3278ab47594ec8f1c2fa351b3bd394eeb14d3d` / `a1c92a3a52be74938db1484e9c03cf2c88c36a5e`; lifecycle run #47017714592 passed.
+- Transmission: PID/executable revalidation landed in `fe7f52b8041ba08458b7e2022af960d23840e12e`; lifecycle run #47017864326 passed.
+- iperf3: identity revalidation landed in `a81514f94839632cdf7519c81880cd9ffd2656ac`; the stat fixture and race-case assertions were corrected in `ce094cb7139d61ae1a512bf460651e65695bb3cc` / `bef4ac1d8ebb55ae6cbba6a6e9a521ebd2d4272f`. Runs #47018722089 and #47018722099 passed.
+- Ralink IAPPD: signal-time PID reuse revalidation and its fixture follow-up are in `22f25961763e80d85adb3639f1760227aa8d82bb` / `9b86fbc1999a1a025c3599497a33322ec7c021fd`; lifecycle run #47018998200 passed.
+- The main tip immediately before this log append was `3aaae3afd3b80756eb256aa42b0e29fa274989e6` (`test(adguardhome): assert pre/post PID identity sampling`). The protected backup ref was `72f4f157a084f8184b9597ca5bf334b8080e5807` and remained untouched.
+- Firmware build/artifact and physical-router validation must be reported only from their exact same-SHA steps; host lifecycle passes are not hardware validation.
