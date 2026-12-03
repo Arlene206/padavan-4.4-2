@@ -137,6 +137,38 @@ test_repeated_upnp_observations_use_latest_state(void)
 	assert(order[0] == FIRMWARE_UPDATE_SERVICE_UPNP);
 }
 
+
+static void
+test_restore_action_requires_original_running_and_current_absence(void)
+{
+	struct firmware_update_service_snapshot snapshot;
+
+	record_all_absent(&snapshot);
+	assert(firmware_update_service_snapshot_record(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_CROND,
+		PROCESS_PRESENCE_RUNNING) == 0);
+	assert(firmware_update_service_service_restore_action(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_CROND,
+		PROCESS_PRESENCE_ABSENT) == FIRMWARE_UPDATE_RESTORE_START);
+	assert(firmware_update_service_restore_action(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_CROND,
+		PROCESS_PRESENCE_RUNNING) == FIRMWARE_UPDATE_RESTORE_SKIP);
+	assert(firmware_update_service_restore_action(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_CROND,
+		PROCESS_PRESENCE_UNKNOWN) == FIRMWARE_UPDATE_RESTORE_UNKNOWN);
+	assert(firmware_update_service_restore_action(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_NETWORKMAP,
+		PROCESS_PRESENCE_ABSENT) == FIRMWARE_UPDATE_RESTORE_SKIP);
+	assert(firmware_update_service_restore_action(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_NETWORKMAP,
+		PROCESS_PRESENCE_UNKNOWN) == FIRMWARE_UPDATE_RESTORE_SKIP);
+
+	memset(&snapshot, 0, sizeof(snapshot));
+	assert(firmware_update_service_restore_action(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_CROND,
+		PROCESS_PRESENCE_ABSENT) == FIRMWARE_UPDATE_RESTORE_UNKNOWN);
+}
+
 static void
 test_unknown_state_invalidates_the_complete_snapshot(void)
 {
@@ -202,6 +234,7 @@ main(void)
 	test_only_previously_running_services_are_restored();
 	test_repeated_upnp_observations_use_latest_state();
 	test_pppoe_and_8021x_restore_reverse_teardown_order();
+	test_restore_action_requires_original_running_and_current_absence();
 	test_unknown_state_invalidates_the_complete_snapshot();
 	test_partial_snapshot_cannot_authorize_restore();
 	test_invalid_arguments_fail_closed();

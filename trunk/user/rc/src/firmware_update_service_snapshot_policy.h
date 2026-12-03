@@ -88,6 +88,35 @@ firmware_update_service_should_restore(
 	return mask && (snapshot->running_mask & mask) != 0;
 }
 
+
+enum firmware_update_service_restore_action {
+	FIRMWARE_UPDATE_RESTORE_SKIP = 0,
+	FIRMWARE_UPDATE_RESTORE_START,
+	FIRMWARE_UPDATE_RESTORE_UNKNOWN
+};
+
+/*
+ * Re-evaluate the current process after an abort. A service which was not
+ * originally running is never started; a still-running service is left
+ * alone; UNKNOWN never authorizes another daemon launch.
+ */
+static inline enum firmware_update_service_restore_action
+firmware_update_service_restore_action(
+	const struct firmware_update_service_snapshot *snapshot,
+	enum firmware_update_service_slot slot,
+	enum process_presence current_presence)
+{
+	if (!firmware_update_service_snapshot_complete(snapshot))
+		return FIRMWARE_UPDATE_RESTORE_UNKNOWN;
+	if (!firmware_update_service_should_restore(snapshot, slot))
+		return FIRMWARE_UPDATE_RESTORE_SKIP;
+	if (current_presence == PROCESS_PRESENCE_RUNNING)
+		return FIRMWARE_UPDATE_RESTORE_SKIP;
+	if (current_presence == PROCESS_PRESENCE_ABSENT)
+		return FIRMWARE_UPDATE_RESTORE_START;
+	return FIRMWARE_UPDATE_RESTORE_UNKNOWN;
+}
+
 /* Undo the background-daemon stop order in reverse dependency order. */
 static inline size_t
 firmware_update_service_restore_order(

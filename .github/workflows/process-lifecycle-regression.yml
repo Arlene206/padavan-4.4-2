@@ -2085,6 +2085,8 @@ jobs:
           assert "presence != PROCESS_PRESENCE_ABSENT" in snapshot_policy
           assert "presence != PROCESS_PRESENCE_RUNNING" in snapshot_policy
           assert "snapshot->observed_mask = 0;" in snapshot_policy
+          assert "firmware_update_service_restore_action(" in snapshot_policy
+          assert "FIRMWARE_UPDATE_RESTORE_UNKNOWN" in snapshot_policy
           assert "PROCESS_PRESENCE_UNKNOWN" in snapshot_test
           assert "firmware_update_service_snapshot_complete(snapshot)" in snapshot
           assert all(name in restore for name in (
@@ -2101,6 +2103,8 @@ jobs:
           assert "process_inventory_scan(process_name, &current)" in restore_one
           assert "PROCESS_PRESENCE_UNKNOWN" in restore_one
           assert "PROCESS_PRESENCE_RUNNING" in restore_one
+          assert "firmware_update_service_restore_action(snapshot, slot, presence)" in restore_one
+          assert "test_restore_action_requires_original_running_and_current_absence" in snapshot_test
           relay_helper = rc.split("firmware_update_start_pppoe_relay(void)", 1)[1].split(
               "static void\\nfirmware_update_restore_one_service", 1
           )[0]

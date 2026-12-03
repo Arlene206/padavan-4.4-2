@@ -1314,27 +1314,21 @@ firmware_update_restore_one_service(
 	enum process_presence presence;
 	int scan_error, status;
 
-	if (!firmware_update_service_should_restore(snapshot, slot))
-		return;
+	enum firmware_update_service_restore_action action;
 
 	/* A partial stop may have left the daemon alive; never launch a duplicate. */
 	presence = process_inventory_scan(process_name, &current);
 	scan_error = current.error;
 	process_snapshot_release(&current);
-	if (presence == PROCESS_PRESENCE_UNKNOWN) {
+	action = firmware_update_service_restore_action(snapshot, slot, presence);
+	if (action == FIRMWARE_UPDATE_RESTORE_SKIP)
+		return;
+	if (action == FIRMWARE_UPDATE_RESTORE_UNKNOWN || !start_service) {
 		if (scan_error <= 0)
 			scan_error = EIO;
 		logmessage(LOGNAME,
-			   "firmware update rollback cannot inspect %s (errno=%d); refusing start",
-			   process_name, scan_error);
-		return;
-	}
-	if (presence == PROCESS_PRESENCE_RUNNING)
-		return;
-	if (presence != PROCESS_PRESENCE_ABSENT || !start_service) {
-		logmessage(LOGNAME,
-			   "firmware update rollback cannot start %s (invalid state=%d)",
-			   process_name, presence);
+			   "firmware update rollback cannot safely restore %s (state=%d, errno=%d)",
+			   process_name, presence, scan_error);
 		return;
 	}
 
