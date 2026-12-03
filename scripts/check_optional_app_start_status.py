@@ -1156,6 +1156,8 @@ exit "$MOCK_SLEEP_STATUS"
             "MOCK_PROC_STAT_FIELDS": proc_stat_fields,
             "PL_PROC_ROOT": str(proc_root),
             "PROCESS_LIFECYCLE_LIB": str(lifecycle_wrapper),
+            # Use this mode-0700 fixture directory instead of runner-owned /tmp.
+            "PL_LIFECYCLE_LOCK_ROOT": str(base),
         })
 
         failed_start = run(["/bin/sh", str(MENTOHUST_SCRIPT), "start"], env)

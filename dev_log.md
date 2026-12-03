@@ -1,3 +1,12 @@
+## 2026-12-03 — Isolate MentoHUST lifecycle test lock root from runner /tmp
+
+- Parent main SHA: a43d5c2724ef3329b980bd3f5070ad85670561b8.
+- Exact Process workflow #47141882824 on parent bcad54d3d42c1627f3ec54f661353d13b585da79 passed the previously failing SCUT helper-name contract and advanced to check_mentohust(). It then failed because the MentoHUST harness invoked the real pl_lifecycle_lock_acquire helper without setting PL_LIFECYCLE_LOCK_ROOT; the helper correctly rejected GitHub runner's root-owned system /tmp for this unprivileged process.
+- The MentoHUST fixture now points its lock root at its own already-created mode-0700 TemporaryDirectory, matching the SCUT fixture. Production lock validation, flock and inode checks remain enabled; no security check is bypassed.
+- PID 1 notification queue #47142135623 passed on a43d5c2724ef3329b980bd3f5070ad85670561b8. XY-C1 firmware validation #47139794929 completed SUCCESS on product-source SHA 240aebb954b257448c77575f97f8c26c9d4634eb, including Build, TRX verification and artifact upload. This Process fixture correction still requires exact-head Actions. No local full checkout/build; L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Align PID 1 notification checker with locked shell lifecycle ownership
 
 - Parent main SHA: `bcad54d3d42c1627f3ec54f661353d13b585da79`.

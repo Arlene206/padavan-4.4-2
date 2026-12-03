@@ -11,31 +11,32 @@ Before context exhaustion, inspect live main, exact-head Actions, active source/
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; development writes target `main`.
-- Parent main SHA for this slice: `bcad54d3d42c1627f3ec54f661353d13b585da79`. Fetch live main before work and immediately before every ref update.
-- Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable.
+- Repository: Arlene206/padavan-4.4-2; development writes target main.
+- Parent main SHA for this slice: a43d5c2724ef3329b980bd3f5070ad85670561b8. Fetch live main before work and immediately before every ref update.
+- Frozen archive backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; immutable.
 - Legacy PR #1 is closed/unmerged; its former feature branch is not a workspace. Main contains the evolved AliDDNS/HMAC and CA-bootstrap implementation.
 
 ## Active task
 
-- Commit `240aebb954b257448c77575f97f8c26c9d4634eb` moved SCUTClient, MentoHUST and ttyd lifecycle transactions into their per-daemon locked shell scripts.
-- The optional-app Process checker was corrected in `73e40ed9e7ac1f7fbf777f2a7d61eb20422ff9cc` and `bcad54d3d42c1627f3ec54f661353d13b585da79`. Process run #47141340777 on 73e40e failed on a missing `start_` prefix in the generated helper-name assertion; the prefix correction is committed in bcad54. Exact Process run #47141882824 on bcad54 was IN_PROGRESS at the last check.
-- PID 1 notification queue workflow #47139794538 on ancestor 240a failed at stale ttyd C-side restart sequencing. Its inline contract also assumed C-owned SCUT/MentoHUST lifecycle operations. This commit updates those checks to validate the shell-script delegation while preserving the real lock/readiness tests.
-- Process inventory #47139794816: SUCCESS on 240a.
+- Commit 240aebb954b257448c77575f97f8c26c9d4634eb moved SCUTClient, MentoHUST and ttyd lifecycle transactions into their per-daemon locked shell scripts.
+- Optional-app checker contracts were aligned in commits 73e40ed9e7ac1f7fbf777f2a7d61eb20422ff9cc and bcad54d3d42c1627f3ec54f661353d13b585da79. Exact Process run #47141882824 on bcad54 passed the SCUT helper-name assertion, then failed in check_mentohust() because the test harness defaulted to GitHub runner's root-owned /tmp for the shared lifecycle lock. This commit sets the test's PL_LIFECYCLE_LOCK_ROOT to the private temp directory while continuing to exercise the real lock implementation.
+- PID 1 notification queue workflow #47142135623: SUCCESS on exact parent a43d5c2724ef3329b980bd3f5070ad85670561b8; the checker now validates ttyd, SCUTClient and MentoHUST's script-owned lifecycle boundaries.
+- Process inventory #47139794816: SUCCESS on product-source SHA 240aebb954b257448c77575f97f8c26c9d4634eb.
 - Crond #47139794418 and Logger #47139794854: SUCCESS on 240a.
-- AI handoff docs #47141341131: SUCCESS on 73e40e.
-- XY-C1 firmware validation #47139794929 remains IN_PROGRESS on source SHA 240a at last inspection; inspect its final build/TRX/artifact status and the workflow for the latest production-source SHA before any L3 claim.
+- AI handoff docs #47142135461 was IN_PROGRESS at the last inspection on a43d5c2724ef3329b980bd3f5070ad85670561b8; file-size guard #47142135378 was also IN_PROGRESS.
+- XY-C1 firmware validation #47139794929: SUCCESS on product-source SHA 240aebb954b257448c77575f97f8c26c9d4634eb; Build, TRX output verification and artifact upload all passed. Subsequent commits through a43d5c2724ef3329b980bd3f5070ad85670561b8 modified only test/checker and continuity files, not firmware product source. L3 CI evidence is available for the unchanged product-source tree; L4 remains unverified.
+- Exact-head Process and AI-doc checks for this lock-root fixture change are still required.
 
 ## Verification boundary
 
-- Process run #47141340777: FAILURE on `73e40ed9e7ac1f7fbf777f2a7d61eb20422ff9cc`, due the helper-name assertion typo; corrected on bcad54.
-- Process run #47141882824: IN_PROGRESS on exact parent `bcad54d3d42c1627f3ec54f661353d13b585da79`; must be inspected after this commit.
-- PID 1 notification queue #47139794538: FAILURE on ancestor 240a at stale ttyd/SCUT/MentoHUST C-side assumptions; correction included in this commit, and exact-head rerun is required.
-- AI handoff docs #47141341131: SUCCESS on 73e40e.
+- Process run #47141882824: FAILURE on bcad54d3d42c1627f3ec54f661353d13b585da79, now diagnosed as the missing MentoHUST test-only lock-root override; the SCUT helper-name assertion passed.
+- PID 1 notification queue #47142135623: SUCCESS on a43d5c2724ef3329b980bd3f5070ad85670561b8.
+- AI handoff docs #47142135461 and workflow-file-size guard #47142135378: IN_PROGRESS on a43d5c2724ef3329b980bd3f5070ad85670561b8 at last inspection.
+- XY-C1 #47139794929: SUCCESS on firmware source SHA 240a, with Build, TRX and artifact upload all successful.
 - No local full checkout/build is available. Do not claim local compilation or router execution.
-- L3: NOT VERIFIED until exact firmware Build, TRX verification and artifact upload all pass.
+- L3: firmware CI validation SUCCESS for the unchanged product-source tree at 240a.
 - L4: NOT VERIFIED. No physical-router flash, boot or runtime evidence is available.
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect exact-head Process, PID 1 notification-queue and AI documentation Actions triggered by this commit. On failure, read the first causal log and repair only the stale checker assertion; preserve real process lifecycle lock acquisition, identity scans, bounded readiness, rollback and launch-FD closure. Also verify XY-C1 #47139794929's final Build/TRX/artifact result and check a firmware workflow for the latest production-source SHA before any L3 claim. After these contracts pass, continue the unfinished LLTD cross-process start/stop/restart serialization task from the stability ledger; keep the per-interface PID-publication lock distinct from the RC transaction lock.
+Fetch live main and inspect exact-head Process, AI handoff documentation and workflow-size Actions for this MentoHUST test fixture correction. If Process advances to another /tmp lock-root failure, set only that test harness's PL_LIFECYCLE_LOCK_ROOT to its private owner-only temporary directory; do not weaken production validation. Once Process is green, proceed with the unfinished LLTD cross-process start/stop/restart serialization task from the stability ledger; keep LLTD's per-interface PID-publication lock distinct from the RC-wide lifecycle transaction lock. L4 remains unverified.
