@@ -25,8 +25,11 @@ service_daemon_wait_for_stable_presence(const char *daemon, unsigned int attempt
 	}
 
 	for (attempt = 0; attempt < attempts; ++attempt) {
-		int presence = ops->is_running(context, daemon);
+		int presence;
 
+		/* Each callback owns its errno; never inherit an earlier ABSENT result. */
+		errno = 0;
+		presence = ops->is_running(context, daemon);
 		if (presence == PROCESS_PRESENCE_UNKNOWN) {
 			if (!errno)
 				errno = EIO;
@@ -38,11 +41,13 @@ service_daemon_wait_for_stable_presence(const char *daemon, unsigned int attempt
 			return -1;
 		}
 		if (presence == PROCESS_PRESENCE_RUNNING) {
+			errno = 0;
 			if (ops->sleep_us(context, 500000U) != 0) {
 				if (!errno)
 					errno = EIO;
 				return -1;
 			}
+			errno = 0;
 			presence = ops->is_running(context, daemon);
 			if (presence == PROCESS_PRESENCE_UNKNOWN) {
 				if (!errno)
@@ -56,6 +61,7 @@ service_daemon_wait_for_stable_presence(const char *daemon, unsigned int attempt
 				return -1;
 			}
 		}
+		errno = 0;
 		if (ops->sleep_us(context, 100000U) != 0) {
 			if (!errno)
 				errno = EIO;

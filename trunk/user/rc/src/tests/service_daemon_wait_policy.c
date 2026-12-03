@@ -42,8 +42,10 @@ fake_is_running(void *context, const char *daemon)
 	}
 	fake->state_index++;
 	state = fake->states[index];
-	if (state == PROCESS_PRESENCE_UNKNOWN)
-		errno = fake->errors[index] > 0 ? fake->errors[index] : EIO;
+	if (fake->errors[index] > 0)
+		errno = fake->errors[index];
+	else if (state == PROCESS_PRESENCE_UNKNOWN && fake->errors[index] == 0)
+		errno = EIO;
 	return state;
 }
 
@@ -58,7 +60,8 @@ fake_sleep_us(void *context, unsigned int microseconds)
 	}
 	fake->delays[fake->delay_count++] = microseconds;
 	if (fake->sleep_error != 0) {
-		errno = fake->sleep_error;
+		if (fake->sleep_error > 0)
+			errno = fake->sleep_error;
 		return -1;
 	}
 	return 0;
@@ -201,6 +204,46 @@ test_identity_disappearing_after_first_probe_fails(void)
 }
 
 static int
+test_unknown_probe_without_errno_does_not_inherit_absence_error(void)
+{
+	struct fake_wait fake;
+	const int states[] = {
+		PROCESS_PRESENCE_ABSENT,
+		PROCESS_PRESENCE_UNKNOWN
+	};
+	const int errors[] = { ENOENT, -1 };
+
+	fake_reset(&fake);
+	fake_set_states(&fake, states, errors, 2);
+	errno = 0;
+	CHECK(service_daemon_wait_for_stable_presence("detect_link", 2,
+						      &fake_ops, &fake) == -1);
+	CHECK(errno == EIO);
+	CHECK(fake.state_index == 2);
+	CHECK(fake.delay_count == 1);
+	CHECK(fake.delays[0] == 100000U);
+	return 0;
+}
+
+static int
+test_sleep_failure_without_errno_does_not_inherit_probe_error(void)
+{
+	struct fake_wait fake;
+	const int states[] = { PROCESS_PRESENCE_RUNNING };
+
+	fake_reset(&fake);
+	fake_set_states(&fake, states, NULL, 1);
+	fake.sleep_error = -1;
+	errno = ENOENT;
+	CHECK(service_daemon_wait_for_stable_presence("detect_link", 8,
+						      &fake_ops, &fake) == -1);
+	CHECK(errno == EIO);
+	CHECK(fake.state_index == 1);
+	CHECK(fake.delay_count == 1);
+	return 0;
+}
+
+static int
 test_wait_sleep_failure_propagates(void)
 {
 	struct fake_wait fake;
@@ -235,6 +278,8 @@ main(void)
 	CHECK(test_transient_daemon_exit_is_not_reported_ready() == 0);
 	CHECK(test_unknown_pid_file_state_fails_immediately() == 0);
 	CHECK(test_identity_disappearing_after_first_probe_fails() == 0);
+	CHECK(test_unknown_probe_without_errno_does_not_inherit_absence_error() == 0);
+	CHECK(test_sleep_failure_without_errno_does_not_inherit_probe_error() == 0);
 	CHECK(test_wait_sleep_failure_propagates() == 0);
 	CHECK(test_invalid_policy_arguments_fail_closed() == 0);
 	puts("service detached-daemon readiness policy: PASS");
