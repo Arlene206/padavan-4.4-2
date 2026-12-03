@@ -28,6 +28,7 @@
 #include "rc.h"
 #include "switch_device_node_policy.h"
 #include "switch.h"
+#include "switch_link_mode_policy.h"
 #include "switch_status_policy.h"
 #include "switch_cli_parse_policy.h"
 
@@ -147,7 +148,13 @@ int phy_status_port_speed(int port_id_uapi, unsigned int *p_speed_mode)
 
 int phy_set_link_port(int port_id_uapi, unsigned int link_mode, unsigned int flow_mode)
 {
-	unsigned int port_control = (flow_mode << 8) | link_mode;
+	unsigned int port_control;
+
+	/* Reject full-width selectors before flow_mode is shifted into the UAPI word. */
+	if (!switch_link_mode_args_are_valid(link_mode, flow_mode))
+		return -EINVAL;
+
+	port_control = (flow_mode << 8) | link_mode;
 	return rtl8367_ioctl(RTL8367_IOCTL_SPEED_PORT, port_id_uapi, &port_control);
 }
 

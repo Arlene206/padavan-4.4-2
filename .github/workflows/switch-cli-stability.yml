@@ -73,6 +73,7 @@ on:
       - "trunk/user/rc/src/switch_rtl8367.c"
       - "trunk/user/rc/src/switch_mtk_esw.c"
       - "trunk/user/rc/src/switch_mtk_esw_link_mode_policy.h"
+      - "trunk/user/rc/src/switch_link_mode_policy.h"
       - "trunk/user/rc/src/tests/switch_mtk_esw_link_mode_policy.c"
       - "trunk/user/rc/src/switch_cli_parse_policy.h"
       - "trunk/user/rc/src/tests/switch_cli_parse_policy.c"
@@ -160,6 +161,7 @@ on:
       - "trunk/user/rc/src/switch_rtl8367.c"
       - "trunk/user/rc/src/switch_mtk_esw.c"
       - "trunk/user/rc/src/switch_mtk_esw_link_mode_policy.h"
+      - "trunk/user/rc/src/switch_link_mode_policy.h"
       - "trunk/user/rc/src/tests/switch_mtk_esw_link_mode_policy.c"
       - "trunk/user/rc/src/switch_cli_parse_policy.h"
       - "trunk/user/rc/src/tests/switch_cli_parse_policy.c"
@@ -693,6 +695,27 @@ jobs:
           assert guard in function and function.index(guard) < function.index(pack)
           assert "return -EINVAL;" in function
           print("MTK ESW link-mode API validates full-width selectors before packing: PASS")
+          rtl_source = Path("trunk/user/rc/src/switch_rtl8367.c").read_text()
+          rtl_start = rtl_source.index("int phy_set_link_port(")
+          rtl_brace = rtl_source.index("{", rtl_start)
+          rtl_depth = 0
+          for position in range(rtl_brace, len(rtl_source)):
+              if rtl_source[position] == "{":
+                  rtl_depth += 1
+              elif rtl_source[position] == "}":
+                  rtl_depth -= 1
+                  if rtl_depth == 0:
+                      rtl_function = rtl_source[rtl_brace + 1:position]
+                      break
+          else:
+              raise AssertionError("unterminated RTL8367 phy_set_link_port")
+          rtl_guard = "switch_link_mode_args_are_valid(link_mode, flow_mode)"
+          rtl_pack = "port_control = (flow_mode << 8) | link_mode;"
+          assert rtl_guard in rtl_function
+          assert rtl_function.index(rtl_guard) < rtl_function.index(rtl_pack)
+          assert "return -EINVAL;" in rtl_function
+          assert '#include "switch_link_mode_policy.h"' in rtl_source
+          print("RTL8367 link-mode API validates full-width selectors before packing: PASS")
           PY
       - name: Compile and run MTK ESW storm-rate boundary regression
         run: |
