@@ -95,7 +95,7 @@ running_gate = start.index("presence == PROCESS_PRESENCE_RUNNING", existing)
 unknown_gate = start.index("presence == PROCESS_PRESENCE_UNKNOWN", running_gate)
 launch = start.index('launch_status = eval("/sbin/gpio_btn");')
 launch_error = start.index("if (launch_status != 0)", launch)
-service_wait = function_body(gpio, "static int gpio_btn_service_wait(void *context, unsigned int seconds)")
+service_wait = function_body(gpio, "gpio_btn_service_wait(void *context, unsigned int seconds)")
 startup_wait = function_body(gpio, "static int gpio_btn_startup_wait(void)")
 assert '#include "service_wait_policy.h"' in gpio
 assert "return service_wait_seconds(seconds);" in service_wait

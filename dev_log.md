@@ -1,3 +1,13 @@
+## 2026-12-03 — Correct GPIO startup wait checker signature
+
+- Parent main SHA: 3ec6e643fa05cf9c3f33348ff4b45e153f6319a6.
+- Exact-head GPIO lifecycle #47117130775 passed all four ASan/UBSan C regression binaries, including the new startup-wait status test, but failed in scripts/check_gpio_btn_lifecycle.py because the source checker expected the callback signature on one line. The actual definition is valid C with the storage-class line preceding the function name.
+- Changed the checker to locate the unique callback signature without depending on the preceding storage-class line. This is a source-contract correction; the C regression itself was green.
+- On 3ec, AI handoff #47117131258, SkipDBv2 #47117130865, process inventory #47117130942 and NVRAM audit #47117131033 PASS. Remaining cross-checks were queued/in progress at last poll.
+- Exact-head validation pending for this checker-only repair. No firmware/hardware result claimed.
+
+---
+
 ## 2026-12-03 — Preserve GPIO button daemon startup waits across EINTR
 
 - Parent main SHA: b9509f08ad8ff5cdf1d2a3b6ebc8b3ff52a0c20c. This parent concurrently converted OpenVPN startup/stop waits to shared service_wait_seconds(); exact-head VPN/OpenVPN Actions were in progress at last poll.

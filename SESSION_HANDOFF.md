@@ -12,17 +12,17 @@ Before context exhaustion, inspect live main, exact-head Actions, active source/
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; development writes target main.
-- Latest main: b9509f08ad8ff5cdf1d2a3b6ebc8b3ff52a0c20c; OpenVPN startup/stop waits now use shared bounded EINTR policy (exact-head Actions pending).
+- Latest main: 3ec6e643fa05cf9c3f33348ff4b45e153f6319a6; GPIO startup wait implementation is in place; its first exact-head run found a source-checker signature mismatch, now corrected.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged.
 - Do not repeat route-lease production implementation, secure-file hardening, or WAN source-contract migration.
 
 ## Active task
 
-The WAN gateway readiness wait fix from b80c6ae201daf302610b7dc5bc8cacefbf6e125e is fully validated at 8f58810f02c31fe48b0e1c30c1fa328fe2be86f8: WAN route status #47116043098 PASS, Network daemon startup wait #47116043164 PASS, AI handoff #47116043000 PASS and workflow size guard #47116043031 PASS. The VPN control FIFO and SIGPIPE fixes remain green at 6d669f5a9e841956cc59ded9d2413e6d8425672b.
+The WAN gateway readiness wait fix from b80c6ae201daf302610b7dc5bc8cacefbf6e125e is fully validated at 8f58810f02c31fe48b0e1c30c1fa328fe2be86f8: WAN route status #47116043098 PASS, Network daemon startup wait #47116043164 PASS, AI handoff #47116043000 PASS and workflow size guard #47116043031 PASS. The VPN FIFO and SIGPIPE fixes remain green at 6d669f5a9e841956cc59ded9d2413e6d8425672b.
 
-Parent b9509f08ad8ff5cdf1d2a3b6ebc8b3ff52a0c20c added OpenVPN startup/stop wait conversions to service_wait_seconds(); its exact-head VPN/OpenVPN, AI, workflow-size and other actions were in progress at the last poll.
+Parent b9509f08ad8ff5cdf1d2a3b6ebc8b3ff52a0c20c converted OpenVPN startup/stop waits to service_wait_seconds(); exact-head OpenVPN credential staging #47116830168 PASS, VPN lifecycle #47116830281 PASS, AI handoff #47116830165 PASS, process inventory #47116830321 PASS and six other related checks passed. XY-C1 #47116830154 was still in progress at the last poll.
 
-A further startup-readiness issue was found in start_gpio_btn(): the initial one-second daemonization grace period and retry intervals used raw sleep(1). SIGCHLD or another handled signal could shorten these intervals and make process-inventory checks run too early, falsely reporting a detached GPIO button daemon absent. This change routes each delay through shared service_wait_seconds() and propagates timeout/interruption errors instead of treating an interrupted wait as complete. The new policy wrapper is unit-tested for success, EINTR propagation, missing errno and invalid arguments; the shared service-wait suite covers bounded repeated EINTR and remaining-time preservation. The existing GPIO workflow already compiles the policy test under ASan/UBSan and checks production call sites.
+GPIO daemon startup delays were changed in 3ec6e643fa05cf9c3f33348ff4b45e153f6319a6: both the initial one-second detached-daemon grace period and readiness retry intervals now use shared service_wait_seconds(), and wait failures propagate. Its policy regression, factory-reset regression, GPIO timing regression and WAN-button regression all passed under ASan/UBSan. Exact-head GPIO lifecycle #47117130775 failed only in the Python source checker because it searched for a one-line GPIO service-wait function signature while the C definition correctly has static int and function name on separate lines. This follow-up changes the checker to search the function name/signature independent of formatting. AI handoff #47117131258 PASS; SkipDBv2 #47117130865 PASS; process inventory #47117130942 PASS; NVRAM audit #47117131033 PASS. Other 3ec checks were queued/in progress at last poll. No product C regression has failed; GPIO source contract needs exact-head verification after this correction.
 
 ## Verification boundary
 
@@ -33,4 +33,4 @@ A further startup-readiness issue was found in start_gpio_btn(): the initial one
 
 ## Exact first action for the next GPT
 
-Fetch exact-head GPIO button lifecycle and VPN/OpenVPN Actions for this commit. Confirm the new startup-wait error propagation regression, shared bounded EINTR tests, OpenVPN wait tests and production source contracts pass. Then continue scanning detached-daemon startup postconditions for raw sleep calls that can be shortened by signal delivery. Keep the frozen backup untouched.
+Fetch exact-head GPIO lifecycle and all remaining actions for the checker-signature follow-up. Confirm the GPIO source contract passes, then continue scanning detached-daemon startup postconditions for other raw sleep calls that can be shortened by handled signals. Check the pending XY-C1 build result for b950 and keep the frozen backup untouched.
