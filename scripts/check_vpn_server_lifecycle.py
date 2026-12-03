@@ -9,30 +9,36 @@ def require(ok,msg):
     if not ok: raise AssertionError(msg)
 
 def body(src,sig):
-    start=src.find(sig); require(start>=0,f"missing function: {sig}")
-    brace=src.find("{",start+len(sig)); require(brace>=0,f"missing body: {sig}")
-    depth=0; state="code"; i=brace
-    while i<len(src):
-        ch=src[i]; nxt=src[i+1] if i+1<len(src) else ""
-        if state=="code":
-            if ch=="/" and nxt=="*": state="comment"; i+=2; continue
-            if ch=="/" and nxt=="/": state="line"; i+=2; continue
-            if ch=='"': state="string"
-            elif ch=="'": state="char"
-            elif ch=="{": depth+=1
-            elif ch=="}":
-                depth-=1
-                if depth==0: return src[brace+1:i]
-        elif state=="comment":
-            if ch=="*" and nxt=="/": state="code"; i+=2; continue
-        elif state=="line":
-            if ch=="\n": state="code"
-        elif state in ("string","char"):
-            if ch=="\\": i+=2; continue
-            if (state=="string" and ch=='"') or (state=="char" and ch=="'"): state="code"
-        i+=1
-    raise AssertionError(f"unterminated function: {sig}")
-
+    # Match the declaration at the start of a line so a function name cannot
+    # be mistaken for the suffix of another helper (for example start_... in
+    # restart_...). Skip forward declarations before parsing a function body.
+    for match in re.finditer(r"(?m)^[ \\t]*" + re.escape(sig), src):
+        start=match.start()
+        brace=src.find("{",match.end())
+        terminator=src.find(";",match.end())
+        if brace < 0 or (terminator >= 0 and terminator < brace):
+            continue
+        depth=0; state="code"; i=brace
+        while i<len(src):
+            ch=src[i]; nxt=src[i+1] if i+1<len(src) else ""
+            if state=="code":
+                if ch=="/" and nxt=="*": state="comment"; i+=2; continue
+                if ch=="/" and nxt=="/": state="line"; i+=2; continue
+                if ch=='"': state="string"
+                elif ch=="'": state="char"
+                elif ch=="{": depth+=1
+                elif ch=="}":
+                    depth-=1
+                    if depth==0: return src[brace+1:i]
+            elif state=="comment":
+                if ch=="*" and nxt=="/": state="code"; i+=2; continue
+            elif state=="line":
+                if ch=="\\n": state="code"
+            elif state in ("string","char"):
+                if ch=="\\\\": i+=2; continue
+                if (state=="string" and ch=='"') or (state=="char" and ch=="'"): state="code"
+            i+=1
+    raise AssertionError(f"missing function body: {sig}")
 def body_definition(src,sig):
     """Extract the definition when a forward declaration appears first."""
     start=src.rfind(sig)
@@ -47,6 +53,16 @@ _definition_fixture=(
 _definition_body=body_definition(_definition_fixture,"probe(int value)")
 require("return value;" in _definition_body and "return 0;" not in _definition_body,
         "function-definition extraction must skip an earlier prototype")
+
+_body_fixture=(
+    "static int\\nrestart_probe(void);\\n"
+    "static int\\nstart_probe(void)\\n{ return 7; }\\n"
+    "static int\\nrestart_probe(void)\\n{ return 9; }\\n"
+)
+require("return 7;" in body(_body_fixture,"start_probe(void)"),
+        "body extraction must not match a helper-name suffix")
+require("return 9;" in body(_body_fixture,"static int\\nrestart_probe(void)"),
+        "body extraction must skip the matching forward declaration")
 
 def ordered(txt,tokens,label):
     pos=-1
