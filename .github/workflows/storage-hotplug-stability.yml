@@ -1246,7 +1246,7 @@ jobs:
           assert '#include "file_lock_directory_policy.h"' in bin_sem
           assert "lstat(BIN_SEM_LOCK_DIR, &lock_dir_status)" in bin_sem
           assert "file_lock_directory_policy_validate(&lock_dir_status)" in bin_sem
-          assert "dir_status.st_uid != (uid_t)0" in lock_directory_policy
+          assert "dir_status->st_uid != (uid_t)0" in lock_directory_policy
           assert "S_ISDIR(dir_status.st_mode)" in lock_directory_policy
           assert "S_ISVTX" in lock_directory_policy
           dev_init_normalized = [" ".join(line.split()) for line in dev_init.splitlines()]
