@@ -1,3 +1,11 @@
+## 2026-12-03 — Correct exact-source SQM IFB ordering assertion
+
+- The IFB rollback commit's XY-C1 host contract failed because the checker used `index("sqm_stop")`, which matched the explanatory comment preceding `CUR_IFB` rather than the actual function call. The ordering assertion now searches for the standalone shell command line.
+- The preceding Process run also caught a malformed incremental splice in `start_status.sh`; the complete test file was rewritten in commit `b330e544249a4f976984a7a549a181579a5105bc`. Its fresh exact-head Process run is pending. The source fix itself was not rolled back.
+- Re-run exact-SHA Process and XY-C1 checks after this checker correction; no L3 claim is made.
+
+---
+
 ## 2026-12-03 — Repair SQM IFB regression fixture
 
 - Exact file review after the IFB rollback commit found the incremental test-file splice had retained fragments of the previous assertions and malformed the new cleanup checks. Replaced the test with a complete standalone fixture covering shaper-selected DEV, discovered IFB, deterministic fallback, state-write rollback and normal success.

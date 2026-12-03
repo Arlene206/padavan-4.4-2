@@ -16,7 +16,7 @@ Verify SQM failure rollback fixes on the exact latest source SHA. The latest sli
 
 - SQM startup status: `27b6610efddb914bae5bcd4eb0deb765bf8d333e` fixed unconditional zero exit after shaper or state-file publication failure; it preserves primary status, cleans partial setup and removes partial state.
 - SQM stop status: `c9daf45d4389ab594f606396c44d3c0bdedf2c02` makes leaf `stop-sqm` propagate state-marker unlink errors while preserving best-effort/idempotent qdisc/iptables deletion. Its injected-`rm` regression returns 29 and verifies marker retention.
-- SQM failed-start IFB cleanup: this current slice addresses that shipped profiles set `DEV` when selecting an IFB, but shared `sqm_stop()` expects `CUR_IFB`. Cleanup now uses `DEV`, otherwise discovers an association, otherwise uses the conventional IFB name. Regression covers all three branches plus failed state publication.
+- SQM failed-start IFB cleanup: commit `cad9262acafb745596260deedd4acb5362583bc5` addresses that shipped profiles set `DEV` when selecting an IFB, but shared `sqm_stop()` expects `CUR_IFB`. Cleanup now uses `DEV`, otherwise discovers an association, otherwise uses the conventional IFB name. The initially generated test splice failed syntax in Process; commit `b330e544249a4f976984a7a549a181579a5105bc` replaced the complete test fixture and is awaiting exact-head validation. The XY-C1 source checker also needed its ordering assertion corrected because it matched a comment before the actual call.
 - Shadowsocks helper guard: `2a74207ed3ca93adde015eb96142251348ab6224` treats absent removed optional `ss-tunnel.sh` as inactive (ENOENT only), preserves other inspection errors and still calls the helper when installed.
 - Storage checker correction: `d3ed2b5b6e4933bfbcc641b0017240bd9d2b4940` updated the storage static contract for the intentional tunnel guard. USB storage hotplug #47082259888 PASS and XY-C1 #47082259984 PASS on this source-tree descendant (checker/docs only).
 
@@ -42,7 +42,7 @@ Earlier `27b6610...` passed XY-C1 Build/TRX/artifact #47079256254. The checker-o
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and frozen backup refs, then inspect exact-SHA Actions for the latest test-fixture correction and IFB rollback source: Process lifecycle, inventory, AI handoff, workflow-size guard and XY-C1.
+1. Fetch live `main` and frozen backup refs, then inspect exact-SHA Actions for this ordering-checker repair and the prior clean test-fixture correction: Process lifecycle, inventory, AI handoff, workflow-size guard and XY-C1.
 2. Inspect Process job logs and confirm the SQM tests run, including stop-marker status and all three IFB resolution branches. Fix any actual failure.
 3. Confirm XY-C1 Build, TRX verification and artifact upload on the exact current production source SHA. Do not attribute the `d3ed...` result to later SQM changes.
 4. Continue P1 RC/service lifecycle work only on a distinct reproducible defect. Keep commits atomic and the backup untouched.
