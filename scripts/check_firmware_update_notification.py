@@ -91,6 +91,7 @@ assert "nvram_transaction_begin" in vpn_client_presence
 assert "process_pidfile_read_identity" in vpn_client_presence
 assert 'process_inventory_scan("xl2tpd"' in vpn_client_presence
 assert "firmware_update_openvpn_client_presence" in vpn_client_presence
+assert 'if (status == 0 && (type == 1 || l2tp_marker))' in vpn_client_presence
 assert '"vpnc_state_t"' in vpn_client_presence
 assert "firmware_update_vpn_client_l2tp_presence" in vpn_client_presence
 assert "firmware_update_vpn_client_l2tp_presence" in vpn_service_header

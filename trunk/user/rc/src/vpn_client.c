@@ -375,7 +375,7 @@ firmware_update_vpn_client_presence(int *scan_error)
 	if (status == 0)
 		status = vpn_client_read_transaction_int(
 			&transaction, "l2tp_cli_t", 0, 0, 1, &l2tp_marker);
-	if (status == 0)
+	if (status == 0 && (type == 1 || l2tp_marker))
 		status = vpn_client_read_transaction_int(
 			&transaction, "vpnc_state_t", 0, 0, 1, &connected);
 	if (status != 0)
@@ -390,8 +390,8 @@ firmware_update_vpn_client_presence(int *scan_error)
 		return PROCESS_PRESENCE_UNKNOWN;
 	}
 
-	/* A live L2TP ownership/state marker must belong to an L2TP profile. */
-	if ((l2tp_marker || connected) && type != 1) {
+	/* A live L2TP ownership marker must belong to an L2TP profile. */
+	if (l2tp_marker && type != 1) {
 		if (scan_error)
 			*scan_error = EINVAL;
 		errno = EINVAL;

@@ -870,15 +870,19 @@ test_vpn_l2tp_snapshot_ignores_unrelated_shared_xl2tpd(void)
 		0, 1, 0, 0, PROCESS_PRESENCE_RUNNING) ==
 		PROCESS_PRESENCE_ABSENT);
 
-	/* The pre-connect ownership marker covers a client still dialing. */
+	/* An ownership marker without a confirmed up callback is ambiguous. */
 	assert(firmware_update_vpn_client_l2tp_presence(
 		1, 1, 1, 0, PROCESS_PRESENCE_RUNNING) ==
-		PROCESS_PRESENCE_RUNNING);
+		PROCESS_PRESENCE_UNKNOWN);
 	assert(firmware_update_vpn_client_l2tp_presence(
 		1, 1, 1, 1, PROCESS_PRESENCE_RUNNING) ==
 		PROCESS_PRESENCE_RUNNING);
 	assert(firmware_update_vpn_client_l2tp_presence(
 		1, 1, 0, 1, PROCESS_PRESENCE_RUNNING) ==
+		PROCESS_PRESENCE_UNKNOWN);
+	/* A stale PPP state on a non-L2TP profile must not affect its snapshot. */
+	assert(firmware_update_vpn_client_l2tp_presence(
+		1, 0, 0, 1, PROCESS_PRESENCE_RUNNING) ==
 		PROCESS_PRESENCE_UNKNOWN);
 	assert(firmware_update_vpn_client_l2tp_presence(
 		1, 1, 1, 0, PROCESS_PRESENCE_ABSENT) ==

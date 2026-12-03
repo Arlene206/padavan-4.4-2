@@ -25,7 +25,8 @@ firmware_update_vpn_client_l2tp_presence(
 		return PROCESS_PRESENCE_UNKNOWN;
 	if (!ownership_marker && !connected)
 		return PROCESS_PRESENCE_ABSENT;
-	if (!enabled || type != 1 || !ownership_marker)
+	/* A published connection marker must agree with the up callback state. */
+	if (!enabled || type != 1 || !ownership_marker || !connected)
 		return PROCESS_PRESENCE_UNKNOWN;
 	return xl2tpd_presence == PROCESS_PRESENCE_RUNNING ?
 		PROCESS_PRESENCE_RUNNING : PROCESS_PRESENCE_UNKNOWN;
