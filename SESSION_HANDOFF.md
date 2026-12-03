@@ -33,9 +33,9 @@ If checkpoint facts and first action remain accurate, explicitly conclude the ch
 ## Verification boundary
 
 - No local checkout is available in this execution; source checker and exact-head GitHub Actions provide validation.
-- Exact-head XY-C1 #47166028245 targets the unchanged product-source tree `348d8b7d9f778d9247b85f9dd0c77a1802f3bca0`. Pre-build input checks passed; `Build XY-C1` is IN_PROGRESS; `Verify TRX output` and `actions/upload-artifact` are PENDING. Do not claim L3 until all three pass.
+- Exact-head XY-C1 #47166028245 for product-source tree `348d8b7d9f778d9247b85f9dd0c77a1802f3bca0` completed SUCCESS. Job #144466237476: `Build XY-C1` step 43 PASS, `Verify TRX output` step 44 PASS, and `actions/upload-artifact` step 45 PASS. This confirms L3 for that exact firmware source tree; later main commits changed documentation only. Physical-router L4 remains NOT VERIFIED.
 - Physical router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch the live main ref first, then poll XY-C1 #47166028245 / job #144466237476 for the unchanged product-source tree `348d8b7d9f778d9247b85f9dd0c77a1802f3bca0`. The documentation-only checkpoint commits do not alter firmware source. Confirm Build XY-C1, Verify TRX output and artifact upload. MDEV #47166027997 and Process #47166028127 already passed the direct-include contract; fbc8's AI handoff, NFQUEUE, UDP, select and 802.1x checks also passed. If XY fails, inspect its first causal job log and repair atomically; if all three build/TRX/artifact steps pass, record L3 for the unchanged product tree and continue the next concrete PID 1/RC defect without repeating the completed environment, reaper or trigger audits. Keep the backup frozen and L4 NOT VERIFIED.
+Fetch the live main ref at session start. L3 has been confirmed for product-source tree `348d8b7d9f778d9247b85f9dd0c77a1802f3bca0` by exact-head XY-C1 run #47166028245 (Build, TRX verification and artifact upload all PASS); main's later commits are docs-only. MDEV #47166027997 and Process #47166028127 passed the direct-include checker. Continue the next concrete PID 1/RC source defect without repeating the completed environment, child-reaper or workflow-trigger audits. Keep the backup frozen and physical-router L4 explicitly NOT VERIFIED.

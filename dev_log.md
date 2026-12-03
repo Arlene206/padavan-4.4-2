@@ -1,3 +1,12 @@
+## 2026-12-03 — L3 confirmed for the PID 1 header-trigger product tree
+
+- Exact product-source tree: `348d8b7d9f778d9247b85f9dd0c77a1802f3bca0`.
+- XY-C1 run #47166028245 completed SUCCESS on that exact product-source SHA. Job #144466237476: Build XY-C1 (step 43) PASS; Verify TRX output (step 44) PASS; artifact upload (step 45) PASS. L3 is confirmed for this tree.
+- MDEV #47166027997 and Process #47166028127 passed the direct-include trigger contract. The later main commits changed only `SESSION_HANDOFF.md` and `dev_log.md`; they did not change firmware build inputs.
+- Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Checkpoint: exact-head checker runs passed; XY-C1 cross-build still running
 
 - The latest code-bearing/product-source commit is `348d8b7d9f778d9247b85f9dd0c77a1802f3bca0`. Documentation checkpoint commits after it modify only `SESSION_HANDOFF.md` and `dev_log.md`; the firmware input tree is unchanged. Fetch the live main ref for the current head SHA.
