@@ -1564,6 +1564,8 @@ static int change_ports_power(u32 power_on, u32 ports_mask)
 
 	if (!mtk_esw_boolean_selector_is_valid(power_on))
 		return -EINVAL;
+	if (!mtk_esw_port_mask_is_valid(ports_mask, SWAPI_PORTMASK_VALID))
+		return -EINVAL;
 
 	ports_mask = get_ports_mask_from_uapi(ports_mask, 1);
 
@@ -1772,6 +1774,8 @@ static int vlan_accept_port_mode(u32 accept_mode, u32 port_mask)
 	/* Unknown selectors must not silently fall back to permissive ALL mode. */
 	if (!mtk_esw_vlan_accept_mode_is_valid(accept_mode))
 		return -EINVAL;
+	if (!mtk_esw_port_mask_is_valid(port_mask, SWAPI_PORTMASK_VALID))
+		return -EINVAL;
 
 	switch (accept_mode)
 	{
@@ -1799,6 +1803,12 @@ static int vlan_create_entry(u32 vlan4k_info, u32 vlan4k_mask, int set_port_vid)
 	u32 i, cvid, prio, fid;
 	u32 mask_member, mask_untag;
 	int status;
+
+	if (!mtk_esw_port_mask_is_valid(vlan4k_mask & 0xFFFFU,
+					SWAPI_PORTMASK_VALID) ||
+	    !mtk_esw_port_mask_is_valid((vlan4k_mask >> 16) & 0xFFFFU,
+					SWAPI_PORTMASK_VALID))
+		return -EINVAL;
 
 	cvid = (vlan4k_info & 0x0FFF);
 	prio = ((vlan4k_info >> 12) & 0x7);
@@ -2054,11 +2064,13 @@ static int change_jumbo_frames_accept(u32 jumbo_frames_enabled)
 
 static int change_igmp_static_ports(u32 ports_mask)
 {
+	int status;
 #if defined (CONFIG_RAETH_ESW_IGMP_SNOOP_HW)
 	u32 previous_ports;
-	int status;
 #endif
 
+	if (!mtk_esw_port_mask_is_valid(ports_mask, SWAPI_PORTMASK_VALID))
+		return -EINVAL;
 	ports_mask = get_ports_mask_from_uapi(ports_mask, 0);
 
 #if defined (CONFIG_RAETH_ESW_IGMP_SNOOP_HW)

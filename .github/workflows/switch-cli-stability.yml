@@ -3627,6 +3627,29 @@ jobs:
           assert "test_vlan_accept_mode_rejects_unknown_selectors();" in test
           print("MTK ESW VLAN frame-admission ioctl rejects unknown selectors before port changes: PASS")
 
+          ioctl_header = Path("trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/ioctl.h").read_text()
+          assert "#define SWAPI_PORTMASK_VALID" in ioctl_header
+          assert "SWAPI_PORTMASK_CPU_LAN | SWAPI_PORTMASK_CPU_WAN" in ioctl_header
+          mask_consumers = (
+              ("static int change_ports_power(", "static int change_wan_lan_ports_power(", "ports_mask"),
+              ("static int vlan_accept_port_mode(", "static int vlan_create_entry(", "port_mask"),
+              ("static int change_igmp_static_ports(", "static int change_igmp_snooping_control(", "ports_mask"),
+          )
+          for start, end, argument in mask_consumers:
+              body = source.split(start, 1)[1].split(end, 1)[0]
+              guard = f"mtk_esw_port_mask_is_valid({argument}, SWAPI_PORTMASK_VALID)"
+              assert guard in body
+              assert body.index(guard) < body.index("get_ports_mask_from_uapi(")
+          vlan_create = source.split("static int vlan_create_entry(", 1)[1].split(
+              "static int change_port_link_mode_uapi(", 1
+          )[0]
+          assert vlan_create.count("mtk_esw_port_mask_is_valid(") == 2
+          assert "vlan4k_mask & 0xFFFFU" in vlan_create
+          assert "(vlan4k_mask >> 16) & 0xFFFFU" in vlan_create
+          assert "test_uapi_port_mask_rejects_unknown_bits();" in test
+          assert "mtk_esw_port_mask_is_valid(~0U, valid_mask)" in test
+          print("MTK ESW mask ioctls reject reserved UAPI port bits before hardware access: PASS")
+
           event_policy = source.split(
               "static u32 esw_status_link_changed(", 1
           )[1].split("static void esw_status_link_changed_ack(", 1)[0]

@@ -558,4 +558,11 @@ mtk_esw_vlan_accept_mode_is_valid(unsigned int accept_mode)
 	return accept_mode <= 2U;
 }
 
+/* Reject unknown UAPI port bits instead of partially applying a mask. */
+static inline int
+mtk_esw_port_mask_is_valid(unsigned int port_mask, unsigned int valid_mask)
+{
+	return (port_mask & ~valid_mask) == 0U;
+}
+
 #endif /* MTK_ESW_LINK_MODE_POLICY_H */
