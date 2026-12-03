@@ -1,3 +1,12 @@
+## 2026-12-03 — Correct SIGPIPE drain source checker after exact-head test pass
+
+- Parent main SHA: 7edb90520f6c16b4b40de0cc0f06d0ad6bc3fb13.
+- Exact-head VPN lifecycle #47114768928 ran and PASSED the ASan/UBSan FIFO test, including new SIGPIPE drain interruption recovery/exhaustion and pre-existing pending signal preservation. It then failed only in scripts/check_vpn_client_control_fifo.py: an old source assertion still expected sigtimedwait inline in write_fd(), although the call now lives in vpn_client_control_fifo_drain_sigpipe().
+- Updated the checker to assert the drain helper is called by write_fd() and that sigtimedwait is inside the helper. No code test failure indicated.
+- Exact-head AI handoff #47114769387, AP/router #47114769306, UDP #47114769288, NFQUEUE #47114769230, select #47114769370, 802.1x #47114768944 and process inventory #47114769070 PASS. NVRAM audit #47114769504 and XY-C1 #47114769216 were IN_PROGRESS at last poll.
+
+---
+
 ## 2026-12-03 — Declare SIGPIPE drain state after exact-SHA compile failure
 
 - Parent main SHA: d0efc345c576795b56d79389f3b0ba8462caaf38.

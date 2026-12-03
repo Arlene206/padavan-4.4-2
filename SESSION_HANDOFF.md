@@ -18,9 +18,11 @@ Before context exhaustion, inspect live main, exact-head Actions, active source/
 
 ## Active task
 
-The bounded VPN FIFO open/write retry change was corrected at 18904a92cd46d221a5c3265fcb7ee664403a81ab after #47113566560 exposed missing retry-counter declarations. Exact-head VPN lifecycle #47113940612 then PASSed all steps, including FIFO bounded-open/write tests, existing SIGPIPE tests, route lease tests, detached pppd readiness and source integration.
+The bounded VPN FIFO open/write retry change was corrected at 18904a92cd46d221a5c3265fcb7ee664403a81ab after #47113566560 exposed missing retry-counter declarations. Exact-head VPN lifecycle #47113940612 then PASSed all steps.
 
-The SIGPIPE drain was subsequently bounded at d0efc345c576795b56d79389f3b0ba8462caaf38. It temporarily blocks catchable signals to protect the zero-time wait; on bounded drain failure with SIGPIPE still pending, it should preserve that signal as blocked rather than unmask it. Its exact-head VPN lifecycle #47114521498 FAILED at compile: two new locals (keep_sigpipe_blocked and skip_mask_restore) were not declared in write_fd(). Earlier steps, including route lease test, passed; the FIFO compilation failed and subsequent steps were skipped. This follow-up adds the missing declarations and source-checker guard. No test or Actions PASS is claimed for the d0ef change until the corrected head is validated.
+The SIGPIPE drain was bounded at d0efc345c576795b56d79389f3b0ba8462caaf38 and the missing local declarations corrected at 7edb90520f6c16b4b40de0cc0f06d0ad6bc3fb13. On exact head 7ed, the FIFO unit regression itself PASSED under ASan/UBSan: successful EINTR recovery, bounded write/open loops, successful SIGPIPE drain after injected interruptions, pre-existing pending SIGPIPE preservation, and the exhaustion path that leaves a generated pending SIGPIPE blocked. VPN lifecycle then failed only in the Python source checker because its old assertion expected a direct sigtimedwait call inside write_fd(); the call has correctly moved into vpn_client_control_fifo_drain_sigpipe(). This follow-up updates that stale assertion to the helper call and verifies sigtimedwait inside the helper. No code test failure is indicated, but source integration has not passed yet.
+
+Once the checker passes, continue review of lifecycle-lock-held callback and control paths for remaining unbounded EINTR loops. Current scan found VPN client lifecycle code uses bounded shared wrappers; the WAN startup wait in net_wan.c has an ordinary sleep(remaining)/EINTR loop but is not presently confirmed to execute under the VPN lifecycle lock, so treat separately rather than folding it into this slice.
 
 ## Verification boundary
 
@@ -31,4 +33,4 @@ The SIGPIPE drain was subsequently bounded at d0efc345c576795b56d79389f3b0ba8462
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head VPN lifecycle Actions for the SIGPIPE drain local-variable compile correction. Confirm the retry/drain injection tests, pre-existing SIGPIPE preservation and all FIFO open/write/route regressions pass. If green, continue auditing other lifecycle-lock-held callback and control paths for unbounded EINTR loops. Keep the frozen backup untouched.
+Fetch live main and exact-head VPN lifecycle Actions for the SIGPIPE drain source-checker correction. Confirm source integration plus all FIFO injected SIGPIPE and EINTR tests pass. If green, continue reviewing remaining lifecycle code, then assess the separate WAN startup sleep loop. Keep the frozen backup untouched.
