@@ -163,6 +163,8 @@ static int process_pax_hdr(archive_handle_t *archive_handle, unsigned sz, int gl
 # define SELINUX_CONTEXT_KEYWORD "RHT.security.selinux"
 		if (is_prefixed_with(value, SELINUX_CONTEXT_KEYWORD"=")) {
 			value += sizeof(SELINUX_CONTEXT_KEYWORD"=") - 1;
+			if (memchr(value, '\0', (size_t)(p - 1 - value)))
+				bb_error_msg_and_die("NUL byte in PAX SELinux context attribute");
 			free(archive_handle->tar__sctx[global]);
 			archive_handle->tar__sctx[global] = xstrdup(value);
 			continue;

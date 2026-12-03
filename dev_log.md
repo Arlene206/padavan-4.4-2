@@ -1,3 +1,11 @@
+## 2026-12-03 — Reject embedded NUL in PAX SELinux context values
+
+- The optional `RHT.security.selinux` PAX key also copies a length-delimited value with `xstrdup()`, then passes the resulting C string to `setfscreatecon()`. An embedded NUL silently changes the requested context.
+- Added an exact-span `memchr()` guard before the SELinux context allocation. The source-contract checker now verifies NUL rejection precedes `xstrdup()` for path, linkpath and SELinux context fields.
+- Parent `dbf002c04c5ff3527ec3189fa685d74891965af4`: BusyBox tar #47202666223 PASSed full host build and archive integration, including the two per-file path/linkpath NUL tests. The minimal host build does not enable SELinux, so runtime SELinux-label behavior remains untested; this slice is checked by source contract only.
+
+---
+
 ## 2026-12-03 — Reject embedded NUL bytes in per-file PAX path fields
 
 - PAX records are length-delimited, but the parser copies `path=` and `linkpath=` values with `xstrdup()`. An embedded NUL silently truncates the effective path or link target while leaving the rest of the PAX value ignored.

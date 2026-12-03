@@ -67,10 +67,33 @@ def main():
     require('archive_handle->tar__longname = value[0] ? xstrdup(value) : NULL;' in malformed_pax
             and 'archive_handle->tar__linkname = value[0] ? xstrdup(value) : NULL;' in malformed_pax,
             "empty per-file PAX path/linkpath values must clear earlier GNU/PAX overrides")
+    path_pax = between(
+        malformed_pax,
+        'if (!global && is_prefixed_with(value, "path="))',
+        'if (!global && is_prefixed_with(value, "linkpath="))',
+    )
+    link_pax = between(
+        malformed_pax,
+        'if (!global && is_prefixed_with(value, "linkpath="))',
+        "#endif",
+    )
+    require(path_pax.index("memchr(") < path_pax.index("xstrdup(value)")
+            and link_pax.index("memchr(") < link_pax.index("xstrdup(value)"),
+            "PAX path/linkpath NUL scans must precede xstrdup")
     require("memchr(value, '\\0', (size_t)(p - 1 - value))" in malformed_pax
             and "NUL byte in per-file PAX path attribute" in malformed_pax
             and "NUL byte in per-file PAX linkpath attribute" in malformed_pax,
             "length-delimited PAX path/linkpath values must reject embedded NUL before xstrdup")
+    selinux_pax = between(
+        malformed_pax,
+        "#if ENABLE_FEATURE_TAR_SELINUX",
+        "#endif",
+    )
+    require("memchr(value, '\\0', (size_t)(p - 1 - value))" in selinux_pax
+            and "NUL byte in PAX SELinux context attribute" in selinux_pax
+            and "archive_handle->tar__sctx[global] = xstrdup(value);" in selinux_pax
+            and selinux_pax.index("memchr(") < selinux_pax.index("xstrdup(value)"),
+            "SELinux PAX context must reject embedded NUL before string copying")
     require('if (!global && is_prefixed_with(value, "linkpath="))' in malformed_pax
             and 'sizeof("linkpath=") - 1' in malformed_pax
             and "free(archive_handle->tar__linkname);" in malformed_pax
