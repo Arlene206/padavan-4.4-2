@@ -24,7 +24,8 @@ owned_after_cleanup = body.index("*client_started = dhcp6c_callback_start_owns_c
 assert body.index("client_stop_status = kill_services(svcs, 16, 0);", launch) < owned_after_cleanup
 assert lock < scan < release < decision < generation < launch
 assert "*client_started = 0;" in body
-assert "dhcp6c_callback_start_owns_client(launch_status, 0, 0)" in body
+compact_body = " ".join(body.split())
+assert "*client_started = dhcp6c_callback_start_owns_client( launch_status, 0, 0);" in compact_body
 assert "launch_status, client_stop_required, client_stop_status" in body
 assert "PROCESS_PRESENCE_RUNNING" in body[decision:generation]
 assert "refusing duplicate client start" in body[decision:generation]
