@@ -1,3 +1,13 @@
+## 2026-12-03 — Correct SCUT/MentoHUST helper-name assertion in optional-app checker
+
+- Parent main SHA: `73e40ed9e7ac1f7fbf777f2a7d61eb20422ff9cc`.
+- Exact Process run #47141340777 failed after the SCUT/MentoHUST/ttyd shell regressions all passed. The new C delegation contract assembled the helper name as `scutclient_with_mode` / `mentohust_with_mode`, while the actual private C functions are named `start_scutclient_with_mode` / `start_mentohust_with_mode`. This was a checker typo, not a production failure.
+- Corrected the assertion to include the `start_` prefix. The prior 240a architecture change and the already-validated shell lifecycle behavior are unchanged.
+- AI handoff documentation #47141341131 SUCCESS on exact `73e40ed9e7ac1f7fbf777f2a7d61eb20422ff9cc`; Process inventory/lifecycle #47141340777 FAILURE on that exact SHA at the above assertion. The current XY-C1 firmware run #47139794929 is still IN_PROGRESS on the earlier firmware source SHA `240aebb954b257448c77575f97f8c26c9d4634eb`; it has not validated this checker-only update.
+- No firmware source changed. The new exact-head Process run is required; no local full-checkout test is claimed. L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Align optional-app RC checker with script-owned lifecycle transactions
 
 - Parent main SHA: `240aebb954b257448c77575f97f8c26c9d4634eb`.

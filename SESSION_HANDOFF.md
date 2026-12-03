@@ -12,25 +12,25 @@ Before context exhaustion, inspect live main, exact-head Actions, active source/
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; development writes target `main`.
-- Parent main SHA for this slice: `240aebb954b257448c77575f97f8c26c9d4634eb`. Fetch live main before work and immediately before every ref update.
+- Parent main SHA for this checker correction: `73e40ed9e7ac1f7fbf777f2a7d61eb20422ff9cc`. Fetch live main before work and immediately before every ref update.
 - Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable.
 - Legacy PR #1 is closed/unmerged; its former feature branch is not a workspace. Main contains the evolved AliDDNS/HMAC and CA-bootstrap implementation.
 
 ## Active task
 
-- Commit `240aebb954b257448c77575f97f8c26c9d4634eb` moved SCUTClient, MentoHUST and ttyd process checks, readiness/rollback and restart ownership into their per-daemon locked shell scripts. The first Process integration run on that SHA, #47139794710, reached `check_optional_app_start_status.py::check_rc_optional_daemon_enable_reads` and failed because that checker still expected obsolete C-side `optional_daemon_presence()` and stop/start restart logic. This slice updates C-side checker assertions to require checked NVRAM mode reads and delegation to the scripts; existing shell integration contracts still exercise real lock/readiness/rollback semantics.
-- PPTP detached-start rollback, RStats start/stop/restart serialization and syslogd/klogd lifecycle serialization are completed baselines. Do not repeat those production changes.
-- Crond timezone configuration now fails closed before scheduler launch in `231af0a2a15a5e0498309210b5046f80dac94b28`; Crond workflow #47139794418 also passed on exact production-source SHA `240aebb954b257448c77575f97f8c26c9d4634eb`.
+- Commit `240aebb954b257448c77575f97f8c26c9d4634eb` moved SCUTClient, MentoHUST and ttyd process inventory/readiness/rollback/restart ownership into per-daemon locked shell scripts. The first Process integration run #47139794710 failed on stale C-side contracts; commit `73e40ed9e7ac1f7fbf777f2a7d61eb20422ff9cc` updated those contracts, but its exact Process run #47141340777 then exposed a typo in the checker-generated private helper name. This commit corrects `start_<name>_with_mode` assertion generation. Re-run exact-head Process validation.
+- PPTP detached-start rollback, RStats lifecycle serialization and syslogd/klogd lifecycle serialization are completed baselines. Do not repeat their production changes.
+- Crond timezone setup fails closed before scheduler launch; Crond workflow #47139794418 SUCCESS on parent `240aebb954b257448c77575f97f8c26c9d4634eb`.
 
 ## Verification boundary
 
-- Process lifecycle inventory #47139794816: SUCCESS on exact parent `240aebb954b257448c77575f97f8c26c9d4634eb`.
-- Crond lifecycle #47139794418: SUCCESS on exact parent `240aebb954b257448c77575f97f8c26c9d4634eb`.
-- Logger lifecycle #47139794854: SUCCESS on exact parent `240aebb954b257448c77575f97f8c26c9d4634eb`.
-- Process integration #47139794710: FAILURE on exact parent `240aebb954b257448c77575f97f8c26c9d4634eb`, first causal assertion was the stale ttyd C process-preflight expectation. The checker repair in this commit needs a new exact-head run.
-- XY-C1 firmware validation #47139794929: IN_PROGRESS on `240aebb954b257448c77575f97f8c26c9d4634eb`, last known at Build XY-C1; TRX verification and artifact upload were not yet confirmed. Do not claim L3 until Build, TRX and artifact upload all pass on the relevant production SHA.
-- No local full checkout/build is available in this session. L4 is NOT VERIFIED; no physical-router flash/boot/runtime evidence exists.
+- Process inventory #47139794816 SUCCESS on exact source parent `240aebb954b257448c77575f97f8c26c9d4634eb`.
+- Crond #47139794418 and Logger #47139794854 SUCCESS on that same parent.
+- Process integration #47139794710 failed on 240a due the now-updated stale ttyd contract; #47141340777 failed on exact `73e40ed9e7ac1f7fbf777f2a7d61eb20422ff9cc` due only the helper-name assertion typo. The current correction still needs an exact-head Process run.
+- AI handoff #47141341131 SUCCESS on exact parent `73e40ed9e7ac1f7fbf777f2a7d61eb20422ff9cc`.
+- XY-C1 #47139794929 remains IN_PROGRESS on `240aebb954b257448c77575f97f8c26c9d4634eb`; current workflow state was pending at Build XY-C1. Do not claim L3 until firmware build, TRX verification and artifact upload all pass for relevant production source.
+- No local full checkout/build is available. L4 is NOT VERIFIED; no physical-router flash/boot/runtime evidence exists.
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect exact-head Process lifecycle and AI handoff documentation Actions triggered by this checker correction. On failure, read the first causal log and align only the stale contract; do not weaken shell lifecycle assertions. Also inspect XY-C1 #47139794929's Build, TRX and artifact steps. Once Process is green, continue the next independent production issue, beginning with LLTD cross-process start/stop/restart serialization; keep the per-interface PID publication lock distinct from the RC lifecycle transaction lock.
+Fetch live main and inspect the exact-head Process workflow created by this helper-name correction. If it fails, read the first causal log and repair the next stale expectation without weakening shell lifecycle tests. Also recheck XY-C1 #47139794929. Once Process contracts are green, implement the next production issue: RC-level LLTD start/stop/restart serialization, distinct from lld2d's brief per-interface PID publication lock. Add its own lock policy regression, source checker and workflow, preserving public callsites and updating integration contracts to inspect unlocked implementations plus lock-taking public wrappers.

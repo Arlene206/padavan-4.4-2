@@ -681,7 +681,7 @@ def check_rc_optional_daemon_enable_reads():
         assert read_call in compact_restart
         assert compact_start.index(read_call) < compact_start.index("if(config_status!=0)")
         assert compact_start.index("if(config_status!=0)") < compact_start.index(
-            "return" + name + "_with_mode(enabled);"
+            "returnstart_" + name + "_with_mode(enabled);"
         )
         assert "if(!enabled)return0;" in compact_helper
         assert 'returneval("' + script_path + '","start");' in compact_helper
