@@ -1,3 +1,11 @@
+## 2026-12-03 — Align storage caller regression with the optional Shadowsocks tunnel guard
+
+- On production-source SHA `2a74207ed3ca93adde015eb96142251348ab6224`, USB storage hotplug run #47080535062 passed its setup and 46 earlier contract/test steps, then failed only because `check_storage_safe_remove.py` still required every optional stop function to directly call its shell helper.
+- `stop_ss_tunnel()` intentionally checks helper availability: ENOENT means the removed legacy feature is inactive, while other lookup errors fail closed and an installed helper's stop status is propagated. The dedicated Shadowsocks source checker already verifies these conditions.
+- Updated the storage caller checker with a dedicated `ss_tunnel` contract instead of the obsolete direct-call assumption. Product source is unchanged; exact-head workflow validation is pending on THIS COMMIT.
+
+---
+
 ## 2026-12-03 — Exact-SHA validation for the Shadowsocks helper guard
 
 - Source SHA `2a74207ed3ca93adde015eb96142251348ab6224`: Shadowsocks lifecycle #47080534795 PASS; Process lifecycle #47080534823 PASS; Process inventory #47080535070 PASS; AI handoff docs #47080535003 PASS; workflow-size guard #47080535011 PASS.

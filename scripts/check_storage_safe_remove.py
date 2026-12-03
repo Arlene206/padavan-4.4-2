@@ -1096,6 +1096,14 @@ for name, script in (
                         name, optional_identity_processes[name], script)
         require(expected in normalized,
                 "identity-managed stop must preserve command status and verify daemon absence: " + name)
+    elif name == "ss_tunnel":
+        require("ss_tunnel_script_status(&available)" in stop_body and
+                "if (status != 0)" in stop_body and
+                "return status;" in stop_body and
+                "if (!available)" in stop_body and
+                "return 0;" in stop_body and
+                'return eval("/usr/bin/ss-tunnel.sh", "stop");' in stop_body,
+                "legacy optional tunnel stop must ignore only a missing helper and preserve installed-helper status")
     else:
         require('return eval("' + script + '","stop");' in stop_body,
                 "optional service stop must propagate its shell status: " + name)

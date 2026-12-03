@@ -3,13 +3,13 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Current production-source tip: `2a74207ed3ca93adde015eb96142251348ab6224` (`services.c` legacy tunnel helper guard). The source history also includes SQM startup repair `27b6610efddb914bae5bcd4eb0deb765bf8d333e`.
+- Production-source baseline: `2a74207ed3ca93adde015eb96142251348ab6224` (`services.c` legacy tunnel helper guard); the preceding `c5483f82074b6cfd56761f37d67dfe3191d1b1f1` main commit only checkpointed documentation. The source history also includes SQM startup repair `27b6610efddb914bae5bcd4eb0deb765bf8d333e`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; it remains untouched.
 - Do not create branches/PRs or force-push. For each logical task use all blobs → one complete Git tree → one commit with the observed parent → `update_ref(force:false, expected_sha:<parent>)` on `main`.
 
 ## Active task
 
-Verify the current source SHA's XY-C1 production build and continue distinct RC/service lifecycle repairs.
+Verify the current source SHA's XY-C1 production build; reconcile and re-run the USB storage hotplug checker after correcting its stale Shadowsocks tunnel expectation; then continue distinct RC/service lifecycle repairs.
 
 ### Completed source slices
 
@@ -27,6 +27,7 @@ For source SHA `2a74207ed3ca93adde015eb96142251348ab6224`:
 - Workflow file-size guard #47080535011: PASS.
 - WAN ARP #47080534803, HTTPD auth/security #47080534959, DDNSTO #47080534815 and FRP #47080535067: PASS.
 - XY-C1 Firmware Validation #47080534880: IN_PROGRESS at last inspection. Host-side steps passed; `Build XY-C1` was running; TRX verification and artifact upload were pending. This source SHA is not yet L3 verified.
+- USB storage hotplug #47080535062: FAIL only in its final `check_storage_safe_remove.py` static contract. Earlier setup and test steps passed. The checker still required `stop_ss_tunnel()` to call the script directly, conflicting with the intentional ENOENT guard. That checker now has an explicit `ss_tunnel` branch in THIS COMMIT; exact-head rerun is pending.
 
 For prior source SHA `27b6610efddb914bae5bcd4eb0deb765bf8d333e`, XY-C1 #47079256254 has completed `Build XY-C1`, `Verify TRX output` and artifact upload successfully. This L3 evidence applies only to that earlier source and does not cover the later `services.c` change.
 
@@ -39,10 +40,10 @@ For prior source SHA `27b6610efddb914bae5bcd4eb0deb765bf8d333e`, XY-C1 #47079256
 
 ## Exact first action for the next GPT
 
-1. Re-read live `main` and frozen backup refs; ensure the backup is unchanged.
-2. Inspect XY-C1 run #47080534880 and its job log on `2a74207ed3ca93adde015eb96142251348ab6224`. Confirm Build, TRX verification and artifact upload; diagnose/fix any failure before claiming L3.
-3. Continue the P1 RC/service lifecycle queue only on a distinct unreviewed caller or a reproducible defect. Do not reopen closed tasks without new evidence.
-4. Keep commits atomic, run exact-SHA Actions, update `dev_log.md` for meaningful source/test slices, and keep hardware L4 explicitly unverified.
+1. Fetch live `main` and backup refs; confirm the new head and that backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains unchanged.
+2. Inspect exact-head Actions for THIS COMMIT, especially the USB storage hotplug regression and AI handoff contract; confirm the stale checker assertion is resolved.
+3. Revisit XY-C1 run #47080534880 on production-source SHA `2a74207ed3ca93adde015eb96142251348ab6224`: verify `Build XY-C1`, TRX verification and artifact upload, and fix any real failure before claiming L3.
+4. Continue the P1 RC/service lifecycle queue only on a distinct unreviewed caller or reproducible defect. Keep L4 hardware validation explicitly unverified.
 
 # Cross-session execution mandate
 
