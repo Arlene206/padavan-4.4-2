@@ -70,6 +70,21 @@ def run_tar(busybox, archive, output, as_root=False, no_same_owner=False):
     )
 
 
+def run_tar_from_stdin(busybox, archive, output):
+    # Reading from stdin forces seek_by_jump() to exercise its ESPIPE/read fallback.
+    tar = archive.parent / "tar"
+    if not tar.exists():
+        tar.symlink_to(pathlib.Path(busybox).resolve())
+    return subprocess.run(
+        [str(tar), "-xf", "-"],
+        cwd=str(output),
+        input=archive.read_bytes(),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=False,
+    )
+
+
 def assert_rejected(busybox, size_field, label):
     with tempfile.TemporaryDirectory(prefix="busybox-tar-size-") as directory:
         root = pathlib.Path(directory)
@@ -1511,6 +1526,49 @@ def assert_bad_pax_headers_clear_pending_size(busybox):
                 )
 
 
+
+def assert_pax_size_streaming_input_preserves_following_member(busybox):
+    with tempfile.TemporaryDirectory(
+            prefix="busybox-tar-pax-size-stdin-") as directory:
+        root = pathlib.Path(directory)
+        archive = root / "pax-size-stdin.tar"
+        output = root / "output"
+        output.mkdir()
+
+        payload = b"pax-size-overrides-streamed-ustar-size"
+        record = make_pax_record("size", str(len(payload)))
+        extension = make_header(
+            "PaxHeaders/stream-size", b"x", octal_field(len(record), 12)
+        )
+        member = make_header(
+            "streamed-member", b"0", octal_field(1, 12)
+        )
+        following_payload = b"after-streamed-member"
+        following = make_header(
+            "after-streamed-member", b"0",
+            octal_field(len(following_payload), 12)
+        )
+        archive.write_bytes(
+            extension + padded_tar_data(record)
+            + member + padded_tar_data(payload)
+            + following + padded_tar_data(following_payload)
+            + bytes(1024)
+        )
+
+        result = run_tar_from_stdin(busybox, archive, output)
+        extracted = output / "streamed-member"
+        after = output / "after-streamed-member"
+        if result.returncode != 0:
+            raise AssertionError(
+                "PAX size override failed on streamed input: %s"
+                % result.stderr.decode("utf-8", "replace")
+            )
+        if not extracted.is_file() or extracted.read_bytes() != payload:
+            raise AssertionError("streamed PAX size did not override the ustar size")
+        if not after.is_file() or after.read_bytes() != following_payload:
+            raise AssertionError("streamed PAX size corrupted following-member framing")
+
+
 def main():
     if len(sys.argv) != 2:
         print("usage: tar_size_bounds.py BUSYBOX", file=sys.stderr)
@@ -1542,6 +1600,7 @@ def main():
     assert_zero_pax_size_consumes_no_member_payload(busybox)
     assert_invalid_and_unsupported_pax_sizes_are_rejected(busybox)
     assert_bad_pax_headers_clear_pending_size(busybox)
+    assert_pax_size_streaming_input_preserves_following_member(busybox)
     assert_parser_overrides_cannot_escape(busybox)
     assert_pax_path_override_cannot_follow_symlink_parent(busybox)
     assert_oversized_gnu_longname_is_skipped(busybox)

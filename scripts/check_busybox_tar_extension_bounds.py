@@ -215,6 +215,8 @@ def main():
             and "assert_invalid_and_unsupported_pax_sizes_are_rejected" in integration
             and "assert_zero_pax_size_consumes_no_member_payload" in integration
             and "assert_bad_pax_headers_clear_pending_size" in integration
+            and "assert_pax_size_streaming_input_preserves_following_member" in integration
+            and "PAX size override failed on streamed input" in integration
             and "unsupported global PAX size was silently accepted" in integration
             and "invalid per-file PAX size attribute" in integration
             and "empty PAX size did not restore the ustar size field" in integration
