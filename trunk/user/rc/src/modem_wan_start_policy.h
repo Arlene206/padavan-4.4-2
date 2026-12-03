@@ -311,9 +311,28 @@ modem_wan_mtu_read_status(int api_result, int saved_errno,
  * identity so later teardown can still find and recover the interface.
  */
 static inline int
-modem_wan_ndis_firewall_rollback_identity_clear_allowed(int ifdown_status)
+modem_wan_ndis_rollback_identity_clear_allowed(int ifdown_status)
 {
 	return ifdown_status == 0 || ifdown_status == ENODEV;
+}
+
+/*
+ * Retain the primary NDIS startup failure, then report required control-stop
+ * and interface-down cleanup failures. ENODEV means hotplug already removed
+ * the interface and is therefore a successful down postcondition.
+ */
+static inline int
+modem_wan_ndis_failure_cleanup_status(int primary_status,
+                                      int control_required,
+                                      int control_status,
+                                      int ifdown_status)
+{
+	if (primary_status == 0 && control_required && control_status != 0)
+		primary_status = control_status;
+	if (primary_status == 0 && ifdown_status != 0 &&
+	    ifdown_status != ENODEV)
+		primary_status = ifdown_status;
+	return primary_status;
 }
 
 /* Remove a credential-bearing RAS peer file when its pppd launch fails. */

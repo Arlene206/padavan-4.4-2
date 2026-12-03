@@ -1995,6 +1995,7 @@ launch_wan_usbnet(int unit)
 	int modem_devnum = 0;
 	int migration_status, interface_status, firewall_status, control_status;
 	int control_required = 0, dhcp_status, startup_status;
+	int control_rollback_required, control_rollback_status;
 	int identity_status, identity_rollback_status, error_status, result_status;
 	int ifdown_status, mtu_status, ndis_mtu = 1500;
 	int node_selection_status;
@@ -2038,12 +2039,21 @@ launch_wan_usbnet(int unit)
 		interface_status = doSystem("ifconfig %s mtu %d up %s", ndis_ifname, ndis_mtu, "0.0.0.0");
 		if (interface_status != 0) {
 			error_status = set_wan_unit_error_status(unit, 1);
-			identity_rollback_status = modem_wan_clear_ndis_identity(
-				usb_modem_wan_identity_set_value, &unit);
-			if (identity_rollback_status != 0)
+			ifdown_status = ifconfig(ndis_ifname, 0, "0.0.0.0", NULL);
+			identity_rollback_status = 0;
+			if (modem_wan_ndis_rollback_identity_clear_allowed(ifdown_status)) {
+				identity_rollback_status = modem_wan_clear_ndis_identity(
+					usb_modem_wan_identity_set_value, &unit);
+				if (identity_rollback_status != 0)
+					logmessage(LOGNAME,
+						   "USB modem WAN identity rollback after ifconfig error incomplete (status=%d)",
+						   identity_rollback_status);
+			} else {
+				identity_rollback_status = ifdown_status;
 				logmessage(LOGNAME,
-					   "USB modem WAN interface identity rollback failed after ifconfig error (status=%d)",
-					   identity_rollback_status);
+						   "USB modem WAN interface %s remains published because interface-down rollback failed (status=%d)",
+						   ndis_ifname, ifdown_status);
+			}
 			logmessage(LOGNAME,
 				   "USB modem WAN interface %s bring-up failed (status=%d)",
 				   ndis_ifname, interface_status);
@@ -2051,6 +2061,7 @@ launch_wan_usbnet(int unit)
 			result_status = modem_wan_start_status(result_status, identity_rollback_status);
 			return modem_wan_start_status(result_status, error_status);
 		}
+
 		firewall_status = start_firewall_ex();
 		if (firewall_status != 0)
 			logmessage(LOGNAME,
@@ -2061,7 +2072,7 @@ launch_wan_usbnet(int unit)
 			error_status = set_wan_unit_error_status(unit, 1);
 			result_status = modem_wan_start_status(startup_status, error_status);
 			ifdown_status = ifconfig(ndis_ifname, 0, "0.0.0.0", NULL);
-			if (modem_wan_ndis_firewall_rollback_identity_clear_allowed(ifdown_status)) {
+			if (modem_wan_ndis_rollback_identity_clear_allowed(ifdown_status)) {
 				identity_rollback_status = modem_wan_clear_ndis_identity(
 					usb_modem_wan_identity_set_value, &unit);
 				if (identity_rollback_status != 0)
@@ -2089,7 +2100,37 @@ launch_wan_usbnet(int unit)
 			logmessage(LOGNAME,
 				   "USB modem control-session startup failed on %s (status=%d)",
 				   ndis_ifname, control_status);
+
+			/*
+			 * A failed start command may have partially opened a modem session.
+			 * Attempt its matching stop before disabling the data interface.
+			 * Keep the NDIS identity published because the firewall still targets
+			 * it and hotplug teardown needs the identity if cleanup is incomplete.
+			 */
+			control_rollback_required = 0;
+			control_rollback_status = 0;
+			if (control_required) {
+				control_rollback_status = ndis_control_network(
+					ndis_ifname, modem_devnum, 0,
+					&control_rollback_required);
+				if (modem_ndis_control_failed(control_rollback_required,
+							      control_rollback_status))
+					logmessage(LOGNAME,
+						   "USB modem control-session rollback incomplete on %s (status=%d)",
+						   ndis_ifname, control_rollback_status);
+			}
+			ifdown_status = ifconfig(ndis_ifname, 0, "0.0.0.0", NULL);
+			if (ifdown_status != 0 && ifdown_status != ENODEV)
+				logmessage(LOGNAME,
+					   "USB modem interface %s remains published because interface-down rollback failed (status=%d)",
+					   ndis_ifname, ifdown_status);
+
 			result_status = modem_wan_start_status(startup_status, control_status);
+			result_status = modem_wan_ndis_failure_cleanup_status(
+				result_status,
+				modem_ndis_control_failed(control_rollback_required,
+							  control_rollback_status),
+				control_rollback_status, ifdown_status);
 			return modem_wan_start_status(result_status, error_status);
 		}
 		if (control_required)
@@ -2097,11 +2138,37 @@ launch_wan_usbnet(int unit)
 
 		dhcp_status = start_udhcpc_wan(ndis_ifname, unit, 0);
 		error_status = set_wan_unit_error_status(unit, dhcp_status != 0);
-		if (dhcp_status != 0)
+		if (dhcp_status != 0) {
 			logmessage(LOGNAME,
 				   "USB modem WAN DHCP client launch failed on %s (status=%d)",
 				   ndis_ifname, dhcp_status);
+
+			/* Do not leave a modem data session active without its DHCP owner. */
+			control_rollback_required = 0;
+			control_rollback_status = 0;
+			if (control_required) {
+				control_rollback_status = ndis_control_network(
+					ndis_ifname, modem_devnum, 0,
+					&control_rollback_required);
+				if (modem_ndis_control_failed(control_rollback_required,
+							      control_rollback_status))
+					logmessage(LOGNAME,
+						   "USB modem control-session cleanup after DHCP failure incomplete on %s (status=%d)",
+						   ndis_ifname, control_rollback_status);
+			}
+			ifdown_status = ifconfig(ndis_ifname, 0, "0.0.0.0", NULL);
+			if (ifdown_status != 0 && ifdown_status != ENODEV)
+				logmessage(LOGNAME,
+					   "USB modem interface %s remains published because interface-down cleanup failed (status=%d)",
+					   ndis_ifname, ifdown_status);
+		}
 		result_status = modem_wan_start_status(startup_status, dhcp_status);
+		if (dhcp_status != 0)
+			result_status = modem_wan_ndis_failure_cleanup_status(
+				result_status,
+				modem_ndis_control_failed(control_rollback_required,
+							  control_rollback_status),
+				control_rollback_status, ifdown_status);
 		return modem_wan_start_status(result_status, error_status);
 	}
 

@@ -602,12 +602,12 @@ test_ndis_firewall_failure_blocks_control_and_dhcp(void)
 }
 
 static void
-test_ndis_firewall_rollback_only_clears_identity_after_ifdown(void)
+test_ndis_rollback_only_clears_identity_after_ifdown(void)
 {
-	assert(modem_wan_ndis_firewall_rollback_identity_clear_allowed(0));
-	assert(modem_wan_ndis_firewall_rollback_identity_clear_allowed(ENODEV));
-	assert(!modem_wan_ndis_firewall_rollback_identity_clear_allowed(EIO));
-	assert(!modem_wan_ndis_firewall_rollback_identity_clear_allowed(EBUSY));
+	assert(modem_wan_ndis_rollback_identity_clear_allowed(0));
+	assert(modem_wan_ndis_rollback_identity_clear_allowed(ENODEV));
+	assert(!modem_wan_ndis_rollback_identity_clear_allowed(EIO));
+	assert(!modem_wan_ndis_rollback_identity_clear_allowed(EBUSY));
 }
 
 static void
@@ -684,6 +684,42 @@ static void
 test_ndis_required_control_success_allows_dhcp(void)
 {
 	assert(!modem_ndis_control_failed(1, 0));
+}
+
+static void
+test_ndis_control_failure_cleanup_preserves_primary_error(void)
+{
+	int primary_status = EIO;
+	int control_stop_status = EBUSY;
+	int ifdown_status = 0;
+
+	assert(modem_wan_ndis_failure_cleanup_status(
+		primary_status, 1, control_stop_status, ifdown_status) == EIO);
+	assert(modem_wan_ndis_failure_cleanup_status(
+		0, 1, control_stop_status, ifdown_status) == EBUSY);
+	assert(modem_wan_ndis_rollback_identity_clear_allowed(ifdown_status));
+
+	/* A failed ifdown must keep the NDIS identity available for teardown. */
+	ifdown_status = EBUSY;
+	assert(!modem_wan_ndis_rollback_identity_clear_allowed(ifdown_status));
+	assert(modem_wan_ndis_failure_cleanup_status(
+		primary_status, 1, 0, ifdown_status) == EIO);
+	assert(modem_wan_ndis_failure_cleanup_status(
+		0, 1, 0, ifdown_status) == EBUSY);
+}
+
+static void
+test_ndis_dhcp_failure_cleanup_stops_required_session(void)
+{
+	int dhcp_status = ETIMEDOUT;
+
+	assert(modem_wan_ndis_failure_cleanup_status(
+		dhcp_status, 1, 0, 0) == ETIMEDOUT);
+	/* Optional control transports have no required stop operation. */
+	assert(modem_wan_ndis_failure_cleanup_status(
+		dhcp_status, 0, EOPNOTSUPP, 0) == ETIMEDOUT);
+	assert(modem_wan_ndis_failure_cleanup_status(
+		0, 1, 0, ENODEV) == 0);
 }
 
 static void
@@ -1252,7 +1288,9 @@ main(void)
 	test_ndis_identity_first_write_failure_still_clears_stale_fields();
 	test_ndis_identity_rejects_invalid_arguments_before_writes();
 	test_ndis_firewall_failure_blocks_control_and_dhcp();
-	test_ndis_firewall_rollback_only_clears_identity_after_ifdown();
+	test_ndis_rollback_only_clears_identity_after_ifdown();
+	test_ndis_control_failure_cleanup_preserves_primary_error();
+	test_ndis_dhcp_failure_cleanup_stops_required_session();
 	test_ndis_optional_control_path_does_not_block_dhcp();
 	test_mbim_control_path_blocks_dhcp_until_supported();
 	test_qmi_ndis_missing_control_node_blocks_dhcp();

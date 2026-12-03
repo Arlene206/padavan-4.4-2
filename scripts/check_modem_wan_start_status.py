@@ -253,7 +253,7 @@ assert "return modem_wan_start_status(result_status, error_status);" in ndis
 assert "USB modem WAN firewall startup incomplete" in ndis
 assert '#include "service_start_status.h"' in USB_SOURCE
 assert "rc_wan_firewall_start_allows_protocol(firewall_status)" in ndis
-assert "modem_wan_ndis_firewall_rollback_identity_clear_allowed(ifdown_status)" in ndis
+assert "modem_wan_ndis_rollback_identity_clear_allowed(ifdown_status)" in ndis
 assert 'set_wan_unit_value_int(unit, "err"' not in ndis
 assert "set_wan_unit_error_status(unit, dhcp_status != 0);" in ndis
 
@@ -287,17 +287,19 @@ assert interface_failure_pos < firewall_start_pos < firewall_gate_pos < control_
 firewall_failure = ndis[firewall_gate_pos:control_start_pos]
 assert "set_wan_unit_error_status(unit, 1);" in firewall_failure
 assert 'ifdown_status = ifconfig(ndis_ifname, 0, "0.0.0.0", NULL);' in firewall_failure
-assert firewall_failure.index("ifdown_status = ifconfig(") < firewall_failure.index("modem_wan_ndis_firewall_rollback_identity_clear_allowed(ifdown_status)") < firewall_failure.index("modem_wan_clear_ndis_identity(")
+assert firewall_failure.index("ifdown_status = ifconfig(") < firewall_failure.index("modem_wan_ndis_rollback_identity_clear_allowed(ifdown_status)") < firewall_failure.index("modem_wan_clear_ndis_identity(")
 assert "USB modem WAN identity cleanup after firewall failure incomplete" in firewall_failure
 assert "USB modem WAN interface %s remains published because rollback failed" in firewall_failure
 assert "return result_status;" in firewall_failure
 assert ndis.index("startup_status = modem_wan_start_status(migration_status, firewall_status);") < firewall_gate_pos
 interface_failure = ndis[interface_failure_pos:firewall_start_pos]
 assert "set_wan_unit_error_status(unit, 1);" in interface_failure
-assert "identity_rollback_status = modem_wan_clear_ndis_identity(" in interface_failure
-assert "usb_modem_wan_identity_set_value, &unit);" in interface_failure
-assert "if (identity_rollback_status != 0)" in interface_failure
-assert "USB modem WAN interface identity rollback failed after ifconfig error" in interface_failure
+assert 'ifdown_status = ifconfig(ndis_ifname, 0, "0.0.0.0", NULL);' in interface_failure
+assert interface_failure.index("ifdown_status = ifconfig(") < interface_failure.index(
+    "modem_wan_ndis_rollback_identity_clear_allowed(ifdown_status)"
+) < interface_failure.index("modem_wan_clear_ndis_identity(")
+assert "USB modem WAN interface %s remains published because interface-down rollback failed" in interface_failure
+assert "USB modem WAN identity rollback after ifconfig error incomplete" in interface_failure
 assert "return modem_wan_start_status(result_status, error_status);" in interface_failure
 assert "logmessage(LOGNAME" in interface_failure
 assert "modem_wan_clear_ndis_identity" in POLICY_SOURCE
@@ -308,8 +310,15 @@ assert "test_ndis_identity_clear_removes_both_fields();" in WAN_TEST
 control_failure = ndis[control_failure_pos:dhcp_start_pos]
 assert "set_wan_unit_error_status(unit, 1);" in control_failure
 assert "USB modem control-session startup failed" in control_failure
+assert "control_rollback_status = ndis_control_network(" in control_failure
+assert "ndis_ifname, modem_devnum, 0," in control_failure
+assert control_failure.index("control_rollback_status = ndis_control_network(") < control_failure.index(
+    'ifdown_status = ifconfig(ndis_ifname, 0, "0.0.0.0", NULL);'
+)
+assert "USB modem control-session rollback incomplete" in control_failure
+assert "modem_wan_ndis_failure_cleanup_status(" in control_failure
 assert "return modem_wan_start_status(result_status, error_status);" in control_failure
-assert "if (control_required)" in ndis[control_failure_pos:dhcp_start_pos]
+assert "if (control_required)" in control_failure
 assert "modem_ndis_control_failed(control_required, control_status)" in ndis
 assert "modem_wan_publish_ndis_identity" in POLICY_SOURCE
 assert "test_ndis_identity_failure_clears_both_fields_and_preserves_primary_error" in WAN_TEST
@@ -320,13 +329,27 @@ assert "int set_wan_unit_error_status(int unit" in HEADER
 assert "if (unit < 0 || !param_name || !param_name[0] || !value)" in WAN_SOURCE
 assert "set_wan_unit_error_status(unit, dhcp_status != 0);" in ndis
 
+dhcp_failure_pos = ndis.index("if (dhcp_status != 0)", dhcp_start_pos)
+dhcp_failure = ndis[dhcp_failure_pos:]
+assert "control_rollback_status = ndis_control_network(" in dhcp_failure
+assert "ndis_ifname, modem_devnum, 0," in dhcp_failure
+assert dhcp_failure.index("control_rollback_status = ndis_control_network(") < dhcp_failure.index(
+    'ifdown_status = ifconfig(ndis_ifname, 0, "0.0.0.0", NULL);'
+)
+assert "USB modem control-session cleanup after DHCP failure incomplete" in dhcp_failure
+assert "modem_wan_ndis_failure_cleanup_status(" in dhcp_failure
+assert "test_ndis_control_failure_cleanup_preserves_primary_error" in WAN_TEST
+assert "test_ndis_dhcp_failure_cleanup_stops_required_session" in WAN_TEST
+
 ndis_stop = compact(body(USB_SOURCE, "stop_wan_usbnet(void)"))
 assert "ndis_control_network(ndis_ifname, modem_devnum, 0, &control_required)" in ndis_stop
 assert "modem_ndis_control_failed(control_required, control_status)" in ndis_stop
 
 for marker in (
     "test_ndis_firewall_failure_blocks_control_and_dhcp",
-    "test_ndis_firewall_rollback_only_clears_identity_after_ifdown",
+    "test_ndis_rollback_only_clears_identity_after_ifdown",
+    "test_ndis_control_failure_cleanup_preserves_primary_error",
+    "test_ndis_dhcp_failure_cleanup_stops_required_session",
     "test_ndis_optional_control_path_does_not_block_dhcp",
     "test_ndis_required_control_failure_blocks_dhcp",
     "test_ndis_required_control_success_allows_dhcp",
