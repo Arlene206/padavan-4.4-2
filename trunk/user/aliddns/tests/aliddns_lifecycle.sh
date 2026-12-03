@@ -622,8 +622,9 @@ mkdir -p "$PROC_ROOT/self" "$PROC_ROOT/101" "$PROC_ROOT/102" "$PROC_ROOT/103" "$
 write_proc_stat() {
 	proc_stat_pid="$1"
 	proc_stat_start="$2"
-	printf '%s (sh) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 %s\n' \
-		"$proc_stat_pid" "$proc_stat_start" > "$PROC_ROOT/$proc_stat_pid/stat"
+	proc_stat_state="${3:-S}"
+	printf '%s (sh) %s 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 %s\n' \
+		"$proc_stat_pid" "$proc_stat_state" "$proc_stat_start" > "$PROC_ROOT/$proc_stat_pid/stat"
 }
 for proc_fixture_pid in 101 102 103 104; do
 	write_proc_stat "$proc_fixture_pid" "$((proc_fixture_pid * 10))"
@@ -643,6 +644,22 @@ aliddns_find_keeper_pids
 	exit 1
 }
 echo "AliDDNS keeper process identity matches exact script/keep argv: PASS"
+
+# Malformed one-letter task states are not valid Linux procfs observations.
+mkdir -p "$PROC_ROOT/109"
+write_proc_stat 109 1090 Q
+if aliddns_keeper_read_start_time 109 "$PROC_ROOT"; then
+	echo "keeper start-time reader accepted an invalid procfs task state" >&2
+	exit 1
+else
+	invalid_state_status=$?
+fi
+[ "$invalid_state_status" -eq 2 ] || {
+	echo "invalid procfs task state returned $invalid_state_status instead of UNKNOWN" >&2
+	exit 1
+}
+rm -rf "$PROC_ROOT/109"
+echo "AliDDNS procfs start-time reader rejects invalid task-state bytes: PASS"
 
 # An unreadable cmdline for a still-present PID makes the scan UNKNOWN, not ABSENT.
 mkdir -p "$PROC_ROOT/105"

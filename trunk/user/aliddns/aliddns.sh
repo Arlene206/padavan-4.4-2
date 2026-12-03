@@ -464,7 +464,7 @@ aliddns_keeper_read_start_time() {
 			if (index($0, prefix) != 1)
 				invalid = 1
 			sub(/^.*\) /, "")
-			if (NF < 20 || $1 !~ /^[A-Za-z]$/ ||
+			if (NF < 20 || $1 !~ /^[RSDZTtXxKWPI]$/ ||
 			    $20 !~ /^[0-9]+$/ ||
 			    $1 == "Z" || $1 == "X" || $1 == "x")
 				invalid = 1
