@@ -3663,15 +3663,36 @@ handle_notifications(void)
 		}
 		
 		/*
-		 * Retain the incomplete marker only when another safe request
-		 * for this event was queued while the current action was running.
+		 * Keep the incomplete marker after failures or while a new safe
+		 * request is queued. Only ENOENT or a positively identified unsafe
+		 * queue entry permits completion; transient probe errors retry later.
 		 */
-		/* Keep the in-flight marker after any failed notification operation. */
 		if (action_result < 0) {
 			logmessage(LOGNAME, "Notification %s failed; completion marker retained", entry->d_name);
-		} else if (rc_notify_queue_marker_is_safe_at(queue_fd, entry->d_name, 0) != 0) {
-			unlinkat(queue_fd, entry->d_name, 0);
-			unlinkat(incomplete_dir_fd, entry->d_name, 0);
+		} else {
+			marker_status = rc_notify_queue_marker_is_safe_at_ex(
+				queue_fd, entry->d_name, 0, &marker_unsafe);
+			if (marker_status != 0) {
+				marker_error = errno > 0 ? errno : EIO;
+				if (marker_error == ENOENT || marker_unsafe) {
+					if (marker_unsafe &&
+					    rc_notify_queue_unlinkat_retry(
+						    queue_fd, entry->d_name, 0) != 0 &&
+					    errno != ENOENT) {
+						marker_error = errno > 0 ? errno : EIO;
+						if (queue_read_error == 0)
+							queue_read_error = marker_error;
+					} else if (rc_notify_queue_unlinkat_retry(
+						   incomplete_dir_fd, entry->d_name, 0) != 0 &&
+						   errno != ENOENT) {
+						marker_error = errno > 0 ? errno : EIO;
+						if (queue_read_error == 0)
+							queue_read_error = marker_error;
+					}
+				} else if (queue_read_error == 0) {
+					queue_read_error = marker_error;
+				}
+			}
 		}
 		if (stop_handle)
 			break;

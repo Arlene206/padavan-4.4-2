@@ -171,10 +171,14 @@ jobs:
           assert "#define RC_NOTIFY_BATCH_LIMIT 10" in policy
           assert "for (i = 0; i < RC_NOTIFY_BATCH_LIMIT; i++)" in handler
           assert "pending_entry = readdir(directory)" in handler
-          assert "rc_notify_queue_marker_is_safe_at_ex" in handler
+          assert handler.count("rc_notify_queue_marker_is_safe_at_ex") == 3
           assert "if (marker_unsafe)" in handler
           assert "rc_notify_queue_unlinkat_retry(queue_fd, entry->d_name, 0)" in handler
+          assert "rc_notify_queue_unlinkat_retry(" in handler
+          assert "incomplete_dir_fd, entry->d_name, 0)" in handler
           assert "marker_error == ENOENT" in handler
+          assert "unlinkat(queue_fd, entry->d_name, 0)" not in handler
+          assert "unlinkat(incomplete_dir_fd, entry->d_name, 0)" not in handler
           assert "queue_read_error == 0" in handler
           assert "rc_notify_schedule_read_retry" in handler
           assert "rc_notify_queue_marker_is_safe_at_ex" in queue
