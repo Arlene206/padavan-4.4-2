@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise BusyBox tar with malformed numeric, PAX, and symlink fields."""
 
+import os
 import pathlib
 import subprocess
 import sys
@@ -21,14 +22,14 @@ def make_pax_record(key, value):
         length = len(record)
 
 
-def make_header(name, typeflag, size_field, linkname=b""):
+def make_header(name, typeflag, size_field, linkname=b"", mode=0o644):
     if len(size_field) != 12:
         raise ValueError("TAR size field must be exactly 12 bytes")
     if len(linkname) > 100:
         raise ValueError("TAR linkname must fit its 100-byte header field")
     header = bytearray(512)
     header[0:100] = name.encode("ascii").ljust(100, b"\0")
-    header[100:108] = b"0000644\0"
+    header[100:108] = octal_field(mode, 8)
     header[108:116] = b"0000000\0"
     header[116:124] = b"0000000\0"
     header[124:136] = size_field
@@ -48,15 +49,18 @@ def make_archive(path, size_field):
     path.write_bytes(header + b"X" + bytes(511) + bytes(1024))
 
 
-def run_tar(busybox, archive, output):
+def run_tar(busybox, archive, output, as_root=False):
     # Invoke through the conventional applet symlink. This avoids making the
     # applet name an old-style tar option on BusyBox versions/configurations
     # that retain legacy first-argument option parsing.
     tar = archive.parent / "tar"
     if not tar.exists():
         tar.symlink_to(pathlib.Path(busybox).resolve())
+    command = [str(tar), "-xf", str(archive)]
+    if as_root and os.geteuid() != 0:
+        command = ["sudo", "-n"] + command
     return subprocess.run(
-        [str(tar), "-xf", str(archive)],
+        command,
         cwd=str(output),
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -551,6 +555,52 @@ def assert_oversized_pax_header_is_skipped(busybox):
 
 
 
+def assert_hardlink_to_symlink_does_not_change_target_mode(busybox):
+    with tempfile.TemporaryDirectory(
+            prefix="busybox-tar-hardlink-symlink-mode-") as directory:
+        root = pathlib.Path(directory)
+        archive = root / "hardlink-symlink.tar"
+        output = root / "output"
+        outside = root / "outside"
+        output.mkdir()
+        outside.mkdir()
+        sentinel = outside / "keep"
+        sentinel.write_bytes(b"preserve-this-file")
+        sentinel.chmod(0o600)
+        original_owner = sentinel.stat().st_uid
+
+        symlink = make_header(
+            "symlink-source", b"2", octal_field(0, 12),
+            linkname=b"../outside/keep"
+        )
+        hardlink = make_header(
+            "hardlink-alias", b"1", octal_field(0, 12),
+            linkname=b"symlink-source", mode=0o644
+        )
+        archive.write_bytes(symlink + hardlink + bytes(1024))
+
+        result = run_tar(busybox, archive, output, as_root=True)
+        source = output / "symlink-source"
+        alias = output / "hardlink-alias"
+        if result.returncode != 0:
+            raise AssertionError(
+                "hardlink to archive symlink failed: %s" % result.stderr
+            )
+        if not source.is_symlink() or not alias.is_symlink():
+            raise AssertionError("hardlink to symlink did not preserve symlink inode")
+        if source.lstat().st_ino != alias.lstat().st_ino:
+            raise AssertionError("hardlink alias does not share the symlink inode")
+        sentinel_stat = sentinel.stat()
+        if sentinel_stat.st_uid != original_owner:
+            raise AssertionError(
+                "hardlink ownership restoration followed the symlink into an outside file"
+            )
+        if sentinel_stat.st_mode & 0o777 != 0o600:
+            raise AssertionError(
+                "hardlink permission restoration followed the symlink into an outside file"
+            )
+
+
 def assert_parser_overrides_cannot_escape(busybox):
     cases = ("pax-path", "gnu-longname", "gnu-longlink")
     payload = b"outside-data"
@@ -729,6 +779,7 @@ def main():
     assert_hardlink_type_requires_a_target_and_preserves_valid_links(busybox)
     assert_missing_hardlink_target_returns_failure(busybox)
     assert_symlink_parent_does_not_escape(busybox)
+    assert_hardlink_to_symlink_does_not_change_target_mode(busybox)
     assert_parser_overrides_cannot_escape(busybox)
     assert_pax_path_override_cannot_follow_symlink_parent(busybox)
     assert_oversized_gnu_longname_is_skipped(busybox)

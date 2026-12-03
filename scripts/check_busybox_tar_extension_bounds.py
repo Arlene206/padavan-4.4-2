@@ -11,6 +11,7 @@ PARSER = BUSYBOX / "archival/libarchive/get_header_tar.c"
 POLICY = BUSYBOX / "archival/libarchive/tar_size_policy.h"
 UNIT = BUSYBOX / "archival/libarchive/tests/tar_size_policy.c"
 INTEGRATION = BUSYBOX / "archival/libarchive/tests/tar_size_bounds.py"
+DATA_EXTRACT = BUSYBOX / "archival/libarchive/data_extract_all.c"
 SAFE_EXTRACT_TEST = BUSYBOX / "archival/libarchive/tests/safe_extract_path.c"
 WORKFLOW = ROOT / ".github/workflows/busybox-tar-extended-header.yml"
 
@@ -33,6 +34,7 @@ def main():
     policy = POLICY.read_text(encoding="utf-8")
     unit = UNIT.read_text(encoding="utf-8")
     integration = INTEGRATION.read_text(encoding="utf-8")
+    data_extract = DATA_EXTRACT.read_text(encoding="utf-8")
     safe_extract = SAFE_EXTRACT_TEST.read_text(encoding="utf-8")
     workflow = WORKFLOW.read_text(encoding="utf-8")
 
@@ -120,6 +122,20 @@ def main():
             and "name override was not sanitized inside extraction root" in integration
             and "override modified a file outside the extraction root" in integration,
             "archive integration must cover extended-header limits and symlink-parent containment")
+
+    hardlink_block = between(
+        data_extract,
+        "/* hard link */",
+        "/* Create the filesystem entry */",
+    )
+    require("res = link(file_header->link_target, file_header->name);" in hardlink_block
+            and "goto ret;" in hardlink_block
+            and "Hardlinks have no separate mode/ownership" in hardlink_block,
+            "hardlink extraction must skip path-based metadata operations on symlink sources")
+    require("assert_hardlink_to_symlink_does_not_change_target_mode" in integration
+            and "hardlink ownership restoration followed the symlink into an outside file" in integration
+            and "hardlink permission restoration followed the symlink into an outside file" in integration,
+            "archive integration must prove hardlinks to symlinks do not chmod external targets")
 
     require("test_overwrite_unlinks_symlink_without_following_target" in safe_extract
             and "test_overwrite_unlinks_hardlink_not_shared_inode" in safe_extract
