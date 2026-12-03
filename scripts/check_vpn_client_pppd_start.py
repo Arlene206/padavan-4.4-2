@@ -43,15 +43,18 @@ assert "service_wait_seconds(seconds)" in wait
 start = body(vpn, "start_vpn_client_locked(void)")
 ordered = (
     "vpn_client_pppd_start_identity(",
-    "process_presence_start_action_for_state(pppd_state)",
+    "vpn_client_pppd_start_policy_prepare_route_lease(",
     "vpn_client_clear_runtime_state_status()",
     'eval("/usr/sbin/pppd", "file", vpnc_opt)',
     "vpn_client_pppd_start_policy_wait_for_identity_with_rollback(",
 )
 positions = [start.index(marker) for marker in ordered]
-assert positions == sorted(positions), "PPTP startup must preflight and verify detached pppd in order"
+assert positions == sorted(positions), "PPTP/L2TP startup must preflight saved routes and verify detached pppd in order"
 assert "VPNC_PPP_LINK_PIDFILE" in start
-assert "process_presence_start_action_for_state" in start
+assert "firmware_update_vpn_client_presence(&scan_error)" in start
+assert "VPN client is already running; leaving its route lease untouched" in start
+assert "refusing VPN client startup while previous route lease cleanup is pending" in start
+assert "vpn_client_pppd_start_policy_prepare_route_lease" in policy
 assert "pppd did not reach confirmed running state" in start
 
 rollback = body(vpn, "vpn_client_pppd_start_rollback(void *context")
@@ -71,6 +74,7 @@ for marker in (
     "test_start_failure_rolls_back_once_and_preserves_original_status",
     "test_running_identity_does_not_trigger_rollback",
     "test_invalid_rollback_arguments_fail_without_invoking_cleanup",
+    "test_route_lease_preflight_only_replays_for_absent_session",
 ):
     assert marker in test, "missing pppd readiness regression: " + marker
 

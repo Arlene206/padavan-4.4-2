@@ -1,3 +1,13 @@
+## 2026-12-03 — Align PPPD source checker with saved-route startup gate
+
+- Parent main SHA: d9592822d682e686ee722eebfd972516b9f378ac.
+- Exact-head VPN run #47108554522 compiled and passed the PPPD startup policy regression (including the new route-preflight cases), route-lease policy/file tests and earlier VPN C regressions. It failed next at `scripts/check_vpn_client_pppd_start.py` line 51 because that checker still expected the previous inline `process_presence_start_action_for_state(pppd_state)` switch.
+- The implementation now delegates the tri-state to `vpn_client_pppd_start_policy_prepare_route_lease()`; the checker is updated to require the new ordered helper, L2TP checked-presence gate, refusal-on-cleanup-error log, and the route-preflight C regression. Production code is unchanged in this checker-only follow-up.
+- Exact-head AI handoff #47108555043 PASS; WAN route status #47108554765, PPP options #47108554698, DNSMasq #47108554585, firewall startup #47108554720 and HTTPD security #47108555450 PASS. XY-C1 #47108554465, NVRAM audit #47108554760 and process inventory #47108554738 were still in progress at last poll.
+- The follow-up VPN/AI Actions will validate this contract change. No local test/build or hardware result is claimed.
+
+---
+
 ## 2026-12-03 — Preflight saved VPN route lease before new PPP startup
 
 - Parent main SHA: 9fc5353fbba56174d1d3bae0de82585ad3c6a55f.
