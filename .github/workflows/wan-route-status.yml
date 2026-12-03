@@ -1471,47 +1471,65 @@ jobs:
           assert "void preset_wan_ppp_routes(char *ppp_ifname, int unit);" not in header
           
           assert '#include "route_status_policy.h"' in vpn_client
-          vpnc_default = body(vpn_client, "vpnc_route_dgw(")
-          assert "static int" + chr(10) + "vpnc_route_dgw(" in vpn_client
-          default_selector = (
-              'vpn_client_read_match_setting_checked(\n'
-              '\t\t"vpnc_dgw", "1", 0, &use_default_gateway)'
+          assert '#include "vpn_client_route_lease_file.h"' in vpn_client
+          route_build = body(vpn_client, "static int\nvpn_client_route_lease_build_record(")
+          route_build_compact = "".join(route_build.split())
+          for token in (
+              "vpn_client_callback_interface_is_valid(ifname)",
+              "vpn_client_route_lease_ipv4_valid(gateway)",
+              'vpn_client_read_match_setting_checked("vpnc_dgw","1",0,&use_default_gateway)',
+              'vpn_client_read_string_setting_checked("vpnc_rnet",remote_network,sizeof(remote_network))',
+              'vpn_client_read_string_setting_checked("vpnc_rmsk",remote_netmask,sizeof(remote_netmask))',
+              'vpn_client_read_string_setting_checked("lan_ipaddr",local_address,sizeof(local_address))',
+              'vpn_client_read_string_setting_checked("lan_netmask",local_netmask,sizeof(local_netmask))',
+              "record->default_route=use_default_gateway?1U:0U",
+              "is_same_subnet2(remote_network,local_address,remote_netmask,local_netmask)",
+              "record->remote_route=1U",
+          ):
+              assert token in route_build_compact, token
+          assert "nvram_safe_get(" not in route_build
+          route_operation = body(vpn_client, "static int\nvpn_client_route_lease_system_operation(")
+          assert "return route_add(" in route_operation
+          assert "return route_del(" in route_operation
+          route_apply = body(vpn_client, "static int\nvpn_client_route_lease_apply_record(")
+          assert "vpn_client_route_lease_apply(" in route_apply
+          route_publish = body(vpn_client, "static int\nvpn_client_route_lease_publish_record(")
+          assert "vpn_client_route_lease_file_publish(" in route_publish
+          assert "VPN_CLIENT_ROUTE_LEASE_FILE" in route_publish
+          assert "vpnc_route_dgw(" not in vpn_client
+          assert "vpnc_route_to_remote_lan(" not in vpn_client
+          
+          vpnc_up = body(vpn_client, "ipup_vpnc_main(int argc, char **argv)")
+          vpnc_up_compact = "".join(vpnc_up.split())
+          up_tokens = (
+              "vpn_client_route_lease_replay_saved()",
+              "vpn_client_route_lease_build_record(ifname,gw,&route_lease)",
+              "vpn_client_route_lease_publish_record(&route_lease)",
+              "vpn_client_route_lease_apply_record(&route_lease,1)",
+              'vpn_client_nvram_set_temp_status(NULL,"vpnc_state_t","1")',
           )
-          default_read_at = vpnc_default.index(default_selector)
-          default_error_at = vpnc_default.index("if (status != 0)", default_read_at)
-          default_route_at = vpnc_default.index("route_status = add ?", default_error_at)
-          assert default_read_at < default_error_at < default_route_at
-          assert "if (!use_default_gateway)" in vpnc_default
-          assert "nvram_match(" not in vpnc_default
-          assert "route_status_idempotent_add(route_status)" in vpnc_default
-          assert "route_status_idempotent_delete(route_status)" in vpnc_default
-          assert vpnc_default.count("route_status_accumulate(status, route_status)") == 2
-          assert "return status;" in vpnc_default
-          vpnc_remote = body(vpn_client, "vpnc_route_to_remote_lan(")
-          remote_read_tokens = (
-              'vpn_client_read_string_setting_checked(\n\t\t"vpnc_rnet"',
-              'vpn_client_read_string_setting_checked(\n\t\t"vpnc_rmsk"',
-              'vpn_client_read_string_setting_checked(\n\t\t"lan_ipaddr"',
-              'vpn_client_read_string_setting_checked(\n\t\t"lan_netmask"',
+          up_positions = [vpnc_up_compact.index(token) for token in up_tokens]
+          assert up_positions == sorted(up_positions)
+          assert "returnstatus;" in vpnc_up_compact
+          
+          vpnc_down = body(vpn_client, "ipdown_vpnc_main(int argc, char **argv)")
+          vpnc_down_compact = "".join(vpnc_down.split())
+          down_tokens = (
+              "vpn_client_route_lease_file_read(VPN_CLIENT_ROUTE_LEASE_FILE,&route_lease,&route_lease_present)",
+              "if(route_cleanup_status==0&&!route_lease_present){",
+              "vpn_client_route_lease_build_record(ifname,gw,&route_lease)",
+              "vpn_client_route_lease_publish_record(&route_lease)",
+              "vpn_client_route_lease_apply_record(&route_lease,0)",
+              "vpn_client_route_lease_file_remove(VPN_CLIENT_ROUTE_LEASE_FILE)!=0)",
+              "status=route_status_accumulate(status,route_cleanup_status);",
+              "if(route_cleanup_status==0){",
+              'vpn_client_nvram_set_temp_status(NULL,"vpnc_state_t","0")',
+              "route_status=restore_dns_from_vpnc();",
+              "if(check_if_file_exist(script_name)){",
           )
-          remote_read_positions = [vpnc_remote.index(token) for token in remote_read_tokens]
-          assert remote_read_positions == sorted(remote_read_positions)
-          assert vpnc_remote.count("vpn_client_read_string_setting_checked(") == 4
-          assert "char rnet[16], rmsk[16], lnet[16], lmsk[16];" in vpnc_remote
-          assert "nvram_safe_get(" not in vpnc_remote
-          assert "route_status_idempotent_add(route_status)" in vpnc_remote
-          assert "route_status_idempotent_delete(route_status)" in vpnc_remote
-          assert "return route_status;" in vpnc_remote
-          vpnc_up = body(vpn_client, "ipup_vpnc_main(")
-          for call in ("vpnc_route_to_remote_lan(ifname, gw, 1)", "vpnc_route_dgw(ifname, gw, 1)"):
-              assert "route_status = " + call + ";" in vpnc_up
-              assert "route_status_accumulate(status, route_status)" in vpnc_up
-          assert "return status;" in vpnc_up
-          vpnc_down = body(vpn_client, "ipdown_vpnc_main(")
-          for call in ("vpnc_route_dgw(ifname, gw, 0)", "vpnc_route_to_remote_lan(ifname, gw, 0)"):
-              assert "route_status = " + call + ";" in vpnc_down
-              assert "route_status_accumulate(status, route_status)" in vpnc_down
-          assert "return status;" in vpnc_down
+          down_positions = [vpnc_down_compact.index(token) for token in down_tokens]
+          assert down_positions == sorted(down_positions)
+          assert "returnstatus;" in vpnc_down_compact
           assert "route_status_idempotent_delete(ESRCH) == 0" in route_status_test
           assert "route_status_idempotent_delete(EIO) == EIO" in route_status_test
           

@@ -1,3 +1,13 @@
+## 2026-12-03 — Migrate WAN route-status checks to VPN route leases
+
+- Parent main SHA: 0e3629f0b980268d8e83f689f84598594b2070c2.
+- Exact-head VPN lifecycle run #47106125288 on this parent passed, including route-lease policy/file regressions, client NVRAM/DNS checks and the corrected stop-owner lifecycle contract. AI handoff, 802.1x and the three MiniUPnP suites also passed on the same main SHA.
+- Earlier WAN route-status run #47105232646 on 3f71ff3c7d3b503a4c5add9ff98a4a2b294e315d passed the compiled policy steps but failed in its inline source contract because it still searched for the removed `vpnc_route_dgw` and `vpnc_route_to_remote_lan` helpers.
+- Replaced those obsolete assertions with checks for checked route-intent snapshotting, durable lease publication before route add, exact saved-tuple replay on down, and state-marker retention when cleanup fails. Push and pull_request dependency filters remain symmetric and unchanged.
+- No production C source changed. The edited workflow includes itself in both path filters, so exact-head push validation is expected; the new run is pending at commit creation. L3/L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Finish VPN client-stop lifecycle checker migration
 
 - Parent main SHA: 7c3e97c896a7095855f81bb20bfd1caa4ac758a7.
