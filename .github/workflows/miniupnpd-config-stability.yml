@@ -769,6 +769,7 @@ jobs:
           assert '#include "upnp_restart_policy.h"' in service
           assert restart.index("miniupnpd_lifecycle_lock_acquire()") < restart.index("rc_upnp_restart_run(stop_upnp_locked, restart_firewall_locked)")
           assert restart.index("rc_upnp_restart_run(stop_upnp_locked, restart_firewall_locked)") < restart.index('miniupnpd_lifecycle_lock_finish(lock_fd, ret, "restart")')
+          assert "MiniUPnP restart sequence did not complete (status=%d)" in restart
           assert "restart_firewall_rules(&router_mode)" in locked_restart
           assert "rc_upnp_restart_after_firewall_locked(" in locked_restart
           assert "start_upnp_locked" in locked_restart

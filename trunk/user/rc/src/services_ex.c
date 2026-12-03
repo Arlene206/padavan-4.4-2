@@ -3474,7 +3474,7 @@ restart_upnp(void)
 	}
 	ret = rc_upnp_restart_run(stop_upnp_locked, restart_firewall_locked);
 	if (ret != 0)
-		logmessage(LOGNAME, "skipping firewall restart because miniupnpd is still active (status %d)", ret);
+		logmessage(LOGNAME, "MiniUPnP restart sequence did not complete (status=%d)", ret);
 	return miniupnpd_lifecycle_lock_finish(lock_fd, ret, "restart");
 }
 

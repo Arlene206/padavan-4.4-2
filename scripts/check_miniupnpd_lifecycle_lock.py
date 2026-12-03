@@ -151,6 +151,7 @@ assert restart.index("miniupnpd_lifecycle_lock_acquire()") < restart.index(
 assert restart.index("rc_upnp_restart_run(stop_upnp_locked, restart_firewall_locked)") < restart.index(
     'miniupnpd_lifecycle_lock_finish(lock_fd, ret, "restart")'
 )
+assert "MiniUPnP restart sequence did not complete (status=%d)" in restart
 firewall_rules = compact(body(NET, "restart_firewall_rules(int *router_mode)"))
 assert "if (!router_mode)" in firewall_rules
 assert "*router_mode = 0;" in firewall_rules
