@@ -1,3 +1,12 @@
+## 2026-12-04 — Honor per-file PAX linkpath overrides
+
+- `process_pax_hdr()` previously ignored POSIX per-file `linkpath=`; long symlink and hardlink targets therefore fell back to the raw ustar/GNU link target instead of the effective PAX value.
+- The parser now replaces the pending `tar__linkname` slot for per-file `linkpath=`, sharing the same final-header validation path as GNU K. Global headers remain unchanged.
+- Integration coverage verifies an extended symlink target, a valid hardlink source longer than 100 bytes, and rejection of an unsafe effective hardlink source without creating an alias or modifying an outside sentinel. The source contract pins the parser-to-extractor handoff.
+- Parent SHA `b9c1be27a9db356cd6e6e1029a1285a9a7907abd`: BusyBox tar #47200046221, Process inventory #47200046344, USB storage #47200046222, HTTPD security #47200046225 and NVRAM audit #47200046414 PASS; XY-C1 #47200046219 was IN_PROGRESS at Build. These ancestor results are not substitutes for the new SHA's exact-head tests.
+
+---
+
 ## 2026-12-03 — Clear pending GNU metadata when skipping oversized PAX headers
 
 - Parent main SHA: `840f3e7e76ff8bb232058603f050c3a4daf66f47`.

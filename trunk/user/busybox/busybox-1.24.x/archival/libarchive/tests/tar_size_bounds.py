@@ -812,6 +812,109 @@ def assert_symlink_parent_does_not_escape(busybox):
             raise AssertionError("tar wrote a member outside the extraction root")
 
 
+
+def assert_pax_linkpath_overrides_are_validated(busybox):
+    with tempfile.TemporaryDirectory(prefix="busybox-tar-pax-linkpath-") as directory:
+        root = pathlib.Path(directory)
+        archive = root / "pax-linkpath.tar"
+        output = root / "output"
+        output.mkdir()
+
+        # PAX linkpath is not limited by the 100-byte ustar linkname field.
+        symlink_target = "../outside/" + "component-" * 12
+        symlink_record = make_pax_record("linkpath", symlink_target)
+        symlink_extension = make_header(
+            "PaxHeaders/symlink", b"x", octal_field(len(symlink_record), 12)
+        )
+        symlink = make_header(
+            "long-symlink", b"2", octal_field(0, 12),
+            linkname=b"raw-link-target"
+        )
+
+        # A PAX path and linkpath pair must resolve a valid hard link whose
+        # effective source is longer than the traditional ustar field.
+        long_target = "nested/" + "component-" * 12
+        directory_header = make_header(
+            "nested", b"5", octal_field(0, 12), mode=0o755
+        )
+        target_record = make_pax_record("path", long_target)
+        target_extension = make_header(
+            "PaxHeaders/target", b"x", octal_field(len(target_record), 12)
+        )
+        payload = b"pax-hardlink-target"
+        target = make_header(
+            "raw-target", b"0", octal_field(len(payload), 12)
+        )
+        link_record = make_pax_record("linkpath", long_target)
+        link_extension = make_header(
+            "PaxHeaders/link", b"x", octal_field(len(link_record), 12)
+        )
+        hardlink = make_header(
+            "long-alias", b"1", octal_field(0, 12), linkname=b"raw-target"
+        )
+        archive.write_bytes(
+            symlink_extension + padded_tar_data(symlink_record)
+            + symlink + directory_header
+            + target_extension + padded_tar_data(target_record)
+            + target + padded_tar_data(payload)
+            + link_extension + padded_tar_data(link_record)
+            + hardlink + bytes(1024)
+        )
+
+        result = run_tar(busybox, archive, output)
+        symlink_path = output / "long-symlink"
+        target_path = output / long_target
+        alias_path = output / "long-alias"
+        if result.returncode != 0:
+            raise AssertionError("valid PAX linkpath overrides failed: %s" % result.stderr)
+        if not symlink_path.is_symlink() or os.readlink(str(symlink_path)) != symlink_target:
+            raise AssertionError("PAX linkpath did not override the symlink header target")
+        if not target_path.is_file() or target_path.read_bytes() != payload:
+            raise AssertionError("PAX path did not create the long hardlink source")
+        if not alias_path.is_file():
+            raise AssertionError("PAX linkpath did not create the hardlink alias")
+        if (target_path.stat().st_dev != alias_path.stat().st_dev
+                or target_path.stat().st_ino != alias_path.stat().st_ino):
+            raise AssertionError("PAX linkpath did not use the effective long hardlink source")
+
+    with tempfile.TemporaryDirectory(prefix="busybox-tar-pax-linkpath-escape-") as directory:
+        root = pathlib.Path(directory)
+        archive = root / "pax-linkpath-escape.tar"
+        output = root / "output"
+        outside = root / "outside"
+        output.mkdir()
+        outside.mkdir()
+        sentinel = outside / "keep"
+        sentinel.write_bytes(b"preserve-this-file")
+
+        safe_payload = b"safe-target"
+        safe_target = make_header(
+            "safe-target", b"0", octal_field(len(safe_payload), 12)
+        )
+        unsafe_record = make_pax_record("linkpath", "../outside/keep")
+        extension = make_header(
+            "PaxHeaders/unsafe-link", b"x", octal_field(len(unsafe_record), 12)
+        )
+        unsafe_hardlink = make_header(
+            "unsafe-alias", b"1", octal_field(0, 12),
+            linkname=b"safe-target"
+        )
+        archive.write_bytes(
+            safe_target + padded_tar_data(safe_payload)
+            + extension + padded_tar_data(unsafe_record)
+            + unsafe_hardlink + bytes(1024)
+        )
+
+        result = run_tar(busybox, archive, output)
+        alias = output / "unsafe-alias"
+        if result.returncode == 0:
+            raise AssertionError("unsafe PAX linkpath hardlink target was accepted")
+        if alias.exists() or alias.is_symlink():
+            raise AssertionError("unsafe PAX linkpath created a hardlink alias")
+        if sentinel.read_bytes() != b"preserve-this-file":
+            raise AssertionError("unsafe PAX linkpath modified the outside sentinel")
+
+
 def main():
     if len(sys.argv) != 2:
         print("usage: tar_size_bounds.py BUSYBOX", file=sys.stderr)
@@ -834,12 +937,13 @@ def main():
     assert_symlink_parent_does_not_escape(busybox)
     assert_dot_directory_entries_preserve_extraction_root(busybox)
     assert_hardlink_to_symlink_does_not_change_target_mode(busybox)
+    assert_pax_linkpath_overrides_are_validated(busybox)
     assert_parser_overrides_cannot_escape(busybox)
     assert_pax_path_override_cannot_follow_symlink_parent(busybox)
     assert_oversized_gnu_longname_is_skipped(busybox)
     assert_oversized_pax_header_is_skipped(busybox)
     assert_oversized_gnu_longlink_is_skipped(busybox)
-    print("BusyBox tar size, strict PAX record framing, effective PAX/GNU path containment, and GNU extension parsing, extraction failure, hardlink and symlink-parent safety regressions: PASS")
+    print("BusyBox tar size, strict PAX record framing, effective PAX/GNU path and linkpath containment, and hardlink/symlink extraction regressions: PASS")
     return 0
 
 

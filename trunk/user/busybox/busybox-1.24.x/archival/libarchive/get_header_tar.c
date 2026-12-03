@@ -127,6 +127,17 @@ static int process_pax_hdr(archive_handle_t *archive_handle, unsigned sz, int gl
 			archive_handle->tar__longname = xstrdup(value);
 			continue;
 		}
+
+		/* POSIX per-file linkpath overrides the ustar linkname field. Keep it
+		 * in the same pending slot as GNU K so the final effective target is
+		 * validated by the extractor after all extension headers are parsed.
+		 */
+		if (!global && is_prefixed_with(value, "linkpath=")) {
+			value += sizeof("linkpath=") - 1;
+			free(archive_handle->tar__linkname);
+			archive_handle->tar__linkname = xstrdup(value);
+			continue;
+		}
 #endif
 
 #if ENABLE_FEATURE_TAR_SELINUX

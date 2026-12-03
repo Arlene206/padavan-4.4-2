@@ -12,22 +12,23 @@ If checkpoint facts and first action remain accurate, explicitly conclude the ch
 
 ## Current repository state
 
-- Main checkpoint parent: `8feef4a33f8b8ba83ae59c4ee72d088eeebfacd8`.
+- Main parent before this handoff/source checkpoint commit: `b9c1be27a9db356cd6e6e1029a1285a9a7907abd`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
 - Product source includes PID 1 SIGUSR1 fail-closed initialization; DHCPv6 start rollback ownership with matching public prototype; VPN client VCL1 route-lease ownership, paired selector and contiguous netmask validation; VPN server bounded peer identity validation; Redsocks staged atomic ipset replacement.
 - No force-push has been used. All recent main writes are fast-forward commits guarded by expected parent SHA.
 
 ## Active task
 
-### BusyBox tar extraction path/link safety audit
+### BusyBox tar PAX/GNU extension parsing and extraction safety
 
-- Existing `safe_extract_path.h` rejects absolute member names, parent components and existing symlink/non-directory parents; directory entries also validate their leaf. Symlink targets must be non-empty; hardlink source paths are separately checked; overwrite recreates leaves with exclusive semantics.
-- No concrete parser-to-extractor bypass has been demonstrated yet. Trace PAX/global-PAX path and link overrides and GNU long-name/link extensions through the final `file_header` consumed by `data_extract_all.c`; verify effective member and hardlink paths are checked after all overrides.
-- Only modify BusyBox source when a reproducible unsafe extraction path is proven. Do not reject valid tar symlink semantics without a demonstrated escape.
+- Main source/test baseline at takeover was `b9c1be27a9db356cd6e6e1029a1285a9a7907abd`. Exact-head BusyBox tar #47200046221, Process inventory #47200046344, USB hotplug #47200046222, HTTPD security #47200046225 and NVRAM audit #47200046414 all PASS on this SHA; XY-C1 #47200046219 was still building.
+- The current extraction path checks the effective post-override member path and hardlink source, rejects absolute/parent/symlink-parent traversal, and ignores `.`/repeated `./` directory entries so archive metadata cannot chmod/chown the caller's extraction root. Hardlinks to symlink inodes skip path-based chmod/chown.
+- A concrete compatibility gap remains in `process_pax_hdr()`: per-file POSIX PAX `linkpath=` records are ignored, so the parser uses the raw ustar/GNU target rather than the effective extended link target. This slice adds per-file `linkpath=` handling in the existing pending GNU K slot; regression coverage verifies a long symlink target, a >100-byte valid hardlink source, and rejection of an unsafe effective hardlink source before alias creation.
+- Global-PAX `path/linkpath` semantics and remaining extension ordering still require a focused standards/compatibility review. Do not conflate global records with per-file records or reject ordinary symlink targets that legitimately point outside the extraction root.
 
 ## Verification boundary
 
-- Exact main parent SHA: `8feef4a33f8b8ba83ae59c4ee72d088eeebfacd8`.
+- Exact validation ancestor: `b9c1be27a9db356cd6e6e1029a1285a9a7907abd`; the PAX linkpath source/test commit created from it must be validated by exact head SHA.
 - Exact-head completed push workflows: MiniUPnP select descriptor bounds regression #47187537552 PASS; 802.1x event-loop signal and descriptor safety #47187537406 PASS; AI handoff documentation contract #47187537396 PASS; MiniUPnP UDP datagram receive framing regression #47187537326 PASS; MiniUPnP NFQUEUE SSDP packet framing regression #47187537517 PASS.
 - XY-C1 production-source run #47185476702: PASS. Jobs: [{"name":"Cross-build XY-C1 firmware","status":"completed","conclusion":"success"}]. Relevant build steps: [{"name":"Detect firmware production input changes","status":"completed","conclusion":"success"},{"name":"Build XY-C1","status":"completed","conclusion":"success"},{"name":"Verify TRX output","status":"completed","conclusion":"success"},{"name":"Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9","status":"completed","conclusion":"success"},{"name":"Report host-only validation","status":"completed","conclusion":"skipped"}]. L3 requires Build XY-C1, TRX verification and artifact upload all SUCCESS.
 - VPN lifecycle #47185295480 on `781db47` passed its policy/file/callback and source-contract tests. `add7ef` XY-C1 #47181921265 passed Build, TRX verification and artifact upload for the earlier DHCPv6 API + VPN client tree.
@@ -47,5 +48,5 @@ If checkpoint facts and first action remain accurate, explicitly conclude the ch
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, poll XY-C1 #47185476702, and reconcile its exact Build, TRX verification and artifact upload steps before recording L3. Then continue the BusyBox tar parser trace across PAX/global-PAX and GNU long-name/link overrides into the final extraction path; add a focused regression only if a concrete bypass is proven. Keep the frozen backup unchanged and preserve PID-1, DHCPv6, VPN lease and Redsocks fail-closed invariants.
+Fetch the live `main` SHA and inspect the BusyBox tar extended-header Actions run whose `head_sha` exactly matches it; do not count parent SHA `b9c1be2` as validation for the new parser/test commit. Triage any failure before declaring the PAX `linkpath=` slice complete. Then review POSIX global-PAX `path/linkpath` semantics against BusyBox's current per-file-only model and decide whether unsupported global overrides must be rejected or represented explicitly; add regression coverage before any behavior change. Keep the frozen backup unchanged and preserve PID-1, DHCPv6, VPN lease and Redsocks fail-closed invariants.
 

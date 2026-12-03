@@ -59,6 +59,11 @@ def main():
             and "memchr(end + 1, '=', len - prefix_len - 1)" in malformed_pax
             and "return malformed ? -1 : 0;" in malformed_pax,
             "PAX records must cover their prefix/value, terminate with newline, and contain a keyword")
+    require('if (!global && is_prefixed_with(value, "linkpath="))' in malformed_pax
+            and 'sizeof("linkpath=") - 1' in malformed_pax
+            and "free(archive_handle->tar__linkname);" in malformed_pax
+            and "archive_handle->tar__linkname = xstrdup(value);" in malformed_pax,
+            "per-file PAX linkpath must replace the effective GNU/PAX link target")
     malformed_cleanup = parser.split("A malformed PAX record also terminates", 1)[1]
     require("free(archive_handle->tar__sctx[" in malformed_cleanup
             and "PAX_GLOBAL : PAX_NEXT_FILE" in malformed_cleanup
@@ -135,6 +140,10 @@ def main():
             and "Hardlinks have no separate mode/ownership" in hardlink_block,
             "hardlink extraction must skip path-based metadata operations on symlink sources")
     require("assert_hardlink_to_symlink_does_not_change_target_mode" in integration
+            and "assert_pax_linkpath_overrides_are_validated" in integration
+            and "PAX linkpath did not override the symlink header target" in integration
+            and "PAX linkpath did not use the effective long hardlink source" in integration
+            and "unsafe PAX linkpath hardlink target was accepted" in integration
             and "hardlink ownership restoration followed the symlink into an outside file" in integration
             and "hardlink permission restoration followed the symlink into an outside file" in integration,
             "archive integration must prove hardlinks to symlinks do not chmod external targets")
