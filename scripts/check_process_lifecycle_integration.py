@@ -2403,8 +2403,8 @@ assert "return start_lltd();" in lltd_restart
 assert 'nvram_match("lltd_enable", "1")' not in lltd_restart
 assert "return stop_status;" in lltd_restart
 
-rstats_restart = c_function_body(services_source, "restart_rstats(void)")
-assert "return start_rstats();" in rstats_restart
+rstats_restart = c_function_body(services_source, "restart_rstats_unlocked(void)")
+assert "return start_rstats_unlocked();" in rstats_restart
 assert 'nvram_match("rstats_enable", "1")' not in rstats_restart
 assert "return stop_status;" in rstats_restart
 
