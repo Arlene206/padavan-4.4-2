@@ -299,9 +299,9 @@ jobs:
           main = source.split("watchdog_main(int argc", 1)[1]
           daemon_at = main.index("if (daemon(0, 0) < 0)")
           lock_at = main.index("saved_errno = watchdog_instance_lock_acquire(")
-          selector_at = main.index('nvram_set_int_temp("wd_notify_id", 0)')
           pidfile_at = main.index("process_pidfile_write(WD_PID_FILE")
-          assert daemon_at < lock_at < selector_at < pidfile_at
+          assert daemon_at < lock_at < pidfile_at
+          assert "wd_notify_id" not in source
           assert '#define WD_LOCK_FILE' in source
           assert '"/tmp/watchdog.lock"' in source
           assert '"/var/run/watchdog.lock"' not in source
@@ -413,7 +413,7 @@ jobs:
           handler = body(watchdog, "catch_sig_watchdog(int sig)")
           assert "watchdog_record_signal(&wd_pending_events, sig)" in handler
           for forbidden in ("watchdog_on_timer(", "watchdog_on_sighup(",
-                            "watchdog_on_sigusr1(", "remove(", "wd_alarmtimer(",
+                            "watchdog_on_wifi2_signal(", "watchdog_on_wifi5_signal(", "remove(", "wd_alarmtimer(",
                             "exit(", "nvram_", "notify_rc(", "doSystem(",
                             "system(", "eval(", "setenv_tz(", "storage_save_time("):
               assert forbidden not in handler, "signal handler still performs work: " + forbidden
@@ -423,7 +423,7 @@ jobs:
           install = main.index("sigaction(SIGHUP, &sa, NULL)")
           assert block < install
           assert "sa.sa_mask = managed_signals;" in main
-          for signal_name in ("SIGALRM", "SIGHUP", "SIGUSR1", "SIGTERM"):
+          for signal_name in ("SIGALRM", "SIGHUP", "SIGUSR1", "SIGUSR2", "SIGTERM"):
               assert f"sigaddset(&managed_signals, {signal_name})" in main
               assert f"sigaction({signal_name}, &sa, NULL)" in main
               assert f"sigdelset(&dispatch_mask, {signal_name})" in main
@@ -440,15 +440,19 @@ jobs:
               "watchdog_should_dispatch_pending_event(&wd_pending_events,events,WD_PENDING_TIME_REFRESH)",
               stop
           )
-          wifi = main_compact.index(
-              "watchdog_should_dispatch_pending_event(&wd_pending_events,events,WD_PENDING_WIFI_STATE)",
+          wifi2 = main_compact.index(
+              "watchdog_should_dispatch_pending_event(&wd_pending_events,events,WD_PENDING_WIFI2_STATE)",
               refresh
+          )
+          wifi5 = main_compact.index(
+              "watchdog_should_dispatch_pending_event(&wd_pending_events,events,WD_PENDING_WIFI5_STATE)",
+              wifi2
           )
           timer = main_compact.index(
               "watchdog_should_dispatch_pending_event(&wd_pending_events,events,WD_PENDING_TIMER)",
-              wifi
+              wifi5
           )
-          assert stop < refresh < wifi < timer
+          assert stop < refresh < wifi2 < wifi5 < timer
           unblock = main_compact.index("sigprocmask(SIG_SETMASK,&dispatch_mask,NULL)")
           assert unblock < refresh
           reblock = main_compact.index("sigprocmask(SIG_BLOCK,&managed_signals,NULL)", timer)
@@ -456,24 +460,11 @@ jobs:
           assert "if (wd_alarmtimer(WD_NORMAL_PERIOD, 0) < 0)" in main
           cleanup = main.index("watchdog_cleanup:")
           assert "wd_alarmtimer(0, 0)" in main[cleanup:]
-          selector_reset = main_compact.index('selector_status=nvram_set_int_temp("wd_notify_id",0);')
-          selector_errno = main_compact.index("selector_errno=errno;", selector_reset)
-          selector_guard = main_compact.index(
-              "if(!watchdog_wifi_notification_should_signal(selector_status))",
-              selector_errno
-          )
-          selector_error = main_compact.index(
-              "watchdog_wifi_notification_write_error(selector_status,selector_errno)",
-              selector_guard
-          )
-          selector_abort = main_compact.index("gotowatchdog_cleanup;", selector_error)
           publish = main_compact.index('if(process_pidfile_write(WD_PID_FILE,"watchdog")<0)')
           publish_failure = main_compact.index("gotowatchdog_cleanup;", publish)
           timer_start = main_compact.index("if(wd_alarmtimer(WD_NORMAL_PERIOD,0)<0)")
-          assert (main_compact.index("daemon(0,0)") < selector_reset < selector_errno <
-                  selector_guard < selector_error < selector_abort < publish <
-                  publish_failure < timer_start)
-          assert "cannot initialize Wi-Fi notification selector; refusing startup" in main
+          assert main_compact.index("daemon(0,0)") < publish < publish_failure < timer_start
+          assert "wd_notify_id" not in main
           assert "remove(WD_PID_FILE)" not in main
           assert "unlink(WD_PID_FILE)" not in main
           assert "stale PID/start_time pairs are rejected" in main
@@ -502,7 +493,7 @@ jobs:
           assert "watchdog_should_dispatch_pending_event" in policy
           assert "WD_PENDING_TERMINATE" in body(policy, "watchdog_should_dispatch_pending_event(")
           for bit in ("WD_PENDING_TIMER", "WD_PENDING_TIME_REFRESH",
-                      "WD_PENDING_WIFI_STATE", "WD_PENDING_TERMINATE"):
+                      "WD_PENDING_WIFI2_STATE", "WD_PENDING_WIFI5_STATE", "WD_PENDING_TERMINATE"):
               assert bit in policy
           for marker in ("test_signal_events_are_recorded",
                          "test_repeated_standard_signals_coalesce",
@@ -518,14 +509,16 @@ jobs:
           assert time_notify.index("process_pidfile_signal(") < time_notify.index("start_watchdog();")
           assert "pids(" not in time_notify
           assert "signal_errno == ENOENT || signal_errno == ESRCH" in time_notify
-          assert 'nvram_set_int_temp("wd_notify_id", wd_notify_id)' in wifi_notify
-          assert 'process_pidfile_signal(WD_PID_FILE, "watchdog", SIGUSR1)' in wifi_notify
+          assert "nvram_set_int_temp" not in wifi_notify
+          assert 'watchdog_wifi_signal_number(is_5ghz)' in wifi_notify
+          assert 'process_pidfile_signal(WD_PID_FILE, "watchdog", signal_number)' in wifi_notify
+          assert "watchdog_wifi_signal_number" in policy
+          assert "test_wifi_band_signals_are_independent" in test
           assert "kill_pidfile_s(WD_PID_FILE" not in wifi_notify
-          wifi_notify_compact = "".join(wifi_notify.split())
-          assert "watchdog_wifi_notification_write_error(state_status,saved_errno)" in wifi_notify_compact
-          assert wifi_notify.index('nvram_set_int_temp("wd_notify_id", wd_notify_id)') < wifi_notify.index("process_pidfile_signal(")
-          assert "watchdog_wifi_notification_write_error" in policy
-          assert "test_wifi_selector_write_errors_preserve_errno" in test
+          wifi2_handler = body(watchdog, "watchdog_on_wifi2_signal(void)")
+          wifi5_handler = body(watchdog, "watchdog_on_wifi5_signal(void)")
+          assert "update_svc_status_wifi2();" in wifi2_handler
+          assert "update_svc_status_wifi5();" in wifi5_handler
           assert "notify_watchdog_time()" in dispatcher
           assert "RCN_RESTART_NTPC" in dispatcher and "RCN_RESTART_TIME" in dispatcher
           assert "notify_watchdog_wifi(0)" in wireless and "notify_watchdog_wifi(1)" in wireless

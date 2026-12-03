@@ -6,8 +6,9 @@
 
 #define WD_PENDING_TIMER         ((sig_atomic_t)0x01)
 #define WD_PENDING_TIME_REFRESH  ((sig_atomic_t)0x02)
-#define WD_PENDING_WIFI_STATE    ((sig_atomic_t)0x04)
-#define WD_PENDING_TERMINATE     ((sig_atomic_t)0x08)
+#define WD_PENDING_WIFI2_STATE  ((sig_atomic_t)0x04)
+#define WD_PENDING_WIFI5_STATE  ((sig_atomic_t)0x08)
+#define WD_PENDING_TERMINATE     ((sig_atomic_t)0x10)
 
 /* Signal context records intent only; callers dispatch work in normal context. */
 static inline void
@@ -25,7 +26,10 @@ watchdog_record_signal(volatile sig_atomic_t *pending_events,
 		*pending_events |= WD_PENDING_TIME_REFRESH;
 		break;
 	case SIGUSR1:
-		*pending_events |= WD_PENDING_WIFI_STATE;
+		*pending_events |= WD_PENDING_WIFI2_STATE;
+		break;
+	case SIGUSR2:
+		*pending_events |= WD_PENDING_WIFI5_STATE;
 		break;
 	case SIGTERM:
 		*pending_events |= WD_PENDING_TERMINATE;
@@ -78,53 +82,13 @@ watchdog_notification_state_commit(int previous_state, int requested_state,
 }
 
 /*
- * SIGUSR1 selects its target through wd_notify_id. Never send it when that
- * band selector failed to persist, or the watchdog may refresh the other band.
+ * Use separate standard signals so simultaneous 2.4 GHz and 5 GHz updates
+ * cannot overwrite a shared selector or coalesce into one pending event.
  */
 static inline int
-watchdog_wifi_notification_should_signal(int state_write_status)
+watchdog_wifi_signal_number(int is_5ghz)
 {
-	return state_write_status == 0;
-}
-
-/* Keep the original backend errno when a selector write cannot be published. */
-static inline int
-watchdog_wifi_notification_write_error(int state_write_status,
-                                       int state_write_errno)
-{
-	if (state_write_status == 0)
-		return 0;
-	if (state_write_errno > 0)
-		return state_write_errno;
-	if (state_write_status > 0)
-		return state_write_status;
-	return EIO;
-}
-
-/*
- * Resolve the band selector only from a successful, recognized NVRAM value.
- * A failed read or stale/uninitialized identifier must never dispatch a
- * refresh against an arbitrary radio.
- */
-static inline int
-watchdog_wifi_notification_band_status(int read_status, int notify_id,
-                                        int wifi2_id, int wifi5_id,
-                                        int *is_5ghz)
-{
-	if (!is_5ghz)
-		return EINVAL;
-	*is_5ghz = -1;
-	if (read_status != 0)
-		return read_status;
-	if (notify_id == wifi2_id) {
-		*is_5ghz = 0;
-		return 0;
-	}
-	if (notify_id == wifi5_id) {
-		*is_5ghz = 1;
-		return 0;
-	}
-	return EINVAL;
+	return is_5ghz ? SIGUSR2 : SIGUSR1;
 }
 
 #endif /* WATCHDOG_SIGNAL_POLICY_H */
