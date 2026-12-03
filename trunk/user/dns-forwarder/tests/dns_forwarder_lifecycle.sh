@@ -29,8 +29,8 @@ write_fake_stat 1 init 1
 chmod 700 "$tmp/bin/dns-forwarder" "$tmp/bin/unrelated"
 export DNS_FORWARDER_BIN="$tmp/bin/dns-forwarder"
 sed -e "s@/tmp/.dns-forwarder.lifecycle.lock@$tmp/lock/.lock@" \
-  -e "s@PROCESS_LIFECYCLE_LIB=\"/usr/lib/process_lifecycle.sh\"@PROCESS_LIFECYCLE_LIB=\"$PROCESS_LIFECYCLE_LIB\"@" \\
-  -e "s@dns_forwarder_bin=\"/usr/bin/dns-forwarder\"@dns_forwarder_bin=\"$DNS_FORWARDER_BIN\"@" \\
+  -e "s@PROCESS_LIFECYCLE_LIB=\"/usr/lib/process_lifecycle.sh\"@PROCESS_LIFECYCLE_LIB=\"$PROCESS_LIFECYCLE_LIB\"@" \
+  -e "s@dns_forwarder_bin=\"/usr/bin/dns-forwarder\"@dns_forwarder_bin=\"$DNS_FORWARDER_BIN\"@" \
   -e 's@kill -TERM "$dns_forwarder_signal_pid"@fake_kill -TERM "$dns_forwarder_signal_pid"@' \
   -e '/dns_forwarder_executable_matches() {/a\
   if [ "${FAKE_PID_REUSE_DURING_EXE_CHECK:-0}" = 1 ] && [ "$1" = "$PL_PROC_ROOT/123/exe" ]; then\
