@@ -1,3 +1,12 @@
+## 2026-12-03 — Keep PATH fatal and optional PID 1 environment failures degraded
+
+- Parent main SHA: cab3bc25abc851ae57ba55248c2faa966518e32e.
+- Refined uClibc-ng `putenv()` handling so PATH is the single required environment entry. SHELL/USER/HOME failures are accumulated separately, logged and merged as DEGRADED without suppressing router startup. All entries continue to be attempted; the recovery shell retains its independent explicit envp.
+- Added the required-environment count to the router result policy and regression coverage for optional-environment failure producing DEGRADED while preserving ready state.
+- Exact cab3 MDEV #47160988887 failed at a duplicate readiness assertion in `check_dev_init_boot.py:401`; HTTPD #47160988852 failed at stale inline startup/ready assertions. Updated duplicate checkers and added source checks for required PATH versus optional environment semantics.
+- Exact cab3 NVRAM boundary #47160989043 succeeded; several unrelated workflows passed. Exact-source XY-C1 #47160989028 was still building at last poll; no new L3 claim. L4 NOT VERIFIED.
+
+---
 ## 2026-12-03 — Fail closed when PID 1 cannot publish its base environment
 
 - Parent main SHA: 9e6153082e8024c7f93a9b1f68a6ad1634d4fa6c.

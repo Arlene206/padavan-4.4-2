@@ -14,30 +14,28 @@ If all checkpoint facts and the first action are already accurate, explicitly co
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Parent SHA for the current duplicate-checker assertion fix: `ac2ce36acf22d85ee3001ac4cf5b6033a3bb5397`. Fetch live main before every further write.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; last observed unchanged and immutable.
+- Parent SHA for this PATH/optional environment refinement and checker repair: `cab3bc25abc851ae57ba55248c2faa966518e32e`. Fetch live main before every further write.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable and untouched.
 - Legacy PR #1 remains closed and unmerged.
-- PID 1 `chdir("/")` production change is at `d90e0fb2d3d1df73984d947b0aebe74aa9925f0c`. Exact XY-C1 run #47154784815 passed Build XY-C1, TRX verification and artifact upload; L3 is confirmed for that exact product-source tree only. Later commits ba2e/8c/244/ac2 are checker/workflow/handoff-only; no firmware product files changed.
-- Physical-router L4 remains NOT VERIFIED.
+- Exact product-source XY-C1 run #47160989028 was building `cab3bc25abc851ae57ba55248c2faa966518e32e`; Build was in progress and TRX/artifact steps pending at last inspection. Do not claim L3 until exact-head Build, TRX and artifact all pass. Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-### Reconcile all duplicated PID 1 router_ready source assertions
+### Keep PATH required while optional PID 1 identity variables degrade gracefully
 
-- Main parent `ac2ce36acf22d85ee3001ac4cf5b6033a3bb5397` fixed the Python syntax error in the chdir assertion; the single-line Python assertion is parsed and the integration section prints `PID 1 required boot environment gating integration: PASS`.
-- Exact-head ac2 failures:
-  - PID 1 mdev #47158607673, job #144439451378: failed at `check_dev_init_boot.py:856`, because a duplicate source assertion still expected `router_ready` without `directory_status == 0`.
-  - Process integration #47158607847, job #144439459065: failed at the same stale assertion.
-  - AliyunDrive WebDAV #47158607898, job #144439453014: failed at the same stale assertion.
-- Inspection found two stale occurrences in the checker (around lines 856 and 1577), while the earlier assertion near line 401 already correctly included `directory_status`. This commit updates both stale copies to match the actual PID1 gate. No production firmware behavior changes.
+- uClibc-ng 1.0.51 `putenv()` can return -1 on allocation failure without setting errno. The helper `init_router_result_from_putenv()` captures the first reported error and uses ENOMEM when errno is unset.
+- The preceding cab3 implementation incorrectly treated PATH, SHELL, USER and HOME as equally fatal. PATH is required for child command lookup. SHELL/USER/HOME are optional context because the recovery shell supplies its own explicit envp.
+- This slice keeps PATH as the only required entry, attempts every environment assignment, records optional errors separately, allows router initialization when PATH succeeds, and merges optional failures into DEGRADED without preventing ready-state/event processing.
+- Exact cab3 MDEV #47160988887 failed at duplicate readiness assertion `check_dev_init_boot.py:401`; HTTPD #47160988852 failed its separate inline source checker in `.github/workflows/httpd-security.yml`. Both checker sets are synchronized in this commit.
+- Exact cab3 NVRAM transaction-boundary #47160989043: SUCCESS. Exact cab3 AI handoff #47160988780, DNS forwarder #47160989161, NFQUEUE #47160988766, select #47160988855, UDP #47160989038, 802.1x #47160988765, watchdog #47160988874, emergency shutdown #47160988982, firewall #47160988896, timezone #47160988723, AP/router mode #47160988859, DNSMasq #47160988826, notification queue #47160989191 and process lifecycle inventory #47160988858: SUCCESS.
+- At last poll Process fail-closed #47160988937 and AliyunDrive #47160989030/USB storage #47160989138 were still in progress; verify their final status for the prior SHA but prioritize the new exact-head workflow results.
 
 ## Verification boundary
 
-- Current main before this product change: `9e6153082e8024c7f93a9b1f68a6ad1634d4fa6c`.
-- PID 1 source previously gated startup on checked root CWD and safe NVRAM state, but still ignored failures from each `putenv()` assignment. This commit now captures each result/errno, retains the first error, continues independent environment assignments, logs once and gates router initialization/ready state on complete publication.
-- The existing Process inventory workflow compiles `init_router_result_policy.c` under GNU89 with ASan/UBSan. This commit extends that test and the boot/NVRAM source checkers; exact-head Actions are pending.
-- XY-C1 L3 evidence must be confirmed against exact product-source SHA `d90e0fb2d3d1df73984d947b0aebe74aa9925f0c` (#47154784815); do not rely on the older b578 build. Physical L4 remains NOT VERIFIED.
+- The host regression is compiled in the MDEV and Process workflows under GNU89 + ASan/UBSan; no local checkout was available in this execution.
+- This changes product-source `init.c`; old d90 L3 evidence is not transferable. Require this exact new-head XY-C1 Build, TRX and artifact verification before claiming L3. Physical L4 remains NOT VERIFIED.
+- Exact cab3 NVRAM boundary audit passed; reopen only if a later exact-head run fails.
 
 ## Exact first action for the next GPT
 
-Check exact-head Process inventory, PID 1 mdev, AliyunDrive and NVRAM boundary workflows. The new `init_router_result_from_putenv()` tests must run under GNU89 + ASan/UBSan, and source checks must verify per-entry errno capture plus router-start gating. Inspect and resolve the earlier Process clock initialization policy failure from its failed step output; do not assume this putenv change fixes it. If host checks pass, continue adjacent PID 1 startup-result paths. Confirm exact d90 XY-C1 Build/TRX/artifact state before claiming L3; physical L4 remains NOT VERIFIED.
+Fetch live main and exact-head Actions for this change. Confirm MDEV and HTTPD duplicate assertions accept the required-PATH gate and optional-environment DEGRADED merge; inspect any first failure in its actual job log. Also verify Process and AliyunDrive/USB outcomes. Check the exact-head XY-C1 Build, TRX and artifact steps before assigning L3. Then continue the next concrete PID 1 startup-result/error-propagation defect without repeating completed audits. Keep the backup frozen and L4 NOT VERIFIED.

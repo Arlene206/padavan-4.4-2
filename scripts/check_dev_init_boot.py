@@ -398,7 +398,7 @@ for case in ("test_normalizes_invalid_clock", "test_preserves_valid_rtc_clock",
 
 assert 'dev_init_status = system("dev_init.sh -l")' in loop
 assert "if (dev_init_status != 0)" in loop
-assert "router_ready = (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && signal_status == 0 && init_router_status_is_ready(router_init_status))" in " ".join(loop.split())
+assert "router_ready = (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && environment_status == 0 && signal_status == 0 && init_router_status_is_ready(router_init_status))" in " ".join(loop.split())
 signal_init = c_function(init, "init_signals(void)")
 signal_installer = c_function(init, "init_signal_install_status(int first_status,")
 signal_empty = c_function(init, "init_signal_set_empty(")
@@ -455,10 +455,23 @@ assert "errno = 0" in loop
 assert "if (directory_status != 0)" in loop
 assert "PID 1 working-directory setup failed" in loop
 assert "putenv_result = putenv((char *) *e)" in loop
+assert "if (environment_index < INIT_ROUTER_REQUIRED_ENVIRONMENT_COUNT)" in loop
+assert "optional_environment_status = init_router_result_from_putenv( optional_environment_status, putenv_result, putenv_errno)" in loop_compact
+assert "PID 1 required PATH setup failed" in loop
+assert "PID 1 optional SHELL/USER/HOME setup incomplete" in loop
+assert "INIT_ROUTER_REQUIRED_ENVIRONMENT_COUNT = 1" in result_policy
+assert "init_router_result_merge_boot_status( router_init_status, optional_environment_status)" in loop_compact
+environment_entries = init.split("static const char *const environment[] = {", 1)[1].split("};", 1)[0]
+assert environment_entries.index('"PATH=" SYS_EXEC_PATH') < environment_entries.index('"SHELL=" SYS_SHELL')
+assert environment_entries.index('"SHELL=" SYS_SHELL') < environment_entries.index('"USER=" SYS_USER_ROOT')
+assert environment_entries.index('"USER=" SYS_USER_ROOT') < environment_entries.index('"HOME=" INIT_HOME_PATH')
+assert "Optional SHELL/USER/HOME failures degrade but do not gate router setup" in result_test
 assert "putenv_errno = errno" in loop
-assert "environment_status = init_router_result_from_putenv(environment_status, putenv_result, putenv_errno)" in loop_compact
+assert "environment_status = init_router_result_from_putenv( environment_status, putenv_result, putenv_errno)" in loop_compact
 assert "if (environment_status != 0)" in loop
-assert "PID 1 environment setup failed" in loop
+assert "optional_environment_status" not in loop_compact[loop_compact.index("if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && environment_status == 0 && signal_status == 0)"):loop_compact.index("router_init_status = init_router();")]
+assert "optional_environment_status" not in " ".join(loop.split()[loop.split().index("router_ready"):loop.split().index("if (!router_ready)")])
+assert "PID 1 environment setup failed" not in loop
 assert "init_router_result_from_putenv" in result_policy
 assert "saved_errno > 0 ? saved_errno : ENOMEM" in result_policy
 assert "init_router_result_from_putenv(0, -1, ENOMEM)" in result_test
@@ -467,7 +480,7 @@ assert all(line.strip() != 'chdir("/");' for line in loop.splitlines()), "PID 1 
 assert "init_router_result_from_chdir" in result_policy
 assert "init_router_result_from_chdir(-1, ENOENT)" in result_test
 assert "init_router_result_from_chdir(-1, 0)" in result_test
-assert "if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && signal_status == 0)" in loop_compact
+assert "if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && environment_status == 0 && signal_status == 0)" in loop_compact
 assert "router_init_status = init_router();" in loop
 assert "sysctl_status = init_sysctl();" in loop
 assert "init_router_result_merge_sysctl_status" in loop
@@ -862,7 +875,7 @@ for token in ("rc_boot_device_node_is_secure(&st, expected)",
     assert token in boot_device_test, "missing optional node policy regression: " + token
 assert 'dev_init_status = system("dev_init.sh -l")' in loop
 assert "if (dev_init_status != 0)" in loop
-assert "router_ready = (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && signal_status == 0 && init_router_status_is_ready(router_init_status))" in " ".join(loop.split())
+assert "router_ready = (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && environment_status == 0 && signal_status == 0 && init_router_status_is_ready(router_init_status))" in " ".join(loop.split())
 signal_init = c_function(init, "init_signals(void)")
 signal_installer = c_function(init, "init_signal_install_status(int first_status,")
 signal_empty = c_function(init, "init_signal_set_empty(")
@@ -899,7 +912,7 @@ assert "signal_status = init_signals();" in loop
 assert "signal_status != 0" in loop and "PID 1 signal setup incomplete" in loop
 assert "signal_status == 0 && init_mdev_retry_state_is_pending" in loop
 assert "router_init_status = INIT_ROUTER_RESULT_FATAL;" in loop
-assert "if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && signal_status == 0)" in loop
+assert "if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && environment_status == 0 && signal_status == 0)" in loop_compact
 assert "router_init_status = init_router();" in loop
 assert "sysctl_status = init_sysctl();" in loop
 assert "init_router_result_merge_sysctl_status" in loop
@@ -1188,7 +1201,7 @@ print("Switch link NVRAM error propagation and all-port preflight contract: PASS
 assert "init_router_result_from_chdir" in result_policy
 assert "init_router_result_from_chdir(-1, ENOENT)" in result_test
 assert "init_router_result_from_chdir(-1, 0)" in result_test
-assert "if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && signal_status == 0)" in loop_compact
+assert "if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && environment_status == 0 && signal_status == 0)" in loop_compact
 assert "router_init_status = init_router();" in loop
 assert "sysctl_status = init_sysctl();" in loop
 assert "init_router_result_merge_sysctl_status" in loop
@@ -1583,7 +1596,7 @@ for token in ("rc_boot_device_node_is_secure(&st, expected)",
     assert token in boot_device_test, "missing optional node policy regression: " + token
 assert 'dev_init_status = system("dev_init.sh -l")' in loop
 assert "if (dev_init_status != 0)" in loop
-assert "router_ready = (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && signal_status == 0 && init_router_status_is_ready(router_init_status))" in " ".join(loop.split())
+assert "router_ready = (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && environment_status == 0 && signal_status == 0 && init_router_status_is_ready(router_init_status))" in " ".join(loop.split())
 signal_init = c_function(init, "init_signals(void)")
 signal_installer = c_function(init, "init_signal_install_status(int first_status,")
 signal_empty = c_function(init, "init_signal_set_empty(")
@@ -1620,7 +1633,7 @@ assert "signal_status = init_signals();" in loop
 assert "signal_status != 0" in loop and "PID 1 signal setup incomplete" in loop
 assert "signal_status == 0 && init_mdev_retry_state_is_pending" in loop
 assert "router_init_status = INIT_ROUTER_RESULT_FATAL;" in loop
-assert "if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && signal_status == 0)" in loop
+assert "if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && environment_status == 0 && signal_status == 0)" in loop_compact
 assert "router_init_status = init_router();" in loop
 assert "sysctl_status = init_sysctl();" in loop
 assert "init_router_result_merge_sysctl_status" in loop

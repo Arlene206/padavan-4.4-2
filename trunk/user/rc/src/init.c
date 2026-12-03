@@ -1022,6 +1022,8 @@ init_main_loop(void)
 	int console_status;
 	int chdir_result, chdir_errno, directory_status;
 	int environment_status = 0;
+	int optional_environment_status = 0;
+	int environment_index = 0;
 	int putenv_result, putenv_errno;
 	int mdev_status;
 	int signal_status;
@@ -1095,21 +1097,29 @@ init_main_loop(void)
 			   directory_status);
 	setsid();
 
-	/* Setup shell environment */
+	/* Publish PATH first; optional identity variables only degrade startup. */
 	{
 		const char *const *e;
-		/* Continue independent assignments while retaining the first failure. */
 		for (e = environment; *e; e++) {
 			errno = 0;
 			putenv_result = putenv((char *) *e);
 			putenv_errno = errno;
-			environment_status = init_router_result_from_putenv(
-				environment_status, putenv_result, putenv_errno);
+			if (environment_index < INIT_ROUTER_REQUIRED_ENVIRONMENT_COUNT)
+				environment_status = init_router_result_from_putenv(
+					environment_status, putenv_result, putenv_errno);
+			else
+				optional_environment_status = init_router_result_from_putenv(
+					optional_environment_status, putenv_result, putenv_errno);
+			environment_index++;
 		}
 		if (environment_status != 0)
 			logmessage(LOGNAME,
-				   "PID 1 environment setup failed (status=%d); router startup disabled",
+				   "PID 1 required PATH setup failed (status=%d); router startup disabled",
 				   environment_status);
+		if (optional_environment_status != 0)
+			logmessage(LOGNAME,
+				   "PID 1 optional SHELL/USER/HOME setup incomplete (status=%d); router continues degraded",
+				   optional_environment_status);
 	}
 
 	/* Setup signal handlers */
@@ -1137,6 +1147,8 @@ init_main_loop(void)
 		router_init_status = init_router();
 	router_init_status = init_router_result_merge_sysctl_status(
 		router_init_status, sysctl_status);
+	router_init_status = init_router_result_merge_boot_status(
+		router_init_status, optional_environment_status);
 	/* A failed initial hotplug handler install degrades boot until retry succeeds. */
 	router_init_status = init_router_result_merge_boot_status(
 		router_init_status, mdev_status);

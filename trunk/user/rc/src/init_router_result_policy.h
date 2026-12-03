@@ -13,6 +13,9 @@ enum init_router_result {
 	INIT_ROUTER_RESULT_DEGRADED = 1
 };
 
+/* PATH is the only required base environment entry; remaining entries are optional. */
+enum { INIT_ROUTER_REQUIRED_ENVIRONMENT_COUNT = 1 };
+
 /* A failed chdir("/") is a fatal PID 1 router-startup prerequisite. */
 static inline int
 init_router_result_from_chdir(int call_status, int saved_errno)

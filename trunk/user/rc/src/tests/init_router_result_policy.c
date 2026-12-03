@@ -34,7 +34,7 @@ main(void)
 	assert(init_router_result_from_chdir(-1, ENOENT) == ENOENT);
 	assert(init_router_result_from_chdir(-1, EACCES) == EACCES);
 	assert(init_router_result_from_chdir(-1, 0) == EIO);
-	/* putenv failure gates startup and preserves the first errno. */
+	/* A failed required PATH publication gates startup and preserves errno. */
 	first_status = init_router_result_from_putenv(0, 0, ENOMEM);
 	assert(first_status == 0);
 	assert(init_router_result_from_putenv(0, -1, ENOMEM) == ENOMEM);
@@ -45,6 +45,17 @@ main(void)
 	first_status = init_router_result_from_putenv(0, -1, ENOMEM);
 	first_status = init_router_result_from_putenv(first_status, 0, 0);
 	assert(first_status == ENOMEM);
+
+	/* Optional SHELL/USER/HOME failures degrade but do not gate router setup. */
+	first_status = init_router_result_from_putenv(0, 0, 0);
+	assert(first_status == 0); /* required PATH was published */
+	first_status = init_router_result_merge_boot_status(
+		INIT_ROUTER_RESULT_READY,
+		init_router_result_from_putenv(0, -1, EACCES));
+	assert(first_status == INIT_ROUTER_RESULT_DEGRADED);
+	assert(init_router_status_is_ready(first_status));
+	assert(init_router_result_merge_boot_status(
+		INIT_ROUTER_RESULT_FATAL, EACCES) == INIT_ROUTER_RESULT_FATAL);
 
 	test_console_failure_degrades_without_blocking_router();
 

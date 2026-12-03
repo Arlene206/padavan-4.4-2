@@ -1084,8 +1084,9 @@ jobs:
           assert "signal_status=init_signals();" in main_loop_compact
           assert "signal_status==0&&init_mdev_retry_state_is_pending" in main_loop_compact
           assert "router_init_status=INIT_ROUTER_RESULT_FATAL;" in main_loop_compact
-          assert "if(dev_init_status==0&&nvram_node_result==0&&directory_status==0&&signal_status==0)router_init_status=init_router();" in main_loop_compact
-          assert "router_ready=(dev_init_status==0&&nvram_node_result==0&&directory_status==0&&signal_status==0&&init_router_status_is_ready(router_init_status));" in main_loop_compact
+          assert "if(dev_init_status==0&&nvram_node_result==0&&directory_status==0&&environment_status==0&&signal_status==0)router_init_status=init_router();" in main_loop_compact
+          assert "router_ready=(dev_init_status==0&&nvram_node_result==0&&directory_status==0&&environment_status==0&&signal_status==0&&init_router_status_is_ready(router_init_status));" in main_loop_compact
+          assert "init_router_result_merge_boot_status(router_init_status,optional_environment_status)" in main_loop_compact
           assert "elseif(init_router_status_is_degraded(router_init_status))" in main_loop_compact
           assert "if (router_ready)\n\t\t\t\thandle_notifications();" in main_loop
           assert "if (router_ready)\n\t\t\t\ton_deferred_hotplug_dev();" in main_loop
