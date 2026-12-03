@@ -41,6 +41,7 @@
 #include "infosvr_lifecycle_lock.h"
 #include "networkmap_lifecycle_lock.h"
 #include "crond_lifecycle_lock.h"
+#include "telnetd_lifecycle_lock.h"
 
 #if defined(APP_SHADOWSOCKS)
 #include "detached_exec_start.h"
@@ -1088,8 +1089,8 @@ restart_networkmap(void)
 	return status;
 }
 
-int
-stop_telnetd(void)
+static int
+stop_telnetd_unlocked(void)
 {
 	char* svcs[] = { "telnetd", NULL };
 	return optional_daemon_stop_status("telnetd", "telnetd", kill_services(svcs, 3, 1));
@@ -1107,7 +1108,7 @@ telnetd_start_failure_recover(int failure_status, const char *phase)
 	 * eval() observes only the daemonizing parent. A launcher or wait error
 	 * does not prove that the detached listener is absent.
 	 */
-	stop_status = stop_telnetd();
+	stop_status = stop_telnetd_unlocked();
 	after_stop = optional_daemon_presence("telnetd", &scan_error);
 	if (optional_daemon_failed_start_may_survive(after_stop)) {
 		logmessage(LOGNAME,
@@ -1123,10 +1124,13 @@ telnetd_start_failure_recover(int failure_status, const char *phase)
 	return failure_status;
 }
 
-int
-run_telnetd(void)
+static int
+start_telnetd_unlocked(void);
+
+static int
+run_telnetd_unlocked(void)
 {
-	int stop_status = stop_telnetd();
+	int stop_status = stop_telnetd_unlocked();
 
 	if (stop_status != 0) {
 		logmessage(LOGNAME, "telnetd manual restart aborted because stop failed (status=%d)",
@@ -1134,11 +1138,11 @@ run_telnetd(void)
 		return stop_status;
 	}
 
-	return start_telnetd();
+	return start_telnetd_unlocked();
 }
 
-int
-start_telnetd(void)
+static int
+start_telnetd_unlocked(void)
 {
 	int start_status, attempt, scan_error;
 	int telnet_enabled = 0;
@@ -1197,6 +1201,86 @@ start_telnetd(void)
 	logmessage(LOGNAME, "telnetd daemon did not remain running after launch");
 	return process_presence_start_postcondition(start_status,
 					     PROCESS_PRESENCE_ABSENT);
+}
+
+/* Keep manual restart and queued stop/start notifications in one critical
+ * section; POSIX record locks are process-associated, so internals stay
+ * unlocked while this owner holds the descriptor. */
+static int
+telnetd_lifecycle_lock_finish(int lock_fd, int status, const char *operation)
+{
+	int saved_errno = status > 0 ? status : errno;
+	int release_errno;
+
+	if (telnetd_lifecycle_lock_release(lock_fd) != 0) {
+		release_errno = errno > 0 ? errno : EIO;
+		if (status == 0) {
+			errno = release_errno;
+			logmessage(LOGNAME,
+				   "telnetd %s failed: cannot release lifecycle lock (status=%d)",
+				   operation, release_errno);
+			return -1;
+		}
+	}
+	errno = saved_errno;
+	return status;
+}
+
+int
+start_telnetd(void)
+{
+	int lock_fd, status;
+
+	lock_fd = telnetd_lifecycle_lock_acquire();
+	if (lock_fd < 0) {
+		int lock_status = errno > 0 ? errno : EIO;
+
+		errno = lock_status;
+		logmessage(LOGNAME,
+			   "telnetd startup refused: cannot acquire lifecycle lock (status=%d)",
+			   lock_status);
+		return -1;
+	}
+	status = start_telnetd_unlocked();
+	return telnetd_lifecycle_lock_finish(lock_fd, status, "startup");
+}
+
+int
+stop_telnetd(void)
+{
+	int lock_fd, status;
+
+	lock_fd = telnetd_lifecycle_lock_acquire();
+	if (lock_fd < 0) {
+		int lock_status = errno > 0 ? errno : EIO;
+
+		errno = lock_status;
+		logmessage(LOGNAME,
+			   "telnetd stop refused: cannot acquire lifecycle lock (status=%d)",
+			   lock_status);
+		return -1;
+	}
+	status = stop_telnetd_unlocked();
+	return telnetd_lifecycle_lock_finish(lock_fd, status, "stop");
+}
+
+int
+run_telnetd(void)
+{
+	int lock_fd, status;
+
+	lock_fd = telnetd_lifecycle_lock_acquire();
+	if (lock_fd < 0) {
+		int lock_status = errno > 0 ? errno : EIO;
+
+		errno = lock_status;
+		logmessage(LOGNAME,
+			   "telnetd restart refused: cannot acquire lifecycle lock (status=%d)",
+			   lock_status);
+		return -1;
+	}
+	status = run_telnetd_unlocked();
+	return telnetd_lifecycle_lock_finish(lock_fd, status, "restart");
 }
 
 #if defined(APP_SSHD)

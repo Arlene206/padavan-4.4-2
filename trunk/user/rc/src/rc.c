@@ -3070,10 +3070,7 @@ handle_notifications(void)
 		}
 		else if (strcmp(entry->d_name, RCN_RESTART_TELNETD) == 0)
 		{
-			int stop_status = stop_telnetd();
-			action_result = rc_notify_merge_action_result(action_result, stop_status);
-			if (stop_status == 0)
-				action_result = rc_notify_merge_action_result(action_result, start_telnetd());
+			action_result = rc_notify_merge_action_result(action_result, run_telnetd());
 		}
 #if defined(APP_SSHD)
 		else if (strcmp(entry->d_name, RCN_RESTART_SSHD) == 0)
