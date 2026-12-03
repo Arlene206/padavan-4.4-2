@@ -236,9 +236,14 @@ int phy_jumbo_frames(unsigned int jumbo_frames_on)
 int phy_igmp_static_port(int static_port)
 {
 	unsigned int ports_mask = 0;
+	int status;
 
-	if (static_port >= 0 && static_port <= 5)
-		ports_mask |= (1u << static_port);
+	status = switch_status_igmp_static_port_mask(static_port, 5U,
+						     &ports_mask);
+	if (status != 0) {
+		errno = status;
+		return status;
+	}
 
 	return mtk_esw_ioctl(MTK_ESW_IOCTL_IGMP_STATIC_PORTS, 0, &ports_mask);
 }

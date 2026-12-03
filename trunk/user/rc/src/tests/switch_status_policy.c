@@ -155,6 +155,35 @@ test_link_refresh_retries_failed_switch_reads(void)
     return 0;
 }
 
+static int
+test_igmp_static_port_mask_bounds_and_disable_sentinel(void)
+{
+    unsigned int mask = 0x55U;
+
+    CHECK(switch_status_igmp_static_port_mask(-1, 5U, &mask) == 0);
+    CHECK(mask == 0U);
+    CHECK(switch_status_igmp_static_port_mask(0, 5U, &mask) == 0);
+    CHECK(mask == 1U);
+    CHECK(switch_status_igmp_static_port_mask(5, 5U, &mask) == 0);
+    CHECK(mask == (1U << 5));
+    CHECK(switch_status_igmp_static_port_mask(13, 13U, &mask) == 0);
+    CHECK(mask == (1U << 13));
+
+    mask = 0x55U;
+    CHECK(switch_status_igmp_static_port_mask(-2, 5U, &mask) == EINVAL);
+    CHECK(mask == 0x55U);
+    CHECK(switch_status_igmp_static_port_mask(6, 5U, &mask) == ERANGE);
+    CHECK(mask == 0x55U);
+    CHECK(switch_status_igmp_static_port_mask(14, 13U, &mask) == ERANGE);
+    CHECK(mask == 0x55U);
+    CHECK(switch_status_igmp_static_port_mask(
+              0, (unsigned int)(sizeof(unsigned int) * 8U), &mask) == EINVAL);
+    CHECK(mask == 0x55U);
+    CHECK(switch_status_igmp_static_port_mask(0, 5U, NULL) == EINVAL);
+    return 0;
+}
+
+
 int
 main(void)
 {
@@ -168,6 +197,7 @@ main(void)
     CHECK(test_vlan_fallback_rejects_failed_or_invalid_pvid() == 0);
     CHECK(test_failed_pvid_samples_do_not_signal_vlan_change() == 0);
     CHECK(test_link_refresh_retries_failed_switch_reads() == 0);
+    CHECK(test_igmp_static_port_mask_bounds_and_disable_sentinel() == 0);
     puts("Switch status error propagation and link-refresh retry policy: PASS");
     return 0;
 }

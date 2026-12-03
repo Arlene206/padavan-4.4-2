@@ -693,7 +693,30 @@ jobs:
           rtl_node = body(rtl_source, "int rtl8367_node(void)")
           assert "S_IFCHR | 0600" in rtl_node
           assert "0666" not in rtl_node
-          print("MTK ESW/RTL8367 device-node permissions and ioctl parameter bounds: PASS")
+
+          for source_name, signature, maximum, ioctl_call in (
+              ("switch_mtk_esw.c", "int phy_igmp_static_port(int static_port)", "5U",
+               "return mtk_esw_ioctl(MTK_ESW_IOCTL_IGMP_STATIC_PORTS, 0, &ports_mask);"),
+              ("switch_rtl8367.c", "int phy_igmp_static_port(int static_port)", "13U",
+               "return rtl8367_ioctl(RTL8367_IOCTL_IGMP_STATIC_PORTS, 0, &ports_mask);"),
+          ):
+              source = (rc / source_name).read_text()
+              static_port = body(source, signature)
+              validate = static_port.index("switch_status_igmp_static_port_mask(")
+              reject = static_port.index("if (status != 0)")
+              issue_ioctl = static_port.index(ioctl_call)
+              assert maximum in static_port
+              assert validate < reject < issue_ioctl
+              assert "errno = status;" in static_port
+
+          for marker in (
+              "test_igmp_static_port_mask_bounds_and_disable_sentinel",
+              "switch_status_igmp_static_port_mask(-1, 5U, &mask) == 0",
+              "switch_status_igmp_static_port_mask(6, 5U, &mask) == ERANGE",
+              "switch_status_igmp_static_port_mask(14, 13U, &mask) == ERANGE",
+          ):
+              assert marker in test, marker
+          print("MTK ESW/RTL8367 device-node, ioctl and IGMP port bounds: PASS")
           PY
       - name: Check built switch CLI reports operational failures
         run: |

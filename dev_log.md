@@ -1,3 +1,10 @@
+## 2026-12-03 — Reject invalid static IGMP router-port configuration
+
+- Both MTK ESW and RTL8367 converted the configured static IGMP router-port index into a bit mask, but silently left the mask at zero when the index was out of that backend's supported range. They still issued the hardware ioctl and returned success, hiding invalid NVRAM instead of preserving the configured multicast-router port.
+- Added one checked mask builder: `-1` remains the explicit "disable static port" sentinel; MTK ESW accepts ports 0–5 and RTL8367 accepts 0–13; other negative values fail with `EINVAL`, and out-of-range positive values fail with `ERANGE`. Failure leaves the caller's output unchanged and prevents the ioctl.
+- Added GNU89/ASan/UBSan policy regression for both backend limits, the sentinel, invalid values, invalid maximum bounds, null output and no-partial-publication. Extended the switch Actions source contract to require validation before either backend ioctl.
+- Parent `4a8ba8657340d8c7ea5f4b56539af339ee9b2ac3`: TAR #47217237886, USB hotplug #47217237573 and NVRAM boundary #47217237794 passed on that exact SHA; XY-C1 #47217237525 was still building. This switch slice and its matching XY-C1 firmware require exact-new-SHA validation. Physical-router L4 remains unverified.
+
 ## 2026-12-03 — Strict TAR numeric-field parsing
 
 - Replaced permissive libc octal conversion with a fixed-width parser that validates every byte and checks ULL overflow; signs, non-octal digits, embedded junk and digits after padding are rejected.

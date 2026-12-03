@@ -115,4 +115,32 @@ switch_status_link_refresh_failed(int changed_result, int wan_result,
     return (changed_result != 0 || wan_result < 0 || lan_result != 0);
 }
 
+/*
+ * Build the static IGMP router-port mask for a backend with a bounded port
+ * index range. -1 explicitly disables the static port; invalid configuration
+ * must not silently clear the hardware mask and report success.
+ */
+static inline int
+switch_status_igmp_static_port_mask(int static_port, unsigned int max_port,
+                                    unsigned int *ports_mask)
+{
+    const unsigned int word_bits =
+        (unsigned int)(sizeof(unsigned int) * CHAR_BIT);
+
+    if (!ports_mask || max_port >= word_bits)
+        return EINVAL;
+    if (static_port == -1) {
+        *ports_mask = 0;
+        return 0;
+    }
+    if (static_port < 0)
+        return EINVAL;
+    if ((unsigned int)static_port > max_port)
+        return ERANGE;
+
+    *ports_mask = 1U << (unsigned int)static_port;
+    return 0;
+}
+
+
 #endif /* SWITCH_STATUS_POLICY_H */
