@@ -147,16 +147,13 @@ func_process_presence()
 		case "$process_pid" in
 			""|*[!0-9]*) continue ;;
 		esac
-		# A comm match is only a candidate. Require a complete stat record so
-		# malformed procfs state cannot make start/reload treat a daemon as live.
-		func_process_start_time "$process_pid" >/dev/null
+		# Re-read comm between stat start-time samples. A matching comm from a
+		# dead PID must not be paired with the replacement PID's stat record.
+		func_process_identity_start_time "$process_pid" "$wanted_name" >/dev/null
 		process_start_status=$?
 		case "$process_start_status" in
 			0) return 0 ;;
-			1)
-				[ ! -d "$process_dir" ] && continue
-				return 2
-				;;
+			1) continue ;;
 			*) return 2 ;;
 		esac
 	done
@@ -200,6 +197,50 @@ func_process_start_time()
 	return 0
 }
 
+# Return a start-time only when the process name is bracketed by the same
+# /proc/PID/stat generation. This prevents combining a stale comm read with a
+# replacement process that reused the PID between the two procfs observations.
+func_process_identity_start_time()
+{
+	local process_pid="$1"
+	local wanted_name="$2"
+	local process_dir="$proc_root/$process_pid"
+	local start_time_before start_time_after start_status process_comm
+
+	case "$process_pid" in
+		""|*[!0-9]*) return 2 ;;
+	esac
+
+	if start_time_before=$(func_process_start_time "$process_pid"); then
+		:
+	else
+		start_status=$?
+		[ "$start_status" -eq 1 ] && return 1
+		return 2
+	fi
+
+	if ! IFS= read -r process_comm < "$process_dir/comm"; then
+		[ ! -d "$process_dir" ] && return 1
+		return 2
+	fi
+	[ -n "$process_comm" ] || return 2
+	[ "$process_comm" = "$wanted_name" ] || return 1
+
+	if start_time_after=$(func_process_start_time "$process_pid"); then
+		:
+	else
+		start_status=$?
+		if [ "$start_status" -eq 1 ] && [ ! -d "$process_dir" ]; then
+			return 1
+		fi
+		return 2
+	fi
+
+	[ "$start_time_before" = "$start_time_after" ] || return 2
+	printf '%s\n' "$start_time_before"
+	return 0
+}
+
 # Snapshot only exact process names, recording PID and kernel start-time.
 # An unreadable/malformed matching process identity makes the whole snapshot
 # UNKNOWN; callers must not signal any process from a partial snapshot.
@@ -218,14 +259,16 @@ func_snapshot_processes()
 			[ ! -d "$process_dir" ] && continue
 			return 2
 		fi
+		[ -n "$process_comm" ] || return 2
 		[ "$process_comm" = "$wanted_name" ] || continue
 
-		process_start_time=$(func_process_start_time "$process_pid")
+		process_start_time=$(func_process_identity_start_time "$process_pid" "$wanted_name")
 		start_status=$?
-		if [ "$start_status" -ne 0 ]; then
-			[ "$start_status" -eq 1 ] && [ ! -d "$process_dir" ] && continue
-			return 2
-		fi
+		case "$start_status" in
+			0) ;;
+			1) continue ;;
+			*) return 2 ;;
+		esac
 		printf '%s %s\n' "$process_pid" "$process_start_time" || return 2
 	done
 	return 0
@@ -240,19 +283,12 @@ func_process_identity_matches()
 	local wanted_name="$2"
 	local expected_start_time="$3"
 	local process_dir="$proc_root/$process_pid"
-	local process_comm actual_start_time start_status
+	local actual_start_time start_status
 
 	case "$process_pid" in
 		""|*[!0-9]*) return 2 ;;
 	esac
-	[ -d "$process_dir" ] || return 1
-	if ! IFS= read -r process_comm < "$process_dir/comm"; then
-		[ ! -d "$process_dir" ] && return 1
-		return 2
-	fi
-	[ "$process_comm" = "$wanted_name" ] || return 1
-
-	actual_start_time=$(func_process_start_time "$process_pid")
+	actual_start_time=$(func_process_identity_start_time "$process_pid" "$wanted_name")
 	start_status=$?
 	case "$start_status" in
 		0) ;;

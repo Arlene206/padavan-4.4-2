@@ -25,6 +25,9 @@ sed \
 	-e "s|nfsd_kill_command=\"kill\"|nfsd_kill_command=\"$tmp_dir/bin/kill\"|" \
 	"$source_script" > "$tmp_dir/nfsd.sh"
 
+# Source only function definitions for focused procfs identity fault injection.
+sed '/^case "\$1" in/,$d' "$tmp_dir/nfsd.sh" > "$tmp_dir/nfsd-functions.sh"
+
 cat > "$tmp_dir/bin/mock-command" <<'MOCK'
 #!/bin/sh
 name=${0##*/}
@@ -275,6 +278,39 @@ assert_failed()
 		echo "$2 unexpectedly returned success" >&2
 		exit 1
 	}
+}
+
+# Reusing a PID between its comm and stat observations is UNKNOWN.
+# The FIFO releases the stale daemon name only after publishing a replacement
+# stat record, forcing the two procfs reads to straddle different generations.
+reset_fixture
+mark_running_process rpc.mountd
+rm -f "$PROC_ROOT/124/comm"
+mkfifo "$PROC_ROOT/124/comm"
+(
+	exec 3> "$PROC_ROOT/124/comm"
+	printf '124 (replacement-worker) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 54321\n' > "$PROC_ROOT/124/stat"
+	printf 'rpc.mountd\n' >&3
+	exec 3>&-
+) &
+race_writer_pid=$!
+if (
+	set +e
+	. "$tmp_dir/nfsd-functions.sh"
+	func_process_identity_start_time 124 rpc.mountd
+) > "$tmp_dir/process-identity.out"; then
+	identity_status=0
+else
+	identity_status=$?
+fi
+wait "$race_writer_pid"
+[ "$identity_status" -eq 2 ] || {
+	echo "NFS process identity accepted mixed PID generations (status=$identity_status)" >&2
+	exit 1
+}
+[ ! -s "$tmp_dir/process-identity.out" ] || {
+	echo "NFS process identity published a mixed-generation start time" >&2
+	exit 1
 }
 
 # An accessible empty directory is not a valid procfs inventory.

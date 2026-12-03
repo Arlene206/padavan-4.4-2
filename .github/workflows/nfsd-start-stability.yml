@@ -105,10 +105,20 @@ jobs:
           assert "refusing to unmount conflicting or unreadable mount state" in unmount
           assert 'umount "$mountpoint" 2>/dev/null || return 1' in unmount
           process_presence = function_body(script, "func_process_presence()")
-          process_presence = function_body(script, "func_process_presence()")
+          process_identity = function_body(script, "func_process_identity_start_time()")
+          process_snapshot = function_body(script, "func_snapshot_processes()")
+          process_identity_match = function_body(script, "func_process_identity_matches()")
           assert 'process_pid=${process_dir##*/}' in process_presence
           assert 'func_process_start_time "$process_pid" >/dev/null' in process_presence
           assert 'process_start_status=$?' in process_presence
+          assert 'func_process_identity_start_time "$process_pid" "$wanted_name"' in process_presence
+          assert 'func_process_identity_start_time "$process_pid" "$wanted_name"' in process_snapshot
+          assert 'func_process_identity_start_time "$process_pid" "$wanted_name"' in process_identity_match
+          assert 'start_time_before=$(func_process_start_time "$process_pid")' in process_identity
+          assert 'read -r process_comm < "$process_dir/comm"' in process_identity
+          assert 'start_time_after=$(func_process_start_time "$process_pid")' in process_identity
+          assert '[ "$start_time_before" = "$start_time_after" ] || return 2' in process_identity
+          assert "NFS process identity accepted mixed PID generations" in lifecycle_test
           assert '*) return 2 ;;' in process_presence
           process_start_time = function_body(script, "func_process_start_time()")
           assert 'process_state=$1' in process_start_time
