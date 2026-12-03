@@ -1057,10 +1057,26 @@ full_abort = wan_full_stop.index("goto abort_resume_detect;", full_gate)
 full_fence = wan_full_stop.index(fence_call)
 require(wan_full_stop.index(vpn_stop_call) < full_kill < full_gate < full_abort < full_fence,
         "WAN full stop must fence old callbacks only after the previous daemon stop succeeds")
-require("return stop_vpn_client_locked();" in client_stop_under_lock and
+require("stop_status = stop_vpn_client_locked();" in client_stop_under_lock and
+        "if (stop_status != 0)" in client_stop_under_lock and
+        "saved_errno = errno ? errno : EIO;" in client_stop_under_lock and
+        "restart_status = restart_vpn_client_locked();" in client_stop_under_lock and
+        "if (restart_status != 0)" in client_stop_under_lock and
+        "VPN client stop failed and rollback restart was incomplete" in client_stop_under_lock and
+        "errno = saved_errno;" in client_stop_under_lock and
+        "return stop_status;" in client_stop_under_lock and
         "vpn_server_lifecycle_lock_acquire" not in client_stop_under_lock and
         "vpn_server_lifecycle_lock_release" not in client_stop_under_lock,
-        "WAN's under-lock client helper must not recursively acquire or release the process-associated lock")
+        "WAN's under-lock VPN client stop must attempt rollback, preserve the original errno, and never release the caller's process-associated lock")
+ordered(client_stop_under_lock, [
+    "stop_status = stop_vpn_client_locked();",
+    "if (stop_status != 0)",
+    "saved_errno = errno ? errno : EIO;",
+    "restart_status = restart_vpn_client_locked();",
+    "if (restart_status != 0)",
+    "errno = saved_errno;",
+    "return stop_status;"
+], "WAN under-lock VPN client partial-stop rollback")
 require("stop_vpn_client_under_lifecycle_lock" in rc_header,
         "the caller-holds-lock VPN client entry point must be declared")
 require("run_wan_stop_under_vpn_lifecycle_lock(stop_wan_ppp_locked" in net_wan and

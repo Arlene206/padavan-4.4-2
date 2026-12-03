@@ -1319,9 +1319,27 @@ jobs:
           assert "stop_vpn_client_under_lifecycle_lock()" in wan_ppp_stop
           assert "stop_vpn_client()" not in wan_stop
           assert "stop_vpn_client()" not in wan_ppp_stop
-          assert "return stop_vpn_client_locked();" in vpn_client_stop_under_lock
+          assert "stop_status = stop_vpn_client_locked();" in vpn_client_stop_under_lock
+          assert "if (stop_status != 0)" in vpn_client_stop_under_lock
+          assert "saved_errno = errno ? errno : EIO;" in vpn_client_stop_under_lock
+          assert "restart_status = restart_vpn_client_locked();" in vpn_client_stop_under_lock
+          assert "if (restart_status != 0)" in vpn_client_stop_under_lock
+          assert "VPN client stop failed and rollback restart was incomplete" in vpn_client_stop_under_lock
+          assert "errno = saved_errno;" in vpn_client_stop_under_lock
+          assert "return stop_status;" in vpn_client_stop_under_lock
           assert "vpn_server_lifecycle_lock_acquire" not in vpn_client_stop_under_lock
           assert "vpn_server_lifecycle_lock_release" not in vpn_client_stop_under_lock
+          ordered_client_stop = [
+              "stop_status = stop_vpn_client_locked();",
+              "if (stop_status != 0)",
+              "saved_errno = errno ? errno : EIO;",
+              "restart_status = restart_vpn_client_locked();",
+              "if (restart_status != 0)",
+              "errno = saved_errno;",
+              "return stop_status;",
+          ]
+          ordered_positions = [vpn_client_stop_under_lock.index(token) for token in ordered_client_stop]
+          assert ordered_positions == sorted(ordered_positions)
           assert "stop_vpn_client_under_lifecycle_lock" in rc_header
           assert "F_SETLK" in vpn_lock and "F_UNLCK" in vpn_lock
           vpn_preflight = lan_restart.index("vpn_status = stop_vpn_server();")
