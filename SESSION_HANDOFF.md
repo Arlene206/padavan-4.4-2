@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current main SHA: `bde13f9e4266128dc0c1c04560878fb140af005a`.
+- Latest production-source SHA: `bde13f9e4266128dc0c1c04560878fb140af005a`; the live main ref may now be a documentation-only descendant. Resolve `refs/heads/main` before the next edit.
 - Production behavior slice: `b8a6b34d70fe41712040b5cb928d868ab459dee0`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
 - Main-only, no branch/PR, no force push. Multi-file changes were built as complete trees and committed atomically with non-forced expected-SHA updates.
