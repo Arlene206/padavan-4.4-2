@@ -1,3 +1,13 @@
+## 2026-12-03 — Wire exact VPN client route leases into PPP lifecycle
+
+- Parent main SHA: aa7003523333bda79bdccbd375851ea3b313715c.
+- ip-up publishes a checked canonical route lease atomically before adding split-default or optional remote-LAN routes. An older lease must be completely replayed before reconnect can replace it.
+- ip-down deletes only the saved route tuple. A pre-lease session journals its current checked tuple before deleting. It clears vpnc_state_t only after every route removal and lease unlink succeeds.
+- Stop-owner repeats route lease cleanup after PPP teardown and retains L2TP/client state markers when cleanup fails, so a later stop can retry.
+- Updated the client source checker for lease creation, replay and retry ordering. Exact-head Actions pending; no local firmware build/router runtime/hardware test is claimed.
+
+---
+
 ## 2026-12-03 — Add secure VPN client route-lease file I/O
 
 - Parent main SHA: f9574474723f95b10dfd155ccf10c42bd8491ad5.

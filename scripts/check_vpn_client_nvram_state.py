@@ -71,6 +71,10 @@ def ordered(source, tokens, label):
 
 vpn = (ROOT / "trunk/user/rc/src/vpn_client.c").read_text()
 header = (ROOT / "trunk/user/rc/src/vpn_client_nvram_policy.h").read_text()
+route_policy = (ROOT / "trunk/user/rc/src/vpn_client_route_lease_policy.h").read_text()
+route_file = (ROOT / "trunk/user/rc/src/vpn_client_route_lease_file.h").read_text()
+route_policy_test = (ROOT / "trunk/user/rc/src/tests/vpn_client_route_lease_policy.c").read_text()
+route_file_test = (ROOT / "trunk/user/rc/src/tests/vpn_client_route_lease_file.c").read_text()
 assert "api_result == 0 && !value_present" in header
 assert "api_result == 1 && value_present" in header
 ppp_policy = (ROOT / "trunk/user/rc/src/ppp_option_value_policy.h").read_text()
@@ -80,6 +84,11 @@ rc_header = (ROOT / "trunk/user/rc/src/rc.h").read_text()
 openvpn = (ROOT / "trunk/user/rc/src/vpn_openvpn.c").read_text()
 
 assert '#include "vpn_client_nvram_policy.h"' in vpn
+assert '#include "vpn_client_route_lease_file.h"' in vpn
+assert "O_NOFOLLOW" in route_file and "openvpn_config_file_publish" in route_file
+assert "test_refuse_symlink_and_non_private_state" in route_file_test
+assert "test_refuse_hardlinked_and_malformed_state" in route_file_test
+assert "test_route_lease_apply_replays_exact_route_intents" in route_policy_test
 assert "int restore_dns_from_vpnc(void);" in rc_header
 assert "void restore_dns_from_vpnc(void);" not in rc_header
 
@@ -163,18 +172,15 @@ assert l2tp_start < l2tp_gate < l2tp_daemon
 stop = body(vpn, "static int\nstop_vpn_client_locked(void)")
 ordered(stop, [
     "stop_status = stop_vpn_client_ppp(0)",
+    "route_cleanup_status = vpn_client_route_lease_replay_saved();",
     "route_status = restore_dns_from_vpnc();",
-    "cleanup_status = route_status_accumulate(cleanup_status, route_status);",
-    'vpn_client_nvram_set_temp_status(\n\t\tNULL, "l2tp_cli_t", "0")',
-    "cleanup_status = route_status_accumulate(cleanup_status, route_status);",
-    'vpn_client_nvram_set_temp_status(\n\t\tNULL, "vpnc_state_t", "0")',
-    "cleanup_status = route_status_accumulate(cleanup_status, route_status);",
+    "if (route_cleanup_status == 0) {",
+    'vpn_client_nvram_set_temp_status(\n\t\t\tNULL, "l2tp_cli_t", "0")',
+    'vpn_client_nvram_set_temp_status(\n\t\t\tNULL, "vpnc_state_t", "0")',
     'ppp_callback_link_remove_from_directory(\n\t\t    "/tmp/ppp", "/sbin/rc", VPNC_PPP_UP_SCRIPT)',
-    "cleanup_status = route_status_accumulate(cleanup_status, route_status);",
     'ppp_callback_link_remove_from_directory(\n\t\t    "/tmp/ppp", "/sbin/rc", VPNC_PPP_DW_SCRIPT)',
-    "cleanup_status = route_status_accumulate(cleanup_status, route_status);",
     "return cleanup_status;"
-], "VPN stop NVRAM/DNS cleanup after PPP teardown")
+], "VPN stop retries saved route lease before marker clear")
 assert "nvram_set_int_temp(" not in vpn
 
 restart = body(vpn, "static int\nrestart_vpn_client_locked(void)")
@@ -188,18 +194,21 @@ ordered(restart, [
 
 ipup = body(vpn, "ipup_vpnc_main(int argc, char **argv)")
 ordered(ipup, [
+    "vpn_client_route_lease_replay_saved()",
+    "vpn_client_route_lease_build_record(ifname, gw, &route_lease)",
+    "vpn_client_route_lease_publish_record(&route_lease)",
+    "vpn_client_route_lease_apply_record(&route_lease, 1)",
     'vpn_client_nvram_set_temp_status(\n\t\tNULL, "vpnc_state_t", "1")',
     "errno = 0;",
     'api_result = nvram_get_checked("vpnc_pdns", &pdns_value);',
     "read_errno = errno;",
     "pdns_status = vpn_client_nvram_read_dns_policy_status(",
     "if (pdns_status != 0)",
-    "status = route_status_accumulate(status, pdns_status);",
     "if (pdns_status == 0) {",
     'vpn_client_nvram_set_temp_status(\n\t\t\tNULL, "vpnc_dns_t", buf)',
     'refresh_resolvconf_nonfatal("VPN client DNS update", 0);',
-    'if (check_if_file_exist(script_name))'
-], "VPN up callback checked DNS policy and mandatory state/hook")
+    "if (check_if_file_exist(script_name))"
+], "VPN up persists route lease before route side effects")
 assert 'nvram_get_int("vpnc_pdns")' not in ipup
 assert "preserving existing resolver state" in ipup
 assert 'if (strlen(buf) > 0)' not in ipup
@@ -230,33 +239,44 @@ ordered(string_reader, [
     "if (status != 0)",
     "return status;"
 ], "VPN checked cache-copy NVRAM reader")
-default_route = body(vpn, "static int\nvpnc_route_dgw(char *ifname, char *gw, int add)")
-ordered(default_route, [
-    'vpn_client_read_match_setting_checked(\n\t\t"vpnc_dgw", "1", 0, &use_default_gateway)',
-    "if (status != 0)",
-    "if (!use_default_gateway)",
-    'route_add(ifname, 0, "0.0.0.0", gw, "128.0.0.0")'
-], "VPN default route checked selector")
-assert "nvram_match(" not in default_route
-remote_route = body(vpn, "static int\nvpnc_route_to_remote_lan(char *ifname, char *gw, int add)")
-ordered(remote_route, [
+route_build = body(vpn, "static int\nvpn_client_route_lease_build_record(")
+ordered(route_build, [
+    "vpn_client_callback_interface_is_valid(ifname)",
+    "vpn_client_route_lease_ipv4_valid(gateway)",
+    'vpn_client_read_match_setting_checked(\n\t\t"vpnc_dgw"',
     'vpn_client_read_string_setting_checked(\n\t\t"vpnc_rnet"',
     'vpn_client_read_string_setting_checked(\n\t\t"vpnc_rmsk"',
     'vpn_client_read_string_setting_checked(\n\t\t"lan_ipaddr"',
     'vpn_client_read_string_setting_checked(\n\t\t"lan_netmask"',
-    "is_valid_ipv4(rnet)",
-    "route_add(ifname, 0, rnet, gw, rmsk)"
-], "VPN remote-LAN route checked copied tuple")
-assert "nvram_safe_get(" not in remote_route
-assert "char rnet[16], rmsk[16], lnet[16], lmsk[16];" in remote_route
+    "is_same_subnet2",
+    "record->remote_route = 1U"
+], "VPN route lease checked config snapshot")
+assert "nvram_safe_get(" not in route_build
+assert "vpn_client_route_lease_record_valid" in route_policy
+assert "route_status_idempotent_delete" in route_policy
+assert "VPN_CLIENT_ROUTE_LEASE_FILE" in route_policy
+replay = body(vpn, "static int\nvpn_client_route_lease_replay_saved(void)")
+ordered(replay, [
+    "vpn_client_route_lease_file_read(",
+    "if (!present)",
+    "vpn_client_route_lease_apply_record(&record, 0)",
+    "vpn_client_route_lease_file_remove("
+], "VPN stop-owner exact lease replay")
+
 ipdown = body(vpn, "ipdown_vpnc_main(int argc, char **argv)")
 ordered(ipdown, [
+    "vpn_client_route_lease_file_read(",
+    "if (route_cleanup_status == 0 && !route_lease_present)",
+    "vpn_client_route_lease_build_record(",
+    "vpn_client_route_lease_publish_record(",
+    "if (route_cleanup_status == 0 && route_lease_present)",
+    "vpn_client_route_lease_apply_record(",
+    "vpn_client_route_lease_file_remove(",
+    "if (route_cleanup_status == 0) {",
     'vpn_client_nvram_set_temp_status(\n\t\tNULL, "vpnc_state_t", "0")',
-    "status = route_status_accumulate(status, route_status);",
     "route_status = restore_dns_from_vpnc();",
-    "status = route_status_accumulate(status, route_status);",
-    'if (check_if_file_exist(script_name))'
-], "VPN down callback NVRAM status")
+    "if (check_if_file_exist(script_name))"
+], "VPN down retains route lease until exact cleanup succeeds")
 
 for token in (
     "test_cache_backed_text_is_copied_without_truncation",

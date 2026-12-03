@@ -39,6 +39,7 @@
 #include "vpn_server_lifecycle_lock.h"
 #include "vpn_server_callback_policy.h"
 #include "vpn_client_callback_policy.h"
+#include "vpn_client_route_lease_file.h"
 #include <process_pidfile.h>
 #include "service_wait_policy.h"
 #include "vpn_client_pppd_start_policy.h"
@@ -60,6 +61,9 @@ static int xl2tpd_killed_vpnc = 0;
 
 static int
 restart_vpn_client_locked(void);
+
+static int
+vpn_client_route_lease_replay_saved(void);
 
 static int
 control_xl2tpd(const char *cmd, const char *lac)
@@ -835,7 +839,7 @@ static int
 stop_vpn_client_locked(void)
 {
 	int stop_status, scan_error, control_status;
-	int cleanup_status = 0, route_status, config_status;
+	int cleanup_status = 0, route_status, config_status, route_cleanup_status;
 	int xl2tpd_vpnc_active = 0;
 	struct process_snapshot snapshot;
 	enum process_presence presence;
@@ -896,6 +900,13 @@ stop_vpn_client_locked(void)
 	}
 #endif
 
+	route_cleanup_status = vpn_client_route_lease_replay_saved();
+	cleanup_status = route_status_accumulate(cleanup_status, route_cleanup_status);
+	if (route_cleanup_status != 0)
+		logmessage(VPNC_LOG_NAME,
+			   "cannot remove exact VPN client route lease after PPP teardown; retaining session markers (status=%d)",
+			   route_cleanup_status);
+
 	route_status = restore_dns_from_vpnc();
 	cleanup_status = route_status_accumulate(cleanup_status, route_status);
 	if (route_status != 0)
@@ -903,21 +914,23 @@ stop_vpn_client_locked(void)
 			   "cannot restore DNS state after VPN client stop (status=%d)",
 			   route_status);
 
-	route_status = vpn_client_nvram_set_temp_status(
-		NULL, "l2tp_cli_t", "0");
-	cleanup_status = route_status_accumulate(cleanup_status, route_status);
-	if (route_status != 0)
-		logmessage(VPNC_LOG_NAME,
-			   "cannot clear L2TP VPN client ownership marker after stop (status=%d)",
-			   route_status);
+	if (route_cleanup_status == 0) {
+		route_status = vpn_client_nvram_set_temp_status(
+			NULL, "l2tp_cli_t", "0");
+		cleanup_status = route_status_accumulate(cleanup_status, route_status);
+		if (route_status != 0)
+			logmessage(VPNC_LOG_NAME,
+				   "cannot clear L2TP VPN client ownership marker after stop (status=%d)",
+				   route_status);
 
-	route_status = vpn_client_nvram_set_temp_status(
-		NULL, "vpnc_state_t", "0");
-	cleanup_status = route_status_accumulate(cleanup_status, route_status);
-	if (route_status != 0)
-		logmessage(VPNC_LOG_NAME,
-			   "cannot clear VPN client state after stop (status=%d)",
-			   route_status);
+		route_status = vpn_client_nvram_set_temp_status(
+			NULL, "vpnc_state_t", "0");
+		cleanup_status = route_status_accumulate(cleanup_status, route_status);
+		if (route_status != 0)
+			logmessage(VPNC_LOG_NAME,
+				   "cannot clear VPN client state after stop (status=%d)",
+				   route_status);
+	}
 
 	if (ppp_callback_link_remove_from_directory(
 		    "/tmp/ppp", "/sbin/rc", VPNC_PPP_UP_SCRIPT) != 0) {
@@ -1285,86 +1298,123 @@ vpn_client_read_match_setting_checked(const char *name,
 }
 
 static int
-vpnc_route_dgw(char *ifname, char *gw, int add)
+vpn_client_route_lease_build_record(
+	const char *ifname, const char *gateway,
+	struct vpn_client_route_lease_record *record)
 {
-	int status = 0, route_status, use_default_gateway = 0;
+	char remote_network[VPN_CLIENT_ROUTE_IPV4_SIZE];
+	char remote_netmask[VPN_CLIENT_ROUTE_IPV4_SIZE];
+	char local_address[VPN_CLIENT_ROUTE_IPV4_SIZE];
+	char local_netmask[VPN_CLIENT_ROUTE_IPV4_SIZE];
+	int status, use_default_gateway = 0;
+
+	if (!record || !vpn_client_callback_interface_is_valid(ifname) ||
+	    !vpn_client_route_lease_ipv4_valid(gateway))
+		return EINVAL;
+	memset(record, 0, sizeof(*record));
+	snprintf(record->ifname, sizeof(record->ifname), "%s", ifname);
+	snprintf(record->gateway, sizeof(record->gateway), "%s", gateway);
+	snprintf(record->remote_network, sizeof(record->remote_network), "0.0.0.0");
+	snprintf(record->remote_netmask, sizeof(record->remote_netmask), "0.0.0.0");
 
 	status = vpn_client_read_match_setting_checked(
 		"vpnc_dgw", "1", 0, &use_default_gateway);
 	if (status != 0)
 		return status;
-	if (!use_default_gateway)
+	record->default_route = use_default_gateway ? 1U : 0U;
+
+	status = vpn_client_read_string_setting_checked(
+		"vpnc_rnet", remote_network, sizeof(remote_network));
+	if (status != 0)
+		return status;
+	status = vpn_client_read_string_setting_checked(
+		"vpnc_rmsk", remote_netmask, sizeof(remote_netmask));
+	if (status != 0)
+		return status;
+	if (!vpn_client_route_lease_ipv4_valid(remote_network) ||
+	    !vpn_client_route_lease_ipv4_valid(remote_netmask))
 		return 0;
-	if (!ifname || !ifname[0] || !gw || !gw[0])
+
+	status = vpn_client_read_string_setting_checked(
+		"lan_ipaddr", local_address, sizeof(local_address));
+	if (status != 0)
+		return status;
+	status = vpn_client_read_string_setting_checked(
+		"lan_netmask", local_netmask, sizeof(local_netmask));
+	if (status != 0)
+		return status;
+	if (!vpn_client_route_lease_ipv4_valid(local_address) ||
+	    !vpn_client_route_lease_ipv4_valid(local_netmask))
 		return EINVAL;
 
-	route_status = add ?
-		route_add(ifname, 0, "0.0.0.0", gw, "128.0.0.0") :
-		route_del(ifname, 0, "0.0.0.0", gw, "128.0.0.0");
-	if (add)
-		route_status = route_status_idempotent_add(route_status);
-	else
-		route_status = route_status_idempotent_delete(route_status);
-	if (route_status != 0)
-		logmessage(VPNC_LOG_NAME, "default VPN route %s failed on %s (status=%d)",
-			   add ? "add" : "delete", ifname, route_status);
-	status = route_status_accumulate(status, route_status);
-
-	route_status = add ?
-		route_add(ifname, 0, "128.0.0.0", gw, "128.0.0.0") :
-		route_del(ifname, 0, "128.0.0.0", gw, "128.0.0.0");
-	if (add)
-		route_status = route_status_idempotent_add(route_status);
-	else
-		route_status = route_status_idempotent_delete(route_status);
-	if (route_status != 0)
-		logmessage(VPNC_LOG_NAME, "upper-half VPN route %s failed on %s (status=%d)",
-			   add ? "add" : "delete", ifname, route_status);
-	status = route_status_accumulate(status, route_status);
-
-	return status;
+	if (!is_same_subnet2(remote_network, local_address,
+			     remote_netmask, local_netmask)) {
+		record->remote_route = 1U;
+		snprintf(record->remote_network, sizeof(record->remote_network),
+			 "%s", remote_network);
+		snprintf(record->remote_netmask, sizeof(record->remote_netmask),
+			 "%s", remote_netmask);
+	}
+	return 0;
 }
 
 static int
-vpnc_route_to_remote_lan(char *ifname, char *gw, int add)
+vpn_client_route_lease_system_operation(
+	void *context, const char *ifname, const char *destination,
+	const char *gateway, const char *netmask, int add)
 {
-	char rnet[16], rmsk[16], lnet[16], lmsk[16];
-	int status, route_status;
-
-	status = vpn_client_read_string_setting_checked(
-		"vpnc_rnet", rnet, sizeof(rnet));
-	if (status != 0)
-		return status;
-	status = vpn_client_read_string_setting_checked(
-		"vpnc_rmsk", rmsk, sizeof(rmsk));
-	if (status != 0)
-		return status;
-	status = vpn_client_read_string_setting_checked(
-		"lan_ipaddr", lnet, sizeof(lnet));
-	if (status != 0)
-		return status;
-	status = vpn_client_read_string_setting_checked(
-		"lan_netmask", lmsk, sizeof(lmsk));
-	if (status != 0)
-		return status;
-
-	if (!is_valid_ipv4(rnet) || !is_valid_ipv4(rmsk) ||
-	    is_same_subnet2(rnet, lnet, rmsk, lmsk))
-		return 0;
-	if (!ifname || !ifname[0] || !gw || !gw[0])
-		return EINVAL;
-
-	route_status = add ?
-		route_add(ifname, 0, rnet, gw, rmsk) :
-		route_del(ifname, 0, rnet, gw, rmsk);
+	(void)context;
 	if (add)
-		route_status = route_status_idempotent_add(route_status);
-	else
-		route_status = route_status_idempotent_delete(route_status);
-	if (route_status != 0)
-		logmessage(VPNC_LOG_NAME, "remote-LAN VPN route %s failed on %s (status=%d)",
-			   add ? "add" : "delete", ifname, route_status);
-	return route_status;
+		return route_add((char *)ifname, 0, (char *)destination,
+				 (char *)gateway, (char *)netmask);
+	return route_del((char *)ifname, 0, (char *)destination,
+			 (char *)gateway, (char *)netmask);
+}
+
+static int
+vpn_client_route_lease_apply_record(
+	const struct vpn_client_route_lease_record *record, int add)
+{
+	if (!record)
+		return EINVAL;
+	if (!record->default_route && !record->remote_route)
+		return 0;
+	return vpn_client_route_lease_apply(
+		record, add, vpn_client_route_lease_system_operation, NULL);
+}
+
+static int
+vpn_client_route_lease_publish_record(
+	const struct vpn_client_route_lease_record *record)
+{
+	if (!record)
+		return EINVAL;
+	if (!record->default_route && !record->remote_route)
+		return 0;
+	if (vpn_client_route_lease_file_publish(
+		    VPN_CLIENT_ROUTE_LEASE_FILE, record) != 0)
+		return errno ? errno : EIO;
+	return 0;
+}
+
+static int
+vpn_client_route_lease_replay_saved(void)
+{
+	struct vpn_client_route_lease_record record;
+	int present = 0, status;
+
+	if (vpn_client_route_lease_file_read(
+		    VPN_CLIENT_ROUTE_LEASE_FILE, &record, &present) != 0)
+		return errno ? errno : EIO;
+	if (!present)
+		return 0;
+	status = vpn_client_route_lease_apply_record(&record, 0);
+	if (status != 0)
+		return status;
+	if (vpn_client_route_lease_file_remove(
+		    VPN_CLIENT_ROUTE_LEASE_FILE) != 0)
+		return errno ? errno : EIO;
+	return 0;
 }
 
 /*
@@ -1447,7 +1497,8 @@ ipup_vpnc_main(int argc, char **argv)
 {
 	int status = 0, route_status, api_result, read_errno;
 	int pdns_status, vpnc_pdns = 0;
-	int lifecycle_fd, callback_state;
+	int lifecycle_fd, callback_state, route_cleanup_status;
+	struct vpn_client_route_lease_record route_lease;
 	char *pdns_value = NULL;
 	char buf[256];
 	char *script_name = VPN_CLIENT_UPDOWN_SCRIPT;
@@ -1474,9 +1525,31 @@ ipup_vpnc_main(int argc, char **argv)
 
 	umask(0000);
 
-	route_status = vpnc_route_to_remote_lan(ifname, gw, 1);
-	status = route_status_accumulate(status, route_status);
-	route_status = vpnc_route_dgw(ifname, gw, 1);
+	route_cleanup_status = vpn_client_route_lease_replay_saved();
+	if (route_cleanup_status != 0) {
+		status = route_status_accumulate(status, route_cleanup_status);
+		logmessage(VPNC_LOG_NAME,
+			   "refusing VPN up callback while prior route lease cleanup is pending (status=%d)",
+			   route_cleanup_status);
+		goto release_lifecycle;
+	}
+	route_status = vpn_client_route_lease_build_record(ifname, gw, &route_lease);
+	if (route_status != 0) {
+		status = route_status_accumulate(status, route_status);
+		logmessage(VPNC_LOG_NAME,
+			   "cannot build checked VPN client route lease (status=%d)",
+			   route_status);
+		goto release_lifecycle;
+	}
+	route_status = vpn_client_route_lease_publish_record(&route_lease);
+	if (route_status != 0) {
+		status = route_status_accumulate(status, route_status);
+		logmessage(VPNC_LOG_NAME,
+			   "cannot persist VPN route lease before route setup (status=%d)",
+			   route_status);
+		goto release_lifecycle;
+	}
+	route_status = vpn_client_route_lease_apply_record(&route_lease, 1);
 	status = route_status_accumulate(status, route_status);
 
 	set_vpn_balancing(ifname, 0);
@@ -1534,6 +1607,7 @@ ipup_vpnc_main(int argc, char **argv)
 			logmessage(VPNC_LOG_NAME, "VPN client up hook failed (status=%d)", route_status);
 	}
 
+	release_lifecycle:
 	if (vpn_server_lifecycle_lock_release(lifecycle_fd) != 0) {
 		int release_errno = errno ? errno : EIO;
 
@@ -1550,8 +1624,10 @@ ipup_vpnc_main(int argc, char **argv)
 int
 ipdown_vpnc_main(int argc, char **argv)
 {
-	int status = 0, route_status;
+	int status = 0, route_status, route_cleanup_status;
+	int route_lease_present = 0;
 	int lifecycle_fd, callback_state;
+	struct vpn_client_route_lease_record route_lease;
 	char *script_name = VPN_CLIENT_UPDOWN_SCRIPT;
 	char *ifname = safe_getenv("IFNAME");
 	char *gw = getenv("IPREMOTE");
@@ -1576,18 +1652,47 @@ ipdown_vpnc_main(int argc, char **argv)
 
 	umask(0000);
 
-	route_status = vpnc_route_dgw(ifname, gw, 0);
-	status = route_status_accumulate(status, route_status);
-	route_status = vpnc_route_to_remote_lan(ifname, gw, 0);
-	status = route_status_accumulate(status, route_status);
-
-	route_status = vpn_client_nvram_set_temp_status(
-		NULL, "vpnc_state_t", "0");
-	status = route_status_accumulate(status, route_status);
-	if (route_status != 0)
+	route_cleanup_status = vpn_client_route_lease_file_read(
+		VPN_CLIENT_ROUTE_LEASE_FILE, &route_lease, &route_lease_present);
+	if (route_cleanup_status != 0)
+		route_cleanup_status = errno ? errno : EIO;
+	if (route_cleanup_status == 0 && !route_lease_present) {
+		/* Compatibility path for an older session without a route journal. */
+		route_cleanup_status = vpn_client_route_lease_build_record(
+			ifname, gw, &route_lease);
+		if (route_cleanup_status == 0)
+			route_cleanup_status = vpn_client_route_lease_publish_record(
+				&route_lease);
+		route_lease_present = route_cleanup_status == 0 &&
+			(route_lease.default_route || route_lease.remote_route);
+	}
+	if (route_cleanup_status == 0 && route_lease_present) {
+		if (strcmp(route_lease.ifname, ifname) != 0 ||
+		    (gw && gw[0] && strcmp(route_lease.gateway, gw) != 0)) {
+			route_cleanup_status = EINVAL;
+		} else {
+			route_cleanup_status = vpn_client_route_lease_apply_record(
+				&route_lease, 0);
+			if (route_cleanup_status == 0 &&
+			    vpn_client_route_lease_file_remove(
+				VPN_CLIENT_ROUTE_LEASE_FILE) != 0)
+				route_cleanup_status = errno ? errno : EIO;
+		}
+	}
+	status = route_status_accumulate(status, route_cleanup_status);
+	if (route_cleanup_status == 0) {
+		route_status = vpn_client_nvram_set_temp_status(
+			NULL, "vpnc_state_t", "0");
+		status = route_status_accumulate(status, route_status);
+		if (route_status != 0)
+			logmessage(VPNC_LOG_NAME,
+				   "cannot clear VPN client up state (status=%d)",
+				   route_status);
+	} else {
 		logmessage(VPNC_LOG_NAME,
-			   "cannot clear VPN client up state (status=%d)",
-			   route_status);
+			   "VPN down callback retained route lease and session state for retry (status=%d)",
+			   route_cleanup_status);
+	}
 
 	route_status = restore_dns_from_vpnc();
 	status = route_status_accumulate(status, route_status);
