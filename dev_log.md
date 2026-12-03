@@ -1,3 +1,15 @@
+## 2026-12-03 — Fix VPN client rollback declaration and close exact-head firmware validation
+
+- Production source commit `b2a06efddbe424514ac18023923f003e279f1e01` adds the required static forward declaration for `restart_vpn_client_locked()` before the WAN/process-lifecycle wrapper calls it. The XY-C1 compiler had reported an implicit declaration and then rejected the later static definition; this is fixed in source, not hidden by a test-only change.
+- Exact production-source Actions run #47052499104 on SHA `b2a06efddbe424514ac18023923f003e279f1e01` completed SUCCESS. `Build XY-C1`, `Verify TRX output`, and artifact upload all succeeded. Artifact `XY-C1-firmware-b2a06efddbe424514ac18023923f003e279f1e01`, ID `15693783439`, size 12,912,251 bytes. L3 is verified for this source tree; physical-router L4 remains unverified.
+- Added a sequence of test-only fixes for stale VPN source checkers whose unrestricted signature search confused forward-declaration suffixes with function definitions. The VPN lifecycle source parser now handles complete identifier boundaries, prototype skipping, C line/block comments, and legacy K&R parameter declarations. Latest VPN server lifecycle regression #47054241108 is SUCCESS on current main `476ef557e077ab5abdcc927f9316f59ca9f591fc`.
+- Process inventory and lifecycle fail-closed #47052499269 is SUCCESS on the production-source SHA; Process lifecycle regression #47052775550 is SUCCESS on `f27d5bae2d44a1040b15ab24bf9407ff7f9cc723`. The latter is not being misreported as a result for a different process-lifecycle implementation; following commits changed only the VPN checker.
+- Other exact-source b2 checks observed PASS: DNSMasq #47052499256, Firewall #47052499229, WAN route status #47052499116, HTTPD security #47052499194, AP/router mode #47052499159, PPP options #47052499246, and NVRAM transaction audit #47052499189.
+- Main checkpoint before this documentation commit: `476ef557e077ab5abdcc927f9316f59ca9f591fc`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. No local checkout/compiler or physical router was available.
+- Next P1 task: fix `flash_firmware()` abort rollback after the pre-`stop_misc()` teardown stages. Inventory exact pre-stop daemon identity and NVRAM-aware start hooks; snapshot tri-state and restore only daemons confirmed active. Do not blindly restart all optional services.
+
+---
+
 ## 2026-12-03 — P1 firmware rollback and lifecycle validation
 
 - Main checkpoint before this record: `d5899a6cbe21fe8c02dbc69a52fb45f10e4a98d2`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Latest production-source checkpoint: `d5899a6cbe21fe8c02dbc69a52fb45f10e4a98d2`.
