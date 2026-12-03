@@ -11,6 +11,7 @@
 
 static unsigned int injected_open_eintr;
 static unsigned int injected_openat_eintr;
+static int injected_openat_error;
 static unsigned int injected_fstat_eintr;
 static unsigned int injected_fchmod_eintr;
 static unsigned int injected_unlinkat_eintr;
@@ -45,6 +46,7 @@ reset_injected_queue_io(void)
 {
 	injected_open_eintr = 0;
 	injected_openat_eintr = 0;
+	injected_openat_error = 0;
 	injected_fstat_eintr = 0;
 	injected_fchmod_eintr = 0;
 	injected_unlinkat_eintr = 0;
@@ -75,6 +77,12 @@ injected_queue_openat(int dir_fd, const char *name, int flags, mode_t mode)
 	if (injected_openat_eintr > 0) {
 		--injected_openat_eintr;
 		errno = EINTR;
+		return -1;
+	}
+	if (injected_openat_error != 0) {
+		int saved_errno = injected_openat_error;
+		injected_openat_error = 0;
+		errno = saved_errno;
 		return -1;
 	}
 	return openat(dir_fd, name, flags, mode);
@@ -193,9 +201,19 @@ test_bounded_eintr_syscalls(int dir_fd, const char *queue, uid_t owner)
 	length = snprintf(marker, sizeof(marker), "%s/%s", queue, "retry_marker");
 	assert(length > 0 && length < (int)sizeof(marker));
 	assert(lstat(marker, &st) == 0 && S_ISREG(st.st_mode));
+
+	/* EPERM from openat is an access failure, not proof of an unsafe leaf. */
 	reset_injected_queue_io();
-	assert(rc_notify_queue_marker_is_safe_at(
-		dir_fd, "retry_marker", owner) == 0);
+	injected_openat_error = EPERM;
+	marker_unsafe = 1;
+	errno = 0;
+	assert(rc_notify_queue_marker_is_safe_at_ex(
+		dir_fd, "retry_marker", owner, &marker_unsafe) < 0);
+	assert(errno == EPERM);
+	assert(marker_unsafe == 0);
+	reset_injected_queue_io();
+	assert(rc_notify_queue_marker_is_safe_at_ex(
+		dir_fd, "retry_marker", owner, &marker_unsafe) == 0);
 
 	/* A permanently interrupted openat is bounded and fails with EINTR. */
 	reset_injected_queue_io();
