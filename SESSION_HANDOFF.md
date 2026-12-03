@@ -13,7 +13,7 @@ If checkpoint facts and first action remain accurate, explicitly conclude the ch
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Main base immediately before this atomic DHCPv6 checker/handoff correction: `6047034b45ab26f858923ec6cff7b289922b9e9f`. This commit advances `main`; fetch the live ref before any next write.
+- Main base immediately before this atomic DHCPv6 route-contract repair: `098b2980d2418a5e09bb71460ae7cb69d1aeace2`. This commit advances `main`; fetch the live ref before any next write.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable. Legacy PR #1 remains closed/unmerged; do not resume it.
 - Current product source includes PID 1 SIGUSR1 fail-closed change at `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6`. Descendant commits `6749608`, `c4755ea`, `008dcb9`, `07d9dee`, and `489865e` changed checker/workflow/handoff files only, not firmware source.
 - L3 is verified for product-source SHA `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6` by XY-C1 run #47170529315: Build XY-C1, TRX verification and artifact upload all PASS. Artifact `XY-C1-firmware-67218c29a15e98cf6a9b81f1e4a1f4410486fbc6` was available and nonexpired. This does not prove physical-router L4.
@@ -29,20 +29,20 @@ If checkpoint facts and first action remain accurate, explicitly conclude the ch
 
 ## Verification boundary
 
-- On exact main SHA `6047034b45ab26f858923ec6cff7b289922b9e9f`, DHCPv6 IA publication #47177676834 FAILED only in the later Python source checker: all preceding GNU89/Werror/ASan/UBSan C test executables passed; `check_dhcp6c_ia_publication.py` still searched for the old one-argument `start_dhcp6c()` signature.
-- WAN DHCP callback #47177676836 and Process lifecycle #47177676897 were IN_PROGRESS at the last check. The WAN checker `check_dhcp6c_start_presence.py` also contained a deterministic Python NameError: it referenced `generation` before assigning it. Both checker repairs are included in this atomic commit.
-- Other exact-head runs then observed: DHCPv6 client config durability #47177676680, WAN IPv6 static DNS #47177676838, WAN 6rd #47177677237, WAN native-route rollback #47177676759 and IPv6 service-type #47177676815 SUCCESS. XY-C1 #47177676785, AP/router #47177676796, NVRAM #47177676646, HTTPD #47177676671 and WAN route #47177676910 were IN_PROGRESS at last check.
-- XY-C1 #47177676785 is the relevant production-source Build/TRX/artifact run for the DHCPv6 client-start rollback ownership change. Do not claim new L3 until all three steps pass on the exact source tree.
+- Exact checker-repair SHA `ad6ef5d2229075cc16f673b1c9dc1f36d45b8a46`: DHCPv6 IA publication #47178237145 PASS; AI handoff docs #47178237090 PASS; 802.1x #47178237160 PASS; MiniUPnP UDP framing #47178237085 PASS; MiniUPnP select bounds #47178237123 PASS.
+- WAN DHCP callback #47178237255 failed because the checker required a multiline ownership-helper invocation to match as a single physical source line. Main commit `098b2980d2418a5e09bb71460ae7cb69d1aeace2` normalized whitespace in this assertion; exact follow-up WAN DHCP callback #47178957107 was IN_PROGRESS at last poll.
+- WAN route status #47177676910 on source SHA `6047034b45ab26f858923ec6cff7b289922b9e9f` failed in an inline Python contract still requiring the removed `dhcp6_start_attempted` flag and one-argument `start_dhcp6c()` call. This commit updates the workflow contract to require initialization of the ownership output, the two-argument call, and rollback only while `dhcp6_client_started` is true.
+- XY-C1 #47177676785 was still building production source SHA `6047034b45ab26f858923ec6cff7b289922b9e9f`; inspect Build, TRX verification and artifact upload before claiming new L3. The current `098b298` and this workflow-only commit do not change firmware source.
 - The previous PID 1 SIGUSR1 source tree `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6` retains its confirmed XY-C1 Build/TRX/artifact PASS (#47170529315). Physical-router L4 remains NOT VERIFIED.
 - No local checkout/build or physical device was available in this execution. Do not claim local compilation or L4.
 
 ## DHCPv6 rollback ownership and CI contract repair
 
 - The main source commit `6047034b45ab26f858923ec6cff7b289922b9e9f` changes `start_dhcp6c()` to report whether this attempt still owns a live client after environment-cleanup compensation. `wan6_up()` now stops DHCPv6 only when that output says this attempt left a client running.
-- The exact-head IA regression passed every compiled GNU89/ASan/UBSan executable before its Python source checker failed on the old one-argument signature. The WAN callback source checker had a separate variable-order error (`generation` was used before it was assigned). This atomic slice aligns both checkers with the current implementation and does not alter product code.
+- IA #47178237145 and AI handoff #47178237090 passed on checker commit `ad6ef5`. WAN callback #47178237255 first exposed the checker's multiline assertion; commit `098b2980d2418a5e09bb71460ae7cb69d1aeace2` normalized that assertion, and #47178957107 was pending at last poll. The remaining WAN route workflow assertion still referred to the old boolean attempted-start flag; this commit corrects it to the current ownership-output contract.
 - UPnP investigation is closed without source change: `is_upnp_run()` maps UNKNOWN to false, but its sole caller only uses it as a hint; `start_upnp_locked()` holds the lifecycle lock, requires ABSENT before configuration, and repeats the ABSENT check immediately before launch. No duplicate-start/fail-open path was demonstrated.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect Actions attached to that exact SHA. Verify that DHCPv6 IA publication and WAN DHCP callback workflows pass with the corrected checkers, and inspect any failure logs. Reconcile XY-C1 #47177676785 with the exact production-source tree; do not claim L3 unless Build, TRX and artifact upload all pass. While Actions are pending, continue a distinct open P1 item from the whole-repository dashboard rather than repeating the closed UPnP review. Preserve the frozen backup and PID 1 SIGUSR1 invariants.
+Fetch live `main` and inspect Actions attached to that exact SHA. Verify the WAN route status regression passes with the updated ownership-aware source contract, and check whether WAN DHCP callback #47178957107 passes after the whitespace fix. Reconcile XY-C1 #47177676785 with production-source SHA `6047034`; do not claim L3 unless Build, TRX and artifact upload all pass. While those checks run, continue a distinct open P1 item from the whole-repository dashboard rather than repeating the closed UPnP review. Preserve the frozen backup and PID 1 SIGUSR1 invariants.
 
