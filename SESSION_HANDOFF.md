@@ -13,7 +13,7 @@ If checkpoint facts and first action remain accurate, explicitly conclude the ch
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Parent main SHA for the current PID 1 signal-safety slice: `af19fc9394d48ebdfa439a9a5b4f7ad93f8c8500`. Fetch live main before any further write.
+- PID 1 SIGUSR1 production/test commit: `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6`; this checker-only follow-up is parented to that SHA. Fetch live main before any further write.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable.
 - Legacy PR #1 is closed and unmerged. Its head `ba48e22609e0c81ad757b06756fe91d05f39cbf6` is 17 commits ahead and 8,110 behind current main at the last comparison; it changes 13 paths. Do not resume its closed branch or assume its changes are missing without a path-by-path current-main check.
 - PID 1 product-source tree `348d8b7d9f778d9247b85f9dd0c77a1802f3bca0` has exact XY-C1 run #47166028245 SUCCESS, with Build XY-C1, TRX verification and artifact upload all PASS. This L3 result does not cover the current SIGUSR1 source change.
@@ -28,14 +28,14 @@ If checkpoint facts and first action remain accurate, explicitly conclude the ch
 - The block also occurred after handler installation, leaving an avoidable interval in which SIGUSR1 could arrive before the handler was safely established.
 - The source change moves the SIGUSR1 block before handler installation, captures the per-SIGUSR1 handler result separately from unrelated signal failures, and only unblocks when both the block and matching handler setup succeeded. If either prerequisite fails, PID 1 skips unblocking and keeps router notifications disabled.
 - Added a GNU89 policy predicate and regression cases for success, handler failure, block failure, and both failures. Updated the duplicated boot source checker and the MDEV workflow's inlined contract to require block-before-install ordering and guarded unblock.
-- Parent main SHA: `af19fc9394d48ebdfa439a9a5b4f7ad93f8c8500`. This change has not yet been committed or validated by Actions. No local checkout/build was available; do not claim local compilation.
+- Production/test commit: `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6`. The initial MDEV checker run exposed the whitespace assertion mismatch described above; the follow-up changes only the duplicated checker contract and handoff/log. No local checkout/build was available; do not claim local compilation.
 
 ## Verification boundary
 
-- Exact-head MDEV security regression, Process integration/source checker and XY-C1 must be checked after this atomic commit. XY-C1 should trigger because `init.c` and the directly included `pid1_signal_policy.h` are in its path filters.
+- The first exact-head MDEV run #47170530464 compiled and passed the new PID 1 signal-policy regression, then failed in the boot source checker at a whitespace-sensitive assertion. This checker-only follow-up normalizes the extracted main-loop text before checking multi-line helper calls. Rerun MDEV and Process on the new tip; inspect the inlined MDEV contract once the Python checker reaches it. XY-C1 #47170529315 on product-source SHA `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6` was still running at last poll; it is the required Build/TRX/artifact validation for this source change.
 - The latest completed L3 firmware validation is for product-source tree `348d8b7d9f778d9247b85f9dd0c77a1802f3bca0` only. The current source change requires a new same-source Build/TRX/artifact pass before L3 can be updated.
 - No local checkout or target build is available in this execution. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch the live main ref and inspect exact-head Actions for the new PID 1 SIGUSR1 slice. Confirm the MDEV policy compile/test and source-contract steps pass, inspect Process if it runs, and verify XY-C1 Build XY-C1, TRX verification and artifact upload all pass on the exact product-source SHA. Repair any failure as a separate atomic main commit without weakening the new fail-closed signal rule. Then continue the next concrete PID 1/RC startup or signal-lifecycle defect; do not repeat the completed environment, child-reaper or direct-header-trigger audits. Keep the frozen backup immutable and L4 explicitly NOT VERIFIED.
+Fetch the live main ref and inspect the rerun MDEV and Process Actions for the SIGUSR1 checker repair. Confirm the policy compile/test, duplicated boot checker, and MDEV inlined source contract all pass. Also poll XY-C1 #47170529315 on source SHA `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6` and verify Build XY-C1, TRX verification and artifact upload. Repair any failure as a separate atomic main commit without weakening the new fail-closed signal rule. Then continue the next concrete PID 1/RC startup or signal-lifecycle defect; do not repeat the completed environment, child-reaper or direct-header-trigger audits. Keep the frozen backup immutable and L4 explicitly NOT VERIFIED.

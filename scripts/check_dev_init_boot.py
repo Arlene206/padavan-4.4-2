@@ -462,8 +462,8 @@ assert "signal_status = pid1_signal_status_merge(" in loop
 assert "init_signals(&usr1_handler_status)" in loop
 assert "usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)" in loop
 assert loop.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop.index("init_signals(&usr1_handler_status)")
-assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)" in loop
-assert loop.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)") < loop.index("control_signal(SIGUSR1, SIG_UNBLOCK)")
+assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)" in loop_compact
+assert loop_compact.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)") < loop_compact.index("control_signal(SIGUSR1, SIG_UNBLOCK)")
 assert "signal_status != 0" in loop and "PID 1 signal setup incomplete" in loop
 assert "signal_status == 0 && init_mdev_retry_state_is_pending" in loop
 assert "router_init_status = INIT_ROUTER_RESULT_FATAL;" in loop
@@ -942,8 +942,8 @@ assert "signal_status = pid1_signal_status_merge(" in loop
 assert "init_signals(&usr1_handler_status)" in loop
 assert "usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)" in loop
 assert loop.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop.index("init_signals(&usr1_handler_status)")
-assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)" in loop
-assert loop.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)") < loop.index("control_signal(SIGUSR1, SIG_UNBLOCK)")
+assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)" in loop_compact
+assert loop_compact.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)") < loop_compact.index("control_signal(SIGUSR1, SIG_UNBLOCK)")
 assert "signal_status != 0" in loop and "PID 1 signal setup incomplete" in loop
 assert "signal_status == 0 && init_mdev_retry_state_is_pending" in loop
 assert "router_init_status = INIT_ROUTER_RESULT_FATAL;" in loop
@@ -1678,8 +1678,8 @@ assert "signal_status = pid1_signal_status_merge(" in loop
 assert "init_signals(&usr1_handler_status)" in loop
 assert "usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)" in loop
 assert loop.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop.index("init_signals(&usr1_handler_status)")
-assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)" in loop
-assert loop.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)") < loop.index("control_signal(SIGUSR1, SIG_UNBLOCK)")
+assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)" in loop_compact
+assert loop_compact.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)") < loop_compact.index("control_signal(SIGUSR1, SIG_UNBLOCK)")
 assert "signal_status != 0" in loop and "PID 1 signal setup incomplete" in loop
 assert "signal_status == 0 && init_mdev_retry_state_is_pending" in loop
 assert "router_init_status = INIT_ROUTER_RESULT_FATAL;" in loop

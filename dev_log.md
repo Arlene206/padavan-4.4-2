@@ -1,3 +1,12 @@
+## 2026-12-03 — Fix whitespace-sensitive SIGUSR1 checker assertions
+
+- Parent main SHA: 67218c29a15e98cf6a9b81f1e4a1f4410486fbc6.
+- Exact MDEV run #47170530464 passed the new GNU89/ASan/UBSan `pid1_signal_policy.c` compilation and execution, then failed in `scripts/check_dev_init_boot.py:465` because its raw extracted loop text contains a line break between the two `pid1_signal_usr1_unblock_allowed()` arguments. The source itself was correctly formatted and compiled.
+- Updated all three duplicated boot-checker contracts to check the normalized `loop_compact` representation for helper presence and ordering. No firmware source or policy test changed.
+- Exact Process run #47170529411 and XY-C1 #47170529315 on source SHA `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6` were still in progress at this update. Rerun MDEV/Process after this checker-only fix; the XY run remains the required same-source Build/TRX/artifact validation. L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Keep PID 1 SIGUSR1 blocked until its handler is installed
 
 - Parent main SHA: af19fc9394d48ebdfa439a9a5b4f7ad93f8c8500.
