@@ -109,7 +109,8 @@ lldt_validate_interface_name(const char *interface)
 	return 0;
 }
 
-/* Preserve the full interface identity in its per-interface PID path. */
+/* Keep both the PID record and its sidecar lock under sticky /tmp so an
+ * unrelated local user cannot unlink/replace either namespace entry. */
 static inline int
 lldt_pidfile_format_path(char *path, size_t path_size,
 			 const char *program, const char *interface)
@@ -123,7 +124,7 @@ lldt_pidfile_format_path(char *path, size_t path_size,
 	}
 	if (lldt_validate_interface_name(interface) != 0)
 		return -1;
-	written = snprintf(path, path_size, "/var/run/%s-%s.pid",
+	written = snprintf(path, path_size, "/tmp/%s-%s.pid",
 			   program, interface);
 	if (written < 0)
 		return -1;

@@ -62,8 +62,15 @@ test_interface_name_and_pidfile_path_identity(void)
 	assert(lldt_pidfile_format_path(path_a, sizeof(path_a), "lld2d", same_prefix_a) == 0);
 	assert(lldt_pidfile_format_path(path_b, sizeof(path_b), "lld2d", same_prefix_b) == 0);
 	assert(strcmp(path_a, path_b) != 0);
-	assert(strcmp(path_a, "/var/run/lld2d-abcdefghij0.pid") == 0);
-	assert(strcmp(path_b, "/var/run/lld2d-abcdefghij1.pid") == 0);
+	assert(strcmp(path_a, "/tmp/lld2d-abcdefghij0.pid") == 0);
+	assert(strcmp(path_b, "/tmp/lld2d-abcdefghij1.pid") == 0);
+	{
+		char sidecar_lock[112];
+		int length = snprintf(sidecar_lock, sizeof(sidecar_lock), "%s.lock", path_a);
+
+		assert(length > 0 && (size_t)length < sizeof(sidecar_lock));
+		assert(strcmp(sidecar_lock, "/tmp/lld2d-abcdefghij0.pid.lock") == 0);
+	}
 	assert(lldt_pidfile_format_path(path_a, sizeof(path_a), "lld2d", max_interface) == 0);
 	errno = 0;
 	assert(lldt_pidfile_format_path(path_a, sizeof(path_a), "lld2d", too_long_interface) == -1);

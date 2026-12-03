@@ -89,7 +89,8 @@ assert "test_pidfile_descriptor_validation" in test
 assert "LLDT_INTERFACE_NAME_MAX 15U" in policy
 assert "lldt_validate_interface_name" in policy
 assert "lldt_pidfile_format_path" in policy
-assert '/var/run/%s-%s.pid' in policy
+assert '"/tmp/%s-%s.pid"' in policy
+assert '"/var/run/%s-%s.pid"' not in policy
 assert '"/var/run/%s-%.10s.pid"' not in source
 assert "lldt_validate_interface_name(interface)" in source
 assert "test_interface_name_and_pidfile_path_identity" in test
