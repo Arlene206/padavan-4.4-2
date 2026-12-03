@@ -1,3 +1,12 @@
+## 2026-12-03 — Finish VPN client-stop lifecycle checker migration
+
+- Parent main SHA: 7c3e97c896a7095855f81bb20bfd1caa4ac758a7.
+- Exact-head VPN lifecycle run #47105838265: route-lease policy/file C tests PASS; client NVRAM/DNS checker PASS; failure remained in `check_vpn_server_lifecycle.py` because a second, later assertion still required the old unconditional L2TP/client marker-clear ordering.
+- Replaced the remaining stop assertion with the production ordering: stop PPP/OpenVPN, replay the exact saved route lease, restore DNS, clear client markers only when replay succeeds, then remove callback links.
+- No new production change in this commit; rerun Actions on the new exact SHA.
+
+---
+
 ## 2026-12-03 — Align shared VPN lifecycle checker with route lease teardown
 
 - Parent main SHA: eda49b78253184f071b12cbb707592d3bcd095f3.

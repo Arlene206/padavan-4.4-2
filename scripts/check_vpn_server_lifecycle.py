@@ -1519,19 +1519,21 @@ vpn_client_stop=body(vpn_client,"static int\nstop_vpn_client_locked(void)")
 require("stop_status = stop_openvpn_client();" in vpn_client_stop and
         "if (stop_status != 0)" in vpn_client_stop and
         vpn_client_stop.index("if (stop_status != 0)") <
-        vpn_client_stop.index('vpn_client_nvram_set_temp_status(\n\t\tNULL, "l2tp_cli_t", "0")'),
-        "VPN client NVRAM/script cleanup must wait for OpenVPN stop")
+        vpn_client_stop.index("route_cleanup_status = vpn_client_route_lease_replay_saved();"),
+        "VPN client cleanup must wait for OpenVPN stop before route-lease replay")
 ordered(vpn_client_stop, [
-    'vpn_client_nvram_set_temp_status(\n\t\tNULL, "l2tp_cli_t", "0")',
+    "stop_status = stop_vpn_client_ppp(0)",
+    "route_cleanup_status = vpn_client_route_lease_replay_saved();",
+    "route_status = restore_dns_from_vpnc();",
+    "if (route_cleanup_status == 0) {",
+    'vpn_client_nvram_set_temp_status(\n\t\t\tNULL, "l2tp_cli_t", "0")',
     "cleanup_status = route_status_accumulate(cleanup_status, route_status);",
-    'vpn_client_nvram_set_temp_status(\n\t\tNULL, "vpnc_state_t", "0")',
+    'vpn_client_nvram_set_temp_status(\n\t\t\tNULL, "vpnc_state_t", "0")',
     "cleanup_status = route_status_accumulate(cleanup_status, route_status);",
     'ppp_callback_link_remove_from_directory(\n\t\t    "/tmp/ppp", "/sbin/rc", VPNC_PPP_UP_SCRIPT)',
-    "cleanup_status = route_status_accumulate(cleanup_status, route_status);",
     'ppp_callback_link_remove_from_directory(\n\t\t    "/tmp/ppp", "/sbin/rc", VPNC_PPP_DW_SCRIPT)',
-    "cleanup_status = route_status_accumulate(cleanup_status, route_status);",
     "return cleanup_status;"
-], "VPN client checked NVRAM cleanup")
+], "VPN client route-lease replay and guarded NVRAM cleanup")
 require("nvram_set_int_temp(" not in vpn_client,
         "VPN client must not retain unchecked temporary NVRAM setters")
 
