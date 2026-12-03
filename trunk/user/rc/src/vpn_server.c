@@ -2291,7 +2291,7 @@ ipup_vpns_main(int argc, char **argv)
 		return callback_state == 0 ? 0 : -1;
 	}
 	peer_name = safe_getenv("PEERNAME");
-	if (!peer_name || !*peer_name) {
+	if (!vpn_server_lease_peer_name_valid(peer_name)) {
 		logmessage(VPNS_LOG_NAME, "rejecting VPN up event without a peer name");
 		(void)vpn_server_lifecycle_lock_release(lifecycle_fd);
 		return -1;
@@ -2461,14 +2461,21 @@ ipdown_vpns_main(int argc, char **argv)
 		cleanup_failed = 1;
 	}
 	peer_name = safe_getenv("PEERNAME");
-	logmessage(VPNS_LOG_NAME, "peer %s (%s) disconnected", argv[6], peer_name);
 	umask(0000);
-
-	route_status = vpns_route_to_remote_lan(peer_name, argv[1], NULL, 0);
-	if (route_status != 0) {
-		logmessage(VPNS_LOG_NAME, "cannot remove remote-LAN route for peer %s (status=%d)",
-			   peer_name, route_status);
+	if (!vpn_server_lease_peer_name_valid(peer_name)) {
+		logmessage(VPNS_LOG_NAME,
+			   "VPN down callback has no valid peer name; preserving route lease for %s",
+			   argv[1]);
+		route_status = EINVAL;
 		cleanup_failed = 1;
+	} else {
+		logmessage(VPNS_LOG_NAME, "peer %s (%s) disconnected", argv[6], peer_name);
+		route_status = vpns_route_to_remote_lan(peer_name, argv[1], NULL, 0);
+		if (route_status != 0) {
+			logmessage(VPNS_LOG_NAME, "cannot remove remote-LAN route for peer %s (status=%d)",
+				   peer_name, route_status);
+			cleanup_failed = 1;
+		}
 	}
 	lock_fd = vpn_server_lease_lock_acquire(VPN_SERVER_LEASE_LOCK_FILE);
 	if (lock_fd < 0) {
@@ -2497,7 +2504,8 @@ ipdown_vpns_main(int argc, char **argv)
 			cleanup_failed = 1;
 		}
 	}
-	if (check_if_file_exist(script_name)) {
+	if (vpn_server_lease_peer_name_valid(peer_name) &&
+	    check_if_file_exist(script_name)) {
 		char *hook_argv[] = {
 			(char *)script_name, "down", argv[1], argv[5], argv[6], peer_name, NULL
 		};

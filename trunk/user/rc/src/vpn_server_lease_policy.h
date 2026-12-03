@@ -20,6 +20,24 @@ struct vpn_server_lease_record {
 	char peer_name[VPN_SERVER_LEASE_FIELD_SIZE];
 };
 
+/* Match the lease parser's peer-name bounds and control-byte policy. */
+static inline int
+vpn_server_lease_peer_name_valid(const char *peer_name)
+{
+	size_t i, length;
+	if (!peer_name)
+		return 0;
+	length = strlen(peer_name);
+	if (length == 0 || length >= VPN_SERVER_LEASE_FIELD_SIZE)
+		return 0;
+	for (i = 0; i < length; ++i) {
+		unsigned char ch = (unsigned char)peer_name[i];
+		if (ch < 0x20 || ch == 0x7f)
+			return 0;
+	}
+	return 1;
+}
+
 /* Read one complete newline-terminated record. Reject binary, truncated and
  * overlong input rather than allowing a partial inventory to be published. */
 static int

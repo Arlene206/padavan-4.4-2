@@ -13,7 +13,7 @@ If checkpoint facts and first action remain accurate, explicitly conclude the ch
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Main base immediately before this atomic VPN client remote-route validation repair: `e1350aa8d6345d59637942506cfd025a3f25c2dc`. This commit advances `main`; fetch the live ref before any next write.
+- Main base immediately before this atomic VPN server callback peer-validation repair: `add7ef178280b8345a700e9f0d88f6f63230fd1d`. This commit advances `main`; fetch the live ref before any next write.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable. Legacy PR #1 remains closed/unmerged; do not resume it.
 - Current product source includes PID 1 SIGUSR1 fail-closed initialization from `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6` and the DHCPv6 start-rollback ownership fix from `6047034b45ab26f858923ec6cff7b289922b9e9f`. Checker/workflow/handoff descendants since `6047034` do not change firmware source.
 - L3 is verified for product-source SHA `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6` by XY-C1 run #47170529315: Build XY-C1, TRX verification and artifact upload all PASS. Artifact `XY-C1-firmware-67218c29a15e98cf6a9b81f1e4a1f4410486fbc6` was available and nonexpired. This does not prove physical-router L4.
@@ -21,27 +21,31 @@ If checkpoint facts and first action remain accurate, explicitly conclude the ch
 
 ## Active task
 
-### VPN client remote-route selector validation
+### VPN server down-callback peer identity validation
 
-- `vpn_client_route_lease_build_record()` reads optional `vpnc_rnet` and `vpnc_rmsk` as a pair. Before this slice, any invalid member caused an unconditional success return, so a partially configured or malformed remote subnet silently disabled the remote route while the up callback continued.
-- New policy: both selectors absent/empty means no optional remote route; otherwise both must be valid IPv4 literals. A partial or malformed pair returns `EINVAL`, preventing the callback from publishing runtime state with a silently omitted route.
-- Secure VCL1 route journal and callback/start-owner wiring are already present: IP-up publishes the exact route lease before side effects; IP-down retains the lease on failed deletion; pppd/L2TP start preflight replays stale routes only on confirmed ABSENT and preserves a live owner's lease. Do not re-audit this completed wiring unless exact-head tests expose a defect.
+- `ipup_vpns_main()` rejected missing `PEERNAME`, but `ipdown_vpns_main()` passed `safe_getenv("PEERNAME")` unvalidated to `%s`, remote-LAN route ACL lookup and the optional hook argv. A missing value is undefined behavior for `%s`; route cleanup fails closed, but the hook can also receive a prematurely terminated argv.
+- New shared `vpn_server_lease_peer_name_valid()` enforces non-empty, `< VPN_SERVER_LEASE_FIELD_SIZE`, and no control bytes while allowing ordinary spaces supported by the lease parser. Down callback now fails closed on missing/malformed identity, skips route deletion and hook dispatch, still attempts safe firewall cleanup and retains the lease row for stop-owner replay.
+- The separate VPN client remote-route selector hardening is committed at `add7ef178280b8345a700e9f0d88f6f63230fd1d`; VPN lifecycle host regressions passed, exact XY-C1 product validation remains pending.
 
 ## Verification boundary
 
-- Current main `e1350aa8d6345d59637942506cfd025a3f25c2dc`: WAN DHCP callback #47180380251 PASS; WAN route status #47180381542 PASS; AI handoff #47180381438 PASS; workflow-size #47180381698 PASS; Process lifecycle #47180380737 PASS. XY-C1 #47180380185 was still in `Build XY-C1` at the last poll; pre-build host regressions passed, while TRX verification and artifact upload were pending.
-- `e1350` fixes the confirmed compile failure on source `6047034`: `rc.h` now declares the two-argument `start_dhcp6c(char *, int *)` API used and defined by `net_wan6.c`. This exact XY-C1 run must complete Build, TRX and artifact upload before recording L3 for the DHCPv6 source change.
-- Earlier exact-source `6047034` XY-C1 #47177676785 failed because of the stale `rc.h` prototype; TRX verification and artifact upload did not run. The current `e1350` run is the first source run including the header correction.
-- PID 1 SIGUSR1 source `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6` retains its historical XY-C1 Build/TRX/artifact PASS (#47170529315). Physical-router L4 remains NOT VERIFIED.
+- Exact main `add7ef178280b8345a700e9f0d88f6f63230fd1d`: VPN server/client lifecycle #47181921397 PASS, including client remote-route policy regression, VCL1 file/callback tests and source checker; AI handoff #47181921429 PASS; workflow-size #47181921411 PASS; WAN route #47181922359 PASS; Process inventory #47181921671 PASS; HTTPD #47181921407 PASS; MiniUPnP UDP/NFQUEUE/select, 802.1x, firewall, DNSMasq, AP/router and PPP-options checks PASS.
+- At the last exact-head poll on `add7ef`, XY-C1 #47181921265 remained queued/in progress with Build/TRX/artifact steps pending; NVRAM audit #47181921541 and Process regression umbrella #47181921883 were still running. Do not record L3 for VPN client source until XY-C1 Build, TRX verification and artifact upload all pass.
+- Previous source `e1350aa8d6345d59637942506cfd025a3f25c2dc` XY-C1 #47180380185 was still at `Build XY-C1`; the later `add7ef` source build supersedes it and includes the `rc.h` DHCPv6 prototype correction plus VPN client change.
+- PID 1 SIGUSR1 source `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6` retains historical XY-C1 Build/TRX/artifact PASS (#47170529315). Physical-router L4 and BusyBox/MIPS runtime remain NOT VERIFIED.
 - No local checkout/build or physical device was available in this execution. Do not claim local compilation or L4.
 
 ## DHCPv6 rollback ownership and CI contract repair
 
-- Source commit `6047034b45ab26f858923ec6cff7b289922b9e9f` changes `start_dhcp6c()` to report whether this attempt still owns a live client after environment-cleanup compensation. `wan6_up()` now rolls back only while `dhcp6_client_started` is true.
-- The production build exposed a missing public declaration update: `net_wan6.c` had the two-argument definition/call while `rc.h` still advertised the old one-argument prototype. Commit `e1350aa8d6345d59637942506cfd025a3f25c2dc` updates `rc.h` and adds checker assertions. Current exact-head XY-C1 is validating this correction.
-- WAN callback #47180380251 and WAN route #47180381542 passed on `e1350`; AI handoff #47180381438 and workflow-size #47180381698 passed. XY-C1 #47180380185 remains in progress at the `Build XY-C1` step.
+- Source commit `6047034b45ab26f858923ec6cff7b289922b9e9f` changes `start_dhcp6c()` to report whether this attempt still owns a live client after environment-cleanup compensation. `wan6_up()` rolls back only while `dhcp6_client_started` is true.
+- The production build exposed a missing public declaration update: `net_wan6.c` used the two-argument API while `rc.h` still advertised the old one-argument prototype. Commit `e1350aa8d6345d59637942506cfd025a3f25c2dc` updates `rc.h` and adds checker assertions. Exact add7 XY-C1 includes this corrected header and is the current source proof still pending.
+
+## VPN client route lease — source hardening committed
+
+- `add7ef178280b8345a700e9f0d88f6f63230fd1d` adds strict paired validation for optional `vpnc_rnet`/`vpnc_rmsk`: both empty is allowed; otherwise both must be valid IPv4 literals. Partial/malformed pairs return `EINVAL` before route side effects.
+- Exact add7 VPN lifecycle #47181921397 passed the route-policy GNU89/ASan/UBSan regression and `check_vpn_client_route_lease.py`. XY-C1 #47181921265 remained pending; require Build, TRX and artifact upload before L3.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect Actions for the exact VPN route-lease hardening commit. Require the `vpn-server-stability` policy/file/callback tests and source checker to pass, then verify XY-C1 Build, TRX and artifact upload for the production `vpn_client.c` change. Diagnose any failure from exact-head job logs; do not claim L3 until the production artifact exists. After the slice is green, continue the next distinct P1 item from the roadmap. Preserve the immutable backup and all DHCPv6/PID-1 fail-closed invariants.
+Fetch live `main` and inspect Actions attached to the exact VPN server peer-validation commit. Require VPN server lifecycle policy tests and source checker to pass, then verify XY-C1 Build, TRX and artifact upload for current production sources. Diagnose failed source contracts from exact-head logs. Keep DHCPv6 header/API and VPN client source L3 gates accurate; do not claim L3 until the matching product artifact is present. Preserve the frozen backup and existing fail-closed lifecycle invariants.
 

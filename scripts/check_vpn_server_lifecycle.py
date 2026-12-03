@@ -1981,6 +1981,18 @@ require("ifconfig_status = _eval(ifconfig_argv, NULL, 0, NULL);" in ipup_callbac
         "cannot disable multicast on VPN interface" in ipup_callback and
         "cleanup_failed = 1;" in ipup_callback,
         "VPN up callback must report multicast-interface configuration failures")
+require("vpn_server_lease_peer_name_valid" in lease_policy and
+        "test_vpn_server_peer_name_validation" in lease_policy_test,
+        "VPN callback peer-name bounds/control-byte policy regression missing")
+require("vpn_server_lease_peer_name_valid(peer_name)" in ipup_callback,
+        "VPN up callback must validate peer identity before persisting a lease")
+require("if (!vpn_server_lease_peer_name_valid(peer_name))" in down and
+        "route_status = EINVAL;" in down and
+        "preserving route lease" in down,
+        "VPN down callback must preserve its route lease when peer identity is absent or malformed")
+require("if (vpn_server_lease_peer_name_valid(peer_name) &&" in down and
+        "check_if_file_exist(script_name))" in down,
+        "VPN down hook must not receive a missing or malformed peer name")
 ipdown_callback=body(vpn,"ipdown_vpns_main(int argc, char **argv)")
 ordered(ipdown_callback,[
     "vpn_server_read_callback_mode_snapshot(&i_vuse, &i_cast)",

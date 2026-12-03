@@ -134,6 +134,25 @@ test_vpn_server_stop_cleanup_retries_partial_lease_cleanup(void)
 	assert(!state.firewall_present[1] && !state.route_present[1]);
 }
 
+static void
+test_vpn_server_peer_name_validation(void)
+{
+	char maximum[VPN_SERVER_LEASE_FIELD_SIZE];
+	char oversized[VPN_SERVER_LEASE_FIELD_SIZE + 1];
+	static const char with_control[] = "Alice\nSmith";
+
+	assert(!vpn_server_lease_peer_name_valid(NULL));
+	assert(!vpn_server_lease_peer_name_valid(""));
+	assert(vpn_server_lease_peer_name_valid("Alice Smith"));
+	memset(maximum, 'A', sizeof(maximum));
+	maximum[sizeof(maximum) - 1] = '\0';
+	assert(vpn_server_lease_peer_name_valid(maximum));
+	memset(oversized, 'A', sizeof(oversized));
+	oversized[sizeof(oversized) - 1] = '\0';
+	assert(!vpn_server_lease_peer_name_valid(oversized));
+	assert(!vpn_server_lease_peer_name_valid(with_control));
+}
+
 int
 main(void)
 {
@@ -157,6 +176,7 @@ main(void)
 	size_t line_length, interface_count, record_count;
 	FILE *fp;
 
+	test_vpn_server_peer_name_validation();
 	test_pppd_child_wait_requires_stop_owner_replay();
 	test_vpn_server_stop_cleanup_retries_partial_lease_cleanup();
 

@@ -1,3 +1,13 @@
+## 2026-12-04 — Validate VPN server callback peer identity before down cleanup
+
+- Beijing date: 2026-12-04 (UTC+8). Parent main SHA: `add7ef178280b8345a700e9f0d88f6f63230fd1d`.
+- Found an asymmetric callback contract: up rejects missing `PEERNAME`, but down passed `safe_getenv("PEERNAME")` unvalidated to `%s`, remote-LAN ACL lookup and optional hook argv. NULL `%s` is undefined behavior; a NULL hook argument also prematurely terminates argv.
+- Added `vpn_server_lease_peer_name_valid()` for nonempty, bounded and control-byte-free peer identities while preserving spaces supported by the lease format. Up/down callbacks share the validator. Invalid down identity now reports failure, skips peer-specific route deletion and custom hook dispatch, still attempts safe firewall permission removal, and retains the lease row for authenticated stop-owner replay using the persisted peer.
+- Added GNU89 regression coverage for NULL, empty, spaced, maximum-length, overlong and control-byte names. Extended `check_vpn_server_lifecycle.py` with the callback/source contract and updated roadmap state.
+- On exact `add7ef`, VPN server/client lifecycle #47181921397 PASS; AI docs #47181921429 PASS; workflow-size #47181921411 PASS; WAN route #47181922359 PASS; Process inventory #47181921671 PASS; HTTPD #47181921407 PASS; MiniUPnP UDP/NFQUEUE/select, 802.1x, firewall, DNSMasq, AP/router and PPP options PASS. XY-C1 #47181921265, NVRAM #47181921541 and Process umbrella #47181921883 remained pending at last poll.
+- No local build or physical router test available. L4 remains NOT VERIFIED.
+
+---
 ## 2026-12-04 — Reject incomplete VPN client remote-route selectors
 
 - Beijing date: 2026-12-04 (UTC+8). Parent main SHA: `e1350aa8d6345d59637942506cfd025a3f25c2dc`.
