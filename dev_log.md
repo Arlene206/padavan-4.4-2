@@ -1,3 +1,10 @@
+## 2026-12-03 — Acknowledge MTK ESW link events after user publication
+
+- The MTK ESW link-change ioctl previously cleared its pending bit before put_user. An invalid userspace pointer could return -EFAULT after consuming an unpublished notification. The current detect_link consumer mitigates this by forcing a WAN/LAN refresh on notification ioctl errors; this change hardens the kernel acknowledgement contract rather than claiming an existing stale-state failure in that caller.
+- Replaced the one-bit destructive read with an atomic event generation and acknowledged generation. The ioctl snapshots a generation, copies the pending boolean to userspace, and acknowledges only that captured generation after successful put_user. A copy failure does not advance acknowledgement; a link event racing the copy remains pending.
+- Added GNU89 policy coverage for no-event, failed-publication, racing-event and successful-ack cases. The switch/RAETH source contract enforces callback increment, generation snapshot, and copy-before-ack ordering.
+- Parent baa2fd5ad6840642112361f9ca60f0c519674893: AI handoff documentation #47220351155 PASS. The new kernel/policy/test slice requires fresh exact-head Actions. Physical MIPS/router L4 remains NOT VERIFIED.
+
 ## 2026-12-03 — Fix switch format-checker newline escaping
 
 - Exact-head switch CLI run #47219685662 on commit 4f9a508d71d4ad52c01b66a7a4488949979e2a4c failed at the new link-state source assertion (Python heredoc line 84). The production strings contain the two literal characters backslash+n, but the checker used a normal Python string literal, which interpreted that sequence as a newline. This was a checker bug; the C format-string corrections themselves were present.

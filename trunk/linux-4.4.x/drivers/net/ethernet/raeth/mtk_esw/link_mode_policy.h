@@ -531,4 +531,17 @@ mtk_esw_bridge_wan_power_restore_allowed(int isolation_attempted,
 	       rollback_status == 0;
 }
 
+
+/*
+ * Link-change notifications are coalesced state-refresh hints. The ioctl
+ * acknowledges only the generation it successfully copied to userspace;
+ * events arriving after the snapshot remain pending for the next poll.
+ */
+static inline int
+mtk_esw_link_change_pending(unsigned int generation,
+                            unsigned int acknowledged_generation)
+{
+    return generation != acknowledged_generation;
+}
+
 #endif /* MTK_ESW_LINK_MODE_POLICY_H */

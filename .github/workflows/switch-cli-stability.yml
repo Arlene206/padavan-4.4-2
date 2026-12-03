@@ -3609,6 +3609,35 @@ jobs:
           assert "test_mib_snapshot_propagates_each_register_failure_without_publishing" in test
           assert "counter_offsets[]" in mib_policy
 
+          event_policy = source.split(
+              "static u32 esw_status_link_changed(", 1
+          )[1].split("static void esw_status_link_changed_ack(", 1)[0]
+          event_callback = source.split(
+              "static void esw_link_status_changed_state(", 1
+          )[1].split("int esw_ioctl_init_post(", 1)[0]
+          event_ack = source.split(
+              "static void esw_status_link_changed_ack(", 1
+          )[1].split("#if defined (RAETH_GE2_MAC_TO_GPHY)", 1)[0]
+          event_ioctl = ioctl_source.split(
+              "case MTK_ESW_IOCTL_STATUS_LINK_CHANGED:", 1
+          )[1].split("case MTK_ESW_IOCTL_STATUS_SPEED_PORT:", 1)[0]
+          assert "g_port_link_change_sequence      = ATOMIC_INIT(0)" in source
+          assert "g_port_link_change_acknowledged  = ATOMIC_INIT(0)" in source
+          assert "atomic_read(&g_port_link_change_sequence)" in event_policy
+          assert "atomic_read(&g_port_link_change_acknowledged)" in event_policy
+          assert "mtk_esw_link_change_pending(" in event_policy
+          assert "atomic_inc(&g_port_link_change_sequence)" in event_callback
+          assert "atomic_set(&g_port_link_change_acknowledged, snapshot_generation)" in event_ack
+          assert "test_link_change_generation_ack_preserves_unpublished_events" in test
+          assert "test_link_change_generation_ack_preserves_unpublished_events();" in test
+          copy_at = event_ioctl.index("if (put_user(uint_result")
+          copy_error_at = event_ioctl.index("ioctl_result = -EFAULT;", copy_at)
+          ack_at = event_ioctl.index("esw_status_link_changed_ack(snapshot_generation)")
+          assert copy_at < copy_error_at < ack_at
+          assert "if (uint_result)" in event_ioctl[copy_error_at:ack_at]
+          assert "atomic_cmpxchg(&g_port_link_changed" not in source
+          print("MTK ESW link-change generation is acknowledged only after successful userspace publication: PASS")
+
           cl45_read = mdio_driver.split("u32 mii_mgr_read_cl45", 1)[1].split(
               "u32 mii_mgr_write_cl45", 1
           )[0]

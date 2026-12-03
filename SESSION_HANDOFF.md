@@ -2,52 +2,42 @@
 
 # Cross-session execution mandate
 
-This repository is maintained as one continuous development effort across ChatGPT sessions. Resume from the live Git state and this checkpoint; do not repeat completed audits. For each independent logical defect, modify source, add regression coverage, validate, create one complete Git tree and one atomic commit, then update `main` only with `force=false` and an expected-head SHA. Never rewrite or force-push the backup branch. Continue independent work while Actions are pending. Before context exhaustion, leave the next exact task, commit SHA, test results, and CI state here.
+This repository is maintained as one continuous development effort across ChatGPT sessions. Resume from the live Git state and this checkpoint; do not repeat completed audits. For each independent logical defect, modify source, add regression coverage, validate, create one complete Git tree and one atomic commit, then update main only with force=false and an expected-head SHA. Never rewrite or force-push the backup branch. Continue independent work while Actions are pending. Before context exhaustion, leave the next exact task, commit SHA, test results, and CI state here.
+
+## Mandatory handoff checkpoint
+
+Every session must read the current Git state, update this handoff with the exact next action, and retain a useful, verifiable record. The checkpoint is mandatory; a document edit is conditional.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`
-- Live `main`: `cea62b99f601e860eedb1752e905a625aca8c3f5`
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807` (do not modify).
-- Latest main commits:
-- `cea62b99f601e860eedb1752e905a625aca8c3f5` — test(switch): preserve escaped C literals in source checks
-- `42ca34f56adbdbc1d4f8eac8cdc5815de105789f` — fix(busybox): reject signed PAX record lengths
-- `4f9a508d71d4ad52c01b66a7a4488949979e2a4c` — fix(switch): match diagnostics to unsigned values
-- `ad2f8da3b1405075267ab1e28f49f53a6d1686ba` — test(switch): align HTTPD PVID source contract
-- `7c87ec40d5fe4c3cccf8fa5a616c89e5bf78064c` — fix(switch): use unsigned PVID output format
-- `5c1938ec1a8db554b3fff33ee198144e898ba0d7` — fix(busybox): validate PAX record lengths before narrowing
-- `e701ad6f9262b827b7422527f785dc069749f611` — fix(switch): reject invalid static IGMP port indexes
-- `4a8ba8657340d8c7ea5f4b56539af339ee9b2ac3` — fix(busybox): avoid redundant tar checksum range check
-- Main was read from GitHub immediately before this checkpoint; all new writes must use its then-current SHA as `expected_sha`.
+- Repository: Arlene206/padavan-4.4-2
+- Main parent before this live checkpoint: baa2fd5ad6840642112361f9ca60f0c519674893.
+- Frozen backup: backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184b9597ca5bf334b8080e5807 (read-only).
+- Recent source fixes include MTK/RTL static IGMP router-port validation (e701ad6f9262b827b7422527f785dc069749f611), unsigned PVID formatting (7c87ec40d5fe4c3cccf8fa5a616c89e5bf78064c), unsigned switch diagnostics (4f9a508d71d4ad52c01b66a7a4488949979e2a4c), and strict signed-PAX record length rejection (42ca34f56adbdbc1d4f8eac8cdc5815de105789f).
+- Latest exact-head workflow on the parent: AI handoff documentation #47220351155 completed SUCCESS. Previous switch CLI #47220242413 and BusyBox TAR #47219814424 results apply only to their own SHAs.
 
 ## Active task
 
-- Current code slice: strict PAX record-length grammar. `process_pax_hdr()` now validates that the first record-length byte is an ASCII decimal digit before calling `bb_strtou()`; this rejects libc-accepted `+11 size=1\\n` forms. Added a policy unit regression for digits/signs/space/NUL and an archive-level malformed-record fixture that must not affect the next member.
-- Commit: `42ca34f56adbdbc1d4f8eac8cdc5815de105789f`.
-- Immediate validation status for that exact SHA: XY-C1 Firmware Validation: in_progress; AI handoff documentation contract: completed/success; MiniUPnP UDP datagram receive framing regression: completed/success; MiniUPnP select descriptor bounds regression: completed/success; MiniUPnP NFQUEUE SSDP packet framing regression: completed/success; BusyBox tar extended-header bounds regression: completed/success; 802.1x event-loop signal and descriptor safety: completed/success; Process lifecycle inventory - 42ca34f56adbdbc1d4f8eac8cdc5815de105789f: completed/success; USB storage hotplug stability regression: completed/success; NVRAM transaction boundary audit: completed/success.
-- Related source-contract maintenance: `.github/workflows/httpd-security.yml` was updated in `ad2f8da3b1405075267ab1e28f49f53a6d1686ba` to require the new unsigned PVID diagnostic format `%u` rather than stale `%d`. Exact-head workflow status: MiniUPnP UDP datagram receive framing regression: completed/success; AI handoff documentation contract: completed/success; GitHub Actions Workflow File Size Guard: completed/success; MiniUPnP select descriptor bounds regression: completed/success; 802.1x event-loop signal and descriptor safety: completed/success; HTTPD Authentication and Security Regression: completed/success; MiniUPnP NFQUEUE SSDP packet framing regression: completed/success.
-- The switch CLI source regression on earlier commit `4f9a508d71d4ad52c01b66a7a4488949979e2a4c` reported a failure; investigate its exact failing assertion/log before claiming the switch CLI slice is validated. Do not infer failure cause from the commit title.
+- Current code slice: MTK ESW link-change event publication. The ioctl previously cleared its pending flag before put_user; a bad userspace pointer could consume a notification without publishing its value.
+- The current detect_link consumer already refreshes WAN/LAN samples when the notification ioctl fails. This change strengthens the kernel API contract, not an observed stale-state failure in the existing caller.
+- The driver now uses an event generation plus an acknowledged generation. It publishes a boolean snapshot first and acknowledges only the captured generation after successful put_user; failed publication and events racing the copy remain pending.
+- Added GNU89 policy regression and exact workflow source assertions. Commit is being created from parent baa2fd5ad6840642112361f9ca60f0c519674893.
 
 ## Verification boundary
 
-- BusyBox TAR extended-header host regression passed on `5c1938ec1a8db554b3fff33ee198144e898ba0d7` (workflow run `#47218699356`), including fixed-width octal parsing, owner/device narrowing, mtime/time_t handling, checksum parsing, and oversized PAX length-before-narrowing regression.
-- The signed-PAX-prefix follow-up is a newer change and is not considered validated until the exact `42ca34f56adbdbc1d4f8eac8cdc5815de105789f` Actions result is completed and green.
-- The HTTPD contract update is not considered validated until its exact-head run for `ad2f8da3b1405075267ab1e28f49f53a6d1686ba` is green.
-- Earlier verified slices: NDIS USB WAN failure rollback (`2e2b35843eb022157aedcc9588cd23383aea37fe`); UPnP lifecycle checker translation-unit correction (`087a8bf8b080755cdedceaa99f4db39a2179f8a2`); BusyBox negative base-256 mtime, strict octal, owner/device/time_t, character/block device, and checksum regression commits listed in history below.
-- Host CI does not establish MIPS firmware build, hardware boot, USB modem operation, or physical-router runtime correctness. Record those separately when a firmware workflow completes or a device test is performed.
+- Parent AI handoff documentation #47220351155: SUCCESS on baa2fd5ad6840642112361f9ca60f0c519674893.
+- Prior switch CLI #47220242413: SUCCESS on cea62b99f601e860eedb1752e905a625aca8c3f5; BusyBox TAR #47219814424: SUCCESS on 42ca34f56adbdbc1d4f8eac8cdc5815de105789f. Neither validates the new event-publication slice.
+- Exact-head switch/RAETH Actions for this change have not run yet. Firmware L3 requires same-SHA Build, TRX verification and artifact upload. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Read live `main` and its exact-head Actions for `cea62b99f601e860eedb1752e905a625aca8c3f5`; first inspect the BusyBox TAR extended-header workflow for `42ca34f56adbdbc1d4f8eac8cdc5815de105789f`.
-2. If that run fails, inspect the failing step log and fix only the demonstrated regression; if pending, work the independent switch CLI source-contract failure from `4f9a508d71d4ad52c01b66a7a4488949979e2a4c`.
-3. Recheck the exact-head HTTPD PVID contract run for `ad2f8da3b1405075267ab1e28f49f53a6d1686ba`. Keep each fix atomic and refresh this checkpoint only when substantive state changes.
+Fetch current main and frozen backup. Inspect exact-head switch/RAETH policy and AI handoff Actions for the MTK ESW event-generation change. Verify put_user failure leaves acknowledgement unchanged and a link event racing successful publication remains pending. Check same-SHA XY-C1 Build/TRX/artifact results if triggered; do not claim L3 or L4 without evidence.
 
 ## Documentation anti-churn guard
 
-Do not rewrite architecture documents for cosmetic reasons. Update the handoff only for a changed active task, commit SHA, test/CI boundary, branch state, or exact next action. Preserve historical sections below this live checkpoint.
+Keep this live prefix current and concise; append one engineering-log entry per logical code fix. Preserve detailed historical records below the prefix and do not repeat completed audits.
 
 ---
-
 
 ## 2026-12-03 follow-up — TAR numeric parsing hardening
 

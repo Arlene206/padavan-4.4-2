@@ -1122,6 +1122,38 @@ test_bridge_wan_phy_restore_is_fail_closed_after_partial_transition(void)
 	assert(!mtk_esw_bridge_wan_power_restore_allowed(1, 1, 1));
 }
 
+static void
+test_link_change_generation_ack_preserves_unpublished_events(void)
+{
+	unsigned int generation = 0U;
+	unsigned int acknowledged_generation = 0U;
+	unsigned int snapshot_generation;
+
+	assert(!mtk_esw_link_change_pending(generation,
+					    acknowledged_generation));
+
+	generation++;
+	snapshot_generation = generation;
+	assert(mtk_esw_link_change_pending(generation,
+					   acknowledged_generation));
+
+	/* Failed user copy: acknowledgement remains unchanged. */
+	assert(mtk_esw_link_change_pending(generation,
+					   acknowledged_generation));
+
+	/* A new event races publication of the first snapshot. */
+	generation++;
+	acknowledged_generation = snapshot_generation;
+	assert(mtk_esw_link_change_pending(generation,
+					   acknowledged_generation));
+
+	snapshot_generation = generation;
+	acknowledged_generation = snapshot_generation;
+	assert(!mtk_esw_link_change_pending(generation,
+					    acknowledged_generation));
+}
+
+
 int
 main(void)
 {
@@ -1163,6 +1195,7 @@ main(void)
 	test_forced_final_write_failure_is_not_hidden_after_delay();
 	test_invalid_io_and_boolean_arguments_are_rejected();
 	test_bridge_wan_phy_restore_is_fail_closed_after_partial_transition();
+	test_link_change_generation_ack_preserves_unpublished_events();
 	puts("MTK ESW link-mode, MAC-table and bridge power-safety policies: PASS");
 	return 0;
 }

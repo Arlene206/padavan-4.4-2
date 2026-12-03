@@ -104,7 +104,8 @@ static u32 g_vlan_rule_user[SWAPI_VLAN_RULE_NUM] = {0x0, 0x0, 0x0, 0x0, 0x0, 0x0
 
 static atomic_t g_switch_inited                  = ATOMIC_INIT(0);
 static atomic_t g_switch_allow_irq               = ATOMIC_INIT(0);
-static atomic_t g_port_link_changed              = ATOMIC_INIT(0);
+static atomic_t g_port_link_change_sequence      = ATOMIC_INIT(0);
+static atomic_t g_port_link_change_acknowledged  = ATOMIC_INIT(0);
 
 static bwan_member_t g_bwan_member[SWAPI_WAN_BRIDGE_NUM][ESW_EPHY_ID_MAX+1];
 
@@ -1440,9 +1441,24 @@ static int esw_status_link_ports(int is_wan_ports, u32 *link)
 	return 0;
 }
 
-static u32 esw_status_link_changed(void)
+static u32 esw_status_link_changed(int *snapshot_generation)
 {
-	return atomic_cmpxchg(&g_port_link_changed, 1, 0);
+	int generation;
+
+	if (!snapshot_generation)
+		return 0;
+
+	generation = atomic_read(&g_port_link_change_sequence);
+	*snapshot_generation = generation;
+
+	return mtk_esw_link_change_pending(
+		(unsigned int)generation,
+		(unsigned int)atomic_read(&g_port_link_change_acknowledged));
+}
+
+static void esw_status_link_changed_ack(int snapshot_generation)
+{
+	atomic_set(&g_port_link_change_acknowledged, snapshot_generation);
 }
 
 #if defined (RAETH_GE2_MAC_TO_GPHY)
@@ -2140,7 +2156,7 @@ static void esw_link_status_changed_state(u32 port_id, int port_link)
 	u32 wan_ports_mask;
 
 	if (port_id <= ESW_EPHY_ID_MAX)
-		atomic_set(&g_port_link_changed, 1);
+		atomic_inc(&g_port_link_change_sequence);
 
 	/* only printk wan link change */
 	wan_ports_mask = get_ports_mask_wan(0, 1);

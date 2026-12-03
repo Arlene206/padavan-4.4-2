@@ -98,12 +98,18 @@ static long mtk_esw_ioctl(struct file *file, unsigned int req, unsigned long arg
 		}
 		break;
 	case MTK_ESW_IOCTL_STATUS_LINK_CHANGED: /* used by rc */
-		uint_result = esw_status_link_changed();
+	{
+		int snapshot_generation;
+
+		uint_result = esw_status_link_changed(&snapshot_generation);
 		if (put_user(uint_result, (unsigned int __user *)arg)) {
 			ioctl_result = -EFAULT;
 			break;
 		}
+		if (uint_result)
+			esw_status_link_changed_ack(snapshot_generation);
 		break;
+	}
 
 	case MTK_ESW_IOCTL_STATUS_SPEED_PORT: /* used by rc */
 		ioctl_result = esw_status_speed_port_uapi(uint_param, &uint_result);
