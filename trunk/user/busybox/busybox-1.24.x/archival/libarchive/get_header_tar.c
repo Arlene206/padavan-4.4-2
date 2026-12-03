@@ -373,7 +373,7 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 	parse_names = (tar.typeflag >= '0' && tar.typeflag <= '7');
 
 	/* Fixed-width numeric parsing leaves all neighboring header fields intact. */
-	if (tar.devmajor[0]) {
+	if (tar.typeflag == '3' || tar.typeflag == '4') {
 		unsigned long long minor_value = GET_OCTAL(tar.devminor);
 		unsigned long long major_value = GET_OCTAL(tar.devmajor);
 		unsigned int minor, major;

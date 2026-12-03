@@ -51,6 +51,7 @@ def main():
             "shared size predicate must reject negative and oversized values")
     require("bb_tar_uid_value_to_uid_t" in policy
             and "bb_tar_gid_value_to_gid_t" in policy
+            and "if (tar.typeflag == '3' || tar.typeflag == '4')" in parser
             and "bb_tar_device_component_to_uint" in policy
             and "(unsigned long long)converted != value" in policy
             and "value > UINT_MAX" in policy,
@@ -265,6 +266,10 @@ def main():
             and "test_pax_record_length_covers_length_prefix" in unit
             and "BB_TAR_EXTENDED_HEADER_MAX_SIZE" in unit,
             "unit regression must cover zero, limit, limit+1 and negative sizes")
+    require("assert_out_of_range_device_components_are_rejected" in integration
+            and "out-of-range %s device minor was ignored or truncated" in integration
+            and "TAR device number fields must be exactly 8 bytes" in integration,
+            "archive integration must reject out-of-range device minors even when major is zero")
     require("assert_out_of_range_owner_ids_are_rejected" in integration
             and "out-of-range tar %s was truncated to a different owner" in integration
             and 'b"\\x80\\x00\\x00\\x01\\x00\\x00\\x00\\x00"' in integration,

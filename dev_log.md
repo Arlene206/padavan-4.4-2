@@ -760,3 +760,10 @@
 - Added checked uid_t/gid_t round-trip conversions and an explicit UINT_MAX bound for device components. Invalid metadata now fails closed before the file header is used for chown() or mknod().
 - Added policy tests for the host's actual uid_t/gid_t width, device component limits and unchanged outputs on failure. Archive tests exercise base-256 uid=2^32 and gid=2^32 and require rejection before member creation.
 - Exact-head BusyBox tar CI must pass before this slice is considered complete.
+
+
+## 2026-12-03 — Validate device numbers for character and block TAR members
+
+- The device-number parser was previously gated only by `tar.devmajor[0]`. A valid zero major encoded as an all-NUL field therefore bypassed parsing of a nonzero (or out-of-range) minor. Character/block members could silently become device 0:0 or reach `mknod()` with default metadata.
+- Parse major/minor fields based on the device node typeflag (`3` or `4`) instead of testing the first byte of the major field. Both components now pass the checked unsigned conversion before `makedev()`.
+- Added archive regressions for both character and block members with an all-NUL zero major and a base-256 minor of 2^32. They require the parser's explicit range diagnostic and verify no member was created.

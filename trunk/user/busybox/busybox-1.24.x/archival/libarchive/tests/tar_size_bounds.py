@@ -24,13 +24,16 @@ def make_pax_record(key, value):
 
 def make_header(name, typeflag, size_field, linkname=b"", mode=0o644,
                 mtime_field=b"00000000000\0", uid_field=b"0000000\0",
-                gid_field=b"0000000\0"):
+                gid_field=b"0000000\0", devmajor_field=b"0000000\0",
+                devminor_field=b"0000000\0"):
     if len(size_field) != 12:
         raise ValueError("TAR size field must be exactly 12 bytes")
     if len(mtime_field) != 12:
         raise ValueError("TAR mtime field must be exactly 12 bytes")
     if len(uid_field) != 8 or len(gid_field) != 8:
         raise ValueError("TAR uid and gid fields must be exactly 8 bytes")
+    if len(devmajor_field) != 8 or len(devminor_field) != 8:
+        raise ValueError("TAR device number fields must be exactly 8 bytes")
     if len(linkname) > 100:
         raise ValueError("TAR linkname must fit its 100-byte header field")
     header = bytearray(512)
@@ -45,6 +48,8 @@ def make_header(name, typeflag, size_field, linkname=b"", mode=0o644,
     header[157:257] = linkname.ljust(100, b"\0")
     header[257:263] = b"ustar\0"
     header[263:265] = b"00"
+    header[329:337] = devmajor_field
+    header[337:345] = devminor_field
     checksum = sum(header)
     header[148:156] = ("%06o\0 " % checksum).encode("ascii")
     return bytes(header)
@@ -1966,6 +1971,37 @@ def assert_out_of_range_owner_ids_are_rejected(busybox):
                 raise AssertionError("out-of-range tar %s created a member" % field_name)
 
 
+def assert_out_of_range_device_components_are_rejected(busybox):
+    oversized = b"\x80\x00\x00\x01\x00\x00\x00\x00"
+    blank_major = b"\0" * 8
+    for typeflag, label in ((b"3", "character"), (b"4", "block")):
+        with tempfile.TemporaryDirectory(
+                prefix="busybox-tar-device-overflow-") as directory:
+            root = pathlib.Path(directory)
+            archive = root / "device-overflow.tar"
+            output = root / "output"
+            output.mkdir()
+            header = make_header(
+                "device-overflow", typeflag, octal_field(0, 12),
+                devmajor_field=blank_major, devminor_field=oversized
+            )
+            archive.write_bytes(header + bytes(1024))
+            result = run_tar(busybox, archive, output)
+            if result.returncode == 0:
+                raise AssertionError(
+                    "out-of-range %s device minor was ignored or truncated" % label
+                )
+            if "tar device number exceeds supported range" not in result.stderr:
+                raise AssertionError(
+                    "out-of-range %s device minor failed after parsing instead of "
+                    "being rejected by the numeric-field guard: %s" %
+                    (label, result.stderr)
+                )
+            extracted = output / "device-overflow"
+            if extracted.exists() or extracted.is_symlink():
+                raise AssertionError("out-of-range %s device node was created" % label)
+
+
 def assert_negative_base256_mtime_remains_supported(busybox):
     with tempfile.TemporaryDirectory(
             prefix="busybox-tar-negative-base256-mtime-") as directory:
@@ -2030,6 +2066,7 @@ def main():
         "negative base-256 size -2^64 wrapping to 0",
     )
     assert_out_of_range_owner_ids_are_rejected(busybox)
+    assert_out_of_range_device_components_are_rejected(busybox)
     assert_negative_base256_mtime_remains_supported(busybox)
     assert_malformed_pax_length_does_not_skip_following_member(busybox)
     assert_malformed_pax_record_boundaries_are_rejected(busybox)
