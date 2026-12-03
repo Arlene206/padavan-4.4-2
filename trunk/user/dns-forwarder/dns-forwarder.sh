@@ -1,6 +1,6 @@
 #!/bin/sh
 
-PROCESS_LIFECYCLE_LIB="${PROCESS_LIFECYCLE_LIB:-/usr/lib/process_lifecycle.sh}"
+PROCESS_LIFECYCLE_LIB="/usr/lib/process_lifecycle.sh"
 if [ ! -r "$PROCESS_LIFECYCLE_LIB" ]; then
   logger -t "DNS Forwarder" "process lifecycle helper is unavailable"
   exit 127
@@ -8,7 +8,7 @@ fi
 . "$PROCESS_LIFECYCLE_LIB" || exit 127
 
 # Match the exact executable, not merely a process comm name accepted by pidof.
-dns_forwarder_bin="${DNS_FORWARDER_BIN:-/usr/bin/dns-forwarder}"
+dns_forwarder_bin="/usr/bin/dns-forwarder"
 dns_forwarder_lifecycle_lock_path() {
   echo /tmp/.dns-forwarder.lifecycle.lock
 }
