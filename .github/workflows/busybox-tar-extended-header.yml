@@ -55,26 +55,15 @@ jobs:
         run: |
           set -eu
           BB_DIR=trunk/user/busybox/busybox-1.24.x
-          # Keep this host-only build minimal: unrelated applets depend on
-          # target firmware headers or host RPC/date APIs unavailable on CI.
+          # Keep this host-only build minimal; target-only firmware applets are not needed.
           make -C "$BB_DIR" allnoconfig
           sed -i \
             -e 's/^# CONFIG_TAR is not set$/CONFIG_TAR=y/' \
             -e 's/^# CONFIG_FEATURE_TAR_GNU_EXTENSIONS is not set$/CONFIG_FEATURE_TAR_GNU_EXTENSIONS=y/' \
             "$BB_DIR/.config"
           yes "" | make -C "$BB_DIR" oldconfig
-          grep -q '^CONFIG_TAR=y
-      - name: Exercise malformed and oversized GNU/PAX archives
-        run: |
-          python3 trunk/user/busybox/busybox-1.24.x/archival/libarchive/tests/tar_size_bounds.py \
-            "$GITHUB_WORKSPACE/trunk/user/busybox/busybox-1.24.x/busybox"
- "$BB_DIR/.config"
-          grep -q '^CONFIG_FEATURE_TAR_GNU_EXTENSIONS=y
-      - name: Exercise malformed and oversized GNU/PAX archives
-        run: |
-          python3 trunk/user/busybox/busybox-1.24.x/archival/libarchive/tests/tar_size_bounds.py \
-            "$GITHUB_WORKSPACE/trunk/user/busybox/busybox-1.24.x/busybox"
- "$BB_DIR/.config"
+          grep -q '^CONFIG_TAR=y$' "$BB_DIR/.config"
+          grep -q '^CONFIG_FEATURE_TAR_GNU_EXTENSIONS=y$' "$BB_DIR/.config"
           make -C "$BB_DIR" -j2 busybox
       - name: Exercise malformed and oversized GNU/PAX archives
         run: |
