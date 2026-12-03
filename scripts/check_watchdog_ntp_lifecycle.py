@@ -395,31 +395,28 @@ assert "watchdog_notification_state_commit" in _schedule_policy
 assert "test_scheduled_state_commits_only_after_pid1_accepts_notification" in _schedule_test
 
 
-# The watchdog's SIGUSR1 band selector must be persisted before the signal;
-# on NVRAM failure, skip the signal instead of reusing a stale band identifier.
+# A dedicated standard signal identifies each Wi-Fi band. Avoid shared NVRAM
+# selector state: concurrent 2.4/5 GHz events must remain independently pending.
 _wifi_signal_policy = read("trunk/user/rc/src/watchdog_signal_policy.h")
 _wifi_signal_test = read("trunk/user/rc/src/tests/watchdog_signal_policy.c")
 _wifi_notify = function_body(_ntp_watchdog, "notify_watchdog_wifi(int is_5ghz)")
-assert "watchdog_wifi_notification_should_signal(state_status)" in _wifi_notify
-assert _wifi_notify.index('nvram_set_int_temp("wd_notify_id", wd_notify_id)') < _wifi_notify.index(
-    "watchdog_wifi_notification_should_signal(state_status)"
-) < _wifi_notify.index('process_pidfile_signal(WD_PID_FILE, "watchdog", SIGUSR1)')
-assert "refusing SIGUSR1 with stale band state" in _wifi_notify
-assert "watchdog_wifi_notification_should_signal" in _wifi_signal_policy
-assert "test_wifi_signal_requires_published_band_selector" in _wifi_signal_test
+assert "watchdog_wifi_signal_number(is_5ghz)" in _wifi_notify
+assert 'process_pidfile_signal(WD_PID_FILE, "watchdog", signal_number)' in _wifi_notify
+assert "nvram_set_int_temp" not in _wifi_notify
+assert "wd_notify_id" not in _ntp_watchdog
+assert "return is_5ghz ? SIGUSR2 : SIGUSR1;" in _wifi_signal_policy
+assert "test_wifi_band_signals_are_independent" in _wifi_signal_test
+assert "case SIGUSR1:" in _wifi_signal_policy
+assert "case SIGUSR2:" in _wifi_signal_policy
+assert "WD_PENDING_WIFI2_STATE" in _wifi_signal_policy
+assert "WD_PENDING_WIFI5_STATE" in _wifi_signal_policy
 
 
-# The receiving watchdog side also validates the persisted band selector
-# before dispatch. Checked-read errors and unknown IDs must not update either band.
-_wifi_dispatch = function_body(_ntp_watchdog, "watchdog_on_sigusr1(void)")
-assert "watchdog_nvram_read_int_status(" in _wifi_dispatch
-assert "int wd_notify_id = 0, is_5ghz;" in _wifi_dispatch
-assert "watchdog_wifi_notification_band_status(" in _wifi_dispatch
-assert _wifi_dispatch.index("watchdog_nvram_read_int_status(") < _wifi_dispatch.index(
-    "watchdog_wifi_notification_band_status("
-)
-assert _wifi_dispatch.index("watchdog_wifi_notification_band_status(") < _wifi_dispatch.index(
-    "update_svc_status_wifi5()"
-)
-assert 'nvram_get_int("wd_notify_id")' not in _wifi_dispatch
-assert "test_wifi_signal_band_dispatch_requires_checked_recognized_selector" in _wifi_signal_test
+# Each receiver is band-specific and performs no selector read or other
+# persistent-state lookup before dispatching its own cached-state update.
+_wifi2_dispatch = function_body(_ntp_watchdog, "watchdog_on_wifi2_signal(void)")
+_wifi5_dispatch = function_body(_ntp_watchdog, "watchdog_on_wifi5_signal(void)")
+assert "update_svc_status_wifi2();" in _wifi2_dispatch
+assert "update_svc_status_wifi5();" in _wifi5_dispatch
+assert "nvram_" not in _wifi2_dispatch
+assert "nvram_" not in _wifi5_dispatch
