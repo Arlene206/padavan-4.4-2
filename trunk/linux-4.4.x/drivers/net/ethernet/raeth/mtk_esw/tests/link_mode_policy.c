@@ -1169,6 +1169,20 @@ test_link_change_generation_ack_preserves_unpublished_events(void)
 
 
 static void
+test_vlan_untag_mask_must_be_subset_of_member_mask(void)
+{
+	const unsigned int valid_mask = 0xC03FU;
+
+	assert(mtk_esw_vlan_port_masks_are_valid(0U, 0U, valid_mask));
+	assert(mtk_esw_vlan_port_masks_are_valid(0x03U, 0x01U, valid_mask));
+	assert(mtk_esw_vlan_port_masks_are_valid(0xC03FU, 0xC03FU, valid_mask));
+	assert(!mtk_esw_vlan_port_masks_are_valid(0x01U, 0x03U, valid_mask));
+	assert(!mtk_esw_vlan_port_masks_are_valid(0x01U, 0x40U, valid_mask));
+	assert(!mtk_esw_vlan_port_masks_are_valid(0x01U, 0x10000U, valid_mask));
+}
+
+
+static void
 test_uapi_port_mask_rejects_unknown_bits(void)
 {
 	const unsigned int valid_mask = 0xC03FU;
@@ -1258,6 +1272,7 @@ main(void)
 	test_status_port_id_rejects_invalid_uapi_sentinel();
 	test_vlan_accept_mode_rejects_unknown_selectors();
 	test_uapi_port_mask_rejects_unknown_bits();
+	test_vlan_untag_mask_must_be_subset_of_member_mask();
 	puts("MTK ESW link-mode, MAC-table and bridge power-safety policies: PASS");
 	return 0;
 }

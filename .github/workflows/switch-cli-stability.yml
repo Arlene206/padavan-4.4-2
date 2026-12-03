@@ -3668,10 +3668,14 @@ jobs:
           vlan_create = source.split("static int vlan_create_entry(", 1)[1].split(
               "static int change_port_link_mode_uapi(", 1
           )[0]
-          assert vlan_create.count("mtk_esw_port_mask_is_valid(") == 2
+          vlan_masks_guard = vlan_create.index("mtk_esw_vlan_port_masks_are_valid(")
+          vlan_masks_translate = vlan_create.index("get_ports_mask_from_uapi(")
+          assert vlan_masks_guard < vlan_masks_translate
           assert "vlan4k_mask & 0xFFFFU" in vlan_create
           assert "(vlan4k_mask >> 16) & 0xFFFFU" in vlan_create
+          assert "(untag_mask & ~member_mask) == 0U" in policy
           assert "test_uapi_port_mask_rejects_unknown_bits();" in test
+          assert "test_vlan_untag_mask_must_be_subset_of_member_mask();" in test
           assert "mtk_esw_port_mask_is_valid(~0U, valid_mask)" in test
           print("MTK ESW mask ioctls reject reserved UAPI port bits before hardware access: PASS")
 

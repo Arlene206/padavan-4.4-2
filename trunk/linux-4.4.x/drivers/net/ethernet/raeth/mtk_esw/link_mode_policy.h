@@ -565,6 +565,17 @@ mtk_esw_port_mask_is_valid(unsigned int port_mask, unsigned int valid_mask)
 	return (port_mask & ~valid_mask) == 0U;
 }
 
+/* VLAN untagged ports must be a subset of the VLAN member ports. */
+static inline int
+mtk_esw_vlan_port_masks_are_valid(unsigned int member_mask,
+				  unsigned int untag_mask,
+				  unsigned int valid_mask)
+{
+	return mtk_esw_port_mask_is_valid(member_mask, valid_mask) &&
+	       mtk_esw_port_mask_is_valid(untag_mask, valid_mask) &&
+	       (untag_mask & ~member_mask) == 0U;
+}
+
 /*
  * VLAN rules use VID[11:0], priority[18:16] and tagged[24].
  * All other bits are reserved and must not be silently cached.

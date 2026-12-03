@@ -1804,10 +1804,10 @@ static int vlan_create_entry(u32 vlan4k_info, u32 vlan4k_mask, int set_port_vid)
 	u32 mask_member, mask_untag;
 	int status;
 
-	if (!mtk_esw_port_mask_is_valid(vlan4k_mask & 0xFFFFU,
-					SWAPI_PORTMASK_VALID) ||
-	    !mtk_esw_port_mask_is_valid((vlan4k_mask >> 16) & 0xFFFFU,
-					SWAPI_PORTMASK_VALID))
+	if (!mtk_esw_vlan_port_masks_are_valid(
+		    vlan4k_mask & 0xFFFFU,
+		    (vlan4k_mask >> 16) & 0xFFFFU,
+		    SWAPI_PORTMASK_VALID))
 		return -EINVAL;
 
 	cvid = (vlan4k_info & 0x0FFF);
