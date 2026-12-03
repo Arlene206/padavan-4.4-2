@@ -99,6 +99,7 @@ lifecycle_lock_prepare = function_body(source, "aliddns_lifecycle_lock_prepare()
 lifecycle_lock_execute = function_body(source, "aliddns_lifecycle_lock_execute() {")
 lifecycle_control_start = function_body(source, "aliddns_lifecycle_control_start() {")
 lifecycle_locked_action = function_body(source, "aliddns_lifecycle_locked_action() {")
+lifecycle_lock_run = function_body(source, "aliddns_lifecycle_lock_run() {")
 
 status_action = lifecycle_locked_action.split('status)', 1)[1].split('start|restart)', 1)[0]
 require("aliddns_find_keeper_pids" in status_action and
@@ -119,7 +120,6 @@ require("0|3|4) return" in lifecycle_lock_run and
         "status must fail closed for lock setup and unexpected execution results")
 require("start|stop|restart|check|status)" in source,
         "public dispatcher must route status through the lifecycle lock")
-lifecycle_lock_run = function_body(source, "aliddns_lifecycle_lock_run() {")
 keeper_pid_matches = function_body(source, "aliddns_keeper_pid_matches() {")
 find_keeper_pids = function_body(source, "aliddns_find_keeper_pids() {")
 keeper_collect_matches = function_body(source, "aliddns_keeper_collect_matches() {")

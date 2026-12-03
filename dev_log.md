@@ -1,3 +1,11 @@
+## 2026-12-03 — Repair exact-SHA source-contract regressions
+
+- Exact SHA `792c7e65dc585f6f04063f0c1fdaa35998365de5`: Process fail-closed #47072051735 failed only in the C snapshot policy test because index 6 was asserted twice in the 16-slot reverse-order fixture; XY-C1 #47072050869 stopped in the notification checker because it incorrectly searched for APP_WIREGUARD in the outer snapshot body rather than its dedicated helper.
+- The next main commit `8b00a27322c87564558aa3ff683cedcd557b0953` added the independent AliDDNS read-only keeper status action. Its shell lifecycle regressions (including status RUNNING/ABSENT/UNKNOWN and lock failure) passed, but AliDDNS API transport run #47073043455 failed in the source checker with a Python NameError: `lifecycle_lock_run` was referenced before assignment. This patch corrects that declaration order.
+- The current patch corrects the C array indices 0–15, removes only the wrongly-scoped APP_WIREGUARD checker assertion, and fixes the AliDDNS checker NameError. No local tests/build are available; new exact-SHA Actions are required.
+
+---
+
 ## 2026-12-03 — Add fail-closed AliDDNS keeper status
 
 - Added `/usr/bin/aliddns.sh status` under the existing lifecycle flock. It returns 0 for an exact keeper match, 3 only for a complete inventory with no keeper, and 4 when procfs/process identity cannot be confirmed. Lock path, setup, missing flock, contention/timeout and unexpected wrapper results fail closed to UNKNOWN.

@@ -2,32 +2,31 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; default branch `main`.
-- Source base for current WireGuard slice: `567bdb1a68b55d5892900857debc741889045e61`. This parent contains the Ralink IAPP rollback commit `567bdb1a68b55d5892900857debc741889045e61`; the WireGuard source commit and exact-head CI results will be recorded in a follow-up checkpoint.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains read-only; do not move, rewrite, delete or use as a development branch.
-- IAPP rollback on parent SHA `567bdb1a68b55d5892900857debc741889045e61`: Process inventory and lifecycle fail-closed regression #47070580409 SUCCESS; AI handoff docs #47070580084 SUCCESS. Its IAPP-specific daemon lifecycle, selective rollback C regression and notification status checks all passed. XY-C1 Firmware Validation #47070580812 was still IN_PROGRESS at the last check (exact parent SHA); no L3 firmware completion claim until Build/TRX/artifact checks all pass.
-- IAPP support records pre-flash process state using its existing exact-process `iappd.sh test` action, fails closed on UNKNOWN, and restores a previously running daemon only after confirmed absence; its normal start reconciles TCP/UDP firewall rules.
-- This slice adds WireGuard rollback using the managed `wg0` interface as the service identity. New read-only `wireguard.sh status`: 0=interface present, 3=confirmed absent, 4=inspection error/unknown. Firmware snapshot always fills the policy slot (ABSENT if APP_WIREGUARD is not compiled); a real status error aborts before teardown. Restore requires an originally present interface and current confirmed absence, then calls the existing `start_wireguard()` to preserve the NVRAM enable gate and verifies wg0. The reverse teardown sequence places WireGuard after ZeroTier and before AliyunDrive during restore.
-- No local checkout, compiler/test binary or physical router is available. Do not claim local C/shell tests or build. Firmware L3 remains NOT VERIFIED until exact-source XY-C1 Build, TRX verification and artifact upload pass; physical L4 remains NOT VERIFIED.
+- Repository `Arlene206/padavan-4.4-2`, default branch `main`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only, never modify).
+- Ralink IAPP rollback commit: `567bdb1a68b55d5892900857debc741889045e61`. Exact-source fail-closed regression #47070580409 and AI handoff docs #47070580084 passed; XY-C1 was still IN_PROGRESS at last check.
+- WireGuard rollback commit: `792c7e65dc585f6f04063f0c1fdaa35998365de5`. It adds a read-only `wireguard.sh status` (0=wg0 present, 3=absent, 4=inspection error), fail-closed snapshot, and restore only for originally active/currently absent interfaces through normal `start_wireguard()`. Exact actions: process inventory #47072050871, WG private-config security #47072050914, workflow size guard #47072051071 and docs #47072051984 passed. Process fail-closed #47072051735 failed at the 16-slot C order fixture (duplicate order[6]); XY-C1 #47072050869 failed at a wrongly scoped APP_WIREGUARD source-checker assertion. Neither reached a final successful L3 build/artifact validation.
+- AliDDNS status commit: `8b00a27322c87564558aa3ff683cedcd557b0953`. It adds `aliddns.sh status` under the existing lifecycle flock: 0=exact keeper RUNNING, 3=complete inventory confirms ABSENT, 4=UNKNOWN. The status path bypasses NVRAM/config/helper initialization and initconfig; the normal lock and exact keeper identity logic are reused. Its lifecycle shell tests, including NVRAM independence and RUNNING/ABSENT/UNKNOWN/lock failure, passed. AliDDNS API transport run #47073043455 failed only in `scripts/check_aliddns_api_transport.py` due to a Python NameError (`lifecycle_lock_run` assigned after its first use).
+- Current corrective patch on top of `8b00a273...` fixes the C array indices 0–15, removes the wrongly-scoped outer APP_WIREGUARD checker assertion (the dedicated helper assertion remains), and moves the AliDDNS checker variable assignment before use. Exact corrective SHA and Actions are to be recorded after commit.
+- No local checkout, compiler/test binary or physical router is available. Do not claim local test/build. Firmware L3 is NOT VERIFIED until exact-source Build, TRX validation and artifact upload all pass; physical L4 remains NOT VERIFIED.
 
 ## Active task
 
-Continue firmware rollback coverage for remaining services stopped by `stop_services(0)`: AliDDNS, Shadowsocks and its tunnel, and SQM. AliDDNS requires special care: its launcher performs NVRAM enable initialization before command dispatch and defines keeper identity/lifecycle helpers later in the enabled-service path. Any status action must preserve exact process identity and lifecycle locking; first isolate an NVRAM-independent identity query and test its errors. For Shadowsocks/tunnel, confirm the actual launched processes and stop/start ordering before modeling them as a group. SQM may not be a daemon; do not equate a QoS configuration or qdisc with a background process without checking stop behavior.
+After confirming this corrective SHA's Actions, integrate AliDDNS into firmware-abort rollback using its new read-only status command and normal `start_aliddns()` NVRAM gate. Add the policy slot and fixtures, C snapshot/restore helpers, reverse restore order (AliDDNS is stopped after SmartDNS and before TTYD, so restore it before SmartDNS and after TTYD), source contracts, and a process-lifecycle test invocation. Do not assume a successful shell status alone is enough: C must map exit 0/3/other to RUNNING/ABSENT/UNKNOWN and abort pre-teardown on UNKNOWN.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and the frozen backup ref once, and inspect Actions for the current exact SHA; do not repeat the already-completed startup audit.
-2. Inspect AliDDNS status dispatch and keeper startup/stop paths first, especially ordering of checked NVRAM reads, lock acquisition and identity record publication.
-3. Only add a new policy slot when status can distinguish RUNNING, confirmed ABSENT and UNKNOWN without side effects. Snapshot UNKNOWN must abort before teardown; restore only an originally running service currently confirmed absent, using its normal configuration gates.
-4. For each safe group add a complete snapshot fixture, source snapshot/restore wiring, reverse-order policy regression, shell-level launcher tests and firmware/process source contracts. Build one complete Git tree and one atomic commit per logical task; advance main with `force:false` and `expected_sha`, then inspect Actions for that exact commit.
+1. Inspect Actions for the corrective commit SHA; verify C snapshot policy regression, XY-C1 notification checker and AliDDNS API transport contract.
+2. Re-read the live stop order in `services.c` and the AliDDNS script's existing status/lock implementation before wiring firmware integration; use `start_aliddns()` for normal configuration gating.
+3. Only restore a service if it was originally RUNNING and is now confirmed ABSENT. UNKNOWN must abort before teardown. Build one complete tree and one atomic commit per logical task, update main with `force:false` and `expected_sha`, then inspect exact-SHA Actions.
+4. After AliDDNS, inspect Shadowsocks/tunnel identities and stop/start ordering; review SQM separately because it may not be a daemon.
 
 ## Mandatory handoff checkpoint
 
-Update this file when the active source SHA, terminal CI evidence or first next task materially changes. Keep the historical checkpoint material below intact.
+Update this file when source SHA, terminal CI evidence or first next task materially changes. Preserve the historical section below.
 
 ## Cross-session execution mandate
 
-Recover once, then execute. Use Git data APIs to create all blobs, one tree and one commit per logical task, followed by a non-forced compare-and-swap ref update. Do not ask the user what to do next, do not mutate the frozen backup, and never claim tests, commits, builds, firmware artifacts or hardware checks that were not actually performed.
+Recover once, then execute. Use Git data APIs to create all blobs, one tree and one commit per logical task, followed by a non-forced compare-and-swap ref update. Do not ask the user what to do next, do not mutate the frozen backup, and never claim unperformed tests/builds/artifacts/hardware checks.
 
 # Previous engineering checkpoints and closed-slice history (historical; superseded by the active checkpoint above)
 

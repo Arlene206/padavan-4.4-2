@@ -55,7 +55,7 @@ assert all(name in background_snapshot for name in (
     "firmware_update_snapshot_wireguard_service"
 ))
 assert all(macro in background_snapshot for macro in (
-    "APP_SCUT", "APP_MENTOHUST", "APP_VLMCSD", "APP_IPERF3", "APP_TTYD", "APP_ZEROTIER", "APP_WIREGUARD"
+    "APP_SCUT", "APP_MENTOHUST", "APP_VLMCSD", "APP_IPERF3", "APP_TTYD", "APP_ZEROTIER"
 ))
 snapshot_daemon = block(rc_source, "firmware_update_snapshot_background_daemon(")
 assert "record_status != 0" in snapshot_daemon
