@@ -50,12 +50,30 @@ static unsigned long long getOctal(char *str, int len)
 		 *
 		 * NB: tarballs with NEGATIVE unix times encoded that way were seen!
 		 */
-		/* Sign-extend 7bit 'first' to 64bit 'v' (that is, using 6th bit as sign): */
+		/*
+		 * Sign-extend the 7-bit first byte. Decode negatives as signed
+		 * values (preserving negative mtime support), positives as unsigned
+		 * values (uid/gid can use the full ULL range). Check every append
+		 * before shifting so wide fields cannot wrap into small file sizes.
+		 */
 		first <<= 1;
 		first >>= 1; /* now 7th bit = 6th bit */
-		v = first;   /* sign-extend 8 bits to 64 */
-		while (--len != 0)
-			v = (v << 8) + (uint8_t) *++str;
+		if (first < 0) {
+			long long signed_value = first;
+			while (--len != 0) {
+				if (bb_tar_base256_append_signed_byte(
+					    &signed_value, (uint8_t)*++str) != 0)
+					bb_error_msg_and_die("base-256 tar value underflows 64 bits");
+			}
+			v = (unsigned long long)signed_value;
+		} else {
+			v = (unsigned long long)first;
+			while (--len != 0) {
+				if (bb_tar_base256_append_unsigned_byte(
+					    &v, (uint8_t)*++str) != 0)
+					bb_error_msg_and_die("base-256 tar value overflows 64 bits");
+			}
+		}
 	}
 	return v;
 }

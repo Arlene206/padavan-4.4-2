@@ -2,8 +2,47 @@
 #define BB_TAR_SIZE_POLICY_H
 
 #include <errno.h>
+#include <limits.h>
 #include <stddef.h>
 #include <sys/types.h>
+
+/*
+ * Append one byte to a nonnegative base-256 value without losing high bits.
+ * Keep the unsigned range available to uid/gid fields; member sizes are later
+ * restricted to off_t by bb_tar_size_to_off_t().
+ */
+static inline int
+bb_tar_base256_append_unsigned_byte(unsigned long long *value,
+                                    unsigned char byte)
+{
+	if (!value) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (*value > (ULLONG_MAX - (unsigned long long)byte) / 256ULL) {
+		errno = EOVERFLOW;
+		return -1;
+	}
+	*value = (*value * 256ULL) + (unsigned long long)byte;
+	return 0;
+}
+
+/* Append one byte to a signed negative base-256 value without underflow. */
+static inline int
+bb_tar_base256_append_signed_byte(long long *value, unsigned char byte)
+{
+	if (!value) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (*value > (LLONG_MAX - (long long)byte) / 256LL
+	 || *value < LLONG_MIN / 256LL) {
+		errno = EOVERFLOW;
+		return -1;
+	}
+	*value = (*value * 256LL) + (long long)byte;
+	return 0;
+}
 
 /*
  * TAR size fields are unsigned archive values, but BusyBox stores member

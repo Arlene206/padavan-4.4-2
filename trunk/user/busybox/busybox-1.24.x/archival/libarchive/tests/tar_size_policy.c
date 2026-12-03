@@ -7,6 +7,46 @@
 #include "../tar_size_policy.h"
 
 static void
+test_base256_byte_accumulation_rejects_signed_and_unsigned_overflow(void)
+{
+	unsigned long long unsigned_value = ULLONG_MAX / 256ULL;
+	long long signed_value;
+
+	assert(bb_tar_base256_append_unsigned_byte(
+		&unsigned_value, (unsigned char)(ULLONG_MAX % 256ULL)) == 0);
+	assert(unsigned_value == ULLONG_MAX);
+
+	unsigned_value = ULLONG_MAX / 256ULL + 1ULL;
+	errno = 0;
+	assert(bb_tar_base256_append_unsigned_byte(&unsigned_value, 0) == -1);
+	assert(errno == EOVERFLOW);
+	assert(unsigned_value == ULLONG_MAX / 256ULL + 1ULL);
+	assert(bb_tar_base256_append_unsigned_byte(NULL, 0) == -1);
+
+	signed_value = LLONG_MAX / 256LL;
+	assert(bb_tar_base256_append_signed_byte(
+		&signed_value, (unsigned char)(LLONG_MAX % 256LL)) == 0);
+	assert(signed_value == LLONG_MAX);
+
+	signed_value = LLONG_MAX / 256LL + 1LL;
+	errno = 0;
+	assert(bb_tar_base256_append_signed_byte(&signed_value, 0) == -1);
+	assert(errno == EOVERFLOW);
+	assert(signed_value == LLONG_MAX / 256LL + 1LL);
+
+	signed_value = LLONG_MIN / 256LL;
+	assert(bb_tar_base256_append_signed_byte(&signed_value, 0) == 0);
+	assert(signed_value == LLONG_MIN);
+
+	signed_value = LLONG_MIN / 256LL - 1LL;
+	errno = 0;
+	assert(bb_tar_base256_append_signed_byte(&signed_value, 0) == -1);
+	assert(errno == EOVERFLOW);
+	assert(signed_value == LLONG_MIN / 256LL - 1LL);
+	assert(bb_tar_base256_append_signed_byte(NULL, 0) == -1);
+}
+
+static void
 test_accepts_zero_and_representable_sizes(void)
 {
 	off_t size = (off_t)-1;
@@ -155,6 +195,7 @@ test_tar_block_offset_saturates_without_signed_overflow(void)
 int
 main(void)
 {
+	test_base256_byte_accumulation_rejects_signed_and_unsigned_overflow();
 	test_accepts_zero_and_representable_sizes();
 	test_rejects_values_outside_a_32_bit_off_t();
 	test_rejects_invalid_output_and_limit();

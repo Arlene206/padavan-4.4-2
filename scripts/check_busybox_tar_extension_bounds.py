@@ -49,6 +49,16 @@ def main():
             and "bb_tar_extended_header_size_is_bounded" in policy
             and "bb_tar_archive_offset_advance_tar_block" in policy,
             "shared size predicate must reject negative and oversized values")
+    require("bb_tar_base256_append_unsigned_byte" in policy
+            and "bb_tar_base256_append_signed_byte" in policy
+            and "(ULLONG_MAX - (unsigned long long)byte) / 256ULL" in policy
+            and "LLONG_MIN / 256LL" in policy,
+            "GNU base-256 decoding must reject unsigned wrap and signed underflow")
+    require("bb_tar_base256_append_unsigned_byte" in parser
+            and "bb_tar_base256_append_signed_byte" in parser
+            and "base-256 tar value overflows 64 bits" in parser
+            and "base-256 tar value underflows 64 bits" in parser,
+            "getOctal must use checked base-256 accumulation before converting sizes")
     require("bb_tar_pax_size_to_off_t" in policy
             and "value[i] < '0' || value[i] > '9'" in policy
             and "digit > limit % 10ULL" in policy,
@@ -212,7 +222,8 @@ def main():
     require("(file_header->size + 511)" not in skip,
             "signed size rounding must not overflow near OFF_T_MAX")
 
-    require("test_extended_header_size_limit" in unit
+    require("test_base256_byte_accumulation_rejects_signed_and_unsigned_overflow" in unit
+            and "test_extended_header_size_limit" in unit
             and "test_pax_size_decimal_parser_rejects_ambiguous_and_overflow_values" in unit
             and "test_member_extent_check_includes_tar_block_padding" in unit
             and "last_aligned - 512, 513" in unit
@@ -221,7 +232,9 @@ def main():
             and "test_pax_record_length_covers_length_prefix" in unit
             and "BB_TAR_EXTENDED_HEADER_MAX_SIZE" in unit,
             "unit regression must cover zero, limit, limit+1 and negative sizes")
-    require("assert_oversized_gnu_longname_is_skipped" in integration
+    require("positive base-256 size 2^64+1 wrapping to 1" in integration
+            and "negative base-256 size -2^64 wrapping to 0" in integration
+            and "assert_oversized_gnu_longname_is_skipped" in integration
             and "assert_oversized_gnu_longlink_is_skipped" in integration
             and "assert_oversized_pax_header_is_skipped" in integration
             and "GNU L name metadata survived an oversized PAX header" in integration

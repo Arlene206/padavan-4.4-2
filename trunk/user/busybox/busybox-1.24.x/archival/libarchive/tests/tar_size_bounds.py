@@ -1942,6 +1942,16 @@ def main():
 
     assert_rejected(busybox, b"-1".ljust(12, b" "), "negative octal size")
     assert_rejected(busybox, b"\xff" * 12, "negative base-256 size")
+    assert_rejected(
+        busybox,
+        b"\x80\x00\x00\x01" + bytes(7) + b"\x01",
+        "positive base-256 size 2^64+1 wrapping to 1",
+    )
+    assert_rejected(
+        busybox,
+        b"\xff" * 4 + bytes(8),
+        "negative base-256 size -2^64 wrapping to 0",
+    )
     assert_malformed_pax_length_does_not_skip_following_member(busybox)
     assert_malformed_pax_record_boundaries_are_rejected(busybox)
     assert_empty_symlink_target_is_rejected(busybox)
