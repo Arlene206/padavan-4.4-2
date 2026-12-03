@@ -1,3 +1,10 @@
+## 2026-12-03 — Restore ZeroTier after firmware-update abort
+
+- Added APP_ZEROTIER tri-state snapshot/rollback using the launcher’s exact executable identity, `zerotier-one`. The script verifies `/proc/PID/exe`, argv and process start-time identity; the firmware path now snapshots that name before teardown and restores through `start_zerotier()`, retaining its checked NVRAM enable gate.
+- Extended the complete snapshot baseline, reverse teardown-order regression and both firmware rollback source contracts to require the ZeroTier slot, daemon identity and starter.
+- Exact parent-head Actions were queued/pending when this slice was prepared. Inspect the new commit’s exact-SHA runs before claiming verification. No local build or physical-router test was performed; hardware L4 remains unverified.
+
+---
 ## 2026-12-03 — Restore TTYD after firmware-update abort
 
 - Added an APP_TTYD tri-state process snapshot before firmware teardown using the script's exact daemon identity, `ttyd`. On abort, the existing restore policy restarts only an originally running, currently absent daemon through `start_ttyd()`, which retains the checked NVRAM gate and startup postcondition checks.

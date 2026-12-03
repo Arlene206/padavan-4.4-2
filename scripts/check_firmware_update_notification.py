@@ -40,10 +40,10 @@ background_snapshot = block(rc_source, "firmware_update_snapshot_background_serv
 assert all(name in background_snapshot for name in (
     '"networkmap"', '"lld2d"', '"detect_internet"', '"rstats"', '"infosvr"', '"crond"',
     '"bin_scutclient"', '"bin_mentohust"', '"vlmcsd"', '"iperf3"',
-    '"dns-forwarder"', '"AdGuardHome"', '"smartdns"', '"adbyby"', '"ttyd"'
+    '"dns-forwarder"', '"AdGuardHome"', '"smartdns"', '"adbyby"', '"ttyd"', '"zerotier-one"'
 ))
 assert all(macro in background_snapshot for macro in (
-    "APP_SCUT", "APP_MENTOHUST", "APP_VLMCSD", "APP_IPERF3", "APP_TTYD"
+    "APP_SCUT", "APP_MENTOHUST", "APP_VLMCSD", "APP_IPERF3", "APP_TTYD", "APP_ZEROTIER"
 ))
 snapshot_daemon = block(rc_source, "firmware_update_snapshot_background_daemon(")
 assert "record_status != 0" in snapshot_daemon
@@ -64,7 +64,7 @@ assert all(name in background_restore for name in (
     "firmware_update_start_networkmap", "start_scutclient",
     "start_mentohust", "start_vlmcsd", "start_iperf3",
     "start_dnsforwarder", "firmware_update_start_adguardhome", "start_smartdns",
-    "firmware_update_start_adbyby", "start_ttyd",
+    "firmware_update_start_adbyby", "start_ttyd", "start_zerotier",
     "start_8021x_rt", "start_8021x_wl", "start_auth_kabinet_if_configured",
     "firmware_update_start_pppoe_relay", "start_upnp",
     "firmware_update_restore_eapol_service",
@@ -77,6 +77,9 @@ detect_internet_starter = block(rc_source, "firmware_update_start_detect_interne
 networkmap_starter = block(rc_source, "firmware_update_start_networkmap(void)")
 assert "notify_run_detect_internet(0)" in detect_internet_starter
 assert "start_networkmap(0)" in networkmap_starter
+assert '"zerotier-one"' in background_snapshot
+assert "FIRMWARE_UPDATE_SERVICE_ZEROTIER" in service_snapshot_policy
+assert "start_zerotier" in background_restore
 assert "FIRMWARE_UPDATE_SERVICE_TTYD" in service_snapshot_policy
 assert "test_optional_apps_restore_in_reverse_teardown_order" in service_snapshot_test
 assert "firmware_update_service_restore_order(" in background_restore

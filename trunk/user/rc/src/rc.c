@@ -1524,6 +1524,17 @@ firmware_update_snapshot_background_services(
 		    PROCESS_PRESENCE_ABSENT) != 0)
 		return -1;
 #endif
+#if defined(APP_ZEROTIER)
+	if (firmware_update_snapshot_background_daemon(
+		    snapshot, FIRMWARE_UPDATE_SERVICE_ZEROTIER,
+		    "zerotier-one") != 0)
+		return -1;
+#else
+	if (firmware_update_service_snapshot_record(
+		    snapshot, FIRMWARE_UPDATE_SERVICE_ZEROTIER,
+		    PROCESS_PRESENCE_ABSENT) != 0)
+		return -1;
+#endif
 
 	if (firmware_update_snapshot_eapol_service(snapshot) != 0 ||
 	    firmware_update_snapshot_iptv_service(snapshot) != 0 ||
@@ -1849,6 +1860,12 @@ firmware_update_restore_background_services(
 		case FIRMWARE_UPDATE_SERVICE_SMARTDNS:
 			process_name = "smartdns";
 			start_service = start_smartdns;
+			break;
+		case FIRMWARE_UPDATE_SERVICE_ZEROTIER:
+			process_name = "zerotier-one";
+#if defined(APP_ZEROTIER)
+			start_service = start_zerotier;
+#endif
 			break;
 		case FIRMWARE_UPDATE_SERVICE_ADGUARDHOME:
 			process_name = "AdGuardHome";

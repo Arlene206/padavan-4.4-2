@@ -3,22 +3,22 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; default branch `main`.
-- Parent `main` at the start of this TTYD slice: `a569dbea331a1b4a75ecca6f3dd11a627b8103d6`. This checkpoint commit contains the TTYD rollback slice; always fetch the live ref to determine the actual current tip.
+- Parent `main` at the start of this ZeroTier slice: `c8fd1829984ea4a950c416fbfb769ce5f5c8107a`. This checkpoint commit contains the ZeroTier rollback slice; fetch the live ref on takeover to determine the current tip.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains read-only and MUST NOT be moved, rewritten, deleted, or used as a development branch.
-- Firmware abort rollback now snapshots and selectively restores background daemons, UPnP, PPPoE relay, 802.1X/Kabinet authentication, wired EAPOL pair, USB printer group, IPTV proxy group, SCUT/MentoHUST/vlmcsd/iperf3, DNS Forwarder, AdGuardHome, SmartDNS and Adbyby. Snapshot UNKNOWN fails before teardown; restoration checks current process state and only restarts services that were originally running and are now absent.
-- This slice adds APP_TTYD tri-state snapshot/rollback using the exact process name `ttyd` and the existing NVRAM-aware, postcondition-checked `start_ttyd()` path. The policy test checks reverse teardown order; no service is started merely because its build option exists.
-- Exact-parent Actions for `a569dbea331a1b4a75ecca6f3dd11a627b8103d6` were mostly queued when inspected; XY-C1 firmware validation #47060885365 and the process-lifecycle and AI-handoff checks had not reached terminal results. Check new Actions attached to the TTYD commit SHA; do not reuse parent results as exact-head validation.
-- Work is being performed through GitHub Git-data APIs. No local checkout/compiler or physical router is available. Do not claim local builds/tests or hardware L4; firmware L3 must be established by the exact production-source XY-C1 Build/TRX/artifact run, and L4 remains NOT VERIFIED.
+- Firmware abort rollback now snapshots and selectively restores background daemons, UPnP, PPPoE relay, 802.1X/Kabinet authentication, wired EAPOL pair, USB printer group, IPTV proxy group, SCUT/MentoHUST/vlmcsd/iperf3, DNS Forwarder, AdGuardHome, SmartDNS, Adbyby and TTYD. Snapshot UNKNOWN fails before teardown; restoration checks current process state and only restarts services that were originally running and are now absent.
+- This slice adds APP_ZEROTIER tri-state snapshot/rollback using the exact launcher identity `zerotier-one`, verified by the script's `/proc` executable/argv checks, and restores through the existing checked-NVRAM `start_zerotier()` entry point. The policy test verifies reverse order after SmartDNS and before Adbyby.
+- Exact-parent Actions for `c8fd1829984ea4a950c416fbfb769ce5f5c8107a` were queued/pending when inspected, including ZeroTier #47061110039, XY-C1 firmware validation #47061110156, Process lifecycle inventory #47061110099, Process inventory and lifecycle fail-closed #47061110453, and AI handoff #47061110313. Check new Actions attached to this ZeroTier commit SHA; do not reuse parent results as exact-head validation.
+- Work is performed through GitHub Git-data APIs. No local checkout/compiler or physical router is available. Do not claim local builds/tests or hardware L4; firmware L3 requires the exact production-source XY-C1 Build/TRX/artifact run, and L4 remains NOT VERIFIED.
 
 ## Active task
 
-Continue closing `flash_firmware()` rollback gaps by accounting for every service stopped by `stop_services(0)`. The current snapshot covers the services listed above; remaining optional services that still need identity/config/dependency review include Ralink IAPP, Shadowsocks and its tunnel, DDNS.to, SQM, AliyunDrive WebDAV, WireGuard, ZeroTier, AliDDNS and FRP. Do not infer daemon names from package names or blindly start services.
+Continue closing `flash_firmware()` rollback gaps by accounting for every service stopped by `stop_services(0)`. Remaining optional services needing identity/config/dependency review include Ralink IAPP, Shadowsocks and its tunnel, DDNS.to, SQM, AliyunDrive WebDAV, WireGuard, AliDDNS and FRP. Do not infer daemon names from package names or blindly start services.
 
 ## Exact first action for the next GPT
 
 1. Fetch live `main` and the frozen backup ref once, then inspect Actions on the live SHA; do not repeat the already-completed startup audit.
-2. Continue from the remaining `stop_services(0)` list. Inspect the next service's stop script, exact process identity, NVRAM-aware startup path and any required dependencies before adding a snapshot slot.
-3. Extend the tri-state policy, source wiring, reverse-order regression and both firmware rollback source contracts in one logical slice. Update all slot-baseline fixtures whenever the enum changes.
+2. Continue from the remaining `stop_services(0)` list. Inspect FRP's exact daemon identity and stop/start semantics, then select the next independently safe service group.
+3. Extend the tri-state policy, source wiring, reverse-teardown regression and both firmware rollback source contracts in one logical slice. Update every complete-snapshot fixture whenever the enum changes.
 4. Commit one complete tree/commit on the observed main parent, update `main` only with `force:false` and `expected_sha`, then inspect Actions for that exact commit. PENDING checks do not block independent implementation.
 
 ## Mandatory handoff checkpoint
