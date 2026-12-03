@@ -1,3 +1,10 @@
+## 2026-12-03 — Align FRP feature-gate check with its dedicated snapshot helper
+
+- Exact-SHA XY-C1 run `47065420968` for `d9339da2992c1dc1f4fae733ae433f98a0995afc` failed at the firmware notification source checker, before firmware compilation. The checker incorrectly expected `APP_FRP` inside the generic snapshot function even though FRP has a dedicated `firmware_update_snapshot_frp_service()` helper; the existing dedicated assertion already verifies `APP_FRP` at the correct location.
+- Removed only the misplaced generic-function expectation. FRP's actual feature guard and dedicated helper contract remain explicitly checked. No firmware Build/TRX/artifact was produced by the failed run.
+
+---
+
 ## 2026-12-03 — Add FRP to firmware-update rollback snapshots
 
 - Integrated the new FRP launcher status action (commit `42098ca0d6a816fba1093626351bd9a897780003`) into firmware preparation. APP_FRP builds now snapshot the complete managed FRPC/FRPS group using exact executable+argv+root-UID validation under the FRP lifecycle lock. Status exit 0 records RUNNING, exit 3 records ABSENT; lock/procfs/exec ambiguity poisons the full pre-teardown snapshot as UNKNOWN and aborts before service teardown.
