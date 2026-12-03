@@ -1779,6 +1779,9 @@ static int vlan_accept_port_mode(u32 accept_mode, u32 port_mask)
 
 	switch (accept_mode)
 	{
+	case SWAPI_VLAN_ACCEPT_FRAMES_ALL:
+		admit_frames = PORT_ACCEPT_FRAMES_ALL;
+		break;
 	case SWAPI_VLAN_ACCEPT_FRAMES_UNTAG_ONLY:
 		admit_frames = PORT_ACCEPT_FRAMES_UNTAGGED;
 		break;

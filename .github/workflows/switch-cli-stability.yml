@@ -3741,6 +3741,8 @@ jobs:
           accept_mask_at = accept_mode_source.index("get_ports_mask_from_uapi(")
           assert accept_guard_at < accept_reject_at < accept_switch_at < accept_mask_at
           assert "default:" in accept_mode_source[accept_switch_at:accept_mask_at]
+          assert "case SWAPI_VLAN_ACCEPT_FRAMES_ALL:" in accept_mode_source
+          assert "admit_frames = PORT_ACCEPT_FRAMES_ALL;" in accept_mode_source
           assert "mtk_esw_vlan_accept_mode_is_valid(0U)" in test
           assert "mtk_esw_vlan_accept_mode_is_valid(2U)" in test
           assert "mtk_esw_vlan_accept_mode_is_valid(3U)" in test
