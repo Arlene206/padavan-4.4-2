@@ -933,7 +933,6 @@ ordered(vpn_server_locked_wrapper, [
     "errno = saved_errno;",
     "return stop_status;"
 ], "firmware VPN stop rollback after partial teardown")
-assert
 rc_header_vpn = (root / "trunk/user/rc/src/rc.h").read_text()
 assert "int stop_vpn_server_under_lifecycle_lock(void);" in rc_header_vpn
 assert 'process_inventory_scan("xl2tpd", &snapshot)' in vpn_client_stop
