@@ -635,6 +635,49 @@ def assert_parser_overrides_cannot_escape(busybox):
 
 
 
+def assert_pax_path_override_cannot_follow_symlink_parent(busybox):
+    with tempfile.TemporaryDirectory(
+            prefix="busybox-tar-pax-symlink-parent-") as directory:
+        root = pathlib.Path(directory)
+        archive = root / "pax-symlink-parent.tar"
+        output = root / "output"
+        outside = root / "outside"
+        output.mkdir()
+        outside.mkdir()
+        sentinel = outside / "keep"
+        sentinel.write_bytes(b"preserve-this-file")
+
+        symlink = make_header(
+            "escape-link", b"2", octal_field(0, 12), linkname=b"../outside"
+        )
+        record = make_pax_record("path", "escape-link/pwned.txt")
+        extension = make_header(
+            "PaxHeaders/escape", b"x", octal_field(len(record), 12)
+        )
+        payload = b"outside-data"
+        member = make_header(
+            "safe-member", b"0", octal_field(len(payload), 12)
+        )
+        archive.write_bytes(
+            symlink
+            + extension + padded_tar_data(record)
+            + member + padded_tar_data(payload)
+            + bytes(1024)
+        )
+
+        result = run_tar(busybox, archive, output)
+        if result.returncode == 0:
+            raise AssertionError(
+                "PAX path override followed a symlink parent during extraction"
+            )
+        if not (output / "escape-link").is_symlink():
+            raise AssertionError("archive symlink setup was not extracted")
+        if (outside / "pwned.txt").exists():
+            raise AssertionError("PAX path override wrote through a symlink outside the root")
+        if sentinel.read_bytes() != b"preserve-this-file":
+            raise AssertionError("PAX symlink-parent test modified the outside sentinel")
+
+
 def assert_symlink_parent_does_not_escape(busybox):
     with tempfile.TemporaryDirectory(prefix="busybox-tar-symlink-parent-") as directory:
         root = pathlib.Path(directory)
@@ -687,6 +730,7 @@ def main():
     assert_missing_hardlink_target_returns_failure(busybox)
     assert_symlink_parent_does_not_escape(busybox)
     assert_parser_overrides_cannot_escape(busybox)
+    assert_pax_path_override_cannot_follow_symlink_parent(busybox)
     assert_oversized_gnu_longname_is_skipped(busybox)
     assert_oversized_pax_header_is_skipped(busybox)
     assert_oversized_gnu_longlink_is_skipped(busybox)

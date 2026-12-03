@@ -114,6 +114,8 @@ def main():
             and "malformed PAX record left stale GNU L name active" in integration
             and "assert_symlink_parent_does_not_escape" in integration
             and "assert_parser_overrides_cannot_escape" in integration
+            and "assert_pax_path_override_cannot_follow_symlink_parent" in integration
+            and "PAX path override followed a symlink parent during extraction" in integration
             and "GNU K target override escaped extraction root" in integration
             and "name override was not sanitized inside extraction root" in integration
             and "override modified a file outside the extraction root" in integration,
