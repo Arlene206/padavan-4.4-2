@@ -604,11 +604,15 @@ assert 'int copyscripts_status = system("/usr/bin/copyscripts.sh");' in router
 assert "rc_first_service_start_status(boot_services_status,copyscripts_status)" in router_compact
 assert "rc_first_service_start_status(boot_services_status,started_script_status)" in router_compact
 assert "rc_first_service_start_status(boot_services_status,autostart_status)" in router_compact
-led_notify_dispatch = router.index("int led_notify_status = notify_leds_detect_link();")
+led_notify_dispatch = router_compact.index(
+    "intled_notify_status=notify_leds_detect_link();"
+)
 led_notify_merge = router_compact.index(
     "rc_first_service_start_status(boot_services_status,led_notify_status)"
 )
-optware_dispatch = router.index("int optware_start_status = start_rwfs_optware();")
+optware_dispatch = router_compact.index(
+    "intoptware_start_status=start_rwfs_optware();"
+)
 assert led_notify_dispatch < led_notify_merge < optware_dispatch, (
     "initial LED refresh notification failure must reach the degraded boot status"
 )
@@ -975,11 +979,15 @@ assert 'int copyscripts_status = system("/usr/bin/copyscripts.sh");' in router
 assert "rc_first_service_start_status(boot_services_status,copyscripts_status)" in router_compact
 assert "rc_first_service_start_status(boot_services_status,started_script_status)" in router_compact
 assert "rc_first_service_start_status(boot_services_status,autostart_status)" in router_compact
-led_notify_dispatch = router.index("int led_notify_status = notify_leds_detect_link();")
+led_notify_dispatch = router_compact.index(
+    "intled_notify_status=notify_leds_detect_link();"
+)
 led_notify_merge = router_compact.index(
     "rc_first_service_start_status(boot_services_status,led_notify_status)"
 )
-optware_dispatch = router.index("int optware_start_status = start_rwfs_optware();")
+optware_dispatch = router_compact.index(
+    "intoptware_start_status=start_rwfs_optware();"
+)
 assert led_notify_dispatch < led_notify_merge < optware_dispatch, (
     "initial LED refresh notification failure must reach the degraded boot status"
 )
