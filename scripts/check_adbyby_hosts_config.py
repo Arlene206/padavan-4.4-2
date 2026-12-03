@@ -322,6 +322,7 @@ require("adbyby_create_private_stage_dir /tmp adbyby-blockip" in blockip_refresh
         '"$adbyby_blockip_stage_dir/blockip.restore"' in blockip_refresh,
         "blockip replacement must stage its restore stream in a private directory")
 
+process_start_time = function_body(source, "adbyby_read_process_start_time")
 mem_identity = function_body(source, "adbyby_mem_process_identity")
 mem_snapshot = function_body(source, "adbyby_mem_process_snapshot")
 mem_stop = function_body(source, "adbyby_stop_mem_helper")
