@@ -113,6 +113,9 @@ def main():
     pax_skip = pax.split("if (!bb_tar_extended_header_size_is_bounded", 1)[1]
     malformed_pax = between(parser, "static int process_pax_hdr(", "char FAST_FUNC get_header_tar")
     require("malformed = 1;" in malformed_pax
+            and "bb_tar_pax_record_length_starts_with_digit((unsigned char)p[0])" in malformed_pax
+            and malformed_pax.index("bb_tar_pax_record_length_starts_with_digit") <
+                malformed_pax.index("parsed_len = bb_strtou(p, &end, 10);")
             and "unsigned long parsed_len;" in malformed_pax
             and "parsed_len = bb_strtou(p, &end, 10);" in malformed_pax
             and "bb_tar_pax_record_length_is_bounded(parsed_len, sz)" in malformed_pax
@@ -281,6 +284,7 @@ def main():
             and "bb_tar_archive_member_size_is_bounded(1, 0, maximum)" in unit
             and "test_tar_block_offset_saturates_without_signed_overflow" in unit
             and "test_pax_record_length_covers_length_prefix" in unit
+            and "test_pax_record_length_requires_unsigned_decimal_prefix" in unit
             and "test_pax_record_length_wider_than_remaining_is_rejected_before_narrowing" in unit
             and "BB_TAR_EXTENDED_HEADER_MAX_SIZE" in unit,
             "unit regression must cover zero, limit, limit+1 and negative sizes")
@@ -313,6 +317,8 @@ def main():
             and "malformed PAX left stale GNU L name metadata active" in integration
             and "malformed PAX left stale GNU K link metadata active" in integration
             and "assert_malformed_pax_record_boundaries_are_rejected" in integration
+            and "signed-length-prefix" in integration
+            and 'b"+11 size=1\\n"' in integration
             and "assert_pax_record_length_does_not_truncate_before_bounds" in integration
             and 'b"4294967314 size=1\\n"' in integration
             and "wide PAX record length was truncated before remaining-byte validation" in integration

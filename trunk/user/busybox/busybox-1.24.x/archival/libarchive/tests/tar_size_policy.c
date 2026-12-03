@@ -226,6 +226,17 @@ test_rejects_invalid_output_and_limit(void)
 }
 
 static void
+test_pax_record_length_requires_unsigned_decimal_prefix(void)
+{
+	assert(bb_tar_pax_record_length_starts_with_digit('0'));
+	assert(bb_tar_pax_record_length_starts_with_digit('9'));
+	assert(!bb_tar_pax_record_length_starts_with_digit('+'));
+	assert(!bb_tar_pax_record_length_starts_with_digit('-'));
+	assert(!bb_tar_pax_record_length_starts_with_digit(' '));
+	assert(!bb_tar_pax_record_length_starts_with_digit('\0'));
+}
+
+static void
 test_pax_record_length_is_bounded_before_cursor_advance(void)
 {
 	assert(!bb_tar_pax_record_length_is_bounded(0U, 512U));
@@ -352,6 +363,7 @@ main(void)
 	test_accepts_zero_and_representable_sizes();
 	test_rejects_values_outside_a_32_bit_off_t();
 	test_rejects_invalid_output_and_limit();
+	test_pax_record_length_requires_unsigned_decimal_prefix();
 	test_pax_record_length_is_bounded_before_cursor_advance();
 	test_pax_record_length_wider_than_remaining_is_rejected_before_narrowing();
 	test_pax_record_length_covers_length_prefix();

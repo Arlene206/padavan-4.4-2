@@ -217,6 +217,7 @@ def assert_pax_record_length_does_not_truncate_before_bounds(busybox):
 def assert_malformed_pax_record_boundaries_are_rejected(busybox):
     cases = (
         ("underlength-prefix", b"x", b"2 13 path=evil\n"),
+        ("signed-length-prefix", b"x", b"+11 size=1\n"),
         ("missing-newline", b"x", b"13 path=evilX"),
         ("missing-key", b"x", b"3 \n"),
         ("global-missing-key", b"g", b"3 \n"),

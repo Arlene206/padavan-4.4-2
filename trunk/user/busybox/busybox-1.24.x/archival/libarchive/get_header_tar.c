@@ -94,7 +94,12 @@ static int process_pax_hdr(archive_handle_t *archive_handle, unsigned sz, int gl
 		size_t size_length;
 		off_t pax_size;
 
-		/* Every record has this format: "LEN NAME=VALUE\n" */
+		/* Every record has this format: "LEN NAME=VALUE\n". */
+		if (!bb_tar_pax_record_length_starts_with_digit((unsigned char)p[0])) {
+			bb_error_msg("malformed extended header, skipped");
+			malformed = 1;
+			break;
+		}
 		parsed_len = bb_strtou(p, &end, 10);
 		/* expect errno to be EINVAL, because the character
 		 * following the digits should be a space

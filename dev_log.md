@@ -817,3 +817,10 @@
 - Exact-head HTTPD Authentication and Security run `#47218985785` on `7c87ec40d5fe4c3cccf8fa5a616c89e5bf78064c` passed the earlier checks, then failed in its cross-component switch source-contract step with `ValueError: substring not found`.
 - The failure was a stale assertion in `.github/workflows/httpd-security.yml`: it still searched for `printf("%d\\n", arg);` after both switch PVID paths had correctly changed their `unsigned int arg` output to `%u`. Updated the contract to require the unsigned format and explicitly reject the old signed format while retaining the error-before-output ordering check.
 - No production code changed in this follow-up. A fresh exact-head HTTPD workflow must pass before this checker alignment is considered validated.
+
+
+## 2026-12-03 — Reject signed PAX record-length prefixes
+
+- Follow-up review of `process_pax_hdr()` found that the record-length token was parsed directly by `bb_strtou()`. The wide-value bounds check already protects against narrowing overflow, but libc's unsigned conversion accepts a leading plus sign. PAX record lengths are unsigned decimal digits; `+11 size=1\\n` could otherwise be treated as a valid record and publish the size override.
+- Added a first-byte grammar gate before `bb_strtou()`, with GNU89 unit coverage for valid digits and rejected signs/whitespace/NUL. The malformed archive regression places a signed-length PAX record before a normal member and verifies the later member is still extracted under its original name and contents.
+- The updated BusyBox TAR workflow must pass the exact commit before this grammar hardening is considered validated.

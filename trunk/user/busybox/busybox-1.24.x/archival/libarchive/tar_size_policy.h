@@ -310,6 +310,16 @@ bb_tar_archive_member_size_is_bounded(off_t offset, off_t size, off_t maximum)
  * A PAX record's declared length is untrusted. Check it against the remaining
  * bytes before using it to advance a pointer into the allocated header.
  */
+/*
+ * PAX record lengths are unsigned decimal tokens, not strtoul-style signed
+ * numbers. Reject signs and whitespace before calling the libc parser.
+ */
+static inline int
+bb_tar_pax_record_length_starts_with_digit(unsigned char first)
+{
+	return first >= '0' && first <= '9';
+}
+
 static inline int
 bb_tar_pax_record_length_is_bounded(unsigned long record_length,
                                     unsigned int remaining)
