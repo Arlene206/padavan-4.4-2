@@ -440,7 +440,7 @@ def check_rc_optional_daemon_enable_reads():
     for signature, key in (
         ("start_infosvr_unlocked(void)", "adsc_enable"),
         ("start_crond_unlocked(void)", "crond_enable"),
-        ("start_rstats(void)", "rstats_enable"),
+        ("start_rstats_unlocked(void)", "rstats_enable"),
         ("start_lltd(void)", "lltd_enable"),
     ):
         start_body = extract_c_function_body(services, signature)
@@ -461,7 +461,7 @@ def check_rc_optional_daemon_enable_reads():
 
     # rstats publishes a PID/start-time identity only after allocation. A
     # process-name match is not a valid readiness signal for this daemon.
-    rstats_start = extract_c_function_body(services, "start_rstats(void)")
+    rstats_start = extract_c_function_body(services, "start_rstats_unlocked(void)")
     compact_rstats_start = "".join(rstats_start.split())
     assert 'service_nvram_match_status("rstats_enable","1",0,&enabled);' in compact_rstats_start
     assert "process_pidfile_read_identity(RSTATS_PID_FILE,\"rstats\",&identity)" in compact_rstats_start

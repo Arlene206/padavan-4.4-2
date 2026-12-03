@@ -1,3 +1,12 @@
+## 2026-12-03 — Align lifecycle contracts with serialized RStats entry points
+
+- Parent main SHA: 2835cb06b42e7507bb677e00e2e1dee28c3d0b6d.
+- RStats was moved behind public cross-process lifecycle-lock wrappers: `start_rstats()` now acquires the lock and delegates to `start_rstats_unlocked()`; restart similarly delegates to `restart_rstats_unlocked()`. Its focused stability workflow initially failed on the stale test expectation and was corrected in 2835cb06b42e7507bb677e00e2e1dee28c3d0b6d.
+- The exact 6f577f27 run still exposed two dependent stale contracts: the optional-daemon checker searched the public start wrapper for the NVRAM/PID identity checks, and the PID1 queue checker searched the public restart wrapper for the internal stop status. Both checks now target the lock-held implementation; lifecycle-lock semantics remain tested by the RStats-specific workflow.
+- Exact-head reruns are pending. No production source changed in this contract-only slice.
+
+---
+
 ## 2026-12-03 — Assert telnetd readiness timeout rollback in cross-service contract
 
 - Parent main SHA: 994cf29f79ca1b2529df2a7981f043d70fe1729c.
