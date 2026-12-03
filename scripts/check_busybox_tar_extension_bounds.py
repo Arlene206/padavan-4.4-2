@@ -59,6 +59,11 @@ def main():
             and "memchr(end + 1, '=', len - prefix_len - 1)" in malformed_pax
             and "return malformed ? -1 : 0;" in malformed_pax,
             "PAX records must cover their prefix/value, terminate with newline, and contain a keyword")
+    require('if (global && is_prefixed_with(value, "path="))' in malformed_pax
+            and 'if (global && is_prefixed_with(value, "linkpath="))' in malformed_pax
+            and 'bb_error_msg_and_die("unsupported global PAX path attribute")' in malformed_pax
+            and 'bb_error_msg_and_die("unsupported global PAX linkpath attribute")' in malformed_pax,
+            "global PAX member path/link overrides must fail before the next member")
     require('if (!global && is_prefixed_with(value, "linkpath="))' in malformed_pax
             and 'sizeof("linkpath=") - 1' in malformed_pax
             and "free(archive_handle->tar__linkname);" in malformed_pax
@@ -144,6 +149,10 @@ def main():
             and "PAX linkpath did not override the symlink header target" in integration
             and "PAX linkpath did not use the effective long hardlink source" in integration
             and "unsafe PAX linkpath hardlink target was accepted" in integration
+            and "assert_global_pax_path_and_linkpath_are_rejected" in integration
+            and "global PAX %s was silently accepted" in integration
+            and "global PAX %s allowed following member" in integration
+            and "unrelated global PAX comment was rejected" in integration
             and "hardlink ownership restoration followed the symlink into an outside file" in integration
             and "hardlink permission restoration followed the symlink into an outside file" in integration,
             "archive integration must prove hardlinks to symlinks do not chmod external targets")

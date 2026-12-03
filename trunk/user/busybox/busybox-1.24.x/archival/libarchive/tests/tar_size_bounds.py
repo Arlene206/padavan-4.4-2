@@ -915,6 +915,92 @@ def assert_pax_linkpath_overrides_are_validated(busybox):
             raise AssertionError("unsafe PAX linkpath modified the outside sentinel")
 
 
+
+def assert_global_pax_path_and_linkpath_are_rejected(busybox):
+    cases = (
+        ("path", "global-name", (
+            make_header("member-a", b"0", octal_field(1, 12)),
+            padded_tar_data(b"a"),
+            make_header("member-b", b"0", octal_field(1, 12)),
+            padded_tar_data(b"b"),
+        ), ("member-a", "member-b")),
+        ("linkpath", "global-target", (
+            make_header(
+                "link-a", b"2", octal_field(0, 12),
+                linkname=b"header-target-a"
+            ),
+            make_header(
+                "link-b", b"2", octal_field(0, 12),
+                linkname=b"header-target-b"
+            ),
+            make_header("regular-after-links", b"0", octal_field(1, 12)),
+            padded_tar_data(b"x"),
+        ), ("link-a", "link-b", "regular-after-links")),
+    )
+
+    for key, value, following, member_names in cases:
+        with tempfile.TemporaryDirectory(
+                prefix="busybox-tar-global-pax-%s-" % key) as directory:
+            root = pathlib.Path(directory)
+            archive = root / "global-pax.tar"
+            output = root / "output"
+            output.mkdir()
+
+            record = make_pax_record(key, value)
+            global_header = make_header(
+                "pax_global_header", b"g", octal_field(len(record), 12)
+            )
+            archive.write_bytes(
+                global_header + padded_tar_data(record)
+                + b"".join(following) + bytes(1024)
+            )
+
+            result = run_tar(busybox, archive, output)
+            if result.returncode == 0:
+                raise AssertionError(
+                    "global PAX %s was silently accepted" % key
+                )
+            for member_name in member_names:
+                member = output / member_name
+                if member.exists() or member.is_symlink():
+                    raise AssertionError(
+                        "global PAX %s allowed following member %s to extract"
+                        % (key, member_name)
+                    )
+
+    # Other global records remain ignorable; only unsupported member-identity
+    # overrides are rejected rather than rejecting every typeflag-g header.
+    with tempfile.TemporaryDirectory(
+            prefix="busybox-tar-global-pax-comment-") as directory:
+        root = pathlib.Path(directory)
+        archive = root / "global-comment.tar"
+        output = root / "output"
+        output.mkdir()
+        record = make_pax_record("comment", "metadata-only")
+        global_header = make_header(
+            "pax_global_header", b"g", octal_field(len(record), 12)
+        )
+        payload = b"accepted"
+        member = make_header(
+            "after-global-comment", b"0", octal_field(len(payload), 12)
+        )
+        archive.write_bytes(
+            global_header + padded_tar_data(record)
+            + member + padded_tar_data(payload) + bytes(1024)
+        )
+
+        result = run_tar(busybox, archive, output)
+        extracted = output / "after-global-comment"
+        if result.returncode != 0:
+            raise AssertionError(
+                "unrelated global PAX comment was rejected: %s" % result.stderr
+            )
+        if not extracted.is_file() or extracted.read_bytes() != payload:
+            raise AssertionError(
+                "member after unrelated global PAX comment was not extracted"
+            )
+
+
 def main():
     if len(sys.argv) != 2:
         print("usage: tar_size_bounds.py BUSYBOX", file=sys.stderr)
@@ -938,12 +1024,13 @@ def main():
     assert_dot_directory_entries_preserve_extraction_root(busybox)
     assert_hardlink_to_symlink_does_not_change_target_mode(busybox)
     assert_pax_linkpath_overrides_are_validated(busybox)
+    assert_global_pax_path_and_linkpath_are_rejected(busybox)
     assert_parser_overrides_cannot_escape(busybox)
     assert_pax_path_override_cannot_follow_symlink_parent(busybox)
     assert_oversized_gnu_longname_is_skipped(busybox)
     assert_oversized_pax_header_is_skipped(busybox)
     assert_oversized_gnu_longlink_is_skipped(busybox)
-    print("BusyBox tar size, strict PAX record framing, effective PAX/GNU path and linkpath containment, and hardlink/symlink extraction regressions: PASS")
+    print("BusyBox tar size, strict PAX framing, per-file path/link overrides, rejected global member-identity overrides, and extraction safety regressions: PASS")
     return 0
 
 

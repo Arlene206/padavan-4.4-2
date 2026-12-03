@@ -120,6 +120,16 @@ static int process_pax_hdr(archive_handle_t *archive_handle, unsigned sz, int gl
 		p[-1] = '\0';
 		value = end + 1;
 
+		/* This tar reader has no persistent global path/linkpath state. Applying
+		 * such records inconsistently would make later member names or link
+		 * targets depend on archive-global overrides that are not tracked here.
+		 * Reject them before any following member can be extracted.
+		 */
+		if (global && is_prefixed_with(value, "path="))
+			bb_error_msg_and_die("unsupported global PAX path attribute");
+		if (global && is_prefixed_with(value, "linkpath="))
+			bb_error_msg_and_die("unsupported global PAX linkpath attribute");
+
 #if ENABLE_FEATURE_TAR_GNU_EXTENSIONS
 		if (!global && is_prefixed_with(value, "path=")) {
 			value += sizeof("path=") - 1;

@@ -1,3 +1,12 @@
+## 2026-12-04 — Reject unsupported global PAX member-identity overrides
+
+- BusyBox does not keep persistent global PAX `path` or `linkpath` state. Silently ignoring those keys leaves the archive interpreted differently from POSIX; partially applying them without state and type-scoped handling could redirect later members or leak link targets across entry types.
+- The parser now fails closed on global `path=` and `linkpath=` before processing any following member. Other global keys remain unaffected; a `comment=` regression verifies the whole `g` header is not rejected.
+- Integration checks global-path and global-linkpath archives stop before creating any following regular, symlink or other member, while the preceding exact-head per-file linkpath tests pass on parent `c83a2bb` (#47200805953).
+- POSIX does define global headers as persistent and applies `path/linkpath` to subsequent headers; explicit rejection is this firmware reader's unsupported-feature policy, not a claim that the attributes are invalid POSIX.
+
+---
+
 ## 2026-12-04 — Honor per-file PAX linkpath overrides
 
 - `process_pax_hdr()` previously ignored POSIX per-file `linkpath=`; long symlink and hardlink targets therefore fell back to the raw ustar/GNU link target instead of the effective PAX value.
