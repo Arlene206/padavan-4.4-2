@@ -251,6 +251,7 @@ def main():
             and "assert_empty_local_pax_size_deletes_global_size" in integration
             and "assert_malformed_global_pax_size_does_not_commit_partial_update" in integration
             and "assert_malformed_local_pax_size_deletion_preserves_global_size" in integration
+            and "assert_duplicate_local_pax_size_records_use_last_value" in integration
             and "invalid global PAX size was silently accepted" in integration
             and "invalid per-file PAX size attribute" in integration
             and "empty PAX size did not restore the ustar size field" in integration

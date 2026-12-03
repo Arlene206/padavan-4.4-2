@@ -1862,6 +1862,74 @@ def assert_malformed_local_pax_size_deletion_preserves_global_size(busybox):
                 )
 
 
+
+def assert_duplicate_local_pax_size_records_use_last_value(busybox):
+    with tempfile.TemporaryDirectory(
+            prefix="busybox-tar-pax-size-duplicate-order-") as directory:
+        root = pathlib.Path(directory)
+        archive = root / "pax-size-duplicate-order.tar"
+        output = root / "output"
+        output.mkdir()
+        global_record = make_pax_record("size", "3")
+        global_header = make_header(
+            "GlobalHead/size-three", b"g", octal_field(len(global_record), 12)
+        )
+        empty_then_value = (
+            make_pax_record("size", "") + make_pax_record("size", "2")
+        )
+        first_extension = make_header(
+            "PaxHeaders/empty-then-value", b"x",
+            octal_field(len(empty_then_value), 12)
+        )
+        first_payload = b"xy"
+        first = make_header("empty-then-value", b"0", octal_field(1, 12))
+        second_payload = b"xyz"
+        second = make_header(
+            "global-retained-after-local-value", b"0", octal_field(1, 12)
+        )
+        value_then_empty = (
+            make_pax_record("size", "2") + make_pax_record("size", "")
+        )
+        second_extension = make_header(
+            "PaxHeaders/value-then-empty", b"x",
+            octal_field(len(value_then_empty), 12)
+        )
+        third_payload = b"ustar"
+        third = make_header(
+            "empty-deletes-global", b"0", octal_field(len(third_payload), 12)
+        )
+        fourth_payload = b"after-x"
+        fourth = make_header(
+            "global-deleted-after-empty", b"0",
+            octal_field(len(fourth_payload), 12)
+        )
+        archive.write_bytes(
+            global_header + padded_tar_data(global_record)
+            + first_extension + padded_tar_data(empty_then_value)
+            + first + padded_tar_data(first_payload)
+            + second + padded_tar_data(second_payload)
+            + second_extension + padded_tar_data(value_then_empty)
+            + third + padded_tar_data(third_payload)
+            + fourth + padded_tar_data(fourth_payload)
+            + bytes(1024)
+        )
+        result = run_tar(busybox, archive, output)
+        if result.returncode != 0:
+            raise AssertionError(
+                "duplicate local PAX size records failed: %s" % result.stderr
+            )
+        for name, expected in (
+                ("empty-then-value", first_payload),
+                ("global-retained-after-local-value", second_payload),
+                ("empty-deletes-global", third_payload),
+                ("global-deleted-after-empty", fourth_payload)):
+            extracted = output / name
+            if not extracted.is_file() or extracted.read_bytes() != expected:
+                raise AssertionError(
+                    "last local PAX size record did not win for %s" % name
+                )
+
+
 def main():
     if len(sys.argv) != 2:
         print("usage: tar_size_bounds.py BUSYBOX", file=sys.stderr)
@@ -1893,6 +1961,7 @@ def main():
     assert_empty_local_pax_size_deletes_global_size(busybox)
     assert_malformed_global_pax_size_does_not_commit_partial_update(busybox)
     assert_malformed_local_pax_size_deletion_preserves_global_size(busybox)
+    assert_duplicate_local_pax_size_records_use_last_value(busybox)
     assert_empty_pax_size_deletes_pending_override(busybox)
     assert_zero_pax_size_consumes_no_member_payload(busybox)
     assert_invalid_and_unsupported_pax_sizes_are_rejected(busybox)
