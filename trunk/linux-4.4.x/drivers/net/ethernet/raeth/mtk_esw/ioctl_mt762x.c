@@ -33,6 +33,7 @@
 //#include "ioctl_igmp.h"
 #include "ioctl_mt762x.h"
 #include "link_mode_policy.h"
+#include "storm_rate_policy.h"
 #include "mib_snapshot_policy.h"
 
 ////////////////////////////////////////////////////////////////////////////////////
@@ -2027,8 +2028,8 @@ static int change_storm_control_broadcast(u32 control_rate_mbps)
 	char rate_desc[16];
 	int status;
 
-	if (control_rate_mbps >= 1024)
-		control_rate_mbps = 0;
+	if (!mtk_esw_storm_rate_is_valid(control_rate_mbps))
+		return -EINVAL;
 
 	if (g_storm_rate_limit == control_rate_mbps)
 		return 0;

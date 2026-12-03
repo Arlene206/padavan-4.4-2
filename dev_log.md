@@ -1,3 +1,11 @@
+## 2026-12-03 — Reject out-of-range MTK ESW broadcast storm rates
+
+- CLI help specifies 0–1000 Mbps, but the ioctl handler coerced >=1024 to zero (disabling broadcast storm control) and allowed 1001–1023 to reach a clamping helper. Invalid UAPI values could alter hardware state instead of failing.
+- Added a shared MTK ESW storm-rate predicate and reject values >1000 with `-EINVAL` before cache comparison or hardware writes. Added GNU89 boundary coverage and an exact source-contract test; registered both new files in push and pull-request path filters.
+- Local plain GNU89 regression: PASS. Local UBSan-only regression: PASS. ASan+UBSan compile succeeded but local execution stopped before test code due ASan loader-order error; GitHub Actions must establish sanitizer status.
+- Parent `45e4491a56ab0c00fe89685cd0564ff7fc7dd609`: Switch CLI/RAETH and AI handoff checks were queued; workflow-size status is not inferred. Exact-head Actions must be checked for THIS COMMIT. No firmware or physical-router validation is implied.
+- Source/test/workflow/handoff/log result: THIS COMMIT.
+
 ## 2026-12-03 — Reject invalid MTK ESW status-port UAPI selectors
 
 - `get_port_from_uapi()` maps an unknown selector to `ESW_PORT_ID_MAX + 1` (7), while valid CPU pseudo-ports are within the documented maximum (6) but may exceed `ESW_EPHY_ID_MAX`. Both `esw_status_speed_port_uapi()` and `esw_status_link_port_uapi()` checked only the PHY maximum, so the invalid sentinel was treated like a valid CPU pseudo-port and returned success with a zero link/speed value.

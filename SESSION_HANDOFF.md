@@ -10,26 +10,30 @@ The exact next task, parent/commit SHA, test results and CI state must be record
 
 ## Current repository state
 
-- Main parent before this change: `d65e5f047aabfc55c86d3019993982d3148149a2`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
-- The preceding MTK ESW event-generation change's exact-head switch/RAETH #47222065909 and AI handoff docs #47222065831 both PASS. Workflow-size guard #47222065746, 802.1x #47222065832, MiniUPnP UDP #47222065794, NFQUEUE #47222066263 and select #47222065851 also PASS.
-- Existing fixes and their precise SHAs remain in the historical sections below; do not repeat those audits.
+- Main parent before this storm-rate slice: `45e4491a56ab0c00fe89685cd0564ff7fc7dd609`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (immutable).
+- Recent MTK ESW hardening already on main includes status-port selector bounds, link-mode selector validation, VLAN VID/FID/priority/membership/rule bounds, reserved-bit rejection, restoring VLAN accept-all, applied-PHY-mode cache tracking, and strict IGMP boolean validation outside feature-specific builds.
+- Parent `45e4491` exact-head Switch CLI/RAETH and AI handoff docs Actions are queued; no pass is inferred from their queued state.
+- XY-C1 #47226864777 and NVRAM audit #47226864789 were in progress on ancestor `9aeabff`; their completion must be checked live before claiming results.
 
-## Active task
+## Active task — MTK ESW broadcast storm-rate range
 
-- Fixed an input-validation gap in MTK ESW `STATUS_LINK_PORT` and `STATUS_SPEED_PORT` ioctl paths. `get_port_from_uapi()` maps unknown selectors to `ESW_PORT_ID_MAX + 1`, but both status functions previously treated all IDs greater than `ESW_EPHY_ID_MAX` as valid no-PHY CPU ports and returned success/zero.
-- New validation rejects IDs above `ESW_PORT_ID_MAX` with `-EINVAL` before the existing no-PHY shortcut. Legitimate CPU pseudo-ports within the max continue to return success/zero.
-- Added a host policy boundary test and source-contract checks for both functions. Commit SHA pending creation from parent `d65e5f047aabfc55c86d3019993982d3148149a2`.
+- CLI help documents `73 [0..1000]`, but `change_storm_control_broadcast()` previously converted values >=1024 to 0 (disabling storm control) and let 1001–1023 reach a hardware helper that clamps. Out-of-contract requests therefore caused inconsistent hardware side effects instead of an error.
+- This slice accepts exactly 0–1000 Mbps and returns `-EINVAL` for larger UAPI values before cache comparison or hardware programming.
+- Added a GNU89 host policy regression and workflow source contract checking validation-before-write ordering; the workflow's push and pull-request path filters include the new policy and test files.
+- Current production/test/workflow/handoff/log change: THIS COMMIT; parent `45e4491a56ab0c00fe89685cd0564ff7fc7dd609`.
 
 ## Verification boundary
 
-- Parent d65 exact-head switch/RAETH #47222065909 PASS; AI handoff docs #47222065831 PASS; workflow-size guard #47222065746 PASS; 802.1x #47222065832 PASS; MiniUPnP UDP #47222065794 PASS; NFQUEUE #47222066263 PASS; select #47222065851 PASS.
-- New code has not yet run its own exact-head Actions. Host policy tests do not substitute for an MIPS firmware build or physical-router validation.
-- Firmware L3 requires same-SHA Build XY-C1, TRX verification and artifact upload. Physical L4 remains NOT VERIFIED.
+- Local plain GNU89 policy compile/run: PASS.
+- Local UBSan-only policy compile/run: PASS.
+- Local ASan+UBSan binary compiled but runtime execution stopped before test code due loader-order error (`ASan runtime does not come first in initial library list`). This is not a pass; GitHub Actions must verify the sanitizers.
+- Exact-head Actions for this commit are pending after publication. Parent 45e4491's switch and docs workflows were QUEUED at recovery.
+- No same-SHA XY-C1 Build/TRX/artifact result is available. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and the frozen backup. Inspect exact-head switch/RAETH and AI handoff Actions for the MTK ESW invalid-port-selector fix. Confirm both UAPI status functions reject the sentinel before their valid CPU-port shortcut, while valid CPU ports remain successful zero/no-PHY reads. Continue with another concrete driver defect while unrelated Actions are pending; do not claim L3/L4 without evidence.
+Fetch current `main` and the immutable backup, then inspect exact-head Switch CLI/RAETH, AI handoff docs and workflow-size Actions for this commit. Continue independent bounded work while firmware/NVRAM workflows run. The next likely MTK ESW slice is rejecting unsupported LED selector values; first confirm actual supported modes/callers and add a host regression. Do not change undocumented device behavior.
 
 ## Documentation anti-churn guard
 
