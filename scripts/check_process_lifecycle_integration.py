@@ -2610,64 +2610,73 @@ telnetd_inventory = telnetd_start.index('optional_daemon_presence("telnetd", &sc
 telnetd_postcondition = telnetd_start.index("process_presence_start_postcondition(start_status, process_state)", telnetd_inventory)
 assert telnetd_launch < telnetd_initial_wait < telnetd_probe < telnetd_inventory < telnetd_postcondition
 
-ttyd_start = c_function_body(
-    services_source, "start_ttyd_with_mode(int ttyd_mode)"
-)
+scut_stop = c_function_body(services_source, "stop_scutclient(void)")
+scut_start = c_function_body(services_source, "start_scutclient_with_mode(int enabled)")
+scut_restart = c_function_body(services_source, "restart_scutclient(void)")
+mentohust_stop = c_function_body(services_source, "stop_mentohust(void)")
+mentohust_start = c_function_body(services_source, "start_mentohust_with_mode(int enabled)")
+mentohust_restart = c_function_body(services_source, "restart_mentohust(void)")
+
+for name, stop_body, start_body, restart_body, script in (
+    ("SCUTClient", scut_stop, scut_start, scut_restart,
+     root / "trunk/user/scutclient/scripts/scutclient.sh"),
+    ("MentoHUST", mentohust_stop, mentohust_start, mentohust_restart,
+     root / "trunk/user/mentohust/scripts/mentohust.sh"),
+):
+    script_source = script.read_text()
+    script_name = "scutclient" if name == "SCUTClient" else "mentohust"
+    script_path = "/usr/bin/" + script_name + ".sh"
+    assert 'eval("' + script_path + '", "stop")' in stop_body
+    assert "optional_daemon_stop_status(" not in stop_body
+    assert 'eval("' + script_path + '", "start")' in start_body
+    assert "if (!enabled)" in start_body and "return 0;" in start_body
+    assert "optional_daemon_start_status(" not in start_body
+    assert "optional_daemon_presence(" not in start_body
+    assert 'return eval("' + script_path + '", enabled ? "restart" : "stop");' in restart_body
+    assert "stop_" + script_name + "()" not in restart_body
+    assert "start_" + script_name + "_with_mode(" not in restart_body
+    assert "pl_lifecycle_lock_acquire " + script_name in script_source
+    assert "pl_lifecycle_lock_release" in script_source
+    launch_line = next(line for line in script_source.splitlines()
+                       if "start-stop-daemon -S -b" in line)
+    assert "8>&-" in launch_line, name + " daemon must not inherit lifecycle fd"
+    dispatch = script_source[script_source.rfind('case "$1" in'):]
+    assert "restart)" in dispatch
+    assert dispatch.index("restart)") < dispatch.index("func_stop") < dispatch.index("func_start")
+
+ttyd_start = c_function_body(services_source, "start_ttyd_with_mode(int ttyd_mode)")
 ttyd_start_wrapper = c_function_body(services_source, "start_ttyd(void)")
 ttyd_restart_wrapper = c_function_body(services_source, "restart_ttyd(void)")
-assert "int start_status, attempt, scan_error, start_errno;" in ttyd_start
-assert "enum process_presence process_state;" in ttyd_start
-assert "if (ttyd_mode != 1)" in ttyd_start
-assert ttyd_start.index("return 0;") < ttyd_start.index('optional_daemon_start_status("ttyd", "ttyd")')
-ttyd_start_compact = " ".join(ttyd_start.split())
-assert 'logmessage(LOGNAME, "ttyd start aborted: process inventory unavailable (status=%d)", start_status);' in ttyd_start_compact
+ttyd_shell = (root / "trunk/user/ttyd/ttyd.sh").read_text()
+assert "if (ttyd_mode != 1)" in ttyd_start and "return 0;" in ttyd_start
 assert 'start_status = eval("/usr/bin/ttyd.sh", "start");' in ttyd_start
-assert 'logmessage(LOGNAME, "ttyd launcher failed (status=%d)", start_status);' in ttyd_start
-assert "process_presence_start_postcondition" in ttyd_start
-assert "PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS" in ttyd_start
-assert "PROCESS_PRESENCE_START_PROBE_ATTEMPTS" in ttyd_start
-assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in ttyd_start
-assert 'optional_daemon_presence("ttyd", &scan_error)' in ttyd_start
-assert "process_state == PROCESS_PRESENCE_UNKNOWN" in ttyd_start
-assert "errno = scan_error > 0 ? scan_error : EIO;" in ttyd_start
-assert "errno = ETIMEDOUT;" in ttyd_start
-ttyd_launch = ttyd_start_compact.index('start_status = eval("/usr/bin/ttyd.sh", "start");')
-ttyd_launch_failure = ttyd_start_compact.index("if (start_status != 0)", ttyd_launch)
-ttyd_launcher_errno = ttyd_start_compact.index("start_errno = errno > 0 ? errno :", ttyd_launch_failure)
-ttyd_launcher_log = ttyd_start_compact.index('logmessage(LOGNAME, "ttyd launcher failed (status=%d)", start_status);', ttyd_launcher_errno)
-ttyd_launcher_rollback = ttyd_start_compact.index('return optional_daemon_rollback_failed_start( "ttyd", start_status, start_errno);', ttyd_launcher_log)
-ttyd_initial_wait = ttyd_start_compact.index('service_start_probe_wait("ttyd", PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS);', ttyd_launch)
-ttyd_probe = ttyd_start_compact.index("for (attempt = 0; attempt < PROCESS_PRESENCE_START_PROBE_ATTEMPTS; attempt++)", ttyd_initial_wait)
-ttyd_inventory = ttyd_start_compact.index('optional_daemon_presence("ttyd", &scan_error)', ttyd_probe)
-ttyd_postcondition = ttyd_start_compact.index("process_presence_start_postcondition(start_status, process_state) == 0", ttyd_inventory)
-ttyd_unknown = ttyd_start_compact.index("if (process_state == PROCESS_PRESENCE_UNKNOWN)", ttyd_postcondition)
-ttyd_timeout = ttyd_start_compact.index("errno = ETIMEDOUT;", ttyd_unknown)
-ttyd_timeout_rollback = ttyd_start_compact.index('return optional_daemon_rollback_failed_start("ttyd", -1, ETIMEDOUT);', ttyd_timeout)
-assert ttyd_launch < ttyd_launch_failure < ttyd_launcher_errno < ttyd_launcher_log < ttyd_launcher_rollback < ttyd_initial_wait < ttyd_probe < ttyd_inventory < ttyd_postcondition < ttyd_unknown < ttyd_timeout < ttyd_timeout_rollback
-assert ttyd_start_compact.count("return optional_daemon_rollback_failed_start(") == 5
-assert ttyd_start_compact.count("process_presence_start_postcondition(start_status, process_state)") == 1
-assert "start_errno = scan_error > 0 ? scan_error : EIO;" in ttyd_start
-
-ttyd_read = 'service_enabled_mode_status("ttyd", "ttyd_enable", &ttyd_mode);'
-ttyd_read_compact = "".join(ttyd_read.split())
-ttyd_start_wrapper_compact = "".join(ttyd_start_wrapper.split())
-ttyd_restart_wrapper_compact = "".join(ttyd_restart_wrapper.split())
-assert ttyd_read_compact in ttyd_start_wrapper_compact
-assert ttyd_start_wrapper_compact.index(ttyd_read_compact) < ttyd_start_wrapper_compact.index("if(config_status!=0)")
-assert ttyd_start_wrapper_compact.index("if(config_status!=0)") < ttyd_start_wrapper_compact.index("returnstart_ttyd_with_mode(ttyd_mode);")
-assert ttyd_read_compact in ttyd_restart_wrapper_compact
-assert ttyd_restart_wrapper_compact.index(ttyd_read_compact) < ttyd_restart_wrapper_compact.index("if(config_status!=0)")
-assert ttyd_restart_wrapper_compact.index("if(config_status!=0)") < ttyd_restart_wrapper_compact.index("stop_status=stop_ttyd();")
-assert ttyd_restart_wrapper_compact.index("stop_status=stop_ttyd();") < ttyd_restart_wrapper_compact.index("if(stop_status!=0)")
-assert ttyd_restart_wrapper_compact.index("if(stop_status!=0)") < ttyd_restart_wrapper_compact.index("returnstart_ttyd_with_mode(ttyd_mode);")
-assert "nvram_get_int(" not in ttyd_start_wrapper
-assert "nvram_safe_get(" not in ttyd_start_wrapper
-assert "nvram_get_int(" not in ttyd_restart_wrapper
-assert "nvram_safe_get(" not in ttyd_restart_wrapper
-ttyd_shell = Path("trunk/user/ttyd/ttyd.sh").read_text()
-assert "ttyd_nvram_port=$(nvram get_checked ttyd_port)" in ttyd_shell
-assert "ttyd_nvram_port=$(nvram get ttyd_port)" not in ttyd_shell
-print("telnetd/ttyd detached-child startup postconditions, disabled sentinels and checked port reads: PASS")
+assert "service_start_probe_wait(" not in ttyd_start
+assert "optional_daemon_presence(" not in ttyd_start
+assert "optional_daemon_start_status(" not in ttyd_start
+assert "optional_daemon_rollback_failed_start(" not in ttyd_start
+assert "errno = start_errno;" in ttyd_start
+assert "return start_status;" in ttyd_start
+ttyd_start_wrapper_compact = " ".join(ttyd_start_wrapper.split())
+assert 'service_enabled_mode_status( "ttyd", "ttyd_enable", &ttyd_mode);' in ttyd_start_wrapper_compact
+assert "return start_ttyd_with_mode(ttyd_mode);" in ttyd_start_wrapper
+assert 'return eval("/usr/bin/ttyd.sh", "restart");' in ttyd_restart_wrapper
+assert "if (ttyd_mode != 1)" in ttyd_restart_wrapper
+assert "return stop_ttyd();" in ttyd_restart_wrapper
+assert "stop_status" not in ttyd_restart_wrapper
+assert "start_ttyd_with_mode(" not in ttyd_restart_wrapper
+assert "nvram_get_int(" not in ttyd_start_wrapper + ttyd_restart_wrapper
+assert "nvram_safe_get(" not in ttyd_start_wrapper + ttyd_restart_wrapper
+assert "pl_lifecycle_lock_acquire ttyd" in ttyd_shell
+assert 'pl_wait_started "$ttyd_exec" 1 4 1' in ttyd_shell
+assert 'pl_stop_named "$ttyd_exec" 3 2' in ttyd_shell
+ttyd_launch_line = next(line for line in ttyd_shell.splitlines()
+                        if "start-stop-daemon -S -b" in line)
+assert "8>&-" in ttyd_launch_line
+ttyd_dispatch = ttyd_shell[ttyd_shell.rfind('case "$1" in'):]
+assert "restart)" in ttyd_dispatch
+assert ttyd_dispatch.index("restart)") < ttyd_dispatch.index("func_stop") < ttyd_dispatch.index("func_start")
+assert ttyd_dispatch.rfind("pl_lifecycle_lock_release") > ttyd_dispatch.index("restart)")
+print("SCUT/MentoHUST/ttyd shell-owned lifecycle transactions and locked detached readiness: PASS")
 
 optional_start_contracts = (
     ("start_infosvr_unlocked(void)", "adsc_enable"),

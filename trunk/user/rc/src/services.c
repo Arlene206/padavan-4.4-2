@@ -1663,24 +1663,17 @@ int is_scutclient_run(void)
 
 int stop_scutclient(void)
 {
-	return optional_daemon_stop_status("scutclient", "bin_scutclient",
-					   eval("/usr/bin/scutclient.sh", "stop"));
+	/* The script owns process checks and stop under its lifecycle lock. */
+	return eval("/usr/bin/scutclient.sh", "stop");
 }
 
 static int
 start_scutclient_with_mode(int enabled)
 {
-	int start_status;
-
 	if (!enabled)
 		return 0;
 
-	start_status = optional_daemon_start_status("scutclient", "bin_scutclient");
-	if (start_status > 0)
-		return 0;
-	if (start_status < 0)
-		return start_status;
-
+	/* Do not preflight outside the script's serialized start transaction. */
 	return eval("/usr/bin/scutclient.sh", "start");
 }
 
@@ -1699,17 +1692,15 @@ int start_scutclient(void)
 int restart_scutclient(void)
 {
 	int enabled = 0;
-	int config_status, stop_status;
+	int config_status;
 
 	config_status = service_enabled_mode_status(
 		"SCUT client", "scutclient_enable", &enabled);
 	if (config_status != 0)
 		return config_status;
 
-	stop_status = stop_scutclient();
-	if (stop_status != 0)
-		return stop_status;
-	return start_scutclient_with_mode(enabled);
+	/* One script invocation keeps stop + start inside one lifecycle lock. */
+	return eval("/usr/bin/scutclient.sh", enabled ? "restart" : "stop");
 }
 #endif
 
@@ -1722,24 +1713,17 @@ int is_mentohust_run(void)
 
 int stop_mentohust(void)
 {
-	return optional_daemon_stop_status("mentohust", "bin_mentohust",
-					   eval("/usr/bin/mentohust.sh", "stop"));
+	/* The script owns process checks and stop under its lifecycle lock. */
+	return eval("/usr/bin/mentohust.sh", "stop");
 }
 
 static int
 start_mentohust_with_mode(int enabled)
 {
-	int start_status;
-
 	if (!enabled)
 		return 0;
 
-	start_status = optional_daemon_start_status("mentohust", "bin_mentohust");
-	if (start_status > 0)
-		return 0;
-	if (start_status < 0)
-		return start_status;
-
+	/* Do not preflight outside the script's serialized start transaction. */
 	return eval("/usr/bin/mentohust.sh", "start");
 }
 
@@ -1758,17 +1742,15 @@ int start_mentohust(void)
 int restart_mentohust(void)
 {
 	int enabled = 0;
-	int config_status, stop_status;
+	int config_status;
 
 	config_status = service_enabled_mode_status(
 		"MentoHUST", "mentohust_enable", &enabled);
 	if (config_status != 0)
 		return config_status;
 
-	stop_status = stop_mentohust();
-	if (stop_status != 0)
-		return stop_status;
-	return start_mentohust_with_mode(enabled);
+	/* One script invocation keeps stop + start inside one lifecycle lock. */
+	return eval("/usr/bin/mentohust.sh", enabled ? "restart" : "stop");
 }
 #endif
 
@@ -1780,67 +1762,25 @@ int stop_ttyd(void){
 static int
 start_ttyd_with_mode(int ttyd_mode)
 {
-	int start_status, attempt, scan_error, start_errno;
-	enum process_presence process_state;
+	int start_status, start_errno;
 
 	if (ttyd_mode != 1)
 		return 0;
 
-	start_status = optional_daemon_start_status("ttyd", "ttyd");
-	if (start_status > 0)
-		return 0;
-	if (start_status < 0) {
-		logmessage(LOGNAME, "ttyd start aborted: process inventory unavailable (status=%d)",
-			   start_status);
-		return start_status;
-	}
-
 	/*
-	 * ttyd.sh backgrounds the daemon with start-stop-daemon -b. A successful
-	 * wrapper exit only confirms that launch was requested; require the
-	 * detached ttyd child to remain visible before reporting startup success.
+	 * ttyd.sh owns the process probe, detached-child readiness wait and
+	 * targeted rollback while holding the ttyd lifecycle lock.
 	 */
 	errno = 0;
 	start_status = eval("/usr/bin/ttyd.sh", "start");
 	if (start_status != 0) {
 		start_errno = errno > 0 ? errno :
 			(start_status > 0 ? start_status : EIO);
-		logmessage(LOGNAME, "ttyd launcher failed (status=%d)", start_status);
-		return optional_daemon_rollback_failed_start(
-			"ttyd", start_status, start_errno);
+		errno = start_errno;
+		logmessage(LOGNAME, "ttyd startup transaction failed (status=%d, errno=%d)",
+			   start_status, start_errno);
 	}
-
-	start_status = service_start_probe_wait("ttyd", PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS);
-	if (start_status != 0) {
-		start_errno = errno > 0 ? errno : EIO;
-		return optional_daemon_rollback_failed_start(
-			"ttyd", start_status, start_errno);
-	}
-	for (attempt = 0; attempt < PROCESS_PRESENCE_START_PROBE_ATTEMPTS; attempt++) {
-		process_state = optional_daemon_presence("ttyd", &scan_error);
-		if (process_presence_start_postcondition(start_status, process_state) == 0)
-			return 0;
-		if (process_state == PROCESS_PRESENCE_UNKNOWN) {
-			start_errno = scan_error > 0 ? scan_error : EIO;
-			errno = start_errno;
-			logmessage(LOGNAME, "cannot verify ttyd startup (scan_error=%d)",
-				   errno);
-			return optional_daemon_rollback_failed_start(
-				"ttyd", -1, start_errno);
-		}
-		if (attempt + 1 < PROCESS_PRESENCE_START_PROBE_ATTEMPTS) {
-			start_status = service_start_probe_wait("ttyd", PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS);
-			if (start_status != 0) {
-				start_errno = errno > 0 ? errno : EIO;
-				return optional_daemon_rollback_failed_start(
-					"ttyd", start_status, start_errno);
-			}
-		}
-	}
-
-	errno = ETIMEDOUT;
-	logmessage(LOGNAME, "ttyd daemon did not remain running after launch");
-	return optional_daemon_rollback_failed_start("ttyd", -1, ETIMEDOUT);
+	return start_status;
 }
 
 int start_ttyd(void)
@@ -1858,7 +1798,7 @@ int start_ttyd(void)
 int restart_ttyd(void)
 {
 	int ttyd_mode = 0;
-	int config_status, stop_status;
+	int config_status;
 
 	config_status = service_enabled_mode_status(
 		"ttyd", "ttyd_enable", &ttyd_mode);
@@ -1869,12 +1809,10 @@ int restart_ttyd(void)
 		return config_status;
 	}
 
-	stop_status = stop_ttyd();
-	if (stop_status != 0) {
-		logmessage(LOGNAME, "ttyd restart aborted because stop failed");
-		return stop_status;
-	}
-	return start_ttyd_with_mode(ttyd_mode);
+	/* The script's restart action performs stop + start under one lock. */
+	if (ttyd_mode != 1)
+		return stop_ttyd();
+	return eval("/usr/bin/ttyd.sh", "restart");
 }
 #endif
 
