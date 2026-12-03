@@ -45,6 +45,7 @@
 #include "wan6_sixrd_prefix_policy.h"
 #include "wan6_sixrd_option_policy.h"
 #include "dhcp6c_callback_generation_policy.h"
+#include <process_inventory.h>
 #include "service_wait_policy.h"
 
 #if defined (USE_IPV6)
@@ -2226,6 +2227,9 @@ int start_dhcp6c(char *wan_ifname)
 	int sla_id, sla_len;
 	int duid_error, saved_errno, start_errno, cleanup_errno;
 	int generation_active, env_cleanup_status;
+	int process_scan_error, presence_status, unlock_errno;
+	struct process_snapshot process_snapshot;
+	enum process_presence client_presence;
 	unsigned int ia_id;
 	unsigned long generation;
 	unsigned char ea[ETHER_ADDR_LEN];
@@ -2291,6 +2295,36 @@ int start_dhcp6c(char *wan_ifname)
 			   errno ? errno : EIO);
 		return -1;
 	}
+
+	/*
+	 * The callback lock serializes start/stop generations, but it does not
+	 * itself prove that the previous dhcp6c process exited. A second start
+	 * could otherwise launch another client after acquiring the lock.
+	 */
+	client_presence = process_inventory_scan("dhcp6c", &process_snapshot);
+	process_scan_error = process_snapshot.error;
+	process_snapshot_release(&process_snapshot);
+	presence_status = dhcp6c_start_presence_status(
+		client_presence, process_scan_error);
+	if (presence_status != 0) {
+		saved_errno = presence_status;
+		if (client_presence == PROCESS_PRESENCE_RUNNING)
+			logmessage("DHCPv6 WAN Client",
+				   "refusing duplicate client start while dhcp6c is already running");
+		else
+			logmessage("DHCPv6 WAN Client",
+				   "refusing client start because process inventory is unknown (scan_error=%d)",
+				   process_scan_error);
+		unlock_status = dhcp6c_callback_session_unlock(session_fd);
+		unlock_errno = unlock_status != 0 ? (errno ? errno : EIO) : 0;
+		if (unlock_status != 0)
+			logmessage("DHCPv6 WAN Client",
+				   "cannot release callback session lock after start preflight failure (errno=%d)",
+				   unlock_errno);
+		errno = dhcp6c_callback_primary_errno(saved_errno, unlock_errno);
+		return -1;
+	}
+
 	generation_active = 0;
 	if (dhcp6c_callback_session_advance(session_fd, &generation) != 0)
 		goto session_failed;

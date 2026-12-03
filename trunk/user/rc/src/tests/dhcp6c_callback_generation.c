@@ -11,8 +11,17 @@
 #include "dhcp6c_callback_generation_policy.h"
 
 static void
-test_strict_generation_parsing_and_interface_identity(void)
+test_start_preflight_requires_a_proven_absent_client(void)
 {
+	assert(dhcp6c_start_presence_status(PROCESS_PRESENCE_ABSENT, 0) == 0);
+	assert(dhcp6c_start_presence_status(PROCESS_PRESENCE_RUNNING, 0) == EBUSY);
+	assert(dhcp6c_start_presence_status(PROCESS_PRESENCE_UNKNOWN, EACCES) == EACCES);
+	assert(dhcp6c_start_presence_status(PROCESS_PRESENCE_UNKNOWN, 0) == EIO);
+	assert(dhcp6c_start_presence_status((enum process_presence)7, 0) == EINVAL);
+}
+
+static void
+test_strict_generation_parsing_and_interface_identity(void){
 	unsigned long generation;
 
 	assert(dhcp6c_callback_generation_parse("1", &generation) == 0);
@@ -447,6 +456,7 @@ test_successful_stop_invalidates_waiting_old_callback_generation(void)
 
 int main(void)
 {
+	test_start_preflight_requires_a_proven_absent_client();
 	test_strict_generation_parsing_and_interface_identity();
 	test_generation_overflow_and_format();
 	test_primary_operation_errno_survives_cleanup_failure();

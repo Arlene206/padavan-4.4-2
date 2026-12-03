@@ -9,10 +9,24 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
+#include <process_inventory.h>
 
 #define DHCP6C_CALLBACK_LOCK_ATTEMPTS 500
 
 #define DHCP6C_CALLBACK_IO_EINTR_RETRIES 8U
+
+/* A client start is safe only after an under-lock inventory proves ABSENT. */
+static int
+dhcp6c_start_presence_status(enum process_presence presence, int scan_error)
+{
+	if (presence == PROCESS_PRESENCE_ABSENT)
+		return 0;
+	if (presence == PROCESS_PRESENCE_RUNNING)
+		return EBUSY;
+	if (presence == PROCESS_PRESENCE_UNKNOWN)
+		return scan_error > 0 ? scan_error : EIO;
+	return EINVAL;
+}
 
 typedef ssize_t (*dhcp6c_callback_read_operation)(int, void *, size_t);
 typedef ssize_t (*dhcp6c_callback_write_operation)(int, const void *, size_t);
