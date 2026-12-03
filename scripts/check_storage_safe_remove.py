@@ -173,6 +173,10 @@ pr_at = workflow.index("  pull_request:\n    paths:\n")
 jobs_at = workflow.index("\n\njobs:")
 push_filters = workflow[push_at:pr_at]
 pull_filters = workflow[pr_at:jobs_at]
+
+require(push_filters.count("trunk/user/ttyd/ttyd.sh") == 1 and
+        pull_filters.count("trunk/user/ttyd/ttyd.sh") == 1,
+        "TTYD lifecycle script changes must trigger storage checks on push and pull_request")
 msd_publish = body(msd_config, "msd_lite_config_publish(")
 require("O_RDONLY | O_NONBLOCK | O_NOCTTY" in msd_publish and
         "fstat(source_fd, &source_stat)" in msd_publish and
@@ -1169,7 +1173,8 @@ frp_stop = body(services, "int stop_frp(void)")
 require("return status;" in frp_stop and 'eval("/usr/bin/frp.sh","stop")' in frp_stop,
         "FRP stop must propagate the launcher status")
 require("int stop_frp(void);" in rc_header,
-        "RCfor name in ("scutclient", "mentohust", "ttyd", "ss", "ss_tunnel",
+        "RC header must expose checked FRP stop status")
+for name in ("scutclient", "mentohust", "ttyd", "ss", "ss_tunnel",
              "vlmcsd", "iperf3", "sqm", "aldriver", "wireguard"):
     restart_body = body(services, "int restart_" + name + "(void)")
     start_call = "start_" + name + "();"
@@ -1231,6 +1236,17 @@ require("int stop_frp(void);" in rc_header,
         exit_status = shell_source.index('exit "$action_status"', lock_release)
         require(lock_acquire < dispatch_at < lock_release < exit_status,
                 "one lifecycle lock must cover the full " + name + " restart transaction")
+        if name == "ttyd":
+            ttyd_start = body(ttyd_script, "func_start()")
+            ttyd_stop = body(ttyd_script, "func_stop()")
+            require('pl_wait_started "$ttyd_exec" 1 4 1' in ttyd_start and
+                    'pl_stop_named "$ttyd_exec" 3 2' in ttyd_start and
+                    'return "$launch_status"' in ttyd_start,
+                    "ttyd start must confirm readiness and roll back failed detached launch")
+            require('pl_stop_named "$ttyd_exec" 3 2' in ttyd_stop and
+                    'stop_status=$?' in ttyd_stop and
+                    'return "$stop_status"' in ttyd_stop,
+                    "ttyd stop must preserve the process-stop result")
         continue
     if name in mode_wrappers:
         # Other wrappers retain a validated mode snapshot before their
@@ -1254,9 +1270,7 @@ require("int stop_frp(void);" in rc_header,
             restart_body.index("return stop_status;") < restart_body.index(start_call),
             "manual stop/start wrapper must not launch after failed stop: " + name)
 
-must not launch after failed stop: " + name)
-
-# SmartDNS holds one shell-level lock across its entire restart transaction;
+ holds one shell-level lock across its entire restart transaction;
 # the C wrapper must not split that transaction into separate stop/start calls.
 smartdns_restart = body(services, "int restart_smartdns(void)")
 require('return eval("/usr/bin/smartdns.sh","restart");' in smartdns_restart and

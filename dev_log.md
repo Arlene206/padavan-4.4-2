@@ -1,3 +1,14 @@
+## 2026-12-03 — Repair storage checker syntax and PID 1 chdir CI expectations
+
+- Parent main SHA: d90e0fb2d3d1df73984d947b0aebe74aa9925f0c.
+- USB storage #47154784860 failed parsing `check_storage_safe_remove.py:1172` because an FRP assertion had joined the daemon loop and an orphan assertion remained. Repaired the statement boundary, removed the orphan, strengthened TTYD startup-readiness/rollback and stop-status assertions, added `ttyd.sh` to push/PR path filters, and made the checker enforce that dependency.
+- Process integration #47154785128 and PID 1 mdev #47154784952 failed in `check_dev_init_boot.py:457`: a substring-based negative check misidentified the valid `chdir_result = chdir("/");` assignment as a bare unchecked call. Replaced it with a line-anchored regex that rejects only a standalone statement.
+- HTTPD auth/security #47154784867 failed at the embedded PID 1 router gate assertion; the matching `router_ready` expression was stale too. Both now include `directory_status == 0`.
+- The preceding GNU89+ASan/UBSan PID1 policy tests and storage caller-graph tests passed on d90; the failures were stale checkers/static expectations. Exact-head reruns after this commit are pending.
+- d90 XY-C1 #47154784815 was IN_PROGRESS at last poll. L3 remains verified only on prior product SHA `b5781612fb3e19ec6b66c6adfbfe7a75b31bc7c`; this repair changes no firmware source. Physical L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Gate router startup on PID 1 working-directory setup
 
 - Parent main SHA: 72fd5af5026a0b7180cae7eefca4696ca372e7f7.

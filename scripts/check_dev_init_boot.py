@@ -454,7 +454,730 @@ assert "directory_status = init_router_result_from_chdir(chdir_result, chdir_err
 assert "errno = 0" in loop
 assert "if (directory_status != 0)" in loop
 assert "PID 1 working-directory setup failed" in loop
-assert 'chdir("/");' not in loop
+assert not re.search(r'(?m)^\s*chdir\("/"\);\s*
+assert "init_router_result_from_chdir" in result_policy
+assert "init_router_result_from_chdir(-1, ENOENT)" in result_test
+assert "init_router_result_from_chdir(-1, 0)" in result_test
+assert "if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && signal_status == 0)" in loop_compact
+assert "router_init_status = init_router();" in loop
+assert "sysctl_status = init_sysctl();" in loop
+assert "init_router_result_merge_sysctl_status" in loop
+assert "init_router_result_merge_boot_status" in loop
+assert "router_init_status, mdev_status" in loop
+assert loop_compact.index("router_init_status = init_router();") < loop_compact.index("init_router_result_merge_sysctl_status")
+assert loop_compact.index("init_router_result_merge_sysctl_status") < loop_compact.index("init_router_result_merge_boot_status")
+assert loop_compact.index("init_router_result_merge_boot_status") < loop_compact.index("router_ready =")
+assert "init_mdev_retry_state_is_pending(&mdev_retry_state)" in loop
+assert "return first_status;" in sysctl
+assert "early boot sysctl initialization failed" in sysctl_recorder
+assert "if (first_status == 0)" in sysctl_recorder
+for setting in (
+    "/proc/sys/kernel/panic",
+    "/proc/sys/net/core/rmem_max",
+    "/proc/sys/net/core/wmem_max",
+    "net.ipv4.conf.all.rp_filter",
+    "/proc/sys/vm/min_free_kbytes",
+    "/proc/sys/vm/overcommit_memory",
+):
+    assert setting in sysctl, "missing checked early sysctl: " + setting
+assert "status = control_if_ipv6_all(0);" in sysctl
+assert "status = set_tcp_tweaks();" in sysctl
+assert 'init_sysctl_record_status(first_status, "TCP performance sysctls", status)' in sysctl
+assert "int set_tcp_tweaks(void);" in rc_header
+assert '#include "tcp_tweaks_policy.h"' in net
+tcp_tweaks = c_function(net, "set_tcp_tweaks(void)")
+assert "return rc_tcp_tweaks_apply(write_tcp_tweak, NULL);" in tcp_tweaks
+for setting in ("tcp_fin_timeout", "tcp_keepalive_intvl", "tcp_keepalive_probes",
+                "tcp_keepalive_time", "tcp_retries2", "tcp_syn_retries",
+                "tcp_synack_retries", "tcp_tw_reuse", "tcp_rfc1337"):
+    assert setting in tcp_policy
+assert "test_failures_do_not_skip_later_tweaks_and_preserve_first_error" in tcp_test
+assert "assert(writer.calls == RC_TCP_TWEAK_COUNT);" in tcp_test
+assert "int set_libc_gai(int ipv4_first);" in rc_header
+gai_writer = c_function(net, "write_libc_gai_precedence(void *context)")
+gai_remover = c_function(net, "unlink_libc_gai_override(void *context)")
+gai_function = c_function(net, "set_libc_gai(int ipv4_first)")
+assert 'fput_string("/etc/gai.conf", "precedence ipv4\\n")' in gai_writer
+assert 'unlink("/etc/gai.conf")' in gai_remover
+assert "return rc_libc_gai_apply(ipv4_first" not in gai_function
+assert "status = rc_libc_gai_apply(ipv4_first, write_libc_gai_precedence" in gai_function
+assert "status = set_libc_gai(1);" in sysctl
+assert 'init_sysctl_record_status(first_status, "/etc/gai.conf", status)' in sysctl
+ipv6_init = c_function(net6, "init_ipv6(void)")
+ipv6_restart = c_function(net6, "full_restart_ipv6(int ipv6_type_old)")
+assert "gai_status = set_libc_gai(" in ipv6_init
+assert "rc_first_service_start_status(conf_status, gai_status)" in ipv6_init
+assert "operation_status = set_libc_gai(1);" in ipv6_restart
+assert "operation_status = set_libc_gai(0);" in ipv6_restart
+assert ipv6_restart.count("rc_first_service_start_status(restart_status,") >= 2
+assert "test_disable_treats_missing_override_as_success" in gai_test
+assert "status == ENOENT ? 0 : status" in gai_policy
+assert "init_router_result_merge_boot_status" in result_policy
+assert "return init_router_result_merge_boot_status(router_status, sysctl_status);" in result_policy
+assert "init_router_result_first_error" in result_policy
+for token in ("init_router_result_first_error(0, ENOENT)",
+              "init_router_result_first_error(EACCES, EIO)",
+              "assert(first_status == ENOENT)"):
+    assert token in result_test, "chronological boot first-error regression missing: " + token
+assert "init_router_result_merge_sysctl_status" in result_policy
+assert "test_console_failure_degrades_without_blocking_router" in result_test
+assert "test_console_failure_degrades_without_blocking_router();" in result_test
+for required in (
+    "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_READY, EIO)",
+    "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_DEGRADED, 0)",
+    "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_FATAL, EIO)",
+    "init_router_result_merge_boot_status(2, EIO)",
+):
+    assert required in result_test, "missing boot-result merge regression: " + required
+assert "if (!router_ready)" in loop
+assert "if (noconsole)" in loop
+assert "Router startup failed; recovery shell unavailable" in loop
+assert "Router startup failed; console recovery remains available" in loop
+assert "else if (init_router_status_is_degraded(router_init_status))" in loop
+assert loop_compact.index("if (!router_ready)") < loop_compact.index("if (noconsole)") < loop_compact.index("Router startup failed; recovery shell unavailable") < loop_compact.index("Router startup failed; console recovery remains available") < loop_compact.index("else if (init_router_status_is_degraded(router_init_status))")
+assert "PID 1 event handling remains enabled" in loop
+assert loop.count("router_init_status = init_router();") == 1
+assert "if (router_ready)" in loop and "handle_notifications();" in loop
+assert "if (router_ready)" in loop and "on_deferred_hotplug_dev();" in loop
+assert '#include "init_router_result_policy.h"' in init
+assert '#include "init_router_result_policy.h"' in rc
+assert "return init_router_result_from_boot_status(boot_services_status);" in router
+# Additional fail-closed switch-node gates legitimately increase this count;
+# their exact source integration is verified by the switch-device policy checks below.
+assert router.count("return INIT_ROUTER_RESULT_FATAL;") >= 6
+assert "nvram_setup_status = nvram_convert_misc_values();" in router
+wan0_setup_gate = router.split(
+    "if (nvram_setup_status != 0)", 1
+)[1].split("init_gpio_leds_buttons();", 1)[0]
+assert "WAN0 NVRAM setup failed" in wan0_setup_gate
+assert "return INIT_ROUTER_RESULT_FATAL;" in wan0_setup_gate
+assert "return -1;" not in router
+router_compact = "".join(router.split())
+for source, function_name in ((rtl_switch, "rtl8367_node_status(void)"),
+                              (mtk_switch, "mtk_esw_node_status(void)")):
+    node_status = c_function(source, function_name)
+    assert "return rc_switch_device_node_ensure(" in node_status
+assert "mknod(path, expected_mode, expected_device)" in switch_policy
+assert "lstat(path, &st)" in switch_policy
+assert "errno != EEXIST" in switch_policy
+assert "st->st_uid != 0 || st->st_gid != 0 || st->st_nlink != 1" in switch_policy
+assert "st->st_rdev != expected_device" in switch_policy
+assert "test_accepts_expected_root_private_character_device" in switch_test
+assert "test_rejects_wrong_type_and_device_number" in switch_test
+assert "test_rejects_symlink_permissions_and_ownership" in switch_test
+assert "int status = rtl8367_node_status();" in router
+assert "int status = mtk_esw_node_status();" in router
+assert "RTL8367 device node unavailable or unsafe" in router
+assert "MediaTek switch device node unavailable or unsafe" in router
+assert router.count("return INIT_ROUTER_RESULT_FATAL;") >= 2
+assert "extern int rtl8367_node_status(void);" in rc
+assert "extern int mtk_esw_node_status(void);" in rc
+
+assert '#include "smp_affinity_policy.h"' in smp
+irq_write = c_function(smp, "irq_affinity_set(int irq_num, int cpu)")
+rps_write = c_function(smp, "rps_queue_set(const char *ifname, int cpu_mask)")
+xps_write = c_function(smp, "xps_queue_set(const char *ifname, int cpu_mask)")
+assert "return fput_int(proc_path, cpu);" in irq_write
+assert "return fput_string(proc_path, cmx);" in rps_write
+assert "return fput_string(proc_path, cmx);" in xps_write
+assert "operation_status == ENOENT" in smp_policy
+assert "first_status != 0 ? first_status : operation_status" in smp_policy
+assert "test_optional_missing_nodes_do_not_degrade_startup" in smp_test
+assert "test_real_write_errors_are_preserved" in smp_test
+affinity = c_function(smp, "set_cpu_affinity(void)")
+for call in ("irq_affinity_set(", "rps_queue_set(", "xps_queue_set("):
+    assert call in affinity
+assert affinity.count("smp_affinity_record_status(status,") == 3
+assert "return status;" in affinity
+pppoe_balancing = c_function(smp, "set_pppoe_balancing(void)")
+assert pppoe_balancing.count("smp_affinity_record_status(status,") == 2
+assert "return status;" in pppoe_balancing
+assert "int affinity_status = set_cpu_affinity();" in router
+assert "rc_first_service_start_status(boot_services_status,affinity_status)" in router_compact
+assert "SMP CPU/IRQ/RPS/XPS affinity initialization incomplete" in router
+ipup = c_function(net_ppp, "ipup_main(int argc, char **argv)")
+assert "int rps_status = set_pppoe_balancing();" in ipup
+assert "PPPoE RPS balancing initialization incomplete" in ipup
+assert "return ppp_wan_ipup_finish_status(route_status, unlock_status);" in ipup
+assert "int set_cpu_affinity(void);" in rc_header
+assert "int set_pppoe_balancing(void);" in rc_header
+assert "#define set_cpu_affinity() 0" in rc_header
+assert "#define set_pppoe_balancing() 0" in rc_header
+for case in ("test_optional_missing_nodes_do_not_degrade_startup",
+             "test_real_write_errors_are_preserved"):
+    assert case in smp_test and case + "();" in smp_test
+assert "smp_affinity_policy.h" in workflow and "smp_affinity_policy.c" in workflow
+assert "Compile and run SMP affinity status regression" in workflow
+assert 'trunk/user/rc/src/smp.c' in workflow
+
+assert 'int copyscripts_status = system("/usr/bin/copyscripts.sh");' in router
+assert "rc_first_service_start_status(boot_services_status,copyscripts_status)" in router_compact
+assert "rc_first_service_start_status(boot_services_status,started_script_status)" in router_compact
+assert "rc_first_service_start_status(boot_services_status,autostart_status)" in router_compact
+led_notify_dispatch = router_compact.index(
+    "intled_notify_status=notify_leds_detect_link();"
+)
+led_notify_merge = router_compact.index(
+    "rc_first_service_start_status(boot_services_status,led_notify_status)"
+)
+optware_dispatch = router_compact.index(
+    "intoptware_start_status=start_rwfs_optware();"
+)
+assert led_notify_dispatch < led_notify_merge < optware_dispatch, (
+    "initial LED refresh notification failure must reach the degraded boot status"
+)
+started_script_dispatch = 'start_detached_script("/etc/storage/started_script.sh")'
+autostart_dispatch = 'start_detached_script("/usr/bin/autostart.sh")'
+assert router.index('system("/usr/bin/copyscripts.sh")') < router.index(started_script_dispatch)
+assert router.index(started_script_dispatch) < router.index(autostart_dispatch)
+assert router.index(autostart_dispatch) < router.index("one or more boot service startup operations failed")
+assert 'system("/etc/storage/started_script.sh &")' not in router
+assert 'system("/usr/bin/autostart.sh &")' not in router
+assert router.index("one or more boot service startup operations failed") < router.index("return init_router_result_from_boot_status")
+assert "copyscripts_ca_status=0" in copyscripts
+assert "if ! install_ca_trust_store; then" in copyscripts
+assert "copyscripts_ca_status=1" in copyscripts
+assert "copyscripts_seed_status=0" in copyscripts
+seed_body = copyscripts.split("seed_storage_file() {", 1)[1].split("\n}", 1)[0]
+assert seed_body.count("return 1") == seed_body.count("copyscripts_seed_status=1")
+frp_seed = copyscripts.split('frp_script_path=', 1)[1].split('seed_storage_file "/etc_ro/caddy_script.sh"', 1)[0]
+assert 'seed_storage_file "/etc_ro/frp_script.sh" "$frp_script_path" 700 1' in frp_seed
+assert 'cp -f /etc_ro/frp_script.sh "$frp_script_path"' not in frp_seed
+assert 'copyscripts_enforce_existing_mode=${4:-0}' in seed_body
+assert seed_body.count('if [ "$copyscripts_enforce_existing_mode" = "1" ]') >= 2
+ddns_seed = copyscripts.split('ddns_script_path=', 1)[1].split('seed_storage_file "/etc_ro/adbyby_adblack.sh"', 1)[0]
+assert 'seed_storage_file "/etc_ro/ddns_script.sh" "$ddns_script_path" 755' in ddns_seed
+assert 'cp -f /etc_ro/ddns_script.sh "$ddns_script_path"' not in ddns_seed
+assert 'if [ "$copyscripts_ca_status" -ne 0 ] || [ "$copyscripts_seed_status" -ne 0 ]; then' in copyscripts
+assert "copyscripts_seed_status" in copyscripts.split("exit 0", 1)[0]
+assert '[ "$copyscripts_seed_status" -eq 1 ]' in (Path("trunk/user/scripts/tests/copyscripts_ca_status.sh")).read_text()
+assert "sed -n '/copyscripts_ca_status.*copyscripts_seed_status/,/^exit 0$/p'" in (Path("trunk/user/scripts/tests/copyscripts_ca_status.sh")).read_text()
+assert "autostart_status" in router and "started_script_status" in router
+assert "init_router_status_is_ready" in result_policy and "init_router_status_is_degraded" in result_policy
+for token in ("init_router_result_from_boot_status(0)", "init_router_result_from_boot_status(EIO)", "init_router_result_from_boot_status(-EINTR)", "init_router_status_is_ready(INIT_ROUTER_RESULT_DEGRADED)", "!init_router_status_is_ready(INIT_ROUTER_RESULT_FATAL)", "init_router_status_is_degraded(INIT_ROUTER_RESULT_DEGRADED)", "init_router_result_merge_sysctl_status(INIT_ROUTER_RESULT_READY, EIO)", "init_router_result_merge_sysctl_status(INIT_ROUTER_RESULT_FATAL, EIO)"):
+    assert token in result_test, "missing router result regression: " + token
+assert loop_compact.index("dev_init_status = system") < loop_compact.index("init_router()")
+assert '#include "init_mdev_retry_policy.h"' in init
+assert "mdev_status = init_mdev();" in loop
+assert "init_mdev_retry_state_begin(&mdev_retry_state, dev_init_status" in loop
+assert "init_mdev_retry_state_record_result(&mdev_retry_state" in loop
+assert loop.count("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)") == 2
+assert loop_compact.index("init_signals();") < loop_compact.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
+alarm_block = loop_compact[loop_compact.index("if (signal_state.alarm_pending)"):]
+assert alarm_block.index("init_mdev_retry_state_record_result") < alarm_block.index("on_deferred_hotplug_dev")
+assert "dev_init.sh already completed mdev -s" in alarm_block
+assert "dev_init_status == 0 && mdev_init_status != 0" in retry_policy
+for token in ("-EIO", "-EAGAIN", "INIT_MDEV_RETRY_DELAY_SECONDS == 5",
+              "PID 1 deferred mdev hotplug recovery policy: PASS"):
+    assert token in retry_test
+assert "init_mdev_retry_policy.h" in workflow
+push_paths, pull_request_section = workflow.split("  pull_request:", 1)
+pull_paths = pull_request_section.split("\njobs:", 1)[0]
+for path in ("trunk/user/rc/src/boot_device_node_policy.h",
+             "trunk/user/rc/src/tests/boot_device_node_policy.c"):
+    assert push_paths.count(path) == 1 and pull_paths.count(path) == 1
+push_paths, pull_request_section = workflow.split("  pull_request:", 1)
+pull_paths = pull_request_section.split("\njobs:", 1)[0]
+for path in ("trunk/user/rc/src/init_router_result_policy.h",
+             "trunk/user/rc/src/tests/init_router_result_policy.c",
+             "trunk/user/rc/src/tcp_tweaks_policy.h",
+             "trunk/user/rc/src/tests/tcp_tweaks_policy.c",
+             "trunk/user/rc/src/libc_gai_policy.h",
+             "trunk/user/rc/src/tests/libc_gai_policy.c"):
+    assert push_paths.count(path) == 1 and pull_paths.count(path) == 1, (
+        "Process workflow must watch router result policy exactly once: " + path)
+assert "init-router-result-policy" in workflow
+assert "tcp-tweaks-policy" in workflow
+assert "libc-gai-policy" in workflow
+assert "trunk/user/rc/src/tests/init_mdev_retry_policy.c" in workflow
+assert "mount_status=1" in shell_test and "chmod_status=1" in shell_test
+
+console_setup = c_function(init, "setup_term(void)")
+console_init = c_function(init, "init_console(int create_session)")
+recovery_shell = c_function(init, "run_shell(int timeout, int nowait)")
+assert '#include "pid1_console_policy.h"' in init
+assert "return pid1_console_configure(STDIN_FILENO, tcgetattr, tcsetattr);" in console_setup
+assert "tcgetattr(" not in console_setup
+assert "tcsetattr(" not in console_setup
+assert "int console_available = 1;" in console_init
+assert "console_available = 0;" in console_init
+assert "if (console_available && attach_status == 0)" in console_init
+assert "if (create_session)" in console_init
+assert "if (setsid() < 0)" in console_init
+assert "console_status = init_console(0);" in loop and "if (console_status != 0)" in loop
+assert "console_status = init_console(1);" in recovery_shell
+assert "pid1_console_attach(" in console_init
+assert "console_available ? init_console_take_control : NULL" in console_init
+assert "console_available ? tcsetpgrp : NULL" in console_init
+assert "cannot attach recovery shell console" in console_init
+assert "pid1_console_attach" in console_policy
+for token in ("duplicate_fd(fd, descriptors[i])", "TIOCSCTTY",
+              "set_foreground(STDIN_FILENO, foreground_group)",
+              "errno > 0 ? errno : EIO"):
+    assert token in console_policy
+for token in ("test_attach_requires_complete_standard_io_and_terminal_setup",
+              "duplicate_failure_target = STDOUT_FILENO", "claim_status = -1",
+              "foreground_status = -1", "TIOCSCTTY", "STDERR_FILENO"):
+    assert token in console_test, "missing PID 1 console attach regression: " + token
+assert "terminal_status = setup_term();" in console_init
+assert "if (ret == 0)" in console_init and "ret = terminal_status;" in console_init
+assert 'console_status = init_console(1);' in recovery_shell
+assert "recovery shell aborted: console setup failed" in recovery_shell
+assert "_exit(125);" in recovery_shell
+exec_failure = recovery_shell.split("execve(SYS_SHELL", 1)[1]
+assert "_exit(exec_error);" in exec_failure
+assert "exit(errno);" not in exec_failure
+assert "int exec_error = errno > 0 ? errno : EIO;" in exec_failure
+for token in ("fake_getattr", "fake_setattr", "getter_errno = 0",
+              "setter_errno = 0", "setter_calls == 0", "== EIO",
+              "CBAUD", "HUPCL", "TCSANOW"):
+    assert token in console_test, "missing PID 1 console regression: " + token
+assert "pid1_console_configure" in console_policy
+
+
+mdev_init = c_function(init, "init_mdev(void)")
+cleanup_blocks = re.findall(
+    r"if \(init_mdev_config_remove_staged\(&staged\) != 0\) \{(.*?)\n\t\t\}",
+    mdev_init, re.S)
+assert len(cleanup_blocks) == 2, "both mdev configuration failure paths need final cleanup"
+for cleanup in cleanup_blocks:
+    assert "init_mdev_config_release_parent(&staged)" in cleanup
+    assert "stage_name" in cleanup, "unlinked stage must remain diagnosable"
+release_parent = c_function(
+    mdev_config_policy, "init_mdev_config_release_parent(")
+assert "stage->directory_fd = -1;" in release_parent
+assert "close(directory_fd)" in release_parent
+assert "stage->stage_name[0] = '\\0';" not in release_parent
+for token in ("unlink_failures = 2",
+              "init_mdev_config_release_parent(&stage)",
+              "fcntl(parent_fd, F_GETFD)", "errno == EBADF"):
+    assert token in mdev_config_test, "missing persistent mdev cleanup regression: " + token
+assert mdev_config_test.count("unlink_failures = 2") >= 2
+assert "trunk/user/rc/src/tests/init_mdev_config_file.c" in mdev_workflow
+assert "Build and run mdev config publication regression" in mdev_workflow
+
+print("PID 1 required boot environment gating integration: PASS")
+
+nodes = c_function(init, "init_nodes(int *optional_status)")
+node_prepare = c_function(init, "init_optional_device_node(const char *path, dev_t device)")
+node_recorder = c_function(init, "init_nodes_record_optional_status(int first_status, const char *path,")
+loop = c_function(init, "init_main_loop(void)")
+loop_compact = " ".join(loop.split())
+sysctl = c_function(init, "init_sysctl(void)")
+sysctl_recorder = c_function(init, "init_sysctl_record_status(")
+router = c_function(rc, "init_router(void)")
+
+router_mode_setup = c_function(rc, "nvram_convert_misc_values(void)")
+assert '#include "router_mode_nvram_policy.h"' in rc
+assert "rc_router_mode_nvram_configure" in router_mode_policy
+assert "api_result = nvram_get_checked(\"sw_mode\", &sw_mode_value);" in router_mode_setup
+assert "status = rc_router_mode_nvram_read_status(" in router_mode_setup
+assert "rc_router_mode_parse(sw_mode_value)" in router_mode_setup
+assert "rc_router_mode_parse" in router_mode_policy
+assert "test_router_mode_parser_rejects_noncanonical_values" in router_mode_test
+assert "test_router_mode_parser_rejects_noncanonical_values();" in router_mode_test
+read_call = router_mode_setup.index("api_result = nvram_get_checked(")
+read_status = router_mode_setup.index("status = rc_router_mode_nvram_read_status(", read_call)
+read_error = router_mode_setup.index("if (status != 0)", read_status)
+read_return = router_mode_setup.index("return status;", read_error)
+mode_call = router_mode_setup.index("status = rc_router_mode_nvram_configure(")
+assert read_call < read_status < read_error < read_return < mode_call
+assert "test_checked_read_status_distinguishes_absence_from_backend_failure" in router_mode_test
+assert "test_checked_read_status_distinguishes_absence_from_backend_failure();" in router_mode_test
+mode_call = router_mode_setup.index("status = rc_router_mode_nvram_configure(")
+mode_error = router_mode_setup.index("if (status != 0)", mode_call)
+mode_return = router_mode_setup.index("return status;", mode_error)
+mode_led = router_mode_setup.index("LED_CONTROL", mode_call)
+assert mode_call < mode_error < mode_return < mode_led
+assert "nvram_set_int(\"wan_nat_x\"" not in router_mode_setup
+assert 'nvram_set("wan_route_x"' not in router_mode_setup
+assert 'nvram_set_int("sw_mode"' not in router_mode_setup
+for case in (
+    "test_gateway_mode_publishes_nat_and_route",
+    "test_router_mode_disables_nat_and_keeps_routed_path",
+    "test_access_point_mode_only_publishes_bridged_route",
+    "test_unknown_mode_is_published_as_gateway_before_dependent_values",
+    "test_each_required_write_failure_aborts_the_sequence",
+    "test_invalid_arguments_do_not_write_nvram",
+):
+    assert case in router_mode_test and case + "();" in router_mode_test
+legacy_migration = c_function(rc, "nvram_convert_old_params(int *changed)")
+assert '#include "rc_nvram_legacy_migration_policy.h"' in rc
+assert "rc_nvram_legacy_publish_then_unset" in rc
+assert "nvram_migrate_legacy_front_leds(changed)" in legacy_migration
+for source_key, target_key in (("pppoe_dhcp_route", "wan_pppoe_man"), ("mr_ttl_fix", "wan_ttl_fix"), ("wan_heartbeat_x", "wan_ppp_peer"), ("wan_3g_pin", "modem_pin")):
+    assert '"' + source_key + '"' in legacy_migration and '"' + target_key + '"' in legacy_migration
+assert "test_first_write_failure_keeps_source" in legacy_migration_test
+assert "test_later_write_failure_keeps_source" in legacy_migration_test
+assert "test_unset_failure_is_reported" in legacy_migration_test
+assert "status != 0" in legacy_migration_policy
+migration_call = router.index("nvram_convert_old_params(&legacy_migration_changed)")
+defaults_call = router.index("nvram_need_commit = nvram_restore_defaults();")
+assert migration_call < defaults_call
+assert "legacy_migration_status != 0" in router[migration_call:defaults_call]
+assert "INIT_ROUTER_RESULT_FATAL" in router[migration_call:defaults_call]
+commit_flag = router.index("if (legacy_migration_changed)")
+assert commit_flag < router.index("get_eeprom_params();")
+assert "nvram_need_commit = 1;" in router[commit_flag:commit_flag + 100]
+
+assert '#include "boot_device_node_policy.h"' in init
+assert "mknod(path, S_IFCHR | RC_BOOT_DEVICE_NODE_MODE, device)" in node_prepare
+assert "errno != EEXIST" in node_prepare
+assert "lstat(path, &st)" in node_prepare
+assert "rc_boot_device_node_is_secure(&st, device)" in node_prepare
+assert "return -EPERM;" in node_prepare
+assert "mknod(\"/dev/hwnat0\"" not in nodes and "mknod(\"/dev/crypto\"" not in nodes
+assert "init_optional_device_node(\"/dev/hwnat0\"" in nodes
+assert "init_optional_device_node(\"/dev/crypto\"" in nodes
+assert "init_openvpn_tun_node()" in nodes
+assert "init_nodes_record_optional_status" in nodes
+assert "return nvram_result;" in nodes
+assert "optional boot device" in node_recorder
+assert "if (first_status == 0)" in node_recorder
+assert 'nvram_node_result = init_nodes(&optional_node_status);' in loop
+assert "init_router_result_first_error(sysctl_status, optional_node_status)" in " ".join(loop.split())
+assert "init_router_result_first_error(sysctl_status, early_sysctl_status)" in loop_compact
+assert "console_status = init_console(0);" in loop
+assert "if (console_status != 0)" in loop
+assert "init_router_result_first_error(sysctl_status, console_status)" in loop_compact
+assert loop_compact.index("init_router_result_first_error(sysctl_status, optional_node_status)") < loop_compact.index("init_router_result_first_error(sysctl_status, early_sysctl_status)") < loop_compact.index("console_status = init_console(0);") < loop_compact.index("init_router_result_first_error(sysctl_status, console_status)") < loop_compact.index("router_init_status = init_router();")
+assert "rc_boot_device_node_is_secure" in boot_device_policy
+for token in ("S_ISCHR", "st_rdev != expected_device", "st_nlink != 1",
+              "(mode & 0600) != 0600", "(mode & 0111) != 0",
+              "(mode & 07000) != 0"):
+    assert token in boot_device_policy, "missing optional device-node policy: " + token
+for token in ("rc_boot_device_node_is_secure(&st, expected)",
+              "makedev(220, 0)", "makedev(220, 1)",
+              "st.st_uid = 1000", "st.st_gid = 1000",
+              "st.st_nlink = 2", "rc_boot_device_node_is_secure(NULL"):
+    assert token in boot_device_test, "missing optional node policy regression: " + token
+assert 'dev_init_status = system("dev_init.sh -l")' in loop
+assert "if (dev_init_status != 0)" in loop
+assert "router_ready = (dev_init_status == 0 && nvram_node_result == 0 && signal_status == 0 && init_router_status_is_ready(router_init_status))" in " ".join(loop.split())
+signal_init = c_function(init, "init_signals(void)")
+signal_installer = c_function(init, "init_signal_install_status(int first_status,")
+signal_empty = c_function(init, "init_signal_set_empty(")
+signal_add = c_function(init, "init_signal_set_add(")
+signal_group = c_function(init, "init_signal_mask_add_group(")
+assert "pid1_signal_install_action(sigaction, signal_number, action)" in signal_installer
+assert "pid1_signal_status_merge(first_status, status)" in signal_installer
+assert "pid1_signal_empty_set(sigemptyset, set)" in signal_empty
+assert "pid1_signal_add_set(sigaddset, set, signal_number)" in signal_add
+assert "init_signal_set_add(set, signals[i], operation)" in signal_group
+for token in ("signals_fatal[i]", "signals_shutdown[i]", "SIGCHLD", "signals_event[i]"):
+    assert token in signal_init, "PID 1 signal install group missing: " + token
+for token in ("init_signal_set_empty", "init_signal_mask_add_group",
+              "if (mask_status == 0)", "pid1_signal_status_merge(first_status, mask_status)"):
+    assert token in signal_init, "PID 1 signal mask error propagation missing: " + token
+assert "sigemptyset(&sa.sa_mask)" not in signal_init
+assert "sigaddset(&sa.sa_mask" not in signal_init
+assert "pid1_signal_empty_set" in signal_policy and "pid1_signal_add_set" in signal_policy
+child_shell = c_function(init, "run_shell(int timeout, int nowait)")
+child_shell_compact = "".join(child_shell.split())
+child_mask_at = child_shell_compact.index("pid1_signal_empty_set(sigemptyset,&child_mask)")
+child_add_at = child_shell_compact.index("pid1_signal_add_set(sigaddset,&child_mask,SIGCHLD)", child_mask_at)
+child_block_at = child_shell_compact.index(
+    "pid1_signal_update_mask(sigprocmask,SIG_BLOCK,&child_mask,&saved_mask)", child_add_at)
+child_fork_at = child_shell_compact.index("fork()", child_block_at)
+assert child_mask_at < child_add_at < child_block_at < child_fork_at
+assert "sigemptyset(&child_mask)" not in child_shell_compact
+assert "sigaddset(&child_mask,SIGCHLD)" not in child_shell_compact
+for token in ("fake_signal_empty", "fake_signal_add", "fake_empty_errno = 0",
+              "fake_add_errno = 0", "!= EIO", "!= EACCES", "!= ERANGE"):
+    assert token in signal_test, "PID 1 signal mask unit case missing: " + token
+assert "return first_status;" in signal_init
+assert "signal_status = init_signals();" in loop
+assert "signal_status != 0" in loop and "PID 1 signal setup incomplete" in loop
+assert "signal_status == 0 && init_mdev_retry_state_is_pending" in loop
+assert "router_init_status = INIT_ROUTER_RESULT_FATAL;" in loop
+assert "if (dev_init_status == 0 && nvram_node_result == 0 && signal_status == 0)" in loop
+assert "router_init_status = init_router();" in loop
+assert "sysctl_status = init_sysctl();" in loop
+assert "init_router_result_merge_sysctl_status" in loop
+assert "init_router_result_merge_boot_status" in loop
+assert "router_init_status, mdev_status" in loop
+assert loop_compact.index("router_init_status = init_router();") < loop_compact.index("init_router_result_merge_sysctl_status")
+assert loop_compact.index("init_router_result_merge_sysctl_status") < loop_compact.index("init_router_result_merge_boot_status")
+assert loop_compact.index("init_router_result_merge_boot_status") < loop_compact.index("router_ready =")
+assert "init_mdev_retry_state_is_pending(&mdev_retry_state)" in loop
+assert "return first_status;" in sysctl
+assert "early boot sysctl initialization failed" in sysctl_recorder
+assert "if (first_status == 0)" in sysctl_recorder
+for setting in (
+    "/proc/sys/kernel/panic",
+    "/proc/sys/net/core/rmem_max",
+    "/proc/sys/net/core/wmem_max",
+    "net.ipv4.conf.all.rp_filter",
+    "/proc/sys/vm/min_free_kbytes",
+    "/proc/sys/vm/overcommit_memory",
+):
+    assert setting in sysctl, "missing checked early sysctl: " + setting
+assert "status = control_if_ipv6_all(0);" in sysctl
+assert "status = set_tcp_tweaks();" in sysctl
+assert 'init_sysctl_record_status(first_status, "TCP performance sysctls", status)' in sysctl
+assert "int set_tcp_tweaks(void);" in rc_header
+assert '#include "tcp_tweaks_policy.h"' in net
+tcp_tweaks = c_function(net, "set_tcp_tweaks(void)")
+assert "return rc_tcp_tweaks_apply(write_tcp_tweak, NULL);" in tcp_tweaks
+for setting in ("tcp_fin_timeout", "tcp_keepalive_intvl", "tcp_keepalive_probes",
+                "tcp_keepalive_time", "tcp_retries2", "tcp_syn_retries",
+                "tcp_synack_retries", "tcp_tw_reuse", "tcp_rfc1337"):
+    assert setting in tcp_policy
+assert "test_failures_do_not_skip_later_tweaks_and_preserve_first_error" in tcp_test
+assert "assert(writer.calls == RC_TCP_TWEAK_COUNT);" in tcp_test
+assert "int set_libc_gai(int ipv4_first);" in rc_header
+gai_writer = c_function(net, "write_libc_gai_precedence(void *context)")
+gai_remover = c_function(net, "unlink_libc_gai_override(void *context)")
+gai_function = c_function(net, "set_libc_gai(int ipv4_first)")
+assert 'fput_string("/etc/gai.conf", "precedence ipv4\\n")' in gai_writer
+assert 'unlink("/etc/gai.conf")' in gai_remover
+assert "return rc_libc_gai_apply(ipv4_first" not in gai_function
+assert "status = rc_libc_gai_apply(ipv4_first, write_libc_gai_precedence" in gai_function
+assert "status = set_libc_gai(1);" in sysctl
+assert 'init_sysctl_record_status(first_status, "/etc/gai.conf", status)' in sysctl
+ipv6_init = c_function(net6, "init_ipv6(void)")
+ipv6_restart = c_function(net6, "full_restart_ipv6(int ipv6_type_old)")
+assert "gai_status = set_libc_gai(" in ipv6_init
+assert "rc_first_service_start_status(conf_status, gai_status)" in ipv6_init
+assert "operation_status = set_libc_gai(1);" in ipv6_restart
+assert "operation_status = set_libc_gai(0);" in ipv6_restart
+assert ipv6_restart.count("rc_first_service_start_status(restart_status,") >= 2
+assert "test_disable_treats_missing_override_as_success" in gai_test
+assert "status == ENOENT ? 0 : status" in gai_policy
+assert "init_router_result_merge_boot_status" in result_policy
+assert "return init_router_result_merge_boot_status(router_status, sysctl_status);" in result_policy
+assert "init_router_result_first_error" in result_policy
+for token in ("init_router_result_first_error(0, ENOENT)",
+              "init_router_result_first_error(EACCES, EIO)",
+              "assert(first_status == ENOENT)"):
+    assert token in result_test, "chronological boot first-error regression missing: " + token
+assert "init_router_result_merge_sysctl_status" in result_policy
+assert "test_console_failure_degrades_without_blocking_router" in result_test
+assert "test_console_failure_degrades_without_blocking_router();" in result_test
+for required in (
+    "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_READY, EIO)",
+    "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_DEGRADED, 0)",
+    "init_router_result_merge_boot_status(INIT_ROUTER_RESULT_FATAL, EIO)",
+    "init_router_result_merge_boot_status(2, EIO)",
+):
+    assert required in result_test, "missing boot-result merge regression: " + required
+assert "if (!router_ready)" in loop
+assert "if (noconsole)" in loop
+assert "Router startup failed; recovery shell unavailable" in loop
+assert "Router startup failed; console recovery remains available" in loop
+assert "else if (init_router_status_is_degraded(router_init_status))" in loop
+assert loop_compact.index("if (!router_ready)") < loop_compact.index("if (noconsole)") < loop_compact.index("Router startup failed; recovery shell unavailable") < loop_compact.index("Router startup failed; console recovery remains available") < loop_compact.index("else if (init_router_status_is_degraded(router_init_status))")
+assert "PID 1 event handling remains enabled" in loop
+assert loop.count("router_init_status = init_router();") == 1
+assert "if (router_ready)" in loop and "handle_notifications();" in loop
+assert "if (router_ready)" in loop and "on_deferred_hotplug_dev();" in loop
+assert '#include "init_router_result_policy.h"' in init
+assert '#include "init_router_result_policy.h"' in rc
+assert "return init_router_result_from_boot_status(boot_services_status);" in router
+# Keep the baseline fatal gates without pinning a total: switch-node safety
+# adds legitimate early FATAL returns, validated by the dedicated checks above.
+assert router.count("return INIT_ROUTER_RESULT_FATAL;") >= 6
+assert "nvram_setup_status = nvram_convert_misc_values();" in router
+wan0_setup_gate = router.split(
+    "if (nvram_setup_status != 0)", 1
+)[1].split("init_gpio_leds_buttons();", 1)[0]
+assert "WAN0 NVRAM setup failed" in wan0_setup_gate
+assert "return INIT_ROUTER_RESULT_FATAL;" in wan0_setup_gate
+assert "return -1;" not in router
+router_compact = "".join(router.split())
+assert 'int copyscripts_status = system("/usr/bin/copyscripts.sh");' in router
+assert "rc_first_service_start_status(boot_services_status,copyscripts_status)" in router_compact
+assert "rc_first_service_start_status(boot_services_status,started_script_status)" in router_compact
+assert "rc_first_service_start_status(boot_services_status,autostart_status)" in router_compact
+led_notify_dispatch = router_compact.index(
+    "intled_notify_status=notify_leds_detect_link();"
+)
+led_notify_merge = router_compact.index(
+    "rc_first_service_start_status(boot_services_status,led_notify_status)"
+)
+optware_dispatch = router_compact.index(
+    "intoptware_start_status=start_rwfs_optware();"
+)
+assert led_notify_dispatch < led_notify_merge < optware_dispatch, (
+    "initial LED refresh notification failure must reach the degraded boot status"
+)
+assert router.index('system("/usr/bin/copyscripts.sh")') < router.index(started_script_dispatch)
+assert router.index(started_script_dispatch) < router.index(autostart_dispatch)
+assert router.index(autostart_dispatch) < router.index("one or more boot service startup operations failed")
+assert 'system("/etc/storage/started_script.sh &")' not in router
+assert 'system("/usr/bin/autostart.sh &")' not in router
+assert router.index("one or more boot service startup operations failed") < router.index("return init_router_result_from_boot_status")
+assert "copyscripts_ca_status=0" in copyscripts
+assert "if ! install_ca_trust_store; then" in copyscripts
+assert "copyscripts_ca_status=1" in copyscripts
+assert "copyscripts_seed_status=0" in copyscripts
+seed_body = copyscripts.split("seed_storage_file() {", 1)[1].split("\n}", 1)[0]
+assert seed_body.count("return 1") == seed_body.count("copyscripts_seed_status=1")
+frp_seed = copyscripts.split('frp_script_path=', 1)[1].split('seed_storage_file "/etc_ro/caddy_script.sh"', 1)[0]
+assert 'seed_storage_file "/etc_ro/frp_script.sh" "$frp_script_path" 700 1' in frp_seed
+assert 'cp -f /etc_ro/frp_script.sh "$frp_script_path"' not in frp_seed
+assert 'copyscripts_enforce_existing_mode=${4:-0}' in seed_body
+assert seed_body.count('if [ "$copyscripts_enforce_existing_mode" = "1" ]') >= 2
+ddns_seed = copyscripts.split('ddns_script_path=', 1)[1].split('seed_storage_file "/etc_ro/adbyby_adblack.sh"', 1)[0]
+assert 'seed_storage_file "/etc_ro/ddns_script.sh" "$ddns_script_path" 755' in ddns_seed
+assert 'cp -f /etc_ro/ddns_script.sh "$ddns_script_path"' not in ddns_seed
+assert 'if [ "$copyscripts_ca_status" -ne 0 ] || [ "$copyscripts_seed_status" -ne 0 ]; then' in copyscripts
+assert "copyscripts_seed_status" in copyscripts.split("exit 0", 1)[0]
+assert '[ "$copyscripts_seed_status" -eq 1 ]' in (Path("trunk/user/scripts/tests/copyscripts_ca_status.sh")).read_text()
+assert "sed -n '/copyscripts_ca_status.*copyscripts_seed_status/,/^exit 0$/p'" in (Path("trunk/user/scripts/tests/copyscripts_ca_status.sh")).read_text()
+assert "autostart_status" in router and "started_script_status" in router
+assert "init_router_status_is_ready" in result_policy and "init_router_status_is_degraded" in result_policy
+for token in ("init_router_result_from_boot_status(0)", "init_router_result_from_boot_status(EIO)", "init_router_result_from_boot_status(-EINTR)", "init_router_status_is_ready(INIT_ROUTER_RESULT_DEGRADED)", "!init_router_status_is_ready(INIT_ROUTER_RESULT_FATAL)", "init_router_status_is_degraded(INIT_ROUTER_RESULT_DEGRADED)", "init_router_result_merge_sysctl_status(INIT_ROUTER_RESULT_READY, EIO)", "init_router_result_merge_sysctl_status(INIT_ROUTER_RESULT_FATAL, EIO)"):
+    assert token in result_test, "missing router result regression: " + token
+assert loop_compact.index("dev_init_status = system") < loop_compact.index("init_router()")
+assert '#include "init_mdev_retry_policy.h"' in init
+assert "mdev_status = init_mdev();" in loop
+assert "init_mdev_retry_state_begin(&mdev_retry_state, dev_init_status" in loop
+assert "init_mdev_retry_state_record_result(&mdev_retry_state" in loop
+assert loop.count("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)") == 2
+assert loop_compact.index("init_signals();") < loop_compact.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
+alarm_block = loop_compact[loop_compact.index("if (signal_state.alarm_pending)"):]
+assert alarm_block.index("init_mdev_retry_state_record_result") < alarm_block.index("on_deferred_hotplug_dev")
+assert "dev_init.sh already completed mdev -s" in alarm_block
+assert "dev_init_status == 0 && mdev_init_status != 0" in retry_policy
+for token in ("-EIO", "-EAGAIN", "INIT_MDEV_RETRY_DELAY_SECONDS == 5",
+              "PID 1 deferred mdev hotplug recovery policy: PASS"):
+    assert token in retry_test
+assert "init_mdev_retry_policy.h" in workflow
+push_paths, pull_request_section = workflow.split("  pull_request:", 1)
+pull_paths = pull_request_section.split("\njobs:", 1)[0]
+for path in ("trunk/user/rc/src/boot_device_node_policy.h",
+             "trunk/user/rc/src/tests/boot_device_node_policy.c"):
+    assert push_paths.count(path) == 1 and pull_paths.count(path) == 1
+push_paths, pull_request_section = workflow.split("  pull_request:", 1)
+pull_paths = pull_request_section.split("\njobs:", 1)[0]
+for path in ("trunk/user/rc/src/init_router_result_policy.h",
+             "trunk/user/rc/src/tests/init_router_result_policy.c",
+             "trunk/user/rc/src/tcp_tweaks_policy.h",
+             "trunk/user/rc/src/tests/tcp_tweaks_policy.c",
+             "trunk/user/rc/src/libc_gai_policy.h",
+             "trunk/user/rc/src/tests/libc_gai_policy.c"):
+    assert push_paths.count(path) == 1 and pull_paths.count(path) == 1, (
+        "Process workflow must watch router result policy exactly once: " + path)
+assert "init-router-result-policy" in workflow
+assert "tcp-tweaks-policy" in workflow
+assert "libc-gai-policy" in workflow
+assert "trunk/user/rc/src/tests/init_mdev_retry_policy.c" in workflow
+assert "mount_status=1" in shell_test and "chmod_status=1" in shell_test
+
+console_setup = c_function(init, "setup_term(void)")
+console_init = c_function(init, "init_console(int create_session)")
+recovery_shell = c_function(init, "run_shell(int timeout, int nowait)")
+assert '#include "pid1_console_policy.h"' in init
+assert "return pid1_console_configure(STDIN_FILENO, tcgetattr, tcsetattr);" in console_setup
+assert "tcgetattr(" not in console_setup
+assert "tcsetattr(" not in console_setup
+assert "int console_available = 1;" in console_init
+assert "console_available = 0;" in console_init
+assert "if (console_available && attach_status == 0)" in console_init
+assert "if (create_session)" in console_init
+assert "if (setsid() < 0)" in console_init
+assert "console_status = init_console(0);" in loop and "if (console_status != 0)" in loop
+assert "console_status = init_console(1);" in recovery_shell
+assert "pid1_console_attach(" in console_init
+assert "console_available ? init_console_take_control : NULL" in console_init
+assert "console_available ? tcsetpgrp : NULL" in console_init
+assert "cannot attach recovery shell console" in console_init
+assert "pid1_console_attach" in console_policy
+for token in ("duplicate_fd(fd, descriptors[i])", "TIOCSCTTY",
+              "set_foreground(STDIN_FILENO, foreground_group)",
+              "errno > 0 ? errno : EIO"):
+    assert token in console_policy
+for token in ("test_attach_requires_complete_standard_io_and_terminal_setup",
+              "duplicate_failure_target = STDOUT_FILENO", "claim_status = -1",
+              "foreground_status = -1", "TIOCSCTTY", "STDERR_FILENO"):
+    assert token in console_test, "missing PID 1 console attach regression: " + token
+assert "terminal_status = setup_term();" in console_init
+assert "if (ret == 0)" in console_init and "ret = terminal_status;" in console_init
+assert 'console_status = init_console(1);' in recovery_shell
+assert "recovery shell aborted: console setup failed" in recovery_shell
+assert "_exit(125);" in recovery_shell
+exec_failure = recovery_shell.split("execve(SYS_SHELL", 1)[1]
+assert "_exit(exec_error);" in exec_failure
+assert "exit(errno);" not in exec_failure
+assert "int exec_error = errno > 0 ? errno : EIO;" in exec_failure
+for token in ("fake_getattr", "fake_setattr", "getter_errno = 0",
+              "setter_errno = 0", "setter_calls == 0", "== EIO",
+              "CBAUD", "HUPCL", "TCSANOW"):
+    assert token in console_test, "missing PID 1 console regression: " + token
+assert "pid1_console_configure" in console_policy
+
+print("PID 1 required boot environment gating integration: PASS")
+
+storage_time_restore = c_function(rc, "storage_load_time(void)")
+storage_time_signature_start = rc.index("storage_load_time(void)")
+assert "static int" in rc[max(0, storage_time_signature_start - 24):storage_time_signature_start]
+assert "rc_storage_time_restore_open_status(fd, errno)" in storage_time_restore
+assert "rc_storage_time_restore_operation_status(-1, errno, EIO)" in storage_time_restore
+assert "rc_storage_time_restore_first_error(" in storage_time_restore
+assert "return status;" in storage_time_restore
+assert "return 0;" in storage_time_restore
+assert "int storage_time_status = storage_load_time();" in router
+storage_time_merge = re.search(
+    r"rc_first_service_start_status\s*\(\s*boot_services_status\s*,\s*storage_time_status\s*\)",
+    router)
+assert storage_time_merge, "persisted-time restore status is not merged into boot_services_status"
+storage_time_call = router.index("int storage_time_status = storage_load_time();")
+assert storage_time_call < storage_time_merge.start(), (
+    "persisted-time restore must precede its first-error boot status merge")
+storage_time_policy = (root / "trunk/user/rc/src/storage_time_file_policy.h").read_text()
+storage_time_test = (root / "trunk/user/rc/src/tests/storage_time_file_policy.c").read_text()
+for token in ("rc_storage_time_restore_open_status",
+              "rc_storage_time_restore_operation_status",
+              "rc_storage_time_restore_first_error"):
+    assert token in storage_time_policy and token in storage_time_test
+for case in ("test_missing_persisted_file_is_optional_but_other_open_errors_are_not",
+             "test_restore_syscall_failures_are_normalized",
+             "test_later_restore_failure_does_not_mask_first_error"):
+    assert case in storage_time_test and case + "();" in storage_time_test
+storage_time_save = c_function(rc, "storage_save_time(time_t delta)")
+assert '#include "config_file_sync.h"' in rc
+file_sync = storage_time_save.index("config_file_sync_fd(fileno(fp))")
+rename_sync = storage_time_save.index('rename(temp_path, "/etc/storage/system_time")')
+parent_sync = storage_time_save.index('config_file_sync_parent("/etc/storage/system_time")')
+assert file_sync < rename_sync < parent_sync, (
+    "system-time publication must fsync file data before rename and fsync the parent directory after rename")
+assert "if (config_file_sync_parent(\"/etc/storage/system_time\") != 0)" in storage_time_save
+assert "test_parent_directory_sync_failure_is_reported_and_retry_succeeds" in storage_time_test
+assert "test_parent_directory_sync_failure_is_reported_and_retry_succeeds();" in storage_time_test
+assert "test_file_sync_retries_eintr_and_caps_retries" in storage_time_test
+assert "test_file_sync_retries_eintr_and_caps_retries();" in storage_time_test
+assert "CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 1U" in storage_time_test
+assert "storage_time_file_fsync_eintr_failures" in storage_time_test
+
+print("PID 1 persisted system-time boot-status propagation contract: PASS")
+
+switch_link = c_function(net_lan, "switch_config_link(void)")
+link_option_reader = c_function(
+    net_lan, "lan_nvram_get_link_option_status("
+)
+assert "nvram_safe_get_int(" not in switch_link
+assert "lan_nvram_get_link_option_status(" in switch_link
+assert "nvram_get_checked(" in link_option_reader
+assert "rc_wan_nvram_legacy_int_range_status(" in link_option_reader
+assert "rc_wan_nvram_legacy_int_range_status" in wan_nvram_policy
+assert "test_legacy_checked_integer_range_preserves_defaults_and_read_errors" in wan_nvram_test
+assert "test_legacy_checked_integer_range_preserves_defaults_and_read_errors();" in wan_nvram_test
+link_preflight = switch_link.index("for (i = 0; i < BOARD_NUM_ETH_EPHY-1; i++)")
+link_wan_apply = switch_link.index("phy_set_link_port(SWAPI_PORT_WAN")
+link_lan_apply = switch_link.index("phy_set_link_port(SWAPI_PORT_LAN1+i")
+assert link_preflight < link_wan_apply < link_lan_apply
+assert switch_link.index('"ether_link_wan"') < link_wan_apply
+assert switch_link.index('"ether_flow_wan"') < link_wan_apply
+assert switch_link.index('"ether_flow_lan%d"') < link_wan_apply
+assert 'rc_bridge_init_record(&link_status, "WAN link control", operation_status);' in switch_link
+assert 'rc_bridge_init_record(&link_status, "LAN link control", operation_status);' in switch_link
+assert "return read_status;" in switch_link
+
+print("Switch link NVRAM error propagation and all-port preflight contract: PASS")
+
+, loop),
+       "PID 1 must not use an unchecked standalone chdir call"
 assert "init_router_result_from_chdir" in result_policy
 assert "init_router_result_from_chdir(-1, ENOENT)" in result_test
 assert "init_router_result_from_chdir(-1, 0)" in result_test
