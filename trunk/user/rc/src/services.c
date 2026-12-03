@@ -1445,7 +1445,8 @@ start_sshd_with_mode(int sshd_mode)
 
 	errno = ETIMEDOUT;
 	logmessage(LOGNAME, "SSH daemon did not remain running after launch");
-	return sshd_start_postcondition(start_status, PROCESS_PRESENCE_ABSENT);
+	/* Reconcile a detached child that can appear after the final ABSENT scan. */
+	return sshd_start_failure_recover(-1, "readiness timeout");
 }
 
 int start_sshd(void)

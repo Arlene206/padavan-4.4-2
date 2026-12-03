@@ -1,3 +1,12 @@
+## 2026-12-03 — Roll back SSH daemon when detached startup misses readiness
+
+- Parent main SHA: 4d0b5bfa75c84af89f35f392b5525722d9288160.
+- `start_sshd_with_mode()` performed four detached-child probes and returned the failed ABSENT postcondition directly on timeout. Launcher, wait, and unknown-inventory errors already use `sshd_start_failure_recover()`; the timeout path alone skipped targeted stop and fresh identity scan, leaving a race for a late detached child.
+- Timeout now uses the same rollback path, preserving `ETIMEDOUT` while stopping the selected SSH daemon and recording whether a fresh inventory confirms absence.
+- Added an SSHD source contract and a focused GNU89 ASan/UBSan workflow reusing the existing SSH daemon policy regression. Exact-head results pending; no SSH runtime or router result claimed.
+
+---
+
 ## 2026-12-03 — Roll back telnetd when detached startup misses its readiness window
 
 - Parent main SHA: e036c64d76f33d4160f5dfbbeef9c9dcd132594e.
