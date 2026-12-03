@@ -1,3 +1,10 @@
+## 2026-12-03 — Restore mandatory handoff checkpoint contract
+
+- Exact source SHA `27b6610efddb914bae5bcd4eb0deb765bf8d333e` passed the Process lifecycle run, including both SQM shell regressions, C rollback policy tests and firmware-notification source checks. XY-C1 remained PENDING at its target Build step.
+- The AI handoff validator rejected the condensed checkpoint because it requires the standard current-state/active-task/verification/first-action headings and the exact statement `The checkpoint is mandatory; a document edit is conditional.`. Restored those required sections and preserved the current exact-SHA CI states. No production source changed in this documentation repair.
+
+---
+
 ## 2026-12-03 — Propagate SQM startup failures and roll back partial setup
 
 - Fixed a fail-open result in `start-sqm`: the old `sqm_start && write_state_file ...` chain was followed by unconditional `exit 0`, so a failed qdisc start or state publication could be reported as successful to RC and firmware rollback.
