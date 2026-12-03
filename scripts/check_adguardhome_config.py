@@ -209,6 +209,7 @@ require('if adg_process_state; then' in start and
         start.index('AdGuardHome -c "$adg_file"'),
         "duplicate start must require a validated process inventory before side effects")
 process_identity = function_body(script, "adg_process_identity() {")
+process_start_time = function_body(script, "adg_read_process_start_time() {")
 process_scan = function_body(script, "adg_process_scan_once() {")
 require('pidof AdGuardHome' in process_state and 'adg_pidof_status' in process_state and
         'adg_process_scan_once "$adg_process_pid_candidates"' in process_state and
@@ -224,14 +225,26 @@ require('pidof AdGuardHome' in process_state and 'adg_pidof_status' in process_s
         "AdGuardHome ABSENT requires two complete procfs scans with strict per-PID stat and executable/argv identity checks")
 require('if [ -n "${2:-}" ] && [ "$adg_identity_start" != "$2" ]; then' in process_identity,
         "AdGuardHome identity must reject PID replacement between procfs scan and executable/argv inspection")
-require('readlink "$adg_identity_dir/exe"' in process_identity and
+identity_initial_stat = process_identity.index(
+    'adg_read_process_start_time "$adg_identity_pid"'
+)
+identity_exe = process_identity.index('readlink "$adg_identity_dir/exe"')
+identity_cmdline = process_identity.index('"$adg_identity_dir/cmdline"')
+identity_recheck_stat = process_identity.rindex(
+    'adg_read_process_start_time "$adg_identity_pid"'
+)
+require('start_time = $20' in process_start_time and
+        '"$adg_stat_dir/stat"' in process_start_time and
+        process_identity.count('adg_read_process_start_time "$adg_identity_pid"') == 2 and
+        identity_initial_stat < identity_exe < identity_cmdline < identity_recheck_stat and
+        '[ "$adg_identity_recheck_start" = "$adg_identity_start" ]' in process_identity and
+        'readlink "$adg_identity_dir/exe"' in process_identity and
         '"$ADG_EXECUTABLE"' in process_identity and
-        'start_time = $20' in process_identity and
         '"$adg_identity_dir/cmdline"' in process_identity and
         'config="$adg_identity_config"' in process_identity and
         'workdir="$ADG_WORKDIR"' in process_identity and
         'NR == 6' in process_identity,
-        "AdGuardHome identity must bind executable, config/workdir argv and procfs start_time")
+        "AdGuardHome identity must bind executable, config/workdir argv and matching pre/post procfs start_time samples")
 require('while [ "$adg_wait" -lt 5 ]; do' in wait_stopped and
         'adg_process_state' in wait_stopped and 'sleep 1' in wait_stopped and
         'return 2' in wait_stopped,
