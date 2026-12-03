@@ -752,3 +752,11 @@
 - Removed the parser's `str[len] = '\\0'` write. The TAR header buffer is now left intact; the code no longer needs to parse numeric fields in reverse order or save/restore the neighboring prefix byte around device-number decoding.
 - Added GNU89 policy tests for valid padding, all-padding zero, ULLONG_MAX, overflow, signs, invalid octal digits, digits after both space and NUL padding, and preservation of the following byte. Added archive-level regressions for `+1`, `1 7`, and `1\\0 7` size fields.
 - The change is not validated until exact-head BusyBox tar extended-header Actions pass the unit compiler, source-contract checker, and host archive integration.
+
+
+## 2026-12-03 — Reject TAR owner/device ID narrowing
+
+- TAR header parsing previously retained GNU base-256 values as `unsigned long long` and assigned uid/gid and `makedev()` components directly to narrower target types. On 32-bit router builds, values above the target type could wrap to unrelated IDs or device numbers.
+- Added checked uid_t/gid_t round-trip conversions and an explicit UINT_MAX bound for device components. Invalid metadata now fails closed before the file header is used for chown() or mknod().
+- Added policy tests for the host's actual uid_t/gid_t width, device component limits and unchanged outputs on failure. Archive tests exercise base-256 uid=2^32 and gid=2^32 and require rejection before member creation.
+- Exact-head BusyBox tar CI must pass before this slice is considered complete.

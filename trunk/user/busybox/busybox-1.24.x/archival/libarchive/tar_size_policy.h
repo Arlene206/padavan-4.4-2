@@ -159,6 +159,62 @@ bb_tar_pax_size_to_off_t(const char *value, size_t length,
 	return 0;
 }
 
+/*
+ * uid_t/gid_t and makedev() parameters are narrower than the archive's
+ * unsigned base-256 domain on 32-bit router targets. Refuse values that would
+ * otherwise silently wrap to a different owner or device number.
+ */
+static inline int
+bb_tar_uid_value_to_uid_t(unsigned long long value, uid_t *result)
+{
+	uid_t converted;
+
+	if (!result) {
+		errno = EINVAL;
+		return -1;
+	}
+	converted = (uid_t)value;
+	if ((unsigned long long)converted != value) {
+		errno = EOVERFLOW;
+		return -1;
+	}
+	*result = converted;
+	return 0;
+}
+
+static inline int
+bb_tar_gid_value_to_gid_t(unsigned long long value, gid_t *result)
+{
+	gid_t converted;
+
+	if (!result) {
+		errno = EINVAL;
+		return -1;
+	}
+	converted = (gid_t)value;
+	if ((unsigned long long)converted != value) {
+		errno = EOVERFLOW;
+		return -1;
+	}
+	*result = converted;
+	return 0;
+}
+
+static inline int
+bb_tar_device_component_to_uint(unsigned long long value, unsigned int *result)
+{
+	if (!result) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (value > UINT_MAX) {
+		errno = EOVERFLOW;
+		return -1;
+	}
+	*result = (unsigned int)value;
+	return 0;
+}
+
 #define BB_TAR_EXTENDED_HEADER_MAX_SIZE 0xfffffU
 
 /*

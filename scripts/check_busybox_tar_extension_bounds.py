@@ -49,6 +49,17 @@ def main():
             and "bb_tar_extended_header_size_is_bounded" in policy
             and "bb_tar_archive_offset_advance_tar_block" in policy,
             "shared size predicate must reject negative and oversized values")
+    require("bb_tar_uid_value_to_uid_t" in policy
+            and "bb_tar_gid_value_to_gid_t" in policy
+            and "bb_tar_device_component_to_uint" in policy
+            and "(unsigned long long)converted != value" in policy
+            and "value > UINT_MAX" in policy,
+            "tar ownership and device identifiers must reject narrowing conversions")
+    require("bb_tar_gid_value_to_gid_t(gid_value, &file_header->gid)" in parser
+            and "bb_tar_uid_value_to_uid_t(uid_value, &file_header->uid)" in parser
+            and "bb_tar_device_component_to_uint(minor_value, &minor)" in parser
+            and "bb_tar_device_component_to_uint(major_value, &major)" in parser,
+            "tar header parser must validate owner and device fields before narrowing")
     require("bb_tar_octal_field_to_ull" in policy
             and "(ULLONG_MAX - (unsigned long long)digit) / 8ULL" in policy
             and "padding = 1;" in policy,
@@ -238,6 +249,8 @@ def main():
     require("(file_header->size + 511)" not in skip,
             "signed size rounding must not overflow near OFF_T_MAX")
 
+    require("test_tar_owner_and_device_values_reject_narrowing" in unit,
+            "tar owner and device conversion helpers must have narrowing regressions")
     require("test_octal_field_parser_accepts_padding_and_full_unsigned_range" in unit
             and "test_octal_field_parser_rejects_signs_junk_and_overflow" in unit,
             "fixed-width octal parser must cover valid padding, full range, signs, junk and overflow")
@@ -252,6 +265,10 @@ def main():
             and "test_pax_record_length_covers_length_prefix" in unit
             and "BB_TAR_EXTENDED_HEADER_MAX_SIZE" in unit,
             "unit regression must cover zero, limit, limit+1 and negative sizes")
+    require("assert_out_of_range_owner_ids_are_rejected" in integration
+            and "out-of-range tar %s was truncated to a different owner" in integration
+            and 'b"\\x80\\x00\\x00\\x01\\x00\\x00\\x00\\x00"' in integration,
+            "archive integration must reject uid/gid values outside the target owner type")
     require('"positive signed octal size"' in integration
             and '"octal size contains digits after space padding"' in integration
             and '"octal size contains digits after NUL padding"' in integration,

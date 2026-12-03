@@ -374,8 +374,13 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 
 	/* Fixed-width numeric parsing leaves all neighboring header fields intact. */
 	if (tar.devmajor[0]) {
-		unsigned minor = GET_OCTAL(tar.devminor);
-		unsigned major = GET_OCTAL(tar.devmajor);
+		unsigned long long minor_value = GET_OCTAL(tar.devminor);
+		unsigned long long major_value = GET_OCTAL(tar.devmajor);
+		unsigned int minor, major;
+
+		if (bb_tar_device_component_to_uint(minor_value, &minor) != 0
+		 || bb_tar_device_component_to_uint(major_value, &major) != 0)
+			bb_error_msg_and_die("tar device number exceeds supported range");
 		file_header->device = makedev(major, minor);
 	}
 	is_link = (tar.typeflag == '1' || tar.typeflag == '2');
@@ -391,8 +396,18 @@ char FAST_FUNC get_header_tar(archive_handle_t *archive_handle)
 	if (bb_tar_size_to_off_t(GET_OCTAL(tar.size), OFF_T_MAX,
 					 &file_header->size) != 0)
 		bb_error_msg_and_die("invalid tar file size");
-	file_header->gid = GET_OCTAL(tar.gid);
-	file_header->uid = GET_OCTAL(tar.uid);
+	{
+		unsigned long long gid_value = GET_OCTAL(tar.gid);
+
+		if (bb_tar_gid_value_to_gid_t(gid_value, &file_header->gid) != 0)
+			bb_error_msg_and_die("tar group ID exceeds supported range");
+	}
+	{
+		unsigned long long uid_value = GET_OCTAL(tar.uid);
+
+		if (bb_tar_uid_value_to_uid_t(uid_value, &file_header->uid) != 0)
+			bb_error_msg_and_die("tar user ID exceeds supported range");
+	}
 	/* Set bits 0-11 of the files mode */
 	file_header->mode = 07777 & GET_OCTAL(tar.mode);
 

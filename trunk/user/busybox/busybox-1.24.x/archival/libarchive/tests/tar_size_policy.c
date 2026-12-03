@@ -110,6 +110,46 @@ test_octal_field_parser_rejects_signs_junk_and_overflow(void)
 }
 
 static void
+test_tar_owner_and_device_values_reject_narrowing(void)
+{
+	uid_t uid = (uid_t)17;
+	gid_t gid = (gid_t)19;
+	unsigned int component = 23U;
+	unsigned long long uid_max = (unsigned long long)(uid_t)-1;
+	unsigned long long gid_max = (unsigned long long)(gid_t)-1;
+
+	assert(bb_tar_uid_value_to_uid_t(uid_max, &uid) == 0);
+	assert((unsigned long long)uid == uid_max);
+	if (uid_max < ULLONG_MAX) {
+		uid = (uid_t)17;
+		errno = 0;
+		assert(bb_tar_uid_value_to_uid_t(uid_max + 1ULL, &uid) == -1);
+		assert(errno == EOVERFLOW && uid == (uid_t)17);
+	}
+	assert(bb_tar_gid_value_to_gid_t(gid_max, &gid) == 0);
+	assert((unsigned long long)gid == gid_max);
+	if (gid_max < ULLONG_MAX) {
+		gid = (gid_t)19;
+		errno = 0;
+		assert(bb_tar_gid_value_to_gid_t(gid_max + 1ULL, &gid) == -1);
+		assert(errno == EOVERFLOW && gid == (gid_t)19);
+	}
+
+	assert(bb_tar_device_component_to_uint(UINT_MAX, &component) == 0);
+	assert(component == UINT_MAX);
+	if ((unsigned long long)UINT_MAX < ULLONG_MAX) {
+		component = 23U;
+		errno = 0;
+		assert(bb_tar_device_component_to_uint(
+			(unsigned long long)UINT_MAX + 1ULL, &component) == -1);
+		assert(errno == EOVERFLOW && component == 23U);
+	}
+	assert(bb_tar_uid_value_to_uid_t(1ULL, NULL) == -1);
+	assert(bb_tar_gid_value_to_gid_t(1ULL, NULL) == -1);
+	assert(bb_tar_device_component_to_uint(1ULL, NULL) == -1);
+}
+
+static void
 test_accepts_zero_and_representable_sizes(void)
 {
 	off_t size = (off_t)-1;
@@ -262,6 +302,7 @@ main(void)
 	test_base256_byte_accumulation_rejects_signed_and_unsigned_overflow();
 	test_octal_field_parser_accepts_padding_and_full_unsigned_range();
 	test_octal_field_parser_rejects_signs_junk_and_overflow();
+	test_tar_owner_and_device_values_reject_narrowing();
 	test_accepts_zero_and_representable_sizes();
 	test_rejects_values_outside_a_32_bit_off_t();
 	test_rejects_invalid_output_and_limit();

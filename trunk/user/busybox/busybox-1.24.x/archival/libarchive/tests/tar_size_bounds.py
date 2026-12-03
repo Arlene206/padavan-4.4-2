@@ -23,18 +23,21 @@ def make_pax_record(key, value):
 
 
 def make_header(name, typeflag, size_field, linkname=b"", mode=0o644,
-                mtime_field=b"00000000000\0"):
+                mtime_field=b"00000000000\0", uid_field=b"0000000\0",
+                gid_field=b"0000000\0"):
     if len(size_field) != 12:
         raise ValueError("TAR size field must be exactly 12 bytes")
     if len(mtime_field) != 12:
         raise ValueError("TAR mtime field must be exactly 12 bytes")
+    if len(uid_field) != 8 or len(gid_field) != 8:
+        raise ValueError("TAR uid and gid fields must be exactly 8 bytes")
     if len(linkname) > 100:
         raise ValueError("TAR linkname must fit its 100-byte header field")
     header = bytearray(512)
     header[0:100] = name.encode("ascii").ljust(100, b"\0")
     header[100:108] = octal_field(mode, 8)
-    header[108:116] = b"0000000\0"
-    header[116:124] = b"0000000\0"
+    header[108:116] = uid_field
+    header[116:124] = gid_field
     header[124:136] = size_field
     header[136:148] = mtime_field
     header[148:156] = b"        "
@@ -1934,6 +1937,35 @@ def assert_duplicate_local_pax_size_records_use_last_value(busybox):
 
 
 
+def assert_out_of_range_owner_ids_are_rejected(busybox):
+    oversized = b"\x80\x00\x00\x01\x00\x00\x00\x00"
+    for field_name, overrides in (
+            ("uid", {"uid_field": oversized}),
+            ("gid", {"gid_field": oversized})):
+        with tempfile.TemporaryDirectory(
+                prefix="busybox-tar-owner-overflow-%s-" % field_name) as directory:
+            root = pathlib.Path(directory)
+            archive = root / "owner-overflow.tar"
+            output = root / "output"
+            output.mkdir()
+            payload = b"owner ID must not wrap"
+            header = make_header(
+                "owner-overflow", b"0", octal_field(len(payload), 12),
+                **overrides
+            )
+            archive.write_bytes(
+                header + payload + bytes((-len(payload)) % 512) + bytes(1024)
+            )
+            result = run_tar(busybox, archive, output)
+            extracted = output / "owner-overflow"
+            if result.returncode == 0:
+                raise AssertionError(
+                    "out-of-range tar %s was truncated to a different owner" % field_name
+                )
+            if extracted.exists() or extracted.is_symlink():
+                raise AssertionError("out-of-range tar %s created a member" % field_name)
+
+
 def assert_negative_base256_mtime_remains_supported(busybox):
     with tempfile.TemporaryDirectory(
             prefix="busybox-tar-negative-base256-mtime-") as directory:
@@ -1997,6 +2029,7 @@ def main():
         b"\xff" * 4 + bytes(8),
         "negative base-256 size -2^64 wrapping to 0",
     )
+    assert_out_of_range_owner_ids_are_rejected(busybox)
     assert_negative_base256_mtime_remains_supported(busybox)
     assert_malformed_pax_length_does_not_skip_following_member(busybox)
     assert_malformed_pax_record_boundaries_are_rejected(busybox)
