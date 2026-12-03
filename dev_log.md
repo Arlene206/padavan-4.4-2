@@ -1,3 +1,14 @@
+## 2026-12-03 — PAX global size semantics and GNU base-256 overflow hardening
+
+- Completed persistent POSIX PAX `g size=` support with staged updates; local `x size=` overrides global state. A valid empty/null local size record removes the earlier global value, and the deletion only commits after the whole local header is valid. Global empty values remove the persistent value; malformed global updates do not partially commit.
+- Corrected the earlier assumption that an empty local value suppresses global size for one member. POSIX null-value semantics delete the prior extended/global value. Added regressions for local/global precedence, global update/deletion, malformed global/local transactional behavior, and duplicate local records where the last record wins. See `7ba45c6`, `93f7473`, and `c9572cb`.
+- Fixed a second numeric parsing defect in `getOctal()`: 12-byte GNU base-256 values were accumulated by unchecked 64-bit shifts, so values outside 64-bit range could wrap into small values. Added checked unsigned accumulation (preserving the full ULL range for uid/gid) and checked signed accumulation (preserving negative timestamps while rejecting underflow). Regressions cover positive `2^64+1 -> 1` and negative `-2^64 -> 0` wraparound, plus exact signed/unsigned accumulator boundaries. Source commit: `98d8b96b147899f275d853a330b4ea1ededf4c12`.
+- Added an archive-level negative base-256 mtime compatibility test and pinned its literal in the source-contract checker: `b091dca9d938cfd2affa98b293383b8eb0113c47`.
+- Known exact-head passes from the preceding PAX source slice: `93f7473` BusyBox tar #47210131023, NVRAM audit #47210131035, process inventory #47210131029 and USB storage hotplug #47210131146. The earlier `7ba45c6` host failure was a regression expectation inconsistent with POSIX null-value deletion; fixed and retested on `93f7473`.
+- At handoff, exact-head Actions for `98d8b96` and `b091dca` have not yet been verified. Do not report either PASS until the corresponding host regression and other relevant workflows complete. XY-C1 build #47210131001 for the older source was pending at its last confirmed poll; inspect any newer firmware run separately.
+
+---
+
 ## 2026-12-03 — Implement bounded per-file PAX size overrides
 
 - POSIX per-file PAX `size=` was previously ignored by BusyBox tar, so the reader could extract too few or too many bytes according to the ustar header and lose following-member framing.
