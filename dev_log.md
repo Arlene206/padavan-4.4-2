@@ -1,3 +1,12 @@
+## 2026-12-04 — Refresh handoff after VPN/Redsocks and verify product build
+
+- Main parent SHA: `52238b68e2884cc0a3f99715f374c80f08c3363b`; frozen backup: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged).
+- Exact current-head push runs SUCCESS: MiniUPnP select descriptor bounds regression #47187316631 PASS; AI handoff documentation contract #47187316650 PASS; 802.1x event-loop signal and descriptor safety #47187316811 PASS; MiniUPnP NFQUEUE SSDP packet framing regression #47187316797 PASS; MiniUPnP UDP datagram receive framing regression #47187316726 PASS.
+- XY-C1 #47185476702 for the product-source tree is PASS; jobs=[{"name":"Cross-build XY-C1 firmware","status":"completed","conclusion":"success"}]; build steps=[{"name":"Detect firmware production input changes","status":"completed","conclusion":"success"},{"name":"Build XY-C1","status":"completed","conclusion":"success"},{"name":"Verify TRX output","status":"completed","conclusion":"success"},{"name":"Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9","status":"completed","conclusion":"success"},{"name":"Report host-only validation","status":"completed","conclusion":"skipped"}]. No L3 claim without Build, TRX verification and artifact upload PASS.
+- VPN lifecycle #47185295480 on `781db47` passed, including client route-lease policy/file/callback and VPN server peer-identity host tests.
+- BusyBox tar path safety audit found existing absolute/parent/symlink-parent checks but did not yet prove a PAX/long-link bypass; next step is tracing effective header names and link targets through the final write path.
+
+---
 ## 2026-12-04 — Refresh handoff and validation boundary at 6ec648b
 
 - Main parent SHA: `6ec648b69cb351c293ad7b65ba7c58286cd15578`; frozen backup branch remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
