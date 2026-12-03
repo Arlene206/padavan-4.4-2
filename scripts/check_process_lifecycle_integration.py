@@ -2492,7 +2492,7 @@ for statement in (
     assert statement not in standalone_boot_calls
 print("Optional RC daemon startup status propagation and feature guards: PASS")
 
-telnetd_start = services_source.split("int\nstart_telnetd(void)", 1)[1].split("\n}\n", 1)[0]
+telnetd_start = c_function_body(services_source, "start_telnetd_unlocked(void)")
 telnetd_impl = (root / "trunk/user/busybox/busybox-1.24.x/networking/telnetd.c").read_text()
 assert "if (!(opt & OPT_FOREGROUND))" in telnetd_impl
 assert "bb_daemonize_or_rexec(0 /*was DAEMON_CHDIR_ROOT*/, argv);" in telnetd_impl
