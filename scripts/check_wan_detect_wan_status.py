@@ -114,8 +114,9 @@ require(
     "gateway ARP enable must not collapse NVRAM read errors to a disabled result",
 )
 require(
-    "route_status);" in wan_up[gateway_start:gateway_start_merge]
-    and "return status;" in wan_up[gateway_start:],
+    "status = route_status_accumulate(status, route_status);"
+    in wan_up[gateway_start_merge:]
+    and "return status;" in wan_up[gateway_start_merge:],
     "the shared monitor start result must be accumulated and returned by WAN-up",
 )
 
