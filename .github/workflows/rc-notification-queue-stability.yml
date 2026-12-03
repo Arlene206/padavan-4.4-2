@@ -10,6 +10,10 @@ on:
       - "trunk/user/rc/src/optional_daemon_policy.h"
       - "trunk/user/rc/src/tests/optional_daemon_policy.c"
       - "trunk/user/rc/src/services.c"
+      - "trunk/user/rc/src/telnetd_lifecycle_lock.h"
+      - "trunk/user/rc/src/tests/telnetd_lifecycle_lock.c"
+      - "scripts/check_telnetd_lifecycle.py"
+      - ".github/workflows/telnetd-lifecycle-stability.yml"
       - "trunk/user/rc/src/detached_exec_start.h"
       - "trunk/user/rc/src/tests/detached_exec_start.c"
       - "trunk/user/rc/src/sshd_daemon_policy.h"
@@ -141,6 +145,8 @@ jobs:
           notify_header = Path("trunk/user/shared/src/notify_rc.h").read_text()
           notify_status_test = Path("trunk/user/shared/src/tests/notify_rc_status.c").read_text()
           workflow = Path(".github/workflows/rc-notification-queue-stability.yml").read_text()
+          telnet_lock_workflow = Path(".github/workflows/telnetd-lifecycle-stability.yml").read_text()
+          telnet_lock_checker = Path("scripts/check_telnetd_lifecycle.py").read_text()
 
           def function_body(source, signature):
               start = source.index(signature)
@@ -440,28 +446,49 @@ jobs:
 
           for name in ("stop_scutclient", "stop_mentohust"):
               assert "action_result = rc_notify_merge_action_result(action_result, " + name + "())" in handler, name
-          assert "int stop_status = stop_telnetd();" in handler
-          assert "rc_notify_merge_action_result(action_result, stop_status)" in handler
-          run_telnetd = function_body(services, "run_telnetd(void)")
-          assert "int stop_status = stop_telnetd();" in run_telnetd
-          assert "if (stop_status != 0)" in run_telnetd
+          assert "rc_notify_merge_action_result(action_result, run_telnetd())" in handler
+          run_telnetd = function_body(services, "run_telnetd_unlocked(void)")
+          stop_at = run_telnetd.index("stop_status = stop_telnetd_unlocked();")
+          gate_at = run_telnetd.index("if (stop_status != 0)")
+          start_at = run_telnetd.index("return start_telnetd_unlocked();")
+          assert stop_at < gate_at < start_at
           assert "return stop_status;" in run_telnetd
-          assert "return start_telnetd();" in run_telnetd
-          start_telnetd = function_body(services, "start_telnetd(void)")
+          start_telnetd = function_body(services, "start_telnetd_unlocked(void)\n{")
           assert 'start_status = eval("telnetd");' in start_telnetd
           assert "if (start_status != 0)" in start_telnetd
           assert "return start_status;" in start_telnetd
-          telnet_stop = function_body(services, "stop_telnetd(void)")
+          telnet_stop = function_body(services, "stop_telnetd_unlocked(void)")
           assert 'optional_daemon_stop_status("telnetd", "telnetd"' in telnet_stop
-          telnet_start = function_body(services, "start_telnetd(void)")
-          assert 'optional_daemon_start_status("telnetd", "telnetd")' in telnet_start
-          assert "return start_status;" in telnet_start
+          assert "optional_daemon_start_status(\\"telnetd\\", \\"telnetd\\")" in start_telnetd
+          assert "return start_status;" in start_telnetd
           telnet_event = function_body(handler, "else if (strcmp(entry->d_name, RCN_RESTART_TELNETD) == 0)")
-          assert "if (stop_status == 0)" in telnet_event
-          assert "rc_notify_merge_action_result(action_result, start_telnetd())" in telnet_event
+          assert "rc_notify_merge_action_result(action_result, run_telnetd())" in telnet_event
+          assert "stop_telnetd()" not in telnet_event
+          assert "start_telnetd()" not in telnet_event
           assert "ret = run_telnetd();" in rc
           assert "int run_telnetd(void);" in rc_header
           assert "int start_telnetd(void);" in rc_header
+          assert "telnetd lifecycle serialization regression" in telnet_lock_workflow
+          assert "telnetd cross-process lifecycle serialization and RC dispatch: PASS" in telnet_lock_checker
+          telnet_lock = Path("trunk/user/rc/src/telnetd_lifecycle_lock.h").read_text()
+          telnet_lock_test = Path("trunk/user/rc/src/tests/telnetd_lifecycle_lock.c").read_text()
+          telnet_finish = function_body(
+              services, "telnetd_lifecycle_lock_finish(int lock_fd, int status, const char *operation)"
+          )
+          assert "telnetd_lifecycle_lock_release(lock_fd)" in telnet_finish
+          for public_name, internal_name in (
+              ("start_telnetd(void)", "start_telnetd_unlocked()"),
+              ("stop_telnetd(void)", "stop_telnetd_unlocked()"),
+              ("run_telnetd(void)", "run_telnetd_unlocked()"),
+          ):
+              public = function_body(services, public_name)
+              assert "telnetd_lifecycle_lock_acquire()" in public
+              assert internal_name in public
+              assert "telnetd_lifecycle_lock_finish(" in public
+          assert 'TELNETD_LIFECYCLE_LOCK_FILE "/tmp/.telnetd.lifecycle.lock"' in telnet_lock
+          assert "O_NOFOLLOW | O_CLOEXEC" in telnet_lock
+          assert "st.st_nlink != 1" in telnet_lock
+          assert "test_serializes_processes_and_reports_timeout" in telnet_lock_test
           httpd_restart = function_body(services, "int\nrestart_httpd(void)")
           assert 'httpd_lifecycle_lock_acquire_status("restart", &lock_fd)' in httpd_restart
           assert "stop_status = stop_httpd_locked();" in httpd_restart
@@ -529,6 +556,10 @@ jobs:
               "trunk/user/rc/src/optional_daemon_policy.h",
               "trunk/user/rc/src/tests/optional_daemon_policy.c",
               "trunk/user/rc/src/services.c",
+              "trunk/user/rc/src/telnetd_lifecycle_lock.h",
+              "trunk/user/rc/src/tests/telnetd_lifecycle_lock.c",
+              "scripts/check_telnetd_lifecycle.py",
+              ".github/workflows/telnetd-lifecycle-stability.yml",
               "trunk/user/rc/src/detached_exec_start.h",
               "trunk/user/rc/src/tests/detached_exec_start.c",
               "trunk/user/rc/src/sshd_daemon_policy.h",

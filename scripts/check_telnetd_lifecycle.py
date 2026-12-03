@@ -64,7 +64,7 @@ recover = function_body(
 assert "stop_telnetd_unlocked()" in recover
 assert "stop_telnetd()" not in recover
 
-start = function_body(services, "start_telnetd_unlocked(void)")
+start = function_body(services, "start_telnetd_unlocked(void)\n{")
 launch = start.index('start_status = eval("telnetd");')
 wait = start.index('service_start_probe_wait("telnetd", PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS)')
 assert launch < wait
