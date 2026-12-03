@@ -105,7 +105,11 @@ printf '%s %s\n' "$1" "$2" >> "$FAKE_SIGNAL_LOG"
 [ "${FAKE_KILL_FAIL:-0}" = 0 ] || exit 1
 if [ "${FAKE_KILL_KEEP:-0}" != 1 ]; then
   awk -v target="$2" '{ out=""; for (i = 1; i <= NF; i++) if ($i != target) out = out (out ? " " : "") $i; if (out != "") print out }' "$FAKE_RUNNING_FILE" > "$FAKE_RUNNING_FILE.tmp"
-  mv "$FAKE_RUNNING_FILE.tmp" "$FAKE_RUNNING_FILE"
+  if [ -s "$FAKE_RUNNING_FILE.tmp" ]; then
+    mv "$FAKE_RUNNING_FILE.tmp" "$FAKE_RUNNING_FILE"
+  else
+    rm -f "$FAKE_RUNNING_FILE.tmp" "$FAKE_RUNNING_FILE"
+  fi
   rm -rf "$PL_PROC_ROOT/$2"
 fi
 exit 0
