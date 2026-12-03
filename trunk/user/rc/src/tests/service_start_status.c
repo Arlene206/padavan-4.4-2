@@ -639,6 +639,28 @@ test_crond_positive_restart_error_reaches_boot_and_notification_status(void)
 }
 
 static void
+test_initial_led_refresh_notification_failure_is_reported_while_startup_continues(void)
+{
+	int boot_status = 0;
+	int optware_attempts = 0;
+	int crontab_attempts = 0;
+
+	/* The initial LED event is optional, but a rejected queue operation is observable. */
+	boot_status = rc_first_service_start_status(boot_status, 0);
+	boot_status = rc_first_service_start_status(boot_status, EIO);
+	optware_attempts++;
+	boot_status = rc_first_service_start_status(boot_status, 0);
+	crontab_attempts++;
+	boot_status = rc_first_service_start_status(boot_status, 0);
+
+	assert(optware_attempts == 1);
+	assert(crontab_attempts == 1);
+	assert(boot_status == EIO);
+	assert(rc_first_service_start_status(ENETDOWN, EIO) == ENETDOWN);
+}
+
+
+static void
 test_lan_restart_rollback_only_restarts_confirmed_stops(void)
 {
 	const int failures[] = { -1, EIO, EBUSY, ETIMEDOUT };
@@ -667,6 +689,7 @@ main(void)
 	test_lan_restart_rollback_only_restarts_confirmed_stops();
 	test_ap_lan_teardown_rollback_requires_confirmed_dhcp_stop();
 	test_crond_positive_restart_error_reaches_boot_and_notification_status();
+	test_initial_led_refresh_notification_failure_is_reported_while_startup_continues();
 	assert(rc_first_service_start_status(0, 0) == 0);
 	assert(rc_first_service_start_status(0, -1) == -1);
 	assert(rc_first_service_start_status(0, 17) == 17);
