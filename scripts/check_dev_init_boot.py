@@ -853,7 +853,7 @@ for token in ("rc_boot_device_node_is_secure(&st, expected)",
     assert token in boot_device_test, "missing optional node policy regression: " + token
 assert 'dev_init_status = system("dev_init.sh -l")' in loop
 assert "if (dev_init_status != 0)" in loop
-assert "router_ready = (dev_init_status == 0 && nvram_node_result == 0 && signal_status == 0 && init_router_status_is_ready(router_init_status))" in " ".join(loop.split())
+assert "router_ready = (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && signal_status == 0 && init_router_status_is_ready(router_init_status))" in " ".join(loop.split())
 signal_init = c_function(init, "init_signals(void)")
 signal_installer = c_function(init, "init_signal_install_status(int first_status,")
 signal_empty = c_function(init, "init_signal_set_empty(")
@@ -1574,7 +1574,7 @@ for token in ("rc_boot_device_node_is_secure(&st, expected)",
     assert token in boot_device_test, "missing optional node policy regression: " + token
 assert 'dev_init_status = system("dev_init.sh -l")' in loop
 assert "if (dev_init_status != 0)" in loop
-assert "router_ready = (dev_init_status == 0 && nvram_node_result == 0 && signal_status == 0 && init_router_status_is_ready(router_init_status))" in " ".join(loop.split())
+assert "router_ready = (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && signal_status == 0 && init_router_status_is_ready(router_init_status))" in " ".join(loop.split())
 signal_init = c_function(init, "init_signals(void)")
 signal_installer = c_function(init, "init_signal_install_status(int first_status,")
 signal_empty = c_function(init, "init_signal_set_empty(")

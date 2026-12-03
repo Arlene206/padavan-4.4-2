@@ -1,3 +1,13 @@
+## 2026-12-03 — Reconcile duplicate PID 1 router_ready checker assertions
+
+- Parent main SHA: ac2ce36acf22d85ee3001ac4cf5b6033a3bb5397.
+- Exact ac2 PID1 mdev #47158607673 (job 144439451378), Process integration #47158607847 (job 144439459065) and AliyunDrive WebDAV #47158607898 (job 144439453014) all reached the PID 1 boot-gating checker but failed on a duplicate stale source expectation at check_dev_init_boot.py:856. The valid source already gates router readiness on `directory_status == 0`; the checker still expected the pre-chdir expression.
+- Found two stale duplicate assertions in check_dev_init_boot.py (around lines 856 and 1577). Updated both to include `directory_status == 0`, matching the earlier correct assertion. No production firmware behavior changes.
+- Exact ac2 AI docs #47158607978, 802.1x #47158607887, MiniUPnP select #47158607710, UDP #47158607728, NFQUEUE #47158607753, USB storage #47158608051 and HTTPD #47158607888 passed.
+- d90 XY-C1 #47154784815 passed Build, TRX and artifact upload: L3 is verified only for exact product-source SHA d90e0fb2d3d1df73984d947b0aebe74aa9925f0c. Physical L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Make the PID 1 chdir assertion a valid single-line Python statement
 
 - Parent main SHA: 244019e7956a1e059972d82631f2a953f5aa0c70.
