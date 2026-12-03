@@ -22,6 +22,7 @@ wireguard_test_source = (ROOT / "trunk/user/wireguard/tests/wireguard_lifecycle.
 aliddns_source = (ROOT / "trunk/user/aliddns/aliddns.sh").read_text()
 sqm_run_source = (ROOT / "trunk/user/sqm-qos/files/usr/lib/sqm/run.sh").read_text()
 sqm_start_source = (ROOT / "trunk/user/sqm-qos/files/usr/lib/sqm/start-sqm").read_text()
+sqm_start_test_source = (ROOT / "trunk/user/sqm-qos/tests/start_status.sh").read_text()
 sqm_stop_source = (ROOT / "trunk/user/sqm-qos/files/usr/lib/sqm/stop-sqm").read_text()
 sqm_stop_test_source = (ROOT / "trunk/user/sqm-qos/tests/stop_status.sh").read_text()
 services_source = (RC_DIR / "services.c").read_text()
@@ -161,6 +162,11 @@ assert "if sqm_start; then" in sqm_start_source
 assert 'if write_state_file "${STATE_FILE}"' in sqm_start_source
 assert "start_status=$?" in sqm_start_source
 assert "sqm_stop" in sqm_start_source
+assert 'CUR_IFB="${DEV:-}"' in sqm_start_source
+assert 'CUR_IFB=$(get_ifb_associated_with_if "${IFACE}")' in sqm_start_source
+assert 'CUR_IFB=$(ifb_name "${IFACE}")' in sqm_start_source
+assert sqm_start_source.index('CUR_IFB="${DEV:-}"') < sqm_start_source.index("sqm_stop")
+assert "fail-no-dev" in sqm_start_test_source and "CLEANUP:ifb-existing" in sqm_start_test_source
 assert 'rm -f "${STATE_FILE}"' in sqm_start_source
 assert 'exit "${start_status}"' in sqm_start_source
 assert "# SQM cleanup is intentionally best-effort" in sqm_stop_source

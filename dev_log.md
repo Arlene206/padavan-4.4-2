@@ -1,3 +1,11 @@
+## 2026-12-03 — Preserve SQM IFB identity during failed-start rollback
+
+- Follow-up review found that all five shipped SQM shaper profiles select the ingress IFB in `DEV`, but failed-start cleanup called shared `sqm_stop()` without setting its expected `CUR_IFB`. That cleanup could remove root/ingress qdiscs and firewall rules but skip deleting the IFB qdisc/link created before failure.
+- The rollback path now uses the shaper-selected `DEV`; if startup failed before selection it discovers an existing IFB, then falls back to the deterministic interface-derived name. Normal successful startup is unchanged.
+- Extended `start_status.sh` to assert all three resolution paths (DEV, associated IFB, fallback name) and state-file write rollback. The firmware-update source checker now pins this cleanup ordering. Local mock regression passed; exact-SHA Process/XY Actions are required.
+
+---
+
 ## 2026-12-03 — Propagate SQM state-marker removal failures
 
 - The firmware-update SQM stop path already preserves and propagates the wrapper's first nonzero result, but leaf `stop-sqm` discarded failures from `rm -f ${STATE_FILE}` and always exited 0. A filesystem unlink failure could therefore leave an authoritative stale `.state` marker while reporting teardown success.

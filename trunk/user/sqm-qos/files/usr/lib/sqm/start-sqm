@@ -60,6 +60,16 @@ else
     sqm_error "Failed to start SQM on ${IFACE} (status=${start_status})"
 fi
 
+# The qos shaper selects its IFB in DEV during sqm_start(). Preserve that
+# exact device for sqm_stop(); fall back to discovery if startup failed earlier.
+CUR_IFB="${DEV:-}"
+if [ -z "$CUR_IFB" ]; then
+    CUR_IFB=$(get_ifb_associated_with_if "${IFACE}")
+fi
+if [ -z "$CUR_IFB" ]; then
+    CUR_IFB=$(ifb_name "${IFACE}")
+fi
+
 # A failed start can leave qdiscs, filters or an IFB partially installed.
 # Best-effort cleanup keeps the failed launch from being reported as active.
 sqm_stop

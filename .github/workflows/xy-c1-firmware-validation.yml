@@ -47,6 +47,7 @@ on:
       - "trunk/user/aliddns/aliddns.sh"
       - "trunk/user/sqm-qos/files/usr/lib/sqm/**"
       - "trunk/user/sqm-qos/tests/stop_status.sh"
+      - "trunk/user/sqm-qos/tests/start_status.sh"
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/firmware_update_service_snapshot_policy.h"
       - "trunk/user/rc/src/tests/firmware_update_service_snapshot_policy.c"
