@@ -222,6 +222,7 @@ jobs:
 
           rc = Path("trunk/user/rc/src/rc.c").read_text()
           rc_header = Path("trunk/user/rc/src/rc.h").read_text()
+          services = Path("trunk/user/rc/src/services.c").read_text()
           net_lan = Path("trunk/user/rc/src/net_lan.c").read_text()
           policy = Path("trunk/user/rc/src/firewall_startup_policy.h").read_text()
           workflow = Path(".github/workflows/firewall-startup-stability.yml").read_text()
@@ -290,6 +291,18 @@ jobs:
           assert "firewall_startup_policy_wan_failure_status(" in startup
           assert "test_unreadable_firewall_enable_state_blocks_wan" in startup_test
           assert "test_firewall_failure_degrades_router_readiness" in startup_test
+
+          assert "test_upnp_boot_requires_verified_firewall_prerequisites" in startup_test
+          assert "firewall_startup_policy_upnp_boot_allowed" in policy
+          assert "int start_services_once(int is_ap_mode, int allow_upnp_start);" in rc_header
+          assert "upnp_start_allowed = firewall_startup_policy_upnp_boot_allowed(" in startup
+          assert "start_services_once( is_ap_mode, upnp_start_allowed);" in " ".join(startup.split())
+          service_start = body(services, "start_services_once(int is_ap_mode, int allow_upnp_start)")
+          assert "if (allow_upnp_start)" in service_start
+          assert "start_upnp()" in service_start
+          deny_branch = service_start[service_start.index("} else {", service_start.index("if (allow_upnp_start)")):]
+          assert "stop_upnp()" in deny_branch
+          assert "boot firewall/WAN prerequisites were not verified" in deny_branch
           assert "firewall_startup_policy_wan_failure_status(" in policy
           assert "return ipv4_filter_status;" in policy and "return ipv6_filter_status;" in policy
           assert startup.index("nat_restore_status = ipt_nat_default();") < startup.index("firewall_startup_policy_wan_failure_status(")

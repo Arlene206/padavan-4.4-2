@@ -2990,7 +2990,7 @@ start_skipdbv2(void)
 #endif
 
 int
-start_services_once(int is_ap_mode)
+start_services_once(int is_ap_mode, int allow_upnp_start)
 {
 	int start_status = 0;
 	int bridge_stp_status, bridge_forward_delay_status;
@@ -3041,8 +3041,18 @@ start_services_once(int is_ap_mode)
 	start_status = rc_first_service_start_status(start_status, start_infosvr());
 
 	if (!is_ap_mode) {
-		if (!is_upnp_run())
-			start_status = rc_first_service_start_status(start_status, start_upnp());
+		if (allow_upnp_start) {
+			if (!is_upnp_run())
+				start_status = rc_first_service_start_status(start_status, start_upnp());
+		} else {
+			int upnp_stop_status = stop_upnp();
+
+			if (upnp_stop_status != 0)
+				logmessage(LOGNAME,
+					   "UPnP was stopped because boot firewall/WAN prerequisites were not verified (status=%d)",
+					   upnp_stop_status);
+			start_status = rc_first_service_start_status(start_status, upnp_stop_status);
+		}
 
 		lan_stp_read_status = service_nvram_match_status(
 			"lan_stp", "0", 0, &lan_stp_disabled);

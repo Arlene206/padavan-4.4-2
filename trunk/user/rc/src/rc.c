@@ -1852,6 +1852,7 @@ init_router(void)
 	int storage_save_status, dnsmasq_start_status;
 	int boot_modules_status, boot_services_status;
 	int rwfs_mount_status;
+	int firewall_startup_status = 0, upnp_start_allowed;
 	int switch_wan_status = EIO;
 	int nvram_setup_status, legacy_migration_status;
 	int eeprom_params_status;
@@ -2122,7 +2123,6 @@ init_router(void)
 		int firewall_enable_status, nat_enable_status;
 		int ipv6_filter_required = 0;
 		int ipv4_forward_disable_status;
-		int firewall_startup_status;
 #if defined (USE_IPV6)
 		int ipv6_forward_disable_status;
 #endif
@@ -2208,8 +2208,11 @@ init_router(void)
 		}
 	}
 
+	upnp_start_allowed = firewall_startup_policy_upnp_boot_allowed(
+		is_ap_mode, firewall_startup_status);
 	{
-		int service_start_status = start_services_once(is_ap_mode);
+		int service_start_status = start_services_once(
+			is_ap_mode, upnp_start_allowed);
 
 		boot_services_status = rc_first_service_start_status(boot_services_status,
 								      service_start_status);
