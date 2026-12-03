@@ -100,6 +100,9 @@ required_dir 700 /tmp/rc_action_incomplete || exit 1
 
 required_mount -t tmpfs tmpfs /var   -o size=$size_var || exit 1
 required_dir 777 /var/run || exit 1
+# file_lock() stores privileged storage-operation locks under /var/lock.
+# Sticky ownership prevents unrelated users from unlinking a held lock inode.
+required_dir 1777 /var/lock || exit 1
 
 required_dir 755 /dev/pts || exit 1
 required_mount -t devpts devpts /dev/pts || exit 1
@@ -110,7 +113,6 @@ required_symlink /etc_ro/mdev.conf /etc/mdev.conf || exit 1
 mdev -s || exit 1
 
 # create dirs
-mkdir -p -m 777 /var/lock
 mkdir -p -m 777 /var/locks
 mkdir -p -m 777 /var/private
 mkdir -p -m 700 /var/empty

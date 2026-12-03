@@ -1,13 +1,51 @@
 #include <errno.h>
 #include <stdio.h>
+#include <sys/stat.h>
 #include <sys/time.h>
 #include <sys/types.h>
+#include <string.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
 #include "bin_sem_asus.h"
+#include "file_lock_directory_policy.h"
+#ifndef BIN_SEM_LOCK_DIR
+#define BIN_SEM_LOCK_DIR "/var/lock"
+#endif
 #define STORAGE_OPERATION_LOCK_TAG "storage-regression"
 #include "../storage_operation_lock.h"
+
+static void
+test_lock_directory_trust_boundary(void)
+{
+	struct stat dir_status;
+
+	memset(&dir_status, 0, sizeof(dir_status));
+	dir_status.st_uid = (uid_t)0;
+	dir_status.st_mode = S_IFDIR | S_ISVTX | S_IRWXU | S_IRWXG | S_IRWXO;
+	assert(file_lock_directory_policy_validate(&dir_status) == 0);
+
+	dir_status.st_mode &= ~S_ISVTX;
+	errno = 0;
+	assert(file_lock_directory_policy_validate(&dir_status) == -1);
+	assert(errno == EPERM);
+
+	dir_status.st_mode |= S_ISVTX;
+	dir_status.st_uid = (uid_t)1;
+	errno = 0;
+	assert(file_lock_directory_policy_validate(&dir_status) == -1);
+	assert(errno == EPERM);
+
+	dir_status.st_uid = (uid_t)0;
+	dir_status.st_mode = S_IFREG | S_ISVTX | S_IRWXU | S_IRWXG | S_IRWXO;
+	errno = 0;
+	assert(file_lock_directory_policy_validate(&dir_status) == -1);
+	assert(errno == EPERM);
+
+	errno = 0;
+	assert(file_lock_directory_policy_validate(NULL) == -1);
+	assert(errno == EINVAL);
+}
 
 static int
 remove_lock_file(const char *tag)
@@ -15,7 +53,7 @@ remove_lock_file(const char *tag)
 	char path[96];
 	int len;
 
-	len = snprintf(path, sizeof(path), "/var/lock/%s.lock", tag);
+	len = snprintf(path, sizeof(path), "%s/%s.lock", BIN_SEM_LOCK_DIR, tag);
 	if (len < 0 || len >= (int)sizeof(path))
 		return -1;
 	if (unlink(path) != 0 && errno != ENOENT)
@@ -33,6 +71,7 @@ elapsed_milliseconds(const struct timeval *start, const struct timeval *end)
 int
 main(void)
 {
+	test_lock_directory_trust_boundary();
 	char disk_tag[48], partition_tag[48], ready;
 	int disk_lock, partition_lock, lock_fd, pipe_fd[2], elapsed;
 	int status;

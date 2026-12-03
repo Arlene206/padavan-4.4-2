@@ -23,18 +23,22 @@ mount()
 
 mkdir_calls=0
 mkdir_status=0
+mkdir_last_args=
 mkdir()
 {
 	mkdir_calls=$((mkdir_calls + 1))
+	mkdir_last_args="$*"
 	[ "$1" = "-p" ] || return 90
 		return "$mkdir_status"
 }
 
 chmod_calls=0
 chmod_status=0
+chmod_last_args=
 chmod()
 {
 	chmod_calls=$((chmod_calls + 1))
+	chmod_last_args="$*"
 		return "$chmod_status"
 }
 
@@ -74,6 +78,10 @@ fi
 [ "$mkdir_calls" -eq 4 ] && [ "$chmod_calls" -eq 2 ] || exit 11
 mkdir_status=0
 chmod_status=0
+required_dir 1777 /var/lock
+[ "$mkdir_calls" -eq 5 ] && [ "$chmod_calls" -eq 3 ] || exit 17
+[ "$mkdir_last_args" = "-p /var/lock" ] || exit 18
+[ "$chmod_last_args" = "1777 /var/lock" ] || exit 19
 
 # Lock creation is exclusive, private and umask-preserving. Existing files
 # and symlinks are rejected rather than truncated or followed.

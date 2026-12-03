@@ -26,6 +26,7 @@
 #include <errno.h>
 
 #include "bin_sem_asus.h"
+#include "file_lock_directory_policy.h"
 
 /* ipc semaphore id */
 int semid_bs = -1;
@@ -196,13 +197,18 @@ file_lock(char *tag)
 	int fd_lock, path_length, saved_errno;
 	pid_t ppid;
 
-	struct stat lock_status;
+	struct stat lock_status, lock_dir_status;
 
 	if (!tag || !tag[0] || strchr(tag, '/') != NULL ||
 	    strcmp(tag, ".") == 0 || strcmp(tag, "..") == 0) {
 		errno = EINVAL;
 		return -1;
 	}
+
+	/* File locks coordinate privileged storage changes; protect their parent. */
+	if (lstat(BIN_SEM_LOCK_DIR, &lock_dir_status) < 0 ||
+	    file_lock_directory_policy_validate(&lock_dir_status) < 0)
+		return -1;
 
 	file_lock_registry_prepare();
 	path_length = snprintf(fn, sizeof(fn), "%s/%s.lock",
