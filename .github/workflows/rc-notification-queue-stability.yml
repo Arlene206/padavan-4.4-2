@@ -459,7 +459,7 @@ jobs:
           assert "return start_status;" in start_telnetd
           telnet_stop = function_body(services, "stop_telnetd_unlocked(void)")
           assert 'optional_daemon_stop_status("telnetd", "telnetd"' in telnet_stop
-          assert "optional_daemon_start_status(\\"telnetd\\", \\"telnetd\\")" in start_telnetd
+          assert 'optional_daemon_start_status("telnetd", "telnetd")' in start_telnetd
           assert "return start_status;" in start_telnetd
           telnet_event = function_body(handler, "else if (strcmp(entry->d_name, RCN_RESTART_TELNETD) == 0)")
           assert "rc_notify_merge_action_result(action_result, run_telnetd())" in telnet_event
