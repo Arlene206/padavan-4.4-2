@@ -3064,6 +3064,7 @@ jobs:
               "test_applied_value_cache_is_committed_only_after_success",
               "test_vlan_rule_snapshot_is_committed_only_after_hardware_success",
               "test_vlan_rule_snapshot_commit_rejects_invalid_buffers",
+              "test_mtk_esw_vlan_rule_selector_rejects_reserved_bits",
               "test_vlan_table_write_waits_for_idle_and_propagates_io_failures",
               "test_jumbo_frame_register_update_is_fail_closed_and_preserves_other_bits",
               "test_port_register_writes_continue_after_first_failure",
@@ -3078,6 +3079,16 @@ jobs:
               "test_mtk_esw_boolean_selector_is_strict",
           ):
               assert marker in test and marker + "();" in test, marker
+
+          vlan_rule_input = source.split("static int change_vlan_rule", 1)[1].split(
+              "esw_link_status_changed_state(", 1
+          )[0]
+          vlan_rule_guard = vlan_rule_input.index("mtk_esw_vlan_rule_is_valid(vlan_rule)")
+          vlan_rule_store = vlan_rule_input.index("g_vlan_rule_user[vlan_rule_id] = vlan_rule;")
+          assert vlan_rule_guard < vlan_rule_store
+          assert "return vid <= 4094U && priority <= 7U" in policy
+          assert "(vlan_rule & ~0x01070FFFU) == 0U" in policy
+          assert "test_mtk_esw_vlan_rule_selector_rejects_reserved_bits();" in test
 
           assert "mt7530_gsw_wait_wt_mac" not in source
           mac_start = source.index("int mt7530_gsw_mac_table_clear(int static_only)")

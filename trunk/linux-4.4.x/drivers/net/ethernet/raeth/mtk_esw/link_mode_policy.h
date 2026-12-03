@@ -565,4 +565,18 @@ mtk_esw_port_mask_is_valid(unsigned int port_mask, unsigned int valid_mask)
 	return (port_mask & ~valid_mask) == 0U;
 }
 
+/*
+ * VLAN rules use VID[11:0], priority[18:16] and tagged[24].
+ * All other bits are reserved and must not be silently cached.
+ */
+static inline int
+mtk_esw_vlan_rule_is_valid(unsigned int vlan_rule)
+{
+	unsigned int vid = vlan_rule & 0xFFFFU;
+	unsigned int priority = (vlan_rule >> 16) & 0xFFU;
+
+	return vid <= 4094U && priority <= 7U &&
+	       (vlan_rule & ~0x01070FFFU) == 0U;
+}
+
 #endif /* MTK_ESW_LINK_MODE_POLICY_H */

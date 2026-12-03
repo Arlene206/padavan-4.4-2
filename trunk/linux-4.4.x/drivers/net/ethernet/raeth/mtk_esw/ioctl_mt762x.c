@@ -2168,10 +2168,7 @@ static int change_vlan_rule(u32 vlan_rule_id, u32 vlan_rule)
 	if (vlan_rule_id > SWAPI_VLAN_RULE_WAN_LAN4)
 		return -EINVAL;
 
-	if ((vlan_rule & 0xFFFF) > 4094)
-		return -EINVAL;
-
-	if (((vlan_rule >> 16) & 0xFF) > 7)
+	if (!mtk_esw_vlan_rule_is_valid(vlan_rule))
 		return -EINVAL;
 
 	g_vlan_rule_user[vlan_rule_id] = vlan_rule;

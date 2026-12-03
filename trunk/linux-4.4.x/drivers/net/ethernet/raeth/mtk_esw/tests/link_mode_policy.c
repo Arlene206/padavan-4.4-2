@@ -1011,6 +1011,20 @@ test_applied_value_cache_is_committed_only_after_success(void)
 }
 
 static void
+test_mtk_esw_vlan_rule_selector_rejects_reserved_bits(void)
+{
+	assert(mtk_esw_vlan_rule_is_valid(0U));
+	assert(mtk_esw_vlan_rule_is_valid(1U));
+	assert(mtk_esw_vlan_rule_is_valid(4094U));
+	assert(mtk_esw_vlan_rule_is_valid(0x01020004U));
+	assert(!mtk_esw_vlan_rule_is_valid(4095U));
+	assert(!mtk_esw_vlan_rule_is_valid(0x00001000U));
+	assert(!mtk_esw_vlan_rule_is_valid(0x00080001U));
+	assert(!mtk_esw_vlan_rule_is_valid(0x02000001U));
+	assert(!mtk_esw_vlan_rule_is_valid(~0U));
+}
+
+static void
 test_vlan_rule_snapshot_is_committed_only_after_hardware_success(void)
 {
 	const unsigned int requested[4] = {
@@ -1215,6 +1229,7 @@ main(void)
 	test_applied_value_cache_is_committed_only_after_success();
 	test_vlan_rule_snapshot_is_committed_only_after_hardware_success();
 	test_vlan_rule_snapshot_commit_rejects_invalid_buffers();
+	test_mtk_esw_vlan_rule_selector_rejects_reserved_bits();
 	test_vlan_rollback_snapshot_restores_applied_rules_and_preserves_pending();
 	test_all_defined_speed_and_flow_modes();
 	test_first_error_accumulator_preserves_first_failure();
