@@ -55,16 +55,20 @@ _definition_body=body_definition(_definition_fixture,"probe(int value)")
 require("return value;" in _definition_body and "return 0;" not in _definition_body,
         "function-definition extraction must skip an earlier prototype")
 
-_body_fixture=(
-    "static int\\nrestart_probe(void);\\n"
-    "static int\\nstart_probe(void)\\n{ return 7; }\\n"
-    "static int\\nrestart_probe(void)\\n{ return 9; }\\n"
-)
+_body_fixture = chr(10).join((
+    "static int",
+    "restart_probe(void);",
+    "static int",
+    "start_probe(void)",
+    "{ return 7; }",
+    "static int",
+    "restart_probe(void)",
+    "{ return 9; }",
+))
 require("return 7;" in body(_body_fixture,"start_probe(void)"),
         "body extraction must not match a helper-name suffix")
 require("return 9;" in body(_body_fixture,"static int\\nrestart_probe(void)"),
         "body extraction must skip the matching forward declaration")
-
 def ordered(txt,tokens,label):
     pos=-1
     for token in tokens:
