@@ -71,7 +71,7 @@ def c_function(source, signature):
 
 def has_discarded_int_call(source, function_name):
     """Detect an integer-returning C call used as a statement, not a value."""
-    pattern = re.compile(r"\\b" + re.escape(function_name) + r"\\s*\\(")
+    pattern = re.compile(r"\b" + re.escape(function_name) + r"\s*\(")
     for match in pattern.finditer(source):
         opening = source.find("(", match.start(), match.end())
         depth = 0
@@ -100,14 +100,14 @@ def has_discarded_int_call(source, function_name):
                         closing = index
                         break
             elif state in ("string", "char"):
-                if char == "\\\\":
+                if char == "\\":
                     index += 1
                 elif (state == "string" and char == '"') or (state == "char" and char == "'"):
                     state = "code"
             elif state == "block" and char == "*" and nxt == "/":
                 state = "code"
                 index += 1
-            elif state == "line" and char == "\\n":
+            elif state == "line" and char == "\n":
                 state = "code"
             index += 1
         if closing < 0 or source[closing + 1:].lstrip()[:1] != ";":
@@ -116,15 +116,14 @@ def has_discarded_int_call(source, function_name):
         boundary = max(source.rfind(token, 0, match.start())
                        for token in (";", "{", "}"))
         prefix = source[boundary + 1:match.start()]
-        prefix = re.sub(r"/\\*.*?\\*/|//[^\\n]*", "", prefix,
+        prefix = re.sub(r"/\*.*?\*/|//[^\n]*", "", prefix,
                         flags=re.S).strip()
         if prefix in ("", "(void)") or re.fullmatch(
-                r"(?:if|else\\s+if|while|for)\\s*\\(.*\\)|else|do|"
-                r"case\\b.*:|default:",
+                r"(?:if|else\s+if|while|for)\s*\(.*\)|else|do|"
+                r"case\b.*:|default:",
                 prefix, flags=re.S):
             return True
     return False
-
 
 mount_policy = shell_function("required_mount")
 dir_policy = shell_function("required_dir")
@@ -227,10 +226,10 @@ for initializer in ("init_time", "init_nodes", "init_mdev", "init_sysctl"):
 
 # Exercise both positive and negative shapes so a future regex edit cannot
 # turn this contract into a blanket search that rejects assigned results.
-assert has_discarded_int_call("\\n    init_time();\\n", "init_time")
-assert has_discarded_int_call("\\n    if (ready) init_nodes(NULL);\\n", "init_nodes")
-assert not has_discarded_int_call("\\n    status = init_mdev();\\n", "init_mdev")
-assert not has_discarded_int_call("\\n    return init_sysctl();\\n", "init_sysctl")
+assert has_discarded_int_call("\n    init_time();\n", "init_time")
+assert has_discarded_int_call("\n    if (ready) init_nodes(NULL);\n", "init_nodes")
+assert not has_discarded_int_call("\n    status = init_mdev();\n", "init_mdev")
+assert not has_discarded_int_call("\n    return init_sysctl();\n", "init_sysctl")
 
 nodes = c_function(init, "init_nodes(int *optional_status)")
 node_prepare = c_function(init, "init_optional_device_node(const char *path, dev_t device)")
