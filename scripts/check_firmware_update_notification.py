@@ -22,6 +22,8 @@ wireguard_test_source = (ROOT / "trunk/user/wireguard/tests/wireguard_lifecycle.
 aliddns_source = (ROOT / "trunk/user/aliddns/aliddns.sh").read_text()
 sqm_run_source = (ROOT / "trunk/user/sqm-qos/files/usr/lib/sqm/run.sh").read_text()
 sqm_start_source = (ROOT / "trunk/user/sqm-qos/files/usr/lib/sqm/start-sqm").read_text()
+sqm_stop_source = (ROOT / "trunk/user/sqm-qos/files/usr/lib/sqm/stop-sqm").read_text()
+sqm_stop_test_source = (ROOT / "trunk/user/sqm-qos/tests/stop_status.sh").read_text()
 services_source = (RC_DIR / "services.c").read_text()
 cflags = (ROOT / "trunk/user/cflags.mk").read_text()
 
@@ -161,6 +163,13 @@ assert "start_status=$?" in sqm_start_source
 assert "sqm_stop" in sqm_start_source
 assert 'rm -f "${STATE_FILE}"' in sqm_start_source
 assert 'exit "${start_status}"' in sqm_start_source
+assert "# SQM cleanup is intentionally best-effort" in sqm_stop_source
+assert 'if rm -f "${STATE_FILE}"; then' in sqm_stop_source
+assert "stop_status=$?" in sqm_stop_source
+assert 'exit "${stop_status}"' in sqm_stop_source
+assert 'Failed to remove SQM state file on ${IFACE}' in sqm_stop_source
+assert "RM_MODE" in sqm_stop_test_source and "exit 29" in sqm_stop_test_source
+assert "state marker removal failure was not recorded" in sqm_stop_test_source
 aldriver_presence = block(rc_source, "firmware_update_aldriver_process_presence(")
 assert 'system("/usr/bin/aliyundrive-webdav.sh status")' in aldriver_presence
 assert "WIFEXITED(wait_status)" in aldriver_presence

@@ -40,7 +40,14 @@ fi
 
 . "${SQM_LIB_DIR}/${SCRIPT}"
 
+# SQM cleanup is intentionally best-effort: missing qdiscs and rules are normal
+# during idempotent deletion. The state marker is authoritative, however, and
+# must not be reported removed if its filesystem unlink fails.
 sqm_stop
-rm -f "${STATE_FILE}"
-
-exit 0
+if rm -f "${STATE_FILE}"; then
+    exit 0
+else
+    stop_status=$?
+    sqm_error "Failed to remove SQM state file on ${IFACE} (status=${stop_status})"
+    exit "${stop_status}"
+fi

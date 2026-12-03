@@ -1,3 +1,12 @@
+## 2026-12-03 — Propagate SQM state-marker removal failures
+
+- The firmware-update SQM stop path already preserves and propagates the wrapper's first nonzero result, but leaf `stop-sqm` discarded failures from `rm -f ${STATE_FILE}` and always exited 0. A filesystem unlink failure could therefore leave an authoritative stale `.state` marker while reporting teardown success.
+- `stop-sqm` continues treating qdisc/iptables deletion as best-effort because individual delete operations are idempotent and may legitimately find no rule/qdisc; it now separately checks state-marker unlink, logs the failure code and returns it.
+- Added a direct shell regression using a PATH-injected `rm` fault (status 29), verifying successful removal and failure propagation/marker retention. Wired the test into Process and XY-C1 path filters, Process execution and firmware-update source contracts.
+- Local `sh -n` and mocked runtime prototype passed. Exact-source Actions and target XY-C1 Build/TRX/artifact remain required.
+
+---
+
 ## 2026-12-03 — Align storage caller regression with the optional Shadowsocks tunnel guard
 
 - On production-source SHA `2a74207ed3ca93adde015eb96142251348ab6224`, USB storage hotplug run #47080535062 passed its setup and 46 earlier contract/test steps, then failed only because `check_storage_safe_remove.py` still required every optional stop function to directly call its shell helper.
