@@ -3672,8 +3672,14 @@ jobs:
               "mtk_esw_boolean_selector_is_valid(igmp_snooping_enabled)"
           )
           igmp_boolean_reject = snooping_control.index("return -EINVAL;", igmp_boolean_guard)
+          igmp_feature_guard = snooping_control.index(
+              "#if defined (CONFIG_RAETH_ESW_IGMP_SNOOP_HW)"
+          )
           igmp_normalize = snooping_control.index("if (igmp_snooping_enabled)")
-          assert igmp_boolean_guard < igmp_boolean_reject < igmp_normalize
+          assert (
+              igmp_boolean_guard < igmp_boolean_reject <
+              igmp_feature_guard < igmp_normalize
+          )
           assert "test_mtk_esw_boolean_selector_is_strict" in test
           assert "g_igmp_snooping_enabled = previous_enabled;" in snooping_control
           assert "return status;" in snooping_control

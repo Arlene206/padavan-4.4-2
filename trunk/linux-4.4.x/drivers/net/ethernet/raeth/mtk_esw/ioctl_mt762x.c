@@ -2116,12 +2116,12 @@ static int change_igmp_static_ports(u32 ports_mask)
 
 static int change_igmp_snooping_control(u32 igmp_snooping_enabled)
 {
+	if (!mtk_esw_boolean_selector_is_valid(igmp_snooping_enabled))
+		return -EINVAL;
+
 #if defined (CONFIG_RAETH_ESW_IGMP_SNOOP_HW)
 	u32 previous_enabled;
 	int status;
-
-	if (!mtk_esw_boolean_selector_is_valid(igmp_snooping_enabled))
-		return -EINVAL;
 
 	if (igmp_snooping_enabled)
 		igmp_snooping_enabled = 1;
