@@ -2188,15 +2188,15 @@ print("PPTP and OpenVPN detached-daemon startup readiness source contracts: PASS
 # never route this failure path through shared xl2tpd teardown.
 require('#include "detached_daemon_start_policy.h"' in vpn,
         "PPTP rollback must use the shared detached-daemon recovery contract")
-pptpd_stop = body(vpn, "static int\\nvpn_server_pptpd_rollback_stop(void *context)")
+pptpd_stop = body(vpn, "static int\nvpn_server_pptpd_rollback_stop(void *context)")
 require('char *svcs[] = { "pptpd", NULL };' in pptpd_stop and
         "kill_services(svcs, 3, 1)" in pptpd_stop and
         "xl2tpd" not in pptpd_stop and "stop_vpn_server_locked" not in pptpd_stop,
         "PPTP rollback must stop only pptpd and must not tear down shared xl2tpd")
-pptpd_scan = body(vpn, "static enum process_presence\\nvpn_server_pptpd_rollback_scan(void *context, int *scan_error)")
+pptpd_scan = body(vpn, "static enum process_presence\nvpn_server_pptpd_rollback_scan(void *context, int *scan_error)")
 require("vpn_server_pptpd_presence(scan_error)" in pptpd_scan,
         "PPTP rollback must perform a fresh tri-state process inventory")
-pptpd_recover = body(vpn, "static int\\nvpn_server_pptpd_start_failure_recover(const char *phase)")
+pptpd_recover = body(vpn, "static int\nvpn_server_pptpd_start_failure_recover(const char *phase)")
 ordered(pptpd_recover, [
     "int failure_errno = errno > 0 ? errno : EIO",
     "detached_daemon_start_rollback_with_ops(",
