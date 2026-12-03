@@ -1161,10 +1161,13 @@ require("run_wan_stop_under_vpn_lifecycle_lock(stop_wan_ppp_locked" in net_wan a
 
 firmware=body(rc,"flash_firmware(void)")
 ordered(firmware,["vpn_server_lifecycle_lock_acquire()",
-                  "kill_services(svcs, 6, 1)",
+                  "stop_vpn_client_under_lifecycle_lock()",
+                  "stop_vpn_server_under_lifecycle_lock()",
                   "vpn_server_lifecycle_lock_release(lock_fd)",
                   "if (stop_status != 0)",
-                  "stop_misc()"],"firmware PPP stop")
+                  "stop_misc()"],"firmware VPN endpoint stop")
+require("kill_services(svcs, 6, 1)" not in firmware and '"pppd"' not in firmware,
+        "firmware rollback must not kill unrelated WAN PPP/L2TP sessions")
 require("firmware update aborted: cannot lock VPN server lifecycle" in firmware,
         "firmware shutdown must fail closed on lifecycle lock failure")
 require("safe_start_xl2tpd_locked();" in body(vpn,"start_vpn_server_locked(void)"),
