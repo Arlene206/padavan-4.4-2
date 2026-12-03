@@ -1253,13 +1253,22 @@ jobs:
           stop_helper = function_body(
               source,
               "wireless_stop_interface(const char *ifname, const char *bridge_ifname)")
-          down_gate = "if (!wif_control_success(ifname, 0))"
+          down_call = "ret = wif_control(ifname, 0)"
+          status_gate = "if (!wireless_radio_interface_stop_succeeded(ret))"
+          absent_gate = "if (ret == ENODEV)"
           detach_call = "ret = br_add_del_if(IFNAME_BR, bridge_ifname, 0)"
-          assert down_gate in stop_helper
+          assert down_call in stop_helper
+          assert status_gate in stop_helper
+          assert absent_gate in stop_helper
           assert detach_call in stop_helper
-          assert stop_helper.index(down_gate) < stop_helper.index(detach_call)
-          assert stop_helper.index(detach_call) < stop_helper.index("if (ret != 0)")
+          assert stop_helper.index(down_call) < stop_helper.index(status_gate)
+          assert stop_helper.index(status_gate) < stop_helper.index(absent_gate)
+          assert stop_helper.index(absent_gate) < stop_helper.index(detach_call)
+          absent_branch = stop_helper[stop_helper.index(absent_gate):stop_helper.index(detach_call)]
+          assert "return 1;" in absent_branch
+          assert "failed to bring %s down before bridge detach" in stop_helper
           assert "failed to detach %s from %s after shutdown" in stop_helper
+          assert stop_helper.index(detach_call) < stop_helper.index("if (ret != 0)")
           assert stop_helper.index("if (ret != 0)") < stop_helper.rindex("return 1;")
 
           def assert_shutdown_calls(body, interfaces):

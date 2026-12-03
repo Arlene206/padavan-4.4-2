@@ -1,3 +1,11 @@
+## 2026-12-03 — Align wireless VIF teardown source contract with ENODEV handling
+
+- Wireless radio workflow #47086326798 on exact SHA `219b2955defdcf0bfc7d2b625dff02cc4b2426eb` failed only in its first large source-contract step after the compiled wireless policy, Ralink, bridge-membership, and guest-isolation tests had passed.
+- Root cause was an obsolete assertion still requiring `wif_control_success(ifname, 0)`; the production fix now captures the raw result, accepts only success/ENODEV through `wireless_radio_interface_stop_succeeded()`, exits early for ENODEV, and detaches the bridge only after a successful down operation.
+- Updated the workflow assertion to match the intended checked order and retain the non-ENODEV failure and detach checks. No product source was changed in this correction.
+
+---
+
 ## 2026-12-03 — Treat absent optional wireless VIFs as already stopped
 
 - The radio shutdown loop visits optional AP-client, WDS and guest interface names even when some VIFs were never instantiated. The checked `ifconfig(SIOCGIFFLAGS)` path returns positive `ENODEV` for a missing netdevice, but `wireless_stop_interface()` collapsed that into a generic failure; the aggregate shutdown result could therefore fail despite the interface already being down.

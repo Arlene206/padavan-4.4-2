@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Parent before the wireless optional-VIF shutdown slice: `136abfa70819ed671f96883526dbe3971012ca67`.
+- Parent before the wireless optional-VIF shutdown slice: `136abfa70819ed671f96883526dbe3971012ca67`; the latest workflow-contract-only correction is based on `219b2955defdcf0bfc7d2b625dff02cc4b2426eb`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
 - Use one main-only Git Data transaction per logical slice: all blobs → one tree → one commit with observed parent → `update_ref(force:false, expected_sha:<parent>)`. No branches, PRs or force-push.
 
@@ -20,7 +20,8 @@ The stop-all radio paths visit optional AP-client, WDS and guest VIF names wheth
 - Shadowsocks optional tunnel: `2a74207ed3ca93adde015eb96142251348ab6224` guards the unshipped legacy `ss-tunnel.sh` helper; ENOENT is inactive, other inspection failures remain fatal.
 - Storage checker: `d3ed2b5b6e4933bfbcc641b0017240bd9d2b4940` aligns hotplug static checks with the optional tunnel helper guard.
 - Shadowsocks aggregate status: `f60b9336eddb007b3f1250b4b2340ab21e5cd0fd` adds tri-state status; `8a91b4074294f54d8376a6eb374caf0b913f5d32` repairs PID fixture literals.
-- Firmware-update rollback now snapshots/restores the Shadowsocks proxy group using tri-state status and a 64-bit service mask; source commit `136abfa70819ed671f96883526dbe3971012ca67` includes that new slice. Its exact Actions were queued/in progress at the time this handoff was prepared.
+- Firmware-update rollback now snapshots/restores the Shadowsocks proxy group using tri-state status and a 64-bit service mask; source commit `136abfa70819ed671f96883526dbe3971012ca67` includes that slice. Its exact Process lifecycle regression #47086021996 PASS, including the compiled C snapshot/rollback test. Its AI handoff run #47086022440 FAIL was only because the previous handoff text omitted the exact required heading; descendant `219b2955defdcf0bfc7d2b625dff02cc4b2426eb` restored that heading and AI handoff #47086326834 PASS.
+- Wireless VIF shutdown change `219b2955defdcf0bfc7d2b625dff02cc4b2426eb`: the compiled radio state/policy tests passed, but its final legacy source-order assertion failed because it still expected the old `wif_control_success()` call. That stale assertion is corrected in this commit; exact-head rerun is pending.
 
 ## Exact-SHA CI evidence known before the current wireless slice
 
@@ -30,8 +31,10 @@ For source tree `8a91b4074294f54d8376a6eb374caf0b913f5d32`:
 - XY-C1 workflow #47085016144 completed successfully but skipped Build/TRX/artifact steps (host-only); this is not L3.
 - The earlier source `2a74207...` has target Build/TRX/artifact success; that does not cover later SQM, Shadowsocks or RC firmware-rollback changes.
 
-For descendant `136abfa70819ed671f96883526dbe3971012ca67`:
-- Process inventory, Process lifecycle, AI handoff and XY-C1 workflows were queued or in progress at last inspection; exact conclusions must be rechecked. Do not attribute parent-source results to it.
+For descendant `219b2955defdcf0bfc7d2b625dff02cc4b2426eb`:
+- Process lifecycle/inventory #47086326902 and #47086326740 PASS; AI handoff #47086326834 PASS.
+- Wireless radio #47086326798 FAIL only on the stale source contract, now corrected here.
+- XY-C1 #47086327162 is IN_PROGRESS; Build step is running. Require the Build, TRX and artifact steps to complete on one exact source SHA before claiming L3.
 
 ## Verification boundary
 
@@ -42,9 +45,9 @@ For descendant `136abfa70819ed671f96883526dbe3971012ca67`:
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and frozen backup refs; inspect current exact-SHA wireless-radio-state and Process lifecycle jobs. Verify the compiled C policy test and Python source-order contract.
-2. Inspect the exact current XY-C1 run. Confirm Build, TRX verification and artifact upload all succeeded on the same source SHA; otherwise diagnose the actual failing step.
-3. If a host test fails, inspect exact logs and fix only the actual source/test issue. ENODEV alone may be treated as an absent optional interface; never normalize EACCES, EIO, or generic failures.
+1. Re-read the live `main` and frozen backup refs; inspect this commit's exact-SHA wireless radio and Process lifecycle reruns. Verify the new ENODEV ordering contract and the compiled policy regression.
+2. Inspect XY-C1 #47086327162 and this commit's descendant XY run. Confirm Build, TRX verification and artifact upload all succeeded on the same source SHA; otherwise diagnose the actual failing step.
+3. Record the 136ab AI-doc failure accurately (superseded by the passing 219b handoff check) and keep L3 unclaimed until a target build containing the RC rollback change is complete.
 4. Continue the next independent, evidence-backed lifecycle defect with an atomic main commit. Keep the frozen backup untouched.
 
 # Cross-session execution mandate
