@@ -41,6 +41,8 @@ on:
       - "trunk/user/rc/src/storage_persistence_policy.h"
       - "trunk/user/rc/src/tests/storage_persistence_policy.c"
       - "trunk/user/rc/src/common_ex.c"
+      - "trunk/user/rc/src/service_wait_policy.h"
+      - "trunk/user/rc/src/tests/service_wait_policy.c"
       - "trunk/user/rc/src/init.c"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/nfs-utils/nfsd.sh"
@@ -166,6 +168,8 @@ on:
       - "trunk/user/rc/src/storage_persistence_policy.h"
       - "trunk/user/rc/src/tests/storage_persistence_policy.c"
       - "trunk/user/rc/src/common_ex.c"
+      - "trunk/user/rc/src/service_wait_policy.h"
+      - "trunk/user/rc/src/tests/service_wait_policy.c"
       - "trunk/user/rc/src/init.c"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/nfs-utils/nfsd.sh"
@@ -620,6 +624,14 @@ jobs:
             trunk/user/rc/src/tests/storage_optware_start_policy.c \
             -o /tmp/storage-optware-start-policy
           /tmp/storage-optware-start-policy
+      - name: Compile and run EINTR-safe storage wait regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/service_wait_policy.c \
+            -o /tmp/storage-service-wait-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/storage-service-wait-policy
       - name: Compile and run FTP tri-state daemon presence regression
         run: |
           set -eu
@@ -1935,6 +1947,26 @@ jobs:
           assert "kill(-process_group, 0)" in common_ex
           assert "ETIMEDOUT" in stop_worker
           assert "storage_optware_stop_policy_result(worker_presence" in stop_worker
+          assert '#include "service_wait_policy.h"' in common_ex
+          assert stop_worker.count("operation_status = service_wait_seconds(1);") == 2
+          assert "sleep(1)" not in stop_worker
+          stop_wait = stop_worker.index("operation_status = service_wait_seconds(1);")
+          stop_wait_failure = stop_worker.index("if (operation_status != 0)", stop_wait)
+          stop_wait_record = stop_worker.index(
+              "rwfs_optware_record_stop_error(&stop_status, errno > 0 ? errno : EIO);",
+              stop_wait_failure,
+          )
+          force_kill = stop_worker.index("kill(-child, SIGKILL)")
+          assert stop_wait < stop_wait_failure < stop_wait_record < force_kill
+          retry_wait = stop_worker.index(
+              "operation_status = service_wait_seconds(1);", stop_wait + 1
+          )
+          retry_wait_failure = stop_worker.index("if (operation_status != 0)", retry_wait)
+          retry_wait_record = stop_worker.index(
+              "rwfs_optware_record_stop_error(&stop_status, errno > 0 ? errno : EIO);",
+              retry_wait_failure,
+          )
+          assert retry_wait < retry_wait_failure < retry_wait_record
           assert "int stop_rwfs_optware(void);" in rc_header
           assert "storage_optware_stop_policy_result" in optware_policy
           assert "STORAGE_OPTWARE_STOP_UNKNOWN" in optware_policy_test

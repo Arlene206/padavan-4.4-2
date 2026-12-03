@@ -1503,7 +1503,10 @@ stop_rwfs_optware(void)
 			if (kill(child, SIGTERM) != 0 && errno != ESRCH)
 				rwfs_optware_record_stop_error(&stop_status, errno);
 		}
-		sleep(1);
+		operation_status = service_wait_seconds(1);
+		if (operation_status != 0)
+			rwfs_optware_record_stop_error(
+				&stop_status, errno > 0 ? errno : EIO);
 
 		if (worker_presence == STORAGE_OPTWARE_STOP_RUNNING) {
 			operation_status = rwfs_optware_worker_presence(child, &worker_presence);
@@ -1542,7 +1545,11 @@ stop_rwfs_optware(void)
 			    group_presence == STORAGE_OPTWARE_STOP_ABSENT)
 				break;
 			if (attempt < 2)
-				sleep(1);
+				operation_status = service_wait_seconds(1);
+				if (operation_status != 0)
+					rwfs_optware_record_stop_error(
+						&stop_status, errno > 0 ? errno : EIO);
+			}
 		}
 
 		if (worker_presence != STORAGE_OPTWARE_STOP_ABSENT)

@@ -1,3 +1,13 @@
+## 2026-12-03 — Preserve Optware worker stop waits across EINTR
+
+- Parent main SHA: caf289ef3fdb3af8bb65e6702ca1b8222f3b2cde.
+- The RWFS Optware startup worker's graceful-stop interval and post-SIGKILL reap polling used raw `sleep(1)`; a handled signal could shorten either wait, causing premature SIGKILL or an early timeout decision. Both waits now use the shared bounded `service_wait_seconds()` policy, preserving the unslept remainder across EINTR.
+- Wait failures are retained as the first stop error; the existing worker/group presence checks and fail-closed storage-persistence gate remain authoritative.
+- Extended the storage hotplug workflow with the shared EINTR wait regression and source-order checks for both production wait sites.
+- Exact-head Actions pending at commit creation; no local firmware build or physical-router result claimed.
+
+---
+
 ## 2026-12-03 — Keep daemon-side NTP readiness retries behind settle wait
 
 - Parent main SHA: 00765b7f667fd8e8776a5a35459e7606a32ceceb.
