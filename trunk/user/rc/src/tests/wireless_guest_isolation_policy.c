@@ -190,6 +190,31 @@ test_guest_isolation_nvram_flags_fail_closed_and_keep_legacy_truthiness(void)
 	assert(wireless_guest_isolation_nvram_flag_status(0, 1, NULL) == EINVAL);
 }
 
+
+static void
+test_unknown_ap_dhcp_state_is_reported_and_dropped(void)
+{
+	wireless_guest_isolation_status_t status;
+	int configured_dhcp_enabled = 1;
+	int i_need_dhcp = 1;
+	int dhcp_read_status;
+
+	wireless_guest_isolation_status_reset(&status);
+	dhcp_read_status = wireless_guest_isolation_nvram_flag_status(
+		EIO, configured_dhcp_enabled, &i_need_dhcp);
+	wireless_guest_isolation_status_record(
+		&status, "read AP DHCP server state for guest isolation",
+		dhcp_read_status);
+
+	/* Unknown keeps the strict drop-all INPUT policy and remains observable. */
+	assert(dhcp_read_status == EIO);
+	assert(i_need_dhcp == 0);
+	assert(status.first_status == EIO);
+	assert(strcmp(status.first_operation,
+		      "read AP DHCP server state for guest isolation") == 0);
+	assert(wireless_guest_isolation_status_result(&status) == -EIO);
+}
+
 static void
 test_absent_guest_bridge_port_cleanup_is_idempotent(void)
 {
@@ -307,6 +332,7 @@ main(void)
 	test_interface_flag_read_errors_are_not_reported_as_down();
 	test_unknown_guest_link_state_still_requests_down();
 	test_guest_isolation_nvram_flags_fail_closed_and_keep_legacy_truthiness();
+	test_unknown_ap_dhcp_state_is_reported_and_dropped();
 	test_absent_guest_bridge_port_cleanup_is_idempotent();
 	test_rt_rollback_bridge_plan_covers_unknown_mode();
 	test_ebtables_setup_failure_requires_rollback_of_enabled_guest_aps();

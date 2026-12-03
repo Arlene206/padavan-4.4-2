@@ -3580,7 +3580,22 @@ restart_guest_lan_isolation(void)
 	if (is_ap_mode) {
 		ebtables_failures_before = status.failure_count;
 		if (is_need_ebtables) {
-			int i_need_dhcp = is_dhcpd_enabled(1);
+			int configured_dhcp_enabled = 0;
+			int i_need_dhcp = 0;
+			int dhcp_read_status;
+
+			dhcp_read_status = is_dhcpd_enabled_status(1, &configured_dhcp_enabled);
+			dhcp_read_status = wireless_guest_isolation_nvram_flag_status(
+				dhcp_read_status, configured_dhcp_enabled, &i_need_dhcp);
+			wireless_guest_isolation_status_record(
+				&status, "read AP DHCP server state for guest isolation",
+				dhcp_read_status);
+			if (dhcp_read_status != 0) {
+				errno = dhcp_read_status;
+				logmessage(LOGNAME,
+					   "guest isolation uses drop-all INPUT policy because AP DHCP server state cannot be read (status=%d)",
+					   dhcp_read_status);
+			}
 
 			/*
 			 * module_smart_load() returns zero both when a module is already

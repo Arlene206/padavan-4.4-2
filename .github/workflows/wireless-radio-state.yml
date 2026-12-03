@@ -716,6 +716,18 @@ jobs:
           assert 'wireless_nvram_get_int_status("rt_guest_lan_isolate",&rt_guest_lan_isolate_value)' in restart_isolation_compact
           assert "wireless_guest_isolation_nvram_flag_status(" in restart_isolation
           assert "guest LAN isolation deferred because NVRAM policy cannot be verified" in restart_isolation
+
+          restart_isolation_compact = "".join(restart_isolation.split())
+          dhcp_read = "dhcp_read_status=is_dhcpd_enabled_status(1,&configured_dhcp_enabled);"
+          dhcp_flag = "dhcp_read_status=wireless_guest_isolation_nvram_flag_status(dhcp_read_status,configured_dhcp_enabled,&i_need_dhcp);"
+          dhcp_record = 'wireless_guest_isolation_status_record(&status,"read AP DHCP server state for guest isolation",dhcp_read_status);'
+          assert dhcp_read in restart_isolation_compact
+          assert dhcp_flag in restart_isolation_compact
+          assert dhcp_record in restart_isolation_compact
+          assert "is_dhcpd_enabled(1)" not in restart_isolation
+          assert "guest isolation uses drop-all INPUT policy because AP DHCP server state cannot be read" in restart_isolation
+          assert restart_isolation_compact.index(dhcp_read) < restart_isolation_compact.index(dhcp_flag) < restart_isolation_compact.index(dhcp_record) < restart_isolation_compact.index("ebtables_filter_guest_ap(")
+          assert "test_unknown_ap_dhcp_state_is_reported_and_dropped" in guest_test
           assert 'nvram_wlan_get_int(1,"guest_lan_isolate")' not in restart_isolation_compact
           assert 'nvram_wlan_get_int(0,"guest_lan_isolate")' not in restart_isolation_compact
           wl_name_pos = restart_isolation.index('"wl_guest_lan_isolate"')
@@ -1381,6 +1393,8 @@ jobs:
           paths = (
               ".github/workflows/wireless-radio-state.yml",
               "trunk/user/rc/src/net_wifi.c",
+"trunk/user/rc/src/wireless_guest_isolation_policy.h",
+              "trunk/user/rc/src/tests/wireless_guest_isolation_policy.c",
               "trunk/user/rc/src/wireless_auth_mode_policy.h",
               "trunk/user/rc/src/tests/wireless_auth_mode_policy.c",
               "trunk/user/rc/src/ralink.c",
