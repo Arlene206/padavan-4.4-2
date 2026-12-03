@@ -469,7 +469,7 @@ def assert_symlink_parent_does_not_escape(busybox):
             "escape-link/pwned.txt", b"0", octal_field(len(payload), 12)
         )
         archive.write_bytes(
-            link_header + child_header + payload.ljust(512, b"\\0") + bytes(1024)
+            link_header + child_header + payload.ljust(512, b"\0") + bytes(1024)
         )
 
         result = run_tar(busybox, archive, output)
