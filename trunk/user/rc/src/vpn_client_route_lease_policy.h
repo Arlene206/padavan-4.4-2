@@ -37,6 +37,19 @@ vpn_client_route_lease_ipv4_valid(const char *value)
 	return value && inet_pton(AF_INET, value, &address) == 1;
 }
 
+/* IPv4 route masks must be contiguous ones followed by zeroes. */
+static inline int
+vpn_client_route_lease_ipv4_netmask_valid(const char *value)
+{
+	struct in_addr address;
+	unsigned int mask;
+
+	if (!value || inet_pton(AF_INET, value, &address) != 1)
+		return 0;
+	mask = ntohl(address.s_addr);
+	return (mask | (mask - 1U)) == 0xffffffffU;
+}
+
 /* A missing remote subnet is optional only when both selectors are empty.
  * Partial or malformed pairs must not be mistaken for 'no route'. */
 static inline int
@@ -56,7 +69,7 @@ vpn_client_route_lease_remote_config_status(const char *network,
 	if (!network[0] && !netmask[0])
 		return 0;
 	if (!vpn_client_route_lease_ipv4_valid(network) ||
-	    !vpn_client_route_lease_ipv4_valid(netmask)) {
+	    !vpn_client_route_lease_ipv4_netmask_valid(netmask)) {
 		errno = EINVAL;
 		return EINVAL;
 	}
@@ -81,7 +94,7 @@ vpn_client_route_lease_record_valid(
 
 	if (record->remote_route)
 		return vpn_client_route_lease_ipv4_valid(record->remote_network) &&
-			vpn_client_route_lease_ipv4_valid(record->remote_netmask);
+			vpn_client_route_lease_ipv4_netmask_valid(record->remote_netmask);
 
 	return strcmp(record->remote_network, "0.0.0.0") == 0 &&
 		strcmp(record->remote_netmask, "0.0.0.0") == 0;

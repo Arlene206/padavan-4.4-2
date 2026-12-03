@@ -1,3 +1,13 @@
+## 2026-12-04 — Reject non-contiguous VPN client route netmasks
+
+- Parent main SHA: `53bb22e82d3be072347936cae5297197abc65fec`.
+- Auditing the `add7ef` selector validation exposed a real gap: `inet_pton(AF_INET)` accepted a syntactically valid but non-contiguous netmask such as `255.0.255.0`. The existing test passed a NULL output pointer for that case, so it did not exercise the mask validator.
+- Added `vpn_client_route_lease_ipv4_netmask_valid()` using the contiguous-prefix bit invariant; accepts `/0` and `/32`, rejects non-contiguous masks. Applied it to live `vpnc_rmsk` configuration and persisted VCL1 record validation so malformed journal data is not replayed.
+- Corrected the regression to pass a valid `configured` pointer and assert `EINVAL` with output reset; added a serialized VCL1 record containing the same invalid mask. Extended the Python source contract and updated roadmap/handoff.
+- Exact `2c6ae` VPN server lifecycle #47183188759, AI docs #47183188710, Process lifecycle #47183188773, Process inventory #47183188991 and NVRAM #47183188915 PASS. Exact `2c6ae` XY-C1 #47183188742 was still building; TRX/artifact pending.
+- Exact `add7ef` XY-C1 #47181921265 later passed Build, TRX verification and artifact upload. Exact `53bb22` Redsocks lifecycle #47184861717 PASS after its fixture correction. Physical router L4 remains unverified.
+
+---
 ## 2026-12-04 — Fix Redsocks ipset fixture argv handling after exact-head failure
 
 - Parent main SHA: `568ef2f591868e24a1f9ecd37b36c2bb7349246e`.

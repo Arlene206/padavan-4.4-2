@@ -77,6 +77,8 @@ test_route_lease_rejects_malformed_or_unsafe_records(void)
 		"VCL1 ppp10 192.0.2.1 1 0 0.0.0.0 0.0.0.0 extra\n";
 	static const char invalid_gateway[] =
 		"VCL1 ppp10 192.0.2.999 1 0 0.0.0.0 0.0.0.0\n";
+	static const char invalid_remote_netmask[] =
+		"VCL1 ppp10 192.0.2.1 0 1 10.20.0.0 255.0.255.0\n";
 	static const char invalid_interface[] =
 		"VCL1 eth0 192.0.2.1 1 0 0.0.0.0 0.0.0.0\n";
 	static const char invalid_flags[] =
@@ -85,6 +87,9 @@ test_route_lease_rejects_malformed_or_unsafe_records(void)
 	assert(vpn_client_route_lease_parse(extra_field, sizeof(extra_field) - 1,
 					    &record) == -1);
 	assert(vpn_client_route_lease_parse(invalid_gateway, sizeof(invalid_gateway) - 1,
+					    &record) == -1);
+	assert(vpn_client_route_lease_parse(invalid_remote_netmask,
+					    sizeof(invalid_remote_netmask) - 1,
 					    &record) == -1);
 	assert(vpn_client_route_lease_parse(invalid_interface, sizeof(invalid_interface) - 1,
 					    &record) == -1);
@@ -130,7 +135,13 @@ test_remote_route_configuration_requires_a_valid_pair(void)
 
 	errno = 0;
 	assert(vpn_client_route_lease_remote_config_status(
-		"10.20.0.0", "255.0.255.0", NULL) == EINVAL);
+		"10.20.0.0", "255.0.255.0", &configured) == EINVAL);
+	assert(configured == 0);
+	assert(errno == EINVAL);
+
+	errno = 0;
+	assert(vpn_client_route_lease_remote_config_status(
+		"10.20.0.0", "255.255.255.0", NULL) == EINVAL);
 	assert(errno == EINVAL);
 }
 

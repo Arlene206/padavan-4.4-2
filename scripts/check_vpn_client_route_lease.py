@@ -31,7 +31,13 @@ workflow = read(".github/workflows/vpn-server-stability.yml")
 selector = body(policy, "vpn_client_route_lease_remote_config_status(")
 assert "if (!network[0] && !netmask[0])" in selector
 assert "vpn_client_route_lease_ipv4_valid(network)" in selector
-assert "vpn_client_route_lease_ipv4_valid(netmask)" in selector
+assert "vpn_client_route_lease_ipv4_netmask_valid(netmask)" in selector
+netmask = body(policy, "vpn_client_route_lease_ipv4_netmask_valid(")
+assert "mask = ntohl(address.s_addr);" in netmask
+assert "(mask | (mask - 1U)) == 0xffffffffU" in netmask
+record_validator = body(policy, "vpn_client_route_lease_record_valid(")
+assert "vpn_client_route_lease_ipv4_netmask_valid(record->remote_netmask)" in record_validator
+assert "vpn_client_route_lease_ipv4_valid(record->remote_netmask)" not in record_validator
 assert "errno = EINVAL;" in selector
 
 builder = body(vpn, "vpn_client_route_lease_build_record(")
@@ -49,11 +55,13 @@ assert "if (!vpn_client_route_lease_ipv4_valid(remote_network)" not in builder
 
 for marker in (
     "test_remote_route_configuration_requires_a_valid_pair",
+    "invalid_remote_netmask",
     '"", "", &configured) == 0',
     '"10.20.0.0", "255.255.255.0", &configured) == 0',
     '"", "255.255.255.0", &configured) == EINVAL',
     '"10.20.0.0", "", &configured) == EINVAL',
     '"10.20.0.999", "255.255.255.0", &configured) == EINVAL',
+    '"10.20.0.0", "255.0.255.0", &configured) == EINVAL',
 ):
     assert marker in test, "missing remote-route regression: " + marker
 
