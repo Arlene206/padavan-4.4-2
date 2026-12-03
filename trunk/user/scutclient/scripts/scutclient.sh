@@ -172,7 +172,7 @@ func_start(){
 		echo "[FAILED]"
 		return 1
 	fi
-	if start-stop-daemon -S -b -x "$scutclient_exec" -- --credentials-file "$scutclient_credentials_file" \
+	if start-stop-daemon -S -b -x "$scutclient_exec" -- --credentials-file "$scutclient_credentials_file" 8>&- \
 	-i "$scutclient_wan_ifname" \
 	-n "${sysdns:-"114.114.114.114"}" \
 	-H "$scutclient_hostname_value" \
@@ -258,7 +258,7 @@ func_stop(){
 		func_log "Daemon stop failed (status=$stop_status)"
 		return "$stop_status"
 	fi
-	if "$scutclient_exec" -o -i "$scutclient_wan_ifname" >/dev/null 2>&1; then
+	if "$scutclient_exec" -o -i "$scutclient_wan_ifname" 8>&- >/dev/null 2>&1; then
 		echo "[  OK  ]"
 		func_log "Stopped and logout request completed"
 		return 0
@@ -269,6 +269,18 @@ func_stop(){
 		return "$logout_status"
 	fi
 }
+
+pl_lifecycle_locked=0
+case "$1" in
+start|stop|restart)
+    if pl_lifecycle_lock_acquire scutclient; then
+        pl_lifecycle_locked=1
+    else
+        func_log "Cannot acquire SCUTClient lifecycle lock; refusing concurrent operation"
+        exit 1
+    fi
+    ;;
+esac
 
 action_status=0
 case "$1" in
@@ -293,4 +305,5 @@ restart)
 	action_status=2
 	;;
 esac
+[ "$pl_lifecycle_locked" -eq 0 ] || pl_lifecycle_lock_release
 exit "$action_status"

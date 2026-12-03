@@ -7,7 +7,9 @@ NVRAM_LOG="$TEST_TMP/nvram"; START_LOG="$TEST_TMP/start"; SLEEP_COUNT="$TEST_TMP
 PROC_ROOT="$TEST_TMP/proc"
 LIB="${PROCESS_LIFECYCLE_LIB:-$ROOT/trunk/user/shared/scripts/process_lifecycle.sh}"
 SCRIPT="${TTYD_SCRIPT:-$ROOT/trunk/user/ttyd/ttyd.sh}"
-mkdir -p "$BIN" "$PROC_ROOT/1"
+mkdir -p "$BIN" "$PROC_ROOT/1" "$TEST_TMP/lifecycle-locks"
+chmod 700 "$TEST_TMP/lifecycle-locks"
+PL_LIFECYCLE_LOCK_ROOT="$TEST_TMP/lifecycle-locks"; export PL_LIFECYCLE_LOCK_ROOT
 write_proc_stat()
 {
 	printf '%s (%s) S 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1000\n' "$1" "$2"
@@ -53,6 +55,7 @@ STUB
 cat > "$BIN/start-stop-daemon" <<'STUB'
 #!/bin/sh
 printf '%s\n' "$*" >> "$MOCK_START_LOG"
+[ ! -e "/proc/$/fd/8" ] || { echo "daemon inherited lifecycle lock fd" >> "$MOCK_EVENTS"; exit 99; }
 [ "$MOCK_START_STATUS" -eq 0 ] || exit "$MOCK_START_STATUS"
 case "$MOCK_START_APPEARS" in
  1)

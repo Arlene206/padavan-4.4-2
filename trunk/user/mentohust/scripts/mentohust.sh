@@ -224,7 +224,7 @@ func_start(){
 	fi
 
 	echo -n "Starting mentohust:..."
-	if start-stop-daemon -S -b -x "$mentohust_exec"; then
+	if start-stop-daemon -S -b -x "$mentohust_exec" 8>&-; then
 		if pl_wait_started "$mentohust_exec" 1 4 1; then
 			:
 		else
@@ -270,6 +270,18 @@ func_stop(){
 	fi
 }
 
+pl_lifecycle_locked=0
+case "$1" in
+start|stop|restart)
+    if pl_lifecycle_lock_acquire mentohust; then
+        pl_lifecycle_locked=1
+    else
+        func_log "Cannot acquire MentoHUST lifecycle lock; refusing concurrent operation"
+        exit 1
+    fi
+    ;;
+esac
+
 action_status=0
 case "$1" in
 start)
@@ -293,5 +305,6 @@ restart)
 	action_status=2
 	;;
 esac
+[ "$pl_lifecycle_locked" -eq 0 ] || pl_lifecycle_lock_release
 exit "$action_status"
 

@@ -496,3 +496,72 @@ pl_process_pattern_state()
         fi
     fi
 }
+
+
+# Serialize lifecycle mutations for shell-managed optional daemons.
+# /tmp is accepted only when it is owned by the current uid and a
+# group/world-writable mode is protected by the sticky bit. Tests may provide
+# an owner-only PL_LIFECYCLE_LOCK_ROOT.
+pl_lifecycle_lock_acquire()
+{
+    [ "$#" -eq 1 ] || return 1
+    pl_lock_name=$1
+    case "$pl_lock_name" in
+        ''|*[!A-Za-z0-9_-]*) return 1 ;;
+    esac
+
+    pl_lock_root=\${PL_LIFECYCLE_LOCK_ROOT:-/tmp}
+    case "$pl_lock_root" in /*) ;; *) return 1 ;; esac
+    [ ! -L "$pl_lock_root" ] && [ -d "$pl_lock_root" ] || return 1
+
+    pl_lock_uid=$(id -u 2>/dev/null) || return 1
+    pl_lock_dir_owner=$(stat -c %u "$pl_lock_root" 2>/dev/null) || return 1
+    pl_lock_dir_mode=$(stat -c %a "$pl_lock_root" 2>/dev/null) || return 1
+    case "$pl_lock_dir_mode" in ''|*[!01234567]*) return 1 ;; esac
+    pl_lock_dir_mode_value=$((0$pl_lock_dir_mode))
+    pl_lock_dir_write_bits=$((pl_lock_dir_mode_value & 0022))
+    pl_lock_dir_sticky=$((pl_lock_dir_mode_value & 01000))
+    if [ "$pl_lock_dir_owner" != "$pl_lock_uid" ] ||
+       { [ "$pl_lock_dir_write_bits" -ne 0 ] &&
+         [ "$pl_lock_dir_sticky" -eq 0 ]; }; then
+        return 1
+    fi
+
+    pl_lock_file="$pl_lock_root/.$pl_lock_name.lifecycle.lock"
+    if [ ! -e "$pl_lock_file" ] && [ ! -L "$pl_lock_file" ]; then
+        # noclobber prevents following a symlink if another actor wins creation.
+        (umask 077; set -C; : > "$pl_lock_file") 2>/dev/null || :
+    fi
+    [ ! -L "$pl_lock_file" ] && [ -f "$pl_lock_file" ] || return 1
+
+    pl_lock_file_owner=$(stat -c %u "$pl_lock_file" 2>/dev/null) || return 1
+    pl_lock_file_links=$(stat -c %h "$pl_lock_file" 2>/dev/null) || return 1
+    pl_lock_file_mode=$(stat -c %a "$pl_lock_file" 2>/dev/null) || return 1
+    if [ "$pl_lock_file_owner" != "$pl_lock_uid" ] ||
+       [ "$pl_lock_file_links" != 1 ] || [ "$pl_lock_file_mode" != 600 ]; then
+        return 1
+    fi
+
+    pl_lock_path_identity=$(stat -c '%d:%i' "$pl_lock_file" 2>/dev/null) || return 1
+    exec 8>>"$pl_lock_file" || return 1
+    pl_lock_fd_identity=$(stat -L -c '%d:%i' "/proc/$$/fd/8" 2>/dev/null) || {
+        exec 8>&-
+        return 1
+    }
+    if [ "$pl_lock_fd_identity" != "$pl_lock_path_identity" ]; then
+        exec 8>&-
+        return 1
+    fi
+    if ! flock 8; then
+        exec 8>&-
+        return 1
+    fi
+    return 0
+}
+
+# Launch daemon children with 8>&- so they cannot retain this descriptor.
+# Process exit also releases the lock after signals or unexpected failures.
+pl_lifecycle_lock_release()
+{
+    exec 8>&-
+}

@@ -54,7 +54,7 @@ func_start(){
 		func_log "Invalid ttyd port; expected a decimal value from 1 through 65535"
 		return 2
 	fi
-	if start-stop-daemon -S -b -x "$ttyd_exec" -- -i br0 -p "$ttyd_nvram_port" -W -t disableReconnect=true -t disableLeaveAlert=true login; then
+	if start-stop-daemon -S -b -x "$ttyd_exec" -- -i br0 -p "$ttyd_nvram_port" -W -t disableReconnect=true -t disableLeaveAlert=true login 8>&-; then
 		if pl_wait_started "$ttyd_exec" 1 4 1; then
 			func_log "Daemon is running"
 			return 0
@@ -85,6 +85,18 @@ func_stop(){
 		return "$stop_status"
 	fi
 }
+pl_lifecycle_locked=0
+case "$1" in
+start|stop|restart)
+    if pl_lifecycle_lock_acquire ttyd; then
+        pl_lifecycle_locked=1
+    else
+        func_log "Cannot acquire ttyd lifecycle lock; refusing concurrent operation"
+        exit 1
+    fi
+    ;;
+esac
+
 action_status=0
 case "$1" in
 start) func_start; action_status=$? ;;
@@ -94,4 +106,5 @@ restart)
 	;;
 *) echo "Usage: $0 { start | stop | restart }"; action_status=2 ;;
 esac
+[ "$pl_lifecycle_locked" -eq 0 ] || pl_lifecycle_lock_release
 exit "$action_status"

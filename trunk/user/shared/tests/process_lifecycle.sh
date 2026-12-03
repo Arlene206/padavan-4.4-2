@@ -410,5 +410,64 @@ if pl_process_pattern_state "$PL_TEST_PATTERN"; then pattern_actual=0; else patt
 [ "$pattern_actual" -eq 2 ] ||
     fail "final pgrep recheck accepted caller PID as RUNNING (status=$pattern_actual)"
 echo "process lifecycle final pgrep recheck rejects caller PID: PASS"
+
+# Lifecycle lock inode integrity and cross-process serialization.
+PL_LIFECYCLE_LOCK_ROOT="$tmp/lifecycle-locks"
+mkdir -m 700 "$PL_LIFECYCLE_LOCK_ROOT"
+export PL_LIFECYCLE_LOCK_ROOT
+pl_lifecycle_lock_acquire test-service || fail "private lifecycle lock acquisition failed"
+lock_file="$PL_LIFECYCLE_LOCK_ROOT/.test-service.lifecycle.lock"
+[ "$(stat -c %a "$lock_file")" = 600 ] || fail "lifecycle lock was not created mode 0600"
+lock_inode_before=$(stat -c '%d:%i' "$lock_file")
+pl_lifecycle_lock_release
+pl_lifecycle_lock_acquire test-service || fail "reacquiring stable lifecycle lock failed"
+lock_inode_after=$(stat -c '%d:%i' "$lock_file")
+[ "$lock_inode_before" = "$lock_inode_after" ] || fail "lifecycle lock inode changed between acquisitions"
+pl_lifecycle_lock_release
+
+lock_target="$PL_LIFECYCLE_LOCK_ROOT/target"
+printf '%s\n' sentinel > "$lock_target"
+ln -s "$lock_target" "$PL_LIFECYCLE_LOCK_ROOT/.symlink.lifecycle.lock"
+if pl_lifecycle_lock_acquire symlink; then fail "lifecycle lock followed a symlink"; fi
+grep -Fqx sentinel "$lock_target"
+(umask 077; : > "$PL_LIFECYCLE_LOCK_ROOT/.hardlink.lifecycle.lock")
+ln "$PL_LIFECYCLE_LOCK_ROOT/.hardlink.lifecycle.lock" "$PL_LIFECYCLE_LOCK_ROOT/hardlink-alias"
+if pl_lifecycle_lock_acquire hardlink; then fail "lifecycle lock accepted a hard-linked inode"; fi
+rm -f "$PL_LIFECYCLE_LOCK_ROOT/hardlink-alias"
+(umask 077; : > "$PL_LIFECYCLE_LOCK_ROOT/.weakmode.lifecycle.lock")
+chmod 644 "$PL_LIFECYCLE_LOCK_ROOT/.weakmode.lifecycle.lock"
+if pl_lifecycle_lock_acquire weakmode; then fail "lifecycle lock accepted a non-private mode"; fi
+chmod 600 "$PL_LIFECYCLE_LOCK_ROOT/.weakmode.lifecycle.lock"
+
+unsafe_lock_root="$tmp/unsafe-lock-root"
+mkdir "$unsafe_lock_root"
+chmod 777 "$unsafe_lock_root"
+PL_LIFECYCLE_LOCK_ROOT="$unsafe_lock_root"
+if pl_lifecycle_lock_acquire unsafe; then fail "lifecycle lock accepted a writable non-sticky directory"; fi
+PL_LIFECYCLE_LOCK_ROOT="$tmp/lifecycle-locks"
+export PL_LIFECYCLE_LOCK_ROOT
+
+pl_lifecycle_lock_acquire cross-process || fail "could not acquire cross-process lock fixture"
+(
+    exec 8>&-
+    . "$lib" || exit 127
+    : > "$PL_LIFECYCLE_LOCK_ROOT/child-attempted"
+    pl_lifecycle_lock_acquire cross-process || exit 3
+    : > "$PL_LIFECYCLE_LOCK_ROOT/child-acquired"
+    pl_lifecycle_lock_release
+) &
+lock_child_pid=$!
+lock_attempt=0
+while [ ! -f "$PL_LIFECYCLE_LOCK_ROOT/child-attempted" ]; do
+    lock_attempt=$((lock_attempt + 1))
+    [ "$lock_attempt" -lt 30 ] || fail "cross-process lock child did not start"
+    /bin/sleep 0.02
+done
+/bin/sleep 0.1
+[ ! -e "$PL_LIFECYCLE_LOCK_ROOT/child-acquired" ] || fail "second process bypassed held lifecycle lock"
+pl_lifecycle_lock_release
+wait "$lock_child_pid" || fail "cross-process lock waiter failed after release"
+[ -f "$PL_LIFECYCLE_LOCK_ROOT/child-acquired" ] || fail "cross-process lock waiter never acquired released lock"
+
 echo "shared process lifecycle regression: PASS"
 
