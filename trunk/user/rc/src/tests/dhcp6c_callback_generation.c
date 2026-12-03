@@ -13,11 +13,11 @@
 static void
 test_start_preflight_requires_a_proven_absent_client(void)
 {
-	assert(dhcp6c_start_presence_status(PROCESS_PRESENCE_ABSENT, 0) == 0);
-	assert(dhcp6c_start_presence_status(PROCESS_PRESENCE_RUNNING, 0) == EBUSY);
-	assert(dhcp6c_start_presence_status(PROCESS_PRESENCE_UNKNOWN, EACCES) == EACCES);
-	assert(dhcp6c_start_presence_status(PROCESS_PRESENCE_UNKNOWN, 0) == EIO);
-	assert(dhcp6c_start_presence_status((enum process_presence)7, 0) == EINVAL);
+	assert(dhcp6c_start_presence_status(1, 0, 0) == 0);
+	assert(dhcp6c_start_presence_status(0, 1, 0) == EBUSY);
+	assert(dhcp6c_start_presence_status(0, 0, EACCES) == EACCES);
+	assert(dhcp6c_start_presence_status(0, 0, 0) == EIO);
+	assert(dhcp6c_start_presence_status(1, 1, 0) == EINVAL);
 }
 
 static void

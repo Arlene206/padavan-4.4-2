@@ -21,10 +21,12 @@ launch = body.index('eval("/sbin/dhcp6c", "-D", "LL", wan_ifname)', generation)
 assert lock < scan < release < decision < generation < launch
 assert "PROCESS_PRESENCE_RUNNING" in body[decision:generation]
 assert "refusing duplicate client start" in body[decision:generation]
-assert "PROCESS_PRESENCE_UNKNOWN" in POLICY
+assert "is_absent == 1 && is_running == 0" in POLICY
+assert "is_absent == 0 && is_running == 1" in POLICY
+assert "is_absent == 0 && is_running == 0" in POLICY
 assert "scan_error > 0 ? scan_error : EIO" in POLICY
 assert "test_start_preflight_requires_a_proven_absent_client" in TEST
-assert "PROCESS_PRESENCE_RUNNING, 0) == EBUSY" in TEST
-assert "PROCESS_PRESENCE_UNKNOWN, EACCES) == EACCES" in TEST
+assert "dhcp6c_start_presence_status(0, 1, 0) == EBUSY" in TEST
+assert "dhcp6c_start_presence_status(0, 0, EACCES) == EACCES" in TEST
 
 print("DHCPv6 start process-presence preflight contract: PASS")

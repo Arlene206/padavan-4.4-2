@@ -9,21 +9,20 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
-#include <process_inventory.h>
 
 #define DHCP6C_CALLBACK_LOCK_ATTEMPTS 500
 
 #define DHCP6C_CALLBACK_IO_EINTR_RETRIES 8U
 
-/* A client start is safe only after an under-lock inventory proves ABSENT. */
+/* Require an exclusive, known process state before starting another client. */
 static int
-dhcp6c_start_presence_status(enum process_presence presence, int scan_error)
+dhcp6c_start_presence_status(int is_absent, int is_running, int scan_error)
 {
-	if (presence == PROCESS_PRESENCE_ABSENT)
+	if (is_absent == 1 && is_running == 0)
 		return 0;
-	if (presence == PROCESS_PRESENCE_RUNNING)
+	if (is_absent == 0 && is_running == 1)
 		return EBUSY;
-	if (presence == PROCESS_PRESENCE_UNKNOWN)
+	if (is_absent == 0 && is_running == 0)
 		return scan_error > 0 ? scan_error : EIO;
 	return EINVAL;
 }

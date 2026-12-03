@@ -2305,7 +2305,9 @@ int start_dhcp6c(char *wan_ifname)
 	process_scan_error = process_snapshot.error;
 	process_snapshot_release(&process_snapshot);
 	presence_status = dhcp6c_start_presence_status(
-		client_presence, process_scan_error);
+		client_presence == PROCESS_PRESENCE_ABSENT,
+		client_presence == PROCESS_PRESENCE_RUNNING,
+		process_scan_error);
 	if (presence_status != 0) {
 		saved_errno = presence_status;
 		if (client_presence == PROCESS_PRESENCE_RUNNING)
