@@ -1265,8 +1265,47 @@ firmware_update_snapshot_background_services(
 	    firmware_update_snapshot_background_daemon(snapshot,
 			FIRMWARE_UPDATE_SERVICE_INFOSVR, "infosvr") != 0 ||
 	    firmware_update_snapshot_background_daemon(snapshot,
-			FIRMWARE_UPDATE_SERVICE_CROND, "crond") != 0 ||
-	    firmware_update_snapshot_background_daemon(snapshot,
+			FIRMWARE_UPDATE_SERVICE_CROND, "crond") != 0)
+		return -1;
+
+#if defined(APP_SCUT)
+	if (firmware_update_snapshot_background_daemon(snapshot,
+			FIRMWARE_UPDATE_SERVICE_SCUTCLIENT, "bin_scutclient") != 0)
+		return -1;
+#else
+	if (firmware_update_service_snapshot_record(snapshot,
+			FIRMWARE_UPDATE_SERVICE_SCUTCLIENT, PROCESS_PRESENCE_ABSENT) != 0)
+		return -1;
+#endif
+#if defined(APP_MENTOHUST)
+	if (firmware_update_snapshot_background_daemon(snapshot,
+			FIRMWARE_UPDATE_SERVICE_MENTOHUST, "bin_mentohust") != 0)
+		return -1;
+#else
+	if (firmware_update_service_snapshot_record(snapshot,
+			FIRMWARE_UPDATE_SERVICE_MENTOHUST, PROCESS_PRESENCE_ABSENT) != 0)
+		return -1;
+#endif
+#if defined(APP_VLMCSD)
+	if (firmware_update_snapshot_background_daemon(snapshot,
+			FIRMWARE_UPDATE_SERVICE_VLMCSD, "vlmcsd") != 0)
+		return -1;
+#else
+	if (firmware_update_service_snapshot_record(snapshot,
+			FIRMWARE_UPDATE_SERVICE_VLMCSD, PROCESS_PRESENCE_ABSENT) != 0)
+		return -1;
+#endif
+#if defined(APP_IPERF3)
+	if (firmware_update_snapshot_background_daemon(snapshot,
+			FIRMWARE_UPDATE_SERVICE_IPERF3, "iperf3") != 0)
+		return -1;
+#else
+	if (firmware_update_service_snapshot_record(snapshot,
+			FIRMWARE_UPDATE_SERVICE_IPERF3, PROCESS_PRESENCE_ABSENT) != 0)
+		return -1;
+#endif
+
+	if (firmware_update_snapshot_background_daemon(snapshot,
 			FIRMWARE_UPDATE_SERVICE_PPPOE_RELAY, "pppoe-relay") != 0 ||
 	    firmware_update_snapshot_background_daemon(snapshot,
 			FIRMWARE_UPDATE_SERVICE_8021X_RT, "rtinicapd") != 0 ||
@@ -1404,6 +1443,30 @@ firmware_update_restore_background_services(
 		case FIRMWARE_UPDATE_SERVICE_NETWORKMAP:
 			process_name = "networkmap";
 			start_service = firmware_update_start_networkmap;
+			break;
+		case FIRMWARE_UPDATE_SERVICE_IPERF3:
+			process_name = "iperf3";
+#if defined(APP_IPERF3)
+			start_service = start_iperf3;
+#endif
+			break;
+		case FIRMWARE_UPDATE_SERVICE_VLMCSD:
+			process_name = "vlmcsd";
+#if defined(APP_VLMCSD)
+			start_service = start_vlmcsd;
+#endif
+			break;
+		case FIRMWARE_UPDATE_SERVICE_MENTOHUST:
+			process_name = "bin_mentohust";
+#if defined(APP_MENTOHUST)
+			start_service = start_mentohust;
+#endif
+			break;
+		case FIRMWARE_UPDATE_SERVICE_SCUTCLIENT:
+			process_name = "bin_scutclient";
+#if defined(APP_SCUT)
+			start_service = start_scutclient;
+#endif
 			break;
 		case FIRMWARE_UPDATE_SERVICE_UPNP:
 			process_name = "miniupnpd";

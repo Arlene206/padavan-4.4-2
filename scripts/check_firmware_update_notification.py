@@ -38,7 +38,11 @@ assert '#include "firmware_update_stop_policy.h"' in rc_source
 assert '#include "firmware_update_service_snapshot_policy.h"' in rc_source
 background_snapshot = block(rc_source, "firmware_update_snapshot_background_services(")
 assert all(name in background_snapshot for name in (
-    '"networkmap"', '"lld2d"', '"detect_internet"', '"rstats"', '"infosvr"', '"crond"'
+    '"networkmap"', '"lld2d"', '"detect_internet"', '"rstats"', '"infosvr"', '"crond"',
+    '"bin_scutclient"', '"bin_mentohust"', '"vlmcsd"', '"iperf3"'
+))
+assert all(macro in background_snapshot for macro in (
+    "APP_SCUT", "APP_MENTOHUST", "APP_VLMCSD", "APP_IPERF3"
 ))
 snapshot_daemon = block(rc_source, "firmware_update_snapshot_background_daemon(")
 assert "record_status != 0" in snapshot_daemon
@@ -50,7 +54,8 @@ assert "PROCESS_PRESENCE_UNKNOWN" in service_snapshot_test
 background_restore = block(rc_source, "firmware_update_restore_background_services(")
 assert all(name in background_restore for name in (
     "start_crond()", "start_infosvr()", "start_rstats()",
-    "notify_run_detect_internet(0)", "start_lltd()", "start_networkmap(0)"
+    "notify_run_detect_internet(0)", "start_lltd()", "start_networkmap(0)",
+    "start_scutclient", "start_mentohust", "start_vlmcsd", "start_iperf3"
 ))
 assert "firmware_update_service_restore_order(" in background_restore
 assert flash.count("firmware_update_restore_background_services(&background_services)") >= 9

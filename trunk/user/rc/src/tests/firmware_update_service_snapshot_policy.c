@@ -39,6 +39,18 @@ record_all_absent(struct firmware_update_service_snapshot *snapshot)
 		snapshot, FIRMWARE_UPDATE_SERVICE_LANAUTH,
 		PROCESS_PRESENCE_ABSENT) == 0);
 	assert(firmware_update_service_snapshot_record(
+		snapshot, FIRMWARE_UPDATE_SERVICE_SCUTCLIENT,
+		PROCESS_PRESENCE_ABSENT) == 0);
+	assert(firmware_update_service_snapshot_record(
+		snapshot, FIRMWARE_UPDATE_SERVICE_MENTOHUST,
+		PROCESS_PRESENCE_ABSENT) == 0);
+	assert(firmware_update_service_snapshot_record(
+		snapshot, FIRMWARE_UPDATE_SERVICE_VLMCSD,
+		PROCESS_PRESENCE_ABSENT) == 0);
+	assert(firmware_update_service_snapshot_record(
+		snapshot, FIRMWARE_UPDATE_SERVICE_IPERF3,
+		PROCESS_PRESENCE_ABSENT) == 0);
+	assert(firmware_update_service_snapshot_record(
 		snapshot, FIRMWARE_UPDATE_SERVICE_UPNP,
 		PROCESS_PRESENCE_ABSENT) == 0);
 }
@@ -115,6 +127,55 @@ test_wan_authentication_restore_reverse_teardown_order(void)
 	assert(order[1] == FIRMWARE_UPDATE_SERVICE_8021X_RT);
 	assert(order[2] == FIRMWARE_UPDATE_SERVICE_8021X_WL);
 	assert(order[3] == FIRMWARE_UPDATE_SERVICE_LANAUTH);
+}
+
+static void
+test_optional_apps_restore_in_reverse_teardown_order(void)
+{
+	struct firmware_update_service_snapshot snapshot;
+	enum firmware_update_service_slot order[FIRMWARE_UPDATE_SERVICE_COUNT];
+	size_t count;
+
+	record_all_absent(&snapshot);
+	assert(firmware_update_service_snapshot_record(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_SCUTCLIENT,
+		PROCESS_PRESENCE_RUNNING) == 0);
+	assert(firmware_update_service_snapshot_record(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_VLMCSD,
+		PROCESS_PRESENCE_RUNNING) == 0);
+	assert(firmware_update_service_snapshot_record(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_IPERF3,
+		PROCESS_PRESENCE_RUNNING) == 0);
+
+	count = firmware_update_service_restore_order(
+		&snapshot, order, FIRMWARE_UPDATE_SERVICE_COUNT);
+	assert(count == 3);
+	assert(order[0] == FIRMWARE_UPDATE_SERVICE_IPERF3);
+	assert(order[1] == FIRMWARE_UPDATE_SERVICE_VLMCSD);
+	assert(order[2] == FIRMWARE_UPDATE_SERVICE_SCUTCLIENT);
+	assert(!firmware_update_service_should_restore(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_MENTOHUST));
+}
+
+static void
+test_unknown_optional_app_observation_poisons_snapshot(void)
+{
+	struct firmware_update_service_snapshot snapshot;
+	enum firmware_update_service_slot order[FIRMWARE_UPDATE_SERVICE_COUNT];
+
+	record_all_absent(&snapshot);
+	assert(firmware_update_service_snapshot_record(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_SCUTCLIENT,
+		PROCESS_PRESENCE_RUNNING) == 0);
+	assert(firmware_update_service_snapshot_complete(&snapshot));
+	assert(firmware_update_service_snapshot_record(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_MENTOHUST,
+		PROCESS_PRESENCE_UNKNOWN) != 0);
+	assert(!firmware_update_service_snapshot_complete(&snapshot));
+	assert(!firmware_update_service_should_restore(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_SCUTCLIENT));
+	assert(firmware_update_service_restore_order(
+		&snapshot, order, FIRMWARE_UPDATE_SERVICE_COUNT) == 0);
 }
 
 static void
@@ -239,6 +300,8 @@ int
 main(void)
 {
 	test_only_previously_running_services_are_restored();
+	test_optional_apps_restore_in_reverse_teardown_order();
+	test_unknown_optional_app_observation_poisons_snapshot();
 	test_repeated_upnp_observations_use_latest_state();
 	test_wan_authentication_restore_reverse_teardown_order();
 	test_restore_action_requires_original_running_and_current_absence();

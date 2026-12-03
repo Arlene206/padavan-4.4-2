@@ -2074,7 +2074,8 @@ jobs:
           assert all(name in snapshot for name in (
               '"networkmap"', '"lld2d"', '"detect_internet"', '"rstats"',
               '"infosvr"', '"crond"', '"pppoe-relay"',
-              '"rtinicapd"', '"rt2860apd"', '"lanauth"', '"miniupnpd"'
+              '"rtinicapd"', '"rt2860apd"', '"lanauth"',
+              '"bin_scutclient"', '"bin_mentohust"', '"vlmcsd"', '"iperf3"', '"miniupnpd"'
           ))
           snapshot_policy = Path(
               "trunk/user/rc/src/firmware_update_service_snapshot_policy.h"
@@ -2088,13 +2089,17 @@ jobs:
           assert "firmware_update_service_restore_action(" in snapshot_policy
           assert "FIRMWARE_UPDATE_RESTORE_UNKNOWN" in snapshot_policy
           assert "PROCESS_PRESENCE_UNKNOWN" in snapshot_test
+          for macro in ("APP_SCUT", "APP_MENTOHUST", "APP_VLMCSD", "APP_IPERF3"):
+              assert macro in snapshot
           assert "firmware_update_service_snapshot_complete(snapshot)" in snapshot
           assert all(name in restore for name in (
               "start_crond", "start_infosvr", "start_rstats",
               "start_8021x_rt", "start_8021x_wl", "start_auth_kabinet_if_configured",
               "firmware_update_start_pppoe_relay",
               "firmware_update_start_detect_internet",
-              "firmware_update_start_networkmap", "start_upnp"
+              "firmware_update_start_networkmap",
+              "start_scutclient", "start_mentohust", "start_vlmcsd", "start_iperf3",
+              "start_upnp"
           ))
           assert "firmware_update_service_restore_order(" in restore
           restore_one = rc.split("firmware_update_restore_one_service(", 1)[1].split(
