@@ -19,6 +19,7 @@ on:
       - 'trunk/user/rc/src/process_presence_start_policy.h'
       - 'trunk/user/rc/src/tests/process_presence_start_policy.c'
       - 'trunk/user/rc/src/service_wait_policy.h'
+      - 'trunk/user/rc/src/tests/service_wait_policy.c'
       - 'trunk/user/rc/src/vpn_openvpn.c'
       - 'trunk/user/rc/src/tests/openvpn_start_rollback_policy.c'
       - 'trunk/user/rc/src/openvpn_start_rollback_policy.h'
@@ -91,6 +92,7 @@ on:
       - 'trunk/user/shared/src/process_inventory.h'
       - 'trunk/user/rc/src/process_presence_start_policy.h'
       - 'trunk/user/rc/src/tests/process_presence_start_policy.c'
+      - 'trunk/user/rc/src/tests/service_wait_policy.c'
       - 'trunk/user/rc/src/service_wait_policy.h'
       - 'trunk/user/rc/src/vpn_openvpn.c'
       - 'trunk/user/rc/src/tests/openvpn_start_rollback_policy.c'
@@ -305,6 +307,14 @@ jobs:
             trunk/user/rc/src/tests/openvpn_start_rollback_policy.c \
             -o /tmp/openvpn-start-rollback-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/openvpn-start-rollback-policy
+      - name: Compile and run bounded shared service-wait EINTR regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/service_wait_policy.c \
+            -o /tmp/service-wait-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/service-wait-policy
       - name: Compile and run shared bounded EINTR retry regression
         run: |
           set -eu

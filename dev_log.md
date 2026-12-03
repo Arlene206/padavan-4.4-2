@@ -1,9 +1,18 @@
+## 2026-12-03 — Preserve OpenVPN lifecycle waits across EINTR
+
+- Parent main SHA: 8f58810f02c31fe48b0e1c30c1fa328fe2be86f8.
+- Found OpenVPN detached-start readiness converting any interrupted sleep into an immediate startup failure, and stop confirmation advancing its three probes after an early interrupted sleep. Both now use shared service_wait_seconds(): unslept time is retained, interruption retries are bounded at eight, and exhaustion fails closed.
+- Extended the VPN lifecycle source contract to cover both production call paths and the shared deterministic wait tests. The VPN workflow now runs the ASan/UBSan service-wait regression when either the helper or its test changes.
+- Exact-head Actions pending at commit creation; no local cross-build or hardware result claimed.
+
+---
+
 ## 2026-12-03 — Bound WAN gateway monitor startup sleep interruptions
 
 - Parent main SHA: 6d669f5a9e841956cc59ded9d2413e6d8425672b. Exact-head VPN lifecycle #47115046779 PASS; AI handoff #47115046679, 802.1x #47115046846, MiniUPnP select #47115046647, NFQUEUE #47115046672 and UDP #47115046869 PASS.
 - Found detect_wan_startup_wait() in net_wan.c retrying sleep() on EINTR forever. Replaced its duplicate loop with existing service_wait_seconds(), which preserves unslept sleep remainder and fails closed after eight interrupted waits.
 - Extended scripts/check_net_daemon_readiness_wait.py and its workflow path filter to ensure the WAN gateway monitor startup callback is wired to the shared policy. Existing service_wait_policy.c tests already inject and verify persistent EINTR exhaustion under ASan/UBSan.
-- Exact-head validation pending at commit creation; no local host build or hardware result claimed.
+- Follow-up exact-head validation at 8f58810f02c31fe48b0e1c30c1fa328fe2be86f8: WAN route operation status #47116043098 PASS (the first run exposed a stale source assertion that still expected the removed inline sleep loop); focused network daemon startup wait #47116043164 PASS.
 
 ---
 

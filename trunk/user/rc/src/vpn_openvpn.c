@@ -41,6 +41,7 @@
 #include "openvpn_process_stop_policy.h"
 #include "firmware_update_vpn_service.h"
 #include "detached_daemon_start_policy.h"
+#include "service_wait_policy.h"
 #include "openvpn_start_rollback_policy.h"
 #include "vpn_server_restart_policy.h"
 #include "route_status_policy.h"
@@ -1787,13 +1788,7 @@ static int
 openvpn_start_probe_wait(void *context, unsigned int seconds)
 {
 	(void)context;
-	if (seconds == 0)
-		return 0;
-	if (sleep(seconds) != 0) {
-		errno = EINTR;
-		return -1;
-	}
-	return 0;
+	return service_wait_seconds(seconds);
 }
 
 /* Rollback uses the whole process inventory, never a missing PID-file
@@ -1888,7 +1883,8 @@ openvpn_wait_process_stopped(const struct process_identity *identity)
 	int attempt;
 
 	for (attempt = 0; attempt < 3; attempt++) {
-		sleep(1);
+		if (service_wait_seconds(1) != 0)
+			return -1;
 		state = process_identity_validate("openvpn", identity);
 		if (state == PROCESS_PRESENCE_ABSENT)
 			return 0;

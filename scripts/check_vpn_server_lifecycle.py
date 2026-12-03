@@ -119,6 +119,8 @@ def ordered(txt,tokens,label):
 
 vpn=read("trunk/user/rc/src/vpn_server.c")
 vpn_openvpn=read("trunk/user/rc/src/vpn_openvpn.c")
+wait_policy=read("trunk/user/rc/src/service_wait_policy.h")
+wait_test=read("trunk/user/rc/src/tests/service_wait_policy.c")
 retry_policy=read("trunk/user/rc/src/rc_io_retry_policy.h")
 retry_policy_test=read("trunk/user/rc/src/tests/rc_io_retry_policy.c")
 cert_script=read("trunk/user/openvpn/openvpn-cert.sh")
@@ -2156,4 +2158,26 @@ wait_path = "trunk/user/rc/src/service_wait_policy.h"
 require(push.count("      - '" + wait_path + "'") == 1 and
         pull_request.count("      - '" + wait_path + "'") == 1,
         "VPN workflow must track the PPTP service-wait dependency")
-print("PPTP detached-daemon startup readiness source contract: PASS")
+openvpn_probe_wait = body(vpn_openvpn,
+    "openvpn_start_probe_wait(void *context, unsigned int seconds)")
+openvpn_stop_wait = body(vpn_openvpn,
+    "openvpn_wait_process_stopped(const struct process_identity *identity)")
+require('#include "service_wait_policy.h"' in vpn_openvpn and
+        "return service_wait_seconds(seconds);" in openvpn_probe_wait and
+        "sleep(" not in openvpn_probe_wait and
+        "if (service_wait_seconds(1) != 0)" in openvpn_stop_wait and
+        "sleep(" not in openvpn_stop_wait,
+        "OpenVPN startup and stop waits must use the shared bounded EINTR-aware policy")
+require("SERVICE_WAIT_MAX_INTERRUPTS" in wait_policy and
+        "seconds = remaining;" in wait_policy and
+        "test_sleep_eintr_retries_use_unslept_remainder" in wait_test and
+        "test_repeated_sleep_eintr_is_bounded" in wait_test,
+        "OpenVPN waits must retain helper coverage for remainder recovery and EINTR exhaustion")
+wait_test_path = "trunk/user/rc/src/tests/service_wait_policy.c"
+require(push.count("      - '" + wait_test_path + "'") == 1 and
+        pull_request.count("      - '" + wait_test_path + "'") == 1,
+        "VPN workflow must track the shared service-wait regression source")
+require("Compile and run bounded shared service-wait EINTR regression" in workflow and
+        "ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/service-wait-policy" in workflow,
+        "VPN workflow must compile and execute the shared wait regression")
+print("PPTP and OpenVPN detached-daemon startup readiness source contracts: PASS")
