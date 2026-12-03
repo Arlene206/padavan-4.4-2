@@ -71,53 +71,76 @@ def c_function(source, signature):
 
 def has_discarded_int_call(source, function_name):
     """Detect an integer-returning C call used as a statement, not a value."""
+    # Mask comments and literals before searching so explanatory mentions and
+    # quoted diagnostics cannot become false call sites.
+    code = list(source)
+    state = "code"
+    quote = ""
+    index = 0
+    while index < len(source):
+        char = source[index]
+        nxt = source[index + 1] if index + 1 < len(source) else ""
+        if state == "code":
+            if char == "/" and nxt == "*":
+                code[index] = code[index + 1] = " "
+                state = "block"
+                index += 2
+                continue
+            if char == "/" and nxt == "/":
+                code[index] = code[index + 1] = " "
+                state = "line"
+                index += 2
+                continue
+            if char in ('"', "'"):
+                quote = char
+                code[index] = " "
+                state = "literal"
+        elif state == "block":
+            if char == "*" and nxt == "/":
+                code[index] = code[index + 1] = " "
+                state = "code"
+                index += 2
+                continue
+            if char != "\n":
+                code[index] = " "
+        elif state == "line":
+            if char == "\n":
+                state = "code"
+            else:
+                code[index] = " "
+        elif state == "literal":
+            if char == "\\":
+                code[index] = " "
+                if index + 1 < len(source) and source[index + 1] != "\n":
+                    code[index + 1] = " "
+                    index += 1
+            elif char == quote:
+                code[index] = " "
+                state = "code"
+            elif char != "\n":
+                code[index] = " "
+        index += 1
+
+    code = "".join(code)
     pattern = re.compile(r"\b" + re.escape(function_name) + r"\s*\(")
-    for match in pattern.finditer(source):
-        opening = source.find("(", match.start(), match.end())
+    for match in pattern.finditer(code):
+        opening = code.find("(", match.start(), match.end())
         depth = 0
-        state = "code"
         closing = -1
-        index = opening
-        while index < len(source):
-            char = source[index]
-            nxt = source[index + 1] if index + 1 < len(source) else ""
-            if state == "code":
-                if char == "/" and nxt == "*":
-                    state = "block"
-                    index += 1
-                elif char == "/" and nxt == "/":
-                    state = "line"
-                    index += 1
-                elif char == '"':
-                    state = "string"
-                elif char == "'":
-                    state = "char"
-                elif char == "(":
-                    depth += 1
-                elif char == ")":
-                    depth -= 1
-                    if depth == 0:
-                        closing = index
-                        break
-            elif state in ("string", "char"):
-                if char == "\\":
-                    index += 1
-                elif (state == "string" and char == '"') or (state == "char" and char == "'"):
-                    state = "code"
-            elif state == "block" and char == "*" and nxt == "/":
-                state = "code"
-                index += 1
-            elif state == "line" and char == "\n":
-                state = "code"
-            index += 1
-        if closing < 0 or source[closing + 1:].lstrip()[:1] != ";":
+        for index in range(opening, len(code)):
+            if code[index] == "(":
+                depth += 1
+            elif code[index] == ")":
+                depth -= 1
+                if depth == 0:
+                    closing = index
+                    break
+        if closing < 0 or code[closing + 1:].lstrip()[:1] != ";":
             continue
 
-        boundary = max(source.rfind(token, 0, match.start())
+        boundary = max(code.rfind(token, 0, match.start())
                        for token in (";", "{", "}"))
-        prefix = source[boundary + 1:match.start()]
-        prefix = re.sub(r"/\*.*?\*/|//[^\n]*", "", prefix,
-                        flags=re.S).strip()
+        prefix = code[boundary + 1:match.start()].strip()
         if prefix in ("", "(void)") or re.fullmatch(
                 r"(?:if|else\s+if|while|for)\s*\(.*\)|else|do|"
                 r"case\b.*:|default:",
@@ -224,12 +247,16 @@ for initializer in ("init_time", "init_nodes", "init_mdev", "init_sysctl"):
     assert not has_discarded_int_call(init, initializer), (
         "PID 1 initializer return value is discarded: " + initializer)
 
-# Exercise both positive and negative shapes so a future regex edit cannot
+# Exercise both positive and negative shapes so a future scanner edit cannot
 # turn this contract into a blanket search that rejects assigned results.
 assert has_discarded_int_call("\n    init_time();\n", "init_time")
 assert has_discarded_int_call("\n    if (ready) init_nodes(NULL);\n", "init_nodes")
 assert not has_discarded_int_call("\n    status = init_mdev();\n", "init_mdev")
 assert not has_discarded_int_call("\n    return init_sysctl();\n", "init_sysctl")
+assert not has_discarded_int_call("/* init_time(); */\n", "init_time")
+assert not has_discarded_int_call('const char *note = "init_nodes(NULL);";', "init_nodes")
+assert has_discarded_int_call("if (ready) /* checked before boot */ init_nodes(NULL);", "init_nodes")
+assert not has_discarded_int_call("if (init_nodes(NULL) == 0) ready = 1;", "init_nodes")
 
 nodes = c_function(init, "init_nodes(int *optional_status)")
 node_prepare = c_function(init, "init_optional_device_node(const char *path, dev_t device)")
