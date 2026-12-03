@@ -1,3 +1,13 @@
+## 2026-12-03 — Strict TAR numeric-field parsing
+
+- Replaced permissive libc octal conversion with a fixed-width parser that validates every byte and checks ULL overflow; signs, non-octal digits, embedded junk and digits after padding are rejected.
+- Added C unit coverage for valid padding, ULLONG_MAX, overflow, signs, invalid digits and embedded content. Added archive-level rejection coverage for an octal size field containing `1 7`.
+- Removed the historical write to `str[len]`; numeric parsing no longer modifies the byte following the field.
+- GNU base-256 sign extension now uses a defined arithmetic mapping rather than shifting a negative signed value. The existing signed and unsigned checked accumulators remain in place.
+- Source-checker failure trail: raw-string correction for the negative mtime fixture, followed by a missing-conjunction syntax fix. Verify current-head Actions before claiming the latest numeric changes PASS.
+
+---
+
 ## 2026-12-03 — PAX global size semantics and GNU base-256 overflow hardening
 
 - Completed persistent POSIX PAX `g size=` support with staged updates; local `x size=` overrides global state. A valid empty/null local size record removes the earlier global value, and the deletion only commits after the whole local header is valid. Global empty values remove the persistent value; malformed global updates do not partially commit.
