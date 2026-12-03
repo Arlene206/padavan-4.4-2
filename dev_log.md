@@ -1,3 +1,13 @@
+## 2026-12-03 — Keep PID 1 SIGUSR1 blocked until its handler is installed
+
+- Parent main SHA: af19fc9394d48ebdfa439a9a5b4f7ad93f8c8500.
+- `init_main_loop()` previously unblocked SIGUSR1 unconditionally after `init_signals()`. If event-mask setup or the SIGUSR1 `sigaction()` failed, the default terminating disposition could remain active; releasing SIGUSR1 could terminate PID 1 even though router startup was gated. The block also happened after handler setup, leaving a pre-install delivery window.
+- Move the SIGUSR1 block before handler installation, preserve its individual status, and have `init_signals()` report the SIGUSR1 handler result separately from failures installing unrelated signals. PID 1 now releases SIGUSR1 only when both the block and matching handler setup succeeded; otherwise the release is skipped and router notifications stay disabled.
+- Added a GNU89 `pid1_signal_usr1_unblock_allowed()` policy regression for success, handler failure, block failure and both failures. Updated all three duplicated `check_dev_init_boot.py` contracts and the MDEV workflow's inlined source contract.
+- Exact-head MDEV/Process/XY-C1 Actions are pending at commit creation. No local checkout or compile was available. Previous L3 is confirmed only for product tree `348d8b7d9f778d9247b85f9dd0c77a1802f3bca0` / XY-C1 #47166028245; the new source tree needs its own Build/TRX/artifact pass. Physical L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — L3 confirmed for the PID 1 header-trigger product tree
 
 - Exact product-source tree: `348d8b7d9f778d9247b85f9dd0c77a1802f3bca0`.

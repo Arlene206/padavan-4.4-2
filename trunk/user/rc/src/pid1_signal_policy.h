@@ -73,6 +73,13 @@ pid1_signal_status_merge(int first_status, int next_status)
 	return first_status != 0 ? first_status : next_status;
 }
 
+/* A default SIGUSR1 disposition terminates PID 1; release only after safe setup. */
+static inline int
+pid1_signal_usr1_unblock_allowed(int handler_status, int block_status)
+{
+	return handler_status == 0 && block_status == 0;
+}
+
 /*
  * Emergency shutdown is terminal for PID 1. Block catchable signals before
  * terminating children so SIGCHLD cannot interrupt and shorten the reboot

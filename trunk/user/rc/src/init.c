@@ -545,12 +545,18 @@ init_signal_install_status(int first_status, int signal_number,
 }
 
 static int
-init_signals(void)
+init_signals(int *sigusr1_status)
 {
 	int i;
 	int first_status = 0;
 	int mask_status;
+	int status;
 	struct sigaction sa;
+
+	if (!sigusr1_status)
+		return EINVAL;
+	/* SIGUSR1 must remain blocked unless its event handler is installed. */
+	*sigusr1_status = EIO;
 
 	/* Prevent nested lifecycle handlers from observing partial state. */
 	memset(&sa, 0, sizeof(sa));
@@ -610,10 +616,15 @@ init_signals(void)
 			&sa.sa_mask, signals_shutdown, ARRAY_SIZE(signals_shutdown),
 			"initialize event signal mask");
 	if (mask_status == 0) {
-		for (i = 0; i < ARRAY_SIZE(signals_event); i++)
-			first_status = init_signal_install_status(
-				first_status, signals_event[i], &sa);
+		for (i = 0; i < ARRAY_SIZE(signals_event); i++) {
+			status = init_signal_install_status(0, signals_event[i], &sa);
+			if (signals_event[i] == SIGUSR1)
+				*sigusr1_status = status;
+			first_status = pid1_signal_status_merge(first_status, status);
+		}
 	} else {
+		/* The event mask failure prevented every event handler install. */
+		*sigusr1_status = mask_status;
 		first_status = pid1_signal_status_merge(first_status, mask_status);
 	}
 
@@ -1026,8 +1037,10 @@ init_main_loop(void)
 	int environment_index = 0;
 	int putenv_result, putenv_errno;
 	int mdev_status;
-	int signal_status;
+	int signal_status = 0;
 	int mask_status;
+	int usr1_handler_status = EIO;
+	int usr1_block_status;
 	int wait_mask_build_status = 0;
 	int wait_mask_ready = 0;
 	int original_mask_ready = 0;
@@ -1122,8 +1135,17 @@ init_main_loop(void)
 				   optional_environment_status);
 	}
 
-	/* Setup signal handlers */
-	signal_status = init_signals();
+	/*
+	 * Block SIGUSR1 before installing its handler. Any early notification is
+	 * queued until the handler is known to be safe; failed installation keeps
+	 * the signal blocked rather than restoring its default terminating action.
+	 */
+	usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK);
+	signal_status = pid1_signal_status_merge(signal_status, usr1_block_status);
+
+	/* Setup signal handlers while SIGUSR1 is blocked. */
+	signal_status = pid1_signal_status_merge(
+		signal_status, init_signals(&usr1_handler_status));
 	if (signal_status != 0)
 		logmessage(LOGNAME,
 			   "PID 1 signal setup incomplete (status=%d); router startup disabled",
@@ -1132,10 +1154,6 @@ init_main_loop(void)
 	/* Schedule retry only after SIGALRM handler installation. */
 	if (signal_status == 0 && init_mdev_retry_state_is_pending(&mdev_retry_state))
 		alarm(INIT_MDEV_RETRY_DELAY_SECONDS);
-
-	/* block SIGUSR1 during init_router(); mask failures gate router startup. */
-	mask_status = control_signal(SIGUSR1, SIG_BLOCK);
-	signal_status = pid1_signal_status_merge(signal_status, mask_status);
 
 	/* SIGUSR2 remains a reserved, currently no-op event signal. */
 	mask_status = control_signal(SIGUSR2, SIG_BLOCK);
@@ -1168,14 +1186,28 @@ init_main_loop(void)
 		logmessage(LOGNAME,
 			   "Router startup reached ready state with degraded service status; PID 1 event handling remains enabled");
 
-	/* Unblock SIGUSR1 after startup; failed delivery disables notifications. */
-	mask_status = control_signal(SIGUSR1, SIG_UNBLOCK);
-	if (mask_status != 0) {
-		signal_status = pid1_signal_status_merge(signal_status, mask_status);
+	/*
+	 * Only release SIGUSR1 after both the pre-install block and matching
+	 * event-handler installation succeeded. Otherwise keep it blocked.
+	 */
+	if (pid1_signal_usr1_unblock_allowed(usr1_handler_status,
+					     usr1_block_status)) {
+		mask_status = control_signal(SIGUSR1, SIG_UNBLOCK);
+		if (mask_status != 0) {
+			signal_status = pid1_signal_status_merge(signal_status, mask_status);
+			router_ready = 0;
+			logmessage(LOGNAME,
+				   "PID 1 cannot unblock SIGUSR1; router notifications disabled (status=%d)",
+				   mask_status);
+		}
+	} else {
+		signal_status = pid1_signal_status_merge(
+			signal_status, usr1_handler_status != 0 ?
+			usr1_handler_status : usr1_block_status);
 		router_ready = 0;
 		logmessage(LOGNAME,
-			   "PID 1 cannot unblock SIGUSR1; router notifications disabled (status=%d)",
-			   mask_status);
+			   "PID 1 skipped SIGUSR1 unblock (handler status=%d, block status=%d); router notifications disabled",
+			   usr1_handler_status, usr1_block_status);
 	}
 
 	/*

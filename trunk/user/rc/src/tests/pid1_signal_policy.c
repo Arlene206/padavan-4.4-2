@@ -514,6 +514,10 @@ test_pid1_emergency_shutdown_blocks_then_terminates_then_waits(void)
 int
 main(void)
 {
+	assert(pid1_signal_usr1_unblock_allowed(0, 0) == 1);
+	assert(pid1_signal_usr1_unblock_allowed(EIO, 0) == 0);
+	assert(pid1_signal_usr1_unblock_allowed(0, EACCES) == 0);
+	assert(pid1_signal_usr1_unblock_allowed(EIO, EACCES) == 0);
 	test_pid1_emergency_shutdown_blocks_then_terminates_then_waits();
 	test_pid1_signal_shutdown_quiescence();
 	assert(test_pid1_signal_set_initialization_reports_failures() == 0);

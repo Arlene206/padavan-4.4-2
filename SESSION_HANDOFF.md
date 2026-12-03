@@ -2,7 +2,7 @@
 
 # Cross-session execution mandate
 
-Continue the same main-only engineering job. Each logical slice must create all required blobs, one complete Git tree, then create one atomic main commit. Advance main only with a non-forced compare-and-swap using the exact parent SHA. Never force-push, create branches or PRs, and never modify the frozen backup. Inspect Actions by exact head SHA. While an Action is pending, continue independent work.
+Continue the same main-only engineering job. For each logical slice, create all required blobs and one complete Git tree, then create one atomic main commit. Advance main only with a non-forced compare-and-swap using the exact parent SHA. Never force-push, create branches or PRs, and never modify the frozen backup. Inspect Actions by exact head SHA. While an Action is pending, continue independent work.
 
 ## Mandatory handoff checkpoint
 
@@ -13,29 +13,29 @@ If checkpoint facts and first action remain accurate, explicitly conclude the ch
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Fetch the live `main` ref at session start; do not rely on an embedded handoff SHA. The latest code-bearing/product-source commit is `348d8b7d9f778d9247b85f9dd0c77a1802f3bca0`; all subsequent commits in this checkpoint series changed only `SESSION_HANDOFF.md` and `dev_log.md`, leaving the firmware input tree unchanged.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and immutable.
-- Legacy PR #1 remains closed and unmerged.
-- Exact c6 Actions completed successfully for MDEV #47164800854, Process fail-closed #47164800846, Process inventory #47164800650, USB #47164800938, AliyunDrive #47164800595, NVRAM #47164800832, HTTPD #47164801308, MiniUPnP NFQUEUE #47164800804, UDP #47164800589, select #47164800795, 802.1x #47164800887, emergency shutdown #47164800623, AP/router mode #47164800835, notification queue #47164800583, and AI handoff #47164801164.
-- XY-C1 run #47162808551 for SHA `13dff7ee72854509a0851cfdbeef9fbfec2c1776` completed SUCCESS: Build XY-C1, Verify TRX output and artifact upload all passed. That SHA predates c6's `pid1_signal_policy.h` child-reaper change.
-- No XY-C1 run triggered for c6 SHA `c6d63cf08b254efe57a04d02eb499218385f60a7` because the push filter omitted six direct `init.c` headers. Commit `348d8b7d9f778d9247b85f9dd0c77a1802f3bca0` adds those paths and a checker contract. Its exact-head XY-C1 run #47166028245 is now running; the 13dff build result is not transferable to c6.
-- Physical router L4 remains NOT VERIFIED.
+- Parent main SHA for the current PID 1 signal-safety slice: `af19fc9394d48ebdfa439a9a5b4f7ad93f8c8500`. Fetch live main before any further write.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable.
+- Legacy PR #1 is closed and unmerged. Its head `ba48e22609e0c81ad757b06756fe91d05f39cbf6` is 17 commits ahead and 8,110 behind current main at the last comparison; it changes 13 paths. Do not resume its closed branch or assume its changes are missing without a path-by-path current-main check.
+- PID 1 product-source tree `348d8b7d9f778d9247b85f9dd0c77a1802f3bca0` has exact XY-C1 run #47166028245 SUCCESS, with Build XY-C1, TRX verification and artifact upload all PASS. This L3 result does not cover the current SIGUSR1 source change.
+- MDEV #47166027997 and Process #47166028127 passed the direct-`init.c`-include XY-C1 trigger checker for the prior source tree. The latest pre-slice main head `af19fc9` had AI handoff, 802.1x and MiniUPnP select/NFQUEUE/UDP Actions PASS. No exact-head validation for the current change exists yet.
+- Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-### Ensure every direct PID 1 init.c header dependency triggers XY-C1 firmware validation
+### Keep SIGUSR1 blocked unless PID 1 installed its event handler
 
-- `trunk/user/rc/src/init.c` directly includes 13 local headers. The XY-C1 `push.paths` filter covered only seven of those dependencies; it omitted `gpio_pins.h`, `pid1_signal_policy.h`, `pid1_console_policy.h`, `init_mdev_config_file.h`, `nvram_device_node_policy.h` and `boot_device_node_policy.h`.
-- The omission allowed production C header changes to bypass the XY-C1 cross-build even though `init.c` itself was covered. This is a CI correctness gap rather than a runtime behavior change.
-- This slice adds all six missing direct include paths to the XY-C1 workflow and makes `check_dev_init_boot.py` assert that every quoted local header included by `init.c` appears in the XY-C1 push filter. Exact-head MDEV #47166027997 and Process #47166028127 both completed SUCCESS and ran the updated checker.
-- c6's PID 1 reaper implementation and regression had successful MDEV and Process checks; c6's full related Actions listed above are green.
+- Before this slice, `init_main_loop()` unblocked SIGUSR1 after `init_signals()` without knowing whether SIGUSR1's own handler installation succeeded. If the event-mask setup or SIGUSR1 `sigaction()` failed, the kernel could retain the default terminating disposition; unblocking a pending/new SIGUSR1 could then terminate PID 1 even though the boot gate correctly rejected router startup.
+- The block also occurred after handler installation, leaving an avoidable interval in which SIGUSR1 could arrive before the handler was safely established.
+- The source change moves the SIGUSR1 block before handler installation, captures the per-SIGUSR1 handler result separately from unrelated signal failures, and only unblocks when both the block and matching handler setup succeeded. If either prerequisite fails, PID 1 skips unblocking and keeps router notifications disabled.
+- Added a GNU89 policy predicate and regression cases for success, handler failure, block failure, and both failures. Updated the duplicated boot source checker and the MDEV workflow's inlined contract to require block-before-install ordering and guarded unblock.
+- Parent main SHA: `af19fc9394d48ebdfa439a9a5b4f7ad93f8c8500`. This change has not yet been committed or validated by Actions. No local checkout/build was available; do not claim local compilation.
 
 ## Verification boundary
 
-- No local checkout is available in this execution; source checker and exact-head GitHub Actions provide validation.
-- Exact-head XY-C1 #47166028245 for product-source tree `348d8b7d9f778d9247b85f9dd0c77a1802f3bca0` completed SUCCESS. Job #144466237476: `Build XY-C1` step 43 PASS, `Verify TRX output` step 44 PASS, and `actions/upload-artifact` step 45 PASS. This confirms L3 for that exact firmware source tree; later main commits changed documentation only. Physical-router L4 remains NOT VERIFIED.
-- Physical router L4 remains NOT VERIFIED.
+- Exact-head MDEV security regression, Process integration/source checker and XY-C1 must be checked after this atomic commit. XY-C1 should trigger because `init.c` and the directly included `pid1_signal_policy.h` are in its path filters.
+- The latest completed L3 firmware validation is for product-source tree `348d8b7d9f778d9247b85f9dd0c77a1802f3bca0` only. The current source change requires a new same-source Build/TRX/artifact pass before L3 can be updated.
+- No local checkout or target build is available in this execution. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch the live main ref at session start. L3 has been confirmed for product-source tree `348d8b7d9f778d9247b85f9dd0c77a1802f3bca0` by exact-head XY-C1 run #47166028245 (Build, TRX verification and artifact upload all PASS); main's later commits are docs-only. MDEV #47166027997 and Process #47166028127 passed the direct-include checker. Continue the next concrete PID 1/RC source defect without repeating the completed environment, child-reaper or workflow-trigger audits. Keep the backup frozen and physical-router L4 explicitly NOT VERIFIED.
+Fetch the live main ref and inspect exact-head Actions for the new PID 1 SIGUSR1 slice. Confirm the MDEV policy compile/test and source-contract steps pass, inspect Process if it runs, and verify XY-C1 Build XY-C1, TRX verification and artifact upload all pass on the exact product-source SHA. Repair any failure as a separate atomic main commit without weakening the new fail-closed signal rule. Then continue the next concrete PID 1/RC startup or signal-lifecycle defect; do not repeat the completed environment, child-reaper or direct-header-trigger audits. Keep the frozen backup immutable and L4 explicitly NOT VERIFIED.

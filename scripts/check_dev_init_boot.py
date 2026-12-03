@@ -400,7 +400,7 @@ for case in ("test_normalizes_invalid_clock", "test_preserves_valid_rtc_clock",
 assert 'dev_init_status = system("dev_init.sh -l")' in loop
 assert "if (dev_init_status != 0)" in loop
 assert "router_ready = (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && environment_status == 0 && signal_status == 0 && init_router_status_is_ready(router_init_status))" in " ".join(loop.split())
-signal_init = c_function(init, "init_signals(void)")
+signal_init = c_function(init, "init_signals(int *sigusr1_status)")
 signal_installer = c_function(init, "init_signal_install_status(int first_status,")
 signal_empty = c_function(init, "init_signal_set_empty(")
 signal_add = c_function(init, "init_signal_set_add(")
@@ -410,6 +410,11 @@ assert "pid1_signal_status_merge(first_status, status)" in signal_installer
 assert "pid1_signal_empty_set(sigemptyset, set)" in signal_empty
 assert "pid1_signal_add_set(sigaddset, set, signal_number)" in signal_add
 assert "init_signal_set_add(set, signals[i], operation)" in signal_group
+assert "if (!sigusr1_status)" in signal_init
+assert "*sigusr1_status = EIO" in signal_init
+assert "signals_event[i] == SIGUSR1" in signal_init
+assert "status = init_signal_install_status(0, signals_event[i], &sa)" in signal_init
+assert "*sigusr1_status = mask_status" in signal_init
 for token in ("signals_fatal[i]", "signals_shutdown[i]", "SIGCHLD", "signals_event[i]"):
     assert token in signal_init, "PID 1 signal install group missing: " + token
 for token in ("init_signal_set_empty", "init_signal_mask_add_group",
@@ -418,6 +423,11 @@ for token in ("init_signal_set_empty", "init_signal_mask_add_group",
 assert "sigemptyset(&sa.sa_mask)" not in signal_init
 assert "sigaddset(&sa.sa_mask" not in signal_init
 assert "pid1_signal_empty_set" in signal_policy and "pid1_signal_add_set" in signal_policy
+usr1_unblock_policy = c_function(signal_policy, "pid1_signal_usr1_unblock_allowed(")
+assert "handler_status == 0 && block_status == 0" in usr1_unblock_policy
+assert "pid1_signal_usr1_unblock_allowed(0, 0) == 1" in signal_test
+assert "pid1_signal_usr1_unblock_allowed(EIO, 0) == 0" in signal_test
+assert "pid1_signal_usr1_unblock_allowed(0, EACCES) == 0" in signal_test
 signal_reaper = c_function(signal_policy, "pid1_signal_reap_available_children(")
 signal_reaper_compact = " ".join(signal_reaper.split())
 assert "PID1_SIGNAL_REAP_MAX_EINTR_RETRIES 8U" in signal_policy
@@ -448,7 +458,12 @@ assert "return first_status;" in signal_init
 assert "!signal_state.reap_pending" in loop
 assert "if (signal_state.reap_pending && !signal_state.shutdown_pending)" in loop
 assert "pid1_signal_reap_available_children(&signal_state, waitpid);" in loop
-assert "signal_status = init_signals();" in loop
+assert "signal_status = pid1_signal_status_merge(" in loop
+assert "init_signals(&usr1_handler_status)" in loop
+assert "usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)" in loop
+assert loop.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop.index("init_signals(&usr1_handler_status)")
+assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)" in loop
+assert loop.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)") < loop.index("control_signal(SIGUSR1, SIG_UNBLOCK)")
 assert "signal_status != 0" in loop and "PID 1 signal setup incomplete" in loop
 assert "signal_status == 0 && init_mdev_retry_state_is_pending" in loop
 assert "router_init_status = INIT_ROUTER_RESULT_FATAL;" in loop
@@ -881,7 +896,7 @@ for token in ("rc_boot_device_node_is_secure(&st, expected)",
 assert 'dev_init_status = system("dev_init.sh -l")' in loop
 assert "if (dev_init_status != 0)" in loop
 assert "router_ready = (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && environment_status == 0 && signal_status == 0 && init_router_status_is_ready(router_init_status))" in " ".join(loop.split())
-signal_init = c_function(init, "init_signals(void)")
+signal_init = c_function(init, "init_signals(int *sigusr1_status)")
 signal_installer = c_function(init, "init_signal_install_status(int first_status,")
 signal_empty = c_function(init, "init_signal_set_empty(")
 signal_add = c_function(init, "init_signal_set_add(")
@@ -891,6 +906,11 @@ assert "pid1_signal_status_merge(first_status, status)" in signal_installer
 assert "pid1_signal_empty_set(sigemptyset, set)" in signal_empty
 assert "pid1_signal_add_set(sigaddset, set, signal_number)" in signal_add
 assert "init_signal_set_add(set, signals[i], operation)" in signal_group
+assert "if (!sigusr1_status)" in signal_init
+assert "*sigusr1_status = EIO" in signal_init
+assert "signals_event[i] == SIGUSR1" in signal_init
+assert "status = init_signal_install_status(0, signals_event[i], &sa)" in signal_init
+assert "*sigusr1_status = mask_status" in signal_init
 for token in ("signals_fatal[i]", "signals_shutdown[i]", "SIGCHLD", "signals_event[i]"):
     assert token in signal_init, "PID 1 signal install group missing: " + token
 for token in ("init_signal_set_empty", "init_signal_mask_add_group",
@@ -899,6 +919,11 @@ for token in ("init_signal_set_empty", "init_signal_mask_add_group",
 assert "sigemptyset(&sa.sa_mask)" not in signal_init
 assert "sigaddset(&sa.sa_mask" not in signal_init
 assert "pid1_signal_empty_set" in signal_policy and "pid1_signal_add_set" in signal_policy
+usr1_unblock_policy = c_function(signal_policy, "pid1_signal_usr1_unblock_allowed(")
+assert "handler_status == 0 && block_status == 0" in usr1_unblock_policy
+assert "pid1_signal_usr1_unblock_allowed(0, 0) == 1" in signal_test
+assert "pid1_signal_usr1_unblock_allowed(EIO, 0) == 0" in signal_test
+assert "pid1_signal_usr1_unblock_allowed(0, EACCES) == 0" in signal_test
 child_shell = c_function(init, "run_shell(int timeout, int nowait)")
 child_shell_compact = "".join(child_shell.split())
 child_mask_at = child_shell_compact.index("pid1_signal_empty_set(sigemptyset,&child_mask)")
@@ -913,7 +938,12 @@ for token in ("fake_signal_empty", "fake_signal_add", "fake_empty_errno = 0",
               "fake_add_errno = 0", "!= EIO", "!= EACCES", "!= ERANGE"):
     assert token in signal_test, "PID 1 signal mask unit case missing: " + token
 assert "return first_status;" in signal_init
-assert "signal_status = init_signals();" in loop
+assert "signal_status = pid1_signal_status_merge(" in loop
+assert "init_signals(&usr1_handler_status)" in loop
+assert "usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)" in loop
+assert loop.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop.index("init_signals(&usr1_handler_status)")
+assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)" in loop
+assert loop.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)") < loop.index("control_signal(SIGUSR1, SIG_UNBLOCK)")
 assert "signal_status != 0" in loop and "PID 1 signal setup incomplete" in loop
 assert "signal_status == 0 && init_mdev_retry_state_is_pending" in loop
 assert "router_init_status = INIT_ROUTER_RESULT_FATAL;" in loop
@@ -1602,7 +1632,7 @@ for token in ("rc_boot_device_node_is_secure(&st, expected)",
 assert 'dev_init_status = system("dev_init.sh -l")' in loop
 assert "if (dev_init_status != 0)" in loop
 assert "router_ready = (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && environment_status == 0 && signal_status == 0 && init_router_status_is_ready(router_init_status))" in " ".join(loop.split())
-signal_init = c_function(init, "init_signals(void)")
+signal_init = c_function(init, "init_signals(int *sigusr1_status)")
 signal_installer = c_function(init, "init_signal_install_status(int first_status,")
 signal_empty = c_function(init, "init_signal_set_empty(")
 signal_add = c_function(init, "init_signal_set_add(")
@@ -1612,6 +1642,11 @@ assert "pid1_signal_status_merge(first_status, status)" in signal_installer
 assert "pid1_signal_empty_set(sigemptyset, set)" in signal_empty
 assert "pid1_signal_add_set(sigaddset, set, signal_number)" in signal_add
 assert "init_signal_set_add(set, signals[i], operation)" in signal_group
+assert "if (!sigusr1_status)" in signal_init
+assert "*sigusr1_status = EIO" in signal_init
+assert "signals_event[i] == SIGUSR1" in signal_init
+assert "status = init_signal_install_status(0, signals_event[i], &sa)" in signal_init
+assert "*sigusr1_status = mask_status" in signal_init
 for token in ("signals_fatal[i]", "signals_shutdown[i]", "SIGCHLD", "signals_event[i]"):
     assert token in signal_init, "PID 1 signal install group missing: " + token
 for token in ("init_signal_set_empty", "init_signal_mask_add_group",
@@ -1620,6 +1655,11 @@ for token in ("init_signal_set_empty", "init_signal_mask_add_group",
 assert "sigemptyset(&sa.sa_mask)" not in signal_init
 assert "sigaddset(&sa.sa_mask" not in signal_init
 assert "pid1_signal_empty_set" in signal_policy and "pid1_signal_add_set" in signal_policy
+usr1_unblock_policy = c_function(signal_policy, "pid1_signal_usr1_unblock_allowed(")
+assert "handler_status == 0 && block_status == 0" in usr1_unblock_policy
+assert "pid1_signal_usr1_unblock_allowed(0, 0) == 1" in signal_test
+assert "pid1_signal_usr1_unblock_allowed(EIO, 0) == 0" in signal_test
+assert "pid1_signal_usr1_unblock_allowed(0, EACCES) == 0" in signal_test
 child_shell = c_function(init, "run_shell(int timeout, int nowait)")
 child_shell_compact = "".join(child_shell.split())
 child_mask_at = child_shell_compact.index("pid1_signal_empty_set(sigemptyset,&child_mask)")
@@ -1634,7 +1674,12 @@ for token in ("fake_signal_empty", "fake_signal_add", "fake_empty_errno = 0",
               "fake_add_errno = 0", "!= EIO", "!= EACCES", "!= ERANGE"):
     assert token in signal_test, "PID 1 signal mask unit case missing: " + token
 assert "return first_status;" in signal_init
-assert "signal_status = init_signals();" in loop
+assert "signal_status = pid1_signal_status_merge(" in loop
+assert "init_signals(&usr1_handler_status)" in loop
+assert "usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)" in loop
+assert loop.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop.index("init_signals(&usr1_handler_status)")
+assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)" in loop
+assert loop.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)") < loop.index("control_signal(SIGUSR1, SIG_UNBLOCK)")
 assert "signal_status != 0" in loop and "PID 1 signal setup incomplete" in loop
 assert "signal_status == 0 && init_mdev_retry_state_is_pending" in loop
 assert "router_init_status = INIT_ROUTER_RESULT_FATAL;" in loop
