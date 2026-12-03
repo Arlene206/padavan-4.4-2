@@ -126,12 +126,12 @@ require("ddnsto_process_state" in status_action_body and
         "*) return 4" in status_action_body and
         "ddnsto_read_enable_state" not in status_action_body,
         "status must return RUNNING/ABSENT/UNKNOWN without consulting NVRAM")
-status_lock_body = lock_run_body.split('if [ "$ddnsto_action" = "status" ]; then', 1)[1].split("\\n\\tfi", 1)[0]
+status_lock_body = lock_run_body.split('if [ "$ddnsto_action" = "status" ]; then', 1)[1].split("\n\tfi", 1)[0]
 for marker in ("ddnsto_lifecycle_lock_path", "ddnsto_lifecycle_lock_prepare",
                "command -v flock", "ddnsto_lifecycle_lock_execute status",
                "0|3|4) return", "*) return 4"):
     require(marker in status_lock_body, f"status lock wrapper omits {marker}")
-require('case "${1:-}" in\\nstart|stop|restart|status)' in script,
+require('ddnsto_lifecycle_lock_run "$1"' in script and "start|stop|restart|status)" in script,
         "public dispatcher must expose the locked status action")
 require('DDNSTO_PROC_ROOT="${DDNSTO_PROC_ROOT:-/proc}"' in script,
         "procfs root must remain production-defaulted but injectable for regressions")

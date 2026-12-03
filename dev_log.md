@@ -1,3 +1,10 @@
+## 2026-12-03 — Fix DDNSTO status source-check escaping
+
+- Review of the new status checker caught two over-escaped newline literals before the exact-SHA DDNSTO run completed: the wrapper-scope splitter and public dispatcher check were looking for literal backslash-n bytes rather than the source layout. Replaced them with a real Python newline/tab escape for scope extraction and a newline-independent dispatcher marker.
+- This changes only the static checker expression; production DDNSTO status semantics and shell regression remain unchanged. Exact-SHA Actions are still authoritative.
+
+---
+
 ## 2026-12-03 — Add a lock-serialized DDNSTO status contract
 
 - Exposed `/usr/bin/ddnsto.sh status` using the launcher's existing exact executable-inode/UID/procfs process inventory. It returns 0 for RUNNING, 3 only for confirmed ABSENT, and 4 for UNKNOWN. The status action is NVRAM-independent and runs under the same persistent flock; path/prepare/flock/timeout/unexpected wrapper failures all become UNKNOWN (4), never false absence.
