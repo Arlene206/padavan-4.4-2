@@ -190,7 +190,8 @@ jobs:
           assert "DETECT_LINK_MODEM_RECONNECT_RETRY_TICKS 2UL" in modem_policy
           assert '#include "service_daemon_wait_policy.h"' in detect
           assert '#include "service_wait_policy.h"' in detect
-          assert "DL_START_READY_ATTEMPTS 8U" in detect
+          detect_compact = "".join(detect.split())
+          assert "#defineDL_START_READY_ATTEMPTS8U" in detect_compact
           pidfile_presence = body(detect, "detect_link_pidfile_presence(void)")
           assert "process_pidfile_read_identity(DL_PID_FILE, daemon, &identity)" in pidfile_presence
           wait_sleep = body(detect, "detect_link_wait_sleep_us(void)")
