@@ -398,7 +398,7 @@ for case in ("test_normalizes_invalid_clock", "test_preserves_valid_rtc_clock",
 
 assert 'dev_init_status = system("dev_init.sh -l")' in loop
 assert "if (dev_init_status != 0)" in loop
-assert "router_ready = (dev_init_status == 0 && nvram_node_result == 0 && signal_status == 0 && init_router_status_is_ready(router_init_status))" in " ".join(loop.split())
+assert "router_ready = (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && signal_status == 0 && init_router_status_is_ready(router_init_status))" in " ".join(loop.split())
 signal_init = c_function(init, "init_signals(void)")
 signal_installer = c_function(init, "init_signal_install_status(int first_status,")
 signal_empty = c_function(init, "init_signal_set_empty(")
@@ -448,7 +448,17 @@ assert "signal_status = init_signals();" in loop
 assert "signal_status != 0" in loop and "PID 1 signal setup incomplete" in loop
 assert "signal_status == 0 && init_mdev_retry_state_is_pending" in loop
 assert "router_init_status = INIT_ROUTER_RESULT_FATAL;" in loop
-assert "if (dev_init_status == 0 && nvram_node_result == 0 && signal_status == 0)" in loop
+assert 'chdir_result = chdir("/")' in loop
+assert "chdir_errno = errno" in loop
+assert "directory_status = init_router_result_from_chdir(chdir_result, chdir_errno)" in loop_compact
+assert "errno = 0" in loop
+assert "if (directory_status != 0)" in loop
+assert "PID 1 working-directory setup failed" in loop
+assert 'chdir("/");' not in loop
+assert "init_router_result_from_chdir" in result_policy
+assert "init_router_result_from_chdir(-1, ENOENT)" in result_test
+assert "init_router_result_from_chdir(-1, 0)" in result_test
+assert "if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && signal_status == 0)" in loop_compact
 assert "router_init_status = init_router();" in loop
 assert "sysctl_status = init_sysctl();" in loop
 assert "init_router_result_merge_sysctl_status" in loop

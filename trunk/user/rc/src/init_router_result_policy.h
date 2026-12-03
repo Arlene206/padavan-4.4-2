@@ -1,6 +1,8 @@
 #ifndef PADAVAN_INIT_ROUTER_RESULT_POLICY_H
 #define PADAVAN_INIT_ROUTER_RESULT_POLICY_H
 
+#include <errno.h>
+
 /*
  * A router with failed optional boot services is still alive. Keep that state
  * distinct from fatal prerequisites so PID 1 can continue recovery events.
@@ -10,6 +12,15 @@ enum init_router_result {
 	INIT_ROUTER_RESULT_READY = 0,
 	INIT_ROUTER_RESULT_DEGRADED = 1
 };
+
+/* A failed chdir("/") is a fatal PID 1 router-startup prerequisite. */
+static inline int
+init_router_result_from_chdir(int call_status, int saved_errno)
+{
+	if (call_status == 0)
+		return 0;
+	return saved_errno > 0 ? saved_errno : EIO;
+}
 
 /* Retain the earliest nonzero status while independent boot work continues. */
 static inline int

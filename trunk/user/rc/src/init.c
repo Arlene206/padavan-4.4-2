@@ -1020,6 +1020,7 @@ init_main_loop(void)
 	int sysctl_status;
 	int early_sysctl_status;
 	int console_status;
+	int chdir_result, chdir_errno, directory_status;
 	int mdev_status;
 	int signal_status;
 	int mask_status;
@@ -1081,7 +1082,15 @@ init_main_loop(void)
 						       console_status);
 	}
 
-	chdir("/");
+	errno = 0;
+	chdir_result = chdir("/");
+	chdir_errno = errno;
+	directory_status = init_router_result_from_chdir(chdir_result,
+						 chdir_errno);
+	if (directory_status != 0)
+		logmessage(LOGNAME,
+			   "PID 1 working-directory setup failed (status=%d); router startup disabled",
+			   directory_status);
 	setsid();
 
 	/* Setup shell environment */
@@ -1112,7 +1121,8 @@ init_main_loop(void)
 	signal_status = pid1_signal_status_merge(signal_status, mask_status);
 
 	/* Required host prerequisites gate router init; service errors are degraded, not fatal. */
-	if (dev_init_status == 0 && nvram_node_result == 0 && signal_status == 0)
+	if (dev_init_status == 0 && nvram_node_result == 0 &&
+	    directory_status == 0 && signal_status == 0)
 		router_init_status = init_router();
 	router_init_status = init_router_result_merge_sysctl_status(
 		router_init_status, sysctl_status);
@@ -1121,6 +1131,7 @@ init_main_loop(void)
 		router_init_status, mdev_status);
 	router_ready = (dev_init_status == 0 &&
 		       nvram_node_result == 0 &&
+		       directory_status == 0 &&
 		       signal_status == 0 &&
 		       init_router_status_is_ready(router_init_status));
 	if (!router_ready) {

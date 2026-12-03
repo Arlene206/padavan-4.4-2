@@ -1,3 +1,13 @@
+## 2026-12-03 — Gate router startup on PID 1 working-directory setup
+
+- Parent main SHA: 72fd5af5026a0b7180cae7eefca4696ca372e7f7.
+- Confirmed a boot-prerequisite result was ignored: `init_main_loop()` called `chdir("/")` and proceeded to `init_router()` regardless of failure. Running service initialization from an unexpected working directory can break relative-path assumptions and makes the deliberate root-directory transition ineffective.
+- Added `init_router_result_from_chdir()` to normalize the syscall result, preserving errno and using EIO if a failure is reported without errno. PID 1 now captures errno immediately, logs a failed root-directory transition, and gates both `init_router()` and `router_ready` on successful `chdir("/")`. The independent PID 1 event loop and console recovery path remain available; `setsid()` was left unchanged because EPERM can be expected for an already-session-leading PID 1.
+- Extended `init_router_result_policy.c` with success, ENOENT, EACCES and missing-errno fallback cases; expanded `check_dev_init_boot.py` to require error capture, logging and fatal router gate. Existing Process inventory workflow already compiles this test under GNU89 + ASan/UBSan and watches the changed source/header/test paths.
+- USB storage exact-head run #47154055397 on parent `72fd5af5026a0b7180cae7eefca4696ca372e7f7` was IN_PROGRESS at last poll. No local checkout/build or hardware test available; exact new-head CI pending. Physical L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Align ttyd restart checks with its script-owned lifecycle transaction
 
 - Parent main SHA: 77a415390ccd959eacffcfee37f97b726d044a1c.

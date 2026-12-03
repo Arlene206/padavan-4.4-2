@@ -29,6 +29,12 @@ main(void)
 {
 	int first_status;
 
+	/* chdir("/") must gate router startup when the process cannot enter root. */
+	assert(init_router_result_from_chdir(0, EIO) == 0);
+	assert(init_router_result_from_chdir(-1, ENOENT) == ENOENT);
+	assert(init_router_result_from_chdir(-1, EACCES) == EACCES);
+	assert(init_router_result_from_chdir(-1, 0) == EIO);
+
 	test_console_failure_degrades_without_blocking_router();
 
 	assert(init_router_result_from_boot_status(0) == INIT_ROUTER_RESULT_READY);
