@@ -1,3 +1,13 @@
+## 2026-12-03 — Align ttyd restart checks with its script-owned lifecycle transaction
+
+- Parent main SHA: 77a415390ccd959eacffcfee37f97b726d044a1c.
+- USB storage hotplug run #47152422507 reached the final source checker after the compiled RWFS mount selector regression and SCUTClient/MentoHUST restart assertions passed. It failed at the next stale C-wrapper assumption: `ttyd` validates `ttyd_enable`, stops in C only when disabled, and calls `/usr/bin/ttyd.sh restart` when enabled. The ttyd script holds one `pl_lifecycle_lock_acquire ttyd` lock around the stop→start dispatcher, preserves either stop or start status in `action_status`, releases the lock and exits with that status.
+- Added `ttyd_script` to `scripts/check_storage_safe_remove.py` and a dedicated assertion for its mode gate, C dispatch and shell lock/stop/start status contract. Production C/shell code is unchanged.
+- Repaired `SESSION_HANDOFF.md`: corrected three truncated LLTD/PID1/Process baseline SHAs, replaced the duplicated/garbled first-action tail with one exact next task, and recorded the current ttyd checker failure.
+- XY-C1 #47150320062 on product-source SHA `b5781612fb3e19ec6b66c6ad6fbfe7a75b31bc7c`: SUCCESS; Build, TRX verification and artifact upload passed (artifact 15749192132, 12,920,191 bytes), so L3 is verified for that product-source tree. AI docs #47151015100, 802.1x #47151015024 and NVRAM audit #47150320494 also passed. Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Align SCUTClient/MentoHUST restart checker with script-owned locking
 
 - Parent main SHA: ed3c38a6364c0cccf538ca6d1a6aa0786a475bef.

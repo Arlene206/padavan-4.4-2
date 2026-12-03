@@ -31,18 +31,16 @@ If all checkpoint facts and the first action are already accurate, explicitly co
 
 ## Verification boundary
 
-- LLTD lifecycle workflow #47146224877: SUCCESS on b2c8cc0b0fa85d1ce187abb1d7cbb81b23ca7ea.
-- PID 1 notification queue #47146224911: SUCCESS on b2c8cc0b0fa85d1ce187abb1d7cbb81b23ca7ea.
-- Process inventory/integration #47146224916: SUCCESS on b2c8cc0b0fa85d1ce187abb1d7cbb81b23ca7ea.
-- XY-C1 firmware #47145547085: SUCCESS on product-source SHA 373cd143ac63dda17e187abb1d7cbb81b23ca7ea; Build, TRX verification and artifact upload passed (artifact 15748221674, 12,919,559 bytes). This L3 evidence applies only to that exact product-source tree.
-- USB storage hotplug #47151015034 on workflow-only descendant ed3c38a6364c0cccf538ca6d1a6aa0786a475bef: FAILURE in the final static checker with `mode must be checked before stopping scutclient`. All preceding shell/C test steps passed, including the checked RWFS mount NVRAM selector regression. The failure was a stale checker contract: SCUTClient and MentoHUST validate mode in C, then delegate one `restart` or `stop` action to the shell script, which owns the full locked stop/start transaction. This commit corrects the checker to match and verify that architecture.
-- AI handoff docs #47151015100 and 802.1x regression #47151015024 on ed3c38a6364c0cccf538ca6d1a6aa0786a475bef: SUCCESS.
-- NVRAM transaction boundary audit #47150320494 on product-source SHA b5781612fb3e19ec6b66c6ad6fbfe7a75b31bc7c: SUCCESS.
-- XY-C1 #47150320062 on product-source SHA b5781612fb3e19ec6b66c6ad6fbfe7a75b31bc7c: all host regression steps passed, including RWFS mount policy; Build XY-C1 was IN_PROGRESS and TRX/artifact steps PENDING at last poll. Exact-source L3 is NOT VERIFIED until all three firmware steps succeed.
-- No physical-router test was available; L4 remains NOT VERIFIED.
+- LLTD lifecycle workflow #47146224877: SUCCESS on `b2c8cc0b0fa85d1ce85960068c6f3cb9c0c0a6b4`.
+- PID 1 notification queue #47146224911: SUCCESS on `b2c8cc0b0fa85d1ce85960068c6f3cb9c0c0a6b4`.
+- Process inventory/integration #47146224916: SUCCESS on `b2c8cc0b0fa85d1ce85960068c6f3cb9c0c0a6b4`.
+- XY-C1 firmware #47150320062: SUCCESS on exact product-source SHA `b5781612fb3e19ec6b66c6ad6fbfe7a75b31bc7c`; Build XY-C1, TRX verification and artifact upload all passed. Artifact `15749192132` is 12,920,191 bytes. This verifies L3 for that product-source tree; physical L4 remains unverified.
+- USB storage hotplug #47152422507 on `77a415390ccd959eacffcfee37f97b726d044a1c`: FAILURE at the final static source checker, with `mode must be checked before stopping ttyd`. All preceding compiled/source regression steps passed, including the checked RWFS mount NVRAM selector test and the SCUTClient/MentoHUST script-owned restart checks. The failure was a stale checker assumption: ttyd's C wrapper validates its mode, calls `stop_ttyd()` when disabled, and delegates enabled restart to `/usr/bin/ttyd.sh restart`; that script owns the single lifecycle lock across stop/start and returns the action status. This commit aligns the checker with that design.
+- AI handoff docs #47151015100 on `ed3c38a6364c0cccf538ca6d1a6aa0786a475bef`: SUCCESS.
+- 802.1x event-loop safety #47151015024 on `ed3c38a6364c0cccf538ca6d1a6aa0786a475bef`: SUCCESS.
+- NVRAM transaction boundary audit #47150320494 on `b5781612fb3e19ec6b66c6ad6fbfe7a75b31bc7c`: SUCCESS.
+- The RWFS mount selector fix changes product source only in commit `b5781612fb3e19ec6b66c6ad6fbfe7a75b31bc7c`; subsequent commits `ed3c38a6` and `77a41539` change workflow/checker/docs only. No physical router was available for L4 verification.
 
 ## Exact first action for the next GPT
 
-Fetch live main and check the exact-head storage-hotplug run after this workflow repair. Confirm the checked RWFS selector regression executes under GNU89 with `-Wall -Wextra -Werror`; inspect XY-C1 run #47150320062 on the product-source SHA through Build, TRX and artifact upload. AI docs and workflow-size guard passed on the product-source parent. Correct the first causal failure; keep L3 pending until all firmwa## Exact first action for the next GPT
-
-Fetch live main and the exact-head storage-hotplug Action caused by this checker correction. Confirm the source checker passes the SCUTClient/MentoHUST script-owned restart transaction assertions; the compiled RWFS selector test had already passed on the previous exact workflow head. Poll XY-C1 run #47150320062 on product-source SHA b5781612fb3e19ec6b66c6ad6fbfe7a75b31bc7c through Build, TRX and artifact upload; L3 remains pending until all three pass. NVRAM transaction audit and AI docs have passed. Do not re-audit the already-passing LLTD/PID 1 suites. Then continue the P1 RC/PID 1 startup-result propagation review through `init.c`, `rc.c` and the service-start call graph; add a targeted regression before any source change. Physical L4 remains unverified.
+Fetch live main and the exact-head USB storage hotplug Action caused by this checker update. Confirm the checker validates ttyd's script-owned lifecycle transaction and continue through any next failure in the same final checker; do not repeat the already-passing RWFS C test or unrelated LLTD/PID 1 suites. If storage passes, continue the P1 PID 1/RC startup-result audit through `init_main_loop()` and `init_router()`, starting with ignored `chdir("/")` / environment setup results; verify semantics and add a targeted regression before production changes. Preserve L3 as verified only for product SHA `b5781612fb3e19ec6b66c6ad6fbfe7a75b31bc7c`; physical L4 remains NOT VERIFIED.

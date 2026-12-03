@@ -137,6 +137,7 @@ mount_link_policy_test = read("trunk/user/rc/src/tests/storage_nfs_export_policy
 services = read("trunk/user/rc/src/services.c")
 scutclient_script = read("trunk/user/scutclient/scripts/scutclient.sh")
 mentohust_script = read("trunk/user/mentohust/scripts/mentohust.sh")
+ttyd_script = read("trunk/user/ttyd/ttyd.sh")
 msd_config = read("trunk/user/rc/src/msd_lite_config_file.h")
 msd_test = read("trunk/user/rc/src/tests/msd_lite_config_file.c")
 services_usb = read("trunk/user/rc/src/services_usb.c")
@@ -1168,8 +1169,7 @@ frp_stop = body(services, "int stop_frp(void)")
 require("return status;" in frp_stop and 'eval("/usr/bin/frp.sh","stop")' in frp_stop,
         "FRP stop must propagate the launcher status")
 require("int stop_frp(void);" in rc_header,
-        "RC header must expose checked FRP stop status")
-for name in ("scutclient", "mentohust", "ttyd", "ss", "ss_tunnel",
+        "RCfor name in ("scutclient", "mentohust", "ttyd", "ss", "ss_tunnel",
              "vlmcsd", "iperf3", "sqm", "aldriver", "wireguard"):
     restart_body = body(services, "int restart_" + name + "(void)")
     start_call = "start_" + name + "();"
@@ -1182,35 +1182,54 @@ for name in ("scutclient", "mentohust", "ttyd", "ss", "ss_tunnel",
         "vlmcsd": ("vlmcsd", "vlmcsd_enable", "enabled"),
         "iperf3": ("iperf3", "iperf3_enable", "enabled"),
     }
-    if name in ("scutclient", "mentohust"):
-        # These daemons own the complete restart transaction in their shell
-        # scripts. The C wrapper checks mode before invoking one action; the
-        # script then holds one lifecycle lock across stop + optional start.
+    if name in ("scutclient", "mentohust", "ttyd"):
+        # These daemons own the enabled restart transaction in their shell
+        # scripts. C validates mode before dispatch; one shell action holds
+        # the lifecycle lock across stop + optional start.
         display_name, option_name, mode_variable = mode_wrappers[name]
         script_path = "/usr/bin/" + name + ".sh"
-        shell_source = scutclient_script if name == "scutclient" else mentohust_script
-        require("int enabled = 0;" in restart_body and
+        if name == "scutclient":
+            shell_source = scutclient_script
+        elif name == "mentohust":
+            shell_source = mentohust_script
+        else:
+            shell_source = ttyd_script
+        require(("int " + mode_variable + " = 0;") in restart_body and
                 "int config_status;" in restart_body and
                 "config_status = service_enabled_mode_status(" in restart_body and
-                '"' + display_name + '", "' + option_name + '", &enabled' in restart_body and
+                '"' + display_name + '", "' + option_name + '", &' + mode_variable in restart_body and
                 "if (config_status != 0)" in restart_body and
                 "return config_status;" in restart_body,
                 "restart must validate " + name + " mode before any stop side effect")
-        restart_dispatch = 'return eval("' + script_path + '", enabled ? "restart" : "stop");'
-        require(restart_dispatch in restart_body and
-                "stop_" + name + "();" not in restart_body and
-                "start_" + name + "_with_mode(" not in restart_body,
-                "restart must delegate one serialized transaction to the " + name + " script")
-        dispatch = shell_source[shell_source.rfind('case "$1" in'):]
-        restart_arm = dispatch.split("restart)", 1)[1].split(";;", 1)[0]
+        if name == "ttyd":
+            require("if (ttyd_mode != 1)" in restart_body and
+                    "return stop_ttyd();" in restart_body and
+                    'return eval("/usr/bin/ttyd.sh", "restart");' in restart_body and
+                    restart_body.index("if (ttyd_mode != 1)") <
+                    restart_body.index("return stop_ttyd();") <
+                    restart_body.index('return eval("/usr/bin/ttyd.sh", "restart");'),
+                    "ttyd must stop when disabled and delegate enabled restart as one script action")
+        else:
+            restart_dispatch = 'return eval("' + script_path + '", enabled ? "restart" : "stop");'
+            require(restart_dispatch in restart_body and
+                    "stop_" + name + "();" not in restart_body and
+                    "start_" + name + "_with_mode(" not in restart_body,
+                    "restart must delegate one serialized transaction to the " + name + " script")
+        dispatch_at = shell_source.rfind('case "$1" in')
+        dispatch = shell_source[dispatch_at:]
+        restart_at = dispatch.index("restart)")
+        restart_arm = dispatch[restart_at + len("restart)"):].split(";;", 1)[0]
         normalized_restart_arm = " ".join(restart_arm.split())
-        require("if func_stop; then func_start action_status=$? else action_status=$? fi" in normalized_restart_arm,
-                "shell restart must stop first and preserve replacement-start/stop status: " + name)
+        if name == "ttyd":
+            require("if func_stop; then func_start; action_status=$?; else action_status=$?; fi" in normalized_restart_arm,
+                    "ttyd shell restart must preserve stop/start status")
+        else:
+            require("if func_stop; then func_start action_status=$? else action_status=$? fi" in normalized_restart_arm,
+                    "shell restart must stop first and preserve replacement-start/stop status: " + name)
         lock_acquire = shell_source.index("pl_lifecycle_lock_acquire " + name)
-        action_dispatch = shell_source.rfind('case "$1" in')
-        lock_release = shell_source.index("pl_lifecycle_lock_release", action_dispatch)
+        lock_release = shell_source.index("pl_lifecycle_lock_release", dispatch_at)
         exit_status = shell_source.index('exit "$action_status"', lock_release)
-        require(lock_acquire < action_dispatch < lock_release < exit_status,
+        require(lock_acquire < dispatch_at < lock_release < exit_status,
                 "one lifecycle lock must cover the full " + name + " restart transaction")
         continue
     if name in mode_wrappers:
@@ -1234,6 +1253,8 @@ for name in ("scutclient", "mentohust", "ttyd", "ss", "ss_tunnel",
             "return stop_status;" in restart_body and start_call in restart_body and
             restart_body.index("return stop_status;") < restart_body.index(start_call),
             "manual stop/start wrapper must not launch after failed stop: " + name)
+
+must not launch after failed stop: " + name)
 
 # SmartDNS holds one shell-level lock across its entire restart transaction;
 # the C wrapper must not split that transaction into separate stop/start calls.
