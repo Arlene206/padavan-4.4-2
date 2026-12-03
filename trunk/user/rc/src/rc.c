@@ -1273,6 +1273,8 @@ firmware_update_snapshot_background_services(
 	    firmware_update_snapshot_background_daemon(snapshot,
 			FIRMWARE_UPDATE_SERVICE_8021X_WL, "rt2860apd") != 0 ||
 	    firmware_update_snapshot_background_daemon(snapshot,
+			FIRMWARE_UPDATE_SERVICE_LANAUTH, "lanauth") != 0 ||
+	    firmware_update_snapshot_background_daemon(snapshot,
 			FIRMWARE_UPDATE_SERVICE_UPNP, "miniupnpd") != 0)
 		return -1;
 
@@ -1374,6 +1376,10 @@ firmware_update_restore_background_services(
 		case FIRMWARE_UPDATE_SERVICE_8021X_WL:
 			process_name = "rt2860apd";
 			start_service = start_8021x_wl;
+			break;
+		case FIRMWARE_UPDATE_SERVICE_LANAUTH:
+			process_name = "lanauth";
+			start_service = start_auth_kabinet_if_configured;
 			break;
 		case FIRMWARE_UPDATE_SERVICE_CROND:
 			process_name = "crond";

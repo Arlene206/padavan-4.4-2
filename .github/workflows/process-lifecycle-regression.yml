@@ -2074,7 +2074,7 @@ jobs:
           assert all(name in snapshot for name in (
               '"networkmap"', '"lld2d"', '"detect_internet"', '"rstats"',
               '"infosvr"', '"crond"', '"pppoe-relay"',
-              '"rtinicapd"', '"rt2860apd"', '"miniupnpd"'
+              '"rtinicapd"', '"rt2860apd"', '"lanauth"', '"miniupnpd"'
           ))
           snapshot_policy = Path(
               "trunk/user/rc/src/firmware_update_service_snapshot_policy.h"
@@ -2091,7 +2091,7 @@ jobs:
           assert "firmware_update_service_snapshot_complete(snapshot)" in snapshot
           assert all(name in restore for name in (
               "start_crond", "start_infosvr", "start_rstats",
-              "start_8021x_rt", "start_8021x_wl",
+              "start_8021x_rt", "start_8021x_wl", "start_auth_kabinet_if_configured",
               "firmware_update_start_pppoe_relay",
               "firmware_update_start_detect_internet",
               "firmware_update_start_networkmap", "start_upnp"
@@ -2109,6 +2109,14 @@ jobs:
               "static void\\nfirmware_update_restore_one_service", 1
           )[0]
           assert "set_passthrough_pppoe(1)" in relay_helper
+          kabinet_helper = rc.split("start_auth_kabinet_if_configured(void)", 1)[1].split(
+              "static int\\nadd_man_gateway_routes", 1
+          )[0]
+          assert '"ifname_t"' in kabinet_helper
+          assert "is_ifunit_modem_status" in kabinet_helper
+          assert "get_wan_unit_proto_checked_status(0, &wan_proto)" in kabinet_helper
+          assert 'get_wan_unit_value_int_status(0, "auth_mode", &auth_mode)' in kabinet_helper
+          assert "auth_mode != 1" in kabinet_helper
           assert flash.count("firmware_update_restore_background_services(&background_services)") >= 9
           assert flash.index("firmware_update_snapshot_background_services(&background_services)") < flash.index("stop_vpn_client_under_lifecycle_lock()")
           print("Firmware-update pre-teardown snapshot and abort rollback wiring: PASS")

@@ -4986,6 +4986,62 @@ is_ifunit_modem_status(char *wan_ifname, int unit, int *modem_unit_id)
 	return 0;
 }
 
+
+/*
+ * Firmware rollback has no WAN-up callback arguments. Reconstruct the exact
+ * legacy Kabinet start gate from checked unit-0 configuration instead of
+ * starting lanauth on a modem, non-IPoE WAN, or disabled authentication mode.
+ */
+int
+start_auth_kabinet_if_configured(void)
+{
+	char wan_ifname[IFNAMSIZ];
+	const char *failed_read = "WAN interface identity";
+	int status, modem_unit_id = 0, wan_proto = 0, auth_mode = 0;
+
+	status = get_wan_unit_value_copy_status(
+		0, "ifname_t", wan_ifname, sizeof(wan_ifname));
+	if (status != 0)
+		goto read_error;
+	if (wan_ifname[0] == '\0') {
+		status = EINVAL;
+		goto read_error;
+	}
+
+	failed_read = "modem identity";
+	status = is_ifunit_modem_status(wan_ifname, 0, &modem_unit_id);
+	if (status != 0)
+		goto read_error;
+	if (modem_unit_id)
+		return 0;
+
+	failed_read = "WAN protocol";
+	status = get_wan_unit_proto_checked_status(0, &wan_proto);
+	if (status != 0)
+		goto read_error;
+	if (wan_proto != IPV4_WAN_PROTO_IPOE_STATIC &&
+	    wan_proto != IPV4_WAN_PROTO_IPOE_DHCP)
+		return 0;
+
+	failed_read = "authentication mode";
+	status = get_wan_unit_value_int_status(0, "auth_mode", &auth_mode);
+	if (status != 0)
+		goto read_error;
+	if (auth_mode != 1)
+		return 0;
+
+	return start_auth_kabinet();
+
+read_error:
+	if (status <= 0)
+		status = errno > 0 ? errno : EIO;
+	errno = status;
+	logmessage(LOGNAME,
+		   "Kabinet rollback skipped: cannot verify %s (status=%d)",
+		   failed_read, status);
+	return status;
+}
+
 static int
 add_man_gateway_routes(char *man_ifname, int unit, int metric, int *gateway_route_status)
 {
