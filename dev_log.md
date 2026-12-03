@@ -1,3 +1,9 @@
+## 2026-12-03 — Match WAN PVID CLI formatting to unsigned output
+
+- The MTK ESW and RTL8367 diagnostic PVID readers store the ioctl result in `unsigned int arg` but printed it with `%d`. Passing an unsigned argument to a signed `printf` conversion is a variadic format mismatch and undefined behavior, even though valid VLAN IDs are normally small.
+- Changed both CLI paths to `%u` and extended the existing switch Actions source contract to pin the unsigned local type, expected backend ioctl and matching conversion.
+- Parent `5c1938ec1a8db554b3fff33ee198144e898ba0d7` exact-head BusyBox TAR #47218699356 was IN_PROGRESS; XY-C1 #47218699407, process inventory #47218699445, USB hotplug #47218699378 and NVRAM audit #47218699349 were IN_PROGRESS. AI handoff documentation #47218699409 failed because the previous checkpoint had renamed a required heading; this follow-up restores the required exact heading. New code needs exact-head Actions.
+
 ## 2026-12-03 — Reject invalid static IGMP router-port configuration
 
 - Both MTK ESW and RTL8367 converted the configured static IGMP router-port index into a bit mask, but silently left the mask at zero when the index was out of that backend's supported range. They still issued the hardware ioctl and returned success, hiding invalid NVRAM instead of preserving the configured multicast-router port.

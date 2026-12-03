@@ -1,19 +1,20 @@
 # Current session handoff — 2026-12-03
 
-## Live checkpoint — switch static IGMP router-port bounds
+## Live checkpoint — switch port validation and PVID formatting
 
-- Main parent before this atomic source checkpoint: `4a8ba8657340d8c7ea5f4b56539af339ee9b2ac3`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- The MTK ESW and RTL8367 static IGMP router-port wrappers previously treated any unsupported index as a zero mask, still issued the ioctl and reported success. The new shared validator preserves `-1` as the explicit disable sentinel, enforces MTK 0–5 / RTL8367 0–13, rejects other negative or out-of-range values before hardware I/O, and leaves output unchanged on failure.
-- Added GNU89/ASan/UBSan policy coverage and exact workflow source-contract checks in `.github/workflows/switch-cli-stability.yml`. Exact-head CI for this checkpoint is not yet known; do not inherit parent results.
-- Parent exact-head host Actions: BusyBox TAR #47217237886 SUCCESS; USB storage hotplug #47217237573 SUCCESS; NVRAM transaction-boundary audit #47217237794 SUCCESS; Process inventory #47217237877 SUCCESS. Parent XY-C1 #47217237525 was IN_PROGRESS at its last check; recheck new-head runs independently.
-- Parent XY-C1 workflow path filters include `switch_mtk_esw.c` and `switch_rtl8367.c`, so the backend changes should request a production firmware build. L3 requires Build XY-C1, TRX verification and artifact upload all SUCCESS for the exact source SHA. Physical MIPS/router L4 remains NOT VERIFIED.
+- Main parent before this atomic follow-up: `5c1938ec1a8db554b3fff33ee198144e898ba0d7`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Commit `e701ad6f9262b827b7422527f785dc069749f611` hardens MTK ESW (ports 0–5) and RTL8367 (ports 0–13) static IGMP router-port masks: `-1` is the explicit disable sentinel; invalid values fail before ioctl rather than silently submitting a zero mask. Exact-head switch workflow #47218547101 completed SUCCESS, including the new GNU89 policy regression and backend source-contract checks.
+- This follow-up fixes a variadic format mismatch in both `show_vlan_pvid_wan()` functions: the ioctl writes an `unsigned int`, so the diagnostic output now uses `%u`. The switch workflow source contract checks the backend ioctl, unsigned local and matching conversion.
+- Exact-head state for parent `5c1938ec1a8db554b3fff33ee198144e898ba0d7`: BusyBox TAR #47218699356 IN_PROGRESS; XY-C1 #47218699407 IN_PROGRESS; Process inventory #47218699445 IN_PROGRESS; USB storage #47218699378 IN_PROGRESS; NVRAM transaction audit #47218699349 IN_PROGRESS; AI handoff docs #47218699409 FAILED because this handoff's required exact first-action heading was renamed. The present commit restores the exact heading; its own docs workflow must pass.
+- Other parent checks already completed SUCCESS: MiniUPnP select #47218699323, UDP receive #47218699253, NFQUEUE #47218699444 and 802.1x #47218699363.
+- XY-C1 workflow path filters include both switch backend sources. L3 requires Build XY-C1, TRX verification and artifact upload all SUCCESS on the exact source SHA. Physical MIPS/router L4 remains NOT VERIFIED.
 - Main-only writes use one complete Git tree/commit and a non-forced expected-SHA update. Frozen backup remains read-only.
 
 ### First actions for the next session
 
-1. Fetch live `main` and the frozen backup, then inspect the exact-head switch-cli-stability regression and process inventory runs for this checkpoint. Fix any genuine failure atomically.
-2. Check the exact-head XY-C1 Build, TRX verification and artifact upload. Do not transfer the parent #47217237525 state or any host PASS to a different SHA.
-3. Continue the MTK PHY/switch-init audit from the roadmap: trace remaining status/void wrappers and PHY/link teardown callers before changing behavior. Preserve the `-1` static-port disable sentinel and per-backend ranges.
+1. Fetch live `main` and the frozen backup; inspect the exact-head switch-cli-stability, AI handoff docs and XY-C1 runs for this follow-up. Fix a real source-contract/test failure atomically.
+2. Poll the parent #47218699356 BusyBox TAR and other independent Actions to completion, recording exact conclusions rather than transferring results to a different SHA.
+3. Continue the MTK PHY/switch-init audit: trace remaining status/void wrappers and PHY/link teardown callers before changing behavior. Preserve the `-1` static-port disable sentinel and backend-specific port ranges.
 4. Keep PID-1, DHCPv6 rollback ownership, VPN route leases, Redsocks atomic set replacement, NVRAM transactions and USB hotplug invariants intact. L4 remains unverified until physical router testing.
 
 ---
@@ -139,7 +140,7 @@ If checkpoint facts and first action remain accurate, explicitly conclude the ch
 - `add7ef178280b8345a700e9f0d88f6f63230fd1d` requires optional `vpnc_rnet`/`vpnc_rmsk` to be both empty or both valid IPv4 literals, returning `EINVAL` for partial/malformed pairs.
 - This follow-up additionally requires remote netmasks to be contiguous prefix masks, both for current configuration and persisted VCL1 lease records. It also repairs the malformed-mask test so it exercises the validator rather than the NULL-output guard.
 
-## Historical first-action note
+## Exact first action for the next GPT
 
-The TAR base-256 checkpoint above has been superseded by the live switch checkpoint at the top of this file. Follow the live checkpoint's first actions, fetch current `main`, and never write to the frozen backup.
+Fetch current `main` and the frozen backup first. Inspect exact-head switch-cli-stability and AI handoff documentation Actions, then check XY-C1 Build, TRX verification and artifact upload. The PVID format fix is not validated until its own exact-head run passes. Continue with a concrete switch/PHY caller audit while unrelated Actions are pending; do not modify the frozen backup or force-push.
 

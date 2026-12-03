@@ -610,7 +610,7 @@ static int show_vlan_pvid_wan(void)
 	if (retVal != 0)
 		return retVal;
 
-	printf("%d\n", arg);
+	printf("%u\n", arg);
 
 	return 0;
 }

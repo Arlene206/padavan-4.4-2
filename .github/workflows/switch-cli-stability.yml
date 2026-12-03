@@ -716,7 +716,20 @@ jobs:
               "switch_status_igmp_static_port_mask(14, 13U, &mask) == ERANGE",
           ):
               assert marker in test, marker
-          print("MTK ESW/RTL8367 device-node, ioctl and IGMP port bounds: PASS")
+
+          for source_name, signature, ioctl_name in (
+              ("switch_mtk_esw.c", "static int show_vlan_pvid_wan(void)",
+               "MTK_ESW_IOCTL_VLAN_PVID_WAN_GET"),
+              ("switch_rtl8367.c", "static int show_vlan_pvid_wan(void)",
+               "RTL8367_IOCTL_VLAN_PVID_WAN_GET"),
+          ):
+              source = (rc / source_name).read_text()
+              pvid = body(source, signature)
+              assert "unsigned int arg = 2;" in pvid
+              assert ioctl_name in pvid
+              assert 'printf("%u\\n", arg);' in pvid
+              assert 'printf("%d\\n", arg);' not in pvid
+          print("MTK ESW/RTL8367 device-node, ioctl, IGMP port and PVID output contracts: PASS")
           PY
       - name: Check built switch CLI reports operational failures
         run: |
