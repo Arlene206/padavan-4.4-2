@@ -704,7 +704,8 @@ assert "mdev_status = init_mdev();" in loop
 assert "init_mdev_retry_state_begin(&mdev_retry_state, dev_init_status" in loop
 assert "init_mdev_retry_state_record_result(&mdev_retry_state" in loop
 assert loop.count("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)") == 2
-assert loop_compact.index("init_signals();") < loop_compact.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
+assert loop_compact.index("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK);") < loop_compact.index("init_signals(&usr1_handler_status)")
+assert loop_compact.index("init_signals(&usr1_handler_status)") < loop_compact.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
 alarm_block = loop_compact[loop_compact.index("if (signal_state.alarm_pending)"):]
 assert alarm_block.index("init_mdev_retry_state_record_result") < alarm_block.index("on_deferred_hotplug_dev")
 assert "dev_init.sh already completed mdev -s" in alarm_block
@@ -1092,7 +1093,8 @@ assert "mdev_status = init_mdev();" in loop
 assert "init_mdev_retry_state_begin(&mdev_retry_state, dev_init_status" in loop
 assert "init_mdev_retry_state_record_result(&mdev_retry_state" in loop
 assert loop.count("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)") == 2
-assert loop_compact.index("init_signals();") < loop_compact.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
+assert loop_compact.index("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK);") < loop_compact.index("init_signals(&usr1_handler_status)")
+assert loop_compact.index("init_signals(&usr1_handler_status)") < loop_compact.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
 alarm_block = loop_compact[loop_compact.index("if (signal_state.alarm_pending)"):]
 assert alarm_block.index("init_mdev_retry_state_record_result") < alarm_block.index("on_deferred_hotplug_dev")
 assert "dev_init.sh already completed mdev -s" in alarm_block
@@ -1440,7 +1442,8 @@ assert "mdev_status = init_mdev();" in loop
 assert "init_mdev_retry_state_begin(&mdev_retry_state, dev_init_status" in loop
 assert "init_mdev_retry_state_record_result(&mdev_retry_state" in loop
 assert loop.count("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)") == 2
-assert loop_compact.index("init_signals();") < loop_compact.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
+assert loop_compact.index("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK);") < loop_compact.index("init_signals(&usr1_handler_status)")
+assert loop_compact.index("init_signals(&usr1_handler_status)") < loop_compact.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
 alarm_block = loop_compact[loop_compact.index("if (signal_state.alarm_pending)"):]
 assert alarm_block.index("init_mdev_retry_state_record_result") < alarm_block.index("on_deferred_hotplug_dev")
 assert "dev_init.sh already completed mdev -s" in alarm_block
@@ -1828,7 +1831,8 @@ assert "mdev_status = init_mdev();" in loop
 assert "init_mdev_retry_state_begin(&mdev_retry_state, dev_init_status" in loop
 assert "init_mdev_retry_state_record_result(&mdev_retry_state" in loop
 assert loop.count("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)") == 2
-assert loop_compact.index("init_signals();") < loop_compact.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
+assert loop_compact.index("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK);") < loop_compact.index("init_signals(&usr1_handler_status)")
+assert loop_compact.index("init_signals(&usr1_handler_status)") < loop_compact.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
 alarm_block = loop_compact[loop_compact.index("if (signal_state.alarm_pending)"):]
 assert alarm_block.index("init_mdev_retry_state_record_result") < alarm_block.index("on_deferred_hotplug_dev")
 assert "dev_init.sh already completed mdev -s" in alarm_block

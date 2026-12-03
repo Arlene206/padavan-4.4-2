@@ -1,3 +1,12 @@
+## 2026-12-03 — Correct all duplicated SIGUSR1 retry-order contracts
+
+- Parent main SHA: c4755ea7f163010edfc1b4e56902b0df797aeedb.
+- Exact-head MDEV #47170926603 and Process #47170926618 passed the earlier SIGUSR1 whitespace assertion but then failed at `check_dev_init_boot.py:707`: an older duplicated contract still required `init_signals();` before retry-alarm scheduling.
+- Updated all four duplicated copies to require the new sequence: block SIGUSR1, initialize handlers while blocked, then schedule the deferred mdev retry alarm. The existing retry-count assertion is retained.
+- The new checker-only commit should retrigger MDEV and Process. Downstream NVRAM/HTTPD checker integration is at `c4755ea7`; its Actions had not yet been observed on that head. XY-C1 #47170529315 remains the exact product-source validation for source SHA `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6`. L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Update NVRAM and HTTPD contracts for guarded SIGUSR1 setup
 
 - Parent main SHA: 674960819ea0332a78d47e7498f8a35cd7dfc4b1.

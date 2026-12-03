@@ -13,7 +13,7 @@ If checkpoint facts and first action remain accurate, explicitly conclude the ch
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- PID 1 SIGUSR1 production/test commit: `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6`; checker follow-ups `674960819ea0332a78d47e7498f8a35cd7dfc4b1` and the current checker-integration commit are children. Fetch live main before any further write.
+- PID 1 SIGUSR1 production/test commit: `67218c29a15e98cf6a9b81f1e4a1f4410486fbc6`; downstream checker integrations are committed at `c4755ea7f163010edfc1b4e56902b0df797aeedb`. The current boot-checker follow-up is parented to c4755. Fetch live main before any further write.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable.
 - Legacy PR #1 is closed and unmerged. Its head `ba48e22609e0c81ad757b06756fe91d05f39cbf6` is 17 commits ahead and 8,110 behind current main at the last comparison; it changes 13 paths. Do not resume its closed branch or assume its changes are missing without a path-by-path current-main check.
 - PID 1 product-source tree `348d8b7d9f778d9247b85f9dd0c77a1802f3bca0` has exact XY-C1 run #47166028245 SUCCESS, with Build XY-C1, TRX verification and artifact upload all PASS. This L3 result does not cover the current SIGUSR1 source change.
