@@ -794,7 +794,14 @@ start_crond_unlocked(void)
 		}
 	}
 
-	setenv_tz();
+	status = crond_timezone_setup_status(setenv_tz());
+	if (status != 0) {
+		errno = status;
+		logmessage(LOGNAME,
+			   "crond startup refused: timezone configuration failed (status=%d)",
+			   status);
+		return status;
+	}
 
 	/*
 	 * BusyBox crond exits its launcher successfully after forking. The

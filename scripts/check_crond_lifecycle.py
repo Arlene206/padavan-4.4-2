@@ -127,6 +127,13 @@ assert "return config_status;" in start[config_failure:disabled]
 assert "return 0;" in disabled_section
 assert "return 1;" not in disabled_section
 assert 'nvram_invmatch("crond_enable", "1")' not in start
+timezone_setup = start.index("crond_timezone_setup_status(setenv_tz())")
+timezone_gate = start.index("if (status != 0)", timezone_setup)
+timezone_return = start.index("return status;", timezone_gate)
+launch_eval = start.index("launch_status = _eval(crond_argv")
+assert timezone_setup < timezone_gate < timezone_return < launch_eval
+assert "errno = status;" in start[timezone_gate:timezone_return]
+assert "timezone configuration failed" in start[timezone_gate:timezone_return]
 launch_failure = function_body(start, "if (launch_status != 0)")
 assert 'optional_daemon_rollback_failed_start("crond", -1, launch_errno)' in launch_failure
 assert "launch_errno = errno;" in launch_failure
@@ -251,6 +258,8 @@ assert "if (action_result < 0)" in dispatcher
 assert "completion marker retained" in dispatcher
 
 for marker in (
+    "test_timezone_setup_failure_blocks_startup",
+    "crond_timezone_setup_status(EACCES)",
     "test_launcher_failure_is_not_hidden",
     "test_detached_child_must_be_present",
     "test_restart_waits_for_complete_stop",

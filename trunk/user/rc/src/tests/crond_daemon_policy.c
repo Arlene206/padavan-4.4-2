@@ -4,6 +4,14 @@
 
 #include "crond_daemon_policy.h"
 
+static void test_timezone_setup_failure_blocks_startup(void)
+{
+	assert(crond_timezone_setup_status(0) == 0);
+	assert(crond_timezone_setup_status(EACCES) == EACCES);
+	assert(crond_timezone_setup_status(ENODATA) == ENODATA);
+	assert(crond_timezone_setup_status(-1) == EIO);
+}
+
 static void test_launcher_failure_is_not_hidden(void)
 {
 	assert(crond_start_postcondition(-1, PROCESS_PRESENCE_RUNNING) == -1);
@@ -28,6 +36,7 @@ static void test_restart_waits_for_complete_stop(void)
 
 int main(void)
 {
+	test_timezone_setup_failure_blocks_startup();
 	test_launcher_failure_is_not_hidden();
 	test_detached_child_must_be_present();
 	test_restart_waits_for_complete_stop();

@@ -1,3 +1,14 @@
+## 2026-12-03 — Fail closed when crond cannot apply the configured timezone
+
+- Parent main SHA: `0993132eec86fa6b0e68423b71c82c24620f0540`.
+- `start_crond_unlocked()` called checked `setenv_tz()` as a discarded expression. That helper can return a positive error when the checked NVRAM read, TZ value validation or process-environment update fails. The scheduler could still launch with an inherited/default timezone while RC reported successful startup, allowing cron jobs to run at unintended local times.
+- Crond startup now normalizes and checks the timezone result before `_eval()`. A setup failure preserves the positive errno, logs the refusal and returns without launching the scheduler; a missing NVRAM key retains the helper's existing successful empty-TZ compatibility behavior.
+- Added GNU89 policy regressions for success, multiple positive errno values and unexpected negative status normalization, plus a source-order contract proving the timezone gate precedes launcher execution. Changed only `services.c`, the crond policy/test, the dedicated crond source checker, and this handoff record.
+- Parent validation: Process lifecycle #47135931427 SUCCESS on `e0ee55b22de101aa47ce3667cb32e30bac0264e1`; AI handoff docs #47136466266 SUCCESS on `832ed68c914b8bbd4c6636e388b1eca7325688ad`; XY-C1 #47134312450 SUCCESS on firmware source-equivalent SHA `b6c72eae272304c8d2109bdba7abcfccc47d83e8` (Build, TRX verification and artifact upload passed). This slice changes production `services.c`, so exact-head crond, Process, AI-doc and XY-C1 results remain required.
+- No local full checkout was available; host compilation, sanitizer tests and source contracts must be confirmed by Actions. Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Restore mandatory handoff checkpoint contract after validator failure
 
 - Parent main SHA: `e0ee55b22de101aa47ce3667cb32e30bac0264e1`.
