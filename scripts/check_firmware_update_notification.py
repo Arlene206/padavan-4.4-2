@@ -116,6 +116,25 @@ vpn_stop_failure = block(rc_source, "flash_firmware(void)")
 assert "firmware_update_restore_background_services(&background_services);" in vpn_stop_failure
 assert "firmware update aborted: VPN client/server or residual L2TP/PPP services did not stop" in vpn_stop_failure
 
+# The VPN process/config snapshot and endpoint stop must be one serialized
+# lifecycle operation; otherwise start/stop can race between the two.
+vpn_lock_acquire = vpn_stop_failure.index("lock_fd = vpn_server_lifecycle_lock_acquire();")
+vpn_snapshot_index = vpn_stop_failure.index(
+    "firmware_update_snapshot_background_services(&background_services)")
+vpn_client_stop_index = vpn_stop_failure.index("stop_vpn_client_under_lifecycle_lock()")
+vpn_server_stop_index = vpn_stop_failure.index("stop_vpn_server_under_lifecycle_lock()")
+vpn_residual_stop_index = vpn_stop_failure.index("kill_services(svcs, 6, 1)")
+vpn_lock_release_index = vpn_stop_failure.rindex(
+    "release_status = vpn_server_lifecycle_lock_release(lock_fd);")
+assert vpn_lock_acquire < vpn_snapshot_index < vpn_client_stop_index
+assert vpn_client_stop_index < vpn_server_stop_index < vpn_residual_stop_index
+assert vpn_residual_stop_index < vpn_lock_release_index
+vpn_snapshot_failure = vpn_stop_failure[
+    vpn_snapshot_index:vpn_client_stop_index]
+assert "vpn_server_lifecycle_lock_release(lock_fd)" in vpn_snapshot_failure
+assert "snapshot_errno = errno > 0 ? errno : EIO" in vpn_snapshot_failure
+assert "errno = snapshot_errno" in vpn_snapshot_failure
+
 shadowsocks_presence = block(rc_source, "firmware_update_shadowsocks_process_presence(")
 assert 'system("/usr/bin/shadowsocks.sh status")' in shadowsocks_presence
 assert "WIFEXITED(wait_status)" in shadowsocks_presence

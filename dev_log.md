@@ -1,3 +1,12 @@
+## 2026-12-03 — Serialize VPN rollback snapshot with endpoint lifecycle
+
+- Found a race in `flash_firmware()`: VPN client/server process and NVRAM state were sampled before acquiring `vpn_server_lifecycle_lock`, while public VPN start/stop operations use that same lock. A concurrent transition in the gap could make the rollback snapshot disagree with the endpoint state subsequently stopped.
+- Moved lock acquisition ahead of the complete background-service snapshot and retained that lock through VPN client, server and residual L2TP/PPP teardown. If preflight snapshot fails, the lock is released and the original snapshot errno is preserved; a secondary unlock failure is logged.
+- Extended the firmware-update source contract to enforce acquire → snapshot → client stop → server stop → residual stop → release, and to assert that snapshot failure releases the lock while preserving its primary errno.
+- Base main SHA: `f0a66da128631c16ded8dbc001fcc25b1d97eaa3`. Exact-head validation for this slice is pending. Parent `48d953dab9e4d8d280a25087670e426974ca9a92` had 46 successful Actions and only XY-C1 #47089067977 still running; that run is not yet L3.
+
+---
+
 ## 2026-12-03 — Restore exact cross-session handoff mandate
 
 - AI handoff run #47088210129 on product/source SHA `a887b73034f09e3f80bb68c53b8b17361ff86ef5` failed because the active handoff no longer contained the exact `# Cross-session execution mandate` section. Restored the required continuous-execution paragraph and recorded exact source-test CI states.

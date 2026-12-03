@@ -3102,19 +3102,38 @@ flash_firmware(void)
 	}
 
 	/*
-	 * Snapshot background daemons before the first teardown action. UNKNOWN
-	 * must abort here, while the router is still fully operational.
+	 * VPN presence is part of the rollback snapshot. Acquire the lifecycle
+	 * lock before reading endpoint configuration/process identities so a
+	 * concurrent VPN start/stop cannot invalidate the snapshot before stop.
 	 */
-	if (firmware_update_snapshot_background_services(&background_services) != 0)
-		return -1;
-
-	/* PPPD callback children share this lock; stop only after in-flight
-	 * VPN callbacks have completed, then stale children fail PID identity. */
 	lock_fd = vpn_server_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
 		logmessage(LOGNAME, "firmware update aborted: cannot lock VPN server lifecycle (errno=%d)", errno);
 		return -1;
 	}
+
+	/*
+	 * Snapshot background daemons before the first teardown action. UNKNOWN
+	 * must abort here, while the router is still fully operational. If this
+	 * preflight fails, release the VPN lock and preserve the primary error.
+	 */
+	if (firmware_update_snapshot_background_services(&background_services) != 0) {
+		int snapshot_errno = errno > 0 ? errno : EIO;
+
+		release_status = vpn_server_lifecycle_lock_release(lock_fd);
+		release_errno = errno;
+		if (release_status != 0) {
+			if (release_errno <= 0)
+				release_errno = EIO;
+			logmessage(LOGNAME,
+				   "firmware update cannot release VPN lifecycle lock after snapshot failure (errno=%d)",
+				   release_errno);
+		}
+		errno = snapshot_errno;
+		return -1;
+	}
+
+	/* Retain this same lock from the VPN snapshot through endpoint teardown. */
 	/*
 	 * Firmware flash must stop both VPN endpoints while holding the shared
 	 * lifecycle lock. The public wrappers would reacquire and unlock this

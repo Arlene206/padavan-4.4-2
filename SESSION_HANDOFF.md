@@ -8,14 +8,23 @@ Before context exhaustion, finish each safe source/test slice in one atomic main
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; active branch: `main`.
-- Parent before the local-only Shadowsocks rollback correction: `90862c4939eeac43c48dc7abbe0587fb11fcb709`.
-- Product/test source SHA for this slice: `a887b73034f09e3f80bb68c53b8b17361ff86ef5`; this handoff-only correction is its descendant.
+- Latest source base before this slice: `f0a66da128631c16ded8dbc001fcc25b1d97eaa3` (VPN L2TP ownership/connection-state rollback contract).
+- Earlier product rollback additions remain in its ancestry: `48d953dab9e4d8d280a25087670e426974ca9a92` (VPN endpoints) and `a887b73034f09e3f80bb68c53b8b17361ff86ef5` (local-only Shadowsocks restore).
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
 - Use one main-only Git Data transaction per logical slice: all blobs → one tree → one commit with observed parent → `update_ref(force:false, expected_sha:<parent>)`. No branches, PRs or force-push.
 
 ## Active task
 
-Validate the local-only Shadowsocks firmware rollback startup adapter. The legacy `ssp_start()` status 1 for a no-global-node configuration is accepted only when `SS_START_STATUS == 0`; required-stage failures must remain failures.
+Serialize the VPN endpoint process/config snapshot with the same lifecycle lock used by VPN start/stop. The lock must be acquired before the snapshot and held through endpoint/residual stop; a failed snapshot must release it and preserve the original error.
+
+## Newest base-SHA validation state
+
+- `48d953dab9e4d8d280a25087670e426974ca9a92`: 46 Actions completed successfully; XY-C1 #47089067977 remained IN_PROGRESS at Build XY-C1. USB storage #47089067581 PASS; NVRAM transaction boundary #47089068173 PASS. No L3 claim until Build, TRX and artifact all complete.
+- `85777efb34cbcd13bfdec0b72cc99696780e79eb`: introduced endpoint-ownership-aware L2TP client/server snapshot classification.
+- `f0a66da128631c16ded8dbc001fcc25b1d97eaa3`: requires confirmed L2TP client up-callback state; its latest Actions were still pending/in progress at handoff preparation, including Process lifecycle #47090001568, Process inventory #47090001534, NVRAM audit #47090001629 and XY-C1 #47090001555.
+- The present change moves the shared VPN lock ahead of the VPN-inclusive background snapshot; exact-SHA CI is pending.
+
+
 
 ## Latest exact-SHA checkpoint
 
@@ -60,10 +69,10 @@ For descendant `219b2955defdcf0bfc7d2b625dff02cc4b2426eb`:
 
 ## Exact first action for the next GPT
 
-1. Check the AI handoff documentation rerun on this docs correction; confirm the cross-session mandate heading and all remaining governance sections pass.
-2. Inspect XY-C1 #47088210387 on product-source SHA `a887b73034f09e3f80bb68c53b8b17361ff86ef5`; Build must finish, then TRX verification and artifact upload must pass before L3 is claimed.
-3. Continue independent P1 RC/PID 1 startup-result propagation or a distinct reproducible lifecycle defect while any unrelated CI remains pending.
-4. Keep the frozen backup untouched and make the next source slice an atomic commit with exact-SHA Actions.
+1. Inspect exact-SHA Process lifecycle/source-contract, VPN lifecycle, NVRAM transaction-boundary and XY-C1 Actions for this snapshot-lock commit.
+2. Verify the source contract enforces acquire-before-snapshot and release-on-snapshot-error; inspect any failures in the job logs and fix them atomically.
+3. Inspect parent XY-C1 #47089067977 and the current descendant build. Do not claim L3 unless Build, TRX verification and artifact upload pass on one exact product-source SHA.
+4. Continue another evidence-backed RC/service lifecycle defect while unrelated workflows remain pending; keep the backup branch frozen.
 
 ## Mandatory handoff checkpoint
 
