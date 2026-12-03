@@ -79,6 +79,8 @@ assert "api_result == 0 && !value_present" in header
 assert "api_result == 1 && value_present" in header
 ppp_policy = (ROOT / "trunk/user/rc/src/ppp_option_value_policy.h").read_text()
 ppp_test = (ROOT / "trunk/user/rc/src/tests/ppp_option_value_policy.c").read_text()
+pppd_start_policy = (ROOT / "trunk/user/rc/src/vpn_client_pppd_start_policy.h").read_text()
+pppd_start_test = (ROOT / "trunk/user/rc/src/tests/vpn_client_pppd_start_policy.c").read_text()
 test = (ROOT / "trunk/user/rc/src/tests/vpn_client_nvram_policy.c").read_text()
 rc_header = (ROOT / "trunk/user/rc/src/rc.h").read_text()
 openvpn = (ROOT / "trunk/user/rc/src/vpn_openvpn.c").read_text()
@@ -115,8 +117,8 @@ for token in (
     assert start.find(token, file_open) >= file_open, token
 assert "free(config.pppd_options);" in start
 assert "pptp_server" in start
-assert "vpn_client_pppd_start_policy_prepare_route_lease" in ppp_policy
-assert "test_route_lease_preflight_only_replays_for_absent_session" in ppp_test
+assert "vpn_client_pppd_start_policy_prepare_route_lease" in pppd_start_policy
+assert "test_route_lease_preflight_only_replays_for_absent_session" in pppd_start_test
 assert "firmware_update_vpn_client_presence(&scan_error)" in start
 assert "VPN client is already running; leaving its route lease untouched" in start
 assert "refusing VPN client startup while previous route lease cleanup is pending" in start

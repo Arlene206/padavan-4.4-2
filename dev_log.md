@@ -1,3 +1,13 @@
+## 2026-12-03 — Correct route-preflight assertions in NVRAM source checker
+
+- Parent main SHA: c232def3789a9f3a5f30f8b7fae1e234dd783e11.
+- On exact head c232def3789a9f3a5f30f8b7fae1e234dd783e11, the VPN lifecycle run #47108995709 passed the route-lease policy/file C tests, the new PPPD route-preflight C regression, the updated PPPD source checker, control FIFO integration and xl2tpd start-gate C regression. It failed at the next Python checker line 118.
+- Root cause: the two newly added route-preflight assertions referenced `ppp_policy`/`ppp_test`, which in `check_vpn_client_nvram_state.py` are the PPP option value policy and test, not the VPN client PPPD start policy. Added explicit `pppd_start_policy`/`pppd_start_test` reads and corrected the assertions. Production source/test logic is unchanged.
+- Exact-head AI handoff #47108996385 PASS. XY-C1 #47108995722, MiniUPnP UDP #47108995753, NFQUEUE #47108995545, select #47108996218 and 802.1x #47108995979 were IN_PROGRESS at last poll. Prior NVRAM transaction audit #47108554760 and process inventory #47108554738 on d959... PASS.
+- New exact-head validation will determine whether any subsequent checker or firmware build issue remains. No local build/test or hardware result claimed.
+
+---
+
 ## 2026-12-03 — Align PPPD source checker with saved-route startup gate
 
 - Parent main SHA: d9592822d682e686ee722eebfd972516b9f378ac.
