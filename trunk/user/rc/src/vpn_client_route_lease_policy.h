@@ -89,7 +89,7 @@ vpn_client_route_lease_parse(
 {
 	char copy[VPN_CLIENT_ROUTE_LEASE_LINE_SIZE];
 	char canonical[VPN_CLIENT_ROUTE_LEASE_LINE_SIZE];
-	char version[4], ifname[VPN_CLIENT_ROUTE_IFNAME_SIZE];
+	char version[5], ifname[VPN_CLIENT_ROUTE_IFNAME_SIZE];
 	char gateway[VPN_CLIENT_ROUTE_IPV4_SIZE];
 	char network[VPN_CLIENT_ROUTE_IPV4_SIZE];
 	char netmask[VPN_CLIENT_ROUTE_IPV4_SIZE];
@@ -114,7 +114,7 @@ vpn_client_route_lease_parse(
 	}
 	memcpy(copy, line, line_length);
 	copy[line_length - 1] = '\0';
-	fields = sscanf(copy, "%3s %15s %15s %u %u %15s %15s%c",
+	fields = sscanf(copy, "%4s %15s %15s %u %u %15s %15s%c",
 			version, ifname, gateway, &default_route,
 			&remote_route, network, netmask, &extra);
 	if (fields != 7 || strcmp(version, "VCL1") != 0 ||
