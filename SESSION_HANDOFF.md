@@ -2,19 +2,20 @@
 
 ## Live checkpoint — switch diagnostic format safety
 
-- Main parent before this atomic commit: \`ad2f8da3b1405075267ab1e28f49f53a6d1686ba\`. Frozen backup \`backup/pre-plugin-overhaul-2026-11-14\`: \`72f4f157a084f8184b9597ca5bf334b8080e5807\`; do not modify it.
-- Commit \`e701ad6f9262b827b7422527f785dc069749f611\` validates static IGMP router-port indexes (MTK 0–5, RTL8367 0–13, with \`-1\` disable sentinel) before hardware ioctl; exact switch workflow #47218547101 PASS. Commit \`7c87ec40d5fe4c3cccf8fa5a616c89e5bf78064c\` corrected both WAN PVID diagnostic conversions to \`%u\`; exact switch CLI #47218985771 PASS.
-- This slice fixes the remaining unsigned switch diagnostics: both backends' link-state values and RTL8367 PHY register address diagnostics now use \`%u\`. The switch CLI workflow has exact source-contract assertions for the matching unsigned arguments and format specifiers.
-- The previous HTTPD check failure #47218985785 was a stale PVID assertion, not a runtime regression. Independent commit \`ad2f8da3b1405075267ab1e28f49f53a6d1686ba\` corrected it; exact-head HTTPD #47219379763 PASS. Its AI handoff docs #47219379771, workflow-size guard #47219379770, MiniUPnP UDP #47219379773, NFQUEUE #47219379934, select #47219379806 and 802.1x #47219379783 also PASS.
-- The current slice modifies production diagnostics and the focused source contract; exact-head switch CLI and XY-C1 Actions must be checked. L3 requires Build XY-C1, TRX verification and artifact upload all SUCCESS; physical MIPS/router L4 remains NOT VERIFIED.
-- Main-only writes use one complete Git tree/commit and a non-forced expected-SHA update. Frozen backup remains read-only.
+- Main parent before this test-contract repair: 42ca34f56adbdbc1d4f8eac8cdc5815de105789f. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
+- Production switch diagnostics were corrected in commit 4f9a508d71d4ad52c01b66a7a4488949979e2a4c: MTK and RTL8367 link-state outputs and RTL8367 PHY register address outputs now use unsigned format specifiers matching their arguments.
+- Exact-head switch CLI run #47219685662 failed only in the newly added source checker: Python interpreted the C string's literal backslash-n as a newline (heredoc line 84). The raw-string checker correction is the current commit. No failure occurred in the underlying C policy unit or earlier checks in that job.
+- Parent 42ca exact-head checks: BusyBox TAR #47219814424 PASS; AI handoff docs #47219814373 PASS; process inventory #47219814791 PASS; 802.1x #47219814374 PASS; MiniUPnP UDP #47219814509 PASS; select #47219814641 PASS; NFQUEUE #47219814771 PASS. USB storage #47219814427 and NVRAM audit #47219814639 were IN_PROGRESS; XY-C1 #47219814437 was IN_PROGRESS at Build XY-C1. These are the previous SHA's results; the current test repair needs its own exact-head switch/doc checks.
+- The previous PVID source-contract failure on 7c was fixed independently in ad2; exact-head HTTPD #47219379763 PASS. No HTTPD runtime failure was observed.
+- Production source was last changed in 4f9a508; this repair only changes the Python checker and handoff. L3 firmware validation remains pending for the production source SHA, and physical MIPS/router L4 remains NOT VERIFIED.
+- Main-only writes use complete trees and non-forced expected-SHA updates. Frozen backup remains read-only.
 
 ### First actions for the next session
 
-1. Fetch live \`main\` and the frozen backup; inspect exact-head switch CLI, process inventory, AI docs and XY-C1 workflows for this change.
-2. Verify the source contract checks both unsigned link-state paths and both RTL8367 PHY register diagnostics. Fix any exact-head failure before treating the slice as complete.
-3. Continue the switch/PHY caller audit with concrete error/format defects only. Preserve the IGMP \`-1\` sentinel and backend-specific port ranges.
-4. Keep PID-1, DHCPv6 rollback ownership, VPN route leases, Redsocks atomic set replacement, NVRAM transactions and USB hotplug invariants intact. L4 remains unverified until physical router testing.
+1. Fetch live main and the frozen backup; inspect exact-head switch CLI and AI handoff documentation runs for this raw-string checker repair.
+2. Confirm the switch assertions match the literal C backslash-n escapes and that the existing IGMP, PVID, link-state and PHY-address source contracts all pass.
+3. Check XY-C1 run #47219814437 and NVRAM #47219814639 for their final outcomes. Do not transfer their parent-42ca state to another SHA.
+4. Continue with concrete MTK ESW/PHY defects; retain all checked-I/O, first-error, NVRAM and USB hotplug invariants. L4 remains unverified without a physical router.
 
 
 ---
@@ -82,17 +83,21 @@ If checkpoint facts and first action remain accurate, explicitly conclude the ch
 
 ## Current repository state
 
-- Main parent before this live switch-diagnostic checkpoint: `ad2f8da3b1405075267ab1e28f49f53a6d1686ba`.
+- Main parent before this switch format-checker repair: `42ca34f56adbdbc1d4f8eac8cdc5815de105789f`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
 - Product source includes PID 1 SIGUSR1 fail-closed initialization; DHCPv6 start rollback ownership with matching public prototype; VPN client VCL1 route-lease ownership, paired selector and contiguous netmask validation; VPN server bounded peer identity validation; Redsocks staged atomic ipset replacement.
 - No force-push has been used. All recent main writes are fast-forward commits guarded by expected parent SHA.
 
 ## Active task
 
-### Current task — switch diagnostic format safety
+### Current task — repair switch diagnostic source-contract escaping
 
-- Correct unsigned printf conversions in MTK/RTL link-state output and RTL8367 PHY register diagnostics; exact-head switch CLI regression is required.
-- The PVID diagnostic `%u` change and HTTPD source-contract alignment are already committed. Exact-head HTTPD validation of the checker alignment passed on `ad2f8da3b1405075267ab1e28f49f53a6d1686ba` (#47219379763).
+- Production unsigned format fixes are committed in 4f9a508d71d4ad52c01b66a7a4488949979e2a4c. The exact-head switch CLI check failed because the Python checker interpreted the literal C backslash-n as a newline; this commit changes the assertions to raw strings.
+- Verify exact-head switch CLI and AI handoff docs before treating the checker as repaired. The PVID HTTPD checker fix passed on ad2f8da3b1405075267ab1e28f49f53a6d1686ba (#47219379763).
+
+### Related current production work — TAR PAX record lengths
+
+- Commit 42ca34f56adbdbc1d4f8eac8cdc5815de105789f rejects signed PAX record-length prefixes before calling bb_strtou. Exact-head BusyBox TAR #47219814424 passed on that commit.
 
 ### Historical task — BusyBox tar PAX/GNU extension parsing and extraction safety
 
@@ -121,7 +126,12 @@ If checkpoint facts and first action remain accurate, explicitly conclude the ch
 
 ## Verification boundary
 
-- Main before the current switch diagnostic slice: \`ad2f8da3b1405075267ab1e28f49f53a6d1686ba\`; immutable backup remains \`72f4f157a084f8184b9597ca5bf334b8080e5807\`.
+- Main before this checker repair: 42ca34f56adbdbc1d4f8eac8cdc5815de105789f; frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Exact-head 42ca: BusyBox TAR #47219814424 PASS; AI docs #47219814373 PASS; process inventory #47219814791 PASS; 802.1x #47219814374 PASS; MiniUPnP UDP #47219814509 PASS; select #47219814641 PASS; NFQUEUE #47219814771 PASS. USB storage #47219814427, NVRAM #47219814639 and XY-C1 #47219814437 were still in progress at last poll.
+- Exact-head 4f switch CLI #47219685662 failed at the newly added Python source assertion because a normal Python string interpreted backslash-n; current checker repair uses raw literals. Exact-head 4f AI docs #47219685723 and HTTPD #47219685728 passed; process lifecycle #47219685685 and other MiniUPnP/network regressions passed.
+- Exact-head ad2 HTTPD #47219379763 and AI docs #47219379771 passed after correcting the previous PVID checker expectation. L3 firmware status for production switch diagnostics remains pending; physical router L4 NOT VERIFIED.
+
+- Main before the current switch diagnostic slice: `ad2f8da3b1405075267ab1e28f49f53a6d1686ba`; immutable backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 - On ad2f8da, AI handoff docs #47219379771, HTTPD #47219379763, workflow size guard #47219379770, MiniUPnP UDP #47219379773, NFQUEUE #47219379934, select #47219379806 and 802.1x #47219379783 all PASS. The new production format correction has not yet been validated by exact-head Actions.
 - HTTPD #47218985785 failed on the earlier 7c SHA due to a stale assertion expecting the old signed PVID conversion; commit ad2f8da corrected the checker and its own exact-head HTTPD run passed. No HTTPD runtime failure was observed.
 - Firmware L3 for the current switch changes is pending exact-head XY-C1 Build + TRX + artifact results; hardware L4 remains NOT VERIFIED.
@@ -152,7 +162,4 @@ If checkpoint facts and first action remain accurate, explicitly conclude the ch
 
 ## Exact first action for the next GPT
 
-Fetch current \`main\` and frozen backup first. Inspect exact-head switch CLI, process inventory, AI docs and XY-C1 Actions for the unsigned diagnostic format fixes. Confirm both switch link-state functions and RTL8367 PHY register diagnostics use format strings matching unsigned values. Do not claim firmware L3 until Build, TRX verification and artifact upload all pass on the same SHA; physical L4 remains unverified.
-
-Fetch current `main` and the frozen backup first. Inspect exact-head switch-cli-stability and AI handoff documentation Actions, then check XY-C1 Build, TRX verification and artifact upload. The PVID format fix is not validated until its own exact-head run passes. Continue with a concrete switch/PHY caller audit while unrelated Actions are pending; do not modify the frozen backup or force-push.
-
+Fetch current main and the frozen backup. Verify exact-head switch CLI and AI handoff documentation Actions for the raw-string assertion repair; then poll XY-C1 and NVRAM parent runs accurately. The production switch diagnostic fixes need exact-head XY-C1 Build, TRX verification and artifact upload before L3 can be claimed. Physical-router L4 remains NOT VERIFIED.

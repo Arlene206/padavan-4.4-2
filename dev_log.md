@@ -1,3 +1,10 @@
+## 2026-12-03 — Fix switch format-checker newline escaping
+
+- Exact-head switch CLI run #47219685662 on commit 4f9a508d71d4ad52c01b66a7a4488949979e2a4c failed at the new link-state source assertion (Python heredoc line 84). The production strings contain the two literal characters backslash+n, but the checker used a normal Python string literal, which interpreted that sequence as a newline. This was a checker bug; the C format-string corrections themselves were present.
+- Changed link-state and RTL8367 PHY source assertions to raw Python strings (including raw f-strings) so they compare the literal C escape sequence.
+- On parent 42ca34f56adbdbc1d4f8eac8cdc5815de105789f, BusyBox TAR #47219814424, AI handoff docs #47219814373, process inventory #47219814791, 802.1x #47219814374, MiniUPnP UDP #47219814509, select #47219814641 and NFQUEUE #47219814771 passed. USB storage #47219814427, NVRAM audit #47219814639 and XY-C1 #47219814437 were in progress; XY-C1 was at Build when last checked.
+- This commit is a source-contract/handoff repair, not a new firmware code change. Its own switch CLI and documentation Actions must pass before the assertions are trusted.
+
 ## 2026-12-03 — Correct unsigned switch link and PHY diagnostics
 
 - Continued the switch diagnostic format audit after fixing WAN PVID output. Both MTK ESW and RTL8367 \`show_status_link()\` pass an \`unsigned int link_value\` to \`printf\` but used \`%d\`; RTL8367 PHY register diagnostics also pass the unsigned PHY address expression \`(reg >> 8) & 0x1f\` to \`%d\`. Changed these four conversions to \`%u\`; speed values remain signed \`int\` and correctly retain \`%d\`.

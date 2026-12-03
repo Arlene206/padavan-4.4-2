@@ -736,8 +736,8 @@ jobs:
                   "static int show_status_link(unsigned int cmd, unsigned int port_id)",
               )
               assert "unsigned int link_value = 0;" in link_status
-              assert 'printf("%s link state: %u\n", portname, link_value);' in link_status
-              assert 'printf("%s link state: %d\n", portname, link_value);' not in link_status
+              assert r'printf("%s link state: %u\n", portname, link_value);' in link_status
+              assert r'printf("%s link state: %d\n", portname, link_value);' not in link_status
 
           rtl_source = (rc / "switch_rtl8367.c").read_text()
           for signature, label in (
@@ -745,8 +745,8 @@ jobs:
               ("static int asic_reg_set(unsigned int cmd, unsigned int reg, unsigned int reg_value)", "Set PHY"),
           ):
               function = body(rtl_source, signature)
-              assert f'{label} %u, reg 0x%02X, value: 0x%04X\n' in function
-              assert f'{label} %d, reg 0x%02X, value: 0x%04X\n' not in function
+              assert rf'{label} %u, reg 0x%02X, value: 0x%04X\n' in function
+              assert rf'{label} %d, reg 0x%02X, value: 0x%04X\n' not in function
           print("MTK ESW/RTL8367 device-node, ioctl, IGMP port and unsigned diagnostic formats: PASS")
           PY
       - name: Check built switch CLI reports operational failures
