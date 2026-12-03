@@ -115,6 +115,7 @@ assert "return -1;" in write_failure
 assert flash.rstrip().endswith("return 0;"), "only successful mtd_write may report success"
 
 handler = block(rc_source, "handle_notifications(void)")
+handler_compact = " ".join(handler.split())
 firmware_event = block(handler, 'else if (!strcmp(entry->d_name, "flash_firmware"))')
 assert "stop_handle = 1;" in firmware_event
 assert "action_result = rc_notify_merge_action_result(" in firmware_event
@@ -122,7 +123,7 @@ assert "action_result, flash_firmware());" in firmware_event
 assert "if (action_result < 0)" in handler
 assert "rc_notify_queue_marker_is_safe_at_ex(" in handler
 assert "marker_error == ENOENT || marker_unsafe" in handler
-assert "rc_notify_queue_unlinkat_retry(incomplete_dir_fd, entry->d_name, 0)" in handler
+assert "rc_notify_queue_unlinkat_retry( incomplete_dir_fd, entry->d_name, 0)" in handler_compact
 assert "unlinkat(incomplete_dir_fd, entry->d_name, 0);" not in handler
 assert handler.index("if (action_result < 0)") < handler.index(
     "rc_notify_queue_unlinkat_retry(incomplete_dir_fd, entry->d_name, 0)"
