@@ -1,3 +1,13 @@
+## 2026-12-03 — Isolate SCUT optional-start checker lock files from runner /tmp ownership
+
+- Parent main SHA: `dcdd57c45bcb3dc573f1e9fe8c6c1eb970ffc1a9`.
+- The auth-client checked-NVRAM shell regression was made independent of lock behavior by `dcdd57c45bcb3dc573f1e9fe8c6c1eb970ffc1a9`, and the exact Process workflow on that head advanced farther. It then failed in `scripts/check_optional_app_start_status.py::check_scutclient`: the test deliberately sources the real lifecycle helper, whose default lock root `/tmp` must be owned by the current effective UID. GitHub's unprivileged runner uses root-owned `/tmp`, so SCUT exited 1 at lock acquisition before the mocked launcher could return status 29.
+- The SCUT checker now sets `PL_LIFECYCLE_LOCK_ROOT` to its already-created private `TemporaryDirectory` for this test case. The real flock/inode/ownership implementation remains exercised; only its configured test path moves away from system `/tmp`. No production behavior or security validation was weakened.
+- Exact Process workflow #47138892318 on `dcdd57c45bcb3dc573f1e9fe8c6c1eb970ffc1a9` failed at this fixture-only environment mismatch after the checked-NVRAM shell regression passed. The separate process inventory workflow #47138892378 on the same SHA completed SUCCESS. Exact-head Process and AI-doc runs after this correction are required. XY-C1 #47138283898 on production-source SHA `231af0a2a15a5e0498309210b5046f80dac94b28` remained IN_PROGRESS at its Build XY-C1 step; TRX/artifact steps had not started.
+- This is a CI checker fixture fix only; the crond production fix and its exact Crond workflow #47138283648 PASS remain unchanged. No local full checkout is available; physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-03 — Fail closed when crond cannot apply the configured timezone
 
 - Parent main SHA: `0993132eec86fa6b0e68423b71c82c24620f0540`.

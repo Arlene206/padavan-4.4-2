@@ -851,6 +851,9 @@ exit 0
             "MOCK_SLEEP_APPEARS_AFTER": "0",
             "REAL_PROCESS_LIFECYCLE_LIB": real_lifecycle_lib,
             "PROCESS_LIFECYCLE_LIB": str(signal_wrapper),
+            # Use the private, current-user-owned temporary directory for the
+            # shared helper lock; CI runners do not own the system /tmp root.
+            "PL_LIFECYCLE_LOCK_ROOT": str(base),
             "PL_PROC_ROOT": str(proc_root),
             "MOCK_PROC_STAT_FIELDS": proc_stat_fields,
         })
