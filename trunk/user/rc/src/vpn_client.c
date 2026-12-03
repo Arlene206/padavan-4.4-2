@@ -1333,7 +1333,7 @@ vpn_client_route_lease_build_record(
 	char remote_netmask[VPN_CLIENT_ROUTE_IPV4_SIZE];
 	char local_address[VPN_CLIENT_ROUTE_IPV4_SIZE];
 	char local_netmask[VPN_CLIENT_ROUTE_IPV4_SIZE];
-	int status, use_default_gateway = 0;
+	int status, use_default_gateway = 0, remote_configured = 0;
 
 	if (!record || !vpn_client_callback_interface_is_valid(ifname) ||
 	    !vpn_client_route_lease_ipv4_valid(gateway))
@@ -1358,8 +1358,13 @@ vpn_client_route_lease_build_record(
 		"vpnc_rmsk", remote_netmask, sizeof(remote_netmask));
 	if (status != 0)
 		return status;
-	if (!vpn_client_route_lease_ipv4_valid(remote_network) ||
-	    !vpn_client_route_lease_ipv4_valid(remote_netmask))
+	status = vpn_client_route_lease_remote_config_status(
+		remote_network, remote_netmask, &remote_configured);
+	if (status != 0) {
+		errno = status;
+		return status;
+	}
+	if (!remote_configured)
 		return 0;
 
 	status = vpn_client_read_string_setting_checked(

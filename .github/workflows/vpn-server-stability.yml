@@ -57,6 +57,7 @@ on:
       - 'trunk/user/rc/src/vpn_client_pppd_start_policy.h'
       - 'trunk/user/rc/src/tests/vpn_client_pppd_start_policy.c'
       - 'scripts/check_vpn_client_pppd_start.py'
+      - 'scripts/check_vpn_client_route_lease.py'
       - 'trunk/user/rc/src/vpn_client_control_fifo.h'
       - 'trunk/user/rc/src/tests/vpn_client_control_fifo.c'
       - 'scripts/check_vpn_client_control_fifo.py'
@@ -135,6 +136,7 @@ on:
       - 'trunk/user/rc/src/vpn_client_pppd_start_policy.h'
       - 'trunk/user/rc/src/tests/vpn_client_pppd_start_policy.c'
       - 'scripts/check_vpn_client_pppd_start.py'
+      - 'scripts/check_vpn_client_route_lease.py'
       - 'trunk/user/rc/src/vpn_client_control_fifo.h'
       - 'trunk/user/rc/src/tests/vpn_client_control_fifo.c'
       - 'scripts/check_vpn_client_control_fifo.py'
@@ -214,6 +216,9 @@ jobs:
             -o /tmp/vpn-client-route-lease-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             /tmp/vpn-client-route-lease-policy
+      - name: Verify VPN client remote-route selector validation
+        run: python3 scripts/check_vpn_client_route_lease.py
+
       - name: Compile and run secure VPN client route lease file regression
         run: |
           set -eu

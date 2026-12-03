@@ -96,6 +96,45 @@ test_route_lease_rejects_malformed_or_unsafe_records(void)
 }
 
 static void
+test_remote_route_configuration_requires_a_valid_pair(void)
+{
+	int configured = -1;
+
+	/* Both omitted selectors retain the legacy optional-route behavior. */
+	assert(vpn_client_route_lease_remote_config_status(
+		"", "", &configured) == 0);
+	assert(configured == 0);
+
+	assert(vpn_client_route_lease_remote_config_status(
+		"10.20.0.0", "255.255.255.0", &configured) == 0);
+	assert(configured == 1);
+
+	/* A half-configured pair must not silently disable the remote route. */
+	errno = 0;
+	assert(vpn_client_route_lease_remote_config_status(
+		"", "255.255.255.0", &configured) == EINVAL);
+	assert(configured == 0);
+	assert(errno == EINVAL);
+
+	errno = 0;
+	assert(vpn_client_route_lease_remote_config_status(
+		"10.20.0.0", "", &configured) == EINVAL);
+	assert(configured == 0);
+	assert(errno == EINVAL);
+
+	errno = 0;
+	assert(vpn_client_route_lease_remote_config_status(
+		"10.20.0.999", "255.255.255.0", &configured) == EINVAL);
+	assert(configured == 0);
+	assert(errno == EINVAL);
+
+	errno = 0;
+	assert(vpn_client_route_lease_remote_config_status(
+		"10.20.0.0", "255.0.255.0", NULL) == EINVAL);
+	assert(errno == EINVAL);
+}
+
+static void
 test_route_lease_apply_replays_exact_route_intents(void)
 {
 	struct vpn_client_route_lease_record record;
@@ -157,6 +196,7 @@ main(void)
 {
 	test_route_lease_format_parse_round_trip();
 	test_route_lease_rejects_malformed_or_unsafe_records();
+	test_remote_route_configuration_requires_a_valid_pair();
 	test_route_lease_apply_replays_exact_route_intents();
 	test_route_lease_supports_default_only_sessions();
 	puts("VPN client persistent route lease policy: PASS");

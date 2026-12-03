@@ -1,3 +1,13 @@
+## 2026-12-04 — Reject incomplete VPN client remote-route selectors
+
+- Beijing date: 2026-12-04 (UTC+8). Parent main SHA: `e1350aa8d6345d59637942506cfd025a3f25c2dc`.
+- Confirmed the VPN client route journal and callback/stop/start-owner wiring already exist; corrected the roadmap and handoff to prevent repeating completed work.
+- Found a fail-open input path in `vpn_client_route_lease_build_record()`: any invalid `vpnc_rnet` or `vpnc_rmsk` returned success and silently disabled the remote-subnet route. Missing optional selectors are now valid only when both strings are empty; otherwise both must be valid IPv4 literals. Partial/malformed pairs return `EINVAL` before route side effects.
+- Added a GNU89 policy regression for empty pair, valid pair, either half missing, malformed address and invalid output pointer. Added an exact production-source/workflow contract script and wired it into VPN lifecycle regression.
+- On `e1350`, WAN DHCP callback #47180380251, WAN route #47180381542, AI handoff #47180381438, workflow-size #47180381698 and Process lifecycle #47180380737 passed. XY-C1 #47180380185 remained in Build XY-C1 with TRX/artifact pending; no L3 claim for the two-argument DHCPv6 API yet.
+- No local checkout/build or physical router was available; L4 remains unverified.
+
+---
 ## 2026-12-04 — Fix DHCPv6 startup prototype and guard it in CI
 
 - Beijing date: 2026-12-04 (UTC+8). Parent main SHA: `abeba1efc1925f2304656c9e0eb1703e469f3ed0`.

@@ -37,6 +37,33 @@ vpn_client_route_lease_ipv4_valid(const char *value)
 	return value && inet_pton(AF_INET, value, &address) == 1;
 }
 
+/* A missing remote subnet is optional only when both selectors are empty.
+ * Partial or malformed pairs must not be mistaken for 'no route'. */
+static inline int
+vpn_client_route_lease_remote_config_status(const char *network,
+                                            const char *netmask,
+                                            int *configured)
+{
+	if (!configured) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	*configured = 0;
+	if (!network || !netmask) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	if (!network[0] && !netmask[0])
+		return 0;
+	if (!vpn_client_route_lease_ipv4_valid(network) ||
+	    !vpn_client_route_lease_ipv4_valid(netmask)) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	*configured = 1;
+	return 0;
+}
+
 static inline int
 vpn_client_route_lease_record_valid(
 	const struct vpn_client_route_lease_record *record)
