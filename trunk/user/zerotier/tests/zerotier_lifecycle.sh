@@ -114,7 +114,7 @@ test_proc_add() {
 	test_proc_exe="$2"
 	test_proc_argv0="$3"
 	test_proc_config="${4:-$config_path}"
-	test_proc_start="$5"
+	test_proc_start="${5-}"
 	[ -n "$test_proc_start" ] || test_proc_start=100
 	mkdir -p "$ZT_PROC_ROOT/$test_proc_pid"
 	printf '%s\n' zerotier-one > "$ZT_PROC_ROOT/$test_proc_pid/comm"
