@@ -241,6 +241,23 @@ test_wait_retries_after_interrupted_sleep(void)
 }
 
 static void
+test_wait_stops_after_repeated_sleep_interruptions(void)
+{
+	/* An ongoing signal storm must not trap this caller in an unbounded wait. */
+	test_sleep_calls = 0;
+	test_sleep_eintr_remaining = RC_NOTIFY_SLEEP_MAX_EINTR_RETRIES + 2;
+	notify_rc_and_wait("sleep_retry_exhausted", 1);
+	assert(test_sleep_calls == RC_NOTIFY_SLEEP_MAX_EINTR_RETRIES + 1);
+	assert(test_sleep_eintr_remaining == 1);
+	assert_marker(DIR_RC_NOTIFY, "sleep_retry_exhausted");
+	assert_marker(DIR_RC_INCOMPLETE, "sleep_retry_exhausted");
+	assert(test_kill_calls == 6);
+
+	remove_marker(DIR_RC_NOTIFY, "sleep_retry_exhausted");
+	remove_marker(DIR_RC_INCOMPLETE, "sleep_retry_exhausted");
+}
+
+static void
 test_invalid_or_unsafe_queue_is_rejected(void)
 {
 	errno = 0;
@@ -255,7 +272,7 @@ test_invalid_or_unsafe_queue_is_rejected(void)
 	errno = 0;
 	assert(notify_rc_status("restart_upnp") == -1);
 	assert(errno == EPERM);
-	assert(test_kill_calls == 5);
+	assert(test_kill_calls == 6);
 
 	remove_marker(DIR_RC_NOTIFY, "restart_firewall");
 	remove_marker(DIR_RC_NOTIFY, "restart_dns");
@@ -281,6 +298,7 @@ main(void)
 	test_signal_failure_keeps_queued_status_successful();
 	test_wait_retries_after_transient_probe_error();
 	test_wait_retries_after_interrupted_sleep();
+	test_wait_stops_after_repeated_sleep_interruptions();
 	test_invalid_or_unsafe_queue_is_rejected();
 	assert(rmdir(root) == 0);
 	puts("RC notification enqueue status regression: PASS");

@@ -2032,6 +2032,8 @@ jobs:
           assert "cannot inspect completion marker" in notify
           assert "test_wait_retries_after_transient_probe_error" in notify_test
           assert "test_wait_retries_after_interrupted_sleep" in notify_test
+          assert "test_wait_stops_after_repeated_sleep_interruptions" in notify_test
+          assert "RC_NOTIFY_SLEEP_MAX_EINTR_RETRIES + 1" in notify_test
           assert "test_sleep_eintr_remaining = 1" in notify_test
           assert "RC_NOTIFY_SLEEP_MAX_EINTR_RETRIES" in notify
           assert "test_sleep_calls == 2" in notify_test
