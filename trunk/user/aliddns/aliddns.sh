@@ -1538,7 +1538,25 @@ aliddns_lifecycle_lock_execute() {
 	umask "$aliddns_old_umask"
 
 	aliddns_lock_attempt=0
-	while ! flock -n 9; do
+	while :; do
+		if flock -n 9; then
+			break
+		else
+			aliddns_flock_status=$?
+		fi
+		case "$aliddns_flock_status" in
+			1) ;; # Lock contention; continue the bounded wait.
+			127)
+				exec 9>&-
+				logger -t "AliDDNS" "系统缺少flock，拒绝无锁执行生命周期操作"
+				return 127
+				;;
+			*)
+				exec 9>&-
+				logger -t "AliDDNS" "执行flock失败(status=$aliddns_flock_status)"
+				return "$aliddns_flock_status"
+				;;
+		esac
 		if [ "$aliddns_lock_attempt" -ge "$aliddns_wait_seconds" ]; then
 			exec 9>&-
 			logger -t "AliDDNS" "等待生命周期锁超时"
@@ -1608,10 +1626,6 @@ aliddns_lifecycle_lock_run() {
 			logger -t "AliDDNS" "生命周期锁准备失败，无法确认keeper状态"
 			return 4
 		fi
-		if ! command -v flock >/dev/null 2>&1; then
-			logger -t "AliDDNS" "系统缺少flock，无法确认keeper状态"
-			return 4
-		fi
 		if aliddns_lifecycle_lock_execute "$aliddns_lock_file" "$aliddns_wait_seconds" \
 			aliddns_lifecycle_locked_action status; then
 			aliddns_status_result=0
@@ -1633,10 +1647,6 @@ aliddns_lifecycle_lock_run() {
 		logger -t "AliDDNS" "生命周期锁准备失败，取消服务操作"
 		return 1
 	fi
-	command -v flock >/dev/null 2>&1 || {
-		logger -t "AliDDNS" "系统缺少flock，拒绝无锁执行生命周期操作"
-		return 1
-	}
 	aliddns_lifecycle_lock_execute "$aliddns_lock_file" "$aliddns_wait_seconds" \
 		aliddns_lifecycle_locked_action "$aliddns_action"
 }

@@ -495,6 +495,39 @@ aliddns_lifecycle_lock_prepare "$LOCK_FILE"
 	exit 1
 }
 
+# Firmware ash may omit CONFIG_ASH_CMDCMD. The status wrapper must use
+# the actual external flock call without depending on command -v.
+(
+	command() { return 127; }
+	aliddns_find_keeper_pids() { ALIDDNS_KEEPER_PIDS=; return 0; }
+	if aliddns_lifecycle_lock_run status 0; then
+		no_command_status=0
+	else
+		no_command_status=$?
+	fi
+	[ "$no_command_status" -eq 3 ] ||
+		echo "AliDDNS status required the optional command builtin (got $no_command_status)" >&2
+	[ "$no_command_status" -eq 3 ]
+)
+
+# Missing flock must be reported immediately, not disguised as lock contention.
+(
+	flock() { return 127; }
+	no_op_action() { :; }
+	if aliddns_lifecycle_lock_execute "$LOCK_FILE" 0 no_op_action; then
+		echo "AliDDNS accepted a missing flock applet" >&2
+		exit 1
+	else
+		missing_flock_status=$?
+	fi
+	[ "$missing_flock_status" -eq 127 ] ||
+		{ echo "AliDDNS missing flock status changed to $missing_flock_status" >&2; exit 1; }
+	if ( : >&9 ) 2>/dev/null; then
+		echo "AliDDNS FD 9 leaked after missing flock" >&2
+		exit 1
+	fi
+)
+
 # Symlinks, multiply-linked files and permissive modes fail closed.
 SYMLINK_FILE="$LOCK_DIR/symlink.lock"
 : > "$LOCK_DIR/target"

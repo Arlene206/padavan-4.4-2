@@ -116,8 +116,13 @@ require("0|3|4) return" in lifecycle_lock_run and
         "*) return 4" in lifecycle_lock_run and
         'aliddns_lifecycle_lock_path)" || return 4' in lifecycle_lock_run and
         'aliddns_lifecycle_lock_prepare "$aliddns_lock_file"' in lifecycle_lock_run and
-        "command -v flock" in lifecycle_lock_run,
-        "status must fail closed for lock setup and unexpected execution results")
+        "command -v flock" not in lifecycle_lock_run,
+        "status must fail closed through the actual flock call without optional ash builtins")
+require('command() { return 127; }' in lifecycle_test and
+        "AliDDNS status required the optional command builtin" in lifecycle_test and
+        'flock() { return 127; }' in lifecycle_test and
+        "AliDDNS missing flock status changed" in lifecycle_test,
+        "AliDDNS lifecycle regression must cover ash without command builtin and absent flock")
 require("start|stop|restart|check|status)" in source,
         "public dispatcher must route status through the lifecycle lock")
 keeper_pid_matches = function_body(source, "aliddns_keeper_pid_matches() {")
@@ -355,10 +360,12 @@ require('[ -L "$aliddns_lock_dir" ]' in lifecycle_lock_prepare and
         "set -C" in lifecycle_lock_prepare,
         "AliDDNS lifecycle lock must reject unsafe directories, symlinks, modes and hardlinks")
 require('exec 9>>"$aliddns_lock_file"' in lifecycle_lock_execute and
-        "while ! flock -n 9; do" in lifecycle_lock_execute and
+        "flock -n 9" in lifecycle_lock_execute and
+        '127)' in lifecycle_lock_execute and
+        'return 127' in lifecycle_lock_execute and
         '[ "$aliddns_lock_attempt" -ge "$aliddns_wait_seconds" ]' in lifecycle_lock_execute and
         'exec 9>&-' in lifecycle_lock_execute,
-        "AliDDNS lifecycle operations must share a bounded BusyBox descriptor flock")
+        "AliDDNS lifecycle operations must distinguish missing flock from bounded lock contention")
 require('start|stop|restart|check|status' in lifecycle_lock_run and
         'aliddns_lifecycle_lock_prepare "$aliddns_lock_file"' in lifecycle_lock_run and
         'aliddns_lifecycle_lock_execute "$aliddns_lock_file"' in lifecycle_lock_run and
