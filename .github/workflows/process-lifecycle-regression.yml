@@ -2286,6 +2286,61 @@ jobs:
           assert "presence = read_presence(&verify_error);" in vpn_restore
           assert "firmware_update_service_restore_postcondition_status(" in vpn_restore
           assert "test_restore_postcondition_requires_confirmed_running_state();" in snapshot_test
+          simple_restore_contracts = {
+              "firmware_update_restore_shadowsocks_service": (
+                  "firmware_update_start_shadowsocks()",
+                  "firmware_update_shadowsocks_process_presence",
+              ),
+              "firmware_update_restore_wireguard_service": (
+                  "firmware_update_start_wireguard()",
+                  "firmware_update_wireguard_process_presence",
+              ),
+              "firmware_update_restore_iappd_service": (
+                  "firmware_update_start_iappd()",
+                  "firmware_update_iappd_process_presence",
+              ),
+              "firmware_update_restore_frp_service": (
+                  "firmware_update_start_frp()",
+                  "firmware_update_frp_process_presence",
+              ),
+              "firmware_update_restore_aliddns_service": (
+                  "firmware_update_start_aliddns()",
+                  "firmware_update_aliddns_process_presence",
+              ),
+              "firmware_update_restore_sqm_service": (
+                  "firmware_update_start_sqm()",
+                  "firmware_update_sqm_process_presence",
+              ),
+              "firmware_update_restore_ddnsto_service": (
+                  "firmware_update_start_ddnsto()",
+                  "firmware_update_ddnsto_process_presence",
+              ),
+              "firmware_update_restore_aldriver_service": (
+                  "firmware_update_start_aldriver()",
+                  "firmware_update_aldriver_process_presence",
+              ),
+          }
+          for helper, (launcher, presence_reader) in simple_restore_contracts.items():
+              start = rc.index(helper + "(")
+              brace = rc.index("{", start)
+              depth = 0
+              end = None
+              for pos in range(brace, len(rc)):
+                  if rc[pos] == "{":
+                      depth += 1
+                  elif rc[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          end = pos
+                          break
+              assert end is not None
+              helper_body = rc[start:end]
+              launch = helper_body.index("status = " + launcher + ";")
+              probe = helper_body.index("presence = " + presence_reader, launch)
+              postcondition = helper_body.index(
+                  "firmware_update_service_restore_postcondition_status(", probe
+              )
+              assert launch < probe < postcondition
           assert "test_restore_action_requires_original_running_and_current_absence" in snapshot_test
           relay_helper = rc.split("firmware_update_start_pppoe_relay(void)", 1)[1].split(
               "static void\\nfirmware_update_restore_one_service", 1

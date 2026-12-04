@@ -2604,7 +2604,7 @@ firmware_update_restore_frp_service(
 {
 	enum process_presence presence;
 	enum firmware_update_service_restore_action action;
-	int scan_error = 0, status;
+	int scan_error = 0, verify_error = 0, status, restore_status;
 
 	if (!firmware_update_service_snapshot_complete(snapshot) ||
 	    !firmware_update_service_should_restore(
@@ -2628,10 +2628,14 @@ firmware_update_restore_frp_service(
 	/* The launcher applies current per-role NVRAM gates and its lifecycle lock. */
 	errno = 0;
 	status = firmware_update_start_frp();
-	if (status != 0)
+	/* Verify that the launcher actually restored the previously-live service. */
+	presence = firmware_update_frp_process_presence(&verify_error);
+	restore_status = firmware_update_service_restore_postcondition_status(
+		status, presence, verify_error);
+	if (restore_status != 0)
 		logmessage(LOGNAME,
-			   "firmware update abort could not restore FRP daemon group (status=%d)",
-			   status);
+			   "firmware update abort could not restore FRP daemon group (start=%d, state=%d, scan_error=%d, status=%d)",
+			   status, presence, verify_error, restore_status);
 }
 
 static void
@@ -2640,7 +2644,7 @@ firmware_update_restore_iappd_service(
 {
 	enum process_presence presence;
 	enum firmware_update_service_restore_action action;
-	int scan_error = 0, status;
+	int scan_error = 0, verify_error = 0, status, restore_status;
 
 	if (!firmware_update_service_snapshot_complete(snapshot) ||
 	    !firmware_update_service_should_restore(
@@ -2662,10 +2666,14 @@ firmware_update_restore_iappd_service(
 	/* The normal launcher rechecks process identity and reconciles firewall rules. */
 	errno = 0;
 	status = firmware_update_start_iappd();
-	if (status != 0)
+	/* Verify that the launcher actually restored the previously-live service. */
+	presence = firmware_update_iappd_process_presence(&verify_error);
+	restore_status = firmware_update_service_restore_postcondition_status(
+		status, presence, verify_error);
+	if (restore_status != 0)
 		logmessage(LOGNAME,
-			   "firmware update abort could not restore Ralink IAPP daemon (status=%d)",
-			   status);
+			   "firmware update abort could not restore Ralink IAPP daemon (start=%d, state=%d, scan_error=%d, status=%d)",
+			   status, presence, verify_error, restore_status);
 }
 
 static void
@@ -2674,7 +2682,7 @@ firmware_update_restore_ddnsto_service(
 {
 	enum process_presence presence;
 	enum firmware_update_service_restore_action action;
-	int scan_error = 0, status;
+	int scan_error = 0, verify_error = 0, status, restore_status;
 
 	if (!firmware_update_service_snapshot_complete(snapshot) ||
 	    !firmware_update_service_should_restore(
@@ -2698,10 +2706,14 @@ firmware_update_restore_ddnsto_service(
 	/* The launcher validates NVRAM and serializes its complete start action. */
 	errno = 0;
 	status = firmware_update_start_ddnsto();
-	if (status != 0)
+	/* Verify that the launcher actually restored the previously-live service. */
+	presence = firmware_update_ddnsto_process_presence(&verify_error);
+	restore_status = firmware_update_service_restore_postcondition_status(
+		status, presence, verify_error);
+	if (restore_status != 0)
 		logmessage(LOGNAME,
-			   "firmware update abort could not restore DDNSTO daemon (status=%d)",
-			   status);
+			   "firmware update abort could not restore DDNSTO daemon (start=%d, state=%d, scan_error=%d, status=%d)",
+			   status, presence, verify_error, restore_status);
 }
 
 #if defined(APP_WIREGUARD)
@@ -2732,7 +2744,7 @@ firmware_update_restore_sqm_service(
 {
 	enum process_presence presence;
 	enum firmware_update_service_restore_action action;
-	int scan_error = 0, status;
+	int scan_error = 0, verify_error = 0, status, restore_status;
 
 	if (!firmware_update_service_snapshot_complete(snapshot) ||
 	    !firmware_update_service_should_restore(
@@ -2756,10 +2768,14 @@ firmware_update_restore_sqm_service(
 	/* start_sqm() preserves the existing checked sqm_enable/NVRAM gate. */
 	errno = 0;
 	status = firmware_update_start_sqm();
-	if (status != 0)
+	/* Verify that the launcher actually restored the previously-live service. */
+	presence = firmware_update_sqm_process_presence(&verify_error);
+	restore_status = firmware_update_service_restore_postcondition_status(
+		status, presence, verify_error);
+	if (restore_status != 0)
 		logmessage(LOGNAME,
-			   "firmware update abort could not restore SQM qdisc state (status=%d)",
-			   status);
+			   "firmware update abort could not restore SQM qdisc state (start=%d, state=%d, scan_error=%d, status=%d)",
+			   status, presence, verify_error, restore_status);
 }
 
 static void
@@ -2768,7 +2784,7 @@ firmware_update_restore_aliddns_service(
 {
 	enum process_presence presence;
 	enum firmware_update_service_restore_action action;
-	int scan_error = 0, status;
+	int scan_error = 0, verify_error = 0, status, restore_status;
 
 	if (!firmware_update_service_snapshot_complete(snapshot) ||
 	    !firmware_update_service_should_restore(
@@ -2792,10 +2808,14 @@ firmware_update_restore_aliddns_service(
 	/* start_aliddns() owns the normal checked NVRAM enable gate. */
 	errno = 0;
 	status = firmware_update_start_aliddns();
-	if (status != 0)
+	/* Verify that the launcher actually restored the previously-live service. */
+	presence = firmware_update_aliddns_process_presence(&verify_error);
+	restore_status = firmware_update_service_restore_postcondition_status(
+		status, presence, verify_error);
+	if (restore_status != 0)
 		logmessage(LOGNAME,
-			   "firmware update abort could not restore AliDDNS keeper (status=%d)",
-			   status);
+			   "firmware update abort could not restore AliDDNS keeper (start=%d, state=%d, scan_error=%d, status=%d)",
+			   status, presence, verify_error, restore_status);
 }
 
 static void
@@ -2805,7 +2825,7 @@ firmware_update_restore_wireguard_service(
 #if defined(APP_WIREGUARD)
 	enum process_presence presence;
 	enum firmware_update_service_restore_action action;
-	int scan_error = 0, status;
+	int scan_error = 0, verify_error = 0, status, restore_status;
 
 	if (!firmware_update_service_snapshot_complete(snapshot) ||
 	    !firmware_update_service_should_restore(
@@ -2827,10 +2847,14 @@ firmware_update_restore_wireguard_service(
 	/* Reuse the normal NVRAM enable gate and verify the managed wg0 interface. */
 	errno = 0;
 	status = firmware_update_start_wireguard();
-	if (status != 0)
+	/* Verify that the launcher actually restored the previously-live service. */
+	presence = firmware_update_wireguard_process_presence(&verify_error);
+	restore_status = firmware_update_service_restore_postcondition_status(
+		status, presence, verify_error);
+	if (restore_status != 0)
 		logmessage(LOGNAME,
-			   "firmware update abort could not restore WireGuard (status=%d)",
-			   status);
+			   "firmware update abort could not restore WireGuard (start=%d, state=%d, scan_error=%d, status=%d)",
+			   status, presence, verify_error, restore_status);
 #else
 	(void)snapshot;
 #endif
@@ -2842,7 +2866,7 @@ firmware_update_restore_aldriver_service(
 {
 	enum process_presence presence;
 	enum firmware_update_service_restore_action action;
-	int scan_error = 0, status;
+	int scan_error = 0, verify_error = 0, status, restore_status;
 
 	if (!firmware_update_service_snapshot_complete(snapshot) ||
 	    !firmware_update_service_should_restore(
@@ -2866,10 +2890,14 @@ firmware_update_restore_aldriver_service(
 	/* Use the normal launcher for current NVRAM gates, locking and readiness. */
 	errno = 0;
 	status = firmware_update_start_aldriver();
-	if (status != 0)
+	/* Verify that the launcher actually restored the previously-live service. */
+	presence = firmware_update_aldriver_process_presence(&verify_error);
+	restore_status = firmware_update_service_restore_postcondition_status(
+		status, presence, verify_error);
+	if (restore_status != 0)
 		logmessage(LOGNAME,
-			   "firmware update abort could not restore AliyunDrive WebDAV (status=%d)",
-			   status);
+			   "firmware update abort could not restore AliyunDrive WebDAV (start=%d, state=%d, scan_error=%d, status=%d)",
+			   status, presence, verify_error, restore_status);
 }
 
 static void
@@ -2879,7 +2907,7 @@ firmware_update_restore_shadowsocks_service(
 #if defined(APP_SHADOWSOCKS)
 	enum process_presence presence;
 	enum firmware_update_service_restore_action action;
-	int scan_error = 0, status;
+	int scan_error = 0, verify_error = 0, status, restore_status;
 
 	if (!firmware_update_service_snapshot_complete(snapshot) ||
 	    !firmware_update_service_should_restore(
@@ -2902,10 +2930,14 @@ firmware_update_restore_shadowsocks_service(
 
 	errno = 0;
 	status = firmware_update_start_shadowsocks();
-	if (status != 0)
+	/* Verify that the launcher actually restored the previously-live service. */
+	presence = firmware_update_shadowsocks_process_presence(&verify_error);
+	restore_status = firmware_update_service_restore_postcondition_status(
+		status, presence, verify_error);
+	if (restore_status != 0)
 		logmessage(LOGNAME,
-			   "firmware update abort could not restore Shadowsocks proxy group (status=%d)",
-			   status);
+			   "firmware update abort could not restore Shadowsocks proxy group (start=%d, state=%d, scan_error=%d, status=%d)",
+			   status, presence, verify_error, restore_status);
 #else
 	(void)snapshot;
 #endif
