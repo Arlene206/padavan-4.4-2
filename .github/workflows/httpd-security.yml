@@ -4588,11 +4588,12 @@ jobs:
           assert "lease_status == 0 && i_clients == 0" in down
           assert "cannot safely prune VPN lease inventory" in down
           assert "vpn_server_lease_lock_acquire(VPN_SERVER_LEASE_LOCK_FILE)" in up
-          assert up.index("vpn_server_lease_lock_acquire") < up.index("vpns_firewall_permission(argv[1], 1)") < up.index("append_vpns_lease_record")
+          assert up.index("vpn_server_lease_lock_acquire") < up.index("vpns_firewall_permission(argv[1], 1, &firewall_added)") < up.index("lease_status = append_vpns_lease_record")
           assert "vpn_server_lease_lock_release(lock_fd)" in up
           assert "vpn_server_lease_lock_acquire(VPN_SERVER_LEASE_LOCK_FILE)" in down
-          assert down.index("vpn_server_lease_lock_acquire") < down.index("vpns_firewall_permission(argv[1], 0)") < down.index("vpns_prune_lease_file")
-          assert "vpn_server_lease_read_inventory" in source
+          assert down.index("vpn_server_lease_lock_acquire") < down.index("vpns_firewall_permission(argv[1], 0, NULL)") < down.index("vpns_prune_lease_file")
+          assert "vpn_server_lease_read_line" in source
+          assert "vpn_server_lease_record_match_status" in source
           assert "vpn_server_lease_append_record" in source
           assert "fsync(fd)" in source and "ftruncate(fd, original.st_size)" in source
           assert "O_CLOEXEC" in lock_header and "O_NOFOLLOW" in lock_header
@@ -4601,7 +4602,7 @@ jobs:
           assert "fscanf(" not in reader
           assert "firewall_ppp_interface_is_safe" in reader
           assert "*lease_lock_fd = lock_fd" in reader
-          assert reader.index("fclose(fpls)") < reader.index("fprintf(fp") < reader.index("*lease_lock_fd = lock_fd")
+          assert reader.index("vpn_server_lease_read_inventory") < reader.index("fclose(fpls)") < reader.index("fprintf(fp") < reader.index("*lease_lock_fd = lock_fd")
           assert "vpn_server_lease_lock_release(lock_fd)" in reader
           assert "include_vpns_clients(fp, &vpn_lease_lock_fd) != 0" in filter
           vpn_clients_call = filter.index("include_vpns_clients(fp, &vpn_lease_lock_fd) != 0")

@@ -1,3 +1,11 @@
+## 2026-12-04 — Align HTTPD VPN lease integration checker with replay-aware producer
+
+- Parent: d92f17d8d4f4e2de4f3cca4b491994473298b34c; checker-only repair, no runtime-source change.
+- HTTPD Security #47289325805 reached 'Check VPN server lease pruning fails closed'. Its GNU89 `vpn_server_lease_policy` binary printed PASS; the following inline Python contract then raised `ValueError: substring not found` because it still searched for `vpns_firewall_permission(argv[1], 1)` / `(argv[1], 0)` and expected `vpn_server_lease_read_inventory` directly in `vpn_server.c`.
+- The d92f17d production append path deliberately changed to streaming `vpn_server_lease_read_line` plus `vpn_server_lease_record_match_status`; the full-inventory reader remains in `firewall_ex.c` for the firewall consumer. Updated the inline workflow contract to check the new signature, replay-aware append and firewall snapshot ordering rather than the old producer implementation.
+- On exact d92f17d: VPN lifecycle #47289325733, Process inventory #47289325822, PPP options #47289325918, OpenVPN credential staging #47289325675, Firewall Startup #47289325716, AI docs #47289325796, AP/router #47289325844, 802.1x #47289325847, MiniUPnP NFQUEUE #47289325780, UDP #47289325830 and select #47289325903 passed. HTTPD rerun is required after this checker repair.
+- XY-C1 #47289325740 on d92f17d remained in progress at last poll; no L3 claim for that SHA. L3 Build/TRX/artifact PASS is confirmed only on prior exact source SHA 542f566 (#47287828695). Physical L4 unverified.
+- No local compile or tests are claimed.
 ## 2026-12-04 — Make VPN PPP up callbacks idempotent
 
 - Parent: 542f566bfa18caea5979c00bc6897c0f83a73b8d. The PPP up path held the lease lock but still issued unconditional iptables -A and appended a row for every callback replay.

@@ -4,34 +4,31 @@ Continue on main with one atomic commit per logical slice, exact-head Actions va
 
 ## Repository state
 
-- Main parent for the current VPN callback change: 542f566bfa18caea5979c00bc6897c0f83a73b8d.
+- Current main before the HTTPD checker repair: d92f17d8d4f4e2de4f3cca4b491994473298b34c.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807, unchanged and read-only.
-- WAN physical IFUP error publication fix ce6fe12c13e57e8eec6ebcb71dfea9be4676a01d passed exact-head WAN route validation #47287325854; its focused GNU89/ASan/UBSan host regression printed PASS in the Process workflow.
-- The WAN aggregation checker correction is commit 542f566bfa18caea5979c00bc6897c0f83a73b8d. On this exact SHA, WAN route #47287828616, USB modem WDM/NDIS #47287828589, WAN DHCP callback #47287828549, Firewall Startup #47287828531, Process lifecycle #47287828707 (job 144888695746), AI handoff docs #47287828637, 802.1x #47287828586 and MiniUPnP NFQUEUE/UDP/select jobs #47287828680/#47287828628/#47287828602 all passed.
-- The earlier XY-C1 run #47287325959 did not reach the production-input detector or build: it stopped at an earlier RC LAN restart host regression that invoked the stale 46-count checker. It was not a detector false negative. The corrected XY-C1 run #47287828695 passed its firmware-input detector; Build XY-C1 was still in progress at the latest poll, with TRX verification and artifact upload pending. No L3 claim until Build, TRX verification and artifact upload all pass on the same SHA.
-- Physical-router L4 remains NOT VERIFIED.
+- L3 is VERIFIED on exact source SHA 542f566bfa18caea5979c00bc6897c0f83a73b8d: XY-C1 run #47287828695 completed with Build XY-C1 PASS, Verify TRX output PASS and artifact upload PASS. This evidence applies to 542f566 only, not later VPN source changes.
+- Current VPN PPP callback fix d92f17d8d4f4e2de4f3cca4b491994473298b34c: VPN server lifecycle #47289325733 PASS; Process inventory #47289325822 PASS; PPP options file #47289325918 PASS; OpenVPN credential staging #47289325675 PASS; Firewall Startup #47289325716 PASS; AI handoff docs #47289325796 PASS; AP/router mode #47289325844 PASS; 802.1x #47289325847 PASS; MiniUPnP NFQUEUE #47289325780, UDP #47289325830 and select #47289325903 PASS.
+- HTTPD Security #47289325805 FAILED at its inline 'Check VPN server lease pruning fails closed' source contract. The compiled `vpn_server_lease_policy` test itself printed PASS, then the older workflow assertion expected the pre-change ip-up firewall signature and expected `vpn_server_lease_read_inventory` directly in `vpn_server.c`. The production append path is now streamed through `vpn_server_lease_read_line` and exact session identity matching. This checker-only commit updates those contracts; the HTTPD workflow must rerun on the new SHA before that validation is green.
+- XY-C1 #47289325740 is still building on d92f17d; at last poll setup/dependency installation was in progress and product Build/TRX/artifact steps had not yet completed. No L3 claim for d92 or the current head until all three steps pass on the same SHA.
+- Process lifecycle #47289325751 and NVRAM transaction #47289325832 were still in progress at the last poll. Physical-router L4 remains NOT VERIFIED.
 
 ## Completed engineering slices
 
-The WAN startup fix in ce6fe12 publishes wanN_err=1 on the early physical-interface IFUP failure path, includes NVRAM/ifdown cleanup results in first-error aggregation, and has a focused C regression plus source-order contract. Commit 542f566 updates the shared exact aggregation count from 46 to 47; it does not relax the checker.
+The WAN physical IFUP error-state fix in ce6fe12 publishes `wanN_err=1` before its early continue and preserves first-error aggregation. Commit 542f566 updates the exact caller count from 46 to 47. The XY-C1 L3 build/test/artifact pipeline passed on 542f566.
 
-## Current VPN server callback slice
-
-The VPN PPP up callback previously used iptables -A unconditionally and appended a new lease row on every ip-up invocation. The lease inventory did not detect an existing row for the same PPP interface. A replay could therefore duplicate both ACCEPT rules and lease rows; later removal deleted only one matching firewall rule. A second ownership hazard existed: if lease append failed, the old error path removed a firewall rule even when that rule predated the callback and belonged to an already-connected session.
-
-The current atomic slice makes firewall add idempotent with an iptables -C check, compares the full PPP lease identity (interface, local/remote addresses and peer name) before appending, returns a successful replay status for an exact existing row, and reports EEXIST for a conflicting session on the same interface. It records whether this callback created the firewall rule and only rolls that rule back on a later append failure when it owns the new rule. A focused policy regression and the VPN source-contract checker enforce the behavior.
+The VPN PPP up callback fix in d92f17d makes firewall insertion idempotent with `iptables -C`, streams and compares existing lease identities before append, returns a successful no-op for exact replays, rejects same-interface conflicting identities with EEXIST, and only rolls back a firewall rule created by that callback. Its VPN lifecycle regression and source checker passed.
 
 ## Exact first actions after this commit
 
-1. Inspect the exact-head VPN server lifecycle workflow for the lease replay regression and source contract; resolve any failure from its job log.
-2. Poll the previous exact-SHA XY-C1 run #47287828695 for Build, TRX verification and artifact upload; do not transfer its result to the new VPN source SHA.
-3. Inspect the new exact-head XY-C1 run triggered by vpn_server.c and require Build, TRX verification and artifact upload PASS on the new SHA before claiming L3.
-4. Continue with another distinct caller-backed P1 issue only after the exact-head VPN regression is clean.
-5. No physical router result is available. Re-read live main SHA before writing; preserve expected-SHA non-force updates and the frozen backup.
+1. Inspect the new exact-head HTTPD Security run. Confirm 'Check VPN server lease pruning fails closed' passes with the updated inline producer/consumer contracts.
+2. Poll XY-C1 #47289325740 for d92f17d; it is only historical evidence for that SHA. A new production firmware run will be triggered by this workflow-only commit only if path filters include it; do not claim L3 without same-SHA Build/TRX/artifact pass.
+3. Poll Process lifecycle #47289325751 and NVRAM transaction #47289325832, then address any failures from their concrete job logs.
+4. Continue with the next distinct caller-backed P1 issue while Actions are pending; do not repeat the WAN or VPN audits already closed.
+5. Re-read live main SHA before every write. Keep the frozen backup untouched; never force-push. No physical-router result exists.
 
 ## Validation boundary
 
-No local checkout, compile, firmware build or router hardware was available in this session. All code validation statements are from the recorded GitHub Actions job steps. No L3 or L4 claim is made unless its evidence is present for the exact source SHA.
+No local checkout, compile, firmware build or router hardware was available. All test statements above derive from exact GitHub Actions job steps. L3 is confirmed only on 542f566; no L4 claim is made.
 
 ## Historical note
 
