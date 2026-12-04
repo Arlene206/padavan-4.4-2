@@ -579,7 +579,7 @@ static_upnp = static_finish.index(
     "wan_upnp_status = wan_up_status == 0 ? update_upnp() : update_upnp_no_start();"
 )
 require(
-    "wan_route_status = 0" in start_wan
+    "wan_route_status = 0" in WAN
     and "static int\\nwan_up_internal_with_route_status(" in WAN
     and "&wan_route_status" in static_finish,
     "static IPoE must request the dedicated core route-phase result",

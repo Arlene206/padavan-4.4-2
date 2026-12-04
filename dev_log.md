@@ -1,3 +1,12 @@
+## 2026-12-04 — Align WAN route-phase source contracts
+
+- Exact WAN route run #47333381582 on `45e1e82de813e9a533b58523d5b8709c259c126c` passed the compiled route policy regression but failed the expanded static-WAN checker because it searched for the local `wan_route_status` declaration inside a function-body-only slice. Check the declaration in the source translation unit instead.
+- Exact WAN DHCP callback run #47333381256 failed its stale source assertion for the former `wan_up()` wrapper. It now verifies the route-result-aware helper call, route-only error marker publication and unchanged UPnP gating order.
+- The ZeroTier lifecycle check on 45e1 passed after the parameter-name-free forward declaration stopped shadowing the helper definition in legacy body extractors. These are source-contract corrections; no additional runtime behavior changes.
+- Pre-correction main: `45e1e82de813e9a533b58523d5b8709c259c126c`. The XY-C1 build on 45e1 was still running at the last poll; it does not cover this checker-only descendant.
+
+---
+
 ## 2026-12-04 — Keep static WAN route helper declaration source-checker neutral
 
 - Exact WAN route workflow #47333049201 on `ae2d65f957974e722fc4f7988d63016e16235511` reached the existing WAN VLAN and ZeroTier source contracts and failed because their first-match C body extractors selected the newly added named-argument forward declaration instead of the later function definition. The new route policy test had not yet run in that job; this was a source-checker parsing mismatch, not a production/runtime test result.
