@@ -1,46 +1,57 @@
 # Cross-session execution mandate
 
-Continue on `main` with small, atomic source fixes, regression coverage, exact-SHA Actions verification and durable handoffs. The backup branch is frozen. Never force-push.
+Continue on `main` with small atomic source fixes, focused regressions, exact-SHA Actions validation and durable handoffs. The backup branch is frozen. Never force-push.
 
 ## Current repository state
 
-- Current `main`: `3955321003c9861115a5e8683e83d52e7abaeaf1`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and must not be modified.
-- Recent work sequence: WAN independent cleanup aggregation `16508874299f8878393f82fdae04f6176e7c412b`; DNSMasq generated-output rollback `1bd4cd2fa0369b0355ba009560b36865415a362d`; source-check correction `221952d2da466123fb6226f6f42e24474e358b6b`; lifecycle workflow integration-check update `3955321003c9861115a5e8683e83d52e7abaeaf1`.
+- Current `main`: `6078630e5360c5dfffea99d003b1952d69be4d37`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
 - Legacy PR #1 remains closed. Do not reopen it.
+- Production-input delta in this slice: `5c45c2649ca5e5079eb0dda4aa31a35e59fe058c` (parent `81d206c5ee0fddadadd13100464cc6fa7e328d2c`). Subsequent descendants through `6078630` only repaired source/workflow contracts; no additional firmware product inputs changed.
 
-## Completed work in this slice
+## Completed production fix
 
-### WAN reset cleanup
+- `trunk/user/rc/src/rc.c`: `nvram_restore_defaults()` previously logged optional console loglevel read/parse/apply errors while retaining the kernel default, but did not expose that error to PID 1's boot-health status.
+- The helper now accepts a checked status output, initializes it, and exports the console loglevel result. `init_router()` seeds its first-error aggregation with this optional result before RWFS and boot-module statuses. This preserves continued router startup while marking the boot DEGRADED instead of READY on a console configuration failure.
+- Added `test_optional_nvram_restore_failure_degrades_without_gating_router()` in `tests/init_router_result_policy.c` and a source-order contract in `scripts/check_dev_init_boot.py`.
 
-- `reset_wan_vars_status()` no longer returns immediately after a failed primary WAN/VPN state clear. It attempts the independent MAN/IPTV cleanup group as well, preserving the first error and still blocking protocol staging when cleanup is incomplete.
-- `reset_man_vars_status()` attempts all empty snapshot writes and all six `wanx_*`/`manv_*` retry/error marker writes even when earlier writes fail.
-- The attempt-all helper validates the entire key list, preserves the first failure, and has injected-writer regression coverage for multiple failures and invalid input.
+## Atomic checker follow-ups
 
-### DNSMasq failed-start/restart rollback
+- `64cabfbe3e6383a322198f7a37b03829994808dd`: updated the PID 1 boot checker and IPv6 service-type checker for the new helper signature/call.
+- `af46f29a3fc9f6f3721922c3361b43fcf1210226`: updated the console loglevel checker to validate the optional output and chronological merge.
+- `937496064a80abb5e171f14273f52cdec0b09d07`: updated the embedded HTTPD workflow contract for the same helper and ordering.
+- `ab2b4c048cf704a173c94f399f274d6d8d195538`: updated the USB modem checker; this commit arrived from a parallel contributor and was inspected before continuing.
+- `6078630e5360c5dfffea99d003b1952d69be4d37`: updated RWFS and boot-module source contracts so they preserve the new first-error sequence (optional NVRAM setup → RWFS → modules).
 
-- The previous rollback snapshot covered the generated DHCP host list, `/etc/ethers`, and `/tmp/hosts.static`, but did not include the active `/etc/dnsmasq.conf` or `DNS_SERVERS_FILE` (`/tmp/dnsmasq.servers`). A preparation or launch failure could therefore restore old host/ARP state while leaving a newer DNSMasq config generation on disk.
-- The snapshot now covers all five generated outputs: DHCP hosts, `/etc/ethers`, `/tmp/hosts.static`, `/etc/dnsmasq.conf`, and `DNS_SERVERS_FILE`. The generic snapshot set limit is five, and creation/restore/commit handle every slot.
-- Added a five-output snapshot restore regression. Updated the standalone rollback checker and the workflow's embedded lifecycle contract to check the expanded path set and its test.
+## Exact-SHA Actions evidence
 
-## Exact-SHA Actions and validation
-
-- WAN cleanup source SHA `16508874299f8878393f82fdae04f6176e7c412b`: WAN route #47307455233 PASS; WAN DHCP callback #47307454787 PASS; WAN teardown #47307454803 PASS; DNSMasq #47307454965 PASS; process inventory/fail-closed and NVRAM audit siblings PASS. XY-C1 #47307454565 PASS including Build, TRX verification and artifact upload for that earlier production tree.
-- WAN/DNS production descendant `221952d2da466123fb6226f6f42e24474e358b6b`: WAN route #47308916854 PASS; WAN DHCP callback #47308916740 PASS; process inventory and all other completed sibling checks PASS. Its DNSMasq run initially failed because the workflow's embedded source checker still referenced the renamed snapshot helpers; this workflow-only contract issue was corrected in `3955321`.
-- On current workflow/checker descendant `3955321003c9861115a5e8683e83d52e7abaeaf1`: DNSMasq lifecycle #47309264438 PASS (including the five-output regression and source-contract step); workflow-size guard #47309264470 PASS; AI handoff documentation #47309264755 PASS.
-- XY-C1 for the production-input SHA `221952d2da466123fb6226f6f42e24474e358b6b` is still IN_PROGRESS: run #47308916949, job #144958934775. At last inspection Build XY-C1 was running; TRX verification and artifact upload were pending. Do not claim L3 until all three complete successfully. Current `3955321` changes only workflow/checker files relative to those production inputs.
+- IPv6 service-type regression #47311652561: PASS on `64cabfbe`.
+- PID 1 mdev security regression #47311652496: PASS on `64cabfbe`.
+- Console loglevel regression #47311811001: PASS on `af46f29a`.
+- HTTPD authentication/security regression #47311969244: PASS on `9374960`.
+- USB modem WDM/NDIS identity regression #47312186963: PASS on `ab2b4c0`.
+- Process lifecycle fail-closed regression #47312291628: PASS on exact current main `6078630`.
+- XY-C1 run #47312291450 on exact current main completed SUCCESS, but Build XY-C1, TRX verification and artifact upload were all SKIPPED because this descendant only changed checker/workflow files. This is not L3 firmware evidence.
+- Earlier XY-C1 run #47310972619 passed Build, TRX verification and artifact upload on older product-input SHA `81d206c`; it predates the console-status production fix in `5c45c26` and therefore does not validate the latest firmware source.
+- The first exact-source run on `5c45c26` exposed stale contracts in multiple checkers. Those were repaired in the descendant commits above; do not repeat the resolved signature/merge audits. The NVRAM transaction-boundary audit #47311408537 also passed on the `5c45c26` source lineage.
 
 ## Exact first actions for the next session
 
-1. Poll XY-C1 run #47308916949 / job #144958934775. Record L3 only if Build XY-C1, Verify TRX output, and artifact upload all pass on the `221952d` production-input tree.
-2. Continue from the current roadmap/queue with a new, independently confirmed source defect. Do not repeat the WAN reset or DNSMasq rollback audits already completed above.
-3. For every write, fetch live `main`, use the current tree, create all task blobs and one complete tree/commit, then update with `force:false` and `expected_sha`. Stop and reconcile if `main` moved. Never touch the backup branch.
+1. Obtain a genuine XY-C1 Build/TRX/artifact run for the current firmware product-input tree containing `5c45c26`. Do not count #47312291450 as a build: its three firmware steps were skipped. Prefer a supported workflow dispatch or a future legitimate product-source change; do not add a no-op source edit just to force CI.
+2. Continue the roadmap with a distinct, reproducible source defect. The console-status propagation and its checker contracts above are complete; do not redo them.
+3. Before every write, fetch live `main`; build one complete tree and commit per logical task; update with `force:false` and `expected_sha`. Reconcile if the head moves. Never modify the backup branch.
 
 ## Validation limits
 
-No local compiler execution, router deployment, or physical-router L4 validation is claimed. Firmware build evidence is pending for the latest production-input SHA as noted above. A passing CI check is not a hardware validation result.
+No local firmware toolchain build is claimed. GitHub Actions host/source regressions passed as listed; current-source XY-C1 L3 remains NOT VERIFIED because the latest run skipped the firmware steps. Physical-router L4 remains NOT VERIFIED. Do not infer hardware behavior from host tests.
 
 ## Historical note
+
+Everything below this divider is preserved verbatim.
+
+---
+
+
 
 Everything below this divider is preserved verbatim.
 

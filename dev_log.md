@@ -1,3 +1,13 @@
+## 2026-12-04 — Propagate optional console NVRAM setup failure into boot health
+
+- Production fix `5c45c2649ca5e5079eb0dda4aa31a35e59fe058c` changes `nvram_restore_defaults()` to return optional console loglevel setup status through an output parameter. `init_router()` folds it into first-error status before RWFS/module startup, so a console setup failure degrades boot health without blocking router initialization. Added a policy regression and PID 1 source contract.
+- Follow-up checker-only commits: `64cabfbe` (PID1 and IPv6 contracts), `af46f29a` (console checker), `93749606` (embedded HTTPD workflow), `ab2b4c04` (USB modem checker, parallel contribution), and `6078630e` (RWFS and boot-module aggregation contracts).
+- Exact Actions: IPv6 #47311652561 PASS and PID1/mdev #47311652496 PASS on `64cabfbe`; console #47311811001 PASS on `af46f29a`; HTTPD #47311969244 PASS on `93749606`; USB modem #47312186963 PASS on `ab2b4c04`; Process lifecycle fail-closed #47312291628 PASS on current main `6078630e`.
+- XY-C1 #47312291450 on `6078630e` completed SUCCESS but Build/TRX/artifact steps were SKIPPED because the descendant changes were checker/workflow-only. Older XY-C1 #47310972619 passed all three firmware steps on `81d206c`, before the production fix; current-source L3 is NOT VERIFIED. Hardware L4 is NOT VERIFIED and no local build is claimed.
+- The frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+
+---
+
 ## 2026-12-04 — Roll back the complete generated DNSMasq configuration set
 
 - Parent: `16508874299f8878393f82fdae04f6176e7c412b`; production fix: `1bd4cd2fa0369b0355ba009560b36865415a362d`, followed by checker correction `221952d2da466123fb6226f6f42e24474e358b6b` and lifecycle workflow contract update `3955321003c9861115a5e8683e83d52e7abaeaf1`.
