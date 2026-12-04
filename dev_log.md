@@ -1,3 +1,13 @@
+## 2026-12-04 — Bind storage FTP startup contract to the internal tri-state helper
+
+- Parent: `64f042ab93796f17a859c9386fe85c9741d78a8a`; this is a checker-only correction, with no production C behavior change.
+- Exact-head USB storage hotplug run #47277903374 failed at `scripts/check_storage_safe_remove.py:869`. The policy/unit tests and preceding storage caller-graph checks passed; the final checker still extracted the public `run_ftp()` wrapper and expected the old inline tri-state implementation.
+- Production startup now lives in `run_ftp_with_start_state()`: it returns for a confirmed RUNNING daemon, refuses every state other than confirmed ABSENT before launching, and reports whether this call started the daemon. The public wrapper delegates to that helper.
+- Fix: bind the source contract to the internal helper, assert the UNKNOWN gate occurs before `eval("/sbin/vsftpd")`, and assert the public wrapper delegates. The existing GNU89 policy regression covers the transition and UNKNOWN cases.
+- Exact parent-SHA Actions: MiniUPnP UDP #47277903510, workflow-size guard #47277903449, 802.1x #47277903560, MiniUPnP NFQUEUE #47277903455, AI handoff #47277903509, and MiniUPnP select #47277903407 PASS; USB storage #47277903374 FAILED only at the stale checker assertion above.
+- The corrected checker and canonical checkpoint updates are committed together as THIS COMMIT. Exact-head Actions for this commit are pending; no local shell/test execution is claimed. XY-C1 L3 and router L4 are not claimed.
+- Beijing date: 2026-12-04 (UTC+8).
+
 ## 2026-12-04 — Update storage-hotplug FTP startup contract
 
 - Parent: `04c5e32ce939b00b3c27e1d6fa7e2532f2ded1e2`.

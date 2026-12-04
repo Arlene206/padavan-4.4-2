@@ -2,36 +2,45 @@
 
 ## Cross-session execution contract
 
-Continue autonomous main-only development. Use one complete Git tree and one atomic commit per logical task; update main only with force=false and the exact expected parent SHA. Do not create branches or PRs and do not modify the frozen backup. Check Actions by exact commit SHA; continue independent work while a run is pending. Do not claim tests/builds/artifacts unless their exact results are verified.
+Continue autonomous development on `main` only. For each logical task, create all blobs and one complete Git tree, then one atomic commit; advance main only with `force=false` and the exact expected parent SHA. Never create/use development branches or PRs, never modify the frozen backup, and never force-push. Check Actions against the exact pushed SHA. A pending run does not block independent work. Do not claim unrun tests, firmware builds, artifacts, or hardware validation.
 
 ## Live branch and validation baseline
 
-- Main HEAD before this handoff update: `c43b8fc151734e5b506d99f329123d766574879a`; tree: `12abf00b99515e467ec71d06a3b7cf58a1644b64`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; verified unchanged in this session).
-- Default branch is `main`; connected GitHub permission includes push/admin.
-- This session's production commits, all applied to main by atomic tree/commit plus expected-SHA non-force ref update:
-  - `d1f69cf5a5a653c25e6e8755d3158490f376402b` — reject missing, empty, non-regular and symlinked AliDDNS API CA bundles before curl.
-  - `243a886f05f25ec2c751202a6c280a8ae29f7500` — enforce full CA trust-store metadata for signed API calls: real parent directories, owner, no group/world write, regular/non-empty readable leaf, no symlink and link count 1.
-  - `8401bfbabe1e10139ef27856d72bc1ed7a9d02de` — apply the same trust-store policy to standalone public IPv4 discovery. Its exact-head AliDDNS workflow failed because the helper's Git mode was accidentally written as `100644`; the helper had not executed and the IPv4 regression had not run.
-  - `c43b8fc151734e5b506d99f329123d766574879a` — corrected `trunk/user/aliddns/aliddns-ipv4.sh` mode to `100755` without changing its contents; this is the current production HEAD.
-- Exact-head `c43b8fc` AliDDNS workflow #47275538793: SUCCESS, including shell syntax, signed API transport, IPv4 lookup, WAN IPv6, lifecycle, CA bootstrap, RC CA status, HMAC privacy and source-contract checks. The prior failure at `8401bfb` must remain recorded as a failure; `c43b8fc` is the successful correction.
-- Exact-head `c43b8fc` host Actions: MiniUPnP NFQUEUE #47275538893 PASS; UDP #47275538815 PASS; select bounds #47275538798 PASS; 802.1x event-loop/FD safety #47275538796 PASS; AI handoff #47275538811 PASS; process-lifecycle inventory #47275538782 PASS.
-- Exact-head XY-C1 Firmware Validation #47275538794: still IN_PROGRESS at last poll. All 42 preceding host/source validation steps completed successfully. `Build XY-C1` was IN_PROGRESS; `Verify TRX output` and artifact upload were PENDING. L3 is therefore NOT YET VERIFIED for this SHA. Poll this run; require build, TRX verification and artifact upload all SUCCESS on this exact SHA before claiming L3.
-- Process-lifecycle inventory artifact for `c43b8fc` was uploaded by job #47275538782; artifact #15812298975, 370829 bytes. Inventory is lexical and not itself proof of correctness.
-- No local checkout/shell execution was available in this session; no local test run is claimed. Physical router/MIPS runtime L4 remains NOT VERIFIED.
+- Main parent before this atomic checker/log/roadmap/handoff commit: `64f042ab93796f17a859c9386fe85c9741d78a8a`; its tree is `00203a54b4b2df687399a9d62e69100dcd463a89`.
+- This commit's resulting SHA is recorded as `THIS COMMIT`; resolve it from live main during the next recovery.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (verified unchanged; immutable).
+- Default branch: `main`; connected GitHub permission includes push/admin.
+- The five commits since the previous c43 handoff are `999a0dc` (FTP startup firewall reconciliation), `d0e938e`, `4ffc363`, `04c5e32` (sequential source-contract corrections), and `64f042a` (storage caller now uses the start-state helper and passes the launch state to the firewall gate).
+
+## Current task and findings
+
+- The active FTP change is in `trunk/user/rc/src/services_stor.c` and `trunk/user/rc/src/ftp_daemon_policy.h`. `run_ftp_with_start_state()` returns for confirmed RUNNING, refuses every state other than confirmed ABSENT before invoking `/sbin/vsftpd`, and reports whether this call established a stable daemon.
+- `start_stor_apps()` records pre/post process presence and the helper's launch result. The tri-state policy requests global firewall/UPnP reconciliation only when final absence is confirmed, an ABSENT→RUNNING transition occurred, or this call launched the replacement. UNKNOWN alone cannot disturb a potentially active FTP session.
+- Stop and restart paths preserve their separate final-presence gates. Existing GNU89 policy tests cover UNKNOWN, RUNNING, ABSENT, launch and rollback decisions.
+- Exact 64f CI exposed one remaining stale checker: `scripts/check_storage_safe_remove.py` still parsed the public `run_ftp()` wrapper as though it contained the tri-state implementation. The source checker must instead inspect `run_ftp_with_start_state(int *started)`, prove its UNKNOWN gate precedes the launch command, and verify that the public wrapper delegates. This checker-only correction and its handoff/log/roadmap update are THIS COMMIT.
+
+## Exact-head validation status
+
+- Parent `64f042ab93796f17a859c9386fe85c9741d78a8a` push runs: MiniUPnP UDP #47277903510 PASS; workflow-size guard #47277903449 PASS; 802.1x #47277903560 PASS; MiniUPnP NFQUEUE #47277903455 PASS; AI handoff #47277903509 PASS; MiniUPnP select #47277903407 PASS.
+- USB storage hotplug #47277903374 FAILED at step “Verify checked storage eject and firmware persistence gates”, specifically `check_storage_safe_remove.py:869`: `FTP start must refuse unknown daemon presence`. All preceding storage policy/unit tests and the caller-graph checks passed. This is a stale source-contract assertion; no production failure was observed in that run.
+- The earlier VSFTPD run #47277714579 failed on ancestor `4ffc3634e8b88053349f3e44a0f23837488e4058` at a separate stale source-checker assertion; the C regression executable passed on the prior attempt. No exact-head VSFTPD run was surfaced for `64f042ab93796f17a859c9386fe85c9741d78a8a` during recovery.
+- No exact-head XY-C1 run was surfaced for `64f042ab93796f17a859c9386fe85c9741d78a8a`. XY-C1 workflow push filters include `trunk/user/rc/src/services_stor.c`; verify the run for THIS COMMIT and do not treat missing results as PASS.
+- Ancestor `c43b8fc151734e5b506d99f329123d766574879a` XY-C1 run #47275538794 did pass Build XY-C1, TRX verification and artifact upload. That is L3 evidence for c43 only, not for the newer FTP source.
+- No local checkout/shell execution is available in this session. No local test is claimed. Physical MIPS/router L4 remains NOT VERIFIED.
 
 ## Current review and first next actions
 
-1. Poll XY-C1 run #47275538794 for exact head `c43b8fc151734e5b506d99f329123d766574879a`. If it fails, inspect the failing step/log, fix only the proven defect with a regression, and re-run the exact new SHA. Do not infer L3 from the many passing host steps.
-2. Continue the existing P1 RC/service-startup review without repeating the startup audit. Files inspected this session include `trunk/user/rc/src/rc.c:init_router()`, `services.c:start_services_once()`, `net_lan.c:init_bridge()/start_lan()`, `net_wifi.c:start_wifi_ap_rt()/start_wifi_ap_wl()`, `service_lifecycle_policy.h`, and `process_inventory.c`. No new production defect was established in this follow-up review; do not manufacture a change. The next focused target is the bridge-start failure path in `init_bridge()`: trace which recorded failures should suppress WAN readiness/bridge exposure and add a targeted host regression only if a concrete incorrect transition is proven.
-3. Preserve the existing process lifecycle, 802.1x readiness/rollback, WAN fail-closed, and frozen-backup invariants. Use exact-head Actions after each logical commit.
+1. Fetch live main and confirm the new commit SHA, and verify the frozen backup is still `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Inspect the exact-head USB storage hotplug run for THIS COMMIT. The fixed checker must pass together with the storage test matrix and source contracts; if it fails, inspect the first causal assertion and correct only the proven mismatch.
+3. Verify whether VSFTPD and XY-C1 push runs were triggered on THIS COMMIT. Require the VSFTPD workflow to pass on the exact SHA. For L3, require XY-C1 Build, TRX verification and artifact upload all to succeed on the exact SHA; otherwise record NOT VERIFIED.
+4. After validation, continue the focused FTP daemon lifecycle review from startup failure/rollback and the storage-start caller. Preserve the invariant that UNKNOWN presence never authorizes duplicate launch or broad firewall/UPnP refresh.
 
 ## Current stop boundary
 
-- Main parent for the handoff-only commit: `c43b8fc151734e5b506d99f329123d766574879a`; the content update changes only `SESSION_HANDOFF.md`.
-- The CA trust-store production slice is validated by exact-head c43 AliDDNS Actions. XY-C1 build/TRX/artifact is still pending; physical router validation is not claimed.
+- This atomic commit changes the storage safe-remove source contract, newest-first development log, FTP roadmap status, and the live handoff. Historical handoff content below the divider is preserved verbatim.
+- Parent SHA: `64f042ab93796f17a859c9386fe85c9741d78a8a`; resulting commit: `THIS COMMIT`. The next session must resolve the resulting SHA from live main.
+- The exact-head Actions for THIS COMMIT are pending. No current L3 or physical-router L4 validation is claimed.
 - Beijing date: 2026-12-04 (UTC+8).
-
 
 ## Historical note
 

@@ -865,10 +865,17 @@ require("final_state = is_ftp_run();" in ftp_stop and
         "return result;" in ftp_stop and
         "ftp_stop_status_result(int command_status, int final_presence)" in ftp_policy,
         "FTP stop must preserve the detailed command result and final tri-state presence")
-ftp_start = body(storage, "run_ftp(void)")
-require("process_state != PROCESS_PRESENCE_ABSENT" in ftp_start and
-        "PROCESS_PRESENCE_RUNNING" in ftp_start,
-        "FTP start must refuse unknown daemon presence")
+ftp_start = body(storage, "run_ftp_with_start_state(int *started)")
+require("process_state = is_ftp_run();" in ftp_start and
+        "if (process_state == PROCESS_PRESENCE_RUNNING)" in ftp_start and
+        "if (process_state != PROCESS_PRESENCE_ABSENT)" in ftp_start and
+        "startup skipped because daemon presence is unknown" in ftp_start and
+        ftp_start.index("if (process_state != PROCESS_PRESENCE_ABSENT)") <
+        ftp_start.index('command_status = eval("/sbin/vsftpd");'),
+        "FTP start must refuse unknown daemon presence before launch")
+ftp_wrapper = body(storage, "run_ftp(void)")
+require("return run_ftp_with_start_state(NULL);" in ftp_wrapper,
+        "public FTP start wrapper must delegate to the checked start-state helper")
 for signature, daemon, stop_callback in (
         ("int run_dms(int force_rescan)", "minidlnad", "stop_dms_locked"),
         ("int run_itunes(void)", "mt-daapd", "stop_itunes_locked"),
