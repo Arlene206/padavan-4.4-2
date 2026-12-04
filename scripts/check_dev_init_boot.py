@@ -586,7 +586,7 @@ assert "init_router_result_from_chdir(-1, ENOENT)" in result_test
 assert "init_router_result_from_chdir(-1, 0)" in result_test
 assert "if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && environment_status == 0 && signal_status == 0)" in loop_compact
 assert "router_init_status = init_router();" in loop
-assert "early_boot_status = init_sysctl();" in loop
+assert "early_sysctl_status = init_sysctl();" in loop
 assert "init_router_result_merge_sysctl_status" in loop
 assert "init_router_result_merge_boot_status" in loop
 assert "init_router_result_first_error(early_boot_status, mdev_status)" in loop_compact
@@ -1040,7 +1040,7 @@ assert "signal_status == 0 && init_mdev_retry_state_is_pending" in loop
 assert "router_init_status = INIT_ROUTER_RESULT_FATAL;" in loop
 assert "if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && environment_status == 0 && signal_status == 0)" in loop_compact
 assert "router_init_status = init_router();" in loop
-assert "early_boot_status = init_sysctl();" in loop
+assert "early_sysctl_status = init_sysctl();" in loop
 assert "init_router_result_merge_sysctl_status" in loop
 assert "init_router_result_merge_boot_status" in loop
 assert "init_router_result_first_error(early_boot_status, mdev_status)" in loop_compact
@@ -1366,7 +1366,7 @@ assert "init_router_result_from_chdir(-1, ENOENT)" in result_test
 assert "init_router_result_from_chdir(-1, 0)" in result_test
 assert "if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && environment_status == 0 && signal_status == 0)" in loop_compact
 assert "router_init_status = init_router();" in loop
-assert "early_boot_status = init_sysctl();" in loop
+assert "early_sysctl_status = init_sysctl();" in loop
 assert "init_router_result_merge_sysctl_status" in loop
 assert "init_router_result_merge_boot_status" in loop
 assert "init_router_result_first_error(early_boot_status, mdev_status)" in loop_compact
@@ -1820,7 +1820,7 @@ assert "signal_status == 0 && init_mdev_retry_state_is_pending" in loop
 assert "router_init_status = INIT_ROUTER_RESULT_FATAL;" in loop
 assert "if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && environment_status == 0 && signal_status == 0)" in loop_compact
 assert "router_init_status = init_router();" in loop
-assert "early_boot_status = init_sysctl();" in loop
+assert "early_sysctl_status = init_sysctl();" in loop
 assert "init_router_result_merge_sysctl_status" in loop
 assert "init_router_result_merge_boot_status" in loop
 assert "init_router_result_first_error(early_boot_status, mdev_status)" in loop_compact
