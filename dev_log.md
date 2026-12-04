@@ -1,3 +1,9 @@
+## 2026-12-03 — Restore MTK ESW B-WAN membership initialization
+
+- `g_bwan_member` was a static zero-initialized matrix used by LAN/WAN forwarding masks and VLAN-rule selection, but this driver had no write or initialization path for it. As a result, supported B-WAN bridge modes behaved as though no LAN ports belonged to WAN, omitting those ports from the bridge masks and VLAN programming.
+- Added explicit LAN1, LAN2, LAN3, LAN4, LAN3+LAN4, LAN1+LAN2, and LAN1+LAN2+LAN3 membership rows, with each physical port bound to its corresponding WAN-LAN VLAN rule. The disable and disable-WAN modes remain empty. The full matrix is populated at the start of `esw_ioctl_init_post()`, before the first mask or VLAN operation.
+- The Switch CLI source-contract suite now checks every port/rule binding and ensures initialization precedes the first bridge-mask application.
+
 ## 2026-12-03 — Roll back partial MTK ESW VLAN-create operations
 - Exact-head Switch CLI #47237882090 exposed a real regression-test failure: the transaction normalized primary snapshot/apply errors but forwarded positive return values from rollback callbacks unchanged. Normalize only nonzero port/VLAN restore statuses before invoking the diagnostic callback; zero remains success. Added coverage for positive statuses in both VLAN-only and port-stage rollback branches, while preserving original operation errors.
 

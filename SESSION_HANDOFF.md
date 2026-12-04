@@ -6,35 +6,35 @@ Resume from live repository state; do not repeat completed audits. For each logi
 
 ## Mandatory handoff checkpoint
 
-Record exact task, parent/commit SHA, tests and CI state before handing off. Preserve historical records below the anti-churn marker.
+Record the exact parent, task, source/test changes, Actions state, and first follow-up action. Preserve historical records below the anti-churn marker.
 
 ## Current repository state
 
-- Parent before this MTK ESW rollback-bookkeeping fix: 83cd39da3c652e8d57ca2ad94353ff77a8ce5f95.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged.
-- Main contains the RTL8367 selector/range hardening and the MTK ESW VLAN-create transaction with checked VLAN/port snapshots and reverse-order rollback.
-- Switch CLI #47237487500 on parent 9075deaab309da200724532293b6d9fde7b39e98: PASS. That run includes the brace-bounded VLAN transaction source contract and the rollback-order check scoped to the port-failure branch.
-- On the same 9075 parent: workflow-size #47237487423, AI handoff docs #47237487506, MiniUPnP NFQUEUE #47237487421 and MiniUPnP select #47237487441: PASS. UDP #47237487444 and 802.1x #47237487624 were still in progress at the last poll.
-- Latest commit 83cd39da3c652e8d57ca2ad94353ff77a8ce5f95 adds missing policy-table validation and positive-status callback regressions for the VLAN transaction. No new Actions runs for that exact SHA were returned at the last poll.
-- XY-C1 cross-build #47235777900 validates production source from 60f08f32cf063b4766934d602f5cd3ca8ebd4672; all pre-build checks passed, but the Build XY-C1 step was still running and TRX verification/artifact upload remained pending. Subsequent 84ac/9ab/ac0/9075/83cd commits changed test/workflow/docs only, not that production source.
-- Current task: prevent a port-only rollback failure from marking a successfully restored VLAN row for later deletion. The cleanup marker must be set only when restoration of the VLAN table row itself fails.
+- Parent for the active B-WAN membership fix: `79de34bdc032522f7d485f4384bf24d6839d64d1`.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
+- Earlier MTK ESW VLAN-create rollback transaction is in `60f08f32cf063b4766934d602f5cd3ca8ebd4672`; the partial port/table rollback bookkeeping fix is `04ceb0d350e784e51622762ea963e83238e39c04`.
+- Follow-up `79de34bdc032522f7d485f4384bf24d6839d64d1` normalizes positive rollback callback errors before diagnostics. This addresses the regression failure seen on the prior transaction-test commit.
+- Exact-head Actions for `04ceb0d`: Switch CLI #47238351424 FAIL (same positive rollback-status assertion as #47237882090 on `83cd39d`); Workflow File Size Guard #47238351513 PASS; MiniUPnP UDP #47238351476 PASS; MiniUPnP NFQUEUE #47238351369 PASS; AI handoff docs #47238351384 PASS; MiniUPnP select #47238351482 PASS; 802.1x #47238351415 PASS; NVRAM #47238351402 PASS. XY-C1 Firmware Validation #47238351398 was still running at last poll.
+- The failing Switch CLI job on `83cd39d` failed in the ASan host policy test at `test_vlan_create_transaction_reports_vlan_restore_failure`: the restore callback returned positive status 1 while the transaction passed raw 1 to the diagnostic callback, contrary to the test's normalized `-EIO` expectation. The `79de34b` follow-up normalizes both port and VLAN rollback status, with coverage for VLAN-only and port-stage recovery. Exact-head Actions for `79de34b` had not yet appeared at the last poll.
+- Current task: initialize the MTK ESW B-WAN bridge membership matrix before any bridge masks or VLAN rules use it.
 
-## Active task — scope VLAN cleanup marker to VLAN-row failure
+## Active task — restore MTK ESW B-WAN membership initialization
 
-- `esw_vlan_create_restore_vlan()` restores the previous row and restores the previous `g_vlan_pool` bit on success.
-- `esw_vlan_create_rollback_failed()` previously set the pool bit for every rollback error. If only a port register restore failed, the later bulk VLAN reset could then delete a pre-existing row that had just been restored successfully.
-- The new change uses `mtk_esw_vlan_restore_needs_cleanup(vlan_status)` so a table cleanup marker is added only when VLAN-row restoration fails. A port-only recovery failure logs its own error while preserving the pool state.
-- Regression covers successful, negative-error and positive-error table-restore statuses. Switch CLI Actions compile the GNU89 host policy test with ASan/UBSan and enforce the production callback contract.
+- `g_bwan_member` is declared as a static zero-initialized matrix and read by `get_ports_mask_lan()`, `get_ports_mask_wan()`, `is_vlan_rule_included()`, and `esw_vlan_apply_rules()`, but this driver contained no assignment or initialization path.
+- That left every supported bridge mode with zero WAN-bridged LAN membership, so the bridge mask and VLAN-rule path treated selected LAN ports as ordinary LAN ports.
+- The fix defines the mode mapping for LAN1, LAN2, LAN3, LAN4, LAN3+LAN4, LAN1+LAN2, and LAN1+LAN2+LAN3, binds each selected port to its matching WAN-LAN VLAN rule, and calls the initializer at the beginning of `esw_ioctl_init_post()`.
+- The Switch CLI source-contract suite checks every port/rule mapping and verifies initialization precedes the first `esw_mask_bridge_isolate()` call.
 
 ## Verification boundary
 
-- Switch CLI source/policy suite passed on 9075dea; exact-head rerun for the current commit is required.
-- XY-C1 firmware L3 is NOT YET VERIFIED: the 60f08f Actions build step was in progress; no TRX/artifact result is claimed.
+- `79de34b` was the latest source parent at the time of this change; exact-head Actions were not yet visible.
+- `04ceb0d` Switch CLI failed as documented above; do not report that result as a pass. Its unrelated workflow checks listed above passed.
+- XY-C1 build validation #47238351398 on `04ceb0d` was still in progress; no firmware/TRX/artifact result is claimed from it.
 - Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Poll exact-head Actions for this rollback-bookkeeping commit, plus the still-running 9075dea UDP/802.1x jobs and XY-C1 #47235777900. Then continue targeted MTK ESW/RTL8367 reliability work; do not repeat completed VLAN transaction source audits.
+Poll exact-head Actions for the B-WAN membership commit and for `79de34b`. Confirm Switch CLI host-policy and source-contract results; then continue an independent MTK ESW/RTL8367 reliability task. Do not repeat the VLAN transaction audit or the B-WAN matrix inventory.
 
 ## Documentation anti-churn guard
 
