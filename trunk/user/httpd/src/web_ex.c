@@ -1116,7 +1116,7 @@ set_wifi_mrate(const char* ifname, const char* value, int is_aband)
 	doSystem("iwpriv %s set %s=%d", ifname, "McastMcs", i_mmcs);
 }
 
-static void
+static int
 validate_nvram_lan_param(const char *nvram_name, in_addr_t lan_addr, in_addr_t lan_mask)
 {
 	struct in_addr ina;
@@ -1124,11 +1124,11 @@ validate_nvram_lan_param(const char *nvram_name, in_addr_t lan_addr, in_addr_t l
 
 	test_addr = inet_addr_safe(nvram_safe_get(nvram_name));
 	if (test_addr == INADDR_ANY)
-		return;
+		return 0;
 
 	test_addr = ntohl(test_addr);
 	if ((test_addr & lan_mask) == (lan_addr & lan_mask))
-		return;
+		return 0;
 
 	lan_snet = ~lan_mask;
 
@@ -1147,10 +1147,10 @@ validate_nvram_lan_param(const char *nvram_name, in_addr_t lan_addr, in_addr_t l
 	}
 
 	ina.s_addr = htonl((lan_addr & lan_mask) | test_addr);
-	nvram_set(nvram_name, inet_ntoa(ina));
+	return httpd_nvram_set_status(nvram_name, inet_ntoa(ina));
 }
 
-static void
+static int
 validate_nvram_lan_subnet(void)
 {
 	char nvram_ip[32];
@@ -1161,30 +1161,36 @@ validate_nvram_lan_subnet(void)
 	lan_mask = ntohl(inet_addr(nvram_safe_get("lan_netmask")));
 
 	/* validate dhcp start */
-	validate_nvram_lan_param("dhcp_start", lan_addr, lan_mask);
+	if (validate_nvram_lan_param("dhcp_start", lan_addr, lan_mask) != 0)
+		return -1;
 
 	/* validate dhcp end */
-	validate_nvram_lan_param("dhcp_end", lan_addr, lan_mask);
+	if (validate_nvram_lan_param("dhcp_end", lan_addr, lan_mask) != 0)
+		return -1;
 
 	/* validate dhcp static IP */
 	i_max_items = nvram_safe_get_int("dhcp_staticnum_x", 0, 0, 64);
 	for (i = 0; i < i_max_items; i++) {
 		snprintf(nvram_ip, sizeof(nvram_ip), "dhcp_staticip_x%d", i);
-		validate_nvram_lan_param(nvram_ip, lan_addr, lan_mask);
+		if (validate_nvram_lan_param(nvram_ip, lan_addr, lan_mask) != 0)
+			return -1;
 	}
 
 	if (get_ap_mode())
-		return;
+		return 0;
 
 	/* validate port forwards IP */
 	i_max_items = nvram_safe_get_int("vts_num_x", 0, 0, 64);
 	for (i = 0; i < i_max_items; i++) {
 		snprintf(nvram_ip, sizeof(nvram_ip), "vts_ipaddr_x%d", i);
-		validate_nvram_lan_param(nvram_ip, lan_addr, lan_mask);
+		if (validate_nvram_lan_param(nvram_ip, lan_addr, lan_mask) != 0)
+			return -1;
 	}
 
 	/* validate DMZ IP */
-	validate_nvram_lan_param("dmz_ip", lan_addr, lan_mask);
+	if (validate_nvram_lan_param("dmz_ip", lan_addr, lan_mask) != 0)
+		return -1;
+	return 0;
 }
 
 
@@ -1538,8 +1544,8 @@ validate_asp_apply(webs_t wp, int sid)
 		return -1;
 	}
 
-	if (lanip_changed)
-		validate_nvram_lan_subnet();
+	if (lanip_changed && validate_nvram_lan_subnet() != 0)
+		return -1;
 
 	return (nvram_modified || restart_needed_bits) ? 1 : 0;
 }
