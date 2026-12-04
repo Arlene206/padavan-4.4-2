@@ -2,7 +2,7 @@
 
 - Exact-head Switch CLI run `47242427382` on `cdc8ba72a63e927c0f988b0162bde35183eab561` passed the GNU89 ASan/UBSan policy test and preceding MTK ESW source checks, then failed at Python source-checker line 429. The production VLAN rollback code normalizes both port and VLAN restore errors; its assignments are line-wrapped, while the checker searched for single-line text.
 - Updated the workflow contract to compact whitespace before asserting both normalization assignments. This removes a formatting-only false negative without weakening the semantic assertions. Exact-head Switch CLI Actions on this workflow commit are required to close the failure.
-- No kernel build, firmware/TRX, or physical-router result is claimed.
+- Exact-head Switch CLI run `47245881371` on `0f54da4a8defd16ac1768cf1c1aabd440c5bfc4e` passed after the whitespace-insensitive contract repair. The current-head AI docs, MiniUPnP UDP/select/NFQUEUE, 802.1x and Workflow Size Guard runs also passed.
 
 ## 2026-12-04 — Align WAN route source contract with checked LLTD restart snapshot
 

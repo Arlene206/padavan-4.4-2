@@ -1,36 +1,52 @@
 # Current session handoff — 2026-12-03
 
-# Cross-session execution mandate
+## Cross-session execution contract
 
-Resume from live repository state; do not repeat completed audits. For each logical defect, modify source, add regression coverage, validate, create one complete Git tree and one atomic commit, and update main with force=false plus expected-head SHA. Never rewrite the frozen backup. Continue independent tasks while Actions are pending.
+Resume from live Git state and this current prefix. Read prior details only when a new task requires them. For each concrete defect: modify production source, add a regression, run the narrow test, build one complete Git tree and one atomic commit, then update `main` with `force:false` and `expected_sha`. Never modify or force-push the frozen backup. Continue independent work while Actions are pending. Report only observed test/build/CI results.
 
-## Repository state
+## Current repository state
 
-- Current main before this handoff checkpoint: `82eebb05e3511a436af02eddf9c9aa0514a48a45`; source-fix parent: `cdc8ba72a63e927c0f988b0162bde35183eab561`.
+- Parent before this documentation checkpoint: `0f54da4a8defd16ac1768cf1c1aabd440c5bfc4e`. This handoff commit is a documentation-only direct child; fetch `main` to obtain its resulting SHA.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- `cdc8ba72a63e927c0f988b0162bde35183eab561` moves MTK ESW control initialization before RAETH netdevice registration, propagates initialization failures, and unwinds the switch-control registration if netdevice registration fails.
-- `82eebb05e3511a436af02eddf9c9aa0514a48a45` fixes an RC boot gate: obsolete legacy NVRAM cleanup previously logged read/unset errors but discarded the status, so `nvram_convert_old_params()` could return success after an incomplete cleanup. The cleanup now distinguishes absent/present/read-error, never unsets after an uncertain read, propagates delete failures, attempts every independent obsolete-key cleanup, preserves the first failure, and routes it to the existing fatal legacy-migration gate before NVRAM defaults are restored.
-- The `82eebb` commit adds injectable cleanup callbacks and regression coverage for absent and present keys, read failure, unset failure, invalid presence results, and invalid arguments. `scripts/check_dev_init_boot.py` now verifies the production read/cleanup path, first-error aggregation and each regression case. The existing Process lifecycle workflow compiles this test with GNU89, ASan and UBSan; the XY-C1 firmware workflow watches the affected RC policy and source paths.
-- Local validation actually performed: a standalone GNU89 `-Wall -Wextra -Werror -fsanitize=address,undefined` callback-policy smoke test passed. The complete committed `rc_nvram_legacy_migration_policy.c` suite was not run locally.
-- Exact-head CI for `82eebb`: `fetch_commit_workflow_runs(event=push)` returned no workflow runs; Actions run search for that SHA also returned none; combined commit statuses were empty. The only visible check suite was Cloudflare Workers and Pages `127763596499`, queued with no conclusion. Do not report GitHub Actions PASS.
-- Exact-head CI for its parent `cdc8ba7` also had no GitHub Actions run at the last poll. The 2026-12-03 handoff should treat the absent Actions runs as the P0 exact-SHA CI trigger/visibility blocker, not as a pass or test failure.
-- Older `79de34bdc032522f7d485f4384bf24d6839d64d1` still had Switch CLI #47239173802 and XY-C1 #47239173714 in progress, with no conclusion at the last poll. Its AI handoff, NVRAM transaction, MiniUPnP select/NFQUEUE/UDP, 802.1x and Workflow Size Guard checks had succeeded. These are ancestor results, not validation of `82eebb`.
-- No MIPS firmware/TRX or physical-router L4 validation is claimed for the current RC cleanup or RAETH probe changes. Physical-router L4 remains NOT VERIFIED.
+- Production source commits in the current tree:
+  - `cdc8ba72a63e927c0f988b0162bde35183eab561`: MTK ESW control initialization now precedes RAETH netdevice registration; failures propagate and unwind the switch-control registration.
+  - `82eebb05e3511a436af02eddf9c9aa0514a48a45`: obsolete legacy NVRAM cleanup is fail-closed; uncertain reads never trigger unsets, unset errors propagate, and the first error reaches the fatal router-initialization gate.
+  - `f325773a05b158b8074698122c8f0629a07c8b8b`: runtime VLAN restart uses checked `mlme_radio_rt` state before clearing iNIC isolation; an unreadable state aborts reconciliation.
+  - `4b79fc6a985ee1ad1ecff128dcc6ce1824f205a5`: IPv6 mode restart snapshots LLTD restore intent via checked NVRAM read before stopping services; read failure aborts before teardown.
+- Follow-up CI-only/documentation commits: `cf2a2e8e1bce77c05fbffce74c77a7d5eb55bc90` (IPv6 checker load order), `533490c381021a30c3c9a5a862b8106753b1f866` (archive oldest 100 dev-log records into part-055), `7924a4feec226144e79e54f5cbfed11f6fcf2ce6` (WAN route contract aligned with cached LLTD restore state), and `0f54da4a8defd16ac1768cf1c1aabd440c5bfc4e` (Switch CLI rollback checker whitespace normalization).
+- Root `dev_log.md` currently has 25 dated records; the archive index and part-055 rotation are current. Keep the rolling window below 120 entries and retain at least 20 newest records.
 
-## Closed task — obsolete legacy NVRAM cleanup must fail closed
+## Active task
 
-- The defect and regression are committed in `82eebb05e3511a436af02eddf9c9aa0514a48a45`.
-- The migration callback preserves the original error status and will not call unset unless the checked read completed and confirmed presence. Successful cleanups set `changed`; read/unset errors leave the affected key untouched.
-- The outer migration loop runs independent cleanups, keeps the first nonzero status, then enters the existing failure path. `init_router()` already treats nonzero migration status as fatal before defaults restoration/commit.
-- Do not reopen this slice unless the exact Actions test exposes a concrete failure.
+- The current session's concrete source and workflow slices are closed. No known pending source edit remains from those slices.
+- Switch CLI false negative: historical failure `47242427382` on `cdc8ba7` was caused by line-wrapped source statements compared against single-line literals. The workflow now compacts whitespace before checking both VLAN and port restore status normalization. Exact-head replacement run `47245881371` on `0f54da4` passed.
+- The earlier exact-head CI contract failures were also corrected: IPv6 checked-read workflow passed on `cf2a2e8` (`47244252508`); WAN route workflow passed on `7924a4f` (`47245451372`); AI handoff/docs passed after archive rotation and again on current head.
+- Next GPT: continue the remaining P1 source-backed work from `REFACTOR_ROADMAP.md`. Avoid re-auditing the four production fixes above or treating old source-contract failures as production defects. Only open a new slice when a concrete failure path and a regression oracle can be identified.
+
+## Verification boundary
+
+- Exact current workflow/documentation head `0f54da4a8defd16ac1768cf1c1aabd440c5bfc4e`: all seven exact-head runs below completed successfully:
+  - Switch CLI ioctl failure-status regression `47245881371`
+  - AI handoff documentation contract `47245881370`
+  - MiniUPnP UDP datagram receive framing `47245881330`
+  - MiniUPnP select descriptor bounds `47245881385`
+  - MiniUPnP NFQUEUE SSDP framing `47245881311`
+  - 802.1x event-loop signal/descriptor safety `47245881453`
+  - Workflow file-size guard `47245881306`
+- Latest production-source tree `4b79fc6a985ee1ad1ecff128dcc6ce1824f205a5` was cross-built for XY-C1 by `47244161215` (success). The log confirms firmware production inputs changed, the MIPS build and TRX pack completed, and artifact upload succeeded. Artifact: `XY-C1-firmware-4b79fc6a985ee1ad1ecff128dcc6ce1824f205a5`, ID `15792319762`, 12,922,887 bytes; uploaded SHA-256 `18843ec3c601ddbadbeec94bf6f0d88de21ecc6c1df00e8f6a822a55604f3ccd`.
+- Later commits `cf2a2e8`, `533490c`, `7924a4f`, and `0f54da4` changed only checkers, workflow contracts, handoff/dev-log material and archive documentation, not firmware production inputs. The XY-C1 run on `7924a4f` skipped the build explicitly because no firmware production input changed; do not describe that run as a fresh build.
+- Host regressions for the corrected LAN bridge/iNIC path passed on `f325773` (`47243144398`); IPv6 checked-read passed on `cf2a2e8` (`47244252508`); WAN route contract passed on `7924a4f` (`47245451372`). The standalone local GNU89 ASan/UBSan smoke test for the RC NVRAM cleanup callback policy passed; the full committed C suite was not independently run locally.
+- No physical-router verification is available. L4 hardware behavior remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Poll exact-head Actions for `82eebb05e3511a436af02eddf9c9aa0514a48a45` and `cdc8ba72a63e927c0f988b0162bde35183eab561`; inspect any completed job logs. The affected workflows are active and their path filters include the changed files, but no run was created at the last poll. If the event remains absent, record the blocker without claiming PASS, then continue with a separate source-proven P1 RC/PID1/service-lifecycle defect. Do not repeat the MTK ESW probe lifecycle or obsolete NVRAM cleanup audits.
+1. Fetch the live `main` ref and frozen backup ref; confirm the backup still equals `72f4f157a084f8184b9597ca5bf334b8080e5807`. The new handoff commit is a direct child of `0f54da4a8defd16ac1768cf1c1aabd440c5bfc4e`.
+2. Check exact-head Actions for the resulting handoff commit; especially the AI handoff documentation contract. Do not infer its status from `0f54da4`.
+3. Resume the first genuinely unfinished P1 item in `REFACTOR_ROADMAP.md`; inspect its source and existing regression/workflow before changing anything. Keep the same atomic tree/commit/expected-SHA loop.
 
-## Documentation anti-churn guard
+## Historical note
 
-Keep this live prefix concise and current. Preserve detailed historical records below it; do not repeat completed audits or rewrite verified history.
+Everything below the divider is preserved prior handoff history, not the authoritative current branch/status summary. This live prefix supersedes any older SHA or pending-CI statement below it.
 
 ---
 
