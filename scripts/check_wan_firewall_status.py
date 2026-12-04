@@ -1167,15 +1167,17 @@ for marker in (
     '{ "bytes_rx", "0" }', '{ "bytes_tx", "0" }',
 ):
     require(marker in clear_state, "WAN statistics clear is missing " + marker)
-retry_clear = re.search(
-    r"retry_clear_values\[\]\s*=\s*\{(.*?)\};", clear_state, re.S
-)
-require(retry_clear is not None,
+retry_clear_start = clear_state.find("retry_clear_values[] = {")
+require(retry_clear_start >= 0,
         "WAN teardown must expose the required DHCP retry-marker clear tuple")
+retry_clear_end = clear_state.find("};", retry_clear_start)
+require(retry_clear_end > retry_clear_start,
+        "WAN retry-marker clear tuple must be terminated")
+retry_clear = clear_state[retry_clear_start:retry_clear_end]
 for marker in (
     '{ "err", "0" }', '{ "route_err", "0" }', '{ "mtu_err", "0" }',
 ):
-    require(marker in retry_clear.group(1),
+    require(marker in retry_clear,
             "WAN retry-marker clear is missing " + marker)
 for marker in (
     '{ "l2tp_wan_t", "0" }', '{ "vpnc_dns_t", "" }',
