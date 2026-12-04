@@ -66,6 +66,30 @@ slow_close=0
 fail_close=0
 adbyby_lifecycle_lock_run B 2 || fail "B action failed"
 [ "$(cat "$events")" = "blockip" ] || fail "B action did not dispatch narrowly"
+
+# Firmware ash can omit CONFIG_ASH_CMDCMD; a shadowed command() must not
+# prevent the real external flock applet from taking the lifecycle lock.
+(
+	command() { return 127; }
+	: > "$events"
+	adbyby_lifecycle_lock_run B 2 || fail "B action failed without optional command builtin"
+	[ "$(cat "$events")" = "blockip" ] || fail "B action did not run without optional command builtin"
+)
+
+# A missing flock executable is distinguishable from lock contention and
+# must fail immediately without leaking the lock descriptor or running work.
+(
+	flock() { return 127; }
+	: > "$events"
+	if adbyby_lifecycle_lock_execute "$lock_file" 2 fail_action; then
+		fail "missing flock was accepted"
+	else
+		status=$?
+	fi
+	[ "$status" -eq 127 ] || fail "missing flock status changed to $status"
+	[ ! -s "$events" ] || fail "action ran without flock"
+	if ( : >&9 ) 2>/dev/null; then fail "FD 9 leaked after missing flock"; fi
+)
 [ ! -s "$nvram_log" ] || fail "B action reset NVRAM state"
 [ "$(stat -c '%a' "$lock_file")" = 600 ] || fail "lock mode is not 0600"
 [ "$(stat -c '%h' "$lock_file")" = 1 ] || fail "lock has extra hard links"

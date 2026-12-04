@@ -2727,7 +2727,25 @@ adbyby_lifecycle_lock_execute() {
 	fi
 	umask "$adbyby_old_umask"
 	adbyby_lock_attempt=0
-	while ! flock -n 9; do
+	while :; do
+		if flock -n 9; then
+			break
+		else
+			adbyby_flock_status=$?
+		fi
+		case "$adbyby_flock_status" in
+			1) ;; # The lock is busy; keep the bounded wait.
+			127)
+				exec 9>&-
+				logger -t "adbyby" "系统缺少flock，拒绝无锁执行生命周期操作"
+				return 127
+				;;
+			*)
+				exec 9>&-
+				logger -t "adbyby" "执行flock失败(status=$adbyby_flock_status)"
+				return "$adbyby_flock_status"
+				;;
+		esac
 		if [ "$adbyby_lock_attempt" -ge "$adbyby_wait_seconds" ]; then
 			exec 9>&-
 			logger -t "adbyby" "等待生命周期锁超时"
@@ -2817,10 +2835,7 @@ adbyby_lifecycle_lock_run() {
 		logger -t "adbyby" "生命周期锁准备失败，取消服务操作"
 		return 1
 	fi
-	if ! command -v flock >/dev/null 2>&1; then
-		logger -t "adbyby" "系统缺少flock，拒绝无锁执行生命周期操作"
-		return 1
-	fi
+	# Avoid optional ash command -v; the real flock call above reports absence.
 	adbyby_lifecycle_lock_execute "$adbyby_lock_file" "$adbyby_wait_seconds" \
 		adbyby_lifecycle_locked_action "$adbyby_action"
 }
