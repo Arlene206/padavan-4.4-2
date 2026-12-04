@@ -1,3 +1,11 @@
+## 2026-12-04 — Restore executable mode for IPv4 helper
+
+- Parent: `8401bfbabe1e10139ef27856d72bc1ed7a9d02de`; the IPv4 CA trust policy itself compiled through shell syntax and the signed API regression.
+- Exact-head AliDDNS workflow #47275402736 failed at the IPv4 host test because `aliddns-ipv4.sh` had been written to the Git tree as mode `100644`. The regression executes the helper directly, and the production image also installs it as an executable. This is a Git mode regression, not a runtime trust-policy failure.
+- Fix: restore the helper's executable Git mode (`100755`) without changing its contents. The exact-head workflow must be rerun on the new commit; the full IPv4 CA cases have not yet run successfully.
+- Exact failure evidence: shell syntax PASS; signed API transport regression PASS; IPv4 lookup failed immediately with `Permission denied` before invoking the helper. No local shell tests are claimed.
+- Beijing date: 2026-12-04 (UTC+8).
+
 ## 2026-12-04 — Apply CA trust-store verification to public IPv4 discovery
 
 - Parent: `243a886f05f25ec2c751202a6c280a8ae29f7500`; this slice closes the parallel trust-validation gap in `aliddns-ipv4.sh`.
