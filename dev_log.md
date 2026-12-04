@@ -1,3 +1,7 @@
+## 2026-12-04 — Execute the XUPnPD stop-policy unit regression in CI
+
+- The process workflow initially ran the XUPnPD source checker but did not compile the expanded `xupnpd_daemon_policy.c` test, and the checker still expected the test's previous PASS banner. Added the GNU89 ASan/UBSan compile/run step and synchronized the output marker. The new C cases now execute in CI rather than being source-only assertions.
+
 ## 2026-12-04 — Include XUPnPD policy checker in pull-request triggers
 
 - Completed the XUPnPD process-first start/stop regression integration by adding its new policy header, policy test, and source checker to the pull-request path filter as well as the push filter. The source and checker step are unchanged from the preceding commit.

@@ -139,7 +139,7 @@ for marker in (
     "test_absent_child_times_out",
     "test_unknown_inventory_fails_closed",
     "test_wait_interruption_and_invalid_arguments_fail",
-    "XUPnPD detached-daemon startup postcondition regression: PASS",
+    "XUPnPD detached-daemon start/stop process policy regression: PASS",
 ):
     assert marker in daemon_test, marker
 
