@@ -2290,31 +2290,47 @@ jobs:
           assert "presence = read_presence(&verify_error);" in vpn_restore
           assert "firmware_update_service_restore_postcondition_status(" in vpn_restore
           assert "test_restore_postcondition_requires_confirmed_running_state();" in snapshot_test
-          def c_function_body(source, signature):
-              start = source.index(signature)
-              brace = source.index("{", start + len(signature))
-              depth = 0
-              for pos in range(brace, len(source)):
-                  if source[pos] == "{":
-                      depth += 1
-                  elif source[pos] == "}":
-                      depth -= 1
-                      if depth == 0:
-                          return source[brace + 1:pos]
-              raise AssertionError("unterminated function: " + signature)
+          def c_function_body(source, function_name):
+              marker = function_name + "("
+              search_from = 0
+              while True:
+                  start = source.find(marker, search_from)
+                  assert start >= 0, "missing function: " + function_name
+                  opening = start + len(function_name)
+                  depth = 0
+                  closing = None
+                  for pos in range(opening, len(source)):
+                      if source[pos] == "(":
+                          depth += 1
+                      elif source[pos] == ")":
+                          depth -= 1
+                          if depth == 0:
+                              closing = pos + 1
+                              break
+                  assert closing is not None, "unterminated signature: " + function_name
+                  brace = closing
+                  while brace < len(source) and source[brace].isspace():
+                      brace += 1
+                  if brace < len(source) and source[brace] == "{":
+                      depth = 0
+                      for pos in range(brace, len(source)):
+                          if source[pos] == "{":
+                              depth += 1
+                          elif source[pos] == "}":
+                              depth -= 1
+                              if depth == 0:
+                                  return source[brace + 1:pos]
+                      raise AssertionError("unterminated function body: " + function_name)
+                  search_from = start + len(marker)
 
-          eapol_rollback = c_function_body(
-              rc, "static void\\nfirmware_update_restore_eapol_service("
-          )
+          eapol_rollback = c_function_body(rc, "firmware_update_restore_eapol_service")
           assert "status = start_auth_eapol_if_configured();" in eapol_rollback
           assert eapol_rollback.index("status = start_auth_eapol_if_configured();") < eapol_rollback.index(
               "supplicant_presence = process_inventory_scan("
           )
           assert "firmware_update_eapol_snapshot_presence(" in eapol_rollback
           assert "firmware_update_service_restore_postcondition_status(" in eapol_rollback
-          iptv_rollback = c_function_body(
-              rc, "static void\\nfirmware_update_restore_iptv_service("
-          )
+          iptv_rollback = c_function_body(rc, "firmware_update_restore_iptv_service")
           assert "status = restart_iptv(is_ap_mode);" in iptv_rollback
           assert iptv_rollback.index("status = restart_iptv(is_ap_mode);") < iptv_rollback.index(
               "members[i] = process_inventory_scan(process_names[i], &process);",
