@@ -1108,7 +1108,7 @@ jobs:
           assert "start_status = start_p910nd(dev_lp);" in printer_start
           assert "start_status = start_u2ec();" in printer_start
           assert "start_status = start_lpd();" in printer_start
-          assert printer_start.count("rc_first_service_start_status(") == 4
+          assert printer_start.count("rc_first_service_start_status(") == 6
           hook_launch = printer_start[printer_start.index('start_status = doSystem("%s %s", opt_printer_script, dev_lp);'):printer_start.index("start_status = start_p910nd(dev_lp);")]
           assert "first_status = rc_first_service_start_status(first_status, start_status);" in hook_launch
           assert hook_launch.index("if (start_status != 0)") < hook_launch.index("first_status = rc_first_service_start_status(")

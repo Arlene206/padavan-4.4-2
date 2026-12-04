@@ -1,3 +1,8 @@
+## 2026-12-04 — Align storage caller graph with USB inspection status propagation
+
+- Exact-head storage-hotplug run #47261078926 reached the whole-caller-graph source contract and failed at the stale assertion that `exec_printer_daemons()` contains four service-status merges. The current function correctly has six: device-node inspection, optional hook inspection, hook execution, p910nd, u2ec and lpd results.
+- Updated the workflow's expected count to six. The preceding storage policy/build checks completed; the full storage workflow needs a fresh exact-head run. No product source changed in this checker-only correction.
+
 ## 2026-12-04 — Preserve SSH stop uncertainty when daemon binaries cannot be inspected
 
 - SSH process selection used the legacy boolean file-presence API for `/usr/bin/dropbearmulti` and `/usr/sbin/sshd`. EACCES/EIO could be collapsed into “binary absent”, so `stop_sshd()` could return success without verifying or stopping a daemon.
