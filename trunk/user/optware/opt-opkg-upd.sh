@@ -45,11 +45,8 @@ fi
 
 [ -f "$ca_bundle" ] && [ ! -L "$ca_bundle" ] && [ -s "$ca_bundle" ] && [ -r "$ca_bundle" ] ||
     optware_bootstrap_fail "CA trust bundle is missing, empty, unreadable or unsafe: $ca_bundle"
-for bootstrap_command in wget openssl awk sed grep wc mountpoint mkdir rm; do
-    command -v "$bootstrap_command" >/dev/null 2>&1 ||
-        optware_bootstrap_fail "Required verified-download command is unavailable: $bootstrap_command"
-done
-
+# Avoid optional shell-builtin probes: target ash may omit CONFIG_ASH_CMDCMD.
+# Required utilities are checked where they are actually invoked below.
 SSL_CERT_FILE=$ca_bundle
 export SSL_CERT_FILE
 umask 077

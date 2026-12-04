@@ -1,43 +1,34 @@
 # Cross-session execution mandate
 
-Continue as the same autonomous main-branch developer. Restore startup protocol once per session, then prioritize production fixes and focused regression coverage. For each logical task: source change → test → complete Git tree + atomic commit → non-force main update with exact expected SHA → inspect Actions for that exact SHA. Never force-push, create routine branches/PRs, or modify the frozen backup. Re-fetch main before each write because independent workers may advance it.
+Continue as the same autonomous main-branch developer. Restore the startup protocol once per session, then prioritize production fixes and focused regression coverage. For each task: source → test → atomic Git tree/commit → non-force main update with exact expected SHA → exact-SHA Actions. Never force-push, create routine branches/PRs, or alter the frozen backup. Re-fetch main before each write because other workers advance it rapidly.
 
-## Current repository state
+## Current state
 
-- Parent main before the current crontab compatibility fix: `0990e5259285bb88ab83593bce53e43a2acd5f72`. Fetch main HEAD to identify the exact child commit.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
-- iperf3 ash compatibility source/test commit `0990e5259285bb88ab83593bce53e43a2acd5f72`: exact run #47382865030 PASS, including shell syntax and executable-bound lifecycle regression. At last poll, 5 of 9 push workflows for that SHA were completed SUCCESS and 4 were still IN_PROGRESS; exact XY-C1 #47382864556 was one of the pending runs.
-- Parent of current task `0990e5259285bb88ab83593bce53e43a2acd5f72` is d246's descendant. The prior d246 XY-C1 #47381285149 has since completed SUCCESS. Physical router L4 remains NOT VERIFIED.
+- Parent main for this Entware fix: `8d89b59eed67f1850d47391a8316c087d8d9cb8e`; fetch main to resolve the resulting commit SHA.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
+- Watchdog NTP rollback SHA `3793c87fb661173edeadf0e3e42a8321b56716a9`: all 52 Actions eventually SUCCESS.
+- iperf3 ash compatibility `0990e5259285bb88ab83593bce53e43a2acd5f72`: iperf3 lifecycle #47382865030 and XY-C1 passed.
+- Crontab ash compatibility `1c119048632b6306c205b157f92675ab04bab059`: Crond lifecycle #47383789771 PASS; checker follow-up and Process lifecycle #47384438751 PASS.
+- MTD ash compatibility `2eba3fdb4ec8c081be28ad23dace4e68b644047a`: USB storage, Process, MTD save/load/restore, HTTPD and GPIO checks PASS.
+- DDNSTO test-fixture correction `b59f7e2a928900c14dded11939c9fba3ccc38535`: lifecycle #47386596936 PASS.
+- FRP test-fixture correction `4670a08a3161860d35df67a3e5506fbcca454303`: lifecycle #47386652580 PASS.
+- Main ancestry also includes adbyby, AliDDNS, AdGuardHome and DNS-forwarder ash-compatibility changes. Re-check exact-SHA Actions for current main; do not infer their state from an ancestor's tests.
+- No physical router was tested; hardware/runtime L4 remains NOT VERIFIED.
 
-## check_crontab BusyBox ash compatibility fix
+## Entware bootstrap BusyBox ash compatibility fix
 
-- `trunk/user/scripts/files/sbin/check_crontab.sh` used `command -v flock` before calling the actual required `flock -x 9`.
-- Repository's Optware lifecycle test documents target ash may omit `CONFIG_ASH_CMDCMD`, making the optional `command -v` unavailable. With a working flock applet, the old crontab updater still returned error 2 and never registered jobs on such a build.
-- Removed the availability probe. The actual `flock` invocation is the check; its existing `|| exit 2` preserves fail-closed behavior when flock is missing.
-- Extended `check_crontab_status.sh` by generating a test copy with a shadow `command()` that always returns 127. The regression verifies first append (1), duplicate detection (0), exactly one row and lock mode 0600 without the optional builtin.
-- Exact-SHA Crond daemon lifecycle workflow is pending until the new push completes.
+- `trunk/user/optware/opt-opkg-upd.sh` preflighted wget/openssl/awk/sed/grep/wc/mountpoint/mkdir/rm via optional `command -v`.
+- Existing repository tests document firmware ash may omit `CONFIG_ASH_CMDCMD`; then the updater aborted before verified HTTPS download even when required applets were installed.
+- Removed that probe loop. Actual `mountpoint`, `mkdir`, `wc`, and `wget` calls retain explicit failure handling; installer/transport validation remain fail-closed.
+- Added an offline real-entrypoint regression: fixture /opt and CA paths, successful mountpoint stub, failing wget stub, and shadowed `command()` returning 127. The test requires the updater to reach wget and log its expected download failure; no network access.
+- Updated `scripts/check_optware_installer_security.py` to forbid the optional builtin dependency and require the regression. Existing Process workflow filters cover updater, test and checker.
 
-## Previous verified checkpoints
+## Exact next actions
 
-- iperf3 ash compatibility: `0990e5259285bb88ab83593bce53e43a2acd5f72`; exact iperf3 lifecycle #47382865030 PASS.
-- NTP rollback ownership: `3793c87fb661173edeadf0e3e42a8321b56716a9`; all 52 push Actions, including XY-C1 #47379975596 and Watchdog #47379975412, eventually completed SUCCESS.
-- Parent main `0990e5259285bb88ab83593bce53e43a2acd5f72`: six earlier non-build push workflows completed SUCCESS; d246 XY-C1 #47381285149 eventually completed SUCCESS. The current commit's Actions must be checked separately.
-- Physical router L4 remains NOT VERIFIED.
-
-## Prior completed source work retained in ancestry
-
-- VPN shared xl2tpd stop/restore barrier: `607e04f`, checker follow-ups `3aa7166` and `76e7117`.
-- USB endpoint strict name/attribute validation: `ee55cac`; tri-state endpoint count and fail-closed hotplug metadata: `50d7c31`.
-- USB storage port-range workflow expectation correction: `0f08fb2`.
-- Firewall snapshot callback output bound: `7183674`.
-- DHCP route ownership lock EINTR budget and private state-directory provisioning remain in main ancestry.
-
-## Exact first action for the next GPT
-
-1. Fetch current `main` and the Actions triggered by its exact SHA. Confirm `crond-lifecycle-stability.yml` runs the script syntax and `check_crontab_status.sh` test with the shadowed `command` function.
-2. If it fails, inspect the exact job log and fix only the evidenced issue in a new atomic expected-SHA commit.
-3. Continue reviewing other production shell entrypoints for reliance on optional ash-only builtins only where the repository has caller-backed compatibility evidence.
-4. Preserve the frozen backup and keep hardware L4 explicitly unverified.
+1. Check Process lifecycle and XY-C1 Actions for the resulting Entware commit SHA.
+2. Re-poll main's current SHA Actions for adbyby, AliDDNS, AdGuardHome and DNS-forwarder changes, inspecting any exact failing job.
+3. Continue with a distinct source-backed defect once the Entware exact-SHA test passes.
+4. Preserve the backup and keep physical L4 NOT VERIFIED.
 
 ## Historical note
 

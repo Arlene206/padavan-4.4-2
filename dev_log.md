@@ -1,3 +1,11 @@
+## 2026-12-04 — Remove optional ash builtin dependency from Entware bootstrap
+
+- `trunk/user/optware/opt-opkg-upd.sh` preflighted wget/openssl/awk/sed/grep/wc/mountpoint/mkdir/rm using optional `command -v`, breaking bootstrap on ash configurations without `CONFIG_ASH_CMDCMD`.
+- Removed the preflight loop. Actual mountpoint/mkdir/wc/wget operations retain explicit fail-closed status handling; HTTPS transport and installer validation are unchanged.
+- Added an offline integration fixture for the real updater: isolated /opt and CA paths, mountpoint stub, failing wget stub, and `command() { return 127; }`. It requires the updater to reach wget and log the expected HTTPS download failure without network access.
+- Updated the static security checker to forbid the probe and pin the integration test. Existing Process workflow filters already cover source, test and checker.
+- Parent main: `8d89b59eed67f1850d47391a8316c087d8d9cb8e`; exact-SHA Process and XY-C1 checks pending. Hardware L4 NOT VERIFIED.
+
 ## 2026-12-04 — Remove optional command -v dependency from crontab registration
 
 - `check_crontab.sh` preflighted `flock` through optional `command -v` even though the script subsequently invokes `flock -x 9` and already fails closed on the real command's status.

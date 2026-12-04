@@ -231,3 +231,62 @@ fi
 
 echo "Existing Entware installations cannot bypass HTTPS feed validation: PASS"
 echo "Entware rejects file feeds with remote URI authorities: PASS"
+
+# Run the real updater with the optional ash command builtin deliberately unavailable.
+# Mountpoint is stubbed; wget records the real request and fails before network access.
+bootstrap_fixture="$test_dir/no-command-builtin"
+bootstrap_bin="$bootstrap_fixture/bin"
+mkdir -p "$bootstrap_bin" "$bootstrap_fixture/opt"
+printf '%s\n' 'fixture CA bundle' > "$bootstrap_fixture/ca-bundle.crt"
+cp "$(dirname "$0")/../optware_bootstrap_policy.sh" "$bootstrap_fixture/optware_bootstrap_policy.sh"
+cat > "$bootstrap_bin/mountpoint" <<'EOF'
+#!/bin/sh
+exit 0
+EOF
+cat > "$bootstrap_bin/wget" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$*" >> "$OPTWARE_TEST_WGET_LOG"
+exit 77
+EOF
+cat > "$bootstrap_bin/logger" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$*" >> "$OPTWARE_TEST_LOGGER_LOG"
+exit 0
+EOF
+chmod 755 "$bootstrap_bin/mountpoint" "$bootstrap_bin/wget" "$bootstrap_bin/logger"
+
+sed \
+    -e "s|ca_bundle=\"/etc/ssl/certs/ca-certificates.crt\"|ca_bundle=\"$bootstrap_fixture/ca-bundle.crt\"|" \
+    -e "s|bootstrap_helper=\"/usr/lib/optware_bootstrap_policy.sh\"|bootstrap_helper=\"$bootstrap_fixture/optware_bootstrap_policy.sh\"|" \
+    -e "s|/opt|$bootstrap_fixture/opt|g" \
+    "$(dirname "$0")/../opt-opkg-upd.sh" > "$bootstrap_fixture/opt-opkg-upd.sh"
+{
+    IFS= read -r updater_shebang
+    printf '%s\n' "$updater_shebang" 'command() { return 127; }'
+    sed '1d' "$bootstrap_fixture/opt-opkg-upd.sh"
+} < "$bootstrap_fixture/opt-opkg-upd.sh" > "$bootstrap_fixture/opt-opkg-upd.no-command.sh"
+chmod 755 "$bootstrap_fixture/opt-opkg-upd.no-command.sh"
+
+OPTWARE_TEST_WGET_LOG="$bootstrap_fixture/wget.log"
+OPTWARE_TEST_LOGGER_LOG="$bootstrap_fixture/logger.log"
+export OPTWARE_TEST_WGET_LOG OPTWARE_TEST_LOGGER_LOG
+if PATH="$bootstrap_bin:$PATH" sh "$bootstrap_fixture/opt-opkg-upd.no-command.sh"; then
+    echo "Entware bootstrap unexpectedly succeeded despite the injected wget failure" >&2
+    exit 1
+else
+    bootstrap_status=$?
+fi
+[ "$bootstrap_status" -eq 1 ] || {
+    echo "Entware bootstrap returned $bootstrap_status instead of expected wget failure status 1" >&2
+    exit 1
+}
+grep -q 'wget -q -T 60 -O ' "$bootstrap_fixture/wget.log" || {
+    echo "Entware bootstrap did not reach the real wget call without command -v" >&2
+    exit 1
+}
+grep -q 'Verified HTTPS download of Entware installer failed' "$bootstrap_fixture/logger.log" || {
+    echo "Entware bootstrap did not preserve its expected download-failure path" >&2
+    exit 1
+}
+echo "Entware bootstrap reaches HTTPS download without optional ash command -v builtin: PASS"
+

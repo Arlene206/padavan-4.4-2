@@ -1,12 +1,13 @@
-## 2026-12-04 — check_crontab optional ash builtin compatibility
+## 2026-12-04 — Entware bootstrap optional ash builtin compatibility
 
-Parent main: `0990e5259285bb88ab83593bce53e43a2acd5f72`. `check_crontab.sh` used `command -v flock` as a preflight even though it immediately calls `flock -x 9` and already handles invocation failure. The repository's Optware test explicitly documents firmware ash may lack `CONFIG_ASH_CMDCMD`; in that build the crontab updater would fail despite the real flock applet being available. Removed the optional probe; actual invocation remains fail-closed.
+Parent main: `8d89b59eed67f1850d47391a8316c087d8d9cb8e`. Removed the optional `command -v` preflight from `trunk/user/optware/opt-opkg-upd.sh`. On firmware ash without `CONFIG_ASH_CMDCMD`, the probe aborted Entware bootstrap even when all required applets were installed. Actual checked invocations and verified-transport controls remain fail-closed.
 
-- Added shell regression that shadows `command` to return 127 and verifies crontab append + duplicate suppression + private lock mode through the real flock command.
-- Crond lifecycle exact-SHA Actions pending. Prior iperf3 SHA `0990e525`: exact shell test #47382865030 PASS. Parent's XY-C1 #47381285149 subsequently completed SUCCESS.
+- Added an offline real-entrypoint test with fixture /opt and CA paths, successful mountpoint stub, failing wget stub and shadowed command builtin. It asserts that wget is reached and the expected failure is logged; no network request occurs.
+- Updated the static security checker to forbid command-v and pin the integration regression. Existing Process workflow path filters cover all touched files.
+- DDNSTO #47386596936 and FRP #47386652580 fixture follow-ups PASS; current main's more recent service changes need exact-SHA status checks.
 - Hardware/router L4 remains NOT VERIFIED.
 
-Next: validate exact crontab compatibility regression, then continue only with caller-backed fixes.
+Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to another caller-backed fix.
 
 
 ---

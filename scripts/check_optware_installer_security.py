@@ -20,12 +20,12 @@ xy_workflow = read(".github/workflows/xy-c1-firmware-validation.yml")
 busybox_config = read("trunk/configs/boards/busybox.config")
 xy_config = read("trunk/configs/templates/XY-C1.config")
 
+require("command -v" not in updater and "bootstrap_command" not in updater,
+        "Entware bootstrap must not depend on optional ash command-v support")
 for token in (
     "mountpoint -q /opt",
     "/etc/ssl/certs/ca-certificates.crt",
     "SSL_CERT_FILE=$ca_bundle",
-    "for bootstrap_command in wget openssl awk sed grep wc mountpoint mkdir rm",
-    'command -v "$bootstrap_command"',
     "umask 077",
     "optware_bootstrap_create_stage_dir /tmp/entware-bootstrap",
     "https://bin.entware.net/mipselsf-k3.4/installer/generic.sh",
@@ -171,4 +171,8 @@ for path in (
 require("sh trunk/user/optware/tests/ipkg_transport_policy.sh" in process_workflow,
         "Process workflow must execute ipkg transport regression")
 
+require("Entware bootstrap reaches HTTPS download without optional ash command -v builtin: PASS" in regression and
+        "'command() { return 127; }'" in regression and
+        'OPTWARE_TEST_WGET_LOG="$bootstrap_fixture/wget.log"' in regression,
+        "missing ash-without-command Entware bootstrap integration regression")
 print("Entware root-bootstrap and legacy ipkg verified-transport source contracts: PASS")
