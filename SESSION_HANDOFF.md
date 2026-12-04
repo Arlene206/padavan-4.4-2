@@ -4,7 +4,7 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-04 UTC
 
-- Current main before this handoff commit: `3768aacebb3d5e2feedd73293d749a6b9ec3b82f`. Latest product-source commit: `5844e5d9f419cc0428bec3b2d2e952adc798aecc`. The later `3768aace...` commit only updates the Wireless radio state workflow's source-contract assertions for the new country snapshot.
+- Current main before this handoff commit: `33c16cb05815e3da4e1e65ea2d5bee8cec0767cb`. Latest product-source commit: `5844e5d9f419cc0428bec3b2d2e952adc798aecc`. The later `3768aace...` commit only updates the Wireless radio state workflow's source-contract assertions for the new country snapshot.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
 - Ralink MAC AccessPolicy fail-closed work:
   - `e1aa555826572f0ae57004c21b1841073de90f7f` added checked mode/count/guest metadata and bounded ACL append logic. Review found its first iteration still used `mac_conv()`/lossy `nvram_safe_get()` for list entries, conflating empty slots with backend errors.
@@ -14,10 +14,10 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 - Exact Actions results:
   - Ralink wireless configuration durability #47446683983: SUCCESS on product-source SHA `5844e5d9...`. Existing GNU89 ASan/UBSan config publication and policy tests passed, including the new empty/sentinel MAC-format cases, ACL bounds/append tests, and production source-contract checker.
   - Wireless radio state #47446840056: SUCCESS on main SHA `3768aace...`, including the corrected Ralink country snapshot source contract.
-  - AI handoff documentation contract #47446840039: SUCCESS on `3768aace...`.
+  - AI handoff documentation contract #47447033313: SUCCESS on `33c16cb...` (latest handoff revision).
   - AP/router checked-consumer #47446683933, HTTPD security #47446683915, process lifecycle/inventory #47446683919 and #47446683903, and EEPROM/MTD #47446684170: SUCCESS on product-source SHA `5844e5d9...`.
   - XY-C1 Firmware Validation #47446683984: IN_PROGRESS on exact product-source SHA `5844e5d9...`. At last check Build XY-C1 #43 was IN_PROGRESS; TRX #44 and artifact upload #45 were PENDING. Do not claim firmware L3 until all three succeed on this SHA.
-  - NVRAM transaction boundary audit #47446683932: IN_PROGRESS on `5844e5d9...`.
+  - NVRAM transaction boundary audit #47446683932: SUCCESS on `5844e5d9...`.
 - Hardware/router L4 remains NOT VERIFIED. No live-device behavior is claimed.
 
 ## Active task
