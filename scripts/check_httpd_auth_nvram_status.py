@@ -93,10 +93,15 @@ require("account_status = recreate_passwd_unix(1);" in WEB_VALIDATE and
         "passwd/shadow update failures must propagate out of validation")
 require(WEB_UPDATE.count("if (result < 0)") == 3 and
         WEB_UPDATE.count("if (validate_cgi(wp, sid) != 0)") == 1 and
-        WEB_UPDATE.count("websError(wp, 500") == 4,
-        "Save/Apply, Update, Restart and group-CGI handlers must stop on update failure")
+        WEB_UPDATE.count("httpd_nvram_set_int_temp_status(group_id, 1) != 0") == 2 and
+        "httpd_nvram_get_int_status(group_id, 0, &group_count)" in WEB_UPDATE and
+        "nvram_clr_group_temp(v) != 0" in WEB_UPDATE and
+        "Unable to stage group configuration;" in WEB_UPDATE and
+        "Unable to read group configuration state;" in WEB_UPDATE and
+        "Unable to stage group configuration cleanup;" in WEB_UPDATE,
+        "Save/Apply, Update, Restart, group-CGI and group-temp handlers must stop on NVRAM failure")
 require(WEB_UPDATE.index("if (result < 0)") < WEB_UPDATE.index("done_committing"),
         "failed account updates must not report a successful commit")
 
 print("HTTPD auth NVRAM status contract: PASS")
-print("HTTPD Unix-account and NVRAM write-failure propagation: PASS")
+print("HTTPD Unix-account, form-write and group-temp failure propagation: PASS")
