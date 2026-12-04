@@ -52,6 +52,7 @@ on:
       - "trunk/user/libdisk/src/Makefile"
       - "trunk/user/libdisk/src/*.c"
       - "trunk/user/libdisk/src/*.h"
+      # Host-side policy checks run when libdisk regression tests change.
       - "trunk/user/libdisk/src/tests/usb_inventory_policy.c"
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/firmware_update_service_snapshot_policy.h"

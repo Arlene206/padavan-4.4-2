@@ -93,13 +93,12 @@ class FirmwareInputPathTests(unittest.TestCase):
             "trunk/user/libdisk/src/usb_info.c",
             "trunk/user/libdisk/src/disk_inventory_policy.h",
             "trunk/user/libdisk/src/usb_inventory_policy.h",
-            "trunk/user/libdisk/src/tests/usb_inventory_policy.c",
         ):
             with self.subTest(path=path):
                 self.assertFalse(is_non_firmware_input(path))
-        self.assertTrue(is_non_firmware_input(
-            "trunk/user/libdisk/src/tests/usb_inventory_policy.c"
-        ))
+        test_path = "trunk/user/libdisk/src/tests/usb_inventory_policy.c"
+        self.assertEqual(workflow.count(f'      - "{test_path}"'), 1)
+        self.assertTrue(is_non_firmware_input(test_path))
 
     def test_manual_lan_resolver_production_inputs_trigger_xy_c1_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
