@@ -4,29 +4,27 @@ Continue main-only engineering with small atomic production fixes, focused regre
 
 ## Current repository state
 
-- Main before this source slice: `53255c8d917fb290ea06e120acccdc5ca2b09b0d`; this is a documentation-only child of the last production-source SHA `97da89caa4e07ddc7aa62769df334374cd10960c`.
+- Main before this contract-fix slice: `0a7712c9fd348d99d58c2e40dd54bd7ba17e08c5`; production source under validation is `0a7712c9fd348d99d58c2e40dd54bd7ba17e08c5`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only); PR #1 remains closed/unmerged.
-- Exact Actions for production source `97da89c` all PASS: Ralink configuration durability #47341734182; Process inventory #47341734201; AP/router checked-consumer #47341734205; wireless radio #47341734328; EEPROM/MTD #47341734305; HTTPD security #47341734347; NVRAM transaction audit #47341734234.
-- XY-C1 #47341734184 on `97da89c` completed PASS: Build XY-C1, TRX output verification and artifact upload all succeeded. Artifact #15846602608 (`XY-C1-firmware-97da89caa4e07ddc7aa62769df334374cd10960c`), 12,925,692 bytes. L3 is verified through this production-source SHA; it does not cover this new PID 1 edit.
-- Static WAN route, firewall startup and WAN DHCP callback checks PASS on source `5676b69bc7f7e4ea945fafa53726d6b00232a30d`: #47334894807, #47334894574 and #47334894685 respectively. The previous handoff's stale WAN checker-count task is closed.
-- No physical-router L4 test has been performed. No local MIPS firmware runtime is available through this connector.
+- For exact SHA `0a7712c`: AI handoff documentation #47343719721, USB hotplug #47343719526, process lifecycle #47343719466, process inventory #47343719394, DNS forwarder #47343719455, 802.1x #47343719495, notification queue #47343719336, RC timezone #47343719494, MiniUPnP UDP #47343719406, select bounds #47343719386, NFQUEUE #47343719397, emergency shutdown #47343719426, AP/router #47343719352, workflow-size guard #47343719434 and DNSMasq #47343719454 PASS.
+- Same SHA `0a7712c`: PID 1 mdev #47343719461 and HTTPD security #47343719499 failed only in stale duplicated source-contract assertions after the intentional SIGCHLD-status API/call-site change. Their compiled PID 1 C policy-regression stages passed. This commit aligns those embedded contracts; it does not change production behavior.
+- XY-C1 #47343719447 and NVRAM #47343719413 were still running at the previous poll; AliyunDrive #47343719442 was also in progress. Poll exact results before reporting them.
+- Production parent source `97da89caa4e07ddc7aa62769df334374cd10960c` had all host Actions PASS; XY-C1 #47341734184 passed Build/TRX/artifact (artifact #15846602608, 12,925,692 bytes). This does not validate PID 1 changes introduced in 0a7712c.
+- Frozen backup and physical-router L4 status unchanged; L4 NOT VERIFIED.
 
 ## Active task
 
-Close a PID 1 recovery-path defect: signal setup correctly gates router startup when SIGCHLD handler installation fails, but the recovery-console caller still detached its shell and relied on that unavailable handler to clear `console_shell_pid`. The shell could exit while PID 1 remained convinced it was still running, preventing recovery-shell respawn.
-
-This slice exposes SIGCHLD installation status separately, permits detached console supervision only when that handler is installed, and otherwise synchronously polls the exact child with WNOHANG, one-second pacing, EINTR handling, shutdown responsiveness and normal completion publication. A focused policy regression and duplicated source contracts are included.
+Finish exact-SHA validation for PID 1 SIGCHLD-failure recovery-console fallback. Production code exports SIGCHLD installation status independently, detaches only when the reaper is installed, and otherwise polls the exact child using WNOHANG, paced retry, EINTR/shutdown handling and normal completion publication. The policy C regression passed; stale source assertions in two broad workflows are corrected here.
 
 ## Exact next actions
 
-1. Resolve this slice's exact SHA from live `main`; inspect PID 1 mdev, Process inventory and XY-C1 Actions for that SHA.
-2. Repair any failed source contract without weakening runtime behavior. Confirm Build XY-C1, TRX verification and artifact upload on the same production SHA.
-3. Continue with a separate caller-backed PID 1 / RC startup defect; do not reopen closed WAN, DNSMasq or Ralink slices without new evidence.
+1. Poll PID 1 mdev, HTTPD security and XY-C1 Actions on this follow-up SHA.
+2. Continue Ralink config durability: directory fsync after paired dat-file and SKU-link publication must not create an unsafe one-sided rollback after rename.
+3. Continue separate caller-backed PID 1 / RC issues with exact-SHA validation.
 
 ## Validation limits
 
-- This new PID 1 source slice still requires its own exact-SHA host tests and firmware Build/TRX/artifact run.
-- Frozen backup remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Exact-head production validation remains pending for this follow-up commit.
 - L4 remains NOT VERIFIED.
 
 ## Historical note

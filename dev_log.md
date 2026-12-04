@@ -1,3 +1,9 @@
+## 2026-12-04 — Align duplicated PID 1 contracts after SIGCHLD fallback
+
+- Exact SHA `0a7712c9fd348d99d58c2e40dd54bd7ba17e08c5` passed the compiled PID 1 signal policy regression, Process inventory, notification queue, shutdown grace, AP/router and other host workflows. Two broad workflows failed only because they retained the old `init_signals()` signature/call and unconditional `run_shell(0,1)` expectation: PID 1 mdev #47343719461 and HTTPD security #47343719499. Their C policy test stages passed.
+- Updated duplicated mdev and HTTPD assertions to validate the SIGCHLD output status, async-mode policy and synchronous exact-child WNOHANG fallback. No production behavior was weakened.
+- Exact follow-up main SHA needs mdev, HTTPD and XY-C1 verification; L4 remains NOT VERIFIED.
+
 ## 2026-12-04 — PID 1 recovery console fallback when SIGCHLD setup fails
 
 - Source parent `97da89caa4e07ddc7aa62769df334374cd10960c` is fully validated: Ralink #47341734182, Process inventory #47341734201, AP/router #47341734205, wireless #47341734328, EEPROM/MTD #47341734305, HTTPD #47341734347 and NVRAM #47341734234 all PASS. XY-C1 #47341734184 passed Build, TRX verification and artifact upload (artifact #15846602608, 12,925,692 bytes). This establishes L3 for 97da, not for the PID 1 changes in this slice.
