@@ -707,6 +707,10 @@ typedef struct {
 	int wep_x;
 	char crypto[RALINK_AUTH_SELECTOR_SIZE];
 	char guest_crypto[RALINK_AUTH_SELECTOR_SIZE];
+	char mac_mode[RALINK_AUTH_SELECTOR_SIZE];
+	int access_policy;
+	int mac_count;
+	int guest_macrule;
 } ralink_auth_config_snapshot_t;
 
 /* Read one bounded selector from the same NVRAM generation. */
@@ -806,6 +810,29 @@ ralink_config_auth_snapshot_status(int is_aband,
 		status = ralink_config_snapshot_text(
 			&transaction, is_aband ? "wl_guest_crypto" : "rt_guest_crypto",
 			snapshot->guest_crypto, sizeof(snapshot->guest_crypto));
+	if (status == 0)
+		status = ralink_config_snapshot_text(
+			&transaction, is_aband ? "wl_macmode" : "rt_macmode",
+			snapshot->mac_mode, sizeof(snapshot->mac_mode));
+	if (status == 0)
+		status = ralink_config_acl_policy_resolve(
+			0, snapshot->mac_mode, &snapshot->access_policy);
+	if (status == 0 && snapshot->access_policy != 0) {
+		int count_status, guest_status;
+
+		count_status = ralink_config_snapshot_int(
+			&transaction, is_aband ? "wl_macnum_x" : "rt_macnum_x",
+			&snapshot->mac_count);
+		guest_status = 0;
+		if (count_status == 0)
+			guest_status = ralink_config_snapshot_int(
+				&transaction, is_aband ? "wl_guest_macrule" : "rt_guest_macrule",
+				&snapshot->guest_macrule);
+		status = ralink_config_acl_metadata_resolve(
+			count_status, snapshot->mac_count, guest_status,
+			snapshot->guest_macrule, MAX_NUMBER_OF_MAC,
+			&snapshot->mac_count, &snapshot->guest_macrule);
+	}
 
 	errno = 0;
 	if (nvram_transaction_end(&transaction) != 0)
@@ -1763,12 +1790,7 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	}
 
 	//AccessPolicy0
-	i_val = 0;
-	p_str = nvram_wlan_get(is_aband, "macmode");
-	if (!strcmp(p_str, "allow"))
-		i_val = 1;
-	else if (!strcmp(p_str, "deny"))
-		i_val = 2;
+	i_val = auth_snapshot.access_policy;
 	fprintf(fp, "AccessPolicy%d=%d\n", 0, i_val);
 
 	list[0] = 0;
@@ -1776,22 +1798,41 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	{
 		char wlan_param[32], macbuf[24];
 		size_t list_len = 0;
+		int mac_list_status = 0;
 
 		snprintf(wlan_param, sizeof(wlan_param), "%s_%s", prefix, "maclist_x");
-		i_num = nvram_wlan_get_int(is_aband, "macnum_x");
+		i_num = auth_snapshot.mac_count;
 		for (i = 0; i < i_num; i++) {
-			const char *mac = mac_conv(wlan_param, i, macbuf);
-			int item_len;
+			const char *mac;
 
-			if (!mac || !*mac)
-				continue;
-			item_len = snprintf(list + list_len, sizeof(list) - list_len,
-					    "%s%s", (list_len > 0) ? ";" : "", mac);
-			if (item_len < 0 || (size_t)item_len >= sizeof(list) - list_len) {
-				list[list_len] = '\0';
+			errno = 0;
+			mac = mac_conv(wlan_param, i, macbuf);
+			if (!mac || !*mac) {
+				mac_list_status = errno > 0 ? errno : EIO;
 				break;
 			}
-			list_len += (size_t)item_len;
+			mac_list_status = ralink_config_acl_list_append(
+				list, sizeof(list), &list_len, mac);
+			if (mac_list_status != 0)
+				break;
+		}
+
+		if (mac_list_status != 0) {
+			int primary_status = mac_list_status;
+
+			logmessage(LOGNAME,
+				   "cannot build complete Ralink MAC access list for %s (status=%d)",
+				   wlan_param, primary_status);
+			errno = primary_status;
+			ralink_config_discard_atomic(&fp, temp_path);
+			if (sku_transaction_active &&
+			    ralink_config_symlink_transaction_rollback(&sku_transaction) != 0) {
+				logmessage(LOGNAME,
+					   "wireless SKU rollback after MAC access-list failure was incomplete (status=%d)",
+					   errno ? errno : EIO);
+			}
+			errno = primary_status;
+			return -1;
 		}
 	}
 
@@ -1800,7 +1841,7 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 
 	//AccessPolicy1
 	//AccessControlList1
-	if (nvram_wlan_get_int(is_aband, "guest_macrule") == 1)
+	if (auth_snapshot.guest_macrule == 1)
 	{
 		fprintf(fp, "AccessPolicy%d=%d\n", 1, i_val);
 		fprintf(fp, "AccessControlList%d=%s\n", 1, list);

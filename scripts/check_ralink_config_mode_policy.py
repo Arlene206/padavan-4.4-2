@@ -129,6 +129,31 @@ def main() -> None:
     assert "auth_snapshot.guest_crypto" in auth_block
     assert "test_nvram_read_status_distinguishes_absence_from_backend_failure" in test
 
+
+    assert "wl_macmode" in auth_snapshot and "rt_macmode" in auth_snapshot
+    assert "MAX_NUMBER_OF_MAC" in auth_snapshot
+    assert "ralink_config_acl_policy_resolve" in auth_snapshot
+    assert "ralink_config_acl_metadata_resolve" in auth_snapshot
+
+    acl_start = generator.index("//AccessPolicy0")
+    acl_end = generator.index("//AccessPolicy1", acl_start)
+    acl_block = generator[acl_start:acl_end]
+    acl_compact = "".join(acl_block.split())
+    assert "auth_snapshot.access_policy" in acl_compact
+    assert "auth_snapshot.mac_count" in acl_compact
+    assert "mac_conv(wlan_param,i,macbuf)" in acl_compact
+    assert "ralink_config_acl_list_append(" in acl_compact
+    assert "if(!mac||!*mac)" in acl_compact
+    assert "mac_list_status=errno>0?errno:EIO;" in acl_compact
+    assert "list[list_len]='\\0';break;" not in acl_compact
+    assert 'nvram_wlan_get(is_aband,"macmode")' not in acl_compact
+    assert 'nvram_wlan_get_int(is_aband,"macnum_x")' not in acl_compact
+    assert 'nvram_wlan_get_int(is_aband,"guest_macrule")' not in generator
+    assert "auth_snapshot.guest_macrule==1" in generator_compact
+    assert "ralink_config_discard_atomic(&fp,temp_path)" in acl_compact
+    assert "ralink_config_symlink_transaction_rollback(&sku_transaction)" in acl_compact
+    assert "test_acl_list_append_is_bounded_and_never_truncates" in test
+
     wep_start = generator.index('sprintf(list, "%s_key%d", prefix, i_val);')
     wep_end = generator.index("//Key1Type", wep_start)
     wep_block = generator[wep_start:wep_end]

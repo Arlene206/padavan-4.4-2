@@ -123,6 +123,76 @@ test_nvram_read_status_distinguishes_absence_from_backend_failure(void)
     return 0;
 }
 
+
+static int
+test_acl_policy_resolve_preserves_disabled_default_and_valid_modes(void)
+{
+    int access_policy = 99;
+    CHECK(ralink_config_acl_policy_resolve(0, "disabled", &access_policy) == 0);
+    CHECK(access_policy == 0);
+    CHECK(ralink_config_acl_policy_resolve(0, "", &access_policy) == 0);
+    CHECK(access_policy == 0);
+    CHECK(ralink_config_acl_policy_resolve(0, "allow", &access_policy) == 0);
+    CHECK(access_policy == 1);
+    CHECK(ralink_config_acl_policy_resolve(0, "deny", &access_policy) == 0);
+    CHECK(access_policy == 2);
+    return 0;
+}
+
+static int
+test_acl_policy_resolve_fails_closed_on_read_and_value_errors(void)
+{
+    int access_policy = 99;
+    CHECK(ralink_config_acl_policy_resolve(EACCES, "deny", &access_policy) == EACCES);
+    CHECK(access_policy == 0);
+    CHECK(ralink_config_acl_policy_resolve(0, "unexpected", &access_policy) == EINVAL);
+    CHECK(access_policy == 0);
+    CHECK(ralink_config_acl_policy_resolve(0, NULL, &access_policy) == EINVAL);
+    CHECK(access_policy == 0);
+    CHECK(ralink_config_acl_policy_resolve(0, "deny", NULL) == EINVAL);
+    return 0;
+}
+
+static int
+test_acl_metadata_resolve_bounds_count_and_guest_selector(void)
+{
+    int count = -1, guest = -1;
+    CHECK(ralink_config_acl_metadata_resolve(0, 2, 0, 1, 32, &count, &guest) == 0);
+    CHECK(count == 2 && guest == 1);
+    CHECK(ralink_config_acl_metadata_resolve(EIO, 2, 0, 1, 32, &count, &guest) == EIO);
+    CHECK(count == 0 && guest == 0);
+    CHECK(ralink_config_acl_metadata_resolve(0, -1, 0, 0, 32, &count, &guest) == ERANGE);
+    CHECK(count == 0 && guest == 0);
+    CHECK(ralink_config_acl_metadata_resolve(0, 33, 0, 0, 32, &count, &guest) == ERANGE);
+    CHECK(ralink_config_acl_metadata_resolve(0, 1, EACCES, 1, 32, &count, &guest) == EACCES);
+    CHECK(count == 0 && guest == 0);
+    CHECK(ralink_config_acl_metadata_resolve(0, 1, 0, 2, 32, &count, &guest) == EINVAL);
+    CHECK(count == 0 && guest == 0);
+    return 0;
+}
+
+static int
+test_acl_list_append_is_bounded_and_never_truncates(void)
+{
+    char list[40] = "";
+    char small[8] = "";
+    char edge[3] = "AB";
+    size_t length = 0, small_length = 0, edge_length = 2;
+
+    CHECK(ralink_config_acl_list_append(list, sizeof(list), &length, "00:11:22:33:44:55") == 0);
+    CHECK(strcmp(list, "00:11:22:33:44:55") == 0);
+    CHECK(ralink_config_acl_list_append(list, sizeof(list), &length, "AA:BB:CC:DD:EE:FF") == 0);
+    CHECK(strcmp(list, "00:11:22:33:44:55;AA:BB:CC:DD:EE:FF") == 0);
+    CHECK(length == strlen(list));
+    CHECK(ralink_config_acl_list_append(small, sizeof(small), &small_length, "AA:BB:CC:DD:EE:FF") == ENOSPC);
+    CHECK(small_length == 0 && small[0] == '\0');
+    CHECK(ralink_config_acl_list_append(edge, sizeof(edge), &edge_length, "C") == ENOSPC);
+    CHECK(edge_length == 2 && strcmp(edge, "AB") == 0);
+    CHECK(ralink_config_acl_list_append(list, sizeof(list), &length, "") == EINVAL);
+    CHECK(ralink_config_acl_list_append(list, sizeof(list), NULL, "00:11:22:33:44:55") == EINVAL);
+    return 0;
+}
+
 int
 main(void)
 {
@@ -134,6 +204,10 @@ main(void)
     CHECK(test_wep_key_type_resolve_preserves_absent_and_legacy_lengths() == 0);
     CHECK(test_wep_key_type_resolve_fails_closed_on_backend_errors() == 0);
     CHECK(test_nvram_read_status_distinguishes_absence_from_backend_failure() == 0);
-    puts("Ralink checked auth selectors and WEP key-type policy: PASS");
+    CHECK(test_acl_policy_resolve_preserves_disabled_default_and_valid_modes() == 0);
+    CHECK(test_acl_policy_resolve_fails_closed_on_read_and_value_errors() == 0);
+    CHECK(test_acl_metadata_resolve_bounds_count_and_guest_selector() == 0);
+    CHECK(test_acl_list_append_is_bounded_and_never_truncates() == 0);
+    puts("Ralink checked auth, WEP and MAC ACL policy: PASS");
     return 0;
 }

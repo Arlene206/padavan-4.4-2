@@ -6,6 +6,82 @@
 #include <string.h>
 
 /*
+ * Resolve the radio ACL mode without turning a backend read error into
+ * AccessPolicy=0 (which disables both allow and deny filtering).
+ */
+static inline int
+ralink_config_acl_policy_resolve(int read_status, const char *mode,
+                                 int *access_policy)
+{
+    if (!access_policy)
+        return EINVAL;
+    *access_policy = 0;
+    if (read_status != 0)
+        return read_status;
+    if (!mode)
+        return EINVAL;
+    if (!*mode || strcmp(mode, "disabled") == 0)
+        return 0;
+    if (strcmp(mode, "allow") == 0) {
+        *access_policy = 1;
+        return 0;
+    }
+    if (strcmp(mode, "deny") == 0) {
+        *access_policy = 2;
+        return 0;
+    }
+    return EINVAL;
+}
+
+static inline int
+ralink_config_acl_metadata_resolve(int count_status, int mac_count,
+                                   int guest_status, int guest_macrule,
+                                   int max_entries, int *resolved_count,
+                                   int *resolved_guest_rule)
+{
+    if (!resolved_count || !resolved_guest_rule || max_entries <= 0)
+        return EINVAL;
+    *resolved_count = 0;
+    *resolved_guest_rule = 0;
+    if (count_status != 0)
+        return count_status;
+    if (guest_status != 0)
+        return guest_status;
+    if (mac_count < 0 || mac_count > max_entries)
+        return ERANGE;
+    if (guest_macrule != 0 && guest_macrule != 1)
+        return EINVAL;
+    *resolved_count = mac_count;
+    *resolved_guest_rule = guest_macrule;
+    return 0;
+}
+
+/* Append one formatted MAC without ever publishing a truncated ACL. */
+static inline int
+ralink_config_acl_list_append(char *list, size_t list_size,
+                              size_t *list_len, const char *mac)
+{
+    size_t mac_len, separator_len, available;
+
+    if (!list || !list_len || list_size == 0 || !mac || !*mac)
+        return EINVAL;
+    if (*list_len >= list_size || list[*list_len] != '\0')
+        return EINVAL;
+    mac_len = strlen(mac);
+    separator_len = (*list_len > 0) ? 1U : 0U;
+    available = list_size - *list_len;
+    if (available <= separator_len ||
+        mac_len >= available - separator_len)
+        return ENOSPC;
+    if (separator_len)
+        list[(*list_len)++] = ';';
+    memcpy(list + *list_len, mac, mac_len);
+    *list_len += mac_len;
+    list[*list_len] = '\0';
+    return 0;
+}
+
+/*
  * Infer the WEP key encoding only from a successful NVRAM read. An absent
  * optional key or an unrecognized legacy length preserves the existing
  * key_type; a backend error must not publish a config based on stale state.
