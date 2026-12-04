@@ -121,6 +121,64 @@ test_open_does_not_retry_non_eintr_errors(void)
     return 0;
 }
 
+struct fake_open_mode_context {
+    unsigned int failures_remaining;
+    int failure_errno;
+    int calls;
+    int result_fd;
+    int expected_flags;
+    mode_t expected_mode;
+};
+
+static int
+fake_open_with_mode(const char *path, int flags, mode_t mode, void *context)
+{
+    struct fake_open_mode_context *fake =
+        (struct fake_open_mode_context *)context;
+
+    CHECK(path != NULL && path[0] != '\0');
+    CHECK(flags == fake->expected_flags);
+    CHECK(mode == fake->expected_mode);
+    fake->calls++;
+    if (fake->failures_remaining > 0) {
+        fake->failures_remaining--;
+        errno = fake->failure_errno;
+        return -1;
+    }
+    return fake->result_fd;
+}
+
+static int
+test_open_with_mode_retries_eintr_and_preserves_create_flags(void)
+{
+    struct fake_open_mode_context fake = {
+        2, EINTR, 0, 41, O_WRONLY | O_CREAT | O_NOFOLLOW, (mode_t)0600
+    };
+
+    CHECK(rc_io_open_with_mode_retry("/tmp/vpn-lease", fake.expected_flags,
+                                     fake.expected_mode,
+                                     fake_open_with_mode, &fake) == 41);
+    CHECK(fake.calls == 3);
+    return 0;
+}
+
+static int
+test_open_with_mode_retry_budget_is_bounded(void)
+{
+    struct fake_open_mode_context fake = {
+        RC_IO_MAX_EINTR_RETRIES + 2U, EINTR, 0, 41,
+        O_RDWR | O_CREAT | O_NOFOLLOW, (mode_t)0600
+    };
+
+    errno = 0;
+    CHECK(rc_io_open_with_mode_retry("/tmp/vpn-lease", fake.expected_flags,
+                                     fake.expected_mode,
+                                     fake_open_with_mode, &fake) == -1);
+    CHECK(fake.calls == RC_IO_MAX_EINTR_RETRIES + 1U);
+    CHECK(errno == EINTR);
+    return 0;
+}
+
 static int
 test_open_rejects_invalid_arguments(void)
 {
@@ -141,6 +199,8 @@ main(void)
     CHECK(test_open_retries_eintr_without_dropping_security_flags() == 0);
     CHECK(test_open_eintr_retry_budget_is_bounded() == 0);
     CHECK(test_open_does_not_retry_non_eintr_errors() == 0);
+    CHECK(test_open_with_mode_retries_eintr_and_preserves_create_flags() == 0);
+    CHECK(test_open_with_mode_retry_budget_is_bounded() == 0);
     CHECK(test_open_rejects_invalid_arguments() == 0);
     puts("RC bounded EINTR retry policy: PASS");
     return 0;

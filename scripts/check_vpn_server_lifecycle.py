@@ -321,11 +321,22 @@ require(
     "VPN lease O_NOFOLLOW retry regression missing",
 )
 root_lease_clear=body(vpn,"static int\nclear_vpns_lease_file")
+root_lease_clear_compact="".join(root_lease_clear.split())
+require("rc_io_open_with_retry(VPN_SERVER_LEASE_FILE,O_RDONLY|O_NOFOLLOW|O_CLOEXEC,rc_io_system_open,NULL)" in root_lease_clear_compact,
+        "VPN lease clear must retry EINTR without weakening O_NOFOLLOW/CLOEXEC")
+lease_append_compact="".join(lease_append.split())
+require("rc_io_open_with_mode_retry(VPN_SERVER_LEASE_FILE,O_RDWR|O_APPEND|O_CREAT|O_NOFOLLOW,S_IRUSR|S_IWUSR,rc_io_system_open_with_mode,NULL)" in lease_append_compact,
+        "VPN lease append must retry EINTR while preserving O_CREAT mode")
+for lock_open in ("O_WRONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC",
+                  "O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC"):
+    require("rc_io_open_with_mode_retry" in lease_lock and lock_open in lease_lock,
+            "VPN lease lock open must use bounded mode-aware EINTR retry")
+
 require('#define VPN_SERVER_OPENVPN_PID_FILE' in rc_header,
         "shared OpenVPN PID-file path is not declared in rc.h")
 ordered(root_lease_clear, [
     "vpn_server_lease_lock_acquire(VPN_SERVER_LEASE_LOCK_FILE)",
-    "open(VPN_SERVER_LEASE_FILE, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)",
+    "rc_io_open_with_retry(VPN_SERVER_LEASE_FILE,",
     "fstat(lease_fd, &lease_stat)",
     "vpn_server_lease_read_records(input, records, MAX_CLIENTS_NUM,",
     "vpn_server_lease_cleanup_records(records, record_count,",

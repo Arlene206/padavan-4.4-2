@@ -101,7 +101,8 @@ rollback_vpns_lease_append(const struct stat *original, off_t expected_size)
 {
 	int fd, saved_errno;
 	struct stat current;
-	fd = open(VPN_SERVER_LEASE_FILE, O_WRONLY | O_NOFOLLOW);
+	fd = rc_io_open_with_retry(VPN_SERVER_LEASE_FILE, O_WRONLY | O_NOFOLLOW,
+			   rc_io_system_open, NULL);
 	if (fd < 0)
 		return -1;
 	if (fstat(fd, &current) != 0)
@@ -140,9 +141,10 @@ append_vpns_lease_record(const char *record, size_t record_length)
 
 	if (vpn_server_lease_parse_record(record, record_length, &candidate) != 0)
 		return -1;
-	fd = open(VPN_SERVER_LEASE_FILE,
-		  O_RDWR | O_APPEND | O_CREAT | O_NOFOLLOW,
-		  S_IRUSR | S_IWUSR);
+	fd = rc_io_open_with_mode_retry(VPN_SERVER_LEASE_FILE,
+			O_RDWR | O_APPEND | O_CREAT | O_NOFOLLOW,
+			S_IRUSR | S_IWUSR,
+			rc_io_system_open_with_mode, NULL);
 	if (fd < 0)
 		return -1;
 	if (fstat(fd, &original) != 0)
@@ -289,7 +291,9 @@ clear_vpns_lease_file(void)
 	lock_fd = vpn_server_lease_lock_acquire(VPN_SERVER_LEASE_LOCK_FILE);
 	if (lock_fd < 0)
 		return -1;
-	lease_fd = open(VPN_SERVER_LEASE_FILE, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+	lease_fd = rc_io_open_with_retry(VPN_SERVER_LEASE_FILE,
+					 O_RDONLY | O_NOFOLLOW | O_CLOEXEC,
+					 rc_io_system_open, NULL);
 	if (lease_fd < 0) {
 		if (errno != ENOENT)
 			goto failed;

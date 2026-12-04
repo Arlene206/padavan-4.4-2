@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include "lifecycle_lock_retry_policy.h"
+#include "rc_io_retry_policy.h"
 
 #ifndef VPN_SERVER_LEASE_LOCK_FCNTL
 #define VPN_SERVER_LEASE_LOCK_FCNTL fcntl
@@ -51,8 +52,11 @@ vpn_server_lease_lock_acquire_path(const char *path, uid_t owner_uid,
 		errno = EPERM;
 		return -1;
 	}
-	fd = open(path, O_WRONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC |
-		  (prepare ? O_CREAT : 0), S_IRUSR | S_IWUSR);
+	fd = rc_io_open_with_mode_retry(path,
+			O_WRONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC |
+			(prepare ? O_CREAT : 0),
+			S_IRUSR | S_IWUSR,
+			rc_io_system_open_with_mode, NULL);
 	if (fd < 0)
 		return -1;
 	if (fstat(fd, &st) != 0)
@@ -170,8 +174,10 @@ vpn_server_lease_lock_acquire(const char *path)
 		errno = EINVAL;
 		return -1;
 	}
-	fd = open(path, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC,
-		  S_IRUSR | S_IWUSR);
+	fd = rc_io_open_with_mode_retry(path,
+			O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC,
+			S_IRUSR | S_IWUSR,
+			rc_io_system_open_with_mode, NULL);
 	if (fd < 0)
 		return -1;
 	if (fstat(fd, &st) != 0)
