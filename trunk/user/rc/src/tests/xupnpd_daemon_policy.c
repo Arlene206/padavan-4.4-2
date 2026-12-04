@@ -150,6 +150,76 @@ test_wait_interruption_and_invalid_arguments_fail(void)
 		0, scan_process, wait_seconds, &fixture, 0, 0, 0) == EINVAL);
 }
 
+static void
+test_stop_preflight_absent_is_noop(void)
+{
+	int stop_needed = 77;
+
+	assert(xupnpd_daemon_stop_preflight(
+		PROCESS_PRESENCE_ABSENT, 0, &stop_needed) == 0);
+	assert(stop_needed == 0);
+}
+
+static void
+test_stop_preflight_running_requests_identity_stop(void)
+{
+	int stop_needed = 0;
+
+	assert(xupnpd_daemon_stop_preflight(
+		PROCESS_PRESENCE_RUNNING, 0, &stop_needed) == 0);
+	assert(stop_needed == 1);
+}
+
+static void
+test_stop_preflight_unknown_refuses_name_wide_kill(void)
+{
+	int stop_needed = 1;
+
+	assert(xupnpd_daemon_stop_preflight(
+		PROCESS_PRESENCE_UNKNOWN, EACCES, &stop_needed) == EACCES);
+	assert(stop_needed == 0);
+	assert(errno == EACCES);
+
+	stop_needed = 1;
+	assert(xupnpd_daemon_stop_preflight(
+		PROCESS_PRESENCE_UNKNOWN, 0, &stop_needed) == EIO);
+	assert(stop_needed == 0);
+	assert(errno == EIO);
+}
+
+static void
+test_stop_preflight_invalid_state_and_output_fail_closed(void)
+{
+	int stop_needed = 1;
+
+	assert(xupnpd_daemon_stop_preflight(
+		(enum process_presence)99, 0, &stop_needed) == EIO);
+	assert(stop_needed == 0);
+	assert(errno == EIO);
+	assert(xupnpd_daemon_stop_preflight(
+		PROCESS_PRESENCE_RUNNING, 0, NULL) == EINVAL);
+	assert(errno == EINVAL);
+}
+
+static void
+test_stop_postcondition_requires_confirmed_absence(void)
+{
+	assert(xupnpd_daemon_stop_postcondition(
+		PROCESS_PRESENCE_ABSENT, 0) == 0);
+	assert(xupnpd_daemon_stop_postcondition(
+		PROCESS_PRESENCE_RUNNING, 0) == EBUSY);
+	assert(errno == EBUSY);
+	assert(xupnpd_daemon_stop_postcondition(
+		PROCESS_PRESENCE_UNKNOWN, EACCES) == EACCES);
+	assert(errno == EACCES);
+	assert(xupnpd_daemon_stop_postcondition(
+		PROCESS_PRESENCE_UNKNOWN, 0) == EIO);
+	assert(errno == EIO);
+	assert(xupnpd_daemon_stop_postcondition(
+		(enum process_presence)99, 0) == EIO);
+	assert(errno == EIO);
+}
+
 int
 main(void)
 {
@@ -160,6 +230,11 @@ main(void)
 	test_unknown_inventory_fails_closed();
 	test_unknown_without_error_and_invalid_state_fail_closed();
 	test_wait_interruption_and_invalid_arguments_fail();
-	puts("XUPnPD detached-daemon startup postcondition regression: PASS");
+	test_stop_preflight_absent_is_noop();
+	test_stop_preflight_running_requests_identity_stop();
+	test_stop_preflight_unknown_refuses_name_wide_kill();
+	test_stop_preflight_invalid_state_and_output_fail_closed();
+	test_stop_postcondition_requires_confirmed_absence();
+	puts("XUPnPD detached-daemon start/stop process policy regression: PASS");
 	return 0;
 }

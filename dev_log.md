@@ -1,3 +1,10 @@
+## 2026-12-04 — Fail closed on XUPnPD executable uncertainty and verify stop identity
+
+- Found the same optional-daemon lifecycle flaw in XUPnPD: `start_xupnpd()` checked its executable before procfs, and `stop_xupnpd()` returned success without inspecting procfs whenever the executable path looked absent. A stat error or an unlinked executable could hide a live daemon from the public stop path.
+- Added checked `xupnpd_binary_support_status()`; startup now checks process inventory first and only uses executable status after confirming ABSENT. Unexpected stat failures propagate before config/PID-file mutation; a missing executable remains an optional no-op.
+- Stop now uses procfs tri-state preflight, refuses UNKNOWN before `kill_services()`, and requires a fresh ABSENT postcondition. Added pure policy cases for absent/running/unknown/invalid states and integrated `check_xupnpd_startup.py` into the process-lifecycle workflow and its path filters.
+- No router firmware build/hardware result is claimed; exact-head process-lifecycle Actions are required.
+
 ## 2026-12-04 — Correct Adbyby stat-regression marker in firewall contract
 
 - The checked Adbyby snapshot fix's new workflow assertion initially named the regular-file policy test incorrectly. The existing shared test is `test_unexpected_stat_failures_are_propagated`; corrected the exact source-contract marker before interpreting any Actions result. Production source is unchanged.

@@ -849,21 +849,32 @@ start_udpxy(char *wan_ifname)
 
 
 #if defined(APP_XUPNPD)
-int
-is_xupnpd_support(void)
+static int
+xupnpd_binary_support_status(int *supported)
 {
-	return check_if_file_exist("/usr/bin/xupnpd");
+	int status;
+
+	if (!supported) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	*supported = 0;
+	status = check_if_file_exist_status("/usr/bin/xupnpd", supported);
+	if (status < 0)
+		status = errno > 0 ? errno : EIO;
+	if (status != 0) {
+		*supported = 0;
+		errno = status;
+	}
+	return status;
 }
 
 int
-stop_xupnpd(void)
+is_xupnpd_support(void)
 {
-	char* svcs[] = { "xupnpd", NULL };
+	int supported = 0;
 
-	if (!is_xupnpd_support())
-		return 0;
-
-	return kill_services(svcs, 3, 1);
+	return xupnpd_binary_support_status(&supported) == 0 ? supported : 0;
 }
 
 static enum process_presence
@@ -901,11 +912,56 @@ xupnpd_confirm_started(int launch_status)
 }
 
 int
+stop_xupnpd(void)
+{
+	char *svcs[] = { "xupnpd", NULL };
+	enum process_presence process_state;
+	int scan_error = 0, stop_needed = 0;
+	int stop_status, status, saved_errno;
+
+	process_state = xupnpd_process_presence(NULL, &scan_error);
+	status = xupnpd_daemon_stop_preflight(
+		process_state, scan_error, &stop_needed);
+	if (status != 0) {
+		errno = status;
+		logmessage(LOGNAME,
+			   "xupnpd stop refused because process inventory is unknown (status=%d)",
+			   status);
+		return status;
+	}
+	if (!stop_needed)
+		return 0;
+
+	stop_status = kill_services(svcs, 3, 1);
+	if (stop_status != 0) {
+		saved_errno = errno > 0 ? errno :
+			(stop_status > 0 ? stop_status : EIO);
+		errno = saved_errno;
+		logmessage(LOGNAME,
+			   "xupnpd process stop command failed (status=%d errno=%d)",
+			   stop_status, saved_errno);
+		return stop_status;
+	}
+
+	scan_error = 0;
+	process_state = xupnpd_process_presence(NULL, &scan_error);
+	status = xupnpd_daemon_stop_postcondition(process_state, scan_error);
+	if (status != 0) {
+		errno = status;
+		logmessage(LOGNAME,
+			   "xupnpd process remains present or unknown after stop (status=%d)",
+			   status);
+		return status;
+	}
+	return 0;
+}
+
+int
 start_xupnpd(char *wan_ifname)
 {
 	int i, xport = 0, xport_status, xport_enabled, has_daemon, launch_status;
 	int config_status, saved_errno, sync_status, config_fd, scan_error, path_length;
-	int launch_errno;
+	int launch_errno, binary_status, binary_supported = 0;
 	unsigned int sync_interruptions = 0;
 	enum process_presence process_state;
 	int copy_storage, directory_status, copy_status;
@@ -919,9 +975,6 @@ start_xupnpd(char *wan_ifname)
 	char *xdir1[] = { "config", "playlists", NULL };
 	char *xdir2[] = { "plugins", "profiles", NULL };
 	char *xlua[] = { "_http", "_m3u", "_main", "_mime", "_soap", "_ssdp", "_webapp", NULL };
-
-	if (!is_xupnpd_support())
-		return 0;
 
 	/* A missing/empty enable port remains the legacy disabled value (0). */
 	xport_status = rc_wan_nvram_copy_value(net_nvram_get_checked, NULL,
@@ -978,6 +1031,19 @@ start_xupnpd(char *wan_ifname)
 		logmessage(LOGNAME, "xupnpd is already present; refusing duplicate startup");
 		return EBUSY;
 	}
+
+	/* Only a confirmed-absent daemon may use executable presence to decide
+	 * whether this optional service is installed. Preserve stat failures. */
+	binary_status = xupnpd_binary_support_status(&binary_supported);
+	if (binary_status != 0) {
+		errno = binary_status;
+		logmessage(LOGNAME,
+			   "cannot inspect xupnpd executable; refusing startup (status=%d)",
+			   binary_status);
+		return binary_status;
+	}
+	if (!binary_supported)
+		return 0;
 
 	{
 		int status = xupnpd_config_directory_validate("/etc/storage");

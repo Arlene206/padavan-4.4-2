@@ -99,11 +99,38 @@ assert startup.index("xupnpd_config_subdirectory_validate(") < startup.index("if
 presence_scan = function_body(source, "xupnpd_process_presence(void *context, int *scan_error)")
 assert 'process_inventory_scan("xupnpd", &snapshot)' in presence_scan
 assert "process_snapshot_release(&snapshot)" in presence_scan
+binary_helper = function_body(source, "xupnpd_binary_support_status(int *supported)")
+support_wrapper = function_body(source, "is_xupnpd_support(void)")
+assert 'check_if_file_exist_status("/usr/bin/xupnpd", supported)' in " ".join(binary_helper.split())
+assert "errno > 0 ? errno : EIO" in binary_helper
+assert "xupnpd_binary_support_status(&supported)" in support_wrapper
+assert "check_if_file_exist(" not in support_wrapper
+
 startup = function_body(source, "start_xupnpd(char *wan_ifname)")
+assert "if (!is_xupnpd_support())" not in startup
+assert "xupnpd_process_presence(NULL, &scan_error)" in startup
+process_preflight = startup.index("xupnpd_process_presence(NULL, &scan_error)")
+binary_preflight = startup.index("xupnpd_binary_support_status(&binary_supported)", process_preflight)
+binary_error = startup.index("if (binary_status != 0)", binary_preflight)
+binary_absence = startup.index("if (!binary_supported)", binary_error)
+directory_setup = startup.index("xupnpd_config_ensure_directory(dir_dst, 0755)", binary_absence)
+assert process_preflight < binary_preflight < binary_error < binary_absence < directory_setup
+assert startup.index("process_state != PROCESS_PRESENCE_ABSENT") < binary_preflight
 assert startup.index("xupnpd_process_presence(NULL, &scan_error)") < startup.index('unlink("/var/run/xupnpd.pid")')
-assert "process_state != PROCESS_PRESENCE_ABSENT" in startup
 assert startup.count("xupnpd_process_presence(NULL, &scan_error)") == 2
 assert "launch_status = xupnpd_confirm_started(launch_status);" in startup
+
+stop = function_body(source, "stop_xupnpd(void)")
+stop_compact = " ".join(stop.split())
+assert "xupnpd_process_presence(NULL, &scan_error)" in stop
+assert "xupnpd_daemon_stop_preflight(" in stop
+assert "xupnpd_daemon_stop_postcondition(" in stop
+assert "kill_services(svcs, 3, 1)" in stop
+assert "is_xupnpd_support()" not in stop
+assert stop.index("xupnpd_daemon_stop_preflight(") < stop.index("kill_services(svcs, 3, 1)")
+assert stop.index("kill_services(svcs, 3, 1)") < stop.rindex("xupnpd_process_presence(NULL, &scan_error)")
+assert "test_stop_preflight_unknown_refuses_name_wide_kill" in daemon_test
+assert "test_stop_postcondition_requires_confirmed_absence" in daemon_test
 assert "detached_daemon_start_postcondition_with_ops(" in daemon_policy
 assert "detached_daemon_start_postcondition_with_ops(" in detached_policy
 assert "process_presence_start_postcondition(0, state)" in detached_policy
