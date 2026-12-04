@@ -2286,6 +2286,25 @@ jobs:
           assert "presence = read_presence(&verify_error);" in vpn_restore
           assert "firmware_update_service_restore_postcondition_status(" in vpn_restore
           assert "test_restore_postcondition_requires_confirmed_running_state();" in snapshot_test
+          eapol_rollback = rc.split("firmware_update_restore_eapol_service(", 1)[1].split(
+              "static void\\nfirmware_update_restore_background_services", 1
+          )[0]
+          assert "status = start_auth_eapol_if_configured();" in eapol_rollback
+          assert eapol_rollback.index("status = start_auth_eapol_if_configured();") < eapol_rollback.index(
+              "supplicant_presence = process_inventory_scan("
+          )
+          assert "firmware_update_eapol_snapshot_presence(" in eapol_rollback
+          assert "firmware_update_service_restore_postcondition_status(" in eapol_rollback
+          iptv_rollback = rc.split("firmware_update_restore_iptv_service(", 1)[1].split(
+              "static void\\nfirmware_update_restore_usb_printer_service", 1
+          )[0]
+          assert "status = restart_iptv(is_ap_mode);" in iptv_rollback
+          assert iptv_rollback.index("status = restart_iptv(is_ap_mode);") < iptv_rollback.index(
+              "members[i] = process_inventory_scan(process_names[i], &process);",
+              iptv_rollback.index("status = restart_iptv(is_ap_mode);")
+          )
+          assert "firmware_update_service_group_snapshot_presence(" in iptv_rollback
+          assert "firmware_update_service_restore_postcondition_status(" in iptv_rollback
           simple_restore_contracts = {
               "firmware_update_restore_shadowsocks_service": (
                   "firmware_update_start_shadowsocks()",

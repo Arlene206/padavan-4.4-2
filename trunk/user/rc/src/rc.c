@@ -2471,8 +2471,9 @@ firmware_update_restore_iptv_service(
 	enum process_presence members[
 		sizeof(process_names) / sizeof(process_names[0])];
 	enum firmware_update_service_restore_action action;
+	enum process_presence restored_presence;
 	size_t i;
-	int scan_error, is_ap_mode, mode_status, status;
+	int scan_error, is_ap_mode, mode_status, status, restore_status;
 
 	if (!firmware_update_service_snapshot_complete(snapshot) ||
 	    !firmware_update_service_should_restore(
@@ -2515,10 +2516,27 @@ firmware_update_restore_iptv_service(
 	}
 	errno = 0;
 	status = restart_iptv(is_ap_mode);
-	if (status != 0)
+
+	/* The IPTV orchestration may partially succeed; verify the whole group. */
+	scan_error = 0;
+	for (i = 0; i < sizeof(process_names) / sizeof(process_names[0]); i++) {
+		memset(&process, 0, sizeof(process));
+		members[i] = process_inventory_scan(process_names[i], &process);
+		if (members[i] == PROCESS_PRESENCE_UNKNOWN) {
+			scan_error = process.error > 0 ? process.error : EIO;
+			process_snapshot_release(&process);
+			break;
+		}
+		process_snapshot_release(&process);
+	}
+	restored_presence = firmware_update_service_group_snapshot_presence(
+		members, sizeof(members) / sizeof(members[0]));
+	restore_status = firmware_update_service_restore_postcondition_status(
+		status, restored_presence, scan_error);
+	if (restore_status != 0)
 		logmessage(LOGNAME,
-			   "firmware update abort could not restore IPTV proxy group (status=%d)",
-			   status);
+			   "firmware update abort could not restore IPTV proxy group (start=%d, state=%d, scan_error=%d, status=%d)",
+			   status, restored_presence, scan_error, restore_status);
 }
 
 static void
@@ -2554,9 +2572,9 @@ firmware_update_restore_eapol_service(
 	const struct firmware_update_service_snapshot *snapshot)
 {
 	struct process_snapshot supplicant, cli;
-	enum process_presence supplicant_presence, cli_presence;
+	enum process_presence supplicant_presence, cli_presence, restored_presence;
 	enum firmware_update_service_restore_action action;
-	int supplicant_error, cli_error, scan_error, status;
+	int supplicant_error, cli_error, scan_error, status, restore_status;
 
 	if (!firmware_update_service_snapshot_complete(snapshot) ||
 	    !firmware_update_service_should_restore(
@@ -2592,10 +2610,28 @@ firmware_update_restore_eapol_service(
 	/* start_auth_eapol() stops and recreates the pair as one managed unit. */
 	errno = 0;
 	status = start_auth_eapol_if_configured();
-	if (status != 0)
+
+	/* Re-scan both members: the pair is restored only when both are live. */
+	memset(&supplicant, 0, sizeof(supplicant));
+	supplicant_presence = process_inventory_scan(
+		"wpa_supplicant", &supplicant);
+	supplicant_error = supplicant.error;
+	process_snapshot_release(&supplicant);
+
+	memset(&cli, 0, sizeof(cli));
+	cli_presence = process_inventory_scan("wpa_cli", &cli);
+	cli_error = cli.error;
+	process_snapshot_release(&cli);
+	restored_presence = firmware_update_eapol_snapshot_presence(
+		supplicant_presence, cli_presence);
+	scan_error = supplicant_presence == PROCESS_PRESENCE_UNKNOWN ?
+		supplicant_error : cli_error;
+	restore_status = firmware_update_service_restore_postcondition_status(
+		status, restored_presence, scan_error);
+	if (restore_status != 0)
 		logmessage(LOGNAME,
-			   "firmware update abort could not restore EAPOL authentication (status=%d)",
-			   status);
+			   "firmware update abort could not restore EAPOL authentication (start=%d, supplicant=%d, wpa_cli=%d, scan_error=%d, status=%d)",
+			   status, supplicant_presence, cli_presence, scan_error, restore_status);
 }
 
 static void
