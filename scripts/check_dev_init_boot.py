@@ -324,6 +324,32 @@ assert "test_first_write_failure_keeps_source" in legacy_migration_test
 assert "test_later_write_failure_keeps_source" in legacy_migration_test
 assert "test_unset_failure_is_reported" in legacy_migration_test
 assert "status != 0" in legacy_migration_policy
+legacy_cleanup = c_function(
+    rc, "nvram_cleanup_obsolete_legacy_key(const char *name, int *changed)"
+)
+assert "rc_nvram_legacy_cleanup_obsolete" in legacy_cleanup
+legacy_cleanup_reader = c_function(
+    rc, "nvram_legacy_cleanup_read_presence(void *context, const char *name,"
+)
+assert "nvram_legacy_get_copy(name, &value)" in legacy_cleanup_reader
+assert "if (found < 0)" in legacy_cleanup_reader
+assert "return -found;" in legacy_cleanup_reader
+legacy_migration_loop = legacy_migration.split(
+    "int cleanup_status = 0;", 1
+)[1].split("return 0;", 1)[0]
+assert "key_status = nvram_cleanup_obsolete_legacy_key(" in legacy_migration_loop
+assert "if (cleanup_status == 0)" in legacy_migration_loop
+assert "goto failed;" in legacy_migration_loop
+for case in (
+    "test_obsolete_cleanup_absent_key_is_a_noop",
+    "test_obsolete_cleanup_removes_only_a_confirmed_key",
+    "test_obsolete_cleanup_read_error_preserves_key",
+    "test_obsolete_cleanup_unset_error_is_propagated",
+    "test_obsolete_cleanup_rejects_invalid_presence_and_arguments",
+):
+    assert case in legacy_migration_test and case + "() == 0" in legacy_migration_test
+assert "struct rc_nvram_legacy_cleanup_ops" in legacy_migration_policy
+assert "if (status != 0)" in legacy_migration_policy
 migration_call = router.index("nvram_convert_old_params(&legacy_migration_changed)")
 defaults_call = router.index("nvram_need_commit = nvram_restore_defaults();")
 assert migration_call < defaults_call

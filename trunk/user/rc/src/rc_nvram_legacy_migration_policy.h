@@ -12,6 +12,11 @@ struct rc_nvram_legacy_migration_ops {
 	int (*unset)(void *context, const char *name);
 };
 
+struct rc_nvram_legacy_cleanup_ops {
+	int (*read_presence)(void *context, const char *name, int *present);
+	int (*unset)(void *context, const char *name);
+};
+
 /* Publish every replacement before deleting the only remaining source key. */
 static inline int
 rc_nvram_legacy_publish_then_unset(
@@ -43,6 +48,32 @@ rc_nvram_legacy_publish_then_unset(
 			return status;
 	}
 	status = ops->unset(context, source_key);
+	if (status != 0)
+		return status;
+	*changed = 1;
+	return 0;
+}
+
+/* Remove an obsolete key only after its presence was checked successfully. */
+static inline int
+rc_nvram_legacy_cleanup_obsolete(
+	const struct rc_nvram_legacy_cleanup_ops *ops,
+	void *context, const char *name, int *changed)
+{
+	int present = 0;
+	int status;
+
+	if (!ops || !ops->read_presence || !ops->unset ||
+	    !name || !name[0] || !changed)
+		return EINVAL;
+	status = ops->read_presence(context, name, &present);
+	if (status != 0)
+		return status;
+	if (present != 0 && present != 1)
+		return EINVAL;
+	if (!present)
+		return 0;
+	status = ops->unset(context, name);
 	if (status != 0)
 		return status;
 	*changed = 1;

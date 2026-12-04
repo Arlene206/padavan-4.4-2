@@ -1,3 +1,10 @@
+## 2026-12-03 — Fail closed on obsolete NVRAM cleanup errors
+
+- `nvram_cleanup_obsolete_legacy_key()` previously logged checked-read and `nvram_unset()` failures but returned no status. `nvram_convert_old_params()` therefore reported success and allowed router startup to continue with an incomplete legacy-key migration.
+- The cleanup path now distinguishes absent, present, and read-error results; it never unsets after an uncertain read, propagates unset failures, attempts all independent obsolete-key cleanups, and returns the first failure to the existing fatal migration gate before NVRAM defaults are restored.
+- Added injectable cleanup callbacks and regressions for absent/present keys, lookup failure, unset failure, invalid presence results, and invalid arguments. The Process workflow already compiles this test with GNU89, ASan and UBSan and runs the PID 1/RC source contract.
+- Local GNU89 ASan/UBSan policy smoke test passed. Exact-head Actions are pending; no MIPS firmware/TRX or physical-router result is claimed.
+
 ## 2026-12-03 — Fail RAETH probe when MTK ESW control registration fails
 
 - `rather_probe()` previously ignored `esw_ioctl_init()` after publishing the netdevice. A fixed-major `register_chrdev()` failure therefore left Ethernet registered but the switch ioctl device and link-status hook unavailable, with no probe error.

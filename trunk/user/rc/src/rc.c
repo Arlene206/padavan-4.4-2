@@ -751,25 +751,36 @@ nvram_migrate_legacy_front_leds(int *changed)
 	free(source_value);
 	return status;
 }
-static void
-nvram_cleanup_obsolete_legacy_key(const char *name, int *changed)
+static int
+nvram_legacy_cleanup_read_presence(void *context, const char *name,
+				   int *present)
 {
 	char *value = NULL;
-	int found, status;
+	int found;
+
+	(void)context;
+	if (!present)
+		return EINVAL;
 	found = nvram_legacy_get_copy(name, &value);
 	free(value);
-	if (found <= 0) {
-		if (found < 0)
-			logmessage(LOGNAME, "Unable to inspect obsolete NVRAM key %s (status=%d)",
-				   name, -found);
-		return;
-	}
-	status = nvram_legacy_unset(NULL, name);
-	if (status == 0)
-		*changed = 1;
-	else
-		logmessage(LOGNAME, "Unable to remove obsolete NVRAM key %s (status=%d)",
-			   name, status);
+	if (found < 0)
+		return -found;
+	if (found > 1)
+		return EIO;
+	*present = found;
+	return 0;
+}
+
+static const struct rc_nvram_legacy_cleanup_ops nvram_legacy_cleanup_ops = {
+	nvram_legacy_cleanup_read_presence,
+	nvram_legacy_unset
+};
+
+static int
+nvram_cleanup_obsolete_legacy_key(const char *name, int *changed)
+{
+	return rc_nvram_legacy_cleanup_obsolete(
+		&nvram_legacy_cleanup_ops, NULL, name, changed);
 }
 static int
 nvram_convert_old_params(int *changed)
@@ -805,12 +816,30 @@ nvram_convert_old_params(int *changed)
 		NULL, 0, changed);
 	if (status != 0)
 		goto failed;
-	for (i = 0; i < sizeof(obsolete_keys) / sizeof(obsolete_keys[0]); ++i)
-		nvram_cleanup_obsolete_legacy_key(obsolete_keys[i], changed);
+	{
+		int cleanup_status = 0;
+
+		for (i = 0; i < sizeof(obsolete_keys) / sizeof(obsolete_keys[0]); ++i) {
+			int key_status = nvram_cleanup_obsolete_legacy_key(
+				obsolete_keys[i], changed);
+
+			if (key_status != 0) {
+				logmessage(LOGNAME,
+					   "Unable to migrate obsolete NVRAM key %s (status=%d)",
+					   obsolete_keys[i], key_status);
+				if (cleanup_status == 0)
+					cleanup_status = key_status;
+			}
+		}
+		if (cleanup_status != 0) {
+			status = cleanup_status;
+			goto failed;
+		}
+	}
 	return 0;
 failed:
 	logmessage(LOGNAME,
-		   "Router initialization stopped: legacy NVRAM migration failed (status=%d); original keys are retained",
+		   "Router initialization stopped: legacy NVRAM migration failed (status=%d); affected source keys are retained",
 		   status);
 	return status;
 }
