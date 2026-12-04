@@ -317,6 +317,23 @@ vpn_server_lease_cleanup_records(
 	return 0;
 }
 
+static inline int
+vpn_server_lease_fsync_with_retry(int fd)
+{
+	unsigned int interruptions = 0;
+
+	if (fd < 0) {
+		errno = EBADF;
+		return -1;
+	}
+	for (;;) {
+		if (fsync(fd) == 0)
+			return 0;
+		if (!rc_io_retry_on_eintr(errno, &interruptions))
+			return -1;
+	}
+}
+
 /* Append through O_APPEND and force filesystem state out before close(). */
 static inline int
 vpn_server_lease_append_record(int fd, const char *record, size_t record_length)
@@ -342,15 +359,7 @@ vpn_server_lease_append_record(int fd, const char *record, size_t record_length)
 		rc_io_retry_progress(&interruptions);
 		written += (size_t)result;
 	}
-	{
-		unsigned int sync_interruptions = 0;
-
-		while (fsync(fd) != 0) {
-			if (!rc_io_retry_on_eintr(errno, &sync_interruptions))
-				return -1;
-		}
-	}
-	return 0;
+	return vpn_server_lease_fsync_with_retry(fd);
 }
 
 

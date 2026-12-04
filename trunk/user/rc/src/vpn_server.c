@@ -112,7 +112,8 @@ rollback_vpns_lease_append(const struct stat *original, off_t expected_size)
 		errno = ESTALE;
 		goto failed;
 	}
-	if (ftruncate(fd, original->st_size) != 0 || fsync(fd) != 0)
+	if (ftruncate(fd, original->st_size) != 0 ||
+	    vpn_server_lease_fsync_with_retry(fd) != 0)
 		goto failed;
 	if (close(fd) != 0)
 		return -1;
@@ -227,7 +228,8 @@ failed:
 		(void)close(read_fd);
 	if (fd >= 0) {
 		if (append_started &&
-		    (ftruncate(fd, original.st_size) != 0 || fsync(fd) != 0))
+		    (ftruncate(fd, original.st_size) != 0 ||
+		     vpn_server_lease_fsync_with_retry(fd) != 0))
 			logmessage(VPNS_LOG_NAME,
 				   "cannot roll back failed VPN lease append (errno=%d)",
 				   errno ? errno : EIO);

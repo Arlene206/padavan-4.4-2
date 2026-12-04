@@ -404,8 +404,15 @@ ordered(lease_append,[
     "if (result <= 0)",
     "rc_io_retry_progress(&interruptions)",
     "written += (size_t)result",
-    "fsync(fd)"
+    "vpn_server_lease_fsync_with_retry(fd)"
 ],"VPN lease append must bound consecutive EINTR retries")
+lease_fsync=body(lease_policy,"vpn_server_lease_fsync_with_retry(int fd)")
+ordered(lease_fsync, [
+    "if (fd < 0)",
+    "fsync(fd)",
+    "rc_io_retry_on_eintr(errno, &interruptions)"
+], "VPN lease append and rollback fsync must retry bounded EINTR failures")
+
 require("lease_test_write_eintr_remaining = 3" in lease_policy_test and
         "RC_IO_MAX_EINTR_RETRIES + 1U" in lease_policy_test and
         "lease_test_write_calls" in lease_policy_test and

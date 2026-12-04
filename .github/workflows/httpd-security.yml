@@ -5799,7 +5799,8 @@ jobs:
           assert "if (already_present)" in lease_append and "return 1;" in lease_append
           assert "vpn_server_lease_append_record(fd, record, record_length)" in lease_append
           assert "ftruncate(fd, original.st_size)" in lease_append
-          assert "fsync(fd)" in lease_append
+          assert "vpn_server_lease_fsync_with_retry(fd)" in lease_append
+          assert "vpn_server_lease_fsync_with_retry(fd)" in rollback
           assert "rollback_vpns_lease_append(&original, expected_size)" in lease_append
           assert "current.st_ino != original->st_ino" in rollback
           lease_clear = vpn_server[lease_clear_start:vpn_server.index("\nstatic int", lease_clear_start)]
