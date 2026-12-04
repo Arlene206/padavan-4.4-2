@@ -6,35 +6,27 @@ Resume from live repository state; do not repeat completed audits. For each logi
 
 ## Repository state
 
-- Parent for current probe lifecycle fix: `48d6fedde118646588265eb2690964bdcb3c0f63`.
+- Current main before this handoff checkpoint: `82eebb05e3511a436af02eddf9c9aa0514a48a45`; source-fix parent: `cdc8ba72a63e927c0f988b0162bde35183eab561`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- `04ceb0d350e784e51622762ea963e83238e39c04` fixes VLAN-create rollback bookkeeping so a port-only restore failure cannot mark a successfully restored VLAN row for later deletion.
-- `79de34bdc032522f7d485f4384bf24d6839d64d1` normalizes positive rollback callback statuses before diagnostics. Exact Switch CLI #47239173802 and XY-C1 #47239173714 remained `in_progress` at the last poll; their jobs have no published steps yet. The exact-SHA NVRAM, AI handoff, MiniUPnP select/NFQUEUE/UDP, 802.1x and Workflow Size Guard checks passed.
-- `7b0457b8e44c4488f658ad8e40c1d5c875b8e8ee` propagates `esw_ioctl_init_post()` failure from `ei_open()` to its existing `fail_open` cleanup before forwarding and queue startup.
-- Earlier B-WAN commits `aeb7b6057a60e6075e8f66d3350e829d0a0fd39b`, `b43f8d619ba09055e6941b66db63a77588b40fcc`, and `abed2fd36f6fce2666e51518000374d995650a24` briefly added a duplicate map; later source tracing proved `ioctl_mt762x.c` includes `ioctl.c`, which already contains the canonical 11 port/rule assignments and VID1/VID2 pool seeds. `7e8acaceaba9b23d81d00caa6456a679b8793bb2` corrected the intermediate duplicate-map test anchor.
-- `48d6fedde118646588265eb2690964bdcb3c0f63` removes that duplicate map and hardens the canonical helper in `ioctl.c`: one-time idempotent initialization under `esw_access_mutex`, reset during uninit, and a safe init-post fallback for the ndo_open path.
-- Manual source-contract checks on `48d6fed` passed for all eleven canonical map entries, VID1/VID2 seed bits, mutex guard, one-time flag, teardown reset, init-post ordering, and netdevice publication ordering. These are source inspections, not Actions results.
-- Exact-head Actions for `48d6fed` did not produce a GitHub Actions workflow run at the last poll; only a queued Cloudflare Workers/Pages suite was visible with zero check runs. Do not claim CI PASS for it.
-- Earlier Switch CLI #47238351424 on `04ceb0d` failed the positive rollback-status normalization assertion; `79de34b` is the follow-up fix, but its exact-head run remains pending.
+- `cdc8ba72a63e927c0f988b0162bde35183eab561` moves MTK ESW control initialization before RAETH netdevice registration, propagates initialization failures, and unwinds the switch-control registration if netdevice registration fails.
+- `82eebb05e3511a436af02eddf9c9aa0514a48a45` fixes an RC boot gate: obsolete legacy NVRAM cleanup previously logged read/unset errors but discarded the status, so `nvram_convert_old_params()` could return success after an incomplete cleanup. The cleanup now distinguishes absent/present/read-error, never unsets after an uncertain read, propagates delete failures, attempts every independent obsolete-key cleanup, preserves the first failure, and routes it to the existing fatal legacy-migration gate before NVRAM defaults are restored.
+- The `82eebb` commit adds injectable cleanup callbacks and regression coverage for absent and present keys, read failure, unset failure, invalid presence results, and invalid arguments. `scripts/check_dev_init_boot.py` now verifies the production read/cleanup path, first-error aggregation and each regression case. The existing Process lifecycle workflow compiles this test with GNU89, ASan and UBSan; the XY-C1 firmware workflow watches the affected RC policy and source paths.
+- Local validation actually performed: a standalone GNU89 `-Wall -Wextra -Werror -fsanitize=address,undefined` callback-policy smoke test passed. The complete committed `rc_nvram_legacy_migration_policy.c` suite was not run locally.
+- Exact-head CI for `82eebb`: `fetch_commit_workflow_runs(event=push)` returned no workflow runs; Actions run search for that SHA also returned none; combined commit statuses were empty. The only visible check suite was Cloudflare Workers and Pages `127763596499`, queued with no conclusion. Do not report GitHub Actions PASS.
+- Exact-head CI for its parent `cdc8ba7` also had no GitHub Actions run at the last poll. The 2026-12-03 handoff should treat the absent Actions runs as the P0 exact-SHA CI trigger/visibility blocker, not as a pass or test failure.
+- Older `79de34bdc032522f7d485f4384bf24d6839d64d1` still had Switch CLI #47239173802 and XY-C1 #47239173714 in progress, with no conclusion at the last poll. Its AI handoff, NVRAM transaction, MiniUPnP select/NFQUEUE/UDP, 802.1x and Workflow Size Guard checks had succeeded. These are ancestor results, not validation of `82eebb`.
+- No MIPS firmware/TRX or physical-router L4 validation is claimed for the current RC cleanup or RAETH probe changes. Physical-router L4 remains NOT VERIFIED.
 
-## Active task — make MTK ESW control initialization mandatory before netdevice publication
+## Closed task — obsolete legacy NVRAM cleanup must fail closed
 
-- `rather_probe()` previously called `esw_ioctl_init()` after `register_netdev()` and discarded its return. A `register_chrdev()` failure could leave the network device exposed with no switch ioctl device/link-status hook, while probe still returned success.
-- The current change moves `esw_ioctl_init()` before `register_netdev()`, checks and logs the error, and aborts through the existing `err_free_dev` path if switch control cannot be registered.
-- If `register_netdev()` subsequently fails, probe unwinds a successfully initialized ESW control device before freeing resources.
-- If `register_chrdev()` itself fails, `esw_ioctl_init()` clears the one-time `g_bwan_member_initialized` flag under the same mutex, allowing a later probe attempt to rebuild state.
-- Switch CLI source contracts now check init-before-publication ordering, the failure branch, cleanup ordering and the helper-state reset.
-
-## Verification boundary
-
-- The current probe lifecycle patch has not yet run through Actions; no compile or CI pass is claimed.
-- The `48d6fed` source-contract inspection passed manually, but no Actions run was created for that exact SHA.
-- On `79de34b`, Switch CLI #47239173802 and XY-C1 #47239173714 remained pending with no job-step logs at the last poll.
-- XY-C1 firmware/TRX and physical-router L4 remain NOT VERIFIED for the new MTK ESW changes.
+- The defect and regression are committed in `82eebb05e3511a436af02eddf9c9aa0514a48a45`.
+- The migration callback preserves the original error status and will not call unset unless the checked read completed and confirmed presence. Successful cleanups set `changed`; read/unset errors leave the affected key untouched.
+- The outer migration loop runs independent cleanups, keeps the first nonzero status, then enters the existing failure path. `init_router()` already treats nonzero migration status as fatal before defaults restoration/commit.
+- Do not reopen this slice unless the exact Actions test exposes a concrete failure.
 
 ## Exact first action for the next GPT
 
-Poll exact-head Switch CLI and XY-C1 checks for the current probe lifecycle commit, plus the outstanding `79de34b` runs. Inspect completed logs. Continue with another source-proven MTK ESW/RAETH issue without repeating the VLAN transaction or B-WAN mapping audits.
+Poll exact-head Actions for `82eebb05e3511a436af02eddf9c9aa0514a48a45` and `cdc8ba72a63e927c0f988b0162bde35183eab561`; inspect any completed job logs. The affected workflows are active and their path filters include the changed files, but no run was created at the last poll. If the event remains absent, record the blocker without claiming PASS, then continue with a separate source-proven P1 RC/PID1/service-lifecycle defect. Do not repeat the MTK ESW probe lifecycle or obsolete NVRAM cleanup audits.
 
 ## Documentation anti-churn guard
 
