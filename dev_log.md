@@ -1,3 +1,11 @@
+## 2026-12-05 04:56 UTC+8 — Correct final IPTV source-check assertions
+
+- The AP shell regression passed in Process run `47420603699` on `b9904b8b98ed458696dbfb2aab1f1924acc7fa72`, including the new partial-output plus nonzero `ps` failure injection. The overall run then failed at the separate inline LAN integration checker, whose XUPnPD and UDPXY body extractions still targeted public mutex wrappers. Updated both to `*_locked` implementations.
+- Storage run `47420816134` on `fcd506a39780321116c8ecf34794f306d90e177a` failed the compound IPTV restart contract at line1439. Reinspection shows the remaining stale assertion was the AP-mode UDPXY status call `start_udpxy(IFNAME_BR)`; the XUPnPD assertion was already updated. Corrected the UDPXY call expectation to `start_udpxy_locked(IFNAME_BR)`.
+- Corrected the prior interim diagnosis in SESSION_HANDOFF: the storage assertion failure was UDPXY, not XUPnPD. No firmware C or installed shell source changed in this checker-only slice.
+- XY-C1 AP-source run #47420603773 was still running at last poll (Build #43 in progress, TRX #44 and artifact #45 pending); AP monitor regression itself is PASS, but firmware L3 has not yet been established on b990.
+- Base main SHA: `fcd506a39780321116c8ecf34794f306d90e177a`; resulting commit: THIS COMMIT. Beijing time: 2026-12-05 04:56 UTC+8.
+
 ## 2026-12-05 04:46 UTC+8 — Finish IPTV locked-helper source-check alignment
 
 - The corrected storage checker on `cc587a9c5b966e6b9368e264afcf00e598ff0082` advanced past its former missing `stop_igmpproxy_with_viptv()` failure and passed the storage caller-graph checks, then failed at line 1439 because one AP-mode restart assertion still expected `start_xupnpd(IFNAME_BR)`. The actual transaction correctly invokes `start_xupnpd_locked(IFNAME_BR)` while already holding the lifecycle lock.

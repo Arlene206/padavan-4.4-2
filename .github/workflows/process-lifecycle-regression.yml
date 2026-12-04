@@ -2613,7 +2613,7 @@ jobs:
           assert "nvram_safe_get(" not in hostname
           assert "return NULL;" in hostname
 
-          xupnpd = body(net, "start_xupnpd(char *wan_ifname)")
+          xupnpd = body(net, "start_xupnpd_locked(char *wan_ifname)")
           xupnpd_compact = " ".join(xupnpd.split())
           assert "char tmp1[128], tmp2[128], line[256], lan_addr[16], xport_text[16];" in xupnpd
           assert 'rc_wan_nvram_copy_value(net_nvram_get_checked, NULL, "lan_ipaddr_t", lan_addr, sizeof(lan_addr))' in xupnpd_compact
@@ -2647,7 +2647,7 @@ jobs:
           assert 'snprintf(line, sizeof(line), "%scfg.udpxy_url=' in xupnpd
           assert "test_hostname_fallback_is_owned_across_cache_reuse" in bridge_init_regression
           assert "test_xupnpd_lan_address_is_owned_across_port_reads" in bridge_init_regression
-          udpxy = body(net, "start_udpxy(char *wan_ifname)")
+          udpxy = body(net, "start_udpxy_locked(char *wan_ifname)")
           udpxy_compact = " ".join(udpxy.split())
           udpxy_port_policy = udpxy_compact.index("iptv_proxy_enable_port_status(port, &port_enabled)")
           udpxy_disabled_gate = udpxy_compact.index("if (!port_enabled)")

@@ -1448,7 +1448,7 @@ require("net_iptv_proxy_nvram_settings_read(&proxy_settings)" in iptv_restart an
         "return rc_first_service_start_status(start_status, stop_status);" in iptv_restart and
         iptv_restart.index("return rc_first_service_start_status(start_status, stop_status);") <
         iptv_restart.index("start_udpxy_locked(IFNAME_BR)") and
-        "start_status = rc_first_service_start_status(start_status, start_udpxy(IFNAME_BR));" in iptv_restart and
+        "start_status = rc_first_service_start_status(start_status, start_udpxy_locked(IFNAME_BR));" in iptv_restart and
         "start_status = rc_first_service_start_status(start_status, start_xupnpd_locked(IFNAME_BR));" in iptv_restart and
         "return start_status;" in iptv_restart,
         "IPTV restart must preflight/reuse proxy settings and preserve bridge, stop and launch results")
