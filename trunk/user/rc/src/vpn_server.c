@@ -179,7 +179,6 @@ append_vpns_lease_record(const char *record, size_t record_length)
 			goto failed;
 		if (match_status > 0)
 			already_present = 1;
-		++record_count;
 	}
 	if (line_status < 0)
 		goto failed;

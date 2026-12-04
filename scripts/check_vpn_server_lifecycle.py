@@ -372,6 +372,9 @@ ordered(lease_append, [
 require("vpn_server_lease_record_count_increment" in lease_policy and
         "test_lease_record_count_limit_is_fail_closed" in lease_policy_test,
         "VPN lease inventory row-count bound regression missing")
+require("vpn_server_lease_record_count_increment(&record_count," in lease_append and
+        "++record_count;" not in lease_append,
+        "VPN lease append must count each validated row exactly once")
 ordered(lease_prune, [
     "vpn_server_lease_read_line(",
     "vpn_server_lease_record_count_increment(&record_count,",
