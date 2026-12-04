@@ -50,7 +50,7 @@ def function_body(source: str, signature: str) -> str:
 net = Path("trunk/user/rc/src/net.c").read_text()
 services = Path("trunk/user/rc/src/services_ex.c").read_text()
 header = Path("trunk/user/rc/src/rc.h").read_text()
-policy = Path("trunk/user/rc/src/upnp_restart_policy.h").read_text()
+policy = Path("trunk/user/rc/src/miniupnpd_daemon_policy.h").read_text()
 tests = Path("trunk/user/rc/src/tests/upnp_restart_policy.c").read_text()
 
 restart = function_body(net, "restart_firewall(void)")
@@ -65,7 +65,7 @@ assert "int restart_firewall_with_upnp_lifecycle_lock(void);" in header
 
 lock = guarded.index("miniupnpd_lifecycle_lock_acquire()")
 scan = guarded.index("miniupnpd_process_presence(&scan_error)")
-preflight = guarded.index("rc_upnp_firewall_restart_preflight_status(")
+preflight = guarded.index("miniupnpd_firewall_restart_preflight_status(")
 restore = guarded.index("restart_firewall_rules(&router_mode)")
 refresh = guarded.index("update_upnp_locked(")
 release = guarded.rindex("miniupnpd_lifecycle_lock_finish(")
@@ -74,10 +74,8 @@ assert "if (preflight_status != 0)" in guarded
 assert "preserving existing UPnP mappings" in guarded
 assert "update_upnp_with_start_policy(" not in guarded
 
-assert "rc_upnp_firewall_restart_preflight_status" in policy
-assert "PROCESS_PRESENCE_UNKNOWN" in policy
-assert "PROCESS_PRESENCE_RUNNING" in policy
-assert "PROCESS_PRESENCE_ABSENT" in policy
+assert "miniupnpd_firewall_restart_preflight_status" in policy
+assert "miniupnpd_presence_error(state, scan_error)" in policy
 assert "PROCESS_PRESENCE_UNKNOWN, EACCES" in tests
 assert "(enum process_presence)9" in tests
 

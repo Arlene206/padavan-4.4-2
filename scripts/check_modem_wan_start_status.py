@@ -44,6 +44,7 @@ VPN_CLIENT_SOURCE = (RC / "vpn_client.c").read_text()
 SERVICES_EX_SOURCE = (RC / "services_ex.c").read_text()
 UPNP_POLICY_SOURCE = (RC / "upnp_restart_policy.h").read_text()
 UPNP_TEST_SOURCE = (RC / "tests/upnp_restart_policy.c").read_text()
+MINIUPNPD_DAEMON_POLICY_SOURCE = (RC / "miniupnpd_daemon_policy.h").read_text()
 SERVICES_USB_SOURCE = (RC / "services_usb.c").read_text()
 RC_SOURCE = (RC / "rc.c").read_text()
 HEADER = (RC / "rc.h").read_text()
@@ -1294,18 +1295,38 @@ assert "test_modem_hotplug_retry_mask_preserves_failed_and_coalesced_events" in 
 ).read_text()
 
 firewall_restart = compact(body(NET_SOURCE, "restart_firewall(void)"))
+guarded_firewall_restart = compact(
+    body(SERVICES_EX_SOURCE, "restart_firewall_with_upnp_lifecycle_lock(void)")
+)
 firewall_rules = compact(body(NET_SOURCE, "restart_firewall_rules(int *router_mode)"))
 assert "int restart_firewall(void);" in HEADER
+assert "int restart_firewall_with_upnp_lifecycle_lock(void);" in HEADER
 assert "int restart_firewall_rules(int *router_mode);" in HEADER
-assert "int update_upnp_no_start(void);" in HEADER
-assert "firewall_status = restart_firewall_rules(&router_mode);" in firewall_restart
-assert "if (!router_mode) return firewall_status;" in firewall_restart
-assert "upnp_status = firewall_status == 0 ? update_upnp() : update_upnp_no_start();" in firewall_restart
-assert "if (upnp_status != 0)" in firewall_restart
+assert "return restart_firewall_with_upnp_lifecycle_lock();" in firewall_restart
+assert "miniupnpd_lifecycle_lock_acquire()" in guarded_firewall_restart
+assert "miniupnpd_process_presence(&scan_error)" in guarded_firewall_restart
+assert "preflight_status = miniupnpd_firewall_restart_preflight_status(" in guarded_firewall_restart
+assert "firewall_status = restart_firewall_rules(&router_mode);" in guarded_firewall_restart
+assert "update_upnp_locked(1)" in guarded_firewall_restart
+assert "update_upnp_locked(0)" in guarded_firewall_restart
+assert "miniupnpd_lifecycle_lock_finish(" in guarded_firewall_restart
+assert "status = get_ap_mode_status(&is_ap_mode);" in guarded_firewall_restart
+assert "if (is_ap_mode) return 0;" in guarded_firewall_restart
+assert (
+    guarded_firewall_restart.index("miniupnpd_lifecycle_lock_acquire()")
+    < guarded_firewall_restart.index("miniupnpd_process_presence(&scan_error)")
+    < guarded_firewall_restart.index(
+        "preflight_status = miniupnpd_firewall_restart_preflight_status("
+    )
+    < guarded_firewall_restart.index("firewall_status = restart_firewall_rules(&router_mode);")
+    < guarded_firewall_restart.index("update_upnp_locked(")
+    < guarded_firewall_restart.rindex("miniupnpd_lifecycle_lock_finish(")
+)
+assert "miniupnpd_firewall_restart_preflight_status" in MINIUPNPD_DAEMON_POLICY_SOURCE
+assert "miniupnpd_presence_error(state, scan_error)" in MINIUPNPD_DAEMON_POLICY_SOURCE
 assert "status = get_ap_mode_status(&is_ap_mode);" in firewall_rules
 assert "if (is_ap_mode) return 0;" in firewall_rules
 assert "status = start_firewall_ex();" in firewall_rules
-assert "return rc_first_service_start_status(firewall_status, upnp_status);" in firewall_restart
 
 notify = compact(body(RC_SOURCE, "handle_notifications(void)"))
 for marker in (

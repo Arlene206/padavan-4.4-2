@@ -1,3 +1,9 @@
+## 2026-12-04 — Move MiniUPnP preflight policy to its owning daemon header
+
+- Exact-head Firewall Startup run #47249382716 passed the new UPnP C policy and ordering check, then the existing `check_modem_wan_start_status.py` failed because it still asserted the former inline `restart_firewall()` implementation. Replaced that stale source contract with checks for the locked helper, preflight-before-restore ordering, and refresh-under-lock.
+- XY-C1 run #47249381935 failed compiling because the first patch added `process_inventory.h` to generic `upnp_restart_policy.h`, whose broad consumers do not all have the shared include path. Moved the preflight adapter into `miniupnpd_daemon_policy.h`, which already owns the process-presence type and error mapping, and kept the generic policy header dependency-free.
+- No new runtime behavior beyond the preceding firewall fix. Re-run exact-head Firewall and XY-C1 workflows after this correction; no firmware L3 or hardware L4 pass is claimed here.
+
 ## 2026-12-04 — Preflight and serialize MiniUPnP around firewall rebuild
 
 - The firewall builder recreates IPv4 filter/NAT tables and flushes MiniUPnP dynamic chains before `restart_firewall()` requests a lease reload. Previously, a failing/UNKNOWN process inventory was discovered only after the destructive table restore: the daemon correctly refused to signal an unverified process, but existing port mappings had already been removed.

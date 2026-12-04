@@ -3457,7 +3457,7 @@ restart_firewall_with_upnp_lifecycle_lock(void)
 	}
 
 	presence = miniupnpd_process_presence(&scan_error);
-	preflight_status = rc_upnp_firewall_restart_preflight_status(
+	preflight_status = miniupnpd_firewall_restart_preflight_status(
 		presence, scan_error);
 	if (preflight_status != 0) {
 		errno = preflight_status;

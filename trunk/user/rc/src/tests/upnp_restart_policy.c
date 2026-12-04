@@ -2,6 +2,7 @@
 #include <errno.h>
 #include <stdio.h>
 #include "upnp_restart_policy.h"
+#include "miniupnpd_daemon_policy.h"
 #include "rc_notify_batch_policy.h"
 
 static int stop_calls;
@@ -89,15 +90,15 @@ static void test_locked_restart_rejects_invalid_policy(void)
 
 static void test_firewall_restart_preflight_rejects_unknown_inventory(void)
 {
-	assert(rc_upnp_firewall_restart_preflight_status(
+	assert(miniupnpd_firewall_restart_preflight_status(
 		       PROCESS_PRESENCE_ABSENT, 0) == 0);
-	assert(rc_upnp_firewall_restart_preflight_status(
+	assert(miniupnpd_firewall_restart_preflight_status(
 		       PROCESS_PRESENCE_RUNNING, 0) == 0);
-	assert(rc_upnp_firewall_restart_preflight_status(
+	assert(miniupnpd_firewall_restart_preflight_status(
 		       PROCESS_PRESENCE_UNKNOWN, EACCES) == EACCES);
-	assert(rc_upnp_firewall_restart_preflight_status(
+	assert(miniupnpd_firewall_restart_preflight_status(
 		       PROCESS_PRESENCE_UNKNOWN, 0) == EIO);
-	assert(rc_upnp_firewall_restart_preflight_status(
+	assert(miniupnpd_firewall_restart_preflight_status(
 		       (enum process_presence)9, 0) == EINVAL);
 }
 
