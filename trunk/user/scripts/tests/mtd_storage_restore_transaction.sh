@@ -53,6 +53,17 @@ sed \
   "$repo_root/trunk/user/scripts/files/sbin/mtd_storage.sh" > "$sandbox/mtd_storage.sh"
 chmod +x "$sandbox/mtd_storage.sh"
 
+# Model firmware ash built without CONFIG_ASH_CMDCMD. Override the optional
+# command builtin only inside the generated production-script copy; external
+# applets (including the BusyBox PID-scoped kill below) remain executable.
+{
+	IFS= read -r mtd_shebang
+	printf '%s\n' "$mtd_shebang" 'command() { return 127; }'
+	sed '1d' "$sandbox/mtd_storage.sh"
+} < "$sandbox/mtd_storage.sh" > "$sandbox/mtd_storage.no-command.sh"
+chmod +x "$sandbox/mtd_storage.no-command.sh"
+mv "$sandbox/mtd_storage.no-command.sh" "$sandbox/mtd_storage.sh"
+
 cat > "$sandbox/bin/cat" <<'EOF'
 #!/bin/sh
 if [ "$#" -eq 1 ] && [ "$1" = "/proc/mtd" ]; then

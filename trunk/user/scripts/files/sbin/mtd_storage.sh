@@ -333,10 +333,9 @@ func_stop_apps()
 		0) ;;
 		*) logger -t "Storage" "Cannot verify rstats process inventory; refusing storage mutation"; return 1 ;;
 	esac
-	command -v busybox >/dev/null 2>&1 || {
-		logger -t "Storage" "BusyBox is unavailable; refusing unverified rstats stop"
-		return 1
-	}
+	# Do not preflight with optional command -v: firmware ash may omit
+	# CONFIG_ASH_CMDCMD. The PID-scoped BusyBox kill and bounded procfs
+	# postcondition below are the authoritative availability/stop checks.
 
 	# Revalidate executable and start_time immediately before each PID-scoped
 	# signal. No process-name-wide kill fallback is permitted.
