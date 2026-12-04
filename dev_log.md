@@ -1,3 +1,13 @@
+## 2026-12-04 — Align HTTPD cross-workflow boot-order contract with checked MTD restore
+
+- Parent: 177c84b91e89e68a9850c0c286628c3e2397b0d0; this commit contains only a source-contract correction plus handoff/log updates.
+- Exact parent HTTPD run #47271991363 reached “Verify HTTPD auth and route-access wiring”; every preceding compile, runtime policy and source-contract check passed. Its final failure was the stale ordering assertion at the shared dev-init source contract: it compared lock-directory provisioning against the first textual occurrence of mtd_storage.sh load, which is now the helper definition above boot setup. The actual invocation is required_storage_load || exit 1.
+- Updated the HTTPD contract to compare the actual required load call, preserving the requirement that both private tmpfs directories be created before storage restore. This does not loosen the production safety ordering.
+- Parent storage-hotplug #47271991226 was in progress (all 17 first steps passed; BusyBox ash Optware lifecycle build was running); MTD load/save/backup #47271991441 PASS; PID 1 mdev configuration #47271991230 PASS; Process lifecycle #47271991239 PASS; AI handoff #47271991246 PASS. XY-C1 #47271991268 was in progress. Results for the new commit must be checked by exact SHA.
+- No local test is claimed; the exact HTTPD workflow is the validator for this correction. Beijing update: 2026-12-04 13:13:09 (UTC+8).
+
+---
+
 ## 2026-12-04 — Fail closed when persistent MTD settings cannot be restored at boot
 
 - Base main: `eb9a90ccac7a01b8386f47d3c5a00c79e9acec2f`; resulting commit: THIS COMMIT. Production paths: `trunk/user/scripts/files/sbin/mtd_storage.sh` and `trunk/user/scripts/files/sbin/dev_init.sh`; regression paths: `trunk/user/scripts/tests/mtd_storage_load_transaction.sh`, `trunk/user/scripts/tests/dev_init_boot_policy.sh`, and `scripts/check_dev_init_boot.py`.

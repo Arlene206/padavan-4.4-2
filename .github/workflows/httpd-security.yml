@@ -5511,7 +5511,7 @@ jobs:
           assert "restore install and rollback both failed" in restore
           assert "required_dir 1777 /tmp || exit 1" in dev_init
           assert "required_dir 700 /tmp/.httpd-private || exit 1" in dev_init
-          assert dev_init.index("required_dir 1777 /tmp || exit 1") < dev_init.index("required_dir 700 /tmp/.httpd-private || exit 1") < dev_init.index("mtd_storage.sh load")
+          assert dev_init.index("required_dir 1777 /tmp || exit 1") < dev_init.index("required_dir 700 /tmp/.httpd-private || exit 1") < dev_init.index("required_storage_load || exit 1")
           backup_start = storage_script.index("func_backup()")
           backup_end = storage_script.index(chr(10) + "func_restore()", backup_start)
           backup = storage_script[backup_start:backup_end]
