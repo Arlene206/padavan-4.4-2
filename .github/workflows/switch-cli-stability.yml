@@ -3813,7 +3813,7 @@ jobs:
           assert "test_vlan_create_transaction_normalizes_positive_restore_failures();" in test
 
           bridge_members = source.split(
-              "static void esw_fill_bridge_members(", 1
+              "esw_fill_bridge_members(void)", 1
           )[1].split("u32 get_ports_mask_lan", 1)[0]
           assert "set_bit(1, g_vlan_pool);" in bridge_members
           assert "set_bit(2, g_vlan_pool);" in bridge_members

@@ -1,3 +1,8 @@
+## 2026-12-03 — Make B-WAN source-contract extraction newline-safe
+
+- The production initializer follows the surrounding kernel style with `static void` and the function name on separate lines. The source-contract used a same-line signature literal, which would fail before checking the mapping. Changed the extractor to anchor on the unique `esw_fill_bridge_members(void)` declarator instead.
+- The mapping assertions still cover all eleven entries across seven bridge modes and the U-Boot VID 1/2 pool markers.
+
 ## 2026-12-03 — Cover every MTK ESW B-WAN bridge combination
 
 - Expanded the Switch CLI source contract from four single-LAN cases to all seven supported bridge modes, including LAN3+LAN4, LAN1+LAN2, and LAN1+LAN2+LAN3. The expected table checks both each membership flag and its corresponding WAN-LAN VLAN rule, and asserts the initializer contains exactly the eleven expected assignments.
