@@ -2,38 +2,37 @@
 
 ## Cross-session execution contract
 
-Continue autonomous main-only development. For each logical task, make one complete Git tree and atomic commit, update main only with force=false and expected_sha, inspect exact-head Actions, and continue independent tasks while checks are pending. Frozen backup remains read-only; do not create branches or PRs.
+Continue main-only autonomous development. Use one full Git tree and atomic commit per logical task, update main with force=false and expected_sha only, and validate each exact SHA through Actions. Continue independent work while checks are queued. Frozen backup is read-only; no branches or PRs.
 
 ## Live engineering baseline
 
-- Main before this checker follow-up: `c48a3cb4f066908c539f1c782f4bdcc7f7195e68`.
+- Main before this checkpoint: `ec2345db97272bcd502e35bf080e7d881caea22f`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged.
-- Recent source fixes: XUPnPD tri-state stop policy and checked startup; WAN deferred reconnect source-contract correction; optional WAN hook presence errors now propagated.
+- Production WAN hook fix `c48a3cb` is in main. Three optional hook lookups now use checked file presence; WAN up/down aggregate inspection failures, and Internet-state hook logs them.
 
-## Completed work
+## Recent work
 
-- `6993808`: fixed XUPnPD invalid enum stop result (EIO), plus Firewall/WAN teardown/Process workflow issues.
-- `ad74156`: fixed WAN route source checker for the split C declaration of deferred WAN reconnect.
-- `ef2d8d8` and `290a026`: fixed both stale XUPnPD startup and stop integration assertions. Process run #47268119241 on `290a026` passed all 131 steps.
-- `c48a3cb`: changed WAN post-up, post-down and Internet-state optional hook lookups from unchecked boolean file existence to checked status. WAN up/down aggregate unexpected stat failures; Internet state logs them while preserving its existing action-return contract. Existing generic file-presence and route tests cover absence/error and hook exit status.
-- This checker-only commit updates the companion `check_wan_detect_wan_status.py` contract to reflect the new checked hook sequence and ensure no legacy boolean checks remain.
+- `6993808`: XUPnPD invalid stop-state now returns EIO; repaired Firewall, WAN teardown and Process CI integration.
+- `ad74156`: fixed WAN deferred reconnect checker signature for its split C declaration.
+- `ef2d8d8` + `290a026`: repaired stale XUPnPD startup/stop source-contract assertions; Process #47268119241 PASS.
+- `c48a3cb`: checked status for WAN post-up, post-down and Internet-state hooks. WAN route #47268475176 reached an outdated source checker which still expected the removed boolean presence probe; `ec2345d` repairs the companion WAN checker. The detect-internet workflow had a separate stale assertion for the Internet-state hook, corrected in this commit.
 
 ## Exact-head CI state
 
-- `290a026`: Process inventory/lifecycle #47268119241 PASS; LLTD #47268119163 PASS; 802.1x #47268119201 PASS; MiniUPnP select #47268119235, UDP #47268119223, NFQUEUE #47268119276 and AI handoff #47268119221 PASS.
-- `c48a3cb`: workflow-size guard #47268474949 PASS. WAN route #47268475176 failed only at `check_wan_detect_wan_status.py:212`, which expected the removed boolean post-up file check; this checker-only follow-up repairs both WAN-up and WAN-down assertions and adds the Internet-state hook contract. WAN teardown #47268474980 and Process #47268474953 were queued at the last poll.
-- XY-C1 #47268474999 was still in its ccache setup step at the last poll for `c48a3cb`; Build/TRX/artifact remain pending. Earlier production SHA `6993808` XY-C1 #47267345344 passed Build, TRX and artifact upload on that exact SHA. This later WAN hook production change still requires its own XY-C1 pass for L3.
-- Physical-router L4 NOT VERIFIED. No local compiler or hardware result is claimed.
+- On `290a026`: Process #47268119241, LLTD #47268119163, 802.1x #47268119201, MiniUPnP select #47268119235, UDP #47268119223, NFQUEUE #47268119276 and AI handoff #47268119221 all PASS.
+- On `c48a3cb`: Process #47268474953 PASS; WAN teardown #47268474980 PASS; workflow-size guard #47268474949 PASS; WAN route #47268475176 failed only on the stale assertion in `check_wan_detect_wan_status.py:212`; detect-internet #47268474982 failed only on the stale `check_if_file_exist(script_inet)` assertion. This checker commit addresses both.
+- `c48a3cb` XY-C1 #47268474999 reached Build XY-C1 (in progress); TRX and artifact pending. The previous production-source SHA `6993808` XY-C1 #47267345344 passed Build, TRX and artifact upload on that exact SHA; that does not validate the later WAN-hook production change.
+- The `ec2345d` WAN-checker repair and this detect-internet checker repair need new exact-head Actions. Physical-router L4 remains NOT VERIFIED.
 
 ## Current task / next priority
 
-1. Validate this checker repair on exact-head WAN route and Process Actions; check the WAN teardown run attached to `c48a3cb`.
-2. Finish XY-C1 for `c48a3cb`, requiring Build, TRX verification and artifact upload on the exact source SHA.
-3. Continue another distinct P1 network/service lifecycle or RC/PID 1 defect only after these gates are closed. Avoid repeating completed XUPnPD or checked WAN hook work.
+1. Verify the WAN route and detect-internet checkers on the exact main descendant; resolve any further stale assertions from their logs.
+2. Complete XY-C1 for `c48a3cb`; require Build, TRX verification and artifact upload on the same production SHA for L3.
+3. Continue the next distinct P1 RC/PID 1, service-lifecycle or network consistency defect after these checks. Do not reopen completed XUPnPD and WAN optional-hook source fixes.
 
 ## Exact first action for the next GPT
 
-Fetch live main and the immutable backup, then poll exact-head Actions for this checker commit. First verify WAN route, Process, WAN teardown and XY-C1 for `c48a3cb`; inspect logs for any remaining stale assertion before selecting the next source slice.
+Fetch main and immutable backup. Poll the current SHA's push Actions, especially WAN route, detect-internet, Process and XY-C1. Also check the in-flight production XY-C1 run #47268474999 for `c48a3cb`. Match every validation to its exact source SHA.
 
 ## Historical note
 

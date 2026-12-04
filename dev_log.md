@@ -1,3 +1,10 @@
+## 2026-12-04 — Align detect-internet checker with checked Internet-state hook
+
+- The exact `c48a3cb` detect-internet workflow #47268474982 passed its GNU89 policy tests and failed only in its final source-contract step at embedded line 166, which still required `check_if_file_exist(script_inet)`.
+- The Internet-state notification hook now distinguishes missing optional script from unexpected `stat()` errors using `check_if_file_exist_status()`. Updated its workflow assertion to require checked inspection, explicit error logging, and confirmed-existence execution while preserving the existing action-status return behavior.
+- The first checker-only correction `ec2345d` also repairs the companion WAN detector source checker after WAN route run #47268475176 failed at `check_wan_detect_wan_status.py:212`; the failure was a stale post-up boolean assertion. Exact-head reruns are still required.
+- On production commit `c48a3cb`, Process #47268474953 PASS, WAN teardown #47268474980 PASS, and workflow-size guard #47268474949 PASS. XY-C1 #47268474999 remained in Build XY-C1 with TRX/artifact pending. Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-04 — Align WAN detect checker with checked optional-hook lookups
 
 - Exact WAN route run #47268475176 on `c48a3cb4f066908c539f1c782f4bdcc7f7195e68` compiled and passed the earlier source/policy steps, then failed at `scripts/check_wan_detect_wan_status.py:212` because this second checker still required `if (check_if_file_exist(script_postw))`. The source now uses checked file-presence status.
