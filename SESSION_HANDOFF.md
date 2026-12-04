@@ -4,24 +4,23 @@ Continue main-only engineering with small atomic production fixes, regression co
 
 ## Current repository state
 
-- Current main before this secure response-directory correction: 05ad005d7fc7b74291e7e89949edf4f4d90c9d7e.
+- Current main before this checker correction: d76ce84532dd843c2a47d5af6119c320b2f0812e.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807 (read-only). Legacy PR #1 remains closed and unmerged.
-- Live VPNC-LAC synchronization is implemented in net_ppp.c using xl2tpd's acknowledged a VPNC control request, and the daemon response is bounded/validated. Host lifecycle run #47329021818 passed on 05ad005d7fc7b74291e7e89949edf4f4d90c9d7e.
-- A production-only mode mismatch was then found: dev_init.sh deliberately creates /var/run as non-sticky 0777, but the ACK transport requires a private response parent. The previous /var/run/xl2tpd-rc-* response path therefore failed closed on real firmware even though the test used a private temporary directory. This commit moves ACK files beneath root-owned sticky /tmp into /tmp/xl2tpd-control-results (0700) and adds exact production-path regression/checker coverage.
-- This commit adds no change to the xl2tpd FIFO daemon protocol itself. Response FIFO remains /var/run/xl2tpd-control; only ACK result files move to the protected directory.
-- Exact-SHA Actions for this correction are pending until polled below. Do not infer success from ancestor run #47329021818. Earlier XY-C1 #47328339736 was still in progress when last inspected; its head was 0676c788da04438a8ac07cea7ace003cc2500391, not the latest main. Recheck it, but do not treat it as exact validation for this correction.
-- Firmware L3 and physical-router L4 are NOT VERIFIED on the new head.
+- Live VPNC-LAC synchronization now prepares ACK result files beneath /tmp/xl2tpd-control-results (root-owned sticky /tmp parent, child 0700) rather than non-sticky world-writable /var/run. The FIFO ACK parent is checked with lstat and exact owner/mode 0700.
+- Exact VPN run #47330656975 on d76ce84532dd843c2a47d5af6119c320b2f0812e compiled and passed the VPN FIFO ASan/UBSan regression and xl2tpd live-LAC directory regression, then failed only at the stale source checker expectation for stat() and the old 0022 mode condition. THIS commit updates that checker to match lstat() and exact 0700. The rerun on this commit is pending.
+- Exact XY-C1 #47330656959 on d76ce84532dd843c2a47d5af6119c320b2f0812e was still building at last poll. Inspect its Build, TRX and artifact steps separately; because this commit is checker/docs only, it does not change firmware product inputs.
+- Firmware L3 is NOT VERIFIED for the secure ACK-directory correction until Build XY-C1, TRX verification and artifact upload all pass on an exact production-source SHA. Physical-router L4 is NOT VERIFIED.
 
 ## Exact next actions
 
-1. Check the exact new main SHA's VPN server lifecycle regression and XY-C1 build. On a failure, inspect the failing job log, fix the actual source/test defect, commit atomically, and rerun the changed exact SHA.
-2. If those checks pass or remain pending, continue a distinct P1 RC/PID 1 or WAN/route lifecycle defect; do not re-audit already completed source slices.
-3. Record exact Actions IDs, conclusions, build/TRX/artifact status and any limitations in this file and dev_log.md before ending the session.
+1. Verify this commit's exact-head VPN lifecycle workflow. If it fails, inspect the precise failing assertion/log and repair without weakening the runtime 0700/no-follow guard.
+2. Poll XY-C1 #47330656959 on production-source SHA d76ce84532dd843c2a47d5af6119c320b2f0812e through Build, TRX and artifact upload.
+3. Continue one distinct P1 RC/PID 1 or WAN/route caller-backed defect while unrelated Actions are pending; update this handoff with exact SHA/run evidence before ending.
 
 ## Validation limits
 
 - No local checkout/target firmware toolchain is available through this GitHub connector session; compile/regression results must come from Actions.
-- Exact-head host VPN lifecycle #47329021818 passed on ancestor SHA 05ad005d7fc7b74291e7e89949edf4f4d90c9d7e, but that run predates the production-directory mode fix and did not establish the runtime ACK path.
+- Ancestor VPN host regression #47329021818 passed before the production path mismatch was found; it does not validate the subsequent private /tmp ACK directory.
 - The frozen backup remains unchanged at 72f4f157a084f8184b9597ca5bf334b8080e5807. No physical-router test has been performed.
 
 ## Historical note

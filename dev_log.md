@@ -1,3 +1,10 @@
+## 2026-12-04 — Align VPN FIFO checker with no-follow 0700 ACK parent policy
+
+- Exact VPN lifecycle run #47330656975 on production-source SHA d76ce84532dd843c2a47d5af6119c320b2f0812e compiled and passed both the VPN control FIFO ASan/UBSan regression and the new xl2tpd live-LAC production-directory regression. It failed only in scripts/check_vpn_client_control_fifo.py because that checker still required the former stat()/group-other-write-bit source spelling after this commit strengthened the transport to lstat() and exact mode 0700.
+- This atomic checker correction preserves the stronger runtime guard and updates the source contract to require lstat plus owner-private 0700. The exact-head VPN lifecycle rerun is required; the XY-C1 run for d76ce845 remains a separate firmware-build result and must be polled independently.
+- No physical-router L4 result is claimed.
+
+---
 ## 2026-12-04 — Place xl2tpd ACK files in a trusted private directory
 
 - Found a production integration defect after the acknowledged live-VPNC-LAC source slice passed host workflow #47329021818: dev_init.sh intentionally creates /var/run as non-sticky 0777, while the ACK transport correctly rejects response files beneath an untrusted parent. The previous /var/run/xl2tpd-rc-* template therefore made every live LAC refresh fail closed on real firmware; the host regression used a 0700 mkdtemp directory and did not catch the mismatch.

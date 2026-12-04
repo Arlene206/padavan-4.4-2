@@ -67,9 +67,9 @@ assert "sigprocmask(SIG_SETMASK" in write_fd and "PIPE_BUF" in write_fd
 
 response_parent = body(header, "vpn_client_control_fifo_response_parent_is_private(")
 response_request = body(header, "vpn_client_control_fifo_request_file_response(")
-assert "stat(directory, &st)" in response_parent
+assert "lstat(directory, &st)" in response_parent
 assert "st.st_uid != geteuid()" in response_parent
-assert "(st.st_mode & 0022) != 0" in response_parent
+assert "(st.st_mode & 07777) != 0700" in response_parent
 assert "vpn_client_control_fifo_response_parent_is_private(" in response_request
 assert "mkstemp(response_path_template)" in response_request
 assert "fchmod(temporary_fd, S_IRUSR | S_IWUSR)" in response_request
