@@ -73,7 +73,17 @@ def main() -> None:
         assert operation in open_atomic
     assert open_atomic.count("saved_errno = errno ? errno : EIO;") == 2
     assert open_atomic.count("errno = saved_errno;") == 2
+    discard_atomic = function_body(
+        file_helper,
+        "ralink_config_discard_atomic(",
+    )
+    assert "int saved_errno = errno;" in discard_atomic
+    assert "RALINK_CONFIG_FILE_FCLOSE(*stream)" in discard_atomic
+    assert "RALINK_CONFIG_FILE_UNLINK(temp_path)" in discard_atomic
+    assert "errno = saved_errno;" in discard_atomic
     assert "test_open_cleanup_preserves_primary_errno" in file_test
+    assert "ralink_test_fail_fclose = 1;" in file_test
+    assert "CHECK(errno == EDOM);" in file_test
     assert "CHECK(errno == EACCES);" in file_test
     assert "CHECK(errno == EMFILE);" in file_test
 

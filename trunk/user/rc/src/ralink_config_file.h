@@ -24,6 +24,9 @@
 #ifndef RALINK_CONFIG_FILE_FDOPEN
 #define RALINK_CONFIG_FILE_FDOPEN(fd, mode) fdopen((fd), (mode))
 #endif
+#ifndef RALINK_CONFIG_FILE_FCLOSE
+#define RALINK_CONFIG_FILE_FCLOSE(stream) fclose((stream))
+#endif
 #ifndef RALINK_CONFIG_FILE_UNLINK
 #define RALINK_CONFIG_FILE_UNLINK(path) unlink((path))
 #endif
@@ -158,12 +161,15 @@ ralink_config_publish_atomic(FILE **stream, const char *temp_path,
 static inline void
 ralink_config_discard_atomic(FILE **stream, const char *temp_path)
 {
+    int saved_errno = errno;
+
     if (stream && *stream) {
-        fclose(*stream);
+        (void)RALINK_CONFIG_FILE_FCLOSE(*stream);
         *stream = NULL;
     }
     if (temp_path && *temp_path)
-        unlink(temp_path);
+        (void)RALINK_CONFIG_FILE_UNLINK(temp_path);
+    errno = saved_errno;
 }
 
 /*

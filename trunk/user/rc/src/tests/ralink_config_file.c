@@ -13,6 +13,7 @@ static int ralink_test_fail_rename;
 static int ralink_test_fail_fchmod;
 static int ralink_test_fail_fdopen;
 static int ralink_test_fail_close;
+static int ralink_test_fail_fclose;
 static char ralink_test_last_unlink_path[PATH_MAX];
 
 static size_t
@@ -66,6 +67,18 @@ ralink_test_close(int fd)
 }
 
 static int
+ralink_test_fclose(FILE *stream)
+{
+    int status = fclose(stream);
+
+    if (ralink_test_fail_fclose) {
+        errno = EIO;
+        return -1;
+    }
+    return status;
+}
+
+static int
 ralink_test_unlink(const char *path)
 {
     snprintf(ralink_test_last_unlink_path,
@@ -80,6 +93,7 @@ ralink_test_unlink(const char *path)
 #define RALINK_CONFIG_FILE_FDOPEN(fd, mode) \
     ralink_test_fdopen((fd), (mode))
 #define RALINK_CONFIG_FILE_CLOSE(fd) ralink_test_close(fd)
+#define RALINK_CONFIG_FILE_FCLOSE(stream) ralink_test_fclose(stream)
 #define RALINK_CONFIG_FILE_UNLINK(path) ralink_test_unlink(path)
 #define rename(source, destination) \
     ralink_test_rename((source), (destination))
@@ -227,7 +241,11 @@ test_discard_preserves_old_file(const char *directory)
     snprintf(path, sizeof(path), "%s/wireless.dat", directory);
     CHECK(ralink_config_open_atomic(path, temp_path, sizeof(temp_path), &fp) == 0);
     CHECK(fputs("unpublished-config\n", fp) >= 0);
+    ralink_test_fail_fclose = 1;
+    errno = EDOM;
     ralink_config_discard_atomic(&fp, temp_path);
+    CHECK(errno == EDOM);
+    ralink_test_fail_fclose = 0;
     CHECK(fp == NULL);
     CHECK(access(temp_path, F_OK) != 0 && errno == ENOENT);
     CHECK(read_file_equals(path, "new-complete-config\n"));
