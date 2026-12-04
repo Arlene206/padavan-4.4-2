@@ -59,6 +59,8 @@ struct lease_getc_test_context {
 	const char *input;
 	size_t offset;
 	unsigned int interruptions_remaining;
+	unsigned int interruptions_after_first_byte;
+	int after_first_byte_started;
 	unsigned int calls;
 };
 
@@ -70,6 +72,11 @@ lease_test_getc(FILE *fp, void *context)
 
 	(void)fp;
 	++state->calls;
+	if (state->offset == 1 && !state->after_first_byte_started) {
+		state->after_first_byte_started = 1;
+		state->interruptions_remaining =
+			state->interruptions_after_first_byte;
+	}
 	if (state->interruptions_remaining > 0) {
 		--state->interruptions_remaining;
 		errno = EINTR;
@@ -92,13 +99,15 @@ test_lease_line_read_retries_eintr_and_preserves_bounded_progress(void)
 	assert(fp != NULL);
 	memset(&state, 0, sizeof(state));
 	state.input = line_text;
-	state.interruptions_remaining = 3;
+	state.interruptions_remaining = RC_IO_MAX_EINTR_RETRIES;
+	state.interruptions_after_first_byte = RC_IO_MAX_EINTR_RETRIES;
 	assert(vpn_server_lease_read_line_with(fp, line, sizeof(line),
 					       &line_length, lease_test_getc,
 					       &state) == 1);
 	assert(line_length == sizeof(line_text) - 1);
 	assert(strcmp(line, line_text) == 0);
-	assert(state.calls == 3 + sizeof(line_text) - 1);
+	assert(state.calls == 2 * RC_IO_MAX_EINTR_RETRIES +
+			     sizeof(line_text) - 1);
 	assert(fclose(fp) == 0);
 }
 
