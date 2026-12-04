@@ -93,6 +93,7 @@ class FirmwareInputPathTests(unittest.TestCase):
             "trunk/user/libdisk/src/usb_info.c",
             "trunk/user/libdisk/src/disk_inventory_policy.h",
             "trunk/user/libdisk/src/usb_inventory_policy.h",
+            "trunk/user/libdisk/src/tests/usb_inventory_policy.c",
         ):
             with self.subTest(path=path):
                 self.assertFalse(is_non_firmware_input(path))
