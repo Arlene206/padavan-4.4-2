@@ -71,9 +71,44 @@ mwan_pppd_quote() {
 	printf "'%s'" "$mwan_quoted"
 }
 
+# Resolve required applets using PATH directly; BusyBox ash may omit
+# CONFIG_ASH_CMDCMD, so command -v is not a firmware-safe preflight.
+mwan_command_available() {
+	[ "$#" -eq 1 ] || return 2
+	mwan_lookup_name=$1
+	case "$mwan_lookup_name" in ''|*[!A-Za-z0-9._+-]*) return 2 ;; esac
+	mwan_lookup_path=${PATH-}
+	while :; do
+		case "$mwan_lookup_path" in
+			*:)
+				mwan_lookup_dir=${mwan_lookup_path%:*}
+				mwan_lookup_path=
+				mwan_lookup_more=1
+				;;
+			*:* )
+				mwan_lookup_dir=${mwan_lookup_path%%:*}
+				mwan_lookup_path=${mwan_lookup_path#*:}
+				mwan_lookup_more=1
+				;;
+			*)
+				mwan_lookup_dir=$mwan_lookup_path
+				mwan_lookup_more=0
+				;;
+		esac
+		[ -n "$mwan_lookup_dir" ] || mwan_lookup_dir=.
+		if [ -f "$mwan_lookup_dir/$mwan_lookup_name" ] &&
+		   [ -x "$mwan_lookup_dir/$mwan_lookup_name" ]; then
+			return 0
+		fi
+		[ "$mwan_lookup_more" -eq 1 ] || break
+	done
+	return 127
+}
+
 for mwan_command in nvram ip ifconfig cat awk chmod mv rm; do
-	command -v "$mwan_command" >/dev/null 2>&1 ||
+	if mwan_command_available "$mwan_command"; then :; else
 		mwan_die 127 "required command not found: $mwan_command"
+	fi
 done
 
 if sync="$(nvram get_checked pppoesync_enable)"; then :; else

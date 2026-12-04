@@ -51,7 +51,15 @@ cat > "$BIN/logger" <<'MOCK'
 exit 0
 MOCK
 chmod +x "$BIN"/*
-sed -e "s|/tmp/ppp|$OPTIONS|g" -e "s|/sys/class/net|$SYS_NET|g" -e "s|/usr/sbin/pppd|$BIN/pppd|g" "$SCRIPT" > "$RUN_SCRIPT"
+! grep -q 'command -v' "$SCRIPT" || fail "production helper still depends on optional ash command builtin"
+grep -q 'mwan_command_available()' "$SCRIPT" || fail "PATH-based required applet validation is missing"
+# Exercise every production invocation with ash's optional command
+# builtin unavailable (the firmware build omits CONFIG_ASH_CMDCMD).
+{
+  IFS= read -r mwan_shebang
+  printf '%s\\n' "$mwan_shebang" 'command() { return 127; }'
+  sed -e "s|/tmp/ppp|$OPTIONS|g" -e "s|/sys/class/net|$SYS_NET|g" -e "s|/usr/sbin/pppd|$BIN/pppd|g" "$SCRIPT" | sed '1d'
+} < "$SCRIPT" > "$RUN_SCRIPT"
 export PATH="$BIN:$PATH" LOG NVRAM_LOG
 reset() {
   rm -f "$OPTIONS"/options.wan* "$OPTIONS"/.options.wan*
