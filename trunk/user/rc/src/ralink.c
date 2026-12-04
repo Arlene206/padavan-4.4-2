@@ -699,6 +699,7 @@ failed:
 
 #define RALINK_AUTH_SELECTOR_SIZE 32
 #define RALINK_WPA_PSK_SIZE (RALINK_CONFIG_WPA_PSK_MAX_LENGTH + 1U)
+#define RALINK_WEP_KEY_SIZE (RALINK_CONFIG_WEP_KEY_MAX_LENGTH + 1U)
 
 typedef struct {
 	char auth_mode[RALINK_AUTH_SELECTOR_SIZE];
@@ -706,6 +707,10 @@ typedef struct {
 	char guest_auth_mode[RALINK_AUTH_SELECTOR_SIZE];
 	int guest_wpa_mode;
 	int wep_x;
+	char wep_keys[4][RALINK_WEP_KEY_SIZE];
+	int wep_key_index;
+	int wep_key_type;
+	int update_wep_key_type;
 	char crypto[RALINK_AUTH_SELECTOR_SIZE];
 	char guest_crypto[RALINK_AUTH_SELECTOR_SIZE];
 	char wpa_psk[RALINK_WPA_PSK_SIZE];
@@ -786,6 +791,68 @@ ralink_config_snapshot_int_default(struct nvram_transaction *transaction,
 		return status;
 	return wireless_radio_nvram_int_status(
 		1, 0, text, default_value, value);
+}
+
+/*
+ * Snapshot the selected WEP key and every key serialized into the driver
+ * config. The legacy output path reread these values through nvram_safe_get(),
+ * which made a backend failure indistinguishable from an empty credential.
+ */
+static int
+ralink_config_snapshot_wep_status(struct nvram_transaction *transaction,
+				   int is_aband,
+				   ralink_auth_config_snapshot_t *snapshot)
+{
+	const char *prefix = is_aband ? "wl" : "rt";
+	char key[32];
+	int key_length, status, i, update_key_type = 0, resolved_key_type = 0;
+
+	if (!transaction || !snapshot || (is_aband != 0 && is_aband != 1))
+		return EINVAL;
+
+	status = ralink_config_snapshot_int_default(
+		transaction, is_aband ? "wl_key" : "rt_key", 1,
+		&snapshot->wep_key_index);
+	if (status != 0)
+		return status;
+	if (snapshot->wep_key_index < 1 || snapshot->wep_key_index > 4)
+		snapshot->wep_key_index = 1;
+
+	status = ralink_config_snapshot_int_default(
+		transaction, is_aband ? "wl_key_type" : "rt_key_type", 0,
+		&snapshot->wep_key_type);
+	if (status != 0)
+		return status;
+	if (snapshot->wep_key_type != 0 && snapshot->wep_key_type != 1)
+		return EINVAL;
+
+	for (i = 0; i < 4; ++i) {
+		key_length = snprintf(key, sizeof(key), "%s_key%d", prefix, i + 1);
+		if (key_length < 0 || (size_t)key_length >= sizeof(key))
+			return ENAMETOOLONG;
+
+		status = ralink_config_snapshot_text(
+			transaction, key, snapshot->wep_keys[i],
+			sizeof(snapshot->wep_keys[i]));
+		if (status != 0)
+			return status;
+		status = ralink_config_wep_key_value_status(
+			snapshot->wep_keys[i]);
+		if (status != 0)
+			return status;
+	}
+
+	status = ralink_config_wep_key_type_resolve(
+		1, 0, snapshot->wep_keys[snapshot->wep_key_index - 1],
+		&update_key_type, &resolved_key_type);
+	if (status != 0)
+		return status;
+	if (update_key_type) {
+		snapshot->wep_key_type = resolved_key_type;
+		snapshot->update_wep_key_type = 1;
+	}
+
+	return 0;
 }
 
 static int
@@ -919,6 +986,9 @@ ralink_config_auth_snapshot_status(int is_aband,
 		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_wpa_gtk_rekey" : "rt_wpa_gtk_rekey",
 			3600, &snapshot->gtk_rekey);
+	if (status == 0)
+		status = ralink_config_snapshot_wep_status(
+			&transaction, is_aband, snapshot);
 	if (status == 0)
 		status = ralink_config_snapshot_text(
 			&transaction, "rt_country_code",
@@ -1612,31 +1682,22 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	for (i = 3; i <= 8; i++)
 		fprintf(fp, "WPAPSK%d=%s\n", i, "");
 
-	//DefaultKeyID
-	i_val = nvram_wlan_get_int(is_aband, "key");
-	if (i_val < 1 || i_val > 4) i_val = 1;
+	//DefaultKeyID (checked WEP snapshot)
+	i_val = auth_snapshot.wep_key_index;
 	fprintf(fp, "DefaultKeyID=%d\n", i_val);
 
 	sprintf(list, "%s_key%d", prefix, i_val);
 	{
-		char *wep_key_value = NULL;
-		int read_result, read_errno, key_status;
-		int update_key_type = 0, key_type = 0;
+		int key_status = 0;
 
-		errno = 0;
-		read_result = nvram_get_checked(list, &wep_key_value);
-		read_errno = errno;
-		key_status = ralink_config_wep_key_type_resolve(
-			read_result, read_errno, wep_key_value,
-			&update_key_type, &key_type);
-		if (key_status == 0 && update_key_type)
+		if (auth_snapshot.update_wep_key_type)
 			key_status = nvram_wlan_set_int_status(
-				is_aband, "key_type", key_type);
+				is_aband, "key_type", auth_snapshot.wep_key_type);
 		if (key_status != 0) {
 			int primary_status = key_status;
 
 			logmessage(LOGNAME,
-				   "cannot determine or publish Ralink WEP key type for %s (status=%d)",
+				   "cannot publish Ralink WEP key type for %s (status=%d)",
 				   list, primary_status);
 			errno = primary_status;
 			ralink_config_discard_atomic(&fp, temp_path);
@@ -1652,30 +1713,30 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	}
 
 	//Key1Type(0 -> Hex, 1->Ascii)
-	fprintf(fp, "Key%dType=%s\n", 1, nvram_wlan_get(is_aband, "key_type"));
+	fprintf(fp, "Key%dType=%d\n", 1, auth_snapshot.wep_key_type);
 	//Key1Str
-	fprintf(fp, "Key%dStr%d=%s\n", 1, 1, nvram_wlan_get(is_aband, "key1"));
+	fprintf(fp, "Key%dStr%d=%s\n", 1, 1, auth_snapshot.wep_keys[0]);
 	for (i = 2; i <= 8; i++)
 		fprintf(fp, "Key%dStr%d=%s\n", 1, i, "");
 
 	//Key2Type
-	fprintf(fp, "Key%dType=%s\n", 2, nvram_wlan_get(is_aband, "key_type"));
+	fprintf(fp, "Key%dType=%d\n", 2, auth_snapshot.wep_key_type);
 	//Key2Str
-	fprintf(fp, "Key%dStr%d=%s\n", 2, 1, nvram_wlan_get(is_aband, "key2"));
+	fprintf(fp, "Key%dStr%d=%s\n", 2, 1, auth_snapshot.wep_keys[1]);
 	for (i = 2; i <= 8; i++)
 		fprintf(fp, "Key%dStr%d=%s\n", 2, i, "");
 
 	//Key3Type
-	fprintf(fp, "Key%dType=%s\n", 3, nvram_wlan_get(is_aband, "key_type"));
+	fprintf(fp, "Key%dType=%d\n", 3, auth_snapshot.wep_key_type);
 	//Key3Str
-	fprintf(fp, "Key%dStr%d=%s\n", 3, 1, nvram_wlan_get(is_aband, "key3"));
+	fprintf(fp, "Key%dStr%d=%s\n", 3, 1, auth_snapshot.wep_keys[2]);
 	for (i = 2; i <= 8; i++)
 		fprintf(fp, "Key%dStr%d=%s\n", 3, i, "");
 
 	//Key4Type
-	fprintf(fp, "Key%dType=%s\n", 4, nvram_wlan_get(is_aband, "key_type"));
+	fprintf(fp, "Key%dType=%d\n", 4, auth_snapshot.wep_key_type);
 	//Key4Str
-	fprintf(fp, "Key%dStr%d=%s\n", 4, 1, nvram_wlan_get(is_aband, "key4"));
+	fprintf(fp, "Key%dStr%d=%s\n", 4, 1, auth_snapshot.wep_keys[3]);
 	for (i = 2; i <= 8; i++)
 		fprintf(fp, "Key%dStr%d=%s\n", 4, i, "");
 
@@ -2007,13 +2068,11 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	//WdsKey
 	p_str = "";
 	if (i_auth == 0 && i_wep != 0) {
-		i_val = nvram_wlan_get_int(is_aband, "key");
-		if (i_val < 1 || i_val > 4) i_val = 1;
+		i_val = auth_snapshot.wep_key_index;
 		fprintf(fp, "WdsDefaultKeyID=%d;%d;%d;%d\n", i_val, i_val, i_val, i_val);
-		sprintf(list, "%s_key%d", prefix, i_val);
-		p_str = nvram_safe_get(list);
+		p_str = auth_snapshot.wep_keys[i_val - 1];
 	} else if ((i_auth == 2 && i_encr == 2) || (i_auth == 3 && i_encr == 3)) {
-		p_str = nvram_wlan_get(is_aband, "wpa_psk");
+		p_str = auth_snapshot.wpa_psk;
 	}
 
 	for (i = 0; i < 4; i++)
