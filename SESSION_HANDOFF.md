@@ -6,39 +6,40 @@ Resume from live Git state. Implement source-backed fixes and regression checks,
 
 ## Live state before this checkpoint
 
-- Main parent before this checkpoint: `fcd2c5d23a92bf0b898a43f0cf874dc8e91cf12c`. This documentation/checker correction is a direct child.
+- Main parent before this checkpoint: `8fb79e0d711c0292894f6d95ab1c3ab09d2fe4e0`. This workflow-contract correction is a direct child.
 - Frozen `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and must remain untouched.
-- Parent `fcd2c5d23a92bf0b898a43f0cf874dc8e91cf12c` contains the optional PID 1 event-handler classification fix: SIGHUP/SIGUSR2 install failures are degraded; SIGUSR1/SIGALRM remain required. Its signal policy test compiled and passed under GNU89, `-Werror`, ASan and UBSan.
-- Exact-head AI handoff docs #47254746845, PID 1 emergency shutdown wait #47254747221, and PID 1 notification queue #47254746841 passed on `fcd2c5d`.
-- Mdev config security #47254746875 failed only at `scripts/check_dev_init_boot.py:439`: checker still expected `if (!sigusr1_status)`, while the new function correctly validates both output pointers. All six preceding C policy regression steps, including PID 1 signal policy and router-result policy, passed.
-- Process lifecycle #47254747066 and XY-C1 #47254746815 were still in progress at last poll. No XY-C1 Build/TRX/artifact result is asserted.
+- Parent `8fb79e0d711c0292894f6d95ab1c3ab09d2fe4e0` aligned the central PID 1 boot checker with the new two-output `init_signals()` function.
+- On that parent, Mdev config security #47254904940 passed the C regression tests and central `check_dev_init_boot.py`, but failed its final inline workflow contract. The inline contract still expected the one-pointer initializer, the old main-loop call, and an action mask containing all optional event signals. The production change intentionally uses the two-output initializer and only required events in the action mask.
+- Parent Process lifecycle #47254904951 was still running at last poll. AI handoff docs #47254905018 passed. XY-C1 on source parent `fcd2c5d`, run #47254746815, remained IN_PROGRESS with Build XY-C1 running and TRX/artifact steps pending.
 - Physical-router runtime L4 remains NOT VERIFIED.
 
 ## Work completed in this checkpoint
 
-- Updated all three duplicated source-contract blocks to expect the actual `init_signals(int *sigusr1_status, int *optional_signal_status)` validation guard, and assert that the optional status output is initialized to zero.
-- This is a checker-only correction. No production source changed in this checkpoint.
+- Updated the mdev security workflow's duplicated inline source contract to match the two-output `init_signals()` signature/call, required-event mask, optional event classification and shared degraded status.
+- Added explicit inline assertions for optional-event policy and for merging `optional_signal_status` into router startup result.
+- This is workflow/test-contract alignment only; production C sources are unchanged in this checkpoint.
 
 ## Exact-head CI
 
-- Parent `fcd2c5d`: the mdev configuration-security job reached the checker after all preceding GNU89/ASan/UBSan C tests passed; failure diagnosis is an obsolete source assertion, not a C test failure.
-- The Process lifecycle run on the parent may also report the same checker assertion; inspect its final status/log.
-- Require fresh mdev security and Process lifecycle checks on this correction SHA. XY-C1 was running for the source parent; verify its Build, TRX and artifact-upload steps independently and require a fresh source-SHA build where workflow path filtering triggers.
-- No hardware L4 claim.
+- Parent `8fb79e0`: Mdev C unit tests and `scripts/check_dev_init_boot.py` passed; final inline workflow contract failed on stale expectations, not a production or unit-test failure.
+- The Process lifecycle run and XY-C1 Build/TRX/artifact run for their source parents need final status review. Fresh mdev security, Process lifecycle and AI handoff documentation runs are triggered by this workflow correction.
+- No firmware L3 or hardware L4 claim.
 
 ## Current task / next priority
 
-1. Poll this correction SHA's AI docs, mdev security, Process lifecycle and XY-C1 Actions.
-2. If the checker advances to another stale assertion, inspect its actual source contract and fix it without weakening production assertions.
-3. Once all PID 1 signal checks pass, continue the next distinct RC/PID 1 startup-result defect. Keep firmware L3 separate from host regression success.
+1. Poll this commit's mdev security and Process lifecycle exact-head runs; fix any further stale checker contract from its actual trace.
+2. Confirm the XY-C1 Build, TRX verification and artifact upload for the most recent source SHA. A workflow that was still running on an older SHA cannot validate the current source.
+3. Continue the next independent RC/PID 1 startup-result defect after this signal-classification slice is green.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and frozen backup; the expected backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Poll all exact-head Actions for the live main SHA; inspect checker failures and confirm XY-C1 Build/TRX/artifact status.
-3. Do not claim L3 or hardware L4 without same-SHA build/artifact or physical-router evidence, respectively.
+1. Resolve main SHA and verify frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains unchanged.
+2. Poll all exact-head Actions, prioritizing Mdev security, Process lifecycle, AI docs and XY-C1.
+3. Inspect real job logs before recording final CI or firmware status.
 
 ## Historical note
+
+
 
 
 

@@ -1,3 +1,9 @@
+## 2026-12-04 — Update mdev security workflow for PID 1 optional-event signal contract
+
+- Mdev security run #47254904940 on `8fb79e0d711c0292894f6d95ab1c3ab09d2fe4e0` passed the C policy tests and central `check_dev_init_boot.py`, then failed its final embedded workflow contract.
+- The inline contract duplicated outdated PID 1 assumptions: one `init_signals` output pointer, the old main-loop call, and inclusion of every event signal in the handler mask. Updated it to validate required SIGUSR1/SIGALRM mask membership, optional SIGHUP/SIGUSR2 classification, optional-status aggregation, and the two-output call.
+- Test/workflow contract only; no production code changes. New exact-head mdev and Process workflows must pass before this signal slice is considered green.
+
 ## 2026-12-04 — Align PID 1 signal checker with the two-output initializer
 
 - Exact-head Mdev config security run #47254746875 on `fcd2c5d23a92bf0b898a43f0cf874dc8e91cf12c` passed all six preceding C regression builds/runs, including the PID 1 signal policy GNU89/ASan/UBSan test, but failed the source checker at line 439.
