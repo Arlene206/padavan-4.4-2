@@ -1,3 +1,13 @@
+## 2026-12-04 — Correct country-code caller assertion after exact-SHA regression
+
+- Parent: `85448a499bc6c026f9e0423b6c88d4680cc77939`; corrected source checker, dev log and handoff are one atomic commit: `THIS COMMIT`.
+- EEPROM workflow #47315911379 on `d46dc11`: GNU89 policy compile/run PASS; source integration check FAIL. The failing assertion compared the country validator with the first `printf`, which is the legitimate erased-factory "Undefined" output before the validator branch. The production function is correctly ordered; the checker now uses the last/non-erased country output for its ordering check.
+- Concurrent main commit `85448a499bc6c026f9e0423b6c88d4680cc77939` changed only `scripts/check_mtd_storage_save.py` to make the restore symlink contract portable; preserved as parent.
+- On `d46dc11`, confirmed PASS: Ralink config #47315911317, AP/router #47315911463, AI docs #47315911339, 802.1x #47315911431, MiniUPnP select #47315911408, UDP #47315911325, wireless radio #47315911315 and NFQUEUE #47315911477. Other HTTPD/Process/NVRAM/XY-C1 jobs were in progress at last poll.
+- XY-C1 #47315911482 on `d46dc11` had Build in progress and TRX/artifact pending. L3 is NOT VERIFIED until all three exact-SHA steps pass. No local toolchain run; physical L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-04 — Apply factory value validation to Ralink CLI accessors
 
 - Parent: `a5735fd0c4c2eaf7e2f8e35871b03c844603eb80`; Ralink callers, integration checker, dev log and handoff are one atomic commit: `THIS COMMIT`.

@@ -88,7 +88,7 @@ def main() -> None:
         assert valid_at < write_at, signature
     country_get = "".join(function_body(ralink_source, "get_wireless_cc(void)").split())
     assert country_get.index("CC[0]==0xff&&CC[1]==0xff") < country_get.index("eeprom_factory_country_code_valid((constchar*)CC)")
-    assert country_get.index("eeprom_factory_country_code_valid((constchar*)CC)") < country_get.index('printf("EEPROMCC:%s')
+    assert country_get.index("eeprom_factory_country_code_valid((constchar*)CC)") < country_get.rindex('printf("EEPROMCC:%s')
     country_set = "".join(function_body(ralink_source, "set_wireless_cc(const char *cc)").split())
     assert "if(!cc)" in country_set and country_set.index("if(!cc)") < country_set.index("strcasecmp(cc,")
     pin_get = "".join(function_body(ralink_source, "getPIN(void)").split())
