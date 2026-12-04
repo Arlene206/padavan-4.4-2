@@ -4,31 +4,31 @@ Continue on main with one atomic commit per logical slice, exact-SHA Actions val
 
 ## Repository state
 
-- Main before this checker-order repair: `3e91fdffa356a14ef992653d582ea164bef82594`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged and read-only.
-- Production WAN startup fix is in `c853424`: fatal protocol/interface/USB identity/MTU preflight failures, all three WAN interface-migration aborts, and shared PPP/USB RAS/IPoE recovery now publish `wanN_err=1`; publication/restore/ifdown statuses use first-error aggregation. Regression and source checker were committed with the source.
-- Checker follow-up `3e91fdf` corrected the USB modem count (47→55) and updated firewall/DHCP recovery expectations. On exact `3e91fdf`, USB modem #47291162867 and WAN DHCP callback #47291162660 completed PASS. WAN route #47291162620 passed the firewall checker and earlier C/route tests, then exposed one more stale checker assumption: it searched the same aggregation marker from the start of a branch and therefore matched the original-cause merge instead of the second merge after error-state publication. Production source has the required two ordered merges; this commit repairs that check.
-- XY-C1 #47291162647 is running on exact `3e91fdf`; Build XY-C1, TRX verification and artifact upload have not completed. Do not claim L3 unless all three succeed on the same firmware-input tree.
-- Other exact c853 jobs previously passed the WAN sysfs counter, network daemon startup EINTR, router-mode NVRAM update, VPN server lifecycle, DNSMasq lifecycle, MiniUPnP UDP/NFQUEUE/select, miniupnpd atomic config, WAN gateway ARP socket, wireless radio state, detect_internet, WAN interface teardown, IPv6 service type, ZeroTier lifecycle and AI handoff docs.
-- Previous L3 proof applies only to exact source SHA `542f566bfa18caea5979c00bc6897c0f83a73b8d`. Physical-router L4 remains NOT VERIFIED. The previous HTTPD Security run #47290053751 for exact `1caa7f2` completed PASS.
+- Main before this HTTPD checker repair: 24376d811312f38462a04110adf0b7cb4efb0b29.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807, unchanged and read-only.
+- WAN source commit c853424 publishes `wanN_err=1` for fatal per-unit config/interface/USB identity/MTU preflight failures, all three MiniUPnP interface-migration aborts and shared PPP/USB RAS/IPoE recovery. Commit 3e91fdf updates the strict start_wan caller aggregation count to 55 and aligns WAN firewall/DHCP recovery contracts.
+- Commit 24376d811 fixes the WAN source checker’s duplicate-marker bug: it now verifies cause merge → unit-error publication → second publication-status merge → continue. The exact-head WAN route run #47291388252 was in progress at the last poll.
+- HTTPD Security’s PPP credential-file confidentiality step still had a stale embedded copy of the pre-c853 recovery contract. It expected the helper to return `rc_first_service_start_status(restore_status, down_status)` and did not require `wanN_err` publication. This commit updates that final copy to match the helper’s publish → restore → aggregate → optional-ifdown behavior.
+- On exact 3e91, WAN DHCP #47291162660, USB modem #47291162867, Firewall Startup #47291162560, MiniUPnP UDP/NFQUEUE/select #47291162588/#47291162612/#47291162568, 802.1x #47291162609, AI docs #47291162587 and workflow-size guard #47291162685 passed. The WAN route failed only at the now-corrected checker ordering assertion.
+- Process inventory #47291162615 and XY-C1 #47291162647 were in progress at last poll. L3 remains verified only on exact SHA 542f566bfa18caea5979c00bc6897c0f83a73b8d; no physical-router L4.
 
 ## Completed engineering slices
 
-The WAN physical-IFUP early exit publishes `wanN_err=1`, retains NVRAM/ifdown cleanup status, and has a C regression. The latest WAN slice extends this invariant to all fatal per-unit preflight reads, all three MiniUPnP interface-migration gates, and every failure routed through `restore_wan_after_firewall_failure()`. The shared helper publishes the error state before recovery and aggregates publication, restore and ifdown statuses while each caller retains the initiating failure as its first error.
+The WAN physical IFUP early exit is fixed in ce6fe12; the wider fatal per-unit startup error-state work is in c853424; commit 3e91fd updates the exact caller count and shared recovery consumer checks; commit 24376d fixes the UPnP publication-order checker. HTTPD now has the matching final recovery contract.
 
-The VPN PPP ip-up callback in `d92f17d` performs idempotent firewall-rule checks, replay-aware lease publication, same-interface conflict rejection and ownership-gated rollback.
+The VPN PPP ip-up callback in d92f17d performs idempotent firewall checks, replay-aware lease publication, same-interface conflict rejection and ownership-gated rollback.
 
 ## Exact first actions after this commit
 
-1. Inspect WAN route run triggered by this repair; confirm the checker recognizes two aggregation operations in order (original stop failure → `wanN_err=1` publication → publication-status merge), then confirm the deferred WAN reconnect/PPPoE-MWAN tests, GNU89/ASan/UBSan service-start regression and the remaining route checks pass.
-2. Inspect XY-C1 #47291162647 and determine whether its production-input detector actually builds the current WAN source. Claim L3 only if Build XY-C1, TRX verification and artifact upload all pass for one identical firmware-input tree.
-3. Check the full exact-head workflow set; fix any new genuine source or checker failure from its job log.
-4. After WAN validation is closed, continue with a distinct caller-backed P1 lifecycle/network task; do not reopen the already-fixed `stop_lan()` teardown path or the completed VPN/WAN slices.
-5. Re-read live main before every write. Keep the frozen backup untouched; never force-push. No physical-router result exists.
+1. Inspect the new exact-head HTTPD Security workflow. Confirm `Verify PPP credential-file confidentiality` passes, then check the remainder of the workflow for additional stale contracts.
+2. Inspect WAN route #47291388252 for exact SHA 24376d; confirm the UPnP initial-MTU checker and all deferred route regressions finish PASS.
+3. Poll Process inventory #47291162615 and XY-C1 #47291162647 for exact SHA 3e91. Do not transfer those results to the HTTPD-only commit.
+4. Continue with a distinct caller-backed P1 defect while Actions are pending; do not repeat closed WAN/VPN audits.
+5. Re-read main before writes. Keep backup frozen; never force-push. Physical-router L4 remains unverified.
 
 ## Validation boundary
 
-No local checkout or shell execution is available; no local compile or test is claimed. Exact-head Actions are the validation source. L3 remains confirmed only on `542f566`; L4 remains NOT VERIFIED.
+No local checkout or shell test was available. All PASS/FAIL evidence comes from exact GitHub Actions runs. L3 is confirmed only on SHA 542f566; later production SHAs need their own same-SHA Build/TRX/artifact proof. No L4 claim.
 
 ## Historical note
 

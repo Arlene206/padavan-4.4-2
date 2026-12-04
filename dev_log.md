@@ -1,3 +1,10 @@
+## 2026-12-04 — Align final HTTPD embedded WAN recovery contract
+
+- Parent: 24376d811312f38462a04110adf0b7cb4efb0b29; workflow/source-contract-only commit.
+- The WAN recovery helper in c853424 writes `wanN_err=1` before physical recovery, aggregates publication and restore results, returns that aggregate when restore succeeds, and merges a final physical-ifdown result when restore fails.
+- The WAN firewall checker and WAN DHCP inline checker had already been updated on 3e91fdf. HTTPD Security retained a third embedded pre-change copy in `Verify PPP credential-file confidentiality`, expecting `return rc_first_service_start_status(restore_status, down_status)` and omitting per-unit error publication.
+- Updated the HTTPD contract to require error-state publication before restore, publication/restore first-error aggregation, successful-restore status return and result/ifdown aggregation. No production source changed.
+- WAN route #47291388252 for 24376d was in progress at the last poll; HTTPD exact-head rerun is required after this workflow change. L3 remains verified only on 542f566; no local test or hardware claim.
 ## 2026-12-04 — Correct WAN error-publication ordering assertion
 
 - Parent: 3e91fdffa356a14ef992653d582ea164bef82594; source code unchanged.
