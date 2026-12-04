@@ -622,7 +622,25 @@ frp_lifecycle_lock_execute()
 	umask "$frp_lock_old_umask"
 
 	frp_lock_attempt=0
-	while ! flock -n 9; do
+	while :; do
+		if flock -n 9; then
+			break
+		else
+			frp_flock_status=$?
+		fi
+		case "$frp_flock_status" in
+			1) ;; # Lock contention; continue the bounded wait.
+			127)
+				exec 9>&-
+				logger -t "frp" "系统缺少flock，拒绝无锁执行生命周期操作。"
+				return 127
+				;;
+			*)
+				exec 9>&-
+				logger -t "frp" "执行flock失败(status=$frp_flock_status)，取消本次操作。"
+				return "$frp_flock_status"
+				;;
+		esac
 		if [ "$frp_lock_attempt" -ge "$frp_lock_wait_seconds" ]; then
 			exec 9>&-
 			logger -t "frp" "等待生命周期锁超时，取消本次操作。"
@@ -692,10 +710,6 @@ frp_lifecycle_lock_run()
 			logger -t "frp" "生命周期锁准备失败，无法确认FRP状态。"
 			return 4
 		}
-		command -v flock >/dev/null 2>&1 || {
-			logger -t "frp" "系统缺少flock，无法确认FRP状态。"
-			return 4
-		}
 		frp_lifecycle_lock_execute "$frp_lock_file" 30 \
 			frp_lifecycle_locked_action status
 		frp_status_result=$?
@@ -707,10 +721,6 @@ frp_lifecycle_lock_run()
 	frp_lock_file=$(frp_lifecycle_lock_path) || return 1
 	frp_lifecycle_lock_prepare "$frp_lock_file" || {
 		logger -t "frp" "生命周期锁准备失败，取消FRP操作。"
-		return 1
-	}
-	command -v flock >/dev/null 2>&1 || {
-		logger -t "frp" "系统缺少flock，拒绝无锁执行生命周期操作。"
 		return 1
 	}
 	frp_lifecycle_lock_execute "$frp_lock_file" 30 \

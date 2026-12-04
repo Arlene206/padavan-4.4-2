@@ -59,6 +59,38 @@ ln -s "$test_root/real-dir" "$test_root/link-dir"
 LOCK_PATH="$test_root/link-dir/nested.lock"
 if frp_lifecycle_lock_prepare "$LOCK_PATH"; then fail "symlink parent directory was accepted"; fi
 
+# Firmware ash may omit CONFIG_ASH_CMDCMD; the lock wrapper must rely on
+# the real flock operation rather than the optional command builtin.
+(
+	command() { return 127; }
+	frp_lifecycle_locked_action() {
+		[ "$1" = status ] || return 2
+		return 3
+	}
+	if frp_lifecycle_lock_run status; then
+		no_command_status=0
+	else
+		no_command_status=$?
+	fi
+	[ "$no_command_status" -eq 3 ] ||
+		fail "status required the optional command builtin (got $no_command_status)"
+)
+
+# A missing flock applet is not lock contention and must fail immediately.
+(
+	flock() { return 127; }
+	if frp_lifecycle_lock_execute "$LOCK_PATH" 0 lock_action; then
+		fail "lock execution accepted missing flock"
+	else
+		missing_flock_status=$?
+	fi
+	[ "$missing_flock_status" -eq 127 ] ||
+		fail "missing flock status changed to $missing_flock_status"
+	if ( : >&9 ) 2>/dev/null; then
+		fail "FD 9 leaked after missing flock"
+	fi
+)
+
 # Lock actions propagate success and failure, and always close reserved FD 9.
 LOCK_PATH="$test_root/.frp.lifecycle.lock"
 ACTION_CALLS=0

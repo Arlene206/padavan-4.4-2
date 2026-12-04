@@ -287,10 +287,15 @@ require("frp_refresh_nvram_state" in lock_action and
         "start/stop/restart/watchdog actions must share one refreshed locked dispatcher")
 lock_run = function_body(source, "frp_lifecycle_lock_run()")
 require("frp_lifecycle_lock_prepare" in lock_run and
-        "command -v flock" in lock_run and
+        "command -v flock" not in lock_run and
         "frp_lifecycle_lock_execute" in lock_run and
         "start|stop|restart|C" in lock_run,
-        "every external FRP lifecycle action must fail closed behind the verified flock")
+        "every external FRP lifecycle action must use the real flock invocation without optional ash builtins")
+require('command() { return 127; }' in lock_test and
+        "status required the optional command builtin" in lock_test and
+        'flock() { return 127; }' in lock_test and
+        "missing flock status changed" in lock_test,
+        "FRP lock regression must cover ash without command builtin and missing flock")
 run_script = function_body(source, "frp_run_script()")
 require('/bin/sh "$frp_script_path" 9>&-' in run_script,
         "operator script and daemon children must not retain the launcher lock descriptor")
@@ -447,7 +452,7 @@ require("start|stop|restart|C|status" in lock_run and
         "0|3|4) return" in lock_run and
         'frp_lock_file=$(frp_lifecycle_lock_path) || return 4' in lock_run and
         'frp_lifecycle_lock_prepare "$frp_lock_file"' in lock_run and
-        'command -v flock' in lock_run and
+        'command -v flock' not in lock_run and
         "*) return 4" in lock_run,
         "FRP public status must serialize and map every lock/setup error to UNKNOWN")
 require('case "${1:-}" in\nstart|stop|restart|C|status)' in source,
