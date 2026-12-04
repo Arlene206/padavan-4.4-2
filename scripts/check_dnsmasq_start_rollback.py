@@ -205,6 +205,17 @@ for public, internal, operation in (
     entry = body(SERVICES, "int\n" + public)
     assert entry.index("dnsmasq_lifecycle_lock_acquire()") < entry.index(internal)
     assert entry.index(internal) < entry.index("dnsmasq_lifecycle_lock_finish(")
+
+lock_finish = compact(body(
+    SERVICES,
+    "static int\\ndnsmasq_lifecycle_lock_finish(",
+))
+assert "operation_errno = operation_status != 0 ? dnsmasq_primary_error_errno(operation_status, errno) : 0;" in lock_finish
+assert lock_finish.index("operation_errno =") < lock_finish.index("dnsmasq_lifecycle_lock_release(lock_fd)")
+assert lock_finish.count("errno = operation_errno;") == 2
+assert lock_finish.count("return operation_status;") == 2
+assert "errno = lock_errno;" in lock_finish
+assert lock_finish.index("if (operation_status != 0)") < lock_finish.index("errno = lock_errno;")
     assert f'"{operation}"' in entry
 
 assert "dnsmasq_failed_start_may_leave_daemon(enum process_presence state)" in POLICY

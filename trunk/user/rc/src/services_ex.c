@@ -1492,12 +1492,23 @@ static int
 dnsmasq_lifecycle_lock_finish(int lock_fd, int operation_status, const char *operation)
 {
 	int lock_errno;
-	if (dnsmasq_lifecycle_lock_release(lock_fd) == 0)
+	int operation_errno = operation_status != 0 ?
+		dnsmasq_primary_error_errno(operation_status, errno) : 0;
+
+	if (dnsmasq_lifecycle_lock_release(lock_fd) == 0) {
+		if (operation_status != 0)
+			errno = operation_errno;
 		return operation_status;
+	}
 	lock_errno = errno ? errno : EIO;
 	logmessage(LOGNAME, "cannot release DNSMasq lifecycle lock after %s (errno=%d)",
 		   operation, lock_errno);
-	return operation_status != 0 ? operation_status : lock_errno;
+	if (operation_status != 0) {
+		errno = operation_errno;
+		return operation_status;
+	}
+	errno = lock_errno;
+	return lock_errno;
 }
 
 
