@@ -523,7 +523,7 @@ jobs:
           assert "saved_errno == ENOENT || saved_errno == ENOTDIR" in presence_policy
           assert 'check_if_file_exist_status("/etc/storage/started_script.sh",&started_script_exists)' in router_init_compact
           assert "if(started_script_check_status!=0)" in router_init_compact
-          assert "else if(started_script_exists)" in router_init_compact
+          assert "elseif(started_script_exists)" in router_init_compact
           assert "rc_first_service_start_status(boot_services_status,started_script_check_status)" in router_init_compact
           assert "test_unexpected_stat_failures_are_propagated();" in file_presence_test
           assert "int check_if_file_exist_status(const char *filepath, int *exists);" in Path("trunk/user/rc/src/rc.h").read_text()

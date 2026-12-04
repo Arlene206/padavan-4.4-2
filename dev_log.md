@@ -1,3 +1,9 @@
+## 2026-12-04 — Fix whitespace-compacted startup-script checker expectation
+
+- Exact-head Mdev security #47257027538 on bd5897df4d79812da29eb167a61efea03cbb3134: the new file-presence regression compiled and passed, then central check_dev_init_boot.py failed because it searched for "else if" after compacting all whitespace from the C function.
+- Corrected the central and inline checker to match the actual compact token "elseif(started_script_exists)". Production C source is unchanged; no local test run is claimed.
+- AI docs #47257027588, Process inventory #47257027584 and AP/router mode #47257027632 passed on the parent. XY-C1 #47256839960 for production source parent b6dd67f was still in progress at last poll; Build/TRX/artifact must be verified before an L3 claim.
+
 ## 2026-12-04 — Fix NULL declaration in startup-script policy regression
 
 - Exact-head Mdev security run #47256839622 on b6dd67f reached the new file-presence regression after the preceding C policy tests passed, then failed compilation: NULL was undeclared because the test omitted <stddef.h>.

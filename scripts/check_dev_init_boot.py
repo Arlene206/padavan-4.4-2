@@ -1270,7 +1270,7 @@ assert "saved_errno == ENOENT || saved_errno == ENOTDIR" in file_presence_policy
 assert "saved_errno > 0 ? saved_errno : EIO" in file_presence_policy_body
 assert 'check_if_file_exist_status("/etc/storage/started_script.sh",&started_script_exists)' in router_init_script_compact
 assert "if(started_script_check_status!=0)" in router_init_script_compact
-assert "else if(started_script_exists)" in router_init_script_compact
+assert "elseif(started_script_exists)" in router_init_script_compact
 assert "rc_first_service_start_status(boot_services_status,started_script_check_status)" in router_init_script_compact
 assert "persistent user startup script exec failed" in router_init_for_script
 for case in ("test_regular_file_is_reported_present", "test_non_regular_path_retains_legacy_absence_semantics", "test_missing_path_and_parent_are_optional_absence", "test_unexpected_stat_failures_are_propagated", "test_invalid_inputs_and_results_fail_closed"):

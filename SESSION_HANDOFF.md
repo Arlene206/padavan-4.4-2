@@ -6,38 +6,41 @@ Resume from live Git state. Implement source-backed fixes and regression checks,
 
 ## Live state before this checkpoint
 
-- Main parent: b6dd67f306291144863dfc84000f49e05ae48afd. This is a focused regression-test compile correction.
+- Main parent: bd5897df4d79812da29eb167a61efea03cbb3134. This checkpoint corrects a whitespace-normalization expectation in two source-contract checkers.
 - Frozen backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged and must remain untouched.
-- Parent b6dd67f adds the checked PID 1 persistent startup-script presence path in rc.c/common_ex.c, with a policy header, GNU89 test and source-contract coverage.
-- On exact SHA b6dd67f, Mdev security #47256839622 reached the new startup-script policy test after the earlier C tests passed. It failed to compile because the test uses NULL without including <stddef.h>. The production implementation compiled only in the later firmware job and is still pending; this is a test-only issue. Add <stddef.h> and rerun.
-- XY-C1 #47256839960 on b6dd67f was queued at last poll; it must complete Build XY-C1, TRX verification and artifact upload for this source SHA.
-- Earlier source SHA fcd2c5d passed XY-C1 #47254746815, including Build, TRX and upload.
+- Parent bd5897df4d79812da29eb167a61efea03cbb3134 adds checked PID 1 persistent startup-script presence detection and its GNU89/ASan/UBSan regression.
+- On this exact parent, the new startup-script presence regression compiled and PASSED in Mdev security #47257027538. The central checker then failed only at the compacted token assertion because the C function is whitespace-compacted before checking; its actual compact token is elseif(started_script_exists).
+- AI handoff docs #47257027588, Process inventory #47257027584 and AP/router mode checked-consumer #47257027632 completed SUCCESS on this SHA.
+- The XY-C1 run for production source parent b6dd67f306291144863dfc84000f49e05ae48afd was still in progress at last poll; it must complete Build, TRX verification and artifact upload before firmware L3 is claimed.
 - Physical-router runtime L4 remains NOT VERIFIED.
 
 ## Work completed in this checkpoint
 
-- Added the missing standard definition header for NULL to file_presence_policy.c so the new regression source compiles under the workflow's GNU89/Werror flags.
-- No production source changed in this small test correction. No local test run is claimed; exact-head Actions must confirm it.
+- Corrected both scripts/check_dev_init_boot.py and the duplicated inline contract in .github/workflows/init-mdev-security.yml to assert the actual whitespace-compacted token elseif(started_script_exists).
+- Production C source and policy tests are unchanged in this correction. No local test execution is claimed.
 
 ## Exact-head CI
 
-- b6dd67f Mdev security #47256839622 failed at "Build and run PID 1 startup-script presence regression" with NULL undeclared; the compiler explicitly recommends <stddef.h>. Earlier Mdev C policy steps passed.
-- XY-C1 #47256839960 was queued when last checked; no Build/TRX/artifact result is asserted.
+- Parent bd5897df4d79812da29eb167a61efea03cbb3134: new startup-script presence GNU89/ASan/UBSan regression PASS; central source checker FAIL at the else-if whitespace-compaction assertion. Earlier C regression steps passed.
+- AI handoff docs #47257027588, Process inventory #47257027584 and AP/router mode #47257027632 PASS.
+- XY-C1 #47256839960 for production source parent b6dd67f was still in progress at last poll; Build/TRX/upload outcomes not yet confirmed.
 - No hardware L4 claim.
 
 ## Current task / next priority
 
-1. Validate the small compile correction via a fresh exact-head Mdev security run and central/inline source checks.
-2. Poll XY-C1 for the source SHA and require Build, TRX and artifact upload all pass.
-3. Continue another independent RC/PID 1 startup-result propagation defect after CI confirms this fix.
+1. Poll this correction SHA's Mdev security and central/inline source checks; repair any additional source-contract assertion only when supported by its failure log.
+2. Confirm the b6dd67f source SHA XY-C1 Build, TRX and artifact upload all pass.
+3. Continue the next independent RC/PID 1 result-propagation defect after this startup-script inspection change validates.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and confirm backup 72f4f157a084f8184b9597ca5bf334b8080e5807 remains frozen.
-2. Poll the new SHA's Mdev security, XY-C1 and AI handoff documentation runs.
-3. Inspect actual failure logs; require same-SHA firmware Build/TRX/artifact and keep physical L4 separate.
+1. Fetch live main and confirm frozen backup 72f4f157a084f8184b9597ca5bf334b8080e5807 remains unchanged.
+2. Poll exact-head Mdev security, AI handoff docs and other affected Actions.
+3. Inspect failure logs; require same-source-SHA Build/TRX/artifact before claiming firmware L3. Physical L4 remains separate.
 
 ## Historical note
+
+
 
 
 
