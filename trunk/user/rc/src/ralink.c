@@ -718,6 +718,7 @@ typedef struct {
 	int mac_count;
 	int guest_macrule;
 	int tx_power;
+	int gtk_rekey;
 } ralink_auth_config_snapshot_t;
 
 /* Read one bounded selector from the same NVRAM generation. */
@@ -765,6 +766,26 @@ ralink_config_snapshot_int(struct nvram_transaction *transaction,
 	if (status != 0 || text[0] == '\0')
 		return status;
 	return wireless_radio_nvram_int_status(1, 0, text, 0, value);
+}
+
+/* Missing GTK rekey values use the firmware default; read failures do not. */
+static int
+ralink_config_snapshot_int_default(struct nvram_transaction *transaction,
+				   const char *key, int default_value,
+				   int *value)
+{
+	char text[32];
+	int status;
+
+	if (!value)
+		return EINVAL;
+	*value = default_value;
+	status = ralink_config_snapshot_text(
+		transaction, key, text, sizeof(text));
+	if (status != 0)
+		return status;
+	return wireless_radio_nvram_int_status(
+		1, 0, text, default_value, value);
 }
 
 static int
@@ -894,6 +915,10 @@ ralink_config_auth_snapshot_status(int is_aband,
 		status = ralink_config_wpa_psk_status(snapshot->wpa_psk);
 	if (status == 0)
 		status = ralink_config_wpa_psk_status(snapshot->guest_wpa_psk);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_wpa_gtk_rekey" : "rt_wpa_gtk_rekey",
+			3600, &snapshot->gtk_rekey);
 	if (status == 0)
 		status = ralink_config_snapshot_text(
 			&transaction, "rt_country_code",
@@ -1572,7 +1597,7 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 
 	//RekeyInterval (MBSSID used, auto copy to all BSSID)
 	p_str = "TIME";
-	i_val = nvram_wlan_get_int(is_aband, "wpa_gtk_rekey");
+	i_val = auth_snapshot.gtk_rekey;
 	if (i_val == 0)
 		p_str = "DISABLE";
 	fprintf(fp, "RekeyMethod=%s\n", p_str);

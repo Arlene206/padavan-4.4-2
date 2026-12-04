@@ -107,6 +107,7 @@ def main() -> None:
         "wl_guest_crypto", "rt_guest_crypto",
         "wl_wpa_psk", "rt_wpa_psk",
         "wl_guest_wpa_psk", "rt_guest_wpa_psk",
+        "wl_wpa_gtk_rekey", "rt_wpa_gtk_rekey",
     ):
         assert key in auth_snapshot, key
 
@@ -141,6 +142,20 @@ def main() -> None:
     assert "ralink_config_wpa_psk_status(snapshot->wpa_psk)" in auth_snapshot_compact
     assert "ralink_config_wpa_psk_status(snapshot->guest_wpa_psk)" in auth_snapshot_compact
     assert "test_wpa_psk_snapshot_value_is_bounded_and_line_safe" in test
+
+    gtk_snapshot = function_body(
+        source,
+        "ralink_config_snapshot_int_default(struct nvram_transaction *transaction,",
+    )
+    gtk_snapshot_compact = "".join(gtk_snapshot.split())
+    assert "wireless_radio_nvram_int_status(1,0,text,default_value,value)" in gtk_snapshot_compact
+    assert "auth_snapshot.gtk_rekey" in generator
+    rekey_start = generator.index("//RekeyInterval")
+    rekey_end = generator.index("//PMKCachePeriod", rekey_start)
+    rekey_output = generator[rekey_start:rekey_end]
+    assert "auth_snapshot.gtk_rekey" in rekey_output
+    assert "nvram_wlan_get_int" not in rekey_output
+    assert "test_gtk_rekey_missing_value_keeps_3600_default" in test
 
 
     assert "rt_country_code" in auth_snapshot

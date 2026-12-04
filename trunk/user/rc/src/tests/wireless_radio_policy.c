@@ -1067,6 +1067,34 @@ test_txpower_nvram_read_status_fails_closed(void)
 }
 
 static int
+test_gtk_rekey_missing_value_keeps_3600_default(void)
+{
+	int configured = -1;
+
+	if (wireless_radio_nvram_int_status(
+		    0, 0, NULL, 3600, &configured) != 0 ||
+	    configured != 3600)
+		return 1;
+	if (wireless_radio_nvram_int_status(
+		    1, 0, "", 3600, &configured) != 0 ||
+	    configured != 3600)
+		return 1;
+	if (wireless_radio_nvram_int_status(
+		    1, 0, "  \t ", 3600, &configured) != 0 ||
+	    configured != 3600)
+		return 1;
+	if (wireless_radio_nvram_int_status(
+		    1, 0, "0", 3600, &configured) != 0 ||
+	    configured != 0)
+		return 1;
+	if (wireless_radio_nvram_int_status(
+		    -1, EIO, NULL, 3600, &configured) != EIO ||
+	    configured != 3600)
+		return 1;
+	return 0;
+}
+
+static int
 test_txpower_config_value_is_normalized(void)
 {
 	return wireless_txpower_config_value(INT_MIN) != 100 ||
@@ -1347,6 +1375,7 @@ main(void)
 	    test_radio_restart_target_resolve_fails_closed() ||
 	    test_radio_nvram_flag_status_fails_closed() ||
 	    test_txpower_nvram_read_status_fails_closed() ||
+	    test_gtk_rekey_missing_value_keeps_3600_default() ||
 	    test_inic_start_enable_gate_fails_closed() ||
 	    test_txpower_config_value_is_normalized() ||
 	    test_success_is_published() ||
