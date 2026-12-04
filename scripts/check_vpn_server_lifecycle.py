@@ -779,6 +779,10 @@ for p in ("trunk/user/rc/src/vpn_server.c","trunk/user/rc/src/vpn_openvpn.c",
     require(p in workflow,f"workflow path filter missing {p}")
 push_paths=workflow.split("  push:",1)[1].split("  pull_request:",1)[0]
 pull_paths=workflow.split("  pull_request:",1)[1].split("  workflow_dispatch:",1)[0]
+firewall_consumer_filter="      - 'trunk/user/rc/src/firewall_ex.c'"
+require(push_paths.count(firewall_consumer_filter) == 1 and
+        pull_paths.count(firewall_consumer_filter) == 1,
+        "VPN workflow must rerun when its firewall VPN-lease consumer changes")
 openvpn_filter="      - 'trunk/user/rc/src/vpn_openvpn.c'"
 require(push_paths.count(openvpn_filter) == 1 and pull_paths.count(openvpn_filter) == 1,
         "OpenVPN production source path must appear exactly once in push and pull_request filters")
