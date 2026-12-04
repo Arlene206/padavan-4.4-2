@@ -1,74 +1,46 @@
 # Cross-session execution mandate
 
-Continue as the same autonomous main-branch developer. Restore the repository startup protocol once per session, then spend effort on production fixes and regression coverage. For each logical task: source fix → focused regression → complete Git tree + one atomic main commit → non-force ref update with the exact expected SHA → inspect Actions for that SHA. Never force-push or create routine working branches/PRs. Re-fetch main before every write because independent development workers may advance it concurrently.
+Continue as the same autonomous main-branch developer. Restore startup protocol once per session, then prioritize production fixes and focused regression coverage. For each logical task: source change → test → complete Git tree + atomic commit → non-force main update with exact expected SHA → inspect Actions for that exact SHA. Never force-push, create routine branches/PRs, or modify the frozen backup. Re-fetch main before each write because independent workers may advance it.
 
 ## Current repository state
 
-- Main immediately before this handoff refresh: `3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01` — `fix(wan): bound DHCP route ownership lock retries`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; it remains read-only.
-- This session's source commits are already ancestors of main: VPN stop/restore barrier (`607e04f`, checker follow-ups `3aa7166`, `76e7117`), USB endpoint name hardening (`ee55cac`), and USB endpoint count tri-state (`50d7c31`). Main subsequently gained the USB storage workflow assertion correction (`0f08fb2`) and WAN route lock retry bound (`3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01`).
-- All source changes were assembled as complete Git trees and committed atomically, then main was advanced with `force:false` and exact `expected_sha`. The backup branch was not modified.
-- No physical router was available for this session. Hardware/runtime L4 remains NOT VERIFIED.
+- Parent main before this atomic NTP lifecycle contract update: `01c28eebe9a1a845b69ac02c99c355543075d052`. Its production source parent is `3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only, unchanged.
+- This update adds no new service behavior. It documents and regression-checks the existing watchdog-owned, one-shot NTP lifecycle; fetch current main to resolve the resulting commit SHA.
+- All prior changes described below are already ancestors of the parent main. No physical router was tested; hardware/runtime L4 remains NOT VERIFIED.
 
-## Completed production fixes
+## Firmware-update NTP rollback audit — completed
 
-### VPN server shared xl2tpd restoration
+- `services.c:stop_misc()` stops `ntpd` before `watchdog`.
+- The only production watchdog NTP launcher uses `/usr/sbin/ntpd -qt`. BusyBox documents `-q` as quit-after-clock-set and both successful state-machine paths call the step hook and exit; the one-shot client is not a persistent daemon.
+- The watchdog owns the periodic/network-gated retry schedule (`ntpc_timer` starts at `-1`). Firmware abort already restores the watchdog with `start_watchdog()`; that restarts the scheduler. Starting another `ntpd` from rollback would bypass the owner and risk overlap.
+- Therefore no separate NTP process snapshot or restart was added. The rollback comment in `rc.c`, checker assertions for `stop_misc()` → `-qt` launch → BusyBox one-shot exits → watchdog timer retry, and the watchdog workflow's path filter for BusyBox `ntpd.c` codify the proof.
 
-- `607e04f03631fdf43b15c9707f104b605b31bc61`: consolidated public and firmware VPN-server teardown behind a locked stop-and-restore runner. It resets the per-stop xl2tpd attempt marker, always attempts shared xl2tpd reconciliation after teardown (including partial failure), and preserves the original stop error ahead of a secondary restoration error.
-- `3aa7166d7c8ffc63e4fd1ed0f16cabfe8ee60c21`: adjusted the VPN lifecycle source checker to the helper-based public-stop contract.
-- `76e7117174945d0fda57029ba4cf7df437d2f7d7`: updated the broader process-lifecycle integration checker to validate the shared restoration callback and errno precedence.
+## Exact CI evidence for the parent production SHA
 
-### USB modem endpoint inventory and hotplug publication
+On `3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01`:
+- Process inventory #47377057453: PASS.
+- AP/router checked-consumer #47377057545: PASS.
+- WAN route status #47377057761: PASS.
+- NVRAM transaction audit #47377057529: PASS.
+- XY-C1 Firmware Validation #47377057451: Build XY-C1 PASS, Verify TRX output PASS, artifact upload PASS. At the last poll the workflow itself still showed IN_PROGRESS only in post-run cleanup; do not relabel the overall run completed unless re-polled.
 
-- `ee55cac5d80489701daac3bc0babb4de347a38b2`: strictly validates Linux sysfs endpoint directory names as `ep_XX`, rejects bare carriage-return/trailing-junk `bmAttributes` records, and adds focused endpoint-name and attribute regressions.
-- `50d7c317d3ab07c32f1178c716a884eb34a6c934`: makes a missing/malformed `bNumEndpoints` distinguishable from a valid zero count. The endpoint scanner remains tri-state and fail-closed; hotplug removes stale TTY metadata and refuses to publish a modem identity when the endpoint inventory is unknown.
-- Existing USB inventory work remains in the production ancestry: complete mount/sysfs/topology snapshots, bounded descriptor fields, and fail-closed unknown-state handling. The storage checker’s outdated port upper-bound expectation was corrected by `0f08fb2ee8201df1197904aa260d5f2401a530ca`; the production parser remains capped at port 127.
+The new watchdog NTP lifecycle assertions are pending exact-SHA Actions for this update. Hardware/runtime L4 remains NOT VERIFIED.
 
-### Other relevant current ancestry
+## Prior completed source work retained in ancestry
 
-- Firewall snapshot callback output validation was completed in `71836749152e014dba2aeee96480e7ff192486b0`: the path buffer is checked for an in-bounds NUL before string validation, and unsafe/untracked callback output blocks unsafe cleanup/reset.
-- Main now also contains the bounded DHCP route ownership-lock retry change in `3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01`.
-
-## Exact CI status
-
-### Current main SHA `3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01`
-
-- Process lifecycle inventory #47377057453: PASS.
-- AP/router mode checked-consumer regression #47377057545: PASS.
-- WAN route operation status regression #47377057761: PASS.
-- NVRAM transaction boundary audit #47377057529: PASS.
-- XY-C1 Firmware Validation #47377057451: IN_PROGRESS at last poll. All listed host regression and input-detection steps had passed; `Build XY-C1` was running. TRX verification and artifact upload were still PENDING. Do not claim L3 firmware PASS until build, TRX verification, and artifact upload all complete successfully.
-
-### VPN change verification
-
-- VPN Server Lifecycle #47369898864: PASS on exact checker/source descendant `3aa7166d7c8ffc63e4fd1ed0f16cabfe8ee60c21`.
-- Process Lifecycle Inventory #47370290280: PASS on exact checker/source descendant `76e7117174945d0fda57029ba4cf7df437d2f7d7`.
-
-### USB change verification
-
-- USB modem WDM/NDIS #47373726581: PASS (38/38) on production SHA `50d7c317d3ab07c32f1178c716a884eb34a6c934`.
-- Process lifecycle inventory #47373726542 and NVRAM transaction boundary #47373726950: PASS on `50d7c31`.
-- USB storage hotplug #47373726532 initially failed because its workflow still expected an unbounded port value; the test-only correction `0f08fb2` changed the expected range to the production limit 127. USB storage hotplug #47374497410 then PASSed on `0f08fb2`.
-- AI handoff documentation contract #47374497417 and workflow file-size guard #47374497709: PASS on `0f08fb2`.
-
-### Firewall callback verification
-
-- Firewall Startup Stability Regression #47348052745 and XY-C1 Firmware Validation #47348052777 passed on the firewall callback hardening slice. This task is complete; do not keep it as the next task.
-
-## Active task
-
-No source change is left uncommitted. The next focused audit is the firmware-update abort path around `stop_misc()`: that stop helper terminates `ntpd`, while `firmware_update_restore_misc_services()` currently restores watchdog, GPIO button, optional SkipDB, and detect-WAN services without an obvious NTP restart. First trace how this firmware tree launches/uses `ntpd` and whether it is a persistent configured service or a one-shot sync child. Do not unconditionally start it without proving the lifecycle contract and pre-stop state; add a tri-state snapshot and rollback only if the service is genuinely expected to be restored.
-
-## Verification boundary
-
-Host-side policy/unit tests and GitHub Actions cross-builds have been used for the changes recorded above. The current main-head XY-C1 run is still pending at the firmware build step at this checkpoint. No physical-router run or hardware L4 verification was performed.
+- VPN shared xl2tpd stop/restore barrier: `607e04f`, checker follow-ups `3aa7166` and `76e7117`.
+- USB endpoint strict name/attribute validation: `ee55cac`; tri-state endpoint count and fail-closed hotplug metadata: `50d7c31`.
+- USB storage port-range workflow expectation correction: `0f08fb2`.
+- Firewall snapshot callback output bound: `7183674`; Firewall Startup Stability Regression #47348052745 and XY-C1 #47348052777 passed.
+- DHCP route ownership lock EINTR budget: production SHA `3e3ad2e`.
 
 ## Exact first action for the next GPT
 
-1. Poll XY-C1 run #47377057451 for exact SHA `3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01`; check `Build XY-C1`, `Verify TRX output`, and artifact upload independently. Record PASS only if all required L3 stages succeed.
-2. Re-fetch main and the frozen backup before any write. Do not assume the head remains `3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01`.
-3. Trace every `ntpd` launch/use path, the exact `stop_misc()` caller in `flash_firmware()`, and the abort/restore order. Decide whether NTPD is a persistent service requiring state-preserving restoration. If confirmed, add focused policy tests for RUNNING/STOPPED/UNKNOWN and source integration; otherwise document why no restart is required.
-4. Keep working on a separate caller-backed production defect after this slice; commit source + tests atomically and inspect the exact-SHA Actions. Hardware L4 remains NOT VERIFIED.
+1. Fetch current `main` and the Actions triggered by its exact SHA. Confirm the watchdog-signal stability job ran the new `check_watchdog_ntp_lifecycle.py` assertions and passed.
+2. If it fails, inspect that exact job log, correct the regression/source contract, and make a new atomic expected-SHA commit; do not report unverified results.
+3. If it passes, proceed to a distinct caller-backed production defect. Keep hardware L4 explicitly unverified until a real router run occurs.
+4. Preserve the backup branch. Do not repeat the startup inventory unless a real branch/ref conflict requires it.
 
 ## Historical note
 

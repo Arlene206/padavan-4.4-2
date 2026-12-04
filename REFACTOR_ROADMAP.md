@@ -1,15 +1,13 @@
-## 2026-12-04 — VPN/USB endpoint and WAN-route checkpoint
+## 2026-12-04 — Firmware-update NTP rollback ownership checkpoint
 
-Latest main before this checkpoint commit: `3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be modified.
+Parent main before this atomic source-contract update: `01c28eebe9a1a845b69ac02c99c355543075d052`; the production source parent is `3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 
-- VPN teardown: `607e04f` centralizes the locked stop/shared-xl2tpd restoration barrier; `3aa7166` and `76e7117` align the VPN and process-lifecycle source contracts. VPN Server Lifecycle #47369898864 and Process Lifecycle Inventory #47370290280 passed on their exact source/checker descendants.
-- USB endpoint inventory: `ee55cac` validates exact `ep_XX` names and full `bmAttributes` byte syntax; `50d7c31` preserves UNKNOWN for failed/malformed `bNumEndpoints` reads and prevents hotplug metadata publication on incomplete endpoint scans. USB modem WDM/NDIS #47373726581 passed (38/38); Process #47373726542 and NVRAM #47373726950 passed on `50d7c31`.
-- USB storage: the stale workflow expectation for port range was corrected in `0f08fb2`; USB storage hotplug #47374497410 passed on that test-only descendant.
-- Current main adds bounded DHCP route ownership-lock retries (`3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01`). Exact-main Process #47377057453, AP/router #47377057545, WAN route #47377057761 and NVRAM #47377057529 passed.
-- Exact-main XY-C1 #47377057451 was IN_PROGRESS at `Build XY-C1`; TRX verification and artifact upload were PENDING. Hardware/runtime L4 has not been performed.
-- The firewall snapshot callback boundary is already complete (`7183674`; Firewall Startup Stability Regression #47348052745 and XY-C1 #47348052777 passed).
+- Audited the NTP lifecycle end-to-end: `stop_misc()` kills the watchdog-owned `ntpd` child; the sole production launcher uses BusyBox `-qt`. The `-q` client exits after successful time setting, and the watchdog is restarted on firmware-update abort to resume configured, network-gated attempts. No separate ntpd restore is correct.
+- Added a source comment and static regression contracts covering stop order, the unique `-qt` launch, both BusyBox successful exit paths, initial timer state, and watchdog timer → network check → NTP refresh flow. Added BusyBox `ntpd.c` to push and pull-request filters of the watchdog regression workflow.
+- Parent exact-main Process #47377057453, AP/router #47377057545, WAN route #47377057761 and NVRAM #47377057529 PASS. XY-C1 #47377057451: Build XY-C1, TRX verification and artifact upload PASS; whole run remained in post-run cleanup at last poll. New exact-SHA watchdog check pending.
+- Earlier firewall callback slice #47348052745 and XY-C1 #47348052777 PASS on its recorded source. Hardware/router L4 remains NOT VERIFIED.
 
-Next: poll exact-main XY-C1 #47377057451. Then audit the firmware-update `stop_misc()` rollback contract: trace whether killed `ntpd` is a persistent service requiring state-preserving restore before adding any restart code.
+Next: inspect watchdog-signal stability Actions for the resulting exact main SHA, then continue with an independent, source-backed production defect.
 
 
 ---

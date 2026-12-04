@@ -1209,6 +1209,12 @@ firmware_update_restore_misc_services(int restore_detect_wan)
 	 * firmware-preparation abort. start_gpio_btn() is identity-checked and
 	 * idempotent, so uncertain stop state cannot cause a duplicate daemon.
 	 */
+	/*
+	 * ntpd is not a persistent miscellaneous daemon: watchdog launches it
+	 * as a one-shot "-qt" client, which exits after the sync attempt succeeds
+	 * or times out. Restoring watchdog resumes its configured, network-gated
+	 * NTP retry path; never launch a separate ntpd during rollback.
+	 */
 	watchdog_status = start_watchdog();
 	if (watchdog_status != 0)
 		logmessage(LOGNAME,

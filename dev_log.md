@@ -1,3 +1,10 @@
+## 2026-12-04 — Prove firmware-update NTP rollback is scheduler-owned
+
+- Audited `stop_misc()`, `refresh_ntp()`, BusyBox `ntpd_main()` and the two `OPT_q` completion branches. `stop_misc()` kills `ntpd`, but production only launches it as `/usr/sbin/ntpd -qt`; BusyBox exits after a successful clock-setting attempt (and its one-shot alarm bounds a failed attempt). It is not a persistent daemon.
+- Firmware-update abort already calls `start_watchdog()`. The restarted watchdog owns the initial and periodic, network-gated `ntpc_timer` retry path. A separate NTP restart would bypass the owner and risk overlap; no new NTP process snapshot/restart was warranted.
+- Added an explanatory rollback comment and extended `check_watchdog_ntp_lifecycle.py` to pin the stop order, sole `-qt` launcher, BusyBox one-shot exits, and watchdog timer retry path. Added BusyBox `ntpd.c` to both push and pull-request path filters for the watchdog regression.
+- Parent main `01c28eebe9a1a845b69ac02c99c355543075d052`; production source `3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01`. Parent exact-SHA Process/AP-router/WAN-route/NVRAM checks passed. XY-C1 #47377057451 had Build, TRX verification and artifact upload PASS; overall run was still IN_PROGRESS in post-run cleanup at last poll. New exact-SHA regression status pending. Hardware L4 NOT VERIFIED.
+
 ## 2026-12-04 — VPN stop restoration and USB endpoint fail-closed follow-up
 
 - `607e04f03631fdf43b15c9707f104b605b31bc61` consolidates firmware/public VPN-server stop under one shared-xl2tpd restoration barrier. Restoration runs after partial teardown as well as full success; the stop’s primary error is preserved. Follow-up source-contract commits: `3aa7166d7c8ffc63e4fd1ed0f16cabfe8ee60c21` and `76e7117174945d0fda57029ba4cf7df437d2f7d7`.

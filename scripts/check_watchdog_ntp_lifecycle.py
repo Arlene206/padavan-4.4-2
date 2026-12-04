@@ -138,6 +138,7 @@ assert "test_unknown_before_kill_blocks_kill" in lifecycle_test
 paths = (
     ".github/workflows/watchdog-signal-stability.yml",
     "trunk/user/rc/src/watchdog.c",
+    "trunk/user/busybox/busybox-1.24.x/networking/ntpd.c",
     "trunk/user/rc/src/watchdog_process_executable_policy.h",
     "trunk/user/rc/src/tests/watchdog_process_executable_policy.c",
     "trunk/user/rc/src/watchdog_httpd_probe_policy.h",
@@ -460,3 +461,41 @@ assert "update_svc_status_wifi2();" in _wifi2_dispatch
 assert "update_svc_status_wifi5();" in _wifi5_dispatch
 assert "nvram_" not in _wifi2_dispatch
 assert "nvram_" not in _wifi5_dispatch
+
+
+# Firmware-update stop_misc() removes ntpd only as a watchdog-owned one-shot
+# client. Rollback restores the scheduler, not a separate persistent NTP daemon.
+_ntp_services = read("trunk/user/rc/src/services.c")
+_ntpd_source = read("trunk/user/busybox/busybox-1.24.x/networking/ntpd.c")
+_ntp_stop_misc = function_body(_ntp_services, "stop_misc(void)")
+_ntp_refresh = function_body(_ntp_watchdog, "refresh_ntp(void)")
+_ntp_handler = function_body(_ntp_watchdog, "ntpc_handler(void)")
+_ntp_inet = function_body(_ntp_watchdog, "inet_handler(int is_ap_mode)")
+_ntp_tick = function_body(_ntp_watchdog, "watchdog_on_timer(void)")
+_ntp_watchdog_main = function_body(_ntp_watchdog, "watchdog_main(int argc, char *argv[])")
+_ntp_restore_misc = function_body(
+    _ntp_dispatcher, "firmware_update_restore_misc_services(int restore_detect_wan)"
+)
+_ntpd_compact = " ".join(_ntpd_source.split())
+
+assert 'char *svcs[] = { "ntpd", "detect_wan", "watchdog", "gpio_btn", NULL };' in _ntp_stop_misc
+assert _ntp_stop_misc.index('"ntpd"') < _ntp_stop_misc.index('"watchdog"')
+assert 'result = eval("/usr/sbin/ntpd", "-qt", "-S", NTPC_DONE_SCRIPT, "-p", ntp_server);' in _ntp_refresh
+assert _ntp_watchdog.count('eval("/usr/sbin/ntpd"') == 1
+assert "Quit after clock is set" in _ntpd_source
+assert _ntpd_compact.count("if (option_mask32 & OPT_q) {") == 2
+assert 'run_script("step", offset); /* We were only asked to set time once. Done. */ exit(0);' in _ntpd_compact
+assert 'run_script("step", offset); exit(0);' in _ntpd_compact
+assert "static int ntpc_timer = -1;" in _ntp_watchdog
+assert "ntp_period < 1" in _ntp_handler
+assert "ntpc_timer = (ntpc_timer + 1) % ntp_period;" in _ntp_handler
+assert "if (ntpc_timer == 0)" in _ntp_handler
+assert "refresh_ntp();" in _ntp_handler
+assert "ntpc_handler();" in _ntp_inet
+assert "inet_handler(is_ap_mode);" in _ntp_tick
+assert "start_watchdog();" in _ntp_restore_misc
+assert 'eval("/usr/sbin/ntpd"' not in _ntp_restore_misc
+assert "wd_alarmtimer(WD_NORMAL_PERIOD, 0)" in _ntp_watchdog_main
+assert "watchdog_on_timer();" in _ntp_watchdog_main
+assert "one-shot" in _ntp_restore_misc and '"-qt"' in _ntp_restore_misc
+print("Firmware-update NTP rollback contract: PASS")
