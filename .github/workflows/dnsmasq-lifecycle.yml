@@ -863,9 +863,10 @@ jobs:
           static_hosts_writer = function_body(services, "fill_static_ethers(")
           static_hosts_test = Path("trunk/user/rc/src/tests/dnsmasq_file.c").read_text()
           dnsmasq_file_helper = Path("trunk/user/rc/src/dnsmasq_file.h").read_text()
+          dnsmasq_generated_output_count = "#define DNSMASQ_GENERATED_OUTPUT_COUNT 5"
           dnsmasq_safe_read_helper = Path("trunk/user/rc/src/dnsmasq_safe_read.h").read_text()
-          snapshot_begin = function_body(services, "dnsmasq_static_host_files_snapshot_begin(")
-          snapshot_restore = function_body(services, "dnsmasq_static_host_files_snapshot_restore(")
+          snapshot_begin = function_body(services, "dnsmasq_generated_files_snapshot_begin(")
+          snapshot_restore = function_body(services, "dnsmasq_generated_files_snapshot_restore(")
           snapshot_restore_policy = function_body(
               dnsmasq_file_helper, "dnsmasq_file_snapshot_set_restore("
           )
@@ -876,10 +877,10 @@ jobs:
           assert "DNSMASQ_FILE_SNAPSHOT_SET_RESTORE_ATTEMPTS" in dnsmasq_file_helper
           assert "mock_publish_inject_rollback_fsync_failure" in static_hosts_test
           snapshot_begin_cleanup = function_body(
-              services, "dnsmasq_static_host_files_snapshot_begin("
+              services, "dnsmasq_generated_files_snapshot_begin("
           )
           snapshot_commit_cleanup = function_body(
-              services, "dnsmasq_static_host_files_snapshot_commit("
+              services, "dnsmasq_generated_files_snapshot_commit("
           )
           snapshot_discard_policy = function_body(
               dnsmasq_file_helper, "dnsmasq_file_snapshot_set_discard_retry_with_unlink("
@@ -898,10 +899,10 @@ jobs:
           assert '#include "dnsmasq_dhcp_range_policy.h"' in services
           assert '#include "dnsmasq_static_host_policy.h"' in services
           arp_restore = function_body(services, "arpbind_restore_ethers_snapshot(")
-          static_host_restore = function_body(services, "dnsmasq_static_host_restore_previous(")
+          generated_state_restore = function_body(services, "dnsmasq_generated_state_restore_previous(")
           assert "dnsmasq_static_arp_snapshot_restore(" in arp_restore
-          assert "arpbind_restore_ethers_snapshot(previous)" in static_host_restore
-          assert "arpbind_apply_ethers_snapshot(previous)" not in static_host_restore
+          assert "arpbind_restore_ethers_snapshot(previous)" in generated_state_restore
+          assert "arpbind_apply_ethers_snapshot(previous)" not in generated_state_restore
           assert "test_static_arp_snapshot_restore_continues_after_failure" in static_mac_test
           arp_clear = function_body(
               services, "arpbind_clear(const struct dnsmasq_static_arp_snapshot *owned)")
@@ -1107,24 +1108,30 @@ jobs:
           assert "dnsmasq_file_snapshot_set_restore" in dnsmasq_file_helper
           assert "dnsmasq_file_snapshot_set_discard" in dnsmasq_file_helper
           assert "test_snapshot_set_restore_and_commit" in static_hosts_test
-          host_snapshot = function_body(services, "dnsmasq_static_host_files_snapshot_begin(")
+          assert "test_snapshot_set_supports_five_generated_outputs" in static_hosts_test
+          assert "test_snapshot_set_supports_five_generated_outputs(directory);" in static_hosts_test
+          assert dnsmasq_generated_output_count in services
+          assert "#define DNSMASQ_FILE_SNAPSHOT_SET_MAX 5" in dnsmasq_file_helper
+          host_snapshot = function_body(services, "dnsmasq_generated_files_snapshot_begin(")
           assert "DHCPD_HOSTS_DIR" in host_snapshot
           assert '"/etc/ethers"' in host_snapshot
           assert '"/tmp/hosts.static"' in host_snapshot
+          assert '"/etc/dnsmasq.conf"' in host_snapshot
+          assert "DNS_SERVERS_FILE" in host_snapshot
           assert "dnsmasq_file_snapshot_set_create" in host_snapshot
           start_snapshot = start_locked.index("arpbind_ethers_snapshot_read(&previous_ethers)")
-          start_files_snapshot = start_locked.index("dnsmasq_static_host_files_snapshot_begin(&static_hosts_snapshot)")
+          start_files_snapshot = start_locked.index("dnsmasq_generated_files_snapshot_begin(&static_hosts_snapshot)")
           start_prepare = start_locked.index("prepare_dns_dhcpd(is_ap_mode, &service_enabled)")
-          start_prepare_restore = start_locked.index("dnsmasq_static_host_files_snapshot_restore(&static_hosts_snapshot)", start_prepare)
+          start_prepare_restore = start_locked.index("dnsmasq_generated_files_snapshot_restore(&static_hosts_snapshot)", start_prepare)
           start_disabled = start_locked.index("if (!service_enabled)")
           start_disabled_clear = start_locked.index("arpbind_clear(&previous_ethers)", start_disabled)
-          start_disabled_commit = start_locked.index("dnsmasq_static_host_files_snapshot_commit(&static_hosts_snapshot)", start_disabled_clear)
+          start_disabled_commit = start_locked.index("dnsmasq_generated_files_snapshot_commit(&static_hosts_snapshot)", start_disabled_clear)
           start_preflight = start_locked.index('dnsmasq_require_absent("after configuration preparation")')
           start_current = start_locked.index("arpbind_ethers_snapshot_read(&current_ethers)")
           start_clear = start_locked.index("arpbind_clear(&previous_ethers)", start_current)
           start_apply = start_locked.index("arpbind_apply_ethers_snapshot(&current_ethers)", start_clear)
-          start_rollback = start_locked.index("dnsmasq_static_host_restore_previous(", start_apply)
-          start_commit = start_locked.index("dnsmasq_static_host_files_snapshot_commit(&static_hosts_snapshot)", start_apply)
+          start_rollback = start_locked.index("dnsmasq_generated_state_restore_previous(", start_apply)
+          start_commit = start_locked.index("dnsmasq_generated_files_snapshot_commit(&static_hosts_snapshot)", start_apply)
           start_launch = start_locked.index('eval("/usr/sbin/dnsmasq")')
           assert start_snapshot < start_files_snapshot < start_prepare < start_prepare_restore
           assert start_prepare_restore < start_disabled < start_disabled_clear < start_disabled_commit < start_preflight
@@ -1133,22 +1140,22 @@ jobs:
           assert start_preflight < start_current < start_clear < start_apply < start_rollback < start_launch
           assert start_launch < start_confirm < start_failed_rollback < start_commit
           assert start_locked.index("return status;", start_failed_rollback) < start_commit
-          assert start_locked.count("dnsmasq_static_host_restore_previous(") >= 3
+          assert start_locked.count("dnsmasq_generated_state_restore_previous(") >= 3
           restart_locked = function_body(services, "restart_dhcpd_locked(void)")
           assert "stop_status, stop_postcondition, arp_status;" in restart_locked
           assert "\\n\\tstatus = arpbind_apply_current_ethers()" not in restart_locked
           restart_snapshot = restart_locked.index("arpbind_ethers_snapshot_read(&previous_ethers)")
-          restart_files_snapshot = restart_locked.index("dnsmasq_static_host_files_snapshot_begin(&static_hosts_snapshot)")
+          restart_files_snapshot = restart_locked.index("dnsmasq_generated_files_snapshot_begin(&static_hosts_snapshot)")
           restart_prepare = restart_locked.index("prepare_dns_dhcpd(is_ap_mode, &service_enabled)")
           restart_keep = restart_locked.index("if (action == DNSMASQ_RESTART_KEEP_RUNNING)")
           restart_abort = restart_locked.index("if (action == DNSMASQ_RESTART_ABORT)")
           restart_current = restart_locked.index("arpbind_ethers_snapshot_read(&current_ethers)")
           restart_stop = restart_locked.index("stop_dns_dhcpd_locked_with_snapshot(&previous_ethers, 0)")
           restart_absent = restart_locked.index("dnsmasq_restart_policy_stop_status(", restart_stop)
-          restart_stop_rollback = restart_locked.index("dnsmasq_static_host_restore_previous(", restart_absent)
+          restart_stop_rollback = restart_locked.index("dnsmasq_generated_state_restore_previous(", restart_absent)
           restart_apply = restart_locked.index("arpbind_apply_ethers_snapshot(&current_ethers)", restart_stop_rollback)
-          restart_apply_rollback = restart_locked.index("dnsmasq_static_host_restore_previous(", restart_apply)
-          restart_commit = restart_locked.index("dnsmasq_static_host_files_snapshot_commit(&static_hosts_snapshot)", restart_apply)
+          restart_apply_rollback = restart_locked.index("dnsmasq_generated_state_restore_previous(", restart_apply)
+          restart_commit = restart_locked.index("dnsmasq_generated_files_snapshot_commit(&static_hosts_snapshot)", restart_apply)
           restart_launch = restart_locked.index('eval("/usr/sbin/dnsmasq")')
           assert restart_snapshot < restart_files_snapshot < restart_prepare
           assert restart_prepare < restart_keep < restart_abort < restart_current < restart_stop < restart_absent
@@ -1157,7 +1164,7 @@ jobs:
           assert restart_stop_rollback < restart_apply < restart_apply_rollback < restart_launch
           assert restart_launch < restart_confirm < restart_failed_rollback < restart_commit
           assert restart_locked.index("return start_status;", restart_failed_rollback) < restart_commit
-          assert restart_locked.count("dnsmasq_static_host_restore_previous(") >= 2
+          assert restart_locked.count("dnsmasq_generated_state_restore_previous(") >= 2
           assert "dnsmasq_restore_previous_daemon_if_stopped(" in restart_locked
           assert restart_locked.index("if (action == DNSMASQ_RESTART_STOP_ONLY)") < restart_apply
           assert "doSystem(" not in static_hosts_writer
