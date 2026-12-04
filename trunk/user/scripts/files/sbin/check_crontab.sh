@@ -43,7 +43,7 @@ fi
 # Serialize the check-and-append operation so simultaneous service
 # startups cannot race and create duplicate crontab entries.
 lock_file=cron/.admin.lock
-command -v flock >/dev/null 2>&1 || exit 2
+# Do not preflight with optional `command -v`; let the required flock call below report failure.
 [ ! -L "$lock_file" ] || exit 2
 if [ -e "$lock_file" ] && [ ! -f "$lock_file" ]; then
 	exit 2

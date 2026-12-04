@@ -1,3 +1,10 @@
+## 2026-12-04 — Remove optional command -v dependency from crontab registration
+
+- `check_crontab.sh` preflighted `flock` through optional `command -v` even though the script subsequently invokes `flock -x 9` and already fails closed on the real command's status.
+- The repository's Optware lock test documents firmware ash may omit `CONFIG_ASH_CMDCMD`. On that target configuration the crontab updater exits 2 despite a usable flock applet, preventing crontab entries from being registered.
+- Removed the redundant probe while retaining the checked real flock call. Added a regression copy that defines `command()` to return 127, then verifies append, duplicate detection, one exact row and lock permissions.
+- Parent main: `0990e5259285bb88ab83593bce53e43a2acd5f72`; exact-SHA Crond lifecycle Actions pending. Previous iperf3 SHA `0990e525` exact lifecycle #47382865030 PASS. Hardware L4 NOT VERIFIED.
+
 ## 2026-12-04 — Remove optional command -v dependency from iperf3 lifecycle
 
 - Found a target compatibility defect in `trunk/user/iperf3/iperf3.sh`: process inventory preflighted `ls`, `awk`, `readlink`, `tr` and `busybox` using `command -v`; startup separately preflighted `start-stop-daemon` the same way.

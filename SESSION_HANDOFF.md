@@ -4,24 +4,25 @@ Continue as the same autonomous main-branch developer. Restore startup protocol 
 
 ## Current repository state
 
-- Parent main before the current iperf3 compatibility fix: `d2464f2abe437aac0604032e8f04bc82d9f28dcd`. The immediately following main commit contains the source/test changes described below; fetch main HEAD to identify its exact SHA.
+- Parent main before the current crontab compatibility fix: `0990e5259285bb88ab83593bce53e43a2acd5f72`. Fetch main HEAD to identify the exact child commit.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
-- Previous NTP rollback source/checker SHA `3793c87fb661173edeadf0e3e42a8321b56716a9`: all 52 push workflows eventually completed SUCCESS, including XY-C1 #47379975596 and Watchdog signal lifecycle #47379975412.
-- Parent SHA `d2464f2abe437aac0604032e8f04bc82d9f28dcd`: six of seven triggered push workflows completed SUCCESS at last poll; XY-C1 #47381285149 remained IN_PROGRESS. No hardware/router test is claimed; physical L4 remains NOT VERIFIED.
+- iperf3 ash compatibility source/test commit `0990e5259285bb88ab83593bce53e43a2acd5f72`: exact run #47382865030 PASS, including shell syntax and executable-bound lifecycle regression. At last poll, 5 of 9 push workflows for that SHA were completed SUCCESS and 4 were still IN_PROGRESS; exact XY-C1 #47382864556 was one of the pending runs.
+- Parent of current task `0990e5259285bb88ab83593bce53e43a2acd5f72` is d246's descendant. The prior d246 XY-C1 #47381285149 has since completed SUCCESS. Physical router L4 remains NOT VERIFIED.
 
-## iperf3 BusyBox ash compatibility fix
+## check_crontab BusyBox ash compatibility fix
 
-- `trunk/user/iperf3/iperf3.sh` used `command -v` for `ls`, `awk`, `readlink`, `tr`, `busybox` and `start-stop-daemon`.
-- Repository's own `trunk/user/scripts/tests/optware_lifecycle_lock.sh` documents that firmware ash may be built without `CONFIG_ASH_CMDCMD`; on such firmware the optional `command -v` builtin is unavailable. The host regression environment masked this target-compatibility gap.
-- Removed all `command -v` preflight checks and the redundant `check_start_tools()`. Each required utility is now checked at its real call site, where invocation errors already propagate as UNKNOWN/failure; failed `start-stop-daemon` still returns its actual shell status.
-- Added a regression that shadows `command` to return 127, simulating the missing optional builtin, while an exact existing server is present. `func_start()` must recognize it without launching a duplicate.
-- Host test + exact-SHA Actions for this commit are pending until the pushed head's `iperf3-process-lifecycle` workflow completes. Do not infer PASS from static edits.
+- `trunk/user/scripts/files/sbin/check_crontab.sh` used `command -v flock` before calling the actual required `flock -x 9`.
+- Repository's Optware lifecycle test documents target ash may omit `CONFIG_ASH_CMDCMD`, making the optional `command -v` unavailable. With a working flock applet, the old crontab updater still returned error 2 and never registered jobs on such a build.
+- Removed the availability probe. The actual `flock` invocation is the check; its existing `|| exit 2` preserves fail-closed behavior when flock is missing.
+- Extended `check_crontab_status.sh` by generating a test copy with a shadow `command()` that always returns 127. The regression verifies first append (1), duplicate detection (0), exactly one row and lock mode 0600 without the optional builtin.
+- Exact-SHA Crond daemon lifecycle workflow is pending until the new push completes.
 
-## Previous verified source and CI checkpoints
+## Previous verified checkpoints
 
-- NTP rollback ownership: `3793c87fb661173edeadf0e3e42a8321b56716a9`; Watchdog signal lifecycle #47379975412 PASS; all 52 push runs, including XY-C1 #47379975596, eventually SUCCESS.
-- Parent main `d2464f2abe437aac0604032e8f04bc82d9f28dcd`: PID 1 mdev security #47381285071, Process inventory #47381284976, USB storage hotplug #47381285428, HTTPD security #47381285069, Process fail-closed #47381285051 and AliyunDrive WebDAV #47381285129 PASS. XY-C1 #47381285149 was IN_PROGRESS at last poll.
-- Hardware firmware L3 must be based on an exact-SHA XY-C1 Build + TRX verification + artifact upload. Physical router L4 remains NOT VERIFIED.
+- iperf3 ash compatibility: `0990e5259285bb88ab83593bce53e43a2acd5f72`; exact iperf3 lifecycle #47382865030 PASS.
+- NTP rollback ownership: `3793c87fb661173edeadf0e3e42a8321b56716a9`; all 52 push Actions, including XY-C1 #47379975596 and Watchdog #47379975412, eventually completed SUCCESS.
+- Parent main `0990e5259285bb88ab83593bce53e43a2acd5f72`: six earlier non-build push workflows completed SUCCESS; d246 XY-C1 #47381285149 eventually completed SUCCESS. The current commit's Actions must be checked separately.
+- Physical router L4 remains NOT VERIFIED.
 
 ## Prior completed source work retained in ancestry
 
@@ -29,14 +30,14 @@ Continue as the same autonomous main-branch developer. Restore startup protocol 
 - USB endpoint strict name/attribute validation: `ee55cac`; tri-state endpoint count and fail-closed hotplug metadata: `50d7c31`.
 - USB storage port-range workflow expectation correction: `0f08fb2`.
 - Firewall snapshot callback output bound: `7183674`.
-- DHCP route ownership lock EINTR budget: `3e3ad2e`.
+- DHCP route ownership lock EINTR budget and private state-directory provisioning remain in main ancestry.
 
 ## Exact first action for the next GPT
 
-1. Fetch current `main` and Actions for that exact SHA. Confirm the `iperf3-process-lifecycle` job executes the regression `iperf3 lifecycle works without optional ash command -v builtin: PASS`.
-2. If the job fails, inspect that exact job log and fix only the evidenced issue in a new atomic expected-SHA commit.
-3. Poll XY-C1 #47381285149 for parent `d2464f2abe437aac0604032e8f04bc82d9f28dcd`; it is not a validation of the new iperf3 source commit.
-4. Continue with a distinct caller-backed production defect after the iperf3 test passes. Preserve the backup and keep physical L4 explicitly unverified.
+1. Fetch current `main` and the Actions triggered by its exact SHA. Confirm `crond-lifecycle-stability.yml` runs the script syntax and `check_crontab_status.sh` test with the shadowed `command` function.
+2. If it fails, inspect the exact job log and fix only the evidenced issue in a new atomic expected-SHA commit.
+3. Continue reviewing other production shell entrypoints for reliance on optional ash-only builtins only where the repository has caller-backed compatibility evidence.
+4. Preserve the frozen backup and keep hardware L4 explicitly unverified.
 
 ## Historical note
 

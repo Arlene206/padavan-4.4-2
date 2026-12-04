@@ -119,4 +119,35 @@ run_check 2 a/5 a a a a redirected_storage_root.sh
 rm "$TEST_STORAGE_ROOT"
 mv "$WORK/storage-real" "$TEST_STORAGE_ROOT"
 
+# Simulate firmware ash without CONFIG_ASH_CMDCMD / the optional command -v builtin.
+{
+	sed -n '1p' "$WORK/check_crontab.sh"
+	printf '%s\n' 'command() { return 127; }'
+	sed -n '2,$p' "$WORK/check_crontab.sh"
+} > "$WORK/check_crontab_no_command.sh"
+chmod 755 "$WORK/check_crontab_no_command.sh"
+
+run_no_command()
+{
+	expected=$1
+	shift
+	if sh "$WORK/check_crontab_no_command.sh" "$@" >/dev/null 2>&1; then
+		actual=0
+	else
+		actual=$?
+	fi
+	[ "$actual" -eq "$expected" ] || {
+		echo "without command builtin: expected $expected, got $actual" >&2
+		exit 1
+	}
+}
+
+# The script must still lock and atomically register the exact cron entry.
+rm -rf "$TEST_STORAGE_ROOT/cron"
+run_no_command 1 a/6 a a a a no_command_builtin_watchcat.sh
+run_no_command 0 a/6 a a a a no_command_builtin_watchcat.sh
+[ "$(/bin/grep -Fc '/usr/bin/no_command_builtin_watchcat.sh > /dev/null 2>&1' "$ADMIN")" -eq 1 ]
+[ "$(stat -c %a "$TEST_STORAGE_ROOT/cron/.admin.lock")" = 600 ]
+echo "check_crontab works without optional ash command -v builtin: PASS"
+
 echo "check_crontab exact identity, concurrency and symlink regression: PASS"

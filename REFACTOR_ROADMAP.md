@@ -1,12 +1,12 @@
-## 2026-12-04 — iperf3 BusyBox ash optional-builtin compatibility
+## 2026-12-04 — check_crontab optional ash builtin compatibility
 
-Parent main: `d2464f2abe437aac0604032e8f04bc82d9f28dcd`. Removed all `command -v` preflight use from `trunk/user/iperf3/iperf3.sh`. Repository test guidance explicitly records that target BusyBox ash may lack optional `CONFIG_ASH_CMDCMD`; host tests did not simulate this configuration, so the old iperf3 launcher could report UNKNOWN / refuse startup despite required utilities being present. Actual utility invocations now surface their own errors, including the real `start-stop-daemon` status.
+Parent main: `0990e5259285bb88ab83593bce53e43a2acd5f72`. `check_crontab.sh` used `command -v flock` as a preflight even though it immediately calls `flock -x 9` and already handles invocation failure. The repository's Optware test explicitly documents firmware ash may lack `CONFIG_ASH_CMDCMD`; in that build the crontab updater would fail despite the real flock applet being available. Removed the optional probe; actual invocation remains fail-closed.
 
-- Added a regression which shadows the optional `command` builtin (returning 127) while a verified iperf3 server exists; `func_start()` must recognize RUNNING without launching a duplicate.
-- Exact-head `iperf3-process-lifecycle` Actions pending for the new main commit. Previous NTP lifecycle SHA `3793c87` now has all 52 Actions SUCCESS, including XY-C1. Parent `d2464f2abe437aac0604032e8f04bc82d9f28dcd` had six relevant Actions SUCCESS and XY-C1 #47381285149 still IN_PROGRESS at last poll.
-- Physical-router L4 remains NOT VERIFIED.
+- Added shell regression that shadows `command` to return 127 and verifies crontab append + duplicate suppression + private lock mode through the real flock command.
+- Crond lifecycle exact-SHA Actions pending. Prior iperf3 SHA `0990e525`: exact shell test #47382865030 PASS. Parent's XY-C1 #47381285149 subsequently completed SUCCESS.
+- Hardware/router L4 remains NOT VERIFIED.
 
-Next: validate the exact iperf3 source SHA, then continue only with a separate reproducible production issue.
+Next: validate exact crontab compatibility regression, then continue only with caller-backed fixes.
 
 
 ---
