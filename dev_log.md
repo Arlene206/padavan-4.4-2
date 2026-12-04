@@ -1,3 +1,12 @@
+## 2026-12-04 — Avoid FTP firewall rebuilds on unknown daemon presence
+
+- Parent: `999a0dc55e5047b7c3757a70a969a1141f568b51`; focused fix in storage-triggered FTP start reconciliation.
+- Defect: `start_stor_apps()` treated any UNKNOWN pre/post vsftpd inventory as permission to call the global firewall/UPnP rebuild. But `run_ftp()` explicitly refuses to spawn a duplicate when its own presence check is UNKNOWN; the daemon may already be serving clients. A broad firewall rebuild can tear down active FTP data-channel/NAT/UPnP state even though no new daemon was started.
+- Fix: expose whether this invocation actually launched and reached stable RUNNING state. Reconcile firewall only when final daemon absence is confirmed, a known ABSENT→RUNNING transition occurred, or this call confirmed a new launch. UNKNOWN alone no longer authorizes global firewall changes. The public `run_ftp()` API remains unchanged for other callers.
+- Regression: cover unknown→unknown, unknown→running with and without a newly confirmed launch, running→unknown, known absent/running transitions and absent final state. Source contract verifies the launch flag is set only after stable-daemon confirmation and passed into the decision.
+- Host validation: exact-head `vsftpd-stability.yml` is required. No local shell compile is claimed; physical router validation remains separate.
+- Beijing date: 2026-12-04 (UTC+8).
+
 ## 2026-12-04 — Restore executable mode for IPv4 helper
 
 - Parent: `8401bfbabe1e10139ef27856d72bc1ed7a9d02de`; the IPv4 CA trust policy itself compiled through shell syntax and the signed API regression.

@@ -22,14 +22,23 @@ ftp_stop_should_reconcile_firewall(int final_presence)
 	return final_presence == PROCESS_PRESENCE_ABSENT;
 }
 
-/* Startup reconciliation is conservative: refresh after a presence change
- * or any UNKNOWN inventory so stale/partial firewall state is rebuilt. Stop
- * paths must use the stricter final-ABSENT gate above. */
+/*
+ * Rebuilding firewall/UPnP state can interrupt active FTP data sessions.
+ * Reconcile when the final daemon absence is confirmed (remove stale rules),
+ * when a known ABSENT->RUNNING transition occurred, or when this call itself
+ * launched the replacement daemon. An UNKNOWN inventory is never enough:
+ * run_ftp() may have found an already-running daemon and refused a duplicate
+ * launch, so a broad refresh would disturb a possibly active session.
+ */
 static inline int
-ftp_start_firewall_reconcile_needed(int before, int after)
+ftp_start_firewall_reconcile_needed(int before, int after,
+                                    int daemon_started)
 {
-	return storage_service_process_presence_changed(before, after) ||
-	       ftp_stop_should_reconcile_firewall(after);
+	if (after == PROCESS_PRESENCE_ABSENT)
+		return 1;
+	if (after != PROCESS_PRESENCE_RUNNING)
+		return 0;
+	return before == PROCESS_PRESENCE_ABSENT || daemon_started != 0;
 }
 
 /*

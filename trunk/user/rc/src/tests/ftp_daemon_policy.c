@@ -84,21 +84,34 @@ main(void)
 	assert(ftp_stop_status_result(0, PROCESS_PRESENCE_UNKNOWN) == -1);
 	assert(ftp_stop_status_result(0, (enum process_presence)9) == -1);
 
-	/* Startup is conservative for UNKNOWN; stop paths are strictly gated. */
-	assert(ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_ABSENT,
-					     PROCESS_PRESENCE_ABSENT));
-	assert(ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_RUNNING,
-					     PROCESS_PRESENCE_ABSENT));
-	assert(ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_ABSENT,
-					     PROCESS_PRESENCE_RUNNING));
-	assert(ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_UNKNOWN,
-					     PROCESS_PRESENCE_UNKNOWN));
-	assert(ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_RUNNING,
-					     PROCESS_PRESENCE_ABSENT));
-	assert(ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_ABSENT,
-					     PROCESS_PRESENCE_RUNNING));
-	assert(!ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_RUNNING,
-					      PROCESS_PRESENCE_RUNNING));
+	/*
+	 * Broad firewall/UPnP rebuilds can interrupt live FTP data sessions.
+	 * Confirmed ABSENT is safe for stale-rule cleanup; known ABSENT->RUNNING
+	 * or a daemon launched by this call needs rule publication. UNKNOWN alone
+	 * must never authorize the global rebuild.
+	 */
+	assert(ftp_start_firewall_reconcile_needed(
+		PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_ABSENT, 0));
+	assert(ftp_start_firewall_reconcile_needed(
+		PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_ABSENT, 0));
+	assert(ftp_start_firewall_reconcile_needed(
+		PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_ABSENT, 0));
+	assert(ftp_start_firewall_reconcile_needed(
+		PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_RUNNING, 0));
+	assert(ftp_start_firewall_reconcile_needed(
+		PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_RUNNING, 1));
+	assert(ftp_start_firewall_reconcile_needed(
+		PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_RUNNING, 1));
+	assert(!ftp_start_firewall_reconcile_needed(
+		PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_RUNNING, 0));
+	assert(!ftp_start_firewall_reconcile_needed(
+		PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_UNKNOWN, 0));
+	assert(!ftp_start_firewall_reconcile_needed(
+		PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_RUNNING, 0));
+	assert(!ftp_start_firewall_reconcile_needed(
+		PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_UNKNOWN, 1));
+	assert(!ftp_start_firewall_reconcile_needed(
+		(enum process_presence)9, PROCESS_PRESENCE_RUNNING, 0));
 	/* A completed restart must reconcile both a still-absent service and a
 	 * successfully relaunched service, but UNKNOWN or failed-stop states
 	 * must never authorize a broad firewall/UPnP restart. */

@@ -641,12 +641,15 @@ ftp_read_enabled_status(int *enabled)
 }
 
 
-int
-run_ftp(void)
+static int
+run_ftp_with_start_state(int *started)
 {
 	int saved_errno, command_status;
 	int process_state;
 	int start_errno, ftp_enabled;
+
+	if (started)
+		*started = 0;
 
 	if (ftp_read_enabled_status(&ftp_enabled) != 0) {
 		saved_errno = errno ? errno : EIO;
@@ -693,8 +696,16 @@ run_ftp(void)
 		return -1;
 	}
 
+	if (started)
+		*started = 1;
 	logmessage("FTP server", "daemon is started");
 	return 0;
+}
+
+int
+run_ftp(void)
+{
+	return run_ftp_with_start_state(NULL);
 }
 
 int
@@ -5313,21 +5324,23 @@ start_stor_apps(void)
 
 #if defined (APP_FTPD)
 	{
-		int ftp_run_before, ftp_run_after;
+		int ftp_run_before, ftp_run_after, ftp_run_started = 0;
 
 		ftp_run_before = is_ftp_run();
-		service_status = run_ftp();
+		service_status = run_ftp_with_start_state(&ftp_run_started);
 		if (service_status != 0)
 			logmessage("Storage", "FTP startup did not reach its daemon postconditions");
 		start_status = rc_first_service_start_status(start_status, service_status);
 		ftp_run_after = is_ftp_run();
 
 		/*
-		 * A confirmed absent daemon still needs reconciliation: stale FTP
-		 * NAT/UPnP rules may survive a crash or an already-disabled service.
-		 * Unknown inventory is conservative and also triggers a refresh.
+		 * A confirmed absence removes stale FTP rules. A newly launched or
+		 * known ABSENT->RUNNING daemon needs publication. UNKNOWN is not a
+		 * reason to rebuild global firewall/UPnP state: an existing FTP data
+		 * session may be active, and run_ftp() deliberately fails closed.
 		 */
-		if (ftp_start_firewall_reconcile_needed(ftp_run_before, ftp_run_after))
+		if (ftp_start_firewall_reconcile_needed(
+			    ftp_run_before, ftp_run_after, ftp_run_started))
 			need_restart_fw = 1;
 	}
 #endif
