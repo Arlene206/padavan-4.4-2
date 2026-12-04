@@ -4,6 +4,20 @@ proc_modules=${IAPPD_PROC_MODULES:-/proc/modules}
 proc_interrupts=${IAPPD_PROC_INTERRUPTS:-/proc/interrupts}
 log_iapp() { logger -t iappd "$1"; }
 
+# Some firmware BusyBox builds omit CONFIG_ASH_CMDCMD. Resolve external
+# applets through PATH rather than depending on the optional "command" builtin.
+iapp_command_available() {
+  local name dir
+  name="$1"
+  case "$name" in ""|*/*|*[!A-Za-z0-9_.-]*) return 1 ;; esac
+  local IFS=:
+  for dir in ${PATH:-/bin:/usr/bin}; do
+    [ -n "$dir" ] || dir=.
+    [ -f "$dir/$name" ] && [ -x "$dir/$name" ] && return 0
+  done
+  return 1
+}
+
 iapp_remove_firewall_rule() {
   local proto tag rules rc attempts
   proto="$1"
@@ -11,11 +25,11 @@ iapp_remove_firewall_rule() {
   tag="ralinkiappd-$proto"
   attempts=0
 
-  command -v iptables-save >/dev/null 2>&1 || {
+  iapp_command_available iptables-save || {
     log_iapp "iptables-save unavailable; cannot verify $tag cleanup"
     return 127
   }
-  command -v iptables >/dev/null 2>&1 || {
+  iapp_command_available iptables || {
     log_iapp "iptables unavailable; cannot remove $tag"
     return 127
   }
@@ -72,7 +86,7 @@ iapp_ensure_firewall_rule() {
   tag="ralinkiappd-$proto"
 
   for cmd in grep iptables iptables-save; do
-    command -v "$cmd" >/dev/null 2>&1 || {
+    iapp_command_available "$cmd" || {
       log_iapp "required command unavailable while reconciling $tag: $cmd"
       return 127
     }
@@ -226,7 +240,6 @@ process_state() {
     log_iapp "process inventory directory is unavailable: $proc_root"
     return 2
   fi
-  command -v ls >/dev/null 2>&1 || { log_iapp "ls unavailable for process inventory"; return 127; }
   proc_listing=$(ls -1 "$proc_root" 2>/dev/null) || {
     rc=$?
     log_iapp "cannot enumerate process inventory (status=$rc)"
@@ -333,7 +346,7 @@ start() {
     *) return "$rc" ;;
   esac
   for cmd in grep readlink ralinkiappd iptables iptables-save; do
-    command -v "$cmd" >/dev/null 2>&1 || { log_iapp "required command unavailable: $cmd"; return 127; }
+    iapp_command_available "$cmd" || { log_iapp "required command unavailable: $cmd"; return 127; }
   done
   # Remove stale rules from a previous crash before publishing a new daemon.
   iapp_remove_firewall_rules || return $?

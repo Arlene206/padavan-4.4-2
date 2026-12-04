@@ -111,7 +111,22 @@ status() {
   status_count=$((status_count + 1))
   [ "$1" -eq "$2" ] || fail "status assertion #$status_count expected $2, got $1"
 }
-run() { /bin/sh "$base/iappd.sh" "$1"; }
+run() {
+  if [ "${IAPPD_TEST_NO_COMMAND_BUILTIN:-0}" = 1 ]; then
+    (
+      command() { return 127; }
+      set -- "$1"
+      . "$base/iappd.sh"
+    )
+  else
+    /bin/sh "$base/iappd.sh" "$1"
+  fi
+}
+if grep -Eq '^[[:space:]]*command[[:space:]]+-v([[:space:]]|$)' "$base/iappd.sh"; then
+  fail "IAPP lifecycle script depends on optional ash command builtin"
+fi
+grep -Fq 'iapp_command_available()' "$base/iappd.sh" ||
+  fail "IAPP PATH-based applet availability helper is missing"
 iapp_source="$base/src/rtmpiapp.c"
 iapp_util_source="$base/src/mt_iapp_util.c"
 grep -Fq '#include "ft_client_hash_policy.h"' "$iapp_util_source" ||
@@ -308,6 +323,17 @@ capture_status() { "$@"; rc=$?; printf "%s" "$rc"; }
 mark_running() { mkdir -p "$PROC_ROOT/123"; printf '%s\n' '123 (ralinkiappd) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19' > "$PROC_ROOT/123/stat"; ln -sf /sbin/ralinkiappd "$PROC_ROOT/123/exe"; : > "$STATE_DIR/daemon"; }
 mark_stopped() { rm -f "$STATE_DIR/daemon"; rm -rf "$PROC_ROOT/123"; }
 reset() { mark_stopped; rm -rf "$PROC_ROOT/234"; IAPPD_PROC_ROOT="$PROC_ROOT"; export IAPPD_PROC_ROOT; : > "$COMMAND_LOG"; : > "$DAEMON_LOG"; : > "$RULES_FILE"; MOCK_START=0 MOCK_PARTIAL_START=0 MOCK_EXIT_AFTER_LAUNCH=0 MOCK_IPTABLES=0 MOCK_IPTABLES_FAIL_AT=0 MOCK_IPTABLES_DELETE=0 MOCK_IPTABLES_SAVE=0 MOCK_IPTABLES_CHECK=0 MOCK_KILL=0 MOCK_REMOVE=1; }
+
+# Exercise the full start path with the optional ash "command" builtin
+# shadowed to fail. External applets must be resolved directly through PATH.
+reset
+IAPPD_TEST_NO_COMMAND_BUILTIN=1
+rc=$(capture_status run start); status "$rc" 0
+unset IAPPD_TEST_NO_COMMAND_BUILTIN
+[ -f "$STATE_DIR/daemon" ] || fail "IAPP did not start without optional command builtin"
+[ "$(grep -c "ralinkiappd-" "$RULES_FILE")" -eq 2 ] ||
+  fail "IAPP firewall reconciliation failed without optional command builtin"
+echo "IAPP lifecycle start works without optional ash command builtin: PASS"
 
 reset
 IAPPD_PROC_ROOT="$tmp/missing-proc"

@@ -1,3 +1,9 @@
+## 2026-12-04 — Remove IAPP dependence on optional ash command builtin
+
+- Runtime review found five executable `command -v` preflights in `trunk/user/ralinkiappd/iappd.sh`, which is a `#!/bin/sh` service script. On the firmware BusyBox build with `CONFIG_ASH_CMDCMD` disabled, these checks can reject valid applets before firewall cleanup, process inventory or startup.
+- Add `iapp_command_available()` to resolve named external applets through PATH using regular-file/executable checks, replace the required-tool preflight sites, and remove the redundant `ls` preflight because the subsequent procfs listing already returns UNKNOWN on failure. Add a regression that shadows the shell's `command` builtin only while sourcing the production script and exercises a complete start/firewall reconciliation; add a static guard against executable `command -v` lines.
+- Parent main: `11b7053a59ddc42812063639406fc0b54706340a`. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Redsocks lifecycle exact run #47397861051 and its test/checker all PASS on source/test descendant `11b7053`. Redsocks XY-C1 #47397504290 on production source `1a84d69` was still building at last check; hardware/runtime L4 NOT VERIFIED.
+
 ## 2026-12-04 — Scope Redsocks missing-command test double and correct source regex
 
 - Exact Redsocks workflow #47397504411 on `1a84d69d43dca28476c9d1072fd4f09c1689d6d6` passed shell syntax, then the lifecycle regression failed at the config publication-race fixture with status 127. The simulated missing-`command` function was global and intercepted later test-fixture uses of `command ln` and `command mv`; this was a test harness scope error, not a production failure.
