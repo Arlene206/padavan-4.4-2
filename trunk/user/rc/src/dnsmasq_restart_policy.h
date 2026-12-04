@@ -10,9 +10,12 @@
 static int
 dnsmasq_primary_error_errno(int primary_status, int primary_errno)
 {
+	/* Positive function status is authoritative; errno may be stale. */
+	if (primary_status > 0)
+		return primary_status;
 	if (primary_errno > 0)
 		return primary_errno;
-	return primary_status > 0 ? primary_status : EIO;
+	return EIO;
 }
 
 /* Only a complete ABSENT snapshot authorizes configuration and launch. */

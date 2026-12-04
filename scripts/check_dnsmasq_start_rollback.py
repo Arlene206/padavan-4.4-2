@@ -136,8 +136,17 @@ assert "test_snapshot_set_supports_five_generated_outputs" in (
 assert "test_snapshot_set_supports_five_generated_outputs(directory);" in (
     (RC / "tests/dnsmasq_file.c").read_text()
 )
+primary_errno_policy = compact(body(
+    POLICY,
+    "static int\ndnsmasq_primary_error_errno(",
+))
 assert "dnsmasq_primary_error_errno(int primary_status, int primary_errno)" in POLICY
+assert "if (primary_status > 0) return primary_status;" in primary_errno_policy
+assert "if (primary_errno > 0) return primary_errno;" in primary_errno_policy
+assert primary_errno_policy.index("if (primary_status > 0)") < primary_errno_policy.index("if (primary_errno > 0)") < primary_errno_policy.index("return EIO;")
 assert "assert(dnsmasq_primary_error_errno(ENOENT, 0) == ENOENT);" in TEST
+assert "assert(dnsmasq_primary_error_errno(ENOSPC, EIO) == ENOSPC);" in TEST
+assert "assert(dnsmasq_primary_error_errno(0, EIO) == EIO);" in TEST
 assert "dnsmasq_primary_error_errno(primary_status, errno)" in restore_primary
 assert "dnsmasq_generated_files_snapshot_restore(snapshot)" in restore_primary
 assert "if (rollback_status != 0)" in restore_primary
