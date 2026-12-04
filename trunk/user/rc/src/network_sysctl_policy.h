@@ -24,6 +24,35 @@ rc_network_sysctl_apply(unsigned int operation_count,
 	return first_status;
 }
 
+/*
+ * Resolve the legacy IGMP/MLD value domains only after both checked NVRAM
+ * reads have succeeded. Read errors must not be converted to sysctl defaults.
+ */
+static inline int
+rc_network_sysctl_multicast_values_resolve(int igmp_read_status,
+					   int igmp_value,
+					   int mld_read_status,
+					   int mld_value,
+					   int *effective_igmp,
+					   int *effective_mld)
+{
+	if (!effective_igmp || !effective_mld)
+		return EINVAL;
+	*effective_igmp = 0;
+	*effective_mld = 0;
+	if (igmp_read_status != 0)
+		return igmp_read_status > 0 ? igmp_read_status : EIO;
+	if (mld_read_status != 0)
+		return mld_read_status > 0 ? mld_read_status : EIO;
+
+	*effective_igmp = (igmp_value >= 0 && igmp_value <= 2) ?
+		igmp_value : 2;
+	*effective_mld = (mld_value >= 0 && mld_value <= 1) ?
+		mld_value : 0;
+	return 0;
+}
+
+
 /* An explicitly enabled SYN-cookie setting is a WAN admission prerequisite. */
 static inline int
 rc_network_sysctl_tcp_syncookies_allows_wan(int syncookies_required,

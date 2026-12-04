@@ -2628,7 +2628,7 @@ set_passthrough_pppoe(int is_on)
 }
 
 struct rc_igmp_mld_context {
-	const char *ifname;
+	char ifname[IFNAMSIZ];
 	int igmp_value;
 	int mld_value;
 };
@@ -2668,17 +2668,70 @@ write_igmp_mld_operation(void *opaque, unsigned int operation)
 int
 set_igmp_mld_version(void)
 {
-	struct rc_igmp_mld_context context;
-
-	context.ifname = get_man_ifname(0);
-	context.igmp_value = nvram_safe_get_int("force_igmp", 2, 0, 2);
+	char igmp_text[64] = {0};
 #if defined (USE_IPV6)
-	context.mld_value = nvram_safe_get_int("force_mld", 0, 0, 1);
+	char mld_text[64] = {0};
+#endif
+	struct rc_wan_nvram_snapshot_field fields[2];
+	struct nvram_transaction transaction;
+	struct rc_igmp_mld_context context;
+	int igmp_configured = 0, mld_configured = 0;
+	int igmp_status, mld_status = 0, status;
+	unsigned int field_count = 1;
+
+	/*
+	 * get_man_ifname() returns NVRAM cache storage. Copy it before the
+	 * transaction reads below can reuse that cache for another key.
+	 */
+	status = rc_wan_nvram_copy_text(get_man_ifname(0), context.ifname,
+				       sizeof(context.ifname));
+	if (status != 0)
+		goto failed;
+
+	fields[0].param_name = "force_igmp";
+	fields[0].destination = igmp_text;
+	fields[0].destination_size = sizeof(igmp_text);
+#if defined (USE_IPV6)
+	fields[1].param_name = "force_mld";
+	fields[1].destination = mld_text;
+	fields[1].destination_size = sizeof(mld_text);
+	field_count = 2;
+#endif
+	status = rc_wan_nvram_copy_snapshot(
+		fields, field_count, net_nvram_transaction_begin,
+		net_nvram_transaction_get, net_nvram_transaction_end,
+		&transaction);
+	if (status != 0)
+		goto failed;
+
+	/*
+	 * Keep nvram_safe_get_int()'s historical atoi/range fallback semantics
+	 * for readable values, but never translate a backend error into a default.
+	 */
+	igmp_status = rc_wan_nvram_legacy_int_range_status(
+		1, 0, igmp_text, 0, 2, 2, &igmp_configured);
+#if defined (USE_IPV6)
+	mld_status = rc_wan_nvram_legacy_int_range_status(
+		1, 0, mld_text, 0, 1, 0, &mld_configured);
+#endif
+	status = rc_network_sysctl_multicast_values_resolve(
+		igmp_status, igmp_configured, mld_status, mld_configured,
+		&context.igmp_value, &context.mld_value);
+	if (status != 0)
+		goto failed;
+
+#if defined (USE_IPV6)
 	return rc_network_sysctl_apply(6, write_igmp_mld_operation, &context);
 #else
-	context.mld_value = 0;
 	return rc_network_sysctl_apply(3, write_igmp_mld_operation, &context);
 #endif
+
+failed:
+	errno = status > 0 ? status : EIO;
+	logmessage(LOGNAME,
+		   "cannot verify multicast sysctl configuration (status=%d)",
+		   errno);
+	return errno;
 }
 
 

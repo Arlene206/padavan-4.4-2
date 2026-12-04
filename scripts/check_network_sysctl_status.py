@@ -60,6 +60,30 @@ require("context.enabled = enabled ? 1 : 0;" in tcp and
         "exact SYN-cookie operation status must be returned separately")
 igmp=body(NET,"set_igmp_mld_version(void)")
 igmp_writer=body(NET,"write_igmp_mld_operation(")
+ifname_capture = igmp.index("rc_wan_nvram_copy_text(get_man_ifname(0), context.ifname")
+snapshot_read = igmp.index("rc_wan_nvram_copy_snapshot(")
+resolve_values = igmp.index("rc_network_sysctl_multicast_values_resolve(")
+first_sysctl = igmp.index("rc_network_sysctl_apply(")
+require(ifname_capture < snapshot_read < resolve_values < first_sysctl,
+        "copy cache-backed WAN interface first, snapshot multicast settings, and resolve them before sysctl writes")
+require("char ifname[IFNAMSIZ]" in NET and
+        "context.ifname = get_man_ifname(0)" not in igmp,
+        "multicast sysctl context must own its interface name before further NVRAM reads")
+require('fields[0].param_name = "force_igmp"' in igmp and
+        'fields[1].param_name = "force_mld"' in igmp,
+        "IGMP and MLD selectors must be captured together under one NVRAM transaction")
+require("net_nvram_transaction_begin" in igmp and
+        "net_nvram_transaction_get" in igmp and
+        "net_nvram_transaction_end" in igmp,
+        "multicast selector snapshot must close its checked NVRAM transaction")
+require("rc_wan_nvram_legacy_int_range_status(" in igmp and
+        "nvram_safe_get_int(" not in igmp,
+        "multicast selector read failures must not become legacy defaults")
+require("test_multicast_values_preserve_legacy_ranges" in TEST and
+        "test_multicast_snapshot_errors_fail_closed" in TEST,
+        "regression must cover multicast value compatibility and read failures")
+require("rc_network_sysctl_multicast_values_resolve" in POLICY,
+        "multicast checked snapshot resolver missing")
 require("rc_network_sysctl_apply(3, write_igmp_mld_operation, &context)" in igmp
         and "rc_network_sysctl_apply(6, write_igmp_mld_operation, &context)" in igmp,
         "IPv4 writes and optional IPv6 writes must be attempted")

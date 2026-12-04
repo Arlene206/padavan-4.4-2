@@ -47,6 +47,43 @@ static void test_success_and_empty(void)
 	assert(rc_network_sysctl_apply(0, NULL, NULL) == 0);
 	assert(mock_calls == 0);
 }
+static void
+test_multicast_values_preserve_legacy_ranges(void)
+{
+	int igmp = -1, mld = -1;
+
+	assert(rc_network_sysctl_multicast_values_resolve(
+		0, 0, 0, 0, &igmp, &mld) == 0);
+	assert(igmp == 0 && mld == 0);
+	assert(rc_network_sysctl_multicast_values_resolve(
+		0, 2, 0, 1, &igmp, &mld) == 0);
+	assert(igmp == 2 && mld == 1);
+
+	/* Values outside their historic ranges use their legacy fallbacks. */
+	assert(rc_network_sysctl_multicast_values_resolve(
+		0, -1, 0, 2, &igmp, &mld) == 0);
+	assert(igmp == 2 && mld == 0);
+}
+
+static void
+test_multicast_snapshot_errors_fail_closed(void)
+{
+	int igmp = -1, mld = -1;
+
+	assert(rc_network_sysctl_multicast_values_resolve(
+		EACCES, 1, 0, 1, &igmp, &mld) == EACCES);
+	assert(igmp == 0 && mld == 0);
+	igmp = -1;
+	mld = -1;
+	assert(rc_network_sysctl_multicast_values_resolve(
+		0, 1, EIO, 1, &igmp, &mld) == EIO);
+	assert(igmp == 0 && mld == 0);
+	assert(rc_network_sysctl_multicast_values_resolve(
+		-1, 1, 0, 1, &igmp, &mld) == EIO);
+	assert(rc_network_sysctl_multicast_values_resolve(
+		0, 1, 0, 1, NULL, &mld) == EINVAL);
+}
+
 static void test_configured_syncookies_gate(void)
 {
 	assert(rc_network_sysctl_tcp_syncookies_allows_wan(0, EIO));
@@ -126,6 +163,8 @@ static void test_syncookies_checked_read_failure_does_not_disable_policy(void)
 int main(void)
 {
 	test_all_attempted_first_error(); test_later_failure(); test_negative_status();
+	test_multicast_values_preserve_legacy_ranges();
+	test_multicast_snapshot_errors_fail_closed();
 	test_success_and_empty(); test_configured_syncookies_gate(); test_invalid_callback();
 	test_syncookies_checked_read_preserves_legacy_values();
 	test_syncookies_checked_read_failure_does_not_disable_policy();
