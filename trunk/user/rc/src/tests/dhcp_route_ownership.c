@@ -3,9 +3,26 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
+static unsigned int dhcp_ownership_flock_eintr_remaining;
+static unsigned int dhcp_ownership_flock_calls;
+
+static int
+dhcp_ownership_test_flock(int fd, int operation)
+{
+	++dhcp_ownership_flock_calls;
+	if (operation == LOCK_EX && dhcp_ownership_flock_eintr_remaining != 0) {
+		--dhcp_ownership_flock_eintr_remaining;
+		errno = EINTR;
+		return -1;
+	}
+	return flock(fd, operation);
+}
+
+#define DHCP_ROUTE_OWNERSHIP_FLOCK dhcp_ownership_test_flock
 #include "dhcp_route_ownership.h"
 
 struct fake_routes {
@@ -66,6 +83,51 @@ write_metric_manifest(const char *path, const char *metric)
 	assert(fclose(stream) == 0);
 }
 
+static void
+test_lock_eintr_retry_budget(const char *directory)
+{
+	char direct_lock[320], manifest[320], manifest_lock[340];
+	struct dhcp_route_ownership_entry entry;
+	struct fake_routes fake;
+	int fd;
+
+	assert(snprintf(direct_lock, sizeof(direct_lock), "%s/direct.lock",
+			directory) > 0);
+	assert(snprintf(manifest, sizeof(manifest), "%s/retry.routes",
+			directory) > 0);
+	assert(snprintf(manifest_lock, sizeof(manifest_lock), "%s.lock",
+			manifest) > 0);
+
+	dhcp_ownership_flock_eintr_remaining = RC_IO_MAX_EINTR_RETRIES;
+	dhcp_ownership_flock_calls = 0;
+	fd = dhcp_route_ownership_lock(direct_lock);
+	assert(fd >= 0);
+	assert(dhcp_ownership_flock_calls == RC_IO_MAX_EINTR_RETRIES + 1U);
+	assert(dhcp_route_ownership_unlock(fd) == 0);
+
+	/* Repeated interruption beyond the shared budget must fail and close. */
+	dhcp_ownership_flock_eintr_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
+	dhcp_ownership_flock_calls = 0;
+	errno = 0;
+	assert(dhcp_route_ownership_lock(direct_lock) == -1);
+	assert(errno == EINTR);
+	assert(dhcp_ownership_flock_calls == RC_IO_MAX_EINTR_RETRIES + 1U);
+
+	/* A failed lock must not reach the route-add callback or create a route. */
+	memset(&fake, 0, sizeof(fake));
+	make_entry(&entry, "wan0_", "eth2", 0, "198.51.100.0",
+		   "192.0.2.1", "255.255.255.0");
+	dhcp_ownership_flock_eintr_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
+	dhcp_ownership_flock_calls = 0;
+	assert(dhcp_route_ownership_add(manifest, &entry, fake_add, fake_delete,
+					&fake) == EINTR);
+	assert(dhcp_ownership_flock_calls == RC_IO_MAX_EINTR_RETRIES + 1U);
+	assert(fake.add_count == 0 && fake.delete_count == 0);
+
+	assert(unlink(direct_lock) == 0);
+	assert(unlink(manifest_lock) == 0);
+}
+
 int
 main(void)
 {
@@ -91,6 +153,7 @@ main(void)
 	unsigned int delete_before;
 
 	assert(mkdtemp(directory) != NULL);
+	test_lock_eintr_retry_budget(directory);
 	assert(snprintf(path, sizeof(path), "%s/owned.routes", directory) > 0);
 	assert(snprintf(victim, sizeof(victim), "%s/victim", directory) > 0);
 	assert(snprintf(link_path, sizeof(link_path), "%s/routes-link", directory) > 0);

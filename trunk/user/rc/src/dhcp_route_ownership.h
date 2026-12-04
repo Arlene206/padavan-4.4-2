@@ -15,6 +15,12 @@
 #include <sys/types.h>
 #include <unistd.h>
 
+#include "rc_io_retry_policy.h"
+
+#ifndef DHCP_ROUTE_OWNERSHIP_FLOCK
+#define DHCP_ROUTE_OWNERSHIP_FLOCK flock
+#endif
+
 #define DHCP_ROUTE_OWNERSHIP_MAX_RECORDS 512U
 #define DHCP_ROUTE_OWNERSHIP_MAGIC "PADAVAN-DHCP-ROUTES 2"
 
@@ -144,6 +150,7 @@ dhcp_route_ownership_lock(const char *lock_path)
 {
 	int fd, saved_errno;
 	struct stat st;
+	unsigned int interruptions = 0;
 
 	fd = open(lock_path, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
 	if (fd < 0)
@@ -157,8 +164,8 @@ dhcp_route_ownership_lock(const char *lock_path)
 			 (st.st_nlink != 1 ? EMLINK : EACCES));
 		goto failed;
 	}
-	while (flock(fd, LOCK_EX) != 0) {
-		if (errno == EINTR)
+	while (DHCP_ROUTE_OWNERSHIP_FLOCK(fd, LOCK_EX) != 0) {
+		if (rc_io_retry_on_eintr(errno, &interruptions))
 			continue;
 		goto failed;
 	}

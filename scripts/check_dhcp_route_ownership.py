@@ -37,6 +37,10 @@ assert "dhcp_route_add_owned(" in body
 assert "dhcp_route_ownership_add_ex(" in src
 assert "route may remain installed without ownership tracking" in src
 assert "dhcp_route_ownership_cleanup(" in src
+assert '#include "rc_io_retry_policy.h"' in policy
+assert "rc_io_retry_on_eintr(errno, &interruptions)" in policy
+assert "test_lock_eintr_retry_budget" in test
+assert "DHCP_ROUTE_OWNERSHIP_FLOCK" in policy
 assert "DHCP_ROUTE_OWNERSHIP_FILE" in src
 assert "DHCP_ROUTE_OWNERSHIP_MAGIC" in policy
 assert "EEXIST" in policy
