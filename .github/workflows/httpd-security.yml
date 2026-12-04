@@ -1979,6 +1979,9 @@ jobs:
           restore_action = body(web_ex, 'else if (!strcmp(value, " RestoreNVRAM "))')
           wan_action = body(web_ex, "wan_action_hook(int eid")
           int_getter = body(web_ex, "httpd_nvram_get_int_status(const char")
+          temp_set = body(web_ex, "httpd_nvram_set_int_temp_status(const char")
+          unset_status = body(web_ex, "httpd_nvram_unset_status(const char")
+          clear_group_temp = body(web_ex, "nvram_clr_group_temp(struct variable *v")
           lan_param = body(web_ex, "validate_nvram_lan_param(const char")
           lan_subnet = body(web_ex, "validate_nvram_lan_subnet(void")
           cgi_validate = body(web_ex, "validate_cgi(webs_t wp")
@@ -2012,6 +2015,20 @@ jobs:
           assert "if (validate_nvram_lan_param(nvram_ip, lan_addr, lan_mask) != 0)" in lan_subnet
           assert 'if (validate_nvram_lan_param("dmz_ip", lan_addr, lan_mask) != 0)' in lan_subnet
           assert "if (lanip_changed && validate_nvram_lan_subnet() != 0)" in apply
+          assert "write_result = nvram_set_int_temp(name, value);" in temp_set
+          assert "httpd_nvram_write_status(write_result, saved_errno)" in temp_set
+          assert "write_result = nvram_unset(name);" in unset_status
+          assert "httpd_nvram_write_status(write_result, saved_errno)" in unset_status
+          assert "httpd_nvram_unset_status(name)" in clear_group_temp
+          assert "return -1;" in clear_group_temp
+          assert "length < 0 || (size_t)length >= sizeof(name)" in clear_group_temp
+          assert update.count("httpd_nvram_set_int_temp_status(group_id, 1)") == 2
+          assert "httpd_nvram_get_int_status(group_id, 0, &group_count)" in update
+          assert "httpd_nvram_set_int_temp_status(group_id, 0) != 0" in update
+          assert "nvram_clr_group_temp(v) != 0" in update
+          assert update.index("nvram_clr_group_temp(v)") < update.index("restart_needed_bits |= (v->event_mask")
+          assert "nvram_set_int_temp(group_id" not in update
+          assert "nvram_unset(name)" not in clear_group_temp
           assert "httpd_nvram_commit_accepted(int commit_result)" in policy
           assert "httpd_nvram_commit_accepted(HTTPD_NVRAM_COMMIT_DEFERRED)" in test
           assert "nvram_get_checked(name, &stored_value)" in int_getter

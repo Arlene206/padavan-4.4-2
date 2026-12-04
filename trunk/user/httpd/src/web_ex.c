@@ -83,7 +83,9 @@
 static int apply_cgi_group(webs_t wp, int sid, struct variable *var, const char *groupName, int flag);
 static int httpd_nvram_set_status(const char *name, const char *value);
 static int httpd_nvram_get_int_status(const char *name, int default_value, int *value);
-static void nvram_clr_group_temp(struct variable *v);
+static int httpd_nvram_set_int_temp_status(const char *name, int value);
+static int httpd_nvram_unset_status(const char *name);
+static int nvram_clr_group_temp(struct variable *v);
 static int nvram_generate_table(webs_t wp, char *serviceId, char *groupName);
 static void write_js_string(webs_t wp, const char *value);
 static void write_json_string(webs_t wp, const char *value);
@@ -1284,6 +1286,31 @@ httpd_nvram_set_int_status(const char *name, int value)
 }
 
 static int
+httpd_nvram_set_int_temp_status(const char *name, int value)
+{
+	int write_result, saved_errno;
+
+	errno = 0;
+	write_result = nvram_set_int_temp(name, value);
+	saved_errno = errno;
+	return httpd_nvram_status_log(
+		"temporary write", name,
+		httpd_nvram_write_status(write_result, saved_errno));
+}
+
+static int
+httpd_nvram_unset_status(const char *name)
+{
+	int write_result, saved_errno;
+
+	errno = 0;
+	write_result = nvram_unset(name);
+	saved_errno = errno;
+	return httpd_nvram_status_log(
+		"unset", name, httpd_nvram_write_status(write_result, saved_errno));
+}
+
+static int
 validate_asp_apply(webs_t wp, int sid)
 {
 	u64 event_mask;
@@ -1669,7 +1696,10 @@ update_variables_ex(int eid, webs_t wp, int argc, char **argv)
 				if (!strcmp(action_mode, " Add ")) {
 					result = apply_cgi_group(wp, sid, NULL, group_id, GROUP_FLAG_ADD);
 					if (result == 1) {
-						nvram_set_int_temp(group_id, 1);
+						if (httpd_nvram_set_int_temp_status(group_id, 1) != 0) {
+							websError(wp, 500, "Unable to stage group configuration; check the router log and retry.\n");
+							return 0;
+						}
 						websWrite(wp, "<script>done_validating(");
 						write_js_string(wp, action_mode);
 						websWrite(wp, ");</script>\n");
@@ -1678,7 +1708,10 @@ update_variables_ex(int eid, webs_t wp, int argc, char **argv)
 				else if (!strcmp(action_mode, " Del ")) {
 					result = apply_cgi_group(wp, sid, NULL, group_id, GROUP_FLAG_REMOVE);
 					if (result == 1) {
-						nvram_set_int_temp(group_id, 1);
+						if (httpd_nvram_set_int_temp_status(group_id, 1) != 0) {
+							websError(wp, 500, "Unable to stage group configuration; check the router log and retry.\n");
+							return 0;
+						}
 						websWrite(wp, "<script>done_validating(");
 						write_js_string(wp, action_mode);
 						websWrite(wp, ");</script>\n");
@@ -1698,19 +1731,30 @@ update_variables_ex(int eid, webs_t wp, int argc, char **argv)
 						return 0;
 					}
 					
-					if (v->name && nvram_get_int(group_id) > 0) {
-						restart_needed_bits |= (v->event_mask & ~(EVM_BLOCK_UNSAFE));
-						dbG("group restart_needed_bits: 0x%llx\n", restart_needed_bits);
+					if (v->name) {
+						int group_count = 0;
+
+						if (httpd_nvram_get_int_status(group_id, 0, &group_count) != 0) {
+							websError(wp, 500, "Unable to read group configuration state; check the router log and retry.\n");
+							return 0;
+						}
+						if (group_count > 0) {
+							if (httpd_nvram_set_int_temp_status(group_id, 0) != 0 ||
+							    nvram_clr_group_temp(v) != 0) {
+								websError(wp, 500, "Unable to stage group configuration cleanup; check the router log and retry.\n");
+								return 0;
+							}
+							restart_needed_bits |= (v->event_mask & ~(EVM_BLOCK_UNSAFE));
+							dbG("group restart_needed_bits: 0x%llx\n", restart_needed_bits);
 #if BOARD_HAS_5G_RADIO
-						if (!strcmp(group_id, "RBRList") || !strcmp(group_id, "ACLList"))
-							wl_modified |= WIFI_COMMON_CHANGE_BIT;
+							if (!strcmp(group_id, "RBRList") || !strcmp(group_id, "ACLList"))
+								wl_modified |= WIFI_COMMON_CHANGE_BIT;
 #endif
-						if (!strcmp(group_id, "rt_RBRList") || !strcmp(group_id, "rt_ACLList"))
-							rt_modified |= WIFI_COMMON_CHANGE_BIT;
-						
-						nvram_modified = 1;
-						nvram_set_int_temp(group_id, 0);
-						nvram_clr_group_temp(v);
+							if (!strcmp(group_id, "rt_RBRList") || !strcmp(group_id, "rt_ACLList"))
+								rt_modified |= WIFI_COMMON_CHANGE_BIT;
+
+							nvram_modified = 1;
+						}
 					}
 					
 					if (nvram_modified)
@@ -4530,21 +4574,26 @@ apply_cgi(const char *url, webs_t wp)
 	return 1;
 }
 
-static void
+static int
 nvram_clr_group_temp(struct variable *v)
 {
 	char name[64];
 	struct variable *gv;
 
-	if (v->argv[0]==NULL)
-		return;
+	if (!v || !v->argv || !v->argv[0])
+		return 0;
 
-	for (gv = (struct variable *)v->argv[0]; gv->name!=NULL; gv++) {
-		snprintf(name, sizeof(name), "%s_0", gv->name);
-		
-		/* clear last deleted value */
-		nvram_unset(name);
+	for (gv = (struct variable *)v->argv[0]; gv->name != NULL; gv++) {
+		int length = snprintf(name, sizeof(name), "%s_0", gv->name);
+
+		if (length < 0 || (size_t)length >= sizeof(name))
+			return -1;
+
+		/* Clear the last deleted value only after a checked unset succeeds. */
+		if (httpd_nvram_unset_status(name) != 0)
+			return -1;
 	}
+	return 0;
 }
 
 static int
