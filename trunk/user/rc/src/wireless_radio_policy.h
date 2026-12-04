@@ -629,8 +629,10 @@ wireless_apcli_start_snapshot_resolve(int mode_status, int mode_value,
 	*is_wisp = 0;
 	*is_ap_mode = 0;
 	*sta_auto = 0;
-	if (mode_status != 0)
-		return mode_status;
+	if (mode_status != 0) {
+		status = mode_status;
+		goto failed;
+	}
 	if (!radio_on || (mode_value != 3 && mode_value != 4)) {
 		*mode_x = mode_value;
 		return 0;
@@ -640,23 +642,38 @@ wireless_apcli_start_snapshot_resolve(int mode_status, int mode_value,
 		ssid_status, ssid_present, wisp_status, wisp_enabled,
 		ssid_configured, is_wisp);
 	if (status != 0)
-		return status;
+		goto failed;
 	if (!*ssid_configured) {
 		*mode_x = mode_value;
 		return 0;
 	}
-	if (sta_auto_status != 0)
-		return sta_auto_status;
+	if (sta_auto_status != 0) {
+		status = sta_auto_status;
+		goto failed;
+	}
 	if (*is_wisp && check_ap_mode) {
-		if (ap_mode_status != 0)
-			return ap_mode_status;
-		if (!route_mode)
-			return EIO;
+		if (ap_mode_status != 0) {
+			status = ap_mode_status;
+			goto failed;
+		}
+		if (!route_mode) {
+			status = EIO;
+			goto failed;
+		}
 		*is_ap_mode = strcmp(route_mode, "IP_Bridged") == 0;
 	}
 	*mode_x = mode_value;
 	*sta_auto = sta_auto_value;
 	return 0;
+
+failed:
+	/* Never expose a partial selector tuple to startup/bridge callers. */
+	*mode_x = 0;
+	*ssid_configured = 0;
+	*is_wisp = 0;
+	*is_ap_mode = 0;
+	*sta_auto = 0;
+	return status;
 }
 
 static inline int

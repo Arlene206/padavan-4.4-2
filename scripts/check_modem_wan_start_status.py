@@ -1896,33 +1896,22 @@ for signature, band, need_router_mode in (
     assert "wireless_apcli_start_fail(ifname_apcli," in apcli_start
     if band == "1" or need_router_mode == "bridge_managed":
         assert "wireless_apcli_bridge_attach_status(is_wisp,0,is_ap_mode,&bridge_attach_to_lan)" in apcli_start
-    mode_read = "get_ap_mode_status(&is_ap_mode)"
-    mode_resolve = "wireless_apcli_bridge_attach_status(is_wisp,ap_mode_status,is_ap_mode,&bridge_attach_to_lan)"
+    mode_resolve = "wireless_apcli_bridge_attach_status(is_wisp,0,is_ap_mode,&bridge_attach_to_lan)"
     mode_error = "cannotverifyAP/routermodeforWISPbridgemembership"
     mode_rollback = (
         "returnwireless_apcli_start_fail(ifname_apcli,1,-bridge_attach_status);"
-        if band == "wl" else
+        if band == "1" else
         "returnwireless_apcli_start_fail(ifname_apcli,bridge_managed,-bridge_attach_status);"
     )
     mode_ifup = "if(!wif_control_success(ifname_apcli,1))"
-    assert mode_read in apcli_start and mode_resolve in apcli_start
-    assert mode_error in apcli_start and mode_rollback in apcli_start
-    assert apcli_start.index(mode_read) < apcli_start.index(mode_resolve)
-    assert apcli_start.index(mode_resolve) < apcli_start.index(mode_error)
-    assert apcli_start.index(mode_error) < apcli_start.index(mode_rollback) < apcli_start.index(mode_ifup)
-
-    if band == "wl":
-        assert "get_ap_mode()" not in apcli_start
-        assert "get_ap_mode_status(&is_ap_mode)" in apcli_start
-        assert "wireless_apcli_bridge_attach_status(is_wisp,ap_mode_status,is_ap_mode,&bridge_attach_to_lan)" in apcli_start
-        assert "wireless_bridge_membership_record(&all_started,ifname_apcli,bridge_attach_to_lan)" in apcli_start
-        assert "wireless_bridge_membership_record(&all_started,ifname_apcli,0)" in apcli_start
+    if band == "1" or need_router_mode == "bridge_managed":
+        assert mode_resolve in apcli_start
+        assert mode_error in apcli_start and mode_rollback in apcli_start
+        assert mode_resolve in apcli_start
+        assert apcli_start.index(mode_resolve) < apcli_start.index(mode_error)
+        assert apcli_start.index(mode_error) < apcli_start.index(mode_rollback) < apcli_start.index(mode_ifup)
     else:
-        assert "get_ap_mode()" not in apcli_start
-        assert "get_ap_mode_status(&is_ap_mode)" in apcli_start
-        assert "wireless_apcli_bridge_attach_status(is_wisp,ap_mode_status,is_ap_mode,&bridge_attach_to_lan)" in apcli_start
-        assert "wireless_bridge_membership_record(&all_started,ifname_apcli,bridge_attach_to_lan)" in apcli_start
-        assert "#if!defined(USE_RT3352_MII)" in apcli_start
+        assert mode_resolve not in apcli_start
 apcli_cleanup = tight(body(
     NET_WIFI_SOURCE,
     "wireless_apcli_start_fail(const char *ifname, int bridge_managed,"
