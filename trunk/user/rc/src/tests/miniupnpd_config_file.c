@@ -17,10 +17,21 @@ static unsigned int config_test_fsync_calls;
 static unsigned int config_test_fsync_eintr_remaining;
 static int config_test_fsync_always_eintr;
 static unsigned int config_test_unlink_failures;
+static unsigned int config_test_unlink_calls;
+static unsigned int config_test_unlink_eintr_remaining;
+static int config_test_unlink_always_eintr;
 
 static int
 config_test_unlink(const char *path)
 {
+	++config_test_unlink_calls;
+	if (config_test_unlink_always_eintr ||
+	    config_test_unlink_eintr_remaining > 0U) {
+		if (config_test_unlink_eintr_remaining > 0U)
+			--config_test_unlink_eintr_remaining;
+		errno = EINTR;
+		return -1;
+	}
 	if (config_test_unlink_failures > 0U) {
 		--config_test_unlink_failures;
 		errno = EACCES;
@@ -201,6 +212,35 @@ main(void)
 	assert(strstr(retained_stage_path, ".tmp.") != NULL);
 	assert(access(retained_stage_path, F_OK) == 0);
 	assert_file_equals(path, "last-good\n");
+	config_test_unlink_calls = 0U;
+	config_test_unlink_eintr_remaining = 2U;
+	assert(miniupnpd_config_file_remove(retained_stage_path) == 0);
+	assert(config_test_unlink_calls == 3U);
+	assert(config_test_unlink_eintr_remaining == 0U);
+	assert(retained_stage_path[0] == '\0');
+	free(retained_stage_path);
+	retained_stage_path = NULL;
+	assert_only_target_remains(directory, "miniupnpd.conf");
+
+	/* Persistent EINTR is bounded and preserves the caller-owned stage path. */
+	config_test_unlink_failures = 1U;
+	context.text = "partial-new-config\\n";
+	context.result = EIO;
+	status = miniupnpd_config_publish(path, write_config, &context,
+					  &retained_stage_path);
+	assert(status == EIO);
+	assert(retained_stage_path != NULL);
+	assert(access(retained_stage_path, F_OK) == 0);
+	config_test_unlink_calls = 0U;
+	config_test_unlink_always_eintr = 1;
+	errno = 0;
+	assert(miniupnpd_config_file_remove(retained_stage_path) != 0);
+	config_test_unlink_always_eintr = 0;
+	assert(errno == EINTR);
+	assert(config_test_unlink_calls ==
+	       CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES + 1U);
+	assert(retained_stage_path[0] != '\0');
+	assert(access(retained_stage_path, F_OK) == 0);
 	assert(miniupnpd_config_file_remove(retained_stage_path) == 0);
 	assert(retained_stage_path[0] == '\0');
 	free(retained_stage_path);

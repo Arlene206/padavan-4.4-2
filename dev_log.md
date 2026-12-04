@@ -1,3 +1,13 @@
+## 2026-12-04 — Bound MiniUPnP staged-config unlink EINTR retries
+
+- Parent: `af3b7ae99b1c0c8c2b5db9b8107d3dd89274599e`; production cleanup fix, deterministic host regressions and workflow source contract.
+- `miniupnpd_config_file_remove_with_unlink()` performed one unlink attempt. A transient EINTR therefore left the staged config behind and returned an error despite the shared config-sync module already defining an eight-retry EINTR budget.
+- Apply the shared `CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES` policy: retry only EINTR, clear the retained path on success/ENOENT, and preserve the path plus final errno when the bounded budget is exhausted.
+- The test hook now injects unlink EINTR. New cases require two transient interruptions to recover on the third call, and a persistent storm to stop after nine total calls while preserving the still-existing stage for a later caller retry. Existing EACCES retention remains covered. The MiniUPnP config workflow now asserts the retry gate in the production helper.
+- Parent `af3b7ae99b1c0c8c2b5db9b8107d3dd89274599e` workflow status at task start: storage hotplug #47283518089 and process lifecycle #47283518118 were in progress; the other queued workflows were not yet all settled. This task is independent of those source-contract checks and will be validated by the exact-head MiniUPnP config workflow.
+- No local checkout/shell execution is available; no local test is claimed. The next exact-SHA CI run must prove both the new host cases and the helper source contract.
+- Beijing date: 2026-12-04 (UTC+8).
+
 ## 2026-12-04 — Align remaining storage/process workflow contracts with Transmission/Aria helper split
 
 - Parent: `24e8c5588756fb4d89b00709440c0463ac224348`; checker-only follow-up, no production C changes.

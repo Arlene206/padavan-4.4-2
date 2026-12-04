@@ -21,6 +21,7 @@ static int
 miniupnpd_config_file_remove_with_unlink(char *path,
                                          miniupnpd_config_unlink_fn unlink_fn)
 {
+	unsigned int interruptions = 0;
 	int saved_errno;
 
 	if (!path || !unlink_fn) {
@@ -30,18 +31,24 @@ miniupnpd_config_file_remove_with_unlink(char *path,
 	if (!path[0])
 		return 0;
 
-	errno = 0;
-	if (unlink_fn(path) == 0) {
-		path[0] = '\0';
-		return 0;
+	for (;;) {
+		errno = 0;
+		if (unlink_fn(path) == 0) {
+			path[0] = '\0';
+			return 0;
+		}
+		saved_errno = errno;
+		if (saved_errno == ENOENT) {
+			path[0] = '\0';
+			return 0;
+		}
+		if (saved_errno != EINTR ||
+		    interruptions >= CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES) {
+			errno = saved_errno ? saved_errno : EIO;
+			return -1;
+		}
+		++interruptions;
 	}
-	saved_errno = errno;
-	if (saved_errno == ENOENT) {
-		path[0] = '\0';
-		return 0;
-	}
-	errno = saved_errno ? saved_errno : EIO;
-	return -1;
 }
 
 static int

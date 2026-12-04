@@ -897,6 +897,8 @@ jobs:
           assert "rename(temporary_path, path)" in helper
           assert "miniupnpd_config_file_remove(temporary_path)" in helper
           assert "*retained_stage_path = temporary_path" in helper
+          remove_fn = function_body(helper, "miniupnpd_config_file_remove_with_unlink(")
+          assert "saved_errno != EINTR" in remove_fn and "interruptions >= CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES" in remove_fn
           assert "char **retained_stage_path" in helper
           assert helper.index("fflush(stream)") < helper.index("rename(temporary_path, path)")
           assert "miniupnpd_config_file_remove(retained_stage_path)" in start

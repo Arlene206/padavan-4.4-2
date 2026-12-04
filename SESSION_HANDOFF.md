@@ -6,38 +6,36 @@ Continue autonomous development on `main` only. Build each logical change as one
 
 ## Live branch and validation baseline
 
-- Main parent before this atomic checker alignment: `24e8c5588756fb4d89b00709440c0463ac224348`; parent tree: `27f13d90665aa370c9b031cc3abe694a85c90a8c`.
+- Main parent before this atomic MiniUPnP cleanup fix: `af3b7ae99b1c0c8c2b5db9b8107d3dd89274599e`; parent tree: `b8cd3eddbbcb42b7e304283aeecde924f82a8642`.
 - Resolve the resulting commit SHA from live main at next recovery.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (verified unchanged).
-- Production Transmission/Aria state-aware start logic is in `6fb6f3d`; helper and policy code did not change in this checker-only commit.
+- Transmission/Aria start-state helper changes are committed in `6fb6f3d`; workflow contracts were synchronized through `24e8c55` and `af3b7ae`. Exact-head Actions for `af3b7ae` were still queued/in progress at last poll.
 
 ## Current task and findings
 
-- Public `run_torrent()` and `run_aria()` remain API wrappers around `run_torrent_with_start_state(int *started)` and `run_aria_with_start_state(int *started)`.
-- `start_stor_apps()` samples per-daemon before/after inventory, passes confirmed launch flags and calls `storage_service_start_firewall_refresh_needed()`. Repeated RUNNING without launch evidence and UNKNOWN final state do not authorize a broad firewall/UPnP refresh.
-- THIS COMMIT aligns two further consumers of the helper split: the storage hotplug caller-graph workflow and the process lifecycle integration checker. Both continue checking the NVRAM enable snapshot, fail-closed inventory, support probe, launch order, media-link publication and public wrapper delegation.
+- FTP staged-config unlink EINTR retries were already added. The parallel MiniUPnP config writer still used a single unlink attempt in `miniupnpd_config_file_remove_with_unlink()`, despite including the shared `config_file_sync.h` retry budget.
+- THIS COMMIT applies the same bounded behavior to MiniUPnP. It retries only EINTR up to the shared limit; success/ENOENT clears the owned path; exhausted retries preserve the path for caller recovery and return EINTR.
+- Host tests inject two transient EINTRs then success, plus a persistent interruption storm. They assert three calls for recovery, nine calls on exhaustion, stage-path retention, file existence, and later successful cleanup. The existing EACCES retained-path test is preserved.
+- The MiniUPnP config workflow now source-checks the retry condition as well as executing the C regression.
 
 ## Exact-head validation status
 
-- Parent `6fb6f3dd4379a85b4a82a5cfbe3936a38fed53a0` USB storage hotplug #47282886357 FAIL at the whole-caller-graph assertion for direct `run_torrent()` in `start_stor_apps()`; that call has intentionally become `run_torrent_with_start_state(&torrent_run_started)`. Aria had the analogous stale expectation.
-- Parent process lifecycle #47282886386 FAIL at `check_process_lifecycle_integration.py:234`; it attempted to find the checked enable-read guard in the public Transmission wrapper instead of the internal helper.
-- Parent storage-enable workflow #47282886628 also failed on its stale wrapper contract; corrected in `24e8c55`, whose exact-head run #47283133946 PASS (6/6).
-- Parent NVRAM #47282886310 PASS (24/24).
-- Parent XY-C1 #47282886366 was in progress at last poll: Build XY-C1 still running, TRX verification and artifact upload pending. L3 NOT VERIFIED.
-- The current commit is checker-only. Exact-head hotplug and process-lifecycle runs are pending. No local shell test, firmware L3 or physical-router L4 is claimed.
+- Parent `af3b7ae99b1c0c8c2b5db9b8107d3dd89274599e` USB storage hotplug #47283518089 and process lifecycle #47283518118 were in progress at the last poll. Their exact outcomes are not inferred.
+- Parent AI handoff #47283518195, LLTD lifecycle #47283518098, MiniUPnP UDP #47283518132, 802.1x #47283518172, MiniUPnP NFQUEUE #47283518160, workflow size guard #47283518102 and MiniUPnP select #47283518106 had completed PASS.
+- This commit's MiniUPnP config Actions are pending. No local compilation is claimed. XY-C1 L3 and physical-router L4 remain NOT VERIFIED.
 
 ## Current review and first next actions
 
 1. Fetch live main and verify the frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect exact-head USB storage hotplug and process-lifecycle runs. Require all helper-body and public-wrapper contracts to pass; repair only the first concrete remaining stale caller if either fails.
-3. Poll the older `6fb6f3d` XY-C1 workflow to completion; it is the production-source SHA. Require Build, TRX and artifact upload to pass before L3 can be recorded.
-4. After those gates pass, continue review of daemon startup/re-entry state logic from the new tests; do not revisit FTP tri-state work.
+2. Inspect exact-head MiniUPnP config workflow. Require the transient and persistent unlink EINTR cases and helper source contract to pass.
+3. Recheck exact-head storage hotplug and process lifecycle Actions for `af3b7ae`; repair any remaining helper-wrapper source contract failures without changing the production policy.
+4. Continue independent storage-daemon review after those gates. Do not repeat completed FTP tri-state start/stop work.
 
 ## Current stop boundary
 
-- This atomic commit changes `scripts/check_process_lifecycle_integration.py`, `.github/workflows/storage-hotplug-stability.yml`, newest-first `dev_log.md`, and `SESSION_HANDOFF.md`. Historical notes below remain verbatim.
-- Parent SHA: `24e8c5588756fb4d89b00709440c0463ac224348`; resulting commit: resolve from live main.
-- Exact-head Actions are pending. No L3 or physical-router L4 claim.
+- This atomic commit changes `miniupnpd_config_file.h`, `tests/miniupnpd_config_file.c`, `.github/workflows/miniupnpd-config-stability.yml`, newest-first `dev_log.md`, and `SESSION_HANDOFF.md`.
+- Parent SHA: `af3b7ae99b1c0c8c2b5db9b8107d3dd89274599e`; resulting commit: resolve from live main.
+- Exact-head MiniUPnP config Actions are pending. No local test, XY-C1 L3 or hardware L4 is claimed.
 - Beijing date: 2026-12-04 (UTC+8).
 
 ## Historical note
