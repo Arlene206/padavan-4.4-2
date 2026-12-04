@@ -248,9 +248,9 @@ jobs:
           assert "action_status = queue_internet_lost_action_from_policy(&skip_hook);" in state_notify
           assert "return action_status;" in state_notify
           assert "check_if_file_exist_status(" in state_notify
-assert "cannot inspect internet state hook" in state_notify
-assert "if (script_exists)" in state_notify
-assert "check_if_file_exist(script_inet)" not in state_notify
+          assert "cannot inspect internet state hook" in state_notify
+          assert "if (script_exists)" in state_notify
+          assert "check_if_file_exist(script_inet)" not in state_notify
           assert "check_if_file_exist(script_inet)" not in retry_action
           assert "int notify_on_internet_state_changed(int has_internet, long elapsed);" in header
           assert "int retry_internet_lost_action(void);" in header

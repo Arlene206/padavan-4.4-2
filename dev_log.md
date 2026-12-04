@@ -1,3 +1,11 @@
+## 2026-12-04 — Restore workflow YAML indentation for Internet-state hook contract
+
+- The detect-internet workflow run #47268849673 on `4ee3b168a519f679fdc7be54f158081e5e638acc` failed before creating any job. Inspection found three new Python assertions inserted at column zero rather than retaining the 10-space indentation of the YAML `run: |` block; the workflow could not be parsed.
+- Restored the embedded-script indentation on all four Internet-state hook assertions. This is a workflow syntax repair only; `net_wan.c` source is unchanged.
+- Ancestor production `c48a3cb`: WAN teardown #47268474980 PASS, Process #47268474953 PASS, workflow-size guard #47268474949 PASS. WAN route #47268475176 failed only in a second stale post-up boolean assertion, repaired in `ec2345d`. Detect-internet #47268474982 had failed its stale Internet-hook boolean assertion; the first attempted fix is the YAML error repaired here.
+- `ec2345d` WAN route run #47268728824 PASS and its AI docs, 802.1x, MiniUPnP select/UDP/NFQUEUE runs PASS. XY-C1 #47268474999 for `c48a3cb` was still building at last poll; TRX/artifact pending.
+- Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-04 — Align detect-internet checker with checked Internet-state hook
 
 - The exact `c48a3cb` detect-internet workflow #47268474982 passed its GNU89 policy tests and failed only in its final source-contract step at embedded line 166, which still required `check_if_file_exist(script_inet)`.
