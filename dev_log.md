@@ -1,3 +1,11 @@
+## 2026-12-04 — Update WAN first-error call-site inventory
+
+- Exact XY-C1 run #47334635081 on `65b1960f30f659c8bd960810f13cd4a13c4ff5d4` passed the updated static-IPoE checker and USB modem contract, then failed at the shared WAN caller inventory: `aggregate_matches` counted 56 `vlan_result` first-error merges, not 55.
+- The extra site is the new static-WAN `wanN_err` publication after the core route phase. This is required: failures writing the route-error marker must also reach the aggregate startup result. Updated the exact caller count and its explanation; no runtime code changed.
+- The exact WAN route workflow on `65b1960` was still running at last poll; run #47334296796 on `364ba` passed the same route integration, and the WAN DHCP callback on `65b1960` remains pending/independent. Exact firmware Build had not started because the stale call-site count stopped the XY job.
+
+---
+
 ## 2026-12-04 — Finish static WAN route checker migration
 
 - Exact XY-C1 validation run #47334296920 on `364ba463c42936ea5273833bc85816ce14ed99b9` passed the earlier static WAN / boot-status checks and the USB modem checker, then stopped at the second legacy expectation in `scripts/check_modem_wan_start_status.py` line 606. It still required `wan_up()` to precede UPnP reload, although the production code now calls the route-result-aware helper.

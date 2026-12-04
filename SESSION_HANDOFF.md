@@ -4,26 +4,27 @@ Continue main-only engineering with small atomic production fixes, focused regre
 
 ## Current repository state
 
-- Pre-correction main: `364ba463c42936ea5273833bc85816ce14ed99b9`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only); PR #1 remains closed and unmerged.
-- Static IPoE route-phase status propagation is implemented in `ae2d65f957974e722fc4f7988d63016e16235511`; per-unit `wanN_err` is now updated from the core route result, excluding unrelated ancillary WAN-up failures.
-- Exact WAN route run #47334296796 on 364ba passed, including route policy regression and all source checkers. WAN DHCP callback #47334296942 and AI handoff #47334297195 on 364ba passed.
-- Exact XY-C1 run #47334296920 on 364ba stopped at the second stale assertion in `scripts/check_modem_wan_start_status.py` line 606, which still expected the former `wan_up()` call. This correction updates that assertion to verify the route-aware helper and error-marker ordering before UPnP reload.
-- The XY-C1 run did not reach Build, TRX verification or artifact upload. Earlier VPN production SHA `d76ce84532dd843c2a47d5af6119c320b2f0812e` has a passing build/TRX/artifact only for that older source. No physical-router L4 test has been performed.
+- Pre-correction main: `65b1960f30f659c8bd960810f13cd4a13c4ff5d4`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only); PR #1 remains closed/unmerged.
+- Static IPoE route-phase `wanN_err` propagation is implemented in `ae2d65f957974e722fc4f7988d63016e16235511`; exact WAN route integration passed on `eb45ad3` and the exact WAN route workflow on `364ba`.
+- XY-C1 run #47334635081 on `65b1960f30f659c8bd960810f13cd4a13c4ff5d4` passed the updated static route and modem checker sections, then failed the shared source inventory because the new route-error-state NVRAM publication adds one `vlan_result` aggregate (56 actual vs previous expected 55). This correction updates the call-site count and documents why it increased. The XY job stopped before Build/TRX/artifact.
+- Firewall startup run #47334635088 on 65b failed at the same source inventory assertion after its UPnP/firewall C policy regression and source checker passed. This is a validation-contract mismatch, not a firewall implementation failure.
+- WAN route on 65b was still running at last poll. WAN DHCP callback on 65b had not yet been observed complete.
+- Exact WAN route #47334022027 on `eb45ad3cb0a32ec50b4e7522b2fd346b04fd2b26` passed; WAN DHCP #47334296942 and AI handoff #47334297195 on `364ba` passed. Earlier VPN production SHA `d76ce84532dd843c2a47d5af6119c320b2f0812e` passed Build/TRX/artifact only for that older source. No physical-router L4.
 
 ## Active task
 
-Re-run exact-head XY-C1 after the final old-call checker update and confirm full Build, TRX, artifact. Then proceed to a distinct caller-backed P1 startup/service-status defect.
+Validate the updated WAN caller-count assertion and exact XY-C1 build. Then continue a distinct caller-backed P1 RC/PID 1 startup-result issue.
 
 ## Exact next actions
 
-1. Inspect XY-C1 run for this checker update; fix remaining stale call-site assertions if discovered.
-2. Require Build XY-C1, TRX output verification and artifact upload to pass before marking L3 for the static-WAN production SHA.
-3. Continue other independent source work only while CI is pending; do not repeat the already-passed WAN route review.
+1. Inspect exact-head WAN route, firewall startup and WAN DHCP callback after the aggregate count update.
+2. Confirm XY-C1 reaches Build, TRX output verification and artifact upload.
+3. Continue P1 startup-result review with a new, reproducible caller/callee defect only; do not repeat the WAN route review just completed.
 
 ## Validation limits
 
-- No local checkout or target compiler exists in this GitHub connector session; Actions are used for host/target validation.
-- Static-WAN change has an exact WAN route workflow PASS, but exact-source firmware L3 remains pending because the XY-C1 checker failed before Build.
+- No local checkout/toolchain is available through this connector; GitHub Actions supply host and firmware validation.
+- Static-WAN route status has exact WAN route PASS; current firmware L3 remains unverified until one exact production-source SHA passes Build, TRX and artifact upload.
 - No physical-router L4 test has been performed.
 - Frozen backup remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 
