@@ -663,7 +663,8 @@ require("test_stream_flush_reports_dev_full_failure" in
         read("trunk/user/rc/src/tests/file_write_status.c"),
         "PPP options stream close/write failure regression is missing")
 ordered(t,["vpn_server_lifecycle_lock_acquire()","if (lock_fd < 0)",
-            'vpn_server_stop_with_shared_restore_locked("after public VPN teardown")',
+            "vpn_server_stop_with_shared_restore_locked(",
+            '"after public VPN teardown"',
             "vpn_server_lifecycle_lock_release(lock_fd)"],"stop")
 require("stop_vpn_server_locked()" not in t,
         "public stop must use the shared xl2tpd restoration barrier")
@@ -1096,7 +1097,8 @@ require('restore_shared_xl2tpd_locked("after incomplete VPN teardown")' in serve
         "VPN server restart must restore shared clients after abort and normal restart")
 firmware_stop = body(vpn, "stop_vpn_server_under_lifecycle_lock(void)")
 ordered(firmware_stop, [
-    'vpn_server_stop_with_shared_restore_locked("after firmware VPN teardown")'
+    "vpn_server_stop_with_shared_restore_locked(",
+    '"after firmware VPN teardown"'
 ], "firmware caller shared xl2tpd restoration barrier")
 stop_restore = body_definition(vpn,
     "vpn_server_stop_with_shared_restore_locked(const char *phase)")
