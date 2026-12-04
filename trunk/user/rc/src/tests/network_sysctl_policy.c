@@ -29,11 +29,11 @@ test_multicast_interface_name_validation(void)
 	assert(strcmp(interface_name, "eth0") == 0);
 
 	assert(wan_ifname_copy(interface_name, sizeof(interface_name), "") == EINVAL);
-	assert(interface_name[0] == '\\0');
+	assert(interface_name[0] == '\0');
 	assert(wan_ifname_copy(interface_name, sizeof(interface_name), "eth0/../x") == EINVAL);
-	assert(interface_name[0] == '\\0');
+	assert(interface_name[0] == '\0');
 	assert(wan_ifname_copy(interface_name, sizeof(interface_name), "abcdefghijklmnop") == ENAMETOOLONG);
-	assert(interface_name[0] == '\\0');
+	assert(interface_name[0] == '\0');
 	assert(wan_ifname_copy(NULL, sizeof(interface_name), "eth0") == EINVAL);
 	assert(wan_ifname_copy(interface_name, 0, "eth0") == EINVAL);
 }
