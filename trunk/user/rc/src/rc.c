@@ -2320,7 +2320,7 @@ static int
 firmware_update_start_shadowsocks(void)
 {
 	enum process_presence presence;
-	int scan_error = 0, verify_error = 0, status, restore_status;
+	int scan_error = 0, status;
 
 	/* Keep the checked ss_enable gate; normalize only the documented
 	 * no-global-node result when all required startup stages succeeded. */
@@ -2427,7 +2427,7 @@ firmware_update_restore_vpn_service(
 {
 	enum process_presence presence;
 	enum firmware_update_service_restore_action action;
-	int scan_error = 0, status;
+	int scan_error = 0, verify_error = 0, status, restore_status;
 
 	if (!firmware_update_service_snapshot_complete(snapshot) ||
 	    !firmware_update_service_should_restore(snapshot, slot))
