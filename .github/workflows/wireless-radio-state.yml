@@ -1780,12 +1780,11 @@ jobs:
           )
           error_gate = "if(interface_status!=0)"
           absent_gate = "if(!interface_is_up)return0;"
-          mode_read_wl = 'wireless_nvram_get_int_status("wl_mode_x",&i_mode_x)'
-          mode_read_rt = 'wireless_nvram_get_int_status("rt_mode_x",&i_mode_x)'
+          snapshot_call = (
+              "wireless_apcli_reconnect_snapshot_status("
+              "is_aband,check_sta_auto,&i_mode_x,&sta_auto)"
+          )
           mode_error_gate = "if(mode_status!=0)"
-          sta_read_wl = 'wireless_nvram_get_int_status("wl_sta_auto",&sta_auto)'
-          sta_read_rt = 'wireless_nvram_get_int_status("rt_sta_auto",&sta_auto)'
-          sta_error_gate = "if(sta_auto_status!=0)"
           assert probe in compact
           assert "errno=0;" in compact
           assert "interface_error=errno;" in compact
@@ -1800,18 +1799,35 @@ jobs:
           assert compact.index(resolve) < compact.index(error_gate)
           assert compact.index(error_gate) < compact.index("returninterface_status;")
           assert compact.index("returninterface_status;") < compact.index(absent_gate)
-          assert mode_read_wl in compact and mode_read_rt in compact
+          assert snapshot_call in compact
           assert mode_error_gate in compact and "return-mode_status;" in compact
-          assert "nvram_wlan_get_int(is_aband" not in body
-          assert compact.index(absent_gate) < compact.index(mode_read_wl)
-          assert compact.index(mode_read_rt) < compact.index(mode_error_gate)
-          assert compact.index("return-mode_status;") < compact.index("if(i_mode_x!=3&&i_mode_x!=4)")
-          assert sta_read_wl in compact and sta_read_rt in compact
-          assert sta_error_gate in compact and "return-sta_auto_status;" in compact
+          assert "wireless_nvram_get_int_status(" not in body
           assert "get_apcli_sta_auto(is_aband)" not in body
-          assert compact.index("if(i_mode_x!=3&&i_mode_x!=4)") < compact.index(sta_read_wl)
-          assert compact.index(sta_read_rt) < compact.index(sta_error_gate)
-          assert compact.index("return-sta_auto_status;") < compact.index("if(sta_auto)")
+          assert "cannot verify AP-client mode/AutoConnect snapshot" in body
+          assert compact.index(absent_gate) < compact.index(snapshot_call)
+          assert compact.index(snapshot_call) < compact.index(mode_error_gate)
+          assert compact.index("return-mode_status;") < compact.index("if(i_mode_x!=3&&i_mode_x!=4)")
+          assert compact.index(absent_gate) < compact.index('doSystem("iwpriv')
+
+          snapshot = function_body(
+              source,
+              "wireless_apcli_reconnect_snapshot_status(int is_5g, int check_sta_auto,"
+          )
+          snapshot_compact = "".join(snapshot.split())
+          begin = "nvram_transaction_begin(&transaction)"
+          mode_read = "wireless_apcli_snapshot_int(&transaction,mode_key,&mode_value)"
+          auto_read = "wireless_apcli_snapshot_int(&transaction,sta_auto_key,&sta_auto_value)"
+          end = "nvram_transaction_end(&transaction)"
+          resolve_snapshot = "wireless_apcli_reconnect_snapshot_resolve("
+          for token in (begin, mode_read, auto_read, end, resolve_snapshot):
+              assert token in snapshot_compact, token
+          assert snapshot_compact.index(begin) < snapshot_compact.index(mode_read)
+          gate = "if(mode_status==0&&(mode_value==3||mode_value==4)&&check_sta_auto)"
+          assert snapshot_compact.index(mode_read) < snapshot_compact.index(gate)
+          assert snapshot_compact.index(gate) < snapshot_compact.index(auto_read)
+          assert snapshot_compact.index(auto_read) < snapshot_compact.index(end) < snapshot_compact.index(resolve_snapshot)
+          assert "if(status==0&&end_status!=0)status=end_status;" in snapshot_compact
+          assert "wireless_apcli_reconnect_snapshot_resolve" in source
           assert compact.index(absent_gate) < compact.index('doSystem("iwpriv')
           assert "cannot determine AP-client interface" in body
           assert "cannot read AP-client radio mode" in body

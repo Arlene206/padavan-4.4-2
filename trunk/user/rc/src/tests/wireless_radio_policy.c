@@ -193,6 +193,53 @@ test_apcli_start_snapshot_resolve_is_coherent_and_fails_closed(void)
 
 
 static int
+test_apcli_reconnect_snapshot_resolve_is_coherent_and_fails_closed(void)
+{
+	int mode = 99, sta_auto = 9;
+
+	if (wireless_apcli_reconnect_snapshot_resolve(
+		EIO, 3, 0, 1, 1, &mode, &sta_auto) != EIO || mode || sta_auto)
+		return 1;
+
+	/* Non-AP-client modes must not consume an AP-client-only selector. */
+	if (wireless_apcli_reconnect_snapshot_resolve(
+		0, 2, EACCES, 1, 1, &mode, &sta_auto) != 0 ||
+	    mode != 2 || sta_auto)
+		return 1;
+
+	/* An active AP-client requires a verified AutoConnect selector. */
+	if (wireless_apcli_reconnect_snapshot_resolve(
+		0, 3, EACCES, 1, 1, &mode, &sta_auto) != EACCES ||
+	    mode || sta_auto)
+		return 1;
+	if (wireless_apcli_reconnect_snapshot_resolve(
+		0, 3, 0, 4, 1, &mode, &sta_auto) != 0 ||
+	    mode != 3 || sta_auto != 1)
+		return 1;
+	if (wireless_apcli_reconnect_snapshot_resolve(
+		0, 4, 0, 0, 1, &mode, &sta_auto) != 0 ||
+	    mode != 4 || sta_auto)
+		return 1;
+
+	/* RT3352 MII preserves its historical no-AutoConnect-read behavior. */
+	if (wireless_apcli_reconnect_snapshot_resolve(
+		0, 3, EIO, 1, 0, &mode, &sta_auto) != 0 ||
+	    mode != 3 || sta_auto)
+		return 1;
+
+	if (wireless_apcli_reconnect_snapshot_resolve(
+		0, -1, 0, 0, 1, &mode, &sta_auto) != 0 ||
+	    mode != -1 || sta_auto)
+		return 1;
+	if (wireless_apcli_reconnect_snapshot_resolve(
+		0, 3, 0, 0, 2, &mode, &sta_auto) != EINVAL)
+		return 1;
+	return wireless_apcli_reconnect_snapshot_resolve(
+		0, 3, 0, 0, 1, NULL, &sta_auto) != EINVAL;
+}
+
+
+static int
 test_apcli_wisp_config_resolve_preserves_staged_read_errors(void)
 {
 	int active = 1;
@@ -1271,6 +1318,7 @@ main(void)
 	if (test_apcli_rollback_attempts_both_steps_and_preserves_primary_error() ||
 	    test_apcli_wisp_config_fails_closed() ||
 	    test_apcli_start_snapshot_resolve_is_coherent_and_fails_closed() ||
+	    test_apcli_reconnect_snapshot_resolve_is_coherent_and_fails_closed() ||
 	    test_apcli_wisp_config_resolve_preserves_staged_read_errors() ||
 	    test_apcli_wisp_bridge_membership_fails_closed() ||
 	    test_wds_config_defaults_and_checked_count_validation() ||

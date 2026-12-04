@@ -680,6 +680,36 @@ failed:
 	return status;
 }
 
+/*
+ * Resolve the reconnect selectors captured by one NVRAM transaction.
+ * Non-AP-client modes and RT3352 MII never consume the AutoConnect field.
+ */
+static inline int
+wireless_apcli_reconnect_snapshot_resolve(int mode_status, int mode_value,
+					  int sta_auto_status,
+					  int sta_auto_value,
+					  int check_sta_auto,
+					  int *mode_x, int *sta_auto)
+{
+	if (!mode_x || !sta_auto ||
+	    (check_sta_auto != 0 && check_sta_auto != 1))
+		return EINVAL;
+	*mode_x = 0;
+	*sta_auto = 0;
+	if (mode_status != 0)
+		return mode_status;
+	if (mode_value != 3 && mode_value != 4) {
+		*mode_x = mode_value;
+		return 0;
+	}
+	if (check_sta_auto && sta_auto_status != 0)
+		return sta_auto_status;
+
+	*mode_x = mode_value;
+	*sta_auto = check_sta_auto ? !!sta_auto_value : 0;
+	return 0;
+}
+
 static inline int
 wireless_apcli_wisp_config_resolve(int mode_status, int mode_x,
 				   int radio_status, int radio_enabled,

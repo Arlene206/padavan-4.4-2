@@ -829,13 +829,57 @@ wireless_apcli_snapshot_int(struct nvram_transaction *transaction,
 }
 
 static int
-wireless_apcli_snapshot_text(struct nvram_transaction *transaction,
-			     const char *param_name, char *value,
-			     size_t value_size)
+wireless_apcli_reconnect_snapshot_status(int is_5g, int check_sta_auto,
+					 int *mode_x, int *sta_auto)
 {
-	return rc_wan_nvram_copy_value(wireless_apcli_snapshot_get,
-				       transaction, param_name, value,
-				       value_size);
+	struct nvram_transaction transaction;
+	const char *mode_key, *sta_auto_key;
+	int mode_value = 0, sta_auto_value = 0;
+	int mode_status, sta_auto_status = 0;
+	int end_status = 0, status;
+
+	if (!mode_x || !sta_auto || (is_5g != 0 && is_5g != 1) ||
+	    (check_sta_auto != 0 && check_sta_auto != 1))
+		return EINVAL;
+	*mode_x = 0;
+	*sta_auto = 0;
+
+	mode_key = is_5g ? "wl_mode_x" : "rt_mode_x";
+	sta_auto_key = is_5g ? "wl_sta_auto" : "rt_sta_auto";
+
+	errno = 0;
+	if (nvram_transaction_begin(&transaction) != 0) {
+		status = errno > 0 ? errno : EIO;
+		goto failed;
+	}
+
+	mode_status = wireless_apcli_snapshot_int(
+		&transaction, mode_key, &mode_value);
+	if (mode_status == 0 && (mode_value == 3 || mode_value == 4) &&
+	    check_sta_auto)
+		sta_auto_status = wireless_apcli_snapshot_int(
+			&transaction, sta_auto_key, &sta_auto_value);
+
+	/* Preserve the first read error; close failure invalidates success. */
+	errno = 0;
+	if (nvram_transaction_end(&transaction) != 0)
+		end_status = errno > 0 ? errno : EIO;
+
+	status = wireless_apcli_reconnect_snapshot_resolve(
+		mode_status, mode_value, sta_auto_status, sta_auto_value,
+		check_sta_auto, mode_x, sta_auto);
+	if (status == 0 && end_status != 0)
+		status = end_status;
+	if (status != 0)
+		goto failed;
+
+	return 0;
+
+failed:
+	*mode_x = 0;
+	*sta_auto = 0;
+	errno = status;
+	return status;
 }
 
 /*
@@ -2321,11 +2365,11 @@ start_wifi_apcli_rt(int radio_on)
 int
 reconnect_apcli(const char *ifname_apcli, int force)
 {
-	int is_aband, i_mode_x, sta_auto = 0;
+	int is_aband, i_mode_x = 0, sta_auto = 0;
 	int status = 0, wait_status;
 	int interface_flags, interface_error, interface_status;
 	int interface_is_up = 0;
-	int mode_status, sta_auto_status = 0;
+	int mode_status, check_sta_auto = 1;
 
 	if (!ifname_apcli)
 		return 0;
@@ -2359,34 +2403,21 @@ reconnect_apcli(const char *ifname_apcli, int force)
 	if (!interface_is_up)
 		return 0;
 
-	if (is_aband)
-		mode_status = wireless_nvram_get_int_status("wl_mode_x", &i_mode_x);
-	else
-		mode_status = wireless_nvram_get_int_status("rt_mode_x", &i_mode_x);
+#if defined(USE_RT3352_MII)
+	if (!is_aband)
+		check_sta_auto = 0;
+#endif
+	mode_status = wireless_apcli_reconnect_snapshot_status(
+		is_aband, check_sta_auto, &i_mode_x, &sta_auto);
 	if (mode_status != 0) {
 		errno = mode_status;
 		logmessage(LOGNAME,
-			   "cannot read AP-client radio mode before reconnect (status=%d)",
+			   "cannot verify AP-client mode/AutoConnect snapshot before reconnect (status=%d)",
 			   mode_status);
 		return -mode_status;
 	}
 	if (i_mode_x != 3 && i_mode_x != 4)
 		return 0;
-
-	if (is_aband) {
-		sta_auto_status = wireless_nvram_get_int_status("wl_sta_auto", &sta_auto);
-	} else {
-#if !defined(USE_RT3352_MII)
-		sta_auto_status = wireless_nvram_get_int_status("rt_sta_auto", &sta_auto);
-#endif
-	}
-	if (sta_auto_status != 0) {
-		errno = sta_auto_status;
-		logmessage(LOGNAME,
-			   "cannot read AP-client AutoConnect policy before reconnect (status=%d)",
-			   sta_auto_status);
-		return -sta_auto_status;
-	}
 
 	if (sta_auto) {
 		if (is_aband) {
