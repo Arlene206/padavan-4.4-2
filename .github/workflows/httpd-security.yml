@@ -5746,11 +5746,15 @@ jobs:
           assert '#include "firewall_ppp_interface_policy.h"' in firewall_policy
           assert "firewall_ppp_interface_is_safe" not in firewall_policy[firewall_policy.index("/* URL patterns"):]
 
-          permission_start = vpn_server.index("vpns_firewall_permission(char *ifname, int add)")
+          permission_start = vpn_server.index("vpns_firewall_permission(char *ifname, int add, int *changed)")
           permission_end = vpn_server.index("\nint\nget_vpns_pool", permission_start)
           permission = vpn_server[permission_start:permission_end]
           assert "firewall_ppp_interface_is_safe(ifname, VPN_SERVER_PPP_UNIT)" in permission
+          assert 'argv[1] = "-C";' in permission
           assert "status = _eval(argv, NULL, 0, NULL);" in permission
+          assert "if ((add && status == 0) || (!add && status == 1))" in permission
+          assert "if ((add && status != 1) || (!add && status != 0))" in permission
+          assert "if (changed && add)" in permission
           assert "failed to %s firewall permission" in permission
 
           rollback_start = vpn_server.index("rollback_vpns_lease_append(")
@@ -5762,7 +5766,9 @@ jobs:
           assert "fstat(fd, &original)" in lease_append and "S_ISREG(original.st_mode)" in lease_append
           assert "original.st_uid != 0" in lease_append and "original.st_nlink != 1" in lease_append
           assert "fchmod(fd, S_IRUSR | S_IWUSR)" in lease_append
-          assert "vpn_server_lease_read_inventory(reader" in lease_append
+          assert "vpn_server_lease_read_line(" in lease_append
+          assert "vpn_server_lease_record_match_status(&existing, &candidate)" in lease_append
+          assert "if (already_present)" in lease_append and "return 1;" in lease_append
           assert "vpn_server_lease_append_record(fd, record, record_length)" in lease_append
           assert "ftruncate(fd, original.st_size)" in lease_append
           assert "fsync(fd)" in lease_append
@@ -5784,13 +5790,15 @@ jobs:
               assert token_guard < firewall_mutation
               assert "rejecting VPN " in function_body[token_guard:function_body.index("peer_name = safe_getenv", token_guard)]
           assert "vpn_server_lease_lock_acquire(VPN_SERVER_LEASE_LOCK_FILE)" in ipup
-          ipup_firewall_add = ipup.index("vpns_firewall_permission(argv[1], 1)")
-          ipup_append = ipup.index("append_vpns_lease_record(lease_record, (size_t)record_length)")
+          ipup_firewall_add = ipup.index("vpns_firewall_permission(argv[1], 1, &firewall_added)")
+          ipup_append = ipup.index("lease_status = append_vpns_lease_record(lease_record, (size_t)record_length);")
           assert ipup.index("vpn_server_lease_lock_acquire(VPN_SERVER_LEASE_LOCK_FILE)") < ipup_firewall_add < ipup_append
-          assert "vpns_firewall_permission(argv[1], 0)" in ipup
+          assert "if (lease_status < 0)" in ipup
+          assert "if (firewall_added &&" in ipup
+          assert "vpns_firewall_permission(argv[1], 0, NULL)" in ipup
           assert "vpn_server_lease_lock_release(lock_fd)" in ipup
           assert "vpn_server_lease_lock_acquire(VPN_SERVER_LEASE_LOCK_FILE)" in ipdown
-          assert ipdown.index("vpn_server_lease_lock_acquire") < ipdown.index("vpns_firewall_permission(argv[1], 0)") < ipdown.index("vpns_prune_lease_file")
+          assert ipdown.index("vpn_server_lease_lock_acquire") < ipdown.index("vpns_firewall_permission(argv[1], 0, NULL)") < ipdown.index("vpns_prune_lease_file")
           assert "vpn_server_lease_lock_release(lock_fd)" in ipdown
           assert "append_vpns_lease_record(lease_record" in ipup
           assert 'fopen(VPN_SERVER_LEASE_FILE, "a+")' not in ipup

@@ -1,3 +1,12 @@
+## 2026-12-04 — Refresh duplicate HTTPD route-access VPN contracts
+
+- Parent: fe31917a4cfd172490f5c10c9c0f9240d528c677; HTTPD workflow/source-contract-only follow-up.
+- On fe31917, HTTPD Security #47289732156 passed the earlier `Check VPN server lease pruning fails closed` step. The C lease-policy binary printed PASS and the inline source check printed `VPN lease producer/consumer serialization, fail-closed validation and firewall staging contracts: OK`.
+- The same run then failed later at `Verify HTTPD auth and route-access wiring`, Python line 1047. That second embedded source check still expected the old 2-argument `vpns_firewall_permission`, expected `vpn_server_lease_read_inventory(reader, ...)` in the producer (now streamed), and pinned old ip-up/ip-down call signatures.
+- Updated this second duplicate contract to require `iptables -C`-based idempotent add/delete and change ownership tracking; streamed record reads and same-interface identity matching; exact replay return 1; and callback rollback gated by `firewall_added`. Updated the new helper and call signatures without weakening the old fail-closed checks.
+- Exact fe319 HTTPD lease-pruning step PASS; route-access remainder FAIL only because of the identified stale strings; this new SHA requires a fresh exact-head rerun. Prior exact d92 VPN lifecycle, Process inventory, NVRAM transaction, PPP options and other listed host jobs passed.
+- XY-C1 L3 is confirmed on exact SHA 542f566 only (#47287828695 Build/TRX/artifact PASS). d92 XY-C1 #47289325740 remained in progress at last poll; physical-router L4 unverified.
+- No local compile/test is claimed.
 ## 2026-12-04 — Align HTTPD VPN lease integration checker with replay-aware producer
 
 - Parent: d92f17d8d4f4e2de4f3cca4b491994473298b34c; checker-only repair, no runtime-source change.
