@@ -274,8 +274,10 @@ assert "nvram_transaction_get(" in route_nvram_get
 assert "nvram_transaction_end(" in route_nvram_end
 assert "vpn_client_nvram_copy_snapshot" in header
 assert "vpn_client_route_lease_lan_config_status" in route_policy
-assert "vpn_client_route_lease_ipv4_netmask_valid(netmask)" in
-       body(route_policy, "vpn_client_route_lease_lan_config_status(")
+assert (
+    "vpn_client_route_lease_ipv4_netmask_valid(netmask)" in
+    body(route_policy, "vpn_client_route_lease_lan_config_status(")
+)
 assert "test_lan_route_snapshot_requires_a_contiguous_local_netmask" in route_policy_test
 assert "vpn_client_route_lease_record_valid" in route_policy
 assert "route_status_idempotent_delete" in route_policy
