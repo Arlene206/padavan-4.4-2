@@ -59,16 +59,10 @@ main(void)
 	    check_merged_status("group stop success", 0, 0, 0) ||
 	    check_merged_status("second daemon failure", 0, -1, -1) ||
 	    check_merged_status("preserve first daemon failure", -2, -1, -2) ||
-	    check_merged_status("rollback preserves stop failure", -1, -2, -1) ||
-	    storage_service_process_presence_changed(0, 0) ||
-	    storage_service_process_presence_changed(1, 1) ||
-	    !storage_service_process_presence_changed(0, 1) ||
-	    !storage_service_process_presence_changed(1, 0) ||
-	    !storage_service_process_presence_changed(-1, 0) ||
-	    !storage_service_process_presence_changed(1, -1))
+	    check_merged_status("rollback preserves stop failure", -1, -2, -1))
 		return 1;
 
-	/* Repeated already-running storage start must not rebuild firewall/UPnP. */
+	/* Repeated starts and restarts reconcile only from confirmed process state. */
 	if (check_start_firewall_case("stale rules after observed daemon exit",
 		    PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_ABSENT, 0, 1) ||
 	    check_start_firewall_case("stale rules after unknown inventory",
@@ -77,6 +71,8 @@ main(void)
 		    PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_RUNNING, 0, 1) ||
 	    check_start_firewall_case("confirmed launch exited before outer snapshot",
 		    PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_ABSENT, 1, 1) ||
+	    check_start_firewall_case("confirmed restart launch with unknown outer inventory",
+		    PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_UNKNOWN, 1, 0) ||
 	    check_start_firewall_case("confirmed launch",
 		    PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_RUNNING, 1, 1) ||
 	    check_start_firewall_case("launch after race",

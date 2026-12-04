@@ -828,11 +828,11 @@ require('ret = safe_remove_all_stor_devices(1);' in rc,
 complete = body(policy, "storage_safe_remove_complete(")
 require("path_status != 0" in complete and "fallback_status != 0" in complete and "remaining_mounts != 0" in complete,
         "safe eject must reject unmount failures and residual/unknown mounts")
-require("storage_service_process_presence_changed" in policy and
-        "before < 0 || after < 0" in policy,
-        "unknown daemon state must force conservative firewall reconciliation")
-require("storage_service_process_presence_changed" in storage,
-        "FTP, Transmission and Aria firewall refresh must use tri-state process state")
+require("storage_service_start_firewall_refresh_needed" in policy and
+        "final_presence != PROCESS_PRESENCE_RUNNING" in policy,
+        "unknown final daemon state must not authorize broad firewall reconciliation")
+require("storage_service_start_firewall_refresh_needed" in storage,
+        "storage start/restart firewall refresh must use evidence-gated tri-state policy")
 presence = body(storage, "storage_daemon_presence(const char *daemon, int *scan_error)")
 require("process_inventory_scan(daemon, &snapshot)" in presence and
         "process_snapshot_release(&snapshot);" in presence and
@@ -936,11 +936,11 @@ require("PROCESS_PRESENCE_UNKNOWN" in daemon_wait_policy and
 require("PROCESS_PRESENCE_UNKNOWN" in ftp_test and "EACCES" in ftp_test,
         "FTP wait regression must cover process-inventory failures")
 
-require("storage_service_process_presence_changed" in policy and
-        "before < 0 || after < 0" in policy,
-        "unknown daemon state must force conservative firewall reconciliation")
-require("storage_service_process_presence_changed" in storage,
-        "FTP, Transmission and Aria firewall refresh must use tri-state presence")
+require("storage_service_start_firewall_refresh_needed" in policy and
+        "final_presence != PROCESS_PRESENCE_RUNNING" in policy,
+        "unknown final daemon state must not authorize broad firewall reconciliation")
+require("storage_service_start_firewall_refresh_needed" in storage,
+        "storage start/restart firewall refresh must use evidence-gated tri-state policy")
 presence = body(storage, "storage_daemon_presence(const char *daemon, int *scan_error)")
 require("process_inventory_scan(daemon, &snapshot)" in presence and
         "process_snapshot_release(&snapshot);" in presence and
@@ -1042,13 +1042,31 @@ require("after == PROCESS_PRESENCE_ABSENT" in ftp_start_reconcile and
         "ftp_start_firewall_reconcile_needed( PROCESS_PRESENCE_ABSENT" in ftp_test_normalized and
         "ftp_start_firewall_reconcile_needed( PROCESS_PRESENCE_UNKNOWN" in ftp_test_normalized,
         "FTP startup reconciliation must require confirmed absence, a known start transition, or a confirmed launch")
-for signature, label in (("restart_torrent(void)", "Transmission"),
-                         ("restart_aria(void)", "Aria")):
+for signature, suffix, label in (
+        ("restart_torrent(void)", "torrent", "Transmission"),
+        ("restart_aria(void)", "aria", "Aria")):
     restart_body = body(storage, signature)
-    require("storage_service_process_presence_changed(is_run_before, is_run_after)" in restart_body and
-            "firewall_status = restart_firewall();" in restart_body and
+    restart_compact = "".join(restart_body.split())
+    before_probe = "is_run_before=is_{}_run();".format(suffix)
+    launch = "restart_status=run_{}_with_start_state(&daemon_started);".format(suffix)
+    after_probe = "is_run_after=is_{}_run();".format(suffix)
+    unknown_gate = "if(is_run_after!=PROCESS_PRESENCE_ABSENT&&is_run_after!=PROCESS_PRESENCE_RUNNING)"
+    reconcile = "storage_service_start_firewall_refresh_needed(is_run_before,is_run_after,daemon_started)"
+    require("enumprocess_presenceis_run_before,is_run_after;" in restart_compact and
+            "intstorage_lock,daemon_started=0;" in restart_compact and
+            before_probe in restart_compact and
+            "stop_status=stop_{}_locked();".format(suffix) in restart_compact and
+            launch in restart_compact and after_probe in restart_compact and
+            "restart_probe_errno=errno;" in restart_compact and
+            unknown_gate in restart_compact and
+            "cannot verify daemon after restart; skipping firewall/UPnP refresh" in restart_body and
+            reconcile in restart_compact and
+            restart_compact.index(before_probe) < restart_compact.index("stop_status=stop_{}_locked();".format(suffix)) <
+            restart_compact.index(launch) < restart_compact.index(after_probe) <
+            restart_compact.index(unknown_gate) < restart_compact.index(reconcile) <
+            restart_compact.index("firewall_status=restart_firewall();") and
             'nvram_match("fw_enable_x"' not in restart_body,
-            label + " restart must not skip firewall refresh on an NVRAM gate")
+            label + " restart must use confirmed launch state and suppress firewall rebuild on UNKNOWN")
 storage_stop = body(storage, "stop_stor_apps(void)")
 storage_start = body(storage, "start_stor_apps(void)")
 for function, label in ((storage_stop, "stop"), (storage_start, "start")):

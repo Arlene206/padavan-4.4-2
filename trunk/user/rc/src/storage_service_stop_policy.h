@@ -22,13 +22,6 @@ storage_service_failed_start_may_leave_daemon(int process_state)
 	return process_state != 0; /* PROCESS_PRESENCE_ABSENT */
 }
 
-/* UNKNOWN before/after requires conservative firewall reconciliation. */
-static inline int
-storage_service_process_presence_changed(int before, int after)
-{
-	return before < 0 || after < 0 || before != after;
-}
-
 /* Preserve the first failure while still attempting every daemon in a group. */
 static inline int
 storage_service_stop_status_merge(int current_status, int next_status)
@@ -38,10 +31,10 @@ storage_service_stop_status_merge(int current_status, int next_status)
 
 
 /*
- * Repeated starts of an already-running daemon must not rebuild global
- * firewall/UPnP state. Reconcile when a possibly active daemon is confirmed
- * absent (stale mappings may remain), or when startup establishes a known
- * ABSENT->RUNNING transition / confirms this invocation launched it.
+ * Storage starts and restarts must not rebuild global firewall/UPnP state
+ * from an uncertain final inventory. Reconcile when a possibly active daemon
+ * is confirmed absent (stale mappings may remain), or when this invocation
+ * establishes a known ABSENT->RUNNING transition / confirms its own launch.
  * UNKNOWN final presence never authorizes a broad rebuild.
  */
 static inline int

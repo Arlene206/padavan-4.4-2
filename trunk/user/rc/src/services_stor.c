@@ -4162,8 +4162,10 @@ int run_torrent(void)
 
 int restart_torrent(void)
 {
-	int storage_lock, is_run_before, is_run_after;
+	int storage_lock, daemon_started = 0;
+	enum process_presence is_run_before, is_run_after;
 	int stop_status, mount_status, firewall_status;
+	int restart_probe_errno, probe_status;
 	int restart_status = 0;
 
 	/* Hold the storage eject barrier through Transmission and firewall updates. */
@@ -4183,17 +4185,29 @@ int restart_torrent(void)
 
 	mount_status = storage_has_mounted_devices("restarting Transmission");
 	if (mount_status > 0)
-		restart_status = run_torrent();
+		restart_status = run_torrent_with_start_state(&daemon_started);
 	else if (mount_status < 0) {
 		logmessage("Transmission", "restart aborted because mounted storage state is unknown");
 		restart_status = errno ? errno : EIO;
 	}
 
+	errno = 0;
 	is_run_after = is_torrent_run();
-	if (storage_service_process_presence_changed(is_run_before, is_run_after)) {
+	restart_probe_errno = errno;
+	if (is_run_after != PROCESS_PRESENCE_ABSENT &&
+	    is_run_after != PROCESS_PRESENCE_RUNNING) {
+		probe_status = restart_probe_errno > 0 ?
+			restart_probe_errno : EIO;
+		logmessage("Transmission",
+			   "cannot verify daemon after restart; skipping firewall/UPnP refresh (status=%d)",
+			   probe_status);
+		restart_status = rc_first_service_start_status(
+			restart_status, probe_status);
+	} else if (storage_service_start_firewall_refresh_needed(
+			   is_run_before, is_run_after, daemon_started)) {
 		firewall_status = restart_firewall();
 		if (firewall_status != 0)
-			logmessage("Transmission", "firewall/UPnP refresh failed after restart (status=%d)",
+			logmessage("Transmission", "Transmission firewall/UPnP refresh failed after restart (status=%d)",
 				   firewall_status);
 		restart_status = rc_first_service_start_status(restart_status, firewall_status);
 	}
@@ -4347,8 +4361,10 @@ int run_aria(void)
 
 int restart_aria(void)
 {
-	int storage_lock, is_run_before, is_run_after;
+	int storage_lock, daemon_started = 0;
+	enum process_presence is_run_before, is_run_after;
 	int stop_status, mount_status, firewall_status;
+	int restart_probe_errno, probe_status;
 	int restart_status = 0;
 
 	/* Hold the storage eject barrier through Aria and firewall updates. */
@@ -4368,17 +4384,29 @@ int restart_aria(void)
 
 	mount_status = storage_has_mounted_devices("restarting Aria");
 	if (mount_status > 0)
-		restart_status = run_aria();
+		restart_status = run_aria_with_start_state(&daemon_started);
 	else if (mount_status < 0) {
 		logmessage("Aria", "restart aborted because mounted storage state is unknown");
 		restart_status = errno ? errno : EIO;
 	}
 
+	errno = 0;
 	is_run_after = is_aria_run();
-	if (storage_service_process_presence_changed(is_run_before, is_run_after)) {
+	restart_probe_errno = errno;
+	if (is_run_after != PROCESS_PRESENCE_ABSENT &&
+	    is_run_after != PROCESS_PRESENCE_RUNNING) {
+		probe_status = restart_probe_errno > 0 ?
+			restart_probe_errno : EIO;
+		logmessage("Aria",
+			   "cannot verify daemon after restart; skipping firewall/UPnP refresh (status=%d)",
+			   probe_status);
+		restart_status = rc_first_service_start_status(
+			restart_status, probe_status);
+	} else if (storage_service_start_firewall_refresh_needed(
+			   is_run_before, is_run_after, daemon_started)) {
 		firewall_status = restart_firewall();
 		if (firewall_status != 0)
-			logmessage("Aria", "firewall/UPnP refresh failed after restart (status=%d)",
+			logmessage("Aria", "Aria firewall/UPnP refresh failed after restart (status=%d)",
 				   firewall_status);
 		restart_status = rc_first_service_start_status(restart_status, firewall_status);
 	}
