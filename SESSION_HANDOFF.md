@@ -1,33 +1,27 @@
 # Cross-session execution mandate
 
-Continue autonomous main-branch development; startup recovery is complete. Implement source-backed fixes and focused tests. Each task uses a full Git tree and one atomic commit; update main only with force=false and expected-SHA. Never force-push or modify frozen backup. Re-fetch main before every write.
+Continue autonomous main-branch development; startup recovery is complete. Implement source-backed fixes and focused tests. Each task uses one full Git tree and an atomic commit; update `main` only with force=false and expected-SHA. Never force-push or modify the frozen backup. Re-fetch main before every write because other workers advance it concurrently.
 
 ## Current state
 
-- Main parent before WireGuard fallback repair: a705ec95c8958648434f5f3337200ff63636f665. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains 72f4f157a084f8184b9597ca5bf334b8080e5807, unchanged/read-only.
-- OpenVPN exact workflow #47401935870 on commit `a705ec95` PASS, including full certificate/key, unsafe lock rejection, rollback and concurrent-lock cases. AI docs #47401935320, MiniUPnP UDP #47401935553, NFQUEUE #47401935643, select #47401935903 and 802.1x #47401935437 PASS.
-- SCUT exact #47401304695 passed all steps; Process inventory #47401304443, AI docs #47401304415, UDP #47401304500, NFQUEUE #47401304925, select #47401304747 and 802.1x #47401304693 PASS.
-- IAPP source commits `680c482`/`a5301bb`: all IAPP/process/MiniUPnP/network/AI regressions PASS; XY-C1 #47399010722 Build, TRX verification and artifact upload all PASS (L3 for exact IAPP SHA `a5301bb`).
-- SmartDNS commits `77c6255`/`6a72f3b`: DNSMasq, Process lifecycle, Process inventory, USB storage and AI handoff tests PASS; XY-C1 #47400004408 skipped Build/TRX/artifact, so no L3 claim.
-- Redsocks source `1a84d69`: exact XY-C1 #47397504290 Build, TRX verification and artifact upload PASS (L3 for exact source SHA); host lifecycle PASS.
-- WireGuard kernel/userspace fallback repair is validated on exact source SHA `3af4c53dac8966cc843acb7e7d3f459d3cb9efc5`: workflow #47403047411 PASS. Logs confirm shell syntax, private config, resolver staging, parser, five-case `add_if()` regression with `command()` shadowed to fail, and WireGuard private-key staging all PASS.
-- XY-C1 firmware run #47403047399 targets the same `3af4c53` source SHA and was still IN_PROGRESS at last poll (Build running; TRX verification and artifact upload pending). Do not claim L3 until all three pass on this exact SHA.
-- New AP migration compatibility defect: boot-time `autostart.sh` invokes `ap_script_migrate.sh` for existing executable persistent AP scripts, but its `command -v sha256sum` preflight falsely treats a present SHA256SUM applet as absent on BusyBox ash builds that omit the optional command builtin. The next atomic slice replaces that probe with PATH executable lookup and tests both the present-applet migration and genuinely missing-applet preservation.
-- OpenVPN XY-C1 #47401644080 on source SHA `5be7df3` remained in progress at last poll (Build active; TRX/artifact pending). No L3 claim yet for OpenVPN.
-- Hardware/runtime L4 NOT VERIFIED.
+- Main parent before AP migration test portability repair: `49ef161ee879a8653c67c0ba243290b0506f6b47`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
+- WireGuard `wg-quick` kernel/userspace fallback fix `3af4c53` passed exact workflow #47403047411, including syntax, private-config, parser, resolver-staging and five-case fallback tests with `command()` shadowed.
+- OpenVPN certificate ash fix and test correction are validated: exact OpenVPN workflow #47401935870 PASS on `a705ec95`; companion AI docs, UDP, NFQUEUE, select and 802.1x checks PASS. SCUT exact workflow #47401304695 PASS; Process inventory and companion regressions PASS. IAPP exact workflow #47399010821 PASS; XY-C1 #47399010722 Build/TRX/artifact all PASS (L3 for `a5301bb`).
+- AP stock-script migration ash compatibility production fix arrived on `49ef161`: it replaces `command -v sha256sum` with PATH executable lookup while preserving customized/symlinked files. HTTPD security #47403929434 and Process lifecycle regression #47403929092 both stopped at the AP migration test because the test incorrectly assumed `/bin/sh` supports dot-command operands; Process inventory #47403929084 PASS. This commit corrects only the test invocation by setting positional parameters before sourcing.
+- XY-C1 #47403047399 on `3af4c53` had Build active, TRX verification and artifact upload pending at last poll. Do not claim L3 for that SHA until all three pass. Hardware/runtime L4 NOT VERIFIED.
 
 ## Active task
 
 ### Validate AP stock-script migration ash compatibility
 
-Require the exact-head process-lifecycle workflow to run the AP migration regression. The first byte-identical legacy-script migration must succeed with `command()` shadowed to return 127 while `sha256sum` is present on PATH; a genuinely missing digest applet must preserve the persistent file.
+Run exact-head Process lifecycle and HTTPD security regression. Verify byte-identical legacy migration succeeds with `command()` shadowed and `sha256sum` present, while a genuinely absent digest applet preserves the persistent file. Preserve customization and symlink cases.
 
 ## Exact next actions
 
-1. Require the exact-head process-lifecycle regression to pass the AP migration syntax and end-to-end tests with both digest-present and digest-absent paths.
-2. Poll XY-C1 #47403047399 through Build, TRX verification and artifact upload; all three must pass on the exact source SHA for L3.
-3. Continue reviewing only shipped firmware runtime scripts with a concrete source-backed defect; exclude host and upstream test helpers.
-4. Keep frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` unchanged; hardware/runtime L4 NOT VERIFIED.
+1. Inspect exact-head Process lifecycle and HTTPD security workflows after this POSIX-shell fixture correction; both must pass the AP migration step and downstream checks.
+2. Poll XY-C1 #47403047399 through Build, TRX verification and artifact upload; all three must pass on the same production SHA for L3.
+3. Continue only with distinct source-backed firmware lifecycle/security defects. Preserve the frozen backup; hardware/runtime L4 remains NOT VERIFIED.
+
 ## Historical note
 
 Everything below this divider is preserved verbatim.

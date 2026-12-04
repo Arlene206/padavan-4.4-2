@@ -19,7 +19,8 @@ cp "$fixture" "$work/stock/ap_script.sh"
 chmod 755 "$work/stock/ap_script.sh"
 (
 	command() { return 127; }
-	. "$helper" "$work/stock/ap_script.sh" "$template"
+	set -- "$work/stock/ap_script.sh" "$template"
+	. "$helper"
 )
 cmp "$template" "$work/stock/ap_script.sh"
 [ -x "$work/stock/ap_script.sh" ]
@@ -53,7 +54,8 @@ cp "$work/no-sha/ap_script.sh" "$work/no-sha/before"
 (
 	command() { return 127; }
 	PATH="$work/no-sha-bin"
-	. "$helper" "$work/no-sha/ap_script.sh" "$template"
+	set -- "$work/no-sha/ap_script.sh" "$template"
+	. "$helper"
 )
 cmp "$work/no-sha/before" "$work/no-sha/ap_script.sh"
 
