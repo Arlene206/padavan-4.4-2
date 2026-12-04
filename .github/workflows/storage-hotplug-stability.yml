@@ -1868,8 +1868,10 @@ jobs:
           assert "read_error > 0 ? read_error : EIO" in usb_inventory_policy
           assert "test_readlink_results_fail_closed" in usb_inventory_test
           assert "usb_inventory_parse_unsigned_field(" in usb_info
-          assert 'line, "Port=", 10, INT_MAX, &port_value' in usb_info
+          assert 'line, "Port=", 10, INT_MAX, 0, &port_value' in usb_info
           assert "port_value > 1" in usb_info
+          assert 'line, "Cls=", 16, 255, 1, &class_value' in usb_info
+          assert 'line, "Vendor=", 16, 65535, 0, &vendor_value' in usb_info
           assert "test_usb_bus_integer_fields_are_strict" in usb_inventory_test
           assert "usb_inventory_snapshot_is_complete(" in usb_param_reader
           assert "ferror(fp)" in usb_param_reader

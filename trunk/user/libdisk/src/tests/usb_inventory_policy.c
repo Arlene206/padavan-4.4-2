@@ -61,49 +61,62 @@ test_usb_bus_integer_fields_are_strict(void)
 	unsigned long value;
 
 	assert(usb_inventory_parse_unsigned_field(
-		row, "Prnt=", 10, 127, &value) == 0);
+		row, "Prnt=", 10, 127, 0, &value) == 0);
 	assert(value == 1);
 	assert(usb_inventory_parse_unsigned_field(
-		row, "Port=", 10, 1, &value) == 0);
+		row, "Port=", 10, 1, 0, &value) == 0);
 	assert(value == 0);
 	assert(usb_inventory_parse_unsigned_field(
-		row, "Dev#=", 10, 127, &value) == 0);
+		row, "Dev#=", 10, 127, 0, &value) == 0);
 	assert(value == 7);
 
 	assert(usb_inventory_parse_unsigned_field(
-		"T: Port=01 ", "Port=", 10, 1, &value) == 0);
+		"T: Port=01 ", "Port=", 10, 1, 0, &value) == 0);
 	assert(value == 1);
 
 	errno = 0;
 	assert(usb_inventory_parse_unsigned_field(
-		"T: Port=02 ", "Port=", 10, 1, &value) == -1);
+		"T: Port=02 ", "Port=", 10, 1, 0, &value) == -1);
 	assert(errno == ERANGE);
 
 	errno = 0;
 	assert(usb_inventory_parse_unsigned_field(
-		"T: Port=x ", "Port=", 10, 1, &value) == -1);
+		"T: Port=x ", "Port=", 10, 1, 0, &value) == -1);
 	assert(errno == EPROTO);
 
 	errno = 0;
 	assert(usb_inventory_parse_unsigned_field(
-		"T: Port=1x ", "Port=", 10, 2, &value) == -1);
+		"T: Port=1x ", "Port=", 10, 2, 0, &value) == -1);
 	assert(errno == EPROTO);
 
 	errno = 0;
 	assert(usb_inventory_parse_unsigned_field(
-		"T: XPort=01 ", "Port=", 10, 1, &value) == -1);
+		"T: XPort=01 ", "Port=", 10, 1, 0, &value) == -1);
 	assert(errno == EPROTO);
 
 	errno = 0;
 	assert(usb_inventory_parse_unsigned_field(
-		"T: Port=01 Port=00 ", "Port=", 10, 1, &value) == -1);
+		"T: Port=01 Port=00 ", "Port=", 10, 1, 0, &value) == -1);
 	assert(errno == EPROTO);
 
 	errno = 0;
 	assert(usb_inventory_parse_unsigned_field(
 		"T: Port=999999999999999999999999 ", "Port=", 10,
-		127, &value) == -1);
+		127, 0, &value) == -1);
 	assert(errno == ERANGE);
+
+	assert(usb_inventory_parse_unsigned_field(
+		"D: Cls=09(hub) Sub=00 Prot=01 ", "Cls=", 16, 255, 1,
+		&value) == 0);
+	assert(value == 9);
+	assert(usb_inventory_parse_unsigned_field(
+		"P: Vendor=1d6b ProdID=0002 ", "Vendor=", 16, 65535, 0,
+		&value) == 0);
+	assert(value == 0x1d6b);
+	errno = 0;
+	assert(usb_inventory_parse_unsigned_field(
+		"D: Cls=09(hub Sub=00 ", "Cls=", 16, 255, 1, &value) == -1);
+	assert(errno == EPROTO);
 }
 
 int

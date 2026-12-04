@@ -628,6 +628,8 @@ usb_info_t *get_usb_info(void)
 		char *ptr;
 		int id_parent;
 		unsigned long parent_value, port_value, devnum_value;
+		unsigned long class_value, subclass_value, protocol_value;
+		unsigned long vendor_value, product_value;
 
 		/* A full buffer without a record terminator is not a complete row. */
 		if (!strchr(line, '\n') && !feof(fp)) {
@@ -651,11 +653,11 @@ usb_info_t *get_usb_info(void)
 		{
 		case 'T':
 			if (usb_inventory_parse_unsigned_field(
-				    line, "Prnt=", 10, INT_MAX, &parent_value) != 0 ||
+				    line, "Prnt=", 10, INT_MAX, 0, &parent_value) != 0 ||
 			    usb_inventory_parse_unsigned_field(
-				    line, "Port=", 10, INT_MAX, &port_value) != 0 ||
+				    line, "Port=", 10, INT_MAX, 0, &port_value) != 0 ||
 				    usb_inventory_parse_unsigned_field(
-				    line, "Dev#=", 10, INT_MAX, &devnum_value) != 0) {
+				    line, "Dev#=", 10, INT_MAX, 0, &devnum_value) != 0) {
 				read_error = 1;
 				snapshot_errno = errno ? errno : EPROTO;
 				break;
@@ -700,17 +702,35 @@ usb_info_t *get_usb_info(void)
 			old_dev = new_dev;
 			break;
 		case 'D':
-			new_dev->dev_cls = get_param_int(line, "Cls=", 16, 0);
-			new_dev->dev_sub = get_param_int(line, "Sub=", 16, 0);
-			new_dev->dev_prt = get_param_int(line, "Prot=", 16, 0);
+			if (usb_inventory_parse_unsigned_field(
+				    line, "Cls=", 16, 255, 1, &class_value) != 0 ||
+			    usb_inventory_parse_unsigned_field(
+				    line, "Sub=", 16, 255, 0, &subclass_value) != 0 ||
+			    usb_inventory_parse_unsigned_field(
+				    line, "Prot=", 16, 255, 0, &protocol_value) != 0) {
+				read_error = 1;
+				snapshot_errno = errno ? errno : EPROTO;
+				break;
+			}
+			new_dev->dev_cls = (int)class_value;
+			new_dev->dev_sub = (int)subclass_value;
+			new_dev->dev_prt = (int)protocol_value;
 			if (new_dev->dev_cls == 0x09 && new_dev->dev_sub == 0)
 				new_dev->dev_type = DEVICE_TYPE_USB_HUB;
 			else if (new_dev->dev_cls == 0x07)
 				new_dev->dev_type = DEVICE_TYPE_PRINTER;
 			break;
 		case 'P':
-			new_dev->dev_vid = get_param_int(line, "Vendor=", 16, 0);
-			new_dev->dev_pid = get_param_int(line, "ProdID=", 16, 0);
+			if (usb_inventory_parse_unsigned_field(
+				    line, "Vendor=", 16, 65535, 0, &vendor_value) != 0 ||
+			    usb_inventory_parse_unsigned_field(
+				    line, "ProdID=", 16, 65535, 0, &product_value) != 0) {
+				read_error = 1;
+				snapshot_errno = errno ? errno : EPROTO;
+				break;
+			}
+			new_dev->dev_vid = (int)vendor_value;
+			new_dev->dev_pid = (int)product_value;
 			break;
 		case 'S':
 			if (!new_dev->manuf)

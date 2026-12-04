@@ -54,6 +54,7 @@ usb_inventory_readlink_result_is_valid(ssize_t length, size_t buffer_size,
 static inline int
 usb_inventory_parse_unsigned_field(const char *line, const char *field,
                                     unsigned int base, unsigned long maximum,
+                                    int allow_parenthetical_suffix,
                                     unsigned long *value)
 {
 	const char *p, *match = NULL;
@@ -62,7 +63,8 @@ usb_inventory_parse_unsigned_field(const char *line, const char *field,
 	unsigned int digits = 0;
 
 	if (!line || !field || !*field || !value ||
-	    (base != 10 && base != 16)) {
+	    (base != 10 && base != 16) ||
+	    (allow_parenthetical_suffix != 0 && allow_parenthetical_suffix != 1)) {
 		errno = EINVAL;
 		return -1;
 	}
@@ -107,6 +109,16 @@ usb_inventory_parse_unsigned_field(const char *line, const char *field,
 		}
 		parsed = parsed * base + digit;
 		++digits;
+	}
+	if (allow_parenthetical_suffix && *p == '(') {
+		++p;
+		while (*p && *p != ')')
+			++p;
+		if (*p != ')') {
+			errno = EPROTO;
+			return -1;
+		}
+		++p;
 	}
 	if (digits == 0 || (*p && *p != ' ' && *p != '\t')) {
 		errno = EPROTO;
