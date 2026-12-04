@@ -217,7 +217,7 @@ for public, internal, operation in (
 
 lock_finish = compact(body(
     SERVICES,
-    "static int\\ndnsmasq_lifecycle_lock_finish(",
+    "static int\ndnsmasq_lifecycle_lock_finish(",
 ))
 assert "operation_errno = operation_status != 0 ? dnsmasq_primary_error_errno(operation_status, errno) : 0;" in lock_finish
 assert lock_finish.index("operation_errno =") < lock_finish.index("dnsmasq_lifecycle_lock_release(lock_fd)")
