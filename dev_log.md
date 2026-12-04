@@ -1,3 +1,9 @@
+## 2026-12-04 — Point shared startup contract at the isolated firewall policy
+
+- Exact-head Firewall Startup run #47250369921 passed the new C policy test and the dedicated firewall preflight/order checker, then the older cross-module startup checker failed because its newly added assertion still looked for the helper in `miniupnpd_daemon_policy.h` after the helper had been moved to the dedicated header.
+- Updated `check_modem_wan_start_status.py` to read and validate `miniupnpd_firewall_restart_policy.h`. The C policy compile now passed on the failed-run head after the dedicated header isolated it from unrelated static daemon helpers; the remaining failure was checker-only.
+- Re-run the exact Firewall Startup and XY-C1 workflows on the correction commit. No firmware build or router hardware result is claimed here.
+
 ## 2026-12-04 — Isolate firewall preflight policy from the MiniUPnP daemon header
 
 - Exact-head Firewall Startup run #47250082194 passed the updated source-order checker but its standalone UPnP policy compile failed under `-Werror`: including the broad `miniupnpd_daemon_policy.h` pulled in unrelated file-local static functions that this focused test did not call, producing unused-function diagnostics.

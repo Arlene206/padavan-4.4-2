@@ -44,7 +44,7 @@ VPN_CLIENT_SOURCE = (RC / "vpn_client.c").read_text()
 SERVICES_EX_SOURCE = (RC / "services_ex.c").read_text()
 UPNP_POLICY_SOURCE = (RC / "upnp_restart_policy.h").read_text()
 UPNP_TEST_SOURCE = (RC / "tests/upnp_restart_policy.c").read_text()
-MINIUPNPD_DAEMON_POLICY_SOURCE = (RC / "miniupnpd_daemon_policy.h").read_text()
+MINIUPNPD_FIREWALL_POLICY_SOURCE = (RC / "miniupnpd_firewall_restart_policy.h").read_text()
 SERVICES_USB_SOURCE = (RC / "services_usb.c").read_text()
 RC_SOURCE = (RC / "rc.c").read_text()
 HEADER = (RC / "rc.h").read_text()
@@ -1322,8 +1322,9 @@ assert (
     < guarded_firewall_restart.index("update_upnp_locked(")
     < guarded_firewall_restart.rindex("miniupnpd_lifecycle_lock_finish(")
 )
-assert "miniupnpd_firewall_restart_preflight_status" in MINIUPNPD_DAEMON_POLICY_SOURCE
-assert "miniupnpd_presence_error(state, scan_error)" in MINIUPNPD_DAEMON_POLICY_SOURCE
+assert "miniupnpd_firewall_restart_preflight_status" in MINIUPNPD_FIREWALL_POLICY_SOURCE
+assert "PROCESS_PRESENCE_UNKNOWN" in MINIUPNPD_FIREWALL_POLICY_SOURCE
+assert "scan_error > 0 ? scan_error : EIO" in MINIUPNPD_FIREWALL_POLICY_SOURCE
 assert "status = get_ap_mode_status(&is_ap_mode);" in firewall_rules
 assert "if (is_ap_mode) return 0;" in firewall_rules
 assert "status = start_firewall_ex();" in firewall_rules
