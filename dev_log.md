@@ -1,3 +1,12 @@
+## 2026-12-04 — Reject unsafe CA bundle paths at AliDDNS request time
+
+- Parent: `769af00cb3e665835540a921da235c699b089400`; production change is limited to the AliDDNS request trust-store boundary.
+- Defect: `copyscripts.sh` and boot autostart already reject symlinked CA paths, but `send_request()` only checked readability. A direct/manual AliDDNS invocation could therefore follow a readable symlink to a substituted CA file and use it as a TLS trust anchor.
+- Fix: every signed API request now requires the configured CA bundle to be a readable, non-empty regular file and explicitly rejects symlinks before invoking curl. HTTPS-only transport, the fixed CA path, and existing request timeouts remain unchanged.
+- Regression: the API transport fixture now covers missing, empty, directory and readable-symlink CA paths, and verifies that curl is never invoked for any invalid trust bundle. The Python source contract enforces the same guard before curl.
+- No local shell run is claimed. The exact-head AliDDNS API transport workflow is the required host validator; firmware build and physical-router validation are separate.
+- Beijing date: 2026-12-04 (UTC+8).
+
 ## 2026-12-04 — Align MTD load fixture checker with explicit status regressions
 
 - Parent: 6ef9a3f3706413067826e5b3acebe2e3444dbd2c; no production path changed in this follow-up.

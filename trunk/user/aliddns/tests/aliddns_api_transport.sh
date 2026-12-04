@@ -38,7 +38,7 @@ aliddns_hmac_sha1() {
 }
 
 ALIDDNS_CA_BUNDLE="$TEST_DIR/ca-certificates.crt"
-: > "$ALIDDNS_CA_BUNDLE"
+printf 'test CA bundle\\n' > "$ALIDDNS_CA_BUNDLE"
 CURL_ARGS_LOG="$TEST_DIR/curl-args.log"
 CURL_CONFIG_LOG="$TEST_DIR/curl-config.log"
 CURL_COUNT_FILE="$TEST_DIR/curl-count"
@@ -221,14 +221,39 @@ url = \"http://attacker.invalid/"; then
 fi
 [ "$(cat "$CURL_COUNT_FILE")" = "$count_before" ] || fail "curl ran for a config-injection request"
 
-# Missing trust anchors fail before curl is invoked.
+# Missing, empty, non-regular or symlinked trust anchors fail before curl is invoked.
 count_before="$(cat "$CURL_COUNT_FILE")"
 rm -f "$ALIDDNS_CA_BUNDLE"
 if send_request "DescribeSubDomainRecords" "SignatureNonce=nonce"; then
 	fail "request succeeded without a readable CA bundle"
 fi
 [ "$(cat "$CURL_COUNT_FILE")" = "$count_before" ] || fail "curl ran despite the missing CA bundle"
+
 : > "$ALIDDNS_CA_BUNDLE"
+if send_request "DescribeSubDomainRecords" "SignatureNonce=nonce"; then
+	fail "request succeeded with an empty CA bundle"
+fi
+[ "$(cat "$CURL_COUNT_FILE")" = "$count_before" ] || fail "curl ran with an empty CA bundle"
+
+rm -f "$ALIDDNS_CA_BUNDLE"
+mkdir "$ALIDDNS_CA_BUNDLE"
+if send_request "DescribeSubDomainRecords" "SignatureNonce=nonce"; then
+	fail "request succeeded with a directory as the CA bundle"
+fi
+[ "$(cat "$CURL_COUNT_FILE")" = "$count_before" ] || fail "curl ran with a directory as the CA bundle"
+rmdir "$ALIDDNS_CA_BUNDLE"
+
+printf 'attacker-controlled CA bundle\\n' > "$TEST_DIR/untrusted-ca-bundle.crt"
+ln -s "$TEST_DIR/untrusted-ca-bundle.crt" "$ALIDDNS_CA_BUNDLE"
+[ -r "$ALIDDNS_CA_BUNDLE" ] && [ -f "$ALIDDNS_CA_BUNDLE" ] ||
+	fail "symlink fixture does not resolve to a readable regular file"
+if send_request "DescribeSubDomainRecords" "SignatureNonce=nonce"; then
+	fail "request succeeded with a readable symlinked CA bundle"
+fi
+[ "$(cat "$CURL_COUNT_FILE")" = "$count_before" ] || fail "curl ran with a symlinked CA bundle"
+
+rm -f "$ALIDDNS_CA_BUNDLE"
+printf 'test CA bundle\\n' > "$ALIDDNS_CA_BUNDLE"
 
 # TLS validation failures, HTTP errors and redirects remain failures.
 reset_scenario certificate-failure

@@ -812,8 +812,11 @@ send_request() {
 	# The signed query contains credentials. Require a readable trust bundle,
 	# verified HTTPS, a bounded transfer and a 2xx response. Do not follow
 	# redirects: the request must stay on the official AliDNS endpoint.
-	if [ ! -r "$ALIDDNS_CA_BUNDLE" ]; then
-		logger -t "【AliDDNS动态域名】" "CA 证书文件不可读：$ALIDDNS_CA_BUNDLE"
+	if [ -L "$ALIDDNS_CA_BUNDLE" ] ||
+	   [ ! -f "$ALIDDNS_CA_BUNDLE" ] ||
+	   [ ! -s "$ALIDDNS_CA_BUNDLE" ] ||
+	   [ ! -r "$ALIDDNS_CA_BUNDLE" ]; then
+		logger -t "【AliDDNS动态域名】" "CA 证书文件不可读或不是非空普通文件（拒绝符号链接）：$ALIDDNS_CA_BUNDLE"
 		return 1
 	fi
 

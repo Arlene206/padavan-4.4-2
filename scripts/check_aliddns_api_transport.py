@@ -136,6 +136,13 @@ restart_service = function_body(services, "int restart_aliddns(void){")
 require('ALIDDNS_CA_BUNDLE="/etc/ssl/certs/ca-certificates.crt"' in source and
         '--cacert "$ALIDDNS_CA_BUNDLE"' in send_request,
         "AliDNS must use the fixed firmware CA bundle explicitly")
+require('[ -L "$ALIDDNS_CA_BUNDLE" ]' in send_request and
+        '[ ! -f "$ALIDDNS_CA_BUNDLE" ]' in send_request and
+        '[ ! -s "$ALIDDNS_CA_BUNDLE" ]' in send_request and
+        '[ ! -r "$ALIDDNS_CA_BUNDLE" ]' in send_request and
+        send_request.index('[ -L "$ALIDDNS_CA_BUNDLE" ]') <
+        send_request.index("if response=$(curl"),
+        "AliDNS must reject symlinked, missing, empty and non-regular CA bundles before curl")
 require("https://alidns.aliyuncs.com/?" in send_request and
         "http://alidns.aliyuncs.com/?" not in send_request and
         "--proto '=https'" in send_request,
@@ -745,7 +752,9 @@ if "certs/ca-certificates.crt" not in members:
     )
 
 for marker in (
-    "Missing trust anchors fail before curl is invoked.",
+    "Missing, empty, non-regular or symlinked trust anchors fail before curl is invoked.",
+    "request succeeded with a readable symlinked CA bundle",
+    "curl ran with a symlinked CA bundle",
     "certificate verification failure was reported as success",
     "non-2xx redirect response was reported as success",
     "record update succeeded after all lookups failed",
