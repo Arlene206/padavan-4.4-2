@@ -665,7 +665,7 @@ def run() -> int:
         if ("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK);" not in main_body or
                 "signal_status=pid1_signal_status_merge(signal_status,init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status));" not in main_body or
                 main_body.index("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK);") >
-                main_body.index("init_signals(&usr1_handler_status,&optional_signal_status)") or
+                main_body.index("init_signals(&usr1_handler_status,&sigchld_handler_status,&optional_signal_status)") or
                 "pid1_signal_usr1_unblock_allowed(usr1_handler_status,usr1_block_status)" not in main_body or
                 main_body.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status,usr1_block_status)") >
                 main_body.index("control_signal(SIGUSR1,SIG_UNBLOCK)")):
