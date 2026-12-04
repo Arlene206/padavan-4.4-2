@@ -2467,7 +2467,7 @@ wan_action_hook(int eid, webs_t wp, int argc, char **argv)
 				}
 			}
 		}
-
+	}
 #endif
 
 	websWrite(wp, "<script>restart_needed_time(%d);</script>\n", needed_seconds);
