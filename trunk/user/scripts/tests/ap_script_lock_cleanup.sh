@@ -191,6 +191,7 @@ run_case both keep
 run_case none remove
 printf '%s\n' "AP relay lock cleanup process-presence regression: PASS"
 
+set -x
 # Exercise the firmware worker's scan-config publisher and exclusive lock
 # acquisition with an isolated /tmp tree; never touch the host's real paths.
 sed -n '/^ap_publish_scan_config()$/,/^)/p' "$SCAN_SOURCE" |
@@ -318,6 +319,7 @@ busy_count=$(awk '$1 == "busy" { count++ } END { print count+0 }' "$TMP_DIR/race
 [ "$acquired_count" -eq 1 ] && [ "$busy_count" -eq 1 ]
 [ "$(stat -c %a "$TMP_DIR/apc.lock")" = 600 ]
 printf '%s\n' "AP scan-config symlink and concurrent lock regression: PASS"
+set +x
 
 # Guard the caller contract too: a lock loser must return before the owner-only
 # cleanup path at the bottom of connAPSite.

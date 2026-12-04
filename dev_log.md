@@ -1,3 +1,8 @@
+## 2026-12-04 — Diagnose AP scan-config/lock regression
+
+- Exact-head Process lifecycle run #47407366380 on `808d1509ff7145cbf65a052ed0d2beefeb829d66` failed at AP test step #100. The source and test passed `sh -n`; existing AP private-config publication and monitor process-count tests passed, but the new scan-config/lock block exited nonzero before its PASS marker.
+- Add scoped shell xtrace around only the new scan-config/lock regression to identify the first failing command in the next exact-head run. No pass is claimed for this new block yet.
+- XY-C1 #47407366307 on the same SHA remains in progress (Build active; TRX and artifact pending). Companion process inventory, AI handoff, MiniUPnP UDP/NFQUEUE/select and 802.1x checks passed.
 ## 2026-12-04 — Preserve AP scan-lock ownership under contention
 
 - Finalize the AP worker hardening with a literal process-ID staging suffix `$$`, and make the caller return immediately when exclusive lock creation fails. Without this early return, the function could fall through to its final lock cleanup and delete another worker's lock.
