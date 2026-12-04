@@ -48,7 +48,7 @@ cat > "$tmpdir/mtd_storage.sh" <<'EOF_MTD_LOAD'
 [ "$1" = "load" ] || exit 90
 exit "$MOCK_STORAGE_LOAD_STATUS"
 EOF_MTD_LOAD
-chmod 700 "$tmpdir/mtd_storage.sh"
+command chmod 700 "$tmpdir/mtd_storage.sh"
 saved_path=$PATH
 PATH="$tmpdir:$PATH"
 export PATH

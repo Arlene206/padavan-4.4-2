@@ -1,3 +1,13 @@
+## 2026-12-04 — Fix PID 1 storage-load test executable setup
+
+- Parent: a9c9b954a6c845992e9b5d5c125715b64ee55c39. Exact parent storage-hotplug #47271991226 and Process inventory #47271991238 both reached the shared PID 1 shell regression and stopped at the new dev_init_boot_policy.sh mock-loader setup.
+- Root cause: the test replaces chmod with a counting mock for directory-policy assertions. The new mock loader setup accidentally called that mock instead of the real chmod, so the temporary mtd_storage.sh fixture was not executable; the helper correctly rejected it with status 127. This is a regression-fixture defect, not a firmware runtime failure.
+- Fix: invoke command chmod for the fixture, matching the existing later storage-fill fixture. The mocked loader status cases remain unchanged.
+- Parent MTD storage load/save/backup #47271991441 PASS; PID1 mdev config #47271991230 PASS; Process inventory #47271991239 PASS; AI docs #47271991246 PASS. Parent storage-hotplug and Process failures share this one fixture failure. Exact-head reruns are required for this commit.
+- No local shell run is claimed. Exact storage-hotplug, Process inventory, HTTPD boot-order, and XY-C1 checks remain required. Beijing update: 2026-12-04 13:14:02 (UTC+8).
+
+---
+
 ## 2026-12-04 — Align HTTPD cross-workflow boot-order contract with checked MTD restore
 
 - Parent: 177c84b91e89e68a9850c0c286628c3e2397b0d0; this commit contains only a source-contract correction plus handoff/log updates.

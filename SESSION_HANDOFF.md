@@ -6,26 +6,28 @@ Continue autonomous main-only development. One complete Git tree/atomic commit p
 
 ## Live branch and validation baseline
 
-- Parent for this follow-up: 177c84b91e89e68a9850c0c286628c3e2397b0d0.
+- Parent: a9c9b954a6c845992e9b5d5c125715b64ee55c39.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807 (read-only).
-- Main change 177c84b91e89e68a9850c0c286628c3e2397b0d0 adds explicit MTD restore tri-state status: 0 valid archive, 2 confirmed-erased flash with cleanup complete, 1 all other errors. dev_init now aborts before defaults/user scripts on restore errors. Shell and source-contract regressions were added.
-- Exact parent Actions already PASS: MTD storage load/save/backup #47271991441; PID 1 mdev config #47271991230; Process lifecycle inventory #47271991239; AI handoff documentation #47271991246; MiniUPnP select #47271991704. Storage-hotplug #47271991226 and XY-C1 #47271991268 still in progress at checkpoint.
-- Exact parent HTTPD run #47271991363 FAILED only at the final cross-repository boot-order assertion in .github/workflows/httpd-security.yml: it searched the first textual mtd_storage.sh load occurrence, which is now the helper declaration, instead of the actual required_storage_load || exit 1 call. All prior HTTPD steps passed. This follow-up updates the assertion to compare the actual call.
-- Parent b477 production XY-C1 #47269954491 passed Build/TRX/artifact; this does not validate later SHAs. Physical L4 remains NOT VERIFIED.
+- Commit 177c84b91e89e68a9850c0c286628c3e2397b0d0 added the MTD restore tri-state: 0 valid archive, 2 fully verified erased flash plus successful cleanup, 1 other error; dev_init blocks default generation and custom startup on 1.
+- Follow-up a9c9b954a6c845992e9b5d5c125715b64ee55c39 updated the HTTPD cross-workflow assertion from the helper declaration to the actual required_storage_load || exit 1 invocation.
+- Exact 177c84 parent actions: MTD load/save/backup #47271991441 PASS; PID1 mdev config #47271991230 PASS; Process lifecycle inventory #47271991239 PASS; AI docs #47271991246 PASS; MiniUPnP select #47271991704 PASS. XY-C1 #47271991268 and AliyunDrive #47271991242 remained in progress at last inspection.
+- Exact parent storage-hotplug #47271991226 and Process inventory #47271991238 FAILED at the same added dev_init_boot_policy.sh fixture: the test's mocked chmod intercepted fixture chmod, leaving mtd_storage.sh non-executable (status 127). Production helper behavior was correct; this commit changes the fixture to command chmod.
+- Exact parent HTTPD #47271991363 failed only a stale source-order assertion; commit a9c9 updates it. Verify new exact-head HTTPD on the current SHA.
 
-## Active task / next actions
+## First actions after this commit
 
-1. Inspect exact-head HTTPD workflow on this follow-up. Ensure required_dir 1777 /tmp and required_dir 700 /tmp/.httpd-private precede the actual required restore call. All earlier HTTPD tests had passed.
-2. Recheck exact-head storage-hotplug #47271991226 and XY-C1 #47271991268 for parent 177c84b; they are not exact validation for this follow-up. Inspect exact current commit's storage-hotplug, MTD load/save/backup, PID1 mdev, Process, AI docs, and XY-C1.
-3. For XY-C1, require Build XY-C1, TRX verification and artifact upload all SUCCESS on same SHA; host-only skipped stages are not L3.
-4. Continue with the next concrete P1 RC/PID1/service/network issue after this storage slice validates. Preserve the frozen backup; keep L2/L3/L4 separate.
+1. Inspect exact-head storage-hotplug and Process inventory, ensuring PID 1 storage-load fixture now executes and the previous step-49 error is gone.
+2. Inspect exact-head HTTPD auth/route-access wiring. Ensure private /tmp and .httpd-private provisioning occurs before the actual required storage restore invocation.
+3. Inspect exact-head XY-C1: Build XY-C1, TRX verification, and artifact upload must all SUCCESS on the same SHA for L3.
+4. Recheck AliyunDrive lifecycle and all other exact-head workflows; only then proceed to a new distinct P1 RC/PID1/network/service issue.
+5. Keep L2/L3/L4 separate; physical router L4 not verified.
 
 ## Current stop boundary
 
-- Current commit result: THIS COMMIT (resolve SHA from main).
-- One atomic tree/commit; no local shell run or physical device validation claimed.
-- Exact-head HTTPD validation is the first gate.
-- Beijing update time: 2026-12-04 13:13:09 (UTC+8).
+- Commit result: THIS COMMIT (resolve from main).
+- Single atomic commit. No local shell test or device validation claimed.
+- Exact-head storage-hotplug and Process inventory are the first gates.
+- Beijing update time: 2026-12-04 13:14:02 (UTC+8).
 
 ## Historical note
 
