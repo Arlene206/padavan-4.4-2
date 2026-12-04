@@ -56,7 +56,7 @@ fake_open(const char *path, int flags, void *context)
 {
     struct fake_open_context *fake = (struct fake_open_context *)context;
 
-    CHECK(path != NULL && path[0] != '\\0');
+    CHECK(path != NULL && path[0] != '\0');
     CHECK(flags == O_RDONLY);
     fake->calls++;
     if (fake->failures_remaining > 0) {
