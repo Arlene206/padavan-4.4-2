@@ -4587,7 +4587,8 @@ jobs:
           up = body(source, "ipup_vpns_main(int argc, char **argv)")
           reader = body(firewall, "include_vpns_clients(FILE *fp, int *lease_lock_fd)")
           filter = body(firewall, "ipt_filter_rules(")
-          assert "O_RDONLY | O_NOFOLLOW" in prune
+          prune_compact = "".join(prune.split())
+          assert "rc_io_open_with_retry(VPN_SERVER_LEASE_FILE,O_RDONLY|O_NOFOLLOW,rc_io_system_open,NULL)" in prune_compact
           assert "S_ISREG(lease_stat.st_mode)" in prune
           assert "lease_stat.st_uid != 0" in prune
           assert "vpn_server_lease_read_line" in prune
@@ -5834,7 +5835,8 @@ jobs:
           prune_end = vpn_server.index("\nint\nget_vpns_pool", prune_start)
           prune = vpn_server[prune_start:prune_end]
           assert 'char temp_path[] = "/tmp/.vpns.leases.XXXXXX";' in prune
-          assert "open(VPN_SERVER_LEASE_FILE, O_RDONLY | O_NOFOLLOW)" in prune
+          prune_compact = "".join(prune.split())
+          assert "rc_io_open_with_retry(VPN_SERVER_LEASE_FILE,O_RDONLY|O_NOFOLLOW,rc_io_system_open,NULL)" in prune_compact
           assert "mkstemp(temp_path)" in prune
           assert "fchmod(temp_fd, S_IRUSR | S_IWUSR)" in prune
           assert 'fdopen(temp_fd, "w")' in prune

@@ -1796,7 +1796,9 @@ vpns_prune_lease_file(const char *disconnected_ifname, int *remaining_clients)
 	*remaining_clients = 0;
 
 	/* Never turn a missing/unreadable source into an empty active-client list. */
-	lease_fd = open(VPN_SERVER_LEASE_FILE, O_RDONLY | O_NOFOLLOW);
+	lease_fd = rc_io_open_with_retry(VPN_SERVER_LEASE_FILE,
+					 O_RDONLY | O_NOFOLLOW,
+					 rc_io_system_open, NULL);
 	if (lease_fd < 0)
 		goto failed;
 	if (fstat(lease_fd, &lease_stat) != 0)

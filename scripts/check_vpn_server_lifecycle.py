@@ -309,6 +309,17 @@ for t in ("O_NOFOLLOW","O_CLOEXEC","fstat(fd, &st)","S_ISREG(st.st_mode)",
           "F_SETLK","VPN_SERVER_LIFECYCLE_LOCK_WAIT_SECONDS","EBUSY","EINTR","EAGAIN"):
     require(t in lock,f"lock helper missing safety property {t}")
 require("unlink(" not in lock and "unlinkat(" not in lock,"stable lock inode may not be unlinked")
+lease_prune = body(vpn, "vpns_prune_lease_file(const char *disconnected_ifname, int *remaining_clients)")
+lease_prune_compact = "".join(lease_prune.split())
+require(
+    "rc_io_open_with_retry(VPN_SERVER_LEASE_FILE,O_RDONLY|O_NOFOLLOW,rc_io_system_open,NULL)"
+    in lease_prune_compact,
+    "VPN lease pruning must retain O_NOFOLLOW while retrying bounded EINTR opens",
+)
+require(
+    "test_open_retries_eintr_without_dropping_security_flags" in retry_policy_test,
+    "VPN lease O_NOFOLLOW retry regression missing",
+)
 root_lease_clear=body(vpn,"static int\nclear_vpns_lease_file")
 require('#define VPN_SERVER_OPENVPN_PID_FILE' in rc_header,
         "shared OpenVPN PID-file path is not declared in rc.h")
