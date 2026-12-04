@@ -1122,7 +1122,7 @@ jobs:
           start_snapshot = start_locked.index("arpbind_ethers_snapshot_read(&previous_ethers)")
           start_files_snapshot = start_locked.index("dnsmasq_generated_files_snapshot_begin(&static_hosts_snapshot)")
           start_prepare = start_locked.index("prepare_dns_dhcpd(is_ap_mode, &service_enabled)")
-          start_prepare_restore = start_locked.index("dnsmasq_generated_files_snapshot_restore_preserving_primary(&static_hosts_snapshot, status, \"start preparation\")", start_prepare)
+          start_prepare_restore = start_locked.index("dnsmasq_generated_files_snapshot_restore_preserving_primary(", start_prepare)
           start_disabled = start_locked.index("if (!service_enabled)")
           start_disabled_clear = start_locked.index("arpbind_clear(&previous_ethers)", start_disabled)
           start_disabled_commit = start_locked.index("dnsmasq_generated_files_snapshot_commit(&static_hosts_snapshot)", start_disabled_clear)
