@@ -4,31 +4,33 @@ Continue on main with one atomic commit per logical slice, exact-head Actions va
 
 ## Repository state
 
-- Main parent for the current WAN startup fix: `91b6c815c31f145f3843ffb8ceda46babefb5af6`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged and read-only.
-- The prior storage checker correction was validated on exact SHA `91b6c815c31f145f3843ffb8ceda46babefb5af6`: USB storage hotplug #47285891817 and AI handoff docs #47285891822 completed successfully. The remaining host-only MiniUPnP and 802.1x checks on that SHA also passed.
-- XY-C1 run #47284757536 on production source SHA `91d64888c72b953b7eb452ead777db87cddd7756` passed Build XY-C1, TRX verification and artifact upload. The later 91b6 checker-only SHA's XY-C1 run #47285891742 was host-only and skipped those three product stages. This WAN source change requires a fresh firmware run; earlier L3 evidence does not transfer.
+- Current main before this checker follow-up: ce6fe12c13e57e8eec6ebcb71dfea9be4676a01d.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807, unchanged and read-only.
+- Production fix ce6fe12c13e57e8eec6ebcb71dfea9be4676a01d closes the physical WAN interface IFUP early-exit gap by publishing wanN_err=1, preserving the IFUP error as first status, and aggregating NVRAM/cleanup errors. A focused regression and a source-order contract were added.
+- Exact-head WAN route job #47287325854 on ce6fe12: PASS, including 'Verify physical WAN initial MTU status and static override'; all 121 steps completed successfully.
+- The GNU89/ASan/UBSan RC service-start regression in Process job #47287325880 printed PASS, including the new physical-IFUP per-unit error-state regression. The overall Process umbrella, Firewall Startup, and USB modem WDM/NDIS runs failed later on the same stale assertion in scripts/check_modem_wan_start_status.py: expected 46 WAN first-error aggregation calls, but the production fix correctly adds a 47th.
+- This checker-only follow-up updates the exact call-count tripwire and its explanation to 47. The failures above are checker count mismatches, not failures in the new C regression. Exact-head reruns are required before claiming those workflows PASS.
+- Exact-head AI handoff docs #47287325937, Process inventory #47287325882, WAN DHCP callback #47287325923, HTTPD authentication #47287326053, NVRAM #47287325931, and several lifecycle/network host workflows passed on ce6fe12. USB hotplug #47287326026 was still running at last poll.
+- XY-C1 #47287325959 targets ce6fe12; at last poll its product Build/TRX/artifact steps had been skipped by the workflow production-input detector. Inspect its completed job and determine whether the detector recognized the net_wan.c source change. Do not claim L3 unless Build, TRX verification and artifact upload all succeed on the exact production SHA.
 - Physical-router L4 remains NOT VERIFIED.
 
-## Completed review and current fix
+## Active engineering task
 
-The next P1 review traced `init_main_loop()`, `init_router()`, `start_services_once()`, and the separate WAN bring-up path in `start_wan()`. The general first-error aggregation was already present. A specific per-unit state defect was found in the early physical-interface failure branch:
+The next P1 review traced init_main_loop(), init_router(), start_services_once(), and start_wan(). The general first-error aggregation was already present. A real per-unit state gap was fixed in the early physical WAN IFUP failure path: it previously continued before any set_wan_unit_error_status(unit, 1) call, allowing stale wanN_err=0 to survive. The production fix is committed in ce6fe12; its focused C regression passed in the Process workflow, and WAN route status job #47287325854 passed.
 
-- `ifconfig(wan_ifname, IFUP, "0.0.0.0", NULL)` failure was added to `wan_start_status` and the code attempted to force the interface down, but then immediately continued.
-- That early continue bypassed all later protocol-specific calls to `set_wan_unit_error_status(unit, 1)`; a stale `wanN_err=0` could therefore survive even though startup returned a failure.
-- The current atomic slice adds the per-unit error-state publication before cleanup, retains the publication/cleanup status using first-error semantics, and adds a focused host regression plus a source-order contract in `scripts/check_wan_initial_mtu_status.py`.
-- The WAN route workflow already watches `net_wan.c`, `service_start_status.c`, and the source checker for both push and pull requests.
+The immediate follow-up is validation repair: the shared WAN caller-graph checker counted 46 vlan_result aggregation sites and had not been updated for the new production status aggregation. This commit raises the documented count to 47 without relaxing the exact-count contract.
 
 ## Exact first actions after this commit
 
-1. Inspect the WAN route status workflow for this exact main SHA. Confirm the new physical-IFUP checker assertions and the `service_start_status` host test pass.
-2. Inspect the XY-C1 Actions run for the same SHA. L3 requires Build XY-C1, TRX verification and artifact upload all to pass on that exact production-source SHA.
-3. While Actions run, continue only with independent P1 service-lifecycle or network-state work; do not wait on pending jobs.
-4. Do not claim a physical router result. When resuming, read the live main SHA first and preserve the expected-SHA non-force update rule.
+1. Poll Actions for this exact main SHA. Confirm the WAN route, Process, Firewall Startup and USB modem checks rerun with the corrected 47-call contract; investigate any remaining failure from its job log.
+2. Inspect USB hotplug #47287326026 (triggered by the previous SHA) and AI docs for this commit.
+3. Inspect XY-C1 #47287325959 and the new exact-head XY-C1 run. Resolve why the source-input detector skipped net_wan.c; do not infer a firmware PASS.
+4. Continue with the next distinct caller-backed P1 issue in the VPN server lifecycle or network-state path while Actions are pending.
+5. No physical router result is available; preserve the expected-SHA non-force main update rule and keep the frozen backup untouched.
 
 ## Validation boundary
 
-No local firmware checkout or router hardware was available; no local compile/build is claimed. The GitHub Actions attached to the exact commit are the validation source of truth. Read this file, then continue the live P1 queue in `REFACTOR_ROADMAP.md` rather than repeating already-completed audits.
+No local checkout, compile, or firmware build was performed. All PASS/FAIL statements above are from exact GitHub Actions jobs and steps. No L3 claim is made without same-SHA Build/TRX/artifact success, and no L4 claim is made without physical-router testing. Read this handoff, then continue the live P1 queue without repeating closed audits.
 
 ## Historical note
 

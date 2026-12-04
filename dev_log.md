@@ -1,3 +1,12 @@
+## 2026-12-04 — Update WAN caller-graph aggregation count after physical-IFUP fix
+
+- Parent: ce6fe12c13e57e8eec6ebcb71dfea9be4676a01d; checker/handoff-only follow-up, no additional runtime source change.
+- Exact-head WAN route job #47287325854 passed all 121 steps. The RC service-start host regression compiled and ran with GNU89/ASan/UBSan in Process job #47287325880 and printed PASS, including the new physical-IFUP per-unit error-state regression.
+- Process umbrella #47287325880, Firewall Startup #47287325876 and USB modem identity #47287325839 failed at the same scripts/check_modem_wan_start_status.py:646 assertion: the source checker expected 46 first-error aggregation sites, while the new required set_wan_unit_error_status(unit, 1) path correctly raised the count to 47.
+- The checker remains an exact-count tripwire; its explanatory comment and expected count now reflect the 47 production sites. No assertion was removed or weakened. The corrected workflows must rerun on the new exact main SHA.
+- AI handoff docs #47287325937 and Process inventory #47287325882 passed on ce6fe12; WAN DHCP callback #47287325923, HTTPD #47287326053, NVRAM #47287325931 and several other exact-head jobs passed. USB hotplug #47287326026 was still in progress at the last poll.
+- XY-C1 #47287325959 on ce6fe12 had production Build/TRX/artifact steps skipped by its input detector at the last poll; inspect the completed run and detector behavior. No L3 or physical L4 claim.
+- No local checkout or local compile/test was available; all evidence is from exact Actions job steps.
 ## 2026-12-04 — Publish WAN unit error state on physical interface startup failure
 
 - Parent: `91b6c815c31f145f3843ffb8ceda46babefb5af6`; this slice changes the WAN caller, its focused host regression and the existing WAN source-contract checker.

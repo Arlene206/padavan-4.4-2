@@ -641,9 +641,10 @@ assert "wan_start_status = rc_first_service_start_status" in ipoe_branch[dhcp_po
 
 aggregate_pattern = r"wan_start_status\s*=\s*rc_first_service_start_status\s*\(\s*wan_start_status\s*,\s*vlan_result\s*\)\s*;"
 aggregate_matches = list(re.finditer(aggregate_pattern, wan_start))
-# Checked NVRAM failures, WISP association gates and USB RAS physical-WAN
-# rollback feed first-error aggregation; the checked start_wan() total is 46.
-assert len(aggregate_matches) == 46
+# Checked NVRAM failures, WISP association gates, USB RAS rollback and
+# physical-IFUP per-unit error publication feed first-error aggregation;
+# the checked start_wan() total is 47.
+assert len(aggregate_matches) == 47
 
 # Each checked protocol/interface pair publication failure retains both
 # results: the failed NVRAM write and the physical-WAN recovery attempt.
