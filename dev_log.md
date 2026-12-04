@@ -1,3 +1,9 @@
+## 2026-12-04 — Align PID 1 signal checker with the two-output initializer
+
+- Exact-head Mdev config security run #47254746875 on `fcd2c5d23a92bf0b898a43f0cf874dc8e91cf12c` passed all six preceding C regression builds/runs, including the PID 1 signal policy GNU89/ASan/UBSan test, but failed the source checker at line 439.
+- The production initializer now correctly rejects either missing output pointer: `if (!sigusr1_status || !optional_signal_status)`. Three duplicated checker blocks still expected the prior one-pointer guard. Updated all three and added an assertion that the optional status is initialized to zero.
+- Checker-only correction; no production source change. Exact-head mdev security and Process lifecycle reruns are required. XY-C1 #47254746815 was still in progress at last poll; no firmware L3 or router hardware L4 claim is made.
+
 ## 2026-12-04 — Separate optional PID 1 event-handler failures from required signals
 
 - `init_signals()` installed SIGHUP, SIGUSR1, SIGUSR2 and SIGALRM handlers but merged every installation error into the hard startup status. The main-loop signal policy only records SIGUSR1 and SIGALRM; SIGHUP/SIGUSR2 are no-op events. An optional handler install failure could therefore prevent router startup.

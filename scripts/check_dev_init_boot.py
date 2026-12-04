@@ -436,7 +436,8 @@ assert "pid1_signal_status_merge(first_status, status)" in signal_installer
 assert "pid1_signal_empty_set(sigemptyset, set)" in signal_empty
 assert "pid1_signal_add_set(sigaddset, set, signal_number)" in signal_add
 assert "init_signal_set_add(set, signals[i], operation)" in signal_group
-assert "if (!sigusr1_status)" in signal_init
+assert "if (!sigusr1_status || !optional_signal_status)" in signal_init
+assert "*optional_signal_status = 0;" in signal_init
 assert "*sigusr1_status = EIO" in signal_init
 assert "signals_event[i] == SIGUSR1" in signal_init
 assert "status = init_signal_install_status(0, signals_event[i], &sa)" in signal_init
@@ -947,7 +948,8 @@ assert "pid1_signal_status_merge(first_status, status)" in signal_installer
 assert "pid1_signal_empty_set(sigemptyset, set)" in signal_empty
 assert "pid1_signal_add_set(sigaddset, set, signal_number)" in signal_add
 assert "init_signal_set_add(set, signals[i], operation)" in signal_group
-assert "if (!sigusr1_status)" in signal_init
+assert "if (!sigusr1_status || !optional_signal_status)" in signal_init
+assert "*optional_signal_status = 0;" in signal_init
 assert "*sigusr1_status = EIO" in signal_init
 assert "signals_event[i] == SIGUSR1" in signal_init
 assert "status = init_signal_install_status(0, signals_event[i], &sa)" in signal_init
@@ -1689,7 +1691,8 @@ assert "pid1_signal_status_merge(first_status, status)" in signal_installer
 assert "pid1_signal_empty_set(sigemptyset, set)" in signal_empty
 assert "pid1_signal_add_set(sigaddset, set, signal_number)" in signal_add
 assert "init_signal_set_add(set, signals[i], operation)" in signal_group
-assert "if (!sigusr1_status)" in signal_init
+assert "if (!sigusr1_status || !optional_signal_status)" in signal_init
+assert "*optional_signal_status = 0;" in signal_init
 assert "*sigusr1_status = EIO" in signal_init
 assert "signals_event[i] == SIGUSR1" in signal_init
 assert "status = init_signal_install_status(0, signals_event[i], &sa)" in signal_init
