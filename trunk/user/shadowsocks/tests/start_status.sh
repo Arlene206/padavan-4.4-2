@@ -21,6 +21,7 @@ sed -n \
 	-e '/^ssp_start() {/,/^}/p' \
 	-e '/^ssp_start_for_firmware_restore() {/,/^}/p' \
 	-e '/^ressp() {/,/^}/p' \
+	-e '/^ss_find_executable() {/,/^}/p' \
 	-e '/^ss_dns_proxy_config_read() {/,/^}/p' \
 	-e '/^ss_restart_dns_proxy() {/,/^}/p' \
 	-e '/^ss_publish_and_restart_dnsmasq() {/,/^}/p' \

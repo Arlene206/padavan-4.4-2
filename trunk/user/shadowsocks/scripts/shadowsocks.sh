@@ -92,7 +92,7 @@ ss_find_executable() {
 		[ -n "$ss_find_dir" ] || ss_find_dir=.
 		ss_find_candidate=$ss_find_dir/$ss_find_name
 		if [ -f "$ss_find_candidate" ] && [ -x "$ss_find_candidate" ]; then
-			printf '%s\\n' "$ss_find_candidate"
+			printf '%s\n' "$ss_find_candidate"
 			return 0
 		fi
 		[ "$ss_find_more" -eq 1 ] || break

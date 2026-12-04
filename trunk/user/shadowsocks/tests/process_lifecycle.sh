@@ -338,7 +338,6 @@ reset_proc_fixture
 reset_proc_fixture
 add_proc_fixture 4242 dnsproxy /usr/bin/dnsproxy --foreground
 : > "$PROCESS_STATE_DIR/pidof_incomplete"
- : > "$PROCESS_STATE_DIR/pidof_incomplete"
 (
 	command() { return 127; }
 	expect_status 0 "pidof procfs fallback without command builtin" ss_process_pid_state dnsproxy
@@ -350,7 +349,6 @@ rm -f "$PROCESS_STATE_DIR/pidof_incomplete"
 reset_proc_fixture
 add_proc_fixture 4243 sh /bin/sh /usr/bin/ss-monitor
 : > "$PROCESS_STATE_DIR/pgrep_incomplete"
- : > "$PROCESS_STATE_DIR/pgrep_incomplete"
 (
 	command() { return 127; }
 	expect_status 0 "pgrep procfs fallback without command builtin" ss_process_pattern_state "/usr/bin/ss-monitor"

@@ -340,7 +340,8 @@ require("run_bin child exits before readiness" in test and
         "gensocks.lua starts ipt2socks" in test,
         "readiness regression must cover immediate exit, UNKNOWN, siblings and Lua child")
 
-require("command -v" not in helper and
+require('ss_find_executable() {/,/^}/p' in start_status_test and
+        "command -v" not in helper and
         'command() { return 127; }' in test and
         "procfs fallback without command builtin" in test and
         "process identity snapshot required command builtin" in test and
