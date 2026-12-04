@@ -1,3 +1,11 @@
+## 2026-12-05 04:46 UTC+8 — Finish IPTV locked-helper source-check alignment
+
+- The corrected storage checker on `cc587a9c5b966e6b9368e264afcf00e598ff0082` advanced past its former missing `stop_igmpproxy_with_viptv()` failure and passed the storage caller-graph checks, then failed at line 1439 because one AP-mode restart assertion still expected `start_xupnpd(IFNAME_BR)`. The actual transaction correctly invokes `start_xupnpd_locked(IFNAME_BR)` while already holding the lifecycle lock.
+- Updated the final assertion to match the internal lock-held helper. This is another checker-only correction; no C or shell production source changed in this slice.
+- `cc587a9c5b966e6b9368e264afcf00e598ff0082` XY-C1 workflow #47420355630 completed SUCCESS. Its host-only vs firmware-build step details must be checked before making any L3 statement. Process #47420355658 was cancelled by the subsequent source push.
+- AP monitor fail-closed production fix and partial-output ps failure regression were committed at `b9904b8b98ed458696dbfb2aab1f1924acc7fa72`; exact Process and XY-C1 runs are still pending at this poll.
+- Base main SHA: `b9904b8b98ed458696dbfb2aab1f1924acc7fa72`; resulting commit: THIS COMMIT. Beijing time: 2026-12-05 04:46 UTC+8.
+
 ## 2026-12-05 04:39 UTC+8 — Fail closed on AP monitor process-scan errors
 
 - `ap_start_auto_monitor()` previously piped `ps -w` into grep and interpreted empty output as an absent monitor. A failed process scan could therefore launch a duplicate background AP monitor.
