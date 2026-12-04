@@ -4279,16 +4279,28 @@ init_router(void)
 		boot_services_status = rc_first_service_start_status(
 			boot_services_status, copyscripts_status);
 	}
-	if (check_if_file_exist("/etc/storage/started_script.sh")) {
-		int started_script_status =
-			start_detached_script("/etc/storage/started_script.sh");
+	{
+		int started_script_exists = 0;
+		int started_script_check_status = check_if_file_exist_status(
+			"/etc/storage/started_script.sh", &started_script_exists);
 
-		if (started_script_status != 0)
+		if (started_script_check_status != 0) {
 			logmessage(LOGNAME,
-				   "persistent user startup script exec failed (status=%d)",
-				   started_script_status);
-		boot_services_status = rc_first_service_start_status(
-			boot_services_status, started_script_status);
+				   "cannot inspect persistent user startup script (status=%d)",
+				   started_script_check_status);
+			boot_services_status = rc_first_service_start_status(
+				boot_services_status, started_script_check_status);
+		} else if (started_script_exists) {
+			int started_script_status =
+				start_detached_script("/etc/storage/started_script.sh");
+
+			if (started_script_status != 0)
+				logmessage(LOGNAME,
+					   "persistent user startup script exec failed (status=%d)",
+					   started_script_status);
+			boot_services_status = rc_first_service_start_status(
+				boot_services_status, started_script_status);
+		}
 	}
 	{
 		int autostart_status =

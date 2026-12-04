@@ -4,6 +4,11 @@ on:
   push:
     paths:
       - "trunk/user/rc/src/init.c"
+      - "trunk/user/rc/src/common_ex.c"
+      - "trunk/user/rc/src/rc.h"
+      - "trunk/user/rc/src/rc.c"
+      - "trunk/user/rc/src/file_presence_policy.h"
+      - "trunk/user/rc/src/tests/file_presence_policy.c"
       - "trunk/user/rc/src/init_router_result_policy.h"
       - "trunk/user/rc/src/tests/init_router_result_policy.c"
       - "scripts/check_dev_init_boot.py"
@@ -24,6 +29,11 @@ on:
   pull_request:
     paths:
       - "trunk/user/rc/src/init.c"
+      - "trunk/user/rc/src/common_ex.c"
+      - "trunk/user/rc/src/rc.h"
+      - "trunk/user/rc/src/rc.c"
+      - "trunk/user/rc/src/file_presence_policy.h"
+      - "trunk/user/rc/src/tests/file_presence_policy.c"
       - "trunk/user/rc/src/init_router_result_policy.h"
       - "trunk/user/rc/src/tests/init_router_result_policy.c"
       - "scripts/check_dev_init_boot.py"
@@ -105,6 +115,17 @@ jobs:
             trunk/user/rc/src/tests/init_router_result_policy.c \
             -o /tmp/init_router_result_policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/init_router_result_policy
+
+      - name: Build and run PID 1 startup-script presence regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/file_presence_policy.c \
+            -o /tmp/file_presence_policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/file_presence_policy
+
       - name: Check PID 1 boot initialization status contract
         run: python3 scripts/check_dev_init_boot.py
       - name: Check PID 1 hotplug policy publication contract
@@ -113,6 +134,10 @@ jobs:
           from pathlib import Path
 
           init = Path("trunk/user/rc/src/init.c").read_text()
+          rc = Path("trunk/user/rc/src/rc.c").read_text()
+          common_ex = Path("trunk/user/rc/src/common_ex.c").read_text()
+          file_presence_policy = Path("trunk/user/rc/src/file_presence_policy.h").read_text()
+          file_presence_test = Path("trunk/user/rc/src/tests/file_presence_policy.c").read_text()
           result_policy = Path("trunk/user/rc/src/init_router_result_policy.h").read_text()
           result_test = Path("trunk/user/rc/src/tests/init_router_result_policy.c").read_text()
           helper = Path("trunk/user/rc/src/init_mdev_config_file.h").read_text()
@@ -457,6 +482,11 @@ jobs:
 
           paths = (
               "trunk/user/rc/src/init.c",
+              "trunk/user/rc/src/common_ex.c",
+              "trunk/user/rc/src/rc.h",
+              "trunk/user/rc/src/rc.c",
+              "trunk/user/rc/src/file_presence_policy.h",
+              "trunk/user/rc/src/tests/file_presence_policy.c",
               "trunk/user/rc/src/init_router_result_policy.h",
               "trunk/user/rc/src/tests/init_router_result_policy.c",
               "scripts/check_dev_init_boot.py",
@@ -482,5 +512,21 @@ jobs:
           for path in paths:
               assert push.count(path) == 1, (path, "push")
               assert pull.count(path) == 1, (path, "pull_request")
+
+          presence_check = body(common_ex, "check_if_file_exist_status(const char *filepath, int *exists)")
+          presence_policy = body(file_presence_policy, "rc_regular_file_presence_status(int stat_result, int saved_errno,")
+          router_init = body(rc, "init_router(void)")
+          router_init_compact = "".join(router_init.split())
+          assert '#include "file_presence_policy.h"' in common_ex
+          assert "stat(filepath, &stat_buf)" in presence_check
+          assert "rc_regular_file_presence_status(" in presence_check
+          assert "saved_errno == ENOENT || saved_errno == ENOTDIR" in presence_policy
+          assert 'check_if_file_exist_status("/etc/storage/started_script.sh",&started_script_exists)' in router_init_compact
+          assert "if(started_script_check_status!=0)" in router_init_compact
+          assert "else if(started_script_exists)" in router_init_compact
+          assert "rc_first_service_start_status(boot_services_status,started_script_check_status)" in router_init_compact
+          assert "test_unexpected_stat_failures_are_propagated();" in file_presence_test
+          assert "int check_if_file_exist_status(const char *filepath, int *exists);" in Path("trunk/user/rc/src/rc.h").read_text()
+
           print("PID 1 mdev hotplug config root-only atomic publication contract: PASS")
           PY

@@ -20,6 +20,9 @@ tcp_test = (root / "trunk/user/rc/src/tests/tcp_tweaks_policy.c").read_text()
 gai_policy = (root / "trunk/user/rc/src/libc_gai_policy.h").read_text()
 gai_test = (root / "trunk/user/rc/src/tests/libc_gai_policy.c").read_text()
 rc = (root / "trunk/user/rc/src/rc.c").read_text()
+common_ex = (root / "trunk/user/rc/src/common_ex.c").read_text()
+file_presence_policy = (root / "trunk/user/rc/src/file_presence_policy.h").read_text()
+file_presence_test = (root / "trunk/user/rc/src/tests/file_presence_policy.c").read_text()
 router_mode_policy = (root / "trunk/user/rc/src/router_mode_nvram_policy.h").read_text()
 router_mode_test = (root / "trunk/user/rc/src/tests/router_mode_nvram_policy.c").read_text()
 legacy_migration_policy = (root / "trunk/user/rc/src/rc_nvram_legacy_migration_policy.h").read_text()
@@ -1254,6 +1257,25 @@ assert "test_file_sync_retries_eintr_and_caps_retries" in storage_time_test
 assert "test_file_sync_retries_eintr_and_caps_retries();" in storage_time_test
 assert "CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 1U" in storage_time_test
 assert "storage_time_file_fsync_eintr_failures" in storage_time_test
+
+file_presence = c_function(common_ex, "check_if_file_exist_status(const char *filepath, int *exists)")
+file_presence_policy_body = c_function(file_presence_policy, "rc_regular_file_presence_status(int stat_result, int saved_errno,")
+router_init_for_script = c_function(rc, "init_router(void)")
+router_init_script_compact = "".join(router_init_for_script.split())
+assert '#include "file_presence_policy.h"' in common_ex
+assert "stat(filepath, &stat_buf)" in file_presence
+assert "rc_regular_file_presence_status(" in file_presence
+assert "errno = status;" in file_presence
+assert "saved_errno == ENOENT || saved_errno == ENOTDIR" in file_presence_policy_body
+assert "saved_errno > 0 ? saved_errno : EIO" in file_presence_policy_body
+assert 'check_if_file_exist_status("/etc/storage/started_script.sh",&started_script_exists)' in router_init_script_compact
+assert "if(started_script_check_status!=0)" in router_init_script_compact
+assert "else if(started_script_exists)" in router_init_script_compact
+assert "rc_first_service_start_status(boot_services_status,started_script_check_status)" in router_init_script_compact
+assert "persistent user startup script exec failed" in router_init_for_script
+for case in ("test_regular_file_is_reported_present", "test_non_regular_path_retains_legacy_absence_semantics", "test_missing_path_and_parent_are_optional_absence", "test_unexpected_stat_failures_are_propagated", "test_invalid_inputs_and_results_fail_closed"):
+    assert case + "();" in file_presence_test and case in file_presence_test
+print("PID 1 persistent startup-script inspection status propagation: PASS")
 
 print("PID 1 persisted system-time boot-status propagation contract: PASS")
 

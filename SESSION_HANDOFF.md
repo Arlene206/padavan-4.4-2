@@ -6,38 +6,43 @@ Resume from live Git state. Implement source-backed fixes and regression checks,
 
 ## Live state before this checkpoint
 
-- Main parent before this checkpoint: `8fb79e0d711c0292894f6d95ab1c3ab09d2fe4e0`. This workflow-contract correction is a direct child.
-- Frozen `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and must remain untouched.
-- Parent `8fb79e0d711c0292894f6d95ab1c3ab09d2fe4e0` aligned the central PID 1 boot checker with the new two-output `init_signals()` function.
-- On that parent, Mdev config security #47254904940 passed the C regression tests and central `check_dev_init_boot.py`, but failed its final inline workflow contract. The inline contract still expected the one-pointer initializer, the old main-loop call, and an action mask containing all optional event signals. The production change intentionally uses the two-output initializer and only required events in the action mask.
-- Parent Process lifecycle #47254904951 was still running at last poll. AI handoff docs #47254905018 passed. XY-C1 on source parent `fcd2c5d`, run #47254746815, remained IN_PROGRESS with Build XY-C1 running and TRX/artifact steps pending.
+- Main parent: cabb502a76dcae123865bd878d5bf49756a0cc1d. This checkpoint adds checked persistent user startup-script presence detection; fetch main to resolve the new exact SHA.
+- Frozen backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged and must remain untouched.
+- The previous signal-classification production change is fcd2c5d23a92bf0b898a43f0cf874dc8e91cf12c. Exact-head XY-C1 #47254746815 has now completed SUCCESS on that SHA: Build XY-C1, TRX verification and artifact upload all passed.
+- Descendant cabb502 validated the signal policy and handoff workflow: Mdev config security #47255267301, AI handoff docs #47255267352, workflow-size guard #47255267273, 802.1x event-loop safety #47255267410, and MiniUPnP regressions #47255267248/#47255267372/#47255267430 all completed SUCCESS.
+- XY-C1 #47255267376 on cabb502 completed host-only SUCCESS; firmware Build/TRX/artifact steps were SKIPPED because cabb502 changed workflow/docs only and contained no firmware source inputs. The fcd2c5d production SHA's XY-C1 run is the source-equivalent Build/TRX/upload evidence for the signal changes.
+- This checkpoint changes rc.c and common_ex.c, so require a new XY-C1 Build/TRX/artifact run on the new exact source SHA.
 - Physical-router runtime L4 remains NOT VERIFIED.
 
 ## Work completed in this checkpoint
 
-- Updated the mdev security workflow's duplicated inline source contract to match the two-output `init_signals()` signature/call, required-event mask, optional event classification and shared degraded status.
-- Added explicit inline assertions for optional-event policy and for merging `optional_signal_status` into router startup result.
-- This is workflow/test-contract alignment only; production C sources are unchanged in this checkpoint.
+- Found a silent boot-script detection failure: check_if_file_exist() returns false for every stat() error, not just ENOENT/ENOTDIR. PID 1 used it to decide whether to execute /etc/storage/started_script.sh, so EACCES/EIO and other unexpected inspection errors silently skipped a configured persistent user startup script while leaving boot status READY.
+- Added a status-returning regular-file check preserving legacy stat()/symlink-following semantics. Only ENOENT/ENOTDIR and non-regular targets are absence; other stat errors propagate, with EIO fallback if errno is missing.
+- PID 1 now logs unexpected inspection errors and merges them into the first boot-service status, while continuing firmware autostart and other independent boot work. The original boolean helper remains unchanged for unrelated callers.
+- Added GNU89/ASan/UBSan regression coverage for regular/non-regular targets, absent paths/parents, EACCES/EIO/no-errno, null output and invalid stat-result cases, plus central and inline source-contract assertions. No local test execution is claimed.
 
 ## Exact-head CI
 
-- Parent `8fb79e0`: Mdev C unit tests and `scripts/check_dev_init_boot.py` passed; final inline workflow contract failed on stale expectations, not a production or unit-test failure.
-- The Process lifecycle run and XY-C1 Build/TRX/artifact run for their source parents need final status review. Fresh mdev security, Process lifecycle and AI handoff documentation runs are triggered by this workflow correction.
-- No firmware L3 or hardware L4 claim.
+- Parent cabb502: Mdev security and its C regression suite/source checker PASS; AI docs, workflow size guard, 802.1x, and three MiniUPnP checks PASS.
+- Parent signal source fcd2c5d: XY-C1 #47254746815 PASS, including Build XY-C1, Verify TRX output and upload-artifact.
+- Parent cabb502 XY-C1 #47255267376 was host-only SUCCESS with build/artifact steps skipped because no firmware inputs changed. The next SHA changes firmware C sources and must have its own full XY-C1 run.
+- No hardware L4 claim.
 
 ## Current task / next priority
 
-1. Poll this commit's mdev security and Process lifecycle exact-head runs; fix any further stale checker contract from its actual trace.
-2. Confirm the XY-C1 Build, TRX verification and artifact upload for the most recent source SHA. A workflow that was still running on an older SHA cannot validate the current source.
-3. Continue the next independent RC/PID 1 startup-result defect after this signal-classification slice is green.
+1. Poll the new exact-head Mdev security and XY-C1 runs. Inspect any failed C test or source checker from its actual logs and fix only confirmed regressions.
+2. Require Build XY-C1, TRX verification and artifact upload to all pass on the new source-containing SHA before claiming firmware L3.
+3. Continue an independent RC/PID 1 or service startup-result propagation defect after this slice validates; do not repeat completed signal checks.
 
 ## Exact first action for the next GPT
 
-1. Resolve main SHA and verify frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains unchanged.
-2. Poll all exact-head Actions, prioritizing Mdev security, Process lifecycle, AI docs and XY-C1.
-3. Inspect real job logs before recording final CI or firmware status.
+1. Fetch live main and confirm frozen backup 72f4f157a084f8184b9597ca5bf334b8080e5807 remains unchanged.
+2. Poll Mdev security, AI handoff docs, process lifecycle and XY-C1 Actions for the live main SHA.
+3. Inspect real failure logs and verify same-SHA Build/TRX/artifact before any L3 claim; physical L4 remains separate.
 
 ## Historical note
+
+
 
 
 

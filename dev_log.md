@@ -1,3 +1,10 @@
+## 2026-12-04 — Propagate persistent boot-script inspection errors
+
+- check_if_file_exist() collapses every failed stat() into "file absent". PID 1 used this boolean for /etc/storage/started_script.sh, so EACCES, EIO and other unexpected errors silently skipped a configured script and did not degrade boot status.
+- Added check_if_file_exist_status() backed by rc_regular_file_presence_status(): ENOENT/ENOTDIR and non-regular targets retain legacy absence behavior; all other stat errors propagate with errno/EIO normalization. The original boolean helper remains unchanged for unrelated callers.
+- init_router() now reports and aggregates unexpected inspection errors while continuing firmware autostart. Added GNU89/Werror/ASan/UBSan tests and central plus inline source contracts. No local test execution is claimed.
+- Parent cabb502: Mdev #47255267301, AI docs #47255267352, workflow size #47255267273, 802.1x #47255267410 and MiniUPnP #47255267248/#47255267372/#47255267430 PASS. Its XY-C1 #47255267376 was host-only and skipped firmware Build/TRX/artifact. The earlier production signal SHA fcd2c5d XY-C1 #47254746815 now PASSED Build, TRX verification and artifact upload; the new boot-script source SHA still requires its own full Build/TRX/upload.
+
 ## 2026-12-04 — Update mdev security workflow for PID 1 optional-event signal contract
 
 - Mdev security run #47254904940 on `8fb79e0d711c0292894f6d95ab1c3ab09d2fe4e0` passed the C policy tests and central `check_dev_init_boot.py`, then failed its final embedded workflow contract.

@@ -205,6 +205,7 @@ int kill_services_with_pidfiles(char *svc_name[], const char *pidfile_paths[], c
 int create_file(const char *fn);
 int mkdir_if_none(const char *dirpath, const char *mode);
 int check_if_file_exist(const char *filepath);
+int check_if_file_exist_status(const char *filepath, int *exists);
 int check_if_dir_exist(const char *dirpath);
 int check_if_dev_exist(const char *devpath);
 int get_hotplug_action(const char *action);

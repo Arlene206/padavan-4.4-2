@@ -39,6 +39,7 @@
 #include "hotplug_action_policy.h"
 #include "storage_rwfs_mount_policy.h"
 #include "service_start_status.h"
+#include "file_presence_policy.h"
 
 #include <ralink_priv.h>
 #include <flash_mtd.h>
@@ -1874,6 +1875,27 @@ check_if_file_exist(const char *filepath)
 		return S_ISREG(stat_buf.st_mode);
 	else
 		return 0;
+}
+
+int
+check_if_file_exist_status(const char *filepath, int *exists)
+{
+	struct stat stat_buf;
+	int stat_result, saved_errno, status;
+
+	if (!filepath || !exists) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	errno = 0;
+	stat_result = stat(filepath, &stat_buf);
+	saved_errno = errno;
+	status = rc_regular_file_presence_status(
+		stat_result, saved_errno,
+		stat_result == 0 && S_ISREG(stat_buf.st_mode), exists);
+	if (status != 0)
+		errno = status;
+	return status;
 }
 
 int
