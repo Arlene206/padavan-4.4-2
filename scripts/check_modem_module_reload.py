@@ -102,7 +102,10 @@ assert 'rc_boot_nvram_read_int_status("modem_type", 0,' in boot
 assert 'reload_modem_modules(modem_type, 0)' in boot
 assert 'nvram_get_int("modem_rule")' not in boot
 assert 'nvram_get_int("modem_type")' not in boot
-restore = body(RC_SOURCE, "nvram_restore_defaults(void)")
+restore = body(RC_SOURCE, "nvram_restore_defaults(int *optional_status)")
+assert "if (!optional_status)" in restore
+assert "*optional_status = 0;" in restore
+assert "*optional_status = console_loglevel_status;" in restore
 assert "rc_modem_read_nvram_settings_status(" in restore
 assert "cannot read USB modem configuration; aborting router startup" in restore
 assert 'nvram_get_int("modem_rule")' not in restore
