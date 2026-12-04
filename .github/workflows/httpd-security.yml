@@ -1010,6 +1010,8 @@ jobs:
           rc_header = Path("trunk/user/rc/src/rc.h").read_text()
           init = Path("trunk/user/rc/src/init.c").read_text()
           policy = Path("trunk/user/rc/src/rc_nvram_policy.h").read_text()
+          pid1_signal_policy = Path("trunk/user/rc/src/pid1_signal_policy.h").read_text()
+          pid1_signal_test = Path("trunk/user/rc/src/tests/pid1_signal_policy.c").read_text()
           nvram = Path("trunk/user/shared/src/nvram_linux.c").read_text()
           nvram_header = Path("trunk/user/shared/src/nvram_linux.h").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
@@ -1072,7 +1074,7 @@ jobs:
           assert "nvram_result = init_nvram_node();" in node_init
           assert "return nvram_result;" in node_init
           main_loop_compact = "".join(main_loop.split())
-          signal_init = body(init, "init_signals(int *sigusr1_status)")
+          signal_init = body(init, "init_signals(int *sigusr1_status, int *optional_signal_status)")
           signal_installer = body(init, "init_signal_install_status(int first_status,")
           signal_installer_compact = "".join(signal_installer.split())
           signal_init_compact = "".join(signal_init.split())
@@ -1080,16 +1082,20 @@ jobs:
           assert "pid1_signal_status_merge(first_status,status)" in signal_installer_compact
           for token in ("signals_fatal[i]", "signals_shutdown[i]", "SIGCHLD", "signals_event[i]"):
               assert token in signal_init
-          assert "if(!sigusr1_status)" in signal_init_compact
+          assert "if(!sigusr1_status||!optional_signal_status)" in signal_init_compact
           assert "*sigusr1_status=EIO" in signal_init_compact
+          assert "*optional_signal_status=0;" in signal_init_compact
+          assert "signals_event_required,ARRAY_SIZE(signals_event_required)" in signal_init_compact
+          assert "pid1_signal_event_failure_is_optional(signals_event[i])" in signal_init_compact
+          assert "*optional_signal_status=pid1_signal_status_merge(*optional_signal_status,status)" in signal_init_compact
           assert "signals_event[i]==SIGUSR1" in signal_init_compact
           assert "status=init_signal_install_status(0,signals_event[i],&sa)" in signal_init_compact
           assert "*sigusr1_status=status" in signal_init_compact
           assert "*sigusr1_status=mask_status" in signal_init_compact
           assert "returnfirst_status;" in signal_init_compact
           assert "usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK);" in main_loop_compact
-          assert "signal_status=pid1_signal_status_merge(signal_status,init_signals(&usr1_handler_status));" in main_loop_compact
-          assert main_loop_compact.index("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK);") < main_loop_compact.index("init_signals(&usr1_handler_status)")
+          assert "signal_status=pid1_signal_status_merge(signal_status,init_signals(&usr1_handler_status,&optional_signal_status));" in main_loop_compact
+          assert main_loop_compact.index("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK);") < main_loop_compact.index("init_signals(&usr1_handler_status,&optional_signal_status)")
           assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status,usr1_block_status)" in main_loop_compact
           assert main_loop_compact.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status,usr1_block_status)") < main_loop_compact.index("control_signal(SIGUSR1,SIG_UNBLOCK)")
           assert "signal_status==0&&init_mdev_retry_state_is_pending" in main_loop_compact
@@ -1097,6 +1103,7 @@ jobs:
           assert "if(dev_init_status==0&&nvram_node_result==0&&directory_status==0&&environment_status==0&&signal_status==0)router_init_status=init_router();" in main_loop_compact
           assert "router_ready=(dev_init_status==0&&nvram_node_result==0&&directory_status==0&&environment_status==0&&signal_status==0&&init_router_status_is_ready(router_init_status));" in main_loop_compact
           assert "init_router_result_merge_boot_status(router_init_status,optional_environment_status)" in main_loop_compact
+          assert "init_router_result_merge_boot_status(router_init_status,optional_signal_status)" in main_loop_compact
           assert "elseif(init_router_status_is_degraded(router_init_status))" in main_loop_compact
           assert "if (router_ready)\n\t\t\t\thandle_notifications();" in main_loop
           assert "if (router_ready)\n\t\t\t\ton_deferred_hotplug_dev();" in main_loop
@@ -6212,7 +6219,7 @@ jobs:
           reap = body(init, "catch_sig_reap(int sig)")
           fatal = body(init, "handle_sig_fatal(int sig)")
           main_loop = body(init, "init_main_loop(void)")
-          setup = body(init, "init_signals(int *sigusr1_status)")
+          setup = body(init, "init_signals(int *sigusr1_status, int *optional_signal_status)")
 
           assert "pid1_signal_record_event(&signal_state, sig);" in event
           assert not any(token in event for token in ("printf(", "dprintf(", "strsignal(", "notify_shutdown", "shutdown_router("))
@@ -6242,19 +6249,31 @@ jobs:
           ):
               assert token in setup_compact, "missing checked PID 1 signal install: " + token
           assert "pid1_signal_install_action(sigaction, signal_number, action)" in init
-          assert "if(!sigusr1_status)" in setup_compact
+          optional_event_policy = body(policy, "pid1_signal_event_failure_is_optional(int signal_number)")
+          assert "return signal_number == SIGHUP || signal_number == SIGUSR2;" in optional_event_policy
+          assert "test_optional_event_signal_failure_classification" in pid1_test
+          assert "if(!sigusr1_status||!optional_signal_status)" in setup_compact
           assert "*sigusr1_status=EIO" in setup_compact
+          assert "*optional_signal_status=0;" in setup_compact
+          assert "signals_event_required,ARRAY_SIZE(signals_event_required)" in setup_compact
+          assert "pid1_signal_event_failure_is_optional(signals_event[i])" in setup_compact
+          assert "*optional_signal_status=pid1_signal_status_merge(*optional_signal_status,status)" in setup_compact
           assert "signals_event[i]==SIGUSR1" in setup_compact
           assert "status=init_signal_install_status(0,signals_event[i],&sa)" in setup_compact
           assert "*sigusr1_status=status" in setup_compact
           assert "*sigusr1_status=mask_status" in setup_compact
+          event_handler_start = init.index("sa.sa_handler = catch_sig_event;")
+          event_handler_end = init.index("return first_status;", event_handler_start)
+          event_handler_setup = init[event_handler_start:event_handler_end]
+          assert "&sa.sa_mask, signals_event_required, ARRAY_SIZE(signals_event_required)" in event_handler_setup
+          assert "&sa.sa_mask, signals_shutdown, ARRAY_SIZE(signals_shutdown)" in event_handler_setup
           assert "handle_sig_fatal((int)signal_state.shutdown_signal);" in main_loop
           assert "signal_state.shutdown_pending && !shutdown_handled" in main_loop
           assert "usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK);" in main_loop
-          assert "init_signals(&usr1_handler_status)" in main_loop
+          assert "init_signals(&usr1_handler_status, &optional_signal_status)" in main_loop
           assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status" in main_loop
           main_loop_compact = "".join(main_loop.split())
-          assert main_loop_compact.index("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK);") < main_loop_compact.index("init_signals(&usr1_handler_status)")
+          assert main_loop_compact.index("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK);") < main_loop_compact.index("init_signals(&usr1_handler_status,&optional_signal_status)")
           assert main_loop_compact.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status,usr1_block_status)") < main_loop_compact.index("control_signal(SIGUSR1,SIG_UNBLOCK)")
           signal_mask = body(policy, "pid1_signal_update_mask")
           signal_mask_control = body(init, "control_signal(int sig, int how)")

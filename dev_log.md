@@ -1,3 +1,9 @@
+## 2026-12-04 — Align HTTPD PID 1 signal contracts with optional event handling
+
+- HTTPD Authentication and Security run #47257302751 on exact main SHA `eded7aa7b1b884650606b7c4e8f532c825188769` passed the preceding NVRAM policy/test steps, then its RC/NVRAM integration checker raised `ValueError: substring not found` while looking up the removed one-argument `init_signals(int *sigusr1_status)` signature. The same stale checker also assumed the former one-argument call and pointer guard. The failure is a test-contract mismatch; it does not indicate a production signal-policy failure.
+- Updated both duplicated PID 1 signal-contract blocks in `.github/workflows/httpd-security.yml` to verify the two-output initializer, required versus optional event signal handling, optional status aggregation, optional boot-status propagation, and required event-handler mask.
+- On the parent SHA, Mdev security #47257302744, AI handoff docs #47257302835, workflow-size guard #47257302760, MiniUPnP UDP/NFQUEUE/select #47257302787/#47257302828/#47257302845, and 802.1x #47257302775 passed. Process inventory #47257302768 and XY-C1 #47257302709 were still in progress at last poll. No same-SHA firmware Build/TRX/artifact completion or hardware L4 is claimed.
+
 ## 2026-12-04 — Fix whitespace-compacted startup-script checker expectation
 
 - Exact-head Mdev security #47257027538 on bd5897df4d79812da29eb167a61efea03cbb3134: the new file-presence regression compiled and passed, then central check_dev_init_boot.py failed because it searched for "else if" after compacting all whitespace from the C function.
