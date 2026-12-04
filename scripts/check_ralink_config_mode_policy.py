@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "trunk/user/rc/src/ralink.c"
 POLICY = ROOT / "trunk/user/rc/src/ralink_config_mode_policy.h"
 TEST = ROOT / "trunk/user/rc/src/tests/ralink_config_mode_policy.c"
+WIRELESS_TEST = ROOT / "trunk/user/rc/src/tests/wireless_radio_policy.c"
 FILE_HELPER = ROOT / "trunk/user/rc/src/ralink_config_file.h"
 FILE_TEST = ROOT / "trunk/user/rc/src/tests/ralink_config_file.c"
 
@@ -56,6 +57,7 @@ def main() -> None:
     source = SOURCE.read_text(encoding="utf-8")
     policy = POLICY.read_text(encoding="utf-8")
     test = TEST.read_text(encoding="utf-8")
+    wireless_test = WIRELESS_TEST.read_text(encoding="utf-8")
     file_helper = FILE_HELPER.read_text(encoding="utf-8")
     file_test = FILE_TEST.read_text(encoding="utf-8")
     open_atomic = function_body(
@@ -155,7 +157,7 @@ def main() -> None:
     rekey_output = generator[rekey_start:rekey_end]
     assert "auth_snapshot.gtk_rekey" in rekey_output
     assert "nvram_wlan_get_int" not in rekey_output
-    assert "test_gtk_rekey_missing_value_keeps_3600_default" in test
+    assert "test_gtk_rekey_missing_value_keeps_3600_default" in wireless_test
 
 
     assert "rt_country_code" in auth_snapshot
