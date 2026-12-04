@@ -1,3 +1,11 @@
+## 2026-12-04 — Align WAN detect checker with checked optional-hook lookups
+
+- Exact WAN route run #47268475176 on `c48a3cb4f066908c539f1c782f4bdcc7f7195e68` compiled and passed the earlier source/policy steps, then failed at `scripts/check_wan_detect_wan_status.py:212` because this second checker still required `if (check_if_file_exist(script_postw))`. The source now uses checked file-presence status.
+- Updated the detector checker to assert stat inspection → error status accumulation → confirmed-presence gate → hook execution → exit-status accumulation/logging, for both WAN-up and WAN-down. It also requires the Internet-state hook to use checked presence and rejects the legacy boolean calls.
+- Production change remains `c48a3cb`; this follow-up is checker-only. The dedicated WAN route checker had reached the production caller assertions; the failure was solely the stale source-contract string. Exact-head reruns must pass.
+- Exact Process checker fix `290a026` passed run #47268119241; workflow-size guard passed #47268474949. XY-C1 for the WAN production change, run #47268474999, was queued/starting ccache at the last poll; the earlier production commit `6993808` run #47267345344 completed Build, TRX verification and artifact upload successfully.
+- Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-04 — Propagate unexpected stat failures for WAN user hooks
 
 - Audited the remaining legacy boolean file-presence consumers in `net_wan.c`. The optional WAN post-up, post-down and Internet-state hooks used `check_if_file_exist()`, which maps every `stat()` failure to “absent”; permission, I/O and other unexpected errors therefore silently skipped the hook.

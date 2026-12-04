@@ -209,7 +209,15 @@ require(WORKFLOW.count('"trunk/user/rc/src/tests/detached_daemon_start_policy.c"
         "WAN push/pull validation must compile the detached-daemon readiness policy")
 
 post_hook = wan_up.index("/* Only invoke the optional hook with a complete, stable IPv4 snapshot. */")
-post_hook_guard = wan_up.index("if (check_if_file_exist(script_postw))", post_hook)
+post_hook_inspect = wan_up.index("check_if_file_exist_status(", post_hook)
+post_hook_inspect_error = wan_up.index(
+    "if (post_script_check_status != 0)", post_hook_inspect
+)
+post_hook_inspect_merge = wan_up.index(
+    "status = route_status_accumulate(status, post_script_check_status);",
+    post_hook_inspect_error,
+)
+post_hook_guard = wan_up.index("else if (post_script_exists)", post_hook_inspect_merge)
 post_hook_eval = wan_up.index(
     'route_status = eval(script_postw, "up", wan_ifname, wan_addr);',
     post_hook_guard,
@@ -221,9 +229,15 @@ post_hook_failure = wan_up.index("if (route_status != 0)", post_hook_merge)
 post_hook_log = wan_up.index("WAN post-up script incomplete", post_hook_failure)
 later_zerotier = wan_up.index("#if defined(APP_ZEROTIER)", post_hook_log)
 require(
-    post_hook < post_hook_guard < post_hook_eval < post_hook_merge
-    < post_hook_failure < post_hook_log < later_zerotier,
-    "post-WAN hook exit status must be captured, aggregated and logged before later independent starts",
+    post_hook < post_hook_inspect < post_hook_inspect_error
+    < post_hook_inspect_merge < post_hook_guard < post_hook_eval
+    < post_hook_merge < post_hook_failure < post_hook_log < later_zerotier,
+    "post-WAN hook inspection and execution failures must be captured before later independent starts",
+)
+require(
+    "cannot inspect WAN post-up script" in wan_up
+    and "check_if_file_exist(script_postw)" not in wan_up,
+    "post-WAN hook must distinguish an absent optional script from a failed stat",
 )
 require(wan_up.count('eval(script_postw, "up", wan_ifname, wan_addr)') == 1,
         "post-WAN hook must execute exactly once")
@@ -248,7 +262,15 @@ require(
 )
 
 down_hook = body(WAN, "wan_down_internal(char *wan_ifname, int unit, int is_static)")
-down_hook_guard = down_hook.index("if (check_if_file_exist(script_postw))")
+down_hook_inspect = down_hook.index("check_if_file_exist_status(")
+down_hook_inspect_error = down_hook.index(
+    "if (post_script_check_status != 0)", down_hook_inspect
+)
+down_hook_inspect_merge = down_hook.index(
+    "status = route_status_accumulate(status, post_script_check_status);",
+    down_hook_inspect_error,
+)
+down_hook_guard = down_hook.index("else if (post_script_exists)", down_hook_inspect_merge)
 down_hook_eval = down_hook.index(
     'route_status = eval(script_postw, "down", wan_ifname, wan_addr);',
     down_hook_guard,
@@ -258,6 +280,17 @@ down_hook_merge = down_hook.index(
 )
 down_hook_failure = down_hook.index("if (route_status != 0)", down_hook_merge)
 down_hook_log = down_hook.index("WAN post-down script incomplete", down_hook_failure)
+require(
+    down_hook_inspect < down_hook_inspect_error < down_hook_inspect_merge
+    < down_hook_guard < down_hook_eval < down_hook_merge < down_hook_failure
+    < down_hook_log,
+    "WAN post-down inspection and execution failures must be included in teardown status",
+)
+require(
+    "cannot inspect WAN post-down script" in down_hook
+    and "check_if_file_exist(script_postw)" not in down_hook,
+    "post-down script lookup must distinguish absence from unexpected stat errors",
+)
 later_mwan_read = down_hook.index(
     "pppoemwan_status = get_nvram_match_checked_status(", down_hook_log
 )
@@ -282,6 +315,14 @@ require(
     "post-down hook failure must be aggregated before checked PPPoE-MWAN detection and WAN return",
 )
 
+
+internet_hook = body(WAN, "notify_on_internet_state_changed(int has_internet, long elapsed)")
+require(
+    "check_if_file_exist_status(" in internet_hook
+    and "cannot inspect internet state hook" in internet_hook
+    and "check_if_file_exist(script_inet)" not in internet_hook,
+    "Internet state hook must use checked file presence",
+)
 
 static_down_start = down_hook.index(
     "if (modem_status == 0 && !modem_unit_id && proto_status == 0 &&"
