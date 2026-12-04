@@ -279,6 +279,29 @@ test_wep_key_snapshot_value_is_bounded_and_line_safe(void)
     return 0;
 }
 
+static int
+test_ssid_snapshot_value_is_bounded_and_line_safe(void)
+{
+    char maximum[RALINK_CONFIG_SSID_MAX_LENGTH + 1U];
+    char oversized[RALINK_CONFIG_SSID_MAX_LENGTH + 2U];
+    size_t i;
+
+    CHECK(ralink_config_ssid_status("") == 0);
+    CHECK(ralink_config_ssid_status("Padavan") == 0);
+    for (i = 0; i < RALINK_CONFIG_SSID_MAX_LENGTH; ++i)
+        maximum[i] = 'S';
+    maximum[RALINK_CONFIG_SSID_MAX_LENGTH] = '\0';
+    CHECK(ralink_config_ssid_status(maximum) == 0);
+    for (i = 0; i < RALINK_CONFIG_SSID_MAX_LENGTH + 1U; ++i)
+        oversized[i] = 'X';
+    oversized[RALINK_CONFIG_SSID_MAX_LENGTH + 1U] = '\0';
+    CHECK(ralink_config_ssid_status(oversized) == ENAMETOOLONG);
+    CHECK(ralink_config_ssid_status("Main\nWPAPSK1=leak") == EINVAL);
+    CHECK(ralink_config_ssid_status("Main\rWPAPSK1=leak") == EINVAL);
+    CHECK(ralink_config_ssid_status(NULL) == EINVAL);
+    return 0;
+}
+
 int
 main(void)
 {
@@ -297,6 +320,7 @@ main(void)
     CHECK(test_acl_list_append_is_bounded_and_never_truncates() == 0);
     CHECK(test_wpa_psk_snapshot_value_is_bounded_and_line_safe() == 0);
     CHECK(test_wep_key_snapshot_value_is_bounded_and_line_safe() == 0);
+    CHECK(test_ssid_snapshot_value_is_bounded_and_line_safe() == 0);
     puts("Ralink checked auth, WEP and MAC ACL policy: PASS");
     return 0;
 }

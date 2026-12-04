@@ -700,6 +700,7 @@ failed:
 #define RALINK_AUTH_SELECTOR_SIZE 32
 #define RALINK_WPA_PSK_SIZE (RALINK_CONFIG_WPA_PSK_MAX_LENGTH + 1U)
 #define RALINK_WEP_KEY_SIZE (RALINK_CONFIG_WEP_KEY_MAX_LENGTH + 1U)
+#define RALINK_SSID_SIZE (RALINK_CONFIG_SSID_MAX_LENGTH + 1U)
 
 typedef struct {
 	char auth_mode[RALINK_AUTH_SELECTOR_SIZE];
@@ -713,6 +714,8 @@ typedef struct {
 	int update_wep_key_type;
 	char crypto[RALINK_AUTH_SELECTOR_SIZE];
 	char guest_crypto[RALINK_AUTH_SELECTOR_SIZE];
+	char ssid[RALINK_SSID_SIZE];
+	char guest_ssid[RALINK_SSID_SIZE];
 	char wpa_psk[RALINK_WPA_PSK_SIZE];
 	char guest_wpa_psk[RALINK_WPA_PSK_SIZE];
 	char country_code_2g[RALINK_AUTH_SELECTOR_SIZE];
@@ -983,6 +986,18 @@ ralink_config_auth_snapshot_status(int is_aband,
 	if (status == 0)
 		status = ralink_config_wpa_psk_status(snapshot->guest_wpa_psk);
 	if (status == 0)
+		status = ralink_config_snapshot_text(
+			&transaction, is_aband ? "wl_ssid" : "rt_ssid",
+			snapshot->ssid, sizeof(snapshot->ssid));
+	if (status == 0)
+		status = ralink_config_ssid_status(snapshot->ssid);
+	if (status == 0)
+		status = ralink_config_snapshot_text(
+			&transaction, is_aband ? "wl_guest_ssid" : "rt_guest_ssid",
+			snapshot->guest_ssid, sizeof(snapshot->guest_ssid));
+	if (status == 0)
+		status = ralink_config_ssid_status(snapshot->guest_ssid);
+	if (status == 0)
 		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_wpa_gtk_rekey" : "rt_wpa_gtk_rekey",
 			3600, &snapshot->gtk_rekey);
@@ -1188,8 +1203,8 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	fprintf(fp, "BssidNum=%d\n", i_ssid_num);
 
 	//SSID
-	fprintf(fp, "SSID%d=%s\n", 1, nvram_wlan_get(is_aband, "ssid"));
-	fprintf(fp, "SSID%d=%s\n", 2, nvram_wlan_get(is_aband, "guest_ssid"));
+	fprintf(fp, "SSID%d=%s\n", 1, auth_snapshot.ssid);
+	fprintf(fp, "SSID%d=%s\n", 2, auth_snapshot.guest_ssid);
 	for (i = 3; i <= 8; i++)
 		fprintf(fp, "SSID%d=%s\n", i, "");
 

@@ -109,6 +109,7 @@ def main() -> None:
         "wl_guest_crypto", "rt_guest_crypto",
         "wl_wpa_psk", "rt_wpa_psk",
         "wl_guest_wpa_psk", "rt_guest_wpa_psk",
+        "wl_ssid", "rt_ssid", "wl_guest_ssid", "rt_guest_ssid",
         "wl_wpa_gtk_rekey", "rt_wpa_gtk_rekey",
     ):
         assert key in auth_snapshot, key
@@ -144,6 +145,14 @@ def main() -> None:
     assert "ralink_config_wpa_psk_status(snapshot->wpa_psk)" in auth_snapshot_compact
     assert "ralink_config_wpa_psk_status(snapshot->guest_wpa_psk)" in auth_snapshot_compact
     assert "test_wpa_psk_snapshot_value_is_bounded_and_line_safe" in test
+    assert "ralink_config_ssid_status(snapshot->ssid)" in auth_snapshot_compact
+    assert "ralink_config_ssid_status(snapshot->guest_ssid)" in auth_snapshot_compact
+    ssid_start = generator.index('fprintf(fp, "SSID%d=%s')
+    ssid_output = generator[ssid_start:ssid_start + 220]
+    assert "auth_snapshot.ssid" in ssid_output
+    assert "auth_snapshot.guest_ssid" in ssid_output
+    assert "nvram_wlan_get" not in ssid_output
+    assert "test_ssid_snapshot_value_is_bounded_and_line_safe" in test
 
     gtk_snapshot = function_body(
         source,

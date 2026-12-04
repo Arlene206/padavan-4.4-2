@@ -181,43 +181,43 @@ ralink_config_mii_vlan_enabled_status(int mode_status, int is_ap_mode,
 }
 
 
+#define RALINK_CONFIG_SSID_MAX_LENGTH 32U
 #define RALINK_CONFIG_WPA_PSK_MAX_LENGTH 64U
+#define RALINK_CONFIG_WEP_KEY_MAX_LENGTH 26U
 
 static inline int
-ralink_config_wpa_psk_status(const char *value)
+ralink_config_line_value_status(const char *value, size_t maximum_length)
 {
     size_t length = 0;
 
-    if (!value)
+    if (!value || maximum_length == 0)
         return EINVAL;
     while (value[length] != '\0') {
         if (value[length] == '\r' || value[length] == '\n')
             return EINVAL;
-        if (length >= RALINK_CONFIG_WPA_PSK_MAX_LENGTH)
+        if (length >= maximum_length)
             return ENAMETOOLONG;
         ++length;
     }
     return 0;
 }
 
+static inline int
+ralink_config_ssid_status(const char *value)
+{
+    return ralink_config_line_value_status(value, RALINK_CONFIG_SSID_MAX_LENGTH);
+}
 
-#define RALINK_CONFIG_WEP_KEY_MAX_LENGTH 26U
+static inline int
+ralink_config_wpa_psk_status(const char *value)
+{
+    return ralink_config_line_value_status(value, RALINK_CONFIG_WPA_PSK_MAX_LENGTH);
+}
 
 static inline int
 ralink_config_wep_key_value_status(const char *value)
 {
-    size_t length = 0;
-
-    if (!value)
-        return EINVAL;
-    while (value[length] != '\0') {
-        if (value[length] == '\r' || value[length] == '\n')
-            return EINVAL;
-        if (length >= RALINK_CONFIG_WEP_KEY_MAX_LENGTH)
-            return ENAMETOOLONG;
-        ++length;
-    }
-    return 0;
+    return ralink_config_line_value_status(value, RALINK_CONFIG_WEP_KEY_MAX_LENGTH);
 }
 
 #endif /* RALINK_CONFIG_MODE_POLICY_H */
