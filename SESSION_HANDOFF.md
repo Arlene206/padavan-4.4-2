@@ -4,23 +4,23 @@ Continue main-only engineering with small atomic production fixes, regression co
 
 ## Current repository state
 
-- Current main before this checker correction: d76ce84532dd843c2a47d5af6119c320b2f0812e.
+- Current main before this checker correction: 64b1c4339560e394a73d1622f5dc94430138b9fc.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807 (read-only). Legacy PR #1 remains closed and unmerged.
-- Live VPNC-LAC synchronization now prepares ACK result files beneath /tmp/xl2tpd-control-results (root-owned sticky /tmp parent, child 0700) rather than non-sticky world-writable /var/run. The FIFO ACK parent is checked with lstat and exact owner/mode 0700.
-- Exact VPN run #47330656975 on d76ce84532dd843c2a47d5af6119c320b2f0812e compiled and passed the VPN FIFO ASan/UBSan regression and xl2tpd live-LAC directory regression, then failed only at the stale source checker expectation for stat() and the old 0022 mode condition. THIS commit updates that checker to match lstat() and exact 0700. The rerun on this commit is pending.
-- Exact XY-C1 #47330656959 on d76ce84532dd843c2a47d5af6119c320b2f0812e was still building at last poll. Inspect its Build, TRX and artifact steps separately; because this commit is checker/docs only, it does not change firmware product inputs.
-- Firmware L3 is NOT VERIFIED for the secure ACK-directory correction until Build XY-C1, TRX verification and artifact upload all pass on an exact production-source SHA. Physical-router L4 is NOT VERIFIED.
+- Secure xl2tpd response results now live at /tmp/xl2tpd-control-results/rc-XXXXXX; /tmp is root-owned/sticky and the child directory is verified owner-private 0700. The response FIFO remains /var/run/xl2tpd-control.
+- VPN lifecycle #47330916465 on 64b1c4339560e394a73d1622f5dc94430138b9fc passed both the GNU89/ASan/UBSan xl2tpd response-directory regression and the acknowledged FIFO runtime test. It failed only because scripts/check_vpn_server_lifecycle.py expected a single combined path literal rather than the two production macros composing that path. THIS commit corrects the macro contract; exact rerun pending.
+- Previous checker-only #47330916440 passed the handoff/roadmap/archive contract. WAN route #47330657104 and Process inventory #47330657051 passed on ancestor production source d76ce84532dd843c2a47d5af6119c320b2f0812e.
+- XY-C1 #47330656959 on production-source SHA d76ce84532dd843c2a47d5af6119c320b2f0812e was still in progress at last poll. Inspect Build, TRX and artifact upload; this commit changes only checker/docs and does not alter firmware product inputs.
+- Firmware L3 and physical-router L4 remain NOT VERIFIED for the private ACK path.
 
 ## Exact next actions
 
-1. Verify this commit's exact-head VPN lifecycle workflow. If it fails, inspect the precise failing assertion/log and repair without weakening the runtime 0700/no-follow guard.
-2. Poll XY-C1 #47330656959 on production-source SHA d76ce84532dd843c2a47d5af6119c320b2f0812e through Build, TRX and artifact upload.
-3. Continue one distinct P1 RC/PID 1 or WAN/route caller-backed defect while unrelated Actions are pending; update this handoff with exact SHA/run evidence before ending.
+1. Check the new exact-head VPN lifecycle run; inspect and correct any remaining source-contract mismatch without relaxing the production directory checks.
+2. Poll XY-C1 #47330656959 through Build, TRX verification and artifact upload for source SHA d76ce84532dd843c2a47d5af6119c320b2f0812e.
+3. Continue one distinct P1 caller-backed reliability issue while unrelated Actions remain pending; update this file and dev_log.md with exact SHA/run evidence.
 
 ## Validation limits
 
 - No local checkout/target firmware toolchain is available through this GitHub connector session; compile/regression results must come from Actions.
-- Ancestor VPN host regression #47329021818 passed before the production path mismatch was found; it does not validate the subsequent private /tmp ACK directory.
 - The frozen backup remains unchanged at 72f4f157a084f8184b9597ca5bf334b8080e5807. No physical-router test has been performed.
 
 ## Historical note

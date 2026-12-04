@@ -201,8 +201,8 @@ for token in ("mkstemp(response_path_template)", "O_NOFOLLOW",
 response_parent = body(xl2tpd_control_fifo, "vpn_client_control_fifo_response_parent_is_private(")
 response_directory = body(xl2tpd_control_policy, "xl2tpd_control_prepare_response_directory(")
 refresh_function = body(net_ppp, "xl2tpd_refresh_vpnc_lac(")
-require('"/tmp/xl2tpd-control-results"' in xl2tpd_control_policy and
-        '"/tmp/xl2tpd-control-results/rc-XXXXXX"' in xl2tpd_control_policy,
+require('#define XL2TPD_CONTROL_RESPONSE_DIRECTORY "/tmp/xl2tpd-control-results"' in xl2tpd_control_policy and
+        '#define XL2TPD_CONTROL_RESPONSE_PATH_TEMPLATE XL2TPD_CONTROL_RESPONSE_DIRECTORY "/rc-XXXXXX"' in xl2tpd_control_policy,
         "xl2tpd ACK files must live under the private sticky-/tmp namespace")
 for token in ('lstat("/tmp", &temporary_stat)', "temporary_stat.st_uid != 0",
               "(temporary_stat.st_mode & S_ISVTX) == 0",

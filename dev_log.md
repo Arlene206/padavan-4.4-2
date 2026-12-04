@@ -1,3 +1,9 @@
+## 2026-12-04 — Correct xl2tpd response-path macro contract
+
+- Exact VPN server lifecycle run #47330916465 on SHA 64b1c4339560e394a73d1622f5dc94430138b9fc compiled and passed the new response-directory regression and FIFO runtime regression. It then failed in the source checker because the expected literal treated the template as one string, while the production header deliberately composes it from the directory macro plus the /rc-XXXXXX suffix.
+- Update the checker to assert the two actual macro definitions, retaining the production path invariant. This is a checker-only correction; it does not weaken directory validation or alter firmware inputs. Rerun the exact VPN lifecycle workflow.
+
+---
 ## 2026-12-04 — Align VPN FIFO checker with no-follow 0700 ACK parent policy
 
 - Exact VPN lifecycle run #47330656975 on production-source SHA d76ce84532dd843c2a47d5af6119c320b2f0812e compiled and passed both the VPN control FIFO ASan/UBSan regression and the new xl2tpd live-LAC production-directory regression. It failed only in scripts/check_vpn_client_control_fifo.py because that checker still required the former stat()/group-other-write-bit source spelling after this commit strengthened the transport to lstat() and exact mode 0700.
