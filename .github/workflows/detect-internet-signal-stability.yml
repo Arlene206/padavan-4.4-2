@@ -303,11 +303,11 @@ jobs:
           wan_hook_compact = "".join(wan_notify.split())
           hook_inspect = wan_hook_compact.index("check_if_file_exist_status(script_inet,&script_exists)")
           hook_inspect_error = wan_hook_compact.index("if(script_check_status!=0)", hook_inspect)
-          hook_inspect_log = wan_hook_compact.index("cannot inspect internet state hook", hook_inspect_error)
+          hook_inspect_log = wan_hook_compact.index("cannotinspectinternetstatehook", hook_inspect_error)
           hook_present = wan_hook_compact.index("elseif(script_exists)", hook_inspect_log)
           hook_execute = wan_hook_compact.index('hook_status=doSystem("%s%d%ld",script_inet,has_internet,elapsed);', hook_present)
           hook_execute_error = wan_hook_compact.index("if(hook_status!=0)", hook_execute)
-          hook_execute_log = wan_hook_compact.index("internet state hook failed", hook_execute_error)
+          hook_execute_log = wan_hook_compact.index("internetstatehookfailed", hook_execute_error)
           assert hook_inspect < hook_inspect_error < hook_inspect_log < hook_present < hook_execute < hook_execute_error < hook_execute_log
           assert "check_if_file_exist(script_inet)" not in wan_notify
           assert "detect_internet_notification_error" in notification_policy

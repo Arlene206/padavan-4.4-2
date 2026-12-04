@@ -1,3 +1,8 @@
+## 2026-12-04 — Correct compact-source log tokens in Internet hook checker
+
+- Static review found the embedded checker whitespace-compacts C source, which also removes spaces inside string literals. Corrected the two log-message lookup tokens to their compact forms (`cannotinspectinternetstatehook` and `internetstatehookfailed`). Separate assertions still require the human-readable log text in the raw function body.
+- Checker-only follow-up; production source and tests are unchanged. Exact-head detector Actions will confirm.
+
 ## 2026-12-04 — Repair final detect-internet source checker for checked hook
 
 - Exact-head detect-internet run #47269027653 on `8a50b083f7b496de06ba8dbd1206b9f948466274` now parsed YAML and passed all four compiled GNU89 policy regressions, then failed in its final embedded source checker at line 219. A second assertion still required `if (check_if_file_exist(script_inet))`, although the production Internet-state hook now uses checked stat status.
