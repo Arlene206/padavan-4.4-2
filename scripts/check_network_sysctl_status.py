@@ -66,16 +66,17 @@ require("context.enabled = enabled ? 1 : 0;" in tcp and
         "exact SYN-cookie operation status must be returned separately")
 igmp=body(NET,"set_igmp_mld_version(void)")
 igmp_writer=body(NET,"write_igmp_mld_operation(")
-ifname_read = igmp.index('get_wan_unit_value_copy_status(0, "ifname", ifname_text')
-ifname_validate = igmp.index("wan_ifname_copy(")
-snapshot_read = igmp.index("rc_wan_nvram_copy_snapshot(")
-resolve_values = igmp.index("rc_network_sysctl_multicast_values_resolve(")
-first_sysctl = igmp.index("rc_network_sysctl_apply(")
+igmp_compact = "".join(igmp.split())
+ifname_read = igmp_compact.index('get_wan_unit_value_copy_status(0,"ifname",ifname_text')
+ifname_validate = igmp_compact.index("wan_ifname_copy(")
+snapshot_read = igmp_compact.index("rc_wan_nvram_copy_snapshot(")
+resolve_values = igmp_compact.index("rc_network_sysctl_multicast_values_resolve(")
+first_sysctl = igmp_compact.index("rc_network_sysctl_apply(")
 require(ifname_read < ifname_validate < snapshot_read < resolve_values < first_sysctl,
         "checked WAN interface read and validation must precede the coherent multicast snapshot and sysctl writes")
 require("char ifname[IFNAMSIZ]" in NET and
         "get_man_ifname(0)" not in igmp and
-        'get_wan_unit_value_copy_status(0, "ifname", ifname_text' in igmp,
+        'get_wan_unit_value_copy_status(0,"ifname",ifname_text' in igmp_compact,
         "multicast sysctl must reject unchecked cache-backed WAN interface reads")
 require("wan_ifname_copy(" in igmp,
         "multicast sysctl must validate interface token bounds before constructing sysctl paths")
