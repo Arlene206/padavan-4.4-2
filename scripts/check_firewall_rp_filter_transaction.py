@@ -58,6 +58,14 @@ restorer = body("firewall_rp_filter_restore_if_current(")
 
 assert "firewall_rp_filter_parse_value(buffer, value)" in reader
 assert '"/proc/sys/net/ipv4/conf/%s/rp_filter"' in reader
+assert "rc_io_open_with_retry(path, O_RDONLY, rc_io_system_open, NULL)" in reader
+retry_policy = Path("trunk/user/rc/src/rc_io_retry_policy.h").read_text()
+retry_test = Path("trunk/user/rc/src/tests/rc_io_retry_policy.c").read_text()
+assert "rc_io_open_with_retry" in retry_policy
+assert "RC_IO_MAX_EINTR_RETRIES" in retry_policy
+assert "test_open_retries_transient_eintr" in retry_test
+assert "test_open_eintr_retry_budget_is_bounded" in retry_test
+assert "test_open_does_not_retry_non_eintr_errors" in retry_test
 assert "firewall_rp_filter_read_current(man_if, &rp_filter_previous)" in startup
 presence = body("firewall_rp_filter_interface_is_present(")
 assert "get_interface_index(ifname)" in presence

@@ -83,7 +83,7 @@ firewall_rp_filter_read_current(const char *ifname, int *value)
 			       "/proc/sys/net/ipv4/conf/%s/rp_filter", ifname);
 	if (path_length < 0 || (size_t)path_length >= sizeof(path))
 		return ENAMETOOLONG;
-	fd = open(path, O_RDONLY);
+	fd = rc_io_open_with_retry(path, O_RDONLY, rc_io_system_open, NULL);
 	if (fd < 0)
 		return errno ? errno : EIO;
 	do {

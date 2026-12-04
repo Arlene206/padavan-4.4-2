@@ -1,6 +1,8 @@
 #ifndef RC_IO_RETRY_POLICY_H
 #define RC_IO_RETRY_POLICY_H
 #include <errno.h>
+#include <fcntl.h>
+#include <stddef.h>
 #define RC_IO_MAX_EINTR_RETRIES 8U
 /* Retry only a bounded run of consecutive EINTR failures. */
 static inline int
@@ -17,6 +19,37 @@ rc_io_retry_on_eintr(int error_code, unsigned int *retry_count)
     (*retry_count)++;
     return 1;
 }
+typedef int (*rc_io_open_callback)(const char *path, int flags,
+                                         void *context);
+
+static inline int
+rc_io_system_open(const char *path, int flags, void *context)
+{
+    (void)context;
+    return open(path, flags);
+}
+
+/* Retry interrupted proc/sysfs opens without allowing an unbounded signal loop. */
+static inline int
+rc_io_open_with_retry(const char *path, int flags,
+                      rc_io_open_callback callback, void *context)
+{
+    unsigned int retries = 0;
+
+    if (!path || !path[0] || !callback) {
+        errno = EINVAL;
+        return -1;
+    }
+    for (;;) {
+        int fd = callback(path, flags, context);
+
+        if (fd >= 0)
+            return fd;
+        if (!rc_io_retry_on_eintr(errno, &retries))
+            return -1;
+    }
+}
+
 static inline void
 rc_io_retry_progress(unsigned int *retry_count)
 {
