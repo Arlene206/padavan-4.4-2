@@ -1,4 +1,5 @@
 # Development log archive index
+| `docs/dev-log/2026/12/part-057.md` | 100 | 2026-12-04 — Repair FTP startup source-contract assertions → 2026-12-04 — Make AP migration no-command fixture POSIX-shell portable | 127759 | `422df2a5c8d1e6df61537cb99a5e92228b311306` |
 | `docs/dev-log/2026/12/part-056.md` | 100 | 2026-12-03 — Reject RTL8367 VLAN arguments before lossy ioctl packing → 2026-12-04 — Avoid FTP firewall rebuilds on unknown daemon presence | 104987 | `a1748620c9f08cb723838606d844be3e6b83b157` |
 | `docs/dev-log/2026/12/part-055.md` | 100 | 2026-12-03 — Route bridge-mode IGMP programming through the retryable transaction → 2026-12-03 — Reject signed PAX record-length prefixes | 112841 | `88ae8dcbb4c4404d75ab57b9e57b676e0712e846` |
 | `docs/dev-log/2026/12/part-054.md` | 100 | 2026-12-03 — Finish VPN firmware rollback snapshot/lock slice and repair CI contracts → 2026-12-03 — Roll back telnetd when detached startup misses its readiness window | 110952 | `717f04a1fc62513b657a6638fe38203995e0bd4d` |
@@ -246,3 +247,8 @@
 
 - [part-056.md](2026/12/part-056.md) — 100 complete records preserved byte-for-byte in chronological order, from **2026-12-03 — Reject RTL8367 VLAN arguments before lossy ioctl packing** through **2026-12-04 — Avoid FTP firewall rebuilds on unknown daemon presence**; 104987 UTF-8 bytes; Git blob `a1748620c9f08cb723838606d844be3e6b83b157`.
 - The pre-rotation root `dev_log.md` contained 120 complete records. The oldest 100 are preserved in part-056; the newest 20 remain at the root before this rotation checkpoint is appended.
+
+## 2026-12-05 rolling-window rotation
+
+- [part-057.md](2026/12/part-057.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-04 — Repair FTP startup source-contract assertions** through **2026-12-04 — Make AP migration no-command fixture POSIX-shell portable**; 127759 UTF-8 bytes; Git blob `422df2a5c8d1e6df61537cb99a5e92228b311306`. Original pre-rotation root `dev_log.md` blob: `59bb3550751b22147f22e1de527a9f671fe033df`.
+- The pre-rotation root contained 120 complete records after the checker-contract milestone. The oldest 100 are preserved in part-057; the newest 20 remain in root `dev_log.md`. The archived record text was reordered only to chronological order; record contents were not edited.

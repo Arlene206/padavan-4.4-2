@@ -71,7 +71,7 @@ assert "PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS" in confirm
 assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in confirm
 assert "PROCESS_PRESENCE_START_PROBE_ATTEMPTS" in confirm
 
-startup = function_body(net, "start_udpxy(char *wan_ifname)")
+startup = function_body(net, "start_udpxy_locked(char *wan_ifname)")
 assert 'process_name = "msd_lite";' in startup
 assert 'process_name = "udpxy";' in startup
 assert "iptv_proxy_process_presence((void *)process_name, &scan_error)" in startup
@@ -104,14 +104,14 @@ rollback = function_body(net, "iptv_proxy_rollback_failed_start(")
 assert "kill_services(service_names, 3, 1)" in rollback_stop
 assert "detached_daemon_start_rollback_with_ops(" in rollback
 assert "PROCESS_PRESENCE_ABSENT" in rollback
-igmpproxy_start = function_body(net, "start_igmpproxy_with_settings(char *wan_ifname")
-igmpproxy_start_wrapper = function_body(net, "start_igmpproxy(char *wan_ifname)")
-xupnpd_start = function_body(net, "start_xupnpd(char *wan_ifname)")
+igmpproxy_start = function_body(net, "start_igmpproxy_with_settings_locked(char *wan_ifname,")
+igmpproxy_start_wrapper = function_body(net, "start_igmpproxy_locked(char *wan_ifname)")
+xupnpd_start = function_body(net, "start_xupnpd_locked(char *wan_ifname)")
 
 assert "iptv_proxy_rollback_failed_start(" in startup
 assert "iptv_proxy_rollback_failed_start(" in igmpproxy_start
 assert "net_iptv_proxy_nvram_settings_read(&settings)" in igmpproxy_start_wrapper
-assert "start_igmpproxy_with_settings(wan_ifname, &settings)" in igmpproxy_start_wrapper
+assert "start_igmpproxy_with_settings_locked(wan_ifname, &settings)" in igmpproxy_start_wrapper
 assert "nvram_" not in igmpproxy_start
 assert "iptv_proxy_rollback_failed_start(" in xupnpd_start
 assert "PKG_VERSION:=0.3" in (ROOT / "trunk/user/igmpproxy/Makefile").read_text()

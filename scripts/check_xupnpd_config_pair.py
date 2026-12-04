@@ -50,7 +50,7 @@ def function_body(source: str, signature: str) -> str:
 net = Path("trunk/user/rc/src/net.c").read_text()
 helper = Path("trunk/user/rc/src/dnsmasq_file.h").read_text()
 test = Path("trunk/user/rc/src/tests/dnsmasq_file.c").read_text()
-body = function_body(net, "start_xupnpd(char *wan_ifname)")
+body = function_body(net, "start_xupnpd_locked(char *wan_ifname)")
 compact = " ".join(body.split())
 
 common_open = compact.index(

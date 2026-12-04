@@ -4,23 +4,23 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state
 
-- Main before this slice: `3d26114d63dd742871e99d8d0fd8bc431121dca5`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- AP source/test fixes include monitor write-status fail-closed behavior, publisher stage cleanup after destination substitution, per-band survey retry snapshots, shared `ap_black` toggle spelling, and the source import guard. Exact Process lifecycle #47415236597 passed AP steps #100/#101 and integration #119 on `3d26114d63dd742871e99d8d0fd8bc431121dca5`; AI #47415236532, HTTPD #47415236409, MiniUPnP select #47415236495, UDP #47415236558, NFQUEUE #47415236528 and 802.1x #47415236424 passed on that same SHA.
-- XY-C1 run #47415236539 on `3d26114d63dd742871e99d8d0fd8bc431121dca5` was still building at step #43; TRX #44 and artifact #45 were pending. Do not claim firmware L3 unless Build, TRX and artifact all pass on the same SHA. Hardware/router runtime L4 remains NOT VERIFIED.
-- Source review found UDPXY, XUPnPD and IGMPproxy transitions did not share a transaction lock. Concurrent starts could both pass ABSENT process preflight; a stop could complete while another start was preparing config and the latter could subsequently launch. This slice places the standalone start/stop entry points and complete IPTV restart transition under one cross-process lock. Composite implementations call lock-held helpers to avoid recursive acquisition.
-- Boot-time AP proxy start previously called UDPXY and XUPnPD separately, allowing a bulk stop to interleave between the two. It now invokes a single locked `start_iptv_proxies()` operation.
-- The new lock uses a stable inode, O_NOFOLLOW, owner/type/link-count/mode validation, bounded EINTR/contention retries and no unlink. Added fork-based exclusion and unsafe-inode regression plus a semantic source-contract checker. Exact-head Process and XY-C1 validation is required.
+- Product-source baseline: `2da507d1bef397833c7a53f498ec936b1cd43a11` (`fix(iptv): serialize proxy lifecycle transitions`). The checker-repair milestone in this handoff commit changes no firmware C source; it only updates regression source extraction, workflow path filters, and canonical records. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
+- The product change serializes UDPXY, XUPnPD, and IGMPproxy public start/stop and whole restart transactions through a stable-inode cross-process lock. Composite helpers use `*_locked` implementations to avoid recursive acquisition. Boot AP startup calls the combined locked `start_iptv_proxies()`. The lock test covers cross-process exclusion, unsafe inode types, invalid paths, bounded EINTR, and interrupted wait remainder.
+- Exact-head checks on product-source SHA `2da507d1bef397833c7a53f498ec936b1cd43a11`: Process #47417744724 failed in `scripts/check_xupnpd_startup.py` because the checker still extracted the public wrapper rather than `start_xupnpd_locked()`; steps #99/#100 (lock regression and wrapper checker) were consequently skipped. WAN route #47417744930 failed in `check_udpxy_startup.py` on the same wrapper/body split; WAN DHCP #47417744710 failed in `check_iptv_nvram_status.py` on renamed IGMP/IPTV helpers; DNSMasq #47417744597 failed in `check_xupnpd_config_pair.py`; USB storage #47417744707 failed in its inline storage caller-graph check. These are stale checker expectations, not evidence of a production C compile/runtime failure. Each failure was traced to the exact old function signature.
+- Process inventory #47417744810 completed successfully on `2da507d1bef397833c7a53f498ec936b1cd43a11`. XY-C1 #47417744366 was still in progress at the last poll on that same product-source SHA: Build XY-C1 step #43 in progress, TRX step #44 pending, artifact upload step #45 pending. Do not claim firmware L3 until all three pass. Hardware/router runtime L4 remains NOT VERIFIED.
+- This checker-repair commit aligns the five stale checks with the internal `*_locked` implementations, leaves public wrapper lock assertions in `check_iptv_proxy_lifecycle_lock.py`, adds missing Process workflow checker path filters, and corrects the storage inline check. The WAN route, WAN DHCP, and DNSMasq workflows already watched their corresponding checker scripts.
 
 ## Active task
 
-Validate the IPTV lifecycle lock test/source checker and all Process integration on the new exact SHA; finish same-SHA XY-C1 Build/TRX/artifact validation.
+Validate the corrected source-contract suite and execute the previously skipped IPTV lock compile/runtime and wrapper-serialization checks on the new exact main SHA. Separately finish XY-C1 Build/TRX/artifact validation for the unchanged product-source baseline `2da507d1bef397833c7a53f498ec936b1cd43a11`. Once those gates are closed, continue with the next concrete source-backed defect; do not repeat the completed startup audit.
 
 ## Exact next actions
 
-1. Check exact-head Process lifecycle; require the new lock compile/runtime test, source checker and prior AP checks to pass.
-2. Require XY-C1 Build #43, TRX #44 and artifact #45 all PASS on this identical SHA.
-3. Continue another independent source-backed repair while Actions are pending.
-4. Keep backup `72f4f157a084f8184b9597ca5bf334b8080e5807` immutable; hardware/runtime L4 remains NOT VERIFIED.
+1. Fetch the live `main` SHA and inspect all push-triggered runs against that exact SHA. Confirm the commit's changed paths trigger Process, WAN route, WAN DHCP, DNSMasq, storage, and AI handoff documentation validation as expected.
+2. Require Process lifecycle to pass `check_xupnpd_startup.py`, the new IPTV lifecycle-lock compile/runtime regression, the dedicated serialized-entrypoint checker, and the previous AP monitor checks. If the checker fails again, inspect its exact assertion and correct only the stale contract.
+3. Require WAN route, WAN DHCP, DNSMasq, and USB storage workflows to complete successfully after their checker updates. Inspect failed-step logs; do not classify a checker failure as a product-source regression without evidence.
+4. Refresh XY-C1 run #47417744366 for product-source SHA `2da507d1bef397833c7a53f498ec936b1cd43a11`. Require Build XY-C1, TRX verification, and artifact upload all PASS on that same SHA; host-only regressions do not establish firmware or hardware validation.
+5. Keep the frozen backup immutable and hardware/runtime L4 marked NOT VERIFIED. Continue with an independent source-backed task while any of the above Actions remain pending.
 
 ## Historical note
 

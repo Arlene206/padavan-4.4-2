@@ -53,7 +53,7 @@ def function_body(text, signature):
     raise AssertionError("unterminated function: " + signature)
 
 
-startup = function_body(source, "start_xupnpd(char *wan_ifname)")
+startup = function_body(source, "start_xupnpd_locked(char *wan_ifname)")
 assert "xupnpd_config_ensure_directory(dir_dst, 0755)" in startup
 assert "xupnpd_config_ensure_directory(tmp2, 0755)" in startup
 assert "copy_storage = get_mtd_size(\"Storage\") > 0x10000;" in startup
@@ -106,7 +106,7 @@ assert "errno > 0 ? errno : EIO" in binary_helper
 assert "xupnpd_binary_support_status(&supported)" in support_wrapper
 assert "check_if_file_exist(" not in support_wrapper
 
-startup = function_body(source, "start_xupnpd(char *wan_ifname)")
+startup = function_body(source, "start_xupnpd_locked(char *wan_ifname)")
 assert "if (!is_xupnpd_support())" not in startup
 assert "xupnpd_process_presence(NULL, &scan_error)" in startup
 process_preflight = startup.index("xupnpd_process_presence(NULL, &scan_error)")
@@ -120,7 +120,7 @@ assert startup.index("xupnpd_process_presence(NULL, &scan_error)") < startup.ind
 assert startup.count("xupnpd_process_presence(NULL, &scan_error)") == 2
 assert "launch_status = xupnpd_confirm_started(launch_status);" in startup
 
-stop = function_body(source, "stop_xupnpd(void)")
+stop = function_body(source, "stop_xupnpd_locked(void)")
 stop_compact = " ".join(stop.split())
 assert "xupnpd_process_presence(NULL, &scan_error)" in stop
 assert "xupnpd_daemon_stop_preflight(" in stop

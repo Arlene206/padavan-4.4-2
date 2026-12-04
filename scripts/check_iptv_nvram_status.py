@@ -65,12 +65,12 @@ def body(signature):
     raise AssertionError(f"unterminated function: {signature}")
 
 
-stop = body("stop_igmpproxy(char *wan_ifname)")
-start = body("start_igmpproxy(char *wan_ifname)")
-restart = body("restart_iptv(int is_ap_mode)")
+stop = body("stop_igmpproxy_locked(char *wan_ifname)")
+start = body("start_igmpproxy_locked(char *wan_ifname)")
+restart = body("restart_iptv_locked(int is_ap_mode)")
 settings_reader = body("net_iptv_proxy_nvram_settings_read(")
-start_internal = body("start_igmpproxy_with_settings(char *wan_ifname")
-stop_internal = body("stop_igmpproxy_with_viptv(")
+start_internal = body("start_igmpproxy_with_settings_locked(char *wan_ifname,")
+stop_internal = body("stop_igmpproxy_with_viptv_locked(")
 
 require('#include "iptv_proxy_nvram_policy.h"' in SOURCE,
         "production source must include the tested settings policy")
@@ -102,12 +102,12 @@ require('net_nvram_copy_setting_status(\n\t\t"viptv_ifname"' in stop and
         "return nvram_status;" in stop,
         "standalone proxy stop must fail closed when VLAN identity cannot be read")
 require("net_iptv_proxy_nvram_settings_read(&settings)" in start and
-        "start_igmpproxy_with_settings(wan_ifname, &settings)" in start,
+        "start_igmpproxy_with_settings_locked(wan_ifname, &settings)" in start,
         "standalone proxy start must use one checked settings snapshot")
 require("settings->enabled" in start_internal and
         "settings->altnet" in start_internal and
         "settings->quickleave" in start_internal and
-        "stop_igmpproxy_with_viptv(" in start_internal and
+        "stop_igmpproxy_with_viptv_locked(" in start_internal and
         "nvram_" not in start_internal,
         "proxy start side effects must not perform additional NVRAM reads")
 require('#include "igmpproxy_config_file.h"' in SOURCE and
@@ -146,8 +146,8 @@ start_internal_compact = "".join(start_internal.split())
 start_vlan_probe = "inspect_vlan_iface(settings->viptv_ifname,&vlan_exists)"
 require(start_vlan_probe in start_internal_compact and
         start_internal_compact.index(start_vlan_probe) <
-        start_internal_compact.index("stop_igmpproxy_with_viptv(") <
-        start_internal_compact.index("start_udpxy(wan_ifname)"),
+        start_internal_compact.index("stop_igmpproxy_with_viptv_locked(") <
+        start_internal_compact.index("start_udpxy_locked(wan_ifname)"),
         "proxy start must preflight VLAN presence before stop/start side effects")
 require("if(vlan_status!=0)" in start_internal_compact and
         "returnvlan_status;" in start_internal_compact and
@@ -169,7 +169,7 @@ require("is_interface_exist(" not in restart,
 require("fallback_wan_ifname=get_man_ifname(0)" in restart_compact and
         "wan_ifname=vlan_exists?proxy_settings.viptv_ifname:fallback_wan_ifname" in restart_compact,
         "restart must retain a validated fallback WAN and select the post-bridge VLAN state")
-require("start_igmpproxy_with_settings(" in restart and
+require("start_igmpproxy_with_settings_locked(" in restart and
         "start_igmpproxy(wan_ifname)" not in restart,
         "restart must reuse its original snapshot and avoid a second NVRAM read")
 
