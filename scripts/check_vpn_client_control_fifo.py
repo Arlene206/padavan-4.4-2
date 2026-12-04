@@ -65,11 +65,26 @@ assert "test_sigpipe_drain_exhaustion_keeps_pending_signal_blocked" in test
 assert "sigtimedwait_call_count == RC_IO_MAX_EINTR_RETRIES + 1U" in test
 assert "sigprocmask(SIG_SETMASK" in write_fd and "PIPE_BUF" in write_fd
 
+response_parent = body(header, "vpn_client_control_fifo_response_parent_is_private(")
+response_request = body(header, "vpn_client_control_fifo_request_file_response(")
+assert "stat(directory, &st)" in response_parent
+assert "st.st_uid != geteuid()" in response_parent
+assert "(st.st_mode & 0022) != 0" in response_parent
+assert "vpn_client_control_fifo_response_parent_is_private(" in response_request
+assert "mkstemp(response_path_template)" in response_request
+assert "fchmod(temporary_fd, S_IRUSR | S_IWUSR)" in response_request
+assert "O_NOFOLLOW" in response_request
+assert "response_stat.st_ino != temporary_stat.st_ino" in response_request
+assert "current_stat.st_ino != temporary_stat.st_ino" in response_request
+assert "ETIMEDOUT" in response_request and "unlink(response_path_template)" in response_request
+
 for marker in ("test_orphaned_fifo_open_is_nonblocking",
                "test_delayed_reader_startup",
                "test_fifo_type_and_symlink",
                "test_epipe_does_not_kill_process",
                "test_preexisting_sigpipe_is_preserved",
+               "test_acknowledged_response",
+               "test_untrusted_response_parent_is_rejected",
                "test_atomic_fifo_write_and_bounds"):
     assert marker in test, "missing FIFO regression: " + marker
 

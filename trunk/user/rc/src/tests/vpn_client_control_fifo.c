@@ -146,7 +146,7 @@ test_acknowledged_response(const char *fifo, const char *dir, int send_response)
 			reply = fopen(request + 1, "w");
 			if (!reply)
 				_exit(5);
-			fputs("00 OK\\n", reply);
+			fputs("00 OK\n", reply);
 			if (fclose(reply) != 0)
 				_exit(6);
 		}
@@ -156,7 +156,7 @@ test_acknowledged_response(const char *fifo, const char *dir, int send_response)
 		CHECK(vpn_client_control_fifo_request_file_response(
 			fifo, response_template, command, response, sizeof(response),
 			30U, 10000U, 30U, 1000U) == 0);
-		CHECK(strcmp(response, "00 OK\\n") == 0);
+		CHECK(strcmp(response, "00 OK\n") == 0);
 	} else {
 		CHECK(vpn_client_control_fifo_request_file_response(
 			fifo, response_template, command, response, sizeof(response),
@@ -166,6 +166,25 @@ test_acknowledged_response(const char *fifo, const char *dir, int send_response)
 	CHECK(access(response_template, F_OK) < 0 && errno == ENOENT);
 	CHECK(waitpid(child, &status, 0) == child);
 	CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+	return 0;
+}
+
+static int
+test_untrusted_response_parent_is_rejected(const char *fifo, const char *dir)
+{
+	char response_template[256];
+	char response[64];
+
+	CHECK(path_join(response_template, sizeof(response_template),
+			dir, "untrusted-XXXXXX") == 0);
+	CHECK(chmod(dir, 0777) == 0);
+	errno = 0;
+	CHECK(vpn_client_control_fifo_request_file_response(
+		fifo, response_template, "c VPNC", response, sizeof(response),
+		1U, 0U, 1U, 0U) < 0);
+	CHECK(errno == EPERM);
+	CHECK(access(response_template, F_OK) < 0 && errno == ENOENT);
+	CHECK(chmod(dir, 0700) == 0);
 	return 0;
 }
 
@@ -369,6 +388,7 @@ main(void)
 	CHECK(test_orphaned_fifo_open_is_nonblocking(fifo) == 0);
 	CHECK(test_delayed_reader_startup(fifo) == 0);
 	CHECK(test_acknowledged_response(fifo, dir, 1) == 0);
+	CHECK(test_untrusted_response_parent_is_rejected(fifo, dir) == 0);
 	CHECK(test_acknowledged_response(fifo, dir, 0) == 0);
 	CHECK(test_atomic_fifo_write_and_bounds(fifo) == 0);
 	CHECK(test_fifo_type_and_symlink(fifo,link,regular) == 0);

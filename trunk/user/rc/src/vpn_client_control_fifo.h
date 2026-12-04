@@ -178,6 +178,40 @@ restore:
 	return 0;
 }
 
+static inline int
+vpn_client_control_fifo_response_parent_is_private(const char *path)
+{
+	char directory[512];
+	const char *slash;
+	struct stat st;
+	size_t length;
+
+	if (!path || !path[0]) {
+		errno = EINVAL;
+		return -1;
+	}
+	slash = strrchr(path, '/');
+	if (!slash || slash == path) {
+		errno = EINVAL;
+		return -1;
+	}
+	length = (size_t)(slash - path);
+	if (length >= sizeof(directory)) {
+		errno = ENAMETOOLONG;
+		return -1;
+	}
+	memcpy(directory, path, length);
+	directory[length] = '\0';
+	if (stat(directory, &st) != 0)
+		return -1;
+	if (!S_ISDIR(st.st_mode) || st.st_uid != geteuid() ||
+	    (st.st_mode & 0022) != 0) {
+		errno = EPERM;
+		return -1;
+	}
+	return 0;
+}
+
 /*
  * Send one control request with xl2tpd's @response-path acknowledgement.
  * The daemon opens the response path with fopen(..., "w"), so a private
@@ -192,11 +226,12 @@ vpn_client_control_fifo_request_file_response(
 	unsigned int response_attempts, unsigned int response_retry_delay_us)
 {
 	char request[PIPE_BUF + 1U];
-	struct stat temporary_stat, response_stat;
+	struct stat temporary_stat, response_stat, current_stat;
 	struct timespec delay;
 	unsigned int attempt, interruptions;
 	int temporary_fd = -1, response_fd = -1, control_fd = -1;
-	int created = 0, result = -1, saved_errno = 0, request_length;
+	int created = 0, identity_valid = 0;
+	int result = -1, saved_errno = 0, request_length;
 	ssize_t bytes_read;
 	off_t seek_result;
 
@@ -208,6 +243,10 @@ vpn_client_control_fifo_request_file_response(
 		return -1;
 	}
 
+	if (vpn_client_control_fifo_response_parent_is_private(
+		    response_path_template) != 0)
+		return -1;
+
 	temporary_fd = mkstemp(response_path_template);
 	if (temporary_fd < 0)
 		return -1;
@@ -216,7 +255,10 @@ vpn_client_control_fifo_request_file_response(
 		saved_errno = errno ? errno : EIO;
 		goto cleanup;
 	}
-	if (!S_ISREG(temporary_stat.st_mode)) {
+	identity_valid = 1;
+	if (!S_ISREG(temporary_stat.st_mode) ||
+	    temporary_stat.st_uid != geteuid() ||
+	    temporary_stat.st_nlink != 1) {
 		saved_errno = EINVAL;
 		goto cleanup;
 	}
@@ -234,6 +276,8 @@ vpn_client_control_fifo_request_file_response(
 		goto cleanup;
 	}
 	if (!S_ISREG(response_stat.st_mode) ||
+	    response_stat.st_uid != geteuid() || response_stat.st_nlink != 1 ||
+	    (response_stat.st_mode & 0777) != 0600 ||
 	    response_stat.st_dev != temporary_stat.st_dev ||
 	    response_stat.st_ino != temporary_stat.st_ino) {
 		saved_errno = EINVAL;
@@ -345,9 +389,22 @@ cleanup:
 		saved_errno = errno ? errno : EIO;
 	if (temporary_fd >= 0 && close(temporary_fd) != 0 && saved_errno == 0)
 		saved_errno = errno ? errno : EIO;
-	if (created && unlink(response_path_template) != 0 &&
-	    errno != ENOENT && saved_errno == 0)
-		saved_errno = errno ? errno : EIO;
+	if (created && identity_valid) {
+		if (lstat(response_path_template, &current_stat) == 0) {
+			if (!S_ISREG(current_stat.st_mode) ||
+			    current_stat.st_uid != geteuid() ||
+			    current_stat.st_dev != temporary_stat.st_dev ||
+			    current_stat.st_ino != temporary_stat.st_ino) {
+				if (saved_errno == 0)
+					saved_errno = ESTALE;
+			} else if (unlink(response_path_template) != 0 &&
+				   saved_errno == 0) {
+				saved_errno = errno ? errno : EIO;
+			}
+		} else if (errno != ENOENT && saved_errno == 0) {
+			saved_errno = errno ? errno : EIO;
+		}
+	}
 	if (saved_errno != 0) {
 		errno = saved_errno;
 		return -1;
