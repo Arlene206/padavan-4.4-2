@@ -1,3 +1,7 @@
+## 2026-12-04 — Expose SCUT no-command failure context
+
+- SCUT exact workflow #47400457956 on `908fe411` passed shell syntax but the new sourced-watchdog/no-command lifecycle invocation returned status 2 before the broader lifecycle cases could run. Add focused diagnostics to the test runner (watchdog logger output, NVRAM calls and remaining PID file) when any invocation returns an unexpected status; this will identify the failing fail-closed gate without weakening the test.
+- The production resolver and static source guard are unchanged. Parent main: `908fe411136b576b10e7ca421bf0f816c6a371c2`. On ancestor `6a72f3b`, SmartDNS process-lifecycle #47400004405 PASS, DNSMasq #47400004666 PASS, Process inventory #47400004539 PASS and USB hotplug #47400004272 PASS. XY-C1 job #47400004408 completed success but its Build/TRX/upload steps were skipped, so no firmware L3 claim. Frozen backup unchanged; hardware/runtime L4 NOT VERIFIED.
 ## 2026-12-04 — Remove SCUT watchdog optional ash command-builtin dependency
 
 - `trunk/user/scutclient/scripts/scutclient_watchcat.sh` is a firmware `#!/bin/sh` entry point. Its lock acquisition still ran `command -v flock`; BusyBox ash builds without `CONFIG_ASH_CMDCMD` therefore rejected the available `flock` applet before the watchdog could claim/check the PID file.

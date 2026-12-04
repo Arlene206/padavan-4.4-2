@@ -124,10 +124,13 @@ run_watchcat()
 	else
 		actual_status=$?
 	fi
-	[ "$actual_status" -eq "$expected_status" ] || {
+	if [ "$actual_status" -ne "$expected_status" ]; then
 		echo "watchcat returned $actual_status; expected $expected_status" >&2
+		[ ! -s "$LOG_LOG" ] || { echo "watchdog logger output:" >&2; cat "$LOG_LOG" >&2; }
+		[ ! -s "$NVRAM_LOG" ] || { echo "watchdog NVRAM calls:" >&2; cat "$NVRAM_LOG" >&2; }
+		[ ! -e "$PIDFILE" ] || { echo "watchdog PID file:" >&2; cat "$PIDFILE" >&2; }
 		exit 1
-	}
+	fi
 }
 
 # A second watchdog must leave a verified instance alone and must not run

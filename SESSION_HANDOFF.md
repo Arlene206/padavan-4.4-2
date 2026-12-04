@@ -1,27 +1,27 @@
 # Cross-session execution mandate
 
-Continue the same autonomous main-branch workflow. Startup recovery is complete; do not repeat broad audits. Prioritize source-backed fixes and focused tests. Each task uses one complete Git tree/commit and non-force expected-SHA main update. Never force-push, create routine branches/PRs, or change frozen backup. Re-fetch main before every write because other workers advance it concurrently.
+Continue autonomous main-branch development; startup recovery is complete. Use focused source-backed changes, full-tree atomic commits and non-force expected-SHA updates. Never force-push or modify frozen backup. Re-fetch main before every write because other workers advance it concurrently.
 
 ## Current state
 
-- Main parent before the SCUT watchdog ash-compatibility slice: `6a72f3b396745cbda2ecea60bd6096281501dbff`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
-- SmartDNS ash fix `77c6255` removes three optional `command -v` probes by sourcing the function-only shared process library on demand and relying on the checked direct `ls`. The first exact run caught a misplaced no-command regression fixture plus over-escaped checker markers; `6a72f3b` moved tests to the clean PID-1-only procfs checkpoint and fixed checker extraction.
-- On `6a72f3b`, DNSMasq lifecycle #47400004666 PASS and Process inventory #47400004539 PASS. Process-lifecycle regression #47400004405 was in progress at the shared shell regression; XY-C1 #47400004408 and USB hotplug #47400004272 were still running. Do not infer final result until polled.
-- IAPP ash fix `680c482` and final sysctl follow-up `a5301bb`: exact IAPP lifecycle #47399010821 PASS; related AI docs #47399010692, UDP #47399010590, NFQUEUE #47399010606 and 802.1x #47399010912 PASS. Hardware/runtime L4 NOT VERIFIED.
-- New firmware ash defect: SCUT watchdog `trunk/user/scutclient/scripts/scutclient_watchcat.sh` called `command -v flock` during lock acquisition. This commit replaces it with a POSIX PATH executable search and exercises the real script with a failing `command()` function.
+- Main parent before SCUT diagnostic-test follow-up: `908fe411136b576b10e7ca421bf0f816c6a371c2`. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- SmartDNS fixture/checker repair `6a72f3b` validated: SmartDNS process-lifecycle #47400004405 PASS, DNSMasq #47400004666 PASS, Process inventory #47400004539 PASS, USB hotplug #47400004272 PASS. XY-C1 #47400004408 job success but Build XY-C1, TRX verification and artifact upload all skipped; this is not an L3 firmware build.
+- SCUT ash fix `908fe411` adds PATH executable lookup for `flock`, tests the real watchdog with a failing `command()` function and adds a source-contract guard. Its exact workflow #47400457956 passed shell syntax but failed the first sourced/no-command lifecycle invocation with status 2. This follow-up adds failure diagnostics for logger/NVRAM/PID-file state; production changes are unchanged.
+- On `908fe411`, MiniUPnP UDP #47400457992 and Process inventory #47400457818 were running; 802.1x #47400458003 was queued. SCUT workflow #47400457956 failed as above.
+- Hardware/runtime L4 NOT VERIFIED.
 
 ## Active task
 
-### Validate SCUT watchdog ash compatibility
+### Diagnose and fix SCUT watchdog no-command lifecycle regression
 
-Run exact-head `scutclient-watchcat-safety` syntax/lifecycle/source-contract checks. Verify the active-instance test passes while the shell `command` builtin is shadowed; then continue with the next actionable firmware-shell dependency.
+Use the new diagnostic output to identify why the sourced watchdog returns status 2. Preserve the actual active-process/PID safety assertion and the source guard; fix the test invocation or production behavior as evidence requires.
 
 ## Exact next actions
 
-1. Poll the exact SCUT watchdog workflow plus SmartDNS/process-lifecycle regression, XY-C1 and USB hotplug on their exact SHAs.
-2. Do not claim firmware L3 unless same-SHA Build, TRX verification and artifact upload all PASS. Hardware/runtime L4 remains NOT VERIFIED.
-3. Next candidate after SCUT validation: review `trunk/user/openvpn/openvpn-cert.sh` (`#!/bin/sh`) for its `command -v flock` gate; use its `openvpn-cert-key-permissions.yml` workflow and dedicated credential-file tests. Keep host/test Bash-only checks out of firmware scope.
-4. Preserve frozen backup and keep the handoff current.
+1. Inspect exact-head SCUT lifecycle diagnostics and repair the actual failing gate. Re-run all SCUT workflow steps, including atomic status publication and static source contract.
+2. Poll Process inventory #47400457818, MiniUPnP UDP #47400457992, 802.1x #47400458003 and SmartDNS descendant CI if present.
+3. After SCUT is green, address the OpenVPN certificate `#!/bin/sh` `command -v flock` gate in `trunk/user/openvpn/openvpn-cert.sh` with `scripts/tests/openvpn_cert_key_permissions.sh` and `.github/workflows/openvpn-cert-key-permissions.yml`.
+4. No L3 claim without same-SHA Build, TRX verification and artifact upload PASS. Preserve backup; hardware/runtime L4 remains NOT VERIFIED.
 
 ## Historical note
 
