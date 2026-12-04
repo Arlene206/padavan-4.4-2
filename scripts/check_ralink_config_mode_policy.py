@@ -91,7 +91,12 @@ def main() -> None:
     )
     auth_snapshot_compact = "".join(auth_snapshot.split())
     assert "nvram_transaction_begin(&transaction)" in auth_snapshot_compact
-    assert "nvram_transaction_get(transaction,key,&source)" in auth_snapshot_compact
+    snapshot_text = function_body(
+        source,
+        "ralink_config_snapshot_text(struct nvram_transaction *transaction,",
+    )
+    snapshot_text_compact = "".join(snapshot_text.split())
+    assert "nvram_transaction_get(transaction,key,&source)" in snapshot_text_compact
     assert "nvram_transaction_end(&transaction)" in auth_snapshot_compact
     assert "if(status==0&&end_status!=0)status=end_status;" in auth_snapshot_compact
     for key in (
