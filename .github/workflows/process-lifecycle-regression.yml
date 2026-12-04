@@ -2321,6 +2321,12 @@ jobs:
               iptv_rollback.index("status = restart_iptv(is_ap_mode);")
           )
           assert "firmware_update_service_group_snapshot_presence(" in iptv_rollback
+          postscan = iptv_rollback.index("/* The IPTV orchestration may partially succeed; verify the whole group. */")
+          unknown_init = iptv_rollback.index("members[i] = PROCESS_PRESENCE_UNKNOWN;", postscan)
+          postscan_loop = iptv_rollback.index(
+              "members[i] = process_inventory_scan(process_names[i], &process);", postscan
+          )
+          assert unknown_init < postscan_loop
           assert "firmware_update_service_restore_postcondition_status(" in iptv_rollback
           simple_restore_contracts = {
               "firmware_update_restore_shadowsocks_service": (

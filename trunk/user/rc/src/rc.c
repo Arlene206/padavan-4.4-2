@@ -2518,6 +2518,12 @@ firmware_update_restore_iptv_service(
 	status = restart_iptv(is_ap_mode);
 
 	/* The IPTV orchestration may partially succeed; verify the whole group. */
+	/*
+	 * If any probe fails, unvisited entries must remain UNKNOWN rather than
+	 * reusing the pre-restart snapshot and falsely proving the group is live.
+	 */
+	for (i = 0; i < sizeof(members) / sizeof(members[0]); i++)
+		members[i] = PROCESS_PRESENCE_UNKNOWN;
 	scan_error = 0;
 	for (i = 0; i < sizeof(process_names) / sizeof(process_names[0]); i++) {
 		memset(&process, 0, sizeof(process));
