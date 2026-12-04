@@ -4,27 +4,25 @@ Continue main-only engineering with small atomic production fixes, regression co
 
 ## Current repository state
 
-- Production source fix: `199aa853fa2b68cf289b47759fdad4d32d320934` (parent `c22161295a7a0a4079b283fc6920a5a56142cf0d`). Subsequent commits are test/checker/handoff follow-ups; they do not alter firmware runtime source.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only). Legacy PR #1 remains closed and unmerged.
-- `199aa853` aligns Transmission/Aria restart with evidence-gated storage firewall policy: private confirmed-launch helpers, final tri-state procfs sample, UNKNOWN fail-closed skip of global firewall/UPnP rebuild with errno/EIO propagation, and a confirmed-launch/UNKNOWN-final policy regression.
-- Exact-head `199aa853`: Process lifecycle #47323161214, Storage enable #47323161228, Process inventory #47323161261, USB modem identity #47323161248, Samba #47323161292, NFSd #47323161309, IPv6 #47323161338, VSFTPD #47323161229 PASS. XY-C1 #47323161376 also PASS on exact source SHA: Build, TRX verification and artifact upload succeeded. Artifact #15836662942 (12.9 MB); L3 VERIFIED for `199aa853` only. Physical-router L4 not established.
-- Hotplug source-contract progression: the caller-graph assertion now passes on `187d45e` after the prior helper, launcher, DMS marker, UNKNOWN enum and indentation fixes. Exact run #47326266883 passed all 55 previous checks including the full caller graph, then failed in `scripts/check_storage_safe_remove.py` because its final startup-policy assertion still required the old test comment `Repeated already-running storage start must not rebuild firewall/UPnP`; the C regression comment was intentionally updated to `Repeated starts and restarts reconcile only from confirmed process state` when the restart UNKNOWN regression was added. THIS follow-up updates only that checker text assertion and the handoff.
-- On `187d45e`, AI handoff docs #47326266816, workflow-size #47326266776, MiniUPnP NFQUEUE #47326266760, MiniUPnP select #47326266761, MiniUPnP UDP #47326266866 and 802.1x #47326266968 passed. USB storage hotplug #47326266883 is the sole failure, localized to that stale source-checker message after the workflow's own caller-graph check passed.
-- NVRAM boundary audit #47321066167 on older `dbf6b8c` passed: 5,108 userland sources scanned, zero raw ioctl bypasses outside the locked adapter, 44,114 kernel source files scanned, no in-tree kernel NVRAM API/writer references. In-tree audit only.
-- PPP IPv6 selector work: `1eedb573` checked PPP IPv6CP selectors before launch side effects; `dbf6b8c` made `ipv6up_main()` fail closed on checked WAN-interface selector error while keeping teardown compatibility.
-- Next P1 candidate: shared xl2tpd live LAC configuration synchronization. `safe_start_xl2tpd_locked()` atomically rewrites `/etc/xl2tpd.conf`, but when the daemon is already running it doesn't update its in-memory LAC list. VPN client then sends `c VPNC`, which can silently fail “No such tunnel” if VPNC was absent from the old config. Bundled xl2tpd supports acknowledged `a` add/modify LAC via `@response-path command`; the RC currently only writes the FIFO without consuming the reply. Confirm and implement a bounded acknowledged update with tests before marking resolved.
+- Current main before this secure response-directory correction: 05ad005d7fc7b74291e7e89949edf4f4d90c9d7e.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807 (read-only). Legacy PR #1 remains closed and unmerged.
+- Live VPNC-LAC synchronization is implemented in net_ppp.c using xl2tpd's acknowledged a VPNC control request, and the daemon response is bounded/validated. Host lifecycle run #47329021818 passed on 05ad005d7fc7b74291e7e89949edf4f4d90c9d7e.
+- A production-only mode mismatch was then found: dev_init.sh deliberately creates /var/run as non-sticky 0777, but the ACK transport requires a private response parent. The previous /var/run/xl2tpd-rc-* response path therefore failed closed on real firmware even though the test used a private temporary directory. This commit moves ACK files beneath root-owned sticky /tmp into /tmp/xl2tpd-control-results (0700) and adds exact production-path regression/checker coverage.
+- This commit adds no change to the xl2tpd FIFO daemon protocol itself. Response FIFO remains /var/run/xl2tpd-control; only ACK result files move to the protected directory.
+- Exact-SHA Actions for this correction are pending until polled below. Do not infer success from ancestor run #47329021818. Earlier XY-C1 #47328339736 was still in progress when last inspected; its head was 0676c788da04438a8ac07cea7ace003cc2500391, not the latest main. Recheck it, but do not treat it as exact validation for this correction.
+- Firmware L3 and physical-router L4 are NOT VERIFIED on the new head.
 
 ## Exact next actions
 
-1. Run the corrected `check_storage_safe_remove.py` through exact-head Actions. Preserve strong policy checks and handle any subsequent stale assertion based on the actual current test/source.
-2. Implement/test xl2tpd live VPNC LAC synchronization for already-running daemon: safely format the semicolon-key-value `a VPNC` command from the checked snapshot with `autodial=no`, use a bounded private response-file handshake, reject control/semicolon injection, and fail closed if the daemon doesn't acknowledge the update.
-3. Every write: refetch live main, create every blob and one complete tree/commit, then update main with `force:false` and exact `expected_sha`. Never touch backup.
+1. Check the exact new main SHA's VPN server lifecycle regression and XY-C1 build. On a failure, inspect the failing job log, fix the actual source/test defect, commit atomically, and rerun the changed exact SHA.
+2. If those checks pass or remain pending, continue a distinct P1 RC/PID 1 or WAN/route lifecycle defect; do not re-audit already completed source slices.
+3. Record exact Actions IDs, conclusions, build/TRX/artifact status and any limitations in this file and dev_log.md before ending the session.
 
 ## Validation limits
 
-- No local compiler/toolchain checkout was available; host tests use Actions.
-- `199aa853` exact-source XY-C1 Build, TRX and artifact PASS (L3 VERIFIED); no physical router test, L4 NOT VERIFIED.
-- This checker-text-only correction has not yet run on its own exact SHA; do not infer a pass before exact-SHA Actions complete.
+- No local checkout/target firmware toolchain is available through this GitHub connector session; compile/regression results must come from Actions.
+- Exact-head host VPN lifecycle #47329021818 passed on ancestor SHA 05ad005d7fc7b74291e7e89949edf4f4d90c9d7e, but that run predates the production-directory mode fix and did not establish the runtime ACK path.
+- The frozen backup remains unchanged at 72f4f157a084f8184b9597ca5bf334b8080e5807. No physical-router test has been performed.
 
 ## Historical note
 

@@ -5,9 +5,13 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <unistd.h>
 
 #define XL2TPD_CONTROL_FIFO_PATH "/var/run/xl2tpd-control"
-#define XL2TPD_CONTROL_RESPONSE_PATH_TEMPLATE "/var/run/xl2tpd-rc-XXXXXX"
+#define XL2TPD_CONTROL_RESPONSE_DIRECTORY "/tmp/xl2tpd-control-results"
+#define XL2TPD_CONTROL_RESPONSE_PATH_TEMPLATE XL2TPD_CONTROL_RESPONSE_DIRECTORY "/rc-XXXXXX"
 #define XL2TPD_CONTROL_COMMAND_SIZE 1024U
 
 /* xl2tpd's control protocol uses ';' as an option delimiter and newline as
@@ -60,6 +64,45 @@ xl2tpd_control_build_vpnc_lac_add(char *command, size_t command_size,
 }
 
 /* xl2tpd acknowledges commands using two-digit lines such as "00 OK\\n". */
+/*
+ * /var/run is intentionally mode 0777 without the sticky bit on this firmware.
+ * Never place a privileged ACK file there: use a root-owned private directory
+ * beneath the root-owned sticky /tmp instead.
+ */
+static inline int
+xl2tpd_control_prepare_response_directory(void)
+{
+	struct stat temporary_stat, response_stat;
+	int created = 0;
+
+	if (lstat("/tmp", &temporary_stat) != 0)
+		return -1;
+	if (!S_ISDIR(temporary_stat.st_mode) || temporary_stat.st_uid != 0 ||
+	    ((temporary_stat.st_mode & 0022) != 0 &&
+	     (temporary_stat.st_mode & S_ISVTX) == 0)) {
+		errno = EPERM;
+		return -1;
+	}
+
+	if (mkdir(XL2TPD_CONTROL_RESPONSE_DIRECTORY, 0700) == 0)
+		created = 1;
+	else if (errno != EEXIST)
+		return -1;
+
+	/* A fresh directory is owned by this process; seal it despite a restrictive umask. */
+	if (created && chmod(XL2TPD_CONTROL_RESPONSE_DIRECTORY, 0700) != 0)
+		return -1;
+	if (lstat(XL2TPD_CONTROL_RESPONSE_DIRECTORY, &response_stat) != 0)
+		return -1;
+	if (!S_ISDIR(response_stat.st_mode) ||
+	    response_stat.st_uid != geteuid() ||
+	    (response_stat.st_mode & 07777) != 0700) {
+		errno = EPERM;
+		return -1;
+	}
+	return 0;
+}
+
 static inline int
 xl2tpd_control_parse_response(const char *response, int *status)
 {

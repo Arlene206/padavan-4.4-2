@@ -1,3 +1,10 @@
+## 2026-12-04 — Place xl2tpd ACK files in a trusted private directory
+
+- Found a production integration defect after the acknowledged live-VPNC-LAC source slice passed host workflow #47329021818: dev_init.sh intentionally creates /var/run as non-sticky 0777, while the ACK transport correctly rejects response files beneath an untrusted parent. The previous /var/run/xl2tpd-rc-* template therefore made every live LAC refresh fail closed on real firmware; the host regression used a 0700 mkdtemp directory and did not catch the mismatch.
+- Move result files to /tmp/xl2tpd-control-results/rc-*. Validate /tmp with lstat, root ownership and sticky-bit requirements; create/verify the child as caller-owned 0700; require the FIFO transport parent to be a real 0700 directory (not a symlink). Add a regression for the exact production directory and source checks tying policy to dev_init.sh's 1777 /tmp and 0777 /var/run.
+- This commit's exact-SHA VPN lifecycle and XY-C1 runs must be checked before treating the correction as verified. Firmware L3 and physical-router L4 remain unverified until their respective exact-source/build or hardware evidence exists.
+
+---
 ## 2026-12-04 — Refresh storage source-checker assertion
 
 - Exact hotplug #47326266883 on `187d45ef7a3ac179dfdf13c86b1c66846f2d2078` passed 55 checks, including the entire embedded storage caller graph. It then failed in `scripts/check_storage_safe_remove.py` because a final firewall-policy check still expected the old C unit-test comment text `Repeated already-running storage start must not rebuild firewall/UPnP`.

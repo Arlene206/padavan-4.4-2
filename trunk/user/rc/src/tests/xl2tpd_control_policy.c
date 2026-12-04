@@ -1,10 +1,32 @@
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include "xl2tpd_control_policy.h"
 
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "FAIL %s:%d: %s errno=%d\n", __FILE__, __LINE__, #x, errno); return 1; } } while (0)
+
+static int
+test_response_directory_is_private_under_sticky_tmp(void)
+{
+	struct stat st;
+
+	CHECK(xl2tpd_control_prepare_response_directory() == 0);
+	CHECK(lstat(XL2TPD_CONTROL_RESPONSE_DIRECTORY, &st) == 0);
+	CHECK(S_ISDIR(st.st_mode));
+	CHECK(st.st_uid == geteuid());
+	CHECK((st.st_mode & 07777) == 0700);
+	/* Repeated startup reconciliation must be idempotent. */
+	CHECK(xl2tpd_control_prepare_response_directory() == 0);
+	CHECK(chmod(XL2TPD_CONTROL_RESPONSE_DIRECTORY, 0755) == 0);
+	errno = 0;
+	CHECK(xl2tpd_control_prepare_response_directory() == -1);
+	CHECK(errno == EPERM);
+	CHECK(chmod(XL2TPD_CONTROL_RESPONSE_DIRECTORY, 0700) == 0);
+	return 0;
+}
 
 int
 main(void)
@@ -56,6 +78,7 @@ main(void)
 	CHECK(xl2tpd_control_parse_response("x0 OK\n", &status) < 0 && errno == EPROTO);
 	CHECK(xl2tpd_control_parse_response(NULL, &status) < 0 && errno == EINVAL);
 
+	CHECK(test_response_directory_is_private_under_sticky_tmp() == 0);
 	puts("xl2tpd live VPNC LAC command and response policy: PASS");
 	return 0;
 }

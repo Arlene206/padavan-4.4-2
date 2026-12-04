@@ -501,6 +501,14 @@ xl2tpd_refresh_vpnc_lac(const char *peer, const char *username,
 	if (xl2tpd_control_build_vpnc_lac_add(
 		    command, sizeof(command), peer, username, default_route) != 0)
 		return -1;
+	if (xl2tpd_control_prepare_response_directory() != 0) {
+		saved_errno = errno ? errno : EIO;
+		logmessage(LOGNAME,
+			   "cannot prepare private xl2tpd response directory (errno=%d)",
+			   saved_errno);
+		errno = saved_errno;
+		return -1;
+	}
 	if (vpn_client_control_fifo_request_file_response(
 		    XL2TPD_CONTROL_FIFO_PATH, response_path, command,
 		    response, sizeof(response), 50U, 100000U, 60U, 50000U) != 0) {

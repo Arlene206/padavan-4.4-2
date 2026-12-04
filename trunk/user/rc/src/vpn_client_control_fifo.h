@@ -202,10 +202,10 @@ vpn_client_control_fifo_response_parent_is_private(const char *path)
 	}
 	memcpy(directory, path, length);
 	directory[length] = '\0';
-	if (stat(directory, &st) != 0)
+	if (lstat(directory, &st) != 0)
 		return -1;
 	if (!S_ISDIR(st.st_mode) || st.st_uid != geteuid() ||
-	    (st.st_mode & 0022) != 0) {
+	    (st.st_mode & 07777) != 0700) {
 		errno = EPERM;
 		return -1;
 	}

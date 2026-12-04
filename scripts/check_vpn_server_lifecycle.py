@@ -150,6 +150,7 @@ xl2tpd_control_policy=read("trunk/user/rc/src/xl2tpd_control_policy.h")
 xl2tpd_control_policy_test=read("trunk/user/rc/src/tests/xl2tpd_control_policy.c")
 xl2tpd_control_fifo_test=read("trunk/user/rc/src/tests/vpn_client_control_fifo.c")
 workflow=read(".github/workflows/vpn-server-stability.yml")
+dev_init=read("trunk/user/scripts/files/sbin/dev_init.sh")
 
 xl2tpd_policy=read("trunk/user/rc/src/xl2tpd_start_policy.h")
 xl2tpd_test=read("trunk/user/rc/src/tests/xl2tpd_start_policy.c")
@@ -197,6 +198,32 @@ for token in ("mkstemp(response_path_template)", "O_NOFOLLOW",
               "ETIMEDOUT", "unlink(response_path_template)"):
     require(token in xl2tpd_control_fifo,
             "xl2tpd acknowledgement transport missing safety invariant " + token)
+response_parent = body(xl2tpd_control_fifo, "vpn_client_control_fifo_response_parent_is_private(")
+response_directory = body(xl2tpd_control_policy, "xl2tpd_control_prepare_response_directory(")
+refresh_function = body(net_ppp, "xl2tpd_refresh_vpnc_lac(")
+require('"/tmp/xl2tpd-control-results"' in xl2tpd_control_policy and
+        '"/tmp/xl2tpd-control-results/rc-XXXXXX"' in xl2tpd_control_policy,
+        "xl2tpd ACK files must live under the private sticky-/tmp namespace")
+for token in ('lstat("/tmp", &temporary_stat)', "temporary_stat.st_uid != 0",
+              "(temporary_stat.st_mode & S_ISVTX) == 0",
+              "mkdir(XL2TPD_CONTROL_RESPONSE_DIRECTORY, 0700)",
+              "lstat(XL2TPD_CONTROL_RESPONSE_DIRECTORY, &response_stat)",
+              "response_stat.st_uid != geteuid()",
+              "(response_stat.st_mode & 07777) != 0700"):
+    require(token in response_directory,
+            "xl2tpd private response directory missing invariant " + token)
+require("required_dir 1777 /tmp || exit 1" in dev_init and
+        "required_dir 777 /var/run || exit 1" in dev_init,
+        "ACK response path must respect actual boot tmpfs permissions")
+require("lstat(directory, &st)" in response_parent and
+        "(st.st_mode & 07777) != 0700" in response_parent,
+        "ACK response parent must be a no-follow, owner-private directory")
+require(refresh_function.index("xl2tpd_control_prepare_response_directory()") <
+        refresh_function.index("vpn_client_control_fifo_request_file_response("),
+        "prepare the trusted ACK directory before sending control FIFO commands")
+require("test_response_directory_is_private_under_sticky_tmp" in xl2tpd_control_policy_test,
+        "xl2tpd policy regression must exercise the production ACK directory")
+
 for token in ("autodial=no", "route_rdgw=%d", "lns=%s;name=%s",
               "xl2tpd_control_value_is_safe",
               "response[length - 1U] != '\\n'"):
