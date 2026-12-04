@@ -4,26 +4,26 @@ Continue the same autonomous main-branch developer workflow. Startup recovery is
 
 ## Current state
 
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807, unchanged/read-only.
-- MentoHUST first-start config no longer depends on disabled BusyBox CONFIG_MKTEMP. Commit 2fec93cc3025191a2fc75af1454982424f1bfd3d uses bounded exclusive sibling staging (0700 directory, 0600 file), same-parent atomic rename, cleanup and unsafe-parent refusal. Process lifecycle #47392165116 and inventory #47392165605 PASS on that exact SHA; test output confirms no-mktemp startup.
-- XY-C1 #47392165092 on source SHA 2fec93c was still in Build XY-C1 at last poll; TRX and artifact pending, so no L3 claim.
-- Legacy wrapper workflow: #47392165269 first failed because CI /tmp ownership did not satisfy the helper's lock-root policy. Commit cc40f12 added a private 0700 root. Run #47392977683 then passed stale-PID checks but exposed an incomplete mock; commit 0806b397 adds the missing lock API stubs. Its exact-head workflow is pending.
-- Concurrent OpenSSH source fix cde1954 and PPPoE ash compatibility source fix 14483d7 are on main. The latter exposed a test-helper ordering defect: PPPoE workflow #47393264313 and WAN route workflow #47393264113 both failed at mwan_lifecycle.sh line 54 because fail() was declared later. This commit moves the helper before first use; exact-head reruns pending.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
+- MentoHUST first-start config no longer depends on disabled BusyBox CONFIG_MKTEMP. Commit `2fec93cc3025191a2fc75af1454982424f1bfd3d` uses bounded exclusive sibling staging (0700 directory, 0600 file), same-parent atomic rename, cleanup and unsafe-parent refusal. Process lifecycle #47392165116 and inventory #47392165605 PASS on that exact SHA; exact XY-C1 #47392165092 was still pending at the last checkpoint, so no L3 claim.
+- Legacy wrapper lifecycle mock was corrected in `0806b3979395f6125e4f995343964e36539a0ac7`; exact run #47393401362 completed SUCCESS, including stale-PID lifecycle coverage.
+- OpenSSH ash compatibility fix `cde1954199149ad4ddcdad7de7eafcbdffb049db` has Process inventory #47393088030 and lifecycle policy #47393088194 PASS; its XY-C1 #47393088614 was still building at the latest poll.
+- PPPoE source fix `14483d711e7a54b81b9403d832e783a084a15237` replaces the optional ash `command -v` preflight with PATH-based applet lookup. The helper-order correction `8945df34462948abfca8d3e63fddecf71527e478` moved the test's fail() helper before its first use, but exact-head PPPoE run #47393759782 and WAN-route run #47393759890 then exposed a second test-only false positive: a broad grep matched the words `command -v` inside a production comment, not an executable invocation. The production helper does not invoke command -v; narrow the test to command lines.
+- Exact-head #47393759774 XY-C1 stopped at that same PPPoE contract step before Build XY-C1, TRX verification, or artifact upload. This is not an L3 firmware result.
 - Hardware/runtime L4 NOT VERIFIED.
 
 ## Active task
 
-### PPPoE-MWAN no-command regression harness
+### PPPoE-MWAN no-command regression contract
 
-Make the test's existing fail() helper available before the first static source assertion invokes it. The prior failure occurred before the production script was exercised; do not weaken the no-command requirement.
+Narrow the static source assertion to reject executable `command -v` calls without matching comments. Preserve the generated-shell test that shadows the optional ash builtin and exercises the production script.
 
 ## Exact next actions
 
-1. Validate the PPPoE-MWAN and WAN route workflows after the helper-order correction; inspect any later failure in logs and repair true issues.
-2. Validate legacy-wrapper-pidfile-safety on current head; the latest fix adds the missing acquire/release methods to its process-helper test double.
-3. Check current exact-SHA XY-C1 for MentoHUST source SHA 2fec93cc. Only claim L3 if Build, TRX verification and artifact upload all pass.
-4. Check exact Actions for OpenSSH cde1954 and PPPoE 14483d7 descendants, then continue storage/FTP stability work. Preserve backup; hardware L4 stays NOT VERIFIED.
-
+1. Run the corrected exact-head PPPoE-MWAN and WAN-route regressions; inspect any subsequent failure rather than weakening the no-command requirement.
+2. Recheck the legacy wrapper run (already PASS on #47393401362) only if the current-head descendant regresses; continue to preserve its private mode-0700 lock root and lock API mock.
+3. Poll XY-C1 for the latest production source after all host contract steps pass; require Build, TRX verification and artifact upload all SUCCESS before claiming L3.
+4. Check OpenSSH/PPPoE descendant Actions and then continue a concrete storage/FTP stability slice. Keep the backup frozen and hardware L4 NOT VERIFIED.
 
 ## Historical note
 

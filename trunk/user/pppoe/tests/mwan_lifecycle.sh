@@ -52,7 +52,7 @@ cat > "$BIN/logger" <<'MOCK'
 exit 0
 MOCK
 chmod +x "$BIN"/*
-! grep -q 'command -v' "$SCRIPT" || fail "production helper still depends on optional ash command builtin"
+! grep -Eq '^[[:space:]]*command[[:space:]]+-v([[:space:]]|$)' "$SCRIPT" || fail "production helper still depends on optional ash command builtin"
 grep -q 'mwan_command_available()' "$SCRIPT" || fail "PATH-based required applet validation is missing"
 # Exercise every production invocation with ash's optional command
 # builtin unavailable (the firmware build omits CONFIG_ASH_CMDCMD).
