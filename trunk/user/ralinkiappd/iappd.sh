@@ -388,7 +388,7 @@ start() {
     rollback_start_failure "$rc"
     return $?
   }
-  if command -v sysctl >/dev/null 2>&1; then
+  if iapp_command_available sysctl; then
     for setting in "net.ipv4.neigh.$radio.base_reachable_time_ms=10000" "net.ipv4.neigh.$radio.delay_first_probe_time=1" "net.ipv4.neigh.br0.base_reachable_time_ms=10000" "net.ipv4.neigh.br0.delay_first_probe_time=1" "net.ipv4.neigh.eth2.base_reachable_time_ms=10000" "net.ipv4.neigh.eth2.delay_first_probe_time=1" "net.ipv4.neigh.ra0.base_reachable_time_ms=10000" "net.ipv4.neigh.ra0.delay_first_probe_time=1"; do
       sysctl -wq "$setting" || log_iapp "sysctl update failed: $setting"
     done

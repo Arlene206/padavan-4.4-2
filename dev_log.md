@@ -1,3 +1,9 @@
+## 2026-12-04 — Remove the final IAPP ash command-builtin preflight
+
+- Follow-up review of `680c482` found one remaining executable `command -v sysctl` in the optional neighbor-tuning path. The five required-applet checks had been converted, but this guard still made a valid sysctl utility appear unavailable when ash omits `CONFIG_ASH_CMDCMD`, silently skipping all IAPP neighbor timing updates.
+- Reuse `iapp_command_available sysctl` and extend the no-command lifecycle case to assert the expected `sysctl -wq` call is actually reached. The existing static source guard also rejects any remaining executable `command -v` in the service script.
+- Parent main: `680c482b0e32831fbd23a60e702665d650591c82`. IAPP lifecycle #47398784764 and XY-C1 #47398784753 were still running when this follow-up was prepared; inspect their exact results and the new exact-head Actions. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; hardware/runtime L4 NOT VERIFIED.
+
 ## 2026-12-04 — Remove IAPP dependence on optional ash command builtin
 
 - Runtime review found five executable `command -v` preflights in `trunk/user/ralinkiappd/iappd.sh`, which is a `#!/bin/sh` service script. On the firmware BusyBox build with `CONFIG_ASH_CMDCMD` disabled, these checks can reject valid applets before firewall cleanup, process inventory or startup.

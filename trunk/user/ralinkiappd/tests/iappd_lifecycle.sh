@@ -333,6 +333,8 @@ unset IAPPD_TEST_NO_COMMAND_BUILTIN
 [ -f "$STATE_DIR/daemon" ] || fail "IAPP did not start without optional command builtin"
 [ "$(grep -c "ralinkiappd-" "$RULES_FILE")" -eq 2 ] ||
   fail "IAPP firewall reconciliation failed without optional command builtin"
+grep -Fq "sysctl -wq net.ipv4.neigh.rai0.base_reachable_time_ms=10000" "$COMMAND_LOG" ||
+  fail "IAPP optional sysctl tuning was skipped when command builtin was unavailable"
 echo "IAPP lifecycle start works without optional ash command builtin: PASS"
 
 reset

@@ -1,27 +1,27 @@
 # Cross-session execution mandate
 
-Continue the same autonomous main-branch workflow. Startup recovery is complete; do not repeat broad audits. Prioritize source-backed fixes and focused tests. Each task uses one complete Git tree/commit and non-force expected-SHA main update. Never force-push, create routine branches/PRs, or change frozen backup. Re-fetch main before each write because other workers advance it concurrently.
+Continue the same autonomous main-branch workflow. Startup recovery is complete; do not repeat broad audits. Prioritize source-backed fixes and focused tests. Each task uses one complete Git tree/commit and non-force expected-SHA main update. Never force-push, create routine branches/PRs, or change frozen backup. Re-fetch main before every write because other workers advance it concurrently.
 
 ## Current state
 
-- Main parent before the IAPP BusyBox ash compatibility slice: `11b7053a59ddc42812063639406fc0b54706340a`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
-- Redsocks production fix `1a84d69d43dca28476c9d1072fd4f09c1689d6d6` removed the two redundant `command -v` preflights. Follow-up test harness correction `11b7053a59ddc42812063639406fc0b54706340a` scoped the missing-builtin mock and corrected the checker regex. Exact Redsocks lifecycle #47397861051 passed syntax, full lifecycle regression and source contract; AI handoff #47397861127, MiniUPnP UDP #47397860848 and select #47397861049 passed; NFQUEUE #47397861037 and 802.1x #47397860930 passed.
-- A second live ash dependency was found in `trunk/user/ralinkiappd/iappd.sh`: five executable `command -v` preflights gate firewall cleanup/reconciliation, process inventory and start dependencies. The service is invoked through `/bin/sh`; on firmware with `CONFIG_ASH_CMDCMD` disabled these preflights can abort cleanup/start even though the direct applet calls are the authoritative checks. Replace external-command preflights with a PATH-based executable lookup helper and remove the redundant `ls` preflight.
-- PPPoE `detect.sh` also contains `command -v`, but its shebang is `#!/bin/bash`, not firmware ash; do not classify it as the same defect.
-- XY-C1 #47397504290 for Redsocks source SHA `1a84d69` was still running Build XY-C1; TRX verification and upload were pending at the last poll. The no-command test-only descendant `11b7053` did not trigger a new XY build. No L3 claim yet for Redsocks; hardware/runtime L4 NOT VERIFIED.
+- Main parent before the final IAPP no-command follow-up: `680c482b0e32831fbd23a60e702665d650591c82`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
+- Redsocks production fix `1a84d69` plus test-only repair `11b7053`: exact Redsocks lifecycle #47397861051 PASS; AI handoff #47397861127, MiniUPnP UDP #47397860848, select #47397861049, NFQUEUE #47397861037 and 802.1x #47397860930 PASS.
+- IAPP ash compatibility commit `680c482` introduced `iapp_command_available()` and replaced required-app preflights, removed the redundant `ls` guard, and tests full start with a failing `command()` function. Follow-up review found the optional sysctl path still used `command -v sysctl`; this slice replaces that last use and asserts neighbor sysctl tuning is actually attempted with the optional builtin unavailable.
+- On `680c482`, exact IAPP lifecycle #47398784764, XY-C1 #47398784753 and Process inventory #47398784904 were in progress at last poll. Required next step: inspect all exact-head results, including source syntax, IAPP lifecycle no-command case, and firmware Build/TRX/upload.
+- Earlier Redsocks XY-C1 #47397504290 on source SHA `1a84d69` was still at Build pending TRX/upload at the last poll. Do not claim L3 absent same-SHA Build, TRX verification and artifact upload PASS. Hardware/runtime L4 NOT VERIFIED.
 
 ## Active task
 
-### Remove optional ash command-builtin dependencies from Ralink IAPP
+### Complete IAPP ash no-command coverage
 
-Replace external applet `command -v` checks with a bounded PATH file/executable lookup; let the existing direct `ls` inventory call report its own error. Add a lifecycle regression that invokes the full start path while a failing shell function shadows the optional `command` builtin.
+All external applet checks in `trunk/user/ralinkiappd/iappd.sh` must use `iapp_command_available`; no executable `command -v` remains. The no-command lifecycle test verifies full daemon/firewall startup and that optional sysctl neighbor tuning is not silently skipped.
 
 ## Exact next actions
 
-1. Poll the exact-head IAPP lifecycle and XY-C1 Actions after the atomic change; inspect any host test/checker or cross-compile failure.
-2. Require Redsocks' exact source SHA XY-C1 Build, TRX verification and artifact upload before claiming L3. Do not treat host PASS as firmware PASS.
-3. Continue scanning remaining service entry-point shell scripts; distinguish Bash scripts, build-host scripts, comments and actual firmware `/bin/sh` execution.
-4. Keep the backup frozen and hardware/runtime L4 NOT VERIFIED.
+1. Inspect exact current-head IAPP lifecycle and Process inventory runs. A failure in the existing static no-command guard is expected to be resolved by the sysctl follow-up; verify the new exact SHA instead of assuming success.
+2. Poll the current XY-C1 Build, TRX and upload stages on the matching production-source SHA.
+3. Continue only with clearly firmware-executed shell dependencies or concrete runtime defects. Distinguish Bash scripts and host/test/vendor code.
+4. Keep the frozen backup unchanged and hardware/runtime L4 NOT VERIFIED.
 
 ## Historical note
 
