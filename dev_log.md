@@ -1,3 +1,9 @@
+## 2026-12-04 — Retry AP site surveys using each band's own result
+
+- Both 2.4 GHz and 5 GHz scan blocks checked the never-populated `wds_aplist` variable for `get_site_survey:No BssInfo`; retry output was also stored there, while later parsing consumed `wds_aplist2g` / `wds_aplist5g`. Empty survey responses therefore bypassed retries, and a retry could not update the consumed result.
+- Correct both bounded retry checks/assignments to use the matching per-band result variable. Add a regression contract requiring exactly two correct error checks and three fetch assignments (initial + two retries) per band, while forbidding the generic variable.
+- Parent main `e28f9fa3a74ed0545f09be77f0ee3374b718f0c7`. Process lifecycle/companion checks passed on this parent; XY-C1 #47414307745 was at Build #43 with TRX/artifact pending. Require exact new-head Process and XY-C1 validation. Hardware L4 NOT VERIFIED.
+
 ## 2026-12-04 — Clean AP publisher staging after destination substitution
 
 - Both identical `ap_publish_tmp_config()` copies detected a final-component symlink/non-regular destination after staging but returned without removing the private stage file and directory. A destination replacement at that check could therefore leak the stage directory on each rejected publish.

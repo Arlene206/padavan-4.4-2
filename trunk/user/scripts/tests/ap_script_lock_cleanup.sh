@@ -3,6 +3,18 @@ set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/../../../.." && pwd)
 SOURCE="$ROOT/trunk/user/scripts/files/usr/bin/ap_script.sh"
 SCAN_SOURCE="$ROOT/trunk/user/scripts/files/usr/bin/sh_ezscript.sh"
+
+# Each band must inspect and refresh its own survey snapshot for both retries.
+if grep -Fq 'echo "$wds_aplist"| grep "get_site_survey:No BssInfo"' "$SCAN_SOURCE" ||
+   grep -Fq '&& wds_aplist="$(iwpriv $radio_main get_site_survey)"' "$SCAN_SOURCE" ||
+   [ "$(grep -Fc 'echo "$wds_aplist2g"| grep "get_site_survey:No BssInfo"' "$SCAN_SOURCE")" -ne 2 ] ||
+   [ "$(grep -Fc 'echo "$wds_aplist5g"| grep "get_site_survey:No BssInfo"' "$SCAN_SOURCE")" -ne 2 ] ||
+   [ "$(grep -Fc 'wds_aplist2g="$(iwpriv $radio_main get_site_survey)"' "$SCAN_SOURCE")" -ne 3 ] ||
+   [ "$(grep -Fc 'wds_aplist5g="$(iwpriv $radio_main get_site_survey)"' "$SCAN_SOURCE")" -ne 3 ]; then
+	echo "AP survey retry must inspect and update the matching 2G/5G result variable" >&2
+	exit 1
+fi
+
 TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/ap-script-lock-test.XXXXXX")
 trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
 MONITOR_WRITE_HELPER="$TMP_DIR/ap-monitor-write-helper.sh"

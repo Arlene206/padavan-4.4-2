@@ -228,8 +228,8 @@ if [ "$ap" = "1" ] || [ "$1" = "scan" ] ; then
 	iwpriv $radio_main set SiteSurvey=1
 	sleep 1
 	wds_aplist2g="$(iwpriv $radio_main get_site_survey)"
-	[ ! -z "$(echo "$wds_aplist"| grep "get_site_survey:No BssInfo")" ] && sleep 2 && wds_aplist="$(iwpriv $radio_main get_site_survey)"
-	[ ! -z "$(echo "$wds_aplist"| grep "get_site_survey:No BssInfo")" ] && sleep 3 && wds_aplist="$(iwpriv $radio_main get_site_survey)"
+	[ ! -z "$(echo "$wds_aplist2g"| grep "get_site_survey:No BssInfo")" ] && sleep 2 && wds_aplist2g="$(iwpriv $radio_main get_site_survey)"
+	[ ! -z "$(echo "$wds_aplist2g"| grep "get_site_survey:No BssInfo")" ] && sleep 3 && wds_aplist2g="$(iwpriv $radio_main get_site_survey)"
 	aplist_n="$(echo "$wds_aplist2g" | sed -n '2p')"
 	fi
 	if [ ! -z "$(cat /tmp/ap2g5g | cut -d $ap_fenge -f1 | grep "5")" ] ; then
@@ -239,8 +239,8 @@ if [ "$ap" = "1" ] || [ "$1" = "scan" ] ; then
 	iwpriv $radio_main set SiteSurvey=1
 	sleep 1
 	wds_aplist5g="$(iwpriv $radio_main get_site_survey)"
-	[ ! -z "$(echo "$wds_aplist"| grep "get_site_survey:No BssInfo")" ] && sleep 2 && wds_aplist="$(iwpriv $radio_main get_site_survey)"
-	[ ! -z "$(echo "$wds_aplist"| grep "get_site_survey:No BssInfo")" ] && sleep 3 && wds_aplist="$(iwpriv $radio_main get_site_survey)"
+	[ ! -z "$(echo "$wds_aplist5g"| grep "get_site_survey:No BssInfo")" ] && sleep 2 && wds_aplist5g="$(iwpriv $radio_main get_site_survey)"
+	[ ! -z "$(echo "$wds_aplist5g"| grep "get_site_survey:No BssInfo")" ] && sleep 3 && wds_aplist5g="$(iwpriv $radio_main get_site_survey)"
 	aplist_n="$(echo "$wds_aplist5g" | sed -n '2p')"
 	fi
 	ap3=1
