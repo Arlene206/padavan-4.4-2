@@ -290,7 +290,7 @@ jobs:
           helper = Path("trunk/user/rc/src/miniupnpd_config_file.h").read_text()
           test = Path("trunk/user/rc/src/tests/miniupnpd_config_file.c").read_text()
           policy = Path("trunk/user/rc/src/miniupnpd_daemon_policy.h").read_text()
-firewall_policy = Path("trunk/user/rc/src/miniupnpd_firewall_restart_policy.h").read_text()
+          firewall_policy = Path("trunk/user/rc/src/miniupnpd_firewall_restart_policy.h").read_text()
           daemon_test = Path("trunk/user/rc/src/tests/miniupnpd_daemon_policy_test.c").read_text()
           daemon_source = Path("trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd.c").read_text()
           daemonizer = Path("trunk/user/miniupnpd/miniupnpd-2.x/daemonize.c").read_text()
@@ -937,7 +937,7 @@ firewall_policy = Path("trunk/user/rc/src/miniupnpd_firewall_restart_policy.h").
               "trunk/user/rc/src/rc.h",
               "trunk/user/rc/src/miniupnpd_config_file.h",
               "trunk/user/rc/src/tests/miniupnpd_config_file.c",
-              "trunk/user/rc/src/miniupnpd_daemon_policy.h"
+              "trunk/user/rc/src/miniupnpd_daemon_policy.h",
               "trunk/user/rc/src/miniupnpd_firewall_restart_policy.h",
               "trunk/user/rc/src/tests/miniupnpd_daemon_policy_test.c",
               "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd.c",

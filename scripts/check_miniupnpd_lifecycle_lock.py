@@ -160,8 +160,26 @@ assert "if (is_ap_mode)" in firewall_rules
 assert "*router_mode = 1;" in firewall_rules
 assert "start_firewall_ex()" in firewall_rules
 firewall_wrapper = compact(body(NET, "restart_firewall(void)"))
-assert "restart_firewall_rules(&router_mode)" in firewall_wrapper
-assert "firewall_status == 0 ? update_upnp() : update_upnp_no_start()" in firewall_wrapper
+assert "return restart_firewall_with_upnp_lifecycle_lock();" in firewall_wrapper
+
+guarded_firewall_restart = compact(
+    body(SERVICES, "restart_firewall_with_upnp_lifecycle_lock(void)")
+)
+assert "miniupnpd_lifecycle_lock_acquire()" in guarded_firewall_restart
+assert "miniupnpd_process_presence(&scan_error)" in guarded_firewall_restart
+assert "miniupnpd_firewall_restart_preflight_status(" in guarded_firewall_restart
+assert "restart_firewall_rules(&router_mode)" in guarded_firewall_restart
+assert "update_upnp_locked(1)" in guarded_firewall_restart
+assert "update_upnp_locked(0)" in guarded_firewall_restart
+assert "miniupnpd_lifecycle_lock_finish(" in guarded_firewall_restart
+assert (
+    guarded_firewall_restart.index("miniupnpd_lifecycle_lock_acquire()")
+    < guarded_firewall_restart.index("miniupnpd_process_presence(&scan_error)")
+    < guarded_firewall_restart.index("miniupnpd_firewall_restart_preflight_status(")
+    < guarded_firewall_restart.index("restart_firewall_rules(&router_mode)")
+    < guarded_firewall_restart.index("update_upnp_locked(")
+    < guarded_firewall_restart.rindex("miniupnpd_lifecycle_lock_finish(")
+)
 
 start = compact(body(SERVICES, "start_upnp_locked(void)"))
 assert "miniupnpd_process_presence(&scan_error)" in start

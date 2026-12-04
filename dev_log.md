@@ -1,3 +1,10 @@
+## 2026-12-04 — Repair the remaining MiniUPnP workflow and lifecycle contracts
+
+- On commit `494c052049d21462a7e5be6e70d65561026f1aff`, the Process lifecycle checker still had two assertions that expected firewall restore and UPnP refresh inside `net.c::restart_firewall()`; update them to verify the actual locked helper and its preflight/restore/refresh/unlock sequence.
+- The MiniUPnP config workflow change in the same commit introduced two Python-contract defects: the `firewall_policy` read lost its YAML block indentation, and a missing comma concatenated two expected source paths. The corresponding workflow run had no jobs and failed immediately. Corrected both.
+- The process and XY-C1 workflow compile commands now include `trunk/user/shared/src` for the focused process-inventory header; their push/PR path filters already include the dedicated preflight header from `494c052`.
+- These are test/workflow corrections only. Exact-head Process lifecycle, MiniUPnP config, Firewall Startup and XY-C1 runs are required before declaring the slice green or L3; no hardware L4 result is claimed.
+
 ## 2026-12-04 — Update MiniUPnP config and focused test build contracts
 
 - Exact-head Firewall Startup run `47250893354` on `1deb9474183d29def460178db4381302db2ad02f` passed after the duplicate WAN/RC source contract was moved to the lock-held helper. USB modem WDM/NDIS, AI handoff, 802.1x, WAN route and WAN DHCP callback regressions also passed on that SHA.
