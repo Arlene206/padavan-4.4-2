@@ -191,7 +191,7 @@ static int nvram_ipv6_type = 0;
 static unsigned int rc_deferred_hotplug_retry_mask = 0;
 
 static int
-nvram_restore_defaults(void)
+nvram_restore_defaults(int *optional_status)
 {
 	int restore_defaults;
 	int need_commit, ipv6_type_status;
@@ -204,6 +204,12 @@ nvram_restore_defaults(void)
 	char lan_mac[] = "FFFF";
 	unsigned char buffer[2] = {0};
 	int i_offset = get_wired_mac_e2p_offset(0) + 4;
+
+	if (!optional_status) {
+		errno = EINVAL;
+		return -1;
+	}
+	*optional_status = 0;
 
 	if (flash_mtd_read(MTD_PART_NAME_FACTORY, i_offset, buffer, 2) == 0)
 		snprintf(lan_mac, sizeof(lan_mac), "%02X%02X",
@@ -242,6 +248,8 @@ nvram_restore_defaults(void)
 			   "cannot apply kernel console log level (status=%d)",
 			   console_loglevel_status);
 	}
+	/* Optional console verbosity failures degrade boot without blocking router setup. */
+	*optional_status = console_loglevel_status;
 
 	/* Load modem settings as one checked pair so a backend error cannot
 	 * become a false zero baseline for a later destructive module reload. */
@@ -4020,6 +4028,7 @@ int
 init_router(void)
 {
 	int log_remote, is_ap_mode, nvram_need_commit;
+	int nvram_restore_optional_status = 0;
 	char *log_remote_nvram_value = NULL;
 	const char *log_remote_value = NULL;
 	int log_remote_api_result, log_remote_saved_errno, log_remote_status;
@@ -4063,7 +4072,7 @@ init_router(void)
 		return INIT_ROUTER_RESULT_FATAL;
 	}
 
-	nvram_need_commit = nvram_restore_defaults();
+	nvram_need_commit = nvram_restore_defaults(&nvram_restore_optional_status);
 	if (nvram_need_commit < 0) {
 		logmessage(LOGNAME, "Router initialization stopped: NVRAM defaults are not trustworthy");
 		return INIT_ROUTER_RESULT_FATAL;
@@ -4127,8 +4136,12 @@ init_router(void)
 	boot_modules_status = rc_first_service_start_status(
 		boot_modules_status, load_ipset_modules());
 #endif
+	/* Preserve optional setup failures in chronological first-error order. */
+	boot_services_status = nvram_restore_optional_status;
 	boot_services_status = rc_first_service_start_status(
-		rwfs_mount_status, boot_modules_status);
+		boot_services_status, rwfs_mount_status);
+	boot_services_status = rc_first_service_start_status(
+		boot_services_status, boot_modules_status);
 	if (boot_modules_status != 0)
 		logmessage(LOGNAME,
 			   "Router initialization continuing with one or more unavailable hardware modules (first status=%d)",

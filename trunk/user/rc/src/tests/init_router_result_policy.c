@@ -43,6 +43,27 @@ test_reserved_sigusr2_block_failure_degrades_without_gating_router(void)
 	       INIT_ROUTER_RESULT_FATAL);
 }
 
+static void
+test_optional_nvram_restore_failure_degrades_without_gating_router(void)
+{
+	int boot_services_status = 0;
+	int router_status;
+
+	/* Console loglevel read/apply is optional, but its failure is observable. */
+	boot_services_status = init_router_result_first_error(
+		boot_services_status, EACCES);
+	boot_services_status = init_router_result_first_error(
+		boot_services_status, EIO);
+	assert(boot_services_status == EACCES);
+
+	router_status = init_router_result_from_boot_status(boot_services_status);
+	assert(router_status == INIT_ROUTER_RESULT_DEGRADED);
+	assert(init_router_status_is_ready(router_status));
+	assert(init_router_result_merge_boot_status(
+		       INIT_ROUTER_RESULT_FATAL, boot_services_status) ==
+	       INIT_ROUTER_RESULT_FATAL);
+}
+
 int
 main(void)
 {
@@ -78,6 +99,7 @@ main(void)
 
 	test_console_failure_degrades_without_blocking_router();
 	test_reserved_sigusr2_block_failure_degrades_without_gating_router();
+	test_optional_nvram_restore_failure_degrades_without_gating_router();
 
 	assert(init_router_result_from_boot_status(0) == INIT_ROUTER_RESULT_READY);
 	assert(init_router_result_from_boot_status(EIO) == INIT_ROUTER_RESULT_DEGRADED);

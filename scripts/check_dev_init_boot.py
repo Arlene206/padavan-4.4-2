@@ -300,6 +300,16 @@ clock_init = c_function(init, "init_time(void)")
 sysctl = c_function(init, "init_sysctl(void)")
 sysctl_recorder = c_function(init, "init_sysctl_record_status(")
 router = c_function(rc, "init_router(void)")
+restore_defaults = c_function(rc, "nvram_restore_defaults(int *optional_status)")
+assert "if (!optional_status)" in restore_defaults
+assert "*optional_status = 0;" in restore_defaults
+assert "*optional_status = console_loglevel_status;" in restore_defaults
+assert "nvram_restore_defaults(&nvram_restore_optional_status)" in router
+assert "boot_services_status = nvram_restore_optional_status;" in router
+restore_status_merge = router.index("boot_services_status = nvram_restore_optional_status;")
+rwfs_status_merge = router.index("boot_services_status, rwfs_mount_status)", restore_status_merge)
+module_status_merge = router.index("boot_services_status, boot_modules_status)", rwfs_status_merge)
+assert restore_status_merge < rwfs_status_merge < module_status_merge
 rtl_switch = (root / "trunk/user/rc/src/switch_rtl8367.c").read_text()
 mtk_switch = (root / "trunk/user/rc/src/switch_mtk_esw.c").read_text()
 switch_policy = (root / "trunk/user/rc/src/switch_device_node_policy.h").read_text()
