@@ -305,21 +305,26 @@ static void
 dl_handle_link_usb(int force_update)
 {
 	int front_led_usb = nvram_get_int("front_led_usb");
+	int usb_status;
 
 	switch (front_led_usb)
 	{
 	case 2:
-		dl_status_usb = has_usb_devices();
+		usb_status = has_usb_devices();
 		break;
 	case 1:
-		dl_status_usb = is_usb_storage_mounted();
+		usb_status = is_usb_storage_mounted();
 		break;
 	case 0:
-		dl_status_usb = 0;
+		usb_status = 0;
 		break;
 	default:
 		return;
 	}
+
+	/* An unreadable inventory is UNKNOWN; keep the last successful LED state. */
+	if (usb_status >= 0)
+		dl_status_usb = usb_status;
 
 	if (dl_status_usb_old != dl_status_usb || force_update) {
 		dl_status_usb_old = dl_status_usb;

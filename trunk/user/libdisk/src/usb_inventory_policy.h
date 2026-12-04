@@ -3,6 +3,7 @@
 
 #include <errno.h>
 #include <stddef.h>
+#include <stdio.h>
 #include <string.h>
 #include <sys/types.h>
 
@@ -170,6 +171,94 @@ usb_inventory_parse_decimal_attribute(const char *text, unsigned long maximum,
 	*value = parsed;
 	errno = 0;
 	return 0;
+}
+
+/*
+ * Map a physical root-hub port to the board's USB LED bit. Invalid ports are
+ * errors, not aliases for port zero.
+ */
+static inline int
+usb_inventory_root_port_bit(unsigned long port, int port_swap)
+{
+	if (port_swap != 0 && port_swap != 1) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (port > 1) {
+		errno = ERANGE;
+		return -1;
+	}
+	if (port == 0)
+		return port_swap ? 0x2 : 0x1;
+	return port_swap ? 0x1 : 0x2;
+}
+
+/*
+ * Read the complete usbfs debug inventory before publishing a presence mask.
+ * Return -1 for unavailable, empty, truncated or malformed snapshots. A
+ * root-port mask is used on dual-port boards; otherwise any child device is
+ * sufficient. Never stop at the first match because a late read error would
+ * make the observed topology incomplete.
+ */
+static inline int
+usb_inventory_scan_bus_presence(FILE *stream, int root_port_mask,
+                                 int port_swap)
+{
+	char line[256];
+	unsigned int topology_rows = 0;
+	int found = 0;
+
+	if (!stream || (root_port_mask != 0 && root_port_mask != 1) ||
+	    (port_swap != 0 && port_swap != 1) ||
+	    (!root_port_mask && port_swap)) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	while (fgets(line, sizeof(line), stream)) {
+		unsigned long parent, port;
+
+		if (!strchr(line, '\n')) {
+			errno = EIO;
+			return -1;
+		}
+		if (line[0] != 'T')
+			continue;
+
+		++topology_rows;
+		if (usb_inventory_parse_unsigned_field(
+			    line, "Prnt=", 10, 127, 0, &parent) != 0)
+			return -1;
+
+		if (root_port_mask) {
+			int bit;
+
+			if (parent != 1)
+				continue;
+			if (usb_inventory_parse_unsigned_field(
+				    line, "Port=", 10, 1, 0, &port) != 0)
+				return -1;
+			bit = usb_inventory_root_port_bit(port, port_swap);
+			if (bit < 0)
+				return -1;
+			found |= bit;
+		} else if (parent > 0) {
+			found = 1;
+		}
+	}
+
+	if (ferror(stream)) {
+		if (!errno)
+			errno = EIO;
+		return -1;
+	}
+	if (topology_rows == 0) {
+		errno = EIO;
+		return -1;
+	}
+
+	errno = 0;
+	return found;
 }
 
 #endif

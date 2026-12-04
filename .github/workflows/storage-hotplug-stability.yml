@@ -74,6 +74,7 @@ on:
       - "trunk/user/libdisk/src/disk_inventory_policy.h"
       - "trunk/user/libdisk/src/dev_info.c"
       - "trunk/user/libdisk/src/usb_info.c"
+      - "trunk/user/rc/src/detect_link.c"
       - "trunk/user/libdisk/src/usb_inventory_policy.h"
       - "trunk/user/libdisk/src/tests/usb_inventory_policy.c"
       - "trunk/user/libdisk/src/tests/disk_inventory_policy.c"
@@ -208,6 +209,7 @@ on:
       - "trunk/user/libdisk/src/disk_inventory_policy.h"
       - "trunk/user/libdisk/src/dev_info.c"
       - "trunk/user/libdisk/src/usb_info.c"
+      - "trunk/user/rc/src/detect_link.c"
       - "trunk/user/libdisk/src/usb_inventory_policy.h"
       - "trunk/user/libdisk/src/tests/usb_inventory_policy.c"
       - "trunk/user/libdisk/src/tests/disk_inventory_policy.c"
@@ -1204,6 +1206,9 @@ jobs:
           usb_inventory_policy = (libdisk_dir / "usb_inventory_policy.h").read_text()
           usb_inventory_test = (libdisk_dir / "tests/usb_inventory_policy.c").read_text()
           usb_info = (libdisk_dir / "usb_info.c").read_text()
+          usb_presence_scan = usb_info[usb_info.index("int has_usb_devices(void)"):usb_info.index("usb_info_t *get_usb_info(void)")]
+          detect_link = Path("trunk/user/rc/src/detect_link.c").read_text()
+          usb_led_handler = detect_link[detect_link.index("dl_handle_link_usb(int force_update)"):detect_link.index("static void\ndl_on_timer(void)")]
           usb_numeric_accessors = usb_info[usb_info.index("int get_usb_devnum("):usb_info.index("char *get_usb_interface_class(")]
           usb_param_reader = usb_info[usb_info.index("char *get_usb_param("):usb_info.index("char *get_usb_vid(")]
           libdisk = (libdisk_dir / "disk_initial.c").read_text()
@@ -1877,6 +1882,15 @@ jobs:
           assert "usb_inventory_parse_decimal_attribute(" in usb_numeric_accessors
           assert "atoi(buf)" not in usb_numeric_accessors
           assert "test_usb_sysfs_numeric_attributes_are_strict" in usb_inventory_test
+          assert "usb_inventory_scan_bus_presence(" in usb_presence_scan
+          assert "ferror(stream)" in usb_inventory_policy
+          assert "topology_rows == 0" in usb_inventory_policy
+          assert "test_usb_bus_presence_scans_complete_topology" in usb_inventory_test
+          assert "usb_status = has_usb_devices();" in usb_led_handler
+          assert "usb_status = is_usb_storage_mounted();" in usb_led_handler
+          assert "if (usb_status >= 0)" in usb_led_handler
+          assert "dl_status_usb = usb_status;" in usb_led_handler
+          assert "dl_status_usb = has_usb_devices();" not in usb_led_handler
           assert "usb_inventory_snapshot_is_complete(" in usb_param_reader
           assert "ferror(fp)" in usb_param_reader
           assert "fclose(fp)" in usb_param_reader
@@ -2175,6 +2189,7 @@ jobs:
               "trunk/user/rc/src/tests/storage_partition_probe.c",
               "trunk/user/libdisk/src/dev_info.c",
               "trunk/user/libdisk/src/usb_info.c",
+              "trunk/user/rc/src/detect_link.c",
               "trunk/user/libdisk/src/usb_inventory_policy.h",
               "trunk/user/libdisk/src/tests/usb_inventory_policy.c",
               "trunk/user/libdisk/src/disk_initial.c",

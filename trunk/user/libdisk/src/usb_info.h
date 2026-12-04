@@ -88,6 +88,7 @@ extern int  isSerialInterface(const char *interface_class);
 extern int  isACMInterface(const char *interface_class, const char *interface_subclass);
 extern int  isStorageInterface(const char *interface_class);
 
+/* USB-port presence mask; -1 means the complete usbfs inventory is unknown. */
 extern int  has_usb_devices(void);
 extern usb_info_t *get_usb_info(void);
 extern void free_usb_info(usb_info_t *usb_info_list);

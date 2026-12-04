@@ -168,6 +168,91 @@ test_usb_sysfs_numeric_attributes_are_strict(void)
 	assert(errno == EINVAL);
 }
 
+static int
+scan_usb_bus_text(const char *contents, int root_port_mask, int port_swap)
+{
+	FILE *stream = tmpfile();
+	int result;
+
+	assert(stream != NULL);
+	assert(fputs(contents, stream) >= 0);
+	rewind(stream);
+	result = usb_inventory_scan_bus_presence(
+		stream, root_port_mask, port_swap);
+	assert(fclose(stream) == 0);
+	return result;
+}
+
+static void
+test_usb_bus_presence_scans_complete_topology(void)
+{
+	const char *root_hub =
+		"T: Bus=01 Lev=01 Prnt=00 Port=00 Cnt=00 Dev#=  1 Spd=480 MxCh=2\n";
+	const char *port_zero =
+		"T: Bus=01 Lev=02 Prnt=01 Port=00 Cnt=01 Dev#=  2 Spd=480 MxCh=0\n";
+	const char *port_one =
+		"T: Bus=01 Lev=02 Prnt=01 Port=01 Cnt=01 Dev#=  3 Spd=480 MxCh=0\n";
+	const char *hub_child =
+		"T: Bus=01 Lev=03 Prnt=02 Port=00 Cnt=01 Dev#=  4 Spd=480 MxCh=0\n";
+	char full[512];
+
+	assert(usb_inventory_root_port_bit(0, 0) == 0x1);
+	assert(usb_inventory_root_port_bit(1, 0) == 0x2);
+	assert(usb_inventory_root_port_bit(0, 1) == 0x2);
+	assert(usb_inventory_root_port_bit(1, 1) == 0x1);
+	errno = 0;
+	assert(usb_inventory_root_port_bit(2, 0) == -1);
+	assert(errno == ERANGE);
+	errno = 0;
+	assert(usb_inventory_root_port_bit(0, 2) == -1);
+	assert(errno == EINVAL);
+
+	assert(scan_usb_bus_text(root_hub, 1, 0) == 0);
+	assert(scan_usb_bus_text(port_zero, 1, 0) == 0x1);
+	assert(scan_usb_bus_text(port_one, 1, 0) == 0x2);
+	assert(scan_usb_bus_text(port_zero, 1, 1) == 0x2);
+	assert(scan_usb_bus_text(port_one, 1, 1) == 0x1);
+	assert(scan_usb_bus_text(hub_child, 1, 0) == 0);
+	assert(scan_usb_bus_text(hub_child, 0, 0) == 1);
+
+	snprintf(full, sizeof(full), "%s%s%s", root_hub, port_zero, port_one);
+	assert(scan_usb_bus_text(full, 1, 0) == 0x3);
+	/* A malformed row after both ports are seen still invalidates the scan. */
+	{
+		char late_bad[640];
+		snprintf(late_bad, sizeof(late_bad), "%sT: Bus=01 Prnt=x Port=00\n", full);
+		errno = 0;
+		assert(scan_usb_bus_text(late_bad, 1, 0) == -1);
+		assert(errno == EPROTO);
+	}
+
+	errno = 0;
+	assert(scan_usb_bus_text("", 1, 0) == -1);
+	assert(errno == EIO);
+	errno = 0;
+	assert(scan_usb_bus_text("H: Bus=01\n", 1, 0) == -1);
+	assert(errno == EIO);
+	errno = 0;
+	assert(scan_usb_bus_text("T: Bus=01 Prnt=00 Port=00", 1, 0) == -1);
+	assert(errno == EIO);
+	errno = 0;
+	assert(scan_usb_bus_text(
+		"T: Bus=01 Prnt=01 Port=02 Cnt=01 Dev#= 2\n", 1, 0) == -1);
+	assert(errno == ERANGE);
+	errno = 0;
+	assert(scan_usb_bus_text(
+		"T: Bus=01 Prnt=01 Cnt=01 Dev#= 2\n", 1, 0) == -1);
+	assert(errno == EPROTO);
+	errno = 0;
+	assert(scan_usb_bus_text(
+		"T: Bus=01 Prnt=x Port=00\n", 1, 0) == -1);
+	assert(errno == EPROTO);
+	errno = 0;
+	assert(scan_usb_bus_text(
+		"T: Bus=01 Prnt=01 Port=00\n", 0, 1) == -1);
+	assert(errno == EINVAL);
+}
+
 int
 main(void)
 {
@@ -175,6 +260,7 @@ main(void)
 	test_readlink_results_fail_closed();
 	test_usb_bus_integer_fields_are_strict();
 	test_usb_sysfs_numeric_attributes_are_strict();
-	puts("USB inventory, readlink and strict USB numeric field policies: PASS");
+	test_usb_bus_presence_scans_complete_topology();
+	puts("USB inventory, readlink, numeric and complete bus presence policies: PASS");
 	return 0;
 }

@@ -560,48 +560,35 @@ int isStorageInterface(const char *interface_class)
 int has_usb_devices(void)
 {
 	FILE *fp;
-	int id_parent, dev_found;
-	char line[128];
+	int result, saved_errno, close_status, close_errno;
 
 	fp = fopen(USB_BUS_PATH, "r");
-	if (!fp)
-		return 0;
-
-	dev_found = 0;
-	while (fgets(line, sizeof(line), fp)) {
-		if (line[0] != 'T')
-			continue;
-		
-		id_parent = get_param_int(line, "Prnt=", 10, -1);
-#if defined(CONFIG_USB_SUPPORT)
-		if (id_parent == 1) {
-			int id_port = get_param_int(line, "Port=", 10, 0);
-#if BOARD_USB_PORT_SWAP
-			id_port = (id_port) ? 0 : 1;
-#endif
-			switch (id_port)
-			{
-			case 0:
-				dev_found |= 0x1;
-				break;
-			case 1:
-				dev_found |= 0x2;
-				break;
-			}
-			if ((dev_found & 0x3) == 0x3)
-				break;
-		}
-#else
-		if (id_parent > 0) {
-			dev_found = 1;
-			break;
-		}
-#endif
+	if (!fp) {
+		if (!errno)
+			errno = EIO;
+		return -1;
 	}
 
-	fclose(fp);
+#if defined(CONFIG_USB_SUPPORT)
+	result = usb_inventory_scan_bus_presence(fp, 1, BOARD_USB_PORT_SWAP);
+#else
+	result = usb_inventory_scan_bus_presence(fp, 0, 0);
+#endif
+	saved_errno = result < 0 ? (errno ? errno : EIO) : 0;
 
-	return dev_found;
+	errno = 0;
+	close_status = fclose(fp);
+	close_errno = errno;
+	if (close_status != 0 && result >= 0) {
+		result = -1;
+		saved_errno = close_errno ? close_errno : EIO;
+	}
+
+	if (result < 0)
+		errno = saved_errno ? saved_errno : EIO;
+	else
+		errno = 0;
+	return result;
 }
 
 usb_info_t *get_usb_info(void)
