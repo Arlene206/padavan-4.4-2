@@ -7,6 +7,11 @@
 #include <sys/types.h>
 #include <unistd.h>
 #include "service_wait_policy.h"
+#include "rc_io_retry_policy.h"
+
+#ifndef VPN_SERVER_LIFECYCLE_LOCK_OPEN
+#define VPN_SERVER_LIFECYCLE_LOCK_OPEN rc_io_system_open_with_mode
+#endif
 #include "lifecycle_lock_retry_policy.h"
 
 #define VPN_SERVER_LIFECYCLE_LOCK_FILE "/tmp/.vpns.lifecycle.lock"
@@ -28,7 +33,10 @@ vpn_server_lifecycle_lock_acquire_path(const char *path, unsigned int wait_secon
 		errno = EINVAL;
 		return -1;
 	}
-	fd = open(path, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, S_IRUSR | S_IWUSR);
+	fd = rc_io_open_with_mode_retry(path,
+			O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC,
+			S_IRUSR | S_IWUSR,
+			VPN_SERVER_LIFECYCLE_LOCK_OPEN, NULL);
 	if (fd < 0)
 		return -1;
 	if (fstat(fd, &st) != 0)

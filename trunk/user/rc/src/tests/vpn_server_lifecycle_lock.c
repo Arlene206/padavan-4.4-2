@@ -7,6 +7,29 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include "rc_io_retry_policy.h"
+
+static unsigned int test_lifecycle_open_eintr_remaining;
+static unsigned int test_lifecycle_open_calls;
+
+static int
+test_lifecycle_lock_open(const char *path, int flags, mode_t mode,
+                         void *context)
+{
+	(void)context;
+	assert(path != NULL && path[0] != '\0');
+	assert(flags == (O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC));
+	assert(mode == (mode_t)(S_IRUSR | S_IWUSR));
+	++test_lifecycle_open_calls;
+	if (test_lifecycle_open_eintr_remaining > 0) {
+		--test_lifecycle_open_eintr_remaining;
+		errno = EINTR;
+		return -1;
+	}
+	return open(path, flags, mode);
+}
+
+#define VPN_SERVER_LIFECYCLE_LOCK_OPEN test_lifecycle_lock_open
 #include "vpn_server_lifecycle_lock.h"
 
 static void write_byte(int fd, char byte)
@@ -26,7 +49,7 @@ static char read_byte(int fd)
 int main(void)
 {
 	char dir[] = "/tmp/vpns-lock-test.XXXXXX";
-	char path[256], hard[256], sym[256], target[256];
+	char path[256], hard[256], sym[256], target[256], failed_open[256];
 	struct stat before, after;
 	int p2c[2], c2p[2], lockfd, childfd, status;
 	pid_t child;
@@ -39,9 +62,21 @@ int main(void)
 	assert(snprintf(hard,sizeof(hard),"%s/hard",dir)>0);
 	assert(snprintf(sym,sizeof(sym),"%s/sym",dir)>0);
 	assert(snprintf(target,sizeof(target),"%s/target",dir)>0);
+	assert(snprintf(failed_open,sizeof(failed_open),"%s/failed-open",dir)>0);
 
+	test_lifecycle_open_eintr_remaining = 3;
+	test_lifecycle_open_calls = 0;
 	lockfd=vpn_server_lifecycle_lock_acquire_path(path,0);
 	assert(lockfd>=0 && fstat(lockfd,&before)==0);
+	assert(test_lifecycle_open_calls == 4);
+
+	test_lifecycle_open_eintr_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
+	test_lifecycle_open_calls = 0;
+	errno = 0;
+	assert(vpn_server_lifecycle_lock_acquire_path(failed_open,0)==-1 && errno==EINTR);
+	assert(test_lifecycle_open_calls == RC_IO_MAX_EINTR_RETRIES + 1U);
+	assert(access(failed_open,F_OK)==-1 && errno==ENOENT);
+	test_lifecycle_open_eintr_remaining = 0;
 	assert(S_ISREG(before.st_mode) && before.st_uid==geteuid());
 	assert(before.st_nlink==1 && (before.st_mode&0777)==0600);
 	assert(vpn_server_lifecycle_lock_release(lockfd)==0);

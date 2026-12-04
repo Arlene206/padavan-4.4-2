@@ -133,6 +133,7 @@ route_status_policy=read("trunk/user/rc/src/route_status_policy.h")
 route_status_test=read("trunk/user/rc/src/tests/route_status_policy.c")
 rc_header=read("trunk/user/rc/src/rc.h")
 lock=read("trunk/user/rc/src/vpn_server_lifecycle_lock.h")
+lifecycle_lock_test=read("trunk/user/rc/src/tests/vpn_server_lifecycle_lock.c")
 lease_lock=read("trunk/user/rc/src/vpn_server_lease_lock.h")
 lease_lock_test=read("trunk/user/rc/src/tests/vpn_server_lease_lock.c")
 lease_policy=read("trunk/user/rc/src/vpn_server_lease_policy.h")
@@ -431,6 +432,17 @@ require("lease_test_write_eintr_remaining = 3" in lease_policy_test and
         "VPN lease append EINTR regression must cover progress and retry exhaustion")
 
 require("attempt++ >= wait_seconds" in lock,"lock retry must be bounded")
+lifecycle_lock_open=body(lock,"vpn_server_lifecycle_lock_acquire_path(")
+ordered(lifecycle_lock_open, [
+    "rc_io_open_with_mode_retry(path,",
+    "VPN_SERVER_LIFECYCLE_LOCK_OPEN",
+    "if (fd < 0)",
+    "fstat(fd, &st)"
+], "VPN lifecycle lock open retries interrupted O_CREAT safely")
+require("test_lifecycle_open_eintr_remaining = 3" in lifecycle_lock_test and
+        "RC_IO_MAX_EINTR_RETRIES + 1U" in lifecycle_lock_test and
+        "VPN_SERVER_LIFECYCLE_LOCK_OPEN test_lifecycle_lock_open" in lifecycle_lock_test,
+        "VPN lifecycle lock open EINTR regression missing")
 
 s=body(vpn,"start_vpn_server(void)")
 sp=body(vpn,"start_vpn_server_locked(void)")
