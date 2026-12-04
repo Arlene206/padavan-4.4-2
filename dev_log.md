@@ -1,3 +1,9 @@
+## 2026-12-04 — Load PPP lease-lock regression fixture in OpenVPN checker
+
+- Exact OpenVPN workflow #47397215760 on commit 84d37d2 reached all credential/config runtime checks and the shared OpenVPN lease lock runtime test, then failed in the source checker with `NameError: lease_lock_ppp_test is not defined`. The static assertion had been added without loading the new PPP-only lock test into the checker namespace.
+- Add the missing read() binding beside the existing lock test bindings. The checker continues to assert the PPP-only branch calls the factored trusted-/tmp predicate and its dedicated test covers metadata rejection. No production behavior changes.
+- VPN server lifecycle #47396887064, Process inventory #47396886776, HTTPD security #47396886876 and NVRAM transaction audit #47396886798 on the production source SHA 68c2946 all completed SUCCESS. OpenVPN exact checker rerun is pending on this commit. Hardware/runtime L4 NOT VERIFIED.
+
 ## 2026-12-04 — Remove Redsocks optional ash command-builtin preflights
 
 - Source review found two executable `command -v` calls in `trunk/user/redsocks/redsocks.sh`: one before the procfs `ls` scan, another before marker-parent `stat`. The firmware BusyBox configuration omits `CONFIG_ASH_CMDCMD`; ash therefore lacks this optional builtin. Both preflights could force valid Redsocks process/marker checks to fail even though the following external applet invocation already reports missing tools.

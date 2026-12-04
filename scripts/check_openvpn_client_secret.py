@@ -34,6 +34,7 @@ def ordered(source: str, tokens: tuple[str, ...], label: str) -> None:
 source = read("trunk/user/rc/src/vpn_openvpn.c")
 vpn_server = read("trunk/user/rc/src/vpn_server.c")
 lease_lock_test = read("trunk/user/rc/src/tests/vpn_server_lease_lock.c")
+lease_lock_ppp_test = read("trunk/user/rc/src/tests/vpn_server_lease_lock_ppp.c")
 rc_header = read("trunk/user/rc/src/rc.h")
 helper = read("trunk/user/rc/src/openvpn_client_secret_file.h")
 sync_helper = read("trunk/user/rc/src/config_file_sync.h")
