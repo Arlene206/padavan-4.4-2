@@ -4,24 +4,26 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-04 UTC
 
-- Current main at this checkpoint: `82d63b7aabd54011570bf82475b1e304f287846d`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Current main: `48d7731f818b21368dae5c20bef445366e5d1256` (documentation-only descendant of product-source commit `5d9a228f172d769151965d73b24b096c8b14866c`). Product code did not change in documentation commit `48d7731`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
 - Ralink 2.4 GHz SKU transaction activation fix: source commit `b9f423797a2b76471b2415fe80c9b3ec95795673`. The unbraced 5 GHz `if (is_aband)` had left transaction activation unconditional, so 2.4 GHz generation could commit an inactive transaction. Ralink #47424161244 PASS and XY-C1 #47424161206 Build, TRX verification and artifact upload all PASS on that exact source SHA. Physical wireless L4 NOT VERIFIED.
-- VPN client route configuration fix: source commit `5e7f63b29e3c63c5a568392baa6a48163ce39b0c`. Five related keys (`vpnc_dgw`, `vpnc_rnet`, `vpnc_rmsk`, `lan_ipaddr`, `lan_netmask`) are now copied under one checked NVRAM transaction; cache-backed values are copied before the next get, and read/close errors invalidate the full tuple. Local LAN netmasks used for subnet-overlap checks must be contiguous. GNU89 regression coverage includes cache reuse, absent keys, invalid arguments, begin/read/end failures and tuple invalidation.
-- VPN validation: lifecycle #47426864268 completed SUCCESS on checker descendant `06307860e8164fe87f5a465d4b45d1f4d2942ca1`; WAN route #47426961301 completed SUCCESS on `854866db666c7aebc54667ce86212af80eb3fc37`; NVRAM transaction boundary #47426230056 completed SUCCESS on source `5e7f63b`. The XY-C1 run #47427259062 on production tree `5d9a228f172d769151965d73b24b096c8b14866c` includes the VPN and firewall source changes; its production-input detector passed and Build XY-C1 (#43) was IN_PROGRESS at last poll, with TRX (#44) and artifact upload (#45) pending.
-- Firewall restore rollback now preserves the initiating errno across snapshot cleanup and rollback. Exact-head firewall regression #47427258994 completed SUCCESS on `5d9a228f172d769151965d73b24b096c8b14866c`. The corrected FULLCONENAT lifecycle suite #47427664214 completed SUCCESS on documentation/checker descendant `82d63b7aabd54011570bf82475b1e304f287846d`, including the static contract and MT7621 MIPS32r2 object build.
-- Host-only CI on `82d63b7`: AI handoff documentation #47427664109, workflow file-size guard #47427664062, 802.1x #47427664127, MiniUPnP select #47427664100, NFQUEUE #47427664091, and UDP receive #47427664339 all completed SUCCESS.
-- XY-C1 #47426961105 on `854866d` was host-only SUCCESS because that commit changed only the WAN workflow; Build/TRX/artifact were skipped. It is not firmware L3. The active same-source production build is #47427259062 on `5d9a228`.
-- Hardware/router L4 remains NOT VERIFIED. The older XY-C1 run #47426229998 on `5e7f63b` also remained IN_PROGRESS at Build at last poll; prefer the later full production-tree run #47427259062 for L3 evidence.
+- VPN client route fix: source commit `5e7f63b29e3c63c5a568392baa6a48163ce39b0c`. Five related NVRAM keys (`vpnc_dgw`, `vpnc_rnet`, `vpnc_rmsk`, `lan_ipaddr`, `lan_netmask`) are copied under one checked transaction; each cache-backed value is copied before the next get, and read/close errors invalidate the complete tuple. Local LAN masks used for overlap checks must be contiguous. Regression coverage includes coherent generations, cache reuse, missing keys, invalid args, begin/read/end failures and tuple invalidation.
+- VPN validation: lifecycle #47426864268 SUCCESS on checker descendant `06307860e8164fe87f5a465d4b45d1f4d2942ca1`; WAN route #47426961301 SUCCESS on `854866db666c7aebc54667ce86212af80eb3fc37`; NVRAM transaction audit #47426230056 SUCCESS on source `5e7f63b`. XY-C1 #47426229998 on exact VPN source `5e7f63b` completed SUCCESS: production-input detector, Build #43, TRX #44 and artifact upload #45 all PASS. VPN source L3 VERIFIED for that exact source tree; MIPS/router runtime L4 is not verified.
+- Firewall restore rollback preserves the initiating errno across snapshot cleanup and rollback. Exact-head firewall regression #47427258994 SUCCESS on `5d9a228f172d769151965d73b24b096c8b14866c`. Corrected FULLCONENAT lifecycle #47427664214 SUCCESS on checker/docs descendant `82d63b7aabd54011570bf82475b1e304f287846d`, including the static contract, namespace regression and MT7621 MIPS32r2 object build.
+- Current full product-tree XY-C1 #47427259062 is still IN_PROGRESS on `5d9a228`: firmware-input detector #42 PASS; Build XY-C1 #43 IN_PROGRESS; TRX verification #44 and artifact upload #45 pending. This is the next validation gate for combined VPN + firewall product source. Do not claim combined-tree L3 yet.
+- Host actions on docs descendant `82d63b7` all PASS: FULLCONENAT #47427664214, AI handoff #47427664109, workflow size guard #47427664062, 802.1x #47427664127, MiniUPnP select #47427664100, NFQUEUE #47427664091 and UDP receive #47427664339. AI handoff check on current docs commit #47428077681 also PASS.
+- XY-C1 #47426961105 on `854866d` was host-only SUCCESS with Build/TRX/artifact skipped because the commit changed only the WAN workflow; it is not L3. The later production-source run #47427259062 is the relevant current build.
+- Hardware/router L4 remains NOT VERIFIED.
 
 ## Active task
 
-Complete XY-C1 validation for the production source tree `5d9a228f172d769151965d73b24b096c8b14866c`. The detector step #42 passed; Build XY-C1 #43 is running and TRX verification #44 plus artifact upload #45 are pending. Require all three to PASS on this same SHA before claiming L3. Then continue an independent source-backed P1 network/wireless/RC task without repeating completed startup audits.
+Complete XY-C1 validation for the full product-source tree `5d9a228f172d769151965d73b24b096c8b14866c`. The detector passed, Build #43 is in progress, and TRX #44 plus artifact #45 are pending. Require all three to PASS on that same SHA before claiming combined-tree L3. Then continue an independent source-backed P1 network/wireless/RC task.
 
 ## Exact next actions
 
-1. Poll XY-C1 #47427259062. Inspect Build #43, TRX #44 and upload #45, and investigate any real cross-compile or packaging failure.
-2. If #47427259062 completes host-only or is cancelled, do not claim L3; the 5e7 predecessor run #47426229998 is still separately pending at Build.
-3. Keep the frozen backup unchanged. Physical MIPS/router runtime and wireless/router hardware L4 remain NOT VERIFIED.
+1. Poll XY-C1 #47427259062; inspect Build #43, TRX #44 and artifact upload #45. Investigate any real cross-compile or packaging failure.
+2. If that run fails or is cancelled, repair the source/test and trigger validation on the resulting exact product-source SHA; do not infer firmware success from host tests.
+3. The VPN route implementation already has an exact source L3 pass on `5e7f63b`; do not rerun those completed host checks unless a later change touches the relevant files.
+4. Keep the frozen backup unchanged. Physical MIPS/router runtime and wireless/router hardware L4 remain NOT VERIFIED.
 
 ## Historical note
 
