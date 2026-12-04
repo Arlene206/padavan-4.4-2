@@ -1,3 +1,8 @@
+## 2026-12-04 — Restore AP scan config between symlink and lock tests
+
+- The AP worker regression failed because the fixture removed `/tmp/ap2g5g` while testing dangling/live symlink and directory destinations, then ran lock acquisition without recreating the published config. The production lock helper correctly returned failure because its non-empty-config precondition was not met.
+- Restore a valid published config after all publication rejection cases and before the lock tests. Remove temporary xtrace instrumentation after isolating the fixture precondition via a local POSIX-shell reproduction.
+- Parent main `d970b368eaaddf36dc47ba6970fff6cc17b43778`; its Process lifecycle run was still progressing toward AP step #100. New exact-SHA Process and XY-C1 runs are required; no AP worker pass claimed yet.
 ## 2026-12-04 — Diagnose AP scan-config/lock regression
 
 - Exact-head Process lifecycle run #47407366380 on `808d1509ff7145cbf65a052ed0d2beefeb829d66` failed at AP test step #100. The source and test passed `sh -n`; existing AP private-config publication and monitor process-count tests passed, but the new scan-config/lock block exited nonzero before its PASS marker.
