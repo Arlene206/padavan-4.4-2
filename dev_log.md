@@ -1,3 +1,12 @@
+## 2026-12-04 — Update storage-hotplug FTP startup contract
+
+- Parent: `04c5e32ce939b00b3c27e1d6fa7e2532f2ded1e2`.
+- Exact-head storage hotplug run #47277408360 failed at source-contract Python line 637. Its C tests and preceding hotplug tests passed; the failing assertion still expected `start_stor_apps()` to call the public `run_ftp()` wrapper directly.
+- The FTP startup fix intentionally calls `run_ftp_with_start_state()` inside the storage-start path so the firewall policy knows whether a daemon was actually launched. The public wrapper remains available to unrelated callers.
+- Fix: update the storage-hotplug source contract to check the internal start-state helper, before/after procfs samples, and launch-state argument passed into the tri-state firewall gate. No production behavior changes in this checker-only commit.
+- Re-run storage hotplug and vsftpd workflows on the new exact SHA.
+- Beijing date: 2026-12-04 (UTC+8).
+
 ## 2026-12-04 — Complete FTP source-contract migration
 
 - Parent: `4ffc3634e8b88053349f3e44a0f23837488e4058`.

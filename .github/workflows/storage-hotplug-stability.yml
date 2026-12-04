@@ -1380,7 +1380,12 @@ jobs:
           assert "static int\nstatic int\ntry_start_stor_apps(void)" not in storage
           storage_start = function_body(storage, "start_stor_apps(void)")
           assert "int start_status = 0;" in storage_start
-          assert "service_status = run_ftp();" in storage_start
+          assert "int ftp_run_before, ftp_run_after, ftp_run_started = 0;" in storage_start
+          assert "service_status = run_ftp_with_start_state(&ftp_run_started);" in storage_start
+          assert "ftp_run_before = is_ftp_run();" in storage_start
+          assert "ftp_run_after = is_ftp_run();" in storage_start
+          assert "ftp_start_firewall_reconcile_needed(" in storage_start
+          assert "ftp_run_before, ftp_run_after, ftp_run_started)" in storage_start
           assert "service_status = run_samba();" in storage_start
           assert "service_status = run_nfsd_locked();" in storage_start
           assert "service_status = run_dms(0);" in storage_start
