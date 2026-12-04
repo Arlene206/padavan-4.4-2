@@ -4,28 +4,26 @@ Continue main-only engineering with small atomic production fixes, focused regre
 
 ## Current repository state
 
-- Main before this contract-fix slice: `0a7712c9fd348d99d58c2e40dd54bd7ba17e08c5`; production source under validation is `0a7712c9fd348d99d58c2e40dd54bd7ba17e08c5`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only); PR #1 remains closed/unmerged.
-- For exact SHA `0a7712c`: AI handoff documentation #47343719721, USB hotplug #47343719526, process lifecycle #47343719466, process inventory #47343719394, DNS forwarder #47343719455, 802.1x #47343719495, notification queue #47343719336, RC timezone #47343719494, MiniUPnP UDP #47343719406, select bounds #47343719386, NFQUEUE #47343719397, emergency shutdown #47343719426, AP/router #47343719352, workflow-size guard #47343719434 and DNSMasq #47343719454 PASS.
-- Same SHA `0a7712c`: PID 1 mdev #47343719461 and HTTPD security #47343719499 failed only in stale duplicated source-contract assertions after the intentional SIGCHLD-status API/call-site change. Their compiled PID 1 C policy-regression stages passed. This commit aligns those embedded contracts; it does not change production behavior.
-- XY-C1 #47343719447 and NVRAM #47343719413 were still running at the previous poll; AliyunDrive #47343719442 was also in progress. Poll exact results before reporting them.
-- Production parent source `97da89caa4e07ddc7aa62769df334374cd10960c` had all host Actions PASS; XY-C1 #47341734184 passed Build/TRX/artifact (artifact #15846602608, 12,925,692 bytes). This does not validate PID 1 changes introduced in 0a7712c.
-- Frozen backup and physical-router L4 status unchanged; L4 NOT VERIFIED.
+- Main before the Ralink durability slice: 0aa8590a1882eaf8ac3f80602c1b8a5780486dc1. PID 1 production source SHA 0a7712c9fd348d99d58c2e40dd54bd7ba17e08c5 passed XY-C1 #47343719447: Build, TRX verification and artifact upload (artifact #15846558294, 12,926,195 bytes).
+- Follow-up contract/docs SHA 0aa8590a1882eaf8ac3f80602c1b8a5780486dc1: PID 1 mdev #47344910490 PASS and HTTPD security #47344910615 PASS. XY-C1 #47344910383 succeeded with firmware Build/TRX/artifact steps skipped because the follow-up changed only embedded source checks and documentation.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807 (read-only); PR #1 remains closed/unmerged.
+- Production source 97da89caa4e07ddc7aa62769df334374cd10960c host Actions all passed; XY-C1 #47341734184 passed Build/TRX/artifact (artifact #15846602608, 12,925,692 bytes).
+- No physical-router L4 test has been performed.
 
 ## Active task
 
-Finish exact-SHA validation for PID 1 SIGCHLD-failure recovery-console fallback. Production code exports SIGCHLD installation status independently, detaches only when the reaper is installed, and otherwise polls the exact child using WNOHANG, paced retry, EINTR/shutdown handling and normal completion publication. The policy C regression passed; stale source assertions in two broad workflows are corrected here.
+Close the Ralink config/SKU durability gap. The dat file is fsynced before atomic rename; the SKU link is staged and renamed in the same parent directory. A directory-fsync failure after the dat rename must not roll back only the SKU link. The current source change syncs the shared parent after transaction commit or rollback, makes a failed post-publication barrier non-rollbackable, propagates durability uncertainty, and adds a fault-injected regression proving the new dat and new SKU target remain paired.
 
 ## Exact next actions
 
-1. Poll PID 1 mdev, HTTPD security and XY-C1 Actions on this follow-up SHA.
-2. Continue Ralink config durability: directory fsync after paired dat-file and SKU-link publication must not create an unsafe one-sided rollback after rename.
-3. Continue separate caller-backed PID 1 / RC issues with exact-SHA validation.
+1. Inspect exact-head Ralink config Actions: compile/run publication regression, MII policy regression and production source checker.
+2. Confirm XY-C1 firmware Build/TRX/artifact for this production-source SHA.
+3. Once exact checks pass, continue another distinct caller-backed defect. Preserve the frozen backup and no-force-push policy.
 
 ## Validation limits
 
-- Exact-head production validation remains pending for this follow-up commit.
-- L4 remains NOT VERIFIED.
+- This Ralink source/test/checker change and handoff update are in one atomic commit; exact-head Actions are pending.
+- Hardware wireless L4 remains NOT VERIFIED.
 
 ## Historical note
 

@@ -1891,12 +1891,14 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 
 	if (sku_transaction_active &&
 	    ralink_config_symlink_transaction_commit(&sku_transaction) != 0) {
-		/* Both live files are already consistent; report only stale backup cleanup. */
+		/* Do not roll back only the SKU link after the .dat rename succeeded. */
+		int primary_status = errno ? errno : EIO;
 		logmessage(LOGNAME,
-			   "wireless config published but SKU transaction cleanup failed (status=%d)",
-			   errno ? errno : EIO);
+			   "wireless config and SKU link published but directory durability is unconfirmed (status=%d)",
+			   primary_status);
+		errno = primary_status;
+		return -1;
 	}
-
 	return 0;
 }
 

@@ -100,6 +100,7 @@ ralink_test_unlink(const char *path)
 
 /* Inject one interrupted fsync without relying on GNU ld --wrap. */
 static int ralink_test_fsync_interrupt_call = -1;
+static int ralink_test_fsync_fail_call = -1;
 static int ralink_test_fsync_call_count;
 static int ralink_test_fsync_always_interrupt;
 
@@ -107,6 +108,10 @@ static int
 ralink_test_fsync(int fd)
 {
     ralink_test_fsync_call_count++;
+    if (ralink_test_fsync_call_count == ralink_test_fsync_fail_call) {
+        errno = EIO;
+        return -1;
+    }
     if (ralink_test_fsync_always_interrupt ||
         ralink_test_fsync_call_count == ralink_test_fsync_interrupt_call) {
         errno = EINTR;
@@ -574,10 +579,64 @@ test_sku_transaction_commit_keeps_published_link(const char *directory)
 
     CHECK(ralink_config_symlink_transaction_begin(link_path, &transaction) == 0);
     CHECK(ralink_config_symlink_transaction_publish(&transaction, new_target) == 0);
+    ralink_test_fsync_call_count = 0;
+    ralink_test_fsync_fail_call = -1;
     CHECK(ralink_config_symlink_transaction_commit(&transaction) == 0);
+    CHECK(ralink_test_fsync_call_count == 1);
+    CHECK(!transaction.active && !transaction.published);
     CHECK(readlink_equals(link_path, new_target));
     CHECK(count_sku_staging_directories(directory) == 0);
     CHECK(unlink(link_path) == 0 && unlink(old_target) == 0 && unlink(new_target) == 0);
+    return 0;
+}
+
+static int
+test_sku_transaction_commit_dirsync_failure_keeps_pair(const char *directory)
+{
+    char old_target[256], new_target[256], link_path[256];
+    char config_path[256], temp_path[300];
+    FILE *fp = NULL;
+    ralink_config_symlink_transaction_t transaction;
+
+    snprintf(old_target, sizeof(old_target), "%s/sku-pair-old.dat", directory);
+    snprintf(new_target, sizeof(new_target), "%s/sku-pair-new.dat", directory);
+    snprintf(link_path, sizeof(link_path), "%s/sku-pair-link", directory);
+    snprintf(config_path, sizeof(config_path), "%s/sku-pair-config.dat", directory);
+
+    fp = fopen(old_target, "w");
+    CHECK(fp != NULL && fputs("old-sku-target\n", fp) >= 0 && fclose(fp) == 0);
+    fp = fopen(new_target, "w");
+    CHECK(fp != NULL && fputs("new-sku-target\n", fp) >= 0 && fclose(fp) == 0);
+    fp = fopen(config_path, "w");
+    CHECK(fp != NULL && fputs("old-config\n", fp) >= 0 && fclose(fp) == 0);
+    CHECK(symlink(old_target, link_path) == 0);
+
+    CHECK(ralink_config_open_atomic(config_path, temp_path,
+                                    sizeof(temp_path), &fp) == 0);
+    CHECK(fp != NULL && fputs("new-config\n", fp) >= 0);
+    CHECK(ralink_config_symlink_transaction_begin(link_path, &transaction) == 0);
+    CHECK(ralink_config_symlink_transaction_publish(&transaction, new_target) == 0);
+
+    ralink_test_fsync_call_count = 0;
+    ralink_test_fsync_interrupt_call = -1;
+    ralink_test_fsync_fail_call = -1;
+    CHECK(ralink_config_publish_atomic(&fp, temp_path, config_path) == 0);
+    CHECK(ralink_test_fsync_call_count == 1);
+    ralink_test_fsync_fail_call = 2;
+    errno = 0;
+    CHECK(ralink_config_symlink_transaction_commit(&transaction) < 0);
+    CHECK(errno == EIO);
+    ralink_test_fsync_fail_call = -1;
+
+    /* Both live names stay on the new generation; no one-sided rollback. */
+    CHECK(!transaction.active && !transaction.published);
+    CHECK(read_file_equals(config_path, "new-config\n"));
+    CHECK(readlink_equals(link_path, new_target));
+    CHECK(count_sku_staging_directories(directory) == 0);
+
+    CHECK(unlink(config_path) == 0);
+    CHECK(unlink(link_path) == 0);
+    CHECK(unlink(old_target) == 0 && unlink(new_target) == 0);
     return 0;
 }
 
@@ -771,6 +830,7 @@ main(void)
     CHECK(test_sku_transaction_rollback_restores_regular_file(directory) == 0);
     CHECK(test_sku_transaction_rolls_back_after_config_publish_failure(directory) == 0);
     CHECK(test_sku_transaction_commit_keeps_published_link(directory) == 0);
+    CHECK(test_sku_transaction_commit_dirsync_failure_keeps_pair(directory) == 0);
 
     snprintf(path, sizeof(path), "%s/wireless.dat", directory);
     CHECK(unlink(path) == 0);

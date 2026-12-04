@@ -1,3 +1,9 @@
+## 2026-12-04 — Persist paired Ralink dat and SKU-link publication
+
+- The dat contents were fsynced before atomic rename, and the SKU symlink was renamed from its staging directory, but no shared-parent directory fsync followed the pair. Returning a durability error directly after the dat rename would be unsafe because the previous caller rollback could restore only the SKU link while leaving the new dat installed.
+- The SKU transaction now syncs its parent directory after commit cleanup and after rollback restoration. Commit marks the transaction inactive before the post-publication barrier; a barrier failure cannot trigger an SKU-only rollback. gen_ralink_config() propagates the durability uncertainty while leaving the already-consistent new pair visible.
+- Added deterministic directory-fsync failure injection and a regression proving a second-fsync error leaves both the new dat content and new SKU target in place. The standalone symlink commit also verifies its parent-directory fsync.
+
 ## 2026-12-04 — Align duplicated PID 1 contracts after SIGCHLD fallback
 
 - Exact SHA `0a7712c9fd348d99d58c2e40dd54bd7ba17e08c5` passed the compiled PID 1 signal policy regression, Process inventory, notification queue, shutdown grace, AP/router and other host workflows. Two broad workflows failed only because they retained the old `init_signals()` signature/call and unconditional `run_shell(0,1)` expectation: PID 1 mdev #47343719461 and HTTPD security #47343719499. Their C policy test stages passed.

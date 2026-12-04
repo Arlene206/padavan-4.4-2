@@ -73,6 +73,29 @@ def main() -> None:
         assert operation in open_atomic
     assert open_atomic.count("saved_errno = errno ? errno : EIO;") == 2
     assert open_atomic.count("errno = saved_errno;") == 2
+    rollback_transaction = function_body(
+        file_helper,
+        "ralink_config_symlink_transaction_rollback(",
+    )
+    commit_transaction = function_body(
+        file_helper,
+        "ralink_config_symlink_transaction_commit(",
+    )
+    assert "config_file_sync_parent(transaction->destination)" in rollback_transaction
+    assert rollback_transaction.index("transaction->active = 0;") < rollback_transaction.index("config_file_sync_parent(")
+    assert "config_file_sync_parent(transaction->destination)" in commit_transaction
+    assert commit_transaction.index("transaction->active = 0;") < commit_transaction.index("config_file_sync_parent(")
+    assert commit_transaction.index("transaction->published = 0;") < commit_transaction.index("config_file_sync_parent(")
+    assert "test_sku_transaction_commit_dirsync_failure_keeps_pair" in file_test
+    publish_index = generator.index("ralink_config_publish_atomic(&fp, temp_path, dat_file)")
+    commit_index = generator.index("ralink_config_symlink_transaction_commit(&sku_transaction)")
+    assert publish_index < commit_index
+    commit_end = generator.index("return 0;", commit_index)
+    commit_failure = generator[commit_index:commit_end]
+    assert "directory durability is unconfirmed" in commit_failure
+    assert "return -1;" in commit_failure
+    assert "ralink_config_symlink_transaction_rollback(" not in commit_failure
+
     discard_atomic = function_body(
         file_helper,
         "ralink_config_discard_atomic(",

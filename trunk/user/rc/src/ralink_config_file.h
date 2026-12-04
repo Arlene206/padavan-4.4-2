@@ -378,6 +378,9 @@ ralink_config_symlink_transaction_rollback(
         return -1;
 
     transaction->active = 0;
+    /* Persist the restored SKU entry and removal of its staging directory. */
+    if (config_file_sync_parent(transaction->destination) != 0)
+        return -1;
     return 0;
 }
 
@@ -402,6 +405,9 @@ ralink_config_symlink_transaction_commit(
 
     transaction->active = 0;
     transaction->published = 0;
+    /* The companion .dat rename is already live; never make this rollbackable. */
+    if (config_file_sync_parent(transaction->destination) != 0)
+        return -1;
     return 0;
 }
 
