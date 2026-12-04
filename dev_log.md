@@ -1,3 +1,11 @@
+## 2026-12-04 — Require owned sticky-/tmp AP blacklist path
+
+- Review of initial snapshot/atomic-append code in 16d5c9e found a remaining race when /tmp/apblack.txt was a regular file owned by another uid: sticky /tmp would allow that owner to unlink or replace it between validation and cat/mv. A missing path also needed an exclusive initial create before reading.
+- Add a shared path-preparation helper requiring sticky /tmp, regular non-symlink destination, exclusive noclobber creation if missing, current-uid ownership verification via BusyBox stat/id, and mode 0600.
+- Both snapshot and atomic append now run this guard. Unsafe snapshot validation aborts this scan and releases its lock instead of continuing with an empty blacklist. SSID/BSSID lookup is fixed-string and treats read errors as fail-closed.
+- Extend tests for missing-path creation, owner/mode, sticky-directory requirement, prior symlink/dangling-symlink/directory cases, repeated appends, injected rename failure and operator reset.
+- Parent main 16d5c9e2d800d5413c9cfb82090f713ec5692d5a; exact-head host/firmware validation pending. Frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807; hardware L4 NOT VERIFIED.
+
 ## 2026-12-04 — Protect AP temporary blacklist reads and writes
 
 - Privileged `sh_ezscript.sh` read `/tmp/apblack.txt` for candidate matching and appended with `echo >>`, permitting a planted symlink to redirect a root-owned append. Keep the existing ephemeral location and documented operator reset command (`echo "" > /tmp/apblack.txt`).

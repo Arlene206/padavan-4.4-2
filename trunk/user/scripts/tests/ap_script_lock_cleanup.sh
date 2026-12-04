@@ -201,6 +201,8 @@ sed -n '/^ap_create_scan_work_dir()$/,/^}/p' "$SCAN_SOURCE" |
 	sed "s|/tmp|$TMP_DIR|g" >> "$TMP_DIR/scan-config-functions.sh"
 sed -n '/^ap_cleanup_scan_work_dir()$/,/^}/p' "$SCAN_SOURCE" |
 	sed "s|/tmp|$TMP_DIR|g" >> "$TMP_DIR/scan-config-functions.sh"
+sed -n '/^ap_prepare_blacklist_path()$/,/^)/p' "$SCAN_SOURCE" |
+	sed "s|/tmp|$TMP_DIR|g" >> "$TMP_DIR/scan-config-functions.sh"
 sed -n '/^ap_snapshot_blacklist()$/,/^)/p' "$SCAN_SOURCE" |
 	sed "s|/tmp|$TMP_DIR|g" >> "$TMP_DIR/scan-config-functions.sh"
 sed -n '/^ap_append_blacklist_entry()$/,/^)/p' "$SCAN_SOURCE" |
@@ -380,6 +382,18 @@ if ! grep -Fq "trap 'ap_cleanup_scan_work_dir' 0" "$SCAN_SOURCE"; then
 fi
 printf '%s\n' "AP scan scratch isolation and exit cleanup regression: PASS"
 
+# The blacklist path must remain owned by the worker uid in sticky /tmp.
+chmod 1777 "$TMP_DIR"
+# A missing global list is claimed exclusively, and the resulting regular file
+# is private and owned by the current worker.
+AP_SCAN_WORK_DIR=
+ap_create_scan_work_dir
+rm -f "$TMP_DIR/apblack.txt"
+ap_prepare_blacklist_path
+[ -f "$TMP_DIR/apblack.txt" ] && [ ! -L "$TMP_DIR/apblack.txt" ]
+[ "$(stat -c %a "$TMP_DIR/apblack.txt")" = 600 ]
+[ "$(stat -c %u "$TMP_DIR/apblack.txt")" = "$(id -u)" ]
+
 # Snapshot and atomic blacklist replacement preserve the existing list while
 # never appending through a predictable /tmp symlink.
 AP_SCAN_WORK_DIR=
@@ -453,10 +467,26 @@ ap_snapshot_blacklist
 ap_append_blacklist_entry "after operator reset"
 [ "$(cat "$TMP_DIR/apblack.txt")" = "after operator reset" ]
 
+# An ordinary non-sticky temp directory is not safe for a root-owned pathname.
+chmod 700 "$TMP_DIR"
+if ap_prepare_blacklist_path; then
+	echo "AP blacklist accepted a non-sticky shared directory" >&2
+	exit 1
+fi
+chmod 1777 "$TMP_DIR"
+
 ap_cleanup_scan_work_dir
 [ -z "$AP_SCAN_WORK_DIR" ]
 [ ! -e "$TMP_DIR/apblack-work" ]
 rm -f "$TMP_DIR/apblack.txt" "$TMP_DIR/apblack.before" "$TMP_DIR/blacklist-protected" "$TMP_DIR/blacklist-protected.before"
+if grep -Fq '本次忽略现有黑名单' "$SCAN_SOURCE"; then
+	echo "AP worker still scans after an unsafe blacklist snapshot" >&2
+	exit 1
+fi
+if ! grep -Fq 'ap_prepare_blacklist_path || exit 1' "$SCAN_SOURCE"; then
+	echo "AP blacklist does not validate the shared path before access" >&2
+	exit 1
+fi
 if grep -Fq '>> /tmp/apblack.txt' "$SCAN_SOURCE" ||
    grep -Fq 'grep "【SSID:$rtwlt_sta_bssid" /tmp/apblack.txt' "$SCAN_SOURCE"; then
 	echo "AP worker still reads or appends directly to the global blacklist" >&2

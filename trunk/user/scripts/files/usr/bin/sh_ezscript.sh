@@ -121,20 +121,36 @@ ap_cleanup_scan_work_dir()
 	AP_SCAN_WORK_DIR=
 }
 
+ap_prepare_blacklist_path()
+(
+	# Sticky /tmp prevents another uid from replacing a file we own. Refuse
+	# non-sticky directories so that this pathname cannot be swapped later.
+	[ -L /tmp ] && exit 1
+	[ -d /tmp ] && [ -k /tmp ] || exit 1
+	if [ -L /tmp/apblack.txt ] ||
+	   { [ -e /tmp/apblack.txt ] && [ ! -f /tmp/apblack.txt ]; }; then
+		exit 1
+	fi
+
+	# Claim a missing path with O_EXCL semantics before reading or replacing it.
+	if [ ! -e /tmp/apblack.txt ]; then
+		(umask 077; set -C; : > /tmp/apblack.txt) 2>/dev/null || :
+	fi
+	[ -L /tmp/apblack.txt ] && exit 1
+	[ -f /tmp/apblack.txt ] || exit 1
+
+	_ap_blacklist_uid=$(id -u 2>/dev/null) || exit 1
+	_ap_blacklist_owner=$(stat -c %u /tmp/apblack.txt 2>/dev/null) || exit 1
+	[ "$_ap_blacklist_owner" = "$_ap_blacklist_uid" ] || exit 1
+	chmod 600 /tmp/apblack.txt
+)
+
 ap_snapshot_blacklist()
 (
 	[ -n "$AP_SCAN_WORK_DIR" ] || exit 1
 	[ -d "$AP_SCAN_WORK_DIR" ] && [ ! -L "$AP_SCAN_WORK_DIR" ] || exit 1
-	[ -L /tmp ] && exit 1
-	[ -d /tmp ] || exit 1
-	[ -L /tmp/apblack.txt ] && exit 1
-	{ [ -e /tmp/apblack.txt ] && [ ! -f /tmp/apblack.txt ]; } && exit 1
-
-	if [ -f /tmp/apblack.txt ]; then
-		cat /tmp/apblack.txt > "$AP_SCAN_WORK_DIR/blacklist" || exit 1
-	else
-		: > "$AP_SCAN_WORK_DIR/blacklist" || exit 1
-	fi
+	ap_prepare_blacklist_path || exit 1
+	cat /tmp/apblack.txt > "$AP_SCAN_WORK_DIR/blacklist" || exit 1
 	chmod 600 "$AP_SCAN_WORK_DIR/blacklist" || exit 1
 )
 
@@ -142,23 +158,17 @@ ap_append_blacklist_entry()
 (
 	[ -n "$AP_SCAN_WORK_DIR" ] || exit 1
 	[ -d "$AP_SCAN_WORK_DIR" ] && [ ! -L "$AP_SCAN_WORK_DIR" ] || exit 1
-	[ -L /tmp ] && exit 1
-	[ -d /tmp ] || exit 1
-	[ -L /tmp/apblack.txt ] && exit 1
-	{ [ -e /tmp/apblack.txt ] && [ ! -f /tmp/apblack.txt ]; } && exit 1
+	ap_prepare_blacklist_path || exit 1
 
 	update_file="$AP_SCAN_WORK_DIR/blacklist.update"
-	if [ -f /tmp/apblack.txt ]; then
-		cat /tmp/apblack.txt > "$update_file" || exit 1
-	else
-		: > "$update_file" || exit 1
-	fi
+	cat /tmp/apblack.txt > "$update_file" || exit 1
 	printf '%s\n' "$1" >> "$update_file" || exit 1
 	chmod 600 "$update_file" || exit 1
 
-	# rename replaces a final-component symlink instead of following it.
+	# The source file is owned by this uid in sticky /tmp, so an unprivileged
+	# process cannot replace the destination between validation and rename.
 	[ -L /tmp/apblack.txt ] && exit 1
-	{ [ -e /tmp/apblack.txt ] && [ ! -f /tmp/apblack.txt ]; } && exit 1
+	[ -f /tmp/apblack.txt ] || exit 1
 	mv -f "$update_file" /tmp/apblack.txt || exit 1
 )
 logger -t "【连接 AP】" "10秒后, 自动搜寻 ap"
@@ -186,9 +196,9 @@ trap 'ap_cleanup_scan_work_dir' 0
 trap 'exit 1' HUP INT TERM
 AP_BLACKLIST_FILE="$AP_SCAN_WORK_DIR/blacklist"
 if ! ap_snapshot_blacklist; then
-	logger -t "【连接 AP】" "黑名单文件不可安全读取，本次忽略现有黑名单"
-	: > "$AP_BLACKLIST_FILE"
-	chmod 600 "$AP_BLACKLIST_FILE"
+	logger -t "【连接 AP】" "黑名单文件不可安全读取，终止本次搜寻"
+	rm -f /tmp/apc.lock
+	return 1
 fi
 a2=`iwconfig $radio2_apcli | awk -F'"' '/ESSID/ {print $2}'`
 a5=`iwconfig $radio5_apcli | awk -F'"' '/ESSID/ {print $2}'`
@@ -342,16 +352,24 @@ if [ "$ap" = "1" ] || [ "$1" = "scan" ] ; then
 		fi
 		ap_black=`nvram get ap_black`
 		if [ "$ap_black" = "1" ] ; then
-			apblacktxt=$(grep "【SSID:$rtwlt_sta_bssid" "$AP_BLACKLIST_FILE")
-			if [ ! -z $apblacktxt ] ; then
-			logger -t "【连接 AP】" "当前是黑名单 $rtwlt_sta_ssid, 跳过黑名单继续搜寻"
-			ap3=1
+			apblacktxt=$(grep -F "【SSID:$rtwlt_sta_bssid" "$AP_BLACKLIST_FILE")
+			apblack_status=$?
+			if [ "$apblack_status" -gt 1 ]; then
+				logger -t "【连接 AP】" "无法读取 AP 黑名单，跳过当前候选"
+				ap3=1
+			elif [ "$apblack_status" -eq 0 ]; then
+				logger -t "【连接 AP】" "当前是黑名单 $rtwlt_sta_ssid, 跳过黑名单继续搜寻"
+				ap3=1
 			else
-			apblacktxt=$(grep "【SSID:$rtwlt_sta_ssid" "$AP_BLACKLIST_FILE")
-			if [ ! -z $apblacktxt ] ; then
-			logger -t "【连接 AP】" "当前是黑名单 $rtwlt_sta_ssid, 跳过黑名单继续搜寻"
-			ap3=1
-			fi
+				apblacktxt=$(grep -F "【SSID:$rtwlt_sta_ssid" "$AP_BLACKLIST_FILE")
+				apblack_status=$?
+				if [ "$apblack_status" -gt 1 ]; then
+					logger -t "【连接 AP】" "无法读取 AP 黑名单，跳过当前候选"
+					ap3=1
+				elif [ "$apblack_status" -eq 0 ]; then
+					logger -t "【连接 AP】" "当前是黑名单 $rtwlt_sta_ssid, 跳过黑名单继续搜寻"
+					ap3=1
+				fi
 			fi
 		fi
 		if [ "$ap3" != "1" ] ; then
