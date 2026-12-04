@@ -36,6 +36,27 @@ storage_service_stop_status_merge(int current_status, int next_status)
 	return current_status != 0 ? current_status : next_status;
 }
 
+
+/*
+ * Repeated starts of an already-running daemon must not rebuild global
+ * firewall/UPnP state. Reconcile when a possibly active daemon is confirmed
+ * absent (stale mappings may remain), or when startup establishes a known
+ * ABSENT->RUNNING transition / confirms this invocation launched it.
+ * UNKNOWN final presence never authorizes a broad rebuild.
+ */
+static inline int
+storage_service_start_firewall_refresh_needed(enum process_presence initial_presence,
+                                               enum process_presence final_presence,
+                                               int daemon_started)
+{
+	if (final_presence == PROCESS_PRESENCE_ABSENT)
+		return initial_presence == PROCESS_PRESENCE_RUNNING ||
+		       initial_presence == PROCESS_PRESENCE_UNKNOWN;
+	if (final_presence != PROCESS_PRESENCE_RUNNING)
+		return 0;
+	return initial_presence == PROCESS_PRESENCE_ABSENT || daemon_started != 0;
+}
+
 /*
  * A broad firewall/UPnP rebuild can disturb stateful dynamic-mapping daemons.
  * Request cleanup only after a possibly active daemon is confirmed ABSENT;

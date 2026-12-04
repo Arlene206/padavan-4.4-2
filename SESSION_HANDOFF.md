@@ -1,29 +1,45 @@
 # Current session handoff — 2026-12-04
 
-## Execution contract
+## Cross-session execution contract
 
-Continue autonomous main-only maintenance. One logical change per complete Git tree and commit; update main only with `force=false` and the exact expected parent SHA. Never touch the frozen backup, never force-push, and never claim tests or firmware build stages without exact-SHA evidence. For each production change: source → targeted regression → atomic commit → inspect Actions attached to that exact SHA. While one workflow is pending, pursue independent work.
+Continue autonomous development on `main` only. Build each logical change as one complete Git tree and one atomic commit; update main only with `force=false` and the exact expected parent SHA. Never create/use development branches or PRs, never modify the frozen backup, and never force-push. Inspect Actions for the exact pushed SHA. PENDING does not block independent work. Never claim a local test/build or hardware result that was not run.
 
-## Live repository state
+## Live branch and validation baseline
 
-- Main before this handoff-only update: `28f195712a1afc3c948e0207237793a799c94cdc`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
-- Latest main commit: `28f195712a1afc3c948e0207237793a799c94cdc` — fix(ftp): bound staged config unlink EINTR retries.
-- Storage Transmission/Aria launch-state firewall fix present in source: **no**.
-- Matching Actions for this exact SHA:
-- vsftpd configuration publication stability regression #47281698236: run completed/success; vsftpd-config completed/success
-- No local shell checkout/compilation was available in this session. Physical router/MIPS runtime validation remains unverified unless a later session records otherwise.
+- Main parent before this atomic Transmission/Aria startup-firewall fix: `986f3c5689784bdc4a25bfb96b6adfe93bb07359`; parent tree: `0ec438cb5b23efcfb7e95ed16bc3bddc9a6f47d3`.
+- Resolve the resulting commit SHA from live main at the next recovery.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (verified unchanged).
+- The preceding handoff-only commit `986f3c5689784bdc4a25bfb96b6adfe93bb07359` identified the current first task: stop repeated Transmission/Aria starts from triggering unnecessary global firewall/UPnP rebuilds.
 
-## First next actions
+## Current task and findings
 
-1. Implement the Transmission/Aria start-state firewall reconciliation fix in `services_stor.c`, its shared policy and C regression. Preserve `run_torrent()`/`run_aria()` public APIs and ensure repeated already-running starts do not request a global firewall/UPnP rebuild.
-2. Align the storage source checker and exact-host regression workflow, then run Actions for the resulting SHA.
+- `start_stor_apps()` previously requested a broad refresh whenever the Transmission/Aria process query was anything except ABSENT. A repeated call while a daemon was already RUNNING rebuilt shared firewall/UPnP state, and UNKNOWN inventory also requested a refresh despite the start helper deliberately refusing duplicate/uncertain launches.
+- Internal `run_torrent_with_start_state(int *started)` and `run_aria_with_start_state(int *started)` now expose confirmed launch state while keeping public `run_torrent()` and `run_aria()` signatures unchanged.
+- Shared startup policy reconciles final ABSENT only when the initial state was RUNNING/UNKNOWN (possible stale mappings); final RUNNING only for known ABSENT→RUNNING or a confirmed launch by this invocation; final UNKNOWN/invalid states never authorize the global rebuild. Repeated RUNNING→RUNNING with `started=0` is explicitly suppressed.
+- Storage-start now samples each daemon before/after its start helper and passes the launch flag into the shared policy. Transmission and Aria status results remain part of the existing aggregate start result.
+- C regressions cover the state matrix, including already-running idempotency, launch races, uncertain inventory, possible stale-rule cleanup and invalid enum values. The source checker verifies the two private helpers, public wrapper delegation, checked sample ordering and policy tests.
 
-## Previous session notes
+## Exact-head validation status
 
-- AliDDNS CA trust-store validation and executable-mode correction are recorded below.
-- Earlier c43 L3 firmware build/TRX validation was PASS for that exact SHA only; do not transfer that claim to subsequent commits.
-- FTP startup UNKNOWN-state reconciliation was fixed in commits d0e938e, 4ffc363, and 04c5e32; verify exact-head workflow state before treating it as clean.
+- Parent `28f195712a1afc3c948e0207237793a799c94cdc`: VSFTPD #47281698236 PASS; process lifecycle #47281698355 PASS; NVRAM transaction #47281698316 PASS; MiniUPnP UDP #47281698330 PASS; NFQUEUE #47281698287 PASS; select #47281698196 PASS; 802.1x #47281698356 PASS; workflow-size guard #47281698267 PASS; AP/router status #47281698217 PASS; AI handoff #47281698230 PASS.
+- Parent XY-C1 #47281698342 was in Build XY-C1 at the last poll; TRX and artifact steps were pending. Treat L3 as NOT VERIFIED until all three firmware steps complete successfully on an exact production-source SHA.
+- Parent handoff-only commit `986f3c5`: AI handoff contract #47281832874 PASS.
+- The new commit's exact-head storage hotplug and XY-C1 Actions are pending and must be inspected independently. This production change touches `services_stor.c`, so XY-C1 should execute the firmware production-input path; report Build/TRX/artifact separately.
+- No local checkout/shell execution is available. Physical-router L4 remains NOT VERIFIED.
+
+## Current review and first next actions
+
+1. Fetch live main and verify the frozen backup SHA before any further writes.
+2. Inspect exact-head USB storage hotplug, especially the new shared policy regression and source-contract checker. Diagnose the first failing assertion rather than loosening the invariant.
+3. Inspect exact-head XY-C1 Build, TRX verification and artifact upload; claim L3 only if all three succeed for the same SHA.
+4. After CI, continue focused Transmission/Aria lifecycle work only where a concrete defect remains; do not repeat the completed FTP tri-state start/stop audit.
+
+## Current stop boundary
+
+- This atomic commit changes `services_stor.c`, `storage_service_stop_policy.h`, its C regression, `check_storage_safe_remove.py`, newest-first `dev_log.md`, and `SESSION_HANDOFF.md`.
+- Parent SHA: `986f3c5689784bdc4a25bfb96b6adfe93bb07359`; resulting commit: resolve from live main.
+- Exact-head Actions are pending. No local test/build, XY-C1 L3 or physical-router L4 is claimed.
+- Beijing date: 2026-12-04 (UTC+8).
 
 ## Historical note
 

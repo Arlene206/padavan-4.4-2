@@ -163,6 +163,7 @@ rwfs_mount_policy_test = read("trunk/user/rc/src/tests/storage_rwfs_mount_policy
 optware_policy = read("trunk/user/rc/src/storage_optware_start_policy.h")
 optware_policy_test = read("trunk/user/rc/src/tests/storage_optware_start_policy.c")
 policy = read("trunk/user/rc/src/storage_service_stop_policy.h")
+storage_start_test = read("trunk/user/rc/src/tests/storage_service_stop_policy.c")
 ftp_policy = read("trunk/user/rc/src/ftp_daemon_policy.h")
 ftp_test = read("trunk/user/rc/src/tests/ftp_daemon_policy.c")
 daemon_wait_policy = read("trunk/user/rc/src/service_daemon_wait_policy.h")
@@ -946,19 +947,27 @@ ftp_wrapper = body(storage, "run_ftp(void)")
 require("return run_ftp_with_start_state(NULL);" in ftp_wrapper,
         "public FTP start wrapper must delegate to the checked start-state helper")
 for signature in ("int run_dms(int force_rescan)", "int run_itunes(void)",
-                  "int run_torrent(void)", "int run_aria(void)"):
+                  "run_torrent_with_start_state(int *started)",
+                  "run_aria_with_start_state(int *started)"):
     run_body = body(storage, signature)
     require("process_state != PROCESS_PRESENCE_ABSENT" in run_body and
             "PROCESS_PRESENCE_RUNNING" in run_body,
             "storage daemon start must fail closed on unknown presence: " + signature)
 
+for daemon in ("torrent", "aria"):
+    helper = body(storage, "run_{}_with_start_state(int *started)".format(daemon))
+    wrapper = body(storage, "int run_{}(void)".format(daemon))
+    require("*started = 0;" in helper and "*started = 1;" in helper and
+            "return run_{}_with_start_state(NULL);".format(daemon) in wrapper,
+            "public run_{} API must preserve its signature while exposing launch state internally".format(daemon))
+
 # Media/download helpers preserve launch/readiness failures and attempt a
 # process-identity-checked rollback before returning a failed start.
-for signature, daemon, stopper in (
-    ("int run_dms(int force_rescan)", "minidlnad", "stop_dms_locked"),
-    ("int run_itunes(void)", "mt-daapd", "stop_itunes_locked"),
-    ("int run_torrent(void)", "transmission-daemon", "stop_torrent_locked"),
-    ("int run_aria(void)", "aria2c", "stop_aria_locked"),
+for signature, public_signature, daemon, stopper in (
+    ("int run_dms(int force_rescan)", "int run_dms(int force_rescan)", "minidlnad", "stop_dms_locked"),
+    ("int run_itunes(void)", "int run_itunes(void)", "mt-daapd", "stop_itunes_locked"),
+    ("run_torrent_with_start_state(int *started)", "int run_torrent(void)", "transmission-daemon", "stop_torrent_locked"),
+    ("run_aria_with_start_state(int *started)", "int run_aria(void)", "aria2c", "stop_aria_locked"),
 ):
     run_body = body(storage, signature)
     require("start_status = storage_log_daemon_start_result(" in run_body and
@@ -969,8 +978,8 @@ for signature, daemon, stopper in (
             stopper in run_body and
             "return errno ? errno : EIO;" in run_body,
             "storage daemon must return launch/readiness failures with rollback: " + signature)
-    require(signature + ";" in rc_header,
-            "status-bearing daemon prototype missing: " + signature)
+    require(public_signature + ";" in rc_header,
+            "status-bearing daemon prototype missing: " + public_signature)
 
 rollback_body = body(storage, "storage_rollback_failed_start(")
 require("stop_status = stop_daemon();" in rollback_body and
@@ -1052,9 +1061,31 @@ require("ftp_run_before = is_ftp_run();" in storage_start and
         storage_start.index("ftp_run_after = is_ftp_run();") <
         storage_start.index("ftp_start_firewall_reconcile_needed("),
         "storage FTP startup must reconcile checked before/after inventory and confirmed launch state")
-require("is_torrent_run() != PROCESS_PRESENCE_ABSENT" in storage_start and
-        "is_aria_run() != PROCESS_PRESENCE_ABSENT" in storage_start,
-        "unknown download-daemon presence must conservatively request firewall reconciliation")
+
+for daemon in ("torrent", "aria"):
+    before = "{}_run_before = is_{}_run();".format(daemon, daemon)
+    after = "{}_run_after = is_{}_run();".format(daemon, daemon)
+    started = "{}_run_started".format(daemon)
+    launch = "service_status = run_{}_with_start_state(&{});".format(daemon, started)
+    require(before in storage_start and after in storage_start and started in storage_start and
+            launch in storage_start and
+            "storage_service_start_firewall_refresh_needed(" in storage_start and
+            storage_start.index(before) < storage_start.index(launch) <
+            storage_start.index(after) <
+            storage_start.index("storage_service_start_firewall_refresh_needed("),
+            "storage {} start must reconcile checked before/after inventory and launch state".format(daemon))
+start_firewall_policy = body(policy, "storage_service_start_firewall_refresh_needed(")
+start_firewall_test = " ".join(storage_start_test.split())
+require("final_presence == PROCESS_PRESENCE_ABSENT" in start_firewall_policy and
+        "initial_presence == PROCESS_PRESENCE_RUNNING" in start_firewall_policy and
+        "initial_presence == PROCESS_PRESENCE_UNKNOWN" in start_firewall_policy and
+        "final_presence != PROCESS_PRESENCE_RUNNING" in start_firewall_policy and
+        "initial_presence == PROCESS_PRESENCE_ABSENT || daemon_started != 0" in start_firewall_policy and
+        "Repeated already-running storage start must not rebuild firewall/UPnP" in storage_start_test and
+        "PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_RUNNING, 0, 0" in start_firewall_test and
+        "PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_UNKNOWN, 0, 0" in start_firewall_test and
+        "PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_ABSENT, 0, 0" in start_firewall_test,
+        "Transmission/Aria startup firewall policy must suppress repeated RUNNING and UNKNOWN rebuilds")
 
 storage_start = body(storage, "start_stor_apps(void)")
 require(storage_start.count("rc_first_service_start_status(") == 8 and
@@ -1064,8 +1095,8 @@ require(storage_start.count("rc_first_service_start_status(") == 8 and
             "service_status = run_nfsd_locked();",
             "service_status = run_dms(0);",
             "service_status = run_itunes();",
-            "service_status = run_torrent();",
-            "service_status = run_aria();",
+            "service_status = run_torrent_with_start_state(&torrent_run_started);",
+            "service_status = run_aria_with_start_state(&aria_run_started);",
             "firewall_status = restart_firewall();",
             "start_status = rc_first_service_start_status(start_status, firewall_status);",
         )) and

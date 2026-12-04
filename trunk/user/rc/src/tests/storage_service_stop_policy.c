@@ -15,6 +15,22 @@ check_case(const char *name, int command_status, int daemon_running, int expecte
 }
 
 static int
+check_start_firewall_case(const char *name,
+                          enum process_presence initial_presence,
+                          enum process_presence final_presence,
+                          int daemon_started, int expected)
+{
+	int actual = storage_service_start_firewall_refresh_needed(
+		initial_presence, final_presence, daemon_started);
+
+	if (actual != expected) {
+		fprintf(stderr, "%s: got %d, expected %d\\n", name, actual, expected);
+		return 1;
+	}
+	return 0;
+}
+
+static int
 check_merged_status(const char *name, int current_status, int next_status, int expected)
 {
 	int actual = storage_service_stop_status_merge(current_status, next_status);
@@ -52,6 +68,33 @@ main(void)
 	    !storage_service_process_presence_changed(1, -1))
 		return 1;
 
+	/* Repeated already-running storage start must not rebuild firewall/UPnP. */
+	if (check_start_firewall_case("stale rules after observed daemon exit",
+		    PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_ABSENT, 0, 1) ||
+	    check_start_firewall_case("stale rules after unknown inventory",
+		    PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_ABSENT, 0, 1) ||
+	    check_start_firewall_case("start from confirmed absence",
+		    PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_RUNNING, 0, 1) ||
+	    check_start_firewall_case("confirmed launch",
+		    PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_RUNNING, 1, 1) ||
+	    check_start_firewall_case("launch after race",
+		    PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_RUNNING, 1, 1) ||
+	    check_start_firewall_case("repeated already-running start",
+		    PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_RUNNING, 0, 0) ||
+	    check_start_firewall_case("unknown final inventory",
+		    PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_UNKNOWN, 1, 0) ||
+	    check_start_firewall_case("unknown inventory unchanged",
+		    PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_UNKNOWN, 0, 0) ||
+	    check_start_firewall_case("running without launch evidence",
+		    PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_RUNNING, 0, 0) ||
+	    check_start_firewall_case("already absent service",
+		    PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_ABSENT, 0, 0) ||
+	    check_start_firewall_case("invalid initial inventory",
+		    (enum process_presence)9, PROCESS_PRESENCE_RUNNING, 0, 0) ||
+	    check_start_firewall_case("invalid final inventory",
+		    PROCESS_PRESENCE_ABSENT, (enum process_presence)9, 1, 0))
+		return 1;
+
 	if (!storage_service_stop_firewall_refresh_needed(
 		    PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_ABSENT) ||
 	    !storage_service_stop_firewall_refresh_needed(
@@ -80,6 +123,6 @@ main(void)
 	    storage_safe_remove_complete(0, 0, 1) == 0 ||
 	    storage_safe_remove_complete(0, 0, -1) == 0)
 		return 1;
-	puts("storage daemon stop and tri-state presence policies: PASS");
+	puts("storage daemon start/stop and tri-state firewall policies: PASS");
 	return 0;
 }

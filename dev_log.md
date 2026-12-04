@@ -1,3 +1,15 @@
+## 2026-12-04 — Gate Transmission/Aria firewall refresh on startup state
+
+- Parent: `986f3c5689784bdc4a25bfb96b6adfe93bb07359`; production source, shared policy, regression matrix and source-contract checker updated atomically.
+- `start_stor_apps()` previously requested a global firewall/UPnP rebuild whenever `is_torrent_run()` or `is_aria_run()` was anything other than confirmed ABSENT. Re-entering storage startup while either daemon was already RUNNING therefore rebuilt firewall/UPnP unnecessarily; UNKNOWN also triggered a broad rebuild even though the corresponding start helper refuses to launch when inventory is uncertain.
+- Added private `run_torrent_with_start_state(int *started)` and `run_aria_with_start_state(int *started)` helpers, preserving the public `run_torrent()` and `run_aria()` APIs as wrappers. The helpers report a launch only when the command succeeded and a final process inventory confirms RUNNING.
+- Added shared `storage_service_start_firewall_refresh_needed()`: confirmed final ABSENT reconciles only when the initial inventory was RUNNING/UNKNOWN (possible stale mapping); final RUNNING reconciles only for a known ABSENT→RUNNING transition or a confirmed launch; final UNKNOWN/invalid state never authorizes a rebuild. RUNNING→RUNNING with no launch evidence is explicitly a no-op.
+- Added C regression cases for stale-rule cleanup after possible exit, launch from ABSENT, confirmed launch, launch after a race, repeated RUNNING, UNKNOWN/invalid final state, and an already-absent disabled daemon. Updated the source checker to pin helper fail-closed behavior, preserved public wrappers, before/after sample ordering and the repeated-start regression.
+- Parent `28f1957` exact-head VSFTPD #47281698236 PASS; process inventory #47281698355 PASS; NVRAM #47281698316 PASS; UDP #47281698330 PASS; NFQUEUE #47281698287 PASS; select #47281698196 PASS; 802.1x #47281698356 PASS; workflow-size guard #47281698267 PASS; AP/router status #47281698217 PASS; AI handoff #47281698230 PASS. XY-C1 #47281698342 was still in Build XY-C1 at the last poll; TRX verification and artifact upload were pending, so no L3 claim is made.
+- Parent handoff-only commit `986f3c5` AI handoff documentation contract #47281832874 PASS. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remained unchanged.
+- No local checkout/shell execution is available. Exact-head Actions for THIS COMMIT will validate the production source and regression; no local test is claimed.
+- Beijing date: 2026-12-04 (UTC+8).
+
 ## 2026-12-04 — Bound FTP staged-config unlink interruptions
 
 - Parent: `166d5e16f4582608c92ff445da4cddc7442ba642`; production cleanup fix plus deterministic host regressions.

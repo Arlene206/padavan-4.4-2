@@ -4077,7 +4077,8 @@ out:
 	return status;
 }
 
-int run_torrent(void)
+static int
+run_torrent_with_start_state(int *started)
 {
 	char *apps_name = "Transmission";
 	char *link_path = "/mnt/transmission";
@@ -4090,6 +4091,9 @@ int run_torrent(void)
 	int start_errno;
 	int link_status;
 	int service_enabled, enable_status;
+
+	if (started)
+		*started = 0;
 
 	enable_status = storage_service_enabled_status(
 		"trmd_enable", "Transmission", &service_enabled);
@@ -4145,7 +4149,15 @@ int run_torrent(void)
 			apps_name, "transmission-daemon", start_status, start_errno,
 			stop_torrent_locked);
 	}
+	if (started && launch_status == 0 &&
+	    process_state == PROCESS_PRESENCE_RUNNING)
+		*started = 1;
 	return 0;
+}
+
+int run_torrent(void)
+{
+	return run_torrent_with_start_state(NULL);
 }
 
 int restart_torrent(void)
@@ -4250,7 +4262,8 @@ stop_aria(void)
 	return storage_service_stop_complete(status, is_aria_run());
 }
 
-int run_aria(void)
+static int
+run_aria_with_start_state(int *started)
 {
 	char *apps_name = "Aria";
 	char *link_path = "/mnt/aria";
@@ -4263,6 +4276,9 @@ int run_aria(void)
 	int start_errno;
 	int link_status;
 	int service_enabled, enable_status;
+
+	if (started)
+		*started = 0;
 
 	enable_status = storage_service_enabled_status(
 		"aria_enable", "Aria", &service_enabled);
@@ -4318,7 +4334,15 @@ int run_aria(void)
 			apps_name, "aria2c", start_status, start_errno,
 			stop_aria_locked);
 	}
+	if (started && launch_status == 0 &&
+	    process_state == PROCESS_PRESENCE_RUNNING)
+		*started = 1;
 	return 0;
+}
+
+int run_aria(void)
+{
+	return run_aria_with_start_state(NULL);
 }
 
 int restart_aria(void)
@@ -5365,14 +5389,36 @@ start_stor_apps(void)
 	start_status = rc_first_service_start_status(start_status, service_status);
 #endif
 #if defined (APP_TRMD)
-	service_status = run_torrent();
-	start_status = rc_first_service_start_status(start_status, service_status);
-	need_restart_fw |= (is_torrent_run() != PROCESS_PRESENCE_ABSENT);
+	{
+		enum process_presence torrent_run_before, torrent_run_after;
+		int torrent_run_started = 0;
+
+		torrent_run_before = is_torrent_run();
+		service_status = run_torrent_with_start_state(&torrent_run_started);
+		if (service_status != 0)
+			logmessage("Storage", "Transmission startup did not reach its daemon postconditions");
+		start_status = rc_first_service_start_status(start_status, service_status);
+		torrent_run_after = is_torrent_run();
+		if (storage_service_start_firewall_refresh_needed(
+			    torrent_run_before, torrent_run_after, torrent_run_started))
+			need_restart_fw = 1;
+	}
 #endif
 #if defined (APP_ARIA)
-	service_status = run_aria();
-	start_status = rc_first_service_start_status(start_status, service_status);
-	need_restart_fw |= (is_aria_run() != PROCESS_PRESENCE_ABSENT);
+	{
+		enum process_presence aria_run_before, aria_run_after;
+		int aria_run_started = 0;
+
+		aria_run_before = is_aria_run();
+		service_status = run_aria_with_start_state(&aria_run_started);
+		if (service_status != 0)
+			logmessage("Storage", "Aria startup did not reach its daemon postconditions");
+		start_status = rc_first_service_start_status(start_status, service_status);
+		aria_run_after = is_aria_run();
+		if (storage_service_start_firewall_refresh_needed(
+			    aria_run_before, aria_run_after, aria_run_started))
+			need_restart_fw = 1;
+	}
 #endif
 
 	if (need_restart_fw) {
