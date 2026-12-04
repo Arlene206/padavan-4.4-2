@@ -386,15 +386,9 @@ set_iptable()
 			return 1
 		fi
 
-		# ip6tables is not installed on IPv6-disabled firmware profiles.
-		# If the binary exists but table probing fails, do not silently publish
-		# an IPv4-only redirect set on a dual-stack firmware.
-		if command -v ip6tables >/dev/null 2>&1; then
-			if ! ip6tables -t nat -L PREROUTING -n >/dev/null 2>&1; then
-				logger -t "AdGuardHome" "检查IPv6 DNS NAT表失败"
-				clear_iptable
-				return 1
-			fi
+		# A missing ip6tables applet (status 127) is normal on IPv6-disabled
+		# firmware. Probe it directly so ash need not provide command -v.
+		if ip6tables -t nat -L PREROUTING -n >/dev/null 2>&1; then
 			if ! ip6tables -t nat -A PREROUTING -p tcp -m addrtype --dst-type LOCAL ! -d ::1/128 ! -d fe80::/10 --dport 53 -j REDIRECT --to-ports 5335 >/dev/null 2>&1; then
 				logger -t "AdGuardHome" "添加IPv6 TCP DNS重定向失败"
 				clear_iptable
@@ -405,6 +399,16 @@ set_iptable()
 				clear_iptable
 				return 1
 			fi
+		else
+			adg_ipv6_probe_status=$?
+			case "$adg_ipv6_probe_status" in
+				127) : ;; # Optional applet is not installed on this image.
+				*)
+					logger -t "AdGuardHome" "检查IPv6 DNS NAT表失败"
+					clear_iptable
+					return 1
+					;;
+			esac
 		fi
 		logger -t "AdGuardHome" "重定向53端口"
 	fi
@@ -418,16 +422,20 @@ clear_iptable()
 	adg_remove_redirect_rule iptables -p tcp -m addrtype --dst-type LOCAL ! -d 127.0.0.0/8 --dport 53 -j REDIRECT --to-ports 5335 || adg_cleanup_status=1
 	adg_remove_redirect_rule iptables -p udp -m addrtype --dst-type LOCAL ! -d 127.0.0.0/8 --dport 53 -j REDIRECT --to-ports 5335 || adg_cleanup_status=1
 
-	# A missing binary is normal on IPv6-disabled profiles; a present but
-	# unusable nat table is an error and must not be reported as clean.
-	if command -v ip6tables >/dev/null 2>&1; then
-		if ip6tables -t nat -L PREROUTING -n >/dev/null 2>&1; then
-			adg_remove_redirect_rule ip6tables -p tcp -m addrtype --dst-type LOCAL ! -d ::1/128 ! -d fe80::/10 --dport 53 -j REDIRECT --to-ports 5335 || adg_cleanup_status=1
-			adg_remove_redirect_rule ip6tables -p udp -m addrtype --dst-type LOCAL ! -d ::1/128 ! -d fe80::/10 --dport 53 -j REDIRECT --to-ports 5335 || adg_cleanup_status=1
-		else
-			logger -t "AdGuardHome" "检查IPv6 DNS NAT表失败"
-			adg_cleanup_status=1
-		fi
+	# Status 127 means the optional ip6tables applet is absent; other probe
+	# failures must remain visible rather than pretending IPv6 cleanup succeeded.
+	if ip6tables -t nat -L PREROUTING -n >/dev/null 2>&1; then
+		adg_remove_redirect_rule ip6tables -p tcp -m addrtype --dst-type LOCAL ! -d ::1/128 ! -d fe80::/10 --dport 53 -j REDIRECT --to-ports 5335 || adg_cleanup_status=1
+		adg_remove_redirect_rule ip6tables -p udp -m addrtype --dst-type LOCAL ! -d ::1/128 ! -d fe80::/10 --dport 53 -j REDIRECT --to-ports 5335 || adg_cleanup_status=1
+	else
+		adg_ipv6_probe_status=$?
+		case "$adg_ipv6_probe_status" in
+			127) : ;; # IPv6-disabled image has no optional applet.
+			*)
+				logger -t "AdGuardHome" "检查IPv6 DNS NAT表失败"
+				adg_cleanup_status=1
+				;;
+		esac
 	fi
 
 	return "$adg_cleanup_status"

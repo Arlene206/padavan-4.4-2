@@ -460,6 +460,38 @@ ip6tables() {
 	adg_test_iptables ipv6 "$@"
 }
 
+# The optional ash command builtin is absent on target firmware. Direct
+# ip6tables probing must still publish and later remove IPv6 redirects.
+(
+	command() { return 127; }
+	: > "$TEST_ADG_IPV4_RULES"
+	: > "$TEST_ADG_IPV6_RULES"
+	set_iptable || fail "IPv4/IPv6 redirect setup required optional command builtin"
+	[ "$(wc -l < "$TEST_ADG_IPV4_RULES" | tr -d ' ')" = 2 ] ||
+		fail "IPv4 redirects were lost without command builtin"
+	[ "$(wc -l < "$TEST_ADG_IPV6_RULES" | tr -d ' ')" = 2 ] ||
+		fail "IPv6 redirects were skipped without command builtin"
+	clear_iptable || fail "IPv4/IPv6 cleanup required optional command builtin"
+	[ ! -s "$TEST_ADG_IPV4_RULES" ] && [ ! -s "$TEST_ADG_IPV6_RULES" ] ||
+		fail "IPv4/IPv6 rules survived cleanup without command builtin"
+)
+
+# A genuinely absent optional ip6tables applet is distinct from a present
+# applet whose nat-table probe fails; IPv4-only mode remains usable.
+(
+	ip6tables() { return 127; }
+	: > "$TEST_ADG_IPV4_RULES"
+	: > "$TEST_ADG_IPV6_RULES"
+	set_iptable || fail "IPv4-only redirect setup rejected absent optional ip6tables"
+	[ "$(wc -l < "$TEST_ADG_IPV4_RULES" | tr -d ' ')" = 2 ] ||
+		fail "IPv4-only redirect rules were not installed"
+	[ ! -s "$TEST_ADG_IPV6_RULES" ] ||
+		fail "IPv6 rules were created without ip6tables"
+	clear_iptable || fail "IPv4-only cleanup rejected absent optional ip6tables"
+	[ ! -s "$TEST_ADG_IPV4_RULES" ] ||
+		fail "IPv4-only cleanup left residual rules"
+)
+
 # Selector read failures and unsupported values must be rejected before cleanup.
 : > "$TEST_ADG_IPV4_RULES"
 : > "$TEST_ADG_IPV6_RULES"

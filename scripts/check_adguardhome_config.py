@@ -99,11 +99,17 @@ require("-m addrtype --dst-type LOCAL" in set_redirect and
         "! -d 127.0.0.0/8" in set_redirect and
         "! -d ::1/128" in set_redirect and "! -d fe80::/10" in set_redirect,
         "IPv4/IPv6 redirects must follow local route state while excluding loopback/link-local")
-require('command -v ip6tables' in set_redirect and
-        '检查IPv6 DNS NAT表失败' in set_redirect and
-        'command -v ip6tables' in clear_redirect and
-        '检查IPv6 DNS NAT表失败' in clear_redirect,
-        "a missing IPv6 binary may be skipped, but a present/unusable nat table must fail closed")
+require('command -v ip6tables' not in set_redirect and
+        'ip6tables -t nat -L PREROUTING -n' in set_redirect and
+        '127)' in set_redirect and '检查IPv6 DNS NAT表失败' in set_redirect and
+        'command -v ip6tables' not in clear_redirect and
+        'ip6tables -t nat -L PREROUTING -n' in clear_redirect and
+        '127)' in clear_redirect and '检查IPv6 DNS NAT表失败' in clear_redirect,
+        "direct IPv6 probing must work without ash command -v, skip only an absent applet and fail closed on other errors")
+require('command() { return 127; }' in test and
+        'IPv6 redirects were skipped without command builtin' in test and
+        'ip6tables() { return 127; }' in test,
+        "AdGuardHome IPv6 regression must cover no-command ash and a missing optional ip6tables applet")
 require("ifconfig" not in set_redirect and "inet addr" not in set_redirect,
         "redirect setup must not snapshot current addresses into firewall rules")
 require("adg_remove_redirect_rule iptables -p tcp" in clear_redirect and
