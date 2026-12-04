@@ -1,3 +1,8 @@
+## 2026-12-03 — Cover every MTK ESW B-WAN bridge combination
+
+- Expanded the Switch CLI source contract from four single-LAN cases to all seven supported bridge modes, including LAN3+LAN4, LAN1+LAN2, and LAN1+LAN2+LAN3. The expected table checks both each membership flag and its corresponding WAN-LAN VLAN rule, and asserts the initializer contains exactly the eleven expected assignments.
+- This prevents a future edit from silently omitting one physical port or assigning a combined mode to the wrong VLAN rule.
+
 ## 2026-12-03 — Preserve U-Boot VLAN rows in the MTK ESW software pool
 
 - Follow-up review of the legacy MTK ESW initialization showed that the bridge-membership initializer also seeded VID 1 and VID 2 in `g_vlan_pool`. The current driver resets tracked VLAN rows starting at VID 2; without marking the U-Boot-preloaded VID 2, a bridge transition that moves untagged WAN traffic to another VID could leave the old VID 2 row active with stale membership.

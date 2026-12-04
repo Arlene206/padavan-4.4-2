@@ -3819,14 +3819,31 @@ jobs:
           assert "set_bit(2, g_vlan_pool);" in bridge_members
           assert bridge_members.index("set_bit(2, g_vlan_pool);") < bridge_members.index("memset(g_bwan_member")
           assert "memset(g_bwan_member, 0, sizeof(g_bwan_member));" in bridge_members
-          for bridge_mode, lan_port, vlan_rule in (
-              ("SWAPI_WAN_BRIDGE_LAN1", "LAN_PORT_1", "SWAPI_VLAN_RULE_WAN_LAN1"),
-              ("SWAPI_WAN_BRIDGE_LAN2", "LAN_PORT_2", "SWAPI_VLAN_RULE_WAN_LAN2"),
-              ("SWAPI_WAN_BRIDGE_LAN3", "LAN_PORT_3", "SWAPI_VLAN_RULE_WAN_LAN3"),
-              ("SWAPI_WAN_BRIDGE_LAN4", "LAN_PORT_4", "SWAPI_VLAN_RULE_WAN_LAN4"),
-          ):
-              assert f"g_bwan_member[{bridge_mode}][{lan_port}].bwan = 1;" in bridge_members
-              assert f"g_bwan_member[{bridge_mode}][{lan_port}].rule = {vlan_rule};" in bridge_members
+          expected_bridge_memberships = (
+              ("SWAPI_WAN_BRIDGE_LAN1", (("LAN_PORT_1", "SWAPI_VLAN_RULE_WAN_LAN1"),)),
+              ("SWAPI_WAN_BRIDGE_LAN2", (("LAN_PORT_2", "SWAPI_VLAN_RULE_WAN_LAN2"),)),
+              ("SWAPI_WAN_BRIDGE_LAN3", (("LAN_PORT_3", "SWAPI_VLAN_RULE_WAN_LAN3"),)),
+              ("SWAPI_WAN_BRIDGE_LAN4", (("LAN_PORT_4", "SWAPI_VLAN_RULE_WAN_LAN4"),)),
+              ("SWAPI_WAN_BRIDGE_LAN3_LAN4", (
+                  ("LAN_PORT_3", "SWAPI_VLAN_RULE_WAN_LAN3"),
+                  ("LAN_PORT_4", "SWAPI_VLAN_RULE_WAN_LAN4"),
+              )),
+              ("SWAPI_WAN_BRIDGE_LAN1_LAN2", (
+                  ("LAN_PORT_1", "SWAPI_VLAN_RULE_WAN_LAN1"),
+                  ("LAN_PORT_2", "SWAPI_VLAN_RULE_WAN_LAN2"),
+              )),
+              ("SWAPI_WAN_BRIDGE_LAN1_LAN2_LAN3", (
+                  ("LAN_PORT_1", "SWAPI_VLAN_RULE_WAN_LAN1"),
+                  ("LAN_PORT_2", "SWAPI_VLAN_RULE_WAN_LAN2"),
+                  ("LAN_PORT_3", "SWAPI_VLAN_RULE_WAN_LAN3"),
+              )),
+          )
+          for bridge_mode, members in expected_bridge_memberships:
+              for lan_port, vlan_rule in members:
+                  assert f"g_bwan_member[{bridge_mode}][{lan_port}].bwan = 1;" in bridge_members
+                  assert f"g_bwan_member[{bridge_mode}][{lan_port}].rule = {vlan_rule};" in bridge_members
+          assert bridge_members.count(".bwan = 1;") == 11
+          assert bridge_members.count(".rule = ") == 11
           init_post = source.split("int esw_ioctl_init_post(void)", 1)[1]
           assert init_post.index("esw_fill_bridge_members();") < init_post.index("esw_mask_bridge_isolate(")
 

@@ -6,29 +6,30 @@ Resume from live repository state; do not repeat completed audits. For each logi
 
 ## Repository state
 
-- Current base before the boot-VLAN bookkeeping follow-up: `aeb7b6057a60e6075e8f66d3350e829d0a0fd39b`.
+- Parent for current B-WAN test expansion: `b43f8d619ba09055e6941b66db63a77588b40fcc`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- `04ceb0d350e784e51622762ea963e83238e39c04` fixes VLAN-create rollback bookkeeping so a port-only restore failure cannot mark a restored VLAN row for later deletion.
-- `79de34bdc032522f7d485f4384bf24d6839d64d1` normalizes positive rollback callback statuses before diagnostic callbacks. Its exact-head Switch CLI #47239173802 and XY-C1 #47239173714 were still running at the last poll; UDP #47239173693, 802.1x #47239173736, and Workflow File Size Guard #47239173737 passed. The other exact-head workflows (MiniUPnP select/NFQUEUE, NVRAM, AI handoff) were still running at that poll.
-- `aeb7b6057a60e6075e8f66d3350e829d0a0fd39b` restores the missing MTK ESW B-WAN bridge membership table. It fills LAN1, LAN2, LAN3, LAN4, LAN3+LAN4, LAN1+LAN2, and LAN1+LAN2+LAN3 mappings before `esw_mask_bridge_isolate()`. The GitHub check-suites endpoint showed a queued Cloudflare suite for this SHA but no GitHub Actions workflow run yet at the last poll; no test pass is claimed.
-- Current follow-up: retain the legacy boot VID 1/2 software-pool markers alongside the restored bridge mapping. Legacy `fill_bridge_members()` seeded these entries; missing VID 2 tracking could leave a stale U-Boot VLAN row when the untagged WAN VID is moved.
+- `aeb7b6057a60e6075e8f66d3350e829d0a0fd39b` restores the MTK ESW B-WAN matrix for all seven bridge modes; the initializer runs before the first mask/VLAN programming.
+- `b43f8d619ba09055e6941b66db63a77588b40fcc` preserves the legacy `CONFIG_MT7530_GSW` seed bits for U-Boot-preloaded VID 1/2. VID 2 must be in `g_vlan_pool` so `esw_vlan_reset_table()` can remove stale boot VLAN membership when untagged WAN VID changes.
+- These two commits were created by the GitHub Git Data API and fast-forwarded with `force=false` and expected SHA. Their commit SHAs and diffs were verified. The check-suites endpoint reported queued Cloudflare suites (#127755406367 for `aeb7b60`, #127756655534 for `b43f8d6`), but no GitHub Actions workflow runs for those SHAs had appeared at the last poll. Do not claim test passes for either.
+- On `79de34bdc032522f7d485f4384bf24d6839d64d1`: Switch CLI #47239173802 and XY-C1 #47239173714 were in progress at the last poll; NVRAM #47239173791 was in progress. AI handoff #47239173696, MiniUPnP select #47239173679, NFQUEUE #47239173694, UDP #47239173693, 802.1x #47239173736, and Workflow Size Guard #47239173737 passed.
+- Earlier `04ceb0d` Switch CLI #47238351424 failed on positive rollback-callback status normalization; `79de34b` addresses that exact failure and the exact-SHA workflow remains pending. Do not treat the failure as a production pass.
+- Current slice: extend the Switch CLI source-contract to verify all eleven B-WAN port/rule assignments across every combined mode, not only the four single-LAN modes.
 
-## Active task — restore U-Boot VID pool bookkeeping
+## Active task — complete B-WAN mapping regression coverage
 
-- `esw_vlan_reset_table()` clears only VIDs present in `g_vlan_pool`, iterating from VID 2. U-Boot preloads VID 2, so the initializer must set its pool bit before a VLAN reconfiguration resets the table.
-- The previous live implementation's static `fill_bridge_members()` also set VID 1 and 2 under `CONFIG_MT7530_GSW`; the new MTK-specific initializer must preserve that behavior.
-- The follow-up adds those two `set_bit()` calls and a source-contract assertion. It is committed below with the same atomic-tree / expected-SHA workflow.
+- Expected matrix: LAN1→LAN1, LAN2→LAN2, LAN3→LAN3, LAN4→LAN4, LAN3+LAN4→both, LAN1+LAN2→both, and LAN1+LAN2+LAN3→all three. The test now checks every assignment's `bwan` bit and VLAN rule, plus exact total assignment counts.
+- VID 1/2 software-pool seeding is now present in the production initializer and is guarded by the source contract.
+- Exact-head Actions remain unverified for the B-WAN source changes; poll after the current test commit.
 
 ## Verification boundary
 
-- The latest Switch CLI result for VLAN callback normalization is still pending on #47239173802; do not infer success from code inspection.
-- B-WAN mapping commit `aeb7b605` has no Actions result yet; its check suite was queued and no run had been created at the previous poll.
-- XY-C1 firmware validation for `79de34b` (#47239173714) remains pending. No firmware/TRX/artifact claim is made.
+- No host regression or cross-build result is claimed for `aeb7b60` or `b43f8d6` because GitHub Actions had not produced runs for those SHAs at the last poll.
+- `79de34b` exact-head Switch CLI and XY-C1 build remain pending.
 - Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Poll the follow-up commit's exact-head Switch CLI and XY-C1 runs, and complete the pending `79de34b` checks (especially Switch CLI). Then review the next independent MTK ESW reliability issue without repeating completed B-WAN or VLAN-rollback audits.
+Poll exact-head Switch CLI / XY-C1 Actions for the new mapping-test commit and complete the pending `79de34b` runs. If the new SHA still has no Actions runs, record that trigger limitation accurately and continue with independent source validation; do not claim an unrun test as PASS.
 
 ## Documentation anti-churn guard
 
