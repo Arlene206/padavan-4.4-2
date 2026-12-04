@@ -108,12 +108,13 @@ def main() -> None:
     ):
         assert key in auth_snapshot, key
 
+    generator_compact = "".join(generator.split())
     snapshot_call = "ralink_config_auth_snapshot_status(is_aband,&auth_snapshot)"
     snapshot_gate = "if(auth_snapshot_status!=0)"
-    assert snapshot_call in compact
-    assert snapshot_gate in compact
-    assert compact.index(snapshot_call) < compact.index(snapshot_gate)
-    assert compact.index(snapshot_gate) < compact.index(open_config)
+    assert snapshot_call in generator_compact
+    assert snapshot_gate in generator_compact
+    assert generator_compact.index(snapshot_call) < generator_compact.index(snapshot_gate)
+    assert generator_compact.index(snapshot_gate) < generator_compact.index("ralink_config_open_atomic(dat_file")
 
     auth_start = generator.index("//AuthMode (MBSSID used)")
     auth_end = generator.index("//Wapi", auth_start)
