@@ -16,8 +16,8 @@ if ! awk '
 /cat > "\$ap_auto_script" <<-/ { writer=NR }
 /_ap_auto_script_write_status=\$\?/ { saved=NR }
 /if ! ap_monitor_script_write_succeeded/ { guard=NR }
-if (guard && !cleanup && /rm -f "\$ap_auto_script"/) cleanup=NR
-if (guard && !cleanup_dir && /rmdir "\$ap_auto_dir"/) cleanup_dir=NR
+/rm -f "\$ap_auto_script"/ { if (guard && !cleanup) cleanup=NR }
+/rmdir "\$ap_auto_dir"/ { if (guard && !cleanup_dir) cleanup_dir=NR }
 /elif chmod 700 "\$ap_auto_script"; then/ { chmod_line=NR }
 /if ! ap_start_auto_monitor/ { launch=NR }
 END { if (writer && saved>writer && guard>saved && cleanup>guard && cleanup_dir>cleanup && chmod_line>cleanup_dir && launch>chmod_line) exit 0; exit 1 }

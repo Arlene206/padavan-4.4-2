@@ -1,25 +1,25 @@
 # Cross-session execution mandate
 
-Continue autonomous main-branch development with source-backed fixes, focused regressions, atomic full-tree commits and expected-SHA non-force ref updates. Startup recovery is complete; do not repeat completed audits. Frozen backup remains immutable.
+Continue autonomous main-branch development: source-backed fixes, focused regression tests, complete-tree atomic commits and expected-SHA non-force ref updates. Startup recovery is complete; do not repeat completed audits. Frozen backup remains immutable.
 
 ## Current state
 
-- Main before current slice: fdd95b7deb9130fb5ae1f073b45831f29dfd6fe5. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- AP migrator ash compatibility, scan-config/lock ownership, private scratch isolation, and blacklist snapshot/atomic append are implemented. Process lifecycle AP steps #100/#101 passed on exact SHA 1c5a7713f6695fda6cd0751b00ce5b06f6634d90.
-- The fdd95b7 AP config ownership hardening is present on current main. New defect: the generated AP auto-monitor heredoc ignored cat's exit status; a partial write could be chmodded and launched. Current slice guards the status, removes incomplete output and refuses launch; regression checks helper status values and ordering before chmod/launch.
-- Exact current-source XY-C1 firmware Build/TRX/artifact must be checked; no L3/image validation is claimed until all three pass on the identical SHA.
-- Hardware/router runtime L4 NOT VERIFIED.
+- Main parent for this AP monitor write-failure fix: d019c40bb6d0fecd291199e51acf412e0c73c0cf. Frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- AP worker: stock-script migration, scan-config atomic publication, exclusive scan lock, private scan scratch and blacklist snapshot/atomic append are implemented. Exact AP worker checks previously passed on 1c5a7713f6695fda6cd0751b00ce5b06f6634d90.
+- Current source guards generated monitor startup on the heredoc cat exit status. A failed write logs, removes incomplete output and refuses chmod/launch. The regression exercises the status predicate and statically verifies ordering.
+- The first version of this new regression had invalid top-level AWK if-statements; this slice expresses the cleanup checks as AWK pattern/action rules so the parser accepts the program.
+- Exact Actions for the current parent/source SHA must be inspected. No image/L3 claim unless XY-C1 Build #43, TRX #44 and artifact #45 are all PASS on one identical SHA. Hardware/router runtime L4 NOT VERIFIED.
 
 ## Active task
 
-Validate generated AP monitor write-failure handling on exact-head Process lifecycle and XY-C1; continue source-backed runtime review.
+Validate the AP monitor write-failure regression and the exact-source XY-C1 image build, then continue source-backed review of shipped runtime scripts.
 
 ## Exact next actions
 
-1. Check exact-head Process lifecycle AP regression and companion workflows.
-2. Require XY-C1 Build #43, TRX #44 and artifact #45 PASS on the same SHA.
-3. Continue independent source-backed work while CI is pending; no firmware-validation claim until exact-SHA steps pass.
-4. Keep the frozen backup unchanged; hardware/runtime L4 remains NOT VERIFIED.
+1. Check Process lifecycle AP regression step and companion workflows on this SHA.
+2. Require XY-C1 Build #43, TRX #44 and artifact upload #45 to pass on the same SHA.
+3. Continue independent runtime review while Actions are pending; preserve accurate L3/L4 claims.
+4. Do not modify the frozen backup.
 ## Historical note
 
 Everything below this divider is preserved verbatim.

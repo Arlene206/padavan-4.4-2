@@ -1,3 +1,8 @@
+## 2026-12-04 — Correct the AP monitor write-failure regression parser
+
+- The AP monitor write-status regression now checks production helper results and verifies that a failed heredoc write is handled before chmod and monitor launch.
+- Correct its embedded AWK program: cleanup line detection must use pattern/action pairs, not standalone top-level if-statements. This preserves the intended ordering assertion while keeping the AWK source syntactically valid.
+- Current parent/source SHA before this regression correction: d019c40bb6d0fecd291199e51acf412e0c73c0cf. Exact Process and XY-C1 Actions are required for the resulting commit; frozen backup stays 72f4f157a084f8184b9597ca5bf334b8080e5807.
 ## 2026-12-04 — Fail closed when AP monitor script generation is incomplete
 
 - ap_script.sh generated the private sh_apauto monitor via heredoc cat but ignored its exit status. Filesystem exhaustion or another write error could leave a truncated executable that was chmodded and launched.
