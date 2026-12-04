@@ -1,3 +1,8 @@
+## 2026-12-04 — Run SCUT sourced no-command fixture with production errexit semantics
+
+- Diagnostic run #47401017105 on `a5536d1` showed status 2 with the original active PID file unchanged and no NVRAM/logger activity. The sourced test inherited the harness's `set -e`; the production script intentionally handles status 2 from `watchcat_claim_pidfile` as the expected “verified live watchdog already owns PID” outcome, but errexit terminated the shell before its status switch. A normally executed `/bin/sh` script does not inherit the test harness option.
+- Disable errexit only inside the no-command test subshell before sourcing the production script. Keep `command()` shadowed and leave all production behavior and the active-PID safety assertion unchanged. Parent main: `a5536d11330df336287135bf46a9792715219c28`.
+- On exact `a5536d1`, Process inventory #47401017072, UDP #47401017089, NFQUEUE #47401017156, Select #47401017404 and 802.1x #47401017079 PASS; AI handoff #47401017312 PASS. SCUT #47401017105 failed solely in the sourced test invocation described above. Frozen backup unchanged; L4 NOT VERIFIED.
 ## 2026-12-04 — Expose SCUT no-command failure context
 
 - SCUT exact workflow #47400457956 on `908fe411` passed shell syntax but the new sourced-watchdog/no-command lifecycle invocation returned status 2 before the broader lifecycle cases could run. Add focused diagnostics to the test runner (watchdog logger output, NVRAM calls and remaining PID file) when any invocation returns an unexpected status; this will identify the failing fail-closed gate without weakening the test.

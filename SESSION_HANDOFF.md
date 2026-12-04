@@ -1,27 +1,26 @@
 # Cross-session execution mandate
 
-Continue autonomous main-branch development; startup recovery is complete. Use focused source-backed changes, full-tree atomic commits and non-force expected-SHA updates. Never force-push or modify frozen backup. Re-fetch main before every write because other workers advance it concurrently.
+Continue autonomous main-branch work; startup recovery complete. Use focused source-backed changes, full-tree atomic commits and non-force expected-SHA updates. Never force-push or modify frozen backup. Re-fetch main before every write.
 
 ## Current state
 
-- Main parent before SCUT diagnostic-test follow-up: `908fe411136b576b10e7ca421bf0f816c6a371c2`. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- SmartDNS fixture/checker repair `6a72f3b` validated: SmartDNS process-lifecycle #47400004405 PASS, DNSMasq #47400004666 PASS, Process inventory #47400004539 PASS, USB hotplug #47400004272 PASS. XY-C1 #47400004408 job success but Build XY-C1, TRX verification and artifact upload all skipped; this is not an L3 firmware build.
-- SCUT ash fix `908fe411` adds PATH executable lookup for `flock`, tests the real watchdog with a failing `command()` function and adds a source-contract guard. Its exact workflow #47400457956 passed shell syntax but failed the first sourced/no-command lifecycle invocation with status 2. This follow-up adds failure diagnostics for logger/NVRAM/PID-file state; production changes are unchanged.
-- On `908fe411`, MiniUPnP UDP #47400457992 and Process inventory #47400457818 were running; 802.1x #47400458003 was queued. SCUT workflow #47400457956 failed as above.
+- Main parent before SCUT no-command harness adjustment: `a5536d11330df336287135bf46a9792715219c28`. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged.
+- SmartDNS fixture repair `6a72f3b`: exact process-lifecycle #47400004405, DNSMasq #47400004666, Process inventory #47400004539 and USB hotplug #47400004272 PASS. XY-C1 #47400004408 finished success with Build/TRX/upload steps skipped; not an L3 build.
+- SCUT ash production change `908fe411` replaces `command -v flock` with a PATH executable search. `a5536d1` added test diagnostics. Failure #47401017105 identified a test-only errexit leak: sourced production code intentionally returns status 2 for a verified live PID, but `set -e` inherited from the harness aborted before its status handler. This commit disables errexit only in the no-command subshell; production remains unchanged.
+- On `a5536d1`, Process inventory #47401017072, MiniUPnP UDP #47401017089, NFQUEUE #47401017156, Select #47401017404, 802.1x #47401017079 and AI handoff #47401017312 PASS. SCUT #47401017105 failed at the expected-active-PID test due to inherited errexit.
 - Hardware/runtime L4 NOT VERIFIED.
 
 ## Active task
 
-### Diagnose and fix SCUT watchdog no-command lifecycle regression
+### Validate SCUT watchdog ash compatibility
 
-Use the new diagnostic output to identify why the sourced watchdog returns status 2. Preserve the actual active-process/PID safety assertion and the source guard; fix the test invocation or production behavior as evidence requires.
+Run the corrected exact-head SCUT lifecycle test, its shell syntax checks, atomic status writer test, and static source contract. The no-command invocation must pass active-instance handling with `command()` shadowed and errexit disabled only for that sourced test subshell.
 
 ## Exact next actions
 
-1. Inspect exact-head SCUT lifecycle diagnostics and repair the actual failing gate. Re-run all SCUT workflow steps, including atomic status publication and static source contract.
-2. Poll Process inventory #47400457818, MiniUPnP UDP #47400457992, 802.1x #47400458003 and SmartDNS descendant CI if present.
-3. After SCUT is green, address the OpenVPN certificate `#!/bin/sh` `command -v flock` gate in `trunk/user/openvpn/openvpn-cert.sh` with `scripts/tests/openvpn_cert_key_permissions.sh` and `.github/workflows/openvpn-cert-key-permissions.yml`.
-4. No L3 claim without same-SHA Build, TRX verification and artifact upload PASS. Preserve backup; hardware/runtime L4 remains NOT VERIFIED.
+1. Inspect SCUT workflow on this commit. If green, begin the OpenVPN certificate `#!/bin/sh` `command -v flock` fix using `scripts/tests/openvpn_cert_key_permissions.sh` and `.github/workflows/openvpn-cert-key-permissions.yml`.
+2. Poll any exact-head Process inventory, UDP/NFQUEUE/Select/802.1x and AI handoff runs.
+3. Do not claim L3 absent same-SHA Build, TRX verification and artifact upload. Preserve backup; hardware/runtime L4 remains NOT VERIFIED.
 
 ## Historical note
 

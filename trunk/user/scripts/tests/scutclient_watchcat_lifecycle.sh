@@ -114,7 +114,7 @@ run_watchcat()
 {
 	expected_status=$1
 	if [ "${2:-}" = no-command ]; then
-		if ( command() { return 127; }; . "$WATCHCAT_SOURCE" ); then
+		if ( set +e; command() { return 127; }; . "$WATCHCAT_SOURCE" ); then
 			actual_status=0
 		else
 			actual_status=$?
