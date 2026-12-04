@@ -342,8 +342,14 @@ vpn_server_lease_append_record(int fd, const char *record, size_t record_length)
 		rc_io_retry_progress(&interruptions);
 		written += (size_t)result;
 	}
-	if (fsync(fd) != 0)
-		return -1;
+	{
+		unsigned int sync_interruptions = 0;
+
+		while (fsync(fd) != 0) {
+			if (!rc_io_retry_on_eintr(errno, &sync_interruptions))
+				return -1;
+		}
+	}
 	return 0;
 }
 

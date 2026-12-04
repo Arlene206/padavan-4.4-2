@@ -21,6 +21,7 @@ static int vpn_server_lease_test_fsync(int fd);
 static unsigned int lease_test_write_eintr_remaining;
 static unsigned int lease_test_write_calls;
 static unsigned int lease_test_fsync_calls;
+static unsigned int lease_test_fsync_eintr_remaining;
 
 static ssize_t
 vpn_server_lease_test_write(int fd, const void *buffer, size_t length)
@@ -38,6 +39,11 @@ static int
 vpn_server_lease_test_fsync(int fd)
 {
 	++lease_test_fsync_calls;
+	if (lease_test_fsync_eintr_remaining > 0) {
+		--lease_test_fsync_eintr_remaining;
+		errno = EINTR;
+		return -1;
+	}
 	return fsync(fd);
 }
 
@@ -436,15 +442,33 @@ main(void)
 		lease_test_write_eintr_remaining = 3;
 		lease_test_write_calls = 0;
 		lease_test_fsync_calls = 0;
+		lease_test_fsync_eintr_remaining = 3;
 		assert(vpn_server_lease_append_record(fd, valid, sizeof(valid) - 1) == 0);
 		assert(lease_test_write_calls == 4);
-		assert(lease_test_fsync_calls == 1);
+		assert(lease_test_fsync_calls == 4);
 		assert(lseek(fd, 0, SEEK_SET) == 0);
 		assert(read(fd, line, sizeof(line)) == (ssize_t)(sizeof(valid) - 1));
 		assert(memcmp(line, valid, sizeof(valid) - 1) == 0);
 		assert(close(fd) == 0);
 		unlink(path);
 	}
+	{
+		char path[] = "/tmp/vpns-fsync-eintr-budget-test.XXXXXX";
+		int fd = mkstemp(path);
+		assert(fd >= 0);
+		lease_test_write_eintr_remaining = 0;
+		lease_test_write_calls = 0;
+		lease_test_fsync_eintr_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
+		lease_test_fsync_calls = 0;
+		errno = 0;
+		assert(vpn_server_lease_append_record(fd, valid, sizeof(valid) - 1) == -1);
+		assert(errno == EINTR);
+		assert(lease_test_write_calls == 1);
+		assert(lease_test_fsync_calls == RC_IO_MAX_EINTR_RETRIES + 1U);
+		assert(close(fd) == 0);
+		assert(unlink(path) == 0);
+	}
+
 	{
 		char path[] = "/tmp/vpns-eintr-budget-test.XXXXXX";
 		int fd = mkstemp(path);
