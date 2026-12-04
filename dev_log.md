@@ -1,3 +1,9 @@
+## 2026-12-04 — PID 1 recovery console fallback when SIGCHLD setup fails
+
+- Source parent `97da89caa4e07ddc7aa62769df334374cd10960c` is fully validated: Ralink #47341734182, Process inventory #47341734201, AP/router #47341734205, wireless #47341734328, EEPROM/MTD #47341734305, HTTPD #47341734347 and NVRAM #47341734234 all PASS. XY-C1 #47341734184 passed Build, TRX verification and artifact upload (artifact #15846602608, 12,925,692 bytes). This establishes L3 for 97da, not for the PID 1 changes in this slice.
+- The degraded-console path previously detached the recovery shell even when SIGCHLD handler setup failed. In that case `catch_sig_reap` could not clear `console_shell_pid`, suppressing later shell respawn. The new slice exports SIGCHLD installation status, enables detach only when reaping is available, and otherwise synchronously polls the exact child with WNOHANG / paced retries and shutdown-aware EINTR handling. Policy test and both source contracts are updated.
+- Parent `main` before this commit: documentation-only `53255c8d917fb290ea06e120acccdc5ca2b09b0d` on source `97da89c`. New slice host and XY-C1 Actions are pending on its resulting SHA. Physical-router L4 remains unverified.
+
 ## 2026-12-04 — PID 1 mdev chronology, DNSMasq rollback errno and Ralink cleanup errno
 
 - PID 1 production fix `ac5d395ab2d910f7c9ae2f54c8612b4a0d63cca2` now merges mdev publication failure at its actual position (after optional device nodes, before early sysctls); a focused regression verifies chronological first-error precedence over later sysctl/console failures. Process lifecycle and mdev security checks passed on descendants; XY-C1 #47339711903 passed Build/TRX/artifact on earlier source `8269a7b`.

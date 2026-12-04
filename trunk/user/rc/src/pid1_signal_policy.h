@@ -166,6 +166,13 @@ pid1_signal_take_console_shell_reaped(pid1_signal_state_t *state)
 	return 1;
 }
 
+/* Detached console tracking is safe only when PID 1 can reap SIGCHLD. */
+static inline int
+pid1_signal_console_shell_async_allowed(int sigchld_handler_status)
+{
+	return sigchld_handler_status == 0;
+}
+
 typedef pid_t (*pid1_signal_waitpid_fn)(pid_t, int *, int);
 
 /*

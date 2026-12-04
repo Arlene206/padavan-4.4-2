@@ -1,64 +1,33 @@
 # Cross-session execution mandate
 
-Continue main-only engineering with small atomic production fixes, focused regression coverage, exact-SHA Actions verification and accurate handoffs. The frozen backup is immutable. Never force-push, create working branches or PRs for normal development.
+Continue main-only engineering with small atomic production fixes, focused regression coverage, exact-SHA Actions verification and accurate handoffs. Frozen backup is immutable. Never force-push, create working branches or PRs for normal development.
 
 ## Current repository state
 
-- Source main before this documentation-only commit: `97da89caa4e07ddc7aa62769df334374cd10960c`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- PR #1 remains closed/unmerged. No working branch, PR or force-push has been used.
-- This commit updates handoff/roadmap/log only; it does not change firmware source.
+- Main before this source slice: `53255c8d917fb290ea06e120acccdc5ca2b09b0d`; this is a documentation-only child of the last production-source SHA `97da89caa4e07ddc7aa62769df334374cd10960c`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only); PR #1 remains closed/unmerged.
+- Exact Actions for production source `97da89c` all PASS: Ralink configuration durability #47341734182; Process inventory #47341734201; AP/router checked-consumer #47341734205; wireless radio #47341734328; EEPROM/MTD #47341734305; HTTPD security #47341734347; NVRAM transaction audit #47341734234.
+- XY-C1 #47341734184 on `97da89c` completed PASS: Build XY-C1, TRX output verification and artifact upload all succeeded. Artifact #15846602608 (`XY-C1-firmware-97da89caa4e07ddc7aa62769df334374cd10960c`), 12,925,692 bytes. L3 is verified through this production-source SHA; it does not cover this new PID 1 edit.
+- Static WAN route, firewall startup and WAN DHCP callback checks PASS on source `5676b69bc7f7e4ea945fafa53726d6b00232a30d`: #47334894807, #47334894574 and #47334894685 respectively. The previous handoff's stale WAN checker-count task is closed.
+- No physical-router L4 test has been performed. No local MIPS firmware runtime is available through this connector.
 
-## Latest implementation slices
+## Active task
 
-### PID 1 boot-result chronology
+Close a PID 1 recovery-path defect: signal setup correctly gates router startup when SIGCHLD handler installation fails, but the recovery-console caller still detached its shell and relied on that unavailable handler to clear `console_shell_pid`. The shell could exit while PID 1 remained convinced it was still running, preventing recovery-shell respawn.
 
-- `ac5d395ab2d910f7c9ae2f54c8612b4a0d63cca2` fixes the chronological first-error aggregate in `trunk/user/rc/src/init.c`: the mdev publication result is merged after optional device-node setup and before early sysctl status; the later duplicate mdev merge was removed.
-- Renames the local aggregate to `early_boot_status`, adds `test_mdev_failure_precedes_later_sysctl_and_console_failures()` in `trunk/user/rc/src/tests/init_router_result_policy.c`, and updates `scripts/check_dev_init_boot.py`.
-- Exact Process lifecycle and mdev security checks passed on descendants (`3a748d4` / `c9eaa264`); the checker-only and inline-workflow repairs are recorded in `72a5264`, `3a748d4` and `c9eaa264`. XY-C1 #47339711903 passed Build, TRX verification and artifact upload on exact source SHA `8269a7b`, which includes the PID 1 and DNSMasq fixes but predates the subsequent Ralink errno changes.
+This slice exposes SIGCHLD installation status separately, permits detached console supervision only when that handler is installed, and otherwise synchronously polls the exact child with WNOHANG, one-second pacing, EINTR handling, shutdown responsiveness and normal completion publication. A focused policy regression and duplicated source contracts are included.
 
-### DNSMasq rollback and lifecycle errno
+## Exact next actions
 
-- `98232a0dd2fcaf16dc4af5bd72b9142c8eda8df5` adds a primary-error-preserving generated-file snapshot rollback wrapper and replaces six unchecked rollback calls in start/restart abort paths.
-- `22c43afd0b118b37f7d58c998a6aef59c3bb70a2` preserves the failed operation's errno across lifecycle-lock release; `f3182a86849cb0a458dca1f4ecc75937902a9aa3` preserves snapshot-restore errno across diagnostic logging; `8269a7bde37c9e67c6d122e0c933e30b9bfb28a0` makes a positive primary status authoritative over stale errno.
-- Checker/workflow corrections: `cef52fa`, `0572e2c`, `3a5e7fc`. Exact DNSMasq host regression #47339711857 passed on `8269a7b`, including the restart policy test and failed-start rollback/lock contract.
-
-### Ralink atomic-config cleanup errno
-
-- `3f27599a045b52ba0d985467ff478eddf122f249` preserves the primary errno in `ralink_config_open_atomic()` when fchmod/fdopen fails and close/unlink cleanup also fails; fault-injection tests cover EACCES and EMFILE.
-- `97da89caa4e07ddc7aa62769df334374cd10960c` preserves the caller's errno across `ralink_config_discard_atomic()` fclose/unlink cleanup; the regression injects a cleanup fclose failure and verifies EDOM remains unchanged.
-- Exact Ralink wireless configuration durability workflow #47341734182 passed on source SHA `97da89c`: both production helper compile/run tests and the MII mode policy/checker passed.
-
-## Exact-SHA validation checkpoint
-
-On source SHA `97da89caa4e07ddc7aa62769df334374cd10960c`:
-
-| Workflow | Run | Result |
-|---|---:|---|
-| Ralink wireless config durability regression | #47341734182 | PASS |
-| NVRAM transaction boundary audit | #47341734234 | PASS |
-| Process lifecycle inventory | #47341734201 | PASS |
-| HTTPD authentication/security | #47341734347 | PASS |
-| Wireless radio state | #47341734328 | PASS |
-| EEPROM MTD/NAND mapping policy | #47341734305 | PASS |
-| AP/router checked-consumer regression | #47341734205 | PASS |
-| XY-C1 firmware validation | #47341734184 | IN_PROGRESS at last poll; Build XY-C1 was running, TRX verification and artifact upload were pending |
-
-Earlier, XY-C1 #47339711903 passed Build XY-C1, TRX verification and artifact upload on exact source SHA `8269a7bde37c9e67c6d122e0c933e30b9bfb28a0`. That is a valid L3 result for that earlier production SHA only; it does not validate the later Ralink changes at `97da89c`. Do not claim current L3 until #47341734184 completes all three firmware steps on `97da89c` (or rerun on a newer source SHA).
-
-No physical-router L4 validation has been performed. The GitHub connector provides no local checkout/toolchain; use exact-head Actions for host and firmware validation.
-
-## Next execution steps
-
-1. Poll XY-C1 #47341734184 on exact SHA `97da89c`. If Build fails, inspect its job log and repair the cause; if Build passes, require TRX verification and artifact upload before recording L3.
-2. Continue P2 privileged-storage review with `ralink_config_publish_atomic()`: it file-fsyncs and renames the staged wireless config, but currently does not sync the parent directory after rename even though `config_file_sync_parent()` exists. Do not patch this as a simple post-rename error: the same generator coordinates the wireless .dat file with a SKU symlink transaction, so a parent-sync failure happens after publication and must not trigger a rollback that leaves a new config paired with the old SKU link. Audit all callers and design/test a correct published-but-durability-uncertain outcome, including paired SKU state, before changing source.
-3. Continue only on another distinct, caller-backed defect. The PID 1 chronology, DNSMasq snapshot/lock errno paths and Ralink open/discard errno paths above have already been reviewed and tested; do not repeat those audits.
+1. Resolve this slice's exact SHA from live `main`; inspect PID 1 mdev, Process inventory and XY-C1 Actions for that SHA.
+2. Repair any failed source contract without weakening runtime behavior. Confirm Build XY-C1, TRX verification and artifact upload on the same production SHA.
+3. Continue with a separate caller-backed PID 1 / RC startup defect; do not reopen closed WAN, DNSMasq or Ralink slices without new evidence.
 
 ## Validation limits
 
-- Firmware L3 is pending for the latest source SHA until the exact XY-C1 run above completes Build, TRX and artifact upload.
-- Physical-router L4 is not verified.
-- Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be modified.
+- This new PID 1 source slice still requires its own exact-SHA host tests and firmware Build/TRX/artifact run.
+- Frozen backup remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- L4 remains NOT VERIFIED.
 
 ## Historical note
 

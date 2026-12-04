@@ -469,7 +469,7 @@ for case in ("test_normalizes_invalid_clock", "test_preserves_valid_rtc_clock",
 assert 'dev_init_status = system("dev_init.sh -l")' in loop
 assert "if (dev_init_status != 0)" in loop
 assert "router_ready = (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && environment_status == 0 && signal_status == 0 && init_router_status_is_ready(router_init_status))" in " ".join(loop.split())
-signal_init = c_function(init, "init_signals(int *sigusr1_status, int *optional_signal_status)")
+signal_init = c_function(init, "init_signals(int *sigusr1_status, int *sigchld_handler_status, int *optional_signal_status)")
 signal_installer = c_function(init, "init_signal_install_status(int first_status,")
 signal_empty = c_function(init, "init_signal_set_empty(")
 signal_add = c_function(init, "init_signal_set_add(")
@@ -479,7 +479,8 @@ assert "pid1_signal_status_merge(first_status, status)" in signal_installer
 assert "pid1_signal_empty_set(sigemptyset, set)" in signal_empty
 assert "pid1_signal_add_set(sigaddset, set, signal_number)" in signal_add
 assert "init_signal_set_add(set, signals[i], operation)" in signal_group
-assert "if (!sigusr1_status || !optional_signal_status)" in signal_init
+assert "if (!sigusr1_status || !sigchld_handler_status || !optional_signal_status)" in signal_init
+assert "*sigchld_handler_status = EIO;" in signal_init
 assert "*optional_signal_status = 0;" in signal_init
 assert "*sigusr1_status = EIO" in signal_init
 assert "signals_event[i] == SIGUSR1" in signal_init
@@ -498,6 +499,9 @@ assert "sigemptyset(&sa.sa_mask)" not in signal_init
 assert "sigaddset(&sa.sa_mask" not in signal_init
 assert "pid1_signal_empty_set" in signal_policy and "pid1_signal_add_set" in signal_policy
 usr1_unblock_policy = c_function(signal_policy, "pid1_signal_usr1_unblock_allowed(")
+console_shell_mode_policy = c_function(signal_policy, "pid1_signal_console_shell_async_allowed(")
+assert "return sigchld_handler_status == 0;" in console_shell_mode_policy
+assert "test_console_shell_async_mode_requires_sigchld_handler();" in signal_test
 assert "handler_status == 0 && block_status == 0" in usr1_unblock_policy
 assert "pid1_signal_usr1_unblock_allowed(0, 0) == 1" in signal_test
 assert "pid1_signal_usr1_unblock_allowed(EIO, 0) == 0" in signal_test
@@ -517,6 +521,12 @@ assert "test_pid1_signal_reaper_bounds_child_storm_and_resumes();" in signal_tes
 assert "state.reap_pending == 1" in signal_test and "state.reap_pending == 0" in signal_test
 child_shell = c_function(init, "run_shell(int timeout, int nowait)")
 child_shell_compact = "".join(child_shell.split())
+assert "pid1_signal_record_console_shell(&signal_state,(sig_atomic_t)pid)" in child_shell_compact
+assert "waitpid(pid,NULL,WNOHANG)" in child_shell_compact
+assert "pid1_signal_record_child_reaped(&signal_state,(sig_atomic_t)pid)" in child_shell_compact
+assert "errno==EINTR" in child_shell_compact
+assert "waited_pid==0" in child_shell_compact
+assert "signal_state.shutdown_pending" in child_shell_compact
 child_mask_at = child_shell_compact.index("pid1_signal_empty_set(sigemptyset,&child_mask)")
 child_add_at = child_shell_compact.index("pid1_signal_add_set(sigaddset,&child_mask,SIGCHLD)", child_mask_at)
 child_block_at = child_shell_compact.index(
@@ -533,9 +543,10 @@ assert "!signal_state.reap_pending" in loop
 assert "if (signal_state.reap_pending && !signal_state.shutdown_pending)" in loop
 assert "pid1_signal_reap_available_children(&signal_state, waitpid);" in loop
 assert "signal_status = pid1_signal_status_merge(" in loop
-assert "init_signals(&usr1_handler_status, &optional_signal_status)" in loop
+assert "init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)" in loop
+assert "run_shell(0, pid1_signal_console_shell_async_allowed( sigchld_handler_status))" in " ".join(loop.split())
 assert "usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)" in loop
-assert loop.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop.index("init_signals(&usr1_handler_status, &optional_signal_status)")
+assert loop.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop.index("init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)")
 assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)" in loop_compact
 assert loop_compact.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)") < loop_compact.index("control_signal(SIGUSR1, SIG_UNBLOCK)")
 assert "signal_status != 0" in loop and "PID 1 signal setup incomplete" in loop
@@ -788,8 +799,8 @@ assert "mdev_status = init_mdev();" in loop
 assert "init_mdev_retry_state_begin(&mdev_retry_state, dev_init_status" in loop
 assert "init_mdev_retry_state_record_result(&mdev_retry_state" in loop
 assert loop.count("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)") == 2
-assert loop_compact.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop_compact.index("init_signals(&usr1_handler_status, &optional_signal_status)")
-assert loop_compact.index("init_signals(&usr1_handler_status, &optional_signal_status)") < loop_compact.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
+assert loop_compact.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop_compact.index("init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)")
+assert loop_compact.index("init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)") < loop_compact.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
 alarm_block = loop_compact[loop_compact.index("if (signal_state.alarm_pending)"):]
 assert alarm_block.index("init_mdev_retry_state_record_result") < alarm_block.index("on_deferred_hotplug_dev")
 assert "dev_init.sh already completed mdev -s" in alarm_block
@@ -982,7 +993,7 @@ for token in ("rc_boot_device_node_is_secure(&st, expected)",
 assert 'dev_init_status = system("dev_init.sh -l")' in loop
 assert "if (dev_init_status != 0)" in loop
 assert "router_ready = (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && environment_status == 0 && signal_status == 0 && init_router_status_is_ready(router_init_status))" in " ".join(loop.split())
-signal_init = c_function(init, "init_signals(int *sigusr1_status, int *optional_signal_status)")
+signal_init = c_function(init, "init_signals(int *sigusr1_status, int *sigchld_handler_status, int *optional_signal_status)")
 signal_installer = c_function(init, "init_signal_install_status(int first_status,")
 signal_empty = c_function(init, "init_signal_set_empty(")
 signal_add = c_function(init, "init_signal_set_add(")
@@ -992,7 +1003,8 @@ assert "pid1_signal_status_merge(first_status, status)" in signal_installer
 assert "pid1_signal_empty_set(sigemptyset, set)" in signal_empty
 assert "pid1_signal_add_set(sigaddset, set, signal_number)" in signal_add
 assert "init_signal_set_add(set, signals[i], operation)" in signal_group
-assert "if (!sigusr1_status || !optional_signal_status)" in signal_init
+assert "if (!sigusr1_status || !sigchld_handler_status || !optional_signal_status)" in signal_init
+assert "*sigchld_handler_status = EIO;" in signal_init
 assert "*optional_signal_status = 0;" in signal_init
 assert "*sigusr1_status = EIO" in signal_init
 assert "signals_event[i] == SIGUSR1" in signal_init
@@ -1011,12 +1023,21 @@ assert "sigemptyset(&sa.sa_mask)" not in signal_init
 assert "sigaddset(&sa.sa_mask" not in signal_init
 assert "pid1_signal_empty_set" in signal_policy and "pid1_signal_add_set" in signal_policy
 usr1_unblock_policy = c_function(signal_policy, "pid1_signal_usr1_unblock_allowed(")
+console_shell_mode_policy = c_function(signal_policy, "pid1_signal_console_shell_async_allowed(")
+assert "return sigchld_handler_status == 0;" in console_shell_mode_policy
+assert "test_console_shell_async_mode_requires_sigchld_handler();" in signal_test
 assert "handler_status == 0 && block_status == 0" in usr1_unblock_policy
 assert "pid1_signal_usr1_unblock_allowed(0, 0) == 1" in signal_test
 assert "pid1_signal_usr1_unblock_allowed(EIO, 0) == 0" in signal_test
 assert "pid1_signal_usr1_unblock_allowed(0, EACCES) == 0" in signal_test
 child_shell = c_function(init, "run_shell(int timeout, int nowait)")
 child_shell_compact = "".join(child_shell.split())
+assert "pid1_signal_record_console_shell(&signal_state,(sig_atomic_t)pid)" in child_shell_compact
+assert "waitpid(pid,NULL,WNOHANG)" in child_shell_compact
+assert "pid1_signal_record_child_reaped(&signal_state,(sig_atomic_t)pid)" in child_shell_compact
+assert "errno==EINTR" in child_shell_compact
+assert "waited_pid==0" in child_shell_compact
+assert "signal_state.shutdown_pending" in child_shell_compact
 child_mask_at = child_shell_compact.index("pid1_signal_empty_set(sigemptyset,&child_mask)")
 child_add_at = child_shell_compact.index("pid1_signal_add_set(sigaddset,&child_mask,SIGCHLD)", child_mask_at)
 child_block_at = child_shell_compact.index(
@@ -1030,9 +1051,10 @@ for token in ("fake_signal_empty", "fake_signal_add", "fake_empty_errno = 0",
     assert token in signal_test, "PID 1 signal mask unit case missing: " + token
 assert "return first_status;" in signal_init
 assert "signal_status = pid1_signal_status_merge(" in loop
-assert "init_signals(&usr1_handler_status, &optional_signal_status)" in loop
+assert "init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)" in loop
+assert "run_shell(0, pid1_signal_console_shell_async_allowed( sigchld_handler_status))" in " ".join(loop.split())
 assert "usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)" in loop
-assert loop.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop.index("init_signals(&usr1_handler_status, &optional_signal_status)")
+assert loop.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop.index("init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)")
 assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)" in loop_compact
 assert loop_compact.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)") < loop_compact.index("control_signal(SIGUSR1, SIG_UNBLOCK)")
 assert "signal_status != 0" in loop and "PID 1 signal setup incomplete" in loop
@@ -1183,8 +1205,8 @@ assert "mdev_status = init_mdev();" in loop
 assert "init_mdev_retry_state_begin(&mdev_retry_state, dev_init_status" in loop
 assert "init_mdev_retry_state_record_result(&mdev_retry_state" in loop
 assert loop.count("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)") == 2
-assert loop_compact.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop_compact.index("init_signals(&usr1_handler_status, &optional_signal_status)")
-assert loop_compact.index("init_signals(&usr1_handler_status, &optional_signal_status)") < loop_compact.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
+assert loop_compact.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop_compact.index("init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)")
+assert loop_compact.index("init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)") < loop_compact.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
 alarm_block = loop_compact[loop_compact.index("if (signal_state.alarm_pending)"):]
 assert alarm_block.index("init_mdev_retry_state_record_result") < alarm_block.index("on_deferred_hotplug_dev")
 assert "dev_init.sh already completed mdev -s" in alarm_block
@@ -1568,8 +1590,8 @@ assert "mdev_status = init_mdev();" in loop
 assert "init_mdev_retry_state_begin(&mdev_retry_state, dev_init_status" in loop
 assert "init_mdev_retry_state_record_result(&mdev_retry_state" in loop
 assert loop.count("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)") == 2
-assert loop_compact.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop_compact.index("init_signals(&usr1_handler_status, &optional_signal_status)")
-assert loop_compact.index("init_signals(&usr1_handler_status, &optional_signal_status)") < loop_compact.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
+assert loop_compact.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop_compact.index("init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)")
+assert loop_compact.index("init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)") < loop_compact.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
 alarm_block = loop_compact[loop_compact.index("if (signal_state.alarm_pending)"):]
 assert alarm_block.index("init_mdev_retry_state_record_result") < alarm_block.index("on_deferred_hotplug_dev")
 assert "dev_init.sh already completed mdev -s" in alarm_block
@@ -1762,7 +1784,7 @@ for token in ("rc_boot_device_node_is_secure(&st, expected)",
 assert 'dev_init_status = system("dev_init.sh -l")' in loop
 assert "if (dev_init_status != 0)" in loop
 assert "router_ready = (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && environment_status == 0 && signal_status == 0 && init_router_status_is_ready(router_init_status))" in " ".join(loop.split())
-signal_init = c_function(init, "init_signals(int *sigusr1_status, int *optional_signal_status)")
+signal_init = c_function(init, "init_signals(int *sigusr1_status, int *sigchld_handler_status, int *optional_signal_status)")
 signal_installer = c_function(init, "init_signal_install_status(int first_status,")
 signal_empty = c_function(init, "init_signal_set_empty(")
 signal_add = c_function(init, "init_signal_set_add(")
@@ -1772,7 +1794,8 @@ assert "pid1_signal_status_merge(first_status, status)" in signal_installer
 assert "pid1_signal_empty_set(sigemptyset, set)" in signal_empty
 assert "pid1_signal_add_set(sigaddset, set, signal_number)" in signal_add
 assert "init_signal_set_add(set, signals[i], operation)" in signal_group
-assert "if (!sigusr1_status || !optional_signal_status)" in signal_init
+assert "if (!sigusr1_status || !sigchld_handler_status || !optional_signal_status)" in signal_init
+assert "*sigchld_handler_status = EIO;" in signal_init
 assert "*optional_signal_status = 0;" in signal_init
 assert "*sigusr1_status = EIO" in signal_init
 assert "signals_event[i] == SIGUSR1" in signal_init
@@ -1791,12 +1814,21 @@ assert "sigemptyset(&sa.sa_mask)" not in signal_init
 assert "sigaddset(&sa.sa_mask" not in signal_init
 assert "pid1_signal_empty_set" in signal_policy and "pid1_signal_add_set" in signal_policy
 usr1_unblock_policy = c_function(signal_policy, "pid1_signal_usr1_unblock_allowed(")
+console_shell_mode_policy = c_function(signal_policy, "pid1_signal_console_shell_async_allowed(")
+assert "return sigchld_handler_status == 0;" in console_shell_mode_policy
+assert "test_console_shell_async_mode_requires_sigchld_handler();" in signal_test
 assert "handler_status == 0 && block_status == 0" in usr1_unblock_policy
 assert "pid1_signal_usr1_unblock_allowed(0, 0) == 1" in signal_test
 assert "pid1_signal_usr1_unblock_allowed(EIO, 0) == 0" in signal_test
 assert "pid1_signal_usr1_unblock_allowed(0, EACCES) == 0" in signal_test
 child_shell = c_function(init, "run_shell(int timeout, int nowait)")
 child_shell_compact = "".join(child_shell.split())
+assert "pid1_signal_record_console_shell(&signal_state,(sig_atomic_t)pid)" in child_shell_compact
+assert "waitpid(pid,NULL,WNOHANG)" in child_shell_compact
+assert "pid1_signal_record_child_reaped(&signal_state,(sig_atomic_t)pid)" in child_shell_compact
+assert "errno==EINTR" in child_shell_compact
+assert "waited_pid==0" in child_shell_compact
+assert "signal_state.shutdown_pending" in child_shell_compact
 child_mask_at = child_shell_compact.index("pid1_signal_empty_set(sigemptyset,&child_mask)")
 child_add_at = child_shell_compact.index("pid1_signal_add_set(sigaddset,&child_mask,SIGCHLD)", child_mask_at)
 child_block_at = child_shell_compact.index(
@@ -1810,9 +1842,10 @@ for token in ("fake_signal_empty", "fake_signal_add", "fake_empty_errno = 0",
     assert token in signal_test, "PID 1 signal mask unit case missing: " + token
 assert "return first_status;" in signal_init
 assert "signal_status = pid1_signal_status_merge(" in loop
-assert "init_signals(&usr1_handler_status, &optional_signal_status)" in loop
+assert "init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)" in loop
+assert "run_shell(0, pid1_signal_console_shell_async_allowed( sigchld_handler_status))" in " ".join(loop.split())
 assert "usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)" in loop
-assert loop.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop.index("init_signals(&usr1_handler_status, &optional_signal_status)")
+assert loop.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop.index("init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)")
 assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)" in loop_compact
 assert loop_compact.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)") < loop_compact.index("control_signal(SIGUSR1, SIG_UNBLOCK)")
 assert "signal_status != 0" in loop and "PID 1 signal setup incomplete" in loop
@@ -1963,8 +1996,8 @@ assert "mdev_status = init_mdev();" in loop
 assert "init_mdev_retry_state_begin(&mdev_retry_state, dev_init_status" in loop
 assert "init_mdev_retry_state_record_result(&mdev_retry_state" in loop
 assert loop.count("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)") == 2
-assert loop_compact.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop_compact.index("init_signals(&usr1_handler_status, &optional_signal_status)")
-assert loop_compact.index("init_signals(&usr1_handler_status, &optional_signal_status)") < loop_compact.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
+assert loop_compact.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < loop_compact.index("init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)")
+assert loop_compact.index("init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status)") < loop_compact.index("alarm(INIT_MDEV_RETRY_DELAY_SECONDS)")
 alarm_block = loop_compact[loop_compact.index("if (signal_state.alarm_pending)"):]
 assert alarm_block.index("init_mdev_retry_state_record_result") < alarm_block.index("on_deferred_hotplug_dev")
 assert "dev_init.sh already completed mdev -s" in alarm_block

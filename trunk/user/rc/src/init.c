@@ -464,8 +464,38 @@ run_shell(int timeout, int nowait)
 			}
 			return pid;
 		}
-		waitpid(pid, NULL, 0);
-		return 0;
+		/* Without SIGCHLD supervision, synchronously monitor this exact child. */
+		pid1_signal_record_console_shell(&signal_state, (sig_atomic_t)pid);
+		for (;;) {
+			pid_t waited_pid;
+			int wait_error;
+
+			errno = 0;
+			waited_pid = waitpid(pid, NULL, WNOHANG);
+			if (waited_pid == pid ||
+			    (waited_pid < 0 && errno == ECHILD)) {
+				pid1_signal_record_child_reaped(
+					&signal_state, (sig_atomic_t)pid);
+				return 0;
+			}
+			if (waited_pid < 0 && errno == EINTR) {
+				if (signal_state.shutdown_pending)
+					return -1;
+				continue;
+			}
+			if (signal_state.shutdown_pending)
+				return -1;
+			if (waited_pid == 0) {
+				sleep(1);
+				continue;
+			}
+
+			wait_error = waited_pid < 0 && errno > 0 ? errno : EIO;
+			logmessage(LOGNAME,
+				   "cannot wait for synchronous recovery shell (status=%d); retrying",
+				   wait_error);
+			sleep(1);
+		}
 	}
 }
 
@@ -551,7 +581,7 @@ init_signal_install_status(int first_status, int signal_number,
 }
 
 static int
-init_signals(int *sigusr1_status, int *optional_signal_status)
+init_signals(int *sigusr1_status, int *sigchld_handler_status, int *optional_signal_status)
 {
 	int i;
 	int first_status = 0;
@@ -559,10 +589,11 @@ init_signals(int *sigusr1_status, int *optional_signal_status)
 	int status;
 	struct sigaction sa;
 
-	if (!sigusr1_status || !optional_signal_status)
+	if (!sigusr1_status || !sigchld_handler_status || !optional_signal_status)
 		return EINVAL;
-	/* SIGUSR1 must remain blocked unless its event handler is installed. */
+	/* Keep asynchronous console supervision disabled until SIGCHLD is installed. */
 	*sigusr1_status = EIO;
+	*sigchld_handler_status = EIO;
 	*optional_signal_status = 0;
 
 	/* Prevent nested lifecycle handlers from observing partial state. */
@@ -603,10 +634,11 @@ init_signals(int *sigusr1_status, int *optional_signal_status)
 	mask_status = init_signal_set_empty(&sa.sa_mask,
 					    "initialize SIGCHLD handler mask");
 	if (mask_status == 0)
-		first_status = init_signal_install_status(
-			first_status, SIGCHLD, &sa);
+		*sigchld_handler_status = init_signal_install_status(0, SIGCHLD, &sa);
 	else
-		first_status = pid1_signal_status_merge(first_status, mask_status);
+		*sigchld_handler_status = mask_status;
+	first_status = pid1_signal_status_merge(
+		first_status, *sigchld_handler_status);
 
 	/* Event handlers only set their corresponding sig_atomic_t flags. */
 	memset(&sa, 0, sizeof(sa));
@@ -1057,6 +1089,7 @@ init_main_loop(void)
 	int optional_signal_status = 0;
 	int mask_status;
 	int usr1_handler_status = EIO;
+	int sigchld_handler_status = EIO;
 	int usr1_block_status;
 	int wait_mask_build_status = 0;
 	int wait_mask_ready = 0;
@@ -1165,7 +1198,7 @@ init_main_loop(void)
 
 	/* Setup signal handlers while SIGUSR1 is blocked. */
 	signal_status = pid1_signal_status_merge(
-		signal_status, init_signals(&usr1_handler_status, &optional_signal_status));
+		signal_status, init_signals(&usr1_handler_status, &sigchld_handler_status, &optional_signal_status));
 	if (signal_status != 0)
 		logmessage(LOGNAME,
 			   "PID 1 signal setup incomplete (status=%d); router startup disabled",
@@ -1326,7 +1359,8 @@ init_main_loop(void)
 					continue;
 				}
 				wait_mask_ready = 0;
-				if (run_shell(0, 1) < 0)
+				if (run_shell(0, pid1_signal_console_shell_async_allowed(
+					    sigchld_handler_status)) < 0)
 					sleep(1);
 				mask_status = init_signal_mask_update(
 					SIG_BLOCK, &wait_mask, NULL,

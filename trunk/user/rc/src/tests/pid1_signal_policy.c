@@ -512,6 +512,14 @@ test_pid1_emergency_shutdown_blocks_then_terminates_then_waits(void)
 }
 
 static void
+test_console_shell_async_mode_requires_sigchld_handler(void)
+{
+	assert(pid1_signal_console_shell_async_allowed(0) == 1);
+	assert(pid1_signal_console_shell_async_allowed(EIO) == 0);
+	assert(pid1_signal_console_shell_async_allowed(EACCES) == 0);
+}
+
+static void
 test_optional_event_signal_failure_classification(void)
 {
 	assert(pid1_signal_event_failure_is_optional(SIGHUP));
@@ -528,6 +536,7 @@ main(void)
 	assert(pid1_signal_usr1_unblock_allowed(EIO, 0) == 0);
 	assert(pid1_signal_usr1_unblock_allowed(0, EACCES) == 0);
 	assert(pid1_signal_usr1_unblock_allowed(EIO, EACCES) == 0);
+	test_console_shell_async_mode_requires_sigchld_handler();
 	test_optional_event_signal_failure_classification();
 	test_pid1_emergency_shutdown_blocks_then_terminates_then_waits();
 	test_pid1_signal_shutdown_quiescence();
