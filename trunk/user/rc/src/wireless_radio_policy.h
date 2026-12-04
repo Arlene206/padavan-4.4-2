@@ -603,6 +603,40 @@ wireless_apcli_start_config_status(int ssid_status, int ssid_present,
  * the preceding mode/radio/WISP gates are positively enabled, matching the
  * historical short-circuit behavior while preserving every read failure.
  */
+/*
+ * Resolve the mode, SSID and WISP values captured in one NVRAM transaction.
+ * Non-APCLI modes and a disabled radio do not depend on AP-client-only keys.
+ */
+static inline int
+wireless_apcli_start_snapshot_resolve(int mode_status, int mode_value,
+				      int radio_on, int ssid_status,
+				      int ssid_present, int wisp_status,
+				      int wisp_enabled, int *mode_x,
+				      int *ssid_configured, int *is_wisp)
+{
+	int status;
+
+	if (!mode_x || !ssid_configured || !is_wisp)
+		return EINVAL;
+	*mode_x = 0;
+	*ssid_configured = 0;
+	*is_wisp = 0;
+	if (mode_status != 0)
+		return mode_status;
+	if (!radio_on || (mode_value != 3 && mode_value != 4)) {
+		*mode_x = mode_value;
+		return 0;
+	}
+
+	status = wireless_apcli_start_config_status(
+		ssid_status, ssid_present, wisp_status, wisp_enabled,
+		ssid_configured, is_wisp);
+	if (status != 0)
+		return status;
+	*mode_x = mode_value;
+	return 0;
+}
+
 static inline int
 wireless_apcli_wisp_config_resolve(int mode_status, int mode_x,
 				   int radio_status, int radio_enabled,

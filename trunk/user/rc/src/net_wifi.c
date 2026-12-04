@@ -41,9 +41,6 @@
 
 int wireless_nvram_get_int_status(const char *name, int *value);
 static int wireless_nvram_get_text_status(const char *name, const char **value);
-static int wireless_apcli_wisp_settings_status(int is_5g,
-					      int *ssid_configured,
-					      int *is_wisp);
 #include <gpioutils.h>
 
 static int
@@ -839,6 +836,77 @@ wireless_apcli_snapshot_text(struct nvram_transaction *transaction,
 	return rc_wan_nvram_copy_value(wireless_apcli_snapshot_get,
 				       transaction, param_name, value,
 				       value_size);
+}
+
+/*
+ * Read the AP-client mode, SSID and WISP selector from one NVRAM generation.
+ * The bridge decision must not combine a mode from one WebUI apply with an
+ * SSID/WISP pair from another generation.
+ */
+static int
+wireless_apcli_start_snapshot_status(int is_5g, int radio_on,
+				     int *mode_x, int *ssid_configured,
+				     int *is_wisp)
+{
+	struct nvram_transaction transaction;
+	const char *mode_key, *ssid_key, *wisp_key;
+	char ssid[128] = {0};
+	int mode_value = 0, wisp_enabled = 0;
+	int mode_status, ssid_status = 0, wisp_status = 0;
+	int ssid_present = 0, end_status = 0, status;
+
+	if (!mode_x || !ssid_configured || !is_wisp ||
+	    (is_5g != 0 && is_5g != 1))
+		return EINVAL;
+	*mode_x = 0;
+	*ssid_configured = 0;
+	*is_wisp = 0;
+
+	mode_key = is_5g ? "wl_mode_x" : "rt_mode_x";
+	ssid_key = is_5g ? "wl_sta_ssid" : "rt_sta_ssid";
+	wisp_key = is_5g ? "wl_sta_wisp" : "rt_sta_wisp";
+
+	errno = 0;
+	if (nvram_transaction_begin(&transaction) != 0) {
+		status = errno > 0 ? errno : EIO;
+		goto failed;
+	}
+
+	mode_status = wireless_apcli_snapshot_int(
+		&transaction, mode_key, &mode_value);
+	if (mode_status == 0 && radio_on &&
+	    (mode_value == 3 || mode_value == 4)) {
+		ssid_status = wireless_apcli_snapshot_text(
+			&transaction, ssid_key, ssid, sizeof(ssid));
+		if (ssid_status == 0) {
+			ssid_present = (ssid[0] != '\0');
+			if (ssid_present)
+				wisp_status = wireless_apcli_snapshot_int(
+					&transaction, wisp_key, &wisp_enabled);
+		}
+	}
+
+	/* The read error remains primary; a failed close invalidates success. */
+	errno = 0;
+	if (nvram_transaction_end(&transaction) != 0)
+		end_status = errno > 0 ? errno : EIO;
+
+	status = wireless_apcli_start_snapshot_resolve(
+		mode_status, mode_value, radio_on, ssid_status, ssid_present,
+		wisp_status, wisp_enabled, mode_x, ssid_configured, is_wisp);
+	if (status == 0 && end_status != 0)
+		status = end_status;
+	if (status != 0)
+		goto failed;
+
+	return 0;
+
+failed:
+	*mode_x = 0;
+	*ssid_configured = 0;
+	*is_wisp = 0;
+	errno = status;
+	return status;
 }
 
 static int
@@ -2086,30 +2154,19 @@ start_wifi_apcli_wl(int radio_on)
 	int all_started = 1;
 	const char *ifname_apcli = IFNAME_5G_APCLI;
 	int i_mode_x = 0, mode_status;
-	int ssid_configured = 0, is_wisp = 0, config_status;
+	int ssid_configured = 0, is_wisp = 0;
 	int sta_auto = 0, sta_auto_status;
 	int is_ap_mode = 0, ap_mode_status = 0;
 	int bridge_attach_to_lan = 0, bridge_attach_status;
 
-	mode_status = wireless_nvram_get_int_status("wl_mode_x", &i_mode_x);
+	mode_status = wireless_apcli_start_snapshot_status(
+		1, radio_on, &i_mode_x, &ssid_configured, &is_wisp);
 	if (mode_status != 0) {
 		errno = mode_status;
 		logmessage(LOGNAME,
-			   "5GHz AP-client startup aborted: cannot read mode_x (status=%d)",
+			   "5GHz AP-client startup deferred: cannot verify mode/SSID/WISP snapshot (status=%d)",
 			   mode_status);
 		return wireless_apcli_start_fail(ifname_apcli, 1, -mode_status);
-	}
-
-	if (radio_on && (i_mode_x == 3 || i_mode_x == 4)) {
-		config_status = wireless_apcli_wisp_settings_status(
-			1, &ssid_configured, &is_wisp);
-		if (config_status != 0) {
-			errno = config_status;
-			logmessage(LOGNAME,
-				   "5GHz AP-client startup deferred: cannot verify SSID/WISP state (status=%d)",
-				   config_status);
-			return wireless_apcli_start_fail(ifname_apcli, 1, -config_status);
-		}
 	}
 
 	if (radio_on && (i_mode_x == 3 || i_mode_x == 4) && ssid_configured) {
@@ -2175,7 +2232,7 @@ start_wifi_apcli_rt(int radio_on)
 	int all_started = 1;
 	const char *ifname_apcli = IFNAME_2G_APCLI;
 	int i_mode_x = 0, mode_status;
-	int ssid_configured = 0, is_wisp = 0, config_status;
+	int ssid_configured = 0, is_wisp = 0;
 #if !defined(USE_RT3352_MII)
 	int sta_auto = 0, sta_auto_status;
 	int is_ap_mode = 0, ap_mode_status = 0;
@@ -2188,25 +2245,14 @@ start_wifi_apcli_rt(int radio_on)
 #else
 	bridge_managed = 1;
 #endif
-	mode_status = wireless_nvram_get_int_status("rt_mode_x", &i_mode_x);
+	mode_status = wireless_apcli_start_snapshot_status(
+		0, radio_on, &i_mode_x, &ssid_configured, &is_wisp);
 	if (mode_status != 0) {
 		errno = mode_status;
 		logmessage(LOGNAME,
-			   "2.4GHz AP-client startup aborted: cannot read mode_x (status=%d)",
+			   "2.4GHz AP-client startup deferred: cannot verify mode/SSID/WISP snapshot (status=%d)",
 			   mode_status);
 		return wireless_apcli_start_fail(ifname_apcli, bridge_managed, -mode_status);
-	}
-
-	if (radio_on && (i_mode_x == 3 || i_mode_x == 4)) {
-		config_status = wireless_apcli_wisp_settings_status(
-			0, &ssid_configured, &is_wisp);
-		if (config_status != 0) {
-			errno = config_status;
-			logmessage(LOGNAME,
-				   "2.4GHz AP-client startup deferred: cannot verify SSID/WISP state (status=%d)",
-				   config_status);
-			return wireless_apcli_start_fail(ifname_apcli, bridge_managed, -config_status);
-		}
 	}
 
 	if (radio_on && (i_mode_x == 3 || i_mode_x == 4) && ssid_configured) {
@@ -2715,41 +2761,6 @@ wireless_nvram_get_text_status(const char *name, const char **value)
 	*value = stored_value;
 	return 0;
 }
-
-static int
-wireless_apcli_wisp_settings_status(int is_5g, int *ssid_configured,
-				    int *is_wisp)
-{
-	const char *ssid = "";
-	const char *ssid_key, *wisp_key;
-	int ssid_status, ssid_present = 0;
-	int wisp_status = 0, wisp_enabled = 0;
-
-	if (!ssid_configured || !is_wisp)
-		return EINVAL;
-	*ssid_configured = 0;
-	*is_wisp = 0;
-	if (is_5g != 0 && is_5g != 1)
-		return EINVAL;
-
-	ssid_key = is_5g ? "wl_sta_ssid" : "rt_sta_ssid";
-	wisp_key = is_5g ? "wl_sta_wisp" : "rt_sta_wisp";
-ssid_status = wireless_nvram_get_text_status(ssid_key, &ssid);
-	if (ssid_status == 0) {
-		if (!ssid)
-			return EIO;
-		/* Snapshot cache-owned text before the next NVRAM read. */
-		ssid_present = (ssid[0] != '\0');
-		if (ssid_present)
-			wisp_status = wireless_nvram_get_int_status(wisp_key, &wisp_enabled);
-	}
-
-	return wireless_apcli_start_config_status(
-		ssid_status, ssid_present, wisp_status, wisp_enabled,
-		ssid_configured, is_wisp);
-}
-
-
 
 int is_need_8021x(char *auth_mode)
 {

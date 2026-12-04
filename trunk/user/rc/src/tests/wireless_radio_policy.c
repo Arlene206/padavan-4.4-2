@@ -102,6 +102,64 @@ test_apcli_wisp_config_fails_closed(void)
 }
 
 static int
+test_apcli_start_snapshot_resolve_is_coherent_and_fails_closed(void)
+{
+	int mode = 99, ssid_configured = 1, is_wisp = 1;
+
+	if (wireless_apcli_start_snapshot_resolve(
+		EIO, 3, 1, 0, 1, 0, 1, &mode,
+		&ssid_configured, &is_wisp) != EIO ||
+	    mode || ssid_configured || is_wisp)
+		return 1;
+
+	/* AP mode and a radio-off transition do not consume AP-client keys. */
+	if (wireless_apcli_start_snapshot_resolve(
+		0, 2, 1, EACCES, 1, EIO, 1, &mode,
+		&ssid_configured, &is_wisp) != 0 ||
+	    mode != 2 || ssid_configured || is_wisp)
+		return 1;
+	if (wireless_apcli_start_snapshot_resolve(
+		0, 3, 0, EACCES, 1, EIO, 1, &mode,
+		&ssid_configured, &is_wisp) != 0 ||
+	    mode != 3 || ssid_configured || is_wisp)
+		return 1;
+
+	if (wireless_apcli_start_snapshot_resolve(
+		0, 3, 1, EACCES, 0, 0, 0, &mode,
+		&ssid_configured, &is_wisp) != EACCES ||
+	    mode || ssid_configured || is_wisp)
+		return 1;
+
+	/* An empty SSID preserves the disabled/no-WISP default. */
+	if (wireless_apcli_start_snapshot_resolve(
+		0, 4, 1, 0, 0, EIO, 1, &mode,
+		&ssid_configured, &is_wisp) != 0 ||
+	    mode != 4 || ssid_configured || is_wisp)
+		return 1;
+
+	/* A configured SSID requires a verified WISP selector. */
+	if (wireless_apcli_start_snapshot_resolve(
+		0, 3, 1, 0, 1, EIO, 1, &mode,
+		&ssid_configured, &is_wisp) != EIO ||
+	    mode || ssid_configured || is_wisp)
+		return 1;
+	if (wireless_apcli_start_snapshot_resolve(
+		0, 3, 1, 0, 1, 0, 1, &mode,
+		&ssid_configured, &is_wisp) != 0 ||
+	    mode != 3 || !ssid_configured || !is_wisp)
+		return 1;
+	if (wireless_apcli_start_snapshot_resolve(
+		0, 4, 1, 0, 1, 0, 0, &mode,
+		&ssid_configured, &is_wisp) != 0 ||
+	    mode != 4 || !ssid_configured || is_wisp)
+		return 1;
+
+	return wireless_apcli_start_snapshot_resolve(
+		0, 3, 1, 0, 1, 0, 1, NULL,
+		&ssid_configured, &is_wisp) != EINVAL;
+}
+
+static int
 test_apcli_wisp_config_resolve_preserves_staged_read_errors(void)
 {
 	int active = 1;
@@ -1179,6 +1237,7 @@ main(void)
 {
 	if (test_apcli_rollback_attempts_both_steps_and_preserves_primary_error() ||
 	    test_apcli_wisp_config_fails_closed() ||
+	    test_apcli_start_snapshot_resolve_is_coherent_and_fails_closed() ||
 	    test_apcli_wisp_config_resolve_preserves_staged_read_errors() ||
 	    test_apcli_wisp_bridge_membership_fails_closed() ||
 	    test_wds_config_defaults_and_checked_count_validation() ||

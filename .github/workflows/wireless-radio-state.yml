@@ -175,9 +175,7 @@ jobs:
           for signature, key, getter in (
               ("start_wifi_ap_wl(int radio_on)", "wl_mode_x", "get_mode_radio_wl()"),
               ("start_wifi_wds_wl(int radio_on)", "wl_mode_x", "get_mode_radio_wl()"),
-              ("start_wifi_apcli_wl(int radio_on)", "wl_mode_x", "get_mode_radio_wl()"),
               ("start_wifi_wds_rt(int radio_on)", "rt_mode_x", "get_mode_radio_rt()"),
-              ("start_wifi_apcli_rt(int radio_on)", "rt_mode_x", "get_mode_radio_rt()"),
           ):
               body = function_body(source, signature)
               read_call = f'wireless_nvram_get_int_status("{key}", &i_mode_x)'
@@ -187,10 +185,25 @@ jobs:
               assert body.index("if (mode_status != 0)") < body.index("if (radio_on")
               if signature.startswith("start_wifi_wds_"):
                   assert "wireless_radio_status_merge(-mode_status," in body
-              elif signature.startswith("start_wifi_apcli_"):
-                  assert "wireless_apcli_start_fail(ifname_apcli," in body
               else:
                   assert "return -mode_status;" in body
+
+          for signature, band, cleanup in (
+              ("start_wifi_apcli_wl(int radio_on)", "1", "wireless_apcli_start_fail(ifname_apcli, 1, -mode_status)"),
+              ("start_wifi_apcli_rt(int radio_on)", "0", "wireless_apcli_start_fail(ifname_apcli, bridge_managed, -mode_status)"),
+          ):
+              body = function_body(source, signature)
+              compact = "".join(body.split())
+              snapshot = (
+                  "wireless_apcli_start_snapshot_status("
+                  + band + ",radio_on,&i_mode_x,&ssid_configured,&is_wisp)"
+              )
+              assert snapshot in compact, f"{signature}: mode/SSID/WISP must come from one snapshot"
+              assert "wireless_nvram_get_int_status(" not in body
+              assert "wireless_apcli_wisp_settings_status(" not in body
+              assert "if (mode_status != 0)" in body
+              assert cleanup in compact
+              assert body.index("if (mode_status != 0)") < body.index("if (radio_on")
           start_wds_wl = function_body(source, "start_wifi_wds_wl(int radio_on)")
           start_wds_rt = function_body(source, "start_wifi_wds_rt(int radio_on)")
           for body, mode_key, apply_key, count_key in (
@@ -825,6 +838,31 @@ jobs:
               assert bridge_add in compact
               assert compact.index(ifup.replace(" ", "")) < compact.index(bridge_add)
           
+
+          start_snapshot = function_body(
+              source, "wireless_apcli_start_snapshot_status(int is_5g, int radio_on,"
+          )
+          start_snapshot_compact = "".join(start_snapshot.split())
+          begin = "nvram_transaction_begin(&transaction)"
+          mode_read = "wireless_apcli_snapshot_int(&transaction,mode_key,&mode_value)"
+          ssid_read = "wireless_apcli_snapshot_text(&transaction,ssid_key,ssid,sizeof(ssid))"
+          wisp_read = "wireless_apcli_snapshot_int(&transaction,wisp_key,&wisp_enabled)"
+          end = "nvram_transaction_end(&transaction)"
+          resolve = "wireless_apcli_start_snapshot_resolve("
+          assert begin in start_snapshot_compact
+          assert mode_read in start_snapshot_compact
+          assert ssid_read in start_snapshot_compact
+          assert wisp_read in start_snapshot_compact
+          assert end in start_snapshot_compact
+          assert resolve in start_snapshot_compact
+          assert start_snapshot_compact.index(begin) < start_snapshot_compact.index(mode_read)
+          assert start_snapshot_compact.index(mode_read) < start_snapshot_compact.index(ssid_read)
+          assert start_snapshot_compact.index(ssid_read) < start_snapshot_compact.index(wisp_read)
+          assert start_snapshot_compact.index(wisp_read) < start_snapshot_compact.index(end)
+          assert start_snapshot_compact.index(end) < start_snapshot_compact.index(resolve)
+          assert "if(status==0&&end_status!=0)status=end_status;" in start_snapshot_compact
+          assert "wireless_apcli_start_snapshot_resolve" in notification_policy
+          assert "test_apcli_start_snapshot_resolve_is_coherent_and_fails_closed" in notification_test
 
           # On RT3352 MII, the iNIC health monitor is part of radio readiness.
           # Preserve its launch error rather than logging and returning success.
