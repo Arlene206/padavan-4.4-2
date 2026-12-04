@@ -183,13 +183,17 @@ enum wireless_radio_state_test_event {
 };
 
 typedef struct wireless_radio_state_test_context {
-	int events[4];
+	int events[5];
 	int event_count;
 	int power_calls;
 	int read_status;
 	int initial_power;
 	int power_status[2];
 	int publish_status;
+	int publish_rollback_status;
+	int publish_calls;
+	int publish_commit_on_error[2];
+	int published_state;
 } wireless_radio_state_test_context_t;
 
 static int
@@ -198,12 +202,13 @@ wireless_radio_test_get_power(void *opaque, int *is_on)
 	wireless_radio_state_test_context_t *context =
 		(wireless_radio_state_test_context_t *)opaque;
 
-	if (!is_on || context->event_count >= 4)
+	if (!is_on || context->event_count >= 5)
 		return EINVAL;
 	context->events[context->event_count++] = WIRELESS_TEST_READ_STATE;
 	if (context->read_status != 0)
 		return context->read_status;
 	*is_on = context->initial_power;
+	context->published_state = context->initial_power;
 	return 0;
 }
 
@@ -214,7 +219,7 @@ wireless_radio_test_set_power(void *opaque, int is_on)
 		(wireless_radio_state_test_context_t *)opaque;
 	int call = context->power_calls++;
 
-	if (call >= 2 || context->event_count >= 4)
+	if (call >= 2 || context->event_count >= 5)
 		return EOVERFLOW;
 	context->events[context->event_count++] =
 		is_on ? WIRELESS_TEST_POWER_ON : WIRELESS_TEST_POWER_OFF;
@@ -226,12 +231,18 @@ wireless_radio_test_publish_state(void *opaque, int is_on)
 {
 	wireless_radio_state_test_context_t *context =
 		(wireless_radio_state_test_context_t *)opaque;
+	int call = context->publish_calls++;
+	int status;
 
-	if (context->event_count >= 4)
+	if (call >= 2 || context->event_count >= 5)
 		return EOVERFLOW;
 	context->events[context->event_count++] =
 		is_on ? WIRELESS_TEST_PUBLISH_ON : WIRELESS_TEST_PUBLISH_OFF;
-	return context->publish_status;
+	status = call == 0 ? context->publish_status :
+		context->publish_rollback_status;
+	if (status == 0 || context->publish_commit_on_error[call])
+		context->published_state = !!is_on;
+	return status;
 }
 
 static const wireless_radio_state_ops_t wireless_radio_test_ops = {
@@ -244,7 +255,7 @@ static int
 test_radio_state_transition_reads_state_before_power(void)
 {
 	wireless_radio_state_test_context_t context = {
-		{ 0 }, 0, 0, 0, 0, { 0, 0 }, 0
+		{ 0 }, 0, 0, 0, 0, { 0, 0 }, 0, 0, 0, { 0, 0 }, 0
 	};
 	int rollback_status = -1;
 
@@ -261,46 +272,53 @@ static int
 test_radio_state_transition_restores_previous_power_after_publish_failure(void)
 {
 	wireless_radio_state_test_context_t context = {
-		{ 0 }, 0, 0, 0, 1, { 0, 0 }, EIO
+		{ 0 }, 0, 0, 0, 1, { 0, 0 }, EIO, 0, 0, { 0, 0 }, 0
 	};
 	int rollback_status = -1;
 
+	context.publish_commit_on_error[0] = 1;
 	if (wireless_radio_state_transition(
 		    0, &wireless_radio_test_ops, &context, &rollback_status) != EIO)
 		return 1;
-	return rollback_status != 0 || context.event_count != 4 ||
+	return rollback_status != 0 || context.event_count != 5 ||
 	       context.events[0] != WIRELESS_TEST_READ_STATE ||
 	       context.events[1] != WIRELESS_TEST_POWER_OFF ||
 	       context.events[2] != WIRELESS_TEST_PUBLISH_OFF ||
-	       context.events[3] != WIRELESS_TEST_POWER_ON;
+	       context.events[3] != WIRELESS_TEST_POWER_ON ||
+	       context.events[4] != WIRELESS_TEST_PUBLISH_ON ||
+	       context.published_state != 1;
 }
 
 static int
 test_radio_state_transition_restores_already_on_state_after_publish_failure(void)
 {
 	wireless_radio_state_test_context_t context = {
-		{ 0 }, 0, 0, 0, 1, { 0, 0 }, EACCES
+		{ 0 }, 0, 0, 0, 1, { 0, 0 }, EACCES, 0, 0, { 0, 0 }, 0
 	};
 	int rollback_status = -1;
 
+	context.publish_commit_on_error[0] = 1;
 	if (wireless_radio_state_transition(
 		    1, &wireless_radio_test_ops, &context, &rollback_status) != EACCES)
 		return 1;
-	return rollback_status != 0 || context.event_count != 4 ||
+	return rollback_status != 0 || context.event_count != 5 ||
 	       context.events[0] != WIRELESS_TEST_READ_STATE ||
 	       context.events[1] != WIRELESS_TEST_POWER_ON ||
 	       context.events[2] != WIRELESS_TEST_PUBLISH_ON ||
-	       context.events[3] != WIRELESS_TEST_POWER_ON;
+	       context.events[3] != WIRELESS_TEST_POWER_ON ||
+	       context.events[4] != WIRELESS_TEST_PUBLISH_ON ||
+	       context.published_state != 1;
 }
 
 static int
 test_radio_state_transition_preserves_primary_and_rollback_errors(void)
 {
 	wireless_radio_state_test_context_t context = {
-		{ 0 }, 0, 0, 0, 0, { 0, EBUSY }, EACCES
+		{ 0 }, 0, 0, 0, 0, { 0, EBUSY }, EACCES, 0, 0, { 0, 0 }, 0
 	};
 	int rollback_status = 0;
 
+	context.publish_commit_on_error[0] = 1;
 	if (wireless_radio_state_transition(
 		    1, &wireless_radio_test_ops, &context, &rollback_status) != EACCES)
 		return 1;
@@ -312,10 +330,31 @@ test_radio_state_transition_preserves_primary_and_rollback_errors(void)
 }
 
 static int
+test_radio_state_transition_reports_failed_previous_state_publication(void)
+{
+	wireless_radio_state_test_context_t context = {
+		{ 0 }, 0, 0, 0, 0, { 0, 0 }, EACCES, ENOSPC, 0, { 0, 0 }, 0
+	};
+	int rollback_status = 0;
+
+	context.publish_commit_on_error[0] = 1;
+	if (wireless_radio_state_transition(
+		    1, &wireless_radio_test_ops, &context, &rollback_status) != EACCES)
+		return 1;
+	return rollback_status != ENOSPC || context.event_count != 5 ||
+	       context.events[0] != WIRELESS_TEST_READ_STATE ||
+	       context.events[1] != WIRELESS_TEST_POWER_ON ||
+	       context.events[2] != WIRELESS_TEST_PUBLISH_ON ||
+	       context.events[3] != WIRELESS_TEST_POWER_OFF ||
+	       context.events[4] != WIRELESS_TEST_PUBLISH_OFF ||
+	       context.published_state != 1;
+}
+
+static int
 test_radio_state_transition_restores_previous_power_after_command_failure(void)
 {
 	wireless_radio_state_test_context_t context = {
-		{ 0 }, 0, 0, 0, 0, { ENODEV, 0 }, 0
+		{ 0 }, 0, 0, 0, 0, { ENODEV, 0 }, 0, 0, 0, { 0, 0 }, 0
 	};
 	int rollback_status = -1;
 
@@ -332,7 +371,7 @@ static int
 test_radio_state_transition_read_failure_prevents_power_change(void)
 {
 	wireless_radio_state_test_context_t context = {
-		{ 0 }, 0, 0, EACCES, 1, { 0, 0 }, 0
+		{ 0 }, 0, 0, EACCES, 1, { 0, 0 }, 0, 0, 0, { 0, 0 }, 0
 	};
 	int rollback_status = -1;
 
@@ -579,8 +618,9 @@ enum inic_radio_test_event {
 };
 typedef struct inic_radio_test_context {
 	int radio_on_status, radio_off_status, isolate_status, unisolate_status;
-	int prepare_status, publish_status;
+	int prepare_status, publish_status, publish_rollback_status;
 	int event_count, events[8], publish_count, published_state;
+	int publish_commit_on_error[2];
 } inic_radio_test_context_t;
 static void inic_radio_record(inic_radio_test_context_t *c, int e)
 {
@@ -608,10 +648,16 @@ static int inic_radio_test_prepare_on(void *p)
 static int inic_radio_test_publish(void *p, int on)
 {
 	inic_radio_test_context_t *c = (inic_radio_test_context_t *)p;
+	int call = c->publish_count++;
+	int status;
+
+	if (call >= 2)
+		return EOVERFLOW;
 	inic_radio_record(c, on ? INIC_EVENT_PUBLISH_ON : INIC_EVENT_PUBLISH_OFF);
-	c->publish_count++;
-	c->published_state = !!on;
-	return c->publish_status;
+	status = call == 0 ? c->publish_status : c->publish_rollback_status;
+	if (status == 0 || c->publish_commit_on_error[call])
+		c->published_state = !!on;
+	return status;
 }
 static const wireless_inic_radio_ops_t inic_radio_test_ops = {
 	inic_radio_test_set_power, inic_radio_test_set_isolation,
@@ -726,20 +772,56 @@ static int test_inic_radio_enable_publication_failure_rolls_back(void)
 	inic_radio_test_context_t c = { 0 };
 	const int e[] = { INIC_EVENT_ISOLATE, INIC_EVENT_RADIO_ON,
 		INIC_EVENT_PREPARE_ON, INIC_EVENT_UNISOLATE,
-		INIC_EVENT_PUBLISH_ON, INIC_EVENT_ISOLATE, INIC_EVENT_RADIO_OFF };
+		INIC_EVENT_PUBLISH_ON, INIC_EVENT_ISOLATE, INIC_EVENT_RADIO_OFF,
+		INIC_EVENT_PUBLISH_OFF };
 	c.publish_status = ENOSPC;
+	c.publish_commit_on_error[0] = 1;
 	return wireless_inic_radio_transition(1, &inic_radio_test_ops, &c) != ENOSPC ||
-	       !inic_radio_events_equal(&c, e, 7) || c.publish_count != 1;
+	       !inic_radio_events_equal(&c, e, 8) || c.publish_count != 2 ||
+	       c.published_state != 0;
 }
 
 static int test_inic_radio_disable_publication_failure_is_reported(void)
 {
 	inic_radio_test_context_t c = { 0 };
 	const int e[] = { INIC_EVENT_ISOLATE, INIC_EVENT_RADIO_OFF,
+		INIC_EVENT_PUBLISH_OFF, INIC_EVENT_PUBLISH_OFF };
+	c.publish_status = EIO;
+	c.publish_commit_on_error[0] = 1;
+	return wireless_inic_radio_transition(0, &inic_radio_test_ops, &c) != EIO ||
+	       !inic_radio_events_equal(&c, e, 4) || c.publish_count != 2 ||
+	       c.published_state != 0;
+}
+
+static int
+test_inic_radio_enable_publication_rollback_write_failure_preserves_cause(void)
+{
+	inic_radio_test_context_t c = { 0 };
+	const int e[] = { INIC_EVENT_ISOLATE, INIC_EVENT_RADIO_ON,
+		INIC_EVENT_PREPARE_ON, INIC_EVENT_UNISOLATE,
+		INIC_EVENT_PUBLISH_ON, INIC_EVENT_ISOLATE, INIC_EVENT_RADIO_OFF,
 		INIC_EVENT_PUBLISH_OFF };
 	c.publish_status = EIO;
-	return wireless_inic_radio_transition(0, &inic_radio_test_ops, &c) != EIO ||
-	       !inic_radio_events_equal(&c, e, 3) || c.publish_count != 1;
+	c.publish_rollback_status = ENOSPC;
+	c.publish_commit_on_error[0] = 1;
+	return wireless_inic_radio_transition(1, &inic_radio_test_ops, &c) != EIO ||
+	       !inic_radio_events_equal(&c, e, 8) || c.publish_count != 2 ||
+	       c.published_state != 1;
+}
+
+static int
+test_inic_radio_enable_publish_retry_skipped_when_power_rollback_fails(void)
+{
+	inic_radio_test_context_t c = { 0 };
+	const int e[] = { INIC_EVENT_ISOLATE, INIC_EVENT_RADIO_ON,
+		INIC_EVENT_PREPARE_ON, INIC_EVENT_UNISOLATE,
+		INIC_EVENT_PUBLISH_ON, INIC_EVENT_ISOLATE, INIC_EVENT_RADIO_OFF };
+	c.publish_status = EIO;
+	c.radio_off_status = EBUSY;
+	c.publish_commit_on_error[0] = 1;
+	return wireless_inic_radio_transition(1, &inic_radio_test_ops, &c) != EIO ||
+	       !inic_radio_events_equal(&c, e, 7) || c.publish_count != 1 ||
+	       c.published_state != 1;
 }
 
 static int test_inic_radio_policy_rejects_incomplete_operations(void)
@@ -1061,6 +1143,7 @@ main(void)
 	    test_radio_state_transition_restores_previous_power_after_publish_failure() ||
 	    test_radio_state_transition_restores_already_on_state_after_publish_failure() ||
 	    test_radio_state_transition_preserves_primary_and_rollback_errors() ||
+	    test_radio_state_transition_reports_failed_previous_state_publication() ||
 	    test_radio_state_transition_restores_previous_power_after_command_failure() ||
 	    test_radio_state_transition_read_failure_prevents_power_change() ||
 	    test_radio_state_transition_rejects_incomplete_operations() ||
@@ -1103,6 +1186,8 @@ main(void)
 	    test_inic_radio_txpower_failure_rolls_back_without_unisolation() ||
 	    test_inic_radio_enable_publication_failure_rolls_back() ||
 	    test_inic_radio_disable_publication_failure_is_reported() ||
+	    test_inic_radio_enable_publication_rollback_write_failure_preserves_cause() ||
+	    test_inic_radio_enable_publish_retry_skipped_when_power_rollback_fails() ||
 	    test_inic_radio_policy_rejects_incomplete_operations()) {
 		fprintf(stderr, "Wireless interface status policy: FAIL\n");
 		return 1;

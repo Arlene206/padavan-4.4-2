@@ -1,3 +1,12 @@
+## 2026-12-05 05:18 UTC+8 — Compensate for ambiguous NVRAM publication failures
+
+- Confirmed the shared NVRAM close policy returns `-1` when a successful ioctl is followed by a failed device `close()`; the transaction API also reports lock-release failure after an otherwise successful mutation. The caller therefore cannot assume a failed setter left the old value intact.
+- `wireless_radio_state_transition()` previously restored prior hardware power on MLME-state publication failure but did not restore the snapshotted MLME NVRAM flag. It now republishes the previous state only after hardware rollback succeeds; the original publish error remains primary and a failed compensating publish is exposed as `rollback_status`.
+- Applied the same ambiguous-commit recovery to RT3352 iNIC transitions: after a failed ON publication, isolate and power off, then republish OFF only if power-off succeeded; after a failed OFF publication, retry the idempotent OFF publication because hardware is already isolated/off. Original error is preserved.
+- Tests model a publication that commits and then reports failure, assert the previous NVRAM state is restored, exercise a failed compensating publication and verify primary/rollback errors remain distinct, verify iNIC OFF retry and check no OFF publication follows failed hardware rollback. The wireless workflow asserts the new compensation code and test is present.
+- No NVRAM backend behavior was changed. Main parent: `cf3f013266e76c6e0be181c409ab61f663900a77`; this is an RC radio-policy source/test change and requires exact-head host and firmware validation.
+- Beijing time: 2026-12-05 05:18 UTC+8.
+
 ## 2026-12-05 05:02 UTC+8 — Inspect the locked IPTV restart body in Process checker
 
 - On exact SHA `739c870234200292b291f796ed7263145c4ec253`, USB storage workflow #47421301326 completed PASS, confirming the locked IPTV startup/restart calls now satisfy the storage source contract. Process workflow #47421301439 progressed beyond the earlier XUPnPD/UDPXY body failures and failed at inline Python line286, where `iptv = body(net, "restart_iptv(int is_ap_mode)")` still extracted the public lock wrapper and later asserted that the internal `config_bridge()` operation was in it.

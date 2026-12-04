@@ -271,7 +271,10 @@ typedef struct wireless_radio_state_ops {
  * the prior state before touching hardware. On a power or publication error,
  * restore that exact state (not simply the inverse of the requested state)
  * and preserve the original error; rollback_status reports compensation
- * failure separately.
+ * failure separately. A failed state publication can occur after the NVRAM
+ * ioctl has already changed the value (for example, if descriptor close or
+ * transaction-lock release then fails). After hardware rollback succeeds,
+ * republish the prior state to compensate for that uncertain partial commit.
  */
 static inline int
 wireless_radio_state_transition(int is_on, const wireless_radio_state_ops_t *ops,
@@ -304,6 +307,13 @@ wireless_radio_state_transition(int is_on, const wireless_radio_state_ops_t *ops
 	if (status != 0) {
 		int cleanup_status = ops->set_power(context, previous_on);
 
+		/*
+		 * The state callback may have committed before reporting a later
+		 * close/lock error. Only advertise the previous state once hardware
+		 * has also been restored successfully.
+		 */
+		if (cleanup_status == 0)
+			cleanup_status = ops->publish_state(context, previous_on);
 		if (rollback_status)
 			*rollback_status = cleanup_status;
 	}
@@ -515,9 +525,20 @@ wireless_inic_radio_transition(int is_on, const wireless_inic_radio_ops_t *ops,
 	publish_status = ops->publish(context, !!is_on);
 	if (publish_status != 0) {
 		if (is_on) {
-			/* Do not leave the radio active when state publication failed. */
+			/*
+			 * The failed publish may already have changed NVRAM before a
+			 * later close/lock error. Keep the radio isolated and powered
+			 * off; republish OFF only after the power rollback succeeds.
+			 */
 			(void)ops->set_isolation(context, 1);
-			(void)ops->set_power(context, 0);
+			power_status = ops->set_power(context, 0);
+			if (power_status == 0)
+				(void)ops->publish(context, 0);
+		} else {
+			/* Hardware is already isolated and off; retry the idempotent
+			 * state write in case the first failure happened after commit.
+			 */
+			(void)ops->publish(context, 0);
 		}
 		return publish_status;
 	}
