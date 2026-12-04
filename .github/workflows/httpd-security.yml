@@ -4330,7 +4330,7 @@ jobs:
           assert "fcntl(fd, F_SETFD, fd_flags & ~FD_CLOEXEC)" in snapshot_writer
           assert writer_command in snapshot_writer
           writer_position = snapshot_writer.index(writer_command)
-          close_position = snapshot_writer.index("if (close(fd) != 0)", writer_position)
+          close_position = snapshot_writer.index("close_status = close(fd);", writer_position)
           assert writer_position < close_position
           assert 'doSystem("%s-save -t %s > %s", family, table, path)' not in snapshot_writer
           assert "firewall_snapshot_remove_incomplete(operation, path);" in snapshot_writer
