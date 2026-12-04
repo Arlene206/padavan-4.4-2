@@ -166,6 +166,21 @@ ifup = start_wan.index(
     'interface_status = ifconfig(wan_ifname, IFUP, "0.0.0.0", NULL);',
     diagnostic,
 )
+ifup_failure = start_wan.index("if (interface_status != 0)", ifup)
+ifup_failure_continue = start_wan.index("continue;", ifup_failure)
+ifup_failure_branch = start_wan[ifup_failure:ifup_failure_continue + len("continue;")]
+ifup_failure_compact = "".join(ifup_failure_branch.split())
+require(
+    "wan_start_status=rc_first_service_start_status(wan_start_status,interface_status);" in ifup_failure_compact
+    and "vlan_result=set_wan_unit_error_status(unit,1);" in ifup_failure_compact
+    and "wan_start_status=rc_first_service_start_status(wan_start_status,vlan_result);" in ifup_failure_compact
+    and "interface_cleanup_status=ifconfig(wan_ifname,0,NULL,NULL);" in ifup_failure_compact
+    and "wan_start_status=rc_first_service_start_status(wan_start_status,interface_cleanup_status);" in ifup_failure_compact
+    and ifup_failure_compact.index("vlan_result=set_wan_unit_error_status(unit,1);")
+    < ifup_failure_compact.index("interface_cleanup_status=ifconfig(wan_ifname,0,NULL,NULL);")
+    < ifup_failure_compact.index("continue;"),
+    "physical WAN IFUP failure must publish wanN_err=1, retain publication/cleanup status, and only then skip the unit",
+)
 require(
     proto < read_mtu < read_mtu_argument < read_failure < read_failure_merge
     < read_failure_log < read_abort < prepare < default_set < failure

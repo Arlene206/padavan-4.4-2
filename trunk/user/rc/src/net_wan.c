@@ -3923,10 +3923,17 @@ start_wan(void)
 				wan_start_status, interface_status);
 			logmessage(LOGNAME, "aborting WAN startup for unit %d: failed to bring up physical interface %s (status=%d)",
 				   unit, wan_ifname, interface_status);
+			/* This early exit bypasses the protocol-specific WAN error update. */
+			vlan_result = set_wan_unit_error_status(unit, 1);
+			wan_start_status = rc_first_service_start_status(
+				wan_start_status, vlan_result);
 			interface_cleanup_status = ifconfig(wan_ifname, 0, NULL, NULL);
-			if (interface_cleanup_status != 0)
+			if (interface_cleanup_status != 0) {
+				wan_start_status = rc_first_service_start_status(
+					wan_start_status, interface_cleanup_status);
 				logmessage(LOGNAME, "failed to keep physical WAN interface %s down after startup failure (status=%d)",
 					   wan_ifname, interface_cleanup_status);
+			}
 			continue;
 		}
 		

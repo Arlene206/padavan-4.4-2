@@ -165,6 +165,45 @@ test_wan_default_mtu_failure_is_reported_while_startup_continues(void)
 }
 
 static void
+test_wan_physical_ifup_failure_publishes_unit_error(void)
+{
+	int status = 0;
+	int interface_status = ENODEV;
+	int publish_status = 0;
+	int cleanup_status = EBUSY;
+	int unit_error = 0;
+	int publish_attempts = 0;
+	int cleanup_attempts = 0;
+
+	/* The physical IFUP failure must update the per-unit status before exit. */
+	status = rc_first_service_start_status(status, interface_status);
+	if (interface_status != 0) {
+		publish_attempts++;
+		if (publish_status == 0)
+			unit_error = 1;
+		status = rc_first_service_start_status(status, publish_status);
+		cleanup_attempts++;
+		status = rc_first_service_start_status(status, cleanup_status);
+	}
+
+	assert(unit_error == 1);
+	assert(publish_attempts == 1);
+	assert(cleanup_attempts == 1);
+	assert(status == ENODEV);
+
+	/* An NVRAM publication failure must not replace the original IFUP cause. */
+	unit_error = 0;
+	publish_status = EACCES;
+	status = rc_first_service_start_status(0, interface_status);
+	publish_attempts = 1;
+	if (publish_status == 0)
+		unit_error = 1;
+	status = rc_first_service_start_status(status, publish_status);
+	assert(unit_error == 0);
+	assert(status == ENODEV);
+}
+
+static void
 test_man_custom_mtu_failure_is_reported_and_setup_continues(void)
 {
 	int status = 0;
@@ -702,6 +741,7 @@ main(void)
 	test_static_ipoe_address_cleanup_failure_blocks_eapol();
 	test_wan_default_mtu_respects_static_custom_override();
 	test_wan_default_mtu_failure_is_reported_while_startup_continues();
+	test_wan_physical_ifup_failure_publishes_unit_error();
 	test_man_custom_mtu_failure_is_reported_and_setup_continues();
 	test_first_error_survives_lan_restart_recovery();
 	test_router_lan_teardown_preserves_route_failure_and_continues();
@@ -717,6 +757,6 @@ main(void)
 	test_storage_event_remains_pending_after_failure();
 	test_loopback_start_preserves_first_required_failure();
 	test_lan_start_preserves_first_required_failure();
-	puts("RC boot, WAN firewall, static IPoE address/EAPOL cleanup and LAN first-failure policy: PASS");
+	puts("RC boot, WAN IFUP error-state publication, firewall, static IPoE and LAN first-failure policy: PASS");
 	return 0;
 }

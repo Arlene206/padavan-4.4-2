@@ -1,36 +1,41 @@
 # Cross-session execution mandate
 
-This handoff is the durable checkpoint for continuing development across GPT conversations. Continue on main with one atomic commit per logical slice, validate exact-head Actions, and checkpoint before context exhaustion. Never modify the frozen backup or force-push.
+Continue on main with one atomic commit per logical slice, exact-head Actions validation, and a durable checkpoint before context exhaustion. Never modify the frozen backup or force-push.
 
-## Current repository state
+## Repository state
 
-- Parent before this checker follow-up: bad83ad7199479395763b15e72f8144181a6eea4.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807, unchanged.
-- Production implementation chain: Transmission/Aria start-state helpers 6fb6f3dd4379a85b4a82a5cfbe3936a38fed53a0; confirmed-launch/early-exit firewall cleanup policy 91d64888c72b953b7eb452ead777db87cddd7756; per-daemon ordering checker correction e436e825b9997fefa2221fcb4440e00972789ebd.
-- Log archive rotation in bad83ad7199479395763b15e72f8144181a6eea4 passed exact-head AI documentation contract #47285625309. Root log now retains 21 dated records; part-056 preserves the oldest 100 complete records with matching index count, size and Git blob SHA.
-- Exact-head USB storage run #47285277528 on e436e82 passed all storage C policy/ASan/UBSan tests, the full caller-graph checker, and the first set of safe-eject assertions; it then failed at check_storage_safe_remove.py:2582, where the optional-daemon support loop still tried to extract all four implementations from public run_<daemon>() wrappers. Transmission and Aria are now private launch helpers. THIS COMMIT teaches that last loop to inspect the private helpers and leaves DMS/iTunes on their public implementation bodies; public wrapper delegation remains independently validated earlier in the script.
-- XY-C1 firmware run #47284757536 targets source/policy SHA 91d64888c72b953b7eb452ead777db87cddd7756. Latest poll: in_progress/pending. Build/TRX/artifact results must be checked individually. Prior XY-C1 run on 6fb6f3d passed all three target stages, but that result does not transfer to 91d. Physical router L4 remains NOT VERIFIED.
+- Main parent for the current WAN startup fix: `91b6c815c31f145f3843ffb8ceda46babefb5af6`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged and read-only.
+- The prior storage checker correction was validated on exact SHA `91b6c815c31f145f3843ffb8ceda46babefb5af6`: USB storage hotplug #47285891817 and AI handoff docs #47285891822 completed successfully. The remaining host-only MiniUPnP and 802.1x checks on that SHA also passed.
+- XY-C1 run #47284757536 on production source SHA `91d64888c72b953b7eb452ead777db87cddd7756` passed Build XY-C1, TRX verification and artifact upload. The later 91b6 checker-only SHA's XY-C1 run #47285891742 was host-only and skipped those three product stages. This WAN source change requires a fresh firmware run; earlier L3 evidence does not transfer.
+- Physical-router L4 remains NOT VERIFIED.
 
-## Active task
+## Completed review and current fix
 
-The remaining final storage-eject checker must pass on the current tree. The prior exact-head run failed only because a static assertion tried to parse private helper implementations from their public wrappers. The corrected selector routes torrent and aria to run_torrent_with_start_state(int *started) and run_aria_with_start_state(int *started), while DMS/iTunes keep their original implementation signatures.
+The next P1 review traced `init_main_loop()`, `init_router()`, `start_services_once()`, and the separate WAN bring-up path in `start_wan()`. The general first-error aggregation was already present. A specific per-unit state defect was found in the early physical-interface failure branch:
 
-## Verification boundary
+- `ifconfig(wan_ifname, IFUP, "0.0.0.0", NULL)` failure was added to `wan_start_status` and the code attempted to force the interface down, but then immediately continued.
+- That early continue bypassed all later protocol-specific calls to `set_wan_unit_error_status(unit, 1)`; a stale `wanN_err=0` could therefore survive even though startup returned a failure.
+- The current atomic slice adds the per-unit error-state publication before cleanup, retains the publication/cleanup status using first-error semantics, and adds a focused host regression plus a source-order contract in `scripts/check_wan_initial_mtu_status.py`.
+- The WAN route workflow already watches `net_wan.c`, `service_start_status.c`, and the source checker for both push and pull requests.
 
-- USB hotplug #47285277528 on e436e82: all preceding runtime and source-graph steps PASS; only the final optional-daemon helper-body lookup failed.
-- Process lifecycle, NVRAM, MiniUPnP UDP/select/NFQUEUE, 802.1x and workflow-size checks on e436e82 passed. AI handoff docs on later archival commit #47285625309 PASS.
-- part-056 contains 100 exact historical records; root log contains 21.
-- No local compile/test was run. Current source SHA 91d L3 depends on #47284757536. Physical L4 unverified.
-- The checkpoint is mandatory; a document edit is conditional. If the handoff remains accurate at the next session boundary, record that without a no-op commit.
+## Exact first actions after this commit
 
-## Exact first action for the next GPT
+1. Inspect the WAN route status workflow for this exact main SHA. Confirm the new physical-IFUP checker assertions and the `service_start_status` host test pass.
+2. Inspect the XY-C1 Actions run for the same SHA. L3 requires Build XY-C1, TRX verification and artifact upload all to pass on that exact production-source SHA.
+3. While Actions run, continue only with independent P1 service-lifecycle or network-state work; do not wait on pending jobs.
+4. Do not claim a physical router result. When resuming, read the live main SHA first and preserve the expected-SHA non-force update rule.
 
-1. Inspect the exact-head USB storage hotplug workflow triggered by THIS checker correction. Confirm C sanitizer tests, caller graph, all check_storage_safe_remove.py assertions and the final step all pass.
-2. Poll XY-C1 #47284757536 on source SHA 91d; record Build, TRX verification and artifact upload independently.
-3. After storage checks pass, continue the next concrete P1 from REFACTOR_ROADMAP.md: find a specific unreviewed RC/PID-1 service-start result that is lost, not a broad rewrite. Existing first-error aggregation in init_main_loop(), init_router(), start_services_once() and start_lan() was reviewed.
-4. Keep new root log count under the 120-entry rotation threshold and preserve archive index integrity.
+## Validation boundary
+
+No local firmware checkout or router hardware was available; no local compile/build is claimed. The GitHub Actions attached to the exact commit are the validation source of truth. Read this file, then continue the live P1 queue in `REFACTOR_ROADMAP.md` rather than repeating already-completed audits.
 
 ## Historical note
+
+Everything below this divider is preserved verbatim.
+
+---
+
 
 Everything below the divider is preserved verbatim.
 

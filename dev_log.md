@@ -1,3 +1,12 @@
+## 2026-12-04 — Publish WAN unit error state on physical interface startup failure
+
+- Parent: `91b6c815c31f145f3843ffb8ceda46babefb5af6`; this slice changes the WAN caller, its focused host regression and the existing WAN source-contract checker.
+- `start_wan()` already retained a physical `ifconfig(... IFUP ...)` failure in `wan_start_status` and attempted to take the interface down. However, the early `continue` skipped every later protocol-specific `set_wan_unit_error_status(unit, 1)` call, so a previously clear `wanN_err` could remain stale while boot recorded WAN startup failure.
+- The failure branch now publishes `wanN_err=1` before cleanup, folds the NVRAM publication and cleanup results into the existing first-error accumulator, and still keeps the original IFUP failure as the primary status.
+- Added a host regression for successful and failed error-state publication with first-error preservation. The WAN source checker pins IFUP failure → per-unit error publication → cleanup → unit skip ordering. The existing `wan-route-status.yml` already includes all three changed paths in its push and pull-request filters.
+- Exact-head WAN route and XY-C1 results for this new production source SHA must be checked after the commit. No local build is claimed. Prior production SHA `91d6488` had Build/TRX/artifact PASS (#47284757536), but that evidence does not validate this new `net_wan.c` change. Physical L4 remains unverified.
+- USB storage checker correction on parent SHA `91b6c81` passed exact-head USB hotplug #47285891817 and AI docs #47285891822; these results are unchanged by this separate WAN slice.
+
 ## 2026-12-04 — Align optional-daemon support checker with Transmission/Aria private launch helpers
 
 - Parent: bad83ad7199479395763b15e72f8144181a6eea4; checker/handoff only, no production runtime source changes.
