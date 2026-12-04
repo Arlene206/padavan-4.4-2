@@ -5163,7 +5163,7 @@ jobs:
               assert f'"{name}"' in direct_ej_policy_test
               assert f'"{name}"' in ej_table
           dump_start = web.index("static int\nej_dump(")
-          dump_end = web.index("\nstatic void\nvalidate_cgi", dump_start)
+          dump_end = web.index("\nstatic int\nvalidate_cgi", dump_start)
           assert "sys_script(script)" in web[dump_start:dump_end]
           bandwidth_start = web.index("static int\nej_bandwidth(")
           bandwidth_end = web.index("\nstatic int\nej_backup_nvram", bandwidth_start)
