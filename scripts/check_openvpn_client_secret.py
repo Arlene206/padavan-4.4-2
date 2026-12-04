@@ -170,7 +170,9 @@ assert "config_file_open_parent_dir(" in helper
 assert "fcntl(fd, F_SETFD, FD_CLOEXEC)" in helper
 assert "fcntl(fd, F_SETFD, FD_CLOEXEC)" in config_helper
 assert "O_DIRECTORY | O_NOFOLLOW" in sync_helper
-assert "openat(directory_fd, component" in sync_helper
+assert "next_fd = config_file_openat_with_retry(" in sync_helper
+assert "directory_fd = config_file_open_with_retry(" in sync_helper
+assert "fd = config_file_openat_with_retry(" in sync_helper
 assert '"/proc/self/fd/%d/%s.tmp.XXXXXX"' in helper
 ordered(helper, [
     "directory_fd = config_file_open_parent_dir(",
