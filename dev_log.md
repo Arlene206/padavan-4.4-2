@@ -1,4 +1,5 @@
 ## 2026-12-03 — Roll back partial MTK ESW VLAN-create operations
+- Kept the callback declarations aligned with the workflow's exact source-contract anchors, so CI can extract each transaction stage without relying on whitespace.
 
 - `vlan_create_entry()` published the VLAN table row, then changed each member port's PVID/PVC attributes. A later MDIO failure returned immediately, leaving already-updated ports and the new VLAN row active even though the ioctl reported failure.
 - Added a checked VTCR RD_VID snapshot (including the hardware INVALID flag), plus pre-mutation snapshots of each affected port's PVID/PVC registers and the previous VLAN-pool bit. The create path now runs as snapshot → VLAN commit → port configuration.

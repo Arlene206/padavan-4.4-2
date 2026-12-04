@@ -1852,8 +1852,7 @@ struct esw_vlan_create_context {
 	struct esw_vlan_create_port_snapshot ports[ESW_PORT_ID_MAX + 1];
 };
 
-static int
-esw_vlan_create_snapshot(void *context)
+static int esw_vlan_create_snapshot(void *context)
 {
 	struct esw_vlan_create_context *snapshot = context;
 	struct esw_vlan_create_port_snapshot *port;
@@ -1893,8 +1892,7 @@ esw_vlan_create_snapshot(void *context)
 	return 0;
 }
 
-static int
-esw_vlan_create_apply_vlan(void *context)
+static int esw_vlan_create_apply_vlan(void *context)
 {
 	struct esw_vlan_create_context *snapshot = context;
 
@@ -1902,8 +1900,7 @@ esw_vlan_create_apply_vlan(void *context)
 			    snapshot->untag_mask, 0, snapshot->fid);
 }
 
-static int
-esw_vlan_create_apply_ports(void *context)
+static int esw_vlan_create_apply_ports(void *context)
 {
 	struct esw_vlan_create_context *snapshot = context;
 	struct esw_vlan_create_port_snapshot *port;
@@ -1933,8 +1930,7 @@ esw_vlan_create_apply_ports(void *context)
 	return 0;
 }
 
-static int
-esw_vlan_create_restore_ports(void *context)
+static int esw_vlan_create_restore_ports(void *context)
 {
 	struct esw_vlan_create_context *snapshot = context;
 	struct esw_vlan_create_port_snapshot *port;
@@ -1959,8 +1955,7 @@ esw_vlan_create_restore_ports(void *context)
 	return first_error;
 }
 
-static int
-esw_vlan_create_restore_vlan(void *context)
+static int esw_vlan_create_restore_vlan(void *context)
 {
 	struct esw_vlan_create_context *snapshot = context;
 	int status;
@@ -1989,8 +1984,7 @@ esw_vlan_create_restore_vlan(void *context)
 	return 0;
 }
 
-static void
-esw_vlan_create_rollback_failed(void *context, int port_status,
+static void esw_vlan_create_rollback_failed(void *context, int port_status,
 				int vlan_status)
 {
 	struct esw_vlan_create_context *snapshot = context;
