@@ -314,10 +314,18 @@ jobs:
           assert schedule_pos < schedule_gate < schedule_error < schedule_return < watchdog_pos
 
           deferred = function_body(source, "deferred_wan_connect(void)")
-          script_guard = "if (check_if_file_exist(SCRIPT_UDHCPC_WAN))"
-          deferred_clear = "status = clear_deferred_wan_reconnect_status();"
-          assert deferred.index(script_guard) < deferred.index(deferred_clear)
-          assert deferred.index(deferred_clear) < deferred.index("cannot clear deferred WAN reconnect deadline before startup") < deferred.index(
+          deferred_compact = "".join(deferred.split())
+          script_inspect = deferred_compact.index(
+              "check_if_file_exist_status(SCRIPT_UDHCPC_WAN,&script_exists)")
+          script_error = deferred_compact.index("if(script_status!=0)", script_inspect)
+          script_return = deferred_compact.index("returnscript_status;", script_error)
+          script_present = deferred_compact.index("if(script_exists)", script_return)
+          deferred_clear = deferred_compact.index(
+              "clear_deferred_wan_reconnect_status()", script_present)
+          assert script_inspect < script_error < script_return < script_present < deferred_clear
+          assert "cannot inspect WAN DHCP callback script" in deferred
+          assert "check_if_file_exist(SCRIPT_UDHCPC_WAN)" not in deferred
+          assert deferred.index("cannot clear deferred WAN reconnect deadline before startup") < deferred.index(
               "select_usb_modem_to_wan();") < deferred.index("status = start_wan();")
           assert 'nvram_set_int_temp("deferred_wanup_t"' not in source
 

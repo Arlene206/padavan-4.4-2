@@ -1,3 +1,10 @@
+## 2026-12-04 — Repair exact-head firewall, WAN teardown and XUPnPD regressions
+
+- Exact-head parent `d37f8e015b1f90055fe34896d11ad285ed2a10ec` exposed four distinct failures: the firewall inline checker used an undefined `root`; the WAN teardown checker still expected the removed boolean callback-script probe; the XUPnD stop postcondition mapped an invalid enum to `EBUSY` instead of `EIO`; and the Process umbrella omitted the shared include directory when compiling the XUPnPD policy test.
+- Defined the firewall checker root, updated the WAN source contract to require checked stat → error return → confirmed-present gate → deadline clear, corrected invalid-state handling to fail closed with `EIO`, and added `trunk/user/shared/src` to the test include path. The existing XUPnPD unit already asserts the invalid-state result; no test was weakened.
+- Parent Actions: WAN callback state, AI handoff docs, process inventory and XY-C1 host/Build/TRX/artifact all passed; Firewall Startup #47265164352, WAN teardown #47265164212, WAN route #47265164171 and Process lifecycle #47265164680 failed for the causes above. This commit requires fresh exact-head runs. XY-C1 L3 was verified on the parent only; the policy source change requires fresh exact-SHA verification. Physical-router L4 remains NOT VERIFIED.
+- Host compiler is not available in this execution environment; no local build or hardware result is claimed.
+
 ## 2026-12-04 — Preserve WAN callback-script inspection errors before deferred reconnect
 
 - `deferred_wan_connect()` used the legacy boolean presence API for `/tmp/udhcpc.script`. An EACCES/EIO from `stat()` was indistinguishable from an absent callback and could allow a deferred WAN reconnect to clear its deadline and restart the WAN while callback state was unknown.

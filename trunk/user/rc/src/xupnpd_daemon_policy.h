@@ -48,11 +48,16 @@ xupnpd_daemon_stop_postcondition(enum process_presence process_state,
 {
 	if (process_state == PROCESS_PRESENCE_ABSENT)
 		return 0;
-	if (process_state == PROCESS_PRESENCE_UNKNOWN)
-		errno = scan_error > 0 ? scan_error : EIO;
-	else
+	if (process_state == PROCESS_PRESENCE_RUNNING) {
 		errno = EBUSY;
-	return errno;
+		return EBUSY;
+	}
+	if (process_state == PROCESS_PRESENCE_UNKNOWN) {
+		errno = scan_error > 0 ? scan_error : EIO;
+		return errno;
+	}
+	errno = EIO;
+	return EIO;
 }
 
 #endif /* PADAVAN_XUPNPD_DAEMON_POLICY_H */

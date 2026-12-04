@@ -225,6 +225,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          root = Path(".")
 
           rc = Path("trunk/user/rc/src/rc.c").read_text()
           rc_header = Path("trunk/user/rc/src/rc.h").read_text()

@@ -2,37 +2,38 @@
 
 ## Cross-session execution contract
 
-Resume from live Git state. Implement source-backed fixes and regression checks, run focused tests, create one complete Git tree and atomic commit, then CAS-update main with force=false and expected_sha. Never force-push or modify the frozen backup. Continue independent work while CI is pending and record actual outcomes only.
+Resume from live Git state. Make source-backed fixes with focused regression coverage, validate the landed main SHA through push Actions, and continue independent work while checks are pending. Build one complete tree and atomic commit; advance main only with force=false and expected_sha. Never modify the frozen backup or create branches/PRs.
 
-## Live state before this checkpoint
+## Live engineering baseline
 
-- Main parent: 497e64ca6045fbc81411ba256412a34920ea305b; checked USB printer device-node presence and its shared policy tests are in the previous commit. The new task hardens storage-home link restoration against unexpected path-stat errors.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; never modify it.
-- Exact parent USB printer/Mdev regressions and process inventory are being checked for this source SHA. XY-C1 must pass Build, TRX verification and artifact upload on the same commit before firmware L3 is claimed. Physical-router L4 remains NOT VERIFIED.
+- Main before this checkpoint: `d37f8e015b1f90055fe34896d11ad285ed2a10ec`; this checkpoint contains a source-policy correction and three exact workflow/test integration repairs.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; verified unchanged).
+- The previous storage-home and USB printer device-node checked-presence fixes are already in main. Do not repeat those changes.
 
 ## Work completed in this checkpoint
 
-- Added rc_directory_presence_status() and check_if_dir_exist_status() with ENOENT/ENOTDIR and non-directory absence semantics, but unexpected EACCES/EIO/errno-less stat failures are returned.
-- restore_home_dir() now aborts with the inspection error before unlinking or replacing /home/admin; verified directories and known non-directory/missing targets retain prior behavior.
-- Added GNU89 policy tests and storage workflow sanitizer execution, plus source-checker assertions verifying inspection/error/return order precedes unlink.
+- `xupnpd_daemon_stop_postcondition()` now distinguishes confirmed RUNNING (`EBUSY`), UNKNOWN (original scan errno or `EIO`) and invalid enum values (`EIO`). Existing `xupnpd_daemon_policy.c` regression asserts invalid enum handling.
+- Firewall startup source checker now initializes its repository root before checking the shared file-presence regression.
+- WAN teardown checker now validates the current deferred callback flow: checked stat, error return, confirmed-existing callback no-op, then deadline clearing.
+- Process lifecycle workflow compiles the XUPnPD policy regression with the shared header include directory.
 - No local compiler or physical-router test is claimed.
 
-## Exact-head CI
+## Exact-head validation on the parent
 
-- USB printer hook correction and USB printer workflow #47259517560 passed on ancestor 14642b0; parent 497e added checked device-node inspection and requires fresh USB/Mdev/Process validation.
-- Parent 497e NVRAM audit and XY-C1 were still in progress at last poll. Do not treat older SHA Build artifacts as validation for later sources.
-- This home-directory change requires a new storage-hotplug workflow and exact-SHA firmware build.
-- No physical L4 claim.
+- Parent `d37f8e015b1f90055fe34896d11ad285ed2a10ec` push run: Firewall Startup #47265164352 FAIL (`NameError: root` in inline checker); WAN teardown #47265164212 FAIL (stale callback-presence assertion); WAN route #47265164171 FAIL (XUPnPD invalid enum assertion); Process lifecycle #47265164680 FAIL (missing `process_inventory.h` include path).
+- Parent AI handoff docs #47265164505, process inventory #47265164431, WAN DHCP callback state #47265164195, NVRAM audit #47265164186 and other listed independent regression suites passed.
+- Parent XY-C1 #47265164244 completed successfully on this exact SHA: firmware input detector, Build XY-C1, TRX verification and artifact upload all PASS. This is L3 for the parent source tree only, not for this policy-source change.
+- Physical-router L4 remains NOT VERIFIED.
 
 ## Current task / next priority
 
-1. Verify the current parent source Actions and new exact-head storage-hotplug policy regression; inspect failures by exact job logs.
-2. Verify the new commit's USB/Mdev/Process and XY-C1 jobs. Require Build/TRX/artifact on the same SHA before firmware L3.
-3. Continue with a distinct source-backed service lifecycle defect while independent Actions remain pending.
+1. Inspect the exact-head push Actions triggered by this repair. Require Firewall Startup, WAN teardown, WAN route and Process lifecycle to pass; inspect logs and fix any remaining real or checker failures.
+2. Verify whether the new source-policy commit triggers XY-C1; require Build, TRX and artifact upload on the same SHA before assigning L3 to it.
+3. After CI failures are closed, resume the next distinct P1 service-lifecycle or RC/PID 1 startup-result defect from the roadmap. Do not repeat the completed XUPnPD, storage-home or USB device-node slices.
 
 ## Exact first action for the next GPT
 
-Fetch live main and frozen backup, confirm the frozen backup SHA, then poll exact-head storage-hotplug, USB/Mdev/Process and XY-C1 runs. Confirm Build, TRX and uploaded artifact all belong to the same source SHA; physical L4 is separate.
+Fetch live main and the frozen backup, confirm the frozen SHA, then inspect push-triggered Actions for this checkpoint's exact main SHA. Start with the four repaired workflows and XY-C1; match each run's `head_sha` before trusting its result. If any check failed, read the exact job log and repair it on main.
 
 ## Historical note
 

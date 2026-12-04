@@ -1996,7 +1996,7 @@ jobs:
       - name: Compile and run XUPnPD daemon start/stop policy regression
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
-            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            -fno-omit-frame-pointer -I trunk/user/shared/src -I trunk/user/rc/src \
             trunk/user/rc/src/tests/xupnpd_daemon_policy.c \
             -o "$RUNNER_TEMP/xupnpd-daemon-policy-regression"
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/xupnpd-daemon-policy-regression"
