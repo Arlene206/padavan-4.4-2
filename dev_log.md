@@ -1,3 +1,8 @@
+## 2026-12-03 — Propagate MTK ESW startup configuration failures
+
+- `ei_open()` called `esw_ioctl_init_post()` but discarded its return value, then continued with `forward_config()`, started the Ethernet queue and enabled interrupts. The MTK ESW initializer already returns checked MDIO/register failures from bridge-mask, MAC-enable, VLAN and IGMP configuration; ignoring them could bring up the interface with a partially programmed switch after the open path had explicitly detected an error.
+- `ei_open()` now stores the result in `err` and enters its existing `fail_open` cleanup path before forwarding configuration whenever ESW initialization fails. The Switch CLI source-contract checks the error branch is ordered before `forward_config()` and targets the existing cleanup label.
+
 ## 2026-12-03 — Make B-WAN source-contract extraction newline-safe
 
 - The production initializer follows the surrounding kernel style with `static void` and the function name on separate lines. The source-contract used a same-line signature literal, which would fail before checking the mapping. Changed the extractor to anchor on the unique `esw_fill_bridge_members(void)` declarator instead.

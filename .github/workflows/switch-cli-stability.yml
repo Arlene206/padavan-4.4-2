@@ -3388,6 +3388,9 @@ jobs:
           xy_workflow = Path(".github/workflows/xy-c1-firmware-validation.yml").read_text()
           source = (esw / "ioctl_mt762x.c").read_text()
           ioctl_source = (esw / "ioctl.c").read_text()
+          raether_source = Path(
+              "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether.c"
+          ).read_text()
           mdio_driver = Path("trunk/linux-4.4.x/drivers/net/ethernet/raeth/mii_mgr.c").read_text()
           esw_header = (esw / "ioctl_mt762x.h").read_text()
           policy = (esw / "link_mode_policy.h").read_text()
@@ -4125,6 +4128,17 @@ jobs:
           init_post = source.split("int esw_ioctl_init_post(void)", 1)[1]
           assert "status = esw_igmp_mld_snooping(" in init_post
           assert "return status;" in init_post
+
+          ei_open = raether_source.split(
+              "int ei_open(struct net_device *dev)", 1
+          )[1].split("int ei_close(", 1)[0]
+          esw_init = ei_open.index("err = esw_ioctl_init_post();")
+          esw_error = ei_open.index("if (err)\n\t\tgoto fail_open;", esw_init)
+          forward = ei_open.index("forward_config(dev);")
+          assert esw_init < esw_error < forward
+          assert "fail_open:" in ei_open
+          assert "esw_ioctl_init_post();\n#endif" not in ei_open
+
           read_wrapper = source.split("static int esw_reg_read_checked", 1)[1].split(
               "static int esw_reg_write_checked", 1
           )[0]

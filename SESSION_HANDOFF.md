@@ -6,30 +6,35 @@ Resume from live repository state; do not repeat completed audits. For each logi
 
 ## Repository state
 
-- Parent for the newline-safe source-contract fix: `abed2fd36f6fce2666e51518000374d995650a24`.
+- Parent for current MTK ESW startup-error propagation fix: `7e8acaceaba9b23d81d00caa6456a679b8793bb2`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- `aeb7b6057a60e6075e8f66d3350e829d0a0fd39b`: restores all seven MTK ESW B-WAN bridge-mode membership rows, initialized before the first mask/VLAN programming.
-- `b43f8d619ba09055e6941b66db63a77588b40fcc`: restores U-Boot-preloaded VID 1/2 software-pool markers before VLAN reset.
-- `abed2fd36f6fce2666e51518000374d995650a24`: expands the Switch CLI contract to validate all eleven port/rule assignments over the seven supported bridge modes.
-- Follow-up review caught a test-extractor mismatch: the source declares `static void` and `esw_fill_bridge_members(void)` on separate lines, while the checker expected a same-line signature. This would have failed before evaluating mapping assertions. Current commit changes the extractor anchor to the unique function declarator.
-- Exact-head GitHub Actions have not yet appeared for `aeb7b60`, `b43f8d6`, or `abed2fd`. Their check-suites endpoint showed only a queued Cloudflare Workers/Pages suite with zero check runs; no CI result is claimed for them.
-- On `79de34bdc032522f7d485f4384bf24d6839d64d1`, #47239173802 Switch CLI, #47239173714 XY-C1 firmware and #47239173791 NVRAM were still in progress at the last poll. AI handoff #47239173696, MiniUPnP select #47239173679, NFQUEUE #47239173694, UDP #47239173693, 802.1x #47239173736 and Workflow Size Guard #47239173737 passed.
-- Earlier exact-head Switch CLI #47238351424 on `04ceb0d` failed the positive rollback-status normalization assertion; `79de34b` contains the fix, but its exact-head Switch CLI result remains pending.
+- `aeb7b6057a60e6075e8f66d3350e829d0a0fd39b` restores the seven MTK ESW B-WAN bridge membership rows, initialized before the first bridge mask/VLAN configuration.
+- `b43f8d619ba09055e6941b66db63a77588b40fcc` restores CONFIG_MT7530_GSW U-Boot VID 1/2 software-pool markers.
+- `abed2fd36f6fce2666e51518000374d995650a24` adds contract assertions for all eleven membership/rule assignments across seven modes.
+- `7e8acaceaba9b23d81d00caa6456a679b8793bb2` fixes the mapping test extractor to match the actual multiline `static void / esw_fill_bridge_members(void)` declaration.
+- Manual source-contract verification on `7e8acac` returned PASS: eleven port/rule mappings, exact assignment counts, VID 1/2 pool initialization, and initialization-before-mask ordering. This was a local source-text verification only, not an executed Actions workflow.
+- Exact-head Actions for `aeb7b60`, `b43f8d6`, `abed2fd`, and `7e8acac` returned no Actions workflow runs. Each SHA has only a queued Cloudflare Workers/Pages check suite with zero check runs at the last poll; do not report these checks as PASS.
+- On `79de34bdc032522f7d485f4384bf24d6839d64d1`: AI handoff #47239173696, MiniUPnP select #47239173679, NFQUEUE #47239173694, UDP #47239173693, 802.1x #47239173736, NVRAM #47239173791 and Workflow Size Guard #47239173737 completed successfully. Switch CLI #47239173802 and XY-C1 Firmware Validation #47239173714 remained in progress at the last poll; the runner jobs had no published step output/log yet.
+- Earlier Switch CLI #47238351424 on `04ceb0d` failed on positive rollback callback status normalization. `79de34b` fixes that exact assertion, but its Switch CLI exact-head run remained pending at the last poll.
+- Current defect: `ei_open()` discarded the return value of `esw_ioctl_init_post()`, even though that initializer propagates MDIO/register failures, then continued into forwarding configuration and interface activation.
 
-## Active task — validate the B-WAN initializer contract
+## Active task — fail interface open when MTK ESW initialization fails
 
-- The mapping implementation and VID pool initialization are in the production C file. The current workflow source checker verifies all eleven member/rule pairs, exact assignment counts, VID 1/2 pool seeding and initializer ordering.
-- The extractor now anchors on `esw_fill_bridge_members(void)`, matching the actual multi-line declaration style.
+- `esw_ioctl_init_post()` returns checked hardware configuration errors from bridge isolation, MAC enable, VLAN configuration and IGMP setup.
+- The previous caller ignored the return value and continued to `forward_config()`, queue startup and interrupt enable. That could expose an interface with partially configured switch state.
+- The current patch stores the result in `err` and jumps to the existing `fail_open` cleanup before forwarding setup on error.
+- The Switch CLI source contract loads `raether.c`, extracts `ei_open()`, and verifies failure is routed to `fail_open` before `forward_config()`.
 
 ## Verification boundary
 
-- The current source-contract change has not yet been executed by GitHub Actions; no test result is claimed.
-- Exact-head tests on `79de34b` remain pending as listed above.
-- XY-C1 firmware/TRX and physical-router L4 remain NOT VERIFIED for the new MTK ESW change.
+- No Actions result is claimed for the B-WAN mapping or test commits because no run was created for their exact SHAs at the last poll.
+- `79de34b` Switch CLI and XY-C1 remain pending at the last poll; its other listed checks passed.
+- The current source fix has not yet been executed by Actions.
+- XY-C1 firmware/TRX and physical-router L4 remain NOT VERIFIED for the new MTK ESW changes.
 
 ## Exact first action for the next GPT
 
-Poll the exact-head Switch CLI run for this extractor fix, plus the pending `79de34b` runs. If no Actions workflow is created for current main, preserve that as a CI trigger obstacle and continue independent source/test work without labelling unexecuted CI as PASS.
+Poll exact-head Switch CLI Actions for the current startup-error propagation commit, along with the outstanding `79de34b` Switch CLI and XY-C1 runs. Inspect any completed logs. Continue with a separate proven MTK ESW reliability defect if the workflows remain pending; do not claim unexecuted tests as PASS.
 
 ## Documentation anti-churn guard
 

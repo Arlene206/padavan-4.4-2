@@ -2862,7 +2862,9 @@ int ei_open(struct net_device *dev)
 		fe_set_sw_lro_my_ip(ei_local->lan_ip4_addr);
 
 #if defined (CONFIG_RAETH_ESW_CONTROL)
-	esw_ioctl_init_post();
+	err = esw_ioctl_init_post();
+	if (err)
+		goto fail_open;
 #endif
 	forward_config(dev);
 
