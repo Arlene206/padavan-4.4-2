@@ -4,37 +4,41 @@ Continue on `main` with one atomic commit per logical slice, exact-SHA Actions v
 
 ## Repository state
 
-- Main production fix: `13975d63a60185abfafbd734127406137d61bae1`; path-filter follow-up: `c79f586797fd20108a39c1055ed3d3d675fe8945`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged and read-only.
-- EAPOL rollback checker passed on `0e51f949` (Process #47299876056, AI docs #47299876036). Historical production tree `72b2e74` passed XY-C1 Build/TRX/artifact (#47298419003), not applicable to the new SS tunnel source.
-- Legacy PR #1 is closed, and relevant CA/HMAC work was superseded and ported.
+- SS tunnel production change: `13975d63a60185abfafbd734127406137d61bae1`; current main before this Process checker repair: `d347fb634f08c6a35dac6573a7073268da425a27`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
+- EAPOL firmware-update source-contract checker passed on `0e51f949` (Process #47299876056, AI docs #47299876036). Historical product tree `72b2e74` passed XY-C1 Build/TRX/artifact (#47298419003); that does not validate SS tunnel source.
+- Legacy PR #1 is closed; relevant CA/HMAC work was superseded and ported to main.
 
-## Active P1 — legacy ss-tunnel stop must verify process absence
+## Active P1 — complete the SS tunnel missing-helper guard validation
 
-The current image does not ship `ss-tunnel.sh`, but legacy RC stop and firmware-update snapshot hooks still account for `ss-tunnel`. The previous ENOENT branch returned success without checking procfs, permitting an old daemon to survive upgrade and teardown.
+The legacy SS tunnel helper is absent from current firmware, but an older `ss-tunnel` process can survive upgrade. `stop_ss_tunnel()` now checks procfs when the helper is missing: confirmed ABSENT is success, RUNNING returns EBUSY, UNKNOWN preserves scan errno/EIO, and invalid states fail closed. The ordinary script path remains unchanged. GNU89/ASan/UBSan policy test printed PASS in Process run #47300895295 before its later source-contract failure.
 
-Commit `13975d6` adds a tri-state check when the helper is absent: confirmed ABSENT succeeds; RUNNING returns EBUSY; UNKNOWN preserves scan errno/EIO; invalid states return EIO. The installed-helper stop path is unchanged. A GNU89 ASan/UBSan policy regression is integrated into the Process workflow.
+## Current checker repairs
 
-Exact-head Shadowsocks lifecycle #47300670111 on `13975d6` exposed a stale source checker that still expected the removed `legacy tunnel is inactive` log text. The source behavior is not what failed: the checker must now require procfs lookup, the stop policy call and both safe/error messages, while retaining the installed-script stop assertion. This commit updates that checker and adds the policy header/test to both Shadowsocks workflow triggers.
+1. Shadowsocks lifecycle #47300670111 on production commit `13975d6` failed at its stale assertion for the old log phrase `legacy tunnel is inactive`. The checker and push/PR path lists were corrected on `d347fb6`, requiring tri-state procfs lookup, policy call, safe/error messages and installed-helper stop.
+2. Process lifecycle #47300895295 on `c79f586` compiled and ran the new `ss-tunnel-stop-policy` executable successfully and printed `Missing-helper legacy Shadowsocks tunnel stop policy: PASS`. The firmware-update snapshot/rollback test also printed PASS; then the inline source contract raised `ValueError: substring not found`, because the checker searched for the private helper declaration using an over-escaped newline literal. The actual production code is present; the slice boundary is stale. This commit replaces that fragile escaped-newline terminator with the exported `int start_ss_tunnel(void)` boundary.
 
 ## Exact-head Actions / validation
 
-- On `13975d6`, Process lifecycle inventory #47300670129 SUCCESS and workflow-size #47300670454 SUCCESS; Shadowsocks lifecycle #47300670111 FAILED at the obsolete log-string assertion; AI docs #47300670380 FAILED because Process push/PR path lists differed, fixed in `c79f586`.
-- On `c79f586`, AI docs #47300895384 and workflow-size #47300895222 SUCCESS; Process workflow #47300895295 was IN_PROGRESS at last inspection.
-- XY-C1 #47300670166 on production SHA `13975d6` was IN_PROGRESS at last check. Require Build XY-C1, TRX verification and artifact upload on the same SHA before L3. Physical-router L4 NOT VERIFIED.
-- No local checkout, shell or compiler execution is available.
+- On `0e51f949`: Process #47299876056, AI docs #47299876036 and workflow-size #47299876172 SUCCESS.
+- On `13975d6`: Process lifecycle inventory #47300670129 SUCCESS; shadowsocks source checker #47300670111 failed as above; AI docs #47300670380 failed because Process push/PR path lists differed, corrected by `c79f586`.
+- On `c79f586`: AI docs #47300895384 and workflow-size #47300895222 SUCCESS; Process #47300895295 FAILED only at the inline slice boundary after the new C policy test and rollback test printed PASS.
+- On `d347fb6`: shadowsocks lifecycle #47301164557, Process workflow-size #47301164560, AI docs #47301164512 and sibling workflow runs were in progress at last poll.
+- XY-C1 #47300670166 on production source `13975d6` remained IN_PROGRESS (Build active; TRX/artifact pending). L3 not yet confirmed for SS tunnel. Physical L4 NOT VERIFIED.
+- No local checkout/shell/compiler execution is available.
 
 ## Exact first actions for the next session
 
-1. Inspect the exact-head Shadowsocks lifecycle run for this checker repair; verify that the new fail-closed contract passes while helper-present stop/start behavior remains required.
-2. Inspect Process lifecycle on the latest SHA, including the new GNU89/ASan/UBSan missing-helper policy regression and embedded source contract.
-3. Inspect XY-C1 for the production change; claim L3 only if Build, TRX verification and artifact upload all pass for the same source tree.
-4. Continue with another distinct caller-backed P1 lifecycle/startup-result issue while preserving process tri-state and PID identity checks.
-5. Re-fetch live main before every write; make complete Git trees/commits, update with non-forced expected-SHA compare-and-swap, and never touch the backup.
+1. Inspect exact-head Process lifecycle Actions for this checker repair. Verify new SS policy test and firmware-update source contract pass.
+2. Inspect exact-head Shadowsocks lifecycle source contract for the updated assertion. Fix any remaining actual failure.
+3. Inspect AI docs/workflow-size statuses for latest SHA.
+4. Poll XY-C1 #47300670166; claim L3 only if Build XY-C1, TRX verification and artifact upload all succeed on the same production-source tree.
+5. Continue with another distinct caller-backed P1 service/PID1 startup-result task; preserve process tri-state and PID identity semantics.
+6. Re-fetch main before each write; use complete Git tree/commit and non-forced expected-SHA compare-and-swap; keep frozen backup unchanged.
 
 ## Validation limits
 
-No local compile/test or physical-router L4 result is claimed. SS tunnel source awaits exact-head Actions and current-source XY-C1.
+The new policy executable and firmware rollback regression passed in the failed `c79f586` Process run, but the complete source-contract step did not. No L3 for SS tunnel and no physical-router L4 claim.
 
 ## Historical note
 

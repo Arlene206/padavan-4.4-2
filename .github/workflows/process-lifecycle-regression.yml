@@ -2188,7 +2188,7 @@ jobs:
           services = Path("trunk/user/rc/src/services.c").read_text()
           stop_tunnel_start = services.index("int stop_ss_tunnel(void)")
           stop_tunnel_end = services.index(
-              "static int\\nstart_ss_tunnel_with_mode", stop_tunnel_start
+              "int start_ss_tunnel(void)", stop_tunnel_start
           )
           stop_tunnel = services[stop_tunnel_start:stop_tunnel_end]
           assert 'optional_daemon_presence("ss-tunnel", &scan_error)' in stop_tunnel

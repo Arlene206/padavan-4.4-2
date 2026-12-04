@@ -1,3 +1,13 @@
+## 2026-12-04 — Fix Process checker slice boundary for missing-helper SS tunnel
+
+- Parent: `d347fb634f08c6a35dac6573a7073268da425a27`; Process workflow/handoff/log only; runtime source unchanged.
+- Exact Process run #47300895295 on `c79f586` successfully compiled/executed `ss_tunnel_stop_policy.c` under GNU89/ASan/UBSan (PASS) and the firmware snapshot/rollback test (PASS), then Python source validation raised `ValueError: substring not found`.
+- The inline contract used an over-escaped `"static int\\nstart_ss_tunnel_with_mode"` terminator. Replace it with the actual exported function boundary `"int start_ss_tunnel(void)"`, which safely bounds the stop function plus private mode helper without depending on newline escape representation.
+- The earlier Shadowsocks lifecycle failure #47300670111 was a stale source-check assertion and is addressed by `d347fb6`; its exact-head rerun was pending. On `c79f586`, AI docs #47300895384 and workflow-size #47300895222 passed.
+- XY-C1 #47300670166 remained in progress on production SHA `13975d6`; no L3 or local compile is claimed.
+
+---
+
 ## 2026-12-04 — Align Shadowsocks lifecycle checker with fail-closed legacy tunnel stop
 
 - Parent: `c79f586797fd20108a39c1055ed3d3d675fe8945`; checker/workflow/docs only; production service code unchanged.
