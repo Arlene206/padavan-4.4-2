@@ -2,38 +2,32 @@
 
 ## Cross-session execution contract
 
-Resume from live Git state. Make source-backed fixes with focused regression coverage, validate the landed main SHA through push Actions, and continue independent work while checks are pending. Build one complete tree and atomic commit; advance main only with force=false and expected_sha. Never modify the frozen backup or create branches/PRs.
+Resume from live Git state. Implement reproducible source-backed fixes and regression repairs, validate the exact landed SHA, and continue independent work while checks are pending. Use one complete Git tree/atomic commit and update main only with force=false plus expected_sha. Never alter the frozen backup or create branches/PRs.
 
 ## Live engineering baseline
 
-- Main before this checkpoint: `d37f8e015b1f90055fe34896d11ad285ed2a10ec`; this checkpoint contains a source-policy correction and three exact workflow/test integration repairs.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; verified unchanged).
-- The previous storage-home and USB printer device-node checked-presence fixes are already in main. Do not repeat those changes.
+- Main before this follow-up: `6993808efbed4ca36d5c18deedc1b07a8ac74713`. The immediately preceding commit repaired the XUPnPD invalid-enum stop postcondition and three exact CI integration failures.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
+- Prior storage-home and USB printer device-node checked-presence work is already in main.
 
-## Work completed in this checkpoint
+## Current completed work
 
-- `xupnpd_daemon_stop_postcondition()` now distinguishes confirmed RUNNING (`EBUSY`), UNKNOWN (original scan errno or `EIO`) and invalid enum values (`EIO`). Existing `xupnpd_daemon_policy.c` regression asserts invalid enum handling.
-- Firewall startup source checker now initializes its repository root before checking the shared file-presence regression.
-- WAN teardown checker now validates the current deferred callback flow: checked stat, error return, confirmed-existing callback no-op, then deadline clearing.
-- Process lifecycle workflow compiles the XUPnPD policy regression with the shared header include directory.
-- No local compiler or physical-router test is claimed.
-
-## Exact-head validation on the parent
-
-- Parent `d37f8e015b1f90055fe34896d11ad285ed2a10ec` push run: Firewall Startup #47265164352 FAIL (`NameError: root` in inline checker); WAN teardown #47265164212 FAIL (stale callback-presence assertion); WAN route #47265164171 FAIL (XUPnPD invalid enum assertion); Process lifecycle #47265164680 FAIL (missing `process_inventory.h` include path).
-- Parent AI handoff docs #47265164505, process inventory #47265164431, WAN DHCP callback state #47265164195, NVRAM audit #47265164186 and other listed independent regression suites passed.
-- Parent XY-C1 #47265164244 completed successfully on this exact SHA: firmware input detector, Build XY-C1, TRX verification and artifact upload all PASS. This is L3 for the parent source tree only, not for this policy-source change.
-- Physical-router L4 remains NOT VERIFIED.
+- The XUPnPD stop policy returns `EBUSY` only for confirmed RUNNING, propagates UNKNOWN scan errors, and returns `EIO` for invalid enum states. Its GNU89 ASan/UBSan unit passed in the WAN route workflow.
+- Parent `6993808efbed4ca36d5c18deedc1b07a8ac74713`: Firewall Startup #47267345506 PASS; WAN teardown #47267345555 PASS; the WAN route workflow passed all compile/runtime steps, including XUPnPD, then failed only in the final source checker because its exact function signature did not allow the split C declaration. This follow-up normalizes signature lookup and checks the error-return ordering.
+- Parent AP/router mode #47267345349, 802.1x #47267345899, workflow-size guard #47267345285, AI handoff #47267345294, MiniUPnP UDP/NFQUEUE/select and process-inventory run #47267345886 all PASS.
+- Parent Process lifecycle #47267345290 remained IN_PROGRESS at last poll; XUPnPD compile/test and all preceding listed steps passed, with later checks still running.
+- Parent XY-C1 #47267345344 remained IN_PROGRESS at Build XY-C1. Build/TRX/artifact are not yet confirmed. No L3 claim for this SHA until all three succeed.
+- Physical-router L4 remains NOT VERIFIED; no local compiler or hardware result is claimed.
 
 ## Current task / next priority
 
-1. Inspect the exact-head push Actions triggered by this repair. Require Firewall Startup, WAN teardown, WAN route and Process lifecycle to pass; inspect logs and fix any remaining real or checker failures.
-2. Verify whether the new source-policy commit triggers XY-C1; require Build, TRX and artifact upload on the same SHA before assigning L3 to it.
-3. After CI failures are closed, resume the next distinct P1 service-lifecycle or RC/PID 1 startup-result defect from the roadmap. Do not repeat the completed XUPnPD, storage-home or USB device-node slices.
+1. Verify the exact-head WAN route source-contract repair and finish polling the parent Process and XY-C1 jobs. Match every run's head SHA.
+2. Poll all push Actions for the next main SHA; close additional stale source-checker or real regressions by reading exact job logs.
+3. Resume a distinct P1 RC/PID 1 startup or service-lifecycle defect after this exact-head validation is clean. Avoid reopening completed XUPnPD, storage-home and USB printer slices.
 
 ## Exact first action for the next GPT
 
-Fetch live main and the frozen backup, confirm the frozen SHA, then inspect push-triggered Actions for this checkpoint's exact main SHA. Start with the four repaired workflows and XY-C1; match each run's `head_sha` before trusting its result. If any check failed, read the exact job log and repair it on main.
+Fetch live main and immutable backup, then poll push Actions for the current exact main SHA. First verify WAN route, Process lifecycle and the parent XY-C1 run #47267345344; continue with any newly surfaced failures before choosing another source task.
 
 ## Historical note
 

@@ -1,3 +1,10 @@
+## 2026-12-04 — Align WAN route checker with split deferred-connect signature
+
+- Exact-head WAN route run #47267345397 on `6993808efbed4ca36d5c18deedc1b07a8ac74713` passed its compile/runtime regressions, including the XUPnPD invalid-state policy test, then failed in the final source-contract step with `ValueError: substring not found`.
+- The checker requested literal signature `int deferred_wan_connect(void)`, while production uses the equivalent split declaration `int\ndeferred_wan_connect(void)`. It now locates the function independent of return-type line wrapping and requires checked inspection → error return → confirmed-present no-op → deferred-deadline clear. Production source is unchanged.
+- On the same parent SHA, Firewall Startup #47267345506, WAN teardown #47267345555 and AP/router mode, MiniUPnP, 802.1x, workflow-size and AI handoff runs passed. Process lifecycle #47267345290 and XY-C1 #47267345344 were still running at last poll; the XUPnPD policy regression had passed in the Process run.
+- Checker-only follow-up; no firmware product input changes and no physical-router L4 claim.
+
 ## 2026-12-04 — Repair exact-head firewall, WAN teardown and XUPnPD regressions
 
 - Exact-head parent `d37f8e015b1f90055fe34896d11ad285ed2a10ec` exposed four distinct failures: the firewall inline checker used an undefined `root`; the WAN teardown checker still expected the removed boolean callback-script probe; the XUPnD stop postcondition mapped an invalid enum to `EBUSY` instead of `EIO`; and the Process umbrella omitted the shared include directory when compiling the XUPnPD policy test.
