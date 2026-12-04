@@ -35,6 +35,7 @@
 #include "ralink_country_region_policy.h"
 #include "wireless_ioctl_policy.h"
 #include "wireless_radio_policy.h"
+#include "eeprom_mtd_read_policy.h"
 
 #define MAX_FRW 64
 
@@ -193,7 +194,7 @@ get_wired_mac(int is_wan)
 	int i_offset;
 
 	i_offset = get_wired_mac_e2p_offset(is_wan);
-	if (flash_mtd_read(MTD_PART_NAME_FACTORY, i_offset, buffer, ETHER_ADDR_LEN) < 0) {
+	if (!eeprom_mtd_read_complete(flash_mtd_read(MTD_PART_NAME_FACTORY, i_offset, buffer, ETHER_ADDR_LEN))) {
 		puts("Unable to read MAC from EEPROM!");
 		return -1;
 	}
@@ -258,7 +259,7 @@ get_wireless_mac(int is_5ghz)
 	int i_offset;
 
 	i_offset = get_wireless_mac_e2p_offset(is_5ghz);
-	if (flash_mtd_read(MTD_PART_NAME_FACTORY, i_offset, buffer, ETHER_ADDR_LEN) < 0) {
+	if (!eeprom_mtd_read_complete(flash_mtd_read(MTD_PART_NAME_FACTORY, i_offset, buffer, ETHER_ADDR_LEN))) {
 		puts("Unable to read MAC from EEPROM!");
 		return -1;
 	}
@@ -301,7 +302,7 @@ get_wireless_cc(void)
 {
 	unsigned char CC[4] = {0};
 
-	if (flash_mtd_read(MTD_PART_NAME_FACTORY, OFFSET_COUNTRY_CODE, CC, 2) < 0) {
+	if (!eeprom_mtd_read_complete(flash_mtd_read(MTD_PART_NAME_FACTORY, OFFSET_COUNTRY_CODE, CC, 2))) {
 		puts("Unable to read Country Code from EEPROM!");
 		return -1;
 	}
@@ -440,7 +441,11 @@ getBootVer(void)
 {
 	unsigned char bootv[5] = {0};
 
-	flash_mtd_read(MTD_PART_NAME_FACTORY, OFFSET_BOOT_VER, bootv, 4);
+	if (!eeprom_mtd_read_complete(
+		    flash_mtd_read(MTD_PART_NAME_FACTORY, OFFSET_BOOT_VER, bootv, 4))) {
+		puts("Unable to read boot version from EEPROM!");
+		return -1;
+	}
 	puts(bootv);
 
 	return 0;
@@ -451,7 +456,11 @@ getPIN(void)
 {
 	unsigned char PIN[9] = {0};
 
-	flash_mtd_read(MTD_PART_NAME_FACTORY, OFFSET_PIN_CODE, PIN, 8);
+	if (!eeprom_mtd_read_complete(
+		    flash_mtd_read(MTD_PART_NAME_FACTORY, OFFSET_PIN_CODE, PIN, 8))) {
+		puts("Unable to read WPS PIN from EEPROM!");
+		return -1;
+	}
 	if (PIN[0]!=0xff)
 		puts(PIN);
 	return 0;

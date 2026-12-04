@@ -1,49 +1,33 @@
 # Cross-session execution mandate
 
-Continue on `main` with small atomic source fixes, focused regressions, exact-SHA Actions validation and durable handoffs. The backup branch is frozen. Never force-push.
+Continue the same main-only engineering job with focused source fixes, GNU89-compatible regressions, exact-SHA Actions validation and durable handoffs. The frozen backup is immutable; never force-push, create working branches or use PRs for development.
 
 ## Current repository state
 
-- Latest validated product/checker tree: `6078630e5360c5dfffea99d003b1952d69be4d37`; later commits in this checkpoint only update `SESSION_HANDOFF.md`/`dev_log.md`. Fetch the live `main` ref before work rather than relying on this static code-tree SHA.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- Legacy PR #1 remains closed. Do not reopen it.
-- Production-input delta in this slice: `5c45c2649ca5e5079eb0dda4aa31a35e59fe058c` (parent `81d206c5ee0fddadadd13100464cc6fa7e328d2c`). Subsequent descendants through `6078630` only repaired source/workflow contracts; no additional firmware product inputs changed.
+- Parent before this atomic source slice: `b1a1f11051b0e65aaeedc2df7df18971f5ff6822`. The production fix, caller-contract checker, EEPROM workflow trigger, development log and this handoff are committed together as `THIS COMMIT`; fetch live `main` for its exact SHA.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
+- Legacy PR #1 remains closed. Its valid unmerged changes were already ported to main; do not reopen it.
+- The preceding boot-status change `5c45c2649ca5e5079eb0dda4aa31a35e59fe058c` and checker follow-ups through `6078630` are complete. Do not repeat the optional console-status or stale-signature audits.
 
-## Completed production fix
+## Completed production fix — Ralink factory EEPROM read status
 
-- `trunk/user/rc/src/rc.c`: `nvram_restore_defaults()` previously logged optional console loglevel read/parse/apply errors while retaining the kernel default, but did not expose that error to PID 1's boot-health status.
-- The helper now accepts a checked status output, initializes it, and exports the console loglevel result. `init_router()` seeds its first-error aggregation with this optional result before RWFS and boot-module statuses. This preserves continued router startup while marking the boot DEGRADED instead of READY on a console configuration failure.
-- Added `test_optional_nvram_restore_failure_degrades_without_gating_router()` in `tests/init_router_result_policy.c` and a source-order contract in `scripts/check_dev_init_boot.py`.
-
-## Atomic checker follow-ups
-
-- `64cabfbe3e6383a322198f7a37b03829994808dd`: updated the PID 1 boot checker and IPv6 service-type checker for the new helper signature/call.
-- `af46f29a3fc9f6f3721922c3361b43fcf1210226`: updated the console loglevel checker to validate the optional output and chronological merge.
-- `937496064a80abb5e171f14273f52cdec0b09d07`: updated the embedded HTTPD workflow contract for the same helper and ordering.
-- `ab2b4c048cf704a173c94f399f274d6d8d195538`: updated the USB modem checker; this commit arrived from a parallel contributor and was inspected before continuing.
-- `6078630e5360c5dfffea99d003b1952d69be4d37`: updated RWFS and boot-module source contracts so they preserve the new first-error sequence (optional NVRAM setup → RWFS → modules).
-
-## Exact-SHA Actions evidence
-
-- IPv6 service-type regression #47311652561: PASS on `64cabfbe`.
-- PID 1 mdev security regression #47311652496: PASS on `64cabfbe`.
-- Console loglevel regression #47311811001: PASS on `af46f29a`.
-- HTTPD authentication/security regression #47311969244: PASS on `9374960`.
-- USB modem WDM/NDIS identity regression #47312186963: PASS on `ab2b4c0`.
-- Process lifecycle fail-closed regression #47312291628: PASS on exact current main `6078630`.
-- XY-C1 run #47312291450 on exact current main completed SUCCESS, but Build XY-C1, TRX verification and artifact upload were all SKIPPED because this descendant only changed checker/workflow files. This is not L3 firmware evidence.
-- Earlier XY-C1 run #47310972619 passed Build, TRX verification and artifact upload on older product-input SHA `81d206c`; it predates the console-status production fix in `5c45c26` and therefore does not validate the latest firmware source.
-- The first exact-source run on `5c45c26` exposed stale contracts in multiple checkers. Those were repaired in the descendant commits above; do not repeat the resolved signature/merge audits. The NVRAM transaction-boundary audit #47311408537 also passed on the `5c45c26` source lineage.
+- `trunk/user/rc/src/ralink.c` had five live factory MTD read callers. The wired MAC, wireless MAC and country-code getters rejected only negative results even though `flash_mtd_read()` uses positive values for short reads/seek failures. The boot-version and WPS-PIN getters discarded the read result and returned success even on failure.
+- All five getters now gate data use/output on `eeprom_mtd_read_complete()`, which accepts only return status 0. Failed or partial reads return `-1`; successful data handling is unchanged.
+- `scripts/check_eeprom_mtd_read_policy.py` now checks all five production callers. `.github/workflows/eeprom-mtd-read-policy.yml` watches `ralink.c` for both push and pull_request. The existing GNU89 policy regression verifies 0 as success and positive/negative statuses as failure.
+- Changed paths: `trunk/user/rc/src/ralink.c`, `scripts/check_eeprom_mtd_read_policy.py`, `.github/workflows/eeprom-mtd-read-policy.yml`, `dev_log.md`, `SESSION_HANDOFF.md`.
 
 ## Exact first actions for the next session
 
-1. Obtain a genuine XY-C1 Build/TRX/artifact run for the current firmware product-input tree containing `5c45c26`. Do not count #47312291450 as a build: its three firmware steps were skipped. Prefer a supported workflow dispatch or a future legitimate product-source change; do not add a no-op source edit just to force CI.
-2. Continue the roadmap with a distinct, reproducible source defect. The console-status propagation and its checker contracts above are complete; do not redo them.
-3. Before every write, fetch live `main`; build one complete tree and commit per logical task; update with `force:false` and `expected_sha`. Reconcile if the head moves. Never modify the backup branch.
+1. Fetch live `main` and inspect every push workflow for that exact SHA. In particular check EEPROM MTD policy, Ralink config stability, workflow-size guard, AI handoff docs and XY-C1 firmware validation. Diagnose failed job logs; do not treat a checker-only descendant as validation of a different source SHA.
+2. Because `ralink.c` is production input, confirm the XY-C1 detector selects a real firmware build. L3 is verified only if Build XY-C1, TRX verification and artifact upload all pass on that same exact source SHA. A host-only result is not L3.
+3. Once the slice is green, resume the highest-priority distinct unfinished stability issue in `REFACTOR_ROADMAP.md`. The current queue still prioritizes exact-SHA CI and the remaining RC/PID 1 boot-result propagation; do not reopen completed WAN cleanup, DNSMasq rollback, nested storage unmount ordering or optional console-status work without new evidence.
+4. Before every subsequent write, refetch live `main`, create all blobs and one complete Git tree, create one commit, then advance `main` only with `force:false` and the exact `expected_sha`. Reconcile any rejected lease; never modify the backup branch.
 
 ## Validation limits
 
-No local firmware toolchain build is claimed. GitHub Actions host/source regressions passed as listed; current-source XY-C1 L3 remains NOT VERIFIED because the latest run skipped the firmware steps. Physical-router L4 remains NOT VERIFIED. Do not infer hardware behavior from host tests.
+- No local compiler or firmware build is claimed for this slice. GitHub Actions is the required exact-head host/source validation.
+- XY-C1 L3 for this new source SHA is NOT VERIFIED until Build, TRX and artifact upload all pass together. Prior firmware evidence on older production SHAs does not cover this change.
+- Physical router L4 remains NOT VERIFIED.
 
 ## Historical note
 

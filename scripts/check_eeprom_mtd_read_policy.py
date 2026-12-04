@@ -10,6 +10,7 @@ SOURCE = ROOT / "trunk/user/rc/src/common_ex.c"
 POLICY = ROOT / "trunk/user/rc/src/eeprom_mtd_read_policy.h"
 RC_SOURCE = ROOT / "trunk/user/rc/src/rc.c"
 RC_HEADER = ROOT / "trunk/user/rc/src/rc.h"
+RALINK_SOURCE = ROOT / "trunk/user/rc/src/ralink.c"
 MTD_SOURCE = ROOT / "trunk/user/shared/src/flash_mtd.c"
 MTD_POLICY = ROOT / "trunk/user/shared/src/flash_mtd_read_status_policy.h"
 MTD_BAD_BLOCK_POLICY = ROOT / "trunk/user/shared/src/flash_mtd_bad_block_policy.h"
@@ -36,6 +37,7 @@ def main() -> None:
     policy = POLICY.read_text(encoding="utf-8")
     rc_source = RC_SOURCE.read_text(encoding="utf-8")
     rc_header = RC_HEADER.read_text(encoding="utf-8")
+    ralink_source = RALINK_SOURCE.read_text(encoding="utf-8")
     mtd_source = MTD_SOURCE.read_text(encoding="utf-8")
     mtd_policy = MTD_POLICY.read_text(encoding="utf-8")
     mtd_bad_block_policy = MTD_BAD_BLOCK_POLICY.read_text(encoding="utf-8")
@@ -53,6 +55,23 @@ def main() -> None:
     assert "eeprom_factory_wps_pin_valid(const char *wps_pin)" in policy
     assert "int get_eeprom_params(void);" in rc_header
     assert "int\nget_eeprom_params(void)" in source
+    assert '#include "eeprom_mtd_read_policy.h"' in ralink_source
+    # flash_mtd_read() reports a complete read only with status 0; positive
+    # values can be short reads or seek failures and must not be consumed.
+    for signature in (
+            "get_wired_mac(int is_wan)",
+            "get_wireless_mac(int is_5ghz)",
+            "get_wireless_cc(void)",
+            "getBootVer(void)",
+            "getPIN(void)"):
+        caller = function_body(ralink_source, signature)
+        compact = "".join(caller.split())
+        assert compact.count("flash_mtd_read(") == 1, signature
+        assert compact.count("eeprom_mtd_read_complete(flash_mtd_read(") == 1, signature
+        guard = compact.index("if(!eeprom_mtd_read_complete(flash_mtd_read(")
+        failure_return = compact.index("return-1;", guard)
+        assert guard < failure_return, signature
+    assert ralink_source.count("flash_mtd_read(") == 5
 
     # Every NVRAM SET_TEMP publication retains the first failure; boot exits
     # before generating wireless config from stale or missing factory MACs.
@@ -173,7 +192,8 @@ def main() -> None:
                  "trunk/user/shared/src/flash_mtd_read_status_policy.h",
                  "trunk/user/shared/src/flash_mtd_bad_block_policy.h",
                  "trunk/user/shared/src/tests/flash_mtd_read_status_policy.c",
-                 "trunk/user/rc/src/rc.c", "trunk/user/rc/src/rc.h"):
+                 "trunk/user/rc/src/rc.c", "trunk/user/rc/src/rc.h",
+                 "trunk/user/rc/src/ralink.c"):
         assert push_paths.count(path) == 1 and pull_paths.count(path) == 1
     assert "Compile and run shared MTD exact-read and NAND logical read/write mapping regressions" in workflow
     assert "Compile and run atomic EEPROM file publication regression" in workflow

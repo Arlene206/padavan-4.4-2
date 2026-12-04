@@ -1,3 +1,13 @@
+## 2026-12-04 — Reject incomplete factory EEPROM reads in Ralink getters
+
+- Parent: `b1a1f11051b0e65aaeedc2df7df18971f5ff6822`; production source, caller-contract checker, EEPROM workflow trigger and live handoff are one atomic commit: `THIS COMMIT`.
+- `flash_mtd_read()` defines a complete read as return status 0; positive values include short reads and seek failures. `get_wired_mac()`, `get_wireless_mac()` and `get_wireless_cc()` only rejected negative results, so partial factory bytes could be displayed as valid MAC/country data. `getBootVer()` and `getPIN()` discarded the read result and always returned success.
+- All five getters now require `eeprom_mtd_read_complete(flash_mtd_read(...))`; incomplete reads return `-1` and suppress data output. Valid values and successful paths are unchanged.
+- Extended `scripts/check_eeprom_mtd_read_policy.py` to bind the exact-zero policy to every live Ralink caller. Added `ralink.c` to both push and pull_request filters in `.github/workflows/eeprom-mtd-read-policy.yml`. The existing GNU89 policy regression already checks zero success and positive/negative failure statuses.
+- Local compiler/test execution: NOT RUN in this GitHub-API-only workspace. Check the EEPROM, Ralink config, workflow-size, AI handoff and XY-C1 workflows on `THIS COMMIT`. Do not claim L3 unless Build XY-C1, TRX verification and artifact upload all pass on the same production SHA; hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-04 — Propagate optional console NVRAM setup failure into boot health
 
 - Production fix `5c45c2649ca5e5079eb0dda4aa31a35e59fe058c` changes `nvram_restore_defaults()` to return optional console loglevel setup status through an output parameter. `init_router()` folds it into first-error status before RWFS/module startup, so a console setup failure degrades boot health without blocking router initialization. Added a policy regression and PID 1 source contract.
