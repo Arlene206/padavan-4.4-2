@@ -1,3 +1,8 @@
+## 2026-12-04 — Align XY-C1 RWFS integration contract with checked mountpoint errors
+
+- Exact-source XY-C1 run #47261716150 failed at step 23, “Verify RWFS mount and Optware readiness integration”. The integration checker still required the old boot log text (“worker launch failed; retry is scheduled”), which was replaced because mountpoint inspection errors do not necessarily schedule a worker retry.
+- Updated the checker for the new log message and added ordering contracts proving RWFS mountpoint stat errors return before Optware teardown, unmount, UBI detach, MTD lookup or worker launch. It also ties the source contract to the shared directory-presence policy regression. No product source changed in this checker-only correction.
+
 ## 2026-12-04 — Update PID 1 workflow contract for checked SSH binary selection
 
 - Exact-head PID 1 notification workflow #47261715857 failed in its inline source check after the SSH fix replaced direct `sshd_process_name_for_binaries()` calls with `sshd_process_name_read()`. The source behavior was correct; the older cross-service checker still expected the previous function shape.

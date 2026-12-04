@@ -9,6 +9,8 @@ router = (RC / "rc.c").read_text()
 header = (RC / "rc.h").read_text()
 policy = (RC / "storage_rwfs_mount_policy.h").read_text()
 test = (RC / "tests/storage_rwfs_mount_policy.c").read_text()
+presence_policy = (RC / "file_presence_policy.h").read_text()
+presence_test = (RC / "tests/file_presence_policy.c").read_text()
 process_workflow = (ROOT / ".github/workflows/process-lifecycle-regression.yml").read_text()
 xy_workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
 def body(source, signature):
@@ -21,6 +23,7 @@ def body(source, signature):
     raise AssertionError("unterminated function: "+signature)
 mount=body(common,"int mount_rwfs_partition(void)")
 start=body(common,"int start_rwfs_optware(void)")
+unmount=body(common,"umount_rwfs_partition(void)")
 prepare=body(common,"rwfs_mount_prepare_mountpoint(")
 mount_ubifs=body(common,"rwfs_mount_ubifs(")
 attach=body(common,"rwfs_mount_attach_ubi(")
@@ -43,6 +46,27 @@ assert "!rwfs_mount_ready" in start
 assert "start_status = rwfs_optware_start_worker();" in start
 assert "if (start_status != 0)" in start
 assert "return start_status;" in start
+
+# Unexpected mountpoint stat failures must never be collapsed into absence.
+start_inspect = start.index("check_if_dir_exist_status(")
+start_error = start.index("if (mountpoint_check_status != 0)", start_inspect)
+start_return = start.index("return mountpoint_check_status;", start_error)
+start_mtd = start.index("mtd_rwfs = mtd_dev_idx", start_return)
+start_worker = start.index("rwfs_optware_start_worker()", start_mtd)
+assert start_inspect < start_error < start_return < start_mtd < start_worker
+assert "check_if_dir_exist(MP_MTD_RWFS)" not in start
+unmount_inspect = unmount.index("check_if_dir_exist_status(")
+unmount_error = unmount.index("if (mountpoint_check_status != 0)", unmount_inspect)
+unmount_return = unmount.index("return mountpoint_check_status;", unmount_error)
+unmount_stop = unmount.index('doSystem("/usr/bin/opt-umount.sh %s %s"', unmount_return)
+unmount_call = unmount.index("umount(mp_rwfs)", unmount_stop)
+unmount_detach = unmount.index('doSystem("ubidetach -p /dev/mtd%d 2>/dev/null"', unmount_call)
+assert unmount_inspect < unmount_error < unmount_return < unmount_stop < unmount_call < unmount_detach
+assert "check_if_dir_exist(mp_rwfs)" not in unmount
+assert "refusing UBI detach" in unmount
+assert "rc_directory_presence_status" in presence_policy
+assert "test_unexpected_directory_stat_errors_are_propagated" in presence_test
+assert "test_missing_directory_paths_are_optional_absence" in presence_test
 assert "int start_rwfs_optware(void);" in header
 assert "inline int start_rwfs_optware(void) { return 0; }" in common
 assert "inline int mount_rwfs_partition(void) { return 0; }" in common
@@ -65,5 +89,5 @@ assert "int optware_start_status = start_rwfs_optware();" in router_init
 assert "boot_services_status, optware_start_status" in router_compact
 assert router_compact.index("start_rwfs_optware();") < router_compact.index(
     "boot_services_status = rc_first_service_start_status( boot_services_status, optware_start_status);")
-assert "initial MTD Optware worker launch failed; retry is scheduled" in router_init
+assert "initial MTD Optware startup could not be completed" in router_init
 print("RWFS mount, Optware launch result propagation and retry wiring: PASS")
