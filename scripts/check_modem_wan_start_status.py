@@ -415,15 +415,15 @@ assert "return publication_status;" in wisp_publish_failure, (
 
 # Clearing a DHCP lease snapshot must clear its complete retry tuple.
 clear_wan_state = body(WAN_SOURCE, "clear_wan_state_status(void)")
-clear_stats = re.search(r"stats_clear_values\\[\\]\\s*=\\s*\\{(.*?)\\};", clear_wan_state, re.S)
+clear_stats = re.search(r"stats_clear_values\[\]\s*=\s*\{(.*?)\};", clear_wan_state, re.S)
 assert clear_stats, "WAN teardown must expose its best-effort statistics tuple"
 assert not re.search(r'"(?:err|route_err|mtu_err)"', clear_stats.group(1)), (
     "WAN retry markers must not be hidden in best-effort statistics"
 )
-retry_clear = re.search(r"retry_clear_values\\[\\]\\s*=\\s*\\{(.*?)\\};", clear_wan_state, re.S)
+retry_clear = re.search(r"retry_clear_values\[\]\s*=\s*\{(.*?)\};", clear_wan_state, re.S)
 assert retry_clear, "WAN teardown must expose a required DHCP retry-marker tuple"
 for marker in ("err", "route_err", "mtu_err"):
-    assert re.search(r'\\{\\s*"' + marker + r'"\\s*,\\s*"0"\\s*\\}', retry_clear.group(1)), (
+    assert re.search(r'\{\s*"' + marker + r'"\s*,\s*"0"\s*\}', retry_clear.group(1)), (
         "WAN teardown must reset " + marker + " as required control state"
     )
 assert "retry_status = rc_wan_nvram_set_all_values(" in clear_wan_state
@@ -434,15 +434,15 @@ assert "return runtime_status != 0 ? runtime_status : retry_status;" in clear_wa
 assert "WAN DHCP retry-marker clear incomplete" in clear_wan_state
 
 wan_reset = body(WAN_SOURCE, "reset_wan_vars_status(void)")
-wan_runtime = re.search(r"runtime_clear_values\\[\\]\\s*=\\s*\\{(.*?)\\};", wan_reset, re.S)
+wan_runtime = re.search(r"runtime_clear_values\[\]\s*=\s*\{(.*?)\};", wan_reset, re.S)
 assert wan_runtime, "WAN restart must expose its runtime lease reset tuple"
 for marker in ("err", "route_err", "mtu_err"):
-    assert re.search(r'\\{\\s*"' + marker + r'"\\s*,\\s*"0"\\s*\\}', wan_runtime.group(1)), (
+    assert re.search(r'\{\s*"' + marker + r'"\s*,\s*"0"\s*\}', wan_runtime.group(1)), (
         "WAN restart must reset " + marker + " with the lease snapshot"
     )
 
 man_reset = body(WAN_SOURCE, "reset_man_vars_status(void)")
-man_zero = re.search(r"zero_params\\[\\]\\s*=\\s*\\{(.*?)\\};", man_reset, re.S)
+man_zero = re.search(r"zero_params\[\]\s*=\s*\{(.*?)\};", man_reset, re.S)
 assert man_zero, "MAN/IPTV restart must expose its retry marker reset tuple"
 for marker in ("wanx_err", "wanx_route_err", "wanx_mtu_err",
                "manv_err", "manv_route_err", "manv_mtu_err"):
