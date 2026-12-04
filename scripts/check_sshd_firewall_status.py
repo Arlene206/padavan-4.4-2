@@ -196,11 +196,19 @@ assert 'return "dropbear";' in process_name_policy
 assert 'return "sshd";' in process_name_policy
 assert "return NULL;" in process_name_policy
 presence = body(SERVICES, "sshd_process_presence(int *scan_error)")
+name_reader = body(SERVICES, "sshd_process_name_read(const char **process_name)")
 stop = body(SERVICES, "int stop_sshd(void)")
-assert "sshd_process_name_for_binaries(" in presence
-assert "sshd_process_name_for_binaries(" in stop
-assert 'check_if_file_exist("/usr/bin/dropbearmulti")' in stop
-assert 'check_if_file_exist("/usr/sbin/sshd")' in stop
+assert "sshd_process_name_read(&process_name)" in presence
+assert "sshd_process_name_read(&process_name)" in stop
+assert name_reader.count("check_if_file_exist_status(") == 2
+assert "sshd_process_name_status(" in name_reader
+assert '"/usr/bin/dropbearmulti"' in name_reader
+assert '"/usr/sbin/sshd"' in name_reader
+assert "check_if_file_exist(" not in name_reader
+assert "check_if_file_exist(" not in presence
+assert "check_if_file_exist(" not in stop
+assert "cannot inspect daemon binaries" in stop
+assert "return -1;" in stop
 assert "service_names[0] = (char *)process_name;" in stop
 assert "service_names[1] = NULL;" in stop
 assert "kill_services(service_names, 3, 1)" in stop

@@ -1,3 +1,8 @@
+## 2026-12-04 — Align process lifecycle SSH firewall checker with checked binary status
+
+- The repository-wide process-lifecycle workflow also runs `check_sshd_firewall_status.py`, whose terminal SSH stop contract still required direct legacy binary-presence calls. That contradicted the checked `sshd_process_name_read()` implementation and would leave a second stale regression guard in the tree.
+- Updated the checker to enforce both status-returning binary inspections, the shared fail-closed name policy, UNKNOWN-presence propagation and stop refusal before process termination. No product source changed in this checker-only correction.
+
 ## 2026-12-04 — Align XY-C1 RWFS integration contract with checked mountpoint errors
 
 - Exact-source XY-C1 run #47261716150 failed at step 23, “Verify RWFS mount and Optware readiness integration”. The integration checker still required the old boot log text (“worker launch failed; retry is scheduled”), which was replaced because mountpoint inspection errors do not necessarily schedule a worker retry.
