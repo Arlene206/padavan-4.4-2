@@ -9,6 +9,10 @@ on:
       - "trunk/user/scripts/tests/mtd_storage_save_retry.sh"
       - "trunk/user/scripts/tests/mtd_storage_load_transaction.sh"
       - "trunk/user/scripts/tests/mtd_storage_backup_failure.sh"
+      - "trunk/user/scripts/tests/mtd_storage_restore_transaction.sh"
+      - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/safe_extract_path.h"
+      - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/data_extract_all.c"
+      - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/tests/safe_extract_path.c"
       - "trunk/user/mtd_write/src/mtd.c"
       - "trunk/user/mtd_write/src/mtd_buffer_policy.h"
       - "trunk/user/mtd_write/src/mtd_image_read.h"
@@ -56,6 +60,10 @@ on:
       - "trunk/user/scripts/tests/mtd_storage_save_retry.sh"
       - "trunk/user/scripts/tests/mtd_storage_load_transaction.sh"
       - "trunk/user/scripts/tests/mtd_storage_backup_failure.sh"
+      - "trunk/user/scripts/tests/mtd_storage_restore_transaction.sh"
+      - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/safe_extract_path.h"
+      - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/data_extract_all.c"
+      - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/tests/safe_extract_path.c"
       - "trunk/user/mtd_write/src/mtd.c"
       - "trunk/user/mtd_write/src/mtd_buffer_policy.h"
       - "trunk/user/mtd_write/src/mtd_image_read.h"
@@ -105,11 +113,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Check MTD storage save shell syntax
-        run: sh -n trunk/user/scripts/files/sbin/mtd_storage.sh && sh -n trunk/user/scripts/tests/mtd_storage_save_retry.sh && sh -n trunk/user/scripts/tests/mtd_storage_load_transaction.sh && sh -n trunk/user/scripts/tests/mtd_storage_backup_failure.sh
+        run: sh -n trunk/user/scripts/files/sbin/mtd_storage.sh && sh -n trunk/user/scripts/tests/mtd_storage_save_retry.sh && sh -n trunk/user/scripts/tests/mtd_storage_load_transaction.sh && sh -n trunk/user/scripts/tests/mtd_storage_backup_failure.sh && sh -n trunk/user/scripts/tests/mtd_storage_restore_transaction.sh
       - name: Run MTD storage save failure/retry regression
         run: sh trunk/user/scripts/tests/mtd_storage_save_retry.sh
       - name: Run MTD storage load decompression-bound and erase-detection regression
         run: sh trunk/user/scripts/tests/mtd_storage_load_transaction.sh
+      - name: Run MTD storage restore transaction regression
+        run: sh trunk/user/scripts/tests/mtd_storage_restore_transaction.sh
+      - name: Compile and run BusyBox archive path-safety regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer \
+            trunk/user/busybox/busybox-1.24.x/archival/libarchive/tests/safe_extract_path.c \
+            -o "$RUNNER_TEMP/bb-safe-extract-path-test"
+          ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/bb-safe-extract-path-test"
       - name: Run MTD storage backup failure/integrity/cleanup regression
         run: sh trunk/user/scripts/tests/mtd_storage_backup_failure.sh
       - name: Run MTD numeric argument parsing regression

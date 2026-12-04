@@ -8,6 +8,10 @@ source = (ROOT / "trunk/user/scripts/files/sbin/mtd_storage.sh").read_text()
 test = (ROOT / "trunk/user/scripts/tests/mtd_storage_save_retry.sh").read_text()
 load_test = (ROOT / "trunk/user/scripts/tests/mtd_storage_load_transaction.sh").read_text()
 backup_test = (ROOT / "trunk/user/scripts/tests/mtd_storage_backup_failure.sh").read_text()
+restore_test = (ROOT / "trunk/user/scripts/tests/mtd_storage_restore_transaction.sh").read_text()
+archive_path_header = (ROOT / "trunk/user/busybox/busybox-1.24.x/archival/libarchive/safe_extract_path.h").read_text()
+archive_path_test = (ROOT / "trunk/user/busybox/busybox-1.24.x/archival/libarchive/tests/safe_extract_path.c").read_text()
+archive_extract_source = (ROOT / "trunk/user/busybox/busybox-1.24.x/archival/libarchive/data_extract_all.c").read_text()
 mtd_writer = (ROOT / "trunk/user/mtd_write/src/mtd.c").read_text()
 mtd_parse_header = (ROOT / "trunk/user/mtd_write/src/mtd_parse_size_policy.h").read_text()
 mtd_parse_test = (ROOT / "trunk/user/mtd_write/tests/mtd_parse_size_policy.c").read_text()
@@ -620,5 +624,38 @@ assert mtd_workflow.count('      - "trunk/user/mtd_write/tests/mtd_parse_size_po
 assert xy_workflow.count('      - "trunk/user/mtd_write/src/mtd_io_retry_policy.h"') == 1
 assert xy_workflow.count('      - "trunk/user/mtd_write/src/mtd_parse_size_policy.h"') == 1
 assert xy_workflow.count('      - "trunk/user/mtd_write/src/mtd_io_retry_policy.h"') == 1
+
+# Exercise the already-present restore transaction and BusyBox archive path guard.
+# Keep these tests on both push and PR path filters so archive changes cannot
+# bypass the MTD restore safety gate.
+assert "BUSYBOX_BIN" in restore_test
+assert "symlinked restore startup script unexpectedly succeeded" in restore_test
+assert 'ln -s /bin/sh "$sandbox/symlink-incoming/start_script.sh"' in restore_test
+assert "bb_archive_path_has_unsafe_component" in archive_path_header
+assert "bb_archive_path_has_unsafe_component(file_header->name," in archive_extract_source
+assert "bb_archive_symlink_target_is_valid(file_header->link_target)" in archive_extract_source
+assert "bb_archive_path_has_unsafe_component(file_header->link_target, 0)" in archive_extract_source
+for token in (
+    '"escape/passwd"',
+    '"../etc/passwd"',
+    '"safe/../etc/passwd"',
+    "test_overwrite_unlinks_symlink_without_following_target()",
+    "assert(rmdir(temp_root) == 0)",
+):
+    assert token in archive_path_test, "archive path regression misses " + token
+
+for path in (
+    '      - "trunk/user/scripts/tests/mtd_storage_restore_transaction.sh"',
+    '      - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/safe_extract_path.h"',
+    '      - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/data_extract_all.c"',
+    '      - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/tests/safe_extract_path.c"',
+):
+    assert mtd_workflow.count(path) == 2, "MTD workflow must watch push and PR changes for " + path
+assert "sh -n trunk/user/scripts/tests/mtd_storage_restore_transaction.sh" in mtd_workflow
+assert "Run MTD storage restore transaction regression" in mtd_workflow
+assert "sh trunk/user/scripts/tests/mtd_storage_restore_transaction.sh" in mtd_workflow
+assert "Compile and run BusyBox archive path-safety regression" in mtd_workflow
+assert "cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined" in mtd_workflow
+assert 'ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/bb-safe-extract-path-test"' in mtd_workflow
 
 print("MTD storage save/backup and bounded I/O retry/read/seek/erase/rollover/buffer/unlock/JFFS2/dump/verify/fixup/allocation/geometry/offset failure contracts: PASS")
