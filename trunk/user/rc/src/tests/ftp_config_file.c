@@ -8,6 +8,11 @@
 
 static int ftp_config_test_fsync(int fd);
 static int ftp_config_test_unlink(const char *path);
+static int ftp_config_test_open_directory(const char *path, int flags,
+					  void *context);
+static unsigned int ftp_config_test_open_directory_calls;
+static unsigned int ftp_config_test_open_eintr_remaining;
+static int ftp_config_test_open_always_eintr;
 static unsigned int ftp_config_test_unlink_failures;
 static unsigned int ftp_config_test_unlink_calls;
 static unsigned int ftp_config_test_unlink_eintr_remaining;
@@ -20,7 +25,25 @@ static int ftp_config_test_fsync_always_eintr;
 
 #define CONFIG_FILE_SYNC_FSYNC(fd) ftp_config_test_fsync(fd)
 #define FTP_CONFIG_FILE_UNLINK ftp_config_test_unlink
+#define FTP_CONFIG_FILE_OPEN_DIRECTORY ftp_config_test_open_directory
 #include "../ftp_config_file.h"
+
+static int
+ftp_config_test_open_directory(const char *path, int flags, void *context)
+{
+	(void)context;
+	assert(path != NULL && path[0] != '\0');
+	assert(flags == (O_RDONLY | O_DIRECTORY | O_NOFOLLOW));
+	++ftp_config_test_open_directory_calls;
+	if (ftp_config_test_open_always_eintr ||
+	    ftp_config_test_open_eintr_remaining > 0U) {
+		if (ftp_config_test_open_eintr_remaining > 0U)
+			--ftp_config_test_open_eintr_remaining;
+		errno = EINTR;
+		return -1;
+	}
+	return open(path, flags);
+}
 
 static int
 ftp_config_test_unlink(const char *path)
@@ -121,6 +144,24 @@ main(void)
 	assert(stat(target, &st) == 0);
 	assert((st.st_mode & 0777) == 0644);
 	assert(ftp_config_file_sync_parent(target) == 0);
+
+	/* Parent-directory open retries transient EINTR without dropping
+	 * O_DIRECTORY or O_NOFOLLOW from the durability barrier. */
+	ftp_config_test_open_directory_calls = 0U;
+	ftp_config_test_open_eintr_remaining = 3U;
+	assert(ftp_config_file_sync_parent(target) == 0);
+	assert(ftp_config_test_open_eintr_remaining == 0U);
+	assert(ftp_config_test_open_directory_calls == 4U);
+
+	/* Persistent interruption is bounded and remains a durability failure. */
+	ftp_config_test_open_directory_calls = 0U;
+	ftp_config_test_open_always_eintr = 1;
+	errno = 0;
+	assert(ftp_config_file_sync_parent(target) != 0);
+	ftp_config_test_open_always_eintr = 0;
+	assert(errno == EINTR);
+	assert(ftp_config_test_open_directory_calls ==
+	       RC_IO_MAX_EINTR_RETRIES + 1U);
 
 	/* A persistent signal storm is bounded and cannot publish its candidate. */
 	assert(ftp_config_file_open(target, staged, sizeof(staged), &fp) == 0);

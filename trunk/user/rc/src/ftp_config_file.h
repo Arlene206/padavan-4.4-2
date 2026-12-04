@@ -12,6 +12,11 @@
 #include <sys/types.h>
 
 #include "config_file_sync.h"
+#include "rc_io_retry_policy.h"
+
+#ifndef FTP_CONFIG_FILE_OPEN_DIRECTORY
+#define FTP_CONFIG_FILE_OPEN_DIRECTORY rc_io_system_open
+#endif
 
 #ifndef FTP_CONFIG_FILE_UNLINK
 #define FTP_CONFIG_FILE_UNLINK unlink
@@ -224,7 +229,9 @@ ftp_config_file_sync_parent(const char *target_path)
 		parent_path[parent_length] = '\0';
 	}
 
-	directory_fd = open(parent_path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+	directory_fd = rc_io_open_with_retry(parent_path,
+					     O_RDONLY | O_DIRECTORY | O_NOFOLLOW,
+					     FTP_CONFIG_FILE_OPEN_DIRECTORY, NULL);
 	if (directory_fd < 0)
 		return -1;
 
