@@ -293,7 +293,7 @@ if [ ! -f "$bootstrap_fixture/wget.log" ]; then
     grep 'bootstrap_tmp_dir=' "$bootstrap_fixture/opt-opkg-upd.no-command.sh" >&2 || :
     exit 1
 fi
-grep -q 'wget -q -T 60 -O ' "$bootstrap_fixture/wget.log" || {
+grep -q -- '-q -T 60 -O ' "$bootstrap_fixture/wget.log" || {
     echo "Entware bootstrap wget invocation did not retain the verified HTTPS options" >&2
     cat "$bootstrap_fixture/wget.log" >&2 || :
     exit 1
