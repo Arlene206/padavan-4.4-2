@@ -2,6 +2,7 @@
 #include <errno.h>
 #include <stdio.h>
 #include "network_sysctl_policy.h"
+#include "wan_ifname_policy.h"
 
 static int mock_status[5];
 static unsigned int mock_calls;
@@ -19,6 +20,24 @@ static void reset_mock(void)
 	for (i = 0; i < sizeof(mock_status) / sizeof(mock_status[0]); ++i)
 		mock_status[i] = 0;
 }
+static void
+test_multicast_interface_name_validation(void)
+{
+	char interface_name[16] = "stale";
+
+	assert(wan_ifname_copy(interface_name, sizeof(interface_name), "eth0") == 0);
+	assert(strcmp(interface_name, "eth0") == 0);
+
+	assert(wan_ifname_copy(interface_name, sizeof(interface_name), "") == EINVAL);
+	assert(interface_name[0] == '\\0');
+	assert(wan_ifname_copy(interface_name, sizeof(interface_name), "eth0/../x") == EINVAL);
+	assert(interface_name[0] == '\\0');
+	assert(wan_ifname_copy(interface_name, sizeof(interface_name), "abcdefghijklmnop") == ENAMETOOLONG);
+	assert(interface_name[0] == '\\0');
+	assert(wan_ifname_copy(NULL, sizeof(interface_name), "eth0") == EINVAL);
+	assert(wan_ifname_copy(interface_name, 0, "eth0") == EINVAL);
+}
+
 static void test_all_attempted_first_error(void)
 {
 	reset_mock();
@@ -163,6 +182,7 @@ static void test_syncookies_checked_read_failure_does_not_disable_policy(void)
 int main(void)
 {
 	test_all_attempted_first_error(); test_later_failure(); test_negative_status();
+	test_multicast_interface_name_validation();
 	test_multicast_values_preserve_legacy_ranges();
 	test_multicast_snapshot_errors_fail_closed();
 	test_success_and_empty(); test_configured_syncookies_gate(); test_invalid_callback();

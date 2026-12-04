@@ -80,6 +80,9 @@ require("char ifname[IFNAMSIZ]" in NET and
         "multicast sysctl must reject unchecked cache-backed WAN interface reads")
 require("wan_ifname_copy(" in igmp,
         "multicast sysctl must validate interface token bounds before constructing sysctl paths")
+require("test_multicast_interface_name_validation" in TEST and
+        '#include "wan_ifname_policy.h"' in TEST,
+        "multicast interface validation must have valid, empty, unsafe-token and overlong-name regression coverage")
 require('fields[0].param_name = "force_igmp"' in igmp and
         'fields[1].param_name = "force_mld"' in igmp,
         "IGMP and MLD selectors must be captured together under one NVRAM transaction")
