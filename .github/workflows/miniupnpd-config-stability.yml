@@ -18,6 +18,7 @@ on:
       - "trunk/user/rc/src/miniupnpd_config_file.h"
       - "trunk/user/rc/src/tests/miniupnpd_config_file.c"
       - "trunk/user/rc/src/miniupnpd_daemon_policy.h"
+      - "trunk/user/rc/src/miniupnpd_firewall_restart_policy.h"
       - "trunk/user/rc/src/tests/miniupnpd_daemon_policy_test.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd.c"
       - "scripts/check_miniupnpd_shutdown_status.py"
@@ -84,6 +85,7 @@ on:
       - "trunk/user/rc/src/miniupnpd_config_file.h"
       - "trunk/user/rc/src/tests/miniupnpd_config_file.c"
       - "trunk/user/rc/src/miniupnpd_daemon_policy.h"
+      - "trunk/user/rc/src/miniupnpd_firewall_restart_policy.h"
       - "trunk/user/rc/src/tests/miniupnpd_daemon_policy_test.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd.c"
       - "scripts/check_miniupnpd_shutdown_status.py"
@@ -288,6 +290,7 @@ jobs:
           helper = Path("trunk/user/rc/src/miniupnpd_config_file.h").read_text()
           test = Path("trunk/user/rc/src/tests/miniupnpd_config_file.c").read_text()
           policy = Path("trunk/user/rc/src/miniupnpd_daemon_policy.h").read_text()
+firewall_policy = Path("trunk/user/rc/src/miniupnpd_firewall_restart_policy.h").read_text()
           daemon_test = Path("trunk/user/rc/src/tests/miniupnpd_daemon_policy_test.c").read_text()
           daemon_source = Path("trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd.c").read_text()
           daemonizer = Path("trunk/user/miniupnpd/miniupnpd-2.x/daemonize.c").read_text()
@@ -900,13 +903,30 @@ jobs:
 
           push_filters = workflow.split("  push:", 1)[1].split("  pull_request:", 1)[0]
           pr_filters = workflow.split("  pull_request:", 1)[1].split("  workflow_dispatch:", 1)[0]
-          firewall_restart = function_body(net, "restart_firewall(void)")
+          firewall_wrapper = function_body(net, "restart_firewall(void)")
+          firewall_wrapper_compact = " ".join(firewall_wrapper.split())
+          firewall_restart = function_body(service, "restart_firewall_with_upnp_lifecycle_lock(void)")
           firewall_restart_compact = " ".join(firewall_restart.split())
-          assert "upnp_status = firewall_status == 0 ? update_upnp() : update_upnp_no_start();" in firewall_restart_compact
-          assert "firewall_status = restart_firewall_rules(&router_mode);" in firewall_restart_compact
+          firewall_policy_compact = " ".join(firewall_policy.split())
           firewall_rules_compact = " ".join(function_body(net, "restart_firewall_rules(int *router_mode)").split())
+          assert "return restart_firewall_with_upnp_lifecycle_lock();" in firewall_wrapper_compact
+          assert "miniupnpd_firewall_restart_preflight_status" in firewall_policy_compact
+          assert "PROCESS_PRESENCE_UNKNOWN" in firewall_policy_compact
+          assert "scan_error > 0 ? scan_error : EIO" in firewall_policy_compact
+          assert "miniupnpd_lifecycle_lock_acquire()" in firewall_restart_compact
+          assert "miniupnpd_process_presence(&scan_error)" in firewall_restart_compact
+          assert "preflight_status = miniupnpd_firewall_restart_preflight_status(" in firewall_restart_compact
+          assert "firewall_status = restart_firewall_rules(&router_mode);" in firewall_restart_compact
+          assert "upnp_status = firewall_status == 0 ? update_upnp_locked(1) : update_upnp_locked(0);" in firewall_restart_compact
+          assert "return rc_first_service_start_status(firewall_status, upnp_status);" in firewall_restart_compact
+          lock = firewall_restart_compact.index("miniupnpd_lifecycle_lock_acquire()")
+          scan = firewall_restart_compact.index("miniupnpd_process_presence(&scan_error)")
+          preflight = firewall_restart_compact.index("preflight_status = miniupnpd_firewall_restart_preflight_status(")
+          restore = firewall_restart_compact.index("firewall_status = restart_firewall_rules(&router_mode);")
+          refresh = firewall_restart_compact.index("upnp_status = firewall_status == 0 ? update_upnp_locked(1) : update_upnp_locked(0);")
+          unlock = firewall_restart_compact.rindex("miniupnpd_lifecycle_lock_finish(")
+          assert lock < scan < preflight < restore < refresh < unlock
           assert "status = start_firewall_ex();" in firewall_rules_compact
-          assert firewall_restart_compact.index("restart_firewall_rules(&router_mode)") < firewall_restart_compact.index("upnp_status = firewall_status == 0 ?")
 
           for path in (
               ".github/workflows/miniupnpd-config-stability.yml",
@@ -917,7 +937,8 @@ jobs:
               "trunk/user/rc/src/rc.h",
               "trunk/user/rc/src/miniupnpd_config_file.h",
               "trunk/user/rc/src/tests/miniupnpd_config_file.c",
-              "trunk/user/rc/src/miniupnpd_daemon_policy.h",
+              "trunk/user/rc/src/miniupnpd_daemon_policy.h"
+              "trunk/user/rc/src/miniupnpd_firewall_restart_policy.h",
               "trunk/user/rc/src/tests/miniupnpd_daemon_policy_test.c",
               "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd.c",
               "scripts/check_miniupnpd_shutdown_status.py",

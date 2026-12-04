@@ -265,6 +265,7 @@ on:
       - "trunk/user/rc/src/tests/xupnpd_config_file.c"
       - "trunk/user/rc/src/udhcpc_script_link_policy.h"
       - "trunk/user/rc/src/upnp_restart_policy.h"
+      - "trunk/user/rc/src/miniupnpd_firewall_restart_policy.h"
       - "trunk/user/rc/src/usb_modem.c"
       - "trunk/user/rc/src/vpn_client.c"
       - "trunk/user/rc/src/vpn_server.c"
@@ -634,6 +635,7 @@ on:
       - "trunk/user/rc/src/tests/xupnpd_config_file.c"
       - "trunk/user/rc/src/udhcpc_script_link_policy.h"
       - "trunk/user/rc/src/upnp_restart_policy.h"
+      - "trunk/user/rc/src/miniupnpd_firewall_restart_policy.h"
       - "trunk/user/rc/src/usb_modem.c"
       - "trunk/user/rc/src/vpn_client.c"
       - "trunk/user/rc/src/vpn_server.c"
@@ -1721,7 +1723,7 @@ jobs:
       - name: Compile and run RC UPnP restart stop-result regression
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
-            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            -fno-omit-frame-pointer -I trunk/user/shared/src -I trunk/user/rc/src \
             trunk/user/rc/src/tests/upnp_restart_policy.c \
             -o "$RUNNER_TEMP/upnp-restart-policy"
           ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/upnp-restart-policy"

@@ -2,41 +2,40 @@
 
 ## Cross-session execution contract
 
-Resume from live Git state and this current prefix. Read prior history only when a new task requires it. For each concrete defect: modify production source, add regression coverage, run the narrow test, build one complete Git tree and one atomic commit, then update `main` with `force:false` and `expected_sha`. Never modify or force-push the frozen backup. Continue independent work while Actions are pending. Report only observed test/build/CI results.
+Resume from live Git state. For each concrete defect: change source or its executable regression contract, run the narrowest test, create one complete Git tree and one atomic commit, then CAS-update `main` with `force:false` and `expected_sha`. Never force-push or modify the frozen backup. Continue independent work while Actions are pending. Record only observed results.
 
-## Current repository state
+## Live repository state before this checkpoint
 
-- Current `main` before this handoff checkpoint: `8d667f5cbc29b98b7a6ff3e589f9e574dc787ee4`; this checkpoint is documentation-only and its resulting SHA is a direct child.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged.
-- Production source commits present in this tree:
-  - `cdc8ba72a63e927c0f988b0162bde35183eab561`: MTK ESW control initialization precedes RAETH netdevice registration; failure propagates and switch-control registration is unwound.
-  - `82eebb05e3511a436af02eddf9c9aa0514a48a45`: obsolete legacy NVRAM cleanup fails closed; uncertain reads never trigger unsets, unset failures propagate to the fatal router initialization gate.
-  - `f325773a05b158b8074698122c8f0629a07c8b8b`: runtime VLAN restart uses checked `mlme_radio_rt` state before clearing iNIC isolation; unreadable state aborts reconciliation.
-  - `4b79fc6a985ee1ad1ecff128dcc6ce1824f205a5`: IPv6 restart snapshots LLTD restore intent with a checked NVRAM read before service teardown.
-  - `39ef8e66acb8e96d4f3a95f4345b8e5752d834c1`: storage daemon stop tracks initial/final process presence and gates firewall refresh on confirmed final state.
-- CI contract/documentation commits following the source changes include `cf2a2e8e1bce77c05fbffce74c77a7d5eb55bc90`, `533490c381021a30c3c9a5a862b8106753b1f866`, `7924a4feec226144e79e54f5cbfed11f6fcf2ce6`, `0f54da4a8defd16ac1768cf1c1aabd440c5bfc4e`, `79ebb7c5a19622c8dff5c9ea76935de996d96841`, `0a654f01e0c88f2194ce3b64bdb348ddd79c233e`, `ba31425b7f02a238097a4e7cf7cdb49aa62a3af5`, and the current `8d667f5cbc29b98b7a6ff3e589f9e574dc787ee4`.
-- The latest storage source-checker corrections now use whitespace-insensitive assertions. Exact-head Actions run identifiers discovered for `8d667f5` are Storage hotplug `47247935740` and XY-C1 firmware `47247935755`. Their final conclusions and artifact details have not been verified in this checkpoint; the next GPT must poll these exact runs and inspect logs/artifacts before claiming PASS or L3.
-- Root `dev_log.md` is below the 120-entry rotation threshold. Preserve the rolling window and the existing archive parts/index.
+- `main`: `1deb9474183d29def460178db4381302db2ad02f`; this checkpoint commit is a direct child.
+- Frozen `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged.
+- Firewall production fix `c2171c613064a97818585af3099762b159a6eee0` serializes MiniUPnP lifecycle with firewall-table rebuild, validates process inventory before destructive NAT restore, and refreshes UPnP under the same lock.
+- `7f6a94b42eece961678f1fea4d199caea6e42cc9` isolated the preflight function in `miniupnpd_firewall_restart_policy.h`.
+- `660d5d3fdafc76b03392757bae697507f60df1ab` corrected the first WAN/RC checker block.
+- `1deb9474183d29def460178db4381302db2ad02f` corrected the duplicate lower WAN/RC checker block.
 
-## Active task
+## Exact-head CI at `1deb947`
 
-- The four source fixes above and the storage-stop/firewall lifecycle slice are already implemented. The storage workflow had earlier checker-only failures caused by brittle whitespace comparisons; commits `ba31425` and `8d667f5` revised those contracts. Do not repeat old source audits unless the current exact-head Actions log identifies a real failing assertion or production defect.
-- No new source change was committed during the final audit portion of this session because no additional concrete production defect with a regression oracle was established.
-- After confirming current-head Storage and XY-C1 runs, continue with the first still-open P1 item from `REFACTOR_ROADMAP.md`, focusing on the PID 1/RC startup-result propagation path. Inspect current source and tests before changing anything; do not assume older handoff backlog notes are still current.
+- Firewall Startup run `47250893354`: PASS.
+- USB modem WDM/NDIS run `47250893176`: PASS.
+- AI handoff contract `47250893212`: PASS.
+- 802.1x safety `47250893137`: PASS.
+- WAN route status `47250893182`: PASS.
+- WAN DHCP callback `47250893332`: PASS.
+- Process lifecycle run `47250893179`: PENDING at last poll.
+- XY-C1 firmware run `47250893052`: PENDING at last poll.
+- MiniUPnP config run `47250370087` on the prior head failed because its embedded source contract still expected firewall orchestration inline in `net.c`.
 
-## Verification boundary
+## Current task
 
-- Exact-head run IDs observed for `8d667f5`: Storage hotplug `47247935740`; XY-C1 firmware validation `47247935755`. Current conclusions not confirmed here. Do not infer PASS from earlier commits.
-- Exact-head Switch CLI/AI docs/MiniUPnP/802.1x/workflow-size checks passed on `0f54da4a8defd16ac1768cf1c1aabd440c5bfc4e` (runs `47245881371`, `47245881370`, `47245881330`, `47245881385`, `47245881311`, `47245881453`, `47245881306`).
-- XY-C1 MIPS/TRX build and upload succeeded for source head `4b79fc6a985ee1ad1ecff128dcc6ce1824f205a5` in run `47244161215`, artifact `15792319762` (`12,922,887` bytes), SHA-256 `18843ec3c601ddbadbeec94bf6f0d88de21ecc6c1df00e8f6a822a55604f3ccd`. This predates storage production commit `39ef8e6`; it does not verify the current storage source tree.
-- Host regressions: LAN bridge/iNIC path passed in `47243144398`; IPv6 checked LLTD restore path passed in `47244252508`; WAN route contract passed in `47245451372`. Local standalone GNU89 ASan/UBSan smoke test for RC legacy NVRAM cleanup policy passed; full committed RC C suite not independently run locally.
-- No physical-router L4 verification is available. Hardware behavior remains NOT VERIFIED.
+Update the MiniUPnP config workflow's embedded source contract to validate lock → inventory scan → fail-closed preflight → firewall restore → lock-held UPnP refresh → unlock ordering. Add the dedicated policy header to path filters, and add `trunk/user/shared/src` to the XY-C1 and Process lifecycle host-test compile commands because the narrow header imports `process_inventory.h`. These are CI/build integration corrections; no runtime change is intended.
+
+After committing, poll exact-head Actions. Do not claim firmware L3 unless the MIPS/TRX build and artifact upload succeed. No physical-router L4 verification is available. Once CI is reconciled, continue the first still-open P1 item in `REFACTOR_ROADMAP.md`: PID 1 / RC startup-result propagation, after inspecting current source/tests.
 
 ## Exact first action for the next GPT
 
-1. Refresh live branch refs and verify the frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Poll exact-head Storage hotplug run `47247935740` and XY-C1 run `47247935755` for `8d667f5`. Inspect the failing job logs or firmware artifact metadata if anything is not green; do not claim current-head L3 without a successful build/TRX artifact.
-3. Once CI is reconciled, return to the live `REFACTOR_ROADMAP.md` P1 queue and inspect the PID 1/RC startup result path for a source-backed defect and a focused regression.
+1. Refresh live `main` and frozen backup refs.
+2. Poll Firewall, MiniUPnP config stability, Process lifecycle, USB modem and XY-C1 workflows triggered by this checkpoint.
+3. Repair any exact-head failure, then resume the PID 1 / RC P1 queue.
 
 ## Historical note
 

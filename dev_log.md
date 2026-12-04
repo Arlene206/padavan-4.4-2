@@ -1,3 +1,10 @@
+## 2026-12-04 — Update MiniUPnP config and focused test build contracts
+
+- Exact-head Firewall Startup run `47250893354` on `1deb9474183d29def460178db4381302db2ad02f` passed after the duplicate WAN/RC source contract was moved to the lock-held helper. USB modem WDM/NDIS, AI handoff, 802.1x, WAN route and WAN DHCP callback regressions also passed on that SHA.
+- MiniUPnP config stability still carried the previous inline-firewall source assertion. Replaced it with checks for lifecycle-lock acquisition, process-inventory preflight before firewall restore, lock-held UPnP refresh, and unlock after refresh; added the dedicated header to its path filters.
+- Added the shared-source include directory to the XY-C1 and Process lifecycle UPnP policy-test compile commands and tracked the new header in both workflows' path filters.
+- Process lifecycle and XY-C1 runs on `1deb947` were pending at last poll. This is CI/build integration only; no firmware L3 or router hardware L4 pass is claimed.
+
 ## 2026-12-04 — Update the duplicate core-firewall status contract
 
 - Exact-head Firewall Startup run #47250586043 passed the new focused UPnP C test, the new firewall preflight/order checker, and the earlier WAN/storage/IPv6/VPN status checks. It then reached a second, older firewall source-contract block later in `check_modem_wan_start_status.py` that still expected the removed inline `restart_firewall()` implementation.
