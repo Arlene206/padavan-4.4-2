@@ -1064,9 +1064,23 @@ assert "firmware_update_restore_aliddns_service(snapshot)" in firmware_restore
 assert 'system("/usr/bin/aliddns.sh status")' in rc_source
 assert "start_aliddns()" in rc_source
 aliddns_start = c_function_body(services_source, "start_aliddns(void)")
+assert "int start_aliddns(void);" in rc_header
 assert "service_enabled_mode_status(" in aliddns_start
 assert '"aliddns_enable"' in aliddns_start
+assert "return config_status;" in aliddns_start
+assert "if (aliddns_mode != 1)" in aliddns_start
 assert 'eval("/usr/bin/aliddns.sh","start")' in aliddns_start
+assert "return start_status;" in aliddns_start
+aliddns_restore_start = c_function_body(
+    rc_source, "firmware_update_start_aliddns(void)"
+)
+aliddns_restore_compact = "".join(aliddns_restore_start.split())
+assert "start_status=start_aliddns();" in aliddns_restore_compact
+assert "start_errno=errno;" in aliddns_restore_compact
+assert "firmware_update_service_restore_postcondition_status(" in aliddns_restore_compact
+assert aliddns_restore_compact.index("start_status=start_aliddns();") < aliddns_restore_compact.index("presence=firmware_update_aliddns_process_presence(&scan_error);")
+assert aliddns_restore_compact.index("presence=firmware_update_aliddns_process_presence(&scan_error);") < aliddns_restore_compact.index("firmware_update_service_restore_postcondition_status(")
+assert "errno=start_errno>0?start_errno:EIO;" in aliddns_restore_compact
 
 sqm_stop_group = c_function_body(services_source, "stop_services(int stopall)")
 assert sqm_stop_group.index("stop_ddnsto()") < sqm_stop_group.index("stop_sqm()")

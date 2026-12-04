@@ -1,3 +1,13 @@
+## 2026-12-04 — Preserve AliDDNS startup errors through firmware rollback
+
+- Parent: `46f71912c8b66e945b48b9461debbe0479977a9c`; `services.c`, `rc.h`, `rc.c`, process-lifecycle source regression, dev log and handoff are one atomic commit: `THIS COMMIT`.
+- `start_aliddns()` was an outlier among checked optional-daemon launchers: it returned `void`, silently discarded a failed `aliddns_enable` NVRAM read, and only logged (but discarded) the `aliddns.sh start` result. Its firmware-update rollback caller then saw only the later process scan and often collapsed the original configuration/launcher failure to generic `EIO`.
+- Changed the API to return `int`: checked-NVRAM errors and launcher errors propagate; a disabled service remains a successful no-op. Firmware rollback now carries that result into the existing `firmware_update_service_restore_postcondition_status()` policy. A positively RUNNING daemon still satisfies the postcondition; otherwise the first startup error is returned and its errno preserved, with process-inventory error used when start itself succeeded.
+- Extended `scripts/check_process_lifecycle_integration.py` to require the int prototype, both error returns, and caller-side status/postcondition ordering. Existing GNU89 postcondition regression already covers launcher failure, unknown inventory and confirmed-running success. The Process and XY-C1 workflows already watch the modified RC source/header and checker paths.
+- Local compiler/build: NOT RUN in this API-only workspace. Verify exact-SHA Process lifecycle, AI handoff and XY-C1 Build/TRX/artifact before claiming firmware L3. Physical hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-04 — Align country setter source assertion with actual strcasecmp call
 
 - Parent: `c0aeaf76149409f3f3ff80b70f6df5a488dbffd2`; checker, dev log and live handoff are updated in one atomic commit: `THIS COMMIT`.

@@ -648,7 +648,7 @@ int restart_adguardhome(void);
 #endif
 #if defined(APP_ALIDDNS)
 int stop_aliddns(void);
-void start_aliddns(void);
+int start_aliddns(void);
 int restart_aliddns(void);
 #endif
 #if defined(APP_ZEROTIER)

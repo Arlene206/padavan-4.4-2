@@ -2427,19 +2427,21 @@ int stop_aliddns(void){
 	return eval("/usr/bin/aliddns.sh","stop");
 }
 
-void start_aliddns(void){
+int start_aliddns(void){
 	int start_status;
 	int aliddns_mode;
 	int config_status = service_enabled_mode_status(
 		"AliDDNS", "aliddns_enable", &aliddns_mode);
 
 	if (config_status != 0)
-		return;
-	if (aliddns_mode == 1) {
-		start_status = eval("/usr/bin/aliddns.sh","start");
-		if (start_status != 0)
-			logmessage(LOGNAME, "AliDDNS launcher failed (status=%d)", start_status);
-	}
+		return config_status;
+	if (aliddns_mode != 1)
+		return 0;
+
+	start_status = eval("/usr/bin/aliddns.sh","start");
+	if (start_status != 0)
+		logmessage(LOGNAME, "AliDDNS launcher failed (status=%d)", start_status);
+	return start_status;
 }
 
 int restart_aliddns(void){

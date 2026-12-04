@@ -2284,17 +2284,22 @@ firmware_update_start_aliddns(void)
 #if defined(APP_ALIDDNS)
 	enum process_presence presence;
 	int scan_error = 0;
+	int start_status, start_errno, status;
 
-	/* Preserve the service's existing checked NVRAM enable gate and lock. */
-	start_aliddns();
+	/* Preserve the service's checked NVRAM gate and launcher result. */
+	errno = 0;
+	start_status = start_aliddns();
+	start_errno = errno;
 	presence = firmware_update_aliddns_process_presence(&scan_error);
-	if (presence != PROCESS_PRESENCE_RUNNING) {
-		if (scan_error <= 0)
-			scan_error = EIO;
-		errno = scan_error;
-		return scan_error;
+	status = firmware_update_service_restore_postcondition_status(
+		start_status, presence, scan_error);
+	if (status != 0) {
+		if (start_status != 0)
+			errno = start_errno > 0 ? start_errno : EIO;
+		else
+			errno = scan_error > 0 ? scan_error : EIO;
 	}
-	return 0;
+	return status;
 #else
 	return 0;
 #endif
