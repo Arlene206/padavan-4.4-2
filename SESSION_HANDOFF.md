@@ -1,44 +1,29 @@
 # Current session handoff — 2026-12-04
 
-## Cross-session execution contract
+## Execution contract
 
-Continue autonomous development on `main` only. For each logical task, create all blobs and one complete Git tree, then one atomic commit; advance main only with `force=false` and the exact expected parent SHA. Never create/use development branches or PRs, never modify the frozen backup, and never force-push. Check Actions against the exact pushed SHA. A pending run does not block independent work. Do not claim unrun tests, firmware builds, artifacts, or hardware validation.
+Continue autonomous main-only maintenance. One logical change per complete Git tree and commit; update main only with `force=false` and the exact expected parent SHA. Never touch the frozen backup, never force-push, and never claim tests or firmware build stages without exact-SHA evidence. For each production change: source → targeted regression → atomic commit → inspect Actions attached to that exact SHA. While one workflow is pending, pursue independent work.
 
-## Live branch and validation baseline
+## Live repository state
 
-- Main parent before this atomic production/test/workflow/log/handoff commit: `166d5e16f4582608c92ff445da4cddc7442ba642`; its tree is `9debf0f5204e8ab098e2ab2b2b0a6541b038bbaf`.
-- This commit's resulting SHA is recorded as `THIS COMMIT`; resolve it from live main next session.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (verified unchanged; immutable).
-- Exact parent VSFTPD stability #47281379459 PASS, including the config publication suite and all source-contract checks. Storage hotplug passed earlier on `1e946367`; no current L3 claim is made.
+- Main before this handoff-only update: `28f195712a1afc3c948e0207237793a799c94cdc`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
+- Latest main commit: `28f195712a1afc3c948e0207237793a799c94cdc` — fix(ftp): bound staged config unlink EINTR retries.
+- Storage Transmission/Aria launch-state firewall fix present in source: **no**.
+- Matching Actions for this exact SHA:
+- vsftpd configuration publication stability regression #47281698236: run completed/success; vsftpd-config completed/success
+- No local shell checkout/compilation was available in this session. Physical router/MIPS runtime validation remains unverified unless a later session records otherwise.
 
-## Current task and findings
+## First next actions
 
-- FTP config publication now handles transient stage-unlink EINTR consistently with shared config-file helpers: bounded retries, deterministic original errno on exhaustion, and the staged path retained for caller retry.
-- Host regression covers two transient interruptions then success, plus a persistent EINTR storm with the shared eight-retry limit, stage retention, and post-storm retry.
-- The config publication suite also covers successful atomic replacement, file fsync EINTR exhaustion, buffered-write error, cleanup unlink failure, missing parent, symlinked parent, parent fsync failure after rename, and rename-to-directory failure.
-- FTP daemon tri-state lifecycle remains: RUNNING start is idempotent; only confirmed ABSENT may launch; UNKNOWN blocks start and cannot authorize broad firewall/UPnP refresh; failed start rollback preserves the initiating errno.
+1. Implement the Transmission/Aria start-state firewall reconciliation fix in `services_stor.c`, its shared policy and C regression. Preserve `run_torrent()`/`run_aria()` public APIs and ensure repeated already-running starts do not request a global firewall/UPnP rebuild.
+2. Align the storage source checker and exact-host regression workflow, then run Actions for the resulting SHA.
 
-## Exact-head validation status
+## Previous session notes
 
-- Parent `166d5e16f4582608c92ff445da4cddc7442ba642` VSFTPD run #47281379459 PASS (12/12 steps).
-- Parent Process inventory #47281379519 PASS (5/5 steps).
-- Parent NVRAM transaction boundary #47281379493 and XY-C1 #47281379589 were still in progress at the last poll; their final job steps must be checked.
-- XY-C1 Build/TRX/artifact was SKIPPED on older validation head `775ae0b` because only checker/docs/test inputs changed; no L3 evidence from that run. Firmware L3 remains NOT VERIFIED until an exact production-source build and artifact succeeds.
-- No local checkout/shell execution is available. No local test is claimed. Physical router L4 remains NOT VERIFIED.
-
-## Current review and first next actions
-
-1. Fetch live main and verify the frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect exact-head VSFTPD run for THIS COMMIT. Require the new transient/persistent unlink regression and the source contract to pass.
-3. Poll the exact-head NVRAM and XY-C1 actions triggered on this commit. Record Build/TRX/artifact only when all three actually run and succeed.
-4. Continue FTP config error-path review only for concrete uncovered branches; do not repeat the completed startup/stop/tri-state firewall review.
-
-## Current stop boundary
-
-- This atomic commit changes `trunk/user/rc/src/ftp_config_file.h`, `trunk/user/rc/src/tests/ftp_config_file.c`, `.github/workflows/vsftpd-stability.yml`, newest-first `dev_log.md`, and the live handoff. Historical notes below remain verbatim.
-- Parent SHA: `166d5e16f4582608c92ff445da4cddc7442ba642`; resulting commit: `THIS COMMIT`. Resolve the new SHA from live main next session.
-- Exact-head Actions for THIS COMMIT are pending. No current L3 or physical-router L4 validation is claimed.
-- Beijing date: 2026-12-04 (UTC+8).
+- AliDDNS CA trust-store validation and executable-mode correction are recorded below.
+- Earlier c43 L3 firmware build/TRX validation was PASS for that exact SHA only; do not transfer that claim to subsequent commits.
+- FTP startup UNKNOWN-state reconciliation was fixed in commits d0e938e, 4ffc363, and 04c5e32; verify exact-head workflow state before treating it as clean.
 
 ## Historical note
 
