@@ -1,3 +1,12 @@
+## 2026-12-04 — Cover FTP config parent-directory fsync failure after rename
+
+- Parent: `1e946367d3bb6b3d8d0e74088a48dda294438596`; adds a host regression case without changing production behavior.
+- `ftp_config_file_publish()` syncs the staged file, closes it, atomically renames it over the destination, then syncs the containing directory. If that final directory fsync fails, the new file is already visible and the temporary pathname has been consumed, but the function must still report failure because durability is unknown. The production comment states this contract; the existing test covered file-fsync failures before rename but not this post-rename boundary.
+- Added deterministic second-fsync fault injection to `ftp_config_file.c`. The regression requires EIO to propagate, exactly two fsync calls, a cleared stage path, no remaining temp entry, and the complete new destination contents despite the reported durability failure.
+- Exact-head Actions for parent `1e946367d3bb6b3d8d0e74088a48dda294438596` were still pending/being polled; do not treat pending results as PASS. This test is picked up by the VSFTPD stability workflow path filter. No local execution is claimed.
+- This atomic test/log/handoff commit is THIS COMMIT.
+- Beijing date: 2026-12-04 (UTC+8).
+
 ## 2026-12-04 — Repair duplicated FTP source assertion introduced during normalization
 
 - Parent: `8ca3f39c2ffc3804489ce432ddc3d64791d85e45`; checker-only correction.
