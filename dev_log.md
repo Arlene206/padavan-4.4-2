@@ -1,3 +1,9 @@
+## 2026-12-04 — Remove Redsocks optional ash command-builtin preflights
+
+- Source review found two executable `command -v` calls in `trunk/user/redsocks/redsocks.sh`: one before the procfs `ls` scan, another before marker-parent `stat`. The firmware BusyBox configuration omits `CONFIG_ASH_CMDCMD`; ash therefore lacks this optional builtin. Both preflights could force valid Redsocks process/marker checks to fail even though the following external applet invocation already reports missing tools.
+- Remove the redundant preflights while retaining direct `ls`/ `stat` failure handling. Extend the lifecycle test to shadow Bash's `command` builtin with a failing function and explicitly verify complete procfs inventory plus trusted marker-parent validation; extend the source checker to reject executable `command -v` lines (comments remain allowed).
+- Parent main: `84d37d297505cf387b7effdba47f9c9aa7dba27a`. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Exact-head Actions for this change are not yet available until the atomic commit is pushed; hardware/runtime L4 NOT VERIFIED.
+
 ## 2026-12-04 — Align OpenVPN credential checker with shared VPN lock predicate
 
 - Exact VPN server stability workflow #47396887064 on source SHA 68c2946 completed SUCCESS, including the PPP-only trusted-/tmp policy test and lifecycle source checker. The independent OpenVPN credential staging workflow #47396886811 failed only in its static contract step because it still expected `tmp_stat.st_uid != (uid_t)0` to be implemented inline inside the lock header.

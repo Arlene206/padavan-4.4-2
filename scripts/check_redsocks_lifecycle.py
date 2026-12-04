@@ -49,6 +49,10 @@ require('redsocks_procfs_state' in state and
         'numeric_found' in procfs_state and
         'postscan_output' in procfs_state,
         "pidof status 1 must be resolved through a complete, identity-checked procfs inventory before ABSENT")
+require(re.search(r"(?m)^[ \\t]*command[ \\t]+-v(?:[ \\t]|$)", source) is None and
+        "TEST_COMMAND_CALLS" in test and
+        "command builtin" in test,
+        "Redsocks procfs and marker validation must not depend on optional ash CONFIG_ASH_CMDCMD")
 require('[ ! -L "$marker_parent" ]' in marker_parent and
         'stat -c \'%u %a\'' in marker_parent and
         '[ "$mode" = 1777 ]' in marker_parent and

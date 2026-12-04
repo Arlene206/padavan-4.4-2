@@ -102,7 +102,6 @@ redsocks_procfs_state()
 	[ -d "$RED_SOCKS_PROC_ROOT" ] &&
 		[ -r "$RED_SOCKS_PROC_ROOT" ] &&
 		[ -x "$RED_SOCKS_PROC_ROOT" ] || return 2
-	command -v ls >/dev/null 2>&1 || return 2
 	proc_listing=$(ls -1 "$RED_SOCKS_PROC_ROOT" 2>/dev/null) || return 2
 	[ -n "$proc_listing" ] || return 2
 
@@ -635,7 +634,6 @@ redsocks_set_marker_parent_validate()
 	[ -n "$LOCK" ] || return 1
 	marker_parent=$(dirname "$LOCK") || return 1
 	[ -d "$marker_parent" ] && [ ! -L "$marker_parent" ] && [ -O "$marker_parent" ] || return 1
-	command -v stat >/dev/null 2>&1 || return 1
 	metadata=$(stat -c '%u %a' "$marker_parent" 2>/dev/null) || return 1
 	read -r owner mode <<< "$metadata"
 	[ "$owner" = "$EUID" ] && [ "$mode" = 1777 ]

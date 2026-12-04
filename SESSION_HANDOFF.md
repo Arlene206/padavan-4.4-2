@@ -4,26 +4,25 @@ Continue the same autonomous main-branch workflow. Startup recovery is complete;
 
 ## Current state
 
-- Current production source commit `68c294649408bcd7d6c905f1b7f476b4802ac986`: common root-owned sticky-/tmp predicate is now enforced for both APP_OPENVPN and PPP-only shared lease locks; PPP-only policy regression covers wrong owner, missing sticky bit, non-directory and NULL metadata.
-- Exact VPN server lifecycle workflow #47396887064 on 68c2946 completed SUCCESS, including source integration and sanitizer-backed policy test. Process inventory #47396886776, NVRAM transaction boundary #47396886798 and HTTPD security #47396886876 were in progress or completing at checkpoint; re-fetch exact final status.
-- The OpenVPN credential staging workflow #47396886811 failed solely at `Verify fail-closed OpenVPN startup and workflow contracts`: checker asserted the old inline token `tmp_stat.st_uid != (uid_t)0`, but production code deliberately moved that predicate into `vpn_server_lease_lock_tmp_directory_is_trusted(&tmp_stat)`. The current task corrects that stale test contract and adds explicit PPP-only branch coverage to the checker. No runtime test failed.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
-- Exact previous PPPoE, WAN route, Process inventory on 68c2946 parent ab25: #47394326507 PASS, #47394326629 PASS, #47394326525 PASS. XY #47394326568 did not run Build/TRX/artifact (SKIPPED), so no L3 claim.
+- Main parent before this Redsocks compatibility slice: `84d37d297505cf387b7effdba47f9c9aa7dba27a`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
+- Redsocks had two real `command -v` preflights in `redsocks_procfs_state()` and `redsocks_set_marker_parent_validate()`. Firmware BusyBox disables `CONFIG_ASH_CMDCMD`; both preflights therefore converted otherwise valid direct `ls`/`stat` operations into UNKNOWN/failure. The direct operations already propagate their own errors, so remove only the redundant preflights.
+- The regression harness shadows Bash's optional `command` builtin with a failing function, then verifies a complete procfs scan still returns ABSENT and trusted marker-parent validation still succeeds. The source checker rejects executable `command -v` lines without matching comment text.
+- The previous PPPoE no-command regression correction `ab25c9330ef76420ca54355c464f1e2ab4f5b75b` passed exact-head PPPoE #47394326507 and WAN-route #47394326629; XY-C1 #47394326568 skipped Build/TRX/artifact because that commit changed test/handoff only. The trusted-/tmp PPP lease-lock change `68c294649408bcd7d6c905f1b7f476b4802ac986` is on main, followed by OpenVPN checker synchronization `84d37d297505cf387b7effdba47f9c9aa7dba27a`; do not copy stale prior status assumptions—check the new descendant runs.
+- Historical storage hotplug checker-only failure on `d3b6ad9` was fixed in later commits; exact USB hotplug #47374497410 on `0f08fb2` and #47370695093 on `77302c2` passed.
 - Hardware/runtime L4 NOT VERIFIED.
 
 ## Active task
 
-### OpenVPN checker shared lock predicate expectation
+### Remove optional ash command-builtin dependencies from Redsocks
 
-Update `scripts/check_openvpn_client_secret.py` to accept the factored shared trusted-/tmp predicate, while still asserting the PPP-only branch calls it and the PPP test exercises metadata rejection. This is a test contract synchronization only.
+The two `command -v` preflights are redundant because the following direct `ls` and `stat` operations already fail closed. Keep those direct checks and verify the regression under a test shell where `command` is unavailable.
 
 ## Exact next actions
 
-1. Commit this checker correction atomically with dev_log and handoff, then check exact-SHA OpenVPN client credential workflow; require all test and checker steps PASS.
-2. Check final exact-SHA Process inventory, NVRAM transaction audit and HTTPD security statuses for 68c2946 descendants; inspect any failure logs.
-3. Check exact VPN server workflow on the checker-correction descendant and continue one independent source-backed RC/network stability task.
-4. Keep the backup frozen and L4 NOT VERIFIED.
-
+1. Inspect the exact-head Redsocks lifecycle workflow for the source, harness and source-checker changes. Fix any real regression or checker mismatch in a separate atomic commit.
+2. Poll Process inventory, HTTPD security, NVRAM and other exact-SHA descendant Actions; record pending separately from PASS.
+3. Continue scanning remaining user-facing service startup scripts for executable optional ash builtins, distinguishing code from comments and vendor/test sources.
+4. Preserve the frozen backup; L4 remains NOT VERIFIED.
 
 ## Historical note
 
