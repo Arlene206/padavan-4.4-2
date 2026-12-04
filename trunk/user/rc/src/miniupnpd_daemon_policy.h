@@ -170,16 +170,6 @@ miniupnpd_presence_error(enum process_presence state, int scan_error)
 	return EINVAL;
 }
 
-/* A firewall restore flushes MiniUPnP's dynamic NAT chains. Fail closed
- * before restoring tables whenever daemon presence cannot be established.
- */
-static inline int
-miniupnpd_firewall_restart_preflight_status(enum process_presence state,
-                                             int scan_error)
-{
-	return miniupnpd_presence_error(state, scan_error);
-}
-
 typedef enum process_presence (*miniupnpd_identity_validate_fn)(
 	void *context, const struct process_identity *identity);
 typedef int (*miniupnpd_signal_pid_fn)(void *context, pid_t pid, int sig);

@@ -59,6 +59,7 @@
 #include "manual_ddns_hostname_policy.h"
 #include "miniupnpd_config_file.h"
 #include "miniupnpd_daemon_policy.h"
+#include "miniupnpd_firewall_restart_policy.h"
 #include "miniupnpd_presentation_url.h"
 #include "miniupnpd_lifecycle_lock.h"
 #include "wan_ifname_policy.h"

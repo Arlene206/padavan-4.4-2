@@ -2,7 +2,7 @@
 #include <errno.h>
 #include <stdio.h>
 #include "upnp_restart_policy.h"
-#include "miniupnpd_daemon_policy.h"
+#include "miniupnpd_firewall_restart_policy.h"
 #include "rc_notify_batch_policy.h"
 
 static int stop_calls;

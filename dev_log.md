@@ -1,3 +1,9 @@
+## 2026-12-04 — Isolate firewall preflight policy from the MiniUPnP daemon header
+
+- Exact-head Firewall Startup run #47250082194 passed the updated source-order checker but its standalone UPnP policy compile failed under `-Werror`: including the broad `miniupnpd_daemon_policy.h` pulled in unrelated file-local static functions that this focused test did not call, producing unused-function diagnostics.
+- Moved only the tri-state firewall preflight function into a small dedicated `miniupnpd_firewall_restart_policy.h` that owns the process-inventory dependency. The production caller and focused test include this narrow header; the broad daemon policy header returns byte-for-byte to its prior content. Workflow path filters now watch the dedicated header.
+- This is a compile-scope correction, not a change to the firewall preflight behavior. Re-run exact-head Firewall and XY-C1 Actions; no firmware L3 or physical L4 result is claimed.
+
 ## 2026-12-04 — Move MiniUPnP preflight policy to its owning daemon header
 
 - Exact-head Firewall Startup run #47249382716 passed the new UPnP C policy and ordering check, then the existing `check_modem_wan_start_status.py` failed because it still asserted the former inline `restart_firewall()` implementation. Replaced that stale source contract with checks for the locked helper, preflight-before-restore ordering, and refresh-under-lock.

@@ -50,7 +50,7 @@ def function_body(source: str, signature: str) -> str:
 net = Path("trunk/user/rc/src/net.c").read_text()
 services = Path("trunk/user/rc/src/services_ex.c").read_text()
 header = Path("trunk/user/rc/src/rc.h").read_text()
-policy = Path("trunk/user/rc/src/miniupnpd_daemon_policy.h").read_text()
+policy = Path("trunk/user/rc/src/miniupnpd_firewall_restart_policy.h").read_text()
 tests = Path("trunk/user/rc/src/tests/upnp_restart_policy.c").read_text()
 
 restart = function_body(net, "restart_firewall(void)")
@@ -75,7 +75,10 @@ assert "preserving existing UPnP mappings" in guarded
 assert "update_upnp_with_start_policy(" not in guarded
 
 assert "miniupnpd_firewall_restart_preflight_status" in policy
-assert "miniupnpd_presence_error(state, scan_error)" in policy
+assert "PROCESS_PRESENCE_ABSENT" in policy
+assert "PROCESS_PRESENCE_RUNNING" in policy
+assert "PROCESS_PRESENCE_UNKNOWN" in policy
+assert "scan_error > 0 ? scan_error : EIO" in policy
 assert "PROCESS_PRESENCE_UNKNOWN, EACCES" in tests
 assert "(enum process_presence)9" in tests
 
