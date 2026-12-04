@@ -258,7 +258,8 @@ chmod 755 "$bootstrap_bin/mountpoint" "$bootstrap_bin/wget" "$bootstrap_bin/logg
 sed \
     -e "s|ca_bundle=\"/etc/ssl/certs/ca-certificates.crt\"|ca_bundle=\"$bootstrap_fixture/ca-bundle.crt\"|" \
     -e "s|bootstrap_helper=\"/usr/lib/optware_bootstrap_policy.sh\"|bootstrap_helper=\"$bootstrap_fixture/optware_bootstrap_policy.sh\"|" \
-    -e "s|/opt|$bootstrap_fixture/opt|g" \
+    -e "s|mountpoint -q /opt|mountpoint -q $bootstrap_fixture/opt|g" \
+    -e "s|/opt/|$bootstrap_fixture/opt/|g" \
     "$(dirname "$0")/../opt-opkg-upd.sh" > "$bootstrap_fixture/opt-opkg-upd.sh"
 {
     IFS= read -r updater_shebang

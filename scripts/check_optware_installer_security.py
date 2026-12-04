@@ -175,4 +175,8 @@ require("Entware bootstrap reaches HTTPS download without optional ash command -
         "'command() { return 127; }'" in regression and
         'OPTWARE_TEST_WGET_LOG="$bootstrap_fixture/wget.log"' in regression,
         "missing ash-without-command Entware bootstrap integration regression")
+require('s|mountpoint -q /opt|' in regression and
+        's|/opt/|' in regression and
+        's|/opt|' not in regression,
+        "Entware bootstrap fixture must rewrite /opt path components without corrupting /optware helper paths")
 print("Entware root-bootstrap and legacy ipkg verified-transport source contracts: PASS")
