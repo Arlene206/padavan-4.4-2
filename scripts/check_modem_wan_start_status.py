@@ -1797,11 +1797,25 @@ print("Optional firewall hook failure and staged-file cleanup propagation: PASS"
 
 # AP-client WISP state is WAN-selection input. All fields used to
 # choose the WAN AP-client must come from one checked NVRAM transaction.
-wisp_detector = tight(body(NET_WIFI_SOURCE, "get_apcli_wisp_ifname_status("))
-snapshot_get = tight(body(NET_WIFI_SOURCE, "wireless_apcli_snapshot_get("))
-snapshot_int = tight(body(NET_WIFI_SOURCE, "wireless_apcli_snapshot_int("))
-snapshot_text = tight(body(NET_WIFI_SOURCE, "wireless_apcli_snapshot_text("))
-wisp_band = tight(body(NET_WIFI_SOURCE, "wireless_apcli_wisp_band_status("))
+def tight(source: str) -> str:
+    return "".join(source.split())
+
+
+wisp_detector = tight(body(
+    NET_WIFI_SOURCE, "int\nget_apcli_wisp_ifname_status("
+))
+snapshot_get = tight(body(
+    NET_WIFI_SOURCE, "static int\nwireless_apcli_snapshot_get("
+))
+snapshot_int = tight(body(
+    NET_WIFI_SOURCE, "static int\nwireless_apcli_snapshot_int("
+))
+snapshot_text = tight(body(
+    NET_WIFI_SOURCE, "static int\nwireless_apcli_snapshot_text("
+))
+wisp_band = tight(body(
+    NET_WIFI_SOURCE, "static int\nwireless_apcli_wisp_band_status("
+))
 assert "nvram_transaction_get(" in snapshot_get
 assert "return-1;" in snapshot_get
 assert "rc_wan_nvram_copy_value(" in snapshot_int
