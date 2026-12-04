@@ -108,7 +108,7 @@ vpn_server_lease_read_line_with(FILE *fp, char *line, size_t line_size,
 			return -1;
 		}
 		line[used++] = (char)ch;
-		if (ch == '\\n') {
+		if (ch == '\n') {
 			line[used] = '\0';
 			*line_length = used;
 			return 1;
