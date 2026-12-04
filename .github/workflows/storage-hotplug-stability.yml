@@ -884,7 +884,7 @@ jobs:
           assert "storage_ejected_parse_partition_line(" in stage
           assert "ferror(procpt)" in stage
           assert "fclose(procpt)" in stage
-          assert "storage_ejected_inventory_complete(" in stage
+          assert "storage_ejected_partition_inventory_complete(" in stage
           assert "free_storage_ejected_partitions(head)" in stage
 
           home_restore = function_body(storage, "restore_home_dir(void)")
