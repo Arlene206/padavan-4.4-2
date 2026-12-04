@@ -198,6 +198,10 @@ get_wired_mac(int is_wan)
 		puts("Unable to read MAC from EEPROM!");
 		return -1;
 	}
+	if (!eeprom_factory_mac_valid(buffer)) {
+		puts("Invalid MAC in EEPROM!");
+		return -1;
+	}
 
 	if (is_wan && get_wired_mac_is_single())
 		buffer[5] |= 0x03;	// last 2 bits reserved for MBSSID, use 0x03 for WAN (ra1: 0x01, apcli0: 0x02)
@@ -220,18 +224,19 @@ set_wired_mac(int is_wan, const char *mac)
 		return EINVAL;
 	}
 
-	if (ether_atoe(mac, ea)) {
-		i_offset = get_wired_mac_e2p_offset(is_wan);
-		if (flash_mtd_write(MTD_PART_NAME_FACTORY, i_offset, ea, ETHER_ADDR_LEN) == 0) {
-			if (get_wired_mac(is_wan) == 0)
-				puts("\nPlease reboot router!");
-		} else {
-			puts("Write MAC to EEPROM FAILED!");
-			return -1;
-		}
-	} else {
-		printf("MAC [%s] is not valid MAC address!\n", mac);
+	if (!mac || !ether_atoe(mac, ea) || !eeprom_factory_mac_valid(ea)) {
+		printf("MAC [%s] is not a valid unicast MAC address!\n",
+		       mac ? mac : "(null)");
 		return EINVAL;
+	}
+
+	i_offset = get_wired_mac_e2p_offset(is_wan);
+	if (flash_mtd_write(MTD_PART_NAME_FACTORY, i_offset, ea, ETHER_ADDR_LEN) == 0) {
+		if (get_wired_mac(is_wan) == 0)
+			puts("\nPlease reboot router!");
+	} else {
+		puts("Write MAC to EEPROM FAILED!");
+		return -1;
 	}
 
 	return 0;
@@ -263,6 +268,10 @@ get_wireless_mac(int is_5ghz)
 		puts("Unable to read MAC from EEPROM!");
 		return -1;
 	}
+	if (!eeprom_factory_mac_valid(buffer)) {
+		puts("Invalid MAC in EEPROM!");
+		return -1;
+	}
 
 	ether_etoa(buffer, macaddr);
 #if BOARD_HAS_5G_RADIO
@@ -280,18 +289,19 @@ set_wireless_mac(int is_5ghz, const char *mac)
 	unsigned char ea[ETHER_ADDR_LEN] = {0};
 	int i_offset;
 
-	if (ether_atoe(mac, ea)) {
-		i_offset = get_wireless_mac_e2p_offset(is_5ghz);
-		if (flash_mtd_write(MTD_PART_NAME_FACTORY, i_offset, ea, ETHER_ADDR_LEN) == 0) {
-			if (get_wireless_mac(is_5ghz) == 0)
-				puts("\nPlease reboot router!");
-		} else {
-			puts("Write MAC to EEPROM FAILED!");
-			return -1;
-		}
-	} else {
-		printf("MAC [%s] is not valid MAC address!\n", mac);
+	if (!mac || !ether_atoe(mac, ea) || !eeprom_factory_mac_valid(ea)) {
+		printf("MAC [%s] is not a valid unicast MAC address!\n",
+		       mac ? mac : "(null)");
 		return EINVAL;
+	}
+
+	i_offset = get_wireless_mac_e2p_offset(is_5ghz);
+	if (flash_mtd_write(MTD_PART_NAME_FACTORY, i_offset, ea, ETHER_ADDR_LEN) == 0) {
+		if (get_wireless_mac(is_5ghz) == 0)
+			puts("\nPlease reboot router!");
+	} else {
+		puts("Write MAC to EEPROM FAILED!");
+		return -1;
 	}
 
 	return 0;
@@ -309,8 +319,12 @@ get_wireless_cc(void)
 
 	if (CC[0] == 0xff && CC[1] == 0xff)	// 0xffff is default
 		printf("EEPROM CC: %s\n", "Undefined");
-	else
+	else if (eeprom_factory_country_code_valid((const char *)CC))
 		printf("EEPROM CC: %s\n", (char *)CC);
+	else {
+		puts("Invalid country code in EEPROM!");
+		return -1;
+	}
 
 	return 0;
 }
@@ -320,6 +334,11 @@ set_wireless_cc(const char *cc)
 {
 	int i, cc_valid;
 	unsigned char CC[4];
+
+	if (!cc) {
+		puts("Invalid input Country Code!");
+		return EINVAL;
+	}
 
 	cc_valid = 0;
 	for (i = 0; i < ARRAY_SIZE(ralink_cc_table); i++) {
@@ -468,8 +487,13 @@ getPIN(void)
 		puts("Unable to read WPS PIN from EEPROM!");
 		return -1;
 	}
-	if (PIN[0]!=0xff)
+	if (PIN[0] != 0xff) {
+		if (!eeprom_factory_wps_pin_valid((const char *)PIN)) {
+			puts("Invalid WPS PIN in EEPROM!");
+			return -1;
+		}
 		puts(PIN);
+	}
 	return 0;
 }
 

@@ -1,3 +1,13 @@
+## 2026-12-04 — Apply factory value validation to Ralink CLI accessors
+
+- Parent: `a5735fd0c4c2eaf7e2f8e35871b03c844603eb80`; Ralink callers, integration checker, dev log and handoff are one atomic commit: `THIS COMMIT`.
+- Existing factory policy helpers reject zero/multicast MACs, malformed country codes and non-eight-digit WPS PIN data, and their GNU89 tests cover these values. The public Ralink CLI accessors did not consistently reuse them: invalid MACs could be written or displayed, malformed country/PIN bytes could be printed, and NULL country input reached `strcasecmp()`.
+- Wired/wireless MAC getters now validate factory data before output; setters validate nonzero unicast values and reject NULL before MTD writes. The country setter rejects NULL, country getter rejects malformed non-erased bytes, and WPS PIN getter suppresses malformed non-erased data.
+- Extended `scripts/check_eeprom_mtd_read_policy.py` to bind the existing, separately unit-tested validators to each production caller and ensure validation precedes EEPROM writes/output.
+- Local compiler/test execution: NOT RUN in this API-only workspace. Verify EEPROM and Ralink Actions on `THIS COMMIT`; same-SHA XY-C1 Build/TRX/artifact are required for L3. Hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-04 — Propagate factory WPS PIN write and validation failures
 
 - Parent: `8b0c869946932028b22f3d5583b0c249e8749d06`; production function, policy regression, EEPROM caller checker, development log and handoff are one atomic commit: `THIS COMMIT`.

@@ -72,6 +72,29 @@ def main() -> None:
         failure_return = compact.index("return-1;", guard)
         assert guard < failure_return, signature
     assert ralink_source.count("flash_mtd_read(") == 5
+    for signature in ("get_wired_mac(int is_wan)",
+                      "get_wireless_mac(int is_5ghz)"):
+        caller = "".join(function_body(ralink_source, signature).split())
+        read_at = caller.index("eeprom_mtd_read_complete(flash_mtd_read(")
+        valid_at = caller.index("eeprom_factory_mac_valid(buffer)", read_at)
+        output_at = caller.index("ether_etoa(buffer,macaddr)", valid_at)
+        assert read_at < valid_at < output_at, signature
+    for signature in ("set_wired_mac(int is_wan, const char *mac)",
+                      "set_wireless_mac(int is_5ghz, const char *mac)"):
+        caller = "".join(function_body(ralink_source, signature).split())
+        valid_at = caller.index("eeprom_factory_mac_valid(ea)")
+        write_at = caller.index("flash_mtd_write(", valid_at)
+        assert "if(!mac||!ether_atoe(mac,ea)||!eeprom_factory_mac_valid(ea))" in caller
+        assert valid_at < write_at, signature
+    country_get = "".join(function_body(ralink_source, "get_wireless_cc(void)").split())
+    assert country_get.index("CC[0]==0xff&&CC[1]==0xff") < country_get.index("eeprom_factory_country_code_valid((constchar*)CC)")
+    assert country_get.index("eeprom_factory_country_code_valid((constchar*)CC)") < country_get.index('printf("EEPROMCC:%s')
+    country_set = "".join(function_body(ralink_source, "set_wireless_cc(const char *cc)").split())
+    assert "if(!cc)" in country_set and country_set.index("if(!cc)") < country_set.index("strcasecmp(cc,")
+    pin_get = "".join(function_body(ralink_source, "getPIN(void)").split())
+    pin_valid = pin_get.index("eeprom_factory_wps_pin_valid((constchar*)PIN)")
+    pin_output = pin_get.index("puts(PIN);", pin_valid)
+    assert pin_valid < pin_output
     pin_writer = function_body(ralink_source, "setPIN(const char *pin)")
     pin_writer_compact = "".join(pin_writer.split())
     assert "if(!pin||!pincheck(pin)||pinvalidate(pin)!=0)returnEINVAL;" in pin_writer_compact
