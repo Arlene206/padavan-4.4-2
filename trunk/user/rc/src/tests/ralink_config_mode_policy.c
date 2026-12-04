@@ -2,6 +2,7 @@
 #include <stdio.h>
 
 #include "../ralink_config_mode_policy.h"
+#include "../ralink_config_file.h"
 
 #define CHECK(condition) do { \
     if (!(condition)) { \
@@ -109,6 +110,19 @@ test_wep_key_type_resolve_fails_closed_on_backend_errors(void)
     return 0;
 }
 
+
+static int
+test_nvram_read_status_distinguishes_absence_from_backend_failure(void)
+{
+    CHECK(ralink_config_nvram_read_status(0, 0, NULL) == 0);
+    CHECK(ralink_config_nvram_read_status(1, 0, "configured") == 0);
+    CHECK(ralink_config_nvram_read_status(-1, EACCES, NULL) == EACCES);
+    CHECK(ralink_config_nvram_read_status(-1, 0, NULL) == EIO);
+    CHECK(ralink_config_nvram_read_status(1, 0, NULL) == EIO);
+    CHECK(ralink_config_nvram_read_status(2, 0, "invalid") == EIO);
+    return 0;
+}
+
 int
 main(void)
 {
@@ -119,6 +133,7 @@ main(void)
     CHECK(test_wep_key_type_resolve_detects_ascii_and_hex_lengths() == 0);
     CHECK(test_wep_key_type_resolve_preserves_absent_and_legacy_lengths() == 0);
     CHECK(test_wep_key_type_resolve_fails_closed_on_backend_errors() == 0);
-    puts("Ralink MII and checked WEP key-type policy: PASS");
+    CHECK(test_nvram_read_status_distinguishes_absence_from_backend_failure() == 0);
+    puts("Ralink checked auth selectors and WEP key-type policy: PASS");
     return 0;
 }

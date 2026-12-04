@@ -84,6 +84,45 @@ def main() -> None:
 
 
 
+
+    auth_snapshot = function_body(
+        source,
+        "ralink_config_auth_snapshot_status(int is_aband,",
+    )
+    auth_snapshot_compact = "".join(auth_snapshot.split())
+    assert "nvram_transaction_begin(&transaction)" in auth_snapshot_compact
+    assert "nvram_transaction_get(transaction,key,&source)" in auth_snapshot_compact
+    assert "nvram_transaction_end(&transaction)" in auth_snapshot_compact
+    assert "if(status==0&&end_status!=0)status=end_status;" in auth_snapshot_compact
+    for key in (
+        "wl_auth_mode", "rt_auth_mode", "wl_wpa_mode", "rt_wpa_mode",
+        "wl_guest_auth_mode", "rt_guest_auth_mode",
+        "wl_guest_wpa_mode", "rt_guest_wpa_mode",
+        "wl_wep_x", "rt_wep_x", "wl_crypto", "rt_crypto",
+        "wl_guest_crypto", "rt_guest_crypto",
+    ):
+        assert key in auth_snapshot, key
+
+    snapshot_call = "ralink_config_auth_snapshot_status(is_aband,&auth_snapshot)"
+    snapshot_gate = "if(auth_snapshot_status!=0)"
+    assert snapshot_call in compact
+    assert snapshot_gate in compact
+    assert compact.index(snapshot_call) < compact.index(snapshot_gate)
+    assert compact.index(snapshot_gate) < compact.index(open_config)
+
+    auth_start = generator.index("//AuthMode (MBSSID used)")
+    auth_end = generator.index("//Wapi", auth_start)
+    auth_block = generator[auth_start:auth_end]
+    assert "nvram_wlan_get" not in auth_block
+    assert "auth_snapshot.auth_mode" in auth_block
+    assert "auth_snapshot.wpa_mode" in auth_block
+    assert "auth_snapshot.guest_auth_mode" in auth_block
+    assert "auth_snapshot.guest_wpa_mode" in auth_block
+    assert "auth_snapshot.wep_x" in auth_block
+    assert "auth_snapshot.crypto" in auth_block
+    assert "auth_snapshot.guest_crypto" in auth_block
+    assert "test_nvram_read_status_distinguishes_absence_from_backend_failure" in test
+
     wep_start = generator.index('sprintf(list, "%s_key%d", prefix, i_val);')
     wep_end = generator.index("//Key1Type", wep_start)
     wep_block = generator[wep_start:wep_end]

@@ -697,6 +697,132 @@ failed:
 }
 
 
+#define RALINK_AUTH_SELECTOR_SIZE 32
+
+typedef struct {
+	char auth_mode[RALINK_AUTH_SELECTOR_SIZE];
+	int wpa_mode;
+	char guest_auth_mode[RALINK_AUTH_SELECTOR_SIZE];
+	int guest_wpa_mode;
+	int wep_x;
+	char crypto[RALINK_AUTH_SELECTOR_SIZE];
+	char guest_crypto[RALINK_AUTH_SELECTOR_SIZE];
+} ralink_auth_config_snapshot_t;
+
+/* Read one bounded selector from the same NVRAM generation. */
+static int
+ralink_config_snapshot_text(struct nvram_transaction *transaction,
+			    const char *key, char *value, size_t value_size)
+{
+	char *source = NULL;
+	size_t source_len;
+	int read_result, read_errno, status;
+
+	if (!transaction || !key || !value || value_size == 0)
+		return EINVAL;
+	value[0] = '\0';
+
+	errno = 0;
+	read_result = nvram_transaction_get(transaction, key, &source);
+	read_errno = errno;
+	status = ralink_config_nvram_read_status(
+		read_result, read_errno, source);
+	if (status != 0)
+		return status;
+	if (read_result == 0)
+		return 0;
+
+	source_len = strlen(source);
+	if (source_len >= value_size)
+		return ENAMETOOLONG;
+	memcpy(value, source, source_len + 1);
+	return 0;
+}
+
+static int
+ralink_config_snapshot_int(struct nvram_transaction *transaction,
+			   const char *key, int *value)
+{
+	char text[32];
+	int status;
+
+	if (!value)
+		return EINVAL;
+	*value = 0;
+	status = ralink_config_snapshot_text(
+		transaction, key, text, sizeof(text));
+	if (status != 0 || text[0] == '\0')
+		return status;
+	return wireless_radio_nvram_int_status(1, 0, text, 0, value);
+}
+
+/*
+ * Auth mode and cipher selectors must never use the lossy nvram_wlan_get()
+ * fallback: an NVRAM I/O error otherwise looks like an empty auth_mode and
+ * the legacy generator publishes OPEN/NONE. Read all selectors from one
+ * transaction and refuse to replace the last-known-good .dat on any failure.
+ */
+static int
+ralink_config_auth_snapshot_status(int is_aband,
+				   ralink_auth_config_snapshot_t *snapshot)
+{
+	struct nvram_transaction transaction;
+	int status = 0, end_status = 0;
+
+	if (!snapshot || (is_aband != 0 && is_aband != 1))
+		return EINVAL;
+	memset(snapshot, 0, sizeof(*snapshot));
+
+	errno = 0;
+	if (nvram_transaction_begin(&transaction) != 0) {
+		status = errno > 0 ? errno : EIO;
+		goto failed;
+	}
+
+	status = ralink_config_snapshot_text(
+		&transaction, is_aband ? "wl_auth_mode" : "rt_auth_mode",
+		snapshot->auth_mode, sizeof(snapshot->auth_mode));
+	if (status == 0)
+		status = ralink_config_snapshot_int(
+			&transaction, is_aband ? "wl_wpa_mode" : "rt_wpa_mode",
+			&snapshot->wpa_mode);
+	if (status == 0)
+		status = ralink_config_snapshot_text(
+			&transaction, is_aband ? "wl_guest_auth_mode" : "rt_guest_auth_mode",
+			snapshot->guest_auth_mode, sizeof(snapshot->guest_auth_mode));
+	if (status == 0)
+		status = ralink_config_snapshot_int(
+			&transaction, is_aband ? "wl_guest_wpa_mode" : "rt_guest_wpa_mode",
+			&snapshot->guest_wpa_mode);
+	if (status == 0)
+		status = ralink_config_snapshot_int(
+			&transaction, is_aband ? "wl_wep_x" : "rt_wep_x",
+			&snapshot->wep_x);
+	if (status == 0)
+		status = ralink_config_snapshot_text(
+			&transaction, is_aband ? "wl_crypto" : "rt_crypto",
+			snapshot->crypto, sizeof(snapshot->crypto));
+	if (status == 0)
+		status = ralink_config_snapshot_text(
+			&transaction, is_aband ? "wl_guest_crypto" : "rt_guest_crypto",
+			snapshot->guest_crypto, sizeof(snapshot->guest_crypto));
+
+	errno = 0;
+	if (nvram_transaction_end(&transaction) != 0)
+		end_status = errno > 0 ? errno : EIO;
+	if (status == 0 && end_status != 0)
+		status = end_status;
+	if (status != 0)
+		goto failed;
+
+	return 0;
+
+failed:
+	memset(snapshot, 0, sizeof(*snapshot));
+	errno = status;
+	return status;
+}
+
 static int
 gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 {
@@ -709,6 +835,8 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	int i_ssid_num, i_channel, i_channel_max, i_HTBW_MAX;
 	int i_stream_tx, i_stream_rx, i_mphy, i_mmcs, i_fphy[2], i_val_mbss[2];
 	int user_config_status;
+	int auth_snapshot_status;
+	ralink_auth_config_snapshot_t auth_snapshot;
 #if defined(USE_RT3352_MII)
 	int is_ap_mode = 0;
 	int ap_mode_status = 0;
@@ -774,6 +902,16 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 
 	i_mode_x = nvram_wlan_get_int(is_aband, "mode_x");
 	i_phy_mode = calc_phy_mode(nvram_wlan_get_int(is_aband, "gmode"), is_aband);
+
+	auth_snapshot_status = ralink_config_auth_snapshot_status(
+		is_aband, &auth_snapshot);
+	if (auth_snapshot_status != 0) {
+		errno = auth_snapshot_status;
+		logmessage(LOGNAME,
+			   "cannot read wireless authentication selectors before config publication (status=%d)",
+			   auth_snapshot_status);
+		return -1;
+	}
 
 	if (ralink_config_open_atomic(dat_file, temp_path, sizeof(temp_path), &fp) < 0)
 		return -1;
@@ -1204,8 +1342,8 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	i_auth = 0; // Open
 	c_val_mbss[0] = "OPEN";
 	c_val_mbss[1] = "OPEN";
-	i_val = nvram_wlan_get_int(is_aband, "wpa_mode");
-	p_str = nvram_wlan_get(is_aband, "auth_mode");
+	i_val = auth_snapshot.wpa_mode;
+	p_str = auth_snapshot.auth_mode;
 	if (!strcmp(p_str, "shared"))
 	{
 		i_auth = 1; // Shared
@@ -1244,8 +1382,8 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 		i_auth = 8; // 8021X EAP with Radius
 	}
 
-	i_val = nvram_wlan_get_int(is_aband, "guest_wpa_mode");
-	p_str = nvram_wlan_get(is_aband, "guest_auth_mode");
+	i_val = auth_snapshot.guest_wpa_mode;
+	p_str = auth_snapshot.guest_auth_mode;
 	if (!strcmp(p_str, "psk"))
 	{
 		if (i_val == 1)
@@ -1261,12 +1399,12 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	i_encr = 0;  // None
 	c_val_mbss[0] = "NONE";
 	c_val_mbss[1] = "NONE";
-	i_wep = nvram_wlan_get_int(is_aband, "wep_x");
+	i_wep = auth_snapshot.wep_x;
 	if ((i_auth == 0 && i_wep != 0) || i_auth == 1 || i_auth == 8) {
 		i_encr = 1;  // WEP
 		c_val_mbss[0] = "WEP";
 	} else if (i_auth != 0) {
-		p_str = nvram_wlan_get(is_aband, "crypto");
+		p_str = auth_snapshot.crypto;
 		if (!strcmp(p_str, "tkip")) {
 			i_encr = 2;  // TKIP
 			c_val_mbss[0] = "TKIP";
@@ -1278,9 +1416,9 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 			c_val_mbss[0] = "TKIPAES";
 		}
 	}
-	p_str = nvram_wlan_get(is_aband, "guest_auth_mode");
+	p_str = auth_snapshot.guest_auth_mode;
 	if (!strcmp(p_str, "psk")) {
-		p_str = nvram_wlan_get(is_aband, "guest_crypto");
+		p_str = auth_snapshot.guest_crypto;
 		if (!strcmp(p_str, "tkip"))
 			c_val_mbss[1] = "TKIP";
 		else if (!strcmp(p_str, "aes"))
