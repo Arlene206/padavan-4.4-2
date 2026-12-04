@@ -1,3 +1,9 @@
+## 2026-12-04 — Ensure USB printer hook regression runs in the USB suite
+
+- Moved the new optional-hook inspection-status regression into `tests/usb_printer_nvram_policy.c`, which is actually compiled by `usb-modem-identity-stability.yml`; restored the unrelated generic `service_start_status.c` test file to its parent contents.
+- Corrected the source-checker's expected token to account for whitespace compaction. The `services_usb.c` production change from `a73971d` is unchanged. This follow-up ensures the USB workflow both compiles the regression and can reach its source-contract check.
+- No local compile is claimed; the corrected exact-head USB workflow must pass before this slice is treated as validated.
+
 ## 2026-12-04 — Propagate USB printer optional-hook inspection failures
 
 - `exec_printer_daemons()` previously used the boolean `check_if_file_exist()` for `/opt/bin/on_hotplug_printer.sh`. This collapses unexpected `stat()` failures into absence, silently skips the configured hook, and reports no failure to the USB hotplug caller.

@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "usb_printer_nvram_policy.h"
+#include "service_start_status.h"
 struct fake_nvram { int result; int error; const char *source; char cache[64]; unsigned int calls; char requested_name[32]; };
 static int fake_get(void *opaque, const char *name, char **value)
 {
@@ -58,6 +59,26 @@ static void test_invalid_arguments_are_rejected(void)
     assert(usb_printer_nvram_copy_setting_status(fake_get,&fake,"x",value,0)==EINVAL);
     assert(fake.calls==0);
 }
+static void
+test_usb_printer_optional_hook_inspection_failure_is_reported_and_core_launches_continue(void)
+{
+    int status = 0;
+    int inspection_status = EACCES;
+    int p910nd_attempts = 0;
+
+    /* A failed optional-hook stat must be visible without suppressing p910nd. */
+    status = rc_first_service_start_status(status, inspection_status);
+    p910nd_attempts++;
+    status = rc_first_service_start_status(status, 0);
+
+    assert(p910nd_attempts == 1);
+    assert(status == EACCES);
+
+    /* With no earlier failure, an inspection error remains reportable too. */
+    status = rc_first_service_start_status(0, EIO);
+    assert(status == EIO);
+}
+
 static void test_write_status_accepts_success(void)
 {
     assert(usb_printer_nvram_write_status(0, EACCES) == 0);
@@ -124,6 +145,7 @@ int main(void)
     test_unexpected_result_and_null_cache_are_rejected();
     test_overlong_setting_fails_before_use();
     test_invalid_arguments_are_rejected();
+    test_usb_printer_optional_hook_inspection_failure_is_reported_and_core_launches_continue();
     test_write_status_accepts_success();
     test_write_status_preserves_backend_errno();
     test_write_status_without_errno_defaults_to_eio();

@@ -170,7 +170,7 @@ printer_error_merge = printer_start.index(
     "first_status = rc_first_service_start_status(", printer_error)
 printer_exists = printer_start.index("else if (script_exists)", printer_error)
 printer_core = printer_start.index("start_status = start_p910nd(dev_lp);", printer_exists)
-assert "check_if_file_exist_status(opt_printer_script, &script_exists)" in printer_start_compact
+assert "check_if_file_exist_status(opt_printer_script,&script_exists)" in printer_start_compact
 assert "check_if_file_exist(opt_printer_script)" not in printer_start
 assert "cannot inspect optional printer hook" in printer_start
 assert "script_check_status = errno > 0 ? errno : EIO;" in printer_start
