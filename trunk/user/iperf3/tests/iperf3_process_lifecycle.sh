@@ -231,4 +231,19 @@ echo "iperf3 revalidates start_time after executable and argv lookup: PASS"
 rm -rf "$PROC_ROOT/328"
 
 
+# Model firmware ash builds without the optional command -v builtin.
+# A verified existing server must still be recognized without launching a duplicate.
+write_server 329
+command() {
+    return 127
+}
+if func_start; then
+    :
+else
+    action_status=$?
+    fail "existing server was not recognized without command -v (status=$action_status)"
+fi
+[ ! -s "$EVENTS" ] || fail "server was relaunched when its verified identity was already running"
+echo "iperf3 lifecycle works without optional ash command -v builtin: PASS"
+
 echo "iperf3 exact executable/argv stop, start_time identity, UNKNOWN inventory, bounded TERM/KILL and startup readiness: PASS"

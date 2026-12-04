@@ -1,3 +1,10 @@
+## 2026-12-04 — Remove optional command -v dependency from iperf3 lifecycle
+
+- Found a target compatibility defect in `trunk/user/iperf3/iperf3.sh`: process inventory preflighted `ls`, `awk`, `readlink`, `tr` and `busybox` using `command -v`; startup separately preflighted `start-stop-daemon` the same way.
+- The repository's Optware lifecycle regression explicitly notes that firmware ash may be built without `CONFIG_ASH_CMDCMD`, making the optional `command -v` builtin unavailable. On that configuration iperf3 always reports UNKNOWN and startup aborts even when its required applets are present. The host `/bin/sh` tests previously masked this.
+- Removed all `command -v` probes and the redundant startup preflight. Required commands now report errors at their actual invocation points; `start-stop-daemon` failures still propagate directly.
+- Added a source-function regression that shadows `command` to return 127 while a valid iperf3 server exists; startup must detect RUNNING and not launch a duplicate. Parent main: `d2464f2abe437aac0604032e8f04bc82d9f28dcd`. Exact-SHA iperf3 Actions pending. Hardware L4 NOT VERIFIED.
+
 ## 2026-12-04 — Firmware-update NTP rollback contract verified
 
 - Source/checker commit: `3793c87fb661173edeadf0e3e42a8321b56716a9`. The watchdog workflow's path filter now includes BusyBox `ntpd.c` for both push and pull requests.

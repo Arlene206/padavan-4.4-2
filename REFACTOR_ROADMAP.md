@@ -1,13 +1,12 @@
-## 2026-12-04 — Firmware-update NTP rollback contract verified
+## 2026-12-04 — iperf3 BusyBox ash optional-builtin compatibility
 
-Source/checker commit: `3793c87fb661173edeadf0e3e42a8321b56716a9`. The NTP audit proved `stop_misc()` tears down only a watchdog-owned one-shot `ntpd -qt` child; BusyBox exits after its successful clock-set branches. Firmware abort restores `watchdog`, which owns future network-gated refreshes. No separate ntpd snapshot/restart is needed.
+Parent main: `d2464f2abe437aac0604032e8f04bc82d9f28dcd`. Removed all `command -v` preflight use from `trunk/user/iperf3/iperf3.sh`. Repository test guidance explicitly records that target BusyBox ash may lack optional `CONFIG_ASH_CMDCMD`; host tests did not simulate this configuration, so the old iperf3 launcher could report UNKNOWN / refuse startup despite required utilities being present. Actual utility invocations now surface their own errors, including the real `start-stop-daemon` status.
 
-- Exact-SHA Watchdog signal lifecycle #47379975412 PASS; the NTP lifecycle checker and integration contracts all passed.
-- At last poll, 52 runs for this SHA: 23 completed SUCCESS, 18 IN_PROGRESS, 11 QUEUED, zero failures. XY-C1 #47379975596 was QUEUED.
-- Previous production SHA `3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01`: Process #47377057453, AP/router #47377057545, WAN route #47377057761, NVRAM #47377057529 and XY-C1 #47377057451 PASS. Firewall callback #47348052745 and XY-C1 #47348052777 PASS on its recorded source.
-- Hardware/router L4 remains NOT VERIFIED.
+- Added a regression which shadows the optional `command` builtin (returning 127) while a verified iperf3 server exists; `func_start()` must recognize RUNNING without launching a duplicate.
+- Exact-head `iperf3-process-lifecycle` Actions pending for the new main commit. Previous NTP lifecycle SHA `3793c87` now has all 52 Actions SUCCESS, including XY-C1. Parent `d2464f2abe437aac0604032e8f04bc82d9f28dcd` had six relevant Actions SUCCESS and XY-C1 #47381285149 still IN_PROGRESS at last poll.
+- Physical-router L4 remains NOT VERIFIED.
 
-Next: inspect remaining exact-SHA CI, particularly XY-C1; then continue with a separate source-backed production defect.
+Next: validate the exact iperf3 source SHA, then continue only with a separate reproducible production issue.
 
 
 ---

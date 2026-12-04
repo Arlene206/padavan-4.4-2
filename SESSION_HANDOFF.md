@@ -4,39 +4,39 @@ Continue as the same autonomous main-branch developer. Restore startup protocol 
 
 ## Current repository state
 
-- Latest source + regression commit: `3793c87fb661173edeadf0e3e42a8321b56716a9` (`test(watchdog): prove one-shot NTP rollback ownership`). This documentation refresh is a separate docs-only descendant.
-- Previous source baseline before that commit: `3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only, unchanged.
-- No production service behavior changed in the NTP audit. No physical router was tested; hardware/runtime L4 remains NOT VERIFIED.
+- Parent main before the current iperf3 compatibility fix: `d2464f2abe437aac0604032e8f04bc82d9f28dcd`. The immediately following main commit contains the source/test changes described below; fetch main HEAD to identify its exact SHA.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
+- Previous NTP rollback source/checker SHA `3793c87fb661173edeadf0e3e42a8321b56716a9`: all 52 push workflows eventually completed SUCCESS, including XY-C1 #47379975596 and Watchdog signal lifecycle #47379975412.
+- Parent SHA `d2464f2abe437aac0604032e8f04bc82d9f28dcd`: six of seven triggered push workflows completed SUCCESS at last poll; XY-C1 #47381285149 remained IN_PROGRESS. No hardware/router test is claimed; physical L4 remains NOT VERIFIED.
 
-## Firmware-update NTP rollback audit — completed
+## iperf3 BusyBox ash compatibility fix
 
-- `services.c:stop_misc()` stops `ntpd` before `watchdog`.
-- The only production watchdog NTP launcher uses `/usr/sbin/ntpd -qt`. BusyBox documents `-q` as quit-after-clock-set and both successful state-machine paths call the step hook and exit; the one-shot client is not a persistent daemon.
-- The watchdog owns the periodic/network-gated retry schedule (`ntpc_timer` starts at `-1`). Firmware abort already restores the watchdog with `start_watchdog()`; that restarts the scheduler. Starting another `ntpd` from rollback would bypass the owner and risk overlap.
-- No separate NTP process snapshot or restart was added. The rollback comment in `rc.c`, checker assertions for `stop_misc()` → `-qt` launch → BusyBox one-shot exits → watchdog timer retry, and the watchdog workflow's path filter for BusyBox `ntpd.c` codify the proof.
+- `trunk/user/iperf3/iperf3.sh` used `command -v` for `ls`, `awk`, `readlink`, `tr`, `busybox` and `start-stop-daemon`.
+- Repository's own `trunk/user/scripts/tests/optware_lifecycle_lock.sh` documents that firmware ash may be built without `CONFIG_ASH_CMDCMD`; on such firmware the optional `command -v` builtin is unavailable. The host regression environment masked this target-compatibility gap.
+- Removed all `command -v` preflight checks and the redundant `check_start_tools()`. Each required utility is now checked at its real call site, where invocation errors already propagate as UNKNOWN/failure; failed `start-stop-daemon` still returns its actual shell status.
+- Added a regression that shadows `command` to return 127, simulating the missing optional builtin, while an exact existing server is present. `func_start()` must recognize it without launching a duplicate.
+- Host test + exact-SHA Actions for this commit are pending until the pushed head's `iperf3-process-lifecycle` workflow completes. Do not infer PASS from static edits.
 
-## Exact CI evidence
+## Previous verified source and CI checkpoints
 
-For source + regression SHA `3793c87fb661173edeadf0e3e42a8321b56716a9`:
-- Watchdog signal lifecycle #47379975412: PASS. The job completed every step, including NTP stop-before-start integration and the Python lifecycle checker.
-- At last poll, the 52 push workflows for this SHA had 23 completed SUCCESS, 18 IN_PROGRESS, 11 QUEUED, and zero failures. XY-C1 Firmware Validation #47379975596 was QUEUED; keep checking exact-SHA builds/Actions, and do not equate queued with passed.
-- Parent production SHA `3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01`: Process inventory #47377057453, AP/router #47377057545, WAN route #47377057761, NVRAM #47377057529 all PASS. XY-C1 #47377057451 is now COMPLETED SUCCESS, including Build XY-C1, TRX verification and artifact upload.
-- Firewall snapshot callback: #47348052745 and XY-C1 #47348052777 PASS on the recorded earlier source.
-- Hardware/router runtime L4 remains NOT VERIFIED.
+- NTP rollback ownership: `3793c87fb661173edeadf0e3e42a8321b56716a9`; Watchdog signal lifecycle #47379975412 PASS; all 52 push runs, including XY-C1 #47379975596, eventually SUCCESS.
+- Parent main `d2464f2abe437aac0604032e8f04bc82d9f28dcd`: PID 1 mdev security #47381285071, Process inventory #47381284976, USB storage hotplug #47381285428, HTTPD security #47381285069, Process fail-closed #47381285051 and AliyunDrive WebDAV #47381285129 PASS. XY-C1 #47381285149 was IN_PROGRESS at last poll.
+- Hardware firmware L3 must be based on an exact-SHA XY-C1 Build + TRX verification + artifact upload. Physical router L4 remains NOT VERIFIED.
 
 ## Prior completed source work retained in ancestry
 
 - VPN shared xl2tpd stop/restore barrier: `607e04f`, checker follow-ups `3aa7166` and `76e7117`.
 - USB endpoint strict name/attribute validation: `ee55cac`; tri-state endpoint count and fail-closed hotplug metadata: `50d7c31`.
 - USB storage port-range workflow expectation correction: `0f08fb2`.
-- DHCP route ownership lock EINTR budget: production SHA `3e3ad2e`.
+- Firewall snapshot callback output bound: `7183674`.
+- DHCP route ownership lock EINTR budget: `3e3ad2e`.
 
 ## Exact first action for the next GPT
 
-1. Fetch current `main`; then check any still queued/in-progress Actions for source SHA `3793c87fb661173edeadf0e3e42a8321b56716a9`, especially XY-C1 #47379975596. Record actual conclusions and inspect any failures by exact job log.
-2. With the watchdog rollback contract now PASS, proceed to a distinct caller-backed production defect and keep its changes in a small atomic source/test commit.
-3. Keep hardware L4 explicitly unverified until a real router run occurs. Preserve the backup; do not repeat completed startup audits.
+1. Fetch current `main` and Actions for that exact SHA. Confirm the `iperf3-process-lifecycle` job executes the regression `iperf3 lifecycle works without optional ash command -v builtin: PASS`.
+2. If the job fails, inspect that exact job log and fix only the evidenced issue in a new atomic expected-SHA commit.
+3. Poll XY-C1 #47381285149 for parent `d2464f2abe437aac0604032e8f04bc82d9f28dcd`; it is not a validation of the new iperf3 source commit.
+4. Continue with a distinct caller-backed production defect after the iperf3 test passes. Preserve the backup and keep physical L4 explicitly unverified.
 
 ## Historical note
 

@@ -131,12 +131,8 @@ iperf3_scan_once() {
     [ -d "$IPERF3_PROC_ROOT" ] &&
         [ -r "$IPERF3_PROC_ROOT" ] &&
         [ -x "$IPERF3_PROC_ROOT" ] || return 2
-    command -v ls >/dev/null 2>&1 || return 2
-    command -v awk >/dev/null 2>&1 || return 2
-    command -v readlink >/dev/null 2>&1 || return 2
-    command -v tr >/dev/null 2>&1 || return 2
-    command -v busybox >/dev/null 2>&1 || return 2
-
+    # Do not probe with "command -v": firmware ash may omit CONFIG_ASH_CMDCMD.
+    # Required utilities report errors at their actual use sites below.
     IPERF3_EXPECTED_EXE=$(readlink -f "$IPERF3_BIN" 2>/dev/null) || return 2
     [ -n "$IPERF3_EXPECTED_EXE" ] || return 2
     iperf3_scan_entries=$(ls -1 "$IPERF3_PROC_ROOT" 2>/dev/null) || return 2
@@ -201,26 +197,11 @@ is_running() {
     iperf3_process_state
 }
 
-check_start_tools() {
-    command -v start-stop-daemon >/dev/null 2>&1 || {
-        log_message "start-stop-daemon is unavailable"
-        return 127
-    }
-    return 0
-}
-
 func_start() {
     if [ ! -x "$IPERF3_BIN" ]; then
         log_message "server binary is missing or not executable: $IPERF3_BIN"
         return 127
     fi
-    if check_start_tools; then
-        :
-    else
-        tool_status=$?
-        return "$tool_status"
-    fi
-
     if is_running; then
         return 0
     else
