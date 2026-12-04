@@ -4,7 +4,7 @@
 
 #include "xl2tpd_control_policy.h"
 
-#define CHECK(x) do { if (!(x)) { fprintf(stderr, "FAIL %s:%d: %s errno=%d\\n", __FILE__, __LINE__, #x, errno); return 1; } } while (0)
+#define CHECK(x) do { if (!(x)) { fprintf(stderr, "FAIL %s:%d: %s errno=%d\n", __FILE__, __LINE__, #x, errno); return 1; } } while (0)
 
 int
 main(void)
@@ -33,7 +33,7 @@ main(void)
 		command, sizeof(command), "vpn", "user;lns=evil", 0) < 0 &&
 	      errno == EINVAL);
 	CHECK(xl2tpd_control_build_vpnc_lac_add(
-		command, sizeof(command), "vpn\\nname", "user", 0) < 0 &&
+		command, sizeof(command), "vpn\nname", "user", 0) < 0 &&
 	      errno == EINVAL);
 	CHECK(xl2tpd_control_build_vpnc_lac_add(
 		command, sizeof(command), "vpn", "user", 1) < 0 && errno == EINVAL);
@@ -41,19 +41,19 @@ main(void)
 		too_small, sizeof(too_small), "vpn.example.net", "user", 0) < 0 &&
 	      errno == EMSGSIZE);
 	CHECK(xl2tpd_control_value_is_safe("printable user name"));
-	CHECK(!xl2tpd_control_value_is_safe("bad\\rvalue"));
-	CHECK(!xl2tpd_control_value_is_safe("bad\\177value"));
+	CHECK(!xl2tpd_control_value_is_safe("bad\rvalue"));
+	CHECK(!xl2tpd_control_value_is_safe("bad\177value"));
 
-	CHECK(xl2tpd_control_parse_response("00 OK\\n", &status) == 0 && status == 0);
-	CHECK(xl2tpd_control_parse_response("01 No such tunnel\\n", &status) == 0 &&
+	CHECK(xl2tpd_control_parse_response("00 OK\n", &status) == 0 && status == 0);
+	CHECK(xl2tpd_control_parse_response("01 No such tunnel\n", &status) == 0 &&
 	      status == 1);
-	CHECK(xl2tpd_control_parse_response("02 Out of memory\\n", &status) == 0 &&
+	CHECK(xl2tpd_control_parse_response("02 Out of memory\n", &status) == 0 &&
 	      xl2tpd_control_response_errno(status) == ENOMEM);
-	CHECK(xl2tpd_control_parse_response("03 Configuration parse error\\n", &status) == 0 &&
+	CHECK(xl2tpd_control_parse_response("03 Configuration parse error\n", &status) == 0 &&
 	      xl2tpd_control_response_errno(status) == EINVAL);
 	CHECK(xl2tpd_control_response_errno(1) == EIO);
 	CHECK(xl2tpd_control_parse_response("00 OK", &status) < 0 && errno == EPROTO);
-	CHECK(xl2tpd_control_parse_response("x0 OK\\n", &status) < 0 && errno == EPROTO);
+	CHECK(xl2tpd_control_parse_response("x0 OK\n", &status) < 0 && errno == EPROTO);
 	CHECK(xl2tpd_control_parse_response(NULL, &status) < 0 && errno == EINVAL);
 
 	puts("xl2tpd live VPNC LAC command and response policy: PASS");
