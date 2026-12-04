@@ -42,6 +42,20 @@ assert 'sshd_start_failure_recover(start_status, "initial startup")' in start
 assert 'sshd_start_failure_recover(-1, "process inventory")' in start
 assert 'sshd_start_failure_recover(start_status, "retry")' in start
 
+# Binary inspection errors must remain UNKNOWN and must not be treated as absence.
+name_reader = body(services, "sshd_process_name_read(const char **process_name)")
+presence = body(services, "sshd_process_presence(int *scan_error)")
+stop = body(services, "stop_sshd(void)")
+assert name_reader.count("check_if_file_exist_status(") == 2
+assert "sshd_process_name_status(" in name_reader
+assert "sshd_process_name_read(&process_name)" in presence
+assert "return PROCESS_PRESENCE_UNKNOWN;" in presence
+assert "sshd_process_name_read(&process_name)" in stop
+assert "cannot inspect daemon binaries" in stop
+assert "check_if_file_exist(" not in presence and "check_if_file_exist(" not in stop
+assert "sshd_process_name_status" in policy
+assert "test_checked_process_name_selection_fails_closed" in test
+
 # Recovery is targeted at the selected SSH daemon and followed by a fresh scan.
 assert "stop_sshd()" in recover
 assert "sshd_process_presence(&scan_error)" in recover

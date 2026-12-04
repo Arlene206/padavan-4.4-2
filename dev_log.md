@@ -1,3 +1,9 @@
+## 2026-12-04 — Preserve SSH stop uncertainty when daemon binaries cannot be inspected
+
+- SSH process selection used the legacy boolean file-presence API for `/usr/bin/dropbearmulti` and `/usr/sbin/sshd`. EACCES/EIO could be collapsed into “binary absent”, so `stop_sshd()` could return success without verifying or stopping a daemon.
+- Added checked binary selection. Unexpected inspection errors now map process presence to UNKNOWN, abort restart preflight, and make direct stop return failure with errno preserved before any kill attempt. Expected missing binaries retain the optional-daemon behavior.
+- Added GNU89 policy cases for both binary inspection failures, negative/errno-less errors, no binaries, and normal Dropbear/OpenSSH priority. Updated the SSH source contract. Exact-head Actions are required; no local compiler or hardware result is claimed.
+
 ## 2026-12-04 — Refuse to replace /home/admin when directory inspection fails
 
 - restore_home_dir() used check_if_dir_exist() and therefore treated EACCES/EIO as proof that /home/admin was not a directory. It could then unlink an existing regular file or symlink and replace it with /home/root, even though the initial path state was unknown.

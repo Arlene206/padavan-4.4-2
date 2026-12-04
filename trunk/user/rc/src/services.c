@@ -1364,15 +1364,52 @@ run_telnetd(void)
 }
 
 #if defined(APP_SSHD)
+static int
+sshd_process_name_read(const char **process_name)
+{
+	int dropbear_available = 0, openssh_available = 0;
+	int dropbear_status, openssh_status = 0, status;
+
+	if (!process_name) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	*process_name = NULL;
+
+	dropbear_status = check_if_file_exist_status(
+		"/usr/bin/dropbearmulti", &dropbear_available);
+	if (dropbear_status < 0)
+		dropbear_status = errno > 0 ? errno : EIO;
+	if (dropbear_status == 0) {
+		openssh_status = check_if_file_exist_status(
+			"/usr/sbin/sshd", &openssh_available);
+		if (openssh_status < 0)
+			openssh_status = errno > 0 ? errno : EIO;
+	}
+
+	status = sshd_process_name_status(
+		dropbear_status, dropbear_available,
+		openssh_status, openssh_available, process_name);
+	if (status != 0)
+		errno = status;
+	return status;
+}
+
 static enum process_presence
 sshd_process_presence(int *scan_error)
 {
 	struct process_snapshot snapshot;
 	enum process_presence presence;
-	const char *process_name = sshd_process_name_for_binaries(
-		check_if_file_exist("/usr/bin/dropbearmulti"),
-		check_if_file_exist("/usr/sbin/sshd"));
+	const char *process_name = NULL;
+	int name_status;
 
+	name_status = sshd_process_name_read(&process_name);
+	if (name_status != 0) {
+		if (scan_error)
+			*scan_error = name_status;
+		errno = name_status;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
 	if (!process_name) {
 		if (scan_error)
 			*scan_error = 0;
@@ -1400,10 +1437,17 @@ int is_sshd_run(void)
 int stop_sshd(void)
 {
 	char *service_names[2];
-	const char *process_name = sshd_process_name_for_binaries(
-		check_if_file_exist("/usr/bin/dropbearmulti"),
-		check_if_file_exist("/usr/sbin/sshd"));
+	const char *process_name = NULL;
+	int name_status;
 
+	name_status = sshd_process_name_read(&process_name);
+	if (name_status != 0) {
+		errno = name_status;
+		logmessage(LOGNAME,
+			   "SSH stop refused: cannot inspect daemon binaries (errno=%d)",
+			   name_status);
+		return -1;
+	}
 	if (!process_name)
 		return 0;
 

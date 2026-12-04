@@ -135,4 +135,22 @@ sshd_process_name_for_binaries(int dropbear_available, int openssh_available)
 	return NULL;
 }
 
+/* Never select a daemon name when either binary inspection is uncertain. */
+static inline int
+sshd_process_name_status(int dropbear_status, int dropbear_available,
+                         int openssh_status, int openssh_available,
+                         const char **process_name)
+{
+	if (!process_name)
+		return EINVAL;
+	*process_name = NULL;
+	if (dropbear_status != 0)
+		return dropbear_status > 0 ? dropbear_status : EIO;
+	if (openssh_status != 0)
+		return openssh_status > 0 ? openssh_status : EIO;
+	*process_name = sshd_process_name_for_binaries(
+		dropbear_available, openssh_available);
+	return 0;
+}
+
 #endif

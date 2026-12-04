@@ -14,6 +14,31 @@ static void test_process_name_selection_matches_inventory_backend(void)
 	assert(sshd_process_name_for_binaries(0, 0) == NULL);
 }
 
+static void test_checked_process_name_selection_fails_closed(void)
+{
+	const char *name = NULL;
+
+	assert(sshd_process_name_status(0, 1, 0, 1, &name) == 0);
+	assert(strcmp(name, "dropbear") == 0);
+	name = NULL;
+	assert(sshd_process_name_status(0, 0, 0, 1, &name) == 0);
+	assert(strcmp(name, "sshd") == 0);
+	name = (const char *)1;
+	assert(sshd_process_name_status(0, 0, 0, 0, &name) == 0);
+	assert(name == NULL);
+
+	name = (const char *)1;
+	assert(sshd_process_name_status(EACCES, 0, 0, 1, &name) == EACCES);
+	assert(name == NULL);
+	name = (const char *)1;
+	assert(sshd_process_name_status(0, 1, EIO, 0, &name) == EIO);
+	assert(name == NULL);
+	name = (const char *)1;
+	assert(sshd_process_name_status(-1, 1, 0, 1, &name) == EIO);
+	assert(name == NULL);
+	assert(sshd_process_name_status(0, 1, 0, 1, NULL) == EINVAL);
+}
+
 static void test_direct_start_requires_confirmed_absence(void)
 {
 	assert(sshd_start_allowed(PROCESS_PRESENCE_ABSENT));
@@ -181,6 +206,7 @@ int main(void)
 	test_checked_sshd_enable_mode_read();
 	test_sshd_enable_mode_rejects_unsupported_values();
 	test_process_name_selection_matches_inventory_backend();
+	test_checked_process_name_selection_fails_closed();
 	test_direct_start_requires_confirmed_absence();
 	test_restart_initial_inventory_gates_name_based_stop();
 	test_detached_start_requires_running_child();
