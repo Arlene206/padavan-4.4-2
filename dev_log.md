@@ -1,3 +1,9 @@
+## 2026-12-04 — Repair WireGuard wg-quick kernel/userspace fallback
+
+- Shipped `/usr/bin/wg-quick` source `trunk/user/wg-quick/src/wg-quick.sh` has a malformed `[ ! command -v ... ]` expression in `add_if()` (the `command` word is parsed as an operand to `[`; dash reports `unexpected operator`), an inverted kernel-module check, and a status-capture bug (`local RET=$?` occurs after the status test, not immediately after `ip link add`).
+- Replace with fail-closed logic: preserve `ip link add` failure status; stop when the kernel module is present or no executable userspace implementation can be resolved; otherwise invoke wireguard-go. The new resolver supports PATH names and explicit executable paths without ash's optional `command` builtin.
+- Add test for kernel success, module-present failure, missing userspace implementation, userspace fallback success and exact fallback failure status. Shadow Bash `command` to fail, then wire the test into `.github/workflows/wg-quick-private-config.yml`.
+- Parent main: a705ec95c8958648434f5f3337200ff63636f665. OpenVPN exact `a705ec95` host workflow and related regression checks PASS; OpenVPN XY-C1 #47401644080 still building. Frozen backup unchanged; hardware/runtime L4 NOT VERIFIED.
 ## 2026-12-04 — Correct OpenVPN lock-mode regression assertion
 
 - OpenVPN ash fix commit `5be7df3` passed `bash -n` but the dedicated workflow failed at test line 310: the newly substituted first successful server run lost the closing `]` from the lock-mode assertion. The two preceding unsafe symlink/hardlink rejection tests emitted their expected errors; failure was a malformed test assertion, not a production lock error.

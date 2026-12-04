@@ -4,24 +4,28 @@ Continue autonomous main-branch development; startup recovery is complete. Imple
 
 ## Current state
 
-- Main parent before OpenVPN test assertion correction: `5be7df3c3c981e2b70c16b77b3c1df39afac2e1e`. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- SCUT ash compatibility is green on `9caa2b6`: exact SCUT workflow #47401304695, Process inventory #47401304443, AI docs #47401304415, UDP #47401304500, NFQUEUE #47401304925, Select #47401304747 and 802.1x #47401304693 PASS.
-- OpenVPN certificate ash fix `5be7df3` adds `func_command_available()` and removes the firmware's only executable `command -v flock`. Its first dedicated run #47401643870 passed shell syntax but the test failed at line 310 because the lock-mode assertion lost `]` when the original `run_server` call was replaced. The unsafe symlink/hardlink lock checks ran and emitted expected refusal messages. This commit corrects only the test bracket.
-- On `5be7df3`, VPN server lifecycle #47401643912 and Process inventory #47401643917 completed SUCCESS; UDP #47401643900 and 802.1x #47401643965 PASS; AI docs #47401644258 PASS. XY-C1 #47401644080 remained in progress, Build/TRX/artifact steps pending. Do not claim L3 until all three pass on one exact production-source SHA.
+- Main parent before WireGuard fallback repair: a705ec95c8958648434f5f3337200ff63636f665. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains 72f4f157a084f8184b9597ca5bf334b8080e5807, unchanged/read-only.
+- OpenVPN exact workflow #47401935870 on commit `a705ec95` PASS, including full certificate/key, unsafe lock rejection, rollback and concurrent-lock cases. AI docs #47401935320, MiniUPnP UDP #47401935553, NFQUEUE #47401935643, select #47401935903 and 802.1x #47401935437 PASS.
+- SCUT exact #47401304695 passed all steps; Process inventory #47401304443, AI docs #47401304415, UDP #47401304500, NFQUEUE #47401304925, select #47401304747 and 802.1x #47401304693 PASS.
+- IAPP source commits `680c482`/`a5301bb`: all IAPP/process/MiniUPnP/network/AI regressions PASS; XY-C1 #47399010722 Build, TRX verification and artifact upload all PASS (L3 for exact IAPP SHA `a5301bb`).
+- SmartDNS commits `77c6255`/`6a72f3b`: DNSMasq, Process lifecycle, Process inventory, USB storage and AI handoff tests PASS; XY-C1 #47400004408 skipped Build/TRX/artifact, so no L3 claim.
+- Redsocks source `1a84d69`: exact XY-C1 #47397504290 Build, TRX verification and artifact upload PASS (L3 for exact source SHA); host lifecycle PASS.
+- New WireGuard `wg-quick` defect: installed `/usr/bin/wg-quick` `add_if()` used malformed `[ ! command -v ... ]`, inverted the kernel-module test and overwrote the `ip link add` status before capture. This breaks the kernel/userspace fallback decision and error propagation. The new fix uses PATH executable lookup and exits with the original `ip link add` status only when the kernel module is present or userspace implementation is unavailable.
+- OpenVPN XY-C1 #47401644080 on source SHA `5be7df3` remained in progress at last poll (Build active; TRX/artifact pending). No L3 claim yet for OpenVPN.
 - Hardware/runtime L4 NOT VERIFIED.
 
 ## Active task
 
-### Validate OpenVPN certificate ash compatibility
+### Validate WireGuard wg-quick userspace fallback repair
 
-Poll the corrected exact-head OpenVPN certificate workflow. Ensure the first successful server certificate generation with `command()` shadowed completes, and all existing private-key, symlink/hardlink lock, atomic publish and concurrency checks pass.
+Run the dedicated add_if regression with the optional `command` builtin shadowed to fail, then the existing parser, private-config and resolver-staging tests. Preserve exact fallback behavior and return status.
 
 ## Exact next actions
 
-1. Inspect exact-head OpenVPN workflow syntax, lifecycle tests and source contract; repair any concrete failure without weakening lock-safety checks.
-2. Poll Process inventory, VPN server lifecycle and XY-C1; Build + TRX + artifact upload must all pass on the exact same source SHA for L3.
-3. Continue only with source-backed firmware `/bin/sh` optional-ash defects or other concrete stability failures. Preserve frozen backup; hardware/runtime L4 remains NOT VERIFIED.
-
+1. Require the exact-head wg-quick workflow to pass syntax, new fallback regression, parser, private-config and resolver-staging tests.
+2. Poll OpenVPN XY-C1 #47401644080 through Build, TRX verification and artifact upload.
+3. Continue reviewing shipped firmware runtime scripts only when the source supports a concrete defect; exclude host and upstream test helpers.
+4. Keep backup unchanged; hardware/runtime L4 NOT VERIFIED.
 ## Historical note
 
 Everything below this divider is preserved verbatim.

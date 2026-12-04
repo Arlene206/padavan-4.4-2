@@ -220,19 +220,46 @@ auto_su() {
   #log_end "ok"
 }
 
-add_if() {
-  #log "add_if()"
-  local RET
-  # log "Adding interface $INTERFACE..."
-  cmd "ip link add $INTERFACE type wireguard"
-	if [ $? != 0 ]; then
-		local RET=$?
-		[ -e /sys/module/wireguard ] || [ ! command -v "${WG_QUICK_USERSPACE_IMPLEMENTATION:-wireguard-go}" >/dev/null ] && exit $RET
-		echo "[!] Missing WireGuard kernel module. Falling back to slow userspace implementation." >&2
-		cmd "${WG_QUICK_USERSPACE_IMPLEMENTATION:-wireguard-go}" "$INTERFACE"
-	fi
+wg_quick_command_available() {
+  local name lookup_path lookup_dir lookup_more
+  [ "$#" -eq 1 ] || return 2
+  name="$1"
+  case "$name" in
+    ""|*[!A-Za-z0-9_./+-]*) return 2 ;;
+    */*) [ -f "$name" ] && [ -x "$name" ]; return $? ;;
+  esac
+  lookup_path=${PATH:-/bin:/usr/bin}
+  while :; do
+    case "$lookup_path" in
+      *:*) lookup_dir=${lookup_path%%:*}; lookup_path=${lookup_path#*:}; lookup_more=1 ;;
+      *) lookup_dir=$lookup_path; lookup_more=0 ;;
+    esac
+    [ -n "$lookup_dir" ] || lookup_dir=.
+    [ -f "$lookup_dir/$name" ] && [ -x "$lookup_dir/$name" ] && return 0
+    [ "$lookup_more" -eq 1 ] || break
+  done
+  return 127
 }
 
+wg_quick_kernel_module_available() {
+  [ -e /sys/module/wireguard ]
+}
+
+add_if() {
+  # log "add_if()"
+  local RET
+  if cmd "ip link add $INTERFACE type wireguard"; then
+    return 0
+  else
+    RET=$?
+  fi
+  if wg_quick_kernel_module_available ||
+     ! wg_quick_command_available "${WG_QUICK_USERSPACE_IMPLEMENTATION:-wireguard-go}"; then
+    exit "$RET"
+  fi
+  echo "[!] Missing WireGuard kernel module. Falling back to slow userspace implementation." >&2
+  cmd "${WG_QUICK_USERSPACE_IMPLEMENTATION:-wireguard-go} $INTERFACE"
+}
 del_if() {
 #  log "del_if()"
   # log "Removing interface $INTERFACE..."

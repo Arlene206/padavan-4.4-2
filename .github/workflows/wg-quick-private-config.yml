@@ -8,6 +8,7 @@ on:
       - "trunk/user/wg-quick/tests/wg_quick_private_config.sh"
       - "trunk/user/wg-quick/tests/wg_quick_resolver_staging.sh"
       - "trunk/user/wg-quick/tests/wg_quick_config_parser.sh"
+      - "trunk/user/wg-quick/tests/wg_quick_add_if_fallback.sh"
       - "trunk/user/wireguard/wireguard.sh"
       - "trunk/user/wireguard/tests/wireguard_private_key_staging.sh"
       - "trunk/configs/boards/busybox.config"
@@ -18,6 +19,7 @@ on:
       - "trunk/user/wg-quick/tests/wg_quick_private_config.sh"
       - "trunk/user/wg-quick/tests/wg_quick_resolver_staging.sh"
       - "trunk/user/wg-quick/tests/wg_quick_config_parser.sh"
+      - "trunk/user/wg-quick/tests/wg_quick_add_if_fallback.sh"
       - "trunk/user/wireguard/wireguard.sh"
       - "trunk/user/wireguard/tests/wireguard_private_key_staging.sh"
       - "trunk/configs/boards/busybox.config"
@@ -37,4 +39,5 @@ jobs:
           sh trunk/user/wg-quick/tests/wg_quick_resolver_staging.sh
           bash -n trunk/user/wg-quick/src/wg-quick.sh
           bash trunk/user/wg-quick/tests/wg_quick_config_parser.sh
+          bash trunk/user/wg-quick/tests/wg_quick_add_if_fallback.sh
           sh trunk/user/wireguard/tests/wireguard_private_key_staging.sh
