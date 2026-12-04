@@ -2335,12 +2335,32 @@ jobs:
               raise AssertionError("unterminated function body: " + function_name)
 
           eapol_rollback = c_function_body(rc, "firmware_update_restore_eapol_service")
-          assert "status = start_auth_eapol_if_configured();" in eapol_rollback
-          assert eapol_rollback.index("status = start_auth_eapol_if_configured();") < eapol_rollback.index(
+          eapol_launch = eapol_rollback.index("status = start_auth_eapol_if_configured();")
+          initial_supplicant_probe = eapol_rollback.index(
               "supplicant_presence = process_inventory_scan("
           )
-          assert "firmware_update_eapol_snapshot_presence(" in eapol_rollback
-          assert "firmware_update_service_restore_postcondition_status(" in eapol_rollback
+          initial_cli_probe = eapol_rollback.index(
+              'cli_presence = process_inventory_scan("wpa_cli", &cli);'
+          )
+          verify_supplicant_probe = eapol_rollback.index(
+              "supplicant_presence = process_inventory_scan(", eapol_launch
+          )
+          verify_cli_probe = eapol_rollback.index(
+              'cli_presence = process_inventory_scan("wpa_cli", &cli);',
+              verify_supplicant_probe + 1,
+          )
+          restored_pair = eapol_rollback.index(
+              "restored_presence = firmware_update_eapol_snapshot_presence(",
+              verify_cli_probe,
+          )
+          restore_postcondition = eapol_rollback.index(
+              "firmware_update_service_restore_postcondition_status(", restored_pair
+          )
+          assert (
+              initial_supplicant_probe < initial_cli_probe < eapol_launch <
+              verify_supplicant_probe < verify_cli_probe < restored_pair <
+              restore_postcondition
+          )
           iptv_rollback = c_function_body(rc, "firmware_update_restore_iptv_service")
           assert "status = restart_iptv(is_ap_mode);" in iptv_rollback
           assert iptv_rollback.index("status = restart_iptv(is_ap_mode);") < iptv_rollback.index(

@@ -1,3 +1,13 @@
+## 2026-12-04 — Require distinct preflight and post-launch EAPOL rollback scans
+
+- Parent: `ae505b4a9663d8f4cfd76b6b3f1ade0ec9500948`; Process workflow/handoff/log only, no product C source change.
+- Product code probes both EAPOL daemons before launch, then deliberately scans both again after `start_auth_eapol_if_configured()` and verifies the combined pair. The former source contract incorrectly compared launch to the first supplicant scan, which is the required safety preflight.
+- The function-body extraction helper was also repaired across the preceding checker-only descendants: `35af9c8` first anchored to definitions but escaped the newline incorrectly; the regex attempt at `814a90a` was canceled by the next main push; `ae505b4` now identifies a static function by its declaration line.
+- This checker now independently requires pre-launch supplicant/CLI scans, launch, both post-launch scans, combined pair-state derivation, and the restore postcondition in that order. No assertion or runtime behavior was weakened.
+- Parent `ae505b4` workflow-size guard #47299708132 passed; AI docs #47299708050 and Process lifecycle #47299708043 were pending at last check. XY-C1 #47298419003 remains pending on source SHA `72b2e74` (Build in progress; TRX/artifact pending). No local compile, L3 or L4 claim.
+
+---
+
 ## 2026-12-04 — Bound EINTR retries for shared PID identity file opens
 
 - Parent: 36ebfa198a84a1ac6574f079f9c906ee64e451d4; scoped shared process-identity I/O fix.
