@@ -1,30 +1,44 @@
 # Cross-session execution mandate
 
-Continue main-only engineering with small atomic production fixes, focused regression coverage, exact-SHA Actions verification and accurate handoffs. Frozen backup is immutable. Never force-push, create working branches or PRs for normal development.
+Continue main-only engineering as the same long-running developer: small atomic production fixes, focused regression coverage, exact-SHA Actions verification, and accurate handoffs. Read startup protocol only once per session. Frozen backup is immutable. Never force-push, create working branches, or open PRs for routine development.
 
 ## Current repository state
 
-- Main before this firewall transaction slice: 919be4d857a01c88677e1babb72e7895e157f615. Ralink paired `.dat`/SKU durability commit `919be4d857a01c88677e1babb72e7895e157f615` passed exact Ralink config workflow #47346581361, including ASan/UBSan config test, MII policy regression and production source checker.
-- On exact SHA `919be4d`, HTTPD security #47346581428, PID1 mdev #47346581658, Process lifecycle #47346582193, NVRAM audit #47346581621, Ralink DMA RX #47346581662, AP/router #47346581561 and wireless radio #47346581578 were queued at last poll; XY-C1 #47346581694 was running. Poll before claiming broader L3.
-- PID1 production source `0a7712c9fd348d99d58c2e40dd54bd7ba17e08c5` passed XY-C1 #47343719447 Build/TRX/artifact (artifact #15846558294, 12,926,195 bytes); follow-up contract mdev #47344910490 and HTTPD #47344910615 passed.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only); PR #1 remains closed/unmerged. Physical hardware L4 is NOT VERIFIED.
+- Main immediately before this handoff refresh: `89f753b6e31c98ebf99536b0cf649ad821650c97` (HEAD observed live before writing).
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and must stay read-only.
+- The repository's other automated development process is actively advancing `main`. Always re-read the current head before each write and use non-forced `update_ref` with `expected_sha`. A rejected CAS means rebuild on the new head, not force-push.
+- No branches or PRs were created by this session.
 
-## Active task
+## Completed production slices
 
-Fix the firewall restore transaction's snapshot callback output boundary. The callback receives a fixed 256-byte pathname buffer but the caller initialized only byte zero before calling it, then passed its output to strlen-based path validation. A callback returning success with a full non-NUL-terminated buffer could trigger an out-of-bounds read; an unsafe or missing output path could also leave an artifact untracked without blocking a subsequent reset.
+### VPN server lease inventory
 
-This slice poisons the complete output buffer, bounds-checks for a terminator with memchr before any string validation, and marks non-empty unsafe / successful-but-invalid outputs as untracked cleanup failures. Regressions cover a full unterminated output and an unsafe successful path; neither is applied or unlinked through an unsafe pathname, and reset remains blocked.
+- `2022f4d878d2fa6b783860966e0095f71d410f93`: introduced a bounded lease-row counter for append and prune, using `MAX_CLIENTS_NUM`, with fail-closed regression coverage.
+- Follow-up `7ce9576755c00327259798f0fecb5f4e7fc4434b` removed the old redundant increment from the append loop; this is the corrected final production behavior. `3c6ba64483b68b3152ef0152aeddc399f94004c1` added a checker for the firewall workflow's source path filters.
+- Exact-SHA validation: VPN server lifecycle #47357535752 PASS on `7ce9576`; Firewall Startup Stability #47357535749 PASS; HTTPD Authentication/Security #47357535874 PASS; process lifecycle inventory #47357535812 PASS. VPN lifecycle #47357770114 also PASS on `3c6ba64`.
+- Do not rely on the initial `2022f4d` append implementation in isolation: it was followed by the double-count correction above.
 
-## Exact next actions
+### USB storage physical-eject inventory
 
-1. Run exact-head firewall-startup-stability ASan/UBSan transaction tests and full workflow.
-2. Poll the previously queued Actions and XY-C1 for parent `919be4d`; validate firmware artifact only against the production-source SHA.
-3. Continue another caller-backed firewall or storage defect without repeating completed Ralink checks.
+- `d3b6ad9ff5605915d366aec744fceef59c197a1f`: fixed a fail-open case in `storage_stage_ejected_partitions()`. Previously, a blank/empty `/proc/partitions` stream could be accepted as a complete empty inventory because the parser conflated its header with a blank line. The parser now returns a distinct header status; staging rejects missing, duplicate, or out-of-order headers and requires the complete header before reporting a valid inventory.
+- Added header-completeness policy coverage in `storage_ejected_inventory_policy.h` and `tests/storage_ejected_inventory_policy.c`, plus source-contract checks in `scripts/check_storage_safe_remove.py`.
+- The inline checker in `.github/workflows/storage-hotplug-stability.yml` was updated in `3e867e7a76a8d3c97faa70cd16b64e0a722c77c7` to assert the new completion helper. The standalone checker assertion was aligned with the parser's actual ternary return expression in `f92e4ad56a557af21eb81673f9484edc360fa4d4`.
+- Exact-SHA validation: USB storage hotplug stability #47359523770 PASS on `f92e4ad`; its storage eject unit regression, whole caller-graph/lock check, and checked eject/persistence gate all PASS. The earlier `d3b6ad9` run failed in a stale inline source assertion (not the C regression); this was corrected and then the complete workflow passed.
+- Additional exact-head passes on `d3b6ad9`: NVRAM transaction audit #47358683533, process inventory/lifecycle fail-closed #47358683310, and process lifecycle inventory #47358683585.
 
-## Validation limits
+## Current CI and validation limits
 
-- This firewall transaction source/test/docs slice requires exact-head host Actions.
-- Hardware firewall and router L4 remain NOT VERIFIED.
+- On exact SHA `f92e4ad56a557af21eb81673f9484edc360fa4d4`, XY-C1 Firmware Validation #47359523745 completed successfully as a host-only validation. The input detector skipped `Build XY-C1` and TRX verification; no firmware artifact was produced by that run.
+- On latest observed parent `89f753b6e31c98ebf99536b0cf649ad821650c97`, OpenVPN client credential staging #47360199420 was IN_PROGRESS at last poll. Recheck its final state against that exact SHA.
+- Physical router/hardware L4 remains NOT VERIFIED. Do not infer hardware stability from host regression or skipped cross-builds.
+- Never report PENDING, skipped, cancelled, or checker failures as PASS.
+
+## First task for the next session
+
+1. Refresh `main` and backup refs, then poll OpenVPN client credential staging #47360199420 for parent `89f753b`.
+2. Continue with one independent caller-backed storage/USB or service-lifecycle defect. The `/proc/partitions` header gate is already covered by a passing full storage workflow on `f92e4ad`; do not repeat that work.
+3. For each new defect: modify production source, add a focused regression, validate, create all blobs and one complete Git tree/commit, then non-forced CAS-update `main`; inspect Actions for that exact SHA.
+4. Refresh this handoff only after recording the actual final commit SHA and test/CI states.
 
 ## Historical note
 
