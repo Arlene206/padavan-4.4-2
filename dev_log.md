@@ -1,3 +1,11 @@
+## 2026-12-04 — Normalize shutdown persistence checker around split assignment
+
+- Exact b477 run #47269954141 completed the checked file/directory tests, storage-persistence GNU89 policy test, all later host regressions and the whole storage caller graph, then failed only at source-checker line 1376. The production assignment was split across two lines (`shutdown_service_stops_verified =` then the helper call), while the checker demanded a one-line literal.
+- Changed the checker to compact whitespace for assignment, ordering and persistence-condition inspection; no production semantics or assertion strength was weakened. Also restored the missing blank line between policy functions.
+- The storage persistence policy regression was independently compiled with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan in this session and printed PASS. Exact-head storage-hotplug rerun is required for full integration.
+- Exact b477 Process inventory/lifecycle #47269954283 PASS; handoff docs #47269954591 PASS; Firewall #47269954492 PASS; USB modem identity #47269954151 PASS. XY-C1 #47269954491 was still building on b477; TRX/artifact pending.
+- Earlier production SHA c48a3cb XY-C1 #47268474999 is now confirmed SUCCESS on exact head: Build XY-C1, TRX verification and artifact upload all PASS. This grants L3 to c48a3cb only. Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-04 — Fail closed on skipped power-off service teardown before MTD snapshot
 
 - Reviewed the documented shutdown persistence boundary in `shutdown_router(int level)`. Reboot (0) and halt (1) execute service, LAN/WAN, logger and LAN stop phases; power-off (2) deliberately skips those phases. Their status variables start at zero, so the existing MTD persistence predicate incorrectly treated “not attempted” as “verified successful” and could snapshot storage while those services were still active.

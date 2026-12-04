@@ -11,7 +11,9 @@ static inline int
 storage_persistence_complete(int system_time_status, int mtd_status)
 {
 	return storage_persistence_mtd_may_run(system_time_status) && mtd_status == 0;
-}/*
+}
+
+/*
  * A zero status is meaningful only when the corresponding teardown ran.
  * Power-off currently skips the regular service, LAN/WAN and logger stop
  * phases; never treat their zero-initialized result variables as verified.

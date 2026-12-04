@@ -1373,18 +1373,21 @@ require("misc_stop_status = stop_misc();" in shutdown and
 require("service shutdown incomplete; continuing system power-down" in shutdown and
         "LAN/WAN service shutdown incomplete; continuing power-down without storage persistence" in shutdown,
         "safe reboot/halt must proceed even when daemon stop fails")
-require("shutdown_service_stops_verified = storage_persistence_shutdown_services_verified(" in shutdown and
-        "shutdown_service_stops_verified" in shutdown,
+shutdown_compact = "".join(shutdown.split())
+shutdown_verified_token = (
+    "shutdown_service_stops_verified=storage_persistence_shutdown_services_verified("
+)
+require(shutdown_verified_token in shutdown_compact and
+        "shutdown_service_stops_verified" in shutdown_compact,
         "shutdown MTD persistence must require verified stop-phase execution")
-shutdown_verified = shutdown.index(
-    "shutdown_service_stops_verified = storage_persistence_shutdown_services_verified(")
-shutdown_gate = shutdown.index("storage_remove_status = safe_remove_all_stor_devices(use_halt)")
-persist_gate = shutdown.index("if (ap_mode_status == 0 &&")
-require(shutdown.index("rwfs_unmount_status = umount_rwfs_partition();") <
+shutdown_verified = shutdown_compact.index(shutdown_verified_token)
+shutdown_gate = shutdown_compact.index("storage_remove_status=safe_remove_all_stor_devices(use_halt)")
+persist_gate = shutdown_compact.index("if(ap_mode_status==0&&shutdown_service_stops_verified&&")
+require(shutdown_compact.index("rwfs_unmount_status=umount_rwfs_partition();") <
         shutdown_verified < persist_gate,
         "shutdown stop-phase verification must follow teardown and precede MTD persistence")
-persist_end = shutdown.index(") {", persist_gate)
-persist_condition = " ".join(shutdown[persist_gate:persist_end + 1].split())
+persist_end = shutdown_compact.index("){", persist_gate)
+persist_condition = shutdown_compact[persist_gate:persist_end + 2]
 for status_marker in (
     "ap_mode_status == 0",
     "storage_remove_status == 0",

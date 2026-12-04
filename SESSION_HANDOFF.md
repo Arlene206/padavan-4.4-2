@@ -2,40 +2,40 @@
 
 ## Cross-session execution contract
 
-Continue autonomous main-only development. One complete Git tree/atomic commit per logical task; update main only with force=false and expected_sha. Validate all workflows on their exact source SHA, inspect failures, and continue independent tasks while Actions are pending. Frozen backup remains immutable; no branches or PRs.
+Continue autonomous main-only development. One complete Git tree/atomic commit per logical task; update main only with force=false and expected_sha. Validate each exact SHA's Actions, diagnose failures from logs, and continue independent tasks while builds run. Frozen backup is immutable; do not create branches or PRs.
 
 ## Live engineering baseline
 
-- Main before this checkpoint: `fdaada0cdaab57494febce3fd002587cf982d2ba`.
+- Main before this checker follow-up: `b477db225769df658fcbb7bf1e065782e46551b9`.
 - Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged.
-- Recent source fixes: XUPnPD tri-state stop postcondition; checked WAN optional-script presence and status propagation; PID1/process checker alignment.
+- XUPnPD tri-state start/stop; checked WAN post-up/down/Internet hooks; and deferred WAN callback checks are complete. Do not reopen without a new concrete failure.
 
-## Completed work
+## Recent source work
 
-- `6993808`: XUPnPD invalid stop enum returns EIO; fixed Firewall Startup, WAN teardown and Process workflow integration.
-- `ad74156`: deferred WAN reconnect checker handles split C declaration.
-- `ef2d8d8` + `290a026`: aligned XUPnPD startup/stop source contracts; Process #47268119241 PASS.
-- `c48a3cb`: checked file presence for WAN post-up, post-down and Internet-state hooks; WAN up/down aggregate unexpected stat failures.
-- `ec2345d`: companion WAN detector checker aligned with checked hook lookups; WAN route #47268728824 PASS.
-- `4ee3b16` introduced outdented Python lines; `8a50b08` restored YAML indentation; `58b7852` updated remaining Internet hook assertion; `fdaada0` corrected compact token matching. Detect-internet #47269297873 PASS with all four policy build/run checks. AI docs #47269297798, NFQUEUE #47269297866, UDP #47269297936, workflow-size guard #47269297913, 802.1x #47269297941 and MiniUPnP select #47269297909 PASS on exact `fdaada0`.
-- New shutdown persistence slice: power-off level 2 skips service/LAN/WAN/logger teardown but zero-initialized statuses previously satisfied the MTD persistence gate. Added explicit policy requiring verified stop phases for reboot/halt only; power-off skips MTD snapshot instead of treating skipped stages as success. Added GNU89 policy tests and storage checker assertions.
+- `6993808`: corrected XUPnPD invalid stop-state handling (EIO); repaired Firewall, WAN teardown and Process workflow/test integration.
+- `ad74156`: aligned deferred WAN reconnect checker with split C declaration.
+- `ef2d8d8` and `290a026`: aligned XUPnPD start/stop source contracts; Process run #47268119241 PASS.
+- `c48a3cb`: replaced legacy boolean stat checks for WAN post-up, post-down and Internet-state hooks with checked presence and status propagation. Exact-source XY-C1 #47268474999 SUCCESS: Build XY-C1, TRX verification and artifact upload all PASS. c48a3cb is L3; physical L4 remains unverified.
+- `ec2345d`, `4ee3b16`, `8a50b08`, `58b7852`, `fdaada0`: repaired companion WAN/Internet detector source contracts and workflow formatting. fdaada0 detector #47269297873 PASS with four compiled policy tests.
+- `b477db2`: real shutdown persistence fix. Power-off level 2 skips service, LAN/WAN, logger and LAN stop phases; their zero-initialized status fields had incorrectly satisfied the MTD persistence gate. The new policy permits the persistence snapshot only for reboot/halt with all four stop results verified. Power-off continues but skips the MTD snapshot when these stages were not run. Added tests for levels 0/1, level 2, invalid level and each independent stop error.
 
 ## Exact-head CI status
 
-- Exact `fdaada0` Actions: detector #47269297873 PASS; AI documentation #47269297798 PASS; MiniUPnP NFQUEUE #47269297866 PASS; UDP #47269297936 PASS; workflow-size guard #47269297913 PASS; 802.1x #47269297941 PASS; MiniUPnP select #47269297909 PASS.
-- Production WAN hook SHA `c48a3cb` XY-C1 #47268474999 was still in Build XY-C1 at the last poll; TRX and artifact upload remain pending. It is not L3 until all three pass on the same SHA.
-- Exact `fdaada0` added no firmware production inputs; only its listed tests/checks should be treated as validated.
-- Physical-router L4 remains NOT VERIFIED. No local compiler/build or hardware result is claimed.
+- b477 `b477db225769df658fcbb7bf1e065782e46551b9`: Process inventory/lifecycle #47269954283 PASS; AI handoff docs #47269954591 PASS; Firewall #47269954492 PASS; USB modem identity #47269954151 PASS. Storage-hotplug #47269954141 failed only in source checker line 1376 because the helper assignment in production was split across lines; preceding storage persistence GNU89 regression and all remaining storage test steps passed. The checker whitespace-normalization repair is this checkpoint.
+- b477 XY-C1 #47269954491 was in Build XY-C1; TRX and artifact upload pending at last poll. L3 is not assigned to b477 until all three pass on this exact SHA.
+- c48 XY-C1 #47268474999 exact head c48a3cb: Build PASS, TRX PASS, artifact upload PASS. This validates c48a3cb only.
+- Local GNU89/ASan/UBSan test of the b477 storage persistence policy passed. No full local firmware build or physical hardware test is claimed.
+- Physical-router L4 remains NOT VERIFIED.
 
 ## Current task / next priority
 
-1. Verify shutdown power-off persistence fix on the exact storage-hotplug workflow, including GNU89 policy regression and source integration checker.
-2. Poll the c48 XY-C1 run #47268474999 until Build, TRX and artifact upload finish; read exact job logs if any step fails.
-3. Continue a distinct RC/PID1 or service-lifecycle/network consistency defect only after current validation is closed.
+1. Verify this whitespace-normalized storage source checker on the new b477 descendant; require full storage-hotplug run to pass.
+2. Finish XY-C1 #47269954491 on b477 and require Build, TRX, artifact upload PASS on the exact b477 source SHA.
+3. Once these gates close, continue a distinct P1 RC/PID 1/service lifecycle/network consistency defect backed by an actual caller path; do not reopen the completed shutdown persistence or WAN/XUPnPD slices.
 
 ## Exact first action for the next GPT
 
-Fetch live main and frozen backup. Poll the storage-hotplug workflow attached to this persistence-policy change and c48 XY-C1 #47268474999. Confirm the shutdown policy test and source checker both pass; match XY Build/TRX/artifact to production SHA `c48a3cb`.
+Fetch current main and immutable backup; poll storage-hotplug and XY-C1 Actions attached to this checker follow-up. Verify the checker repair and Build/TRX/artifact on the exact source SHA. Then choose a separate source-backed P1 issue.
 
 ## Historical note
 
