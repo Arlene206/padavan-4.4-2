@@ -369,6 +369,207 @@ test_ipv6cp_option_requires_checked_configuration(void)
 	assert(ppp_wan_ipv6cp_option_resolve(0, 0, 0, 1, 0) == EINVAL);
 }
 
+#define SNAPSHOT_INT_READS 9
+#define SNAPSHOT_TEXT_READS 5
+struct fake_joint_snapshot {
+	const char *int_names[SNAPSHOT_INT_READS];
+	int backing_int[SNAPSHOT_INT_READS];
+	int captured_int[SNAPSHOT_INT_READS];
+	const char *text_names[SNAPSHOT_TEXT_READS];
+	char backing_text[SNAPSHOT_TEXT_READS][32];
+	char captured_text[SNAPSHOT_TEXT_READS][32];
+	int begin_status, int_fail_at, int_failure_status;
+	int text_fail_at, text_failure_status, end_status;
+	int mutate_after_first_int, begin_calls, int_calls, text_calls, end_calls, locked;
+};
+
+static void
+fake_joint_snapshot_init(struct fake_joint_snapshot *fake)
+{
+	static const char *const int_names[SNAPSHOT_INT_READS] = {
+		"ppp_auth", "pppoe_mtu", "pppoe_mru", "pppoe_idletime",
+		"pppoe_demand", "pppoe_txonly_x", "dnsenable_x", "ppp_lcp", "ppp_alcp"
+	};
+	static const char *const text_names[SNAPSHOT_TEXT_READS] = {
+		"pppoe_username", "pppoe_passwd", "pppoe_ac", "pppoe_service", "ppp_pppd"
+	};
+	static const char *const text_values[SNAPSHOT_TEXT_READS] = {
+		"old-user", "old-secret", "old-ac", "old-service", "old-options"
+	};
+	unsigned int i;
+
+	memset(fake, 0, sizeof(*fake));
+	fake->int_fail_at = -1;
+	fake->text_fail_at = -1;
+	fake->int_failure_status = EACCES;
+	fake->text_failure_status = ENODATA;
+	for (i = 0; i < SNAPSHOT_INT_READS; ++i) {
+		fake->int_names[i] = int_names[i];
+		fake->backing_int[i] = (int)i + 1;
+	}
+	for (i = 0; i < SNAPSHOT_TEXT_READS; ++i) {
+		fake->text_names[i] = text_names[i];
+		snprintf(fake->backing_text[i], sizeof(fake->backing_text[i]),
+			 "%s", text_values[i]);
+	}
+}
+
+static int
+fake_joint_snapshot_begin(void *context)
+{
+	struct fake_joint_snapshot *fake = context;
+	unsigned int i;
+
+	++fake->begin_calls;
+	if (fake->begin_status != 0)
+		return fake->begin_status;
+	for (i = 0; i < SNAPSHOT_INT_READS; ++i)
+		fake->captured_int[i] = fake->backing_int[i];
+	for (i = 0; i < SNAPSHOT_TEXT_READS; ++i)
+		snprintf(fake->captured_text[i], sizeof(fake->captured_text[i]),
+			 "%s", fake->backing_text[i]);
+	fake->locked = 1;
+	return 0;
+}
+
+static int
+fake_joint_snapshot_read_int(void *context, const char *name, int *value)
+{
+	struct fake_joint_snapshot *fake = context;
+	unsigned int i;
+
+	assert(fake->locked && name && value);
+	i = (unsigned int)fake->int_calls++;
+	assert(i < SNAPSHOT_INT_READS && strcmp(name, fake->int_names[i]) == 0);
+	if ((int)i == fake->int_fail_at)
+		return fake->int_failure_status;
+	*value = fake->captured_int[i];
+	if (fake->mutate_after_first_int && i == 0) {
+		fake->backing_int[0] = 99;
+		snprintf(fake->backing_text[0], sizeof(fake->backing_text[0]),
+			 "%s", "new-user");
+	}
+	return 0;
+}
+
+static int
+fake_joint_snapshot_read_text(void *context, const char *name,
+			      char *value, size_t value_size)
+{
+	struct fake_joint_snapshot *fake = context;
+	unsigned int i;
+	size_t length;
+
+	assert(fake->locked && name && value && value_size > 0);
+	i = (unsigned int)fake->text_calls++;
+	assert(i < SNAPSHOT_TEXT_READS && strcmp(name, fake->text_names[i]) == 0);
+	if ((int)i == fake->text_fail_at)
+		return fake->text_failure_status;
+	length = strlen(fake->captured_text[i]);
+	if (length >= value_size)
+		return ENAMETOOLONG;
+	memcpy(value, fake->captured_text[i], length + 1);
+	return 0;
+}
+
+static int
+fake_joint_snapshot_end(void *context)
+{
+	struct fake_joint_snapshot *fake = context;
+
+	++fake->end_calls;
+	fake->locked = 0;
+	return fake->end_status;
+}
+
+static void
+test_joint_snapshot_keeps_integer_and_text_options_in_one_generation(void)
+{
+	struct fake_joint_snapshot fake;
+	struct ppp_wan_option_values option_values;
+	struct ppp_wan_option_text_values text_values;
+
+	fake_joint_snapshot_init(&fake);
+	fake.mutate_after_first_int = 1;
+	assert(ppp_wan_option_config_snapshot_read(
+		1, 0, 0, fake_joint_snapshot_begin, fake_joint_snapshot_read_int,
+		fake_joint_snapshot_read_text, fake_joint_snapshot_end, &fake,
+		&option_values, &text_values) == 0);
+	assert(fake.begin_calls == 1 && fake.end_calls == 1 && !fake.locked);
+	assert(fake.int_calls == SNAPSHOT_INT_READS);
+	assert(fake.text_calls == SNAPSHOT_TEXT_READS);
+	assert(option_values.auth_type == 1 && option_values.mtu == 2);
+	assert(strcmp(text_values.username, "old-user") == 0);
+	assert(strcmp(text_values.password, "old-secret") == 0);
+	assert(fake.backing_int[0] == 99);
+	assert(strcmp(fake.backing_text[0], "new-user") == 0);
+}
+
+static void
+test_joint_snapshot_read_and_close_failures_clear_both_groups(void)
+{
+	struct fake_joint_snapshot fake;
+	struct ppp_wan_option_values option_values;
+	struct ppp_wan_option_text_values text_values;
+
+	fake_joint_snapshot_init(&fake);
+	memset(&option_values, 0x5a, sizeof(option_values));
+	memset(&text_values, 0x5a, sizeof(text_values));
+	fake.int_fail_at = 2;
+	assert(ppp_wan_option_config_snapshot_read(
+		1, 0, 0, fake_joint_snapshot_begin, fake_joint_snapshot_read_int,
+		fake_joint_snapshot_read_text, fake_joint_snapshot_end, &fake,
+		&option_values, &text_values) == EACCES);
+	assert(fake.end_calls == 1 && !fake.locked && fake.text_calls == 0);
+	assert(option_values.auth_type == 0 && option_values.mtu == 0);
+	assert(text_values.username[0] == '\0');
+
+	fake_joint_snapshot_init(&fake);
+	fake.text_fail_at = 1;
+	assert(ppp_wan_option_config_snapshot_read(
+		1, 0, 0, fake_joint_snapshot_begin, fake_joint_snapshot_read_int,
+		fake_joint_snapshot_read_text, fake_joint_snapshot_end, &fake,
+		&option_values, &text_values) == ENODATA);
+	assert(fake.end_calls == 1 && !fake.locked);
+	assert(fake.int_calls == SNAPSHOT_INT_READS && fake.text_calls == 2);
+	assert(option_values.auth_type == 0 && text_values.username[0] == '\0');
+
+	fake_joint_snapshot_init(&fake);
+	fake.end_status = EBUSY;
+	assert(ppp_wan_option_config_snapshot_read(
+		1, 0, 0, fake_joint_snapshot_begin, fake_joint_snapshot_read_int,
+		fake_joint_snapshot_read_text, fake_joint_snapshot_end, &fake,
+		&option_values, &text_values) == EBUSY);
+	assert(fake.end_calls == 1 && !fake.locked);
+	assert(option_values.auth_type == 0 && text_values.username[0] == '\0');
+}
+
+static void
+test_joint_snapshot_begin_failure_and_invalid_mode_do_not_read(void)
+{
+	struct fake_joint_snapshot fake;
+	struct ppp_wan_option_values option_values;
+	struct ppp_wan_option_text_values text_values;
+
+	fake_joint_snapshot_init(&fake);
+	fake.begin_status = ENOLCK;
+	assert(ppp_wan_option_config_snapshot_read(
+		1, 0, 0, fake_joint_snapshot_begin, fake_joint_snapshot_read_int,
+		fake_joint_snapshot_read_text, fake_joint_snapshot_end, &fake,
+		&option_values, &text_values) == ENOLCK);
+	assert(fake.begin_calls == 1 && fake.end_calls == 0);
+	assert(fake.int_calls == 0 && fake.text_calls == 0);
+
+	fake_joint_snapshot_init(&fake);
+	assert(ppp_wan_option_config_snapshot_read(
+		1, 1, 0, fake_joint_snapshot_begin, fake_joint_snapshot_read_int,
+		fake_joint_snapshot_read_text, fake_joint_snapshot_end, &fake,
+		&option_values, &text_values) == EINVAL);
+	assert(fake.begin_calls == 0 && fake.end_calls == 0);
+	assert(fake.int_calls == 0 && fake.text_calls == 0);
+	assert(option_values.auth_type == 0 && text_values.username[0] == '\0');
+}
+
 int main(void)
 {
 	test_pppoe_options();
@@ -388,6 +589,9 @@ int main(void)
 	test_launch_mode_snapshot_errors_fail_closed();
 	test_launch_mode_invalid_arguments_fail_closed();
 	test_ipv6cp_option_requires_checked_configuration();
+	test_joint_snapshot_keeps_integer_and_text_options_in_one_generation();
+	test_joint_snapshot_read_and_close_failures_clear_both_groups();
+	test_joint_snapshot_begin_failure_and_invalid_mode_do_not_read();
 	puts("PPP WAN option checked-read preflight regression: PASS");
 	return 0;
 }

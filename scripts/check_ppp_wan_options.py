@@ -77,21 +77,29 @@ require("int get_wan_unit_value_int_status" in rc_header,
 require(not __import__("re").search(r"static\s+int\s+get_wan_unit_value_int_status", net_wan),
         "checked integer accessor must be link-visible to net_ppp.c")
 
-reader = body(net_ppp,
+snapshot_name = body(net_ppp,
+    "ppp_wan_option_snapshot_param_name(void *context, const char *param_name,")
+require('"wan%d_%s"' in snapshot_name and "ENAMETOOLONG" in snapshot_name,
+        "PPP transaction reader must resolve bounded unit-scoped NVRAM keys")
+for signature, operation in (
+    ("ppp_wan_option_snapshot_begin(void *context)", "nvram_transaction_begin("),
+    ("ppp_wan_option_snapshot_get(void *context,", "nvram_transaction_get("),
+    ("ppp_wan_option_snapshot_end(void *context)", "nvram_transaction_end("),
+):
+    adapter = body(net_ppp, signature)
+    require(operation in adapter, "PPP option transaction adapter missing " + operation)
+int_reader = body(net_ppp,
     "ppp_wan_option_read_int(void *context, const char *param_name, int *value)")
-require("get_wan_unit_value_int_status(*unit, param_name, value)" in reader and
-        "errno = status" in reader, "PPP read callback must preserve status")
-
-copy_reader = body(net_wan,
-    "get_wan_unit_value_copy_status(int unit, const char *param_name,")
-require("rc_wan_nvram_copy_value(wan_nvram_checked_get_callback, NULL" in copy_reader,
-        "WAN string accessor must use checked NVRAM copies")
-require("int get_wan_unit_value_copy_status" in rc_header,
-        "checked WAN string accessor prototype missing")
+require("ppp_wan_option_snapshot_get(" in int_reader and
+        "rc_wan_nvram_read_int_status(" in int_reader and
+        "get_wan_unit_value_int_status(" not in int_reader,
+        "PPP integer options must come from the active transaction")
 text_reader = body(net_ppp,
     "ppp_wan_option_read_text(void *context, const char *param_name,")
-require("get_wan_unit_value_copy_status(*unit, param_name" in text_reader and
-        "errno = status" in text_reader, "PPP string callback must preserve status")
+require("ppp_wan_option_snapshot_get" in text_reader and
+        "rc_wan_nvram_copy_value(" in text_reader and
+        "get_wan_unit_value_copy_status(" not in text_reader,
+        "PPP text options must come from the active transaction")
 l2tp_daemon = body(net_ppp, "safe_start_xl2tpd_locked(void)")
 l2tp_proto_read = "get_wan_unit_proto_checked_status(unit, &wan_proto)"
 l2tp_error_gate = l2tp_daemon.find("if (wan_value_status != 0)")
@@ -119,8 +127,7 @@ require('get_wan_unit_value_copy_status(unit, "ppp_peer"' in peer_copy and
 launch = body(net_ppp, "launch_wan_pppd_locked(int unit, int wan_proto,")
 require("int auth_type, mtu, mru, mtu_max, mtu_def, mru_def, mru_max;" in launch,
         "PPP MTU default local must remain declared for all protocol branches")
-preflight = launch.index("ppp_wan_option_values_read(")
-text_preflight = launch.index("ppp_wan_option_text_values_read(")
+preflight = launch.index("ppp_wan_option_config_snapshot_read(")
 generation = launch.index("ppp_wan_session_generation_change(&callback_generation)")
 options_open = launch.index("ppp_options_file_open(options)")
 l2tp_stop_gate = launch.index("if (kill_services(svcs, 5, 1) != 0)")
@@ -128,12 +135,13 @@ l2tp_stop_return = launch.index("return -1;", l2tp_stop_gate)
 multiwan_stop_gate = launch.index("if (kill_services(svcs_pppd, 5, 1) != 0)")
 multiwan_stop_return = launch.index("return -1;", multiwan_stop_gate)
 require(preflight < l2tp_stop_gate < l2tp_stop_return < generation and
-        text_preflight < l2tp_stop_gate and
         preflight < multiwan_stop_gate < multiwan_stop_return < generation and
-        text_preflight < multiwan_stop_gate and generation < options_open,
+        generation < options_open,
         "PPP callback generation must advance only after checked config and successful old-session stop")
-require("get_wan_unit_value_int(" not in launch and "get_wan_unit_value(" not in launch,
-        "PPP builder still consumes unchecked NVRAM options")
+require("get_wan_unit_value_int(" not in launch and "get_wan_unit_value(" not in launch and
+        "ppp_wan_option_values_read(" not in launch and
+        "ppp_wan_option_text_values_read(" not in launch,
+        "PPP builder must consume one coherent checked NVRAM snapshot")
 for field in ("username", "password", "peer", "access_concentrator", "service", "user_options"):
     require("text_values." + field in launch, "PPP writer omits checked string option " + field)
 for field in ("auth_type","mtu","mru","pppoe_idletime","pppoe_demand",
@@ -186,6 +194,14 @@ require(snapshot_read < snapshot_error < lock_acquire and
 require("launch_mode->multiwan_enabled" in launch and launch.count("launch_mode->multiwan_enabled") >= 3,
         "WAN PPP multi-WAN stop/start/rollback must share one selector snapshot")
 
+snapshot_policy = body(policy, "ppp_wan_option_config_snapshot_read(")
+require("begin_transaction(context)" in snapshot_policy and
+        "ppp_wan_option_values_read(" in snapshot_policy and
+        "ppp_wan_option_text_values_read(" in snapshot_policy and
+        "end_transaction(context)" in snapshot_policy and
+        "memset(option_values, 0" in snapshot_policy and
+        "memset(text_values, 0" in snapshot_policy,
+        "PPP launch integer and credential settings must use one fail-closed snapshot")
 policy_body = body(policy, "ppp_wan_option_values_read(int is_pppoe")
 for token in ('PPP_WAN_READ_OPTION("ppp_auth", auth_type)',
               'PPP_WAN_READ_OPTION("dnsenable_x", dnsenable_x)',
@@ -262,7 +278,10 @@ for name in ("test_pppoe_options","test_pptp_and_l2tp_options",
              "test_launch_mode_exact_nvram_match_compatibility",
              "test_launch_mode_protocol_and_build_gates",
              "test_launch_mode_snapshot_errors_fail_closed",
-             "test_launch_mode_invalid_arguments_fail_closed"):
+             "test_launch_mode_invalid_arguments_fail_closed",
+             "test_joint_snapshot_keeps_integer_and_text_options_in_one_generation",
+             "test_joint_snapshot_read_and_close_failures_clear_both_groups",
+             "test_joint_snapshot_begin_failure_and_invalid_mode_do_not_read"):
     require(name in test, "missing PPP option regression: " + name)
 
 push, pr = workflow.split("  pull_request:", 1)

@@ -988,35 +988,105 @@ ppp_options_write_text(FILE *fp, const char *value, char *buf, size_t buf_size)
 	return 0;
 }
 
+struct ppp_wan_option_snapshot_context {
+	int unit;
+	struct nvram_transaction transaction;
+};
+
+static int
+ppp_wan_option_snapshot_param_name(void *context, const char *param_name,
+				   char *wan_param, size_t wan_param_size)
+{
+	struct ppp_wan_option_snapshot_context *snapshot = context;
+	int length;
+
+	if (!snapshot || snapshot->unit < 0 || !param_name || !param_name[0] ||
+	    !wan_param || wan_param_size == 0)
+		return EINVAL;
+	length = snprintf(wan_param, wan_param_size, "wan%d_%s",
+			  snapshot->unit, param_name);
+	if (length < 0)
+		return errno ? errno : EIO;
+	if ((size_t)length >= wan_param_size)
+		return ENAMETOOLONG;
+	return 0;
+}
+
+static int
+ppp_wan_option_snapshot_begin(void *context)
+{
+	struct ppp_wan_option_snapshot_context *snapshot = context;
+	int result, saved_errno;
+
+	if (!snapshot)
+		return EINVAL;
+	errno = 0;
+	result = nvram_transaction_begin(&snapshot->transaction);
+	saved_errno = errno;
+	return rc_wan_nvram_write_status(result, saved_errno);
+}
+
+static int
+ppp_wan_option_snapshot_get(void *context, const char *param_name,
+			    char **value)
+{
+	struct ppp_wan_option_snapshot_context *snapshot = context;
+
+	if (!snapshot || !param_name || !value) {
+		errno = EINVAL;
+		return -1;
+	}
+	return nvram_transaction_get(&snapshot->transaction, param_name, value);
+}
+
 static int
 ppp_wan_option_read_int(void *context, const char *param_name, int *value)
 {
-	int *unit = (int *)context;
-	int status;
+	char wan_param[64];
+	char *stored_value = NULL;
+	int status, result, saved_errno;
 
-	if (!unit)
+	if (!value)
 		return EINVAL;
-	status = get_wan_unit_value_int_status(*unit, param_name, value);
+	status = ppp_wan_option_snapshot_param_name(
+		context, param_name, wan_param, sizeof(wan_param));
 	if (status != 0)
-		errno = status;
-	return status;
+		return status;
+	errno = 0;
+	result = ppp_wan_option_snapshot_get(context, wan_param, &stored_value);
+	saved_errno = errno;
+	return rc_wan_nvram_read_int_status(
+		result, saved_errno, stored_value, 0, value);
 }
-
 
 static int
 ppp_wan_option_read_text(void *context, const char *param_name,
 			 char *value, size_t value_size)
 {
-	int *unit = (int *)context;
+	char wan_param[64];
 	int status;
 
-	if (!unit)
-		return EINVAL;
-	status = get_wan_unit_value_copy_status(*unit, param_name,
-					value, value_size);
+	status = ppp_wan_option_snapshot_param_name(
+		context, param_name, wan_param, sizeof(wan_param));
 	if (status != 0)
-		errno = status;
-	return status;
+		return status;
+	return rc_wan_nvram_copy_value(
+		ppp_wan_option_snapshot_get, context,
+		wan_param, value, value_size);
+}
+
+static int
+ppp_wan_option_snapshot_end(void *context)
+{
+	struct ppp_wan_option_snapshot_context *snapshot = context;
+	int result, saved_errno;
+
+	if (!snapshot)
+		return EINVAL;
+	errno = 0;
+	result = nvram_transaction_end(&snapshot->transaction);
+	saved_errno = errno;
+	return rc_wan_nvram_write_status(result, saved_errno);
 }
 
 
@@ -1027,8 +1097,9 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 	FILE *fp;
 	struct ppp_wan_option_values option_values;
 	struct ppp_wan_option_text_values text_values;
+	struct ppp_wan_option_snapshot_context option_snapshot;
 	int auth_type, mtu, mru, mtu_max, mtu_def, mru_def, mru_max;
-	int option_status, text_status, saved_errno, launch_status, cleanup_status;
+	int option_status, saved_errno, launch_status, cleanup_status;
 	int wan_marker_published = 0, marker_rollback_status;
 #if defined (USE_IPV6)
 	int ipv6_service_status, ipv6_if_status = 0;
@@ -1076,28 +1147,20 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 	 * PPP negotiation before invalidating the previous session, stopping a
 	 * transport daemon, or opening the shared options file.
 	 */
-	option_status = ppp_wan_option_values_read(
+	memset(&option_snapshot, 0, sizeof(option_snapshot));
+	option_snapshot.unit = unit;
+	option_status = ppp_wan_option_config_snapshot_read(
 		(wan_proto == IPV4_WAN_PROTO_PPPOE),
 		(wan_proto == IPV4_WAN_PROTO_PPTP),
 		(wan_proto == IPV4_WAN_PROTO_L2TP),
-		ppp_wan_option_read_int, &unit, &option_values);
+		ppp_wan_option_snapshot_begin,
+		ppp_wan_option_read_int, ppp_wan_option_read_text,
+		ppp_wan_option_snapshot_end, &option_snapshot,
+		&option_values, &text_values);
 	if (option_status != 0) {
 		saved_errno = option_status > 0 ? option_status : EIO;
 		logmessage(LOGNAME,
-			   "refusing WAN PPP launch because a required option read failed (status=%d)",
-			   saved_errno);
-		errno = saved_errno;
-		return -1;
-	}
-
-	text_status = ppp_wan_option_text_values_read(
-		(wan_proto == IPV4_WAN_PROTO_PPPOE),
-		(wan_proto == IPV4_WAN_PROTO_PPTP),
-		ppp_wan_option_read_text, &unit, &text_values);
-	if (text_status != 0) {
-		saved_errno = text_status > 0 ? text_status : EIO;
-		logmessage(LOGNAME,
-			   "refusing WAN PPP launch because a required text option read failed (status=%d)",
+			   "refusing WAN PPP launch because the complete option snapshot failed (status=%d)",
 			   saved_errno);
 		errno = saved_errno;
 		return -1;

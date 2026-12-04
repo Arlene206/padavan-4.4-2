@@ -137,6 +137,64 @@ text_failed:
 }
 
 
+typedef int (*ppp_wan_option_transaction_fn)(void *context);
+
+/*
+ * Integer selectors and credential/peer strings form one PPP launch
+ * configuration. A single transaction prevents a concurrent GUI update
+ * from mixing authentication from one generation with credentials/options
+ * from another.
+ */
+static inline int
+ppp_wan_option_config_snapshot_read(
+	int is_pppoe, int is_pptp, int is_l2tp,
+	ppp_wan_option_transaction_fn begin_transaction,
+	ppp_wan_option_read_int_fn read_int,
+	ppp_wan_option_read_text_fn read_text,
+	ppp_wan_option_transaction_fn end_transaction,
+	void *context,
+	struct ppp_wan_option_values *option_values,
+	struct ppp_wan_option_text_values *text_values)
+{
+	int status, end_status;
+
+	if (!option_values || !text_values || !begin_transaction ||
+	    !read_int || !read_text || !end_transaction ||
+	    (is_pppoe != 0 && is_pppoe != 1) ||
+	    (is_pptp != 0 && is_pptp != 1) ||
+	    (is_l2tp != 0 && is_l2tp != 1) ||
+	    is_pppoe + is_pptp + is_l2tp != 1) {
+		if (option_values)
+			memset(option_values, 0, sizeof(*option_values));
+		if (text_values)
+			memset(text_values, 0, sizeof(*text_values));
+		return EINVAL;
+	}
+
+	memset(option_values, 0, sizeof(*option_values));
+	memset(text_values, 0, sizeof(*text_values));
+	status = begin_transaction(context);
+	if (status != 0)
+		goto failed;
+
+	status = ppp_wan_option_values_read(
+		is_pppoe, is_pptp, is_l2tp, read_int, context, option_values);
+	if (status == 0)
+		status = ppp_wan_option_text_values_read(
+			is_pppoe, is_pptp, read_text, context, text_values);
+
+	end_status = end_transaction(context);
+	if (status == 0)
+		status = end_status;
+	if (status == 0)
+		return 0;
+
+failed:
+	memset(option_values, 0, sizeof(*option_values));
+	memset(text_values, 0, sizeof(*text_values));
+	return status > 0 ? status : EIO;
+}
+
 struct ppp_wan_launch_mode {
 	int multiwan_enabled;
 	int use_rpl2tp;
