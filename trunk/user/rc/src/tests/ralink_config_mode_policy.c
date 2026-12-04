@@ -325,6 +325,24 @@ test_wds_peer_count_is_bounded_by_web_ui_capacity(void)
     return 0;
 }
 
+static int
+test_wireless_mode_selectors_are_bounded(void)
+{
+    CHECK(ralink_config_mode_x_status(0) == 0);
+    CHECK(ralink_config_mode_x_status(1) == 0);
+    CHECK(ralink_config_mode_x_status(2) == 0);
+    CHECK(ralink_config_mode_x_status(3) == 0);
+    CHECK(ralink_config_mode_x_status(4) == 0);
+    CHECK(ralink_config_mode_x_status(-1) == EINVAL);
+    CHECK(ralink_config_mode_x_status(5) == EINVAL);
+
+    CHECK(ralink_config_wds_apply_status(0) == 0);
+    CHECK(ralink_config_wds_apply_status(1) == 0);
+    CHECK(ralink_config_wds_apply_status(-1) == EINVAL);
+    CHECK(ralink_config_wds_apply_status(2) == EINVAL);
+    return 0;
+}
+
 int
 main(void)
 {
@@ -346,6 +364,7 @@ main(void)
     CHECK(test_ssid_snapshot_value_is_bounded_and_line_safe() == 0);
     CHECK(test_radius_port_bounds_preserve_valid_legacy_range() == 0);
     CHECK(test_wds_peer_count_is_bounded_by_web_ui_capacity() == 0);
+    CHECK(test_wireless_mode_selectors_are_bounded() == 0);
     puts("Ralink checked auth, WEP and MAC ACL policy: PASS");
     return 0;
 }

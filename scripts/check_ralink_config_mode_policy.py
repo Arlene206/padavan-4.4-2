@@ -92,6 +92,8 @@ def main() -> None:
         "ralink_config_auth_snapshot_status(int is_aband,",
     )
     auth_snapshot_compact = "".join(auth_snapshot.split())
+    assert "ralink_config_mode_x_status(snapshot->mode_x)" in auth_snapshot_compact
+    assert "ralink_config_wds_apply_status(snapshot->wds_apply)" in auth_snapshot_compact
     assert "ralink_config_snapshot_apcli_status(&transaction,is_aband,snapshot)" in auth_snapshot_compact
     assert "ralink_config_wds_snapshot_list(&transaction,is_aband,snapshot)" in auth_snapshot_compact
     assert auth_snapshot_compact.index("ralink_config_snapshot_apcli_status") < auth_snapshot_compact.index("nvram_transaction_end")
@@ -116,7 +118,7 @@ def main() -> None:
         "wl_radius_ipaddr", "rt_radius_ipaddr",
         "wl_radius_port", "rt_radius_port",
         "wl_radius_key", "rt_radius_key", "lan_ipaddr_t",
-        "wl_wpa_gtk_rekey", "rt_wpa_gtk_rekey",
+        "wl_wpa_gtk_rekey", "rt_wpa_gtk_rekey",        "wl_mode_x", "rt_mode_x", "wl_wdsapply_x", "rt_wdsapply_x",
     ):
         assert key in auth_snapshot, key
 
@@ -207,6 +209,7 @@ def main() -> None:
     wds_snapshot_compact = "".join(wds_snapshot.split())
     assert 'is_aband?"wl_wdsnum_x":"rt_wdsnum_x"' in wds_snapshot_compact
     assert "ralink_config_wds_count_status(snapshot->wds_count)" in wds_snapshot_compact
+    assert "test_wireless_mode_selectors_are_bounded" in test
     assert "ralink_config_snapshot_text(transaction,key,raw,sizeof(raw))" in wds_snapshot_compact
     assert "ralink_config_acl_mac_format(" in wds_snapshot_compact
     assert "ralink_config_acl_list_append(" in wds_snapshot_compact
@@ -214,6 +217,10 @@ def main() -> None:
     wds_end = generator.index("//WdsKey", wds_start)
     wds_output = generator[wds_start:wds_end]
     assert "auth_snapshot.wds_list" in wds_output
+    assert "auth_snapshot.mode_x" in generator
+    assert "auth_snapshot.wds_apply" in generator
+    assert 'nvram_wlan_get_int(is_aband,"mode_x")' not in generator_compact
+    assert 'nvram_wlan_get_int(is_aband,"wdsapply_x")' not in generator_compact
     assert "nvram_wlan_get" not in wds_output
     assert "mac_conv(" not in wds_output
     assert "test_wds_peer_count_is_bounded_by_web_ui_capacity" in test

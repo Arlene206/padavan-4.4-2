@@ -62,6 +62,18 @@ ralink_config_acl_metadata_resolve(int count_status, int mac_count,
 }
 
 static inline int
+ralink_config_mode_x_status(int mode)
+{
+    return (mode >= 0 && mode <= 4) ? 0 : EINVAL;
+}
+
+static inline int
+ralink_config_wds_apply_status(int apply)
+{
+    return (apply == 0 || apply == 1) ? 0 : EINVAL;
+}
+
+static inline int
 ralink_config_wds_count_status(int count)
 {
     if (count < 0 || count > RALINK_CONFIG_WDS_MAX_ENTRIES)

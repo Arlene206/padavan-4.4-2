@@ -733,6 +733,8 @@ typedef struct {
 	char mac_list[RALINK_CONFIG_ACL_LIST_SIZE];
 	char wds_list[RALINK_CONFIG_ACL_LIST_SIZE];
 	int wds_count;
+	int mode_x;
+	int wds_apply;
 	int access_policy;
 	int mac_count;
 	int guest_macrule;
@@ -1184,6 +1186,18 @@ ralink_config_auth_snapshot_status(int is_aband,
 	if (status == 0)
 		status = ralink_config_wds_snapshot_list(
 			&transaction, is_aband, snapshot);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_mode_x" : "rt_mode_x",
+			0, &snapshot->mode_x);
+	if (status == 0)
+		status = ralink_config_mode_x_status(snapshot->mode_x);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_wdsapply_x" : "rt_wdsapply_x",
+			0, &snapshot->wds_apply);
+	if (status == 0)
+		status = ralink_config_wds_apply_status(snapshot->wds_apply);
 
 	errno = 0;
 	if (nvram_transaction_end(&transaction) != 0)
@@ -1278,7 +1292,6 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	if (i_stream_tx == 0 || i_stream_rx == 0)
 		return 1; // this band is not supported
 
-	i_mode_x = nvram_wlan_get_int(is_aband, "mode_x");
 	i_phy_mode = calc_phy_mode(nvram_wlan_get_int(is_aband, "gmode"), is_aband);
 
 	auth_snapshot_status = ralink_config_auth_snapshot_status(
@@ -1290,6 +1303,8 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 			   auth_snapshot_status);
 		return -1;
 	}
+
+	i_mode_x = auth_snapshot.mode_x;
 
 	if (ralink_config_open_atomic(dat_file, temp_path, sizeof(temp_path), &fp) < 0)
 		return -1;
@@ -2161,7 +2176,7 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	if (i_mode_x == 1 || i_mode_x == 2) {
 		// WDS support only OPEN+NONE, OPEN+WEP, WPAPSK+TKIP, WPA2PSK+AES
 		if ((i_auth == 0) || (i_auth == 2 && i_encr == 2) || (i_auth == 3 && i_encr == 3)) {
-			int i_wds_lazy = (nvram_wlan_get_int(is_aband, "wdsapply_x") == 0);
+			int i_wds_lazy = (auth_snapshot.wds_apply == 0);
 			if (i_mode_x == 2) {
 				i_wds = (i_wds_lazy) ? WDS_LAZY_MODE : WDS_REPEATER_MODE;
 			} else {
