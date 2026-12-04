@@ -1,3 +1,11 @@
+## 2026-12-04 — Complete storage-hotplug restart source-contract alignment
+
+- Checker follow-up `340461014ebbcc2c9f2e9c60aff63fcf111ad595` repaired the final caller-graph assertions for the new fail-closed Transmission/Aria restart policy, but exact hotplug run #47323868410 found a second stale inline assertion earlier in the same embedded Python block: `restart_wrappers` still expected `run_torrent()` and `run_aria()`.
+- THIS FOLLOW-UP updates those two exact expected launch calls to the private `run_*_with_start_state(&daemon_started)` helpers. No firmware runtime source changes.
+- On `340461`, AI handoff docs #47323868424 and workflow-size guard #47323868450 passed. Hotplug #47323868410 failed only at embedded script line 677; its preceding 54 steps passed, including firmware BusyBox lifecycle checks and all focused storage regressions.
+- Production SHA `199aa853` also has exact-head VSFTPD #47323161229 PASS and Process lifecycle #47323161214 PASS. XY-C1 #47323161376 had passed its 42 pre-build steps and was still running Build XY-C1 at last poll; TRX/artifact remained pending. L3 is not yet claimed for `199aa853`.
+- NVRAM audit and XY-C1 Build/TRX/artifact are PASS only for the earlier production SHA `dbf6b8c`. No physical-router L4 is verified.
+
 ## 2026-12-04 — Align Transmission/Aria restart firewall gating and hotplug source contract
 
 - Production commit `199aa853fa2b68cf289b47759fdad4d32d320934` moves both download-daemon restarts to their private confirmed-launch helpers and the shared evidence-gated firewall policy. A final UNKNOWN process sample skips the global firewall/UPnP rebuild and returns the scan errno (or EIO); known final states use the same policy as storage start. The old generic helper that rebuilt whenever either sample was UNKNOWN was removed.

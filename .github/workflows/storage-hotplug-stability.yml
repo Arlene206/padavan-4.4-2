@@ -1412,8 +1412,8 @@ jobs:
           restart_wrappers = (
               ("int restart_dms(int force_rescan)", "restart_status = run_dms(force_rescan);"),
               ("int restart_itunes(void)", "restart_status = run_itunes();"),
-              ("int restart_torrent(void)", "restart_status = run_torrent();"),
-              ("int restart_aria(void)", "restart_status = run_aria();"),
+              ("int restart_torrent(void)", "restart_status = run_torrent_with_start_state(&daemon_started);"),
+              ("int restart_aria(void)", "restart_status = run_aria_with_start_state(&daemon_started);"),
           )
           for signature, start_call in restart_wrappers:
               restart_body = function_body(storage, signature)

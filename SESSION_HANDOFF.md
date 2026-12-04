@@ -4,28 +4,29 @@ Continue main-only engineering with small atomic production fixes, regression co
 
 ## Current repository state
 
-- Main production fix: `199aa853fa2b68cf289b47759fdad4d32d320934` (parent `c22161295a7a0a4079b283fc6920a5a56142cf0d`); this follow-up aligns the storage-hotplug inline source contract with that implementation and refreshes the handoff.
+- Production source fix: `199aa853fa2b68cf289b47759fdad4d32d320934` (parent `c22161295a7a0a4079b283fc6920a5a56142cf0d`). Current follow-up repairs a second stale assertion in the storage-hotplug inline source contract; no production source change is made by these workflow/doc follow-ups.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only). Legacy PR #1 remains closed and unmerged.
-- `199aa853` aligns Transmission and Aria restart with the evidence-gated storage firewall policy. Their restart helpers carry confirmed launch state; the final procfs sample is checked before any global firewall/UPnP rebuild. UNKNOWN final inventory logs and propagates its errno (or EIO) without rebuilding shared rules. The old generic helper that treated any UNKNOWN sample as a reason to rebuild was removed.
-- Regression coverage adds a confirmed-launch/UNKNOWN-final case and updates `scripts/check_storage_safe_remove.py` to pin restart launch/probe/reconcile order. Exact-source Process lifecycle #47323161214 passed; storage enable #47323161228, Process inventory #47323161261, USB modem identity #47323161248, Samba #47323161292, NFSd #47323161309 and IPv6 #47323161338 passed on `199aa853`.
-- USB storage hotplug #47323161250 on `199aa853` failed only at its final embedded caller-graph assertion: the workflow still required the removed `storage_service_process_presence_changed` helper and old public restart wrappers. The preceding storage policy/unit/source steps passed. THIS FOLLOW-UP updates the inline contract to require the new shared fail-closed policy and private start-state helpers; it does not change production runtime code.
-- NVRAM audit #47321066167 on `dbf6b8c` passed: 5,108 userland source files scanned, zero raw ioctl bypasses outside the locked adapter, 44,114 kernel source files scanned, and no in-tree kernel NVRAM API/writer references found. This is an in-tree audit only.
-- XY-C1 #47321066303 completed Build XY-C1, TRX verification and artifact upload on exact production source `dbf6b8c253b196505f07910d21294416ec104a3e`. L3 is verified for that SHA only; it does not validate the later Transmission/Aria restart source in `199aa853`.
-- PPP IPv6 selector work remains: `1eedb573` checked PPP IPv6CP selectors before launch side effects; `dbf6b8c` made `ipv6up_main()` fail closed on a checked WAN-interface selector error while retaining best-effort teardown compatibility.
+- `199aa853` aligns Transmission/Aria restart with the evidence-gated storage firewall policy: private confirmed-launch helpers, final tri-state procfs sample, UNKNOWN fail-closed skip of global firewall/UPnP rebuild with errno/EIO propagation, plus a confirmed-launch/UNKNOWN-final policy regression.
+- Exact-head on `199aa853`: Process lifecycle umbrella #47323161214 PASS; storage enable #47323161228, Process inventory #47323161261, USB modem identity #47323161248, Samba #47323161292, NFSd #47323161309, IPv6 #47323161338, VSFTPD #47323161229 and other recorded workflow checks PASS. XY-C1 #47323161376 was still at Build XY-C1 after its 42 preceding checks passed; TRX and artifact remain pending at last poll.
+- USB storage hotplug #47323161250 failed at its final inline caller-graph assertion because that workflow still expected the removed generic process-presence helper and public restart wrappers. Follow-up `340461014ebbcc2c9f2e9c60aff63fcf111ad595` replaced those assertions but a second, earlier `restart_wrappers` tuple still expected `run_torrent()` / `run_aria()`; exact hotplug #47323868410 consequently failed at embedded Python line 677. THIS FOLLOW-UP changes those two expected calls to `run_torrent_with_start_state(&daemon_started)` and `run_aria_with_start_state(&daemon_started)`.
+- Handoff documentation validation #47323868424 and workflow-size guard #47323868450 passed on `340461`. The hotplug failure is a source-contract mismatch, not a production build/test failure; the full caller-graph step must still pass after this correction.
+- NVRAM boundary audit #47321066167 on `dbf6b8c` passed: 5,108 userland sources scanned, zero raw ioctl bypasses outside the locked adapter, 44,114 kernel source files scanned, and no in-tree kernel NVRAM API/writer references found. This is an in-tree audit only.
+- XY-C1 #47321066303 completed Build, TRX verification and artifact upload on exact source `dbf6b8c253b196505f07910d21294416ec104a3e`; L3 applies only to that SHA, not to `199aa853`.
+- PPP IPv6 selector changes remain: `1eedb573` checked selectors before PPP launch side effects; `dbf6b8c` made `ipv6up_main()` fail closed on checked WAN-interface selector errors and kept the teardown compatibility fallback.
 
 ## Exact next actions
 
-1. Inspect exact-head Actions for this checker/handoff follow-up, especially USB storage hotplug. Confirm the embedded caller-graph script passes all storage restart assertions; fix any remaining stale contract at the exact failing line.
-2. Poll all remaining `199aa853` Actions if still in progress. No XY-C1 run was triggered for the `199aa853` production source; obtain same-source Build, TRX and artifact evidence before claiming L3.
-3. Continue a distinct P1 from the remaining lifecycle/network/router-state queue. Avoid repeating the completed PPP, WAN/QMI, Transmission/Aria restart, or NVRAM audits without new evidence.
-4. For each write, refetch live main, create all blobs plus one complete tree/commit, and update main with `force:false` and exact `expected_sha`. Never touch the backup branch.
+1. Inspect exact-head USB storage hotplug #47323868410 rerun for the corrected restart source contract; repair any subsequent stale expectation at the failing line, not by weakening the production assertions.
+2. Poll XY-C1 #47323161376 for `199aa853`; require Build, TRX verification and artifact upload on that exact product-source SHA before claiming L3.
+3. Continue a distinct P1 from the remaining lifecycle/network/router-state queue. Avoid re-auditing PPP, WAN/QMI, Transmission/Aria restart, or NVRAM work absent new evidence.
+4. For every write, refetch live main, create all blobs plus one complete tree/commit, and update main with `force:false` and exact `expected_sha`. Never touch the backup branch.
 
 ## Validation limits
 
-- No local compiler/toolchain was available; host regressions were run through GitHub Actions only.
-- Production SHA `199aa853` passed the exact-head Process lifecycle umbrella. USB hotplug failed at the stale embedded assertion described above and is being corrected in this follow-up.
-- XY-C1 L3 is verified only for `dbf6b8c`, not `199aa853`. No physical router test was performed; L4 remains NOT VERIFIED.
-- Do not infer results for this follow-up until its exact-SHA Actions complete.
+- No local shell checkout/compiler was available; host regressions were run through GitHub Actions only.
+- The production SHA `199aa853` passed the exact-head Process lifecycle and VSFTPD workflows. Its USB hotplug inline source contract is undergoing a checker-only correction.
+- XY-C1 for `199aa853` was still building at the last poll; no L3 claim is made until Build, TRX and artifact succeed on this exact SHA.
+- No physical router test was performed; L4 remains NOT VERIFIED.
 
 ## Historical note
 
