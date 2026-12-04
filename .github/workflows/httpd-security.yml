@@ -1030,9 +1030,18 @@ jobs:
               raise AssertionError("unterminated function: " + signature)
 
           getter = body(nvram, "nvram_get_checked_unlocked(const char *name, char **value,")
-          restore = body(rc, "nvram_restore_defaults(void)")
+          restore = body(rc, "nvram_restore_defaults(int *optional_status)")
           erase = body(rc, "erase_nvram(void)")
           router_init = body(rc, "init_router(void)")
+          assert "if (!optional_status)" in restore
+          assert "*optional_status = 0;" in restore
+          assert "*optional_status = console_loglevel_status;" in restore
+          assert "nvram_restore_defaults(&nvram_restore_optional_status)" in router_init
+          assert "boot_services_status = nvram_restore_optional_status;" in router_init
+          restore_status_merge = router_init.index("boot_services_status = nvram_restore_optional_status;")
+          rwfs_status_merge = router_init.index("boot_services_status, rwfs_mount_status)", restore_status_merge)
+          module_status_merge = router_init.index("boot_services_status, boot_modules_status)", rwfs_status_merge)
+          assert restore_status_merge < rwfs_status_merge < module_status_merge
           main = body(rc, "main(int argc, char **argv)")
           main_loop = body(init, "init_main_loop(void)")
 
