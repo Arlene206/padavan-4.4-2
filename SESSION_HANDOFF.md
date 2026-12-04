@@ -4,34 +4,33 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-04 UTC
 
-- Current main: `4a458dcee4cc10298b4ee2336786b74ac286e29a`. Product-source commit: `e1c6370f08e45a01c64d26e6a5f4fa8d22504d3a`; the two later commits `1b5e454f6087bbeb81db963aa7ca0f0221bcebc0` and `4a458dcee4cc10298b4ee2336786b74ac286e29a` only corrected the Ralink source-contract checker.
+- Current main before this handoff commit: `3768aacebb3d5e2feedd73293d749a6b9ec3b82f`. Latest product-source commit: `5844e5d9f419cc0428bec3b2d2e952adc798aecc`. The later `3768aace...` commit only updates the Wireless radio state workflow's source-contract assertions for the new country snapshot.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- AP-client reconnect fix: `3ea2ea9570d0c223a1e518492e6d63af189b464b` adds a single-transaction mode + AutoConnect snapshot with output clearing and close-error handling; `c3a4dc32273c43ebb8b426bb897fa20dd1f6e32f` restores the pre-existing startup text-copy helper and aligns its source contract. Exact Wireless run #47441803213 passed on `c3a4dc...`.
-- Ralink WEP key-type fix: `8ec998d4c11728e72171652a8924c948bd2808f8` replaces repeated lossy safe-get calls with one checked read and checked NVRAM write. Backend failures abort config publication and roll back any active SKU symlink; missing/unsupported legacy lengths preserve the old behavior. The pure policy tests cover 5/13-character ASCII, 10/26-character hex, missing/unsupported values, backend failures and invalid results.
-- Ralink authentication fail-open fix: `e1c6370f08e45a01c64d26e6a5f4fa8d22504d3a` snapshots primary/guest auth mode, WPA mode, WEP flag and both cipher selectors under one NVRAM transaction before opening a replacement config. A read, parse, oversize-value or transaction-close failure aborts publication, preventing a lossy getter from turning a configured WPA/WEP state into the generator's OPEN/NONE fallback. Missing optional keys keep the legacy empty/zero defaults.
-- Follow-up checker-only commits: `1b5e454f6087bbeb81db963aa7ca0f0221bcebc0` and current `4a458dcee4cc10298b4ee2336786b74ac286e29a`; they correct the static source-contract checks for transaction helper scope and checker-local ordering.
-- Exact-head/current-source Actions:
-  - Ralink wireless configuration durability #47444207060: SUCCESS on exact current main `4a458dcee4cc10298b4ee2336786b74ac286e29a`. Both ASan/UBSan GNU89 host test binaries passed; Ralink auth/WEP policy output was `Ralink checked auth selectors and WEP key-type policy: PASS`; production source-contract checker passed.
-  - Wireless radio state #47443895161: SUCCESS on product-source SHA `e1c637...`.
-  - NVRAM transaction boundary #47443895064: SUCCESS on `e1c637...`.
-  - Process lifecycle regression #47443895135 and process inventory #47443895077: SUCCESS on `e1c637...`.
-  - HTTPD authentication/security #47443895141: SUCCESS on `e1c637...`.
-  - AP/router checked-consumer #47443895123: SUCCESS on `e1c637...`.
-  - EEPROM/MTD #47443895181: SUCCESS on `e1c637...`.
-  - XY-C1 Firmware Validation #47443895114: IN_PROGRESS on exact product-source SHA `e1c637...`. Host detector and prerequisite steps #40–42 passed; Build XY-C1 #43 was IN_PROGRESS at last check; TRX #44 and artifact upload #45 were PENDING. Do not claim firmware L3 until #43, #44 and #45 all succeed on this same source SHA.
-- The older APCLI startup source SHA `e3d553bded9d94726a30b205fde7a7b67d3761a6` had a separate XY-C1 full pass; it does not validate later reconnect/WEP/auth changes.
+- Ralink MAC AccessPolicy fail-closed work:
+  - `e1aa555826572f0ae57004c21b1841073de90f7f` added checked mode/count/guest metadata and bounded ACL append logic. Review found its first iteration still used `mac_conv()`/lossy `nvram_safe_get()` for list entries, conflating empty slots with backend errors.
+  - `e118c6168a9c7dd08c1762fc8168743298ae11f0` completed the fix: every configured `maclist_xN` entry is now read using `nvram_transaction_get()` through the same open transaction as the ACL selectors. Empty/malformed slots, broadcast and all-zero addresses retain legacy omission behavior; read failures, invalid counts and list overflow abort before config publication. The generator consumes only the fully prepared snapshot; `mac_conv()` is no longer used in the AccessPolicy block.
+- Ralink country/regulatory selector fix: `5844e5d9f419cc0428bec3b2d2e952adc798aecc` snapshots both `rt_country_code` and `wl_country_code` using the same checked NVRAM transaction. Both CountryRegion fields and the selected-band CountryCode now consume those values. A backend/oversize read error aborts config publication; missing/invalid-length values preserve the existing GB fallback.
+- The first Wireless radio state run after the country change, #47446684045 on `5844e5d9...`, failed because its inline static contract still required the three old lossy country getters. Workflow-only commit `3768aacebb3d5e2feedd73293d749a6b9ec3b82f` updated that contract to require both transaction reads and removal of all direct country getters. Exact rerun #47446840056 passed.
+- Exact Actions results:
+  - Ralink wireless configuration durability #47446683983: SUCCESS on product-source SHA `5844e5d9...`. Existing GNU89 ASan/UBSan config publication and policy tests passed, including the new empty/sentinel MAC-format cases, ACL bounds/append tests, and production source-contract checker.
+  - Wireless radio state #47446840056: SUCCESS on main SHA `3768aace...`, including the corrected Ralink country snapshot source contract.
+  - AI handoff documentation contract #47446840039: SUCCESS on `3768aace...`.
+  - AP/router checked-consumer #47446683933, HTTPD security #47446683915, process lifecycle/inventory #47446683919 and #47446683903, and EEPROM/MTD #47446684170: SUCCESS on product-source SHA `5844e5d9...`.
+  - XY-C1 Firmware Validation #47446683984: IN_PROGRESS on exact product-source SHA `5844e5d9...`. At last check Build XY-C1 #43 was IN_PROGRESS; TRX #44 and artifact upload #45 were PENDING. Do not claim firmware L3 until all three succeed on this SHA.
+  - NVRAM transaction boundary audit #47446683932: IN_PROGRESS on `5844e5d9...`.
 - Hardware/router L4 remains NOT VERIFIED. No live-device behavior is claimed.
 
 ## Active task
 
-Poll XY-C1 #47443895114 for product SHA `e1c637...`. Continue a new security review of the Ralink MAC allow/deny AccessPolicy generation in `gen_ralink_config()`: the current code still reads `macmode`, `macnum_x`, and `guest_macrule` through lossy getters. Establish whether a failed read can disable an intended allow/deny policy or empty the generated ACL, inspect how `mac_conv()` reports read errors, then implement a bounded checked snapshot + regression only with caller-backed proof. Do not make speculative changes to the external MAC conversion path.
+First poll XY-C1 #47446683984 and NVRAM boundary audit #47446683932 for exact source SHA `5844e5d9...`; inspect the specific failed step/log if either fails. Then investigate the Ralink TxPower path: `gen_ralink_config()` documents `TxPower [0..100], default 100`, but currently feeds `nvram_wlan_get_int(..., "TxPower")` directly to `wireless_txpower_config_value()`, whose zero value is accepted. Verify the getter's missing/error behavior and the driver's interpretation of TxPower=0 before changing semantics. If confirmed, add a checked read with a regression preserving the documented fallback and fail-closed backend errors.
 
 ## Exact next actions
 
-1. Poll XY-C1 #47443895114. Require Build #43, TRX #44 and artifact #45 SUCCESS on `e1c637...`; inspect exact logs if any fail.
-2. Investigate MAC AccessPolicy / ACL fail-open semantics and `mac_conv()` error behavior. If confirmed, add checked reads and focused tests; if not, record the evidence and move to a different source-backed defect.
-3. Keep backup `72f4f157a084f8184b9597ca5bf334b8080e5807` immutable. For each logical change, create all blobs and one complete tree, create one atomic commit, then update main only with `force=false` and the exact expected parent SHA.
-4. Refresh this handoff with exact current main/product SHA, test results, CI status and one first next task. Hardware L4 remains open.
+1. Poll XY-C1 #47446683984: require Build #43, TRX #44 and artifact upload #45 SUCCESS on `5844e5d9...`; otherwise inspect logs and fix.
+2. Poll NVRAM transaction boundary audit #47446683932 and resolve any real failures.
+3. Verify TxPower getter/default semantics and driver meaning before implementing; do not infer hardware semantics from the comment alone.
+4. Keep backup `72f4f157a084f8184b9597ca5bf334b8080e5807` immutable. For each logical change, create all blobs and one complete tree, create one atomic commit, then update main only with `force=false` and the exact expected parent SHA.
+5. Refresh this handoff with exact current main/product SHA, tests, CI status and one first next task. Hardware L4 remains open.
 
 ## Historical note
 
