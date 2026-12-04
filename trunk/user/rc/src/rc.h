@@ -229,6 +229,7 @@ int start_xupnpd(char *wan_ifname);
 #endif
 int stop_udpxy(void);
 int start_udpxy(char *wan_ifname);
+int start_iptv_proxies(char *wan_ifname);
 int stop_igmpproxy(char *wan_ifname);
 int start_igmpproxy(char *wan_ifname);
 int restart_iptv(int is_ap_mode);

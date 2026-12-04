@@ -3588,12 +3588,8 @@ start_services_once(int is_ap_mode)
 				start_status, bridge_forward_delay_status);
 		}
 	} else {
-		start_status = rc_first_service_start_status(start_status,
-							    start_udpxy(IFNAME_BR));
-#if defined(APP_XUPNPD)
-		start_status = rc_first_service_start_status(start_status,
-							    start_xupnpd(IFNAME_BR));
-#endif
+		start_status = rc_first_service_start_status(
+			start_status, start_iptv_proxies(IFNAME_BR));
 	}
 #if defined(APP_SKIPDBV2)
 	{

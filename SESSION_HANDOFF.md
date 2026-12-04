@@ -1,24 +1,26 @@
 # Cross-session execution mandate
 
-Continue autonomous main-branch development with source-backed fixes, focused regressions, full-tree atomic commits and expected-SHA non-force updates. Startup recovery is complete; do not repeat completed audits. Keep the frozen backup immutable.
+Continue autonomous main-branch development with source-backed fixes, focused regression tests, complete-tree atomic commits and expected-SHA non-force ref updates. Startup recovery is complete; do not repeat completed audits. Keep the frozen backup immutable.
 
 ## Current state
 
-- Main parent for the AP helper-import guard regression: b5e89b5bccdbd3b009cb9cfb35e99655ab610d3c; frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- AP source relay config, blacklist and worker sticky-/tmp protections are in recent main commits; previous Process lifecycle #47413616772 passed on 002e7c. The e28f9fa Process lifecycle and XY-C1 checks were still in progress at last poll.
-- A source review found sh_ezscript.sh's connAPSite() sources ap_script.sh to import publication helpers, but without a sourced-vs-executed guard the entire router startup body ran during every scan, resetting NVRAM defaults such as ap_check/ap_black/ap_rule. The current patch guards that body to direct ap_script.sh execution and adds a sandboxed sourcing regression proving helper functions remain available without NVRAM writes.
-- Require an exact-head XY-C1 run to execute Build #43, TRX #44 and artifact #45 on one identical source SHA. Hardware/router runtime L4 NOT VERIFIED.
+- Main before this slice: `3d26114d63dd742871e99d8d0fd8bc431121dca5`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- AP source/test fixes include monitor write-status fail-closed behavior, publisher stage cleanup after destination substitution, per-band survey retry snapshots, shared `ap_black` toggle spelling, and the source import guard. Exact Process lifecycle #47415236597 passed AP steps #100/#101 and integration #119 on `3d26114d63dd742871e99d8d0fd8bc431121dca5`; AI #47415236532, HTTPD #47415236409, MiniUPnP select #47415236495, UDP #47415236558, NFQUEUE #47415236528 and 802.1x #47415236424 passed on that same SHA.
+- XY-C1 run #47415236539 on `3d26114d63dd742871e99d8d0fd8bc431121dca5` was still building at step #43; TRX #44 and artifact #45 were pending. Do not claim firmware L3 unless Build, TRX and artifact all pass on the same SHA. Hardware/router runtime L4 remains NOT VERIFIED.
+- Source review found UDPXY, XUPnPD and IGMPproxy transitions did not share a transaction lock. Concurrent starts could both pass ABSENT process preflight; a stop could complete while another start was preparing config and the latter could subsequently launch. This slice places the standalone start/stop entry points and complete IPTV restart transition under one cross-process lock. Composite implementations call lock-held helpers to avoid recursive acquisition.
+- Boot-time AP proxy start previously called UDPXY and XUPnPD separately, allowing a bulk stop to interleave between the two. It now invokes a single locked `start_iptv_proxies()` operation.
+- The new lock uses a stable inode, O_NOFOLLOW, owner/type/link-count/mode validation, bounded EINTR/contention retries and no unlink. Added fork-based exclusion and unsafe-inode regression plus a semantic source-contract checker. Exact-head Process and XY-C1 validation is required.
 
 ## Active task
 
-Validate the AP helper-import regression, process lifecycle integration and firmware build; then continue independent source-backed defects.
+Validate the IPTV lifecycle lock test/source checker and all Process integration on the new exact SHA; finish same-SHA XY-C1 Build/TRX/artifact validation.
 
 ## Exact next actions
 
-1. Confirm AP source-import sandbox regression and Process lifecycle integration on the new exact SHA.
-2. Require XY-C1 Build/TRX/artifact PASS on that same SHA; skipped firmware stages do not count as L3.
-3. Review AP monitor launch/process lifecycle and continue the next proven issue.
-4. Keep backup 72f4f157a084f8184b9597ca5bf334b8080e5807 immutable; hardware/runtime L4 remains NOT VERIFIED.
+1. Check exact-head Process lifecycle; require the new lock compile/runtime test, source checker and prior AP checks to pass.
+2. Require XY-C1 Build #43, TRX #44 and artifact #45 all PASS on this identical SHA.
+3. Continue another independent source-backed repair while Actions are pending.
+4. Keep backup `72f4f157a084f8184b9597ca5bf334b8080e5807` immutable; hardware/runtime L4 remains NOT VERIFIED.
 
 ## Historical note
 

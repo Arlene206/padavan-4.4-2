@@ -1,3 +1,11 @@
+## 2026-12-04 — Serialize IPTV proxy lifecycle transitions
+
+- UDPXY/XUPnPD/IGMPproxy starts and stops relied on process-presence preflight but lacked a shared transaction lock. Concurrent starts could both observe ABSENT; a stop could finish while another start was still preparing config and that start could subsequently launch.
+- Add one stable-inode cross-process lock to standalone start/stop APIs and the complete combined IPTV restart path. The internal composite functions use lock-held helpers instead of recursively acquiring the public wrapper.
+- Boot-time AP proxy startup now calls a single locked `start_iptv_proxies()` API, preventing bulk stop from interleaving between UDPXY and XUPnPD startup.
+- Add GNU89/ASan/UBSan lock contention, hardlink/symlink, invalid path, bounded EINTR and interrupted wait tests; add semantic source assertions for lock coverage and non-recursive internal calls. Extend Process workflow push/PR filters and test steps.
+- Parent main `3d26114d63dd742871e99d8d0fd8bc431121dca5`; exact Process run #47415236597 passed AP #100/#101 and integration #119. XY-C1 #47415236539 was still at Build #43 with TRX/artifact pending; require exact new-head validation. Frozen backup unchanged; hardware L4 NOT VERIFIED.
+
 ## 2026-12-04 — Prevent AP startup side effects during helper imports
 
 - sh_ezscript.sh's connAPSite() sources ap_script.sh to import its publication helpers. Without a direct-execution guard, this replayed the complete router startup body during each scan, including unconditional NVRAM default resets (ap_check/ap_black/ap_rule) and config/monitor initialization.

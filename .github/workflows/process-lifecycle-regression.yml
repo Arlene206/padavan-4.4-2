@@ -3,6 +3,9 @@ name: Process inventory and lifecycle fail-closed regression
 on:
   push:
     paths:
+      - "scripts/check_iptv_proxy_lifecycle_lock.py"
+      - "trunk/user/rc/src/tests/iptv_proxy_lifecycle_lock.c"
+      - "trunk/user/rc/src/iptv_proxy_lifecycle_lock.h"
       - ".github/workflows/process-lifecycle-regression.yml"
       - ".github/workflows/xy-c1-firmware-validation.yml"
       - "scripts/audit_process_lifecycle.py"
@@ -377,6 +380,9 @@ on:
 
   pull_request:
     paths:
+      - "scripts/check_iptv_proxy_lifecycle_lock.py"
+      - "trunk/user/rc/src/tests/iptv_proxy_lifecycle_lock.c"
+      - "trunk/user/rc/src/iptv_proxy_lifecycle_lock.h"
       - "trunk/user/rc/src/timezone_env_policy.h"
       - "trunk/user/rc/src/storage_time_file_policy.h"
       - "trunk/user/rc/src/tests/storage_time_file_policy.c"
@@ -2043,6 +2049,15 @@ jobs:
         run: python3 scripts/check_xupnpd_startup.py
       - name: Verify XUPnPD process-first startup and identity-checked stop
         run: python3 scripts/check_xupnpd_startup.py
+      - name: Compile and run IPTV proxy lifecycle lock regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/iptv_proxy_lifecycle_lock.c \
+            -o "$RUNNER_TEMP/iptv-proxy-lifecycle-lock-regression"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/iptv-proxy-lifecycle-lock-regression"
+      - name: Verify serialized IPTV proxy lifecycle entry points
+        run: python3 scripts/check_iptv_proxy_lifecycle_lock.py
       - name: Compile and run MSD Lite atomic configuration publication regression
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \

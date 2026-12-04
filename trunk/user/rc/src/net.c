@@ -46,6 +46,7 @@
 #include "igmpproxy_config_file.h"
 #include "iptv_proxy_nvram_policy.h"
 #include "iptv_proxy_enable_port_policy.h"
+#include "iptv_proxy_lifecycle_lock.h"
 #include "service_start_status.h"
 #include "vlan_interface_policy.h"
 #include "service_wait_policy.h"
@@ -84,6 +85,47 @@ net_nvram_copy_setting_status(const char *param_name, char *destination,
 {
 	return rc_wan_nvram_copy_value(net_nvram_get_checked, NULL, param_name,
 				       destination, destination_size);
+}
+
+static int
+net_iptv_proxy_lifecycle_lock_acquire(const char *operation)
+{
+	int lock_fd;
+	int lock_status;
+
+	lock_fd = iptv_proxy_lifecycle_lock_acquire();
+	if (lock_fd >= 0)
+		return lock_fd;
+	lock_status = errno > 0 ? errno : EIO;
+	logmessage(LOGNAME,
+		   "cannot acquire IPTV proxy lifecycle lock for %s (status=%d)",
+		   operation, lock_status);
+	errno = lock_status;
+	return -1;
+}
+
+static int
+net_iptv_proxy_lifecycle_lock_finish(int lock_fd, int status,
+				     const char *operation)
+{
+	int saved_errno = errno;
+	int release_errno;
+
+	if (iptv_proxy_lifecycle_lock_release(lock_fd) != 0) {
+		release_errno = errno > 0 ? errno : EIO;
+		if (status == 0) {
+			errno = release_errno;
+			logmessage(LOGNAME,
+				   "IPTV proxy %s failed: lifecycle lock release status=%d",
+				   operation, release_errno);
+			return -1;
+		}
+		logmessage(LOGNAME,
+			   "IPTV proxy %s also failed to release lifecycle lock (release=%d primary=%d)",
+			   operation, release_errno, status);
+	}
+	errno = saved_errno;
+	return status;
 }
 
 /*
@@ -710,8 +752,8 @@ iptv_proxy_rollback_failed_start(const char *process_name,
 	return result;
 }
 
-int
-stop_udpxy(void)
+static int
+stop_udpxy_locked(void)
 {
 	char* svcs[] = { "udpxy", "msd_lite", NULL };
 
@@ -719,7 +761,18 @@ stop_udpxy(void)
 }
 
 int
-start_udpxy(char *wan_ifname)
+stop_udpxy(void)
+{
+	int lock_fd, status;
+	lock_fd = net_iptv_proxy_lifecycle_lock_acquire("stop udpxy");
+	if (lock_fd < 0) return errno > 0 ? errno : EIO;
+	status = stop_udpxy_locked();
+	return net_iptv_proxy_lifecycle_lock_finish(lock_fd, status, "stop udpxy");
+}
+
+
+static int
+start_udpxy_locked(char *wan_ifname)
 {
 	char port_text[16];
 	int port = 0, port_status, port_enabled;
@@ -847,6 +900,17 @@ start_udpxy(char *wan_ifname)
 	return launch_status;
 }
 
+int
+start_udpxy(char *wan_ifname)
+{
+	int lock_fd, status;
+	lock_fd = net_iptv_proxy_lifecycle_lock_acquire("start udpxy");
+	if (lock_fd < 0) return errno > 0 ? errno : EIO;
+	status = start_udpxy_locked(wan_ifname);
+	return net_iptv_proxy_lifecycle_lock_finish(lock_fd, status, "start udpxy");
+}
+
+
 
 #if defined(APP_XUPNPD)
 static int
@@ -911,8 +975,8 @@ xupnpd_confirm_started(int launch_status)
 		PROCESS_PRESENCE_START_PROBE_ATTEMPTS);
 }
 
-int
-stop_xupnpd(void)
+static int
+stop_xupnpd_locked(void)
 {
 	char *svcs[] = { "xupnpd", NULL };
 	enum process_presence process_state;
@@ -957,7 +1021,18 @@ stop_xupnpd(void)
 }
 
 int
-start_xupnpd(char *wan_ifname)
+stop_xupnpd(void)
+{
+	int lock_fd, status;
+	lock_fd = net_iptv_proxy_lifecycle_lock_acquire("stop xupnpd");
+	if (lock_fd < 0) return errno > 0 ? errno : EIO;
+	status = stop_xupnpd_locked();
+	return net_iptv_proxy_lifecycle_lock_finish(lock_fd, status, "stop xupnpd");
+}
+
+
+static int
+start_xupnpd_locked(char *wan_ifname)
 {
 	int i, xport = 0, xport_status, xport_enabled, has_daemon, launch_status;
 	int config_status, saved_errno, sync_status, config_fd, scan_error, path_length;
@@ -1427,10 +1502,34 @@ xupnpd_config_prepare_failed:
 	return saved_errno;
 }
 
+int
+start_xupnpd(char *wan_ifname)
+{
+	int lock_fd, status;
+	lock_fd = net_iptv_proxy_lifecycle_lock_acquire("start xupnpd");
+	if (lock_fd < 0) return errno > 0 ? errno : EIO;
+	status = start_xupnpd_locked(wan_ifname);
+	return net_iptv_proxy_lifecycle_lock_finish(lock_fd, status, "start xupnpd");
+}
+
+
 #endif
 
+int
+start_iptv_proxies(char *wan_ifname)
+{
+	int lock_fd, status;
+	lock_fd = net_iptv_proxy_lifecycle_lock_acquire("start IPTV proxy set");
+	if (lock_fd < 0) return errno > 0 ? errno : EIO;
+	status = start_udpxy_locked(wan_ifname);
+#if defined(APP_XUPNPD)
+	status = rc_first_service_start_status(status, start_xupnpd_locked(wan_ifname));
+#endif
+	return net_iptv_proxy_lifecycle_lock_finish(lock_fd, status, "start IPTV proxy set");
+}
+
 static int
-stop_igmpproxy_with_viptv(char *wan_ifname, const char *viptv_iflast)
+stop_igmpproxy_with_viptv_locked(char *wan_ifname, const char *viptv_iflast)
 {
 	char *svcs[] = { "xupnpd", "udpxy", "msd_lite", "igmpproxy", NULL };
 	int vlan_exists = 0;
@@ -1451,14 +1550,14 @@ stop_igmpproxy_with_viptv(char *wan_ifname, const char *viptv_iflast)
 	return kill_services(svcs, 3, 1);
 }
 
-int
-stop_igmpproxy(char *wan_ifname)
+static int
+stop_igmpproxy_locked(char *wan_ifname)
 {
 	char viptv_iflast[IFNAMSIZ];
 	int nvram_status;
 
 	if (!wan_ifname)
-		return stop_igmpproxy_with_viptv(NULL, NULL);
+		return stop_igmpproxy_with_viptv_locked(NULL, NULL);
 	nvram_status = net_nvram_copy_setting_status(
 		"viptv_ifname", viptv_iflast, sizeof(viptv_iflast));
 	if (nvram_status != 0) {
@@ -1467,11 +1566,22 @@ stop_igmpproxy(char *wan_ifname)
 			   nvram_status);
 		return nvram_status;
 	}
-	return stop_igmpproxy_with_viptv(wan_ifname, viptv_iflast);
+	return stop_igmpproxy_with_viptv_locked(wan_ifname, viptv_iflast);
 }
 
+int
+stop_igmpproxy(char *wan_ifname)
+{
+	int lock_fd, status;
+	lock_fd = net_iptv_proxy_lifecycle_lock_acquire("stop igmpproxy and IPTV proxies");
+	if (lock_fd < 0) return errno > 0 ? errno : EIO;
+	status = stop_igmpproxy_locked(wan_ifname);
+	return net_iptv_proxy_lifecycle_lock_finish(lock_fd, status, "stop igmpproxy and IPTV proxies");
+}
+
+
 static int
-start_igmpproxy_with_settings(char *wan_ifname,
+start_igmpproxy_with_settings_locked(char *wan_ifname,
 			      const struct iptv_proxy_nvram_settings *settings)
 {
 	struct igmpproxy_config_values config_values;
@@ -1500,7 +1610,7 @@ start_igmpproxy_with_settings(char *wan_ifname,
 
 	/* Only the validated snapshot is used after the service transition begins. */
 	{
-		int stop_status = stop_igmpproxy_with_viptv(
+		int stop_status = stop_igmpproxy_with_viptv_locked(
 			wan_ifname, settings->viptv_ifname);
 		if (stop_status != 0) {
 			logmessage("IPTV", "proxy restart aborted because an existing proxy did not stop (status=%d)",
@@ -1508,9 +1618,9 @@ start_igmpproxy_with_settings(char *wan_ifname,
 			return stop_status;
 		}
 	}
-	start_status = rc_first_service_start_status(start_status, start_udpxy(wan_ifname));
+	start_status = rc_first_service_start_status(start_status, start_udpxy_locked(wan_ifname));
 #if defined(APP_XUPNPD)
-	start_status = rc_first_service_start_status(start_status, start_xupnpd(wan_ifname));
+	start_status = rc_first_service_start_status(start_status, start_xupnpd_locked(wan_ifname));
 #endif
 	if (!settings->enabled)
 		return start_status;
@@ -1553,8 +1663,8 @@ start_igmpproxy_with_settings(char *wan_ifname,
 	return rc_first_service_start_status(start_status, launch_status);
 }
 
-int
-start_igmpproxy(char *wan_ifname)
+static int
+start_igmpproxy_locked(char *wan_ifname)
 {
 	struct iptv_proxy_nvram_settings settings;
 	int nvram_status;
@@ -1568,11 +1678,22 @@ start_igmpproxy(char *wan_ifname)
 			   nvram_status);
 		return nvram_status;
 	}
-	return start_igmpproxy_with_settings(wan_ifname, &settings);
+	return start_igmpproxy_with_settings_locked(wan_ifname, &settings);
 }
 
 int
-restart_iptv(int is_ap_mode)
+start_igmpproxy(char *wan_ifname)
+{
+	int lock_fd, status;
+	lock_fd = net_iptv_proxy_lifecycle_lock_acquire("start igmpproxy and IPTV proxies");
+	if (lock_fd < 0) return errno > 0 ? errno : EIO;
+	status = start_igmpproxy_locked(wan_ifname);
+	return net_iptv_proxy_lifecycle_lock_finish(lock_fd, status, "start igmpproxy and IPTV proxies");
+}
+
+
+static int
+restart_iptv_locked(int is_ap_mode)
 {
 	int operation_status;
 	int stop_status;
@@ -1634,23 +1755,34 @@ restart_iptv(int is_ap_mode)
 		}
 		wan_ifname = vlan_exists ? proxy_settings.viptv_ifname :
 			fallback_wan_ifname;
-		operation_status = start_igmpproxy_with_settings(
+		operation_status = start_igmpproxy_with_settings_locked(
 			wan_ifname, &proxy_settings);
 		return rc_first_service_start_status(start_status, operation_status);
 	}
 
-	stop_status = stop_igmpproxy(NULL);
+	stop_status = stop_igmpproxy_locked(NULL);
 	if (stop_status != 0) {
 		logmessage("IPTV", "AP-mode proxy restart aborted because an existing proxy did not stop (status=%d)",
 			   stop_status);
 		return rc_first_service_start_status(start_status, stop_status);
 	}
-	start_status = rc_first_service_start_status(start_status, start_udpxy(IFNAME_BR));
+	start_status = rc_first_service_start_status(start_status, start_udpxy_locked(IFNAME_BR));
 #if defined(APP_XUPNPD)
-	start_status = rc_first_service_start_status(start_status, start_xupnpd(IFNAME_BR));
+	start_status = rc_first_service_start_status(start_status, start_xupnpd_locked(IFNAME_BR));
 #endif
 	return start_status;
 }
+
+int
+restart_iptv(int is_ap_mode)
+{
+	int lock_fd, status;
+	lock_fd = net_iptv_proxy_lifecycle_lock_acquire("restart IPTV proxies");
+	if (lock_fd < 0) return errno > 0 ? errno : EIO;
+	status = restart_iptv_locked(is_ap_mode);
+	return net_iptv_proxy_lifecycle_lock_finish(lock_fd, status, "restart IPTV proxies");
+}
+
 
 int
 flush_conntrack_table(char *ip)
