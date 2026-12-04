@@ -469,27 +469,54 @@ assert "test_apcli_wan_recovery_failure_is_reported" in (
 print("Guest-LAN bridge, ebtables and PID-1 status propagation contract: PASS")
 
 
-# AP-client startup must not leave a half-enabled interface or stale bridge
-# port when a required configuration/driver operation fails. The STA auto
-# connect flag is also checked; an unreadable setting must not look disabled.
+# AP-client startup must consume all routing selectors from one checked
+# NVRAM generation, and it must fail closed before touching the interface.
 apcli_cleanup = function_body(wifi, "static int\nwireless_apcli_start_fail(const char *ifname, int bridge_managed,")
 assert "wireless_apcli_start_cleanup_run(" in apcli_cleanup
 assert apcli_cleanup.index("wireless_apcli_start_cleanup_run(") < apcli_cleanup.index(
     "if (interface_status != 0)"
 ) < apcli_cleanup.index("if (bridge_status != 0)")
-for signature, sta_key in (
-    ("start_wifi_apcli_wl(int radio_on)", "wl_sta_auto"),
-    ("start_wifi_apcli_rt(int radio_on)", "rt_sta_auto"),
+
+apcli_start_snapshot = function_body(
+    wifi, "static int\nwireless_apcli_start_snapshot_status(int is_5g, int radio_on,"
+)
+apcli_start_snapshot_compact = "".join(apcli_start_snapshot.split())
+for token in (
+    "nvram_transaction_begin(&transaction)",
+    "wireless_apcli_snapshot_int(&transaction,mode_key,&mode_value)",
+    "wireless_apcli_snapshot_text(&transaction,ssid_key,ssid,sizeof(ssid))",
+    "wireless_apcli_snapshot_int(&transaction,wisp_key,&wisp_enabled)",
+    "wireless_apcli_snapshot_int(&transaction,sta_auto_key,&sta_auto_value)",
+    "wireless_apcli_snapshot_text(&transaction,route_mode_key,route_mode,sizeof(route_mode))",
+    "nvram_transaction_end(&transaction)",
+    "wireless_apcli_start_snapshot_resolve(",
+):
+    assert token in apcli_start_snapshot_compact
+assert "if(wisp_status==0&&check_ap_mode)" in apcli_start_snapshot_compact
+assert "if(sta_auto_status==0&&wisp_enabled)" in apcli_start_snapshot_compact
+assert "if(status==0&&end_status!=0)status=end_status;" in apcli_start_snapshot_compact
+
+for signature, band, bridge_mode in (
+    ("start_wifi_apcli_wl(int radio_on)", "1", "1"),
+    ("start_wifi_apcli_rt(int radio_on)", "0", "bridge_managed"),
 ):
     body = function_body(wifi, signature)
     compact = "".join(body.split())
-    assert f'wireless_nvram_get_int_status("{sta_key}",&sta_auto)' in compact
+    snapshot_call = (
+        "wireless_apcli_start_snapshot_status("
+        + band + ",radio_on," + bridge_mode
+        + ",&i_mode_x,&ssid_configured,&is_wisp,&is_ap_mode,&sta_auto)"
+    )
+    assert snapshot_call in compact
+    assert "wireless_nvram_get_int_status(" not in body
+    assert "get_ap_mode_status(&is_ap_mode)" not in body
     assert "nvram_wlan_get_int(" not in body
     assert "wireless_apcli_start_fail(ifname_apcli," in body
+    assert "if (mode_status != 0)" in body
     assert "failed to configure APCLI auto-connect" in body
-    assert body.index("wireless_nvram_get_int_status(") < body.index(
-        "wif_control_success(ifname_apcli, 1)"
-    )
+    assert "if(sta_auto)" in compact
+    assert body.index(snapshot_call) < body.index("wif_control_success(ifname_apcli, 1)")
+
 assert "if (!all_started)" in function_body(wifi, "start_wifi_apcli_wl(int radio_on)")
 assert "if (!all_started)" in function_body(wifi, "start_wifi_apcli_rt(int radio_on)")
 assert "test_apcli_rollback_attempts_both_steps_and_preserves_primary_error" in (
