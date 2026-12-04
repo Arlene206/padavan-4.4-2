@@ -113,6 +113,11 @@ def main() -> None:
         "wl_radius_ipaddr", "rt_radius_ipaddr",
         "wl_radius_port", "rt_radius_port",
         "wl_radius_key", "rt_radius_key", "lan_ipaddr_t",
+        "wl_sta_ssid", "rt_sta_ssid",
+        "wl_sta_auth_mode", "rt_sta_auth_mode",
+        "wl_sta_wpa_mode", "rt_sta_wpa_mode",
+        "wl_sta_crypto", "rt_sta_crypto",
+        "wl_sta_wpa_psk", "rt_sta_wpa_psk",
         "wl_wpa_gtk_rekey", "rt_wpa_gtk_rekey",
     ):
         assert key in auth_snapshot, key
@@ -171,6 +176,23 @@ def main() -> None:
     assert "nvram_wlan_get" not in radius_output
     assert "nvram_safe_get" not in radius_output
     assert "test_radius_port_bounds_preserve_valid_legacy_range" in test
+
+    apcli_snapshot = function_body(
+        source,
+        "ralink_config_snapshot_apcli_status(struct nvram_transaction *transaction,",
+    )
+    apcli_snapshot_compact = "".join(apcli_snapshot.split())
+    assert "ralink_config_ssid_status(snapshot->sta_ssid)" in apcli_snapshot_compact
+    assert "ralink_config_wpa_psk_status(snapshot->sta_wpa_psk)" in apcli_snapshot_compact
+    assert 'is_aband?"wl_sta_wpa_mode":"rt_sta_wpa_mode"' in apcli_snapshot_compact
+    assert "snapshot->sta_wpa_mode!=1&&snapshot->sta_wpa_mode!=2" in apcli_snapshot_compact
+    apcli_start = generator.index("//ApCliEnable")
+    apcli_end = generator.index('fprintf(fp, "ApCliDefaultKeyID', apcli_start)
+    apcli_output = generator[apcli_start:apcli_end]
+    for value in ("sta_ssid", "sta_auth_mode", "sta_wpa_mode", "sta_crypto", "sta_wpa_psk"):
+        assert f"auth_snapshot.{value}" in apcli_output
+    assert "nvram_wlan_get" not in apcli_output
+    assert "nvram_safe_get" not in apcli_output
 
     gtk_snapshot = function_body(
         source,

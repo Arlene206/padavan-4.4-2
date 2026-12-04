@@ -720,6 +720,11 @@ typedef struct {
 	char radius_key[RALINK_WPA_PSK_SIZE];
 	char own_ip_addr[16];
 	int radius_port;
+	char sta_ssid[RALINK_SSID_SIZE];
+	char sta_auth_mode[RALINK_AUTH_SELECTOR_SIZE];
+	char sta_crypto[RALINK_AUTH_SELECTOR_SIZE];
+	char sta_wpa_psk[RALINK_WPA_PSK_SIZE];
+	int sta_wpa_mode;
 	char wpa_psk[RALINK_WPA_PSK_SIZE];
 	char guest_wpa_psk[RALINK_WPA_PSK_SIZE];
 	char country_code_2g[RALINK_AUTH_SELECTOR_SIZE];
@@ -805,6 +810,52 @@ ralink_config_snapshot_int_default(struct nvram_transaction *transaction,
  * config. The legacy output path reread these values through nvram_safe_get(),
  * which made a backend failure indistinguishable from an empty credential.
  */
+static int
+ralink_config_snapshot_apcli_status(struct nvram_transaction *transaction,
+				    int is_aband,
+				    ralink_auth_config_snapshot_t *snapshot)
+{
+	int status;
+
+	if (!transaction || !snapshot || (is_aband != 0 && is_aband != 1))
+		return EINVAL;
+
+	status = ralink_config_snapshot_text(
+		transaction, is_aband ? "wl_sta_ssid" : "rt_sta_ssid",
+		snapshot->sta_ssid, sizeof(snapshot->sta_ssid));
+	if (status == 0)
+		status = ralink_config_ssid_status(snapshot->sta_ssid);
+	if (status == 0)
+		status = ralink_config_snapshot_text(
+			transaction, is_aband ? "wl_sta_auth_mode" : "rt_sta_auth_mode",
+			snapshot->sta_auth_mode, sizeof(snapshot->sta_auth_mode));
+	if (status == 0)
+		status = ralink_config_line_value_status(
+			snapshot->sta_auth_mode, sizeof(snapshot->sta_auth_mode) - 1U);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			transaction, is_aband ? "wl_sta_wpa_mode" : "rt_sta_wpa_mode",
+			2, &snapshot->sta_wpa_mode);
+	if (status == 0 &&
+	    snapshot->sta_wpa_mode != 1 && snapshot->sta_wpa_mode != 2)
+		status = EINVAL;
+	if (status == 0)
+		status = ralink_config_snapshot_text(
+			transaction, is_aband ? "wl_sta_crypto" : "rt_sta_crypto",
+			snapshot->sta_crypto, sizeof(snapshot->sta_crypto));
+	if (status == 0)
+		status = ralink_config_line_value_status(
+			snapshot->sta_crypto, sizeof(snapshot->sta_crypto) - 1U);
+	if (status == 0)
+		status = ralink_config_snapshot_text(
+			transaction, is_aband ? "wl_sta_wpa_psk" : "rt_sta_wpa_psk",
+			snapshot->sta_wpa_psk, sizeof(snapshot->sta_wpa_psk));
+	if (status == 0)
+		status = ralink_config_wpa_psk_status(snapshot->sta_wpa_psk);
+
+	return status;
+}
+
 static int
 ralink_config_snapshot_wep_status(struct nvram_transaction *transaction,
 				   int is_aband,
@@ -1028,6 +1079,9 @@ ralink_config_auth_snapshot_status(int is_aband,
 	if (status == 0)
 		status = ralink_config_line_value_status(
 			snapshot->own_ip_addr, 15U);
+	if (status == 0)
+		status = ralink_config_snapshot_apcli_status(
+			&transaction, is_aband, snapshot);
 	if (status == 0)
 		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_wpa_gtk_rekey" : "rt_wpa_gtk_rekey",
@@ -2172,7 +2226,7 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 
 	//ApCliEnable
 	i_val = 0;
-	p_str = nvram_wlan_get(is_aband, "sta_ssid");
+	p_str = auth_snapshot.sta_ssid;
 	if ((i_mode_x == 3 || i_mode_x == 4) && strlen(p_str) > 0)
 		i_val = 1;
 	if (get_apcli_sta_auto(is_aband))
@@ -2182,22 +2236,22 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	fprintf(fp, "ApCliSsid=%s\n", p_str);
 	fprintf(fp, "ApCliBssid=\n");
 
-	p_str = nvram_wlan_get(is_aband, "sta_auth_mode");
+	p_str = auth_snapshot.sta_auth_mode;
 	if (!strcmp(p_str, "psk"))
 	{
-		if (nvram_wlan_get_int(is_aband, "sta_wpa_mode") == 1)
+		if (auth_snapshot.sta_wpa_mode == 1)
 			fprintf(fp, "ApCliAuthMode=%s\n", "WPAPSK");
 		else
 			fprintf(fp, "ApCliAuthMode=%s\n", "WPA2PSK");
-		
+
 		//EncrypType
-		p_str = nvram_wlan_get(is_aband, "sta_crypto");
+		p_str = auth_snapshot.sta_crypto;
 		if (!strcmp(p_str, "tkip"))
 			fprintf(fp, "ApCliEncrypType=%s\n", "TKIP");
 		else
 			fprintf(fp, "ApCliEncrypType=%s\n", "AES");
-		
-		fprintf(fp, "ApCliWPAPSK=%s\n", nvram_wlan_get(is_aband, "sta_wpa_psk"));
+
+		fprintf(fp, "ApCliWPAPSK=%s\n", auth_snapshot.sta_wpa_psk);
 	}
 	else
 	{
