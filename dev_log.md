@@ -1,3 +1,8 @@
+## 2026-12-04 — Align safe-remove checker with fail-closed stop gate
+
+- Exact-head USB storage hotplug run #47247513214 on `ba31425b7f02a238097a4e7cf7cdb49aa62a3af5` passed the full caller-graph/lock-order checker and all compiled tri-state policy cases, then failed in `scripts/check_storage_safe_remove.py`. Its shared start/stop assertion still required the old `if (need_restart_fw)` condition after the stop path was intentionally tightened to `if (need_restart_fw && !firewall_refresh_blocked)`.
+- Updated the standalone checker to distinguish start and stop gates and explicitly assert FTP/Transmission/Aria final-state blockers. No production source changed. Exact-head rerun required; no full firmware or hardware PASS claimed.
+
 ## 2026-12-04 — Normalize multiline storage firewall assertion whitespace
 
 - Exact-head USB storage hotplug run #47246986895 on `0a654f01e0c88f2194ce3b64bdb348ddd79c233e` reached the final source-contract checker and failed at the Transmission/Aria refresh-call assertion. The production calls intentionally place the first argument on the line after the opening parenthesis; the checker collapsed newlines to spaces but its expected string omitted that space. This was a checker false negative, not a C policy-test or source failure.

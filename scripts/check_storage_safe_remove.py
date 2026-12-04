@@ -987,11 +987,23 @@ for signature, label in (("restart_torrent(void)", "Transmission"),
 storage_stop = body(storage, "stop_stor_apps(void)")
 storage_start = body(storage, "start_stor_apps(void)")
 for function, label in ((storage_stop, "stop"), (storage_start, "start")):
+    refresh_gate = ("if (need_restart_fw && !firewall_refresh_blocked)"
+                    if label == "stop" else "if (need_restart_fw)")
     require('nvram_match("ftpd_wopen"' not in function and
             'nvram_match("fw_enable_x"' not in function and
-            "if (need_restart_fw)" in function and
+            refresh_gate in function and
             "firewall_status = restart_firewall();" in function,
             "storage " + label + " must rebuild firewall from checked configuration")
+
+require("firewall_refresh_blocked = 0;" in storage_stop and
+        "storage_service_stop_firewall_refresh_allowed(ftp_final_presence)" in storage_stop and
+        "if (need_restart_fw && !firewall_refresh_blocked)" in storage_stop,
+        "storage stop firewall refresh must be blocked while any dynamic-mapping daemon remains active or unknown")
+for daemon in ("torrent", "aria"):
+    require("{}_initial_presence = is_{}_run();".format(daemon, daemon) in storage_stop and
+            "{}_final_presence = is_{}_run();".format(daemon, daemon) in storage_stop and
+            "storage_service_stop_firewall_refresh_allowed({}_final_presence)".format(daemon) in storage_stop,
+            "storage stop must gate shared firewall refresh on final {} presence".format(daemon))
 ftp_stop_reconcile = body(ftp_policy, "ftp_storage_stop_needs_firewall_refresh(")
 require("ftp_stop_status = stop_ftp_locked(&ftp_final_presence);" in storage_stop and
         "stop_status = storage_service_stop_status_merge(stop_status, ftp_stop_status);" in storage_stop and
