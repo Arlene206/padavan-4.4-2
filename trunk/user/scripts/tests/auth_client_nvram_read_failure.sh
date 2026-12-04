@@ -240,9 +240,7 @@ for status_stage in "$TEST_ROOT/storage"/.scutclient-status.*; do
 	[ ! -e "$status_stage" ] && [ ! -L "$status_stage" ] || fail "status staging file leaked"
 done
 [ ! -s "$MKTEMP_LOG" ] || fail "SCUTClient production scripts invoked disabled mktemp"
-# MentoHUST separately uses mktemp; restore its normal host applet after all
-# SCUTClient paths have been checked with the deliberately failing stub.
-rm -f "$TEST_ROOT/bin/mktemp"
+# Keep the deliberately failing mktemp stub first in PATH for MentoHUST too.
 
 NVRAM_FAIL_KEY=wan_ifname
 export NVRAM_FAIL_KEY
@@ -257,10 +255,7 @@ if grep -Fq 'bin_scutclient -o' "$START_LOG"; then
 	fail "SCUT ran logout with an unchecked empty interface"
 fi
 
-# MentoHUST's separate config staging still uses mktemp; restore the normal
-# mocked PATH after verifying SCUT's mktemp-free path.
-PATH="$AUTH_TEST_PATH"
-export PATH
+# The no-mktemp stub remains first in PATH throughout MentoHUST startup tests.
 
 run_mentohust_fail_case() {
 	key=$1
@@ -329,5 +324,35 @@ grep -Fqx 'Nic=' "$MENTOHUST_CONF_FILE" ||
 	fail "MentoHUST did not preserve empty interface fallback semantics"
 grep -Fqx 'Service=' "$MENTOHUST_CONF_FILE" ||
 	fail "MentoHUST did not preserve empty optional mapping semantics"
+
+[ ! -s "$MKTEMP_LOG" ] || fail "MentoHUST config generation invoked disabled mktemp"
+for config_stage in "$TEST_ROOT/missing-keys"/.mentohust.conf.stage.*; do
+	[ ! -e "$config_stage" ] && [ ! -L "$config_stage" ] || fail "MentoHUST private config staging directory leaked"
+done
+
+# A world-writable non-sticky destination parent permits another UID to
+# replace staged paths; config generation must refuse it before publication.
+UNSAFE_CONF_DIR="$TEST_ROOT/unsafe-config-parent"
+UNSAFE_STORAGE_DIR="$TEST_ROOT/unsafe-config-storage"
+mkdir -p "$UNSAFE_CONF_DIR" "$UNSAFE_STORAGE_DIR"
+chmod 777 "$UNSAFE_CONF_DIR"
+MENTOHUST_CONF_FILE="$UNSAFE_CONF_DIR/mentohust.conf"
+MENTOHUST_BIN_CONF_FILE="$UNSAFE_STORAGE_DIR/mentohust.conf"
+MENTOHUST_NIC=eth2.1
+NVRAM_FAIL_KEY=
+export MENTOHUST_CONF_FILE MENTOHUST_BIN_CONF_FILE MENTOHUST_NIC NVRAM_FAIL_KEY
+: > "$START_LOG"
+if sh "$MENTOHUST_SOURCE" start >"$TEST_ROOT/mentohust-unsafe-parent.log" 2>&1; then
+	fail "MentoHUST accepted a world-writable non-sticky config parent"
+else
+	status=$?
+	[ "$status" -eq 1 ] || fail "unsafe MentoHUST config parent returned $status"
+fi
+[ ! -e "$MENTOHUST_CONF_FILE" ] || fail "unsafe MentoHUST config parent received a published config"
+[ ! -L "$MENTOHUST_BIN_CONF_FILE" ] || fail "unsafe MentoHUST config parent received a config link"
+[ ! -s "$START_LOG" ] || fail "MentoHUST launched with an unsafe config parent"
+for config_stage in "$UNSAFE_CONF_DIR"/.mentohust.conf.stage.*; do
+	[ ! -e "$config_stage" ] && [ ! -L "$config_stage" ] || fail "unsafe config parent left a staging directory"
+done
 
 echo "SCUT and MentoHUST checked NVRAM reads fail closed and preserve absent-key behavior: PASS"

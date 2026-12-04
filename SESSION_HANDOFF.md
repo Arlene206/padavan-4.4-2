@@ -1,29 +1,28 @@
 # Cross-session execution mandate
 
-Continue the same autonomous main-branch developer workflow. Restore the startup protocol once, then prioritize production fixes and focused regression coverage. For each task: source → test → atomic Git tree/commit → non-force main update with exact expected SHA → exact-SHA Actions. Never force-push, create routine branches/PRs, or alter the frozen backup. Re-fetch main before every write because other workers advance it rapidly.
+Continue the same autonomous main-branch developer workflow. Startup recovery has already been completed this session; do not repeat audits. Prioritize source-backed fixes and focused regression tests. Each task uses one complete Git tree/commit and a non-force expected-SHA main update. Never force-push, create routine branches/PRs, or change the frozen backup. Re-fetch main before every write because other workers advance it concurrently.
 
 ## Current state
 
-- Main baseline includes Entware ash compatibility de567f025f1928833f62a8d2abfc6b0053dc3154, shared process-helper compatibility 3f6017487687805721f624d62824cbda1683e0c9, Aria2/Transmission/Dropbear changes 1319fac8c5163136582bba9763b3aaa088e27108, 7d27b361f13cc7dbca0ffeb8772b7a27b5435442, 50d3bf5ae4d4dfb6e6cc9dcef236d3b875346906, Entware fixture rewrite a19c76e869a9a8fe839d35e666b60caa002c1e65, and WireGuard ash compatibility 38e0b27231b09ad2a5ada3c0e182ca166083a91d.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged and read-only.
-- Entware Process run #47389141898 on a19c76e and descendant #47389568448 on 38e0b27 both failed at the new offline bootstrap test because wget.log was never created. The initial broad /opt substitution was narrowed by a19c76e but the failure remained. Diagnostic output was added by b5bd28563df4b00426eedad1d63a34580d548d34; Process run #47389854028 was in progress at checkpoint. Read its failing step output before changing production code.
-- XY-C1 #47389141888 on a19c76e completed SUCCESS, including Build, TRX verification and artifact upload. This is a target build result for that source-input SHA; no router hardware validation.
-- WireGuard lifecycle #47389568988, WireGuard config security #47389568583 and Process inventory #47389568620 passed on 38e0b27. XY-C1 #47389568982 was pending at last checkpoint.
-- Dropbear dedicated run #47389252344 on 4c7c7a6 failed because test-only stat() mocked calls used command stat while the same regression deliberately shadows command(). This test-harness coupling is being corrected; production Dropbear code is unchanged.
-- No physical router was tested; hardware/runtime L4 remains NOT VERIFIED.
+- Baseline parent for MentoHUST staging change: 20600dd853af3b349f62ae761b45fc9e40f2731f. Recent main-only fixes include Entware ash/bootstrap + its fixture corrections (de567f0, a19c76e, b5bd285, cfc6d95), Dropbear optional command removal and regression isolation (50d3bf5, fea59db), shared process-helper/Aria2/Transmission ash fixes (3f60174, 1319fac, 7d27b36), WireGuard PATH lookup (38e0b27), AdGuardHome ip6tables probing (21d8bfe), and Shadowsocks no-command compatibility (470bd20).
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807, unchanged and read-only.
+- Exact Process run #47390437501 on cfc6d95 completed SUCCESS; XY-C1 #47390437146 on the same SHA completed SUCCESS; Dropbear dedicated lifecycle #47390245275 on fea59db completed SUCCESS. These verify their recorded exact SHAs; no physical device testing.
+- The common BusyBox config trunk/configs/boards/busybox.config has CONFIG_MKTEMP unset. MentoHUST still used mktemp for its first-start plaintext config; auth_client_nvram_read_failure.sh previously restored the normal host PATH before MentoHUST, explicitly leaving this target-compatibility gap untested.
+- This commit replaces that dependency with exclusive private sibling staging and adds a no-mktemp regression; exact-head Process/XY-C1 results are pending.
+- Hardware/runtime L4 remains NOT VERIFIED.
 
 ## Active task
 
-### Dropbear no-command fixture
+### MentoHUST first-start config staging
 
-Capture the real host stat executable before the regression shadows command(), then use that path inside the fixture's stat() wrapper. This keeps the regression isolated from its test-helper implementation while still exercising Dropbear process scanning without the optional ash builtin.
+Do not depend on the disabled mktemp applet. Create an exclusive same-parent private staging directory with bounded attempts, verify 0700, create the config mode 0600, atomically rename into place, and clean the staging directory. Reject a group/world-writable parent without sticky bit. The auth regression keeps the failing mktemp stub active for MentoHUST and checks both successful publication and unsafe-parent refusal.
 
 ## Exact next actions
 
-1. Validate the Dropbear fixture correction on its exact-head dedicated lifecycle workflow and Process run; inspect failure logs rather than relying on syntax checks.
-2. Read Entware's new failure diagnostics from Process run #47389854028. Repair the fixture only after identifying why the updater exits before invoking wget; keep transport validation fail-closed.
-3. Poll XY-C1 #47389568982 and require Build, TRX verification and artifact upload all succeed on the same source SHA before claiming L3.
-4. Continue with a distinct source-backed stability issue once these failures are closed. Preserve the frozen backup and keep physical L4 NOT VERIFIED.
+1. Check exact-head Process run for MentoHUST source and auth_client_nvram_read_failure.sh; inspect the step/logs and fix any regression before calling it PASS.
+2. Check the same source-input SHA XY-C1 Build, TRX verification and artifact upload; claim L3 only if all three complete successfully on that SHA.
+3. Update the MentoHUST roadmap row only after exact-head regression evidence; then continue with another source-backed RC/network stability issue.
+4. Preserve the frozen backup and keep physical L4 NOT VERIFIED.
 
 
 ## Historical note

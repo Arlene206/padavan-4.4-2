@@ -53,9 +53,24 @@ func_restrict_private_config(){
 	return 0
 }
 
+func_cleanup_private_config_stage()
+{
+	local cleanup_file cleanup_dir cleanup_status
+	cleanup_file=$1
+	cleanup_dir=$2
+	cleanup_status=0
+	if [ -n "$cleanup_file" ]; then
+		if rm -f "$cleanup_file"; then :; else cleanup_status=1; fi
+	fi
+	if [ -n "$cleanup_dir" ]; then
+		if rmdir "$cleanup_dir"; then :; else cleanup_status=1; fi
+	fi
+	return "$cleanup_status"
+}
+
 func_gen_conf(){
 	local mapping nvram_name config_name value nic_value wan_ifname
-	local conf_tmp link_target newline carriage_return
+	local conf_tmp conf_dir conf_base conf_dir_mode conf_dir_mode_value conf_stage_dir conf_stage_dir_mode conf_stage_candidate conf_stage_attempt link_target newline carriage_return
 
 	# This path stores plaintext credentials; never follow a pre-existing symlink.
 	if [ -L "$conf_file" ] || [ -d "$conf_file" ]; then
@@ -104,19 +119,91 @@ func_gen_conf(){
 		fi
 	fi
 
-	# Keep the temporary file in the destination directory so rename is atomic.
-	conf_tmp=$(mktemp "$conf_file.XXXXXX") || {
-		func_log "Cannot create temporary MentoHUST config"
+	# CONFIG_MKTEMP is disabled in the firmware BusyBox configuration. Allocate
+	# a private sibling directory with exclusive mkdir, then publish by atomic
+	# same-filesystem rename. Shared writable parents require the sticky bit.
+	conf_dir=${conf_file%/*}
+	if [ "$conf_dir" = "$conf_file" ]; then
+		conf_dir=.
+	elif [ -z "$conf_dir" ]; then
+		conf_dir=/
+	fi
+	if [ ! -d "$conf_dir" ]; then
+		func_log "MentoHUST config parent is unavailable: $conf_dir"
+		return 1
+	fi
+	conf_dir_mode=$(stat -L -c '%a' "$conf_dir" 2>/dev/null) || {
+		func_log "Cannot inspect MentoHUST config parent permissions"
 		return 1
 	}
+	case "$conf_dir_mode" in
+		''|*[!0-7]*)
+			func_log "Invalid MentoHUST config parent permissions"
+			return 1
+			;;
+	esac
+	conf_dir_mode_value=$((0$conf_dir_mode))
+	if [ $((conf_dir_mode_value & 0022)) -ne 0 ] &&
+	   [ $((conf_dir_mode_value & 01000)) -eq 0 ]; then
+		func_log "Refusing shared writable MentoHUST config parent without sticky bit"
+		return 1
+	fi
+	conf_base=${conf_file##*/}
+	case "$conf_base" in
+		''|.|..)
+			func_log "Invalid MentoHUST config filename"
+			return 1
+			;;
+	esac
+	conf_stage_dir=
+	conf_stage_attempt=0
+	while [ "$conf_stage_attempt" -lt 64 ]; do
+		conf_stage_candidate="$conf_dir/.$conf_base.stage.$.$conf_stage_attempt"
+		if (umask 077; mkdir "$conf_stage_candidate" 2>/dev/null); then
+			conf_stage_dir=$conf_stage_candidate
+			break
+		fi
+		conf_stage_attempt=$((conf_stage_attempt + 1))
+	done
+	if [ -z "$conf_stage_dir" ]; then
+		func_log "Cannot create private MentoHUST config staging directory"
+		return 1
+	fi
+	if ! chmod 700 "$conf_stage_dir"; then
+		func_log "Cannot secure private MentoHUST config staging directory"
+		func_cleanup_private_config_stage "" "$conf_stage_dir" ||
+			func_log "Cannot clean failed MentoHUST config staging directory"
+		return 1
+	fi
+	conf_stage_dir_mode=$(stat -L -c '%a' "$conf_stage_dir" 2>/dev/null) || {
+		func_log "Cannot verify private MentoHUST config staging directory"
+		func_cleanup_private_config_stage "" "$conf_stage_dir" ||
+			func_log "Cannot clean failed MentoHUST config staging directory"
+		return 1
+	}
+	if [ "$conf_stage_dir_mode" != 700 ]; then
+		func_log "MentoHUST config staging directory is not mode 0700"
+		func_cleanup_private_config_stage "" "$conf_stage_dir" ||
+			func_log "Cannot clean failed MentoHUST config staging directory"
+		return 1
+	fi
+	conf_tmp="$conf_stage_dir/$conf_base"
+	if ! (umask 077; set -C; : > "$conf_tmp") 2>/dev/null; then
+		func_log "Cannot create private MentoHUST config file"
+		func_cleanup_private_config_stage "" "$conf_stage_dir" ||
+			func_log "Cannot clean failed MentoHUST config staging directory"
+		return 1
+	fi
 	if ! chmod 600 "$conf_tmp"; then
 		func_log "Cannot restrict temporary MentoHUST config permissions"
-		rm -f "$conf_tmp"
+		func_cleanup_private_config_stage "$conf_tmp" "$conf_stage_dir" ||
+			func_log "Cannot clean failed MentoHUST config staging directory"
 		return 1
 	fi
 	if ! printf '[MentoHUST]\n' > "$conf_tmp"; then
 		func_log "Cannot write MentoHUST config header"
-		rm -f "$conf_tmp"
+		func_cleanup_private_config_stage "$conf_tmp" "$conf_stage_dir" ||
+			func_log "Cannot clean failed MentoHUST config staging directory"
 		return 1
 	fi
 
@@ -152,38 +239,50 @@ func_gen_conf(){
 		else
 			nvram_status=$?
 			func_log "MentoHUST config generation aborted after NVRAM read failure: $nvram_name"
-			rm -f "$conf_tmp"
+			func_cleanup_private_config_stage "$conf_tmp" "$conf_stage_dir" ||
+			func_log "Cannot clean failed MentoHUST config staging directory"
 			return "$nvram_status"
 		fi
 		case "$value" in
 			*"$newline"*|*"$carriage_return"*)
 				func_log "Rejecting line break in MentoHUST setting: $nvram_name"
-				rm -f "$conf_tmp"
+				func_cleanup_private_config_stage "$conf_tmp" "$conf_stage_dir" ||
+			func_log "Cannot clean failed MentoHUST config staging directory"
 				return 1
 				;;
 		esac
 		if ! printf '%s=%s\n' "$config_name" "$value" >> "$conf_tmp"; then
 			func_log "Cannot write MentoHUST setting: $nvram_name"
-			rm -f "$conf_tmp"
+			func_cleanup_private_config_stage "$conf_tmp" "$conf_stage_dir" ||
+			func_log "Cannot clean failed MentoHUST config staging directory"
 			return 1
 		fi
 	done
 
 	if ! chmod 600 "$conf_tmp"; then
 		func_log "Cannot finalize private MentoHUST config permissions"
-		rm -f "$conf_tmp"
+		func_cleanup_private_config_stage "$conf_tmp" "$conf_stage_dir" ||
+			func_log "Cannot clean failed MentoHUST config staging directory"
 		return 1
 	fi
 	if [ -L "$conf_file" ] || [ -d "$conf_file" ]; then
 		func_log "MentoHUST config destination changed during generation"
-		rm -f "$conf_tmp"
+		func_cleanup_private_config_stage "$conf_tmp" "$conf_stage_dir" ||
+			func_log "Cannot clean failed MentoHUST config staging directory"
 		return 1
 	fi
 	if ! mv -f "$conf_tmp" "$conf_file"; then
 		func_log "Cannot atomically publish MentoHUST config"
-		rm -f "$conf_tmp"
+		func_cleanup_private_config_stage "$conf_tmp" "$conf_stage_dir" ||
+			func_log "Cannot clean failed MentoHUST config staging directory"
 		return 1
 	fi
+	if ! func_cleanup_private_config_stage "" "$conf_stage_dir"; then
+		func_log "Cannot remove MentoHUST config staging directory after publication"
+		return 1
+	fi
+	conf_tmp=
+	conf_stage_dir=
 	if ! func_restrict_private_config "$conf_file"; then
 		return 1
 	fi

@@ -1,3 +1,10 @@
+## 2026-12-04 — Remove MentoHUST dependency on disabled BusyBox mktemp
+
+- The shared firmware BusyBox config explicitly has CONFIG_MKTEMP unset. MentoHUST's first-start config generation still called mktemp, and the existing auth regression deliberately restored the host PATH before MentoHUST because of that known gap. A clean first install could not generate its private config on the target.
+- Replace mktemp with bounded exclusive mkdir allocation of a private mode-0700 sibling staging directory, create the config mode 0600, retain same-filesystem atomic rename, and clean the staged file/directory on every error path. Refuse group/world-writable non-sticky config parents to prevent external replacement of staged paths.
+- Extend auth_client_nvram_read_failure.sh to keep its failing mktemp stub active during MentoHUST startup, assert no mktemp invocation or staging leak, and reject an unsafe shared-writable parent. The existing Process workflow already executes this test.
+- Parent main: 20600dd853af3b349f62ae761b45fc9e40f2731f. Exact-head Process and XY-C1 Actions for THIS COMMIT pending; no physical router test has been run (L4 NOT VERIFIED).
+
 ## 2026-12-04 — Decouple Dropbear stat mock from ash command builtin
 
 - Dedicated Dropbear lifecycle run #47389252344 on 4c7c7a6 failed when the test deliberately shadowed command() but its own stat() wrapper still delegated to command stat. That caused host-side process-fixture stat calls to return 127; the production scanner itself invokes stat directly.
