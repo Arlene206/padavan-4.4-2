@@ -83,8 +83,14 @@ for workflow in (process_workflow,xy_workflow):
     assert "Compile and run RWFS UBI attach and mount fail-closed policy regression" in workflow
 assert "int rwfs_mount_status;" in router_init
 assert "rwfs_mount_status = mount_rwfs_partition();" in router_init
+assert "boot_services_status = nvram_restore_optional_status;" in router_init
 assert "boot_services_status = rc_first_service_start_status(" in router_init
-assert "rwfs_mount_status, boot_modules_status" in router_compact
+assert "boot_services_status, rwfs_mount_status" in router_compact
+assert "boot_services_status, boot_modules_status" in router_compact
+restore_merge = router_compact.index("boot_services_status = nvram_restore_optional_status;")
+rwfs_merge = router_compact.index("boot_services_status, rwfs_mount_status", restore_merge)
+modules_merge = router_compact.index("boot_services_status, boot_modules_status", rwfs_merge)
+assert restore_merge < rwfs_merge < modules_merge
 assert "int optware_start_status = start_rwfs_optware();" in router_init
 assert "boot_services_status, optware_start_status" in router_compact
 assert router_compact.index("start_rwfs_optware();") < router_compact.index(

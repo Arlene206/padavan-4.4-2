@@ -80,11 +80,16 @@ for group in ("load_mmc_modules()", "load_usb_modules()", "load_ata_modules()",
               "load_crypto_modules()", "load_ipset_modules()"):
     assert f"boot_modules_status, {group});" in init, f"init_router must aggregate {group}"
 assert "rwfs_mount_status = mount_rwfs_partition();" in init
+assert "int nvram_restore_optional_status = 0;" in init
+assert "nvram_restore_defaults(&nvram_restore_optional_status)" in init
+assert "boot_services_status = nvram_restore_optional_status;" in init
 assert "boot_services_status = rc_first_service_start_status(" in init
-assert "rwfs_mount_status, boot_modules_status);" in " ".join(init.split())
 assert "one or more unavailable hardware modules" in init
 
 normalized_init = " ".join(init.split())
+assert "boot_services_status, rwfs_mount_status);" in normalized_init
+assert "boot_services_status, boot_modules_status);" in normalized_init
+assert normalized_init.index("boot_services_status = nvram_restore_optional_status;") < normalized_init.index("boot_services_status, rwfs_mount_status);") < normalized_init.index("boot_services_status, boot_modules_status);")
 for name, call in (
     ("detect_link_start_status", "start_detect_link()"),
     ("detect_internet_start_status", "start_detect_internet(0)"),
