@@ -1,3 +1,11 @@
+## 2026-12-04 — Require checked IPv6 selectors for PPP launch and callbacks
+
+- Production commit `1eedb5730470c0e5b425b3beb8d01a1381e37e7d` adds a pure PPP IPv6CP resolver plus regression tests. PPP startup now checks `is_wan_ipv6_type_sit_status()` for every IPv6-enabled build and reads `is_wan_ipv6_if_ppp_status()` only for native IPv6. A read/parse failure aborts before L2TP/PPP process stops, callback-generation changes or options-file publication. Disabled and tunnel modes preserve the historical no-IPv6CP behavior; a missing interface selector keeps the checked API's PPP default.
+- The IPv6 workflow now watches `net_ppp.c`, the PPP option policy/test and compiles the new tests with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan. Exact-head IPv6 workflow #47320763642 passed all three C regression binaries and the checked-read source integration script. PPP options cleanup #47320763812 also passed.
+- Follow-up production commit `dbf6b8c253b196505f07910d21294416ec104a3e` fixes the later `ipv6up_main()` callback: an unreadable WAN interface selector now prevents IPv6 interface setup and releases the callback lock while preserving the read error. `ipv6down_main()` keeps the compatibility fallback for best-effort teardown of an existing session.
+- Exact-head current `dbf6b8c` passes: IPv6 checked-read #47321066329, PPP options file #47321066135, process lifecycle #47321066272, process inventory #47321066160, AP/router #47321066226, WAN route #47321066145, VPN lifecycle #47321066165, WAN DHCP callback #47321066152 and HTTPD security #47321066283.
+- NVRAM transaction audit #47321066167 and XY-C1 firmware validation #47321066303 were still in progress at the handoff checkpoint. XY-C1/L3 and physical router/L4 remain unverified until their exact current-head jobs complete. No local firmware build is claimed.
+
 ## 2026-12-04 — Update optional-app checker for status-returning AliDDNS start
 
 - Parent: 4ffcc5d61bcf1882eea0e8a557deef49543455a7; checker and live handoff records are committed together as THIS COMMIT.

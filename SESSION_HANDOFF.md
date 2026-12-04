@@ -4,27 +4,28 @@ Continue main-only engineering with small atomic production fixes, regression co
 
 ## Current repository state
 
-- Parent before this checker-only correction: 4ffcc5d61bcf1882eea0e8a557deef49543455a7; updated optional-app source contract, dev log and handoff are one atomic commit: THIS COMMIT.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807 (read-only). Legacy PR #1 remains closed.
-- Recent production fixes preserved: Ralink exact factory reads 8b0c869; WPS PIN write status a19fbc1; factory MAC/country/PIN validation d46dc11; AliDDNS startup error propagation 4ffcc5d.
-- Exact-head Process umbrella #47317933460 on 4ffcc5d failed after all relevant GNU89/ASan and shell regressions passed. Failure was a stale source assertion in scripts/check_optional_app_start_status.py, still expecting former if (aliddns_mode == 1) after the production API became int-returning with disabled early return. Corrected in THIS COMMIT; no new production change.
-- Confirmed PASS on 4ffcc5d: Process inventory #47317933221, AI docs #47317933157, AliDDNS signed API transport #47317933292, AP/router #47317934242, FRP lifecycle #47317933064 and Inadyn lifecycle #47317932749. Process umbrella requires rerun on the new checker SHA.
-- XY-C1 #47317932757 on 4ffcc5d was at Build XY-C1 (TRX/artifact pending); no L3 for that SHA yet.
-- XY-C1 #47315911482 on production SHA d46dc11 has now passed Build, TRX and artifact upload; L3 VERIFIED for d46dc11. Also L3 VERIFIED for 8b0c869 (#47314492386) and a19fbc1 (#47315054983). These results do not validate 4ffcc5d or later production inputs.
-- start_aliddns() now propagates checked NVRAM and launcher status; firmware rollback preserves the original startup error unless its postcondition confirms the daemon RUNNING.
+- Live main at this checkpoint: `dbf6b8c253b196505f07910d21294416ec104a3e`. Its parent is `1eedb5730470c0e5b425b3beb8d01a1381e37e7d`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only). Legacy PR #1 remains closed and unmerged.
+- `1eedb573` fixes PPP IPv6CP option generation. Before stopping L2TP/PPP, advancing callback generation or opening the PPP options file, it uses checked IPv6 service-type and (native mode only) WAN-interface selectors. Read failures now refuse launch instead of being collapsed into “no IPv6CP” or “PPP by default”. The resolver is unit-tested; the IPv6 workflow compiles it with GNU89, warnings-as-errors, ASan and UBSan.
+- `dbf6b8c` closes the related callback gap: `ipv6up_main()` now uses the checked WAN-interface selector and releases its session lock before returning an error on an unreadable selector. `ipv6down_main()` deliberately retains the compatibility fallback so a teardown callback still attempts cleanup for an existing PPP IPv6 session.
+- Exact-head PASS on `1eedb573`: IPv6 service-type regression #47320763642 (including the new PPP IPv6CP unit binary and source checker), PPP options-file stability #47320763812, Process lifecycle regression #47320763625, Process inventory #47320763579, AP/router #47320763647, WAN route #47320763644, VPN server #47320763788, WAN DHCP callback #47320763707, HTTPD security #47320763641, handoff documentation #47320763689, and workflow-size guard #47320763634.
+- Exact-head PASS on current `dbf6b8c`: IPv6 checked-read regression #47321066329, PPP options-file stability #47321066135, Process lifecycle regression #47321066272, Process inventory #47321066160, AP/router #47321066226, WAN route #47321066145, VPN server #47321066165, WAN DHCP callback #47321066152, and HTTPD security #47321066283.
+- Current-head Actions still pending at last poll: NVRAM transaction boundary audit #47321066167; XY-C1 firmware validation #47321066303 (cross-build stage in progress). Earlier SHA `1eedb573` also had NVRAM audit #47320763570 and XY-C1 #47320763683 pending. No conclusion is inferred from in-progress jobs.
+- The initial AliDDNS source correction remains `4ffcc5d`; checker alignment is `bf0e529`. Neither is superseded by this PPP work.
 
 ## Exact next actions
 
-1. Poll Actions on THIS COMMIT; ensure Process umbrella now passes the corrected optional-app checker. Inspect any failure log before editing source.
-2. Poll XY-C1 #47317932757 for exact 4ffcc5d Build/TRX/artifact. If pending, continue independent source review.
-3. Continue a distinct reproducible P1 service/RC lifecycle issue or network-state defect from REFACTOR_ROADMAP.md; do not reopen completed Ralink or AliDDNS slices.
-4. Every write: refetch live main, build all blobs + one complete tree + one logical commit, and update with force:false plus exact expected_sha. Preserve concurrent work and never touch backup.
+1. Poll current-head NVRAM audit #47321066167 and XY-C1 #47321066303. Inspect logs/artifacts if either fails; do not infer firmware validation from host tests.
+2. When the NVRAM audit finishes, review its raw userland ioctl/kernel-caller output for an actionable state-changing defect. Do not repeat the already-passed checked-integer and source checks.
+3. Continue a distinct reproducible P1 fix from the remaining service/RC lifecycle or WAN network path. The startup protocol, service-start aggregation, WAN bring-up/teardown, IPv6 teardown, USB modem QMI lifecycle and PPP session lifecycle have already received focused review in this session; avoid repeating those audits without new evidence.
+4. For every write, refresh live main, create all changed blobs and one complete tree/commit, then update main with `force:false` and the exact `expected_sha`. No force push and no backup-branch writes.
 
 ## Validation limits
 
-- The Process failure on 4ffcc5d was a checker mismatch, not a production-source/test runtime failure; corrected here but this commit requires a fresh exact-head run.
-- 4ffcc5d XY-C1 was Build in progress, TRX/artifact pending at last poll. L3 is NOT VERIFIED for it.
-- Physical router L4 remains NOT VERIFIED.
+- The PPP policy and source-integration regressions passed exact-head Actions on both production commits `1eedb573` and `dbf6b8c`.
+- XY-C1 firmware build/TRX/artifact validation is still pending for current main `dbf6b8c`; L3 is NOT VERIFIED for this SHA.
+- No physical router test was performed. L4 remains NOT VERIFIED.
+- The current code changes were validated through GitHub Actions; no local full firmware toolchain or physical-device result is claimed.
 
 ## Historical note
 
