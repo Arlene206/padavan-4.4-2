@@ -1,3 +1,10 @@
+## 2026-12-04 — Clean AP publisher staging after destination substitution
+
+- Both identical `ap_publish_tmp_config()` copies detected a final-component symlink/non-regular destination after staging but returned without removing the private stage file and directory. A destination replacement at that check could therefore leak the stage directory on each rejected publish.
+- On the unsafe-destination branch, clean the process-owned private stage and remove only the still-empty, still-owned initial placeholder; the cleanup helper refuses to remove a symlink or non-regular replacement.
+- Add an injected test producer that swaps the destination to a symlink after stage content is written; assert rejection, preservation of the referent and zero leaked stage directories. Move the test EXIT cleanup trap immediately after TMP_DIR creation.
+- Parent main `002e7c4062f12761ce5529d0eaf47a90cfbda4ec`; Process lifecycle AP steps #100/#101 and integration #119 passed on that parent. XY-C1 #47413616685 was at Build #43, TRX/artifact pending; the new source SHA needs exact-head validation. Frozen backup unchanged; hardware L4 NOT VERIFIED.
+
 ## 2026-12-04 — Enforce sticky /tmp throughout AP scan worker
 
 - The AP scan worker still checked /tmp type and symlinks but did not require sticky-bit protection on config publication, lock allocation, scratch creation or cleanup.

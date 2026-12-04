@@ -146,6 +146,8 @@ ap_publish_tmp_config()
 	fi
 	if [ -L "$_ap_publish_destination" ] ||
 	   { [ -e "$_ap_publish_destination" ] && [ ! -f "$_ap_publish_destination" ]; }; then
+		ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
+		ap_cleanup_new_config_placeholder >/dev/null 2>&1 || :
 		logger -t "AP 中继" "拒绝替换不安全的配置目标：$_ap_publish_destination"
 		return 1
 	fi
@@ -406,6 +408,8 @@ ap_publish_tmp_config()
 	fi
 	if [ -L "$_ap_publish_destination" ] ||
 	   { [ -e "$_ap_publish_destination" ] && [ ! -f "$_ap_publish_destination" ]; }; then
+		ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
+		ap_cleanup_new_config_placeholder >/dev/null 2>&1 || :
 		logger -t "AP 中继" "拒绝替换不安全的配置目标：$_ap_publish_destination"
 		return 1
 	fi

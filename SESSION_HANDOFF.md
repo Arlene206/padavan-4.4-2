@@ -1,27 +1,25 @@
 # Cross-session execution mandate
 
-Continue autonomous main-branch development with source-backed fixes, focused regressions, full-tree atomic commits and expected-SHA non-force updates. Startup recovery is complete; do not repeat completed audits. Keep the frozen backup immutable.
+Continue autonomous main-branch development with source-backed fixes, focused regressions, atomic full-tree commits and expected-SHA non-force ref updates. Startup recovery is complete; do not repeat completed audits. Frozen backup remains immutable.
 
 ## Current state
 
-- Main parent for AP worker sticky-/tmp hardening and regression repair: 290b79f71f57e2139b0e96677f78a9ff0aa9913a; frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- AP scan-config/lock fixture was corrected in 22bafaa; scratch isolation and AP blacklist protections are in 87878fc/16d5c9e/1c5a771. Exact Process lifecycle AP checks passed on 1c5a771.
-- AP relay destination owner/sticky-/tmp checks are in fdd95b7. Its Process lifecycle run failed at integration step #119 because the checker expects an explicit final-component symlink/non-regular guard inside each ap_publish_tmp_config() copy; this commit restores that guard before the atomic rename.
-- Commit d019c40 added fail-closed checking for incomplete generated sh_apauto heredoc writes; 290b79f corrected its AWK ordering assertion. The regression also referenced TMP_DIR before assignment under set -u; this slice moves initialization ahead of its first use.
-- The worker config publisher, lock allocator and scratch workspace lacked sticky-/tmp requirements. Current slice reuses the AP relay owner-verification helper for source/destination configs, atomically reserves a missing destination, and requires sticky /tmp for publishing, lock creation, scratch allocation and cleanup.
-- Exact 290b79f Actions: Process lifecycle #47413209851 and XY-C1 #47413209739 were in progress at last poll; companion HTTPD/select/AI docs/802.1x/UDP/NFQUEUE checks reported success.
-- Hardware/router runtime L4 NOT VERIFIED.
+- Main before this slice: `002e7c4062f12761ce5529d0eaf47a90cfbda4ec`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- AP monitor-heredoc generation now fails closed on a failed write. AP worker scan-config/lock publication, private scratch and blacklist paths require sticky /tmp; duplicated top-level/generated AP publisher helpers are byte-identical.
+- Exact Process lifecycle run #47413616772 on `002e7c4062f12761ce5529d0eaf47a90cfbda4ec` passed, including AP steps #100 (monitor lock cleanup) and #101 (stock-script migration), plus the later integration gate #119. Process inventory #47413616883, AI handoff #47413616834, HTTPD #47413616760, MiniUPnP select #47413616830, UDP #47413616722, NFQUEUE #47413616792 and 802.1x #47413616890 also passed on this exact SHA.
+- Source review found a cleanup gap in both identical copies of `ap_publish_tmp_config()`: if the final pre-rename destination check detects a symlink or non-regular replacement, the function returned without deleting its private stage file/directory. This slice cleans that owned stage and any still-owned empty placeholder before returning, and adds an injected destination-swap regression that verifies the symlink referent remains unchanged and the stage directory is gone. The regression now registers its EXIT cleanup trap immediately after allocating its private workspace.
+- Exact-source XY-C1 run #47413616685 on `002e7c4062f12761ce5529d0eaf47a90cfbda4ec` was IN_PROGRESS at Build #43; TRX #44 and artifact #45 were pending. The new AP production-source descendant requires its own XY-C1 Build/TRX/artifact run. Do not claim L3 until all three steps pass on the same SHA. Hardware/router runtime L4 remains NOT VERIFIED.
 
 ## Active task
 
-Validate AP monitor generation, publisher, scan lock and scratch tests plus exact-source XY-C1 Build/TRX/artifact.
+Validate the AP publisher destination-swap cleanup regression and complete same-SHA XY-C1 Build/TRX/artifact verification; then continue independent source-backed runtime review.
 
 ## Exact next actions
 
-1. Confirm Process lifecycle AP regression and integration checks pass on the new SHA.
-2. Require XY-C1 Build #43, TRX #44 and artifact #45 PASS on the same SHA containing current ap_script.sh and sh_ezscript.sh.
-3. Continue the next source-backed lifecycle/security defect; preserve duplicated publisher helper parity.
-4. Keep frozen backup 72f4f157a084f8184b9597ca5bf334b8080e5807 unchanged; hardware/runtime L4 NOT VERIFIED.
+1. Check the new exact-head Process lifecycle run, including AP steps #100/#101 and integration checks; inspect logs for any failure.
+2. Require XY-C1 Build #43, TRX #44 and artifact #45 all PASS on the identical new production SHA.
+3. Continue a distinct source-backed lifecycle/security slice while CI is pending; do not repeat completed AP audits.
+4. Keep the frozen backup unchanged; hardware/runtime L4 remains NOT VERIFIED.
 
 ## Historical note
 

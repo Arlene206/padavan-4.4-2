@@ -4,6 +4,7 @@ ROOT=$(CDPATH= cd -- "$(dirname "$0")/../../../.." && pwd)
 SOURCE="$ROOT/trunk/user/scripts/files/usr/bin/ap_script.sh"
 SCAN_SOURCE="$ROOT/trunk/user/scripts/files/usr/bin/sh_ezscript.sh"
 TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/ap-script-lock-test.XXXXXX")
+trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
 MONITOR_WRITE_HELPER="$TMP_DIR/ap-monitor-write-helper.sh"
 sed -n '/^ap_monitor_script_write_succeeded()$/,/^}/p' "$SOURCE" > "$MONITOR_WRITE_HELPER"
 [ -s "$MONITOR_WRITE_HELPER" ] || { echo "missing AP monitor write-status helper" >&2; exit 1; }
@@ -63,7 +64,6 @@ mv()
 	command mv "$@"
 }
 
-trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
 chmod 1777 "$TMP_DIR"
 [ -r "$SOURCE" ] || { echo "AP monitor source missing" >&2; exit 1; }
 sed -n \
@@ -139,6 +139,26 @@ AP_TEST_FAIL_PUBLISH_MOVE=0
 [ "$(cat "$TMP_DIR/ap2g5g.txt")" = "refreshed profile" ]
 [ "$(find "$TMP_DIR" -type d -name '.ap-script-config.stage.*' | wc -l)" -eq 0 ]
 [ "$(stat -c %a "$TMP_DIR/ap2g5g.txt")" = 600 ]
+
+# A destination swapped to a symlink after staging must fail closed and
+# release the private stage without following or removing the symlink.
+printf 'protected publish target\n' > "$TMP_DIR/protected"
+ap_test_swap_publish_destination()
+{
+	rm -f "$TMP_DIR/ap2g5g.txt"
+	ln -s "$TMP_DIR/protected" "$TMP_DIR/ap2g5g.txt"
+	printf 'unsafe staged profile\n'
+}
+rm -f "$TMP_DIR/ap2g5g.txt"
+if ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt" ap_test_swap_publish_destination; then
+	echo "publisher accepted a destination swapped to a symlink after staging" >&2
+	exit 1
+fi
+[ -L "$TMP_DIR/ap2g5g.txt" ]
+[ "$(cat "$TMP_DIR/protected")" = "protected publish target" ]
+[ "$(find "$TMP_DIR" -type d -name '.ap-script-config.stage.*' | wc -l)" -eq 0 ]
+rm -f "$TMP_DIR/ap2g5g.txt" "$TMP_DIR/protected"
+
 rm -f "$TMP_DIR/ap2g5g.txt"
 printf 'second profile\n' | ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt"
 [ "$(cat "$TMP_DIR/ap2g5g.txt")" = "second profile" ]
