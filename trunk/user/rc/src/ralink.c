@@ -731,6 +731,8 @@ typedef struct {
 	char country_code_5g[RALINK_AUTH_SELECTOR_SIZE];
 	char mac_mode[RALINK_AUTH_SELECTOR_SIZE];
 	char mac_list[RALINK_CONFIG_ACL_LIST_SIZE];
+	char wds_list[RALINK_CONFIG_ACL_LIST_SIZE];
+	int wds_count;
 	int access_policy;
 	int mac_count;
 	int guest_macrule;
@@ -854,6 +856,59 @@ ralink_config_snapshot_apcli_status(struct nvram_transaction *transaction,
 		status = ralink_config_wpa_psk_status(snapshot->sta_wpa_psk);
 
 	return status;
+}
+
+/*
+ * WDS peers are part of the driver configuration. Read the indexed list
+ * through the existing auth transaction rather than mac_conv()/nvram_safe_get(),
+ * and reject counts beyond the web UI's four-entry table.
+ */
+static int
+ralink_config_wds_snapshot_list(struct nvram_transaction *transaction,
+				int is_aband,
+				ralink_auth_config_snapshot_t *snapshot)
+{
+	const char *prefix = is_aband ? "wl" : "rt";
+	char key[32], raw[32], formatted[RALINK_CONFIG_ACL_MAC_SIZE];
+	size_t list_length = 0;
+	int key_length, include, status, i;
+
+	if (!transaction || !snapshot || (is_aband != 0 && is_aband != 1))
+		return EINVAL;
+
+	status = ralink_config_snapshot_int_default(
+		transaction, is_aband ? "wl_wdsnum_x" : "rt_wdsnum_x",
+		0, &snapshot->wds_count);
+	if (status != 0)
+		return status;
+	status = ralink_config_wds_count_status(snapshot->wds_count);
+	if (status != 0)
+		return status;
+
+	for (i = 0; i < snapshot->wds_count; ++i) {
+		key_length = snprintf(key, sizeof(key), "%s_wdslist_x%d", prefix, i);
+		if (key_length < 0 || (size_t)key_length >= sizeof(key))
+			return ENAMETOOLONG;
+
+		status = ralink_config_snapshot_text(
+			transaction, key, raw, sizeof(raw));
+		if (status != 0)
+			return status;
+		status = ralink_config_acl_mac_format(
+			raw, formatted, sizeof(formatted), &include);
+		if (status != 0)
+			return status;
+		if (!include)
+			continue;
+
+		status = ralink_config_acl_list_append(
+			snapshot->wds_list, sizeof(snapshot->wds_list),
+			&list_length, formatted);
+		if (status != 0)
+			return status;
+	}
+
+	return 0;
 }
 
 static int
@@ -1126,6 +1181,9 @@ ralink_config_auth_snapshot_status(int is_aband,
 			status = ralink_config_acl_snapshot_list(
 				&transaction, is_aband, snapshot);
 	}
+	if (status == 0)
+		status = ralink_config_wds_snapshot_list(
+			&transaction, is_aband, snapshot);
 
 	errno = 0;
 	if (nvram_transaction_end(&transaction) != 0)
@@ -2140,29 +2198,10 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 		p_str = "AES";
 	fprintf(fp, "WdsEncrypType=%s;%s;%s;%s\n", p_str, p_str, p_str, p_str);
 
-	//WdsList
-	list[0] = 0;
-	if (i_wds == 2 || i_wds == 3) {
-		char wlan_param[32], macbuf[24];
-		size_t list_len = 0;
-
-		snprintf(wlan_param, sizeof(wlan_param), "%s_%s", prefix, "wdslist_x");
-		i_num = nvram_wlan_get_int(is_aband, "wdsnum_x");
-		for (i = 0; i < i_num; i++) {
-			const char *mac = mac_conv(wlan_param, i, macbuf);
-			int item_len;
-
-			if (!mac || !*mac)
-				continue;
-			item_len = snprintf(list + list_len, sizeof(list) - list_len,
-					    "%s%s", (list_len > 0) ? ";" : "", mac);
-			if (item_len < 0 || (size_t)item_len >= sizeof(list) - list_len) {
-				list[list_len] = '\0';
-				break;
-			}
-			list_len += (size_t)item_len;
-		}
-	}
+	//WdsList (checked auth snapshot)
+	list[0] = '\0';
+	if (i_wds == 2 || i_wds == 3)
+		memcpy(list, auth_snapshot.wds_list, sizeof(list));
 	fprintf(fp, "WdsList=%s\n", list);
 
 	//WdsKey

@@ -93,6 +93,7 @@ def main() -> None:
     )
     auth_snapshot_compact = "".join(auth_snapshot.split())
     assert "ralink_config_snapshot_apcli_status(&transaction,is_aband,snapshot)" in auth_snapshot_compact
+    assert "ralink_config_wds_snapshot_list(&transaction,is_aband,snapshot)" in auth_snapshot_compact
     assert auth_snapshot_compact.index("ralink_config_snapshot_apcli_status") < auth_snapshot_compact.index("nvram_transaction_end")
     assert "nvram_transaction_begin(&transaction)" in auth_snapshot_compact
     snapshot_text = function_body(
@@ -198,6 +199,24 @@ def main() -> None:
         assert f"auth_snapshot.{value}" in apcli_output
     assert "nvram_wlan_get" not in apcli_output
     assert "nvram_safe_get" not in apcli_output
+
+    wds_snapshot = function_body(
+        source,
+        "ralink_config_wds_snapshot_list(struct nvram_transaction *transaction,",
+    )
+    wds_snapshot_compact = "".join(wds_snapshot.split())
+    assert 'is_aband?"wl_wdsnum_x":"rt_wdsnum_x"' in wds_snapshot_compact
+    assert "ralink_config_wds_count_status(snapshot->wds_count)" in wds_snapshot_compact
+    assert "ralink_config_snapshot_text(transaction,key,raw,sizeof(raw))" in wds_snapshot_compact
+    assert "ralink_config_acl_mac_format(" in wds_snapshot_compact
+    assert "ralink_config_acl_list_append(" in wds_snapshot_compact
+    wds_start = generator.index("//WdsList")
+    wds_end = generator.index("//WdsKey", wds_start)
+    wds_output = generator[wds_start:wds_end]
+    assert "auth_snapshot.wds_list" in wds_output
+    assert "nvram_wlan_get" not in wds_output
+    assert "mac_conv(" not in wds_output
+    assert "test_wds_peer_count_is_bounded_by_web_ui_capacity" in test
 
     gtk_snapshot = function_body(
         source,

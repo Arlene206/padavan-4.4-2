@@ -8,6 +8,7 @@
 
 #define RALINK_CONFIG_ACL_LIST_SIZE 2048U
 #define RALINK_CONFIG_ACL_MAC_SIZE 18U
+#define RALINK_CONFIG_WDS_MAX_ENTRIES 4
 
 /*
  * Resolve the radio ACL mode without turning a backend read error into
@@ -57,6 +58,14 @@ ralink_config_acl_metadata_resolve(int count_status, int mac_count,
         return EINVAL;
     *resolved_count = mac_count;
     *resolved_guest_rule = guest_macrule;
+    return 0;
+}
+
+static inline int
+ralink_config_wds_count_status(int count)
+{
+    if (count < 0 || count > RALINK_CONFIG_WDS_MAX_ENTRIES)
+        return ERANGE;
     return 0;
 }
 
