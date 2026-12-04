@@ -258,13 +258,24 @@ require(firewall_man_read_at < firewall_man_read_error_at <
 restore = body(wan, "restore_wan_after_ppp_start_failure(int unit, char *wan_ifname)")
 firewall_recovery = body(wan, "restore_wan_after_firewall_failure(int unit, char *wan_ifname)")
 for marker in (
+    "wan_error_status = set_wan_unit_error_status(unit, 1);",
     "restore_status = restore_wan_after_ppp_start_failure(unit, wan_ifname);",
+    "result_status = rc_first_service_start_status(wan_error_status, restore_status);",
     "if (restore_status == 0)",
+    "return result_status;",
     "down_status = ifconfig(wan_ifname, 0, NULL, NULL);",
-    "return rc_first_service_start_status(restore_status, down_status);",
+    "return rc_first_service_start_status(result_status, down_status);",
 ):
     require(marker in firewall_recovery,
             f"failed physical-WAN firewall restoration must fail closed: {marker}")
+require(
+    firewall_recovery.index("wan_error_status = set_wan_unit_error_status(unit, 1);")
+    < firewall_recovery.index("restore_status = restore_wan_after_ppp_start_failure(unit, wan_ifname);")
+    < firewall_recovery.index("result_status = rc_first_service_start_status(wan_error_status, restore_status);")
+    < firewall_recovery.index("if (restore_status == 0)")
+    < firewall_recovery.index("down_status = ifconfig(wan_ifname, 0, NULL, NULL);")
+    < firewall_recovery.index("return rc_first_service_start_status(result_status, down_status);"),
+    "WAN error publication, physical recovery and optional ifdown must preserve chronological first-error status")
 
 for marker in (
     "upnp_status = check_upnp_wanif_changed(wan_ifname);",

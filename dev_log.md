@@ -1,3 +1,11 @@
+## 2026-12-04 — Align WAN startup checker contracts with per-unit error publication
+
+- Parent: c85342437f5b3e97303a4c2f169bbad902fb3c52; checker-only validation follow-up, no production-source changes.
+- Exact-head c853 runs exposed three stale source-contract assumptions after the WAN error-state expansion: the modem checker still expected 47 first-error aggregation sites (the actual count is 55), and the WAN firewall plus DHCP callback checks still expected the pre-change two-status helper return.
+- Updated the modem count/comment to cover the five preflight and three interface-migration abort gates. Updated both firewall/DHCP contracts to require per-unit error publication before recovery, publication/restore aggregation, successful-restore return status, and first-error aggregation with optional ifdown.
+- The failures occurred in source-contract assertions after preceding C/runtime regression steps passed. No assertion was removed; each was updated to the current production ordering.
+- Exact-head reruns, including the WAN route test now able to reach the initial-MTU regression, are pending on this commit. No local shell/test, firmware L3 or hardware L4 is claimed.
+
 ## 2026-12-04 — Publish per-unit WAN error state on every fatal startup abort
 
 - Parent: 1caa7f28399371f8270bd9959167a327f5341e0a.
