@@ -1,4 +1,5 @@
 # Development log archive index
+| `docs/dev-log/2026/12/part-055.md` | 100 | 2026-12-03 — Route bridge-mode IGMP programming through the retryable transaction → 2026-12-03 — Reject signed PAX record-length prefixes | 112841 | `88ae8dcbb4c4404d75ab57b9e57b676e0712e846` |
 | `docs/dev-log/2026/12/part-054.md` | 100 | 2026-12-03 — Finish VPN firmware rollback snapshot/lock slice and repair CI contracts → 2026-12-03 — Roll back telnetd when detached startup misses its readiness window | 110952 | `717f04a1fc62513b657a6638fe38203995e0bd4d` |
 | `docs/dev-log/2026/12/part-053.md` | 100 | 2026-12-02 — Cross-daemon process identity and PID-reuse hardening → 2026-12-03 — Roll back detached RC workers when the exec-status handshake fails | 114430 | `81430915cad9253a93fc655c18edc556c7d9fdaf` |
 | `docs/dev-log/2026/12/part-052.md` | 103 | 2026-12-01 — Bound MTD restore BZ2 expansion before extraction → 2026-12-02 — Add compaction preflight regression and restore roadmap size headroom | 113074 | `e9d50106c2cc85e4ad0e3c35b3bdd4c196832270` |
