@@ -1,29 +1,29 @@
 # Cross-session execution mandate
 
-Continue main-only engineering with small atomic production fixes, focused regression coverage, exact-SHA Actions verification and accurate handoffs. Frozen backup is immutable. Never force-push, create working branches or use PRs for development.
+Continue main-only engineering with small atomic production fixes, focused regression coverage, exact-SHA Actions verification and accurate handoffs. Frozen backup is immutable. Never force-push, create working branches or PRs for normal development.
 
 ## Current repository state
 
-- Pre-correction main: `45e1e82de813e9a533b58523d5b8709c259c126c`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` is still `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only); PR #1 remains closed and unmerged.
-- Static IPoE route-phase error propagation is implemented in `ae2d65f957974e722fc4f7988d63016e16235511`, with its required checker-neutral prototype adjustment in `45e1e82de813e9a533b58523d5b8709c259c126c`. It now sets `wanN_err=1` for core route failures while leaving optional ancillary WAN-up failures in the aggregate status only.
-- Exact WAN route run #47333381582 on 45e1 passed the route-status C regression and preceding contracts, then failed our new checker because it looked for a local declaration inside a body-only slice. Exact WAN DHCP callback #47333381256 failed an older contract that expected the previous `wan_up()` wrapper. Both source contracts are corrected in this commit.
-- ZeroTier lifecycle run #47333381335 on 45e1 passed after the helper prototype was made checker-neutral.
-- XY-C1 build run #47333381251 on 45e1 was still in progress; this new checker-only commit will trigger a new exact-head run. Earlier production SHA `d76ce84532dd843c2a47d5af6119c320b2f0812e` passed Build, TRX and artifact upload (L3 for that SHA only). No physical-router L4 result.
+- Pre-correction main: `d2014913410b90552851576723c7d4558ba8002d`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only); PR #1 remains closed and unmerged.
+- Static IPoE `wanN_err` now follows the core IPv4 route-phase result. The production change is `ae2d65f957974e722fc4f7988d63016e16235511`; helper prototype and legacy source-check contracts are corrected in subsequent commits.
+- WAN DHCP callback run #47333782781 on d201 passed. ZeroTier lifecycle run #47333381335 on 45e1 passed.
+- WAN route run #47333782801 on d201 passed the route-status C regression and preceding checks, then failed on an incorrectly escaped newline in the new Python source-checker prototype assertion. This commit replaces the string with a direct prototype parameter-list assertion; exact rerun is required.
+- XY-C1 run #47333381251 was still in progress for 45e1 at the last poll. It does not validate the later checker-only commits. Earlier VPN production SHA `d76ce84532dd843c2a47d5af6119c320b2f0812e` passed Build, TRX and artifact upload (L3 for that SHA only). No physical-router L4 result.
 
 ## Active task
 
-Validate the WAN route-phase source-contract updates and exact-head firmware build. Then continue caller-backed P1 RC/PID 1 startup/service-status review without repeating already-passed areas.
+Confirm the exact-head WAN route run now reaches and passes the static route-marker checker. Then verify exact-head firmware Build/TRX/artifact and continue the next distinct P1 startup/service-status issue.
 
 ## Exact next actions
 
-1. Inspect exact-head WAN route, WAN DHCP callback and ZeroTier runs; inspect any remaining assertion failures rather than weakening tests.
-2. Verify XY-C1 Build, TRX and artifact upload for the resulting exact source SHA.
-3. Resume P1 startup-result review from a distinct concrete defect.
+1. Inspect the WAN route run on this commit, including route policy ASan/UBSan and the static WAN source checker.
+2. Poll exact-head XY-C1 firmware validation; only a successful Build, TRX verification and artifact upload establishes L3 for this exact source tree.
+3. Continue caller-backed RC/PID 1 P1 work, avoiding repeated audits of already-validated components.
 
 ## Validation limits
 
-- No local checkout or target toolchain is available in this connector session; Actions provide host and firmware validation.
-- The static-WAN route marker change still needs a passing exact-head WAN route and XY-C1 build after the checker updates.
+- No local checkout or target firmware toolchain is available in this connector session; CI Actions provide host and firmware validation.
+- Static WAN runtime change has passed compiled route policy regression; its complete WAN route workflow still awaits a successful exact-head source checker rerun and exact firmware build.
 - No physical-router L4 test has been performed.
 - Frozen backup remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 

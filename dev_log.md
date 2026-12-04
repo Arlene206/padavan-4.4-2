@@ -1,3 +1,11 @@
+## 2026-12-04 — Correct WAN route checker prototype assertion
+
+- WAN DHCP callback run #47333782781 on `d2014913410b90552851576723c7d4558ba8002d` passed after its stale `wan_up()` expectation was updated to the route-phase-aware helper.
+- WAN route run #47333782801 passed route-status compilation and earlier WAN source checks, then exposed a typo in the new source-checker's Python string escape: it searched for a literal backslash-n instead of the C declaration. Replace it with an exact parameter-list check so the prototype is verified without relying on newline escaping.
+- This is checker-only. No firmware source or runtime behavior changes. Exact-head rerun required.
+
+---
+
 ## 2026-12-04 — Align WAN route-phase source contracts
 
 - Exact WAN route run #47333381582 on `45e1e82de813e9a533b58523d5b8709c259c126c` passed the compiled route policy regression but failed the expanded static-WAN checker because it searched for the local `wan_route_status` declaration inside a function-body-only slice. Check the declaration in the source translation unit instead.
