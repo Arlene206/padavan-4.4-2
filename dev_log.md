@@ -1,4 +1,5 @@
 ## 2026-12-03 — Roll back partial MTK ESW VLAN-create operations
+- Reworked the policy source contract to extract `mtk_esw_vlan_create_transaction()` by balanced braces instead of stopping at the first C comment; the in-function recovery comment had hidden the rollback callbacks from the old substring parser. The subsequent 9ab run reached this second checker after all C policy tests passed.
 - Corrected the workflow extractor's VLAN-accept function boundary: the newly inserted transaction callbacks had moved ahead of `vlan_create_entry()`, so the old substring boundary included callback bodies and falsely tripped the unrelated `return status` contract. The first exact-SHA run passed the compiled policy regression; its source-contract failure is now isolated and fixed.
 - Kept the callback declarations aligned with the workflow's exact source-contract anchors, so CI can extract each transaction stage without relying on whitespace.
 

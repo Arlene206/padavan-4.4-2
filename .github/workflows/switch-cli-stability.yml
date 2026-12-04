@@ -3776,9 +3776,20 @@ jobs:
           assert "snapshot->pool_was_set" in vlan_restore
           assert "set_bit(snapshot->vid, g_vlan_pool)" in vlan_restore
 
-          vlan_transaction = policy.split(
-              "mtk_esw_vlan_create_transaction(", 1
-          )[1].split("/*", 1)[0]
+          vlan_transaction_start = policy.index("mtk_esw_vlan_create_transaction(")
+          vlan_transaction_open = policy.index("{", vlan_transaction_start)
+          vlan_transaction_depth = 0
+          vlan_transaction_end = None
+          for position in range(vlan_transaction_open, len(policy)):
+              if policy[position] == "{":
+                  vlan_transaction_depth += 1
+              elif policy[position] == "}":
+                  vlan_transaction_depth -= 1
+                  if vlan_transaction_depth == 0:
+                      vlan_transaction_end = position
+                      break
+          assert vlan_transaction_end is not None
+          vlan_transaction = policy[vlan_transaction_open + 1:vlan_transaction_end]
           assert vlan_transaction.index("ops->snapshot(context)") < vlan_transaction.index("ops->apply_vlan(context)")
           assert vlan_transaction.index("ops->apply_vlan(context)") < vlan_transaction.index("ops->apply_ports(context)")
           assert vlan_transaction.index("ops->restore_ports(context)") < vlan_transaction.index("ops->restore_vlan(context)")
