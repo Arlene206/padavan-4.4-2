@@ -254,17 +254,35 @@ ordered(root_lease_clear, [
     "vpn_server_lease_lock_release(lock_fd)",
 ], "root lease clear replays peer cleanup before removing markers")
 
-firewall_permission=body(vpn,"static int\nvpns_firewall_permission(char *ifname, int add)")
+firewall_permission=body(vpn,"static int\nvpns_firewall_permission(char *ifname, int add, int *changed)")
 ordered(firewall_permission, [
     'argv[1] = "-C";',
     "status = _eval(argv, NULL, 0, NULL);",
-    "if (status == 1)",
+    "if ((add && status == 0) || (!add && status == 1))",
     "return 0;",
-    'argv[1] = add ? "-A" : "-D";'
-], "VPN firewall removal must be retry-safe")
+    "if ((add && status != 1) || (!add && status != 0))",
+    'argv[1] = add ? "-A" : "-D";',
+    "status = _eval(argv, NULL, 0, NULL);",
+    "if (changed && add)",
+    "*changed = 1;"
+], "VPN firewall add/delete must be idempotent and report ownership")
+lease_append=body(vpn,"append_vpns_lease_record(const char *record, size_t record_length)")
+ordered(lease_append, [
+    "vpn_server_lease_parse_record(record, record_length, &candidate)",
+    "vpn_server_lease_read_line(",
+    "vpn_server_lease_record_match_status(&existing, &candidate)",
+    "if (already_present)",
+    "return 1;",
+    "if (record_count >= MAX_CLIENTS_NUM)",
+    "vpn_server_lease_append_record(fd, record, record_length)"
+], "VPN up lease append recognizes exact callback replays and rejects conflicts")
+require("vpn_server_lease_record_match_status" in lease_policy and
+        "test_replayed_lease_record_is_idempotent_and_conflicts_fail_closed" in lease_policy_test,
+        "VPN PPP up replay/conflict lease regression missing")
+
 lease_cleanup=body(vpn,"static int\nvpn_server_cleanup_lease_record")
 ordered(lease_cleanup, [
-    "vpns_firewall_permission(ifname, 0)",
+    "vpns_firewall_permission(ifname, 0, NULL)",
     "vpns_route_to_remote_lan(record->peer_name, ifname, NULL, 0)"
 ], "stop owner replays firewall and peer route cleanup")
 require("vpn_server_lease_cleanup_records" in lease_policy and
@@ -1260,8 +1278,10 @@ ordered(down, ["if (relay_action == PROCESS_PRESENCE_START_ABORT)",
 ordered(up,[
             "vpns_callback_lifecycle_enter(argv[1], &lifecycle_fd)",
             "vpn_server_lease_lock_acquire(VPN_SERVER_LEASE_LOCK_FILE)",
-            "vpns_firewall_permission(argv[1], 1)",
-            "append_vpns_lease_record",
+            "vpns_firewall_permission(argv[1], 1, &firewall_added)",
+            "lease_status = append_vpns_lease_record(lease_record, (size_t)record_length);",
+            "if (lease_status < 0)",
+            "if (firewall_added &&",
             "vpns_route_to_remote_lan(peer_name, argv[1], NULL, 1)",
             "set_vpn_balancing(argv[1], 1)",
             "_eval(hook_argv, NULL, 0, NULL)",
@@ -1269,7 +1289,7 @@ ordered(up,[
 ordered(down,["vpns_callback_lifecycle_enter(argv[1], &lifecycle_fd)",
               "vpns_route_to_remote_lan(peer_name, argv[1], NULL, 0)",
               "vpn_server_lease_lock_acquire(VPN_SERVER_LEASE_LOCK_FILE)",
-              "vpns_firewall_permission(argv[1], 0)",
+              "vpns_firewall_permission(argv[1], 0, NULL)",
               "if (route_status == 0 && firewall_status == 0)",
               "vpns_prune_lease_file",
               "else {",
@@ -1972,10 +1992,13 @@ ipup_callback=body(vpn,"ipup_vpns_main(int argc, char **argv)")
 ordered(ipup_callback,[
     "vpn_server_read_callback_mode_snapshot(&i_vuse, &i_cast)",
     "vpn_server_lease_lock_acquire",
-    "vpns_firewall_permission(argv[1], 1)",
+    "vpns_firewall_permission(argv[1], 1, &firewall_added)",
+    "lease_status = append_vpns_lease_record(lease_record, (size_t)record_length);",
+    "if (lease_status < 0)",
+    "if (firewall_added &&",
     "if (i_vuse)",
     "if (i_cast == 0 || i_vuse == 0)"
-],"VPN up callback must check modes before firewall/lease side effects")
+],"VPN up callback must check modes and roll back only its own rule")
 require("ifconfig_status = _eval(ifconfig_argv, NULL, 0, NULL);" in ipup_callback and
         "if (ifconfig_status != 0)" in ipup_callback and
         "cannot disable multicast on VPN interface" in ipup_callback and
@@ -1998,7 +2021,7 @@ ordered(ipdown_callback,[
     "vpn_server_read_callback_mode_snapshot(&i_vuse, &i_cast)",
     "route_status = vpns_route_to_remote_lan(peer_name, argv[1], NULL, 0)",
     "vpn_server_lease_lock_acquire",
-    "firewall_status = vpns_firewall_permission(argv[1], 0)",
+    "firewall_status = vpns_firewall_permission(argv[1], 0, NULL)",
     "if (route_status == 0 && firewall_status == 0)",
     "lease_status = vpns_prune_lease_file(argv[1], &i_clients)",
     "mode_status == 0 && i_cast == 0"

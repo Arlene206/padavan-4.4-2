@@ -1,3 +1,12 @@
+## 2026-12-04 — Make VPN PPP up callbacks idempotent
+
+- Parent: 542f566bfa18caea5979c00bc6897c0f83a73b8d. The PPP up path held the lease lock but still issued unconditional iptables -A and appended a row for every callback replay.
+- A repeated callback could duplicate the interface ACCEPT rule and lease inventory row; teardown issues only one idempotent -D per interface. On append failure, the previous rollback path could also delete a firewall rule that was already owned by an active session.
+- Firewall add now checks the exact rule with iptables -C before appending. Lease publication compares the complete identity (PPP interface, local IP, remote IP and peer name), treats an exact prior row as a replay without adding another row, and returns EEXIST for the same interface carrying a different session identity.
+- The callback records whether this attempt actually added the firewall rule. Lease append failure removes the rule only when this callback created it, preserving pre-existing active-session state.
+- Added a host policy regression for exact replay/conflicting identity and strengthened scripts/check_vpn_server_lifecycle.py to pin rule-check/add ordering, replay detection and ownership-gated rollback. Exact-head VPN lifecycle and XY-C1 runs are required after commit.
+- Current main parent 542f566: Process lifecycle, WAN route, WAN DHCP callback, USB modem identity, Firewall Startup, AI docs, 802.1x and MiniUPnP NFQUEUE/UDP/select passed. XY-C1 #47287828695 passed the corrected production-input detector and was still building at last poll; TRX/artifact pending.
+- No local compile or physical-router test is claimed.
 ## 2026-12-04 — Update WAN caller-graph aggregation count after physical-IFUP fix
 
 - Parent: ce6fe12c13e57e8eec6ebcb71dfea9be4676a01d; checker/handoff-only follow-up, no additional runtime source change.

@@ -135,6 +135,26 @@ test_vpn_server_stop_cleanup_retries_partial_lease_cleanup(void)
 }
 
 static void
+test_replayed_lease_record_is_idempotent_and_conflicts_fail_closed(void)
+{
+	struct vpn_server_lease_record existing;
+	struct vpn_server_lease_record candidate;
+	static const char lease[] = "ppp10 10.0.0.1 10.0.0.2 Alice Smith\n";
+
+	assert(vpn_server_lease_parse_record(lease, sizeof(lease) - 1, &existing) == 0);
+	candidate = existing;
+	assert(vpn_server_lease_record_match_status(&existing, &candidate) == 1);
+
+	strcpy(candidate.peer_name, "Mallory");
+	errno = 0;
+	assert(vpn_server_lease_record_match_status(&existing, &candidate) == -1);
+	assert(errno == EEXIST);
+
+	strcpy(candidate.ifname, "ppp11");
+	assert(vpn_server_lease_record_match_status(&existing, &candidate) == 0);
+}
+
+static void
 test_vpn_server_peer_name_validation(void)
 {
 	char maximum[VPN_SERVER_LEASE_FIELD_SIZE];
@@ -176,6 +196,7 @@ main(void)
 	size_t line_length, interface_count, record_count;
 	FILE *fp;
 
+	test_replayed_lease_record_is_idempotent_and_conflicts_fail_closed();
 	test_vpn_server_peer_name_validation();
 	test_pppd_child_wait_requires_stop_owner_replay();
 	test_vpn_server_stop_cleanup_retries_partial_lease_cleanup();

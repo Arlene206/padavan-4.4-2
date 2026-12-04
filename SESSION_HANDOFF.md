@@ -4,33 +4,34 @@ Continue on main with one atomic commit per logical slice, exact-head Actions va
 
 ## Repository state
 
-- Current main before this checker follow-up: ce6fe12c13e57e8eec6ebcb71dfea9be4676a01d.
+- Main parent for the current VPN callback change: 542f566bfa18caea5979c00bc6897c0f83a73b8d.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807, unchanged and read-only.
-- Production fix ce6fe12c13e57e8eec6ebcb71dfea9be4676a01d closes the physical WAN interface IFUP early-exit gap by publishing wanN_err=1, preserving the IFUP error as first status, and aggregating NVRAM/cleanup errors. A focused regression and a source-order contract were added.
-- Exact-head WAN route job #47287325854 on ce6fe12: PASS, including 'Verify physical WAN initial MTU status and static override'; all 121 steps completed successfully.
-- The GNU89/ASan/UBSan RC service-start regression in Process job #47287325880 printed PASS, including the new physical-IFUP per-unit error-state regression. The overall Process umbrella, Firewall Startup, and USB modem WDM/NDIS runs failed later on the same stale assertion in scripts/check_modem_wan_start_status.py: expected 46 WAN first-error aggregation calls, but the production fix correctly adds a 47th.
-- This checker-only follow-up updates the exact call-count tripwire and its explanation to 47. The failures above are checker count mismatches, not failures in the new C regression. Exact-head reruns are required before claiming those workflows PASS.
-- Exact-head AI handoff docs #47287325937, Process inventory #47287325882, WAN DHCP callback #47287325923, HTTPD authentication #47287326053, NVRAM #47287325931, and several lifecycle/network host workflows passed on ce6fe12. USB hotplug #47287326026 was still running at last poll.
-- XY-C1 #47287325959 targets ce6fe12; at last poll its product Build/TRX/artifact steps had been skipped by the workflow production-input detector. Inspect its completed job and determine whether the detector recognized the net_wan.c source change. Do not claim L3 unless Build, TRX verification and artifact upload all succeed on the exact production SHA.
+- WAN physical IFUP error publication fix ce6fe12c13e57e8eec6ebcb71dfea9be4676a01d passed exact-head WAN route validation #47287325854; its focused GNU89/ASan/UBSan host regression printed PASS in the Process workflow.
+- The WAN aggregation checker correction is commit 542f566bfa18caea5979c00bc6897c0f83a73b8d. On this exact SHA, WAN route #47287828616, USB modem WDM/NDIS #47287828589, WAN DHCP callback #47287828549, Firewall Startup #47287828531, Process lifecycle #47287828707 (job 144888695746), AI handoff docs #47287828637, 802.1x #47287828586 and MiniUPnP NFQUEUE/UDP/select jobs #47287828680/#47287828628/#47287828602 all passed.
+- The earlier XY-C1 run #47287325959 did not reach the production-input detector or build: it stopped at an earlier RC LAN restart host regression that invoked the stale 46-count checker. It was not a detector false negative. The corrected XY-C1 run #47287828695 passed its firmware-input detector; Build XY-C1 was still in progress at the latest poll, with TRX verification and artifact upload pending. No L3 claim until Build, TRX verification and artifact upload all pass on the same SHA.
 - Physical-router L4 remains NOT VERIFIED.
 
-## Active engineering task
+## Completed engineering slices
 
-The next P1 review traced init_main_loop(), init_router(), start_services_once(), and start_wan(). The general first-error aggregation was already present. A real per-unit state gap was fixed in the early physical WAN IFUP failure path: it previously continued before any set_wan_unit_error_status(unit, 1) call, allowing stale wanN_err=0 to survive. The production fix is committed in ce6fe12; its focused C regression passed in the Process workflow, and WAN route status job #47287325854 passed.
+The WAN startup fix in ce6fe12 publishes wanN_err=1 on the early physical-interface IFUP failure path, includes NVRAM/ifdown cleanup results in first-error aggregation, and has a focused C regression plus source-order contract. Commit 542f566 updates the shared exact aggregation count from 46 to 47; it does not relax the checker.
 
-The immediate follow-up is validation repair: the shared WAN caller-graph checker counted 46 vlan_result aggregation sites and had not been updated for the new production status aggregation. This commit raises the documented count to 47 without relaxing the exact-count contract.
+## Current VPN server callback slice
+
+The VPN PPP up callback previously used iptables -A unconditionally and appended a new lease row on every ip-up invocation. The lease inventory did not detect an existing row for the same PPP interface. A replay could therefore duplicate both ACCEPT rules and lease rows; later removal deleted only one matching firewall rule. A second ownership hazard existed: if lease append failed, the old error path removed a firewall rule even when that rule predated the callback and belonged to an already-connected session.
+
+The current atomic slice makes firewall add idempotent with an iptables -C check, compares the full PPP lease identity (interface, local/remote addresses and peer name) before appending, returns a successful replay status for an exact existing row, and reports EEXIST for a conflicting session on the same interface. It records whether this callback created the firewall rule and only rolls that rule back on a later append failure when it owns the new rule. A focused policy regression and the VPN source-contract checker enforce the behavior.
 
 ## Exact first actions after this commit
 
-1. Poll Actions for this exact main SHA. Confirm the WAN route, Process, Firewall Startup and USB modem checks rerun with the corrected 47-call contract; investigate any remaining failure from its job log.
-2. Inspect USB hotplug #47287326026 (triggered by the previous SHA) and AI docs for this commit.
-3. Inspect XY-C1 #47287325959 and the new exact-head XY-C1 run. Resolve why the source-input detector skipped net_wan.c; do not infer a firmware PASS.
-4. Continue with the next distinct caller-backed P1 issue in the VPN server lifecycle or network-state path while Actions are pending.
-5. No physical router result is available; preserve the expected-SHA non-force main update rule and keep the frozen backup untouched.
+1. Inspect the exact-head VPN server lifecycle workflow for the lease replay regression and source contract; resolve any failure from its job log.
+2. Poll the previous exact-SHA XY-C1 run #47287828695 for Build, TRX verification and artifact upload; do not transfer its result to the new VPN source SHA.
+3. Inspect the new exact-head XY-C1 run triggered by vpn_server.c and require Build, TRX verification and artifact upload PASS on the new SHA before claiming L3.
+4. Continue with another distinct caller-backed P1 issue only after the exact-head VPN regression is clean.
+5. No physical router result is available. Re-read live main SHA before writing; preserve expected-SHA non-force updates and the frozen backup.
 
 ## Validation boundary
 
-No local checkout, compile, or firmware build was performed. All PASS/FAIL statements above are from exact GitHub Actions jobs and steps. No L3 claim is made without same-SHA Build/TRX/artifact success, and no L4 claim is made without physical-router testing. Read this handoff, then continue the live P1 queue without repeating closed audits.
+No local checkout, compile, firmware build or router hardware was available in this session. All code validation statements are from the recorded GitHub Actions job steps. No L3 or L4 claim is made unless its evidence is present for the exact source SHA.
 
 ## Historical note
 

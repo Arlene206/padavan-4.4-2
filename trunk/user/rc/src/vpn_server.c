@@ -128,13 +128,17 @@ static int
 append_vpns_lease_record(const char *record, size_t record_length)
 {
 	int fd = -1, read_fd = -1, append_started = 0;
-	int saved_errno, close_status;
+	int saved_errno, close_status, line_status, match_status;
+	int already_present = 0;
 	FILE *reader = NULL;
 	struct stat original;
+	struct vpn_server_lease_record candidate, existing;
 	off_t expected_size;
-	char interfaces[MAX_CLIENTS_NUM][VPN_SERVER_LEASE_IFNAME_SIZE];
-	size_t interface_count = 0, i;
+	char line[VPN_SERVER_LEASE_LINE_SIZE];
+	size_t line_length, record_count = 0;
 
+	if (vpn_server_lease_parse_record(record, record_length, &candidate) != 0)
+		return -1;
 	fd = open(VPN_SERVER_LEASE_FILE,
 		  O_RDWR | O_APPEND | O_CREAT | O_NOFOLLOW,
 		  S_IRUSR | S_IWUSR);
@@ -156,8 +160,22 @@ append_vpns_lease_record(const char *record, size_t record_length)
 	if (!reader)
 		goto failed;
 	read_fd = -1;
-	if (vpn_server_lease_read_inventory(reader, interfaces,
-					    MAX_CLIENTS_NUM, &interface_count) != 0)
+	while ((line_status = vpn_server_lease_read_line(
+			reader, line, sizeof(line), &line_length)) > 0) {
+		if (vpn_server_lease_parse_record(line, line_length, &existing) != 0)
+			goto failed;
+		if (!firewall_ppp_interface_is_safe(existing.ifname, VPN_SERVER_PPP_UNIT)) {
+			errno = EINVAL;
+			goto failed;
+		}
+		match_status = vpn_server_lease_record_match_status(&existing, &candidate);
+		if (match_status < 0)
+			goto failed;
+		if (match_status > 0)
+			already_present = 1;
+		++record_count;
+	}
+	if (line_status < 0)
 		goto failed;
 	if (fclose(reader) != 0) {
 		reader = NULL;
@@ -166,13 +184,18 @@ append_vpns_lease_record(const char *record, size_t record_length)
 		goto failed;
 	}
 	reader = NULL;
-	for (i = 0; i < interface_count; ++i) {
-		if (!firewall_ppp_interface_is_safe(interfaces[i], VPN_SERVER_PPP_UNIT)) {
-			errno = EINVAL;
-			goto failed;
+
+	/* Replay is a successful no-op: no second lease row is published. */
+	if (already_present) {
+		close_status = close(fd);
+		fd = -1;
+		if (close_status != 0) {
+			errno = errno ? errno : EIO;
+			return -1;
 		}
+		return 1;
 	}
-	if (interface_count >= MAX_CLIENTS_NUM) {
+	if (record_count >= MAX_CLIENTS_NUM) {
 		errno = EOVERFLOW;
 		goto failed;
 	}
@@ -214,7 +237,7 @@ failed:
 	return -1;
 }
 
-static int vpns_firewall_permission(char *ifname, int add);
+static int vpns_firewall_permission(char *ifname, int add, int *changed);
 
 static int
 vpn_server_cleanup_lease_record(const struct vpn_server_lease_record *record,
@@ -229,7 +252,7 @@ vpn_server_cleanup_lease_record(const struct vpn_server_lease_record *record,
 		return -1;
 	}
 	memcpy(ifname, record->ifname, sizeof(ifname));
-	status = vpns_firewall_permission(ifname, 0);
+	status = vpns_firewall_permission(ifname, 0, NULL);
 	if (status != 0) {
 		saved_errno = status > 0 ? status : (errno ? errno : EIO);
 		logmessage(VPNS_LOG_NAME,
@@ -1709,10 +1732,13 @@ vpns_callback_lifecycle_enter(const char *ifname, int *lifecycle_fd)
 }
 
 static int
-vpns_firewall_permission(char *ifname, int add)
+vpns_firewall_permission(char *ifname, int add, int *changed)
 {
 	char *argv[8];
 	int status;
+
+	if (changed)
+		*changed = 0;
 	if (!firewall_ppp_interface_is_safe(ifname, VPN_SERVER_PPP_UNIT)) {
 		logmessage(VPNS_LOG_NAME, "rejecting invalid VPN firewall interface token");
 		return -1;
@@ -1724,18 +1750,19 @@ vpns_firewall_permission(char *ifname, int add)
 	argv[5] = "-j";
 	argv[6] = "ACCEPT";
 	argv[7] = NULL;
-	if (!add) {
-		argv[1] = "-C";
-		status = _eval(argv, NULL, 0, NULL);
-		if (status == 1)
-			return 0;
-		if (status != 0) {
-			logmessage(VPNS_LOG_NAME,
-				   "cannot verify VPN firewall permission for %s (status %d)",
-				   ifname, status);
-			return status;
-		}
+
+	/* Both directions are idempotent; ip-up replays must not duplicate ACCEPT rules. */
+	argv[1] = "-C";
+	status = _eval(argv, NULL, 0, NULL);
+	if ((add && status == 0) || (!add && status == 1))
+		return 0;
+	if ((add && status != 1) || (!add && status != 0)) {
+		logmessage(VPNS_LOG_NAME,
+			   "cannot verify VPN firewall permission for %s before %s (status %d)",
+			   ifname, add ? "add" : "remove", status);
+		return status;
 	}
+
 	argv[1] = add ? "-A" : "-D";
 	status = _eval(argv, NULL, 0, NULL);
 	if (status != 0) {
@@ -1744,6 +1771,8 @@ vpns_firewall_permission(char *ifname, int add)
 			   add ? "add" : "remove", ifname, status);
 		return status;
 	}
+	if (changed && add)
+		*changed = 1;
 	return 0;
 }
 
@@ -2265,6 +2294,7 @@ ipup_vpns_main(int argc, char **argv)
 {
 	int i_cast, i_vuse, lock_fd, firewall_status, lifecycle_fd, callback_state;
 	int cleanup_failed = 0, saved_errno, record_length;
+	int firewall_added = 0, lease_status;
 	int scan_error, stop_status, relay_status, route_status, hook_status, ifconfig_status;
 	struct process_snapshot snapshot;
 	enum process_presence presence;
@@ -2328,7 +2358,7 @@ ipup_vpns_main(int argc, char **argv)
 		errno = saved_errno;
 		return -1;
 	}
-	firewall_status = vpns_firewall_permission(argv[1], 1);
+	firewall_status = vpns_firewall_permission(argv[1], 1, &firewall_added);
 	if (firewall_status != 0) {
 		saved_errno = errno ? errno : EIO;
 		if (vpn_server_lease_lock_release(lock_fd) != 0)
@@ -2338,10 +2368,13 @@ ipup_vpns_main(int argc, char **argv)
 		errno = saved_errno;
 		return -1;
 	}
-	if (append_vpns_lease_record(lease_record, (size_t)record_length) != 0) {
+	lease_status = append_vpns_lease_record(lease_record, (size_t)record_length);
+	if (lease_status < 0) {
 		saved_errno = errno ? errno : EIO;
-		if (vpns_firewall_permission(argv[1], 0) != 0)
-			logmessage(VPNS_LOG_NAME, "cannot roll back VPN firewall permission for %s", argv[1]);
+		/* Do not remove a firewall rule that predated this callback. */
+		if (firewall_added &&
+		    vpns_firewall_permission(argv[1], 0, NULL) != 0)
+			logmessage(VPNS_LOG_NAME, "cannot roll back newly added VPN firewall permission for %s", argv[1]);
 		if (vpn_server_lease_lock_release(lock_fd) != 0)
 			logmessage(VPNS_LOG_NAME, "cannot release VPN lease lock after append failure (errno=%d)", errno);
 		if (vpn_server_lifecycle_lock_release(lifecycle_fd) != 0)
@@ -2482,7 +2515,7 @@ ipdown_vpns_main(int argc, char **argv)
 		logmessage(VPNS_LOG_NAME, "cannot lock VPN lease inventory for disconnect (errno=%d)", errno);
 		cleanup_failed = 1;
 	} else {
-		firewall_status = vpns_firewall_permission(argv[1], 0);
+		firewall_status = vpns_firewall_permission(argv[1], 0, NULL);
 		if (firewall_status != 0)
 			cleanup_failed = 1;
 		if (route_status == 0 && firewall_status == 0) {

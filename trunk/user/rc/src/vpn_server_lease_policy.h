@@ -20,6 +20,27 @@ struct vpn_server_lease_record {
 	char peer_name[VPN_SERVER_LEASE_FIELD_SIZE];
 };
 
+/* Exact PPP up replays are idempotent. A different identity reusing the same
+ * interface before the old lease is cleared must fail closed. */
+static inline int
+vpn_server_lease_record_match_status(
+	const struct vpn_server_lease_record *existing,
+	const struct vpn_server_lease_record *candidate)
+{
+	if (!existing || !candidate) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (strcmp(existing->ifname, candidate->ifname) != 0)
+		return 0;
+	if (strcmp(existing->local_address, candidate->local_address) == 0 &&
+	    strcmp(existing->remote_address, candidate->remote_address) == 0 &&
+	    strcmp(existing->peer_name, candidate->peer_name) == 0)
+		return 1;
+	errno = EEXIST;
+	return -1;
+}
+
 /* Match the lease parser's peer-name bounds and control-byte policy. */
 static inline int
 vpn_server_lease_peer_name_valid(const char *peer_name)
