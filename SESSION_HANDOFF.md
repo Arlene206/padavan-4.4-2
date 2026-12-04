@@ -6,6 +6,50 @@ Resume from live Git state. Implement source-backed fixes and regression checks,
 
 ## Live state before this checkpoint
 
+- Main before this scanner repair: `4af158e2dfcfb892823de75cee8415e2de255c04`. Startup-script presence source change is in `b6dd67f306291144863dfc84000f49e05ae48afd`; `bd5897d` fixed the new regression test's missing `<stddef.h>`; `eded7aa` fixed the central Mdev checker whitespace expectation; `4af158e` aligned both HTTPD PID 1 signal-contract blocks with the actual two-output API.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; confirmed unchanged. Do not modify it.
+- The persistent startup-script presence regression and central/inline Mdev source checks passed in Mdev run #47257302744 on `eded7aa`.
+- HTTPD security run #47257525630 passed on exact main SHA `4af158e2dfcfb892823de75cee8415e2de255c04`, including both updated signal-contract blocks.
+- Physical-router runtime L4 remains NOT VERIFIED.
+
+## Work completed in this checkpoint
+
+- Updated `scripts/check_nvram_transaction_boundary.py` after exact failure evidence showed it still asserted the old one-output PID 1 `init_signals` API.
+- The scanner now checks the two-output initializer, required event mask, optional SIGHUP/SIGUSR2 classification, optional status aggregation, required SIGUSR1 block/install/unblock ordering, and propagation of optional event failures into DEGRADED router status.
+- Production C and NVRAM code are unchanged in this scanner repair.
+
+## Exact-head CI
+
+- Main parent `4af158e2dfcfb892823de75cee8415e2de255c04`: HTTPD security #47257525630 SUCCESS; AI handoff docs #47257525308 SUCCESS; workflow-size guard #47257525303 SUCCESS; MiniUPnP UDP/NFQUEUE/select #47257525416/#47257525302/#47257525721 SUCCESS; 802.1x #47257525335 SUCCESS.
+- Mdev security #47257302744 on ancestor `eded7aa7b1b884650606b7c4e8f532c825188769`: SUCCESS, including the startup-script presence regression and central source checker. Process inventory #47257302768, USB hotplug #47257302726, and AliyunDrive WebDAV #47257302839 on that ancestor also SUCCESS.
+- NVRAM transaction audit #47257027661 on ancestor `bd5897df4d79812da29eb167a61efea03cbb3134`: FAILED only because its scanner expected the removed one-output PID 1 signal API. Its C regressions passed; scanner printed `RAW_USERLAND_BYPASS_COUNT: 0` and the kernel NVRAM ioctl snapshot contract PASS. The scanner repair in this commit requires a fresh exact-head run.
+- XY-C1 #47256839960 on source commit `b6dd67f306291144863dfc84000f49e05ae48afd`: IN_PROGRESS at last poll; Build XY-C1 was running, TRX verification and artifact upload were pending. Do not claim firmware L3 until all three succeed on this source SHA.
+- No physical L4 claim.
+
+## Current task / next priority
+
+1. Verify the scanner-repair commit lands on main and poll exact-head NVRAM transaction audit, AI handoff documentation, and workflow-size Actions. Inspect and fix only genuine failures.
+2. Recheck XY-C1 #47256839960 until Build, TRX verification, and artifact upload are all complete; if Build fails, inspect the actual log and fix the production issue.
+3. Resume a distinct source-level RC/PID 1 boot-status audit without reopening the already-completed startup-script-presence or optional-signal-classification slices.
+
+## Exact first action for the next GPT
+
+Fetch live `main` and the frozen backup, confirm backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, then inspect exact-head NVRAM scanner, AI handoff, workflow-size, and other triggered Actions. Check the outstanding XY-C1 source build for Build/TRX/artifact completion. Physical-router L4 remains separate.
+
+## Historical note
+
+Everything below the divider is preserved prior handoff history, not the authoritative current branch/status summary. This live prefix supersedes older SHA and pending-CI statements below it.
+
+---
+
+# Current session handoff — 2026-12-04
+
+## Cross-session execution contract
+
+Resume from live Git state. Implement source-backed fixes and regression checks, run focused tests, create one complete Git tree and atomic commit, then CAS-update main with force=false and expected_sha. Never force-push or modify the frozen backup. Continue independent work while CI is pending and record actual outcomes only.
+
+## Live state before this checkpoint
+
 - Main before this checker repair: `eded7aa7b1b884650606b7c4e8f532c825188769`. The production startup-script presence change remains in `b6dd67f306291144863dfc84000f49e05ae48afd`; `bd5897d` fixed the regression test's missing `<stddef.h>`; `eded7aa` corrected the central/inline source-checker whitespace expectation.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; confirmed unchanged. Do not modify it.
 - The startup-script presence regression itself now compiles and passes under the Mdev workflow on `eded7aa`; central boot checker passed after its compacted `elseif(started_script_exists)` expectation was corrected.

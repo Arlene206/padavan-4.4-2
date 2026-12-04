@@ -606,8 +606,12 @@ def run() -> int:
     # The privileged device node itself must not grant untrusted processes ioctl access.
     device_policy_path = ROOT / "trunk/user/rc/src/nvram_device_node_policy.h"
     init_source_path = ROOT / "trunk/user/rc/src/init.c"
+    signal_policy_path = ROOT / "trunk/user/rc/src/pid1_signal_policy.h"
+    signal_test_path = ROOT / "trunk/user/rc/src/tests/pid1_signal_policy.c"
     device_policy = device_policy_path.read_text(encoding="utf-8", errors="replace")
     init_source = init_source_path.read_text(encoding="utf-8", errors="replace")
+    signal_policy_source = signal_policy_path.read_text(encoding="utf-8", errors="replace")
+    signal_test_source = signal_test_path.read_text(encoding="utf-8", errors="replace")
     if not re.search(r"(?m)^\s*#define\s+NVRAM_DEVICE_NODE_MODE\s+0600\s*$", device_policy):
         failures.append("NVRAM character device mode is not exactly 0600")
     try:
@@ -639,23 +643,35 @@ def run() -> int:
         ):
             if token not in signal_installer_body:
                 failures.append(f"PID 1 signal installer omits checked status handling: {token}")
-        for token in ("signals_fatal[i]", "signals_shutdown[i]", "SIGCHLD", "signals_event[i]", "returnfirst_status;"):
+        for token in ("signals_fatal[i]", "signals_shutdown[i]", "SIGCHLD", "signals_event[i]", "signals_event_required,ARRAY_SIZE(signals_event_required)", "signals_shutdown,ARRAY_SIZE(signals_shutdown)", "returnfirst_status;"):
             if token not in signal_init_body:
                 failures.append(f"PID 1 signal setup does not check every signal group: {token}")
-        for token in ("if(!sigusr1_status)", "*sigusr1_status=EIO",
-                      "signals_event[i]==SIGUSR1",
-                      "status=init_signal_install_status(0,signals_event[i],&sa)",
-                      "*sigusr1_status=status", "*sigusr1_status=mask_status"):
+        for token in (
+                "if(!sigusr1_status||!optional_signal_status)",
+                "*sigusr1_status=EIO", "*optional_signal_status=0;",
+                "signals_event_required,ARRAY_SIZE(signals_event_required)",
+                "signals_event[i]==SIGUSR1",
+                "status=init_signal_install_status(0,signals_event[i],&sa)",
+                "*sigusr1_status=status", "*sigusr1_status=mask_status",
+                "pid1_signal_event_failure_is_optional(signals_event[i])",
+                "*optional_signal_status=pid1_signal_status_merge(*optional_signal_status,status)",
+        ):
             if token not in signal_init_body:
-                failures.append(f"PID 1 must retain the individual SIGUSR1 setup result: {token}")
+                failures.append(f"PID 1 signal setup contract is missing: {token}")
+        if "return signal_number == SIGHUP || signal_number == SIGUSR2;" not in signal_policy_source:
+            failures.append("PID 1 optional event signal classification changed unexpectedly")
+        if "test_optional_event_signal_failure_classification" not in signal_test_source:
+            failures.append("PID 1 optional event signal classification regression is missing")
         if ("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK);" not in main_body or
-                "signal_status=pid1_signal_status_merge(signal_status,init_signals(&usr1_handler_status));" not in main_body or
+                "signal_status=pid1_signal_status_merge(signal_status,init_signals(&usr1_handler_status,&optional_signal_status));" not in main_body or
                 main_body.index("usr1_block_status=control_signal(SIGUSR1,SIG_BLOCK);") >
-                main_body.index("init_signals(&usr1_handler_status)") or
+                main_body.index("init_signals(&usr1_handler_status,&optional_signal_status)") or
                 "pid1_signal_usr1_unblock_allowed(usr1_handler_status,usr1_block_status)" not in main_body or
                 main_body.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status,usr1_block_status)") >
                 main_body.index("control_signal(SIGUSR1,SIG_UNBLOCK)")):
-            failures.append("PID 1 must keep SIGUSR1 blocked until its handler is safely installed")
+            failures.append("PID 1 must keep SIGUSR1 blocked until its required handler is safely installed")
+        if "init_router_result_merge_boot_status(router_init_status,optional_signal_status)" not in main_body:
+            failures.append("PID 1 must propagate optional event signal failures into DEGRADED router status")
         if "signal_status==0&&init_mdev_retry_state_is_pending" not in main_body:
             failures.append("PID 1 must suppress deferred mdev retry when signal handler setup fails")
         if ("router_init_status=INIT_ROUTER_RESULT_FATAL;" not in main_body or

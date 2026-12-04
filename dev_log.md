@@ -1,3 +1,9 @@
+## 2026-12-04 — Align NVRAM boundary audit with PID 1 optional signal status
+
+- NVRAM transaction boundary audit #47257027661 on `bd5897df4d79812da29eb167a61efea03cbb3134` ran its NVRAM C regressions successfully, then the repository-wide scanner returned two stale PID 1 source-contract failures: it still expected `if(!sigusr1_status)` and the old one-argument `init_signals(&usr1_handler_status)` call. The scanner reported `RAW_USERLAND_BYPASS_COUNT: 0`, scanned 5,104 userland and 44,114 kernel source files, and passed the kernel NVRAM single-value ioctl snapshot contract; no bypass finding was reported.
+- Updated `scripts/check_nvram_transaction_boundary.py` to validate the actual two-output PID 1 signal setup, required event mask, optional SIGHUP/SIGUSR2 classification, optional status aggregation, and DEGRADED boot-status propagation. This is source-contract alignment; production C and NVRAM behavior are unchanged.
+- On exact main SHA `4af158e2dfcfb892823de75cee8415e2de255c04`, HTTPD security #47257525630, AI handoff docs #47257525308, workflow-size guard #47257525303, MiniUPnP UDP/NFQUEUE/select #47257525416/#47257525302/#47257525721, and 802.1x #47257525335 passed. The b6dd67f XY-C1 source build #47256839960 remained in progress at last poll (Build XY-C1 running; TRX/artifact pending); no L3 or hardware L4 claim.
+
 ## 2026-12-04 — Align HTTPD PID 1 signal contracts with optional event handling
 
 - HTTPD Authentication and Security run #47257302751 on exact main SHA `eded7aa7b1b884650606b7c4e8f532c825188769` passed the preceding NVRAM policy/test steps, then its RC/NVRAM integration checker raised `ValueError: substring not found` while looking up the removed one-argument `init_signals(int *sigusr1_status)` signature. The same stale checker also assumed the former one-argument call and pointer guard. The failure is a test-contract mismatch; it does not indicate a production signal-policy failure.
