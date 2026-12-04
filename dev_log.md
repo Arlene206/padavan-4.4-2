@@ -1,3 +1,9 @@
+## 2026-12-04 — Remove SmartDNS optional ash command-builtin checks
+
+- Runtime scan found three executable `command -v` preflights in `trunk/user/smartdns/smartdns_process_lifecycle.sh`, a `#!/bin/sh` helper. Two probe whether `pl_process_state` has been loaded before sourcing `/usr/lib/process_lifecycle.sh`; the third probes `ls` before the direct procfs listing. BusyBox firmware omits `CONFIG_ASH_CMDCMD`, so these checks can misclassify the shared helper as unavailable and process state as UNKNOWN.
+- The shared process lifecycle library contains only function definitions. Add a small loader that safely sources it on demand, replace both function-presence probes with that loader, and remove the redundant `ls` check. Add shell regressions shadowing `command` with a function that always fails while exercising procfs scan, named process fallback and confirmed-absent fallback; update the checker to prohibit executable `command -v` lines.
+- Parent main: `a5301bb6081d4aec34688826a8f8398a0325013f`. IAPP exact source `a5301bb`: IAPP lifecycle #47399010821 PASS; AI docs #47399010692, MiniUPnP UDP #47399010590, NFQUEUE #47399010606 and 802.1x #47399010912 PASS; Process inventory #47399010774, Process lifecycle #47399010683, MiniUPnP select #47399010600 and XY-C1 #47399010722 pending at last poll. Hardware/runtime L4 NOT VERIFIED.
+
 ## 2026-12-04 — Remove the final IAPP ash command-builtin preflight
 
 - Follow-up review of `680c482` found one remaining executable `command -v sysctl` in the optional neighbor-tuning path. The five required-applet checks had been converted, but this guard still made a valid sysctl utility appear unavailable when ash omits `CONFIG_ASH_CMDCMD`, silently skipping all IAPP neighbor timing updates.

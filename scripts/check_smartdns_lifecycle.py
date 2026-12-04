@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Guard SmartDNS process-state handling and stop postconditions."""
 from pathlib import Path
+import re
 
 root = Path(__file__).resolve().parents[1]
 script = (root / "trunk/user/smartdns/smartdns.sh").read_text()
@@ -43,8 +44,12 @@ assert '[!0123456789' in named_state
 assert 'esac\n            case $- in' in named_state
 assert 'case "$_smartdns_pid" in' in named_state
 assert '                esac\n            done' in named_state
-assert 'command -v pl_process_state' in named_state
-assert '. "$_smartdns_shared_process_lib" || return 2' in named_state
+shared_loader = body(helper, 'smartdns_load_shared_process_lifecycle()\\n{', '\\n}\\n\\n# Return a process')
+assert 'smartdns_load_shared_process_lifecycle || return 2' in named_state
+assert 'smartdns_load_shared_process_lifecycle || return 2' in helper
+assert '. "$_smartdns_shared_process_lib" || return 2' in shared_loader
+assert re.search(r"(?m)^[ \\t]*command[ \\t]+-v(?:[ \\t]|$)", helper) is None
+assert "command builtin" in test and "smartdns_process_confirm_absent" in test
 assert 'PL_PROC_ROOT="${SMARTDNS_PROC_ROOT:-/proc}" pl_process_state "$_smartdns_name"' in named_state
 assert "procfs discovers live Adbyby omitted by pidof" in test
 assert "incomplete Adbyby procfs inventory fails closed" in test

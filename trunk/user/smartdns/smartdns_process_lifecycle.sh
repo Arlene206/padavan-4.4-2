@@ -1,5 +1,15 @@
 #!/bin/sh
 # SmartDNS process inventory is tri-state: RUNNING, ABSENT, or UNKNOWN.
+# The shared lifecycle library contains only function definitions, so it
+# can be sourced safely whenever the tri-state fallback needs it. Avoid
+# command -v here: firmware ash may omit CONFIG_ASH_CMDCMD.
+smartdns_load_shared_process_lifecycle()
+{
+    _smartdns_shared_process_lib=${SMARTDNS_SHARED_PROCESS_LIFECYCLE_LIB:-/usr/lib/process_lifecycle.sh}
+    [ -r "$_smartdns_shared_process_lib" ] || return 2
+    . "$_smartdns_shared_process_lib" || return 2
+}
+
 # Adbyby uses a separate generic read-only name-based process probe.
 smartdns_named_process_state()
 {
@@ -31,11 +41,7 @@ smartdns_named_process_state()
             # BusyBox pidof status 1 is not authoritative absence: it can mean
             # that procfs enumeration was incomplete. Confirm with the shared
             # tri-state scanner so a hidden Adbyby process is not missed.
-            if ! command -v pl_process_state >/dev/null 2>&1; then
-                _smartdns_shared_process_lib=${SMARTDNS_SHARED_PROCESS_LIFECYCLE_LIB:-/usr/lib/process_lifecycle.sh}
-                [ -r "$_smartdns_shared_process_lib" ] || return 2
-                . "$_smartdns_shared_process_lib" || return 2
-            fi
+            smartdns_load_shared_process_lifecycle || return 2
             if PL_PROC_ROOT="${SMARTDNS_PROC_ROOT:-/proc}" pl_process_state "$_smartdns_name"; then
                 return 0
             else
@@ -151,11 +157,7 @@ smartdns_process_identity()
 smartdns_process_confirm_absent()
 {
     _smartdns_confirm_root=${SMARTDNS_PROC_ROOT:-/proc}
-    if ! command -v pl_process_state >/dev/null 2>&1; then
-        _smartdns_shared_process_lib=${SMARTDNS_SHARED_PROCESS_LIFECYCLE_LIB:-/usr/lib/process_lifecycle.sh}
-        [ -r "$_smartdns_shared_process_lib" ] || return 2
-        . "$_smartdns_shared_process_lib" || return 2
-    fi
+    smartdns_load_shared_process_lifecycle || return 2
     if PL_PROC_ROOT="$_smartdns_confirm_root" pl_process_state smartdns; then
         return 2
     else
@@ -198,7 +200,6 @@ smartdns_process_scan_procfs()
     [ -d "$_smartdns_scan_root" ] &&
         [ -r "$_smartdns_scan_root" ] &&
         [ -x "$_smartdns_scan_root" ] || return 2
-    command -v ls >/dev/null 2>&1 || return 2
     _smartdns_scan_entries=$(LC_ALL=C ls -1 "$_smartdns_scan_root" 2>/dev/null) || return 2
     [ -n "$_smartdns_scan_entries" ] || return 2
     _smartdns_scan_numeric_found=0

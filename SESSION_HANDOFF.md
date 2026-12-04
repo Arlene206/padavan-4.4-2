@@ -4,24 +4,24 @@ Continue the same autonomous main-branch workflow. Startup recovery is complete;
 
 ## Current state
 
-- Main parent before the final IAPP no-command follow-up: `680c482b0e32831fbd23a60e702665d650591c82`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
-- Redsocks production fix `1a84d69` plus test-only repair `11b7053`: exact Redsocks lifecycle #47397861051 PASS; AI handoff #47397861127, MiniUPnP UDP #47397860848, select #47397861049, NFQUEUE #47397861037 and 802.1x #47397860930 PASS.
-- IAPP ash compatibility commit `680c482` introduced `iapp_command_available()` and replaced required-app preflights, removed the redundant `ls` guard, and tests full start with a failing `command()` function. Follow-up review found the optional sysctl path still used `command -v sysctl`; this slice replaces that last use and asserts neighbor sysctl tuning is actually attempted with the optional builtin unavailable.
-- On `680c482`, exact IAPP lifecycle #47398784764, XY-C1 #47398784753 and Process inventory #47398784904 were in progress at last poll. Required next step: inspect all exact-head results, including source syntax, IAPP lifecycle no-command case, and firmware Build/TRX/upload.
-- Earlier Redsocks XY-C1 #47397504290 on source SHA `1a84d69` was still at Build pending TRX/upload at the last poll. Do not claim L3 absent same-SHA Build, TRX verification and artifact upload PASS. Hardware/runtime L4 NOT VERIFIED.
+- Main parent before the SmartDNS ash compatibility slice: `a5301bb6081d4aec34688826a8f8398a0325013f`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
+- Redsocks source fix `1a84d69` plus scoped test/checker correction `11b7053`: exact Redsocks lifecycle #47397861051 PASS; AI docs #47397861127, MiniUPnP UDP #47397860848, select #47397861049, NFQUEUE #47397861037 and 802.1x #47397860930 PASS.
+- IAPP ash compatibility `680c482` is followed by `a5301bb` which found and removed the final `command -v sysctl` gate; it asserts sysctl neighbor updates are actually attempted under the missing-builtin mock. On `680c482`, IAPP lifecycle #47398784764 PASS (including no-command full start), Process inventory #47398784904 completed CANCELLED after its independent tests had all passed, XY-C1 #47398784753 was in progress. On the descendant `a5301bb`, IAPP lifecycle #47399010821 PASS, AI docs #47399010692 PASS, UDP #47399010590 PASS, NFQUEUE #47399010606 PASS, and 802.1x #47399010912 PASS; Process lifecycle regression #47399010683, process inventory #47399010774, MiniUPnP select #47399010600 and XY-C1 #47399010722 were still in progress at last poll. Do not assume their result.
+- New actionable ash defect found in `trunk/user/smartdns/smartdns_process_lifecycle.sh`: three executable `command -v` checks in a `#!/bin/sh` helper (two check for `pl_process_state`, one preflights `ls`). In a BusyBox ash build without `CONFIG_ASH_CMDCMD`, the shared scanner fallback can become UNKNOWN and refuse service-state confirmation even though the shared library is readable and direct `ls` is authoritative. Replace these probes with safe re-sourcing of the function-only shared library and direct checked `ls`.
+- Redsocks XY-C1 #47397504290 on production source `1a84d69` was still building at its prior poll. Do not claim L3 without same-SHA Build, TRX verification and artifact upload PASS. Hardware/runtime L4 NOT VERIFIED.
 
 ## Active task
 
-### Complete IAPP ash no-command coverage
+### Remove optional ash builtin dependency from SmartDNS process lifecycle
 
-All external applet checks in `trunk/user/ralinkiappd/iappd.sh` must use `iapp_command_available`; no executable `command -v` remains. The no-command lifecycle test verifies full daemon/firewall startup and that optional sysctl neighbor tuning is not silently skipped.
+The shared lifecycle library is function-definition-only and safe to source on demand. Introduce a loader helper, source it before calling `pl_process_state`, remove the redundant `ls` preflight, and test all three fallback paths with a failing `command()` function.
 
 ## Exact next actions
 
-1. Inspect exact current-head IAPP lifecycle and Process inventory runs. A failure in the existing static no-command guard is expected to be resolved by the sysctl follow-up; verify the new exact SHA instead of assuming success.
-2. Poll the current XY-C1 Build, TRX and upload stages on the matching production-source SHA.
-3. Continue only with clearly firmware-executed shell dependencies or concrete runtime defects. Distinguish Bash scripts and host/test/vendor code.
-4. Keep the frozen backup unchanged and hardware/runtime L4 NOT VERIFIED.
+1. Run process-lifecycle-regression exact-head tests, especially SmartDNS shell test and Python checker. Fix any fixture/assertion issue; also inspect current descendant Process inventory and XY-C1 outcomes.
+2. Confirm the exact SmartDNS helper SHA has shell syntax and its SmartDNS regression plus checker PASS.
+3. Continue only with clearly firmware-executed shell dependencies or concrete source defects; distinguish test-only Bash uses and build-host scripts.
+4. Keep backup unchanged; hardware/runtime L4 NOT VERIFIED.
 
 ## Historical note
 
