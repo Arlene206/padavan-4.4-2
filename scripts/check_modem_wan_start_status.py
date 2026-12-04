@@ -479,7 +479,11 @@ for setup_call, next_call, diagnostic in (
     assert "return vlan_result;" not in setup_failure
 
 assert "test_early_wan_abort_preserves_first_error();" in WAN_TEST
-assert "wan_up_status = wan_up(wan_ifname, unit, 1);" in wan_start
+wan_route_call = "wan_up_status = wan_up_internal_with_route_status("
+wan_route_flag = "if (route_status_static_wan_error(wan_err, wan_route_status))"
+wan_route_marker = "vlan_result = set_wan_unit_error_status(unit, wan_err);"
+assert "&wan_route_status" in wan_start
+assert wan_start.index(wan_route_call) < wan_start.index(wan_route_flag) < wan_start.index(wan_route_marker, wan_start.index(wan_route_flag))
 assert re.search(r"wan_start_status\s*=\s*rc_first_service_start_status\s*\(\s*wan_start_status\s*,\s*wan_up_status\s*\)\s*;", wan_start)
 interface_failure_start = wan_start.index("if (interface_status != 0)")
 interface_failure_end = wan_start.index("/* Perform AP-client reconnect and retain driver command failures. */", interface_failure_start)

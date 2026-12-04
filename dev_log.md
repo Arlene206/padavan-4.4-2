@@ -1,3 +1,11 @@
+## 2026-12-04 — Update modem WAN checker for route-phase reporting
+
+- XY-C1 workflow run #47333381251 on `45e1e82de813e9a533b58523d5b8709c259c126c` completed all preceding host checks, then failed in `scripts/check_modem_wan_start_status.py` because it still required the old `wan_up()` call. The job stopped before Build XY-C1, TRX verification or artifact upload; it is not a firmware L3 result.
+- Update that caller contract to require `wan_up_internal_with_route_status(..., &wan_route_status)` and the later route-phase-only `wanN_err` publication. The exact WAN route workflow already passed on `eb45ad3cb0a32ec50b4e7522b2fd346b04fd2b26` (run #47334022027), and WAN DHCP callback passed on `d2014913410b90552851576723c7d4558ba8002d` (run #47333782781).
+- This commit changes only the firmware-build source contract, not production code. Exact-head XY-C1 validation is required.
+
+---
+
 ## 2026-12-04 — Correct WAN route checker prototype assertion
 
 - WAN DHCP callback run #47333782781 on `d2014913410b90552851576723c7d4558ba8002d` passed after its stale `wan_up()` expectation was updated to the route-phase-aware helper.

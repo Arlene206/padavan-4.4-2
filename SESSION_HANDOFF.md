@@ -4,26 +4,25 @@ Continue main-only engineering with small atomic production fixes, focused regre
 
 ## Current repository state
 
-- Pre-correction main: `d2014913410b90552851576723c7d4558ba8002d`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only); PR #1 remains closed and unmerged.
-- Static IPoE `wanN_err` now follows the core IPv4 route-phase result. The production change is `ae2d65f957974e722fc4f7988d63016e16235511`; helper prototype and legacy source-check contracts are corrected in subsequent commits.
-- WAN DHCP callback run #47333782781 on d201 passed. ZeroTier lifecycle run #47333381335 on 45e1 passed.
-- WAN route run #47333782801 on d201 passed the route-status C regression and preceding checks, then failed on an incorrectly escaped newline in the new Python source-checker prototype assertion. This commit replaces the string with a direct prototype parameter-list assertion; exact rerun is required.
-- XY-C1 run #47333381251 was still in progress for 45e1 at the last poll. It does not validate the later checker-only commits. Earlier VPN production SHA `d76ce84532dd843c2a47d5af6119c320b2f0812e` passed Build, TRX and artifact upload (L3 for that SHA only). No physical-router L4 result.
+- Pre-correction main: `eb45ad3cb0a32ec50b4e7522b2fd346b04fd2b26`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only); PR #1 remains closed and unmerged.
+- Static IPoE route-phase status change is implemented in `ae2d65f957974e722fc4f7988d63016e16235511`. The exact WAN route workflow on `eb45ad3cb0a32ec50b4e7522b2fd346b04fd2b26` passed (#47334022027); WAN DHCP callback passed on d201 (#47333782781); ZeroTier helper/source contract passed on 45e1 (#47333381335).
+- XY-C1 run #47333381251 on 45e1 stopped before Build because `scripts/check_modem_wan_start_status.py` still required the old `wan_up()` call. Therefore that run provides no firmware Build, TRX or artifact result for the static-WAN source change. This commit updates that checker to require the route-phase-aware call and error-marker ordering.
+- Earlier VPN production SHA `d76ce84532dd843c2a47d5af6119c320b2f0812e` passed Build, TRX and artifact upload (L3 for that earlier source only). No physical-router L4 result.
 
 ## Active task
 
-Confirm the exact-head WAN route run now reaches and passes the static route-marker checker. Then verify exact-head firmware Build/TRX/artifact and continue the next distinct P1 startup/service-status issue.
+Run the exact-head XY-C1 build through Build, TRX and artifact upload; repair any actual source or checker failure. Then proceed with a distinct P1 RC/PID 1 issue.
 
 ## Exact next actions
 
-1. Inspect the WAN route run on this commit, including route policy ASan/UBSan and the static WAN source checker.
-2. Poll exact-head XY-C1 firmware validation; only a successful Build, TRX verification and artifact upload establishes L3 for this exact source tree.
-3. Continue caller-backed RC/PID 1 P1 work, avoiding repeated audits of already-validated components.
+1. Inspect XY-C1 run on this commit. Confirm whether Build, TRX verification and artifact upload all pass.
+2. Check the new firmware/source checker and route regressions remain green.
+3. Resume caller-backed P1 startup/service-status review; avoid repeated audits of validated areas.
 
 ## Validation limits
 
-- No local checkout or target firmware toolchain is available in this connector session; CI Actions provide host and firmware validation.
-- Static WAN runtime change has passed compiled route policy regression; its complete WAN route workflow still awaits a successful exact-head source checker rerun and exact firmware build.
+- No local checkout or target toolchain is available in this connector session; GitHub Actions provide host and firmware validation.
+- Static WAN route marker has passed the exact WAN route regression on eb45, but exact-head XY-C1 build is still required.
 - No physical-router L4 test has been performed.
 - Frozen backup remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 
