@@ -1,3 +1,12 @@
+## 2026-12-04 — Align FTP UNKNOWN policy check and use a real newline in config regression
+
+- Parent: `d80c5a963935bf667c75ef2ac5c318d7935152fa`; fixes the exact-head VSFTPD source-check failure and tightens the newly added test fixture.
+- VSFTPD run #47280472214: compile and execute step 3 PASS, including the FTP config publication regression. Source-contract step 4 FAILED at Python line 1139 because the checker required the comment fragment `UNKNOWN is never enough`, while `ftp_daemon_policy.h` accurately documents `An UNKNOWN inventory is never enough:`. The production policy and tri-state predicates are intact; this was a stale wording assertion. Update the checker to match the actual policy comment.
+- Also correct the two new C fixture literals from a backslash-backslash-n sequence to the single C newline escape `\n`. This ensures the test writes and then compares a real newline-terminated config line, rather than a literal backslash followed by n.
+- Exact parent-SHA outcomes: storage hotplug #47280179189 PASS; process lifecycle inventory #47280472194 PASS; NVRAM transaction boundary #47280472206 PASS; AI handoff docs #47280472268 PASS; 802.1x #47280472195 PASS; MiniUPnP UDP #47280472193 PASS. VSFTPD #47280472214 is the single failure described above.
+- This atomic workflow/test/log/handoff correction is THIS COMMIT. Exact-head Actions remain pending. No local shell/test execution is claimed.
+- Beijing date: 2026-12-04 (UTC+8).
+
 ## 2026-12-04 — Cover FTP config parent-directory fsync failure after rename
 
 - Parent: `1e946367d3bb6b3d8d0e74088a48dda294438596`; adds a host regression case without changing production behavior.

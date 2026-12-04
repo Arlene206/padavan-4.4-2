@@ -1388,7 +1388,7 @@ jobs:
           assert "ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_UNKNOWN,PROCESS_PRESENCE_RUNNING,1)" in ftp_test_compact
           assert "ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_RUNNING,PROCESS_PRESENCE_UNKNOWN,1)" in ftp_test_compact
           assert "daemon_started != 0" in ftp_start_policy
-          assert "UNKNOWN is never enough" in daemon_policy
+          assert "An UNKNOWN inventory is never enough" in daemon_policy
 
 
           ftp_proto = header[header.index("#if defined (APP_FTPD)"):header.index("#endif", header.index("#if defined (APP_FTPD)"))]

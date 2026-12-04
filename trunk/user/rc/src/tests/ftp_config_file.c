@@ -192,7 +192,7 @@ main(void)
 	 * caller must still receive failure, even though the complete candidate
 	 * is already visible and its temporary pathname has been consumed. */
 	assert(ftp_config_file_open(target, staged, sizeof(staged), &fp) == 0);
-	assert(fputs("visible-but-not-durable\\n", fp) >= 0);
+	assert(fputs("visible-but-not-durable\n", fp) >= 0);
 	assert(snprintf(retry_path, sizeof(retry_path), "%s", staged) > 0);
 	ftp_config_test_fsync_calls = 0U;
 	ftp_config_test_fsync_fail_call = 2U;
@@ -206,7 +206,7 @@ main(void)
 	errno = 0;
 	assert(access(retry_path, F_OK) != 0 && errno == ENOENT);
 	read_text_file(target, contents, sizeof(contents));
-	assert(strcmp(contents, "visible-but-not-durable\\n") == 0);
+	assert(strcmp(contents, "visible-but-not-durable\n") == 0);
 	ftp_config_test_fsync_fail_call = 0U;
 	ftp_config_test_fsync_fail_errno = 0;
 
