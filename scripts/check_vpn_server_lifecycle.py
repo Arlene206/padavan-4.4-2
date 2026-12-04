@@ -1299,12 +1299,12 @@ route_nvram_get=body(vpn_client,
 route_nvram_end=body(vpn_client,
     "static int\nvpn_client_route_nvram_end(")
 ordered(client_route_builder, [
-    "vpn_client_nvram_copy_snapshot(",
     '"vpnc_dgw"',
     '"vpnc_rnet"',
     '"vpnc_rmsk"',
     '"lan_ipaddr"',
     '"lan_netmask"',
+    "vpn_client_nvram_copy_snapshot(",
     "vpn_client_route_lease_remote_config_status(",
     "if (!remote_configured)",
     "vpn_client_route_lease_lan_config_status(",
