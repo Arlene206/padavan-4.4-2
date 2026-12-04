@@ -2402,9 +2402,15 @@ jobs:
               helper_body = rc[start:end]
               launch = helper_body.index("status = " + launcher + ";")
               probe = helper_body.index("presence = " + presence_reader, launch)
-              postcondition = helper_body.index(
-                  "firmware_update_service_restore_postcondition_status(", probe
+              postcondition_name = (
+                  "firmware_update_service_restore_group_postcondition_status("
+                  if helper in (
+                      "firmware_update_restore_shadowsocks_service",
+                      "firmware_update_restore_frp_service",
+                  )
+                  else "firmware_update_service_restore_postcondition_status("
               )
+              postcondition = helper_body.index(postcondition_name, probe)
               assert launch < probe < postcondition
           assert "test_restore_action_requires_original_running_and_current_absence" in snapshot_test
           relay_helper = rc.split("firmware_update_start_pppoe_relay(void)", 1)[1].split(
