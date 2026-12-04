@@ -136,13 +136,22 @@ restart_service = function_body(services, "int restart_aliddns(void){")
 require('ALIDDNS_CA_BUNDLE="/etc/ssl/certs/ca-certificates.crt"' in source and
         '--cacert "$ALIDDNS_CA_BUNDLE"' in send_request,
         "AliDNS must use the fixed firmware CA bundle explicitly")
-require('[ -L "$ALIDDNS_CA_BUNDLE" ]' in send_request and
-        '[ ! -f "$ALIDDNS_CA_BUNDLE" ]' in send_request and
-        '[ ! -s "$ALIDDNS_CA_BUNDLE" ]' in send_request and
-        '[ ! -r "$ALIDDNS_CA_BUNDLE" ]' in send_request and
-        send_request.index('[ -L "$ALIDDNS_CA_BUNDLE" ]') <
+ca_trust = function_body(source, "aliddns_ca_bundle_is_trusted() {")
+require("stat -c '%u %a'" in ca_trust and "stat -c '%u %a %h'" in ca_trust and
+        "id -u" in ca_trust and
+        '[ -L "$aliddns_ca_ssl_dir" ]' in ca_trust and
+        '[ -L "$aliddns_ca_certs_dir" ]' in ca_trust and
+        '[ -L "$ALIDDNS_CA_BUNDLE" ]' in ca_trust and
+        '[ ! -f "$ALIDDNS_CA_BUNDLE" ]' in ca_trust and
+        '[ ! -s "$ALIDDNS_CA_BUNDLE" ]' in ca_trust and
+        '[ ! -r "$ALIDDNS_CA_BUNDLE" ]' in ca_trust and
+        '[ $((aliddns_ca_dir_mode & 0022)) -ne 0 ]' in ca_trust and
+        '[ $((aliddns_ca_bundle_mode & 0022)) -ne 0 ]' in ca_trust,
+        "AliDNS CA trust validation must enforce real parent directories, owner, mode, link count and regular non-empty leaf")
+require("if ! aliddns_ca_bundle_is_trusted; then" in send_request and
+        send_request.index("if ! aliddns_ca_bundle_is_trusted; then") <
         send_request.index("if response=$(curl"),
-        "AliDNS must reject symlinked, missing, empty and non-regular CA bundles before curl")
+        "AliDNS must validate the CA trust store before curl")
 require("https://alidns.aliyuncs.com/?" in send_request and
         "http://alidns.aliyuncs.com/?" not in send_request and
         "--proto '=https'" in send_request,
@@ -755,6 +764,14 @@ for marker in (
     "Missing, empty, non-regular or symlinked trust anchors fail before curl is invoked.",
     "request succeeded with a readable symlinked CA bundle",
     "curl ran with a symlinked CA bundle",
+    "request succeeded with a group/world-writable CA bundle",
+    "curl ran with a writable CA bundle",
+    "request succeeded with a hard-linked CA bundle",
+    "curl ran with a hard-linked CA bundle",
+    "request succeeded with a group/world-writable CA directory",
+    "curl ran with a writable CA directory",
+    "request succeeded with a symlinked CA parent directory",
+    "curl ran with a symlinked CA parent directory",
     "certificate verification failure was reported as success",
     "non-2xx redirect response was reported as success",
     "record update succeeded after all lookups failed",

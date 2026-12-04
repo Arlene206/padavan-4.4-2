@@ -797,6 +797,48 @@ enc() {
 
 ALIDDNS_CA_BUNDLE="/etc/ssl/certs/ca-certificates.crt"
 
+# Match the trust-store publisher's owner, link-count and write-permission checks.
+aliddns_ca_bundle_is_trusted() {
+	aliddns_ca_uid=$(id -u) || return 1
+	aliddns_ca_certs_dir=${ALIDDNS_CA_BUNDLE%/*}
+	aliddns_ca_ssl_dir=${aliddns_ca_certs_dir%/*}
+	if [ "$aliddns_ca_certs_dir" = "$ALIDDNS_CA_BUNDLE" ] ||
+	   [ -z "$aliddns_ca_ssl_dir" ] ||
+	   [ -L "$aliddns_ca_ssl_dir" ] || [ ! -d "$aliddns_ca_ssl_dir" ] ||
+	   [ -L "$aliddns_ca_certs_dir" ] || [ ! -d "$aliddns_ca_certs_dir" ]; then
+		return 1
+	fi
+
+	for aliddns_ca_checked_dir in "$aliddns_ca_ssl_dir" "$aliddns_ca_certs_dir"; do
+		aliddns_ca_dir_info=$(stat -c '%u %a' "$aliddns_ca_checked_dir") || return 1
+		set -- $aliddns_ca_dir_info
+		if [ "$#" -ne 2 ] || [ "$1" != "$aliddns_ca_uid" ]; then
+			return 1
+		fi
+		aliddns_ca_dir_mode=$((0$2))
+		if [ $((aliddns_ca_dir_mode & 0022)) -ne 0 ]; then
+			return 1
+		fi
+	done
+
+	if [ -L "$ALIDDNS_CA_BUNDLE" ] ||
+	   [ ! -f "$ALIDDNS_CA_BUNDLE" ] ||
+	   [ ! -s "$ALIDDNS_CA_BUNDLE" ] ||
+	   [ ! -r "$ALIDDNS_CA_BUNDLE" ]; then
+		return 1
+	fi
+	aliddns_ca_bundle_info=$(stat -c '%u %a %h' "$ALIDDNS_CA_BUNDLE") || return 1
+	set -- $aliddns_ca_bundle_info
+	if [ "$#" -ne 3 ] || [ "$1" != "$aliddns_ca_uid" ] || [ "$3" != 1 ]; then
+		return 1
+	fi
+	aliddns_ca_bundle_mode=$((0$2))
+	if [ $((aliddns_ca_bundle_mode & 0022)) -ne 0 ]; then
+		return 1
+	fi
+	return 0
+}
+
 aliddns_hmac_sha1() {
 	/usr/bin/aliddns-hmac-sha1
 }
@@ -812,11 +854,8 @@ send_request() {
 	# The signed query contains credentials. Require a readable trust bundle,
 	# verified HTTPS, a bounded transfer and a 2xx response. Do not follow
 	# redirects: the request must stay on the official AliDNS endpoint.
-	if [ -L "$ALIDDNS_CA_BUNDLE" ] ||
-	   [ ! -f "$ALIDDNS_CA_BUNDLE" ] ||
-	   [ ! -s "$ALIDDNS_CA_BUNDLE" ] ||
-	   [ ! -r "$ALIDDNS_CA_BUNDLE" ]; then
-		logger -t "【AliDDNS动态域名】" "CA 证书文件不可读或不是非空普通文件（拒绝符号链接）：$ALIDDNS_CA_BUNDLE"
+	if ! aliddns_ca_bundle_is_trusted; then
+		logger -t "【AliDDNS动态域名】" "CA 信任库路径或文件元数据不可信：$ALIDDNS_CA_BUNDLE"
 		return 1
 	fi
 

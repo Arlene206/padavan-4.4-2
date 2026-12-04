@@ -1,3 +1,12 @@
+## 2026-12-04 — Enforce CA trust-store metadata at AliDDNS request time
+
+- Parent: `d1f69cf5a5a653c25e6e8755d3158490f376402b`; this follow-up closes the remaining gap between the CA archive publisher's validation and the runtime API request.
+- Review finding: rejecting only a symlinked/empty leaf was insufficient. The publisher also rejects symlinked parent directories, non-root ownership, extra hard links, and group/world-writable directory or file modes. Because the RC startup path records preparation failure but still invokes optional autostart, AliDDNS itself must enforce the complete trust-store boundary before each credential-bearing request.
+- Fix: add `aliddns_ca_bundle_is_trusted()`, mirroring the publisher's directory and leaf metadata checks; `send_request()` fails before curl unless the full CA path is trusted.
+- Regression: exercise readable leaf symlinks, parent-directory symlinks, directories, missing/empty files, hard-linked files, and group/world-writable directory/file modes; each rejected case must leave the curl invocation counter unchanged. The source checker binds the metadata policy and ordering to the production helper.
+- No local shell execution is claimed. Exact-head AliDDNS API transport Actions are the host validator; firmware build and physical-router validation are separate.
+- Beijing date: 2026-12-04 (UTC+8).
+
 ## 2026-12-04 — Reject unsafe CA bundle paths at AliDDNS request time
 
 - Parent: `769af00cb3e665835540a921da235c699b089400`; production change is limited to the AliDDNS request trust-store boundary.

@@ -13,6 +13,7 @@ mkdir -p "$MOCK_BIN"
 sed -n '/^urlencode() {/,/^}/p' "$SOURCE" >> "$FUNCTIONS"
 sed -n '/^aliddns_ttl_default() {/,/^}/p' "$SOURCE" >> "$FUNCTIONS"
 sed -n '/^enc() {/,/^}/p' "$SOURCE" >> "$FUNCTIONS"
+sed -n '/^aliddns_ca_bundle_is_trusted() {/,/^}/p' "$SOURCE" >> "$FUNCTIONS"
 sed -n '/^send_request() {/,/^}/p' "$SOURCE" >> "$FUNCTIONS"
 sed -n '/^aliddns_hmac_sha1() {/,/^}/p' "$SOURCE" >> "$FUNCTIONS"
 sed -n '/^aliddns_response_ok() {/,/^}/p' "$SOURCE" >> "$FUNCTIONS"
@@ -37,8 +38,11 @@ aliddns_hmac_sha1() {
 	"$TEST_DIR/aliddns-hmac-sha1"
 }
 
-ALIDDNS_CA_BUNDLE="$TEST_DIR/ca-certificates.crt"
+mkdir -p "$TEST_DIR/ssl/certs"
+chmod 755 "$TEST_DIR/ssl" "$TEST_DIR/ssl/certs"
+ALIDDNS_CA_BUNDLE="$TEST_DIR/ssl/certs/ca-certificates.crt"
 printf 'test CA bundle\\n' > "$ALIDDNS_CA_BUNDLE"
+chmod 644 "$ALIDDNS_CA_BUNDLE"
 CURL_ARGS_LOG="$TEST_DIR/curl-args.log"
 CURL_CONFIG_LOG="$TEST_DIR/curl-config.log"
 CURL_COUNT_FILE="$TEST_DIR/curl-count"
@@ -254,6 +258,49 @@ fi
 
 rm -f "$ALIDDNS_CA_BUNDLE"
 printf 'test CA bundle\\n' > "$ALIDDNS_CA_BUNDLE"
+
+# The CA leaf and both parent directories must retain trusted metadata.
+chmod 666 "$ALIDDNS_CA_BUNDLE"
+if send_request "DescribeSubDomainRecords" "SignatureNonce=nonce"; then
+	fail "request succeeded with a group/world-writable CA bundle"
+fi
+[ "$(cat "$CURL_COUNT_FILE")" = "$count_before" ] || fail "curl ran with a writable CA bundle"
+chmod 644 "$ALIDDNS_CA_BUNDLE"
+
+printf 'hard-linked CA bundle\\n' > "$TEST_DIR/hardlink-target.crt"
+rm -f "$ALIDDNS_CA_BUNDLE"
+ln "$TEST_DIR/hardlink-target.crt" "$ALIDDNS_CA_BUNDLE"
+if send_request "DescribeSubDomainRecords" "SignatureNonce=nonce"; then
+	fail "request succeeded with a hard-linked CA bundle"
+fi
+[ "$(cat "$CURL_COUNT_FILE")" = "$count_before" ] || fail "curl ran with a hard-linked CA bundle"
+
+rm -f "$ALIDDNS_CA_BUNDLE"
+printf 'test CA bundle\\n' > "$ALIDDNS_CA_BUNDLE"
+chmod 644 "$ALIDDNS_CA_BUNDLE"
+chmod 777 "$TEST_DIR/ssl/certs"
+if send_request "DescribeSubDomainRecords" "SignatureNonce=nonce"; then
+	fail "request succeeded with a group/world-writable CA directory"
+fi
+[ "$(cat "$CURL_COUNT_FILE")" = "$count_before" ] || fail "curl ran with a writable CA directory"
+chmod 755 "$TEST_DIR/ssl/certs"
+
+# A parent-directory symlink is rejected even when the leaf resolves to a readable file.
+mkdir -p "$TEST_DIR/external-certs"
+printf 'external CA bundle\\n' > "$TEST_DIR/external-certs/ca-certificates.crt"
+rm -rf "$TEST_DIR/ssl/certs"
+ln -s "$TEST_DIR/external-certs" "$TEST_DIR/ssl/certs"
+[ -r "$ALIDDNS_CA_BUNDLE" ] && [ -f "$ALIDDNS_CA_BUNDLE" ] ||
+	fail "parent symlink fixture does not resolve to a readable regular file"
+if send_request "DescribeSubDomainRecords" "SignatureNonce=nonce"; then
+	fail "request succeeded with a symlinked CA parent directory"
+fi
+[ "$(cat "$CURL_COUNT_FILE")" = "$count_before" ] || fail "curl ran with a symlinked CA parent directory"
+
+rm "$TEST_DIR/ssl/certs"
+mkdir -m 755 "$TEST_DIR/ssl/certs"
+printf 'test CA bundle\\n' > "$ALIDDNS_CA_BUNDLE"
+chmod 644 "$ALIDDNS_CA_BUNDLE"
 
 # TLS validation failures, HTTP errors and redirects remain failures.
 reset_scenario certificate-failure
