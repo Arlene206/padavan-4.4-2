@@ -3,6 +3,7 @@ set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/../../../.." && pwd)
 SOURCE="$ROOT/trunk/user/scripts/files/usr/bin/ap_script.sh"
 SCAN_SOURCE="$ROOT/trunk/user/scripts/files/usr/bin/sh_ezscript.sh"
+TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/ap-script-lock-test.XXXXXX")
 MONITOR_WRITE_HELPER="$TMP_DIR/ap-monitor-write-helper.sh"
 sed -n '/^ap_monitor_script_write_succeeded()$/,/^}/p' "$SOURCE" > "$MONITOR_WRITE_HELPER"
 [ -s "$MONITOR_WRITE_HELPER" ] || { echo "missing AP monitor write-status helper" >&2; exit 1; }
@@ -26,7 +27,6 @@ END { if (writer && saved>writer && guard>saved && cleanup>guard && cleanup_dir>
 	exit 1
 fi
 
-TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/ap-script-lock-test.XXXXXX")
 # Host workspace setup is complete. Model firmware BusyBox without mktemp.
 mktemp()
 {
@@ -145,6 +145,12 @@ printf 'second profile\n' | ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt"
 ap_publish_tmp_config "$TMP_DIR/ap2g5g" printf 'filtered profile\n'
 [ "$(cat "$TMP_DIR/ap2g5g")" = "filtered profile" ]
 [ "$(stat -c %a "$TMP_DIR/ap2g5g")" = 600 ]
+chmod 700 "$TMP_DIR"
+if ap_publish_scan_config; then
+	echo "AP scan-config publisher accepted a non-sticky temporary directory" >&2
+	exit 1
+fi
+chmod 1777 "$TMP_DIR"
 printf '# comment only\n\n' > "$TMP_DIR/comment-only"
 rm -f "$TMP_DIR/ap2g5g"
 ap_publish_tmp_config "$TMP_DIR/ap2g5g" awk '!/^#/ && !/^$/' "$TMP_DIR/comment-only"
@@ -352,6 +358,13 @@ if ap_acquire_scan_lock; then
 fi
 cmp "$TMP_DIR/lock-before" "$TMP_DIR/apc.lock"
 rm -f "$TMP_DIR/apc.lock"
+chmod 700 "$TMP_DIR"
+if ap_acquire_scan_lock; then
+	echo "AP scan lock accepted a non-sticky temporary directory" >&2
+	exit 1
+fi
+[ ! -e "$TMP_DIR/apc.lock" ]
+chmod 1777 "$TMP_DIR"
 
 ln -s "$TMP_DIR/lock-target-missing" "$TMP_DIR/apc.lock"
 if ap_acquire_scan_lock; then
@@ -406,11 +419,28 @@ acquired_count=$(awk '$1 == "acquired" { count++ } END { print count+0 }' "$TMP_
 busy_count=$(awk '$1 == "busy" { count++ } END { print count+0 }' "$TMP_DIR/race-one" "$TMP_DIR/race-two")
 [ "$acquired_count" -eq 1 ] && [ "$busy_count" -eq 1 ]
 [ "$(stat -c %a "$TMP_DIR/apc.lock")" = 600 ]
+if [ "$(grep -Fc '[ ! -k /tmp ]' "$SCAN_SOURCE")" -lt 3 ] ||
+   ! grep -Fq '[ -d /tmp ] && [ -k /tmp ] || exit 1' "$SCAN_SOURCE" ||
+   ! grep -Fq '[ -d /tmp ] && [ -k /tmp ] || return 1' "$SCAN_SOURCE"; then
+	echo "AP worker paths must require sticky /tmp" >&2
+	exit 1
+fi
+if [ "$(grep -Fc 'ap_prepare_private_tmp_config_destination /tmp/ap2g5g' "$SCAN_SOURCE")" -lt 2 ]; then
+	echo "AP scan-config publisher must validate source and destination ownership" >&2
+	exit 1
+fi
 printf '%s\n' "AP scan-config symlink and concurrent lock regression: PASS"
 
 # AP scan matching uses a mode-0700 private directory so concurrent or
 # unprivileged processes cannot plant links at the worker's scratch files.
 AP_SCAN_WORK_DIR=
+chmod 700 "$TMP_DIR"
+if ap_create_scan_work_dir; then
+	echo "AP scan workspace accepted a non-sticky temporary directory" >&2
+	exit 1
+fi
+[ -z "$AP_SCAN_WORK_DIR" ]
+chmod 1777 "$TMP_DIR"
 protected_scan_dir="$TMP_DIR/protected-scan-dir"
 mkdir "$protected_scan_dir"
 first_scan_candidate="$TMP_DIR/.ap-ezscript-scan.$$".0
@@ -425,6 +455,13 @@ owned_scan_dir=$AP_SCAN_WORK_DIR
 [ "$(stat -c %a "$owned_scan_dir/apc")" = 600 ]
 printf '%s\n' 'private scratch' > "$owned_scan_dir/site_survey"
 [ ! -e "$protected_scan_dir/site_survey" ]
+chmod 700 "$TMP_DIR"
+if ap_cleanup_scan_work_dir; then
+	echo "AP scan cleanup accepted a non-sticky temporary directory" >&2
+	exit 1
+fi
+[ -d "$owned_scan_dir" ]
+chmod 1777 "$TMP_DIR"
 ap_cleanup_scan_work_dir
 [ -z "$AP_SCAN_WORK_DIR" ]
 [ ! -e "$owned_scan_dir" ]

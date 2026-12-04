@@ -1,25 +1,28 @@
 # Cross-session execution mandate
 
-Continue autonomous main-branch development: source-backed fixes, focused regression tests, complete-tree atomic commits and expected-SHA non-force ref updates. Startup recovery is complete; do not repeat completed audits. Frozen backup remains immutable.
+Continue autonomous main-branch development with source-backed fixes, focused regressions, full-tree atomic commits and expected-SHA non-force updates. Startup recovery is complete; do not repeat completed audits. Keep the frozen backup immutable.
 
 ## Current state
 
-- Main parent for this AP monitor write-failure fix: d019c40bb6d0fecd291199e51acf412e0c73c0cf. Frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- AP worker: stock-script migration, scan-config atomic publication, exclusive scan lock, private scan scratch and blacklist snapshot/atomic append are implemented. Exact AP worker checks previously passed on 1c5a7713f6695fda6cd0751b00ce5b06f6634d90.
-- Current source guards generated monitor startup on the heredoc cat exit status. A failed write logs, removes incomplete output and refuses chmod/launch. The regression exercises the status predicate and statically verifies ordering.
-- The first version of this new regression had invalid top-level AWK if-statements; this slice expresses the cleanup checks as AWK pattern/action rules so the parser accepts the program.
-- Exact Actions for the current parent/source SHA must be inspected. No image/L3 claim unless XY-C1 Build #43, TRX #44 and artifact #45 are all PASS on one identical SHA. Hardware/router runtime L4 NOT VERIFIED.
+- Main parent for AP worker sticky-/tmp hardening and regression repair: 290b79f71f57e2139b0e96677f78a9ff0aa9913a; frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- AP scan-config/lock fixture was corrected in 22bafaa; scratch isolation and AP blacklist protections are in 87878fc/16d5c9e/1c5a771. Exact Process lifecycle AP checks passed on 1c5a771.
+- AP relay destination owner/sticky-/tmp checks are in fdd95b7. Its Process lifecycle run failed at integration step #119 because the checker expects an explicit final-component symlink/non-regular guard inside each ap_publish_tmp_config() copy; this commit restores that guard before the atomic rename.
+- Commit d019c40 added fail-closed checking for incomplete generated sh_apauto heredoc writes; 290b79f corrected its AWK ordering assertion. The regression also referenced TMP_DIR before assignment under set -u; this slice moves initialization ahead of its first use.
+- The worker config publisher, lock allocator and scratch workspace lacked sticky-/tmp requirements. Current slice reuses the AP relay owner-verification helper for source/destination configs, atomically reserves a missing destination, and requires sticky /tmp for publishing, lock creation, scratch allocation and cleanup.
+- Exact 290b79f Actions: Process lifecycle #47413209851 and XY-C1 #47413209739 were in progress at last poll; companion HTTPD/select/AI docs/802.1x/UDP/NFQUEUE checks reported success.
+- Hardware/router runtime L4 NOT VERIFIED.
 
 ## Active task
 
-Validate the AP monitor write-failure regression and the exact-source XY-C1 image build, then continue source-backed review of shipped runtime scripts.
+Validate AP monitor generation, publisher, scan lock and scratch tests plus exact-source XY-C1 Build/TRX/artifact.
 
 ## Exact next actions
 
-1. Check Process lifecycle AP regression step and companion workflows on this SHA.
-2. Require XY-C1 Build #43, TRX #44 and artifact upload #45 to pass on the same SHA.
-3. Continue independent runtime review while Actions are pending; preserve accurate L3/L4 claims.
-4. Do not modify the frozen backup.
+1. Confirm Process lifecycle AP regression and integration checks pass on the new SHA.
+2. Require XY-C1 Build #43, TRX #44 and artifact #45 PASS on the same SHA containing current ap_script.sh and sh_ezscript.sh.
+3. Continue the next source-backed lifecycle/security defect; preserve duplicated publisher helper parity.
+4. Keep frozen backup 72f4f157a084f8184b9597ca5bf334b8080e5807 unchanged; hardware/runtime L4 NOT VERIFIED.
+
 ## Historical note
 
 Everything below this divider is preserved verbatim.

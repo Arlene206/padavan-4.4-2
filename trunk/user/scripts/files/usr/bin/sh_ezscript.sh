@@ -4,7 +4,7 @@ ap_publish_scan_config()
 (
 	# Never redirect into predictable /tmp paths: an unprivileged user can
 	# pre-create a dangling symlink while the AP config is not yet published.
-	if [ -L /tmp ] || [ ! -d /tmp ] ||
+	if [ -L /tmp ] || [ ! -d /tmp ] || [ ! -k /tmp ] ||
 	   [ -L /tmp/ap2g5g.txt ] || [ ! -f /tmp/ap2g5g.txt ]; then
 		exit 1
 	fi
@@ -13,17 +13,31 @@ ap_publish_scan_config()
 		exit 1
 	fi
 
+	destination_was_missing=0
+	if [ ! -e /tmp/ap2g5g ] && [ ! -L /tmp/ap2g5g ]; then
+		destination_was_missing=1
+	fi
 	umask 077
 	tmp_dir=
 	tmp_file=
 	cleanup()
 	{
 		[ -n "$tmp_file" ] && rm -f "$tmp_file"
+		if [ "$destination_was_missing" -eq 1 ] &&
+		   [ -f /tmp/ap2g5g ] && [ ! -L /tmp/ap2g5g ] && [ ! -s /tmp/ap2g5g ]; then
+			cleanup_uid=$(id -u 2>/dev/null) || cleanup_uid=
+			cleanup_owner=$(stat -c %u /tmp/ap2g5g 2>/dev/null) || cleanup_owner=
+			if [ -n "$cleanup_uid" ] && [ "$cleanup_owner" = "$cleanup_uid" ]; then
+				rm -f /tmp/ap2g5g
+			fi
+		fi
 		[ -n "$tmp_dir" ] && rmdir "$tmp_dir" 2>/dev/null
 	}
 	trap cleanup 0
 	trap 'exit 1' HUP INT TERM
 
+	ap_prepare_private_tmp_config_destination /tmp/ap2g5g.txt || exit 1
+	ap_prepare_private_tmp_config_destination /tmp/ap2g5g || exit 1
 	attempt=0
 	while [ "$attempt" -lt 16 ]; do
 		candidate_dir="/tmp/.ap-ezscript-config.$$.$attempt"
@@ -42,7 +56,8 @@ ap_publish_scan_config()
 	if ! chmod 600 "$tmp_file"; then
 		exit 1
 	fi
-	if [ -L /tmp ] || [ ! -d /tmp ] ||
+	ap_prepare_private_tmp_config_destination /tmp/ap2g5g || exit 1
+	if [ -L /tmp ] || [ ! -d /tmp ] || [ ! -k /tmp ] ||
 	   [ -L /tmp/ap2g5g ] ||
 	   { [ -e /tmp/ap2g5g ] && [ ! -f /tmp/ap2g5g ]; }; then
 		exit 1
@@ -51,6 +66,7 @@ ap_publish_scan_config()
 	if ! mv -f "$tmp_file" /tmp/ap2g5g; then
 		exit 1
 	fi
+	ap_prepare_private_tmp_config_destination /tmp/ap2g5g || exit 1
 	tmp_file=
 	rmdir "$tmp_dir" || exit 1
 	tmp_dir=
@@ -60,7 +76,7 @@ ap_publish_scan_config()
 ap_acquire_scan_lock()
 (
 	[ -L /tmp ] && exit 1
-	[ -d /tmp ] || exit 1
+	[ -d /tmp ] && [ -k /tmp ] || exit 1
 	[ -s /tmp/ap2g5g ] || exit 1
 	# noclobber uses exclusive creation: an existing file or symlink is never
 	# opened, truncated, or followed, and concurrent scans cannot both win.
@@ -72,7 +88,7 @@ ap_acquire_scan_lock()
 ap_create_scan_work_dir()
 {
 	[ -L /tmp ] && return 1
-	[ -d /tmp ] || return 1
+	[ -d /tmp ] && [ -k /tmp ] || return 1
 	[ -n "$AP_SCAN_WORK_DIR" ] && return 1
 
 	ap_scan_old_umask=$(umask)
@@ -106,7 +122,7 @@ ap_cleanup_scan_work_dir()
 		"/tmp/.ap-ezscript-scan.$$".[0-9] | "/tmp/.ap-ezscript-scan.$$".1[0-5]) ;;
 		*) return 1 ;;
 	esac
-	if [ -L /tmp ] || [ ! -d /tmp ] ||
+	if [ -L /tmp ] || [ ! -d /tmp ] || [ ! -k /tmp ] ||
 	   [ -L "$AP_SCAN_WORK_DIR" ] || [ ! -d "$AP_SCAN_WORK_DIR" ] ||
 	   [ -L "$AP_SCAN_WORK_DIR/site_survey" ] || [ -L "$AP_SCAN_WORK_DIR/apc" ] ||
 	   [ -L "$AP_SCAN_WORK_DIR/blacklist" ] || [ -L "$AP_SCAN_WORK_DIR/blacklist.update" ] ||

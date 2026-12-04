@@ -144,6 +144,11 @@ ap_publish_tmp_config()
 		logger -t "AP 中继" "无法限制配置文件权限：$_ap_publish_destination"
 		return 1
 	fi
+	if [ -L "$_ap_publish_destination" ] ||
+	   { [ -e "$_ap_publish_destination" ] && [ ! -f "$_ap_publish_destination" ]; }; then
+		logger -t "AP 中继" "拒绝替换不安全的配置目标：$_ap_publish_destination"
+		return 1
+	fi
 	if ! ap_prepare_private_tmp_config_destination "$_ap_publish_destination"; then
 		ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
 		logger -t "AP 中继" "配置目标在发布前变为不安全：$_ap_publish_destination"
@@ -397,6 +402,11 @@ ap_publish_tmp_config()
 		ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
 		ap_cleanup_new_config_placeholder >/dev/null 2>&1 || :
 		logger -t "AP 中继" "无法限制配置文件权限：$_ap_publish_destination"
+		return 1
+	fi
+	if [ -L "$_ap_publish_destination" ] ||
+	   { [ -e "$_ap_publish_destination" ] && [ ! -f "$_ap_publish_destination" ]; }; then
+		logger -t "AP 中继" "拒绝替换不安全的配置目标：$_ap_publish_destination"
 		return 1
 	fi
 	if ! ap_prepare_private_tmp_config_destination "$_ap_publish_destination"; then

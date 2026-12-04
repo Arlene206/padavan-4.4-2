@@ -1,3 +1,11 @@
+## 2026-12-04 — Enforce sticky /tmp throughout AP scan worker
+
+- The AP scan worker still checked /tmp type and symlinks but did not require sticky-bit protection on config publication, lock allocation, scratch creation or cleanup.
+- Reuse ap_script.sh's allowlisted owner-verification helper for /tmp/ap2g5g.txt and /tmp/ap2g5g; reserve missing output exclusively before rename and remove only our empty placeholder after failed first publication.
+- Require sticky /tmp for worker publishing, lock, scratch allocation and cleanup. Add non-sticky directory regressions for all four paths.
+- Restore the explicit final-component symlink/non-regular check inside both ap_publish_tmp_config() copies before atomic rename to satisfy the shared process-lifecycle integration contract. Move TMP_DIR initialization before the monitor write-status regression's first use.
+- Parent main 290b79f71f57e2139b0e96677f78a9ff0aa9913a; exact-head Actions pending. Frozen backup 72f4f157a084f8184b9597ca5bf334b8080e5807 unchanged; hardware/runtime L4 NOT VERIFIED.
+
 ## 2026-12-04 — Correct the AP monitor write-failure regression parser
 
 - The AP monitor write-status regression now checks production helper results and verifies that a failed heredoc write is handled before chmod and monitor launch.
