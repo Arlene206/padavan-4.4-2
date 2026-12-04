@@ -340,6 +340,13 @@ require("run_bin child exits before readiness" in test and
         "gensocks.lua starts ipt2socks" in test,
         "readiness regression must cover immediate exit, UNKNOWN, siblings and Lua child")
 
+require("command -v" not in helper and
+        'command() { return 127; }' in test and
+        "procfs fallback without command builtin" in test and
+        "process identity snapshot required command builtin" in test and
+        "dnsproxy config preflight required command builtin" in test and
+        "ChinaDNS-ng launch required optional command builtin" in test,
+        "procfs scans and DNS resolver launch paths must work without ash CONFIG_ASH_CMDCMD")
 require("ss_process_pattern_count()" in helper and
         "ss_wait_process_pattern_count()" in helper and
         'pgrep -f "$ss_count_pattern"' in helper,
@@ -349,7 +356,8 @@ china_launch_start = script.index("ss_start_chinadns_daemon() {")
 china_launch_end = script.index("\n\nstart_dns() {", china_launch_start)
 china_launch = script[china_launch_start:china_launch_end]
 require('ss_process_pid_count chinadns-ng' in china_launch and
-        'command -v chinadns-ng' in china_launch and
+        'ss_find_executable chinadns-ng' in china_launch and
+        'command -v chinadns-ng' not in china_launch and
         'run_bin "$chinadns_bin" -b 0.0.0.0 -l 65353 -c "$china_dns"' in china_launch and
         'if [ -n "$local_chnlist_file" ]; then' in china_launch,
         "ChinaDNS-ng must validate config and process inventory before detached launch")
@@ -714,15 +722,18 @@ dns_proxy_restart = shell_function(script, "ss_restart_dns_proxy")
 dns_start = shell_function(script, "start_dns")
 require("nvram get pdnsd_enable" in dns_proxy_config and
         "nvram get tunnel_forward" in dns_proxy_config and
-        'command -v "$dns_process"' in dns_proxy_config and
+        'ss_find_executable "$dns_process"' in dns_proxy_config and
+        'command -v "$dns_process"' not in dns_proxy_config and
         'case "$dnsserver" in' in dns_proxy_config and
         '*[[:space:]]*' in dns_proxy_config and
         "SS_DNS_PROXY_PROCESS=$dns_process" in dns_proxy_config and
+        "SS_DNS_PROXY_EXECUTABLE=$dns_process_executable" in dns_proxy_config and
         "SS_DNS_PROXY_SERVER=$dnsserver" in dns_proxy_config and
         "nvram get" not in dns_proxy_start and
-        "SS_DNS_PROXY_PROCESS" in dns_proxy_start and
+        'local dns_process_executable="$SS_DNS_PROXY_EXECUTABLE"' in dns_proxy_start and
+        '"$dns_process_executable" -d -p 5353 -R "$dns_upstream"' in dns_proxy_start and
         "SS_DNS_PROXY_SERVER" in dns_proxy_start,
-        "DNS proxy selector/upstream/executable and whitespace preflight must precede service stop")
+        "DNS proxy selector/upstream and executable path must be validated before service stop and reused for launch")
 ordered(dns_proxy_restart, ("ss_dns_proxy_config_read", "stop_dns_proxy", "start_dns_proxy"),
         "DNS proxy preflight/stop/start order")
 dns_start_lines = [line.strip() for line in dns_start.splitlines()]

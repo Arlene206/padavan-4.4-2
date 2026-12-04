@@ -184,6 +184,7 @@ ipset() { return 0; }
 . "$TEST_DIR/../scripts/dnsmasq_config_lifecycle.sh"
 sed -n \
 	-e '/^run_bin() {/,/^}/p' \
+	-e '/^ss_find_executable() {/,/^}/p' \
 	-e '/^ss_start_chinadns_daemon() {/,/^}/p' \
 	-e '/^ss_restart_dhcpd() {/,/^}/p' \
 	-e '/^ss_publish_and_restart_dnsmasq() {/,/^}/p' \
@@ -337,17 +338,25 @@ reset_proc_fixture
 reset_proc_fixture
 add_proc_fixture 4242 dnsproxy /usr/bin/dnsproxy --foreground
 : > "$PROCESS_STATE_DIR/pidof_incomplete"
-expect_status 0 "pidof incomplete procfs scan finds a live daemon" ss_process_pid_state dnsproxy
-recovered_pid_count=$(ss_process_pid_count dnsproxy)
-[ "$recovered_pid_count" = "1" ] || fail "procfs pidof fallback count was $recovered_pid_count"
+ : > "$PROCESS_STATE_DIR/pidof_incomplete"
+(
+	command() { return 127; }
+	expect_status 0 "pidof procfs fallback without command builtin" ss_process_pid_state dnsproxy
+	recovered_pid_count=$(ss_process_pid_count dnsproxy)
+	[ "$recovered_pid_count" = "1" ] || fail "procfs pidof fallback count was $recovered_pid_count without command builtin"
+)
 rm -f "$PROCESS_STATE_DIR/pidof_incomplete"
 
 reset_proc_fixture
 add_proc_fixture 4243 sh /bin/sh /usr/bin/ss-monitor
 : > "$PROCESS_STATE_DIR/pgrep_incomplete"
-expect_status 0 "pgrep incomplete procfs scan finds monitor" ss_process_pattern_state "/usr/bin/ss-monitor"
-recovered_pattern_count=$(ss_process_pattern_count "/usr/bin/ss-monitor")
-[ "$recovered_pattern_count" = "1" ] || fail "procfs pgrep fallback count was $recovered_pattern_count"
+ : > "$PROCESS_STATE_DIR/pgrep_incomplete"
+(
+	command() { return 127; }
+	expect_status 0 "pgrep procfs fallback without command builtin" ss_process_pattern_state "/usr/bin/ss-monitor"
+	recovered_pattern_count=$(ss_process_pattern_count "/usr/bin/ss-monitor")
+	[ "$recovered_pattern_count" = "1" ] || fail "procfs pgrep fallback count was $recovered_pattern_count without command builtin"
+)
 rm -f "$PROCESS_STATE_DIR/pgrep_incomplete"
 
 # A malformed visible task record must make an incomplete inventory UNKNOWN.
@@ -456,6 +465,13 @@ echo "Shadowsocks matcher rejects PID reuse during executable lookup: PASS"
 # Snapshot must fence its final executable/argv reads with one stat generation.
 reset_proc_fixture
 add_stop_proc_fixture 5207 dnsproxy /usr/bin/dnsproxy /usr/bin/dnsproxy never_exit 4027
+# Executable identity snapshots must invoke procfs applets directly as well.
+(
+	command() { return 127; }
+	if ss_process_identity_snapshot named dnsproxy; then no_command_snapshot_status=0; else no_command_snapshot_status=$?; fi
+	[ "$no_command_snapshot_status" -eq 0 ] ||
+		fail "process identity snapshot required command builtin (status=$no_command_snapshot_status)"
+)
 SS_SNAPSHOT_TEST_REAL_READLINK=$(command -v readlink) || fail "readlink utility is unavailable"
 SS_SNAPSHOT_RACE_FIRST="$TMP_DIR/snapshot-readlink-first"
 SS_SNAPSHOT_RACE_MARKER="$TMP_DIR/snapshot-readlink-race"
@@ -613,7 +629,11 @@ CHINADNS_START_MODE=ready
 export CHINADNS_START_MODE
 expect_status 1 "ChinaDNS-ng rejects empty upstream" ss_start_chinadns_daemon "" ""
 [ ! -s "$PROCESS_STATE_DIR/chinadns_launches" ] || fail "empty ChinaDNS upstream launched a child"
-expect_status 0 "ChinaDNS-ng detached readiness" ss_start_chinadns_daemon "223.5.5.5" ""
+(
+	command() { return 127; }
+	ss_start_chinadns_daemon "223.5.5.5" "" ||
+		fail "ChinaDNS-ng launch required optional command builtin"
+)
 [ -f "$PROCESS_STATE_DIR/chinadns-ng" ] || fail "ChinaDNS-ng child was not observed"
 [ "$(wc -l < "$PROCESS_STATE_DIR/chinadns_launches")" -eq 1 ] || fail "ChinaDNS-ng was not launched exactly once"
 CHINADNS_START_MODE=fail
@@ -794,8 +814,15 @@ expect_status 0 "watchcat no active services" start_watchcat
 # The required DNS proxy stage must observe the selected daemon after launch.
 export DNS_PDNSD_ENABLE=0 DNS_UPSTREAM='8.8.8.8#53' DNS_START_MODE=ready
 rm -f "$PROCESS_STATE_DIR/dnsproxy" "$PROCESS_STATE_DIR/dns2tcp" "$PROCESS_STATE_DIR/pidof_unknown"
-ss_dns_proxy_config_read || fail "dnsproxy config preflight failed"
-start_dns_proxy
+(
+	# Simulate firmware ash without CONFIG_ASH_CMDCMD. Resolver preflight and
+	# detached launch must use the checked executable path directly.
+	command() { return 127; }
+	ss_dns_proxy_config_read || fail "dnsproxy config preflight required command builtin"
+	[ "$SS_DNS_PROXY_EXECUTABLE" = "$TMP_DIR/bin/dnsproxy" ] ||
+		fail "dnsproxy preflight resolved the wrong executable: $SS_DNS_PROXY_EXECUTABLE"
+	start_dns_proxy || fail "dnsproxy launch required command builtin"
+)
 [ -f "$PROCESS_STATE_DIR/dnsproxy" ] || fail "dnsproxy launch was not observed"
 reset_proc_fixture
 add_stop_proc_fixture 5116 dnsproxy /usr/bin/dnsproxy /usr/bin/dnsproxy exit_on_term 4000

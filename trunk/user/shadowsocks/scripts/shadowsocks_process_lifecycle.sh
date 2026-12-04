@@ -29,10 +29,6 @@ ss_procfs_process_count() {
 	case "$ss_proc_mode" in name|pattern) ;; *) return 2 ;; esac
 	ss_proc_root=${SS_PROC_ROOT:-/proc}
 	[ -d "$ss_proc_root" ] && [ -r "$ss_proc_root" ] && [ -x "$ss_proc_root" ] || return 2
-	command -v ls >/dev/null 2>&1 || return 2
-	command -v awk >/dev/null 2>&1 || return 2
-	command -v tr >/dev/null 2>&1 || return 2
-	command -v grep >/dev/null 2>&1 || return 2
 	ss_proc_entries=$(ls -1 "$ss_proc_root" 2>/dev/null) || return 2
 	[ -n "$ss_proc_entries" ] || return 2
 	ss_proc_numeric_found=0
@@ -536,23 +532,17 @@ ss_process_identity_snapshot() {
 			ss_snapshot_comm_prefix=$(printf '%.15s' "${ss_snapshot_target##*/}")
 			if [ -n "$ss_snapshot_argument" ]; then
 				case "$ss_snapshot_argument" in *[!A-Za-z0-9_./-]*) return 2 ;; esac
-				command -v tr >/dev/null 2>&1 || return 2
-				command -v grep >/dev/null 2>&1 || return 2
 			fi
 			;;
 		script)
 			[ -z "$ss_snapshot_argument" ] || return 2
 			[ "$ss_snapshot_target" = /usr/bin/ss-monitor ] || return 2
-			command -v tr >/dev/null 2>&1 || return 2
 			;;
 		*)
 			return 2
 			;;
 	esac
 	[ -d "$ss_snapshot_root" ] && [ -r "$ss_snapshot_root" ] && [ -x "$ss_snapshot_root" ] || return 2
-	command -v ls >/dev/null 2>&1 || return 2
-	command -v cat >/dev/null 2>&1 || return 2
-	command -v readlink >/dev/null 2>&1 || return 2
 	if ss_snapshot_entries=$(ls -1 "$ss_snapshot_root" 2>/dev/null); then
 		:
 	else

@@ -67,6 +67,39 @@ find_bin() {
 	echo $ret
 }
 
+# Resolve an installed applet through PATH without ash's optional command builtin.
+ss_find_executable() {
+	[ "$#" -eq 1 ] || return 2
+	local ss_find_name="$1"
+	local ss_find_path="${PATH-}"
+	local ss_find_dir
+	local ss_find_more
+	local ss_find_candidate
+	case "$ss_find_name" in ''|*[!A-Za-z0-9._-]*) return 2 ;; esac
+
+	while :; do
+		case "$ss_find_path" in
+			*:*)
+				ss_find_dir=${ss_find_path%%:*}
+				ss_find_path=${ss_find_path#*:}
+				ss_find_more=1
+				;;
+			*)
+				ss_find_dir=$ss_find_path
+				ss_find_more=0
+				;;
+		esac
+		[ -n "$ss_find_dir" ] || ss_find_dir=.
+		ss_find_candidate=$ss_find_dir/$ss_find_name
+		if [ -f "$ss_find_candidate" ] && [ -x "$ss_find_candidate" ]; then
+			printf '%s\\n' "$ss_find_candidate"
+			return 0
+		fi
+		[ "$ss_find_more" -eq 1 ] || break
+	done
+	return 127
+}
+
 run_bin() {
 	[ "$#" -gt 0 ] || return 2
 	local process_name=""
@@ -467,12 +500,16 @@ ss_dns_proxy_config_read() {
 			return 1
 			;;
 	esac
-	if ! command -v "$dns_process" >/dev/null 2>&1; then
-		log "DNS proxy executable is unavailable: $dns_process"
-		return 127
+	if dns_process_executable=$(ss_find_executable "$dns_process"); then
+		:
+	else
+		dns_status=$?
+		log "DNS proxy executable is unavailable: $dns_process (status=$dns_status)"
+		return "$dns_status"
 	fi
 
 	SS_DNS_PROXY_PROCESS=$dns_process
+	SS_DNS_PROXY_EXECUTABLE=$dns_process_executable
 	SS_DNS_PROXY_SERVER=$dnsserver
 	pdnsd_enable_flag=$pdnsd_enable
 	return 0
@@ -480,10 +517,11 @@ ss_dns_proxy_config_read() {
 
 start_dns_proxy() {
 	local dns_process="$SS_DNS_PROXY_PROCESS"
+	local dns_process_executable="$SS_DNS_PROXY_EXECUTABLE"
 	local dns_upstream="$SS_DNS_PROXY_SERVER"
 	local launch_status=0
 
-	[ -n "$dns_process" ] && [ -n "$dns_upstream" ] || {
+	[ -n "$dns_process" ] && [ -n "$dns_process_executable" ] && [ -n "$dns_upstream" ] || {
 		log "DNS proxy launch refused without a validated configuration"
 		return 1
 	}
@@ -491,12 +529,12 @@ start_dns_proxy() {
 		log "启动 dns2tcp：5353 端口..."
 		# 将dnsserver (上游国外DNS: 比如 8.8.8.8) 放入ipset:gfwlist，强制走SS_SPEC_WAN_FW代理
 		ipset add gfwlist "$dns_upstream" 2>/dev/null
-		dns2tcp -L"127.0.0.1#5353" -R"$dns_upstream" >/dev/null 2>&1 &
+		"$dns_process_executable" -L"127.0.0.1#5353" -R"$dns_upstream" >/dev/null 2>&1 &
 	else
 		log "启动 dnsproxy：5353 端口..."
 		# 将dnsserver (上游国外DNS: 比如 8.8.8.8) 放入ipset:gfwlist，强制走SS_SPEC_WAN_FW代理
 		ipset add gfwlist "$dns_upstream" 2>/dev/null
-		dnsproxy -d -p 5353 -R "$dns_upstream" >/dev/null 2>&1 &
+		"$dns_process_executable" -d -p 5353 -R "$dns_upstream" >/dev/null 2>&1 &
 	fi
 
 	if ss_wait_named_process_started "$dns_process" 5; then
@@ -556,11 +594,12 @@ ss_start_chinadns_daemon() {
 	fi
 	[ "$chinadns_count" -gt 0 ] && return 0
 
-	if chinadns_bin=$(command -v chinadns-ng); then
+	if chinadns_bin=$(ss_find_executable chinadns-ng); then
 		:
 	else
-		log "ChinaDNS-ng executable is unavailable"
-		return 127
+		launch_status=$?
+		log "ChinaDNS-ng executable is unavailable (status=$launch_status)"
+		return "$launch_status"
 	fi
 	[ -n "$chinadns_bin" ] || return 127
 
