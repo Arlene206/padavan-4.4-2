@@ -176,7 +176,7 @@ for token in ("test_symlink_directory_is_rejected",
               "umask(0000)", "ENOSPC", "(st.st_mode & 0777) != 0644"):
     require(token in l2tp_config_file_test,f"rp-l2tp config regression missing {token}")
 
-safe_start_xl2tpd = body(net_ppp, "int\\nsafe_start_xl2tpd_locked(void)")
+safe_start_xl2tpd = body(net_ppp, "int\nsafe_start_xl2tpd_locked(void)")
 refresh_gate = safe_start_xl2tpd.index("if (presence_status == 1 && use_vpnc")
 refresh_call = safe_start_xl2tpd.index("xl2tpd_refresh_vpnc_lac(", refresh_gate)
 start_failure = safe_start_xl2tpd.index("if (presence_status < 0)", refresh_call)
