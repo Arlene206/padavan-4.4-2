@@ -2257,7 +2257,7 @@ jobs:
               assert f"{daemon}_final_presence = is_{daemon}_run();" in stop_apps
               compact_stop_apps = " ".join(stop_apps.split())
               assert (
-                  "storage_service_stop_firewall_refresh_needed("
+                  "storage_service_stop_firewall_refresh_needed( "
                   f"{daemon}_initial_presence, {daemon}_final_presence)"
               ) in compact_stop_apps
               assert (

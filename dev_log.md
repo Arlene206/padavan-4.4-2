@@ -1,3 +1,8 @@
+## 2026-12-04 — Normalize multiline storage firewall assertion whitespace
+
+- Exact-head USB storage hotplug run #47246986895 on `0a654f01e0c88f2194ce3b64bdb348ddd79c233e` reached the final source-contract checker and failed at the Transmission/Aria refresh-call assertion. The production calls intentionally place the first argument on the line after the opening parenthesis; the checker collapsed newlines to spaces but its expected string omitted that space. This was a checker false negative, not a C policy-test or source failure.
+- Adjusted the expected normalized call spelling to include the single space introduced by whitespace compaction. No firmware source/test behavior changed; rerun the exact Storage workflow on this commit.
+
 ## 2026-12-04 — Keep storage source assertions outside the per-service branch
 
 - During post-commit diff review of `39ef8e6`, the new storage firewall contract assertions were found inserted between an `if/else` branch in the embedded Python source checker. Moved them after the per-service loop so the `stop_ftp` / other-service branch remains syntactically intact; assertions are unchanged in meaning.
