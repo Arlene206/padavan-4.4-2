@@ -203,7 +203,7 @@ jobs:
               assert f'wireless_nvram_get_int_status("{mode_key}", &i_mode_x)' not in body
               assert "wireless_apcli_wisp_settings_status(" not in body
               assert "if (mode_status != 0)" in body
-              assert cleanup in compact
+              assert "".join(cleanup.split()) in compact
               assert body.index("if (mode_status != 0)") < body.index("if (radio_on")
           start_wds_wl = function_body(source, "start_wifi_wds_wl(int radio_on)")
           start_wds_rt = function_body(source, "start_wifi_wds_rt(int radio_on)")
