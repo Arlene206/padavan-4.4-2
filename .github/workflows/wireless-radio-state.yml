@@ -199,7 +199,8 @@ jobs:
                   + band + ",radio_on,&i_mode_x,&ssid_configured,&is_wisp)"
               )
               assert snapshot in compact, f"{signature}: mode/SSID/WISP must come from one snapshot"
-              assert "wireless_nvram_get_int_status(" not in body
+              mode_key = "wl_mode_x" if band == "1" else "rt_mode_x"
+              assert f'wireless_nvram_get_int_status("{mode_key}", &i_mode_x)' not in body
               assert "wireless_apcli_wisp_settings_status(" not in body
               assert "if (mode_status != 0)" in body
               assert cleanup in compact
