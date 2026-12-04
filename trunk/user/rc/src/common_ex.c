@@ -1899,14 +1899,33 @@ check_if_file_exist_status(const char *filepath, int *exists)
 }
 
 int
-check_if_dev_exist(const char *devpath)
+check_if_dev_exist_status(const char *devpath, int *exists)
 {
 	struct stat stat_buf;
+	int stat_result, saved_errno, status;
 
-	if (!stat(devpath, &stat_buf))
-		return (S_ISCHR(stat_buf.st_mode) | S_ISBLK(stat_buf.st_mode));
-	else
-		return 0;
+	if (!devpath || !exists) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	errno = 0;
+	stat_result = stat(devpath, &stat_buf);
+	saved_errno = errno;
+	status = rc_device_node_presence_status(
+		stat_result, saved_errno,
+		stat_result == 0 &&
+		(S_ISCHR(stat_buf.st_mode) || S_ISBLK(stat_buf.st_mode)), exists);
+	if (status != 0)
+		errno = status;
+	return status;
+}
+
+int
+check_if_dev_exist(const char *devpath)
+{
+	int exists = 0;
+
+	return check_if_dev_exist_status(devpath, &exists) == 0 ? exists : 0;
 }
 
 static int

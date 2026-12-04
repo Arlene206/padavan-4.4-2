@@ -4,6 +4,9 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 RC=ROOT/"trunk/user/rc/src"
 SOURCE=(RC/"services_usb.c").read_text()
+COMMON_EX=(RC/"common_ex.c").read_text()
+FILE_POLICY=(RC/"file_presence_policy.h").read_text()
+FILE_TEST=(RC/"tests/file_presence_policy.c").read_text()
 POLICY=(RC/"usb_printer_nvram_policy.h").read_text()
 TEST=(RC/"tests/usb_printer_nvram_policy.c").read_text()
 P910_POLICY=(RC/"usb_printer_p910nd_policy.h").read_text()
@@ -11,13 +14,13 @@ P910_TEST=(RC/"tests/usb_printer_p910nd_policy.c").read_text()
 EXE_POLICY=(RC/"usb_printer_executable_policy.h").read_text()
 EXE_TEST=(RC/"tests/usb_printer_executable_policy.c").read_text()
 WORKFLOW=(ROOT/".github/workflows/usb-modem-identity-stability.yml").read_text()
-def body(signature):
-    start=SOURCE.index(signature); opening=SOURCE.index("{",start); depth=0
-    for pos in range(opening,len(SOURCE)):
-        if SOURCE[pos]=="{": depth+=1
-        elif SOURCE[pos]=="}":
+def body(signature, source=SOURCE):
+    start=source.index(signature); opening=source.index("{",start); depth=0
+    for pos in range(opening,len(source)):
+        if source[pos]=="{": depth+=1
+        elif source[pos]=="}":
             depth-=1
-            if depth==0:return SOURCE[opening+1:pos]
+            if depth==0:return source[opening+1:pos]
     raise AssertionError("unterminated "+signature)
 assert '#include "usb_printer_nvram_policy.h"' in SOURCE
 assert '#include "usb_printer_executable_policy.h"' in SOURCE
@@ -177,9 +180,29 @@ assert "script_check_status = errno > 0 ? errno : EIO;" in printer_start
 assert printer_inspect < printer_error < printer_error_merge < printer_exists < printer_core
 assert "test_usb_printer_optional_hook_inspection_failure_is_reported_and_core_launches_continue" in TEST
 assert "test_usb_printer_optional_hook_inspection_failure_is_reported_and_core_launches_continue();" in TEST
+device_helper = body("check_if_dev_exist_status(const char *devpath, int *exists)", COMMON_EX)
+assert "rc_device_node_presence_status(" in device_helper
+assert "saved_errno = errno;" in device_helper
+assert "errno = status;" in device_helper
+assert "(S_ISCHR(stat_buf.st_mode) || S_ISBLK(stat_buf.st_mode))" in device_helper
+assert "int check_if_dev_exist_status(const char *devpath, int *exists);" in (RC/"rc.h").read_text()
+assert "rc_device_node_presence_status" in FILE_POLICY
+for marker in ("test_character_and_block_device_nodes_are_present", "test_non_device_paths_keep_absence_semantics", "test_missing_device_paths_are_optional_absence", "test_unexpected_device_stat_errors_are_propagated", "test_device_presence_rejects_invalid_inputs_and_results"):
+    assert marker in FILE_TEST and marker + "();" in FILE_TEST
+printer_device_inspect = printer_start.index("check_if_dev_exist_status(dev_lp, &device_exists)")
+printer_device_error = printer_start.index("if (device_check_status != 0)", printer_device_inspect)
+printer_device_merge = printer_start.index("first_status = rc_first_service_start_status(", printer_device_error)
+printer_device_continue = printer_start.index("continue;", printer_device_merge)
+printer_device_hook = printer_start.index("if (call_fw)", printer_device_continue)
+assert "check_if_dev_exist(dev_lp)" not in printer_start
+assert "cannot inspect printer device" in printer_start
+assert printer_device_inspect < printer_device_error < printer_device_merge < printer_device_continue < printer_device_hook < printer_core
+
 FILTERS=WORKFLOW.split("permissions:",1)[0]
-for path in (".github/workflows/usb-modem-identity-stability.yml","trunk/user/rc/src/services_usb.c","trunk/user/rc/src/usb_printer_child_reap_policy.h","trunk/user/rc/src/tests/usb_printer_child_reap_policy.c","trunk/user/rc/src/usb_printer_nvram_policy.h","trunk/user/rc/src/tests/usb_printer_nvram_policy.c","trunk/user/rc/src/usb_printer_p910nd_policy.h","trunk/user/rc/src/tests/usb_printer_p910nd_policy.c","trunk/user/rc/src/usb_printer_executable_policy.h","trunk/user/rc/src/tests/usb_printer_executable_policy.c","scripts/check_usb_printer_nvram.py"):
+for path in (".github/workflows/usb-modem-identity-stability.yml","trunk/user/rc/src/services_usb.c","trunk/user/rc/src/common_ex.c","trunk/user/rc/src/rc.h","trunk/user/rc/src/file_presence_policy.h","trunk/user/rc/src/tests/file_presence_policy.c","trunk/user/rc/src/usb_printer_child_reap_policy.h","trunk/user/rc/src/tests/usb_printer_child_reap_policy.c","trunk/user/rc/src/usb_printer_nvram_policy.h","trunk/user/rc/src/tests/usb_printer_nvram_policy.c","trunk/user/rc/src/usb_printer_p910nd_policy.h","trunk/user/rc/src/tests/usb_printer_p910nd_policy.c","trunk/user/rc/src/usb_printer_executable_policy.h","trunk/user/rc/src/tests/usb_printer_executable_policy.c","scripts/check_usb_printer_nvram.py"):
     assert FILTERS.count(path)==2,f"workflow filter missing {path}"
+assert "tests/file_presence_policy.c" in WORKFLOW
+assert "Compile and run checked file and device-node presence regression" in WORKFLOW
 assert "usb_printer_nvram_policy.c" in WORKFLOW
 assert "python3 scripts/check_usb_printer_nvram.py" in WORKFLOW
 assert "usb_printer_p910nd_policy.c" in WORKFLOW

@@ -1,3 +1,9 @@
+## 2026-12-04 — Fail closed on USB printer device-node inspection errors
+
+- exec_printer_daemons() still used check_if_dev_exist(), which mapped every stat() failure to no printer. A transient EACCES/EIO while checking /dev/usb/lpN could make the deferred hotplug worker return success and acknowledge its event without launching the printer daemon.
+- Added rc_device_node_presence_status() and check_if_dev_exist_status(). Only ENOENT/ENOTDIR and an existing non-device path mean absence; unexpected inspection errors are returned. The USB loop records the first error, skips only the unverified node, and continues starting other verified printers. The existing nonzero-status hotplug path therefore retains its retry opportunity.
+- Added character/block, non-device, missing-path, EACCES/EIO, errno-less and invalid-result policy coverage. The USB workflow now compiles this regression and triggers on its shared helper/test; its source checker verifies helper error propagation and launch ordering. The Mdev workflow already compiles the same test. No local compile or hardware result is claimed.
+
 ## 2026-12-04 — Ensure USB printer hook regression runs in the USB suite
 
 - Moved the new optional-hook inspection-status regression into `tests/usb_printer_nvram_policy.c`, which is actually compiled by `usb-modem-identity-stability.yml`; restored the unrelated generic `service_start_status.c` test file to its parent contents.

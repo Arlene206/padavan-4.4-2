@@ -9,6 +9,8 @@ on:
       - "trunk/user/libdisk/src/usb_info.c"
       - "trunk/user/rc/src/hotplug_usb.c"
       - "trunk/user/rc/src/common_ex.c"
+      - "trunk/user/rc/src/file_presence_policy.h"
+      - "trunk/user/rc/src/tests/file_presence_policy.c"
       - "trunk/user/rc/src/hotplug_action_policy.h"
       - "trunk/user/rc/src/tests/hotplug_action_policy.c"
       - "trunk/user/rc/src/modem_sg_module_policy.h"
@@ -106,6 +108,8 @@ on:
       - "trunk/user/libdisk/src/usb_info.c"
       - "trunk/user/rc/src/hotplug_usb.c"
       - "trunk/user/rc/src/common_ex.c"
+      - "trunk/user/rc/src/file_presence_policy.h"
+      - "trunk/user/rc/src/tests/file_presence_policy.c"
       - "trunk/user/rc/src/hotplug_action_policy.h"
       - "trunk/user/rc/src/tests/hotplug_action_policy.c"
       - "trunk/user/rc/src/modem_sg_module_policy.h"
@@ -260,6 +264,14 @@ jobs:
             trunk/user/rc/src/tests/wan_nvram_status_policy.c \
             -o /tmp/wan-nvram-status-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/wan-nvram-status-policy
+      - name: Compile and run checked file and device-node presence regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer \
+            trunk/user/rc/src/tests/file_presence_policy.c \
+            -o /tmp/file-presence-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/file-presence-policy
       - name: Compile and run checked USB printer NVRAM policy regression
         run: |
           set -eu

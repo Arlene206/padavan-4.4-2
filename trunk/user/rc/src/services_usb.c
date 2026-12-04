@@ -789,12 +789,24 @@ exec_printer_daemons(int call_fw)
 	int i, has_printer = 0;
 	int start_status, first_status = 0;
 	int script_check_status, script_exists = 0;
+	int device_check_status, device_exists = 0;
 	char *opt_printer_script = "/opt/bin/on_hotplug_printer.sh";
 	char dev_lp[16];
 
 	for (i = 0; i < 10; i++) {
 		sprintf(dev_lp, "/dev/usb/lp%d", i);
-		if (check_if_dev_exist(dev_lp)) {
+		device_check_status = check_if_dev_exist_status(dev_lp, &device_exists);
+		if (device_check_status != 0) {
+			if (device_check_status < 0)
+				device_check_status = errno > 0 ? errno : EIO;
+			logmessage("USB Printer",
+				   "cannot inspect printer device %s (status=%d); deferring device start",
+				   dev_lp, device_check_status);
+			first_status = rc_first_service_start_status(
+				first_status, device_check_status);
+			continue;
+		}
+		if (device_exists) {
 			has_printer = 1;
 			if (call_fw) {
 				script_check_status = check_if_file_exist_status(

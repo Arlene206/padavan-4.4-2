@@ -6,34 +6,38 @@ Resume from live Git state. Implement source-backed fixes and regression checks,
 
 ## Live state before this checkpoint
 
-- Main parent: `a73971dd5532c274962cdc0f2c90443ab3116491`; production USB printer hook inspection status change is in `a73971dd5532c274962cdc0f2c90443ab3116491`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- The follow-up moves the explicit regression into `usb_printer_nvram_policy.c`, which the USB workflow compiles, and fixes a whitespace-compacted source assertion. Production code is unchanged from `a73971d`.
-- On parent `667b31a`: MiniUPnP config #47258975402, Process inventory #47258975505, AI docs #47258975307, workflow-size #47258975281, MiniUPnP select #47258975252, UDP #47258975503, NFQUEUE #47258975278, HTTPD #47258975412, Firewall #47258975559, AP/router mode #47258975318, 802.1x #47258975265, Inadyn #47258975250 and WAN route #47258975291 all PASS. Parent Process regression #47258975259 and NVRAM audit #47258975263 were pending.
-- Parent XY-C1 #47258975274 was running Build, with TRX/artifact pending; no L3 claim. Exact-head build for `a73971d` and this follow-up must be checked separately.
+- Main parent: 14642b0de97d8d3d1c5dc788ca6e6b31c5dc917f; USB printer hook test/checker correction is 14642b0de97d8d3d1c5dc788ca6e6b31c5dc917f, and its USB workflow #47259517560 passed.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged.
+- On exact parent 14642b0de97d8d3d1c5dc788ca6e6b31c5dc917f: USB workflow #47259517560 PASS; AI handoff #47259517554 PASS; Process lifecycle regression #47259517587 PASS. NVRAM audit #47259517654 was IN_PROGRESS; XY-C1 #47259517530 was in dependency setup (Build not yet started).
+- Earlier exact-source XY run on b6dd67f passed Build/TRX/artifact only for that older source SHA. No L3 claim for this parent.
 - Physical-router runtime L4 remains NOT VERIFIED.
 
-## Work completed
+## Work completed in this checkpoint
 
-- `exec_printer_daemons()` now reports unexpected inspection errors for `/opt/bin/on_hotplug_printer.sh` while continuing the core `p910nd` launch.
-- The USB regression is now placed in the test source compiled by `usb-modem-identity-stability.yml`. The central source checker now compares the compacted call token correctly.
-- Restored `service_start_status.c` to the parent version so an uncompiled duplicate test is not left behind.
+- Added checked device-node presence helpers to distinguish missing printer nodes from unexpected stat() errors.
+- exec_printer_daemons() now records inspection errors, defers only the unverified device, and continues independent verified printer starts. This prevents a failed node inspection from being acknowledged as a successful no-printer event.
+- Extended the shared file/device presence regression for character/block devices, non-device paths, ENOENT/ENOTDIR, EACCES/EIO, errno-less errors and invalid results.
+- Extended the USB workflow to compile the file/device policy regression and trigger on its shared helper/test; extended the USB source checker with helper/error/order assertions.
+- No local compiler execution or hardware test is claimed.
 
-## Exact-head CI
+## Exact-head CI on parent
 
-- On parent `667b31a`, the MiniUPnP and source inventory checks above passed. The remaining Process lifecycle and NVRAM audit were still in progress at last poll; XY-C1 was building.
-- USB workflow #47259385429 on `a73971d` and XY-C1 #47259385583 were in progress at last poll. A new exact-head run is required for the corrected checker/test follow-up.
+- USB printer/modem regression #47259517560: PASS.
+- AI handoff documentation #47259517554: PASS.
+- Process lifecycle regression #47259517587: PASS.
+- NVRAM audit #47259517654: IN_PROGRESS at last poll.
+- XY-C1 #47259517530: dependency installation still in progress; Build, TRX verification and artifact upload not yet observed.
 - No physical L4 claim.
 
 ## Current task / next priority
 
-1. Poll the new exact-head USB workflow and XY-C1; inspect the a73971d USB workflow outcome, including any failure logs.
-2. Verify same-SHA Build XY-C1, TRX validation and artifact upload before claiming firmware L3.
-3. Continue with a distinct source-backed lifecycle defect while independent Actions are pending.
+1. Verify this exact-head Mdev security and USB printer workflow, Process inventory/lifecycle, and XY-C1 Actions; inspect logs for real failures.
+2. Require Build XY-C1, TRX verification and artifact upload on this source-containing SHA before any firmware L3 claim.
+3. Continue with a distinct source-backed RC/USB or service-lifecycle defect while independent CI remains pending.
 
 ## Exact first action for the next GPT
 
-Fetch live main and frozen backup; confirm backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Poll exact-head USB regression, Process inventory/lifecycle, and XY-C1 Actions. Validate Build/TRX/artifact on the same source SHA; physical L4 remains separate.
+Fetch live main and frozen backup; confirm backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807. Poll exact-head USB/Mdev/process workflows and XY-C1. Confirm all three build/TRX/artifact steps on the same SHA; hardware L4 is separate.
 
 ## Historical note
 
