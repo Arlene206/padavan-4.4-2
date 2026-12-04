@@ -362,12 +362,23 @@ lease_append=body(vpn,"append_vpns_lease_record(const char *record, size_t recor
 ordered(lease_append, [
     "vpn_server_lease_parse_record(record, record_length, &candidate)",
     "vpn_server_lease_read_line(",
+    "vpn_server_lease_record_count_increment(&record_count,",
     "vpn_server_lease_record_match_status(&existing, &candidate)",
     "if (already_present)",
     "return 1;",
     "if (record_count >= MAX_CLIENTS_NUM)",
     "vpn_server_lease_append_record(fd, record, record_length)"
 ], "VPN up lease append recognizes exact callback replays and rejects conflicts")
+require("vpn_server_lease_record_count_increment" in lease_policy and
+        "test_lease_record_count_limit_is_fail_closed" in lease_policy_test,
+        "VPN lease inventory row-count bound regression missing")
+ordered(lease_prune, [
+    "vpn_server_lease_read_line(",
+    "vpn_server_lease_record_count_increment(&record_count,",
+    "vpn_server_lease_parse_line(",
+    "rename(temp_path, VPN_SERVER_LEASE_FILE)"
+], "VPN lease pruning rejects inventories above the configured client limit")
+
 require("vpn_server_lease_record_match_status" in lease_policy and
         "test_replayed_lease_record_is_idempotent_and_conflicts_fail_closed" in lease_policy_test,
         "VPN PPP up replay/conflict lease regression missing")

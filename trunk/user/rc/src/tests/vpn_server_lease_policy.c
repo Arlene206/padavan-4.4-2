@@ -219,6 +219,26 @@ test_vpn_server_stop_cleanup_retries_partial_lease_cleanup(void)
 }
 
 static void
+test_lease_record_count_limit_is_fail_closed(void)
+{
+	size_t count = 0;
+
+	assert(vpn_server_lease_record_count_increment(&count, 2) == 0);
+	assert(count == 1);
+	assert(vpn_server_lease_record_count_increment(&count, 2) == 0);
+	assert(count == 2);
+	errno = 0;
+	assert(vpn_server_lease_record_count_increment(&count, 2) == -1);
+	assert(errno == EOVERFLOW && count == 2);
+	errno = 0;
+	assert(vpn_server_lease_record_count_increment(NULL, 2) == -1);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(vpn_server_lease_record_count_increment(&count, 0) == -1);
+	assert(errno == EINVAL && count == 2);
+}
+
+static void
 test_replayed_lease_record_is_idempotent_and_conflicts_fail_closed(void)
 {
 	struct vpn_server_lease_record existing;
@@ -280,6 +300,7 @@ main(void)
 	size_t line_length, interface_count, record_count;
 	FILE *fp;
 
+	test_lease_record_count_limit_is_fail_closed();
 	test_replayed_lease_record_is_idempotent_and_conflicts_fail_closed();
 	test_vpn_server_peer_name_validation();
 	test_lease_line_read_retries_eintr_and_preserves_bounded_progress();

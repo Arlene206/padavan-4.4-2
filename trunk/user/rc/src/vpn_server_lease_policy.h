@@ -20,6 +20,21 @@ struct vpn_server_lease_record {
 	char peer_name[VPN_SERVER_LEASE_FIELD_SIZE];
 };
 
+static inline int
+vpn_server_lease_record_count_increment(size_t *record_count, size_t max_records)
+{
+	if (!record_count || max_records == 0) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (*record_count >= max_records) {
+		errno = EOVERFLOW;
+		return -1;
+	}
+	++*record_count;
+	return 0;
+}
+
 /* Exact PPP up replays are idempotent. A different identity reusing the same
  * interface before the old lease is cleared must fail closed. */
 static inline int

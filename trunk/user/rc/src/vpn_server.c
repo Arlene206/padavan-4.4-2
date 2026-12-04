@@ -165,6 +165,9 @@ append_vpns_lease_record(const char *record, size_t record_length)
 	read_fd = -1;
 	while ((line_status = vpn_server_lease_read_line(
 			reader, line, sizeof(line), &line_length)) > 0) {
+		if (vpn_server_lease_record_count_increment(&record_count,
+							    MAX_CLIENTS_NUM) != 0)
+			goto failed;
 		if (vpn_server_lease_parse_record(line, line_length, &existing) != 0)
 			goto failed;
 		if (!firewall_ppp_interface_is_safe(existing.ifname, VPN_SERVER_PPP_UNIT)) {
@@ -1792,7 +1795,7 @@ vpns_prune_lease_file(const char *disconnected_ifname, int *remaining_clients)
 	char temp_path[] = "/tmp/.vpns.leases.XXXXXX";
 	char line[VPN_SERVER_LEASE_LINE_SIZE];
 	char ifname[VPN_SERVER_LEASE_IFNAME_SIZE];
-	size_t line_length;
+	size_t line_length, record_count = 0;
 
 	if (!disconnected_ifname || !remaining_clients ||
 	    !firewall_ppp_interface_is_safe(disconnected_ifname, VPN_SERVER_PPP_UNIT)) {
@@ -1837,6 +1840,9 @@ vpns_prune_lease_file(const char *disconnected_ifname, int *remaining_clients)
 		if (line_status == 0)
 			break;
 		if (line_status < 0)
+			goto failed;
+		if (vpn_server_lease_record_count_increment(&record_count,
+							    MAX_CLIENTS_NUM) != 0)
 			goto failed;
 		if (vpn_server_lease_parse_line(line, line_length, ifname,
 						 sizeof(ifname)) != 0 ||
