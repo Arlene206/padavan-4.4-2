@@ -1014,47 +1014,56 @@ test_txpower_nvram_read_status_fails_closed(void)
 {
 	int configured = -1;
 
-	/* A missing/empty value retains the legacy TxPower default of zero. */
-	if (wireless_radio_nvram_int_status(0, 0, NULL, 0, &configured) != 0 ||
+	/* Missing, empty and whitespace-only values preserve the shared 100 default. */
+	if (wireless_txpower_nvram_resolve(0, 0, NULL, &configured) != 0 ||
+	    configured != 100)
+		return 1;
+	if (wireless_txpower_nvram_resolve(1, 0, "", &configured) != 0 ||
+	    configured != 100)
+		return 1;
+	if (wireless_txpower_nvram_resolve(1, 0, "  \t ", &configured) != 0 ||
+	    configured != 100)
+		return 1;
+
+	/* Zero is a valid minimum-power setting, not a missing-value sentinel. */
+	if (wireless_txpower_nvram_resolve(1, 0, "0", &configured) != 0 ||
 	    configured != 0)
 		return 1;
-	if (wireless_radio_nvram_int_status(1, 0, "", 17, &configured) != 0 ||
-	    configured != 17)
-		return 1;
-	if (wireless_radio_nvram_int_status(1, 0, "  \t ", 17, &configured) != 0 ||
-	    configured != 17)
-		return 1;
-
-	if (wireless_radio_nvram_int_status(1, 0, " 73 \t", 0, &configured) != 0 ||
+	if (wireless_txpower_nvram_resolve(1, 0, " 73 \t", &configured) != 0 ||
 	    configured != 73)
 		return 1;
-	if (wireless_radio_nvram_int_status(1, 0, "-4", 0, &configured) != 0 ||
-	    configured != -4)
+
+	/* Numeric values outside the supported range retain the legacy 100 clamp. */
+	if (wireless_txpower_nvram_resolve(1, 0, "-4", &configured) != 0 ||
+	    configured != 100)
+		return 1;
+	if (wireless_txpower_nvram_resolve(1, 0, "101", &configured) != 0 ||
+	    configured != 100)
 		return 1;
 
-	/* Read errors, invalid API statuses and malformed values never become 0. */
-	if (wireless_radio_nvram_int_status(-1, EACCES, "73", 0,
-					    &configured) != EACCES || configured != 0)
+	/* Backend, API-contract and malformed-value errors never become a setting. */
+	if (wireless_txpower_nvram_resolve(-1, EACCES, "73", &configured) != EACCES ||
+	    configured != 100)
 		return 1;
-	if (wireless_radio_nvram_int_status(-1, 0, "73", 0,
-					    &configured) != EIO || configured != 0)
+	if (wireless_txpower_nvram_resolve(-1, 0, "73", &configured) != EIO ||
+	    configured != 100)
 		return 1;
-	if (wireless_radio_nvram_int_status(2, 0, "73", 0,
-					    &configured) != EIO || configured != 0)
+	if (wireless_txpower_nvram_resolve(2, 0, "73", &configured) != EIO ||
+	    configured != 100)
 		return 1;
-	if (wireless_radio_nvram_int_status(1, 0, NULL, 0,
-					    &configured) != EIO || configured != 0)
+	if (wireless_txpower_nvram_resolve(1, 0, NULL, &configured) != EIO ||
+	    configured != 100)
 		return 1;
-	if (wireless_radio_nvram_int_status(1, 0, "73dBm", 17,
-					    &configured) != EINVAL || configured != 17)
+	if (wireless_txpower_nvram_resolve(1, 0, "73dBm", &configured) != EINVAL ||
+	    configured != 100)
 		return 1;
-	if (wireless_radio_nvram_int_status(1, 0, "2147483648", 17,
-					    &configured) != EINVAL || configured != 17)
+	if (wireless_txpower_nvram_resolve(1, 0, "2147483648", &configured) != EINVAL ||
+	    configured != 100)
 		return 1;
-	if (wireless_radio_nvram_int_status(1, 0, "-2147483649", 17,
-					    &configured) != EINVAL || configured != 17)
+	if (wireless_txpower_nvram_resolve(1, 0, "-2147483649", &configured) != EINVAL ||
+	    configured != 100)
 		return 1;
-	return wireless_radio_nvram_int_status(1, 0, "73", 0, NULL) != EINVAL;
+	return wireless_txpower_nvram_resolve(1, 0, "73", NULL) != EINVAL;
 }
 
 static int

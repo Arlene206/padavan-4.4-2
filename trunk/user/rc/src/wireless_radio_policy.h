@@ -150,6 +150,29 @@ wireless_txpower_config_value(int configured_value)
 }
 
 /*
+ * Resolve the shared TxPower contract: 100 is the default, 0 is a valid
+ * minimum-power setting, out-of-range integers retain the legacy 100 clamp,
+ * and NVRAM backend or malformed-value errors remain visible to callers.
+ */
+static inline int
+wireless_txpower_nvram_resolve(int api_result, int saved_errno,
+			       const char *value, int *configured_value)
+{
+	int status;
+
+	if (!configured_value)
+		return EINVAL;
+	*configured_value = 100;
+	status = wireless_radio_nvram_int_status(
+		api_result, saved_errno, value, 100, configured_value);
+	if (status != 0)
+		return status;
+
+	*configured_value = wireless_txpower_config_value(*configured_value);
+	return 0;
+}
+
+/*
  * Resolve a checked interface-flags probe for radio state decisions.
  * ENODEV means the optional radio interface is absent (therefore off);
  * permission, socket and ioctl failures remain visible to control callers.

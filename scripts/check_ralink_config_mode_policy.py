@@ -132,6 +132,17 @@ def main() -> None:
 
     assert "rt_country_code" in auth_snapshot
     assert "wl_country_code" in auth_snapshot
+    txpower_snapshot = function_body(
+        source,
+        "ralink_config_snapshot_txpower_status(",
+    )
+    txpower_snapshot_compact = "".join(txpower_snapshot.split())
+    assert 'is_aband?"wl_TxPower":"rt_TxPower"' in txpower_snapshot_compact
+    assert "nvram_transaction_get(transaction,key,&source)" in txpower_snapshot_compact
+    assert "wireless_txpower_nvram_resolve(read_result,read_errno,source,tx_power)" in txpower_snapshot_compact
+    assert "auth_snapshot.tx_power" in generator
+    assert 'nvram_wlan_get_int(is_aband,"TxPower")' not in generator_compact
+
     country_region_start = generator.index("//CountryRegion")
     country_region_end = generator.index("//ChannelGeography", country_region_start)
     country_region_block = generator[country_region_start:country_region_end]

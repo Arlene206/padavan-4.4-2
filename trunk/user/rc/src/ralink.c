@@ -714,6 +714,7 @@ typedef struct {
 	int access_policy;
 	int mac_count;
 	int guest_macrule;
+	int tx_power;
 } ralink_auth_config_snapshot_t;
 
 /* Read one bounded selector from the same NVRAM generation. */
@@ -761,6 +762,26 @@ ralink_config_snapshot_int(struct nvram_transaction *transaction,
 	if (status != 0 || text[0] == '\0')
 		return status;
 	return wireless_radio_nvram_int_status(1, 0, text, 0, value);
+}
+
+static int
+ralink_config_snapshot_txpower_status(
+	struct nvram_transaction *transaction, int is_aband, int *tx_power)
+{
+	const char *key;
+	char *source = NULL;
+	int read_result, read_errno;
+
+	if (!transaction || !tx_power || (is_aband != 0 && is_aband != 1))
+		return EINVAL;
+
+	key = is_aband ? "wl_TxPower" : "rt_TxPower";
+	errno = 0;
+	read_result = nvram_transaction_get(transaction, key, &source);
+	read_errno = errno;
+
+	return wireless_txpower_nvram_resolve(
+		read_result, read_errno, source, tx_power);
 }
 
 /*
@@ -866,6 +887,9 @@ ralink_config_auth_snapshot_status(int is_aband,
 		status = ralink_config_snapshot_text(
 			&transaction, "wl_country_code",
 			snapshot->country_code_5g, sizeof(snapshot->country_code_5g));
+	if (status == 0)
+		status = ralink_config_snapshot_txpower_status(
+			&transaction, is_aband, &snapshot->tx_power);
 	if (status == 0)
 		status = ralink_config_snapshot_text(
 			&transaction, is_aband ? "wl_macmode" : "rt_macmode",
@@ -1249,9 +1273,8 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	if (i_val < 1 || i_val > 255) i_val = 1;
 	fprintf(fp, "DtimPeriod=%d\n", i_val);
 
-	//TxPower [0..100], default 100
-	i_val = nvram_wlan_get_int(is_aband, "TxPower");
-	i_val = wireless_txpower_config_value(i_val);
+	//TxPower [0..100], default 100 (checked snapshot)
+	i_val = auth_snapshot.tx_power;
 	fprintf(fp, "TxPower=%d\n", i_val);
 
 	//DisableOLBC

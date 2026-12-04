@@ -268,15 +268,16 @@ jobs:
           assert '#include "wireless_radio_policy.h"' in ralink_source
           txpower_prepare = function_body(source, "wireless_inic_radio_prepare_on(void *opaque)")
           assert 'nvram_get_checked("rt_TxPower", &txpower_value)' in txpower_prepare
-          assert "wireless_radio_nvram_int_status(" in txpower_prepare
+          assert "wireless_txpower_nvram_resolve(" in txpower_prepare
           assert "if (read_status != 0)" in txpower_prepare
           assert "test_txpower_nvram_read_status_fails_closed" in notification_test
           assert 'nvram_wlan_get_int(0, "TxPower")' not in txpower_prepare
-          assert txpower_prepare.index("nvram_get_checked(") < txpower_prepare.index("wireless_radio_nvram_int_status(") < txpower_prepare.index("if (read_status != 0)") < txpower_prepare.index("doSystem(")
+          assert txpower_prepare.index("nvram_get_checked(") < txpower_prepare.index("wireless_txpower_nvram_resolve(") < txpower_prepare.index("if (read_status != 0)") < txpower_prepare.index("doSystem(")
           txpower_config = function_body(
               ralink_source,
               "gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)")
-          assert "wireless_txpower_config_value(i_val)" in txpower_config
+          assert "auth_snapshot.tx_power" in txpower_config
+          assert 'nvram_wlan_get_int(is_aband, "TxPower")' not in txpower_config
           assert "test_txpower_config_value_is_normalized" in notification_test
           header = (rc / "rc.h").read_text()
           wan_source = (rc / "net_wan.c").read_text()
