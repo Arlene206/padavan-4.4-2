@@ -1956,6 +1956,7 @@ jobs:
           web_ex = Path("trunk/user/httpd/src/web_ex.c").read_text()
           httpd_h = Path("trunk/user/httpd/src/httpd.h").read_text()
           policy = Path("trunk/user/httpd/src/httpd_nvram_commit_policy.h").read_text()
+          test = Path("trunk/user/httpd/src/tests/httpd_nvram_commit_policy.c").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
 
           def body(source, signature):
