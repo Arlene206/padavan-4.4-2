@@ -1,3 +1,11 @@
+## 2026-12-04 — VPN stop restoration and USB endpoint fail-closed follow-up
+
+- `607e04f03631fdf43b15c9707f104b605b31bc61` consolidates firmware/public VPN-server stop under one shared-xl2tpd restoration barrier. Restoration runs after partial teardown as well as full success; the stop’s primary error is preserved. Follow-up source-contract commits: `3aa7166d7c8ffc63e4fd1ed0f16cabfe8ee60c21` and `76e7117174945d0fda57029ba4cf7df437d2f7d7`.
+- `ee55cac5d80489701daac3bc0babb4de347a38b2` strictly validates sysfs endpoint directory names and rejects malformed `bmAttributes` line endings. `50d7c317d3ab07c32f1178c716a884eb34a6c934` preserves UNKNOWN for unreadable/malformed endpoint counts and prevents stale USB modem TTY metadata from being republished.
+- Verification: VPN Server Lifecycle #47369898864 PASS; Process Lifecycle Inventory #47370290280 PASS; USB modem WDM/NDIS #47373726581 PASS (38/38); Process #47373726542 PASS; NVRAM #47373726950 PASS. The USB storage workflow’s stale port-range assertion failed on #47373726532 and was corrected by test-only commit `0f08fb2`; USB storage #47374497410, AI handoff #47374497417 and workflow-size guard #47374497709 then PASSed.
+- Main before this log update: `3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01`. Exact-main Process #47377057453, AP/router #47377057545, WAN route #47377057761 and NVRAM #47377057529 PASS. XY-C1 #47377057451 remained IN_PROGRESS at Build XY-C1, with TRX verification and artifact upload PENDING. No physical-router L4 test was run.
+- Next audit: verify whether `stop_misc()` stopping `ntpd` requires restoring a persistent NTP daemon after an aborted firmware update. Trace launch semantics and snapshot the pre-stop state before changing production code; do not assume `ntpd` is a persistent service.
+
 ## 2026-12-04 — Reject unterminated firewall snapshot callback output
 
 - `firewall_restore_transaction_apply()` initialized only `snapshot_path[0]` before invoking its snapshot callback, then called the `strlen()`-based safe-path validator. A callback that filled all 256 bytes without NUL termination could trigger an out-of-bounds read; unsafe success output could leave an artifact unknown to retry/reset protection.

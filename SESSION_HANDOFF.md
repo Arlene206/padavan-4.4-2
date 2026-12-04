@@ -1,80 +1,74 @@
 # Cross-session execution mandate
 
-Continue as the same autonomous main-branch developer. Restore startup protocol once per session, then spend effort on production fixes and regression coverage. For every logical task: source fix → focused regression → complete Git tree + atomic commit → non-force main update using exact expected_sha → exact-SHA Actions inspection. Do not force-push, create working branches, or open routine PRs. Re-fetch main before each write because other development processes may concurrently advance it.
+Continue as the same autonomous main-branch developer. Restore the repository startup protocol once per session, then spend effort on production fixes and regression coverage. For each logical task: source fix → focused regression → complete Git tree + one atomic main commit → non-force ref update with the exact expected SHA → inspect Actions for that SHA. Never force-push or create routine working branches/PRs. Re-fetch main before every write because independent development workers may advance it concurrently.
 
 ## Current repository state
 
-- Main before this handoff refresh: 6dfe8934c5f6f4fef1ba727cf7aa9408095d2001. The next main commit is documentation-only.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged and read-only.
-- All writes in this session were complete blob/tree/commit updates with force:false and exact expected_sha. No force pushes or branches/PRs.
-- No physical router test was run. Hardware/runtime L4 remains NOT VERIFIED.
+- Main immediately before this handoff refresh: `3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01` — `fix(wan): bound DHCP route ownership lock retries`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; it remains read-only.
+- This session's source commits are already ancestors of main: VPN stop/restore barrier (`607e04f`, checker follow-ups `3aa7166`, `76e7117`), USB endpoint name hardening (`ee55cac`), and USB endpoint count tri-state (`50d7c31`). Main subsequently gained the USB storage workflow assertion correction (`0f08fb2`) and WAN route lock retry bound (`3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01`).
+- All source changes were assembled as complete Git trees and committed atomically, then main was advanced with `force:false` and exact `expected_sha`. The backup branch was not modified.
+- No physical router was available for this session. Hardware/runtime L4 remains NOT VERIFIED.
 
 ## Completed production fixes
 
-### USB storage / USB presence inventory
+### VPN server shared xl2tpd restoration
 
-- 88de55bb381e5d54442e5ef655712840512b0f1f: is_usb_storage_mounted() now validates a complete /proc/mounts snapshot to EOF, normalizes partition source names to whole SCSI disks, returns -1 on unavailable/empty/malformed/truncated/read/close failure instead of claiming absence; host regression coverage added.
-- 1bbbc8adebe040c87b06c95dec0d77d5cee4c32b: tests invalid parser output arguments.
-- d9869ecfcd3deb349591ce063eb581766271b47f: marks header-only helper functions static inline after compile diagnostics found unused-static warnings.
-- 99508f24592d78ad5f47e9517ac7414a9a8c407b: sysfs readlink(2) rejects error, zero-length, and truncated path results.
-- 61a82a419e5c54ce1bb755f7d1d202a519cb01e4: sysfs text reader rejects truncated lines and stream read/close failures.
-- 4b641c82ac5c651200f78e31a6d82cfa79e37bb8: corrects readlink boundary test (length 7 with capacity 8 is valid; equal-to-capacity is truncated).
-- 3fa2f0552d4165e608d90f7962e3a54dc37d1c7b and 3cff8e47071ec7384fd7daaf7a765fe855672bc2: strict USB topology fields and descriptor identity fields, including valid Cls=09(hub) syntax.
-- 388b6ebc68c14e38530cb85ef0fa7599c997047a: strict bounded decimal parsing for devnum, bNumInterfaces, and bNumEndpoints; 8bccdfdf31e36476eef88b138700824e4d5290a7 adds the test's missing limits.h.
-- 77302c24acc076c787c767abf898fd2e1f078a96: added a fail-closed full usbfs topology scan for has_usb_devices(), root-port/swap mapping tests, and dl_handle_link_usb() tri-state behavior so unknown inventory preserves the last known LED state. The scan reads through EOF and rejects malformed/truncated/empty/unreadable snapshots.
-- 177cff36221f2333adc552b7c0d562afae95cc81: guards the optional BOARD_USB_PORT_SWAP macro so undefined board configuration builds with the default unswapped mapping.
+- `607e04f03631fdf43b15c9707f104b605b31bc61`: consolidated public and firmware VPN-server teardown behind a locked stop-and-restore runner. It resets the per-stop xl2tpd attempt marker, always attempts shared xl2tpd reconciliation after teardown (including partial failure), and preserves the original stop error ahead of a secondary restoration error.
+- `3aa7166d7c8ffc63e4fd1ed0f16cabfe8ee60c21`: adjusted the VPN lifecycle source checker to the helper-based public-stop contract.
+- `76e7117174945d0fda57029ba4cf7df437d2f7d7`: updated the broader process-lifecycle integration checker to validate the shared restoration callback and errno precedence.
 
-### USB modem endpoint discovery
+### USB modem endpoint inventory and hotplug publication
 
-- 17cdce40a8bd70ec703e2423c91a308d006af58c: made get_usb_interface_Int_endpoint() three-state: 1 interrupt endpoint, 0 confirmed none, -1 incomplete/unknown. It now verifies declared vs actual endpoint count, checks readdir/fopen/read/ferror/fclose/closedir, parses the full two-digit hex bmAttributes byte, and scans all endpoints before publishing a result.
-- Its sole discovered caller in trunk/user/rc/src/hotplug_usb.c now removes stale modem-node metadata and refuses publication when the endpoint result is unknown. usb_info.h records the new return contract.
-- c372ae91c5d027d26a166559c4e197f670f15f2e and bb67391ab6491ad4b6064558d7633321bd5f7f73: fixed the USB modem workflow source-slice checker after its initial test failed due to using a helper before definition and then a double-escaped newline.
-- 6dfe8934c5f6f4fef1ba727cf7aa9408095d2001: added a real host compile/run step for usb_inventory_policy.c using GNU89, -Wall -Wextra -Werror, ASan, and UBSan. This closes a previous gap where the workflow checked source text but did not actually compile/run those policy regressions.
+- `ee55cac5d80489701daac3bc0babb4de347a38b2`: strictly validates Linux sysfs endpoint directory names as `ep_XX`, rejects bare carriage-return/trailing-junk `bmAttributes` records, and adds focused endpoint-name and attribute regressions.
+- `50d7c317d3ab07c32f1178c716a884eb34a6c934`: makes a missing/malformed `bNumEndpoints` distinguishable from a valid zero count. The endpoint scanner remains tri-state and fail-closed; hotplug removes stale TTY metadata and refuses to publish a modem identity when the endpoint inventory is unknown.
+- Existing USB inventory work remains in the production ancestry: complete mount/sysfs/topology snapshots, bounded descriptor fields, and fail-closed unknown-state handling. The storage checker’s outdated port upper-bound expectation was corrected by `0f08fb2ee8201df1197904aa260d5f2401a530ca`; the production parser remains capped at port 127.
 
-### XY-C1 firmware path coverage
+### Other relevant current ancestry
 
-- 5bf3c79636b3dd32f27025e9c504f97ffbf97a2c adds libdisk production Makefile/C/header paths to the XY-C1 firmware trigger and detector unit coverage.
-- 6cba6d30f9ff4f371fddcd5d079e13d483490420 corrects the detector test's expected count for an already duplicated libdisk src Makefile path.
-- 89c4310ccd05689c5df307fae867e9402f7d0fdf includes the USB inventory policy test path in workflow triggers; 16f935a845793fd2e0e0e70592922999e07a5916 corrects its classification as host-only (not firmware production input).
+- Firewall snapshot callback output validation was completed in `71836749152e014dba2aeee96480e7ff192486b0`: the path buffer is checked for an in-bounds NUL before string validation, and unsafe/untracked callback output blocks unsafe cleanup/reset.
+- Main now also contains the bounded DHCP route ownership-lock retry change in `3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01`.
 
 ## Exact CI status
 
-### Current main SHA 6dfe8934c5f6f4fef1ba727cf7aa9408095d2001
+### Current main SHA `3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01`
 
-- USB modem WDM/NDIS #47372488351: PASS (38/38). This includes the newly added strict USB inventory/endpoint policy host regression compile+run under ASan/UBSan.
-- AI handoff contract #47372488353: PASS (7/7).
-- Workflow file-size guard #47372488397: PASS (5/5).
-- This commit only adds the test execution step to the workflow; production source is unchanged from 177cff.
+- Process lifecycle inventory #47377057453: PASS.
+- AP/router mode checked-consumer regression #47377057545: PASS.
+- WAN route operation status regression #47377057761: PASS.
+- NVRAM transaction boundary audit #47377057529: PASS.
+- XY-C1 Firmware Validation #47377057451: IN_PROGRESS at last poll. All listed host regression and input-detection steps had passed; `Build XY-C1` was running. TRX verification and artifact upload were still PENDING. Do not claim L3 firmware PASS until build, TRX verification, and artifact upload all complete successfully.
 
-### Production source SHA 177cff36221f2333adc552b7c0d562afae95cc81
+### VPN change verification
 
-- USB modem WDM/NDIS #47372111534: PASS (37/37).
-- USB storage hotplug #47372111499: PASS (55/55), including existing mount inventory regressions.
-- Process lifecycle inventory #47372111558: PASS (5/5).
-- NVRAM transaction boundary #47372111613: PASS (24/24).
-- XY-C1 Firmware Validation #47372111577: still IN_PROGRESS at last poll, 42/49 steps; Build XY-C1 running, Verify TRX output and artifact upload not yet run. Recheck before claiming current-source firmware validation PASS.
+- VPN Server Lifecycle #47369898864: PASS on exact checker/source descendant `3aa7166d7c8ffc63e4fd1ed0f16cabfe8ee60c21`.
+- Process Lifecycle Inventory #47370290280: PASS on exact checker/source descendant `76e7117174945d0fda57029ba4cf7df437d2f7d7`.
 
-### Earlier source SHA 77302c24acc076c787c767abf898fd2e1f078a96
+### USB change verification
 
-- XY-C1 Firmware Validation #47370695077: PASS; Build XY-C1, TRX verification, and artifact upload all completed successfully (49/50 steps, one step skipped).
-- USB storage hotplug #47370695093: PASS; USB modem WDM/NDIS #47370695188: PASS; process inventory/lifecycle #47370695248: PASS; NVRAM #47370695124: PASS; HTTPD security #47370695121: PASS; detect_link lifecycle #47370695089: PASS; AP/router #47370695072: PASS; workflow-size guard #47370695085: PASS.
-- This validates the USB bus presence/LED change and its XY-C1 production ancestry, but predates the later endpoint three-state change.
+- USB modem WDM/NDIS #47373726581: PASS (38/38) on production SHA `50d7c317d3ab07c32f1178c716a884eb34a6c934`.
+- Process lifecycle inventory #47373726542 and NVRAM transaction boundary #47373726950: PASS on `50d7c31`.
+- USB storage hotplug #47373726532 initially failed because its workflow still expected an unbounded port value; the test-only correction `0f08fb2` changed the expected range to the production limit 127. USB storage hotplug #47374497410 then PASSed on `0f08fb2`.
+- AI handoff documentation contract #47374497417 and workflow file-size guard #47374497709: PASS on `0f08fb2`.
 
-### Known superseded failures
+### Firewall callback verification
 
-- #47371908407 and #47371607096 failed in the USB modem workflow checker because of a source-extraction checker error, not a product compile; the checker was corrected by c372ae... / bb673..., and later exact-head USB modem runs passed.
-- #47366634689 failed only because the USB inventory regression omitted limits.h for ULONG_MAX; fixed in 8bcc... and later exact-head USB storage test passed.
-- #47367521464 failed due a path-count expectation; fixed in 6cba...
-- #47368151632 failed due test-file classification in the firmware input detector; fixed in 16f935...
-- Do not treat any superseded failure as a current blocker, but retain it as historical context.
+- Firewall Startup Stability Regression #47348052745 and XY-C1 Firmware Validation #47348052777 passed on the firewall callback hardening slice. This task is complete; do not keep it as the next task.
 
-## First task for the next session
+## Active task
 
-1. Poll exact production-source XY-C1 run #47372111577 (SHA 177cff...). Verify Build XY-C1, Verify TRX output, and artifact upload separately; do not report firmware PASS unless all required L3 steps pass. The earlier source ancestor #47370695077 is already PASS.
-2. Recheck main and immutable backup before any write. Current main should be the handoff refresh commit; do not assume it if another process advanced it.
-3. Continue reviewing remaining USB inventory parser/caller edge cases only where a concrete defect is demonstrable; the mount snapshot, readlink, topology presence, descriptor fields, numeric attributes, USB LED tri-state, and endpoint scan slices above are already completed. Known has_usb_devices() caller: detect_link.c; known get_usb_interface_Int_endpoint() caller: hotplug_usb.c. get_usb_info() callers found: services_usb.c and usb_modem.c; both treat NULL as no positive device match and fail closed.
-4. Any new issue needs focused regression coverage and an atomic expected-SHA commit. Physical hardware L4 remains NOT VERIFIED.
+No source change is left uncommitted. The next focused audit is the firmware-update abort path around `stop_misc()`: that stop helper terminates `ntpd`, while `firmware_update_restore_misc_services()` currently restores watchdog, GPIO button, optional SkipDB, and detect-WAN services without an obvious NTP restart. First trace how this firmware tree launches/uses `ntpd` and whether it is a persistent configured service or a one-shot sync child. Do not unconditionally start it without proving the lifecycle contract and pre-stop state; add a tri-state snapshot and rollback only if the service is genuinely expected to be restored.
 
+## Verification boundary
+
+Host-side policy/unit tests and GitHub Actions cross-builds have been used for the changes recorded above. The current main-head XY-C1 run is still pending at the firmware build step at this checkpoint. No physical-router run or hardware L4 verification was performed.
+
+## Exact first action for the next GPT
+
+1. Poll XY-C1 run #47377057451 for exact SHA `3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01`; check `Build XY-C1`, `Verify TRX output`, and artifact upload independently. Record PASS only if all required L3 stages succeed.
+2. Re-fetch main and the frozen backup before any write. Do not assume the head remains `3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01`.
+3. Trace every `ntpd` launch/use path, the exact `stop_misc()` caller in `flash_firmware()`, and the abort/restore order. Decide whether NTPD is a persistent service requiring state-preserving restoration. If confirmed, add focused policy tests for RUNNING/STOPPED/UNKNOWN and source integration; otherwise document why no restart is required.
+4. Keep working on a separate caller-backed production defect after this slice; commit source + tests atomically and inspect the exact-SHA Actions. Hardware L4 remains NOT VERIFIED.
 
 ## Historical note
 

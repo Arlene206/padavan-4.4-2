@@ -1,14 +1,16 @@
-## 2026-12-04 — PID 1, DNSMasq and Ralink errno checkpoint
+## 2026-12-04 — VPN/USB endpoint and WAN-route checkpoint
 
-Latest production-source checkpoint before this documentation-only update: `97da89caa4e07ddc7aa62769df334374cd10960c`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; PR #1 remains closed/unmerged.
+Latest main before this checkpoint commit: `3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be modified.
 
-- PID 1: `ac5d395` fixes mdev first-error aggregation at its actual position between optional-node setup and early sysctls. Focused regression plus Process/mdev checker descendants passed.
-- DNSMasq: `98232a0`, `22c43af`, `f3182a8`, and `8269a7b` harden generated-file rollback, lifecycle-lock errno preservation, rollback logging and primary-status precedence. Exact DNSMasq workflow #47339711857 passed on `8269a7b`; exact XY-C1 #47339711903 also passed Build/TRX/artifact on that earlier production SHA.
-- Ralink config cleanup: `3f27599` preserves open-time primary errno across cleanup; `97da89c` preserves caller errno during discard cleanup. Exact Ralink workflow #47341734182 passed on `97da89c`.
-- Other exact-`97da89c` workflows passed: NVRAM #47341734234, Process inventory #47341734201, HTTPD #47341734347, wireless radio #47341734328, EEPROM MTD #47341734305 and AP/router #47341734205.
-- XY-C1 #47341734184 on exact `97da89c` passed Build, TRX verification and artifact upload (artifact #15846602608, 12,925,692 bytes); latest-source L3 is verified through 97da. Physical-router L4 remains unverified.
+- VPN teardown: `607e04f` centralizes the locked stop/shared-xl2tpd restoration barrier; `3aa7166` and `76e7117` align the VPN and process-lifecycle source contracts. VPN Server Lifecycle #47369898864 and Process Lifecycle Inventory #47370290280 passed on their exact source/checker descendants.
+- USB endpoint inventory: `ee55cac` validates exact `ep_XX` names and full `bmAttributes` byte syntax; `50d7c31` preserves UNKNOWN for failed/malformed `bNumEndpoints` reads and prevents hotplug metadata publication on incomplete endpoint scans. USB modem WDM/NDIS #47373726581 passed (38/38); Process #47373726542 and NVRAM #47373726950 passed on `50d7c31`.
+- USB storage: the stale workflow expectation for port range was corrected in `0f08fb2`; USB storage hotplug #47374497410 passed on that test-only descendant.
+- Current main adds bounded DHCP route ownership-lock retries (`3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01`). Exact-main Process #47377057453, AP/router #47377057545, WAN route #47377057761 and NVRAM #47377057529 passed.
+- Exact-main XY-C1 #47377057451 was IN_PROGRESS at `Build XY-C1`; TRX verification and artifact upload were PENDING. Hardware/runtime L4 has not been performed.
+- The firewall snapshot callback boundary is already complete (`7183674`; Firewall Startup Stability Regression #47348052745 and XY-C1 #47348052777 passed).
 
-Next: validate the firewall snapshot callback boundary on exact main SHA; then continue with a distinct caller-backed firewall or process defect.
+Next: poll exact-main XY-C1 #47377057451. Then audit the firmware-update `stop_misc()` rollback contract: trace whether killed `ntpd` is a persistent service requiring state-preserving restore before adding any restart code.
+
 
 ---
 
