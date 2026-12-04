@@ -14,6 +14,7 @@ MODEM_NODE_TEST_SOURCE = (RC / "tests/modem_node_file.c").read_text()
 WAN_SOURCE = (RC / "net_wan.c").read_text()
 NET_WIFI_SOURCE = (RC / "net_wifi.c").read_text()
 WIRELESS_TEST = (RC / "tests/wireless_radio_policy.c").read_text()
+WIRELESS_POLICY_SOURCE = (RC / "wireless_radio_policy.h").read_text()
 DETECT_LINK_SOURCE = (RC / "detect_link.c").read_text()
 MODEM_RECONNECT_POLICY_SOURCE = (RC / "detect_link_modem_reconnect_policy.h").read_text()
 MODEM_RECONNECT_POLICY_TEST = (RC / "tests/detect_link_modem_reconnect_policy.c").read_text()
@@ -1852,15 +1853,35 @@ assert "get_apcli_wisp_ifname_status(&wisp_ifname)" in tight(body(NET_WIFI_SOURC
 assert "test_apcli_wisp_config_resolve_preserves_staged_read_errors" in WIRELESS_TEST
 assert "intget_apcli_wisp_ifname_status(constchar**p_wisp_ifname);" in tight(HEADER)
 
-# AP-client startup must verify SSID and WISP identity before
-# enabling the interface or deciding whether it belongs on the LAN bridge.
-apcli_settings = tight(body(NET_WIFI_SOURCE, "wireless_apcli_wisp_settings_status("))
-assert "wireless_nvram_get_text_status(ssid_key,&ssid)" in apcli_settings
-assert "if(!ssid)returnEIO;" in apcli_settings
-assert "ssid_present=(ssid[0]!='\\0')" in apcli_settings
-assert "if(ssid_present)wisp_status=wireless_nvram_get_int_status(wisp_key,&wisp_enabled)" in apcli_settings
-assert "wireless_apcli_start_config_status(ssid_status,ssid_present,wisp_status,wisp_enabled,ssid_configured,is_wisp)" in apcli_settings
-assert apcli_settings.index("ssid_present=(ssid[0]!='\\0')") < apcli_settings.index("if(ssid_present)wisp_status=")
+# AP-client startup must use one NVRAM generation for mode, SSID and WISP.
+apcli_snapshot = tight(body(
+    NET_WIFI_SOURCE,
+    "wireless_apcli_start_snapshot_status(int is_5g, int radio_on,"
+))
+for token in (
+    "nvram_transaction_begin(&transaction)",
+    "wireless_apcli_snapshot_int(&transaction,mode_key,&mode_value)",
+    "wireless_apcli_snapshot_text(&transaction,ssid_key,ssid,sizeof(ssid))",
+    "wireless_apcli_snapshot_int(&transaction,wisp_key,&wisp_enabled)",
+    "nvram_transaction_end(&transaction)",
+    "wireless_apcli_start_snapshot_resolve(",
+    "if(status==0&&end_status!=0)status=end_status;",
+):
+    assert token in apcli_snapshot
+assert apcli_snapshot.index("nvram_transaction_begin(&transaction)") < apcli_snapshot.index(
+    "wireless_apcli_snapshot_int(&transaction,mode_key,&mode_value)"
+) < apcli_snapshot.index(
+    "wireless_apcli_snapshot_text(&transaction,ssid_key,ssid,sizeof(ssid))"
+) < apcli_snapshot.index(
+    "wireless_apcli_snapshot_int(&transaction,wisp_key,&wisp_enabled)"
+) < apcli_snapshot.index("nvram_transaction_end(&transaction)") < apcli_snapshot.index(
+    "wireless_apcli_start_snapshot_resolve("
+)
+assert "wireless_apcli_start_config_status(" in tight(body(
+    WIRELESS_POLICY_SOURCE,
+    "wireless_apcli_start_snapshot_resolve("
+))
+assert "test_apcli_start_snapshot_resolve_is_coherent_and_fails_closed" in WIRELESS_TEST
 
 for signature, band, old_wisp_getter in (
     ("start_wifi_apcli_wl(int radio_on)", "wl", "is_apcli_wisp_wl()"),
@@ -1868,16 +1889,21 @@ for signature, band, old_wisp_getter in (
 ):
     apcli_start = tight(body(NET_WIFI_SOURCE, signature))
     band_id = "1" if band == "wl" else "0"
-    read_call = f"wireless_apcli_wisp_settings_status({band_id},&ssid_configured,&is_wisp)"
-    config_gate = "if(config_status!=0){"
+    snapshot_call = (
+        f"wireless_apcli_start_snapshot_status({band_id},radio_on,"
+        "&i_mode_x,&ssid_configured,&is_wisp)"
+    )
+    error_gate = "if(mode_status!=0){"
     start_gate = "if(radio_on&&(i_mode_x==3||i_mode_x==4)&&ssid_configured){"
-    assert read_call in apcli_start
-    assert config_gate in apcli_start
+    assert snapshot_call in apcli_start
+    assert error_gate in apcli_start
     assert start_gate in apcli_start
     assert "wireless_apcli_start_fail(ifname_apcli," in apcli_start
+    assert "wireless_apcli_wisp_settings_status(" not in apcli_start
+    assert f'wireless_nvram_get_int_status("{band}_mode_x",&i_mode_x)' not in apcli_start
     assert f'nvram_wlan_get({band_id},"sta_ssid")' not in apcli_start
     assert old_wisp_getter not in apcli_start
-    assert apcli_start.index(read_call) < apcli_start.index(config_gate) < apcli_start.index(start_gate)
+    assert apcli_start.index(snapshot_call) < apcli_start.index(error_gate) < apcli_start.index(start_gate)
     mode_read = "get_ap_mode_status(&is_ap_mode)"
     mode_resolve = "wireless_apcli_bridge_attach_status(is_wisp,ap_mode_status,is_ap_mode,&bridge_attach_to_lan)"
     mode_error = "cannotverifyAP/routermodeforWISPbridgemembership"
