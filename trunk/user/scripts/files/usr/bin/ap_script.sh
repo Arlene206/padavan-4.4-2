@@ -197,6 +197,9 @@ ap_start_auto_monitor()
 	rmdir "$_ap_auto_dir" 2>/dev/null
 }
 
+# sh_ezscript.sh sources this file for shared AP helpers. Keep the router
+# startup/configuration body exclusive to direct ap_script.sh execution.
+if [ "${0##*/}" = "ap_script.sh" ]; then
 nvram set ap_check=0
 
 # AP连接成功条件，【0】 连上AP即可，不检查是否联网；【1】 连上AP并连上Internet互联网。
@@ -533,3 +536,4 @@ else
 fi
 fi
 
+fi

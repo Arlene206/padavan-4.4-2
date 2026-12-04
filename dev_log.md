@@ -1,3 +1,10 @@
+## 2026-12-04 — Prevent AP startup side effects during helper imports
+
+- sh_ezscript.sh's connAPSite() sources ap_script.sh to import its publication helpers. Without a direct-execution guard, this replayed the complete router startup body during each scan, including unconditional NVRAM default resets (ap_check/ap_black/ap_rule) and config/monitor initialization.
+- Guard the startup body behind basename(ap_script.sh) while leaving shared helper declarations available to the sourcing worker.
+- Add shell syntax/static checks and a sandboxed runtime import test. The sandbox relocates /tmp, /home/root and /etc/storage references into a disposable temp tree, stubs nvram/ps/logger, and asserts helper visibility with no NVRAM set operations.
+- Parent main b5e89b5bccdbd3b009cb9cfb35e99655ab610d3c; exact-head validation pending. Frozen backup 72f4f157a084f8184b9597ca5bf334b8080e5807 unchanged; hardware/runtime L4 NOT VERIFIED.
+
 ## 2026-12-04 — Restore AP offline-network blacklist recording toggle
 
 - The AP worker reads the NVRAM selector into `ap_black` and uses it to filter existing blacklist entries, but its post-connect Internet probe and blacklist append branch tested the unassigned `apblack` spelling. Enabling blacklist mode therefore did not record APs that connected without Internet access.

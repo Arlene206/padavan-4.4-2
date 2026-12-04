@@ -1,25 +1,24 @@
 # Cross-session execution mandate
 
-Continue autonomous main-branch development with source-backed fixes, focused regressions, atomic full-tree commits and expected-SHA non-force ref updates. Startup recovery is complete; do not repeat completed audits. Frozen backup remains immutable.
+Continue autonomous main-branch development with source-backed fixes, focused regressions, full-tree atomic commits and expected-SHA non-force updates. Startup recovery is complete; do not repeat completed audits. Keep the frozen backup immutable.
 
 ## Current state
 
-- Main before this slice: `be1555413d78a5605ec5e305c957eb08b035d971`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- AP survey retry snapshots now use the matching 2.4 GHz and 5 GHz variables; the exact source-contract regression and the destination-substitution cleanup regression were added in the preceding slice.
-- A distinct AP functional defect was found: the scan path reads NVRAM `ap_black` to filter known-bad networks, but the post-connect internet check tested misspelled `apblack`. Because that variable is never assigned, enabled blacklist mode skipped its entire post-connect ping and append path, so disconnected APs were never added to the blacklist. This slice uses `ap_black` consistently and asserts both filter and record branches share the same toggle.
-- On exact parent `be1555413d78a5605ec5e305c957eb08b035d971`, AI handoff #47414612806, MiniUPnP select #47414612752, UDP #47414612743, NFQUEUE #47414612771 and 802.1x #47414612903 passed. Process lifecycle #47414612764 and XY-C1 #47414612856 were still in progress at checkout/initial setup; AP steps and firmware Build/TRX/artifact were not yet reached.
-- The new source SHA must receive exact-head Process lifecycle and XY-C1 runs. No firmware L3 claim unless Build #43, TRX #44 and artifact #45 pass on the same SHA. Hardware/router runtime L4 remains NOT VERIFIED.
+- Main parent for the AP helper-import guard regression: b5e89b5bccdbd3b009cb9cfb35e99655ab610d3c; frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- AP source relay config, blacklist and worker sticky-/tmp protections are in recent main commits; previous Process lifecycle #47413616772 passed on 002e7c. The e28f9fa Process lifecycle and XY-C1 checks were still in progress at last poll.
+- A source review found sh_ezscript.sh's connAPSite() sources ap_script.sh to import publication helpers, but without a sourced-vs-executed guard the entire router startup body ran during every scan, resetting NVRAM defaults such as ap_check/ap_black/ap_rule. The current patch guards that body to direct ap_script.sh execution and adds a sandboxed sourcing regression proving helper functions remain available without NVRAM writes.
+- Require an exact-head XY-C1 run to execute Build #43, TRX #44 and artifact #45 on one identical source SHA. Hardware/router runtime L4 NOT VERIFIED.
 
 ## Active task
 
-Validate the AP blacklist-toggle and site-survey retry regressions on exact-head Process lifecycle; complete same-SHA XY-C1 Build/TRX/artifact validation.
+Validate the AP helper-import regression, process lifecycle integration and firmware build; then continue independent source-backed defects.
 
 ## Exact next actions
 
-1. Check the new exact-head Process lifecycle run for AP checks #100/#101 and integration pass; inspect any failed step log.
-2. Require XY-C1 Build #43, TRX #44 and artifact #45 all PASS on the identical new production SHA.
-3. Continue a distinct source-backed defect while Actions are pending; avoid repeating closed AP path audits.
-4. Keep frozen backup unchanged; hardware/runtime L4 remains NOT VERIFIED.
+1. Confirm AP source-import sandbox regression and Process lifecycle integration on the new exact SHA.
+2. Require XY-C1 Build/TRX/artifact PASS on that same SHA; skipped firmware stages do not count as L3.
+3. Review AP monitor launch/process lifecycle and continue the next proven issue.
+4. Keep backup 72f4f157a084f8184b9597ca5bf334b8080e5807 immutable; hardware/runtime L4 remains NOT VERIFIED.
 
 ## Historical note
 

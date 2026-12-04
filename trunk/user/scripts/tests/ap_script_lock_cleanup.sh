@@ -27,6 +27,48 @@ trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
 MONITOR_WRITE_HELPER="$TMP_DIR/ap-monitor-write-helper.sh"
 sed -n '/^ap_monitor_script_write_succeeded()$/,/^}/p' "$SOURCE" > "$MONITOR_WRITE_HELPER"
 [ -s "$MONITOR_WRITE_HELPER" ] || { echo "missing AP monitor write-status helper" >&2; exit 1; }
+# sh_ezscript.sh sources ap_script.sh to import its shared helpers. The
+# configuration/bootstrap body must not run when ap_script.sh is sourced.
+if ! grep -Fq 'if [ "${0##*/}" = "ap_script.sh" ]; then' "$SOURCE" ||
+   [ "$(tail -n 1 "$SOURCE")" != "fi" ]; then
+	echo "AP startup body is not guarded from sourced helper imports" >&2
+	exit 1
+fi
+if ! sh -n "$SOURCE"; then
+	echo "AP script source guard broke shell syntax" >&2
+	exit 1
+fi
+
+# Execute a relocated copy in a disposable filesystem namespace to prove
+# sourcing imports helper functions without replaying NVRAM/bootstrap work.
+SOURCE_SANDBOX_DIR="$TMP_DIR/ap-script-source-sandbox"
+mkdir -p "$SOURCE_SANDBOX_DIR/home-root" "$SOURCE_SANDBOX_DIR/etc-storage"
+chmod 1777 "$SOURCE_SANDBOX_DIR"
+SOURCE_SANDBOX="$TMP_DIR/ap_script_source_sandbox.sh"
+sed -e "s|/tmp|$SOURCE_SANDBOX_DIR|g" \
+    -e "s|/home/root|$SOURCE_SANDBOX_DIR/home-root|g" \
+    -e "s|/etc/storage|$SOURCE_SANDBOX_DIR/etc-storage|g" \
+    "$SOURCE" > "$SOURCE_SANDBOX"
+AP_SOURCE_SIDE_EFFECTS="$TMP_DIR/ap-script-source-effects.log"
+(
+	nvram() {
+		case "${1:-}" in
+			set) printf '%s\\n' "$*" >> "$AP_SOURCE_SIDE_EFFECTS" ;;
+			get) printf '0\\n' ;;
+		esac
+	}
+	ps() { printf '%s\\n' "123 sh_apauto.sh"; }
+	logger() { :; }
+	sleep() { :; }
+	. "$SOURCE_SANDBOX"
+	[ ! -s "$AP_SOURCE_SIDE_EFFECTS" ] || {
+		echo "sourcing ap_script.sh replayed NVRAM initialization" >&2
+		exit 1
+	}
+	command -v ap_prepare_private_tmp_config_destination >/dev/null 2>&1
+	command -v ap_publish_tmp_config >/dev/null 2>&1
+)
+printf '%s\\n' "AP helper source import side-effect regression: PASS"
 . "$MONITOR_WRITE_HELPER"
 ap_monitor_script_write_succeeded 0 || { echo "successful monitor write was rejected" >&2; exit 1; }
 if ap_monitor_script_write_succeeded 1; then
