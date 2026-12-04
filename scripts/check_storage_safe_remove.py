@@ -1132,7 +1132,7 @@ require("final_presence == PROCESS_PRESENCE_ABSENT" in start_firewall_policy and
         "initial_presence == PROCESS_PRESENCE_UNKNOWN" in start_firewall_policy and
         "final_presence != PROCESS_PRESENCE_RUNNING" in start_firewall_policy and
         "initial_presence == PROCESS_PRESENCE_ABSENT || daemon_started != 0" in start_firewall_policy and
-        "Repeated already-running storage start must not rebuild firewall/UPnP" in storage_start_test and
+        "Repeated starts and restarts reconcile only from confirmed process state" in storage_start_test and
         "PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_RUNNING, 0, 0" in start_firewall_test and
         "PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_UNKNOWN, 0, 0" in start_firewall_test and
         "PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_ABSENT, 0, 0" in start_firewall_test and

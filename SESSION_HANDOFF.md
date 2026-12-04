@@ -4,27 +4,27 @@ Continue main-only engineering with small atomic production fixes, regression co
 
 ## Current repository state
 
-- Production source fix: `199aa853fa2b68cf289b47759fdad4d32d320934` (parent `c22161295a7a0a4079b283fc6920a5a56142cf0d`). All later commits in this sequence adjust only the storage-hotplug workflow's embedded source contract and handoff records.
+- Production source fix: `199aa853fa2b68cf289b47759fdad4d32d320934` (parent `c22161295a7a0a4079b283fc6920a5a56142cf0d`). Subsequent commits are test/checker/handoff follow-ups; they do not alter firmware runtime source.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only). Legacy PR #1 remains closed and unmerged.
 - `199aa853` aligns Transmission/Aria restart with evidence-gated storage firewall policy: private confirmed-launch helpers, final tri-state procfs sample, UNKNOWN fail-closed skip of global firewall/UPnP rebuild with errno/EIO propagation, and a confirmed-launch/UNKNOWN-final policy regression.
-- Exact-head `199aa853`: Process lifecycle #47323161214, Storage enable #47323161228, Process inventory #47323161261, USB modem identity #47323161248, Samba #47323161292, NFSd #47323161309, IPv6 #47323161338, VSFTPD #47323161229 PASS. XY-C1 #47323161376 also PASS on this exact source SHA: Build XY-C1, TRX verification and artifact upload succeeded. Artifact #15836662942 (12.9 MB); L3 VERIFIED for `199aa853` only. Physical-router L4 is not established.
-- Hotplug checker follow-ups corrected multiple stale source markers without changing firmware. Latest run #47325887561 on `521a378` passed its first 55 checks, then failed with Python `IndentationError` at embedded caller-graph line 1634: the two new fail-closed state assertions were not aligned with the enclosing `else` body. THIS follow-up fixes only indentation of those assertions. Before this syntax error, the preceding BusyBox Optware lifecycle, storage focused unit regressions, and other hotplug checks passed.
-- On `521a378`, docs #47325887519, workflow-size #47325887551, MiniUPnP NFQUEUE #47325887960, MiniUPnP UDP #47325887605, 802.1x #47325887533 and MiniUPnP select #47325887522 all passed. Only the hotplug action failed.
-- NVRAM boundary audit #47321066167 on `dbf6b8c` passed: 5,108 userland source files scanned, zero raw ioctl bypasses outside locked adapter, 44,114 kernel source files scanned, no in-tree kernel NVRAM API/writer references. In-tree audit only.
+- Exact-head `199aa853`: Process lifecycle #47323161214, Storage enable #47323161228, Process inventory #47323161261, USB modem identity #47323161248, Samba #47323161292, NFSd #47323161309, IPv6 #47323161338, VSFTPD #47323161229 PASS. XY-C1 #47323161376 also PASS on exact source SHA: Build, TRX verification and artifact upload succeeded. Artifact #15836662942 (12.9 MB); L3 VERIFIED for `199aa853` only. Physical-router L4 not established.
+- Hotplug source-contract progression: the caller-graph assertion now passes on `187d45e` after the prior helper, launcher, DMS marker, UNKNOWN enum and indentation fixes. Exact run #47326266883 passed all 55 previous checks including the full caller graph, then failed in `scripts/check_storage_safe_remove.py` because its final startup-policy assertion still required the old test comment `Repeated already-running storage start must not rebuild firewall/UPnP`; the C regression comment was intentionally updated to `Repeated starts and restarts reconcile only from confirmed process state` when the restart UNKNOWN regression was added. THIS follow-up updates only that checker text assertion and the handoff.
+- On `187d45e`, AI handoff docs #47326266816, workflow-size #47326266776, MiniUPnP NFQUEUE #47326266760, MiniUPnP select #47326266761, MiniUPnP UDP #47326266866 and 802.1x #47326266968 passed. USB storage hotplug #47326266883 is the sole failure, localized to that stale source-checker message after the workflow's own caller-graph check passed.
+- NVRAM boundary audit #47321066167 on older `dbf6b8c` passed: 5,108 userland sources scanned, zero raw ioctl bypasses outside the locked adapter, 44,114 kernel source files scanned, no in-tree kernel NVRAM API/writer references. In-tree audit only.
 - PPP IPv6 selector work: `1eedb573` checked PPP IPv6CP selectors before launch side effects; `dbf6b8c` made `ipv6up_main()` fail closed on checked WAN-interface selector error while keeping teardown compatibility.
-- Next P1 candidate: shared xl2tpd live LAC configuration synchronization. In `safe_start_xl2tpd_locked()`, the RC atomically rewrites `/etc/xl2tpd.conf` but if daemon is already running it does not update its in-memory LAC list. VPN client then writes `c VPNC`; daemon can silently report “No such tunnel” if VPNC was not previously configured. Bundled xl2tpd has a dynamic `a` add/modify LAC control command, but the current RC control wrapper only writes FIFO commands and doesn't consume the response FIFO. Confirm and implement a bounded acknowledged update or fail-closed alternative with tests.
+- Next P1 candidate: shared xl2tpd live LAC configuration synchronization. `safe_start_xl2tpd_locked()` atomically rewrites `/etc/xl2tpd.conf`, but when the daemon is already running it doesn't update its in-memory LAC list. VPN client then sends `c VPNC`, which can silently fail “No such tunnel” if VPNC was absent from the old config. Bundled xl2tpd supports acknowledged `a` add/modify LAC via `@response-path command`; the RC currently only writes the FIFO without consuming the reply. Confirm and implement a bounded acknowledged update with tests before marking resolved.
 
 ## Exact next actions
 
-1. Check exact-head hotplug Actions for this corrected indentation. If caller-graph checker passes, close this workflow follow-up; if not, fix the next actual stale source assertion.
-2. Investigate P1 xl2tpd live configuration: review the CLI's @response FIFO handshake and daemon response format, safely format the `a VPNC` semicolon-key-value control command from already-validated snapshot values, implement bounded reply wait/cleanup, and add formatter/parser/timeout regressions. Reject semicolon/newline/control injection; ensure failure never reports VPNC connected.
-3. For every write, refetch live main, build all blobs plus one complete tree/commit, and update main with `force:false` and exact `expected_sha`. Never touch backup branch.
+1. Run the corrected `check_storage_safe_remove.py` through exact-head Actions. Preserve strong policy checks and handle any subsequent stale assertion based on the actual current test/source.
+2. Implement/test xl2tpd live VPNC LAC synchronization for already-running daemon: safely format the semicolon-key-value `a VPNC` command from the checked snapshot with `autodial=no`, use a bounded private response-file handshake, reject control/semicolon injection, and fail closed if the daemon doesn't acknowledge the update.
+3. Every write: refetch live main, create every blob and one complete tree/commit, then update main with `force:false` and exact `expected_sha`. Never touch backup.
 
 ## Validation limits
 
-- No local compiler/toolchain checkout was available; validation used Actions only.
-- `199aa853` exact-source XY-C1 Build, TRX and artifact PASS (L3 VERIFIED). No physical router test; L4 remains NOT VERIFIED.
-- This checker-only indentation correction has not yet run on its own exact SHA. Do not infer a pass until Actions confirm.
+- No local compiler/toolchain checkout was available; host tests use Actions.
+- `199aa853` exact-source XY-C1 Build, TRX and artifact PASS (L3 VERIFIED); no physical router test, L4 NOT VERIFIED.
+- This checker-text-only correction has not yet run on its own exact SHA; do not infer a pass before exact-SHA Actions complete.
 
 ## Historical note
 

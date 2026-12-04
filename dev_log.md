@@ -1,3 +1,11 @@
+## 2026-12-04 — Refresh storage source-checker assertion
+
+- Exact hotplug #47326266883 on `187d45ef7a3ac179dfdf13c86b1c66846f2d2078` passed 55 checks, including the entire embedded storage caller graph. It then failed in `scripts/check_storage_safe_remove.py` because a final firewall-policy check still expected the old C unit-test comment text `Repeated already-running storage start must not rebuild firewall/UPnP`.
+- The policy test comment was changed when adding the restart UNKNOWN regression to `Repeated starts and restarts reconcile only from confirmed process state`; the source behavior and policy checks themselves did not fail. THIS commit updates only the checker text needle plus the handoff.
+- Exact-`187d45e` other Actions passed: AI handoff docs #47326266816, workflow size #47326266776, MiniUPnP NFQUEUE #47326266760, MiniUPnP select #47326266761, MiniUPnP UDP #47326266866 and 802.1x #47326266968.
+- Exact production source `199aa853` remains L3 VERIFIED by XY-C1 #47323161376 (Build, TRX and artifact #15836662942). Physical-router L4 remains NOT VERIFIED.
+- Next: exact-SHA hotplug rerun, then the queued xl2tpd live VPNC LAC acknowledgement defect investigation/repair.
+
 ## 2026-12-04 — Fix hotplug checker indentation
 
 - Exact hotplug #47325887561 on `521a37876ea38fc1068227332554f7ac949c74fc` passed its first 55 checks and then failed to parse the embedded caller-graph Python: `IndentationError: unexpected indent` at line 1634. The previous two-condition fail-closed assertion replacement inserted one line at the wrong indentation level.
