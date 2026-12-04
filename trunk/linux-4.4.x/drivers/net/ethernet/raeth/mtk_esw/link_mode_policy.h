@@ -398,8 +398,11 @@ mtk_esw_vlan_create_transaction(
 	status = ops->apply_vlan(context);
 	if (status != 0) {
 		vlan_restore_status = ops->restore_vlan(context);
-		if (vlan_restore_status != 0)
+		if (vlan_restore_status != 0) {
+			vlan_restore_status =
+				mtk_esw_link_mode_io_error(vlan_restore_status);
 			ops->rollback_failed(context, 0, vlan_restore_status);
+		}
 		return mtk_esw_link_mode_io_error(status);
 	}
 
@@ -409,7 +412,15 @@ mtk_esw_vlan_create_transaction(
 
 	/* Continue the table repair even when one or more port repair writes fail. */
 	port_restore_status = ops->restore_ports(context);
+	if (port_restore_status != 0)
+		port_restore_status =
+			mtk_esw_link_mode_io_error(port_restore_status);
+
 	vlan_restore_status = ops->restore_vlan(context);
+	if (vlan_restore_status != 0)
+		vlan_restore_status =
+			mtk_esw_link_mode_io_error(vlan_restore_status);
+
 	if (port_restore_status != 0 || vlan_restore_status != 0)
 		ops->rollback_failed(context, port_restore_status,
 				     vlan_restore_status);

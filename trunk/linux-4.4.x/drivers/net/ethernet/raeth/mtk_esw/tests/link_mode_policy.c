@@ -1122,6 +1122,30 @@ test_mtk_esw_vlan_restore_needs_cleanup_only_after_table_failure(void)
 }
 
 static void
+test_vlan_create_transaction_normalizes_positive_restore_failures(void)
+{
+	struct fake_vlan_transaction fake;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.apply_vlan_status = -EFAULT;
+	fake.restore_vlan_status = 1;
+	assert(mtk_esw_vlan_create_transaction(&fake_vlan_transaction_ops,
+					       &fake) == -EFAULT);
+	assert(fake.rollback_failed_calls == 1);
+	assert(fake.rollback_vlan_status == -EIO);
+
+	memset(&fake, 0, sizeof(fake));
+	fake.apply_ports_status = -EFAULT;
+	fake.restore_ports_status = 1;
+	fake.restore_vlan_status = 1;
+	assert(mtk_esw_vlan_create_transaction(&fake_vlan_transaction_ops,
+					       &fake) == -EFAULT);
+	assert(fake.rollback_failed_calls == 1);
+	assert(fake.rollback_port_status == -EIO);
+	assert(fake.rollback_vlan_status == -EIO);
+}
+
+static void
 test_vlan_create_transaction_reports_incomplete_rollback_but_preserves_cause(void)
 {
 	struct fake_vlan_transaction fake;
@@ -1640,6 +1664,7 @@ main(void)
 	test_vlan_create_transaction_rejects_incomplete_operations();
 	test_vlan_create_transaction_normalizes_positive_callback_failures();
 	test_vlan_create_transaction_reports_vlan_restore_failure();
+	test_vlan_create_transaction_normalizes_positive_restore_failures();
 	test_mtk_esw_vlan_restore_needs_cleanup_only_after_table_failure();
 	test_vlan_entry_apply_stops_on_each_failed_stage();
 	test_vlan_table_write_waits_for_idle_and_propagates_io_failures();
