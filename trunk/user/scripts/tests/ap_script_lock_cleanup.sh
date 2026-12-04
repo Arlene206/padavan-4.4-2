@@ -197,6 +197,10 @@ sed -n '/^ap_publish_scan_config()$/,/^)/p' "$SCAN_SOURCE" |
 	sed "s|/tmp|$TMP_DIR|g" > "$TMP_DIR/scan-config-functions.sh"
 sed -n '/^ap_acquire_scan_lock()$/,/^)/p' "$SCAN_SOURCE" |
 	sed "s|/tmp|$TMP_DIR|g" >> "$TMP_DIR/scan-config-functions.sh"
+sed -n '/^ap_create_scan_work_dir()$/,/^}/p' "$SCAN_SOURCE" |
+	sed "s|/tmp|$TMP_DIR|g" >> "$TMP_DIR/scan-config-functions.sh"
+sed -n '/^ap_cleanup_scan_work_dir()$/,/^}/p' "$SCAN_SOURCE" |
+	sed "s|/tmp|$TMP_DIR|g" >> "$TMP_DIR/scan-config-functions.sh"
 [ -s "$TMP_DIR/scan-config-functions.sh" ] || {
 	echo "could not extract AP scan-config and lock helpers" >&2
 	exit 1
@@ -322,6 +326,38 @@ busy_count=$(awk '$1 == "busy" { count++ } END { print count+0 }' "$TMP_DIR/race
 [ "$acquired_count" -eq 1 ] && [ "$busy_count" -eq 1 ]
 [ "$(stat -c %a "$TMP_DIR/apc.lock")" = 600 ]
 printf '%s\n' "AP scan-config symlink and concurrent lock regression: PASS"
+
+# AP scan matching uses a mode-0700 private directory so concurrent or
+# unprivileged processes cannot plant links at the worker's scratch files.
+AP_SCAN_WORK_DIR=
+protected_scan_dir="$TMP_DIR/protected-scan-dir"
+mkdir "$protected_scan_dir"
+first_scan_candidate="$TMP_DIR/.ap-ezscript-scan.$".0
+ln -s "$protected_scan_dir" "$first_scan_candidate"
+ap_create_scan_work_dir
+owned_scan_dir=$AP_SCAN_WORK_DIR
+[ -d "$owned_scan_dir" ] && [ ! -L "$owned_scan_dir" ]
+[ "$owned_scan_dir" != "$first_scan_candidate" ]
+[ -L "$first_scan_candidate" ]
+[ "$(stat -c %a "$owned_scan_dir")" = 700 ]
+printf '%s\n' 'private scratch' > "$owned_scan_dir/site_survey"
+[ ! -e "$protected_scan_dir/site_survey" ]
+ap_cleanup_scan_work_dir
+[ -z "$AP_SCAN_WORK_DIR" ]
+[ ! -e "$owned_scan_dir" ]
+[ -d "$protected_scan_dir" ]
+rm -f "$first_scan_candidate"
+rmdir "$protected_scan_dir"
+if grep -Fq '/tmp/ap2g5g_site_survey' "$SCAN_SOURCE" ||
+   grep -Fq '/tmp/ap2g5g_apc' "$SCAN_SOURCE"; then
+	echo "AP worker still uses globally predictable scan scratch files" >&2
+	exit 1
+fi
+if ! grep -Fq "trap 'ap_cleanup_scan_work_dir' 0" "$SCAN_SOURCE"; then
+	echo "AP worker does not clean its private scan directory on exit" >&2
+	exit 1
+fi
+printf '%s\n' "AP scan scratch isolation and exit cleanup regression: PASS"
 
 # Guard the caller contract too: a lock loser must return before the owner-only
 # cleanup path at the bottom of connAPSite.

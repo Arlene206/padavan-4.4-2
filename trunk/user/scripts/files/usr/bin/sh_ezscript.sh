@@ -68,6 +68,34 @@ ap_acquire_scan_lock()
 	set -C
 	: > /tmp/apc.lock
 )
+
+ap_create_scan_work_dir()
+{
+	[ -L /tmp ] && return 1
+	[ -d /tmp ] || return 1
+
+	ap_scan_old_umask=$(umask)
+	umask 077
+	attempt=0
+	while [ "$attempt" -lt 16 ]; do
+		candidate_dir="/tmp/.ap-ezscript-scan.$.$attempt"
+		if mkdir "$candidate_dir" 2>/dev/null; then
+			AP_SCAN_WORK_DIR=$candidate_dir
+			umask "$ap_scan_old_umask"
+			return 0
+		fi
+		attempt=$((attempt + 1))
+	done
+	umask "$ap_scan_old_umask"
+	return 1
+}
+
+ap_cleanup_scan_work_dir()
+{
+	[ -n "${AP_SCAN_WORK_DIR:-}" ] || return 0
+	rm -rf "$AP_SCAN_WORK_DIR"
+	AP_SCAN_WORK_DIR=
+}
 logger -t "【连接 AP】" "10秒后, 自动搜寻 ap"
 sleep 10
 ap_fenge=`nvram get ap_fenge`
@@ -83,6 +111,13 @@ if ! ap_acquire_scan_lock; then
 	# A competing scan owns the lock; never clear another process's lock.
 	return 0
 fi
+if ! ap_create_scan_work_dir; then
+	logger -t "【连接 AP】" "无法安全创建扫描工作目录"
+	rm -f /tmp/apc.lock
+	return 1
+fi
+trap 'ap_cleanup_scan_work_dir' 0
+trap 'exit 1' HUP INT TERM
 a2=`iwconfig $radio2_apcli | awk -F'"' '/ESSID/ {print $2}'`
 a5=`iwconfig $radio5_apcli | awk -F'"' '/ESSID/ {print $2}'`
 [ "$a2" = "" -a "$a5" = "" ] && ap=1 || ap=0
@@ -119,21 +154,21 @@ if [ "$ap" = "1" ] || [ "$1" = "scan" ] ; then
 		if [ ! -z "$apc" ] ; then
 		if [ "$ap_rule" = "1" ] ; then
 			# 只执行一次【1】不分顺序自动连接最强信号
-			echo -n "" > /tmp/ap2g5g_site_survey ; echo -n "" > /tmp/ap2g5g_apc
+			echo -n "" > "$AP_SCAN_WORK_DIR/site_survey" ; echo -n "" > "$AP_SCAN_WORK_DIR/apc"
 			echo "$wds_aplist2g" | while read i_a ; do 
 			if [ ! -z "$i_a" ] ; then
-			[ -s /tmp/ap2g5g_site_survey ] && continue #跳出当前循环
+			[ -s "$AP_SCAN_WORK_DIR/site_survey" ] && continue #跳出当前循环
 			for i_b in `cat /tmp/ap2g5g  | grep -v '^#' | grep -v "^$" | grep "^2"` ; do
 			if [ ! -z "$i_b" ] ; then
-			[ -s /tmp/ap2g5g_apc ] && continue #跳出当前循环
+			[ -s "$AP_SCAN_WORK_DIR/apc" ] && continue #跳出当前循环
 			site_survey=""
 			rtwlt_sta_ssid="$(echo "$i_b" | cut -d $ap_fenge -f4)"
 			rtwlt_sta_bssid="$(echo "$i_b" | cut -d $ap_fenge -f6 | tr 'A-Z' 'a-z')"
 			[ ! -z "$rtwlt_sta_ssid" ] && site_survey="$(echo "$i_a" | grep -Eo '[0-9]*[\ ]*'"$rtwlt_sta_ssid".* | tr 'A-Z' 'a-z' | sed -n '1p')"
 			[ ! -z "$rtwlt_sta_bssid" ] && site_survey="$(echo "$i_a" | tr 'A-Z' 'a-z' | sed -n "/$rtwlt_sta_bssid/p" | sed -n '1p')"
 			[ ! -z "$rtwlt_sta_ssid" ] && [ ! -z "$rtwlt_sta_bssid" ] && site_survey="$(echo "$i_a" | grep -Eo '[0-9]*[\ ]*'"$rtwlt_sta_ssid".* | tr 'A-Z' 'a-z' | sed -n "/$rtwlt_sta_bssid/p" | sed -n '1p')"
-			[ ! -z "$site_survey" ] && echo "$site_survey" > /tmp/ap2g5g_site_survey
-			[ ! -z "$site_survey" ] && echo "$i_b" > /tmp/ap2g5g_apc
+			[ ! -z "$site_survey" ] && echo "$site_survey" > "$AP_SCAN_WORK_DIR/site_survey"
+			[ ! -z "$site_survey" ] && echo "$i_b" > "$AP_SCAN_WORK_DIR/apc"
 			[ ! -z "$site_survey" ] && continue #跳出当前循环
 			fi
 			done
@@ -141,25 +176,25 @@ if [ "$ap" = "1" ] || [ "$1" = "scan" ] ; then
 			done
 			echo "$wds_aplist5g" | while read i_a ; do 
 			if [ ! -z "$i_a" ] ; then
-			[ -s /tmp/ap2g5g_site_survey ] && continue #跳出当前循环
+			[ -s "$AP_SCAN_WORK_DIR/site_survey" ] && continue #跳出当前循环
 			for i_b in `cat /tmp/ap2g5g  | grep -v '^#' | grep -v "^$" | grep "^5"` ; do
 			if [ ! -z "$i_b" ] ; then
-			[ -s /tmp/ap2g5g_apc ] && continue #跳出当前循环
+			[ -s "$AP_SCAN_WORK_DIR/apc" ] && continue #跳出当前循环
 			site_survey=""
 			rtwlt_sta_ssid="$(echo "$i_b" | cut -d $ap_fenge -f4)"
 			rtwlt_sta_bssid="$(echo "$i_b" | cut -d $ap_fenge -f6 | tr 'A-Z' 'a-z')"
 			[ ! -z "$rtwlt_sta_ssid" ] && site_survey="$(echo "$i_a" | grep -Eo '[0-9]*[\ ]*'"$rtwlt_sta_ssid".* | tr 'A-Z' 'a-z' | sed -n '1p')"
 			[ ! -z "$rtwlt_sta_bssid" ] && site_survey="$(echo "$i_a" | tr 'A-Z' 'a-z' | sed -n "/$rtwlt_sta_bssid/p" | sed -n '1p')"
 			[ ! -z "$rtwlt_sta_ssid" ] && [ ! -z "$rtwlt_sta_bssid" ] && site_survey="$(echo "$i_a" | grep -Eo '[0-9]*[\ ]*'"$rtwlt_sta_ssid".* | tr 'A-Z' 'a-z' | sed -n "/$rtwlt_sta_bssid/p" | sed -n '1p')"
-			[ ! -z "$site_survey" ] && echo "$site_survey" > /tmp/ap2g5g_site_survey
-			[ ! -z "$site_survey" ] && echo "$i_b" > /tmp/ap2g5g_apc
+			[ ! -z "$site_survey" ] && echo "$site_survey" > "$AP_SCAN_WORK_DIR/site_survey"
+			[ ! -z "$site_survey" ] && echo "$i_b" > "$AP_SCAN_WORK_DIR/apc"
 			[ ! -z "$site_survey" ] && continue #跳出当前循环
 			fi
 			done
 			fi
 			done
-			apc="$(cat /tmp/ap2g5g_apc)"
-			site_survey="$(cat /tmp/ap2g5g_site_survey)"
+			apc="$(cat "$AP_SCAN_WORK_DIR/apc")"
+			site_survey="$(cat "$AP_SCAN_WORK_DIR/site_survey")"
 		fi
 		radio=$(echo "$apc" | cut -d $ap_fenge -f1)
 		rtwlt_mode_x="$(echo "$apc" | cut -d $ap_fenge -f2)"

@@ -1,3 +1,10 @@
+## 2026-12-04 — Isolate AP scan matching scratch files
+
+- After the AP scan-config and exclusive lock regression passed on `22bafaa`, review found further privileged writes to predictable `/tmp/ap2g5g_site_survey` and `/tmp/ap2g5g_apc`. Their fixed global names allowed pre-planted symlinks to redirect worker writes, and concurrent invocations could share intermediate results.
+- Add a process-unique mode-0700 scan work directory under `/tmp`, allocated by bounded atomic `mkdir` retries with a PID-qualified name. Restore the caller umask after allocation. Replace all matching scratch reads/writes with files inside this private directory.
+- Register an EXIT cleanup trap after directory creation; the worker already runs as a short-lived `sh_ezscript.sh` process from `ap_script.sh`, including success paths that call `exit`, so cleanup covers those exits. Signal handlers exit and therefore run EXIT cleanup.
+- Extend AP lock regression to plant a symlink at attempt 0, require allocation to retry to a private directory at mode 0700, prove writes do not affect its target, and check cleanup removes only the owned directory.
+- Parent main `22bafaa49e3a51c6bcd492c904fdecae1403852f`; exact AP lock/migration tests and companion workflows passed there. XY-C1 run #47407366307 on `808d150` remains in progress (Build active; TRX/artifact pending); #47408503581 on `22bafaa` skipped firmware steps, so no L3 claim yet. `/tmp/apblack.txt` remains for a separate security slice.
 ## 2026-12-04 — Restore AP scan config between symlink and lock tests
 
 - The AP worker regression failed because the fixture removed `/tmp/ap2g5g` while testing dangling/live symlink and directory destinations, then ran lock acquisition without recreating the published config. The production lock helper correctly returned failure because its non-empty-config precondition was not met.
