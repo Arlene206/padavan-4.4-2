@@ -1,3 +1,11 @@
+## 2026-12-04 — Bound EINTR retries for shared PID identity file opens
+
+- Parent: 36ebfa198a84a1ac6574f079f9c906ee64e451d4; scoped shared process-identity I/O fix.
+- `process_pidfile_read()` and `process_pidfile_record_read_start_time()` already used the shared bounded-I/O helpers for reads, but each still called raw `open()`. A transient EINTR at open therefore failed PID-file identity validation immediately even though the subsequent read path retries bounded interruptions; callers fail closed, but can spuriously report UNKNOWN or refuse a stop/start operation under signal load.
+- Both opens now use `process_io_open_with_retry()`, retaining the original `O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK` protections for service PID files and the original `O_RDONLY` flags for procfs stat.
+- Extended the existing PID-file GNU89 regression with an injectable open callback: exactly eight EINTRs recover, a ninth is bounded and returns EINTR, EIO is not retried, and a NULL callback returns EINVAL. The corresponding workflow compiles/runs under ASan/UBSan and source-checks both production call sites.
+- Exact-head Process lifecycle regression, Process inventory and XY-C1 results are pending. No local compile/test or firmware L3/L4 is claimed.
+
 ## 2026-12-04 — Align final HTTPD embedded WAN recovery contract
 
 - Parent: 24376d811312f38462a04110adf0b7cb4efb0b29; workflow/source-contract-only commit.

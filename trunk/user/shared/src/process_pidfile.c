@@ -152,7 +152,9 @@ process_pidfile_read(const char *path, pid_t *pid,
 	size_t used = 0;
 	ssize_t count;
 
-	fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+	fd = process_io_open_with_retry(path,
+				 O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK,
+				 process_io_system_open, NULL);
 	if (fd < 0)
 		return -1;
 	if (fstat(fd, &st) != 0)

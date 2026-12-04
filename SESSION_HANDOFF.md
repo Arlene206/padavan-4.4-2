@@ -4,31 +4,29 @@ Continue on main with one atomic commit per logical slice, exact-SHA Actions val
 
 ## Repository state
 
-- Main before this HTTPD checker repair: 24376d811312f38462a04110adf0b7cb4efb0b29.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807, unchanged and read-only.
-- WAN source commit c853424 publishes `wanN_err=1` for fatal per-unit config/interface/USB identity/MTU preflight failures, all three MiniUPnP interface-migration aborts and shared PPP/USB RAS/IPoE recovery. Commit 3e91fdf updates the strict start_wan caller aggregation count to 55 and aligns WAN firewall/DHCP recovery contracts.
-- Commit 24376d811 fixes the WAN source checker’s duplicate-marker bug: it now verifies cause merge → unit-error publication → second publication-status merge → continue. The exact-head WAN route run #47291388252 was in progress at the last poll.
-- HTTPD Security’s PPP credential-file confidentiality step still had a stale embedded copy of the pre-c853 recovery contract. It expected the helper to return `rc_first_service_start_status(restore_status, down_status)` and did not require `wanN_err` publication. This commit updates that final copy to match the helper’s publish → restore → aggregate → optional-ifdown behavior.
-- On exact 3e91, WAN DHCP #47291162660, USB modem #47291162867, Firewall Startup #47291162560, MiniUPnP UDP/NFQUEUE/select #47291162588/#47291162612/#47291162568, 802.1x #47291162609, AI docs #47291162587 and workflow-size guard #47291162685 passed. The WAN route failed only at the now-corrected checker ordering assertion.
-- Process inventory #47291162615 and XY-C1 #47291162647 were in progress at last poll. L3 remains verified only on exact SHA 542f566bfa18caea5979c00bc6897c0f83a73b8d; no physical-router L4.
+- Parent before the current PID identity I/O slice: `36ebfa198a84a1ac6574f079f9c906ee64e451d4`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged and read-only.
+- WAN production fix is `c853424`; its strict checker updates are `3e91fdf` and `24376d8`. Exact WAN route #47291388252 on `24376d8` completed SUCCESS; Process inventory #47291162615 on `3e91fdf` completed SUCCESS. HTTPD Security #47291534283, MiniUPnP UDP #47291534562, 802.1x #47291534317, MiniUPnP select #47291534396, MiniUPnP NFQUEUE #47291534880, workflow-size guard #47291534355 and AI docs #47291534357 all completed SUCCESS on exact SHA `36ebfa198a84a1ac6574f079f9c906ee64e451d4`.
+- The current slice closes a remaining gap in the shared PID identity readers: both `process_pidfile_read()` and `process_pidfile_record_read_start_time()` previously used raw `open()` while their subsequent reads already had bounded EINTR retries. They now use `process_io_open_with_retry()` with all existing flags preserved, and the PID-file regression adds scripted success-at-budget, exhausted-budget, non-EINTR and invalid-callback cases. The workflow now runs this test under ASan/UBSan and checks both production call sites.
+- XY-C1 #47291162647 is tied to production source SHA `3e91fdf`; last poll showed Build XY-C1 IN_PROGRESS while TRX verification and artifact upload were PENDING. This does not establish L3. L3 remains verified only on `542f566bfa18caea5979c00bc6897c0f83a73b8d`; physical-router L4 remains NOT VERIFIED.
 
 ## Completed engineering slices
 
-The WAN physical IFUP early exit is fixed in ce6fe12; the wider fatal per-unit startup error-state work is in c853424; commit 3e91fd updates the exact caller count and shared recovery consumer checks; commit 24376d fixes the UPnP publication-order checker. HTTPD now has the matching final recovery contract.
+The WAN physical IFUP early exit and wider fatal per-unit startup error-state paths publish `wanN_err=1` while preserving chronological first-error status. The VPN PPP ip-up callback performs idempotent firewall rule checks, replay-aware lease publication, same-interface conflict rejection and ownership-gated rollback.
 
-The VPN PPP ip-up callback in d92f17d performs idempotent firewall checks, replay-aware lease publication, same-interface conflict rejection and ownership-gated rollback.
+The PID identity reader open calls now share the bounded EINTR policy already used for their subsequent reads/writes. This is a narrow resilience fix; it does not alter PID/start-time identity validation or signalling semantics.
 
 ## Exact first actions after this commit
 
-1. Inspect the new exact-head HTTPD Security workflow. Confirm `Verify PPP credential-file confidentiality` passes, then check the remainder of the workflow for additional stale contracts.
-2. Inspect WAN route #47291388252 for exact SHA 24376d; confirm the UPnP initial-MTU checker and all deferred route regressions finish PASS.
-3. Poll Process inventory #47291162615 and XY-C1 #47291162647 for exact SHA 3e91. Do not transfer those results to the HTTPD-only commit.
-4. Continue with a distinct caller-backed P1 defect while Actions are pending; do not repeat closed WAN/VPN audits.
-5. Re-read main before writes. Keep backup frozen; never force-push. Physical-router L4 remains unverified.
+1. Inspect the exact-head Process lifecycle regression and Process inventory Actions. Confirm the PID-file C test passes under ASan/UBSan and the source contract pins both bounded open call sites.
+2. Inspect XY-C1 triggered by this production-source commit. Claim L3 only if Build XY-C1, TRX verification and artifact upload all pass for the same firmware-input tree.
+3. Check the exact-head action set for any unrelated failure; diagnose from job logs rather than infer from prior descendants.
+4. Continue with a distinct, caller-backed P1 task from the roadmap. Do not reopen the already validated WAN/VPN slices or the paths reviewed in this session without new evidence.
+5. Re-read live main before every write. Keep the frozen backup untouched; never force-push.
 
 ## Validation boundary
 
-No local checkout or shell test was available. All PASS/FAIL evidence comes from exact GitHub Actions runs. L3 is confirmed only on SHA 542f566; later production SHAs need their own same-SHA Build/TRX/artifact proof. No L4 claim.
+No local checkout, shell or local compile was available. Host validation is pending on this commit's exact GitHub Actions. The test changes have not yet been reported as PASS. No L3 claim for the current source slice; no physical-router L4 result exists.
 
 ## Historical note
 

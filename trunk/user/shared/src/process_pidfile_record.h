@@ -85,7 +85,8 @@ process_pidfile_record_read_start_time(pid_t pid,
 		errno = ENAMETOOLONG;
 		return -1;
 	}
-	fd = open(path, O_RDONLY);
+	fd = process_io_open_with_retry(path, O_RDONLY,
+					process_io_system_open, NULL);
 	if (fd < 0)
 		return -1;
 	while (used < sizeof(buffer) - 1) {

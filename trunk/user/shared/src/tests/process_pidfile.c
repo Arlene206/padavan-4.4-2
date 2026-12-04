@@ -47,6 +47,35 @@ struct scripted_io {
 	ssize_t result;
 };
 
+struct scripted_open_io {
+	const char *path;
+	int flags;
+	unsigned int interruptions;
+	unsigned int calls;
+	int failure;
+	int result;
+};
+
+static int
+scripted_open(const char *path, int flags, void *opaque)
+{
+	struct scripted_open_io *io = (struct scripted_open_io *)opaque;
+
+	assert(path != NULL && strcmp(path, io->path) == 0);
+	assert(flags == io->flags);
+	io->calls++;
+	if (io->calls <= io->interruptions) {
+		errno = EINTR;
+		return -1;
+	}
+	if (io->failure) {
+		errno = io->failure;
+		return -1;
+	}
+	return io->result;
+}
+
+
 static ssize_t
 scripted_read(int fd, void *buffer, size_t length, void *opaque)
 {
@@ -79,6 +108,46 @@ scripted_write(int fd, const void *buffer, size_t length, void *opaque)
 		return -1;
 	}
 	return io->result;
+}
+
+static void
+test_process_io_open_retry_policy(void)
+{
+	struct scripted_open_io io;
+
+	memset(&io, 0, sizeof(io));
+	io.path = "/run/test.pid";
+	io.flags = O_RDONLY | O_NOFOLLOW;
+	io.interruptions = PROCESS_IO_MAX_INTERRUPTS;
+	io.result = 9;
+	assert(process_io_open_with_retry(
+		io.path, io.flags, scripted_open, &io) == 9);
+	assert(io.calls == PROCESS_IO_MAX_INTERRUPTS + 1U);
+
+	memset(&io, 0, sizeof(io));
+	io.path = "/run/test.pid";
+	io.flags = O_RDONLY | O_NOFOLLOW;
+	io.interruptions = PROCESS_IO_MAX_INTERRUPTS + 1U;
+	io.result = 9;
+	errno = 0;
+	assert(process_io_open_with_retry(
+		io.path, io.flags, scripted_open, &io) == -1);
+	assert(errno == EINTR);
+	assert(io.calls == PROCESS_IO_MAX_INTERRUPTS + 1U);
+
+	memset(&io, 0, sizeof(io));
+	io.path = "/run/test.pid";
+	io.flags = O_RDONLY;
+	io.failure = EIO;
+	errno = 0;
+	assert(process_io_open_with_retry(
+		io.path, io.flags, scripted_open, &io) == -1);
+	assert(errno == EIO && io.calls == 1U);
+
+	errno = 0;
+	assert(process_io_open_with_retry(
+		"/run/test.pid", O_RDONLY, NULL, &io) == -1);
+	assert(errno == EINVAL);
 }
 
 static void
@@ -139,6 +208,7 @@ test_process_io_retry_policy(void)
 
 int main(void)
 {
+	test_process_io_open_retry_policy();
 	test_process_io_retry_policy();
 	expect_valid("2 1", 3, (pid_t)2, 1ULL);
 	expect_valid("2 18446744073709551615", 22, (pid_t)2, ULLONG_MAX);

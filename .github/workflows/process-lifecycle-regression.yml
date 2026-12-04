@@ -1018,13 +1018,15 @@ jobs:
         run: "$RUNNER_TEMP/service-lifecycle-regression"
       - name: Compile and run process PID-file identity record regression
         run: |
-          cc -std=gnu89 -Wall -Wextra -Werror \
-            -I trunk/user/shared/src \
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/shared/src \
             trunk/user/shared/src/process_inventory.c \
             trunk/user/shared/src/process_pidfile.c \
             trunk/user/shared/src/tests/process_pidfile.c \
             -o "$RUNNER_TEMP/process-pidfile-regression"
-          "$RUNNER_TEMP/process-pidfile-regression"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/process-pidfile-regression"
       - name: Compile and run sysfs WAN counter path and decimal parser regression
         run: |
           set -eu
@@ -1041,6 +1043,28 @@ jobs:
             trunk/user/shared/src/tests/process_pidfile_record.c \
             -o "$RUNNER_TEMP/process-pidfile-record-policy"
           "$RUNNER_TEMP/process-pidfile-record-policy"
+      - name: Verify shared PID identity readers use bounded open retry
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          pidfile = Path("trunk/user/shared/src/process_pidfile.c").read_text()
+          record = Path("trunk/user/shared/src/process_pidfile_record.h").read_text()
+          regression = Path("trunk/user/shared/src/tests/process_pidfile.c").read_text()
+
+          assert "fd = process_io_open_with_retry(path," in pidfile
+          assert "O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK" in pidfile
+          assert "process_io_system_open, NULL" in pidfile
+          assert "fd = open(path," not in pidfile
+          assert "fd = process_io_open_with_retry(path, O_RDONLY," in record
+          assert "process_io_system_open, NULL" in record
+          assert "fd = open(path," not in record
+          assert "test_process_io_open_retry_policy" in regression
+          assert "PROCESS_IO_MAX_INTERRUPTS + 1U" in regression
+
+          print("shared PID identity open EINTR retry contract: PASS")
+          PY
+
       - name: Compile and run strict LPD PID-file parser regression
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror \
