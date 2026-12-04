@@ -1,44 +1,39 @@
 # Cross-session execution mandate
 
-Continue on `main` with one atomic commit per logical slice, exact-SHA Actions validation, and a durable checkpoint. Never modify the frozen backup or force-push.
+Continue on `main` with small atomic commits, exact-SHA Actions validation, and a durable handoff. The backup branch is frozen. Never force-push.
 
 ## Repository state
 
-- SS tunnel production change: `13975d63a60185abfafbd734127406137d61bae1`; current main before this Process checker repair: `d347fb634f08c6a35dac6573a7073268da425a27`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
-- EAPOL firmware-update source-contract checker passed on `0e51f949` (Process #47299876056, AI docs #47299876036). Historical product tree `72b2e74` passed XY-C1 Build/TRX/artifact (#47298419003); that does not validate SS tunnel source.
-- Legacy PR #1 is closed; relevant CA/HMAC work was superseded and ported to main.
+- Parent for the current workflow dependency fix: `d233a4b923d210d70e0c78605f012cb48debf2b5`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged.
+- Legacy PR #1 is closed; relevant CA bootstrap/HMAC changes were superseded and ported to main.
+- EAPOL firmware rollback checker is complete: Process #47299876056 and AI docs #47299876036 passed on `0e51f949`.
+- Legacy SS tunnel missing-helper stop fix is complete in production commit `13975d63a60185abfafbd734127406137d61bae1`: helper-missing is success only after procfs confirms ABSENT; RUNNING returns EBUSY; UNKNOWN/invalid state fails closed. GNU89/ASan/UBSan policy regression passed in Process #47300895295 before its later stale source-contract failure; the corrected Process workflow on descendant SHA `d233a4b` now passes.
+- SS tunnel exact-SHA verification: Shadowsocks lifecycle #47301164557 SUCCESS, AI docs #47301164512 SUCCESS, Process lifecycle #47301341729 SUCCESS (and workflow-size, AI, 802.1x, MiniUPnP select/UDP/NFQUEUE jobs all SUCCESS on `d233a4b`). XY-C1 #47300670166 on product-source SHA `13975d6` passed Build XY-C1, TRX verification and artifact upload: L3 is verified for that source tree. Physical-router L4 is NOT VERIFIED.
 
-## Active P1 — complete the SS tunnel missing-helper guard validation
+## Active P1 — complete VSFTPD dependency path filters
 
-The legacy SS tunnel helper is absent from current firmware, but an older `ss-tunnel` process can survive upgrade. `stop_ss_tunnel()` now checks procfs when the helper is missing: confirmed ABSENT is success, RUNNING returns EBUSY, UNKNOWN preserves scan errno/EIO, and invalid states fail closed. The ordinary script path remains unchanged. GNU89/ASan/UBSan policy test printed PASS in Process run #47300895295 before its later source-contract failure.
+`ftp_daemon_policy.h` directly includes `storage_service_stop_policy.h`; the VSFTPD workflow compiles `tests/ftp_daemon_policy.c`, which includes the FTP policy. However, `.github/workflows/vsftpd-stability.yml` did not watch the included storage stop policy header or its regression source in either push or pull_request path lists. A change to those shared stop semantics could therefore break VSFTPD compilation/behavior without triggering its dedicated regression.
 
-## Current checker repairs
+This slice adds both `trunk/user/rc/src/storage_service_stop_policy.h` and `trunk/user/rc/src/tests/storage_service_stop_policy.c` to both filters. It changes workflow coverage only, not runtime code. Exact-head VSFTPD run should be checked after commit.
 
-1. Shadowsocks lifecycle #47300670111 on production commit `13975d6` failed at its stale assertion for the old log phrase `legacy tunnel is inactive`. The checker and push/PR path lists were corrected on `d347fb6`, requiring tri-state procfs lookup, policy call, safe/error messages and installed-helper stop.
-2. Process lifecycle #47300895295 on `c79f586` compiled and ran the new `ss-tunnel-stop-policy` executable successfully and printed `Missing-helper legacy Shadowsocks tunnel stop policy: PASS`. The firmware-update snapshot/rollback test also printed PASS; then the inline source contract raised `ValueError: substring not found`, because the checker searched for the private helper declaration using an over-escaped newline literal. The actual production code is present; the slice boundary is stale. This commit replaces that fragile escaped-newline terminator with the exported `int start_ss_tunnel(void)` boundary.
+## Exact-head validation notes
 
-## Exact-head Actions / validation
-
-- On `0e51f949`: Process #47299876056, AI docs #47299876036 and workflow-size #47299876172 SUCCESS.
-- On `13975d6`: Process lifecycle inventory #47300670129 SUCCESS; shadowsocks source checker #47300670111 failed as above; AI docs #47300670380 failed because Process push/PR path lists differed, corrected by `c79f586`.
-- On `c79f586`: AI docs #47300895384 and workflow-size #47300895222 SUCCESS; Process #47300895295 FAILED only at the inline slice boundary after the new C policy test and rollback test printed PASS.
-- On `d347fb6`: shadowsocks lifecycle #47301164557, Process workflow-size #47301164560, AI docs #47301164512 and sibling workflow runs were in progress at last poll.
-- XY-C1 #47300670166 on production source `13975d6` remained IN_PROGRESS (Build active; TRX/artifact pending). L3 not yet confirmed for SS tunnel. Physical L4 NOT VERIFIED.
-- No local checkout/shell/compiler execution is available.
+- The old VSFTPD run #47277714579 failed on `4ffc363` due to a stale checker phrase expectation; the current workflow has since been corrected. Do not treat this historical result as current evidence.
+- The old storage hotplug failure #47277903374 on `64f042a` was also an outdated source contract. Current checker/source evolved; do not claim that historical run as current PASS.
+- Latest completed product validation for SS tunnel is XY-C1 #47300670166 on `13975d6`, with Build/TRX/artifact all SUCCESS. Checker-only descendants do not change that product source.
+- No local checkout, shell or compiler execution is available. Do not claim local build/test. No hardware L4 claim.
 
 ## Exact first actions for the next session
 
-1. Inspect exact-head Process lifecycle Actions for this checker repair. Verify new SS policy test and firmware-update source contract pass.
-2. Inspect exact-head Shadowsocks lifecycle source contract for the updated assertion. Fix any remaining actual failure.
-3. Inspect AI docs/workflow-size statuses for latest SHA.
-4. Poll XY-C1 #47300670166; claim L3 only if Build XY-C1, TRX verification and artifact upload all succeed on the same production-source tree.
-5. Continue with another distinct caller-backed P1 service/PID1 startup-result task; preserve process tri-state and PID identity semantics.
-6. Re-fetch main before each write; use complete Git tree/commit and non-forced expected-SHA compare-and-swap; keep frozen backup unchanged.
+1. Inspect the exact-head VSFTPD lifecycle run triggered by this workflow path-filter commit. Confirm the FTP daemon policy executable, config regression, and complete source-contract step pass.
+2. If VSFTPD fails, diagnose the exact job log and fix only the underlying stale assertion or real regression.
+3. Continue the caller-backed P1 service/PID1 startup-result review, then service lifecycle/rollback review. Preserve first-error aggregation, tri-state RUNNING/ABSENT/UNKNOWN, and PID/start-time identity fencing.
+4. Re-fetch live `main` before every write; create one full Git tree and commit per logical slice, update main only with non-forced expected-SHA compare-and-swap, and never touch the frozen backup.
 
 ## Validation limits
 
-The new policy executable and firmware rollback regression passed in the failed `c79f586` Process run, but the complete source-contract step did not. No L3 for SS tunnel and no physical-router L4 claim.
+SS tunnel source SHA `13975d6` has L3 Build/TRX/artifact evidence. The current workflow-only path-filter slice awaits its exact-head VSFTPD Action. Physical-router L4 remains NOT VERIFIED.
 
 ## Historical note
 

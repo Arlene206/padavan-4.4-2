@@ -1,3 +1,13 @@
+## 2026-12-04 — Track shared storage stop policy in VSFTPD workflow filters
+
+- Parent: `d233a4b923d210d70e0c78605f012cb48debf2b5`; workflow/CI coverage plus current handoff/log update; no runtime source change.
+- `ftp_daemon_policy.h` includes `storage_service_stop_policy.h`, and the VSFTPD regression compiles/tests that FTP policy, but `.github/workflows/vsftpd-stability.yml` omitted the shared storage stop header and its test from both push and pull_request paths.
+- Added `trunk/user/rc/src/storage_service_stop_policy.h` and `trunk/user/rc/src/tests/storage_service_stop_policy.c` to each path list. Verified exactly two entries per new path (push + PR).
+- SS tunnel production source `13975d6`: Process #47301341729 and Shadowsocks #47301164557 passed on descendants; XY-C1 #47300670166 passed Build, TRX verification and artifact upload on that same production source SHA (L3 verified; hardware L4 not verified).
+- This workflow-only commit requires its own exact-head VSFTPD Actions; no local compile is claimed.
+
+---
+
 ## 2026-12-04 — Fix Process checker slice boundary for missing-helper SS tunnel
 
 - Parent: `d347fb634f08c6a35dac6573a7073268da425a27`; Process workflow/handoff/log only; runtime source unchanged.
