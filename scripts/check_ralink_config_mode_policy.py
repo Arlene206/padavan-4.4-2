@@ -279,7 +279,7 @@ def main() -> None:
     assert "test_wep_key_snapshot_value_is_bounded_and_line_safe" in test
 
     wep_start = generator.index("//DefaultKeyID")
-    wep_end = generator.index("//HSCounter", wep_start)
+    wep_end = generator.index('fprintf(fp, "HSCounter=%d\\n", 0);', wep_start)
     wep_block = generator[wep_start:wep_end]
     wep_compact = "".join(wep_block.split())
     assert "auth_snapshot.wep_key_index" in wep_compact
