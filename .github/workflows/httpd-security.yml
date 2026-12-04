@@ -1975,6 +1975,8 @@ jobs:
           asus = body(web_ex, "asus_nvram_commit(int eid")
           notify = body(web_ex, "ej_notify_services(int eid")
           flash = body(web_ex, 'else if (!strcmp(value, " CommitFlash "))')
+          wan_action = body(web_ex, "wan_action_hook(int eid")
+          int_getter = body(web_ex, "httpd_nvram_get_int_status(const char")
           lan_param = body(web_ex, "validate_nvram_lan_param(const char")
           lan_subnet = body(web_ex, "validate_nvram_lan_subnet(void")
           cgi_validate = body(web_ex, "validate_cgi(webs_t wp")
@@ -2008,6 +2010,18 @@ jobs:
           assert "if (validate_nvram_lan_param(nvram_ip, lan_addr, lan_mask) != 0)" in lan_subnet
           assert 'if (validate_nvram_lan_param("dmz_ip", lan_addr, lan_mask) != 0)' in lan_subnet
           assert "if (lanip_changed && validate_nvram_lan_subnet() != 0)" in apply
+          assert "httpd_nvram_commit_accepted(int commit_result)" in policy
+          assert "httpd_nvram_commit_accepted(HTTPD_NVRAM_COMMIT_DEFERRED)" in test
+          assert "nvram_get_checked(name, &stored_value)" in int_getter
+          assert "read_result == 0" in int_getter
+          assert "*value = atoi(stored_value);" in int_getter
+          assert 'httpd_nvram_get_int_status("modem_prio", 0, &current_prio)' in wan_action
+          assert 'httpd_nvram_set_int_status("modem_prio", modem_prio)' in wan_action
+          assert "commit_status = nvram_commit_safe();" in wan_action
+          assert "httpd_nvram_commit_accepted(commit_status)" in wan_action
+          assert wan_action.index("httpd_nvram_get_int_status(") < wan_action.index("httpd_nvram_set_int_status(") < wan_action.index("nvram_commit_safe();") < wan_action.index("get_usb_modem_wan(")
+          assert 'nvram_get_int("modem_prio")' not in wan_action
+          assert 'nvram_set_int("modem_prio", modem_prio)' not in wan_action
           assert "httpd_nvram_read_status(int read_result, int saved_errno)" in policy
           assert "httpd_nvram_write_status(int write_result, int saved_errno)" in policy
           assert "return saved_errno > 0 ? saved_errno : EIO;" in policy

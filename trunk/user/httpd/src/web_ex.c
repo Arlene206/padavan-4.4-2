@@ -82,6 +82,7 @@
 
 static int apply_cgi_group(webs_t wp, int sid, struct variable *var, const char *groupName, int flag);
 static int httpd_nvram_set_status(const char *name, const char *value);
+static int httpd_nvram_get_int_status(const char *name, int default_value, int *value);
 static void nvram_clr_group_temp(struct variable *v);
 static int nvram_generate_table(webs_t wp, char *serviceId, char *groupName);
 static void write_js_string(webs_t wp, const char *value);
@@ -1229,6 +1230,32 @@ httpd_nvram_value_matches(const char *name, const char *value, int *matches)
 		return httpd_nvram_status_log("read", name, EIO);
 	*matches = read_result == 0 ? value[0] == '\0' :
 		!strcmp(stored_value, value);
+	return 0;
+}
+
+
+static int
+httpd_nvram_get_int_status(const char *name, int default_value, int *value)
+{
+	char *stored_value = NULL;
+	int read_result, saved_errno, status;
+
+	if (!name || !value)
+		return httpd_nvram_status_log("read", name, EINVAL);
+	errno = 0;
+	read_result = nvram_get_checked(name, &stored_value);
+	saved_errno = errno;
+	status = httpd_nvram_read_status(read_result, saved_errno);
+	if (httpd_nvram_status_log("read", name, status) != 0)
+		return -1;
+	if (read_result == 0) {
+		*value = default_value;
+		return 0;
+	}
+	if (!stored_value)
+		return httpd_nvram_status_log("read", name, EIO);
+	/* Preserve nvram_get_int()'s legacy atoi conversion for readable values. */
+	*value = atoi(stored_value);
 	return 0;
 }
 
@@ -2402,27 +2429,45 @@ wan_action_hook(int eid, webs_t wp, int argc, char **argv)
 #if defined(USE_USB_SUPPORT)
 	else if (!strcmp(wan_action, "ModemPrio")) {
 		int modem_prio = atoi(websGetVar(wp, "modem_prio", ""));
-		if (modem_prio >= 0 && modem_prio < 3 && nvram_get_int("modem_prio") != modem_prio) {
-			int modem_used;
-			int need_restart_wan = 0;
-			
-			nvram_set_int("modem_prio", modem_prio);
-			nvram_commit_safe();
-			
-			modem_used = (get_usb_modem_wan(unit)) ? 1 : 0;
-			if (modem_prio < 2) {
-				need_restart_wan = (modem_used != modem_prio);
-			} else if (modem_prio == 2) {
-				if (!is_man_wisp(get_man_ifname(unit)))
-					need_restart_wan = (modem_used == get_wan_ether_link_cached());
+
+		if (modem_prio >= 0 && modem_prio < 3) {
+			int current_prio, commit_status;
+
+			if (httpd_nvram_get_int_status("modem_prio", 0, &current_prio) != 0) {
+				websError(wp, 500, "Unable to read modem priority; check the router log and retry.\n");
+				return 0;
 			}
-			
-			if (need_restart_wan) {
-				notify_rc("auto_wan_reconnect");
-				needed_seconds = 3;
+			if (current_prio != modem_prio) {
+				int modem_used;
+				int need_restart_wan = 0;
+
+				if (httpd_nvram_set_int_status("modem_prio", modem_prio) != 0) {
+					websError(wp, 500, "Unable to update modem priority; check the router log and retry.\n");
+					return 0;
+				}
+				commit_status = nvram_commit_safe();
+				if (!httpd_nvram_commit_accepted(commit_status)) {
+					httpd_nvram_status_log("commit", "modem_prio",
+						commit_status > 0 ? commit_status : EIO);
+					websError(wp, 500, "Unable to persist modem priority; check the router log and retry.\n");
+					return 0;
+				}
+
+				modem_used = (get_usb_modem_wan(unit)) ? 1 : 0;
+				if (modem_prio < 2) {
+					need_restart_wan = (modem_used != modem_prio);
+				} else if (modem_prio == 2) {
+					if (!is_man_wisp(get_man_ifname(unit)))
+						need_restart_wan = (modem_used == get_wan_ether_link_cached());
+				}
+
+				if (need_restart_wan) {
+					notify_rc("auto_wan_reconnect");
+					needed_seconds = 3;
+				}
 			}
 		}
-	}
+
 #endif
 
 	websWrite(wp, "<script>restart_needed_time(%d);</script>\n", needed_seconds);

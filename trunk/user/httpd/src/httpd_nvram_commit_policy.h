@@ -25,6 +25,13 @@ httpd_nvram_write_status(int write_result, int saved_errno)
 }
 
 static inline int
+httpd_nvram_commit_accepted(int commit_result)
+{
+	return commit_result == 0 ||
+		commit_result == HTTPD_NVRAM_COMMIT_DEFERRED;
+}
+
+static inline int
 httpd_nvram_commit_clears_dirty(int commit_result)
 {
 	return commit_result == 0;
