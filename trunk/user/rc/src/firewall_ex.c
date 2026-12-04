@@ -1703,7 +1703,7 @@ include_vpns_clients(FILE *fp, int *lease_lock_fd)
 	lock_fd = vpn_server_lease_lock_acquire(VPN_SERVER_LEASE_LOCK_FILE);
 	if (lock_fd < 0)
 		goto failed;
-	fd = open(VPN_SERVER_LEASE_FILE, O_RDONLY | O_NOFOLLOW);
+	fd = rc_io_open_with_retry(VPN_SERVER_LEASE_FILE, O_RDONLY | O_NOFOLLOW, rc_io_system_open, NULL);
 	if (fd < 0) {
 		if (errno != ENOENT)
 			goto failed;

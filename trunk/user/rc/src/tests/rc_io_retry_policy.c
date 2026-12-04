@@ -49,6 +49,7 @@ struct fake_open_context {
     int failure_errno;
     int calls;
     int result_fd;
+    int expected_flags;
 };
 
 static int
@@ -57,7 +58,7 @@ fake_open(const char *path, int flags, void *context)
     struct fake_open_context *fake = (struct fake_open_context *)context;
 
     CHECK(path != NULL && path[0] != '\0');
-    CHECK(flags == O_RDONLY);
+    CHECK(flags == fake->expected_flags);
     fake->calls++;
     if (fake->failures_remaining > 0) {
         fake->failures_remaining--;
@@ -70,7 +71,7 @@ fake_open(const char *path, int flags, void *context)
 static int
 test_open_retries_transient_eintr(void)
 {
-    struct fake_open_context fake = { 3, EINTR, 0, 37 };
+    struct fake_open_context fake = { 3, EINTR, 0, 37, O_RDONLY };
 
     CHECK(rc_io_open_with_retry("/proc/sys/example", O_RDONLY,
                                 fake_open, &fake) == 37);
@@ -79,10 +80,24 @@ test_open_retries_transient_eintr(void)
 }
 
 static int
+test_open_retries_eintr_without_dropping_security_flags(void)
+{
+    struct fake_open_context fake = {
+        2, EINTR, 0, 41, O_RDONLY | O_NOFOLLOW
+    };
+
+    CHECK(rc_io_open_with_retry("/tmp/vpn-server-lease",
+                                O_RDONLY | O_NOFOLLOW,
+                                fake_open, &fake) == 41);
+    CHECK(fake.calls == 3);
+    return 0;
+}
+
+static int
 test_open_eintr_retry_budget_is_bounded(void)
 {
     struct fake_open_context fake = {
-        RC_IO_MAX_EINTR_RETRIES + 2, EINTR, 0, 37
+        RC_IO_MAX_EINTR_RETRIES + 2, EINTR, 0, 37, O_RDONLY
     };
 
     errno = 0;
@@ -96,7 +111,7 @@ test_open_eintr_retry_budget_is_bounded(void)
 static int
 test_open_does_not_retry_non_eintr_errors(void)
 {
-    struct fake_open_context fake = { 5, EACCES, 0, 37 };
+    struct fake_open_context fake = { 5, EACCES, 0, 37, O_RDONLY };
 
     errno = 0;
     CHECK(rc_io_open_with_retry("/proc/sys/example", O_RDONLY,
@@ -123,6 +138,7 @@ main(void)
     CHECK(test_progress_and_non_eintr_reset_budget() == 0);
     CHECK(test_null_counter_never_requests_retry() == 0);
     CHECK(test_open_retries_transient_eintr() == 0);
+    CHECK(test_open_retries_eintr_without_dropping_security_flags() == 0);
     CHECK(test_open_eintr_retry_budget_is_bounded() == 0);
     CHECK(test_open_does_not_retry_non_eintr_errors() == 0);
     CHECK(test_open_rejects_invalid_arguments() == 0);
