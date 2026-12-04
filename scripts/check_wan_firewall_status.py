@@ -1163,28 +1163,42 @@ require("test_wan_deconfig_statistics_clear_attempts_every_counter" in nvram_pol
 
 clear_state = body(wan, "clear_wan_state_status(void)")
 for marker in (
-    '{ "err", "0" }', '{ "uptime", "0" }', '{ "dltime", "0" }',
+    '{ "uptime", "0" }', '{ "dltime", "0" }',
     '{ "bytes_rx", "0" }', '{ "bytes_tx", "0" }',
 ):
     require(marker in clear_state, "WAN statistics clear is missing " + marker)
+retry_clear = re.search(
+    r"retry_clear_values\[\]\s*=\s*\{(.*?)\};", clear_state, re.S
+)
+require(retry_clear is not None,
+        "WAN teardown must expose the required DHCP retry-marker clear tuple")
+for marker in (
+    '{ "err", "0" }', '{ "route_err", "0" }', '{ "mtu_err", "0" }',
+):
+    require(marker in retry_clear.group(1),
+            "WAN retry-marker clear is missing " + marker)
 for marker in (
     '{ "l2tp_wan_t", "0" }', '{ "vpnc_dns_t", "" }',
     '{ "vpnc_dom_t", "" }',
 ):
     require(marker in clear_state, "WAN/VPN control-state clear is missing " + marker)
-require(clear_state.count("rc_wan_nvram_set_all_values(") == 2 and
+require(clear_state.count("rc_wan_nvram_set_all_values(") == 3 and
         "set_wan_unit_value_status_callback" in clear_state and
         "set_nvram_snapshot_value_status" in clear_state,
-        "WAN state clear must use checked attempt-all NVRAM writers")
+        "WAN state clear must use checked attempt-all NVRAM writers for stats, VPN and retry markers")
 require("if (stats_status != 0)" in clear_state and
         "WAN statistics snapshot clear incomplete" in clear_state and
-        "return runtime_status;" in clear_state,
-        "statistics clear must remain best-effort while VPN state errors propagate")
+        "retry_status = rc_wan_nvram_set_all_values(" in clear_state and
+        "WAN DHCP retry-marker clear incomplete" in clear_state and
+        "return runtime_status != 0 ? runtime_status : retry_status;" in clear_state,
+        "statistics clear must remain best-effort while VPN and retry-control errors propagate")
 require("test_wan_statistics_clear_attempts_every_counter" in nvram_policy_test and
         "test_wan_statistics_clear_attempts_every_counter();" in nvram_policy_test and
+        "test_wan_retry_marker_clear_attempts_every_dimension" in nvram_policy_test and
+        "test_wan_retry_marker_clear_attempts_every_dimension();" in nvram_policy_test and
         "test_vpn_runtime_state_clear_attempts_every_key_and_preserves_first_error" in nvram_policy_test and
         "test_vpn_runtime_state_clear_attempts_every_key_and_preserves_first_error();" in nvram_policy_test,
-        "WAN statistics/VPN runtime state clear needs registered attempt-all regressions")
+        "WAN statistics/retry-marker/VPN runtime clears need registered attempt-all regressions")
 reset_state = body(wan, "reset_wan_vars_status(void)")
 require("proto_status = clear_wan_state_status();" in reset_state and
         reset_state.index("proto_status = clear_wan_state_status();") <

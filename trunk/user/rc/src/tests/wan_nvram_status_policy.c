@@ -689,7 +689,7 @@ static void
 test_wan_statistics_clear_attempts_every_counter(void)
 {
 	static const struct rc_wan_nvram_value values[] = {
-		{ "err", "0" }, { "uptime", "0" }, { "dltime", "0" },
+		{ "uptime", "0" }, { "dltime", "0" },
 		{ "bytes_rx", "0" }, { "bytes_tx", "0" }
 	};
 	struct fake_value_copy fake;
@@ -698,14 +698,13 @@ test_wan_statistics_clear_attempts_every_counter(void)
 	memset(&fake, 0, sizeof(fake));
 	fake.fail_at = 2;
 	fake.failure_status = ENOSPC;
-	assert(rc_wan_nvram_set_all_values(values, 5, fake_set_value, &fake) == ENOSPC);
-	assert(fake.calls == 5);
-	assert(strcmp(fake.copied_names[0], "err") == 0);
-	assert(strcmp(fake.copied_names[1], "uptime") == 0);
-	assert(strcmp(fake.copied_names[2], "dltime") == 0);
-	assert(strcmp(fake.copied_names[3], "bytes_rx") == 0);
-	assert(strcmp(fake.copied_names[4], "bytes_tx") == 0);
-	for (i = 0; i < 5; ++i)
+	assert(rc_wan_nvram_set_all_values(values, 4, fake_set_value, &fake) == ENOSPC);
+	assert(fake.calls == 4);
+	assert(strcmp(fake.copied_names[0], "uptime") == 0);
+	assert(strcmp(fake.copied_names[1], "dltime") == 0);
+	assert(strcmp(fake.copied_names[2], "bytes_rx") == 0);
+	assert(strcmp(fake.copied_names[3], "bytes_tx") == 0);
+	for (i = 0; i < 4; ++i)
 		assert(strcmp(fake.copied_values[i], "0") == 0);
 }
 
