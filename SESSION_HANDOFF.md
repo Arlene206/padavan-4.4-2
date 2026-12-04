@@ -4,23 +4,22 @@ Continue autonomous main-branch development; startup recovery is complete. Imple
 
 ## Current state
 
-- Parent main for the AP worker hardening slice: `c1504cd477522dd286c086029febc41878ef3e23`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
-- AP stock-script migration helper fix `49ef161` and POSIX-shell fixture correction `85cfbf7` are host-validated. Exact HTTPD security #47404453631 and Process lifecycle #47404453639 passed, including the AP migration checks; Process lifecycle completed 136/136 steps. Process inventory #47404453628, AI handoff #47404453942 and companion UDP/NFQUEUE/select/802.1x checks also PASS.
-- XY-C1 trigger coverage was corrected in `c1504cd`; the workflow now includes the installed AP migrator path. The resulting XY-C1 run #47405155459 is IN_PROGRESS on exact SHA `c1504cd477522dd286c086029febc41878ef3e23`. This run contains the AP migrator; check Build, TRX and artifact steps separately.
-- Older XY-C1 #47403047399 on `3af4c53` completed SUCCESS: Build #43, TRX verification #44 and artifact upload #45 all PASS. That older SHA validates the WireGuard repair but predates AP migration.
-- New runtime security finding: privileged `sh_ezscript.sh` rewrote predictable `/tmp/ap2g5g` using shell redirection and created `/tmp/apc.lock` with `touch` after a non-atomic existence check. A dangling symlink can therefore redirect/truncate a root-owned target; concurrent workers can also both pass the check and start scans. The current slice adds private staging plus atomic rename for scan config and noclobber-based exclusive lock creation.
-- Hardware/router runtime L4 NOT VERIFIED.
+- Main before the AP worker correction: `050b2592fab3beaa925529f1ee10309d3050d5fc`; frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged.
+- AP migration host regressions on `85cfbf7` PASS: HTTPD #47404453631, Process lifecycle #47404453639 (136/136), Process inventory #47404453628, AI handoff #47404453942, UDP #47404453626, NFQUEUE #47404453664, select #47404453638 and 802.1x #47404453603.
+- XY-C1 triggers include AP migration helper since `c1504cd` and AP worker `sh_ezscript.sh` since `050b259`. XY-C1 #47406446814 was IN_PROGRESS on exact `050b259`; Build/TRX/artifact pending at last poll. Process regression #47406446644 was also still in progress with AP step #100 pending; do not claim these runs validate the later correction.
+- Review of `050b259` caught implementation gaps; draft correction `dcd294f` replaced the old unsafe redirection and `touch`, and repaired the fixture. This finalizes two further invariants: the staging name contains a literal process ID `$$`; a lock loser returns before the owner-only cleanup so it cannot remove another worker's lock.
+- Older XY-C1 #47403047399 on `3af4c53` completed Build/TRX/artifact PASS, but predates AP migration. Hardware/router runtime L4 NOT VERIFIED.
 
 ## Active task
 
-Validate secure AP scan-config publication and atomic lock acquisition in exact-host regressions and the XY-C1 firmware build. The tests must prove dangling and live symlinks do not modify targets and exactly one of two simultaneous workers acquires the lock.
+Validate the AP worker hardening: private scan config staging, exclusive lock, and correct lock-owner cleanup. The test suite must prove exactly one of two concurrent workers wins and a lock loser cannot delete the owner's lock.
 
 ## Exact next actions
 
-1. Require Process lifecycle and any companion exact-head workflows to pass the AP worker symlink/concurrency regression.
-2. Require the new XY-C1 run to pass Build, TRX verification and artifact upload on the exact commit containing `sh_ezscript.sh`.
-3. Continue independent source-backed review while build steps are pending; do not claim L3 without the three exact-SHA firmware checks.
-4. Keep backup `72f4f157a084f8184b9597ca5bf334b8080e5807` immutable; hardware/runtime L4 remains NOT VERIFIED.
+1. Run the exact-head Process lifecycle regression and inspect the AP scan-config/lock test outcome.
+2. Run/poll XY-C1 Build, TRX verification and artifact upload on the exact commit containing the corrected AP worker.
+3. Poll older XY-C1 #47405155459 and #47406446814 to terminal; preserve their SHA distinction.
+4. Continue independent source-backed review only after validation; frozen backup unchanged, hardware L4 NOT VERIFIED.
 
 ## Historical note
 

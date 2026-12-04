@@ -1,3 +1,9 @@
+## 2026-12-04 — Preserve AP scan-lock ownership under contention
+
+- Finalize the AP worker hardening with a literal process-ID staging suffix `$$`, and make the caller return immediately when exclusive lock creation fails. Without this early return, the function could fall through to its final lock cleanup and delete another worker's lock.
+- Extend the regression with static assertions that the legacy `touch /tmp/apc.lock` and direct config redirection are gone, and that the caller returns on lock contention before entering scan work. The concurrent fixture independently requires exactly one `acquired` and one `busy` result.
+- Parent main `050b2592fab3beaa925529f1ee10309d3050d5fc`; preceding drafts `dcd294f` were not pushed to main. Earlier Process #47406446644 and XY-C1 #47406446814 were still running on `050b259` at last poll and cannot validate this final correction. Backup remains unchanged; L4 NOT VERIFIED.
+
 ## 2026-12-04 — Harden AP worker temporary config and scan lock
 
 - Privileged `trunk/user/scripts/files/usr/bin/sh_ezscript.sh` opened predictable `/tmp/ap2g5g` with a direct `>` redirection and then used `touch /tmp/apc.lock` after a separate `[ ! -f ]` check. A dangling symlink in either path can redirect a root write; the lock check is also a TOCTOU race that permits two simultaneous workers to proceed.

@@ -319,6 +319,21 @@ busy_count=$(awk '$1 == "busy" { count++ } END { print count+0 }' "$TMP_DIR/race
 [ "$(stat -c %a "$TMP_DIR/apc.lock")" = 600 ]
 printf '%s\n' "AP scan-config symlink and concurrent lock regression: PASS"
 
+# Guard the caller contract too: a lock loser must return before the owner-only
+# cleanup path at the bottom of connAPSite.
+if grep -Fq 'touch /tmp/apc.lock' "$SCAN_SOURCE"; then
+	echo "AP worker still uses non-exclusive lock creation" >&2
+	exit 1
+fi
+if grep -Fq 'cat /tmp/ap2g5g.txt | grep' "$SCAN_SOURCE"; then
+	echo "AP worker still redirects into the predictable scan-config path" >&2
+	exit 1
+fi
+if ! grep -Fq 'if ! ap_acquire_scan_lock; then' "$SCAN_SOURCE"; then
+	echo "AP worker does not fail closed when another scan owns the lock" >&2
+	exit 1
+fi
+
 # Existing monitors are hot-reconfigured through the published profile. Do
 # not SIGTERM them: the shell may still be waiting for a long child sleep when
 # ps is sampled, and an immediate sample used to suppress the replacement.

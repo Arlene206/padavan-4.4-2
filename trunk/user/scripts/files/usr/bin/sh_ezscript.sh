@@ -26,7 +26,7 @@ ap_publish_scan_config()
 
 	attempt=0
 	while [ "$attempt" -lt 16 ]; do
-		candidate_dir="/tmp/.ap-ezscript-config.$.$attempt"
+		candidate_dir="/tmp/.ap-ezscript-config.$$.$attempt"
 		if mkdir "$candidate_dir" 2>/dev/null; then
 			tmp_dir=$candidate_dir
 			break
@@ -79,7 +79,10 @@ if ! ap_publish_scan_config; then
 	logger -t "【连接 AP】" "无法安全发布扫描配置"
 	return 1
 fi
-if ap_acquire_scan_lock; then
+if ! ap_acquire_scan_lock; then
+	# A competing scan owns the lock; never clear another process's lock.
+	return 0
+fi
 a2=`iwconfig $radio2_apcli | awk -F'"' '/ESSID/ {print $2}'`
 a5=`iwconfig $radio5_apcli | awk -F'"' '/ESSID/ {print $2}'`
 [ "$a2" = "" -a "$a5" = "" ] && ap=1 || ap=0
@@ -328,7 +331,6 @@ if [ "$ap" = "1" ] || [ "$1" = "scan" ] ; then
 			exit
 		fi
 	done < /tmp/ap2g5g
-fi
 fi
 rm -f /tmp/apc.lock
 
