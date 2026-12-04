@@ -296,6 +296,24 @@ test_legacy_checked_integer_range_preserves_defaults_and_read_errors(void)
 }
 
 static void
+test_conntrack_limit_fallback_respects_low_memory_ceiling(void)
+{
+	int normalized = -1;
+
+	assert(rc_wan_nvram_legacy_int_range_status(
+		0, 0, NULL, 4096, 4096, 4096, &normalized) == 0);
+	assert(normalized == 4096);
+	normalized = -1;
+	assert(rc_wan_nvram_legacy_int_range_status(
+		1, 0, "32768", 4096, 4096, 4096, &normalized) == 0);
+	assert(normalized == 4096);
+	normalized = 123;
+	assert(rc_wan_nvram_legacy_int_range_status(
+		-1, EACCES, NULL, 4096, 4096, 4096, &normalized) == EACCES);
+	assert(normalized == 123);
+}
+
+static void
 test_checked_integer_range_preserves_valid_values_and_legacy_fallback(void)
 {
 	int normalized = 91;
@@ -2835,6 +2853,7 @@ main(void)
 	test_checked_read_rejects_unexpected_result();
 	test_modem_transport_selection_fails_closed_on_read_error();
 	test_legacy_checked_integer_range_preserves_defaults_and_read_errors();
+	test_conntrack_limit_fallback_respects_low_memory_ceiling();
 	test_checked_integer_range_preserves_valid_values_and_legacy_fallback();
 	test_checked_integer_range_preserves_read_errors_and_output();
 	test_checked_integer_read_preserves_missing_default();

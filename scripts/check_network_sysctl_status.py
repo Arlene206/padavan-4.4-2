@@ -11,6 +11,7 @@ HEADER=(RC/"network_sysctl.h").read_text()
 RC_HEADER=(RC/"rc.h").read_text()
 POLICY=(RC/"network_sysctl_policy.h").read_text()
 TEST=(RC/"tests/network_sysctl_policy.c").read_text()
+WAN_NVRAM_TEST=(RC/"tests/wan_nvram_status_policy.c").read_text()
 WF=(ROOT/".github/workflows/wan-route-status.yml").read_text()
 XY=(ROOT/".github/workflows/xy-c1-firmware-validation.yml").read_text()
 
@@ -44,8 +45,13 @@ def require(ok,msg):
     if not ok: raise SystemExit("Network sysctl status contract: FAIL: "+msg)
 
 nf=body(NET,"set_nf_conntrack(void)")
-require('return fput_int("/proc/sys/net/nf_conntrack_max", i_nf_val);' in nf,
-        "conntrack-limit write result must be returned")
+nf_read = nf.index('nvram_get_checked("nf_max_conn"')
+nf_normalize = nf.index("rc_wan_nvram_legacy_int_range_status(")
+nf_write = nf.index('return fput_int("/proc/sys/net/nf_conntrack_max", i_nf_val);')
+require(nf_read < nf_normalize < nf_write and "nvram_safe_get_int(" not in nf,
+        "conntrack limit must be checked and range-normalized before its sysctl write")
+require("test_legacy_checked_integer_range_preserves_defaults_and_read_errors" in WAN_NVRAM_TEST,
+        "conntrack NVRAM error path must retain legacy-range failure regressions")
 tcp=body(NET,"set_tcp_syncookies(int enabled, int *syncookies_status)")
 require("rc_network_sysctl_apply(3, write_tcp_syncookies_operation, &context)" in tcp,
         "all three TCP/ICMP settings must be attempted")

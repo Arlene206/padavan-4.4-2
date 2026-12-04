@@ -2360,7 +2360,8 @@ set_ipv4_forward(int is_on)
 int
 set_nf_conntrack(void)
 {
-	int i_nf_val;
+	char *nf_max_conn_text = NULL;
+	int i_nf_val, api_result, saved_errno, status, fallback;
 
 #if (BOARD_RAM_SIZE < 32)
 	int i_nf_lim = 4096;
@@ -2374,7 +2375,25 @@ set_nf_conntrack(void)
 	int i_nf_lim = 327680;
 #endif
 
-	i_nf_val = nvram_safe_get_int("nf_max_conn", 16384, 4096, i_nf_lim);
+	/*
+	 * Preserve the default on small-memory targets without allowing it to
+	 * exceed the target's configured conntrack ceiling.
+	 */
+	fallback = i_nf_lim < 16384 ? i_nf_lim : 16384;
+	errno = 0;
+	api_result = nvram_get_checked("nf_max_conn", &nf_max_conn_text);
+	saved_errno = errno;
+	status = rc_wan_nvram_legacy_int_range_status(
+		api_result, saved_errno, nf_max_conn_text, 4096, i_nf_lim,
+		fallback, &i_nf_val);
+	if (status != 0) {
+		errno = status;
+		logmessage(LOGNAME,
+			   "cannot read conntrack limit from NVRAM (status=%d)",
+			   status);
+		return status;
+	}
+
 	return fput_int("/proc/sys/net/nf_conntrack_max", i_nf_val);
 }
 
