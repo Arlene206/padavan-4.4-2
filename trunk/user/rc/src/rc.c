@@ -4356,6 +4356,7 @@ shutdown_router(int level)
 	int optware_stop_status = 0;
 	int rwfs_unmount_status = 0;
 	int shutdown_script_status = 0;
+	int shutdown_service_stops_verified;
 	int storage_time_status, storage_mtd_status;
 	const char *script_name = SCRIPT_SHUTDOWN;
 
@@ -4463,9 +4464,20 @@ shutdown_router(int level)
 	if (rwfs_unmount_status != 0)
 		logmessage(LOGNAME, "RWFS/Optware teardown incomplete; continuing power-down without storage persistence");
 
+	/*
+	 * Power-off (level 2) deliberately skips the regular service/LAN/logger
+	 * stop phases below. Zero-initialized status values are not proof those
+	 * teardown prerequisites ran, so only reboot/halt may publish an MTD
+	 * snapshot after the checked stop results have been collected.
+	 */
+	shutdown_service_stops_verified =
+		storage_persistence_shutdown_services_verified(
+			level, service_stop_status, lan_wan_stop_status,
+			logger_stop_status, lan_stop_status);
+
 	LED_CONTROL(LED_WAN, LED_OFF);
 
-	if (ap_mode_status == 0 &&
+	if (ap_mode_status == 0 && shutdown_service_stops_verified &&
 	    storage_remove_status == 0 && misc_stop_status == 0 &&
 	    service_stop_status == 0 && printer_stop_status == 0 &&
 	    wan_stop_status == 0 && lan_wan_stop_status == 0 &&

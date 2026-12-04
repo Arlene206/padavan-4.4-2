@@ -221,6 +221,11 @@ mtd_storage_lock_tests = tuple(
 )
 persistence_policy = read("trunk/user/rc/src/storage_persistence_policy.h")
 persistence_test = read("trunk/user/rc/src/tests/storage_persistence_policy.c")
+require("storage_persistence_shutdown_services_verified" in persistence_policy and
+        "shutdown_level != 0 && shutdown_level != 1" in persistence_policy and
+        "storage_persistence_shutdown_services_verified(2, 0, 0, 0, 0)" in persistence_test and
+        "storage_persistence_shutdown_services_verified(1, 0, 0, 0, 0)" in persistence_test,
+        "power-off must not treat skipped service-stop phases as verified for MTD persistence")
 mtd_storage_test = read("trunk/user/scripts/tests/mtd_storage_save_retry.sh")
 mtd_storage_restore_test = read("trunk/user/scripts/tests/mtd_storage_restore_transaction.sh")
 mtd_storage_load_test = read("trunk/user/scripts/tests/mtd_storage_load_transaction.sh")
@@ -1368,14 +1373,23 @@ require("misc_stop_status = stop_misc();" in shutdown and
 require("service shutdown incomplete; continuing system power-down" in shutdown and
         "LAN/WAN service shutdown incomplete; continuing power-down without storage persistence" in shutdown,
         "safe reboot/halt must proceed even when daemon stop fails")
+require("shutdown_service_stops_verified = storage_persistence_shutdown_services_verified(" in shutdown and
+        "shutdown_service_stops_verified" in shutdown,
+        "shutdown MTD persistence must require verified stop-phase execution")
+shutdown_verified = shutdown.index(
+    "shutdown_service_stops_verified = storage_persistence_shutdown_services_verified(")
 shutdown_gate = shutdown.index("storage_remove_status = safe_remove_all_stor_devices(use_halt)")
 persist_gate = shutdown.index("if (ap_mode_status == 0 &&")
+require(shutdown.index("rwfs_unmount_status = umount_rwfs_partition();") <
+        shutdown_verified < persist_gate,
+        "shutdown stop-phase verification must follow teardown and precede MTD persistence")
 persist_end = shutdown.index(") {", persist_gate)
 persist_condition = " ".join(shutdown[persist_gate:persist_end + 1].split())
 for status_marker in (
     "ap_mode_status == 0",
     "storage_remove_status == 0",
     "misc_stop_status == 0",
+    "shutdown_service_stops_verified",
     "service_stop_status == 0",
     "printer_stop_status == 0",
     "wan_stop_status == 0",

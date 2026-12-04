@@ -1,3 +1,10 @@
+## 2026-12-04 — Fail closed on skipped power-off service teardown before MTD snapshot
+
+- Reviewed the documented shutdown persistence boundary in `shutdown_router(int level)`. Reboot (0) and halt (1) execute service, LAN/WAN, logger and LAN stop phases; power-off (2) deliberately skips those phases. Their status variables start at zero, so the existing MTD persistence predicate incorrectly treated “not attempted” as “verified successful” and could snapshot storage while those services were still active.
+- Added `storage_persistence_shutdown_services_verified()`: only levels 0/1 can pass, and all four relevant stop-result groups must be zero. `shutdown_router()` computes this after RWFS teardown and requires it before `storage_save_time()` / `write_storage_to_mtd()`. Power-off still proceeds normally, but skips the final storage snapshot when the skipped teardown phases cannot be verified.
+- Expanded the existing GNU89 storage-persistence policy regression to cover reboot/halt success, power-off/invalid-level rejection, and each independent stop failure. Extended `check_storage_safe_remove.py` to assert the policy semantics and the production call ordering. The existing storage-hotplug workflow already compiles this policy test and path-filters all changed files; no workflow edits were needed.
+- This is a fail-closed correctness fix, not a hardware validation claim. Host compiler is unavailable in this execution environment; exact-head storage-hotplug Actions are required. Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-04 — Correct compact-source log tokens in Internet hook checker
 
 - Static review found the embedded checker whitespace-compacts C source, which also removes spaces inside string literals. Corrected the two log-message lookup tokens to their compact forms (`cannotinspectinternetstatehook` and `internetstatehookfailed`). Separate assertions still require the human-readable log text in the raw function body.
