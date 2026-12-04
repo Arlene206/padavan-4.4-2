@@ -880,8 +880,8 @@ require("return run_ftp_with_start_state(NULL);" in ftp_wrapper,
 for signature, daemon, stop_callback in (
         ("int run_dms(int force_rescan)", "minidlnad", "stop_dms_locked"),
         ("int run_itunes(void)", "mt-daapd", "stop_itunes_locked"),
-        ("int run_torrent(void)", "transmission-daemon", "stop_torrent_locked"),
-        ("int run_aria(void)", "aria2c", "stop_aria_locked"),
+        ("run_torrent_with_start_state(int *started)", "transmission-daemon", "stop_torrent_locked"),
+        ("run_aria_with_start_state(int *started)", "aria2c", "stop_aria_locked"),
 ):
     run_body = body(storage, signature)
     require("process_state != PROCESS_PRESENCE_ABSENT" in run_body and
@@ -893,6 +893,13 @@ for signature, daemon, stop_callback in (
             "storage_rollback_failed_start(" in run_body and
             stop_callback in run_body,
             "fresh " + daemon + " start must roll back when launch/readiness postconditions fail")
+
+for wrapper_signature, helper_name in (
+        ("run_torrent(void)", "run_torrent_with_start_state"),
+        ("run_aria(void)", "run_aria_with_start_state")):
+    wrapper_body = body(storage, wrapper_signature)
+    require("return " + helper_name + "(NULL);" in wrapper_body,
+            "public " + wrapper_signature + " wrapper must delegate to checked private helper")
 
 rollback = body(storage, "static int\nstorage_rollback_failed_start(")
 require("stop_status = stop_daemon();" in rollback and
@@ -2048,13 +2055,15 @@ require("errno = 0;" in mount_status_adapter and
         "status adapter must isolate errno and return the normalized error")
 adapter_declaration = storage.index("static int create_mp_link_status(")
 for signature in ("int run_dms(int force_rescan)", "int run_itunes(void)",
-                  "int run_torrent(void)", "int run_aria(void)"):
+                  "run_torrent_with_start_state(int *started)",
+                  "run_aria_with_start_state(int *started)"):
     require(adapter_declaration < storage.index(signature),
             "mount-link status adapter must be declared before " + signature)
     caller = body(storage, signature)
     status_call = ("storage_media_link_publish(" if signature in
                    ("int run_dms(int force_rescan)", "int run_itunes(void)",
-                    "int run_torrent(void)", "int run_aria(void)")
+                    "run_torrent_with_start_state(int *started)",
+                   "run_aria_with_start_state(int *started)")
                    else "create_mp_link_status(")
     require(status_call in caller and "link_status" in caller and
             "return link_status;" in caller and "create_mp_link(" not in caller,
@@ -2069,7 +2078,8 @@ for signature in ("int run_dms(int force_rescan)", "int run_itunes(void)"):
     require(caller.index("storage_media_link_publish(dest_dir, link_path, 0)") <
             caller.index("storage_media_link_publish(dest_dir, link_path, 1)"),
             "media database fallback selection changed: " + signature)
-for signature in ("int run_torrent(void)", "int run_aria(void)"):
+for signature in ("run_torrent_with_start_state(int *started)",
+                  "run_aria_with_start_state(int *started)"):
     caller = body(storage, signature)
     require("storage_media_link_publish(dest_dir, link_path, 0)" in caller and
             "storage_media_link_publish(dest_dir, link_path, 1)" not in caller and

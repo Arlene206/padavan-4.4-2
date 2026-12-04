@@ -1,3 +1,13 @@
+## 2026-12-04 — Align storage eject contracts with private Transmission/Aria helpers
+
+- Parent: `9541d7e1602a997da550ad4ea1134e8899f041db`; checker/handoff only; no production runtime files changed.
+- The source refactor in `6fb6f3d` preserves public `run_torrent()` and `run_aria()` as wrappers. Checked enable-read, tri-state process gating, launch rollback and media-link publication live in the private `run_torrent_with_start_state()` and `run_aria_with_start_state()` helpers.
+- Storage hotplug #47282886357 and process lifecycle #47282886386 exposed downstream contracts that still parsed public wrappers as full implementations. The workflow caller-graph and process integration checker were aligned in `af3b7ae`; the final `check_storage_safe_remove.py` script still checked rollback and staged media-link publication against the wrappers.
+- The final checker now validates private helper bodies for launch rollback and atomic media-link publication, while separately requiring both public wrappers to delegate with NULL launch-state output.
+- `af3b7ae` hotplug #47283518089 and process lifecycle #47283518118 were pending at the last poll; this commit retriggers the exact storage workflow with the corrected final checker.
+- XY-C1 #47282886366 remained on source SHA `6fb6f3d`: host checks passed, target build pending, TRX and artifact upload pending. No L3/L4 or local test/build result is claimed.
+- Beijing date: 2026-12-04 (UTC+8).
+
 ## 2026-12-04 — Bound MiniUPnP staged-config unlink EINTR retries
 
 - Parent: `af3b7ae99b1c0c8c2b5db9b8107d3dd89274599e`; production cleanup fix, deterministic host regressions and workflow source contract.
