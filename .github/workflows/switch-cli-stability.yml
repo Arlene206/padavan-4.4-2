@@ -3719,7 +3719,7 @@ jobs:
           assert "return first_error;" in mac_enable
 
           vlan_accept = source.split("static int vlan_accept_port_mode", 1)[1].split(
-              "static int vlan_create_entry", 1
+              "struct esw_vlan_create_port_snapshot", 1
           )[0]
           assert "status = esw_port_accept_set(" in vlan_accept
           assert "first_error = mtk_esw_first_error(first_error, status);" in vlan_accept
