@@ -800,76 +800,138 @@ get_apcli_sta_auto(int is_aband)
 	return i_sta_auto;
 }
 
+/*
+ * AP-client identity is consumed by WAN recovery decisions. Read the mode,
+ * radio, WISP selector and SSID through one NVRAM transaction so a concurrent
+ * web apply cannot combine fields from different configuration generations.
+ */
+static int
+wireless_apcli_snapshot_get(void *context, const char *param_name, char **value)
+{
+	if (!context || !param_name || !value) {
+		errno = EINVAL;
+		return -1;
+	}
+	return nvram_transaction_get((struct nvram_transaction *)context,
+				     param_name, value);
+}
+
+static int
+wireless_apcli_snapshot_int(struct nvram_transaction *transaction,
+			    const char *param_name, int *value)
+{
+	char text[32] = {0};
+	int status;
+
+	status = rc_wan_nvram_copy_value(wireless_apcli_snapshot_get,
+					 transaction, param_name, text,
+					 sizeof(text));
+	if (status != 0)
+		return status;
+	return wireless_radio_nvram_int_status(1, 0, text, 0, value);
+}
+
+static int
+wireless_apcli_snapshot_text(struct nvram_transaction *transaction,
+			     const char *param_name, char *value,
+			     size_t value_size)
+{
+	return rc_wan_nvram_copy_value(wireless_apcli_snapshot_get,
+				       transaction, param_name, value,
+				       value_size);
+}
+
+static int
+wireless_apcli_wisp_band_status(struct nvram_transaction *transaction,
+				int is_5g, int *is_wisp)
+{
+	const char *mode_key, *radio_key, *wisp_key, *ssid_key;
+	char ssid[128] = {0};
+	int mode_status, mode_x = 0;
+	int radio_status = 0, radio_enabled = 0;
+	int wisp_status = 0, wisp_enabled = 0;
+	int ssid_status = 0, ssid_present = 0;
+
+	if (!transaction || !is_wisp || (is_5g != 0 && is_5g != 1))
+		return EINVAL;
+	*is_wisp = 0;
+	mode_key = is_5g ? "wl_mode_x" : "rt_mode_x";
+	radio_key = is_5g ? "wl_radio_x" : "rt_radio_x";
+	wisp_key = is_5g ? "wl_sta_wisp" : "rt_sta_wisp";
+	ssid_key = is_5g ? "wl_sta_ssid" : "rt_sta_ssid";
+
+	mode_status = wireless_apcli_snapshot_int(
+		transaction, mode_key, &mode_x);
+	if (mode_status == 0 && (mode_x == 3 || mode_x == 4)) {
+		radio_status = wireless_apcli_snapshot_int(
+			transaction, radio_key, &radio_enabled);
+		if (radio_status == 0 && radio_enabled) {
+			wisp_status = wireless_apcli_snapshot_int(
+				transaction, wisp_key, &wisp_enabled);
+			if (wisp_status == 0 && wisp_enabled) {
+				ssid_status = wireless_apcli_snapshot_text(
+					transaction, ssid_key, ssid, sizeof(ssid));
+				if (ssid_status == 0)
+					ssid_present = (ssid[0] != '\0');
+			}
+		}
+	}
+
+	return wireless_apcli_wisp_config_resolve(
+		mode_status, mode_x, radio_status, radio_enabled,
+		wisp_status, wisp_enabled, ssid_status, ssid_present,
+		is_wisp);
+}
+
 int
 get_apcli_wisp_ifname_status(const char **p_wisp_ifname)
 {
 #if !defined(USE_RT3352_MII) || BOARD_HAS_5G_RADIO
-	int mode_x = 0, radio_enabled = 0, wisp_enabled = 0;
-	int status;
-	const char *ssid = NULL;
+	struct nvram_transaction transaction;
+	int status = 0, end_status, is_wisp = 0;
 #endif
 
 	if (!p_wisp_ifname)
 		return EINVAL;
 	*p_wisp_ifname = NULL;
 
-#if !defined(USE_RT3352_MII)
-	status = wireless_nvram_get_int_status("rt_mode_x", &mode_x);
-	if (status != 0)
+#if !defined(USE_RT3352_MII) || BOARD_HAS_5G_RADIO
+	errno = 0;
+	if (nvram_transaction_begin(&transaction) != 0) {
+		status = errno > 0 ? errno : EIO;
 		goto read_failed;
-	if (mode_x == 3 || mode_x == 4) {
-		status = wireless_nvram_get_int_status("rt_radio_x", &radio_enabled);
-		if (status != 0)
-			goto read_failed;
-		if (radio_enabled) {
-			status = wireless_nvram_get_int_status("rt_sta_wisp", &wisp_enabled);
-			if (status != 0)
-				goto read_failed;
-			if (wisp_enabled) {
-				status = wireless_nvram_get_text_status("rt_sta_ssid", &ssid);
-				if (status != 0)
-					goto read_failed;
-				if (ssid[0]) {
-					*p_wisp_ifname = IFNAME_2G_APCLI;
-					return 0;
-				}
-			}
-		}
 	}
+#if !defined(USE_RT3352_MII)
+	status = wireless_apcli_wisp_band_status(&transaction, 0, &is_wisp);
+	if (status == 0 && is_wisp)
+		*p_wisp_ifname = IFNAME_2G_APCLI;
 #endif
 #if BOARD_HAS_5G_RADIO
-	mode_x = radio_enabled = wisp_enabled = 0;
-	ssid = NULL;
-	status = wireless_nvram_get_int_status("wl_mode_x", &mode_x);
-	if (status != 0)
-		goto read_failed;
-	if (mode_x == 3 || mode_x == 4) {
-		status = wireless_nvram_get_int_status("wl_radio_x", &radio_enabled);
-		if (status != 0)
-			goto read_failed;
-		if (radio_enabled) {
-			status = wireless_nvram_get_int_status("wl_sta_wisp", &wisp_enabled);
-			if (status != 0)
-				goto read_failed;
-			if (wisp_enabled) {
-				status = wireless_nvram_get_text_status("wl_sta_ssid", &ssid);
-				if (status != 0)
-					goto read_failed;
-				if (ssid[0]) {
-					*p_wisp_ifname = IFNAME_5G_APCLI;
-					return 0;
-				}
-			}
-		}
+	if (status == 0 && !*p_wisp_ifname) {
+		is_wisp = 0;
+		status = wireless_apcli_wisp_band_status(&transaction, 1, &is_wisp);
+		if (status == 0 && is_wisp)
+			*p_wisp_ifname = IFNAME_5G_APCLI;
 	}
 #endif
+
+	/* A failed close invalidates the complete result, including a match. */
+	errno = 0;
+	if (nvram_transaction_end(&transaction) != 0) {
+		end_status = errno > 0 ? errno : EIO;
+		if (status == 0)
+			status = end_status;
+	}
+	if (status != 0)
+		goto read_failed;
 	return 0;
 
-#if !defined(USE_RT3352_MII) || BOARD_HAS_5G_RADIO
 read_failed:
 	*p_wisp_ifname = NULL;
 	errno = status;
 	return status;
+#else
+	return 0;
 #endif
 }
 

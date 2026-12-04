@@ -495,3 +495,56 @@ assert "if (!all_started)" in function_body(wifi, "start_wifi_apcli_rt(int radio
 assert "test_apcli_rollback_attempts_both_steps_and_preserves_primary_error" in (
     RC / "tests/wireless_radio_policy.c"
 ).read_text()
+
+
+# WAN recovery must classify AP-client WISP state from one checked NVRAM
+# generation. Keep conditional reads short-circuited and invalidate results
+# when the transaction cannot be closed.
+apcli_snapshot_get = function_body(
+    wifi, "static int\\nwireless_apcli_snapshot_get("
+)
+assert "nvram_transaction_get(" in apcli_snapshot_get
+assert "return -1;" in apcli_snapshot_get
+assert "nvram_get_checked(" not in apcli_snapshot_get
+for signature in (
+    "static int\\nwireless_apcli_snapshot_int(",
+    "static int\\nwireless_apcli_snapshot_text(",
+):
+    snapshot_reader = function_body(wifi, signature)
+    assert "rc_wan_nvram_copy_value(" in snapshot_reader
+apcli_band = function_body(
+    wifi, "static int\\nwireless_apcli_wisp_band_status("
+)
+assert "wireless_apcli_wisp_config_resolve(" in apcli_band
+for key in (
+    "rt_mode_x", "rt_radio_x", "rt_sta_wisp", "rt_sta_ssid",
+    "wl_mode_x", "wl_radio_x", "wl_sta_wisp", "wl_sta_ssid",
+):
+    assert key in apcli_band
+for earlier_gate, later_read in (
+    ("mode_status == 0 && (mode_x == 3 || mode_x == 4)", "radio_key"),
+    ("radio_status == 0 && radio_enabled", "wisp_key"),
+    ("wisp_status == 0 && wisp_enabled", "ssid_key"),
+):
+    assert earlier_gate in apcli_band and later_read in apcli_band
+
+apcli_classifier = function_body(
+    wifi, "int\\nget_apcli_wisp_ifname_status("
+)
+apcli_classifier_compact = "".join(apcli_classifier.split())
+begin_pos = apcli_classifier_compact.index("nvram_transaction_begin(&transaction)")
+two_ghz_pos = apcli_classifier_compact.find("wireless_apcli_wisp_band_status(&transaction,0,&is_wisp)")
+five_ghz_pos = apcli_classifier_compact.find("wireless_apcli_wisp_band_status(&transaction,1,&is_wisp)")
+end_pos = apcli_classifier_compact.index("nvram_transaction_end(&transaction)")
+assert two_ghz_pos < 0 or begin_pos < two_ghz_pos < end_pos
+assert five_ghz_pos < 0 or begin_pos < five_ghz_pos < end_pos
+assert end_pos > begin_pos
+assert "if(status!=0)goto read_failed;" in apcli_classifier_compact
+assert "if(status==0)status=end_status;" in apcli_classifier_compact
+assert apcli_classifier_compact.index("*p_wisp_ifname=NULL;") < begin_pos
+assert "wireless_nvram_get_int_status(" not in apcli_classifier
+assert "wireless_nvram_get_text_status(" not in apcli_classifier
+assert "nvram_get_checked(" not in apcli_classifier
+assert "test_apcli_wisp_config_resolve_preserves_staged_read_errors" in (
+    RC / "tests/wireless_radio_policy.c"
+).read_text()

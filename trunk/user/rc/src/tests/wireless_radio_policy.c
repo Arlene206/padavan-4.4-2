@@ -102,6 +102,48 @@ test_apcli_wisp_config_fails_closed(void)
 }
 
 static int
+test_apcli_wisp_config_resolve_preserves_staged_read_errors(void)
+{
+	int active = 1;
+
+	if (wireless_apcli_wisp_config_resolve(
+		EACCES, 3, 0, 1, 0, 1, 0, 1, &active) != EACCES || active)
+		return 1;
+	/* Non-STA mode must not depend on later, intentionally unread fields. */
+	if (wireless_apcli_wisp_config_resolve(
+		0, 2, EIO, 1, EIO, 1, EIO, 1, &active) != 0 || active)
+		return 1;
+	if (wireless_apcli_wisp_config_resolve(
+		0, 3, EIO, 1, 0, 1, 0, 1, &active) != EIO || active)
+		return 1;
+	/* A disabled radio does not need WISP/SSID reads. */
+	if (wireless_apcli_wisp_config_resolve(
+		0, 4, 0, 0, EIO, 1, EIO, 1, &active) != 0 || active)
+		return 1;
+	if (wireless_apcli_wisp_config_resolve(
+		0, 3, 0, 1, EACCES, 1, 0, 1, &active) != EACCES || active)
+		return 1;
+	/* A disabled WISP selector does not need an SSID read. */
+	if (wireless_apcli_wisp_config_resolve(
+		0, 3, 0, 1, 0, 0, EIO, 1, &active) != 0 || active)
+		return 1;
+	if (wireless_apcli_wisp_config_resolve(
+		0, 3, 0, 1, 0, 1, EIO, 1, &active) != EIO || active)
+		return 1;
+	if (wireless_apcli_wisp_config_resolve(
+		0, 3, 0, 1, 0, 1, 0, 2, &active) != EINVAL || active)
+		return 1;
+	if (wireless_apcli_wisp_config_resolve(
+		0, 3, 0, 1, 0, 1, 0, 1, &active) != 0 || !active)
+		return 1;
+	if (wireless_apcli_wisp_config_resolve(
+		0, 4, 0, 1, 0, 1, 0, 0, &active) != 0 || active)
+		return 1;
+	return wireless_apcli_wisp_config_resolve(
+		0, 3, 0, 1, 0, 1, 0, 1, NULL) != EINVAL;
+}
+
+static int
 test_apcli_wisp_bridge_membership_fails_closed(void)
 {
 	int attach_to_lan = 0;
@@ -1137,6 +1179,7 @@ main(void)
 {
 	if (test_apcli_rollback_attempts_both_steps_and_preserves_primary_error() ||
 	    test_apcli_wisp_config_fails_closed() ||
+	    test_apcli_wisp_config_resolve_preserves_staged_read_errors() ||
 	    test_apcli_wisp_bridge_membership_fails_closed() ||
 	    test_wds_config_defaults_and_checked_count_validation() ||
 	    test_radio_state_transition_reads_state_before_power() ||
