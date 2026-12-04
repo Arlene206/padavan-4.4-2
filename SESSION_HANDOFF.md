@@ -2,32 +2,37 @@
 
 ## Cross-session execution contract
 
-Resume from live Git state. Implement reproducible source-backed fixes and regression repairs, validate the exact landed SHA, and continue independent work while checks are pending. Use one complete Git tree/atomic commit and update main only with force=false plus expected_sha. Never alter the frozen backup or create branches/PRs.
+Resume from live Git state. Fix exact-head CI failures and reproducible source defects, use focused regression coverage, and keep working independently while Actions are pending. Commit a complete tree atomically; update main with force=false and expected_sha only. Never modify the frozen backup or create branches/PRs.
 
 ## Live engineering baseline
 
-- Main before this follow-up: `6993808efbed4ca36d5c18deedc1b07a8ac74713`. The immediately preceding commit repaired the XUPnPD invalid-enum stop postcondition and three exact CI integration failures.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
-- Prior storage-home and USB printer device-node checked-presence work is already in main.
+- Main before this checkpoint: `ad74156dd8f1f6ee834c6e3ff90e690438bbf63e`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged and read-only.
+- The XUPnPD invalid-enum policy and three preceding CI failures are fixed. WAN teardown and Firewall Startup passed on `6993808`; a WAN route checker signature mismatch was corrected on `ad74156`.
 
-## Current completed work
+## Work completed
 
-- The XUPnPD stop policy returns `EBUSY` only for confirmed RUNNING, propagates UNKNOWN scan errors, and returns `EIO` for invalid enum states. Its GNU89 ASan/UBSan unit passed in the WAN route workflow.
-- Parent `6993808efbed4ca36d5c18deedc1b07a8ac74713`: Firewall Startup #47267345506 PASS; WAN teardown #47267345555 PASS; the WAN route workflow passed all compile/runtime steps, including XUPnPD, then failed only in the final source checker because its exact function signature did not allow the split C declaration. This follow-up normalizes signature lookup and checks the error-return ordering.
-- Parent AP/router mode #47267345349, 802.1x #47267345899, workflow-size guard #47267345285, AI handoff #47267345294, MiniUPnP UDP/NFQUEUE/select and process-inventory run #47267345886 all PASS.
-- Parent Process lifecycle #47267345290 remained IN_PROGRESS at last poll; XUPnPD compile/test and all preceding listed steps passed, with later checks still running.
-- Parent XY-C1 #47267345344 remained IN_PROGRESS at Build XY-C1. Build/TRX/artifact are not yet confirmed. No L3 claim for this SHA until all three succeed.
-- Physical-router L4 remains NOT VERIFIED; no local compiler or hardware result is claimed.
+- `xupnpd_daemon_stop_postcondition()` now returns `EBUSY` only for confirmed RUNNING, preserves UNKNOWN scan errors, and returns `EIO` for invalid enum values. Its GNU89 ASan/UBSan test passed.
+- `check_process_lifecycle_integration.py` no longer expects the removed boolean `is_xupnpd_support()` startup gate. It now requires checked enable-port NVRAM, procfs inventory before executable inspection, checked binary status, error propagation, and optional no-op only for a confirmed-absent daemon with no binary.
+- The process lifecycle failure on parent `ad74156dd8f1f6ee834c6e3ff90e690438bbf63e` was only a stale checker assertion at line 614; its XUPnPD unit test and prior scanner/lifecycle tests passed. This checker-only repair needs fresh Process Actions.
+- WAN route checker fix `ad74156` changes function lookup to tolerate the split return-type declaration and verifies the checked-stat error return before clearing deferred reconnect state. Exact-head route Actions for that commit were still pending at last poll.
+
+## Exact-head validation status
+
+- On `6993808`: Firewall Startup #47267345506 PASS; WAN teardown #47267345555 PASS; WAN route #47267345397 failed only at the final checker because it searched for the one-line signature `int deferred_wan_connect(void)`. The production function correctly used a split declaration; the repair is on `ad74156`.
+- Process #47267345290 failed only at `check_process_lifecycle_integration.py:614` due to the stale XUPnPD boolean-support assertion; the XUPnPD runtime policy test had passed.
+- On `ad74156`, WAN route #47267689040 and XY-C1 #47267688989 were in progress at last poll. No L3 claim until Build, TRX verification and artifact upload all pass on one exact source SHA.
+- Physical-router L4 remains NOT VERIFIED; no local compiler or hardware test is claimed.
 
 ## Current task / next priority
 
-1. Verify the exact-head WAN route source-contract repair and finish polling the parent Process and XY-C1 jobs. Match every run's head SHA.
-2. Poll all push Actions for the next main SHA; close additional stale source-checker or real regressions by reading exact job logs.
-3. Resume a distinct P1 RC/PID 1 startup or service-lifecycle defect after this exact-head validation is clean. Avoid reopening completed XUPnPD, storage-home and USB printer slices.
+1. Verify this checker repair on its exact Process run and finish polling WAN route/XY-C1 for `ad74156`.
+2. Poll all Actions for the next main SHA. Any additional failures must be diagnosed from exact logs, not inferred from parent runs.
+3. After the current gates are clean, resume a distinct P1 RC/PID 1 startup-result or service-lifecycle defect from the roadmap. Do not repeat closed XUPnPD, storage-home or USB device-node work.
 
 ## Exact first action for the next GPT
 
-Fetch live main and immutable backup, then poll push Actions for the current exact main SHA. First verify WAN route, Process lifecycle and the parent XY-C1 run #47267345344; continue with any newly surfaced failures before choosing another source task.
+Fetch main and the frozen backup, then poll push Actions for the current main SHA. Prioritize the Process run triggered by this checker change, WAN route #47267689040, and XY-C1 #47267688989. Confirm the exact SHA for every result before updating module status.
 
 ## Historical note
 

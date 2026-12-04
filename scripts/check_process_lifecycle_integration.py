@@ -611,7 +611,16 @@ assert "net_iptv_proxy_nvram_settings_read(&settings)" in igmpproxy_wrapper
 assert "start_igmpproxy_with_settings(wan_ifname, &settings)" in igmpproxy_wrapper
 
 xupnpd_start = net_source.split("int\nstart_xupnpd(char *wan_ifname)", 1)[1].split("\n#endif", 1)[0]
-assert "if (!is_xupnpd_support())" in xupnpd_start
+assert "is_xupnpd_support()" not in xupnpd_start
+assert "binary_status = xupnpd_binary_support_status(&binary_supported);" in xupnpd_start
+assert "if (binary_status != 0)" in xupnpd_start
+assert "cannot inspect xupnpd executable; refusing startup" in xupnpd_start
+xupnpd_process_preflight = xupnpd_start.index(
+    "xupnpd_process_presence(NULL, &scan_error)")
+xupnpd_binary_check = xupnpd_start.index(
+    "binary_status = xupnpd_binary_support_status(&binary_supported);")
+xupnpd_binary_absent = xupnpd_start.index("if (!binary_supported)", xupnpd_binary_check)
+assert xupnpd_process_preflight < xupnpd_binary_check < xupnpd_binary_absent
 assert "char tmp1[128], tmp2[128], line[256], lan_addr[16], xport_text[16];" in xupnpd_start
 assert "rc_wan_nvram_parse_int_value(xport_text, &xport)" in xupnpd_start
 assert "xupnpd_process_presence(NULL, &scan_error)" in xupnpd_start

@@ -1,3 +1,9 @@
+## 2026-12-04 — Align process lifecycle contract with checked XUPnPD executable inspection
+
+- Process inventory/lifecycle run #47267345290 on `ad74156dd8f1f6ee834c6e3ff90e690438bbf63e` passed its shared scanner, daemon policy and XUPnPD GNU89/ASan/UBSan regression steps, then failed in `scripts/check_process_lifecycle_integration.py:614`: the source checker still required the removed `if (!is_xupnpd_support())` gate.
+- XUPnPD startup now checks its enable-port NVRAM value, confirms process inventory, then checks executable presence with `xupnpd_binary_support_status()`; unexpected inspection errors propagate and only confirmed absence plus a missing binary is an optional no-op. Updated the checker to assert that order and reject the obsolete boolean gate. Production source and unit cases are unchanged.
+- The parent workflow failed at the source checker only after the XUPnPD test passed; exact-head Process validation is required on the checker repair. No firmware product source changed and physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-04 — Align WAN route checker with split deferred-connect signature
 
 - Exact-head WAN route run #47267345397 on `6993808efbed4ca36d5c18deedc1b07a8ac74713` passed its compile/runtime regressions, including the XUPnPD invalid-state policy test, then failed in the final source-contract step with `ValueError: substring not found`.
