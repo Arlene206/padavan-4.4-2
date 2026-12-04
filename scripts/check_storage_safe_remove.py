@@ -110,6 +110,8 @@ disk_header = read("trunk/user/libdisk/src/disk_initial.h")
 storage = read("trunk/user/rc/src/services_stor.c")
 directory_presence_policy = read("trunk/user/rc/src/file_presence_policy.h")
 directory_presence_test = read("trunk/user/rc/src/tests/file_presence_policy.c")
+storage_daemon_support_policy = read("trunk/user/rc/src/storage_daemon_support_policy.h")
+storage_daemon_support_test = read("trunk/user/rc/src/tests/storage_daemon_support_policy.c")
 ejected_policy = read("trunk/user/rc/src/storage_ejected_inventory_policy.h")
 ejected_policy_test = read("trunk/user/rc/src/tests/storage_ejected_inventory_policy.c")
 
@@ -2450,6 +2452,67 @@ require(rwfs_optware_start.index("if (!rwfs_mount_ready || rwfs_optware_start_pe
 require("Compile and run checked file and directory presence policy regression" in storage_workflow and
         "ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/file-presence-policy" in storage_workflow,
         "storage workflow must run the file/directory presence sanitizer regression")
+
+# Optional storage-app executable inspection must preserve UNKNOWN and not gate live process inventory.
+support_helper = body(storage, "storage_daemon_binary_support_status(const char *binary_path, int *supported)")
+support_policy_body = body(storage_daemon_support_policy, "storage_daemon_support_policy(")
+require("check_if_file_exist_status(binary_path, &available)" in re.sub(r"\\s+", " ", support_helper) and
+        "storage_daemon_support_policy(" in support_helper and
+        "errno > 0 ? errno : EIO" in support_helper,
+        "storage-app binary support must use checked file presence and normalize stat errors")
+require("inspect_status != 0" in support_policy_body and
+        "inspect_status > 0 ? inspect_status : EIO" in support_policy_body and
+        "available != 0 && available != 1" in support_policy_body,
+        "storage-app support policy must reject inspection errors and invalid presence values")
+for daemon, suffix, binary_path in (
+    ("minidlnad", "dms", "/usr/bin/minidlnad"),
+    ("mt-daapd", "itunes", "/usr/bin/mt-daapd"),
+    ("transmission-daemon", "torrent", "/usr/bin/transmission-daemon"),
+    ("aria2c", "aria", "/usr/bin/aria2c"),
+):
+    support = body(storage, "int is_{}_support(void)".format(suffix))
+    state = body(storage, "int is_{}_run(void)".format(suffix))
+    require("storage_daemon_binary_support_status(" in support and binary_path in support,
+            "public {} support adapter must use checked executable inspection".format(daemon))
+    require('return storage_daemon_presence("' + daemon + '", NULL);' in state and
+            "is_{}_support()" .format(suffix) not in state,
+            "{} process inventory must not be masked by executable presence".format(daemon))
+    run = body(storage, "int run_{}(".format(suffix))
+    process_scan = run.index("process_state = is_{}_run();".format(suffix))
+    running_gate = run.index("if (process_state == PROCESS_PRESENCE_RUNNING)", process_scan)
+    unknown_gate = run.index("if (process_state != PROCESS_PRESENCE_ABSENT)", running_gate)
+    support_check = run.index("storage_daemon_binary_support_status(", unknown_gate)
+    support_error = run.index("if (support_status != 0)", support_check)
+    support_return = run.index("return support_status;", support_error)
+    absent_gate = run.index("if (!binary_supported)", support_return)
+    launch = run.index("launch_status =", absent_gate)
+    require(process_scan < running_gate < unknown_gate < support_check < support_error <
+            support_return < absent_gate < launch and
+            "if (!is_{}_support())" .format(suffix) not in run,
+            "{} startup must check process state, then propagate executable inspection errors before launch".format(daemon))
+    stop = body(storage, "stop_{}_locked(void)".format(suffix))
+    require("is_{}_support()" .format(suffix) not in stop and
+            "process_state = is_{}_run();".format(suffix) in stop and
+            "process_state == PROCESS_PRESENCE_ABSENT" in stop and
+            "process_state != PROCESS_PRESENCE_RUNNING" in stop and
+            "kill_services(svcs," in stop,
+            "{} stop must use process inventory rather than executable support presence".format(daemon))
+for marker in ("test_missing_executable_is_unsupported",
+               "test_inspection_error_is_propagated",
+               "test_errno_less_failure_becomes_eio",
+               "test_invalid_availability_is_rejected"):
+    require(marker in storage_daemon_support_test and marker + "();" in storage_daemon_support_test,
+            "storage-daemon support regression missing " + marker)
+require("storage_daemon_support_policy(" in storage_daemon_support_test and
+        "test_present_executable_is_supported();" in storage_daemon_support_test,
+        "storage-daemon support policy test must cover supported executables")
+for path in ("trunk/user/rc/src/storage_daemon_support_policy.h",
+             "trunk/user/rc/src/tests/storage_daemon_support_policy.c"):
+    require(push_filters.count(path) == 1 and pull_filters.count(path) == 1,
+            "storage workflow must watch checked storage-daemon policy/test on push and PR: " + path)
+require("Compile and run checked storage-daemon binary support regression" in storage_workflow and
+        "ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/storage-daemon-support-policy" in storage_workflow,
+        "storage workflow must compile and run checked storage-daemon support tests")
 
 # Privileged config-file path walks must reject parent traversal components
 # before calling openat(), while preserving safe "." normalization and

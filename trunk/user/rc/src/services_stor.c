@@ -77,6 +77,9 @@
 #include "config_file_sync.h"
 #include "storage_service_stop_policy.h"
 #include "storage_service_enable_policy.h"
+#if defined (APP_MINIDLNA) || defined (APP_FIREFLY) || defined (APP_TRMD) || defined (APP_ARIA)
+#include "storage_daemon_support_policy.h"
+#endif
 #include "firefly_config_file.h"
 #include "minidlna_config_file.h"
 #include "switch.h"
@@ -3178,32 +3181,65 @@ create_mp_link_status(char *search_dir, char *link_path, int force_first_valid)
 	return status;
 }
 
+#if defined (APP_MINIDLNA) || defined (APP_FIREFLY) || defined (APP_TRMD) || defined (APP_ARIA)
+static int
+storage_daemon_binary_support_status(const char *binary_path, int *supported)
+{
+	int available = 0;
+	int inspect_status, status;
+
+	if (!binary_path || !supported) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	*supported = 0;
+	inspect_status = check_if_file_exist_status(binary_path, &available);
+	if (inspect_status < 0)
+		inspect_status = errno > 0 ? errno : EIO;
+	status = storage_daemon_support_policy(
+		inspect_status, available, supported);
+	if (status != 0)
+		errno = status;
+	return status;
+}
+#endif
+
 #if defined (APP_MINIDLNA)
 int is_dms_support(void)
 {
-	return check_if_file_exist("/usr/bin/minidlnad");
+	int supported = 0;
+
+	return storage_daemon_binary_support_status(
+		"/usr/bin/minidlnad", &supported) == 0 ? supported : 0;
 }
 
 int is_dms_run(void)
 {
-	if (!is_dms_support())
-		return 0;
-
 	return storage_daemon_presence("minidlnad", NULL);
 }
 
 static int
 stop_dms_locked(void)
 {
-	char* svcs[] = { "minidlnad", NULL };
+	char *svcs[] = { "minidlnad", NULL };
+	enum process_presence process_state;
 	int command_status;
 
-	if (!is_dms_support())
+	process_state = is_dms_run();
+	if (process_state == PROCESS_PRESENCE_ABSENT)
 		return 0;
+	if (process_state != PROCESS_PRESENCE_RUNNING) {
+		if (errno <= 0)
+			errno = EIO;
+		logmessage("MiniDLNA",
+			   "refusing name-wide stop because daemon presence is unknown (status=%d)",
+			   errno);
+		return -1;
+	}
 
 	command_status = kill_services(svcs, 5, 1);
 	if (storage_service_stop_complete(command_status, is_dms_run()) != 0) {
-		logmessage("MiniDLNA", "daemon did not stop cleanly");
+		logmessage("MiniDLNA", "daemon did not stop cleanly or process state is unknown");
 		return -1;
 	}
 
@@ -3413,15 +3449,26 @@ int run_dms(int force_rescan)
 	if (strcmp(apps_enabled, "1") != 0)
 		return 0;
 
-	if (!is_dms_support())
-		return 0;
-
 	process_state = is_dms_run();
 	if (process_state == PROCESS_PRESENCE_RUNNING)
 		return 0;
 	if (process_state != PROCESS_PRESENCE_ABSENT) {
 		logmessage("minidlna", "startup skipped because process inventory is unknown");
 		return errno ? errno : EIO;
+	}
+
+	{
+		int binary_supported = 0;
+		int support_status = storage_daemon_binary_support_status(
+			"/usr/bin/minidlnad", &binary_supported);
+
+		if (support_status != 0) {
+			logmessage("minidlna", "cannot inspect daemon executable; refusing startup (status=%d)",
+				   support_status);
+			return support_status;
+		}
+		if (!binary_supported)
+			return 0;
 	}
 	if (!force_rescan) {
 		config_status = storage_read_integer_status(
@@ -3539,29 +3586,39 @@ out:
 #if defined (APP_FIREFLY)
 int is_itunes_support(void)
 {
-	return check_if_file_exist("/usr/bin/mt-daapd");
+	int supported = 0;
+
+	return storage_daemon_binary_support_status(
+		"/usr/bin/mt-daapd", &supported) == 0 ? supported : 0;
 }
 
 int is_itunes_run(void)
 {
-	if (!is_itunes_support())
-		return 0;
-
 	return storage_daemon_presence("mt-daapd", NULL);
 }
 
 static int
 stop_itunes_locked(void)
 {
-	char* svcs[] = { "mt-daapd", NULL };
+	char *svcs[] = { "mt-daapd", NULL };
+	enum process_presence process_state;
 	int command_status;
 
-	if (!is_itunes_support())
+	process_state = is_itunes_run();
+	if (process_state == PROCESS_PRESENCE_ABSENT)
 		return 0;
+	if (process_state != PROCESS_PRESENCE_RUNNING) {
+		if (errno <= 0)
+			errno = EIO;
+		logmessage("Firefly",
+			   "refusing name-wide stop because daemon presence is unknown (status=%d)",
+			   errno);
+		return -1;
+	}
 
 	command_status = kill_services(svcs, 5, 1);
 	if (storage_service_stop_complete(command_status, is_itunes_run()) != 0) {
-		logmessage("Firefly", "daemon did not stop cleanly");
+		logmessage("Firefly", "daemon did not stop cleanly or process state is unknown");
 		return -1;
 	}
 
@@ -3680,15 +3737,26 @@ int run_itunes(void)
 	if (!service_enabled)
 		return 0;
 
-	if (!is_itunes_support())
-		return 0;
-
 	process_state = is_itunes_run();
 	if (process_state == PROCESS_PRESENCE_RUNNING)
 		return 0;
 	if (process_state != PROCESS_PRESENCE_ABSENT) {
 		logmessage("mt-daapd", "startup skipped because process inventory is unknown");
 		return errno ? errno : EIO;
+	}
+
+	{
+		int binary_supported = 0;
+		int support_status = storage_daemon_binary_support_status(
+			"/usr/bin/mt-daapd", &binary_supported);
+
+		if (support_status != 0) {
+			logmessage("mt-daapd", "cannot inspect daemon executable; refusing startup (status=%d)",
+				   support_status);
+			return support_status;
+		}
+		if (!binary_supported)
+			return 0;
 	}
 
 	link_status = storage_media_link_publish(dest_dir, link_path, 0);
@@ -3797,14 +3865,14 @@ out:
 #if defined (APP_TRMD)
 int is_torrent_support(void)
 {
-	return check_if_file_exist("/usr/bin/transmission-daemon");
+	int supported = 0;
+
+	return storage_daemon_binary_support_status(
+		"/usr/bin/transmission-daemon", &supported) == 0 ? supported : 0;
 }
 
 int is_torrent_run(void)
 {
-	if (!is_torrent_support())
-		return 0;
-
 	return storage_daemon_presence("transmission-daemon", NULL);
 }
 
@@ -3814,8 +3882,6 @@ static int stop_torrent_locked(void)
 	enum process_presence process_state;
 	int command_status;
 
-	if (!is_torrent_support())
-		return 0;
 
 	process_state = is_torrent_run();
 	if (process_state == PROCESS_PRESENCE_ABSENT)
@@ -4021,15 +4087,26 @@ int run_torrent(void)
 	if (!service_enabled)
 		return 0;
 
-	if (!is_torrent_support())
-		return 0;
-
 	process_state = is_torrent_run();
 	if (process_state == PROCESS_PRESENCE_RUNNING)
 		return 0;
 	if (process_state != PROCESS_PRESENCE_ABSENT) {
 		logmessage("transmission-daemon", "startup skipped because process inventory is unknown");
 		return errno ? errno : EIO;
+	}
+
+	{
+		int binary_supported = 0;
+		int support_status = storage_daemon_binary_support_status(
+			"/usr/bin/transmission-daemon", &binary_supported);
+
+		if (support_status != 0) {
+			logmessage("transmission-daemon", "cannot inspect daemon executable; refusing startup (status=%d)",
+				   support_status);
+			return support_status;
+		}
+		if (!binary_supported)
+			return 0;
 	}
 
 	link_status = storage_media_link_publish(dest_dir, link_path, 0);
@@ -4107,14 +4184,14 @@ out:
 #if defined (APP_ARIA)
 int is_aria_support(void)
 {
-	return check_if_file_exist("/usr/bin/aria2c");
+	int supported = 0;
+
+	return storage_daemon_binary_support_status(
+		"/usr/bin/aria2c", &supported) == 0 ? supported : 0;
 }
 
 int is_aria_run(void)
 {
-	if (!is_aria_support())
-		return 0;
-
 	return storage_daemon_presence("aria2c", NULL);
 }
 
@@ -4124,8 +4201,6 @@ static int stop_aria_locked(void)
 	enum process_presence process_state;
 	int command_status;
 
-	if (!is_aria_support())
-		return 0;
 
 	process_state = is_aria_run();
 	if (process_state == PROCESS_PRESENCE_ABSENT)
@@ -4185,15 +4260,26 @@ int run_aria(void)
 	if (!service_enabled)
 		return 0;
 
-	if (!is_aria_support())
-		return 0;
-
 	process_state = is_aria_run();
 	if (process_state == PROCESS_PRESENCE_RUNNING)
 		return 0;
 	if (process_state != PROCESS_PRESENCE_ABSENT) {
 		logmessage("aria2c", "startup skipped because process inventory is unknown");
 		return errno ? errno : EIO;
+	}
+
+	{
+		int binary_supported = 0;
+		int support_status = storage_daemon_binary_support_status(
+			"/usr/bin/aria2c", &binary_supported);
+
+		if (support_status != 0) {
+			logmessage("aria2c", "cannot inspect daemon executable; refusing startup (status=%d)",
+				   support_status);
+			return support_status;
+		}
+		if (!binary_supported)
+			return 0;
 	}
 
 	link_status = storage_media_link_publish(dest_dir, link_path, 0);

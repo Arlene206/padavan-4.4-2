@@ -1,3 +1,9 @@
+## 2026-12-04 — Preserve storage-daemon process state when executable inspection is uncertain
+
+- MiniDLNA, Firefly, Transmission and Aria support detection used legacy boolean `check_if_file_exist()`; EACCES/EIO could be treated as “not installed”. Worse, every `is_*_run()` gated process inventory on that executable check, and stop paths could consequently report success while a live storage-backed daemon remained active. An unlinked executable could hide a live process the same way.
+- Process-state queries now always use process inventory. Start paths preserve RUNNING/UNKNOWN state first, then use checked executable inspection for a confirmed-absent daemon and propagate inspection errors before configuration or launch. Stop paths use tri-state inventory directly; UNKNOWN refuses name-wide termination, while confirmed ABSENT remains a no-op. Public boolean support wrappers remain for compatibility but are no longer internal safety gates.
+- Added a GNU89 checked-support policy regression and source contracts for all four app lifecycles; storage workflow compiles it with ASan/UBSan and watches the policy/test paths. Exact-head Actions are required; no local compile or router hardware result is claimed.
+
 ## 2026-12-04 — Align process lifecycle SSH firewall checker with checked binary status
 
 - The repository-wide process-lifecycle workflow also runs `check_sshd_firewall_status.py`, whose terminal SSH stop contract still required direct legacy binary-presence calls. That contradicted the checked `sshd_process_name_read()` implementation and would leave a second stale regression guard in the tree.
