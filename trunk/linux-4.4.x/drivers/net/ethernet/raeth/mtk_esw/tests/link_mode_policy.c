@@ -1144,6 +1144,72 @@ test_vlan_create_transaction_does_not_mutate_after_snapshot_failure(void)
 }
 
 static void
+test_vlan_create_transaction_rejects_incomplete_operations(void)
+{
+	struct mtk_esw_vlan_create_transaction_io invalid_ops =
+		fake_vlan_transaction_ops;
+	struct fake_vlan_transaction fake;
+
+	memset(&fake, 0, sizeof(fake));
+	assert(mtk_esw_vlan_create_transaction(NULL, &fake) == -EINVAL);
+	assert(fake.call_count == 0U);
+
+	invalid_ops.restore_vlan = NULL;
+	assert(mtk_esw_vlan_create_transaction(&invalid_ops, &fake) == -EINVAL);
+	assert(fake.call_count == 0U);
+
+	invalid_ops = fake_vlan_transaction_ops;
+	invalid_ops.rollback_failed = NULL;
+	assert(mtk_esw_vlan_create_transaction(&invalid_ops, &fake) == -EINVAL);
+	assert(fake.call_count == 0U);
+}
+
+static void
+test_vlan_create_transaction_normalizes_positive_callback_failures(void)
+{
+	struct fake_vlan_transaction fake;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.snapshot_status = 1;
+	assert(mtk_esw_vlan_create_transaction(&fake_vlan_transaction_ops,
+					       &fake) == -EIO);
+	assert(fake.call_count == 1U);
+	assert(fake.calls[0] == FAKE_TXN_SNAPSHOT);
+
+	memset(&fake, 0, sizeof(fake));
+	fake.apply_vlan_status = 1;
+	assert(mtk_esw_vlan_create_transaction(&fake_vlan_transaction_ops,
+					       &fake) == -EIO);
+	assert(fake.call_count == 3U);
+	assert(fake.calls[2] == FAKE_TXN_RESTORE_VLAN);
+
+	memset(&fake, 0, sizeof(fake));
+	fake.apply_ports_status = 1;
+	assert(mtk_esw_vlan_create_transaction(&fake_vlan_transaction_ops,
+					       &fake) == -EIO);
+	assert(fake.call_count == 5U);
+	assert(fake.calls[3] == FAKE_TXN_RESTORE_PORTS);
+	assert(fake.calls[4] == FAKE_TXN_RESTORE_VLAN);
+}
+
+static void
+test_vlan_create_transaction_reports_vlan_restore_failure(void)
+{
+	struct fake_vlan_transaction fake;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.apply_vlan_status = -EFAULT;
+	fake.restore_vlan_status = 1;
+	assert(mtk_esw_vlan_create_transaction(&fake_vlan_transaction_ops,
+					       &fake) == -EFAULT);
+	assert(fake.rollback_failed_calls == 1);
+	assert(fake.rollback_port_status == 0);
+	assert(fake.rollback_vlan_status == -EIO);
+	assert(fake.calls[fake.call_count - 1U] == FAKE_TXN_ROLLBACK_FAILED);
+}
+
+
+static void
 test_vlan_entry_apply_stops_on_each_failed_stage(void)
 {
 	struct fake_mdio fake;
@@ -1563,6 +1629,9 @@ main(void)
 	test_vlan_create_transaction_restores_ports_then_table_on_partial_port_failure();
 	test_vlan_create_transaction_reports_incomplete_rollback_but_preserves_cause();
 	test_vlan_create_transaction_does_not_mutate_after_snapshot_failure();
+	test_vlan_create_transaction_rejects_incomplete_operations();
+	test_vlan_create_transaction_normalizes_positive_callback_failures();
+	test_vlan_create_transaction_reports_vlan_restore_failure();
 	test_vlan_entry_apply_stops_on_each_failed_stage();
 	test_vlan_table_write_waits_for_idle_and_propagates_io_failures();
 	test_applied_value_cache_is_committed_only_after_success();
