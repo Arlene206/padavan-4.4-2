@@ -1,47 +1,43 @@
-# Current session handoff — 2026-12-04
+# Cross-session execution mandate
 
-## Execution contract
+This handoff is the durable checkpoint for continuing development across GPT conversations. Keep making one atomic main commit per logical task, validate the exact SHA, and checkpoint before context exhaustion. Never modify the frozen backup or force-push.
 
-Continue autonomous development on `main` only. Build each logical change as one complete Git tree and one atomic commit; update main only with `force=false` and the exact expected parent SHA. Never create/use development branches or PRs, never modify the frozen backup, and never force-push. Inspect Actions for exact head SHA. PENDING does not block independent work. Never claim a local test/build or hardware result that did not run.
+## Current repository state
 
-## Live branch and completed work
+- Main parent before this documentation rotation: `e436e825b9997fefa2221fcb4440e00972789ebd`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, verified unchanged.
+- Active production fix chain: Transmission/Aria state-aware start and firewall refresh at `6fb6f3dd4379a85b4a82a5cfbe3936a38fed53a0`; confirmed launch/early-exit cleanup policy at `91d64888c72b953b7eb452ead777db87cddd7756`; exact per-daemon source-checker correction at `e436e825b9997fefa2221fcb4440e00972789ebd`.
+- Exact-head USB storage run #47285277528 and XY-C1 firmware run #47285277453 on `e436e82` were IN_PROGRESS. The prior exact-head AI documentation run #47285277414 failed only because root `dev_log.md` hit 120 records; THIS COMMIT archives the oldest 100 and retains the newest 20 plus this rotation note.
+- Firmware L3: XY-C1 run #47282886366 previously passed Build, TRX verification and artifact upload for source SHA `6fb6f3dd4379a85b4a82a5cfbe3936a38fed53a0` only. For current source `91d6488` / `e436e82`, verify their own build workflows separately. Physical router L4 is NOT VERIFIED.
+- No local shell checkout or compiler run has been performed in this session.
 
-- Parent before this checker correction: `91d64888c72b953b7eb452ead777db87cddd7756`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged.
-- Storage daemon lifecycle production fix: `6fb6f3dd4379a85b4a82a5cfbe3936a38fed53a0`; confirmed launch that exits before outer snapshot is now reconciled in `91d64888c72b953b7eb452ead777db87cddd7756`.
-- This checker-only commit repairs the final storage-eject source checker. USB hotplug run #47284757514 on the parent reached all C policy/ASan/UBSan regressions and the inline complete-caller-graph assertions successfully, then failed in `check_storage_safe_remove.py:1077`: the aria iteration compared its state probes with the FIRST Transmission firewall-refresh call, so the global index ordering was wrong. The implementation itself and the individual daemon checks were not failing.
-- Fixed checker by normalizing whitespace once and matching each daemon's exact `storage_service_start_firewall_refresh_needed(before, after, started)` call. Ordering is now verified against that daemon-specific call, not the first shared helper call in the function.
+## Active task
 
-## Exact-SHA CI status at parent
+The source semantic checker in `scripts/check_storage_safe_remove.py` now checks each Transmission/Aria call against its own exact firewall refresh helper invocation, rather than the first helper occurrence in the caller. The C/ASan/UBSan policy regression and the final storage checker were pending after the e436 push; the source-checker's previous failure was a checker false positive and is corrected.
 
-- USB storage hotplug #47284757514: FAILED only at final semantic Python checker; all earlier focused policy compile/runtime tests and workflow embedded caller-graph checks passed. Re-run triggered by THIS checker-only commit is pending.
-- Process lifecycle #47284757515: PASS.
-- NVRAM transaction #47284757461: PASS.
-- Actions workflow size guard #47284757479: PASS.
-- AI handoff documentation contract #47284757508: PASS.
-- 802.1x event-loop descriptor/signal #47284757581: PASS.
-- MiniUPnP UDP/select/NFQUEUE and AP/router checked-mode contracts #47284757455/#47284757474/#47284757572/#47284757540: PASS.
-- XY-C1 firmware run #47284757536 on production SHA `91d6488`: Build was IN_PROGRESS at checkpoint; TRX verification and artifact upload pending. Do not transfer earlier L3 success from `6fb6f3d`; verify all three stages on this exact source SHA for current L3.
-- Physical router L4 remains NOT VERIFIED. No local checkout/compiler is available; no local compile/test is claimed.
+Next development target after CI: continue the P1 RC/PID-1 boot/service-start result propagation review from `REFACTOR_ROADMAP.md`. Existing broad error aggregation is present in `init_main_loop()`, `init_router()`, `start_services_once()`, and `start_lan()`; do not rewrite those paths wholesale. Find a distinct unreviewed startup caller or a reproducible lost error.
 
-## First next actions
+## Verification boundary
 
-1. Inspect the exact-head USB storage hotplug run triggered by THIS checker correction; require final `check_storage_safe_remove.py` to PASS in addition to previous C/ASan/UBSan and caller graph steps.
-2. Poll XY-C1 #47284757536; record Build, TRX verification and artifact upload separately against SHA `91d6488`. If a new firmware run was triggered by another production-source commit, follow that exact source SHA.
-3. Once the storage workflow is green, continue P1 RC/PID-1 startup and service-result propagation from `REFACTOR_ROADMAP.md`. The path review already confirms broad first-error aggregation in `init_router()`, `start_services_once()`, and `start_lan()`; identify a distinct unreviewed caller or reproducible missed error rather than making a broad speculative rewrite.
+- Parent commit `91d64888` had Process lifecycle, NVRAM, workflow-size, 802.1x, MiniUPnP and AP/router mode checks PASS; its USB run failed only because of the cross-daemon index mistake fixed in e436.
+- On `e436e82`, USB storage #47285277528 and XY-C1 #47285277453 were running at last poll. AI docs #47285277414 failed only because root dev log had 120 records. Current archival commit triggers a new docs-contract validation.
+- The new archive part-056 preserves 100 complete records chronologically; root log retains the 20 newest prior records plus the rotation checkpoint (21 total). INDEX row binds byte count, heading count and Git blob SHA.
+- No current MIPS L3 claim is made for e436 until same-SHA Build XY-C1, Verify TRX output and artifact upload all pass. Physical-router L4 remains NOT VERIFIED.
+- The checkpoint is mandatory; a document edit is conditional. If the handoff remains accurate at the next session boundary, record the accuracy decision without a no-op commit.
 
-## Current stop boundary
+## Exact first action for the next GPT
 
-- Changed: `scripts/check_storage_safe_remove.py`, `SESSION_HANDOFF.md`, `dev_log.md`.
-- Expected parent: `91d64888c72b953b7eb452ead777db87cddd7756`; exact new commit SHA is produced by the atomic CAS update.
-- Exact-head checker-only Actions pending. MIPS L3 is not verified for 91d until all three firmware target steps succeed; physical L4 not verified.
-- Beijing date: 2026-12-04 (UTC+8).
+1. Fetch live main and the frozen backup ref, then inspect Actions attached to the new documentation-rotation SHA.
+2. Verify the exact-head AI handoff docs contract and USB storage hotplug regression. The latter must reach the final Python checker after all C regressions and inline source checks pass.
+3. Poll XY-C1 for the e436 source SHA and for any later production-source SHA. Record Build, TRX and artifact upload independently; never transfer L3 between commits.
+4. Continue the next discrete P1 RC/PID-1 issue only after recording the storage/firmware CI results. No repeated bootstrap audit.
 
 ## Historical note
 
 Everything below the divider is preserved verbatim.
 
 ---
+
 
 
 
