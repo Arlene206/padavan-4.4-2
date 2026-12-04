@@ -1,3 +1,9 @@
+## 2026-12-04 — Align MiniDLNA and storage-enable contracts with tri-state process-first startup
+
+- Exact-head Actions on `749d69d` exposed two stale inline source checks after the daemon lifecycle correction: storage-enable still searched for `is_*_support()` calls in three start functions, and MiniDLNA config validation expected the removed `if (!is_dms_support())` gate. Both failures were `ValueError: substring not found` in checker code, not compile or runtime test failures.
+- Updated the checks to require successful NVRAM enable reads, then tri-state process inventory, then checked executable inspection before any storage-link/configuration mutation. This explicitly preserves an already-running daemon if its executable disappeared while still preventing launch when an absent daemon's executable cannot be inspected.
+- Product source is unchanged in this checker follow-up; new workflow runs are required on the exact commit.
+
 ## 2026-12-04 — Complete storage-daemon policy pull-request path coverage
 
 - The checked-daemon change already reached the storage workflow push filter, but the second matching path entry in the pull-request filter was left without the new policy/test paths. Completed the PR filter and normalized the source checker's whitespace compaction regex so the exact one-line checked inspection assertion is clear.

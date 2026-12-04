@@ -106,8 +106,14 @@ jobs:
           enable_at = rescan_compact.index(enable_read)
           enable_error_at = rescan_compact.index(enable_gate, enable_at)
           disabled_gate_at = rescan_compact.index('if(strcmp(apps_enabled,"1")!=0)return0;', enable_error_at)
-          support_check_at = rescan_compact.index("if(!is_dms_support())", disabled_gate_at)
-          assert enable_at < enable_error_at < disabled_gate_at < support_check_at
+          process_state_at = rescan_compact.index("process_state=is_dms_run();", disabled_gate_at)
+          running_gate_at = rescan_compact.index("if(process_state==PROCESS_PRESENCE_RUNNING)", process_state_at)
+          unknown_gate_at = rescan_compact.index("if(process_state!=PROCESS_PRESENCE_ABSENT)", running_gate_at)
+          support_check_at = rescan_compact.index("storage_daemon_binary_support_status(", unknown_gate_at)
+          support_error_at = rescan_compact.index("if(support_status!=0)", support_check_at)
+          binary_absent_at = rescan_compact.index("if(!binary_supported)return0;", support_error_at)
+          assert enable_at < enable_error_at < disabled_gate_at < process_state_at < running_gate_at < unknown_gate_at < support_check_at < support_error_at < binary_absent_at < link_mutation
+          assert "if(!is_dms_support())" not in rescan_compact
           assert 'nvram_match("apps_dms","1")' not in rescan_compact
           mac_read_compact = 'storage_read_string_status("il0macaddr",mac_address,sizeof(mac_address))'
           mac_at = rescan_compact.index(mac_read_compact)
