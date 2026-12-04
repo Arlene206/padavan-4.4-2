@@ -1,3 +1,8 @@
+## 2026-12-04 — Keep storage source assertions outside the per-service branch
+
+- During post-commit diff review of `39ef8e6`, the new storage firewall contract assertions were found inserted between an `if/else` branch in the embedded Python source checker. Moved them after the per-service loop so the `stop_ftp` / other-service branch remains syntactically intact; assertions are unchanged in meaning.
+- This is a workflow-only correction. The production source fix and GNU89 tri-state policy cases remain those in `39ef8e66acb8e96d4f3a95f4345b8e5752d834c1`; exact-head Storage hotplug, process lifecycle, and XY-C1 runs must be inspected before claiming validation.
+
 ## 2026-12-04 — Gate storage firewall rebuild on final daemon presence
 
 - The storage-eject stop group treated Transmission/Aria's tri-state process result as a Boolean before stopping. `PROCESS_PRESENCE_UNKNOWN` is negative and therefore truthy; when inventory failed, the stop helper correctly refused name-wide signalling, but the stale pre-stop value still authorized a broad firewall/UPnP rebuild. A rebuild could also be triggered by one absent daemon while another FTP/Transmission/Aria daemon remained RUNNING or UNKNOWN.
