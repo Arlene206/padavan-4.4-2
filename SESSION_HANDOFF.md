@@ -1,34 +1,30 @@
 # Cross-session execution mandate
 
-Continue as the same autonomous main-branch developer. Restore the startup protocol once per session, then prioritize production fixes and focused regression coverage. For each task: source → test → atomic Git tree/commit → non-force main update with exact expected SHA → exact-SHA Actions. Never force-push, create routine branches/PRs, or alter the frozen backup. Re-fetch main before each write because other workers advance it rapidly.
+Continue the same autonomous main-branch developer workflow. Restore the startup protocol once, then prioritize production fixes and focused regression coverage. For each task: source → test → atomic Git tree/commit → non-force main update with exact expected SHA → exact-SHA Actions. Never force-push, create routine branches/PRs, or alter the frozen backup. Re-fetch main before every write because other workers advance it rapidly.
 
 ## Current state
 
-- Parent main for this Entware fix: `8d89b59eed67f1850d47391a8316c087d8d9cb8e`; fetch main to resolve the resulting commit SHA.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Watchdog NTP rollback SHA `3793c87fb661173edeadf0e3e42a8321b56716a9`: all 52 Actions eventually SUCCESS.
-- iperf3 ash compatibility `0990e5259285bb88ab83593bce53e43a2acd5f72`: iperf3 lifecycle #47382865030 and XY-C1 passed.
-- Crontab ash compatibility `1c119048632b6306c205b157f92675ab04bab059`: Crond lifecycle #47383789771 PASS; checker follow-up and Process lifecycle #47384438751 PASS.
-- MTD ash compatibility `2eba3fdb4ec8c081be28ad23dace4e68b644047a`: USB storage, Process, MTD save/load/restore, HTTPD and GPIO checks PASS.
-- DDNSTO test-fixture correction `b59f7e2a928900c14dded11939c9fba3ccc38535`: lifecycle #47386596936 PASS.
-- FRP test-fixture correction `4670a08a3161860d35df67a3e5506fbcca454303`: lifecycle #47386652580 PASS.
-- Main ancestry also includes adbyby, AliDDNS, AdGuardHome and DNS-forwarder ash-compatibility changes. Re-check exact-SHA Actions for current main; do not infer their state from an ancestor's tests.
+- Main baseline includes Entware ash compatibility de567f025f1928833f62a8d2abfc6b0053dc3154, shared process-helper compatibility 3f6017487687805721f624d62824cbda1683e0c9, Aria2/Transmission/Dropbear changes 1319fac8c5163136582bba9763b3aaa088e27108, 7d27b361f13cc7dbca0ffeb8772b7a27b5435442, 50d3bf5ae4d4dfb6e6cc9dcef236d3b875346906, Entware fixture rewrite a19c76e869a9a8fe839d35e666b60caa002c1e65, and WireGuard ash compatibility 38e0b27231b09ad2a5ada3c0e182ca166083a91d.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged and read-only.
+- Entware Process run #47389141898 on a19c76e and descendant #47389568448 on 38e0b27 both failed at the new offline bootstrap test because wget.log was never created. The initial broad /opt substitution was narrowed by a19c76e but the failure remained. Diagnostic output was added by b5bd28563df4b00426eedad1d63a34580d548d34; Process run #47389854028 was in progress at checkpoint. Read its failing step output before changing production code.
+- XY-C1 #47389141888 on a19c76e completed SUCCESS, including Build, TRX verification and artifact upload. This is a target build result for that source-input SHA; no router hardware validation.
+- WireGuard lifecycle #47389568988, WireGuard config security #47389568583 and Process inventory #47389568620 passed on 38e0b27. XY-C1 #47389568982 was pending at last checkpoint.
+- Dropbear dedicated run #47389252344 on 4c7c7a6 failed because test-only stat() mocked calls used command stat while the same regression deliberately shadows command(). This test-harness coupling is being corrected; production Dropbear code is unchanged.
 - No physical router was tested; hardware/runtime L4 remains NOT VERIFIED.
 
-## Entware bootstrap BusyBox ash compatibility fix
+## Active task
 
-- `trunk/user/optware/opt-opkg-upd.sh` preflighted wget/openssl/awk/sed/grep/wc/mountpoint/mkdir/rm via optional `command -v`.
-- Existing repository tests document firmware ash may omit `CONFIG_ASH_CMDCMD`; then the updater aborted before verified HTTPS download even when required applets were installed.
-- Removed that probe loop. Actual `mountpoint`, `mkdir`, `wc`, and `wget` calls retain explicit failure handling; installer/transport validation remain fail-closed.
-- Added an offline real-entrypoint regression: fixture /opt and CA paths, successful mountpoint stub, failing wget stub, and shadowed `command()` returning 127. The test requires the updater to reach wget and log its expected download failure; no network access.
-- Updated `scripts/check_optware_installer_security.py` to forbid the optional builtin dependency and require the regression. Existing Process workflow filters cover updater, test and checker.
+### Dropbear no-command fixture
+
+Capture the real host stat executable before the regression shadows command(), then use that path inside the fixture's stat() wrapper. This keeps the regression isolated from its test-helper implementation while still exercising Dropbear process scanning without the optional ash builtin.
 
 ## Exact next actions
 
-1. Check Process lifecycle and XY-C1 Actions for the resulting Entware commit SHA.
-2. Re-poll main's current SHA Actions for adbyby, AliDDNS, AdGuardHome and DNS-forwarder changes, inspecting any exact failing job.
-3. Continue with a distinct source-backed defect once the Entware exact-SHA test passes.
-4. Preserve the backup and keep physical L4 NOT VERIFIED.
+1. Validate the Dropbear fixture correction on its exact-head dedicated lifecycle workflow and Process run; inspect failure logs rather than relying on syntax checks.
+2. Read Entware's new failure diagnostics from Process run #47389854028. Repair the fixture only after identifying why the updater exits before invoking wget; keep transport validation fail-closed.
+3. Poll XY-C1 #47389568982 and require Build, TRX verification and artifact upload all succeed on the same source SHA before claiming L3.
+4. Continue with a distinct source-backed stability issue once these failures are closed. Preserve the frozen backup and keep physical L4 NOT VERIFIED.
+
 
 ## Historical note
 

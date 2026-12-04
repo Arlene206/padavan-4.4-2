@@ -72,6 +72,10 @@ DROPBEAR_TEST_KEY_PATH="$DROPBEAR_TEST_KEY_DIR/host_key"
 DROPBEAR_TEST_KEY_OWNER=$(id -u)
 DROPBEAR_TEST_KEY_STAT_FAIL=0
 DROPBEAR_TEST_KEY_METADATA=
+TEST_REAL_STAT=$(command -v stat) || {
+	echo "host stat utility is required for the Dropbear fixture" >&2
+	exit 1
+}
 stat()
 {
 	if [ "$1" = "-c" ] && [ "$2" = "%u:%h" ] && [ "$3" = "$DROPBEAR_TEST_KEY_PATH" ]; then
@@ -79,12 +83,12 @@ stat()
 		if [ -n "$DROPBEAR_TEST_KEY_METADATA" ]; then
 			printf '%s\n' "$DROPBEAR_TEST_KEY_METADATA"
 		else
-			actual_links=$(command stat -c '%h' "$3") || return $?
+			actual_links=$("$TEST_REAL_STAT" -c '%h' "$3") || return $?
 			printf '%s:%s\n' "$DROPBEAR_TEST_KEY_OWNER" "$actual_links"
 		fi
 		return 0
 	fi
-	command stat "$@"
+	"$TEST_REAL_STAT" "$@"
 }
 printf 'original-owner-fixture\n' > "$DROPBEAR_TEST_KEY_PATH"
 chmod 644 "$DROPBEAR_TEST_KEY_PATH"
@@ -100,7 +104,7 @@ func_validate_key owner-test "$DROPBEAR_TEST_KEY_PATH" ||
 : > "$TEST_KEY_PARSE_LOG"
 func_ensure_key owner-test "$DROPBEAR_TEST_KEY_PATH" ||
 	fail "func_ensure_key rejected a current-UID host key"
-[ "$(command stat -c '%a' "$DROPBEAR_TEST_KEY_PATH")" = "600" ] ||
+[ "$("$TEST_REAL_STAT" -c '%a' "$DROPBEAR_TEST_KEY_PATH")" = "600" ] ||
 	fail "func_ensure_key did not restrict a trusted host key"
 [ "$(cat "$TEST_KEY_PARSE_LOG")" = "$DROPBEAR_TEST_KEY_PATH" ] ||
 	fail "func_ensure_key did not validate the trusted key"
@@ -122,7 +126,7 @@ fi
 if func_ensure_key owner-test "$DROPBEAR_TEST_KEY_PATH"; then
 	fail "func_ensure_key accepted a foreign-owned host key"
 fi
-[ "$(command stat -c '%a' "$DROPBEAR_TEST_KEY_PATH")" = "644" ] ||
+[ "$("$TEST_REAL_STAT" -c '%a' "$DROPBEAR_TEST_KEY_PATH")" = "644" ] ||
 	fail "foreign-owner rejection changed host-key permissions"
 [ ! -s "$TEST_KEY_PARSE_LOG" ] ||
 	fail "foreign-owned host key reached the key parser"

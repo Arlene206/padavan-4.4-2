@@ -1,3 +1,9 @@
+## 2026-12-04 — Decouple Dropbear stat mock from ash command builtin
+
+- Dedicated Dropbear lifecycle run #47389252344 on 4c7c7a6 failed when the test deliberately shadowed command() but its own stat() wrapper still delegated to command stat. That caused host-side process-fixture stat calls to return 127; the production scanner itself invokes stat directly.
+- Capture the host stat executable before installing the deliberate command() failure and use the captured path throughout the fixture. The test still verifies Dropbear process inventory under ash without CONFIG_ASH_CMDCMD.
+- Parent main: b5bd28563df4b00426eedad1d63a34580d548d34; exact-head dedicated Dropbear and Process Actions for THIS COMMIT are pending. Entware fixture root-cause diagnostics were added separately in b5bd28563df4b00426eedad1d63a34580d548d34; Process run #47389854028 was in progress at this checkpoint. Hardware L4 NOT VERIFIED.
+
 ## 2026-12-04 — Remove optional ash builtin dependency from Entware bootstrap
 
 - `trunk/user/optware/opt-opkg-upd.sh` preflighted wget/openssl/awk/sed/grep/wc/mountpoint/mkdir/rm using optional `command -v`, breaking bootstrap on ash configurations without `CONFIG_ASH_CMDCMD`.
