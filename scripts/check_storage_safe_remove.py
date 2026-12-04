@@ -996,9 +996,6 @@ require("int final_presence = is_ftp_run();" in ftp_firewall and
         "return restart_firewall();" in ftp_firewall and
         'nvram_match("' not in ftp_firewall,
         "FTP stop cleanup must recheck current process presence before shared firewall/UPnP reconciliation")
-require("after == PROCESS_PRESENCE_ABSENT" in ftp_start_reconcile and
-        "after != PROCESS_PRESENCE_RUNNING" in ftp_start_reconcile and
-        "before == PROCESS_PRESENCE_ABSENT || daemon_started != 0" in ftp_start_reconcile and
 ftp_test_normalized = " ".join(ftp_test.split())
 require("after == PROCESS_PRESENCE_ABSENT" in ftp_start_reconcile and
         "after != PROCESS_PRESENCE_RUNNING" in ftp_start_reconcile and

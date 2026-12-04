@@ -6,38 +6,38 @@ Continue autonomous development on `main` only. For each logical task, create al
 
 ## Live branch and validation baseline
 
-- Main parent before this atomic checker/log/handoff commit: `5189155c6d13f29d425b4cd5d9ada86f2ca2f6d3`; its tree is `ec73e97c31ed9a9d3c68ad2f4db7b4c281a23443`.
-- This commit's resulting SHA is recorded as `THIS COMMIT`; resolve it from live main during the next recovery.
+- Main parent before this atomic checker/log/handoff commit: `8ca3f39c2ffc3804489ce432ddc3d64791d85e45`; its tree is `e2c1c7b2b7ff26fc42451e8deb28a4df134e315e`.
+- This commit's resulting SHA is recorded as `THIS COMMIT`; resolve it from live main next session.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (verified unchanged; immutable).
 - Default branch: `main`; connected GitHub permission includes push/admin.
-- FTP production code is unchanged by the checker/handoff follow-ups `2493909`, `0bccc01`, `5189155`, and THIS COMMIT. They progressively repaired obsolete source contracts exposed by exact-head storage Actions.
+- Production FTP code has not changed during the recent checker repairs. The storage checker is being aligned with the existing helper implementation and newline-formatted test calls, without weakening production assertions.
 
 ## Current task and findings
 
 - FTP startup remains in `run_ftp_with_start_state(int *started)`: confirmed RUNNING is idempotent; only confirmed ABSENT permits launch; UNKNOWN blocks before `/sbin/vsftpd`; the launch flag is set only after a stable daemon postcondition.
-- `start_stor_apps()` samples before/after process presence and passes the launch flag into `ftp_start_firewall_reconcile_needed()`. The shared firewall/UPnP rebuild is permitted only for final ABSENT, a known ABSENT→RUNNING transition, or a confirmed launch by this invocation.
-- The remaining checker assertion needed to recognize newline-formatted calls in `ftp_daemon_policy.c`. The prior commit used an incorrectly double-escaped Python regex; this commit switches to whitespace normalization before checking the two cases. No production C behavior or policy was changed.
+- `start_stor_apps()` passes before/after tri-state inventory and the confirmed launch flag into `ftp_start_firewall_reconcile_needed()`; UNKNOWN alone cannot authorize a global firewall/UPnP rebuild.
+- The parent checker had a Python SyntaxError because an attempted normalization edit duplicated the opening `require(`. This commit replaces the whole block atomically with a single normalized-source assignment and a single balanced assertion covering ABSENT and UNKNOWN test calls.
 
 ## Exact-head validation status
 
-- Parent `0bccc01ac29112a4594595faa2b23a335de24aa6` USB storage hotplug #47279460247 FAILED at `scripts/check_storage_safe_remove.py:999`: the C test call was split across lines, while the checker expected a literal one-line substring. Earlier FTP helper checks and storage matrix steps completed.
-- Parent AI handoff docs #47279460246 PASS. MiniUPnP UDP #47279460295, NFQUEUE #47279460426, select #47279460270, and 802.1x #47279460297 PASS.
-- Parent XY-C1 #47279460263 completed successfully, but firmware build, TRX verification and artifact upload were SKIPPED because the source change was checker/docs-only; not L3.
-- Exact-head runs for `5189155c6d13f29d425b4cd5d9ada86f2ca2f6d3` were scheduled, but the checker text was found malformed before validation could be claimed. Its run statuses must be inspected as historical results, not mistaken for validation of THIS COMMIT.
-- No local checkout/shell execution is available. Current FTP L3 and physical MIPS/router L4 remain NOT VERIFIED.
+- Parent `8ca3f39c2ffc3804489ce432ddc3d64791d85e45` USB storage hotplug #47279875176 FAILED at line 999 before source assertions ran: `SyntaxError: '(' was never closed`. The full preceding storage matrix reached the final checker stage; no production test failure was reported.
+- Parent AI handoff docs #47279875138 PASS; MiniUPnP NFQUEUE #47279875115 PASS; MiniUPnP UDP #47279875109 PASS; MiniUPnP select #47279875105 PASS; 802.1x #47279875132 PASS.
+- Parent XY-C1 #47279875623 completed successfully, but Build XY-C1, TRX verification and artifact upload were SKIPPED because no firmware production input changed. Not L3.
+- Earlier malformed-checker parent `5189155c6d13f29d425b4cd5d9ada86f2ca2f6d3` storage run #47279776490 was cancelled after this follow-up push; do not count it as PASS or FAIL.
+- No local checkout/shell execution is available. FTP L3 and physical MIPS/router L4 remain NOT VERIFIED.
 
 ## Current review and first next actions
 
 1. Fetch live main and verify the frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect exact-head USB storage hotplug for THIS COMMIT. Confirm the FTP policy tests and the full source checker pass, not just that the job completed. If any assertion fails, inspect the traceback and correct the demonstrated issue.
-3. The current slice is checker/docs-only; a skipped firmware build does not provide L3. Run firmware build/TRX/artifact validation when an actual firmware production input changes.
-4. After the storage workflow passes, continue a focused FTP daemon lifecycle review at configuration publication/failed-start rollback without repeating already completed startup, stop and firewall-gate audits.
+2. Inspect exact-head USB storage Actions for THIS COMMIT. Require the full storage matrix and `check_storage_safe_remove.py` to pass; if it fails, inspect the first traceback and repair only the confirmed issue.
+3. Confirm the current exact-SHA firmware steps. The present commit is checker/docs-only; skipped Build/TRX/artifact is not L3.
+4. Once storage passes, resume focused FTP configuration-publication and failed-start rollback review without repeating the completed tri-state startup/stop/firewall audit.
 
 ## Current stop boundary
 
 - This atomic commit changes `scripts/check_storage_safe_remove.py`, newest-first `dev_log.md`, and the live handoff. Historical notes below remain verbatim.
-- Parent SHA: `5189155c6d13f29d425b4cd5d9ada86f2ca2f6d3`; resulting commit: `THIS COMMIT`. Resolve the new SHA from live main next session.
-- Exact-head Actions for THIS COMMIT are pending. No current L3 or physical-router L4 validation is claimed.
+- Parent SHA: `8ca3f39c2ffc3804489ce432ddc3d64791d85e45`; resulting commit: `THIS COMMIT`. Resolve the new SHA from live main next session.
+- Exact-head Actions for THIS COMMIT are pending. No L3 or physical-router L4 validation is claimed.
 - Beijing date: 2026-12-04 (UTC+8).
 
 ## Historical note

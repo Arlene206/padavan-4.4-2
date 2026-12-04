@@ -1,3 +1,12 @@
+## 2026-12-04 — Repair duplicated FTP source assertion introduced during normalization
+
+- Parent: `8ca3f39c2ffc3804489ce432ddc3d64791d85e45`; checker-only correction.
+- Exact-head USB storage run #47279875176 on the parent completed the full preceding storage matrix, then Python rejected `scripts/check_storage_safe_remove.py:999` with `SyntaxError: '(' was never closed`.
+- Cause: the previous edit inserted a new normalized-source assignment and a second `require(` without replacing the old opening `require(` block. This commit replaces the entire assertion block as one unit: one normalized source variable and one balanced `require` with the ABSENT and UNKNOWN checks.
+- Exact parent-SHA Actions: AI handoff #47279875138 PASS; MiniUPnP NFQUEUE #47279875115 PASS; MiniUPnP UDP #47279875109 PASS; MiniUPnP select #47279875105 PASS; 802.1x #47279875132 PASS. XY-C1 #47279875623 completed host validation but Build XY-C1, TRX and artifact upload were SKIPPED; not L3. Storage failed only because of the checker SyntaxError, not a reported storage production test failure.
+- The corrected balanced block plus handoff/log update are THIS COMMIT. Exact-head Actions are pending. No local shell/test execution is claimed.
+- Beijing date: 2026-12-04 (UTC+8).
+
 ## 2026-12-04 — Normalize FTP policy test calls before source assertions
 
 - Parent: `5189155c6d13f29d425b4cd5d9ada86f2ca2f6d3`; checker-only follow-up, with no production C behavior change.
