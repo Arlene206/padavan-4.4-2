@@ -227,6 +227,8 @@ on:
       - "trunk/user/optware/opt-mount.sh"
       - "trunk/user/rc/src/tests/storage_operation_lock.c"
       - "trunk/user/rc/src/services_stor.c"
+      - "trunk/user/rc/src/storage_daemon_support_policy.h"
+      - "trunk/user/rc/src/tests/storage_daemon_support_policy.c"
       - "trunk/user/rc/src/storage_media_link_policy.h"
       - "trunk/user/rc/src/tests/storage_media_link_policy.c"
       - "trunk/user/rc/src/tests/usb_hotplug_event_policy.c"

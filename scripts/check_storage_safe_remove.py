@@ -2456,7 +2456,7 @@ require("Compile and run checked file and directory presence policy regression" 
 # Optional storage-app executable inspection must preserve UNKNOWN and not gate live process inventory.
 support_helper = body(storage, "storage_daemon_binary_support_status(const char *binary_path, int *supported)")
 support_policy_body = body(storage_daemon_support_policy, "storage_daemon_support_policy(")
-require("check_if_file_exist_status(binary_path, &available)" in re.sub(r"\\s+", " ", support_helper) and
+require("check_if_file_exist_status(binary_path, &available)" in re.sub(r"\s+", " ", support_helper) and
         "storage_daemon_support_policy(" in support_helper and
         "errno > 0 ? errno : EIO" in support_helper,
         "storage-app binary support must use checked file presence and normalize stat errors")

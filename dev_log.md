@@ -1,3 +1,8 @@
+## 2026-12-04 — Complete storage-daemon policy pull-request path coverage
+
+- The checked-daemon change already reached the storage workflow push filter, but the second matching path entry in the pull-request filter was left without the new policy/test paths. Completed the PR filter and normalized the source checker's whitespace compaction regex so the exact one-line checked inspection assertion is clear.
+- No product source changed; the storage workflow will validate this checker-only follow-up on its own exact head.
+
 ## 2026-12-04 — Preserve storage-daemon process state when executable inspection is uncertain
 
 - MiniDLNA, Firefly, Transmission and Aria support detection used legacy boolean `check_if_file_exist()`; EACCES/EIO could be treated as “not installed”. Worse, every `is_*_run()` gated process inventory on that executable check, and stop paths could consequently report success while a live storage-backed daemon remained active. An unlinked executable could hide a live process the same way.
