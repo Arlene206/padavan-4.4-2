@@ -661,6 +661,30 @@ test_all_value_sequence_attempts_every_write_and_preserves_first_error(void)
 }
 
 
+
+static void
+test_wan_retry_marker_clear_attempts_every_dimension(void)
+{
+	static const struct rc_wan_nvram_value values[] = {
+		{ "err", "0" }, { "route_err", "0" }, { "mtu_err", "0" }
+	};
+	struct fake_value_copy fake;
+	unsigned int i;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.fail_at = 1;
+	fake.failure_status = EACCES;
+	assert(rc_wan_nvram_set_all_values(
+		values, 3, fake_set_value, &fake) == EACCES);
+	assert(fake.calls == 3);
+	assert(strcmp(fake.copied_names[0], "err") == 0);
+	assert(strcmp(fake.copied_names[1], "route_err") == 0);
+	assert(strcmp(fake.copied_names[2], "mtu_err") == 0);
+	for (i = 0; i < 3; ++i)
+		assert(strcmp(fake.copied_values[i], "0") == 0);
+}
+
+
 static void
 test_wan_statistics_clear_attempts_every_counter(void)
 {
@@ -2802,6 +2826,7 @@ main(void)
 	test_wan6_reset_config_preserves_identity_when_required_write_fails();
 	test_wan6_reset_config_clears_identity_only_after_all_values_succeed();
 	test_all_value_sequence_attempts_every_write_and_preserves_first_error();
+	test_wan_retry_marker_clear_attempts_every_dimension();
 	test_wan_statistics_clear_attempts_every_counter();
 	test_wan_deconfig_statistics_clear_attempts_every_counter();
 	test_vpn_runtime_state_clear_attempts_every_key_and_preserves_first_error();

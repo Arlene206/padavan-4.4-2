@@ -961,15 +961,17 @@ static int
 clear_wan_state_status(void)
 {
 	static const struct rc_wan_nvram_value stats_clear_values[] = {
-		{ "err", "0" }, { "route_err", "0" }, { "mtu_err", "0" },
 		{ "uptime", "0" }, { "dltime", "0" },
 		{ "bytes_rx", "0" }, { "bytes_tx", "0" }
+	};
+	static const struct rc_wan_nvram_value retry_clear_values[] = {
+		{ "err", "0" }, { "route_err", "0" }, { "mtu_err", "0" }
 	};
 	static const struct rc_wan_nvram_value vpn_runtime_clear_values[] = {
 		{ "l2tp_wan_t", "0" }, { "vpnc_dns_t", "" },
 		{ "vpnc_dom_t", "" }
 	};
-	int unit = 0, stats_status, runtime_status;
+	int unit = 0, stats_status, runtime_status, retry_status;
 
 	/* Statistics are best-effort; do not let a counter block link teardown. */
 	stats_status = rc_wan_nvram_set_all_values(
@@ -990,7 +992,22 @@ clear_wan_state_status(void)
 		logmessage(LOGNAME,
 			   "WAN/VPN runtime state clear incomplete (status=%d)",
 			   runtime_status);
-	return runtime_status;
+
+	/*
+	 * Retry markers are control state, not optional statistics. Attempt every
+	 * dimension, but refuse to report a completed WAN teardown if any marker
+	 * could not be cleared; a stale marker would replay an obsolete lease.
+	 */
+	retry_status = rc_wan_nvram_set_all_values(
+		retry_clear_values,
+		(unsigned int)(sizeof(retry_clear_values) / sizeof(retry_clear_values[0])),
+		set_wan_unit_value_status_callback, &unit);
+	if (retry_status != 0)
+		logmessage(LOGNAME,
+			   "WAN DHCP retry-marker clear incomplete (status=%d)",
+			   retry_status);
+
+	return runtime_status != 0 ? runtime_status : retry_status;
 }
 
 static int
