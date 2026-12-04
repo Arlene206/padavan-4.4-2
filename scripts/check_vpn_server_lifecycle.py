@@ -1291,13 +1291,13 @@ require("vpn_client_nvram_read_int_status" in
         "VPN client transaction selector parser lacks bounded integer regression")
 
 client_route_builder=body(vpn_client,
-    "static int\\nvpn_client_route_lease_build_record(")
+    "static int\nvpn_client_route_lease_build_record(")
 route_nvram_begin=body(vpn_client,
-    "static int\\nvpn_client_route_nvram_begin(")
+    "static int\nvpn_client_route_nvram_begin(")
 route_nvram_get=body(vpn_client,
-    "static int\\nvpn_client_route_nvram_get(")
+    "static int\nvpn_client_route_nvram_get(")
 route_nvram_end=body(vpn_client,
-    "static int\\nvpn_client_route_nvram_end(")
+    "static int\nvpn_client_route_nvram_end(")
 ordered(client_route_builder, [
     "vpn_client_nvram_copy_snapshot(",
     '"vpnc_dgw"',
