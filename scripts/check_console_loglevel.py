@@ -21,7 +21,17 @@ def body(source, signature):
     raise AssertionError("unterminated function: " + signature)
 
 
-restore = body(rc, "nvram_restore_defaults(void)")
+restore = body(rc, "nvram_restore_defaults(int *optional_status)")
+router = body(rc, "init_router(void)")
+assert "if (!optional_status)" in restore
+assert "*optional_status = 0;" in restore
+assert "*optional_status = console_loglevel_status;" in restore
+assert "nvram_restore_defaults(&nvram_restore_optional_status)" in router
+assert "boot_services_status = nvram_restore_optional_status;" in router
+restore_status_merge = router.index("boot_services_status = nvram_restore_optional_status;")
+rwfs_status_merge = router.index("boot_services_status, rwfs_mount_status)", restore_status_merge)
+module_status_merge = router.index("boot_services_status, boot_modules_status)", rwfs_status_merge)
+assert restore_status_merge < rwfs_status_merge < module_status_merge
 compact = "".join(restore.split())
 assert '#include "console_loglevel_policy.h"' in rc
 assert 'nvram_get_checked("console_loglevel",&console_loglevel_text)' in compact
