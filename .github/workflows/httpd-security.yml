@@ -1978,10 +1978,10 @@ jobs:
           flash = body(web_ex, 'else if (!strcmp(value, " CommitFlash "))')
           restore_action = body(web_ex, 'else if (!strcmp(value, " RestoreNVRAM "))')
           wan_action = body(web_ex, "wan_action_hook(int eid")
-          int_getter = body(web_ex, "httpd_nvram_get_int_status(const char")
-          temp_set = body(web_ex, "httpd_nvram_set_int_temp_status(const char")
-          unset_status = body(web_ex, "httpd_nvram_unset_status(const char")
-          clear_group_temp = body(web_ex, "nvram_clr_group_temp(struct variable *v")
+          int_getter = body(web_ex, "static int\nhttpd_nvram_get_int_status(const char")
+          temp_set = body(web_ex, "static int\nhttpd_nvram_set_int_temp_status(const char")
+          unset_status = body(web_ex, "static int\nhttpd_nvram_unset_status(const char")
+          clear_group_temp = body(web_ex, "static int\nnvram_clr_group_temp(struct variable *v")
           lan_param = body(web_ex, "validate_nvram_lan_param(const char")
           lan_subnet = body(web_ex, "validate_nvram_lan_subnet(void")
           cgi_validate = body(web_ex, "validate_cgi(webs_t wp")
@@ -1990,8 +1990,8 @@ jobs:
           apply = body(web_ex, "validate_asp_apply(webs_t wp")
           status_log = body(web_ex, "httpd_nvram_status_log(const char *operation")
           value_matches = body(web_ex, "httpd_nvram_value_matches(const char *name")
-          set_status = body(web_ex, "httpd_nvram_set_status(const char *name")
-          set_int_status = body(web_ex, "httpd_nvram_set_int_status(const char *name")
+          set_status = body(web_ex, "static int\nhttpd_nvram_set_status(const char *name")
+          set_int_status = body(web_ex, "static int\nhttpd_nvram_set_int_status(const char *name")
 
           assert "return HTTPD_NVRAM_COMMIT_DEFERRED;" in safe
           assert "return nvram_commit();" in safe
