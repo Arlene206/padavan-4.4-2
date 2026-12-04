@@ -79,7 +79,7 @@ assert rollback.index("dnsmasq_failed_start_may_leave_daemon") < rollback.index(
     "dnsmasq_generated_state_restore_previous( files, previous, current)"
 ) < rollback.index("errno = start_errno;")
 assert "if (files && files->active)" in rollback
-assert "preserving current config and ARP state" in rollback
+assert "preserving current generated files and ARP state" in rollback
 assert "failed-start rollback links retained" in rollback
 
 # The rollback snapshot must include every generated file whose contents are
@@ -87,15 +87,15 @@ assert "failed-start rollback links retained" in rollback
 # split-DNS server file published during prepare_dns_dhcpd().
 snapshot_begin = compact(body(
     SERVICES,
-    "static int\\ndnsmasq_generated_files_snapshot_begin(",
+    "static int\ndnsmasq_generated_files_snapshot_begin(",
 ))
 snapshot_restore = compact(body(
     SERVICES,
-    "static int\\ndnsmasq_generated_files_snapshot_restore(",
+    "static int\ndnsmasq_generated_files_snapshot_restore(",
 ))
 snapshot_commit = compact(body(
     SERVICES,
-    "static void\\ndnsmasq_generated_files_snapshot_commit(",
+    "static void\ndnsmasq_generated_files_snapshot_commit(",
 ))
 assert "#define DNSMASQ_GENERATED_OUTPUT_COUNT 5" in SERVICES
 assert "#define DNSMASQ_FILE_SNAPSHOT_SET_MAX 5" in DNSMASQ_FILE_HEADER
@@ -125,7 +125,7 @@ assert "test_snapshot_set_supports_five_generated_outputs(directory);" in (
     (RC / "tests/dnsmasq_file.c").read_text()
 )
 
-start = compact(body(SERVICES, "int\\nstart_dns_dhcpd_locked(int is_ap_mode)"))
+start = compact(body(SERVICES, "int\nstart_dns_dhcpd_locked(int is_ap_mode)"))
 assert start.index("errno = 0;") < start.index('eval("/usr/sbin/dnsmasq")')
 assert "status = dnsmasq_confirm_started(launch_status)" in start
 assert "status = dnsmasq_rollback_failed_start(" in start

@@ -1586,7 +1586,7 @@ dnsmasq_generated_files_snapshot_begin(
 					     DNSMASQ_GENERATED_OUTPUT_COUNT) != 0) {
 		int saved_errno = errno ? errno : EIO;
 		logmessage(LOGNAME,
-			   "cannot snapshot static DHCP host outputs before DNSMasq preparation (errno=%d)",
+			   "cannot snapshot generated DNSMasq outputs before preparation (errno=%d)",
 			   saved_errno);
 		if (dnsmasq_file_snapshot_set_discard_retry(
 				destinations, backups,
@@ -1676,7 +1676,7 @@ dnsmasq_generated_files_snapshot_commit(
 
 /*
  * Restore previous generated files and kernel ownership after a failed
- * static-host replacement. Try all recovery steps and report the first error.
+ * generated DNSMasq state. Try all recovery steps and report the first error.
  */
 static int
 dnsmasq_generated_state_restore_previous(
@@ -1690,7 +1690,7 @@ dnsmasq_generated_state_restore_previous(
 	file_status = dnsmasq_generated_files_snapshot_restore(files);
 	if (file_status != 0) {
 		result = file_status;
-		logmessage(LOGNAME, "cannot restore previous DNSMasq static-host files (status=%d)", file_status);
+		logmessage(LOGNAME, "cannot restore previous generated DNSMasq files (status=%d)", file_status);
 	}
 	if (current) {
 		clear_status = arpbind_clear(current);
