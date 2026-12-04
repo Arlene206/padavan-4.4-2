@@ -72,6 +72,7 @@ on:
       - "trunk/user/libdisk/src/disk_initial.c"
       - "trunk/user/libdisk/src/disk_initial.h"
       - "trunk/user/libdisk/src/disk_inventory_policy.h"
+      - "trunk/user/libdisk/src/dev_info.c"
       - "trunk/user/libdisk/src/usb_info.c"
       - "trunk/user/libdisk/src/usb_inventory_policy.h"
       - "trunk/user/libdisk/src/tests/usb_inventory_policy.c"
@@ -205,6 +206,7 @@ on:
       - "trunk/user/libdisk/src/disk_initial.c"
       - "trunk/user/libdisk/src/disk_initial.h"
       - "trunk/user/libdisk/src/disk_inventory_policy.h"
+      - "trunk/user/libdisk/src/dev_info.c"
       - "trunk/user/libdisk/src/usb_info.c"
       - "trunk/user/libdisk/src/usb_inventory_policy.h"
       - "trunk/user/libdisk/src/tests/usb_inventory_policy.c"
@@ -1198,6 +1200,9 @@ jobs:
           hotplug = (rc_dir / "hotplug_stor.c").read_text()
           probe = (rc_dir / "storage_partition_probe.h").read_text()
           libdisk_dir = Path("trunk/user/libdisk/src")
+          dev_info = (libdisk_dir / "dev_info.c").read_text()
+          usb_inventory_policy = (libdisk_dir / "usb_inventory_policy.h").read_text()
+          usb_inventory_test = (libdisk_dir / "tests/usb_inventory_policy.c").read_text()
           libdisk = (libdisk_dir / "disk_initial.c").read_text()
           disk_inventory_policy = (libdisk_dir / "disk_inventory_policy.h").read_text()
           disk_inventory_test = (libdisk_dir / "tests/disk_inventory_policy.c").read_text()
@@ -1856,6 +1861,10 @@ jobs:
           assert "disk_inventory_parse_decimal" in disk_inventory_policy
           assert "UINT_MAX" in disk_inventory_policy and "ULLONG_MAX" in disk_inventory_policy
           assert " -8 0 10 sda" in disk_inventory_test and "18446744073709551616" in disk_inventory_test
+          assert '#include "usb_inventory_policy.h"' in dev_info
+          assert "usb_inventory_readlink_result_is_valid(" in dev_info
+          assert "read_error > 0 ? read_error : EIO" in usb_inventory_policy
+          assert "test_readlink_results_fail_closed" in usb_inventory_test
 
           # Safe removal stages topology first, disables every selected swap,
           # then unmounts; disk spindown is gated on a successful unmount.
@@ -2148,6 +2157,9 @@ jobs:
               "trunk/user/rc/src/storage_operation_lock.h",
               "trunk/user/rc/src/storage_partition_probe.h",
               "trunk/user/rc/src/tests/storage_partition_probe.c",
+              "trunk/user/libdisk/src/dev_info.c",
+              "trunk/user/libdisk/src/usb_inventory_policy.h",
+              "trunk/user/libdisk/src/tests/usb_inventory_policy.c",
               "trunk/user/libdisk/src/disk_initial.c",
               "trunk/user/libdisk/src/disk_inventory_policy.h",
               "trunk/user/libdisk/src/tests/disk_inventory_policy.c",

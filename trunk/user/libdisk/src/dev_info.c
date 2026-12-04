@@ -16,6 +16,7 @@
 #include "usb_info.h"
 #endif
 #include "dev_info.h"
+#include "usb_inventory_policy.h"
 
 int get_device_type_by_device(const char *device_name)
 {
@@ -57,23 +58,41 @@ char *get_blk_sd_path_by_device(const char *device_name, char *buf, int buf_size
 {
 	char sysblock_n[PATH_MAX];
 	const char *p;
-	int path_len, len;
+	ssize_t len;
+	int path_len, read_error;
 
-	if (!device_name || !buf || buf_size < 2 ||
-	    strncmp(device_name, "sd", 2) != 0 || !device_name[2])
+	if (!device_name || !buf || buf_size < 2) {
+		errno = EINVAL;
 		return NULL;
+	}
+	buf[0] = '\0';
+	if (strncmp(device_name, "sd", 2) != 0 || !device_name[2]) {
+		errno = EINVAL;
+		return NULL;
+	}
 
 	for (p = device_name + 2; *p; ++p) {
-		if (*p < 'a' || *p > 'z')
+		if (*p < 'a' || *p > 'z') {
+			errno = EINVAL;
 			return NULL;
+		}
 	}
 
 	path_len = snprintf(sysblock_n, sizeof(sysblock_n), "/sys/block/%s", device_name);
-	if (path_len < 0 || path_len >= (int)sizeof(sysblock_n))
+	if (path_len < 0) {
+		errno = EIO;
 		return NULL;
+	}
+	if (path_len >= (int)sizeof(sysblock_n)) {
+		errno = ENAMETOOLONG;
+		return NULL;
+	}
 
+	errno = 0;
 	len = readlink(sysblock_n, buf, (size_t)buf_size - 1);
-	if (len <= 0 || len >= buf_size - 1) {
+	read_error = errno;
+	if (!usb_inventory_readlink_result_is_valid(
+		    len, (size_t)buf_size - 1, read_error)) {
 		buf[0] = '\0';
 		return NULL;
 	}
