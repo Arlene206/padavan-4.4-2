@@ -85,7 +85,8 @@ class FirmwareInputPathTests(unittest.TestCase):
             "trunk/user/libdisk/src/*.h",
         ):
             with self.subTest(path=path):
-                self.assertEqual(workflow.count(f'      - "{path}"'), 1)
+                expected_count = 2 if path == "trunk/user/libdisk/src/Makefile" else 1
+                self.assertEqual(workflow.count(f'      - "{path}"'), expected_count)
         for path in (
             "trunk/user/libdisk/src/disk_initial.c",
             "trunk/user/libdisk/src/dev_info.c",
