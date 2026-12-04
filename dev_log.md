@@ -1,3 +1,10 @@
+## 2026-12-04 — Protect AP temporary blacklist reads and writes
+
+- Privileged `sh_ezscript.sh` read `/tmp/apblack.txt` for candidate matching and appended with `echo >>`, permitting a planted symlink to redirect a root-owned append. Keep the existing ephemeral location and documented operator reset command (`echo "" > /tmp/apblack.txt`).
+- Snapshot the global blacklist into the worker's private mode-0700 directory after rejecting symlinks and non-regular destinations. Match SSID/BSSID against the private mode-0600 snapshot rather than reopening the shared path for each candidate.
+- Replace direct append with a private staged copy, one appended record, mode 0600 and final `mv -f` replacement. Recheck destination before rename; rename replaces a final-component symlink instead of following it. Fail closed on symlink, directory, copy, chmod or rename errors.
+- Extend private workspace cleanup to validate and remove only four known regular files (site_survey, apc, blacklist, blacklist.update). Add tests for empty and repeated append, mode, injected rename failure, live/dangling symlinks, directory rejection, operator reset and cleanup of all private artifacts.
+- Parent main `87878fc3349bcd6ab436acac8416d820de73e24d`; exact-host AP scratch allocator validation was in progress on that SHA (Process lifecycle #47410076331). XY-C1 #47410075407 was in progress before Build #43; older #47407366307 passed Build/TRX/artifact on `808d150`, which predates private scratch changes.
 ## 2026-12-04 — Correct AP scratch allocator identity and cleanup
 
 - Review of 9fe0473e8635fff304a45e5123abba5fc120416d found the allocator used the literal "$" instead of the shell PID "$$", making all invocations share predictable path prefixes. Its recursive cleanup also lacked a path/child-type guard, and result files inherited the caller umask instead of being explicitly private.

@@ -1,26 +1,26 @@
 # Cross-session execution mandate
 
-Continue autonomous main-branch development with source-backed fixes, focused regressions, full-tree atomic commits and expected-SHA non-force updates. Startup recovery is complete; do not repeat completed audits. Keep the frozen backup immutable.
+Continue autonomous main-branch development: source-backed fixes, focused tests, full-tree atomic commits and expected-SHA non-force updates. Startup recovery complete; do not repeat completed audits. Frozen backup remains immutable.
 
 ## Current state
 
-- Main parent for the AP workspace allocator correction: 9fe0473e8635fff304a45e5123abba5fc120416d; frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- AP scan-lock fixture and all companion host checks passed on 22bafaa: Process lifecycle #47408503674, Process inventory #47408503659, AI docs #47408503702, UDP #47408503647, NFQUEUE #47408503672, select #47408503695 and 802.1x #47408503764. XY-C1 #47408503581 skipped Build/TRX/artifact because 22bafaa only changed test/docs.
-- The 9fe0473 AP scratch-workspace slice removed the two fixed global scan-output names, but review caught a PID-template typo: it used literal "$" rather than "$$". Its cleanup also used unvalidated recursive rm -rf and created result files under the restored caller umask. This commit corrects the PID-qualified name, creates result files mode 0600 while the directory is 0700, validates the exact PID-owned path before cleanup, and removes only the two known files.
-- Exact-head Actions for 9fe0473: Process inventory #47409437143 PASS, AI docs #47409437389 PASS, select #47409437376 PASS, UDP #47409437195 PASS, NFQUEUE #47409437183 PASS and 802.1x #47409437422 PASS. Process lifecycle #47409437254 and XY-C1 #47409437130 were in progress at last poll.
-- The shared AP blacklist path /tmp/apblack.txt remains a separate root-owned read/append review. Hardware/router runtime L4 NOT VERIFIED.
+- Main before AP blacklist hardening: `87878fc3349bcd6ab436acac8416d820de73e24d`; frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` unchanged.
+- AP scan-config/lock regression and migration passed on `22bafaa`: Process lifecycle #47408503674, AP steps #100/#101 PASS; Process inventory #47408503659, AI docs #47408503702, UDP #47408503647, NFQUEUE #47408503672, select #47408503695 and 802.1x #47408503764 PASS.
+- AP scratch fix `9fe0473` was corrected by `87878fc`: actual PID-qualified workspace naming, private site_survey/apc files mode 0600, safe path-scoped cleanup without recursive `rm -rf`, plus rejection tests. On exact `87878fc`, Process lifecycle run #47410076331 was still running before AP steps #100/#101, and XY-C1 #47410075407 was running before Build #43; Process inventory #47410075340 and AI docs #47410075350, UDP #47410075337, select #47410075436, 802.1x #47410075437 and NFQUEUE #47410075374 PASS.
+- XY-C1 #47407366307 passed Build #43, TRX #44 and artifact #45 on `808d150`, but predates AP private scratch changes. The exact `87878fc` XY-C1 run #47410075407 had not yet reached firmware steps.
+- Current slice hardens the remaining `/tmp/apblack.txt`: private per-worker snapshot for matching and staged atomic append instead of direct `>>`, with symlink/non-regular rejection. Preserve documented operator reset by `echo "" > /tmp/apblack.txt`. The private scratch EXIT cleanup is extended to remove the snapshot and update stage.
+- Hardware/router runtime L4 NOT VERIFIED.
 
 ## Active task
 
-Validate the corrected private AP scratch allocator and cleanup, then harden /tmp/apblack.txt without changing the documented blacklist behavior.
+Validate AP blacklist snapshot/atomic append regression, then continue source-backed firmware runtime review. Require exact-source XY-C1 Build, TRX and artifact PASS on the same SHA.
 
 ## Exact next actions
 
-1. Confirm exact-head Process lifecycle test for PID-qualified scratch allocation, mode-0600 files and safe cleanup.
-2. Require the XY-C1 run on a commit containing the corrected sh_ezscript.sh to execute and pass Build, TRX verification and artifact upload on one identical SHA.
-3. Review /tmp/apblack.txt reads/appends and operator reset semantics; add no-follow and append regressions.
-4. Keep frozen backup 72f4f157a084f8184b9597ca5bf334b8080e5807 immutable. Hardware/runtime L4 remains NOT VERIFIED.
-
+1. Require exact-head Process lifecycle AP steps #100/#101 and the new blacklist tests to pass.
+2. Require XY-C1 Build #43, TRX #44 and artifact #45 to PASS on one identical SHA containing latest `sh_ezscript.sh`.
+3. Continue independent firmware runtime review while CI is pending.
+4. Keep backup `72f4f157a084f8184b9597ca5bf334b8080e5807` immutable; L4 remains NOT VERIFIED.
 ## Historical note
 
 Everything below this divider is preserved verbatim.

@@ -109,14 +109,58 @@ ap_cleanup_scan_work_dir()
 	if [ -L /tmp ] || [ ! -d /tmp ] ||
 	   [ -L "$AP_SCAN_WORK_DIR" ] || [ ! -d "$AP_SCAN_WORK_DIR" ] ||
 	   [ -L "$AP_SCAN_WORK_DIR/site_survey" ] || [ -L "$AP_SCAN_WORK_DIR/apc" ] ||
+	   [ -L "$AP_SCAN_WORK_DIR/blacklist" ] || [ -L "$AP_SCAN_WORK_DIR/blacklist.update" ] ||
 	   { [ -e "$AP_SCAN_WORK_DIR/site_survey" ] && [ ! -f "$AP_SCAN_WORK_DIR/site_survey" ]; } ||
-	   { [ -e "$AP_SCAN_WORK_DIR/apc" ] && [ ! -f "$AP_SCAN_WORK_DIR/apc" ]; }; then
+	   { [ -e "$AP_SCAN_WORK_DIR/apc" ] && [ ! -f "$AP_SCAN_WORK_DIR/apc" ]; } ||
+	   { [ -e "$AP_SCAN_WORK_DIR/blacklist" ] && [ ! -f "$AP_SCAN_WORK_DIR/blacklist" ]; } ||
+	   { [ -e "$AP_SCAN_WORK_DIR/blacklist.update" ] && [ ! -f "$AP_SCAN_WORK_DIR/blacklist.update" ]; }; then
 		return 1
 	fi
-	rm -f "$AP_SCAN_WORK_DIR/site_survey" "$AP_SCAN_WORK_DIR/apc" || return 1
+	rm -f "$AP_SCAN_WORK_DIR/site_survey" "$AP_SCAN_WORK_DIR/apc" "$AP_SCAN_WORK_DIR/blacklist" "$AP_SCAN_WORK_DIR/blacklist.update" || return 1
 	rmdir "$AP_SCAN_WORK_DIR" || return 1
 	AP_SCAN_WORK_DIR=
 }
+
+ap_snapshot_blacklist()
+(
+	[ -n "$AP_SCAN_WORK_DIR" ] || exit 1
+	[ -d "$AP_SCAN_WORK_DIR" ] && [ ! -L "$AP_SCAN_WORK_DIR" ] || exit 1
+	[ -L /tmp ] && exit 1
+	[ -d /tmp ] || exit 1
+	[ -L /tmp/apblack.txt ] && exit 1
+	{ [ -e /tmp/apblack.txt ] && [ ! -f /tmp/apblack.txt ]; } && exit 1
+
+	if [ -f /tmp/apblack.txt ]; then
+		cat /tmp/apblack.txt > "$AP_SCAN_WORK_DIR/blacklist" || exit 1
+	else
+		: > "$AP_SCAN_WORK_DIR/blacklist" || exit 1
+	fi
+	chmod 600 "$AP_SCAN_WORK_DIR/blacklist" || exit 1
+)
+
+ap_append_blacklist_entry()
+(
+	[ -n "$AP_SCAN_WORK_DIR" ] || exit 1
+	[ -d "$AP_SCAN_WORK_DIR" ] && [ ! -L "$AP_SCAN_WORK_DIR" ] || exit 1
+	[ -L /tmp ] && exit 1
+	[ -d /tmp ] || exit 1
+	[ -L /tmp/apblack.txt ] && exit 1
+	{ [ -e /tmp/apblack.txt ] && [ ! -f /tmp/apblack.txt ]; } && exit 1
+
+	update_file="$AP_SCAN_WORK_DIR/blacklist.update"
+	if [ -f /tmp/apblack.txt ]; then
+		cat /tmp/apblack.txt > "$update_file" || exit 1
+	else
+		: > "$update_file" || exit 1
+	fi
+	printf '%s\n' "$1" >> "$update_file" || exit 1
+	chmod 600 "$update_file" || exit 1
+
+	# rename replaces a final-component symlink instead of following it.
+	[ -L /tmp/apblack.txt ] && exit 1
+	{ [ -e /tmp/apblack.txt ] && [ ! -f /tmp/apblack.txt ]; } && exit 1
+	mv -f "$update_file" /tmp/apblack.txt || exit 1
+)
 logger -t "【连接 AP】" "10秒后, 自动搜寻 ap"
 sleep 10
 ap_fenge=`nvram get ap_fenge`
@@ -140,6 +184,12 @@ if ! ap_create_scan_work_dir; then
 fi
 trap 'ap_cleanup_scan_work_dir' 0
 trap 'exit 1' HUP INT TERM
+AP_BLACKLIST_FILE="$AP_SCAN_WORK_DIR/blacklist"
+if ! ap_snapshot_blacklist; then
+	logger -t "【连接 AP】" "黑名单文件不可安全读取，本次忽略现有黑名单"
+	: > "$AP_BLACKLIST_FILE"
+	chmod 600 "$AP_BLACKLIST_FILE"
+fi
 a2=`iwconfig $radio2_apcli | awk -F'"' '/ESSID/ {print $2}'`
 a5=`iwconfig $radio5_apcli | awk -F'"' '/ESSID/ {print $2}'`
 [ "$a2" = "" -a "$a5" = "" ] && ap=1 || ap=0
@@ -292,12 +342,12 @@ if [ "$ap" = "1" ] || [ "$1" = "scan" ] ; then
 		fi
 		ap_black=`nvram get ap_black`
 		if [ "$ap_black" = "1" ] ; then
-			apblacktxt=$(grep "【SSID:$rtwlt_sta_bssid" /tmp/apblack.txt)
+			apblacktxt=$(grep "【SSID:$rtwlt_sta_bssid" "$AP_BLACKLIST_FILE")
 			if [ ! -z $apblacktxt ] ; then
 			logger -t "【连接 AP】" "当前是黑名单 $rtwlt_sta_ssid, 跳过黑名单继续搜寻"
 			ap3=1
 			else
-			apblacktxt=$(grep "【SSID:$rtwlt_sta_ssid" /tmp/apblack.txt)
+			apblacktxt=$(grep "【SSID:$rtwlt_sta_ssid" "$AP_BLACKLIST_FILE")
 			if [ ! -z $apblacktxt ] ; then
 			logger -t "【连接 AP】" "当前是黑名单 $rtwlt_sta_ssid, 跳过黑名单继续搜寻"
 			ap3=1
@@ -374,7 +424,9 @@ if [ "$ap" = "1" ] || [ "$1" = "scan" ] ; then
 				logger -t "【连接 AP】" "$ap 已连接上 $rtwlt_sta_ssid"
 				apblacktxt="$ap AP不联网列入黑名单:【Ch:""$(echo $Ch)""】【SSID:""$(echo $SSID)""】【BSSID:""$(echo $BSSID)""】【Security:""$(echo $Security)""】【Signal(%):""$(echo $Signal)""】【WMode:""$(echo $WMode)""】"
 				logger -t "【连接 AP】" "$apblacktxt"
-				echo $apblacktxt >> /tmp/apblack.txt
+				if ! ap_append_blacklist_entry "$apblacktxt"; then
+					logger -t "【连接 AP】" "无法安全更新 AP 黑名单"
+				fi
 			fi
 		fi
 		rm -f /tmp/apc.lock

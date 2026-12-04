@@ -201,6 +201,10 @@ sed -n '/^ap_create_scan_work_dir()$/,/^}/p' "$SCAN_SOURCE" |
 	sed "s|/tmp|$TMP_DIR|g" >> "$TMP_DIR/scan-config-functions.sh"
 sed -n '/^ap_cleanup_scan_work_dir()$/,/^}/p' "$SCAN_SOURCE" |
 	sed "s|/tmp|$TMP_DIR|g" >> "$TMP_DIR/scan-config-functions.sh"
+sed -n '/^ap_snapshot_blacklist()$/,/^)/p' "$SCAN_SOURCE" |
+	sed "s|/tmp|$TMP_DIR|g" >> "$TMP_DIR/scan-config-functions.sh"
+sed -n '/^ap_append_blacklist_entry()$/,/^)/p' "$SCAN_SOURCE" |
+	sed "s|/tmp|$TMP_DIR|g" >> "$TMP_DIR/scan-config-functions.sh"
 [ -s "$TMP_DIR/scan-config-functions.sh" ] || {
 	echo "could not extract AP scan-config and lock helpers" >&2
 	exit 1
@@ -375,6 +379,90 @@ if ! grep -Fq "trap 'ap_cleanup_scan_work_dir' 0" "$SCAN_SOURCE"; then
 	exit 1
 fi
 printf '%s\n' "AP scan scratch isolation and exit cleanup regression: PASS"
+
+# Snapshot and atomic blacklist replacement preserve the existing list while
+# never appending through a predictable /tmp symlink.
+AP_SCAN_WORK_DIR=
+ap_create_scan_work_dir
+rm -f "$TMP_DIR/apblack.txt"
+ap_snapshot_blacklist
+[ -f "$AP_SCAN_WORK_DIR/blacklist" ] && [ ! -s "$AP_SCAN_WORK_DIR/blacklist" ]
+[ "$(stat -c %a "$AP_SCAN_WORK_DIR/blacklist")" = 600 ]
+ap_append_blacklist_entry "first blacklist record"
+[ "$(cat "$TMP_DIR/apblack.txt")" = "first blacklist record" ]
+ap_append_blacklist_entry "second blacklist record"
+[ "$(cat "$TMP_DIR/apblack.txt")" = "$(printf '%s\n%s' 'first blacklist record' 'second blacklist record')" ]
+[ "$(stat -c %a "$TMP_DIR/apblack.txt")" = 600 ]
+
+# A failed atomic rename must preserve the old published blacklist.
+cp "$TMP_DIR/apblack.txt" "$TMP_DIR/apblack.before"
+AP_TEST_FAIL_PUBLISH_MOVE=1
+if ap_append_blacklist_entry "must not be published"; then
+	echo "AP blacklist accepted an injected rename failure" >&2
+	exit 1
+fi
+AP_TEST_FAIL_PUBLISH_MOVE=0
+cmp "$TMP_DIR/apblack.before" "$TMP_DIR/apblack.txt"
+
+# Existing and dangling symlinks, plus non-regular destinations, fail closed.
+printf '%s\n' 'protected blacklist target' > "$TMP_DIR/blacklist-protected"
+cp "$TMP_DIR/blacklist-protected" "$TMP_DIR/blacklist-protected.before"
+rm -f "$TMP_DIR/apblack.txt"
+ln -s "$TMP_DIR/blacklist-protected" "$TMP_DIR/apblack.txt"
+if ap_snapshot_blacklist; then
+	echo "AP blacklist snapshot accepted a planted symlink" >&2
+	exit 1
+fi
+if ap_append_blacklist_entry "symlink attempt"; then
+	echo "AP blacklist append accepted a planted symlink" >&2
+	exit 1
+fi
+cmp "$TMP_DIR/blacklist-protected.before" "$TMP_DIR/blacklist-protected"
+[ -L "$TMP_DIR/apblack.txt" ]
+rm -f "$TMP_DIR/apblack.txt"
+
+ln -s "$TMP_DIR/blacklist-missing" "$TMP_DIR/apblack.txt"
+if ap_snapshot_blacklist; then
+	echo "AP blacklist snapshot accepted a dangling symlink" >&2
+	exit 1
+fi
+if ap_append_blacklist_entry "dangling attempt"; then
+	echo "AP blacklist append accepted a dangling symlink" >&2
+	exit 1
+fi
+[ -L "$TMP_DIR/apblack.txt" ] && [ ! -e "$TMP_DIR/blacklist-missing" ]
+rm -f "$TMP_DIR/apblack.txt"
+
+mkdir "$TMP_DIR/apblack.txt"
+if ap_snapshot_blacklist; then
+	echo "AP blacklist snapshot accepted a directory" >&2
+	exit 1
+fi
+if ap_append_blacklist_entry "directory attempt"; then
+	echo "AP blacklist append accepted a directory" >&2
+	exit 1
+fi
+[ -d "$TMP_DIR/apblack.txt" ]
+rmdir "$TMP_DIR/apblack.txt"
+
+# Operator reset remains supported: the empty regular file yields an empty
+# snapshot and the next append starts a fresh list.
+: > "$TMP_DIR/apblack.txt"
+ap_snapshot_blacklist
+[ ! -s "$AP_SCAN_WORK_DIR/blacklist" ]
+ap_append_blacklist_entry "after operator reset"
+[ "$(cat "$TMP_DIR/apblack.txt")" = "after operator reset" ]
+
+ap_cleanup_scan_work_dir
+[ -z "$AP_SCAN_WORK_DIR" ]
+[ ! -e "$TMP_DIR/apblack-work" ]
+rm -f "$TMP_DIR/apblack.txt" "$TMP_DIR/apblack.before" "$TMP_DIR/blacklist-protected" "$TMP_DIR/blacklist-protected.before"
+if grep -Fq '>> /tmp/apblack.txt' "$SCAN_SOURCE" ||
+   grep -Fq 'grep "【SSID:$rtwlt_sta_bssid" /tmp/apblack.txt' "$SCAN_SOURCE"; then
+	echo "AP worker still reads or appends directly to the global blacklist" >&2
+	exit 1
+fi
+printf '%s\n' "AP blacklist snapshot and atomic append regression: PASS"
 
 # Guard the caller contract too: a lock loser must return before the owner-only
 # cleanup path at the bottom of connAPSite.
