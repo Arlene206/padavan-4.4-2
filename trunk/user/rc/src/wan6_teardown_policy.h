@@ -1,6 +1,8 @@
 #ifndef WAN6_TEARDOWN_POLICY_H
 #define WAN6_TEARDOWN_POLICY_H
 
+#include <errno.h>
+
 /*
  * Select the interface that actually owns the IPv6 state being torn down.
  * The saved runtime interface is authoritative while it still exists because
@@ -72,6 +74,29 @@ wan6_interface_presence_status(int ifindex, int probe_errno, int *present)
 	if (probe_errno == ENODEV || probe_errno == ENXIO)
 		return 0;
 	return probe_errno > 0 ? probe_errno : EIO;
+}
+
+
+/* Preserve the service's pre-stop restore intent when IPv6 is toggled. */
+static inline int
+wan6_lltd_restart_config_status(int read_status, int configured_enabled,
+                                int *restart_enabled)
+{
+	if (!restart_enabled)
+		return EINVAL;
+	*restart_enabled = 0;
+	if (read_status != 0)
+		return read_status;
+	if (configured_enabled != 0 && configured_enabled != 1)
+		return EINVAL;
+	*restart_enabled = configured_enabled;
+	return 0;
+}
+
+static inline int
+wan6_lltd_restart_after_stop(int restart_enabled, int stop_status)
+{
+	return restart_enabled == 1 && stop_status == 0;
 }
 
 #endif /* WAN6_TEARDOWN_POLICY_H */

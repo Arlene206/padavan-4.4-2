@@ -77,6 +77,21 @@ re = restart.index("if (ipv6_type_status != 0)", rr)
 rl = restart.index("dnsmasq_lifecycle_lock_acquire(", re)
 assert rr < re < rl
 
+lltd_reader = function_body(net6, "ipv6_lltd_restart_enabled_status(int *enabled)")
+assert 'nvram_get_checked("lltd_enable", &value)' in lltd_reader
+assert "rc_wan_nvram_read_status(api_result, saved_errno)" in lltd_reader
+assert 'rc_wan_nvram_match_status(read_status, NULL, "1", enabled)' in lltd_reader
+assert 'if (api_result == 0)' in lltd_reader
+lltd_preflight = restart.index("ipv6_lltd_restart_enabled_status(")
+lltd_config_policy = restart.index("wan6_lltd_restart_config_status(", lltd_preflight)
+lltd_config_error = restart.index("if (lltd_config_status != 0)", lltd_config_policy)
+lltd_lock = restart.index("dnsmasq_lifecycle_lock_acquire(", lltd_config_error)
+lltd_stop = restart.index("stop_lltd()", lltd_lock)
+assert lltd_preflight < lltd_config_policy < lltd_config_error < lltd_lock < lltd_stop
+assert "return lltd_config_status;" in restart[lltd_config_error:lltd_lock]
+assert 'nvram_match("lltd_enable", "1")' not in restart
+assert "wan6_lltd_restart_after_stop(lltd_restart_enabled," in restart
+
 up = function_body(wan6, "int wan6_up(char *wan_ifname, int unit)")
 ur = up.index("get_ipv6_type_status(")
 ue = up.index("if (status != 0)", ur)
@@ -84,7 +99,11 @@ us = up.index("stop_dhcp6c(", ue)
 assert ur < ue < us and "return status;" in up[ue:us]
 
 wan6_teardown_policy = (ROOT / "trunk/user/rc/src/wan6_teardown_policy.h").read_text()
-wan6_teardown_test = (ROOT / "trunk/user/rc/src/tests/wan6_teardown_policy.c").read_text()
+
+assert "wan6_lltd_restart_config_status(" in wan6_teardown_policy
+assert "wan6_lltd_restart_after_stop(" in wan6_teardown_policy
+assert "test_lltd_restart_configuration_is_fail_closed" in wan6_teardown_test
+assert "test_lltd_restart_requires_successful_prior_stop" in wan6_teardown_testwan6_teardown_test = (ROOT / "trunk/user/rc/src/tests/wan6_teardown_policy.c").read_text()
 down = function_body(wan6, "int wan6_down(char *wan_ifname, int unit)")
 down_compact = "".join(down.split())
 ds = down_compact.index("stop_dhcp6c(")

@@ -119,6 +119,40 @@ test_missing_selected_interface_needs_no_previous_cleanup(void)
 		NULL, NULL, "sit0") == 0);
 }
 
+
+static void
+test_lltd_restart_configuration_is_fail_closed(void)
+{
+	int restart_enabled = 9;
+
+	assert(wan6_lltd_restart_config_status(0, 1, &restart_enabled) == 0);
+	assert(restart_enabled == 1);
+	assert(wan6_lltd_restart_config_status(0, 0, &restart_enabled) == 0);
+	assert(restart_enabled == 0);
+
+	restart_enabled = 9;
+	assert(wan6_lltd_restart_config_status(EACCES, 1,
+		&restart_enabled) == EACCES);
+	assert(restart_enabled == 0);
+	assert(wan6_lltd_restart_config_status(EIO, 0,
+		&restart_enabled) == EIO);
+	assert(restart_enabled == 0);
+	assert(wan6_lltd_restart_config_status(0, 2,
+		&restart_enabled) == EINVAL);
+	assert(restart_enabled == 0);
+	assert(wan6_lltd_restart_config_status(0, 1, NULL) == EINVAL);
+}
+
+static void
+test_lltd_restart_requires_successful_prior_stop(void)
+{
+	assert(wan6_lltd_restart_after_stop(1, 0) == 1);
+	assert(wan6_lltd_restart_after_stop(0, 0) == 0);
+	assert(wan6_lltd_restart_after_stop(1, EIO) == 0);
+	assert(wan6_lltd_restart_after_stop(0, EIO) == 0);
+	assert(wan6_lltd_restart_after_stop(2, 0) == 0);
+}
+
 static void
 test_interface_presence_probe_distinguishes_absence_from_errors(void)
 {
@@ -167,6 +201,8 @@ main(void)
 	test_sit_interface_is_not_treated_as_previous_native_interface();
 	test_missing_selected_interface_needs_no_previous_cleanup();
 	test_interface_presence_probe_distinguishes_absence_from_errors();
-	puts("WAN IPv6 teardown selection policy: PASS");
+	test_lltd_restart_configuration_is_fail_closed();
+	test_lltd_restart_requires_successful_prior_stop();
+	puts("WAN IPv6 teardown and LLTD restore policy: PASS");
 	return 0;
 }

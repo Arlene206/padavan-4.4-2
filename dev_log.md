@@ -1,3 +1,10 @@
+## 2026-12-03 — Snapshot LLTD restore intent before IPv6 teardown
+
+- `full_restart_ipv6()` stopped LLTD during IPv6 mode changes, then used legacy `nvram_match("lltd_enable", "1")` after other teardown/reconfiguration. A checked NVRAM read failure collapses to false, so a previously enabled LLTD daemon could remain stopped without an error.
+- The restart path now reads `lltd_enable` with `nvram_get_checked()` before acquiring the DNSMasq lock or stopping services. Read failure aborts before teardown; a missing key keeps the legacy disabled default. The captured restore intent, not a later lossy read, controls LLTD restart after a confirmed successful stop.
+- Added policy regressions for checked configuration errors/invalid states and for stop-success gating. The existing IPv6 service-type workflow already compiles `wan6_teardown_policy.c` with GNU89, ASan and UBSan and checks `net6.c` integration.
+- No local firmware or physical-router test is claimed; exact-head Actions status must be inspected after commit.
+
 ## 2026-12-03 — Preserve checked iNIC radio state during VLAN restart
 
 - `switch_config_vlan(0)` previously used `get_mlme_radio_rt()` after programming the runtime VLAN table. That legacy getter maps NVRAM backend errors to zero, so an unreadable radio state was treated as radio-off and the iNIC switch isolation reset was silently skipped.

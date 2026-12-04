@@ -39,8 +39,30 @@
 #include "service_start_status.h"
 #include "ipv6_cleanup_policy.h"
 #include "ipv6_global_conf_policy.h"
+#include "wan6_teardown_policy.h"
+#include "wan_nvram_status_policy.h"
 
 #if defined (USE_IPV6)
+
+static int
+ipv6_lltd_restart_enabled_status(int *enabled)
+{
+	char *value = NULL;
+	int api_result, saved_errno, read_status;
+
+	if (!enabled)
+		return EINVAL;
+	*enabled = 0;
+	errno = 0;
+	api_result = nvram_get_checked("lltd_enable", &value);
+	saved_errno = errno;
+	read_status = rc_wan_nvram_read_status(api_result, saved_errno);
+	if (read_status != 0)
+		return rc_wan_nvram_match_status(read_status, NULL, "1", enabled);
+	if (api_result == 0)
+		value = "";
+	return rc_wan_nvram_match_status(0, value, "1", enabled);
+}
 
 int init_ipv6(void)
 {
@@ -196,6 +218,8 @@ full_restart_ipv6(int ipv6_type_old)
 	int dnsmasq_lock, dnsmasq_lock_errno;
 	int restart_status = 0, operation_status, lock_release_status;
 	int httpd_stop_status = 0, lltd_stop_status = 0;
+	int lltd_config_status, lltd_configured_enabled = 0;
+	int lltd_restart_enabled = 0;
 #if defined (APP_NFSD)
 	int nfs_stop_status;
 #endif
@@ -211,6 +235,22 @@ full_restart_ipv6(int ipv6_type_old)
 	ipv6_toggled = ((ipv6_type == IPV6_DISABLED ||
 			 ipv6_type_old == IPV6_DISABLED) &&
 			(ipv6_type != ipv6_type_old)) ? 1 : 0;
+
+	/* Snapshot LLTD's restore intent before stopping any service. */
+	if (ipv6_toggled) {
+		lltd_config_status = ipv6_lltd_restart_enabled_status(
+			&lltd_configured_enabled);
+		lltd_config_status = wan6_lltd_restart_config_status(
+			lltd_config_status, lltd_configured_enabled,
+			&lltd_restart_enabled);
+		if (lltd_config_status != 0) {
+			errno = lltd_config_status;
+			logmessage(LOGNAME,
+				   "IPv6 restart refused: cannot read LLTD restore configuration (status=%d)",
+				   lltd_config_status);
+			return lltd_config_status;
+		}
+	}
 
 	/*
 	 * Serialize the IPv6-only DNSMasq configuration changes with watchdog and
@@ -457,7 +497,8 @@ full_restart_ipv6(int ipv6_type_old)
 			restart_status = rc_first_service_start_status(restart_status,
 									operation_status);
 		}
-		if (lltd_stop_status == 0 && nvram_match("lltd_enable", "1")) {
+		if (wan6_lltd_restart_after_stop(lltd_restart_enabled,
+						 lltd_stop_status)) {
 			operation_status = start_lltd();
 			if (operation_status != 0)
 				logmessage(LOGNAME, "IPv6 restart could not restart LLTD (status=%d)",
