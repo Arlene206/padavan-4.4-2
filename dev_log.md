@@ -1,3 +1,8 @@
+## 2026-12-04 — Remove duplicated live prefix from session handoff
+
+- Corrected an accidental handoff-history splice that duplicated the previous live session prefix after the historical divider. Preserved the historical archive beginning with the 2026-12-03 TAR numeric parsing entry; only `SESSION_HANDOFF.md` structure/status wording changed.
+- The current NVRAM transaction audit #47258067734 on `4620e73acf76a4d68f33ba5d6153d1cefa34480e` was IN_PROGRESS and AI handoff validation #47258067736 was SUCCESS at the time of this documentation correction.
+
 ## 2026-12-04 — Align NVRAM boundary audit with PID 1 optional signal status
 
 - NVRAM transaction boundary audit #47257027661 on `bd5897df4d79812da29eb167a61efea03cbb3134` ran its NVRAM C regressions successfully, then the repository-wide scanner returned two stale PID 1 source-contract failures: it still expected `if(!sigusr1_status)` and the old one-argument `init_signals(&usr1_handler_status)` call. The scanner reported `RAW_USERLAND_BYPASS_COUNT: 0`, scanned 5,104 userland and 44,114 kernel source files, and passed the kernel NVRAM single-value ioctl snapshot contract; no bypass finding was reported.
