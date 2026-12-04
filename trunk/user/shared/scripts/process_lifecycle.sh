@@ -5,7 +5,6 @@ pl_process_state()
 {
     pl_name="$1"
     [ -n "$pl_name" ] || return 2
-    command -v pidof >/dev/null 2>&1 || return 2
     if pl_pid_output=$(pidof "$pl_name" 2>/dev/null); then pl_pid_status=0; else pl_pid_status=$?; fi
     case "$pl_pid_status" in
         0)
@@ -23,7 +22,6 @@ pl_process_state()
             if [ ! -d "$pl_proc_root" ] || [ ! -r "$pl_proc_root" ] || [ ! -x "$pl_proc_root" ]; then
                 return 2
             fi
-            command -v ls >/dev/null 2>&1 || return 2
             pl_proc_listing=$(ls -1 "$pl_proc_root" 2>/dev/null) || return 2
             # An empty or non-PID-only listing is not a complete procfs
             # inventory. A live PID namespace always exposes at least PID 1.
@@ -211,7 +209,6 @@ pl_process_snapshot()
     [ "$#" -eq 1 ] || return 2
     pl_snapshot_name="$1"
     [ -n "$pl_snapshot_name" ] || return 2
-    command -v pidof >/dev/null 2>&1 || return 2
     if pl_snapshot_pids=$(pidof "$pl_snapshot_name" 2>/dev/null); then
         pl_snapshot_pid_status=0
     else
@@ -364,10 +361,6 @@ pl_process_pattern_procfs_state()
     [ -n "$pl_pattern_scan_pattern" ] || return 2
     pl_pattern_scan_root=${PL_PROC_ROOT:-/proc}
     [ -d "$pl_pattern_scan_root" ] && [ -r "$pl_pattern_scan_root" ] || return 2
-    command -v ls >/dev/null 2>&1 || return 2
-    command -v awk >/dev/null 2>&1 || return 2
-    command -v tr >/dev/null 2>&1 || return 2
-    command -v grep >/dev/null 2>&1 || return 2
 
     pl_pattern_scan_entries=$(ls -1 "$pl_pattern_scan_root" 2>/dev/null) || return 2
     [ -n "$pl_pattern_scan_entries" ] || return 2
@@ -440,7 +433,6 @@ pl_process_pattern_state()
 {
     pl_pattern="$1"
     [ -n "$pl_pattern" ] || return 2
-    command -v pgrep >/dev/null 2>&1 || return 2
 
     if pl_pattern_pids=$(pgrep -f "$pl_pattern" 2>/dev/null); then
         [ -n "$pl_pattern_pids" ] || return 2

@@ -67,6 +67,7 @@ shutils = read("trunk/user/shared/src/shutils.c")
 shutils_header = read("trunk/user/shared/src/shutils.h")
 package_makefile = read("trunk/user/dns-forwarder/Makefile")
 launcher_script = read("trunk/user/dns-forwarder/dns-forwarder.sh")
+process_lifecycle_helper = read("trunk/user/shared/scripts/process_lifecycle.sh")
 forwarder_core = read("trunk/user/dns-forwarder/dns-forwarder-1.2.1/hev-dns-forwarder.c")
 session_io_policy = read("trunk/user/dns-forwarder/dns-forwarder-1.2.1/hev-dns-session-io-policy.h")
 session_io_test = read("trunk/user/dns-forwarder/tests/hev_dns_session_io_policy.c")
@@ -127,6 +128,8 @@ assert '127)' in function_body(launcher_script, "dns_forwarder_lifecycle_lock_ex
 assert 'return 127' in function_body(launcher_script, "dns_forwarder_lifecycle_lock_execute()")
 assert 'command() { return 127; }' in lifecycle_test
 assert 'flock() { return 127; }' in lifecycle_test
+assert "command -v" not in process_lifecycle_helper
+assert "command() { return 127; }" in lifecycle_test
 assert "pidof dns-forwarder" in launcher_script
 assert "dns_forwarder_process_state()" in launcher_script
 assert 'PROCESS_LIFECYCLE_LIB="/usr/lib/process_lifecycle.sh"' in launcher_script
