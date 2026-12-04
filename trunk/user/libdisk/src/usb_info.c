@@ -740,11 +740,11 @@ usb_info_t *get_usb_info(void)
 		{
 		case 'T':
 			if (usb_inventory_parse_unsigned_field(
-				    line, "Prnt=", 10, INT_MAX, 0, &parent_value) != 0 ||
+				    line, "Prnt=", 10, 127, 0, &parent_value) != 0 ||
 			    usb_inventory_parse_unsigned_field(
-				    line, "Port=", 10, INT_MAX, 0, &port_value) != 0 ||
+				    line, "Port=", 10, 127, 0, &port_value) != 0 ||
 				    usb_inventory_parse_unsigned_field(
-				    line, "Dev#=", 10, INT_MAX, 0, &devnum_value) != 0) {
+				    line, "Dev#=", 10, 127, 0, &devnum_value) != 0) {
 				read_error = 1;
 				snapshot_errno = errno ? errno : EPROTO;
 				break;

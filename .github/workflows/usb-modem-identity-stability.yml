@@ -415,6 +415,12 @@ jobs:
           assert "test_usb_endpoint_directory_names_are_strict" in usb_inventory_test
           assert "ferror(fp)" in endpoint_scan and "closedir(interface_dir)" in endpoint_scan
           assert "test_usb_endpoint_attributes_require_exact_hex_byte" in usb_inventory_test
+          usb_topology_scan = body(usb_info, "usb_info_t *get_usb_info(void)")
+          topology_compact = "".join(usb_topology_scan.split())
+          assert 'line,"Prnt=",10,127,0,&parent_value' in topology_compact
+          assert 'line,"Port=",10,127,0,&port_value' in topology_compact
+          assert 'line,"Dev#=",10,127,0,&devnum_value' in topology_compact
+          assert "test_usb_bus_integer_fields_are_strict" in usb_inventory_test
           assert "if (has_int_pipe < 0)" in hotplug
           assert "(has_int_pipe == 1) ? 1 : 0" in hotplug
           assert "DEVICE_TYPE_MODEM_WDM" in dev_info_header

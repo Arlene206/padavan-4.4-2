@@ -71,6 +71,19 @@ test_usb_bus_integer_fields_are_strict(void)
 		row, "Dev#=", 10, 127, 0, &value) == 0);
 	assert(value == 7);
 
+	errno = 0;
+	assert(usb_inventory_parse_unsigned_field(
+		"T: Prnt=128 ", "Prnt=", 10, 127, 0, &value) == -1);
+	assert(errno == ERANGE);
+	errno = 0;
+	assert(usb_inventory_parse_unsigned_field(
+		"T: Port=128 ", "Port=", 10, 127, 0, &value) == -1);
+	assert(errno == ERANGE);
+	errno = 0;
+	assert(usb_inventory_parse_unsigned_field(
+		"T: Dev#=128 ", "Dev#=", 10, 127, 0, &value) == -1);
+	assert(errno == ERANGE);
+
 	assert(usb_inventory_parse_unsigned_field(
 		"T: Port=01 ", "Port=", 10, 1, 0, &value) == 0);
 	assert(value == 1);
