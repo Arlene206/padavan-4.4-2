@@ -1,28 +1,46 @@
 # Cross-session execution mandate
 
-Continue main-only engineering with focused source fixes, GNU89 regressions, exact-SHA Actions validation and durable handoffs. Frozen backup is immutable. Do not force-push, create working branches or use PRs for development.
+Keep working on `main` with small atomic source fixes, focused regressions, exact-SHA Actions verification and durable handoffs. The backup branch is frozen. Never force-push. Do not repeat completed audits unless new evidence requires it.
 
 ## Current repository state
 
-- Parent before this atomic checker correction: `85448a499bc6c026f9e0423b6c88d4680cc77939`; corrected country-display source assertion, dev log and handoff are committed together as `THIS COMMIT`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only). Legacy PR #1 remains closed.
-- Production chain: `8b0c869` fixes five incomplete factory EEPROM reads; `a19fbc1` fixes WPS PIN write status/NULL handling; `d46dc11` applies factory MAC/country/PIN validators to Ralink CLI getters/setters. Concurrent MTD commits `a5735fd` and `85448a4` add/adjust restore transaction and archive path tests; preserve them.
-- EEPROM run #47315911379 on `d46dc11` had GNU89 policy compile/run PASS but source integration checker FAIL because its country-display assertion matched the first erased-state "Undefined" printf. Production code is correctly ordered; this checker-only failure is fixed in `THIS COMMIT`.
-- On `d46dc11`, confirmed PASS: Ralink config #47315911317, AP/router #47315911463, AI docs #47315911339, 802.1x #47315911431, MiniUPnP select #47315911408, UDP #47315911325, wireless radio #47315911315 and NFQUEUE #47315911477. HTTPD #47315911481, Process inventory #47315911411, Process lifecycle #47315911326, NVRAM #47315911502 and XY-C1 #47315911482 were in progress at last poll.
-- XY-C1 #47315911482 on `d46dc11`: Build in progress; TRX and artifact pending. Do not claim L3 without all three same-SHA steps succeeding.
+- Main at handoff preparation: `48d5da706b27bb970d3cd8602c51c70074a725dc`.
+- Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (frozen; do not update).
+- Latest main commit message: `(message unavailable)`.
+- No local router build, device deployment or physical hardware L4 validation is claimed.
 
-## Exact next actions
+## Newly completed in this session
 
-1. Poll Actions for `THIS COMMIT`; confirm EEPROM GNU89 and corrected caller checker pass. Investigate other failures from job logs and fix them.
-2. Poll XY-C1 #47314492386 (`8b0c869`), #47315054983 (`a19fbc1`) and #47315911482 (`d46dc11`) for final Build/TRX/artifact outcomes. L3 is per exact source SHA only.
-3. Continue with a distinct, evidence-based defect from the roadmap; do not repeat WAN, DNSMasq, console-status, EEPROM read/write or current factory CLI validation slices.
-4. Before each write fetch live `main`, build complete blobs/tree/commit, and update with `force:false` plus exact `expected_sha`. Preserve concurrent commits; never touch backup.
+### MTD restore and BusyBox archive regression integration
 
-## Validation limits
+- Commit `a5735fd0c4c2eaf7e2f8e35871b03c844603eb80` adds the existing `mtd_storage_restore_transaction.sh` regression to the MTD workflow's push/PR path filters, shell syntax gate and test execution.
+- The same workflow now compiles and runs `safe_extract_path.c` as GNU89 with `-Wall -Wextra -Werror` and AddressSanitizer/UBSan. The path filters include `safe_extract_path.h`, `data_extract_all.c` and the regression test so changes to the extraction guard cannot silently skip the gate.
+- `scripts/check_mtd_storage_save.py` now checks the restore test, symlink regression, archive path guard, symlink/hardlink target validation, expected traversal cases, and workflow path/test integration.
+- A follow-up checker-only commit softened a brittle test-source phrase check to the portable case-insensitive symlink coverage contract. Current main above includes this correction.
+- These are regression/integration improvements. They are not a claim that a tar extraction vulnerability was found or that physical router restore was tested.
 
-- No local compiler or firmware build is claimed.
-- `d46dc11` host EEPROM policy tests passed, but its integration checker had a false-negative assertion corrected here. Other listed Actions passed; remaining jobs and XY-C1 were pending at last poll.
-- Physical-router L4 remains NOT VERIFIED.
+## Exact-SHA CI observations
+
+Current-main relevant Actions:
+- AI handoff documentation contract #47316210558 in_progress/pending; validate-handoff-records=in_progress
+
+Initial MTD integration commit `a5735fd0c4c2eaf7e2f8e35871b03c844603eb80`:
+- AI handoff documentation contract #47315729630 completed/success; validate-handoff-records=success
+
+Earlier validated work remains:
+- Nested storage unmount-order fix `81d206c5ee0fddadadd13100464cc6fa7e328d2c`: USB storage hotplug regression PASS; exact-input XY-C1 firmware Build, TRX verification and artifact upload PASS.
+- DNSMasq five-output rollback `1bd4cd2fa0369b0355ba009560b36865415a362d`, with source-check and workflow contract corrections through `3955321003c9861115a5e8683e83d52e7abaeaf1`; DNSMasq lifecycle, workflow-size guard and AI-handoff docs checks passed on the corrected workflow SHA.
+- WAN independent cleanup aggregation and retry-marker cleanup were validated on their exact commits in the previous handoff history.
+- Hardware L4 remains NOT VERIFIED.
+
+## First actions for the next session
+
+1. Inspect the exact current-main MTD run above and confirm both the restore transaction test and BusyBox archive path-safety compile/run step. Fix any failure rather than assuming PASS.
+2. Check XY-C1 for the latest firmware-input SHA; claim L3 only after Build XY-C1, TRX verification and artifact upload all pass on that exact input.
+3. Continue with a fresh, independently confirmed source defect from the roadmap or codebase. Do not repeat the five-output DNSMasq snapshot or nested-mount ordering audits.
+4. For every write, fetch the live main SHA and current tree; create all blobs and one complete tree/commit; update with `force:false` and `expected_sha`. Reconcile any race. Never touch the backup branch.
+
+---
 
 ## Historical note
 

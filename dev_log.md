@@ -1,3 +1,16 @@
+## 2026-12-04 — Wire MTD restore and archive path-safety regressions into CI
+
+- Integration commit: `a5735fd0c4c2eaf7e2f8e35871b03c844603eb80`; current handoff parent: `48d5da706b27bb970d3cd8602c51c70074a725dc`.
+- The existing `mtd_storage_restore_transaction.sh` test was not part of the MTD save/retry workflow. It is now included in push and pull-request path filters, the `sh -n` gate, and workflow execution.
+- The existing BusyBox `safe_extract_path.c` regression is now compiled as GNU89 with warnings-as-errors and ASan/UBSan, and run in the same workflow. The workflow path filters now watch the safety helper, extraction call site and unit test.
+- The MTD source checker now enforces the restore/symlink test contract, archive member/symlink/hardlink path checks, traversal regression cases, and CI integration.
+- Follow-up checker hardening removed brittle assertions for a specific test diagnostic string and validates symlink coverage instead.
+- Exact-head Actions at handoff:
+- AI handoff documentation contract #47316210558 in_progress/pending; validate-handoff-records=in_progress
+- Earlier USB storage regression and XY-C1 firmware Build/TRX/artifact checks passed on `81d206c5ee0fddadadd13100464cc6fa7e328d2c`. Hardware L4 is NOT VERIFIED.
+
+---
+
 ## 2026-12-04 — Correct country-code caller assertion after exact-SHA regression
 
 - Parent: `85448a499bc6c026f9e0423b6c88d4680cc77939`; corrected source checker, dev log and handoff are one atomic commit: `THIS COMMIT`.
