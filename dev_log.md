@@ -1,3 +1,14 @@
+## 2026-12-03 — Serialize the canonical B-WAN table initializer
+
+- Follow-up source tracing corrected the earlier missing-initializer diagnosis: `ioctl_mt762x.c` includes `ioctl.c`, and the included common `fill_bridge_members()` already populates all seven B-WAN modes and seeds U-Boot VID 1/2 pool bits. The earlier commits added a second copy of that table rather than discovering a missing mapping.
+- The real ordering hazard is that `raether_probe()` publishes the netdevice with `register_netdev()` before it calls `esw_ioctl_init()`. An early `ei_open()` can therefore reach `esw_ioctl_init_post()` before the probe's common initializer. The MTK ESW init-post path now calls the canonical helper as a fallback.
+- The common helper is now idempotent under the existing `esw_access_mutex`: the first caller fills the matrix and pool markers; concurrent or subsequent calls do not rewrite state that the switch callbacks/ioctls may already be reading. Teardown resets the initialized flag for a later probe.
+- The Switch CLI source contract checks all eleven canonical port/rule entries, U-Boot VID markers, serialized one-time initialization, both call paths, and the register-netdevice-before-ESW-init order. The duplicate table and duplicate source contract were removed.
+
+## 2026-12-03 — Propagate MTK ESW startup configuration failures
+
+- `ei_open()` previously discarded the return value of `esw_ioctl_init_post()` and continued with `forward_config()`, queue startup and interrupt enable. It now stores the status and enters its existing `fail_open` cleanup before forwarding setup on any switch initialization error. The Switch CLI source contract pins that error gate before `forward_config()`.
+
 ## 2026-12-03 — Propagate MTK ESW startup configuration failures
 
 - `ei_open()` called `esw_ioctl_init_post()` but discarded its return value, then continued with `forward_config()`, started the Ethernet queue and enabled interrupts. The MTK ESW initializer already returns checked MDIO/register failures from bridge-mask, MAC-enable, VLAN and IGMP configuration; ignoring them could bring up the interface with a partially programmed switch after the open path had explicitly detected an error.

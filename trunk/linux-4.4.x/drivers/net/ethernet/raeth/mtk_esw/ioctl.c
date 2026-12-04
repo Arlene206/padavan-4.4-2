@@ -9,8 +9,14 @@
 
 extern void (*esw_link_status_hook)(u32 port_id, int port_link);
 
+static int g_bwan_member_initialized;
+
 static void fill_bridge_members(void)
 {
+	mutex_lock(&esw_access_mutex);
+	if (g_bwan_member_initialized)
+		goto out;
+
 #if defined (CONFIG_MT7530_GSW)
 	set_bit(1, g_vlan_pool);
 	set_bit(2, g_vlan_pool); // VID2 filled on U-Boot
@@ -45,6 +51,10 @@ static void fill_bridge_members(void)
 	g_bwan_member[SWAPI_WAN_BRIDGE_LAN1_LAN2_LAN3][LAN_PORT_2].rule = SWAPI_VLAN_RULE_WAN_LAN2;
 	g_bwan_member[SWAPI_WAN_BRIDGE_LAN1_LAN2_LAN3][LAN_PORT_3].bwan = 1;
 	g_bwan_member[SWAPI_WAN_BRIDGE_LAN1_LAN2_LAN3][LAN_PORT_3].rule = SWAPI_VLAN_RULE_WAN_LAN3;
+
+	g_bwan_member_initialized = 1;
+out:
+	mutex_unlock(&esw_access_mutex);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////
@@ -318,6 +328,9 @@ int esw_ioctl_init(void)
 void esw_ioctl_uninit(void)
 {
 	esw_link_status_hook = NULL;
+	mutex_lock(&esw_access_mutex);
+	g_bwan_member_initialized = 0;
+	mutex_unlock(&esw_access_mutex);
 
 #if defined (CONFIG_RAETH_ESW_IGMP_SNOOP_SW)
 	igmp_sn_uninit();

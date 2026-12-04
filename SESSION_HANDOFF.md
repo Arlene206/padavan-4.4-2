@@ -6,35 +6,34 @@ Resume from live repository state; do not repeat completed audits. For each logi
 
 ## Repository state
 
-- Parent for current MTK ESW startup-error propagation fix: `7e8acaceaba9b23d81d00caa6456a679b8793bb2`.
+- Parent for the current B-WAN initializer consolidation: `7b0457b8e44c4488f658ad8e40c1d5c875b8e8ee`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- `aeb7b6057a60e6075e8f66d3350e829d0a0fd39b` restores the seven MTK ESW B-WAN bridge membership rows, initialized before the first bridge mask/VLAN configuration.
-- `b43f8d619ba09055e6941b66db63a77588b40fcc` restores CONFIG_MT7530_GSW U-Boot VID 1/2 software-pool markers.
-- `abed2fd36f6fce2666e51518000374d995650a24` adds contract assertions for all eleven membership/rule assignments across seven modes.
-- `7e8acaceaba9b23d81d00caa6456a679b8793bb2` fixes the mapping test extractor to match the actual multiline `static void / esw_fill_bridge_members(void)` declaration.
-- Manual source-contract verification on `7e8acac` returned PASS: eleven port/rule mappings, exact assignment counts, VID 1/2 pool initialization, and initialization-before-mask ordering. This was a local source-text verification only, not an executed Actions workflow.
-- Exact-head Actions for `aeb7b60`, `b43f8d6`, `abed2fd`, and `7e8acac` returned no Actions workflow runs. Each SHA has only a queued Cloudflare Workers/Pages check suite with zero check runs at the last poll; do not report these checks as PASS.
-- On `79de34bdc032522f7d485f4384bf24d6839d64d1`: AI handoff #47239173696, MiniUPnP select #47239173679, NFQUEUE #47239173694, UDP #47239173693, 802.1x #47239173736, NVRAM #47239173791 and Workflow Size Guard #47239173737 completed successfully. Switch CLI #47239173802 and XY-C1 Firmware Validation #47239173714 remained in progress at the last poll; the runner jobs had no published step output/log yet.
-- Earlier Switch CLI #47238351424 on `04ceb0d` failed on positive rollback callback status normalization. `79de34b` fixes that exact assertion, but its Switch CLI exact-head run remained pending at the last poll.
-- Current defect: `ei_open()` discarded the return value of `esw_ioctl_init_post()`, even though that initializer propagates MDIO/register failures, then continued into forwarding configuration and interface activation.
+- `04ceb0d350e784e51622762ea963e83238e39c04` fixes VLAN-create rollback bookkeeping so port-only restore failure cannot mark a successfully restored VLAN row for later deletion.
+- `79de34bdc032522f7d485f4384bf24d6839d64d1` normalizes positive rollback callback statuses before diagnostics. Exact Switch CLI #47239173802 and XY-C1 #47239173714 remained in progress at the last poll; the other listed tests passed.
+- The commits `aeb7b6057a60e6075e8f66d3350e829d0a0fd39b`, `b43f8d619ba09055e6941b66db63a77588b40fcc`, `abed2fd36f6fce2666e51518000374d995650a24`, and `7e8acaceaba9b23d81d00caa6456a679b8793bb2` introduced a duplicate B-WAN member matrix and its source contract. A subsequent read of the full translation unit proved that `ioctl_mt762x.c` includes `ioctl.c`; the included `fill_bridge_members()` already assigned all seven bridge modes and U-Boot VID 1/2 bits. The original “no mapping initializer exists” diagnosis was incorrect.
+- Corrected finding: `raether_probe()` calls `register_netdev()` before `esw_ioctl_init()`. A netdevice open can reach `esw_ioctl_init_post()` during that publication window. The production helper is therefore being consolidated to one canonical implementation, callable from both init paths and protected by the existing ioctl mutex plus an initialized flag. Subsequent opens will not rewrite a table potentially used by callbacks or ioctls.
+- `7b0457b8e44c4488f658ad8e40c1d5c875b8e8ee` separately fixes a confirmed ignored-status defect: `ei_open()` now aborts through `fail_open` if `esw_ioctl_init_post()` returns a hardware configuration error.
+- Exact-head Actions on `7b0457b`: no GitHub Actions runs were created; the commit has only a queued Cloudflare Workers/Pages check suite (#127758861182) with zero checks. Do not report CI PASS.
+- On `79de34b`: AI handoff #47239173696, MiniUPnP select #47239173679, NFQUEUE #47239173694, UDP #47239173693, 802.1x #47239173736, NVRAM #47239173791 and Workflow Size Guard #47239173737 completed successfully. Switch CLI #47239173802 and XY-C1 Firmware Validation #47239173714 remained `in_progress`, with no published job steps/logs at the last poll.
+- Earlier Switch CLI #47238351424 on `04ceb0d` failed the positive rollback-status normalization assertion; `79de34b` contains the correction but its Switch CLI run remains pending.
 
-## Active task — fail interface open when MTK ESW initialization fails
+## Active task — single canonical, idempotent B-WAN membership initialization
 
-- `esw_ioctl_init_post()` returns checked hardware configuration errors from bridge isolation, MAC enable, VLAN configuration and IGMP setup.
-- The previous caller ignored the return value and continued to `forward_config()`, queue startup and interrupt enable. That could expose an interface with partially configured switch state.
-- The current patch stores the result in `err` and jumps to the existing `fail_open` cleanup before forwarding setup on error.
-- The Switch CLI source contract loads `raether.c`, extracts `ei_open()`, and verifies failure is routed to `fail_open` before `forward_config()`.
+- Existing included `ioctl.c::fill_bridge_members()` is the canonical mapping definition. It maps all eleven physical port/rule pairs across LAN1, LAN2, LAN3, LAN4, LAN3+LAN4, LAN1+LAN2 and LAN1+LAN2+LAN3, and seeds VID 1/2 when `CONFIG_MT7530_GSW` is enabled.
+- The netdevice is published before the common `esw_ioctl_init()` path. The MTK `esw_ioctl_init_post()` path also calls the canonical helper to cover an early ndo_open.
+- To avoid racing or rewriting the matrix on subsequent opens, the helper uses `esw_access_mutex` and a one-time initialized flag. `esw_ioctl_uninit()` resets that flag on teardown. The duplicate mapping table is removed.
+- The Switch CLI source contract checks the canonical mapping, VID pool seeding, idempotent lock/flag, common init and early-open paths, teardown reset, and probe publication ordering.
 
 ## Verification boundary
 
-- No Actions result is claimed for the B-WAN mapping or test commits because no run was created for their exact SHAs at the last poll.
-- `79de34b` Switch CLI and XY-C1 remain pending at the last poll; its other listed checks passed.
-- The current source fix has not yet been executed by Actions.
-- XY-C1 firmware/TRX and physical-router L4 remain NOT VERIFIED for the new MTK ESW changes.
+- The manual source-order check for `7b0457b` passed: `ei_open()` tests the switch-init result and branches to `fail_open` before `forward_config()`. This was source inspection, not Actions.
+- The current initializer consolidation has not yet been executed by GitHub Actions; no host, cross-build, firmware/TRX or physical-router result is claimed.
+- The exact `79de34b` Switch CLI and XY-C1 runs are still pending at the last poll.
+- Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Poll exact-head Switch CLI Actions for the current startup-error propagation commit, along with the outstanding `79de34b` Switch CLI and XY-C1 runs. Inspect any completed logs. Continue with a separate proven MTK ESW reliability defect if the workflows remain pending; do not claim unexecuted tests as PASS.
+Poll exact-head Switch CLI for the initializer consolidation and the outstanding `79de34b` Switch CLI/XY-C1 runs. Inspect completed logs. Continue only with a distinct, source-proven reliability issue; do not repeat the VLAN rollback or B-WAN mapping audits.
 
 ## Documentation anti-churn guard
 
