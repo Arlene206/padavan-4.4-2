@@ -6,6 +6,7 @@
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/types.h>
 
 #ifndef PATH_MAX
 #define PATH_MAX 4096
@@ -22,10 +23,49 @@
 #ifndef CONFIG_FILE_SYNC_UNLINKAT
 #define CONFIG_FILE_SYNC_UNLINKAT(directory_fd, name, flags) unlinkat((directory_fd), (name), (flags))
 #endif
+#ifndef CONFIG_FILE_SYNC_OPEN
+#define CONFIG_FILE_SYNC_OPEN(path, flags) open((path), (flags))
+#endif
+#ifndef CONFIG_FILE_SYNC_OPENAT
+#define CONFIG_FILE_SYNC_OPENAT(directory_fd, path, flags, mode) \
+	openat((directory_fd), (path), (flags), (mode))
+#endif
 
 /* Retry transient interruption without treating it as a durability success. */
 #define CONFIG_FILE_SYNC_MAX_EINTR_RETRIES 8U
 #define CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES 8U
+
+/* Directory opens are part of the privileged path walk; retry only EINTR. */
+static inline int
+config_file_open_with_retry(const char *path, int flags)
+{
+	unsigned int interruptions = 0;
+
+	for (;;) {
+		int fd = CONFIG_FILE_SYNC_OPEN(path, flags);
+
+		if (fd >= 0 || errno != EINTR ||
+		    interruptions >= CONFIG_FILE_SYNC_MAX_EINTR_RETRIES)
+			return fd;
+		++interruptions;
+	}
+}
+
+static inline int
+config_file_openat_with_retry(int directory_fd, const char *path,
+			      int flags, mode_t mode)
+{
+	unsigned int interruptions = 0;
+
+	for (;;) {
+		int fd = CONFIG_FILE_SYNC_OPENAT(directory_fd, path, flags, mode);
+
+		if (fd >= 0 || errno != EINTR ||
+		    interruptions >= CONFIG_FILE_SYNC_MAX_EINTR_RETRIES)
+			return fd;
+		++interruptions;
+	}
+}
 
 static inline int
 config_file_unlink_staged(const char *path)
@@ -69,9 +109,10 @@ config_file_create_staged_at(int directory_fd, char *stage_name,
 			errno = ENAMETOOLONG;
 			return -1;
 		}
-		fd = openat(directory_fd, stage_name,
-			    O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC,
-			    0600);
+		fd = config_file_openat_with_retry(
+			directory_fd, stage_name,
+			O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC,
+			(mode_t)0600);
 		if (fd >= 0)
 			return fd;
 		if (errno != EEXIST)
@@ -149,8 +190,9 @@ config_file_open_parent_dir(const char *target_path, char *target_name,
 	errno = ENOTSUP;
 	return -1;
 #else
-	directory_fd = open(path_copy[0] == '/' ? "/" : ".",
-			    O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+	directory_fd = config_file_open_with_retry(
+		path_copy[0] == '/' ? "/" : ".",
+		O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
 #endif
 	if (directory_fd < 0)
 		return -1;
@@ -200,8 +242,9 @@ config_file_open_parent_dir(const char *target_path, char *target_name,
 		if (strcmp(component, ".") == 0)
 			continue;
 
-		next_fd = openat(directory_fd, component,
-				 O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+		next_fd = config_file_openat_with_retry(
+			directory_fd, component,
+			O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC, (mode_t)0);
 		if (next_fd < 0)
 			goto failed;
 		if (close(directory_fd) != 0) {

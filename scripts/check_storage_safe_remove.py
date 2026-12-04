@@ -2677,9 +2677,22 @@ require("Compile and run checked storage-daemon binary support regression" in st
 config_sync_header = read("trunk/user/rc/src/config_file_sync.h")
 config_sync_test = read("trunk/user/rc/src/tests/config_file_sync_parent_path.c")
 parent_guard = config_sync_header.index('if (strcmp(component, "..") == 0)')
-parent_openat = config_sync_header.index("next_fd = openat(directory_fd, component,", parent_guard)
+parent_openat = config_sync_header.index("next_fd = config_file_openat_with_retry(", parent_guard)
 require(parent_guard < parent_openat,
-        "config-file path walker must reject '..' before openat()")
+        "config-file path walker must reject '..' before retrying openat()")
+require("directory_fd = config_file_open_with_retry(" in config_sync_header and
+        "next_fd = config_file_openat_with_retry(" in config_sync_header and
+        "fd = config_file_openat_with_retry(" in config_sync_header and
+        "CONFIG_FILE_SYNC_OPEN(path, flags)" in config_sync_header and
+        "CONFIG_FILE_SYNC_OPENAT(directory_fd, path, flags, mode)" in config_sync_header,
+        "config-file directory and staged-file opens must use bounded EINTR retry wrappers")
+for marker in ("test_parent_directory_opens_retry_eintr",
+               "test_parent_directory_open_retry_budget_is_bounded",
+               "test_staged_openat_retries_eintr_with_private_mode",
+               "CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 1U",
+               "#define CONFIG_FILE_SYNC_OPENAT config_sync_test_openat"):
+    require(marker in config_sync_test,
+            "config-file EINTR retry regression missing " + marker)
 for token in (
     "test_normalized_safe_parent_components",
     "test_intermediate_parent_components_are_rejected",
