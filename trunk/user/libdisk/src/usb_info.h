@@ -77,6 +77,7 @@ extern char *get_usb_serial(const char *usb_port_id, char *buf, const int buf_si
 extern char *get_usb_interface_class(const char *usb_interface_id, char *buf, const int buf_size);
 extern char *get_usb_interface_subclass(const char *usb_interface_id, char *buf, const int buf_size);
 extern int  get_usb_interface_numendpoints(const char *usb_interface_id);
+/* Returns 1 for an interrupt endpoint, 0 for none, -1 for incomplete sysfs data. */
 extern int  get_usb_interface_Int_endpoint(const char *usb_interface_id);
 extern int  get_usb_devnum(const char *usb_port_id);
 extern int  get_usb_interface_number(const char *usb_port_id);

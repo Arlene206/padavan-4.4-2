@@ -168,6 +168,46 @@ test_usb_sysfs_numeric_attributes_are_strict(void)
 	assert(errno == EINVAL);
 }
 
+static void
+test_usb_endpoint_attributes_require_exact_hex_byte(void)
+{
+	unsigned long attributes = 99;
+
+	assert(usb_inventory_parse_endpoint_attributes("03\n", &attributes) == 0);
+	assert(attributes == 0x03);
+	assert(usb_inventory_parse_endpoint_attributes("02\r\n", &attributes) == 0);
+	assert(attributes == 0x02);
+	assert(usb_inventory_parse_endpoint_attributes("aF", &attributes) == 0);
+	assert(attributes == 0xaf);
+	assert(usb_inventory_parse_endpoint_attributes("00\n", &attributes) == 0);
+	assert(attributes == 0x00);
+
+	errno = 0;
+	assert(usb_inventory_parse_endpoint_attributes("03junk\n", &attributes) == -1);
+	assert(errno == EPROTO);
+	errno = 0;
+	assert(usb_inventory_parse_endpoint_attributes("03\njunk", &attributes) == -1);
+	assert(errno == EPROTO);
+	errno = 0;
+	assert(usb_inventory_parse_endpoint_attributes("3\n", &attributes) == -1);
+	assert(errno == EPROTO);
+	errno = 0;
+	assert(usb_inventory_parse_endpoint_attributes("003\n", &attributes) == -1);
+	assert(errno == EPROTO);
+	errno = 0;
+	assert(usb_inventory_parse_endpoint_attributes("0g\n", &attributes) == -1);
+	assert(errno == EPROTO);
+	errno = 0;
+	assert(usb_inventory_parse_endpoint_attributes("", &attributes) == -1);
+	assert(errno == EPROTO);
+	errno = 0;
+	assert(usb_inventory_parse_endpoint_attributes(NULL, &attributes) == -1);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(usb_inventory_parse_endpoint_attributes("03", NULL) == -1);
+	assert(errno == EINVAL);
+}
+
 static int
 scan_usb_bus_text(const char *contents, int root_port_mask, int port_swap)
 {
@@ -261,6 +301,7 @@ main(void)
 	test_usb_bus_integer_fields_are_strict();
 	test_usb_sysfs_numeric_attributes_are_strict();
 	test_usb_bus_presence_scans_complete_topology();
-	puts("USB inventory, readlink, numeric and complete bus presence policies: PASS");
+	test_usb_endpoint_attributes_require_exact_hex_byte();
+	puts("USB inventory, bus presence and strict endpoint attribute policies: PASS");
 	return 0;
 }

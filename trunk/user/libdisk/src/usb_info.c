@@ -456,57 +456,143 @@ char *get_usb_interface_subclass(const char *usb_interface_id, char *buf, const 
 
 int get_usb_interface_Int_endpoint(const char *usb_interface_id)
 {
-	FILE *fp;
-	char interface_path[128], bmAttributes_file[270], buf[8], *ptr;
+	FILE *fp = NULL;
+	char interface_path[128], attributes_path[270];
+	char endpoint_count_text[16], buf[16], *ptr;
 	DIR *interface_dir = NULL;
 	struct dirent *end_name;
-	int bNumEndpoints, end_count, got_Int = 0;
+	unsigned long endpoint_count, attributes;
+	int path_len, actual_endpoints = 0, got_int = 0;
+	int result = -1, saved_errno = 0, close_errno, close_status;
+	int ch;
 
-	// Get bNumEndpoints.
-	bNumEndpoints = get_usb_interface_numendpoints(usb_interface_id);
-	if (bNumEndpoints <= 0){
-		usb_dbg("(%s): No endpoints: %d.\n", usb_interface_id, bNumEndpoints);
+	if (!is_valid_sysfs_component(usb_interface_id)) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (!get_usb_param(usb_interface_id, "bNumEndpoints",
+			   endpoint_count_text, sizeof(endpoint_count_text)))
+		return -1;
+	if (usb_inventory_parse_decimal_attribute(
+		    endpoint_count_text, 255, &endpoint_count) != 0)
+		return -1;
+	if (endpoint_count == 0) {
+		errno = 0;
 		return 0;
 	}
 
-	snprintf(interface_path, sizeof(interface_path), "%s/%s", USB_DEVICE_PATH, usb_interface_id);
-	if((interface_dir = opendir(interface_path)) == NULL){
-		usb_dbg("(%s): Fail to open dir: %s.\n", usb_interface_id, interface_path);
-		return 0;
+	path_len = snprintf(interface_path, sizeof(interface_path),
+			    "%s/%s", USB_DEVICE_PATH, usb_interface_id);
+	if (path_len < 0) {
+		errno = EIO;
+		return -1;
+	}
+	if (path_len >= (int)sizeof(interface_path)) {
+		errno = ENAMETOOLONG;
+		return -1;
+	}
+	interface_dir = opendir(interface_path);
+	if (!interface_dir) {
+		if (!errno)
+			errno = EIO;
+		return -1;
 	}
 
-	end_count = 0;
-	while((end_name = readdir(interface_dir)) != NULL){
-		if(strncmp(end_name->d_name, "ep_", 3))
+	for (;;) {
+		errno = 0;
+		end_name = readdir(interface_dir);
+		if (!end_name) {
+			if (errno)
+				saved_errno = errno;
+			break;
+		}
+		if (strncmp(end_name->d_name, "ep_", 3) != 0)
 			continue;
+		if (!is_valid_sysfs_component(end_name->d_name)) {
+			saved_errno = EINVAL;
+			break;
+		}
 
-		++end_count;
-
-		snprintf(bmAttributes_file,sizeof(bmAttributes_file), "%s/%s/bmAttributes", interface_path, end_name->d_name);
-
-		if((fp = fopen(bmAttributes_file, "r")) == NULL){
-			usb_dbg("(%s): Fail to open file: %s.\n", usb_interface_id, bmAttributes_file);
-			continue;
+		++actual_endpoints;
+		if ((unsigned long)actual_endpoints > endpoint_count) {
+			saved_errno = EPROTO;
+			break;
+		}
+		path_len = snprintf(attributes_path, sizeof(attributes_path),
+				    "%s/%s/bmAttributes", interface_path,
+				    end_name->d_name);
+		if (path_len < 0) {
+			saved_errno = EIO;
+			break;
+		}
+		if (path_len >= (int)sizeof(attributes_path)) {
+			saved_errno = ENAMETOOLONG;
+			break;
+		}
+		fp = fopen(attributes_path, "r");
+		if (!fp) {
+			saved_errno = errno ? errno : EIO;
+			break;
 		}
 
 		memset(buf, 0, sizeof(buf));
+		errno = 0;
 		ptr = fgets(buf, sizeof(buf), fp);
-		fclose(fp);
-		if(ptr == NULL) {
-			closedir(interface_dir);
-			return 0;
+		if (!ptr) {
+			saved_errno = (ferror(fp) && errno) ? errno : EIO;
+		} else {
+			if (!strchr(buf, '\n')) {
+				errno = 0;
+				ch = fgetc(fp);
+				if (ch != EOF)
+					saved_errno = EOVERFLOW;
+				else if (ferror(fp))
+					saved_errno = errno ? errno : EIO;
+			}
+			if (ferror(fp) && !saved_errno)
+				saved_errno = errno ? errno : EIO;
+			if (!saved_errno &&
+			    usb_inventory_parse_endpoint_attributes(buf, &attributes) != 0)
+				saved_errno = errno ? errno : EPROTO;
 		}
 
-		if(!strncmp(buf, "03", 2)){
-			got_Int = 1;
+		errno = 0;
+		close_status = fclose(fp);
+		close_errno = errno;
+		fp = NULL;
+		if (close_status != 0 && !saved_errno)
+			saved_errno = close_errno ? close_errno : EIO;
+		if (saved_errno)
 			break;
-		}
-		else if(end_count == bNumEndpoints)
-			break;
+
+		if ((attributes & 0x03UL) == 0x03UL)
+			got_int = 1;
 	}
-	closedir(interface_dir);
 
-	return got_Int;
+	if (!saved_errno && (unsigned long)actual_endpoints != endpoint_count)
+		saved_errno = EIO;
+	if (fp) {
+		errno = 0;
+		close_status = fclose(fp);
+		close_errno = errno;
+		fp = NULL;
+		if (close_status != 0 && !saved_errno)
+			saved_errno = close_errno ? close_errno : EIO;
+	}
+	errno = 0;
+	close_status = closedir(interface_dir);
+	close_errno = errno;
+	interface_dir = NULL;
+	if (close_status != 0 && !saved_errno)
+		saved_errno = close_errno ? close_errno : EIO;
+
+	if (saved_errno) {
+		errno = saved_errno;
+		return -1;
+	}
+	result = got_int;
+	errno = 0;
+	return result;
 }
 
 int isSerialNode(const char *device_name)

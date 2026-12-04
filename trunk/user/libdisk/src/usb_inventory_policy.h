@@ -261,4 +261,57 @@ usb_inventory_scan_bus_presence(FILE *stream, int root_port_mask,
 	return found;
 }
 
+/*
+ * bmAttributes is emitted by sysfs as a two-digit hexadecimal byte. Parse
+ * the whole scalar so a valid "03" prefix cannot hide trailing garbage.
+ */
+static inline int
+usb_inventory_parse_endpoint_attributes(const char *text,
+                                         unsigned long *attributes)
+{
+	const unsigned char *p;
+	unsigned long value = 0;
+	unsigned int digits = 0;
+
+	if (!text || !attributes) {
+		errno = EINVAL;
+		return -1;
+	}
+	p = (const unsigned char *)text;
+	while (*p) {
+		unsigned int digit;
+
+		if (*p >= '0' && *p <= '9')
+			digit = (unsigned int)(*p - '0');
+		else if (*p >= 'a' && *p <= 'f')
+			digit = (unsigned int)(*p - 'a') + 10;
+		else if (*p >= 'A' && *p <= 'F')
+			digit = (unsigned int)(*p - 'A') + 10;
+		else
+			break;
+		if (digits >= 2) {
+			errno = EPROTO;
+			return -1;
+		}
+		value = value * 16 + digit;
+		++digits;
+		++p;
+	}
+	if (digits != 2) {
+		errno = EPROTO;
+		return -1;
+	}
+	if (*p == '\r')
+		++p;
+	if (*p == '\n')
+		++p;
+	if (*p != '\0') {
+		errno = EPROTO;
+		return -1;
+	}
+	*attributes = value;
+	errno = 0;
+	return 0;
+}
+
 #endif

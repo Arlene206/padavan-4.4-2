@@ -7,6 +7,8 @@ on:
       - "trunk/user/libdisk/src/dev_info.c"
       - "trunk/user/libdisk/src/dev_info.h"
       - "trunk/user/libdisk/src/usb_info.c"
+      - "trunk/user/libdisk/src/usb_inventory_policy.h"
+      - "trunk/user/libdisk/src/tests/usb_inventory_policy.c"
       - "trunk/user/rc/src/hotplug_usb.c"
       - "trunk/user/rc/src/common_ex.c"
       - "trunk/user/rc/src/file_presence_policy.h"
@@ -106,6 +108,8 @@ on:
       - "trunk/user/libdisk/src/dev_info.c"
       - "trunk/user/libdisk/src/dev_info.h"
       - "trunk/user/libdisk/src/usb_info.c"
+      - "trunk/user/libdisk/src/usb_inventory_policy.h"
+      - "trunk/user/libdisk/src/tests/usb_inventory_policy.c"
       - "trunk/user/rc/src/hotplug_usb.c"
       - "trunk/user/rc/src/common_ex.c"
       - "trunk/user/rc/src/file_presence_policy.h"
@@ -311,6 +315,9 @@ jobs:
           dev_info = (libdisk / "dev_info.c").read_text()
           dev_info_header = (libdisk / "dev_info.h").read_text()
           usb_info = (libdisk / "usb_info.c").read_text()
+          usb_inventory_policy = (libdisk / "usb_inventory_policy.h").read_text()
+          usb_inventory_test = (libdisk / "tests/usb_inventory_policy.c").read_text()
+          endpoint_scan = body(usb_info, "int get_usb_interface_Int_endpoint(")
           hotplug = (rc / "hotplug_usb.c").read_text()
           wan_network = (rc / "net_wan.c").read_text()
           shared = Path("trunk/user/shared/src")
@@ -392,6 +399,12 @@ jobs:
           ):
               assert marker in retry_test and marker + "();" in retry_test
 
+          assert "usb_inventory_parse_endpoint_attributes(" in endpoint_scan
+          assert "actual_endpoints != endpoint_count" in endpoint_scan
+          assert "ferror(fp)" in endpoint_scan and "closedir(interface_dir)" in endpoint_scan
+          assert "test_usb_endpoint_attributes_require_exact_hex_byte" in usb_inventory_test
+          assert "if (has_int_pipe < 0)" in hotplug
+          assert "(has_int_pipe == 1) ? 1 : 0" in hotplug
           assert "DEVICE_TYPE_MODEM_WDM" in dev_info_header
           classify = body(dev_info, "get_device_type_by_device(")
           assert "isWDMNode(device_name)" in classify
@@ -926,6 +939,8 @@ jobs:
               "trunk/user/libdisk/src/dev_info.c",
               "trunk/user/libdisk/src/dev_info.h",
               "trunk/user/libdisk/src/usb_info.c",
+              "trunk/user/libdisk/src/usb_inventory_policy.h",
+              "trunk/user/libdisk/src/tests/usb_inventory_policy.c",
               "trunk/user/rc/src/hotplug_usb.c",
               "trunk/user/rc/src/modem_sg_module_policy.h",
               "trunk/user/rc/src/tests/modem_sg_module_policy.c",

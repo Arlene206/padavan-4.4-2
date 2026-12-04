@@ -763,11 +763,19 @@ int mdev_tty_main(int argc, char **argv)
 		goto out_unlock;
 	}
 	has_int_pipe = get_usb_interface_Int_endpoint(usb_interface_id);
+	if (has_int_pipe < 0) {
+		usb_dbg("(%s): USB endpoint inventory is incomplete; refusing modem metadata.\n",
+			device_name);
+		if (modem_node_file_remove(MODEM_NODE_DIR, device_name) != 0)
+			usb_dbg("(%s): Failed to remove stale TTY metadata.\n", device_name);
+		metadata_status = 1;
+		goto out_unlock;
+	}
 
 	// Publish root-managed metadata through atomic replacement.
 	data_len = snprintf(node_data, sizeof(node_data),
 			    "pref=%d\ndevnum=%d\nportid=%s\n",
-			    (has_int_pipe) ? 1 : 0, devnum, usb_port_id);
+			    (has_int_pipe == 1) ? 1 : 0, devnum, usb_port_id);
 	publish_status = modem_node_file_publish_identity(
 		MODEM_NODE_DIR, device_name, node_data,
 		data_len >= 0 && data_len < (int)sizeof(node_data));
