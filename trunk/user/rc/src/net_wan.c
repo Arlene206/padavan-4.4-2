@@ -5767,17 +5767,30 @@ wan_up_internal_with_route_status(char *wan_ifname, int unit,
 		logmessage(LOGNAME, "WAN Internet monitor notification incomplete (status=%d)", route_status);
 
 	/* Only invoke the optional hook with a complete, stable IPv4 snapshot. */
-	if (check_if_file_exist(script_postw)) {
-		if (wan_addr_status != 0) {
+	{
+		int post_script_exists = 0;
+		int post_script_check_status = check_if_file_exist_status(
+			script_postw, &post_script_exists);
+
+		if (post_script_check_status < 0)
+			post_script_check_status = errno > 0 ? errno : EIO;
+		if (post_script_check_status != 0) {
+			status = route_status_accumulate(status, post_script_check_status);
 			logmessage(LOGNAME,
-				   "skipping WAN post-up script because the IPv4 address snapshot is invalid (status=%d)",
-				   wan_addr_status);
-		} else {
-			route_status = eval(script_postw, "up", wan_ifname, wan_addr);
-			status = route_status_accumulate(status, route_status);
-			if (route_status != 0)
-				logmessage(LOGNAME, "WAN post-up script incomplete on %s (status=%d)",
-					   wan_ifname, route_status);
+				   "cannot inspect WAN post-up script %s (status=%d)",
+				   script_postw, post_script_check_status);
+		} else if (post_script_exists) {
+			if (wan_addr_status != 0) {
+				logmessage(LOGNAME,
+					   "skipping WAN post-up script because the IPv4 address snapshot is invalid (status=%d)",
+					   wan_addr_status);
+			} else {
+				route_status = eval(script_postw, "up", wan_ifname, wan_addr);
+				status = route_status_accumulate(status, route_status);
+				if (route_status != 0)
+					logmessage(LOGNAME, "WAN post-up script incomplete on %s (status=%d)",
+						   wan_ifname, route_status);
+			}
 		}
 	}
 #if defined(APP_ZEROTIER)
@@ -6145,13 +6158,26 @@ wan_down_internal(char *wan_ifname, int unit, int is_static)
 			   "WAN statistics snapshot clear incomplete for unit %d (status=%d); teardown continues",
 			   unit, statistics_status);
 
-	/* Call the optional post-WAN hook and preserve its exit status. */
-	if (check_if_file_exist(script_postw)) {
-		route_status = eval(script_postw, "down", wan_ifname, wan_addr);
-		status = route_status_accumulate(status, route_status);
-		if (route_status != 0)
-			logmessage(LOGNAME, "WAN post-down script incomplete on %s (status=%d)",
-				   wan_ifname, route_status);
+	/* Call the optional post-WAN hook and preserve inspection/exit status. */
+	{
+		int post_script_exists = 0;
+		int post_script_check_status = check_if_file_exist_status(
+			script_postw, &post_script_exists);
+
+		if (post_script_check_status < 0)
+			post_script_check_status = errno > 0 ? errno : EIO;
+		if (post_script_check_status != 0) {
+			status = route_status_accumulate(status, post_script_check_status);
+			logmessage(LOGNAME,
+				   "cannot inspect WAN post-down script %s (status=%d)",
+				   script_postw, post_script_check_status);
+		} else if (post_script_exists) {
+			route_status = eval(script_postw, "down", wan_ifname, wan_addr);
+			status = route_status_accumulate(status, route_status);
+			if (route_status != 0)
+				logmessage(LOGNAME, "WAN post-down script incomplete on %s (status=%d)",
+					   wan_ifname, route_status);
+		}
 	}
 	pppoemwan_status = get_nvram_match_checked_status(
 		"pppoemwan_enable", "1", &pppoemwan_enabled);
@@ -6808,12 +6834,24 @@ notify_on_internet_state_changed(int has_internet, long elapsed)
 			return action_status;
 	}
 
-	if (check_if_file_exist(script_inet)) {
-		hook_status = doSystem("%s %d %ld", script_inet, has_internet, elapsed);
-		if (hook_status != 0)
+	{
+		int script_exists = 0;
+		int script_check_status = check_if_file_exist_status(
+			script_inet, &script_exists);
+
+		if (script_check_status < 0)
+			script_check_status = errno > 0 ? errno : EIO;
+		if (script_check_status != 0) {
 			logmessage(LOGNAME,
-				   "internet state hook failed (state=%d, elapsed=%ld, wait status=%d)",
-				   has_internet, elapsed, hook_status);
+				   "cannot inspect internet state hook %s (status=%d)",
+				   script_inet, script_check_status);
+		} else if (script_exists) {
+			hook_status = doSystem("%s %d %ld", script_inet, has_internet, elapsed);
+			if (hook_status != 0)
+				logmessage(LOGNAME,
+					   "internet state hook failed (state=%d, elapsed=%ld, wait status=%d)",
+					   has_internet, elapsed, hook_status);
+		}
 	}
 
 	return action_status;

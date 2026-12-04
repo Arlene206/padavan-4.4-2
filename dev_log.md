@@ -1,3 +1,10 @@
+## 2026-12-04 — Propagate unexpected stat failures for WAN user hooks
+
+- Audited the remaining legacy boolean file-presence consumers in `net_wan.c`. The optional WAN post-up, post-down and Internet-state hooks used `check_if_file_exist()`, which maps every `stat()` failure to “absent”; permission, I/O and other unexpected errors therefore silently skipped the hook.
+- Replaced all three checks with `check_if_file_exist_status()`. Missing paths and non-regular files retain the existing optional/no-op behavior; unexpected inspection errors are logged explicitly. WAN up/down add inspection failures to the existing first-error route status while continuing independent work. Internet-state notification keeps its existing action-status return contract and reports inspection failures without changing event retry behavior.
+- Extended the WAN route integration gate to require checked presence, the WAN-up/down status aggregation, confirmed-existence execution, and absence of the legacy boolean calls. Existing `file_presence_policy.c` tests cover ENOENT/ENOTDIR optional absence and EACCES/EIO propagation; existing route tests cover hook execution error aggregation.
+- Local compiler is unavailable in this session; exact-head WAN route and XY-C1 Actions are required for validation. Hardware L4 remains NOT VERIFIED.
+
 ## 2026-12-04 — Align XUPnPD stop integration contract with tri-state lifecycle
 
 - Review of the repaired process checker found a second stale XUPnPD assertion in its later stop-wrapper section: it required the removed `is_xupnpd_support()` gate and a direct `return kill_services(...)`, while production now performs checked procfs preflight, preserves the kill result, re-scans, and enforces the confirmed-ABSENT postcondition.
