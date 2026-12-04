@@ -1,26 +1,27 @@
 # Cross-session execution mandate
 
-Continue autonomous main-branch work; startup recovery complete. Use focused source-backed changes, full-tree atomic commits and non-force expected-SHA updates. Never force-push or modify frozen backup. Re-fetch main before every write.
+Continue autonomous main-branch development; startup recovery is complete. Use focused source fixes, regression tests and complete-tree atomic commits. Move `main` only with force=false and expected-SHA; never force-push or modify frozen backup. Re-fetch main before every write.
 
 ## Current state
 
-- Main parent before SCUT no-command harness adjustment: `a5536d11330df336287135bf46a9792715219c28`. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged.
-- SmartDNS fixture repair `6a72f3b`: exact process-lifecycle #47400004405, DNSMasq #47400004666, Process inventory #47400004539 and USB hotplug #47400004272 PASS. XY-C1 #47400004408 finished success with Build/TRX/upload steps skipped; not an L3 build.
-- SCUT ash production change `908fe411` replaces `command -v flock` with a PATH executable search. `a5536d1` added test diagnostics. Failure #47401017105 identified a test-only errexit leak: sourced production code intentionally returns status 2 for a verified live PID, but `set -e` inherited from the harness aborted before its status handler. This commit disables errexit only in the no-command subshell; production remains unchanged.
-- On `a5536d1`, Process inventory #47401017072, MiniUPnP UDP #47401017089, NFQUEUE #47401017156, Select #47401017404, 802.1x #47401017079 and AI handoff #47401017312 PASS. SCUT #47401017105 failed at the expected-active-PID test due to inherited errexit.
+- Main parent before OpenVPN certificate ash-compatibility slice: `9caa2b63215d790652a303c0304831a02be8fac6`. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
+- SmartDNS fix validated on `6a72f3b`: process-lifecycle #47400004405 PASS, DNSMasq #47400004666 PASS, Process inventory #47400004539 PASS, USB hotplug #47400004272 PASS. XY-C1 #47400004408 was green but Build/TRX/upload steps skipped; no L3 claim.
+- SCUT ash fix `908fe411` removes the firmware `command -v flock` and uses a PATH executable scanner. The first test run exposed only harness errexit leakage; `9caa2b6` disables errexit in the sourced test subshell. Exact SCUT lifecycle #47401304695 PASS; Process inventory #47401304443, AI docs #47401304415, UDP #47401304500, NFQUEUE #47401304925, Select #47401304747 and 802.1x #47401304693 PASS.
+- Current active issue: OpenVPN certificate script `trunk/user/openvpn/openvpn-cert.sh` uses `#!/bin/sh` but checks `flock` with the optional ash `command -v` builtin. This commit replaces it with PATH scanning and exercises server certificate generation with a failing `command()` function. The dedicated workflow is `.github/workflows/openvpn-cert-key-permissions.yml`.
 - Hardware/runtime L4 NOT VERIFIED.
 
 ## Active task
 
-### Validate SCUT watchdog ash compatibility
+### Validate OpenVPN certificate ash compatibility
 
-Run the corrected exact-head SCUT lifecycle test, its shell syntax checks, atomic status writer test, and static source contract. The no-command invocation must pass active-instance handling with `command()` shadowed and errexit disabled only for that sourced test subshell.
+Run exact-head OpenVPN certificate tests and syntax checks. Ensure `func_run_cert_action_locked` reaches the real `flock` executable with `command()` shadowed, while existing private lock metadata and concurrency guarantees remain green.
 
 ## Exact next actions
 
-1. Inspect SCUT workflow on this commit. If green, begin the OpenVPN certificate `#!/bin/sh` `command -v flock` fix using `scripts/tests/openvpn_cert_key_permissions.sh` and `.github/workflows/openvpn-cert-key-permissions.yml`.
-2. Poll any exact-head Process inventory, UDP/NFQUEUE/Select/802.1x and AI handoff runs.
-3. Do not claim L3 absent same-SHA Build, TRX verification and artifact upload. Preserve backup; hardware/runtime L4 remains NOT VERIFIED.
+1. Poll `openvpn-cert-key-permissions.yml` on the new exact SHA. Diagnose any test/checker failures without reducing lock safety.
+2. Check Process inventory and companion regressions on the same SHA.
+3. Continue scanning firmware `#!/bin/sh` entry points for executable optional ash builtins; keep host/test/Bash-only commands out of firmware findings.
+4. No L3 claim unless same-SHA Build, TRX verification and artifact upload all PASS. Frozen backup remains unchanged; hardware/runtime L4 NOT VERIFIED.
 
 ## Historical note
 

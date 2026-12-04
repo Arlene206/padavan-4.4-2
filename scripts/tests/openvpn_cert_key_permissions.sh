@@ -191,6 +191,13 @@ run_server()
 		bash "$TMP/openvpn-cert-test.sh" server "$@" >/dev/null
 }
 
+run_server_without_command_builtin()
+{
+	OPENSSL_MODE_LOG="$TMP/modes.log" OPENSSL_ARGS_LOG="$TMP/args.log" PATH="$TMP/bin:$PATH" \
+		bash -c 'script=$1; shift; command() { return 127; }; . "$script" "$@"' \
+		openvpn-cert-test "$TMP/openvpn-cert-test.sh" server "$@" >/dev/null
+}
+
 # Exercise exclusive staging directory allocation directly. A planted symlink
 # collision must be skipped without touching its victim, and exhausting every
 # candidate must fail without changing the caller's umask.
@@ -260,6 +267,10 @@ sed -n '/^func_cleanup_dh_stage() {$/,/^}/p' "$SOURCE" >> "$TMP/dh-stage-helpers
 	}
 )
 
+if sed '/^[[:space:]]*#/d' "$SOURCE" | grep -Eq '(^|[[:space:]])command[[:space:]]+-v([[:space:]]|$)'; then
+	echo "OpenVPN certificate generator still depends on the optional ash command builtin" >&2
+	exit 1
+fi
 if sed '/^[[:space:]]*#/d' "$SOURCE" | grep -Eq '(^|[[:space:]])mktemp([[:space:]]|$)'; then
 	echo "OpenVPN certificate generator still depends on unavailable mktemp" >&2
 	exit 1
@@ -295,8 +306,8 @@ fi
 [ "$(cat "$TMP/lock-hardlink-sentinel")" = "outside hard-link lock sentinel" ]
 rm -f "$TMP/storage/.cert-generation.lock"
 : > "$TMP/args.log"
-run_server
-[ "$(stat -c '%a' "$TMP/storage/.cert-generation.lock")" = 600 ]
+run_server_without_command_builtin
+[ "$(stat -c '%a' "$TMP/storage/.cert-generation.lock")" = 600
 [ "$(stat -c '%h' "$TMP/storage/.cert-generation.lock")" = 1 ]
 SERVER_DIR="$TMP/storage/server"
 awk '$1 == "genrsa" && $NF == "2048" { rsa++ } END { exit rsa == 2 ? 0 : 1 }' "$TMP/args.log"

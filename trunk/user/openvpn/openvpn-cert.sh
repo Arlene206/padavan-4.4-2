@@ -327,6 +327,33 @@ func_validate_existing_file() {
   return 0
 }
 
+# Resolve an external applet from PATH without ash's optional command builtin.
+func_command_available() {
+  local lookup_name lookup_path lookup_dir lookup_more
+  [ "$#" -eq 1 ] || return 2
+  lookup_name=$1
+  case "$lookup_name" in ''|*/*|*[!A-Za-z0-9_.+-]*) return 2 ;; esac
+  lookup_path=${PATH-}
+  while :; do
+    case "$lookup_path" in
+      *:*)
+        lookup_dir=${lookup_path%%:*}
+        lookup_path=${lookup_path#*:}
+        lookup_more=1
+        ;;
+      *)
+        lookup_dir=$lookup_path
+        lookup_more=0
+        ;;
+    esac
+    [ -n "$lookup_dir" ] || lookup_dir=.
+    if [ -f "$lookup_dir/$lookup_name" ] && [ -x "$lookup_dir/$lookup_name" ]; then
+      return 0
+    fi
+    [ "$lookup_more" -eq 1 ] || break
+  done
+  return 127
+}
 func_run_cert_action_locked() {
   local lock_file lock_uid lock_info lock_owner lock_links lock_mode
   local saved_status unlock_status attempt
@@ -375,7 +402,7 @@ func_run_cert_action_locked() {
     echo "Error: OpenVPN certificate lock is not private: $lock_file" >&2
     return 1
   fi
-  if ! command -v flock >/dev/null 2>&1; then
+  if ! func_command_available flock; then
     echo "Error: flock is required to serialize OpenVPN certificate generation" >&2
     return 1
   fi

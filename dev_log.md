@@ -1,3 +1,8 @@
+## 2026-12-04 — Remove OpenVPN certificate shell's optional ash command-builtin dependency
+
+- `trunk/user/openvpn/openvpn-cert.sh` is `#!/bin/sh`, and `func_run_cert_action_locked()` guarded the installed `flock` applet with `command -v`. On BusyBox ash builds where `CONFIG_ASH_CMDCMD` is disabled, certificate generation aborts before taking the private-key serialization lock.
+- Add `func_command_available()` using quoted PATH component traversal and executable-file checks, then replace the optional builtin probe. Extend `openvpn_cert_key_permissions.sh` to reject executable `command -v` source lines and run the first successful server-certificate generation with a failing `command()` function; existing symlink/hardlink lock rejection and concurrency checks remain.
+- Parent main: `9caa2b63215d790652a303c0304831a02be8fac6`. SCUT workflow #47401304695 PASS after limiting `set +e` to its sourced no-command test subshell; Process inventory #47401304443, AI docs #47401304415, UDP #47401304500, NFQUEUE #47401304925, Select #47401304747 and 802.1x #47401304693 all PASS. SCUT production SHA `908fe411` contains zero executable `command -v` checks. Frozen backup unchanged; L4 NOT VERIFIED.
 ## 2026-12-04 — Run SCUT sourced no-command fixture with production errexit semantics
 
 - Diagnostic run #47401017105 on `a5536d1` showed status 2 with the original active PID file unchanged and no NVRAM/logger activity. The sourced test inherited the harness's `set -e`; the production script intentionally handles status 2 from `watchcat_claim_pidfile` as the expected “verified live watchdog already owns PID” outcome, but errexit terminated the shell before its status switch. A normally executed `/bin/sh` script does not inherit the test harness option.
