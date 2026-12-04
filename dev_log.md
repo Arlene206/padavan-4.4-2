@@ -1,3 +1,9 @@
+## 2026-12-04 — Update the duplicate core-firewall status contract
+
+- Exact-head Firewall Startup run #47250586043 passed the new focused UPnP C test, the new firewall preflight/order checker, and the earlier WAN/storage/IPv6/VPN status checks. It then reached a second, older firewall source-contract block later in `check_modem_wan_start_status.py` that still expected the removed inline `restart_firewall()` implementation.
+- Updated the second block to assert the public delegation and the locked helper's firewall restore, UPnP refresh, first-error aggregation and lock-release path. The earlier checker block was already updated and passed on that exact head.
+- Validation-only correction; no production source changed. Re-run Firewall Startup and the target XY-C1 build on the resulting SHA.
+
 ## 2026-12-04 — Point shared startup contract at the isolated firewall policy
 
 - Exact-head Firewall Startup run #47250369921 passed the new C policy test and the dedicated firewall preflight/order checker, then the older cross-module startup checker failed because its newly added assertion still looked for the helper in `miniupnpd_daemon_policy.h` after the helper had been moved to the dedicated header.

@@ -1696,14 +1696,22 @@ assert "errno = saved_errno;" in firewall_entry
 assert "int start_firewall_ex(void);" in HEADER
 
 firewall_restart = compact(body(NET_SOURCE, "restart_firewall(void)"))
+guarded_firewall_restart = compact(
+    body(SERVICES_EX_SOURCE, "restart_firewall_with_upnp_lifecycle_lock(void)")
+)
 firewall_rules = compact(body(NET_SOURCE, "restart_firewall_rules(int *router_mode)"))
-assert "firewall_status = restart_firewall_rules(&router_mode);" in firewall_restart
-assert "saved_errno = errno ? errno : firewall_status;" in firewall_restart
-assert "upnp_status = firewall_status == 0 ? update_upnp() : update_upnp_no_start();" in firewall_restart
-assert firewall_restart.index("restart_firewall_rules(&router_mode)") < firewall_restart.index("upnp_status = firewall_status == 0 ?")
+assert "return restart_firewall_with_upnp_lifecycle_lock();" in firewall_restart
+assert "miniupnpd_lifecycle_lock_acquire()" in guarded_firewall_restart
+assert "miniupnpd_process_presence(&scan_error)" in guarded_firewall_restart
+assert "preflight_status = miniupnpd_firewall_restart_preflight_status(" in guarded_firewall_restart
+assert "firewall_status = restart_firewall_rules(&router_mode);" in guarded_firewall_restart
+assert "saved_errno = errno ? errno : firewall_status;" in guarded_firewall_restart
+assert "upnp_status = firewall_status == 0 ? update_upnp_locked(1) : update_upnp_locked(0);" in guarded_firewall_restart
+assert guarded_firewall_restart.index("restart_firewall_rules(&router_mode)") < guarded_firewall_restart.index("upnp_status = firewall_status == 0 ?")
 assert "status = start_firewall_ex();" in firewall_rules
-assert "return rc_first_service_start_status(firewall_status, upnp_status);" in firewall_restart
-assert "errno = saved_errno;" in firewall_restart
+assert "status = rc_first_service_start_status(firewall_status, upnp_status);" in guarded_firewall_restart
+assert "errno = saved_errno;" in guarded_firewall_restart
+assert "miniupnpd_lifecycle_lock_finish(" in guarded_firewall_restart
 print("Core firewall restore, rollback, cleanup and UPnP first-error propagation: PASS")
 
 retained_log = compact(body(FIREWALL_SOURCE, "firewall_log_retained_restore_snapshots("))
