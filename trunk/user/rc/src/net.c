@@ -2705,7 +2705,7 @@ set_igmp_mld_version(void)
 		goto failed;
 
 	/*
-	 * Keep nvram_safe_get_int()'s historical atoi/range fallback semantics
+	 * Keep the historic atoi/range fallback semantics
 	 * for readable values, but never translate a backend error into a default.
 	 */
 	igmp_status = rc_wan_nvram_legacy_int_range_status(
