@@ -1,3 +1,10 @@
+## 2026-12-03 — Fail RAETH probe when MTK ESW control registration fails
+
+- `rather_probe()` previously ignored `esw_ioctl_init()` after publishing the netdevice. A fixed-major `register_chrdev()` failure therefore left Ethernet registered but the switch ioctl device and link-status hook unavailable, with no probe error.
+- Switch-control initialization now runs after the driver's resources/debug interface are ready but before `register_netdev()`. Its error is logged and propagated through the existing probe cleanup. If netdevice registration subsequently fails, the successful switch-control registration is unwound before the netdevice is freed.
+- `esw_ioctl_init()` now clears the idempotent B-WAN initializer flag when `register_chrdev()` fails, allowing a later probe retry to initialize the common mapping again.
+- The Switch CLI source contract checks the init-before-publication order, checked error path, unwind ordering, and failed-`register_chrdev` state reset.
+
 ## 2026-12-03 — Serialize the canonical B-WAN table initializer
 
 - Follow-up source tracing corrected the earlier missing-initializer diagnosis: `ioctl_mt762x.c` includes `ioctl.c`, and the included common `fill_bridge_members()` already populates all seven B-WAN modes and seeds U-Boot VID 1/2 pool bits. The earlier commits added a second copy of that table rather than discovering a missing mapping.

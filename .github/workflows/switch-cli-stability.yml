@@ -3854,6 +3854,10 @@ jobs:
               "void esw_ioctl_uninit(void)", 1
           )[0]
           assert ioctl_init.index("fill_bridge_members();") < ioctl_init.index("register_chrdev(")
+          register_failure = ioctl_init.split("if (r < 0)", 1)[1].split(
+              "esw_link_status_hook =", 1
+          )[0]
+          assert "g_bwan_member_initialized = 0;" in register_failure
           ioctl_uninit = ioctl_source.split("void esw_ioctl_uninit(void)", 1)[1]
           assert "g_bwan_member_initialized = 0;" in ioctl_uninit
           init_post = source.split("int esw_ioctl_init_post(void)", 1)[1]
@@ -3864,9 +3868,20 @@ jobs:
           )
           assert '#include "ioctl.c"' in source
           assert "esw_fill_bridge_members" not in source
+          esw_init_probe = raether_source.index("ret = esw_ioctl_init();")
           register_netdev = raether_source.index("ret = register_netdev(netdev);")
-          esw_init_probe = raether_source.index("esw_ioctl_init();", register_netdev)
-          assert register_netdev < esw_init_probe
+          esw_init_result = raether_source[esw_init_probe:register_netdev]
+          assert esw_init_probe < register_netdev
+          assert "if (ret)" in esw_init_result
+          assert "goto err_free_dev;" in esw_init_result
+          assert "esw_control_initialized = 1;" in esw_init_result
+          probe_cleanup = raether_source.split("err_free_dev:", 1)[1].split(
+              "\n}", 1
+          )[0]
+          assert "if (esw_control_initialized)" in probe_cleanup
+          assert probe_cleanup.index("esw_ioctl_uninit();") < probe_cleanup.index(
+              "free_netdev(netdev);"
+          )
 
           bridge = source.split("static int change_bridge_mode", 1)[1].split(
               "static int vlan_accept_port_mode", 1

@@ -3831,6 +3831,9 @@ static int rather_probe(struct platform_device *pdev)
 	int clocks_enabled = 0;
 	int desc_initialized = 0;
 	int debug_proc_initialized = 0;
+#if defined (CONFIG_RAETH_ESW_CONTROL)
+	int esw_control_initialized = 0;
+#endif
 
 	netdev = alloc_etherdev_mqs(sizeof(struct END_DEVICE),
 				    1, 1);
@@ -3987,6 +3990,17 @@ static int rather_probe(struct platform_device *pdev)
 	}
 	debug_proc_initialized = 1;
 
+#if defined (CONFIG_RAETH_ESW_CONTROL)
+	ret = esw_ioctl_init();
+	if (ret) {
+		dev_err(&pdev->dev,
+			"failed to initialize switch control interface: %d\n",
+			ret);
+		goto err_free_dev;
+	}
+	esw_control_initialized = 1;
+#endif
+
 	/* Register net device for the driver */
 	ret = register_netdev(netdev);
 	if (ret) {
@@ -4007,12 +4021,13 @@ static int rather_probe(struct platform_device *pdev)
 		else
 			virtualif_open(ei_local->pseudo_dev);
 	}
-#if defined (CONFIG_RAETH_ESW_CONTROL)
-	esw_ioctl_init();
-#endif
 	return 0;
 
 err_free_dev:
+#if defined (CONFIG_RAETH_ESW_CONTROL)
+	if (esw_control_initialized)
+		esw_ioctl_uninit();
+#endif
 	if (debug_proc_initialized)
 		debug_proc_exit();
 	if (ei_local->switch_np) {

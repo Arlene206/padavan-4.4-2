@@ -6,34 +6,35 @@ Resume from live repository state; do not repeat completed audits. For each logi
 
 ## Repository state
 
-- Parent for the current B-WAN initializer consolidation: `7b0457b8e44c4488f658ad8e40c1d5c875b8e8ee`.
+- Parent for current probe lifecycle fix: `48d6fedde118646588265eb2690964bdcb3c0f63`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- `04ceb0d350e784e51622762ea963e83238e39c04` fixes VLAN-create rollback bookkeeping so port-only restore failure cannot mark a successfully restored VLAN row for later deletion.
-- `79de34bdc032522f7d485f4384bf24d6839d64d1` normalizes positive rollback callback statuses before diagnostics. Exact Switch CLI #47239173802 and XY-C1 #47239173714 remained in progress at the last poll; the other listed tests passed.
-- The commits `aeb7b6057a60e6075e8f66d3350e829d0a0fd39b`, `b43f8d619ba09055e6941b66db63a77588b40fcc`, `abed2fd36f6fce2666e51518000374d995650a24`, and `7e8acaceaba9b23d81d00caa6456a679b8793bb2` introduced a duplicate B-WAN member matrix and its source contract. A subsequent read of the full translation unit proved that `ioctl_mt762x.c` includes `ioctl.c`; the included `fill_bridge_members()` already assigned all seven bridge modes and U-Boot VID 1/2 bits. The original “no mapping initializer exists” diagnosis was incorrect.
-- Corrected finding: `raether_probe()` calls `register_netdev()` before `esw_ioctl_init()`. A netdevice open can reach `esw_ioctl_init_post()` during that publication window. The production helper is therefore being consolidated to one canonical implementation, callable from both init paths and protected by the existing ioctl mutex plus an initialized flag. Subsequent opens will not rewrite a table potentially used by callbacks or ioctls.
-- `7b0457b8e44c4488f658ad8e40c1d5c875b8e8ee` separately fixes a confirmed ignored-status defect: `ei_open()` now aborts through `fail_open` if `esw_ioctl_init_post()` returns a hardware configuration error.
-- Exact-head Actions on `7b0457b`: no GitHub Actions runs were created; the commit has only a queued Cloudflare Workers/Pages check suite (#127758861182) with zero checks. Do not report CI PASS.
-- On `79de34b`: AI handoff #47239173696, MiniUPnP select #47239173679, NFQUEUE #47239173694, UDP #47239173693, 802.1x #47239173736, NVRAM #47239173791 and Workflow Size Guard #47239173737 completed successfully. Switch CLI #47239173802 and XY-C1 Firmware Validation #47239173714 remained `in_progress`, with no published job steps/logs at the last poll.
-- Earlier Switch CLI #47238351424 on `04ceb0d` failed the positive rollback-status normalization assertion; `79de34b` contains the correction but its Switch CLI run remains pending.
+- `04ceb0d350e784e51622762ea963e83238e39c04` fixes VLAN-create rollback bookkeeping so a port-only restore failure cannot mark a successfully restored VLAN row for later deletion.
+- `79de34bdc032522f7d485f4384bf24d6839d64d1` normalizes positive rollback callback statuses before diagnostics. Exact Switch CLI #47239173802 and XY-C1 #47239173714 remained `in_progress` at the last poll; their jobs have no published steps yet. The exact-SHA NVRAM, AI handoff, MiniUPnP select/NFQUEUE/UDP, 802.1x and Workflow Size Guard checks passed.
+- `7b0457b8e44c4488f658ad8e40c1d5c875b8e8ee` propagates `esw_ioctl_init_post()` failure from `ei_open()` to its existing `fail_open` cleanup before forwarding and queue startup.
+- Earlier B-WAN commits `aeb7b6057a60e6075e8f66d3350e829d0a0fd39b`, `b43f8d619ba09055e6941b66db63a77588b40fcc`, and `abed2fd36f6fce2666e51518000374d995650a24` briefly added a duplicate map; later source tracing proved `ioctl_mt762x.c` includes `ioctl.c`, which already contains the canonical 11 port/rule assignments and VID1/VID2 pool seeds. `7e8acaceaba9b23d81d00caa6456a679b8793bb2` corrected the intermediate duplicate-map test anchor.
+- `48d6fedde118646588265eb2690964bdcb3c0f63` removes that duplicate map and hardens the canonical helper in `ioctl.c`: one-time idempotent initialization under `esw_access_mutex`, reset during uninit, and a safe init-post fallback for the ndo_open path.
+- Manual source-contract checks on `48d6fed` passed for all eleven canonical map entries, VID1/VID2 seed bits, mutex guard, one-time flag, teardown reset, init-post ordering, and netdevice publication ordering. These are source inspections, not Actions results.
+- Exact-head Actions for `48d6fed` did not produce a GitHub Actions workflow run at the last poll; only a queued Cloudflare Workers/Pages suite was visible with zero check runs. Do not claim CI PASS for it.
+- Earlier Switch CLI #47238351424 on `04ceb0d` failed the positive rollback-status normalization assertion; `79de34b` is the follow-up fix, but its exact-head run remains pending.
 
-## Active task — single canonical, idempotent B-WAN membership initialization
+## Active task — make MTK ESW control initialization mandatory before netdevice publication
 
-- Existing included `ioctl.c::fill_bridge_members()` is the canonical mapping definition. It maps all eleven physical port/rule pairs across LAN1, LAN2, LAN3, LAN4, LAN3+LAN4, LAN1+LAN2 and LAN1+LAN2+LAN3, and seeds VID 1/2 when `CONFIG_MT7530_GSW` is enabled.
-- The netdevice is published before the common `esw_ioctl_init()` path. The MTK `esw_ioctl_init_post()` path also calls the canonical helper to cover an early ndo_open.
-- To avoid racing or rewriting the matrix on subsequent opens, the helper uses `esw_access_mutex` and a one-time initialized flag. `esw_ioctl_uninit()` resets that flag on teardown. The duplicate mapping table is removed.
-- The Switch CLI source contract checks the canonical mapping, VID pool seeding, idempotent lock/flag, common init and early-open paths, teardown reset, and probe publication ordering.
+- `rather_probe()` previously called `esw_ioctl_init()` after `register_netdev()` and discarded its return. A `register_chrdev()` failure could leave the network device exposed with no switch ioctl device/link-status hook, while probe still returned success.
+- The current change moves `esw_ioctl_init()` before `register_netdev()`, checks and logs the error, and aborts through the existing `err_free_dev` path if switch control cannot be registered.
+- If `register_netdev()` subsequently fails, probe unwinds a successfully initialized ESW control device before freeing resources.
+- If `register_chrdev()` itself fails, `esw_ioctl_init()` clears the one-time `g_bwan_member_initialized` flag under the same mutex, allowing a later probe attempt to rebuild state.
+- Switch CLI source contracts now check init-before-publication ordering, the failure branch, cleanup ordering and the helper-state reset.
 
 ## Verification boundary
 
-- The manual source-order check for `7b0457b` passed: `ei_open()` tests the switch-init result and branches to `fail_open` before `forward_config()`. This was source inspection, not Actions.
-- The current initializer consolidation has not yet been executed by GitHub Actions; no host, cross-build, firmware/TRX or physical-router result is claimed.
-- The exact `79de34b` Switch CLI and XY-C1 runs are still pending at the last poll.
-- Physical-router L4 remains NOT VERIFIED.
+- The current probe lifecycle patch has not yet run through Actions; no compile or CI pass is claimed.
+- The `48d6fed` source-contract inspection passed manually, but no Actions run was created for that exact SHA.
+- On `79de34b`, Switch CLI #47239173802 and XY-C1 #47239173714 remained pending with no job-step logs at the last poll.
+- XY-C1 firmware/TRX and physical-router L4 remain NOT VERIFIED for the new MTK ESW changes.
 
 ## Exact first action for the next GPT
 
-Poll exact-head Switch CLI for the initializer consolidation and the outstanding `79de34b` Switch CLI/XY-C1 runs. Inspect completed logs. Continue only with a distinct, source-proven reliability issue; do not repeat the VLAN rollback or B-WAN mapping audits.
+Poll exact-head Switch CLI and XY-C1 checks for the current probe lifecycle commit, plus the outstanding `79de34b` runs. Inspect completed logs. Continue with another source-proven MTK ESW/RAETH issue without repeating the VLAN transaction or B-WAN mapping audits.
 
 ## Documentation anti-churn guard
 

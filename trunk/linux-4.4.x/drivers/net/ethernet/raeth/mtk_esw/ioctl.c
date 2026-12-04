@@ -311,6 +311,9 @@ int esw_ioctl_init(void)
 	r = register_chrdev(MTK_ESW_DEVMAJOR, MTK_ESW_DEVNAME, &mtk_esw_fops);
 	if (r < 0) {
 		printk(KERN_ERR MTK_ESW_DEVNAME ": unable to register character device\n");
+		mutex_lock(&esw_access_mutex);
+		g_bwan_member_initialized = 0;
+		mutex_unlock(&esw_access_mutex);
 		return r;
 	}
 
