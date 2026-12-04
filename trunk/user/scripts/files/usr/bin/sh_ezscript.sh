@@ -73,13 +73,22 @@ ap_create_scan_work_dir()
 {
 	[ -L /tmp ] && return 1
 	[ -d /tmp ] || return 1
+	[ -n "$AP_SCAN_WORK_DIR" ] && return 1
 
 	ap_scan_old_umask=$(umask)
 	umask 077
 	attempt=0
 	while [ "$attempt" -lt 16 ]; do
-		candidate_dir="/tmp/.ap-ezscript-scan.$.$attempt"
+		candidate_dir="/tmp/.ap-ezscript-scan.$$.$attempt"
 		if mkdir "$candidate_dir" 2>/dev/null; then
+			# Create both private result files exclusively with mode 0600.
+			if ! (umask 077; set -C; : > "$candidate_dir/site_survey" &&
+			      : > "$candidate_dir/apc"); then
+				rm -f "$candidate_dir/site_survey" "$candidate_dir/apc"
+				rmdir "$candidate_dir" 2>/dev/null
+				umask "$ap_scan_old_umask"
+				return 1
+			fi
 			AP_SCAN_WORK_DIR=$candidate_dir
 			umask "$ap_scan_old_umask"
 			return 0
@@ -92,8 +101,20 @@ ap_create_scan_work_dir()
 
 ap_cleanup_scan_work_dir()
 {
-	[ -n "${AP_SCAN_WORK_DIR:-}" ] || return 0
-	rm -rf "$AP_SCAN_WORK_DIR"
+	[ -n "$AP_SCAN_WORK_DIR" ] || return 0
+	case "$AP_SCAN_WORK_DIR" in
+		"/tmp/.ap-ezscript-scan.$$".[0-9] | "/tmp/.ap-ezscript-scan.$$".1[0-5]) ;;
+		*) return 1 ;;
+	esac
+	if [ -L /tmp ] || [ ! -d /tmp ] ||
+	   [ -L "$AP_SCAN_WORK_DIR" ] || [ ! -d "$AP_SCAN_WORK_DIR" ] ||
+	   [ -L "$AP_SCAN_WORK_DIR/site_survey" ] || [ -L "$AP_SCAN_WORK_DIR/apc" ] ||
+	   { [ -e "$AP_SCAN_WORK_DIR/site_survey" ] && [ ! -f "$AP_SCAN_WORK_DIR/site_survey" ]; } ||
+	   { [ -e "$AP_SCAN_WORK_DIR/apc" ] && [ ! -f "$AP_SCAN_WORK_DIR/apc" ]; }; then
+		return 1
+	fi
+	rm -f "$AP_SCAN_WORK_DIR/site_survey" "$AP_SCAN_WORK_DIR/apc" || return 1
+	rmdir "$AP_SCAN_WORK_DIR" || return 1
 	AP_SCAN_WORK_DIR=
 }
 logger -t "【连接 AP】" "10秒后, 自动搜寻 ap"
@@ -111,6 +132,7 @@ if ! ap_acquire_scan_lock; then
 	# A competing scan owns the lock; never clear another process's lock.
 	return 0
 fi
+AP_SCAN_WORK_DIR=
 if ! ap_create_scan_work_dir; then
 	logger -t "【连接 AP】" "无法安全创建扫描工作目录"
 	rm -f /tmp/apc.lock

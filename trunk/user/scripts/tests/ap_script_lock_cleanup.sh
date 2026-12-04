@@ -332,7 +332,7 @@ printf '%s\n' "AP scan-config symlink and concurrent lock regression: PASS"
 AP_SCAN_WORK_DIR=
 protected_scan_dir="$TMP_DIR/protected-scan-dir"
 mkdir "$protected_scan_dir"
-first_scan_candidate="$TMP_DIR/.ap-ezscript-scan.$".0
+first_scan_candidate="$TMP_DIR/.ap-ezscript-scan.$$".0
 ln -s "$protected_scan_dir" "$first_scan_candidate"
 ap_create_scan_work_dir
 owned_scan_dir=$AP_SCAN_WORK_DIR
@@ -340,17 +340,34 @@ owned_scan_dir=$AP_SCAN_WORK_DIR
 [ "$owned_scan_dir" != "$first_scan_candidate" ]
 [ -L "$first_scan_candidate" ]
 [ "$(stat -c %a "$owned_scan_dir")" = 700 ]
+[ "$(stat -c %a "$owned_scan_dir/site_survey")" = 600 ]
+[ "$(stat -c %a "$owned_scan_dir/apc")" = 600 ]
 printf '%s\n' 'private scratch' > "$owned_scan_dir/site_survey"
 [ ! -e "$protected_scan_dir/site_survey" ]
 ap_cleanup_scan_work_dir
 [ -z "$AP_SCAN_WORK_DIR" ]
 [ ! -e "$owned_scan_dir" ]
+AP_SCAN_WORK_DIR="$protected_scan_dir"
+if ap_cleanup_scan_work_dir; then
+	echo "AP cleanup accepted a workspace outside its PID-owned path" >&2
+	exit 1
+fi
+[ -d "$protected_scan_dir" ]
+AP_SCAN_WORK_DIR=
 [ -d "$protected_scan_dir" ]
 rm -f "$first_scan_candidate"
 rmdir "$protected_scan_dir"
 if grep -Fq '/tmp/ap2g5g_site_survey' "$SCAN_SOURCE" ||
    grep -Fq '/tmp/ap2g5g_apc' "$SCAN_SOURCE"; then
 	echo "AP worker still uses globally predictable scan scratch files" >&2
+	exit 1
+fi
+if grep -Fq 'rm -rf "$AP_SCAN_WORK_DIR"' "$SCAN_SOURCE"; then
+	echo "AP workspace cleanup still uses recursive path deletion" >&2
+	exit 1
+fi
+if ! grep -Fq '/tmp/.ap-ezscript-scan.$$.$attempt' "$SCAN_SOURCE"; then
+	echo "AP workspace allocation is not scoped to the worker PID" >&2
 	exit 1
 fi
 if ! grep -Fq "trap 'ap_cleanup_scan_work_dir' 0" "$SCAN_SOURCE"; then

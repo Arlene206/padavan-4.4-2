@@ -1,3 +1,10 @@
+## 2026-12-04 — Correct AP scratch allocator identity and cleanup
+
+- Review of 9fe0473e8635fff304a45e5123abba5fc120416d found the allocator used the literal "$" instead of the shell PID "$$", making all invocations share predictable path prefixes. Its recursive cleanup also lacked a path/child-type guard, and result files inherited the caller umask instead of being explicitly private.
+- Use a true PID-qualified bounded-mkdir namespace, exclusive mode-0600 result files inside the mode-0700 directory, and cleanup restricted to the current process's expected attempt paths and two regular files. Avoid recursive rm -rf.
+- Extend the regression to assert the PID-qualified retry path, both file modes, and rejection of cleanup paths outside the process-owned namespace.
+- Parent main 9fe0473e8635fff304a45e5123abba5fc120416d; exact-head host and firmware validation for the correction pending. Hardware/router runtime L4 remains NOT VERIFIED.
+
 ## 2026-12-04 — Isolate AP scan matching scratch files
 
 - After the AP scan-config and exclusive lock regression passed on `22bafaa`, review found further privileged writes to predictable `/tmp/ap2g5g_site_survey` and `/tmp/ap2g5g_apc`. Their fixed global names allowed pre-planted symlinks to redirect worker writes, and concurrent invocations could share intermediate results.
