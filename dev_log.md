@@ -1,3 +1,15 @@
+## 2026-12-04 — Fail closed when persistent MTD settings cannot be restored at boot
+
+- Base main: `eb9a90ccac7a01b8386f47d3c5a00c79e9acec2f`; resulting commit: THIS COMMIT. Production paths: `trunk/user/scripts/files/sbin/mtd_storage.sh` and `trunk/user/scripts/files/sbin/dev_init.sh`; regression paths: `trunk/user/scripts/tests/mtd_storage_load_transaction.sh`, `trunk/user/scripts/tests/dev_init_boot_policy.sh`, and `scripts/check_dev_init_boot.py`.
+- Defect: `dev_init.sh` discarded the exit status of `mtd_storage.sh load`. A corrupt, ambiguous, unreadable, or incompletely published MTD archive could fall through to default-file generation and user startup, silently replacing active settings with defaults.
+- Fix: MTD load returns status 2 only after a complete full-partition read proves erased flash and scratch/hash/save-lock cleanup succeeds. A valid archive remains status 0; corrupt, unknown, missing-partition, extraction, publication, and cleanup failures remain status 1. `dev_init.sh` accepts only 0 or the proven-blank 2 and aborts before default fill or user scripts for all other statuses.
+- Regression coverage: exact status assertions for decompressor-failure and nominal-success empty erased-flash paths; corrupt media, hash cleanup failure and save-lock cleanup failure remain status 1. The dev-init fixture accepts mocked 0/2 and rejects 1/127. The semantic checker enforces blank-proof, cleanup ordering, and restore-before-fill-before-user-script ordering.
+- Parent validation: `eb9a90ccac7a01b8386f47d3c5a00c79e9acec2f` storage-hotplug #47270759015 PASS, AI handoff #47270759033 PASS, MiniUPnP select/NFQUEUE/UDP #47270759037/#47270759039/#47270759046 PASS, 802.1x #47270759180 PASS. Parent XY-C1 #47270759094 was host-only (Build/TRX/artifact skipped); production SHA b477 #47269954491 separately passed Build/TRX/artifact. NVRAM #47270494348 on ancestor `0038c3d` PASS.
+- Verification: source/test consistency reviewed; no local shell run is claimed because the active workspace is remote GitHub only. Exact-head storage-hotplug and XY-C1 workflows must validate this source change. L1 review complete; L2/L3 pending; physical-router L4 NOT VERIFIED.
+- Beijing time: 2026-12-04 13:10:58 (UTC+8). Exact-head CI for this commit: pending creation/verification.
+
+---
+
 ## 2026-12-04 — Complete shutdown checker whitespace normalization
 
 - Inspection found the previous checker correction still left two mixed-offset comparisons: the MTD order assertion and the RWFS-unmount-before-persistence assertion used raw-source offsets after `persist_gate` became a compact-source offset. The required status tokens also needed compact spellings.

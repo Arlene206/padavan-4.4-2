@@ -2,7 +2,7 @@
 set -eu
 
 repo_root=$(CDPATH= cd -- "$(dirname "$0")/../../../.." && pwd)
-policy=$(sed -n '/^required_mount()/,/^}/p; /^required_dir()/,/^}/p; /^required_symlink()/,/^}/p; /^required_lock_file()/,/^}/p; /^required_storage_fill()/,/^}/p' \
+policy=$(sed -n '/^required_mount()/,/^}/p; /^required_dir()/,/^}/p; /^required_symlink()/,/^}/p; /^required_lock_file()/,/^}/p; /^required_storage_load()/,/^}/p; /^required_storage_fill()/,/^}/p' \
 	"$repo_root/trunk/user/scripts/files/sbin/dev_init.sh")
 [ -n "$policy" ] || {
 	echo "could not extract dev_init required setup helpers" >&2
@@ -41,6 +41,43 @@ chmod()
 	chmod_last_args="$*"
 		return "$chmod_status"
 }
+
+# Only a successful restore or a proven-erased first boot may continue.
+cat > "$tmpdir/mtd_storage.sh" <<'EOF_MTD_LOAD'
+#!/bin/sh
+[ "$1" = "load" ] || exit 90
+exit "$MOCK_STORAGE_LOAD_STATUS"
+EOF_MTD_LOAD
+chmod 700 "$tmpdir/mtd_storage.sh"
+saved_path=$PATH
+PATH="$tmpdir:$PATH"
+export PATH
+MOCK_STORAGE_LOAD_STATUS=0
+export MOCK_STORAGE_LOAD_STATUS
+required_storage_load
+MOCK_STORAGE_LOAD_STATUS=2
+export MOCK_STORAGE_LOAD_STATUS
+required_storage_load
+MOCK_STORAGE_LOAD_STATUS=1
+export MOCK_STORAGE_LOAD_STATUS
+if required_storage_load; then
+	echo "required_storage_load accepted a corrupt/unknown restore" >&2
+	exit 20
+else
+	storage_load_test_status=$?
+fi
+[ "$storage_load_test_status" -eq 1 ] || exit 21
+MOCK_STORAGE_LOAD_STATUS=127
+export MOCK_STORAGE_LOAD_STATUS
+if required_storage_load; then
+	echo "required_storage_load accepted an unavailable loader" >&2
+	exit 22
+else
+	storage_load_test_status=$?
+fi
+[ "$storage_load_test_status" -eq 1 ] || exit 23
+PATH=$saved_path
+export PATH
 
 required_mount -t proc proc /proc
 [ "$mount_calls" -eq 1 ] || exit 2

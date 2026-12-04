@@ -30,6 +30,7 @@ legacy_migration_test = (root / "trunk/user/rc/src/tests/rc_nvram_legacy_migrati
 result_policy = (root / "trunk/user/rc/src/init_router_result_policy.h").read_text()
 result_test = (root / "trunk/user/rc/src/tests/init_router_result_policy.c").read_text()
 script = (root / "trunk/user/scripts/files/sbin/dev_init.sh").read_text()
+mtd_storage_script = (root / "trunk/user/scripts/files/sbin/mtd_storage.sh").read_text()
 copyscripts = (root / "trunk/user/scripts/files/usr/bin/copyscripts.sh").read_text()
 workflow = (root / ".github/workflows/process-lifecycle-regression.yml").read_text()
 mdev_workflow = (root / ".github/workflows/init-mdev-security.yml").read_text()
@@ -196,17 +197,45 @@ for path in ("/tmp/rc_notification", "/tmp/rc_action_incomplete",
                line.startswith("required_dir 700 ")
                for line in normalized), "missing private directory guard: " + path
 assert "required_dir 1777 /tmp || exit 1" in normalized
+storage_load_policy = shell_function("required_storage_load")
+assert "mtd_storage.sh load" in storage_load_policy
+assert "if mtd_storage.sh load; then" in storage_load_policy
+assert 'storage_load_status=$?' in storage_load_policy
+assert 'case "$storage_load_status" in' in storage_load_policy
+assert "2)" in storage_load_policy and "factory defaults will be generated" in storage_load_policy
+assert "return 1" in storage_load_policy
+assert "required_storage_load || exit 1" in normalized
 storage_fill_policy = shell_function("required_storage_fill")
 assert "mtd_storage.sh fill" in storage_fill_policy
 assert "storage_fill_status=$?" in storage_fill_policy
 assert 'return "$storage_fill_status"' in storage_fill_policy
 assert "required_storage_fill || exit 1" in normalized
+storage_load_call = normalized.index("required_storage_load || exit 1")
 storage_fill_call = normalized.index("required_storage_fill || exit 1")
 start_script_call = normalized.index("if [ -x /etc/storage/start_script.sh ] ; then")
-assert storage_fill_call < start_script_call, (
-    "unsafe or incomplete persistent storage must block custom startup-script execution")
-assert "mtd_storage.sh load" in normalized, (
-    "best-effort MTD load must remain available for blank first-boot partitions")
+assert storage_load_call < storage_fill_call < start_script_call, (
+    "storage restore errors must block default generation and user startup scripts")
+
+def mtd_shell_function(name):
+    start = mtd_storage_script.index(name + "()")
+    brace = mtd_storage_script.index("{", start)
+    depth = 0
+    for index in range(brace, len(mtd_storage_script)):
+        if mtd_storage_script[index] == "{":
+            depth += 1
+        elif mtd_storage_script[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return mtd_storage_script[brace + 1:index]
+    raise AssertionError("unterminated MTD shell function: " + name)
+
+blank_storage = mtd_shell_function("func_mark_blank_storage")
+assert blank_storage.index('rm -f "$tmp"') < blank_storage.index('rm -f "$hsh"') < blank_storage.index('rm -f "$slk"') < blank_storage.index("result=2")
+mtd_load = mtd_shell_function("func_load")
+assert mtd_load.count("func_mark_blank_storage") == 2
+assert mtd_load.count("return 2") == 2
+assert "func_mtd_partition_is_erased" in mtd_load
+assert "return 1" in mtd_load
 symlink_policy = shell_function("required_symlink")
 assert 'if ! ln -sf "$1" "$2"; then' in symlink_policy
 assert 'required symlink creation failed:' in symlink_policy

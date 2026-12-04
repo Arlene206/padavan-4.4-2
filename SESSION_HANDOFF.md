@@ -2,37 +2,43 @@
 
 ## Cross-session execution contract
 
-Continue autonomous main-only development. One complete Git tree/atomic commit per logical task; update main only with force=false and expected_sha. Validate exact SHA Actions, inspect failures, and continue independent work while checks run. Frozen backup is immutable; no branches or PRs.
+Continue autonomous main-only development. Use one complete Git tree and one atomic commit per logical task; advance main only with force=false and expected_sha. Validate exact-SHA Actions and continue independent work while checks are pending. Frozen backup is immutable; do not create branches or PRs.
 
-## Live engineering baseline
+## Live branch and validation baseline
 
-- Main before this checker follow-up: `0038c3d5ea083f1a6d80d199a536eec3dabce6d2`.
-- Immutable backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged.
-- XUPnPD tri-state lifecycle, WAN checked optional hooks, and deferred WAN reconnect checks are closed. c48a3cb exact-source XY-C1 Build/TRX/artifact PASS (L3).
+- Main parent for this task: `eb9a90ccac7a01b8386f47d3c5a00c79e9acec2f`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
+- Ancestor `0038c3d5ea083f1a6d80d199a536eec3dabce6d2` storage-hotplug #47270494404 failed only its final source-contract step; compiled persistence policy and preceding storage matrix passed. Commit `eb9a90ccac7a01b8386f47d3c5a00c79e9acec2f` normalized remaining mixed-offset assertions.
+- Exact `eb9a90c` storage-hotplug #47270759015 PASS, including full storage caller graph; AI docs #47270759033 PASS; MiniUPnP select #47270759037, NFQUEUE #47270759039, UDP #47270759046 and 802.1x #47270759180 PASS.
+- Exact `eb9a90c` XY-C1 #47270759094 completed as host-only; Build/TRX/artifact steps were SKIPPED, not PASS. Production SHA `b477db225769df658fcbb7bf1e065782e46551b9` XY-C1 #47269954491 later passed Build, TRX and artifact upload (L3 for b477 only).
+- NVRAM audit #47270494348 on ancestor `0038c3d` PASS. Physical-router L4 remains NOT VERIFIED.
 
-## Recent source work
+## Active engineering slice — persistent MTD restore status propagation
 
-- `b477db2`: MTD persistence is now fail-closed for power-off level 2, which deliberately skips regular services, LAN/WAN, logger and LAN stop phases. Added an explicit policy gate and tests for level 0/1 acceptance, level 2/invalid rejection, and each independent stop error.
-- `0038c3d`: repaired the first storage checker multiline-assignment assumption and policy header spacing. A follow-up static review found the remaining whitespace-normalization issue in status markers and two order checks; this commit completes their normalization.
-- The local standalone storage policy test was compiled/run with GNU89, warnings-as-errors, ASan and UBSan and passed.
-- b477 Process inventory/lifecycle #47269954283 PASS; AI handoff docs #47269954591 PASS; Firewall #47269954492 PASS; USB modem identity #47269954151 PASS.
-- b477 storage-hotplug #47269954141: the persistence policy compile/run passed, as did the whole storage caller graph. Its last source checker failed only on formatting assumptions at line 1376. Current descendant's storage workflow must pass to close.
-- b477 XY-C1 #47269954491 was still in Build XY-C1 at last poll; TRX and artifact pending. Do not claim L3 until all pass on exact b477.
-- c48 XY-C1 #47268474999: exact c48a3cb run completed SUCCESS; Build, TRX, artifact upload PASS. c48 only is L3. Physical L4 NOT VERIFIED.
+- `dev_init.sh` previously ignored `mtd_storage.sh load` failure and continued to default generation/user startup. A corrupt, ambiguous or unreadable Storage image could be mistaken for a blank first-boot partition, risking silent loss of user configuration.
+- New loader contract: status 0 for valid archive; status 2 only after a full-partition read proves erased flash and scratch/hash/save-lock cleanup succeeds; status 1 for every other failure. `dev_init.sh` accepts only 0/2 and aborts before default fill/user scripts otherwise.
+- Changed files: `mtd_storage.sh`, `dev_init.sh`, `mtd_storage_load_transaction.sh`, `dev_init_boot_policy.sh`, `check_dev_init_boot.py`, `dev_log.md`, and this handoff.
+- No local test execution is claimed. The storage workflow watches these production paths, shell regressions and source checker for push and pull_request. Exact-head storage-hotplug plus exact-SHA XY-C1 Build/TRX/artifact are required.
+- Physical-router L4 remains NOT VERIFIED.
 
-## Current task / next priority
+## Exact first actions for the next session
 
-1. Verify completed checker normalization on the current descendant with exact-head storage-hotplug run.
-2. Finish b477 XY-C1 #47269954491, requiring Build, TRX and artifact upload on exact b477 SHA.
-3. After gates close, continue distinct P1 RC/PID1/network/service lifecycle work backed by caller-path evidence; do not reopen completed slices.
+1. Fetch live main; inspect its exact-head USB storage hotplug workflow. Verify MTD load status 0/1/2 cases, cleanup failures, dev-init mock 0/2 accepted and 1/127 rejected, BusyBox ash syntax, the semantic checker, and full storage caller graph. Diagnose first actual failure from job logs.
+2. Inspect XY-C1 on this source SHA; require Build XY-C1, TRX verification and artifact upload all SUCCESS on the same SHA. Do not substitute ancestor b477 or host-only eb9a runs.
+3. Inspect other exact-head push Actions, especially Process inventory, NVRAM and AI handoff documentation. Continue a distinct P1 RC/PID1/network/service lifecycle task after this storage slice validates.
+4. Keep L2/L3/L4 separate. Host tests do not prove router runtime behavior.
 
-## Exact first action for the next GPT
+## Current stop boundary
 
-Fetch main and immutable backup. Poll storage-hotplug triggered by this checker update, and XY-C1 #47269954491 for b477. Verify the source checker passes and exact b477 Build/TRX/artifact all pass before moving to the next issue.
+- Commit result: THIS COMMIT (resolve SHA from live main).
+- All updates are composed in one Git tree/commit; no local worktree is present.
+- First validation target: exact-head storage-hotplug; no result for this new SHA is claimed yet.
+- Beijing update time: 2026-12-04 13:10:58 (UTC+8).
 
 ## Historical note
 
-Everything below the divider is preserved prior handoff history; this live prefix supersedes previous status summaries.
+Everything below the divider is preserved in Git history.
+
 
 ---
 

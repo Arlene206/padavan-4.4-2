@@ -103,6 +103,20 @@ run_fill()
 	else sh "$sandbox/mtd_storage.sh" fill
 	fi
 }
+expect_load_status()
+{
+	expected_status=$1
+	if run_load; then
+		actual_status=0
+	else
+		actual_status=$?
+	fi
+	if [ "$actual_status" -ne "$expected_status" ]; then
+		echo "expected MTD load status $expected_status, got $actual_status" >&2
+		exit 1
+	fi
+}
+
 assert_old_storage()
 {
 	[ "$(cat "$sandbox/etc/storage/previous.conf")" = "previous configuration" ] || exit 1
@@ -144,7 +158,7 @@ assert_old_storage
 dd if=/dev/zero bs=65536 count=1 2>/dev/null | tr '\000' '\377' > "$sandbox/mtdblock100"
 : > "$BZCAT_LOG"
 : > "$TAR_LOG"
-if run_load; then echo "blank MTD unexpectedly loaded" >&2; exit 1; fi
+expect_load_status 2
 [ ! -s "$TAR_LOG" ] || { echo "tar ran after blank MTD decompression failed" >&2; exit 1; }
 [ "$(cat "$sandbox/etc/storage/previous.conf")" = "previous configuration" ] || exit 1
 [ ! -e "$sandbox/etc/storage/partial-extract.conf" ] || exit 1
@@ -166,7 +180,7 @@ unset BZCAT_OVERSIZE
 printf '%s\n' 'previous-checkpoint' > "$sandbox/private/storage_md5"
 : > "$sandbox/private/.storage_locked"
 export BZCAT_STATUS=2 BZCAT_EMPTY=1 FAIL_RM_PATH="$sandbox/private/storage_md5"
-if run_load; then echo "zero-byte MTD hash-removal failure unexpectedly succeeded" >&2; exit 1; fi
+expect_load_status 1
 assert_old_storage
 unset FAIL_RM_PATH
 
@@ -174,7 +188,7 @@ unset FAIL_RM_PATH
 printf '%s\n' 'previous-checkpoint' > "$sandbox/private/storage_md5"
 : > "$sandbox/private/.storage_locked"
 export BZCAT_STATUS=0 BZCAT_EMPTY=1
-if run_load; then echo "empty successful decompression unexpectedly succeeded" >&2; exit 1; fi
+expect_load_status 2
 [ ! -e "$sandbox/private/storage_md5" ] || exit 1
 [ ! -e "$sandbox/private/.storage_locked" ] || exit 1
 
@@ -182,8 +196,18 @@ if run_load; then echo "empty successful decompression unexpectedly succeeded" >
 printf '%s\n' 'previous-checkpoint' > "$sandbox/private/storage_md5"
 : > "$sandbox/private/.storage_locked"
 export BZCAT_STATUS=0 BZCAT_EMPTY=1 FAIL_RM_PATH="$sandbox/private/storage_md5"
-if run_load; then echo "empty successful MTD hash-removal failure unexpectedly succeeded" >&2; exit 1; fi
+expect_load_status 1
 assert_old_storage
+unset FAIL_RM_PATH
+
+# A proven blank partition is still an error if its save barrier cannot be removed.
+printf '%s\n' 'previous-checkpoint' > "$sandbox/private/storage_md5"
+: > "$sandbox/private/.storage_locked"
+export BZCAT_STATUS=2 BZCAT_EMPTY=1 FAIL_RM_PATH="$sandbox/private/.storage_locked"
+expect_load_status 1
+[ "$(cat "$sandbox/etc/storage/previous.conf")" = "previous configuration" ] || exit 1
+[ ! -e "$sandbox/private/storage_md5" ] || exit 1
+[ -f "$sandbox/private/.storage_locked" ] || exit 1
 unset FAIL_RM_PATH
 
 # A nonempty failed stream is corruption, not an erase: retain old state.

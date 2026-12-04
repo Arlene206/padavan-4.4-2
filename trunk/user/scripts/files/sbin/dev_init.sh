@@ -51,6 +51,28 @@ required_lock_file()
 	return 0
 }
 
+required_storage_load()
+{
+	if mtd_storage.sh load; then
+		storage_load_status=0
+	else
+		storage_load_status=$?
+	fi
+	case "$storage_load_status" in
+		0)
+			return 0
+			;;
+		2)
+			echo "dev_init: storage partition is blank; factory defaults will be generated" >&2
+			return 0
+			;;
+		*)
+			echo "dev_init: persistent storage restore failed (status=$storage_load_status)" >&2
+			return 1
+			;;
+	esac
+}
+
 required_storage_fill()
 {
 	mtd_storage.sh fill
@@ -155,8 +177,9 @@ if [ -e /proc/cgroups ] && [ -d /sys/fs/cgroup ]; then
 	fi
 fi
 
-# extract storage files
-mtd_storage.sh load
+# Restore persisted settings before creating defaults or running user scripts.
+# Status 2 is reserved for a fully verified erased first-boot partition.
+required_storage_load || exit 1
 
 touch /etc/resolv.conf
 
