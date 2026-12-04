@@ -457,6 +457,16 @@ jobs:
           firewall_source = Path("trunk/user/rc/src/firewall_ex.c").read_text()
           staging_abort = body(firewall_source, "firewall_abort_core_restore_after_staging_failure(void)")
           assert "firewall_restore_transaction_abort_preserving_errno" in staging_abort
+          restore_tx_header = Path("trunk/user/rc/src/firewall_restore_transaction.h").read_text()
+          restore_tx_apply = body(
+              restore_tx_header,
+              "firewall_restore_transaction_apply(firewall_restore_transaction_t *tx,",
+          )
+          restore_tx_test = Path("trunk/user/rc/src/tests/firewall_restore_transaction.c").read_text()
+          assert "firewall_restore_transaction_abort_preserving_errno" in restore_tx_apply
+          assert "test_apply_failure_preserves_primary_errno" in restore_tx_test
+          assert "test_snapshot_failure_preserves_primary_errno" in restore_tx_test
+          assert "test_invalid_snapshot_output_sets_deterministic_errno" in restore_tx_test
           rp_filter_reader = body(firewall_source, "firewall_rp_filter_read_current(")
           assert '#include "rc_io_retry_policy.h"' in firewall_source
           assert "rc_io_retry_on_eintr(errno, &interruptions)" in rp_filter_reader

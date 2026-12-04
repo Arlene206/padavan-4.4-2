@@ -17,7 +17,7 @@ typedef struct {
 	int partial_snapshot_failure;
 	int unterminated_snapshot;
 	int unsafe_snapshot_success;
-	int rollback_errno, remove_errno;
+	int snapshot_errno, apply_errno, rollback_errno, remove_errno;
 } test_context_t;
 
 static void
@@ -58,6 +58,8 @@ test_snapshot(const char *family, const char *table, char *path,
 			record_call(t, "snapshot-partial", family, table, path);
 		}
 		record_call(t, "snapshot-fail", family, table, "");
+		if (t->snapshot_errno)
+			errno = t->snapshot_errno;
 		return -1;
 	}
 	n = snprintf(path, path_size, "/tmp/snapshot-%d", t->path_sequence++);
@@ -83,8 +85,11 @@ test_command(const char *family, const char *table, const char *path,
 	} else {
 		++t->apply_count;
 		if (strcmp(t->fail_apply_family, family) == 0 &&
-		    strcmp(t->fail_apply_table, table) == 0)
+		    strcmp(t->fail_apply_table, table) == 0) {
+			if (t->apply_errno)
+				errno = t->apply_errno;
 			return -1;
+		}
 	}
 	return 0;
 }
@@ -97,6 +102,7 @@ test_remove(const char *path, void *context)
 	++t->remove_attempt_count;
 	if (strcmp(t->fail_remove_path, path) == 0) {
 		record_call(t, "remove-fail", "", "", path);
+		errno = t->remove_errno > 0 ? t->remove_errno : EACCES;
 		return -1;
 	}
 	record_call(t, "remove", "", "", path);
@@ -148,6 +154,64 @@ test_apply_failure_reverse_rollback(void)
 		test_snapshot, test_command, test_remove, &t) == -1);
 	assert(t.apply_count == 2);
 	assert(firewall_restore_transaction_finish(&tx, test_remove, &t) == -1);
+}
+
+static void
+test_apply_failure_preserves_primary_errno(void)
+{
+	firewall_restore_transaction_t tx;
+	test_context_t t = {0};
+
+	strcpy(t.fail_apply_family, "iptables");
+	strcpy(t.fail_apply_table, "nat");
+	t.apply_errno = ENOSPC;
+	t.rollback_errno = ERANGE;
+	t.remove_errno = EACCES;
+	firewall_restore_transaction_reset(&tx);
+	assert(firewall_restore_transaction_apply(&tx, "iptables", "filter",
+		"/tmp/filter.rules", test_snapshot, test_command, test_remove, &t) == 0);
+	errno = 0;
+	assert(firewall_restore_transaction_apply(&tx, "iptables", "nat",
+		"/tmp/nat.rules", test_snapshot, test_command, test_remove, &t) == -1);
+	assert(errno == ENOSPC);
+	assert(t.rollback_count == 2 && t.remove_count == 2);
+	assert(!firewall_restore_transaction_rollback_failed(&tx));
+}
+
+static void
+test_snapshot_failure_preserves_primary_errno(void)
+{
+	firewall_restore_transaction_t tx;
+	test_context_t t = {0};
+
+	strcpy(t.fail_snapshot_family, "ip6tables");
+	strcpy(t.fail_snapshot_table, "nat");
+	t.snapshot_errno = EPERM;
+	t.rollback_errno = ERANGE;
+	t.remove_errno = EACCES;
+	firewall_restore_transaction_reset(&tx);
+	assert(firewall_restore_transaction_apply(&tx, "iptables", "filter",
+		"/tmp/filter.rules", test_snapshot, test_command, test_remove, &t) == 0);
+	errno = 0;
+	assert(firewall_restore_transaction_apply(&tx, "ip6tables", "nat",
+		"/tmp/ip6-nat.rules", test_snapshot, test_command, test_remove, &t) == -1);
+	assert(errno == EPERM);
+	assert(t.rollback_count == 1 && t.remove_count == 1);
+}
+
+static void
+test_invalid_snapshot_output_sets_deterministic_errno(void)
+{
+	firewall_restore_transaction_t tx;
+	test_context_t t = {0};
+
+	t.unsafe_snapshot_success = 1;
+	firewall_restore_transaction_reset(&tx);
+	errno = EBUSY;
+	assert(firewall_restore_transaction_apply(&tx, "iptables", "filter",
+		"/tmp/filter.rules", test_snapshot, test_command, test_remove, &t) == -1);
+	assert(errno == EINVAL);
+	assert(tx.failed && tx.cleanup_untracked && tx.cleanup_failed);
 }
 
 static void
@@ -503,6 +567,9 @@ int
 main(void)
 {
 	test_abort_preserves_primary_errno();
+	test_apply_failure_preserves_primary_errno();
+	test_snapshot_failure_preserves_primary_errno();
+	test_invalid_snapshot_output_sets_deterministic_errno();
 	test_builder_status_records_failures_without_confusing_module_masks();
 	test_builder_failure_aborts_prior_table_restores();
 	test_cleanup_failure_retains_snapshot_for_retry();

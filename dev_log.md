@@ -1,3 +1,16 @@
+## 2026-12-05 — Preserve primary errno across firewall restore rollback
+
+- `firewall_restore_transaction_apply()` previously invoked rollback/snapshot cleanup directly on invalid input, snapshot callback failure/invalid output, duplicate snapshot paths, snapshot-capacity exhaustion and command/apply failure. Those secondary callbacks can overwrite the original errno, despite an existing preserving-abort helper.
+- Apply-path aborts now route through `firewall_restore_transaction_abort_preserving_errno()`. Invalid input/output returns EINVAL, capacity exhaustion ENOSPC, duplicate snapshot path EEXIST, and callback failure without errno EIO; callback-provided primary errno survives rollback and unlink.
+- Added fault-injection regressions for apply/snapshot errno precedence and malformed successful snapshot output. The firewall workflow static contract now requires the production helper call and the new tests. Exact-head firewall/XY-C1 validation pending.
+- Parent main SHA: `854866db666c7aebc54667ce86212af80eb3fc37`; new commit: THIS COMMIT. Frozen backup unchanged; hardware L4 NOT VERIFIED.
+
+## 2026-12-05 — Align VPN route snapshot validation contracts
+
+- Parent VPN code switched remote-route setup to a single checked NVRAM transaction for `vpnc_dgw`, `vpnc_rnet`, `vpnc_rmsk`, `lan_ipaddr` and `lan_netmask`. Several legacy assertions still required independent per-key readers or assumed LAN fields were read after remote selector validation.
+- Updated the VPN route lease, NVRAM-state and VPN lifecycle checkers to enforce ordered field collection, transaction begin/get/end adapters, and fail-closed snapshot handling. Updated the WAN route workflow inline contract as a separate small commit.
+- VPN server lifecycle #47426864268 completed SUCCESS on exact SHA `06307860e8164fe87f5a465d4b45d1f4d2942ca1`; WAN route #47426961301 is pending on `854866db666c7aebc54667ce86212af80eb3fc37`.
+
 ## 2026-12-05 — Scope Ralink SKU transaction activation to the 5 GHz band
 
 - `gen_ralink_config_2g()` passes `is_aband=0` to the shared generator. The 5 GHz SKU block used an unbraced `if (is_aband)`, leaving `sku_transaction_active = 1` outside the condition. Every 2.4 GHz generation then reached `ralink_config_symlink_transaction_commit()` with the zeroed, inactive transaction, received EINVAL, and returned failure after publishing the .dat file.

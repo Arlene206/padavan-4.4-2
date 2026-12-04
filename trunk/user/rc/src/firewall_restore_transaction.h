@@ -255,6 +255,13 @@ firewall_restore_transaction_abort(firewall_restore_transaction_t *tx,
 	return firewall_restore_transaction_cleanup_snapshots(tx, remove_fn, context);
 }
 
+static int
+firewall_restore_transaction_abort_preserving_errno(
+					   firewall_restore_transaction_t *tx,
+					   firewall_restore_command_fn command_fn,
+					   firewall_restore_remove_fn remove_fn,
+					   void *context);
+
 /*
  * Save each family/table once before its first mutation. A failed restore also
  * rolls back that same table because restore may partially apply before exit.
@@ -269,26 +276,35 @@ firewall_restore_transaction_apply(firewall_restore_transaction_t *tx,
 				   void *context)
 {
 	int index, snapshot_status, snapshot_path_terminated;
-	int snapshot_path_safe, snapshot_untracked;
+	int snapshot_path_safe, snapshot_untracked, saved_errno;
 	char snapshot_path[FIREWALL_RESTORE_TX_PATH_SIZE];
 	size_t i;
 
-	if (!tx)
+	if (!tx) {
+		errno = EINVAL;
 		return -1;
-	if (tx->failed)
+	}
+	if (tx->failed) {
+		if (!errno)
+			errno = EIO;
 		return -1;
+	}
 	if (!firewall_restore_transaction_family_is_safe(family) ||
 	    !firewall_restore_transaction_table_is_safe(table) ||
 	    !firewall_restore_transaction_path_is_safe(rule_path) ||
 	    !snapshot_fn || !command_fn || !remove_fn) {
-		(void)firewall_restore_transaction_abort(tx, command_fn, remove_fn, context);
+		errno = EINVAL;
+		(void)firewall_restore_transaction_abort_preserving_errno(
+			tx, command_fn, remove_fn, context);
 		return -1;
 	}
 
 	index = firewall_restore_transaction_find(tx, family, table);
 	if (index < 0) {
 		if (tx->snapshot_count >= FIREWALL_RESTORE_TX_MAX_SNAPSHOTS) {
-			(void)firewall_restore_transaction_abort(tx, command_fn, remove_fn, context);
+			errno = ENOSPC;
+			(void)firewall_restore_transaction_abort_preserving_errno(
+				tx, command_fn, remove_fn, context);
 			return -1;
 		}
 		/*
@@ -298,14 +314,20 @@ firewall_restore_transaction_apply(firewall_restore_transaction_t *tx,
 		 */
 		memset(snapshot_path, 'X', sizeof(snapshot_path));
 		snapshot_path[0] = '\0';
+		errno = 0;
 		snapshot_status = snapshot_fn(family, table, snapshot_path,
 					      sizeof(snapshot_path), context);
+		saved_errno = errno;
 		snapshot_path_terminated =
 			memchr(snapshot_path, '\0', sizeof(snapshot_path)) != NULL;
 		snapshot_path_safe = snapshot_path_terminated &&
 			firewall_restore_transaction_path_is_safe(snapshot_path);
 		snapshot_untracked = 0;
 		if (snapshot_status != 0 || !snapshot_path_safe) {
+			if (snapshot_status != 0)
+				saved_errno = saved_errno > 0 ? saved_errno : EIO;
+			else
+				saved_errno = EINVAL;
 			if (snapshot_path_safe) {
 				for (i = 0; i < tx->snapshot_count; ++i)
 					if (strcmp(tx->snapshots[i].path, snapshot_path) == 0)
@@ -322,7 +344,9 @@ firewall_restore_transaction_apply(firewall_restore_transaction_t *tx,
 				/* We cannot safely remove or track this possible callback artifact. */
 				snapshot_untracked = 1;
 			}
-			(void)firewall_restore_transaction_abort(tx, command_fn, remove_fn, context);
+			errno = saved_errno;
+			(void)firewall_restore_transaction_abort_preserving_errno(
+				tx, command_fn, remove_fn, context);
 			if (snapshot_untracked) {
 				tx->cleanup_failed = 1;
 				tx->cleanup_untracked = 1;
@@ -331,7 +355,9 @@ firewall_restore_transaction_apply(firewall_restore_transaction_t *tx,
 		}
 		for (i = 0; i < tx->snapshot_count; ++i) {
 			if (strcmp(tx->snapshots[i].path, snapshot_path) == 0) {
-				(void)firewall_restore_transaction_abort(tx, command_fn, remove_fn, context);
+				errno = EEXIST;
+				(void)firewall_restore_transaction_abort_preserving_errno(
+					tx, command_fn, remove_fn, context);
 				return -1;
 			}
 		}
@@ -346,8 +372,12 @@ firewall_restore_transaction_apply(firewall_restore_transaction_t *tx,
 		++tx->snapshot_count;
 	}
 
+	errno = 0;
 	if (command_fn(family, table, rule_path, 0, context) != 0) {
-		(void)firewall_restore_transaction_abort(tx, command_fn, remove_fn, context);
+		saved_errno = errno > 0 ? errno : EIO;
+		errno = saved_errno;
+		(void)firewall_restore_transaction_abort_preserving_errno(
+			tx, command_fn, remove_fn, context);
 		return -1;
 	}
 	return 0;

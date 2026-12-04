@@ -4,22 +4,22 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state
 
-- Parent main `7c43a763f0d3b7f3e462497aeb87bc98b7a4be19` added compensation for ambiguous NVRAM MLME-state publication failures, with policy and regression updates. At inspection, its push Actions were still in progress: XY-C1 #47423965929, Wireless radio state #47423965872, Process lifecycle #47423965807, NVRAM transaction audit #47423965820, and related source/docs checks. The new Ralink commit is a child and must be validated on its own exact SHA.
-- This commit fixes a 2.4 GHz Ralink wireless configuration failure: the 5 GHz SKU transaction activation assignment was outside its unbraced `if (is_aband)`, so 2.4 GHz generation attempted to commit an inactive transaction and returned EINVAL after publishing the .dat file. The 5 GHz branch is now braced; the checker verifies both band-specific activation scopes and exactly two activation assignments.
-- Exact-head validation for the Ralink configuration workflow and XY-C1 firmware Build/TRX/artifact is pending on this new main tip. The Ralink workflow already watches `ralink.c` and the checker; XY-C1 already watches `ralink.c`.
-- Earlier exact-SHA references remain: Process inventory/lifecycle #47421884997 PASS on `cf3f013266e76c6e0be181c409ab61f663900a77`; USB storage checker #47421301326 PASS on `739c870234200292b291f796ed7263145c4ec253`. IPTV-lock source L3 is verified on `2da507d1bef397833c7a53f498ec936b1cd43a11` by XY-C1 #47417744366 (Build/TRX/artifact all PASS). No hardware/router runtime L4 is verified.
+- Main parent `854866db666c7aebc54667ce86212af80eb3fc37` includes the VPN route snapshot source-contract correction (`ebb6ca2`, `098aab1`, `9382e4a`, `0630786`) and the WAN workflow contract correction. The exact VPN lifecycle workflow #47426864268 completed SUCCESS on `06307860e8164fe87f5a465d4b45d1f4d2942ca1`; the WAN route workflow #47426961301 and XY-C1 #47426961105 are still in progress on exact SHA `854866db666c7aebc54667ce86212af80eb3fc37`.
+- The parent VPN client change on `5e7f63b29e3c63c5a568392baa6a48163ce39b0c` replaced separate persistent-route selector reads with one locked NVRAM snapshot. CI initially exposed stale assertions that expected old independent getters; the route lifecycle, NVRAM-state and server-lifecycle source checkers were updated to validate the complete snapshot and post-snapshot policy sequence. The WAN workflow inline assertion now validates the same contract.
+- Ralink source fix is validated on exact SHA `b9f423797a2b76471b2415fe80c9b3ec95795673`: Ralink #47424161244 PASS; XY-C1 #47424161206 Build (#43), TRX (#44), artifact upload (#45) all PASS. Hardware L4 remains NOT VERIFIED.
+- Firewall startup baseline #47426230090 PASS on `5e7f63b29e3c63c5a568392baa6a48163ce39b0c`; it predates this new firewall errno fix. This commit hardens the production firewall transaction apply path so rollback and cleanup cannot mask the initiating errno. Exact-head firewall and XY-C1 validation are pending.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
 
 ## Active task
 
-Validate the Ralink 2.4 GHz transaction-scope fix on the exact current main SHA. Inspect the Ralink workflow and XY-C1 Build/TRX/artifact logs; repair any failure without weakening coverage. Then continue a distinct source-backed P1 network/wireless/RC issue.
+Validate the firewall primary-errno fix on the exact main SHA. Inspect firewall-startup-stability and XY-C1 Build/TRX/artifact, repair any failure, then continue an independent caller-backed P1 task.
 
 ## Exact next actions
 
-1. Read live `main` and inspect exact-head `ralink-config-stability.yml`; require the publication fault-injection suite and the new band-scope source checker to pass.
-2. Inspect XY-C1 for the same SHA. L3 is valid only if Build XY-C1, TRX verification and artifact upload all PASS on that exact commit.
-3. Check the parent `7c43...` actions as needed for the NVRAM/MLME compensation change, but do not confuse their results with validation of the newer Ralink commit.
-4. On failure, inspect the precise job log and fix the source/test. Keep backup immutable and hardware L4 NOT VERIFIED.
+1. Inspect the new exact-head firewall workflow for the expanded errno tests and source contract.
+2. Inspect the exact-head XY-C1 Build XY-C1, TRX verification and artifact upload; L3 requires all three PASS on the same production source SHA.
+3. Re-poll WAN route #47426961301 and XY-C1 #47426961105 for parent `854866d` to close their statuses.
+4. Keep the frozen backup immutable and hardware L4 NOT VERIFIED.
 
 ## Historical note
 
