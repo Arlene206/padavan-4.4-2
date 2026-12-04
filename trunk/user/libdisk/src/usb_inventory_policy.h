@@ -129,4 +129,47 @@ usb_inventory_parse_unsigned_field(const char *line, const char *field,
 	return 0;
 }
 
+/*
+ * Parse a decimal sysfs scalar without atoi's silent prefix acceptance or
+ * undefined overflow behavior. Sysfs integer attributes are unsigned digits.
+ */
+static inline int
+usb_inventory_parse_decimal_attribute(const char *text, unsigned long maximum,
+                                      unsigned long *value)
+{
+	const unsigned char *p;
+	unsigned long parsed = 0;
+	unsigned int digits = 0;
+
+	if (!text || !value) {
+		errno = EINVAL;
+		return -1;
+	}
+	p = (const unsigned char *)text;
+	while (*p) {
+		unsigned int digit;
+
+		if (*p < '0' || *p > '9') {
+			errno = EPROTO;
+			return -1;
+		}
+		digit = (unsigned int)(*p - '0');
+		if ((unsigned long)digit > maximum ||
+		    parsed > (maximum - (unsigned long)digit) / 10) {
+			errno = ERANGE;
+			return -1;
+		}
+		parsed = parsed * 10 + digit;
+		++digits;
+		++p;
+	}
+	if (digits == 0) {
+		errno = EPROTO;
+		return -1;
+	}
+	*value = parsed;
+	errno = 0;
+	return 0;
+}
+
 #endif

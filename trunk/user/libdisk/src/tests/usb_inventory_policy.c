@@ -119,12 +119,61 @@ test_usb_bus_integer_fields_are_strict(void)
 	assert(errno == EPROTO);
 }
 
+static void
+test_usb_sysfs_numeric_attributes_are_strict(void)
+{
+	unsigned long value = 99;
+
+	assert(usb_inventory_parse_decimal_attribute("0", 255, &value) == 0);
+	assert(value == 0);
+	assert(usb_inventory_parse_decimal_attribute("127", 127, &value) == 0);
+	assert(value == 127);
+	assert(usb_inventory_parse_decimal_attribute("255", 255, &value) == 0);
+	assert(value == 255);
+
+	errno = 0;
+	assert(usb_inventory_parse_decimal_attribute("256", 255, &value) == -1);
+	assert(errno == ERANGE);
+	assert(value == 255);
+
+	errno = 0;
+	assert(usb_inventory_parse_decimal_attribute("", 255, &value) == -1);
+	assert(errno == EPROTO);
+	errno = 0;
+	assert(usb_inventory_parse_decimal_attribute("-1", 255, &value) == -1);
+	assert(errno == EPROTO);
+	errno = 0;
+	assert(usb_inventory_parse_decimal_attribute("+1", 255, &value) == -1);
+	assert(errno == EPROTO);
+	errno = 0;
+	assert(usb_inventory_parse_decimal_attribute("1x", 255, &value) == -1);
+	assert(errno == EPROTO);
+	errno = 0;
+	assert(usb_inventory_parse_decimal_attribute(" 1", 255, &value) == -1);
+	assert(errno == EPROTO);
+	errno = 0;
+	assert(usb_inventory_parse_decimal_attribute("1 ", 255, &value) == -1);
+	assert(errno == EPROTO);
+	errno = 0;
+	assert(usb_inventory_parse_decimal_attribute(
+		"999999999999999999999999999999999999", ULONG_MAX, &value) == -1);
+	assert(errno == ERANGE);
+
+	errno = 0;
+	assert(usb_inventory_parse_decimal_attribute("1", 255, NULL) == -1);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(usb_inventory_parse_decimal_attribute(NULL, 255, &value) == -1);
+	assert(errno == EINVAL);
+}
+
 int
 main(void)
 {
 	test_only_complete_inventory_snapshots_are_published();
 	test_readlink_results_fail_closed();
 	test_usb_bus_integer_fields_are_strict();
-	puts("USB inventory, sysfs readlink and USB bus field policies: PASS");
+	test_usb_sysfs_numeric_attributes_are_strict();
+	puts("USB inventory, readlink and strict USB numeric field policies: PASS");
 	return 0;
 }

@@ -411,28 +411,37 @@ char *get_usb_serial(const char *usb_port_id, char *buf, const int buf_size)
 int get_usb_devnum(const char *usb_port_id)
 {
 	char buf[32];
-	if (!get_usb_param(usb_port_id, "devnum", buf, sizeof(buf)))
+	unsigned long value;
+
+	if (!get_usb_param(usb_port_id, "devnum", buf, sizeof(buf)) ||
+	    usb_inventory_parse_decimal_attribute(buf, 127, &value) != 0)
 		return 0;
 
-	return atoi(buf);
+	return (int)value;
 }
 
 int get_usb_interface_number(const char *usb_port_id)
 {
 	char buf[16];
-	if (!get_usb_param(usb_port_id, "bNumInterfaces", buf, sizeof(buf)))
+	unsigned long value;
+
+	if (!get_usb_param(usb_port_id, "bNumInterfaces", buf, sizeof(buf)) ||
+	    usb_inventory_parse_decimal_attribute(buf, 255, &value) != 0)
 		return 0;
 
-	return atoi(buf);
+	return (int)value;
 }
 
 int get_usb_interface_numendpoints(const char *usb_interface_id)
 {
 	char buf[16];
-	if (!get_usb_param(usb_interface_id, "bNumEndpoints", buf, sizeof(buf)))
+	unsigned long value;
+
+	if (!get_usb_param(usb_interface_id, "bNumEndpoints", buf, sizeof(buf)) ||
+	    usb_inventory_parse_decimal_attribute(buf, 255, &value) != 0)
 		return 0;
 
-	return atoi(buf);
+	return (int)value;
 }
 
 char *get_usb_interface_class(const char *usb_interface_id, char *buf, const int buf_size)

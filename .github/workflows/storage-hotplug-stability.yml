@@ -1204,6 +1204,7 @@ jobs:
           usb_inventory_policy = (libdisk_dir / "usb_inventory_policy.h").read_text()
           usb_inventory_test = (libdisk_dir / "tests/usb_inventory_policy.c").read_text()
           usb_info = (libdisk_dir / "usb_info.c").read_text()
+          usb_numeric_accessors = usb_info[usb_info.index("int get_usb_devnum("):usb_info.index("char *get_usb_interface_class(")]
           usb_param_reader = usb_info[usb_info.index("char *get_usb_param("):usb_info.index("char *get_usb_vid(")]
           libdisk = (libdisk_dir / "disk_initial.c").read_text()
           disk_inventory_policy = (libdisk_dir / "disk_inventory_policy.h").read_text()
@@ -1873,6 +1874,9 @@ jobs:
           assert 'line, "Cls=", 16, 255, 1, &class_value' in usb_info
           assert 'line, "Vendor=", 16, 65535, 0, &vendor_value' in usb_info
           assert "test_usb_bus_integer_fields_are_strict" in usb_inventory_test
+          assert "usb_inventory_parse_decimal_attribute(" in usb_numeric_accessors
+          assert "atoi(buf)" not in usb_numeric_accessors
+          assert "test_usb_sysfs_numeric_attributes_are_strict" in usb_inventory_test
           assert "usb_inventory_snapshot_is_complete(" in usb_param_reader
           assert "ferror(fp)" in usb_param_reader
           assert "fclose(fp)" in usb_param_reader
