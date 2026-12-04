@@ -4,24 +4,22 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state
 
-- Main baseline before the current task: `cf3f013266e76c6e0be181c409ab61f663900a77` (`test(iptv): inspect locked restart transaction in LAN check`). Exact Process inventory/lifecycle run #47421884997 completed SUCCESS on this SHA, including the previously corrected AP and IPTV paths. Storage checker passed on exact SHA `739c870234200292b291f796ed7263145c4ec253` in run #47421301326.
-- IPTV lock source change `2da507d1bef397833c7a53f498ec936b1cd43a11` remains firmware-L3 verified by XY-C1 #47417744366 (Build #43, TRX #44, artifact upload #45 all PASS on the same SHA). AP monitor fail-closed shell change `b9904b8b98ed458696dbfb2aab1f1924acc7fa72` is also firmware-L3 verified by XY-C1 #47420603773 (Build #43, TRX #44, artifact upload #45 all PASS on that SHA); its Process log explicitly printed the new AP partial-output/failed-`ps` regression PASS. Hardware/router runtime L4 remains NOT VERIFIED.
+- Parent main `7c43a763f0d3b7f3e462497aeb87bc98b7a4be19` added compensation for ambiguous NVRAM MLME-state publication failures, with policy and regression updates. At inspection, its push Actions were still in progress: XY-C1 #47423965929, Wireless radio state #47423965872, Process lifecycle #47423965807, NVRAM transaction audit #47423965820, and related source/docs checks. The new Ralink commit is a child and must be validated on its own exact SHA.
+- This commit fixes a 2.4 GHz Ralink wireless configuration failure: the 5 GHz SKU transaction activation assignment was outside its unbraced `if (is_aband)`, so 2.4 GHz generation attempted to commit an inactive transaction and returned EINVAL after publishing the .dat file. The 5 GHz branch is now braced; the checker verifies both band-specific activation scopes and exactly two activation assignments.
+- Exact-head validation for the Ralink configuration workflow and XY-C1 firmware Build/TRX/artifact is pending on this new main tip. The Ralink workflow already watches `ralink.c` and the checker; XY-C1 already watches `ralink.c`.
+- Earlier exact-SHA references remain: Process inventory/lifecycle #47421884997 PASS on `cf3f013266e76c6e0be181c409ab61f663900a77`; USB storage checker #47421301326 PASS on `739c870234200292b291f796ed7263145c4ec253`. IPTV-lock source L3 is verified on `2da507d1bef397833c7a53f498ec936b1cd43a11` by XY-C1 #47417744366 (Build/TRX/artifact all PASS). No hardware/router runtime L4 is verified.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- Current source-backed issue: `nvram_ioctl_close_status()` returns failure when an NVRAM ioctl succeeded but the subsequent device close failed; `nvram_api_lock_finish()` likewise returns failure if the transaction-lock release fails after a successful operation. Therefore `mlme_state_wl/rt()` can report a failed NVRAM publication after the target state has already been committed. Before this change, `wireless_radio_state_transition()` restored hardware power but did not republish its snapshotted old MLME state, allowing the NVRAM state flag to disagree with the rolled-back hardware.
-- The same ambiguous-commit condition exists in the RT3352 iNIC state publisher. The current slice updates `wireless_radio_policy.h` to best-effort republish the previous state after successful hardware rollback, and makes the iNIC path republish OFF after safe power-off or retry OFF on an already-disabled radio. It preserves the original publication error; the standard transition surfaces a compensating-publication failure via `rollback_status`.
-- Regression coverage now simulates a callback that commits the target state and then returns an error, verifies compensation to the previous state, checks that a failed compensating publication is reported without replacing the primary error, and ensures the iNIC path does not advertise OFF if power rollback itself fails. The `wireless-radio-state` workflow adds source-contract assertions for the compensation paths and new test.
-- The policy/test/workflow blobs have been created but not yet committed at handoff: policy `3d49668249805a5fe3f74f5f2331013c96dace77`, test `b4514905f7c30eaccc3e3343c2c21e23e77ec1e2`, workflow `af880dbe25183d8610ec4b934056ed1e23135991`. No Actions result is claimed for these blobs until the atomic commit is published.
 
 ## Active task
 
-Complete one atomic commit containing the wireless transition policy, its regression tests, the workflow source-contract assertions, and refreshed handoff/log. Then inspect exact-head `wireless-radio-state` and XY-C1 Actions; the header is part of firmware RC code and must receive firmware build/TRX/artifact verification before claiming L3 on the new SHA.
+Validate the Ralink 2.4 GHz transaction-scope fix on the exact current main SHA. Inspect the Ralink workflow and XY-C1 Build/TRX/artifact logs; repair any failure without weakening coverage. Then continue a distinct source-backed P1 network/wireless/RC issue.
 
 ## Exact next actions
 
-1. Confirm `main` still equals `cf3f013266e76c6e0be181c409ab61f663900a77`. Create complete Git tree and one commit for `wireless_radio_policy.h`, `tests/wireless_radio_policy.c`, `.github/workflows/wireless-radio-state.yml`, `SESSION_HANDOFF.md`, and `dev_log.md`; move `main` only with non-forced expected-SHA update.
-2. For the resulting exact SHA, verify the wireless policy workflow compiles/runs all old and new tests, including committed-but-error state publication, successful compensation, compensation failure status, iNIC OFF republish, and skip-republish when power rollback fails.
-3. Check all push-triggered XY-C1 runs on that SHA. Record firmware L3 only when Build, TRX verification and artifact upload all PASS on the same SHA. If the firmware detector chooses host-only, state that explicitly.
-4. Inspect any failed test/log and fix the cause in a separate atomic slice. Keep the frozen backup untouched and hardware/router runtime L4 marked NOT VERIFIED.
+1. Read live `main` and inspect exact-head `ralink-config-stability.yml`; require the publication fault-injection suite and the new band-scope source checker to pass.
+2. Inspect XY-C1 for the same SHA. L3 is valid only if Build XY-C1, TRX verification and artifact upload all PASS on that exact commit.
+3. Check the parent `7c43...` actions as needed for the NVRAM/MLME compensation change, but do not confuse their results with validation of the newer Ralink commit.
+4. On failure, inspect the precise job log and fix the source/test. Keep backup immutable and hardware L4 NOT VERIFIED.
 
 ## Historical note
 

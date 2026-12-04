@@ -810,13 +810,14 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	i_val = get_country_region(p_str, 1);
 	fprintf(fp, "CountryRegionABand=%d\n", i_val);
 
-	if (is_aband)
+	if (is_aband) {
 		if (symlink_sku_file(sku_file, "_5G", p_str, i_val, 1,
 				     &sku_transaction) != 0) {
 			ralink_config_discard_atomic(&fp, temp_path);
 			return -1;
 		}
 		sku_transaction_active = 1;
+	}
 
 	//CountryCode
 	p_str = ralink_country_code_normalize(

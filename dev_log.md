@@ -1,3 +1,10 @@
+## 2026-12-05 — Scope Ralink SKU transaction activation to the 5 GHz band
+
+- `gen_ralink_config_2g()` passes `is_aband=0` to the shared generator. The 5 GHz SKU block used an unbraced `if (is_aband)`, leaving `sku_transaction_active = 1` outside the condition. Every 2.4 GHz generation then reached `ralink_config_symlink_transaction_commit()` with the zeroed, inactive transaction, received EINVAL, and returned failure after publishing the .dat file.
+- Added braces so the 5 GHz SKU selection and transaction activation execute together only for `is_aband`; the 2.4 GHz transaction remains activated only by its own successful SKU update.
+- Extended `check_ralink_config_mode_policy.py` with balanced-brace parsing for both band branches, requiring the appropriate `symlink_sku_file()` and activation flag to be inside the matching condition. The checker also requires exactly two transaction-activation assignments. Existing Ralink host workflow compiles/runs the atomic publication fault-injection suite and executes this checker; XY-C1 already covers `ralink.c`.
+- Parent main SHA: `7c43a763f0d3b7f3e462497aeb87bc98b7a4be19`; resulting commit: THIS COMMIT. Exact-head Ralink and XY-C1 validation pending. Frozen backup remains untouched; hardware L4 NOT VERIFIED.
+
 ## 2026-12-05 05:18 UTC+8 — Compensate for ambiguous NVRAM publication failures
 
 - Confirmed the shared NVRAM close policy returns `-1` when a successful ioctl is followed by a failed device `close()`; the transaction API also reports lock-release failure after an otherwise successful mutation. The caller therefore cannot assume a failed setter left the old value intact.

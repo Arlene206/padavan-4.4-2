@@ -30,6 +30,27 @@ def function_body(source: str, signature: str) -> str:
                 return source[start:index + 1]
     raise AssertionError("unterminated function: " + signature)
 
+def control_block_body(source: str, condition: str, start: int = 0) -> str:
+    condition_start = source.find(condition, start)
+    if condition_start < 0:
+        raise AssertionError("missing control block: " + condition)
+    opening = condition_start + len(condition)
+    while opening < len(source) and source[opening].isspace():
+        opening += 1
+    if opening >= len(source) or source[opening] != "{":
+        raise AssertionError("control block is not braced: " + condition)
+
+    depth = 0
+    for index in range(opening, len(source)):
+        if source[index] == "{":
+            depth += 1
+        elif source[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[opening + 1:index]
+    raise AssertionError("unterminated control block: " + condition)
+
+
 
 def main() -> None:
     source = SOURCE.read_text(encoding="utf-8")
@@ -45,6 +66,22 @@ def main() -> None:
         source,
         "gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)",
     )
+
+    two_ghz_region = generator.index("//CountryRegion")
+    two_ghz_branch = control_block_body(
+        generator, "if (!is_aband)", two_ghz_region,
+    )
+    assert 'symlink_sku_file(sku_file, "",' in two_ghz_branch
+    assert "sku_transaction_active = 1;" in two_ghz_branch
+
+    five_ghz_region = generator.index("//CountryRegion for A band")
+    five_ghz_branch = control_block_body(
+        generator, "if (is_aband)", five_ghz_region,
+    )
+    assert 'symlink_sku_file(sku_file, "_5G",' in five_ghz_branch
+    assert "sku_transaction_active = 1;" in five_ghz_branch
+    assert generator.count("sku_transaction_active = 1;") == 2
+
 
     mode_read = "ap_mode_status = get_ap_mode_status(&is_ap_mode);"
     mode_resolve = "ralink_config_mii_vlan_enabled_status("
