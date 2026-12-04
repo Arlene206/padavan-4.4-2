@@ -1,52 +1,46 @@
-# Current session handoff — 2026-12-03
+# Current session handoff — 2026-12-04
 
 ## Cross-session execution contract
 
-Resume from live Git state and this current prefix. Read prior details only when a new task requires them. For each concrete defect: modify production source, add a regression, run the narrow test, build one complete Git tree and one atomic commit, then update `main` with `force:false` and `expected_sha`. Never modify or force-push the frozen backup. Continue independent work while Actions are pending. Report only observed test/build/CI results.
+Resume from live Git state and this current prefix. Read prior history only when a new task requires it. For each concrete defect: modify production source, add regression coverage, run the narrow test, build one complete Git tree and one atomic commit, then update `main` with `force:false` and `expected_sha`. Never modify or force-push the frozen backup. Continue independent work while Actions are pending. Report only observed test/build/CI results.
 
 ## Current repository state
 
-- Parent before this documentation checkpoint: `0f54da4a8defd16ac1768cf1c1aabd440c5bfc4e`. This handoff commit is a documentation-only direct child; fetch `main` to obtain its resulting SHA.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- Production source commits in the current tree:
-  - `cdc8ba72a63e927c0f988b0162bde35183eab561`: MTK ESW control initialization now precedes RAETH netdevice registration; failures propagate and unwind the switch-control registration.
-  - `82eebb05e3511a436af02eddf9c9aa0514a48a45`: obsolete legacy NVRAM cleanup is fail-closed; uncertain reads never trigger unsets, unset errors propagate, and the first error reaches the fatal router-initialization gate.
-  - `f325773a05b158b8074698122c8f0629a07c8b8b`: runtime VLAN restart uses checked `mlme_radio_rt` state before clearing iNIC isolation; an unreadable state aborts reconciliation.
-  - `4b79fc6a985ee1ad1ecff128dcc6ce1824f205a5`: IPv6 mode restart snapshots LLTD restore intent via checked NVRAM read before stopping services; read failure aborts before teardown.
-- Follow-up CI-only/documentation commits: `cf2a2e8e1bce77c05fbffce74c77a7d5eb55bc90` (IPv6 checker load order), `533490c381021a30c3c9a5a862b8106753b1f866` (archive oldest 100 dev-log records into part-055), `7924a4feec226144e79e54f5cbfed11f6fcf2ce6` (WAN route contract aligned with cached LLTD restore state), and `0f54da4a8defd16ac1768cf1c1aabd440c5bfc4e` (Switch CLI rollback checker whitespace normalization).
-- Root `dev_log.md` currently has 25 dated records; the archive index and part-055 rotation are current. Keep the rolling window below 120 entries and retain at least 20 newest records.
+- Current `main` before this handoff checkpoint: `8d667f5cbc29b98b7a6ff3e589f9e574dc787ee4`; this checkpoint is documentation-only and its resulting SHA is a direct child.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged.
+- Production source commits present in this tree:
+  - `cdc8ba72a63e927c0f988b0162bde35183eab561`: MTK ESW control initialization precedes RAETH netdevice registration; failure propagates and switch-control registration is unwound.
+  - `82eebb05e3511a436af02eddf9c9aa0514a48a45`: obsolete legacy NVRAM cleanup fails closed; uncertain reads never trigger unsets, unset failures propagate to the fatal router initialization gate.
+  - `f325773a05b158b8074698122c8f0629a07c8b8b`: runtime VLAN restart uses checked `mlme_radio_rt` state before clearing iNIC isolation; unreadable state aborts reconciliation.
+  - `4b79fc6a985ee1ad1ecff128dcc6ce1824f205a5`: IPv6 restart snapshots LLTD restore intent with a checked NVRAM read before service teardown.
+  - `39ef8e66acb8e96d4f3a95f4345b8e5752d834c1`: storage daemon stop tracks initial/final process presence and gates firewall refresh on confirmed final state.
+- CI contract/documentation commits following the source changes include `cf2a2e8e1bce77c05fbffce74c77a7d5eb55bc90`, `533490c381021a30c3c9a5a862b8106753b1f866`, `7924a4feec226144e79e54f5cbfed11f6fcf2ce6`, `0f54da4a8defd16ac1768cf1c1aabd440c5bfc4e`, `79ebb7c5a19622c8dff5c9ea76935de996d96841`, `0a654f01e0c88f2194ce3b64bdb348ddd79c233e`, `ba31425b7f02a238097a4e7cf7cdb49aa62a3af5`, and the current `8d667f5cbc29b98b7a6ff3e589f9e574dc787ee4`.
+- The latest storage source-checker corrections now use whitespace-insensitive assertions. Exact-head Actions run identifiers discovered for `8d667f5` are Storage hotplug `47247935740` and XY-C1 firmware `47247935755`. Their final conclusions and artifact details have not been verified in this checkpoint; the next GPT must poll these exact runs and inspect logs/artifacts before claiming PASS or L3.
+- Root `dev_log.md` is below the 120-entry rotation threshold. Preserve the rolling window and the existing archive parts/index.
 
 ## Active task
 
-- The current session's concrete source and workflow slices are closed. No known pending source edit remains from those slices.
-- Switch CLI false negative: historical failure `47242427382` on `cdc8ba7` was caused by line-wrapped source statements compared against single-line literals. The workflow now compacts whitespace before checking both VLAN and port restore status normalization. Exact-head replacement run `47245881371` on `0f54da4` passed.
-- The earlier exact-head CI contract failures were also corrected: IPv6 checked-read workflow passed on `cf2a2e8` (`47244252508`); WAN route workflow passed on `7924a4f` (`47245451372`); AI handoff/docs passed after archive rotation and again on current head.
-- Next GPT: continue the remaining P1 source-backed work from `REFACTOR_ROADMAP.md`. Avoid re-auditing the four production fixes above or treating old source-contract failures as production defects. Only open a new slice when a concrete failure path and a regression oracle can be identified.
+- The four source fixes above and the storage-stop/firewall lifecycle slice are already implemented. The storage workflow had earlier checker-only failures caused by brittle whitespace comparisons; commits `ba31425` and `8d667f5` revised those contracts. Do not repeat old source audits unless the current exact-head Actions log identifies a real failing assertion or production defect.
+- No new source change was committed during the final audit portion of this session because no additional concrete production defect with a regression oracle was established.
+- After confirming current-head Storage and XY-C1 runs, continue with the first still-open P1 item from `REFACTOR_ROADMAP.md`, focusing on the PID 1/RC startup-result propagation path. Inspect current source and tests before changing anything; do not assume older handoff backlog notes are still current.
 
 ## Verification boundary
 
-- Exact current workflow/documentation head `0f54da4a8defd16ac1768cf1c1aabd440c5bfc4e`: all seven exact-head runs below completed successfully:
-  - Switch CLI ioctl failure-status regression `47245881371`
-  - AI handoff documentation contract `47245881370`
-  - MiniUPnP UDP datagram receive framing `47245881330`
-  - MiniUPnP select descriptor bounds `47245881385`
-  - MiniUPnP NFQUEUE SSDP framing `47245881311`
-  - 802.1x event-loop signal/descriptor safety `47245881453`
-  - Workflow file-size guard `47245881306`
-- Latest production-source tree `4b79fc6a985ee1ad1ecff128dcc6ce1824f205a5` was cross-built for XY-C1 by `47244161215` (success). The log confirms firmware production inputs changed, the MIPS build and TRX pack completed, and artifact upload succeeded. Artifact: `XY-C1-firmware-4b79fc6a985ee1ad1ecff128dcc6ce1824f205a5`, ID `15792319762`, 12,922,887 bytes; uploaded SHA-256 `18843ec3c601ddbadbeec94bf6f0d88de21ecc6c1df00e8f6a822a55604f3ccd`.
-- Later commits `cf2a2e8`, `533490c`, `7924a4f`, and `0f54da4` changed only checkers, workflow contracts, handoff/dev-log material and archive documentation, not firmware production inputs. The XY-C1 run on `7924a4f` skipped the build explicitly because no firmware production input changed; do not describe that run as a fresh build.
-- Host regressions for the corrected LAN bridge/iNIC path passed on `f325773` (`47243144398`); IPv6 checked-read passed on `cf2a2e8` (`47244252508`); WAN route contract passed on `7924a4f` (`47245451372`). The standalone local GNU89 ASan/UBSan smoke test for the RC NVRAM cleanup callback policy passed; the full committed C suite was not independently run locally.
-- No physical-router verification is available. L4 hardware behavior remains NOT VERIFIED.
+- Exact-head run IDs observed for `8d667f5`: Storage hotplug `47247935740`; XY-C1 firmware validation `47247935755`. Current conclusions not confirmed here. Do not infer PASS from earlier commits.
+- Exact-head Switch CLI/AI docs/MiniUPnP/802.1x/workflow-size checks passed on `0f54da4a8defd16ac1768cf1c1aabd440c5bfc4e` (runs `47245881371`, `47245881370`, `47245881330`, `47245881385`, `47245881311`, `47245881453`, `47245881306`).
+- XY-C1 MIPS/TRX build and upload succeeded for source head `4b79fc6a985ee1ad1ecff128dcc6ce1824f205a5` in run `47244161215`, artifact `15792319762` (`12,922,887` bytes), SHA-256 `18843ec3c601ddbadbeec94bf6f0d88de21ecc6c1df00e8f6a822a55604f3ccd`. This predates storage production commit `39ef8e6`; it does not verify the current storage source tree.
+- Host regressions: LAN bridge/iNIC path passed in `47243144398`; IPv6 checked LLTD restore path passed in `47244252508`; WAN route contract passed in `47245451372`. Local standalone GNU89 ASan/UBSan smoke test for RC legacy NVRAM cleanup policy passed; full committed RC C suite not independently run locally.
+- No physical-router L4 verification is available. Hardware behavior remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch the live `main` ref and frozen backup ref; confirm the backup still equals `72f4f157a084f8184b9597ca5bf334b8080e5807`. The new handoff commit is a direct child of `0f54da4a8defd16ac1768cf1c1aabd440c5bfc4e`.
-2. Check exact-head Actions for the resulting handoff commit; especially the AI handoff documentation contract. Do not infer its status from `0f54da4`.
-3. Resume the first genuinely unfinished P1 item in `REFACTOR_ROADMAP.md`; inspect its source and existing regression/workflow before changing anything. Keep the same atomic tree/commit/expected-SHA loop.
+1. Refresh live branch refs and verify the frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Poll exact-head Storage hotplug run `47247935740` and XY-C1 run `47247935755` for `8d667f5`. Inspect the failing job logs or firmware artifact metadata if anything is not green; do not claim current-head L3 without a successful build/TRX artifact.
+3. Once CI is reconciled, return to the live `REFACTOR_ROADMAP.md` P1 queue and inspect the PID 1/RC startup result path for a source-backed defect and a focused regression.
 
 ## Historical note
 
-Everything below the divider is preserved prior handoff history, not the authoritative current branch/status summary. This live prefix supersedes any older SHA or pending-CI statement below it.
+Everything below the divider is preserved prior handoff history, not the authoritative current branch/status summary. This live prefix supersedes older SHA and pending-CI statements below it.
 
 ---
 
