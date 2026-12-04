@@ -78,7 +78,8 @@ jobs:
               process_at = compact.index(process_probe)
               support_at = compact.index(support_probe)
               assert compact.index("if(enable_status!=0)") < enabled_gate < process_at < support_at < compact.index(link_mutation)
-              assert "if(!is_" not in compact or "is_{}_support()".format(signature.split("run_")[1].split("(")[0]) not in compact
+              suffix = signature.split("run_", 1)[1].split("(", 1)[0]
+              assert "if(!is_{}_support())".format(suffix) not in compact
               assert "returnenable_status;" in compact
               assert 'nvram_match(' not in fn
           assert "strcmp(stored_value, \"1\") == 0" in policy

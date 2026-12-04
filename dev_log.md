@@ -1,3 +1,7 @@
+## 2026-12-04 — Tighten storage-enable regression against legacy boolean gates
+
+- Review of the follow-up source contract found its negative assertion for old `is_*_support()` gates used an OR that could pass even if a legacy gate remained. Replaced it with a per-function exact negative assertion. This is checker-only; production code and process-first semantics are unchanged.
+
 ## 2026-12-04 — Align MiniDLNA and storage-enable contracts with tri-state process-first startup
 
 - Exact-head Actions on `749d69d` exposed two stale inline source checks after the daemon lifecycle correction: storage-enable still searched for `is_*_support()` calls in three start functions, and MiniDLNA config validation expected the removed `if (!is_dms_support())` gate. Both failures were `ValueError: substring not found` in checker code, not compile or runtime test failures.
