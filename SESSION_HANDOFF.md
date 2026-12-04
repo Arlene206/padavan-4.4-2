@@ -4,7 +4,7 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-04 UTC
 
-- Current main: `3452751e4980df743736c22f5533c09ba04f7352`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; it remains untouched.
+- Last observed main before this handoff amendment: `57a05215bb08bc310b3603ce8f7f8b4020bd11fb`, a documentation-only descendant of the validated source/test base `3452751e4980df743736c22f5533c09ba04f7352`. This amendment itself advances main; re-fetch the live ref before any further writes. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; it remains untouched.
 - Current firmware-input source tip: `fbdb94a2a9c2175cd7e5227528fba4aaf681e4f9`. Descendants `583a2b7`, `7df0c03` and `3452751` update only checkers/tests; no firmware product source changed after `fbdb94a`.
 - Network sysctl / multicast fixes:
   - `c2ec94b11b1b1841eeea3ab972a584877d6725db` snapshots `force_igmp` and conditional `force_mld` from one checked NVRAM transaction. The interface name is owned before later reads; legacy numeric defaults/ranges remain compatible, and real read errors fail closed.
