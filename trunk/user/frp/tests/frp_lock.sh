@@ -63,6 +63,8 @@ if frp_lifecycle_lock_prepare "$LOCK_PATH"; then fail "symlink parent directory 
 # the real flock operation rather than the optional command builtin.
 (
 	command() { return 127; }
+	frp_lifecycle_lock_prepare() { :; }
+	frp_lifecycle_lock_execute() { shift 2; "$@"; }
 	frp_lifecycle_locked_action() {
 		[ "$1" = status ] || return 2
 		return 3
