@@ -2375,7 +2375,8 @@ jobs:
                   assert restart_body.index("else if (mount_status < 0)") > start_call
                   assert "storage_service_start_firewall_refresh_needed(" in restart_body
                   assert "daemon_started" in restart_body
-                  assert "PROCESS_PRESENCE_UNKNOWN" in restart_body
+                  assert "is_run_after != PROCESS_PRESENCE_ABSENT" in restart_body
+          assert "is_run_after != PROCESS_PRESENCE_RUNNING" in restart_body
                   assert "cannot verify daemon after restart; skipping firewall/UPnP refresh" in restart_body
           nfs_enabled_read = function_body(storage, "nfsd_enabled_config_read(int *enabled)")
           nfs_start_impl = function_body(storage, "run_nfsd_enabled_locked(int enabled)")

@@ -1,3 +1,11 @@
+## 2026-12-04 — Match hotplug UNKNOWN assertion to tri-state source
+
+- `0d18607ee2400c088ba53568de84b80d42c45bc1` corrected the embedded restart call marker for MiniDLNA's actual `run_dms(force_rescan)` signature. Exact hotplug #47325425549 passed the first 55 steps, then the caller-graph assertion failed at Python line 1632 because it expected the literal `PROCESS_PRESENCE_UNKNOWN` in Transmission/Aria restart bodies.
+- The runtime deliberately tests UNKNOWN by excluding both known enum states (`is_run_after != PROCESS_PRESENCE_ABSENT` and `is_run_after != PROCESS_PRESENCE_RUNNING`), then logs and returns the probe errno/EIO without global firewall refresh. THIS follow-up asserts that exact two-condition gate.
+- On `0d18607`, handoff documentation #47325425647 and workflow-size guard #47325425567 passed. All hotplug tests preceding the final whole-caller-graph step passed, including BusyBox Optware regressions.
+- Exact-source XY-C1 #47323161376 for production `199aa853` passed Build, TRX and artifact upload (artifact #15836662942, 12.9 MB); L3 is verified on `199aa853` only. L4 remains unverified.
+- Next: exact-SHA Actions, then investigate the potential live xl2tpd VPNC LAC synchronization defect (the bundled daemon has a dynamic add command but the RC's already-running daemon path does not use it).
+
 ## 2026-12-04 — Correct storage hotplug DMS caller marker
 
 - Exact hotplug #47324369195 on `9b6ebdbc94c28d805f1c6ccc9cd4fc83cb7e47bc` passed the first 55 steps, then failed the embedded caller-graph checker at Python line 1618. The failure was a stale marker `run_dms()`; production declares `run_dms(int force_rescan)` and restart calls `run_dms(force_rescan)`.

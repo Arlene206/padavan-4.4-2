@@ -4,27 +4,27 @@ Continue main-only engineering with small atomic production fixes, regression co
 
 ## Current repository state
 
-- Production source fix: `199aa853fa2b68cf289b47759fdad4d32d320934` (parent `c22161295a7a0a4079b283fc6920a5a56142cf0d`); latest follow-ups update only the storage-hotplug embedded source contract and handoff records.
+- Production source fix: `199aa853fa2b68cf289b47759fdad4d32d320934` (parent `c22161295a7a0a4079b283fc6920a5a56142cf0d`). Follow-up commits currently adjust only the storage-hotplug workflow's embedded C source contract and handoff records.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only). Legacy PR #1 remains closed and unmerged.
 - `199aa853` aligns Transmission/Aria restart with evidence-gated storage firewall policy: private confirmed-launch helpers, final tri-state procfs sample, UNKNOWN fail-closed skip of global firewall/UPnP rebuild with errno/EIO propagation, and a confirmed-launch/UNKNOWN-final policy regression.
-- Exact-head `199aa853` validation: Process lifecycle #47323161214, Storage enable #47323161228, Process inventory #47323161261, USB modem identity #47323161248, Samba #47323161292, NFSd #47323161309, IPv6 #47323161338, VSFTPD #47323161229 all PASS. XY-C1 #47323161376 also PASS on this exact source SHA: Build XY-C1, Verify TRX output, and artifact upload all succeeded. Artifact #15836662942 (12.9 MB, retained through 2026-12-11); L3 is VERIFIED for `199aa853` only. This does not establish physical-router L4.
-- USB storage hotplug remains checker-only follow-up. It passed the earlier 54 runtime/unit steps on exact `9b6ebdbc`, then its embedded caller-graph Python failed at line 1618 with `ValueError: substring not found`. Mapping the exact embedded line shows the stale expected marker was `run_dms()`; actual function is `run_dms(force_rescan)`. The latest follow-up changes that one contract marker; no production runtime code changes.
-- On `9b6ebdbc`, AI handoff docs #47324369270 and workflow-size guard #47324369406 passed. Other same-SHA MiniUPnP and 802.1x Actions passed. The only failure found in the fetched exact-SHA Actions list was USB storage hotplug #47324369195.
-- NVRAM boundary audit #47321066167 on `dbf6b8c` passed: 5,108 userland source files scanned, zero raw ioctl bypasses outside the locked adapter, 44,114 kernel source files scanned, no in-tree kernel NVRAM API/writer references. This is an in-tree audit only.
-- Earlier XY-C1 #47321066303 on `dbf6b8c` also passed; newer exact-source XY-C1 #47323161376 supersedes it for `199aa853`.
+- Exact-head `199aa853` validation: Process lifecycle #47323161214, Storage enable #47323161228, Process inventory #47323161261, USB modem identity #47323161248, Samba #47323161292, NFSd #47323161309, IPv6 #47323161338, VSFTPD #47323161229 all PASS. XY-C1 #47323161376 also PASS on this exact source SHA: Build XY-C1, TRX verification and artifact upload succeeded. Artifact #15836662942 (12.9 MB); L3 VERIFIED for `199aa853` only. Physical-router L4 is not established.
+- USB storage hotplug checker follow-ups: on `9b6ebdbc`, embedded Python initially had a stale `run_dms()` expectation; `0d18607` corrected it to actual `run_dms(force_rescan)`. Exact hotplug #47325425549 on `0d18607` then passed its first 55 steps and failed at embedded Python line 1632 because the checker expected the literal `PROCESS_PRESENCE_UNKNOWN` token. Runtime correctly expresses UNKNOWN as the fail-closed pair of comparisons `is_run_after != PROCESS_PRESENCE_ABSENT` and `is_run_after != PROCESS_PRESENCE_RUNNING`. This follow-up updates the assertion to pin those exact conditions, not weaken the gate.
+- On `0d18607`, AI handoff docs #47325425647 and workflow-size guard #47325425567 passed. The exact hotplug step before the final whole-caller-graph check also passed the BusyBox Optware lifecycle regressions and all prior focused storage unit checks.
+- NVRAM boundary audit #47321066167 on `dbf6b8c` passed: 5,108 userland source files scanned, zero raw ioctl bypasses outside the locked adapter, 44,114 kernel source files scanned, no in-tree kernel NVRAM API/writer references. This remains an in-tree audit only.
 - PPP IPv6 selector work: `1eedb573` checked PPP IPv6CP selectors before launch side effects; `dbf6b8c` made `ipv6up_main()` fail closed on checked WAN-interface selector error while keeping teardown compatibility.
+- Next P1 engineering candidate: shared xl2tpd live LAC configuration synchronization. When xl2tpd is already active, the RC rewrites `/etc/xl2tpd.conf` but does not reload the daemon's in-memory LAC list before sending `c VPNC`. Bundled xl2tpd exposes an `a` (add/modify LAC) control command. Validate the runtime behavior and implement an acknowledged, safely serialized live update with tests before calling this confirmed.
 
 ## Exact next actions
 
-1. Inspect exact-head USB storage hotplug Actions for the current workflow-marker correction; resolve the next genuinely stale source assertion, if any, without weakening contracts.
-2. Continue the outstanding P1 VPN client / shared xl2tpd lifecycle investigation. A concrete suspected edge: when the shared daemon is already running from a config that lacks the VPNC LAC, `safe_start_xl2tpd_locked()` republishes the file but the running process does not reload it; `control_xl2tpd("c","VPNC")` may therefore request a nonexistent in-memory LAC. Inspect bundled xl2tpd control protocol and add a regression-backed dynamic-LAC fix only after confirming the exact failure mode.
+1. Inspect exact-head USB storage hotplug Actions for this comparison-based UNKNOWN checker correction; fix any remaining stale source contract by pinning the actual implementation.
+2. Continue the P1 shared xl2tpd/VPN client lifecycle investigation. The control protocol supports acknowledged dynamic LAC add/modify; determine whether to use the existing CLI or safely implement its FIFO response handshake. Validate inputs against semicolon/newline injection and ensure a failed add does not falsely report VPN client startup success.
 3. For each write, refetch live main, create all blobs plus one complete tree/commit, and update main with `force:false` and exact `expected_sha`. Never touch the backup branch.
 
 ## Validation limits
 
-- No local shell checkout/compiler was available; validation used Actions only.
-- `199aa853` has exact-source XY-C1 Build, TRX and artifact PASS (L3 VERIFIED); no physical router test was performed, so L4 remains NOT VERIFIED.
-- The current hotplug source-contract correction has not yet run on its own exact SHA. Do not infer a pass until Actions confirm.
+- No local shell checkout/compiler was available; host regressions use GitHub Actions only.
+- `199aa853` exact-source XY-C1 Build, TRX and artifact PASS (L3 VERIFIED). No physical router test was performed; L4 remains NOT VERIFIED.
+- This workflow-contract correction has not yet run on its own exact SHA. Do not infer a pass until Actions confirm it.
 
 ## Historical note
 
