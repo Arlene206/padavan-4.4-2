@@ -4917,6 +4917,7 @@ start_firewall_ex_locked(void)
 #if defined (APP_ADBYBY)
 	const char *adbyby_iptables = "/home/root/.adbyby.save";
 	int adbyby_snapshot_exists;
+	int adbyby_snapshot_status;
 	int adbyby_restore_result;
 #endif
 	/* A previous cleanup failure or incomplete rollback is persistent
@@ -5312,32 +5313,46 @@ firewall_restore_complete:
 	}
 #endif
 #if defined (APP_ADBYBY)
-	adbyby_snapshot_exists = check_if_file_exist(adbyby_iptables);
-	/* The saved multi-table file may commit filter before a later table fails.
-	 * Snapshot both affected IPv4 tables and restore their complete prior state
-	 * on any partial extension-restore failure. */
-	adbyby_restore_result = firewall_adbyby_restore_policy_apply(
-		adbyby_snapshot_exists, &firewall_adbyby_restore_transaction,
-		firewall_adbyby_blockip_preflight,
-		firewall_adbyby_restore_snapshot_command,
-		firewall_adbyby_snapshot_table,
-		firewall_adbyby_restore_table_command,
-		firewall_remove_restore_snapshot,
-		firewall_adbyby_report_restore_failure,
-		(void *)adbyby_iptables);
-	if (adbyby_restore_result != FIREWALL_ADBYBY_RESTORE_OK)
-		status = EIO;
-	if (adbyby_restore_result == FIREWALL_ADBYBY_RESTORE_RECOVERY_FAILED) {
-		firewall_log_retained_adbyby_restore_snapshots(
-			&firewall_adbyby_restore_transaction);
+	adbyby_snapshot_exists = 0;
+	adbyby_snapshot_status = check_if_file_exist_status(
+		adbyby_iptables, &adbyby_snapshot_exists);
+	if (adbyby_snapshot_status != 0) {
+		if (adbyby_snapshot_status < 0)
+			adbyby_snapshot_status = errno > 0 ? errno : EIO;
+		errno = adbyby_snapshot_status;
 		logmessage(LOGNAME,
-			   "Adbyby firewall rollback incomplete; disabling forwarding and aborting remaining extension hooks");
-		forward_status = firewall_disable_forwarding("Adbyby firewall rollback");
-		if (forward_status != 0)
-			logmessage(LOGNAME, "forwarding may remain enabled after Adbyby rollback failure (status=%d)",
-				   forward_status);
-		errno = EIO;
-		return EIO;
+			   "Cannot inspect Adbyby firewall snapshot %s; refusing to assume it is absent (status=%d)",
+			   adbyby_iptables, adbyby_snapshot_status);
+		status = rc_first_service_start_status(status, adbyby_snapshot_status);
+	} else {
+		/*
+		 * The saved multi-table file may commit filter before a later table
+		 * fails. Snapshot both affected IPv4 tables and restore their complete
+		 * prior state on any partial extension-restore failure.
+		 */
+		adbyby_restore_result = firewall_adbyby_restore_policy_apply(
+			adbyby_snapshot_exists, &firewall_adbyby_restore_transaction,
+			firewall_adbyby_blockip_preflight,
+			firewall_adbyby_restore_snapshot_command,
+			firewall_adbyby_snapshot_table,
+			firewall_adbyby_restore_table_command,
+			firewall_remove_restore_snapshot,
+			firewall_adbyby_report_restore_failure,
+			(void *)adbyby_iptables);
+		if (adbyby_restore_result != FIREWALL_ADBYBY_RESTORE_OK)
+			status = EIO;
+		if (adbyby_restore_result == FIREWALL_ADBYBY_RESTORE_RECOVERY_FAILED) {
+			firewall_log_retained_adbyby_restore_snapshots(
+				&firewall_adbyby_restore_transaction);
+			logmessage(LOGNAME,
+				   "Adbyby firewall rollback incomplete; disabling forwarding and aborting remaining extension hooks");
+			forward_status = firewall_disable_forwarding("Adbyby firewall rollback");
+			if (forward_status != 0)
+				logmessage(LOGNAME, "forwarding may remain enabled after Adbyby rollback failure (status=%d)",
+					   forward_status);
+			errno = EIO;
+			return EIO;
+		}
 	}
 #endif
 	/* Storage-restored hooks are privileged programs: reject links and unsafe

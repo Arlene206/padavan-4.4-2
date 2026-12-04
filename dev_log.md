@@ -1,3 +1,9 @@
+## 2026-12-04 — Preserve Adbyby firewall snapshot inspection errors
+
+- Found another lossy filesystem-presence call in `start_firewall_ex_locked()`: `check_if_file_exist("/home/root/.adbyby.save")` treated every stat failure as “no optional save file”. Permission or I/O errors could therefore skip restoration of previously saved Adbyby filter/NAT rules while firewall startup continued as if the snapshot were absent.
+- Replaced the boolean check with `check_if_file_exist_status()`. ENOENT remains an optional no-op through the existing regular-file policy; unexpected inspection errors now preserve errno, record a service-start failure, and cannot enter the restore policy as “absent”. Extended the firewall workflow source contract and tied it to the existing stat-error regression.
+- No local firmware build or router hardware result is claimed; exact-head firewall Actions are required.
+
 ## 2026-12-04 — Align process-lifecycle storage contract with checked executable inspection
 
 - Exact-head process lifecycle run #47262916764 failed at `scripts/check_process_lifecycle_integration.py` line 237 because the checker still required the removed `if (!is_dms_support())` gate. The daemon process-inventory and stop-preflight changes were not the failure; the checker stopped before the remaining service assertions.

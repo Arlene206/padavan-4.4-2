@@ -1195,6 +1195,18 @@ jobs:
           assert "test_optional_ipv4_copy_preserves_present_and_missing_values" in firewall_nvram_test
           assert "test_optional_ipv4_copy_fails_closed_on_backend_and_invalid_results" in firewall_nvram_test
           assert "test_optional_ipv4_copy_disables_oversized_values" in firewall_nvram_test
+          
+          # A missing Adbyby save file is optional, but failed stat must not
+          # masquerade as absence and silently skip extension-rule recovery.
+          adbyby_restore_block = startup_source.split("adbyby_snapshot_status = check_if_file_exist_status(", 1)[1]
+          adbyby_restore_block = adbyby_restore_block.split("#endif", 1)[0]
+          assert "adbyby_iptables, &adbyby_snapshot_exists)" in adbyby_restore_block
+          assert "if (adbyby_snapshot_status != 0)" in adbyby_restore_block
+          assert "errno > 0 ? errno : EIO" in adbyby_restore_block
+          assert "rc_first_service_start_status(status, adbyby_snapshot_status)" in adbyby_restore_block
+          assert adbyby_restore_block.index("if (adbyby_snapshot_status != 0)") < adbyby_restore_block.index("firewall_adbyby_restore_policy_apply(")
+          assert "check_if_file_exist(adbyby_iptables)" not in startup_source
+          assert "test_unexpected_file_stat_errors_are_propagated" in (root / "trunk/user/rc/src/tests/file_presence_policy.c").read_text()
 
           paths = (
               "trunk/user/rc/src/firewall_module_table_policy.h",
