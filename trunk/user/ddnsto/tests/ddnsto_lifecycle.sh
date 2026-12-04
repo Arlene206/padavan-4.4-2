@@ -730,6 +730,36 @@ fi
 ddnsto_lifecycle_lock_path() { printf '%s\n' "$LOCK_FILE"; }
 
 : > "$TEST_NVRAM_LOG"
+# Firmware ash may omit CONFIG_ASH_CMDCMD. A command() shadow that always
+# returns 127 must not prevent the real external flock applet from serving
+# the lock-serialized process-only status query.
+(
+	command() { return 127; }
+	echo stopped > "$TEST_STATE"
+	if run_action unused status; then
+		no_command_status=0
+	else
+		no_command_status=$?
+	fi
+	[ "$no_command_status" -eq 3 ] ||
+		fail "status required the optional command builtin (got $no_command_status)"
+)
+
+# Distinguish a genuinely missing flock applet from ordinary lock contention.
+(
+	flock() { return 127; }
+	if ddnsto_lifecycle_lock_execute "$LOCK_FILE" 0 action_fail; then
+		fail "lock execution accepted a missing flock applet"
+	else
+		missing_flock_status=$?
+	fi
+	[ "$missing_flock_status" -eq 127 ] ||
+		fail "missing flock status changed to $missing_flock_status"
+	if ( : >&9 ) 2>/dev/null; then
+		fail "FD 9 leaked after missing flock"
+	fi
+)
+
 echo "DDNSTO status is lock-serialized, NVRAM-independent and distinguishes RUNNING/ABSENT/UNKNOWN: PASS"
 
 echo "DDNSTO lifecycle regression: PASS"

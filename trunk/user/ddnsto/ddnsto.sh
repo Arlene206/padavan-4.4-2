@@ -366,7 +366,25 @@ ddnsto_lifecycle_lock_execute() {
 	umask "$ddnsto_old_umask"
 
 	ddnsto_lock_attempt=0
-	while ! flock -n 9; do
+	while :; do
+		if flock -n 9; then
+			break
+		else
+			ddnsto_flock_status=$?
+		fi
+		case "$ddnsto_flock_status" in
+			1) ;; # Lock contention; continue the bounded wait.
+			127)
+				exec 9>&-
+				logger -t "DDNSTO" "系统缺少flock，拒绝无锁执行生命周期操作"
+				return 127
+				;;
+			*)
+				exec 9>&-
+				logger -t "DDNSTO" "执行flock失败(status=$ddnsto_flock_status)"
+				return "$ddnsto_flock_status"
+				;;
+		esac
 		if [ "$ddnsto_lock_attempt" -ge "$ddnsto_wait_seconds" ]; then
 			exec 9>&-
 			logger -t "DDNSTO" "等待生命周期锁超时"
@@ -456,10 +474,6 @@ ddnsto_lifecycle_lock_run() {
 			logger -t "DDNSTO" "生命周期锁准备失败，无法确认进程状态"
 			return 4
 		fi
-		if ! command -v flock >/dev/null 2>&1; then
-			logger -t "DDNSTO" "系统缺少flock，无法确认进程状态"
-			return 4
-		fi
 		if ddnsto_lifecycle_lock_execute "$ddnsto_lock_file" "$DDNSTO_LOCK_WAIT_SECONDS" \
 			ddnsto_lifecycle_locked_action status; then
 			ddnsto_status_result=0
@@ -475,10 +489,6 @@ ddnsto_lifecycle_lock_run() {
 	ddnsto_lock_file=$(ddnsto_lifecycle_lock_path) || return 1
 	if ! ddnsto_lifecycle_lock_prepare "$ddnsto_lock_file"; then
 		logger -t "DDNSTO" "生命周期锁准备失败，取消服务操作"
-		return 1
-	fi
-	if ! command -v flock >/dev/null 2>&1; then
-		logger -t "DDNSTO" "系统缺少flock，拒绝无锁执行服务操作"
 		return 1
 	fi
 	ddnsto_lifecycle_lock_execute "$ddnsto_lock_file" "$DDNSTO_LOCK_WAIT_SECONDS" \

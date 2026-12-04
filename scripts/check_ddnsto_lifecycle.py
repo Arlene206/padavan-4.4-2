@@ -116,10 +116,15 @@ require(lock_execute_body.index("flock -n 9") <
         lock_execute_body.rindex("exec 9>&-"),
         "DDNSTO lock must enclose the complete operation and release after it")
 require("ddnsto_lifecycle_lock_prepare" in lock_run_body and
-        "command -v flock" in lock_run_body and
+        "command -v flock" not in lock_run_body and
         "ddnsto_lifecycle_lock_execute" in lock_run_body and
         "start|stop|restart|status)" in lock_run_body,
-        "all DDNSTO external lifecycle actions must fail closed behind flock")
+        "all DDNSTO external lifecycle actions must use the actual flock invocation without optional ash builtins")
+require('command() { return 127; }' in test and
+        "status required the optional command builtin" in test and
+        'flock() { return 127; }' in test and
+        "missing flock status changed" in test,
+        "DDNSTO ash compatibility regression must cover absent command builtin and missing flock")
 status_action_body = locked_action_body.split("status)", 1)[1].split("start)", 1)[0]
 require("ddnsto_process_state" in status_action_body and
         "1) return 3" in status_action_body and
@@ -128,7 +133,7 @@ require("ddnsto_process_state" in status_action_body and
         "status must return RUNNING/ABSENT/UNKNOWN without consulting NVRAM")
 status_lock_body = lock_run_body.split('if [ "$ddnsto_action" = "status" ]; then', 1)[1].split("\n\tfi", 1)[0]
 for marker in ("ddnsto_lifecycle_lock_path", "ddnsto_lifecycle_lock_prepare",
-               "command -v flock", "ddnsto_lifecycle_lock_execute", "ddnsto_lifecycle_locked_action status",
+               "ddnsto_lifecycle_lock_execute", "ddnsto_lifecycle_locked_action status",
                "0|3|4) return", "*) return 4"):
     require(marker in status_lock_body, f"status lock wrapper omits {marker}")
 require('ddnsto_lifecycle_lock_run "$1"' in script and "start|stop|restart|status)" in script,
