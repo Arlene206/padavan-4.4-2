@@ -4,23 +4,23 @@ Continue autonomous main-branch development; startup recovery is complete. Imple
 
 ## Current state
 
-- Current main: `85cfbf7c3d1a8e8f604c7194a5f84d6ea9710b1f`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged and read-only.
-- AP stock-script migration ash-compatibility fix: production helper commit `49ef161ee879a8653c67c0ba243290b0506f6b47` replaces `command -v sha256sum` with an explicit PATH executable walk; legacy, customization and symlink behavior remain covered. The fixture's POSIX `.` invocation was corrected in `85cfbf7` by setting positional arguments before sourcing.
-- AP migration exact-head validation on `85cfbf7`: HTTPD Authentication/Security workflow #47404453631 PASS (AP migration step and all downstream checks); Process lifecycle regression #47404453639 PASS (AP migration step #101 and all 136 steps); Process inventory #47404453628 PASS; AI handoff docs #47404453942 PASS; companion UDP #47404453626, NFQUEUE #47404453664, select #47404453638 and 802.1x #47404453603 PASS.
-- Initial AP regression attempts on `49ef161` failed because dash does not pass operands to the dot builtin. This was a test-fixture portability defect, not a firmware-helper regression; `85cfbf7` corrects it, and both relevant exact-head workflows now pass.
-- WireGuard `wg-quick` fallback repair workflow #47403047411 PASS on `3af4c53dac8966cc843acb7e7d3f459d3cb9efc5`. XY-C1 run #47403047399 is still IN_PROGRESS on that older SHA: Build step #43 active; TRX verification #44 and artifact upload #45 pending. It does not validate the later AP migrator change; do not claim L3 for current main.
-- Hardware/router runtime L4 NOT VERIFIED.
+- Current main before the XY trigger-coverage change: `6d0c871202a0fe865210df073566f30764a73081`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
+- AP stock-script migration helper production fix: `49ef161ee879a8653c67c0ba243290b0506f6b47`; POSIX-shell fixture correction: `85cfbf7c3d1a8e8f604c7194a5f84d6ea9710b1f`.
+- Exact-head AP validation on `85cfbf7`: HTTPD security #47404453631 PASS (AP step and all downstream checks); Process lifecycle #47404453639 PASS (136/136 steps, including AP step #101); Process inventory #47404453628 PASS; AI handoff #47404453942 PASS; MiniUPnP UDP #47404453626, NFQUEUE #47404453664, select #47404453638 and 802.1x #47404453603 PASS.
+- A firmware-validation trigger gap was found: XY-C1's explicit path filters covered `autostart.sh` and `ap_script.sh` but omitted the newly installed `ap_script_migrate.sh`. The AP production-source change at `49ef161` therefore did not schedule a firmware build. This commit adds the installed helper to the XY-C1 path filter; the workflow already includes its own YAML path, so this update also triggers a build on the current complete source tree.
+- Older WireGuard XY-C1 run #47403047399 remains IN_PROGRESS on `3af4c53` (Build #43 active; TRX #44 and artifact #45 pending at last poll). It predates the AP migrator and is not adequate firmware validation for current main.
+- WireGuard host regression workflow #47403047411 PASS on `3af4c53`. Hardware/router runtime L4 NOT VERIFIED.
 
 ## Active task
 
-Continue source-backed review of shipped firmware runtime scripts for concrete compatibility, lifecycle and failure-propagation defects. Avoid repeating the completed AP migration and WireGuard audits. Prefer a narrow source fix with a focused regression over broad rewrites.
+Validate the AP migrator in the exact XY-C1 firmware build. Require Build, TRX verification and artifact upload to pass on one SHA containing the AP helper and its updated trigger filter. Continue independent source review if the build is pending.
 
 ## Exact next actions
 
-1. Poll XY-C1 #47403047399 to a terminal result and record Build, TRX and artifact status separately; its source SHA is `3af4c53`, not current main.
-2. Inspect XY-C1 workflow path filters to determine whether the AP migrator change receives a firmware build. Do not infer a firmware build if no exact-head run exists.
-3. Continue an independent source-backed runtime review while builds are pending; keep each logical slice atomic and check all triggered exact-SHA Actions.
-4. Preserve backup `72f4f157a084f8184b9597ca5bf334b8080e5807`; L4 remains NOT VERIFIED.
+1. Verify a new XY-C1 run is created for the trigger-coverage commit and is pinned to its exact HEAD SHA.
+2. Poll Build, TRX verification and artifact upload separately; no L3 claim unless all three pass for the same SHA.
+3. Continue source-backed review of firmware runtime scripts, without repeating the completed AP and WireGuard slices.
+4. Keep backup `72f4f157a084f8184b9597ca5bf334b8080e5807` immutable; hardware/runtime L4 remains NOT VERIFIED.
 
 ## Historical note
 

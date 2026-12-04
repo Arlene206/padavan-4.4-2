@@ -1,3 +1,10 @@
+## 2026-12-04 — Include AP migration helper in XY-C1 build trigger
+
+- The installed AP helper `trunk/user/scripts/files/usr/bin/ap_script_migrate.sh` is part of the firmware image, but the explicit `.github/workflows/xy-c1-firmware-validation.yml` path filter covered `autostart.sh` and `ap_script.sh` without the migration helper. Consequently the helper's production change did not independently trigger a target image build.
+- Add the installed helper to the main-only XY-C1 push path filter. The workflow already watches its own YAML, so this filter correction schedules a fresh build from the current tree and covers future changes to the helper.
+- AP host regressions are green on `85cfbf7c3d1a8e8f604c7194a5f84d6ea9710b1f`: HTTPD #47404453631 PASS; Process lifecycle #47404453639 PASS, 136/136 steps including AP migration; Process inventory #47404453628 PASS; AI docs #47404453942 PASS; MiniUPnP UDP #47404453626, NFQUEUE #47404453664, select #47404453638 and 802.1x #47404453603 PASS.
+- Parent main `6d0c871202a0fe865210df073566f30764a73081`; frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807`. The older XY-C1 #47403047399 still targets `3af4c53`, not the AP helper. No current-main firmware validation/L3 claim yet; hardware L4 NOT VERIFIED.
+
 ## 2026-12-04 — AP migration ash compatibility validated
 
 - The AP migration fixture initially failed on `49ef161` because POSIX `sh`/dash ignores operands supplied to the dot builtin. The production helper correctly requires exactly two positional arguments; the test now uses `set -- "$stored" "$template"` before sourcing the helper in both digest-present and digest-absent subshells.

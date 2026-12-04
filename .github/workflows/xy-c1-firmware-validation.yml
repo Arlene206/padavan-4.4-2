@@ -758,6 +758,7 @@ on:
       - "trunk/user/rc/src/tests/tun_device_node_policy.c"
       - ".github/workflows/init-mdev-security.yml"
       - "trunk/user/scripts/files/sbin/dev_init.sh"
+      - "trunk/user/scripts/files/usr/bin/ap_script_migrate.sh"
       - "trunk/user/scripts/files/usr/bin/autostart.sh"
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter/iptcrdr.c"
       - "trunk/user/miniupnpd/miniupnpd-2.x/netfilter/iptcrdr.h"
