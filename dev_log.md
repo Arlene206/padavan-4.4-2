@@ -1,3 +1,7 @@
+## 2026-12-04 — Include XUPnPD policy checker in pull-request triggers
+
+- Completed the XUPnPD process-first start/stop regression integration by adding its new policy header, policy test, and source checker to the pull-request path filter as well as the push filter. The source and checker step are unchanged from the preceding commit.
+
 ## 2026-12-04 — Fail closed on XUPnPD executable uncertainty and verify stop identity
 
 - Found the same optional-daemon lifecycle flaw in XUPnPD: `start_xupnpd()` checked its executable before procfs, and `stop_xupnpd()` returned success without inspecting procfs whenever the executable path looked absent. A stat error or an unlinked executable could hide a live daemon from the public stop path.
