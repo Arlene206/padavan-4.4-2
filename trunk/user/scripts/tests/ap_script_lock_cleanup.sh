@@ -4,6 +4,13 @@ ROOT=$(CDPATH= cd -- "$(dirname "$0")/../../../.." && pwd)
 SOURCE="$ROOT/trunk/user/scripts/files/usr/bin/ap_script.sh"
 SCAN_SOURCE="$ROOT/trunk/user/scripts/files/usr/bin/sh_ezscript.sh"
 
+# The same NVRAM toggle controls blacklist filtering and offline-AP recording.
+if grep -Fq 'if [ "$apblack" = "1" ]' "$SCAN_SOURCE" ||
+   [ "$(grep -Fc 'if [ "$ap_black" = "1" ]' "$SCAN_SOURCE")" -ne 2 ]; then
+	echo "AP blacklist toggle must guard both candidate filtering and offline recording" >&2
+	exit 1
+fi
+
 # Each band must inspect and refresh its own survey snapshot for both retries.
 if grep -Fq 'echo "$wds_aplist"| grep "get_site_survey:No BssInfo"' "$SCAN_SOURCE" ||
    grep -Fq '&& wds_aplist="$(iwpriv $radio_main get_site_survey)"' "$SCAN_SOURCE" ||

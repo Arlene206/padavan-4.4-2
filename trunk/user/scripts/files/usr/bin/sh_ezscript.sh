@@ -447,7 +447,7 @@ if [ "$ap" = "1" ] || [ "$1" = "scan" ] ; then
 		sleep 7
 		logger -t "【连接 AP】" "【Ch:""$(echo $Ch)""】【SSID:""$(echo $SSID)""】【BSSID:""$(echo $BSSID)""】"
 		logger -t "【连接 AP】" "【Security:""$(echo $Security)""】【Signal(%):""$(echo $Signal)""】【WMode:""$(echo $WMode)""】"
-		if [ "$apblack" = "1" ] ; then
+		if [ "$ap_black" = "1" ] ; then
 			sleep 7
 			ping_text=`ping -4 223.5.5.5 -c 1 -w 4 -q`
 			ping_time=`echo $ping_text | awk -F '/' '{print $4}'| awk -F '.' '{print $1}'`

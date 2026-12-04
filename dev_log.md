@@ -1,3 +1,9 @@
+## 2026-12-04 — Restore AP offline-network blacklist recording toggle
+
+- The AP worker reads the NVRAM selector into `ap_black` and uses it to filter existing blacklist entries, but its post-connect Internet probe and blacklist append branch tested the unassigned `apblack` spelling. Enabling blacklist mode therefore did not record APs that connected without Internet access.
+- Correct the condition to use `ap_black`; add a source regression requiring both the candidate-filter and post-connect-record branches to use the same selector and rejecting the typo.
+- Parent main `be1555413d78a5605ec5e305c957eb08b035d971`; exact-head Process lifecycle #47414612764 and XY-C1 #47414612856 were still at initial setup when checked. Require new exact-SHA validation. Hardware L4 NOT VERIFIED.
+
 ## 2026-12-04 — Retry AP site surveys using each band's own result
 
 - Both 2.4 GHz and 5 GHz scan blocks checked the never-populated `wds_aplist` variable for `get_site_survey:No BssInfo`; retry output was also stored there, while later parsing consumed `wds_aplist2g` / `wds_aplist5g`. Empty survey responses therefore bypassed retries, and a retry could not update the consumed result.

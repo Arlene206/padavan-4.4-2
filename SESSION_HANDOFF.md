@@ -4,22 +4,22 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state
 
-- Main before this slice: `e28f9fa3a74ed0545f09be77f0ee3374b718f0c7`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- AP monitor-heredoc write failure now fails closed; publisher destination-swap cleanup is covered by the latest pending regression. AP scan-config/lock publication, private scratch and blacklist paths require sticky /tmp; duplicated monitor publisher helpers were source-compared and are identical.
-- Exact Process lifecycle run #47414307443 on `e28f9fa3a74ed0545f09be77f0ee3374b718f0c7` and its companion Process inventory #47414307432 completed successfully; AI handoff #47414307357, HTTPD #47414307350, MiniUPnP select #47414307616, UDP #47414307448, NFQUEUE #47414307329 and 802.1x #47414307373 also passed on the same SHA.
-- Source review found a concrete AP scan retry defect: both 2.4 GHz and 5 GHz loops tested the unrelated, never-populated `wds_aplist` variable for `get_site_survey:No BssInfo`, then stored retries back into that same wrong variable. The actual results consumed later are `wds_aplist2g` and `wds_aplist5g`, so empty survey responses were not retried and retry results were discarded. This slice makes each band test and update its own snapshot and adds exact source-contract assertions for the two retries and three matching fetch assignments per band.
-- Exact-source XY-C1 run #47414307745 on `e28f9fa3a74ed0545f09be77f0ee3374b718f0c7` was IN_PROGRESS at Build #43; TRX #44 and artifact #45 were pending at the last check. This new source SHA requires its own exact-head firmware Build/TRX/artifact; no L3 claim until all three pass on one SHA. Hardware/router runtime L4 remains NOT VERIFIED.
+- Main before this slice: `be1555413d78a5605ec5e305c957eb08b035d971`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- AP survey retry snapshots now use the matching 2.4 GHz and 5 GHz variables; the exact source-contract regression and the destination-substitution cleanup regression were added in the preceding slice.
+- A distinct AP functional defect was found: the scan path reads NVRAM `ap_black` to filter known-bad networks, but the post-connect internet check tested misspelled `apblack`. Because that variable is never assigned, enabled blacklist mode skipped its entire post-connect ping and append path, so disconnected APs were never added to the blacklist. This slice uses `ap_black` consistently and asserts both filter and record branches share the same toggle.
+- On exact parent `be1555413d78a5605ec5e305c957eb08b035d971`, AI handoff #47414612806, MiniUPnP select #47414612752, UDP #47414612743, NFQUEUE #47414612771 and 802.1x #47414612903 passed. Process lifecycle #47414612764 and XY-C1 #47414612856 were still in progress at checkout/initial setup; AP steps and firmware Build/TRX/artifact were not yet reached.
+- The new source SHA must receive exact-head Process lifecycle and XY-C1 runs. No firmware L3 claim unless Build #43, TRX #44 and artifact #45 pass on the same SHA. Hardware/router runtime L4 remains NOT VERIFIED.
 
 ## Active task
 
-Validate the 2G/5G AP survey retry fix and latest publisher cleanup regressions on exact-head Process lifecycle; finish same-SHA XY-C1 Build/TRX/artifact validation.
+Validate the AP blacklist-toggle and site-survey retry regressions on exact-head Process lifecycle; complete same-SHA XY-C1 Build/TRX/artifact validation.
 
 ## Exact next actions
 
-1. Check Process lifecycle on the new main SHA; require AP steps #100/#101 and integration checks to pass.
+1. Check the new exact-head Process lifecycle run for AP checks #100/#101 and integration pass; inspect any failed step log.
 2. Require XY-C1 Build #43, TRX #44 and artifact #45 all PASS on the identical new production SHA.
-3. Continue a distinct source-backed runtime or lifecycle defect while Actions are pending; do not repeat completed AP audits.
-4. Keep the frozen backup unchanged; hardware/runtime L4 remains NOT VERIFIED.
+3. Continue a distinct source-backed defect while Actions are pending; avoid repeating closed AP path audits.
+4. Keep frozen backup unchanged; hardware/runtime L4 remains NOT VERIFIED.
 
 ## Historical note
 
