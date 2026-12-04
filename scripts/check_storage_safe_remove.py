@@ -1725,17 +1725,20 @@ require('"trunk/user/scripts/tests/mtd_storage_erase_reset.sh"' in push_filters 
 
 require("BZCAT_STATUS=2" in mtd_storage_load_test and
         "BZCAT_EMPTY=1" in mtd_storage_load_test and
-        "empty successful decompression unexpectedly succeeded" in mtd_storage_load_test and
+        "expect_load_status 2" in mtd_storage_load_test and
+        "expect_load_status 1" in mtd_storage_load_test and
+        "A nominally successful empty stream is still not a valid storage archive" in mtd_storage_load_test and
+        "A proven blank partition is still an error if its save barrier cannot be removed" in mtd_storage_load_test and
+        'FAIL_RM_PATH="$sandbox/private/.storage_locked"' in mtd_storage_load_test and
         "FAIL_RM_PATH" in mtd_storage_load_test and "REAL_RM" in mtd_storage_load_test and
-        "zero-byte MTD hash-removal failure unexpectedly succeeded" in mtd_storage_load_test and
-        "empty successful MTD hash-removal failure unexpectedly succeeded" in mtd_storage_load_test and
+        "corrupt non-empty MTD unexpectedly loaded" in mtd_storage_load_test and
         "TAR_FAIL=1" in mtd_storage_load_test and
         "MV_FAIL_AT=2" in mtd_storage_load_test and
         "partial-extract.conf" in mtd_storage_load_test and
         'if [ -n "${BUSYBOX_BIN:-}" ]; then' in mtd_storage_load_test and
         '"$BUSYBOX_BIN" ash "$sandbox/mtd_storage.sh" load' in mtd_storage_load_test and
         'BUSYBOX_BIN="$busybox_bin" sh trunk/user/scripts/tests/mtd_storage_load_transaction.sh' in workflow,
-        "MTD load fixture must cover erased MTD, corruption, extraction, rollback and BusyBox ash")
+        "MTD load fixture must cover erased MTD status 2, failure status 1, corruption, extraction rollback and BusyBox ash")
 
 tar_builder_start = mtd_storage.index("func_tarb()")
 tar_builder_end = mtd_storage.index(chr(10) + "func_save()", tar_builder_start)

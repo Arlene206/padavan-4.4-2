@@ -1,3 +1,15 @@
+## 2026-12-04 — Align MTD load fixture checker with explicit status regressions
+
+- Parent: 6ef9a3f3706413067826e5b3acebe2e3444dbd2c; no production path changed in this follow-up.
+- Exact 7052 USB storage workflow #47273423283 passed the full storage test matrix, BusyBox ash MTD load transaction fixture, caller graph, and both shared-helper branch checks, then failed the final semantic checker at the broad MTD fixture contract.
+- Root cause: the source checker still required three diagnostic strings from old negative run_load assertions. The test now asserts exact loader statuses through expect_load_status 1/2, including verified blank media, successful-but-empty stream, corrupt nonempty media, hash cleanup failure and save-lock cleanup failure. The old diagnostic substrings were removed when exact statuses were added, so the checker rejected the stronger replacement.
+- Updated the checker to require the actual status assertions plus the named cases, corruption/extraction/rollback injections, and BusyBox ash invocation. Existing checks for TAR_FAIL, MV_FAIL_AT, partial extraction and workflow path coverage remain.
+- Exact 7052 XY-C1 #47273423351 completed SUCCESS as host-only; Build XY-C1, TRX verification and artifact upload were SKIPPED, so it does not establish L3.
+- Exact 6ef9 Actions were triggered by the RC retry change; at last poll the RC notification workflow #47273796486, workflow-size #47273796449 and Process lifecycle #47273796331 were IN_PROGRESS; USB storage #47273796453 and XY-C1 #47273796502 were QUEUED. These statuses are not PASS.
+- No local Python/shell execution is claimed. Exact-head USB storage hotplug is required to verify the complete checker. Physical-router L4 remains NOT VERIFIED.
+- Beijing update: 2026-12-04 13:27:21 (UTC+8).
+
+---
 ## 2026-12-04 — Retry PID 1 notification queue after failed self-wakeup
 
 - Parent: `7052c1e76238b4b2dad53506425ec2ab3a398720`; this atomic slice changes the bounded notification requeue failure path and its exact source-contract workflow.

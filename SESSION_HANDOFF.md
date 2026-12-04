@@ -6,36 +6,33 @@ Continue autonomous main-only development. One complete Git tree/atomic commit p
 
 ## Live branch and validation baseline
 
-- Parent for this change: `7052c1e76238b4b2dad53506425ec2ab3a398720`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
-- MTD boot restore fail-closed: `177c84b91e89e68a9850c0c286628c3e2397b0d0`; HTTPD order checker: `a9c9b954a6c845992e9b5d5c125715b64ee55c39`; PID1 storage mock chmod: `81f3f9dffe6f68d46b4ebce74d0c70e175277276`; shared blank-MTD checker: `ffe23a24830ea2bef82041a1f80c16d20efdef44`; reboot action result propagation: `cd13aeca636a52568b429da97f359f4fd997aa6e`; latest storage checker branch/helper update: `7052c1e76238b4b2dad53506425ec2ab3a398720`.
-- Exact `cd13aeca` push Actions: 50 SUCCESS, one USB storage hotplug failure (#47273196622) due the known stale inline blank-MTD assertions, and XY-C1 #47273196651 still IN_PROGRESS. RC notification queue on this same SHA completed SUCCESS (run #47273196132).
-- On `7052c1e`, AI docs #47273423295, MiniUPnP UDP #47273423232, 802.1x #47273423250, MiniUPnP select #47273423120, and MiniUPnP NFQUEUE #47273423193 PASS. USB storage hotplug #47273423283 remained in progress at the shared MTD restore staging step. XY-C1 #47273423351 remained in progress installing build dependencies.
-- The checker update `7052c1e` changes the zero-byte and empty-stream source contract to assert complete erase proof → shared `func_mark_blank_storage()` → status 2, plus ordered scratch/hash/lock cleanup in the helper. A JS reproduction of the exact checker text extraction confirmed all required branch tokens and ordering are present, but this is not a substitute for workflow execution.
-- New distinct RC defect: a full bounded notification batch that found another safe queue marker would only log if PID 1's self-`SIGUSR1` wakeup failed, leaving remaining requests without scheduled retry. This commit now feeds captured errno/EIO to the existing SIGALRM read-retry scheduler. Exact-head RC queue, Process, size and XY checks still required.
-- Earlier HTTPD auth/security #47272252302 PASS on ancestor a9c9; exact 81f3 Process/lifecycle, AliyunDrive, MiniUPnP and AI checks passed as recorded in prior handoff history. Historical runs are not current-SHA proof.
-- Physical-router L4 remains NOT VERIFIED.
+- Parent: 6ef9a3f3706413067826e5b3acebe2e3444dbd2c.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807 (read-only).
+- Production MTD restore fail-closed: 177c84b91e89e68a9850c0c286628c3e2397b0d0; HTTPD order checker: a9c9b954a6c845992e9b5d5c125715b64ee55c39; PID1 loader test chmod: 81f3f9dffe6f68d46b4ebce74d0c70e175277276; shared blank-helper checker: ffe23a24830ea2bef82041a1f80c16d20efdef44; reboot action result propagation: cd13aeca636a52568b429da97f359f4fd997aa6e; blank-branch status checker: 7052c1e76238b4b2dad53506425ec2ab3a398720; bounded requeue retry: 6ef9a3f3706413067826e5b3acebe2e3444dbd2c.
+- Exact 7052 USB storage #47273423283 FAILED only in the final semantic fixture contract. The real storage matrix, BusyBox ash load fixture, caller graph and shared-helper branch assertions passed. Failure was obsolete diagnostic-string requirements; the test now uses exact expect_load_status 1/2 assertions. This commit updates the checker to match the stronger fixture.
+- Exact 7052 XY-C1 #47273423351 completed SUCCESS host-only; Build/TRX/artifact were SKIPPED and do not establish L3.
+- Exact 6ef9 Actions at last poll: RC notification #47273796486, workflow-size #47273796449 and Process lifecycle #47273796331 IN_PROGRESS; USB storage #47273796453 and XY-C1 #47273796502 QUEUED. Recheck exact current SHA after this commit.
+- Exact cd13 Actions: 50 SUCCESS, one USB storage checker failure (#47273196622 from stale assertions), and XY-C1 #47273196651 was pending at last complete summary. Exact cd13 RC notification queue #47273196132 PASS.
+- No local Python/shell test execution is claimed. Physical router L4 remains NOT VERIFIED.
 
-## Exact first actions for the next session
+## Exact first actions for next session
 
-1. Inspect exact-head RC notification queue workflow for this bounded-requeue wakeup error path. Require GNU89 policy suite, reboot-result branch source contract, reschedule-failure source contract and workflow-size guard.
-2. Inspect exact-head USB storage hotplug on the latest storage checker correction; ensure both blank-MTD assertions and safe-remove caller-graph checks pass.
-3. Inspect exact-head Process lifecycle/inventory and remaining triggered checks.
-4. Inspect XY-C1 for this source SHA; Build XY-C1, TRX verification and artifact upload must all PASS on the same SHA for L3. Host-only skips do not qualify.
-5. Continue a distinct P1 service/startup/network issue only after relevant exact-head failures are resolved. Do not repeat already closed work.
-6. Keep L2, L3 and L4 distinct; physical router L4 remains NOT VERIFIED.
+1. Inspect exact-head USB storage hotplug for this checker update. Require full matrix, BusyBox ash MTD load fixture, shared blank-helper ordering and final check_storage_safe_remove.py to PASS.
+2. Inspect exact-head PID 1 notification queue for failed self-wakeup retry and reboot-result handling. Require GNU89 tests, source contracts and workflow-size guard.
+3. Inspect exact-head Process lifecycle/inventory and remaining Actions.
+4. Check XY-C1 on the exact production source SHA; Build XY-C1, TRX verification and artifact upload all must PASS on the same SHA for L3. Host-only skipped builds are not L3.
+5. Continue a distinct P1 service/startup/network issue only after relevant exact-head failures are resolved; do not repeat already closed work.
 
 ## Current stop boundary
 
-- Commit result: THIS COMMIT (resolve from main).
-- One atomic RC/workflow/log/handoff tree and commit, no local C test execution claimed.
-- Exact-head RC notification queue is first validation target.
-- Beijing update: 2026-12-04 13:25:32 (UTC+8).
+- Commit result: THIS COMMIT (resolve from live main).
+- This is a checker/log/handoff-only atomic change; no firmware production code changed.
+- Exact-head USB storage Actions are required; no result for the new SHA is claimed.
+- Beijing update: 2026-12-04 13:27:21 (UTC+8).
 
 ## Historical note
 
 Everything below the divider is preserved verbatim.
-
 
 ---
 
