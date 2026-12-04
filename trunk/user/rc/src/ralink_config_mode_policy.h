@@ -82,6 +82,33 @@ ralink_config_wds_count_status(int count)
 }
 
 /*
+ * WDS peer records are consumed only by bridge/repeater modes with explicit
+ * peer application enabled. Other wireless modes must not depend on stale
+ * WDS list/count keys that the legacy generator never read.
+ */
+static inline int
+ralink_config_wds_peer_list_required(int mode, int apply, int *required)
+{
+    int status;
+
+    if (!required)
+        return EINVAL;
+    *required = 0;
+
+    status = ralink_config_mode_x_status(mode);
+    if (status != 0)
+        return status;
+    if (mode != 1 && mode != 2)
+        return 0;
+
+    status = ralink_config_wds_apply_status(apply);
+    if (status != 0)
+        return status;
+    *required = (apply == 1);
+    return 0;
+}
+
+/*
  * Match mac_conv() formatting while keeping the NVRAM read itself checked.
  * Missing, malformed, broadcast and all-zero entries are legitimate empty
  * slots and therefore omitted; transaction read errors are handled by caller.

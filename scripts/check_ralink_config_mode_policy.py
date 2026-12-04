@@ -92,10 +92,17 @@ def main() -> None:
         "ralink_config_auth_snapshot_status(int is_aband,",
     )
     auth_snapshot_compact = "".join(auth_snapshot.split())
-    assert "ralink_config_mode_x_status(snapshot->mode_x)" in auth_snapshot_compact
-    assert "ralink_config_wds_apply_status(snapshot->wds_apply)" in auth_snapshot_compact
     assert "ralink_config_snapshot_apcli_status(&transaction,is_aband,snapshot)" in auth_snapshot_compact
-    assert "ralink_config_wds_snapshot_list(&transaction,is_aband,snapshot)" in auth_snapshot_compact
+    mode_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_mode_x":"rt_mode_x",0,&snapshot->mode_x)'
+    apply_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_wdsapply_x":"rt_wdsapply_x",0,&snapshot->wds_apply)'
+    assert mode_read in auth_snapshot_compact
+    assert apply_read in auth_snapshot_compact
+    assert auth_snapshot_compact.index(mode_read) < auth_snapshot_compact.index(apply_read)
+    assert "ralink_config_wds_peer_list_required(snapshot->mode_x,snapshot->wds_apply,&wds_list_required)" in auth_snapshot_compact
+    assert auth_snapshot_compact.index(apply_read) < auth_snapshot_compact.index("ralink_config_wds_peer_list_required")
+    assert "if(status==0&&wds_list_required)status=ralink_config_wds_snapshot_list(&transaction,is_aband,snapshot)" in auth_snapshot_compact
+    assert auth_snapshot_compact.index("ralink_config_wds_peer_list_required") < auth_snapshot_compact.index("ralink_config_wds_snapshot_list")
+    assert "test_wds_peer_list_is_only_required_for_explicit_bridge_modes" in test
     assert auth_snapshot_compact.index("ralink_config_snapshot_apcli_status") < auth_snapshot_compact.index("nvram_transaction_end")
     assert "nvram_transaction_begin(&transaction)" in auth_snapshot_compact
     snapshot_text = function_body(

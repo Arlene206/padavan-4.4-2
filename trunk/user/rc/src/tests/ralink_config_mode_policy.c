@@ -343,6 +343,35 @@ test_wireless_mode_selectors_are_bounded(void)
     return 0;
 }
 
+static int
+test_wds_peer_list_is_only_required_for_explicit_bridge_modes(void)
+{
+    int required = -1;
+
+    CHECK(ralink_config_wds_peer_list_required(0, 99, &required) == 0);
+    CHECK(required == 0);
+    CHECK(ralink_config_wds_peer_list_required(3, 99, &required) == 0);
+    CHECK(required == 0);
+    CHECK(ralink_config_wds_peer_list_required(4, -1, &required) == 0);
+    CHECK(required == 0);
+
+    CHECK(ralink_config_wds_peer_list_required(1, 0, &required) == 0);
+    CHECK(required == 0);
+    CHECK(ralink_config_wds_peer_list_required(2, 0, &required) == 0);
+    CHECK(required == 0);
+    CHECK(ralink_config_wds_peer_list_required(1, 1, &required) == 0);
+    CHECK(required == 1);
+    CHECK(ralink_config_wds_peer_list_required(2, 1, &required) == 0);
+    CHECK(required == 1);
+
+    CHECK(ralink_config_wds_peer_list_required(5, 0, &required) == EINVAL);
+    CHECK(required == 0);
+    CHECK(ralink_config_wds_peer_list_required(1, 2, &required) == EINVAL);
+    CHECK(required == 0);
+    CHECK(ralink_config_wds_peer_list_required(1, 0, NULL) == EINVAL);
+    return 0;
+}
+
 int
 main(void)
 {
@@ -365,6 +394,7 @@ main(void)
     CHECK(test_radius_port_bounds_preserve_valid_legacy_range() == 0);
     CHECK(test_wds_peer_count_is_bounded_by_web_ui_capacity() == 0);
     CHECK(test_wireless_mode_selectors_are_bounded() == 0);
+    CHECK(test_wds_peer_list_is_only_required_for_explicit_bridge_modes() == 0);
     puts("Ralink checked auth, WEP and MAC ACL policy: PASS");
     return 0;
 }

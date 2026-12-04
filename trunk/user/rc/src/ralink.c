@@ -1046,7 +1046,7 @@ ralink_config_auth_snapshot_status(int is_aband,
 				   ralink_auth_config_snapshot_t *snapshot)
 {
 	struct nvram_transaction transaction;
-	int status = 0, end_status = 0;
+	int status = 0, end_status = 0, wds_list_required = 0;
 
 	if (!snapshot || (is_aband != 0 && is_aband != 1))
 		return EINVAL;
@@ -1184,20 +1184,20 @@ ralink_config_auth_snapshot_status(int is_aband,
 				&transaction, is_aband, snapshot);
 	}
 	if (status == 0)
-		status = ralink_config_wds_snapshot_list(
-			&transaction, is_aband, snapshot);
-	if (status == 0)
 		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_mode_x" : "rt_mode_x",
 			0, &snapshot->mode_x);
-	if (status == 0)
-		status = ralink_config_mode_x_status(snapshot->mode_x);
-	if (status == 0)
+	if (status == 0 &&
+	    (snapshot->mode_x == 1 || snapshot->mode_x == 2))
 		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_wdsapply_x" : "rt_wdsapply_x",
 			0, &snapshot->wds_apply);
 	if (status == 0)
-		status = ralink_config_wds_apply_status(snapshot->wds_apply);
+		status = ralink_config_wds_peer_list_required(
+			snapshot->mode_x, snapshot->wds_apply, &wds_list_required);
+	if (status == 0 && wds_list_required)
+		status = ralink_config_wds_snapshot_list(
+			&transaction, is_aband, snapshot);
 
 	errno = 0;
 	if (nvram_transaction_end(&transaction) != 0)
