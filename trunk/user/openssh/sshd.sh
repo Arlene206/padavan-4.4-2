@@ -480,10 +480,8 @@ func_stop()
 		logger -t "sshd" "stop refused: cannot load shared process lifecycle helper"
 		return 2
 	}
-	if ! command -v pl_stop_named >/dev/null 2>&1; then
-		logger -t "sshd" "stop refused: shared process lifecycle helper is incomplete"
-		return 2
-	fi
+	# Invoke the loaded helper directly; do not depend on optional ash
+	# CONFIG_ASH_CMDCMD (the actual call below fails closed if unavailable).
 
 	if pl_stop_named sshd 3 2; then
 		return 0

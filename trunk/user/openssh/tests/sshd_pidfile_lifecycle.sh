@@ -227,6 +227,21 @@ func_stop
 	echo "direct stop did not invoke the bounded shared SSH lifecycle helper" >&2
 	exit 1
 }
+(
+	# Firmware ash may omit CONFIG_ASH_CMDCMD. The shared helper is a shell
+	# function loaded above, so stop must invoke it without command -v.
+	command() { return 127; }
+	: > "$MOCK_STOP_LOG"
+	func_stop || {
+		no_command_status=$?
+		echo "direct stop required optional command builtin (status=$no_command_status)" >&2
+		exit 1
+	}
+	[ "$(cat "$MOCK_STOP_LOG")" = "sshd 3 2" ] || {
+		echo "no-command stop did not invoke the bounded shared helper" >&2
+		exit 1
+	}
+)
 
 MOCK_STOP_STATUS=37
 export MOCK_STOP_STATUS
