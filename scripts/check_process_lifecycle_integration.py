@@ -551,7 +551,7 @@ assert "sleep(1);" not in pppoe_confirm
 assert "pppoe_relay_start_status(launch_status, presence)" in pppoe_confirm
 assert "pppoe_relay_failed_start_rollback_with_ops(" in pppoe_rollback
 assert "kill_services(service_names, 3, 1)" in pppoe_rollback_stop
-udpxy_start = net_source.split("int\nstart_udpxy(char *wan_ifname)", 1)[1].split("\n#if defined(APP_XUPNPD)", 1)[0]
+udpxy_start = c_function_body(net_source, "start_udpxy_locked(char *wan_ifname)")
 assert "rc_wan_nvram_copy_value(net_nvram_get_checked, NULL," in udpxy_start
 assert '"udpxy_enable_x"' in udpxy_start
 assert "rc_wan_nvram_parse_int_value(port_text, &port)" in udpxy_start
@@ -589,7 +589,7 @@ assert preflight < udpxy_start.index('eval("/usr/bin/msd_lite"')
 assert preflight < udpxy_start.index('eval("/usr/sbin/udpxy"')
 assert "return launch_status;" in udpxy_start
 assert "int start_udpxy(char *wan_ifname);" in rc_header
-udpxy_start = c_function_body(net_source, "start_udpxy(char *wan_ifname)")
+udpxy_start = c_function_body(net_source, "start_udpxy_locked(char *wan_ifname)")
 assert "errno = 0;" in udpxy_start
 assert udpxy_start.index("errno = 0;") < udpxy_start.index("eval(")
 
@@ -601,8 +601,8 @@ assert "PROCESS_PRESENCE_ABSENT" in rollback_helper
 assert "kill_services(service_names, 3, 1)" in rollback_stop
 assert "service_names[0] = (char *)context;" in rollback_stop
 for signature, confirm_name, process_name in (
-    ("start_udpxy(char *wan_ifname)", "iptv_proxy_confirm_started(", "process_name"),
-    ("start_xupnpd(char *wan_ifname)", "xupnpd_confirm_started(", '"xupnpd"'),
+    ("start_udpxy_locked(char *wan_ifname)", "iptv_proxy_confirm_started(", "process_name"),
+    ("start_xupnpd_locked(char *wan_ifname)", "xupnpd_confirm_started(", '"xupnpd"'),
 ):
     body = c_function_body(net_source, signature)
     assert confirm_name in body
@@ -612,15 +612,15 @@ for signature, confirm_name, process_name in (
 # IGMPproxy's lifecycle now lives in the snapshot-aware helper; the public
 # wrapper only validates arguments, takes one NVRAM snapshot, and delegates.
 igmpproxy_start = c_function_body(
-    net_source, "start_igmpproxy_with_settings(char *wan_ifname")
-igmpproxy_wrapper = c_function_body(net_source, "start_igmpproxy(char *wan_ifname)")
+    net_source, "start_igmpproxy_with_settings_locked(char *wan_ifname,")
+igmpproxy_wrapper = c_function_body(net_source, "start_igmpproxy_locked(char *wan_ifname)")
 assert 'iptv_proxy_confirm_started("igmpproxy", launch_status)' in igmpproxy_start
 assert "iptv_proxy_rollback_failed_start(" in igmpproxy_start
 assert '"igmpproxy"' in igmpproxy_start
 assert "net_iptv_proxy_nvram_settings_read(&settings)" in igmpproxy_wrapper
-assert "start_igmpproxy_with_settings(wan_ifname, &settings)" in igmpproxy_wrapper
+assert "start_igmpproxy_with_settings_locked(wan_ifname, &settings)" in igmpproxy_wrapper
 
-xupnpd_start = net_source.split("int\nstart_xupnpd(char *wan_ifname)", 1)[1].split("\n#endif", 1)[0]
+xupnpd_start = c_function_body(net_source, "start_xupnpd_locked(char *wan_ifname)")
 assert "is_xupnpd_support()" not in xupnpd_start
 assert "binary_status = xupnpd_binary_support_status(&binary_supported);" in xupnpd_start
 assert "if (binary_status != 0)" in xupnpd_start
@@ -721,8 +721,8 @@ assert '#include "dnsmasq_file.h"' in net_source
 assert xupnpd_start.index("if (has_daemon)") < xupnpd_start.index('launch_status = eval("/usr/bin/xupnpd");')
 assert xupnpd_start.index('launch_status = system("/usr/bin/xupnpd &");') < xupnpd_start.index("if (launch_status != 0)")
 assert '#include "service_start_status.h"' in net_source
-assert "rc_first_service_start_status(start_status, start_udpxy(wan_ifname))" in igmpproxy_start
-assert "rc_first_service_start_status(start_status, start_xupnpd(wan_ifname))" in igmpproxy_start
+assert "rc_first_service_start_status(start_status, start_udpxy_locked(wan_ifname))" in igmpproxy_start
+assert "rc_first_service_start_status(start_status, start_xupnpd_locked(wan_ifname))" in igmpproxy_start
 assert "rc_first_service_start_status(start_status, config_status)" in igmpproxy_start
 assert 'eval("/bin/igmpproxy", igmpproxy_conf)' in igmpproxy_start
 assert 'iptv_proxy_process_presence((void *)"igmpproxy", &scan_error)' in igmpproxy_start
@@ -732,7 +732,7 @@ assert igmpproxy_start.index("iptv_proxy_process_presence(") < igmpproxy_start.i
 assert "iptv_proxy_confirm_started(\"igmpproxy\", launch_status)" in igmpproxy_start
 assert "return rc_first_service_start_status(start_status, launch_status);" in igmpproxy_start
 assert "net_iptv_proxy_nvram_settings_read(&settings)" in igmpproxy_wrapper
-assert "start_igmpproxy_with_settings(wan_ifname, &settings)" in igmpproxy_wrapper
+assert "start_igmpproxy_with_settings_locked(wan_ifname, &settings)" in igmpproxy_wrapper
 assert '#include "igmpproxy_config_file.h"' in net_source
 assert "igmpproxy_config_publish(igmpproxy_conf, &config_values)" in igmpproxy_start
 assert 'igmpproxy config publication failed (status=%d)' in igmpproxy_start
@@ -3549,12 +3549,12 @@ print("SkipDBv2 daemon PID publication follows database and event-loop initializ
 # Public single-daemon stop entry points must preserve kill_services failures.
 # Returning void hid process-inventory, signal and postcondition errors from
 # service callers even though the common lifecycle layer already reports them.
-net_stop_udpxy = c_function_body(net_source, "stop_udpxy(void)")
+net_stop_udpxy = c_function_body(net_source, "stop_udpxy_locked(void)")
 assert "return kill_services(svcs, 3, 1);" in net_stop_udpxy
 assert "kill_services(svcs, 3, 1);" not in net_stop_udpxy.replace(
     "return kill_services(svcs, 3, 1);", ""
 )
-net_stop_xupnpd = c_function_body(net_source, "stop_xupnpd(void)")
+net_stop_xupnpd = c_function_body(net_source, "stop_xupnpd_locked(void)")
 assert "is_xupnpd_support()" not in net_stop_xupnpd
 assert "xupnpd_process_presence(NULL, &scan_error)" in net_stop_xupnpd
 assert "xupnpd_daemon_stop_preflight(" in net_stop_xupnpd

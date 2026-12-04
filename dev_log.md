@@ -1,3 +1,12 @@
+## 2026-12-05 04:36 UTC+8 — Repair IPTV integration checker lock-helper references
+
+- The checker repair at `33162dac8a0d8319a395d407a95f198f9082c28e` allowed the IPTV lock regression and serialized-entrypoint checker to execute and PASS (Process run #47419424457 steps #99/#100). The same Process run later failed at `check_process_lifecycle_integration.py:555`, where the old contract still extracted `start_udpxy()` rather than `start_udpxy_locked()`. USB storage run #47419424579 failed at `check_storage_safe_remove.py:1415` on the renamed `stop_igmpproxy_with_viptv_locked()` body.
+- Updated both checkers to inspect internal lock-held UDPXY/XUPnPD/IGMPproxy start/stop/restart implementations and calls; the public APIs remain separately declared and lock wrappers are covered by the dedicated lifecycle-lock checker. Product C source is unchanged.
+- Previous exact-head checks on 33162 remain: WAN route #47419424340 PASS; WAN DHCP #47419424769 PASS; DNSMasq #47419424388 PASS; AI handoff docs #47419424684 PASS. The two corrected workflows require revalidation on this commit.
+- XY-C1 build baseline #47417744366 on product SHA `2da507d1bef397833c7a53f498ec936b1cd43a11`: Build #43 PASS, TRX #44 PASS and artifact upload #45 PASS. Hardware/router L4 remains NOT VERIFIED.
+- Base main SHA: `33162dac8a0d8319a395d407a95f198f9082c28e`; resulting commit: THIS COMMIT. Checker-only change; no firmware C source changed.
+- Beijing time: 2026-12-05 04:36 UTC+8.
+
 ## 2026-12-05 04:23 UTC+8 — Repair IPTV lifecycle source-check contracts
 
 - The IPTV lifecycle lock milestone renamed the implementation bodies to `*_locked` helpers and made public APIs acquire/release the shared lock. Five existing source-contract checks still extracted those now-thin public wrappers, so they failed before reaching the new lock regression. Align the UDPXY, IGMPproxy, XUPnPD startup/config, and storage inline checks with the lock-held implementation bodies; keep wrapper serialization assertions in the dedicated IPTV lifecycle-lock checker.
