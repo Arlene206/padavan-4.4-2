@@ -1,3 +1,12 @@
+## 2026-12-04 — Normalize FTP policy test calls before source assertions
+
+- Parent: `5189155c6d13f29d425b4cd5d9ada86f2ca2f6d3`; checker-only follow-up, with no production C behavior change.
+- Inspection of the just-created checker commit `5189155` found its Python raw regex had double-escaped metacharacters (`\\s` and `\\(`), so it would search for literal backslashes instead of C whitespace. Do not treat that checker patch as validated.
+- Replace the unnecessary regexes with a normalized test-source view (`" ".join(ftp_test.split())`) and assert the formatted function-call prefix there. This accepts normal line wrapping while retaining separate ABSENT and UNKNOWN coverage requirements.
+- Parent `5189155` exact-head Actions were still being scheduled when this correction was prepared; no result is claimed for them here. The preceding `0bccc01` storage run failed on line 999 because the original literal substring omitted the newline after the opening parenthesis. The policy/unit tests had already passed before that source-contract assertion.
+- This atomic checker/log/handoff correction is THIS COMMIT. Exact-head validation remains pending; no local shell/test execution is claimed.
+- Beijing date: 2026-12-04 (UTC+8).
+
 ## 2026-12-04 — Make FTP policy regression source checks whitespace-tolerant
 
 - Parent: `0bccc01ac29112a4594595faa2b23a335de24aa6`; checker-only correction, no production source change.
