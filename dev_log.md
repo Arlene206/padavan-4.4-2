@@ -1,3 +1,12 @@
+## 2026-12-04 — Align Transmission/Aria restart firewall gating and hotplug source contract
+
+- Production commit `199aa853fa2b68cf289b47759fdad4d32d320934` moves both download-daemon restarts to their private confirmed-launch helpers and the shared evidence-gated firewall policy. A final UNKNOWN process sample skips the global firewall/UPnP rebuild and returns the scan errno (or EIO); known final states use the same policy as storage start. The old generic helper that rebuilt whenever either sample was UNKNOWN was removed.
+- Added a C policy regression for confirmed launch followed by UNKNOWN outer inventory and updated `scripts/check_storage_safe_remove.py` to pin restart launch/probe/reconcile order.
+- Exact-head Process lifecycle #47323161214 passed; storage enable #47323161228, Process inventory #47323161261, USB modem identity #47323161248, Samba #47323161292, NFSd #47323161309 and IPv6 #47323161338 passed on `199aa853`.
+- USB storage hotplug #47323161250 failed at its final inline caller-graph assertion because `.github/workflows/storage-hotplug-stability.yml` still expected the removed `storage_service_process_presence_changed` helper and old public restart launcher calls. The preceding focused storage checks passed. THIS FOLLOW-UP updates only that inline workflow contract plus the live handoff; production source is unchanged.
+- NVRAM transaction audit #47321066167 and XY-C1 #47321066303 passed on exact source `dbf6b8c`. The audit found zero raw userland bypasses in 5,108 source files and no kernel NVRAM API/writer references in 44,114 kernel source files. XY-C1 Build, TRX and artifact upload passed for `dbf6b8c` only; this does not validate `199aa853`. Physical-router L4 remains unverified.
+- This follow-up's exact-head hotplug and documentation Actions must pass before the source-contract correction is considered closed. No local build is claimed.
+
 ## 2026-12-04 — Require checked IPv6 selectors for PPP launch and callbacks
 
 - Production commit `1eedb5730470c0e5b425b3beb8d01a1381e37e7d` adds a pure PPP IPv6CP resolver plus regression tests. PPP startup now checks `is_wan_ipv6_type_sit_status()` for every IPv6-enabled build and reads `is_wan_ipv6_if_ppp_status()` only for native IPv6. A read/parse failure aborts before L2TP/PPP process stops, callback-generation changes or options-file publication. Disabled and tunnel modes preserve the historical no-IPv6CP behavior; a missing interface selector keeps the checked API's PPP default.
