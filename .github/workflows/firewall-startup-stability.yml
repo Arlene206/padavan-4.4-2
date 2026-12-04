@@ -1206,7 +1206,7 @@ jobs:
           assert "rc_first_service_start_status(status, adbyby_snapshot_status)" in adbyby_restore_block
           assert adbyby_restore_block.index("if (adbyby_snapshot_status != 0)") < adbyby_restore_block.index("firewall_adbyby_restore_policy_apply(")
           assert "check_if_file_exist(adbyby_iptables)" not in startup_source
-          assert "test_unexpected_file_stat_errors_are_propagated" in (root / "trunk/user/rc/src/tests/file_presence_policy.c").read_text()
+          assert "test_unexpected_stat_failures_are_propagated" in (root / "trunk/user/rc/src/tests/file_presence_policy.c").read_text()
 
           paths = (
               "trunk/user/rc/src/firewall_module_table_policy.h",

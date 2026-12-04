@@ -1,3 +1,7 @@
+## 2026-12-04 — Correct Adbyby stat-regression marker in firewall contract
+
+- The checked Adbyby snapshot fix's new workflow assertion initially named the regular-file policy test incorrectly. The existing shared test is `test_unexpected_stat_failures_are_propagated`; corrected the exact source-contract marker before interpreting any Actions result. Production source is unchanged.
+
 ## 2026-12-04 — Preserve Adbyby firewall snapshot inspection errors
 
 - Found another lossy filesystem-presence call in `start_firewall_ex_locked()`: `check_if_file_exist("/home/root/.adbyby.save")` treated every stat failure as “no optional save file”. Permission or I/O errors could therefore skip restoration of previously saved Adbyby filter/NAT rules while firewall startup continued as if the snapshot were absent.
