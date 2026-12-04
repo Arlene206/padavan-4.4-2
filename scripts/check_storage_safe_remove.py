@@ -2423,6 +2423,30 @@ for marker in ("test_existing_directory_is_reported_present", "test_non_director
 for path in ("trunk/user/rc/src/file_presence_policy.h", "trunk/user/rc/src/tests/file_presence_policy.c"):
     require(push_filters.count(path) == 1 and pull_filters.count(path) == 1,
             "storage workflow must watch directory presence policy/test on push and PR: " + path)
+# RWFS teardown and Optware startup must not collapse mountpoint stat errors into absence.
+rwfs_unmount = body(common_ex_source, "umount_rwfs_partition(void)")
+rwfs_optware_start = body(common_ex_source, "int start_rwfs_optware(void)")
+unmount_inspect = rwfs_unmount.index("check_if_dir_exist_status(")
+unmount_error = rwfs_unmount.index("if (mountpoint_check_status != 0)", unmount_inspect)
+unmount_return = rwfs_unmount.index("return mountpoint_check_status;", unmount_error)
+unmount_stop = rwfs_unmount.index('doSystem("/usr/bin/opt-umount.sh %s %s"', unmount_return)
+unmount_unmount = rwfs_unmount.index("umount(mp_rwfs)", unmount_stop)
+unmount_detach = rwfs_unmount.index('doSystem("ubidetach -p /dev/mtd%d 2>/dev/null"', unmount_unmount)
+require(unmount_inspect < unmount_error < unmount_return < unmount_stop < unmount_unmount < unmount_detach and
+        "check_if_dir_exist(mp_rwfs)" not in rwfs_unmount and
+        "refusing UBI detach" in rwfs_unmount,
+        "RWFS teardown must stop before Optware/unmount/UBI detach when mountpoint inspection is unknown")
+start_inspect = rwfs_optware_start.index("check_if_dir_exist_status(")
+start_error = rwfs_optware_start.index("if (mountpoint_check_status != 0)", start_inspect)
+start_return = rwfs_optware_start.index("return mountpoint_check_status;", start_error)
+start_mtd = rwfs_optware_start.index("mtd_rwfs = mtd_dev_idx", start_return)
+start_worker = rwfs_optware_start.index("rwfs_optware_start_worker()", start_mtd)
+require(rwfs_optware_start.index("if (!rwfs_mount_ready || rwfs_optware_start_pending)") < start_inspect and
+        start_inspect < start_error < start_return < start_mtd < start_worker and
+        "!check_if_dir_exist(MP_MTD_RWFS)" not in rwfs_optware_start and
+        "refusing Optware startup" in rwfs_optware_start,
+        "Optware start must propagate unknown mountpoint inspection before MTD lookup or worker launch")
+
 require("Compile and run checked file and directory presence policy regression" in storage_workflow and
         "ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/file-presence-policy" in storage_workflow,
         "storage workflow must run the file/directory presence sanitizer regression")

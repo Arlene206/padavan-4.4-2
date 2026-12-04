@@ -4251,7 +4251,7 @@ init_router(void)
 			boot_services_status, optware_start_status);
 		if (optware_start_status != 0)
 			logmessage(LOGNAME,
-				   "initial MTD Optware worker launch failed; retry is scheduled (status=%d)",
+				   "initial MTD Optware startup could not be completed (status=%d)",
 				   optware_start_status);
 	}
 	{

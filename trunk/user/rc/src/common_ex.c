@@ -1105,9 +1105,22 @@ int umount_rwfs_partition(void)
 	int operation_status;
 	int detach_command_status = 0;
 	int ubi_before, ubi_after;
+	int mountpoint_check_status, rwfs_is_dir = 0;
 	const char *mp_rwfs = MP_MTD_RWFS;
 
-	if (check_if_dir_exist(mp_rwfs)) {
+	mountpoint_check_status = check_if_dir_exist_status(
+		mp_rwfs, &rwfs_is_dir);
+	if (mountpoint_check_status != 0) {
+		if (mountpoint_check_status < 0)
+			mountpoint_check_status = errno > 0 ? errno : EIO;
+		errno = mountpoint_check_status;
+		logmessage(LOGNAME,
+			   "cannot inspect RWFS mountpoint %s; refusing UBI detach (status=%d)",
+			   mp_rwfs, mountpoint_check_status);
+		return mountpoint_check_status;
+	}
+
+	if (rwfs_is_dir) {
 		/*
 		 * opt-umount uses the nonblocking lifecycle lock. If MTD startup
 		 * still owns it, preserve the mounted filesystem and UBI attachment.
@@ -1445,10 +1458,24 @@ int start_rwfs_optware(void)
 {
 	int mtd_rwfs;
 	int start_status;
+	int mountpoint_check_status, rwfs_is_dir = 0;
 
-	/* No RWFS mount, optional partition, or already-pending worker is a no-op. */
-	if (!rwfs_mount_ready || rwfs_optware_start_pending ||
-	    !check_if_dir_exist(MP_MTD_RWFS))
+	/* No RWFS mount or already-pending worker is a no-op. */
+	if (!rwfs_mount_ready || rwfs_optware_start_pending)
+		return 0;
+
+	mountpoint_check_status = check_if_dir_exist_status(
+		MP_MTD_RWFS, &rwfs_is_dir);
+	if (mountpoint_check_status != 0) {
+		if (mountpoint_check_status < 0)
+			mountpoint_check_status = errno > 0 ? errno : EIO;
+		errno = mountpoint_check_status;
+		logmessage(LOGNAME,
+			   "cannot inspect RWFS mountpoint %s; refusing Optware startup (status=%d)",
+			   MP_MTD_RWFS, mountpoint_check_status);
+		return mountpoint_check_status;
+	}
+	if (!rwfs_is_dir)
 		return 0;
 
 	mtd_rwfs = mtd_dev_idx(MTD_PART_NAME_RWFS);

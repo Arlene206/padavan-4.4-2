@@ -1,3 +1,9 @@
+## 2026-12-04 — Fail closed on RWFS mountpoint inspection during teardown/startup
+
+- `umount_rwfs_partition()` and `start_rwfs_optware()` used the legacy boolean directory-presence API. An EACCES/EIO from inspecting the RWFS mountpoint could be treated as absence: shutdown could continue to UBI detach without proving the mountpoint state, while startup could silently skip Optware and report success.
+- Both paths now use `check_if_dir_exist_status()`. Expected missing/non-directory paths retain optional semantics; unexpected inspection failures are returned with errno preserved before any Optware stop, unmount, UBI detach, MTD lookup or worker launch. The boot log no longer claims a retry was scheduled for every startup failure.
+- Extended the storage source contract to enforce both call paths. Existing shared GNU89 ASan/UBSan tests exercise the checked directory policy. Exact-head storage Actions must pass; no local compiler or router hardware result is claimed.
+
 ## 2026-12-04 — Align storage caller graph with USB inspection status propagation
 
 - Exact-head storage-hotplug run #47261078926 reached the whole-caller-graph source contract and failed at the stale assertion that `exec_printer_daemons()` contains four service-status merges. The current function correctly has six: device-node inspection, optional hook inspection, hook execution, p910nd, u2ec and lpd results.
