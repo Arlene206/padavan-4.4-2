@@ -1795,26 +1795,39 @@ assert "firewall_log_hook_cleanup_failure" in hook_dispatch
 print("Optional firewall hook failure and staged-file cleanup propagation: PASS")
 
 
-# AP-client WISP state is WAN-selection input: a checked-NVRAM failure must
-# never become the legacy NULL/non-WISP result and trigger Ethernet/modem start.
-def tight(source: str) -> str:
-    return "".join(source.split())
-
-
+# AP-client WISP state is WAN-selection input. All fields used to
+# choose the WAN AP-client must come from one checked NVRAM transaction.
 wisp_detector = tight(body(NET_WIFI_SOURCE, "get_apcli_wisp_ifname_status("))
-assert 'wireless_nvram_get_int_status("rt_mode_x",&mode_x)' in wisp_detector
-assert 'wireless_nvram_get_int_status("rt_radio_x",&radio_enabled)' in wisp_detector
-assert 'wireless_nvram_get_int_status("rt_sta_wisp",&wisp_enabled)' in wisp_detector
-assert 'wireless_nvram_get_text_status("rt_sta_ssid",&ssid)' in wisp_detector
-assert 'wireless_nvram_get_int_status("wl_mode_x",&mode_x)' in wisp_detector
-assert 'wireless_nvram_get_int_status("wl_radio_x",&radio_enabled)' in wisp_detector
-assert 'wireless_nvram_get_int_status("wl_sta_wisp",&wisp_enabled)' in wisp_detector
-assert 'wireless_nvram_get_text_status("wl_sta_ssid",&ssid)' in wisp_detector
+snapshot_get = tight(body(NET_WIFI_SOURCE, "wireless_apcli_snapshot_get("))
+snapshot_int = tight(body(NET_WIFI_SOURCE, "wireless_apcli_snapshot_int("))
+snapshot_text = tight(body(NET_WIFI_SOURCE, "wireless_apcli_snapshot_text("))
+wisp_band = tight(body(NET_WIFI_SOURCE, "wireless_apcli_wisp_band_status("))
+assert "nvram_transaction_get(" in snapshot_get
+assert "return-1;" in snapshot_get
+assert "rc_wan_nvram_copy_value(" in snapshot_int
+assert "wireless_radio_nvram_int_status(1,0,text,0,value)" in snapshot_int
+assert "rc_wan_nvram_copy_value(" in snapshot_text
+for key in (
+    "rt_mode_x", "rt_radio_x", "rt_sta_wisp", "rt_sta_ssid",
+    "wl_mode_x", "wl_radio_x", "wl_sta_wisp", "wl_sta_ssid",
+):
+    assert key in wisp_band
+assert "mode_status==0&&(mode_x==3||mode_x==4)" in wisp_band
+assert "radio_status==0&&radio_enabled" in wisp_band
+assert "wisp_status==0&&wisp_enabled" in wisp_band
+assert "wireless_apcli_wisp_config_resolve(" in wisp_band
+begin = wisp_detector.index("nvram_transaction_begin(&transaction)")
+two_ghz = wisp_detector.find("wireless_apcli_wisp_band_status(&transaction,0,&is_wisp)")
+five_ghz = wisp_detector.find("wireless_apcli_wisp_band_status(&transaction,1,&is_wisp)")
+end_transaction = wisp_detector.index("nvram_transaction_end(&transaction)")
+assert two_ghz < 0 or begin < two_ghz < end_transaction
+assert five_ghz < 0 or begin < five_ghz < end_transaction
+assert "if(nvram_transaction_end(&transaction)!=0)" in wisp_detector
+assert "if(status==0)status=end_status;" in wisp_detector
 assert "gotoread_failed;" in wisp_detector
 assert "errno=status;" in wisp_detector
-wisp_text_reader = tight(body(NET_WIFI_SOURCE, "wireless_nvram_get_text_status("))
-assert "nvram_get_checked(name,&stored_value)" in wisp_text_reader
-assert "rc_wan_nvram_read_status(api_result,saved_errno)" in wisp_text_reader
+assert "wireless_nvram_get_int_status(" not in wisp_detector
+assert "wireless_nvram_get_text_status(" not in wisp_detector
 assert "get_apcli_wisp_ifname_status(&wisp_ifname)" in tight(body(SERVICES_USB_SOURCE, "try_start_usb_modem_to_wan(void)"))
 assert "if(wisp_status!=0)" in tight(body(SERVICES_USB_SOURCE, "try_start_usb_modem_to_wan(void)"))
 assert "get_apcli_wisp_ifname_status(&wisp_ifname)" in tight(body(WAN_SOURCE, "select_usb_modem_to_wan(void)"))
@@ -1822,6 +1835,7 @@ assert "if(wisp_status!=0)" in tight(body(WAN_SOURCE, "select_usb_modem_to_wan(v
 assert "get_apcli_wisp_ifname_status(&wisp_ifname)" in tight(body(WAN_SOURCE, "config_apcli_wisp(void)"))
 assert "get_apcli_wisp_ifname_status(&wisp_ifname)" in tight(body(WAN_SOURCE, "manual_wisp_reassoc(void)"))
 assert "get_apcli_wisp_ifname_status(&wisp_ifname)" in tight(body(NET_WIFI_SOURCE, "check_apcli_wan(int is_5g, int radio_on)"))
+assert "test_apcli_wisp_config_resolve_preserves_staged_read_errors" in WIRELESS_TEST
 assert "intget_apcli_wisp_ifname_status(constchar**p_wisp_ifname);" in tight(HEADER)
 
 # AP-client startup must verify SSID and WISP identity before

@@ -501,19 +501,19 @@ assert "test_apcli_rollback_attempts_both_steps_and_preserves_primary_error" in 
 # generation. Keep conditional reads short-circuited and invalidate results
 # when the transaction cannot be closed.
 apcli_snapshot_get = function_body(
-    wifi, "static int\\nwireless_apcli_snapshot_get("
+    wifi, "wireless_apcli_snapshot_get("
 )
 assert "nvram_transaction_get(" in apcli_snapshot_get
 assert "return -1;" in apcli_snapshot_get
 assert "nvram_get_checked(" not in apcli_snapshot_get
 for signature in (
-    "static int\\nwireless_apcli_snapshot_int(",
-    "static int\\nwireless_apcli_snapshot_text(",
+    "static int\nwireless_apcli_snapshot_int(",
+    "static int\nwireless_apcli_snapshot_text(",
 ):
     snapshot_reader = function_body(wifi, signature)
     assert "rc_wan_nvram_copy_value(" in snapshot_reader
 apcli_band = function_body(
-    wifi, "static int\\nwireless_apcli_wisp_band_status("
+    wifi, "wireless_apcli_wisp_band_status("
 )
 assert "wireless_apcli_wisp_config_resolve(" in apcli_band
 for key in (
@@ -529,7 +529,7 @@ for earlier_gate, later_read in (
     assert earlier_gate in apcli_band and later_read in apcli_band
 
 apcli_classifier = function_body(
-    wifi, "int\\nget_apcli_wisp_ifname_status("
+    wifi, "get_apcli_wisp_ifname_status("
 )
 apcli_classifier_compact = "".join(apcli_classifier.split())
 begin_pos = apcli_classifier_compact.index("nvram_transaction_begin(&transaction)")
