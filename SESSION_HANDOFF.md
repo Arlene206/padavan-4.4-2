@@ -4,23 +4,22 @@ Continue autonomous main-branch development with source-backed fixes, focused te
 
 ## Current state
 
-- Main parent for AP blacklist ownership hardening: 16d5c9e2d800d5413c9cfb82090f713ec5692d5a; frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- AP scan-config/lock fixture and companion host checks passed on 22bafaa. AP private scratch allocator/cleanup is in 87878fc; exact Process lifecycle #47410076331 passed at that SHA.
-- The first blacklist snapshot/atomic-update slice was committed in 16d5c9e. Exact Process lifecycle run #47410569202 and inventory run #47410569612 PASS on that SHA; AI docs #47410569320, UDP #47410569172, NFQUEUE #47410569150, select #47410569186 and 802.1x #47410569179 PASS.
-- Review tightened 16d5c9e before accepting it: it did not require sticky /tmp or verify that an existing regular /tmp/apblack.txt belonged to the worker UID, leaving a replaceable non-root file race; an absent path also remained open to a pre-creation symlink race. The next commit must reserve a missing path with noclobber, require sticky /tmp, validate ownership using BusyBox stat/id, and fail closed instead of scanning with an empty blacklist when snapshot validation fails.
-- The 16d5c9e exact XY-C1 run #47410569196 was still at Build XY-C1 step #43; TRX #44 and artifact #45 pending.
+- Main parent for AP config destination hardening: 1c5a7713f6695fda6cd0751b00ce5b06f6634d90; frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- AP scan-config/lock fixture on 22bafaa passed Process lifecycle AP steps #100/#101 and companion host workflows. AP scratch isolation on 87878fc was validated by Process AP Step #100 on that exact SHA.
+- AP blacklist ownership hardening is in 1c5a771. Exact Process lifecycle #47411488300, inventory #47411488312, AI docs #47411488234, UDP #47411488401, NFQUEUE #47411488386, select #47411488363 and 802.1x #47411488279 PASS on the same SHA; AP step #100 PASS. XY-C1 #47411488273 remained in Build #43 with TRX #44/artifact #45 pending at last poll.
+- Review found the same privileged /tmp destination race in both copies of ap_script.sh's AP config publisher: fixed targets ap2g5g.txt and ap2g5g were not checked for sticky-/tmp or current-UID ownership. This slice adds an exclusive missing-file claim, ownership/mode validation, sticky-/tmp protection for the stage tree, and equivalent updates to the generated auto-monitor heredoc.
 - Hardware/router runtime L4 NOT VERIFIED.
 
 ## Active task
 
-Validate the strengthened blacklist ownership guard and its exact-host regression; then inspect remaining AP worker lifecycle/race paths. Require exact-source XY-C1 Build/TRX/artifact PASS.
+Validate AP config publisher ownership/sticky-directory regression and exact-source XY-C1 Build/TRX/artifact; then continue one source-backed lifecycle/security defect.
 
 ## Exact next actions
 
-1. Check the new SHA's Process lifecycle blacklist snapshot/append regression and all companion host workflows.
-2. Require XY-C1 Build #43, TRX #44 and artifact #45 PASS on the same SHA containing current `sh_ezscript.sh`.
-3. Continue one independent source-backed defect while firmware build is pending; update this handoff with exact SHA/check states.
-4. Keep frozen backup 72f4f157a084f8184b9597ca5bf334b8080e5807 immutable; L4 remains NOT VERIFIED.
+1. Confirm Process lifecycle AP config publisher and AP worker tests pass on the new SHA.
+2. Require XY-C1 Build #43, TRX #44 and artifact #45 PASS on the same SHA containing current ap_script.sh and sh_ezscript.sh.
+3. Keep the duplicate top-level/generated helper implementations in sync in future publisher changes.
+4. Keep frozen backup 72f4f157a084f8184b9597ca5bf334b8080e5807 immutable; hardware/runtime L4 remains NOT VERIFIED.
 
 ## Historical note
 

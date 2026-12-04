@@ -13,12 +13,12 @@ ap_cleanup_private_config_stage_file()
 		/tmp/.ap-script-config.stage.*/file) ;;
 		*) return 1 ;;
 	esac
-	_ap_cleanup_dir=${_ap_cleanup_file%/*}
+	_ap_cleanup_dir=$(dirname "$_ap_cleanup_file")
 	case "$_ap_cleanup_dir" in
 		"/tmp/.ap-script-config.stage.$$".[0-9] | "/tmp/.ap-script-config.stage.$$".1[0-5]) ;;
 		*) return 1 ;;
 	esac
-	if [ -L /tmp ] || [ ! -d /tmp ] || [ -L "$_ap_cleanup_dir" ]; then
+	if [ -L /tmp ] || [ ! -d /tmp ] || [ ! -k /tmp ] || [ -L "$_ap_cleanup_dir" ]; then
 		return 1
 	fi
 	if [ ! -e "$_ap_cleanup_dir" ]; then
@@ -39,7 +39,7 @@ ap_create_private_config_stage_file()
 {
 	_ap_stage_attempt=0
 	_ap_stage_dir=
-	if [ -L /tmp ] || [ ! -d /tmp ]; then
+	if [ -L /tmp ] || [ ! -d /tmp ] || [ ! -k /tmp ]; then
 		return 1
 	fi
 	while [ "$_ap_stage_attempt" -lt 16 ]; do
@@ -62,6 +62,31 @@ ap_create_private_config_stage_file()
 	printf '%s\n' "$_ap_stage_file"
 }
 
+ap_prepare_private_tmp_config_destination()
+(
+	[ "$#" -eq 1 ] || exit 1
+	_ap_destination=$1
+	case "$_ap_destination" in
+		/tmp/ap2g5g.txt|/tmp/ap2g5g) ;;
+		*) exit 1 ;;
+	esac
+	[ -L /tmp ] && exit 1
+	[ -d /tmp ] && [ -k /tmp ] || exit 1
+	if [ -L "$_ap_destination" ] ||
+	   { [ -e "$_ap_destination" ] && [ ! -f "$_ap_destination" ]; }; then
+		exit 1
+	fi
+	if [ ! -e "$_ap_destination" ]; then
+		(umask 077; set -C; : > "$_ap_destination") 2>/dev/null || :
+	fi
+	[ -L "$_ap_destination" ] && exit 1
+	[ -f "$_ap_destination" ] || exit 1
+	_ap_destination_uid=$(id -u 2>/dev/null) || exit 1
+	_ap_destination_owner=$(stat -c %u "$_ap_destination" 2>/dev/null) || exit 1
+	[ "$_ap_destination_owner" = "$_ap_destination_uid" ] || exit 1
+	chmod 600 "$_ap_destination"
+)
+
 ap_publish_tmp_config()
 (
 	[ "$#" -ge 1 ] || return 1
@@ -74,44 +99,64 @@ ap_publish_tmp_config()
 			return 1
 			;;
 	esac
+	_ap_publish_destination_was_missing=0
+	if [ ! -e "$_ap_publish_destination" ] && [ ! -L "$_ap_publish_destination" ]; then
+		_ap_publish_destination_was_missing=1
+	fi
+	ap_cleanup_new_config_placeholder()
+	{
+		[ "$_ap_publish_destination_was_missing" -eq 1 ] || return 0
+		[ -f "$_ap_publish_destination" ] &&
+			[ ! -L "$_ap_publish_destination" ] &&
+			[ ! -s "$_ap_publish_destination" ] || return 0
+		_ap_placeholder_uid=$(id -u 2>/dev/null) || return 1
+		_ap_placeholder_owner=$(stat -c %u "$_ap_publish_destination" 2>/dev/null) || return 1
+		[ "$_ap_placeholder_owner" = "$_ap_placeholder_uid" ] || return 1
+		rm -f "$_ap_publish_destination"
+	}
+	if ! ap_prepare_private_tmp_config_destination "$_ap_publish_destination"; then
+		logger -t "AP 中继" "拒绝写入非自有、非普通或不安全的配置路径：$_ap_publish_destination"
+		return 1
+	fi
 	_ap_publish_tmp=$(ap_create_private_config_stage_file) || {
+		ap_cleanup_new_config_placeholder >/dev/null 2>&1 || :
 		logger -t "AP 中继" "无法创建私有配置暂存文件"
 		return 1
 	}
 	if [ "$#" -gt 0 ]; then
 		if ! "$@" > "$_ap_publish_tmp"; then
 			ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
+			ap_cleanup_new_config_placeholder >/dev/null 2>&1 || :
 			logger -t "AP 中继" "无法生成配置内容：$_ap_publish_destination"
 			return 1
 		fi
 	else
 		if ! cat > "$_ap_publish_tmp"; then
 			ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
+			ap_cleanup_new_config_placeholder >/dev/null 2>&1 || :
 			logger -t "AP 中继" "无法接收配置内容：$_ap_publish_destination"
 			return 1
 		fi
 	fi
 	if ! chmod 600 "$_ap_publish_tmp"; then
 		ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
+		ap_cleanup_new_config_placeholder >/dev/null 2>&1 || :
 		logger -t "AP 中继" "无法限制配置文件权限：$_ap_publish_destination"
 		return 1
 	fi
-	if [ -L "$_ap_publish_destination" ] ||
-	   { [ -e "$_ap_publish_destination" ] && [ ! -f "$_ap_publish_destination" ]; }; then
+	if ! ap_prepare_private_tmp_config_destination "$_ap_publish_destination"; then
 		ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
-		logger -t "AP 中继" "拒绝替换符号链接或非普通配置路径：$_ap_publish_destination"
+		logger -t "AP 中继" "配置目标在发布前变为不安全：$_ap_publish_destination"
 		return 1
 	fi
-	# Both paths are under /tmp: rename atomically replaces a regular file and
-	# never follows a final-component symlink introduced after the check.
 	if ! mv -f "$_ap_publish_tmp" "$_ap_publish_destination"; then
 		ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
+		ap_cleanup_new_config_placeholder >/dev/null 2>&1 || :
 		logger -t "AP 中继" "无法原子发布配置文件：$_ap_publish_destination"
 		return 1
 	fi
-	if [ -L "$_ap_publish_destination" ] || [ ! -f "$_ap_publish_destination" ]; then
-		ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
-		logger -t "AP 中继" "配置发布后路径类型发生变化：$_ap_publish_destination"
+	if ! ap_prepare_private_tmp_config_destination "$_ap_publish_destination"; then
+		logger -t "AP 中继" "配置发布后路径所有权或类型验证失败：$_ap_publish_destination"
 		return 1
 	fi
 	if ! ap_cleanup_private_config_stage_file "$_ap_publish_tmp"; then
@@ -120,6 +165,7 @@ ap_publish_tmp_config()
 	fi
 	return 0
 )
+
 
 # Keep the current monitor alive: it rereads the atomically published profile
 # on every loop. Sending SIGTERM and immediately probing ps can observe the
@@ -217,12 +263,12 @@ ap_cleanup_private_config_stage_file()
 		/tmp/.ap-script-config.stage.*/file) ;;
 		*) return 1 ;;
 	esac
-	_ap_cleanup_dir=${_ap_cleanup_file%/*}
+	_ap_cleanup_dir=$(dirname "$_ap_cleanup_file")
 	case "$_ap_cleanup_dir" in
 		"/tmp/.ap-script-config.stage.$$".[0-9] | "/tmp/.ap-script-config.stage.$$".1[0-5]) ;;
 		*) return 1 ;;
 	esac
-	if [ -L /tmp ] || [ ! -d /tmp ] || [ -L "$_ap_cleanup_dir" ]; then
+	if [ -L /tmp ] || [ ! -d /tmp ] || [ ! -k /tmp ] || [ -L "$_ap_cleanup_dir" ]; then
 		return 1
 	fi
 	if [ ! -e "$_ap_cleanup_dir" ]; then
@@ -243,7 +289,7 @@ ap_create_private_config_stage_file()
 {
 	_ap_stage_attempt=0
 	_ap_stage_dir=
-	if [ -L /tmp ] || [ ! -d /tmp ]; then
+	if [ -L /tmp ] || [ ! -d /tmp ] || [ ! -k /tmp ]; then
 		return 1
 	fi
 	while [ "$_ap_stage_attempt" -lt 16 ]; do
@@ -266,6 +312,31 @@ ap_create_private_config_stage_file()
 	printf '%s\n' "$_ap_stage_file"
 }
 
+ap_prepare_private_tmp_config_destination()
+(
+	[ "$#" -eq 1 ] || exit 1
+	_ap_destination=$1
+	case "$_ap_destination" in
+		/tmp/ap2g5g.txt|/tmp/ap2g5g) ;;
+		*) exit 1 ;;
+	esac
+	[ -L /tmp ] && exit 1
+	[ -d /tmp ] && [ -k /tmp ] || exit 1
+	if [ -L "$_ap_destination" ] ||
+	   { [ -e "$_ap_destination" ] && [ ! -f "$_ap_destination" ]; }; then
+		exit 1
+	fi
+	if [ ! -e "$_ap_destination" ]; then
+		(umask 077; set -C; : > "$_ap_destination") 2>/dev/null || :
+	fi
+	[ -L "$_ap_destination" ] && exit 1
+	[ -f "$_ap_destination" ] || exit 1
+	_ap_destination_uid=$(id -u 2>/dev/null) || exit 1
+	_ap_destination_owner=$(stat -c %u "$_ap_destination" 2>/dev/null) || exit 1
+	[ "$_ap_destination_owner" = "$_ap_destination_uid" ] || exit 1
+	chmod 600 "$_ap_destination"
+)
+
 ap_publish_tmp_config()
 (
 	[ "$#" -ge 1 ] || return 1
@@ -278,44 +349,64 @@ ap_publish_tmp_config()
 			return 1
 			;;
 	esac
+	_ap_publish_destination_was_missing=0
+	if [ ! -e "$_ap_publish_destination" ] && [ ! -L "$_ap_publish_destination" ]; then
+		_ap_publish_destination_was_missing=1
+	fi
+	ap_cleanup_new_config_placeholder()
+	{
+		[ "$_ap_publish_destination_was_missing" -eq 1 ] || return 0
+		[ -f "$_ap_publish_destination" ] &&
+			[ ! -L "$_ap_publish_destination" ] &&
+			[ ! -s "$_ap_publish_destination" ] || return 0
+		_ap_placeholder_uid=$(id -u 2>/dev/null) || return 1
+		_ap_placeholder_owner=$(stat -c %u "$_ap_publish_destination" 2>/dev/null) || return 1
+		[ "$_ap_placeholder_owner" = "$_ap_placeholder_uid" ] || return 1
+		rm -f "$_ap_publish_destination"
+	}
+	if ! ap_prepare_private_tmp_config_destination "$_ap_publish_destination"; then
+		logger -t "AP 中继" "拒绝写入非自有、非普通或不安全的配置路径：$_ap_publish_destination"
+		return 1
+	fi
 	_ap_publish_tmp=$(ap_create_private_config_stage_file) || {
+		ap_cleanup_new_config_placeholder >/dev/null 2>&1 || :
 		logger -t "AP 中继" "无法创建私有配置暂存文件"
 		return 1
 	}
 	if [ "$#" -gt 0 ]; then
 		if ! "$@" > "$_ap_publish_tmp"; then
 			ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
+			ap_cleanup_new_config_placeholder >/dev/null 2>&1 || :
 			logger -t "AP 中继" "无法生成配置内容：$_ap_publish_destination"
 			return 1
 		fi
 	else
 		if ! cat > "$_ap_publish_tmp"; then
 			ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
+			ap_cleanup_new_config_placeholder >/dev/null 2>&1 || :
 			logger -t "AP 中继" "无法接收配置内容：$_ap_publish_destination"
 			return 1
 		fi
 	fi
 	if ! chmod 600 "$_ap_publish_tmp"; then
 		ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
+		ap_cleanup_new_config_placeholder >/dev/null 2>&1 || :
 		logger -t "AP 中继" "无法限制配置文件权限：$_ap_publish_destination"
 		return 1
 	fi
-	if [ -L "$_ap_publish_destination" ] ||
-	   { [ -e "$_ap_publish_destination" ] && [ ! -f "$_ap_publish_destination" ]; }; then
+	if ! ap_prepare_private_tmp_config_destination "$_ap_publish_destination"; then
 		ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
-		logger -t "AP 中继" "拒绝替换符号链接或非普通配置路径：$_ap_publish_destination"
+		logger -t "AP 中继" "配置目标在发布前变为不安全：$_ap_publish_destination"
 		return 1
 	fi
-	# Both paths are under /tmp: rename atomically replaces a regular file and
-	# never follows a final-component symlink introduced after the check.
 	if ! mv -f "$_ap_publish_tmp" "$_ap_publish_destination"; then
 		ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
+		ap_cleanup_new_config_placeholder >/dev/null 2>&1 || :
 		logger -t "AP 中继" "无法原子发布配置文件：$_ap_publish_destination"
 		return 1
 	fi
-	if [ -L "$_ap_publish_destination" ] || [ ! -f "$_ap_publish_destination" ]; then
-		ap_cleanup_private_config_stage_file "$_ap_publish_tmp" >/dev/null 2>&1 || :
-		logger -t "AP 中继" "配置发布后路径类型发生变化：$_ap_publish_destination"
+	if ! ap_prepare_private_tmp_config_destination "$_ap_publish_destination"; then
+		logger -t "AP 中继" "配置发布后路径所有权或类型验证失败：$_ap_publish_destination"
 		return 1
 	fi
 	if ! ap_cleanup_private_config_stage_file "$_ap_publish_tmp"; then
@@ -324,6 +415,7 @@ ap_publish_tmp_config()
 	fi
 	return 0
 )
+
 
 ap_auto_cleanup() {
 	rm -f "$0"

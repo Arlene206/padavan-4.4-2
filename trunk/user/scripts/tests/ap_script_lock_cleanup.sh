@@ -41,10 +41,12 @@ mv()
 }
 
 trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
+chmod 1777 "$TMP_DIR"
 [ -r "$SOURCE" ] || { echo "AP monitor source missing" >&2; exit 1; }
 sed -n \
 	-e '/^ap_cleanup_private_config_stage_file()$/,/^}/p' \
 	-e '/^ap_create_private_config_stage_file()$/,/^}/p' \
+	-e '/^ap_prepare_private_tmp_config_destination()$/,/^)/p' \
 	-e '/^ap_publish_tmp_config()$/,/^)$/{p;}' \
 	"$SOURCE" |
 	sed "s|/tmp|$TMP_DIR|g" > "$TMP_DIR/publish-function.sh"
@@ -89,6 +91,10 @@ AP_TEST_FAIL_ALL_STAGES=0
 # The exhaustion case intentionally preserves its known-good target. Start
 # separate successful publication cycles only after removing this test-owned file.
 rm -f "$TMP_DIR/ap2g5g.txt"
+ap_prepare_private_tmp_config_destination "$TMP_DIR/ap2g5g.txt"
+[ -f "$TMP_DIR/ap2g5g.txt" ] && [ ! -L "$TMP_DIR/ap2g5g.txt" ]
+[ "$(stat -c %a "$TMP_DIR/ap2g5g.txt")" = 600 ]
+[ "$(stat -c %u "$TMP_DIR/ap2g5g.txt")" = "$(id -u)" ]
 printf 'first profile\n' | ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt"
 [ "$(cat "$TMP_DIR/ap2g5g.txt")" = "first profile" ]
 # The generated daemon refreshes this profile every 15 seconds. A previously
@@ -97,6 +103,7 @@ ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt" printf 'refreshed profile\n'
 [ "$(cat "$TMP_DIR/ap2g5g.txt")" = "refreshed profile" ]
 [ -f "$TMP_DIR/ap2g5g.txt" ] && [ ! -L "$TMP_DIR/ap2g5g.txt" ]
 [ "$(stat -c %a "$TMP_DIR/ap2g5g.txt")" = 600 ]
+[ "$(stat -c %u "$TMP_DIR/ap2g5g.txt")" = "$(id -u)" ]
 
 # A failed atomic replacement preserves the last known-good profile and
 # removes the private stage directory.
@@ -134,6 +141,43 @@ fi
 [ "$(cat "$TMP_DIR/protected")" = "protected target" ]
 [ -L "$TMP_DIR/ap2g5g.txt" ]
 rm -f "$TMP_DIR/ap2g5g.txt"
+
+ln -s "$TMP_DIR/missing-config-target" "$TMP_DIR/ap2g5g.txt"
+if ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt" printf 'dangling overwrite\n'; then
+	echo "publisher accepted a dangling AP config symlink" >&2
+	exit 1
+fi
+[ -L "$TMP_DIR/ap2g5g.txt" ] && [ ! -e "$TMP_DIR/missing-config-target" ]
+rm -f "$TMP_DIR/ap2g5g.txt"
+
+chmod 700 "$TMP_DIR"
+if ap_prepare_private_tmp_config_destination "$TMP_DIR/ap2g5g.txt"; then
+	echo "publisher accepted a non-sticky temporary directory" >&2
+	exit 1
+fi
+chmod 1777 "$TMP_DIR"
+
+printf 'foreign config contents\n' > "$TMP_DIR/ap2g5g.txt"
+AP_TEST_FAKE_CONFIG_OWNER=0
+stat()
+{
+	if [ "$AP_TEST_FAKE_CONFIG_OWNER" -ne 0 ] &&
+	   [ "$1" = "-c" ] && [ "$2" = "%u" ]; then
+		printf '%s\n' "$AP_TEST_FAKE_CONFIG_OWNER"
+	else
+		command stat "$@"
+	fi
+}
+CURRENT_UID=$(id -u)
+AP_TEST_FAKE_CONFIG_OWNER=$((CURRENT_UID + 1))
+if ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt" printf 'foreign overwrite\n'; then
+	echo "publisher replaced a config owned by another uid" >&2
+	exit 1
+fi
+AP_TEST_FAKE_CONFIG_OWNER=0
+[ "$(cat "$TMP_DIR/ap2g5g.txt")" = "foreign config contents" ]
+rm -f "$TMP_DIR/ap2g5g.txt"
+
 mkdir "$TMP_DIR/ap2g5g.txt"
 if ap_publish_tmp_config "$TMP_DIR/ap2g5g.txt" printf 'overwrite\n'; then
 	echo "publisher accepted a directory config destination" >&2
@@ -147,6 +191,14 @@ fi
 [ ! -e "$TMP_DIR/ap2g5g.txt" ]
 [ "$(find "$TMP_DIR" -type d -name '.ap-script-config.stage.*' | wc -l)" -eq 0 ]
 [ "$(find "$TMP_DIR" -type f -name '.ap-script-config.*' | wc -l)" -eq 0 ]
+if [ "$(grep -Fc 'ap_prepare_private_tmp_config_destination "$_ap_publish_destination"' "$SOURCE")" -lt 6 ]; then
+	echo "both AP config publisher copies must validate destination ownership" >&2
+	exit 1
+fi
+if [ "$(grep -Fc '[ ! -k /tmp ]' "$SOURCE")" -lt 4 ]; then
+	echo "both AP config stage allocators/cleanups must require sticky /tmp" >&2
+	exit 1
+fi
 printf '%s\n' "AP relay private config publication, atomic refresh and symlink rejection: PASS"
 
 SNIPPET=$(awk '
@@ -393,6 +445,8 @@ ap_prepare_blacklist_path
 [ -f "$TMP_DIR/apblack.txt" ] && [ ! -L "$TMP_DIR/apblack.txt" ]
 [ "$(stat -c %a "$TMP_DIR/apblack.txt")" = 600 ]
 [ "$(stat -c %u "$TMP_DIR/apblack.txt")" = "$(id -u)" ]
+ap_cleanup_scan_work_dir
+[ -z "$AP_SCAN_WORK_DIR" ]
 
 # Snapshot and atomic blacklist replacement preserve the existing list while
 # never appending through a predictable /tmp symlink.

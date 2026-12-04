@@ -1,3 +1,11 @@
+## 2026-12-04 — Protect AP relay config destination ownership
+
+- Both top-level and generated sh_apauto.sh copies of ap_publish_tmp_config() lacked sticky-/tmp and existing destination owner validation; a missing target was not reserved before atomic rename.
+- Add identical helpers to both copies: restrict targets to ap2g5g.txt/ap2g5g, require real sticky /tmp, reject symlink/non-regular nodes, create missing targets with noclobber + umask 077, verify current uid via BusyBox id/stat, and enforce mode 0600.
+- Stage allocation and cleanup also require sticky /tmp. On first-time publish failures, remove only the empty owned placeholder created by this invocation; retain existing published configs.
+- Regressions cover initial target reservation, mode/owner, dangling symlink refusal, non-sticky /tmp refusal, simulated foreign ownership, and cleanup of the first blacklist test workspace.
+- Parent main 1c5a7713f6695fda6cd0751b00ce5b06f6634d90; exact-head host/firmware validation pending. Frozen backup 72f4f157a084f8184b9597ca5bf334b8080e5807 unchanged; hardware L4 NOT VERIFIED.
+
 ## 2026-12-04 — Require owned sticky-/tmp AP blacklist path
 
 - Review of initial snapshot/atomic-append code in 16d5c9e found a remaining race when /tmp/apblack.txt was a regular file owned by another uid: sticky /tmp would allow that owner to unlink or replace it between validation and cat/mv. A missing path also needed an exclusive initial create before reading.
