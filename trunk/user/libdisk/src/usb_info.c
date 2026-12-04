@@ -656,7 +656,11 @@ int has_usb_devices(void)
 	}
 
 #if defined(CONFIG_USB_SUPPORT)
-	result = usb_inventory_scan_bus_presence(fp, 1, BOARD_USB_PORT_SWAP);
+#if defined(BOARD_USB_PORT_SWAP) && BOARD_USB_PORT_SWAP
+	result = usb_inventory_scan_bus_presence(fp, 1, 1);
+#else
+	result = usb_inventory_scan_bus_presence(fp, 1, 0);
+#endif
 #else
 	result = usb_inventory_scan_bus_presence(fp, 0, 0);
 #endif
