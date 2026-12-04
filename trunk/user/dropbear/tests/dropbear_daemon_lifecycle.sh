@@ -237,6 +237,14 @@ make_proc 102 dropbear /bin/sleep 5002
 if dropbear_process_state; then state=0; else state=$?; fi
 [ "$state" -eq 0 ] || fail "verified daemon was not found (state=$state)"
 [ "$dropbear_process_pids" = "101:5001" ] || fail "spoofed comm entered snapshot: $dropbear_process_pids"
+(
+	# BusyBox ash may omit CONFIG_ASH_CMDCMD; the direct stat invocation must
+	# still validate the exact Dropbear executable/process identity.
+	command() { return 127; }
+	if dropbear_process_state; then no_command_status=0; else no_command_status=$?; fi
+	[ "$no_command_status" -eq 0 ] || fail "process inventory required optional command builtin ($no_command_status)"
+	[ "$dropbear_process_pids" = "101:5001" ] || fail "Dropbear identity changed without command builtin"
+)
 if dropbear_process_identity_matches 101 4999; then fail "PID reuse was accepted"; else status=$?; fi
 [ "$status" -eq 1 ] || fail "PID reuse should be an identity mismatch"
 func_stop || fail "verified Dropbear did not stop"

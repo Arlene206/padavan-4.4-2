@@ -122,8 +122,7 @@ dropbear_process_state()
 	dropbear_process_root="${DROPBEAR_PROC_ROOT:-/proc}"
 	if [ ! -d "$dropbear_process_root" ] ||
 	   [ ! -r "$dropbear_process_root" ] ||
-	   [ ! -x "$dropbear_process_root" ] ||
-	   ! command -v stat >/dev/null 2>&1; then
+	   [ ! -x "$dropbear_process_root" ]; then
 		return 2
 	fi
 	dropbear_expected_exe=$(stat -L -c '%d:%i' "$dropbear_bin" 2>/dev/null) || return 2
