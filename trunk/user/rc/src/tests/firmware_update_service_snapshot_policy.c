@@ -947,9 +947,37 @@ test_restore_postcondition_requires_confirmed_running_state(void)
 	assert(firmware_update_service_restore_postcondition_status(
 		0, PROCESS_PRESENCE_UNKNOWN, 0) == EIO);
 	assert(firmware_update_service_restore_postcondition_status(
-		EBUSY, PROCESS_PRESENCE_UNKNOWN, ENOENT) == ENOENT);
+		EBUSY, PROCESS_PRESENCE_UNKNOWN, ENOENT) == EBUSY);
 	assert(firmware_update_service_restore_postcondition_status(
 		0, (enum process_presence)99, 0) == EIO);
+}
+
+static void
+test_usb_printer_restore_postcondition_handles_device_removal(void)
+{
+	/* A detached printer needs no daemon, but a failed stop remains visible. */
+	assert(firmware_update_usb_printer_restore_postcondition_status(
+		0, PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_ABSENT, 0) == 0);
+	assert(firmware_update_usb_printer_restore_postcondition_status(
+		EBUSY, PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_ABSENT, 0) == EBUSY);
+
+	/* When a printer is present, at least one managed spooler must be live. */
+	assert(firmware_update_usb_printer_restore_postcondition_status(
+		0, PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_RUNNING, 0) == 0);
+	assert(firmware_update_usb_printer_restore_postcondition_status(
+		0, PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_ABSENT, 0) == EIO);
+	assert(firmware_update_usb_printer_restore_postcondition_status(
+		EBUSY, PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_RUNNING, 0) == EBUSY);
+	assert(firmware_update_usb_printer_restore_postcondition_status(
+		0, PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_UNKNOWN, EACCES) == EACCES);
+
+	/* Failed device inspection must not be interpreted as no attached printer. */
+	assert(firmware_update_usb_printer_restore_postcondition_status(
+		0, PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_ABSENT, ENODEV) == ENODEV);
+	assert(firmware_update_usb_printer_restore_postcondition_status(
+		0, PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_ABSENT, 0) == EIO);
+	assert(firmware_update_usb_printer_restore_postcondition_status(
+		0, (enum process_presence)99, PROCESS_PRESENCE_ABSENT, 0) == EIO);
 }
 
 int
@@ -957,6 +985,7 @@ main(void)
 {
 	test_only_previously_running_services_are_restored();
 	test_restore_postcondition_requires_confirmed_running_state();
+	test_usb_printer_restore_postcondition_handles_device_removal();
 	test_vpn_l2tp_snapshot_ignores_unrelated_shared_xl2tpd();
 	test_vpn_restore_requires_original_running_and_confirmed_current_absence();
 	test_optional_apps_restore_in_reverse_teardown_order();

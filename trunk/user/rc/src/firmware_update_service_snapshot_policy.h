@@ -153,11 +153,33 @@ firmware_update_service_restore_postcondition_status(
 {
 	if (presence == PROCESS_PRESENCE_RUNNING)
 		return 0;
+	if (start_status != 0)
+		return start_status;
 	if (presence == PROCESS_PRESENCE_UNKNOWN)
 		return scan_error > 0 ? scan_error : EIO;
 	if (presence == PROCESS_PRESENCE_ABSENT)
-		return start_status != 0 ? start_status : EIO;
+		return EIO;
 	return EIO;
+}
+
+/*
+ * USB printer workers are device-dependent: after rollback the user may have
+ * unplugged the printer. Absence is acceptable only when device inspection
+ * succeeds and the launch/stop operation itself did not fail.
+ */
+static inline int
+firmware_update_usb_printer_restore_postcondition_status(
+	int start_status, enum process_presence device_presence,
+	enum process_presence daemon_presence, int scan_error)
+{
+	if (start_status != 0)
+		return start_status;
+	if (device_presence == PROCESS_PRESENCE_ABSENT)
+		return 0;
+	if (device_presence == PROCESS_PRESENCE_UNKNOWN)
+		return scan_error > 0 ? scan_error : EIO;
+	return firmware_update_service_restore_postcondition_status(
+		0, daemon_presence, scan_error);
 }
 
 /* A service group is active when any member is running; UNKNOWN poisons it. */

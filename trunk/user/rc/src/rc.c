@@ -2544,6 +2544,25 @@ firmware_update_restore_usb_printer_service(
 	const struct firmware_update_service_snapshot *snapshot)
 {
 	int status;
+#if defined(USE_USB_SUPPORT)
+	static const char *const process_names[] = {
+#if defined(SRV_U2EC)
+		"u2ec",
+#endif
+#if defined(SRV_LPRD)
+		"lpd",
+#endif
+		"p910nd", "p9100d", "p9101d", "p9102d", "p9103d",
+		"p9104d", "p9105d", "p9106d", "p9107d", "p9108d", "p9109d"
+	};
+	struct process_snapshot process;
+	enum process_presence members[
+		sizeof(process_names) / sizeof(process_names[0])];
+	enum process_presence device_presence, daemon_presence;
+	char dev_lp[16];
+	size_t i;
+	int device_exists, device_status, scan_error = 0, restore_status;
+#endif
 
 	if (!firmware_update_service_snapshot_complete(snapshot) ||
 	    !firmware_update_service_should_restore(
@@ -2557,10 +2576,51 @@ firmware_update_restore_usb_printer_service(
 	 */
 	errno = 0;
 	status = try_start_usb_printer_spoolers();
-	if (status != 0)
+
+	/*
+	 * Printers can be unplugged while firmware is being written. Do not
+	 * report a missing spooler when no USB printer device remains, but do
+	 * require a live daemon group whenever a device is still attached.
+	 */
+	device_presence = PROCESS_PRESENCE_ABSENT;
+	for (i = 0; i < 10; i++) {
+		sprintf(dev_lp, "/dev/usb/lp%lu", (unsigned long)i);
+		device_exists = 0;
+		device_status = check_if_dev_exist_status(dev_lp, &device_exists);
+		if (device_status != 0) {
+			scan_error = device_status > 0 ? device_status :
+				(errno > 0 ? errno : EIO);
+			device_presence = PROCESS_PRESENCE_UNKNOWN;
+			break;
+		}
+		if (device_exists)
+			device_presence = PROCESS_PRESENCE_RUNNING;
+	}
+
+	daemon_presence = PROCESS_PRESENCE_ABSENT;
+	if (device_presence == PROCESS_PRESENCE_RUNNING) {
+		for (i = 0; i < sizeof(members) / sizeof(members[0]); i++)
+			members[i] = PROCESS_PRESENCE_UNKNOWN;
+		for (i = 0; i < sizeof(process_names) / sizeof(process_names[0]); i++) {
+			memset(&process, 0, sizeof(process));
+			members[i] = process_inventory_scan(process_names[i], &process);
+			if (members[i] == PROCESS_PRESENCE_UNKNOWN) {
+				scan_error = process.error > 0 ? process.error : EIO;
+				process_snapshot_release(&process);
+				break;
+			}
+			process_snapshot_release(&process);
+		}
+		daemon_presence = firmware_update_service_group_snapshot_presence(
+			members, sizeof(members) / sizeof(members[0]));
+	}
+
+	restore_status = firmware_update_usb_printer_restore_postcondition_status(
+		status, device_presence, daemon_presence, scan_error);
+	if (restore_status != 0)
 		logmessage(LOGNAME,
-			   "firmware update abort could not restore USB printer spoolers (status=%d)",
-			   status);
+			   "firmware update abort could not restore USB printer spoolers (start=%d, device=%d, daemons=%d, scan_error=%d, status=%d)",
+			   status, device_presence, daemon_presence, scan_error, restore_status);
 #else
 	status = 0;
 	(void)status;

@@ -2256,6 +2256,10 @@ jobs:
               "static void\\nfirmware_update_restore_eapol_service", 1
           )[0]
           assert "try_start_usb_printer_spoolers()" in printer_restore
+          assert "check_if_dev_exist_status(dev_lp, &device_exists)" in printer_restore
+          assert "firmware_update_service_group_snapshot_presence(" in printer_restore
+          assert "firmware_update_usb_printer_restore_postcondition_status(" in printer_restore
+          assert "test_usb_printer_restore_postcondition_handles_device_removal();" in snapshot_test
           assert "test_service_group_snapshot_reports_any_running_member" in snapshot_test
           eapol_restore = rc.split("firmware_update_restore_eapol_service(", 1)[1].split(
               "static void\\nfirmware_update_restore_background_services", 1
