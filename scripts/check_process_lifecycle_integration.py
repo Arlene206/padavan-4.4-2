@@ -91,6 +91,7 @@ char_to_ascii_policy = (root / "trunk/user/rc/src/char_to_ascii_policy.h").read_
 char_to_ascii_test = (root / "trunk/user/rc/src/tests/char_to_ascii_policy.c").read_text()
 policy = (root / "trunk/user/rc/src/service_lifecycle_policy.h").read_text()
 lifecycle_services_ex = (root / "trunk/user/rc/src/services_ex.c").read_text()
+assert '#include "service_start_status.h"' in lifecycle_services_ex
 miniupnpd_firewall_policy = (root / "trunk/user/rc/src/miniupnpd_firewall_restart_policy.h").read_text()
 usb_services = (root / "trunk/user/rc/src/services_usb.c").read_text()
 usb_modem = (root / "trunk/user/rc/src/usb_modem.c").read_text()

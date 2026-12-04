@@ -2,37 +2,34 @@
 
 ## Cross-session execution contract
 
-Resume from live Git state. Fix production or regression-contract defects, run focused tests, create one complete Git tree and atomic commit, then update `main` with `force:false` and `expected_sha`. Never force-push or alter the frozen backup. Continue independent tasks while Actions are pending and record only observed results.
+Resume from live Git state. Implement source-backed fixes and regression checks, run focused tests, create one complete Git tree and atomic commit, then CAS-update main with force=false and expected_sha. Never force-push or modify the frozen backup. Continue independent work while CI is pending and record actual outcomes only.
 
 ## Live state before this checkpoint
 
-- `main`: `1c4a4a3704c01aa572b0394060a93922365ae68c`; this checkpoint is a direct child.
-- Frozen `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged.
-- Firewall runtime fix `c2171c613064a97818585af3099762b159a6eee0` serializes MiniUPnP and firewall rebuild, fails closed on untrustworthy process inventory before NAT restore, and refreshes UPnP under the lock.
-- `7c8e08d1e20043150dccde07e9d2d26a784f90c7` fixed the stale lifecycle source boundary and corrected the MiniUPnP workflow indentation/path tuple.
-- `fd08b60b7f341e691af247026e66125ed6d870bf` aligned the workflow's firewall status aggregation expectation with the implementation.
-- `1c4a4a3704c01aa572b0394060a93922365ae68c` updated the broader process-integration checker to inspect the lock-held helper.
+- main: 81cb5de0247db444a2787b2b8dd3b8fba3dd378e; this checkpoint is a direct child.
+- Frozen backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; verified unchanged.
+- Firewall runtime fix c2171c613064a97818585af3099762b159a6eee0 serializes the MiniUPnP/firewall lifecycle, checks process inventory before destructive NAT restore, and refreshes UPnP under the same lock.
+- 81cb5de0247db444a2787b2b8dd3b8fba3dd378e fixes the normalized lock-finish return assertions and retriggers MiniUPnP/Process lifecycle checks.
 
-## Exact-head CI
+## Exact-head CI and newly confirmed build failure
 
-- On `7c8e08d`, MiniUPnP config run `47251579231` failed due to a direct-return expectation; corrected on subsequent head.
-- On `7c8e08d`, Process lifecycle `47251579187` failed because `check_process_lifecycle_integration.py` still expected firewall restore/UPnP refresh inside `net.c::restart_firewall()`; corrected in `1c4a4a3`.
-- On `fd08b60`, MiniUPnP config run `47251835809` failed at the lock-finish assertion: the normalized source contains `miniupnpd_lifecycle_lock_finish( lock_fd, ...)` (space after the opening parenthesis). This checkpoint fixes that expectation in both MiniUPnP config and lifecycle checkers.
-- On `fd08b60`, Process lifecycle run `47251835584` failed on the same whitespace-sensitive lock-finish expectation in `check_miniupnpd_lifecycle_lock.py`.
-- On `1c4a4a3`, Process lifecycle run `47252105832` was queued/pending at last poll.
-- XY-C1 run `47251374677` on `494c052` was still pending at last poll after adding the shared header include directory. No firmware L3 result is established.
+- On 494c052049d21462a7e5be6e70d65561026f1aff, XY-C1 build 47251374677 passed earlier checks then failed the RC firmware link: services_ex.c.o had an undefined reference to rc_first_service_start_status.
+- Root cause: rc_first_service_start_status is a static inline function in service_start_status.h; rc.c includes that header, but services_ex.c called it without the include, leaving an unresolved external reference. This checkpoint adds the missing include and a regression assertion.
+- On 81cb5de, Process lifecycle run 47252262384 and MiniUPnP config run 47252262513 were in progress at last poll.
+- The MiniUPnP embedded contract had been corrected to match the multiline lock-finish call; the 81cb5de run is the first exact-head validation of that correction.
+- XY-C1 needs a fresh exact-head MIPS link after this source fix. The previous failure is a real production-build failure, not just a checker issue.
 
 ## Current task / next priority
 
-This commit aligns the compact-text lock-finish assertions with the actual multiline C call in both workflow and lifecycle checker. Poll the exact-head MiniUPnP config and Process lifecycle runs. Once the firewall/lifecycle CI slice is green, return to the first open P1 item in `REFACTOR_ROADMAP.md`: PID 1 / RC startup-result propagation. Inspect only the current source/test path and make a concrete fix with regression coverage.
+Validate that the missing header include resolves the firmware link, and verify the checker plus MiniUPnP workflow contracts on the new SHA. Once the firewall slice is green, resume the first open P1 item in REFACTOR_ROADMAP.md: PID 1 / RC startup-result propagation, focusing on an untested source-linked defect rather than re-auditing completed work.
 
-No firmware L3 claim without a successful MIPS/TRX build and artifact upload on one exact production SHA. Physical-router L4 remains NOT VERIFIED.
+No firmware L3 success until MIPS/TRX build and artifact upload succeed on the same SHA. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Refresh `main` and frozen backup refs.
-2. Poll the exact-head MiniUPnP config and Process lifecycle workflows triggered by this commit.
-3. Diagnose any remaining failures from their logs; when green, continue the PID 1 / RC P1 queue.
+1. Refresh main and frozen backup refs.
+2. Poll the exact-head XY-C1 build, Process lifecycle, and MiniUPnP config workflows triggered by this commit.
+3. Confirm link success; repair any remaining compiler/runtime regression before moving to the PID 1 / RC queue.
 
 ## Historical note
 

@@ -1,3 +1,10 @@
+## 2026-12-04 — Fix unresolved RC service-status helper in firmware link
+
+- XY-C1 run 47251374677 on 494c052049d21462a7e5be6e70d65561026f1aff passed earlier checks and then failed during the RC object link with an undefined reference to rc_first_service_start_status.
+- The helper is a static inline in service_start_status.h; services_ex.c called it without including that header, while rc.c already included it. Added the missing source include and a regression assertion in check_process_lifecycle_integration.py.
+- On 81cb5de0247db444a2787b2b8dd3b8fba3dd378e, Process lifecycle and MiniUPnP config Actions were in progress at last poll; a fresh firmware link is expected from this source change.
+- This fixes a genuine firmware link defect; no L3 or hardware L4 pass is claimed until the fresh exact-head build and artifact upload complete.
+
 ## 2026-12-04 — Fix whitespace-sensitive lifecycle lock return contracts
 
 - Exact-head MiniUPnP config run `47251835809` on `fd08b60b7f341e691af247026e66125ed6d870bf` failed at embedded Python line 638. The checker compacted a multiline C call, which retained one separator after the opening parenthesis, but expected no separator.

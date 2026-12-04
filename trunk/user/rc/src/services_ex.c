@@ -54,6 +54,7 @@
 #include "dnsmasq_reload_policy.h"
 #include "process_inventory.h"
 #include "service_lifecycle_policy.h"
+#include "service_start_status.h"
 #include "inadyn_daemon_policy.h"
 #include "ddns_enabled_policy.h"
 #include "manual_ddns_hostname_policy.h"
