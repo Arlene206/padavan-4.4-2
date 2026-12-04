@@ -3260,16 +3260,32 @@ flash_firmware(void)
 		firmware_update_restore_background_services(&background_services);
 		return -1;
 	}
-	if (check_if_file_exist(script_name)) {
-		int script_status = doSystem("%s %d", script_name, 0);
-		if (script_status != 0) {
-			saved_errno = errno > 0 ? errno :
-				(script_status > 0 ? script_status : EIO);
-			logmessage(LOGNAME, "firmware update aborted: custom shutdown script failed (status=%d)",
-				   script_status);
-			errno = saved_errno;
+	{
+		int script_exists = 0;
+		int script_check_status = check_if_file_exist_status(
+			script_name, &script_exists);
+
+		if (script_check_status != 0) {
+			saved_errno = script_check_status > 0 ? script_check_status : EIO;
+			logmessage(LOGNAME,
+				   "firmware update aborted: cannot inspect custom shutdown script (status=%d)",
+				   saved_errno);
 			firmware_update_restore_background_services(&background_services);
+			errno = saved_errno;
 			return -1;
+		}
+		if (script_exists) {
+			int script_status = doSystem("%s %d", script_name, 0);
+
+			if (script_status != 0) {
+				saved_errno = errno > 0 ? errno :
+					(script_status > 0 ? script_status : EIO);
+				logmessage(LOGNAME, "firmware update aborted: custom shutdown script failed (status=%d)",
+					   script_status);
+				firmware_update_restore_background_services(&background_services);
+				errno = saved_errno;
+				return -1;
+			}
 		}
 	}
 #if defined (USE_STORAGE)
@@ -4365,11 +4381,23 @@ shutdown_router(int level)
 			logmessage(LOGNAME, "service shutdown incomplete; continuing system power-down without storage persistence");
 	}
 
-	if (check_if_file_exist(script_name)) {
-		shutdown_script_status = doSystem("%s %d", script_name, level);
-		if (shutdown_script_status != 0)
-			logmessage(LOGNAME, "custom shutdown script failed (status=%d); continuing power-down without storage persistence",
+	{
+		int script_exists = 0;
+		int script_check_status = check_if_file_exist_status(
+			script_name, &script_exists);
+
+		if (script_check_status != 0) {
+			shutdown_script_status = script_check_status > 0 ?
+				script_check_status : EIO;
+			logmessage(LOGNAME,
+				   "cannot inspect custom shutdown script (status=%d); continuing power-down without storage persistence",
 				   shutdown_script_status);
+		} else if (script_exists) {
+			shutdown_script_status = doSystem("%s %d", script_name, level);
+			if (shutdown_script_status != 0)
+				logmessage(LOGNAME, "custom shutdown script failed (status=%d); continuing power-down without storage persistence",
+					   shutdown_script_status);
+		}
 	}
 
 #if defined (USE_STORAGE)

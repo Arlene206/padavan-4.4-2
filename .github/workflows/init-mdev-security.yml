@@ -528,5 +528,21 @@ jobs:
           assert "test_unexpected_stat_failures_are_propagated();" in file_presence_test
           assert "int check_if_file_exist_status(const char *filepath, int *exists);" in Path("trunk/user/rc/src/rc.h").read_text()
 
+          flash_firmware = body(rc, "flash_firmware(void)")
+          flash_firmware_compact = "".join(flash_firmware.split())
+          shutdown_router = body(rc, "shutdown_router(int level)")
+          shutdown_router_compact = "".join(shutdown_router.split())
+          assert "check_if_file_exist_status(script_name,&script_exists)" in flash_firmware_compact
+          assert "if(script_check_status!=0)" in flash_firmware_compact
+          assert "firmware_update_restore_background_services(&background_services)" in flash_firmware_compact
+          assert "errno=saved_errno;" in flash_firmware_compact
+          assert "if(script_exists)" in flash_firmware_compact
+          assert "check_if_file_exist(script_name)" not in flash_firmware
+          assert "check_if_file_exist_status(script_name,&script_exists)" in shutdown_router_compact
+          assert "if(script_check_status!=0)" in shutdown_router_compact
+          assert "shutdown_script_status=script_check_status>0?script_check_status:EIO;" in shutdown_router_compact
+          assert "shutdown_script_status==0" in shutdown_router_compact
+          assert "check_if_file_exist(script_name)" not in shutdown_router
+
           print("PID 1 mdev hotplug config root-only atomic publication contract: PASS")
           PY

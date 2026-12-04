@@ -1277,6 +1277,23 @@ for case in ("test_regular_file_is_reported_present", "test_non_regular_path_ret
     assert case + "();" in file_presence_test and case in file_presence_test
 print("PID 1 persistent startup-script inspection status propagation: PASS")
 
+flash_firmware_for_shutdown = c_function(rc, "flash_firmware(void)")
+flash_firmware_script_compact = "".join(flash_firmware_for_shutdown.split())
+shutdown_router_for_script = c_function(rc, "shutdown_router(int level)")
+shutdown_router_script_compact = "".join(shutdown_router_for_script.split())
+assert "check_if_file_exist_status(script_name,&script_exists)" in flash_firmware_script_compact
+assert "if(script_check_status!=0)" in flash_firmware_script_compact
+assert "firmware_update_restore_background_services(&background_services)" in flash_firmware_script_compact
+assert "errno=saved_errno;" in flash_firmware_script_compact
+assert "if(script_exists)" in flash_firmware_script_compact
+assert "check_if_file_exist(script_name)" not in flash_firmware_for_shutdown
+assert "check_if_file_exist_status(script_name,&script_exists)" in shutdown_router_script_compact
+assert "if(script_check_status!=0)" in shutdown_router_script_compact
+assert "shutdown_script_status=script_check_status>0?script_check_status:EIO;" in shutdown_router_script_compact
+assert "shutdown_script_status==0" in shutdown_router_script_compact
+assert "check_if_file_exist(script_name)" not in shutdown_router_for_script
+print("PID 1 shutdown-script inspection status propagation: PASS")
+
 print("PID 1 persisted system-time boot-status propagation contract: PASS")
 
 switch_link = c_function(net_lan, "switch_config_link(void)")

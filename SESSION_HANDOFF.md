@@ -4,33 +4,45 @@
 
 Resume from live Git state. Implement source-backed fixes and regression checks, run focused tests, create one complete Git tree and atomic commit, then CAS-update main with force=false and expected_sha. Never force-push or modify the frozen backup. Continue independent work while CI is pending and record actual outcomes only.
 
-## Live state
+## Live state before this checkpoint
 
-- Main before this handoff cleanup: `4620e73acf76a4d68f33ba5d6153d1cefa34480e`. Startup-script presence source change is in `b6dd67f306291144863dfc84000f49e05ae48afd`; `bd5897d` fixed its regression test include; `eded7aa` fixed Mdev checker whitespace; `4af158e` aligned the two duplicated HTTPD signal checkers; `4620e73` aligned the NVRAM transaction scanner with the current two-output PID 1 signal API.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; confirmed unchanged. Never modify it.
-- Exact-head NVRAM transaction audit #47258067734 on `4620e73acf76a4d68f33ba5d6153d1cefa34480e` and AI handoff validation #47258067736 were both triggered by the scanner update; the AI handoff validation is SUCCESS and the NVRAM audit was IN_PROGRESS at last poll.
-- HTTPD #47257525630, workflow-size #47257525303, MiniUPnP UDP/NFQUEUE/select #47257525416/#47257525302/#47257525721, and 802.1x #47257525335 passed on the previous main SHA `4af158e`.
-- Mdev #47257302744, Process inventory #47257302768, USB hotplug #47257302726, and AliyunDrive WebDAV #47257302839 passed on ancestor `eded7aa` with the same production source.
-- XY-C1 #47256839960 on source commit `b6dd67f` was IN_PROGRESS at last poll; Build was running and TRX/artifact steps were pending. No firmware L3 claim until Build, TRX and upload all pass on the same source SHA.
+- Main parent: c28f1e0aa6044523b0b0823ba390fbffaaf3e96e. This checkpoint migrates the two remaining custom shutdown-script checks to the error-reporting file-presence API.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and must remain untouched.
+- The persistent startup-script presence source fix is in `b6dd67f306291144863dfc84000f49e05ae48afd`; test include correction is in `bd5897df4d79812da29eb167a61efea03cbb3134`; central/inline Mdev compacted-branch correction is in `eded7aa7b1b884650606b7c4e8f532c825188769`.
+- Signal checker corrections were landed through `4af158e2dfcfb892823de75cee8415e2de255c04` (HTTPD) and `4620e73acf76a4d68f33ba5d6153d1cefa34480e` (NVRAM scanner); handoff cleanup is `c28f1e0aa6044523b0b0823ba390fbffaaf3e96e`.
+- Exact-source XY-C1 run #47256839960 on `b6dd67f306291144863dfc84000f49e05ae48afd` is now SUCCESS: Build XY-C1, TRX verification and artifact upload all completed SUCCESS. This validates the earlier startup-script-presence production source, not the current shutdown-script extension.
+- NVRAM transaction audit #47258067734 on `4620e73acf76a4d68f33ba5d6153d1cefa34480e` completed SUCCESS; AI handoff #47258067736 also SUCCESS. HTTPD #47257525630 on `4af158e` completed SUCCESS. Backup remains frozen.
 - Physical-router runtime L4 remains NOT VERIFIED.
 
-## Work completed
+## Work completed in this checkpoint
 
-- Fixed the startup-script presence test include, compacted Mdev source-checker expectation, duplicate HTTPD signal checkers, and NVRAM transaction scanner stale assumptions.
-- The signal-checker changes are test/tooling-only; no production C behavior changed in those corrections.
-- The NVRAM audit's earlier run #47257027661 scanned 5,104 userland and 44,114 kernel files, reported `RAW_USERLAND_BYPASS_COUNT: 0`, passed its kernel single-value ioctl snapshot contract and C regressions, and failed only on obsolete one-output PID 1 signal assertions. The corrected scanner is being re-run on `4620e73`.
+- Found two remaining uses of legacy `check_if_file_exist()` for `SCRIPT_SHUTDOWN`: firmware-update teardown and normal router shutdown. Because the boolean helper collapses every `stat()` error into “absent”, EACCES/EIO could silently bypass a custom shutdown hook.
+- Firmware update now uses `check_if_file_exist_status()`. Unexpected inspection failure aborts the update, restores background services, sets errno after restoration, and returns `-1`. ENOENT/ENOTDIR and non-regular targets retain the existing optional-absence behavior.
+- Normal shutdown now records inspection failures in `shutdown_script_status`. Power-down proceeds, but the existing storage-persistence gate sees a nonzero status and skips MTD persistence when it cannot verify the custom shutdown hook.
+- Updated the central boot source checker and Mdev security inline source contract for both call sites. Existing file-presence policy tests already cover ENOENT/ENOTDIR and unexpected stat errors. No local test execution is claimed.
+
+## Exact-head CI
+
+- Parent `c28f1e0`: NVRAM transaction audit #47258067734 PASS; AI handoff docs #47258067736 PASS; MiniUPnP UDP/NFQUEUE/select #47258242048/#47258241965/#47258241989 and 802.1x #47258241967 PASS.
+- Earlier source `b6dd67f`: XY-C1 #47256839960 PASS, including Build XY-C1, Verify TRX output and upload-artifact. New rc.c changes in this checkpoint require a new exact-source XY-C1 run.
+- Earlier Mdev #47257302744 and Process inventory #47257302768 on `eded7aa` passed the startup-script presence regression/checker. Fresh Mdev and Process CI on this new shutdown-script extension remain required.
+- No hardware L4 claim.
 
 ## Current task / next priority
 
-1. Poll exact-head NVRAM transaction audit #47258067734 and inspect its final scanner output. Repair only any newly evidenced failure.
-2. Poll XY-C1 #47256839960 for Build, TRX verification and artifact upload; inspect actual build logs if it fails.
-3. Continue a distinct source-level RC/PID 1 boot-status audit without re-opening the completed startup-script presence or optional-signal-classification slices.
+1. Verify this commit's exact-head Mdev security, Process lifecycle and AI handoff Actions. Fix only genuine failures from logs.
+2. Require a fresh XY-C1 Build, TRX verification and artifact upload on this source-containing commit before claiming L3 for the shutdown-script changes.
+3. Continue with another independent RC/PID 1 boot-status defect only after this slice validates; do not re-audit signal classification or the already-validated startup-script presence fix.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and frozen backup, confirm backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, then inspect exact-head NVRAM transaction audit and any new triggered Actions. Check XY-C1 source build #47256839960 for Build/TRX/artifact completion. Do not claim hardware L4.
+1. Fetch live main and confirm frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains unchanged.
+2. Poll exact-head Mdev security, Process lifecycle, AI handoff and XY-C1 Actions.
+3. Inspect failure logs and require same-SHA Build/TRX/artifact before L3; physical L4 remains separate.
 
 ## Historical note
+
+
 
 Everything below the divider is preserved prior handoff history; this live prefix supersedes previous status summaries.
 

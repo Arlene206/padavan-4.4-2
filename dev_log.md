@@ -1,3 +1,11 @@
+## 2026-12-04 — Propagate custom shutdown-script inspection failures
+
+- Two remaining rc.c call sites used the legacy boolean check for SCRIPT_SHUTDOWN. Because check_if_file_exist() collapses every stat() failure into “absent”, EACCES/EIO could silently bypass a configured custom shutdown hook.
+- flash_firmware() now uses check_if_file_exist_status(). Unexpected inspection errors abort the firmware update, restore the background service snapshot, set errno after restoration and return -1. ENOENT/ENOTDIR remains optional absence.
+- shutdown_router() now records unexpected inspection errors in shutdown_script_status. Power-down still proceeds, but its existing storage-persistence gate skips MTD persistence when the hook could not be inspected.
+- Extended central and Mdev inline source contracts for both paths. Existing GNU89/ASan/UBSan file-presence policy tests cover expected absence and unexpected stat errors; no local test execution is claimed.
+- On parent c28f1e0, NVRAM audit #47258067734 and AI docs #47258067736 passed. Exact-source XY-C1 #47256839960 for b6dd67f completed Build, TRX verification and artifact upload successfully; this new rc.c source change requires a fresh exact-head XY-C1 run.
+
 ## 2026-12-04 — Remove duplicated live prefix from session handoff
 
 - Corrected an accidental handoff-history splice that duplicated the previous live session prefix after the historical divider. Preserved the historical archive beginning with the 2026-12-03 TAR numeric parsing entry; only `SESSION_HANDOFF.md` structure/status wording changed.
