@@ -278,9 +278,17 @@ jobs:
           timeout_status = sshd_start.index("errno = ETIMEDOUT;")
           timeout_recovery = sshd_start.index('return sshd_start_failure_recover(-1, "readiness timeout");', timeout_status)
           assert timeout_status < timeout_recovery
+          sshd_name_reader = function_body(services, "sshd_process_name_read(const char **process_name)")
           sshd_stop = function_body(services, "stop_sshd(void)")
-          assert "sshd_process_name_for_binaries" in sshd_presence
-          assert "sshd_process_name_for_binaries" in sshd_stop
+          assert "sshd_process_name_read(&process_name)" in sshd_presence
+          assert "sshd_process_name_read(&process_name)" in sshd_stop
+          assert sshd_name_reader.count("check_if_file_exist_status(") == 2
+          assert "sshd_process_name_status(" in sshd_name_reader
+          assert "check_if_file_exist(" not in sshd_name_reader
+          assert "check_if_file_exist(" not in sshd_presence
+          assert "check_if_file_exist(" not in sshd_stop
+          assert "cannot inspect daemon binaries" in sshd_stop
+          assert "return -1;" in sshd_stop
           assert "kill_services(service_names, 3, 1)" in sshd_stop
           assert 'eval("/usr/bin/sshd.sh", "stop")' not in sshd_stop
           sshd_restart = function_body(services, "restart_sshd(void)")

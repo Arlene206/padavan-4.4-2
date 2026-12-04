@@ -1,3 +1,8 @@
+## 2026-12-04 — Update PID 1 workflow contract for checked SSH binary selection
+
+- Exact-head PID 1 notification workflow #47261715857 failed in its inline source check after the SSH fix replaced direct `sshd_process_name_for_binaries()` calls with `sshd_process_name_read()`. The source behavior was correct; the older cross-service checker still expected the previous function shape.
+- Updated the workflow contract to assert both process-presence and stop paths use checked binary inspection, and that a failed inspection prevents name-based termination. No product source changed in this checker-only follow-up.
+
 ## 2026-12-04 — Fail closed on RWFS mountpoint inspection during teardown/startup
 
 - `umount_rwfs_partition()` and `start_rwfs_optware()` used the legacy boolean directory-presence API. An EACCES/EIO from inspecting the RWFS mountpoint could be treated as absence: shutdown could continue to UBI detach without proving the mountpoint state, while startup could silently skip Optware and report success.
