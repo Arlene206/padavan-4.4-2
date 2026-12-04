@@ -290,10 +290,13 @@ require('echo /tmp/.adguardhome.lifecycle.lock' in lock_path and
         "lifecycle lock must use a private stable inode and reject symlink, mode and hardlink attacks")
 require('flock -n 9' in lock_execute and
         'exec 9>>"$adg_lock_file"' in lock_execute and
-        'while ! flock -n 9; do' in lock_execute and
+        'while :; do' in lock_execute and
+        'if flock -n 9; then' in lock_execute and
+        '127)' in lock_execute and
+        'return 127' in lock_execute and
         '[ "$adg_lock_attempt" -ge "$adg_wait_seconds" ]' in lock_execute and
         'exec 9>&-' in lock_execute,
-        "lifecycle operations must share a bounded kernel flock and release FD 9 on all outcomes")
+        "lifecycle operations must distinguish lock contention from a missing flock applet and release FD 9 on every failure")
 require('nvram get_checked adg_enable' in enable_reader and
         "''|0|1)" in enable_reader and
         'AdGuardHome enable selector is invalid; refusing to change process state' in enable_reader and
