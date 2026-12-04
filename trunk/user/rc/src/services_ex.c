@@ -1501,21 +1501,21 @@ dnsmasq_lifecycle_lock_finish(int lock_fd, int operation_status, const char *ope
 }
 
 
-#define DNSMASQ_STATIC_HOST_OUTPUT_COUNT 3
+#define DNSMASQ_GENERATED_OUTPUT_COUNT 5
 
-struct dnsmasq_static_host_files_snapshot {
-	char destinations[DNSMASQ_STATIC_HOST_OUTPUT_COUNT][256];
-	char backups[DNSMASQ_STATIC_HOST_OUTPUT_COUNT][320];
-	unsigned char restore_states[DNSMASQ_STATIC_HOST_OUTPUT_COUNT];
+struct dnsmasq_generated_files_snapshot {
+	char destinations[DNSMASQ_GENERATED_OUTPUT_COUNT][256];
+	char backups[DNSMASQ_GENERATED_OUTPUT_COUNT][320];
+	unsigned char restore_states[DNSMASQ_GENERATED_OUTPUT_COUNT];
 	int active;
 };
 
 static int
-dnsmasq_static_host_files_snapshot_begin(
-	struct dnsmasq_static_host_files_snapshot *snapshot)
+dnsmasq_generated_files_snapshot_begin(
+	struct dnsmasq_generated_files_snapshot *snapshot)
 {
-	const char *destinations[DNSMASQ_STATIC_HOST_OUTPUT_COUNT];
-	char *backups[DNSMASQ_STATIC_HOST_OUTPUT_COUNT];
+	const char *destinations[DNSMASQ_GENERATED_OUTPUT_COUNT];
+	char *backups[DNSMASQ_GENERATED_OUTPUT_COUNT];
 	int length;
 
 	if (!snapshot) {
@@ -1532,6 +1532,8 @@ dnsmasq_static_host_files_snapshot_begin(
 	}
 	strcpy(snapshot->destinations[1], "/etc/ethers");
 	strcpy(snapshot->destinations[2], "/tmp/hosts.static");
+	strcpy(snapshot->destinations[3], "/etc/dnsmasq.conf");
+	strcpy(snapshot->destinations[4], DNS_SERVERS_FILE);
 
 	length = snprintf(snapshot->backups[0], sizeof(snapshot->backups[0]),
 			  "%s.lifecycle.rollback.XXXXXX",
@@ -1554,27 +1556,46 @@ dnsmasq_static_host_files_snapshot_begin(
 		errno = ENAMETOOLONG;
 		return ENAMETOOLONG;
 	}
+	length = snprintf(snapshot->backups[3], sizeof(snapshot->backups[3]),
+			  "%s.lifecycle.rollback.XXXXXX",
+			  snapshot->destinations[3]);
+	if (length < 0 || length >= (int)sizeof(snapshot->backups[3])) {
+		errno = ENAMETOOLONG;
+		return ENAMETOOLONG;
+	}
+	length = snprintf(snapshot->backups[4], sizeof(snapshot->backups[4]),
+			  "%s.lifecycle.rollback.XXXXXX",
+			  snapshot->destinations[4]);
+	if (length < 0 || length >= (int)sizeof(snapshot->backups[4])) {
+		errno = ENAMETOOLONG;
+		return ENAMETOOLONG;
+	}
 
 	destinations[0] = snapshot->destinations[0];
 	destinations[1] = snapshot->destinations[1];
 	destinations[2] = snapshot->destinations[2];
+	destinations[3] = snapshot->destinations[3];
+	destinations[4] = snapshot->destinations[4];
 	backups[0] = snapshot->backups[0];
 	backups[1] = snapshot->backups[1];
 	backups[2] = snapshot->backups[2];
+	backups[3] = snapshot->backups[3];
+	backups[4] = snapshot->backups[4];
 	if (dnsmasq_file_snapshot_set_create(destinations, backups,
 					     snapshot->restore_states,
-					     DNSMASQ_STATIC_HOST_OUTPUT_COUNT) != 0) {
+					     DNSMASQ_GENERATED_OUTPUT_COUNT) != 0) {
 		int saved_errno = errno ? errno : EIO;
 		logmessage(LOGNAME,
 			   "cannot snapshot static DHCP host outputs before DNSMasq preparation (errno=%d)",
 			   saved_errno);
 		if (dnsmasq_file_snapshot_set_discard_retry(
 				destinations, backups,
-				DNSMASQ_STATIC_HOST_OUTPUT_COUNT) != 0) {
+				DNSMASQ_GENERATED_OUTPUT_COUNT) != 0) {
 			logmessage(LOGNAME,
-				   "static host snapshot setup cleanup failed; retained paths: '%s', '%s', '%s'",
+				   "DNSMasq generated-output snapshot cleanup failed; retained paths: '%s', '%s', '%s', '%s', '%s'",
 				   snapshot->backups[0], snapshot->backups[1],
-				   snapshot->backups[2]);
+				   snapshot->backups[2], snapshot->backups[3],
+				   snapshot->backups[4]);
 		}
 		errno = saved_errno;
 		return saved_errno;
@@ -1585,11 +1606,11 @@ dnsmasq_static_host_files_snapshot_begin(
 }
 
 static int
-dnsmasq_static_host_files_snapshot_restore(
-	struct dnsmasq_static_host_files_snapshot *snapshot)
+dnsmasq_generated_files_snapshot_restore(
+	struct dnsmasq_generated_files_snapshot *snapshot)
 {
-	const char *destinations[DNSMASQ_STATIC_HOST_OUTPUT_COUNT];
-	char *backups[DNSMASQ_STATIC_HOST_OUTPUT_COUNT];
+	const char *destinations[DNSMASQ_GENERATED_OUTPUT_COUNT];
+	char *backups[DNSMASQ_GENERATED_OUTPUT_COUNT];
 	int status;
 
 	if (!snapshot || !snapshot->active)
@@ -1597,48 +1618,58 @@ dnsmasq_static_host_files_snapshot_restore(
 	destinations[0] = snapshot->destinations[0];
 	destinations[1] = snapshot->destinations[1];
 	destinations[2] = snapshot->destinations[2];
+	destinations[3] = snapshot->destinations[3];
+	destinations[4] = snapshot->destinations[4];
 	backups[0] = snapshot->backups[0];
 	backups[1] = snapshot->backups[1];
 	backups[2] = snapshot->backups[2];
+	backups[3] = snapshot->backups[3];
+	backups[4] = snapshot->backups[4];
 	status = dnsmasq_file_snapshot_set_restore_retry(
 		destinations, backups, snapshot->restore_states,
-		DNSMASQ_STATIC_HOST_OUTPUT_COUNT);
+		DNSMASQ_GENERATED_OUTPUT_COUNT);
 	if (status == 0) {
 		snapshot->active = 0;
 	} else {
 		logmessage(LOGNAME,
-			   "DNSMasq preparation rollback could not restore every static host output; rollback links retained (errno=%d)",
+			   "DNSMasq preparation rollback could not restore every generated output; rollback links retained (errno=%d)",
 			   errno ? errno : EIO);
-		logmessage(LOGNAME, "static host rollback paths: '%s', '%s', '%s'",
+		logmessage(LOGNAME, "DNSMasq generated-output rollback paths: '%s', '%s', '%s', '%s', '%s'",
 			   snapshot->backups[0], snapshot->backups[1],
-			   snapshot->backups[2]);
+			   snapshot->backups[2], snapshot->backups[3],
+			   snapshot->backups[4]);
 	}
 	return status == 0 ? 0 : (errno ? errno : EIO);
 }
 
 static void
-dnsmasq_static_host_files_snapshot_commit(
-	struct dnsmasq_static_host_files_snapshot *snapshot)
+dnsmasq_generated_files_snapshot_commit(
+	struct dnsmasq_generated_files_snapshot *snapshot)
 {
-	const char *destinations[DNSMASQ_STATIC_HOST_OUTPUT_COUNT];
-	char *backups[DNSMASQ_STATIC_HOST_OUTPUT_COUNT];
+	const char *destinations[DNSMASQ_GENERATED_OUTPUT_COUNT];
+	char *backups[DNSMASQ_GENERATED_OUTPUT_COUNT];
 
 	if (!snapshot || !snapshot->active)
 		return;
 	destinations[0] = snapshot->destinations[0];
 	destinations[1] = snapshot->destinations[1];
 	destinations[2] = snapshot->destinations[2];
+	destinations[3] = snapshot->destinations[3];
+	destinations[4] = snapshot->destinations[4];
 	backups[0] = snapshot->backups[0];
 	backups[1] = snapshot->backups[1];
 	backups[2] = snapshot->backups[2];
+	backups[3] = snapshot->backups[3];
+	backups[4] = snapshot->backups[4];
 	if (dnsmasq_file_snapshot_set_discard_retry(
-		destinations, backups, DNSMASQ_STATIC_HOST_OUTPUT_COUNT) != 0) {
+		destinations, backups, DNSMASQ_GENERATED_OUTPUT_COUNT) != 0) {
 		logmessage(LOGNAME,
-			   "DNSMasq committed static host outputs but could not discard every rollback link (errno=%d)",
+			   "DNSMasq committed generated outputs but could not discard every rollback link (errno=%d)",
 			   errno ? errno : EIO);
-		logmessage(LOGNAME, "remaining static host rollback paths: '%s', '%s', '%s'",
+		logmessage(LOGNAME, "remaining DNSMasq generated-output rollback paths: '%s', '%s', '%s', '%s', '%s'",
 			   snapshot->backups[0], snapshot->backups[1],
-			   snapshot->backups[2]);
+			   snapshot->backups[2], snapshot->backups[3],
+			   snapshot->backups[4]);
 	}
 	snapshot->active = 0;
 }
@@ -1648,15 +1679,15 @@ dnsmasq_static_host_files_snapshot_commit(
  * static-host replacement. Try all recovery steps and report the first error.
  */
 static int
-dnsmasq_static_host_restore_previous(
-	struct dnsmasq_static_host_files_snapshot *files,
+dnsmasq_generated_state_restore_previous(
+	struct dnsmasq_generated_files_snapshot *files,
 	const struct dnsmasq_static_arp_snapshot *previous,
 	const struct dnsmasq_static_arp_snapshot *current)
 {
 	int result = 0;
 	int file_status, clear_status = 0, arp_status;
 
-	file_status = dnsmasq_static_host_files_snapshot_restore(files);
+	file_status = dnsmasq_generated_files_snapshot_restore(files);
 	if (file_status != 0) {
 		result = file_status;
 		logmessage(LOGNAME, "cannot restore previous DNSMasq static-host files (status=%d)", file_status);
@@ -1693,14 +1724,14 @@ dnsmasq_restore_previous_daemon_if_stopped(
 	start_status = dnsmasq_confirm_started(launch_status);
 	if (start_status != 0)
 		logmessage(LOGNAME,
-			   "could not restore previous DNSMasq daemon after static-host rollback (launch=%d status=%d)",
+			   "could not restore previous DNSMasq daemon after generated-state rollback (launch=%d status=%d)",
 			   launch_status, start_status);
 	return start_status;
 }
 
 static int dnsmasq_rollback_failed_start(
 	int start_status, const char *operation,
-	struct dnsmasq_static_host_files_snapshot *files,
+	struct dnsmasq_generated_files_snapshot *files,
 	const struct dnsmasq_static_arp_snapshot *previous,
 	const struct dnsmasq_static_arp_snapshot *current);
 
@@ -1710,7 +1741,7 @@ start_dns_dhcpd_locked(int is_ap_mode)
 	int service_enabled = 0;
 	int status, arp_status, rollback_status, launch_status;
 	struct dnsmasq_static_arp_snapshot previous_ethers, current_ethers;
-	struct dnsmasq_static_host_files_snapshot static_hosts_snapshot;
+	struct dnsmasq_generated_files_snapshot static_hosts_snapshot;
 
 	status = dnsmasq_require_absent("before configuration preparation");
 	if (status != 0)
@@ -1720,41 +1751,41 @@ start_dns_dhcpd_locked(int is_ap_mode)
 		logmessage(LOGNAME, "cannot snapshot previous DNSMasq static ARP ownership (status=%d)", arp_status);
 		return arp_status;
 	}
-	status = dnsmasq_static_host_files_snapshot_begin(&static_hosts_snapshot);
+	status = dnsmasq_generated_files_snapshot_begin(&static_hosts_snapshot);
 	if (status != 0)
 		return status;
 	status = prepare_dns_dhcpd(is_ap_mode, &service_enabled);
 	if (status != 0) {
-		dnsmasq_static_host_files_snapshot_restore(&static_hosts_snapshot);
+		dnsmasq_generated_files_snapshot_restore(&static_hosts_snapshot);
 		return status;
 	}
 	if (!service_enabled) {
 		arp_status = arpbind_clear(&previous_ethers);
 		if (arp_status != 0) {
-			rollback_status = dnsmasq_static_host_restore_previous(&static_hosts_snapshot, &previous_ethers, NULL);
+			rollback_status = dnsmasq_generated_state_restore_previous(&static_hosts_snapshot, &previous_ethers, NULL);
 			if (rollback_status != 0)
 				logmessage(LOGNAME, "disabled DNSMasq start rollback incomplete (primary=%d rollback=%d)", arp_status, rollback_status);
 			errno = arp_status;
 			return arp_status;
 		}
-		dnsmasq_static_host_files_snapshot_commit(&static_hosts_snapshot);
+		dnsmasq_generated_files_snapshot_commit(&static_hosts_snapshot);
 		return 0;
 	}
 
 	status = dnsmasq_require_absent("after configuration preparation");
 	if (status != 0) {
-		dnsmasq_static_host_files_snapshot_restore(&static_hosts_snapshot);
+		dnsmasq_generated_files_snapshot_restore(&static_hosts_snapshot);
 		return status;
 	}
 	arp_status = arpbind_ethers_snapshot_read(&current_ethers);
 	if (arp_status != 0) {
-		dnsmasq_static_host_files_snapshot_restore(&static_hosts_snapshot);
+		dnsmasq_generated_files_snapshot_restore(&static_hosts_snapshot);
 		return arp_status;
 	}
 	arp_status = arpbind_clear(&previous_ethers);
 	if (arp_status != 0) {
 		logmessage(LOGNAME, "cannot clear stale static ARP bindings before DNSMasq start (status=%d)", arp_status);
-		rollback_status = dnsmasq_static_host_restore_previous(&static_hosts_snapshot, &previous_ethers, NULL);
+		rollback_status = dnsmasq_generated_state_restore_previous(&static_hosts_snapshot, &previous_ethers, NULL);
 		if (rollback_status != 0)
 			logmessage(LOGNAME, "DNSMasq start ARP-clear rollback incomplete (primary=%d rollback=%d)", arp_status, rollback_status);
 		errno = arp_status;
@@ -1763,7 +1794,7 @@ start_dns_dhcpd_locked(int is_ap_mode)
 	arp_status = arpbind_apply_ethers_snapshot(&current_ethers);
 	if (arp_status != 0) {
 		logmessage(LOGNAME, "DNSMasq start static ARP application failed (status=%d)", arp_status);
-		rollback_status = dnsmasq_static_host_restore_previous(&static_hosts_snapshot, &previous_ethers, &current_ethers);
+		rollback_status = dnsmasq_generated_state_restore_previous(&static_hosts_snapshot, &previous_ethers, &current_ethers);
 		if (rollback_status != 0)
 			logmessage(LOGNAME, "DNSMasq start static ARP rollback incomplete (primary=%d rollback=%d)", arp_status, rollback_status);
 		errno = arp_status;
@@ -1783,7 +1814,7 @@ start_dns_dhcpd_locked(int is_ap_mode)
 			&previous_ethers, &current_ethers);
 		return status;
 	}
-	dnsmasq_static_host_files_snapshot_commit(&static_hosts_snapshot);
+	dnsmasq_generated_files_snapshot_commit(&static_hosts_snapshot);
 	return 0;
 }
 
@@ -1843,7 +1874,7 @@ stop_dns_dhcpd_locked(void)
 static int
 dnsmasq_rollback_failed_start(
 	int start_status, const char *operation,
-	struct dnsmasq_static_host_files_snapshot *files,
+	struct dnsmasq_generated_files_snapshot *files,
 	const struct dnsmasq_static_arp_snapshot *previous,
 	const struct dnsmasq_static_arp_snapshot *current)
 {
@@ -1863,29 +1894,30 @@ dnsmasq_rollback_failed_start(
 		 * log their paths for manual recovery instead of discarding them.
 		 */
 		logmessage(LOGNAME,
-			   "DNSMasq may remain active after failed %s (start_status=%d, rollback_status=%d, state=%d, scan_error=%d); preserving current config and ARP state",
+			   "DNSMasq may remain active after failed %s (start_status=%d, rollback_status=%d, state=%d, scan_error=%d); preserving current generated files and ARP state",
 			   operation, start_status, rollback_status, presence,
 			   scan_error);
 		if (files && files->active)
 			logmessage(LOGNAME,
-				   "DNSMasq failed-start rollback links retained: '%s', '%s', '%s'",
+				   "DNSMasq failed-start rollback links retained: '%s', '%s', '%s', '%s', '%s'",
 				   files->backups[0], files->backups[1],
-				   files->backups[2]);
+				   files->backups[2], files->backups[3],
+				   files->backups[4]);
 	} else {
 		/*
 		 * Only a complete ABSENT snapshot proves the new daemon is gone.
 		 * Restore generated files and the exact pre-start kernel ARP set
 		 * only after that postcondition, for both start and restart.
 		 */
-		snapshot_status = dnsmasq_static_host_restore_previous(
+		snapshot_status = dnsmasq_generated_state_restore_previous(
 			files, previous, current);
 		if (snapshot_status != 0)
 			logmessage(LOGNAME,
-				   "DNSMasq failed-start rollback could not fully restore previous config/ARP state (status=%d)",
+				   "DNSMasq failed-start rollback could not fully restore previous generated DNSMasq/ARP state (status=%d)",
 				   snapshot_status);
 		else if (rollback_status != 0)
 			logmessage(LOGNAME,
-				   "DNSMasq is absent and previous config/ARP state restored after failed %s; stop reported status=%d",
+				   "DNSMasq is absent and previous generated DNSMasq/ARP state restored after failed %s; stop reported status=%d",
 				   operation, rollback_status);
 	}
 	/* Keep stop/rollback diagnostics from replacing the startup failure. */
@@ -1916,7 +1948,7 @@ restart_dhcpd_locked(void)
 	int rollback_status, restore_daemon_status;
 	int scan_error = 0, launch_status, start_status;
 	struct dnsmasq_static_arp_snapshot previous_ethers, current_ethers;
-	struct dnsmasq_static_host_files_snapshot static_hosts_snapshot;
+	struct dnsmasq_generated_files_snapshot static_hosts_snapshot;
 	enum process_presence initial_presence, final_presence;
 	enum dnsmasq_restart_action action;
 
@@ -1937,24 +1969,24 @@ restart_dhcpd_locked(void)
 		logmessage(LOGNAME, "DNSMasq restart cannot snapshot previous static ARP ownership (status=%d)", arp_status);
 		return arp_status;
 	}
-	arp_status = dnsmasq_static_host_files_snapshot_begin(&static_hosts_snapshot);
+	arp_status = dnsmasq_generated_files_snapshot_begin(&static_hosts_snapshot);
 	if (arp_status != 0)
 		return arp_status;
 	prepare_status = prepare_dns_dhcpd(is_ap_mode, &service_enabled);
 	action = dnsmasq_restart_policy_action(was_running, prepare_status, service_enabled);
 	if (action == DNSMASQ_RESTART_KEEP_RUNNING) {
 		logmessage(LOGNAME, "DNSMasq refresh preparation failed (status=%d); keeping the running daemon", prepare_status);
-		dnsmasq_static_host_files_snapshot_restore(&static_hosts_snapshot);
+		dnsmasq_generated_files_snapshot_restore(&static_hosts_snapshot);
 		return prepare_status;
 	}
 	if (action == DNSMASQ_RESTART_ABORT) {
-		dnsmasq_static_host_files_snapshot_restore(&static_hosts_snapshot);
+		dnsmasq_generated_files_snapshot_restore(&static_hosts_snapshot);
 		return prepare_status;
 	}
 	if (action != DNSMASQ_RESTART_STOP_ONLY) {
 		arp_status = arpbind_ethers_snapshot_read(&current_ethers);
 		if (arp_status != 0) {
-			dnsmasq_static_host_files_snapshot_restore(&static_hosts_snapshot);
+			dnsmasq_generated_files_snapshot_restore(&static_hosts_snapshot);
 			return arp_status;
 		}
 	}
@@ -1968,13 +2000,13 @@ restart_dhcpd_locked(void)
 		logmessage(LOGNAME,
 			   "DNSMasq stop incomplete (stop_status=%d, presence=%d, scan_error=%d); refusing duplicate launch",
 			   stop_status, final_presence, scan_error);
-		rollback_status = dnsmasq_static_host_restore_previous(
+		rollback_status = dnsmasq_generated_state_restore_previous(
 			&static_hosts_snapshot, &previous_ethers,
 			action == DNSMASQ_RESTART_STOP_ONLY ? NULL : &current_ethers);
 		if (rollback_status == 0 && was_running && final_presence == PROCESS_PRESENCE_ABSENT) {
 			restore_daemon_status = dnsmasq_restore_previous_daemon_if_stopped(was_running, final_presence);
 			if (restore_daemon_status != 0)
-				logmessage(LOGNAME, "DNSMasq stop rollback restored files/ARP but relaunch failed (status=%d)", restore_daemon_status);
+				logmessage(LOGNAME, "DNSMasq stop rollback restored generated files/ARP but relaunch failed (status=%d)", restore_daemon_status);
 		} else if (rollback_status != 0) {
 			logmessage(LOGNAME, "DNSMasq stop rollback incomplete (primary=%d rollback=%d)", stop_postcondition, rollback_status);
 		}
@@ -1982,14 +2014,14 @@ restart_dhcpd_locked(void)
 		return stop_postcondition;
 	}
 	if (action == DNSMASQ_RESTART_STOP_ONLY) {
-		dnsmasq_static_host_files_snapshot_commit(&static_hosts_snapshot);
+		dnsmasq_generated_files_snapshot_commit(&static_hosts_snapshot);
 		return 0;
 	}
 
 	arp_status = arpbind_apply_ethers_snapshot(&current_ethers);
 	if (arp_status != 0) {
 		logmessage(LOGNAME, "DNSMasq restart static ARP application failed (status=%d)", arp_status);
-		rollback_status = dnsmasq_static_host_restore_previous(&static_hosts_snapshot, &previous_ethers, &current_ethers);
+		rollback_status = dnsmasq_generated_state_restore_previous(&static_hosts_snapshot, &previous_ethers, &current_ethers);
 		if (rollback_status == 0 && was_running) {
 			restore_daemon_status = dnsmasq_restore_previous_daemon_if_stopped(was_running, final_presence);
 			if (restore_daemon_status != 0)
@@ -2014,7 +2046,7 @@ restart_dhcpd_locked(void)
 			&previous_ethers, &current_ethers);
 		return start_status;
 	}
-	dnsmasq_static_host_files_snapshot_commit(&static_hosts_snapshot);
+	dnsmasq_generated_files_snapshot_commit(&static_hosts_snapshot);
 	return 0;
 }
 

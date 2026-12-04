@@ -10,6 +10,7 @@ COMMON_EX = (RC / "common_ex.c").read_text()
 POLICY = (RC / "dnsmasq_restart_policy.h").read_text()
 TEST = (RC / "tests/dnsmasq_restart_policy.c").read_text()
 RC_H = (RC / "rc.h").read_text()
+DNSMASQ_FILE_HEADER = (RC / "dnsmasq_file.h").read_text()
 LAN6 = (RC / "net_lan6.c").read_text()
 DNSMASQ_OPTION_POLICY = (RC / "dnsmasq_nvram_option_policy.h").read_text()
 DNSMASQ_OPTION_TEST = (RC / "tests/dnsmasq_nvram_option_policy.c").read_text()
@@ -75,13 +76,56 @@ assert rollback.index("stop_dns_dhcpd_locked()") < rollback.index(
     "dnsmasq_process_presence(&scan_error)"
 ) < rollback.index("dnsmasq_failed_start_may_leave_daemon")
 assert rollback.index("dnsmasq_failed_start_may_leave_daemon") < rollback.index(
-    "dnsmasq_static_host_restore_previous( files, previous, current)"
+    "dnsmasq_generated_state_restore_previous( files, previous, current)"
 ) < rollback.index("errno = start_errno;")
 assert "if (files && files->active)" in rollback
 assert "preserving current config and ARP state" in rollback
 assert "failed-start rollback links retained" in rollback
 
-start = compact(body(SERVICES, "int\nstart_dns_dhcpd_locked(int is_ap_mode)"))
+# The rollback snapshot must include every generated file whose contents are
+# consumed by the daemon: static-host inputs, the active main config and the
+# split-DNS server file published during prepare_dns_dhcpd().
+snapshot_begin = compact(body(
+    SERVICES,
+    "static int\\ndnsmasq_generated_files_snapshot_begin(",
+))
+snapshot_restore = compact(body(
+    SERVICES,
+    "static int\\ndnsmasq_generated_files_snapshot_restore(",
+))
+snapshot_commit = compact(body(
+    SERVICES,
+    "static void\\ndnsmasq_generated_files_snapshot_commit(",
+))
+assert "#define DNSMASQ_GENERATED_OUTPUT_COUNT 5" in SERVICES
+assert "#define DNSMASQ_FILE_SNAPSHOT_SET_MAX 5" in DNSMASQ_FILE_HEADER
+for destination in (
+    'strcpy(snapshot->destinations[1], "/etc/ethers")',
+    'strcpy(snapshot->destinations[2], "/tmp/hosts.static")',
+    'strcpy(snapshot->destinations[3], "/etc/dnsmasq.conf")',
+    'strcpy(snapshot->destinations[4], DNS_SERVERS_FILE)',
+):
+    assert destination in snapshot_begin, "DNSMasq rollback snapshot omits " + destination
+for body_text, stage in (
+    (snapshot_begin, "snapshot creation"),
+    (snapshot_restore, "snapshot restore"),
+    (snapshot_commit, "snapshot commit"),
+):
+    for index in range(5):
+        assert f"destinations[{index}] = snapshot->destinations[{index}]" in body_text, (
+            f"DNSMasq {stage} omits generated output index {index}"
+        )
+        assert f"backups[{index}] = snapshot->backups[{index}]" in body_text, (
+            f"DNSMasq {stage} omits rollback link index {index}"
+        )
+assert "test_snapshot_set_supports_five_generated_outputs" in (
+    (RC / "tests/dnsmasq_file.c").read_text()
+)
+assert "test_snapshot_set_supports_five_generated_outputs(directory);" in (
+    (RC / "tests/dnsmasq_file.c").read_text()
+)
+
+start = compact(body(SERVICES, "int\\nstart_dns_dhcpd_locked(int is_ap_mode)"))
 assert start.index("errno = 0;") < start.index('eval("/usr/sbin/dnsmasq")')
 assert "status = dnsmasq_confirm_started(launch_status)" in start
 assert "status = dnsmasq_rollback_failed_start(" in start
@@ -89,7 +133,7 @@ assert start.index("dnsmasq_confirm_started(launch_status)") < start.index(
     "dnsmasq_rollback_failed_start("
 )
 start_success_commit = start.index(
-    "dnsmasq_static_host_files_snapshot_commit(&static_hosts_snapshot)",
+    "dnsmasq_generated_files_snapshot_commit(&static_hosts_snapshot)",
     start.index("arpbind_apply_ethers_snapshot(&current_ethers)")
 )
 assert start.index("dnsmasq_rollback_failed_start(") < start_success_commit
@@ -109,7 +153,7 @@ assert restart.index("dnsmasq_confirm_started(launch_status)") < restart.index(
     "dnsmasq_rollback_failed_start("
 )
 restart_success_commit = restart.index(
-    "dnsmasq_static_host_files_snapshot_commit(&static_hosts_snapshot)",
+    "dnsmasq_generated_files_snapshot_commit(&static_hosts_snapshot)",
     restart.index("arpbind_apply_ethers_snapshot(&current_ethers)")
 )
 assert restart.index("dnsmasq_rollback_failed_start(") < restart_success_commit

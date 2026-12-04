@@ -460,7 +460,7 @@ dnsmasq_file_publish_with_rollback(FILE *fp, char *path,
 		dnsmasq_file_publish_internal);
 }
 
-#define DNSMASQ_FILE_SNAPSHOT_SET_MAX 3
+#define DNSMASQ_FILE_SNAPSHOT_SET_MAX 5
 
 /*
  * A restore may cross rename()/unlink() before its directory fsync fails.

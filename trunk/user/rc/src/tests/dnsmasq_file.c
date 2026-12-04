@@ -439,6 +439,51 @@ test_snapshot_set_restore_and_commit(const char *directory)
 	assert(unlink(first) == 0 && unlink(second) == 0 && unlink(third) == 0);
 }
 
+
+static void
+test_snapshot_set_supports_five_generated_outputs(const char *directory)
+{
+	char path_storage[5][256], backup_storage[5][320];
+	char expected[32];
+	char *backups[5];
+	const char *destinations[5];
+	unsigned char restore_states[5];
+	FILE *fp;
+	unsigned int i;
+
+	for (i = 0; i < 5; ++i) {
+		assert(snprintf(path_storage[i], sizeof(path_storage[i]),
+				"%s/generated-output-%u", directory, i) > 0);
+		assert(snprintf(backup_storage[i], sizeof(backup_storage[i]),
+				"%s/generated-output-%u.rollback.XXXXXX",
+				directory, i) > 0);
+		destinations[i] = path_storage[i];
+		backups[i] = backup_storage[i];
+		fp = fopen(path_storage[i], "w");
+		assert(fp != NULL);
+		assert(fprintf(fp, "old-generation-%u\n", i) > 0);
+		assert(fclose(fp) == 0);
+	}
+
+	assert(dnsmasq_file_snapshot_set_create(
+		destinations, backups, restore_states, 5) == 0);
+	for (i = 0; i < 5; ++i) {
+		assert(backups[i][0] != '\0');
+		replace_file_contents(path_storage[i], "new-generation\n");
+	}
+	assert(dnsmasq_file_snapshot_set_restore_retry(
+		destinations, backups, restore_states, 5) == 0);
+	for (i = 0; i < 5; ++i) {
+		assert(backups[i][0] == '\0');
+		assert(snprintf(expected, sizeof(expected),
+				"old-generation-%u\n", i) > 0);
+		read_exact(path_storage[i], expected);
+		assert(unlink(path_storage[i]) == 0);
+		assert(restore_states[i] == DNSMASQ_FILE_SNAPSHOT_RESTORE_COMPLETE);
+	}
+}
+
+
 static void
 test_snapshot_set_restore_retry_recovers_transient_sync_failure(const char *directory)
 {
@@ -885,6 +930,7 @@ main(void)
 	assert(mkdtemp(directory) != NULL);
 	test_dnsmasq_file_directory_sync_helpers(directory);
 	test_snapshot_set_restore_and_commit(directory);
+	test_snapshot_set_supports_five_generated_outputs(directory);
 	test_snapshot_set_restore_retry_preserves_completed_paths(directory);
 	test_snapshot_set_restore_retry_recovers_transient_sync_failure(directory);
 	test_publish_failure_after_rename_restores_destination(directory);
