@@ -1184,6 +1184,69 @@ validate_nvram_lan_subnet(void)
 	validate_nvram_lan_param("dmz_ip", lan_addr, lan_mask);
 }
 
+
+/*
+ * Treat NVRAM read/write errors as failed form application. The legacy safe
+ * getter maps a failed read to an empty value, which could incorrectly skip
+ * an update whose submitted value is empty.
+ */
+static int
+httpd_nvram_status_log(const char *operation, const char *name, int status)
+{
+	if (status == 0)
+		return 0;
+	errno = status;
+	logmessage("HTTPD", "NVRAM %s failed for %s (status=%d)",
+		   operation, name ? name : "(null)", status);
+	return -1;
+}
+
+static int
+httpd_nvram_value_matches(const char *name, const char *value, int *matches)
+{
+	char *stored_value = NULL;
+	int read_result, saved_errno, status;
+
+	if (!name || !value || !matches)
+		return httpd_nvram_status_log("read", name, EINVAL);
+	*matches = 0;
+	errno = 0;
+	read_result = nvram_get_checked(name, &stored_value);
+	saved_errno = errno;
+	status = httpd_nvram_read_status(read_result, saved_errno);
+	if (httpd_nvram_status_log("read", name, status) != 0)
+		return -1;
+	if (read_result == 1 && !stored_value)
+		return httpd_nvram_status_log("read", name, EIO);
+	*matches = read_result == 0 ? value[0] == '\0' :
+		!strcmp(stored_value, value);
+	return 0;
+}
+
+static int
+httpd_nvram_set_status(const char *name, const char *value)
+{
+	int write_result, saved_errno;
+
+	errno = 0;
+	write_result = nvram_set(name, value);
+	saved_errno = errno;
+	return httpd_nvram_status_log(
+		"write", name, httpd_nvram_write_status(write_result, saved_errno));
+}
+
+static int
+httpd_nvram_set_int_status(const char *name, int value)
+{
+	int write_result, saved_errno;
+
+	errno = 0;
+	write_result = nvram_set_int(name, value);
+	saved_errno = errno;
+	return httpd_nvram_status_log(
+		"write", name, httpd_nvram_write_status(write_result, saved_errno));
+}
+
 static int
 validate_asp_apply(webs_t wp, int sid)
 {
@@ -1248,9 +1311,15 @@ validate_asp_apply(webs_t wp, int sid)
 			continue;
 		}
 		
-		/* check NVRAM value is changed */
-		if (!strcmp(nvram_safe_get(name), value))
-			continue;
+        /* Check the current value without collapsing backend errors to empty. */
+		{
+			int current_matches = 0;
+
+			if (httpd_nvram_value_matches(name, value, &current_matches) != 0)
+				return -1;
+			if (current_matches)
+				continue;
+		}
 		
 		if (!strcmp(v->name, "http_username") || !strcmp(v->name, "http_passwd")) {
 			if (strlen(value) == 0)
@@ -1264,7 +1333,8 @@ validate_asp_apply(webs_t wp, int sid)
 			rename(buff, buff+buf_div);
 		}
 		
-		nvram_set(v->name, value);
+		if (httpd_nvram_set_status(v->name, value) != 0)
+			return -1;
 		nvram_modified = 1;
 		
 		if (!strcmp(v->name, "http_username"))
@@ -1280,7 +1350,9 @@ validate_asp_apply(webs_t wp, int sid)
 		if (!strcmp(v->name, "wan_nat_x")) {
 			int wan_nat_x = atoi(value);
 			if (nvram_get_int("sw_mode") != 3)
-				nvram_set_int("sw_mode", (wan_nat_x) ? 1 : 4);
+				if (httpd_nvram_set_int_status("sw_mode",
+							(wan_nat_x) ? 1 : 4) != 0)
+					return -1;
 		}
 		
 #if BOARD_HAS_5G_RADIO
@@ -1290,7 +1362,8 @@ validate_asp_apply(webs_t wp, int sid)
 			{
 				memset(buff, 0, sizeof(buff));
 				char_to_ascii(buff, sizeof(buff), (const uint8_t *)value);
-				nvram_set("wl_ssid2", buff);
+				if (httpd_nvram_set_status("wl_ssid2", buff) != 0)
+					return -1;
 			}
 			
 			if (!strcmp(v->name, "wl_TxPower"))
@@ -1363,7 +1436,8 @@ validate_asp_apply(webs_t wp, int sid)
 			{
 				memset(buff, 0, sizeof(buff));
 				char_to_ascii(buff, sizeof(buff), (const uint8_t *)value);
-				nvram_set("rt_ssid2", buff);
+				if (httpd_nvram_set_status("rt_ssid2", buff) != 0)
+					return -1;
 			}
 			
 			if (!strcmp(v->name, "rt_TxPower"))
@@ -1534,7 +1608,7 @@ update_variables_ex(int eid, webs_t wp, int argc, char **argv)
 		if (!strcmp(action_mode, "  Save  ") || !strcmp(action_mode, " Apply ")) {
 			result = validate_asp_apply(wp, sid);
 			if (result < 0) {
-				websError(wp, 500, "System account update failed; check the router log and retry.\n");
+				websError(wp, 500, "System configuration update failed; check the router log and retry.\n");
 				return 0;
 			}
 			if (!result)

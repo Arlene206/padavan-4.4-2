@@ -3,6 +3,23 @@
 #include "httpd_nvram_commit_policy.h"
 
 static int
+test_checked_nvram_status_preserves_backend_errors(void)
+{
+	if (httpd_nvram_read_status(0, 0) != 0 ||
+	    httpd_nvram_read_status(1, 0) != 0 ||
+	    httpd_nvram_read_status(-1, EACCES) != EACCES ||
+	    httpd_nvram_read_status(-1, 0) != EIO ||
+	    httpd_nvram_read_status(2, 0) != EIO)
+		return 1;
+	if (httpd_nvram_write_status(0, EIO) != 0 ||
+	    httpd_nvram_write_status(-1, EACCES) != EACCES ||
+	    httpd_nvram_write_status(-1, 0) != EIO ||
+	    httpd_nvram_write_status(1, 0) != EIO)
+		return 1;
+	return 0;
+}
+
+static int
 test_dirty_state_tracks_durability(void)
 {
 	if (!httpd_nvram_commit_clears_dirty(0))
@@ -45,7 +62,8 @@ test_failed_commit_blocks_reboot(void)
 int
 main(void)
 {
-	if (test_dirty_state_tracks_durability() ||
+	if (test_checked_nvram_status_preserves_backend_errors() ||
+	    test_dirty_state_tracks_durability() ||
 	    test_manual_mode_defers_until_commit() ||
 	    test_failed_commit_blocks_reboot()) {
 		fprintf(stderr, "HTTPD NVRAM commit policy: FAIL\n");

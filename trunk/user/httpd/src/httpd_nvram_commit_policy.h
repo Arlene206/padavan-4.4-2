@@ -1,8 +1,28 @@
 #ifndef HTTPD_NVRAM_COMMIT_POLICY_H
 #define HTTPD_NVRAM_COMMIT_POLICY_H
 
+#include <errno.h>
+
 /* nvram_manual defers persistence until an explicit commit or reboot. */
 #define HTTPD_NVRAM_COMMIT_DEFERRED 1
+
+/* Checked NVRAM APIs return 1=present, 0=missing, negative=I/O error. */
+static inline int
+httpd_nvram_read_status(int read_result, int saved_errno)
+{
+	if (read_result < 0)
+		return saved_errno > 0 ? saved_errno : EIO;
+	return (read_result == 0 || read_result == 1) ? 0 : EIO;
+}
+
+/* A setter error can be ambiguous after the value ioctl has succeeded. */
+static inline int
+httpd_nvram_write_status(int write_result, int saved_errno)
+{
+	if (write_result == 0)
+		return 0;
+	return saved_errno > 0 ? saved_errno : EIO;
+}
 
 static inline int
 httpd_nvram_commit_clears_dirty(int commit_result)

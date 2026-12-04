@@ -1975,6 +1975,11 @@ jobs:
           asus = body(web_ex, "asus_nvram_commit(int eid")
           notify = body(web_ex, "ej_notify_services(int eid")
           flash = body(web_ex, 'else if (!strcmp(value, " CommitFlash "))')
+          apply = body(web_ex, "validate_asp_apply(webs_t wp")
+          status_log = body(web_ex, "httpd_nvram_status_log(const char *operation")
+          value_matches = body(web_ex, "httpd_nvram_value_matches(const char *name")
+          set_status = body(web_ex, "httpd_nvram_set_status(const char *name")
+          set_int_status = body(web_ex, "httpd_nvram_set_int_status(const char *name")
 
           assert "return HTTPD_NVRAM_COMMIT_DEFERRED;" in safe
           assert "return nvram_commit();" in safe
@@ -1985,6 +1990,27 @@ jobs:
           assert asus.index("nvram_commit_safe()") < asus.index("httpd_nvram_commit_clears_dirty(commit_result)")
           assert asus.index("httpd_nvram_commit_clears_dirty(commit_result)") < asus.index("nvram_modified = 0;")
           assert "pending changes remain dirty" in asus
+
+          assert "httpd_nvram_read_status(int read_result, int saved_errno)" in policy
+          assert "httpd_nvram_write_status(int write_result, int saved_errno)" in policy
+          assert "return saved_errno > 0 ? saved_errno : EIO;" in policy
+          assert "NVRAM %s failed for %s (status=%d)" in status_log
+          assert "nvram_get_checked(name, &stored_value)" in value_matches
+          assert value_matches.index("nvram_get_checked(name, &stored_value)") < value_matches.index("saved_errno = errno;")
+          assert "httpd_nvram_read_status(read_result, saved_errno)" in value_matches
+          assert "read_result == 0 ? value[0]" in value_matches
+          assert "nvram_safe_get(name)" not in apply
+          assert "httpd_nvram_value_matches(name, value, &current_matches)" in apply
+          assert apply.index("httpd_nvram_value_matches(name, value, &current_matches)") < apply.index("if (current_matches)")
+          assert "httpd_nvram_set_status(v->name, value) != 0" in apply
+          assert apply.index("httpd_nvram_set_status(v->name, value)") < apply.index("nvram_modified = 1;")
+          assert 'httpd_nvram_set_int_status("sw_mode"' in apply
+          assert 'httpd_nvram_set_status("wl_ssid2", buff)' in apply
+          assert 'httpd_nvram_set_status("rt_ssid2", buff)' in apply
+          assert "nvram_set(v->name, value)" not in apply
+          assert 'nvram_set("wl_ssid2", buff)' not in apply
+          assert 'nvram_set("rt_ssid2", buff)' not in apply
+          assert 'nvram_set_int("sw_mode"' not in apply
 
           assert "httpd_nvram_reboot_requires_commit(manual_mode, nvram_modified)" in notify
           assert "httpd_nvram_reboot_is_safe(commit_required, commit_result)" in notify
@@ -2010,7 +2036,7 @@ jobs:
           ):
               needle = f'      - "{path}"'
               assert needle in push_paths and needle in pr_paths
-          print("HTTPD NVRAM dirty-state, manual-commit, reboot-gate and CI path contracts: OK")
+          print("HTTPD checked NVRAM form read/write, dirty-state, manual-commit, reboot-gate and CI path contracts: OK")
           PY
 
       - name: Check privileged staging shell syntax
