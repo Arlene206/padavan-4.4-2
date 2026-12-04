@@ -8,6 +8,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "trunk/user/rc/src/ralink.c"
 POLICY = ROOT / "trunk/user/rc/src/ralink_config_mode_policy.h"
 TEST = ROOT / "trunk/user/rc/src/tests/ralink_config_mode_policy.c"
+FILE_HELPER = ROOT / "trunk/user/rc/src/ralink_config_file.h"
+FILE_TEST = ROOT / "trunk/user/rc/src/tests/ralink_config_file.c"
 
 
 def function_body(source: str, signature: str) -> str:
@@ -33,6 +35,12 @@ def main() -> None:
     source = SOURCE.read_text(encoding="utf-8")
     policy = POLICY.read_text(encoding="utf-8")
     test = TEST.read_text(encoding="utf-8")
+    file_helper = FILE_HELPER.read_text(encoding="utf-8")
+    file_test = FILE_TEST.read_text(encoding="utf-8")
+    open_atomic = function_body(
+        file_helper,
+        "ralink_config_open_atomic(",
+    )
     generator = function_body(
         source,
         "gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)",
@@ -57,6 +65,17 @@ def main() -> None:
     assert "test_unknown_mode_fails_closed_and_clears_output" in test
     assert "test_router_mode_enables_mii_vlan" in test
     assert "test_ap_mode_omits_mii_router_vlan" in test
+
+    for operation in (
+        "RALINK_CONFIG_FILE_CLOSE(fd)",
+        "RALINK_CONFIG_FILE_UNLINK(temp_path)",
+    ):
+        assert operation in open_atomic
+    assert open_atomic.count("saved_errno = errno ? errno : EIO;") == 2
+    assert open_atomic.count("errno = saved_errno;") == 2
+    assert "test_open_cleanup_preserves_primary_errno" in file_test
+    assert "CHECK(errno == EACCES);" in file_test
+    assert "CHECK(errno == EMFILE);" in file_test
 
 
 if __name__ == "__main__":

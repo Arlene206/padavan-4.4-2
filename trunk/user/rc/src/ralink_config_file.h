@@ -15,6 +15,18 @@
 #define RALINK_CONFIG_FILE_WRITE(data, length, stream) \
     fwrite((data), 1, (length), (stream))
 #endif
+#ifndef RALINK_CONFIG_FILE_FCHMOD
+#define RALINK_CONFIG_FILE_FCHMOD(fd, mode) fchmod((fd), (mode))
+#endif
+#ifndef RALINK_CONFIG_FILE_CLOSE
+#define RALINK_CONFIG_FILE_CLOSE(fd) close((fd))
+#endif
+#ifndef RALINK_CONFIG_FILE_FDOPEN
+#define RALINK_CONFIG_FILE_FDOPEN(fd, mode) fdopen((fd), (mode))
+#endif
+#ifndef RALINK_CONFIG_FILE_UNLINK
+#define RALINK_CONFIG_FILE_UNLINK(path) unlink((path))
+#endif
 
 /*
  * Build a replacement in the destination directory so rename() is atomic
@@ -28,6 +40,7 @@ ralink_config_open_atomic(const char *path, char *temp_path,
     mode_t mode = 0600;
     int fd;
     int length;
+    int saved_errno;
 
     if (!path || !*path || !temp_path || !stream || temp_path_size == 0)
         return -1;
@@ -55,18 +68,22 @@ ralink_config_open_atomic(const char *path, char *temp_path,
         return -1;
     }
 
-    if (fchmod(fd, mode) < 0) {
-        close(fd);
-        unlink(temp_path);
+    if (RALINK_CONFIG_FILE_FCHMOD(fd, mode) < 0) {
+        saved_errno = errno ? errno : EIO;
+        (void)RALINK_CONFIG_FILE_CLOSE(fd);
+        (void)RALINK_CONFIG_FILE_UNLINK(temp_path);
         temp_path[0] = '\0';
+        errno = saved_errno;
         return -1;
     }
 
-    *stream = fdopen(fd, "w");
+    *stream = RALINK_CONFIG_FILE_FDOPEN(fd, "w");
     if (!*stream) {
-        close(fd);
-        unlink(temp_path);
+        saved_errno = errno ? errno : EIO;
+        (void)RALINK_CONFIG_FILE_CLOSE(fd);
+        (void)RALINK_CONFIG_FILE_UNLINK(temp_path);
         temp_path[0] = '\0';
+        errno = saved_errno;
         return -1;
     }
 

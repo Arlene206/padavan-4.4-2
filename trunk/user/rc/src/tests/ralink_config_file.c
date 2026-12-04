@@ -7,9 +7,13 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-/* Inject deterministic partial writes and rename failures into the writer. */
+/* Inject deterministic write, cleanup and publication failures. */
 static int ralink_test_short_write;
 static int ralink_test_fail_rename;
+static int ralink_test_fail_fchmod;
+static int ralink_test_fail_fdopen;
+static int ralink_test_fail_close;
+static char ralink_test_last_unlink_path[PATH_MAX];
 
 static size_t
 ralink_test_write(const void *data, size_t length, FILE *stream)
@@ -29,8 +33,54 @@ ralink_test_rename(const char *source, const char *destination)
     return rename(source, destination);
 }
 
+static int
+ralink_test_fchmod(int fd, mode_t mode)
+{
+    if (ralink_test_fail_fchmod) {
+        errno = EACCES;
+        return -1;
+    }
+    return fchmod(fd, mode);
+}
+
+static FILE *
+ralink_test_fdopen(int fd, const char *mode)
+{
+    if (ralink_test_fail_fdopen) {
+        errno = EMFILE;
+        return NULL;
+    }
+    return fdopen(fd, mode);
+}
+
+static int
+ralink_test_close(int fd)
+{
+    int status = close(fd);
+
+    if (ralink_test_fail_close) {
+        errno = EIO;
+        return -1;
+    }
+    return status;
+}
+
+static int
+ralink_test_unlink(const char *path)
+{
+    snprintf(ralink_test_last_unlink_path,
+             sizeof(ralink_test_last_unlink_path), "%s", path);
+    return unlink(path);
+}
+
 #define RALINK_CONFIG_FILE_WRITE(data, length, stream) \
     ralink_test_write((data), (length), (stream))
+#define RALINK_CONFIG_FILE_FCHMOD(fd, mode) \
+    ralink_test_fchmod((fd), (mode))
+#define RALINK_CONFIG_FILE_FDOPEN(fd, mode) \
+    ralink_test_fdopen((fd), (mode))
+#define RALINK_CONFIG_FILE_CLOSE(fd) ralink_test_close(fd)
+#define RALINK_CONFIG_FILE_UNLINK(path) ralink_test_unlink(path)
 #define rename(source, destination) \
     ralink_test_rename((source), (destination))
 
@@ -127,6 +177,43 @@ test_new_file_is_owner_only(const char *directory)
     CHECK((info.st_mode & 0777) == 0600);
     ralink_config_discard_atomic(&fp, temp_path);
     CHECK(access(temp_path, F_OK) != 0 && errno == ENOENT);
+    return 0;
+}
+
+static int
+test_open_cleanup_preserves_primary_errno(const char *directory)
+{
+    char path[256];
+    char temp_path[300];
+    FILE *fp = NULL;
+
+    snprintf(path, sizeof(path), "%s/open-cleanup.dat", directory);
+    ralink_test_fail_close = 1;
+    ralink_test_fail_fchmod = 1;
+    errno = 0;
+    CHECK(ralink_config_open_atomic(path, temp_path,
+                                    sizeof(temp_path), &fp) < 0);
+    CHECK(errno == EACCES);
+    CHECK(fp == NULL);
+    CHECK(temp_path[0] == '\0');
+    CHECK(ralink_test_last_unlink_path[0] != '\0');
+    CHECK(access(ralink_test_last_unlink_path, F_OK) != 0 &&
+          errno == ENOENT);
+    ralink_test_fail_fchmod = 0;
+
+    ralink_test_last_unlink_path[0] = '\0';
+    ralink_test_fail_fdopen = 1;
+    errno = 0;
+    CHECK(ralink_config_open_atomic(path, temp_path,
+                                    sizeof(temp_path), &fp) < 0);
+    CHECK(errno == EMFILE);
+    CHECK(fp == NULL);
+    CHECK(temp_path[0] == '\0');
+    CHECK(ralink_test_last_unlink_path[0] != '\0');
+    CHECK(access(ralink_test_last_unlink_path, F_OK) != 0 &&
+          errno == ENOENT);
+    ralink_test_fail_fdopen = 0;
+    ralink_test_fail_close = 0;
     return 0;
 }
 
@@ -646,6 +733,7 @@ main(void)
     CHECK(mkdtemp(directory) != NULL);
     CHECK(test_atomic_replace_and_mode(directory) == 0);
     CHECK(test_new_file_is_owner_only(directory) == 0);
+    CHECK(test_open_cleanup_preserves_primary_errno(directory) == 0);
     CHECK(test_discard_preserves_old_file(directory) == 0);
     CHECK(test_rename_failure_cleans_temp(directory) == 0);
     CHECK(test_path_overflow_has_no_side_effect(directory) == 0);
