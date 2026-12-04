@@ -5,24 +5,24 @@ Continue the same autonomous main-branch developer workflow. Startup recovery is
 ## Current state
 
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807, unchanged/read-only.
-- MentoHUST first-start config no longer depends on disabled BusyBox CONFIG_MKTEMP. Commit 2fec93cc3025191a2fc75af1454982424f1bfd3d uses bounded exclusive sibling staging (0700 dir, 0600 file), same-parent atomic rename, cleanup and unsafe-parent refusal. Exact Process lifecycle #47392165116 and inventory #47392165605 PASS on that SHA; its log confirms the no-mktemp startup regression.
-- XY-C1 #47392165092 on source SHA 2fec93c was still building XY-C1 at last check; TRX/artifact pending. No L3 claim.
-- Legacy wrapper #47392165269 initially failed because CI `/tmp` is root-owned. Commit cc40f12 configured a private owned 0700 lock root. Run #47392977683 on 9a1b8ef then passed stale-PID checks but failed later because the process helper stub lacked pl_lifecycle_lock_acquire/release. This commit adds those functions; exact workflow validation pending.
-- Concurrent current-main fixes cde1954 (OpenSSH avoids optional ash command preflight) and 14483d7 (PPPoE ash compatibility) have not yet had their exact-head Actions reviewed.
-- Frozen backup unchanged. Hardware/runtime L4 NOT VERIFIED.
+- MentoHUST first-start config no longer depends on disabled BusyBox CONFIG_MKTEMP. Commit 2fec93cc3025191a2fc75af1454982424f1bfd3d uses bounded exclusive sibling staging (0700 directory, 0600 file), same-parent atomic rename, cleanup and unsafe-parent refusal. Process lifecycle #47392165116 and inventory #47392165605 PASS on that exact SHA; test output confirms no-mktemp startup.
+- XY-C1 #47392165092 on source SHA 2fec93c was still in Build XY-C1 at last poll; TRX and artifact pending, so no L3 claim.
+- Legacy wrapper workflow: #47392165269 first failed because CI /tmp ownership did not satisfy the helper's lock-root policy. Commit cc40f12 added a private 0700 root. Run #47392977683 then passed stale-PID checks but exposed an incomplete mock; commit 0806b397 adds the missing lock API stubs. Its exact-head workflow is pending.
+- Concurrent OpenSSH source fix cde1954 and PPPoE ash compatibility source fix 14483d7 are on main. The latter exposed a test-helper ordering defect: PPPoE workflow #47393264313 and WAN route workflow #47393264113 both failed at mwan_lifecycle.sh line 54 because fail() was declared later. This commit moves the helper before first use; exact-head reruns pending.
+- Hardware/runtime L4 NOT VERIFIED.
 
 ## Active task
 
-### Legacy wrapper process-helper mock
+### PPPoE-MWAN no-command regression harness
 
-The stale-PID test first uses the real helper under a private owned mode-0700 lock root, then overrides PROCESS_LIFECYCLE_LIB for deterministic stop/NVRAM assertions. That mock must implement current lock acquire/release functions as no-op success.
+Make the test's existing fail() helper available before the first static source assertion invokes it. The prior failure occurred before the production script was exercised; do not weaken the no-command requirement.
 
 ## Exact next actions
 
-1. Check exact-head legacy-wrapper-pidfile-safety after this test-double update and diagnose any new failure from job logs.
-2. Check XY-C1 #47392165092 on source SHA 2fec93cc; require Build, TRX verification and artifact upload to all pass before updating the MentoHUST roadmap status in a subsequent real task commit.
-3. Inspect exact Actions for OpenSSH/PPPoE fixes on the latest main.
-4. Continue on an active storage/FTP stability issue. Preserve the frozen backup and keep hardware L4 NOT VERIFIED.
+1. Validate the PPPoE-MWAN and WAN route workflows after the helper-order correction; inspect any later failure in logs and repair true issues.
+2. Validate legacy-wrapper-pidfile-safety on current head; the latest fix adds the missing acquire/release methods to its process-helper test double.
+3. Check current exact-SHA XY-C1 for MentoHUST source SHA 2fec93cc. Only claim L3 if Build, TRX verification and artifact upload all pass.
+4. Check exact Actions for OpenSSH cde1954 and PPPoE 14483d7 descendants, then continue storage/FTP stability work. Preserve backup; hardware L4 stays NOT VERIFIED.
 
 
 ## Historical note

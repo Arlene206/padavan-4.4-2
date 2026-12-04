@@ -4,6 +4,7 @@ ROOT=${1:?repository root required}
 SCRIPT="$ROOT/trunk/user/pppoe/mwan.sh"
 T=$(mktemp -d "${TMPDIR:-/tmp}/mwan-lifecycle.XXXXXX")
 trap 'rm -rf "$T"' EXIT HUP INT TERM
+fail() { echo "FAIL: $*" >&2; exit 1; }
 BIN="$T/bin"; OPTIONS="$T/ppp"; SYS_NET="$T/sys/class/net"
 LOG="$T/commands.log"; NVRAM_LOG="$T/nvram.log"; RUN_SCRIPT="$T/mwan-test.sh"
 mkdir -p "$BIN" "$OPTIONS" "$SYS_NET/eth3"
@@ -70,7 +71,6 @@ reset() {
   export TEST_USER=normal-user TEST_PASS=normal-pass TEST_MTU=1492 TEST_MRU=1492
 }
 run() { set +e; sh "$RUN_SCRIPT" --rc-lifecycle-locked; RC=$?; set -e; }
-fail() { echo "FAIL: $*" >&2; exit 1; }
 
 reset; run
 [ "$RC" -eq 0 ] || fail "normal start status $RC"

@@ -1,3 +1,10 @@
+## 2026-12-04 — Define PPPoE lifecycle test failure helper before use
+
+- Exact PPPoE-MWAN workflow #47393264313 on source/test SHA 14483d7 and WAN route status workflow #47393264113 both passed preceding policy regressions, then failed immediately in `trunk/user/pppoe/tests/mwan_lifecycle.sh:54` with `fail: command not found`. The static production no-command assertion called fail() before the function was defined later in the file, so the intended PPPoE ash regression never ran.
+- Move the existing fail() test helper above its first use. No production behavior changes; this unblocks both workflows so they can exercise the actual no-command and startup/rollback cases.
+- Current legacy-wrapper exact-head run after the lock API mock update is pending on SHA 0806b397. MentoHUST Process regression #47392165116 remains PASS on source SHA 2fec93cc; exact XY-C1 #47392165092 on that source SHA was still building at last check.
+- Hardware/runtime L4 NOT VERIFIED.
+
 ## 2026-12-04 — Complete the legacy wrapper lifecycle test double
 
 - Exact legacy-wrapper run #47392977683 on 9a1b8ef passed both initial stale-PID assertions, then failed at the later transient SCUT NVRAM case. Its replacement process_lifecycle_mock.sh predated the current wrappers and lacked pl_lifecycle_lock_acquire/release; the wrapper returned 1 before reaching the intended NVRAM assertion.
