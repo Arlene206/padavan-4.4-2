@@ -1,3 +1,10 @@
+## 2026-12-04 — Firmware-update NTP rollback contract verified
+
+- Source/checker commit: `3793c87fb661173edeadf0e3e42a8321b56716a9`. The watchdog workflow's path filter now includes BusyBox `ntpd.c` for both push and pull requests.
+- Exact-SHA watchdog signal lifecycle #47379975412: PASS; all job steps completed successfully, including the NTP stop-before-start integration step that runs `scripts/check_watchdog_ntp_lifecycle.py`.
+- The 52 Actions runs triggered by that source SHA were 23 SUCCESS, 18 IN_PROGRESS, 11 QUEUED, zero failures at last poll. XY-C1 #47379975596 remained QUEUED. Parent XY-C1 #47377057451 has since completed SUCCESS (build, TRX verification and artifact upload).
+- Lifecycle conclusion remains: BusyBox `ntpd -qt` is a watchdog-owned one-shot child. Firmware abort restores the watchdog scheduler, not a standalone NTP daemon. Hardware L4 NOT VERIFIED.
+
 ## 2026-12-04 — Prove firmware-update NTP rollback is scheduler-owned
 
 - Audited `stop_misc()`, `refresh_ntp()`, BusyBox `ntpd_main()` and the two `OPT_q` completion branches. `stop_misc()` kills `ntpd`, but production only launches it as `/usr/sbin/ntpd -qt`; BusyBox exits after a successful clock-setting attempt (and its one-shot alarm bounds a failed attempt). It is not a persistent daemon.

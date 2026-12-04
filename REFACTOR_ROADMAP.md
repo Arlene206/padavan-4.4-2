@@ -1,13 +1,13 @@
-## 2026-12-04 — Firmware-update NTP rollback ownership checkpoint
+## 2026-12-04 — Firmware-update NTP rollback contract verified
 
-Parent main before this atomic source-contract update: `01c28eebe9a1a845b69ac02c99c355543075d052`; the production source parent is `3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+Source/checker commit: `3793c87fb661173edeadf0e3e42a8321b56716a9`. The NTP audit proved `stop_misc()` tears down only a watchdog-owned one-shot `ntpd -qt` child; BusyBox exits after its successful clock-set branches. Firmware abort restores `watchdog`, which owns future network-gated refreshes. No separate ntpd snapshot/restart is needed.
 
-- Audited the NTP lifecycle end-to-end: `stop_misc()` kills the watchdog-owned `ntpd` child; the sole production launcher uses BusyBox `-qt`. The `-q` client exits after successful time setting, and the watchdog is restarted on firmware-update abort to resume configured, network-gated attempts. No separate ntpd restore is correct.
-- Added a source comment and static regression contracts covering stop order, the unique `-qt` launch, both BusyBox successful exit paths, initial timer state, and watchdog timer → network check → NTP refresh flow. Added BusyBox `ntpd.c` to push and pull-request filters of the watchdog regression workflow.
-- Parent exact-main Process #47377057453, AP/router #47377057545, WAN route #47377057761 and NVRAM #47377057529 PASS. XY-C1 #47377057451: Build XY-C1, TRX verification and artifact upload PASS; whole run remained in post-run cleanup at last poll. New exact-SHA watchdog check pending.
-- Earlier firewall callback slice #47348052745 and XY-C1 #47348052777 PASS on its recorded source. Hardware/router L4 remains NOT VERIFIED.
+- Exact-SHA Watchdog signal lifecycle #47379975412 PASS; the NTP lifecycle checker and integration contracts all passed.
+- At last poll, 52 runs for this SHA: 23 completed SUCCESS, 18 IN_PROGRESS, 11 QUEUED, zero failures. XY-C1 #47379975596 was QUEUED.
+- Previous production SHA `3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01`: Process #47377057453, AP/router #47377057545, WAN route #47377057761, NVRAM #47377057529 and XY-C1 #47377057451 PASS. Firewall callback #47348052745 and XY-C1 #47348052777 PASS on its recorded source.
+- Hardware/router L4 remains NOT VERIFIED.
 
-Next: inspect watchdog-signal stability Actions for the resulting exact main SHA, then continue with an independent, source-backed production defect.
+Next: inspect remaining exact-SHA CI, particularly XY-C1; then continue with a separate source-backed production defect.
 
 
 ---

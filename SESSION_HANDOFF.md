@@ -4,43 +4,39 @@ Continue as the same autonomous main-branch developer. Restore startup protocol 
 
 ## Current repository state
 
-- Parent main before this atomic NTP lifecycle contract update: `01c28eebe9a1a845b69ac02c99c355543075d052`. Its production source parent is `3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01`.
+- Latest source + regression commit: `3793c87fb661173edeadf0e3e42a8321b56716a9` (`test(watchdog): prove one-shot NTP rollback ownership`). This documentation refresh is a separate docs-only descendant.
+- Previous source baseline before that commit: `3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only, unchanged.
-- This update adds no new service behavior. It documents and regression-checks the existing watchdog-owned, one-shot NTP lifecycle; fetch current main to resolve the resulting commit SHA.
-- All prior changes described below are already ancestors of the parent main. No physical router was tested; hardware/runtime L4 remains NOT VERIFIED.
+- No production service behavior changed in the NTP audit. No physical router was tested; hardware/runtime L4 remains NOT VERIFIED.
 
 ## Firmware-update NTP rollback audit — completed
 
 - `services.c:stop_misc()` stops `ntpd` before `watchdog`.
 - The only production watchdog NTP launcher uses `/usr/sbin/ntpd -qt`. BusyBox documents `-q` as quit-after-clock-set and both successful state-machine paths call the step hook and exit; the one-shot client is not a persistent daemon.
 - The watchdog owns the periodic/network-gated retry schedule (`ntpc_timer` starts at `-1`). Firmware abort already restores the watchdog with `start_watchdog()`; that restarts the scheduler. Starting another `ntpd` from rollback would bypass the owner and risk overlap.
-- Therefore no separate NTP process snapshot or restart was added. The rollback comment in `rc.c`, checker assertions for `stop_misc()` → `-qt` launch → BusyBox one-shot exits → watchdog timer retry, and the watchdog workflow's path filter for BusyBox `ntpd.c` codify the proof.
+- No separate NTP process snapshot or restart was added. The rollback comment in `rc.c`, checker assertions for `stop_misc()` → `-qt` launch → BusyBox one-shot exits → watchdog timer retry, and the watchdog workflow's path filter for BusyBox `ntpd.c` codify the proof.
 
-## Exact CI evidence for the parent production SHA
+## Exact CI evidence
 
-On `3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01`:
-- Process inventory #47377057453: PASS.
-- AP/router checked-consumer #47377057545: PASS.
-- WAN route status #47377057761: PASS.
-- NVRAM transaction audit #47377057529: PASS.
-- XY-C1 Firmware Validation #47377057451: Build XY-C1 PASS, Verify TRX output PASS, artifact upload PASS. At the last poll the workflow itself still showed IN_PROGRESS only in post-run cleanup; do not relabel the overall run completed unless re-polled.
-
-The new watchdog NTP lifecycle assertions are pending exact-SHA Actions for this update. Hardware/runtime L4 remains NOT VERIFIED.
+For source + regression SHA `3793c87fb661173edeadf0e3e42a8321b56716a9`:
+- Watchdog signal lifecycle #47379975412: PASS. The job completed every step, including NTP stop-before-start integration and the Python lifecycle checker.
+- At last poll, the 52 push workflows for this SHA had 23 completed SUCCESS, 18 IN_PROGRESS, 11 QUEUED, and zero failures. XY-C1 Firmware Validation #47379975596 was QUEUED; keep checking exact-SHA builds/Actions, and do not equate queued with passed.
+- Parent production SHA `3e3ad2e78819dac5ceeddcf136dadc7c9a25cf01`: Process inventory #47377057453, AP/router #47377057545, WAN route #47377057761, NVRAM #47377057529 all PASS. XY-C1 #47377057451 is now COMPLETED SUCCESS, including Build XY-C1, TRX verification and artifact upload.
+- Firewall snapshot callback: #47348052745 and XY-C1 #47348052777 PASS on the recorded earlier source.
+- Hardware/router runtime L4 remains NOT VERIFIED.
 
 ## Prior completed source work retained in ancestry
 
 - VPN shared xl2tpd stop/restore barrier: `607e04f`, checker follow-ups `3aa7166` and `76e7117`.
 - USB endpoint strict name/attribute validation: `ee55cac`; tri-state endpoint count and fail-closed hotplug metadata: `50d7c31`.
 - USB storage port-range workflow expectation correction: `0f08fb2`.
-- Firewall snapshot callback output bound: `7183674`; Firewall Startup Stability Regression #47348052745 and XY-C1 #47348052777 passed.
 - DHCP route ownership lock EINTR budget: production SHA `3e3ad2e`.
 
 ## Exact first action for the next GPT
 
-1. Fetch current `main` and the Actions triggered by its exact SHA. Confirm the watchdog-signal stability job ran the new `check_watchdog_ntp_lifecycle.py` assertions and passed.
-2. If it fails, inspect that exact job log, correct the regression/source contract, and make a new atomic expected-SHA commit; do not report unverified results.
-3. If it passes, proceed to a distinct caller-backed production defect. Keep hardware L4 explicitly unverified until a real router run occurs.
-4. Preserve the backup branch. Do not repeat the startup inventory unless a real branch/ref conflict requires it.
+1. Fetch current `main`; then check any still queued/in-progress Actions for source SHA `3793c87fb661173edeadf0e3e42a8321b56716a9`, especially XY-C1 #47379975596. Record actual conclusions and inspect any failures by exact job log.
+2. With the watchdog rollback contract now PASS, proceed to a distinct caller-backed production defect and keep its changes in a small atomic source/test commit.
+3. Keep hardware L4 explicitly unverified until a real router run occurs. Preserve the backup; do not repeat completed startup audits.
 
 ## Historical note
 
