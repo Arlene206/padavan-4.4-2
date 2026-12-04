@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <errno.h>
+#include <stddef.h>
 #include "file_presence_policy.h"
 static void test_regular_file_is_reported_present(void)
 {

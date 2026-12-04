@@ -1,3 +1,9 @@
+## 2026-12-04 — Fix NULL declaration in startup-script policy regression
+
+- Exact-head Mdev security run #47256839622 on b6dd67f reached the new file-presence regression after the preceding C policy tests passed, then failed compilation: NULL was undeclared because the test omitted <stddef.h>.
+- Added the standard header to file_presence_policy.c. The implementation logic and production source are unchanged; no local test result is claimed.
+- XY-C1 #47256839960 for b6dd67f was queued at last poll; the firmware Build/TRX/artifact steps remain unverified and must pass on the corrected exact SHA.
+
 ## 2026-12-04 — Propagate persistent boot-script inspection errors
 
 - check_if_file_exist() collapses every failed stat() into "file absent". PID 1 used this boolean for /etc/storage/started_script.sh, so EACCES, EIO and other unexpected errors silently skipped a configured script and did not degrade boot status.

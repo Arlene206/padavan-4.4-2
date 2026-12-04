@@ -6,41 +6,40 @@ Resume from live Git state. Implement source-backed fixes and regression checks,
 
 ## Live state before this checkpoint
 
-- Main parent: cabb502a76dcae123865bd878d5bf49756a0cc1d. This checkpoint adds checked persistent user startup-script presence detection; fetch main to resolve the new exact SHA.
+- Main parent: b6dd67f306291144863dfc84000f49e05ae48afd. This is a focused regression-test compile correction.
 - Frozen backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged and must remain untouched.
-- The previous signal-classification production change is fcd2c5d23a92bf0b898a43f0cf874dc8e91cf12c. Exact-head XY-C1 #47254746815 has now completed SUCCESS on that SHA: Build XY-C1, TRX verification and artifact upload all passed.
-- Descendant cabb502 validated the signal policy and handoff workflow: Mdev config security #47255267301, AI handoff docs #47255267352, workflow-size guard #47255267273, 802.1x event-loop safety #47255267410, and MiniUPnP regressions #47255267248/#47255267372/#47255267430 all completed SUCCESS.
-- XY-C1 #47255267376 on cabb502 completed host-only SUCCESS; firmware Build/TRX/artifact steps were SKIPPED because cabb502 changed workflow/docs only and contained no firmware source inputs. The fcd2c5d production SHA's XY-C1 run is the source-equivalent Build/TRX/upload evidence for the signal changes.
-- This checkpoint changes rc.c and common_ex.c, so require a new XY-C1 Build/TRX/artifact run on the new exact source SHA.
+- Parent b6dd67f adds the checked PID 1 persistent startup-script presence path in rc.c/common_ex.c, with a policy header, GNU89 test and source-contract coverage.
+- On exact SHA b6dd67f, Mdev security #47256839622 reached the new startup-script policy test after the earlier C tests passed. It failed to compile because the test uses NULL without including <stddef.h>. The production implementation compiled only in the later firmware job and is still pending; this is a test-only issue. Add <stddef.h> and rerun.
+- XY-C1 #47256839960 on b6dd67f was queued at last poll; it must complete Build XY-C1, TRX verification and artifact upload for this source SHA.
+- Earlier source SHA fcd2c5d passed XY-C1 #47254746815, including Build, TRX and upload.
 - Physical-router runtime L4 remains NOT VERIFIED.
 
 ## Work completed in this checkpoint
 
-- Found a silent boot-script detection failure: check_if_file_exist() returns false for every stat() error, not just ENOENT/ENOTDIR. PID 1 used it to decide whether to execute /etc/storage/started_script.sh, so EACCES/EIO and other unexpected inspection errors silently skipped a configured persistent user startup script while leaving boot status READY.
-- Added a status-returning regular-file check preserving legacy stat()/symlink-following semantics. Only ENOENT/ENOTDIR and non-regular targets are absence; other stat errors propagate, with EIO fallback if errno is missing.
-- PID 1 now logs unexpected inspection errors and merges them into the first boot-service status, while continuing firmware autostart and other independent boot work. The original boolean helper remains unchanged for unrelated callers.
-- Added GNU89/ASan/UBSan regression coverage for regular/non-regular targets, absent paths/parents, EACCES/EIO/no-errno, null output and invalid stat-result cases, plus central and inline source-contract assertions. No local test execution is claimed.
+- Added the missing standard definition header for NULL to file_presence_policy.c so the new regression source compiles under the workflow's GNU89/Werror flags.
+- No production source changed in this small test correction. No local test run is claimed; exact-head Actions must confirm it.
 
 ## Exact-head CI
 
-- Parent cabb502: Mdev security and its C regression suite/source checker PASS; AI docs, workflow size guard, 802.1x, and three MiniUPnP checks PASS.
-- Parent signal source fcd2c5d: XY-C1 #47254746815 PASS, including Build XY-C1, Verify TRX output and upload-artifact.
-- Parent cabb502 XY-C1 #47255267376 was host-only SUCCESS with build/artifact steps skipped because no firmware inputs changed. The next SHA changes firmware C sources and must have its own full XY-C1 run.
+- b6dd67f Mdev security #47256839622 failed at "Build and run PID 1 startup-script presence regression" with NULL undeclared; the compiler explicitly recommends <stddef.h>. Earlier Mdev C policy steps passed.
+- XY-C1 #47256839960 was queued when last checked; no Build/TRX/artifact result is asserted.
 - No hardware L4 claim.
 
 ## Current task / next priority
 
-1. Poll the new exact-head Mdev security and XY-C1 runs. Inspect any failed C test or source checker from its actual logs and fix only confirmed regressions.
-2. Require Build XY-C1, TRX verification and artifact upload to all pass on the new source-containing SHA before claiming firmware L3.
-3. Continue an independent RC/PID 1 or service startup-result propagation defect after this slice validates; do not repeat completed signal checks.
+1. Validate the small compile correction via a fresh exact-head Mdev security run and central/inline source checks.
+2. Poll XY-C1 for the source SHA and require Build, TRX and artifact upload all pass.
+3. Continue another independent RC/PID 1 startup-result propagation defect after CI confirms this fix.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and confirm frozen backup 72f4f157a084f8184b9597ca5bf334b8080e5807 remains unchanged.
-2. Poll Mdev security, AI handoff docs, process lifecycle and XY-C1 Actions for the live main SHA.
-3. Inspect real failure logs and verify same-SHA Build/TRX/artifact before any L3 claim; physical L4 remains separate.
+1. Fetch live main and confirm backup 72f4f157a084f8184b9597ca5bf334b8080e5807 remains frozen.
+2. Poll the new SHA's Mdev security, XY-C1 and AI handoff documentation runs.
+3. Inspect actual failure logs; require same-SHA firmware Build/TRX/artifact and keep physical L4 separate.
 
 ## Historical note
+
+
 
 
 
