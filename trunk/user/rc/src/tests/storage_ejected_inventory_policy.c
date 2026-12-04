@@ -129,6 +129,21 @@ main(void)
 	assert(!storage_ejected_mount_matches_disk("/dev/mmcblk0p0", "mmcblk0"));
 	assert(!storage_ejected_mount_matches_disk("/dev/mmcblk0p01", "mmcblk0"));
 	assert(!storage_ejected_mount_matches_disk("/dev/mmcblk0p1", "mmcblk1"));
+	assert(storage_ejected_mountpoint_depth("/") == 0);
+	assert(storage_ejected_mountpoint_depth("/media/usb") == 2);
+	assert(storage_ejected_mountpoint_depth("/media/usb/nested") == 3);
+	assert(storage_ejected_mountpoint_depth("/media//usb///nested/") == 3);
+	assert(storage_ejected_mountpoint_depth("relative/path") == 0);
+	assert(storage_ejected_mountpoint_precedes_unmount(
+		"/media/usb/nested", "/media/usb"));
+	assert(storage_ejected_mountpoint_precedes_unmount(
+		"/media/usb/nested/deep", "/media/usb/nested"));
+	assert(!storage_ejected_mountpoint_precedes_unmount(
+		"/media/usb", "/media/usb/nested"));
+	assert(!storage_ejected_mountpoint_precedes_unmount(
+		"/media/usb", "/media/other"));
+	assert(!storage_ejected_mountpoint_precedes_unmount(
+		"/media/usb", "/media/usb"));
 	assert(storage_ejected_may_unmount_device(1, 0));
 	assert(!storage_ejected_may_unmount_device(0, 0));
 	assert(!storage_ejected_may_unmount_device(1, -1));

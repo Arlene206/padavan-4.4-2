@@ -272,6 +272,43 @@ storage_ejected_disk_or_partition(const char *candidate, const char *disk,
 	return 1;
 }
 
+/*
+ * /proc/mounts is emitted in mount-creation order, which normally places a
+ * parent before later nested mounts. Unmounting in that order can leave the
+ * parent busy after the child is released. Sort staged entries by descending
+ * component depth; equal-depth entries retain their original order.
+ */
+static unsigned int
+storage_ejected_mountpoint_depth(const char *mountpoint)
+{
+	const char *p;
+	unsigned int depth = 0;
+
+	if (!mountpoint || mountpoint[0] != '/')
+		return 0;
+
+	p = mountpoint + 1;
+	while (*p) {
+		while (*p == '/')
+			p++;
+		if (!*p)
+			break;
+		depth++;
+		while (*p && *p != '/')
+			p++;
+	}
+
+	return depth;
+}
+
+static int
+storage_ejected_mountpoint_precedes_unmount(const char *candidate,
+					    const char *current)
+{
+	return storage_ejected_mountpoint_depth(candidate) >
+	       storage_ejected_mountpoint_depth(current);
+}
+
 static int
 storage_ejected_mount_matches_disk(const char *device, const char *disk)
 {

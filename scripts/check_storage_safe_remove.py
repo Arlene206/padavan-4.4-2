@@ -483,6 +483,29 @@ require("storage_stage_unmount_mounts(&mounts)" in count and
         "free_storage_unmount_mounts(mounts)" in count,
         "final mount count must use the complete parsed mount inventory")
 
+# Nested mounts must be released before their parent; a parent-first scan can
+# leave the parent busy after the child is unmounted without retrying it.
+mount_order_policy = body(
+    ejected_policy, "storage_ejected_mountpoint_precedes_unmount("
+)
+require("storage_ejected_mountpoint_depth(" in mount_order_policy and
+        "storage_ejected_mountpoint_depth(candidate) >" in mount_order_policy,
+        "mount release ordering must compare path depth")
+for collector in (
+        body(storage, "storage_stage_unmount_mounts("),
+        body(storage, "umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps)"),
+):
+    require("insert_position = &head;" in collector and
+            "storage_ejected_mountpoint_precedes_unmount(" in collector and
+            "entry->next = *insert_position;" in collector and
+            "*insert_position = entry;" in collector and
+            "tail->next = entry" not in collector,
+            "all staged storage mount inventories must be ordered deepest-first")
+require("storage_ejected_mountpoint_precedes_unmount(" in ejected_policy_test and
+        '"/media/usb/nested", "/media/usb"' in ejected_policy_test and
+        '"/media/usb", "/media/usb/nested"' in ejected_policy_test,
+        "GNU89 regression must cover child-before-parent mount ordering")
+
 # A physical unplug notification is delivered after /proc/partitions no
 # longer lists the device. Stop dependent daemons before unmounting stale
 # paths, then restore them only when other storage mounts remain.

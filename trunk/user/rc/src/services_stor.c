@@ -4727,11 +4727,12 @@ umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps)
 	int mount_read_error, mount_close_error, mount_parse_error;
 	int has_ejected_mounts, has_ejected_swaps, stop_status, rollback_status;
 	int mount_count, start_status, home_status;
-	struct storage_ejected_mount_entry *head, *tail, *entry;
+	struct storage_ejected_mount_entry *head, *entry;
+	struct storage_ejected_mount_entry **insert_position;
 	struct storage_ejected_partition_entry *partitions = NULL;
 	struct storage_ejected_swap_entry *swaps = NULL, *swap_entry;
 
-	head = tail = NULL;
+	head = NULL;
 	procpt = fopen(PROC_MOUNTS_FILE, "r");
 	if (!procpt) {
 		saved_errno = errno ? errno : EIO;
@@ -4764,12 +4765,13 @@ umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps)
 		}
 		strcpy(entry->device, devname);
 		strcpy(entry->mountpoint, mpname);
-		entry->next = NULL;
-		if (tail)
-			tail->next = entry;
-		else
-			head = entry;
-		tail = entry;
+		insert_position = &head;
+		while (*insert_position &&
+		       !storage_ejected_mountpoint_precedes_unmount(
+			       mpname, (*insert_position)->mountpoint))
+			insert_position = &(*insert_position)->next;
+		entry->next = *insert_position;
+		*insert_position = entry;
 	}
 	mount_read_error = ferror(procpt);
 	mount_close_error = (fclose(procpt) != 0);
@@ -5038,7 +5040,8 @@ storage_stage_unmount_mounts(struct storage_unmount_mount_entry **staged)
 	FILE *procpt;
 	char line[512], devname[32], mpname[256];
 	int mount_read_error, mount_close_error, mount_parse_error;
-	struct storage_unmount_mount_entry *head, *tail, *entry;
+	struct storage_unmount_mount_entry *head, *entry;
+	struct storage_unmount_mount_entry **insert_position;
 
 	if (!staged) {
 		errno = EINVAL;
@@ -5053,7 +5056,7 @@ storage_stage_unmount_mounts(struct storage_unmount_mount_entry **staged)
 		return -1;
 	}
 
-	head = tail = NULL;
+	head = NULL;
 	mount_parse_error = 0;
 	while (fgets(line, sizeof(line), procpt)) {
 		if (storage_ejected_parse_mount_line(line, devname, sizeof(devname),
@@ -5071,12 +5074,13 @@ storage_stage_unmount_mounts(struct storage_unmount_mount_entry **staged)
 		}
 		strcpy(entry->device, devname);
 		strcpy(entry->mountpoint, mpname);
-		entry->next = NULL;
-		if (tail)
-			tail->next = entry;
-		else
-			head = entry;
-		tail = entry;
+		insert_position = &head;
+		while (*insert_position &&
+		       !storage_ejected_mountpoint_precedes_unmount(
+			       mpname, (*insert_position)->mountpoint))
+			insert_position = &(*insert_position)->next;
+		entry->next = *insert_position;
+		*insert_position = entry;
 	}
 
 	mount_read_error = ferror(procpt);
