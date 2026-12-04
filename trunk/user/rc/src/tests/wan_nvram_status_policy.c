@@ -9,8 +9,10 @@
 struct fake_param_copy {
 	int fail_at;
 	int failure_status;
+	int second_fail_at;
+	int second_failure_status;
 	unsigned int calls;
-	char copied[4][16];
+	char copied[32][32];
 };
 
 static int
@@ -19,10 +21,12 @@ fake_set_param(void *opaque, const char *param_name)
 	struct fake_param_copy *fake = (struct fake_param_copy *)opaque;
 	unsigned int index = fake->calls++;
 
-	assert(index < 4);
+	assert(index < 32);
 	snprintf(fake->copied[index], sizeof(fake->copied[index]), "%s", param_name);
 	if ((int)index == fake->fail_at)
 		return fake->failure_status;
+	if ((int)index == fake->second_fail_at)
+		return fake->second_failure_status;
 	return 0;
 }
 
@@ -58,6 +62,44 @@ test_required_param_sequence_stops_at_first_error(void)
 	assert(strcmp(fake.copied[2], "gateway") == 0);
 	assert(fake.copied[3][0] == '\0');
 }
+
+static void
+test_all_param_sequence_attempts_every_write_and_preserves_first_error(void)
+{
+	static const char *const params[] = {
+		"wanx_ipaddr", "wanx_netmask", "wanx_route_err", "manv_mtu_err"
+	};
+	struct fake_param_copy fake;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.fail_at = 1;
+	fake.failure_status = EACCES;
+	fake.second_fail_at = 3;
+	fake.second_failure_status = ENOSPC;
+	assert(rc_wan_nvram_set_all_params(params, 4, fake_set_param, &fake) == EACCES);
+	assert(fake.calls == 4);
+	assert(strcmp(fake.copied[0], "wanx_ipaddr") == 0);
+	assert(strcmp(fake.copied[1], "wanx_netmask") == 0);
+	assert(strcmp(fake.copied[2], "wanx_route_err") == 0);
+	assert(strcmp(fake.copied[3], "manv_mtu_err") == 0);
+}
+
+
+static void
+test_all_param_sequence_validates_before_writing(void)
+{
+	static const char *const invalid_params[] = { "wanx_ipaddr", "" };
+	struct fake_param_copy fake;
+
+	memset(&fake, 0, sizeof(fake));
+	assert(rc_wan_nvram_set_all_params(
+		invalid_params, 2, fake_set_param, &fake) == EINVAL);
+	assert(rc_wan_nvram_set_all_params(
+		invalid_params, 2, NULL, &fake) == EINVAL);
+	assert(rc_wan_nvram_set_all_params(NULL, 1, fake_set_param, &fake) == EINVAL);
+	assert(fake.calls == 0);
+}
+
 
 static void
 test_invalid_required_param_arguments_fail_closed(void)
@@ -2783,6 +2825,8 @@ main(void)
 	test_internet_loss_action_propagates_nvram_read_errors();
 	test_successful_required_param_sequence();
 	test_required_param_sequence_stops_at_first_error();
+	test_all_param_sequence_attempts_every_write_and_preserves_first_error();
+	test_all_param_sequence_validates_before_writing();
 	test_invalid_required_param_arguments_fail_closed();
 	test_checked_read_accepts_present_and_absent_values();
 	test_checked_integer_parser_rejects_malformed_and_overflow();

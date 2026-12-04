@@ -1024,17 +1024,21 @@ reset_man_vars_status(void)
 		"wanx_err", "wanx_route_err", "wanx_mtu_err",
 		"manv_err", "manv_route_err", "manv_mtu_err"
 	};
-	int status;
+	int empty_status, zero_status;
 
-	status = rc_wan_nvram_set_required_params(
+	/*
+	 * These are independent cleanup groups. Attempt the error-marker reset
+	 * even if clearing a route snapshot field fails, then return the first
+	 * error so WAN activation remains blocked.
+	 */
+	empty_status = rc_wan_nvram_set_all_params(
 		empty_params, (unsigned int)(sizeof(empty_params) / sizeof(empty_params[0])),
 		set_nvram_named_value_status, "");
-	if (status != 0)
-		return status;
-
-	return rc_wan_nvram_set_required_params(
+	zero_status = rc_wan_nvram_set_all_params(
 		zero_params, (unsigned int)(sizeof(zero_params) / sizeof(zero_params[0])),
 		set_nvram_named_value_status, "0");
+
+	return empty_status != 0 ? empty_status : zero_status;
 }
 
 void
@@ -1188,6 +1192,7 @@ static int
 reset_wan_vars_status(void)
 {
 	int unit, wan_proto, proto_status;
+	int wan_clear_status, man_reset_status;
 	int manual_endpoint_enabled = 0, manual_pppoe_enabled = 0;
 	char mac_buf[24];
 	char man_addr[INET_ADDRSTRLEN] = "0.0.0.0";
@@ -1229,13 +1234,20 @@ reset_wan_vars_status(void)
 	wan_vars_reset_status = 0;
 	unit = 0;
 
-	proto_status = clear_wan_state_status();
-	if (proto_status != 0) {
+	/*
+	 * Clear both independent runtime-state groups before deciding whether the
+	 * reset can proceed. A failed WAN0 write must not leave old MAN/virtual
+	 * IPTV route snapshots or DHCP retry markers behind.
+	 */
+	wan_clear_status = clear_wan_state_status();
+	man_reset_status = reset_man_vars_status();
+	if (wan_clear_status != 0) {
+		proto_status = wan_clear_status;
 		reset_failure_context = "WAN/VPN runtime state";
 		goto reset_failed;
 	}
-	proto_status = reset_man_vars_status();
-	if (proto_status != 0) {
+	if (man_reset_status != 0) {
+		proto_status = man_reset_status;
 		reset_failure_context = "MAN/virtual IPTV route snapshot";
 		goto reset_failed;
 	}

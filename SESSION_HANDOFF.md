@@ -1,29 +1,43 @@
 # Cross-session execution mandate
 
-Continue on `main` using small atomic commits, exact-SHA Actions checks, and durable handoffs. The backup branch is frozen; never force-push.
+Continue on `main` with atomic commits, exact-SHA Actions verification and durable handoffs. The backup branch is frozen. Never force-push.
 
 ## Repository state
 
-- Current parent before this cleanup: `706c0298ba09e2b6f509df758374e37b922d8bbf`.
+- Parent before the current WAN retry-cleanup follow-up: `3c57f36ff959d31992dfcc998709b967c990e7d2`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged.
-- Legacy PR #1 is closed; useful CA bootstrap/HMAC work was superseded and ported to main.
-- EAPOL rollback checker completed: Process #47299876056 and AI docs #47299876036 passed on `0e51f949`.
-- SS tunnel missing-helper stop fix completed in production commit `13975d63a60185abfafbd734127406137d61bae1`: success only on confirmed ABSENT; RUNNING returns EBUSY; UNKNOWN/invalid states fail closed. Exact downstream checks passed: Process #47301341729 on `d233a4b`, Shadowsocks #47301164557 on `d347fb6`, AI docs #47301164512 on `d347fb6`; XY-C1 #47300670166 on `13975d6` passed Build, TRX verification and artifact upload (L3 for that production tree). Physical L4 remains NOT VERIFIED.
-- VSFTPD workflow dependency path fix completed in `706c0298ba09e2b6f509df758374e37b922d8bbf`: shared storage stop policy header and test are now included in push and pull_request path filters. Exact-head VSFTPD #47303611508 SUCCESS. On the same SHA, AI docs #47303611385, workflow-size #47303611422, 802.1x #47303611552, MiniUPnP select #47303611499, UDP #47303611380 and NFQUEUE #47303611386 all SUCCESS.
+- EAPOL rollback checker passed on `0e51f949` (Process #47299876056 and AI docs #47299876036).
+- Legacy `ss-tunnel` missing-helper stop guard is in production commit `13975d6`: success only on confirmed ABSENT, RUNNING → EBUSY, UNKNOWN/invalid fail closed. Process #47301341729, Shadowsocks #47301164557 and AI docs #47301164512 passed; XY-C1 #47300670166 passed Build/TRX/artifact on that product SHA (L3 verified for that tree; hardware L4 not verified).
+- VSFTPD shared-storage policy dependency path filters completed in `706c029`; VSFTPD #47303611508 and its sibling AI/docs/size/802.1x/MiniUPnP runs passed.
+- Service stop aggregation comment cleanup `740a871` passed Process #47304370436 and AI docs #47304370489.
+- WAN DHCP retry marker teardown fix: `cebab2080fd6741dc210f9eeeff3ccd22a308f70` separated best-effort stats from mandatory control-marker clears and added a regression that attempts every key; checker corrections `294201c`, `ddd09be`, `3c57f36` followed.
+- Latest exact current WAN validation on `3c57f36ff959d31992dfcc998709b967c990e7d2`: WAN route status #47306568247 SUCCESS, WAN DHCP callback #47306568017 SUCCESS, XY-C1 #47306568235 SUCCESS. XY-C1 Build, TRX verification and artifact upload passed on that exact SHA. The checker-only descendants do not change production inputs.
 
-## Active cleanup — correct service stop aggregation comment
+## Active P1 — attempt all independent WAN cleanup groups before aborting reset
 
-Reviewed all `stop_*` declarations in `rc.h` and definitions in `services.c`; none are void-returning. Every service stop invoked by `stop_services()` is passed to `record_service_stop_status()`, which attempts remaining independent stops and preserves the first failure. The old trailing comment incorrectly claimed that remaining hooks still exposed void APIs. This slice only replaces that stale comment with the actual aggregation contract; no runtime behavior changes.
+Review of `net_wan.c` found two related fail-closed cleanup gaps:
+
+1. `reset_wan_vars_status()` returned immediately after `clear_wan_state_status()` failed. That skipped the independent `reset_man_vars_status()` cleanup, leaving stale `wanx_*`/`manv_*` route snapshots and retry markers even though the reset was already aborting.
+2. `reset_man_vars_status()` itself stopped at the first failed empty-snapshot write and never attempted its separate zero-valued DHCP retry/error-marker group (`wanx_err/route_err/mtu_err`, `manv_err/route_err/mtu_err`).
+
+The current slice introduces a validated attempt-all named-parameter policy, makes both MAN clear groups run while preserving the first error, and makes the outer reset run both independent clear phases before first-error gating. Protocol staging still never occurs if either phase failed. A focused GNU89 regression covers all-write attempts, multiple failures and input validation; source checker asserts cleanup ordering and all six retry-marker keys.
+
+## Exact-head Actions / validation boundary
+
+- On `3c57f36`: WAN route status #47306568247 SUCCESS; WAN DHCP callback #47306568017 SUCCESS; XY-C1 #47306568235 SUCCESS including Build XY-C1, TRX verification and artifact upload.
+- Parent WAN run `294201c` initially failed due stale attempt-all source assertions; the checker was then corrected through `ddd09be` and `3c57f36`, with the latest exact-head runs passing.
+- The current cleanup fix commit needs exact-head WAN route, WAN DHCP callback, Process/sibling Actions and XY-C1 checks. No local compiler/test execution is available. Hardware L4 is NOT VERIFIED.
 
 ## Exact first actions for the next session
 
-1. Inspect the exact-head Process lifecycle run for this comment-only service cleanup and verify the AI docs/workflow-size guards on its SHA. No source behavior changed.
-2. Continue the caller-backed P1 service/PID1 review, starting with unreviewed stop/start call paths and their checked return status; do not repeat the completed PID identity, tri-state inventory, signal reaper, EAPOL, or SS tunnel audits.
-3. Re-fetch live `main` before every write; create one full Git tree and commit per logical task, update main with non-forced expected-SHA compare-and-swap, and never touch the frozen backup.
+1. Inspect exact-head WAN route status and WAN DHCP callback Actions for the current cleanup change. Confirm the new named-parameter policy regression and the checker ordering contract pass.
+2. Inspect exact-head XY-C1 Build, TRX verification and artifact upload; record L3 only if all three pass on this precise production-input SHA.
+3. Continue with a distinct storage hotplug/service-enable source-contract regression from earlier failures only if a current workflow run reproduces it; old #472828 failures are historical and must not be treated as current.
+4. Re-fetch main before each write; create one complete Git tree and commit per logical task; update main with non-forced expected-SHA compare-and-swap; never touch the frozen backup.
 
 ## Validation limits
 
-The SS tunnel production SHA has L3 Build/TRX/artifact evidence. The VSFTPD dependency-filter update has exact-head Actions PASS. This cleanup awaits its own workflow checks. No local compiler execution or physical-router L4 is claimed.
+No local compile/test or physical-router L4 result is claimed. WAN fix awaits exact-head Actions; PENDING is not PASS.
 
 ## Historical note
 

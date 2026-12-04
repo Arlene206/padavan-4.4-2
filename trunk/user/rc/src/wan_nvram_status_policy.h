@@ -628,6 +628,34 @@ rc_wan_nvram_set_required_params(const char *const *param_names,
 }
 
 
+static inline int
+rc_wan_nvram_set_all_params(const char *const *param_names,
+			    unsigned int count,
+			    rc_wan_nvram_param_set_fn set_param,
+			    void *context)
+{
+	unsigned int i;
+	int status, first_status = 0;
+
+	if ((!param_names && count != 0) || !set_param)
+		return EINVAL;
+
+	/* Validate the complete cleanup list before mutating any key. */
+	for (i = 0; i < count; ++i) {
+		if (!param_names[i] || !param_names[i][0])
+			return EINVAL;
+	}
+
+	for (i = 0; i < count; ++i) {
+		status = set_param(context, param_names[i]);
+		if (first_status == 0 && status != 0)
+			first_status = status;
+	}
+
+	return first_status;
+}
+
+
 struct rc_wan_nvram_value {
 	const char *param_name;
 	const char *value;

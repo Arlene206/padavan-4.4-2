@@ -1,3 +1,14 @@
+## 2026-12-04 — Attempt all independent WAN cleanup groups before reset abort
+
+- Parent: `3c57f36ff959d31992dfcc998709b967c990e7d2`; `net_wan.c`, shared WAN NVRAM policy, GNU89 regression, source checker, handoff and log updated atomically.
+- `reset_wan_vars_status()` previously returned immediately when the primary WAN/VPN runtime-state clear failed, skipping independent MAN/virtual-IPTV route snapshot and retry-marker cleanup. A stale MAN retry marker could therefore survive an aborted reset.
+- `reset_man_vars_status()` also used a first-error setter for its empty route-snapshot group, so a failed snapshot write prevented the later zero-valued `wanx_*`/`manv_*` retry markers from even being attempted.
+- Added `rc_wan_nvram_set_all_params()`: validates the complete key list, attempts every write, and returns the first error. MAN snapshot and marker groups both run; the outer reset now attempts WAN and MAN clear groups before first-error gating, and still blocks protocol staging when either fails.
+- Added an injected-writer regression for all writes, two simultaneous failures and first-error preservation, plus invalid-list validation. Updated source contract to require cleanup order and all six retry markers. No local compiler is available; exact-head WAN Actions and XY-C1 required.
+- Parent exact-source validation on `3c57f36`: WAN route #47306568247, WAN DHCP callback #47306568017 and XY-C1 #47306568235 all SUCCESS; Build/TRX/artifact all passed on that exact SHA. Hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-04 — Correct stale stop-service aggregation comment
 
 - Parent: `706c0298ba09e2b6f509df758374e37b922d8bbf`; `services.c` comment plus handoff/log checkpoint, no runtime behavior change.

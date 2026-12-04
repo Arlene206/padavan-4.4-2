@@ -818,7 +818,10 @@ empty_man_keys = (
     '"manv_ipaddr"', '"manv_netmask"', '"manv_gateway"', '"manv_mtu"',
     '"manv_routes"', '"manv_routes_ms"', '"manv_routes_rfc"',
 )
-zero_man_keys = ('"wanx_err"', '"manv_err"')
+zero_man_keys = (
+    '"wanx_err"', '"wanx_route_err"', '"wanx_mtu_err"',
+    '"manv_err"', '"manv_route_err"', '"manv_mtu_err"',
+)
 for array_name, expected_keys in (("empty_params[] = {", empty_man_keys),
                                   ("zero_params[] = {", zero_man_keys)):
     start = man_reset.index(array_name)
@@ -829,9 +832,15 @@ for array_name, expected_keys in (("empty_params[] = {", empty_man_keys),
         position = values.find(marker, cursor)
         require(position >= 0, f"MAN snapshot reset missing/out of order: {marker}")
         cursor = position + len(marker)
-require("rc_wan_nvram_set_required_params(" in man_reset and
-        "set_nvram_named_value_status" in man_reset and "return status;" in man_reset,
-        "MAN/virtual IPTV clears must use checked first-error NVRAM writes")
+require(man_reset.count("rc_wan_nvram_set_all_params(") == 2 and
+        "set_nvram_named_value_status" in man_reset and
+        "empty_status != 0 ? empty_status : zero_status" in man_reset,
+        "MAN/virtual IPTV snapshot and retry-marker clears must both be attempted with first-error propagation")
+require("test_all_param_sequence_attempts_every_write_and_preserves_first_error" in nvram_policy_test and
+        "test_all_param_sequence_attempts_every_write_and_preserves_first_error();" in nvram_policy_test and
+        "test_all_param_sequence_validates_before_writing" in nvram_policy_test and
+        "rc_wan_nvram_set_all_params" in nvram_policy_test and "fake_set_param" in nvram_policy_test,
+        "attempt-all named-parameter cleanup needs an injected-writer regression")
 require("reset_man_vars_status();" in reset and
         'reset_failure_context = "MAN/virtual IPTV route snapshot";' in reset and
         "goto reset_failed;" in reset,
@@ -1202,11 +1211,20 @@ require("test_wan_statistics_clear_attempts_every_counter" in nvram_policy_test 
         "test_vpn_runtime_state_clear_attempts_every_key_and_preserves_first_error();" in nvram_policy_test,
         "WAN statistics/retry-marker/VPN runtime clears need registered attempt-all regressions")
 reset_state = body(wan, "reset_wan_vars_status(void)")
-require("proto_status = clear_wan_state_status();" in reset_state and
-        reset_state.index("proto_status = clear_wan_state_status();") <
-        reset_state.index("proto_status = reset_man_vars_status();") and
-        'reset_failure_context = "WAN/VPN runtime state";' in reset_state,
-        "WAN reset must stop before staging protocol settings if runtime markers cannot be cleared")
+wan_clear_at = reset_state.find("wan_clear_status = clear_wan_state_status();")
+man_reset_at = reset_state.find("man_reset_status = reset_man_vars_status();")
+first_cleanup_failure_gate = reset_state.find("if (wan_clear_status != 0)")
+second_cleanup_failure_gate = reset_state.find("if (man_reset_status != 0)")
+protocol_stage_at = reset_state.find('set_wan_unit_param_status(unit, "proto")')
+require(wan_clear_at >= 0 and man_reset_at > wan_clear_at and
+        first_cleanup_failure_gate > man_reset_at and
+        second_cleanup_failure_gate > first_cleanup_failure_gate and
+        protocol_stage_at > second_cleanup_failure_gate and
+        "proto_status = wan_clear_status;" in reset_state and
+        "proto_status = man_reset_status;" in reset_state and
+        'reset_failure_context = "WAN/VPN runtime state";' in reset_state and
+        'reset_failure_context = "MAN/virtual IPTV route snapshot";' in reset_state,
+        "WAN and MAN cleanup groups must both run before first-error gating and protocol staging")
 for signature, label in (
     ("stop_wan_ppp_locked(void)", "WAN PPP"),
     ("stop_wan_locked(void)", "WAN"),
