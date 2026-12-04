@@ -982,11 +982,32 @@ test_usb_printer_restore_postcondition_handles_device_removal(void)
 		0, (enum process_presence)99, PROCESS_PRESENCE_RUNNING, 0) == EIO);
 }
 
+static void
+test_group_restore_postcondition_preserves_launcher_failure(void)
+{
+	assert(firmware_update_service_restore_group_postcondition_status(
+		0, PROCESS_PRESENCE_RUNNING, 0) == 0);
+	/* A partially-live group must not conceal a failed orchestration step. */
+	assert(firmware_update_service_restore_group_postcondition_status(
+		EBUSY, PROCESS_PRESENCE_RUNNING, 0) == EBUSY);
+	assert(firmware_update_service_restore_group_postcondition_status(
+		-1, PROCESS_PRESENCE_RUNNING, 0) == -1);
+	assert(firmware_update_service_restore_group_postcondition_status(
+		0, PROCESS_PRESENCE_ABSENT, 0) == EIO);
+	assert(firmware_update_service_restore_group_postcondition_status(
+		0, PROCESS_PRESENCE_UNKNOWN, EACCES) == EACCES);
+	assert(firmware_update_service_restore_group_postcondition_status(
+		EBUSY, PROCESS_PRESENCE_UNKNOWN, EIO) == EBUSY);
+	assert(firmware_update_service_restore_group_postcondition_status(
+		0, (enum process_presence)99, 0) == EIO);
+}
+
 int
 main(void)
 {
 	test_only_previously_running_services_are_restored();
 	test_restore_postcondition_requires_confirmed_running_state();
+	test_group_restore_postcondition_preserves_launcher_failure();
 	test_usb_printer_restore_postcondition_handles_device_removal();
 	test_vpn_l2tp_snapshot_ignores_unrelated_shared_xl2tpd();
 	test_vpn_restore_requires_original_running_and_confirmed_current_absence();

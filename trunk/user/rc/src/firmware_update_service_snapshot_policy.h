@@ -163,6 +163,22 @@ firmware_update_service_restore_postcondition_status(
 }
 
 /*
+ * Some service slots represent a group, where RUNNING only proves that at
+ * least one member survived. Do not let a partial group mask a failed
+ * orchestration command; the launcher must succeed before group presence
+ * can satisfy the rollback postcondition.
+ */
+static inline int
+firmware_update_service_restore_group_postcondition_status(
+	int start_status, enum process_presence presence, int scan_error)
+{
+	if (start_status != 0)
+		return start_status;
+	return firmware_update_service_restore_postcondition_status(
+		0, presence, scan_error);
+}
+
+/*
  * USB printer workers are device-dependent: after rollback the user may have
  * unplugged the printer. Absence is acceptable only when device inspection
  * succeeds and the launch/stop operation itself did not fail.

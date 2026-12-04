@@ -2343,7 +2343,14 @@ jobs:
               "members[i] = process_inventory_scan(process_names[i], &process);", postscan
           )
           assert unknown_init < postscan_loop
-          assert "firmware_update_service_restore_postcondition_status(" in iptv_rollback
+          assert "firmware_update_service_restore_group_postcondition_status(" in iptv_rollback
+          for group_helper in (
+              "firmware_update_restore_shadowsocks_service",
+              "firmware_update_restore_frp_service",
+          ):
+              group_body = c_function_body(rc, group_helper)
+              assert "firmware_update_service_restore_group_postcondition_status(" in group_body
+          assert "test_group_restore_postcondition_preserves_launcher_failure();" in snapshot_test
           simple_restore_contracts = {
               "firmware_update_restore_shadowsocks_service": (
                   "firmware_update_start_shadowsocks()",

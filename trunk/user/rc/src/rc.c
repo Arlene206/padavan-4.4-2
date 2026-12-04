@@ -2537,7 +2537,7 @@ firmware_update_restore_iptv_service(
 	}
 	restored_presence = firmware_update_service_group_snapshot_presence(
 		members, sizeof(members) / sizeof(members[0]));
-	restore_status = firmware_update_service_restore_postcondition_status(
+	restore_status = firmware_update_service_restore_group_postcondition_status(
 		status, restored_presence, scan_error);
 	if (restore_status != 0)
 		logmessage(LOGNAME,
@@ -2732,7 +2732,7 @@ firmware_update_restore_frp_service(
 	status = firmware_update_start_frp();
 	/* Verify that the launcher actually restored the previously-live service. */
 	presence = firmware_update_frp_process_presence(&verify_error);
-	restore_status = firmware_update_service_restore_postcondition_status(
+	restore_status = firmware_update_service_restore_group_postcondition_status(
 		status, presence, verify_error);
 	if (restore_status != 0)
 		logmessage(LOGNAME,
@@ -3034,7 +3034,7 @@ firmware_update_restore_shadowsocks_service(
 	status = firmware_update_start_shadowsocks();
 	/* Verify that the launcher actually restored the previously-live service. */
 	presence = firmware_update_shadowsocks_process_presence(&verify_error);
-	restore_status = firmware_update_service_restore_postcondition_status(
+	restore_status = firmware_update_service_restore_group_postcondition_status(
 		status, presence, verify_error);
 	if (restore_status != 0)
 		logmessage(LOGNAME,
