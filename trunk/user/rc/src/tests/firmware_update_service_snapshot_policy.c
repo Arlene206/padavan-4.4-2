@@ -921,10 +921,42 @@ test_vpn_l2tp_snapshot_ignores_unrelated_shared_xl2tpd(void)
 		PROCESS_PRESENCE_UNKNOWN);
 }
 
+static void
+test_restore_postcondition_requires_confirmed_running_state(void)
+{
+	assert(firmware_update_service_restore_postcondition_status(
+		0, PROCESS_PRESENCE_RUNNING, 0) == 0);
+
+	/* A concurrent recovery may make the process live despite start failure. */
+	assert(firmware_update_service_restore_postcondition_status(
+		EIO, PROCESS_PRESENCE_RUNNING, 0) == 0);
+	assert(firmware_update_service_restore_postcondition_status(
+		-1, PROCESS_PRESENCE_RUNNING, 0) == 0);
+
+	/* A zero launcher result must not hide a daemon that never appeared. */
+	assert(firmware_update_service_restore_postcondition_status(
+		0, PROCESS_PRESENCE_ABSENT, 0) == EIO);
+	assert(firmware_update_service_restore_postcondition_status(
+		EBUSY, PROCESS_PRESENCE_ABSENT, 0) == EBUSY);
+	assert(firmware_update_service_restore_postcondition_status(
+		-1, PROCESS_PRESENCE_ABSENT, 0) == -1);
+
+	/* Unknown inventory is an error even when the launcher reports success. */
+	assert(firmware_update_service_restore_postcondition_status(
+		0, PROCESS_PRESENCE_UNKNOWN, EACCES) == EACCES);
+	assert(firmware_update_service_restore_postcondition_status(
+		0, PROCESS_PRESENCE_UNKNOWN, 0) == EIO);
+	assert(firmware_update_service_restore_postcondition_status(
+		EBUSY, PROCESS_PRESENCE_UNKNOWN, ENOENT) == ENOENT);
+	assert(firmware_update_service_restore_postcondition_status(
+		0, (enum process_presence)99, 0) == EIO);
+}
+
 int
 main(void)
 {
 	test_only_previously_running_services_are_restored();
+	test_restore_postcondition_requires_confirmed_running_state();
 	test_vpn_l2tp_snapshot_ignores_unrelated_shared_xl2tpd();
 	test_vpn_restore_requires_original_running_and_confirmed_current_absence();
 	test_optional_apps_restore_in_reverse_teardown_order();

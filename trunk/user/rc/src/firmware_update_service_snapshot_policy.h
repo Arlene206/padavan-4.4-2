@@ -2,6 +2,7 @@
 #define FIRMWARE_UPDATE_SERVICE_SNAPSHOT_POLICY_H
 
 #include <stddef.h>
+#include <errno.h>
 #include <process_inventory.h>
 
 /*
@@ -139,6 +140,24 @@ firmware_update_service_restore_action(
 	if (current_presence == PROCESS_PRESENCE_ABSENT)
 		return FIRMWARE_UPDATE_RESTORE_START;
 	return FIRMWARE_UPDATE_RESTORE_UNKNOWN;
+}
+
+/*
+ * A rollback is complete only when the previously-running daemon is observed
+ * again. A concurrent successful recovery wins over a launcher error; an
+ * absent or unobservable daemon must never be reported as restored.
+ */
+static inline int
+firmware_update_service_restore_postcondition_status(
+	int start_status, enum process_presence presence, int scan_error)
+{
+	if (presence == PROCESS_PRESENCE_RUNNING)
+		return 0;
+	if (presence == PROCESS_PRESENCE_UNKNOWN)
+		return scan_error > 0 ? scan_error : EIO;
+	if (presence == PROCESS_PRESENCE_ABSENT)
+		return start_status != 0 ? start_status : EIO;
+	return EIO;
 }
 
 /* A service group is active when any member is running; UNKNOWN poisons it. */

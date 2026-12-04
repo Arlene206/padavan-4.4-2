@@ -2273,6 +2273,19 @@ jobs:
           assert "PROCESS_PRESENCE_UNKNOWN" in restore_one
           assert "PROCESS_PRESENCE_RUNNING" in restore_one
           assert "firmware_update_service_restore_action(snapshot, slot, presence)" in restore_one
+          assert "start_status = start_service();" in restore_one
+          generic_launch = restore_one.index("start_status = start_service();")
+          generic_probe = restore_one.index("process_inventory_scan(process_name, &current)", generic_launch)
+          generic_postcondition = restore_one.index(
+              "firmware_update_service_restore_postcondition_status(", generic_probe
+          )
+          assert generic_launch < generic_probe < generic_postcondition
+          vpn_restore = rc.split("firmware_update_restore_vpn_service(", 1)[1].split(
+              "static void\\nfirmware_update_restore_shadowsocks_service", 1
+          )[0]
+          assert "presence = read_presence(&verify_error);" in vpn_restore
+          assert "firmware_update_service_restore_postcondition_status(" in vpn_restore
+          assert "test_restore_postcondition_requires_confirmed_running_state();" in snapshot_test
           assert "test_restore_action_requires_original_running_and_current_absence" in snapshot_test
           relay_helper = rc.split("firmware_update_start_pppoe_relay(void)", 1)[1].split(
               "static void\\nfirmware_update_restore_one_service", 1

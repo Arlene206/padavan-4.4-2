@@ -2320,7 +2320,7 @@ static int
 firmware_update_start_shadowsocks(void)
 {
 	enum process_presence presence;
-	int scan_error = 0, status;
+	int scan_error = 0, verify_error = 0, status, restore_status;
 
 	/* Keep the checked ss_enable gate; normalize only the documented
 	 * no-global-node result when all required startup stages succeeded. */
@@ -2379,7 +2379,7 @@ firmware_update_restore_one_service(
 {
 	struct process_snapshot current;
 	enum process_presence presence;
-	int scan_error, status;
+	int scan_error, start_status, restore_status;
 
 	enum firmware_update_service_restore_action action;
 
@@ -2400,11 +2400,22 @@ firmware_update_restore_one_service(
 	}
 
 	errno = 0;
-	status = start_service();
-	if (status != 0)
+	start_status = start_service();
+
+	/*
+	 * A successful launcher exit is not proof that the daemon survived
+	 * startup. Re-scan unconditionally; also accept concurrent recovery
+	 * when the launcher returned an error but the original process is live.
+	 */
+	presence = process_inventory_scan(process_name, &current);
+	scan_error = current.error;
+	process_snapshot_release(&current);
+	restore_status = firmware_update_service_restore_postcondition_status(
+		start_status, presence, scan_error);
+	if (restore_status != 0)
 		logmessage(LOGNAME,
-			   "firmware update abort could not restore %s (status=%d)",
-			   process_name, status);
+			   "firmware update abort could not restore %s (start=%d, state=%d, scan_error=%d, status=%d)",
+			   process_name, start_status, presence, scan_error, restore_status);
 }
 
 static void
@@ -2436,15 +2447,14 @@ firmware_update_restore_vpn_service(
 
 	errno = 0;
 	status = start_service();
-	if (status != 0) {
-		/* A concurrent recovery may have completed despite a nonzero start result. */
-		int verify_error = 0;
-		presence = read_presence(&verify_error);
-		if (presence != PROCESS_PRESENCE_RUNNING)
-			logmessage(LOGNAME,
-				   "firmware update abort could not restore %s (status=%d, errno=%d)",
-				   service_name, status, verify_error);
-	}
+	/* A zero launcher status is insufficient without a live VPN postcondition. */
+	presence = read_presence(&verify_error);
+	restore_status = firmware_update_service_restore_postcondition_status(
+		status, presence, verify_error);
+	if (restore_status != 0)
+		logmessage(LOGNAME,
+			   "firmware update abort could not restore %s (start=%d, state=%d, scan_error=%d, status=%d)",
+			   service_name, status, presence, verify_error, restore_status);
 }
 
 
