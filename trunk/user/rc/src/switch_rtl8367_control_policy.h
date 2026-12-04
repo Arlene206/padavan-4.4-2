@@ -15,6 +15,13 @@ switch_rtl8367_led_action_mode_is_valid(unsigned int mode)
 	return mode <= 11U;
 }
 
+/* The RTL8367 kernel accepts storm limits in the inclusive range 0..1024 Mbps. */
+static inline int
+switch_rtl8367_storm_rate_is_valid(unsigned int rate_mbps)
+{
+	return rate_mbps <= 1024U;
+}
+
 /* CLI WAN bridge mode accepts [0..8] and isolation mode accepts [0..3]. */
 static inline int
 switch_rtl8367_bridge_mode_args_are_valid(unsigned int bridge_mode,

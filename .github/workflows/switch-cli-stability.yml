@@ -957,7 +957,21 @@ jobs:
               assert function.index(guard) < function.index("rtl8367_ioctl("), signature
               assert "return -EINVAL;" in function, signature
 
-          # Storm rates and LED action modes are multi-valued selectors, not booleans.
+          # Storm limits are multi-valued (0..1024 Mbps), not booleans.
+          for signature in (
+              "int phy_storm_unicast_unknown(unsigned int storm_rate_mbps)",
+              "int phy_storm_multicast_unknown(unsigned int storm_rate_mbps)",
+              "int phy_storm_multicast(unsigned int storm_rate_mbps)",
+              "int phy_storm_broadcast(unsigned int storm_rate_mbps)",
+          ):
+              function = body(signature)
+              guard = "switch_rtl8367_storm_rate_is_valid(storm_rate_mbps)"
+              assert guard in function, signature
+              assert function.index(guard) < function.index("rtl8367_ioctl("), signature
+              assert "return -EINVAL;" in function, signature
+          assert "return rate_mbps <= 1024U;" in Path("trunk/user/rc/src/switch_rtl8367_control_policy.h").read_text()
+
+          # LED actions also remain multi-valued (0..11), not booleans.
           for signature, parameter in (
               ("int phy_storm_unicast_unknown(unsigned int storm_rate_mbps)", "storm_rate_mbps"),
               ("int phy_storm_multicast_unknown(unsigned int storm_rate_mbps)", "storm_rate_mbps"),

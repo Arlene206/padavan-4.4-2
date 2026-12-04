@@ -1,3 +1,10 @@
+## 2026-12-03 — Bound RTL8367 storm-rate selectors before ioctl
+
+- The RTL8367 kernel driver defines an inclusive storm-control input range of 0..1024 Mbps and rejects values above 1024. Its four control handlers otherwise receive the unsigned user value unchanged; the RC API had no matching pre-ioctl validation.
+- Added a shared multi-valued rate predicate and apply it to unknown-unicast, unknown-multicast, multicast and broadcast wrappers. Zero remains valid to preserve the existing kernel behavior; values above 1024 now fail with `-EINVAL` before device access.
+- Extended the GNU89 control-policy regression for 0, 1, 1024, 1025, 65535 and `UINT_MAX`. The Switch CLI workflow source contract checks all four guards precede ioctl while preserving rate selectors as multi-valued (not boolean).
+- Parent `e3d07fe66dbb06a8f419582dad4abd1edf15db1d`: VLAN rule ID policy/source/test committed; exact-head Actions still require a fresh poll before their final status can be recorded. This storm-rate slice requires new exact-head validation. Firmware L3 and physical-router L4 remain unverified.
+
 ## 2026-12-03 — Reject RTL8367 VLAN rule IDs outside the UAPI table
 
 - The RTL8367 UAPI defines exactly six VLAN rules (WAN_INET, WAN_IPTV and WAN_LAN1..LAN4). The upstream kernel handler rejects IDs above rule 5 before indexing its six-element rule arrays, but `phy_vlan_rule_set()` did not validate `rule_id` and unnecessarily issued an ioctl for arbitrary selectors.
