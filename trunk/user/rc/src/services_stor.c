@@ -4594,6 +4594,7 @@ storage_stage_ejected_partitions(struct storage_ejected_partition_entry **staged
 	FILE *procpt;
 	char line[512], device[32];
 	int parse_status, parse_error, read_error, close_status, close_error;
+	int header_seen;
 	struct storage_ejected_partition_entry *head, *tail, *entry;
 
 	if (!staged) {
@@ -4610,6 +4611,7 @@ storage_stage_ejected_partitions(struct storage_ejected_partition_entry **staged
 
 	head = tail = NULL;
 	parse_error = 0;
+	header_seen = 0;
 	while (fgets(line, sizeof(line), procpt)) {
 		parse_status = storage_ejected_parse_partition_line(line, device,
 								    sizeof(device));
@@ -4617,8 +4619,20 @@ storage_stage_ejected_partitions(struct storage_ejected_partition_entry **staged
 			parse_error = 1;
 			break;
 		}
+		if (parse_status == 2) {
+			if (header_seen) {
+				parse_error = 1;
+				break;
+			}
+			header_seen = 1;
+			continue;
+		}
 		if (parse_status == 0)
 			continue;
+		if (!header_seen) {
+			parse_error = 1;
+			break;
+		}
 		entry = (struct storage_ejected_partition_entry *)malloc(sizeof(*entry));
 		if (!entry) {
 			parse_error = 1;
@@ -4636,7 +4650,8 @@ storage_stage_ejected_partitions(struct storage_ejected_partition_entry **staged
 	read_error = ferror(procpt);
 	close_status = fclose(procpt);
 	close_error = (close_status != 0);
-	if (!storage_ejected_inventory_complete(read_error, close_error, parse_error)) {
+	if (!storage_ejected_partition_inventory_complete(
+			read_error, close_error, parse_error, header_seen)) {
 		logmessage("Storage", "incomplete %s before ejected-device cleanup (read error=%d, close error=%d, malformed/truncated row or allocation failure=%d); leaving mounts untouched",
 			   PROC_PARTITIONS_FILE, read_error, close_error, parse_error);
 		free_storage_ejected_partitions(head);

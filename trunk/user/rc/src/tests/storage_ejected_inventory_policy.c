@@ -65,7 +65,7 @@ main(void)
 						 mountpoint, sizeof(mountpoint)) != 0);
 
 	assert(storage_ejected_parse_partition_line("major minor  #blocks  name\n",
-						     partition_name, sizeof(partition_name)) == 0);
+						     partition_name, sizeof(partition_name)) == 2);
 	assert(storage_ejected_parse_partition_line("\n", partition_name,
 						     sizeof(partition_name)) == 0);
 	assert(storage_ejected_parse_partition_line("   8  1  976762584 sda1\n",
@@ -169,6 +169,11 @@ main(void)
 	assert(!storage_ejected_target_remove_complete(0, 0, -1, 0));
 	assert(!storage_ejected_target_remove_complete(0, 0, 3, -1));
 
+	assert(storage_ejected_partition_inventory_complete(0, 0, 0, 1));
+	assert(!storage_ejected_partition_inventory_complete(0, 0, 0, 0));
+	assert(!storage_ejected_partition_inventory_complete(1, 0, 0, 1));
+	assert(!storage_ejected_partition_inventory_complete(0, 1, 0, 1));
+	assert(!storage_ejected_partition_inventory_complete(0, 0, 1, 1));
 	assert(storage_ejected_inventory_complete(0, 0, 0));
 	assert(!storage_ejected_inventory_complete(1, 0, 0));
 	assert(!storage_ejected_inventory_complete(0, 1, 0));

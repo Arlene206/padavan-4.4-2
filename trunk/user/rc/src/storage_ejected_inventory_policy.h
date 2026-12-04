@@ -139,7 +139,7 @@ storage_ejected_signed_decimal_token(const char *token)
 	return storage_ejected_decimal_token(token);
 }
 
-/* Parse one complete /proc/partitions row: 1=data, 0=header/blank, -1=invalid. */
+/* Parse one complete /proc/partitions line: 2=header, 1=data, 0=blank, -1=invalid. */
 static int
 storage_ejected_parse_partition_line(const char *line, char *device,
 				     size_t device_size)
@@ -169,7 +169,7 @@ storage_ejected_parse_partition_line(const char *line, char *device,
 				return -1;
 		}
 		return storage_ejected_next_token(&cursor, ignored,
-						  sizeof(ignored)) == 0 ? 0 : -1;
+						  sizeof(ignored)) == 0 ? 2 : -1;
 	}
 
 	if (!storage_ejected_decimal_token(major))
@@ -215,6 +215,15 @@ storage_ejected_inventory_complete(int read_error, int close_error,
 				   int parse_error)
 {
 	return !read_error && !close_error && !parse_error;
+}
+
+/* An empty /proc/partitions stream is not evidence that every disk vanished. */
+static int
+storage_ejected_partition_inventory_complete(int read_error, int close_error,
+					     int parse_error, int header_seen)
+{
+	return storage_ejected_inventory_complete(read_error, close_error,
+						  parse_error) && header_seen;
 }
 
 static int

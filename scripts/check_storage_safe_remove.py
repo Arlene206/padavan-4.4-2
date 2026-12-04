@@ -511,6 +511,17 @@ require("storage_ejected_mountpoint_precedes_unmount(" in ejected_policy_test an
 # paths, then restore them only when other storage mounts remain.
 ejected_mount_parser = body(ejected_policy, "storage_ejected_parse_mount_line(")
 ejected_swap_parser = body(ejected_policy, "storage_ejected_parse_swap_line(")
+ejected_partition_parser = body(ejected_policy, "storage_ejected_parse_partition_line(")
+ejected_partition_stage = body(storage, "storage_stage_ejected_partitions(")
+require("return 2;" in ejected_partition_parser and
+        "if (parse_status == 2)" in ejected_partition_stage and
+        "if (!header_seen)" in ejected_partition_stage and
+        "storage_ejected_partition_inventory_complete(" in ejected_partition_stage,
+        "physical eject must reject missing, duplicate or out-of-order /proc/partitions headers")
+require("storage_ejected_partition_inventory_complete" in ejected_policy and
+        "storage_ejected_partition_inventory_complete(0, 0, 0, 1)" in ejected_policy_test and
+        "storage_ejected_partition_inventory_complete(0, 0, 0, 0)" in ejected_policy_test,
+        "partition inventory header-completeness regression missing")
 ejected_swap_device_parser = body(ejected_policy, "storage_ejected_swap_device_name(")
 ejected_disk_matcher = body(ejected_policy, "storage_ejected_disk_or_partition(")
 require(
