@@ -735,8 +735,13 @@ ddnsto_lifecycle_lock_path() { printf '%s\n' "$LOCK_FILE"; }
 # the lock-serialized process-only status query.
 (
 	command() { return 127; }
-	echo stopped > "$TEST_STATE"
-	if run_action unused status; then
+	ddnsto_lifecycle_lock_prepare() { :; }
+	ddnsto_lifecycle_lock_execute() { shift 2; "$@"; }
+	ddnsto_lifecycle_locked_action() {
+		[ "$1" = status ] || return 2
+		return 3
+	}
+	if ddnsto_lifecycle_lock_run status; then
 		no_command_status=0
 	else
 		no_command_status=$?
