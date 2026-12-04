@@ -105,6 +105,8 @@ def main() -> None:
         "wl_guest_wpa_mode", "rt_guest_wpa_mode",
         "wl_wep_x", "rt_wep_x", "wl_crypto", "rt_crypto",
         "wl_guest_crypto", "rt_guest_crypto",
+        "wl_wpa_psk", "rt_wpa_psk",
+        "wl_guest_wpa_psk", "rt_guest_wpa_psk",
     ):
         assert key in auth_snapshot, key
 
@@ -128,6 +130,17 @@ def main() -> None:
     assert "auth_snapshot.crypto" in auth_block
     assert "auth_snapshot.guest_crypto" in auth_block
     assert "test_nvram_read_status_distinguishes_absence_from_backend_failure" in test
+
+    psk_start = generator.index("//WPAPSK")
+    psk_end = generator.index("//DefaultKeyID", psk_start)
+    psk_output = generator[psk_start:psk_end]
+    psk_output_compact = "".join(psk_output.split())
+    assert "auth_snapshot.wpa_psk" in psk_output_compact
+    assert "auth_snapshot.guest_wpa_psk" in psk_output_compact
+    assert "nvram_wlan_get" not in psk_output
+    assert "ralink_config_wpa_psk_status(snapshot->wpa_psk)" in auth_snapshot_compact
+    assert "ralink_config_wpa_psk_status(snapshot->guest_wpa_psk)" in auth_snapshot_compact
+    assert "test_wpa_psk_snapshot_value_is_bounded_and_line_safe" in test
 
 
     assert "rt_country_code" in auth_snapshot

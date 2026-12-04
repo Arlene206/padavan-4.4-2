@@ -180,4 +180,25 @@ ralink_config_mii_vlan_enabled_status(int mode_status, int is_ap_mode,
     return 0;
 }
 
+
+#define RALINK_CONFIG_WPA_PSK_MAX_LENGTH 64U
+
+static inline int
+ralink_config_wpa_psk_status(const char *value)
+{
+    size_t length = 0;
+
+    if (!value)
+        return EINVAL;
+    while (value[length] != '\0') {
+        if (value[length] == '\r' || value[length] == '\n')
+            return EINVAL;
+        if (length >= RALINK_CONFIG_WPA_PSK_MAX_LENGTH)
+            return ENAMETOOLONG;
+        ++length;
+    }
+    return 0;
+}
+
 #endif /* RALINK_CONFIG_MODE_POLICY_H */
+

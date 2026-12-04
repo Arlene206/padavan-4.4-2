@@ -698,6 +698,7 @@ failed:
 
 
 #define RALINK_AUTH_SELECTOR_SIZE 32
+#define RALINK_WPA_PSK_SIZE (RALINK_CONFIG_WPA_PSK_MAX_LENGTH + 1U)
 
 typedef struct {
 	char auth_mode[RALINK_AUTH_SELECTOR_SIZE];
@@ -707,6 +708,8 @@ typedef struct {
 	int wep_x;
 	char crypto[RALINK_AUTH_SELECTOR_SIZE];
 	char guest_crypto[RALINK_AUTH_SELECTOR_SIZE];
+	char wpa_psk[RALINK_WPA_PSK_SIZE];
+	char guest_wpa_psk[RALINK_WPA_PSK_SIZE];
 	char country_code_2g[RALINK_AUTH_SELECTOR_SIZE];
 	char country_code_5g[RALINK_AUTH_SELECTOR_SIZE];
 	char mac_mode[RALINK_AUTH_SELECTOR_SIZE];
@@ -879,6 +882,18 @@ ralink_config_auth_snapshot_status(int is_aband,
 		status = ralink_config_snapshot_text(
 			&transaction, is_aband ? "wl_guest_crypto" : "rt_guest_crypto",
 			snapshot->guest_crypto, sizeof(snapshot->guest_crypto));
+	if (status == 0)
+		status = ralink_config_snapshot_text(
+			&transaction, is_aband ? "wl_wpa_psk" : "rt_wpa_psk",
+			snapshot->wpa_psk, sizeof(snapshot->wpa_psk));
+	if (status == 0)
+		status = ralink_config_snapshot_text(
+			&transaction, is_aband ? "wl_guest_wpa_psk" : "rt_guest_wpa_psk",
+			snapshot->guest_wpa_psk, sizeof(snapshot->guest_wpa_psk));
+	if (status == 0)
+		status = ralink_config_wpa_psk_status(snapshot->wpa_psk);
+	if (status == 0)
+		status = ralink_config_wpa_psk_status(snapshot->guest_wpa_psk);
 	if (status == 0)
 		status = ralink_config_snapshot_text(
 			&transaction, "rt_country_code",
@@ -1566,9 +1581,9 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	//PMKCachePeriod
 	fprintf(fp, "PMKCachePeriod=%d\n", 10);
 
-	//WPAPSK
-	fprintf(fp, "WPAPSK%d=%s\n", 1, nvram_wlan_get(is_aband, "wpa_psk"));
-	fprintf(fp, "WPAPSK%d=%s\n", 2, nvram_wlan_get(is_aband, "guest_wpa_psk"));
+	//WPAPSK (checked auth snapshot)
+	fprintf(fp, "WPAPSK%d=%s\n", 1, auth_snapshot.wpa_psk);
+	fprintf(fp, "WPAPSK%d=%s\n", 2, auth_snapshot.guest_wpa_psk);
 	for (i = 3; i <= 8; i++)
 		fprintf(fp, "WPAPSK%d=%s\n", i, "");
 
