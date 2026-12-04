@@ -1,3 +1,11 @@
+## 2026-12-05 05:02 UTC+8 — Inspect the locked IPTV restart body in Process checker
+
+- On exact SHA `739c870234200292b291f796ed7263145c4ec253`, USB storage workflow #47421301326 completed PASS, confirming the locked IPTV startup/restart calls now satisfy the storage source contract. Process workflow #47421301439 progressed beyond the earlier XUPnPD/UDPXY body failures and failed at inline Python line286, where `iptv = body(net, "restart_iptv(int is_ap_mode)")` still extracted the public lock wrapper and later asserted that the internal `config_bridge()` operation was in it.
+- Corrected the inline extraction to `restart_iptv_locked(int is_ap_mode)`, so subsequent bridge/stop/start status assertions inspect the transaction already protected by the public API mutex. No product C or shell source changed.
+- XY-C1 run #47421301595 completed SUCCESS in host-only mode: firmware input detection passed, Build/TRX/artifact steps #43–#45 were SKIPPED, and host-only report #46 passed. This is not a new firmware L3 build.
+- AP monitor regression on b990 remains confirmed by its Actions log PASS marker; exact hardware/runtime L4 remains NOT VERIFIED.
+- Base main SHA: `739c870234200292b291f796ed7263145c4ec253`; resulting commit: THIS COMMIT. Beijing time: 2026-12-05 05:02 UTC+8.
+
 ## 2026-12-05 04:56 UTC+8 — Correct final IPTV source-check assertions
 
 - The AP shell regression passed in Process run `47420603699` on `b9904b8b98ed458696dbfb2aab1f1924acc7fa72`, including the new partial-output plus nonzero `ps` failure injection. The overall run then failed at the separate inline LAN integration checker, whose XUPnPD and UDPXY body extractions still targeted public mutex wrappers. Updated both to `*_locked` implementations.
