@@ -10,22 +10,24 @@ Continue autonomous main-branch development; startup recovery is complete. Imple
 - IAPP source commits `680c482`/`a5301bb`: all IAPP/process/MiniUPnP/network/AI regressions PASS; XY-C1 #47399010722 Build, TRX verification and artifact upload all PASS (L3 for exact IAPP SHA `a5301bb`).
 - SmartDNS commits `77c6255`/`6a72f3b`: DNSMasq, Process lifecycle, Process inventory, USB storage and AI handoff tests PASS; XY-C1 #47400004408 skipped Build/TRX/artifact, so no L3 claim.
 - Redsocks source `1a84d69`: exact XY-C1 #47397504290 Build, TRX verification and artifact upload PASS (L3 for exact source SHA); host lifecycle PASS.
-- New WireGuard `wg-quick` defect: installed `/usr/bin/wg-quick` `add_if()` used malformed `[ ! command -v ... ]`, inverted the kernel-module test and overwrote the `ip link add` status before capture. This breaks the kernel/userspace fallback decision and error propagation. The new fix uses PATH executable lookup and exits with the original `ip link add` status only when the kernel module is present or userspace implementation is unavailable.
+- WireGuard kernel/userspace fallback repair is validated on exact source SHA `3af4c53dac8966cc843acb7e7d3f459d3cb9efc5`: workflow #47403047411 PASS. Logs confirm shell syntax, private config, resolver staging, parser, five-case `add_if()` regression with `command()` shadowed to fail, and WireGuard private-key staging all PASS.
+- XY-C1 firmware run #47403047399 targets the same `3af4c53` source SHA and was still IN_PROGRESS at last poll (Build running; TRX verification and artifact upload pending). Do not claim L3 until all three pass on this exact SHA.
+- New AP migration compatibility defect: boot-time `autostart.sh` invokes `ap_script_migrate.sh` for existing executable persistent AP scripts, but its `command -v sha256sum` preflight falsely treats a present SHA256SUM applet as absent on BusyBox ash builds that omit the optional command builtin. The next atomic slice replaces that probe with PATH executable lookup and tests both the present-applet migration and genuinely missing-applet preservation.
 - OpenVPN XY-C1 #47401644080 on source SHA `5be7df3` remained in progress at last poll (Build active; TRX/artifact pending). No L3 claim yet for OpenVPN.
 - Hardware/runtime L4 NOT VERIFIED.
 
 ## Active task
 
-### Validate WireGuard wg-quick userspace fallback repair
+### Validate AP stock-script migration ash compatibility
 
-Run the dedicated add_if regression with the optional `command` builtin shadowed to fail, then the existing parser, private-config and resolver-staging tests. Preserve exact fallback behavior and return status.
+Require the exact-head process-lifecycle workflow to run the AP migration regression. The first byte-identical legacy-script migration must succeed with `command()` shadowed to return 127 while `sha256sum` is present on PATH; a genuinely missing digest applet must preserve the persistent file.
 
 ## Exact next actions
 
-1. Require the exact-head wg-quick workflow to pass syntax, new fallback regression, parser, private-config and resolver-staging tests.
-2. Poll OpenVPN XY-C1 #47401644080 through Build, TRX verification and artifact upload.
-3. Continue reviewing shipped firmware runtime scripts only when the source supports a concrete defect; exclude host and upstream test helpers.
-4. Keep backup unchanged; hardware/runtime L4 NOT VERIFIED.
+1. Require the exact-head process-lifecycle regression to pass the AP migration syntax and end-to-end tests with both digest-present and digest-absent paths.
+2. Poll XY-C1 #47403047399 through Build, TRX verification and artifact upload; all three must pass on the exact source SHA for L3.
+3. Continue reviewing only shipped firmware runtime scripts with a concrete source-backed defect; exclude host and upstream test helpers.
+4. Keep frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` unchanged; hardware/runtime L4 NOT VERIFIED.
 ## Historical note
 
 Everything below this divider is preserved verbatim.

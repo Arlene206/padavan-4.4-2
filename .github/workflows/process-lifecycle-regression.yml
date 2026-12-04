@@ -305,6 +305,9 @@ on:
       - "trunk/user/rc/src/xupnpd_config_file.h"
       - "trunk/user/scripts/files/sbin/dev_init.sh"
       - "trunk/user/scripts/files/usr/bin/autostart.sh"
+      - "trunk/user/scripts/files/usr/bin/ap_script_migrate.sh"
+      - "trunk/user/scripts/tests/ap_script_migration.sh"
+      - "trunk/user/scripts/tests/fixtures/ap_script_legacy_stock.sh"
       - "trunk/user/scripts/tests/autostart_optional_start_status.sh"
       - "trunk/user/scripts/tests/dev_init_boot_policy.sh"
       - "trunk/user/scripts/files/sbin/check_crontab.sh"
@@ -676,6 +679,9 @@ on:
       - "trunk/user/rc/src/xupnpd_config_file.h"
       - "trunk/user/scripts/files/sbin/dev_init.sh"
       - "trunk/user/scripts/files/usr/bin/autostart.sh"
+      - "trunk/user/scripts/files/usr/bin/ap_script_migrate.sh"
+      - "trunk/user/scripts/tests/ap_script_migration.sh"
+      - "trunk/user/scripts/tests/fixtures/ap_script_legacy_stock.sh"
       - "trunk/user/scripts/tests/autostart_optional_start_status.sh"
       - "trunk/user/scripts/tests/dev_init_boot_policy.sh"
       - "trunk/user/scripts/files/sbin/check_crontab.sh"
@@ -2047,6 +2053,12 @@ jobs:
           set -eu
           sh -n trunk/user/scripts/tests/ap_script_lock_cleanup.sh
           sh trunk/user/scripts/tests/ap_script_lock_cleanup.sh
+      - name: Verify AP stock-script migration without optional ash command builtin
+        run: |
+          set -eu
+          sh -n trunk/user/scripts/files/usr/bin/ap_script_migrate.sh
+          sh -n trunk/user/scripts/tests/ap_script_migration.sh
+          sh trunk/user/scripts/tests/ap_script_migration.sh
       - name: Verify OpenSSH PID-file reload identity
         run: |
           sh -n trunk/user/openssh/sshd.sh

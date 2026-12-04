@@ -17,7 +17,10 @@ trap 'rm -rf "$work"' 0 HUP INT TERM
 mkdir "$work/stock"
 cp "$fixture" "$work/stock/ap_script.sh"
 chmod 755 "$work/stock/ap_script.sh"
-"$helper" "$work/stock/ap_script.sh" "$template"
+(
+	command() { return 127; }
+	. "$helper" "$work/stock/ap_script.sh" "$template"
+)
 cmp "$template" "$work/stock/ap_script.sh"
 [ -x "$work/stock/ap_script.sh" ]
 [ "$(stat -c '%a' "$work/stock/ap_script.sh")" = 700 ]
@@ -39,5 +42,19 @@ chmod 755 "$work/symlink/target"
 ln -s "$work/symlink/target" "$work/symlink/ap_script.sh"
 "$helper" "$work/symlink/ap_script.sh" "$template"
 [ -L "$work/symlink/ap_script.sh" ]
+
+# A missing digest applet remains a conservative no-op even when the
+# optional ash command builtin is unavailable.
+mkdir "$work/no-sha-bin"
+mkdir "$work/no-sha"
+cp "$fixture" "$work/no-sha/ap_script.sh"
+chmod 755 "$work/no-sha/ap_script.sh"
+cp "$work/no-sha/ap_script.sh" "$work/no-sha/before"
+(
+	command() { return 127; }
+	PATH="$work/no-sha-bin"
+	. "$helper" "$work/no-sha/ap_script.sh" "$template"
+)
+cmp "$work/no-sha/before" "$work/no-sha/ap_script.sh"
 
 echo "AP persistent stock-script migration regression: OK"

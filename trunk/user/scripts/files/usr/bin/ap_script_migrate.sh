@@ -21,9 +21,40 @@ if [ ! -f "$rom_script" ] || [ -L "$rom_script" ]; then
 	exit 0
 fi
 
-# Some BusyBox builds omit SHA256SUM. Without a strong digest, leave the
-# persistent script untouched rather than risk overwriting user customizations.
-if command -v sha256sum >/dev/null 2>&1; then
+# Resolve the optional digest applet directly from PATH. BusyBox ash may
+# omit its optional command builtin even when sha256sum itself is installed.
+ap_script_migrate_command_available()
+{
+	ap_migrate_lookup_name=$1
+	case "$ap_migrate_lookup_name" in
+		''|*[!A-Za-z0-9_.+-]*) return 2 ;;
+	esac
+	ap_migrate_lookup_path=${PATH-/bin:/usr/bin}
+	while :; do
+		case "$ap_migrate_lookup_path" in
+			*:* )
+				ap_migrate_lookup_dir=${ap_migrate_lookup_path%%:*}
+				ap_migrate_lookup_path=${ap_migrate_lookup_path#*:}
+				ap_migrate_lookup_more=1
+				;;
+			*)
+				ap_migrate_lookup_dir=$ap_migrate_lookup_path
+				ap_migrate_lookup_more=0
+				;;
+		esac
+		[ -n "$ap_migrate_lookup_dir" ] || ap_migrate_lookup_dir=.
+		if [ -f "$ap_migrate_lookup_dir/$ap_migrate_lookup_name" ] &&
+		   [ -x "$ap_migrate_lookup_dir/$ap_migrate_lookup_name" ]; then
+			return 0
+		fi
+		[ "$ap_migrate_lookup_more" -eq 1 ] || break
+	done
+	return 127
+}
+
+# Without a strong digest, leave the persistent script untouched rather than
+# risk overwriting user customizations on firmware that lacks SHA256SUM.
+if ap_script_migrate_command_available sha256sum; then
 	digest_line=$(sha256sum "$stored_script" 2>/dev/null) || exit 0
 	digest=$(printf '%s\n' "$digest_line" | cut -d ' ' -f 1)
 	[ "$digest" = "$LEGACY_SHA256" ] || exit 0

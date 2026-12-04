@@ -1,3 +1,12 @@
+## 2026-12-04 — Preserve AP stock-script migration without ash command builtin
+
+- Source trace: boot-time `trunk/user/scripts/files/usr/bin/autostart.sh` invokes `/usr/bin/ap_script_migrate.sh` for an existing executable persistent AP script. The helper used `command -v sha256sum`; on BusyBox ash images built without optional `CONFIG_ASH_CMDCMD`, that probe fails even when the SHA256SUM applet is on PATH, so the one-time byte-identical legacy-stock migration is silently skipped.
+- Replace the optional shell-builtin probe with a bounded PATH walk that accepts executable applet symlinks and returns unavailable only when the digest command truly cannot be found. The migration remains fail-closed when no strong digest utility exists.
+- Extend `trunk/user/scripts/tests/ap_script_migration.sh`: the successful legacy migration sources the production helper with a shadow `command()` returning 127; a separate empty-PATH case verifies the legacy file remains untouched when SHA256SUM is genuinely absent.
+- Add helper, test and fixture to both push/PR filters in `.github/workflows/process-lifecycle-regression.yml`, and run syntax plus the migration regression.
+- Parent main SHA: `3af4c53dac8966cc843acb7e7d3f459d3cb9efc5`. WireGuard fallback workflow #47403047411 PASS on that SHA. XY-C1 #47403047399 was IN_PROGRESS (Build active; TRX/artifact pending) at last poll. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` unchanged; L4 NOT VERIFIED.
+- Exact-head AP migration CI is pending until this commit is pushed; do not infer pass from local syntax alone.
+
 ## 2026-12-04 — Repair WireGuard wg-quick kernel/userspace fallback
 
 - Shipped `/usr/bin/wg-quick` source `trunk/user/wg-quick/src/wg-quick.sh` has a malformed `[ ! command -v ... ]` expression in `add_if()` (the `command` word is parsed as an operand to `[`; dash reports `unexpected operator`), an inverted kernel-module check, and a status-capture bug (`local RET=$?` occurs after the status test, not immediately after `ip link add`).
