@@ -1,3 +1,15 @@
+## 2026-12-04 — Update safe-remove checker for shared MTD blank-media status helper
+
+- Parent: `cd13aeca636a52568b429da97f359f4fd997aa6e`; this commit updates the storage source checker and the handoff/log only.
+- Exact ffe23 USB storage run #47272763260 failed at its final checker step, after the full storage caller graph and earlier test matrix passed. The remaining stale assertion still required inline hash/save-lock removal statements inside both empty-output branches.
+- Production code now routes both branches through `func_mark_blank_storage()`, which removes scratch, hash and save-lock state in order and publishes result 2 only after all three operations succeed. The checker now verifies each branch first proves the partition erased, then calls the helper, then returns 2; it also independently checks helper cleanup ordering and that the non-erased paths retain the save barrier.
+- This is a checker alignment with the production refactor, not a relaxation of the erase proof or cleanup contract.
+- Parent `cd13aeca636a52568b429da97f359f4fd997aa6e` has 52 push workflows triggered by the RC change; exact-head RC notification queue #47273196132 was in progress at last check, storage-hotplug #47273196622 queued, Process inventory #47273196293 queued, and XY-C1 #47273196651 queued. Other host checks are pending/in progress; no PASS is inferred from queued status.
+- No local Python/shell execution is claimed. Exact-head storage-hotplug, RC notification queue, workflow-size, Process and XY-C1 must be checked. L3 and physical-router L4 are not yet verified.
+- Beijing update: 2026-12-04 13:22:30 (UTC+8).
+
+---
+
 ## 2026-12-04 — Preserve failed PID 1 reboot-notification requests
 
 - Parent: `ffe23a24830ea2bef82041a1f80c16d20efdef44`; this atomic change is scoped to the reboot notification branch and its existing RC notification source-contract workflow.

@@ -1626,18 +1626,28 @@ require('RESTORE_FAIL_MV_AT="2,3" run_restore' in mtd_storage_restore_test and
 # A zero-byte decompression failure is not enough to establish an erase: only a
 # complete byte-for-byte 0xff partition comparison may release the save barrier.
 bzcat_failure = mtd_load.split('if ! (ulimit -f "$load_max_blocks" && bzcat "$mtd_part_dev" > "$tmp") 2>/dev/null; then', 1)[1].split(chr(10) + "\t\tfi", 1)[0]
+blank_storage_start = mtd_storage.index("func_mark_blank_storage()")
+blank_storage_end = mtd_storage.index("\nfunc_load()", blank_storage_start)
+blank_storage = mtd_storage[blank_storage_start:blank_storage_end]
 require('if [ "$fsz" = "0" ]; then' in bzcat_failure and
         'if func_mtd_partition_is_erased; then' in bzcat_failure and
-        'if ! rm -f "$hsh"; then' in bzcat_failure and
-        'elif ! rm -f "$slk"; then' in bzcat_failure and
+        'if func_mark_blank_storage; then' in bzcat_failure and
+        bzcat_failure.index('if func_mtd_partition_is_erased; then') <
+        bzcat_failure.index('if func_mark_blank_storage; then') <
+        bzcat_failure.index('return 2') and
         'full partition is not confirmed erased' in bzcat_failure,
-        "zero-byte failed decompression must prove erased flash before releasing the one-shot lock")
+        "zero-byte failed decompression must prove erased flash and complete shared cleanup before status 2")
 empty_size_branch = mtd_load.split('if [ "$fsz" -le 0 ]; then', 1)[1].split(chr(10) + "\tfi", 1)[0]
 require('if func_mtd_partition_is_erased; then' in empty_size_branch and
-        'if ! rm -f "$hsh"; then' in empty_size_branch and
-        'elif ! rm -f "$slk"; then' in empty_size_branch and
+        'if func_mark_blank_storage; then' in empty_size_branch and
+        empty_size_branch.index('if func_mtd_partition_is_erased; then') <
+        empty_size_branch.index('if func_mark_blank_storage; then') <
+        empty_size_branch.index('return 2') and
         'Empty decompression output does not prove the MTD partition is erased' in empty_size_branch,
-        "successful empty decompression must prove erased flash before releasing the one-shot lock")
+        "successful empty decompression must prove erased flash and complete shared cleanup before status 2")
+require(blank_storage.index('rm -f "$tmp"') < blank_storage.index('rm -f "$hsh"') <
+        blank_storage.index('rm -f "$slk"') < blank_storage.index('result=2'),
+        "blank MTD helper must release the save barrier only after all cleanup succeeds")
 # Destructive erase/reset must preserve a save barrier across uncertain outcomes.
 erase_start = mtd_storage.index("func_erase()")
 erase_end = mtd_storage.index("\nfunc_reset()", erase_start)
