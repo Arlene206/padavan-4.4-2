@@ -4339,9 +4339,23 @@ apply_cgi(const char *url, webs_t wp)
 	}
 	else if (!strcmp(value, " RestoreNVRAM "))
 	{
+		int marker_status, commit_status;
+
+		marker_status = httpd_nvram_set_int_status("restore_defaults", 1);
+		if (marker_status != 0) {
+			websError(wp, 500, "Unable to stage factory reset; check the router log and retry.\n");
+			return 0;
+		}
+
+		commit_status = nvram_commit();
+		if (!httpd_nvram_restore_allows_reboot(marker_status, commit_status)) {
+			httpd_nvram_status_log("commit", "restore_defaults",
+				commit_status > 0 ? commit_status : EIO);
+			websError(wp, 500, "Unable to persist factory reset request; check the router log and retry.\n");
+			return 0;
+		}
+
 		websApply(wp, "Restarting.asp");
-		nvram_set_int("restore_defaults", 1);
-		nvram_commit();
 		sys_reboot();
 		return 0;
 	}

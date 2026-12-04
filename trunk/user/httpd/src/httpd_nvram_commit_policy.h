@@ -31,6 +31,13 @@ httpd_nvram_commit_accepted(int commit_result)
 		commit_result == HTTPD_NVRAM_COMMIT_DEFERRED;
 }
 
+/* Restore-default reboot is safe only after both marker write and flash commit. */
+static inline int
+httpd_nvram_restore_allows_reboot(int marker_write_result, int commit_result)
+{
+	return marker_write_result == 0 && commit_result == 0;
+}
+
 static inline int
 httpd_nvram_commit_clears_dirty(int commit_result)
 {

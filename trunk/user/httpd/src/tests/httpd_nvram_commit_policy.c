@@ -31,6 +31,20 @@ test_manual_commit_is_accepted_for_runtime_apply(void)
 }
 
 static int
+test_restore_reboot_requires_marker_and_persisted_commit(void)
+{
+	if (!httpd_nvram_restore_allows_reboot(0, 0))
+		return 1;
+	if (httpd_nvram_restore_allows_reboot(-1, 0) ||
+	    httpd_nvram_restore_allows_reboot(0, -1) ||
+	    httpd_nvram_restore_allows_reboot(-1, -1) ||
+	    httpd_nvram_restore_allows_reboot(1, 0) ||
+	    httpd_nvram_restore_allows_reboot(0, HTTPD_NVRAM_COMMIT_DEFERRED))
+		return 1;
+	return 0;
+}
+
+static int
 test_dirty_state_tracks_durability(void)
 {
 	if (!httpd_nvram_commit_clears_dirty(0))
@@ -75,6 +89,7 @@ main(void)
 {
 	if (test_checked_nvram_status_preserves_backend_errors() ||
 	    test_manual_commit_is_accepted_for_runtime_apply() ||
+	    test_restore_reboot_requires_marker_and_persisted_commit() ||
 	    test_dirty_state_tracks_durability() ||
 	    test_manual_mode_defers_until_commit() ||
 	    test_failed_commit_blocks_reboot()) {
