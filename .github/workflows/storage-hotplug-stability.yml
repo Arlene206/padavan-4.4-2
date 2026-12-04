@@ -667,7 +667,7 @@ jobs:
         run: |
           set -eu
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
-            -I trunk/user/rc/src \
+            -I trunk/user/rc/src -I trunk/user/shared/src \
             trunk/user/rc/src/tests/storage_service_stop_policy.c \
             -o /tmp/storage-service-stop-policy
           /tmp/storage-service-stop-policy
@@ -2243,6 +2243,28 @@ jobs:
                   assert "ftp_stop_status = stop_ftp_locked(&ftp_final_presence);" in stop_apps
                   assert "if (ftp_stop_status != 0)" in stop_apps
                   assert "ftp_storage_stop_needs_firewall_refresh(ftp_final_presence)" in stop_apps
+          assert "firewall_refresh_blocked = 0;" in stop_apps
+          assert "if (need_restart_fw && !firewall_refresh_blocked)" in stop_apps
+          assert "storage_service_stop_firewall_refresh_allowed(ftp_final_presence)" in stop_apps
+          for daemon in ("torrent", "aria"):
+              assert f"{daemon}_initial_presence = is_{daemon}_run();" in stop_apps
+              assert f"{daemon}_final_presence = is_{daemon}_run();" in stop_apps
+              compact_stop_apps = " ".join(stop_apps.split())
+              assert (
+                  "storage_service_stop_firewall_refresh_needed("
+                  f"{daemon}_initial_presence, {daemon}_final_presence)"
+              ) in compact_stop_apps
+              assert (
+                  "storage_service_stop_firewall_refresh_allowed("
+                  f"{daemon}_final_presence)"
+              ) in compact_stop_apps
+          assert "need_restart_fw |= is_torrent_run();" not in stop_apps
+          assert "need_restart_fw |= is_aria_run();" not in stop_apps
+          assert "storage_service_stop_firewall_refresh_needed" in storage_stop_policy
+          assert "PROCESS_PRESENCE_UNKNOWN" in storage_stop_policy
+          assert "storage_service_stop_firewall_refresh_needed" in storage_stop_test
+          assert "PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_ABSENT" in storage_stop_test
+          assert "storage_service_stop_firewall_refresh_allowed" in storage_stop_test
               else:
                   assert "group_stop_status = " + locked_name + "(" in stop_apps, stop_name
               assert "storage_service_stop_status_merge(stop_status, group_stop_status)" in stop_apps

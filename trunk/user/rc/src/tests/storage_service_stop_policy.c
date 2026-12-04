@@ -52,6 +52,28 @@ main(void)
 	    !storage_service_process_presence_changed(1, -1))
 		return 1;
 
+	if (!storage_service_stop_firewall_refresh_needed(
+		    PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_ABSENT) ||
+	    !storage_service_stop_firewall_refresh_needed(
+		    PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_ABSENT) ||
+	    storage_service_stop_firewall_refresh_needed(
+		    PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_ABSENT) ||
+	    storage_service_stop_firewall_refresh_needed(
+		    PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_RUNNING) ||
+	    storage_service_stop_firewall_refresh_needed(
+		    PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_UNKNOWN) ||
+	    storage_service_stop_firewall_refresh_needed(
+		    PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_RUNNING) ||
+	    storage_service_stop_firewall_refresh_needed(
+		    (enum process_presence)9, PROCESS_PRESENCE_ABSENT) ||
+	    storage_service_stop_firewall_refresh_needed(
+		    PROCESS_PRESENCE_RUNNING, (enum process_presence)9) ||
+	    !storage_service_stop_firewall_refresh_allowed(PROCESS_PRESENCE_ABSENT) ||
+	    storage_service_stop_firewall_refresh_allowed(PROCESS_PRESENCE_RUNNING) ||
+	    storage_service_stop_firewall_refresh_allowed(PROCESS_PRESENCE_UNKNOWN) ||
+	    storage_service_stop_firewall_refresh_allowed((enum process_presence)9))
+		return 1;
+
 	if (storage_safe_remove_complete(0, 0, 0) != 0 ||
 	    storage_safe_remove_complete(-1, 0, 0) == 0 ||
 	    storage_safe_remove_complete(0, -1, 0) == 0 ||

@@ -1,3 +1,9 @@
+## 2026-12-04 — Gate storage firewall rebuild on final daemon presence
+
+- The storage-eject stop group treated Transmission/Aria's tri-state process result as a Boolean before stopping. `PROCESS_PRESENCE_UNKNOWN` is negative and therefore truthy; when inventory failed, the stop helper correctly refused name-wide signalling, but the stale pre-stop value still authorized a broad firewall/UPnP rebuild. A rebuild could also be triggered by one absent daemon while another FTP/Transmission/Aria daemon remained RUNNING or UNKNOWN.
+- Added pre/post presence policy: refresh is requested only when a previously RUNNING/UNKNOWN Transmission or Aria daemon is confirmed ABSENT. The shared rebuild is blocked unless each configured dynamic-mapping daemon's final inventory is positively ABSENT. Failed/unknown stops now preserve the existing firewall/UPnP state while storage removal returns failure.
+- Added GNU89 ASan/UBSan policy cases for tri-state transitions and invalid values, plus exact-source workflow assertions for Transmission, Aria, FTP and the shared final-state gate. Local checkout execution was unavailable; exact-head Storage hotplug and XY-C1 Actions remain the validation requirements. No physical-router L4 claim.
+
 ## 2026-12-03 — Make Switch CLI rollback checks whitespace-insensitive
 
 - Exact-head Switch CLI run `47242427382` on `cdc8ba72a63e927c0f988b0162bde35183eab561` passed the GNU89 ASan/UBSan policy test and preceding MTK ESW source checks, then failed at Python source-checker line 429. The production VLAN rollback code normalizes both port and VLAN restore errors; its assignments are line-wrapped, while the checker searched for single-line text.

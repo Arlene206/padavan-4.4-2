@@ -5114,8 +5114,15 @@ int
 stop_stor_apps(void)
 {
 	int need_restart_fw = 0;
+	int firewall_refresh_blocked = 0;
 #if defined (APP_FTPD)
 	int ftp_final_presence, ftp_stop_status;
+#endif
+#if defined (APP_TRMD)
+	int torrent_initial_presence, torrent_final_presence;
+#endif
+#if defined (APP_ARIA)
+	int aria_initial_presence, aria_final_presence;
 #endif
 #if defined (APP_NFSD) || defined (APP_SMBD) || defined (APP_MINIDLNA) || \
     defined (APP_FIREFLY) || defined (APP_TRMD) || defined (APP_ARIA)
@@ -5142,8 +5149,9 @@ stop_stor_apps(void)
 		logmessage("Storage", "FTP server did not stop cleanly; storage removal must be aborted");
 		stop_status = storage_service_stop_status_merge(stop_status, ftp_stop_status);
 	}
-	/* Do not disturb firewall/UPnP while the daemon is RUNNING or UNKNOWN. */
 	need_restart_fw |= ftp_storage_stop_needs_firewall_refresh(ftp_final_presence);
+	firewall_refresh_blocked |=
+		!storage_service_stop_firewall_refresh_allowed(ftp_final_presence);
 #endif
 #if defined (APP_MINIDLNA)
 	group_stop_status = stop_dms_locked();
@@ -5158,21 +5166,31 @@ stop_stor_apps(void)
 	stop_status = storage_service_stop_status_merge(stop_status, group_stop_status);
 #endif
 #if defined (APP_TRMD)
-	need_restart_fw |= is_torrent_run();
+	torrent_initial_presence = is_torrent_run();
 	group_stop_status = stop_torrent_locked();
+	torrent_final_presence = is_torrent_run();
 	if (group_stop_status != 0)
 		logmessage("Storage", "storage removal must be aborted because Transmission did not stop");
 	stop_status = storage_service_stop_status_merge(stop_status, group_stop_status);
+	need_restart_fw |= storage_service_stop_firewall_refresh_needed(
+		torrent_initial_presence, torrent_final_presence);
+	firewall_refresh_blocked |=
+		!storage_service_stop_firewall_refresh_allowed(torrent_final_presence);
 #endif
 #if defined (APP_ARIA)
-	need_restart_fw |= is_aria_run();
+	aria_initial_presence = is_aria_run();
 	group_stop_status = stop_aria_locked();
+	aria_final_presence = is_aria_run();
 	if (group_stop_status != 0)
 		logmessage("Storage", "storage removal must be aborted because Aria did not stop");
 	stop_status = storage_service_stop_status_merge(stop_status, group_stop_status);
+	need_restart_fw |= storage_service_stop_firewall_refresh_needed(
+		aria_initial_presence, aria_final_presence);
+	firewall_refresh_blocked |=
+		!storage_service_stop_firewall_refresh_allowed(aria_final_presence);
 #endif
 
-	if (need_restart_fw) {
+	if (need_restart_fw && !firewall_refresh_blocked) {
 		firewall_status = restart_firewall();
 		if (firewall_status != 0)
 			logmessage("Storage", "firewall/UPnP refresh failed after storage stop (status=%d)",

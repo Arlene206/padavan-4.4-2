@@ -1,6 +1,8 @@
 #ifndef STORAGE_SERVICE_STOP_POLICY_H
 #define STORAGE_SERVICE_STOP_POLICY_H
 
+#include "process_inventory.h"
+
 /* A storage-backed daemon is stopped only when its stop command succeeded
  * and the daemon is no longer observable. Either uncertainty blocks eject. */
 static inline int
@@ -32,6 +34,27 @@ static inline int
 storage_service_stop_status_merge(int current_status, int next_status)
 {
 	return current_status != 0 ? current_status : next_status;
+}
+
+/*
+ * A broad firewall/UPnP rebuild can disturb stateful dynamic-mapping daemons.
+ * Request cleanup only after a possibly active daemon is confirmed ABSENT;
+ * permit the shared rebuild only when every configured daemon is positively
+ * ABSENT. RUNNING, UNKNOWN and invalid final states fail closed.
+ */
+static inline int
+storage_service_stop_firewall_refresh_needed(enum process_presence initial_presence,
+                                             enum process_presence final_presence)
+{
+	return (initial_presence == PROCESS_PRESENCE_RUNNING ||
+		initial_presence == PROCESS_PRESENCE_UNKNOWN) &&
+	       final_presence == PROCESS_PRESENCE_ABSENT;
+}
+
+static inline int
+storage_service_stop_firewall_refresh_allowed(enum process_presence final_presence)
+{
+	return final_presence == PROCESS_PRESENCE_ABSENT;
 }
 
 /* A successful unmount call is insufficient if mounts remain or the final
