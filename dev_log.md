@@ -1,3 +1,13 @@
+## 2026-12-04 — Make FTP policy regression source checks whitespace-tolerant
+
+- Parent: `0bccc01ac29112a4594595faa2b23a335de24aa6`; checker-only correction, no production source change.
+- Exact-head USB storage hotplug #47279460247 passed the earlier duplicate FTP-helper and caller checks, plus the full preceding storage test matrix, then failed at `scripts/check_storage_safe_remove.py:999`.
+- The remaining assertion searched for `ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_ABSENT` as a literal substring. The C regression deliberately formats the call with a newline immediately after the opening parenthesis, so the test cases exist and compile but the source checker failed to recognize them. Replaced the two literal call-site tests with whitespace-aware regular expressions for ABSENT and UNKNOWN.
+- Exact parent-SHA Actions: AI handoff #47279460246 PASS; MiniUPnP UDP #47279460295, NFQUEUE #47279460426, select #47279460270, and 802.1x #47279460297 PASS. Storage #47279460247 FAILED only at this false-negative source assertion after earlier matrix stages passed.
+- XY-C1 #47279460263 completed successfully, but Build XY-C1, TRX verification and artifact upload were SKIPPED because no firmware production inputs changed. This is not L3 evidence.
+- The regex correction and this handoff/log update are THIS COMMIT. Exact-head Actions are pending. No local shell/test execution is claimed.
+- Beijing date: 2026-12-04 (UTC+8).
+
 ## 2026-12-04 — Remove duplicate stale FTP startup assertions from the storage contract
 
 - Parent: `24939096750ee8d584a76b9512122b5056bfad81`; source-contract-only correction, with no production C behavior change.

@@ -999,8 +999,8 @@ require("int final_presence = is_ftp_run();" in ftp_firewall and
 require("after == PROCESS_PRESENCE_ABSENT" in ftp_start_reconcile and
         "after != PROCESS_PRESENCE_RUNNING" in ftp_start_reconcile and
         "before == PROCESS_PRESENCE_ABSENT || daemon_started != 0" in ftp_start_reconcile and
-        "ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_ABSENT" in ftp_test and
-        "ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_UNKNOWN" in ftp_test,
+        re.search(r"ftp_start_firewall_reconcile_needed\\s*\\(\\s*PROCESS_PRESENCE_ABSENT", ftp_test) and
+        re.search(r"ftp_start_firewall_reconcile_needed\\s*\\(\\s*PROCESS_PRESENCE_UNKNOWN", ftp_test),
         "FTP startup reconciliation must require confirmed absence, a known start transition, or a confirmed launch")
 for signature, label in (("restart_torrent(void)", "Transmission"),
                          ("restart_aria(void)", "Aria")):
