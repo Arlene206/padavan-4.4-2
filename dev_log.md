@@ -3,7 +3,7 @@
 - Exact-SHA firewall regression #47427258994 passed the new `firewall_restore_transaction_apply()` errno-preservation behavior and tests on `5d9a228f172d769151965d73b24b096c8b14866c`.
 - FULLCONENAT lifecycle #47427259002 then failed only at a static assertion that still required a direct `firewall_restore_transaction_abort()` call inside the apply function. The production function now deliberately calls `firewall_restore_transaction_abort_preserving_errno()` on its failure paths.
 - Updated the FULLCONENAT contract to require the preserving helper and reject the obsolete direct call. The namespace regression and MIPS object build were skipped after the static assertion failure; rerun them on the resulting exact SHA.
-- XY-C1 #47427259062 and NVRAM audit #47427258821 were still in progress at last poll; NVRAM subsequently completed PASS, XY-C1 Build/TRX/artifact remains pending. Hardware L4 NOT VERIFIED.
+- Corrected FULLCONENAT lifecycle run #47427664214 completed SUCCESS on checker/docs descendant `82d63b7aabd54011570bf82475b1e304f287846d`, including the preserving-abort contract, namespace regression and MT7621 MIPS32r2 object build. NVRAM audit #47427258821 also completed PASS. XY-C1 #47427259062 on product tree `5d9a228f172d769151965d73b24b096c8b14866c` has a passing firmware-input detector and is IN_PROGRESS at Build #43; TRX #44 and artifact upload #45 remain pending. Hardware L4 NOT VERIFIED.
 
 ## 2026-12-05 — Preserve primary errno across firewall restore rollback
 
@@ -16,7 +16,7 @@
 
 - Parent VPN code switched remote-route setup to a single checked NVRAM transaction for `vpnc_dgw`, `vpnc_rnet`, `vpnc_rmsk`, `lan_ipaddr` and `lan_netmask`. Several legacy assertions still required independent per-key readers or assumed LAN fields were read after remote selector validation.
 - Updated the VPN route lease, NVRAM-state and VPN lifecycle checkers to enforce ordered field collection, transaction begin/get/end adapters, and fail-closed snapshot handling. Updated the WAN route workflow inline contract as a separate small commit.
-- VPN server lifecycle #47426864268 completed SUCCESS on exact SHA `06307860e8164fe87f5a465d4b45d1f4d2942ca1`; WAN route #47426961301 is pending on `854866db666c7aebc54667ce86212af80eb3fc37`.
+- VPN server lifecycle #47426864268 completed SUCCESS on exact SHA `06307860e8164fe87f5a465d4b45d1f4d2942ca1`; WAN route #47426961301 completed SUCCESS on `854866db666c7aebc54667ce86212af80eb3fc37`; NVRAM transaction boundary #47426230056 completed SUCCESS on source `5e7f63b29e3c63c5a568392baa6a48163ce39b0c`.
 
 ## 2026-12-05 — Scope Ralink SKU transaction activation to the 5 GHz band
 
