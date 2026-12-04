@@ -1,3 +1,14 @@
+## 2026-12-04 — PID 1 mdev chronology, DNSMasq rollback errno and Ralink cleanup errno
+
+- PID 1 production fix `ac5d395ab2d910f7c9ae2f54c8612b4a0d63cca2` now merges mdev publication failure at its actual position (after optional device nodes, before early sysctls); a focused regression verifies chronological first-error precedence over later sysctl/console failures. Process lifecycle and mdev security checks passed on descendants; XY-C1 #47339711903 passed Build/TRX/artifact on earlier source `8269a7b`.
+- DNSMasq hardening: `98232a0` preserves the primary error across six generated-file rollback abort paths; `22c43af` preserves operation errno across lock release; `f3182a8` preserves restore errno across logging; `8269a7b` prioritizes positive primary status over stale errno. After correcting stale checker/workflow contracts (`cef52fa`, `0572e2c`, `3a5e7fc`), DNSMasq regression #47339711857 passed on exact production source `8269a7b`.
+- Ralink config helper hardening: `3f27599` preserves fchmod/fdopen errno across close/unlink cleanup; `97da89c` preserves caller errno across fclose/unlink during staged-config discard. Exact Ralink workflow #47341734182 passed on `97da89c`, including compile/run of config publication and MII mode tests plus the production checker.
+- Exact source SHA `97da89caa4e07ddc7aa62769df334374cd10960c`: NVRAM #47341734234, Process inventory #47341734201, HTTPD #47341734347, wireless radio #47341734328, EEPROM MTD #47341734305 and AP/router #47341734205 all PASS. XY-C1 #47341734184 was IN_PROGRESS at last poll (Build running; TRX and artifact pending); therefore latest-source firmware L3 is not yet confirmed. Physical-router L4 remains unverified.
+- Next: poll that exact XY-C1 run, then investigate the Ralink staged-config parent-directory fsync gap only with a design that keeps the paired config/SKU symlink publication consistent after a post-rename sync failure.
+- Main before this documentation-only update: `97da89c`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+
+---
+
 ## 2026-12-04 — Update WAN first-error call-site inventory
 
 - Exact XY-C1 run #47334635081 on `65b1960f30f659c8bd960810f13cd4a13c4ff5d4` passed the updated static-IPoE checker and USB modem contract, then failed at the shared WAN caller inventory: `aggregate_matches` counted 56 `vlan_result` first-error merges, not 55.
