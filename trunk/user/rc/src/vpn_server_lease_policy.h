@@ -61,20 +61,45 @@ vpn_server_lease_peer_name_valid(const char *peer_name)
 
 /* Read one complete newline-terminated record. Reject binary, truncated and
  * overlong input rather than allowing a partial inventory to be published. */
+typedef int (*vpn_server_lease_getc_callback)(FILE *fp, void *context);
+
 static int
-vpn_server_lease_read_line(FILE *fp, char *line, size_t line_size,
-                           size_t *line_length)
+vpn_server_lease_stdio_getc(FILE *fp, void *context)
+{
+	(void)context;
+	return fgetc(fp);
+}
+
+/* Retry a signal-interrupted stdio read with a bounded consecutive budget. */
+static int
+vpn_server_lease_read_line_with(FILE *fp, char *line, size_t line_size,
+                                size_t *line_length,
+                                vpn_server_lease_getc_callback getc_callback,
+                                void *context)
 {
 	size_t used = 0;
+	unsigned int interruptions = 0;
 	int ch;
 
-	if (!fp || !line || line_size < 2 || !line_length) {
+	if (!fp || !line || line_size < 2 || !line_length || !getc_callback) {
 		errno = EINVAL;
 		return -1;
 	}
 
-	while ((ch = fgetc(fp)) != EOF) {
-		if (ch == '\0') {
+	for (;;) {
+		errno = 0;
+		ch = getc_callback(fp, context);
+		if (ch == EOF && errno == EINTR) {
+			if (rc_io_retry_on_eintr(errno, &interruptions)) {
+				clearerr(fp);
+				continue;
+			}
+			return -1;
+		}
+		if (ch == EOF)
+			break;
+		rc_io_retry_progress(&interruptions);
+		if (ch == '\\0') {
 			errno = EINVAL;
 			return -1;
 		}
@@ -83,8 +108,8 @@ vpn_server_lease_read_line(FILE *fp, char *line, size_t line_size,
 			return -1;
 		}
 		line[used++] = (char)ch;
-		if (ch == '\n') {
-			line[used] = '\0';
+		if (ch == '\\n') {
+			line[used] = '\\0';
 			*line_length = used;
 			return 1;
 		}
@@ -102,6 +127,14 @@ vpn_server_lease_read_line(FILE *fp, char *line, size_t line_size,
 
 	*line_length = 0;
 	return 0;
+}
+
+static int
+vpn_server_lease_read_line(FILE *fp, char *line, size_t line_size,
+                           size_t *line_length)
+{
+	return vpn_server_lease_read_line_with(fp, line, line_size, line_length,
+					       vpn_server_lease_stdio_getc, NULL);
 }
 
 /* Lease rows are written as: ifname local-address remote-address peer-name. */

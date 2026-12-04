@@ -55,6 +55,75 @@ read_one(const unsigned char *bytes, size_t length, char *line, size_t line_size
 	return result;
 }
 
+struct lease_getc_test_context {
+	const char *input;
+	size_t offset;
+	unsigned int interruptions_remaining;
+	unsigned int calls;
+};
+
+static int
+lease_test_getc(FILE *fp, void *context)
+{
+	struct lease_getc_test_context *state =
+		(struct lease_getc_test_context *)context;
+
+	(void)fp;
+	++state->calls;
+	if (state->interruptions_remaining > 0) {
+		--state->interruptions_remaining;
+		errno = EINTR;
+		return EOF;
+	}
+	if (state->input[state->offset] == '\\0')
+		return EOF;
+	return (unsigned char)state->input[state->offset++];
+}
+
+static void
+test_lease_line_read_retries_eintr_and_preserves_bounded_progress(void)
+{
+	static const char line_text[] = "ppp10 10.0.0.1 10.0.0.2 Alice\\n";
+	struct lease_getc_test_context state;
+	char line[VPN_SERVER_LEASE_LINE_SIZE];
+	size_t line_length = 99;
+	FILE *fp = tmpfile();
+
+	assert(fp != NULL);
+	memset(&state, 0, sizeof(state));
+	state.input = line_text;
+	state.interruptions_remaining = 3;
+	assert(vpn_server_lease_read_line_with(fp, line, sizeof(line),
+					       &line_length, lease_test_getc,
+					       &state) == 1);
+	assert(line_length == sizeof(line_text) - 1);
+	assert(strcmp(line, line_text) == 0);
+	assert(state.calls == 3 + sizeof(line_text) - 1);
+	assert(fclose(fp) == 0);
+}
+
+static void
+test_lease_line_read_eintr_budget_is_bounded(void)
+{
+	struct lease_getc_test_context state;
+	char line[VPN_SERVER_LEASE_LINE_SIZE];
+	size_t line_length = 99;
+	FILE *fp = tmpfile();
+
+	assert(fp != NULL);
+	memset(&state, 0, sizeof(state));
+	state.input = "unused";
+	state.interruptions_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
+	errno = 0;
+	assert(vpn_server_lease_read_line_with(fp, line, sizeof(line),
+					       &line_length, lease_test_getc,
+					       &state) == -1);
+	assert(errno == EINTR);
+	assert(state.calls == RC_IO_MAX_EINTR_RETRIES + 1U);
+	assert(line_length == 99);
+	assert(fclose(fp) == 0);
+}
+
 static FILE *
 open_inventory(const char *contents)
 {
@@ -198,6 +267,8 @@ main(void)
 
 	test_replayed_lease_record_is_idempotent_and_conflicts_fail_closed();
 	test_vpn_server_peer_name_validation();
+	test_lease_line_read_retries_eintr_and_preserves_bounded_progress();
+	test_lease_line_read_eintr_budget_is_bounded();
 	test_pppd_child_wait_requires_stop_owner_replay();
 	test_vpn_server_stop_cleanup_retries_partial_lease_cleanup();
 
