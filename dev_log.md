@@ -1,3 +1,11 @@
+## 2026-12-04 — Fix hotplug checker indentation
+
+- Exact hotplug #47325887561 on `521a37876ea38fc1068227332554f7ac949c74fc` passed its first 55 checks and then failed to parse the embedded caller-graph Python: `IndentationError: unexpected indent` at line 1634. The previous two-condition fail-closed assertion replacement inserted one line at the wrong indentation level.
+- THIS follow-up aligns both `is_run_after != PROCESS_PRESENCE_ABSENT` and `is_run_after != PROCESS_PRESENCE_RUNNING` assertions with the surrounding Transmission/Aria restart `else` body. No runtime source changed.
+- Other exact-`521a378` workflows passed: handoff docs #47325887519, workflow-size #47325887551, MiniUPnP NFQUEUE #47325887960, MiniUPnP UDP #47325887605, 802.1x #47325887533 and MiniUPnP select #47325887522.
+- Production source SHA `199aa853` remains exact-source L3 VERIFIED by XY-C1 #47323161376 (Build, TRX and artifact #15836662942 all passed). L4 remains unverified.
+- After the checker is green, next P1 is acknowledged dynamic LAC synchronization for already-running xl2tpd during VPN client start.
+
 ## 2026-12-04 — Match hotplug UNKNOWN assertion to tri-state source
 
 - `0d18607ee2400c088ba53568de84b80d42c45bc1` corrected the embedded restart call marker for MiniDLNA's actual `run_dms(force_rescan)` signature. Exact hotplug #47325425549 passed the first 55 steps, then the caller-graph assertion failed at Python line 1632 because it expected the literal `PROCESS_PRESENCE_UNKNOWN` in Transmission/Aria restart bodies.
