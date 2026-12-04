@@ -1,3 +1,9 @@
+## 2026-12-04 — Align WAN route source contract with checked LLTD restart snapshot
+
+- WAN route regression #47244161238 on production SHA `4b79fc6a985ee1ad1ecff128dcc6ce1824f205a5` failed only at the obsolete inline source assertion that required `nvram_match("lltd_enable", "1")` after service teardown. The production LLTD fix intentionally snapshots the checked NVRAM value before teardown and uses `wan6_lltd_restart_after_stop()`; the IPv6-specific source contract already checks the fail-closed preflight and policy cases. The host tests in the WAN route job had completed before the stale source assertion failed.
+- Updated `.github/workflows/wan-route-status.yml` to require the new checked restart helper and reject the old lossy NVRAM match. This is validation-only; no firmware source behavior changed.
+- Local checkout/test execution was unavailable in this session. Exact-head Actions on the resulting commit are required; no PASS is claimed here.
+
 ## 2026-12-03 — Repair IPv6 source-checker test-file load order
 
 - Corrected the LLTD regression source-checker edit so `wan6_teardown_test` is loaded before its new assertions. The initial insertion had joined the test-file assignment to the last assertion; this is a checker-only repair, with no additional firmware source changes.

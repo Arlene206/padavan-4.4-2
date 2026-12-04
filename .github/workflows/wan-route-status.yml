@@ -1714,7 +1714,8 @@ jobs:
           assert "operation_status = full_restart_wan();" in full_ipv6
           assert full_ipv6.index("lock_release_status = dnsmasq_lifecycle_lock_release(dnsmasq_lock);") < full_ipv6.index("operation_status = full_restart_wan();")
           assert "if (httpd_stop_status == 0)" in full_ipv6
-          assert "if (lltd_stop_status == 0 && nvram_match(\"lltd_enable\", \"1\"))" in full_ipv6
+          assert "if (wan6_lltd_restart_after_stop(lltd_restart_enabled," in full_ipv6
+          assert 'nvram_match("lltd_enable", "1")' not in full_ipv6
           should_publish = body(ipv6_policy, "ipv6_restart_should_publish_type(")
           assert "return restart_status == 0;" in should_publish
           clear_neigh = body(net6, "int clear_if_neigh6(char *ifname)")
