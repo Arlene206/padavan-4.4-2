@@ -1,3 +1,11 @@
+## 2026-12-04 — Finish static WAN route checker migration
+
+- Exact XY-C1 validation run #47334296920 on `364ba463c42936ea5273833bc85816ce14ed99b9` passed the earlier static WAN / boot-status checks and the USB modem checker, then stopped at the second legacy expectation in `scripts/check_modem_wan_start_status.py` line 606. It still required `wan_up()` to precede UPnP reload, although the production code now calls the route-result-aware helper.
+- Updated the second check to require the route-aware call, the core-route-only `wanN_err` publication and its ordering before UPnP reload. This completes the checker migration; runtime source is unchanged.
+- Exact WAN route run #47334296796 on the production source was PASS. Exact WAN DHCP callback #47334296942 and AI handoff #47334297195 on 364ba were PASS. The XY-C1 run stopped before Build, TRX and artifact upload, so it does NOT establish L3 for the static-WAN source.
+
+---
+
 ## 2026-12-04 — Update modem WAN checker for route-phase reporting
 
 - XY-C1 workflow run #47333381251 on `45e1e82de813e9a533b58523d5b8709c259c126c` completed all preceding host checks, then failed in `scripts/check_modem_wan_start_status.py` because it still required the old `wan_up()` call. The job stopped before Build XY-C1, TRX verification or artifact upload; it is not a firmware L3 result.

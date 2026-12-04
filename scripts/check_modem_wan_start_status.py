@@ -603,7 +603,14 @@ ipoe_branch = wan_start[ipoe_branch_start:ipoe_end]
 upnp_reload_call = "wan_upnp_status = wan_up_status == 0 ? update_upnp() : update_upnp_no_start();"
 assert upnp_reload_call in ipoe_branch
 upnp_reload_pos = ipoe_branch.index(upnp_reload_call)
-assert ipoe_branch.index("wan_up_status = wan_up(wan_ifname, unit, 1);") < upnp_reload_pos
+ipoe_route_call = "wan_up_status = wan_up_internal_with_route_status("
+ipoe_route_flag = "if (route_status_static_wan_error(wan_err, wan_route_status))"
+ipoe_route_marker = "vlan_result = set_wan_unit_error_status(unit, wan_err);"
+ipoe_route_call_pos = ipoe_branch.index(ipoe_route_call)
+ipoe_route_flag_pos = ipoe_branch.index(ipoe_route_flag, ipoe_route_call_pos)
+ipoe_route_marker_pos = ipoe_branch.index(ipoe_route_marker, ipoe_route_flag_pos)
+assert "&wan_route_status" in ipoe_branch[ipoe_route_call_pos:ipoe_route_flag_pos]
+assert ipoe_route_call_pos < ipoe_route_flag_pos < ipoe_route_marker_pos < upnp_reload_pos
 upnp_failure_pos = ipoe_branch.index("if (wan_upnp_status != 0)", upnp_reload_pos)
 upnp_log_pos = ipoe_branch.index("UPnP update incomplete after WAN startup", upnp_failure_pos)
 upnp_status_match = re.search(
