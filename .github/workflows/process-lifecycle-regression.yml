@@ -1848,7 +1848,10 @@ jobs:
           root = Path("trunk/user/rc/src")
           helper = (root / "config_file_sync.h").read_text()
           assert "config_file_open_parent_dir(" in helper
-          assert "openat(directory_fd, component," in helper
+          assert "next_fd = config_file_openat_with_retry(" in helper
+          assert "directory_fd = config_file_open_with_retry(" in helper
+          assert "fd = config_file_openat_with_retry(" in helper
+          assert "openat((directory_fd), (path), (flags), (mode))" in helper
           assert "O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC" in helper
           assert "config_file_sync_fd(directory_fd)" in helper
           sync_parent = helper[helper.index("config_file_sync_parent("):]
