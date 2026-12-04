@@ -318,7 +318,9 @@ test_wds_config_defaults_and_checked_count_validation(void)
 
 	if (wireless_radio_wds_config_resolve(0, 0, EIO, 99, &count) != 0 || count != 4)
 		return 1;
-	if (wireless_radio_wds_config_resolve(0, 2, ENODEV, 99, &count) != 0 || count != 4)
+	if (wireless_radio_wds_config_resolve(0, 2, ENODEV, 99, &count) != EINVAL || count != 0)
+		return 1;
+	if (wireless_radio_wds_config_resolve(0, -1, ENODEV, 99, &count) != EINVAL || count != 0)
 		return 1;
 	if (wireless_radio_wds_config_resolve(EIO, 1, 0, 3, &count) != EIO || count != 0)
 		return 1;

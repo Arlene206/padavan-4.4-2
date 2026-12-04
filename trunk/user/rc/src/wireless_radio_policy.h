@@ -584,7 +584,9 @@ wireless_radio_wds_config_resolve(int apply_status, int apply_value,
 	*wds_count = 0;
 	if (apply_status != 0)
 		return apply_status;
-	if (apply_value != 1) {
+	if (apply_value != 0 && apply_value != 1)
+		return EINVAL;
+	if (apply_value == 0) {
 		*wds_count = 4;
 		return 0;
 	}
