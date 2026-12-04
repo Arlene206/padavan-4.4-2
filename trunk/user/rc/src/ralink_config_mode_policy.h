@@ -2,8 +2,12 @@
 #define RALINK_CONFIG_MODE_POLICY_H
 
 #include <errno.h>
-
+#include <stddef.h>
 #include <string.h>
+#include <strings.h>
+
+#define RALINK_CONFIG_ACL_LIST_SIZE 2048U
+#define RALINK_CONFIG_ACL_MAC_SIZE 18U
 
 /*
  * Resolve the radio ACL mode without turning a backend read error into
@@ -53,6 +57,42 @@ ralink_config_acl_metadata_resolve(int count_status, int mac_count,
         return EINVAL;
     *resolved_count = mac_count;
     *resolved_guest_rule = guest_macrule;
+    return 0;
+}
+
+/*
+ * Match mac_conv() formatting while keeping the NVRAM read itself checked.
+ * Missing, malformed, broadcast and all-zero entries are legitimate empty
+ * slots and therefore omitted; transaction read errors are handled by caller.
+ */
+static inline int
+ralink_config_acl_mac_format(const char *raw, char *formatted,
+                             size_t formatted_size, int *include)
+{
+    size_t source_index, destination_index = 0;
+
+    if (!formatted || formatted_size < RALINK_CONFIG_ACL_MAC_SIZE || !include)
+        return EINVAL;
+
+    formatted[0] = '\0';
+    *include = 0;
+    if (!raw || strlen(raw) != 12U)
+        return 0;
+
+    for (source_index = 0; source_index < 12U; ++source_index) {
+        if (source_index != 0 && source_index % 2U == 0)
+            formatted[destination_index++] = ':';
+        formatted[destination_index++] = raw[source_index];
+    }
+    formatted[destination_index] = '\0';
+
+    if (strcasecmp(formatted, "FF:FF:FF:FF:FF:FF") == 0 ||
+        strcmp(formatted, "00:00:00:00:00:00") == 0) {
+        formatted[0] = '\0';
+        return 0;
+    }
+
+    *include = 1;
     return 0;
 }
 

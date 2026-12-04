@@ -708,6 +708,7 @@ typedef struct {
 	char crypto[RALINK_AUTH_SELECTOR_SIZE];
 	char guest_crypto[RALINK_AUTH_SELECTOR_SIZE];
 	char mac_mode[RALINK_AUTH_SELECTOR_SIZE];
+	char mac_list[RALINK_CONFIG_ACL_LIST_SIZE];
 	int access_policy;
 	int mac_count;
 	int guest_macrule;
@@ -758,6 +759,51 @@ ralink_config_snapshot_int(struct nvram_transaction *transaction,
 	if (status != 0 || text[0] == '\0')
 		return status;
 	return wireless_radio_nvram_int_status(1, 0, text, 0, value);
+}
+
+/*
+ * Snapshot every configured ACL entry through the already-open transaction.
+ * mac_conv() uses nvram_safe_get(), which cannot distinguish an empty slot
+ * from a backend failure and also reads outside the selector snapshot.
+ */
+static int
+ralink_config_acl_snapshot_list(struct nvram_transaction *transaction,
+                                int is_aband,
+                                ralink_auth_config_snapshot_t *snapshot)
+{
+    const char *prefix = is_aband ? "wl" : "rt";
+    char key[32], raw[32], formatted[RALINK_CONFIG_ACL_MAC_SIZE];
+    size_t list_length = 0;
+    int key_length, include, status, i;
+
+    if (!transaction || !snapshot || (is_aband != 0 && is_aband != 1))
+        return EINVAL;
+
+    for (i = 0; i < snapshot->mac_count; ++i) {
+        key_length = snprintf(key, sizeof(key), "%s_maclist_x%d", prefix, i);
+        if (key_length < 0 || (size_t)key_length >= sizeof(key))
+            return ENAMETOOLONG;
+
+        status = ralink_config_snapshot_text(
+            transaction, key, raw, sizeof(raw));
+        if (status != 0)
+            return status;
+
+        status = ralink_config_acl_mac_format(
+            raw, formatted, sizeof(formatted), &include);
+        if (status != 0)
+            return status;
+        if (!include)
+            continue;
+
+        status = ralink_config_acl_list_append(
+            snapshot->mac_list, sizeof(snapshot->mac_list),
+            &list_length, formatted);
+        if (status != 0)
+            return status;
+    }
+
+    return 0;
 }
 
 /*
@@ -832,6 +878,9 @@ ralink_config_auth_snapshot_status(int is_aband,
 			count_status, snapshot->mac_count, guest_status,
 			snapshot->guest_macrule, MAX_NUMBER_OF_MAC,
 			&snapshot->mac_count, &snapshot->guest_macrule);
+		if (status == 0)
+			status = ralink_config_acl_snapshot_list(
+				&transaction, is_aband, snapshot);
 	}
 
 	errno = 0;
@@ -855,7 +904,7 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 {
 	FILE *fp = NULL;
 	char temp_path[128];
-	char list[2048], *p_str, *c_val_mbss[2];
+	char list[RALINK_CONFIG_ACL_LIST_SIZE], *p_str, *c_val_mbss[2];
 	int i_pmfr, i_pmfsha256;
 	int i, i_num,  i_val, i_wmm, i_ldpc, i_stbc;
 	int i_mode_x, i_phy_mode, i_gfe, i_auth, i_encr, i_wep, i_wds;
@@ -1793,48 +1842,7 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	i_val = auth_snapshot.access_policy;
 	fprintf(fp, "AccessPolicy%d=%d\n", 0, i_val);
 
-	list[0] = 0;
-	if (i_val != 0)
-	{
-		char wlan_param[32], macbuf[24];
-		size_t list_len = 0;
-		int mac_list_status = 0;
-
-		snprintf(wlan_param, sizeof(wlan_param), "%s_%s", prefix, "maclist_x");
-		i_num = auth_snapshot.mac_count;
-		for (i = 0; i < i_num; i++) {
-			const char *mac;
-
-			errno = 0;
-			mac = mac_conv(wlan_param, i, macbuf);
-			if (!mac || !*mac) {
-				mac_list_status = errno > 0 ? errno : EIO;
-				break;
-			}
-			mac_list_status = ralink_config_acl_list_append(
-				list, sizeof(list), &list_len, mac);
-			if (mac_list_status != 0)
-				break;
-		}
-
-		if (mac_list_status != 0) {
-			int primary_status = mac_list_status;
-
-			logmessage(LOGNAME,
-				   "cannot build complete Ralink MAC access list for %s (status=%d)",
-				   wlan_param, primary_status);
-			errno = primary_status;
-			ralink_config_discard_atomic(&fp, temp_path);
-			if (sku_transaction_active &&
-			    ralink_config_symlink_transaction_rollback(&sku_transaction) != 0) {
-				logmessage(LOGNAME,
-					   "wireless SKU rollback after MAC access-list failure was incomplete (status=%d)",
-					   errno ? errno : EIO);
-			}
-			errno = primary_status;
-			return -1;
-		}
-	}
+	memcpy(list, auth_snapshot.mac_list, sizeof(list));
 
 	//AccessControlList0
 	fprintf(fp, "AccessControlList%d=%s\n", 0, list);

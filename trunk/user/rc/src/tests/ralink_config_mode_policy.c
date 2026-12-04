@@ -172,6 +172,40 @@ test_acl_metadata_resolve_bounds_count_and_guest_selector(void)
 }
 
 static int
+test_acl_mac_format_preserves_empty_slot_and_legacy_mac_semantics(void)
+{
+    char formatted[RALINK_CONFIG_ACL_MAC_SIZE];
+    int include = 1;
+
+    CHECK(ralink_config_acl_mac_format(
+        "001122AABBCC", formatted, sizeof(formatted), &include) == 0);
+    CHECK(include == 1);
+    CHECK(strcmp(formatted, "00:11:22:AA:BB:CC") == 0);
+
+    CHECK(ralink_config_acl_mac_format(
+        "", formatted, sizeof(formatted), &include) == 0);
+    CHECK(include == 0 && formatted[0] == '\0');
+    CHECK(ralink_config_acl_mac_format(
+        NULL, formatted, sizeof(formatted), &include) == 0);
+    CHECK(include == 0 && formatted[0] == '\0');
+    CHECK(ralink_config_acl_mac_format(
+        "001122AABB", formatted, sizeof(formatted), &include) == 0);
+    CHECK(include == 0 && formatted[0] == '\0');
+    CHECK(ralink_config_acl_mac_format(
+        "ffffffffffff", formatted, sizeof(formatted), &include) == 0);
+    CHECK(include == 0 && formatted[0] == '\0');
+    CHECK(ralink_config_acl_mac_format(
+        "000000000000", formatted, sizeof(formatted), &include) == 0);
+    CHECK(include == 0 && formatted[0] == '\0');
+
+    CHECK(ralink_config_acl_mac_format(
+        "001122AABBCC", formatted, 1U, &include) == EINVAL);
+    CHECK(ralink_config_acl_mac_format(
+        "001122AABBCC", formatted, sizeof(formatted), NULL) == EINVAL);
+    return 0;
+}
+
+static int
 test_acl_list_append_is_bounded_and_never_truncates(void)
 {
     char list[40] = "";
@@ -207,6 +241,7 @@ main(void)
     CHECK(test_acl_policy_resolve_preserves_disabled_default_and_valid_modes() == 0);
     CHECK(test_acl_policy_resolve_fails_closed_on_read_and_value_errors() == 0);
     CHECK(test_acl_metadata_resolve_bounds_count_and_guest_selector() == 0);
+    CHECK(test_acl_mac_format_preserves_empty_slot_and_legacy_mac_semantics() == 0);
     CHECK(test_acl_list_append_is_bounded_and_never_truncates() == 0);
     puts("Ralink checked auth, WEP and MAC ACL policy: PASS");
     return 0;
