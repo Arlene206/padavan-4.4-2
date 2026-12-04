@@ -3745,6 +3745,10 @@ remove_cb_links(void)
  return 0;
 }
 
+static int
+wan_up_internal_with_route_status(char *wan_ifname, int unit,
+				  int is_static, int *dhcp_route_status);
+
 int
 start_wan(void)
 {
@@ -3753,7 +3757,7 @@ start_wan(void)
 	int cleanup_status;
 	int callback_status;
 	int static_address_clear_status;
-	int wan_start_status = 0, wan_up_status, sysctl_status;
+	int wan_start_status = 0, wan_up_status, wan_route_status = 0, sysctl_status;
 	int tcp_syncookies_enabled = 0;
 	int tcp_syncookies_status = 0;
 	int nvram_status, modem_type, ifname_status;
@@ -4529,9 +4533,20 @@ start_wan(void)
 			/* We are done configuration */
 			if (wan_proto == IPV4_WAN_PROTO_IPOE_STATIC) {
 				if (!wan_err) {
-					wan_up_status = wan_up(wan_ifname, unit, 1);
+					wan_up_status = wan_up_internal_with_route_status(
+						wan_ifname, unit, 1, &wan_route_status);
 					wan_start_status = rc_first_service_start_status(
 						wan_start_status, wan_up_status);
+					if (route_status_static_wan_error(wan_err, wan_route_status)) {
+						wan_err = 1;
+						vlan_result = set_wan_unit_error_status(unit, wan_err);
+						wan_start_status = rc_first_service_start_status(
+							wan_start_status, vlan_result);
+						if (vlan_result != 0)
+							logmessage(LOGNAME,
+								   "cannot publish static WAN route error state on %s (status=%d)",
+								   wan_ifname, vlan_result);
+					}
 					if (wan_up_status != 0)
 						logmessage(LOGNAME, "static WAN route/service setup incomplete on %s (status=%d)",
 							   wan_ifname, wan_up_status);

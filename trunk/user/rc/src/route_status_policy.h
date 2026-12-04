@@ -87,4 +87,11 @@ route_status_demand_ready(int route_status)
 {
 	return route_status == 0;
 }
+/* Static IPoE's per-unit error marker follows the core route phase only. */
+static inline int
+route_status_static_wan_error(int configuration_error, int route_status)
+{
+	return configuration_error != 0 || route_status != 0;
+}
+
 #endif

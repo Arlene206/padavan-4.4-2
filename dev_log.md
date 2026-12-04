@@ -1,3 +1,12 @@
+## 2026-12-04 — Publish static WAN route-phase failures to wanN_err
+
+- Found a real parity gap in `start_wan()`: static IPoE set `wanN_err=0` after address configuration, then called the broad WAN-up path. The global startup result retained route errors, but the per-unit error marker was never revised when gateway/default/static route setup failed. DHCP's bound callback already publishes its core route-phase result separately from ancillary WAN-up failures.
+- Static IPoE now calls the shared WAN-up implementation with its route-phase out parameter and sets `wanN_err=1` only when that core route phase fails. DNS/notification/post-up/other ancillary failures remain visible in the overall startup result without incorrectly marking the configured route tuple failed.
+- Added a pure route-status policy regression for route-phase versus ancillary failures and extended the existing static-WAN source checker. The existing WAN route workflow already compiles the route policy test and runs the checker.
+- Pre-change exact main: `a733364575828ae451d452241b6643b5e9a7bbd6`. XY-C1 firmware validation of VPN production SHA `d76ce84532dd843c2a47d5af6119c320b2f0812e` completed Build, TRX verification and artifact upload successfully in run #47330656959. This static-WAN change is a separate descendant and requires its own exact-head CI. No physical-router L4 test is claimed.
+
+---
+
 ## 2026-12-04 — Correct xl2tpd response-path macro contract
 
 - Exact VPN server lifecycle run #47330916465 on SHA 64b1c4339560e394a73d1622f5dc94430138b9fc compiled and passed the new response-directory regression and FIFO runtime regression. It then failed in the source checker because the expected literal treated the template as one string, while the production header deliberately composes it from the directory macro plus the /rc-XXXXXX suffix.

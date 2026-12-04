@@ -11,6 +11,8 @@ DHCP_POLICY = (RC / "dhcp_lease_policy.h").read_text()
 RETRY_POLICY = (RC / "dhcp_wan_route_transition_policy.h").read_text()
 RETRY_TEST = (RC / "tests/dhcp_wan_route_transition_policy.c").read_text()
 TEST = (RC / "tests/service_start_status.c").read_text()
+ROUTE_POLICY = (RC / "route_status_policy.h").read_text()
+ROUTE_TEST = (RC / "tests/route_status_policy.c").read_text()
 DHCP_TEST = (RC / "tests/dhcp_wan_interface_policy.c").read_text()
 WAN_WORKFLOW = (ROOT / ".github/workflows/wan-route-status.yml").read_text()
 PROCESS_WORKFLOW = (ROOT / ".github/workflows/process-lifecycle-regression.yml").read_text()
@@ -540,6 +542,75 @@ require(
     "DHCP interface regression must preserve diagnostic-only optional MTU semantics",
 )
 for path in ("trunk/user/rc/src/tests/dhcp_wan_interface_policy.c",):
+    require(
+        WAN_WORKFLOW.count('"' + path + '"') >= 2,
+        "WAN push and pull_request filters must include " + path,
+    )
+
+
+# Static IPoE publishes wanN_err before bringing routes up. Reconcile that
+# marker with the route-phase result, not the broader best-effort WAN-up result.
+static_finish_start = start_wan.index("/* We are done configuration */")
+static_dhcp_call = start_wan.index(
+    "dhcp_status = start_udhcpc_wan(wan_ifname, unit, 0);",
+    static_finish_start,
+)
+static_finish = start_wan[static_finish_start:static_dhcp_call]
+static_route_call = static_finish.index(
+    "wan_up_status = wan_up_internal_with_route_status("
+)
+static_route_status_merge = static_finish.index(
+    "wan_start_status = rc_first_service_start_status(",
+    static_route_call,
+)
+static_route_flag = static_finish.index(
+    "if (route_status_static_wan_error(wan_err, wan_route_status))",
+    static_route_status_merge,
+)
+static_error_set = static_finish.index(
+    "vlan_result = set_wan_unit_error_status(unit, wan_err);",
+    static_route_flag,
+)
+static_error_merge = static_finish.index(
+    "wan_start_status = rc_first_service_start_status(",
+    static_error_set,
+)
+static_upnp = static_finish.index(
+    "wan_upnp_status = wan_up_status == 0 ? update_upnp() : update_upnp_no_start();"
+)
+require(
+    "wan_route_status = 0" in start_wan
+    and "static int\\nwan_up_internal_with_route_status(" in WAN
+    and "&wan_route_status" in static_finish,
+    "static IPoE must request the dedicated core route-phase result",
+)
+require(
+    static_route_call < static_route_status_merge < static_route_flag
+    < static_error_set < static_error_merge < static_upnp,
+    "static WAN route failures must publish wanN_err after preserving the WAN-up result",
+)
+require(
+    "route_status_static_wan_error(wan_err, wan_route_status)" in static_finish
+    and "route_status_static_wan_error(wan_err, wan_up_status)" not in static_finish,
+    "static WAN error marker must exclude unrelated best-effort WAN-up failures",
+)
+static_error_policy = body(
+    ROUTE_POLICY, "route_status_static_wan_error("
+)
+require(
+    "configuration_error != 0 || route_status != 0" in static_error_policy,
+    "static WAN route error policy must preserve config errors and include route errors",
+)
+require(
+    "test_static_wan_error_flag_tracks_core_route_phase_only" in ROUTE_TEST
+    and "test_static_wan_error_flag_tracks_core_route_phase_only();" in ROUTE_TEST,
+    "static WAN route/error-flag regression must compile and run",
+)
+for path in (
+    "trunk/user/rc/src/route_status_policy.h",
+    "trunk/user/rc/src/tests/route_status_policy.c",
+    "scripts/check_wan_initial_mtu_status.py",
+):
     require(
         WAN_WORKFLOW.count('"' + path + '"') >= 2,
         "WAN push and pull_request filters must include " + path,
