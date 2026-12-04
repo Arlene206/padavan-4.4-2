@@ -953,25 +953,30 @@ assert "vpn_server_lifecycle_lock_release(lock_fd)" in vpn_client_stop_public
 vpn_server_locked_wrapper = c_function_body(
     vpn_server, "stop_vpn_server_under_lifecycle_lock(void)"
 )
-vpn_rollback_markers = [
-    "xl2tpd_stop_attempted_vpns = 0;",
-    "stop_status = stop_vpn_server_locked();",
-    "if (stop_status != 0)",
-    "saved_errno = errno ? errno : EIO;",
-    "restore_shared_xl2tpd_locked(",
-    "if (restore_status != 0)",
-    "logmessage(VPNS_LOG_NAME,",
-    "errno = saved_errno;",
-    "return stop_status;",
-]
-assert all(marker in vpn_server_locked_wrapper for marker in vpn_rollback_markers)
-vpn_rollback_positions = [
-    vpn_server_locked_wrapper.index(marker) for marker in vpn_rollback_markers
-]
-assert vpn_rollback_positions == sorted(vpn_rollback_positions), (
-    "firmware VPN stop must restore shared xl2tpd after a partial teardown "
-    "while preserving the original failure"
+assert "vpn_server_stop_with_shared_restore_locked(" in vpn_server_locked_wrapper
+assert '"after firmware VPN teardown"' in vpn_server_locked_wrapper
+vpn_server_stop_restore = c_function_body(
+    vpn_server, "vpn_server_stop_with_shared_restore_locked(const char *phase)"
 )
+vpn_server_stop_callback = c_function_body(
+    vpn_server, "vpn_server_stop_restore_stop(void *context)"
+)
+vpn_server_restore_callback = c_function_body(
+    vpn_server, "vpn_server_stop_restore_shared(void *context)"
+)
+assert "vpn_server_stop_restore_run(" in vpn_server_stop_restore
+assert "vpn_server_stop_restore_stop" in vpn_server_stop_restore
+assert "vpn_server_stop_restore_shared" in vpn_server_stop_restore
+assert "xl2tpd_stop_attempted_vpns = 0;" in vpn_server_stop_callback
+assert vpn_server_stop_callback.index("xl2tpd_stop_attempted_vpns = 0;") < vpn_server_stop_callback.index(
+    "state->stop_status = stop_vpn_server_locked();"
+)
+assert "state->stop_errno = errno > 0 ? errno : EIO;" in vpn_server_stop_callback
+assert "restore_shared_xl2tpd_locked(state->phase)" in vpn_server_restore_callback
+assert "state->restore_errno = errno > 0 ? errno : EIO;" in vpn_server_restore_callback
+assert "if (state.stop_status != 0)" in vpn_server_stop_restore
+assert "errno = state.stop_errno > 0 ? state.stop_errno : EIO;" in vpn_server_stop_restore
+assert "errno = state.restore_errno > 0 ? state.restore_errno : EIO;" in vpn_server_stop_restore
 rc_header_vpn = (root / "trunk/user/rc/src/rc.h").read_text()
 assert "int stop_vpn_server_under_lifecycle_lock(void);" in rc_header_vpn
 assert 'process_inventory_scan("xl2tpd", &snapshot)' in vpn_client_stop
