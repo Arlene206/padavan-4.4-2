@@ -829,6 +829,16 @@ wireless_apcli_snapshot_int(struct nvram_transaction *transaction,
 }
 
 static int
+wireless_apcli_snapshot_text(struct nvram_transaction *transaction,
+			     const char *param_name, char *value,
+			     size_t value_size)
+{
+	return rc_wan_nvram_copy_value(wireless_apcli_snapshot_get,
+				       transaction, param_name, value,
+				       value_size);
+}
+
+static int
 wireless_apcli_reconnect_snapshot_status(int is_5g, int check_sta_auto,
 					 int *mode_x, int *sta_auto)
 {

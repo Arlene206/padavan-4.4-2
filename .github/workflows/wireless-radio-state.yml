@@ -1830,8 +1830,7 @@ jobs:
           assert "wireless_apcli_reconnect_snapshot_resolve" in source
           assert compact.index(absent_gate) < compact.index('doSystem("iwpriv')
           assert "cannot determine AP-client interface" in body
-          assert "cannot read AP-client radio mode" in body
-          assert "cannot read AP-client AutoConnect policy" in body
+          assert "cannot verify AP-client mode/AutoConnect snapshot" in body
 
           print("AP-client reconnect checked link and NVRAM preflight: PASS")
           PY
