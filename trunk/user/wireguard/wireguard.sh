@@ -40,10 +40,50 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+# Look up external applets through PATH without the optional ash
+# "command" builtin (CONFIG_ASH_CMDCMD is disabled on firmware builds).
+wg_command_available()
+{
+	wg_candidate_name=$1
+	case "$wg_candidate_name" in
+		*/*)
+			[ -f "$wg_candidate_name" ] && [ -x "$wg_candidate_name" ]
+			return $?
+			;;
+	esac
+
+	wg_search_path=${PATH-}
+	while :; do
+		case "$wg_search_path" in
+			*:)
+				wg_search_dir=${wg_search_path%:*}
+				wg_search_path=
+				wg_search_more=1
+				;;
+			*:* )
+				wg_search_dir=${wg_search_path%%:*}
+				wg_search_path=${wg_search_path#*:}
+				wg_search_more=1
+				;;
+			*)
+				wg_search_dir=$wg_search_path
+				wg_search_more=0
+				;;
+		esac
+		[ -n "$wg_search_dir" ] || wg_search_dir=.
+		if [ -f "$wg_search_dir/$wg_candidate_name" ] &&
+		   [ -x "$wg_search_dir/$wg_candidate_name" ]; then
+			return 0
+		fi
+		[ "$wg_search_more" -eq 1 ] || break
+	done
+	return 1
+}
+
 require_commands()
 {
 	for command_name in "$@"; do
-		if ! command -v "$command_name" >/dev/null 2>&1; then
+		if ! wg_command_available "$command_name"; then
 			log "required command is unavailable: $command_name"
 			return 127
 		fi

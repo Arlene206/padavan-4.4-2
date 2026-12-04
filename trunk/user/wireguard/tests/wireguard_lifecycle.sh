@@ -8,6 +8,17 @@ trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 bin="$tmp/bin"
 mkdir -p "$bin"
 
+# Execute the complete production entrypoint with the optional ash command
+# builtin shadowed to simulate firmware built without CONFIG_ASH_CMDCMD.
+tested_script="$tmp/wireguard.no-command-builtin.sh"
+{
+	IFS= read -r wireguard_shebang
+	printf '%s\\n' "$wireguard_shebang" 'command() { return 127; }'
+	sed '1d' "$script"
+} < "$script" > "$tested_script"
+chmod 755 "$tested_script"
+script="$tested_script"
+
 fail()
 {
 	echo "WireGuard lifecycle regression: FAIL: $*" >&2

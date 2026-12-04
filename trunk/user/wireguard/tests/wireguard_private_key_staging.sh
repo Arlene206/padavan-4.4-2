@@ -42,6 +42,14 @@ grep -F 'require_commands nvram ip wg iptables chmod rm mkdir rmdir' "$SOURCE" >
   echo "WireGuard startup command preflight does not include its secure staging dependencies" >&2
   exit 1
 }
+if grep -F 'command -v' "$SOURCE" >/dev/null; then
+  echo "WireGuard command preflight depends on the optional ash command builtin" >&2
+  exit 1
+fi
+grep -F 'wg_command_available()' "$SOURCE" >/dev/null || {
+  echo "WireGuard startup is missing its builtin-independent PATH lookup" >&2
+  exit 1
+}
 if grep -Eq 'mktemp[[:space:]]+/tmp/wireguard-privatekey|require_commands[^[:cntrl:]]*mktemp' "$SOURCE"; then
   echo "WireGuard startup still depends on the unavailable mktemp applet" >&2
   exit 1
