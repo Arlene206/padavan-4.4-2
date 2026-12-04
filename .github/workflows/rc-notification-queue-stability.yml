@@ -189,6 +189,13 @@ jobs:
           assert "marker_unsafe == 1" in Path("trunk/user/shared/src/tests/rc_notify_queue.c").read_text()
           assert "rc_notify_batch_should_requeue(i, queue_pending, stop_handle)" in handler
           assert "kill(1, SIGUSR1)" in handler
+          reschedule_failure = function_body(
+              handler, "if (rc_notify_batch_should_requeue(i, queue_pending, stop_handle))"
+          )
+          assert "if (kill(1, SIGUSR1) != 0)" in reschedule_failure
+          assert "reschedule_error = errno > 0 ? errno : EIO;" in reschedule_failure
+          assert 'rc_notify_schedule_read_retry(' in reschedule_failure
+          assert '"reschedule remaining notifications", reschedule_error' in reschedule_failure
           assert handler.index("rc_notify_batch_should_requeue") < handler.rindex("closedir(directory)")
           assert "return !stop_handle && queue_pending" in policy
           assert "rc_notify_merge_action_result" in policy

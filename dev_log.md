@@ -1,3 +1,15 @@
+## 2026-12-04 — Retry PID 1 notification queue after failed self-wakeup
+
+- Parent: `7052c1e76238b4b2dad53506425ec2ab3a398720`; this atomic slice changes the bounded notification requeue failure path and its exact source-contract workflow.
+- Defect: after processing a full 10-entry batch, PID 1 detects another safe queue marker and calls `kill(1, SIGUSR1)` to schedule the next pass. If that wakeup fails, the previous code only logged the error; the remaining markers stayed queued without any retry timer, so they could remain unprocessed until an unrelated notification arrived.
+- Fix: capture errno (falling back to EIO), log it, and reuse the existing coalescing-safe `rc_notify_schedule_read_retry()` mechanism. The shared SIGALRM path calls `rc_notify_retry_deferred_read_error()`, which re-enters the queue drain. Existing pending alarm deadlines are not postponed.
+- Regression: the exact RC notification workflow now extracts the bounded-requeue failure branch and requires the signal failure to feed the captured error to the read-retry scheduler. Existing GNU89 policy tests already cover pending-state record/take lifecycle and retry-state coalescing.
+- Parent `7052c1e76238b4b2dad53506425ec2ab3a398720`: AI docs #47273423295, MiniUPnP UDP #47273423232, 802.1x #47273423250, MiniUPnP select #47273423120, and MiniUPnP NFQUEUE #47273423193 PASS. USB storage #47273423283 and XY-C1 #47273423351 were still in progress; all exact-SHA results for this new change remain pending.
+- No local C/host run is claimed. Exact-head RC queue, Process, workflow-size and XY-C1 Build/TRX/artifact checks are required. Physical-router L4 remains NOT VERIFIED.
+- Beijing update: 2026-12-04 13:25:32 (UTC+8).
+
+---
+
 ## 2026-12-04 — Update safe-remove checker for shared MTD blank-media status helper
 
 - Parent: `cd13aeca636a52568b429da97f359f4fd997aa6e`; this commit updates the storage source checker and the handoff/log only.

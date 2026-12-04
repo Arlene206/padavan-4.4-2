@@ -5810,9 +5810,17 @@ handle_notifications(void)
 				queue_read_error = marker_error;
 		}
 	}
-	if (rc_notify_batch_should_requeue(i, queue_pending, stop_handle) &&
-	    kill(1, SIGUSR1) != 0)
-		logmessage(LOGNAME, "cannot reschedule remaining RC notifications (errno=%d)", errno);
+	if (rc_notify_batch_should_requeue(i, queue_pending, stop_handle)) {
+		if (kill(1, SIGUSR1) != 0) {
+			int reschedule_error = errno > 0 ? errno : EIO;
+
+			logmessage(LOGNAME,
+				   "cannot reschedule remaining RC notifications (errno=%d)",
+				   reschedule_error);
+			rc_notify_schedule_read_retry(
+				"reschedule remaining notifications", reschedule_error);
+		}
+	}
 
 	if (queue_read_error != 0)
 		rc_notify_schedule_read_retry("read or inspect notification queue",

@@ -6,30 +6,31 @@ Continue autonomous main-only development. One complete Git tree/atomic commit p
 
 ## Live branch and validation baseline
 
-- Parent: `cd13aeca636a52568b429da97f359f4fd997aa6e`.
+- Parent for this change: `7052c1e76238b4b2dad53506425ec2ab3a398720`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
-- MTD boot restore fail-closed change: `177c84b91e89e68a9850c0c286628c3e2397b0d0`. HTTPD ordering checker: `a9c9b954a6c845992e9b5d5c125715b64ee55c39`. PID1 storage mock chmod: `81f3f9dffe6f68d46b4ebce74d0c70e175277276`. Shared blank-MTD helper checker correction: `ffe23a24830ea2bef82041a1f80c16d20efdef44`.
-- Reboot notification now captures `sys_exit()`, merges nonzero into notification action status and only sets `stop_handle` after success: `cd13aeca636a52568b429da97f359f4fd997aa6e`. Its exact-head Actions included 52 workflows; at last poll RC notification #47273196132 was in progress, USB storage #47273196622 queued, Process inventory #47273196293 queued, workflow-size #47273196515 queued, and XY-C1 #47273196651 queued. Other results require fresh polling.
-- Exact 81f3 host Actions: Process lifecycle #47272360430 PASS; Process inventory #47272360425 PASS; AliyunDrive #47272360514 PASS; MiniUPnP select/NFQUEUE/UDP #47272360385/#47272360420/#47272360455 PASS; 802.1x #47272360417 PASS; AI docs #47272360403 PASS.
-- Exact 81f3 USB storage #47272360393 and exact ffe23 USB storage #47272763260 both reached the final `scripts/check_storage_safe_remove.py` stage after earlier source/caller and shell tests, then failed on stale inline assumptions. ffe23 corrected the save-lock count to account for the shared helper but left another pair of stale assertions requiring inline hash/lock removal inside the zero-byte and empty-stream branches. This commit updates those assertions to verify erase proof → shared helper → status 2 plus cleanup order in the helper.
-- HTTPD auth/security #47272252302 PASS on ancestor `a9c9b95`; its source assertion fix remains current.
-- Earlier XY-C1 #47271991268 belongs to `177c84b`, not current source SHA. It must not validate later source changes. Exact current SHA requires Build, TRX verification and artifact upload all SUCCESS for L3.
-- Physical router L4 remains NOT VERIFIED.
+- MTD boot restore fail-closed: `177c84b91e89e68a9850c0c286628c3e2397b0d0`; HTTPD order checker: `a9c9b954a6c845992e9b5d5c125715b64ee55c39`; PID1 storage mock chmod: `81f3f9dffe6f68d46b4ebce74d0c70e175277276`; shared blank-MTD checker: `ffe23a24830ea2bef82041a1f80c16d20efdef44`; reboot action result propagation: `cd13aeca636a52568b429da97f359f4fd997aa6e`; latest storage checker branch/helper update: `7052c1e76238b4b2dad53506425ec2ab3a398720`.
+- Exact `cd13aeca` push Actions: 50 SUCCESS, one USB storage hotplug failure (#47273196622) due the known stale inline blank-MTD assertions, and XY-C1 #47273196651 still IN_PROGRESS. RC notification queue on this same SHA completed SUCCESS (run #47273196132).
+- On `7052c1e`, AI docs #47273423295, MiniUPnP UDP #47273423232, 802.1x #47273423250, MiniUPnP select #47273423120, and MiniUPnP NFQUEUE #47273423193 PASS. USB storage hotplug #47273423283 remained in progress at the shared MTD restore staging step. XY-C1 #47273423351 remained in progress installing build dependencies.
+- The checker update `7052c1e` changes the zero-byte and empty-stream source contract to assert complete erase proof → shared `func_mark_blank_storage()` → status 2, plus ordered scratch/hash/lock cleanup in the helper. A JS reproduction of the exact checker text extraction confirmed all required branch tokens and ordering are present, but this is not a substitute for workflow execution.
+- New distinct RC defect: a full bounded notification batch that found another safe queue marker would only log if PID 1's self-`SIGUSR1` wakeup failed, leaving remaining requests without scheduled retry. This commit now feeds captured errno/EIO to the existing SIGALRM read-retry scheduler. Exact-head RC queue, Process, size and XY checks still required.
+- Earlier HTTPD auth/security #47272252302 PASS on ancestor a9c9; exact 81f3 Process/lifecycle, AliyunDrive, MiniUPnP and AI checks passed as recorded in prior handoff history. Historical runs are not current-SHA proof.
+- Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first actions for the next session
 
-1. Inspect exact-head USB storage hotplug triggered by this checker update. Confirm final `check_storage_safe_remove.py` passes in addition to the full storage matrix, BusyBox ash and caller-graph checks. If it fails, read the first failing assertion/log and fix only a real mismatch.
-2. Inspect exact-head PID 1 notification queue for the reboot signal failure result contract; require GNU89 compile/test, inline source contract and workflow-size guard.
-3. Inspect exact-head Process inventory and workflow-size guard. Recheck all other exact-head Actions on current main; queued and in-progress are not PASS.
-4. Inspect XY-C1 on the current source SHA; require Build XY-C1, TRX verification and artifact upload to all pass on the same SHA. Keep L3 distinct from host L2 and router L4.
-5. Continue a distinct P1 RC/PID1/service defect once current source validations complete; do not repeat already closed lifecycle audits.
+1. Inspect exact-head RC notification queue workflow for this bounded-requeue wakeup error path. Require GNU89 policy suite, reboot-result branch source contract, reschedule-failure source contract and workflow-size guard.
+2. Inspect exact-head USB storage hotplug on the latest storage checker correction; ensure both blank-MTD assertions and safe-remove caller-graph checks pass.
+3. Inspect exact-head Process lifecycle/inventory and remaining triggered checks.
+4. Inspect XY-C1 for this source SHA; Build XY-C1, TRX verification and artifact upload must all PASS on the same SHA for L3. Host-only skips do not qualify.
+5. Continue a distinct P1 service/startup/network issue only after relevant exact-head failures are resolved. Do not repeat already closed work.
+6. Keep L2, L3 and L4 distinct; physical router L4 remains NOT VERIFIED.
 
 ## Current stop boundary
 
-- Commit result: THIS COMMIT (resolve current SHA from live main).
-- One atomic checker/log/handoff Git tree and commit; no local test execution claimed.
-- Exact-head storage-hotplug is first validation target.
-- Beijing update time: 2026-12-04 13:22:30 (UTC+8).
+- Commit result: THIS COMMIT (resolve from main).
+- One atomic RC/workflow/log/handoff tree and commit, no local C test execution claimed.
+- Exact-head RC notification queue is first validation target.
+- Beijing update: 2026-12-04 13:25:32 (UTC+8).
 
 ## Historical note
 
