@@ -188,23 +188,27 @@ jobs:
               else:
                   assert "return -mode_status;" in body
 
-          for signature, band, cleanup in (
-              ("start_wifi_apcli_wl(int radio_on)", "1", "wireless_apcli_start_fail(ifname_apcli, 1, -mode_status)"),
-              ("start_wifi_apcli_rt(int radio_on)", "0", "wireless_apcli_start_fail(ifname_apcli, bridge_managed, -mode_status)"),
+          for signature, band, need_router_mode, cleanup in (
+              ("start_wifi_apcli_wl(int radio_on)", "1", "1", "wireless_apcli_start_fail(ifname_apcli, 1, -mode_status)"),
+              ("start_wifi_apcli_rt(int radio_on)", "0", "bridge_managed", "wireless_apcli_start_fail(ifname_apcli, bridge_managed, -mode_status)"),
           ):
               body = function_body(source, signature)
               compact = "".join(body.split())
               snapshot = (
                   "wireless_apcli_start_snapshot_status("
-                  + band + ",radio_on,&i_mode_x,&ssid_configured,&is_wisp)"
+                  + band + ",radio_on," + need_router_mode
+                  + ",&i_mode_x,&ssid_configured,&is_wisp,&is_ap_mode,&sta_auto)"
               )
-              assert snapshot in compact, f"{signature}: atomic mode/SSID/WISP snapshot call missing; body={compact}"
-              mode_key = "wl_mode_x" if band == "1" else "rt_mode_x"
-              assert f'wireless_nvram_get_int_status("{mode_key}", &i_mode_x)' not in body, f"{signature}: legacy non-transactional mode read remains"
-              assert "wireless_apcli_wisp_settings_status(" not in body, f"{signature}: legacy split WISP settings reader remains"
-              assert "if (mode_status != 0)" in body, f"{signature}: snapshot read errors do not fail closed"
-              assert "".join(cleanup.split()) in compact, f"{signature}: snapshot failure does not trigger complete APCLI rollback"
-              assert body.index("if (mode_status != 0)") < body.index("if (radio_on"), f"{signature}: mode read failure gate occurs after radio side effects"
+              assert snapshot in compact, f"{signature}: all AP-client selectors must share one snapshot"
+              assert "get_ap_mode_status(&is_ap_mode)" not in body
+              assert "wireless_nvram_get_int_status(" not in body
+              assert "wireless_apcli_wisp_settings_status(" not in body
+              assert "if (mode_status != 0)" in body
+              assert "".join(cleanup.split()) in compact
+              assert body.index("if (mode_status != 0)") < body.index("if (radio_on")
+              if band == "1" or need_router_mode == "bridge_managed":
+                  bridge = "wireless_apcli_bridge_attach_status(is_wisp, 0, is_ap_mode, &bridge_attach_to_lan)"
+                  assert bridge.replace(" ", "") in compact
           start_wds_wl = function_body(source, "start_wifi_wds_wl(int radio_on)")
           start_wds_rt = function_body(source, "start_wifi_wds_rt(int radio_on)")
           for body, mode_key, apply_key, count_key in (
@@ -848,18 +852,19 @@ jobs:
           mode_read = "wireless_apcli_snapshot_int(&transaction,mode_key,&mode_value)"
           ssid_read = "wireless_apcli_snapshot_text(&transaction,ssid_key,ssid,sizeof(ssid))"
           wisp_read = "wireless_apcli_snapshot_int(&transaction,wisp_key,&wisp_enabled)"
+          auto_read = "wireless_apcli_snapshot_int(&transaction,sta_auto_key,&sta_auto_value)"
+          router_read = "wireless_apcli_snapshot_text(&transaction,route_mode_key,route_mode,sizeof(route_mode))"
           end = "nvram_transaction_end(&transaction)"
           resolve = "wireless_apcli_start_snapshot_resolve("
-          assert begin in start_snapshot_compact
-          assert mode_read in start_snapshot_compact
-          assert ssid_read in start_snapshot_compact
-          assert wisp_read in start_snapshot_compact
-          assert end in start_snapshot_compact
-          assert resolve in start_snapshot_compact
+          for token in (begin, mode_read, ssid_read, wisp_read, auto_read,
+                        router_read, end, resolve):
+              assert token in start_snapshot_compact
           assert start_snapshot_compact.index(begin) < start_snapshot_compact.index(mode_read)
           assert start_snapshot_compact.index(mode_read) < start_snapshot_compact.index(ssid_read)
           assert start_snapshot_compact.index(ssid_read) < start_snapshot_compact.index(wisp_read)
-          assert start_snapshot_compact.index(wisp_read) < start_snapshot_compact.index(end)
+          assert start_snapshot_compact.index(wisp_read) < start_snapshot_compact.index(auto_read)
+          assert start_snapshot_compact.index(auto_read) < start_snapshot_compact.index(router_read)
+          assert start_snapshot_compact.index(router_read) < start_snapshot_compact.index(end)
           assert start_snapshot_compact.index(end) < start_snapshot_compact.index(resolve)
           assert "if(status==0&&end_status!=0)status=end_status;" in start_snapshot_compact
           assert "wireless_apcli_start_snapshot_resolve" in notification_policy

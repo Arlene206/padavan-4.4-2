@@ -6,6 +6,7 @@
 #include <limits.h>
 #include <ctype.h>
 #include <stdlib.h>
+#include <string.h>
 
 /*
  * The iNIC is enabled unless its disable flag is exactly 1. A checked-read
@@ -611,16 +612,23 @@ static inline int
 wireless_apcli_start_snapshot_resolve(int mode_status, int mode_value,
 				      int radio_on, int ssid_status,
 				      int ssid_present, int wisp_status,
-				      int wisp_enabled, int *mode_x,
-				      int *ssid_configured, int *is_wisp)
+				      int wisp_enabled, int sta_auto_status,
+				      int sta_auto_value, int ap_mode_status,
+				      const char *route_mode, int check_ap_mode,
+				      int *mode_x, int *ssid_configured,
+				      int *is_wisp, int *is_ap_mode,
+				      int *sta_auto)
 {
 	int status;
 
-	if (!mode_x || !ssid_configured || !is_wisp)
+	if (!mode_x || !ssid_configured || !is_wisp || !is_ap_mode ||
+	    !sta_auto || (check_ap_mode != 0 && check_ap_mode != 1))
 		return EINVAL;
 	*mode_x = 0;
 	*ssid_configured = 0;
 	*is_wisp = 0;
+	*is_ap_mode = 0;
+	*sta_auto = 0;
 	if (mode_status != 0)
 		return mode_status;
 	if (!radio_on || (mode_value != 3 && mode_value != 4)) {
@@ -633,7 +641,21 @@ wireless_apcli_start_snapshot_resolve(int mode_status, int mode_value,
 		ssid_configured, is_wisp);
 	if (status != 0)
 		return status;
+	if (!*ssid_configured) {
+		*mode_x = mode_value;
+		return 0;
+	}
+	if (sta_auto_status != 0)
+		return sta_auto_status;
+	if (*is_wisp && check_ap_mode) {
+		if (ap_mode_status != 0)
+			return ap_mode_status;
+		if (!route_mode)
+			return EIO;
+		*is_ap_mode = strcmp(route_mode, "IP_Bridged") == 0;
+	}
 	*mode_x = mode_value;
+	*sta_auto = sta_auto_value;
 	return 0;
 }
 

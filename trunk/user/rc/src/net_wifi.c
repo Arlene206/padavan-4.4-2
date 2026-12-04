@@ -845,26 +845,34 @@ wireless_apcli_snapshot_text(struct nvram_transaction *transaction,
  */
 static int
 wireless_apcli_start_snapshot_status(int is_5g, int radio_on,
-				     int *mode_x, int *ssid_configured,
-				     int *is_wisp)
+				     int check_ap_mode, int *mode_x,
+				     int *ssid_configured, int *is_wisp,
+				     int *is_ap_mode, int *sta_auto)
 {
 	struct nvram_transaction transaction;
-	const char *mode_key, *ssid_key, *wisp_key;
+	const char *mode_key, *ssid_key, *wisp_key, *sta_auto_key;
+	const char *route_mode_key = "wan_route_x";
 	char ssid[128] = {0};
-	int mode_value = 0, wisp_enabled = 0;
+	char route_mode[32] = {0};
+	int mode_value = 0, wisp_enabled = 0, sta_auto_value = 0;
 	int mode_status, ssid_status = 0, wisp_status = 0;
+	int sta_auto_status = 0, ap_mode_status = 0;
 	int ssid_present = 0, end_status = 0, status;
 
-	if (!mode_x || !ssid_configured || !is_wisp ||
-	    (is_5g != 0 && is_5g != 1))
+	if (!mode_x || !ssid_configured || !is_wisp || !is_ap_mode ||
+	    !sta_auto || (is_5g != 0 && is_5g != 1) ||
+	    (check_ap_mode != 0 && check_ap_mode != 1))
 		return EINVAL;
 	*mode_x = 0;
 	*ssid_configured = 0;
 	*is_wisp = 0;
+	*is_ap_mode = 0;
+	*sta_auto = 0;
 
 	mode_key = is_5g ? "wl_mode_x" : "rt_mode_x";
 	ssid_key = is_5g ? "wl_sta_ssid" : "rt_sta_ssid";
 	wisp_key = is_5g ? "wl_sta_wisp" : "rt_sta_wisp";
+	sta_auto_key = is_5g ? "wl_sta_auto" : "rt_sta_auto";
 
 	errno = 0;
 	if (nvram_transaction_begin(&transaction) != 0) {
@@ -880,20 +888,32 @@ wireless_apcli_start_snapshot_status(int is_5g, int radio_on,
 			&transaction, ssid_key, ssid, sizeof(ssid));
 		if (ssid_status == 0) {
 			ssid_present = (ssid[0] != '\0');
-			if (ssid_present)
+			if (ssid_present) {
 				wisp_status = wireless_apcli_snapshot_int(
 					&transaction, wisp_key, &wisp_enabled);
+				if (wisp_status == 0) {
+					sta_auto_status = wireless_apcli_snapshot_int(
+						&transaction, sta_auto_key, &sta_auto_value);
+					if (sta_auto_status == 0 && wisp_enabled &&
+					    check_ap_mode)
+						ap_mode_status = wireless_apcli_snapshot_text(
+							&transaction, route_mode_key,
+							route_mode, sizeof(route_mode));
+				}
+			}
 		}
 	}
 
-	/* The read error remains primary; a failed close invalidates success. */
+	/* Preserve the first read error; close failure invalidates success. */
 	errno = 0;
 	if (nvram_transaction_end(&transaction) != 0)
 		end_status = errno > 0 ? errno : EIO;
 
 	status = wireless_apcli_start_snapshot_resolve(
 		mode_status, mode_value, radio_on, ssid_status, ssid_present,
-		wisp_status, wisp_enabled, mode_x, ssid_configured, is_wisp);
+		wisp_status, wisp_enabled, sta_auto_status, sta_auto_value,
+		ap_mode_status, route_mode, check_ap_mode, mode_x,
+		ssid_configured, is_wisp, is_ap_mode, sta_auto);
 	if (status == 0 && end_status != 0)
 		status = end_status;
 	if (status != 0)
@@ -905,6 +925,8 @@ failed:
 	*mode_x = 0;
 	*ssid_configured = 0;
 	*is_wisp = 0;
+	*is_ap_mode = 0;
+	*sta_auto = 0;
 	errno = status;
 	return status;
 }
@@ -2155,12 +2177,12 @@ start_wifi_apcli_wl(int radio_on)
 	const char *ifname_apcli = IFNAME_5G_APCLI;
 	int i_mode_x = 0, mode_status;
 	int ssid_configured = 0, is_wisp = 0;
-	int sta_auto = 0, sta_auto_status;
-	int is_ap_mode = 0, ap_mode_status = 0;
+	int sta_auto = 0, is_ap_mode = 0;
 	int bridge_attach_to_lan = 0, bridge_attach_status;
 
 	mode_status = wireless_apcli_start_snapshot_status(
-		1, radio_on, &i_mode_x, &ssid_configured, &is_wisp);
+		1, radio_on, 1, &i_mode_x, &ssid_configured, &is_wisp,
+		&is_ap_mode, &sta_auto);
 	if (mode_status != 0) {
 		errno = mode_status;
 		logmessage(LOGNAME,
@@ -2172,10 +2194,8 @@ start_wifi_apcli_wl(int radio_on)
 	if (radio_on && (i_mode_x == 3 || i_mode_x == 4) && ssid_configured) {
 		/* A WISP AP-client is a WAN uplink; unknown router mode is not
 		 * proof that attaching it to the LAN bridge is safe. */
-		if (is_wisp)
-			ap_mode_status = get_ap_mode_status(&is_ap_mode);
 		bridge_attach_status = wireless_apcli_bridge_attach_status(
-			is_wisp, ap_mode_status, is_ap_mode, &bridge_attach_to_lan);
+			is_wisp, 0, is_ap_mode, &bridge_attach_to_lan);
 		if (bridge_attach_status != 0) {
 			errno = bridge_attach_status;
 			logmessage(LOGNAME,
@@ -2183,14 +2203,7 @@ start_wifi_apcli_wl(int radio_on)
 				   bridge_attach_status);
 			return wireless_apcli_start_fail(ifname_apcli, 1, -bridge_attach_status);
 		}
-		sta_auto_status = wireless_nvram_get_int_status("wl_sta_auto", &sta_auto);
-		if (sta_auto_status != 0) {
-			errno = sta_auto_status;
-			logmessage(LOGNAME,
-				   "5GHz AP-client startup deferred: cannot read sta_auto (status=%d)",
-				   sta_auto_status);
-			return wireless_apcli_start_fail(ifname_apcli, 1, -sta_auto_status);
-		}
+
 		if (!wif_control_success(ifname_apcli, 1))
 			return wireless_apcli_start_fail(ifname_apcli, 1, -EIO);
 		wireless_bridge_membership_record(
@@ -2233,9 +2246,8 @@ start_wifi_apcli_rt(int radio_on)
 	const char *ifname_apcli = IFNAME_2G_APCLI;
 	int i_mode_x = 0, mode_status;
 	int ssid_configured = 0, is_wisp = 0;
+	int is_ap_mode = 0, sta_auto = 0;
 #if !defined(USE_RT3352_MII)
-	int sta_auto = 0, sta_auto_status;
-	int is_ap_mode = 0, ap_mode_status = 0;
 	int bridge_attach_to_lan = 0, bridge_attach_status;
 #endif
 	int bridge_managed;
@@ -2246,7 +2258,8 @@ start_wifi_apcli_rt(int radio_on)
 	bridge_managed = 1;
 #endif
 	mode_status = wireless_apcli_start_snapshot_status(
-		0, radio_on, &i_mode_x, &ssid_configured, &is_wisp);
+		0, radio_on, bridge_managed, &i_mode_x, &ssid_configured,
+		&is_wisp, &is_ap_mode, &sta_auto);
 	if (mode_status != 0) {
 		errno = mode_status;
 		logmessage(LOGNAME,
@@ -2259,10 +2272,8 @@ start_wifi_apcli_rt(int radio_on)
 #if !defined(USE_RT3352_MII)
 		/* A WISP AP-client is a WAN uplink; only bridge it after a
 		 * successful mode read proves the device is in AP/bridge mode. */
-		if (is_wisp)
-			ap_mode_status = get_ap_mode_status(&is_ap_mode);
 		bridge_attach_status = wireless_apcli_bridge_attach_status(
-			is_wisp, ap_mode_status, is_ap_mode, &bridge_attach_to_lan);
+			is_wisp, 0, is_ap_mode, &bridge_attach_to_lan);
 		if (bridge_attach_status != 0) {
 			errno = bridge_attach_status;
 			logmessage(LOGNAME,
@@ -2270,14 +2281,7 @@ start_wifi_apcli_rt(int radio_on)
 				   bridge_attach_status);
 			return wireless_apcli_start_fail(ifname_apcli, bridge_managed, -bridge_attach_status);
 		}
-		sta_auto_status = wireless_nvram_get_int_status("rt_sta_auto", &sta_auto);
-		if (sta_auto_status != 0) {
-			errno = sta_auto_status;
-			logmessage(LOGNAME,
-				   "2.4GHz AP-client startup deferred: cannot read sta_auto (status=%d)",
-				   sta_auto_status);
-			return wireless_apcli_start_fail(ifname_apcli, bridge_managed, -sta_auto_status);
-		}
+
 #endif
 		if (!wif_control_success(ifname_apcli, 1))
 			return wireless_apcli_start_fail(ifname_apcli, bridge_managed, -EIO);

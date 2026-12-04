@@ -105,59 +105,85 @@ static int
 test_apcli_start_snapshot_resolve_is_coherent_and_fails_closed(void)
 {
 	int mode = 99, ssid_configured = 1, is_wisp = 1;
+	int is_ap_mode = 1, sta_auto = 7;
 
 	if (wireless_apcli_start_snapshot_resolve(
-		EIO, 3, 1, 0, 1, 0, 1, &mode,
-		&ssid_configured, &is_wisp) != EIO ||
-	    mode || ssid_configured || is_wisp)
+		EIO, 3, 1, 0, 1, 0, 1, 0, 1, 0, "", 1,
+		&mode, &ssid_configured, &is_wisp, &is_ap_mode, &sta_auto) != EIO ||
+	    mode || ssid_configured || is_wisp || is_ap_mode || sta_auto)
 		return 1;
 
-	/* AP mode and a radio-off transition do not consume AP-client keys. */
+	/* Non-APCLI mode and radio-off transitions skip AP-client-only reads. */
 	if (wireless_apcli_start_snapshot_resolve(
-		0, 2, 1, EACCES, 1, EIO, 1, &mode,
-		&ssid_configured, &is_wisp) != 0 ||
-	    mode != 2 || ssid_configured || is_wisp)
+		0, 2, 1, EACCES, 1, EIO, 1, EIO, 1, EIO, NULL, 1,
+		&mode, &ssid_configured, &is_wisp, &is_ap_mode, &sta_auto) != 0 ||
+	    mode != 2 || ssid_configured || is_wisp || is_ap_mode || sta_auto)
 		return 1;
 	if (wireless_apcli_start_snapshot_resolve(
-		0, 3, 0, EACCES, 1, EIO, 1, &mode,
-		&ssid_configured, &is_wisp) != 0 ||
-	    mode != 3 || ssid_configured || is_wisp)
-		return 1;
-
-	if (wireless_apcli_start_snapshot_resolve(
-		0, 3, 1, EACCES, 0, 0, 0, &mode,
-		&ssid_configured, &is_wisp) != EACCES ||
-	    mode || ssid_configured || is_wisp)
+		0, 3, 0, EACCES, 1, EIO, 1, EIO, 1, EIO, NULL, 1,
+		&mode, &ssid_configured, &is_wisp, &is_ap_mode, &sta_auto) != 0 ||
+	    mode != 3 || ssid_configured || is_wisp || is_ap_mode || sta_auto)
 		return 1;
 
-	/* An empty SSID preserves the disabled/no-WISP default. */
 	if (wireless_apcli_start_snapshot_resolve(
-		0, 4, 1, 0, 0, EIO, 1, &mode,
-		&ssid_configured, &is_wisp) != 0 ||
-	    mode != 4 || ssid_configured || is_wisp)
+		0, 3, 1, EACCES, 0, 0, 0, 0, 0, 0, "", 1,
+		&mode, &ssid_configured, &is_wisp, &is_ap_mode, &sta_auto) != EACCES ||
+	    mode || ssid_configured || is_wisp || is_ap_mode || sta_auto)
+		return 1;
+	if (wireless_apcli_start_snapshot_resolve(
+		0, 3, 1, 0, 1, EIO, 0, 0, 0, 0, "", 1,
+		&mode, &ssid_configured, &is_wisp, &is_ap_mode, &sta_auto) != EIO ||
+	    mode || ssid_configured || is_wisp || is_ap_mode || sta_auto)
 		return 1;
 
-	/* A configured SSID requires a verified WISP selector. */
+	/* Empty SSID keeps the no-autoconnect/no-WISP defaults. */
 	if (wireless_apcli_start_snapshot_resolve(
-		0, 3, 1, 0, 1, EIO, 1, &mode,
-		&ssid_configured, &is_wisp) != EIO ||
-	    mode || ssid_configured || is_wisp)
+		0, 4, 1, 0, 0, EIO, 1, EIO, 1, EIO, NULL, 1,
+		&mode, &ssid_configured, &is_wisp, &is_ap_mode, &sta_auto) != 0 ||
+	    mode != 4 || ssid_configured || is_wisp || is_ap_mode || sta_auto)
+		return 1;
+
+	/* A configured SSID requires a checked auto-connect setting. */
+	if (wireless_apcli_start_snapshot_resolve(
+		0, 3, 1, 0, 1, 0, 1, EACCES, 1, 0, "", 1,
+		&mode, &ssid_configured, &is_wisp, &is_ap_mode, &sta_auto) != EACCES ||
+	    mode || ssid_configured || is_wisp || is_ap_mode || sta_auto)
+		return 1;
+
+	/* WISP bridge membership requires router mode from the same generation. */
+	if (wireless_apcli_start_snapshot_resolve(
+		0, 3, 1, 0, 1, 0, 1, 0, 1, EIO, "", 1,
+		&mode, &ssid_configured, &is_wisp, &is_ap_mode, &sta_auto) != EIO ||
+	    mode || ssid_configured || is_wisp || is_ap_mode || sta_auto)
 		return 1;
 	if (wireless_apcli_start_snapshot_resolve(
-		0, 3, 1, 0, 1, 0, 1, &mode,
-		&ssid_configured, &is_wisp) != 0 ||
-	    mode != 3 || !ssid_configured || !is_wisp)
+		0, 3, 1, 0, 1, 0, 1, 0, 3, 0, "IP_Bridged", 1,
+		&mode, &ssid_configured, &is_wisp, &is_ap_mode, &sta_auto) != 0 ||
+	    mode != 3 || !ssid_configured || !is_wisp || !is_ap_mode || sta_auto != 3)
 		return 1;
 	if (wireless_apcli_start_snapshot_resolve(
-		0, 4, 1, 0, 1, 0, 0, &mode,
-		&ssid_configured, &is_wisp) != 0 ||
-	    mode != 4 || !ssid_configured || is_wisp)
+		0, 4, 1, 0, 1, 0, 0, 0, 2, 0, "IP_Routed", 1,
+		&mode, &ssid_configured, &is_wisp, &is_ap_mode, &sta_auto) != 0 ||
+	    mode != 4 || !ssid_configured || is_wisp || is_ap_mode || sta_auto != 2)
+		return 1;
+
+	/* MII and non-WISP AP-clients don't depend on AP/router mode. */
+	if (wireless_apcli_start_snapshot_resolve(
+		0, 3, 1, 0, 1, 0, 1, 0, 1, EIO, NULL, 0,
+		&mode, &ssid_configured, &is_wisp, &is_ap_mode, &sta_auto) != 0 ||
+	    mode != 3 || !ssid_configured || !is_wisp || is_ap_mode || sta_auto != 1)
+		return 1;
+	if (wireless_apcli_start_snapshot_resolve(
+		0, 3, 1, 0, 1, 0, 0, 0, 5, EIO, NULL, 1,
+		&mode, &ssid_configured, &is_wisp, &is_ap_mode, &sta_auto) != 0 ||
+	    mode != 3 || !ssid_configured || is_wisp || is_ap_mode || sta_auto != 5)
 		return 1;
 
 	return wireless_apcli_start_snapshot_resolve(
-		0, 3, 1, 0, 1, 0, 1, NULL,
-		&ssid_configured, &is_wisp) != EINVAL;
+		0, 3, 1, 0, 1, 0, 1, 0, 1, 0, "IP_Bridged", 1,
+		NULL, &ssid_configured, &is_wisp, &is_ap_mode, &sta_auto) != EINVAL;
 }
+
 
 static int
 test_apcli_wisp_config_resolve_preserves_staged_read_errors(void)
