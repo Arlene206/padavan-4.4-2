@@ -3810,8 +3810,9 @@ jobs:
           assert vlan_port_failure.index("ops->restore_ports(context)") < vlan_port_failure.index("ops->restore_vlan(context)")
           assert "test_vlan_create_transaction_restores_ports_then_table_on_partial_port_failure();" in test
           assert "test_vlan_entry_snapshot_propagates_each_mdio_failure();" in test
-          assert "vlan_restore_status = mtk_esw_link_mode_io_error(vlan_restore_status);" in vlan_transaction
-          assert "port_restore_status = mtk_esw_link_mode_io_error(port_restore_status);" in vlan_transaction
+          vlan_transaction_compact = " ".join(vlan_transaction.split())
+          assert "vlan_restore_status = mtk_esw_link_mode_io_error(vlan_restore_status);" in vlan_transaction_compact
+          assert "port_restore_status = mtk_esw_link_mode_io_error(port_restore_status);" in vlan_transaction_compact
           assert "test_vlan_create_transaction_reports_vlan_restore_failure();" in test
           assert "test_vlan_create_transaction_normalizes_positive_restore_failures();" in test
 

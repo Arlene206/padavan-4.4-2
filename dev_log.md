@@ -1,3 +1,9 @@
+## 2026-12-03 — Make Switch CLI rollback checks whitespace-insensitive
+
+- Exact-head Switch CLI run `47242427382` on `cdc8ba72a63e927c0f988b0162bde35183eab561` passed the GNU89 ASan/UBSan policy test and preceding MTK ESW source checks, then failed at Python source-checker line 429. The production VLAN rollback code normalizes both port and VLAN restore errors; its assignments are line-wrapped, while the checker searched for single-line text.
+- Updated the workflow contract to compact whitespace before asserting both normalization assignments. This removes a formatting-only false negative without weakening the semantic assertions. Exact-head Switch CLI Actions on this workflow commit are required to close the failure.
+- No kernel build, firmware/TRX, or physical-router result is claimed.
+
 ## 2026-12-04 — Align WAN route source contract with checked LLTD restart snapshot
 
 - WAN route regression #47244161238 on production SHA `4b79fc6a985ee1ad1ecff128dcc6ce1824f205a5` failed only at the obsolete inline source assertion that required `nvram_match("lltd_enable", "1")` after service teardown. The production LLTD fix intentionally snapshots the checked NVRAM value before teardown and uses `wan6_lltd_restart_after_stop()`; the IPv6-specific source contract already checks the fail-closed preflight and policy cases. The host tests in the WAN route job had completed before the stale source assertion failed.
