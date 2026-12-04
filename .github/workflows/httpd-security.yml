@@ -4622,7 +4622,8 @@ jobs:
               assert marker in lease_test and marker + "();" in lease_test
           assert "vpn_server_lease_record_match_status" in source
           assert "vpn_server_lease_append_record" in source
-          assert "fsync(fd)" in source and "ftruncate(fd, original.st_size)" in source
+          assert "vpn_server_lease_fsync_with_retry(fd)" in source and "ftruncate(fd, original.st_size)" in source
+          assert "fsync(fd)" in lease_policy
           assert "O_CLOEXEC" in lock_header and "O_NOFOLLOW" in lock_header
           assert "st.st_nlink != 1" in lock_header
           assert "vpn_server_lease_read_inventory" in reader
