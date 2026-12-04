@@ -639,7 +639,7 @@ assert ipv6_restart.count("rc_first_service_start_status(restart_status,") >= 2
 assert "test_disable_treats_missing_override_as_success" in gai_test
 assert "status == ENOENT ? 0 : status" in gai_policy
 assert "init_router_result_merge_boot_status" in result_policy
-assert "return init_router_result_merge_boot_status(router_status, early_boot_status);" in result_policy
+assert "return init_router_result_merge_boot_status(router_status, sysctl_status);" in result_policy
 assert "init_router_result_first_error" in result_policy
 for token in ("init_router_result_first_error(0, ENOENT)",
               "init_router_result_first_error(EACCES, EIO)",
@@ -1093,7 +1093,7 @@ assert ipv6_restart.count("rc_first_service_start_status(restart_status,") >= 2
 assert "test_disable_treats_missing_override_as_success" in gai_test
 assert "status == ENOENT ? 0 : status" in gai_policy
 assert "init_router_result_merge_boot_status" in result_policy
-assert "return init_router_result_merge_boot_status(router_status, early_boot_status);" in result_policy
+assert "return init_router_result_merge_boot_status(router_status, sysctl_status);" in result_policy
 assert "init_router_result_first_error" in result_policy
 for token in ("init_router_result_first_error(0, ENOENT)",
               "init_router_result_first_error(EACCES, EIO)",
@@ -1419,7 +1419,7 @@ assert ipv6_restart.count("rc_first_service_start_status(restart_status,") >= 2
 assert "test_disable_treats_missing_override_as_success" in gai_test
 assert "status == ENOENT ? 0 : status" in gai_policy
 assert "init_router_result_merge_boot_status" in result_policy
-assert "return init_router_result_merge_boot_status(router_status, early_boot_status);" in result_policy
+assert "return init_router_result_merge_boot_status(router_status, sysctl_status);" in result_policy
 assert "init_router_result_first_error" in result_policy
 for token in ("init_router_result_first_error(0, ENOENT)",
               "init_router_result_first_error(EACCES, EIO)",
@@ -1873,7 +1873,7 @@ assert ipv6_restart.count("rc_first_service_start_status(restart_status,") >= 2
 assert "test_disable_treats_missing_override_as_success" in gai_test
 assert "status == ENOENT ? 0 : status" in gai_policy
 assert "init_router_result_merge_boot_status" in result_policy
-assert "return init_router_result_merge_boot_status(router_status, early_boot_status);" in result_policy
+assert "return init_router_result_merge_boot_status(router_status, sysctl_status);" in result_policy
 assert "init_router_result_first_error" in result_policy
 for token in ("init_router_result_first_error(0, ENOENT)",
               "init_router_result_first_error(EACCES, EIO)",
