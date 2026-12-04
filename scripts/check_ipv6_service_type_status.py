@@ -447,4 +447,17 @@ assert "if (ipv6cp_enabled)" in ppp_launch
 assert "ppp_wan_ipv6cp_option_resolve" in ppp_policy
 assert "test_ipv6cp_option_requires_checked_configuration" in ppp_policy_test
 
+# The later IPv6CP callback also starts network state and must reject an
+# unreadable WAN interface selector; down keeps its compatibility fallback
+# so teardown is still attempted for an existing PPP IPv6 session.
+ppp_ipv6up = function_body(net_ppp, "int\nipv6up_main(")
+up_selector = ppp_ipv6up.index("is_wan_ipv6_if_ppp_status(&is_ppp)")
+up_error = ppp_ipv6up.index("if (interface_status != 0)", up_selector)
+up_unlock = ppp_ipv6up.index("ppp_wan_session_state_unlock(callback_fd)", up_error)
+up_call = ppp_ipv6up.index("wan6_up(ppp_ifname, unit)", up_unlock)
+assert up_selector < up_error < up_unlock < up_call
+assert "is_wan_ipv6_if_ppp()" not in ppp_ipv6up
+ppp_ipv6down = function_body(net_ppp, "int\nipv6down_main(")
+assert "if (!is_wan_ipv6_if_ppp())" in ppp_ipv6down
+
 print("IPv6 service-type checked-read source contract: PASS")

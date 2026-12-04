@@ -1857,7 +1857,8 @@ int
 ipv6up_main(int argc, char **argv)
 {
 	int unit, ppp_idx, ipv6_status;
-	int callback_fd, callback_state;
+	int callback_fd, callback_state, interface_status, is_ppp = 0;
+	int unlock_status, saved_errno;
 	char *ppp_ifname = safe_getenv("IFNAME");
 	char *ppp_linkname = safe_getenv("LINKNAME");
 
@@ -1872,10 +1873,26 @@ ipv6up_main(int argc, char **argv)
 	callback_state = ppp_wan_callback_session_enter(argc, argv, &callback_fd);
 	if (callback_state <= 0)
 		return callback_state == 0 ? 0 : -1;
-	if (!is_wan_ipv6_if_ppp()) {
-		return ppp_wan_session_state_unlock(callback_fd);
-	}
 
+	/*
+	 * This callback starts interface state. Unlike the compatibility wrapper,
+	 * the checked selector must not treat an unreadable interface choice as
+	 * PPP and configure IPv6 on a link whose ownership is unknown.
+	 */
+	interface_status = is_wan_ipv6_if_ppp_status(&is_ppp);
+	if (interface_status != 0) {
+		saved_errno = interface_status > 0 ? interface_status : EIO;
+		logmessage(LOGNAME,
+			   "refusing PPP IPv6 up callback because WAN interface selection cannot be read (status=%d)",
+			   saved_errno);
+		unlock_status = ppp_wan_session_state_unlock(callback_fd);
+		if (unlock_status != 0)
+			return -1;
+		errno = saved_errno;
+		return -1;
+	}
+	if (!is_ppp)
+		return ppp_wan_session_state_unlock(callback_fd);
 
 	umask(0000);
 
