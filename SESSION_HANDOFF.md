@@ -4,41 +4,47 @@ Continue main-only engineering as the same long-running developer: small atomic 
 
 ## Current repository state
 
-- Main immediately before this handoff refresh: `89f753b6e31c98ebf99536b0cf649ad821650c97` (HEAD observed live before writing).
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and must stay read-only.
-- The repository's other automated development process is actively advancing `main`. Always re-read the current head before each write and use non-forced `update_ref` with `expected_sha`. A rejected CAS means rebuild on the new head, not force-push.
-- No branches or PRs were created by this session.
+- Main immediately before this handoff refresh: `16f935a845793fd2e0e0e70592922999e07a5916`. This commit contains the completed USB inventory hardening and the XY-C1 firmware path-filter coverage changes; this document-only commit follows it.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
+- All source writes used complete Git trees and atomic commits, then non-forced `update_ref` with exact `expected_sha`. No force-push, branches, or PRs were used.
+- Another automated development process may advance main. Re-fetch main before every write; on a rejected CAS, rebuild on the new head instead of forcing.
 
 ## Completed production slices
 
-### VPN server lease inventory
+### USB storage and USB device inventory
 
-- `2022f4d878d2fa6b783860966e0095f71d410f93`: introduced a bounded lease-row counter for append and prune, using `MAX_CLIENTS_NUM`, with fail-closed regression coverage.
-- Follow-up `7ce9576755c00327259798f0fecb5f4e7fc4434b` removed the old redundant increment from the append loop; this is the corrected final production behavior. `3c6ba64483b68b3152ef0152aeddc399f94004c1` added a checker for the firewall workflow's source path filters.
-- Exact-SHA validation: VPN server lifecycle #47357535752 PASS on `7ce9576`; Firewall Startup Stability #47357535749 PASS; HTTPD Authentication/Security #47357535874 PASS; process lifecycle inventory #47357535812 PASS. VPN lifecycle #47357770114 also PASS on `3c6ba64`.
-- Do not rely on the initial `2022f4d` append implementation in isolation: it was followed by the double-count correction above.
+- `88de55bb381e5d54442e5ef655712840512b0f1f`: changed `is_usb_storage_mounted()` to fail closed on open/read/close errors and malformed or truncated `/proc/mounts` snapshots. It validates six-field rows to EOF, normalizes `/dev/sdXn` to whole-disk names, and returns `-1` for an unknown snapshot. Added host policy regressions.
+- `1bbbc8adebe040c87b06c95dec0d77d5cee4c32b`: covered null/zero-sized mount-parser output arguments; `d9869ecfcd3deb349591ce063eb581766271b47f` changed the header-only helpers to `static inline` after exact-head compile checks exposed unused-static-function warnings in translation units that include but do not call them.
+- `99508f24592d78ad5f47e9517ac7414a9a8c407b`: made `readlink(2)` sysfs block-path results reject zero-length, failed, and truncated output with explicit errno; added boundary tests and the workflow source contract.
+- `61a82a419e5c54ce1bb755f7d1d202a519cb01e4`: made USB sysfs text attribute reads reject truncated lines, stream read errors, and close errors before returning attribute text.
+- `4b641c82ac5c651200f78e31a6d82cfa79e37bb8`: corrected the readlink test boundary: length 7 with capacity 8 is valid; length equal to capacity is truncated.
+- `3fa2f0552d4165e608d90f7962e3a54dc37d1c7b` and `3cff8e47071ec7384fd7daaf7a765fe855672bc2`: strictly validate USB topology fields (`Prnt=`, `Port=`, `Dev#=`) and descriptor identity fields (`Cls=`, `Sub=`, `Prot=`, `Vendor=`, `ProdID=`), including the legitimate parenthetical `Cls=09(hub)` representation. Invalid identity records no longer silently default to zero.
+- `388b6ebc68c14e38530cb85ef0fa7599c997047a`: replaced `atoi()` for USB `devnum`, `bNumInterfaces`, and `bNumEndpoints` with bounded, strict decimal parsing; tests cover empty, signed, junk-suffixed, whitespace, overflow, and range values.
+- `8bccdfdf31e36476eef88b138700824e4d5290a7`: fixed the regression test's missing `<limits.h>` include after the 388 commit's storage workflow failed to compile the test for `ULONG_MAX`. Production code was unchanged in this follow-up.
 
-### USB storage physical-eject inventory
+### Firmware validation coverage
 
-- `d3b6ad9ff5605915d366aec744fceef59c197a1f`: fixed a fail-open case in `storage_stage_ejected_partitions()`. Previously, a blank/empty `/proc/partitions` stream could be accepted as a complete empty inventory because the parser conflated its header with a blank line. The parser now returns a distinct header status; staging rejects missing, duplicate, or out-of-order headers and requires the complete header before reporting a valid inventory.
-- Added header-completeness policy coverage in `storage_ejected_inventory_policy.h` and `tests/storage_ejected_inventory_policy.c`, plus source-contract checks in `scripts/check_storage_safe_remove.py`.
-- The inline checker in `.github/workflows/storage-hotplug-stability.yml` was updated in `3e867e7a76a8d3c97faa70cd16b64e0a722c77c7` to assert the new completion helper. The standalone checker assertion was aligned with the parser's actual ternary return expression in `f92e4ad56a557af21eb81673f9484edc360fa4d4`.
-- Exact-SHA validation: USB storage hotplug stability #47359523770 PASS on `f92e4ad`; its storage eject unit regression, whole caller-graph/lock check, and checked eject/persistence gate all PASS. The earlier `d3b6ad9` run failed in a stale inline source assertion (not the C regression); this was corrected and then the complete workflow passed.
-- Additional exact-head passes on `d3b6ad9`: NVRAM transaction audit #47358683533, process inventory/lifecycle fail-closed #47358683310, and process lifecycle inventory #47358683585.
+- `5bf3c79636b3dd32f27025e9c504f97ffbf97a2c` added XY-C1 firmware path filters for libdisk production Makefiles, C sources, and headers, plus detector unit coverage. Its first XY workflow run failed only because the test expected the libdisk src Makefile path once although it already appeared twice in the workflow file.
+- `6cba6d30f9ff4f371fddcd5d079e13d483490420` corrected that path-count assertion. Its exact-head XY-C1 run passed the input-detector test and proceeded to the firmware build (still in progress at last poll).
+- `89c4310ccd05689c5df307fae867e9402f7d0fdf` added the libdisk USB policy regression test to workflow path triggers, but its first detector-test attempt incorrectly classified that test path as a production input. `16f935a845793fd2e0e0e70592922999e07a5916` corrected the test to assert that the test file is host-only, and documented that path's trigger purpose. This correction is under exact-head verification.
 
 ## Current CI and validation limits
 
-- On exact SHA `f92e4ad56a557af21eb81673f9484edc360fa4d4`, XY-C1 Firmware Validation #47359523745 completed successfully as a host-only validation. The input detector skipped `Build XY-C1` and TRX verification; no firmware artifact was produced by that run.
-- On latest observed parent `89f753b6e31c98ebf99536b0cf649ad821650c97`, OpenVPN client credential staging #47360199420 was IN_PROGRESS at last poll. Recheck its final state against that exact SHA.
-- Physical router/hardware L4 remains NOT VERIFIED. Do not infer hardware stability from host regression or skipped cross-builds.
-- Never report PENDING, skipped, cancelled, or checker failures as PASS.
+- Exact SHA `8bccdfdf31e36476eef88b138700824e4d5290a7`: USB storage hotplug #47367048813 PASS (55/55 steps), process lifecycle #47367048657 PASS (5/5), and NVRAM transaction audit #47367048602 PASS (24/24). The USB storage run compiles and executes the new inventory policy regressions.
+- Exact SHA `388b6ebc68c14e38530cb85ef0fa7599c997047a`: USB modem WDM/NDIS #47366634654 PASS, NVRAM #47366634634 PASS, AI handoff contract #47366634585 PASS, workflow-size guard #47366634885 PASS, and process lifecycle #47366634766 PASS. USB storage #47366634689 failed at test compilation due to the missing `<limits.h>`; fixed and covered by the PASS run on 8bcc above.
+- Exact SHA `5bf3c79636b3dd32f27025e9c504f97ffbf97a2c`: XY-C1 #47367521464 failed at the new detector unit test because the existing src Makefile path had two references; fixed in 6cba. This was a checker assertion failure, not a firmware compiler failure.
+- Exact SHA `89c4310ccd05689c5df307fae867e9402f7d0fdf`: XY-C1 #47368151632 failed at the detector unit test because the libdisk regression test was placed in the production-path classification tuple; corrected in 16f. Build and TRX steps were skipped for that run.
+- Exact SHA `16f935a845793fd2e0e0e70592922999e07a5916`: AI handoff documentation contract #47368333781 PASS (7/7); workflow-size guard #47368333757 PASS (5/5). Process lifecycle #47368333745 was IN_PROGRESS (93/134 steps) at last poll. XY-C1 #47368333843 was IN_PROGRESS (5/48 steps; pre-build host checks) at last poll. Recheck both.
+- Exact parent SHA `6cba6d30f9ff4f371fddcd5d079e13d483490420`: XY-C1 #47367948175 had passed the detector and reached `Build XY-C1` (42/49 steps) at last poll; TRX verification and artifact upload were still pending. This validates the same libdisk production source tree as 16f; still recheck the exact 16f run.
+- No physical router test has been run. Hardware/runtime L4 remains NOT VERIFIED; do not infer it from host tests or a cross-build.
 
 ## First task for the next session
 
-1. Refresh `main` and backup refs, then poll OpenVPN client credential staging #47360199420 for parent `89f753b`.
-2. Continue with one independent caller-backed storage/USB or service-lifecycle defect. The `/proc/partitions` header gate is already covered by a passing full storage workflow on `f92e4ad`; do not repeat that work.
-3. For each new defect: modify production source, add a focused regression, validate, create all blobs and one complete Git tree/commit, then non-forced CAS-update `main`; inspect Actions for that exact SHA.
-4. Refresh this handoff only after recording the actual final commit SHA and test/CI states.
+1. Fetch live main and the frozen backup; expect this documentation refresh to be the new main head and keep the backup immutable.
+2. Poll exact-head XY-C1 #47368333843 and process lifecycle #47368333745. For XY-C1, verify the detector test, firmware change detector, `Build XY-C1`, TRX verification, and artifact upload separately; do not call it a firmware PASS unless all required L3 steps pass.
+3. Inspect any real compile/test failures from those exact-head runs and fix them with a focused regression and one atomic expected-SHA commit. The earlier 388 missing-header and 89c source-classification failures are already corrected.
+4. Continue with a caller-backed review of the remaining USB inventory APIs (`has_usb_devices()` and `get_usb_interface_Int_endpoint()`), first locating all callsites and confirming their failure semantics. Do not repeat the completed `/proc/mounts`, readlink, topology, descriptor, or numeric-parser work.
+
 
 ## Historical note
 
