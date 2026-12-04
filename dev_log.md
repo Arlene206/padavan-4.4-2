@@ -1,3 +1,13 @@
+## 2026-12-04 — Align Shadowsocks lifecycle checker with fail-closed legacy tunnel stop
+
+- Parent: `c79f586797fd20108a39c1055ed3d3d675fe8945`; checker/workflow/docs only; production service code unchanged.
+- Exact Shadowsocks lifecycle run #47300670111 on `13975d6` failed because `scripts/check_shadowsocks_lifecycle.py` still required the obsolete `legacy tunnel is inactive` log phrase. The new stop code distinguishes “missing helper + confirmed absent” from “missing helper + running/unknown daemon.”
+- Updated the source contract to require tri-state `optional_daemon_presence("ss-tunnel", &scan_error)`, `ss_tunnel_missing_helper_stop_status(...)`, both safe/error log paths, and the existing installed-helper `eval(..., "stop")` path.
+- Added the new policy header and test to both push and pull_request path filters in `.github/workflows/shadowsocks-lifecycle.yml` (two entries each).
+- On `13975d6`, Process lifecycle inventory #47300670129 and workflow-size #47300670454 passed; Shadowsocks lifecycle #47300670111 failed at the stale checker; AI docs #47300670380 failed due Process path-list mismatch, corrected in `c79f586`. On `c79f586`, AI docs #47300895384 and workflow-size #47300895222 passed; Process #47300895295 was pending. XY-C1 #47300670166 remained in progress on production SHA `13975d6`. This checker fix needs exact-head reruns; no local compile or L3 is claimed.
+
+---
+
 ## 2026-12-04 — Complete SS tunnel Process workflow pull-request path filter
 
 - Parent: `13975d63a60185abfafbd734127406137d61bae1`; workflow/docs follow-up only; runtime C unchanged.

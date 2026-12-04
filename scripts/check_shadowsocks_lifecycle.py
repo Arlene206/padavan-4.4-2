@@ -665,9 +665,12 @@ require('access("/usr/bin/ss-tunnel.sh", X_OK)' in ss_tunnel_probe and
         "legacy tunnel helper lookup must distinguish ENOENT from other inspection failures")
 require("ss_tunnel_script_status(&available)" in ss_tunnel_stop and
         "if (!available)" in ss_tunnel_stop and
-        "legacy tunnel is inactive" in ss_tunnel_stop and
+        'optional_daemon_presence("ss-tunnel", &scan_error)' in ss_tunnel_stop and
+        "ss_tunnel_missing_helper_stop_status(presence, scan_error)" in ss_tunnel_stop and
+        "legacy daemon cannot be stopped safely" in ss_tunnel_stop and
+        "no legacy daemon is running" in ss_tunnel_stop and
         'eval("/usr/bin/ss-tunnel.sh", "stop")' in ss_tunnel_stop,
-        "stop_services must tolerate the removed optional helper but still stop it when installed")
+        "missing legacy helper must not hide a running or unobservable ss-tunnel process")
 require("if (ss_tunnel_mode != 1)" in ss_tunnel_start and
         "ss_tunnel_script_status(&available)" in ss_tunnel_start and
         "if (!available)" in ss_tunnel_start and
