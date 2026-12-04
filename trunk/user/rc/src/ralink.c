@@ -736,6 +736,11 @@ typedef struct {
 	int mode_x;
 	int wds_apply;
 	char wps_pin[9];
+	int ap_isolate;
+	int guest_ap_isolate;
+	int guest_lan_isolate;
+	int closed;
+	int guest_closed;
 	int access_policy;
 	int mac_count;
 	int guest_macrule;
@@ -912,6 +917,53 @@ ralink_config_wds_snapshot_list(struct nvram_transaction *transaction,
 	}
 
 	return 0;
+}
+
+/*
+ * AP and guest forwarding/visibility values are access-control policy. A
+ * failed read must not silently turn guest isolation off or reopen an SSID.
+ */
+static int
+ralink_config_snapshot_isolation_status(
+	struct nvram_transaction *transaction, int is_aband,
+	ralink_auth_config_snapshot_t *snapshot)
+{
+	int status;
+
+	if (!transaction || !snapshot || (is_aband != 0 && is_aband != 1))
+		return EINVAL;
+
+	status = ralink_config_snapshot_int_default(
+		transaction, is_aband ? "wl_ap_isolate" : "rt_ap_isolate",
+		0, &snapshot->ap_isolate);
+	if (status == 0)
+		status = ralink_config_bool_value_status(snapshot->ap_isolate);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			transaction, is_aband ? "wl_guest_ap_isolate" : "rt_guest_ap_isolate",
+			1, &snapshot->guest_ap_isolate);
+	if (status == 0)
+		status = ralink_config_bool_value_status(snapshot->guest_ap_isolate);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			transaction, is_aband ? "wl_guest_lan_isolate" : "rt_guest_lan_isolate",
+			1, &snapshot->guest_lan_isolate);
+	if (status == 0)
+		status = ralink_config_bool_value_status(snapshot->guest_lan_isolate);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			transaction, is_aband ? "wl_closed" : "rt_closed",
+			0, &snapshot->closed);
+	if (status == 0)
+		status = ralink_config_bool_value_status(snapshot->closed);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			transaction, is_aband ? "wl_guest_closed" : "rt_guest_closed",
+			0, &snapshot->guest_closed);
+	if (status == 0)
+		status = ralink_config_bool_value_status(snapshot->guest_closed);
+
+	return status;
 }
 
 static int
@@ -1205,6 +1257,9 @@ ralink_config_auth_snapshot_status(int is_aband,
 			snapshot->wps_pin, sizeof(snapshot->wps_pin));
 	if (status == 0)
 		status = ralink_config_wps_pin_status(snapshot->wps_pin);
+	if (status == 0)
+		status = ralink_config_snapshot_isolation_status(
+			&transaction, is_aband, snapshot);
 
 	errno = 0;
 	if (nvram_transaction_end(&transaction) != 0)
@@ -1653,8 +1708,8 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	fprintf(fp, "DLSCapable=%d;%d\n", 0, 0);
 
 	//NoForwarding (MBSSID used)
-	i_val_mbss[0] = nvram_wlan_get_int(is_aband, "ap_isolate");
-	i_val_mbss[1] = nvram_wlan_get_int(is_aband, "guest_ap_isolate");
+	i_val_mbss[0] = auth_snapshot.ap_isolate;
+	i_val_mbss[1] = auth_snapshot.guest_ap_isolate;
 	fprintf(fp, "NoForwarding=%d;%d\n", i_val_mbss[0], i_val_mbss[1]);
 
 	//NoForwardingMBCast (MBSSID used)
@@ -1664,14 +1719,13 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 #if defined(BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	fprintf(fp, "NoForwardingBTNBSSID=%d\n", 0);
 #else
-	i_val = nvram_wlan_get_int(is_aband, "guest_lan_isolate");
-	if (i_val) i_val = 1;
+	i_val = auth_snapshot.guest_lan_isolate;
 	fprintf(fp, "NoForwardingBTNBSSID=%d\n", i_val);
 #endif
 
 	//HideSSID (MBSSID used)
-	i_val_mbss[0] = nvram_wlan_get_int(is_aband, "closed");
-	i_val_mbss[1] = nvram_wlan_get_int(is_aband, "guest_closed");
+	i_val_mbss[0] = auth_snapshot.closed;
+	i_val_mbss[1] = auth_snapshot.guest_closed;
 	fprintf(fp, "HideSSID=%d;%d\n", i_val_mbss[0], i_val_mbss[1]);
 
 	//ShortSlot

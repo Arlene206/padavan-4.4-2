@@ -62,6 +62,12 @@ ralink_config_acl_metadata_resolve(int count_status, int mac_count,
 }
 
 static inline int
+ralink_config_bool_value_status(int value)
+{
+    return (value == 0 || value == 1) ? 0 : EINVAL;
+}
+
+static inline int
 ralink_config_mode_x_status(int mode)
 {
     return (mode >= 0 && mode <= 4) ? 0 : EINVAL;

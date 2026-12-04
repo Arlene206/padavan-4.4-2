@@ -390,6 +390,16 @@ test_wps_pin_snapshot_value_accepts_only_valid_factory_pins(void)
     return 0;
 }
 
+static int
+test_boolean_access_policy_rejects_non_boolean_values(void)
+{
+    CHECK(ralink_config_bool_value_status(0) == 0);
+    CHECK(ralink_config_bool_value_status(1) == 0);
+    CHECK(ralink_config_bool_value_status(-1) == EINVAL);
+    CHECK(ralink_config_bool_value_status(2) == EINVAL);
+    return 0;
+}
+
 int
 main(void)
 {
@@ -414,6 +424,7 @@ main(void)
     CHECK(test_wireless_mode_selectors_are_bounded() == 0);
     CHECK(test_wds_peer_list_is_only_required_for_explicit_bridge_modes() == 0);
     CHECK(test_wps_pin_snapshot_value_accepts_only_valid_factory_pins() == 0);
+    CHECK(test_boolean_access_policy_rejects_non_boolean_values() == 0);
     puts("Ralink checked auth, WEP and MAC ACL policy: PASS");
     return 0;
 }
