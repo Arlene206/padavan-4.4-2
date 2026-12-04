@@ -1,3 +1,11 @@
+## 2026-12-04 — Complete FTP source-contract migration
+
+- Parent: `4ffc3634e8b88053349f3e44a0f23837488e4058`.
+- Exact-head vsftpd workflow #47277714579 still failed at the same inline Python assertion line 1068. The prior correction removed the obsolete startup-presence assertion but exposed an adjacent pre-existing stop-policy assertion that also referenced a removed `after` parameter. The production stop policy takes `final_presence`.
+- Fix: assert the current final-ABSENT contract directly and inspect the storage-stop wrapper's final-presence delegation. This is a source-contract-only correction; C test compilation and execution had already passed on the prior attempt.
+- Re-run the vsftpd workflow on this exact SHA.
+- Beijing date: 2026-12-04 (UTC+8).
+
 ## 2026-12-04 — Repair FTP startup source-contract assertions
 
 - Parent: `d0e938e5aaad8291461ae84af23a8e4f49b7628a`; follow-up to the FTP firewall reconciliation change.

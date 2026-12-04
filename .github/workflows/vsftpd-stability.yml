@@ -1317,7 +1317,9 @@ jobs:
           assert "int final_presence = is_ftp_run();" in firewall_control
           assert "ftp_stop_should_reconcile_firewall(final_presence)" in firewall_control
           assert "ftp_start_firewall_reconcile_needed" not in firewall_control
-          assert "ftp_stop_should_reconcile_firewall(after)" in daemon_policy
+          assert "return final_presence == PROCESS_PRESENCE_ABSENT;" in daemon_policy
+          storage_stop_policy = function_body(daemon_policy, "ftp_storage_stop_needs_firewall_refresh(")
+          assert "return ftp_stop_should_reconcile_firewall(final_presence);" in storage_stop_policy
           ftp_start_policy = function_body(daemon_policy, "ftp_start_firewall_reconcile_needed(")
           assert "if (after == PROCESS_PRESENCE_ABSENT)" in ftp_start_policy
           assert "if (after != PROCESS_PRESENCE_RUNNING)" in ftp_start_policy
