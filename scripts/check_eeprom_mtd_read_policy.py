@@ -90,7 +90,7 @@ def main() -> None:
     assert country_get.index("CC[0]==0xff&&CC[1]==0xff") < country_get.index("eeprom_factory_country_code_valid((constchar*)CC)")
     assert country_get.index("eeprom_factory_country_code_valid((constchar*)CC)") < country_get.rindex('printf("EEPROMCC:%s')
     country_set = "".join(function_body(ralink_source, "set_wireless_cc(const char *cc)").split())
-    assert "if(!cc)" in country_set and country_set.index("if(!cc)") < country_set.index("strcasecmp(cc,")
+    assert "if(!cc)" in country_set and country_set.index("if(!cc)") < country_set.index("strcasecmp(ralink_cc_table[i].cc,cc)")
     pin_get = "".join(function_body(ralink_source, "getPIN(void)").split())
     pin_valid = pin_get.index("eeprom_factory_wps_pin_valid((constchar*)PIN)")
     pin_output = pin_get.index("puts(PIN);", pin_valid)

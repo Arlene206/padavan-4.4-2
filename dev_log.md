@@ -1,3 +1,13 @@
+## 2026-12-04 — Align country setter source assertion with actual strcasecmp call
+
+- Parent: `c0aeaf76149409f3f3ff80b70f6df5a488dbffd2`; checker, dev log and live handoff are updated in one atomic commit: `THIS COMMIT`.
+- Exact-head EEPROM run #47316210531 on `48d5da7`: GNU89 unit policy tests PASS; source-checker failed on a brittle token. The production call is `strcasecmp(ralink_cc_table[i].cc, cc)`; the assertion incorrectly expected the input as the first argument. It now validates the real argument order and that the NULL check occurs before it.
+- Earlier country-output assertion now uses the non-erased-country printf, not the legitimate erased `Undefined` output. Production `ralink.c` is unchanged by this checker repair.
+- Concurrent docs update `c0aeaf7` for MTD restore/archive CI coverage is preserved as this commit's parent. MTD tests are not evidence of a production extraction vulnerability.
+- No local test/toolchain execution. New exact-head EEPROM run must confirm both GNU89 helper tests and caller integration checker. Firmware L3 and hardware L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-04 — Wire MTD restore and archive path-safety regressions into CI
 
 - Integration commit: `a5735fd0c4c2eaf7e2f8e35871b03c844603eb80`; current handoff parent: `48d5da706b27bb970d3cd8602c51c70074a725dc`.
