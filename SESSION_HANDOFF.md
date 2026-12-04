@@ -4,22 +4,25 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state
 
-- Main parent `854866db666c7aebc54667ce86212af80eb3fc37` includes the VPN route snapshot source-contract correction (`ebb6ca2`, `098aab1`, `9382e4a`, `0630786`) and the WAN workflow contract correction. The exact VPN lifecycle workflow #47426864268 completed SUCCESS on `06307860e8164fe87f5a465d4b45d1f4d2942ca1`; the WAN route workflow #47426961301 and XY-C1 #47426961105 are still in progress on exact SHA `854866db666c7aebc54667ce86212af80eb3fc37`.
-- The parent VPN client change on `5e7f63b29e3c63c5a568392baa6a48163ce39b0c` replaced separate persistent-route selector reads with one locked NVRAM snapshot. CI initially exposed stale assertions that expected old independent getters; the route lifecycle, NVRAM-state and server-lifecycle source checkers were updated to validate the complete snapshot and post-snapshot policy sequence. The WAN workflow inline assertion now validates the same contract.
-- Ralink source fix is validated on exact SHA `b9f423797a2b76471b2415fe80c9b3ec95795673`: Ralink #47424161244 PASS; XY-C1 #47424161206 Build (#43), TRX (#44), artifact upload (#45) all PASS. Hardware L4 remains NOT VERIFIED.
-- Firewall startup baseline #47426230090 PASS on `5e7f63b29e3c63c5a568392baa6a48163ce39b0c`; it predates this new firewall errno fix. This commit hardens the production firewall transaction apply path so rollback and cleanup cannot mask the initiating errno. Exact-head firewall and XY-C1 validation are pending.
+- Current parent main: `5d9a228f172d769151965d73b24b096c8b14866c`. Firewall Startup Stability Regression #47427258994 PASS on this exact SHA, including the new primary-errno source contract and expanded host regressions.
+- FULLCONENAT lifecycle run #47427259002 failed at its first static source assertion because it still required the old direct call `firewall_restore_transaction_abort(...)` inside `firewall_restore_transaction_apply()`. The implementation intentionally routes those aborts through `firewall_restore_transaction_abort_preserving_errno()`; this is a stale checker contract, not evidence that FULLCONENAT runtime logic failed. This commit updates the checker to require the preserving helper and reject the obsolete direct call. Its full suite/build must rerun on this new SHA.
+- NVRAM transaction boundary audit #47427258821 PASS on `5d9a228f172d769151965d73b24b096c8b14866c`.
+- XY-C1 #47427259062 remains in progress on exact SHA `5d9a228f172d769151965d73b24b096c8b14866c`; at last poll the ccache setup was active and Build XY-C1 (#43), TRX verification (#44), artifact upload (#45) were pending. No L3 claim yet.
+- VPN server lifecycle #47426864268 PASS on exact SHA `06307860e8164fe87f5a465d4b45d1f4d2942ca1`. WAN route regression #47426961301 and XY-C1 #47426961105 PASS on `854866db666c7aebc54667ce86212af80eb3fc37`.
+- Ralink 2.4 GHz SKU transaction fix is verified on `b9f423797a2b76471b2415fe80c9b3ec95795673`: Ralink #47424161244 PASS; XY-C1 #47424161206 Build #43, TRX #44, artifact #45 PASS. Hardware L4 remains NOT VERIFIED.
+- Firewall source change in `5d9a228f172d769151965d73b24b096c8b14866c` ensures apply/snapshot failures preserve initiating errno across rollback and cleanup; invalid argument/output EINVAL, snapshot limit ENOSPC, duplicate snapshot EEXIST, callback failure without errno EIO. Three fault-injection regressions are present.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
 
 ## Active task
 
-Validate the firewall primary-errno fix on the exact main SHA. Inspect firewall-startup-stability and XY-C1 Build/TRX/artifact, repair any failure, then continue an independent caller-backed P1 task.
+Validate the Fullconenat checker-contract repair and the firewall errno fix on the new exact main SHA; close XY-C1 L3 only after Build/TRX/artifact are all PASS on that exact SHA. Then resume another independent source-backed P1 defect.
 
 ## Exact next actions
 
-1. Inspect the new exact-head firewall workflow for the expanded errno tests and source contract.
-2. Inspect the exact-head XY-C1 Build XY-C1, TRX verification and artifact upload; L3 requires all three PASS on the same production source SHA.
-3. Re-poll WAN route #47426961301 and XY-C1 #47426961105 for parent `854866d` to close their statuses.
-4. Keep the frozen backup immutable and hardware L4 NOT VERIFIED.
+1. Inspect FULLCONENAT lifecycle regression on the new SHA; require all static contracts, namespace regression, MIPS object build and remaining jobs to pass.
+2. Inspect firewall startup regression and verify its exact-SHA PASS remains green.
+3. Poll XY-C1 for the prior `5d9a228` SHA; build/TRX/artifact may complete, but they do not substitute for current-SHA validation after this checker-only commit.
+4. Keep backup immutable; hardware/router L4 NOT VERIFIED.
 
 ## Historical note
 

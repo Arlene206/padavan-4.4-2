@@ -1,3 +1,10 @@
+## 2026-12-05 — Repair FULLCONENAT source contract after firewall errno hardening
+
+- Exact-SHA firewall regression #47427258994 passed the new `firewall_restore_transaction_apply()` errno-preservation behavior and tests on `5d9a228f172d769151965d73b24b096c8b14866c`.
+- FULLCONENAT lifecycle #47427259002 then failed only at a static assertion that still required a direct `firewall_restore_transaction_abort()` call inside the apply function. The production function now deliberately calls `firewall_restore_transaction_abort_preserving_errno()` on its failure paths.
+- Updated the FULLCONENAT contract to require the preserving helper and reject the obsolete direct call. The namespace regression and MIPS object build were skipped after the static assertion failure; rerun them on the resulting exact SHA.
+- XY-C1 #47427259062 and NVRAM audit #47427258821 were still in progress at last poll; NVRAM subsequently completed PASS, XY-C1 Build/TRX/artifact remains pending. Hardware L4 NOT VERIFIED.
+
 ## 2026-12-05 — Preserve primary errno across firewall restore rollback
 
 - `firewall_restore_transaction_apply()` previously invoked rollback/snapshot cleanup directly on invalid input, snapshot callback failure/invalid output, duplicate snapshot paths, snapshot-capacity exhaustion and command/apply failure. Those secondary callbacks can overwrite the original errno, despite an existing preserving-abort helper.

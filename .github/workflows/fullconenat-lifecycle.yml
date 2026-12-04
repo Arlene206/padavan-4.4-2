@@ -243,7 +243,8 @@ jobs:
           assert nat_call < nat_gate
           apply = function_body(transaction, "firewall_restore_transaction_apply(")
           assert "if (command_fn(family, table, rule_path, 0, context) != 0)" in apply
-          assert "firewall_restore_transaction_abort(tx, command_fn, remove_fn, context);" in apply
+          assert "firewall_restore_transaction_abort_preserving_errno(" in apply
+          assert "firewall_restore_transaction_abort(tx, command_fn, remove_fn, context);" not in apply
 
           print("FULLCONENAT GC prerequisite, notifier error propagation, IPv6 restore rollback contracts: PASS")
           PY
