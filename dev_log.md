@@ -1,3 +1,10 @@
+## 2026-12-04 — Correct MiniUPnP first-error aggregation source contract
+
+- Exact-head MiniUPnP config run `47251579231` on `7c8e08d1e20043150dccde07e9d2d26a784f90c7` reached the embedded firewall source contract and failed at line 636: the checker expected a direct return from `rc_first_service_start_status()`.
+- The implementation assigns the aggregate to `status`, restores the original firewall errno when appropriate, then returns `miniupnpd_lifecycle_lock_finish(lock_fd, status, "firewall restart")`. Updated the workflow and lifecycle checker to assert the actual contract and lock-release return.
+- Process lifecycle run `47251579187` remained in progress at last poll. The earlier XY-C1 run on `494c052` also remained in progress; its compile command includes the shared source directory, but no L3 result is claimed.
+- Validation/source-contract only; no new runtime behavior and no hardware L4 result.
+
 ## 2026-12-04 — Repair the remaining MiniUPnP workflow and lifecycle contracts
 
 - On commit `494c052049d21462a7e5be6e70d65561026f1aff`, the Process lifecycle checker still had two assertions that expected firewall restore and UPnP refresh inside `net.c::restart_firewall()`; update them to verify the actual locked helper and its preflight/restore/refresh/unlock sequence.
