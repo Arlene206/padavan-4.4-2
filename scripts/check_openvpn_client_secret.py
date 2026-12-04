@@ -316,7 +316,8 @@ assert "errno = EOVERFLOW;" in lease_policy
 assert "assert(errno == EOVERFLOW);" in lease_policy_test
 assert r"laptop\0ignored" in lease_policy_test
 assert "fgets(line, sizeof(line), source)" not in lease_policy
-for token in ('lstat("/tmp", &tmp_stat)', "tmp_stat.st_uid != (uid_t)0",
+for token in ('lstat("/tmp", &tmp_stat)',
+              "vpn_server_lease_lock_tmp_directory_is_trusted(&tmp_stat)",
               "S_ISVTX", "O_WRONLY | O_NONBLOCK", "O_NOFOLLOW", "O_CLOEXEC",
               '#if defined(APP_OPENVPN)', '#else /* !APP_OPENVPN */'):
     assert token in lease_lock, token
@@ -327,6 +328,10 @@ for token in ("getgrnam(SYS_GROUP_NOGROUP)", "fchown(fd, owner_uid, group_gid)",
 assert "fork()" in lease_lock_test and "select(" in lease_lock_test
 assert "getpwnam(\"nobody\")" in lease_lock_test
 assert "lstat(\"/tmp\", &tmp_stat)" in lease_lock
+ppp_lock = lease_lock.split("#else /* !APP_OPENVPN */", 1)[1]
+assert 'lstat("/tmp", &tmp_stat)' in ppp_lock
+assert "vpn_server_lease_lock_tmp_directory_is_trusted(&tmp_stat)" in ppp_lock
+assert "test_tmp_directory_trust_policy" in lease_lock_ppp_test
 assert "setgid(vpn_group->gr_gid)" in lease_lock_test
 assert "setuid(vpn_user->pw_uid)" in lease_lock_test
 assert "#define APP_OPENVPN 1" in lease_lock_test

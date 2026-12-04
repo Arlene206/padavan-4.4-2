@@ -1,30 +1,28 @@
 # Cross-session execution mandate
 
-Continue the same autonomous main-branch developer workflow. Startup recovery is complete; do not repeat broad audits. Prioritize source-backed fixes and focused tests. Use one complete Git tree/commit and non-force expected-SHA main update per task. Never force-push, create routine branches/PRs, or change the frozen backup. Re-fetch main before every write.
+Continue the same autonomous main-branch workflow. Startup recovery is complete; do not repeat broad audits. Prioritize source-backed fixes and focused regression. Use one full Git tree/commit and non-force expected-SHA main update per task. Never force-push, create routine branches/PRs, or alter the frozen backup. Re-fetch main before every write.
 
 ## Current state
 
-- Main parent for the PPP-only VPN lease-lock hardening: `ab25c9330ef76420ca54355c464f1e2ab4f5b75b`.
+- Current production source commit `68c294649408bcd7d6c905f1b7f476b4802ac986`: common root-owned sticky-/tmp predicate is now enforced for both APP_OPENVPN and PPP-only shared lease locks; PPP-only policy regression covers wrong owner, missing sticky bit, non-directory and NULL metadata.
+- Exact VPN server lifecycle workflow #47396887064 on 68c2946 completed SUCCESS, including source integration and sanitizer-backed policy test. Process inventory #47396886776, NVRAM transaction boundary #47396886798 and HTTPD security #47396886876 were in progress or completing at checkpoint; re-fetch exact final status.
+- The OpenVPN credential staging workflow #47396886811 failed solely at `Verify fail-closed OpenVPN startup and workflow contracts`: checker asserted the old inline token `tmp_stat.st_uid != (uid_t)0`, but production code deliberately moved that predicate into `vpn_server_lease_lock_tmp_directory_is_trusted(&tmp_stat)`. The current task corrects that stale test contract and adds explicit PPP-only branch coverage to the checker. No runtime test failed.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
-- The main branch has exact host-validation PASS for PPPoE lifecycle #47394326507, WAN route status #47394326629 and Process inventory #47394326525 on `ab25c933`. XY-C1 #47394326568 passed its PPPoE host-contract step, but Build XY-C1, TRX verification and artifact upload were SKIPPED; do not claim L3 from that run.
-- MentoHUST no-mktemp first-start config fix `2fec93cc` had exact Process lifecycle #47392165116 PASS; legacy wrapper lifecycle lock fixture fixes in `cc40f12` and `0806b397` validated by exact run #47393401362 PASS.
-- PPPoE no-command regression ordering and checker matching were corrected in `8945df3` and `ab25c93`; exact PPPoE and WAN host workflows PASS on `ab25c93`.
-- VPN live xl2tpd VPNC LAC refresh/ACK implementation is already present through `c3e6fe3`, `d76ce84`, and checker alignment `a733364`; VPN server lifecycle run #47369898864 on the follow-up source state completed SUCCESS. Do not repeat that audit absent a new failure.
-- Current task: the APP_OPENVPN lease lock validates that /tmp is root-owned and sticky, while the PPP-only lock branch did not. The PPP-only branch is being aligned with the same parent trust boundary so non-sticky writable /tmp cannot be used to unlink/disrupt its lock pathname.
+- Exact previous PPPoE, WAN route, Process inventory on 68c2946 parent ab25: #47394326507 PASS, #47394326629 PASS, #47394326525 PASS. XY #47394326568 did not run Build/TRX/artifact (SKIPPED), so no L3 claim.
 - Hardware/runtime L4 NOT VERIFIED.
 
 ## Active task
 
-### Require a trusted /tmp for PPP-only VPN lease locking
+### OpenVPN checker shared lock predicate expectation
 
-Share the root-owned sticky-directory validation predicate between both lease lock variants. PPP-only lock acquisition must validate /tmp before opening its root-private lock file; add direct policy tests for wrong owner, non-directory and missing sticky bit, plus a source-checker assertion for the PPP-only call site.
+Update `scripts/check_openvpn_client_secret.py` to accept the factored shared trusted-/tmp predicate, while still asserting the PPP-only branch calls it and the PPP test exercises metadata rejection. This is a test contract synchronization only.
 
 ## Exact next actions
 
-1. Run the exact VPN server stability workflow on the commit that contains the PPP-only /tmp guard and its test; inspect all compile/test/source-checker steps.
-2. Check the descendant Process inventory and XY-C1 Actions. Claim L3 only if Build XY-C1, TRX verification and artifact upload all pass on the same source-input SHA; hardware L4 stays NOT VERIFIED.
-3. Continue with the next source-backed RC/network stability issue, not a broad re-audit of completed service preflights.
-4. Preserve the frozen backup and keep this handoff accurate.
+1. Commit this checker correction atomically with dev_log and handoff, then check exact-SHA OpenVPN client credential workflow; require all test and checker steps PASS.
+2. Check final exact-SHA Process inventory, NVRAM transaction audit and HTTPD security statuses for 68c2946 descendants; inspect any failure logs.
+3. Check exact VPN server workflow on the checker-correction descendant and continue one independent source-backed RC/network stability task.
+4. Keep the backup frozen and L4 NOT VERIFIED.
 
 
 ## Historical note

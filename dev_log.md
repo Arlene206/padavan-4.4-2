@@ -1,3 +1,9 @@
+## 2026-12-04 — Align OpenVPN credential checker with shared VPN lock predicate
+
+- Exact VPN server stability workflow #47396887064 on source SHA 68c2946 completed SUCCESS, including the PPP-only trusted-/tmp policy test and lifecycle source checker. The independent OpenVPN credential staging workflow #47396886811 failed only in its static contract step because it still expected `tmp_stat.st_uid != (uid_t)0` to be implemented inline inside the lock header.
+- The production change intentionally factors owner/type/sticky validation into `vpn_server_lease_lock_tmp_directory_is_trusted(&tmp_stat)` and applies it to both OpenVPN and PPP-only variants. Update the second checker to assert the shared predicate, and explicitly keep a check that the PPP-only branch calls it. No runtime behavior change.
+- Exact Process inventory #47396886776 had completed all upload steps; run final status before recording. NVRAM transaction audit #47396886798 and HTTPD security #47396886876 were still active at last poll. Hardware/runtime L4 NOT VERIFIED.
+
 ## 2026-12-04 — Apply the trusted /tmp boundary to PPP-only VPN lease locks
 
 - The OpenVPN shared lease lock already required /tmp to be a root-owned sticky directory, but the PPP-only lock variant opened /tmp/.vpns.leases.lock without checking the parent. File-level owner/mode/no-follow checks rejected attacker-owned replacement files, but a non-sticky writable /tmp would still let an unprivileged user unlink the lock pathname and disrupt subsequent serialized callbacks.
