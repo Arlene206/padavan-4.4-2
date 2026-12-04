@@ -1389,27 +1389,27 @@ require(shutdown_compact.index("rwfs_unmount_status=umount_rwfs_partition();") <
 persist_end = shutdown_compact.index("){", persist_gate)
 persist_condition = shutdown_compact[persist_gate:persist_end + 2]
 for status_marker in (
-    "ap_mode_status == 0",
-    "storage_remove_status == 0",
-    "misc_stop_status == 0",
+    "ap_mode_status==0",
+    "storage_remove_status==0",
+    "misc_stop_status==0",
     "shutdown_service_stops_verified",
-    "service_stop_status == 0",
-    "printer_stop_status == 0",
-    "wan_stop_status == 0",
-    "lan_wan_stop_status == 0",
-    "auth_stop_status == 0",
-    "logger_stop_status == 0",
-    "wifi_wl_stop_status == 0",
-    "wifi_rt_stop_status == 0",
-    "lan_stop_status == 0",
-    "optware_stop_status == 0",
-    "rwfs_unmount_status == 0",
-    "shutdown_script_status == 0",
+    "service_stop_status==0",
+    "printer_stop_status==0",
+    "wan_stop_status==0",
+    "lan_wan_stop_status==0",
+    "auth_stop_status==0",
+    "logger_stop_status==0",
+    "wifi_wl_stop_status==0",
+    "wifi_rt_stop_status==0",
+    "lan_stop_status==0",
+    "optware_stop_status==0",
+    "rwfs_unmount_status==0",
+    "shutdown_script_status==0",
 ):
     require(status_marker in persist_condition,
             "shutdown persistence gate is missing " + status_marker)
-require(shutdown_gate < persist_gate < shutdown.index("storage_save_time(") <
-        shutdown.index("write_storage_to_mtd("),
+require(shutdown_gate < persist_gate < shutdown_compact.index("storage_save_time(") <
+        shutdown_compact.index("write_storage_to_mtd("),
         "shutdown must power down but gate storage persistence on all service-stop/eject results")
 rwfs_mount = body(common_ex_source, "int mount_rwfs_partition(void)")
 require('nvram_get_checked("mtd_rwfs_mount"' in rwfs_mount and
@@ -1457,9 +1457,9 @@ require("storage_optware_ubi_detach_complete" in optware_policy and
 require("rwfs_unmount_status = umount_rwfs_partition();" in shutdown and
         "rwfs_unmount_status == 0" in shutdown,
         "shutdown must gate MTD persistence on RWFS teardown")
-rwfs_call = shutdown.index("rwfs_unmount_status = umount_rwfs_partition();")
-require(rwfs_call < persist_gate < shutdown.index("storage_save_time(") <
-        shutdown.index("write_storage_to_mtd("),
+rwfs_call = shutdown_compact.index("rwfs_unmount_status=umount_rwfs_partition();")
+require(rwfs_call < persist_gate < shutdown_compact.index("storage_save_time(") <
+        shutdown_compact.index("write_storage_to_mtd("),
         "RWFS teardown must finish before MTD persistence")
 require(shutdown.count("umount_rwfs_partition(") == 1,
         "shutdown must not unmount RWFS after MTD persistence")

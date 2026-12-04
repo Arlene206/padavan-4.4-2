@@ -1,3 +1,9 @@
+## 2026-12-04 — Complete shutdown checker whitespace normalization
+
+- Inspection found the previous checker correction still left two mixed-offset comparisons: the MTD order assertion and the RWFS-unmount-before-persistence assertion used raw-source offsets after `persist_gate` became a compact-source offset. The required status tokens also needed compact spellings.
+- Normalized all required status markers and both remaining order comparisons against the same whitespace-compacted function body. This preserves the gate's full status checklist and ordering requirements.
+- The exact b477 storage run #47269954141 passed the compiled persistence regression and full caller graph; its only failure was the source assertion requiring a one-line assignment. Fresh storage-hotplug validation is running on the current descendant.
+
 ## 2026-12-04 — Normalize shutdown persistence checker around split assignment
 
 - Exact b477 run #47269954141 completed the checked file/directory tests, storage-persistence GNU89 policy test, all later host regressions and the whole storage caller graph, then failed only at source-checker line 1376. The production assignment was split across two lines (`shutdown_service_stops_verified =` then the helper call), while the checker demanded a one-line literal.
