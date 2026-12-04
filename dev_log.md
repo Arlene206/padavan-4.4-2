@@ -1,3 +1,13 @@
+## 2026-12-04 — Fail closed when the legacy ss-tunnel helper is missing
+
+- Parent: `0e51f949df6df35924076efb8c82df79aeca140c`; production `services.c`, tri-state policy, regression and Process workflow contracts updated atomically.
+- The current Shadowsocks image does not package `ss-tunnel.sh`, but `stop_services()` still calls `stop_ss_tunnel()` and firmware-update snapshots the legacy `ss-tunnel` process. The old missing-helper branch returned success on ENOENT without inspecting procfs, so an already-running daemon left by an upgrade could survive while teardown falsely reported success.
+- Missing-helper stop now succeeds only on confirmed ABSENT. RUNNING returns EBUSY to abort the stop/flash transaction; UNKNOWN propagates its scan error (or EIO); invalid states fail closed. Existing installed-helper script stop behavior and optional start behavior are unchanged.
+- Added GNU89/ASan/UBSan policy cases and exact Process workflow source-contract/path-filter coverage. This commit awaits its own exact-head Actions; no local compile is claimed.
+- Parent EAPOL checker Process #47299876056 and AI docs #47299876036 passed on exact SHA `0e51f949`; parent XY-C1 #47298419003 passed Build/TRX/artifact on production-input SHA `72b2e74`. That historical L3 evidence does not validate this new production-source change; fresh XY-C1 verification is required. Physical L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-04 — Require distinct preflight and post-launch EAPOL rollback scans
 
 - Parent: `ae505b4a9663d8f4cfd76b6b3f1ade0ec9500948`; Process workflow/handoff/log only, no product C source change.

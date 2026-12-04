@@ -4,40 +4,36 @@ Continue on `main` with one atomic commit per logical slice, exact-SHA Actions v
 
 ## Repository state
 
-- Product-source baseline for the active RC rollback task: `72b2e74c6e6f618df2e260235ebeb146a8af7257` (`fix(rc): include Shadowsocks tunnel in firmware rollback`).
-- Main parent before the present EAPOL checker repair: `ae505b4a9663d8f4cfd76b6b3f1ade0ec9500948`; commits `35af9c8`, `814a90a` and `ae505b4` only changed the Process workflow's C function-body extraction.
+- Current parent before the active SS tunnel migration fix: `0e51f949df6df35924076efb8c82df79aeca140c`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged and read-only.
-- Legacy PR #1 is closed; its CA bootstrap/HMAC work was superseded and ported to main. No unmerged PR work remains to port.
-- RC firmware-update abort handling snapshots background services before teardown and restores only services that were originally active. The current source set includes grouped postconditions for EAPOL, IPTV, USB printer, Shadowsocks/FRP, plus the optional `ss-tunnel` daemon.
+- The EAPOL firmware-update rollback source contract now passes: Process lifecycle #47299876056 SUCCESS on exact SHA `0e51f949df6df35924076efb8c82df79aeca140c`; AI docs #47299876036 and workflow-size guard #47299876172 also SUCCESS on that exact SHA. The associated product-source SHA `72b2e74c6e6f618df2e260235ebeb146a8af7257` has XY-C1 #47298419003 SUCCESS including Build XY-C1, TRX verification and artifact upload. That L3 evidence applies only to the production firmware-input tree at `72b2e74`; current production-source changes must trigger a fresh build.
+- Legacy PR #1 is closed and its useful CA bootstrap/HMAC work was superseded and ported to main; no unmerged PR work remains to port.
 
-## Active task — complete the EAPOL rollback checker repair
+## Active P1 — Fail closed when the legacy Shadowsocks tunnel helper is missing
 
-The source code's EAPOL restore sequence is correct: it probes both `wpa_supplicant` and `wpa_cli` before launch, decides whether a rebuild is safe, calls `start_auth_eapol_if_configured()`, then probes both again and verifies the combined pair postcondition.
+The repository no longer packages `ss-tunnel.sh`: `trunk/user/shadowsocks/scripts/` contains no such file and the Shadowsocks ROMFS Makefile installs the directory as `/usr/bin/`. But `services.c` retains legacy RC lifecycle hooks, calls `stop_ss_tunnel()` unconditionally from the APP_SHADOWSOCKS `stop_services()` path, and the firmware-update snapshot still inventories process `ss-tunnel`.
 
-The Process workflow had a stale assertion that compared launch against the *first* supplicant scan, incorrectly rejecting the required pre-launch safety probe. A first attempted helper repair then used an over-escaped newline and failed to find the C definition. The intermediate regex attempt at `814a90a` was canceled by the next main push before it completed; `ae505b4` replaced it with definition-aware line parsing, which now locates the static C function by its declaration line. This commit changes the EAPOL order assertion to distinguish the initial scans from the post-launch verification scans and requires the full ordered sequence:
-initial supplicant/CLI probes → EAPOL launcher → verification supplicant/CLI probes → combined pair state → restore postcondition.
-No product C source changes in this checker repair; no fail-closed assertions are removed.
+Previously, `stop_ss_tunnel()` treated `access("/usr/bin/ss-tunnel.sh", X_OK) == -1 && errno == ENOENT` as proof the legacy service was inactive and returned success without checking procfs. An older `ss-tunnel` daemon can survive an upgrade while its launcher has disappeared; this could let `stop_services()` and firmware-update teardown report success while the daemon remains live.
 
-## Exact-head Actions / verification boundary
+The current slice adds `ss_tunnel_missing_helper_stop_status()`: only confirmed ABSENT is success; RUNNING without a usable helper returns EBUSY, UNKNOWN preserves the scan errno (or EIO), and invalid states return EIO. `stop_ss_tunnel()` uses the existing tri-state `optional_daemon_presence("ss-tunnel")` reader only when the helper is absent, preserving the normal script stop path when the helper exists. A GNU89 ASan/UBSan policy regression and Process workflow source/path contracts are added.
 
-- Original product-source SHA `72b2e74c6e6f618df2e260235ebeb146a8af7257`: Process lifecycle #47298419304 failed only after the firmware-update snapshot/rollback GNU89/ASan/UBSan executable printed PASS; the inline checker matched the pre-launch scan incorrectly.
-- On `35af9c8`, Process #47299197517 failed in the definition extractor due to the over-escaped newline. Workflow-size guard #47299197522 and AI docs #47299197527 passed on that SHA.
-- Process run #47299595877 on `814a90a` was CANCELLED after the subsequent main push; do not count it as pass/fail evidence.
-- On current parent `ae505b4a9663d8f4cfd76b6b3f1ade0ec9500948`: workflow-size guard #47299708132 is SUCCESS; AI handoff docs #47299708050 and Process lifecycle #47299708043 were IN_PROGRESS at last inspection.
-- XY-C1 #47298419003 remains tied to product-source SHA `72b2e74`; Build was IN_PROGRESS, TRX verification and artifact upload PENDING. L3 is not established for the latest product changes. Physical-router L4 remains NOT VERIFIED.
-- The current EAPOL checker repair requires fresh exact-head Process and AI documentation runs. No local checkout, shell, or local compile is available.
+## Exact-head validation boundary
+
+- Parent `0e51f949df6df35924076efb8c82df79aeca140c`: Process lifecycle #47299876056 SUCCESS; AI documentation #47299876036 SUCCESS; workflow-size guard #47299876172 SUCCESS; other exact-head workflow runs #47299876027, #47299876080, #47299876143 and #47299876354 also SUCCESS.
+- XY-C1 #47298419003 on production-source SHA `72b2e74` completed SUCCESS: Build XY-C1, TRX verification and artifact upload all succeeded. It does not validate the present SS tunnel change.
+- This commit's Process lifecycle regression, AI documentation and workflow-size guard Actions must be inspected on its exact new SHA. No local checkout, shell or local compile is available. The new production source requires fresh XY-C1 Build/TRX/artifact verification; physical-router L4 remains NOT VERIFIED.
 
 ## Exact first actions for the next session
 
-1. Fetch live `main` and inspect the exact-head Process lifecycle run for this repair. Confirm the C rollback test and the new two-stage EAPOL probe ordering. Diagnose any failure from the exact job log.
-2. Re-check XY-C1 #47298419003 and any exact-source descendant. Claim L3 only if Build XY-C1, TRX verification and artifact upload all pass on one production-input SHA.
-3. Continue reviewing RC firmware-update restore callers for a distinct reproducible gap, preserving tri-state process state, process identity and post-launch checks.
-4. Then resume the next caller-backed P1 lifecycle/startup-result task in the roadmap. Do not re-open completed WAN/VPN fixes without new evidence.
-5. Re-fetch main before every write; use one complete Git tree/commit per logical slice and non-forced expected-SHA compare-and-swap.
+1. Fetch live `main`, verify the frozen backup remains unchanged, and inspect the exact-head Process lifecycle job. Confirm the new missing-helper policy executable passes under GNU89/ASan/UBSan and the embedded source contract proves that the production stop path consults procfs before success.
+2. Inspect exact-head AI documentation and workflow-size Actions; fix any genuine failure on this SHA.
+3. Check XY-C1 for the production-source change. Claim L3 only when Build XY-C1, TRX verification and artifact upload all succeed for the same source tree.
+4. Continue with a distinct caller-backed P1 lifecycle/startup-result item from the roadmap. Preserve RUNNING/ABSENT/UNKNOWN semantics and do not reopen closed WAN/VPN work without evidence.
+5. Re-fetch `main` before every write; commit complete Git trees with one parent, use non-forced expected-SHA updates, and never modify the frozen backup.
 
 ## Validation limits
 
-No local compile/test, current-source firmware L3, or physical-router L4 result is claimed. Exact-head Actions are the validation source; PENDING is not PASS. Keep the frozen backup untouched.
+No local compilation/test or physical-router L4 result is claimed. The SS tunnel change awaits exact-head Actions. Pending is not PASS.
 
 ## Historical note
 

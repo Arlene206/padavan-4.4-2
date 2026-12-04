@@ -27,6 +27,7 @@
 #include "rc.h"
 #include "nvram_linux.h"
 #include "process_inventory.h"
+#include "ss_tunnel_stop_policy.h"
 #include "process_pidfile.h"
 #include "rstats.h"
 #include "optional_daemon_policy.h"
@@ -1926,10 +1927,9 @@ int restart_ss(void)
 
 /*
  * The legacy tunnel UI and launcher were removed, but the NVRAM key and RC
- * lifecycle hooks remain for compatibility with old configurations.  Do not
- * turn a missing optional helper into a failure for stop_services() (notably
- * firmware-update teardown); still fail closed for lookup errors other than
- * an ordinary ENOENT.
+ * lifecycle hooks remain for compatibility with old configurations.
+ * A missing helper is harmless only after procfs confirms that no legacy
+ * ss-tunnel daemon remains; lookup and inventory errors stay fail-closed.
  */
 static int
 ss_tunnel_script_status(int *available)
@@ -1960,8 +1960,25 @@ int stop_ss_tunnel(void)
 		return status;
 	}
 	if (!available) {
+		enum process_presence presence;
+		int scan_error = 0;
+
+		/*
+		 * Older firmware could leave ss-tunnel running after its launcher
+		 * was removed from the image. Never treat a missing helper as proof
+		 * that the legacy process has already stopped.
+		 */
+		presence = optional_daemon_presence("ss-tunnel", &scan_error);
+		status = ss_tunnel_missing_helper_stop_status(presence, scan_error);
+		if (status != 0) {
+			errno = status;
+			logmessage(LOGNAME,
+				   "Shadowsocks tunnel helper is missing and legacy daemon cannot be stopped safely (state=%d, errno=%d)",
+				   presence, status);
+			return status;
+		}
 		logmessage(LOGNAME,
-			   "Shadowsocks tunnel helper is not installed; legacy tunnel is inactive");
+			   "Shadowsocks tunnel helper is not installed and no legacy daemon is running");
 		return 0;
 	}
 	return eval("/usr/bin/ss-tunnel.sh", "stop");

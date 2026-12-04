@@ -207,6 +207,8 @@ on:
       - "trunk/user/rc/src/crontab_update_status.h"
       - "trunk/user/rc/src/service_wait_policy.h"
       - "trunk/user/rc/src/services.c"
+      - "trunk/user/rc/src/ss_tunnel_stop_policy.h"
+      - "trunk/user/rc/src/tests/ss_tunnel_stop_policy.c"
       - "trunk/user/rc/src/lltd_lifecycle_lock.h"
       - "trunk/user/rc/src/tests/lltd_lifecycle_lock.c"
       - "scripts/check_lltd_lifecycle_lock.py"
@@ -2138,6 +2140,14 @@ jobs:
             trunk/user/rc/src/tests/firmware_update_stop_policy.c \
             -o "$RUNNER_TEMP/firmware-update-stop-policy"
           ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/firmware-update-stop-policy"
+      - name: Compile and run missing-helper legacy Shadowsocks tunnel stop regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/shared/src -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/ss_tunnel_stop_policy.c \
+            -o "$RUNNER_TEMP/ss-tunnel-stop-policy"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/ss-tunnel-stop-policy"
       - name: Compile and run firmware-update service snapshot and selective rollback regression
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
@@ -2173,6 +2183,19 @@ jobs:
           snapshot_test = Path(
               "trunk/user/rc/src/tests/firmware_update_service_snapshot_policy.c"
           ).read_text()
+          services = Path("trunk/user/rc/src/services.c").read_text()
+          stop_tunnel_start = services.index("int stop_ss_tunnel(void)")
+          stop_tunnel_end = services.index(
+              "static int\\nstart_ss_tunnel_with_mode", stop_tunnel_start
+          )
+          stop_tunnel = services[stop_tunnel_start:stop_tunnel_end]
+          assert 'optional_daemon_presence("ss-tunnel", &scan_error)' in stop_tunnel
+          assert "ss_tunnel_missing_helper_stop_status(presence, scan_error)" in stop_tunnel
+          assert (
+              stop_tunnel.index("if (!available)") <
+              stop_tunnel.index('optional_daemon_presence("ss-tunnel", &scan_error)') <
+              stop_tunnel.index("ss_tunnel_missing_helper_stop_status(")
+          )
           assert "presence != PROCESS_PRESENCE_ABSENT" in snapshot_policy
           assert "presence != PROCESS_PRESENCE_RUNNING" in snapshot_policy
           assert "snapshot->observed_mask = 0;" in snapshot_policy
