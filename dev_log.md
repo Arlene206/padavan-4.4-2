@@ -1,3 +1,14 @@
+## 2026-12-04 — Reconcile confirmed daemon launch if it exits before outer snapshot
+
+- Parent: `8852eb613bb6f6859dada09fbc33882c357cb01e`; production policy, regression, semantic checker, workflow ordering contract and handoff.
+- Race: `run_torrent_with_start_state()` / `run_aria_with_start_state()` may verify a successful launch and set `daemon_started=1`, then the daemon can exit before the caller's separate final inventory probe. The outer observations become ABSENT→ABSENT. The prior `storage_service_start_firewall_refresh_needed()` ignored the confirmed launch flag whenever final presence was ABSENT, potentially leaving stale global firewall/UPnP mappings after this invocation briefly published the daemon.
+- Fix: in the final-ABSENT branch, request reconciliation when `daemon_started != 0` as well as when the initial inventory was RUNNING or UNKNOWN. This is evidence-gated; a mere ABSENT→ABSENT call without confirmed launch still does not refresh. UNKNOWN final and repeated RUNNING without launch evidence remain fail-closed.
+- Regression: add `PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_ABSENT, 1, 1` for a confirmed launch that exits before the outer snapshot. Extend the semantic checker to require the flag in both policy and regression.
+- Parent USB hotplug #47284261341 failed only at embedded Python line 718: the source-order assertion used `rindex("process_state =")`, which also matched the later equality test in the private helper. The workflow now checks the meaningful launch → start-result evaluation → rollback ordering instead.
+- Exact-head C/ASan/UBSan and workflow results are pending on THIS COMMIT; no local test/build is claimed.
+- XY-C1 #47282886366 successfully built, verified TRX and uploaded artifact for production SHA `6fb6f3d`; this does not transfer to new source changes. Physical L4 remains unverified.
+- Beijing date: 2026-12-04 (UTC+8).
+
 ## 2026-12-04 — Complete storage hotplug helper-aware source contracts
 
 - Parent: `e19aaf639d8612582f2cc67fb21cfc125659f158`; workflow/checker documentation only, no production runtime changes.

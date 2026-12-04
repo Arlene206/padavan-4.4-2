@@ -75,6 +75,8 @@ main(void)
 		    PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_ABSENT, 0, 1) ||
 	    check_start_firewall_case("start from confirmed absence",
 		    PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_RUNNING, 0, 1) ||
+	    check_start_firewall_case("confirmed launch exited before outer snapshot",
+		    PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_ABSENT, 1, 1) ||
 	    check_start_firewall_case("confirmed launch",
 		    PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_RUNNING, 1, 1) ||
 	    check_start_firewall_case("launch after race",

@@ -1084,6 +1084,7 @@ for daemon in ("torrent", "aria"):
 start_firewall_policy = body(policy, "storage_service_start_firewall_refresh_needed(")
 start_firewall_test = " ".join(storage_start_test.split())
 require("final_presence == PROCESS_PRESENCE_ABSENT" in start_firewall_policy and
+        "daemon_started != 0 ||" in start_firewall_policy and
         "initial_presence == PROCESS_PRESENCE_RUNNING" in start_firewall_policy and
         "initial_presence == PROCESS_PRESENCE_UNKNOWN" in start_firewall_policy and
         "final_presence != PROCESS_PRESENCE_RUNNING" in start_firewall_policy and
@@ -1091,7 +1092,8 @@ require("final_presence == PROCESS_PRESENCE_ABSENT" in start_firewall_policy and
         "Repeated already-running storage start must not rebuild firewall/UPnP" in storage_start_test and
         "PROCESS_PRESENCE_RUNNING, PROCESS_PRESENCE_RUNNING, 0, 0" in start_firewall_test and
         "PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_UNKNOWN, 0, 0" in start_firewall_test and
-        "PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_ABSENT, 0, 0" in start_firewall_test,
+        "PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_ABSENT, 0, 0" in start_firewall_test and
+        "PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_ABSENT, 1, 1" in start_firewall_test,
         "Transmission/Aria startup firewall policy must suppress repeated RUNNING and UNKNOWN rebuilds")
 
 storage_start = body(storage, "start_stor_apps(void)")

@@ -50,7 +50,8 @@ storage_service_start_firewall_refresh_needed(enum process_presence initial_pres
                                                int daemon_started)
 {
 	if (final_presence == PROCESS_PRESENCE_ABSENT)
-		return initial_presence == PROCESS_PRESENCE_RUNNING ||
+		return daemon_started != 0 ||
+		       initial_presence == PROCESS_PRESENCE_RUNNING ||
 		       initial_presence == PROCESS_PRESENCE_UNKNOWN;
 	if (final_presence != PROCESS_PRESENCE_RUNNING)
 		return 0;
