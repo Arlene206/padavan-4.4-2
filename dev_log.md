@@ -1,3 +1,14 @@
+## 2026-12-04 — Preserve failed PID 1 reboot-notification requests
+
+- Parent: `ffe23a24830ea2bef82041a1f80c16d20efdef44`; this atomic change is scoped to the reboot notification branch and its existing RC notification source-contract workflow.
+- Defect: the `RCN_RESTART_REBOOT` handler set `stop_handle = 1` and discarded `sys_exit()`'s `kill(1, SIGTERM)` result. If the shutdown request failed, the handler still treated the notification action as successful and could remove its incomplete marker.
+- Fix: capture the shutdown call status, merge every nonzero result into `action_result`, stop draining the queue only after a successful shutdown request, and log the failure with the captured errno (or EIO fallback). A failed request now keeps the incomplete marker under the existing fail/retry semantics and does not falsely terminate the queue pass.
+- Regression: the notification policy suite already exercises positive errno, raw -1 and sticky error normalization; the workflow's inline source contract now binds that tested result policy to the reboot handler and its success-only stop gate.
+- Parent `ffe23a24830ea2bef82041a1f80c16d20efdef44` storage-hotplug #47272763260 was still running at last poll; AI docs #47272763318 PASS and MiniUPnP NFQUEUE #47272763295 PASS. XY-C1 #47271991268 on production SHA `177c84b` still building; Build/TRX/artifact not yet complete.
+- No local C/test run is claimed. Exact-head notification-queue, Process lifecycle and workflow-size checks must validate this change. Beijing update: 2026-12-04 13:20:39 (UTC+8).
+
+---
+
 ## 2026-12-04 — Align storage caller-graph checker with shared blank-MTD cleanup helper
 
 - Parent: `81f3f9dffe6f68d46b4ebce74d0c70e175277276`; commit contains the checker correction and handoff/log updates only.

@@ -193,6 +193,16 @@ jobs:
           assert "return !stop_handle && queue_pending" in policy
           assert "rc_notify_merge_action_result" in policy
           assert "operation_status != 0" in policy
+          reboot_event = function_body(
+              handler, "if (!strcmp(entry->d_name, RCN_RESTART_REBOOT))"
+          )
+          assert "int shutdown_status = sys_exit();" in reboot_event
+          assert "action_result = rc_notify_merge_action_result(" in reboot_event
+          assert "action_result, shutdown_status);" in reboot_event
+          assert "if (shutdown_status == 0)" in reboot_event
+          assert "stop_handle = 1;" in reboot_event
+          assert "Reboot notification could not request PID 1 shutdown" in reboot_event
+          assert "sys_exit();" not in reboot_event.replace("int shutdown_status = sys_exit();", "")
           assert "rc_notify_merge_action_result(0, EBUSY) == -1" in test
           assert "test_batch_error_is_sticky_after_later_success();" in test
           for operation in ("umount_ejected()", "restart_nfsd()", "restart_infosvr()"):

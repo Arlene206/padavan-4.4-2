@@ -4783,8 +4783,19 @@ handle_notifications(void)
 		/* Take the appropriate action. */
 		if (!strcmp(entry->d_name, RCN_RESTART_REBOOT))
 		{
-			stop_handle = 1;
-			sys_exit();
+			int shutdown_status = sys_exit();
+
+			action_result = rc_notify_merge_action_result(
+				action_result, shutdown_status);
+			if (shutdown_status == 0)
+				stop_handle = 1;
+			else {
+				int shutdown_error = errno > 0 ? errno : EIO;
+
+				logmessage(LOGNAME,
+					   "Reboot notification could not request PID 1 shutdown (status=%d errno=%d)",
+					   shutdown_status, shutdown_error);
+			}
 		}
 		else if (!strcmp(entry->d_name, "flash_firmware"))
 		{
