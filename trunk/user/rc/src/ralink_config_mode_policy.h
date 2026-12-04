@@ -220,6 +220,15 @@ ralink_config_wep_key_value_status(const char *value)
     return ralink_config_line_value_status(value, RALINK_CONFIG_WEP_KEY_MAX_LENGTH);
 }
 
+static inline int
+ralink_config_radius_port_status(int port)
+{
+    if (port < 0 || port > 65535)
+        return ERANGE;
+    return 0;
+}
+
 #endif /* RALINK_CONFIG_MODE_POLICY_H */
+
 
 

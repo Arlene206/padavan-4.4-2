@@ -716,6 +716,10 @@ typedef struct {
 	char guest_crypto[RALINK_AUTH_SELECTOR_SIZE];
 	char ssid[RALINK_SSID_SIZE];
 	char guest_ssid[RALINK_SSID_SIZE];
+	char radius_ipaddr[16];
+	char radius_key[RALINK_WPA_PSK_SIZE];
+	char own_ip_addr[16];
+	int radius_port;
 	char wpa_psk[RALINK_WPA_PSK_SIZE];
 	char guest_wpa_psk[RALINK_WPA_PSK_SIZE];
 	char country_code_2g[RALINK_AUTH_SELECTOR_SIZE];
@@ -997,6 +1001,33 @@ ralink_config_auth_snapshot_status(int is_aband,
 			snapshot->guest_ssid, sizeof(snapshot->guest_ssid));
 	if (status == 0)
 		status = ralink_config_ssid_status(snapshot->guest_ssid);
+	if (status == 0)
+		status = ralink_config_snapshot_text(
+			&transaction, is_aband ? "wl_radius_ipaddr" : "rt_radius_ipaddr",
+			snapshot->radius_ipaddr, sizeof(snapshot->radius_ipaddr));
+	if (status == 0)
+		status = ralink_config_line_value_status(
+			snapshot->radius_ipaddr, 15U);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_radius_port" : "rt_radius_port",
+			1812, &snapshot->radius_port);
+	if (status == 0)
+		status = ralink_config_radius_port_status(snapshot->radius_port);
+	if (status == 0)
+		status = ralink_config_snapshot_text(
+			&transaction, is_aband ? "wl_radius_key" : "rt_radius_key",
+			snapshot->radius_key, sizeof(snapshot->radius_key));
+	if (status == 0)
+		status = ralink_config_line_value_status(
+			snapshot->radius_key, RALINK_CONFIG_WPA_PSK_MAX_LENGTH);
+	if (status == 0)
+		status = ralink_config_snapshot_text(
+			&transaction, "lan_ipaddr_t",
+			snapshot->own_ip_addr, sizeof(snapshot->own_ip_addr));
+	if (status == 0)
+		status = ralink_config_line_value_status(
+			snapshot->own_ip_addr, 15U);
 	if (status == 0)
 		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_wpa_gtk_rekey" : "rt_wpa_gtk_rekey",
@@ -2098,7 +2129,7 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 
 	if (i_auth == 5 || i_auth == 6 || i_auth == 7 || i_auth == 8)
 	{
-		fprintf(fp, "own_ip_addr=%s\n", nvram_safe_get("lan_ipaddr_t"));
+		fprintf(fp, "own_ip_addr=%s\n", auth_snapshot.own_ip_addr);
 		fprintf(fp, "EAPifname=%s\n", IFNAME_BR);
 		fprintf(fp, "PreAuthifname=%s\n", IFNAME_BR);
 	}
@@ -2119,15 +2150,15 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	fprintf(fp, "IEEE8021X=%d;%d\n", i_val, 0);
 
 	//RADIUS_Server (MBSSID used)
-	p_str = nvram_wlan_get(is_aband, "radius_ipaddr");
+	p_str = auth_snapshot.radius_ipaddr;
 	fprintf(fp, "RADIUS_Server=%s;%s\n", p_str, p_str);
 
 	//RADIUS_Port (MBSSID used)
-	i_val = nvram_wlan_get_int(is_aband, "radius_port");
+	i_val = auth_snapshot.radius_port;
 	fprintf(fp, "RADIUS_Port=%d;%d\n", i_val, i_val);
 
 	//RADIUS_Key
-	p_str = nvram_wlan_get(is_aband, "radius_key");
+	p_str = auth_snapshot.radius_key;
 	fprintf(fp, "RADIUS_Key%d=%s\n", 1, p_str);
 	fprintf(fp, "RADIUS_Key%d=%s\n", 2, p_str);
 	for (i = 3; i <= 8; i++)

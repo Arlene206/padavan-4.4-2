@@ -302,6 +302,17 @@ test_ssid_snapshot_value_is_bounded_and_line_safe(void)
     return 0;
 }
 
+static int
+test_radius_port_bounds_preserve_valid_legacy_range(void)
+{
+    CHECK(ralink_config_radius_port_status(0) == 0);
+    CHECK(ralink_config_radius_port_status(1812) == 0);
+    CHECK(ralink_config_radius_port_status(65535) == 0);
+    CHECK(ralink_config_radius_port_status(-1) == ERANGE);
+    CHECK(ralink_config_radius_port_status(65536) == ERANGE);
+    return 0;
+}
+
 int
 main(void)
 {
@@ -321,6 +332,7 @@ main(void)
     CHECK(test_wpa_psk_snapshot_value_is_bounded_and_line_safe() == 0);
     CHECK(test_wep_key_snapshot_value_is_bounded_and_line_safe() == 0);
     CHECK(test_ssid_snapshot_value_is_bounded_and_line_safe() == 0);
+    CHECK(test_radius_port_bounds_preserve_valid_legacy_range() == 0);
     puts("Ralink checked auth, WEP and MAC ACL policy: PASS");
     return 0;
 }

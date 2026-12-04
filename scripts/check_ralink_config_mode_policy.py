@@ -110,6 +110,9 @@ def main() -> None:
         "wl_wpa_psk", "rt_wpa_psk",
         "wl_guest_wpa_psk", "rt_guest_wpa_psk",
         "wl_ssid", "rt_ssid", "wl_guest_ssid", "rt_guest_ssid",
+        "wl_radius_ipaddr", "rt_radius_ipaddr",
+        "wl_radius_port", "rt_radius_port",
+        "wl_radius_key", "rt_radius_key", "lan_ipaddr_t",
         "wl_wpa_gtk_rekey", "rt_wpa_gtk_rekey",
     ):
         assert key in auth_snapshot, key
@@ -153,6 +156,21 @@ def main() -> None:
     assert "auth_snapshot.guest_ssid" in ssid_output
     assert "nvram_wlan_get" not in ssid_output
     assert "test_ssid_snapshot_value_is_bounded_and_line_safe" in test
+
+    assert "ralink_config_line_value_status(snapshot->radius_ipaddr,15U)" in auth_snapshot_compact
+    assert "ralink_config_radius_port_status(snapshot->radius_port)" in auth_snapshot_compact
+    assert "ralink_config_line_value_status(snapshot->radius_key,RALINK_CONFIG_WPA_PSK_MAX_LENGTH)" in auth_snapshot_compact
+    assert "ralink_config_line_value_status(snapshot->own_ip_addr,15U)" in auth_snapshot_compact
+    radius_start = generator.index("// RADIUS")
+    radius_end = generator.index("//WiFiTest", radius_start)
+    radius_output = generator[radius_start:radius_end]
+    assert "auth_snapshot.own_ip_addr" in radius_output
+    assert "auth_snapshot.radius_ipaddr" in radius_output
+    assert "auth_snapshot.radius_port" in radius_output
+    assert "auth_snapshot.radius_key" in radius_output
+    assert "nvram_wlan_get" not in radius_output
+    assert "nvram_safe_get" not in radius_output
+    assert "test_radius_port_bounds_preserve_valid_legacy_range" in test
 
     gtk_snapshot = function_body(
         source,
