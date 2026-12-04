@@ -89,7 +89,25 @@ adg_lifecycle_lock_execute() {
   umask "$adg_old_umask"
 
   adg_lock_attempt=0
-  while ! flock -n 9; do
+  while :; do
+    if flock -n 9; then
+      break
+    else
+      adg_flock_status=$?
+    fi
+    case "$adg_flock_status" in
+      1) ;; # Lock contention; continue the bounded wait.
+      127)
+        exec 9>&-
+        logger -t "AdGuardHome" "系统缺少flock，拒绝无锁执行生命周期操作"
+        return 127
+        ;;
+      *)
+        exec 9>&-
+        logger -t "AdGuardHome" "执行flock失败(status=$adg_flock_status)"
+        return "$adg_flock_status"
+        ;;
+    esac
     if [ "$adg_lock_attempt" -ge "$adg_wait_seconds" ]; then
       exec 9>&-
       logger -t "AdGuardHome" "等待生命周期锁超时"
@@ -196,10 +214,6 @@ adg_lifecycle_lock_run() {
     logger -t "AdGuardHome" "生命周期锁准备失败，取消服务操作"
     return 1
   fi
-  command -v flock >/dev/null 2>&1 || {
-    logger -t "AdGuardHome" "系统缺少flock，拒绝无锁执行生命周期操作"
-    return 1
-  }
   adg_lifecycle_lock_execute "$adg_lock_file" "$adg_wait_seconds" \
     adg_lifecycle_locked_action "$adg_action"
 }
@@ -759,9 +773,8 @@ adg_process_scan_once() {
   [ -d "$ADG_PROC_ROOT" ] &&
     [ -r "$ADG_PROC_ROOT" ] &&
     [ -x "$ADG_PROC_ROOT" ] || return 2
-  command -v ls >/dev/null 2>&1 || return 2
-  command -v awk >/dev/null 2>&1 || return 2
-  command -v grep >/dev/null 2>&1 || return 2
+  # Direct checked invocations below fail closed on missing applets; avoid
+  # depending on ash's optional command builtin (CONFIG_ASH_CMDCMD).
 
   adg_scan_entries=$(ls -1 "$ADG_PROC_ROOT" 2>/dev/null) || return 2
   [ -n "$adg_scan_entries" ] || return 2

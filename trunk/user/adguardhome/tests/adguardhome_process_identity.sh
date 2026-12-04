@@ -36,6 +36,11 @@ printf '%s\000-c\000%s\000-w\000%s\000-v\000' \
 sed -n \
   -e '/^adg_read_process_start_time() {$/,/^}/p' \
   -e '/^adg_process_identity() {$/,/^}/p' \
+  -e '/^adg_process_scan_once() {$/,/^}/p' \
+  -e '/^adg_lifecycle_lock_path() {$/,/^}/p' \
+  -e '/^adg_lifecycle_lock_prepare() {$/,/^}/p' \
+  -e '/^adg_lifecycle_lock_execute() {$/,/^}/p' \
+  -e '/^adg_lifecycle_lock_run() {$/,/^}/p' \
   "$SCRIPT" > "$TMP_DIR/functions.sh"
 [ -s "$TMP_DIR/functions.sh" ] || fail "production helper extraction returned no functions"
 . "$TMP_DIR/functions.sh"
@@ -63,6 +68,35 @@ else
 fi
 [ "$status" -eq 1 ] || fail "PID reuse returned $status instead of replaced-identity status 1"
 [ -e "$ADG_TEST_REUSE_TRIGGERED" ] || fail "PID reuse injection did not run"
+
+# Process inventory must work when ash omits CONFIG_ASH_CMDCMD. ls, awk and
+# grep remain external applets and are validated by their real invocations.
+(
+  command() { return 127; }
+  adg_process_scan_once 123 || fail "process scan required the optional command builtin"
+  [ "$adg_process_pids" = 123 ] || fail "process scan lost the exact daemon PID without command builtin"
+)
+
+# Lifecycle locking also invokes flock directly and reports a genuinely
+# missing applet immediately instead of waiting through the contention timeout.
+ADG_TEST_LOCK="$TMP_DIR/.adguardhome.lifecycle.lock"
+adg_lifecycle_lock_path() { printf '%s\\n' "$ADG_TEST_LOCK"; }
+adg_lifecycle_lock_prepare() { :; }
+adg_lifecycle_locked_action() { [ "$1" = start ]; }
+(
+  command() { return 127; }
+  adg_lifecycle_lock_run start 0 || fail "lifecycle lock required the optional command builtin"
+)
+(
+  flock() { return 127; }
+  if adg_lifecycle_lock_execute "$ADG_TEST_LOCK" 0 adg_lifecycle_locked_action start; then
+    fail "lifecycle lock accepted a missing flock applet"
+  else
+    missing_flock_status=$?
+  fi
+  [ "$missing_flock_status" -eq 127 ] || fail "missing flock status changed to $missing_flock_status"
+  if ( : >&9 ) 2>/dev/null; then fail "FD 9 leaked after missing flock"; fi
+)
 [ "$(cat "$ADG_PROC_ROOT/123/stat" | awk '{print $NF}')" = 91 ] ||
   fail "replacement start_time fixture was not installed"
 
