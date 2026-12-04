@@ -491,6 +491,16 @@ assert loop.index("usr1_block_status = control_signal(SIGUSR1, SIG_BLOCK)") < lo
 assert "pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)" in loop_compact
 assert loop_compact.index("pid1_signal_usr1_unblock_allowed(usr1_handler_status, usr1_block_status)") < loop_compact.index("control_signal(SIGUSR1, SIG_UNBLOCK)")
 assert "signal_status != 0" in loop and "PID 1 signal setup incomplete" in loop
+sigusr2_block_at = loop_compact.index("mask_status = control_signal(SIGUSR2, SIG_BLOCK)")
+router_init_at = loop_compact.index("router_init_status = init_router();")
+sigusr2_block = loop_compact[sigusr2_block_at:router_init_at]
+assert "optional_signal_status = mask_status;" in sigusr2_block
+assert "PID 1 could not block reserved SIGUSR2" in loop
+assert "signal_status = pid1_signal_status_merge(signal_status, mask_status)" not in sigusr2_block
+optional_signal_merge = loop_compact.index(
+    "init_router_result_merge_boot_status( router_init_status, optional_signal_status)")
+assert router_init_at < optional_signal_merge < loop_compact.index("router_ready =")
+assert "test_reserved_sigusr2_block_failure_degrades_without_gating_router();" in result_test
 assert "signal_status == 0 && init_mdev_retry_state_is_pending" in loop
 assert "router_init_status = INIT_ROUTER_RESULT_FATAL;" in loop
 assert 'chdir_result = chdir("/")' in loop

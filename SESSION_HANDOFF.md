@@ -6,32 +6,41 @@ Resume from live Git state. Implement source-backed fixes and regression checks,
 
 ## Live state before this checkpoint
 
-- main: 81cb5de0247db444a2787b2b8dd3b8fba3dd378e; this checkpoint is a direct child.
-- Frozen backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; verified unchanged.
-- Firewall runtime fix c2171c613064a97818585af3099762b159a6eee0 serializes the MiniUPnP/firewall lifecycle, checks process inventory before destructive NAT restore, and refreshes UPnP under the same lock.
-- 81cb5de0247db444a2787b2b8dd3b8fba3dd378e fixes the normalized lock-finish return assertions and retriggers MiniUPnP/Process lifecycle checks.
+- Main parent before this checkpoint: `db8372c898d81f0e7a4925af0381e58f9019a2da`. This checkpoint is a direct child; fetch the live main ref to resolve its resulting commit SHA before polling Actions.
+- Frozen `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; it was unchanged at the start of this session and must remain untouched.
+- The preceding RC firmware-link defect was fixed on `db8372c898d81f0e7a4925af0381e58f9019a2da`: `services_ex.c` now includes the header defining the static-inline `rc_first_service_start_status()`.
+- Exact-head Actions for `db8372c` are green, including Process lifecycle #47252542155, Process inventory/lifecycle #47252541102, Firewall Startup #47252541198, MiniUPnP atomic config #47252541261, and AI handoff docs #47252541659.
+- Crucially, XY-C1 run #47252541130 on `db8372c` completed SUCCESS. Its Build XY-C1, TRX verification, and artifact-upload steps all completed SUCCESS. This validates the firmware link fix at that exact SHA; it does not validate the new changes in this checkpoint.
+- Physical-router runtime L4 remains NOT VERIFIED.
 
-## Exact-head CI and newly confirmed build failure
+## Work completed in this checkpoint
 
-- On 494c052049d21462a7e5be6e70d65561026f1aff, XY-C1 build 47251374677 passed earlier checks then failed the RC firmware link: services_ex.c.o had an undefined reference to rc_first_service_start_status.
-- Root cause: rc_first_service_start_status is a static inline function in service_start_status.h; rc.c includes that header, but services_ex.c called it without the include, leaving an unresolved external reference. This checkpoint adds the missing include and a regression assertion.
-- On 81cb5de, Process lifecycle run 47252262384 and MiniUPnP config run 47252262513 were in progress at last poll.
-- The MiniUPnP embedded contract had been corrected to match the multiline lock-finish call; the 81cb5de run is the first exact-head validation of that correction.
-- XY-C1 needs a fresh exact-head MIPS link after this source fix. The previous failure is a real production-build failure, not just a checker issue.
+- PID 1 installed a no-op SIGUSR2 event handler, then attempted to block SIGUSR2. A failure of that block was incorrectly merged into the fatal `signal_status` gate, which skipped all `init_router()` work even though the handler was already installed and SIGUSR2 has no router action.
+- The block failure is now retained as `optional_signal_status`, logged explicitly, and merged into the router result as DEGRADED after router initialization. Genuine fatal prerequisites remain fatal; PID 1 can continue normal router/event handling when this is the only error.
+- Added a policy regression proving optional SIGUSR2 failure degrades without gating router readiness, plus source-contract checks tying the actual SIGUSR2 branch to the optional status path.
+- The Process lifecycle workflow compiles `init_router_result_policy.c` with GNU89, `-Werror`, ASan and UBSan and runs `scripts/check_dev_init_boot.py`. Those checks must pass on this checkpoint's exact SHA; do not claim a local run.
+
+## Exact-head CI
+
+- Parent SHA `db8372c`: all returned push workflows completed SUCCESS; XY-C1 Build, TRX and artifact upload also passed on that SHA.
+- The new source SHA created by this checkpoint needs fresh Process lifecycle and XY-C1 Actions. The change touches `init.c`, so a new MIPS/TRX artifact is required before making an L3 claim for the changed source.
+- No hardware L4 claim.
 
 ## Current task / next priority
 
-Validate that the missing header include resolves the firmware link, and verify the checker plus MiniUPnP workflow contracts on the new SHA. Once the firewall slice is green, resume the first open P1 item in REFACTOR_ROADMAP.md: PID 1 / RC startup-result propagation, focusing on an untested source-linked defect rather than re-auditing completed work.
-
-No firmware L3 success until MIPS/TRX build and artifact upload succeed on the same SHA. Physical-router L4 remains NOT VERIFIED.
+1. Resolve this checkpoint's live SHA from `refs/heads/main`, then inspect exact-head Process lifecycle, XY-C1, and AI handoff-doc Actions. Fix any genuine compile/test/checker failure with a small atomic commit.
+2. Require the new exact-head XY-C1 Build, TRX verification, and artifact upload to all pass. The parent SHA's successful build cannot substitute for this.
+3. Once PID 1 validation is green, continue the next unreviewed RC/PID 1 startup-result propagation item in `REFACTOR_ROADMAP.md`; avoid re-auditing completed policies.
 
 ## Exact first action for the next GPT
 
-1. Refresh main and frozen backup refs.
-2. Poll the exact-head XY-C1 build, Process lifecycle, and MiniUPnP config workflows triggered by this commit.
-3. Confirm link success; repair any remaining compiler/runtime regression before moving to the PID 1 / RC queue.
+1. Fetch live main and frozen backup refs; never modify the backup.
+2. Poll all Actions attached to the live main SHA, especially Process lifecycle, AI handoff docs, and XY-C1.
+3. Inspect any failed job logs and confirm exact-head Build, TRX, and artifact-upload outcomes before claiming L3.
 
 ## Historical note
+
+
 
 Everything below the divider is preserved prior handoff history, not the authoritative current branch/status summary. This live prefix supersedes older SHA and pending-CI statements below it.
 

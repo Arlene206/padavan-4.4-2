@@ -24,6 +24,25 @@ test_console_failure_degrades_without_blocking_router(void)
 	assert(init_router_result_first_error(EIO, ENODEV) == EIO);
 }
 
+static void
+test_reserved_sigusr2_block_failure_degrades_without_gating_router(void)
+{
+	int router_status = INIT_ROUTER_RESULT_READY;
+	int optional_signal_status = EIO;
+
+	/* The no-op SIGUSR2 handler is already installed, so a block failure
+	 * must be visible as degraded boot without suppressing router startup. */
+	router_status = init_router_result_merge_boot_status(
+		router_status, optional_signal_status);
+	assert(router_status == INIT_ROUTER_RESULT_DEGRADED);
+	assert(init_router_status_is_ready(router_status));
+
+	/* A genuinely fatal router prerequisite remains fatal. */
+	assert(init_router_result_merge_boot_status(
+		       INIT_ROUTER_RESULT_FATAL, optional_signal_status) ==
+	       INIT_ROUTER_RESULT_FATAL);
+}
+
 int
 main(void)
 {
@@ -58,6 +77,7 @@ main(void)
 		INIT_ROUTER_RESULT_FATAL, EACCES) == INIT_ROUTER_RESULT_FATAL);
 
 	test_console_failure_degrades_without_blocking_router();
+	test_reserved_sigusr2_block_failure_degrades_without_gating_router();
 
 	assert(init_router_result_from_boot_status(0) == INIT_ROUTER_RESULT_READY);
 	assert(init_router_result_from_boot_status(EIO) == INIT_ROUTER_RESULT_DEGRADED);

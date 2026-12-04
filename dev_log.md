@@ -1,3 +1,10 @@
+## 2026-12-04 — Keep reserved SIGUSR2 mask failure out of PID 1 fatal startup gate
+
+- `init_main_loop()` installs the SIGUSR2 event handler before trying to block the reserved signal. The handler only records the event, and SIGUSR2 currently has no router action. Previously, a failure of the later block operation was merged into the hard `signal_status` prerequisite, which prevented `init_router()` from running even though the handler was available.
+- Retain this failure separately as optional startup status, report it, and merge it into the router result as DEGRADED. Fatal signal-handler setup failures remain hard gates; a SIGUSR2 block failure alone no longer suppresses router startup.
+- Added a regression to `init_router_result_policy.c` and source-contract assertions to `check_dev_init_boot.py`. Exact-head Process lifecycle GNU89/ASan/UBSan and source-checker Actions are required; no local test execution is claimed.
+- Parent `db8372c898d81f0e7a4925af0381e58f9019a2da` passed all applicable push workflows. Its XY-C1 Build, TRX verification and artifact upload completed successfully in run #47252541130. The new source SHA still requires a fresh XY-C1 artifact and exact-head Actions; no router hardware L4 is claimed.
+
 ## 2026-12-04 — Fix unresolved RC service-status helper in firmware link
 
 - XY-C1 run 47251374677 on 494c052049d21462a7e5be6e70d65561026f1aff passed earlier checks and then failed during the RC object link with an undefined reference to rc_first_service_start_status.

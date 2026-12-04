@@ -1038,6 +1038,7 @@ init_main_loop(void)
 	int putenv_result, putenv_errno;
 	int mdev_status;
 	int signal_status = 0;
+	int optional_signal_status = 0;
 	int mask_status;
 	int usr1_handler_status = EIO;
 	int usr1_block_status;
@@ -1155,9 +1156,14 @@ init_main_loop(void)
 	if (signal_status == 0 && init_mdev_retry_state_is_pending(&mdev_retry_state))
 		alarm(INIT_MDEV_RETRY_DELAY_SECONDS);
 
-	/* SIGUSR2 remains a reserved, currently no-op event signal. */
+	/* SIGUSR2 is reserved and its event handler currently has no router action. */
 	mask_status = control_signal(SIGUSR2, SIG_BLOCK);
-	signal_status = pid1_signal_status_merge(signal_status, mask_status);
+	if (mask_status != 0) {
+		optional_signal_status = mask_status;
+		logmessage(LOGNAME,
+			   "PID 1 could not block reserved SIGUSR2; its no-op handler remains installed (status=%d)",
+			   mask_status);
+	}
 
 	/* Required host prerequisites gate router init; service errors are degraded, not fatal. */
 	if (dev_init_status == 0 && nvram_node_result == 0 &&
@@ -1167,6 +1173,9 @@ init_main_loop(void)
 		router_init_status, sysctl_status);
 	router_init_status = init_router_result_merge_boot_status(
 		router_init_status, optional_environment_status);
+	/* SIGUSR2 has an installed no-op handler; block failure is degraded, not fatal. */
+	router_init_status = init_router_result_merge_boot_status(
+		router_init_status, optional_signal_status);
 	/* A failed initial hotplug handler install degrades boot until retry succeeds. */
 	router_init_status = init_router_result_merge_boot_status(
 		router_init_status, mdev_status);
