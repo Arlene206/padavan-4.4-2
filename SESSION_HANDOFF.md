@@ -6,39 +6,37 @@ Continue autonomous development on `main` only. Build each logical change as one
 
 ## Live branch and validation baseline
 
-- Main parent before this atomic Transmission/Aria startup-firewall fix: `986f3c5689784bdc4a25bfb96b6adfe93bb07359`; parent tree: `0ec438cb5b23efcfb7e95ed16bc3bddc9a6f47d3`.
-- Resolve the resulting commit SHA from live main at the next recovery.
+- Main parent before this atomic workflow correction: `6fb6f3dd4379a85b4a82a5cfbe3936a38fed53a0`; parent tree: `7cd6f7265c493935ba8d599d57c83d4a18d48d3a`.
+- Resolve the resulting commit SHA from live main next recovery.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (verified unchanged).
-- The preceding handoff-only commit `986f3c5689784bdc4a25bfb96b6adfe93bb07359` identified the current first task: stop repeated Transmission/Aria starts from triggering unnecessary global firewall/UPnP rebuilds.
+- The production change from `986f3c5` is in `6fb6f3d`: Transmission and Aria startup now expose confirmed launch state internally and avoid broad firewall/UPnP refresh on repeated already-running starts.
 
 ## Current task and findings
 
-- `start_stor_apps()` previously requested a broad refresh whenever the Transmission/Aria process query was anything except ABSENT. A repeated call while a daemon was already RUNNING rebuilt shared firewall/UPnP state, and UNKNOWN inventory also requested a refresh despite the start helper deliberately refusing duplicate/uncertain launches.
-- Internal `run_torrent_with_start_state(int *started)` and `run_aria_with_start_state(int *started)` now expose confirmed launch state while keeping public `run_torrent()` and `run_aria()` signatures unchanged.
-- Shared startup policy reconciles final ABSENT only when the initial state was RUNNING/UNKNOWN (possible stale mappings); final RUNNING only for known ABSENT→RUNNING or a confirmed launch by this invocation; final UNKNOWN/invalid states never authorize the global rebuild. Repeated RUNNING→RUNNING with `started=0` is explicitly suppressed.
-- Storage-start now samples each daemon before/after its start helper and passes the launch flag into the shared policy. Transmission and Aria status results remain part of the existing aggregate start result.
-- C regressions cover the state matrix, including already-running idempotency, launch races, uncertain inventory, possible stale-rule cleanup and invalid enum values. The source checker verifies the two private helpers, public wrapper delegation, checked sample ordering and policy tests.
+- Added private `run_torrent_with_start_state(int *started)` and `run_aria_with_start_state(int *started)`, while retaining public `run_torrent()` and `run_aria()` wrappers.
+- Shared `storage_service_start_firewall_refresh_needed()` reconciles only possible stale mappings after confirmed ABSENT, a known ABSENT→RUNNING transition, or a confirmed launch. Repeated RUNNING→RUNNING with no launch evidence and UNKNOWN final state do not authorize a global refresh.
+- The first exact-head broad storage CI exposed one downstream workflow contract that still parsed the public wrappers as if they contained full implementations. THIS COMMIT changes that workflow to inspect the private helpers for checked NVRAM/process/support/media-link ordering, then independently verify public wrapper delegation.
+- No production code is changed in this follow-up.
 
 ## Exact-head validation status
 
-- Parent `28f195712a1afc3c948e0207237793a799c94cdc`: VSFTPD #47281698236 PASS; process lifecycle #47281698355 PASS; NVRAM transaction #47281698316 PASS; MiniUPnP UDP #47281698330 PASS; NFQUEUE #47281698287 PASS; select #47281698196 PASS; 802.1x #47281698356 PASS; workflow-size guard #47281698267 PASS; AP/router status #47281698217 PASS; AI handoff #47281698230 PASS.
-- Parent XY-C1 #47281698342 was in Build XY-C1 at the last poll; TRX and artifact steps were pending. Treat L3 as NOT VERIFIED until all three firmware steps complete successfully on an exact production-source SHA.
-- Parent handoff-only commit `986f3c5`: AI handoff contract #47281832874 PASS.
-- The new commit's exact-head storage hotplug and XY-C1 Actions are pending and must be inspected independently. This production change touches `services_stor.c`, so XY-C1 should execute the firmware production-input path; report Build/TRX/artifact separately.
-- No local checkout/shell execution is available. Physical-router L4 remains NOT VERIFIED.
+- Parent `6fb6f3dd4379a85b4a82a5cfbe3936a38fed53a0` storage-enable workflow #47282886628 FAIL at embedded source-check step 4: stale `int run_torrent(void)` assertion. No C compile/runtime test failure was indicated.
+- Parent PASS: VSFTPD #47282886415; firewall startup #47282886516; MiniUPnP UDP #47282886337; NFQUEUE #47282886370; select #47282886636; 802.1x #47282886341; AP/router #47282886413; Samba config #47282886400; MiniDLNA config #47282886311; Firefly config #47282886521; USB modem #47282886385; libdisk share-list #47282886342; IPv6 checked-read #47282886425; NFS lifecycle #47282886620; AI handoff #47282886356.
+- Parent USB hotplug #47282886357, process lifecycle #47282886386, NVRAM #47282886310 and XY-C1 #47282886366 were still running at last poll. Verify final job conclusions and exact-head Build/TRX/artifact steps before any L3 claim.
+- No local shell/firmware execution is available. XY-C1 L3 and hardware L4 remain NOT VERIFIED.
 
 ## Current review and first next actions
 
-1. Fetch live main and verify the frozen backup SHA before any further writes.
-2. Inspect exact-head USB storage hotplug, especially the new shared policy regression and source-contract checker. Diagnose the first failing assertion rather than loosening the invariant.
-3. Inspect exact-head XY-C1 Build, TRX verification and artifact upload; claim L3 only if all three succeed for the same SHA.
-4. After CI, continue focused Transmission/Aria lifecycle work only where a concrete defect remains; do not repeat the completed FTP tri-state start/stop audit.
+1. Fetch live main and verify the frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Inspect exact-head storage-enable workflow for THIS COMMIT; require the source checker to accept helper implementations and verify both public wrapper delegations.
+3. Poll exact-head USB storage, process lifecycle, NVRAM, and XY-C1; record PASS only for this SHA. For XY-C1, require Build, TRX verification and artifact upload all to pass before claiming L3.
+4. Continue focused Storage daemon lifecycle review only after these gates; do not repeat the completed FTP tri-state review.
 
 ## Current stop boundary
 
-- This atomic commit changes `services_stor.c`, `storage_service_stop_policy.h`, its C regression, `check_storage_safe_remove.py`, newest-first `dev_log.md`, and `SESSION_HANDOFF.md`.
-- Parent SHA: `986f3c5689784bdc4a25bfb96b6adfe93bb07359`; resulting commit: resolve from live main.
-- Exact-head Actions are pending. No local test/build, XY-C1 L3 or physical-router L4 is claimed.
+- This atomic commit changes `.github/workflows/storage-service-enable-stability.yml`, newest-first `dev_log.md`, and `SESSION_HANDOFF.md`. Historical notes below remain verbatim.
+- Parent SHA: `6fb6f3dd4379a85b4a82a5cfbe3936a38fed53a0`; resulting commit: resolve from live main.
+- Exact-head Actions are pending. No local tests, firmware L3 or physical-router L4 are claimed.
 - Beijing date: 2026-12-04 (UTC+8).
 
 ## Historical note

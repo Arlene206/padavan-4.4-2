@@ -62,12 +62,11 @@ jobs:
           assert "storage_read_string_status(" in enable_reader
           assert "storage_service_enable_value_status(" in enable_reader
 
-          for signature, key, process_probe, support_probe, link_mutation in (
-              ("int run_itunes(void)", '"apps_itunes"', "process_state=is_itunes_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)"),
-              ("int run_torrent(void)", '"trmd_enable"', "process_state=is_torrent_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)"),
-              ("int run_aria(void)", '"aria_enable"', "process_state=is_aria_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)"),
+          for signature, service, key, process_probe, support_probe, link_mutation in (
+              ("int run_itunes(void)", "itunes", '"apps_itunes"', "process_state=is_itunes_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)"),
+              ("run_torrent_with_start_state(int *started)", "torrent", '"trmd_enable"', "process_state=is_torrent_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)"),
+              ("run_aria_with_start_state(int *started)", "aria", '"aria_enable"', "process_state=is_aria_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)"),
           ):
-              start = source.index(signature)
               fn = body(source, signature)
               read_call = "storage_service_enabled_status(" + key
               assert read_call in "".join(fn.split()), signature
@@ -78,17 +77,22 @@ jobs:
               process_at = compact.index(process_probe)
               support_at = compact.index(support_probe)
               assert compact.index("if(enable_status!=0)") < enabled_gate < process_at < support_at < compact.index(link_mutation)
-              suffix = signature.split("run_", 1)[1].split("(", 1)[0]
-              assert "if(!is_{}_support())".format(suffix) not in compact
+              assert "if(!is_{}_support())".format(service) not in compact
               assert "returnenable_status;" in compact
               assert 'nvram_match(' not in fn
           assert "strcmp(stored_value, \"1\") == 0" in policy
-          for signature in ("int run_itunes(void)", "int run_torrent(void)", "int run_aria(void)"):
+          for signature in ("int run_itunes(void)", "run_torrent_with_start_state(int *started)", "run_aria_with_start_state(int *started)"):
               media_start = body(source, signature)
               media_compact = "".join(media_start.split())
               assert "storage_media_link_publish(dest_dir,link_path,0)" in media_compact
               assert "unlink(link_path)" not in media_start
               assert "create_mp_link_status(dest_dir,link_path,0)" not in media_compact
+          for public_signature, delegation in (
+              ("int run_torrent(void)", "return run_torrent_with_start_state(NULL);"),
+              ("int run_aria(void)", "return run_aria_with_start_state(NULL);"),
+          ):
+              wrapper = body(source, public_signature)
+              assert delegation in wrapper
           for marker in ('storage_service_enable_value_status(EIO, "", &enabled)',
                          'storage_service_enable_value_status(-1, "1", &enabled)',
                          'storage_service_enable_value_status(0, "01", &enabled)'):

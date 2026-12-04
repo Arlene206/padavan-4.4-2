@@ -1,3 +1,13 @@
+## 2026-12-04 — Update storage-enable workflow for internal Transmission/Aria helpers
+
+- Parent: `6fb6f3dd4379a85b4a82a5cfbe3936a38fed53a0`; workflow source-contract only, no production source change.
+- Exact-head workflow `Storage application checked enable snapshot regression` #47282886628 failed in step 4 at its embedded Python assertion for `int run_torrent(void)`. The production refactor intentionally preserves that public function as a thin wrapper; the checked NVRAM enable snapshot and the existing process/support/media-link ordering now reside in `run_torrent_with_start_state(int *started)`. Aria has the same wrapper/helper split.
+- Updated the workflow to inspect the internal start helpers for enable-read, fail-closed, support and media-link ordering, while separately verifying public `run_torrent()` and `run_aria()` still delegate to those helpers. Existing policy assertions remain intact.
+- Parent exact-SHA Actions already PASS: VSFTPD #47282886415; firewall startup #47282886516; MiniUPnP UDP #47282886337 and NFQUEUE #47282886370; select #47282886636; 802.1x #47282886341; AP/router mode #47282886413; Samba config #47282886400; MiniDLNA config #47282886311; Firefly config #47282886521; USB modem identity #47282886385; libdisk share-list #47282886342; IPv6 checked read #47282886425; NFS lifecycle #47282886620; AI handoff #47282886356.
+- Parent USB storage hotplug #47282886357, process lifecycle #47282886386, NVRAM #47282886310 and XY-C1 #47282886366 were still in progress at last poll. The storage-enable workflow above is the only completed failure found at that poll. Exact-head outcomes must be rechecked independently.
+- No local checkout/shell execution is available; no local test is claimed. This workflow correction and handoff update are committed together as THIS COMMIT.
+- Beijing date: 2026-12-04 (UTC+8).
+
 ## 2026-12-04 — Gate Transmission/Aria firewall refresh on startup state
 
 - Parent: `986f3c5689784bdc4a25bfb96b6adfe93bb07359`; production source, shared policy, regression matrix and source-contract checker updated atomically.
