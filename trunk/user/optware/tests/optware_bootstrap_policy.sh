@@ -281,8 +281,21 @@ fi
     echo "Entware bootstrap returned $bootstrap_status instead of expected wget failure status 1" >&2
     exit 1
 }
-grep -q 'wget -q -T 60 -O ' "$bootstrap_fixture/wget.log" || {
+if [ ! -f "$bootstrap_fixture/wget.log" ]; then
     echo "Entware bootstrap did not reach the real wget call without command -v" >&2
+    echo "bootstrap logger output:" >&2
+    cat "$bootstrap_fixture/logger.log" >&2 || :
+    echo "generated helper path:" >&2
+    grep '^bootstrap_helper=' "$bootstrap_fixture/opt-opkg-upd.no-command.sh" >&2 || :
+    echo "generated mountpoint call:" >&2
+    grep '^mountpoint ' "$bootstrap_fixture/opt-opkg-upd.no-command.sh" >&2 || :
+    echo "generated staging call:" >&2
+    grep 'bootstrap_tmp_dir=' "$bootstrap_fixture/opt-opkg-upd.no-command.sh" >&2 || :
+    exit 1
+fi
+grep -q 'wget -q -T 60 -O ' "$bootstrap_fixture/wget.log" || {
+    echo "Entware bootstrap wget invocation did not retain the verified HTTPS options" >&2
+    cat "$bootstrap_fixture/wget.log" >&2 || :
     exit 1
 }
 grep -q 'Verified HTTPS download of Entware installer failed' "$bootstrap_fixture/logger.log" || {
