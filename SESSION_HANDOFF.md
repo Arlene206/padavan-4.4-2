@@ -6,42 +6,38 @@ Continue autonomous development on `main` only. For each logical task, create al
 
 ## Live branch and validation baseline
 
-- Main parent before this atomic workflow/test/log/handoff commit: `d80c5a963935bf667c75ef2ac5c318d7935152fa`; its tree is `3b397ed09d5211761468f4d6597dec7327bc1f81`.
+- Main parent before this atomic test/log/handoff commit: `775ae0b316f9d65e344533351547557f120b002c`; its tree is `5f916bfed1159fe4555ee00914688f88df896c4d`.
 - This commit's resulting SHA is recorded as `THIS COMMIT`; resolve it from live main next session.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (verified unchanged; immutable).
 - Default branch: `main`; connected GitHub permission includes push/admin.
-- Recent FTP storage-checker contract repairs are complete: exact-head storage hotplug #47280179189 PASS. Current work is limited to the independent VSFTPD config-publication test and its source-contract workflow check.
+- FTP startup tri-state source contract and USB hotplug checker migration are complete; exact-head storage #47280179189 PASS. VSFTPD config-publication source gate and host regressions passed on parent `775ae0b`; this slice adds rename-failure cleanup coverage.
 
 ## Current task and findings
 
-- `ftp_config_file_publish()` stages a same-directory config, flushes/fsyncs the file, closes, renames atomically, then fsyncs the pinned parent directory. A parent fsync failure is returned after rename because the new content is visible but crash durability is unknown.
-- This test uses injected failure on the second fsync to verify EIO, exactly two sync calls, consumed temp path, no leftover stage entry, and complete candidate contents. The test compiled and ran successfully on parent `d80c5a963935bf667c75ef2ac5c318d7935152fa`, but its C string accidentally encoded a literal backslash-n. THIS COMMIT changes both new literals to a real C newline escape.
-- The VSFTPD source-contract workflow failed because its comment check expected `UNKNOWN is never enough`; production policy says `An UNKNOWN inventory is never enough:`. THIS COMMIT aligns the assertion to the actual comment without changing the policy.
-- FTP tri-state production behavior remains unchanged: RUNNING is idempotent; only confirmed ABSENT may launch; UNKNOWN blocks launch and cannot authorize a global firewall/UPnP rebuild.
+- FTP config publication stages a sibling file, verifies buffered output and file fsync, closes before rename, atomically renames, and fsyncs the parent directory. A parent fsync error after rename correctly returns failure while acknowledging that the new candidate is already visible but not confirmed durable.
+- The exact-head parent VSFTPD workflow passed all 12 steps, including the corrected UNKNOWN policy contract and the corrected newline-terminated post-rename durability test.
+- This commit covers the remaining rename error branch by forcing a file-to-directory rename conflict and verifying EISDIR propagation, staged-file cleanup, stream invalidation, and preservation of the destination directory.
+- Current FTP service invariants remain: RUNNING startup is idempotent; only confirmed ABSENT starts; UNKNOWN blocks startup and cannot authorize a broad firewall/UPnP rebuild; failed starts preserve the initiating errno while logging rollback failure.
 
 ## Exact-head validation status
 
-- Parent `d80c5a963935bf667c75ef2ac5c318d7935152fa` VSFTPD run #47280472214: compile/run step 3 PASS; source-contract step 4 FAIL at line 1139 due to the wording mismatch above. No runtime regression failure was reported.
-- Parent storage hotplug #47280179189 PASS.
-- Parent process lifecycle inventory #47280472194 PASS.
-- Parent NVRAM transaction boundary #47280472206 PASS.
-- Parent AI handoff docs #47280472268 PASS.
-- Parent 802.1x #47280472195 PASS.
-- Parent MiniUPnP UDP #47280472193 PASS.
-- Parent XY-C1 #47280179314 completed host validation but Build XY-C1, TRX and artifact upload were SKIPPED because there were no firmware production-input changes. This is not L3 evidence. Physical router L4 remains NOT VERIFIED.
-- No local checkout/shell execution is available. No local tests are claimed.
+- Parent `775ae0b316f9d65e344533351547557f120b002c` VSFTPD stability run #47280900721 PASS (12/12 steps).
+- Parent workflow-size #47280900702 PASS; AP/router mode consumer #47280900700 PASS; MiniUPnP UDP #47280900742 PASS; MiniUPnP NFQUEUE #47280900712 PASS; MiniUPnP select #47280900687 PASS; 802.1x #47280900794 PASS; AI handoff #47280900657 PASS; process inventory #47280900845 PASS.
+- Parent XY-C1 #47280900768 completed host/source checks, but Build XY-C1, TRX verification and artifact upload were SKIPPED. This does not establish firmware L3.
+- Parent NVRAM transaction boundary #47280900694 was still in progress at 21/23 steps during the last poll; resolve its final status before recording it as PASS or FAIL.
+- No local checkout/shell execution is available. No local test is claimed. Physical router L4 remains NOT VERIFIED.
 
 ## Current review and first next actions
 
 1. Fetch live main and verify the frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Poll the exact-head VSFTPD run for THIS COMMIT. Require both compile/run and source-contract steps to pass.
-3. Poll exact-head storage/process lifecycle/NVRAM Actions when triggered; do not infer results from parent SHAs.
-4. Continue the FTP configuration publication and startup rollback review only after exact-head validation, avoiding repetition of the completed tri-state startup/stop/firewall audits.
+2. Inspect exact-head VSFTPD Actions for THIS COMMIT; require the rename failure case and all existing config publication tests to pass.
+3. Poll exact-head NVRAM if it triggers; report its run separately. No Build/TRX/artifact was performed for the parent, so L3 remains NOT VERIFIED.
+4. Continue with a focused review of FTP staging/rollback only where another concrete failure mode is exposed; do not repeat the completed tri-state inventory and firewall review.
 
 ## Current stop boundary
 
-- This atomic commit changes `.github/workflows/vsftpd-stability.yml`, `trunk/user/rc/src/tests/ftp_config_file.c`, newest-first `dev_log.md`, and the live handoff. Historical notes below remain verbatim.
-- Parent SHA: `d80c5a963935bf667c75ef2ac5c318d7935152fa`; resulting commit: `THIS COMMIT`. Resolve the new SHA from live main next session.
+- This atomic commit changes `trunk/user/rc/src/tests/ftp_config_file.c`, newest-first `dev_log.md`, and the live handoff. Historical notes below remain verbatim.
+- Parent SHA: `775ae0b316f9d65e344533351547557f120b002c`; resulting commit: `THIS COMMIT`. Resolve the new SHA from live main next session.
 - Exact-head Actions for THIS COMMIT are pending. No L3 or physical-router L4 validation is claimed.
 - Beijing date: 2026-12-04 (UTC+8).
 

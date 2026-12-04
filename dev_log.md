@@ -1,3 +1,12 @@
+## 2026-12-04 — Cover FTP config rename failure cleanup
+
+- Parent: `775ae0b316f9d65e344533351547557f120b002c`; adds a host regression for the pre-publication rename error path.
+- The configuration publication suite already covers buffered-write failure, file-fsync EINTR exhaustion, stage-unlink retry, missing parent, symlinked parent, and parent-directory fsync failure after rename. It did not directly execute the `rename(staged_path, target_path)` failure branch.
+- Added a deterministic conflict: create the staged file first, then create a directory at its destination and publish. Require `rename()` to report `EISDIR`, the stream and staged name to be cleared, the stage entry to be removed, and the conflicting destination directory to remain intact.
+- Exact parent SHA `775ae0b316f9d65e344533351547557f120b002c`: VSFTPD stability #47280900721 PASS (all 12 steps); workflow-size #47280900702 PASS; AP/router status #47280900700 PASS; MiniUPnP UDP #47280900742 PASS; NFQUEUE #47280900712 PASS; select bounds #47280900687 PASS; 802.1x #47280900794 PASS; AI handoff #47280900657 PASS; process inventory #47280900845 PASS. XY-C1 #47280900768 passed host/source gates but Build XY-C1, TRX and artifact upload were SKIPPED, so no L3. NVRAM #47280900694 was still in progress at 21/23 steps when checked.
+- No local checkout/shell execution is available; no local test is claimed. This regression will be validated by the exact-head VSFTPD workflow on THIS COMMIT.
+- Beijing date: 2026-12-04 (UTC+8).
+
 ## 2026-12-04 — Align FTP UNKNOWN policy check and use a real newline in config regression
 
 - Parent: `d80c5a963935bf667c75ef2ac5c318d7935152fa`; fixes the exact-head VSFTPD source-check failure and tightens the newly added test fixture.

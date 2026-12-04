@@ -74,6 +74,7 @@ main(void)
 	char missing_target[512];
 	char symlink_parent[512];
 	char symlink_target[512];
+	char rename_target[512];
 	char staged[512];
 	char retry_path[512];
 	char short_staged[4];
@@ -209,6 +210,25 @@ main(void)
 	assert(strcmp(contents, "visible-but-not-durable\n") == 0);
 	ftp_config_test_fsync_fail_call = 0U;
 	ftp_config_test_fsync_fail_errno = 0;
+
+	/* A rename failure must preserve the destination and remove the stage. */
+	path_len = snprintf(rename_target, sizeof(rename_target),
+			    "%s/rename-target", dir);
+	assert(path_len > 0 && (size_t)path_len < sizeof(rename_target));
+	assert(ftp_config_file_open(rename_target, staged,
+				   sizeof(staged), &fp) == 0);
+	assert(fputs("candidate that must not publish\\n", fp) >= 0);
+	assert(snprintf(retry_path, sizeof(retry_path), "%s", staged) > 0);
+	assert(mkdir(rename_target, 0700) == 0);
+	errno = 0;
+	assert(ftp_config_file_publish(&fp, staged, rename_target) != 0);
+	assert(errno == EISDIR);
+	assert(fp == NULL);
+	assert(staged[0] == '\0');
+	errno = 0;
+	assert(access(retry_path, F_OK) != 0 && errno == ENOENT);
+	assert(stat(rename_target, &st) == 0 && S_ISDIR(st.st_mode));
+	assert(rmdir(rename_target) == 0);
 
 	assert(unlink(target) == 0);
 	assert(rmdir(dir) == 0);
