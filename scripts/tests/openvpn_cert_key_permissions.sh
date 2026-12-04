@@ -307,7 +307,7 @@ fi
 rm -f "$TMP/storage/.cert-generation.lock"
 : > "$TMP/args.log"
 run_server_without_command_builtin
-[ "$(stat -c '%a' "$TMP/storage/.cert-generation.lock")" = 600
+[ "$(stat -c '%a' "$TMP/storage/.cert-generation.lock")" = 600 ]
 [ "$(stat -c '%h' "$TMP/storage/.cert-generation.lock")" = 1 ]
 SERVER_DIR="$TMP/storage/server"
 awk '$1 == "genrsa" && $NF == "2048" { rsa++ } END { exit rsa == 2 ? 0 : 1 }' "$TMP/args.log"

@@ -1,3 +1,8 @@
+## 2026-12-04 — Correct OpenVPN lock-mode regression assertion
+
+- OpenVPN ash fix commit `5be7df3` passed `bash -n` but the dedicated workflow failed at test line 310: the newly substituted first successful server run lost the closing `]` from the lock-mode assertion. The two preceding unsafe symlink/hardlink rejection tests emitted their expected errors; failure was a malformed test assertion, not a production lock error.
+- Restore the closing bracket. The no-command `run_server` path and new `func_command_available flock` production resolver remain unchanged.
+- Parent main: `5be7df3c3c981e2b70c16b77b3c1df39afac2e1e`. On that SHA, VPN server lifecycle #47401643912 and Process inventory #47401643917 completed SUCCESS; MiniUPnP UDP #47401643900 and 802.1x #47401643965 PASS; AI docs #47401644258 PASS. XY-C1 #47401644080 still building with Build/TRX/upload pending, no L3 claim. Frozen backup unchanged; hardware/runtime L4 NOT VERIFIED.
 ## 2026-12-04 — Remove OpenVPN certificate shell's optional ash command-builtin dependency
 
 - `trunk/user/openvpn/openvpn-cert.sh` is `#!/bin/sh`, and `func_run_cert_action_locked()` guarded the installed `flock` applet with `command -v`. On BusyBox ash builds where `CONFIG_ASH_CMDCMD` is disabled, certificate generation aborts before taking the private-key serialization lock.
