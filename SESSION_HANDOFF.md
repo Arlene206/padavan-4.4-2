@@ -10,30 +10,31 @@ Record exact task, parent/commit SHA, tests and CI state before handing off. Pre
 
 ## Current repository state
 
-- Parent before this source-contract correction: 34c1bf5dedbb152c031930f5e3e277b82f23ea4f.
-- Frozen backup: backup/pre-plugin-overhaul-2026-11-14 = 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- Main includes RTL8367 VLAN VID/FID/priority/14-port mask validation, accept-mode validation, strict binary selectors, preservation of multi-valued storm/LED selectors, LED mode 0..11 and bridge mode/isolation 0..8 / 0..3 guards.
-- Exact-head Actions for 34c1bf5: Switch CLI #47230546392 FAILED in the final Python source-contract after the new RTL8367 control host binary had passed. Workflow logs show "RTL8367 binary control selectors reject non-boolean values: PASS"; the source-contract then asserted the phy_ports_power guard as bare power_on although production code correctly casts signed power_on to (unsigned int)power_on before the strict predicate. The WAN/LAN wrappers already use that explicit cast in both source and contract.
-- Exact-head on 34c: workflow-size #47230546467 PASS; AP/router #47230546422 PASS; 802.1x #47230546431 PASS; MiniUPnP select #47230546856 PASS; NFQUEUE #47230546492 PASS. AI docs #47230546575, XY-C1 #47230546717, NVRAM #47230546486, process inventory #47230546489/#47230546325, HTTPD #47230546464 and UDP #47230546402 were in progress.
-- The LED and bridge checks in the source contract were not reached because the earlier phy_ports_power expected-argument assertion terminated the Python test. The host C test including LED and bridge boundaries completed successfully before that contract error.
-- Current task: test-only correction of the signed power wrapper's expected guard parameter; no production source changes.
+- Parent before this MTK ESW rollback-bookkeeping fix: 83cd39da3c652e8d57ca2ad94353ff77a8ce5f95.
+- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged.
+- Main contains the RTL8367 selector/range hardening and the MTK ESW VLAN-create transaction with checked VLAN/port snapshots and reverse-order rollback.
+- Switch CLI #47237487500 on parent 9075deaab309da200724532293b6d9fde7b39e98: PASS. That run includes the brace-bounded VLAN transaction source contract and the rollback-order check scoped to the port-failure branch.
+- On the same 9075 parent: workflow-size #47237487423, AI handoff docs #47237487506, MiniUPnP NFQUEUE #47237487421 and MiniUPnP select #47237487441: PASS. UDP #47237487444 and 802.1x #47237487624 were still in progress at the last poll.
+- Latest commit 83cd39da3c652e8d57ca2ad94353ff77a8ce5f95 adds missing policy-table validation and positive-status callback regressions for the VLAN transaction. No new Actions runs for that exact SHA were returned at the last poll.
+- XY-C1 cross-build #47235777900 validates production source from 60f08f32cf063b4766934d602f5cd3ca8ebd4672; all pre-build checks passed, but the Build XY-C1 step was still running and TRX verification/artifact upload remained pending. Subsequent 84ac/9ab/ac0/9075/83cd commits changed test/workflow/docs only, not that production source.
+- Current task: prevent a port-only rollback failure from marking a successfully restored VLAN row for later deletion. The cleanup marker must be set only when restoration of the VLAN table row itself fails.
 
-## Active task — correct signed power wrapper contract
+## Active task — scope VLAN cleanup marker to VLAN-row failure
 
-- phy_ports_power(int power_on) correctly casts the signed value to unsigned before checking the 0/1 policy. This rejects negatives (as UINT_MAX etc.) while accepting 0/1.
-- The workflow source contract incorrectly expected the bare identifier power_on, whereas the actual guard is switch_rtl8367_boolean_selector_is_valid((unsigned int)power_on).
-- Change the contract expectation to (unsigned int)power_on, then rerun Switch CLI on the new commit and ensure the LED/bridge source contracts are reached.
+- `esw_vlan_create_restore_vlan()` restores the previous row and restores the previous `g_vlan_pool` bit on success.
+- `esw_vlan_create_rollback_failed()` previously set the pool bit for every rollback error. If only a port register restore failed, the later bulk VLAN reset could then delete a pre-existing row that had just been restored successfully.
+- The new change uses `mtk_esw_vlan_restore_needs_cleanup(vlan_status)` so a table cleanup marker is added only when VLAN-row restoration fails. A port-only recovery failure logs its own error while preserving the pool state.
+- Regression covers successful, negative-error and positive-error table-restore statuses. Switch CLI Actions compile the GNU89 host policy test with ASan/UBSan and enforce the production callback contract.
 
 ## Verification boundary
 
-- On 34c exact-head, GNU89 + ASan/UBSan control-policy executable: PASS (logged by GitHub Actions).
-- On 34c exact-head, Switch CLI Python source-contract: FAIL at phy_ports_power due argument spelling mismatch; not a product defect. Later LED/bridge assertions were not reached.
-- Parent 34c workflow-size, AP/router, 802.1x, select and NFQUEUE: PASS. Remaining actions pending at last poll.
-- No firmware L3 or physical-router L4 success is claimed.
+- Switch CLI source/policy suite passed on 9075dea; exact-head rerun for the current commit is required.
+- XY-C1 firmware L3 is NOT YET VERIFIED: the 60f08f Actions build step was in progress; no TRX/artifact result is claimed.
+- Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Poll the exact-head Switch CLI/AI/docs/workflow-size/XY-C1/NVRAM/process inventory/security actions for this test-contract correction. Ensure the signed power check now matches its cast and LED/bridge tests are reached. Then continue with verified remaining RTL8367 API selector bounds. Do not claim firmware L3 before same-SHA build, TRX verification and artifact upload; physical L4 remains NOT VERIFIED.
+Poll exact-head Actions for this rollback-bookkeeping commit, plus the still-running 9075dea UDP/802.1x jobs and XY-C1 #47235777900. Then continue targeted MTK ESW/RTL8367 reliability work; do not repeat completed VLAN transaction source audits.
 
 ## Documentation anti-churn guard
 

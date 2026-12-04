@@ -1989,9 +1989,14 @@ static void esw_vlan_create_rollback_failed(void *context, int port_status,
 {
 	struct esw_vlan_create_context *snapshot = context;
 
-	set_bit(snapshot->vid, g_vlan_pool);
-	pr_err("%s: VLAN create rollback incomplete (vid=%u, ports=%d, table=%d); retaining VID in the software pool for follow-up cleanup\n",
-	       MTK_ESW_DEVNAME, snapshot->vid, port_status, vlan_status);
+	if (mtk_esw_vlan_restore_needs_cleanup(vlan_status)) {
+		set_bit(snapshot->vid, g_vlan_pool);
+		pr_err("%s: VLAN create rollback incomplete (vid=%u, ports=%d, table=%d); retaining VID in the software pool for follow-up cleanup\n",
+		       MTK_ESW_DEVNAME, snapshot->vid, port_status, vlan_status);
+	} else {
+		pr_err("%s: VLAN create port rollback incomplete (vid=%u, ports=%d); VLAN row restored and pool bookkeeping preserved\n",
+		       MTK_ESW_DEVNAME, snapshot->vid, port_status);
+	}
 }
 
 static const struct mtk_esw_vlan_create_transaction_io

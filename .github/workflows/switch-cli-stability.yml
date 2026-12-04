@@ -3776,6 +3776,15 @@ jobs:
           assert "snapshot->pool_was_set" in vlan_restore
           assert "set_bit(snapshot->vid, g_vlan_pool)" in vlan_restore
 
+          vlan_rollback_failed = source.split(
+              "static void esw_vlan_create_rollback_failed(", 1
+          )[1].split(
+              "static const struct mtk_esw_vlan_create_transaction_io", 1
+          )[0]
+          assert "if (mtk_esw_vlan_restore_needs_cleanup(vlan_status))" in vlan_rollback_failed
+          assert "set_bit(snapshot->vid, g_vlan_pool)" in vlan_rollback_failed
+          assert "test_mtk_esw_vlan_restore_needs_cleanup_only_after_table_failure();" in test
+
           vlan_transaction_start = policy.index("mtk_esw_vlan_create_transaction(")
           vlan_transaction_open = policy.index("{", vlan_transaction_start)
           vlan_transaction_depth = 0

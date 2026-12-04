@@ -357,6 +357,16 @@ mtk_esw_vlan_entry_apply(unsigned int vawd1_reg, unsigned int vawd2_reg,
 
 
 /*
+ * A failed VLAN-row restore requires a later table cleanup. A port-only
+ * restore failure must not schedule deletion of a successfully restored row.
+ */
+static inline int
+mtk_esw_vlan_restore_needs_cleanup(int restore_status)
+{
+	return restore_status != 0;
+}
+
+/*
  * Create VLAN state atomically from the caller's point of view: snapshot,
  * write the row, then configure ports. Any partial port failure restores both.
  */
