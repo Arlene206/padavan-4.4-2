@@ -3,6 +3,29 @@ set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/../../../.." && pwd)
 SOURCE="$ROOT/trunk/user/scripts/files/usr/bin/ap_script.sh"
 SCAN_SOURCE="$ROOT/trunk/user/scripts/files/usr/bin/sh_ezscript.sh"
+MONITOR_WRITE_HELPER="$TMP_DIR/ap-monitor-write-helper.sh"
+sed -n '/^ap_monitor_script_write_succeeded()$/,/^}/p' "$SOURCE" > "$MONITOR_WRITE_HELPER"
+[ -s "$MONITOR_WRITE_HELPER" ] || { echo "missing AP monitor write-status helper" >&2; exit 1; }
+. "$MONITOR_WRITE_HELPER"
+ap_monitor_script_write_succeeded 0 || { echo "successful monitor write was rejected" >&2; exit 1; }
+if ap_monitor_script_write_succeeded 1; then
+	echo "failed monitor write was accepted" >&2
+	exit 1
+fi
+if ! awk '
+/cat > "\$ap_auto_script" <<-/ { writer=NR }
+/_ap_auto_script_write_status=\$\?/ { saved=NR }
+/if ! ap_monitor_script_write_succeeded/ { guard=NR }
+if (guard && !cleanup && /rm -f "\$ap_auto_script"/) cleanup=NR
+if (guard && !cleanup_dir && /rmdir "\$ap_auto_dir"/) cleanup_dir=NR
+/elif chmod 700 "\$ap_auto_script"; then/ { chmod_line=NR }
+/if ! ap_start_auto_monitor/ { launch=NR }
+END { if (writer && saved>writer && guard>saved && cleanup>guard && cleanup_dir>cleanup && chmod_line>cleanup_dir && launch>chmod_line) exit 0; exit 1 }
+' "$SOURCE"; then
+	echo "AP monitor starts before its complete script write is verified" >&2
+	exit 1
+fi
+
 TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/ap-script-lock-test.XXXXXX")
 # Host workspace setup is complete. Model firmware BusyBox without mktemp.
 mktemp()

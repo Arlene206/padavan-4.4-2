@@ -167,6 +167,11 @@ ap_publish_tmp_config()
 )
 
 
+ap_monitor_script_write_succeeded()
+{
+	[ "$1" -eq 0 ]
+}
+
 # Keep the current monitor alive: it rereads the atomically published profile
 # on every loop. Sending SIGTERM and immediately probing ps can observe the
 # shell while it is still waiting for a child, then discard the replacement.
@@ -494,7 +499,12 @@ radio5_apcli=`nvram get radio5_apcli`
   fi
 done
 EOF
-if chmod 700 "$ap_auto_script"; then
+_ap_auto_script_write_status=$?
+if ! ap_monitor_script_write_succeeded "$_ap_auto_script_write_status"; then
+	logger -t "AP 中继" "连接守护脚本写入不完整，拒绝启动"
+	rm -f "$ap_auto_script"
+	rmdir "$ap_auto_dir" 2>/dev/null
+elif chmod 700 "$ap_auto_script"; then
 	if ! ap_start_auto_monitor "$ap_auto_script" "$1"; then
 		logger -t "AP 中继" "无法安全保留或启动连接守护"
 		rm -f "$ap_auto_script"

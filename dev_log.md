@@ -1,3 +1,10 @@
+## 2026-12-04 — Fail closed when AP monitor script generation is incomplete
+
+- ap_script.sh generated the private sh_apauto monitor via heredoc cat but ignored its exit status. Filesystem exhaustion or another write error could leave a truncated executable that was chmodded and launched.
+- Capture the heredoc status immediately after EOF. Only chmod and launch on zero; otherwise log, remove the incomplete script and directory, and skip startup.
+- Extend ap_script_lock_cleanup.sh to run the production status helper with success/failure values and statically assert that the guard and cleanup precede chmod and monitor launch.
+- Parent main fdd95b7deb9130fb5ae1f073b45831f29dfd6fe5; AP worker tests passed on 1c5a771. The intervening fdd95b7 AP source changes and this new change need exact-head Actions.
+
 ## 2026-12-04 — Protect AP relay config destination ownership
 
 - Both top-level and generated sh_apauto.sh copies of ap_publish_tmp_config() lacked sticky-/tmp and existing destination owner validation; a missing target was not reserved before atomic rename.
