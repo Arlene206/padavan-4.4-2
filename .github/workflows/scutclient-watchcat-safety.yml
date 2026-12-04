@@ -64,6 +64,8 @@ jobs:
           assert 'lockfile="${pidfile}.lock"' in source
           assert 'exec 9>>"$lockfile"' in source
           assert "flock -n 9" in source
+          assert "command -v" not in source
+          assert "watchcat_command_available flock" in source
           assert "exec 9>&-" in source
           claim = source.index("watchcat_claim_pidfile\nclaim_status=$?")
           assert claim < source.index("exec 9>&-", claim) < source.index("if watchcat_read_boolean scutclient_watchcat; then")

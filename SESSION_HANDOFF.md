@@ -4,24 +4,25 @@ Continue the same autonomous main-branch workflow. Startup recovery is complete;
 
 ## Current state
 
-- Main parent before the SmartDNS test fixture repair: 77c6255a7f717fb99edf9f9e1fcdf915d8d70ff9. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807, unchanged/read-only.
-- SmartDNS production source 77c6255 removes 3 optional command -v checks: two function-presence probes now source the function-only shared lifecycle library through a helper, and the procfs scan relies on direct checked ls. The first exact run exposed a regression-test fixture issue: the shared scanner correctly returned UNKNOWN because the new missing-command test ran after later fixtures had left an incomplete procfs entry. Move all three missing-command assertions immediately after the clean complete-absence fixture, where only valid PID 1 remains.
-- The first SmartDNS workflow also exposed over-escaped Python checker strings; replace newline-extraction with simple marker splitting and replace regex source matching with whitespace-trimmed line matching.
-- On 77c6255, MiniUPnP select #47399550162, NFQUEUE #47399550041, UDP #47399550082, AI docs #47399550061 and 802.1x #47399550076 PASS. SmartDNS/DNSMasq #47399550116 and Process lifecycle regression #47399550058 FAILED at the SmartDNS no-command test described above. Process inventory #47399549982 PASS. USB storage #47399550032 and XY-C1 #47399550004 were still running at last poll.
-- IAPP exact source descendant a5301bb6081d4aec34688826a8f8398a0325013f: IAPP lifecycle #47399010821 PASS, AI docs #47399010692 PASS, UDP #47399010590 PASS, NFQUEUE #47399010606 PASS, 802.1x #47399010912 PASS; process lifecycle #47399010683, process inventory #47399010774, MiniUPnP select #47399010600 and XY-C1 #47399010722 were running at prior poll.
-- Hardware/runtime L4 NOT VERIFIED.
+- Main parent before the SCUT watchdog ash-compatibility slice: `6a72f3b396745cbda2ecea60bd6096281501dbff`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
+- SmartDNS ash fix `77c6255` removes three optional `command -v` probes by sourcing the function-only shared process library on demand and relying on the checked direct `ls`. The first exact run caught a misplaced no-command regression fixture plus over-escaped checker markers; `6a72f3b` moved tests to the clean PID-1-only procfs checkpoint and fixed checker extraction.
+- On `6a72f3b`, DNSMasq lifecycle #47400004666 PASS and Process inventory #47400004539 PASS. Process-lifecycle regression #47400004405 was in progress at the shared shell regression; XY-C1 #47400004408 and USB hotplug #47400004272 were still running. Do not infer final result until polled.
+- IAPP ash fix `680c482` and final sysctl follow-up `a5301bb`: exact IAPP lifecycle #47399010821 PASS; related AI docs #47399010692, UDP #47399010590, NFQUEUE #47399010606 and 802.1x #47399010912 PASS. Hardware/runtime L4 NOT VERIFIED.
+- New firmware ash defect: SCUT watchdog `trunk/user/scutclient/scripts/scutclient_watchcat.sh` called `command -v flock` during lock acquisition. This commit replaces it with a POSIX PATH executable search and exercises the real script with a failing `command()` function.
 
 ## Active task
 
-### Repair SmartDNS no-command regression fixture and checker
+### Validate SCUT watchdog ash compatibility
 
-Move the new three-path test to the clean procfs inventory point immediately after unknown daemon state fails closed; keep the missing-command function scoped to subshells. Correct the checker source extraction without over-escaped newlines.
+Run exact-head `scutclient-watchcat-safety` syntax/lifecycle/source-contract checks. Verify the active-instance test passes while the shell `command` builtin is shadowed; then continue with the next actionable firmware-shell dependency.
 
 ## Exact next actions
 
-1. Re-run SmartDNS lifecycle, DNSMasq lifecycle and process lifecycle regression on the repaired exact SHA; inspect any remaining failures rather than weakening the production policy.
-2. Poll XY-C1 and storage hotplug runs on 77c6255; require Build, TRX verification and artifact upload for an L3 claim.
-3. Continue only with source-backed runtime shell defects or another concrete stability issue. Frozen backup remains unchanged; hardware/runtime L4 NOT VERIFIED.
+1. Poll the exact SCUT watchdog workflow plus SmartDNS/process-lifecycle regression, XY-C1 and USB hotplug on their exact SHAs.
+2. Do not claim firmware L3 unless same-SHA Build, TRX verification and artifact upload all PASS. Hardware/runtime L4 remains NOT VERIFIED.
+3. Next candidate after SCUT validation: review `trunk/user/openvpn/openvpn-cert.sh` (`#!/bin/sh`) for its `command -v flock` gate; use its `openvpn-cert-key-permissions.yml` workflow and dedicated credential-file tests. Keep host/test Bash-only checks out of firmware scope.
+4. Preserve frozen backup and keep the handoff current.
+
 ## Historical note
 
 Everything below this divider is preserved verbatim.

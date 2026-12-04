@@ -40,6 +40,35 @@ watchcat_pid_status()
 	return 1
 }
 
+# Resolve external applets from PATH without relying on ash's optional
+# CONFIG_ASH_CMDCMD command builtin.
+watchcat_command_available()
+{
+	local lookup_name lookup_path lookup_dir lookup_more
+	[ "$#" -eq 1 ] || return 2
+	lookup_name=$1
+	case "$lookup_name" in ''|*/*|*[!A-Za-z0-9_.+-]*) return 2 ;; esac
+	lookup_path=${PATH-}
+	while :; do
+		case "$lookup_path" in
+			*:*)
+				lookup_dir=${lookup_path%%:*}
+				lookup_path=${lookup_path#*:}
+				lookup_more=1
+				;;
+			*)
+				lookup_dir=$lookup_path
+				lookup_more=0
+				;;
+		esac
+		[ -n "$lookup_dir" ] || lookup_dir=.
+		if [ -f "$lookup_dir/$lookup_name" ] && [ -x "$lookup_dir/$lookup_name" ]; then
+			return 0
+		fi
+		[ "$lookup_more" -eq 1 ] || break
+	done
+	return 127
+}
 # Serialize only the PID claim transaction. Close FD 9 immediately after
 # publishing the current PID so child processes and restarted daemons do
 # not inherit the lock descriptor.
@@ -57,7 +86,7 @@ watchcat_claim_lock()
 	}
 	umask "$lock_umask"
 	[ -f "$lockfile" ] && [ ! -L "$lockfile" ] || return 1
-	command -v flock >/dev/null 2>&1 || return 1
+	watchcat_command_available flock || return 1
 	if flock -n 9; then
 		return 0
 	fi

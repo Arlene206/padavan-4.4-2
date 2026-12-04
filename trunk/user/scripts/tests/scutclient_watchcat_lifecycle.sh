@@ -105,10 +105,21 @@ command -v flock >/dev/null 2>&1 || {
 	echo "host flock utility is required for the kernel-lock regression" >&2; exit 1;
 }
 
+WATCHCAT_SOURCE="$ROOT/trunk/user/scutclient/scripts/scutclient_watchcat.sh"
+! grep -Eq '^[[:space:]]*command[[:space:]]+-v([[:space:]]|$)' "$WATCHCAT_SOURCE" || {
+	echo "firmware watchdog depends on optional ash command builtin" >&2; exit 1;
+}
+
 run_watchcat()
 {
 	expected_status=$1
-	if /bin/sh "$ROOT/trunk/user/scutclient/scripts/scutclient_watchcat.sh"; then
+	if [ "${2:-}" = no-command ]; then
+		if ( command() { return 127; }; . "$WATCHCAT_SOURCE" ); then
+			actual_status=0
+		else
+			actual_status=$?
+		fi
+	elif /bin/sh "$WATCHCAT_SOURCE"; then
 		actual_status=0
 	else
 		actual_status=$?
@@ -126,7 +137,7 @@ printf '/bin/sh\000/usr/bin/scutclient_watchcat.sh\000' > "$PROC_ROOT/42424242/c
 printf '42424242\n' > "$PIDFILE"
 : > "$NVRAM_LOG"
 : > "$KILL_LOG"
-run_watchcat 0
+run_watchcat 0 no-command
 [ "$(cat "$PIDFILE")" = "42424242" ] || {
 	echo "active watchdog PID file was changed" >&2; exit 1;
 }
