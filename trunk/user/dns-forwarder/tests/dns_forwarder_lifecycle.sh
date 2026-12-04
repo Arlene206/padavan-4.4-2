@@ -28,7 +28,7 @@ write_fake_stat 1 init 1
 : > "$tmp/bin/unrelated"
 chmod 700 "$tmp/bin/dns-forwarder" "$tmp/bin/unrelated"
 export DNS_FORWARDER_BIN="$tmp/bin/dns-forwarder"
-sed -e '2i\\
+sed -e '2i\
 command() { return 127; }' \
   -e "s@/tmp/.dns-forwarder.lifecycle.lock@$tmp/lock/.lock@" \
   -e "s@PROCESS_LIFECYCLE_LIB=\"/usr/lib/process_lifecycle.sh\"@PROCESS_LIFECYCLE_LIB=\"$PROCESS_LIFECYCLE_LIB\"@" \
@@ -146,7 +146,7 @@ export PATH
 
 # The real launcher works with ash's optional command builtin unavailable.
 # Its flock and pidof dependencies are called directly as external applets.
-sed '2a\\
+sed '2a\
 flock() { return 127; }' "$tmp/dns-forwarder.sh" > "$tmp/dns-forwarder-no-flock.sh"
 chmod 700 "$tmp/dns-forwarder-no-flock.sh"
 if "$tmp/dns-forwarder-no-flock.sh" start >/dev/null 2>&1; then
