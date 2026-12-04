@@ -199,6 +199,7 @@ storage_launch_contracts = (
         'if (strcmp(apps_enabled, "1") != 0)',
         "Media Server",
         "is_dms_run()",
+        "dms",
     ),
     (
         "int run_itunes(void)",
@@ -207,6 +208,7 @@ storage_launch_contracts = (
         'storage_service_enabled_status(\n\t\t"apps_itunes", "iTunes Server", &service_enabled);',
         "iTunes Server",
         "is_itunes_run()",
+        "itunes",
     ),
     (
         "int run_torrent(void)",
@@ -215,6 +217,7 @@ storage_launch_contracts = (
         'storage_service_enabled_status(\n\t\t"trmd_enable", "Transmission", &service_enabled);',
         "Transmission",
         "is_torrent_run()",
+        "torrent",
     ),
     (
         "int run_aria(void)",
@@ -223,33 +226,34 @@ storage_launch_contracts = (
         'storage_service_enabled_status(\n\t\t"aria_enable", "Aria", &service_enabled);',
         "Aria",
         "is_aria_run()",
+        "aria",
     ),
 )
-for start_marker, end_marker, launcher, enable_guard, service_name, presence_call in storage_launch_contracts:
+for start_marker, end_marker, launcher, enable_guard, service_name, presence_call, suffix in storage_launch_contracts:
     start_body = storage_services.split(start_marker, 1)[1].split(chr(10) + end_marker, 1)[0]
     assert enable_guard in start_body
-    normalized_enable_start = " ".join(start_body.split())
+    normalized_start = " ".join(start_body.split())
     assert "if (enable_status != 0)" in start_body
     assert "return enable_status;" in start_body
     if start_marker == "int run_dms(int force_rescan)":
         dms_enable_read = 'storage_read_string_status( "apps_dms", apps_enabled, sizeof(apps_enabled));'
-        assert dms_enable_read in normalized_enable_start
-        assert normalized_enable_start.index("if (enable_status != 0)") < normalized_enable_start.index('strcmp(apps_enabled, "1")') < normalized_enable_start.index("if (!is_dms_support())")
+        assert dms_enable_read in normalized_start
+        enable_gate = normalized_start.index('strcmp(apps_enabled, "1")')
     else:
         assert "if (!service_enabled)" in start_body
-        assert normalized_enable_start.index("storage_service_enabled_status(") < normalized_enable_start.index("if (enable_status != 0)")
-        assert normalized_enable_start.index("if (enable_status != 0)") < normalized_enable_start.index("if (!service_enabled)") < normalized_enable_start.index("if (!is_")
+        assert normalized_start.index("storage_service_enabled_status(") < normalized_start.index("if (enable_status != 0)")
+        enable_gate = normalized_start.index("if (!service_enabled)")
+    process_scan = normalized_start.index("process_state = " + presence_call + ";", enable_gate)
+    running_gate = normalized_start.index("if (process_state == PROCESS_PRESENCE_RUNNING)", process_scan)
+    unknown_gate = normalized_start.index("if (process_state != PROCESS_PRESENCE_ABSENT)", running_gate)
+    support_check = normalized_start.index("storage_daemon_binary_support_status(", unknown_gate)
+    launcher_at = normalized_start.index(launcher)
+    assert enable_gate < process_scan < running_gate < unknown_gate < support_check < launcher_at
+    assert "if (!is_" + suffix + "_support())" not in normalized_start
     assert "int launch_status;" in start_body
-
-
-    assert "if (process_state == PROCESS_PRESENCE_RUNNING)" in start_body
-    assert "if (process_state != PROCESS_PRESENCE_ABSENT)" in start_body
-    assert launcher in start_body
-    normalized_start_body = " ".join(start_body.split())
-    normalized_launcher = " ".join(launcher.split())
     start_result_call = "storage_log_daemon_start_result( apps_name, launch_status,"
-    assert start_result_call in normalized_start_body
-    assert normalized_start_body.index(normalized_launcher) < normalized_start_body.index(start_result_call)
+    assert start_result_call in normalized_start
+    assert normalized_start.index(launcher) < normalized_start.index(start_result_call)
     post_launch = start_body.split(launcher, 1)[1]
     assert "process_state = " + presence_call + ";" in post_launch
     assert service_name in start_body
@@ -261,14 +265,17 @@ dms_compact = "".join(dms_body.split())
 dms_enable_read = 'storage_read_string_status("apps_dms",apps_enabled,sizeof(apps_enabled))'
 dms_enable_error = "if(enable_status!=0)"
 dms_enable_match = 'if(strcmp(apps_enabled,"1")!=0)'
-dms_enable_failure_return = "returnenable_status;"
+dms_process_scan = "process_state=is_dms_run();"
+dms_running_gate = "if(process_state==PROCESS_PRESENCE_RUNNING)"
+dms_unknown_gate = "if(process_state!=PROCESS_PRESENCE_ABSENT)"
+dms_support_check = "storage_daemon_binary_support_status("
 assert dms_enable_read in dms_compact
 assert dms_enable_error in dms_compact
 assert dms_enable_match in dms_compact
-assert dms_enable_failure_return in dms_compact
-assert dms_compact.index(dms_enable_read) < dms_compact.index(dms_enable_error)
-assert dms_compact.index(dms_enable_error) < dms_compact.index(dms_enable_match)
-assert dms_compact.index(dms_enable_failure_return) < dms_compact.index("is_dms_support()")
+assert "returnenable_status;" in dms_compact
+assert dms_compact.index(dms_enable_read) < dms_compact.index(dms_enable_error) < dms_compact.index(dms_enable_match)
+assert dms_compact.index(dms_enable_match) < dms_compact.index(dms_process_scan) < dms_compact.index(dms_running_gate) < dms_compact.index(dms_unknown_gate) < dms_compact.index(dms_support_check)
+assert "is_dms_support()" not in dms_compact
 assert 'nvram_match("apps_dms","1")' not in dms_compact
 
 start_result = storage_services.split("storage_log_daemon_start_result(", 1)[1].split(

@@ -1,3 +1,9 @@
+## 2026-12-04 — Align process-lifecycle integration contract with checked daemon startup
+
+- Exact-head process lifecycle run #47262916764 failed only in `scripts/check_process_lifecycle_integration.py`: its storage-daemon contract still demanded the removed `if (!is_dms_support())` and `if (!is_*_support())` gates. The process inventory and service-stop code had already passed the earlier steps.
+- Updated the source contract for all four optional daemons to require NVRAM enable validation first, then tri-state process inventory, then checked executable inspection for confirmed-absent processes, then launcher invocation. It explicitly rejects the old boolean support gates and retains post-launch identity checks.
+- Checker-only correction; exact-head process lifecycle Actions will be rerun.
+
 ## 2026-12-04 — Tighten storage-enable regression against legacy boolean gates
 
 - Review of the follow-up source contract found its negative assertion for old `is_*_support()` gates used an OR that could pass even if a legacy gate remained. Replaced it with a per-function exact negative assertion. This is checker-only; production code and process-first semantics are unchanged.
