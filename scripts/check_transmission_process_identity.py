@@ -31,6 +31,9 @@ required_match = identity.index(
 assert first_stat < exe_stat < second_stat < start_match < required_match
 assert 'case "$transmission_stat_comm" in' in identity
 assert "transmission-da|transmission-daemon" in identity
+assert "command -v stat" not in source
+assert "command() { return 127; }" in test
+assert "process inventory required optional command builtin" in test
 assert "TEST_EXE_REUSE_ON_STAT=1" in test
 assert "transmission_signal_identity HUP 123 7101" in test
 assert "replacement Transmission process received a signal" in test
