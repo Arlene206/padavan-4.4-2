@@ -2687,6 +2687,7 @@ write_igmp_mld_operation(void *opaque, unsigned int operation)
 int
 set_igmp_mld_version(void)
 {
+	char ifname_text[IFNAMSIZ] = {0};
 	char igmp_text[64] = {0};
 #if defined (USE_IPV6)
 	char mld_text[64] = {0};
@@ -2699,11 +2700,16 @@ set_igmp_mld_version(void)
 	unsigned int field_count = 1;
 
 	/*
-	 * get_man_ifname() returns NVRAM cache storage. Copy it before the
-	 * transaction reads below can reuse that cache for another key.
+	 * get_man_ifname() uses nvram_safe_get(), which hides backend errors as
+	 * an empty name. Read the same wan0_ifname key through the checked API,
+	 * then reject empty or unsafe interface names before any sysctl write.
 	 */
-	status = rc_wan_nvram_copy_text(get_man_ifname(0), context.ifname,
-				       sizeof(context.ifname));
+	status = get_wan_unit_value_copy_status(
+		0, "ifname", ifname_text, sizeof(ifname_text));
+	if (status != 0)
+		goto failed;
+	status = wan_ifname_copy(
+		context.ifname, sizeof(context.ifname), ifname_text);
 	if (status != 0)
 		goto failed;
 
