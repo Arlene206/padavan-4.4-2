@@ -1203,6 +1203,8 @@ jobs:
           dev_info = (libdisk_dir / "dev_info.c").read_text()
           usb_inventory_policy = (libdisk_dir / "usb_inventory_policy.h").read_text()
           usb_inventory_test = (libdisk_dir / "tests/usb_inventory_policy.c").read_text()
+          usb_info = (libdisk_dir / "usb_info.c").read_text()
+          usb_param_reader = usb_info[usb_info.index("char *get_usb_param("):usb_info.index("char *get_usb_vid(")]
           libdisk = (libdisk_dir / "disk_initial.c").read_text()
           disk_inventory_policy = (libdisk_dir / "disk_inventory_policy.h").read_text()
           disk_inventory_test = (libdisk_dir / "tests/disk_inventory_policy.c").read_text()
@@ -1865,6 +1867,10 @@ jobs:
           assert "usb_inventory_readlink_result_is_valid(" in dev_info
           assert "read_error > 0 ? read_error : EIO" in usb_inventory_policy
           assert "test_readlink_results_fail_closed" in usb_inventory_test
+          assert "usb_inventory_snapshot_is_complete(" in usb_param_reader
+          assert "ferror(fp)" in usb_param_reader
+          assert "fclose(fp)" in usb_param_reader
+          assert "EOVERFLOW" in usb_param_reader
 
           # Safe removal stages topology first, disables every selected swap,
           # then unmounts; disk spindown is gated on a successful unmount.
@@ -2158,6 +2164,7 @@ jobs:
               "trunk/user/rc/src/storage_partition_probe.h",
               "trunk/user/rc/src/tests/storage_partition_probe.c",
               "trunk/user/libdisk/src/dev_info.c",
+              "trunk/user/libdisk/src/usb_info.c",
               "trunk/user/libdisk/src/usb_inventory_policy.h",
               "trunk/user/libdisk/src/tests/usb_inventory_policy.c",
               "trunk/user/libdisk/src/disk_initial.c",

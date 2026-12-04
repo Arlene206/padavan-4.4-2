@@ -315,36 +315,68 @@ char *get_usb_param(const char *usb_string, const char *param, char *buf, const 
 	char target_file[128], *ptr;
 	size_t len;
 	int ch, path_len;
+	int read_error = 0, truncated_line = 0, close_error = 0;
+	int saved_errno = 0, close_errno, close_status;
 
 	if (!is_valid_sysfs_component(usb_string) ||
-	    !is_valid_sysfs_component(param) || !buf || buf_size < 2)
+	    !is_valid_sysfs_component(param) || !buf || buf_size < 2) {
+		errno = EINVAL;
 		return NULL;
+	}
 	buf[0] = '\0';
 
 	path_len = snprintf(target_file, sizeof(target_file), "%s/%s/%s", USB_DEVICE_PATH, usb_string, param);
-	if (path_len < 0 || path_len >= (int)sizeof(target_file))
+	if (path_len < 0) {
+		errno = EIO;
 		return NULL;
+	}
+	if (path_len >= (int)sizeof(target_file)) {
+		errno = ENAMETOOLONG;
+		return NULL;
+	}
 	if ((fp = fopen(target_file, "r")) == NULL)
 		return NULL;
 
 	ptr = fgets(buf, buf_size, fp);
 	if (ptr == NULL) {
-		fclose(fp);
+		read_error = 1;
+		saved_errno = (ferror(fp) && errno) ? errno : EIO;
+	} else {
+		len = strlen(buf);
+		if (!strchr(buf, '\n')) {
+			errno = 0;
+			ch = fgetc(fp);
+			if (ch != EOF) {
+				truncated_line = 1;
+				saved_errno = EOVERFLOW;
+			} else if (ferror(fp)) {
+				read_error = 1;
+				saved_errno = errno ? errno : EIO;
+			}
+		}
+		if (ferror(fp)) {
+			read_error = 1;
+			if (!saved_errno)
+				saved_errno = errno ? errno : EIO;
+		}
+	}
+
+	errno = 0;
+	close_status = fclose(fp);
+	close_errno = errno;
+	if (close_status != 0) {
+		close_error = 1;
+		if (!saved_errno)
+			saved_errno = close_errno ? close_errno : EIO;
+	}
+	if (!usb_inventory_snapshot_is_complete(read_error, truncated_line,
+						 0, close_error)) {
 		buf[0] = '\0';
+		errno = saved_errno ? saved_errno : EIO;
 		return NULL;
 	}
 
 	len = strlen(buf);
-	if (!strchr(buf, '\n')) {
-		ch = fgetc(fp);
-		if (ch != EOF) {
-			fclose(fp);
-			buf[0] = '\0';
-			return NULL;
-		}
-	}
-	fclose(fp);
-
 	while (len > 0 && (buf[len - 1] == '\n' || buf[len - 1] == '\r'))
 		buf[--len] = '\0';
 
