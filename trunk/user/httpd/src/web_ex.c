@@ -1739,8 +1739,8 @@ update_variables_ex(int eid, webs_t wp, int argc, char **argv)
 							return 0;
 						}
 						if (group_count > 0) {
-							if (httpd_nvram_set_int_temp_status(group_id, 0) != 0 ||
-							    nvram_clr_group_temp(v) != 0) {
+							if (nvram_clr_group_temp(v) != 0 ||
+							    httpd_nvram_set_int_temp_status(group_id, 0) != 0) {
 								websError(wp, 500, "Unable to stage group configuration cleanup; check the router log and retry.\n");
 								return 0;
 							}

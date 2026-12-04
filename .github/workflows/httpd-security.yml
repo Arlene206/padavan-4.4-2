@@ -2026,7 +2026,7 @@ jobs:
           assert "httpd_nvram_get_int_status(group_id, 0, &group_count)" in update
           assert "httpd_nvram_set_int_temp_status(group_id, 0) != 0" in update
           assert "nvram_clr_group_temp(v) != 0" in update
-          assert update.index("nvram_clr_group_temp(v)") < update.index("restart_needed_bits |= (v->event_mask")
+          assert update.index("nvram_clr_group_temp(v) != 0") < update.index("httpd_nvram_set_int_temp_status(group_id, 0) != 0") < update.index("restart_needed_bits |= (v->event_mask")
           assert "nvram_set_int_temp(group_id" not in update
           assert "nvram_unset(name)" not in clear_group_temp
           assert "httpd_nvram_commit_accepted(int commit_result)" in policy
