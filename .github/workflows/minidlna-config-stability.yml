@@ -42,7 +42,7 @@ jobs:
           sync_helper = Path("trunk/user/rc/src/config_file_sync.h").read_text()
           test = Path("trunk/user/rc/src/tests/minidlna_config_file.c").read_text()
           assert sync_helper.count("O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC") == 2
-          assert "openat(directory_fd, component" in sync_helper
+          assert "next_fd = config_file_openat_with_retry(" in sync_helper
           assert "minidlna_config_publish(symlink_parent_path, &values)" in test
           assert "status == ELOOP || status == ENOTDIR" in test
 

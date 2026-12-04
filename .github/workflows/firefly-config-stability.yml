@@ -59,7 +59,7 @@ jobs:
           comment_policy = Path("trunk/user/firefly/mt-daapd-svn/src/conf_value_comment_policy.h").read_text()
           comment_test = Path("trunk/user/firefly/mt-daapd-svn/src/tests/conf_value_comment_policy.c").read_text()
           assert sync_helper.count("O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC") == 2
-          assert "openat(directory_fd, component" in sync_helper
+          assert "next_fd = config_file_openat_with_retry(" in sync_helper
           assert "firefly_config_publish_with_legacy(" in config
           assert "firefly_config_publish_with_legacy(" in test
           assert "status == ELOOP || status == ENOTDIR" in test
