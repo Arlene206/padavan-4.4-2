@@ -647,7 +647,7 @@ wireless_apcli_start_snapshot_resolve(int mode_status, int mode_value,
 		*mode_x = mode_value;
 		return 0;
 	}
-	if (sta_auto_status != 0) {
+	if (check_ap_mode && sta_auto_status != 0) {
 		status = sta_auto_status;
 		goto failed;
 	}
@@ -663,7 +663,7 @@ wireless_apcli_start_snapshot_resolve(int mode_status, int mode_value,
 		*is_ap_mode = strcmp(route_mode, "IP_Bridged") == 0;
 	}
 	*mode_x = mode_value;
-	*sta_auto = sta_auto_value;
+	*sta_auto = check_ap_mode ? sta_auto_value : 0;
 	return 0;
 
 failed:

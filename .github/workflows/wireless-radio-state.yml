@@ -866,6 +866,8 @@ jobs:
           assert start_snapshot_compact.index(auto_read) < start_snapshot_compact.index(router_read)
           assert start_snapshot_compact.index(router_read) < start_snapshot_compact.index(end)
           assert start_snapshot_compact.index(end) < start_snapshot_compact.index(resolve)
+          assert "if(wisp_status==0&&check_ap_mode)" in start_snapshot_compact
+          assert "if(sta_auto_status==0&&wisp_enabled)" in start_snapshot_compact
           assert "if(status==0&&end_status!=0)status=end_status;" in start_snapshot_compact
           assert "wireless_apcli_start_snapshot_resolve" in notification_policy
           assert "test_apcli_start_snapshot_resolve_is_coherent_and_fails_closed" in notification_test

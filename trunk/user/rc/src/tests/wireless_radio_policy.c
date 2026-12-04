@@ -169,9 +169,9 @@ test_apcli_start_snapshot_resolve_is_coherent_and_fails_closed(void)
 
 	/* MII and non-WISP AP-clients don't depend on AP/router mode. */
 	if (wireless_apcli_start_snapshot_resolve(
-		0, 3, 1, 0, 1, 0, 1, 0, 1, EIO, NULL, 0,
+		0, 3, 1, 0, 1, 0, 1, EIO, 1, EIO, NULL, 0,
 		&mode, &ssid_configured, &is_wisp, &is_ap_mode, &sta_auto) != 0 ||
-	    mode != 3 || !ssid_configured || !is_wisp || is_ap_mode || sta_auto != 1)
+	    mode != 3 || !ssid_configured || !is_wisp || is_ap_mode || sta_auto != 0)
 		return 1;
 	if (wireless_apcli_start_snapshot_resolve(
 		0, 3, 1, 0, 1, 0, 0, 0, 5, EIO, NULL, 1,

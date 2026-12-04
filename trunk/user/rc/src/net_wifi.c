@@ -891,11 +891,10 @@ wireless_apcli_start_snapshot_status(int is_5g, int radio_on,
 			if (ssid_present) {
 				wisp_status = wireless_apcli_snapshot_int(
 					&transaction, wisp_key, &wisp_enabled);
-				if (wisp_status == 0) {
+				if (wisp_status == 0 && check_ap_mode) {
 					sta_auto_status = wireless_apcli_snapshot_int(
 						&transaction, sta_auto_key, &sta_auto_value);
-					if (sta_auto_status == 0 && wisp_enabled &&
-					    check_ap_mode)
+					if (sta_auto_status == 0 && wisp_enabled)
 						ap_mode_status = wireless_apcli_snapshot_text(
 							&transaction, route_mode_key,
 							route_mode, sizeof(route_mode));

@@ -1868,7 +1868,11 @@ ordered = (
     "nvram_transaction_end(&transaction)",
     "wireless_apcli_start_snapshot_resolve(",
 )
-for token in ordered + ("if(status==0&&end_status!=0)status=end_status;",):
+for token in ordered + (
+    "if(wisp_status==0&&check_ap_mode)",
+    "if(sta_auto_status==0&&wisp_enabled)",
+    "if(status==0&&end_status!=0)status=end_status;",
+):
     assert token in apcli_snapshot
 assert [apcli_snapshot.index(token) for token in ordered] == sorted(
     apcli_snapshot.index(token) for token in ordered
