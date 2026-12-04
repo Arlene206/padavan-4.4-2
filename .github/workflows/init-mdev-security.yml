@@ -240,12 +240,14 @@ jobs:
               assert token in boot_device_test, token
           assert 'nvram_node_result = init_nodes(&optional_node_status);' in main_loop
           main_loop_compact = "".join(main_loop.split())
-          optional_node_merge = "sysctl_status=init_router_result_first_error(sysctl_status,optional_node_status);"
-          early_sysctl_merge = "sysctl_status=init_router_result_first_error(sysctl_status,early_sysctl_status);"
+          optional_node_merge = "early_boot_status=init_router_result_first_error(early_boot_status,optional_node_status);"
+          mdev_status_merge = "early_boot_status=init_router_result_first_error(early_boot_status,mdev_status);"
+          early_sysctl_merge = "early_boot_status=init_router_result_first_error(early_boot_status,early_sysctl_status);"
           router_init_call = "router_init_status=init_router();"
           assert optional_node_merge in main_loop_compact
+          assert mdev_status_merge in main_loop_compact
           assert early_sysctl_merge in main_loop_compact
-          assert main_loop_compact.index(optional_node_merge) < main_loop_compact.index(early_sysctl_merge) < main_loop_compact.index(router_init_call)
+          assert main_loop_compact.index(optional_node_merge) < main_loop_compact.index(mdev_status_merge) < main_loop_compact.index(early_sysctl_merge) < main_loop_compact.index(router_init_call)
           assert '#include "init_mdev_retry_policy.h"' in init
           assert "mdev_status = init_mdev();" in main_loop
           assert "init_mdev_retry_state_begin(&mdev_retry_state, dev_init_status" in main_loop
@@ -458,14 +460,16 @@ jobs:
 
           main_loop = body(init, "init_main_loop(void)")
           main_loop_compact = "".join(main_loop.split())
-          optional_node_merge = "sysctl_status=init_router_result_first_error(sysctl_status,optional_node_status);"
-          early_sysctl_merge = "sysctl_status=init_router_result_first_error(sysctl_status,early_sysctl_status);"
+          optional_node_merge = "early_boot_status=init_router_result_first_error(early_boot_status,optional_node_status);"
+          mdev_status_merge = "early_boot_status=init_router_result_first_error(early_boot_status,mdev_status);"
+          early_sysctl_merge = "early_boot_status=init_router_result_first_error(early_boot_status,early_sysctl_status);"
           router_init_call = "router_init_status=init_router();"
           assert optional_node_merge in main_loop_compact
+          assert mdev_status_merge in main_loop_compact
           assert early_sysctl_merge in main_loop_compact
-          assert main_loop_compact.index(optional_node_merge) < main_loop_compact.index(early_sysctl_merge) < main_loop_compact.index(router_init_call)
+          assert main_loop_compact.index(optional_node_merge) < main_loop_compact.index(mdev_status_merge) < main_loop_compact.index(early_sysctl_merge) < main_loop_compact.index(router_init_call)
           assert "init_router_result_merge_boot_status" in main_loop_compact
-          assert "router_init_status,mdev_status" in main_loop_compact
+          assert "router_init_status,mdev_status" not in main_loop_compact
           assert main_loop_compact.index("init_router_result_merge_sysctl_status") < main_loop_compact.index("init_router_result_merge_boot_status") < main_loop_compact.index("router_ready=")
           assert "init_router_result_merge_boot_status" in result_policy
           assert "return init_router_result_merge_boot_status(router_status, sysctl_status);" in result_policy
