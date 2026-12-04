@@ -200,6 +200,47 @@ PIDOF_STATUS=1; PIDOF_OUTPUT=
 expect_smartdns_state 1 "complete procfs inventory confirms SmartDNS absence"
 pass "unknown daemon state fails closed"
 
+# Firmware ash may omit CONFIG_ASH_CMDCMD. Shadow the optional command
+# builtin and exercise all production fallback paths without weakening the
+# direct ls operation or shared-process-library loading.
+if grep -Eq '^[[:space:]]*command[[:space:]]+-v([[:space:]]|$)' "$SMARTDNS_TEST_DIR/../smartdns_process_lifecycle.sh"; then
+    fail "SmartDNS process lifecycle helper depends on optional ash command builtin"
+fi
+(
+    command() { return 127; }
+    if smartdns_process_scan_procfs; then scan_status=0; else scan_status=$?; fi
+    [ "$scan_status" -eq 1 ] || {
+        echo "procfs scan without command builtin returned $scan_status" >&2
+        exit 1
+    }
+) || fail "SmartDNS procfs inventory depended on optional command builtin"
+pass "procfs inventory uses direct ls without optional command builtin"
+
+(
+    command() { return 127; }
+    unset -f pl_process_state
+    PIDOF_STATUS=1
+    PIDOF_OUTPUT=
+    if smartdns_named_process_state smartdns; then named_status=0; else named_status=$?; fi
+    [ "$named_status" -eq 1 ] || {
+        echo "named-process fallback without command builtin returned $named_status" >&2
+        exit 1
+    }
+) || fail "SmartDNS named process fallback could not load the shared lifecycle library"
+pass "named process fallback loads shared helper without optional command builtin"
+
+(
+    command() { return 127; }
+    unset -f pl_process_state
+    if smartdns_process_confirm_absent; then absent_status=0; else absent_status=$?; fi
+    [ "$absent_status" -eq 1 ] || {
+        echo "confirmed-absent fallback without command builtin returned $absent_status" >&2
+        exit 1
+    }
+) || fail "SmartDNS confirmed-absent fallback could not load the shared lifecycle library"
+pass "confirmed-absent fallback loads shared helper without optional command builtin"
+
+
 KILL_LOG="$tmpdir/signals.log"
 : > "$KILL_LOG"
 KILL_MODE=term-exit
@@ -459,45 +500,5 @@ Change_adbyby || fail "running Adbyby process did not permit the configured tran
 [ "$ADDBYBY_NVRAM_WRITES" -eq 1 ] || fail "running Adbyby did not apply its single owner update"
 [ "$hosts_type" = dnsmasq ] || fail "running Adbyby transition did not update the DNS owner"
 pass "Adbyby process inventory errors preserve DNS ownership"
-
-# Firmware ash may omit CONFIG_ASH_CMDCMD. Shadow the optional command
-# builtin and exercise all production fallback paths without weakening the
-# direct ls operation or shared-process-library loading.
-if grep -Eq '^[[:space:]]*command[[:space:]]+-v([[:space:]]|$)' "$SMARTDNS_TEST_DIR/../smartdns_process_lifecycle.sh"; then
-    fail "SmartDNS process lifecycle helper depends on optional ash command builtin"
-fi
-(
-    command() { return 127; }
-    if smartdns_process_scan_procfs; then scan_status=0; else scan_status=$?; fi
-    [ "$scan_status" -eq 1 ] || {
-        echo "procfs scan without command builtin returned $scan_status" >&2
-        exit 1
-    }
-) || fail "SmartDNS procfs inventory depended on optional command builtin"
-pass "procfs inventory uses direct ls without optional command builtin"
-
-(
-    command() { return 127; }
-    unset -f pl_process_state
-    PIDOF_STATUS=1
-    PIDOF_OUTPUT=
-    if smartdns_named_process_state smartdns; then named_status=0; else named_status=$?; fi
-    [ "$named_status" -eq 1 ] || {
-        echo "named-process fallback without command builtin returned $named_status" >&2
-        exit 1
-    }
-) || fail "SmartDNS named process fallback could not load the shared lifecycle library"
-pass "named process fallback loads shared helper without optional command builtin"
-
-(
-    command() { return 127; }
-    unset -f pl_process_state
-    if smartdns_process_confirm_absent; then absent_status=0; else absent_status=$?; fi
-    [ "$absent_status" -eq 1 ] || {
-        echo "confirmed-absent fallback without command builtin returned $absent_status" >&2
-        exit 1
-    }
-) || fail "SmartDNS confirmed-absent fallback could not load the shared lifecycle library"
-pass "confirmed-absent fallback loads shared helper without optional command builtin"
 
 echo "SmartDNS process lifecycle regression: PASS"

@@ -1,3 +1,8 @@
+## 2026-12-04 — Scope SmartDNS no-command tests to a clean procfs fixture
+
+- Exact SmartDNS/DNSMasq run #47399550116 and process-lifecycle run #47399550058 on 77c6255 failed in the new no-command test after the direct SmartDNS procfs scan passed. The shared pl_process_state scanner returned UNKNOWN because it runs stricter validation over every numeric proc entry, and the regression had been appended after later fixtures that left incomplete proc metadata. Move all three missing-builtin probes to the clean procfs checkpoint immediately after the test confirms complete absence.
+- Correct two over-escaped static-checker expressions: split the shared loader by literal function markers rather than escaped-newline extraction, and detect executable command -v lines using lstrip().startswith().
+- Parent main: 77c6255a7f717fb99edf9f9e1fcdf915d8d70ff9; frozen backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807. On 77c6255, MiniUPnP select #47399550162, NFQUEUE #47399550041, UDP #47399550082, AI docs #47399550061, 802.1x #47399550076 and Process inventory #47399549982 PASS. USB storage #47399550032 and XY-C1 #47399550004 were in progress. Hardware/runtime L4 NOT VERIFIED.
 ## 2026-12-04 — Remove SmartDNS optional ash command-builtin checks
 
 - Runtime scan found three executable `command -v` preflights in `trunk/user/smartdns/smartdns_process_lifecycle.sh`, a `#!/bin/sh` helper. Two probe whether `pl_process_state` has been loaded before sourcing `/usr/lib/process_lifecycle.sh`; the third probes `ls` before the direct procfs listing. BusyBox firmware omits `CONFIG_ASH_CMDCMD`, so these checks can misclassify the shared helper as unavailable and process state as UNKNOWN.
