@@ -3774,7 +3774,7 @@ stop_services(int stopall)
 	record_service_stop_status(&stop_status, "infosvr", stop_infosvr());
 	record_service_stop_status(&stop_status, "crond", stop_crond());
 	record_service_stop_status(&stop_status, "IPTV proxies", stop_igmpproxy(NULL));
-	/* Remaining optional package stop hooks still expose legacy void APIs. */
+	/* All invoked stop hooks report status; preserve the first failure after all attempts. */
 	return stop_status;
 }
 

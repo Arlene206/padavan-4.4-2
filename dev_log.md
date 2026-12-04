@@ -1,3 +1,13 @@
+## 2026-12-04 — Correct stale stop-service aggregation comment
+
+- Parent: `706c0298ba09e2b6f509df758374e37b922d8bbf`; `services.c` comment plus handoff/log checkpoint, no runtime behavior change.
+- Reviewed every `stop_*` prototype in `rc.h` and definition in `services.c`: none is void-returning. Every stop hook invoked by `stop_services()` contributes a status through `record_service_stop_status()`; all independent attempts continue while the first nonzero result is retained.
+- Replaced the stale claim that optional stop hooks still expose void APIs with an accurate statement of the existing status aggregation. No test change is relevant to this comment-only correction; exact-head Actions will still be checked.
+- VSFTPD trigger dependency fix on `706c029` validated: VSFTPD #47303611508, AI docs #47303611385, workflow-size #47303611422, 802.1x #47303611552 and MiniUPnP select/UDP/NFQUEUE #47303611499/#47303611380/#47303611386 all SUCCESS on the same SHA.
+- SS tunnel production SHA `13975d6` retained L3 evidence from XY-C1 #47300670166 (Build/TRX/artifact PASS). Hardware L4 not verified.
+
+---
+
 ## 2026-12-04 — Track shared storage stop policy in VSFTPD workflow filters
 
 - Parent: `d233a4b923d210d70e0c78605f012cb48debf2b5`; workflow/CI coverage plus current handoff/log update; no runtime source change.

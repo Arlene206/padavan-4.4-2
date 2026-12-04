@@ -1,39 +1,29 @@
 # Cross-session execution mandate
 
-Continue on `main` with small atomic commits, exact-SHA Actions validation, and a durable handoff. The backup branch is frozen. Never force-push.
+Continue on `main` using small atomic commits, exact-SHA Actions checks, and durable handoffs. The backup branch is frozen; never force-push.
 
 ## Repository state
 
-- Parent for the current workflow dependency fix: `d233a4b923d210d70e0c78605f012cb48debf2b5`.
+- Current parent before this cleanup: `706c0298ba09e2b6f509df758374e37b922d8bbf`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged.
-- Legacy PR #1 is closed; relevant CA bootstrap/HMAC changes were superseded and ported to main.
-- EAPOL firmware rollback checker is complete: Process #47299876056 and AI docs #47299876036 passed on `0e51f949`.
-- Legacy SS tunnel missing-helper stop fix is complete in production commit `13975d63a60185abfafbd734127406137d61bae1`: helper-missing is success only after procfs confirms ABSENT; RUNNING returns EBUSY; UNKNOWN/invalid state fails closed. GNU89/ASan/UBSan policy regression passed in Process #47300895295 before its later stale source-contract failure; the corrected Process workflow on descendant SHA `d233a4b` now passes.
-- SS tunnel exact-SHA verification: Shadowsocks lifecycle #47301164557 SUCCESS, AI docs #47301164512 SUCCESS, Process lifecycle #47301341729 SUCCESS (and workflow-size, AI, 802.1x, MiniUPnP select/UDP/NFQUEUE jobs all SUCCESS on `d233a4b`). XY-C1 #47300670166 on product-source SHA `13975d6` passed Build XY-C1, TRX verification and artifact upload: L3 is verified for that source tree. Physical-router L4 is NOT VERIFIED.
+- Legacy PR #1 is closed; useful CA bootstrap/HMAC work was superseded and ported to main.
+- EAPOL rollback checker completed: Process #47299876056 and AI docs #47299876036 passed on `0e51f949`.
+- SS tunnel missing-helper stop fix completed in production commit `13975d63a60185abfafbd734127406137d61bae1`: success only on confirmed ABSENT; RUNNING returns EBUSY; UNKNOWN/invalid states fail closed. Exact downstream checks passed: Process #47301341729 on `d233a4b`, Shadowsocks #47301164557 on `d347fb6`, AI docs #47301164512 on `d347fb6`; XY-C1 #47300670166 on `13975d6` passed Build, TRX verification and artifact upload (L3 for that production tree). Physical L4 remains NOT VERIFIED.
+- VSFTPD workflow dependency path fix completed in `706c0298ba09e2b6f509df758374e37b922d8bbf`: shared storage stop policy header and test are now included in push and pull_request path filters. Exact-head VSFTPD #47303611508 SUCCESS. On the same SHA, AI docs #47303611385, workflow-size #47303611422, 802.1x #47303611552, MiniUPnP select #47303611499, UDP #47303611380 and NFQUEUE #47303611386 all SUCCESS.
 
-## Active P1 — complete VSFTPD dependency path filters
+## Active cleanup — correct service stop aggregation comment
 
-`ftp_daemon_policy.h` directly includes `storage_service_stop_policy.h`; the VSFTPD workflow compiles `tests/ftp_daemon_policy.c`, which includes the FTP policy. However, `.github/workflows/vsftpd-stability.yml` did not watch the included storage stop policy header or its regression source in either push or pull_request path lists. A change to those shared stop semantics could therefore break VSFTPD compilation/behavior without triggering its dedicated regression.
-
-This slice adds both `trunk/user/rc/src/storage_service_stop_policy.h` and `trunk/user/rc/src/tests/storage_service_stop_policy.c` to both filters. It changes workflow coverage only, not runtime code. Exact-head VSFTPD run should be checked after commit.
-
-## Exact-head validation notes
-
-- The old VSFTPD run #47277714579 failed on `4ffc363` due to a stale checker phrase expectation; the current workflow has since been corrected. Do not treat this historical result as current evidence.
-- The old storage hotplug failure #47277903374 on `64f042a` was also an outdated source contract. Current checker/source evolved; do not claim that historical run as current PASS.
-- Latest completed product validation for SS tunnel is XY-C1 #47300670166 on `13975d6`, with Build/TRX/artifact all SUCCESS. Checker-only descendants do not change that product source.
-- No local checkout, shell or compiler execution is available. Do not claim local build/test. No hardware L4 claim.
+Reviewed all `stop_*` declarations in `rc.h` and definitions in `services.c`; none are void-returning. Every service stop invoked by `stop_services()` is passed to `record_service_stop_status()`, which attempts remaining independent stops and preserves the first failure. The old trailing comment incorrectly claimed that remaining hooks still exposed void APIs. This slice only replaces that stale comment with the actual aggregation contract; no runtime behavior changes.
 
 ## Exact first actions for the next session
 
-1. Inspect the exact-head VSFTPD lifecycle run triggered by this workflow path-filter commit. Confirm the FTP daemon policy executable, config regression, and complete source-contract step pass.
-2. If VSFTPD fails, diagnose the exact job log and fix only the underlying stale assertion or real regression.
-3. Continue the caller-backed P1 service/PID1 startup-result review, then service lifecycle/rollback review. Preserve first-error aggregation, tri-state RUNNING/ABSENT/UNKNOWN, and PID/start-time identity fencing.
-4. Re-fetch live `main` before every write; create one full Git tree and commit per logical slice, update main only with non-forced expected-SHA compare-and-swap, and never touch the frozen backup.
+1. Inspect the exact-head Process lifecycle run for this comment-only service cleanup and verify the AI docs/workflow-size guards on its SHA. No source behavior changed.
+2. Continue the caller-backed P1 service/PID1 review, starting with unreviewed stop/start call paths and their checked return status; do not repeat the completed PID identity, tri-state inventory, signal reaper, EAPOL, or SS tunnel audits.
+3. Re-fetch live `main` before every write; create one full Git tree and commit per logical task, update main with non-forced expected-SHA compare-and-swap, and never touch the frozen backup.
 
 ## Validation limits
 
-SS tunnel source SHA `13975d6` has L3 Build/TRX/artifact evidence. The current workflow-only path-filter slice awaits its exact-head VSFTPD Action. Physical-router L4 remains NOT VERIFIED.
+The SS tunnel production SHA has L3 Build/TRX/artifact evidence. The VSFTPD dependency-filter update has exact-head Actions PASS. This cleanup awaits its own workflow checks. No local compiler execution or physical-router L4 is claimed.
 
 ## Historical note
 
