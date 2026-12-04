@@ -91,6 +91,7 @@ char_to_ascii_policy = (root / "trunk/user/rc/src/char_to_ascii_policy.h").read_
 char_to_ascii_test = (root / "trunk/user/rc/src/tests/char_to_ascii_policy.c").read_text()
 policy = (root / "trunk/user/rc/src/service_lifecycle_policy.h").read_text()
 lifecycle_services_ex = (root / "trunk/user/rc/src/services_ex.c").read_text()
+miniupnpd_firewall_policy = (root / "trunk/user/rc/src/miniupnpd_firewall_restart_policy.h").read_text()
 usb_services = (root / "trunk/user/rc/src/services_usb.c").read_text()
 usb_modem = (root / "trunk/user/rc/src/usb_modem.c").read_text()
 rc_header = (root / "trunk/user/rc/src/rc.h").read_text()
@@ -3012,7 +3013,10 @@ assert "switch_wan_status" in router_init[bridge_start:wan_gate]
 assert mode_read < mode_failure < mode_fallback < mode_aggregate < bridge_start
 assert "blocking WAN startup" in router_init
 
-firewall_restart = c_function_body(net_source, "restart_firewall(void)")
+firewall_wrapper = c_function_body(net_source, "restart_firewall(void)")
+firewall_restart = c_function_body(lifecycle_services_ex, "restart_firewall_with_upnp_lifecycle_lock(void)")
+firewall_restart_compact = " ".join(firewall_restart.split())
+firewall_policy = miniupnpd_firewall_policy
 firewall_rules = c_function_body(net_source, "restart_firewall_rules(int *router_mode)")
 firewall_mode = firewall_rules.index("get_ap_mode_status(&is_ap_mode)")
 firewall_failure = firewall_rules.index("if (status != 0)", firewall_mode)
@@ -3022,9 +3026,28 @@ assert "return status;" in firewall_rules[firewall_failure:firewall_mutation]
 assert "if (!router_mode)" in firewall_rules
 assert "*router_mode = 0;" in firewall_rules
 assert "*router_mode = 1;" in firewall_rules
-assert "firewall_status = restart_firewall_rules(&router_mode);" in firewall_restart
-assert "if (!router_mode)" in firewall_restart
-assert firewall_restart.index("restart_firewall_rules(&router_mode)") < firewall_restart.index("update_upnp()")
+assert "return restart_firewall_with_upnp_lifecycle_lock();" in firewall_wrapper
+assert "miniupnpd_firewall_restart_preflight_status" in firewall_policy
+assert "PROCESS_PRESENCE_UNKNOWN" in firewall_policy
+assert "scan_error > 0 ? scan_error : EIO" in firewall_policy
+assert "miniupnpd_lifecycle_lock_acquire()" in firewall_restart_compact
+assert "miniupnpd_process_presence(&scan_error)" in firewall_restart_compact
+assert "miniupnpd_firewall_restart_preflight_status(" in firewall_restart_compact
+assert "restart_firewall_rules(&router_mode)" in firewall_restart_compact
+assert "if (!router_mode)" in firewall_restart_compact
+assert "update_upnp_locked(1)" in firewall_restart_compact
+assert "update_upnp_locked(0)" in firewall_restart_compact
+assert "status = rc_first_service_start_status(firewall_status, upnp_status);" in firewall_restart_compact
+assert "errno = saved_errno;" in firewall_restart_compact
+assert 'return miniupnpd_lifecycle_lock_finish( lock_fd, status, "firewall restart");' in firewall_restart_compact
+lock = firewall_restart_compact.index("miniupnpd_lifecycle_lock_acquire()")
+scan = firewall_restart_compact.index("miniupnpd_process_presence(&scan_error)")
+preflight = firewall_restart_compact.index("miniupnpd_firewall_restart_preflight_status(")
+restore = firewall_restart_compact.index("restart_firewall_rules(&router_mode)")
+refresh = firewall_restart_compact.index("update_upnp_locked(1)")
+aggregate = firewall_restart_compact.index("status = rc_first_service_start_status(")
+unlock = firewall_restart_compact.rindex("miniupnpd_lifecycle_lock_finish(")
+assert lock < scan < preflight < restore < refresh < aggregate < unlock
 
 for signature in (
     "full_restart_wan(void)",

@@ -1,3 +1,10 @@
+## 2026-12-04 — Update process integration checker for locked firewall helper
+
+- Process lifecycle run `47251579187` on `7c8e08d1e20043150dccde07e9d2d26a784f90c7` reached `scripts/check_process_lifecycle_integration.py:3025` and failed because its firewall assertions still targeted the thin public wrapper in `net.c`.
+- Replaced that source contract with checks against the lock-held implementation in `services_ex.c`: AP-mode gate, process inventory and preflight before firewall restore, locked UPnP refresh, first-error aggregation, preserved errno, and final lifecycle-lock release.
+- Process lifecycle on `fd08b60b7f341e691af247026e66125ed6d870bf` was still pending at last poll. Its config-workflow run `47251835809` failed; exact assertion diagnosis remains outstanding.
+- The update is source-checker only. No new production behavior, firmware L3 or hardware L4 is claimed.
+
 ## 2026-12-04 — Correct MiniUPnP first-error aggregation source contract
 
 - Exact-head MiniUPnP config run `47251579231` on `7c8e08d1e20043150dccde07e9d2d26a784f90c7` reached the embedded firewall source contract and failed at line 636: the checker expected a direct return from `rc_first_service_start_status()`.
