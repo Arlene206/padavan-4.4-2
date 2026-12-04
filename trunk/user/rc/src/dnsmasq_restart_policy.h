@@ -6,6 +6,15 @@
 
 /* Separate preparation from stop/launch so failed refreshes cannot take down
  * an already healthy daemon, and disabled service configurations stop cleanly. */
+/* Rollback must not replace the primary operation's errno with a cleanup errno. */
+static int
+dnsmasq_primary_error_errno(int primary_status, int primary_errno)
+{
+	if (primary_errno > 0)
+		return primary_errno;
+	return primary_status > 0 ? primary_status : EIO;
+}
+
 /* Only a complete ABSENT snapshot authorizes configuration and launch. */
 static int
 dnsmasq_start_policy_preflight(enum process_presence daemon_presence)

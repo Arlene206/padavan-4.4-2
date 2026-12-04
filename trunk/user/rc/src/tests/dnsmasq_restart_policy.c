@@ -6,6 +6,10 @@
 int
 main(void)
 {
+	assert(dnsmasq_primary_error_errno(EACCES, EACCES) == EACCES);
+	assert(dnsmasq_primary_error_errno(ENOENT, 0) == ENOENT);
+	assert(dnsmasq_primary_error_errno(EACCES, EIO) == EIO);
+	assert(dnsmasq_primary_error_errno(0, 0) == EIO);
 	assert(dnsmasq_restart_policy_action(1, EIO, 1) == DNSMASQ_RESTART_KEEP_RUNNING);
 	assert(dnsmasq_restart_policy_action(1, ENOSPC, 0) == DNSMASQ_RESTART_KEEP_RUNNING);
 	assert(dnsmasq_restart_policy_action(0, EIO, 1) == DNSMASQ_RESTART_ABORT);

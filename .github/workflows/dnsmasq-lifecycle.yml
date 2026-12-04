@@ -1122,7 +1122,7 @@ jobs:
           start_snapshot = start_locked.index("arpbind_ethers_snapshot_read(&previous_ethers)")
           start_files_snapshot = start_locked.index("dnsmasq_generated_files_snapshot_begin(&static_hosts_snapshot)")
           start_prepare = start_locked.index("prepare_dns_dhcpd(is_ap_mode, &service_enabled)")
-          start_prepare_restore = start_locked.index("dnsmasq_generated_files_snapshot_restore(&static_hosts_snapshot)", start_prepare)
+          start_prepare_restore = start_locked.index("dnsmasq_generated_files_snapshot_restore_preserving_primary(&static_hosts_snapshot, status, \"start preparation\")", start_prepare)
           start_disabled = start_locked.index("if (!service_enabled)")
           start_disabled_clear = start_locked.index("arpbind_clear(&previous_ethers)", start_disabled)
           start_disabled_commit = start_locked.index("dnsmasq_generated_files_snapshot_commit(&static_hosts_snapshot)", start_disabled_clear)
@@ -1135,6 +1135,8 @@ jobs:
           start_launch = start_locked.index('eval("/usr/sbin/dnsmasq")')
           assert start_snapshot < start_files_snapshot < start_prepare < start_prepare_restore
           assert start_prepare_restore < start_disabled < start_disabled_clear < start_disabled_commit < start_preflight
+          assert start_locked.count("dnsmasq_generated_files_snapshot_restore_preserving_primary(") == 3
+          assert "dnsmasq_generated_files_snapshot_restore(&static_hosts_snapshot)" not in start_locked
           start_confirm = start_locked.index("dnsmasq_confirm_started(launch_status)", start_launch)
           start_failed_rollback = start_locked.index("dnsmasq_rollback_failed_start(", start_confirm)
           assert start_preflight < start_current < start_clear < start_apply < start_rollback < start_launch
@@ -1147,6 +1149,8 @@ jobs:
           restart_snapshot = restart_locked.index("arpbind_ethers_snapshot_read(&previous_ethers)")
           restart_files_snapshot = restart_locked.index("dnsmasq_generated_files_snapshot_begin(&static_hosts_snapshot)")
           restart_prepare = restart_locked.index("prepare_dns_dhcpd(is_ap_mode, &service_enabled)")
+          assert restart_locked.count("dnsmasq_generated_files_snapshot_restore_preserving_primary(") == 3
+          assert "dnsmasq_generated_files_snapshot_restore(&static_hosts_snapshot)" not in restart_locked
           restart_keep = restart_locked.index("if (action == DNSMASQ_RESTART_KEEP_RUNNING)")
           restart_abort = restart_locked.index("if (action == DNSMASQ_RESTART_ABORT)")
           restart_current = restart_locked.index("arpbind_ethers_snapshot_read(&current_ethers)")

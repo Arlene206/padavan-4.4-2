@@ -1642,6 +1642,23 @@ dnsmasq_generated_files_snapshot_restore(
 	return status == 0 ? 0 : (errno ? errno : EIO);
 }
 
+static int
+dnsmasq_generated_files_snapshot_restore_preserving_primary(
+	struct dnsmasq_generated_files_snapshot *snapshot,
+	int primary_status, const char *operation)
+{
+	int primary_errno = dnsmasq_primary_error_errno(primary_status, errno);
+	int rollback_status;
+
+	rollback_status = dnsmasq_generated_files_snapshot_restore(snapshot);
+	if (rollback_status != 0)
+		logmessage(LOGNAME,
+			   "DNSMasq %s failed and generated-file rollback was incomplete (primary=%d rollback=%d)",
+			   operation, primary_status, rollback_status);
+	errno = primary_errno;
+	return primary_status;
+}
+
 static void
 dnsmasq_generated_files_snapshot_commit(
 	struct dnsmasq_generated_files_snapshot *snapshot)
@@ -1755,10 +1772,9 @@ start_dns_dhcpd_locked(int is_ap_mode)
 	if (status != 0)
 		return status;
 	status = prepare_dns_dhcpd(is_ap_mode, &service_enabled);
-	if (status != 0) {
-		dnsmasq_generated_files_snapshot_restore(&static_hosts_snapshot);
-		return status;
-	}
+	if (status != 0)
+		return dnsmasq_generated_files_snapshot_restore_preserving_primary(
+			&static_hosts_snapshot, status, "start preparation");
 	if (!service_enabled) {
 		arp_status = arpbind_clear(&previous_ethers);
 		if (arp_status != 0) {
@@ -1773,15 +1789,13 @@ start_dns_dhcpd_locked(int is_ap_mode)
 	}
 
 	status = dnsmasq_require_absent("after configuration preparation");
-	if (status != 0) {
-		dnsmasq_generated_files_snapshot_restore(&static_hosts_snapshot);
-		return status;
-	}
+	if (status != 0)
+		return dnsmasq_generated_files_snapshot_restore_preserving_primary(
+			&static_hosts_snapshot, status, "start process preflight");
 	arp_status = arpbind_ethers_snapshot_read(&current_ethers);
-	if (arp_status != 0) {
-		dnsmasq_generated_files_snapshot_restore(&static_hosts_snapshot);
-		return arp_status;
-	}
+	if (arp_status != 0)
+		return dnsmasq_generated_files_snapshot_restore_preserving_primary(
+			&static_hosts_snapshot, arp_status, "start ARP snapshot");
 	arp_status = arpbind_clear(&previous_ethers);
 	if (arp_status != 0) {
 		logmessage(LOGNAME, "cannot clear stale static ARP bindings before DNSMasq start (status=%d)", arp_status);
@@ -1976,19 +1990,17 @@ restart_dhcpd_locked(void)
 	action = dnsmasq_restart_policy_action(was_running, prepare_status, service_enabled);
 	if (action == DNSMASQ_RESTART_KEEP_RUNNING) {
 		logmessage(LOGNAME, "DNSMasq refresh preparation failed (status=%d); keeping the running daemon", prepare_status);
-		dnsmasq_generated_files_snapshot_restore(&static_hosts_snapshot);
-		return prepare_status;
+		return dnsmasq_generated_files_snapshot_restore_preserving_primary(
+			&static_hosts_snapshot, prepare_status, "refresh preparation");
 	}
-	if (action == DNSMASQ_RESTART_ABORT) {
-		dnsmasq_generated_files_snapshot_restore(&static_hosts_snapshot);
-		return prepare_status;
-	}
+	if (action == DNSMASQ_RESTART_ABORT)
+		return dnsmasq_generated_files_snapshot_restore_preserving_primary(
+			&static_hosts_snapshot, prepare_status, "restart preparation");
 	if (action != DNSMASQ_RESTART_STOP_ONLY) {
 		arp_status = arpbind_ethers_snapshot_read(&current_ethers);
-		if (arp_status != 0) {
-			dnsmasq_generated_files_snapshot_restore(&static_hosts_snapshot);
-			return arp_status;
-		}
+		if (arp_status != 0)
+			return dnsmasq_generated_files_snapshot_restore_preserving_primary(
+				&static_hosts_snapshot, arp_status, "restart ARP snapshot");
 	}
 
 	stop_status = stop_dns_dhcpd_locked_with_snapshot(&previous_ethers, 0);

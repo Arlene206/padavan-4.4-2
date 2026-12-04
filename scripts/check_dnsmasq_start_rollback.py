@@ -93,6 +93,10 @@ snapshot_restore = compact(body(
     SERVICES,
     "static int\ndnsmasq_generated_files_snapshot_restore(",
 ))
+restore_primary = compact(body(
+    SERVICES,
+    "static int\ndnsmasq_generated_files_snapshot_restore_preserving_primary(",
+))
 snapshot_commit = compact(body(
     SERVICES,
     "static void\ndnsmasq_generated_files_snapshot_commit(",
@@ -124,8 +128,17 @@ assert "test_snapshot_set_supports_five_generated_outputs" in (
 assert "test_snapshot_set_supports_five_generated_outputs(directory);" in (
     (RC / "tests/dnsmasq_file.c").read_text()
 )
+assert "dnsmasq_primary_error_errno(int primary_status, int primary_errno)" in POLICY
+assert "assert(dnsmasq_primary_error_errno(ENOENT, 0) == ENOENT);" in TEST
+assert "dnsmasq_primary_error_errno(primary_status, errno)" in restore_primary
+assert "dnsmasq_generated_files_snapshot_restore(snapshot)" in restore_primary
+assert "if (rollback_status != 0)" in restore_primary
+assert "primary=%d rollback=%d" in restore_primary
+assert restore_primary.index("dnsmasq_generated_files_snapshot_restore(snapshot)") < restore_primary.index("errno = primary_errno;") < restore_primary.index("return primary_status;")
 
 start = compact(body(SERVICES, "int\nstart_dns_dhcpd_locked(int is_ap_mode)"))
+assert start.count("dnsmasq_generated_files_snapshot_restore_preserving_primary(") == 3
+assert "dnsmasq_generated_files_snapshot_restore(&static_hosts_snapshot)" not in start
 assert start.index("errno = 0;") < start.index('eval("/usr/sbin/dnsmasq")')
 assert "status = dnsmasq_confirm_started(launch_status)" in start
 assert "status = dnsmasq_rollback_failed_start(" in start
@@ -140,6 +153,8 @@ assert start.index("dnsmasq_rollback_failed_start(") < start_success_commit
 assert start.index("dnsmasq_confirm_started(launch_status)") < start_success_commit
 
 restart = compact(body(SERVICES, "static int\nrestart_dhcpd_locked(void)"))
+assert restart.count("dnsmasq_generated_files_snapshot_restore_preserving_primary(") == 3
+assert "dnsmasq_generated_files_snapshot_restore(&static_hosts_snapshot)" not in restart
 assert restart.index("arpbind_ethers_snapshot_read(&previous_ethers)") < restart.index(
     "prepare_dns_dhcpd(is_ap_mode, &service_enabled)"
 )
