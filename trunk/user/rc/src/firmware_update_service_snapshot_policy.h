@@ -178,6 +178,8 @@ firmware_update_usb_printer_restore_postcondition_status(
 		return 0;
 	if (device_presence == PROCESS_PRESENCE_UNKNOWN)
 		return scan_error > 0 ? scan_error : EIO;
+	if (device_presence != PROCESS_PRESENCE_RUNNING)
+		return EIO;
 	return firmware_update_service_restore_postcondition_status(
 		0, daemon_presence, scan_error);
 }

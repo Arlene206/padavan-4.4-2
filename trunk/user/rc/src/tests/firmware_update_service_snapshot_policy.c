@@ -978,6 +978,8 @@ test_usb_printer_restore_postcondition_handles_device_removal(void)
 		0, PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_ABSENT, 0) == EIO);
 	assert(firmware_update_usb_printer_restore_postcondition_status(
 		0, (enum process_presence)99, PROCESS_PRESENCE_ABSENT, 0) == EIO);
+	assert(firmware_update_usb_printer_restore_postcondition_status(
+		0, (enum process_presence)99, PROCESS_PRESENCE_RUNNING, 0) == EIO);
 }
 
 int
