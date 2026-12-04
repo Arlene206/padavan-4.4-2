@@ -27,6 +27,7 @@
 #include <fcntl.h>
 
 #include "rc.h"
+#include <nvram_linux.h>
 #include <process_inventory.h>
 #include "process_presence_start_policy.h"
 #include "vpn_client_restart_policy.h"
@@ -1272,56 +1273,22 @@ restore_dns_from_vpnc(void)
 /* NVRAM getter pointers may share a cache buffer; copy before the next read.
  * Missing string keys keep the legacy empty-value behavior. */
 static int
-vpn_client_read_string_setting_checked(const char *name,
-                                        char *destination,
-                                        size_t destination_size)
+vpn_client_route_nvram_begin(void *context)
 {
-    char *value = NULL;
-    int api_result, saved_errno, status;
-
-    if (!name || !destination || destination_size == 0) {
-        errno = EINVAL;
-        return EINVAL;
-    }
-    errno = 0;
-    api_result = nvram_get_checked(name, &value);
-    saved_errno = errno;
-    status = vpn_client_nvram_copy_status(
-        api_result, saved_errno, value, destination, destination_size);
-    if (status != 0) {
-        errno = status;
-        logmessage(VPNC_LOG_NAME,
-                   "cannot read VPN route setting %s (status=%d)",
-                   name, status);
-    }
-    return status;
+	return nvram_transaction_begin((struct nvram_transaction *)context);
 }
 
 static int
-vpn_client_read_match_setting_checked(const char *name,
-                                      const char *expected,
-                                      int default_match, int *matches)
+vpn_client_route_nvram_get(void *context, const char *name, char **value)
 {
-    char *value = NULL;
-    int api_result, saved_errno, status;
+	return nvram_transaction_get((struct nvram_transaction *)context,
+				     name, value);
+}
 
-    if (!name || !expected || !matches ||
-        (default_match != 0 && default_match != 1)) {
-        errno = EINVAL;
-        return EINVAL;
-    }
-    errno = 0;
-    api_result = nvram_get_checked(name, &value);
-    saved_errno = errno;
-    status = vpn_client_nvram_match_status(
-        api_result, saved_errno, value, expected, default_match, matches);
-    if (status != 0) {
-        errno = status;
-        logmessage(VPNC_LOG_NAME,
-                   "cannot read VPN route selector %s (status=%d)",
-                   name, status);
-    }
-    return status;
+static int
+vpn_client_route_nvram_end(void *context)
+{
+	return nvram_transaction_end((struct nvram_transaction *)context);
 }
 
 static int
@@ -1329,35 +1296,55 @@ vpn_client_route_lease_build_record(
 	const char *ifname, const char *gateway,
 	struct vpn_client_route_lease_record *record)
 {
+	struct nvram_transaction transaction;
+	struct vpn_client_nvram_snapshot_field fields[5];
+	char default_gateway[8];
 	char remote_network[VPN_CLIENT_ROUTE_IPV4_SIZE];
 	char remote_netmask[VPN_CLIENT_ROUTE_IPV4_SIZE];
-	char local_address[VPN_CLIENT_ROUTE_IPV4_SIZE];
-	char local_netmask[VPN_CLIENT_ROUTE_IPV4_SIZE];
-	int status, use_default_gateway = 0, remote_configured = 0;
+	char local_address[64];
+	char local_netmask[64];
+	int status, remote_configured = 0;
 
 	if (!record || !vpn_client_callback_interface_is_valid(ifname) ||
-	    !vpn_client_route_lease_ipv4_valid(gateway))
+	    !vpn_client_route_lease_ipv4_valid(gateway)) {
+		errno = EINVAL;
 		return EINVAL;
+	}
 	memset(record, 0, sizeof(*record));
 	snprintf(record->ifname, sizeof(record->ifname), "%s", ifname);
 	snprintf(record->gateway, sizeof(record->gateway), "%s", gateway);
 	snprintf(record->remote_network, sizeof(record->remote_network), "0.0.0.0");
 	snprintf(record->remote_netmask, sizeof(record->remote_netmask), "0.0.0.0");
 
-	status = vpn_client_read_match_setting_checked(
-		"vpnc_dgw", "1", 0, &use_default_gateway);
-	if (status != 0)
-		return status;
-	record->default_route = use_default_gateway ? 1U : 0U;
+	fields[0].name = "vpnc_dgw";
+	fields[0].destination = default_gateway;
+	fields[0].destination_size = sizeof(default_gateway);
+	fields[1].name = "vpnc_rnet";
+	fields[1].destination = remote_network;
+	fields[1].destination_size = sizeof(remote_network);
+	fields[2].name = "vpnc_rmsk";
+	fields[2].destination = remote_netmask;
+	fields[2].destination_size = sizeof(remote_netmask);
+	fields[3].name = "lan_ipaddr";
+	fields[3].destination = local_address;
+	fields[3].destination_size = sizeof(local_address);
+	fields[4].name = "lan_netmask";
+	fields[4].destination = local_netmask;
+	fields[4].destination_size = sizeof(local_netmask);
 
-	status = vpn_client_read_string_setting_checked(
-		"vpnc_rnet", remote_network, sizeof(remote_network));
-	if (status != 0)
+	status = vpn_client_nvram_copy_snapshot(
+		fields, (unsigned int)(sizeof(fields) / sizeof(fields[0])),
+		vpn_client_route_nvram_begin, vpn_client_route_nvram_get,
+		vpn_client_route_nvram_end, &transaction);
+	if (status != 0) {
+		errno = status;
+		logmessage(VPNC_LOG_NAME,
+			   "cannot snapshot VPN client route configuration (status=%d)",
+			   status);
 		return status;
-	status = vpn_client_read_string_setting_checked(
-		"vpnc_rmsk", remote_netmask, sizeof(remote_netmask));
-	if (status != 0)
-		return status;
+	}
+	record->default_route = strcmp(default_gateway, "1") == 0 ? 1U : 0U;
+
 	status = vpn_client_route_lease_remote_config_status(
 		remote_network, remote_netmask, &remote_configured);
 	if (status != 0) {
@@ -1367,18 +1354,12 @@ vpn_client_route_lease_build_record(
 	if (!remote_configured)
 		return 0;
 
-	status = vpn_client_read_string_setting_checked(
-		"lan_ipaddr", local_address, sizeof(local_address));
-	if (status != 0)
+	status = vpn_client_route_lease_lan_config_status(
+		local_address, local_netmask);
+	if (status != 0) {
+		errno = status;
 		return status;
-	status = vpn_client_read_string_setting_checked(
-		"lan_netmask", local_netmask, sizeof(local_netmask));
-	if (status != 0)
-		return status;
-	if (!vpn_client_route_lease_ipv4_valid(local_address) ||
-	    !vpn_client_route_lease_ipv4_valid(local_netmask))
-		return EINVAL;
-
+	}
 	if (!is_same_subnet2(remote_network, local_address,
 			     remote_netmask, local_netmask)) {
 		record->remote_route = 1U;

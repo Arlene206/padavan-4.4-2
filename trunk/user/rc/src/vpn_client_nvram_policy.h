@@ -327,4 +327,82 @@ vpn_client_nvram_clear_runtime_state(vpn_client_nvram_set_fn set_value,
         set_value, context);
 }
 
+
+typedef int (*vpn_client_nvram_transaction_fn)(void *context);
+typedef int (*vpn_client_nvram_get_fn)(void *context,
+                                       const char *name, char **value);
+
+struct vpn_client_nvram_snapshot_field {
+    const char *name;
+    char *destination;
+    size_t destination_size;
+};
+
+/*
+ * Read related VPN routing settings under one NVRAM lock. Cache-backed values
+ * are copied before the next get; any read or close failure invalidates the
+ * complete tuple so callers cannot activate routes from a mixed generation.
+ */
+static inline int
+vpn_client_nvram_copy_snapshot(
+    const struct vpn_client_nvram_snapshot_field *fields,
+    unsigned int count,
+    vpn_client_nvram_transaction_fn begin_transaction,
+    vpn_client_nvram_get_fn get_value,
+    vpn_client_nvram_transaction_fn end_transaction,
+    void *context)
+{
+    unsigned int i;
+    int api_result, saved_errno, status, end_status;
+
+    if (!fields || count == 0 || !begin_transaction || !get_value ||
+        !end_transaction)
+        return EINVAL;
+    for (i = 0; i < count; ++i) {
+        if (!fields[i].name || !fields[i].name[0] ||
+            !fields[i].destination || fields[i].destination_size == 0)
+            return EINVAL;
+    }
+    for (i = 0; i < count; ++i)
+        fields[i].destination[0] = '\0';
+
+    errno = 0;
+    api_result = begin_transaction(context);
+    saved_errno = errno;
+    status = vpn_client_nvram_write_status(api_result, saved_errno);
+    if (status != 0)
+        goto failed;
+
+    status = 0;
+    for (i = 0; i < count; ++i) {
+        char *value = NULL;
+
+        errno = 0;
+        api_result = get_value(context, fields[i].name, &value);
+        saved_errno = errno;
+        status = vpn_client_nvram_copy_status(
+            api_result, saved_errno, value,
+            fields[i].destination, fields[i].destination_size);
+        if (status != 0)
+            break;
+    }
+
+    errno = 0;
+    api_result = end_transaction(context);
+    saved_errno = errno;
+    end_status = vpn_client_nvram_write_status(api_result, saved_errno);
+    if (status == 0)
+        status = end_status;
+    if (status != 0)
+        goto failed;
+
+    return 0;
+
+failed:
+    for (i = 0; i < count; ++i)
+        fields[i].destination[0] = '\0';
+    errno = status > 0 ? status : EIO;
+    return errno;
+}
+
 #endif /* VPN_CLIENT_NVRAM_POLICY_H */

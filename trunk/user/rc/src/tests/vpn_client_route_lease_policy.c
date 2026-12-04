@@ -146,6 +146,28 @@ test_remote_route_configuration_requires_a_valid_pair(void)
 }
 
 static void
+test_lan_route_snapshot_requires_a_contiguous_local_netmask(void)
+{
+	assert(vpn_client_route_lease_lan_config_status(
+		"192.168.1.1", "255.255.255.0") == 0);
+
+	errno = 0;
+	assert(vpn_client_route_lease_lan_config_status(
+		"192.168.1.1", "255.0.255.0") == EINVAL);
+	assert(errno == EINVAL);
+
+	errno = 0;
+	assert(vpn_client_route_lease_lan_config_status(
+		"192.168.1.999", "255.255.255.0") == EINVAL);
+	assert(errno == EINVAL);
+
+	errno = 0;
+	assert(vpn_client_route_lease_lan_config_status(
+		"192.168.1.1", "255.255.0.255") == EINVAL);
+	assert(errno == EINVAL);
+}
+
+static void
 test_route_lease_apply_replays_exact_route_intents(void)
 {
 	struct vpn_client_route_lease_record record;
@@ -208,6 +230,7 @@ main(void)
 	test_route_lease_format_parse_round_trip();
 	test_route_lease_rejects_malformed_or_unsafe_records();
 	test_remote_route_configuration_requires_a_valid_pair();
+	test_lan_route_snapshot_requires_a_contiguous_local_netmask();
 	test_route_lease_apply_replays_exact_route_intents();
 	test_route_lease_supports_default_only_sessions();
 	puts("VPN client persistent route lease policy: PASS");

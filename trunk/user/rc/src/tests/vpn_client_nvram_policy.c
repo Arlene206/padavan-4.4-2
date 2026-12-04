@@ -355,6 +355,255 @@ test_invalid_sequence_does_not_write(void)
     assert(fake.calls == 0);
 }
 
+
+#define SNAPSHOT_FIELD_COUNT 3
+
+struct snapshot_fake {
+    char backing[SNAPSHOT_FIELD_COUNT][32];
+    char captured[SNAPSHOT_FIELD_COUNT][32];
+    char cache[32];
+    const char *names[SNAPSHOT_FIELD_COUNT];
+    int present[SNAPSHOT_FIELD_COUNT];
+    int begin_error;
+    int read_error_index;
+    int read_error;
+    int end_error;
+    int mutate_after_first_read;
+    int begin_calls;
+    int end_calls;
+    int get_calls;
+    int locked;
+};
+
+static void
+reset_snapshot_fake(struct snapshot_fake *fake)
+{
+    memset(fake, 0, sizeof(*fake));
+    fake->names[0] = "vpnc_dgw";
+    fake->names[1] = "vpnc_rnet";
+    fake->names[2] = "lan_ipaddr";
+    strcpy(fake->backing[0], "1");
+    strcpy(fake->backing[1], "10.20.0.0");
+    strcpy(fake->backing[2], "192.168.1.1");
+    fake->present[0] = 1;
+    fake->present[1] = 1;
+    fake->present[2] = 1;
+    fake->read_error_index = -1;
+    fake->read_error = EACCES;
+}
+
+static int
+snapshot_begin(void *context)
+{
+    struct snapshot_fake *fake = (struct snapshot_fake *)context;
+    unsigned int i;
+
+    ++fake->begin_calls;
+    if (fake->begin_error != 0) {
+        errno = fake->begin_error;
+        return -1;
+    }
+    for (i = 0; i < SNAPSHOT_FIELD_COUNT; ++i)
+        snprintf(fake->captured[i], sizeof(fake->captured[i]), "%s",
+                 fake->backing[i]);
+    fake->locked = 1;
+    return 0;
+}
+
+static int
+snapshot_get(void *context, const char *name, char **value)
+{
+    struct snapshot_fake *fake = (struct snapshot_fake *)context;
+    int i;
+
+    assert(fake->locked);
+    assert(value != NULL);
+    ++fake->get_calls;
+    for (i = 0; i < SNAPSHOT_FIELD_COUNT; ++i)
+        if (strcmp(name, fake->names[i]) == 0)
+            break;
+    assert(i < SNAPSHOT_FIELD_COUNT);
+
+    if (i == fake->read_error_index) {
+        *value = NULL;
+        errno = fake->read_error;
+        return -1;
+    }
+    if (!fake->present[i]) {
+        *value = NULL;
+        return 0;
+    }
+
+    snprintf(fake->cache, sizeof(fake->cache), "%s", fake->captured[i]);
+    *value = fake->cache;
+
+    /* Simulate a writer changing every backing value during this read set. */
+    if (fake->mutate_after_first_read && fake->get_calls == 1) {
+        strcpy(fake->backing[0], "0");
+        strcpy(fake->backing[1], "198.51.100.0");
+        strcpy(fake->backing[2], "10.0.0.1");
+    }
+    return 1;
+}
+
+static int
+snapshot_end(void *context)
+{
+    struct snapshot_fake *fake = (struct snapshot_fake *)context;
+
+    ++fake->end_calls;
+    fake->locked = 0;
+    if (fake->end_error != 0) {
+        errno = fake->end_error;
+        return -1;
+    }
+    return 0;
+}
+
+static void
+test_snapshot_copies_one_locked_generation_before_cache_reuse(void)
+{
+    struct snapshot_fake fake;
+    struct vpn_client_nvram_snapshot_field fields[SNAPSHOT_FIELD_COUNT];
+    char default_gateway[8], remote_network[16], lan_address[16];
+
+    reset_snapshot_fake(&fake);
+    fake.mutate_after_first_read = 1;
+    fields[0].name = "vpnc_dgw";
+    fields[0].destination = default_gateway;
+    fields[0].destination_size = sizeof(default_gateway);
+    fields[1].name = "vpnc_rnet";
+    fields[1].destination = remote_network;
+    fields[1].destination_size = sizeof(remote_network);
+    fields[2].name = "lan_ipaddr";
+    fields[2].destination = lan_address;
+    fields[2].destination_size = sizeof(lan_address);
+
+    assert(vpn_client_nvram_copy_snapshot(
+        fields, SNAPSHOT_FIELD_COUNT, snapshot_begin,
+        snapshot_get, snapshot_end, &fake) == 0);
+    assert(fake.begin_calls == 1 && fake.get_calls == SNAPSHOT_FIELD_COUNT);
+    assert(fake.end_calls == 1 && !fake.locked);
+    assert(strcmp(default_gateway, "1") == 0);
+    assert(strcmp(remote_network, "10.20.0.0") == 0);
+    assert(strcmp(lan_address, "192.168.1.1") == 0);
+    assert(strcmp(fake.backing[0], "0") == 0);
+    assert(strcmp(fake.backing[1], "198.51.100.0") == 0);
+    assert(strcmp(fake.backing[2], "10.0.0.1") == 0);
+}
+
+static void
+test_snapshot_missing_keys_keep_empty_default(void)
+{
+    struct snapshot_fake fake;
+    struct vpn_client_nvram_snapshot_field fields[SNAPSHOT_FIELD_COUNT];
+    char first[8], second[16], third[16];
+
+    reset_snapshot_fake(&fake);
+    fake.present[1] = 0;
+    fields[0].name = "vpnc_dgw";
+    fields[0].destination = first;
+    fields[0].destination_size = sizeof(first);
+    fields[1].name = "vpnc_rnet";
+    fields[1].destination = second;
+    fields[1].destination_size = sizeof(second);
+    fields[2].name = "lan_ipaddr";
+    fields[2].destination = third;
+    fields[2].destination_size = sizeof(third);
+
+    assert(vpn_client_nvram_copy_snapshot(
+        fields, SNAPSHOT_FIELD_COUNT, snapshot_begin,
+        snapshot_get, snapshot_end, &fake) == 0);
+    assert(strcmp(first, "1") == 0);
+    assert(second[0] == '\0');
+    assert(strcmp(third, "192.168.1.1") == 0);
+    assert(fake.end_calls == 1);
+}
+
+static void
+test_snapshot_read_failure_closes_and_invalidates_complete_tuple(void)
+{
+    struct snapshot_fake fake;
+    struct vpn_client_nvram_snapshot_field fields[SNAPSHOT_FIELD_COUNT];
+    char first[8] = "stale", second[16] = "stale", third[16] = "stale";
+
+    reset_snapshot_fake(&fake);
+    fake.read_error_index = 1;
+    fields[0].name = "vpnc_dgw";
+    fields[0].destination = first;
+    fields[0].destination_size = sizeof(first);
+    fields[1].name = "vpnc_rnet";
+    fields[1].destination = second;
+    fields[1].destination_size = sizeof(second);
+    fields[2].name = "lan_ipaddr";
+    fields[2].destination = third;
+    fields[2].destination_size = sizeof(third);
+
+    assert(vpn_client_nvram_copy_snapshot(
+        fields, SNAPSHOT_FIELD_COUNT, snapshot_begin,
+        snapshot_get, snapshot_end, &fake) == EACCES);
+    assert(fake.begin_calls == 1 && fake.get_calls == 2);
+    assert(fake.end_calls == 1 && !fake.locked);
+    assert(first[0] == '\0' && second[0] == '\0' && third[0] == '\0');
+}
+
+static void
+test_snapshot_begin_and_close_failures_are_reported_and_invalidated(void)
+{
+    struct snapshot_fake fake;
+    struct vpn_client_nvram_snapshot_field fields[SNAPSHOT_FIELD_COUNT];
+    char first[8] = "stale", second[16] = "stale", third[16] = "stale";
+
+    reset_snapshot_fake(&fake);
+    fake.begin_error = EBUSY;
+    fields[0].name = "vpnc_dgw";
+    fields[0].destination = first;
+    fields[0].destination_size = sizeof(first);
+    fields[1].name = "vpnc_rnet";
+    fields[1].destination = second;
+    fields[1].destination_size = sizeof(second);
+    fields[2].name = "lan_ipaddr";
+    fields[2].destination = third;
+    fields[2].destination_size = sizeof(third);
+    assert(vpn_client_nvram_copy_snapshot(
+        fields, SNAPSHOT_FIELD_COUNT, snapshot_begin,
+        snapshot_get, snapshot_end, &fake) == EBUSY);
+    assert(fake.begin_calls == 1 && fake.get_calls == 0 && fake.end_calls == 0);
+    assert(first[0] == '\0' && second[0] == '\0' && third[0] == '\0');
+
+    reset_snapshot_fake(&fake);
+    fake.end_error = ENOSPC;
+    assert(vpn_client_nvram_copy_snapshot(
+        fields, SNAPSHOT_FIELD_COUNT, snapshot_begin,
+        snapshot_get, snapshot_end, &fake) == ENOSPC);
+    assert(fake.begin_calls == 1 && fake.get_calls == SNAPSHOT_FIELD_COUNT);
+    assert(fake.end_calls == 1 && !fake.locked);
+    assert(first[0] == '\0' && second[0] == '\0' && third[0] == '\0');
+}
+
+static void
+test_snapshot_rejects_invalid_fields_before_locking(void)
+{
+    struct snapshot_fake fake;
+    struct vpn_client_nvram_snapshot_field fields[SNAPSHOT_FIELD_COUNT];
+    char first[8], third[16];
+
+    reset_snapshot_fake(&fake);
+    fields[0].name = "vpnc_dgw";
+    fields[0].destination = first;
+    fields[0].destination_size = sizeof(first);
+    fields[1].name = "vpnc_rnet";
+    fields[1].destination = NULL;
+    fields[1].destination_size = 16;
+    fields[2].name = "lan_ipaddr";
+    fields[2].destination = third;
+    fields[2].destination_size = sizeof(third);
+    assert(vpn_client_nvram_copy_snapshot(
+        fields, SNAPSHOT_FIELD_COUNT, snapshot_begin,
+        snapshot_get, snapshot_end, &fake) == EINVAL);
+    assert(fake.begin_calls == 0 && fake.get_calls == 0 && fake.end_calls == 0);
+}
+
 int
 main(void)
 {
@@ -368,6 +617,11 @@ main(void)
     test_boolean_read_status_preserves_legacy_defaults_and_rejects_invalid_values();
     test_runtime_clear_publishes_dns_domain_and_state_in_order();
     test_domain_snapshot_clear_publishes_empty_value_and_reports_failure();
+    test_snapshot_copies_one_locked_generation_before_cache_reuse();
+    test_snapshot_missing_keys_keep_empty_default();
+    test_snapshot_read_failure_closes_and_invalidates_complete_tuple();
+    test_snapshot_begin_and_close_failures_are_reported_and_invalidated();
+    test_snapshot_rejects_invalid_fields_before_locking();
     test_runtime_clear_stops_at_first_failed_write();
     test_invalid_sequence_does_not_write();
     puts("VPN client runtime NVRAM fail-closed policy regression: PASS");

@@ -50,6 +50,19 @@ vpn_client_route_lease_ipv4_netmask_valid(const char *value)
 	return (mask | (mask - 1U)) == 0xffffffffU;
 }
 
+/* LAN addresses used for subnet overlap must have a contiguous mask. */
+static inline int
+vpn_client_route_lease_lan_config_status(const char *address,
+                                         const char *netmask)
+{
+	if (!vpn_client_route_lease_ipv4_valid(address) ||
+	    !vpn_client_route_lease_ipv4_netmask_valid(netmask)) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	return 0;
+}
+
 /* A missing remote subnet is optional only when both selectors are empty.
  * Partial or malformed pairs must not be mistaken for 'no route'. */
 static inline int

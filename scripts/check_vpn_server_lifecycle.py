@@ -1289,6 +1289,43 @@ require("vpn_client_nvram_read_int_status" in
         "test_integer_read_status_preserves_defaults_and_checks_bounds" in
         (ROOT / "trunk/user/rc/src/tests/vpn_client_nvram_policy.c").read_text(),
         "VPN client transaction selector parser lacks bounded integer regression")
+
+client_route_builder=body(vpn_client,
+    "static int\\nvpn_client_route_lease_build_record(")
+route_nvram_begin=body(vpn_client,
+    "static int\\nvpn_client_route_nvram_begin(")
+route_nvram_get=body(vpn_client,
+    "static int\\nvpn_client_route_nvram_get(")
+route_nvram_end=body(vpn_client,
+    "static int\\nvpn_client_route_nvram_end(")
+ordered(client_route_builder, [
+    "vpn_client_nvram_copy_snapshot(",
+    '"vpnc_dgw"',
+    '"vpnc_rnet"',
+    '"vpnc_rmsk"',
+    '"lan_ipaddr"',
+    '"lan_netmask"',
+    "vpn_client_route_lease_remote_config_status(",
+    "if (!remote_configured)",
+    "vpn_client_route_lease_lan_config_status(",
+    "is_same_subnet2("
+], "VPN client route settings must use one checked NVRAM generation")
+require("nvram_transaction_begin((struct nvram_transaction *)context)" in
+        route_nvram_begin and
+        "nvram_transaction_get((struct nvram_transaction *)context" in
+        route_nvram_get and
+        "nvram_transaction_end((struct nvram_transaction *)context)" in
+        route_nvram_end,
+        "VPN client route snapshot adapters must bind to NVRAM begin/get/end")
+require("vpn_client_route_lease_lan_config_status" in
+        (ROOT / "trunk/user/rc/src/vpn_client_route_lease_policy.h").read_text() and
+        "test_lan_route_snapshot_requires_a_contiguous_local_netmask" in
+        (ROOT / "trunk/user/rc/src/tests/vpn_client_route_lease_policy.c").read_text(),
+        "VPN client LAN route mask must be contiguous and have a regression")
+require("vpn_client_read_string_setting_checked" not in vpn_client and
+        "vpn_client_read_match_setting_checked" not in vpn_client,
+        "VPN client route setup must not regress to independent NVRAM reads")
+
 require("vpn_client_restart_should_attempt_restore_shared_xl2tpd" in
         (ROOT / "trunk/user/rc/src/vpn_client_restart_policy.h").read_text() and
         "test_client_shared_xl2tpd_restore_is_attempted_when_dependency_read_fails" in
