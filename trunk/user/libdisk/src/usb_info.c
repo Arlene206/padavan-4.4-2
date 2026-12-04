@@ -627,6 +627,7 @@ usb_info_t *get_usb_info(void)
 	while (fgets(line, sizeof(line), fp)) {
 		char *ptr;
 		int id_parent;
+		unsigned long parent_value, port_value, devnum_value;
 
 		/* A full buffer without a record terminator is not a complete row. */
 		if (!strchr(line, '\n') && !feof(fp)) {
@@ -649,8 +650,24 @@ usb_info_t *get_usb_info(void)
 		switch (line[0])
 		{
 		case 'T':
-			/* skip internal hubs */
-			id_parent = get_param_int(line, "Prnt=", 10, 0);
+			if (usb_inventory_parse_unsigned_field(
+				    line, "Prnt=", 10, INT_MAX, &parent_value) != 0 ||
+			    usb_inventory_parse_unsigned_field(
+				    line, "Port=", 10, INT_MAX, &port_value) != 0 ||
+				    usb_inventory_parse_unsigned_field(
+				    line, "Dev#=", 10, INT_MAX, &devnum_value) != 0) {
+				read_error = 1;
+				snapshot_errno = errno ? errno : EPROTO;
+				break;
+			}
+			id_parent = (int)parent_value;
+			/* Only root-hub ports 0 and 1 map to the board's two USB ports. */
+			if (id_parent == 1 && port_value > 1) {
+				read_error = 1;
+				snapshot_errno = EPROTO;
+				break;
+			}
+			/* Skip internal hubs after validating their topology fields. */
 			if (id_parent == 0) {
 				new_dev = NULL;
 				continue;
@@ -665,8 +682,8 @@ usb_info_t *get_usb_info(void)
 			memset(new_dev, 0, sizeof(usb_info_t));
 			new_dev->dev_type = DEVICE_TYPE_UNKNOWN;
 			new_dev->id_parent = id_parent;
-			new_dev->id_port = get_param_int(line, "Port=", 10, 0);
-			new_dev->id_devnum = get_param_int(line, "Dev#=", 10, 0);
+			new_dev->id_port = (int)port_value;
+			new_dev->id_devnum = (int)devnum_value;
 			new_dev->port_speed = get_param_int(line, "Spd=", 10, 0);
 			if (id_parent == 1) {
 #if BOARD_USB_PORT_SWAP

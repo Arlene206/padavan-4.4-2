@@ -3,6 +3,7 @@
 
 #include <errno.h>
 #include <stddef.h>
+#include <string.h>
 #include <sys/types.h>
 
 /*
@@ -43,6 +44,77 @@ usb_inventory_readlink_result_is_valid(ssize_t length, size_t buffer_size,
 	}
 	errno = 0;
 	return 1;
+}
+
+/*
+ * Parse one USB bus integer field without accepting absent, duplicated,
+ * partially numeric or overflowing values. Values are decimal or hexadecimal
+ * and terminate at whitespace.
+ */
+static inline int
+usb_inventory_parse_unsigned_field(const char *line, const char *field,
+                                    unsigned int base, unsigned long maximum,
+                                    unsigned long *value)
+{
+	const char *p, *match = NULL;
+	size_t field_length;
+	unsigned long parsed = 0;
+	unsigned int digits = 0;
+
+	if (!line || !field || !*field || !value ||
+	    (base != 10 && base != 16)) {
+		errno = EINVAL;
+		return -1;
+	}
+	field_length = strlen(field);
+	for (p = line; *p; ++p) {
+		if ((p == line || p[-1] == ' ' || p[-1] == '\t') &&
+		    strncmp(p, field, field_length) == 0) {
+			if (match) {
+				errno = EPROTO;
+				return -1;
+			}
+			match = p;
+		}
+	}
+	if (!match) {
+		errno = EPROTO;
+		return -1;
+	}
+
+	p = match + field_length;
+	while (*p == ' ' || *p == '\t')
+		++p;
+	for (; *p; ++p) {
+		unsigned int digit;
+
+		if (*p >= '0' && *p <= '9')
+			digit = (unsigned int)(*p - '0');
+		else if (base == 16 && *p >= 'a' && *p <= 'f')
+			digit = (unsigned int)(*p - 'a') + 10;
+		else if (base == 16 && *p >= 'A' && *p <= 'F')
+			digit = (unsigned int)(*p - 'A') + 10;
+		else
+			break;
+		if (digit >= base) {
+			errno = EPROTO;
+			return -1;
+		}
+		if ((unsigned long)digit > maximum ||
+		    parsed > (maximum - (unsigned long)digit) / base) {
+			errno = ERANGE;
+			return -1;
+		}
+		parsed = parsed * base + digit;
+		++digits;
+	}
+	if (digits == 0 || (*p && *p != ' ' && *p != '\t')) {
+		errno = EPROTO;
+		return -1;
+	}
+	*value = parsed;
+	errno = 0;
+	return 0;
 }
 
 #endif
