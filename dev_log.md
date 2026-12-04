@@ -1,3 +1,9 @@
+## 2026-12-04 — Reject unterminated firewall snapshot callback output
+
+- `firewall_restore_transaction_apply()` initialized only `snapshot_path[0]` before invoking its snapshot callback, then called the `strlen()`-based safe-path validator. A callback that filled all 256 bytes without NUL termination could trigger an out-of-bounds read; unsafe success output could leave an artifact unknown to retry/reset protection.
+- Poison the complete output buffer, require a NUL within its declared capacity using `memchr()`, and only then run path validation. A non-empty unsafe path or successful callback without a valid path now sets `cleanup_failed` and `cleanup_untracked`, preventing unsafe unlink attempts and transaction reset.
+- Added regressions for a fully overwritten nonterminated buffer and an unsafe successful path. Both assert no firewall command or unsafe remove is attempted and reset remains blocked.
+
 ## 2026-12-04 — Persist paired Ralink dat and SKU-link publication
 
 - The dat contents were fsynced before atomic rename, and the SKU symlink was renamed from its staging directory, but no shared-parent directory fsync followed the pair. Returning a durability error directly after the dat rename would be unsafe because the previous caller rollback could restore only the SKU link while leaving the new dat installed.

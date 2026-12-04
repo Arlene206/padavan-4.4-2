@@ -4,26 +4,27 @@ Continue main-only engineering with small atomic production fixes, focused regre
 
 ## Current repository state
 
-- Main before the Ralink durability slice: 0aa8590a1882eaf8ac3f80602c1b8a5780486dc1. PID 1 production source SHA 0a7712c9fd348d99d58c2e40dd54bd7ba17e08c5 passed XY-C1 #47343719447: Build, TRX verification and artifact upload (artifact #15846558294, 12,926,195 bytes).
-- Follow-up contract/docs SHA 0aa8590a1882eaf8ac3f80602c1b8a5780486dc1: PID 1 mdev #47344910490 PASS and HTTPD security #47344910615 PASS. XY-C1 #47344910383 succeeded with firmware Build/TRX/artifact steps skipped because the follow-up changed only embedded source checks and documentation.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807 (read-only); PR #1 remains closed/unmerged.
-- Production source 97da89caa4e07ddc7aa62769df334374cd10960c host Actions all passed; XY-C1 #47341734184 passed Build/TRX/artifact (artifact #15846602608, 12,925,692 bytes).
-- No physical-router L4 test has been performed.
+- Main before this firewall transaction slice: 919be4d857a01c88677e1babb72e7895e157f615. Ralink paired `.dat`/SKU durability commit `919be4d857a01c88677e1babb72e7895e157f615` passed exact Ralink config workflow #47346581361, including ASan/UBSan config test, MII policy regression and production source checker.
+- On exact SHA `919be4d`, HTTPD security #47346581428, PID1 mdev #47346581658, Process lifecycle #47346582193, NVRAM audit #47346581621, Ralink DMA RX #47346581662, AP/router #47346581561 and wireless radio #47346581578 were queued at last poll; XY-C1 #47346581694 was running. Poll before claiming broader L3.
+- PID1 production source `0a7712c9fd348d99d58c2e40dd54bd7ba17e08c5` passed XY-C1 #47343719447 Build/TRX/artifact (artifact #15846558294, 12,926,195 bytes); follow-up contract mdev #47344910490 and HTTPD #47344910615 passed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only); PR #1 remains closed/unmerged. Physical hardware L4 is NOT VERIFIED.
 
 ## Active task
 
-Close the Ralink config/SKU durability gap. The dat file is fsynced before atomic rename; the SKU link is staged and renamed in the same parent directory. A directory-fsync failure after the dat rename must not roll back only the SKU link. The current source change syncs the shared parent after transaction commit or rollback, makes a failed post-publication barrier non-rollbackable, propagates durability uncertainty, and adds a fault-injected regression proving the new dat and new SKU target remain paired.
+Fix the firewall restore transaction's snapshot callback output boundary. The callback receives a fixed 256-byte pathname buffer but the caller initialized only byte zero before calling it, then passed its output to strlen-based path validation. A callback returning success with a full non-NUL-terminated buffer could trigger an out-of-bounds read; an unsafe or missing output path could also leave an artifact untracked without blocking a subsequent reset.
+
+This slice poisons the complete output buffer, bounds-checks for a terminator with memchr before any string validation, and marks non-empty unsafe / successful-but-invalid outputs as untracked cleanup failures. Regressions cover a full unterminated output and an unsafe successful path; neither is applied or unlinked through an unsafe pathname, and reset remains blocked.
 
 ## Exact next actions
 
-1. Inspect exact-head Ralink config Actions: compile/run publication regression, MII policy regression and production source checker.
-2. Confirm XY-C1 firmware Build/TRX/artifact for this production-source SHA.
-3. Once exact checks pass, continue another distinct caller-backed defect. Preserve the frozen backup and no-force-push policy.
+1. Run exact-head firewall-startup-stability ASan/UBSan transaction tests and full workflow.
+2. Poll the previously queued Actions and XY-C1 for parent `919be4d`; validate firmware artifact only against the production-source SHA.
+3. Continue another caller-backed firewall or storage defect without repeating completed Ralink checks.
 
 ## Validation limits
 
-- This Ralink source/test/checker change and handoff update are in one atomic commit; exact-head Actions are pending.
-- Hardware wireless L4 remains NOT VERIFIED.
+- This firewall transaction source/test/docs slice requires exact-head host Actions.
+- Hardware firewall and router L4 remain NOT VERIFIED.
 
 ## Historical note
 

@@ -268,7 +268,8 @@ firewall_restore_transaction_apply(firewall_restore_transaction_t *tx,
 				   firewall_restore_remove_fn remove_fn,
 				   void *context)
 {
-	int index;
+	int index, snapshot_status, snapshot_path_terminated;
+	int snapshot_path_safe, snapshot_untracked;
 	char snapshot_path[FIREWALL_RESTORE_TX_PATH_SIZE];
 	size_t i;
 
@@ -290,10 +291,22 @@ firewall_restore_transaction_apply(firewall_restore_transaction_t *tx,
 			(void)firewall_restore_transaction_abort(tx, command_fn, remove_fn, context);
 			return -1;
 		}
+		/*
+		 * Poison the complete output object before the callback. A callback that
+		 * fills every byte without a terminator must not make strlen() read past
+		 * the buffer or allow a truncated path to be tracked as a real snapshot.
+		 */
+		memset(snapshot_path, 'X', sizeof(snapshot_path));
 		snapshot_path[0] = '\0';
-		if (snapshot_fn(family, table, snapshot_path, sizeof(snapshot_path), context) != 0 ||
-		    !firewall_restore_transaction_path_is_safe(snapshot_path)) {
-			if (firewall_restore_transaction_path_is_safe(snapshot_path)) {
+		snapshot_status = snapshot_fn(family, table, snapshot_path,
+					      sizeof(snapshot_path), context);
+		snapshot_path_terminated =
+			memchr(snapshot_path, '\0', sizeof(snapshot_path)) != NULL;
+		snapshot_path_safe = snapshot_path_terminated &&
+			firewall_restore_transaction_path_is_safe(snapshot_path);
+		snapshot_untracked = 0;
+		if (snapshot_status != 0 || !snapshot_path_safe) {
+			if (snapshot_path_safe) {
 				for (i = 0; i < tx->snapshot_count; ++i)
 					if (strcmp(tx->snapshots[i].path, snapshot_path) == 0)
 						break;
@@ -305,8 +318,15 @@ firewall_restore_transaction_apply(firewall_restore_transaction_t *tx,
 					    remove_fn(snapshot_path, context) != 0)
 						(void)firewall_restore_transaction_retain_cleanup_path(tx, snapshot_path);
 				}
+			} else if (snapshot_path[0] != '\0' || snapshot_status == 0) {
+				/* We cannot safely remove or track this possible callback artifact. */
+				snapshot_untracked = 1;
 			}
 			(void)firewall_restore_transaction_abort(tx, command_fn, remove_fn, context);
+			if (snapshot_untracked) {
+				tx->cleanup_failed = 1;
+				tx->cleanup_untracked = 1;
+			}
 			return -1;
 		}
 		for (i = 0; i < tx->snapshot_count; ++i) {

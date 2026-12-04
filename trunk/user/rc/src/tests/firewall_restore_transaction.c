@@ -15,6 +15,8 @@ typedef struct {
 	char fail_remove_path[FIREWALL_RESTORE_TX_PATH_SIZE];
 	int remove_attempt_count;
 	int partial_snapshot_failure;
+	int unterminated_snapshot;
+	int unsafe_snapshot_success;
 	int rollback_errno, remove_errno;
 } test_context_t;
 
@@ -36,6 +38,18 @@ test_snapshot(const char *family, const char *table, char *path,
 {
 	test_context_t *t = (test_context_t *)context;
 	int n;
+	if (t->unterminated_snapshot) {
+		memcpy(path, "/tmp/", 5);
+		memset(path + 5, 'x', path_size - 5);
+		++t->snapshot_count;
+		return 0;
+	}
+	if (t->unsafe_snapshot_success) {
+		n = snprintf(path, path_size, "/var/tmp/snapshot-%d", t->path_sequence++);
+		assert(n > 0 && (size_t)n < path_size);
+		++t->snapshot_count;
+		return 0;
+	}
 	if (strcmp(t->fail_snapshot_family, family) == 0 &&
 	    strcmp(t->fail_snapshot_table, table) == 0) {
 		if (t->partial_snapshot_failure) {
@@ -362,6 +376,38 @@ test_prepare_reset_preserves_failed_rollback_recovery_set(void)
 }
 
 static void
+test_snapshot_output_contract_fails_closed(void)
+{
+	firewall_restore_transaction_t tx;
+	test_context_t t = {0};
+
+	firewall_restore_transaction_reset(&tx);
+	t.unterminated_snapshot = 1;
+	assert(firewall_restore_transaction_apply(&tx, "iptables", "filter",
+		"/tmp/filter.rules", test_snapshot, test_command, test_remove, &t) == -1);
+	assert(tx.failed && tx.cleanup_failed && tx.cleanup_untracked);
+	assert(firewall_restore_transaction_status(&tx) == EIO);
+	assert(tx.snapshot_count == 0 && tx.cleanup_path_count == 0);
+	assert(t.snapshot_count == 1 && t.apply_count == 0);
+	assert(t.rollback_count == 0 && t.remove_attempt_count == 0);
+	assert(firewall_restore_transaction_prepare_reset(&tx, test_remove, &t) == -1);
+	assert(tx.cleanup_untracked && tx.cleanup_failed);
+
+	firewall_restore_transaction_reset(&tx);
+	memset(&t, 0, sizeof(t));
+	t.unsafe_snapshot_success = 1;
+	assert(firewall_restore_transaction_apply(&tx, "iptables", "filter",
+		"/tmp/filter.rules", test_snapshot, test_command, test_remove, &t) == -1);
+	assert(tx.failed && tx.cleanup_failed && tx.cleanup_untracked);
+	assert(firewall_restore_transaction_status(&tx) == EIO);
+	assert(tx.snapshot_count == 0 && tx.cleanup_path_count == 0);
+	assert(t.snapshot_count == 1 && t.apply_count == 0);
+	assert(t.rollback_count == 0 && t.remove_attempt_count == 0);
+	assert(firewall_restore_transaction_prepare_reset(&tx, test_remove, &t) == -1);
+	assert(tx.cleanup_untracked && tx.cleanup_failed);
+}
+
+static void
 test_untracked_cleanup_failure_blocks_reset(void)
 {
 	firewall_restore_transaction_t tx;
@@ -471,5 +517,6 @@ main(void)
 	test_abort_and_invalid_tokens();
 	test_path_validation_rejects_short_and_non_child_paths();
 	test_untracked_cleanup_failure_blocks_reset();
+	test_snapshot_output_contract_fails_closed();
 	return 0;
 }
