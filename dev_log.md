@@ -1,3 +1,11 @@
+## 2026-12-04 — Repair FTP startup source-contract assertions
+
+- Parent: `d0e938e5aaad8291461ae84af23a8e4f49b7628a`; follow-up to the FTP firewall reconciliation change.
+- Exact-head vsftpd workflow #47277408525: the C regression executable compiled and passed, but the source-contract step failed at Python assertion line 1068. The checker still expected the removed `storage_service_process_presence_changed(before, after)` implementation and compared multi-line policy-test calls as raw single-line strings.
+- Fix: bind assertions to the new `ftp_start_firewall_reconcile_needed()` helper semantics and normalize test source whitespace before matching three-argument cases. No production C behavior changed in this checker-only follow-up.
+- Re-run the vsftpd workflow on this exact commit SHA before treating the FTP task as validated.
+- Beijing date: 2026-12-04 (UTC+8).
+
 ## 2026-12-04 — Avoid FTP firewall rebuilds on unknown daemon presence
 
 - Parent: `999a0dc55e5047b7c3757a70a969a1141f568b51`; focused fix in storage-triggered FTP start reconciliation.

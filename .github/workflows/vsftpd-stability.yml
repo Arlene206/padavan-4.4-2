@@ -1318,8 +1318,13 @@ jobs:
           assert "ftp_stop_should_reconcile_firewall(final_presence)" in firewall_control
           assert "ftp_start_firewall_reconcile_needed" not in firewall_control
           assert "ftp_stop_should_reconcile_firewall(after)" in daemon_policy
-          assert "storage_service_process_presence_changed(before, after)" in daemon_policy
-          assert "ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_ABSENT" in daemon_test
+          ftp_start_policy = function_body(daemon_policy, "ftp_start_firewall_reconcile_needed(")
+          assert "if (after == PROCESS_PRESENCE_ABSENT)" in ftp_start_policy
+          assert "if (after != PROCESS_PRESENCE_RUNNING)" in ftp_start_policy
+          assert "before == PROCESS_PRESENCE_ABSENT || daemon_started != 0" in ftp_start_policy
+          ftp_test_compact = "".join(daemon_test.split())
+          assert "ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_ABSENT,PROCESS_PRESENCE_ABSENT,0)" in ftp_test_compact
+          assert "ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_UNKNOWN,PROCESS_PRESENCE_UNKNOWN,0)" in ftp_test_compact
           assert public_stop.index("storage_operation_lock_acquire(file_lock)") < public_stop.index("status = stop_ftp_locked(&final_presence);")
           assert "is_run_before = is_ftp_run()" not in public_stop
           public_stop_gate = public_stop.index("if (ftp_stop_should_reconcile_firewall(final_presence))")
@@ -1378,10 +1383,9 @@ jobs:
           assert start_stor.index("ftp_run_before = is_ftp_run();") < start_stor.index("service_status = run_ftp_with_start_state(&ftp_run_started);")
           assert start_stor.index("service_status = run_ftp_with_start_state(&ftp_run_started);") < start_stor.index("ftp_run_after = is_ftp_run();")
           assert start_stor.index("ftp_run_after = is_ftp_run();") < start_stor.index("ftp_start_firewall_reconcile_needed(")
-          assert "ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_ABSENT" in daemon_test
-          assert "ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_UNKNOWN" in daemon_test
-          assert "ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_RUNNING, 1)" in daemon_test
-          assert "daemon_started != 0" in daemon_policy
+          assert "ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_UNKNOWN,PROCESS_PRESENCE_RUNNING,1)" in ftp_test_compact
+          assert "ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_RUNNING,PROCESS_PRESENCE_UNKNOWN,1)" in ftp_test_compact
+          assert "daemon_started != 0" in ftp_start_policy
           assert "UNKNOWN is never enough" in daemon_policy
 
 
