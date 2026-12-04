@@ -961,7 +961,8 @@ static int
 clear_wan_state_status(void)
 {
 	static const struct rc_wan_nvram_value stats_clear_values[] = {
-		{ "err", "0" }, { "uptime", "0" }, { "dltime", "0" },
+		{ "err", "0" }, { "route_err", "0" }, { "mtu_err", "0" },
+		{ "uptime", "0" }, { "dltime", "0" },
 		{ "bytes_rx", "0" }, { "bytes_tx", "0" }
 	};
 	static const struct rc_wan_nvram_value vpn_runtime_clear_values[] = {
@@ -1002,7 +1003,10 @@ reset_man_vars_status(void)
 		"manv_ipaddr", "manv_netmask", "manv_gateway", "manv_mtu",
 		"manv_routes", "manv_routes_ms", "manv_routes_rfc"
 	};
-	static const char *const zero_params[] = { "wanx_err", "manv_err" };
+	static const char *const zero_params[] = {
+		"wanx_err", "wanx_route_err", "wanx_mtu_err",
+		"manv_err", "manv_route_err", "manv_mtu_err"
+	};
 	int status;
 
 	status = rc_wan_nvram_set_required_params(
@@ -1196,7 +1200,8 @@ reset_wan_vars_status(void)
 	static const struct rc_wan_nvram_value runtime_clear_values[] = {
 		{ "dns", "" }, { "wins", "" }, { "lease", "" },
 		{ "domain", "" }, { "routes", "" }, { "routes_ms", "" },
-		{ "routes_rfc", "" }, { "err", "0" }
+		{ "routes_rfc", "" }, { "err", "0" },
+		{ "route_err", "0" }, { "mtu_err", "0" }
 	};
 	static const struct rc_wan_nvram_value nonstatic_address_clear_values[] = {
 		{ "ipaddr", "0.0.0.0" }, { "netmask", "0.0.0.0" },
