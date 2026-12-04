@@ -842,10 +842,11 @@ jobs:
               assert "get_ap_mode_status(&is_ap_mode)" not in body
               assert "get_ap_mode()" not in body, f"{signature}: legacy AP fallback is unsafe for WISP"
               assert "wireless_nvram_get_int_status(" not in body
-              assert failure_log in body and rollback_call in compact
+              rollback_compact = "".join(rollback_call.split())
+              assert failure_log in body and rollback_compact in compact
               assert resolve in compact
               assert compact.index(resolve) < body.index(failure_log)
-              assert body.index(failure_log) < compact.index(rollback_call) < compact.index(ifup)
+              assert body.index(failure_log) < compact.index(rollback_compact) < compact.index(ifup)
               assert bridge_add in compact
               assert compact.index(ifup) < compact.index(bridge_add)
           
