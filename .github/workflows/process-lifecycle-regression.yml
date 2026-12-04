@@ -2413,6 +2413,14 @@ jobs:
               postcondition = helper_body.index(postcondition_name, probe)
               assert launch < probe < postcondition
           assert "test_restore_action_requires_original_running_and_current_absence" in snapshot_test
+          snapshot_body = c_function_body(rc, "firmware_update_snapshot_background_services")
+          restore_dispatch = c_function_body(rc, "firmware_update_restore_background_services")
+          assert "FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS_TUNNEL" in snapshot_body
+          assert '"ss-tunnel"' in snapshot_body
+          assert "FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS_TUNNEL" in restore_dispatch
+          assert 'process_name = "ss-tunnel";' in restore_dispatch
+          assert "start_service = start_ss_tunnel;" in restore_dispatch
+          assert "test_ss_tunnel_restore_requires_original_activity();" in snapshot_test
           relay_helper = rc.split("firmware_update_start_pppoe_relay(void)", 1)[1].split(
               "static void\\nfirmware_update_restore_one_service", 1
           )[0]

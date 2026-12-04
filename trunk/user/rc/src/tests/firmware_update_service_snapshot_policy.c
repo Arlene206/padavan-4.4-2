@@ -103,6 +103,9 @@ record_all_absent(struct firmware_update_service_snapshot *snapshot)
 		snapshot, FIRMWARE_UPDATE_SERVICE_UPNP,
 		PROCESS_PRESENCE_ABSENT) == 0);
 	assert(firmware_update_service_snapshot_record(
+		snapshot, FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS_TUNNEL,
+		PROCESS_PRESENCE_ABSENT) == 0);
+	assert(firmware_update_service_snapshot_record(
 		snapshot, FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS,
 		PROCESS_PRESENCE_ABSENT) == 0);
 	assert(firmware_update_service_snapshot_record(
@@ -242,6 +245,9 @@ test_optional_apps_restore_in_reverse_teardown_order(void)
 		&snapshot, FIRMWARE_UPDATE_SERVICE_ADBYBY,
 		PROCESS_PRESENCE_RUNNING) == 0);
 	assert(firmware_update_service_snapshot_record(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS_TUNNEL,
+		PROCESS_PRESENCE_RUNNING) == 0);
+	assert(firmware_update_service_snapshot_record(
 		&snapshot, FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS,
 		PROCESS_PRESENCE_RUNNING) == 0);
 	assert(firmware_update_service_snapshot_record(
@@ -259,7 +265,7 @@ test_optional_apps_restore_in_reverse_teardown_order(void)
 
 	count = firmware_update_service_restore_order(
 		&snapshot, order, FIRMWARE_UPDATE_SERVICE_COUNT);
-	assert(count == 19);
+	assert(count == 20);
 	assert(order[0] == FIRMWARE_UPDATE_SERVICE_FRP);
 	assert(order[1] == FIRMWARE_UPDATE_SERVICE_TTYD);
 	assert(order[2] == FIRMWARE_UPDATE_SERVICE_ALIDDNS);
@@ -270,15 +276,16 @@ test_optional_apps_restore_in_reverse_teardown_order(void)
 	assert(order[7] == FIRMWARE_UPDATE_SERVICE_SQM);
 	assert(order[8] == FIRMWARE_UPDATE_SERVICE_DDNSTO);
 	assert(order[9] == FIRMWARE_UPDATE_SERVICE_ADBYBY);
-	assert(order[10] == FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS);
-	assert(order[11] == FIRMWARE_UPDATE_SERVICE_ADGUARDHOME);
-	assert(order[12] == FIRMWARE_UPDATE_SERVICE_DNS_FORWARDER);
-	assert(order[13] == FIRMWARE_UPDATE_SERVICE_IPERF3);
-	assert(order[14] == FIRMWARE_UPDATE_SERVICE_VLMCSD);
-	assert(order[15] == FIRMWARE_UPDATE_SERVICE_IAPPD);
-	assert(order[16] == FIRMWARE_UPDATE_SERVICE_MENTOHUST);
-	assert(order[17] == FIRMWARE_UPDATE_SERVICE_SCUTCLIENT);
-	assert(order[18] == FIRMWARE_UPDATE_SERVICE_USB_PRINTER);
+	assert(order[10] == FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS_TUNNEL);
+	assert(order[11] == FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS);
+	assert(order[12] == FIRMWARE_UPDATE_SERVICE_ADGUARDHOME);
+	assert(order[13] == FIRMWARE_UPDATE_SERVICE_DNS_FORWARDER);
+	assert(order[14] == FIRMWARE_UPDATE_SERVICE_IPERF3);
+	assert(order[15] == FIRMWARE_UPDATE_SERVICE_VLMCSD);
+	assert(order[16] == FIRMWARE_UPDATE_SERVICE_IAPPD);
+	assert(order[17] == FIRMWARE_UPDATE_SERVICE_MENTOHUST);
+	assert(order[18] == FIRMWARE_UPDATE_SERVICE_SCUTCLIENT);
+	assert(order[19] == FIRMWARE_UPDATE_SERVICE_USB_PRINTER);
 }
 
 
@@ -1002,6 +1009,40 @@ test_group_restore_postcondition_preserves_launcher_failure(void)
 		0, (enum process_presence)99, 0) == EIO);
 }
 
+static void
+test_ss_tunnel_restore_requires_original_activity(void)
+{
+	struct firmware_update_service_snapshot snapshot;
+	enum firmware_update_service_slot order[FIRMWARE_UPDATE_SERVICE_COUNT];
+	size_t count;
+
+	record_all_absent(&snapshot);
+	assert(firmware_update_service_snapshot_record(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS_TUNNEL,
+		PROCESS_PRESENCE_RUNNING) == 0);
+	assert(firmware_update_service_snapshot_complete(&snapshot));
+	assert(firmware_update_service_should_restore(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS_TUNNEL));
+	assert(firmware_update_service_restore_action(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS_TUNNEL,
+		PROCESS_PRESENCE_ABSENT) == FIRMWARE_UPDATE_RESTORE_START);
+	assert(firmware_update_service_restore_action(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS_TUNNEL,
+		PROCESS_PRESENCE_RUNNING) == FIRMWARE_UPDATE_RESTORE_SKIP);
+	assert(firmware_update_service_restore_action(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS_TUNNEL,
+		PROCESS_PRESENCE_UNKNOWN) == FIRMWARE_UPDATE_RESTORE_UNKNOWN);
+
+	count = firmware_update_service_restore_order(
+		&snapshot, order, FIRMWARE_UPDATE_SERVICE_COUNT);
+	assert(count == 1);
+	assert(order[0] == FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS_TUNNEL);
+
+	record_all_absent(&snapshot);
+	assert(!firmware_update_service_should_restore(
+		&snapshot, FIRMWARE_UPDATE_SERVICE_SHADOWSOCKS_TUNNEL));
+}
+
 int
 main(void)
 {
@@ -1020,6 +1061,7 @@ main(void)
 	test_sqm_restore_requires_original_activity_and_confirmed_absence();
 	test_aldriver_restore_requires_original_activity_and_confirmed_absence();
 	test_shadowsocks_restore_requires_original_activity_and_confirmed_absence();
+	test_ss_tunnel_restore_requires_original_activity();
 	test_eapol_snapshot_requires_both_daemons_to_agree();
 	test_iptv_restore_rebuilds_only_an_originally_active_proxy_group();
 	test_eapol_restore_rebuilds_only_an_originally_active_pair();
