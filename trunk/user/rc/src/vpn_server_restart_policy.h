@@ -11,6 +11,28 @@ vpn_server_restart_first_error(int current_status, int next_status)
     return current_status != 0 ? current_status : next_status;
 }
 
+typedef int (*vpn_server_stop_step_fn)(void *context);
+
+/*
+ * Shared xl2tpd can outlive a VPN-server stop because WAN L2TP or VPNC may
+ * still own it. Always run the restoration callback, even after a partial
+ * stop failure; that callback decides whether a shared stop was attempted.
+ */
+static inline int
+vpn_server_stop_restore_run(vpn_server_stop_step_fn stop,
+                            vpn_server_stop_step_fn restore,
+                            void *context)
+{
+    int stop_status, restore_status;
+
+    if (stop == NULL || restore == NULL)
+        return EINVAL;
+
+    stop_status = stop(context);
+    restore_status = restore(context);
+    return vpn_server_restart_first_error(stop_status, restore_status);
+}
+
 /* Restore a shared L2TP transport when teardown may have stopped it and a
  * WAN L2TP or VPNC client still depends on the daemon. */
 static inline int

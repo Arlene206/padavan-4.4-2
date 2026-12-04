@@ -91,6 +91,7 @@ vpn_server_read_ppp_options_snapshot(struct vpn_server_ppp_options *options);
 
 static int xl2tpd_stop_attempted_vpns = 0;
 static int restore_shared_xl2tpd_locked(const char *phase);
+static int vpn_server_stop_with_shared_restore_locked(const char *phase);
 
 /* Keep the VPN lease index root-private even though the caller uses umask(0000).
  * O_NOFOLLOW, descriptor checks and fchmod prevent shared-/tmp replacement and
@@ -1346,23 +1347,8 @@ stop_vpn_server_locked(void)
 int
 stop_vpn_server_under_lifecycle_lock(void)
 {
-	int stop_status, restore_status, saved_errno;
-
-	/* This call may follow an unrelated restart in the same PID 1 process. */
-	xl2tpd_stop_attempted_vpns = 0;
-	stop_status = stop_vpn_server_locked();
-	if (stop_status != 0) {
-		saved_errno = errno ? errno : EIO;
-		restore_status = restore_shared_xl2tpd_locked(
-			"after incomplete firmware VPN teardown");
-		if (restore_status != 0)
-			logmessage(VPNS_LOG_NAME,
-				   "VPN server stop failed and shared xl2tpd recovery was incomplete (status=%d, errno=%d)",
-				   restore_status, errno ? errno : EIO);
-		/* Recovery is secondary: preserve the original stop failure. */
-		errno = saved_errno;
-	}
-	return stop_status;
+	return vpn_server_stop_with_shared_restore_locked(
+		"after firmware VPN teardown");
 }
 
 int
@@ -1375,7 +1361,8 @@ stop_vpn_server(void)
 		logmessage(VPNS_LOG_NAME, "cannot lock VPN server lifecycle for stop (errno=%d)", errno);
 		return -1;
 	}
-	result = stop_vpn_server_locked();
+	result = vpn_server_stop_with_shared_restore_locked(
+		"after public VPN teardown");
 	saved_errno = errno;
 	if (vpn_server_lifecycle_lock_release(lock_fd) != 0) {
 		int release_errno = errno ? errno : EIO;
@@ -1482,6 +1469,77 @@ restore_shared_xl2tpd_locked(const char *phase)
 		return -1;
 	}
 	return restore_status < 0 ? restore_status : 0;
+}
+
+/*
+ * Run the private teardown and shared-transport reconciliation under the
+ * caller's lifecycle lock. Reset the attempt marker first so a previous
+ * restart cannot authorize restoration for this stop. The policy runner
+ * always executes restoration after stop, including partial stop failures.
+ */
+struct vpn_server_stop_restore_context {
+	const char *phase;
+	int stop_status;
+	int stop_errno;
+	int restore_errno;
+};
+
+static int
+vpn_server_stop_restore_stop(void *context)
+{
+	struct vpn_server_stop_restore_context *state = context;
+
+	if (!state) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	xl2tpd_stop_attempted_vpns = 0;
+	errno = 0;
+	state->stop_status = stop_vpn_server_locked();
+	if (state->stop_status != 0)
+		state->stop_errno = errno > 0 ? errno : EIO;
+	return state->stop_status;
+}
+
+static int
+vpn_server_stop_restore_shared(void *context)
+{
+	struct vpn_server_stop_restore_context *state = context;
+	int status;
+
+	if (!state) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	errno = 0;
+	status = restore_shared_xl2tpd_locked(state->phase);
+	if (status != 0)
+		state->restore_errno = errno > 0 ? errno : EIO;
+	return status;
+}
+
+static int
+vpn_server_stop_with_shared_restore_locked(const char *phase)
+{
+	struct vpn_server_stop_restore_context state;
+	int status;
+
+	if (!phase) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	memset(&state, 0, sizeof(state));
+	state.phase = phase;
+	status = vpn_server_stop_restore_run(
+		vpn_server_stop_restore_stop,
+		vpn_server_stop_restore_shared, &state);
+	if (status != 0) {
+		if (state.stop_status != 0)
+			errno = state.stop_errno > 0 ? state.stop_errno : EIO;
+		else
+			errno = state.restore_errno > 0 ? state.restore_errno : EIO;
+	}
+	return status;
 }
 
 

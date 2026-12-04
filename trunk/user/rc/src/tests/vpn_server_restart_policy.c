@@ -183,10 +183,74 @@ test_shared_xl2tpd_restore_is_attempted_when_dependency_read_fails(void)
 	assert(!vpn_server_restart_should_attempt_restore_shared_xl2tpd(0, EIO, 0, 0));
 }
 
+struct vpn_server_stop_restore_fixture {
+    int operation_order;
+    int stop_status;
+    int restore_status;
+};
+
+static int
+mock_vpn_server_stop(void *context)
+{
+    struct vpn_server_stop_restore_fixture *fixture = context;
+
+    fixture->operation_order = fixture->operation_order * 10 + 1;
+    return fixture->stop_status;
+}
+
+static int
+mock_vpn_server_restore_shared(void *context)
+{
+    struct vpn_server_stop_restore_fixture *fixture = context;
+
+    fixture->operation_order = fixture->operation_order * 10 + 2;
+    return fixture->restore_status;
+}
+
+static void
+test_vpn_server_stop_always_attempts_shared_restore(void)
+{
+    struct vpn_server_stop_restore_fixture fixture;
+
+    fixture.operation_order = 0;
+    fixture.stop_status = 0;
+    fixture.restore_status = 0;
+    assert(vpn_server_stop_restore_run(mock_vpn_server_stop,
+        mock_vpn_server_restore_shared, &fixture) == 0);
+    assert(fixture.operation_order == 12);
+
+    fixture.operation_order = 0;
+    fixture.stop_status = EBUSY;
+    fixture.restore_status = 0;
+    assert(vpn_server_stop_restore_run(mock_vpn_server_stop,
+        mock_vpn_server_restore_shared, &fixture) == EBUSY);
+    assert(fixture.operation_order == 12);
+
+    fixture.operation_order = 0;
+    fixture.stop_status = 0;
+    fixture.restore_status = EIO;
+    assert(vpn_server_stop_restore_run(mock_vpn_server_stop,
+        mock_vpn_server_restore_shared, &fixture) == EIO);
+    assert(fixture.operation_order == 12);
+
+    fixture.operation_order = 0;
+    fixture.stop_status = EBUSY;
+    fixture.restore_status = EIO;
+    assert(vpn_server_stop_restore_run(mock_vpn_server_stop,
+        mock_vpn_server_restore_shared, &fixture) == EBUSY);
+    assert(fixture.operation_order == 12);
+
+    assert(vpn_server_stop_restore_run(NULL,
+        mock_vpn_server_restore_shared, &fixture) == EINVAL);
+    assert(vpn_server_stop_restore_run(mock_vpn_server_stop,
+        NULL, &fixture) == EINVAL);
+}
+
 int
 main(void)
 {
     test_success_stays_success();
+    test_vpn_server_stop_always_attempts_shared_restore();
     test_shared_xl2tpd_restoration_decision();
     test_shared_xl2tpd_restore_is_attempted_when_dependency_read_fails();
     test_client_restart_restores_shared_xl2tpd_after_incomplete_stop();

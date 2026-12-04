@@ -662,7 +662,11 @@ require("if (gen_vpns_pppd_options(i_type) != 0)" in sp and
 require("test_stream_flush_reports_dev_full_failure" in
         read("trunk/user/rc/src/tests/file_write_status.c"),
         "PPP options stream close/write failure regression is missing")
-ordered(t,["vpn_server_lifecycle_lock_acquire()","if (lock_fd < 0)","return -1;","stop_vpn_server_locked()","vpn_server_lifecycle_lock_release(lock_fd)"],"stop")
+ordered(t,["vpn_server_lifecycle_lock_acquire()","if (lock_fd < 0)",
+            'vpn_server_stop_with_shared_restore_locked("after public VPN teardown")',
+            "vpn_server_lifecycle_lock_release(lock_fd)"],"stop")
+require("stop_vpn_server_locked()" not in t,
+        "public stop must use the shared xl2tpd restoration barrier")
 require("kill_services_with_pidfiles(svcs, pidfile_paths, \"pppd\", 1, 5, 1)" in tp and "kill_pidfile_s" not in tp,"private stop helper must preflight all PPP clients before signaling")
 restore_helper=body_definition(vpn,"restore_shared_xl2tpd_locked(const char *phase)")
 ordered(restore_helper,[
@@ -739,6 +743,8 @@ require('#include "vpn_server_restart_policy.h"' in vpn,
         "restart error policy helper is not integrated")
 require("vpn_server_restart_first_error" in restart_policy and
         "vpn_server_restart_first_error" in restart_policy_test and
+        "vpn_server_stop_restore_run" in restart_policy and
+        "test_vpn_server_stop_always_attempts_shared_restore" in restart_policy_test and
         "vpn_server_restart_should_restore_shared_xl2tpd" in restart_policy and
         "test_shared_xl2tpd_restoration_decision" in restart_policy_test and
         "vpn_server_restart_should_attempt_restore_shared_xl2tpd" in restart_policy and
@@ -1090,20 +1096,28 @@ require('restore_shared_xl2tpd_locked("after incomplete VPN teardown")' in serve
         "VPN server restart must restore shared clients after abort and normal restart")
 firmware_stop = body(vpn, "stop_vpn_server_under_lifecycle_lock(void)")
 ordered(firmware_stop, [
+    'vpn_server_stop_with_shared_restore_locked("after firmware VPN teardown")'
+], "firmware caller shared xl2tpd restoration barrier")
+stop_restore = body_definition(vpn,
+    "vpn_server_stop_with_shared_restore_locked(const char *phase)")
+ordered(stop_restore, [
+    "memset(&state, 0, sizeof(state));",
+    "state.phase = phase;",
+    "vpn_server_stop_restore_run(",
+    "vpn_server_stop_restore_stop",
+    "vpn_server_stop_restore_shared",
+    "if (status != 0)",
+    "return status;"
+], "shared xl2tpd restore after every VPN stop attempt")
+stop_restore_stop = body(vpn,
+    "static int\nvpn_server_stop_restore_stop(void *context)")
+ordered(stop_restore_stop, [
     "xl2tpd_stop_attempted_vpns = 0;",
-    "stop_status = stop_vpn_server_locked();",
-    "if (stop_status != 0)",
-    "saved_errno = errno ? errno : EIO;",
-    "restore_shared_xl2tpd_locked(",
-    '"after incomplete firmware VPN teardown"',
-
-    "if (restore_status != 0)",
-    "logmessage(VPNS_LOG_NAME,",
-    "errno = saved_errno;",
-    "return stop_status;"
-], "firmware caller partial VPN teardown rollback")
-require("static int restore_shared_xl2tpd_locked(const char *phase);" in vpn,
-        "firmware VPN stop wrapper must forward-declare shared rollback helper")
+    "stop_vpn_server_locked()"
+], "VPN stop attempt marker must be reset before every stop")
+require("static int restore_shared_xl2tpd_locked(const char *phase);" in vpn and
+        "static int vpn_server_stop_with_shared_restore_locked(const char *phase);" in vpn,
+        "VPN stop wrapper must forward-declare shared restoration helper")
 client_restart=body(vpn_client,"restart_vpn_client_locked(void)")
 ordered(client_restart,[
     "ap_mode_status = get_ap_mode_status(&ap_mode);",
