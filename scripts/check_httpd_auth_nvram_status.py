@@ -92,10 +92,11 @@ require("account_status = recreate_passwd_unix(1);" in WEB_VALIDATE and
         "return -1;" in WEB_VALIDATE,
         "passwd/shadow update failures must propagate out of validation")
 require(WEB_UPDATE.count("if (result < 0)") == 3 and
-        WEB_UPDATE.count("websError(wp, 500") == 3,
-        "Save/Apply, Update and Restart handlers must stop on account-update failure")
+        WEB_UPDATE.count("if (validate_cgi(wp, sid) != 0)") == 1 and
+        WEB_UPDATE.count("websError(wp, 500") == 4,
+        "Save/Apply, Update, Restart and group-CGI handlers must stop on update failure")
 require(WEB_UPDATE.index("if (result < 0)") < WEB_UPDATE.index("done_committing"),
         "failed account updates must not report a successful commit")
 
 print("HTTPD auth NVRAM status contract: PASS")
-print("HTTPD Unix-account update failure propagation: PASS")
+print("HTTPD Unix-account and NVRAM write-failure propagation: PASS")
