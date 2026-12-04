@@ -3792,7 +3792,10 @@ jobs:
           vlan_transaction = policy[vlan_transaction_open + 1:vlan_transaction_end]
           assert vlan_transaction.index("ops->snapshot(context)") < vlan_transaction.index("ops->apply_vlan(context)")
           assert vlan_transaction.index("ops->apply_vlan(context)") < vlan_transaction.index("ops->apply_ports(context)")
-          assert vlan_transaction.index("ops->restore_ports(context)") < vlan_transaction.index("ops->restore_vlan(context)")
+          vlan_port_failure = vlan_transaction.split(
+              "status = ops->apply_ports(context);", 1
+          )[1]
+          assert vlan_port_failure.index("ops->restore_ports(context)") < vlan_port_failure.index("ops->restore_vlan(context)")
           assert "test_vlan_create_transaction_restores_ports_then_table_on_partial_port_failure();" in test
           assert "test_vlan_entry_snapshot_propagates_each_mdio_failure();" in test
 
