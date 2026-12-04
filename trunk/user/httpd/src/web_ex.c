@@ -81,6 +81,7 @@
 #define GROUP_FLAG_REMOVE 	3
 
 static int apply_cgi_group(webs_t wp, int sid, struct variable *var, const char *groupName, int flag);
+static int httpd_nvram_set_status(const char *name, const char *value);
 static void nvram_clr_group_temp(struct variable *v);
 static int nvram_generate_table(webs_t wp, char *serviceId, char *groupName);
 static void write_js_string(webs_t wp, const char *value);
@@ -1049,7 +1050,7 @@ ej_dump(int eid, webs_t wp, int argc, char **argv)
 	return ret;
 }
 
-static void
+static int
 validate_cgi(webs_t wp, int sid)
 {
 	struct variable *v;
@@ -1060,10 +1061,12 @@ validate_cgi(webs_t wp, int sid)
 	for (v = GetVariables(sid); v->name != NULL; v++) {
 		snprintf(name, sizeof(name), "%s", v->name);
 		if ((value = websGetVar(wp, name, NULL))) {
-			if (strcmp(v->longname, "Group") && strcmp(v->longname, "File"))
-				nvram_set(v->name, value);
+			if (strcmp(v->longname, "Group") && strcmp(v->longname, "File") &&
+			    httpd_nvram_set_status(v->name, value) != 0)
+				return -1;
 		}
 	}
+	return 0;
 }
 
 static char *
@@ -1683,7 +1686,10 @@ update_variables_ex(int eid, webs_t wp, int argc, char **argv)
 						websWrite(wp, "<script>no_changes_and_no_committing();</script>\n");
 				}
 				
-				validate_cgi(wp, sid);	// for some nvram with this group group
+				if (validate_cgi(wp, sid) != 0) {
+					websError(wp, 500, "System configuration update failed; check the router log and retry.\n");
+					return 0;
+				}
 			}
 		}
 		
@@ -4400,10 +4406,17 @@ apply_cgi(const char *url, webs_t wp)
 				continue;
 			}
 			
-			if (!strcmp(value, "  Save  ") || !strcmp(value, " Apply "))
-				validate_cgi(wp, sid);
-			else if (!strcmp(value, "Set") || !strcmp(value, "Unset") || !strcmp(value, "Update"))
-				validate_cgi(wp, sid);
+			if (!strcmp(value, "  Save  ") || !strcmp(value, " Apply ")) {
+				if (validate_cgi(wp, sid) != 0) {
+					websError(wp, 500, "System configuration update failed; check the router log and retry.\n");
+					return 0;
+				}
+			} else if (!strcmp(value, "Set") || !strcmp(value, "Unset") || !strcmp(value, "Update")) {
+				if (validate_cgi(wp, sid) != 0) {
+					websError(wp, 500, "System configuration update failed; check the router log and retry.\n");
+					return 0;
+				}
+			}
 			else {
 				char *value1 = websGetVar(wp, "action_mode", NULL);
 				if (value1 != NULL) {
@@ -4427,7 +4440,10 @@ apply_cgi(const char *url, webs_t wp)
 					else if (!strncmp(value1, " Refresh ", 9))
 						apply_cgi_group(wp, sid, NULL, groupId, GROUP_FLAG_REFRESH);
 					
-					validate_cgi(wp, sid);
+					if (validate_cgi(wp, sid) != 0) {
+						websError(wp, 500, "System configuration update failed; check the router log and retry.\n");
+						return 0;
+					}
 				}
 			}
 			
