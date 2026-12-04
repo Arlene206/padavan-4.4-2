@@ -1,3 +1,11 @@
+## 2026-12-04 — Correct storage hotplug DMS caller marker
+
+- Exact hotplug #47324369195 on `9b6ebdbc94c28d805f1c6ccc9cd4fc83cb7e47bc` passed the first 55 steps, then failed the embedded caller-graph checker at Python line 1618. The failure was a stale marker `run_dms()`; production declares `run_dms(int force_rescan)` and restart calls `run_dms(force_rescan)`.
+- THIS follow-up changes the workflow marker to `run_dms(force_rescan)` only. No firmware runtime source changed.
+- On exact production SHA `199aa853fa2b68cf289b47759fdad4d32d320934`, XY-C1 #47323161376 completed Build XY-C1, TRX verification and artifact upload successfully. Artifact #15836662942 is available (12.9 MB); L3 is VERIFIED for that exact source SHA. Physical-router L4 remains unverified.
+- On `9b6ebdbc`, handoff documentation #47324369270 and workflow-size guard #47324369406 passed; the other listed MiniUPnP and 802.1x workflows passed. This follow-up requires its own exact-SHA hotplug confirmation.
+- Next engineering queue: verify the shared xl2tpd dynamic LAC update path for VPN client starts when xl2tpd is already running with a prior config that lacks or has stale VPNC credentials. Investigate before editing.
+
 ## 2026-12-04 — Complete storage-hotplug restart source-contract alignment
 
 - Checker follow-up `340461014ebbcc2c9f2e9c60aff63fcf111ad595` repaired the final caller-graph assertions for the new fail-closed Transmission/Aria restart policy, but exact hotplug run #47323868410 found a second stale inline assertion earlier in the same embedded Python block: `restart_wrappers` still expected `run_torrent()` and `run_aria()`.

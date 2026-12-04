@@ -2350,7 +2350,7 @@ jobs:
           assert "PROCESS_PRESENCE_UNKNOWN" in ftp_test and "EACCES" in ftp_test
           assert "service_daemon_wait_for_stable_presence" in ftp_test
           for restart_name, stop_name, start_call_marker, operation in (
-              ("restart_dms", "stop_dms", "run_dms()", "DLNA"),
+              ("restart_dms", "stop_dms", "run_dms(force_rescan)", "DLNA"),
               ("restart_itunes", "stop_itunes", "run_itunes()", "Firefly"),
               ("restart_torrent", "stop_torrent", "run_torrent_with_start_state(&daemon_started)", "Transmission"),
               ("restart_aria", "stop_aria", "run_aria_with_start_state(&daemon_started)", "Aria"),
