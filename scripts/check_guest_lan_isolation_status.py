@@ -515,7 +515,7 @@ for signature, band, bridge_mode in (
     assert "if (mode_status != 0)" in body
     assert "failed to configure APCLI auto-connect" in body
     assert "if(sta_auto)" in compact
-    assert body.index(snapshot_call) < body.index("wif_control_success(ifname_apcli, 1)")
+    assert compact.index(snapshot_call) < compact.index("wif_control_success(ifname_apcli,1)")
 
 assert "if (!all_started)" in function_body(wifi, "start_wifi_apcli_wl(int radio_on)")
 assert "if (!all_started)" in function_body(wifi, "start_wifi_apcli_rt(int radio_on)")

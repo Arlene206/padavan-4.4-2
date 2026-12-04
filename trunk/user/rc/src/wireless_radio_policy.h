@@ -633,6 +633,10 @@ wireless_apcli_start_snapshot_resolve(int mode_status, int mode_value,
 		status = mode_status;
 		goto failed;
 	}
+	if (mode_value < 0) {
+		status = EINVAL;
+		goto failed;
+	}
 	if (!radio_on || (mode_value != 3 && mode_value != 4)) {
 		*mode_x = mode_value;
 		return 0;

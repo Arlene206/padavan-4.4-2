@@ -113,6 +113,13 @@ test_apcli_start_snapshot_resolve_is_coherent_and_fails_closed(void)
 	    mode || ssid_configured || is_wisp || is_ap_mode || sta_auto)
 		return 1;
 
+	/* Invalid negative mode values must not be treated as ordinary AP mode. */
+	if (wireless_apcli_start_snapshot_resolve(
+		0, -1, 1, 0, 0, 0, 0, 0, 0, 0, "", 1,
+		&mode, &ssid_configured, &is_wisp, &is_ap_mode, &sta_auto) != EINVAL ||
+	    mode || ssid_configured || is_wisp || is_ap_mode || sta_auto)
+		return 1;
+
 	/* Non-APCLI mode and radio-off transitions skip AP-client-only reads. */
 	if (wireless_apcli_start_snapshot_resolve(
 		0, 2, 1, EACCES, 1, EIO, 1, EIO, 1, EIO, NULL, 1,
