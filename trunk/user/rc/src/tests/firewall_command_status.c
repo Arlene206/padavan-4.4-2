@@ -27,6 +27,15 @@ main(void)
 	assert(firewall_command_status_to_errno(-1, EACCES) == EACCES);
 	assert(firewall_command_status_to_errno(-1, 0) == EIO);
 
+	/* A writer error predates close and cleanup failures. */
+	assert(firewall_snapshot_writer_errno(0, 0, 0, 0) == 0);
+	assert(firewall_snapshot_writer_errno(7 << 8, 0, 0, 0) == EIO);
+	assert(firewall_snapshot_writer_errno(-1, EACCES, 0, 0) == EACCES);
+	assert(firewall_snapshot_writer_errno(7 << 8, 0, -1, ENOSPC) == EIO);
+	assert(firewall_snapshot_writer_errno(0, 0, -1, ENOSPC) == ENOSPC);
+	assert(firewall_snapshot_writer_errno(0, 0, -1, 0) == EIO);
+	assert(firewall_snapshot_writer_errno(-1, EACCES, -1, EBADF) == EACCES);
+
 	status = 127 << 8;
 	assert(!firewall_command_status_ok(status));
 	assert(firewall_command_status_exit_code(status) == 127);

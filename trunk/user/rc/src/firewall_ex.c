@@ -230,6 +230,7 @@ firewall_snapshot_core_table(const char *family, const char *table,
 {
 	char operation[128];
 	int length, fd, fd_flags, status, saved_errno;
+	int command_errno, close_status, close_errno, snapshot_errno;
 
 	(void)context;
 	if (!path || path_size == 0) {
@@ -276,18 +277,21 @@ firewall_snapshot_core_table(const char *family, const char *table,
 	/* Keep mkstemp's inode open across system(); the shell duplicates this
 	 * descriptor instead of reopening a pathname in the shared /tmp directory. */
 	status = doSystem("%s-save -t %s >&%d", family, table, fd);
+	command_errno = errno;
 	if (!firewall_command_status_ok(status))
 		firewall_log_command_failure(operation, status);
-	if (close(fd) != 0) {
-		saved_errno = errno;
-		firewall_snapshot_remove_incomplete(operation, path);
+	close_status = close(fd);
+	close_errno = (close_status != 0) ? errno : 0;
+	if (close_status != 0) {
+		saved_errno = close_errno;
 		logmessage(LOGNAME, "%s: cannot close private snapshot after writer (errno=%d)",
 			   operation, saved_errno);
-		errno = saved_errno;
-		return -1;
 	}
-	if (!firewall_command_status_ok(status)) {
+	snapshot_errno = firewall_snapshot_writer_errno(status, command_errno,
+							close_status, close_errno);
+	if (snapshot_errno != 0) {
 		firewall_snapshot_remove_incomplete(operation, path);
+		errno = snapshot_errno;
 		return -1;
 	}
 	return 0;

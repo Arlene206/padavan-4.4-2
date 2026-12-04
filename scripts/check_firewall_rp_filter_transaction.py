@@ -55,6 +55,20 @@ def body(signature: str) -> str:
 startup = body("start_firewall_ex_locked(void)")
 reader = body("firewall_rp_filter_read_current(")
 restorer = body("firewall_rp_filter_restore_if_current(")
+snapshot_writer = body("firewall_snapshot_core_table(const char *family, const char *table,")
+command_status_policy = Path("trunk/user/rc/src/firewall_command_status.h").read_text()
+command_status_test = Path("trunk/user/rc/src/tests/firewall_command_status.c").read_text()
+
+assert "firewall_snapshot_writer_errno" in command_status_policy
+assert "firewall_snapshot_writer_errno(-1, EACCES, -1, EBADF) == EACCES" in command_status_test
+command_call = snapshot_writer.index("status = doSystem(")
+command_errno_capture = snapshot_writer.index("command_errno = errno;")
+writer_close = snapshot_writer.index("close_status = close(fd);")
+writer_error = snapshot_writer.index("snapshot_errno = firewall_snapshot_writer_errno(")
+cleanup_after_failure = snapshot_writer.index("firewall_snapshot_remove_incomplete(operation, path)", writer_error)
+errno_restore = snapshot_writer.index("errno = snapshot_errno;", cleanup_after_failure)
+assert command_call < command_errno_capture < writer_close < writer_error < cleanup_after_failure < errno_restore
+assert "firewall_log_command_failure(operation, status);" in snapshot_writer
 
 assert "firewall_rp_filter_parse_value(buffer, value)" in reader
 assert '"/proc/sys/net/ipv4/conf/%s/rp_filter"' in reader

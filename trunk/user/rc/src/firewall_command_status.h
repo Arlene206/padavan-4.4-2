@@ -42,6 +42,22 @@ firewall_command_status_to_errno(int status, int system_errno)
 	return EIO;
 }
 
+/* Preserve the earliest snapshot failure: the writer precedes close/cleanup. */
+static int
+firewall_snapshot_writer_errno(int command_status, int command_errno,
+			       int close_status, int close_errno)
+{
+	int command_error;
+
+	command_error = firewall_command_status_to_errno(command_status,
+							command_errno);
+	if (command_error != 0)
+		return command_error;
+	if (close_status == 0)
+		return 0;
+	return close_errno > 0 ? close_errno : EIO;
+}
+
 typedef struct {
 	int failed;
 } firewall_restore_state_t;
