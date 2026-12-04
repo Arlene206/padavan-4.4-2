@@ -1,6 +1,8 @@
 #ifndef PADAVAN_DISK_INVENTORY_POLICY_H
 #define PADAVAN_DISK_INVENTORY_POLICY_H
+#include <errno.h>
 #include <limits.h>
+#include <stdio.h>
 #include <stddef.h>
 #include <string.h>
 static int
@@ -108,4 +110,151 @@ disk_inventory_parse_partition_line(const char *line, unsigned int *major,
 	*blocks = parsed_blocks;
 	return 1;
 }
+
+/*
+ * Parse one complete /proc/mounts row. The kernel escapes whitespace inside
+ * fields, so exactly six whitespace-delimited tokens are expected. Only the
+ * source is returned; validating the remaining columns prevents malformed
+ * unrelated rows from authorizing an empty USB-storage result.
+ */
+static int
+disk_inventory_parse_mount_source(const char *line, char *source,
+                                  size_t source_size)
+{
+    const char *cursor;
+    char field[512];
+    unsigned long long number;
+
+    if (!line || !source || source_size == 0 ||
+        !disk_inventory_line_is_complete(line)) {
+        return -1;
+    }
+
+    cursor = line;
+    if (disk_inventory_next_token(&cursor, source, source_size) != 1 ||
+        disk_inventory_next_token(&cursor, field, sizeof(field)) != 1 ||
+        disk_inventory_next_token(&cursor, field, sizeof(field)) != 1 ||
+        disk_inventory_next_token(&cursor, field, sizeof(field)) != 1 ||
+        disk_inventory_next_token(&cursor, field, sizeof(field)) != 1 ||
+        disk_inventory_parse_decimal(field, ULLONG_MAX, &number) != 0 ||
+        disk_inventory_next_token(&cursor, field, sizeof(field)) != 1 ||
+        disk_inventory_parse_decimal(field, ULLONG_MAX, &number) != 0 ||
+        disk_inventory_next_token(&cursor, field, sizeof(field)) != 0) {
+        source[0] = '\0';
+        return -1;
+    }
+
+    return 0;
+}
+
+/*
+ * Return 1 and copy the containing SCSI disk for /dev/sdX or /dev/sdXn,
+ * 0 for a non-SCSI source, and -1 for a malformed SCSI source.
+ */
+static int
+disk_inventory_mount_source_sd_disk(const char *source, char *disk_name,
+                                    size_t disk_name_size)
+{
+    const char *cursor, *disk_end;
+    size_t disk_length;
+    unsigned long long partition_number;
+
+    if (!source || !disk_name || disk_name_size == 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    disk_name[0] = '\0';
+    if (strncmp(source, "/dev/sd", 7) != 0)
+        return 0;
+
+    cursor = source + 7;
+    while (*cursor >= 'a' && *cursor <= 'z')
+        ++cursor;
+    if (cursor == source + 7)
+        return -1;
+
+    disk_end = cursor;
+    if (*cursor != '\0') {
+        if (disk_inventory_parse_decimal(cursor, ULLONG_MAX,
+                                          &partition_number) != 0 ||
+            partition_number == 0)
+            return -1;
+    }
+
+    disk_length = (size_t)(disk_end - (source + 5));
+    if (disk_length >= disk_name_size)
+        return -1;
+    memcpy(disk_name, source + 5, disk_length);
+    disk_name[disk_length] = '\0';
+    return 1;
+}
+
+typedef int (*disk_inventory_usb_port_fn)(const char *disk_name,
+                                          void *context);
+
+/*
+ * Build the USB-port bitmask from a complete mount snapshot.
+ * Return -1 when the snapshot is empty, malformed, truncated or unreadable.
+ * Continue through EOF even after both ports have been found.
+ */
+static int
+disk_inventory_scan_usb_mounts(FILE *mounts,
+                               disk_inventory_usb_port_fn port_for_disk,
+                               void *context)
+{
+    char line[512], source[64], disk_name[64];
+    unsigned int records = 0;
+    int ports = 0;
+
+    if (!mounts || !port_for_disk) {
+        errno = EINVAL;
+        return -1;
+    }
+
+    while (fgets(line, sizeof(line), mounts)) {
+        int disk_status, port;
+
+        if (!disk_inventory_line_is_complete(line) ||
+            disk_inventory_parse_mount_source(line, source,
+                                              sizeof(source)) != 0) {
+            errno = EIO;
+            return -1;
+        }
+        ++records;
+        disk_status = disk_inventory_mount_source_sd_disk(
+            source, disk_name, sizeof(disk_name));
+        if (disk_status < 0) {
+            errno = EIO;
+            return -1;
+        }
+        if (disk_status == 0)
+            continue;
+
+        errno = 0;
+        port = port_for_disk(disk_name, context);
+        if (port < 0 && errno != 0)
+            return -1;
+        if (port == 1)
+            ports |= 0x1;
+        else if (port == 2)
+            ports |= 0x2;
+        else if (port != -1 && port != 0) {
+            errno = EPROTO;
+            return -1;
+        }
+    }
+
+    if (ferror(mounts)) {
+        if (!errno)
+            errno = EIO;
+        return -1;
+    }
+    if (records == 0) {
+        errno = EIO;
+        return -1;
+    }
+
+    return ports;
+}
+
 #endif

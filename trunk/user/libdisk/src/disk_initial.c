@@ -631,58 +631,48 @@ has_dev_mountpoint(const char *mount_path)
 	return ret;
 }
 
+static int
+disk_inventory_usb_port_for_device(const char *disk_name, void *context)
+{
+	(void)context;
+#if defined(CONFIG_USB_SUPPORT)
+	return get_usb_root_port_by_sd_device(disk_name);
+#else
+	(void)disk_name;
+	return 1;
+#endif
+}
+
 int
 is_usb_storage_mounted(void)
 {
 	FILE *fp;
-	int ret;
-	size_t dev_len;
-	char line[256], dev_path[64], dev_name[64];
+	int result, saved_errno, close_status, close_errno;
 
 	fp = fopen(PROC_MOUNTS_FILE, "r");
-	if (!fp)
-		return 0;
-
-	ret = 0;
-	while (fgets(line, sizeof(line), fp)) {
-		if (sscanf(line, "%63s", dev_path) != 1)
-			continue;
-		if (strncmp(dev_path, "/dev/sd", 7) != 0)
-			continue;
-
-		/* Mounts list partition names; resolve the containing disk instead. */
-		snprintf(dev_name, sizeof(dev_name), "%s", dev_path + 5);
-		dev_len = strlen(dev_name);
-		while (dev_len > 2 &&
-		       dev_name[dev_len - 1] >= '0' &&
-		       dev_name[dev_len - 1] <= '9')
-			dev_name[--dev_len] = '\0';
-		if (dev_len <= 2)
-			continue;
-
-#if defined(CONFIG_USB_SUPPORT)
-		{
-			int port_num = get_usb_root_port_by_sd_device(dev_name);
-			switch (port_num)
-			{
-			case 1:
-				ret |= 0x1;
-				break;
-			case 2:
-				ret |= 0x2;
-				break;
-			}
-			if ((ret & 0x3) == 0x3)
-				break;
-		}
-#else
-		ret = 1;
-		break;
-#endif
+	if (!fp) {
+		if (!errno)
+			errno = EIO;
+		return -1;
 	}
 
-	fclose(fp);
-	return ret;
+	result = disk_inventory_scan_usb_mounts(
+		fp, disk_inventory_usb_port_for_device, NULL);
+	saved_errno = result < 0 ? (errno ? errno : EIO) : 0;
+
+	errno = 0;
+	close_status = fclose(fp);
+	close_errno = errno;
+	if (close_status != 0 && result >= 0) {
+		result = -1;
+		saved_errno = close_errno ? close_errno : EIO;
+	}
+
+	if (result < 0)
+		errno = saved_errno ? saved_errno : EIO;
+	else
+		errno = 0;
+	return result;
 }
 
 int
