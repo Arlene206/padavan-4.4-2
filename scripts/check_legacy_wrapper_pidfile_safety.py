@@ -44,9 +44,18 @@ for marker in (
         raise SystemExit("legacy pidfile open regression: FAIL: missing " + marker)
 
 mentohust = SOURCES[1].read_text()
+if "mktemp" in mentohust:
+    raise SystemExit("MentoHUST credential security: FAIL: runtime still depends on disabled BusyBox mktemp")
 for token in (
     "umask 077",
-    'mktemp "$conf_file.XXXXXX"',
+    "CONFIG_MKTEMP is disabled in the firmware BusyBox configuration",
+    'conf_stage_candidate="$conf_dir/.$conf_base.stage.$.$conf_stage_attempt"',
+    'if (umask 077; mkdir "$conf_stage_candidate" 2>/dev/null); then',
+    'conf_tmp="$conf_stage_dir/$conf_base"',
+    'chmod 700 "$conf_stage_dir"',
+    'chmod 600 "$conf_tmp"',
+    'mv -f "$conf_tmp" "$conf_file"',
+    'func_cleanup_private_config_stage "$conf_tmp" "$conf_stage_dir"',
     'chmod 600 "$conf_tmp"',
     'mv -f "$conf_tmp" "$conf_file"',
     'func_restrict_private_config "$bin_conf_file"',
