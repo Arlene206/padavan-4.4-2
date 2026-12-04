@@ -128,6 +128,66 @@ test_lock_eintr_retry_budget(const char *directory)
 	assert(unlink(manifest_lock) == 0);
 }
 
+static void
+test_manifest_parent_directory_security(const char *trusted_target,
+					const struct dhcp_route_ownership_entry *entry)
+{
+	char untrusted[] = "/tmp/dhcp-route-untrusted.XXXXXX";
+	char symlink_path[] = "/tmp/dhcp-route-parent-link.XXXXXX";
+	char created_path[] = "/tmp/dhcp-route-private.XXXXXX";
+	char manifest[PATH_MAX], lock_path[PATH_MAX];
+	struct fake_routes fake;
+	struct stat st;
+	int fd;
+
+	/* A world-writable, non-sticky state directory cannot own the manifest. */
+	assert(mkdtemp(untrusted) != NULL);
+	assert(chmod(untrusted, 0777) == 0);
+	assert(snprintf(manifest, sizeof(manifest), "%s/owned.state",
+			untrusted) > 0);
+	memset(&fake, 0, sizeof(fake));
+	assert(dhcp_route_ownership_add(manifest, entry, fake_add, fake_delete,
+					&fake) == EACCES);
+	assert(fake.add_count == 0 && fake.delete_count == 0);
+	assert(lstat(manifest, &st) != 0 && errno == ENOENT);
+	assert(chmod(untrusted, 0700) == 0);
+	assert(rmdir(untrusted) == 0);
+
+	/* A symlinked immediate parent is rejected before lock-file creation. */
+	fd = mkstemp(symlink_path);
+	assert(fd >= 0);
+	assert(close(fd) == 0);
+	assert(unlink(symlink_path) == 0);
+	assert(symlink(trusted_target, symlink_path) == 0);
+	assert(snprintf(manifest, sizeof(manifest), "%s/owned.state",
+			symlink_path) > 0);
+	memset(&fake, 0, sizeof(fake));
+	assert(dhcp_route_ownership_add(manifest, entry, fake_add, fake_delete,
+					&fake) == ELOOP);
+	assert(fake.add_count == 0 && fake.delete_count == 0);
+	assert(unlink(symlink_path) == 0);
+
+	/* A missing child of sticky /tmp is safely created as owner-only 0700. */
+	fd = mkstemp(created_path);
+	assert(fd >= 0);
+	assert(close(fd) == 0);
+	assert(unlink(created_path) == 0);
+	assert(snprintf(manifest, sizeof(manifest), "%s/owned.state",
+			created_path) > 0);
+	memset(&fake, 0, sizeof(fake));
+	assert(dhcp_route_ownership_add(manifest, entry, fake_add, fake_delete,
+					&fake) == 0);
+	assert(lstat(created_path, &st) == 0 && S_ISDIR(st.st_mode));
+	assert(st.st_uid == geteuid());
+	assert((st.st_mode & 0777) == 0700);
+	assert(dhcp_route_ownership_cleanup(manifest, entry->owner,
+					    fake_delete, &fake) == 0);
+	assert(snprintf(lock_path, sizeof(lock_path), "%s.lock", manifest) > 0);
+	assert(unlink(manifest) == 0);
+	assert(unlink(lock_path) == 0);
+	assert(rmdir(created_path) == 0);
+}
+
 int
 main(void)
 {
@@ -164,6 +224,7 @@ main(void)
 	assert(snprintf(shared_path, sizeof(shared_path), "%s/shared.routes", directory) > 0);
 	assert(snprintf(shared_lock_path, sizeof(shared_lock_path), "%s.lock", shared_path) > 0);
 	make_entry(&route, "wan0_", "eth2", 0, "198.51.100.0", "192.0.2.1", "255.255.255.0");
+	test_manifest_parent_directory_security(directory, &route);
 	make_entry(&other, "manv_", "eth2", 0, "203.0.113.0", "192.0.2.2", "255.255.255.0");
 	make_entry(&stale_route, "wan0_", "ppp0", 7, "198.51.100.0", "192.0.2.3", "255.255.255.0");
 	make_entry(&shared_owner_a, "wan0_", "eth2", 42, "203.0.113.0", "192.0.2.9", "255.255.255.0");

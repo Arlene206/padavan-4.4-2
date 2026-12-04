@@ -7474,7 +7474,7 @@ failed:
 	return saved_errno;
 }
 
-#define DHCP_ROUTE_OWNERSHIP_FILE "/var/run/dhcp-routes-owned.state"
+#define DHCP_ROUTE_OWNERSHIP_FILE "/tmp/.dhcp-route-ownership/owned.state"
 
 static int
 dhcp_route_ownership_add_kernel_route(

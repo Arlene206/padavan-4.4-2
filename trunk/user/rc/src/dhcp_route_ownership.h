@@ -145,13 +145,96 @@ dhcp_route_ownership_kernel_route_matches(
 	       strcmp(left->netmask, right->netmask) == 0;
 }
 
+/*
+ * Route ownership state must live one level below a trusted sticky directory.
+ * /var/run is deliberately world-writable without the sticky bit on this
+ * firmware, so it cannot protect lock/manifest pathnames from replacement.
+ */
+static inline int
+dhcp_route_ownership_parent_prepare(const char *path, int create)
+{
+	char parent[PATH_MAX], anchor[PATH_MAX];
+	char *slash;
+	struct stat st;
+	size_t length;
+
+	if (!path || path[0] != '/')
+		return EINVAL;
+	length = strlen(path);
+	if (length >= sizeof(parent))
+		return ENAMETOOLONG;
+	memcpy(parent, path, length + 1U);
+	slash = strrchr(parent, '/');
+	if (!slash)
+		return EINVAL;
+	*slash = '\0';
+	if (!parent[0]) {
+		parent[0] = '/';
+		parent[1] = '\0';
+	}
+
+	/*
+	 * Restrict the state directory to one child below a root-owned sticky
+	 * ancestor. This makes the final directory entry non-replaceable by
+	 * other users even while the directory itself is being validated.
+	 */
+	memcpy(anchor, parent, strlen(parent) + 1U);
+	slash = strrchr(anchor, '/');
+	if (!slash)
+		return EINVAL;
+	if (slash == anchor)
+		slash[1] = '\0';
+	else
+		*slash = '\0';
+	if (lstat(anchor, &st) != 0)
+		return errno ? errno : EIO;
+	if (S_ISLNK(st.st_mode))
+		return ELOOP;
+	if (!S_ISDIR(st.st_mode))
+		return ENOTDIR;
+	if (st.st_uid != 0 ||
+	    (st.st_mode & S_ISVTX) == 0 ||
+	    (st.st_mode & (S_IWOTH | S_IXOTH)) != (S_IWOTH | S_IXOTH))
+		return EPERM;
+
+	if (lstat(parent, &st) != 0) {
+		if (errno != ENOENT)
+			return errno ? errno : EIO;
+		if (!create)
+			return ENOENT;
+		if (mkdir(parent, S_IRWXU) != 0) {
+			if (errno != EEXIST)
+				return errno ? errno : EIO;
+		} else if (chmod(parent, S_IRWXU) != 0) {
+			return errno ? errno : EIO;
+		}
+		if (lstat(parent, &st) != 0)
+			return errno ? errno : EIO;
+	}
+	if (S_ISLNK(st.st_mode))
+		return ELOOP;
+	if (!S_ISDIR(st.st_mode))
+		return ENOTDIR;
+	if (st.st_uid != geteuid())
+		return EPERM;
+	if ((st.st_mode & 077) != 0 ||
+	    (st.st_mode & S_IRWXU) != S_IRWXU)
+		return EACCES;
+	return 0;
+}
+
 static inline int
 dhcp_route_ownership_lock(const char *lock_path)
 {
-	int fd, saved_errno;
+	int fd, saved_errno, parent_status;
 	struct stat st;
 	unsigned int interruptions = 0;
 
+	parent_status = dhcp_route_ownership_parent_prepare(lock_path, 1);
+	if (parent_status != 0) {
+		errno = parent_status;
+		return -1;
+	}
 	fd = open(lock_path, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0600);
 	if (fd < 0)
 		return -1;
@@ -217,9 +300,16 @@ dhcp_route_ownership_load(
 	struct dhcp_route_ownership_entry entry;
 	size_t used = 0, i;
 
+	int parent_status;
+
 	if (!path || !path[0] || !entries || !count || capacity == 0)
 		return EINVAL;
 	*count = 0;
+	parent_status = dhcp_route_ownership_parent_prepare(path, 1);
+	if (parent_status != 0) {
+		errno = parent_status;
+		return parent_status;
+	}
 	fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
 	if (fd < 0)
 		return errno == ENOENT ? 0 : (errno ? errno : EIO);
@@ -335,12 +425,17 @@ dhcp_route_ownership_save(
 	char *staged_path;
 	struct stat st;
 	FILE *stream;
-	int fd = -1, status = 0, saved_errno = 0;
+	int fd = -1, status = 0, saved_errno = 0, parent_status;
 	size_t path_length, i;
 
 	if (!path || !path[0] || (count > 0 && !entries) ||
 	    count > DHCP_ROUTE_OWNERSHIP_MAX_RECORDS)
 		return EINVAL;
+	parent_status = dhcp_route_ownership_parent_prepare(path, 1);
+	if (parent_status != 0) {
+		errno = parent_status;
+		return parent_status;
+	}
 	if (lstat(path, &st) == 0) {
 		if (!S_ISREG(st.st_mode) || st.st_uid != geteuid() ||
 		    st.st_nlink != 1 || (st.st_mode & 077) != 0)

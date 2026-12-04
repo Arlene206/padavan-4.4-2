@@ -41,7 +41,10 @@ assert '#include "rc_io_retry_policy.h"' in policy
 assert "rc_io_retry_on_eintr(errno, &interruptions)" in policy
 assert "test_lock_eintr_retry_budget" in test
 assert "DHCP_ROUTE_OWNERSHIP_FLOCK" in policy
-assert "DHCP_ROUTE_OWNERSHIP_FILE" in src
+assert '#define DHCP_ROUTE_OWNERSHIP_FILE "/tmp/.dhcp-route-ownership/owned.state"' in src
+assert "dhcp_route_ownership_parent_prepare" in policy
+assert "st.st_uid != 0" in policy and "S_ISVTX" in policy
+assert "test_manifest_parent_directory_security" in test
 assert "DHCP_ROUTE_OWNERSHIP_MAGIC" in policy
 assert "EEXIST" in policy
 assert "entries[count++] = *entry;" in policy
