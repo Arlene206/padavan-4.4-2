@@ -9,6 +9,13 @@ eeprom_mtd_read_complete(int read_status)
 	return read_status == 0;
 }
 
+/* flash_mtd_write returns zero only after a successful factory write. */
+static inline int
+eeprom_mtd_write_complete(int write_status)
+{
+	return write_status == 0;
+}
+
 /* Preserve the first failed NVRAM publication result while attempting all
  * required writes; callers must not continue with partial factory state. */
 static inline int

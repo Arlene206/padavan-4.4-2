@@ -427,12 +427,19 @@ setPIN(const char *pin)
 {
 	char PIN[9];
 
-	if (pincheck(pin) && !pinvalidate(pin)) {
-		flash_mtd_write(MTD_PART_NAME_FACTORY, OFFSET_PIN_CODE, (unsigned char*)pin, 8);
-		memset(PIN, 0, sizeof(PIN));
-		memcpy(PIN, pin, 8);
-		puts(PIN);
+	if (!pin || !pincheck(pin) || pinvalidate(pin) != 0)
+		return EINVAL;
+
+	if (!eeprom_mtd_write_complete(
+		    flash_mtd_write(MTD_PART_NAME_FACTORY, OFFSET_PIN_CODE,
+				    (unsigned char *)pin, 8))) {
+		puts("Write PIN to EEPROM FAILED!");
+		return -1;
 	}
+
+	memset(PIN, 0, sizeof(PIN));
+	memcpy(PIN, pin, 8);
+	puts(PIN);
 	return 0;
 }
 

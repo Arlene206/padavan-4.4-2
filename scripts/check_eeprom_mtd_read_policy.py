@@ -72,6 +72,17 @@ def main() -> None:
         failure_return = compact.index("return-1;", guard)
         assert guard < failure_return, signature
     assert ralink_source.count("flash_mtd_read(") == 5
+    pin_writer = function_body(ralink_source, "setPIN(const char *pin)")
+    pin_writer_compact = "".join(pin_writer.split())
+    assert "if(!pin||!pincheck(pin)||pinvalidate(pin)!=0)returnEINVAL;" in pin_writer_compact
+    assert "eeprom_mtd_write_complete(flash_mtd_write(" in pin_writer_compact
+    write_guard = pin_writer_compact.index("if(!eeprom_mtd_write_complete(flash_mtd_write(")
+    write_failure = pin_writer_compact.index("return-1;", write_guard)
+    publish_pin = pin_writer_compact.index("memset(PIN,0,sizeof(PIN))", write_failure)
+    assert write_guard < write_failure < publish_pin
+    assert "Write PIN to EEPROM FAILED!" in pin_writer
+    assert "puts(PIN);" in pin_writer and pin_writer_compact.index("puts(PIN);") > publish_pin
+    assert "return0;" in pin_writer_compact[pin_writer_compact.index("puts(PIN);"):]
 
     # Every NVRAM SET_TEMP publication retains the first failure; boot exits
     # before generating wireless config from stale or missing factory MACs.

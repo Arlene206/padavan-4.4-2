@@ -72,6 +72,10 @@ main(void)
 	CHECK(!eeprom_mtd_read_complete(-2));
 	CHECK(!eeprom_mtd_read_complete(-4));
 
+	CHECK(eeprom_mtd_write_complete(0));
+	CHECK(!eeprom_mtd_write_complete(1));
+	CHECK(!eeprom_mtd_write_complete(-1));
+
 	CHECK(eeprom_record_first_status(0, 0) == 0);
 	CHECK(eeprom_record_first_status(0, -1) == -1);
 	CHECK(eeprom_record_first_status(0, 17) == 17);

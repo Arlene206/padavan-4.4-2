@@ -1,3 +1,13 @@
+## 2026-12-04 — Propagate factory WPS PIN write and validation failures
+
+- Parent: `8b0c869946932028b22f3d5583b0c249e8749d06`; production function, policy regression, EEPROM caller checker, development log and handoff are one atomic commit: `THIS COMMIT`.
+- `setPIN()` ignored `flash_mtd_write()` and returned success after a failed factory write; it also dereferenced a NULL input through `pincheck()` and silently returned success for invalid PIN data. The public API is declared in `rc.h`, and its peer MAC setters already report invalid input and flash-write failures.
+- The setter now rejects NULL/invalid checksum input with `EINVAL`, requires an exact-zero factory write before publishing success output, and returns `-1` on write failure. Successful 8-digit PIN behavior is unchanged.
+- Added `eeprom_mtd_write_complete()` plus GNU89 regression cases for 0, positive and negative statuses; expanded `scripts/check_eeprom_mtd_read_policy.py` to check validation-before-write and failure-before-success-publication ordering. The existing EEPROM workflow already filters `ralink.c`, helper, test and checker on push/PR.
+- Local compiler/test execution: NOT RUN in this API-only workspace. Check EEPROM MTD and Ralink configuration workflows on `THIS COMMIT`; do not claim firmware L3 until same-SHA Build XY-C1, TRX and artifact upload all pass. Hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-04 — Reject incomplete factory EEPROM reads in Ralink getters
 
 - Parent: `b1a1f11051b0e65aaeedc2df7df18971f5ff6822`; production source, caller-contract checker, EEPROM workflow trigger and live handoff are one atomic commit: `THIS COMMIT`.

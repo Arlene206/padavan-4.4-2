@@ -1,33 +1,39 @@
 # Cross-session execution mandate
 
-Continue the same main-only engineering job with focused source fixes, GNU89-compatible regressions, exact-SHA Actions validation and durable handoffs. The frozen backup is immutable; never force-push, create working branches or use PRs for development.
+Continue main-only engineering with focused source fixes, GNU89 regressions, exact-SHA Actions validation and durable handoffs. The frozen backup is immutable. Never force-push, create working branches or use PRs for development.
 
 ## Current repository state
 
-- Parent before this atomic source slice: `b1a1f11051b0e65aaeedc2df7df18971f5ff6822`. The production fix, caller-contract checker, EEPROM workflow trigger, development log and this handoff are committed together as `THIS COMMIT`; fetch live `main` for its exact SHA.
+- Parent before this atomic slice: `8b0c869946932028b22f3d5583b0c249e8749d06`. The WPS PIN production fix, helper/test, caller checker, development log and handoff are committed together as `THIS COMMIT`; always fetch live `main` for its current SHA.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
-- Legacy PR #1 remains closed. Its valid unmerged changes were already ported to main; do not reopen it.
-- The preceding boot-status change `5c45c2649ca5e5079eb0dda4aa31a35e59fe058c` and checker follow-ups through `6078630` are complete. Do not repeat the optional console-status or stale-signature audits.
+- Legacy PR #1 remains closed.
+- Prior exact-source slice `8b0c869946932028b22f3d5583b0c249e8749d06` fixed five incomplete MTD read paths in `ralink.c`. Its EEPROM host regression #47314492517, Ralink config #47314492283, NVRAM audit #47314492244, Process umbrella #47314492357 and Process inventory #47314492269 passed; AI docs #47314492261, workflow-size #47314492241, HTTPD #47314492398, radio #47314492383, AP/router mode #47314492626, 802.1x #47314492224 and three MiniUPnP checks #47314492266/#47314492272/#47314492326 also passed. XY-C1 #47314492386 was still building: Build XY-C1 in progress, TRX/artifact pending. Do not call this L3 until all three firmware steps pass on that same source SHA.
 
-## Completed production fix — Ralink factory EEPROM read status
+## Completed production fixes
 
-- `trunk/user/rc/src/ralink.c` had five live factory MTD read callers. The wired MAC, wireless MAC and country-code getters rejected only negative results even though `flash_mtd_read()` uses positive values for short reads/seek failures. The boot-version and WPS-PIN getters discarded the read result and returned success even on failure.
-- All five getters now gate data use/output on `eeprom_mtd_read_complete()`, which accepts only return status 0. Failed or partial reads return `-1`; successful data handling is unchanged.
-- `scripts/check_eeprom_mtd_read_policy.py` now checks all five production callers. `.github/workflows/eeprom-mtd-read-policy.yml` watches `ralink.c` for both push and pull_request. The existing GNU89 policy regression verifies 0 as success and positive/negative statuses as failure.
-- Changed paths: `trunk/user/rc/src/ralink.c`, `scripts/check_eeprom_mtd_read_policy.py`, `.github/workflows/eeprom-mtd-read-policy.yml`, `dev_log.md`, `SESSION_HANDOFF.md`.
+### Ralink factory EEPROM read status — `8b0c869`
+- The wired MAC, wireless MAC and country-code getters previously rejected only negative MTD results, although positive return values include short reads/seek failures. Boot-version and WPS-PIN getters ignored their read statuses.
+- All five live callers now require `eeprom_mtd_read_complete()` (status exactly zero) and return `-1` without output on incomplete reads.
+- The EEPROM source checker now binds the policy to all five production callers; the EEPROM workflow watches `ralink.c` on push and pull_request.
+
+### Factory WPS PIN write status — `THIS COMMIT`
+- `setPIN()` previously ignored the factory MTD write result and returned success. It also dereferenced NULL through `pincheck()` and silently returned success for invalid PIN input.
+- It now rejects NULL/invalid checksum input with `EINVAL`, requires exact-zero write success before displaying the PIN, and returns `-1` on write failure. Valid 8-digit behavior is unchanged.
+- Added exact-zero write-status policy regression and caller-level source assertions for validation, write failure and publication ordering.
 
 ## Exact first actions for the next session
 
-1. Fetch live `main` and inspect every push workflow for that exact SHA. In particular check EEPROM MTD policy, Ralink config stability, workflow-size guard, AI handoff docs and XY-C1 firmware validation. Diagnose failed job logs; do not treat a checker-only descendant as validation of a different source SHA.
-2. Because `ralink.c` is production input, confirm the XY-C1 detector selects a real firmware build. L3 is verified only if Build XY-C1, TRX verification and artifact upload all pass on that same exact source SHA. A host-only result is not L3.
-3. Once the slice is green, resume the highest-priority distinct unfinished stability issue in `REFACTOR_ROADMAP.md`. The current queue still prioritizes exact-SHA CI and the remaining RC/PID 1 boot-result propagation; do not reopen completed WAN cleanup, DNSMasq rollback, nested storage unmount ordering or optional console-status work without new evidence.
-4. Before every subsequent write, refetch live `main`, create all blobs and one complete Git tree, create one commit, then advance `main` only with `force:false` and the exact `expected_sha`. Reconcile any rejected lease; never modify the backup branch.
+1. Fetch live `main`, inspect exact-SHA Actions, and diagnose failures from job logs. First poll the XY-C1 run #47314492386 (source SHA `8b0c869`) for Build, TRX and artifact outcomes; then inspect all workflows triggered by `THIS COMMIT`.
+2. Confirm the new setter fix passes the EEPROM GNU89 and Ralink stability/source-check workflows. Do not infer setter behavior on physical hardware from host checks.
+3. Continue with a distinct RC/PID 1 or network/wireless state defect from `REFACTOR_ROADMAP.md`; do not repeat the closed EEPROM-read/console-status/WAN/DNSMasq slices.
+4. For each further change, fetch live `main`, create all blobs and a complete tree, one logical commit, then update `main` only with `force:false` and exact `expected_sha`. Never touch backup.
 
 ## Validation limits
 
-- No local compiler or firmware build is claimed for this slice. GitHub Actions is the required exact-head host/source validation.
-- XY-C1 L3 for this new source SHA is NOT VERIFIED until Build, TRX and artifact upload all pass together. Prior firmware evidence on older production SHAs does not cover this change.
-- Physical router L4 remains NOT VERIFIED.
+- No local compiler or firmware toolchain execution is claimed.
+- `8b0c869` host/source Actions passed as listed above; its same-SHA XY-C1 build was still pending at last poll. Check for final state.
+- The new `THIS COMMIT` Actions and XY-C1 L3 are pending until exact-SHA evidence is inspected.
+- Physical-router L4 remains NOT VERIFIED.
 
 ## Historical note
 
