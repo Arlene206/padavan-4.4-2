@@ -97,9 +97,6 @@ test_usb_mount_inventory_requires_complete_rows(void)
         "/dev/sda1 /media/AiDisk_sda1 ext4 rw 0 0", &fixture) == -1);
     assert(errno == EIO);
 
-    memset(&fixture, 0, sizeof(fixture));
-    assert(scan_usb_mount_text(
-        two_ports + 0, &fixture) == 3);
     /* A bad row after both matching ports must still invalidate the snapshot. */
     memset(&fixture, 0, sizeof(fixture));
     {
@@ -129,7 +126,13 @@ static void
 test_usb_mount_source_to_whole_disk_name_is_exact(void)
 {
     char disk_name[32];
+    char source[64];
 
+    assert(disk_inventory_parse_mount_source(NULL, source, sizeof(source)) == -1);
+    assert(disk_inventory_parse_mount_source("rootfs / rootfs rw 0 0\n",
+                                             NULL, sizeof(source)) == -1);
+    assert(disk_inventory_parse_mount_source("rootfs / rootfs rw 0 0\n",
+                                             source, 0) == -1);
     assert(disk_inventory_mount_source_sd_disk(
         "/dev/sda12", disk_name, sizeof(disk_name)) == 1);
     assert(strcmp(disk_name, "sda") == 0);

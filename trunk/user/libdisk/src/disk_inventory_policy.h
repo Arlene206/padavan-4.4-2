@@ -125,10 +125,13 @@ disk_inventory_parse_mount_source(const char *line, char *source,
     char field[512];
     unsigned long long number;
 
-    if (!line || !source || source_size == 0 ||
-        !disk_inventory_line_is_complete(line)) {
+    if (!source || source_size == 0) {
+        errno = EINVAL;
         return -1;
     }
+    source[0] = '\0';
+    if (!line || !disk_inventory_line_is_complete(line))
+        return -1;
 
     cursor = line;
     if (disk_inventory_next_token(&cursor, source, source_size) != 1 ||
