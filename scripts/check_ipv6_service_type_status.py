@@ -52,6 +52,9 @@ net_lan = (ROOT / "trunk/user/rc/src/net_lan.c").read_text()
 storage = (ROOT / "trunk/user/rc/src/services_stor.c").read_text()
 nfs_export_policy = (ROOT / "trunk/user/rc/src/storage_nfs_export_policy.h").read_text()
 net_wan = (ROOT / "trunk/user/rc/src/net_wan.c").read_text()
+net_ppp = (ROOT / "trunk/user/rc/src/net_ppp.c").read_text()
+ppp_policy = (ROOT / "trunk/user/rc/src/ppp_wan_option_policy.h").read_text()
+ppp_policy_test = (ROOT / "trunk/user/rc/src/tests/ppp_wan_option_policy.c").read_text()
 openvpn = (ROOT / "trunk/user/rc/src/vpn_openvpn.c").read_text()
 
 reader = function_body(netutils, "int get_ipv6_type_status(")
@@ -420,5 +423,28 @@ export_config_stage = openvpn_export.index("openvpn_config_file_open(tmp_ovpn_co
 assert export_protocol_gate < export_protocol_error < export_protocol_return < export_previous_remove < export_temp_dir < export_certgen < export_config_stage
 assert "get_ipv6_type()" not in openvpn_export
 assert "get_ipv6_type()" not in openvpn
+
+# PPP option generation must not use compatibility wrappers that coerce an
+# unreadable service type to "no IPv6CP" or an unreadable interface to PPP.
+ppp_launch = function_body(net_ppp, "static int\nlaunch_wan_pppd_locked(")
+ppp_service_read = ppp_launch.index("is_wan_ipv6_type_sit_status(&ipv6_is_sit)")
+ppp_interface_gate = ppp_launch.index(
+    "if (ipv6_service_status == 0 && ipv6_is_sit == 0)", ppp_service_read
+)
+ppp_interface_read = ppp_launch.index(
+    "is_wan_ipv6_if_ppp_status(&ipv6_is_ppp)", ppp_interface_gate
+)
+ppp_resolve = ppp_launch.index("ppp_wan_ipv6cp_option_resolve(", ppp_interface_read)
+ppp_error_gate = ppp_launch.index("if (ipv6_option_status != 0)", ppp_resolve)
+ppp_stop = ppp_launch.index('svcs[0] = "xl2tpd";', ppp_error_gate)
+ppp_generation = ppp_launch.index("ppp_wan_session_generation_change(", ppp_error_gate)
+ppp_file_open = ppp_launch.index("ppp_options_file_open(options)", ppp_error_gate)
+assert ppp_service_read < ppp_interface_gate < ppp_interface_read < ppp_resolve < ppp_error_gate
+assert ppp_error_gate < ppp_stop < ppp_generation < ppp_file_open
+assert "is_wan_ipv6_type_sit()" not in ppp_launch
+assert "is_wan_ipv6_if_ppp()" not in ppp_launch
+assert "if (ipv6cp_enabled)" in ppp_launch
+assert "ppp_wan_ipv6cp_option_resolve" in ppp_policy
+assert "test_ipv6cp_option_requires_checked_configuration" in ppp_policy_test
 
 print("IPv6 service-type checked-read source contract: PASS")

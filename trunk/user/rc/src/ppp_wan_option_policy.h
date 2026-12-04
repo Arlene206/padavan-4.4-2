@@ -177,4 +177,32 @@ ppp_wan_launch_mode_resolve(int read_status, const char *multiwan_value,
 	return 0;
 }
 
+
+/*
+ * Resolve whether the generated PPP options need IPv6CP. The checked service
+ * selector uses -1 for disabled, 0 for native IPv6, and 1 for tunnel modes.
+ * Only native IPv6 depends on the separate WAN-interface selector.
+ */
+static inline int
+ppp_wan_ipv6cp_option_resolve(int service_read_status, int is_sit,
+                              int interface_read_status, int is_ppp,
+                              int *enable_ipv6cp)
+{
+	if (!enable_ipv6cp)
+		return EINVAL;
+	*enable_ipv6cp = 0;
+	if (service_read_status != 0)
+		return service_read_status > 0 ? service_read_status : EIO;
+	if (is_sit == -1 || is_sit == 1)
+		return 0;
+	if (is_sit != 0)
+		return EINVAL;
+	if (interface_read_status != 0)
+		return interface_read_status > 0 ? interface_read_status : EIO;
+	if (is_ppp != 0 && is_ppp != 1)
+		return EINVAL;
+	*enable_ipv6cp = !!is_ppp;
+	return 0;
+}
+
 #endif /* PADAVAN_PPP_WAN_OPTION_POLICY_H */

@@ -967,6 +967,11 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 	int auth_type, mtu, mru, mtu_max, mtu_def, mru_def, mru_max;
 	int option_status, text_status, saved_errno, launch_status, cleanup_status;
 	int wan_marker_published = 0, marker_rollback_status;
+#if defined (USE_IPV6)
+	int ipv6_service_status, ipv6_if_status = 0;
+	int ipv6_is_sit = -1, ipv6_is_ppp = 0, ipv6cp_enabled = 0;
+	int ipv6_option_status;
+#endif
 	unsigned long callback_generation;
 	char callback_generation_text[sizeof(unsigned long) * CHAR_BIT + 1];
 	char pppoe_ifname[16];
@@ -979,6 +984,29 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 		errno = EINVAL;
 		return -1;
 	}
+
+#if defined (USE_IPV6)
+	/*
+	 * Do not turn an unreadable IPv6 service/interface selector into an
+	 * apparently valid PPP options file. The checked service read is needed
+	 * for every mode; the interface selector is relevant only for native
+	 * IPv6. Complete this snapshot before stopping daemons or fencing callbacks.
+	 */
+	ipv6_service_status = is_wan_ipv6_type_sit_status(&ipv6_is_sit);
+	if (ipv6_service_status == 0 && ipv6_is_sit == 0)
+		ipv6_if_status = is_wan_ipv6_if_ppp_status(&ipv6_is_ppp);
+	ipv6_option_status = ppp_wan_ipv6cp_option_resolve(
+		ipv6_service_status, ipv6_is_sit,
+		ipv6_if_status, ipv6_is_ppp, &ipv6cp_enabled);
+	if (ipv6_option_status != 0) {
+		saved_errno = ipv6_option_status > 0 ? ipv6_option_status : EIO;
+		logmessage(LOGNAME,
+			   "refusing WAN PPP launch because IPv6CP configuration cannot be verified (status=%d)",
+			   saved_errno);
+		errno = saved_errno;
+		return -1;
+	}
+#endif
 
 	/*
 	 * Resolve every integer that affects authentication, encryption, DNS or
@@ -1255,8 +1283,8 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 	fprintf(fp, "ktune\n");
 
 #if defined (USE_IPV6)
-	/* Enable IPv6CP */
-	if (is_wan_ipv6_type_sit() == 0 && is_wan_ipv6_if_ppp())
+	/* Enable IPv6CP only for a verified native-IPv6 PPP WAN. */
+	if (ipv6cp_enabled)
 		fprintf(fp, "+ipv6\n");
 #endif
 

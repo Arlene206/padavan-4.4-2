@@ -335,6 +335,40 @@ test_launch_mode_invalid_arguments_fail_closed(void)
 	assert(ppp_wan_launch_mode_resolve(0, "1", "1", 1, 1, NULL) == EINVAL);
 }
 
+static void
+test_ipv6cp_option_requires_checked_configuration(void)
+{
+	int enabled = 1;
+
+	/* Disabled and tunneled IPv6 do not consult ip6_wan_if. */
+	assert(ppp_wan_ipv6cp_option_resolve(0, -1, EACCES, 0, &enabled) == 0);
+	assert(enabled == 0);
+	assert(ppp_wan_ipv6cp_option_resolve(0, 1, EACCES, 0, &enabled) == 0);
+	assert(enabled == 0);
+
+	/* Native IPv6 enables IPv6CP only when the WAN interface is PPP. */
+	assert(ppp_wan_ipv6cp_option_resolve(0, 0, 0, 1, &enabled) == 0);
+	assert(enabled == 1);
+	assert(ppp_wan_ipv6cp_option_resolve(0, 0, 0, 0, &enabled) == 0);
+	assert(enabled == 0);
+
+	/* Failed or malformed service/interface reads must not create an option. */
+	enabled = 1;
+	assert(ppp_wan_ipv6cp_option_resolve(EACCES, 0, 0, 1, &enabled) == EACCES);
+	assert(enabled == 0);
+	assert(ppp_wan_ipv6cp_option_resolve(-1, 0, 0, 1, &enabled) == EIO);
+	assert(enabled == 0);
+	assert(ppp_wan_ipv6cp_option_resolve(0, 0, EACCES, 1, &enabled) == EACCES);
+	assert(enabled == 0);
+	assert(ppp_wan_ipv6cp_option_resolve(0, 0, -1, 1, &enabled) == EIO);
+	assert(enabled == 0);
+	assert(ppp_wan_ipv6cp_option_resolve(0, 2, 0, 1, &enabled) == EINVAL);
+	assert(enabled == 0);
+	assert(ppp_wan_ipv6cp_option_resolve(0, 0, 0, 2, &enabled) == EINVAL);
+	assert(enabled == 0);
+	assert(ppp_wan_ipv6cp_option_resolve(0, 0, 0, 1, 0) == EINVAL);
+}
+
 int main(void)
 {
 	test_pppoe_options();
@@ -353,6 +387,7 @@ int main(void)
 	test_launch_mode_protocol_and_build_gates();
 	test_launch_mode_snapshot_errors_fail_closed();
 	test_launch_mode_invalid_arguments_fail_closed();
+	test_ipv6cp_option_requires_checked_configuration();
 	puts("PPP WAN option checked-read preflight regression: PASS");
 	return 0;
 }
