@@ -1,3 +1,14 @@
+## 2026-12-04 — Align remaining storage/process workflow contracts with Transmission/Aria helper split
+
+- Parent: `24e8c5588756fb4d89b00709440c0463ac224348`; checker-only follow-up, no production C changes.
+- Exact parent `6fb6f3d` surfaced two more downstream contracts which still treated `run_torrent()` and `run_aria()` as full implementations:
+  - USB storage hotplug #47282886357 failed at its embedded caller-graph assertion for `service_status = run_torrent();` / `run_aria();`. `start_stor_apps()` now correctly invokes the start-state helpers and verifies before/after inventories.
+  - Process lifecycle #47282886386 failed at `check_process_lifecycle_integration.py:234`: its checked enable-snapshot contract extracted the now-thin public wrapper, so the expected NVRAM gate and launch ordering were absent from the parsed body.
+- Updated the hotplug workflow to assert internal-helper calls, per-daemon before/after samples and the shared firewall policy. Updated process-lifecycle contracts to inspect helper bodies for enable snapshot, fail-closed presence, support, launch and media-link ordering, while separately pinning public wrapper delegation and media-publication behavior.
+- Immediate parent `24e8c55` storage-enable workflow #47283133946 PASS (6/6 steps), validating the previous workflow fix. Parent `6fb6f3d` NVRAM #47282886310 PASS (24/24); process #47282886386 and storage hotplug #47282886357 failed only on the stale source contracts above. XY-C1 #47282886366 was still building when last checked (Build in progress, TRX and artifact pending); no L3 claim.
+- No local checkout/shell execution is available; no local test is claimed. Exact-head hotplug and process-lifecycle Actions for THIS COMMIT must validate these checker migrations.
+- Beijing date: 2026-12-04 (UTC+8).
+
 ## 2026-12-04 — Update storage-enable workflow for internal Transmission/Aria helpers
 
 - Parent: `6fb6f3dd4379a85b4a82a5cfbe3936a38fed53a0`; workflow source-contract only, no production source change.

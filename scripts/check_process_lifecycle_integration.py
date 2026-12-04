@@ -211,8 +211,8 @@ storage_launch_contracts = (
         "itunes",
     ),
     (
+        "static int\nrun_torrent_with_start_state(int *started)",
         "int run_torrent(void)",
-        "void restart_torrent(void)",
         'launch_status = eval("/usr/bin/transmission.sh", "start");',
         'storage_service_enabled_status(\n\t\t"trmd_enable", "Transmission", &service_enabled);',
         "Transmission",
@@ -220,8 +220,8 @@ storage_launch_contracts = (
         "torrent",
     ),
     (
+        "static int\nrun_aria_with_start_state(int *started)",
         "int run_aria(void)",
-        "void restart_aria(void)",
         'launch_status = eval("/usr/bin/aria.sh", "start");',
         'storage_service_enabled_status(\n\t\t"aria_enable", "Aria", &service_enabled);',
         "Aria",
@@ -258,6 +258,13 @@ for start_marker, end_marker, launcher, enable_guard, service_name, presence_cal
     post_launch = start_body.split(launcher, 1)[1]
     assert "process_state = " + presence_call + ";" in post_launch
     assert service_name in start_body
+
+for public_signature, delegation in (
+    ("int run_torrent(void)", "return run_torrent_with_start_state(NULL);"),
+    ("int run_aria(void)", "return run_aria_with_start_state(NULL);"),
+):
+    public_wrapper = c_function_body(storage_services, public_signature)
+    assert delegation in public_wrapper
 
 dms_body = storage_services.split("int run_dms(int force_rescan)", 1)[1].split(
     chr(10) + "int restart_dms(int force_rescan)", 1
@@ -435,11 +442,13 @@ assert "errno = status;" in mount_status
 assert "return status;" in mount_status
 assert storage_services.index("static int create_mp_link_status(") < storage_services.index("int run_dms(int force_rescan)")
 for signature in ("int run_dms(int force_rescan)", "int run_itunes(void)",
-                  "int run_torrent(void)", "int run_aria(void)"):
+                  "run_torrent_with_start_state(int *started)",
+                  "run_aria_with_start_state(int *started)"):
     caller = c_function_body(storage_services, signature)
     publisher = ("storage_media_link_publish(" if signature in
                  ("int run_dms(int force_rescan)", "int run_itunes(void)",
-                  "int run_torrent(void)", "int run_aria(void)")
+                  "run_torrent_with_start_state(int *started)",
+                  "run_aria_with_start_state(int *started)")
                  else "create_mp_link_status(")
     assert publisher in caller
     assert "return link_status;" in caller
@@ -450,7 +459,8 @@ for signature in ("int run_dms(int force_rescan)", "int run_itunes(void)"):
     assert "storage_media_link_publish(dest_dir, link_path, 1)" in caller
     assert "unlink(link_path)" not in caller
     assert "create_mp_link_status(dest_dir, link_path, 0)" not in caller
-for signature in ("int run_torrent(void)", "int run_aria(void)"):
+for signature in ("run_torrent_with_start_state(int *started)",
+                  "run_aria_with_start_state(int *started)"):
     caller = c_function_body(storage_services, signature)
     assert "storage_media_link_publish(dest_dir, link_path, 0)" in caller
     assert "storage_media_link_publish(dest_dir, link_path, 1)" not in caller
