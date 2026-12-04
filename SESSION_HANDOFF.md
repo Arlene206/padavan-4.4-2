@@ -4,7 +4,7 @@ Continue on `main` with small atomic source fixes, focused regressions, exact-SH
 
 ## Current repository state
 
-- Current `main`: `af1d5f44a58f2c58c06da588378df5c438c585d7` (this handoff/dev-log checkpoint commit; firmware product inputs remain at `5c45c26`).
+- Latest validated product/checker tree: `6078630e5360c5dfffea99d003b1952d69be4d37`; later commits in this checkpoint only update `SESSION_HANDOFF.md`/`dev_log.md`. Fetch the live `main` ref before work rather than relying on this static code-tree SHA.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
 - Legacy PR #1 remains closed. Do not reopen it.
 - Production-input delta in this slice: `5c45c2649ca5e5079eb0dda4aa31a35e59fe058c` (parent `81d206c5ee0fddadadd13100464cc6fa7e328d2c`). Subsequent descendants through `6078630` only repaired source/workflow contracts; no additional firmware product inputs changed.
