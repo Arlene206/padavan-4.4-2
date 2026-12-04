@@ -4,26 +4,25 @@ Continue main-only engineering with small atomic production fixes, focused regre
 
 ## Current repository state
 
-- Pre-change main: `a733364575828ae451d452241b6643b5e9a7bbd6`; working tree is the current main tree. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only). PR #1 remains closed and unmerged.
-- VPNC live-LAC acknowledged refresh and secure ACK response directory are implemented. Exact VPN lifecycle run #47331240292 on `a733364575828ae451d452241b6643b5e9a7bbd6` passed.
-- Exact XY-C1 firmware validation run #47330656959 for production SHA `d76ce84532dd843c2a47d5af6119c320b2f0812e` completed Build, TRX verification and artifact upload successfully. Firmware L3 is verified for that production SHA only; this does not validate later source changes. Physical-router L4 is not verified.
-- New static WAN fix: `start_wan()` previously published `wanN_err=0` after static address configuration, then called `wan_up()`. A core gateway/default/static-route failure reached the global startup status but not the per-unit error marker. Static IPoE now consumes the dedicated route-phase result and republishes `wanN_err=1` on route-phase failure; unrelated ancillary WAN-up errors remain in the global status only. New policy and source-check regression are included.
-- This commit's exact-head WAN route and XY-C1 firmware workflows are pending until observed; do not claim validation from ancestor SHA runs. NVRAM audit #47330656966 passed.
+- Pre-correction main: `ae2d65f957974e722fc4f7988d63016e16235511`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only); PR #1 remains closed and unmerged.
+- Static IPoE per-unit WAN error propagation is fixed in `ae2d65f957974e722fc4f7988d63016e16235511`: `start_wan()` receives the core route-phase result from `wan_up_internal_with_route_status()` and marks `wanN_err=1` only for route-phase failure. Ancillary WAN-up failures still contribute to the global startup result without poisoning the route marker.
+- The first exact WAN route run #47333049201 on ae2d failed only at the pre-existing WAN VLAN source contract because its C body extractor saw the newly added named-parameter forward declaration rather than the function definition. The same declaration shape also broke the ZeroTier WAN checker. The route policy regression and new checker assertions had not yet been reached. This correction changes only the prototype spelling, not runtime behavior.
+- Exact VPN lifecycle run #47331240292 on a733 passed. XY-C1 build run #47333048909 on ae2d was still in progress; it cannot validate this declaration-only descendant. Earlier VPN production SHA `d76ce84532dd843c2a47d5af6119c320b2f0812e` passed Build, TRX and artifact upload; firmware L3 for that SHA only. Physical-router L4 is not verified.
 
 ## Active task
 
-Validate the static IPoE route-error marker fix on its exact SHA. Then continue the next distinct P1 startup/service-status issue from the live source and tests; do not repeat the already-checked VPN, WAN route and RC service-status work without new evidence.
+Validate the prototype/source-checker correction, then require the WAN route job to reach the new static route-marker regression and source checker. Resume distinct P1 RC/PID 1 defects only after the WAN slice passes.
 
 ## Exact next actions
 
-1. Inspect this commit's WAN route workflow, including `route_status_policy.c` ASan/UBSan and `check_wan_initial_mtu_status.py`. Repair any genuine failure without weakening assertions.
-2. Inspect exact-SHA XY-C1 Build/TRX/artifact status; source changes require their own full build.
-3. Resume P1 RC/PID 1 startup-result review from caller-backed defects only. Current static WAN bug is fixed; do not assume successful route config merely from global start status.
+1. Inspect exact-head WAN route and ZeroTier lifecycle runs. If a failure remains, use its log and correct the underlying parser/source contract without weakening checks.
+2. Poll exact-head XY-C1 Build, TRX and artifact upload; don't reuse the ancestor firmware validation result.
+3. Continue caller-backed P1 boot/service status review.
 
 ## Validation limits
 
-- No local checkout or target firmware toolchain is available in this GitHub connector session; host policy tests and target build validation are established through Actions.
-- L3 firmware validation for `d76ce84532dd843c2a47d5af6119c320b2f0812e` passed Build, TRX and artifact upload. It does not cover this newer static-WAN source change until its exact SHA build succeeds.
+- No local checkout or target toolchain is available in this connector session; Actions provide host/target validation.
+- The route-marker change and prototype correction have not yet passed exact-head Actions.
 - No physical-router L4 test has been performed.
 - Frozen backup remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 

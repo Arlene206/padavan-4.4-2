@@ -1,3 +1,11 @@
+## 2026-12-04 — Keep static WAN route helper declaration source-checker neutral
+
+- Exact WAN route workflow #47333049201 on `ae2d65f957974e722fc4f7988d63016e16235511` reached the existing WAN VLAN and ZeroTier source contracts and failed because their first-match C body extractors selected the newly added named-argument forward declaration instead of the later function definition. The new route policy test had not yet run in that job; this was a source-checker parsing mismatch, not a production/runtime test result.
+- Keep the required static prototype but omit parameter names in the declaration. This preserves strict C type checking while allowing existing source contracts to resolve the actual function definition. No runtime behavior changes.
+- The production change that motivated this task remains in `ae2d65f957974e722fc4f7988d63016e16235511`; this correction must be validated on its own exact SHA. XY-C1 build for ae2d was still running at the last poll.
+
+---
+
 ## 2026-12-04 — Publish static WAN route-phase failures to wanN_err
 
 - Found a real parity gap in `start_wan()`: static IPoE set `wanN_err=0` after address configuration, then called the broad WAN-up path. The global startup result retained route errors, but the per-unit error marker was never revised when gateway/default/static route setup failed. DHCP's bound callback already publishes its core route-phase result separately from ancillary WAN-up failures.

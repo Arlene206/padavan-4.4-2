@@ -3746,8 +3746,7 @@ remove_cb_links(void)
 }
 
 static int
-wan_up_internal_with_route_status(char *wan_ifname, int unit,
-				  int is_static, int *dhcp_route_status);
+wan_up_internal_with_route_status(char *, int, int, int *);
 
 int
 start_wan(void)
