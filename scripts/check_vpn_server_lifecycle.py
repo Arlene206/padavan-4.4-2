@@ -149,6 +149,7 @@ xl2tpd_control_fifo=read("trunk/user/rc/src/vpn_client_control_fifo.h")
 xl2tpd_control_policy=read("trunk/user/rc/src/xl2tpd_control_policy.h")
 xl2tpd_control_policy_test=read("trunk/user/rc/src/tests/xl2tpd_control_policy.c")
 xl2tpd_control_fifo_test=read("trunk/user/rc/src/tests/vpn_client_control_fifo.c")
+workflow=read(".github/workflows/vpn-server-stability.yml")
 
 xl2tpd_policy=read("trunk/user/rc/src/xl2tpd_start_policy.h")
 xl2tpd_test=read("trunk/user/rc/src/tests/xl2tpd_start_policy.c")
