@@ -39,6 +39,40 @@ test_vpn_lease_close(int fd)
 #include "vpn_server_lease_lock.h"
 
 static void
+test_tmp_directory_trust_policy(void)
+{
+	struct stat tmp_stat;
+
+	memset(&tmp_stat, 0, sizeof(tmp_stat));
+	tmp_stat.st_mode = S_IFDIR | S_ISVTX | 0777;
+	tmp_stat.st_uid = (uid_t)0;
+	assert(vpn_server_lease_lock_tmp_directory_is_trusted(&tmp_stat) == 0);
+
+	/* A writable but non-sticky parent lets other users unlink the lock name. */
+	tmp_stat.st_mode &= ~S_ISVTX;
+	errno = 0;
+	assert(vpn_server_lease_lock_tmp_directory_is_trusted(&tmp_stat) == -1);
+	assert(errno == EPERM);
+
+	/* A sticky regular file or a non-root-owned directory is not a trust root. */
+	tmp_stat.st_mode = S_IFREG | S_ISVTX | 0777;
+	tmp_stat.st_uid = (uid_t)0;
+	errno = 0;
+	assert(vpn_server_lease_lock_tmp_directory_is_trusted(&tmp_stat) == -1);
+	assert(errno == EPERM);
+
+	tmp_stat.st_mode = S_IFDIR | S_ISVTX | 0777;
+	tmp_stat.st_uid = (uid_t)1;
+	errno = 0;
+	assert(vpn_server_lease_lock_tmp_directory_is_trusted(&tmp_stat) == -1);
+	assert(errno == EPERM);
+
+	errno = 0;
+	assert(vpn_server_lease_lock_tmp_directory_is_trusted(NULL) == -1);
+	assert(errno == EPERM);
+}
+
+static void
 test_eintr_retries_are_bounded(void)
 {
 	char directory[] = "/tmp/vpns-ppp-lease-eintr.XXXXXX";
@@ -128,6 +162,7 @@ test_eintr_retries_are_bounded(void)
 int
 main(void)
 {
+	test_tmp_directory_trust_policy();
 	test_eintr_retries_are_bounded();
 	puts("VPN PPP-only lease lock bounded EINTR regression: PASS");
 	return 0;

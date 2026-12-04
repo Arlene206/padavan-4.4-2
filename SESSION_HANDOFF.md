@@ -4,26 +4,28 @@ Continue the same autonomous main-branch developer workflow. Startup recovery is
 
 ## Current state
 
+- Main parent for the PPP-only VPN lease-lock hardening: `ab25c9330ef76420ca54355c464f1e2ab4f5b75b`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
-- MentoHUST first-start config no longer depends on disabled BusyBox CONFIG_MKTEMP. Commit `2fec93cc3025191a2fc75af1454982424f1bfd3d` uses bounded exclusive sibling staging (0700 directory, 0600 file), same-parent atomic rename, cleanup and unsafe-parent refusal. Process lifecycle #47392165116 and inventory #47392165605 PASS on that exact SHA; exact XY-C1 #47392165092 was still pending at the last checkpoint, so no L3 claim.
-- Legacy wrapper lifecycle mock was corrected in `0806b3979395f6125e4f995343964e36539a0ac7`; exact run #47393401362 completed SUCCESS, including stale-PID lifecycle coverage.
-- OpenSSH ash compatibility fix `cde1954199149ad4ddcdad7de7eafcbdffb049db` has Process inventory #47393088030 and lifecycle policy #47393088194 PASS; its XY-C1 #47393088614 was still building at the latest poll.
-- PPPoE source fix `14483d711e7a54b81b9403d832e783a084a15237` replaces the optional ash `command -v` preflight with PATH-based applet lookup. The helper-order correction `8945df34462948abfca8d3e63fddecf71527e478` moved the test's fail() helper before its first use, but exact-head PPPoE run #47393759782 and WAN-route run #47393759890 then exposed a second test-only false positive: a broad grep matched the words `command -v` inside a production comment, not an executable invocation. The production helper does not invoke command -v; narrow the test to command lines.
-- Exact-head #47393759774 XY-C1 stopped at that same PPPoE contract step before Build XY-C1, TRX verification, or artifact upload. This is not an L3 firmware result.
+- The main branch has exact host-validation PASS for PPPoE lifecycle #47394326507, WAN route status #47394326629 and Process inventory #47394326525 on `ab25c933`. XY-C1 #47394326568 passed its PPPoE host-contract step, but Build XY-C1, TRX verification and artifact upload were SKIPPED; do not claim L3 from that run.
+- MentoHUST no-mktemp first-start config fix `2fec93cc` had exact Process lifecycle #47392165116 PASS; legacy wrapper lifecycle lock fixture fixes in `cc40f12` and `0806b397` validated by exact run #47393401362 PASS.
+- PPPoE no-command regression ordering and checker matching were corrected in `8945df3` and `ab25c93`; exact PPPoE and WAN host workflows PASS on `ab25c93`.
+- VPN live xl2tpd VPNC LAC refresh/ACK implementation is already present through `c3e6fe3`, `d76ce84`, and checker alignment `a733364`; VPN server lifecycle run #47369898864 on the follow-up source state completed SUCCESS. Do not repeat that audit absent a new failure.
+- Current task: the APP_OPENVPN lease lock validates that /tmp is root-owned and sticky, while the PPP-only lock branch did not. The PPP-only branch is being aligned with the same parent trust boundary so non-sticky writable /tmp cannot be used to unlink/disrupt its lock pathname.
 - Hardware/runtime L4 NOT VERIFIED.
 
 ## Active task
 
-### PPPoE-MWAN no-command regression contract
+### Require a trusted /tmp for PPP-only VPN lease locking
 
-Narrow the static source assertion to reject executable `command -v` calls without matching comments. Preserve the generated-shell test that shadows the optional ash builtin and exercises the production script.
+Share the root-owned sticky-directory validation predicate between both lease lock variants. PPP-only lock acquisition must validate /tmp before opening its root-private lock file; add direct policy tests for wrong owner, non-directory and missing sticky bit, plus a source-checker assertion for the PPP-only call site.
 
 ## Exact next actions
 
-1. Run the corrected exact-head PPPoE-MWAN and WAN-route regressions; inspect any subsequent failure rather than weakening the no-command requirement.
-2. Recheck the legacy wrapper run (already PASS on #47393401362) only if the current-head descendant regresses; continue to preserve its private mode-0700 lock root and lock API mock.
-3. Poll XY-C1 for the latest production source after all host contract steps pass; require Build, TRX verification and artifact upload all SUCCESS before claiming L3.
-4. Check OpenSSH/PPPoE descendant Actions and then continue a concrete storage/FTP stability slice. Keep the backup frozen and hardware L4 NOT VERIFIED.
+1. Run the exact VPN server stability workflow on the commit that contains the PPP-only /tmp guard and its test; inspect all compile/test/source-checker steps.
+2. Check the descendant Process inventory and XY-C1 Actions. Claim L3 only if Build XY-C1, TRX verification and artifact upload all pass on the same source-input SHA; hardware L4 stays NOT VERIFIED.
+3. Continue with the next source-backed RC/network stability issue, not a broad re-audit of completed service preflights.
+4. Preserve the frozen backup and keep this handoff accurate.
+
 
 ## Historical note
 

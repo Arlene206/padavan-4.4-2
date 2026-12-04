@@ -19,6 +19,20 @@
 #define VPN_SERVER_LEASE_LOCK_CLOSE close
 #endif
 
+/* Both PPP-only and OpenVPN lease locks live in shared /tmp. The lock inode
+ * remains trustworthy only while unprivileged users cannot unlink its name. */
+static inline int
+vpn_server_lease_lock_tmp_directory_is_trusted(const struct stat *tmp_stat)
+{
+	if (!tmp_stat || !S_ISDIR(tmp_stat->st_mode) ||
+	    tmp_stat->st_uid != (uid_t)0 ||
+	    (tmp_stat->st_mode & S_ISVTX) == 0) {
+		errno = EPERM;
+		return -1;
+	}
+	return 0;
+}
+
 #if defined(APP_OPENVPN)
 
 #define VPN_SERVER_LEASE_LOCK_FILE "/tmp/.vpns.leases.shared.lock"
@@ -47,11 +61,8 @@ vpn_server_lease_lock_acquire_path(const char *path, uid_t owner_uid,
 	/* A root-owned sticky /tmp is the trust boundary for the shared inode. */
 	if (lstat("/tmp", &tmp_stat) != 0)
 		return -1;
-	if (!S_ISDIR(tmp_stat.st_mode) || tmp_stat.st_uid != (uid_t)0 ||
-	    (tmp_stat.st_mode & S_ISVTX) == 0) {
-		errno = EPERM;
+	if (vpn_server_lease_lock_tmp_directory_is_trusted(&tmp_stat) != 0)
 		return -1;
-	}
 	fd = rc_io_open_with_mode_retry(path,
 			O_WRONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC |
 			(prepare ? O_CREAT : 0),
@@ -166,7 +177,7 @@ static inline int
 vpn_server_lease_lock_acquire(const char *path)
 {
 	int fd, saved_errno;
-	struct stat st;
+	struct stat st, tmp_stat;
 	struct flock lock;
 	unsigned int interruptions = 0;
 
@@ -174,6 +185,11 @@ vpn_server_lease_lock_acquire(const char *path)
 		errno = EINVAL;
 		return -1;
 	}
+	/* PPP callbacks are root-only, but the lock pathname still sits in /tmp. */
+	if (lstat("/tmp", &tmp_stat) != 0)
+		return -1;
+	if (vpn_server_lease_lock_tmp_directory_is_trusted(&tmp_stat) != 0)
+		return -1;
 	fd = rc_io_open_with_mode_retry(path,
 			O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC,
 			S_IRUSR | S_IWUSR,

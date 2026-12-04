@@ -136,6 +136,7 @@ lock=read("trunk/user/rc/src/vpn_server_lifecycle_lock.h")
 lifecycle_lock_test=read("trunk/user/rc/src/tests/vpn_server_lifecycle_lock.c")
 lease_lock=read("trunk/user/rc/src/vpn_server_lease_lock.h")
 lease_lock_test=read("trunk/user/rc/src/tests/vpn_server_lease_lock.c")
+lease_lock_ppp_test=read("trunk/user/rc/src/tests/vpn_server_lease_lock_ppp.c")
 lease_policy=read("trunk/user/rc/src/vpn_server_lease_policy.h")
 lease_policy_test=read("trunk/user/rc/src/tests/vpn_server_lease_policy.c")
 rc=read("trunk/user/rc/src/rc.c")
@@ -407,9 +408,18 @@ ordered(stop_server, ["kill_services_with_pidfiles","clear_vpns_lease_file()"],
 require("#if defined(APP_OPENVPN)" in lease_lock and
         "#else /* !APP_OPENVPN */" in lease_lock,
         "PPP-only builds must retain a root-private lease lock")
-for t in ('lstat("/tmp", &tmp_stat)', "tmp_stat.st_uid != (uid_t)0",
+for t in ('lstat("/tmp", &tmp_stat)',
+          "vpn_server_lease_lock_tmp_directory_is_trusted(&tmp_stat)",
           "S_ISVTX", "O_WRONLY", "O_NOFOLLOW", "O_CLOEXEC"):
     require(t in lease_lock,f"shared lease lock directory/open safety missing {t}")
+ppp_only_lock=lease_lock.split("#else /* !APP_OPENVPN */",1)[1]
+require('lstat("/tmp", &tmp_stat)' in ppp_only_lock and
+        "vpn_server_lease_lock_tmp_directory_is_trusted(&tmp_stat)" in ppp_only_lock,
+        "PPP-only lease lock must reject an untrusted /tmp parent")
+require("test_tmp_directory_trust_policy" in lease_lock_ppp_test and
+        "S_ISVTX" in lease_lock_ppp_test and
+        "tmp_stat.st_uid = (uid_t)1" in lease_lock_ppp_test,
+        "PPP-only trusted /tmp policy regression missing")
 for t in ("getgrnam(SYS_GROUP_NOGROUP)", "fchown(fd, owner_uid, group_gid)",
           "VPN_SERVER_LEASE_LOCK_MODE", "O_NOFOLLOW", "O_CLOEXEC",
           "st.st_uid != owner_uid", "st.st_gid != group_gid", "F_SETLKW"):

@@ -1,3 +1,9 @@
+## 2026-12-04 — Apply the trusted /tmp boundary to PPP-only VPN lease locks
+
+- The OpenVPN shared lease lock already required /tmp to be a root-owned sticky directory, but the PPP-only lock variant opened /tmp/.vpns.leases.lock without checking the parent. File-level owner/mode/no-follow checks rejected attacker-owned replacement files, but a non-sticky writable /tmp would still let an unprivileged user unlink the lock pathname and disrupt subsequent serialized callbacks.
+- Factor the root-owned sticky-directory predicate and require it before opening either lock variant. Add a PPP-only regression for non-directory, non-sticky and non-root-owned parent metadata; update the VPN source checker to assert the PPP branch actually performs the same preflight.
+- Parent main: ab25c9330ef76420ca54355c464f1e2ab4f5b75b. Prior exact-head host results on ab25c93: PPPoE lifecycle #47394326507 PASS, WAN route status #47394326629 PASS, Process inventory #47394326525 PASS. XY-C1 workflow #47394326568 had its host contract pass but Build XY-C1, TRX verification and artifact upload were SKIPPED, so it is not an L3 result. Hardware/runtime L4 NOT VERIFIED.
+
 ## 2026-12-04 — Define PPPoE lifecycle test failure helper before use
 
 - Exact PPPoE-MWAN workflow #47393264313 on source/test SHA 14483d7 and WAN route status workflow #47393264113 both passed preceding policy regressions, then failed immediately in `trunk/user/pppoe/tests/mwan_lifecycle.sh:54` with `fail: command not found`. The static production no-command assertion called fail() before the function was defined later in the file, so the intended PPPoE ash regression never ran.
