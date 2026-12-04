@@ -82,6 +82,12 @@ static const int signals_event[] = {
 	SIGALRM
 };
 
+/* Only these event signals drive required PID 1 work or retries. */
+static const int signals_event_required[] = {
+	SIGUSR1,
+	SIGALRM
+};
+
 static const char *const environment[] = {
 	"PATH=" SYS_EXEC_PATH,
 	"SHELL=" SYS_SHELL,
@@ -545,7 +551,7 @@ init_signal_install_status(int first_status, int signal_number,
 }
 
 static int
-init_signals(int *sigusr1_status)
+init_signals(int *sigusr1_status, int *optional_signal_status)
 {
 	int i;
 	int first_status = 0;
@@ -553,10 +559,11 @@ init_signals(int *sigusr1_status)
 	int status;
 	struct sigaction sa;
 
-	if (!sigusr1_status)
+	if (!sigusr1_status || !optional_signal_status)
 		return EINVAL;
 	/* SIGUSR1 must remain blocked unless its event handler is installed. */
 	*sigusr1_status = EIO;
+	*optional_signal_status = 0;
 
 	/* Prevent nested lifecycle handlers from observing partial state. */
 	memset(&sa, 0, sizeof(sa));
@@ -564,7 +571,7 @@ init_signals(int *sigusr1_status)
 					    "initialize lifecycle signal mask");
 	if (mask_status == 0)
 		mask_status = init_signal_mask_add_group(
-			&sa.sa_mask, signals_event, ARRAY_SIZE(signals_event),
+			&sa.sa_mask, signals_event_required, ARRAY_SIZE(signals_event_required),
 			"initialize lifecycle signal mask");
 	if (mask_status == 0)
 		mask_status = init_signal_mask_add_group(
@@ -608,7 +615,7 @@ init_signals(int *sigusr1_status)
 					    "initialize event signal mask");
 	if (mask_status == 0)
 		mask_status = init_signal_mask_add_group(
-			&sa.sa_mask, signals_event, ARRAY_SIZE(signals_event),
+			&sa.sa_mask, signals_event_required, ARRAY_SIZE(signals_event_required),
 			"initialize event signal mask");
 	/* A shutdown handler must not interrupt the event priority check/write. */
 	if (mask_status == 0)
@@ -620,7 +627,16 @@ init_signals(int *sigusr1_status)
 			status = init_signal_install_status(0, signals_event[i], &sa);
 			if (signals_event[i] == SIGUSR1)
 				*sigusr1_status = status;
-			first_status = pid1_signal_status_merge(first_status, status);
+			if (pid1_signal_event_failure_is_optional(signals_event[i])) {
+				if (status != 0)
+					logmessage(LOGNAME,
+						   "optional PID 1 event handler for signal %d unavailable (status=%d)",
+						   signals_event[i], status);
+				*optional_signal_status = pid1_signal_status_merge(
+					*optional_signal_status, status);
+			} else {
+				first_status = pid1_signal_status_merge(first_status, status);
+			}
 		}
 	} else {
 		/* The event mask failure prevented every event handler install. */
@@ -1146,7 +1162,7 @@ init_main_loop(void)
 
 	/* Setup signal handlers while SIGUSR1 is blocked. */
 	signal_status = pid1_signal_status_merge(
-		signal_status, init_signals(&usr1_handler_status));
+		signal_status, init_signals(&usr1_handler_status, &optional_signal_status));
 	if (signal_status != 0)
 		logmessage(LOGNAME,
 			   "PID 1 signal setup incomplete (status=%d); router startup disabled",
@@ -1159,7 +1175,8 @@ init_main_loop(void)
 	/* SIGUSR2 is reserved and its event handler currently has no router action. */
 	mask_status = control_signal(SIGUSR2, SIG_BLOCK);
 	if (mask_status != 0) {
-		optional_signal_status = mask_status;
+		optional_signal_status = pid1_signal_status_merge(
+			optional_signal_status, mask_status);
 		logmessage(LOGNAME,
 			   "PID 1 could not block reserved SIGUSR2; its no-op handler remains installed (status=%d)",
 			   mask_status);

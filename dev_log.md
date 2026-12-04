@@ -1,3 +1,10 @@
+## 2026-12-04 — Separate optional PID 1 event-handler failures from required signals
+
+- `init_signals()` installed SIGHUP, SIGUSR1, SIGUSR2 and SIGALRM handlers but merged every installation error into the hard startup status. The main-loop signal policy only records SIGUSR1 and SIGALRM; SIGHUP/SIGUSR2 are no-op events. An optional handler install failure could therefore prevent router startup.
+- Added an explicit policy classifying SIGHUP/SIGUSR2 as optional and keeping SIGUSR1/SIGALRM required. Signal action masks now include only the required event signals (plus shutdown/fatal signals), and optional handler errors merge into the existing degraded status instead of the fatal signal gate.
+- The optional status is shared with the reserved SIGUSR2 block attempt, preserving first-error ordering. Added GNU89 signal-policy test cases and source contracts for the updated `init_signals()` signature and both mask/install paths.
+- On parent `b6e1f1226568fb45d47f23c2d112080042567cf5`, exact-head Process lifecycle #47253991471, Process lifecycle inventory #47253991422, PID 1 notification #47253991987, mdev security #47253992067 and AI docs #47253991546 passed. XY-C1 #47253992355 was still in progress; no L3 or hardware L4 claim is made for the parent or this new source SHA.
+
 ## 2026-12-04 — Keep reserved SIGUSR2 mask failure out of PID 1 fatal startup gate
 
 - `init_main_loop()` installs the SIGUSR2 event handler before trying to block the reserved signal. The handler only records the event, and SIGUSR2 currently has no router action. Previously, a failure of the later block operation was merged into the hard `signal_status` prerequisite, which prevented `init_router()` from running even though the handler was available.

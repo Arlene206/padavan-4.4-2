@@ -73,6 +73,13 @@ pid1_signal_status_merge(int first_status, int next_status)
 	return first_status != 0 ? first_status : next_status;
 }
 
+/* SIGHUP and SIGUSR2 are currently no-op events in the PID 1 main loop. */
+static inline int
+pid1_signal_event_failure_is_optional(int signal_number)
+{
+	return signal_number == SIGHUP || signal_number == SIGUSR2;
+}
+
 /* A default SIGUSR1 disposition terminates PID 1; release only after safe setup. */
 static inline int
 pid1_signal_usr1_unblock_allowed(int handler_status, int block_status)

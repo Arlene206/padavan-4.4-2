@@ -511,6 +511,16 @@ test_pid1_emergency_shutdown_blocks_then_terminates_then_waits(void)
 		fake_emergency_shutdown_wait, &fixture) == EINVAL);
 }
 
+static void
+test_optional_event_signal_failure_classification(void)
+{
+	assert(pid1_signal_event_failure_is_optional(SIGHUP));
+	assert(pid1_signal_event_failure_is_optional(SIGUSR2));
+	assert(!pid1_signal_event_failure_is_optional(SIGUSR1));
+	assert(!pid1_signal_event_failure_is_optional(SIGALRM));
+	assert(!pid1_signal_event_failure_is_optional(SIGTERM));
+}
+
 int
 main(void)
 {
@@ -518,6 +528,7 @@ main(void)
 	assert(pid1_signal_usr1_unblock_allowed(EIO, 0) == 0);
 	assert(pid1_signal_usr1_unblock_allowed(0, EACCES) == 0);
 	assert(pid1_signal_usr1_unblock_allowed(EIO, EACCES) == 0);
+	test_optional_event_signal_failure_classification();
 	test_pid1_emergency_shutdown_blocks_then_terminates_then_waits();
 	test_pid1_signal_shutdown_quiescence();
 	assert(test_pid1_signal_set_initialization_reports_failures() == 0);

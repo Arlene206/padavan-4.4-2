@@ -6,39 +6,43 @@ Resume from live Git state. Implement source-backed fixes and regression checks,
 
 ## Live state before this checkpoint
 
-- Main parent before this checkpoint: `db8372c898d81f0e7a4925af0381e58f9019a2da`. This checkpoint is a direct child; fetch the live main ref to resolve its resulting commit SHA before polling Actions.
-- Frozen `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; it was unchanged at the start of this session and must remain untouched.
-- The preceding RC firmware-link defect was fixed on `db8372c898d81f0e7a4925af0381e58f9019a2da`: `services_ex.c` now includes the header defining the static-inline `rc_first_service_start_status()`.
-- Exact-head Actions for `db8372c` are green, including Process lifecycle #47252542155, Process inventory/lifecycle #47252541102, Firewall Startup #47252541198, MiniUPnP atomic config #47252541261, and AI handoff docs #47252541659.
-- Crucially, XY-C1 run #47252541130 on `db8372c` completed SUCCESS. Its Build XY-C1, TRX verification, and artifact-upload steps all completed SUCCESS. This validates the firmware link fix at that exact SHA; it does not validate the new changes in this checkpoint.
+- Main parent before this checkpoint: `b6e1f1226568fb45d47f23c2d112080042567cf5`. This checkpoint is a direct child; fetch the live main ref to resolve its resulting SHA.
+- Frozen `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and must remain untouched.
+- The earlier RC firmware-link defect was corrected on `db8372c898d81f0e7a4925af0381e58f9019a2da`; its exact-head XY-C1 Build, TRX verification, and artifact upload all passed in run #47252541130.
+- Parent `b6e1f1226568fb45d47f23c2d112080042567cf5` fixes the SIGUSR2 block failure being treated as a fatal PID 1 signal prerequisite. On that exact SHA, Process lifecycle #47253991471, Process lifecycle inventory #47253991422, PID 1 notification #47253991987, mdev configuration security #47253992067, and AI handoff docs #47253991546 all completed SUCCESS.
+- XY-C1 run #47253992355 on `b6e1` was still IN_PROGRESS at last poll; Build XY-C1 was in progress, with TRX verification and artifact upload pending. Do not carry that pending result forward as a pass.
 - Physical-router runtime L4 remains NOT VERIFIED.
 
 ## Work completed in this checkpoint
 
-- PID 1 installed a no-op SIGUSR2 event handler, then attempted to block SIGUSR2. A failure of that block was incorrectly merged into the fatal `signal_status` gate, which skipped all `init_router()` work even though the handler was already installed and SIGUSR2 has no router action.
-- The block failure is now retained as `optional_signal_status`, logged explicitly, and merged into the router result as DEGRADED after router initialization. Genuine fatal prerequisites remain fatal; PID 1 can continue normal router/event handling when this is the only error.
-- Added a policy regression proving optional SIGUSR2 failure degrades without gating router readiness, plus source-contract checks tying the actual SIGUSR2 branch to the optional status path.
-- The Process lifecycle workflow compiles `init_router_result_policy.c` with GNU89, `-Werror`, ASan and UBSan and runs `scripts/check_dev_init_boot.py`. Those checks must pass on this checkpoint's exact SHA; do not claim a local run.
+- A second gap remained in the same PID 1 signal classification: `init_signals()` installed handlers for SIGHUP, SIGUSR1, SIGUSR2 and SIGALRM, then merged every install error into its hard return status. However, `pid1_signal_record_event()` only records SIGUSR1 and SIGALRM; SIGHUP and SIGUSR2 are currently no-op events. An install failure for either no-op handler could therefore suppress all `init_router()` startup work.
+- Added an explicit event-failure policy: SIGHUP/SIGUSR2 install failures accumulate as optional degraded status, while SIGUSR1/SIGALRM remain required. The signal action masks now contain only required event signals plus shutdown/fatal signals, so optional no-op signals do not prevent required handlers from being installed.
+- The optional handler status shares the existing `optional_signal_status` path with the SIGUSR2 block result; first-error ordering is retained.
+- Added GNU89-compatible policy coverage for optional/required signal classification and expanded `check_dev_init_boot.py` to assert both the classification and the complete source call path. The Process lifecycle workflow already compiles `pid1_signal_policy.c` with GNU89, `-Werror`, ASan/UBSan and runs the PID 1 source checker; exact-head Actions are still required for this checkpoint.
 
 ## Exact-head CI
 
-- Parent SHA `db8372c`: all returned push workflows completed SUCCESS; XY-C1 Build, TRX and artifact upload also passed on that SHA.
-- The new source SHA created by this checkpoint needs fresh Process lifecycle and XY-C1 Actions. The change touches `init.c`, so a new MIPS/TRX artifact is required before making an L3 claim for the changed source.
+- Parent `b6e1`: Process lifecycle, process-inventory lifecycle, PID 1 notification, mdev configuration security, and AI handoff documentation workflows passed on that exact SHA.
+- Parent XY-C1 #47253992355 remained in progress at last poll; its Build/TRX/artifact outcomes were not yet known.
+- This checkpoint changes PID 1 production C code and the signal policy. Require fresh Process lifecycle and XY-C1 runs on its exact commit, including Build XY-C1, TRX verification and artifact upload before any L3 claim.
 - No hardware L4 claim.
 
 ## Current task / next priority
 
-1. Resolve this checkpoint's live SHA from `refs/heads/main`, then inspect exact-head Process lifecycle, XY-C1, and AI handoff-doc Actions. Fix any genuine compile/test/checker failure with a small atomic commit.
-2. Require the new exact-head XY-C1 Build, TRX verification, and artifact upload to all pass. The parent SHA's successful build cannot substitute for this.
-3. Once PID 1 validation is green, continue the next unreviewed RC/PID 1 startup-result propagation item in `REFACTOR_ROADMAP.md`; avoid re-auditing completed policies.
+1. Fetch live main and frozen backup; verify main equals the recorded parent and backup remains frozen.
+2. Poll this commit's exact-head Process lifecycle, PID 1 signal-related workflows, AI handoff docs, and XY-C1. Diagnose real failures from job logs.
+3. Require the new exact-head XY-C1 Build, TRX verification and artifact upload all to pass.
+4. After the PID 1 signal slice validates, continue a distinct unreviewed RC/PID 1 startup-result defect from `REFACTOR_ROADMAP.md`; avoid repeating completed reviews.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and frozen backup refs; never modify the backup.
-2. Poll all Actions attached to the live main SHA, especially Process lifecycle, AI handoff docs, and XY-C1.
-3. Inspect any failed job logs and confirm exact-head Build, TRX, and artifact-upload outcomes before claiming L3.
+1. Resolve live main SHA and confirm the backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Poll all Actions attached to the live main SHA, especially Process lifecycle and XY-C1.
+3. Inspect any failure logs and verify Build, TRX and artifact-upload results on the same exact SHA before claiming L3.
 
 ## Historical note
+
+
 
 
 
