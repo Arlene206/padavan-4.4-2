@@ -92,6 +92,8 @@ def main() -> None:
         "ralink_config_auth_snapshot_status(int is_aband,",
     )
     auth_snapshot_compact = "".join(auth_snapshot.split())
+    assert "ralink_config_snapshot_apcli_status(&transaction,is_aband,snapshot)" in auth_snapshot_compact
+    assert auth_snapshot_compact.index("ralink_config_snapshot_apcli_status") < auth_snapshot_compact.index("nvram_transaction_end")
     assert "nvram_transaction_begin(&transaction)" in auth_snapshot_compact
     snapshot_text = function_body(
         source,
@@ -113,11 +115,6 @@ def main() -> None:
         "wl_radius_ipaddr", "rt_radius_ipaddr",
         "wl_radius_port", "rt_radius_port",
         "wl_radius_key", "rt_radius_key", "lan_ipaddr_t",
-        "wl_sta_ssid", "rt_sta_ssid",
-        "wl_sta_auth_mode", "rt_sta_auth_mode",
-        "wl_sta_wpa_mode", "rt_sta_wpa_mode",
-        "wl_sta_crypto", "rt_sta_crypto",
-        "wl_sta_wpa_psk", "rt_sta_wpa_psk",
         "wl_wpa_gtk_rekey", "rt_wpa_gtk_rekey",
     ):
         assert key in auth_snapshot, key
@@ -182,6 +179,14 @@ def main() -> None:
         "ralink_config_snapshot_apcli_status(struct nvram_transaction *transaction,",
     )
     apcli_snapshot_compact = "".join(apcli_snapshot.split())
+    for key in (
+        "wl_sta_ssid", "rt_sta_ssid",
+        "wl_sta_auth_mode", "rt_sta_auth_mode",
+        "wl_sta_wpa_mode", "rt_sta_wpa_mode",
+        "wl_sta_crypto", "rt_sta_crypto",
+        "wl_sta_wpa_psk", "rt_sta_wpa_psk",
+    ):
+        assert key in apcli_snapshot, key
     assert "ralink_config_ssid_status(snapshot->sta_ssid)" in apcli_snapshot_compact
     assert "ralink_config_wpa_psk_status(snapshot->sta_wpa_psk)" in apcli_snapshot_compact
     assert 'is_aband?"wl_sta_wpa_mode":"rt_sta_wpa_mode"' in apcli_snapshot_compact
