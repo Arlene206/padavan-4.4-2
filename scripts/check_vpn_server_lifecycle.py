@@ -145,6 +145,11 @@ require("int vpn_start_status = start_vpn_server();" in boot_services and
         'logmessage(LOGNAME, "VPN server boot startup failed (status=%d)",' in boot_services,
         "boot must log VPN server startup failures instead of discarding the status")
 net_ppp=read("trunk/user/rc/src/net_ppp.c")
+xl2tpd_control_fifo=read("trunk/user/rc/src/vpn_client_control_fifo.h")
+xl2tpd_control_policy=read("trunk/user/rc/src/xl2tpd_control_policy.h")
+xl2tpd_control_policy_test=read("trunk/user/rc/src/tests/xl2tpd_control_policy.c")
+xl2tpd_control_fifo_test=read("trunk/user/rc/src/tests/vpn_client_control_fifo.c")
+
 xl2tpd_policy=read("trunk/user/rc/src/xl2tpd_start_policy.h")
 xl2tpd_test=read("trunk/user/rc/src/tests/xl2tpd_start_policy.c")
 l2tp_config_file=read("trunk/user/rc/src/l2tp_config_file.h")
@@ -171,6 +176,42 @@ for token in ("test_symlink_directory_is_rejected",
               "umask(0000)", "ENOSPC", "(st.st_mode & 0777) != 0644"):
     require(token in l2tp_config_file_test,f"rp-l2tp config regression missing {token}")
 
+safe_start_xl2tpd = body(net_ppp, "int\\nsafe_start_xl2tpd_locked(void)")
+refresh_gate = safe_start_xl2tpd.index("if (presence_status == 1 && use_vpnc")
+refresh_call = safe_start_xl2tpd.index("xl2tpd_refresh_vpnc_lac(", refresh_gate)
+start_failure = safe_start_xl2tpd.index("if (presence_status < 0)", refresh_call)
+config_publish = safe_start_xl2tpd.index('l2tp_config_file_publish("/etc", "xl2tpd.conf"')
+require(config_publish < refresh_gate < refresh_call < start_failure and
+        "presence_status = -1;" in safe_start_xl2tpd[refresh_call:start_failure] and
+        "writer_context.vpnc_peer" in safe_start_xl2tpd[refresh_call:start_failure] and
+        "writer_context.vpnc_user" in safe_start_xl2tpd[refresh_call:start_failure],
+        "running xl2tpd must acknowledge the coherent VPNC LAC update before reporting reusable")
+require('#include "vpn_client_control_fifo.h"' in net_ppp and
+        '#include "xl2tpd_control_policy.h"' in net_ppp,
+        "shared xl2tpd control transport and policy headers must be included by net_ppp")
+for token in ("mkstemp(response_path_template)", "O_NOFOLLOW",
+              "response_stat.st_ino != temporary_stat.st_ino",
+              "vpn_client_control_fifo_open_writer_wait",
+              "vpn_client_control_fifo_write_fd", "response_attempts",
+              "ETIMEDOUT", "unlink(response_path_template)"):
+    require(token in xl2tpd_control_fifo,
+            "xl2tpd acknowledgement transport missing safety invariant " + token)
+for token in ("autodial=no", "route_rdgw=%d", "lns=%s;name=%s",
+              "xl2tpd_control_value_is_safe",
+              "response[length - 1U] != '\\n'"):
+    require(token in xl2tpd_control_policy,
+            "xl2tpd live LAC policy missing " + token)
+for token in ("vpn.example.net", "vpn;autodial=yes", "user;lns=evil",
+              "Configuration parse error",
+              "xl2tpd_control_response_errno(status) == ENOMEM"):
+    require(token in xl2tpd_control_policy_test,
+            "xl2tpd control policy regression missing " + token)
+require("test_acknowledged_response(fifo, dir, 1)" in xl2tpd_control_fifo_test and
+        "test_acknowledged_response(fifo, dir, 0)" in xl2tpd_control_fifo_test,
+        "control FIFO test must cover success response and bounded timeout")
+require("xl2tpd live VPNC LAC control policy regression" in workflow and
+        "trunk/user/rc/src/tests/xl2tpd_control_policy.c" in workflow,
+        "VPN workflow must run live LAC policy tests and watch its source paths")
 net_wan=read("trunk/user/rc/src/net_wan.c")
 vpn_client=read("trunk/user/rc/src/vpn_client.c")
 makefile=read("trunk/user/rc/src/Makefile")

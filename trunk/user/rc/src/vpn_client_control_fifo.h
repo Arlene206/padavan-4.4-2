@@ -5,6 +5,8 @@
 #include <limits.h>
 #include <signal.h>
 #include <stddef.h>
+#include <stdlib.h>
+#include <string.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
@@ -175,4 +177,182 @@ restore:
 	if (saved_errno) { errno = saved_errno; return -1; }
 	return 0;
 }
+
+/*
+ * Send one control request with xl2tpd's @response-path acknowledgement.
+ * The daemon opens the response path with fopen(..., "w"), so a private
+ * mkstemp regular file is sufficient. All waits are bounded: after timeout
+ * the command outcome is unknown and callers must fail closed.
+ */
+static inline int
+vpn_client_control_fifo_request_file_response(
+	const char *control_path, char *response_path_template,
+	const char *command, char *response, size_t response_capacity,
+	unsigned int open_attempts, unsigned int open_retry_delay_us,
+	unsigned int response_attempts, unsigned int response_retry_delay_us)
+{
+	char request[PIPE_BUF + 1U];
+	struct stat temporary_stat, response_stat;
+	struct timespec delay;
+	unsigned int attempt, interruptions;
+	int temporary_fd = -1, response_fd = -1, control_fd = -1;
+	int created = 0, result = -1, saved_errno = 0, request_length;
+	ssize_t bytes_read;
+	off_t seek_result;
+
+	if (!control_path || !control_path[0] || !response_path_template ||
+	    !command || !command[0] || !response || response_capacity < 2U ||
+	    open_attempts == 0U || response_attempts == 0U ||
+	    strchr(command, '\n') || strchr(command, '\r')) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	temporary_fd = mkstemp(response_path_template);
+	if (temporary_fd < 0)
+		return -1;
+	created = 1;
+	if (fstat(temporary_fd, &temporary_stat) != 0) {
+		saved_errno = errno ? errno : EIO;
+		goto cleanup;
+	}
+	if (!S_ISREG(temporary_stat.st_mode)) {
+		saved_errno = EINVAL;
+		goto cleanup;
+	}
+	if (fchmod(temporary_fd, S_IRUSR | S_IWUSR) != 0) {
+		saved_errno = errno ? errno : EIO;
+		goto cleanup;
+	}
+	response_fd = open(response_path_template, O_RDONLY | O_NONBLOCK | O_NOFOLLOW);
+	if (response_fd < 0) {
+		saved_errno = errno ? errno : EIO;
+		goto cleanup;
+	}
+	if (fstat(response_fd, &response_stat) != 0) {
+		saved_errno = errno ? errno : EIO;
+		goto cleanup;
+	}
+	if (!S_ISREG(response_stat.st_mode) ||
+	    response_stat.st_dev != temporary_stat.st_dev ||
+	    response_stat.st_ino != temporary_stat.st_ino) {
+		saved_errno = EINVAL;
+		goto cleanup;
+	}
+	if (close(temporary_fd) != 0) {
+		temporary_fd = -1;
+		saved_errno = errno ? errno : EIO;
+		goto cleanup;
+	}
+	temporary_fd = -1;
+
+	request_length = snprintf(request, sizeof(request), "@%s %s",
+				  response_path_template, command);
+	if (request_length < 0) {
+		saved_errno = EIO;
+		goto cleanup;
+	}
+	if ((size_t)request_length >= sizeof(request) ||
+	    (size_t)request_length > (size_t)PIPE_BUF) {
+		saved_errno = EMSGSIZE;
+		goto cleanup;
+	}
+
+	control_fd = vpn_client_control_fifo_open_writer_wait(
+		control_path, open_attempts, open_retry_delay_us);
+	if (control_fd < 0) {
+		saved_errno = errno ? errno : EIO;
+		goto cleanup;
+	}
+	if (vpn_client_control_fifo_write_fd(
+		    control_fd, request, (size_t)request_length) != 0) {
+		saved_errno = errno ? errno : EIO;
+		goto cleanup;
+	}
+	if (close(control_fd) != 0) {
+		control_fd = -1;
+		saved_errno = errno ? errno : EIO;
+		goto cleanup;
+	}
+	control_fd = -1;
+
+	for (attempt = 0; attempt < response_attempts; ++attempt) {
+		if (fstat(response_fd, &response_stat) != 0) {
+			saved_errno = errno ? errno : EIO;
+			goto cleanup;
+		}
+		if (response_stat.st_size > 0) {
+			if ((unsigned long long)response_stat.st_size >=
+			    (unsigned long long)response_capacity) {
+				saved_errno = EMSGSIZE;
+				goto cleanup;
+			}
+			interruptions = 0;
+			for (;;) {
+				seek_result = lseek(response_fd, 0, SEEK_SET);
+				if (seek_result >= 0)
+					break;
+				if (rc_io_retry_on_eintr(errno, &interruptions))
+					continue;
+				saved_errno = errno ? errno : EIO;
+				goto cleanup;
+			}
+			interruptions = 0;
+			for (;;) {
+				bytes_read = read(response_fd, response,
+						  response_capacity - 1U);
+				if (bytes_read >= 0) {
+					rc_io_retry_progress(&interruptions);
+					break;
+				}
+				if (rc_io_retry_on_eintr(errno, &interruptions))
+					continue;
+				saved_errno = errno ? errno : EIO;
+				goto cleanup;
+			}
+			if (bytes_read > 0) {
+				response[bytes_read] = '\0';
+				if (memchr(response, '\n', (size_t)bytes_read) != NULL) {
+					result = 0;
+					break;
+				}
+			}
+		}
+		if (attempt + 1U < response_attempts) {
+			delay.tv_sec = (time_t)(response_retry_delay_us / 1000000U);
+			delay.tv_nsec =
+				(long)(response_retry_delay_us % 1000000U) * 1000L;
+			interruptions = 0;
+			for (;;) {
+				if (nanosleep(&delay, &delay) == 0) {
+					rc_io_retry_progress(&interruptions);
+					break;
+				}
+				if (rc_io_retry_on_eintr(errno, &interruptions))
+					continue;
+				saved_errno = errno ? errno : EIO;
+				goto cleanup;
+			}
+		}
+	}
+	if (result != 0 && saved_errno == 0)
+		saved_errno = ETIMEDOUT;
+
+cleanup:
+	if (control_fd >= 0 && close(control_fd) != 0 && saved_errno == 0)
+		saved_errno = errno ? errno : EIO;
+	if (response_fd >= 0 && close(response_fd) != 0 && saved_errno == 0)
+		saved_errno = errno ? errno : EIO;
+	if (temporary_fd >= 0 && close(temporary_fd) != 0 && saved_errno == 0)
+		saved_errno = errno ? errno : EIO;
+	if (created && unlink(response_path_template) != 0 &&
+	    errno != ENOENT && saved_errno == 0)
+		saved_errno = errno ? errno : EIO;
+	if (saved_errno != 0) {
+		errno = saved_errno;
+		return -1;
+	}
+	return result;
+}
+
 #endif

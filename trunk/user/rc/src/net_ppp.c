@@ -47,6 +47,8 @@
 #include "dhcp_lease_policy.h"
 #include "wan_nvram_status_policy.h"
 #include <process_inventory.h>
+#include "vpn_client_control_fifo.h"
+#include "xl2tpd_control_policy.h"
 #include "xl2tpd_start_policy.h"
 #include "service_wait_policy.h"
 #include "l2tp_config_file.h"
@@ -486,6 +488,48 @@ xl2tpd_start_process_wait(unsigned int seconds, void *context)
 	return errno > 0 ? errno : EIO;
 }
 
+
+static int
+xl2tpd_refresh_vpnc_lac(const char *peer, const char *username,
+			int default_route)
+{
+	char response_path[] = XL2TPD_CONTROL_RESPONSE_PATH_TEMPLATE;
+	char command[XL2TPD_CONTROL_COMMAND_SIZE];
+	char response[256];
+	int command_status, saved_errno;
+
+	if (xl2tpd_control_build_vpnc_lac_add(
+		    command, sizeof(command), peer, username, default_route) != 0)
+		return -1;
+	if (vpn_client_control_fifo_request_file_response(
+		    XL2TPD_CONTROL_FIFO_PATH, response_path, command,
+		    response, sizeof(response), 50U, 100000U, 60U, 50000U) != 0) {
+		saved_errno = errno ? errno : EIO;
+		logmessage(LOGNAME,
+			   "xl2tpd live VPNC LAC update received no acknowledgement (errno=%d)",
+			   saved_errno);
+		errno = saved_errno;
+		return -1;
+	}
+	if (xl2tpd_control_parse_response(response, &command_status) != 0) {
+		saved_errno = errno ? errno : EPROTO;
+		logmessage(LOGNAME,
+			   "xl2tpd live VPNC LAC update returned malformed acknowledgement (errno=%d)",
+			   saved_errno);
+		errno = saved_errno;
+		return -1;
+	}
+	saved_errno = xl2tpd_control_response_errno(command_status);
+	if (saved_errno != 0) {
+		logmessage(LOGNAME,
+			   "xl2tpd rejected live VPNC LAC update (status=%d, errno=%d): %s",
+			   command_status, saved_errno, response);
+		errno = saved_errno;
+		return -1;
+	}
+	return 0;
+}
+
 int
 safe_start_xl2tpd_locked(void)
 {
@@ -712,10 +756,21 @@ safe_start_xl2tpd_locked(void)
 	} else {
 		presence_status = xl2tpd_start_policy_completion_result(
 			presence_status, launch_status);
+		if (presence_status == 1 && use_vpnc &&
+		    xl2tpd_refresh_vpnc_lac(
+			    writer_context.vpnc_peer, writer_context.vpnc_user,
+			    writer_context.vpnc_default_route) != 0) {
+			saved_errno = errno ? errno : EIO;
+			logmessage(LOGNAME,
+				   "cannot synchronize live xl2tpd VPNC LAC configuration (status=%d)",
+				   saved_errno);
+			presence_status = -1;
+			errno = saved_errno;
+		}
 	}
 	if (presence_status < 0) {
 		saved_errno = errno ? errno : EIO;
-		logmessage(LOGNAME, "cannot start xl2tpd after confirmed absence (status=%d, errno=%d)",
+		logmessage(LOGNAME, "cannot prepare xl2tpd configuration/start (status=%d, errno=%d)",
 			   launch_status, saved_errno);
 		/*
 		 * Roll back only a client marker newly acquired by this invocation;

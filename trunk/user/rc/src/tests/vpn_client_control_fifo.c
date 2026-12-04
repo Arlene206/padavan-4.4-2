@@ -101,6 +101,74 @@ test_orphaned_fifo_open_is_nonblocking(const char *fifo)
 	return 0;
 }
 
+
+static int
+test_acknowledged_response(const char *fifo, const char *dir, int send_response)
+{
+	pid_t child;
+	int status;
+	char response_template[256], response[128];
+	char command[] = "a VPNC pppoptfile=/tmp/ppp/options.vpnc;autodial=no";
+	CHECK(path_join(response_template, sizeof(response_template),
+			dir, "reply.XXXXXX") == 0);
+	child = fork();
+	CHECK(child >= 0);
+	if (child == 0) {
+		char request[PIPE_BUF + 1U];
+		char *path_end;
+		size_t used = 0;
+		ssize_t count;
+		int read_fd;
+		FILE *reply;
+
+		alarm(3);
+		read_fd = open(fifo, O_RDONLY);
+		if (read_fd < 0)
+			_exit(2);
+		while (used < sizeof(request) - 1U) {
+			count = read(read_fd, request + used,
+				     sizeof(request) - 1U - used);
+			if (count < 0 && errno == EINTR)
+				continue;
+			if (count <= 0)
+				break;
+			used += (size_t)count;
+		}
+		close(read_fd);
+		request[used] = '\0';
+		if (request[0] != '@')
+			_exit(3);
+		path_end = strchr(request, ' ');
+		if (!path_end || strcmp(path_end + 1, command) != 0)
+			_exit(4);
+		*path_end = '\0';
+		if (send_response) {
+			reply = fopen(request + 1, "w");
+			if (!reply)
+				_exit(5);
+			fputs("00 OK\\n", reply);
+			if (fclose(reply) != 0)
+				_exit(6);
+		}
+		_exit(0);
+	}
+	if (send_response) {
+		CHECK(vpn_client_control_fifo_request_file_response(
+			fifo, response_template, command, response, sizeof(response),
+			30U, 10000U, 30U, 1000U) == 0);
+		CHECK(strcmp(response, "00 OK\\n") == 0);
+	} else {
+		CHECK(vpn_client_control_fifo_request_file_response(
+			fifo, response_template, command, response, sizeof(response),
+			30U, 10000U, 2U, 1000U) < 0);
+		CHECK(errno == ETIMEDOUT);
+	}
+	CHECK(access(response_template, F_OK) < 0 && errno == ENOENT);
+	CHECK(waitpid(child, &status, 0) == child);
+	CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+	return 0;
+}
+
 static int
 test_delayed_reader_startup(const char *fifo)
 {
@@ -300,6 +368,8 @@ main(void)
 	CHECK(mkfifo(fifo,0600) == 0);
 	CHECK(test_orphaned_fifo_open_is_nonblocking(fifo) == 0);
 	CHECK(test_delayed_reader_startup(fifo) == 0);
+	CHECK(test_acknowledged_response(fifo, dir, 1) == 0);
+	CHECK(test_acknowledged_response(fifo, dir, 0) == 0);
 	CHECK(test_atomic_fifo_write_and_bounds(fifo) == 0);
 	CHECK(test_fifo_type_and_symlink(fifo,link,regular) == 0);
 	CHECK(test_retryable_errors() == 0);
@@ -309,6 +379,6 @@ main(void)
 	CHECK(test_sigpipe_drain_exhaustion_keeps_pending_signal_blocked() == 0);
 	CHECK(unlink(link) == 0 && unlink(regular) == 0 && unlink(fifo) == 0);
 	CHECK(rmdir(dir) == 0);
-	puts("VPN client control FIFO bounded-open and SIGPIPE regression: PASS");
+	puts("VPN client control FIFO bounded-open, SIGPIPE and acknowledged-response regression: PASS");
 	return 0;
 }

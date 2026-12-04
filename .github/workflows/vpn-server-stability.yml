@@ -60,6 +60,8 @@ on:
       - 'scripts/check_vpn_client_route_lease.py'
       - 'trunk/user/rc/src/vpn_client_control_fifo.h'
       - 'trunk/user/rc/src/tests/vpn_client_control_fifo.c'
+      - 'trunk/user/rc/src/xl2tpd_control_policy.h'
+      - 'trunk/user/rc/src/tests/xl2tpd_control_policy.c'
       - 'scripts/check_vpn_client_control_fifo.py'
       - 'trunk/user/rc/src/vpn_client_restart_policy.h'
       - 'trunk/user/rc/src/vpn_client_nvram_policy.h'
@@ -236,6 +238,15 @@ jobs:
             trunk/user/rc/src/tests/vpn_client_control_fifo.c \
             -o /tmp/vpn-client-control-fifo
           ASAN_OPTIONS=detect_leaks=1 /tmp/vpn-client-control-fifo
+      - name: Compile and run xl2tpd live VPNC LAC control policy regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/xl2tpd_control_policy.c \
+            -o /tmp/xl2tpd-control-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/xl2tpd-control-policy
       - name: Compile and run VPN client detached pppd identity readiness regression
         run: |
           set -eu
