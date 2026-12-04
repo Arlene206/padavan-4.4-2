@@ -31,6 +31,7 @@
 #include "switch_link_mode_policy.h"
 #include "switch_rtl8367_vlan_policy.h"
 #include "switch_rtl8367_control_policy.h"
+#include "switch_rtl8367_port_policy.h"
 #include "switch_status_policy.h"
 #include "switch_cli_parse_policy.h"
 
@@ -119,8 +120,13 @@ rtl8367_ioctl(unsigned int cmd, unsigned int par, unsigned int *value)
 // RTL8367 STATUS
 ////////////////////////////////////////////////////////////////////////////////
 
+static const char *get_port_name(unsigned int port_id);
+
 int phy_status_port_link(int port_id_uapi, unsigned int *p_link_on)
 {
+	if (!get_port_name((unsigned int)port_id_uapi))
+		return -EINVAL;
+
 	return rtl8367_ioctl(RTL8367_IOCTL_STATUS_LINK_PORT, port_id_uapi, p_link_on);
 }
 
@@ -143,6 +149,9 @@ int phy_status_port_link_changed(unsigned int *p_link_changed)
 
 int phy_status_port_speed(int port_id_uapi, unsigned int *p_speed_mode)
 {
+	if (!get_port_name((unsigned int)port_id_uapi))
+		return -EINVAL;
+
 	return rtl8367_ioctl(RTL8367_IOCTL_STATUS_SPEED_PORT, port_id_uapi, p_speed_mode);
 }
 
@@ -151,6 +160,9 @@ int phy_status_port_speed(int port_id_uapi, unsigned int *p_speed_mode)
 int phy_set_link_port(int port_id_uapi, unsigned int link_mode, unsigned int flow_mode)
 {
 	unsigned int port_control;
+
+	if (!get_port_name((unsigned int)port_id_uapi))
+		return -EINVAL;
 
 	/* Reject full-width selectors before flow_mode is shifted into the UAPI word. */
 	if (!switch_link_mode_args_are_valid(link_mode, flow_mode))
@@ -167,6 +179,8 @@ int phy_status_port_bytes(int port_id_uapi, uint64_t *rx, uint64_t *tx)
 	port_bytes_t pb;
 	int ioctl_result;
 
+	if (!get_port_name((unsigned int)port_id_uapi))
+		return -EINVAL;
 	if (!rx || !tx)
 		return -EINVAL;
 
@@ -484,35 +498,26 @@ static int show_usage(char *cmd)
 	return 1;
 }
 
+static const switch_rtl8367_port_entry_t rtl8367_port_entries[] = {
+	{SWAPI_PORT_WAN, "WAN"},
+	{SWAPI_PORT_LAN1, "LAN1"},
+	{SWAPI_PORT_LAN2, "LAN2"},
+	{SWAPI_PORT_LAN3, "LAN3"},
+	{SWAPI_PORT_LAN4, "LAN4"},
+	{SWAPI_PORT_LAN5, "LAN5"},
+	{SWAPI_PORT_LAN6, "LAN6"},
+	{SWAPI_PORT_LAN7, "LAN7"},
+	{SWAPI_PORT_CPU_INIC, "CPU iNIC"},
+	{SWAPI_PORT_CPU_LAN, "CPU LAN"},
+	{SWAPI_PORT_CPU_WAN, "CPU WAN"}
+};
+
 static const char *get_port_name(unsigned int port_id)
 {
-	switch (port_id)
-	{
-	case SWAPI_PORT_WAN:
-		return "WAN";
-	case SWAPI_PORT_LAN1:
-		return "LAN1";
-	case SWAPI_PORT_LAN2:
-		return "LAN2";
-	case SWAPI_PORT_LAN3:
-		return "LAN3";
-	case SWAPI_PORT_LAN4:
-		return "LAN4";
-	case SWAPI_PORT_LAN5:
-		return "LAN5";
-	case SWAPI_PORT_LAN6:
-		return "LAN6";
-	case SWAPI_PORT_LAN7:
-		return "LAN7";
-	case SWAPI_PORT_CPU_INIC:
-		return "CPU iNIC";
-	case SWAPI_PORT_CPU_LAN:
-		return "CPU LAN";
-	case SWAPI_PORT_CPU_WAN:
-		return "CPU WAN";
-	}
-
-	return NULL;
+	return switch_rtl8367_find_port_name(
+		port_id, rtl8367_port_entries,
+		(unsigned int)(sizeof(rtl8367_port_entries) /
+			       sizeof(rtl8367_port_entries[0])));
 }
 
 static int show_status_link(unsigned int cmd, unsigned int port_id)
@@ -520,10 +525,6 @@ static int show_status_link(unsigned int cmd, unsigned int port_id)
 	int retVal;
 	unsigned int link_value = 0;
 	const char *portname = NULL;
-
-	retVal = rtl8367_ioctl(cmd, port_id, &link_value);
-	if (retVal != 0)
-		return retVal;
 
 	switch (cmd)
 	{
@@ -539,7 +540,11 @@ static int show_status_link(unsigned int cmd, unsigned int port_id)
 	}
 
 	if (!portname)
-		return -1;
+		return -EINVAL;
+
+	retVal = rtl8367_ioctl(cmd, port_id, &link_value);
+	if (retVal != 0)
+		return retVal;
 
 	printf("%s link state: %u\n", portname, link_value);
 
@@ -553,13 +558,13 @@ static int show_status_speed(unsigned int port_id)
 	const char *portname;
 	char linkstate[32];
 
+	portname = get_port_name(port_id);
+	if (!portname)
+		return -EINVAL;
+
 	retVal = rtl8367_ioctl(RTL8367_IOCTL_STATUS_SPEED_PORT, port_id, &link_value);
 	if (retVal != 0)
 		return retVal;
-
-	portname = get_port_name(port_id);
-	if (!portname)
-		return -1;
 
 	if ((link_value >> 16) & 0x01) {
 		int lspeed;
@@ -606,14 +611,14 @@ static int show_mib_counters(unsigned int port_id)
 	mib_counters_t mibc;
 	const char *portname;
 
-	memset(&mibc, 0, sizeof(mib_counters_t));
+	portname = get_port_name(port_id);
+	if (!portname)
+		return -EINVAL;
+
+	memset(&mibc, 0, sizeof(mibc));
 	retVal = rtl8367_ioctl(RTL8367_IOCTL_STATUS_MIB_PORT, port_id, (unsigned int *)&mibc);
 	if (retVal != 0)
 		return retVal;
-
-	portname = get_port_name(port_id);
-	if (!portname)
-		return -1;
 
 		printf("%s MIB counters:\n"
 			"  ifInOctets: %llu\n"

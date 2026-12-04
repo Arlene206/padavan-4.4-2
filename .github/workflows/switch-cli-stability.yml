@@ -72,7 +72,9 @@ on:
       - ".github/workflows/switch-cli-stability.yml"
       - "trunk/user/rc/src/switch_rtl8367.c"
       - "trunk/user/rc/src/switch_rtl8367_control_policy.h"
+      - "trunk/user/rc/src/switch_rtl8367_port_policy.h"
       - "trunk/user/rc/src/tests/switch_rtl8367_control_policy.c"
+      - "trunk/user/rc/src/tests/switch_rtl8367_port_policy.c"
       - "trunk/user/rc/src/switch_rtl8367_vlan_policy.h"
       - "trunk/user/rc/src/tests/switch_rtl8367_vlan_policy.c"
       - "trunk/user/rc/src/switch_mtk_esw.c"
@@ -164,7 +166,9 @@ on:
       - ".github/workflows/switch-cli-stability.yml"
       - "trunk/user/rc/src/switch_rtl8367.c"
       - "trunk/user/rc/src/switch_rtl8367_control_policy.h"
+      - "trunk/user/rc/src/switch_rtl8367_port_policy.h"
       - "trunk/user/rc/src/tests/switch_rtl8367_control_policy.c"
+      - "trunk/user/rc/src/tests/switch_rtl8367_port_policy.c"
       - "trunk/user/rc/src/switch_rtl8367_vlan_policy.h"
       - "trunk/user/rc/src/tests/switch_rtl8367_vlan_policy.c"
       - "trunk/user/rc/src/switch_mtk_esw.c"
@@ -973,6 +977,70 @@ jobs:
           assert "bridge_mode <= 8U" in Path("trunk/user/rc/src/switch_rtl8367_control_policy.h").read_text()
           assert "isolated_mode <= 3" in Path("trunk/user/rc/src/switch_rtl8367_control_policy.h").read_text()
           print("RTL8367 binary, LED and bridge selectors are validated without breaking multi-valued controls: PASS")
+          PY
+      - name: Compile and run RTL8367 port selector regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/switch_rtl8367_port_policy.c \
+            -o /tmp/switch-rtl8367-port-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/switch-rtl8367-port-policy
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/rc/src/switch_rtl8367.c").read_text()
+
+          def body(signature):
+              start = source.index(signature)
+              brace = source.index("{", start)
+              depth = 0
+              for position in range(brace, len(source)):
+                  if source[position] == "{":
+                      depth += 1
+                  elif source[position] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return source[brace + 1:position]
+              raise AssertionError("unterminated function: " + signature)
+
+          port_map_start = source.index(
+              "static const switch_rtl8367_port_entry_t rtl8367_port_entries[] = {")
+          port_map_end = source.index("\n};", port_map_start)
+          port_map = source[port_map_start:port_map_end]
+          for selector in (
+              "SWAPI_PORT_WAN", "SWAPI_PORT_LAN1", "SWAPI_PORT_LAN2",
+              "SWAPI_PORT_LAN3", "SWAPI_PORT_LAN4", "SWAPI_PORT_LAN5",
+              "SWAPI_PORT_LAN6", "SWAPI_PORT_LAN7", "SWAPI_PORT_CPU_INIC",
+              "SWAPI_PORT_CPU_LAN", "SWAPI_PORT_CPU_WAN",
+          ):
+              assert selector in port_map, selector
+
+          for signature in (
+              "int phy_status_port_link(int port_id_uapi, unsigned int *p_link_on)",
+              "int phy_status_port_speed(int port_id_uapi, unsigned int *p_speed_mode)",
+              "int phy_status_port_bytes(int port_id_uapi, uint64_t *rx, uint64_t *tx)",
+              "int phy_set_link_port(int port_id_uapi, unsigned int link_mode, unsigned int flow_mode)",
+          ):
+              function = body(signature)
+              guard = "get_port_name((unsigned int)port_id_uapi)"
+              assert guard in function, signature
+              assert function.index(guard) < function.index("rtl8367_ioctl("), signature
+              assert "return -EINVAL;" in function, signature
+
+          for signature in (
+              "static int show_status_link(unsigned int cmd, unsigned int port_id)",
+              "static int show_status_speed(unsigned int port_id)",
+              "static int show_mib_counters(unsigned int port_id)",
+          ):
+              function = body(signature)
+              invalid_guard = "if (!portname)"
+              assert invalid_guard in function, signature
+              assert function.index(invalid_guard) < function.index("rtl8367_ioctl("), signature
+              assert "return -EINVAL;" in function, signature
+
+          print("RTL8367 public APIs and CLI status commands reject unknown port selectors before ioctl: PASS")
           PY
       - name: Verify both switch ioctl wrappers reject truncated parameters
         run: |

@@ -1,3 +1,10 @@
+## 2026-12-03 — Reject invalid RTL8367 port selectors before ioctl
+
+- The RTL8367 status/speed/byte counters and link-mode APIs accepted any integer selector and passed it to the device ioctl. The CLI status/speed/MIB commands likewise performed the ioctl before discovering that an unknown selector had no display name.
+- Replaced the duplicated port-name switch with one table-driven UAPI selector map. Public APIs now reject IDs absent from that map with `-EINVAL` before opening the device; CLI display paths validate before ioctl while preserving the WAN/LAN aggregate link commands.
+- Added GNU89 boundary coverage for known selectors, gaps, out-of-range/UINT_MAX values and empty maps. The switch workflow now compiles/runs the test under ASan/UBSan and source-checks all four public API guards plus the three CLI pre-ioctl guards.
+- Parent `beb66d44715d2a1b75d37da8e110a488e12cc355`: exact-head Switch CLI #47230763753, AI handoff #47230763997, workflow-size #47230763883, MiniUPnP UDP #47230763764, NFQUEUE #47230763866, select #47230764028 and 802.1x #47230763909 all PASS. The port-selector source/test/workflow slice requires fresh exact-head Actions; no firmware L3 or physical-router L4 result is implied.
+
 ## 2026-12-03 — Correct signed RTL8367 power guard source contract
 
 - Exact-head Switch CLI on 34c1bf5dedbb152c031930f5e3e277b82f23ea4f ran the new control-policy host binary successfully, then failed the Python source contract at phy_ports_power(int power_on). The production wrapper intentionally casts signed power_on to unsigned before checking 0/1, ensuring negative values are rejected; the contract expected the bare identifier and did not match the correct cast.
