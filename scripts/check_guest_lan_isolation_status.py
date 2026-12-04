@@ -539,8 +539,8 @@ end_pos = apcli_classifier_compact.index("nvram_transaction_end(&transaction)")
 assert two_ghz_pos < 0 or begin_pos < two_ghz_pos < end_pos
 assert five_ghz_pos < 0 or begin_pos < five_ghz_pos < end_pos
 assert end_pos > begin_pos
-assert "goto read_failed;" in apcli_classifier_compact
-assert "if(status!=0)" in apcli_classifier_compact
+assert "gotoread_failed;" in apcli_classifier_compact
+assert "if(status!=0)gotoread_failed;" in apcli_classifier_compact
 assert "if(status==0)status=end_status;" in apcli_classifier_compact
 assert apcli_classifier_compact.index("*p_wisp_ifname=NULL;") < begin_pos
 assert "wireless_nvram_get_int_status(" not in apcli_classifier
