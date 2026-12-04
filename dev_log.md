@@ -1,3 +1,11 @@
+## 2026-12-04 — Repair final detect-internet source checker for checked hook
+
+- Exact-head detect-internet run #47269027653 on `8a50b083f7b496de06ba8dbd1206b9f948466274` now parsed YAML and passed all four compiled GNU89 policy regressions, then failed in its final embedded source checker at line 219. A second assertion still required `if (check_if_file_exist(script_inet))`, although the production Internet-state hook now uses checked stat status.
+- Replaced that final legacy ordering assertion with the checked flow: checked stat → unexpected-error branch/log → confirmed-script gate → hook execution → hook exit-status/log. The checker also rejects the old boolean probe. This is a checker-only correction; product source and previous test coverage are unchanged.
+- The four policy regression compile/run steps on #47269027653 all passed; only the source-contract step failed.
+- Exact-head YAML repair commit `8a50b08` passed workflow parsing and ran the detector job, but the final legacy assertion is the remaining failure. The workflow's 10-space YAML block indentation is now correct.
+- c48 production WAN hook code still awaits XY-C1 run #47268474999 Build/TRX/artifact completion. Hardware L4 remains NOT VERIFIED.
+
 ## 2026-12-04 — Restore workflow YAML indentation for Internet-state hook contract
 
 - The detect-internet workflow run #47268849673 on `4ee3b168a519f679fdc7be54f158081e5e638acc` failed before creating any job. Inspection found three new Python assertions inserted at column zero rather than retaining the 10-space indentation of the YAML `run: |` block; the workflow could not be parsed.
