@@ -393,7 +393,7 @@ for case in (
 assert "struct rc_nvram_legacy_cleanup_ops" in legacy_migration_policy
 assert "if (status != 0)" in legacy_migration_policy
 migration_call = router.index("nvram_convert_old_params(&legacy_migration_changed)")
-defaults_call = router.index("nvram_need_commit = nvram_restore_defaults();")
+defaults_call = router.index("nvram_need_commit = nvram_restore_defaults(&nvram_restore_optional_status);")
 assert migration_call < defaults_call
 assert "legacy_migration_status != 0" in router[migration_call:defaults_call]
 assert "INIT_ROUTER_RESULT_FATAL" in router[migration_call:defaults_call]
@@ -938,7 +938,7 @@ assert "test_later_write_failure_keeps_source" in legacy_migration_test
 assert "test_unset_failure_is_reported" in legacy_migration_test
 assert "status != 0" in legacy_migration_policy
 migration_call = router.index("nvram_convert_old_params(&legacy_migration_changed)")
-defaults_call = router.index("nvram_need_commit = nvram_restore_defaults();")
+defaults_call = router.index("nvram_need_commit = nvram_restore_defaults(&nvram_restore_optional_status);")
 assert migration_call < defaults_call
 assert "legacy_migration_status != 0" in router[migration_call:defaults_call]
 assert "INIT_ROUTER_RESULT_FATAL" in router[migration_call:defaults_call]
@@ -1717,7 +1717,7 @@ assert "test_later_write_failure_keeps_source" in legacy_migration_test
 assert "test_unset_failure_is_reported" in legacy_migration_test
 assert "status != 0" in legacy_migration_policy
 migration_call = router.index("nvram_convert_old_params(&legacy_migration_changed)")
-defaults_call = router.index("nvram_need_commit = nvram_restore_defaults();")
+defaults_call = router.index("nvram_need_commit = nvram_restore_defaults(&nvram_restore_optional_status);")
 assert migration_call < defaults_call
 assert "legacy_migration_status != 0" in router[migration_call:defaults_call]
 assert "INIT_ROUTER_RESULT_FATAL" in router[migration_call:defaults_call]

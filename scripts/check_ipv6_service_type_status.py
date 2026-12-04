@@ -138,7 +138,7 @@ cu = callback.index("dhcp6c_callback_session_unlock(callback_fd)", ce)
 cf = callback.index("wan6_read_dhcp_integer_snapshot(", ce)
 assert cr < ce < cu < cf and "return -1;" in callback[ce:cf]
 
-restore = function_body(rc, "nvram_restore_defaults(void)")
+restore = function_body(rc, "nvram_restore_defaults(int *optional_status)")
 ri = restore.index("get_ipv6_type_status(&nvram_ipv6_type)")
 assert "return -1;" in restore[ri:]
 assert "ipv6_disable_required = (nvram_ipv6_type == IPV6_DISABLED);" in rc
