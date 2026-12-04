@@ -4,14 +4,13 @@ Continue on main with one atomic commit per logical slice, exact-SHA Actions val
 
 ## Repository state
 
-- Main before this checker-contract repair: `c85342437f5b3e97303a4c2f169bbad902fb3c52`.
+- Main before this checker-order repair: `3e91fdffa356a14ef992653d582ea164bef82594`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged and read-only.
 - Production WAN startup fix is in `c853424`: fatal protocol/interface/USB identity/MTU preflight failures, all three WAN interface-migration aborts, and shared PPP/USB RAS/IPoE recovery now publish `wanN_err=1`; publication/restore/ifdown statuses use first-error aggregation. Regression and source checker were committed with the source.
-- Exact-head c853 Actions found three stale checker expectations, not failed production assertions: USB modem run #47290571891 expected 47 WAN aggregation sites but source now has 55 after eight added error-publication aggregation sites; WAN DHCP callback #47290571996 and WAN route #47290577665 expected the old two-status recovery return, while the helper now includes per-unit publication status in the aggregate.
-- The source tests and earlier steps in those jobs completed successfully before the stale checker failures. This commit updates the count and both recovery contracts. These exact-head checks must rerun on this repair commit.
-- Other exact c853 jobs observed PASS: WAN sysfs counter, network daemon startup EINTR, router-mode NVRAM update, VPN server lifecycle, DNSMasq lifecycle, MiniUPnP UDP/NFQUEUE/select, miniupnpd atomic config, WAN gateway ARP socket, wireless radio state, detect_internet, WAN interface teardown, IPv6 service type, ZeroTier lifecycle and AI handoff docs.
-- XY-C1 run #47290571778 is on exact c853 and was still in progress before Build XY-C1; no current L3 claim. Previous L3 proof applies only to exact source SHA `542f566bfa18caea5979c00bc6897c0f83a73b8d`. Physical-router L4 remains NOT VERIFIED.
-- The previous HTTPD Security run #47290053751 for exact `1caa7f2` completed PASS; that was a checker-only descendant and does not upgrade WAN source firmware validation.
+- Checker follow-up `3e91fdf` corrected the USB modem count (47→55) and updated firewall/DHCP recovery expectations. On exact `3e91fdf`, USB modem #47291162867 and WAN DHCP callback #47291162660 completed PASS. WAN route #47291162620 passed the firewall checker and earlier C/route tests, then exposed one more stale checker assumption: it searched the same aggregation marker from the start of a branch and therefore matched the original-cause merge instead of the second merge after error-state publication. Production source has the required two ordered merges; this commit repairs that check.
+- XY-C1 #47291162647 is running on exact `3e91fdf`; Build XY-C1, TRX verification and artifact upload have not completed. Do not claim L3 unless all three succeed on the same firmware-input tree.
+- Other exact c853 jobs previously passed the WAN sysfs counter, network daemon startup EINTR, router-mode NVRAM update, VPN server lifecycle, DNSMasq lifecycle, MiniUPnP UDP/NFQUEUE/select, miniupnpd atomic config, WAN gateway ARP socket, wireless radio state, detect_internet, WAN interface teardown, IPv6 service type, ZeroTier lifecycle and AI handoff docs.
+- Previous L3 proof applies only to exact source SHA `542f566bfa18caea5979c00bc6897c0f83a73b8d`. Physical-router L4 remains NOT VERIFIED. The previous HTTPD Security run #47290053751 for exact `1caa7f2` completed PASS.
 
 ## Completed engineering slices
 
@@ -21,15 +20,15 @@ The VPN PPP ip-up callback in `d92f17d` performs idempotent firewall-rule checks
 
 ## Exact first actions after this commit
 
-1. Inspect exact-head reruns for `scripts/check_modem_wan_start_status.py`, `scripts/check_wan_firewall_status.py`, and the WAN DHCP inline recovery contract; confirm the 55-site count and first-error ordering.
-2. Inspect the new exact-head WAN route job after the firewall checker passes; ensure the deferred initial-MTU source contract and GNU89/ASan/UBSan service-start regression execute and pass.
-3. Inspect XY-C1 for the WAN source SHA `c853424` and the follow-on commit as appropriate. Claim L3 only when Build XY-C1, TRX verification and artifact upload all pass on one exact production-source SHA.
-4. Fix any new genuine failure from its job log. Once current WAN validation closes, continue with a distinct caller-backed P1 lifecycle/network task; do not repeat the completed WAN/VPN review.
+1. Inspect WAN route run triggered by this repair; confirm the checker recognizes two aggregation operations in order (original stop failure → `wanN_err=1` publication → publication-status merge), then confirm the deferred WAN reconnect/PPPoE-MWAN tests, GNU89/ASan/UBSan service-start regression and the remaining route checks pass.
+2. Inspect XY-C1 #47291162647 and determine whether its production-input detector actually builds the current WAN source. Claim L3 only if Build XY-C1, TRX verification and artifact upload all pass for one identical firmware-input tree.
+3. Check the full exact-head workflow set; fix any new genuine source or checker failure from its job log.
+4. After WAN validation is closed, continue with a distinct caller-backed P1 lifecycle/network task; do not reopen the already-fixed `stop_lan()` teardown path or the completed VPN/WAN slices.
 5. Re-read live main before every write. Keep the frozen backup untouched; never force-push. No physical-router result exists.
 
 ## Validation boundary
 
-No local checkout or shell execution is available; no local compile or test is claimed. Exact-head Actions are the validation source. L3 remains confirmed only on `542f566`; the c853 firmware build and subsequent exact-head validation must be checked separately. L4 remains NOT VERIFIED.
+No local checkout or shell execution is available; no local compile or test is claimed. Exact-head Actions are the validation source. L3 remains confirmed only on `542f566`; L4 remains NOT VERIFIED.
 
 ## Historical note
 

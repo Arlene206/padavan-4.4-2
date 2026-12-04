@@ -1,3 +1,10 @@
+## 2026-12-04 — Correct WAN error-publication ordering assertion
+
+- Parent: 3e91fdffa356a14ef992653d582ea164bef82594; source code unchanged.
+- Exact-head run #47291162620 passed the earlier route/firewall and host tests, then the WAN initial-MTU checker failed on its MiniUPnP interface-migration assertion. Each production abort branch contains two intentional first-error merges: one for the original `check_upnp_wanif_changed()` error, then the `wanN_err=1` publication result. The checker used `branch.index()` for both identical markers and incorrectly matched the first one twice.
+- Updated the checker to require exactly two matches and explicitly locate the second after the publication call. The enforced order remains cause → error-state write → publication-status merge → continue.
+- USB modem #47291162867 and WAN DHCP callback #47291162660 passed on checker commit `3e91fdf`. The WAN route rerun for this repair and XY-C1 #47291162647 are pending. No local compile, L3 or L4 claim.
+
 ## 2026-12-04 — Align WAN startup checker contracts with per-unit error publication
 
 - Parent: c85342437f5b3e97303a4c2f169bbad902fb3c52; checker-only validation follow-up, no production-source changes.

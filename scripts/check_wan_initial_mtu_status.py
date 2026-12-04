@@ -217,10 +217,14 @@ while True:
     branch = "".join(start_wan[fail_at:continue_at + len("continue;")].split())
     publication = "vlan_result=set_wan_unit_error_status(unit,1);"
     publication_merge = "wan_start_status=rc_first_service_start_status(wan_start_status,vlan_result);"
+    first_merge_at = branch.find(publication_merge)
+    publication_at = branch.find(publication)
+    second_merge_at = branch.find(publication_merge, publication_at + len(publication))
     require(
-        publication in branch and publication_merge in branch
-        and branch.index("wan_start_status=rc_first_service_start_status(wan_start_status,vlan_result);") < branch.index(publication) < branch.index(publication_merge) < branch.index("continue;"),
-        "fatal WAN interface-migration stop failure must publish wanN_err=1 before continue",
+        first_merge_at >= 0 and publication_at >= 0 and second_merge_at >= 0
+        and branch.count(publication_merge) == 2
+        and first_merge_at < publication_at < second_merge_at < branch.index("continue;"),
+        "fatal WAN interface-migration failure must retain its cause, publish wanN_err=1, and merge publication status before continue",
     )
     upnp_calls.append(call_at)
     search_from = call_at + 1
