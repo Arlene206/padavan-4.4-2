@@ -117,7 +117,7 @@ disk_inventory_parse_partition_line(const char *line, unsigned int *major,
  * source is returned; validating the remaining columns prevents malformed
  * unrelated rows from authorizing an empty USB-storage result.
  */
-static int
+static inline int
 disk_inventory_parse_mount_source(const char *line, char *source,
                                   size_t source_size)
 {
@@ -154,7 +154,7 @@ disk_inventory_parse_mount_source(const char *line, char *source,
  * Return 1 and copy the containing SCSI disk for /dev/sdX or /dev/sdXn,
  * 0 for a non-SCSI source, and -1 for a malformed SCSI source.
  */
-static int
+static inline int
 disk_inventory_mount_source_sd_disk(const char *source, char *disk_name,
                                     size_t disk_name_size)
 {
@@ -200,7 +200,7 @@ typedef int (*disk_inventory_usb_port_fn)(const char *disk_name,
  * Return -1 when the snapshot is empty, malformed, truncated or unreadable.
  * Continue through EOF even after both ports have been found.
  */
-static int
+static inline int
 disk_inventory_scan_usb_mounts(FILE *mounts,
                                disk_inventory_usb_port_fn port_for_disk,
                                void *context)
