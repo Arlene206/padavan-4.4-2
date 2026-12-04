@@ -99,7 +99,7 @@ vpn_server_lease_read_line_with(FILE *fp, char *line, size_t line_size,
 		if (ch == EOF)
 			break;
 		rc_io_retry_progress(&interruptions);
-		if (ch == '\\0') {
+		if (ch == '\0') {
 			errno = EINVAL;
 			return -1;
 		}
@@ -109,7 +109,7 @@ vpn_server_lease_read_line_with(FILE *fp, char *line, size_t line_size,
 		}
 		line[used++] = (char)ch;
 		if (ch == '\\n') {
-			line[used] = '\\0';
+			line[used] = '\0';
 			*line_length = used;
 			return 1;
 		}

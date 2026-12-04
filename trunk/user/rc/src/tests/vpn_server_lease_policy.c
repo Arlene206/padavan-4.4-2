@@ -75,7 +75,7 @@ lease_test_getc(FILE *fp, void *context)
 		errno = EINTR;
 		return EOF;
 	}
-	if (state->input[state->offset] == '\\0')
+	if (state->input[state->offset] == '\0')
 		return EOF;
 	return (unsigned char)state->input[state->offset++];
 }
@@ -83,7 +83,7 @@ lease_test_getc(FILE *fp, void *context)
 static void
 test_lease_line_read_retries_eintr_and_preserves_bounded_progress(void)
 {
-	static const char line_text[] = "ppp10 10.0.0.1 10.0.0.2 Alice\\n";
+	static const char line_text[] = "ppp10 10.0.0.1 10.0.0.2 Alice\n";
 	struct lease_getc_test_context state;
 	char line[VPN_SERVER_LEASE_LINE_SIZE];
 	size_t line_length = 99;
