@@ -105,6 +105,9 @@ required_dir 755 /media || exit 1
 mount -t tmpfs tmpfs /mnt   -o size=8K
 required_mount -t tmpfs tmpfs /tmp   -o size=$size_tmp || exit 1
 required_dir 1777 /tmp || exit 1
+# Provision the DHCP route manifest namespace before any unprivileged workers
+# start; runtime callers then validate this root-owned private directory.
+required_dir 700 /tmp/.dhcp-route-ownership || exit 1
 # mdev may start hotplug workers. Reserve root-owned lock paths in sticky /tmp
 # before coldplug so unprivileged users cannot unlink or replace them.
 required_lock_file /tmp/automount_mountpoint.lock || exit 1

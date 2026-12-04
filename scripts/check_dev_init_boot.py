@@ -176,6 +176,9 @@ var_run_guard = normalized.index("required_dir 777 /var/run || exit 1")
 var_lock_guard = normalized.index("required_dir 1777 /var/lock || exit 1")
 var_mount = normalized.index("required_mount -t tmpfs tmpfs /var -o size=$size_var || exit 1")
 tmp_guard = normalized.index("required_dir 1777 /tmp || exit 1")
+dhcp_route_state_provision = normalized.index(
+    "required_dir 700 /tmp/.dhcp-route-ownership || exit 1"
+)
 watchdog_lock_provision = normalized.index(
     "required_lock_file /tmp/watchdog.lock || exit 1")
 samba_lock_provision = normalized.index(
@@ -183,6 +186,9 @@ samba_lock_provision = normalized.index(
 mdev_scan = normalized.index("mdev -s || exit 1")
 assert var_mount < var_run_guard < var_lock_guard < mdev_scan, (
     "the root-owned sticky /var/lock directory must exist before device coldplug")
+assert tmp_guard < dhcp_route_state_provision < watchdog_lock_provision < mdev_scan, (
+    "DHCP route ownership namespace must be root-provisioned before coldplug"
+)
 assert tmp_guard < watchdog_lock_provision < samba_lock_provision < mdev_scan, (
     "watchdog and Samba locks must be root-owned in sticky /tmp before device coldplug")
 assert "mkdir -p -m 777 /var/lock" not in normalized
