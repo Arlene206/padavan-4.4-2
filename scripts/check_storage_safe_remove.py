@@ -1069,18 +1069,20 @@ require("ftp_run_before = is_ftp_run();" in storage_start and
         storage_start.index("ftp_start_firewall_reconcile_needed("),
         "storage FTP startup must reconcile checked before/after inventory and confirmed launch state")
 
+storage_start_compact = "".join(storage_start.split())
 for daemon in ("torrent", "aria"):
-    before = "{}_run_before = is_{}_run();".format(daemon, daemon)
-    after = "{}_run_after = is_{}_run();".format(daemon, daemon)
+    before = "{}_run_before=is_{}_run();".format(daemon, daemon)
+    after = "{}_run_after=is_{}_run();".format(daemon, daemon)
     started = "{}_run_started".format(daemon)
-    launch = "service_status = run_{}_with_start_state(&{});".format(daemon, started)
-    require(before in storage_start and after in storage_start and started in storage_start and
-            launch in storage_start and
-            "storage_service_start_firewall_refresh_needed(" in storage_start and
-            storage_start.index(before) < storage_start.index(launch) <
-            storage_start.index(after) <
-            storage_start.index("storage_service_start_firewall_refresh_needed("),
-            "storage {} start must reconcile checked before/after inventory and launch state".format(daemon))
+    launch = "service_status=run_{}_with_start_state(&{});".format(daemon, started)
+    refresh = "storage_service_start_firewall_refresh_needed({}_run_before,{}_run_after,{})".format(
+        daemon, daemon, started)
+    require(before in storage_start_compact and after in storage_start_compact and
+            started in storage_start_compact and launch in storage_start_compact and
+            refresh in storage_start_compact and
+            storage_start_compact.index(before) < storage_start_compact.index(launch) <
+            storage_start_compact.index(after) < storage_start_compact.index(refresh),
+            "storage {} start must reconcile its own checked before/after inventory and launch state".format(daemon))
 start_firewall_policy = body(policy, "storage_service_start_firewall_refresh_needed(")
 start_firewall_test = " ".join(storage_start_test.split())
 require("final_presence == PROCESS_PRESENCE_ABSENT" in start_firewall_policy and

@@ -1,3 +1,14 @@
+## 2026-12-04 — Fix per-daemon firewall-call ordering in storage checker
+
+- Parent: `91d64888c72b953b7eb452ead777db87cddd7756`; checker/handoff only, no production source changes.
+- Exact parent USB hotplug run #47284757514 passed all focused storage C policy compile/run cases (including the confirmed launch-exits-before-outer-snapshot regression), the embedded caller-graph check, and the preceding storage/mtd shell regressions. It then failed in `scripts/check_storage_safe_remove.py:1077` on the aria branch of a semantic source assertion.
+- Cause: the loop checked each daemon's before/launch/after order against `storage_service_start_firewall_refresh_needed(` using `storage_start.index()`. On its second iteration, the first match was Transmission's refresh call, which necessarily precedes Aria's before-state probe. This was a checker false-positive, not a runtime failure.
+- Fix: normalize the caller body and construct the exact helper invocation per daemon, then check before → helper launch → after → that same daemon's refresh call. The source checker continues to require both daemon paths and shared policy semantics.
+- Process lifecycle #47284757515, NVRAM #47284757461, workflow-size #47284757479, AI handoff #47284757508, 802.1x #47284757581, and MiniUPnP UDP/select/NFQUEUE plus AP/router checked-mode runs passed on parent SHA `91d6488`.
+- XY-C1 #47284757536 on SHA `91d6488`: Build was in progress at checkpoint; TRX and artifact upload pending. No current L3 claim until all succeed for same source SHA. Physical L4 not verified.
+- Exact-head checker validation is pending on this new commit; no local compile/test is claimed.
+- Beijing date: 2026-12-04 (UTC+8).
+
 ## 2026-12-04 — Reconcile confirmed daemon launch if it exits before outer snapshot
 
 - Parent: `8852eb613bb6f6859dada09fbc33882c357cb01e`; production policy, regression, semantic checker, workflow ordering contract and handoff.

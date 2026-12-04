@@ -2,36 +2,39 @@
 
 ## Execution contract
 
-Continue autonomous development on `main` only. Build each logical change as one complete Git tree and one atomic commit; update main only with `force=false` and the exact expected parent SHA. Never create/use development branches or PRs, never modify the frozen backup, and never force-push. Inspect Actions for the exact pushed SHA. PENDING does not block independent work. Never claim local tests, firmware builds or hardware results that were not run.
+Continue autonomous development on `main` only. Build each logical change as one complete Git tree and one atomic commit; update main only with `force=false` and the exact expected parent SHA. Never create/use development branches or PRs, never modify the frozen backup, and never force-push. Inspect Actions for exact head SHA. PENDING does not block independent work. Never claim a local test/build or hardware result that did not run.
 
 ## Live branch and completed work
 
-- Parent before this atomic policy fix: `8852eb613bb6f6859dada09fbc33882c357cb01e`.
+- Parent before this checker correction: `91d64888c72b953b7eb452ead777db87cddd7756`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged.
-- Production Transmission/Aria state-aware start implementation: `6fb6f3dd4379a85b4a82a5cfbe3936a38fed53a0`.
-- Helper-aware source-contract follow-ups: `24e8c5588756fb4d89b00709440c0463ac224348`, `af3b7ae99b1c0c8c2b5db9b8107d3dd89274599e`, `e19aaf639d8612582f2cc67fb21cfc125659f158`, and `8852eb613bb6f6859dada09fbc33882c357cb01e`.
-- MiniUPnP staged-config unlink EINTR retry and fault-injection regression: `9541d7e1602a997da550ad4ea1134e8899f041db`.
-- THIS COMMIT fixes a narrow start-state race: a daemon can be confirmed launched inside the helper, then exit before `start_stor_apps()` takes its outer final snapshot. The prior policy saw ABSENT→ABSENT and skipped global firewall cleanup even though this invocation had briefly published the daemon's rules. The policy now allows cleanup when `daemon_started` is confirmed, even if the outer snapshot already sees ABSENT; UNKNOWN final inventory remains denied and repeated RUNNING without launch evidence remains denied.
+- Storage daemon lifecycle production fix: `6fb6f3dd4379a85b4a82a5cfbe3936a38fed53a0`; confirmed launch that exits before outer snapshot is now reconciled in `91d64888c72b953b7eb452ead777db87cddd7756`.
+- This checker-only commit repairs the final storage-eject source checker. USB hotplug run #47284757514 on the parent reached all C policy/ASan/UBSan regressions and the inline complete-caller-graph assertions successfully, then failed in `check_storage_safe_remove.py:1077`: the aria iteration compared its state probes with the FIRST Transmission firewall-refresh call, so the global index ordering was wrong. The implementation itself and the individual daemon checks were not failing.
+- Fixed checker by normalizing whitespace once and matching each daemon's exact `storage_service_start_firewall_refresh_needed(before, after, started)` call. Ordering is now verified against that daemon-specific call, not the first shared helper call in the function.
 
-## Exact-SHA CI status
+## Exact-SHA CI status at parent
 
-- USB hotplug #47284261341 on parent `8852eb613bb6f6859dada09fbc33882c357cb01e` failed step 52, not the C policy unit. Its line-718 assertion compared the last textual occurrence of `process_state =`; in the new private helper that matched the later expression `process_state == PROCESS_PRESENCE_RUNNING`, after the rollback call, rather than an assignment. THIS COMMIT changes the source-order contract to assert launch → start-result evaluation → rollback ordering, which is the intended invariant without matching equality expressions.
-- Process lifecycle #47283518118 on `af3b7ae` passed. Storage checked-enable #47283133946 on `24e8c55` passed. Earlier USB run #47282886357 on `6fb6f3d` failed an older checker that expected direct public-wrapper calls; those helper-aware contracts were subsequently updated.
-- XY-C1 firmware validation run #47282886366 on exact production source SHA `6fb6f3d` completed SUCCESS: Build XY-C1, TRX output verification and artifact upload all passed. This validates that source SHA only; physical-router L4 remains NOT VERIFIED.
-- The host storage C regression is configured in the USB hotplug workflow. No local checkout/compiler is available, so no local build/test is claimed.
+- USB storage hotplug #47284757514: FAILED only at final semantic Python checker; all earlier focused policy compile/runtime tests and workflow embedded caller-graph checks passed. Re-run triggered by THIS checker-only commit is pending.
+- Process lifecycle #47284757515: PASS.
+- NVRAM transaction #47284757461: PASS.
+- Actions workflow size guard #47284757479: PASS.
+- AI handoff documentation contract #47284757508: PASS.
+- 802.1x event-loop descriptor/signal #47284757581: PASS.
+- MiniUPnP UDP/select/NFQUEUE and AP/router checked-mode contracts #47284757455/#47284757474/#47284757572/#47284757540: PASS.
+- XY-C1 firmware run #47284757536 on production SHA `91d6488`: Build was IN_PROGRESS at checkpoint; TRX verification and artifact upload pending. Do not transfer earlier L3 success from `6fb6f3d`; verify all three stages on this exact source SHA for current L3.
+- Physical router L4 remains NOT VERIFIED. No local checkout/compiler is available; no local compile/test is claimed.
 
 ## First next actions
 
-1. Inspect the exact-head USB hotplug workflow triggered by THIS COMMIT. It must pass both the new confirmed-launch-exit policy case and the corrected source-order checker; if another assertion fails, inspect its exact job log and fix the specific contract.
-2. Verify all source-SHA-specific Actions for this commit, especially USB hotplug and the workflow-size / AI documentation checks. Mark pending honestly.
-3. Once the storage workflow is green, resume the next distinct P1 in `REFACTOR_ROADMAP.md`, beginning with RC/PID 1 boot/service-start result propagation. Avoid repeating closed FTP tri-state and Transmission/Aria helper audits.
+1. Inspect the exact-head USB storage hotplug run triggered by THIS checker correction; require final `check_storage_safe_remove.py` to PASS in addition to previous C/ASan/UBSan and caller graph steps.
+2. Poll XY-C1 #47284757536; record Build, TRX verification and artifact upload separately against SHA `91d6488`. If a new firmware run was triggered by another production-source commit, follow that exact source SHA.
+3. Once the storage workflow is green, continue P1 RC/PID-1 startup and service-result propagation from `REFACTOR_ROADMAP.md`. The path review already confirms broad first-error aggregation in `init_router()`, `start_services_once()`, and `start_lan()`; identify a distinct unreviewed caller or reproducible missed error rather than making a broad speculative rewrite.
 
 ## Current stop boundary
 
-- Changed: `trunk/user/rc/src/storage_service_stop_policy.h`, `trunk/user/rc/src/tests/storage_service_stop_policy.c`, `scripts/check_storage_safe_remove.py`, `.github/workflows/storage-hotplug-stability.yml`, `SESSION_HANDOFF.md`, and `dev_log.md`.
-- Expected parent: `8852eb613bb6f6859dada09fbc33882c357cb01e`; resulting commit SHA is the CAS-updated main head.
-- Exact-head Actions for this source/policy change are pending.
-- MIPS firmware L3 is verified for `6fb6f3d` only; L4 is not verified.
+- Changed: `scripts/check_storage_safe_remove.py`, `SESSION_HANDOFF.md`, `dev_log.md`.
+- Expected parent: `91d64888c72b953b7eb452ead777db87cddd7756`; exact new commit SHA is produced by the atomic CAS update.
+- Exact-head checker-only Actions pending. MIPS L3 is not verified for 91d until all three firmware target steps succeed; physical L4 not verified.
 - Beijing date: 2026-12-04 (UTC+8).
 
 ## Historical note
@@ -39,6 +42,7 @@ Continue autonomous development on `main` only. Build each logical change as one
 Everything below the divider is preserved verbatim.
 
 ---
+
 
 
 ## 2026-12-03 follow-up — TAR numeric parsing hardening
