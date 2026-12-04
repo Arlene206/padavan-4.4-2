@@ -463,9 +463,33 @@ for marker in (
 ipv4_valid = function_body(source, "aliddns_ipv4_valid() {")
 ipv6_valid = function_body(source, "aliddns_ipv6_valid() {")
 ipv6_public_valid = function_body(source, "aliddns_ipv6_public_valid() {")
+ipv4_ca_trust = function_body(ipv4_helper, "aliddns_ipv4_ca_bundle_is_trusted() {")
 require('ALIDDNS_CA_BUNDLE="/etc/ssl/certs/ca-certificates.crt"' in ipv4_helper and
-        '--cacert "$ALIDDNS_CA_BUNDLE"' in ipv4_helper,
-        "public IPv4 helper must use the firmware CA bundle")
+        '--cacert "$ALIDDNS_CA_BUNDLE"' in ipv4_helper and
+        "if ! aliddns_ipv4_ca_bundle_is_trusted; then" in ipv4_helper,
+        "public IPv4 helper must use the firmware CA bundle only after trust validation")
+require("stat -c '%u %a'" in ipv4_ca_trust and
+        "stat -c '%u %a %h'" in ipv4_ca_trust and
+        "id -u" in ipv4_ca_trust and
+        '[ -L "$aliddns_ca_ssl_dir" ]' in ipv4_ca_trust and
+        '[ -L "$aliddns_ca_certs_dir" ]' in ipv4_ca_trust and
+        '[ -L "$ALIDDNS_CA_BUNDLE" ]' in ipv4_ca_trust and
+        '[ ! -f "$ALIDDNS_CA_BUNDLE" ]' in ipv4_ca_trust and
+        '[ ! -s "$ALIDDNS_CA_BUNDLE" ]' in ipv4_ca_trust and
+        '[ ! -r "$ALIDDNS_CA_BUNDLE" ]' in ipv4_ca_trust and
+        '[ $((aliddns_ca_dir_mode & 0022)) -ne 0 ]' in ipv4_ca_trust and
+        '[ $((aliddns_ca_bundle_mode & 0022)) -ne 0 ]' in ipv4_ca_trust,
+        "public IPv4 helper must reject untrusted CA parent and leaf metadata")
+for marker in (
+        "lookup succeeded with an empty CA bundle",
+        "lookup succeeded with a directory CA bundle",
+        "lookup succeeded with a symlink CA bundle",
+        "lookup succeeded with a hard-linked CA bundle",
+        "lookup succeeded with a group/world-writable CA bundle",
+        "lookup succeeded with a group/world-writable CA directory",
+        "lookup succeeded with a symlinked CA parent",
+):
+    require(marker in ipv4_test, "public IPv4 trust-store regression missing case: " + marker)
 require("https://api.ipify.org" in ipv4_helper and "--proto '=https'" in ipv4_helper and
         "--ipv4" in ipv4_helper and "--connect-timeout 5" in ipv4_helper and "--max-time 15" in ipv4_helper,
         "public IPv4 helper must use bounded IPv4-only HTTPS to the plain-text provider")

@@ -1,3 +1,12 @@
+## 2026-12-04 — Apply CA trust-store verification to public IPv4 discovery
+
+- Parent: `243a886f05f25ec2c751202a6c280a8ae29f7500`; this slice closes the parallel trust-validation gap in `aliddns-ipv4.sh`.
+- Defect: signed AliDNS API requests now validate CA path metadata, but the standalone WAN IPv4 discovery helper still accepted any readable CA path. A substituted bundle could therefore falsify WAN-address discovery and feed an incorrect address into the DDNS update flow.
+- Fix: the IPv4 helper now applies the same real-directory, owner, mode, link-count, regular-file, non-empty and no-symlink checks before curl.
+- Regression: the IPv4 helper host test rejects missing/empty/directory/leaf-symlink/parent-symlink/hard-link and group/world-writable CA files or directories, checking that curl is never invoked for an untrusted trust store. The semantic checker enforces the production helper and cases.
+- No local shell execution is claimed. Exact-head AliDDNS workflow is the required host validator.
+- Beijing date: 2026-12-04 (UTC+8).
+
 ## 2026-12-04 — Enforce CA trust-store metadata at AliDDNS request time
 
 - Parent: `d1f69cf5a5a653c25e6e8755d3158490f376402b`; this follow-up closes the remaining gap between the CA archive publisher's validation and the runtime API request.

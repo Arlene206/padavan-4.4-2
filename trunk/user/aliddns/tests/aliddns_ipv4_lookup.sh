@@ -21,10 +21,13 @@ sed -n '/^arIpAddress () {/,/^}/p' "$SCRIPT_DIR/../ddns_script.sh" |
 . "$DDNS_FUNCTIONS"
 export DDNS_HELPER_LOG
 
-CA_BUNDLE="$TEST_DIR/ca-certificates.crt"
+mkdir -p "$TEST_DIR/ssl/certs"
+chmod 755 "$TEST_DIR/ssl" "$TEST_DIR/ssl/certs"
+CA_BUNDLE="$TEST_DIR/ssl/certs/ca-certificates.crt"
 CURL_ARGS_LOG="$TEST_DIR/curl-args.log"
 CURL_COUNT_FILE="$TEST_DIR/curl-count"
-: > "$CA_BUNDLE"
+printf 'test CA bundle\\n' > "$CA_BUNDLE"
+chmod 644 "$CA_BUNDLE"
 : > "$CURL_COUNT_FILE"
 export ALIDDNS_CA_BUNDLE="$CA_BUNDLE" CURL_ARGS_LOG CURL_COUNT_FILE
 
@@ -116,12 +119,59 @@ grep -Fqx -- "$CA_BUNDLE" "$CURL_ARGS_LOG" || fail "curl did not use the CA bund
 ! grep -Fqx -- '-L' "$CURL_ARGS_LOG" || fail "redirect following was enabled"
 ! grep -Fqx -- '--location' "$CURL_ARGS_LOG" || fail "redirect following was enabled"
 
-# Missing CA must fail before curl is invoked.
+# Missing, empty, non-regular and untrusted CA paths fail before curl is invoked.
 count_before="$(cat "$CURL_COUNT_FILE")"
 if ALIDDNS_CA_BUNDLE="$TEST_DIR/missing-ca.pem" "$HELPER"; then
 	fail "lookup succeeded without a readable CA bundle"
 fi
 [ "$(cat "$CURL_COUNT_FILE")" = "$count_before" ] || fail "curl ran without a CA bundle"
+
+: > "$CA_BUNDLE"
+if "$HELPER"; then fail "lookup succeeded with an empty CA bundle"; fi
+[ "$(cat "$CURL_COUNT_FILE")" = "$count_before" ] || fail "curl ran with an empty CA bundle"
+
+rm -f "$CA_BUNDLE"
+mkdir "$CA_BUNDLE"
+if "$HELPER"; then fail "lookup succeeded with a directory CA bundle"; fi
+[ "$(cat "$CURL_COUNT_FILE")" = "$count_before" ] || fail "curl ran with a directory CA bundle"
+rmdir "$CA_BUNDLE"
+
+printf 'symlink target\\n' > "$TEST_DIR/leaf-target.pem"
+ln -s "$TEST_DIR/leaf-target.pem" "$CA_BUNDLE"
+[ -r "$CA_BUNDLE" ] && [ -f "$CA_BUNDLE" ] || fail "symlink leaf fixture is not readable"
+if "$HELPER"; then fail "lookup succeeded with a symlink CA bundle"; fi
+[ "$(cat "$CURL_COUNT_FILE")" = "$count_before" ] || fail "curl ran with a symlink CA bundle"
+
+rm -f "$CA_BUNDLE"
+printf 'hard-link target\\n' > "$TEST_DIR/hardlink-target.pem"
+ln "$TEST_DIR/hardlink-target.pem" "$CA_BUNDLE"
+if "$HELPER"; then fail "lookup succeeded with a hard-linked CA bundle"; fi
+[ "$(cat "$CURL_COUNT_FILE")" = "$count_before" ] || fail "curl ran with a hard-linked CA bundle"
+
+rm -f "$CA_BUNDLE"
+printf 'test CA bundle\\n' > "$CA_BUNDLE"
+chmod 666 "$CA_BUNDLE"
+if "$HELPER"; then fail "lookup succeeded with a group/world-writable CA bundle"; fi
+[ "$(cat "$CURL_COUNT_FILE")" = "$count_before" ] || fail "curl ran with a writable CA bundle"
+chmod 644 "$CA_BUNDLE"
+
+chmod 777 "$TEST_DIR/ssl/certs"
+if "$HELPER"; then fail "lookup succeeded with a group/world-writable CA directory"; fi
+[ "$(cat "$CURL_COUNT_FILE")" = "$count_before" ] || fail "curl ran with a writable CA directory"
+chmod 755 "$TEST_DIR/ssl/certs"
+
+mkdir "$TEST_DIR/external-certs"
+printf 'external CA bundle\\n' > "$TEST_DIR/external-certs/ca-certificates.crt"
+rm -rf "$TEST_DIR/ssl/certs"
+ln -s "$TEST_DIR/external-certs" "$TEST_DIR/ssl/certs"
+[ -r "$CA_BUNDLE" ] && [ -f "$CA_BUNDLE" ] || fail "parent symlink fixture is not readable"
+if "$HELPER"; then fail "lookup succeeded with a symlinked CA parent"; fi
+[ "$(cat "$CURL_COUNT_FILE")" = "$count_before" ] || fail "curl ran with a symlinked CA parent"
+
+rm "$TEST_DIR/ssl/certs"
+mkdir -m 755 "$TEST_DIR/ssl/certs"
+printf 'test CA bundle\\n' > "$CA_BUNDLE"
+chmod 644 "$CA_BUNDLE"
 
 for scenario in tls-failure timeout http-failure redirect non-200; do
 	reset_case "$scenario"
