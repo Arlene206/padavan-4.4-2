@@ -36,13 +36,14 @@ Continue main-only engineering as the same long-running developer: small atomic 
 - Exact SHA `89c4310ccd05689c5df307fae867e9402f7d0fdf`: XY-C1 #47368151632 failed at the detector unit test because the libdisk regression test was placed in the production-path classification tuple; corrected in 16f. Build and TRX steps were skipped for that run.
 - Exact SHA `16f935a845793fd2e0e0e70592922999e07a5916`: AI handoff documentation contract #47368333781 PASS (7/7), workflow-size guard #47368333757 PASS (5/5), and process lifecycle #47368333745 PASS (135/135). XY-C1 #47368333843 remains IN_PROGRESS (42/49 steps; `Build XY-C1` running; TRX verification and artifact upload pending).
 - Exact current documentation SHA `d026c74207f0c8a113e6999c26119c74f78f4be0`: AI handoff documentation contract #47368908804 PASS (7/7); this is a documentation-only descendant of the production source SHA above.
+- Exact current main SHA `7dab7cc4caa007970b5ea97e00ce00fbb3bddb57`: AI handoff documentation contract #47369279070 was IN_PROGRESS at last poll.
 - Exact parent SHA `6cba6d30f9ff4f371fddcd5d079e13d483490420`: XY-C1 #47367948175 had passed the detector and reached `Build XY-C1` (42/49 steps) at last poll; TRX verification and artifact upload were still pending. This validates the same libdisk production source tree as 16f; still recheck the exact 16f run.
 - No physical router test has been run. Hardware/runtime L4 remains NOT VERIFIED; do not infer it from host tests or a cross-build.
 
 ## First task for the next session
 
 1. Fetch live main and the frozen backup; expect this documentation refresh to be the new main head and keep the backup immutable.
-2. Poll exact-head XY-C1 #47368333843 and process lifecycle #47368333745. For XY-C1, verify the detector test, firmware change detector, `Build XY-C1`, TRX verification, and artifact upload separately; do not call it a firmware PASS unless all required L3 steps pass.
+2. Poll XY-C1 #47368333843 (source SHA `16f935a845793fd2e0e0e70592922999e07a5916`) and the same-source parent run #47367948175; both were still in `Build XY-C1` at last poll, with TRX verification and artifact upload pending. Also check the current-main handoff contract #47369279070. Process lifecycle #47368333745 is already PASS (135/135).
 3. Inspect any real compile/test failures from those exact-head runs and fix them with a focused regression and one atomic expected-SHA commit. The earlier 388 missing-header and 89c source-classification failures are already corrected.
 4. Continue with a caller-backed review of the remaining USB inventory APIs (`has_usb_devices()` and `get_usb_interface_Int_endpoint()`), first locating all callsites and confirming their failure semantics. Do not repeat the completed `/proc/mounts`, readlink, topology, descriptor, or numeric-parser work.
 
