@@ -2291,37 +2291,37 @@ jobs:
           assert "firmware_update_service_restore_postcondition_status(" in vpn_restore
           assert "test_restore_postcondition_requires_confirmed_running_state();" in snapshot_test
           def c_function_body(source, function_name):
-              marker = function_name + "("
-              search_from = 0
-              while True:
-                  start = source.find(marker, search_from)
-                  assert start >= 0, "missing function: " + function_name
-                  opening = start + len(function_name)
-                  depth = 0
-                  closing = None
-                  for pos in range(opening, len(source)):
-                      if source[pos] == "(":
-                          depth += 1
-                      elif source[pos] == ")":
-                          depth -= 1
-                          if depth == 0:
-                              closing = pos + 1
-                              break
-                  assert closing is not None, "unterminated signature: " + function_name
-                  brace = closing
-                  while brace < len(source) and source[brace].isspace():
-                      brace += 1
-                  if brace < len(source) and source[brace] == "{":
-                      depth = 0
-                      for pos in range(brace, len(source)):
-                          if source[pos] == "{":
-                              depth += 1
-                          elif source[pos] == "}":
-                              depth -= 1
-                              if depth == 0:
-                                  return source[brace + 1:pos]
-                      raise AssertionError("unterminated function body: " + function_name)
-                  search_from = start + len(marker)
+              # Definitions start in column zero; call sites are indented.
+              definition = "\\n" + function_name + "("
+              start = source.find(definition)
+              assert start >= 0, "missing function definition: " + function_name
+              opening = start + len(definition) - 1
+              depth = 0
+              closing = None
+              for pos in range(opening, len(source)):
+                  if source[pos] == "(":
+                      depth += 1
+                  elif source[pos] == ")":
+                      depth -= 1
+                      if depth == 0:
+                          closing = pos + 1
+                          break
+              assert closing is not None, "unterminated signature: " + function_name
+              brace = closing
+              while brace < len(source) and source[brace].isspace():
+                  brace += 1
+              assert brace < len(source) and source[brace] == "{", (
+                  "function definition has no body: " + function_name
+              )
+              depth = 0
+              for pos in range(brace, len(source)):
+                  if source[pos] == "{":
+                      depth += 1
+                  elif source[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return source[brace + 1:pos]
+              raise AssertionError("unterminated function body: " + function_name)
 
           eapol_rollback = c_function_body(rc, "firmware_update_restore_eapol_service")
           assert "status = start_auth_eapol_if_configured();" in eapol_rollback
