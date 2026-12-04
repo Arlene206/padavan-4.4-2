@@ -130,6 +130,18 @@ def main() -> None:
     assert "test_nvram_read_status_distinguishes_absence_from_backend_failure" in test
 
 
+    assert "rt_country_code" in auth_snapshot
+    assert "wl_country_code" in auth_snapshot
+    country_region_start = generator.index("//CountryRegion")
+    country_region_end = generator.index("//ChannelGeography", country_region_start)
+    country_region_block = generator[country_region_start:country_region_end]
+    assert "auth_snapshot.country_code_2g" in country_region_block
+    assert "auth_snapshot.country_code_5g" in country_region_block
+    assert 'nvram_wlan_get(0,"country_code")' not in "".join(country_region_block.split())
+    assert 'nvram_wlan_get(1,"country_code")' not in "".join(country_region_block.split())
+    assert 'nvram_wlan_get(is_aband,"country_code")' not in "".join(country_region_block.split())
+
+
     assert "wl_macmode" in auth_snapshot and "rt_macmode" in auth_snapshot
     assert "MAX_NUMBER_OF_MAC" in auth_snapshot
     assert "ralink_config_acl_policy_resolve" in auth_snapshot

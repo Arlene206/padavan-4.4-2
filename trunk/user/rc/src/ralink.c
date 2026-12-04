@@ -707,6 +707,8 @@ typedef struct {
 	int wep_x;
 	char crypto[RALINK_AUTH_SELECTOR_SIZE];
 	char guest_crypto[RALINK_AUTH_SELECTOR_SIZE];
+	char country_code_2g[RALINK_AUTH_SELECTOR_SIZE];
+	char country_code_5g[RALINK_AUTH_SELECTOR_SIZE];
 	char mac_mode[RALINK_AUTH_SELECTOR_SIZE];
 	char mac_list[RALINK_CONFIG_ACL_LIST_SIZE];
 	int access_policy;
@@ -858,6 +860,14 @@ ralink_config_auth_snapshot_status(int is_aband,
 			snapshot->guest_crypto, sizeof(snapshot->guest_crypto));
 	if (status == 0)
 		status = ralink_config_snapshot_text(
+			&transaction, "rt_country_code",
+			snapshot->country_code_2g, sizeof(snapshot->country_code_2g));
+	if (status == 0)
+		status = ralink_config_snapshot_text(
+			&transaction, "wl_country_code",
+			snapshot->country_code_5g, sizeof(snapshot->country_code_5g));
+	if (status == 0)
+		status = ralink_config_snapshot_text(
 			&transaction, is_aband ? "wl_macmode" : "rt_macmode",
 			snapshot->mac_mode, sizeof(snapshot->mac_mode));
 	if (status == 0)
@@ -995,8 +1005,7 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	fprintf(fp, "#The word of \"Default\" must not be removed\nDefault\n");
 
 	//CountryRegion
-	p_str = ralink_country_code_normalize(
-		nvram_wlan_get(0, "country_code"));
+	p_str = ralink_country_code_normalize(auth_snapshot.country_code_2g);
 	i_val = get_country_region(p_str, 0);
 	fprintf(fp, "CountryRegion=%d\n", i_val);
 
@@ -1019,8 +1028,7 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	}
 
 	//CountryRegion for A band
-	p_str = ralink_country_code_normalize(
-		nvram_wlan_get(1, "country_code"));
+	p_str = ralink_country_code_normalize(auth_snapshot.country_code_5g);
 	i_val = get_country_region(p_str, 1);
 	fprintf(fp, "CountryRegionABand=%d\n", i_val);
 
@@ -1035,7 +1043,8 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 
 	//CountryCode
 	p_str = ralink_country_code_normalize(
-		nvram_wlan_get(is_aband, "country_code"));
+		is_aband ? auth_snapshot.country_code_5g :
+			   auth_snapshot.country_code_2g);
 	fprintf(fp, "CountryCode=%s\n", p_str);
 
 	//ChannelGeography (Indoor+Outdoor)
