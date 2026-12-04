@@ -29,6 +29,9 @@ required_match = identity.index(
 assert first_stat < exe_stat < second_stat < start_match < required_match
 assert 'case "$aria_stat_comm" in' in identity
 assert '[ "$aria_stat_comm" = "aria2c" ]' in identity
+assert "command -v stat" not in source
+assert "command() { return 127; }" in test
+assert "process inventory required optional command builtin" in test
 assert "TEST_EXE_REUSE_ON_STAT=1" in test
 assert "aria_signal_identity HUP 123 9101" in test
 assert "[ ! -s \"$EVENTS\" ]" in test

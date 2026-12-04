@@ -118,7 +118,6 @@ aria_process_state_once()
 	[ -d "$aria_process_root" ] &&
 		[ -r "$aria_process_root" ] &&
 		[ -x "$aria_process_root" ] || return 2
-	command -v stat >/dev/null 2>&1 || return 2
 	aria_expected_exe=$(stat -L -c '%d:%i' "$SVC_PATH" 2>/dev/null) || return 2
 	case "$aria_expected_exe" in
 		''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;

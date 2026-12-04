@@ -79,6 +79,14 @@ make_proc 456 aria2c "$TEST_SPOOF_BIN" 2002
 if aria_process_state; then state=0; else state=$?; fi
 [ "$state" -eq 0 ] || fail "installed aria2c executable was not inventoried ($state)"
 [ "$aria_process_pids" = "123:2001" ] || fail "spoofed executable entered snapshot: $aria_process_pids"
+(
+	# Firmware ash may omit CONFIG_ASH_CMDCMD; direct stat invocation below
+	# must still build the checked process snapshot.
+	command() { return 127; }
+	if aria_process_state; then no_command_status=0; else no_command_status=$?; fi
+	[ "$no_command_status" -eq 0 ] || fail "process inventory required optional command builtin ($no_command_status)"
+	[ "$aria_process_pids" = "123:2001" ] || fail "process identity changed without command builtin"
+)
 func_start > "$TMP_DIR/already-running.out" || fail "start did not recognize existing daemon"
 [ ! -s "$TEST_START_LOG" ] || fail "start launched a duplicate daemon"
 [ ! -s "$EVENTS" ] || fail "start signalled an existing daemon"
