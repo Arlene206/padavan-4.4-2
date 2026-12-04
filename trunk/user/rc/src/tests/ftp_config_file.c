@@ -9,6 +9,9 @@
 static int ftp_config_test_fsync(int fd);
 static int ftp_config_test_unlink(const char *path);
 static unsigned int ftp_config_test_unlink_failures;
+static unsigned int ftp_config_test_unlink_calls;
+static unsigned int ftp_config_test_unlink_eintr_remaining;
+static int ftp_config_test_unlink_always_eintr;
 static unsigned int ftp_config_test_fsync_calls;
 static unsigned int ftp_config_test_fsync_fail_call;
 static int ftp_config_test_fsync_fail_errno;
@@ -22,6 +25,14 @@ static int ftp_config_test_fsync_always_eintr;
 static int
 ftp_config_test_unlink(const char *path)
 {
+	++ftp_config_test_unlink_calls;
+	if (ftp_config_test_unlink_always_eintr ||
+	    ftp_config_test_unlink_eintr_remaining > 0U) {
+		if (ftp_config_test_unlink_eintr_remaining > 0U)
+			--ftp_config_test_unlink_eintr_remaining;
+		errno = EINTR;
+		return -1;
+	}
 	if (ftp_config_test_unlink_failures > 0U) {
 		--ftp_config_test_unlink_failures;
 		errno = EACCES;
@@ -126,6 +137,31 @@ main(void)
 	assert(staged[0] == '\0');
 	read_text_file(target, contents, sizeof(contents));
 	assert(strcmp(contents, "listen=YES\n") == 0);
+
+	/* Transient unlink interruptions are retried within the shared budget. */
+	assert(ftp_config_file_open(target, staged, sizeof(staged), &fp) == 0);
+	assert(fclose(fp) == 0);
+	ftp_config_test_unlink_calls = 0U;
+	ftp_config_test_unlink_eintr_remaining = 2U;
+	assert(ftp_config_file_remove(staged) == 0);
+	assert(ftp_config_test_unlink_calls == 3U);
+	assert(staged[0] == '\0');
+
+	/* Persistent EINTR is bounded and leaves the caller's retry path intact. */
+	assert(ftp_config_file_open(target, staged, sizeof(staged), &fp) == 0);
+	assert(fclose(fp) == 0);
+	ftp_config_test_unlink_calls = 0U;
+	ftp_config_test_unlink_always_eintr = 1;
+	errno = 0;
+	assert(ftp_config_file_remove(staged) != 0);
+	ftp_config_test_unlink_always_eintr = 0;
+	assert(errno == EINTR);
+	assert(ftp_config_test_unlink_calls ==
+	       CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES + 1U);
+	assert(staged[0] != '\0');
+	assert(access(staged, F_OK) == 0);
+	assert(ftp_config_file_remove(staged) == 0);
+	assert(staged[0] == '\0');
 
 	/* A failed stage unlink retains the name for a caller-owned retry. */
 	assert(ftp_config_file_open(target, staged, sizeof(staged), &fp) == 0);

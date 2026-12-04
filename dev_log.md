@@ -1,3 +1,13 @@
+## 2026-12-04 — Bound FTP staged-config unlink interruptions
+
+- Parent: `166d5e16f4582608c92ff445da4cddc7442ba642`; production cleanup fix plus deterministic host regressions.
+- The FTP staged-file removal helper attempted `unlink()` only once. Unlike the shared config-file sync helpers, it did not retry EINTR. A signal interruption could therefore strand a private config stage on the first failure, and the writer's single cleanup retry offered no bounded guarantee under a repeated signal storm.
+- Update `ftp_config_file_remove_with()` to retry EINTR up to `CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES` (eight retries after the first call), preserve the staged pathname and original errno when the budget is exhausted, and clear the name on success/ENOENT.
+- The host regression injects two transient EINTRs followed by success, then a persistent EINTR storm. It requires exactly three calls in the transient case, exactly nine in the bounded case, preservation of the still-existing staged file on exhaustion, and successful caller retry after the storm stops. The VSFTPD source contract now pins the bounded retry invariant.
+- Exact parent #47281379459 VSFTPD stability passed all 12 steps, including the newly added rename-failure cleanup case. Parent #47281379493 NVRAM and #47281379589 XY-C1 were still in progress at the last poll; parent XY firmware Build/TRX/artifact must be individually checked before any L3 claim.
+- No local checkout/shell execution is available; no local test is claimed. Exact-head VSFTPD Actions for THIS COMMIT will validate the new test and source contract.
+- Beijing date: 2026-12-04 (UTC+8).
+
 ## 2026-12-04 — Cover FTP config rename failure cleanup
 
 - Parent: `775ae0b316f9d65e344533351547557f120b002c`; adds a host regression for the pre-publication rename error path.

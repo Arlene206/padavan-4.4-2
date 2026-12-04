@@ -24,6 +24,7 @@ static int
 ftp_config_file_remove_with(char *staged_path,
                              ftp_config_file_unlink_fn unlink_fn)
 {
+	unsigned int interruptions = 0;
 	int saved_errno;
 
 	if (!staged_path || !unlink_fn) {
@@ -33,18 +34,24 @@ ftp_config_file_remove_with(char *staged_path,
 	if (!staged_path[0])
 		return 0;
 
-	errno = 0;
-	if (unlink_fn(staged_path) == 0) {
-		staged_path[0] = '\0';
-		return 0;
+	for (;;) {
+		errno = 0;
+		if (unlink_fn(staged_path) == 0) {
+			staged_path[0] = '\0';
+			return 0;
+		}
+		saved_errno = errno;
+		if (saved_errno == ENOENT) {
+			staged_path[0] = '\0';
+			return 0;
+		}
+		if (saved_errno != EINTR ||
+		    interruptions >= CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES) {
+			errno = saved_errno ? saved_errno : EIO;
+			return -1;
+		}
+		++interruptions;
 	}
-	saved_errno = errno;
-	if (saved_errno == ENOENT) {
-		staged_path[0] = '\0';
-		return 0;
-	}
-	errno = saved_errno ? saved_errno : EIO;
-	return -1;
 }
 
 static int
