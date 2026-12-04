@@ -4,24 +4,23 @@ Continue the same autonomous main-branch workflow. Startup recovery is complete;
 
 ## Current state
 
-- Current production source commit `68c294649408bcd7d6c905f1b7f476b4802ac986` requires a root-owned sticky `/tmp` for both OpenVPN and PPP-only VPN lease locks. Its exact VPN server workflow #47396887064, Process inventory #47396886776, HTTPD security #47396886876 and NVRAM transaction audit #47396886798 all completed SUCCESS.
-- Checker synchronization commit `84d37d297505cf387b7effdba47f9c9aa7dba27a` updated the OpenVPN source checker to require the shared predicate and PPP-only call site. Its exact OpenVPN workflow #47397215760 failed only in the Python checker due `NameError: lease_lock_ppp_test is not defined`; runtime credentials/config and shared OpenVPN lease-lock checks before it completed. This commit loads the missing PPP test file.
-- Concurrent main commit `1a84d69d43dca28476c9d1072fd4f09c1689d6d6` removes an optional ash `command` builtin dependency from Redsocks; inspect its exact Actions before reporting validation.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
-- XY-C1 #47394326568 on ab25c93 skipped Build/TRX/artifact; no L3 firmware claim. Hardware/runtime L4 NOT VERIFIED.
+- Main parent before this Redsocks test-fixture correction: `940eb9d99440897cd840570bc374cf933744430d`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
+- Redsocks source change `1a84d69d43dca28476c9d1072fd4f09c1689d6d6` removes two redundant `command -v` preflights. Exact Redsocks workflow #47397504411 passed shell syntax but failed in the test harness at the config publication-race case (status 127): the simulated missing-`command` function remained global and intercepted later test-helper calls to `command ln/mv`. The failure was in mock lifetime, not production behavior.
+- The correction scopes the failing `command` function to the procfs and marker-parent probes, restores Bash's builtin with `unset -f command`, and fixes the checker regex to recognize leading spaces/tabs correctly. Comments remain allowed.
+- On exact SHA `1a84d69`, AI handoff docs #47397504654, Process inventory #47397504011, MiniUPnP UDP #47397504204, select #47397503998, NFQUEUE #47397504232 and 802.1x #47397504091 completed SUCCESS. XY-C1 #47397504290 was still in progress at the last poll; no L3 claim until Build, TRX verification and upload all pass on one exact source-input SHA.
+- Hardware/runtime L4 NOT VERIFIED.
 
 ## Active task
 
-### Finish OpenVPN checker test-source binding
+### Re-validate Redsocks no-command compatibility
 
-`scripts/check_openvpn_client_secret.py` now asserts the PPP-only lease-lock branch uses `vpn_server_lease_lock_tmp_directory_is_trusted()` and that the PPP-specific test covers rejection cases. Load `trunk/user/rc/src/tests/vpn_server_lease_lock_ppp.c` into `lease_lock_ppp_test` before those assertions.
+The production fix is committed; run the corrected lifecycle fixture and source checker, then continue scanning remaining user-facing service entry points for executable optional ash builtin dependencies.
 
 ## Exact next actions
 
-1. Check exact-head OpenVPN client credential workflow for this checker-binding fix; require every runtime and source-contract step to PASS.
-2. Check exact Actions for concurrent Redsocks commit `1a84d69` and for descendants of production VPN lock commit `68c2946`.
-3. Continue one distinct source-backed RC/network stability slice, not a broad audit. Preserve backup and hardware L4 NOT VERIFIED.
-
+1. Poll the corrected exact-head Redsocks lifecycle workflow and require syntax, lifecycle test and source checker all SUCCESS.
+2. Poll XY-C1 #47397504290 through Build, TRX verification and artifact upload; do not infer firmware validation from host tests.
+3. Continue only with source-backed residual optional ash dependencies or other concrete stability defects; keep the backup frozen and L4 NOT VERIFIED.
 
 ## Historical note
 

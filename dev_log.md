@@ -1,3 +1,9 @@
+## 2026-12-04 — Scope Redsocks missing-command test double and correct source regex
+
+- Exact Redsocks workflow #47397504411 on `1a84d69d43dca28476c9d1072fd4f09c1689d6d6` passed shell syntax, then the lifecycle regression failed at the config publication-race fixture with status 127. The simulated missing-`command` function was global and intercepted later test-fixture uses of `command ln` and `command mv`; this was a test harness scope error, not a production failure.
+- Restrict the failing function to the procfs inventory and marker-parent probes, then restore Bash's builtin with `unset -f command` before remaining tests. Also correct the Python checker regex so it recognizes leading spaces or tabs on executable `command -v` lines.
+- Parent main: `940eb9d99440897cd840570bc374cf933744430d`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. On exact `1a84d69`, AI docs, Process inventory, MiniUPnP UDP/select/NFQUEUE and 802.1x were PASS; XY-C1 was still in progress. Hardware/runtime L4 NOT VERIFIED.
+
 ## 2026-12-04 — Load PPP lease-lock regression fixture in OpenVPN checker
 
 - Exact OpenVPN workflow #47397215760 on commit 84d37d2 reached all credential/config runtime checks and the shared OpenVPN lease lock runtime test, then failed in the source checker with `NameError: lease_lock_ppp_test is not defined`. The static assertion had been added without loading the new PPP-only lock test into the checker namespace.

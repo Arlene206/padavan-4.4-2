@@ -133,14 +133,6 @@ func_save() {
   return "${TEST_SAVE_STATUS:-0}"
 }
 
-# Model firmware ash built without CONFIG_ASH_CMDCMD. Bash normally supplies
-# this optional builtin, so shadow it with a failing function in this test.
-TEST_COMMAND_CALLS=0
-command() {
-  TEST_COMMAND_CALLS=$((TEST_COMMAND_CALLS + 1))
-  return 127
-}
-
 fail() { echo "Redsocks lifecycle regression: FAIL: $*" >&2; exit 1; }
 reset() {
   echo "$1" > "$TEST_STATE"
@@ -159,10 +151,17 @@ reset() {
 # A complete procfs inventory must still resolve ABSENT when the optional
 # ash "command" builtin is unavailable; ls itself is the checked operation.
 reset absent
+# Bash normally supplies this optional builtin; shadow it only during the
+# production probe, then restore it for test helpers that deliberately use it.
 TEST_COMMAND_CALLS=0
+command() {
+  TEST_COMMAND_CALLS=$((TEST_COMMAND_CALLS + 1))
+  return 127
+}
 if redsocks_procfs_state; then procfs_status=0; else procfs_status=$?; fi
 [[ "$procfs_status" == 1 ]] || fail "complete procfs inventory did not resolve ABSENT without command builtin"
 [[ "$TEST_COMMAND_CALLS" == 0 ]] || fail "procfs scan invoked optional command builtin"
+unset -f command
 echo "Redsocks procfs inventory works without optional ash command builtin: PASS"
 
 # UNKNOWN initial process inventory must never be interpreted as ABSENT.
@@ -483,8 +482,13 @@ printf '203.0.113.0/24\n' > "$CNZONE_FILE"
 : > "$LOCK"
 chmod 644 "$LOCK"
 TEST_COMMAND_CALLS=0
+command() {
+  TEST_COMMAND_CALLS=$((TEST_COMMAND_CALLS + 1))
+  return 127
+}
 redsocks_set_marker_validate || fail "legacy Redsocks set marker could not be secured without command builtin"
 [[ "$TEST_COMMAND_CALLS" == 0 ]] || fail "marker parent validation invoked optional command builtin"
+unset -f command
 [[ "$(stat -c %a "$LOCK")" == 600 ]] || fail "legacy Redsocks set marker was not restricted to mode 0600"
 echo "Redsocks set marker owner, link count and permissions are validated: PASS"
 
