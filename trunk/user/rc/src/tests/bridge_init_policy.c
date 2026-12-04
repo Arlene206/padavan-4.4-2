@@ -781,6 +781,38 @@ test_runtime_vlan_restore_reenables_wan_only_after_success(void)
 }
 
 static void
+test_inic_isolation_reset_requires_checked_mlme_state(void)
+{
+	int required = 1;
+
+	/* An absent/down iNIC interface needs no isolation reset or NVRAM read. */
+	assert(rc_bridge_init_inic_isolation_reset_required(
+		0, EIO, 0, &required) == 0);
+	assert(required == 0);
+
+	/* A confirmed active interface follows the checked MLME radio value. */
+	assert(rc_bridge_init_inic_isolation_reset_required(
+		1, 0, 1, &required) == 0);
+	assert(required == 1);
+	assert(rc_bridge_init_inic_isolation_reset_required(
+		1, 0, 0, &required) == 0);
+	assert(required == 0);
+
+	/* Unknown MLME state never silently means radio-off. */
+	assert(rc_bridge_init_inic_isolation_reset_required(
+		1, EIO, 0, &required) == EIO);
+	assert(required == 0);
+	assert(rc_bridge_init_inic_isolation_reset_required(
+		1, ENODEV, 1, &required) == ENODEV);
+	assert(required == 0);
+
+	assert(rc_bridge_init_inic_isolation_reset_required(
+		2, 0, 1, &required) == EINVAL);
+	assert(rc_bridge_init_inic_isolation_reset_required(
+		1, 0, 1, NULL) == EINVAL);
+}
+
+static void
 test_bridge_settle_wait_status_is_fail_closed(void)
 {
 	rc_bridge_init_status_t status;
@@ -839,6 +871,7 @@ main(void)
 	test_wan_readiness_requires_confirmed_switch_isolation_and_phy();
 	test_runtime_vlan_restore_reenables_wan_only_after_success();
 	test_bridge_settle_wait_status_is_fail_closed();
+	test_inic_isolation_reset_requires_checked_mlme_state();
 	puts("RC bridge/VLAN fail-closed topology policy: PASS");
 	return 0;
 }

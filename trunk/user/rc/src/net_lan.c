@@ -1057,6 +1057,11 @@ switch_config_vlan(int first_call)
 	rc_bridge_vlan_rule_t vlan_rules[SWAPI_VLAN_RULE_NUM];
 	int operation_status;
 	int status;
+#if defined(USE_RT3352_MII)
+	int inic_interface_up;
+	int mlme_radio_rt = 0;
+	int inic_isolation_reset_required = 0;
+#endif
 	int bridge_mode, bwan_isolation, is_vlan_filter;
 	int vlan_vid[SWAPI_VLAN_RULE_NUM] = {0};
 	int vlan_pri[SWAPI_VLAN_RULE_NUM] = {0};
@@ -1211,8 +1216,21 @@ switch_config_vlan(int first_call)
 
 #if defined(USE_RT3352_MII)
 	if (!first_call) {
-		// clear isolation iNIC port from all LAN ports
-		if (is_interface_up(IFNAME_INIC_MAIN) && get_mlme_radio_rt()) {
+		// clear isolation only after the iNIC main port and radio state are known.
+		inic_interface_up = is_interface_up(IFNAME_INIC_MAIN);
+		status = inic_interface_up ?
+			lan_nvram_get_int_status("mlme_radio_rt", &mlme_radio_rt) : 0;
+		operation_status = rc_bridge_init_inic_isolation_reset_required(
+			inic_interface_up, status, mlme_radio_rt,
+			&inic_isolation_reset_required);
+		if (operation_status != 0) {
+			logmessage(LOGNAME,
+				   "cannot determine iNIC radio state before clearing switch isolation (status=%d)",
+				   operation_status);
+			errno = operation_status > 0 ? operation_status : EIO;
+			return operation_status;
+		}
+		if (inic_isolation_reset_required) {
 			operation_status = phy_isolate_inic(0);
 			if (operation_status != 0)
 				logmessage(LOGNAME, "optional iNIC isolation reset failed (status=%d)", operation_status);

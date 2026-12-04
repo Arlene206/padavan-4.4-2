@@ -1,3 +1,10 @@
+## 2026-12-03 — Preserve checked iNIC radio state during VLAN restart
+
+- `switch_config_vlan(0)` previously used `get_mlme_radio_rt()` after programming the runtime VLAN table. That legacy getter maps NVRAM backend errors to zero, so an unreadable radio state was treated as radio-off and the iNIC switch isolation reset was silently skipped.
+- Runtime VLAN restart now checks `mlme_radio_rt` only when the iNIC main interface is up. A read error propagates out of `switch_config_vlan()`; `restart_switch_config_vlan()` already keeps WAN PHY quiesced on any topology/reconciliation error. Interface-down remains a no-op without an unnecessary NVRAM read.
+- Added a fail-closed bridge policy and GNU89 regression coverage for down/up, radio-on/off, read errors and invalid inputs. The existing LAN bridge workflow compiles the policy test with ASan/UBSan and runs a source contract.
+- No local firmware or physical-router test is claimed; exact-head Actions status must be inspected after commit.
+
 ## 2026-12-03 — Fail closed on obsolete NVRAM cleanup errors
 
 - `nvram_cleanup_obsolete_legacy_key()` previously logged checked-read and `nvram_unset()` failures but returned no status. `nvram_convert_old_params()` therefore reported success and allowed router startup to continue with an incomplete legacy-key migration.

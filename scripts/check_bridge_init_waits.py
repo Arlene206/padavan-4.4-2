@@ -29,6 +29,24 @@ test = read("trunk/user/rc/src/tests/bridge_init_policy.c")
 wait_policy = read("trunk/user/rc/src/service_wait_policy.h")
 wait_test = read("trunk/user/rc/src/tests/service_wait_policy.c")
 workflow = read(".github/workflows/lan-bridge-init-waits.yml")
+inic_reset = function_body(lan, "switch_config_vlan(int first_call)")
+assert "get_mlme_radio_rt()" not in inic_reset
+assert 'lan_nvram_get_int_status("mlme_radio_rt", &mlme_radio_rt)' in inic_reset
+assert "rc_bridge_init_inic_isolation_reset_required" in inic_reset
+assert inic_reset.index("is_interface_up(IFNAME_INIC_MAIN)") < inic_reset.index(
+    'lan_nvram_get_int_status("mlme_radio_rt", &mlme_radio_rt)'
+) < inic_reset.index("rc_bridge_init_inic_isolation_reset_required")
+assert inic_reset.index("if (inic_isolation_reset_required)") < inic_reset.index(
+    "phy_isolate_inic(0)"
+)
+assert "return operation_status;" in inic_reset
+assert "radio_read_status != 0" in policy
+for marker in (
+    "test_inic_isolation_reset_requires_checked_mlme_state",
+    "rc_bridge_init_inic_isolation_reset_required(\n\t\t1, EIO, 0, &required) == EIO",
+    "rc_bridge_init_inic_isolation_reset_required(\n\t\t0, EIO, 0, &required) == 0",
+):
+    assert marker in test, marker
 bridge = function_body(lan, "init_bridge(int is_ap_mode, int *switch_wan_status)")
 
 assert '#include "service_wait_policy.h"' in lan
