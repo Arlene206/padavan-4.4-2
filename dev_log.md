@@ -1,3 +1,8 @@
+## 2026-12-03 — Preserve U-Boot VLAN rows in the MTK ESW software pool
+
+- Follow-up review of the legacy MTK ESW initialization showed that the bridge-membership initializer also seeded VID 1 and VID 2 in `g_vlan_pool`. The current driver resets tracked VLAN rows starting at VID 2; without marking the U-Boot-preloaded VID 2, a bridge transition that moves untagged WAN traffic to another VID could leave the old VID 2 row active with stale membership.
+- Restored the `CONFIG_MT7530_GSW`-guarded VID 1/2 bookkeeping in `esw_fill_bridge_members()`. The source contract now asserts both initial pool markers remain present before the VLAN membership map is cleared and initialized.
+
 ## 2026-12-03 — Restore MTK ESW B-WAN membership initialization
 
 - `g_bwan_member` was a static zero-initialized matrix used by LAN/WAN forwarding masks and VLAN-rule selection, but this driver had no write or initialization path for it. As a result, supported B-WAN bridge modes behaved as though no LAN ports belonged to WAN, omitting those ports from the bridge masks and VLAN programming.

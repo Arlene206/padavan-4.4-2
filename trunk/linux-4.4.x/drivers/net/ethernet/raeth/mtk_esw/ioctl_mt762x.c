@@ -120,6 +120,10 @@ static bwan_member_t g_bwan_member[SWAPI_WAN_BRIDGE_NUM][ESW_EPHY_ID_MAX+1];
 static void
 esw_fill_bridge_members(void)
 {
+#if defined (CONFIG_MT7530_GSW)
+	set_bit(1, g_vlan_pool);
+	set_bit(2, g_vlan_pool); /* VID 2 is preloaded by U-Boot. */
+#endif
 	memset(g_bwan_member, 0, sizeof(g_bwan_member));
 
 	g_bwan_member[SWAPI_WAN_BRIDGE_LAN1][LAN_PORT_1].bwan = 1;

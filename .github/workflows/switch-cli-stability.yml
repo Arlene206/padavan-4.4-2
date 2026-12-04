@@ -3815,6 +3815,9 @@ jobs:
           bridge_members = source.split(
               "static void esw_fill_bridge_members(", 1
           )[1].split("u32 get_ports_mask_lan", 1)[0]
+          assert "set_bit(1, g_vlan_pool);" in bridge_members
+          assert "set_bit(2, g_vlan_pool);" in bridge_members
+          assert bridge_members.index("set_bit(2, g_vlan_pool);") < bridge_members.index("memset(g_bwan_member")
           assert "memset(g_bwan_member, 0, sizeof(g_bwan_member));" in bridge_members
           for bridge_mode, lan_port, vlan_rule in (
               ("SWAPI_WAN_BRIDGE_LAN1", "LAN_PORT_1", "SWAPI_VLAN_RULE_WAN_LAN1"),

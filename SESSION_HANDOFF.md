@@ -4,37 +4,31 @@
 
 Resume from live repository state; do not repeat completed audits. For each logical defect, modify source, add regression coverage, validate, create one complete Git tree and one atomic commit, and update main with force=false plus expected-head SHA. Never rewrite the frozen backup. Continue independent tasks while Actions are pending.
 
-## Mandatory handoff checkpoint
+## Repository state
 
-Record the exact parent, task, source/test changes, Actions state, and first follow-up action. Preserve historical records below the anti-churn marker.
+- Current base before the boot-VLAN bookkeeping follow-up: `aeb7b6057a60e6075e8f66d3350e829d0a0fd39b`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
+- `04ceb0d350e784e51622762ea963e83238e39c04` fixes VLAN-create rollback bookkeeping so a port-only restore failure cannot mark a restored VLAN row for later deletion.
+- `79de34bdc032522f7d485f4384bf24d6839d64d1` normalizes positive rollback callback statuses before diagnostic callbacks. Its exact-head Switch CLI #47239173802 and XY-C1 #47239173714 were still running at the last poll; UDP #47239173693, 802.1x #47239173736, and Workflow File Size Guard #47239173737 passed. The other exact-head workflows (MiniUPnP select/NFQUEUE, NVRAM, AI handoff) were still running at that poll.
+- `aeb7b6057a60e6075e8f66d3350e829d0a0fd39b` restores the missing MTK ESW B-WAN bridge membership table. It fills LAN1, LAN2, LAN3, LAN4, LAN3+LAN4, LAN1+LAN2, and LAN1+LAN2+LAN3 mappings before `esw_mask_bridge_isolate()`. The GitHub check-suites endpoint showed a queued Cloudflare suite for this SHA but no GitHub Actions workflow run yet at the last poll; no test pass is claimed.
+- Current follow-up: retain the legacy boot VID 1/2 software-pool markers alongside the restored bridge mapping. Legacy `fill_bridge_members()` seeded these entries; missing VID 2 tracking could leave a stale U-Boot VLAN row when the untagged WAN VID is moved.
 
-## Current repository state
+## Active task — restore U-Boot VID pool bookkeeping
 
-- Parent for the active B-WAN membership fix: `79de34bdc032522f7d485f4384bf24d6839d64d1`.
-- Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- Earlier MTK ESW VLAN-create rollback transaction is in `60f08f32cf063b4766934d602f5cd3ca8ebd4672`; the partial port/table rollback bookkeeping fix is `04ceb0d350e784e51622762ea963e83238e39c04`.
-- Follow-up `79de34bdc032522f7d485f4384bf24d6839d64d1` normalizes positive rollback callback errors before diagnostics. This addresses the regression failure seen on the prior transaction-test commit.
-- Exact-head Actions for `04ceb0d`: Switch CLI #47238351424 FAIL (same positive rollback-status assertion as #47237882090 on `83cd39d`); Workflow File Size Guard #47238351513 PASS; MiniUPnP UDP #47238351476 PASS; MiniUPnP NFQUEUE #47238351369 PASS; AI handoff docs #47238351384 PASS; MiniUPnP select #47238351482 PASS; 802.1x #47238351415 PASS; NVRAM #47238351402 PASS. XY-C1 Firmware Validation #47238351398 was still running at last poll.
-- The failing Switch CLI job on `83cd39d` failed in the ASan host policy test at `test_vlan_create_transaction_reports_vlan_restore_failure`: the restore callback returned positive status 1 while the transaction passed raw 1 to the diagnostic callback, contrary to the test's normalized `-EIO` expectation. The `79de34b` follow-up normalizes both port and VLAN rollback status, with coverage for VLAN-only and port-stage recovery. Exact-head Actions for `79de34b` had not yet appeared at the last poll.
-- Current task: initialize the MTK ESW B-WAN bridge membership matrix before any bridge masks or VLAN rules use it.
-
-## Active task — restore MTK ESW B-WAN membership initialization
-
-- `g_bwan_member` is declared as a static zero-initialized matrix and read by `get_ports_mask_lan()`, `get_ports_mask_wan()`, `is_vlan_rule_included()`, and `esw_vlan_apply_rules()`, but this driver contained no assignment or initialization path.
-- That left every supported bridge mode with zero WAN-bridged LAN membership, so the bridge mask and VLAN-rule path treated selected LAN ports as ordinary LAN ports.
-- The fix defines the mode mapping for LAN1, LAN2, LAN3, LAN4, LAN3+LAN4, LAN1+LAN2, and LAN1+LAN2+LAN3, binds each selected port to its matching WAN-LAN VLAN rule, and calls the initializer at the beginning of `esw_ioctl_init_post()`.
-- The Switch CLI source-contract suite checks every port/rule mapping and verifies initialization precedes the first `esw_mask_bridge_isolate()` call.
+- `esw_vlan_reset_table()` clears only VIDs present in `g_vlan_pool`, iterating from VID 2. U-Boot preloads VID 2, so the initializer must set its pool bit before a VLAN reconfiguration resets the table.
+- The previous live implementation's static `fill_bridge_members()` also set VID 1 and 2 under `CONFIG_MT7530_GSW`; the new MTK-specific initializer must preserve that behavior.
+- The follow-up adds those two `set_bit()` calls and a source-contract assertion. It is committed below with the same atomic-tree / expected-SHA workflow.
 
 ## Verification boundary
 
-- `79de34b` was the latest source parent at the time of this change; exact-head Actions were not yet visible.
-- `04ceb0d` Switch CLI failed as documented above; do not report that result as a pass. Its unrelated workflow checks listed above passed.
-- XY-C1 build validation #47238351398 on `04ceb0d` was still in progress; no firmware/TRX/artifact result is claimed from it.
+- The latest Switch CLI result for VLAN callback normalization is still pending on #47239173802; do not infer success from code inspection.
+- B-WAN mapping commit `aeb7b605` has no Actions result yet; its check suite was queued and no run had been created at the previous poll.
+- XY-C1 firmware validation for `79de34b` (#47239173714) remains pending. No firmware/TRX/artifact claim is made.
 - Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Poll exact-head Actions for the B-WAN membership commit and for `79de34b`. Confirm Switch CLI host-policy and source-contract results; then continue an independent MTK ESW/RTL8367 reliability task. Do not repeat the VLAN transaction audit or the B-WAN matrix inventory.
+Poll the follow-up commit's exact-head Switch CLI and XY-C1 runs, and complete the pending `79de34b` checks (especially Switch CLI). Then review the next independent MTK ESW reliability issue without repeating completed B-WAN or VLAN-rollback audits.
 
 ## Documentation anti-churn guard
 
