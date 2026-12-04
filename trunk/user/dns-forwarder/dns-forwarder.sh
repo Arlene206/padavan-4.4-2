@@ -91,7 +91,25 @@ dns_forwarder_lifecycle_lock_execute() {
   umask "$old_umask"
 
   attempt=0
-  while ! flock -n 9; do
+  while :; do
+    if flock -n 9; then
+      break
+    else
+      flock_status=$?
+    fi
+    case "$flock_status" in
+      1) ;; # Lock contention; continue the bounded wait.
+      127)
+        exec 9>&-
+        logger -t "DNS Forwarder" "flock is unavailable; refusing an unlocked service operation"
+        return 127
+        ;;
+      *)
+        exec 9>&-
+        logger -t "DNS Forwarder" "flock failed (status=$flock_status); refusing service operation"
+        return "$flock_status"
+        ;;
+    esac
     if [ "$attempt" -ge "$wait_seconds" ]; then
       exec 9>&-
       logger -t "DNS Forwarder" "timed out waiting for lifecycle lock"
@@ -454,14 +472,5 @@ if ! dns_forwarder_lifecycle_lock_prepare "$lock_file"; then
   logger -t "DNS Forwarder" "cannot safely prepare lifecycle lock; refusing service operation"
   exit 1
 fi
-command -v flock >/dev/null 2>&1 || {
-  logger -t "DNS Forwarder" "flock is unavailable; refusing an unlocked service operation"
-  exit 1
-}
-command -v pidof >/dev/null 2>&1 || {
-  logger -t "DNS Forwarder" "pidof is unavailable; refusing an unverified service operation"
-  exit 1
-}
-
 dns_forwarder_lifecycle_lock_execute "$lock_file" 10 \
   dns_forwarder_locked_action "$action"

@@ -121,6 +121,12 @@ assert (
 assert "dns_forwarder_lifecycle_lock_prepare" in launcher_script
 assert "dns_forwarder_lifecycle_lock_execute" in launcher_script
 assert "flock -n 9" in launcher_script
+assert "command -v flock" not in launcher_script
+assert "command -v pidof" not in launcher_script
+assert '127)' in function_body(launcher_script, "dns_forwarder_lifecycle_lock_execute()")
+assert 'return 127' in function_body(launcher_script, "dns_forwarder_lifecycle_lock_execute()")
+assert 'command() { return 127; }' in lifecycle_test
+assert 'flock() { return 127; }' in lifecycle_test
 assert "pidof dns-forwarder" in launcher_script
 assert "dns_forwarder_process_state()" in launcher_script
 assert 'PROCESS_LIFECYCLE_LIB="/usr/lib/process_lifecycle.sh"' in launcher_script

@@ -28,7 +28,9 @@ write_fake_stat 1 init 1
 : > "$tmp/bin/unrelated"
 chmod 700 "$tmp/bin/dns-forwarder" "$tmp/bin/unrelated"
 export DNS_FORWARDER_BIN="$tmp/bin/dns-forwarder"
-sed -e "s@/tmp/.dns-forwarder.lifecycle.lock@$tmp/lock/.lock@" \
+sed -e '2i\\
+command() { return 127; }' \
+  -e "s@/tmp/.dns-forwarder.lifecycle.lock@$tmp/lock/.lock@" \
   -e "s@PROCESS_LIFECYCLE_LIB=\"/usr/lib/process_lifecycle.sh\"@PROCESS_LIFECYCLE_LIB=\"$PROCESS_LIFECYCLE_LIB\"@" \
   -e "s@dns_forwarder_bin=\"/usr/bin/dns-forwarder\"@dns_forwarder_bin=\"$DNS_FORWARDER_BIN\"@" \
   -e 's@kill -TERM "$dns_forwarder_signal_pid"@fake_kill -TERM "$dns_forwarder_signal_pid"@' \
@@ -141,6 +143,22 @@ export FAKE_START_FAIL=0 FAKE_START_NO_PID=0
 PATH="$tmp/bin:/usr/bin:/bin"
 export PATH
 : > "$FAKE_LAUNCH_LOG"
+
+# The real launcher works with ash's optional command builtin unavailable.
+# Its flock and pidof dependencies are called directly as external applets.
+sed '2a\\
+flock() { return 127; }' "$tmp/dns-forwarder.sh" > "$tmp/dns-forwarder-no-flock.sh"
+chmod 700 "$tmp/dns-forwarder-no-flock.sh"
+if "$tmp/dns-forwarder-no-flock.sh" start >/dev/null 2>&1; then
+  echo "DNS Forwarder accepted a missing flock applet" >&2
+  exit 1
+else
+  missing_flock_status=$?
+fi
+[ "$missing_flock_status" -eq 127 ] || {
+  echo "missing flock status changed to $missing_flock_status" >&2
+  exit 1
+}
 
 run_status() {
   expected="$1"
