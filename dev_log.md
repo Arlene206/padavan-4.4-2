@@ -1,3 +1,9 @@
+## 2026-12-04 — Preserve WAN callback-script inspection errors before deferred reconnect
+
+- `deferred_wan_connect()` used the legacy boolean presence API for `/tmp/udhcpc.script`. An EACCES/EIO from `stat()` was indistinguishable from an absent callback and could allow a deferred WAN reconnect to clear its deadline and restart the WAN while callback state was unknown.
+- Switched to `check_if_file_exist_status()`; a confirmed existing callback still suppresses duplicate startup, confirmed absence still permits reconnect, and unexpected inspection errors now preserve errno and abort before clearing the deadline or changing WAN state. Extended the existing WAN route workflow source contract and tied it to the shared stat-error regression.
+- No local router/hardware result is claimed; exact-head WAN and related Actions are required.
+
 ## 2026-12-04 — Execute the XUPnPD stop-policy unit regression in CI
 
 - The process workflow initially ran the XUPnPD source checker but did not compile the expanded `xupnpd_daemon_policy.c` test, and the checker still expected the test's previous PASS banner. Added the GNU89 ASan/UBSan compile/run step and synchronized the output marker. The new C cases now execute in CI rather than being source-only assertions.

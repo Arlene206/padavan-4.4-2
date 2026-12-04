@@ -1896,6 +1896,19 @@ jobs:
           assert "callback_cleanup_status = remove_cb_links();" in callback_stop
           assert "callback_cleanup_status != 0" in callback_stop
           assert "callbacks=%d" in callback_stop
+          
+          deferred_connect = body(wan, "int deferred_wan_connect(void)")
+          deferred_compact = "".join(deferred_connect.split())
+          script_inspect = deferred_compact.index(
+              "check_if_file_exist_status(SCRIPT_UDHCPC_WAN,&script_exists)")
+          script_error = deferred_compact.index("if(script_status!=0)", script_inspect)
+          script_present = deferred_compact.index("if(script_exists)", script_error)
+          deadline_clear = deferred_compact.index("clear_deferred_wan_reconnect_status()", script_present)
+          assert script_inspect < script_error < script_present < deadline_clear
+          assert "check_if_file_exist(" not in deferred_connect
+          assert "cannot inspect WAN DHCP callback script" in deferred_connect
+          file_presence_test = Path("trunk/user/rc/src/tests/file_presence_policy.c").read_text()
+          assert "test_unexpected_stat_failures_are_propagated" in file_presence_test
           for token in ("S_ISDIR(st.st_mode)", "S_ISVTX", "S_ISLNK(st.st_mode)",
                         "st.st_uid!=ops->geteuid_fn()", "ops->readlink_fn",
                         "strcmp(actual,target)", "ops->symlink_fn", "ops->unlink_fn"):

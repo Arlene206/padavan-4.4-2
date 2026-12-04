@@ -6439,9 +6439,22 @@ try_wan_reconnect(int try_use_modem, long pause_in_seconds)
 int
 deferred_wan_connect(void)
 {
-	int status;
-	if (check_if_file_exist(SCRIPT_UDHCPC_WAN))
+	int status, script_status, script_exists = 0;
+
+	script_status = check_if_file_exist_status(
+		SCRIPT_UDHCPC_WAN, &script_exists);
+	if (script_status < 0)
+		script_status = errno > 0 ? errno : EIO;
+	if (script_status != 0) {
+		errno = script_status;
+		logmessage(LOGNAME,
+			   "cannot inspect WAN DHCP callback script %s; refusing deferred reconnect (status=%d)",
+			   SCRIPT_UDHCPC_WAN, script_status);
+		return script_status;
+	}
+	if (script_exists)
 		return 0;
+
 	status = clear_deferred_wan_reconnect_status();
 	if (status != 0) {
 		logmessage(LOGNAME,
