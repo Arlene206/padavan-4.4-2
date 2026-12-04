@@ -821,27 +821,33 @@ jobs:
           # never be coerced to the legacy AP fallback for bridge membership.
           assert "wireless_apcli_bridge_attach_status" in notification_policy
           assert "test_apcli_wisp_bridge_membership_fails_closed" in notification_test
-          for signature, rollback_call in (
-              ("start_wifi_apcli_wl(int radio_on)",
+          for signature, band, bridge_mode, rollback_call in (
+              ("start_wifi_apcli_wl(int radio_on)", "1", "1",
                "return wireless_apcli_start_fail(ifname_apcli, 1, -bridge_attach_status);"),
-              ("start_wifi_apcli_rt(int radio_on)",
+              ("start_wifi_apcli_rt(int radio_on)", "0", "bridge_managed",
                "return wireless_apcli_start_fail(ifname_apcli, bridge_managed, -bridge_attach_status);"),
           ):
               body = function_body(source, signature)
               compact = "".join(body.split())
-              mode_read = "get_ap_mode_status(&is_ap_mode)"
-              resolve = "wireless_apcli_bridge_attach_status(is_wisp,ap_mode_status,is_ap_mode,&bridge_attach_to_lan)"
+              snapshot_call = (
+                  "wireless_apcli_start_snapshot_status("
+                  + band + ",radio_on," + bridge_mode
+                  + ",&i_mode_x,&ssid_configured,&is_wisp,&is_ap_mode,&sta_auto)"
+              )
+              resolve = "wireless_apcli_bridge_attach_status(is_wisp,0,is_ap_mode,&bridge_attach_to_lan)"
               failure_log = "cannot verify AP/router mode for WISP bridge membership"
-              ifup = "if (!wif_control_success(ifname_apcli, 1))"
+              ifup = "if(!wif_control_success(ifname_apcli,1))"
               bridge_add = "wireless_bridge_membership_record(&all_started,ifname_apcli,bridge_attach_to_lan);"
+              assert snapshot_call in compact, f"{signature}: AP-client routing inputs must share a snapshot"
+              assert "get_ap_mode_status(&is_ap_mode)" not in body
               assert "get_ap_mode()" not in body, f"{signature}: legacy AP fallback is unsafe for WISP"
-              assert mode_read in compact and resolve in compact
-              assert failure_log in body and rollback_call in body
-              assert body.index(mode_read) < body.index("wireless_apcli_bridge_attach_status(")
-              assert body.index("wireless_apcli_bridge_attach_status(") < body.index(failure_log)
-              assert body.index(failure_log) < body.index(rollback_call) < body.index(ifup)
+              assert "wireless_nvram_get_int_status(" not in body
+              assert failure_log in body and rollback_call in compact
+              assert resolve in compact
+              assert compact.index(resolve) < body.index(failure_log)
+              assert body.index(failure_log) < compact.index(rollback_call) < compact.index(ifup)
               assert bridge_add in compact
-              assert compact.index(ifup.replace(" ", "")) < compact.index(bridge_add)
+              assert compact.index(ifup) < compact.index(bridge_add)
           
 
           start_snapshot = function_body(
