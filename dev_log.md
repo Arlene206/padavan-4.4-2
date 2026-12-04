@@ -1,3 +1,9 @@
+## 2026-12-04 — Refuse to replace /home/admin when directory inspection fails
+
+- restore_home_dir() used check_if_dir_exist() and therefore treated EACCES/EIO as proof that /home/admin was not a directory. It could then unlink an existing regular file or symlink and replace it with /home/root, even though the initial path state was unknown.
+- Added checked directory presence policy/API. ENOENT/ENOTDIR and existing non-directory targets retain the previous repair path; unexpected stat failures now return with errno preserved before unlink or symlink operations.
+- Added policy regression coverage and wired its GNU89/-Werror/ASan/UBSan build into storage-hotplug-stability.yml. Extended check_storage_safe_remove.py to require the status-before-unlink ordering and both workflow path filters. No local compile or hardware behavior claim.
+
 ## 2026-12-04 — Fail closed on USB printer device-node inspection errors
 
 - exec_printer_daemons() still used check_if_dev_exist(), which mapped every stat() failure to no printer. A transient EACCES/EIO while checking /dev/usb/lpN could make the deferred hotplug worker return success and acknowledge its event without launching the printer daemon.

@@ -108,6 +108,8 @@ swap_policy = read("trunk/user/libdisk/src/storage_swap_policy.h")
 swap_policy_test = read("trunk/user/rc/src/tests/storage_swap_policy.c")
 disk_header = read("trunk/user/libdisk/src/disk_initial.h")
 storage = read("trunk/user/rc/src/services_stor.c")
+directory_presence_policy = read("trunk/user/rc/src/file_presence_policy.h")
+directory_presence_test = read("trunk/user/rc/src/tests/file_presence_policy.c")
 ejected_policy = read("trunk/user/rc/src/storage_ejected_inventory_policy.h")
 ejected_policy_test = read("trunk/user/rc/src/tests/storage_ejected_inventory_policy.c")
 
@@ -2389,7 +2391,37 @@ for path in (
     require(storage_workflow.count(path) >= 2,
             "storage workflow must watch USB inventory file in push and PR filters: " + path)
 require("tests/usb_inventory_policy.c" in storage_workflow and
-        "ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/usb-inventory-policy" in storage_workflow,
+        "ASAN_OPTIONS=detect_leaks=1 U# Directory-presence inspection must fail closed before /home/admin is replaced.
+directory_helper = body(common_ex_source, "check_if_dir_exist_status(const char *dirpath, int *exists)")
+home_restore = body(storage, "restore_home_dir(void)")
+require("rc_directory_presence_status(" in directory_helper and
+        "saved_errno = errno;" in directory_helper and
+        "errno = status;" in directory_helper and
+        "S_ISDIR(stat_buf.st_mode)" in directory_helper,
+        "directory-presence helper must distinguish missing paths from stat errors")
+require("int check_if_dir_exist_status(const char *dirpath, int *exists);" in rc_header and
+        "rc_directory_presence_status" in directory_presence_policy,
+        "checked directory-presence API must be exposed and backed by policy")
+directory_inspect = home_restore.index("check_if_dir_exist_status(")
+directory_error = home_restore.index("if (directory_check_status != 0)", directory_inspect)
+directory_return = home_restore.index("return directory_check_status;", directory_error)
+directory_present = home_restore.index("if (home_admin_is_dir)", directory_return)
+home_unlink = home_restore.index('unlink("/home/admin")', directory_present)
+require(directory_inspect < directory_error < directory_return < directory_present < home_unlink and
+        'check_if_dir_exist("/home/admin")' not in home_restore and
+        "refusing to replace it" in home_restore,
+        "home link restore must refuse destructive replacement when directory inspection fails")
+for marker in ("test_existing_directory_is_reported_present", "test_non_directory_path_is_reported_absent", "test_missing_directory_paths_are_optional_absence", "test_unexpected_directory_stat_errors_are_propagated", "test_directory_presence_rejects_invalid_inputs_and_results"):
+    require(marker in directory_presence_test and marker + "();" in directory_presence_test,
+            "directory presence regression missing " + marker)
+for path in ("trunk/user/rc/src/file_presence_policy.h", "trunk/user/rc/src/tests/file_presence_policy.c"):
+    require(push_filters.count(path) == 1 and pull_filters.count(path) == 1,
+            "storage workflow must watch directory presence policy/test on push and PR: " + path)
+require("Compile and run checked file and directory presence policy regression" in storage_workflow and
+        "ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/file-presence-policy" in storage_workflow,
+        "storage workflow must run the file/directory presence sanitizer regression")
+
+BSAN_OPTIONS=halt_on_error=1 /tmp/usb-inventory-policy" in storage_workflow,
         "storage workflow must execute the USB inventory sanitizer regression")
 
 # Privileged config-file path walks must reject parent traversal components

@@ -4533,8 +4533,20 @@ restore_home_dir(void)
 {
 	int unlink_status, unlink_error, symlink_status = 0, symlink_error = 0;
 	int status;
+\tint directory_check_status, home_admin_is_dir = 0;
 
-	if (check_if_dir_exist("/home/admin"))
+	directory_check_status = check_if_dir_exist_status(
+		"/home/admin", &home_admin_is_dir);
+	if (directory_check_status != 0) {
+		if (directory_check_status < 0)
+			directory_check_status = errno > 0 ? errno : EIO;
+		errno = directory_check_status;
+		logmessage("Storage",
+			   "cannot inspect /home/admin before link restoration; refusing to replace it (status=%d)",
+			   directory_check_status);
+		return directory_check_status;
+	}
+	if (home_admin_is_dir)
 		return 0;
 
 	errno = 0;

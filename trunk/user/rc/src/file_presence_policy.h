@@ -37,4 +37,22 @@ rc_device_node_presence_status(int stat_result, int saved_errno,
 		return 0;
 	return saved_errno > 0 ? saved_errno : EIO;
 }
+/* Distinguish absent directories from unexpected stat failures. */
+static inline int
+rc_directory_presence_status(int stat_result, int saved_errno,
+                              int is_directory, int *exists)
+{
+	if (!exists)
+		return EINVAL;
+	*exists = 0;
+	if (stat_result == 0) {
+		*exists = !!is_directory;
+		return 0;
+	}
+	if (stat_result != -1)
+		return EIO;
+	if (saved_errno == ENOENT || saved_errno == ENOTDIR)
+		return 0;
+	return saved_errno > 0 ? saved_errno : EIO;
+}
 #endif

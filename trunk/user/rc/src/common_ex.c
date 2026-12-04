@@ -1856,14 +1856,32 @@ create_file(const char *fn)
 }
 
 int
-check_if_dir_exist(const char *dirpath)
+check_if_dir_exist_status(const char *dirpath, int *exists)
 {
 	struct stat stat_buf;
+	int stat_result, saved_errno, status;
 
-	if (!stat(dirpath, &stat_buf))
-		return S_ISDIR(stat_buf.st_mode);
-	else
-		return 0;
+	if (!dirpath || !exists) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	errno = 0;
+	stat_result = stat(dirpath, &stat_buf);
+	saved_errno = errno;
+	status = rc_directory_presence_status(
+		stat_result, saved_errno,
+		stat_result == 0 && S_ISDIR(stat_buf.st_mode), exists);
+	if (status != 0)
+		errno = status;
+	return status;
+}
+
+int
+check_if_dir_exist(const char *dirpath)
+{
+	int exists = 0;
+
+	return check_if_dir_exist_status(dirpath, &exists) == 0 ? exists : 0;
 }
 
 int

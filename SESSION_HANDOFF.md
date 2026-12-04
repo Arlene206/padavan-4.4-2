@@ -6,38 +6,33 @@ Resume from live Git state. Implement source-backed fixes and regression checks,
 
 ## Live state before this checkpoint
 
-- Main parent: 14642b0de97d8d3d1c5dc788ca6e6b31c5dc917f; USB printer hook test/checker correction is 14642b0de97d8d3d1c5dc788ca6e6b31c5dc917f, and its USB workflow #47259517560 passed.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged.
-- On exact parent 14642b0de97d8d3d1c5dc788ca6e6b31c5dc917f: USB workflow #47259517560 PASS; AI handoff #47259517554 PASS; Process lifecycle regression #47259517587 PASS. NVRAM audit #47259517654 was IN_PROGRESS; XY-C1 #47259517530 was in dependency setup (Build not yet started).
-- Earlier exact-source XY run on b6dd67f passed Build/TRX/artifact only for that older source SHA. No L3 claim for this parent.
-- Physical-router runtime L4 remains NOT VERIFIED.
+- Main parent: 497e64ca6045fbc81411ba256412a34920ea305b; checked USB printer device-node presence and its shared policy tests are in the previous commit. The new task hardens storage-home link restoration against unexpected path-stat errors.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; never modify it.
+- Exact parent USB printer/Mdev regressions and process inventory are being checked for this source SHA. XY-C1 must pass Build, TRX verification and artifact upload on the same commit before firmware L3 is claimed. Physical-router L4 remains NOT VERIFIED.
 
 ## Work completed in this checkpoint
 
-- Added checked device-node presence helpers to distinguish missing printer nodes from unexpected stat() errors.
-- exec_printer_daemons() now records inspection errors, defers only the unverified device, and continues independent verified printer starts. This prevents a failed node inspection from being acknowledged as a successful no-printer event.
-- Extended the shared file/device presence regression for character/block devices, non-device paths, ENOENT/ENOTDIR, EACCES/EIO, errno-less errors and invalid results.
-- Extended the USB workflow to compile the file/device policy regression and trigger on its shared helper/test; extended the USB source checker with helper/error/order assertions.
-- No local compiler execution or hardware test is claimed.
+- Added rc_directory_presence_status() and check_if_dir_exist_status() with ENOENT/ENOTDIR and non-directory absence semantics, but unexpected EACCES/EIO/errno-less stat failures are returned.
+- restore_home_dir() now aborts with the inspection error before unlinking or replacing /home/admin; verified directories and known non-directory/missing targets retain prior behavior.
+- Added GNU89 policy tests and storage workflow sanitizer execution, plus source-checker assertions verifying inspection/error/return order precedes unlink.
+- No local compiler or physical-router test is claimed.
 
-## Exact-head CI on parent
+## Exact-head CI
 
-- USB printer/modem regression #47259517560: PASS.
-- AI handoff documentation #47259517554: PASS.
-- Process lifecycle regression #47259517587: PASS.
-- NVRAM audit #47259517654: IN_PROGRESS at last poll.
-- XY-C1 #47259517530: dependency installation still in progress; Build, TRX verification and artifact upload not yet observed.
+- USB printer hook correction and USB printer workflow #47259517560 passed on ancestor 14642b0; parent 497e added checked device-node inspection and requires fresh USB/Mdev/Process validation.
+- Parent 497e NVRAM audit and XY-C1 were still in progress at last poll. Do not treat older SHA Build artifacts as validation for later sources.
+- This home-directory change requires a new storage-hotplug workflow and exact-SHA firmware build.
 - No physical L4 claim.
 
 ## Current task / next priority
 
-1. Verify this exact-head Mdev security and USB printer workflow, Process inventory/lifecycle, and XY-C1 Actions; inspect logs for real failures.
-2. Require Build XY-C1, TRX verification and artifact upload on this source-containing SHA before any firmware L3 claim.
-3. Continue with a distinct source-backed RC/USB or service-lifecycle defect while independent CI remains pending.
+1. Verify the current parent source Actions and new exact-head storage-hotplug policy regression; inspect failures by exact job logs.
+2. Verify the new commit's USB/Mdev/Process and XY-C1 jobs. Require Build/TRX/artifact on the same SHA before firmware L3.
+3. Continue with a distinct source-backed service lifecycle defect while independent Actions remain pending.
 
 ## Exact first action for the next GPT
 
-Fetch live main and frozen backup; confirm backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807. Poll exact-head USB/Mdev/process workflows and XY-C1. Confirm all three build/TRX/artifact steps on the same SHA; hardware L4 is separate.
+Fetch live main and frozen backup, confirm the frozen backup SHA, then poll exact-head storage-hotplug, USB/Mdev/Process and XY-C1 runs. Confirm Build, TRX and uploaded artifact all belong to the same source SHA; physical L4 is separate.
 
 ## Historical note
 
