@@ -416,12 +416,13 @@ assert "return nvram_result;" in nodes
 assert "optional boot device" in node_recorder
 assert "if (first_status == 0)" in node_recorder
 assert 'nvram_node_result = init_nodes(&optional_node_status);' in loop
-assert "init_router_result_first_error(sysctl_status, optional_node_status)" in " ".join(loop.split())
-assert "init_router_result_first_error(sysctl_status, early_sysctl_status)" in loop_compact
+assert "init_router_result_first_error(early_boot_status, optional_node_status)" in " ".join(loop.split())
+assert "init_router_result_first_error(early_boot_status, mdev_status)" in loop_compact
+assert "init_router_result_first_error(early_boot_status, early_sysctl_status)" in loop_compact
 assert "console_status = init_console(0);" in loop
 assert "if (console_status != 0)" in loop
-assert "init_router_result_first_error(sysctl_status, console_status)" in loop_compact
-assert loop_compact.index("init_router_result_first_error(sysctl_status, optional_node_status)") < loop_compact.index("init_router_result_first_error(sysctl_status, early_sysctl_status)") < loop_compact.index("console_status = init_console(0);") < loop_compact.index("init_router_result_first_error(sysctl_status, console_status)") < loop_compact.index("router_init_status = init_router();")
+assert "init_router_result_first_error(early_boot_status, console_status)" in loop_compact
+assert loop_compact.index("init_router_result_first_error(early_boot_status, optional_node_status)") < loop_compact.index("init_router_result_first_error(early_boot_status, mdev_status)") < loop_compact.index("init_router_result_first_error(early_boot_status, early_sysctl_status)") < loop_compact.index("console_status = init_console(0);") < loop_compact.index("init_router_result_first_error(early_boot_status, console_status)") < loop_compact.index("router_init_status = init_router();")
 assert "rc_boot_device_node_is_secure" in boot_device_policy
 for token in ("S_ISCHR", "st_rdev != expected_device", "st_nlink != 1",
               "(mode & 0600) != 0600", "(mode & 0111) != 0",
@@ -441,14 +442,14 @@ assert "pid1_clock_initialize(&pid1_clock_ops, 1, SYS_START_YEAR)" in clock_init
 assert "pid1_clock_initialize(&pid1_clock_ops, 0, SYS_START_YEAR)" in clock_init
 assert "PID 1 system clock initialization failed" in clock_init
 assert "return status;" in clock_init
-assert "sysctl_status = init_time();" in loop
+assert "early_boot_status = init_time();" in loop
 assert "early_sysctl_status = init_sysctl();" in loop
-assert "init_router_result_first_error(sysctl_status, early_sysctl_status)" in loop_compact
+assert "init_router_result_first_error(early_boot_status, early_sysctl_status)" in loop_compact
 assert "console_status = init_console(0);" in loop
 assert "if (console_status != 0)" in loop
-assert "init_router_result_first_error(sysctl_status, console_status)" in loop_compact
-assert loop_compact.index("sysctl_status = init_time();") < loop_compact.index('dev_init_status = system("dev_init.sh')
-assert loop_compact.index("sysctl_status = init_time();") < loop_compact.index('dev_init_status = system("dev_init.sh') < loop_compact.index("init_nodes(&optional_node_status)") < loop_compact.index("mdev_status = init_mdev();") < loop_compact.index("early_sysctl_status = init_sysctl();") < loop_compact.index("init_router_result_first_error(sysctl_status, optional_node_status)") < loop_compact.index("init_router_result_first_error(sysctl_status, early_sysctl_status)") < loop_compact.index("router_init_status = init_router();")
+assert "init_router_result_first_error(early_boot_status, console_status)" in loop_compact
+assert loop_compact.index("early_boot_status = init_time();") < loop_compact.index('dev_init_status = system("dev_init.sh')
+assert loop_compact.index("early_boot_status = init_time();") < loop_compact.index('dev_init_status = system("dev_init.sh') < loop_compact.index("init_nodes(&optional_node_status)") < loop_compact.index("mdev_status = init_mdev();") < loop_compact.index("early_sysctl_status = init_sysctl();") < loop_compact.index("init_router_result_first_error(early_boot_status, optional_node_status)") < loop_compact.index("init_router_result_first_error(early_boot_status, mdev_status)") < loop_compact.index("init_router_result_first_error(early_boot_status, early_sysctl_status)") < loop_compact.index("router_init_status = init_router();")
 for token in ("ops->read_time(NULL)", "ops->to_local_time(&current_time, &broken_down)",
               "ops->make_time(&broken_down)", "ops->set_system_time(&normalized_time)",
               "errno > 0 ? errno : EIO", "errno > 0 ? errno : EOVERFLOW",
@@ -585,10 +586,10 @@ assert "init_router_result_from_chdir(-1, ENOENT)" in result_test
 assert "init_router_result_from_chdir(-1, 0)" in result_test
 assert "if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && environment_status == 0 && signal_status == 0)" in loop_compact
 assert "router_init_status = init_router();" in loop
-assert "sysctl_status = init_sysctl();" in loop
+assert "early_boot_status = init_sysctl();" in loop
 assert "init_router_result_merge_sysctl_status" in loop
 assert "init_router_result_merge_boot_status" in loop
-assert "router_init_status, mdev_status" in loop
+assert "init_router_result_first_error(early_boot_status, mdev_status)" in loop_compact
 assert loop_compact.index("router_init_status = init_router();") < loop_compact.index("init_router_result_merge_sysctl_status")
 assert loop_compact.index("init_router_result_merge_sysctl_status") < loop_compact.index("init_router_result_merge_boot_status")
 assert loop_compact.index("init_router_result_merge_boot_status") < loop_compact.index("router_ready =")
@@ -638,7 +639,7 @@ assert ipv6_restart.count("rc_first_service_start_status(restart_status,") >= 2
 assert "test_disable_treats_missing_override_as_success" in gai_test
 assert "status == ENOENT ? 0 : status" in gai_policy
 assert "init_router_result_merge_boot_status" in result_policy
-assert "return init_router_result_merge_boot_status(router_status, sysctl_status);" in result_policy
+assert "return init_router_result_merge_boot_status(router_status, early_boot_status);" in result_policy
 assert "init_router_result_first_error" in result_policy
 for token in ("init_router_result_first_error(0, ENOENT)",
               "init_router_result_first_error(EACCES, EIO)",
@@ -961,12 +962,13 @@ assert "return nvram_result;" in nodes
 assert "optional boot device" in node_recorder
 assert "if (first_status == 0)" in node_recorder
 assert 'nvram_node_result = init_nodes(&optional_node_status);' in loop
-assert "init_router_result_first_error(sysctl_status, optional_node_status)" in " ".join(loop.split())
-assert "init_router_result_first_error(sysctl_status, early_sysctl_status)" in loop_compact
+assert "init_router_result_first_error(early_boot_status, optional_node_status)" in " ".join(loop.split())
+assert "init_router_result_first_error(early_boot_status, mdev_status)" in loop_compact
+assert "init_router_result_first_error(early_boot_status, early_sysctl_status)" in loop_compact
 assert "console_status = init_console(0);" in loop
 assert "if (console_status != 0)" in loop
-assert "init_router_result_first_error(sysctl_status, console_status)" in loop_compact
-assert loop_compact.index("init_router_result_first_error(sysctl_status, optional_node_status)") < loop_compact.index("init_router_result_first_error(sysctl_status, early_sysctl_status)") < loop_compact.index("console_status = init_console(0);") < loop_compact.index("init_router_result_first_error(sysctl_status, console_status)") < loop_compact.index("router_init_status = init_router();")
+assert "init_router_result_first_error(early_boot_status, console_status)" in loop_compact
+assert loop_compact.index("init_router_result_first_error(early_boot_status, optional_node_status)") < loop_compact.index("init_router_result_first_error(early_boot_status, mdev_status)") < loop_compact.index("init_router_result_first_error(early_boot_status, early_sysctl_status)") < loop_compact.index("console_status = init_console(0);") < loop_compact.index("init_router_result_first_error(early_boot_status, console_status)") < loop_compact.index("router_init_status = init_router();")
 assert "rc_boot_device_node_is_secure" in boot_device_policy
 for token in ("S_ISCHR", "st_rdev != expected_device", "st_nlink != 1",
               "(mode & 0600) != 0600", "(mode & 0111) != 0",
@@ -1038,10 +1040,10 @@ assert "signal_status == 0 && init_mdev_retry_state_is_pending" in loop
 assert "router_init_status = INIT_ROUTER_RESULT_FATAL;" in loop
 assert "if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && environment_status == 0 && signal_status == 0)" in loop_compact
 assert "router_init_status = init_router();" in loop
-assert "sysctl_status = init_sysctl();" in loop
+assert "early_boot_status = init_sysctl();" in loop
 assert "init_router_result_merge_sysctl_status" in loop
 assert "init_router_result_merge_boot_status" in loop
-assert "router_init_status, mdev_status" in loop
+assert "init_router_result_first_error(early_boot_status, mdev_status)" in loop_compact
 assert loop_compact.index("router_init_status = init_router();") < loop_compact.index("init_router_result_merge_sysctl_status")
 assert loop_compact.index("init_router_result_merge_sysctl_status") < loop_compact.index("init_router_result_merge_boot_status")
 assert loop_compact.index("init_router_result_merge_boot_status") < loop_compact.index("router_ready =")
@@ -1091,7 +1093,7 @@ assert ipv6_restart.count("rc_first_service_start_status(restart_status,") >= 2
 assert "test_disable_treats_missing_override_as_success" in gai_test
 assert "status == ENOENT ? 0 : status" in gai_policy
 assert "init_router_result_merge_boot_status" in result_policy
-assert "return init_router_result_merge_boot_status(router_status, sysctl_status);" in result_policy
+assert "return init_router_result_merge_boot_status(router_status, early_boot_status);" in result_policy
 assert "init_router_result_first_error" in result_policy
 for token in ("init_router_result_first_error(0, ENOENT)",
               "init_router_result_first_error(EACCES, EIO)",
@@ -1364,10 +1366,10 @@ assert "init_router_result_from_chdir(-1, ENOENT)" in result_test
 assert "init_router_result_from_chdir(-1, 0)" in result_test
 assert "if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && environment_status == 0 && signal_status == 0)" in loop_compact
 assert "router_init_status = init_router();" in loop
-assert "sysctl_status = init_sysctl();" in loop
+assert "early_boot_status = init_sysctl();" in loop
 assert "init_router_result_merge_sysctl_status" in loop
 assert "init_router_result_merge_boot_status" in loop
-assert "router_init_status, mdev_status" in loop
+assert "init_router_result_first_error(early_boot_status, mdev_status)" in loop_compact
 assert loop_compact.index("router_init_status = init_router();") < loop_compact.index("init_router_result_merge_sysctl_status")
 assert loop_compact.index("init_router_result_merge_sysctl_status") < loop_compact.index("init_router_result_merge_boot_status")
 assert loop_compact.index("init_router_result_merge_boot_status") < loop_compact.index("router_ready =")
@@ -1417,7 +1419,7 @@ assert ipv6_restart.count("rc_first_service_start_status(restart_status,") >= 2
 assert "test_disable_treats_missing_override_as_success" in gai_test
 assert "status == ENOENT ? 0 : status" in gai_policy
 assert "init_router_result_merge_boot_status" in result_policy
-assert "return init_router_result_merge_boot_status(router_status, sysctl_status);" in result_policy
+assert "return init_router_result_merge_boot_status(router_status, early_boot_status);" in result_policy
 assert "init_router_result_first_error" in result_policy
 for token in ("init_router_result_first_error(0, ENOENT)",
               "init_router_result_first_error(EACCES, EIO)",
@@ -1740,12 +1742,13 @@ assert "return nvram_result;" in nodes
 assert "optional boot device" in node_recorder
 assert "if (first_status == 0)" in node_recorder
 assert 'nvram_node_result = init_nodes(&optional_node_status);' in loop
-assert "init_router_result_first_error(sysctl_status, optional_node_status)" in " ".join(loop.split())
-assert "init_router_result_first_error(sysctl_status, early_sysctl_status)" in loop_compact
+assert "init_router_result_first_error(early_boot_status, optional_node_status)" in " ".join(loop.split())
+assert "init_router_result_first_error(early_boot_status, mdev_status)" in loop_compact
+assert "init_router_result_first_error(early_boot_status, early_sysctl_status)" in loop_compact
 assert "console_status = init_console(0);" in loop
 assert "if (console_status != 0)" in loop
-assert "init_router_result_first_error(sysctl_status, console_status)" in loop_compact
-assert loop_compact.index("init_router_result_first_error(sysctl_status, optional_node_status)") < loop_compact.index("init_router_result_first_error(sysctl_status, early_sysctl_status)") < loop_compact.index("console_status = init_console(0);") < loop_compact.index("init_router_result_first_error(sysctl_status, console_status)") < loop_compact.index("router_init_status = init_router();")
+assert "init_router_result_first_error(early_boot_status, console_status)" in loop_compact
+assert loop_compact.index("init_router_result_first_error(early_boot_status, optional_node_status)") < loop_compact.index("init_router_result_first_error(early_boot_status, mdev_status)") < loop_compact.index("init_router_result_first_error(early_boot_status, early_sysctl_status)") < loop_compact.index("console_status = init_console(0);") < loop_compact.index("init_router_result_first_error(early_boot_status, console_status)") < loop_compact.index("router_init_status = init_router();")
 assert "rc_boot_device_node_is_secure" in boot_device_policy
 for token in ("S_ISCHR", "st_rdev != expected_device", "st_nlink != 1",
               "(mode & 0600) != 0600", "(mode & 0111) != 0",
@@ -1817,10 +1820,10 @@ assert "signal_status == 0 && init_mdev_retry_state_is_pending" in loop
 assert "router_init_status = INIT_ROUTER_RESULT_FATAL;" in loop
 assert "if (dev_init_status == 0 && nvram_node_result == 0 && directory_status == 0 && environment_status == 0 && signal_status == 0)" in loop_compact
 assert "router_init_status = init_router();" in loop
-assert "sysctl_status = init_sysctl();" in loop
+assert "early_boot_status = init_sysctl();" in loop
 assert "init_router_result_merge_sysctl_status" in loop
 assert "init_router_result_merge_boot_status" in loop
-assert "router_init_status, mdev_status" in loop
+assert "init_router_result_first_error(early_boot_status, mdev_status)" in loop_compact
 assert loop_compact.index("router_init_status = init_router();") < loop_compact.index("init_router_result_merge_sysctl_status")
 assert loop_compact.index("init_router_result_merge_sysctl_status") < loop_compact.index("init_router_result_merge_boot_status")
 assert loop_compact.index("init_router_result_merge_boot_status") < loop_compact.index("router_ready =")
@@ -1870,7 +1873,7 @@ assert ipv6_restart.count("rc_first_service_start_status(restart_status,") >= 2
 assert "test_disable_treats_missing_override_as_success" in gai_test
 assert "status == ENOENT ? 0 : status" in gai_policy
 assert "init_router_result_merge_boot_status" in result_policy
-assert "return init_router_result_merge_boot_status(router_status, sysctl_status);" in result_policy
+assert "return init_router_result_merge_boot_status(router_status, early_boot_status);" in result_policy
 assert "init_router_result_first_error" in result_policy
 for token in ("init_router_result_first_error(0, ENOENT)",
               "init_router_result_first_error(EACCES, EIO)",

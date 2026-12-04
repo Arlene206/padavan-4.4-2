@@ -1044,7 +1044,7 @@ init_main_loop(void)
 	int nvram_node_result;
 	int optional_node_status = 0;
 	int dev_init_status;
-	int sysctl_status;
+	int early_boot_status;
 	int early_sysctl_status;
 	int console_status;
 	int chdir_result, chdir_errno, directory_status;
@@ -1068,7 +1068,7 @@ init_main_loop(void)
 	umask(0000);
 
 	/* Basic initialization */
-	sysctl_status = init_time();
+	early_boot_status = init_time();
 #if BOARD_RAM_SIZE > 32
 	dev_init_status = system("dev_init.sh");
 #else
@@ -1097,13 +1097,16 @@ init_main_loop(void)
 	early_sysctl_status = init_sysctl();
 	/*
 	 * Keep the first failure in operation order: clock, optional boot nodes,
-	 * early sysctls, then console setup. Optional-node checks run before init_sysctl();
+	 * mdev publication, early sysctls, then console setup. Optional-node
+	 * checks run before mdev; the early sysctls run after mdev setup.
 	 */
-	sysctl_status = init_router_result_first_error(sysctl_status,
+	early_boot_status = init_router_result_first_error(early_boot_status,
 						       optional_node_status);
-	sysctl_status = init_router_result_first_error(sysctl_status,
+	early_boot_status = init_router_result_first_error(early_boot_status,
+						       mdev_status);
+	early_boot_status = init_router_result_first_error(early_boot_status,
 						       early_sysctl_status);
-	/* Clock/sysctl/optional device errors degrade boot; NVRAM remains fatal. */
+	/* Clock, optional nodes, mdev, sysctl and console errors degrade boot; NVRAM remains fatal. */
 
 	/* Setup console */
 	console_status = init_console(0);
@@ -1112,7 +1115,7 @@ init_main_loop(void)
 		logmessage(LOGNAME,
 			   "PID 1 console setup failed (status=%d); recovery shell disabled",
 			   console_status);
-		sysctl_status = init_router_result_first_error(sysctl_status,
+		early_boot_status = init_router_result_first_error(early_boot_status,
 						       console_status);
 	}
 
@@ -1187,15 +1190,12 @@ init_main_loop(void)
 	    directory_status == 0 && environment_status == 0 && signal_status == 0)
 		router_init_status = init_router();
 	router_init_status = init_router_result_merge_sysctl_status(
-		router_init_status, sysctl_status);
+		router_init_status, early_boot_status);
 	router_init_status = init_router_result_merge_boot_status(
 		router_init_status, optional_environment_status);
 	/* SIGUSR2 has an installed no-op handler; block failure is degraded, not fatal. */
 	router_init_status = init_router_result_merge_boot_status(
 		router_init_status, optional_signal_status);
-	/* A failed initial hotplug handler install degrades boot until retry succeeds. */
-	router_init_status = init_router_result_merge_boot_status(
-		router_init_status, mdev_status);
 	router_ready = (dev_init_status == 0 &&
 		       nvram_node_result == 0 &&
 		       directory_status == 0 &&

@@ -4,6 +4,28 @@
 
 
 static void
+test_mdev_failure_precedes_later_sysctl_and_console_failures(void)
+{
+	int boot_status = 0;
+
+	/* PID 1 runs mdev publication before the early sysctl batch. */
+	boot_status = init_router_result_first_error(boot_status, 0); /* clock */
+	boot_status = init_router_result_first_error(boot_status, 0); /* optional nodes */
+	boot_status = init_router_result_first_error(boot_status, EACCES); /* mdev */
+	boot_status = init_router_result_first_error(boot_status, EIO); /* early sysctls */
+	boot_status = init_router_result_first_error(boot_status, ENODEV); /* console */
+
+	assert(boot_status == EACCES);
+	assert(init_router_result_merge_sysctl_status(
+		       INIT_ROUTER_RESULT_READY, boot_status) ==
+	       INIT_ROUTER_RESULT_DEGRADED);
+
+	/* Earlier clock/node failures still win over a later mdev failure. */
+	assert(init_router_result_first_error(ETIMEDOUT, EACCES) == ETIMEDOUT);
+	assert(init_router_result_first_error(0, EIO) == EIO);
+}
+
+static void
 test_console_failure_degrades_without_blocking_router(void)
 {
 	int early_status = 0;
@@ -97,6 +119,7 @@ main(void)
 	assert(init_router_result_merge_boot_status(
 		INIT_ROUTER_RESULT_FATAL, EACCES) == INIT_ROUTER_RESULT_FATAL);
 
+	test_mdev_failure_precedes_later_sysctl_and_console_failures();
 	test_console_failure_degrades_without_blocking_router();
 	test_reserved_sigusr2_block_failure_degrades_without_gating_router();
 	test_optional_nvram_restore_failure_degrades_without_gating_router();
