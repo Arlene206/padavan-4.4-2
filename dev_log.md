@@ -1,3 +1,10 @@
+## 2026-12-04 — Fix whitespace-sensitive lifecycle lock return contracts
+
+- Exact-head MiniUPnP config run `47251835809` on `fd08b60b7f341e691af247026e66125ed6d870bf` failed at embedded Python line 638. The checker compacted a multiline C call, which retained one separator after the opening parenthesis, but expected no separator.
+- Process lifecycle run `47251835584` on the same SHA failed on the corresponding assertion in `check_miniupnpd_lifecycle_lock.py`. Updated both expected strings to the actual normalized call, `miniupnpd_lifecycle_lock_finish( lock_fd, ...)`.
+- The broader `check_process_lifecycle_integration.py` stale-wrapper assertions were also corrected in `1c4a4a3`; its exact-head run was queued at last poll.
+- No runtime behavior changed; no firmware L3 or router hardware L4 pass is claimed.
+
 ## 2026-12-04 — Update process integration checker for locked firewall helper
 
 - Process lifecycle run `47251579187` on `7c8e08d1e20043150dccde07e9d2d26a784f90c7` reached `scripts/check_process_lifecycle_integration.py:3025` and failed because its firewall assertions still targeted the thin public wrapper in `net.c`.

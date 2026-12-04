@@ -173,7 +173,7 @@ assert "update_upnp_locked(1)" in guarded_firewall_restart
 assert "update_upnp_locked(0)" in guarded_firewall_restart
 assert "status = rc_first_service_start_status(firewall_status, upnp_status);" in guarded_firewall_restart
 assert "errno = saved_errno;" in guarded_firewall_restart
-assert 'return miniupnpd_lifecycle_lock_finish(lock_fd, status, "firewall restart");' in guarded_firewall_restart
+assert 'return miniupnpd_lifecycle_lock_finish( lock_fd, status, "firewall restart");' in guarded_firewall_restart
 assert (
     guarded_firewall_restart.index("miniupnpd_lifecycle_lock_acquire()")
     < guarded_firewall_restart.index("miniupnpd_process_presence(&scan_error)")
