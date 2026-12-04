@@ -6,37 +6,38 @@ Continue autonomous development on `main` only. Build each logical change as one
 
 ## Live branch and completed work
 
-- Parent before this atomic storage-checker update: `9541d7e1602a997da550ad4ea1134e8899f041db`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; ref SHA and warning file verified).
-- Production fix `6fb6f3dd4379a85b4a82a5cfbe3936a38fed53a0`: Transmission/Aria private start helpers expose confirmed launch state; shared firewall/UPnP refresh is suppressed for repeated RUNNING starts without launch evidence and UNKNOWN final inventory.
-- Storage checked-enable contract correction `24e8c5588756fb4d89b00709440c0463ac224348` exact-head run #47283133946 PASSed.
-- Broader caller-graph and process integration contracts were aligned in `af3b7ae99b1c0c8c2b5db9b8107d3dd89274599e`.
-- Parallel MiniUPnP staged-config cleanup fix `9541d7e1602a997da550ad4ea1134e8899f041db` added bounded EINTR unlink retries and host fault-injection cases; this task is independent of storage daemon start-state work.
-- THIS COMMIT updates the remaining storage eject/persistence checker, which was still expecting launch rollback and media-link publication inside public wrappers. No production runtime code changes are included.
+- Parent before this atomic workflow-contract alignment: `e19aaf639d8612582f2cc67fb21cfc125659f158`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged.
+- Production fix `6fb6f3dd4379a85b4a82a5cfbe3936a38fed53a0`: Transmission/Aria private start helpers return confirmed launch state; shared firewall/UPnP refresh is suppressed for repeated RUNNING starts without launch evidence and for UNKNOWN final inventory.
+- Storage enable and process-lifecycle helper contracts were corrected in `24e8c55` and `af3b7ae`; process lifecycle #47283518118 on `af3b7ae` PASSed.
+- Final eject checker helper-body update is in `e19aaf639d8612582f2cc67fb21cfc125659f158`.
+- Parallel MiniUPnP staged-config unlink EINTR fix is in `9541d7e1602a997da550ad4ea1134e8899f041db`; it is independent of the storage lifecycle refactor.
+- THIS COMMIT fixes the remaining private-helper assumptions in the storage hotplug workflow's later launch rollback and staged media-link checks. No product runtime code changes are included.
 
 ## Exact-SHA CI diagnosis
 
-- Source SHA `6fb6f3d` USB hotplug #47282886357: all targeted tests through step 51 passed; step 52 failed on the stale whole-caller-graph expectation that `start_stor_apps()` directly calls public `run_torrent()` and `run_aria()`. It now calls private launch-state helpers and passes their confirmed-start flags to the shared policy.
-- Source SHA `6fb6f3d` process lifecycle #47282886386: failed at `check_process_lifecycle_integration.py:234` because it required the checked enable-read guard in the public Transmission wrapper. The process checker was aligned in `af3b7ae`.
-- Storage checked-enable #47282886628 had the same stale wrapper expectation; helper-aware replacement run #47283133946 on `24e8c55` PASSed.
-- Process inventory #47282886379, NVRAM #47282886310 and HTTPD #47282886505 PASSed on source SHA `6fb6f3d`.
-- USB hotplug #47283518089 and process lifecycle #47283518118 on `af3b7ae` were pending at last poll. The hotplug job runs `check_storage_safe_remove.py` only after its caller-graph source check passes; this final checker is updated in THIS COMMIT.
-- XY-C1 #47282886366 is tied to source SHA `6fb6f3d`: host/preflight steps 1–42 passed, Build XY-C1 remained in progress, TRX and artifact upload pending. L3 is NOT VERIFIED until all three target stages pass on the same source SHA. Physical-router L4 remains NOT VERIFIED.
+- USB hotplug #47282886357 on source `6fb6f3d` initially failed at its caller-graph step because of direct `run_torrent()`/`run_aria()` checks. After the first partial workflow alignment, run #47283518089 on `af3b7ae` passed the early helper-aware checks but failed later at embedded checker line 697: subsequent launch postcondition and media-link assertions still inspected the public wrappers. THIS COMMIT aligns those remaining loops and explicitly validates wrapper delegation.
+- Process lifecycle #47283518118 on `af3b7ae` completed PASS after the helper-aware checker update.
+- The final eject checker was updated in `e19aaf6`; its exact-head USB storage workflow #47284108394 was queued at the last poll.
+- Source SHA `6fb6f3d` process inventory #47282886379, NVRAM #47282886310 and HTTPD #47282886505 PASSed. Storage-enable #47283133946 on `24e8c55` also PASSed.
+- XY-C1 #47282886366 remains tied to production source SHA `6fb6f3d`: host/preflight steps 1–42 passed, Build XY-C1 remained in progress, TRX and artifact upload pending. L3 is NOT VERIFIED until all three target stages pass on the exact source SHA. Physical-router L4 remains NOT VERIFIED.
 - No local checkout/shell compilation is available.
 
 ## First next actions
 
-1. Poll USB hotplug #47283518089 and process lifecycle #47283518118 on `af3b7ae`; establish whether the hotplug job reaches and fails the final storage checker step.
-2. Inspect exact-head USB hotplug and Process lifecycle Actions triggered by THIS COMMIT. Require private helper body checks and public wrapper delegation to pass.
-3. Recheck XY-C1 #47282886366; record Build XY-C1, TRX verification and artifact upload separately. No L3 claim unless all three succeed on `6fb6f3d`.
-4. After these gates, continue the next concrete P1 from `REFACTOR_ROADMAP.md`; do not repeat completed FTP tri-state work.
+1. Inspect the exact-head USB hotplug workflow triggered by THIS COMMIT; the last af3 failure was at its final remaining helper-source assertions.
+2. Poll USB storage hotplug #47284108394 on `e19aaf6` and check whether the corrected `check_storage_safe_remove.py` reaches its test assertions or needs further adjustment.
+3. Recheck XY-C1 #47282886366 and record Build, TRX verification and artifact upload independently; do not infer L3 from completed host steps.
+4. After the storage host gates pass, continue the next concrete P1 from `REFACTOR_ROADMAP.md` without repeating the closed FTP tri-state work.
 
 ## Current stop boundary
 
-- Changed: `scripts/check_storage_safe_remove.py`, `SESSION_HANDOFF.md`, `dev_log.md`.
-- Expected parent: `9541d7e1602a997da550ad4ea1134e8899f041db`; resulting commit SHA is resolved from live main after the CAS update.
-- Exact-head Actions for this checker-only correction are pending. No local test, firmware L3 or physical-router L4 is claimed.
+- Changed: `.github/workflows/storage-hotplug-stability.yml`, `SESSION_HANDOFF.md`, `dev_log.md`.
+- Expected parent: `e19aaf639d8612582f2cc67fb21cfc125659f158`; resulting commit SHA is resolved from live main after the CAS update.
+- Exact-head Actions for this workflow-only fix are pending. No local test, firmware L3 or physical-router L4 is claimed.
 - Beijing date: 2026-12-04 (UTC+8).
+
+## Historical note
 
 ## Historical note
 

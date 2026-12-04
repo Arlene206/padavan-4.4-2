@@ -1438,7 +1438,8 @@ jobs:
           ):
               assert call in rc
           for signature in ("run_dms(int force_rescan)", "run_itunes(void)",
-                            "run_torrent(void)", "run_aria(void)"):
+                            "run_torrent_with_start_state(int *started)",
+                            "run_aria_with_start_state(int *started)"):
               daemon_start = function_body(storage, signature)
               assert "start_status = storage_log_daemon_start_result(" in daemon_start
               assert "return errno ? errno : EIO;" in daemon_start
@@ -1450,8 +1451,8 @@ jobs:
           for signature, daemon, stopper in (
               ("run_dms(int force_rescan)", "minidlnad", "stop_dms_locked"),
               ("run_itunes(void)", "mt-daapd", "stop_itunes_locked"),
-              ("run_torrent(void)", "transmission-daemon", "stop_torrent_locked"),
-              ("run_aria(void)", "aria2c", "stop_aria_locked"),
+              ("run_torrent_with_start_state(int *started)", "transmission-daemon", "stop_torrent_locked"),
+              ("run_aria_with_start_state(int *started)", "aria2c", "stop_aria_locked"),
           ):
               daemon_start = function_body(storage, signature)
               assert "errno = 0;" in daemon_start
@@ -1487,15 +1488,26 @@ jobs:
           assert "int run_itunes(void);" in rc_header
           assert "int run_torrent(void);" in rc_header
           assert "int run_aria(void);" in rc_header
-          assert "is_torrent_run() != PROCESS_PRESENCE_ABSENT" in storage_start
-          assert "is_aria_run() != PROCESS_PRESENCE_ABSENT" in storage_start
+          assert "torrent_run_before = is_torrent_run();" in storage_start
+          assert "torrent_run_after = is_torrent_run();" in storage_start
+          assert "aria_run_before = is_aria_run();" in storage_start
+          assert "aria_run_after = is_aria_run();" in storage_start
+          assert "storage_service_start_firewall_refresh_needed(" in storage_start
           storage_media_publish = function_body(storage, "static int\nstorage_media_link_publish(")
           storage_media_parent = function_body(storage, "storage_media_link_parent_snapshot(")
           storage_media_destination = function_body(storage, "storage_media_link_destination_check(")
-          transmission_start = function_body(storage, "run_torrent(void)")
-          assert "storage_media_link_publish(dest_dir, link_path, 0)" in transmission_start
-          assert "unlink(link_path)" not in transmission_start
-          assert "create_mp_link_status(dest_dir, link_path, 0)" not in transmission_start
+          transmission_start = function_body(storage, "run_torrent_with_start_state(int *started)")
+          aria_start = function_body(storage, "run_aria_with_start_state(int *started)")
+          for download_start in (transmission_start, aria_start):
+              assert "storage_media_link_publish(dest_dir, link_path, 0)" in download_start
+              assert "unlink(link_path)" not in download_start
+              assert "create_mp_link_status(dest_dir, link_path, 0)" not in download_start
+          for wrapper_signature, helper_name in (
+              ("run_torrent(void)", "run_torrent_with_start_state"),
+              ("run_aria(void)", "run_aria_with_start_state"),
+          ):
+              wrapper_body = function_body(storage, wrapper_signature)
+              assert "return " + helper_name + "(NULL);" in wrapper_body
           assert "create_mp_link_status(dest_dir, staged_path, force_first_valid)" in storage_media_publish
           assert "rename(staged_path, link_path)" in storage_media_publish
           assert "lstat(staged_path" in storage_media_publish
@@ -1523,7 +1535,8 @@ jobs:
           assert "create_mp_link_status(dest_dir, staged_path, force_first_valid)" in storage_media_publish
           assert 'strcmp(link_path, "/mnt/transmission")' not in storage_media_publish
           for media_signature in ("run_dms(int force_rescan)", "run_itunes(void)",
-                                   "run_torrent(void)", "run_aria(void)"):
+                                   "run_torrent_with_start_state(int *started)",
+                                   "run_aria_with_start_state(int *started)"):
               media_start = function_body(storage, media_signature)
               assert "storage_media_link_publish(dest_dir, link_path, 0)" in media_start
               assert "unlink(link_path)" not in media_start

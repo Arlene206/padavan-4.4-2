@@ -1,3 +1,13 @@
+## 2026-12-04 — Complete storage hotplug helper-aware source contracts
+
+- Parent: `e19aaf639d8612582f2cc67fb21cfc125659f158`; workflow/checker documentation only, no production runtime changes.
+- The source refactor at `6fb6f3d` leaves public `run_torrent()`/`run_aria()` as thin wrappers; launch enable checks, tri-state inventory, launch rollback and staged media-link publication live inside private `run_torrent_with_start_state()`/`run_aria_with_start_state()`.
+- The initial caller-graph workflow check was partially aligned in `af3b7ae`; exact run #47283518089 then moved further through the workflow but failed at embedded Python line 697 because later loops still required launch postconditions and media-link publication in the public wrappers.
+- This change updates the remaining daemon-start and media-link source-contract loops to inspect the private helper bodies, removes obsolete "non-ABSENT always rebuilds" assertions, and separately checks both public wrappers delegate to the private helpers.
+- The final `check_storage_safe_remove.py` checker was aligned in `e19aaf6`; its exact-head USB run #47284108394 was queued at last poll.
+- Process lifecycle #47283518118 on `af3b7ae` completed PASS. XY-C1 #47282886366 remains source-SHA scoped to `6fb6f3d`; host tests passed but the target build was still in progress, TRX/artifact pending. No L3/L4 or local test/build claim.
+- Beijing date: 2026-12-04 (UTC+8).
+
 ## 2026-12-04 — Align storage eject contracts with private Transmission/Aria helpers
 
 - Parent: `9541d7e1602a997da550ad4ea1134e8899f041db`; checker/handoff only; no production runtime files changed.
