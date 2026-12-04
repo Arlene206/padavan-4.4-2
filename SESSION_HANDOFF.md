@@ -1,29 +1,28 @@
 # Cross-session execution mandate
 
-Continue the same autonomous main-branch developer workflow. Startup recovery is complete for this session; do not repeat broad audits. Prioritize source-backed fixes and focused tests. Each task uses one complete Git tree/commit and non-force expected-SHA main update. Never force-push, create routine branches/PRs, or change the frozen backup. Re-fetch main before each write because other workers advance it concurrently.
+Continue the same autonomous main-branch developer workflow. Startup recovery is complete; do not repeat broad audits. Prioritize source-backed fixes and focused tests. Use one complete Git tree/commit and non-force expected-SHA main update per task. Never force-push, create routine branches/PRs, or change the frozen backup. Re-fetch main before every write.
 
 ## Current state
 
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged/read-only.
-- MentoHUST no-mktemp source fix is on main at 2fec93cc3025191a2fc75af1454982424f1bfd3d. It replaces mktemp with bounded exclusive mode-0700 sibling staging, creates mode-0600 config, keeps same-filesystem atomic rename, cleans staging on all handled paths, and refuses group/world-writable non-sticky config parents.
-- Exact Process lifecycle run #47392165116 on SHA 2fec93cc completed SUCCESS; its log confirms `SCUT and MentoHUST checked NVRAM reads fail closed and preserve absent-key behavior: PASS`. Process inventory #47392165605 also SUCCESS.
-- Exact XY-C1 run #47392165092 on the same source SHA was still building XY-C1 at last poll; TRX verification and artifact upload were pending. Do not claim L3 before all three pass on that exact SHA.
-- The separate legacy-wrapper workflow #47392165269 on 2fec93c failed before stale-PID checks completed. Diagnosis: its real lifecycle lock helper rejects root-owned `/tmp` when the CI user is unprivileged; the test had not configured a per-test lock root. The current commit sets a private owned mode-0700 directory via PL_LIFECYCLE_LOCK_ROOT; this correction needs exact-head workflow validation.
-- Earlier exact SHA validations: Entware Process #47390437501 and XY-C1 #47390437146 both SUCCESS on cfc6d95; Dropbear identity #47390245275 SUCCESS on fea59db; WireGuard lifecycle/security tests and current descendant checks recorded earlier in dev_log. These do not replace current-tip checks.
-- Hardware/runtime L4 has not been tested; keep NOT VERIFIED.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807, unchanged/read-only.
+- MentoHUST first-start config no longer depends on disabled BusyBox CONFIG_MKTEMP. Commit 2fec93cc3025191a2fc75af1454982424f1bfd3d uses bounded exclusive sibling staging (0700 dir, 0600 file), same-parent atomic rename, cleanup and unsafe-parent refusal. Exact Process lifecycle #47392165116 and inventory #47392165605 PASS on that SHA; its log confirms the no-mktemp startup regression.
+- XY-C1 #47392165092 on source SHA 2fec93c was still building XY-C1 at last check; TRX/artifact pending. No L3 claim.
+- Legacy wrapper #47392165269 initially failed because CI `/tmp` is root-owned. Commit cc40f12 configured a private owned 0700 lock root. Run #47392977683 on 9a1b8ef then passed stale-PID checks but failed later because the process helper stub lacked pl_lifecycle_lock_acquire/release. This commit adds those functions; exact workflow validation pending.
+- Concurrent current-main fixes cde1954 (OpenSSH avoids optional ash command preflight) and 14483d7 (PPPoE ash compatibility) have not yet had their exact-head Actions reviewed.
+- Frozen backup unchanged. Hardware/runtime L4 NOT VERIFIED.
 
 ## Active task
 
-### Legacy wrapper stale-PID fixture lock root
+### Legacy wrapper process-helper mock
 
-Give scripts/tests/legacy_wrapper_pidfile_safety.sh a private 0700 lock directory under its temporary root. The real helper deliberately insists the lock root belongs to the calling UID, so a host /tmp owned by root cannot be used by an unprivileged CI runner. Production lock policy is unchanged.
+The stale-PID test first uses the real helper under a private owned mode-0700 lock root, then overrides PROCESS_LIFECYCLE_LIB for deterministic stop/NVRAM assertions. That mock must implement current lock acquire/release functions as no-op success.
 
 ## Exact next actions
 
-1. Check exact-head legacy-wrapper-pidfile-safety workflow for the private lock-root fixture; inspect any further failures and fix the actual cause.
-2. Check XY-C1 #47392165092 on SHA 2fec93cc: require Build XY-C1, TRX output verification and artifact upload to all succeed on that same source SHA. Then update the MentoHUST roadmap status with exact evidence.
-3. Continue with a distinct production-source stability/compatibility defect; do not re-audit the already fixed ash process preflights.
-4. Preserve the frozen backup and keep hardware/runtime L4 NOT VERIFIED.
+1. Check exact-head legacy-wrapper-pidfile-safety after this test-double update and diagnose any new failure from job logs.
+2. Check XY-C1 #47392165092 on source SHA 2fec93cc; require Build, TRX verification and artifact upload to all pass before updating the MentoHUST roadmap status in a subsequent real task commit.
+3. Inspect exact Actions for OpenSSH/PPPoE fixes on the latest main.
+4. Continue on an active storage/FTP stability issue. Preserve the frozen backup and keep hardware L4 NOT VERIFIED.
 
 
 ## Historical note

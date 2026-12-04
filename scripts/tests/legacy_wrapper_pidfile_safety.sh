@@ -151,6 +151,8 @@ cat > "$TEST_TMP/process_lifecycle_mock.sh" <<'MOCK'
 pl_process_state() { return 1; }
 pl_wait_started() { return 0; }
 pl_stop_named() { printf '%s\n' "$1" >> "$SCUT_STOP_LOG"; return 0; }
+pl_lifecycle_lock_acquire() { return 0; }
+pl_lifecycle_lock_release() { :; }
 MOCK
 PROCESS_LIFECYCLE_LIB="$TEST_TMP/process_lifecycle_mock.sh"
 SCUT_STOP_LOG="$TEST_TMP/scut-stop.log"

@@ -1,3 +1,9 @@
+## 2026-12-04 — Complete the legacy wrapper lifecycle test double
+
+- Exact legacy-wrapper run #47392977683 on 9a1b8ef passed both initial stale-PID assertions, then failed at the later transient SCUT NVRAM case. Its replacement process_lifecycle_mock.sh predated the current wrappers and lacked pl_lifecycle_lock_acquire/release; the wrapper returned 1 before reaching the intended NVRAM assertion.
+- Add no-op success lock acquire/release functions to this test double. The private owned mode-0700 lock root remains necessary for the initial invocations that use the real helper; production lock policy is unchanged.
+- Exact Process lifecycle #47392165116 on MentoHUST source SHA 2fec93cc completed SUCCESS, with the no-mktemp MentoHUST case printed PASS. XY-C1 #47392165092 on that source SHA remained in Build XY-C1 at the last poll. Exact legacy-wrapper validation of THIS commit is pending. Hardware/runtime L4 NOT VERIFIED.
+
 ## 2026-12-04 — Isolate legacy wrapper lock tests from host /tmp ownership
 
 - The exact-head legacy wrapper workflow #47392165269 on MentoHUST source SHA 2fec93c failed at the first stale-PID test without a diagnostic. The wrapper acquires the real shared lifecycle lock before the stale-PID assertion. The helper intentionally requires its lock root to be owned by the calling UID, while hosted CI /tmp is a root-owned sticky directory; the test therefore failed at lock setup before exercising stale-PID behavior.
