@@ -1,3 +1,18 @@
+## 2026-12-04 UTC — Validate checked WAN interface before multicast sysctl writes
+
+- The IGMP/MLD sysctl path previously obtained its interface through `get_man_ifname()`, which is backed by `nvram_safe_get()` and hides backend errors as an empty interface name. It could proceed with an invalid `/proc/sys/net/.../conf//` target instead of reporting the NVRAM read failure.
+- `set_igmp_mld_version()` now reads WAN unit 0 `ifname` through `get_wan_unit_value_copy_status()`, validates/copies it with `wan_ifname_copy()`, and only then snapshots `force_igmp` / `force_mld` and performs the sysctl operations. Empty, path-like, or overlong names and backend errors stop before any write.
+- Added C regressions for valid, empty, path-separator, overlong, null-destination and zero-sized interface names. The first test draft used an over-escaped NUL character constant; corrected before the final exact-head run.
+- Source commit: `fbdb94a2a9c2175cd7e5227528fba4aaf681e4f9`; checker correction: `583a2b7ad6f25af6888542ea7a9f18ccf4a1d6f9`; interface test: `7df0c03f0c6758f8f90ca2ea8f2aba36086795f3`; NUL literal correction: `3452751e4980df743736c22f5533c09ba04f7352`.
+- Exact WAN route / network sysctl #47437007724 PASS and Process inventory #47437007708 PASS on `3452751`. NVRAM transaction boundary #47436364559 and Firewall Startup #47436364728 PASS on product source `fbdb94a`. XY-C1 #47436364582 on `fbdb94a` remains in progress at Build #43; TRX #44 and artifact #45 are pending. Hardware L4 NOT VERIFIED.
+
+## 2026-12-04 UTC — Close the P1 multicast, conntrack and AP-client WAN consistency slice
+
+- `set_igmp_mld_version()` now owns the interface name and reads IGMP/MLD selectors coherently from one checked NVRAM transaction; the resolver preserves historic value domains while backend failures abort the sysctl update. `set_nf_conntrack()` uses checked NVRAM and bounds the legacy default by the board's low-memory conntrack ceiling.
+- AP-client WISP detection now reads mode, radio, WISP enable and SSID for both supported bands under a single NVRAM transaction. Resolver tests cover conditional read failures, short-circuit gates and invalid results; a transaction-close failure invalidates even a previously selected AP-client.
+- Exact validation: Wireless radio state #47435018655 PASS on checker descendant `982d81c`; WAN route #47437007724 PASS on `3452751`; WAN route #47434625892, USB modem #47434625980 and Firewall Startup #47434625933 PASS on their recorded ancestor/checker SHAs. The latest XY-C1 #47436364582 is still building the combined product-source tree `fbdb94a`; do not infer Build/TRX/artifact success from host tests.
+- Production commits: IGMP/MLD snapshot `c2ec94b`, conntrack checked read `96a6f62`, AP-client WISP transaction `f84a480`. Physical wireless and router L4 remain unverified.
+
 ## 2026-12-05 — Repair FULLCONENAT source contract after firewall errno hardening
 
 - Exact-SHA firewall regression #47427258994 passed the new `firewall_restore_transaction_apply()` errno-preservation behavior and tests on `5d9a228f172d769151965d73b24b096c8b14866c`.

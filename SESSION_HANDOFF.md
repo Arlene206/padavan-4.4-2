@@ -4,28 +4,42 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-04 UTC
 
-- Current main: `48d7731f818b21368dae5c20bef445366e5d1256` (documentation-only descendant of product-source commit `5d9a228f172d769151965d73b24b096c8b14866c`). Product code did not change in documentation commit `48d7731`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- Ralink 2.4 GHz SKU transaction activation fix: source commit `b9f423797a2b76471b2415fe80c9b3ec95795673`. The unbraced 5 GHz `if (is_aband)` had left transaction activation unconditional, so 2.4 GHz generation could commit an inactive transaction. Ralink #47424161244 PASS and XY-C1 #47424161206 Build, TRX verification and artifact upload all PASS on that exact source SHA. Physical wireless L4 NOT VERIFIED.
-- VPN client route fix: source commit `5e7f63b29e3c63c5a568392baa6a48163ce39b0c`. Five related NVRAM keys (`vpnc_dgw`, `vpnc_rnet`, `vpnc_rmsk`, `lan_ipaddr`, `lan_netmask`) are copied under one checked transaction; each cache-backed value is copied before the next get, and read/close errors invalidate the complete tuple. Local LAN masks used for overlap checks must be contiguous. Regression coverage includes coherent generations, cache reuse, missing keys, invalid args, begin/read/end failures and tuple invalidation.
-- VPN validation: lifecycle #47426864268 SUCCESS on checker descendant `06307860e8164fe87f5a465d4b45d1f4d2942ca1`; WAN route #47426961301 SUCCESS on `854866db666c7aebc54667ce86212af80eb3fc37`; NVRAM transaction audit #47426230056 SUCCESS on source `5e7f63b`. XY-C1 #47426229998 on exact VPN source `5e7f63b` completed SUCCESS: production-input detector, Build #43, TRX #44 and artifact upload #45 all PASS. VPN source L3 VERIFIED for that exact source tree; MIPS/router runtime L4 is not verified.
-- Firewall restore rollback preserves the initiating errno across snapshot cleanup and rollback. Exact-head firewall regression #47427258994 SUCCESS on `5d9a228f172d769151965d73b24b096c8b14866c`. Corrected FULLCONENAT lifecycle #47427664214 SUCCESS on checker/docs descendant `82d63b7aabd54011570bf82475b1e304f287846d`, including the static contract, namespace regression and MT7621 MIPS32r2 object build.
-- Current full product-tree XY-C1 #47427259062 is still IN_PROGRESS on `5d9a228`: firmware-input detector #42 PASS; Build XY-C1 #43 IN_PROGRESS; TRX verification #44 and artifact upload #45 pending. This is the next validation gate for combined VPN + firewall product source. Do not claim combined-tree L3 yet.
-- Host actions on docs descendant `82d63b7` all PASS: FULLCONENAT #47427664214, AI handoff #47427664109, workflow size guard #47427664062, 802.1x #47427664127, MiniUPnP select #47427664100, NFQUEUE #47427664091 and UDP receive #47427664339. AI handoff check on current docs commit #47428077681 also PASS.
-- XY-C1 #47426961105 on `854866d` was host-only SUCCESS with Build/TRX/artifact skipped because the commit changed only the WAN workflow; it is not L3. The later production-source run #47427259062 is the relevant current build.
-- Hardware/router L4 remains NOT VERIFIED.
+- Current main: `3452751e4980df743736c22f5533c09ba04f7352`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; it remains untouched.
+- Current firmware-input source tip: `fbdb94a2a9c2175cd7e5227528fba4aaf681e4f9`. Descendants `583a2b7`, `7df0c03` and `3452751` update only checkers/tests; no firmware product source changed after `fbdb94a`.
+- Network sysctl / multicast fixes:
+  - `c2ec94b11b1b1841eeea3ab972a584877d6725db` snapshots `force_igmp` and conditional `force_mld` from one checked NVRAM transaction. The interface name is owned before later reads; legacy numeric defaults/ranges remain compatible, and real read errors fail closed.
+  - `fbdb94a2a9c2175cd7e5227528fba4aaf681e4f9` removes the remaining unchecked `get_man_ifname()` read from this path. It reads WAN unit 0 `ifname` through `get_wan_unit_value_copy_status()`, validates it with `wan_ifname_copy()`, then snapshots multicast selectors and writes sysctls. Empty, invalid, overlong, or unreadable interface configuration is rejected before a sysctl path is constructed.
+  - `96a6f62bfe010dde6d6067634f3effc33d989fd3` changes conntrack limit selection to checked NVRAM parsing, preserves historic defaults/ranges and caps the default to low-memory board limits.
+- Wireless WAN-selection fix: `f84a480fe8b502c6e09da312cec80d8c6fb177de` reads 2.4/5 GHz AP-client mode/radio/WISP/SSID from one NVRAM transaction. Conditional reads preserve legacy short-circuit behavior; a read or transaction-close error invalidates the selected interface. The policy regression covers each staged failure and the success/disabled cases.
+- Exact Actions:
+  - WAN route / network sysctl #47437007724: SUCCESS on exact main `3452751e4980df743736c22f5533c09ba04f7352`, including the checked interface source contract, multicast/conntrack regressions and interface-name validation tests.
+  - Process lifecycle inventory #47437007708: SUCCESS on exact main `3452751e4980df743736c22f5533c09ba04f7352`.
+  - NVRAM transaction boundary audit #47436364559: SUCCESS on firmware-source SHA `fbdb94a`.
+  - Firewall startup stability #47436364728: SUCCESS on firmware-source SHA `fbdb94a`.
+  - Wireless radio state #47435018655: SUCCESS on checker descendant `982d81c63b5c1351561e93be17eea396b7c60804`; WISP production source `f84a480` is unchanged in later trees.
+  - USB modem WDM/NDIS identity #47434625980: SUCCESS on descendant `ceb16e23a82e91c327164666808bb0f1be8b4f22`.
+  - XY-C1 #47436364582: still IN_PROGRESS on firmware-input SHA `fbdb94a`; Build #43 is IN_PROGRESS, TRX verification #44 and artifact upload #45 are PENDING. Do not claim product L3 until all three pass on that same product-source SHA.
+- Checker history: WAN route #47436364788 first failed because a source assertion did not normalize line wrapping; the C policy regression had already passed. The checker was corrected in `583a2b7`, and exact-head rerun #47436596026 passed. The interface-name tests added in `7df0c03` had an initially over-escaped C NUL literal, corrected in `3452751`; the new exact-head WAN route run #47437007724 passes.
+- Hardware/router L4 remains NOT VERIFIED. No live router behavior is claimed.
 
 ## Active task
 
-Complete XY-C1 validation for the full product-source tree `5d9a228f172d769151965d73b24b096c8b14866c`. The detector passed, Build #43 is in progress, and TRX #44 plus artifact #45 are pending. Require all three to PASS on that same SHA before claiming combined-tree L3. Then continue an independent source-backed P1 network/wireless/RC task.
+XY-C1 #47436364582 is the only current product-build gate for the network/wireless source slice. Build #43 is active, TRX #44 and artifact #45 are pending. Continue independent source-backed work while it runs; the exact WAN route regression, process inventory, NVRAM audit and firewall host checks listed above are already complete and must not be repeated without a relevant source change.
 
 ## Exact next actions
 
-1. Poll XY-C1 #47427259062; inspect Build #43, TRX #44 and artifact upload #45. Investigate any real cross-compile or packaging failure.
-2. If that run fails or is cancelled, repair the source/test and trigger validation on the resulting exact product-source SHA; do not infer firmware success from host tests.
-3. The VPN route implementation already has an exact source L3 pass on `5e7f63b`; do not rerun those completed host checks unless a later change touches the relevant files.
-4. Keep the frozen backup unchanged. Physical MIPS/router runtime and wireless/router hardware L4 remain NOT VERIFIED.
+1. Poll XY-C1 #47436364582 for Build #43, TRX #44 and artifact #45. On failure, inspect that exact job log and fix the production cause before triggering a new same-source build.
+2. Do not touch the frozen backup or re-audit the completed network/wireless slice. Continue with a new, reproducible P1/P2 source defect; prioritize privileged config/staging boundaries only where a concrete unsafe write or error-propagation defect is demonstrated.
+3. Keep each logical fix atomic and run the corresponding exact-SHA Actions. Pending jobs do not block independent work.
+4. Update this handoff and the module table after any new source/CI result. Hardware L4 remains open.
 
 ## Historical note
+
+Everything below this divider is preserved verbatim.
+
+---
+
+
 
 Everything below this divider is preserved verbatim.
 
