@@ -1622,7 +1622,7 @@ dnsmasq_generated_files_snapshot_restore(
 {
 	const char *destinations[DNSMASQ_GENERATED_OUTPUT_COUNT];
 	char *backups[DNSMASQ_GENERATED_OUTPUT_COUNT];
-	int status;
+	int status, restore_errno = 0;
 
 	if (!snapshot || !snapshot->active)
 		return 0;
@@ -1642,15 +1642,17 @@ dnsmasq_generated_files_snapshot_restore(
 	if (status == 0) {
 		snapshot->active = 0;
 	} else {
+		restore_errno = errno ? errno : EIO;
 		logmessage(LOGNAME,
 			   "DNSMasq preparation rollback could not restore every generated output; rollback links retained (errno=%d)",
-			   errno ? errno : EIO);
+			   restore_errno);
 		logmessage(LOGNAME, "DNSMasq generated-output rollback paths: '%s', '%s', '%s', '%s', '%s'",
 			   snapshot->backups[0], snapshot->backups[1],
 			   snapshot->backups[2], snapshot->backups[3],
 			   snapshot->backups[4]);
+		errno = restore_errno;
 	}
-	return status == 0 ? 0 : (errno ? errno : EIO);
+	return status == 0 ? 0 : restore_errno;
 }
 
 static int

@@ -93,10 +93,18 @@ snapshot_restore = compact(body(
     SERVICES,
     "static int\ndnsmasq_generated_files_snapshot_restore(",
 ))
+generated_restore = compact(body(
+    SERVICES,
+    "static int\ndnsmasq_generated_files_snapshot_restore(",
+))
 restore_primary = compact(body(
     SERVICES,
     "static int\ndnsmasq_generated_files_snapshot_restore_preserving_primary(",
 ))
+assert "restore_errno = errno ? errno : EIO;" in generated_restore
+assert generated_restore.index("restore_errno = errno ? errno : EIO;") < generated_restore.index("logmessage(LOGNAME,")
+assert "errno = restore_errno;" in generated_restore
+assert generated_restore.index("errno = restore_errno;") < generated_restore.index("return status == 0 ? 0 : restore_errno;")
 snapshot_commit = compact(body(
     SERVICES,
     "static void\ndnsmasq_generated_files_snapshot_commit(",
