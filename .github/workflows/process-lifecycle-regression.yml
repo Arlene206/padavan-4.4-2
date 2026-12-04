@@ -372,6 +372,7 @@ on:
       - "trunk/user/aliddns/aliddns.sh"
       - "trunk/user/aliddns/tests/aliddns_lifecycle.sh"
       - "trunk/user/scripts/files/usr/bin/ap_script.sh"
+      - "trunk/user/scripts/files/usr/bin/sh_ezscript.sh"
       - "trunk/user/scripts/tests/ap_script_lock_cleanup.sh"
 
   pull_request:
@@ -745,6 +746,7 @@ on:
       - "trunk/user/aliddns/aliddns.sh"
       - "trunk/user/aliddns/tests/aliddns_lifecycle.sh"
       - "trunk/user/scripts/files/usr/bin/ap_script.sh"
+      - "trunk/user/scripts/files/usr/bin/sh_ezscript.sh"
       - "trunk/user/scripts/tests/ap_script_lock_cleanup.sh"
 
 permissions:
@@ -2051,6 +2053,7 @@ jobs:
       - name: Verify AP relay monitor lock cleanup waits for both processes
         run: |
           set -eu
+          sh -n trunk/user/scripts/files/usr/bin/sh_ezscript.sh
           sh -n trunk/user/scripts/tests/ap_script_lock_cleanup.sh
           sh trunk/user/scripts/tests/ap_script_lock_cleanup.sh
       - name: Verify AP stock-script migration without optional ash command builtin

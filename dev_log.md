@@ -1,3 +1,11 @@
+## 2026-12-04 — Harden AP worker temporary config and scan lock
+
+- Privileged `trunk/user/scripts/files/usr/bin/sh_ezscript.sh` opened predictable `/tmp/ap2g5g` with a direct `>` redirection and then used `touch /tmp/apc.lock` after a separate `[ ! -f ]` check. A dangling symlink in either path can redirect a root write; the lock check is also a TOCTOU race that permits two simultaneous workers to proceed.
+- Add `ap_publish_scan_config()`: reject symlinked/non-regular input or destination, stage filtered config under an atomically claimed mode-0700 directory, chmod the file 0600, then atomically rename it into place. No direct redirection opens the predictable destination.
+- Add `ap_acquire_scan_lock()`: verify a real /tmp and a nonempty published config, then create the lock with `umask 077; set -C; : >` in a subshell. Exclusive creation rejects existing files, symlinks and directories; simultaneous workers cannot both win.
+- Extend `ap_script_lock_cleanup.sh` with temporary-tree tests for normal config publication, dangling/live symlink preservation, non-regular/missing inputs, lock mode, duplicate acquisition, symlink/directory rejection and a two-worker race. Add `sh_ezscript.sh` syntax and source-path coverage to the Process lifecycle and XY-C1 workflows.
+- Parent main `c1504cd477522dd286c086029febc41878ef3e23`; XY-C1 #47405155459 is IN_PROGRESS on that parent SHA and includes the previous AP migrator. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` unchanged; no L4 claim.
+
 ## 2026-12-04 — Include AP migration helper in XY-C1 build trigger
 
 - The installed AP helper `trunk/user/scripts/files/usr/bin/ap_script_migrate.sh` is part of the firmware image, but the explicit `.github/workflows/xy-c1-firmware-validation.yml` path filter covered `autostart.sh` and `ap_script.sh` without the migration helper. Consequently the helper's production change did not independently trigger a target image build.

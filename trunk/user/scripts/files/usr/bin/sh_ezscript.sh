@@ -1,5 +1,73 @@
 connAPSite () {
 . /etc/storage/ap_script.sh
+ap_publish_scan_config()
+(
+	# Never redirect into predictable /tmp paths: an unprivileged user can
+	# pre-create a dangling symlink while the AP config is not yet published.
+	if [ -L /tmp ] || [ ! -d /tmp ] ||
+	   [ -L /tmp/ap2g5g.txt ] || [ ! -f /tmp/ap2g5g.txt ]; then
+		exit 1
+	fi
+	if [ -L /tmp/ap2g5g ] ||
+	   { [ -e /tmp/ap2g5g ] && [ ! -f /tmp/ap2g5g ]; }; then
+		exit 1
+	fi
+
+	umask 077
+	tmp_dir=
+	tmp_file=
+	cleanup()
+	{
+		[ -n "$tmp_file" ] && rm -f "$tmp_file"
+		[ -n "$tmp_dir" ] && rmdir "$tmp_dir" 2>/dev/null
+	}
+	trap cleanup 0
+	trap 'exit 1' HUP INT TERM
+
+	attempt=0
+	while [ "$attempt" -lt 16 ]; do
+		candidate_dir="/tmp/.ap-ezscript-config.$.$attempt"
+		if mkdir "$candidate_dir" 2>/dev/null; then
+			tmp_dir=$candidate_dir
+			break
+		fi
+		attempt=$((attempt + 1))
+	done
+	[ -n "$tmp_dir" ] || exit 1
+
+	tmp_file="$tmp_dir/config"
+	if ! awk '!/^#/ && !/^$/' /tmp/ap2g5g.txt > "$tmp_file"; then
+		exit 1
+	fi
+	if ! chmod 600 "$tmp_file"; then
+		exit 1
+	fi
+	if [ -L /tmp ] || [ ! -d /tmp ] ||
+	   [ -L /tmp/ap2g5g ] ||
+	   { [ -e /tmp/ap2g5g ] && [ ! -f /tmp/ap2g5g ]; }; then
+		exit 1
+	fi
+	# rename replaces a final-component symlink instead of following it.
+	if ! mv -f "$tmp_file" /tmp/ap2g5g; then
+		exit 1
+	fi
+	tmp_file=
+	rmdir "$tmp_dir" || exit 1
+	tmp_dir=
+	trap - 0 HUP INT TERM
+)
+
+ap_acquire_scan_lock()
+(
+	[ -L /tmp ] && exit 1
+	[ -d /tmp ] || exit 1
+	[ -s /tmp/ap2g5g ] || exit 1
+	# noclobber uses exclusive creation: an existing file or symlink is never
+	# opened, truncated, or followed, and concurrent scans cannot both win.
+	umask 077
+	set -C
+	: > /tmp/apc.lock
+)
 logger -t "【连接 AP】" "10秒后, 自动搜寻 ap"
 sleep 10
 ap_fenge=`nvram get ap_fenge`
