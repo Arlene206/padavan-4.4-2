@@ -1,43 +1,44 @@
 # Cross-session execution mandate
 
-Continue on `main` with atomic commits, exact-SHA Actions verification and durable handoffs. The backup branch is frozen. Never force-push.
+Continue on `main` with small, atomic source fixes, regression coverage, exact-SHA Actions verification and durable handoffs. The backup branch is frozen. Never force-push.
 
-## Repository state
+## Current repository state
 
-- Parent before the current WAN retry-cleanup follow-up: `3c57f36ff959d31992dfcc998709b967c990e7d2`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged.
-- EAPOL rollback checker passed on `0e51f949` (Process #47299876056 and AI docs #47299876036).
-- Legacy `ss-tunnel` missing-helper stop guard is in production commit `13975d6`: success only on confirmed ABSENT, RUNNING → EBUSY, UNKNOWN/invalid fail closed. Process #47301341729, Shadowsocks #47301164557 and AI docs #47301164512 passed; XY-C1 #47300670166 passed Build/TRX/artifact on that product SHA (L3 verified for that tree; hardware L4 not verified).
-- VSFTPD shared-storage policy dependency path filters completed in `706c029`; VSFTPD #47303611508 and its sibling AI/docs/size/802.1x/MiniUPnP runs passed.
-- Service stop aggregation comment cleanup `740a871` passed Process #47304370436 and AI docs #47304370489.
-- WAN DHCP retry marker teardown fix: `cebab2080fd6741dc210f9eeeff3ccd22a308f70` separated best-effort stats from mandatory control-marker clears and added a regression that attempts every key; checker corrections `294201c`, `ddd09be`, `3c57f36` followed.
-- Latest exact current WAN validation on `3c57f36ff959d31992dfcc998709b967c990e7d2`: WAN route status #47306568247 SUCCESS, WAN DHCP callback #47306568017 SUCCESS, XY-C1 #47306568235 SUCCESS. XY-C1 Build, TRX verification and artifact upload passed on that exact SHA. The checker-only descendants do not change production inputs.
+- Current `main`: `3955321003c9861115a5e8683e83d52e7abaeaf1`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and must not be modified.
+- Recent work sequence: WAN independent cleanup aggregation `16508874299f8878393f82fdae04f6176e7c412b`; DNSMasq generated-output rollback `1bd4cd2fa0369b0355ba009560b36865415a362d`; source-check correction `221952d2da466123fb6226f6f42e24474e358b6b`; lifecycle workflow integration-check update `3955321003c9861115a5e8683e83d52e7abaeaf1`.
+- Legacy PR #1 remains closed. Do not reopen it.
 
-## Active P1 — attempt all independent WAN cleanup groups before aborting reset
+## Completed work in this slice
 
-Review of `net_wan.c` found two related fail-closed cleanup gaps:
+### WAN reset cleanup
 
-1. `reset_wan_vars_status()` returned immediately after `clear_wan_state_status()` failed. That skipped the independent `reset_man_vars_status()` cleanup, leaving stale `wanx_*`/`manv_*` route snapshots and retry markers even though the reset was already aborting.
-2. `reset_man_vars_status()` itself stopped at the first failed empty-snapshot write and never attempted its separate zero-valued DHCP retry/error-marker group (`wanx_err/route_err/mtu_err`, `manv_err/route_err/mtu_err`).
+- `reset_wan_vars_status()` no longer returns immediately after a failed primary WAN/VPN state clear. It attempts the independent MAN/IPTV cleanup group as well, preserving the first error and still blocking protocol staging when cleanup is incomplete.
+- `reset_man_vars_status()` attempts all empty snapshot writes and all six `wanx_*`/`manv_*` retry/error marker writes even when earlier writes fail.
+- The attempt-all helper validates the entire key list, preserves the first failure, and has injected-writer regression coverage for multiple failures and invalid input.
 
-The current slice introduces a validated attempt-all named-parameter policy, makes both MAN clear groups run while preserving the first error, and makes the outer reset run both independent clear phases before first-error gating. Protocol staging still never occurs if either phase failed. A focused GNU89 regression covers all-write attempts, multiple failures and input validation; source checker asserts cleanup ordering and all six retry-marker keys.
+### DNSMasq failed-start/restart rollback
 
-## Exact-head Actions / validation boundary
+- The previous rollback snapshot covered the generated DHCP host list, `/etc/ethers`, and `/tmp/hosts.static`, but did not include the active `/etc/dnsmasq.conf` or `DNS_SERVERS_FILE` (`/tmp/dnsmasq.servers`). A preparation or launch failure could therefore restore old host/ARP state while leaving a newer DNSMasq config generation on disk.
+- The snapshot now covers all five generated outputs: DHCP hosts, `/etc/ethers`, `/tmp/hosts.static`, `/etc/dnsmasq.conf`, and `DNS_SERVERS_FILE`. The generic snapshot set limit is five, and creation/restore/commit handle every slot.
+- Added a five-output snapshot restore regression. Updated the standalone rollback checker and the workflow's embedded lifecycle contract to check the expanded path set and its test.
 
-- On `3c57f36`: WAN route status #47306568247 SUCCESS; WAN DHCP callback #47306568017 SUCCESS; XY-C1 #47306568235 SUCCESS including Build XY-C1, TRX verification and artifact upload.
-- Parent WAN run `294201c` initially failed due stale attempt-all source assertions; the checker was then corrected through `ddd09be` and `3c57f36`, with the latest exact-head runs passing.
-- The current cleanup fix commit needs exact-head WAN route, WAN DHCP callback, Process/sibling Actions and XY-C1 checks. No local compiler/test execution is available. Hardware L4 is NOT VERIFIED.
+## Exact-SHA Actions and validation
+
+- WAN cleanup source SHA `16508874299f8878393f82fdae04f6176e7c412b`: WAN route #47307455233 PASS; WAN DHCP callback #47307454787 PASS; WAN teardown #47307454803 PASS; DNSMasq #47307454965 PASS; process inventory/fail-closed and NVRAM audit siblings PASS. XY-C1 #47307454565 PASS including Build, TRX verification and artifact upload for that earlier production tree.
+- WAN/DNS production descendant `221952d2da466123fb6226f6f42e24474e358b6b`: WAN route #47308916854 PASS; WAN DHCP callback #47308916740 PASS; process inventory and all other completed sibling checks PASS. Its DNSMasq run initially failed because the workflow's embedded source checker still referenced the renamed snapshot helpers; this workflow-only contract issue was corrected in `3955321`.
+- On current workflow/checker descendant `3955321003c9861115a5e8683e83d52e7abaeaf1`: DNSMasq lifecycle #47309264438 PASS (including the five-output regression and source-contract step); workflow-size guard #47309264470 PASS; AI handoff documentation #47309264755 PASS.
+- XY-C1 for the production-input SHA `221952d2da466123fb6226f6f42e24474e358b6b` is still IN_PROGRESS: run #47308916949, job #144958934775. At last inspection Build XY-C1 was running; TRX verification and artifact upload were pending. Do not claim L3 until all three complete successfully. Current `3955321` changes only workflow/checker files relative to those production inputs.
 
 ## Exact first actions for the next session
 
-1. Inspect exact-head WAN route status and WAN DHCP callback Actions for the current cleanup change. Confirm the new named-parameter policy regression and the checker ordering contract pass.
-2. Inspect exact-head XY-C1 Build, TRX verification and artifact upload; record L3 only if all three pass on this precise production-input SHA.
-3. Continue with a distinct storage hotplug/service-enable source-contract regression from earlier failures only if a current workflow run reproduces it; old #472828 failures are historical and must not be treated as current.
-4. Re-fetch main before each write; create one complete Git tree and commit per logical task; update main with non-forced expected-SHA compare-and-swap; never touch the frozen backup.
+1. Poll XY-C1 run #47308916949 / job #144958934775. Record L3 only if Build XY-C1, Verify TRX output, and artifact upload all pass on the `221952d` production-input tree.
+2. Continue from the current roadmap/queue with a new, independently confirmed source defect. Do not repeat the WAN reset or DNSMasq rollback audits already completed above.
+3. For every write, fetch live `main`, use the current tree, create all task blobs and one complete tree/commit, then update with `force:false` and `expected_sha`. Stop and reconcile if `main` moved. Never touch the backup branch.
 
 ## Validation limits
 
-No local compile/test or physical-router L4 result is claimed. WAN fix awaits exact-head Actions; PENDING is not PASS.
+No local compiler execution, router deployment, or physical-router L4 validation is claimed. Firmware build evidence is pending for the latest production-input SHA as noted above. A passing CI check is not a hardware validation result.
 
 ## Historical note
 

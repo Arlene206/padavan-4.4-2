@@ -1,3 +1,14 @@
+## 2026-12-04 — Roll back the complete generated DNSMasq configuration set
+
+- Parent: `16508874299f8878393f82fdae04f6176e7c412b`; production fix: `1bd4cd2fa0369b0355ba009560b36865415a362d`, followed by checker correction `221952d2da466123fb6226f6f42e24474e358b6b` and lifecycle workflow contract update `3955321003c9861115a5e8683e83d52e7abaeaf1`.
+- The prior failed-start/restart snapshot restored DHCP hosts, `/etc/ethers`, and `/tmp/hosts.static`, but not the two files prepared as the daemon's active generation: `/etc/dnsmasq.conf` and `/tmp/dnsmasq.servers`. A failed prepare/launch could leave newer DNSMasq input files paired with restored prior host/ARP state.
+- Expanded the snapshot set to five outputs and raised the generic snapshot capacity from three to five. The generated-output snapshot now covers the DHCP host file, `/etc/ethers`, `/tmp/hosts.static`, `/etc/dnsmasq.conf`, and `DNS_SERVERS_FILE`; rollback and commit pass all five path/backup entries.
+- Added a GNU89 five-output snapshot restore regression. Added standalone and embedded workflow source-contract checks for all five destinations, snapshot slots, and test registration.
+- Intermediate DNSMasq CI exposed stale checker contracts: first a rollback log phrase mismatch, then old helper names in the workflow's embedded Python. Both were corrected; the final exact-head DNSMasq run #47309264438 on `3955321` passed, as did workflow-size #47309264470 and AI-docs #47309264755. No local compiler run is claimed.
+- WAN route #47308916854 and WAN DHCP callback #47308916740 passed on the production-input ancestor `221952d`. XY-C1 #47308916949 / job #144958934775 remains pending at Build; TRX and artifact upload were not yet complete. Hardware L4 is NOT VERIFIED.
+
+---
+
 ## 2026-12-04 — Attempt all independent WAN cleanup groups before reset abort
 
 - Parent: `3c57f36ff959d31992dfcc998709b967c990e7d2`; `net_wan.c`, shared WAN NVRAM policy, GNU89 regression, source checker, handoff and log updated atomically.
