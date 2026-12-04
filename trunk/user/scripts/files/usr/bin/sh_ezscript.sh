@@ -75,9 +75,11 @@ radio2_apcli=`nvram get radio2_apcli`
 [ -z $radio2_apcli ] && radio2_apcli="apcli0"
 radio5_apcli=`nvram get radio5_apcli`
 [ -z $radio5_apcli ] && radio5_apcli="apclii0"
-cat /tmp/ap2g5g.txt | grep -v '^#'  | grep -v "^$" > /tmp/ap2g5g
-if [ ! -f /tmp/apc.lock ] && [ -s /tmp/ap2g5g ] ; then
-touch /tmp/apc.lock
+if ! ap_publish_scan_config; then
+	logger -t "【连接 AP】" "无法安全发布扫描配置"
+	return 1
+fi
+if ap_acquire_scan_lock; then
 a2=`iwconfig $radio2_apcli | awk -F'"' '/ESSID/ {print $2}'`
 a5=`iwconfig $radio5_apcli | awk -F'"' '/ESSID/ {print $2}'`
 [ "$a2" = "" -a "$a5" = "" ] && ap=1 || ap=0

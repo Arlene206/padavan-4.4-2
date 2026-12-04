@@ -209,7 +209,6 @@ ap_publish_scan_config
 [ "$(cat "$TMP_DIR/ap2g5g")" = "2@4@1@router@secret" ]
 [ "$(stat -c %a "$TMP_DIR/ap2g5g")" = 600 ]
 
-# A dangling symlink must never redirect the root worker's config publication.
 rm -f "$TMP_DIR/ap2g5g"
 ln -s "$TMP_DIR/missing-target" "$TMP_DIR/ap2g5g"
 if ap_publish_scan_config; then
@@ -219,7 +218,6 @@ fi
 [ -L "$TMP_DIR/ap2g5g" ] && [ ! -e "$TMP_DIR/missing-target" ]
 rm -f "$TMP_DIR/ap2g5g"
 
-# An existing protected target must not be changed through a symlink.
 printf '%s\n' 'protected config' > "$TMP_DIR/protected-config"
 cp "$TMP_DIR/protected-config" "$TMP_DIR/protected-before"
 ln -s "$TMP_DIR/protected-config" "$TMP_DIR/ap2g5g"
@@ -231,7 +229,6 @@ cmp "$TMP_DIR/protected-before" "$TMP_DIR/protected-config"
 [ -L "$TMP_DIR/ap2g5g" ]
 rm -f "$TMP_DIR/ap2g5g"
 
-# Reject a directory destination rather than moving the staged config inside it.
 mkdir "$TMP_DIR/ap2g5g"
 if ap_publish_scan_config; then
 	echo "AP publisher accepted a directory scan-config destination" >&2
@@ -240,7 +237,6 @@ fi
 [ -d "$TMP_DIR/ap2g5g" ]
 rmdir "$TMP_DIR/ap2g5g"
 
-# A missing source and a symlinked source both fail closed.
 mv "$TMP_DIR/ap2g5g.txt" "$TMP_DIR/ap2g5g.txt.saved"
 if ap_publish_scan_config; then
 	echo "AP publisher accepted a missing scan-config source" >&2
@@ -258,8 +254,6 @@ rm -f "$TMP_DIR/ap2g5g.txt"
 mv "$TMP_DIR/ap2g5g.txt.regular" "$TMP_DIR/ap2g5g.txt"
 rm -f "$TMP_DIR/ap2g5g.txt.link"
 
-# Secure lock acquisition refuses existing files, dangling links, live links,
-# and directories without modifying their targets.
 ap_acquire_scan_lock
 [ "$(stat -c %a "$TMP_DIR/apc.lock")" = 600 ]
 cp "$TMP_DIR/apc.lock" "$TMP_DIR/lock-before"
@@ -297,6 +291,7 @@ fi
 [ -d "$TMP_DIR/apc.lock" ]
 rmdir "$TMP_DIR/apc.lock"
 
+rm -f "$TMP_DIR/apc.lock"
 mv "$TMP_DIR/ap2g5g" "$TMP_DIR/ap2g5g.saved"
 if ap_acquire_scan_lock; then
 	echo "AP lock acquired without a scan configuration" >&2
@@ -305,88 +300,22 @@ fi
 [ ! -e "$TMP_DIR/apc.lock" ]
 mv "$TMP_DIR/ap2g5g.saved" "$TMP_DIR/ap2g5g"
 
-# Simultaneous workers must contend on one exclusive lock creation.
 rm -f "$TMP_DIR/apc.lock"
 (
 	. "$TMP_DIR/scan-config-functions.sh"
-	if ap_acquire_scan_lock; then printf 'acquired\n'; else printf 'busy\n'; fi
+	if ap_acquire_scan_lock; then printf '%s\n' acquired; else printf '%s\n' busy; fi
 ) > "$TMP_DIR/race-one" &
 race_one_pid=$!
 (
 	. "$TMP_DIR/scan-config-functions.sh"
-	if ap_acquire_scan_lock; then printf 'acquired\n'; else printf 'busy\n'; fi
+	if ap_acquire_scan_lock; then printf '%s\n' acquired; else printf '%s\n' busy; fi
 ) > "$TMP_DIR/race-two" &
 race_two_pid=$!
 wait "$race_one_pid"
 wait "$race_two_pid"
-[ "$(cat "$TMP_DIR/race-one" "$TMP_DIR/race-two" | grep -c '^acquired# not SIGTERM them: the shell may still be waiting for a long child sleep when
-# ps is sampled, and an immediate sample used to suppress the replacement.
-if grep -Fq 'killall sh_apauto.sh' "$SOURCE"; then
-	echo "AP monitor restart still uses process-name-wide killall" >&2
-	exit 1
-fi
-if ! grep -Fq 'ap_start_auto_monitor "$ap_auto_script" "$1"' "$SOURCE"; then
-	echo "AP monitor startup does not use the tested lifecycle helper" >&2
-	exit 1
-fi
-sed -n '/^ap_start_auto_monitor()$/,/^}/p' "$SOURCE" > "$TMP_DIR/ap-auto-start-function.sh"
-[ -s "$TMP_DIR/ap-auto-start-function.sh" ] || {
-	echo "could not extract AP monitor lifecycle helper" >&2
-	exit 1
-}
-AP_AUTO_START_HELPER="$TMP_DIR/ap-auto-start-function.sh"
-AP_MONITOR_LAUNCH_LOG="$TMP_DIR/ap-auto-launch.log"
-export AP_MONITOR_LAUNCH_LOG
-
-(
-	. "$AP_AUTO_START_HELPER"
-	ps()
-	{
-		printf '%s\n' "123 /home/root/.sh_apauto.1.0/sh_apauto.sh"
-	}
-	existing_dir="$TMP_DIR/existing-monitor"
-	mkdir "$existing_dir"
-	existing_script="$existing_dir/sh_apauto.sh"
-	printf '%s\n' '#!/bin/sh' 'exit 0' > "$existing_script"
-	chmod 700 "$existing_script"
-	ap_start_auto_monitor "$existing_script" replacement
-	[ ! -e "$existing_script" ] || {
-		echo "AP monitor created a duplicate while an existing monitor was present" >&2
-		exit 1
-	}
-	[ ! -e "$AP_MONITOR_LAUNCH_LOG" ] || {
-		echo "AP monitor launched a duplicate while an existing monitor was present" >&2
-		exit 1
-	}
-	[ ! -e "$existing_dir" ] || {
-		echo "AP monitor did not clean its discarded private script directory" >&2
-		exit 1
-	}
-)
-
-(
-	. "$AP_AUTO_START_HELPER"
-	ps() { :; }
-	new_dir="$TMP_DIR/new-monitor"
-	mkdir "$new_dir"
-	new_script="$new_dir/sh_apauto.sh"
-	cat > "$new_script" <<'EOF'
-#!/bin/sh
-printf '%s\n' "$1" > "$AP_MONITOR_LAUNCH_LOG"
-EOF
-	chmod 700 "$new_script"
-	ap_start_auto_monitor "$new_script" fresh-start
-	wait
-	[ "$(cat "$AP_MONITOR_LAUNCH_LOG")" = "fresh-start" ] || {
-		echo "AP monitor did not launch when no existing monitor was present" >&2
-		exit 1
-	}
-	rm -f "$new_script"
-	rmdir "$new_dir"
-)
-printf '%s\n' "AP monitor preserves running instance and starts only when absent: PASS"
-
-)" -eq 1 ]
+acquired_count=$(awk '$1 == "acquired" { count++ } END { print count+0 }' "$TMP_DIR/race-one" "$TMP_DIR/race-two")
+busy_count=$(awk '$1 == "busy" { count++ } END { print count+0 }' "$TMP_DIR/race-one" "$TMP_DIR/race-two")
+[ "$acquired_count" -eq 1 ] && [ "$busy_count" -eq 1 ]
 [ "$(stat -c %a "$TMP_DIR/apc.lock")" = 600 ]
 printf '%s\n' "AP scan-config symlink and concurrent lock regression: PASS"
 
