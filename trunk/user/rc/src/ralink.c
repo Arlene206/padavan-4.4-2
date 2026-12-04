@@ -735,6 +735,7 @@ typedef struct {
 	int wds_count;
 	int mode_x;
 	int wds_apply;
+	char wps_pin[9];
 	int access_policy;
 	int mac_count;
 	int guest_macrule;
@@ -1198,6 +1199,12 @@ ralink_config_auth_snapshot_status(int is_aband,
 	if (status == 0 && wds_list_required)
 		status = ralink_config_wds_snapshot_list(
 			&transaction, is_aband, snapshot);
+	if (status == 0)
+		status = ralink_config_snapshot_text(
+			&transaction, "secret_code",
+			snapshot->wps_pin, sizeof(snapshot->wps_pin));
+	if (status == 0)
+		status = ralink_config_wps_pin_status(snapshot->wps_pin);
 
 	errno = 0;
 	if (nvram_transaction_end(&transaction) != 0)
@@ -2124,7 +2131,7 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	//Wsc
 	fprintf(fp, "WscConfMode=%d\n", 0);
 	fprintf(fp, "WscConfStatus=%d\n", 2);
-	fprintf(fp, "WscVendorPinCode=%s\n", nvram_safe_get("secret_code"));
+	fprintf(fp, "WscVendorPinCode=%s\n", auth_snapshot.wps_pin);
 	fprintf(fp, "WscManufacturer=%s\n", BOARD_VENDOR_NAME);
 	fprintf(fp, "WscModelName=%s\n", "WPS Router");
 	fprintf(fp, "WscDeviceName=%s\n", "WPS Router");

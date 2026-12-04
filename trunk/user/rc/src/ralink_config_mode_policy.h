@@ -276,7 +276,41 @@ ralink_config_radius_port_status(int port)
     return 0;
 }
 
+/*
+ * Factory WPS PINs may be four or eight decimal digits. Eight-digit values
+ * must pass the WPS checksum; empty retains the disabled/unconfigured state.
+ */
+static inline int
+ralink_config_wps_pin_status(const char *value)
+{
+    size_t length, i;
+    unsigned int checksum = 0;
+
+    if (!value)
+        return EINVAL;
+    length = strlen(value);
+    if (length == 0U)
+        return 0;
+    if (length != 4U && length != 8U)
+        return EINVAL;
+
+    for (i = 0; i < length; ++i) {
+        unsigned int digit;
+
+        if (value[i] < '0' || value[i] > '9')
+            return EINVAL;
+        digit = (unsigned int)(value[i] - '0');
+        if (length == 8U)
+            checksum += (i % 2U == 0U) ? 3U * digit : digit;
+    }
+
+    if (length == 8U && checksum % 10U != 0U)
+        return EINVAL;
+    return 0;
+}
+
 #endif /* RALINK_CONFIG_MODE_POLICY_H */
+
 
 
 

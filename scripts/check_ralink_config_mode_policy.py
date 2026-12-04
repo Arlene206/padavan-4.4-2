@@ -101,6 +101,7 @@ def main() -> None:
     assert "ralink_config_wds_peer_list_required(snapshot->mode_x,snapshot->wds_apply,&wds_list_required)" in auth_snapshot_compact
     assert auth_snapshot_compact.index(apply_read) < auth_snapshot_compact.index("ralink_config_wds_peer_list_required")
     assert "if(status==0&&wds_list_required)status=ralink_config_wds_snapshot_list(&transaction,is_aband,snapshot)" in auth_snapshot_compact
+    assert "ralink_config_wps_pin_status(snapshot->wps_pin)" in auth_snapshot_compact
     assert auth_snapshot_compact.index("ralink_config_wds_peer_list_required") < auth_snapshot_compact.index("ralink_config_wds_snapshot_list")
     assert "test_wds_peer_list_is_only_required_for_explicit_bridge_modes" in test
     assert auth_snapshot_compact.index("ralink_config_snapshot_apcli_status") < auth_snapshot_compact.index("nvram_transaction_end")
@@ -126,6 +127,7 @@ def main() -> None:
         "wl_radius_port", "rt_radius_port",
         "wl_radius_key", "rt_radius_key", "lan_ipaddr_t",
         "wl_wpa_gtk_rekey", "rt_wpa_gtk_rekey",        "wl_mode_x", "rt_mode_x", "wl_wdsapply_x", "rt_wdsapply_x",
+        "secret_code",
     ):
         assert key in auth_snapshot, key
 
@@ -226,6 +228,9 @@ def main() -> None:
     assert "auth_snapshot.wds_list" in wds_output
     assert "auth_snapshot.mode_x" in generator
     assert "auth_snapshot.wds_apply" in generator
+    assert "auth_snapshot.wps_pin" in generator
+    assert 'nvram_safe_get("secret_code")' not in generator
+    assert "test_wps_pin_snapshot_value_accepts_only_valid_factory_pins" in test
     assert 'nvram_wlan_get_int(is_aband,"mode_x")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"wdsapply_x")' not in generator_compact
     assert "nvram_wlan_get" not in wds_output

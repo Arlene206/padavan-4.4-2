@@ -372,6 +372,24 @@ test_wds_peer_list_is_only_required_for_explicit_bridge_modes(void)
     return 0;
 }
 
+static int
+test_wps_pin_snapshot_value_accepts_only_valid_factory_pins(void)
+{
+    CHECK(ralink_config_wps_pin_status("") == 0);
+    CHECK(ralink_config_wps_pin_status("1234") == 0);
+    CHECK(ralink_config_wps_pin_status("12345670") == 0);
+    CHECK(ralink_config_wps_pin_status("00000000") == 0);
+    CHECK(ralink_config_wps_pin_status("12345671") == EINVAL);
+    CHECK(ralink_config_wps_pin_status("123") == EINVAL);
+    CHECK(ralink_config_wps_pin_status("12345") == EINVAL);
+    CHECK(ralink_config_wps_pin_status("1234567") == EINVAL);
+    CHECK(ralink_config_wps_pin_status("123456789") == EINVAL);
+    CHECK(ralink_config_wps_pin_status("12A4") == EINVAL);
+    CHECK(ralink_config_wps_pin_status("1234\nInjected=1") == EINVAL);
+    CHECK(ralink_config_wps_pin_status(NULL) == EINVAL);
+    return 0;
+}
+
 int
 main(void)
 {
@@ -395,6 +413,7 @@ main(void)
     CHECK(test_wds_peer_count_is_bounded_by_web_ui_capacity() == 0);
     CHECK(test_wireless_mode_selectors_are_bounded() == 0);
     CHECK(test_wds_peer_list_is_only_required_for_explicit_bridge_modes() == 0);
+    CHECK(test_wps_pin_snapshot_value_accepts_only_valid_factory_pins() == 0);
     puts("Ralink checked auth, WEP and MAC ACL policy: PASS");
     return 0;
 }
