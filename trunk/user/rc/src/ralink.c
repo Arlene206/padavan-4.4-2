@@ -1332,10 +1332,38 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	fprintf(fp, "DefaultKeyID=%d\n", i_val);
 
 	sprintf(list, "%s_key%d", prefix, i_val);
-	if ((strlen(nvram_safe_get(list)) == 5) || (strlen(nvram_safe_get(list)) == 13))
-		nvram_wlan_set(is_aband, "key_type", "1");
-	else if ((strlen(nvram_safe_get(list)) == 10) || (strlen(nvram_safe_get(list)) == 26))
-		nvram_wlan_set(is_aband, "key_type", "0");
+	{
+		char *wep_key_value = NULL;
+		int read_result, read_errno, key_status;
+		int update_key_type = 0, key_type = 0;
+
+		errno = 0;
+		read_result = nvram_get_checked(list, &wep_key_value);
+		read_errno = errno;
+		key_status = ralink_config_wep_key_type_resolve(
+			read_result, read_errno, wep_key_value,
+			&update_key_type, &key_type);
+		if (key_status == 0 && update_key_type)
+			key_status = nvram_wlan_set_int_status(
+				is_aband, "key_type", key_type);
+		if (key_status != 0) {
+			int primary_status = key_status;
+
+			logmessage(LOGNAME,
+				   "cannot determine or publish Ralink WEP key type for %s (status=%d)",
+				   list, primary_status);
+			errno = primary_status;
+			ralink_config_discard_atomic(&fp, temp_path);
+			if (sku_transaction_active &&
+			    ralink_config_symlink_transaction_rollback(&sku_transaction) != 0) {
+				logmessage(LOGNAME,
+					   "wireless SKU rollback after WEP key read failure was incomplete (status=%d)",
+					   errno ? errno : EIO);
+			}
+			errno = primary_status;
+			return -1;
+		}
+	}
 
 	//Key1Type(0 -> Hex, 1->Ascii)
 	fprintf(fp, "Key%dType=%s\n", 1, nvram_wlan_get(is_aband, "key_type"));

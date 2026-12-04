@@ -50,6 +50,65 @@ test_null_output_is_rejected(void)
     return 0;
 }
 
+
+static int
+test_wep_key_type_resolve_detects_ascii_and_hex_lengths(void)
+{
+    int should_update = 0, key_type = -1;
+
+    CHECK(ralink_config_wep_key_type_resolve(
+        1, 0, "abcde", &should_update, &key_type) == 0);
+    CHECK(should_update == 1 && key_type == 1);
+    CHECK(ralink_config_wep_key_type_resolve(
+        1, 0, "abcdefghijklm", &should_update, &key_type) == 0);
+    CHECK(should_update == 1 && key_type == 1);
+    CHECK(ralink_config_wep_key_type_resolve(
+        1, 0, "0123456789", &should_update, &key_type) == 0);
+    CHECK(should_update == 1 && key_type == 0);
+    CHECK(ralink_config_wep_key_type_resolve(
+        1, 0, "01234567890123456789012345", &should_update, &key_type) == 0);
+    CHECK(should_update == 1 && key_type == 0);
+    return 0;
+}
+
+static int
+test_wep_key_type_resolve_preserves_absent_and_legacy_lengths(void)
+{
+    int should_update = 1, key_type = 1;
+
+    CHECK(ralink_config_wep_key_type_resolve(
+        0, 0, NULL, &should_update, &key_type) == 0);
+    CHECK(should_update == 0 && key_type == 0);
+    CHECK(ralink_config_wep_key_type_resolve(
+        1, 0, "12345678", &should_update, &key_type) == 0);
+    CHECK(should_update == 0 && key_type == 0);
+    return 0;
+}
+
+static int
+test_wep_key_type_resolve_fails_closed_on_backend_errors(void)
+{
+    int should_update = 1, key_type = 1;
+
+    CHECK(ralink_config_wep_key_type_resolve(
+        -1, EACCES, "abcde", &should_update, &key_type) == EACCES);
+    CHECK(should_update == 0 && key_type == 0);
+    CHECK(ralink_config_wep_key_type_resolve(
+        -1, 0, NULL, &should_update, &key_type) == EIO);
+    CHECK(should_update == 0 && key_type == 0);
+    CHECK(ralink_config_wep_key_type_resolve(
+        1, 0, NULL, &should_update, &key_type) == EIO);
+    CHECK(should_update == 0 && key_type == 0);
+    CHECK(ralink_config_wep_key_type_resolve(
+        2, 0, "abcde", &should_update, &key_type) == EIO);
+    CHECK(should_update == 0 && key_type == 0);
+    CHECK(ralink_config_wep_key_type_resolve(
+        1, 0, "abcde", NULL, &key_type) == EINVAL);
+    CHECK(ralink_config_wep_key_type_resolve(
+        1, 0, "abcde", &should_update, NULL) == EINVAL);
+    return 0;
+}
+
 int
 main(void)
 {
@@ -57,6 +116,9 @@ main(void)
     CHECK(test_router_mode_enables_mii_vlan() == 0);
     CHECK(test_unknown_mode_fails_closed_and_clears_output() == 0);
     CHECK(test_null_output_is_rejected() == 0);
-    puts("Ralink MII checked router-mode VLAN policy: PASS");
+    CHECK(test_wep_key_type_resolve_detects_ascii_and_hex_lengths() == 0);
+    CHECK(test_wep_key_type_resolve_preserves_absent_and_legacy_lengths() == 0);
+    CHECK(test_wep_key_type_resolve_fails_closed_on_backend_errors() == 0);
+    puts("Ralink MII and checked WEP key-type policy: PASS");
     return 0;
 }

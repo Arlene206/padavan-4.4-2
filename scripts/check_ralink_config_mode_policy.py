@@ -83,6 +83,26 @@ def main() -> None:
     assert generator.count("sku_transaction_active = 1;") == 2
 
 
+
+    wep_start = generator.index('sprintf(list, "%s_key%d", prefix, i_val);')
+    wep_end = generator.index("//Key1Type", wep_start)
+    wep_block = generator[wep_start:wep_end]
+    wep_compact = "".join(wep_block.split())
+    assert "nvram_get_checked(list,&wep_key_value)" in wep_compact
+    assert "ralink_config_wep_key_type_resolve(" in wep_compact
+    assert 'nvram_wlan_set_int_status(is_aband,"key_type",key_type)' in wep_compact
+    assert "nvram_safe_get(list)" not in wep_compact
+    assert "nvram_wlan_set(is_aband,\"key_type\"" not in wep_compact
+    assert wep_compact.index("nvram_get_checked(list,&wep_key_value)") < wep_compact.index("ralink_config_wep_key_type_resolve(")
+    assert wep_compact.index("ralink_config_wep_key_type_resolve(") < wep_compact.index("if(key_status!=0)")
+    assert wep_compact.index("if(key_status!=0)") < wep_compact.index("nvram_wlan_set_int_status")
+    assert "ralink_config_discard_atomic(&fp,temp_path)" in wep_compact
+    assert "ralink_config_symlink_transaction_rollback(&sku_transaction)" in wep_compact
+    assert "ralink_config_wep_key_type_resolve" in policy
+    assert "test_wep_key_type_resolve_fails_closed_on_backend_errors" in test
+    assert "test_wep_key_type_resolve_detects_ascii_and_hex_lengths" in test
+    assert "test_wep_key_type_resolve_preserves_absent_and_legacy_lengths" in test
+
     mode_read = "ap_mode_status = get_ap_mode_status(&is_ap_mode);"
     mode_resolve = "ralink_config_mii_vlan_enabled_status("
     mode_error = "if (ap_mode_status != 0)"
