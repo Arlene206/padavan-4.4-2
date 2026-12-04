@@ -1831,9 +1831,189 @@ static int vlan_accept_port_mode(u32 accept_mode, u32 port_mask)
 	return first_error;
 }
 
+struct esw_vlan_create_port_snapshot {
+	u32 port_id;
+	u32 pvid;
+	u32 pvc;
+};
+
+struct esw_vlan_create_context {
+	u32 vid;
+	u32 priority;
+	u32 fid;
+	u32 member_mask;
+	u32 untag_mask;
+	int set_port_vid;
+	int pool_was_set;
+	u32 previous_vawd1;
+	u32 previous_vawd2;
+	int previous_vlan_valid;
+	u32 port_count;
+	struct esw_vlan_create_port_snapshot ports[ESW_PORT_ID_MAX + 1];
+};
+
+static int
+esw_vlan_create_snapshot(void *context)
+{
+	struct esw_vlan_create_context *snapshot = context;
+	struct esw_vlan_create_port_snapshot *port;
+	u32 i;
+	int status;
+
+	status = mtk_esw_vlan_entry_snapshot(
+		REG_ESW_VLAN_VAWD1, REG_ESW_VLAN_VAWD2, REG_ESW_VLAN_VTCR,
+		snapshot->vid, &snapshot->previous_vawd1,
+		&snapshot->previous_vawd2, &snapshot->previous_vlan_valid,
+		&mtk_esw_link_mode_io, NULL);
+	if (status != 0)
+		return status;
+
+	snapshot->pool_was_set = test_bit(snapshot->vid, g_vlan_pool) ? 1 : 0;
+	snapshot->port_count = 0;
+	for (i = 0; i <= ESW_PORT_ID_MAX; ++i) {
+		if (!(snapshot->member_mask & (1U << i)))
+			continue;
+
+		port = &snapshot->ports[snapshot->port_count];
+		port->port_id = i;
+		if (snapshot->set_port_vid) {
+			status = esw_reg_read_checked(
+				REG_ESW_PORT_PPBV1_P0 + 0x100U * i,
+				&port->pvid);
+			if (status != 0)
+				return status;
+		}
+		status = esw_reg_read_checked(
+			REG_ESW_PORT_PVC_P0 + 0x100U * i, &port->pvc);
+		if (status != 0)
+			return status;
+		snapshot->port_count++;
+	}
+
+	return 0;
+}
+
+static int
+esw_vlan_create_apply_vlan(void *context)
+{
+	struct esw_vlan_create_context *snapshot = context;
+
+	return esw_vlan_set(snapshot->vid, 0, snapshot->member_mask,
+			    snapshot->untag_mask, 0, snapshot->fid);
+}
+
+static int
+esw_vlan_create_apply_ports(void *context)
+{
+	struct esw_vlan_create_context *snapshot = context;
+	struct esw_vlan_create_port_snapshot *port;
+	u32 index;
+	int status;
+
+	for (index = 0; index < snapshot->port_count; ++index) {
+		port = &snapshot->ports[index];
+		if (!(snapshot->untag_mask & (1U << port->port_id))) {
+			status = esw_port_attrib_set(
+				port->port_id, PORT_ATTRIBUTE_USER);
+		} else {
+			if (snapshot->set_port_vid) {
+				status = esw_vlan_pvid_set(
+					port->port_id, snapshot->vid,
+					snapshot->priority);
+				if (status != 0)
+					return status;
+			}
+			status = esw_port_attrib_set(
+				port->port_id, PORT_ATTRIBUTE_TRANSPARENT);
+		}
+		if (status != 0)
+			return status;
+	}
+
+	return 0;
+}
+
+static int
+esw_vlan_create_restore_ports(void *context)
+{
+	struct esw_vlan_create_context *snapshot = context;
+	struct esw_vlan_create_port_snapshot *port;
+	u32 index;
+	int status;
+	int first_error = 0;
+
+	for (index = snapshot->port_count; index > 0; --index) {
+		port = &snapshot->ports[index - 1U];
+		if (snapshot->set_port_vid) {
+			status = esw_reg_write_checked(
+				REG_ESW_PORT_PPBV1_P0 + 0x100U * port->port_id,
+				port->pvid);
+			first_error = mtk_esw_first_error(first_error, status);
+		}
+		status = esw_reg_write_checked(
+			REG_ESW_PORT_PVC_P0 + 0x100U * port->port_id,
+			port->pvc);
+		first_error = mtk_esw_first_error(first_error, status);
+	}
+
+	return first_error;
+}
+
+static int
+esw_vlan_create_restore_vlan(void *context)
+{
+	struct esw_vlan_create_context *snapshot = context;
+	int status;
+
+	if (snapshot->previous_vlan_valid) {
+		status = mtk_esw_vlan_entry_apply(
+			REG_ESW_VLAN_VAWD1, REG_ESW_VLAN_VAWD2,
+			REG_ESW_VLAN_VTCR, snapshot->vid,
+			snapshot->previous_vawd1, snapshot->previous_vawd2,
+			&mtk_esw_link_mode_io, NULL);
+	} else {
+		status = esw_write_vtcr(2U, snapshot->vid);
+	}
+
+	if (status != 0) {
+		/* Keep the VID visible for follow-up cleanup; VID 1 is reserved from bulk reset. */
+		set_bit(snapshot->vid, g_vlan_pool);
+		return status;
+	}
+
+	if (snapshot->pool_was_set)
+		set_bit(snapshot->vid, g_vlan_pool);
+	else
+		clear_bit(snapshot->vid, g_vlan_pool);
+
+	return 0;
+}
+
+static void
+esw_vlan_create_rollback_failed(void *context, int port_status,
+				int vlan_status)
+{
+	struct esw_vlan_create_context *snapshot = context;
+
+	set_bit(snapshot->vid, g_vlan_pool);
+	pr_err("%s: VLAN create rollback incomplete (vid=%u, ports=%d, table=%d); retaining VID in the software pool for follow-up cleanup\n",
+	       MTK_ESW_DEVNAME, snapshot->vid, port_status, vlan_status);
+}
+
+static const struct mtk_esw_vlan_create_transaction_io
+esw_vlan_create_transaction_ops = {
+	esw_vlan_create_snapshot,
+	esw_vlan_create_apply_vlan,
+	esw_vlan_create_apply_ports,
+	esw_vlan_create_restore_ports,
+	esw_vlan_create_restore_vlan,
+	esw_vlan_create_rollback_failed
+};
+
 static int vlan_create_entry(u32 vlan4k_info, u32 vlan4k_mask, int set_port_vid)
 {
-	u32 i, cvid, prio, fid;
+	struct esw_vlan_create_context snapshot;
+	u32 cvid, prio, fid;
 	u32 mask_member, mask_untag;
 	int status;
 
@@ -1856,28 +2036,18 @@ static int vlan_create_entry(u32 vlan4k_info, u32 vlan4k_mask, int set_port_vid)
 	if (cvid < 1)
 		cvid = 1;
 
-	/* Do not touch per-port state unless the VLAN table write succeeds. */
-	status = esw_vlan_set(cvid, 0, mask_member, mask_untag, 0, fid);
+	memset(&snapshot, 0, sizeof(snapshot));
+	snapshot.vid = cvid;
+	snapshot.priority = prio;
+	snapshot.fid = fid;
+	snapshot.member_mask = mask_member;
+	snapshot.untag_mask = mask_untag;
+	snapshot.set_port_vid = set_port_vid;
+
+	status = mtk_esw_vlan_create_transaction(
+		&esw_vlan_create_transaction_ops, &snapshot);
 	if (status != 0)
 		return status;
-
-	/* set ports attrib */
-	for (i = 0; i <= ESW_PORT_ID_MAX; i++) {
-		if (!((1u << i) & mask_member))
-			continue;
-		if (!((1u << i) & mask_untag)) {
-			status = esw_port_attrib_set(i, PORT_ATTRIBUTE_USER);
-		} else {
-			if (set_port_vid) {
-				status = esw_vlan_pvid_set(i, cvid, prio);
-				if (status != 0)
-					return status;
-			}
-			status = esw_port_attrib_set(i, PORT_ATTRIBUTE_TRANSPARENT);
-		}
-		if (status != 0)
-			return status;
-	}
 
 	printk("%s - create vlan %s: vid=[%d], prio=[%d], member=[0x%02X], untag=[0x%02X], fid=[%d]\n",
 			MTK_ESW_DEVNAME, (set_port_vid) ? "ports" : "entry", cvid, prio, mask_member, mask_untag, fid);

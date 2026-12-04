@@ -3746,9 +3746,44 @@ jobs:
           assert "vid <= 4094U" in policy
           assert "test_vlan_entry_info_rejects_reserved_fields();" in test
           assert "mtk_esw_vlan_entry_info_is_valid(0x00000FFFU)" in test
-          assert "status = esw_port_attrib_set(" in vlan_create
-          assert "status = esw_vlan_pvid_set(" in vlan_create
-          assert "return status;" in vlan_create
+          vlan_snapshot = source.split(
+              "static int esw_vlan_create_snapshot(", 1
+          )[1].split("static int esw_vlan_create_apply_vlan(", 1)[0]
+          assert "mtk_esw_vlan_entry_snapshot(" in vlan_snapshot
+          assert "esw_reg_read_checked(" in vlan_snapshot
+          assert "REG_ESW_PORT_PPBV1_P0" in vlan_snapshot
+          assert "REG_ESW_PORT_PVC_P0" in vlan_snapshot
+
+          vlan_port_apply = source.split(
+              "static int esw_vlan_create_apply_ports(", 1
+          )[1].split("static int esw_vlan_create_restore_ports(", 1)[0]
+          assert "status = esw_port_attrib_set(" in vlan_port_apply
+          assert "status = esw_vlan_pvid_set(" in vlan_port_apply
+          assert "return status;" in vlan_port_apply
+
+          vlan_port_restore = source.split(
+              "static int esw_vlan_create_restore_ports(", 1
+          )[1].split("static int esw_vlan_create_restore_vlan(", 1)[0]
+          assert "for (index = snapshot->port_count; index > 0; --index)" in vlan_port_restore
+          assert "esw_reg_write_checked(" in vlan_port_restore
+          assert "mtk_esw_first_error(first_error, status)" in vlan_port_restore
+
+          vlan_restore = source.split(
+              "static int esw_vlan_create_restore_vlan(", 1
+          )[1].split("static void esw_vlan_create_rollback_failed(", 1)[0]
+          assert "mtk_esw_vlan_entry_apply(" in vlan_restore
+          assert "esw_write_vtcr(2U, snapshot->vid)" in vlan_restore
+          assert "snapshot->pool_was_set" in vlan_restore
+          assert "set_bit(snapshot->vid, g_vlan_pool)" in vlan_restore
+
+          vlan_transaction = policy.split(
+              "mtk_esw_vlan_create_transaction(", 1
+          )[1].split("/*", 1)[0]
+          assert vlan_transaction.index("ops->snapshot(context)") < vlan_transaction.index("ops->apply_vlan(context)")
+          assert vlan_transaction.index("ops->apply_vlan(context)") < vlan_transaction.index("ops->apply_ports(context)")
+          assert vlan_transaction.index("ops->restore_ports(context)") < vlan_transaction.index("ops->restore_vlan(context)")
+          assert "test_vlan_create_transaction_restores_ports_then_table_on_partial_port_failure();" in test
+          assert "test_vlan_entry_snapshot_propagates_each_mdio_failure();" in test
 
           bridge = source.split("static int change_bridge_mode", 1)[1].split(
               "static int vlan_accept_port_mode", 1
@@ -3834,12 +3869,13 @@ jobs:
           vlan_create = source.split("static int vlan_create_entry", 1)[1].split(
               "static int change_port_link_mode_uapi", 1
           )[0]
-          vlan_table_status_at = vlan_create.index("status = esw_vlan_set(")
-          vlan_error_gate = vlan_create.index("if (status != 0)", vlan_table_status_at)
-          vlan_error_return = vlan_create.index("return status;", vlan_error_gate)
-          port_setup = vlan_create.index("esw_port_attrib_set(", vlan_error_return)
-          assert vlan_table_status_at < vlan_error_gate < vlan_error_return < port_setup
-          assert vlan_create.rfind("return 0;") > port_setup
+          assert "mtk_esw_vlan_create_transaction(" in vlan_create
+          assert "esw_vlan_create_transaction_ops" in vlan_create
+          assert "esw_vlan_create_snapshot" in source
+          assert "esw_vlan_create_apply_vlan" in source
+          assert "esw_vlan_create_apply_ports" in source
+          assert "esw_vlan_create_restore_ports" in source
+          assert "esw_vlan_create_restore_vlan" in source
           assert "ioctl_result = esw_vlan_reset_table();" in ioctl_source
           assert "ioctl_result = vlan_create_entry(uint_param, uint_value, 1);" in ioctl_source
           assert "ioctl_result = vlan_create_entry(uint_param, uint_value, 0);" in ioctl_source

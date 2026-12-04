@@ -1,3 +1,10 @@
+## 2026-12-03 — Roll back partial MTK ESW VLAN-create operations
+
+- `vlan_create_entry()` published the VLAN table row, then changed each member port's PVID/PVC attributes. A later MDIO failure returned immediately, leaving already-updated ports and the new VLAN row active even though the ioctl reported failure.
+- Added a checked VTCR RD_VID snapshot (including the hardware INVALID flag), plus pre-mutation snapshots of each affected port's PVID/PVC registers and the previous VLAN-pool bit. The create path now runs as snapshot → VLAN commit → port configuration.
+- Any port-stage failure restores affected ports in reverse order and then restores the previous VLAN row (or clears a previously absent row). Rollback continues after individual repair failures, preserves the original operation error, logs incomplete recovery, and retains the VID in the software pool as a cleanup marker (reserved VID 1 is excluded from the bulk reset loop and may require manual recovery).
+- Added host tests for valid/absent VLAN readback, timeout and every MDIO failure stage, successful transaction ordering, VLAN-write failure recovery, partial port failure recovery, rollback failure reporting, and snapshot failure with no mutation. Exact-head Switch CLI Actions will validate the kernel policy test and source integration; hardware/firmware L3 and physical L4 are not inferred.
+
 ## 2026-12-03 — Bound RTL8367 storm-rate selectors before ioctl
 
 - The RTL8367 kernel driver defines an inclusive storm-control input range of 0..1024 Mbps and rejects values above 1024. Its four control handlers otherwise receive the unsigned user value unchanged; the RC API had no matching pre-ioctl validation.

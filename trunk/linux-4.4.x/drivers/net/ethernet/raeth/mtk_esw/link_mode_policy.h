@@ -186,6 +186,8 @@ mtk_esw_jumbo_frames_apply(unsigned int reg, int enabled,
 #define MTK_ESW_VLAN_TABLE_BUSY_MASK       (1U << 31)
 #define MTK_ESW_VLAN_TABLE_POLL_LIMIT      200U
 #define MTK_ESW_VLAN_TABLE_POLL_DELAY_US   100U
+#define MTK_ESW_VLAN_TABLE_INVALID_MASK     (1U << 16)
+#define MTK_ESW_VLAN_ENTRY_VALID_MASK       (1U << 0)
 
 /* A failed status read is UNKNOWN, never proof that the table is idle. */
 static inline int
@@ -262,6 +264,71 @@ mtk_esw_vlan_table_write(unsigned int vtcr_reg, unsigned int command,
 
 
 /*
+ * Read the previous VLAN row before replacement. VTCR function zero is
+ * RD_VID; the hardware INVALID flag and VAWD1.VALID both fail closed.
+ */
+static inline int
+mtk_esw_vlan_entry_snapshot(unsigned int vawd1_reg, unsigned int vawd2_reg,
+			    unsigned int vtcr_reg, unsigned int vid,
+			    unsigned int *vawd1, unsigned int *vawd2,
+			    int *entry_valid,
+			    const struct mtk_esw_link_mode_io *io, void *context)
+{
+	unsigned int vtcr_value = 0;
+	unsigned int poll;
+	int status;
+
+	if (!vawd1 || !vawd2 || !entry_valid || !io || !io->read ||
+	    !io->write || !io->delay_us || vid > 4095U)
+		return -EINVAL;
+
+	*vawd1 = 0U;
+	*vawd2 = 0U;
+	*entry_valid = 0;
+
+	status = io->write(context, MTK_ESW_MAC_TABLE_PHY, vtcr_reg,
+			   vid | MTK_ESW_VLAN_TABLE_BUSY_MASK);
+	if (status != 0)
+		return mtk_esw_link_mode_io_error(status);
+
+	for (poll = 0; poll < MTK_ESW_VLAN_TABLE_POLL_LIMIT; ++poll) {
+		io->delay_us(context, MTK_ESW_VLAN_TABLE_POLL_DELAY_US);
+		vtcr_value = 0U;
+		status = io->read(context, MTK_ESW_MAC_TABLE_PHY, vtcr_reg,
+				  &vtcr_value);
+		if (status != 0)
+			return mtk_esw_link_mode_io_error(status);
+		if (!(vtcr_value & MTK_ESW_VLAN_TABLE_BUSY_MASK))
+			break;
+	}
+
+	if (poll == MTK_ESW_VLAN_TABLE_POLL_LIMIT)
+		return -ETIMEDOUT;
+
+	if (vtcr_value & MTK_ESW_VLAN_TABLE_INVALID_MASK)
+		return 0;
+
+	status = io->read(context, MTK_ESW_MAC_TABLE_PHY, vawd1_reg, vawd1);
+	if (status != 0)
+		return mtk_esw_link_mode_io_error(status);
+
+	status = io->read(context, MTK_ESW_MAC_TABLE_PHY, vawd2_reg, vawd2);
+	if (status != 0) {
+		*vawd1 = 0U;
+		return mtk_esw_link_mode_io_error(status);
+	}
+
+	*entry_valid = ((*vawd1 & MTK_ESW_VLAN_ENTRY_VALID_MASK) != 0U);
+	if (!*entry_valid) {
+		*vawd1 = 0U;
+		*vawd2 = 0U;
+	}
+
+	return 0;
+}
+
+
+/*
  * A VLAN entry is not published until both data words and the VTCR command
  * complete successfully. A failed stage stops subsequent writes so callers
  * can retain their software pool state and retry the entry.
@@ -286,6 +353,58 @@ mtk_esw_vlan_entry_apply(unsigned int vawd1_reg, unsigned int vawd2_reg,
 		return mtk_esw_link_mode_io_error(status);
 
 	return mtk_esw_vlan_table_write(vtcr_reg, 1U, vid, io, context);
+}
+
+
+/*
+ * Create VLAN state atomically from the caller's point of view: snapshot,
+ * write the row, then configure ports. Any partial port failure restores both.
+ */
+struct mtk_esw_vlan_create_transaction_io {
+	int (*snapshot)(void *context);
+	int (*apply_vlan)(void *context);
+	int (*apply_ports)(void *context);
+	int (*restore_ports)(void *context);
+	int (*restore_vlan)(void *context);
+	void (*rollback_failed)(void *context, int port_status, int vlan_status);
+};
+
+static inline int
+mtk_esw_vlan_create_transaction(
+	const struct mtk_esw_vlan_create_transaction_io *ops, void *context)
+{
+	int status;
+	int port_restore_status;
+	int vlan_restore_status;
+
+	if (!ops || !ops->snapshot || !ops->apply_vlan || !ops->apply_ports ||
+	    !ops->restore_ports || !ops->restore_vlan || !ops->rollback_failed)
+		return -EINVAL;
+
+	status = ops->snapshot(context);
+	if (status != 0)
+		return mtk_esw_link_mode_io_error(status);
+
+	status = ops->apply_vlan(context);
+	if (status != 0) {
+		vlan_restore_status = ops->restore_vlan(context);
+		if (vlan_restore_status != 0)
+			ops->rollback_failed(context, 0, vlan_restore_status);
+		return mtk_esw_link_mode_io_error(status);
+	}
+
+	status = ops->apply_ports(context);
+	if (status == 0)
+		return 0;
+
+	/* Continue the table repair even when one or more port repair writes fail. */
+	port_restore_status = ops->restore_ports(context);
+	vlan_restore_status = ops->restore_vlan(context);
+	if (port_restore_status != 0 || vlan_restore_status != 0)
+		ops->rollback_failed(context, port_restore_status,
+				     vlan_restore_status);
+
+	return mtk_esw_link_mode_io_error(status);
 }
 
 
