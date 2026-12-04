@@ -513,7 +513,7 @@ ejected_mount_parser = body(ejected_policy, "storage_ejected_parse_mount_line(")
 ejected_swap_parser = body(ejected_policy, "storage_ejected_parse_swap_line(")
 ejected_partition_parser = body(ejected_policy, "storage_ejected_parse_partition_line(")
 ejected_partition_stage = body(storage, "storage_stage_ejected_partitions(")
-require("return 2;" in ejected_partition_parser and
+require("? 2 : -1;" in ejected_partition_parser and
         "if (parse_status == 2)" in ejected_partition_stage and
         "if (!header_seen)" in ejected_partition_stage and
         "storage_ejected_partition_inventory_complete(" in ejected_partition_stage,
