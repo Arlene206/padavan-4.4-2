@@ -238,17 +238,18 @@ for start_marker, end_marker, launcher, enable_guard, service_name, presence_cal
     if start_marker == "int run_dms(int force_rescan)":
         dms_enable_read = 'storage_read_string_status( "apps_dms", apps_enabled, sizeof(apps_enabled));'
         assert dms_enable_read in normalized_start
-        enable_gate = normalized_start.index('strcmp(apps_enabled, "1")')
+        enabled_gate = normalized_start.index('strcmp(apps_enabled, "1")')
     else:
         assert "if (!service_enabled)" in start_body
         assert normalized_start.index("storage_service_enabled_status(") < normalized_start.index("if (enable_status != 0)")
-        enable_gate = normalized_start.index("if (!service_enabled)")
-    process_scan = normalized_start.index("process_state = " + presence_call + ";", enable_gate)
+        enabled_gate = normalized_start.index("if (!service_enabled)")
+    enable_error = normalized_start.index("if (enable_status != 0)")
+    process_scan = normalized_start.index("process_state = " + presence_call + ";", enabled_gate)
     running_gate = normalized_start.index("if (process_state == PROCESS_PRESENCE_RUNNING)", process_scan)
     unknown_gate = normalized_start.index("if (process_state != PROCESS_PRESENCE_ABSENT)", running_gate)
     support_check = normalized_start.index("storage_daemon_binary_support_status(", unknown_gate)
-    launcher_at = normalized_start.index(launcher)
-    assert enable_gate < process_scan < running_gate < unknown_gate < support_check < launcher_at
+    launcher_at = normalized_start.index(launcher, support_check)
+    assert enable_error < enabled_gate < process_scan < running_gate < unknown_gate < support_check < launcher_at
     assert "if (!is_" + suffix + "_support())" not in normalized_start
     assert "int launch_status;" in start_body
     start_result_call = "storage_log_daemon_start_result( apps_name, launch_status,"
@@ -265,6 +266,7 @@ dms_compact = "".join(dms_body.split())
 dms_enable_read = 'storage_read_string_status("apps_dms",apps_enabled,sizeof(apps_enabled))'
 dms_enable_error = "if(enable_status!=0)"
 dms_enable_match = 'if(strcmp(apps_enabled,"1")!=0)'
+dms_enable_failure_return = "returnenable_status;"
 dms_process_scan = "process_state=is_dms_run();"
 dms_running_gate = "if(process_state==PROCESS_PRESENCE_RUNNING)"
 dms_unknown_gate = "if(process_state!=PROCESS_PRESENCE_ABSENT)"
@@ -272,8 +274,9 @@ dms_support_check = "storage_daemon_binary_support_status("
 assert dms_enable_read in dms_compact
 assert dms_enable_error in dms_compact
 assert dms_enable_match in dms_compact
-assert "returnenable_status;" in dms_compact
+assert dms_enable_failure_return in dms_compact
 assert dms_compact.index(dms_enable_read) < dms_compact.index(dms_enable_error) < dms_compact.index(dms_enable_match)
+assert dms_compact.index(dms_enable_failure_return) < dms_compact.index(dms_process_scan)
 assert dms_compact.index(dms_enable_match) < dms_compact.index(dms_process_scan) < dms_compact.index(dms_running_gate) < dms_compact.index(dms_unknown_gate) < dms_compact.index(dms_support_check)
 assert "is_dms_support()" not in dms_compact
 assert 'nvram_match("apps_dms","1")' not in dms_compact

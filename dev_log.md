@@ -1,3 +1,9 @@
+## 2026-12-04 — Align process-lifecycle storage contract with checked executable inspection
+
+- Exact-head process lifecycle run #47262916764 failed at `scripts/check_process_lifecycle_integration.py` line 237 because the checker still required the removed `if (!is_dms_support())` gate. The daemon process-inventory and stop-preflight changes were not the failure; the checker stopped before the remaining service assertions.
+- Updated the contract for MiniDLNA, Firefly, Transmission and Aria to require NVRAM enable validation, tri-state process inventory, checked executable inspection, then launch, and to reject legacy boolean support gates. The DMS-specific contract now verifies the same process-first order.
+- Checker-only correction; exact-head process lifecycle Actions rerun this source contract.
+
 ## 2026-12-04 — Align process-lifecycle integration contract with checked daemon startup
 
 - Exact-head process lifecycle run #47262916764 failed only in `scripts/check_process_lifecycle_integration.py`: its storage-daemon contract still demanded the removed `if (!is_dms_support())` and `if (!is_*_support())` gates. The process inventory and service-stop code had already passed the earlier steps.
