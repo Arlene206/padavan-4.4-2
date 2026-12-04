@@ -1,3 +1,13 @@
+## 2026-12-04 UTC — Ralink WEP and auth-selector fail-closed publication
+
+- WEP key type in `gen_ralink_config()` previously made three lossy `nvram_safe_get()` reads and ignored the `key_type` NVRAM write result. Replaced this with one `nvram_get_checked()`, a pure length resolver, and `nvram_wlan_set_int_status()`. Backend read/write errors discard the staged config and roll back any active SKU symlink transaction while preserving the primary error. Missing/unsupported lengths keep the legacy behavior.
+- Auth/encryption selection previously consumed lossy getters for `auth_mode`, `wpa_mode`, guest equivalents, `wep_x`, and both cipher selectors. A backend read error could look like an empty auth mode and leave the generator's default `OPEN/NONE` mode in the replacement file. Added a checked, bounded NVRAM transaction snapshot for all seven selectors and abort before opening/publishing the replacement config on read, parse, size or close failure. Missing optional keys retain historical empty/zero defaults.
+- Main commits: WEP source/policy/tests `8ec998d4c11728e72171652a8924c948bd2808f8`; WEP checker order correction `cb0cc5603cfe5a0036a6960d390f96f0349afe1c`; auth snapshot source/policy tests `e1c6370f08e45a01c64d26e6a5f4fa8d22504d3a`; checker-scope corrections `1b5e454f6087bbeb81db963aa7ca0f0221bcebc0` and `4a458dcee4cc10298b4ee2336786b74ac286e29a`.
+- Ralink regression #47444207060 is SUCCESS on exact current main `4a458dcee4cc10298b4ee2336786b74ac286e29a`; both GNU89 ASan/UBSan test binaries and the production source-contract checker passed.
+- Wireless #47443895161, NVRAM #47443895064, Process lifecycle #47443895135, Process inventory #47443895077, HTTPD #47443895141, AP/router #47443895123 and EEPROM/MTD #47443895181 all SUCCESS on product-source SHA `e1c637...`.
+- XY-C1 #47443895114 is still validating the exact `e1c637...` product tree: detector/prerequisites #40–42 PASS, Build #43 IN_PROGRESS at last poll, TRX #44 and artifact #45 PENDING.
+- Hardware/router L4 NOT VERIFIED.
+
 ## 2026-12-04 UTC — Snapshot AP-client reconnect selectors atomically
 
 - `reconnect_apcli()` previously read `wl_mode_x` / `rt_mode_x` and AutoConnect through independent NVRAM getters. A concurrent UI/config update could mix two configuration generations and choose reconnect behavior from an inconsistent mode/AutoConnect pair.

@@ -4,35 +4,34 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-04 UTC
 
-- Main at this checkpoint: `c3a4dc32273c43ebb8b426bb897fa20dd1f6e32f`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; it remains untouched.
-- Product-source slice: AP-client WAN/startup identity and WISP selectors are captured from one checked NVRAM generation. The additional reconnect path now captures mode + AutoConnect under one NVRAM transaction, avoiding mixed-generation reconnect decisions.
-- Reconnect fix: `3ea2ea9570d0c223a1e518492e6d63af189b464b` adds `wireless_apcli_reconnect_snapshot_status()` and a pure `wireless_apcli_reconnect_snapshot_resolve()`. It keeps the existing interface probe ordering, reads AutoConnect only for APCLI modes, skips the RT3352 MII 2.4 GHz AutoConnect field as before, checks transaction close, preserves the first read error and clears outputs on failure. Follow-up `c3a4dc32273c43ebb8b426bb897fa20dd1f6e32f` restores the pre-existing `wireless_apcli_snapshot_text()` helper and aligns the static source contract; current main contains both helpers.
-- Exact-head Actions for `c3a4dc32273c43ebb8b426bb897fa20dd1f6e32f`:
-  - Wireless radio state #47441803213: SUCCESS. Host GNU89 policy compile/run and reconnect source-contract step #8 both passed.
-  - NVRAM transaction boundary #47441802790: SUCCESS, including raw ioctl / kernel caller audit step #22.
-  - Process inventory #47441802761: SUCCESS.
-  - Process lifecycle regression #47441802854: SUCCESS.
-  - HTTPD security #47441802905: SUCCESS.
-  - AP/router checked-consumer #47441802779: SUCCESS.
-  - Wireless restart marker #47441802752: SUCCESS.
-  - Watchdog signal #47441802845 and iNIC signal #47441802907: SUCCESS.
-  - USB modem identity #47441802833: SUCCESS.
-  - AI handoff docs #47441802794 and workflow-size guard #47441802774: SUCCESS.
-  - XY-C1 firmware #47441802778: IN_PROGRESS on exact head `c3a4dc32273c43ebb8b426bb897fa20dd1f6e32f`; firmware input detector step #42 passed, Build XY-C1 step #43 is IN_PROGRESS, TRX #44 and artifact #45 are PENDING at last poll. Do not claim firmware L3 until Build, TRX and artifact all pass on this same source SHA.
-- Prior AP-client startup production SHA `e3d553bded9d94726a30b205fde7a7b67d3761a6` has its own XY-C1 run #47439871012 fully SUCCESS (Build #43, TRX #44, artifact #45). That result does not validate the newer reconnect source.
-- A source review of nearby WAN getters / lifecycle code found no additional confirmed defect suitable for an immediate safe patch; do not turn speculative legacy reads or telemetry-only behavior into source changes without caller-backed evidence.
-- Hardware/router L4 remains NOT VERIFIED. No physical-device result is claimed.
+- Current main: `4a458dcee4cc10298b4ee2336786b74ac286e29a`. Product-source commit: `e1c6370f08e45a01c64d26e6a5f4fa8d22504d3a`; the two later commits `1b5e454f6087bbeb81db963aa7ca0f0221bcebc0` and `4a458dcee4cc10298b4ee2336786b74ac286e29a` only corrected the Ralink source-contract checker.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
+- AP-client reconnect fix: `3ea2ea9570d0c223a1e518492e6d63af189b464b` adds a single-transaction mode + AutoConnect snapshot with output clearing and close-error handling; `c3a4dc32273c43ebb8b426bb897fa20dd1f6e32f` restores the pre-existing startup text-copy helper and aligns its source contract. Exact Wireless run #47441803213 passed on `c3a4dc...`.
+- Ralink WEP key-type fix: `8ec998d4c11728e72171652a8924c948bd2808f8` replaces repeated lossy safe-get calls with one checked read and checked NVRAM write. Backend failures abort config publication and roll back any active SKU symlink; missing/unsupported legacy lengths preserve the old behavior. The pure policy tests cover 5/13-character ASCII, 10/26-character hex, missing/unsupported values, backend failures and invalid results.
+- Ralink authentication fail-open fix: `e1c6370f08e45a01c64d26e6a5f4fa8d22504d3a` snapshots primary/guest auth mode, WPA mode, WEP flag and both cipher selectors under one NVRAM transaction before opening a replacement config. A read, parse, oversize-value or transaction-close failure aborts publication, preventing a lossy getter from turning a configured WPA/WEP state into the generator's OPEN/NONE fallback. Missing optional keys keep the legacy empty/zero defaults.
+- Follow-up checker-only commits: `1b5e454f6087bbeb81db963aa7ca0f0221bcebc0` and current `4a458dcee4cc10298b4ee2336786b74ac286e29a`; they correct the static source-contract checks for transaction helper scope and checker-local ordering.
+- Exact-head/current-source Actions:
+  - Ralink wireless configuration durability #47444207060: SUCCESS on exact current main `4a458dcee4cc10298b4ee2336786b74ac286e29a`. Both ASan/UBSan GNU89 host test binaries passed; Ralink auth/WEP policy output was `Ralink checked auth selectors and WEP key-type policy: PASS`; production source-contract checker passed.
+  - Wireless radio state #47443895161: SUCCESS on product-source SHA `e1c637...`.
+  - NVRAM transaction boundary #47443895064: SUCCESS on `e1c637...`.
+  - Process lifecycle regression #47443895135 and process inventory #47443895077: SUCCESS on `e1c637...`.
+  - HTTPD authentication/security #47443895141: SUCCESS on `e1c637...`.
+  - AP/router checked-consumer #47443895123: SUCCESS on `e1c637...`.
+  - EEPROM/MTD #47443895181: SUCCESS on `e1c637...`.
+  - XY-C1 Firmware Validation #47443895114: IN_PROGRESS on exact product-source SHA `e1c637...`. Host detector and prerequisite steps #40–42 passed; Build XY-C1 #43 was IN_PROGRESS at last check; TRX #44 and artifact upload #45 were PENDING. Do not claim firmware L3 until #43, #44 and #45 all succeed on this same source SHA.
+- The older APCLI startup source SHA `e3d553bded9d94726a30b205fde7a7b67d3761a6` had a separate XY-C1 full pass; it does not validate later reconnect/WEP/auth changes.
+- Hardware/router L4 remains NOT VERIFIED. No live-device behavior is claimed.
 
 ## Active task
 
-The outstanding validation gate is XY-C1 #47441802778 for the AP-client reconnect production source currently on main. Independently continue with a new caller-backed P1/P2 issue; do not repeat the already-passing wireless/NVRAM/process audits absent new evidence.
+Poll XY-C1 #47443895114 for product SHA `e1c637...`. Continue a new security review of the Ralink MAC allow/deny AccessPolicy generation in `gen_ralink_config()`: the current code still reads `macmode`, `macnum_x`, and `guest_macrule` through lossy getters. Establish whether a failed read can disable an intended allow/deny policy or empty the generated ACL, inspect how `mac_conv()` reports read errors, then implement a bounded checked snapshot + regression only with caller-backed proof. Do not make speculative changes to the external MAC conversion path.
 
 ## Exact next actions
 
-1. Poll XY-C1 #47441802778 on `c3a4dc32273c43ebb8b426bb897fa20dd1f6e32f`. Require Build #43, TRX #44 and artifact #45 all SUCCESS; inspect the exact failed job log and fix any real failure with a regression before claiming L3.
-2. Once that gate is resolved, continue with a distinct source-backed defect, prioritizing privileged file/config boundaries or service lifecycle paths not already covered by the completed exact-head suites.
-3. Keep the backup at `72f4f157a084f8184b9597ca5bf334b8080e5807` immutable. For each logical change, create all blobs and one complete tree, create one atomic commit, then update main only with `force=false` and the exact expected parent SHA.
-4. Refresh this file with the exact next SHA, test results, CI statuses and first next task at handoff. Hardware L4 remains open.
+1. Poll XY-C1 #47443895114. Require Build #43, TRX #44 and artifact #45 SUCCESS on `e1c637...`; inspect exact logs if any fail.
+2. Investigate MAC AccessPolicy / ACL fail-open semantics and `mac_conv()` error behavior. If confirmed, add checked reads and focused tests; if not, record the evidence and move to a different source-backed defect.
+3. Keep backup `72f4f157a084f8184b9597ca5bf334b8080e5807` immutable. For each logical change, create all blobs and one complete tree, create one atomic commit, then update main only with `force=false` and the exact expected parent SHA.
+4. Refresh this handoff with exact current main/product SHA, test results, CI status and one first next task. Hardware L4 remains open.
 
 ## Historical note
 
