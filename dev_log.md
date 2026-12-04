@@ -1,3 +1,13 @@
+## 2026-12-04 UTC — Snapshot AP-client reconnect selectors atomically
+
+- `reconnect_apcli()` previously read `wl_mode_x` / `rt_mode_x` and AutoConnect through independent NVRAM getters. A concurrent UI/config update could mix two configuration generations and choose reconnect behavior from an inconsistent mode/AutoConnect pair.
+- Added `wireless_apcli_reconnect_snapshot_status()` to read both selectors under one checked NVRAM transaction; AutoConnect remains a conditional read only for APCLI modes. The RT3352 MII 2.4 GHz path retains its legacy no-AutoConnect-read behavior. Transaction-close failure invalidates success and all outputs are cleared on failure.
+- Added pure GNU89 policy regression coverage for read-error propagation, output clearing, non-APCLI short-circuit, APCLI AutoConnect enabled/disabled, RT3352 MII skip and invalid arguments. Updated Wireless workflow source contract to verify transaction ordering and prohibit split getters in `reconnect_apcli()`.
+- Production/test commit: `3ea2ea9570d0c223a1e518492e6d63af189b464b`; immediate follow-up `c3a4dc32273c43ebb8b426bb897fa20dd1f6e32f` restores the existing startup text-copy helper and corrects stale reconnect checker expectations. Both commits are on main.
+- Exact current-head checks on `c3a4dc32273c43ebb8b426bb897fa20dd1f6e32f`: Wireless #47441803213 PASS; NVRAM audit #47441802790 PASS; Process inventory #47441802761 PASS; Process lifecycle #47441802854 PASS; HTTPD #47441802905 PASS; AP/router #47441802779 PASS; restart marker #47441802752 PASS; watchdog #47441802845 PASS; iNIC #47441802907 PASS; USB identity #47441802833 PASS; AI docs #47441802794 PASS; workflow-size guard #47441802774 PASS.
+- Exact-head XY-C1 #47441802778 has passed firmware-input detection and is still IN_PROGRESS at Build #43; TRX #44 and artifact upload #45 are pending. Earlier XY-C1 #47439871012 passed Build/TRX/artifact on the older APCLI startup SHA `e3d553bded9d94726a30b205fde7a7b67d3761a6`, not this reconnect change.
+- Hardware/router L4 NOT VERIFIED.
+
 ## 2026-12-04 UTC — Validate checked WAN interface before multicast sysctl writes
 
 - The IGMP/MLD sysctl path previously obtained its interface through `get_man_ifname()`, which is backed by `nvram_safe_get()` and hides backend errors as an empty interface name. It could proceed with an invalid `/proc/sys/net/.../conf//` target instead of reporting the NVRAM read failure.

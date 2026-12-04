@@ -4,34 +4,35 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-04 UTC
 
-- Last observed main before this handoff amendment: `57a05215bb08bc310b3603ce8f7f8b4020bd11fb`, a documentation-only descendant of the validated source/test base `3452751e4980df743736c22f5533c09ba04f7352`. This amendment itself advances main; re-fetch the live ref before any further writes. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; it remains untouched.
-- Current firmware-input source tip: `fbdb94a2a9c2175cd7e5227528fba4aaf681e4f9`. Descendants `583a2b7`, `7df0c03` and `3452751` update only checkers/tests; no firmware product source changed after `fbdb94a`.
-- Network sysctl / multicast fixes:
-  - `c2ec94b11b1b1841eeea3ab972a584877d6725db` snapshots `force_igmp` and conditional `force_mld` from one checked NVRAM transaction. The interface name is owned before later reads; legacy numeric defaults/ranges remain compatible, and real read errors fail closed.
-  - `fbdb94a2a9c2175cd7e5227528fba4aaf681e4f9` removes the remaining unchecked `get_man_ifname()` read from this path. It reads WAN unit 0 `ifname` through `get_wan_unit_value_copy_status()`, validates it with `wan_ifname_copy()`, then snapshots multicast selectors and writes sysctls. Empty, invalid, overlong, or unreadable interface configuration is rejected before a sysctl path is constructed.
-  - `96a6f62bfe010dde6d6067634f3effc33d989fd3` changes conntrack limit selection to checked NVRAM parsing, preserves historic defaults/ranges and caps the default to low-memory board limits.
-- Wireless WAN-selection fix: `f84a480fe8b502c6e09da312cec80d8c6fb177de` reads 2.4/5 GHz AP-client mode/radio/WISP/SSID from one NVRAM transaction. Conditional reads preserve legacy short-circuit behavior; a read or transaction-close error invalidates the selected interface. The policy regression covers each staged failure and the success/disabled cases.
-- Exact Actions:
-  - WAN route / network sysctl #47437007724: SUCCESS on exact main `3452751e4980df743736c22f5533c09ba04f7352`, including the checked interface source contract, multicast/conntrack regressions and interface-name validation tests.
-  - Process lifecycle inventory #47437007708: SUCCESS on exact main `3452751e4980df743736c22f5533c09ba04f7352`.
-  - NVRAM transaction boundary audit #47436364559: SUCCESS on firmware-source SHA `fbdb94a`.
-  - Firewall startup stability #47436364728: SUCCESS on firmware-source SHA `fbdb94a`.
-  - Wireless radio state #47435018655: SUCCESS on checker descendant `982d81c63b5c1351561e93be17eea396b7c60804`; WISP production source `f84a480` is unchanged in later trees.
-  - USB modem WDM/NDIS identity #47434625980: SUCCESS on descendant `ceb16e23a82e91c327164666808bb0f1be8b4f22`.
-  - XY-C1 #47436364582: still IN_PROGRESS on firmware-input SHA `fbdb94a`; Build #43 is IN_PROGRESS, TRX verification #44 and artifact upload #45 are PENDING. Do not claim product L3 until all three pass on that same product-source SHA.
-- Checker history: WAN route #47436364788 first failed because a source assertion did not normalize line wrapping; the C policy regression had already passed. The checker was corrected in `583a2b7`, and exact-head rerun #47436596026 passed. The interface-name tests added in `7df0c03` had an initially over-escaped C NUL literal, corrected in `3452751`; the new exact-head WAN route run #47437007724 passes.
-- Hardware/router L4 remains NOT VERIFIED. No live router behavior is claimed.
+- Main at this checkpoint: `c3a4dc32273c43ebb8b426bb897fa20dd1f6e32f`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; it remains untouched.
+- Product-source slice: AP-client WAN/startup identity and WISP selectors are captured from one checked NVRAM generation. The additional reconnect path now captures mode + AutoConnect under one NVRAM transaction, avoiding mixed-generation reconnect decisions.
+- Reconnect fix: `3ea2ea9570d0c223a1e518492e6d63af189b464b` adds `wireless_apcli_reconnect_snapshot_status()` and a pure `wireless_apcli_reconnect_snapshot_resolve()`. It keeps the existing interface probe ordering, reads AutoConnect only for APCLI modes, skips the RT3352 MII 2.4 GHz AutoConnect field as before, checks transaction close, preserves the first read error and clears outputs on failure. Follow-up `c3a4dc32273c43ebb8b426bb897fa20dd1f6e32f` restores the pre-existing `wireless_apcli_snapshot_text()` helper and aligns the static source contract; current main contains both helpers.
+- Exact-head Actions for `c3a4dc32273c43ebb8b426bb897fa20dd1f6e32f`:
+  - Wireless radio state #47441803213: SUCCESS. Host GNU89 policy compile/run and reconnect source-contract step #8 both passed.
+  - NVRAM transaction boundary #47441802790: SUCCESS, including raw ioctl / kernel caller audit step #22.
+  - Process inventory #47441802761: SUCCESS.
+  - Process lifecycle regression #47441802854: SUCCESS.
+  - HTTPD security #47441802905: SUCCESS.
+  - AP/router checked-consumer #47441802779: SUCCESS.
+  - Wireless restart marker #47441802752: SUCCESS.
+  - Watchdog signal #47441802845 and iNIC signal #47441802907: SUCCESS.
+  - USB modem identity #47441802833: SUCCESS.
+  - AI handoff docs #47441802794 and workflow-size guard #47441802774: SUCCESS.
+  - XY-C1 firmware #47441802778: IN_PROGRESS on exact head `c3a4dc32273c43ebb8b426bb897fa20dd1f6e32f`; firmware input detector step #42 passed, Build XY-C1 step #43 is IN_PROGRESS, TRX #44 and artifact #45 are PENDING at last poll. Do not claim firmware L3 until Build, TRX and artifact all pass on this same source SHA.
+- Prior AP-client startup production SHA `e3d553bded9d94726a30b205fde7a7b67d3761a6` has its own XY-C1 run #47439871012 fully SUCCESS (Build #43, TRX #44, artifact #45). That result does not validate the newer reconnect source.
+- A source review of nearby WAN getters / lifecycle code found no additional confirmed defect suitable for an immediate safe patch; do not turn speculative legacy reads or telemetry-only behavior into source changes without caller-backed evidence.
+- Hardware/router L4 remains NOT VERIFIED. No physical-device result is claimed.
 
 ## Active task
 
-XY-C1 #47436364582 is the only current product-build gate for the network/wireless source slice. Build #43 is active, TRX #44 and artifact #45 are pending. Continue independent source-backed work while it runs; the exact WAN route regression, process inventory, NVRAM audit and firewall host checks listed above are already complete and must not be repeated without a relevant source change.
+The outstanding validation gate is XY-C1 #47441802778 for the AP-client reconnect production source currently on main. Independently continue with a new caller-backed P1/P2 issue; do not repeat the already-passing wireless/NVRAM/process audits absent new evidence.
 
 ## Exact next actions
 
-1. Poll XY-C1 #47436364582 for Build #43, TRX #44 and artifact #45. On failure, inspect that exact job log and fix the production cause before triggering a new same-source build.
-2. Do not touch the frozen backup or re-audit the completed network/wireless slice. Continue with a new, reproducible P1/P2 source defect; prioritize privileged config/staging boundaries only where a concrete unsafe write or error-propagation defect is demonstrated.
-3. Keep each logical fix atomic and run the corresponding exact-SHA Actions. Pending jobs do not block independent work.
-4. Update this handoff and the module table after any new source/CI result. Hardware L4 remains open.
+1. Poll XY-C1 #47441802778 on `c3a4dc32273c43ebb8b426bb897fa20dd1f6e32f`. Require Build #43, TRX #44 and artifact #45 all SUCCESS; inspect the exact failed job log and fix any real failure with a regression before claiming L3.
+2. Once that gate is resolved, continue with a distinct source-backed defect, prioritizing privileged file/config boundaries or service lifecycle paths not already covered by the completed exact-head suites.
+3. Keep the backup at `72f4f157a084f8184b9597ca5bf334b8080e5807` immutable. For each logical change, create all blobs and one complete tree, create one atomic commit, then update main only with `force=false` and the exact expected parent SHA.
+4. Refresh this file with the exact next SHA, test results, CI statuses and first next task at handoff. Hardware L4 remains open.
 
 ## Historical note
 
