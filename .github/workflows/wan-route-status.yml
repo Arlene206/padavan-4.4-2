@@ -1486,19 +1486,38 @@ jobs:
           assert '#include "vpn_client_route_lease_file.h"' in vpn_client
           route_build = body(vpn_client, "static int\nvpn_client_route_lease_build_record(")
           route_build_compact = "".join(route_build.split())
+          snapshot_field_tokens = (
+              'fields[0].name="vpnc_dgw";',
+              'fields[1].name="vpnc_rnet";',
+              'fields[2].name="vpnc_rmsk";',
+              'fields[3].name="lan_ipaddr";',
+              'fields[4].name="lan_netmask";',
+          )
+          snapshot_field_positions = [
+              route_build_compact.index(token) for token in snapshot_field_tokens
+          ]
+          snapshot_pos = route_build_compact.index("status=vpn_client_nvram_copy_snapshot(")
+          assert snapshot_field_positions == sorted(snapshot_field_positions)
+          assert all(position < snapshot_pos for position in snapshot_field_positions)
           for token in (
               "vpn_client_callback_interface_is_valid(ifname)",
               "vpn_client_route_lease_ipv4_valid(gateway)",
-              'vpn_client_read_match_setting_checked("vpnc_dgw","1",0,&use_default_gateway)',
-              'vpn_client_read_string_setting_checked("vpnc_rnet",remote_network,sizeof(remote_network))',
-              'vpn_client_read_string_setting_checked("vpnc_rmsk",remote_netmask,sizeof(remote_netmask))',
-              'vpn_client_read_string_setting_checked("lan_ipaddr",local_address,sizeof(local_address))',
-              'vpn_client_read_string_setting_checked("lan_netmask",local_netmask,sizeof(local_netmask))',
-              "record->default_route=use_default_gateway?1U:0U",
+              "vpn_client_route_nvram_begin",
+              "vpn_client_route_nvram_get",
+              "vpn_client_route_nvram_end",
+              "status=vpn_client_nvram_copy_snapshot(",
+              "if(status!=0)",
+              'record->default_route=strcmp(default_gateway,"1")==0?1U:0U;',
+              "status=vpn_client_route_lease_remote_config_status(",
+              "if(!remote_configured)",
+              "status=vpn_client_route_lease_lan_config_status(",
               "is_same_subnet2(remote_network,local_address,remote_netmask,local_netmask)",
               "record->remote_route=1U",
           ):
               assert token in route_build_compact, token
+          snapshot_error_path = route_build_compact[snapshot_pos:route_build_compact.index("record->default_route")]
+          assert "errno=status;" in snapshot_error_path
+          assert "returnstatus;" in snapshot_error_path
           assert "nvram_safe_get(" not in route_build
           route_operation = body(vpn_client, "static int\nvpn_client_route_lease_system_operation(")
           assert "return route_add(" in route_operation
