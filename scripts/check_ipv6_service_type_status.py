@@ -99,11 +99,12 @@ us = up.index("stop_dhcp6c(", ue)
 assert ur < ue < us and "return status;" in up[ue:us]
 
 wan6_teardown_policy = (ROOT / "trunk/user/rc/src/wan6_teardown_policy.h").read_text()
+wan6_teardown_test = (ROOT / "trunk/user/rc/src/tests/wan6_teardown_policy.c").read_text()
 
 assert "wan6_lltd_restart_config_status(" in wan6_teardown_policy
 assert "wan6_lltd_restart_after_stop(" in wan6_teardown_policy
 assert "test_lltd_restart_configuration_is_fail_closed" in wan6_teardown_test
-assert "test_lltd_restart_requires_successful_prior_stop" in wan6_teardown_testwan6_teardown_test = (ROOT / "trunk/user/rc/src/tests/wan6_teardown_policy.c").read_text()
+assert "test_lltd_restart_requires_successful_prior_stop" in wan6_teardown_test
 down = function_body(wan6, "int wan6_down(char *wan_ifname, int unit)")
 down_compact = "".join(down.split())
 ds = down_compact.index("stop_dhcp6c(")

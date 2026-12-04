@@ -1,3 +1,8 @@
+## 2026-12-03 — Repair IPv6 source-checker test-file load order
+
+- Corrected the LLTD regression source-checker edit so `wan6_teardown_test` is loaded before its new assertions. The initial insertion had joined the test-file assignment to the last assertion; this is a checker-only repair, with no additional firmware source changes.
+- The follow-up exact-head IPv6 Actions run must validate the corrected Python checker and GNU89 policy test; the preceding `4b79fc6` run is not considered a PASS.
+
 ## 2026-12-03 — Snapshot LLTD restore intent before IPv6 teardown
 
 - `full_restart_ipv6()` stopped LLTD during IPv6 mode changes, then used legacy `nvram_match("lltd_enable", "1")` after other teardown/reconfiguration. A checked NVRAM read failure collapses to false, so a previously enabled LLTD daemon could remain stopped without an error.
