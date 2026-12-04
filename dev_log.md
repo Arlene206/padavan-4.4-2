@@ -1,3 +1,9 @@
+## 2026-12-04 — Isolate legacy wrapper lock tests from host /tmp ownership
+
+- The exact-head legacy wrapper workflow #47392165269 on MentoHUST source SHA 2fec93c failed at the first stale-PID test without a diagnostic. The wrapper acquires the real shared lifecycle lock before the stale-PID assertion. The helper intentionally requires its lock root to be owned by the calling UID, while hosted CI /tmp is a root-owned sticky directory; the test therefore failed at lock setup before exercising stale-PID behavior.
+- Give the test a private mode-0700 lock root under its own mktemp workspace and export PL_LIFECYCLE_LOCK_ROOT. This keeps the production lock ownership policy unchanged and makes the regression independent of host /tmp ownership.
+- MentoHUST Process lifecycle regression #47392165116 on exact source/test SHA 2fec93cc3025191a2fc75af1454982424f1bfd3d completed SUCCESS. XY-C1 #47392165092 on that same SHA was still building at last poll (TRX/artifact pending). Hardware L4 NOT VERIFIED.
+
 ## 2026-12-04 — Remove MentoHUST dependency on disabled BusyBox mktemp
 
 - The shared firmware BusyBox config explicitly has CONFIG_MKTEMP unset. MentoHUST's first-start config generation still called mktemp, and the existing auth regression deliberately restored the host PATH before MentoHUST because of that known gap. A clean first install could not generate its private config on the target.

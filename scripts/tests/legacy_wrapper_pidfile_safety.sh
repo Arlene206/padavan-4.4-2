@@ -9,7 +9,11 @@ MENTO_PIDFILE="$TEST_TMP/mentohust.pid"
 KILLALL_LOG="$TEST_TMP/killall.log"
 SCUT_LOG="$TEST_TMP/scutclient.log"
 START_LOG="$TEST_TMP/start-stop-daemon.log"
-mkdir -p "$TEST_BIN"
+LOCK_ROOT="$TEST_TMP/lifecycle-locks"
+mkdir -p "$TEST_BIN" "$LOCK_ROOT"
+chmod 700 "$LOCK_ROOT"
+PL_LIFECYCLE_LOCK_ROOT="$LOCK_ROOT"
+export PL_LIFECYCLE_LOCK_ROOT
 trap 'rm -rf "$TEST_TMP"' EXIT HUP INT TERM
 
 cat > "$TEST_BIN/killall" <<'MOCK'

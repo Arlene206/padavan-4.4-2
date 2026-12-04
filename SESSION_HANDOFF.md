@@ -1,28 +1,29 @@
 # Cross-session execution mandate
 
-Continue the same autonomous main-branch developer workflow. Startup recovery has already been completed this session; do not repeat audits. Prioritize source-backed fixes and focused regression tests. Each task uses one complete Git tree/commit and a non-force expected-SHA main update. Never force-push, create routine branches/PRs, or change the frozen backup. Re-fetch main before every write because other workers advance it concurrently.
+Continue the same autonomous main-branch developer workflow. Startup recovery is complete for this session; do not repeat broad audits. Prioritize source-backed fixes and focused tests. Each task uses one complete Git tree/commit and non-force expected-SHA main update. Never force-push, create routine branches/PRs, or change the frozen backup. Re-fetch main before each write because other workers advance it concurrently.
 
 ## Current state
 
-- Baseline parent for MentoHUST staging change: 20600dd853af3b349f62ae761b45fc9e40f2731f. Recent main-only fixes include Entware ash/bootstrap + its fixture corrections (de567f0, a19c76e, b5bd285, cfc6d95), Dropbear optional command removal and regression isolation (50d3bf5, fea59db), shared process-helper/Aria2/Transmission ash fixes (3f60174, 1319fac, 7d27b36), WireGuard PATH lookup (38e0b27), AdGuardHome ip6tables probing (21d8bfe), and Shadowsocks no-command compatibility (470bd20).
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807, unchanged and read-only.
-- Exact Process run #47390437501 on cfc6d95 completed SUCCESS; XY-C1 #47390437146 on the same SHA completed SUCCESS; Dropbear dedicated lifecycle #47390245275 on fea59db completed SUCCESS. These verify their recorded exact SHAs; no physical device testing.
-- The common BusyBox config trunk/configs/boards/busybox.config has CONFIG_MKTEMP unset. MentoHUST still used mktemp for its first-start plaintext config; auth_client_nvram_read_failure.sh previously restored the normal host PATH before MentoHUST, explicitly leaving this target-compatibility gap untested.
-- This commit replaces that dependency with exclusive private sibling staging and adds a no-mktemp regression; exact-head Process/XY-C1 results are pending.
-- Hardware/runtime L4 remains NOT VERIFIED.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged/read-only.
+- MentoHUST no-mktemp source fix is on main at 2fec93cc3025191a2fc75af1454982424f1bfd3d. It replaces mktemp with bounded exclusive mode-0700 sibling staging, creates mode-0600 config, keeps same-filesystem atomic rename, cleans staging on all handled paths, and refuses group/world-writable non-sticky config parents.
+- Exact Process lifecycle run #47392165116 on SHA 2fec93cc completed SUCCESS; its log confirms `SCUT and MentoHUST checked NVRAM reads fail closed and preserve absent-key behavior: PASS`. Process inventory #47392165605 also SUCCESS.
+- Exact XY-C1 run #47392165092 on the same source SHA was still building XY-C1 at last poll; TRX verification and artifact upload were pending. Do not claim L3 before all three pass on that exact SHA.
+- The separate legacy-wrapper workflow #47392165269 on 2fec93c failed before stale-PID checks completed. Diagnosis: its real lifecycle lock helper rejects root-owned `/tmp` when the CI user is unprivileged; the test had not configured a per-test lock root. The current commit sets a private owned mode-0700 directory via PL_LIFECYCLE_LOCK_ROOT; this correction needs exact-head workflow validation.
+- Earlier exact SHA validations: Entware Process #47390437501 and XY-C1 #47390437146 both SUCCESS on cfc6d95; Dropbear identity #47390245275 SUCCESS on fea59db; WireGuard lifecycle/security tests and current descendant checks recorded earlier in dev_log. These do not replace current-tip checks.
+- Hardware/runtime L4 has not been tested; keep NOT VERIFIED.
 
 ## Active task
 
-### MentoHUST first-start config staging
+### Legacy wrapper stale-PID fixture lock root
 
-Do not depend on the disabled mktemp applet. Create an exclusive same-parent private staging directory with bounded attempts, verify 0700, create the config mode 0600, atomically rename into place, and clean the staging directory. Reject a group/world-writable parent without sticky bit. The auth regression keeps the failing mktemp stub active for MentoHUST and checks both successful publication and unsafe-parent refusal.
+Give scripts/tests/legacy_wrapper_pidfile_safety.sh a private 0700 lock directory under its temporary root. The real helper deliberately insists the lock root belongs to the calling UID, so a host /tmp owned by root cannot be used by an unprivileged CI runner. Production lock policy is unchanged.
 
 ## Exact next actions
 
-1. Check exact-head Process run for MentoHUST source and auth_client_nvram_read_failure.sh; inspect the step/logs and fix any regression before calling it PASS.
-2. Check the same source-input SHA XY-C1 Build, TRX verification and artifact upload; claim L3 only if all three complete successfully on that SHA.
-3. Update the MentoHUST roadmap row only after exact-head regression evidence; then continue with another source-backed RC/network stability issue.
-4. Preserve the frozen backup and keep physical L4 NOT VERIFIED.
+1. Check exact-head legacy-wrapper-pidfile-safety workflow for the private lock-root fixture; inspect any further failures and fix the actual cause.
+2. Check XY-C1 #47392165092 on SHA 2fec93cc: require Build XY-C1, TRX output verification and artifact upload to all succeed on that same source SHA. Then update the MentoHUST roadmap status with exact evidence.
+3. Continue with a distinct production-source stability/compatibility defect; do not re-audit the already fixed ash process preflights.
+4. Preserve the frozen backup and keep hardware/runtime L4 NOT VERIFIED.
 
 
 ## Historical note
