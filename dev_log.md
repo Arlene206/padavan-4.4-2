@@ -1,3 +1,10 @@
+## 2026-12-04 — AP migration ash compatibility validated
+
+- The AP migration fixture initially failed on `49ef161` because POSIX `sh`/dash ignores operands supplied to the dot builtin. The production helper correctly requires exactly two positional arguments; the test now uses `set -- "$stored" "$template"` before sourcing the helper in both digest-present and digest-absent subshells.
+- Exact-head `85cfbf7c3d1a8e8f604c7194a5f84d6ea9710b1f`: HTTPD Authentication/Security #47404453631 PASS, including AP migration and every downstream security regression; Process lifecycle #47404453639 PASS, all 136 steps including AP migration step #101; Process inventory #47404453628 PASS; AI handoff #47404453942 PASS; MiniUPnP UDP #47404453626, NFQUEUE #47404453664, select #47404453638 and 802.1x #47404453603 PASS.
+- The earlier #47403929434 HTTPD and #47403929092 Process failures on `49ef161` are superseded by the corrected fixture and passing exact-head runs; keep the historical failure visible rather than relabeling it as a pass.
+- Main at this checkpoint: `85cfbf7c3d1a8e8f604c7194a5f84d6ea9710b1f`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. WireGuard XY-C1 #47403047399 is still running on `3af4c53` (Build active; TRX/artifact pending) and does not cover AP migrator changes. Hardware/router runtime L4 NOT VERIFIED.
+
 ## 2026-12-04 — Make AP migration no-command fixture POSIX-shell portable
 
 - HTTPD auth/security #47403929434 and Process lifecycle regression #47403929092 on `49ef161` both stopped in the AP migration regression after `sh -n` passed. The helper returned its documented argument-count status 2 because the test sourced it as `. "$helper" "$path" "$template"`; Ubuntu `/bin/sh` (dash) does not replace positional parameters from arguments to the dot builtin. That test-only call therefore passed zero arguments, while the real firmware invokes the helper as an executable with two arguments.

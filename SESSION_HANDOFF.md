@@ -4,23 +4,23 @@ Continue autonomous main-branch development; startup recovery is complete. Imple
 
 ## Current state
 
-- Main parent before AP migration test portability repair: `49ef161ee879a8653c67c0ba243290b0506f6b47`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
-- WireGuard `wg-quick` kernel/userspace fallback fix `3af4c53` passed exact workflow #47403047411, including syntax, private-config, parser, resolver-staging and five-case fallback tests with `command()` shadowed.
-- OpenVPN certificate ash fix and test correction are validated: exact OpenVPN workflow #47401935870 PASS on `a705ec95`; companion AI docs, UDP, NFQUEUE, select and 802.1x checks PASS. SCUT exact workflow #47401304695 PASS; Process inventory and companion regressions PASS. IAPP exact workflow #47399010821 PASS; XY-C1 #47399010722 Build/TRX/artifact all PASS (L3 for `a5301bb`).
-- AP stock-script migration ash compatibility production fix arrived on `49ef161`: it replaces `command -v sha256sum` with PATH executable lookup while preserving customized/symlinked files. HTTPD security #47403929434 and Process lifecycle regression #47403929092 both stopped at the AP migration test because the test incorrectly assumed `/bin/sh` supports dot-command operands; Process inventory #47403929084 PASS. This commit corrects only the test invocation by setting positional parameters before sourcing.
-- XY-C1 #47403047399 on `3af4c53` had Build active, TRX verification and artifact upload pending at last poll. Do not claim L3 for that SHA until all three pass. Hardware/runtime L4 NOT VERIFIED.
+- Current main: `85cfbf7c3d1a8e8f604c7194a5f84d6ea9710b1f`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged and read-only.
+- AP stock-script migration ash-compatibility fix: production helper commit `49ef161ee879a8653c67c0ba243290b0506f6b47` replaces `command -v sha256sum` with an explicit PATH executable walk; legacy, customization and symlink behavior remain covered. The fixture's POSIX `.` invocation was corrected in `85cfbf7` by setting positional arguments before sourcing.
+- AP migration exact-head validation on `85cfbf7`: HTTPD Authentication/Security workflow #47404453631 PASS (AP migration step and all downstream checks); Process lifecycle regression #47404453639 PASS (AP migration step #101 and all 136 steps); Process inventory #47404453628 PASS; AI handoff docs #47404453942 PASS; companion UDP #47404453626, NFQUEUE #47404453664, select #47404453638 and 802.1x #47404453603 PASS.
+- Initial AP regression attempts on `49ef161` failed because dash does not pass operands to the dot builtin. This was a test-fixture portability defect, not a firmware-helper regression; `85cfbf7` corrects it, and both relevant exact-head workflows now pass.
+- WireGuard `wg-quick` fallback repair workflow #47403047411 PASS on `3af4c53dac8966cc843acb7e7d3f459d3cb9efc5`. XY-C1 run #47403047399 is still IN_PROGRESS on that older SHA: Build step #43 active; TRX verification #44 and artifact upload #45 pending. It does not validate the later AP migrator change; do not claim L3 for current main.
+- Hardware/router runtime L4 NOT VERIFIED.
 
 ## Active task
 
-### Validate AP stock-script migration ash compatibility
-
-Run exact-head Process lifecycle and HTTPD security regression. Verify byte-identical legacy migration succeeds with `command()` shadowed and `sha256sum` present, while a genuinely absent digest applet preserves the persistent file. Preserve customization and symlink cases.
+Continue source-backed review of shipped firmware runtime scripts for concrete compatibility, lifecycle and failure-propagation defects. Avoid repeating the completed AP migration and WireGuard audits. Prefer a narrow source fix with a focused regression over broad rewrites.
 
 ## Exact next actions
 
-1. Inspect exact-head Process lifecycle and HTTPD security workflows after this POSIX-shell fixture correction; both must pass the AP migration step and downstream checks.
-2. Poll XY-C1 #47403047399 through Build, TRX verification and artifact upload; all three must pass on the same production SHA for L3.
-3. Continue only with distinct source-backed firmware lifecycle/security defects. Preserve the frozen backup; hardware/runtime L4 remains NOT VERIFIED.
+1. Poll XY-C1 #47403047399 to a terminal result and record Build, TRX and artifact status separately; its source SHA is `3af4c53`, not current main.
+2. Inspect XY-C1 workflow path filters to determine whether the AP migrator change receives a firmware build. Do not infer a firmware build if no exact-head run exists.
+3. Continue an independent source-backed runtime review while builds are pending; keep each logical slice atomic and check all triggered exact-SHA Actions.
+4. Preserve backup `72f4f157a084f8184b9597ca5bf334b8080e5807`; L4 remains NOT VERIFIED.
 
 ## Historical note
 
