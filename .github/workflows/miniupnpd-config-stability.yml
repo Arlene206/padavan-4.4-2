@@ -682,6 +682,19 @@ jobs:
           assert update.index("MINIUPNPD_DAEMON_SKIP") < update.index("MINIUPNPD_DAEMON_START")
           assert "return start_upnp_locked();" in update
           assert "return stop_upnp_locked();" in update
+          update_no_space = "".join(update.split())
+          assert "check_if_file_exist_status(UPNPD_LEASE_FILE,&lease_file_exists)" in update_no_space
+          assert "int lease_file_status, lease_file_exists = 0;" in update
+          assert "if (lease_file_status != 0)" in update
+          lease_error = update.index("if (lease_file_status != 0)")
+          lease_release = update.index("process_snapshot_release(&snapshot);", lease_error)
+          lease_errno = update.index("errno = lease_file_status;", lease_error)
+          lease_return = update.index("return lease_file_status;", lease_error)
+          lease_missing = update.index("if (!lease_file_exists)", lease_error)
+          lease_signal = update.index("miniupnpd_signal_snapshot(", lease_missing)
+          assert lease_error < lease_release < lease_errno < lease_return < lease_missing < lease_signal
+          assert "keeping existing mappings" in update
+          assert "check_if_file_exist(UPNPD_LEASE_FILE)" not in update
           assert "miniupnpd_read_stop_policy(&should_stop)" in update
           assert "int update_upnp_no_start(void);" in declarations
           update_wrapper = function_body(service, "update_upnp_with_start_policy(int allow_start)")

@@ -3361,6 +3361,7 @@ update_upnp_locked(int allow_start)
 	int result;
 	int saved_errno;
 	int service_policy_status, should_stop;
+	int lease_file_status, lease_file_exists = 0;
 
 	state = process_inventory_scan("miniupnpd", &snapshot);
 	action = miniupnpd_action_for_presence(state, allow_start);
@@ -3399,7 +3400,19 @@ update_upnp_locked(int allow_start)
 	}
 
 	/* Update UPnP forwards from the lease file without changing mapping policy. */
-	if (!check_if_file_exist(UPNPD_LEASE_FILE)) {
+	lease_file_status = check_if_file_exist_status(
+		UPNPD_LEASE_FILE, &lease_file_exists);
+	if (lease_file_status != 0) {
+		if (lease_file_status < 0)
+			lease_file_status = errno > 0 ? errno : EIO;
+		process_snapshot_release(&snapshot);
+		errno = lease_file_status;
+		logmessage(LOGNAME,
+			   "UPnP mapping reload aborted: cannot inspect lease file (errno=%d); keeping existing mappings",
+			   lease_file_status);
+		return lease_file_status;
+	}
+	if (!lease_file_exists) {
 		process_snapshot_release(&snapshot);
 		return 0;
 	}

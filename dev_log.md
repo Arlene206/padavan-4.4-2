@@ -1,3 +1,9 @@
+## 2026-12-04 — Propagate MiniUPnP lease-file inspection failures
+
+- `update_upnp_locked()` used the legacy boolean `check_if_file_exist(UPNPD_LEASE_FILE)`; this treated every `stat()` error as an absent lease file and returned success without refreshing existing daemon mappings. Unexpected EACCES/EIO-style inspection failures are now normalized, the process snapshot is released, errno is preserved, and the refresh returns a nonzero status while leaving current mappings intact.
+- ENOENT/ENOTDIR and non-regular targets retain the previous no-op/optional-absence behavior through `check_if_file_exist_status()`. The shared GNU89 file-presence regression already covers expected absence plus EACCES/EIO propagation; the MiniUPnP workflow now source-checks caller error propagation and the order of snapshot release/early return before signaling.
+- Parent `f2127a0380f4579bcaab7bfe5d41f465252fc096` carried the custom shutdown-script inspection fix. Its AI handoff #47258536424 and workflow-size #47258536025 passed; exact-source XY-C1 #47258536064 and Mdev security #47258536711 were in progress at last poll, and Process inventory #47258536172 was queued. This commit requires fresh exact-head MiniUPnP, Process/Mdev where triggered, and XY-C1 validation.
+
 ## 2026-12-04 — Propagate custom shutdown-script inspection failures
 
 - Two remaining rc.c call sites used the legacy boolean check for SCRIPT_SHUTDOWN. Because check_if_file_exist() collapses every stat() failure into “absent”, EACCES/EIO could silently bypass a configured custom shutdown hook.

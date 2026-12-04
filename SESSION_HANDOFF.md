@@ -6,43 +6,37 @@ Resume from live Git state. Implement source-backed fixes and regression checks,
 
 ## Live state before this checkpoint
 
-- Main parent: c28f1e0aa6044523b0b0823ba390fbffaaf3e96e. This checkpoint migrates the two remaining custom shutdown-script checks to the error-reporting file-presence API.
+- Main parent: `f2127a0380f4579bcaab7bfe5d41f465252fc096`. The startup-script presence and custom shutdown-script inspection fixes are in preceding commits; this checkpoint closes one further caller of the same status API in MiniUPnP mapping refresh.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and must remain untouched.
-- The persistent startup-script presence source fix is in `b6dd67f306291144863dfc84000f49e05ae48afd`; test include correction is in `bd5897df4d79812da29eb167a61efea03cbb3134`; central/inline Mdev compacted-branch correction is in `eded7aa7b1b884650606b7c4e8f532c825188769`.
-- Signal checker corrections were landed through `4af158e2dfcfb892823de75cee8415e2de255c04` (HTTPD) and `4620e73acf76a4d68f33ba5d6153d1cefa34480e` (NVRAM scanner); handoff cleanup is `c28f1e0aa6044523b0b0823ba390fbffaaf3e96e`.
-- Exact-source XY-C1 run #47256839960 on `b6dd67f306291144863dfc84000f49e05ae48afd` is now SUCCESS: Build XY-C1, TRX verification and artifact upload all completed SUCCESS. This validates the earlier startup-script-presence production source, not the current shutdown-script extension.
-- NVRAM transaction audit #47258067734 on `4620e73acf76a4d68f33ba5d6153d1cefa34480e` completed SUCCESS; AI handoff #47258067736 also SUCCESS. HTTPD #47257525630 on `4af158e` completed SUCCESS. Backup remains frozen.
+- Startup-script presence fix `b6dd67f306291144863dfc84000f49e05ae48afd` has exact-source XY-C1 Build, TRX verification and artifact upload SUCCESS (#47256839960). This does not validate later production changes.
+- NVRAM transaction audit #47258067734 on `4620e73acf76a4d68f33ba5d6153d1cefa34480e` SUCCESS; scanner reported 5,104 userland files, 44,114 kernel files, zero raw userland bypasses, and passed the kernel single-value ioctl snapshot contract.
+- Parent `f2127a0380f4579bcaab7bfe5d41f465252fc096`: AI handoff docs #47258536424 SUCCESS; workflow-size guard #47258536025 SUCCESS. XY-C1 #47258536064 and Mdev #47258536711 were IN_PROGRESS at last poll; Process inventory #47258536172 and multiple component Actions were queued/in progress. A fresh source build is required for this commit.
 - Physical-router runtime L4 remains NOT VERIFIED.
 
 ## Work completed in this checkpoint
 
-- Found two remaining uses of legacy `check_if_file_exist()` for `SCRIPT_SHUTDOWN`: firmware-update teardown and normal router shutdown. Because the boolean helper collapses every `stat()` error into “absent”, EACCES/EIO could silently bypass a custom shutdown hook.
-- Firmware update now uses `check_if_file_exist_status()`. Unexpected inspection failure aborts the update, restores background services, sets errno after restoration, and returns `-1`. ENOENT/ENOTDIR and non-regular targets retain the existing optional-absence behavior.
-- Normal shutdown now records inspection failures in `shutdown_script_status`. Power-down proceeds, but the existing storage-persistence gate sees a nonzero status and skips MTD persistence when it cannot verify the custom shutdown hook.
-- Updated the central boot source checker and Mdev security inline source contract for both call sites. Existing file-presence policy tests already cover ENOENT/ENOTDIR and unexpected stat errors. No local test execution is claimed.
+- In `services_ex.c:update_upnp_locked()`, replaced the lossy boolean lease-file presence test with `check_if_file_exist_status()`.
+- Unexpected lease-file inspection errors now release the process snapshot, set errno to the normalized status, log that current mappings are being kept, and return failure. The function no longer reports a successful mapping-refresh no-op when the lease file could not be inspected.
+- ENOENT/ENOTDIR and non-regular targets remain optional absence, preserving existing behavior. Added the MiniUPnP workflow source contract for error propagation and release/return ordering. No production behavior changes for a truly absent lease file.
 
 ## Exact-head CI
 
-- Parent `c28f1e0`: NVRAM transaction audit #47258067734 PASS; AI handoff docs #47258067736 PASS; MiniUPnP UDP/NFQUEUE/select #47258242048/#47258241965/#47258241989 and 802.1x #47258241967 PASS.
-- Earlier source `b6dd67f`: XY-C1 #47256839960 PASS, including Build XY-C1, Verify TRX output and upload-artifact. New rc.c changes in this checkpoint require a new exact-source XY-C1 run.
-- Earlier Mdev #47257302744 and Process inventory #47257302768 on `eded7aa` passed the startup-script presence regression/checker. Fresh Mdev and Process CI on this new shutdown-script extension remain required.
-- No hardware L4 claim.
+- Parent `f2127a0380f4579bcaab7bfe5d41f465252fc096`: AI handoff docs #47258536424 PASS; workflow-size #47258536025 PASS.
+- Parent exact-source XY-C1 #47258536064 and Mdev security #47258536711 were still running at last poll; Process inventory #47258536172 was queued. Recheck those for historical context, but this commit needs its own source-triggered validation.
+- Prior source SHA `b6dd67f`: XY-C1 #47256839960 PASS with Build, TRX and artifact upload; artifact `XY-C1-firmware-b6dd67f306291144863dfc84000f49e05ae48afd` (12,923,070 bytes; SHA-256 `7b89c2054bf39ed8f69b32095dafa523135aa79adee582151a0daf1aa75b47c0`). This validates b6dd67f only, not later source.
+- No physical L4 claim.
 
 ## Current task / next priority
 
-1. Verify this commit's exact-head Mdev security, Process lifecycle and AI handoff Actions. Fix only genuine failures from logs.
-2. Require a fresh XY-C1 Build, TRX verification and artifact upload on this source-containing commit before claiming L3 for the shutdown-script changes.
-3. Continue with another independent RC/PID 1 boot-status defect only after this slice validates; do not re-audit signal classification or the already-validated startup-script presence fix.
+1. Verify the new exact-head MiniUPnP config, Process inventory/lifecycle and XY-C1 Actions; inspect actual logs and repair only evidenced failures.
+2. If independent Actions remain pending, continue the next concrete caller-backed startup/status defect rather than waiting.
+3. Keep same-SHA Build, TRX verification and artifact upload required for firmware L3; hardware L4 is separate.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and confirm frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains unchanged.
-2. Poll exact-head Mdev security, Process lifecycle, AI handoff and XY-C1 Actions.
-3. Inspect failure logs and require same-SHA Build/TRX/artifact before L3; physical L4 remains separate.
+Fetch live `main` and the frozen backup; confirm the backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Poll the exact-head MiniUPnP config, Process inventory/lifecycle and XY-C1 Actions for this commit, inspect failure logs, and continue independent source work while builds run.
 
 ## Historical note
-
-
 
 Everything below the divider is preserved prior handoff history; this live prefix supersedes previous status summaries.
 
