@@ -508,8 +508,9 @@ int get_usb_interface_Int_endpoint(const char *usb_interface_id)
 		}
 		if (strncmp(end_name->d_name, "ep_", 3) != 0)
 			continue;
-		if (!is_valid_sysfs_component(end_name->d_name)) {
-			saved_errno = EINVAL;
+		if (!usb_inventory_endpoint_name_is_valid(end_name->d_name) ||
+		    !is_valid_sysfs_component(end_name->d_name)) {
+			saved_errno = EPROTO;
 			break;
 		}
 

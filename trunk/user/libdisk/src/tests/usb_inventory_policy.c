@@ -169,6 +169,25 @@ test_usb_sysfs_numeric_attributes_are_strict(void)
 }
 
 static void
+test_usb_endpoint_directory_names_are_strict(void)
+{
+	assert(usb_inventory_endpoint_name_is_valid("ep_01"));
+	assert(usb_inventory_endpoint_name_is_valid("ep_81"));
+	assert(usb_inventory_endpoint_name_is_valid("ep_ff"));
+	assert(usb_inventory_endpoint_name_is_valid("ep_A3"));
+
+	assert(!usb_inventory_endpoint_name_is_valid(NULL));
+	assert(!usb_inventory_endpoint_name_is_valid(""));
+	assert(!usb_inventory_endpoint_name_is_valid("ep_"));
+	assert(!usb_inventory_endpoint_name_is_valid("ep_1"));
+	assert(!usb_inventory_endpoint_name_is_valid("ep_123"));
+	assert(!usb_inventory_endpoint_name_is_valid("ep_x1"));
+	assert(!usb_inventory_endpoint_name_is_valid("ep_81x"));
+	assert(!usb_inventory_endpoint_name_is_valid("xep_81"));
+	assert(!usb_inventory_endpoint_name_is_valid("ep_/1"));
+}
+
+static void
 test_usb_endpoint_attributes_require_exact_hex_byte(void)
 {
 	unsigned long attributes = 99;
@@ -187,6 +206,12 @@ test_usb_endpoint_attributes_require_exact_hex_byte(void)
 	assert(errno == EPROTO);
 	errno = 0;
 	assert(usb_inventory_parse_endpoint_attributes("03\njunk", &attributes) == -1);
+	assert(errno == EPROTO);
+	errno = 0;
+	assert(usb_inventory_parse_endpoint_attributes("03\r", &attributes) == -1);
+	assert(errno == EPROTO);
+	errno = 0;
+	assert(usb_inventory_parse_endpoint_attributes("03\rjunk", &attributes) == -1);
 	assert(errno == EPROTO);
 	errno = 0;
 	assert(usb_inventory_parse_endpoint_attributes("3\n", &attributes) == -1);
@@ -301,6 +326,7 @@ main(void)
 	test_usb_bus_integer_fields_are_strict();
 	test_usb_sysfs_numeric_attributes_are_strict();
 	test_usb_bus_presence_scans_complete_topology();
+	test_usb_endpoint_directory_names_are_strict();
 	test_usb_endpoint_attributes_require_exact_hex_byte();
 	puts("USB inventory, bus presence and strict endpoint attribute policies: PASS");
 	return 0;

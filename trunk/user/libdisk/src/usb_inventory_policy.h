@@ -174,6 +174,30 @@ usb_inventory_parse_decimal_attribute(const char *text, unsigned long maximum,
 }
 
 /*
+ * Linux USB endpoint sysfs entries use the exact "ep_XX" format, where XX
+ * is the two-digit hexadecimal endpoint address. Reject malformed names
+ * before using them to construct a bmAttributes path.
+ */
+static inline int
+usb_inventory_endpoint_name_is_valid(const char *name)
+{
+	unsigned int i;
+
+	if (!name || strlen(name) != 5 ||
+	    name[0] != 'e' || name[1] != 'p' || name[2] != '_')
+		return 0;
+	for (i = 3; i < 5; ++i) {
+		unsigned char c = (unsigned char)name[i];
+
+		if (!((c >= '0' && c <= '9') ||
+		      (c >= 'a' && c <= 'f') ||
+		      (c >= 'A' && c <= 'F')))
+			return 0;
+	}
+	return 1;
+}
+
+/*
  * Map a physical root-hub port to the board's USB LED bit. Invalid ports are
  * errors, not aliases for port zero.
  */
@@ -301,10 +325,15 @@ usb_inventory_parse_endpoint_attributes(const char *text,
 		errno = EPROTO;
 		return -1;
 	}
-	if (*p == '\r')
+	if (*p == '\r') {
+		if (p[1] != '\n') {
+			errno = EPROTO;
+			return -1;
+		}
+		p += 2;
+	} else if (*p == '\n') {
 		++p;
-	if (*p == '\n')
-		++p;
+	}
 	if (*p != '\0') {
 		errno = EPROTO;
 		return -1;
