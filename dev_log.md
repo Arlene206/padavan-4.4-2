@@ -1,3 +1,14 @@
+## 2026-12-04 — Update optional-app checker for status-returning AliDDNS start
+
+- Parent: 4ffcc5d61bcf1882eea0e8a557deef49543455a7; checker and live handoff records are committed together as THIS COMMIT.
+- Process umbrella #47317933460 on 4ffcc5d ran its GNU89/ASan/UBSan and shell regression steps successfully, then failed in scripts/check_optional_app_start_status.py: the older assertion still expected if (aliddns_mode == 1) from the former void launcher. The production API now correctly returns 0 early when disabled (if (aliddns_mode != 1)) and launches only when enabled.
+- Replaced the stale check with semantic source-order assertions: checked NVRAM error gate → disabled no-op return → launcher call. This is a checker-only correction; no production behavior changed in this commit.
+- Exact-head on 4ffcc5d: Process inventory #47317933221 PASS; AI handoff #47317933157 PASS; AliDDNS signed API transport #47317933292 PASS; AP/router #47317934242 PASS; FRP lifecycle #47317933064 PASS; Inadyn lifecycle #47317932749 PASS. Process umbrella #47317933460 failed only at the stale assertion described above. XY-C1 #47317932757 was at Build XY-C1 (TRX and artifact pending).
+- XY-C1 #47315911482 for production source d46dc11 has now passed Build, TRX verification and artifact upload; L3 VERIFIED for that exact Ralink source SHA. Earlier L3 remains verified on 8b0c869 and a19fbc1. None of those imply L3 for 4ffcc5d.
+- No local compiler/toolchain or router L4 is claimed. Recheck Process umbrella and XY-C1 on the new exact SHA.
+
+---
+
 ## 2026-12-04 — Preserve AliDDNS startup errors through firmware rollback
 
 - Parent: `46f71912c8b66e945b48b9461debbe0479977a9c`; `services.c`, `rc.h`, `rc.c`, process-lifecycle source regression, dev log and handoff are one atomic commit: `THIS COMMIT`.

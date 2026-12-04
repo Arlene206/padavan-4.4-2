@@ -1,35 +1,30 @@
 # Cross-session execution mandate
 
-Continue main-only engineering with small source fixes, regression coverage, exact-SHA Actions verification and durable handoffs. The frozen backup is immutable. Never force-push, create working branches or use PRs for development.
+Continue main-only engineering with small atomic production fixes, regression coverage, exact-SHA Actions verification and accurate handoffs. Frozen backup is immutable. Never force-push, create working branches or use PRs for development.
 
 ## Current repository state
 
-- Parent before this atomic AliDDNS lifecycle slice: `46f71912c8b66e945b48b9461debbe0479977a9c`; production source, header, caller integration, checker, dev log and handoff are committed together as `THIS COMMIT`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only). Legacy PR #1 remains closed.
-- Recent Ralink production fixes remain: `8b0c869` exact-checks five factory MTD reads; `a19fbc1` propagates WPS PIN write/validation failures; `d46dc11` validates factory MAC/country/PIN values in CLI accessors. Checker-only follow-ups `48d5da7` and `46f7191` corrected the source contracts; exact EEPROM regression now passes on `46f7191`.
-- Exact-head CI on `46f7191`: EEPROM MTD policy #47316443594, 802.1x #47316443535, AI handoff #47316443528, MiniUPnP UDP #47316443517, MiniUPnP select #47316443472 and MiniUPnP NFQUEUE #47316443467 all PASS.
-- XY-C1 firmware L3 is VERIFIED for source `8b0c869` (run #47314492386 Build/TRX/artifact all success) and source `a19fbc1` (run #47315054983 Build/TRX/artifact all success). For source `d46dc11`, run #47315911482 was still Build in progress with TRX/artifact pending at last poll; do not claim L3 for that source.
-- The AliDDNS fix in this commit addresses a real status-loss path: its RC start wrapper discarded both checked-NVRAM and launcher failures, and the firmware-update restore caller could only return the later process-scan error.
+- Parent before this checker-only correction: 4ffcc5d61bcf1882eea0e8a557deef49543455a7; updated optional-app source contract, dev log and handoff are one atomic commit: THIS COMMIT.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807 (read-only). Legacy PR #1 remains closed.
+- Recent production fixes preserved: Ralink exact factory reads 8b0c869; WPS PIN write status a19fbc1; factory MAC/country/PIN validation d46dc11; AliDDNS startup error propagation 4ffcc5d.
+- Exact-head Process umbrella #47317933460 on 4ffcc5d failed after all relevant GNU89/ASan and shell regressions passed. Failure was a stale source assertion in scripts/check_optional_app_start_status.py, still expecting former if (aliddns_mode == 1) after the production API became int-returning with disabled early return. Corrected in THIS COMMIT; no new production change.
+- Confirmed PASS on 4ffcc5d: Process inventory #47317933221, AI docs #47317933157, AliDDNS signed API transport #47317933292, AP/router #47317934242, FRP lifecycle #47317933064 and Inadyn lifecycle #47317932749. Process umbrella requires rerun on the new checker SHA.
+- XY-C1 #47317932757 on 4ffcc5d was at Build XY-C1 (TRX/artifact pending); no L3 for that SHA yet.
+- XY-C1 #47315911482 on production SHA d46dc11 has now passed Build, TRX and artifact upload; L3 VERIFIED for d46dc11. Also L3 VERIFIED for 8b0c869 (#47314492386) and a19fbc1 (#47315054983). These results do not validate 4ffcc5d or later production inputs.
+- start_aliddns() now propagates checked NVRAM and launcher status; firmware rollback preserves the original startup error unless its postcondition confirms the daemon RUNNING.
 
-## Completed AliDDNS change — `THIS COMMIT`
+## Exact next actions
 
-- `start_aliddns()` now returns `int`: it returns checked NVRAM configuration failures and launcher failures, and returns zero when disabled or successfully launched.
-- `firmware_update_start_aliddns()` now passes the startup result into the existing restore-postcondition policy. If the process is positively RUNNING, the postcondition succeeds; otherwise the first launcher/configuration failure is preserved, or inventory failure is returned when startup itself succeeded.
-- Added process-lifecycle checker assertions for the public prototype, return paths and caller ordering. Existing GNU89 postcondition tests cover failure/unknown/running outcomes.
-
-## First actions for the next session
-
-1. Fetch live main and backup. Inspect all exact-head Actions for `THIS COMMIT`, especially Process lifecycle integration, AI handoff and XY-C1 firmware.
-2. If Process CI fails, inspect the job log before changing production source; if the XY-C1 job is pending, continue independent source work rather than waiting.
-3. Poll the outstanding XY-C1 run #47315911482 on `d46dc11` for final Build/TRX/artifact. L3 remains source-SHA-specific.
-4. Continue a distinct, evidence-backed service lifecycle or RC/PID 1 defect from `REFACTOR_ROADMAP.md`; do not repeat the completed EEPROM/Ralink slices.
-5. Every new change must use one complete blobs/tree/commit and update `main` with `force:false` and exact `expected_sha`. Preserve concurrent main changes; never touch backup.
+1. Poll Actions on THIS COMMIT; ensure Process umbrella now passes the corrected optional-app checker. Inspect any failure log before editing source.
+2. Poll XY-C1 #47317932757 for exact 4ffcc5d Build/TRX/artifact. If pending, continue independent source review.
+3. Continue a distinct reproducible P1 service/RC lifecycle issue or network-state defect from REFACTOR_ROADMAP.md; do not reopen completed Ralink or AliDDNS slices.
+4. Every write: refetch live main, build all blobs + one complete tree + one logical commit, and update with force:false plus exact expected_sha. Preserve concurrent work and never touch backup.
 
 ## Validation limits
 
-- No local compiler or firmware build is claimed for this slice; exact-head Actions are required.
-- The existing exact-SHA EEPROM tests are green on `46f7191`. This AliDDNS change is unverified until its own Actions complete.
-- XY-C1 L3 for `d46dc11` remained pending at the last poll. Physical-router L4 remains NOT VERIFIED.
+- The Process failure on 4ffcc5d was a checker mismatch, not a production-source/test runtime failure; corrected here but this commit requires a fresh exact-head run.
+- 4ffcc5d XY-C1 was Build in progress, TRX/artifact pending at last poll. L3 is NOT VERIFIED for it.
+- Physical router L4 remains NOT VERIFIED.
 
 ## Historical note
 

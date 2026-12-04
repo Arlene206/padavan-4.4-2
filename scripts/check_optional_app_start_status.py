@@ -651,9 +651,12 @@ def check_rc_optional_daemon_enable_reads():
     aliddns_read = 'service_enabled_mode_status("AliDDNS","aliddns_enable",&aliddns_mode);'
     assert aliddns_read in aliddns_compact
     assert aliddns_compact.index(aliddns_read) < aliddns_compact.index("if(config_status!=0)")
-    assert aliddns_compact.index("if(config_status!=0)") < aliddns_compact.index(
-        "if(aliddns_mode==1)"
-    )
+    aliddns_error_gate = aliddns_compact.index("if(config_status!=0)")
+    aliddns_disabled_gate = aliddns_compact.index("if(aliddns_mode!=1)")
+    aliddns_disabled_return = aliddns_compact.index("return0;", aliddns_disabled_gate)
+    aliddns_launch = aliddns_compact.index('eval("/usr/bin/aliddns.sh","start")')
+    assert aliddns_error_gate < aliddns_disabled_gate
+    assert aliddns_disabled_gate < aliddns_disabled_return < aliddns_launch
     assert "nvram_get_int(" not in aliddns_start
     assert "nvram_safe_get(" not in aliddns_start
 
