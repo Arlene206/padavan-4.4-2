@@ -889,6 +889,14 @@ jobs:
               assert guard in function
               assert function.index(guard) < function.index(pack)
               assert "return -EINVAL;" in function
+
+          vlan_rule = body("int phy_vlan_rule_set(")
+          rule_id_guard = "switch_rtl8367_vlan_rule_id_is_valid(rule_id)"
+          assert rule_id_guard in vlan_rule
+          assert vlan_rule.index(rule_id_guard) < vlan_rule.index("vlan_rule =")
+          assert vlan_rule.index(rule_id_guard) < vlan_rule.index("rtl8367_ioctl(")
+          assert "return -EINVAL;" in vlan_rule
+          assert "SWITCH_RTL8367_VLAN_RULE_COUNT 6U" in policy
           for token in ("fid & 0x0FFF", "pvid & 0x0FFF", "vid & 0x0FFF",
                         "priority & 0x07", "priority & 0xFF",
                         "tagged & 0xFF", "member & 0xFFFF", "untag & 0xFFFF"):

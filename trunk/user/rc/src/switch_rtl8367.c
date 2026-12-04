@@ -412,6 +412,8 @@ int phy_vlan_rule_set(unsigned int rule_id, int vid, int priority, int tagged)
 {
 	unsigned int vlan_rule;
 
+	if (!switch_rtl8367_vlan_rule_id_is_valid(rule_id))
+		return -EINVAL;
 	if (!switch_rtl8367_vlan_rule_args_are_valid(vid, priority, tagged))
 		return -EINVAL;
 

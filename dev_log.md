@@ -1,3 +1,10 @@
+## 2026-12-03 — Reject RTL8367 VLAN rule IDs outside the UAPI table
+
+- The RTL8367 UAPI defines exactly six VLAN rules (WAN_INET, WAN_IPTV and WAN_LAN1..LAN4). The upstream kernel handler rejects IDs above rule 5 before indexing its six-element rule arrays, but `phy_vlan_rule_set()` did not validate `rule_id` and unnecessarily issued an ioctl for arbitrary selectors.
+- Added an explicit six-entry rule-ID policy and reject `6`, larger values and `UINT_MAX` with `-EINVAL` before field packing/device access. VID, priority and tagged checks remain unchanged.
+- Extended the GNU89 VLAN policy test with rule IDs 0, 5, 6, 255 and `UINT_MAX`; the exact-head Switch CLI source contract now requires the rule-ID guard to precede both packing and ioctl.
+- Parent `fb7ebbec313a6a6b01ed88a5ff27687f777edb56`: Switch CLI #47233870951 PASS (new port-selector ASan/UBSan and source-contract checks reached); workflow-size #47233871246 PASS; HTTPD #47233870990, AP/router #47233871022, 802.1x #47233870930, MiniUPnP UDP #47233871033, select #47233871093, NFQUEUE #47233871250, AI docs #47233871042 and process inventory #47233871563 PASS. NVRAM #47233871027, Process #47233870892 and XY-C1 #47233871018 were still running at checkpoint. This new VLAN rule-ID source/test slice requires fresh exact-head Actions; firmware L3 and physical-router L4 are not inferred.
+
 ## 2026-12-03 — Reject invalid RTL8367 port selectors before ioctl
 
 - The RTL8367 status/speed/byte counters and link-mode APIs accepted any integer selector and passed it to the device ioctl. The CLI status/speed/MIB commands likewise performed the ioctl before discovering that an unknown selector had no display name.

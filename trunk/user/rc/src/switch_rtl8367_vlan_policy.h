@@ -12,6 +12,15 @@
 #define SWITCH_RTL8367_MAX_FID 0x0F
 #define SWITCH_RTL8367_MAX_PRIORITY 7
 
+/* WAN_INET, WAN_IPTV, and four per-LAN rules are defined by the UAPI. */
+#define SWITCH_RTL8367_VLAN_RULE_COUNT 6U
+
+static inline int
+switch_rtl8367_vlan_rule_id_is_valid(unsigned int rule_id)
+{
+	return rule_id < SWITCH_RTL8367_VLAN_RULE_COUNT;
+}
+
 static inline int
 switch_rtl8367_vlan_port_masks_are_valid(unsigned int member,
                                          unsigned int untag)

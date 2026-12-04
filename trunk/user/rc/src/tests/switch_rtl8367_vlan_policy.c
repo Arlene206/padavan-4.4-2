@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <limits.h>
 #include <stdio.h>
 
 #include "../switch_rtl8367_vlan_policy.h"
@@ -53,6 +54,16 @@ test_vlan_accept_mode_rejects_invalid_selector_and_port_bits(void)
 }
 
 static void
+test_vlan_rule_id_enforces_the_six_uapi_rules(void)
+{
+	assert(switch_rtl8367_vlan_rule_id_is_valid(0U));
+	assert(switch_rtl8367_vlan_rule_id_is_valid(5U));
+	assert(!switch_rtl8367_vlan_rule_id_is_valid(6U));
+	assert(!switch_rtl8367_vlan_rule_id_is_valid(255U));
+	assert(!switch_rtl8367_vlan_rule_id_is_valid(UINT_MAX));
+}
+
+static void
 test_vlan_rule_rejects_reserved_vid_and_truncated_fields(void)
 {
 	assert(switch_rtl8367_vlan_rule_args_are_valid(0, 0, 0));
@@ -74,6 +85,7 @@ main(void)
 	test_vlan_entry_rejects_truncating_vid_fid_and_masks();
 	test_port_vid_priority_boundary();
 	test_vlan_accept_mode_rejects_invalid_selector_and_port_bits();
+	test_vlan_rule_id_enforces_the_six_uapi_rules();
 	test_vlan_rule_rejects_reserved_vid_and_truncated_fields();
 	puts("RTL8367 VLAN argument validation before ioctl packing: PASS");
 	return 0;
