@@ -6,40 +6,40 @@ Continue autonomous development on `main` only. For each logical task, create al
 
 ## Live branch and validation baseline
 
-- Main parent before this atomic checker/log/roadmap/handoff commit: `64f042ab93796f17a859c9386fe85c9741d78a8a`; its tree is `00203a54b4b2df687399a9d62e69100dcd463a89`.
+- Main parent before this atomic checker/log/handoff commit: `24939096750ee8d584a76b9512122b5056bfad81`; its tree is `fee7b143d1704d180155e207228ce7daa2d00186`.
 - This commit's resulting SHA is recorded as `THIS COMMIT`; resolve it from live main during the next recovery.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (verified unchanged; immutable).
 - Default branch: `main`; connected GitHub permission includes push/admin.
-- The five commits since the previous c43 handoff are `999a0dc` (FTP startup firewall reconciliation), `d0e938e`, `4ffc363`, `04c5e32` (sequential source-contract corrections), and `64f042a` (storage caller now uses the start-state helper and passes the launch state to the firewall gate).
+- The current FTP tri-state production implementation predates this checker-only follow-up. The previous commit `2493909` aligned one source assertion; this commit removes the remaining duplicated legacy assertions exposed by the exact-head run.
 
 ## Current task and findings
 
-- The active FTP change is in `trunk/user/rc/src/services_stor.c` and `trunk/user/rc/src/ftp_daemon_policy.h`. `run_ftp_with_start_state()` returns for confirmed RUNNING, refuses every state other than confirmed ABSENT before invoking `/sbin/vsftpd`, and reports whether this call established a stable daemon.
-- `start_stor_apps()` records pre/post process presence and the helper's launch result. The tri-state policy requests global firewall/UPnP reconciliation only when final absence is confirmed, an ABSENT→RUNNING transition occurred, or this call launched the replacement. UNKNOWN alone cannot disturb a potentially active FTP session.
-- Stop and restart paths preserve their separate final-presence gates. Existing GNU89 policy tests cover UNKNOWN, RUNNING, ABSENT, launch and rollback decisions.
-- Exact 64f CI exposed one remaining stale checker: `scripts/check_storage_safe_remove.py` still parsed the public `run_ftp()` wrapper as though it contained the tri-state implementation. The source checker must instead inspect `run_ftp_with_start_state(int *started)`, prove its UNKNOWN gate precedes the launch command, and verify that the public wrapper delegates. This checker-only correction and its handoff/log/roadmap update are THIS COMMIT.
+- FTP start is implemented by `run_ftp_with_start_state(int *started)`: confirmed RUNNING is an idempotent no-op; every state except confirmed ABSENT blocks launch before invoking `/sbin/vsftpd`; the launch flag is set only after the daemon reaches its stable postcondition.
+- `start_stor_apps()` samples before/after process presence and passes the launch flag into `ftp_start_firewall_reconcile_needed()`. Broad firewall/UPnP reconciliation is requested only for confirmed final ABSENT, a known ABSENT→RUNNING transition, or a confirmed launch by this invocation. UNKNOWN alone does not authorize a global rebuild.
+- The public `run_ftp()` API remains a wrapper around the checked helper. Stop/restart use their separate final-presence gates.
+- `scripts/check_storage_safe_remove.py` contains repeated source-contract blocks. The first old FTP wrapper assertion was corrected in `2493909`; its duplicate at line 938 then failed on that exact SHA. This commit updates the duplicate policy, wrapper, caller-order and call-site assertions rather than weakening the production invariant.
 
 ## Exact-head validation status
 
-- Parent `64f042ab93796f17a859c9386fe85c9741d78a8a` push runs: MiniUPnP UDP #47277903510 PASS; workflow-size guard #47277903449 PASS; 802.1x #47277903560 PASS; MiniUPnP NFQUEUE #47277903455 PASS; AI handoff #47277903509 PASS; MiniUPnP select #47277903407 PASS.
-- USB storage hotplug #47277903374 FAILED at step “Verify checked storage eject and firmware persistence gates”, specifically `check_storage_safe_remove.py:869`: `FTP start must refuse unknown daemon presence`. All preceding storage policy/unit tests and the caller-graph checks passed. This is a stale source-contract assertion; no production failure was observed in that run.
-- The earlier VSFTPD run #47277714579 failed on ancestor `4ffc3634e8b88053349f3e44a0f23837488e4058` at a separate stale source-checker assertion; the C regression executable passed on the prior attempt. No exact-head VSFTPD run was surfaced for `64f042ab93796f17a859c9386fe85c9741d78a8a` during recovery.
-- No exact-head XY-C1 run was surfaced for `64f042ab93796f17a859c9386fe85c9741d78a8a`. XY-C1 workflow push filters include `trunk/user/rc/src/services_stor.c`; verify the run for THIS COMMIT and do not treat missing results as PASS.
-- Ancestor `c43b8fc151734e5b506d99f329123d766574879a` XY-C1 run #47275538794 did pass Build XY-C1, TRX verification and artifact upload. That is L3 evidence for c43 only, not for the newer FTP source.
+- Parent `24939096750ee8d584a76b9512122b5056bfad81` USB storage hotplug #47278845221 FAILED at `scripts/check_storage_safe_remove.py:938`, after the earlier corrected FTP assertion had passed. The failing requirement still expected the obsolete inline `run_ftp()` body. Earlier host/policy tests in that job had passed; this is another checker-only mismatch.
+- Parent AI handoff docs #47278845261 PASS. MiniUPnP UDP #47278845231, NFQUEUE #47278845313, select #47278845310 and 802.1x #47278845382 PASS.
+- Parent XY-C1 #47278845247 completed successfully at host validation, but `Detect firmware production input changes` skipped Build XY-C1, TRX verification and artifact upload because the commit contained only checker/documentation changes. This is not L3 evidence.
+- The prior `c43b8fc` XY-C1 run #47275538794 did complete Build/TRX/artifact successfully, but it predates the FTP source slice and does not validate current FTP source. No L3 is claimed for the current source.
+- VSFTPD #47277714579 failed at an older checker assertion on ancestor `4ffc363`; no VSFTPD exact-head run was surfaced on the current checker-only parent.
 - No local checkout/shell execution is available in this session. No local test is claimed. Physical MIPS/router L4 remains NOT VERIFIED.
 
 ## Current review and first next actions
 
-1. Fetch live main and confirm the new commit SHA, and verify the frozen backup is still `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect the exact-head USB storage hotplug run for THIS COMMIT. The fixed checker must pass together with the storage test matrix and source contracts; if it fails, inspect the first causal assertion and correct only the proven mismatch.
-3. Verify whether VSFTPD and XY-C1 push runs were triggered on THIS COMMIT. Require the VSFTPD workflow to pass on the exact SHA. For L3, require XY-C1 Build, TRX verification and artifact upload all to succeed on the exact SHA; otherwise record NOT VERIFIED.
-4. After validation, continue the focused FTP daemon lifecycle review from startup failure/rollback and the storage-start caller. Preserve the invariant that UNKNOWN presence never authorizes duplicate launch or broad firewall/UPnP refresh.
+1. Fetch live main and confirm the result of THIS COMMIT; verify the frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Inspect exact-head USB storage hotplug. Require the FTP tri-state policy regression and the entire storage source checker to PASS; if it fails, fix only the first proven stale contract or real source defect.
+3. The current commit is checker/docs-only, so a skipped XY-C1 firmware build is expected and is not L3. Require Build/TRX/artifact only after a firmware production input changes.
+4. Resume focused FTP source review after validation; preserve UNKNOWN-safe start/stop/restart behavior and do not repeat completed audits.
 
 ## Current stop boundary
 
-- This atomic commit changes the storage safe-remove source contract, newest-first development log, FTP roadmap status, and the live handoff. Historical handoff content below the divider is preserved verbatim.
-- Parent SHA: `64f042ab93796f17a859c9386fe85c9741d78a8a`; resulting commit: `THIS COMMIT`. The next session must resolve the resulting SHA from live main.
-- The exact-head Actions for THIS COMMIT are pending. No current L3 or physical-router L4 validation is claimed.
+- This atomic commit changes `scripts/check_storage_safe_remove.py`, newest-first `dev_log.md`, and the live handoff. The historical section below remains verbatim.
+- Parent SHA: `24939096750ee8d584a76b9512122b5056bfad81`; resulting commit: `THIS COMMIT`. Resolve the new SHA from live main next session.
+- Exact-head Actions for THIS COMMIT are pending; no current L3 or physical-router L4 validation is claimed.
 - Beijing date: 2026-12-04 (UTC+8).
 
 ## Historical note

@@ -934,10 +934,17 @@ require("final_state = is_ftp_run();" in ftp_stop and
         "return result;" in ftp_stop and
         "ftp_stop_status_result(int command_status, int final_presence)" in ftp_policy,
         "FTP stop must preserve the detailed command result and final tri-state presence")
-ftp_start = body(storage, "run_ftp(void)")
-require("process_state != PROCESS_PRESENCE_ABSENT" in ftp_start and
-        "PROCESS_PRESENCE_RUNNING" in ftp_start,
-        "FTP start must refuse unknown daemon presence")
+ftp_start = body(storage, "run_ftp_with_start_state(int *started)")
+require("process_state = is_ftp_run();" in ftp_start and
+        "if (process_state == PROCESS_PRESENCE_RUNNING)" in ftp_start and
+        "if (process_state != PROCESS_PRESENCE_ABSENT)" in ftp_start and
+        "startup skipped because daemon presence is unknown" in ftp_start and
+        ftp_start.index("if (process_state != PROCESS_PRESENCE_ABSENT)") <
+        ftp_start.index('command_status = eval("/sbin/vsftpd");'),
+        "FTP start must refuse unknown daemon presence before launch")
+ftp_wrapper = body(storage, "run_ftp(void)")
+require("return run_ftp_with_start_state(NULL);" in ftp_wrapper,
+        "public FTP start wrapper must delegate to the checked start-state helper")
 for signature in ("int run_dms(int force_rescan)", "int run_itunes(void)",
                   "int run_torrent(void)", "int run_aria(void)"):
     run_body = body(storage, signature)
@@ -989,10 +996,12 @@ require("int final_presence = is_ftp_run();" in ftp_firewall and
         "return restart_firewall();" in ftp_firewall and
         'nvram_match("' not in ftp_firewall,
         "FTP stop cleanup must recheck current process presence before shared firewall/UPnP reconciliation")
-require("storage_service_process_presence_changed(before, after)" in ftp_start_reconcile and
-        "ftp_stop_should_reconcile_firewall(after)" in ftp_start_reconcile and
-        "ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_ABSENT" in ftp_test,
-        "FTP startup reconciliation and absent-state regression must remain linked")
+require("after == PROCESS_PRESENCE_ABSENT" in ftp_start_reconcile and
+        "after != PROCESS_PRESENCE_RUNNING" in ftp_start_reconcile and
+        "before == PROCESS_PRESENCE_ABSENT || daemon_started != 0" in ftp_start_reconcile and
+        "ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_ABSENT" in ftp_test and
+        "ftp_start_firewall_reconcile_needed(PROCESS_PRESENCE_UNKNOWN" in ftp_test,
+        "FTP startup reconciliation must require confirmed absence, a known start transition, or a confirmed launch")
 for signature, label in (("restart_torrent(void)", "Transmission"),
                          ("restart_aria(void)", "Aria")):
     restart_body = body(storage, signature)
@@ -1035,12 +1044,13 @@ require("ftp_stop_status = stop_ftp_locked(&ftp_final_presence);" in storage_sto
         "storage FTP stop must preserve detailed failure and reconcile only after final confirmed absence")
 require("ftp_run_before = is_ftp_run();" in storage_start and
         "ftp_run_after = is_ftp_run();" in storage_start and
-        "ftp_start_firewall_reconcile_needed(ftp_run_before, ftp_run_after)" in storage_start and
+        "ftp_run_started" in storage_start and
+        "ftp_start_firewall_reconcile_needed(" in storage_start and
         storage_start.index("ftp_run_before = is_ftp_run();") <
-        storage_start.index("service_status = run_ftp();") <
+        storage_start.index("service_status = run_ftp_with_start_state(&ftp_run_started);") <
         storage_start.index("ftp_run_after = is_ftp_run();") <
-        storage_start.index("ftp_start_firewall_reconcile_needed(ftp_run_before, ftp_run_after)"),
-        "storage FTP startup must reconcile the checked before/after process inventory")
+        storage_start.index("ftp_start_firewall_reconcile_needed("),
+        "storage FTP startup must reconcile checked before/after inventory and confirmed launch state")
 require("is_torrent_run() != PROCESS_PRESENCE_ABSENT" in storage_start and
         "is_aria_run() != PROCESS_PRESENCE_ABSENT" in storage_start,
         "unknown download-daemon presence must conservatively request firewall reconciliation")
@@ -1048,7 +1058,7 @@ require("is_torrent_run() != PROCESS_PRESENCE_ABSENT" in storage_start and
 storage_start = body(storage, "start_stor_apps(void)")
 require(storage_start.count("rc_first_service_start_status(") == 8 and
         all(call in storage_start for call in (
-            "service_status = run_ftp();",
+            "service_status = run_ftp_with_start_state(&ftp_run_started);",
             "service_status = run_samba();",
             "service_status = run_nfsd_locked();",
             "service_status = run_dms(0);",

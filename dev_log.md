@@ -1,3 +1,12 @@
+## 2026-12-04 — Remove duplicate stale FTP startup assertions from the storage contract
+
+- Parent: `24939096750ee8d584a76b9512122b5056bfad81`; source-contract-only correction, with no production C behavior change.
+- Exact-head USB storage run #47278845221 on the parent passed the earlier FTP helper assertion added in the previous commit, then failed at duplicate legacy assertion `scripts/check_storage_safe_remove.py:938`. That second block still parsed `run_ftp()` as the inline implementation and expected the pre-refactor two-argument firewall policy.
+- The same duplicated contract also expected `start_stor_apps()` to call `run_ftp()` directly. Update every remaining duplicate assertion to inspect `run_ftp_with_start_state(int *started)`, verify UNKNOWN rejection precedes `/sbin/vsftpd`, check wrapper delegation, and validate the three-argument start/firewall decision including the confirmed-launch flag.
+- Exact parent-SHA CI: AI handoff #47278845261 PASS; MiniUPnP UDP #47278845231, NFQUEUE #47278845313, select #47278845310, and 802.1x #47278845382 PASS. XY-C1 #47278845247 completed host validation, but production-input detection skipped Build XY-C1, TRX verification and artifact upload because this parent changed only checker/docs; it is not L3 evidence. Storage #47278845221 FAILED only at the stale duplicated assertion.
+- The corrected checker and handoff/log update are THIS COMMIT. Exact-head storage Actions remain pending; no local shell/test execution is claimed.
+- Beijing date: 2026-12-04 (UTC+8).
+
 ## 2026-12-04 — Bind storage FTP startup contract to the internal tri-state helper
 
 - Parent: `64f042ab93796f17a859c9386fe85c9741d78a8a`; this is a checker-only correction, with no production C behavior change.
