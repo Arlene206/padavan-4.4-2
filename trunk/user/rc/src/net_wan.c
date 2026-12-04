@@ -3639,11 +3639,14 @@ restore_wan_after_ppp_start_failure(int unit, char *wan_ifname)
 static int
 restore_wan_after_firewall_failure(int unit, char *wan_ifname)
 {
-	int restore_status, down_status;
+	int wan_error_status, restore_status, down_status, result_status;
 
+	/* Every caller is aborting this WAN unit; don't leave a stale healthy flag. */
+	wan_error_status = set_wan_unit_error_status(unit, 1);
 	restore_status = restore_wan_after_ppp_start_failure(unit, wan_ifname);
+	result_status = rc_first_service_start_status(wan_error_status, restore_status);
 	if (restore_status == 0)
-		return 0;
+		return result_status;
 
 	/*
 	 * A stale or partial firewall is not sufficient to expose the WAN. If
@@ -3653,7 +3656,7 @@ restore_wan_after_firewall_failure(int unit, char *wan_ifname)
 	if (down_status != 0)
 		logmessage(LOGNAME, "failed to keep physical WAN interface %s down after firewall recovery failure (status=%d)",
 			   wan_ifname, down_status);
-	return rc_first_service_start_status(restore_status, down_status);
+	return rc_first_service_start_status(result_status, down_status);
 }
 
 static const char *const wan_callback_link_paths[] = {
@@ -3845,6 +3848,10 @@ start_wan(void)
 			logmessage(LOGNAME,
 				   "aborting WAN setup for unit %d: cannot read configured protocol (status=%d)",
 				   unit, nvram_status);
+			
+			vlan_result = set_wan_unit_error_status(unit, 1);
+			wan_start_status = rc_first_service_start_status(
+				wan_start_status, vlan_result);
 			continue;
 		}
 		
@@ -3862,6 +3869,10 @@ start_wan(void)
 			logmessage(LOGNAME,
 				   "aborting WAN setup for unit %d: cannot read configured interface name (status=%d)",
 				   unit, ifname_status);
+			
+			vlan_result = set_wan_unit_error_status(unit, 1);
+			wan_start_status = rc_first_service_start_status(
+				wan_start_status, vlan_result);
 			continue;
 		}
 		if (!wan_ifname_nvram[0])
@@ -3874,6 +3885,10 @@ start_wan(void)
 			logmessage(LOGNAME,
 				   "aborting WAN setup for unit %d: invalid configured interface name (status=%d)",
 				   unit, ifname_status);
+			
+			vlan_result = set_wan_unit_error_status(unit, 1);
+			wan_start_status = rc_first_service_start_status(
+				wan_start_status, vlan_result);
 			continue;
 		}
 
@@ -3886,6 +3901,10 @@ start_wan(void)
 			logmessage(LOGNAME,
 				   "aborting WAN setup for unit %d: cannot read USB modem identity (status=%d)",
 				   unit, nvram_status);
+			
+			vlan_result = set_wan_unit_error_status(unit, 1);
+			wan_start_status = rc_first_service_start_status(
+				wan_start_status, vlan_result);
 			continue;
 		}
 #endif
@@ -3899,6 +3918,10 @@ start_wan(void)
 			logmessage(LOGNAME,
 				   "aborting WAN setup for unit %d: cannot read configured MTU (status=%d)",
 				   unit, nvram_status);
+			
+			vlan_result = set_wan_unit_error_status(unit, 1);
+			wan_start_status = rc_first_service_start_status(
+				wan_start_status, vlan_result);
 			continue;
 		}
 
@@ -3982,7 +4005,11 @@ start_wan(void)
 						   unit, vlan_result);
 					wan_start_status = rc_first_service_start_status(
 						wan_start_status, vlan_result);
-					continue;
+					
+				vlan_result = set_wan_unit_error_status(unit, 1);
+				wan_start_status = rc_first_service_start_status(
+					wan_start_status, vlan_result);
+				continue;
 				}
 				vlan_result = rc_wan_nvram_publish_runtime_identity(
 					set_wan_unit_value_status_callback, &unit,
@@ -4117,6 +4144,10 @@ start_wan(void)
 					wan_start_status, vlan_result);
 				logmessage(LOGNAME, "aborting WAN startup for unit %d: miniupnpd did not stop before interface migration (status=%d)",
 					   unit, vlan_result);
+				
+				vlan_result = set_wan_unit_error_status(unit, 1);
+				wan_start_status = rc_first_service_start_status(
+					wan_start_status, vlan_result);
 				continue;
 			}
 			vlan_result = rc_wan_nvram_publish_runtime_identity(
@@ -4280,6 +4311,10 @@ start_wan(void)
 					wan_start_status, vlan_result);
 				logmessage(LOGNAME, "aborting WAN startup for unit %d: miniupnpd did not stop before interface migration (status=%d)",
 					   unit, vlan_result);
+				
+				vlan_result = set_wan_unit_error_status(unit, 1);
+				wan_start_status = rc_first_service_start_status(
+					wan_start_status, vlan_result);
 				continue;
 			}
 			vlan_result = rc_wan_nvram_publish_runtime_identity(

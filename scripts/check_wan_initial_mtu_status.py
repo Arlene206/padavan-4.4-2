@@ -181,6 +181,67 @@ require(
     < ifup_failure_compact.index("continue;"),
     "physical WAN IFUP failure must publish wanN_err=1, retain publication/cleanup status, and only then skip the unit",
 )
+
+# Every fatal WAN configuration read must publish a per-unit error marker.
+for message, primary in (
+    ("cannot read configured protocol", "nvram_status"),
+    ("cannot read configured interface name", "ifname_status"),
+    ("invalid configured interface name", "ifname_status"),
+    ("cannot read USB modem identity", "nvram_status"),
+    ("cannot read configured MTU", "nvram_status"),
+):
+    message_at = start_wan.index(message)
+    branch_at = start_wan.rfind("if (", 0, message_at)
+    continue_at = start_wan.index("continue;", message_at)
+    branch = "".join(start_wan[branch_at:continue_at + len("continue;")].split())
+    primary_merge = (
+        "wan_start_status=rc_first_service_start_status(wan_start_status,"
+        + primary + ");"
+    )
+    publication = "vlan_result=set_wan_unit_error_status(unit,1);"
+    publication_merge = "wan_start_status=rc_first_service_start_status(wan_start_status,vlan_result);"
+    require(
+        primary_merge in branch and publication in branch and publication_merge in branch
+        and branch.index(primary_merge) < branch.index(publication) < branch.index(publication_merge) < branch.index("continue;"),
+        "fatal WAN preflight failure must publish wanN_err=1 after retaining its original cause: " + message,
+    )
+
+upnp_calls = []
+search_from = 0
+while True:
+    call_at = start_wan.find("vlan_result = check_upnp_wanif_changed(", search_from)
+    if call_at < 0:
+        break
+    fail_at = start_wan.index("if (vlan_result != 0)", call_at)
+    continue_at = start_wan.index("continue;", fail_at)
+    branch = "".join(start_wan[fail_at:continue_at + len("continue;")].split())
+    publication = "vlan_result=set_wan_unit_error_status(unit,1);"
+    publication_merge = "wan_start_status=rc_first_service_start_status(wan_start_status,vlan_result);"
+    require(
+        publication in branch and publication_merge in branch
+        and branch.index("wan_start_status=rc_first_service_start_status(wan_start_status,vlan_result);") < branch.index(publication) < branch.index(publication_merge) < branch.index("continue;"),
+        "fatal WAN interface-migration stop failure must publish wanN_err=1 before continue",
+    )
+    upnp_calls.append(call_at)
+    search_from = call_at + 1
+require(len(upnp_calls) == 3, "all three WAN interface-migration gates must retain error-state publication")
+
+restore_failure = body(WAN, "restore_wan_after_firewall_failure(int unit, char *wan_ifname)")
+require(
+    restore_failure.index("wan_error_status = set_wan_unit_error_status(unit, 1);")
+    < restore_failure.index("restore_status = restore_wan_after_ppp_start_failure(unit, wan_ifname);")
+    < restore_failure.index("result_status = rc_first_service_start_status(wan_error_status, restore_status);")
+    < restore_failure.index("if (restore_status == 0)")
+    and "return result_status;" in restore_failure
+    and "rc_first_service_start_status(result_status, down_status)" in restore_failure,
+    "shared WAN recovery must publish wanN_err=1 and retain publication/restore/ifdown status",
+)
+require(
+    "test_wan_early_abort_recovery_publishes_error_and_preserves_cause" in TEST
+    and "test_wan_early_abort_recovery_publishes_error_and_preserves_cause();" in TEST,
+    "WAN early-abort recovery regression must be compiled and executed",
+)
+
 require(
     proto < read_mtu < read_mtu_argument < read_failure < read_failure_merge
     < read_failure_log < read_abort < prepare < default_set < failure

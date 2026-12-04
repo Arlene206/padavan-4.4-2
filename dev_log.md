@@ -1,3 +1,12 @@
+## 2026-12-04 — Publish per-unit WAN error state on every fatal startup abort
+
+- Parent: 1caa7f28399371f8270bd9959167a327f5341e0a.
+- Review of the 810-line `start_wan()` body found the earlier IFUP state fix was not the only early-exit gap. Fatal failures reading the configured protocol, interface name, interface token, USB modem identity or MTU aggregated into `wan_start_status` and continued without clearing a potentially stale `wanN_err=0`.
+- Three `check_upnp_wanif_changed()` failures (USB RAS, PPP and IPoE interface migration) also aborted startup without publishing the per-unit error marker.
+- The shared `restore_wan_after_firewall_failure()` helper covered a larger family of PPP/USB RAS/IPoE aborts but only attempted physical-interface/firewall restoration; it never updated the WAN unit error state. It now publishes `wanN_err=1` before recovery and returns first-error aggregation across publication, restore and optional ifdown statuses.
+- Updated all five fatal preflight read branches, all three UPnP migration gates, and the shared recovery helper. Original failure remains the caller's first error because each caller records it before the error-state/recovery calls.
+- Added `test_wan_early_abort_recovery_publishes_error_and_preserves_cause()` to the existing service-start host regression, and expanded `scripts/check_wan_initial_mtu_status.py` to enforce every branch/helper ordering and registration.
+- Exact-head WAN route workflow/host test pending. No local compile/build or physical-router test is claimed. Existing L3 PASS is confined to SHA 542f566.
 ## 2026-12-04 — Refresh duplicate HTTPD route-access VPN contracts
 
 - Parent: fe31917a4cfd172490f5c10c9c0f9240d528c677; HTTPD workflow/source-contract-only follow-up.

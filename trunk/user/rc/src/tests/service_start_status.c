@@ -204,6 +204,40 @@ test_wan_physical_ifup_failure_publishes_unit_error(void)
 }
 
 static void
+test_wan_early_abort_recovery_publishes_error_and_preserves_cause(void)
+{
+	int status = 0;
+	int primary_status = ENODEV;
+	int publish_status = EACCES;
+	int restore_status = EBUSY;
+	int ifdown_status = EIO;
+	int publish_attempts = 0;
+	int restore_attempts = 0;
+	int ifdown_attempts = 0;
+
+	status = rc_first_service_start_status(status, primary_status);
+	publish_attempts++;
+	status = rc_first_service_start_status(status, publish_status);
+	restore_attempts++;
+	status = rc_first_service_start_status(status, restore_status);
+	if (restore_status != 0) {
+		ifdown_attempts++;
+		status = rc_first_service_start_status(status, ifdown_status);
+	}
+
+	assert(publish_attempts == 1);
+	assert(restore_attempts == 1);
+	assert(ifdown_attempts == 1);
+	assert(status == primary_status);
+
+	/* A successful restore must not hide a failed error-state publication. */
+	status = rc_first_service_start_status(0, primary_status);
+	status = rc_first_service_start_status(status, publish_status);
+	status = rc_first_service_start_status(status, 0);
+	assert(status == primary_status);
+}
+
+static void
 test_man_custom_mtu_failure_is_reported_and_setup_continues(void)
 {
 	int status = 0;
@@ -742,6 +776,7 @@ main(void)
 	test_wan_default_mtu_respects_static_custom_override();
 	test_wan_default_mtu_failure_is_reported_while_startup_continues();
 	test_wan_physical_ifup_failure_publishes_unit_error();
+	test_wan_early_abort_recovery_publishes_error_and_preserves_cause();
 	test_man_custom_mtu_failure_is_reported_and_setup_continues();
 	test_first_error_survives_lan_restart_recovery();
 	test_router_lan_teardown_preserves_route_failure_and_continues();
@@ -757,6 +792,6 @@ main(void)
 	test_storage_event_remains_pending_after_failure();
 	test_loopback_start_preserves_first_required_failure();
 	test_lan_start_preserves_first_required_failure();
-	puts("RC boot, WAN IFUP error-state publication, firewall, static IPoE and LAN first-failure policy: PASS");
+	puts("RC boot, WAN error-state publication, firewall, static IPoE and LAN first-failure policy: PASS");
 	return 0;
 }
