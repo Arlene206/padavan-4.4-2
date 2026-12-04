@@ -95,7 +95,7 @@ def main() -> None:
     assert "nvram_wlan_set(is_aband,\"key_type\"" not in wep_compact
     assert wep_compact.index("nvram_get_checked(list,&wep_key_value)") < wep_compact.index("ralink_config_wep_key_type_resolve(")
     assert wep_compact.index("ralink_config_wep_key_type_resolve(") < wep_compact.index("if(key_status!=0)")
-    assert wep_compact.index("if(key_status!=0)") < wep_compact.index("nvram_wlan_set_int_status")
+    assert wep_compact.index("if(key_status==0&&update_key_type)") < wep_compact.index("nvram_wlan_set_int_status") < wep_compact.index("if(key_status!=0)")
     assert "ralink_config_discard_atomic(&fp,temp_path)" in wep_compact
     assert "ralink_config_symlink_transaction_rollback(&sku_transaction)" in wep_compact
     assert "ralink_config_wep_key_type_resolve" in policy
