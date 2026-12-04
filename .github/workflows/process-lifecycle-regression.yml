@@ -582,6 +582,8 @@ on:
       - "trunk/user/rc/src/crontab_update_status.h"
       - "trunk/user/rc/src/service_wait_policy.h"
       - "trunk/user/rc/src/services.c"
+      - "trunk/user/rc/src/ss_tunnel_stop_policy.h"
+      - "trunk/user/rc/src/tests/ss_tunnel_stop_policy.c"
       - "trunk/user/rc/src/lltd_lifecycle_lock.h"
       - "trunk/user/rc/src/tests/lltd_lifecycle_lock.c"
       - "scripts/check_lltd_lifecycle_lock.py"

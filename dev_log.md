@@ -1,3 +1,12 @@
+## 2026-12-04 — Complete SS tunnel Process workflow pull-request path filter
+
+- Parent: `13975d63a60185abfafbd734127406137d61bae1`; workflow/docs follow-up only; runtime C unchanged.
+- A review of the first SS tunnel commit found the new header/test were added to push path filtering but omitted from pull_request path filtering. That could skip the regression on PRs that touch only those files.
+- Added `ss_tunnel_stop_policy.h` and `tests/ss_tunnel_stop_policy.c` to the second filter list. Verified exactly two YAML list entries for each path (push and pull_request).
+- Exact-head Actions for `13975d6` were still running at last check; this follow-up requires fresh Process, workflow-size and AI docs validation. No local test or L3 claim.
+
+---
+
 ## 2026-12-04 — Fail closed when the legacy ss-tunnel helper is missing
 
 - Parent: `0e51f949df6df35924076efb8c82df79aeca140c`; production `services.c`, tri-state policy, regression and Process workflow contracts updated atomically.
