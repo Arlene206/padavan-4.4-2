@@ -2,33 +2,36 @@
 
 ## Cross-session execution contract
 
-Continue autonomous main-only development. One complete Git tree/atomic commit per logical task; update main only with force=false and expected_sha. Validate exact-SHA Actions and continue independent work while checks are pending. Frozen backup is immutable; no branches or PRs.
+Continue autonomous main-only development. Use one complete Git tree and one atomic commit per logical task; update main only with force=false and the exact expected parent SHA. Do not create branches or PRs and do not modify the frozen backup. Check Actions by exact commit SHA; continue independent work while a run is pending. Do not claim tests/builds/artifacts unless their exact results are verified.
 
 ## Live branch and validation baseline
 
-- Parent: 6ef9a3f3706413067826e5b3acebe2e3444dbd2c.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807 (read-only).
-- Production MTD restore fail-closed: 177c84b91e89e68a9850c0c286628c3e2397b0d0; HTTPD order checker: a9c9b954a6c845992e9b5d5c125715b64ee55c39; PID1 loader test chmod: 81f3f9dffe6f68d46b4ebce74d0c70e175277276; shared blank-helper checker: ffe23a24830ea2bef82041a1f80c16d20efdef44; reboot action result propagation: cd13aeca636a52568b429da97f359f4fd997aa6e; blank-branch status checker: 7052c1e76238b4b2dad53506425ec2ab3a398720; bounded requeue retry: 6ef9a3f3706413067826e5b3acebe2e3444dbd2c.
-- Exact 7052 USB storage #47273423283 FAILED only in the final semantic fixture contract. The real storage matrix, BusyBox ash load fixture, caller graph and shared-helper branch assertions passed. Failure was obsolete diagnostic-string requirements; the test now uses exact expect_load_status 1/2 assertions. This commit updates the checker to match the stronger fixture.
-- Exact 7052 XY-C1 #47273423351 completed SUCCESS host-only; Build/TRX/artifact were SKIPPED and do not establish L3.
-- Exact 6ef9 Actions at last poll: RC notification #47273796486, workflow-size #47273796449 and Process lifecycle #47273796331 IN_PROGRESS; USB storage #47273796453 and XY-C1 #47273796502 QUEUED. Recheck exact current SHA after this commit.
-- Exact cd13 Actions: 50 SUCCESS, one USB storage checker failure (#47273196622 from stale assertions), and XY-C1 #47273196651 was pending at last complete summary. Exact cd13 RC notification queue #47273196132 PASS.
-- No local Python/shell test execution is claimed. Physical router L4 remains NOT VERIFIED.
+- Main HEAD before this handoff update: `c43b8fc151734e5b506d99f329123d766574879a`; tree: `12abf00b99515e467ec71d06a3b7cf58a1644b64`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; verified unchanged in this session).
+- Default branch is `main`; connected GitHub permission includes push/admin.
+- This session's production commits, all applied to main by atomic tree/commit plus expected-SHA non-force ref update:
+  - `d1f69cf5a5a653c25e6e8755d3158490f376402b` — reject missing, empty, non-regular and symlinked AliDDNS API CA bundles before curl.
+  - `243a886f05f25ec2c751202a6c280a8ae29f7500` — enforce full CA trust-store metadata for signed API calls: real parent directories, owner, no group/world write, regular/non-empty readable leaf, no symlink and link count 1.
+  - `8401bfbabe1e10139ef27856d72bc1ed7a9d02de` — apply the same trust-store policy to standalone public IPv4 discovery. Its exact-head AliDDNS workflow failed because the helper's Git mode was accidentally written as `100644`; the helper had not executed and the IPv4 regression had not run.
+  - `c43b8fc151734e5b506d99f329123d766574879a` — corrected `trunk/user/aliddns/aliddns-ipv4.sh` mode to `100755` without changing its contents; this is the current production HEAD.
+- Exact-head `c43b8fc` AliDDNS workflow #47275538793: SUCCESS, including shell syntax, signed API transport, IPv4 lookup, WAN IPv6, lifecycle, CA bootstrap, RC CA status, HMAC privacy and source-contract checks. The prior failure at `8401bfb` must remain recorded as a failure; `c43b8fc` is the successful correction.
+- Exact-head `c43b8fc` host Actions: MiniUPnP NFQUEUE #47275538893 PASS; UDP #47275538815 PASS; select bounds #47275538798 PASS; 802.1x event-loop/FD safety #47275538796 PASS; AI handoff #47275538811 PASS; process-lifecycle inventory #47275538782 PASS.
+- Exact-head XY-C1 Firmware Validation #47275538794: still IN_PROGRESS at last poll. All 42 preceding host/source validation steps completed successfully. `Build XY-C1` was IN_PROGRESS; `Verify TRX output` and artifact upload were PENDING. L3 is therefore NOT YET VERIFIED for this SHA. Poll this run; require build, TRX verification and artifact upload all SUCCESS on this exact SHA before claiming L3.
+- Process-lifecycle inventory artifact for `c43b8fc` was uploaded by job #47275538782; artifact #15812298975, 370829 bytes. Inventory is lexical and not itself proof of correctness.
+- No local checkout/shell execution was available in this session; no local test run is claimed. Physical router/MIPS runtime L4 remains NOT VERIFIED.
 
-## Exact first actions for next session
+## Current review and first next actions
 
-1. Inspect exact-head USB storage hotplug for this checker update. Require full matrix, BusyBox ash MTD load fixture, shared blank-helper ordering and final check_storage_safe_remove.py to PASS.
-2. Inspect exact-head PID 1 notification queue for failed self-wakeup retry and reboot-result handling. Require GNU89 tests, source contracts and workflow-size guard.
-3. Inspect exact-head Process lifecycle/inventory and remaining Actions.
-4. Check XY-C1 on the exact production source SHA; Build XY-C1, TRX verification and artifact upload all must PASS on the same SHA for L3. Host-only skipped builds are not L3.
-5. Continue a distinct P1 service/startup/network issue only after relevant exact-head failures are resolved; do not repeat already closed work.
+1. Poll XY-C1 run #47275538794 for exact head `c43b8fc151734e5b506d99f329123d766574879a`. If it fails, inspect the failing step/log, fix only the proven defect with a regression, and re-run the exact new SHA. Do not infer L3 from the many passing host steps.
+2. Continue the existing P1 RC/service-startup review without repeating the startup audit. Files inspected this session include `trunk/user/rc/src/rc.c:init_router()`, `services.c:start_services_once()`, `net_lan.c:init_bridge()/start_lan()`, `net_wifi.c:start_wifi_ap_rt()/start_wifi_ap_wl()`, `service_lifecycle_policy.h`, and `process_inventory.c`. No new production defect was established in this follow-up review; do not manufacture a change. The next focused target is the bridge-start failure path in `init_bridge()`: trace which recorded failures should suppress WAN readiness/bridge exposure and add a targeted host regression only if a concrete incorrect transition is proven.
+3. Preserve the existing process lifecycle, 802.1x readiness/rollback, WAN fail-closed, and frozen-backup invariants. Use exact-head Actions after each logical commit.
 
 ## Current stop boundary
 
-- Commit result: THIS COMMIT (resolve from live main).
-- This is a checker/log/handoff-only atomic change; no firmware production code changed.
-- Exact-head USB storage Actions are required; no result for the new SHA is claimed.
-- Beijing update: 2026-12-04 13:27:21 (UTC+8).
+- Main parent for the handoff-only commit: `c43b8fc151734e5b506d99f329123d766574879a`; the content update changes only `SESSION_HANDOFF.md`.
+- The CA trust-store production slice is validated by exact-head c43 AliDDNS Actions. XY-C1 build/TRX/artifact is still pending; physical router validation is not claimed.
+- Beijing date: 2026-12-04 (UTC+8).
+
 
 ## Historical note
 
