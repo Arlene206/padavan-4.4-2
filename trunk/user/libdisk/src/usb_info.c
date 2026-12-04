@@ -437,10 +437,15 @@ int get_usb_interface_numendpoints(const char *usb_interface_id)
 	char buf[16];
 	unsigned long value;
 
-	if (!get_usb_param(usb_interface_id, "bNumEndpoints", buf, sizeof(buf)) ||
-	    usb_inventory_parse_decimal_attribute(buf, 255, &value) != 0)
-		return 0;
+	if (!get_usb_param(usb_interface_id, "bNumEndpoints", buf, sizeof(buf))) {
+		if (!errno)
+			errno = EIO;
+		return -1;
+	}
+	if (usb_inventory_parse_decimal_attribute(buf, 255, &value) != 0)
+		return -1;
 
+	errno = 0;
 	return (int)value;
 }
 

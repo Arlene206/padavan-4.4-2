@@ -7,6 +7,7 @@ on:
       - "trunk/user/libdisk/src/dev_info.c"
       - "trunk/user/libdisk/src/dev_info.h"
       - "trunk/user/libdisk/src/usb_info.c"
+      - "trunk/user/libdisk/src/usb_info.h"
       - "trunk/user/libdisk/src/usb_inventory_policy.h"
       - "trunk/user/libdisk/src/tests/usb_inventory_policy.c"
       - "trunk/user/rc/src/hotplug_usb.c"
@@ -108,6 +109,7 @@ on:
       - "trunk/user/libdisk/src/dev_info.c"
       - "trunk/user/libdisk/src/dev_info.h"
       - "trunk/user/libdisk/src/usb_info.c"
+      - "trunk/user/libdisk/src/usb_info.h"
       - "trunk/user/libdisk/src/usb_inventory_policy.h"
       - "trunk/user/libdisk/src/tests/usb_inventory_policy.c"
       - "trunk/user/rc/src/hotplug_usb.c"
@@ -409,6 +411,10 @@ jobs:
           ):
               assert marker in retry_test and marker + "();" in retry_test
 
+          endpoint_count_accessor = body(usb_info, "int get_usb_interface_numendpoints(")
+          assert "usb_inventory_parse_decimal_attribute(" in endpoint_count_accessor
+          assert "return -1;" in endpoint_count_accessor
+          assert "return 0;" not in endpoint_count_accessor
           assert "usb_inventory_endpoint_name_is_valid(" in endpoint_scan
           assert "usb_inventory_parse_endpoint_attributes(" in endpoint_scan
           assert "actual_endpoints != endpoint_count" in endpoint_scan

@@ -76,6 +76,7 @@ extern char *get_usb_product(const char *usb_port_id, char *buf, const int buf_s
 extern char *get_usb_serial(const char *usb_port_id, char *buf, const int buf_size);
 extern char *get_usb_interface_class(const char *usb_interface_id, char *buf, const int buf_size);
 extern char *get_usb_interface_subclass(const char *usb_interface_id, char *buf, const int buf_size);
+/* Returns 0..255 on success, or -1 when bNumEndpoints cannot be read/parsed. */
 extern int  get_usb_interface_numendpoints(const char *usb_interface_id);
 /* Returns 1 for an interrupt endpoint, 0 for none, -1 for incomplete sysfs data. */
 extern int  get_usb_interface_Int_endpoint(const char *usb_interface_id);
