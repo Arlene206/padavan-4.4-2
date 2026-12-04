@@ -1,3 +1,12 @@
+## 2026-12-04 — Align optional-daemon support checker with Transmission/Aria private launch helpers
+
+- Parent: bad83ad7199479395763b15e72f8144181a6eea4; checker/handoff only, no production runtime source changes.
+- Exact-head USB hotplug #47285277528 on e436e82 passed all storage C policy regressions (including ASan/UBSan), the complete storage caller graph, and the main safe-eject/mount-link/persistence assertions. The final checker then failed at line 2582 because its optional-daemon support loop still called body(storage, "int run_<suffix>(") for every daemon, which no longer finds Transmission/Aria's implementations in their public thin wrappers.
+- The optional-daemon source contract now selects private launch helpers for Transmission and Aria, while retaining public implementation bodies for minidlna and iTunes. Separate public-wrapper delegation assertions remain in force; process-order, support-error propagation and stop-state checks still run against the actual implementation bodies.
+- Exact-head AI handoff documentation contract #47285625309 on bad83ad PASSed after part-056 archival rotation. Root log contains 21 dated records; part-056 preserves the oldest 100 complete records.
+- XY-C1 #47284757536 targets production/policy SHA 91d6488 and was still in_progress at the last poll; verify Build, TRX and artifact upload before an L3 claim. Earlier L3 PASS on 6fb does not transfer. Physical L4 unverified.
+- This checker correction is pending exact-head USB hotplug validation. No local test/build claimed.
+
 ## 2026-12-04 — Rotate root development log and preserve 100 complete records
 
 - Parent: `e436e825b9997fefa2221fcb4440e00972789ebd`; routine log compaction only. The pre-rotation root contained exactly 120 dated records; the oldest 100 complete records were moved verbatim, oldest first, to `docs/dev-log/2026/12/part-056.md`. The newest 20 remain at root, with this new rotation checkpoint prepended.

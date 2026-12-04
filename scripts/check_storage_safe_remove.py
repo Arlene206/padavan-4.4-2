@@ -2578,7 +2578,11 @@ for daemon, suffix, binary_path in (
     require('return storage_daemon_presence("' + daemon + '", NULL);' in state and
             "is_{}_support()" .format(suffix) not in state,
             "{} process inventory must not be masked by executable presence".format(daemon))
-    run = body(storage, "int run_{}(".format(suffix))
+    run_signature = (
+        "run_{}_with_start_state(int *started)".format(suffix)
+        if suffix in ("torrent", "aria") else "int run_{}(".format(suffix)
+    )
+    run = body(storage, run_signature)
     process_scan = run.index("process_state = is_{}_run();".format(suffix))
     running_gate = run.index("if (process_state == PROCESS_PRESENCE_RUNNING)", process_scan)
     unknown_gate = run.index("if (process_state != PROCESS_PRESENCE_ABSENT)", running_gate)
