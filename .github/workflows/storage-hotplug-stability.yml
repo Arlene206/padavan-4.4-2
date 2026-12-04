@@ -1874,7 +1874,11 @@ jobs:
           assert "read_error > 0 ? read_error : EIO" in usb_inventory_policy
           assert "test_readlink_results_fail_closed" in usb_inventory_test
           assert "usb_inventory_parse_unsigned_field(" in usb_info
-          assert 'line, "Port=", 10, INT_MAX, 0, &port_value' in usb_info
+          assert 'line, "Prnt=", 10, 127, 0, &parent_value' in usb_info
+          assert 'line, "Port=", 10, 127, 0, &port_value' in usb_info
+          assert 'line, "Dev#=", 10, 127, 0, &devnum_value' in usb_info
+          for topology_row in ("T: Prnt=128 ", "T: Port=128 ", "T: Dev#=128 "):
+              assert topology_row in usb_inventory_test
           assert "port_value > 1" in usb_info
           assert 'line, "Cls=", 16, 255, 1, &class_value' in usb_info
           assert 'line, "Vendor=", 16, 65535, 0, &vendor_value' in usb_info
