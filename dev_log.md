@@ -1,3 +1,11 @@
+## 2026-12-05 04:39 UTC+8 — Fail closed on AP monitor process-scan errors
+
+- `ap_start_auto_monitor()` previously piped `ps -w` into grep and interpreted empty output as an absent monitor. A failed process scan could therefore launch a duplicate background AP monitor.
+- Capture and check the `ps -w` exit status before interpreting its output. On scan failure return nonzero without removing the staged replacement script or its private directory. Use a literal shell case match against the successful captured output, avoiding the old grep pipeline.
+- Extend `ap_script_lock_cleanup.sh` with a fault injection where the `ps` stub emits a matching monitor line but returns nonzero. Assert the helper fails, leaves the replacement script and directory intact, and does not launch a duplicate. Existing-running and monitor-absent happy paths remain covered.
+- Process workflow path filters already include the source and test. XY-C1 workflow already watches the AP source path. Exact-head Actions are required; no local shell execution was available through the GitHub connector.
+- Base main SHA: `cc587a9c5b966e6b9368e264afcf00e598ff0082`; resulting commit: THIS COMMIT. Beijing time: 2026-12-05 04:39 UTC+8.
+
 ## 2026-12-05 04:36 UTC+8 — Repair IPTV integration checker lock-helper references
 
 - The checker repair at `33162dac8a0d8319a395d407a95f198f9082c28e` allowed the IPTV lock regression and serialized-entrypoint checker to execute and PASS (Process run #47419424457 steps #99/#100). The same Process run later failed at `check_process_lifecycle_integration.py:555`, where the old contract still extracted `start_udpxy()` rather than `start_udpxy_locked()`. USB storage run #47419424579 failed at `check_storage_safe_remove.py:1415` on the renamed `stop_igmpproxy_with_viptv_locked()` body.

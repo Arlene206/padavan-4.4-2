@@ -770,5 +770,40 @@ EOF
 	rm -f "$new_script"
 	rmdir "$new_dir"
 )
-printf '%s\n' "AP monitor preserves running instance and starts only when absent: PASS"
+
+# A process scanner can emit partial output and still fail. That result is
+# UNKNOWN, so retain the staged replacement without starting a duplicate.
+(
+	. "$AP_AUTO_START_HELPER"
+	ps()
+	{
+		printf '%s\n' "123 /home/root/.sh_apauto.1.0/sh_apauto.sh"
+		return 1
+	}
+	rm -f "$AP_MONITOR_LAUNCH_LOG"
+	failed_dir="$TMP_DIR/unknown-monitor-state"
+	mkdir "$failed_dir"
+	failed_script="$failed_dir/sh_apauto.sh"
+	printf '%s\n' '#!/bin/sh' 'exit 0' > "$failed_script"
+	chmod 700 "$failed_script"
+	if ap_start_auto_monitor "$failed_script" uncertain-scan; then
+		echo "AP monitor launched while process enumeration failed" >&2
+		exit 1
+	fi
+	[ -f "$failed_script" ] || {
+		echo "AP monitor discarded the staged replacement after a failed process scan" >&2
+		exit 1
+	}
+	[ -d "$failed_dir" ] || {
+		echo "AP monitor removed the private stage directory after a failed process scan" >&2
+		exit 1
+	}
+	[ ! -e "$AP_MONITOR_LAUNCH_LOG" ] || {
+		echo "AP monitor launched a duplicate after a failed process scan" >&2
+		exit 1
+	}
+	rm -f "$failed_script"
+	rmdir "$failed_dir"
+)
+printf '%s\n' "AP monitor preserves running instance, fails closed on scan errors and starts only when absent: PASS"
 

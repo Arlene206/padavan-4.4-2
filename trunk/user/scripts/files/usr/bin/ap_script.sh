@@ -188,10 +188,19 @@ ap_start_auto_monitor()
 	_ap_auto_argument=${2-}
 	_ap_auto_dir=${_ap_auto_script%/*}
 
-	if [ -z "$(ps -w | grep sh_apauto.sh | grep -v grep)" ]; then
-		"$_ap_auto_script" "$_ap_auto_argument" &
-		return 0
+	# A failed process scan is UNKNOWN, not proof that no monitor is running.
+	if ! _ap_auto_ps_output=$(ps -w 2>/dev/null); then
+		return 1
 	fi
+
+	case "$_ap_auto_ps_output" in
+		*sh_apauto.sh*)
+			;;
+		*)
+			"$_ap_auto_script" "$_ap_auto_argument" &
+			return 0
+			;;
+	esac
 
 	rm -f "$_ap_auto_script" || return 1
 	rmdir "$_ap_auto_dir" 2>/dev/null
