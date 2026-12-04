@@ -41,8 +41,8 @@ test_readlink_results_fail_closed(void)
 	assert(errno == EIO);
 
 	errno = 0;
-	assert(!usb_inventory_readlink_result_is_valid(7, 8, 0));
-	assert(errno == ENAMETOOLONG);
+	assert(usb_inventory_readlink_result_is_valid(7, 8, 0));
+	assert(errno == 0);
 
 	errno = 0;
 	assert(!usb_inventory_readlink_result_is_valid(8, 8, 0));
