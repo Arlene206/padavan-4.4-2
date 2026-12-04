@@ -788,6 +788,7 @@ exec_printer_daemons(int call_fw)
 {
 	int i, has_printer = 0;
 	int start_status, first_status = 0;
+	int script_check_status, script_exists = 0;
 	char *opt_printer_script = "/opt/bin/on_hotplug_printer.sh";
 	char dev_lp[16];
 
@@ -795,12 +796,24 @@ exec_printer_daemons(int call_fw)
 		sprintf(dev_lp, "/dev/usb/lp%d", i);
 		if (check_if_dev_exist(dev_lp)) {
 			has_printer = 1;
-			if (call_fw && check_if_file_exist(opt_printer_script)) {
-				start_status = doSystem("%s %s", opt_printer_script, dev_lp);
-				if (start_status != 0)
-					logmessage("USB Printer", "optional printer hook failed for %s (status=%d)",
-						   dev_lp, start_status);
-				first_status = rc_first_service_start_status(first_status, start_status);
+			if (call_fw) {
+				script_check_status = check_if_file_exist_status(
+					opt_printer_script, &script_exists);
+				if (script_check_status != 0) {
+					if (script_check_status < 0)
+						script_check_status = errno > 0 ? errno : EIO;
+					logmessage("USB Printer",
+						   "cannot inspect optional printer hook for %s (status=%d)",
+						   dev_lp, script_check_status);
+					first_status = rc_first_service_start_status(
+						first_status, script_check_status);
+				} else if (script_exists) {
+					start_status = doSystem("%s %s", opt_printer_script, dev_lp);
+					if (start_status != 0)
+						logmessage("USB Printer", "optional printer hook failed for %s (status=%d)",
+							   dev_lp, start_status);
+					first_status = rc_first_service_start_status(first_status, start_status);
+				}
 			}
 			start_status = start_p910nd(dev_lp);
 			first_status = rc_first_service_start_status(first_status, start_status);

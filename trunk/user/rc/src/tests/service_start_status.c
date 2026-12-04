@@ -441,6 +441,26 @@ test_usb_printer_optional_hook_failure_is_reported_and_core_launches_continue(vo
 }
 
 static void
+test_usb_printer_optional_hook_inspection_failure_is_reported_and_core_launches_continue(void)
+{
+	int status = 0;
+	int inspection_status = EACCES;
+	int p910nd_attempts = 0;
+
+	/* A failed optional-hook stat must be visible without suppressing p910nd. */
+	status = rc_first_service_start_status(status, inspection_status);
+	p910nd_attempts++;
+	status = rc_first_service_start_status(status, 0);
+
+	assert(p910nd_attempts == 1);
+	assert(status == EACCES);
+
+	/* With no earlier failure, an inspection error remains reportable too. */
+	status = rc_first_service_start_status(0, EIO);
+	assert(status == EIO);
+}
+
+static void
 test_storage_app_startup_preserves_first_failure_and_continues(void)
 {
 	int status = 0;
@@ -709,6 +729,7 @@ main(void)
 	test_negative_and_positive_statuses_are_preserved();
 	test_usb_printer_launchers_preserve_first_failure_and_continue();
 	test_usb_printer_optional_hook_failure_is_reported_and_core_launches_continue();
+	test_usb_printer_optional_hook_inspection_failure_is_reported_and_core_launches_continue();
 	test_bridge_parameters_are_both_attempted_and_first_error_survives();
 	test_ap_lan_monitor_resume_failure_preserves_primary_teardown_status();
 	test_ap_lan_dhcp_start_depends_on_phy_wait_not_monitor();

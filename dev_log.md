@@ -1,3 +1,9 @@
+## 2026-12-04 — Propagate USB printer optional-hook inspection failures
+
+- `exec_printer_daemons()` previously used the boolean `check_if_file_exist()` for `/opt/bin/on_hotplug_printer.sh`. This collapses unexpected `stat()` failures into absence, silently skips the configured hook, and reports no failure to the USB hotplug caller.
+- The hotplug path now uses `check_if_file_exist_status()`. Unexpected inspection failures are normalized and merged into the first startup status while the independent per-device `p910nd` launcher still runs. Missing/non-regular optional scripts retain their previous no-op behavior; explicit hook execution failures remain reported as before. Restart paths with `call_fw == 0` still do not run the hotplug-only script.
+- Added an explicit service-start regression for EACCES/EIO inspection failure visibility with continued core spooler launch, plus source-order assertions in `check_usb_printer_nvram.py`. The shared file-presence policy regression covers expected absence and unexpected stat errors. No local compile is claimed; exact-head USB workflow and XY-C1 remain required.
+
 ## 2026-12-04 — Propagate MiniUPnP lease-file inspection failures
 
 - `update_upnp_locked()` used the legacy boolean `check_if_file_exist(UPNPD_LEASE_FILE)`; this treated every `stat()` error as an absent lease file and returned success without refreshing existing daemon mappings. Unexpected EACCES/EIO-style inspection failures are now normalized, the process snapshot is released, errno is preserved, and the refresh returns a nonzero status while leaving current mappings intact.

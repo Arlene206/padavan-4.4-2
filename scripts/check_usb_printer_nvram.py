@@ -162,6 +162,21 @@ for marker in ("test_each_supported_device_maps_to_its_port",
 assert 'nvram_match("rawd_enable"' not in raw
 for marker in ("test_present_setting_is_copied_from_shared_cache","test_missing_setting_preserves_empty_legacy_default","test_backend_error_is_not_collapsed_to_default","test_errno_less_backend_failure_becomes_eio","test_unexpected_result_and_null_cache_are_rejected","test_overlong_setting_fails_before_use","test_invalid_arguments_are_rejected"):
     assert marker in TEST and marker+"();" in TEST
+printer_start = body("exec_printer_daemons(int call_fw)")
+printer_start_compact = "".join(printer_start.split())
+printer_inspect = printer_start.index("check_if_file_exist_status(")
+printer_error = printer_start.index("if (script_check_status != 0)", printer_inspect)
+printer_error_merge = printer_start.index(
+    "first_status = rc_first_service_start_status(", printer_error)
+printer_exists = printer_start.index("else if (script_exists)", printer_error)
+printer_core = printer_start.index("start_status = start_p910nd(dev_lp);", printer_exists)
+assert "check_if_file_exist_status(opt_printer_script, &script_exists)" in printer_start_compact
+assert "check_if_file_exist(opt_printer_script)" not in printer_start
+assert "cannot inspect optional printer hook" in printer_start
+assert "script_check_status = errno > 0 ? errno : EIO;" in printer_start
+assert printer_inspect < printer_error < printer_error_merge < printer_exists < printer_core
+assert "test_usb_printer_optional_hook_inspection_failure_is_reported_and_core_launches_continue" in TEST
+assert "test_usb_printer_optional_hook_inspection_failure_is_reported_and_core_launches_continue();" in TEST
 FILTERS=WORKFLOW.split("permissions:",1)[0]
 for path in (".github/workflows/usb-modem-identity-stability.yml","trunk/user/rc/src/services_usb.c","trunk/user/rc/src/usb_printer_child_reap_policy.h","trunk/user/rc/src/tests/usb_printer_child_reap_policy.c","trunk/user/rc/src/usb_printer_nvram_policy.h","trunk/user/rc/src/tests/usb_printer_nvram_policy.c","trunk/user/rc/src/usb_printer_p910nd_policy.h","trunk/user/rc/src/tests/usb_printer_p910nd_policy.c","trunk/user/rc/src/usb_printer_executable_policy.h","trunk/user/rc/src/tests/usb_printer_executable_policy.c","scripts/check_usb_printer_nvram.py"):
     assert FILTERS.count(path)==2,f"workflow filter missing {path}"
