@@ -245,35 +245,38 @@ ordered(restore, [
 ], "VPN DNS/domain snapshot cleanup")
 assert "vpn_client_nvram_clear_domain_snapshot" in header
 
-match_reader = body(vpn, "static int\nvpn_client_read_match_setting_checked(")
-ordered(match_reader, [
-    "api_result = nvram_get_checked(name, &value);",
-    "saved_errno = errno;",
-    "vpn_client_nvram_match_status(",
-    "if (status != 0)",
-    "return status;"
-], "VPN checked exact-match NVRAM reader")
-string_reader = body(vpn, "static int\nvpn_client_read_string_setting_checked(")
-ordered(string_reader, [
-    "api_result = nvram_get_checked(name, &value);",
-    "saved_errno = errno;",
-    "vpn_client_nvram_copy_status(",
-    "if (status != 0)",
-    "return status;"
-], "VPN checked cache-copy NVRAM reader")
 route_build = body(vpn, "static int\nvpn_client_route_lease_build_record(")
 ordered(route_build, [
     "vpn_client_callback_interface_is_valid(ifname)",
     "vpn_client_route_lease_ipv4_valid(gateway)",
-    'vpn_client_read_match_setting_checked(\n\t\t"vpnc_dgw"',
-    'vpn_client_read_string_setting_checked(\n\t\t"vpnc_rnet"',
-    'vpn_client_read_string_setting_checked(\n\t\t"vpnc_rmsk"',
-    'vpn_client_read_string_setting_checked(\n\t\t"lan_ipaddr"',
-    'vpn_client_read_string_setting_checked(\n\t\t"lan_netmask"',
+    'fields[0].name = "vpnc_dgw"',
+    'fields[1].name = "vpnc_rnet"',
+    'fields[2].name = "vpnc_rmsk"',
+    'fields[3].name = "lan_ipaddr"',
+    'fields[4].name = "lan_netmask"',
+    "vpn_client_nvram_copy_snapshot(",
+    'strcmp(default_gateway, "1") == 0',
+    "vpn_client_route_lease_remote_config_status(",
+    "if (!remote_configured)",
+    "vpn_client_route_lease_lan_config_status(",
     "is_same_subnet2",
     "record->remote_route = 1U"
-], "VPN route lease checked config snapshot")
+], "VPN route lease must use one checked NVRAM settings generation")
+assert "nvram_get_checked(" not in route_build
 assert "nvram_safe_get(" not in route_build
+assert "vpn_client_read_match_setting_checked" not in vpn
+assert "vpn_client_read_string_setting_checked" not in vpn
+route_nvram_begin = body(vpn, "static int\nvpn_client_route_nvram_begin(")
+route_nvram_get = body(vpn, "static int\nvpn_client_route_nvram_get(")
+route_nvram_end = body(vpn, "static int\nvpn_client_route_nvram_end(")
+assert "nvram_transaction_begin(" in route_nvram_begin
+assert "nvram_transaction_get(" in route_nvram_get
+assert "nvram_transaction_end(" in route_nvram_end
+assert "vpn_client_nvram_copy_snapshot" in header
+assert "vpn_client_route_lease_lan_config_status" in route_policy
+assert "vpn_client_route_lease_ipv4_netmask_valid(netmask)" in
+       body(route_policy, "vpn_client_route_lease_lan_config_status(")
+assert "test_lan_route_snapshot_requires_a_contiguous_local_netmask" in route_policy_test
 assert "vpn_client_route_lease_record_valid" in route_policy
 assert "route_status_idempotent_delete" in route_policy
 assert "VPN_CLIENT_ROUTE_LEASE_FILE" in route_policy
@@ -310,6 +313,11 @@ for token in (
     "test_runtime_clear_stops_at_first_failed_write",
     "test_domain_snapshot_clear_publishes_empty_value_and_reports_failure",
     "test_invalid_sequence_does_not_write",
+    "test_snapshot_copies_one_locked_generation_before_cache_reuse",
+    "test_snapshot_missing_keys_keep_empty_default",
+    "test_snapshot_read_failure_closes_and_invalidates_complete_tuple",
+    "test_snapshot_begin_and_close_failures_are_reported_and_invalidated",
+    "test_snapshot_rejects_invalid_fields_before_locking",
 ):
     assert token in test and token + "();" in test
 assert "test_multiline_allocator_preserves_format_and_blocks_ipparam" in ppp_test
