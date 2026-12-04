@@ -1,3 +1,16 @@
+## 2026-12-04 — Align storage caller-graph checker with shared blank-MTD cleanup helper
+
+- Parent: `81f3f9dffe6f68d46b4ebce74d0c70e175277276`; commit contains the checker correction and handoff/log updates only.
+- Exact parent USB storage hotplug run #47272360393 reached the final `scripts/check_storage_safe_remove.py` step after the storage matrix, BusyBox ash regressions, dev_init tri-state fixture, and full storage caller graph had passed. The checker failed because it still expected three inline `rm -f "$slk"` blocks inside `func_load()`.
+- The production refactor intentionally consolidated the two erased/empty-media paths into `func_mark_blank_storage()`; it now owns the ordered scratch → hash → save-lock cleanup and publishes status 2 only afterwards. `func_load()` therefore has two calls to that helper and one remaining inline checked save-lock removal for successful archive publication. The old literal-count assertion was stale, not a source regression.
+- Updated the checker to assert the shared helper's cleanup order/status publication and the two blank-path call sites plus the successful-load cleanup separately. No production behavior or acceptance criterion was weakened.
+- Exact 81f3 host Actions: Process inventory/lifecycle #47272360430 PASS; Process inventory source artifact #47272360425 PASS; AliyunDrive lifecycle #47272360514 PASS; MiniUPnP select/NFQUEUE/UDP #47272360385/#47272360420/#47272360455 PASS; 802.1x #47272360417 PASS; AI handoff #47272360403 PASS. Storage-hotplug #47272360393 had only the final checker failure described above.
+- Exact HTTPD regression #47272252302 PASS on ancestor `a9c9b95`; its only changed source contract is preserved on current main. Production XY-C1 #47271991268 is still pending on SHA `177c84b`; L3 is not claimed.
+- No local test execution is claimed. Exact-head storage-hotplug rerun is required. Physical router L4 remains NOT VERIFIED.
+- Beijing update: 2026-12-04 13:17:11 (UTC+8).
+
+---
+
 ## 2026-12-04 — Fix PID 1 storage-load test executable setup
 
 - Parent: a9c9b954a6c845992e9b5d5c125715b64ee55c39. Exact parent storage-hotplug #47271991226 and Process inventory #47271991238 both reached the shared PID 1 shell regression and stopped at the new dev_init_boot_policy.sh mock-loader setup.

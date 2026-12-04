@@ -1528,8 +1528,16 @@ for token in ('load_storage=$(func_mk_private_stage_dir "${storage_parent}/.${st
               'if ! rm -f "$slk"; then'):
     require(token in mtd_load, "MTD load misses " + token)
 lock_cleanup_check = 'if ! rm -f "$slk"; then'
-require(mtd_load.count(lock_cleanup_check) == 3,
-        "MTD load must check zero-byte decompression failure, empty stream and successful-load cleanup")
+blank_helper_start = mtd_storage.index("func_mark_blank_storage()")
+blank_helper_end = mtd_storage.index("\nfunc_load()", blank_helper_start)
+blank_helper = mtd_storage[blank_helper_start:blank_helper_end]
+require(blank_helper.count(lock_cleanup_check) == 1 and
+        blank_helper.index('rm -f "$tmp"') < blank_helper.index('rm -f "$hsh"') <
+        blank_helper.index(lock_cleanup_check) < blank_helper.index("result=2"),
+        "erased-MTD status must require scratch, hash and save-lock cleanup")
+require(mtd_load.count("func_mark_blank_storage") == 2 and
+        mtd_load.count(lock_cleanup_check) == 1,
+        "MTD load must classify both empty streams through the shared blank helper and retain checked successful-load cleanup")
 require(mtd_load.index('if ! (ulimit -f "$load_max_blocks"') < mtd_load.index('if ! tar xf') <
         mtd_load.index('if [ -L "$load_storage/start_script.sh" ]') <
         mtd_load.index('if ! md5sum') < mtd_load.index('mv "$dir_storage" "$backup_storage"') <

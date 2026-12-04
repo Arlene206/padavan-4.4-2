@@ -2,32 +2,33 @@
 
 ## Cross-session execution contract
 
-Continue autonomous main-only development. One complete Git tree/atomic commit per logical task; update main only with force=false and expected_sha. Validate exact SHA Actions and continue independent work while checks are pending. Frozen backup is immutable; no branches or PRs.
+Continue autonomous main-only development. Use one complete Git tree/atomic commit per logical task; update main only with force=false and expected_sha. Validate exact-SHA Actions and continue independent work while checks are pending. Frozen backup is immutable; no branches or PRs.
 
 ## Live branch and validation baseline
 
-- Parent: a9c9b954a6c845992e9b5d5c125715b64ee55c39.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807 (read-only).
-- Commit 177c84b91e89e68a9850c0c286628c3e2397b0d0 added the MTD restore tri-state: 0 valid archive, 2 fully verified erased flash plus successful cleanup, 1 other error; dev_init blocks default generation and custom startup on 1.
-- Follow-up a9c9b954a6c845992e9b5d5c125715b64ee55c39 updated the HTTPD cross-workflow assertion from the helper declaration to the actual required_storage_load || exit 1 invocation.
-- Exact 177c84 parent actions: MTD load/save/backup #47271991441 PASS; PID1 mdev config #47271991230 PASS; Process lifecycle inventory #47271991239 PASS; AI docs #47271991246 PASS; MiniUPnP select #47271991704 PASS. XY-C1 #47271991268 and AliyunDrive #47271991242 remained in progress at last inspection.
-- Exact parent storage-hotplug #47271991226 and Process inventory #47271991238 FAILED at the same added dev_init_boot_policy.sh fixture: the test's mocked chmod intercepted fixture chmod, leaving mtd_storage.sh non-executable (status 127). Production helper behavior was correct; this commit changes the fixture to command chmod.
-- Exact parent HTTPD #47271991363 failed only a stale source-order assertion; commit a9c9 updates it. Verify new exact-head HTTPD on the current SHA.
+- Parent for this checker follow-up: `81f3f9dffe6f68d46b4ebce74d0c70e175277276`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
+- Production MTD restore fix is at `177c84b91e89e68a9850c0c286628c3e2397b0d0`: loader status 0 for valid archive, 2 only for fully verified erased flash and successful cleanup, 1 for all other failures; dev_init blocks defaults and user scripts on restore error.
+- HTTPD source-order checker correction is `a9c9b954a6c845992e9b5d5c125715b64ee55c39`; exact HTTPD run #47272252302 PASS.
+- PID1 fixture executable correction is `81f3f9dffe6f68d46b4ebce74d0c70e175277276`. Exact 81f3 Actions: Process/lifecycle #47272360430 PASS; Process inventory #47272360425 PASS; AliyunDrive #47272360514 PASS; MiniUPnP select/NFQUEUE/UDP #47272360385/#47272360420/#47272360455 PASS; 802.1x #47272360417 PASS; AI docs #47272360403 PASS.
+- Exact 81f3 USB storage hotplug #47272360393 failed only at its final `scripts/check_storage_safe_remove.py` assertion. The MTD load implementation, shell tests, BusyBox ash checks, dev_init test and full caller-graph checks had passed. The old checker expected three inline save-lock removals inside `func_load()`; production now correctly factors two blank/empty paths into `func_mark_blank_storage()`.
+- Current checker follow-up changes only that assertion: verify shared blank-helper cleanup order (scratch → hash → lock → result=2), two helper call sites in `func_load()`, and the separate successful-archive lock cleanup.
+- Production XY-C1 run #47271991268 remains in progress on source SHA `177c84b`; Build/TRX/artifact must all complete on that same SHA for L3. Do not infer L3 from host-only tests or older SHAs.
+- Physical router L4 remains NOT VERIFIED.
 
-## First actions after this commit
+## Exact first actions for the next session
 
-1. Inspect exact-head storage-hotplug and Process inventory, ensuring PID 1 storage-load fixture now executes and the previous step-49 error is gone.
-2. Inspect exact-head HTTPD auth/route-access wiring. Ensure private /tmp and .httpd-private provisioning occurs before the actual required storage restore invocation.
-3. Inspect exact-head XY-C1: Build XY-C1, TRX verification, and artifact upload must all SUCCESS on the same SHA for L3.
-4. Recheck AliyunDrive lifecycle and all other exact-head workflows; only then proceed to a new distinct P1 RC/PID1/network/service issue.
-5. Keep L2/L3/L4 separate; physical router L4 not verified.
+1. Fetch live main and inspect the exact-head USB storage hotplug run triggered by this checker follow-up. Require the MTD load/save/restore regressions, BusyBox 1.24.2 ash paths, dev_init storage status 0/1/2 checks, safe-remove checker and full caller graph to pass. Diagnose any failure from the first failing step/log.
+2. Poll XY-C1 #47271991268. It must pass Build XY-C1, TRX verification and artifact upload on SHA `177c84b`; otherwise report L3 pending/failing and repair an actual source/build defect only.
+3. Recheck any remaining exact-head Actions after storage validation. Continue with a concrete distinct P1 RC/PID1 startup-result propagation defect; avoid re-auditing already closed lifecycle work.
+4. Keep L2/L3/L4 separate; physical hardware remains unverified.
 
 ## Current stop boundary
 
-- Commit result: THIS COMMIT (resolve from main).
-- Single atomic commit. No local shell test or device validation claimed.
-- Exact-head storage-hotplug and Process inventory are the first gates.
-- Beijing update time: 2026-12-04 13:14:02 (UTC+8).
+- Commit result: THIS COMMIT (resolve SHA from main).
+- One atomic tree and commit, force=false, expected parent SHA.
+- The source checker has been updated but its new exact-head CI result is not yet available; no local shell run is claimed.
+- Beijing update: 2026-12-04 13:17:11 (UTC+8).
 
 ## Historical note
 
