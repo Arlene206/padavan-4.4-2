@@ -3526,9 +3526,19 @@ assert "kill_services(svcs, 3, 1);" not in net_stop_udpxy.replace(
     "return kill_services(svcs, 3, 1);", ""
 )
 net_stop_xupnpd = c_function_body(net_source, "stop_xupnpd(void)")
-assert "if (!is_xupnpd_support())" in net_stop_xupnpd
-assert "return 0;" in net_stop_xupnpd
-assert "return kill_services(svcs, 3, 1);" in net_stop_xupnpd
+assert "is_xupnpd_support()" not in net_stop_xupnpd
+assert "xupnpd_process_presence(NULL, &scan_error)" in net_stop_xupnpd
+assert "xupnpd_daemon_stop_preflight(" in net_stop_xupnpd
+assert "xupnpd_daemon_stop_postcondition(" in net_stop_xupnpd
+assert "if (!stop_needed)" in net_stop_xupnpd
+assert "stop_status = kill_services(svcs, 3, 1);" in net_stop_xupnpd
+assert "if (stop_status != 0)" in net_stop_xupnpd
+assert "return stop_status;" in net_stop_xupnpd
+assert net_stop_xupnpd.count("xupnpd_process_presence(NULL, &scan_error)") == 2
+stop_preflight = net_stop_xupnpd.index("xupnpd_daemon_stop_preflight(")
+stop_signal = net_stop_xupnpd.index("kill_services(svcs, 3, 1)")
+stop_postcondition = net_stop_xupnpd.index("xupnpd_daemon_stop_postcondition(")
+assert stop_preflight < stop_signal < stop_postcondition
 logger_services_source = (root / "trunk/user/rc/src/services.c").read_text()
 for stop_name, daemon in (("stop_syslogd", "syslogd"), ("stop_klogd", "klogd")):
     stop_body = c_function_body(logger_services_source, stop_name + "(void)")

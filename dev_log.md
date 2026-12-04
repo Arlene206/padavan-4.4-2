@@ -1,3 +1,10 @@
+## 2026-12-04 — Align XUPnPD stop integration contract with tri-state lifecycle
+
+- Review of the repaired process checker found a second stale XUPnPD assertion in its later stop-wrapper section: it required the removed `is_xupnpd_support()` gate and a direct `return kill_services(...)`, while production now performs checked procfs preflight, preserves the kill result, re-scans, and enforces the confirmed-ABSENT postcondition.
+- Updated the integration contract to reject the legacy support gate and require two process-inventory scans, the tri-state stop preflight, a no-op only for confirmed absence, error-preserving `kill_services`, and the post-stop presence check in order. Production source and the dedicated XUPnPD start/stop policy test are unchanged.
+- Exact Process run #47267345290 on ancestor `6993808efbed4ca36d5c18deedc1b07a8ac74713` first failed at line 614 on the old startup support assertion, which was repaired in `ef2d8d8`. Its descendant run #47267886162 was still in progress before reaching the shared-library integration step; this second contract correction is proactive, not a claimed observed CI failure.
+- No firmware product input changed. Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-04 — Align process lifecycle contract with checked XUPnPD executable inspection
 
 - Process inventory/lifecycle run #47267345290 on `ad74156dd8f1f6ee834c6e3ff90e690438bbf63e` passed its shared scanner, daemon policy and XUPnPD GNU89/ASan/UBSan regression steps, then failed in `scripts/check_process_lifecycle_integration.py:614`: the source checker still required the removed `if (!is_xupnpd_support())` gate.

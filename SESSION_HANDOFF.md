@@ -2,37 +2,39 @@
 
 ## Cross-session execution contract
 
-Resume from live Git state. Fix exact-head CI failures and reproducible source defects, use focused regression coverage, and keep working independently while Actions are pending. Commit a complete tree atomically; update main with force=false and expected_sha only. Never modify the frozen backup or create branches/PRs.
+Resume from live Git state. Close exact-head CI regressions and implement source-backed fixes with focused tests. Continue independent work while Actions are pending. Every multi-file task must create one complete tree and atomic commit; move main only with force=false and expected_sha. Never modify the frozen backup or create branches/PRs.
 
 ## Live engineering baseline
 
-- Main before this checkpoint: `ad74156dd8f1f6ee834c6e3ff90e690438bbf63e`.
+- Main before this checkpoint: `ef2d8d8e529cfebed7859c5e07183615aebcd067`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged and read-only.
-- The XUPnPD invalid-enum policy and three preceding CI failures are fixed. WAN teardown and Firewall Startup passed on `6993808`; a WAN route checker signature mismatch was corrected on `ad74156`.
+- Current XUPnPD product source already uses checked enable-port NVRAM, procfs-first startup, checked executable inspection, stop preflight, identity-aware termination, and a final confirmed-ABSENT postcondition.
 
-## Work completed
+## Work completed in this checkpoint
 
-- `xupnpd_daemon_stop_postcondition()` now returns `EBUSY` only for confirmed RUNNING, preserves UNKNOWN scan errors, and returns `EIO` for invalid enum values. Its GNU89 ASan/UBSan test passed.
-- `check_process_lifecycle_integration.py` no longer expects the removed boolean `is_xupnpd_support()` startup gate. It now requires checked enable-port NVRAM, procfs inventory before executable inspection, checked binary status, error propagation, and optional no-op only for a confirmed-absent daemon with no binary.
-- The process lifecycle failure on parent `ad74156dd8f1f6ee834c6e3ff90e690438bbf63e` was only a stale checker assertion at line 614; its XUPnPD unit test and prior scanner/lifecycle tests passed. This checker-only repair needs fresh Process Actions.
-- WAN route checker fix `ad74156` changes function lookup to tolerate the split return-type declaration and verifies the checked-stat error return before clearing deferred reconnect state. Exact-head route Actions for that commit were still pending at last poll.
+- `6993808` corrected the XUPnPD stop policy's invalid-state mapping to `EIO` and fixed Firewall Startup, WAN teardown, and Process-test include integration.
+- `ad74156` repaired WAN route checker lookup for the split C signature of `deferred_wan_connect`; exact WAN route run #47267689040 on that SHA passed.
+- `ef2d8d8` removed a stale Process integration assertion requiring the deleted XUPnPD boolean support gate during startup.
+- This checkpoint removes the second stale stop assertion. It now verifies tri-state preflight, no-op only when ABSENT, error-preserving stop, a second process scan, and the confirmed-ABSENT postcondition.
+- No local compiler is available through this session; no local compile or hardware result is claimed.
 
-## Exact-head validation status
+## Exact-head CI state
 
-- On `6993808`: Firewall Startup #47267345506 PASS; WAN teardown #47267345555 PASS; WAN route #47267345397 failed only at the final checker because it searched for the one-line signature `int deferred_wan_connect(void)`. The production function correctly used a split declaration; the repair is on `ad74156`.
-- Process #47267345290 failed only at `check_process_lifecycle_integration.py:614` due to the stale XUPnPD boolean-support assertion; the XUPnPD runtime policy test had passed.
-- On `ad74156`, WAN route #47267689040 and XY-C1 #47267688989 were in progress at last poll. No L3 claim until Build, TRX verification and artifact upload all pass on one exact source SHA.
-- Physical-router L4 remains NOT VERIFIED; no local compiler or hardware test is claimed.
+- On `6993808`: Firewall Startup #47267345506 PASS; WAN teardown #47267345555 PASS; WAN route #47267345397 failed in the final source checker because it expected a one-line `int deferred_wan_connect(void)` declaration. Process #47267345290 failed at the first stale XUPnPD startup-gate assertion at checker line 614; the XUPnPD policy unit step had passed.
+- On `ad74156`: WAN route #47267689040 PASS. XY-C1 #47267688989 finished host validation successfully but skipped Build, TRX verification and artifact upload because the commit changed no firmware production inputs; it is not L3.
+- On `ef2d8d8`: Process run #47267886162 was still in progress before the shared-library/RC integration step at the last poll. This new checker update should resolve both old XUPnPD source-contract expectations. Re-check the final exact result.
+- XY-C1 run #47267345344 on production-policy SHA `6993808` was still at Build XY-C1; TRX and artifact upload had not started. No L3 claim until Build, TRX verification and artifact upload all pass on that same source SHA.
+- Physical-router L4 remains NOT VERIFIED.
 
 ## Current task / next priority
 
-1. Verify this checker repair on its exact Process run and finish polling WAN route/XY-C1 for `ad74156`.
-2. Poll all Actions for the next main SHA. Any additional failures must be diagnosed from exact logs, not inferred from parent runs.
-3. After the current gates are clean, resume a distinct P1 RC/PID 1 startup-result or service-lifecycle defect from the roadmap. Do not repeat closed XUPnPD, storage-home or USB device-node work.
+1. Verify the exact Process run triggered by this checker repair; confirm the XUPnPD startup and stop source contracts both pass.
+2. Finish polling XY-C1 #47267345344 on `6993808`, and check the exact-head Actions for this new main SHA.
+3. Once the CI gate is clean, continue a distinct P1 RC/PID 1 startup-result or service-lifecycle defect from the roadmap. Do not reopen completed storage-home, USB printer device-node, or XUPnPD production-source fixes.
 
 ## Exact first action for the next GPT
 
-Fetch main and the frozen backup, then poll push Actions for the current main SHA. Prioritize the Process run triggered by this checker change, WAN route #47267689040, and XY-C1 #47267688989. Confirm the exact SHA for every result before updating module status.
+Fetch current main and the immutable backup. Poll push Actions for the latest main SHA and the already-running XY-C1 #47267345344. Verify the exact Process run for this stop-checker correction. Match every workflow result to its source SHA before updating the handoff or module status.
 
 ## Historical note
 
