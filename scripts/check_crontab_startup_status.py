@@ -74,7 +74,6 @@ for required in (
     "[ ! -L cron/crontabs ] || exit 2",
     '[ ! -L "$cron_file" ] || exit 2',
     "lock_file=cron/.admin.lock",
-    "command -v flock >/dev/null 2>&1 || exit 2",
     '[ ! -L "$lock_file" ] || exit 2',
     'exec 9>>"$lock_file" || exit 2',
     "flock -x 9 || exit 2",
@@ -89,6 +88,8 @@ for required in (
     "exit 1",
 ):
     assert required in script, "missing check_crontab result contract: " + required
+assert "command -v flock" not in script, "runtime script must not depend on optional ash command builtin"
+assert "command() { return 127; }" in shell_test, "missing regression for ash without CONFIG_ASH_CMDCMD"
 assert script.index("flock -x 9") < script.index("while IFS= read -r cron_line")
 assert script.index("while IFS= read -r cron_line") < script.index('>> "$cron_file"')
 assert "run_check 1" in shell_test and "run_check 0" in shell_test
