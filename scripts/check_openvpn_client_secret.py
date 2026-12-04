@@ -353,7 +353,7 @@ for callback, label in ((lease_connect, "connect"), (lease_disconnect, "disconne
 assert 'fopen(clients_l2, "w")' not in source
 assert "rename(clients_l2, clients_l1)" not in source
 assert "config_file_open_parent_dir(" in sync_helper
-assert "openat(directory_fd, component" in sync_helper
+assert "next_fd = config_file_openat_with_retry(" in sync_helper
 assert "O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC" in sync_helper
 assert "O_DIRECTORY | O_NOFOLLOW" in sync_helper
 assert '"/proc/self/fd/%d/%s.tmp.XXXXXX"' in config_helper
