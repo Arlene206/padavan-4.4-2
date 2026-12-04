@@ -3416,6 +3416,85 @@ update_upnp_locked(int allow_start)
 	return 0;
 }
 
+/*
+ * Keep MiniUPnP's dynamic NAT chains coherent with a firewall table rebuild.
+ * Serialize the complete rebuild and post-restore lease refresh with daemon
+ * start/stop/update operations. If procfs cannot establish whether the daemon
+ * is active, do not flush its live mappings.
+ */
+int
+restart_firewall_with_upnp_lifecycle_lock(void)
+{
+	int is_ap_mode;
+	int mode_status;
+	int lock_fd, lock_errno;
+	int scan_error = 0;
+	int preflight_status;
+	int firewall_status;
+	int upnp_status;
+	int saved_errno = 0;
+	int status;
+	int router_mode = 0;
+	enum process_presence presence;
+
+	mode_status = get_ap_mode_status(&is_ap_mode);
+	if (mode_status != 0) {
+		logmessage(LOGNAME,
+			   "aborting firewall restart because AP/router mode cannot be verified (status=%d)",
+			   mode_status);
+		return mode_status;
+	}
+	if (is_ap_mode)
+		return 0;
+
+	lock_fd = miniupnpd_lifecycle_lock_acquire();
+	if (lock_fd < 0) {
+		lock_errno = errno ? errno : EIO;
+		logmessage(LOGNAME,
+			   "cannot acquire miniupnpd lifecycle lock; refusing firewall restart (errno=%d)",
+			   lock_errno);
+		return lock_errno;
+	}
+
+	presence = miniupnpd_process_presence(&scan_error);
+	preflight_status = rc_upnp_firewall_restart_preflight_status(
+		presence, scan_error);
+	if (preflight_status != 0) {
+		errno = preflight_status;
+		logmessage(LOGNAME,
+			   "firewall restart aborted before table restore: miniupnpd process inventory is not trustworthy (state=%d, errno=%d); preserving existing UPnP mappings",
+			   presence, preflight_status);
+		return miniupnpd_lifecycle_lock_finish(
+			lock_fd, preflight_status, "firewall restart preflight");
+	}
+
+	firewall_status = restart_firewall_rules(&router_mode);
+	if (!router_mode) {
+		status = firewall_status;
+		return miniupnpd_lifecycle_lock_finish(
+			lock_fd, status, "firewall restart");
+	}
+	if (firewall_status != 0)
+		saved_errno = errno ? errno : firewall_status;
+
+	/* Never launch MiniUPnP after a partial firewall restore. */
+	upnp_status = firewall_status == 0 ?
+		update_upnp_locked(1) : update_upnp_locked(0);
+	if (upnp_status != 0)
+		logmessage(LOGNAME,
+			   "UPnP forward refresh incomplete after firewall restart (status=%d)",
+			   upnp_status);
+
+	if (firewall_status != 0) {
+		logmessage(LOGNAME, "Firewall rule refresh incomplete (status=%d)",
+			   firewall_status);
+		errno = saved_errno;
+	}
+	status = rc_first_service_start_status(firewall_status, upnp_status);
+	return miniupnpd_lifecycle_lock_finish(
+		lock_fd, status, "firewall restart");
+}
+
 static int
 update_upnp_with_start_policy(int allow_start)
 {

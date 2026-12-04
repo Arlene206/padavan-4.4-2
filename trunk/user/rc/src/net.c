@@ -2143,27 +2143,7 @@ restart_firewall_rules(int *router_mode)
 int
 restart_firewall(void)
 {
-	int firewall_status, upnp_status;
-	int saved_errno = 0;
-	int router_mode = 0;
-
-	firewall_status = restart_firewall_rules(&router_mode);
-	if (!router_mode)
-		return firewall_status;
-	if (firewall_status != 0)
-		saved_errno = errno ? errno : firewall_status;
-
-	/* Refresh a running daemon after a failed firewall rebuild, but do not launch one. */
-	upnp_status = firewall_status == 0 ? update_upnp() : update_upnp_no_start();
-	if (upnp_status != 0)
-		logmessage(LOGNAME, "UPnP forward refresh incomplete after firewall restart (status=%d)",
-			   upnp_status);
-
-	if (firewall_status != 0) {
-		logmessage(LOGNAME, "Firewall rule refresh incomplete (status=%d)", firewall_status);
-		errno = saved_errno;
-	}
-	return rc_first_service_start_status(firewall_status, upnp_status);
+	return restart_firewall_with_upnp_lifecycle_lock();
 }
 
 static int

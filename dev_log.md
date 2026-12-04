@@ -1,3 +1,9 @@
+## 2026-12-04 — Preflight and serialize MiniUPnP around firewall rebuild
+
+- The firewall builder recreates IPv4 filter/NAT tables and flushes MiniUPnP dynamic chains before `restart_firewall()` requests a lease reload. Previously, a failing/UNKNOWN process inventory was discovered only after the destructive table restore: the daemon correctly refused to signal an unverified process, but existing port mappings had already been removed.
+- Firewall restart now acquires the MiniUPnP lifecycle lock, validates process inventory before any table restore, rejects UNKNOWN/invalid state without touching firewall rules, performs the rebuild, then calls the lock-held UPnP refresh before releasing the lock. This serializes the complete rebuild/refresh against managed MiniUPnP start/stop/update operations. AP-mode no-op and partial-firewall-failure no-start behavior remain intact.
+- Added GNU89 ASan/UBSan tri-state preflight cases and an exact-source ordering contract to the firewall workflow. Local checkout execution unavailable; exact-head Actions required. No hardware L4 claim.
+
 ## 2026-12-04 — Align safe-remove checker with fail-closed stop gate
 
 - Exact-head USB storage hotplug run #47247513214 on `ba31425b7f02a238097a4e7cf7cdb49aa62a3af5` passed the full caller-graph/lock-order checker and all compiled tri-state policy cases, then failed in `scripts/check_storage_safe_remove.py`. Its shared start/stop assertion still required the old `if (need_restart_fw)` condition after the stop path was intentionally tightened to `if (need_restart_fw && !firewall_refresh_blocked)`.

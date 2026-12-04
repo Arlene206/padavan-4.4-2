@@ -236,6 +236,7 @@ int  is_ftp_conntrack_loaded(int ftp_port0, int ftp_port1);
 void hw_vlan_tx_map(int idx, int vid);
 int reload_nat_modules(void);
 int restart_firewall(void);
+int restart_firewall_with_upnp_lifecycle_lock(void);
 /* Rebuild router-mode firewall rules without performing a nested UPnP update. */
 int restart_firewall_rules(int *router_mode);
 int set_ipv4_forward(int is_on);

@@ -87,6 +87,20 @@ static void test_locked_restart_rejects_invalid_policy(void)
 	assert(start_calls == 0);
 }
 
+static void test_firewall_restart_preflight_rejects_unknown_inventory(void)
+{
+	assert(rc_upnp_firewall_restart_preflight_status(
+		       PROCESS_PRESENCE_ABSENT, 0) == 0);
+	assert(rc_upnp_firewall_restart_preflight_status(
+		       PROCESS_PRESENCE_RUNNING, 0) == 0);
+	assert(rc_upnp_firewall_restart_preflight_status(
+		       PROCESS_PRESENCE_UNKNOWN, EACCES) == EACCES);
+	assert(rc_upnp_firewall_restart_preflight_status(
+		       PROCESS_PRESENCE_UNKNOWN, 0) == EIO);
+	assert(rc_upnp_firewall_restart_preflight_status(
+		       (enum process_presence)9, 0) == EINVAL);
+}
+
 static void test_invalid_callbacks_fail_without_side_effects(void)
 {
 	reset_case(0, 0);
@@ -105,6 +119,7 @@ int main(void)
 	test_locked_restart_skips_start_after_failure_or_in_ap_mode();
 	test_locked_restart_rejects_invalid_policy();
 	test_invalid_callbacks_fail_without_side_effects();
+	test_firewall_restart_preflight_rejects_unknown_inventory();
 	puts("RC UPnP/firewall restart serialization and result policy: PASS");
 	return 0;
 }
