@@ -198,13 +198,13 @@ jobs:
                   "wireless_apcli_start_snapshot_status("
                   + band + ",radio_on,&i_mode_x,&ssid_configured,&is_wisp)"
               )
-              assert snapshot in compact, f"{signature}: mode/SSID/WISP must come from one snapshot"
+              assert snapshot in compact, f"{signature}: atomic mode/SSID/WISP snapshot call missing; body={compact}"
               mode_key = "wl_mode_x" if band == "1" else "rt_mode_x"
-              assert f'wireless_nvram_get_int_status("{mode_key}", &i_mode_x)' not in body
-              assert "wireless_apcli_wisp_settings_status(" not in body
-              assert "if (mode_status != 0)" in body
-              assert "".join(cleanup.split()) in compact
-              assert body.index("if (mode_status != 0)") < body.index("if (radio_on")
+              assert f'wireless_nvram_get_int_status("{mode_key}", &i_mode_x)' not in body, f"{signature}: legacy non-transactional mode read remains"
+              assert "wireless_apcli_wisp_settings_status(" not in body, f"{signature}: legacy split WISP settings reader remains"
+              assert "if (mode_status != 0)" in body, f"{signature}: snapshot read errors do not fail closed"
+              assert "".join(cleanup.split()) in compact, f"{signature}: snapshot failure does not trigger complete APCLI rollback"
+              assert body.index("if (mode_status != 0)") < body.index("if (radio_on"), f"{signature}: mode read failure gate occurs after radio side effects"
           start_wds_wl = function_body(source, "start_wifi_wds_wl(int radio_on)")
           start_wds_rt = function_body(source, "start_wifi_wds_rt(int radio_on)")
           for body, mode_key, apply_key, count_key in (
@@ -864,6 +864,7 @@ jobs:
           assert "if(status==0&&end_status!=0)status=end_status;" in start_snapshot_compact
           assert "wireless_apcli_start_snapshot_resolve" in notification_policy
           assert "test_apcli_start_snapshot_resolve_is_coherent_and_fails_closed" in notification_test
+          print("AP-client startup snapshot transaction contract: PASS")
 
           # On RT3352 MII, the iNIC health monitor is part of radio readiness.
           # Preserve its launch error rather than logging and returning success.
