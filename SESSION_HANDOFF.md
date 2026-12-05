@@ -4,23 +4,24 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main/source commit: `THIS COMMIT` (parent `6a22d00958b0c313779dd1995620b1ea66fd8af6`). This slice updates storage hotplug's integration source contract and continuity records only; no production firmware source is changed.
+- Main/source commit: `THIS COMMIT` (parent `0f1fa25da92d8b46144d503424bc35651e4cad4b`). This checker-only slice updates `scripts/check_storage_safe_remove.py` and continuity records; no production C or firmware inputs change.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
-- Production restart preflight work covers Transmission, Aria, Firefly, FTP, Samba and MiniDLNA. The checked enable/mount snapshot must be validated before stopping existing storage-backed daemons; Samba also checks WINS enable before deciding which daemon may start.
-- Main `f7597c13521b907687b9e05111fd28ca97a7905e`: Storage checked-enable #47467111525 PASS. Hotplug #47467111502 failed only in the broad source-contract step at the Samba assertion, which still required stop-before-mount. Source inspection confirms `restart_smbd()` does runtime enable read → WINS enable read when Samba is disabled → mount inventory → restart preflight → stop and verify absence → select Samba/WINS restart action → unlock. This commit aligns that contract.
-- Main `6a22d00958b0c313779dd1995620b1ea66fd8af6`: Process lifecycle #47467271934 was queued/in progress at last poll after updating the integration checker to use the four snapshot-consuming storage runners and their checked wrappers. Its result is not yet known; inspect exact logs before claiming PASS.
-- XY-C1 #47465924449 on production-source SHA `f7ec87ab14eb8522cf08a812993655028ac5b2e6`: Build, TRX verification and artifact upload all PASS. NVRAM audit #47465924385 PASS. Subsequent commits from f7ec through this checkpoint touch only workflow/checker/docs files; hardware/router L4 remains NOT VERIFIED.
+- FTP, MiniDLNA, Firefly, Transmission and Aria now separate checked public wrappers from `*_with_enable_state()` runners. The wrappers read enable state once; process inventory, executable support, launch/readiness, rollback and media-link work stay in the runner. Restart paths reuse the enable value from preflight.
+- Process lifecycle #47467271934 on `6a22d00958b0c313779dd1995620b1ea66fd8af6` PASS (138 steps); associated LLTD lifecycle and MiniUPnP/802.1x/docs runs also PASS.
+- USB hotplug #47467353974 on parent `0f1fa25da92d8b46144d503424bc35651e4cad4b`: broad caller graph and earlier checks PASS; last safe-remove step failed on stale assertions assigning process inventory and startup rollback to `run_ftp_with_start_state()` and the old monolithic media wrappers. This slice moves those checks to the actual snapshot-consuming helpers and separately validates wrapper delegation.
+- Firewall restore errno preservation: source `5d9a228f172d769151965d73b24b096c8b14866c`; FULLCONENAT lifecycle #47427664214 PASS on checker-contract descendant `82d63b7aabd54011570bf82475b1e304f287846d`.
+- XY-C1 #47465924449 Build/TRX/artifact PASS on unchanged product input `f7ec87ab14eb8522cf08a812993655028ac5b2e6`; NVRAM audit #47465924385 PASS. No product input changes since that source baseline. Hardware/router L4 remains NOT VERIFIED.
 
 ## Active task
 
-Run the corrected storage hotplug source contract and inspect the process-lifecycle run for any remaining stale assertion. Then continue with a concrete source-backed reliability issue.
+Validate the revised safe-remove checker on the exact new main SHA and fix any remaining stale source contract without weakening safety semantics.
 
 ## Exact next actions
 
-1. Require this checkpoint's exact-head hotplug run to pass its whole caller graph and focused C/shell tests.
-2. Inspect the exact-head process lifecycle run; fix any remaining assertion drift while preserving its functional safety checks.
-3. Compare all later commits to `f7ec87ab14eb8522cf08a812993655028ac5b2e6` before carrying the existing XY-C1 firmware result forward.
-4. Keep backup immutable and hardware/router L4 NOT VERIFIED until physical device testing.
+1. Inspect exact-head USB hotplug Actions and fix only failures supported by their logs.
+2. Preserve assertions for one checked enable snapshot, tri-state presence, binary inspection, rollback and atomic media-link publication.
+3. Compare production source paths with `f7ec87ab14eb8522cf08a812993655028ac5b2e6` before carrying firmware validation forward.
+4. Keep backup immutable and hardware/router L4 NOT VERIFIED.
 
 ## Historical note
 

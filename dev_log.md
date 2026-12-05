@@ -1,3 +1,13 @@
+## 2026-12-05 UTC — Rebase safe-remove lifecycle checks onto enable-state runners
+
+- Parent main SHA: `0f1fa25da92d8b46144d503424bc35651e4cad4b`; only `scripts/check_storage_safe_remove.py`, `SESSION_HANDOFF.md` and `dev_log.md` change.
+- USB hotplug #47467353974 passed the caller graph, but its final safe-remove step failed because process-state assertions still targeted `run_ftp_with_start_state()`, while that function now only checks the FTP enable flag and delegates to `run_ftp_with_enable_state()`. Parallel media-daemon checks had the same obsolete wrapper assumptions.
+- Retargeted presence, start rollback, media-link publication and executable-inspection contracts to the five `*_with_enable_state()` runners. Added/retained explicit checked-wrapper delegation assertions. The bulk storage start path deliberately uses public wrappers; restart code with an existing preflight snapshot reuses it directly.
+- Process lifecycle #47467271934 on `6a22d00` PASS (138 steps). XY-C1 build/TRX/artifact #47465924449 PASS for unchanged product source `f7ec87ab14eb8522cf08a812993655028ac5b2e6`. No hardware/router L4 validation claim.
+- Fresh exact-head hotplug run required to establish PASS for this checker repair.
+
+---
+
 ## 2026-12-05 UTC — Align Samba hotplug restart contract with preflight ordering
 
 - Parent main SHA: `6a22d00958b0c313779dd1995620b1ea66fd8af6`; this slice changes only `.github/workflows/storage-hotplug-stability.yml`, `SESSION_HANDOFF.md` and `dev_log.md`.

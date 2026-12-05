@@ -900,7 +900,7 @@ require("final_state = is_ftp_run();" in ftp_stop and
         "return result;" in ftp_stop and
         "ftp_stop_status_result(int command_status, int final_presence)" in ftp_policy,
         "FTP stop must preserve the detailed command result and final tri-state presence")
-ftp_start = body(storage, "run_ftp_with_start_state(int *started)")
+ftp_start = body(storage, "run_ftp_with_enable_state(int *started, int ftp_enabled)")
 require("process_state = is_ftp_run();" in ftp_start and
         "if (process_state == PROCESS_PRESENCE_RUNNING)" in ftp_start and
         "if (process_state != PROCESS_PRESENCE_ABSENT)" in ftp_start and
@@ -908,14 +908,18 @@ require("process_state = is_ftp_run();" in ftp_start and
         ftp_start.index("if (process_state != PROCESS_PRESENCE_ABSENT)") <
         ftp_start.index('command_status = eval("/sbin/vsftpd");'),
         "FTP start must refuse unknown daemon presence before launch")
+ftp_enable_wrapper = body(storage, "run_ftp_with_start_state(int *started)")
+require("ftp_read_enabled_status(&ftp_enabled)" in ftp_enable_wrapper and
+        "return run_ftp_with_enable_state(started, ftp_enabled);" in ftp_enable_wrapper,
+        "FTP checked wrapper must pass its validated enable snapshot to the runner")
 ftp_wrapper = body(storage, "run_ftp(void)")
 require("return run_ftp_with_start_state(NULL);" in ftp_wrapper,
         "public FTP start wrapper must delegate to the checked start-state helper")
 for signature, daemon, stop_callback in (
-        ("int run_dms(int force_rescan)", "minidlnad", "stop_dms_locked"),
-        ("int run_itunes(void)", "mt-daapd", "stop_itunes_locked"),
-        ("run_torrent_with_start_state(int *started)", "transmission-daemon", "stop_torrent_locked"),
-        ("run_aria_with_start_state(int *started)", "aria2c", "stop_aria_locked"),
+        ("run_dms_with_enable_state(int force_rescan, int service_enabled)", "minidlnad", "stop_dms_locked"),
+        ("run_itunes_with_enable_state(int service_enabled)", "mt-daapd", "stop_itunes_locked"),
+        ("run_torrent_with_enable_state(int *started, int service_enabled)", "transmission-daemon", "stop_torrent_locked"),
+        ("run_aria_with_enable_state(int *started, int service_enabled)", "aria2c", "stop_aria_locked"),
 ):
     run_body = body(storage, signature)
     require("process_state != PROCESS_PRESENCE_ABSENT" in run_body and
@@ -987,28 +991,38 @@ require("process_state = is_ftp_run();" in ftp_start and
 ftp_wrapper = body(storage, "run_ftp(void)")
 require("return run_ftp_with_start_state(NULL);" in ftp_wrapper,
         "public FTP start wrapper must delegate to the checked start-state helper")
-for signature in ("int run_dms(int force_rescan)", "int run_itunes(void)",
-                  "run_torrent_with_start_state(int *started)",
-                  "run_aria_with_start_state(int *started)"):
+for signature, daemon in (
+        ("run_dms_with_enable_state(int force_rescan, int service_enabled)", "minidlnad"),
+        ("run_itunes_with_enable_state(int service_enabled)", "mt-daapd"),
+        ("run_torrent_with_enable_state(int *started, int service_enabled)", "transmission-daemon"),
+        ("run_aria_with_enable_state(int *started, int service_enabled)", "aria2c"),
+):
     run_body = body(storage, signature)
-    require("process_state != PROCESS_PRESENCE_ABSENT" in run_body and
-            "PROCESS_PRESENCE_RUNNING" in run_body,
+    require("process_state = is_" + ("dms_run" if daemon == "minidlnad" else
+                                    "itunes_run" if daemon == "mt-daapd" else
+                                    "torrent_run" if daemon == "transmission-daemon" else
+                                    "aria_run") + "();" in run_body and
+            "if (process_state == PROCESS_PRESENCE_RUNNING)" in run_body and
+            "if (process_state != PROCESS_PRESENCE_ABSENT)" in run_body,
             "storage daemon start must fail closed on unknown presence: " + signature)
 
 for daemon in ("torrent", "aria"):
-    helper = body(storage, "run_{}_with_start_state(int *started)".format(daemon))
+    helper = body(storage, "run_{}_with_enable_state(int *started, int service_enabled)".format(daemon))
+    enable_wrapper = body(storage, "run_{}_with_start_state(int *started)".format(daemon))
     wrapper = body(storage, "int run_{}(void)".format(daemon))
     require("*started = 0;" in helper and "*started = 1;" in helper and
+            "storage_service_enabled_status(" in enable_wrapper and
+            "return run_{}_with_enable_state(started, service_enabled);".format(daemon) in enable_wrapper and
             "return run_{}_with_start_state(NULL);".format(daemon) in wrapper,
-            "public run_{} API must preserve its signature while exposing launch state internally".format(daemon))
+            "public run_{} API must preserve its signature and reuse the checked enable snapshot".format(daemon))
 
 # Media/download helpers preserve launch/readiness failures and attempt a
 # process-identity-checked rollback before returning a failed start.
 for signature, public_signature, daemon, stopper in (
-    ("int run_dms(int force_rescan)", "int run_dms(int force_rescan)", "minidlnad", "stop_dms_locked"),
-    ("int run_itunes(void)", "int run_itunes(void)", "mt-daapd", "stop_itunes_locked"),
-    ("run_torrent_with_start_state(int *started)", "int run_torrent(void)", "transmission-daemon", "stop_torrent_locked"),
-    ("run_aria_with_start_state(int *started)", "int run_aria(void)", "aria2c", "stop_aria_locked"),
+    ("run_dms_with_enable_state(int force_rescan, int service_enabled)", "int run_dms(int force_rescan)", "minidlnad", "stop_dms_locked"),
+    ("run_itunes_with_enable_state(int service_enabled)", "int run_itunes(void)", "mt-daapd", "stop_itunes_locked"),
+    ("run_torrent_with_enable_state(int *started, int service_enabled)", "int run_torrent(void)", "transmission-daemon", "stop_torrent_locked"),
+    ("run_aria_with_enable_state(int *started, int service_enabled)", "int run_aria(void)", "aria2c", "stop_aria_locked"),
 ):
     run_body = body(storage, signature)
     require("start_status = storage_log_daemon_start_result(" in run_body and
@@ -1059,7 +1073,7 @@ for signature, suffix, label in (
     restart_body = body(storage, signature)
     restart_compact = "".join(restart_body.split())
     before_probe = "is_run_before=is_{}_run();".format(suffix)
-    launch = "restart_status=run_{}_with_start_state(&daemon_started);".format(suffix)
+    launch = "restart_status=run_{}_with_enable_state(&daemon_started, service_enabled);".format(suffix)
     after_probe = "is_run_after=is_{}_run();".format(suffix)
     unknown_gate = "if(is_run_after!=PROCESS_PRESENCE_ABSENT&&is_run_after!=PROCESS_PRESENCE_RUNNING)"
     reconcile = "storage_service_start_firewall_refresh_needed(is_run_before,is_run_after,daemon_started)"
@@ -1126,7 +1140,7 @@ for daemon in ("torrent", "aria"):
     before = "{}_run_before=is_{}_run();".format(daemon, daemon)
     after = "{}_run_after=is_{}_run();".format(daemon, daemon)
     started = "{}_run_started".format(daemon)
-    launch = "service_status=run_{}_with_start_state(&{});".format(daemon, started)
+    launch = "service_status=run_{}_with_enable_state(&{}, service_enabled);".format(daemon, started)
     refresh = "storage_service_start_firewall_refresh_needed({}_run_before,{}_run_after,{})".format(
         daemon, daemon, started)
     require(before in storage_start_compact and after in storage_start_compact and
@@ -2110,38 +2124,38 @@ require("errno = 0;" in mount_status_adapter and
         "errno = status;" in mount_status_adapter,
         "status adapter must isolate errno and return the normalized error")
 adapter_declaration = storage.index("static int create_mp_link_status(")
-for signature in ("int run_dms(int force_rescan)", "int run_itunes(void)",
-                  "run_torrent_with_start_state(int *started)",
-                  "run_aria_with_start_state(int *started)"):
+media_helper_signatures = (
+    "run_dms_with_enable_state(int force_rescan, int service_enabled)",
+    "run_itunes_with_enable_state(int service_enabled)",
+    "run_torrent_with_enable_state(int *started, int service_enabled)",
+    "run_aria_with_enable_state(int *started, int service_enabled)",
+)
+for signature in media_helper_signatures:
     require(adapter_declaration < storage.index(signature),
             "mount-link status adapter must be declared before " + signature)
     caller = body(storage, signature)
-    status_call = ("storage_media_link_publish(" if signature in
-                   ("int run_dms(int force_rescan)", "int run_itunes(void)",
-                    "run_torrent_with_start_state(int *started)",
-                   "run_aria_with_start_state(int *started)")
-                   else "create_mp_link_status(")
-    require(status_call in caller and "link_status" in caller and
+    require("storage_media_link_publish(" in caller and "link_status" in caller and
             "return link_status;" in caller and "create_mp_link(" not in caller,
-            "media caller must use a status-returning mount-link publisher: " + signature)
-transmission_publish = body(storage, "storage_media_link_publish(")
-require("create_mp_link_status(dest_dir, staged_path, force_first_valid)" in transmission_publish and
-        "force_first_valid != 0 && force_first_valid != 1" in transmission_publish and
-        "rename(staged_path, link_path)" in transmission_publish,
-        "Transmission publisher must build a private link then atomically publish it")
-for signature in ("int run_dms(int force_rescan)", "int run_itunes(void)"):
+            "media helper must use a status-returning mount-link publisher: " + signature)
+for signature in (
+    "run_dms_with_enable_state(int force_rescan, int service_enabled)",
+    "run_itunes_with_enable_state(int service_enabled)",
+):
     caller = body(storage, signature)
     require(caller.index("storage_media_link_publish(dest_dir, link_path, 0)") <
             caller.index("storage_media_link_publish(dest_dir, link_path, 1)"),
             "media database fallback selection changed: " + signature)
-for signature in ("run_torrent_with_start_state(int *started)",
-                  "run_aria_with_start_state(int *started)"):
+for signature in (
+    "run_torrent_with_enable_state(int *started, int service_enabled)",
+    "run_aria_with_enable_state(int *started, int service_enabled)",
+):
     caller = body(storage, signature)
     require("storage_media_link_publish(dest_dir, link_path, 0)" in caller and
             "storage_media_link_publish(dest_dir, link_path, 1)" not in caller and
             "create_mp_link_status(dest_dir, link_path, 0)" not in caller and
             "unlink(link_path)" not in caller,
             "download daemon must publish a staged mount link without deleting the live path")
+
 media_publish = body(storage, "storage_media_link_publish(")
 require("storage_media_link_pair_status(dest_dir, link_path)" in media_publish and
         "force_first_valid != 0 && force_first_valid != 1" in media_publish and
@@ -2631,8 +2645,11 @@ for daemon, suffix, binary_path in (
             "is_{}_support()" .format(suffix) not in state,
             "{} process inventory must not be masked by executable presence".format(daemon))
     run_signature = (
-        "run_{}_with_start_state(int *started)".format(suffix)
-        if suffix in ("torrent", "aria") else "int run_{}(".format(suffix)
+        "run_{}_with_enable_state(int *started, int service_enabled)".format(suffix)
+        if suffix in ("torrent", "aria") else
+        "run_{}_with_enable_state(int force_rescan, int service_enabled)".format(suffix)
+        if suffix == "dms" else
+        "run_itunes_with_enable_state(int service_enabled)"
     )
     run = body(storage, run_signature)
     process_scan = run.index("process_state = is_{}_run();".format(suffix))
