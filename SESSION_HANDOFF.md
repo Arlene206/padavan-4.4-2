@@ -1,35 +1,31 @@
-# Current handoff — 2026-12-05 UTC (RAETH IPv4/LRO validation and exact-SHA CI repair)
+# Current handoff — 2026-12-05 UTC (UDPXY numeric option validation; RAETH ioctl CI repaired)
 
 ## Repository state
-- Parent main before this checker correction: `78b0ae16bc96a26fa179ca4ad62bb287db4abdf4`; this change is a single-parent child of that SHA.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains unchanged and read-only.
-- Startup protocol and branch recovery were completed earlier in this conversation. Do not repeat the repository audit; start by reading the live main ref and this handoff.
-- Multi-file updates use one complete Git tree and commit, then a non-forced `update_ref` with `expected_sha`.
+- Parent main for this task: `0bf69f7e197b0c86b5778ce69e1ec1a17f2c0a05`.
+- Frozen `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
+- Startup protocol/branch recovery was completed once earlier in this session. Continue on `main` only; no repeated startup audit.
+- Multi-file commits are complete trees with one parent, then non-forced `expected_sha` ref updates. No force push or history rewrite.
 
-## Completed RAETH fixes to preserve
-- `af4be901b0568934a50c53143d59162af35b7333`: bounded decimal IPv4 parser; fixes `str_to_ip()` writing `unsigned long` results through byte-sized destinations and rejects malformed octets before LRO use.
-- `1c43ad7dcff1fa05427704ab37414c035b33430c`: HW-LRO auto-learn boot preflight before relinquish wait, secondary-ring allocation and RX register publication.
-- `ec61e6e5e9fc2a2b62d1efa4bcb10e7533dd870e`: SW-LRO setter propagates status; `ei_open()` rolls back and LAN ioctl publishes only after successful SW-LRO update.
-- `00786d9f263a128320267fd743093d39e1b3f446`: aligns public `raether.h` prototype with the `int` setter after XY-C1 exposed the declaration mismatch.
-- Checker follow-ups: `da807f076e30537ebfb9783e2cd4386f465b6003`, `03709884b48eafd57d6c1ff2d048c86f61982de1`, `78b0ae16bc96a26fa179ca4ad62bb287db4abdf4`, and this correction. These address stale Python source-contract signatures/order/context, not runtime behavior.
-- Preserve existing bounded procfs LAN IP, schedule and GMAC PHY-ID input work from prior history. Do not repeat the completed RAETH parser/LRO audit without a new caller-backed defect.
+## Current source changes
+- Current task hardens `start_udpxy_locked()`: NVRAM `udpxy_clients` and `udpxy_renew_period` were only bounded-copied, then passed to upstream `udpxy` where `-c` uses `atoi()` (valid 1..5000) and `-M` casts `atoi()` to 16-bit before accepting zero or 30..64000. Now a strict overflow-safe decimal policy rejects malformed/out-of-range values and canonicalizes argv. Legacy empty defaults are preserved as udpxy's actual defaults: 3 clients, refresh disabled (0).
+- New regression covers numeric boundaries, invalid signs/suffixes, prefix parsing, large overflow strings and the 65536-to-u_short wrap case. Local GNU89 + ASan/UBSan test passed; exact Actions are required after the commit.
+- Prior RAETH fixes to preserve: `af4be901...` bounded IPv4 parser; `1c43ad7...` HW-LRO boot preflight; `ec61e6e...` SW-LRO failure propagation/rollback; `00786d9...` public return-type declaration corrected after XY-C1 caught a real compile mismatch.
+- `0bf69f7e197b0c86b5778ce69e1ec1a17f2c0a05` made the RAETH SW-LRO source-order checker self-contained. Exact-head Switch CLI #47550929912 **PASS**; AI handoff #47550930127, workflow-size #47550930024, select-fd #47550929950, 802.1x #47550929918, UDP receive #47550929971 and NFQUEUE #47550930021 all **PASS**.
 
-## Exact-head validation
-- RAETH LAN IPv4 GNU89/ASan/UBSan host regression passed and printed `RAETH SET_LAN_IP dotted-quad and bounded string policy: PASS`.
-- Switch CLI #47550589405 on `00786d9f...` failed after private-ioctl, MDIO-status and LAN IPv4 tests passed: Python checker referenced `lan_handler` before extraction.
-- Switch CLI #47550773162 on `78b0ae16...` then failed with a second checker-only `NameError` for `validate_fail`; the current change computes all ioctl-order indices locally before asserting.
-- XY-C1 #47550014449 on the earlier `ec61e6e...` failed to compile because `raether.h` still declared the SW-LRO setter `void`; the declaration was corrected in `00786d9...`. The XY-C1 run #47550589324 on that corrected production/header SHA was pending at last recorded inspection and must be queried before any firmware L3 claim.
-- No firmware L3 is claimed until Build XY-C1, TRX verification and artifact upload all pass on the same exact production SHA. Physical router L4 remains NOT VERIFIED.
+## Exact-SHA validation boundaries
+- XY-C1 Firmware Validation #47550589324 still ran on the production/header SHA `00786d9f263a128320267fd743093d39e1b3f446` at last inspection; it is independent of subsequent checker-only commits. NVRAM transaction audit #47550589356 on that SHA **PASS**. Poll XY-C1 and record Build, TRX verification and artifact upload individually.
+- No firmware L3 claim until Build + TRX verification + artifact upload pass on one exact production SHA. No physical router was exercised; L4 remains NOT VERIFIED.
+- This UDPXY task changes production RC startup code, so require exact-head Process Lifecycle regression plus relevant workflow guard and handoff checks; do not conflate host tests with firmware L3.
 
-## First actions for next session
-1. Inspect Switch CLI for the new main head and require the whole job (including subsequent PHY, MDIO and ring contracts) to pass. If it fails, inspect the first failing step and logs; do not weaken behavioral checks.
-2. Poll XY-C1 #47550589324 on exact SHA `00786d9f263a128320267fd743093d39e1b3f446`; record Build, TRX verification and artifact upload individually. A later checker-only commit does not validate a different production SHA.
-3. Continue with a distinct caller-backed item from `REFACTOR_ROADMAP.md`; avoid repeating closed RAETH parser/procfs/LRO, OpenVPN lease identity or Dropbear executable identity work.
-4. Keep physical-router L4 explicitly unverified until a real device is exercised.
+## First actions for the next session
+1. Inspect Process Lifecycle run triggered by this UDPXY change; require the new GNU89/ASan/UBSan test and the full source-contract suite to pass on the exact head.
+2. Poll XY-C1 #47550589324 on `00786d9...`; retain its exact SHA association and inspect the Build/TRX/artifact steps.
+3. Continue the next distinct caller-backed network/service lifecycle issue; do not reopen already-closed RAETH parser/procfs/LRO or recent XUPnP/UDPXY checks without new evidence.
+4. Keep physical-router L4 marked NOT VERIFIED until real hardware testing occurs.
 
-## Validation boundaries
-- The current commit repairs an inline workflow source checker and continuity records only; it does not change product source.
-- Host tests are L2 evidence. L3 requires successful MIPS firmware Build, TRX verification and artifact upload on one exact production SHA. L4 is not verified.
+## Validation limits
+- Local C regression passed, but GitHub Actions for the commit created from this parent have not yet run.
+- Host tests are L2 evidence only. L3 firmware and L4 hardware claims remain separate.
 
 
 ---

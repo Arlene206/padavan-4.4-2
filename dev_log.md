@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Validate UDPXY numeric launch options before invoking daemon
+
+- Traced `start_udpxy_locked()` into `trunk/user/udpxy/src/udpxy.c`: the `-c` option uses `atoi()` and accepts only 1..5000; `-M` casts `atoi()` to `u_short` before accepting only zero or 30..64000 seconds. RC previously checked only that both NVRAM strings fit in 16-byte buffers, then passed them unchanged. Malformed strings were silently prefix-parsed/treated as zero, out-of-range values failed only after launch, and overflowing decimal text could invoke signed-`atoi` undefined behavior or wrap through the 16-bit multicast-refresh cast.
+- Added strict bounded decimal policy: empty client count uses udpxy's actual default 3; empty refresh uses its default 0; client count is constrained to 1..5000; refresh must be zero or 30..64000. RC canonicalizes both values before building the argv, so udpxy's existing parser sees only safe in-range decimal strings.
+- Added GNU89 + ASan + UBSan boundary tests for empty defaults, minimum/maximum, malformed/negative/prefix values, integer overflow and the 65536-to-u_short wrap case; added source-order assertions and push/PR workflow path coverage.
+- Local host test: `UDPXY launcher option validation regression: PASS`. Exact-head Process Lifecycle Actions remain required for CI validation.
+
 ## 2026-12-05 UTC — Make SW-LRO ioctl checker ordering assertion self-contained
 
 - Exact Switch CLI run #47550773162 on `78b0ae16bc96a26fa179ca4ad62bb287db4abdf4` failed with `NameError: name 'validate_fail' is not defined`. The previous repair moved `lan_handler` extraction above its first use but left the assertion dependent on `validate_fail` and `bounded_copy`, which are assigned later in a separate source-check sequence.

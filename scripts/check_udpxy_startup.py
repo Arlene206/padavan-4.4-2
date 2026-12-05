@@ -123,4 +123,31 @@ assert 'eval("/bin/igmpproxy", igmpproxy_conf)' in igmpproxy_start
 assert 'iptv_proxy_confirm_started("igmpproxy", launch_status)' in igmpproxy_start
 assert "return rc_first_service_start_status(start_status, launch_status);" in igmpproxy_start
 
+
+option_policy = (RC / "iptv_proxy_udpxy_option_policy.h").read_text()
+option_test = (RC / "tests/iptv_proxy_udpxy_option_policy.c").read_text()
+udpxy_options = (ROOT / "trunk/user/udpxy/src/uopt.h").read_text()
+assert "MIN_CLIENT_COUNT       = 1;" in udpxy_options
+assert "MAX_CLIENT_COUNT       = 5000;" in udpxy_options
+assert "DEFAULT_CLIENT_COUNT   = 3;" in udpxy_options
+assert "MIN_MCAST_REFRESH = 30;" in udpxy
+assert "MAX_MCAST_REFRESH = 64000;" in udpxy
+assert "iptv_proxy_udpxy_parse_bounded_decimal" in option_policy
+assert "value > (maximum - digit) / 10U" in option_policy
+assert "IPTV_PROXY_UDPXY_CLIENTS_DEFAULT 3U" in option_policy
+assert "IPTV_PROXY_UDPXY_MCAST_REFRESH_DEFAULT 0U" in option_policy
+assert "period != 0 && period < IPTV_PROXY_UDPXY_MCAST_REFRESH_MIN" in option_policy
+assert 'check_clients("2147483648", ERANGE, 0U)' in option_test
+assert 'check_refresh("65536", ERANGE, 0U)' in option_test
+assert "UDPXY launcher option validation regression: PASS" in option_test
+clients_read = startup.index('"udpxy_clients"')
+clients_parse = startup.index("iptv_proxy_udpxy_clients_status(")
+refresh_read = startup.index('"udpxy_renew_period"')
+refresh_parse = startup.index("iptv_proxy_udpxy_mcast_refresh_status(")
+clients_normalize = startup.index('snprintf(udpxy_clients, sizeof(udpxy_clients), "%u"')
+refresh_normalize = startup.index('snprintf(udpxy_renew_period, sizeof(udpxy_renew_period), "%u"')
+launch = startup.index('eval("/usr/sbin/udpxy"')
+assert clients_read < clients_parse < refresh_read < refresh_parse
+assert refresh_parse < clients_normalize < refresh_normalize < launch
+
 print("UDPXY, MSD Lite and IGMPproxy detached startup readiness/fail-closed preflight: PASS")

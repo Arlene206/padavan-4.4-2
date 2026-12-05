@@ -46,6 +46,7 @@
 #include "igmpproxy_config_file.h"
 #include "iptv_proxy_nvram_policy.h"
 #include "iptv_proxy_enable_port_policy.h"
+#include "iptv_proxy_udpxy_option_policy.h"
 #include "iptv_proxy_lifecycle_lock.h"
 #include "service_start_status.h"
 #include "vlan_interface_policy.h"
@@ -779,6 +780,7 @@ start_udpxy_locked(char *wan_ifname)
 	int launch_status, scan_error = 0, saved_errno, launch_errno;
 #if !defined (APP_MSD_LITE)
 	char udpxy_port[16], udpxy_clients[16], udpxy_renew_period[16];
+	unsigned int udpxy_clients_value, udpxy_renew_period_value;
 	int config_status;
 #endif
 	enum process_presence process_state;
@@ -868,16 +870,26 @@ start_udpxy_locked(char *wan_ifname)
 						"udpxy_clients", udpxy_clients,
 						sizeof(udpxy_clients));
 	if (config_status == 0)
+		config_status = iptv_proxy_udpxy_clients_status(
+			udpxy_clients, &udpxy_clients_value);
+	if (config_status == 0)
 		config_status = rc_wan_nvram_copy_value(net_nvram_get_checked, NULL,
 							"udpxy_renew_period", udpxy_renew_period,
 							sizeof(udpxy_renew_period));
+	if (config_status == 0)
+		config_status = iptv_proxy_udpxy_mcast_refresh_status(
+			udpxy_renew_period, &udpxy_renew_period_value);
 	if (config_status != 0) {
 		errno = config_status;
 		logmessage(LOGNAME,
-			   "cannot snapshot udpxy launch options (status=%d)",
+			   "cannot validate udpxy launch options (status=%d)",
 			   config_status);
 		return config_status;
 	}
+	/* Pass canonical, already range-checked decimals to udpxy's atoi parser. */
+	snprintf(udpxy_clients, sizeof(udpxy_clients), "%u", udpxy_clients_value);
+	snprintf(udpxy_renew_period, sizeof(udpxy_renew_period), "%u",
+		 udpxy_renew_period_value);
 	snprintf(udpxy_port, sizeof(udpxy_port), "%d", port);
 	errno = 0;
 	launch_status = eval("/usr/sbin/udpxy",
