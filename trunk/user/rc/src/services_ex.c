@@ -3747,8 +3747,17 @@ static int start_ddns_locked(int clear_cache);
 static int
 inadyn_restart_read_ap_mode(void *context, int *ap_mode)
 {
+	int status;
+
 	(void)context;
-	return get_ap_mode_status(ap_mode);
+	status = get_ap_mode_status(ap_mode);
+	if (status != 0) {
+		errno = status;
+		logmessage(LOGNAME,
+			   "DDNS restart skipped because AP/router mode cannot be verified (status=%d)",
+			   status);
+	}
+	return status;
 }
 
 static int

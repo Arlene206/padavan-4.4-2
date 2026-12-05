@@ -434,6 +434,9 @@ ddns_restart = rc_source[ddns_start:ddns_end]
 assert "restart_ddns()" in ddns_restart
 assert "nvram_get_checked(" not in ddns_restart
 assert "rc_ddns_restart_run(" not in ddns_restart
+restart_mode_reader = body("inadyn_restart_read_ap_mode(void *context, int *ap_mode)")
+assert "get_ap_mode_status(ap_mode)" in restart_mode_reader
+assert "DDNS restart skipped because AP/router mode cannot be verified" in restart_mode_reader
 restart = body("restart_ddns(void)")
 restart_lock = restart.index('inadyn_lifecycle_lock_acquire_status("restart", &lock_fd)')
 restart_ap_read = restart.index("rc_ddns_restart_checked(")

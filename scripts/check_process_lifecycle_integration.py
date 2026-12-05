@@ -3119,11 +3119,20 @@ assert "ap_mode_status == 0" in shutdown
 assert "int is_ap_mode = 1;" in shutdown
 notification_dispatch = c_function_body(rc_source, "handle_notifications(void)")
 assert "get_ap_mode()" not in notification_dispatch
-assert notification_dispatch.count("get_ap_mode_status(&is_ap_mode)") >= 6
+assert notification_dispatch.count("get_ap_mode_status(&is_ap_mode)") >= 5
+ddns_mode_reader = c_function_body(
+    lifecycle_services_ex,
+    "inadyn_restart_read_ap_mode(void *context, int *ap_mode)"
+)
+assert "get_ap_mode_status(ap_mode)" in ddns_mode_reader
+assert "DDNS restart skipped because AP/router mode cannot be verified" in ddns_mode_reader
+ddns_restart_service = c_function_body(lifecycle_services_ex, "restart_ddns(void)")
+assert 'inadyn_lifecycle_lock_acquire_status("restart", &lock_fd)' in ddns_restart_service
+assert "rc_ddns_restart_checked(" in ddns_restart_service
+
 for marker in (
     "IPv6 restart skipped because AP/router mode cannot be verified",
     "IPTV restart skipped because AP/router mode cannot be verified",
-    "DDNS restart skipped because AP/router mode cannot be verified",
     "Internet detection skipped because AP/router mode cannot be verified",
     "DHCP service restart skipped because AP/router mode cannot be verified",
     "bridge configuration skipped because AP/router mode cannot be verified",
