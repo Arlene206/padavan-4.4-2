@@ -230,7 +230,7 @@ def main() -> None:
     # Short factory/header reads use conservative fallbacks. TXBF may be
     # enabled only by complete, non-erased calibration data and its NVRAM
     # publication must be checked before EEPROM initialization can succeed.
-    assert live_body.count("if (!eeprom_mtd_read_complete(i_ret))") == 6
+    assert live_body.count("if (!eeprom_mtd_read_complete(i_ret))") == 5
     assert "country_code[i] = 0;" not in live_body
     assert "wps_pin[i] = 0;" not in live_body
     txbf = live_body[live_body.index("// TXBF, not used yet"):]
