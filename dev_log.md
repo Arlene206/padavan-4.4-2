@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Snapshot primary and guest MCS mode selectors
+
+- Parent main SHA: `b3efc060026917bcc13dffadc65f674da93a31af`.
+- The generator read selected-band `mcs_mode` and `guest_mcs_mode` directly, then independently passed each raw integer to `calc_fixed_tx_mode()` with the same band and PHY-mode arguments. The helper's two return/output values drive FixedTxMode and HT_MCS for the primary and guest SSIDs.
+- Added checked transaction reads of `wl_mcs_mode/rt_mcs_mode` and `wl_guest_mcs_mode/rt_guest_mcs_mode`, each preserving missing/empty default 0. The generator still invokes `calc_fixed_tx_mode()` unchanged with the captured values and original parameters, preserving output mapping.
+- Extended the source contract for selected-band keys/defaults, unchanged converter calls, and removal of both late direct getters.
+- Previous exact source `b3efc060026917bcc13dffadc65f674da93a31af` Ralink and AI docs PASS; its XY-C1 run #47458796145 was still setting up Build at the last check. Current commit needs its own exact-head validation. Hardware MIPS/router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Snapshot 5 GHz TX beamforming pair transactionally
 
 - Parent main SHA: `9c97cfb5725190db0d3486213955f95f0127976f`.

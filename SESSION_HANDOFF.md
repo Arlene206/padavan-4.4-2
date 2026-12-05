@@ -4,22 +4,22 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main parent before this 5 GHz TX-beamforming slice: `9c97cfb5725190db0d3486213955f95f0127976f`.
+- Main parent before this MCS mode snapshot slice: `b3efc060026917bcc13dffadc65f674da93a31af`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- The Ralink checked snapshot now covers PHY chains, BeaconPeriod/DTIM, preamble, RTS/Frag, TxBurst/PktAggregate, BGProtection, APSD, HT/VHT capability selectors, GreenAP, 2.4 GHz turbo-QAM, WME no-ack, internal IGMP snooping, 5 GHz MU-MIMO/band steering, and now paired 5 GHz TX beamforming controls. The TXBF resolver preserves the legacy condition exactly: `txbf > 0 && txbf_en == 1`.
-- Previous source SHA `9c97cfb5725190db0d3486213955f95f0127976f`: Ralink regression #47458638485 and AI docs #47458638475 were in progress at checkout; XY-C1 #47458638515 was queued/in progress before the next source push. This new source SHA must be validated independently. Firmware L3 requires same-SHA Build/TRX/artifact success.
-- Hardware/router L4 remains NOT VERIFIED; no physical hardware claim.
+- Checked Ralink snapshot includes PHY chains, BeaconPeriod/DTIM, preamble, RTS/Frag, TxBurst/PktAggregate, BGProtection, APSD, HT/VHT capability fields, GreenAP, 2.4 GHz turbo-QAM, WME no-ack, IGMP snooping, 5 GHz MU-MIMO/band steering/TXBF pair, and now both primary and guest MCS-mode selectors.
+- Previous exact source SHA `b3efc060026917bcc13dffadc65f674da93a31af`: Ralink #47458796149 PASS; AI handoff #47458796095 PASS; XY-C1 #47458796145 still IN_PROGRESS in ccache setup at last check. This production change supersedes that firmware build; check the new SHA's own Build/TRX/artifact before any L3 claim.
+- Hardware/router L4 remains NOT VERIFIED.
 
 ## Active task
 
-Migrated the 5 GHz TX beamforming pair from unchecked late reads (`wl_txbf`, `wl_txbf_en`) to the checked transaction snapshot. Both values default to 0 and are read only for `is_aband`, matching the original generator gate. New policy helper keeps the exact legacy predicate `txbf > 0 && txbf_en == 1`; three driver lines consume the same resolved field. Added truth-table regression coverage for zero, negative, other positive values and strict `txbf_en == 1`, plus generator/source assertions. Next continue the remaining MCS-mode and multicast-rate paths only after tracing their conversion helpers and guest behavior; HT_EXTCHA remains deferred due to band-specific channel policy.
+Migrated `mcs_mode` and `guest_mcs_mode` from two late unchecked selected-band getters into the checked transaction. Keys remain `wl_mcs_mode/rt_mcs_mode` and `wl_guest_mcs_mode/rt_guest_mcs_mode`; missing/empty defaults remain 0. The generator still passes each raw integer through the exact same `calc_fixed_tx_mode(..., is_aband, i_phy_mode, ...)` helper and preserves its original per-SSID output mapping into FixedTxMode/HT_MCS. No helper semantics or PHY gating were changed. Next audit mrate and HT_EXTCHA carefully; mrate still requires preserving the existing multicast PHY/MCS mapping, while HT_EXTCHA is deferred due to band-specific channel rules.
 
 ## Exact next actions
 
-1. Run exact-head Ralink GNU89 ASan/UBSan and AI handoff Actions; diagnose any failure from its job log.
-2. Monitor exact-source XY-C1 Build, TRX verification and artifact upload on the same SHA before claiming L3.
-3. Continue remaining direct getter audit, prioritizing a complete caller-backed mapping and preserving selected-band / runtime gates.
-4. Keep the frozen backup immutable; use complete-tree atomic commits and expected-SHA non-force main updates; hardware/router L4 stays NOT VERIFIED.
+1. Verify exact-head Ralink regression and AI handoff docs Actions for this commit.
+2. Verify the exact-source XY-C1 Build, TRX verification and artifact upload all pass on one identical SHA before claiming L3.
+3. Continue the direct getter audit with source-backed conversion semantics; don't replace structured mappings with generic boolean handling.
+4. Keep backup immutable and main updates non-forced with expected-SHA leases; hardware/router L4 remains NOT VERIFIED.
 
 ## Historical note
 

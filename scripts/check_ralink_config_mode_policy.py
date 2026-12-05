@@ -145,6 +145,12 @@ def main() -> None:
     assert generator_compact.count("auth_snapshot.mumimo") == 2
     assert "auth_snapshot.txbf_enabled" in generator_compact
     assert generator_compact.count("auth_snapshot.txbf_enabled") == 3
+    assert "auth_snapshot.mcs_mode" in generator_compact
+    assert "auth_snapshot.guest_mcs_mode" in generator_compact
+    assert "calc_fixed_tx_mode(auth_snapshot.mcs_mode,is_aband,i_phy_mode,&i_val_mbss[0])" in generator_compact
+    assert "calc_fixed_tx_mode(auth_snapshot.guest_mcs_mode,is_aband,i_phy_mode,&i_val_mbss[1])" in generator_compact
+    assert 'nvram_wlan_get_int(is_aband,"mcs_mode")' not in generator_compact
+    assert 'nvram_wlan_get_int(is_aband,"guest_mcs_mode")' not in generator_compact
     txbf_output_start = generator.index("// ITxBfEn")
     txbf_output_end = generator.index("//AccessPolicy0", txbf_output_start)
     txbf_output = generator[txbf_output_start:txbf_output_end]
@@ -302,6 +308,10 @@ def main() -> None:
     assert ldpc_resolve in auth_snapshot_compact
     assert "ralink_config_ldpc_resolve" in policy
     assert "test_ldpc_resolve_preserves_ht_and_vht_selector_bits" in test
+    mcs_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_mcs_mode":"rt_mcs_mode",0,&snapshot->mcs_mode)'
+    guest_mcs_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_guest_mcs_mode":"rt_guest_mcs_mode",0,&snapshot->guest_mcs_mode)'
+    assert mcs_read in auth_snapshot_compact
+    assert guest_mcs_read in auth_snapshot_compact
     txbf_read = 'ralink_config_snapshot_int_default(&transaction,"wl_txbf",0,&snapshot->txbf)'
     txbf_enable_read = 'ralink_config_snapshot_int_default(&transaction,"wl_txbf_en",0,&snapshot->txbf_en)'
     txbf_resolve = "ralink_config_txbf_resolve(snapshot->txbf,snapshot->txbf_en,&snapshot->txbf_enabled)"

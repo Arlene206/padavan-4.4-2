@@ -736,6 +736,8 @@ typedef struct {
 	int txbf;
 	int txbf_en;
 	int txbf_enabled;
+	int mcs_mode;
+	int guest_mcs_mode;
 	int ht_amsdu;
 	int ht_80211kv;
 	int ht_80211r;
@@ -1397,6 +1399,14 @@ ralink_config_auth_snapshot_status(int is_aband,
 	if (status == 0 && is_aband)
 		status = ralink_config_txbf_resolve(
 			snapshot->txbf, snapshot->txbf_en, &snapshot->txbf_enabled);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_mcs_mode" : "rt_mcs_mode",
+			0, &snapshot->mcs_mode);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_guest_mcs_mode" : "rt_guest_mcs_mode",
+			0, &snapshot->guest_mcs_mode);
 #if defined(USE_IGMP_SNOOP) || defined(USE_RT3352_MII)
 	if (status == 0)
 		status = ralink_config_snapshot_int_default(
@@ -2397,8 +2407,8 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	fprintf(fp, "HT_STBC=%d;%d\n",
 		auth_snapshot.ht_stbc, auth_snapshot.ht_stbc);
 
-	i_fphy[0] = calc_fixed_tx_mode(nvram_wlan_get_int(is_aband, "mcs_mode"), is_aband, i_phy_mode, &i_val_mbss[0]);
-	i_fphy[1] = calc_fixed_tx_mode(nvram_wlan_get_int(is_aband, "guest_mcs_mode"), is_aband, i_phy_mode, &i_val_mbss[1]);
+	i_fphy[0] = calc_fixed_tx_mode(auth_snapshot.mcs_mode, is_aband, i_phy_mode, &i_val_mbss[0]);
+	i_fphy[1] = calc_fixed_tx_mode(auth_snapshot.guest_mcs_mode, is_aband, i_phy_mode, &i_val_mbss[1]);
 
 	//FixedTxMode (MBSSID used)
 	fprintf(fp, "FixedTxMode=%d;%d\n", i_fphy[0], i_fphy[1]);
