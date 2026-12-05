@@ -274,7 +274,10 @@ assert "return 3" in sqm_status and "return 4" in sqm_status
 assert 'if [ "$ACTION" = "status" ]; then' in sqm_run_source
 assert sqm_run_source.index('if [ "$ACTION" = "status" ]; then') < sqm_run_source.index("update-available-qdiscs")
 assert "nvram" not in sqm_status
-assert 'exit "$stop_status"' in sqm_run_source
+assert 'return "$stop_status"' in sqm_run_source
+assert "if sqm_stop_all; then" in sqm_run_source
+assert 'return "$restart_stop_status"' in sqm_run_source
+assert 'exit "$action_status"' in sqm_run_source
 assert "if sqm_start; then" in sqm_start_source
 assert 'if write_state_file "${STATE_FILE}"' in sqm_start_source
 assert "start_status=$?" in sqm_start_source

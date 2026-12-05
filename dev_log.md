@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Update firmware notification checker for SQM return-status aggregation
+
+- Process lifecycle #47488442672 and XY-C1 #47488442616 on `11502cd37a9bcdb9bdb572336f5b4460d0b8f1e4` both reached `scripts/check_firmware_update_notification.py` and failed on the same stale source assertion: it required `exit "$stop_status"` directly in the SQM coordinator.
+- The concurrency-safe coordinator now keeps stop aggregation in `sqm_stop_all()` (`return "$stop_status"`), passes the exact first error through the lock-held restart action (`return "$restart_stop_status"`) and exits once at the public entrypoint (`exit "$action_status"`). Update the checker to verify this explicit control flow instead of requiring an early exit from a helper.
+- SQM functional lifecycle #47488442651 passed on `11502cd`. The failed firmware run skipped the build, TRX and artifact steps; a new exact-SHA build is required. Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Align PID 1 restart contract checker with SQM atomic restart
 
 - PID 1 notification queue workflow #47488296757 on `c8294d877f57f81042cb9996c6aa6ac865fa7a6b` failed at its generic optional-app `restart_*()` checker. It expected SQM to call `return start_sqm();`, but SQM now correctly performs a checked `sqm_enable` read before teardown and uses one `/usr/lib/sqm/run.sh restart` call under the shell lifecycle lock.

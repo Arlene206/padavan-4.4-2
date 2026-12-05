@@ -4,28 +4,27 @@ Continue autonomous main-only engineering with caller-backed fixes, focused regr
 
 ## Current repository state
 
-- Main parent for this checker correction: `11502cd37a9bcdb9bdb572336f5b4460d0b8f1e4`. SQM serialization and atomic restart are implemented in the SQM coordinator.
-- SQM QoS lifecycle #47488442651 passed on exact SHA `11502cd37a9bcdb9bdb572336f5b4460d0b8f1e4`, including the previously failing existing stop/status test and the new lock lifecycle suite.
-- PID 1 notification queue workflow #47488296757 on `c8294d8` failed at the embedded optional-app restart checker. It expected every `restart_*()` to call `return start_*();` except SmartDNS. SQM now correctly uses the same atomic shell-restart pattern, with an additional checked `sqm_enable` preflight and disabled-only stop. The C implementation is intentional; extend the checker with a distinct SQM assertion.
-- Process regression #47488442672 was in progress on `11502cd` at last poll. XY-C1 #47488442616 was in progress on exact product SHA `11502cd`; Build active, TRX and artifact pending.
-- Process checker correction #47487804609 passed on `beddebc`. WireGuard lifecycle #47487427759 passed on `5d70f03`.
+- Main parent for this source-checker correction: `450e81e2821079e38b9854fce313dbb0a02343c6`. SQM's checked C restart and serialized shell restart are implemented.
+- SQM QoS lifecycle #47488442651 passed on exact SHA `11502cd37a9bcdb9bdb572336f5b4460d0b8f1e4`, including prior stop/status tests and the new lock/atomic-restart suite.
+- Process lifecycle #47488442672 failed at step 118 on `11502cd`; XY-C1 #47488442616 failed at pre-build step 22 on the same SHA and skipped Build/TRX/artifact. Both failures are the same stale assertion in `scripts/check_firmware_update_notification.py`: it still expected top-level `exit "$stop_status"` in `run.sh`. The refactor correctly returns from `sqm_stop_all()`, propagates the first failure via `sqm_lifecycle_run_action()`, then exits once using `exit "$action_status"`. Update the source checker to validate the new structured status flow, retaining the existing stop helper's own exit checks.
+- PID 1 notification queue contract checker for atomic SQM restart was fixed in `450e81e`; its Actions #47488680877 was QUEUED at last poll.
+- Process inventory #47488442672 had no inventory findings; the process lifecycle failure was only the SQM static checker. XY-C1 must rerun on the checker-fix descendant and reach firmware Build, TRX and artifact.
+- WireGuard lifecycle #47487427759 passed on `5d70f03`; Process AdGuardHome correction #47487804609 passed on `beddebc`.
 - Frozen `backup/pre-plugin-overhaul-2026-11-14` remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Validate this embedded PID 1 checker update; require the SQM contract assertion to verify enable read error, disabled stop and one lock-held `run.sh restart`, while preserving generic assertions for other daemons.
-2. Inspect Process regression #47488442672 and XY-C1 #47488442616 for exact SHA `11502cd`; firmware L3 requires Build, TRX verification and artifact upload PASS on that same SHA.
-3. Continue the next distinct caller-backed P1 defect when the current validations are stable. Avoid reopening WireGuard, SQM startup, AliyunDrive, AdGuardHome or already-fixed WAN/PPP tasks.
+1. Rerun Process lifecycle and XY-C1 after updating the SQM firmware notification checker; require the firmware job itself to complete Build, TRX verification and artifact upload on the same source SHA.
+2. Verify PID 1's SQM restart contract checker on the latest exact SHA.
+3. Continue another distinct caller-backed P1 source defect when these gates are stable; avoid reopening WireGuard, SQM, AdGuardHome, AliyunDrive and earlier WAN/PPP fixes.
 
 ## Verification boundary
 
 - SQM QoS lifecycle #47488442651: PASS on `11502cd37a9bcdb9bdb572336f5b4460d0b8f1e4`.
-- Earlier SQM workflow #47488296341 on `c8294d8`: FAILED because the parent lock directory was root-owned sticky `/tmp`; corrected and revalidated PASS in #47488442651.
-- PID 1 notification queue workflow #47488296757 on `c8294d8`: FAILED at stale generic SQM restart assertion; this commit corrects the test contract. Rerun pending.
-- Process regression #47488442672: IN_PROGRESS on `11502cd` at last poll.
-- XY-C1 #47488442616: IN_PROGRESS on `11502cd`; Build active; TRX/artifact pending.
-- Earlier XY-C1 #47487315175: PASS on `4eb629666befd199b5f8e807acf3de5b401bb21c` (L3 for that exact SHA only).
-- Earlier WireGuard lifecycle #47487427759: PASS on `5d70f03abefecef4c8137c4ee1f37bf9e3941a39`.
+- Process lifecycle #47488442672: FAILED at step 118 on `11502cd` due stale SQM top-level exit assertion; corrected here, exact rerun pending.
+- XY-C1 #47488442616: FAILED before Build on `11502cd` due the same checker; Build, TRX and artifact were SKIPPED.
+- PID 1 notification queue #47488680877: QUEUED on `450e81e` after its SQM restart contract fix.
+- Earlier XY-C1 #47487315175: PASS on `4eb629666befd199b5f8e807acf3de5b401bb21c` (L3 for that SHA only).
 - Router / physical-device L4: NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
@@ -34,7 +33,7 @@ Before ending, compare live main, exact-head Actions, test baseline and validati
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head Actions. Confirm the embedded PID 1 checker passes for SQM's atomic restart contract; then inspect Process regression and XY-C1 firmware on `11502cd`. Preserve frozen backup; keep physical L4 NOT VERIFIED.
+Fetch live main and exact-head Actions. Confirm the firmware notification checker accepts SQM's return-based stop aggregation and final action exit; then inspect current Process, PID 1 and XY-C1 exact-SHA runs. Preserve the frozen backup; keep physical L4 NOT VERIFIED.
 
 ## Historical note
 
