@@ -31,6 +31,20 @@ test_start_status_preserves_launch_and_inventory_failures(void)
 }
 
 static void
+test_openvpn_running_identity_never_requests_a_second_launch(void)
+{
+	enum process_presence_start_action action;
+
+	action = process_presence_start_action_for_state(
+		PROCESS_PRESENCE_RUNNING);
+	assert(action == PROCESS_PRESENCE_START_NOTIFY);
+	/* An already-running service is a successful no-op even if launch_status
+	 * would have failed; the launch path must never be entered a second time. */
+	assert(process_presence_start_status_for_action(
+		action, EIO, EACCES) == 0);
+}
+
+static void
 test_detached_daemon_start_requires_confirmed_presence(void)
 {
 	assert(process_presence_start_postcondition(0, PROCESS_PRESENCE_RUNNING) == 0);
@@ -55,6 +69,7 @@ main(void)
 	assert(PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS == 1);
 	assert(PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS == 1);
 	assert(PROCESS_PRESENCE_START_PROBE_ATTEMPTS == 4);
+	test_openvpn_running_identity_never_requests_a_second_launch();
 	test_detached_daemon_start_requires_confirmed_presence();
 
 	test_start_status_preserves_launch_and_inventory_failures();

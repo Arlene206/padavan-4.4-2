@@ -604,8 +604,34 @@ start_vpn_client_locked(void)
 	}
 
 #if defined(APP_OPENVPN)
-	if (i_type == 2)
+	if (i_type == 2) {
+		enum process_presence openvpn_state;
+		enum process_presence_start_action openvpn_action;
+		int openvpn_scan_error = 0;
+
+		openvpn_state = firmware_update_openvpn_client_presence(
+			&openvpn_scan_error);
+		openvpn_action =
+			process_presence_start_action_for_state(openvpn_state);
+		if (openvpn_action == PROCESS_PRESENCE_START_NOTIFY) {
+			free(config.pppd_options);
+			logmessage(VPNC_LOG_NAME,
+				   "OpenVPN client is already running; leaving its credentials and configuration untouched");
+			return 1;
+		}
+		if (openvpn_action != PROCESS_PRESENCE_START_NEW) {
+			saved_errno = openvpn_scan_error > 0 ?
+				openvpn_scan_error : EIO;
+			free(config.pppd_options);
+			logmessage(VPNC_LOG_NAME,
+				   "cannot verify OpenVPN client process identity; refusing duplicate startup (errno=%d)",
+				   saved_errno);
+			errno = saved_errno;
+			return -1;
+		}
+		free(config.pppd_options);
 		return start_openvpn_client();
+	}
 #endif
 
 	cleanup_status = vpn_client_clear_runtime_state_status();

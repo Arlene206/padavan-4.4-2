@@ -30,6 +30,7 @@ def body(source, signature):
 vpn = read("trunk/user/rc/src/vpn_client.c")
 policy = read("trunk/user/rc/src/vpn_client_pppd_start_policy.h")
 test = read("trunk/user/rc/src/tests/vpn_client_pppd_start_policy.c")
+process_start_test = read("trunk/user/rc/src/tests/process_presence_start_policy.c")
 workflow = read(".github/workflows/vpn-server-stability.yml")
 xy_workflow = read(".github/workflows/xy-c1-firmware-validation.yml")
 
@@ -47,7 +48,13 @@ ordered = (
     "vpn_client_pppd_start_policy_combine_presence(",
     "vpn_client_pppd_start_policy_prepare_route_lease(",
     "if (!config.enabled)",
-    "if (i_type == 2)",
+    "if (i_type == 2) {",
+    "firmware_update_openvpn_client_presence(",
+    "process_presence_start_action_for_state(openvpn_state)",
+    "PROCESS_PRESENCE_START_NOTIFY",
+    "OpenVPN client is already running; leaving its credentials and configuration untouched",
+    "PROCESS_PRESENCE_START_NEW",
+    "free(config.pppd_options)",
     "return start_openvpn_client()",
     "vpn_client_clear_runtime_state_status()",
     'eval("/usr/sbin/pppd", "file", vpnc_opt)',
@@ -60,7 +67,17 @@ assert "vpn_client_pppd_start_policy_combine_presence" in policy
 assert "VPN client PPP session is already running; leaving its route lease untouched" in start
 assert "cannot verify VPN client PPP ownership; refusing startup" in start
 assert "refusing VPN client startup while previous route lease cleanup is pending" in start
+openvpn_start = start[start.index("if (i_type == 2) {"):]
+assert "firmware_update_openvpn_client_presence(&openvpn_scan_error)" in openvpn_start
+assert "process_presence_start_action_for_state(openvpn_state)" in openvpn_start
+assert "PROCESS_PRESENCE_START_NOTIFY" in openvpn_start
+assert "PROCESS_PRESENCE_START_ABORT" not in openvpn_start
+assert "cannot verify OpenVPN client process identity; refusing duplicate startup" in openvpn_start
+assert openvpn_start.index("free(config.pppd_options)") < openvpn_start.index(
+    "return start_openvpn_client()")
+
 assert "pppd did not reach confirmed running state" in start
+assert "test_openvpn_running_identity_never_requests_a_second_launch" in process_start_test
 
 rollback = body(vpn, "vpn_client_pppd_start_rollback(void *context")
 assert 'strcmp(pidfile, VPNC_PPP_LINK_PIDFILE)' in rollback
@@ -81,6 +98,7 @@ for marker in (
     "test_invalid_rollback_arguments_fail_without_invoking_cleanup",
     "test_route_lease_preflight_only_replays_for_absent_session",
     "test_route_lease_preflight_combines_all_ppp_owners",
+    "test_openvpn_running_identity_never_requests_a_second_launch",
 ):
     assert marker in test, "missing pppd readiness regression: " + marker
 
