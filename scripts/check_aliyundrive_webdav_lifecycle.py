@@ -365,6 +365,7 @@ require('ald_process_pids=' in process_state and
         'ald_check_starttime' in process_state and
         'ald_check_final_uid=$(stat -c %u "$ALD_PROC_ROOT/$ald_check_pid" 2>/dev/null)' in process_state and
         '[ "$ald_check_final_uid" = "$ald_expected_uid" ] || return 2' in process_state and
+        'ald_process_exe_identity_matches "$ald_check_pid" "$ald_check_actual_exe"' in process_state and
         'ald_check_final_exe' in process_state and
         '[ "$ald_check_final_exe" = "$ald_check_actual_exe" ] || return 2' in process_state and
         process_state.index('[ "$ald_pid_starttime" = "$ald_check_starttime" ] || return 2') <

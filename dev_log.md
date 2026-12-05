@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Apply deleted-inode identity to the pidof reconciliation pass
+
+- The first exact-head lifecycle run for the deleted-executable fallback passed the pidof-negative procfs enumeration and targeted-stop regression but failed the pidof-visible path. The direct pidof preflight used the shared helper, while the later post-scan reconciliation loop still retained its old unconditional live-inode equality check.
+- Replaced that remaining equality gate with the same canonical-path-plus-` (deleted)` helper; the already-added final inode-stability and deleted-path checks still run before publication. Extended the checker to pin this additional helper call.
+- Exact run `#47561136812` for parent `704278f7e31fa397f014f07e0caaf4fcd1846892` failed only at the new pidof-visible deleted-executable regression after shell syntax, QEMU CLI and the procfs/stop regression passed. The corrected source needs fresh lifecycle, process-inventory and XY-C1 Actions.
+
 ## 2026-12-05 UTC — Align AliyunDrive deleted-executable source contract
 
 - The deleted-executable identity change replaced exact-inode-only assertions in procfs and pidof paths with a shared helper, but the static checker still asserted the removed direct comparisons. Updated it to require the helper at the initial and final procfs observations and during pidof validation, and to pin canonical path resolution in the successful-pidof path.

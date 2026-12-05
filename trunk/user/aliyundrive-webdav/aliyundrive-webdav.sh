@@ -254,7 +254,8 @@ ald_process_state() {
           ''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
         esac
         ald_check_actual_exe=$(stat -L -c '%d:%i' "$ALD_PROC_ROOT/$ald_check_pid/exe" 2>/dev/null) || return 2
-        [ "$ald_check_actual_exe" = "$ald_check_expected_exe" ] || return 2
+        ald_process_exe_identity_matches "$ald_check_pid" "$ald_check_actual_exe" \
+          "$ald_check_expected_exe" "$ald_expected_exe_path" || return 2
         ald_read_pid_starttime "$ald_check_pid" || return 2
         [ "$ald_pid_starttime" = "$ald_check_starttime" ] || return 2
         # Recheck ownership after the generation-stability pair. A PID may
