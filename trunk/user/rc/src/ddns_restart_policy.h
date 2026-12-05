@@ -11,7 +11,7 @@ typedef int (*rc_ddns_read_mode_fn)(void *context, int *value);
 /*
  * start_ddns() already owns the stop-before-start transaction. Avoid a
  * redundant stop here, and treat AP mode / a disabled DDNS client as a stop
- * request rather than interpreting start_ddns()'s intentional -1 as failure.
+ * request instead of attempting to start the WAN DDNS client.
  */
 static inline int
 rc_ddns_restart_run(int ap_mode, int ddns_enabled,

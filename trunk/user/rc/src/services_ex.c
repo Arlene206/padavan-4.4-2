@@ -4614,9 +4614,6 @@ start_ddns_locked(int clear_cache)
 			   ap_mode_status);
 		return ap_mode_status;
 	}
-	if (is_ap_mode)
-		return -1;
-
 	/*
 	 * AP mode never runs the WAN DDNS client. A direct start request must
 	 * still remove a stale instance left by a router-to-AP mode transition.
