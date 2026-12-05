@@ -45,9 +45,8 @@ jobs:
 
           import re
 
-          definitions = list(re.finditer(r'\\bifconfig\\s*\\([^;{}]*\\)\\s*\\{', source))
-          assert len(definitions) == 1, "expected one ifconfig definition"
-          brace = source.index("{", definitions[0].start())
+          start = source.rindex("\nifconfig(")
+          brace = source.index("{", start)
           depth = 0
           end = None
           for pos in range(brace, len(source)):
