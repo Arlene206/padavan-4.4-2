@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Record secure-clear Ralink regression PASS
+
+- Main SHA: `7fde7e009843ba809e405cf7feb9de1802a6f011`; production firmware source remains `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`.
+- Ralink wireless configuration durability #47461480093 PASS and AI handoff docs #47461480106 PASS on exact main SHA `7fde7e009843ba809e405cf7feb9de1802a6f011`. GNU89 ASan/UBSan regression binary compile/run steps and all source-contract assertions, including volatile snapshot clearing on every generator return, passed.
+- Other triggered host regressions (MiniUPnP datagram framing, descriptor bounds, NFQUEUE SSDP framing, 802.1x event-loop safety) also passed.
+- XY-C1 #47461038648 remains IN_PROGRESS on exact firmware SHA `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`; all pre-build steps passed, Build XY-C1 active, TRX and artifact steps pending.
+- Earlier production SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe` has full XY-C1 L3 PASS and artifact #15906203793. Hardware/router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Use regex to locate top-level secure-clear return
 
 - Parent main SHA: `775dc908f7efa0f69d394844dfe169fdb5cb5ada`; firmware source remains `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`.

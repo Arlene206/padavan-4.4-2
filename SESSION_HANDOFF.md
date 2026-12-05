@@ -4,23 +4,22 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main parent before this regex-based checker correction: `775dc908f7efa0f69d394844dfe169fdb5cb5ada`; production source SHA is `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`.
+- Latest main parent before this handoff refresh: `7fde7e009843ba809e405cf7feb9de1802a6f011`; production firmware-source SHA: `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
-- XY-C1 L3 for earlier source SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe` is PASS, including Build, TRX verification and artifact #15906203793 upload. Hardware/router L4 remains NOT VERIFIED.
-- Secure snapshot zeroization production SHA `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b` clears all 13 generator return paths with volatile stores. Both GNU89 ASan/UBSan regression binaries pass, but Ralink check #47461300067 failed in a secondary source-check assertion because the prior follow-up accidentally searched for literal backslash-n/backslash-t rather than a line boundary. AI docs #47461300088 PASS.
-- This update uses a multiline regex to find the one-tab top-level secure-clear return, excluding the nested failure return. It changes checker/docs only; production source remains unchanged.
-- XY-C1 #47461038648 remains `IN_PROGRESS` on exact production SHA `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`; Build, TRX and artifact status must be checked separately before L3 can be claimed for that source.
+- Exact-source XY-C1 L3 for earlier source `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe` is PASS: Build, TRX verification and artifact upload all passed; artifact #15906203793 exists. This does not transfer to newer firmware-source SHA `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`. Hardware/router L4 remains NOT VERIFIED.
+- The secure snapshot-clear production change `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b` routes all 13 generator return paths through volatile byte clearing of the credential-bearing stack struct, preserving original `-1/0/1` statuses.
+- Exact checker/main SHA `7fde7e009843ba809e405cf7feb9de1802a6f011`: Ralink wireless configuration durability #47461480093 PASS; AI handoff docs #47461480106 PASS. GNU89 ASan/UBSan regression binaries and production source-contract checks all passed. Other triggered host regressions (MiniUPnP receive/FD bounds/NFQUEUE and 802.1x event-loop) also PASS.
+- XY-C1 run #47461038648 is `IN_PROGRESS` on the exact production source SHA `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`. Active steps: `Build XY-C1` in_progress, `Verify TRX output` pending, `Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9` pending, `Report host-only validation` pending, `Post Run actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e` pending, `Post Run hendrikmuhs/ccache-action@f09c25b45002a07be2955cbe52e8cee55643f89d` pending, `Post Check out source` pending. All pre-build regression and firmware input-detection steps passed; Build is currently active, with TRX and artifact upload pending.
 
 ## Active task
 
-Finish the source-contract checker for the secure-clear return wrapper. Both Ralink GNU89 sanitizer binaries have passed on prior runs; failures were only in a stale checker boundary (first literal `return 0;`, then an over-escaped string search). The regex now matches the top-level return line and will be validated on this checker SHA. Keep firmware source `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b` unchanged while XY-C1 runs.
+Complete the exact-source XY-C1 validation for `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`. The Ralink source-contract checker and both GNU89 sanitizer unit binaries now pass on main descendant `7fde7e009843ba809e405cf7feb9de1802a6f011`; AI handoff docs also PASS. The checker fix was documentation/test-only, so the firmware source SHA remains unchanged.
 
 ## Exact next actions
 
-1. Verify exact-head Ralink and AI docs Actions for this regex-based checker correction.
-2. Monitor XY-C1 #47461038648 on source SHA `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`; require Build, TRX verification and artifact upload all PASS before extending L3.
-3. Review any other credential-bearing local buffers without changing firmware source while the build is active.
-4. Preserve backup and complete-tree atomic expected-SHA non-force updates. Hardware/router L4 remains NOT VERIFIED.
+1. Monitor XY-C1 #47461038648 on exact source SHA `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`; require Build, TRX verification and artifact upload all PASS before extending L3.
+2. Continue review of other credential-bearing local buffers or the adjacent NVRAM transaction cleanup without changing firmware inputs while the build is active.
+3. Preserve the frozen backup, use complete-tree atomic commits with expected-SHA non-force main updates, and keep hardware/router L4 NOT VERIFIED.
 
 ## Historical note
 
