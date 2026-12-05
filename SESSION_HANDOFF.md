@@ -1,35 +1,36 @@
-# Current handoff — 2026-12-05 UTC (SSH daemon RC lifecycle serialization)
+# Current handoff — 2026-12-05 UTC (SSHD lifecycle lock + consumer-contract repair)
 
 ## Repository state
 
-- Repository Arlene206/padavan-4.4-2; parent main before this slice: faa3eed788c896faf1af7dc0ab8b9581d0bb23f9.
+- Repository Arlene206/padavan-4.4-2; main implementation commit: `63b0f8d1783c95b2d9cf38cd9eacf2a0de08119b`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- Startup recovery is complete. No local checkout/compiler; validation is via exact-SHA GitHub Actions.
+- Startup recovery is complete. No local checkout/compiler; all code validation is through Actions.
 
-## SSH daemon lifecycle race fixed in this slice
+## SSH lifecycle serialization
 
-- `start_sshd()`, `stop_sshd()` and `restart_sshd()` previously had no shared lifecycle mutex. Independent RC processes could both observe ABSENT and launch competing daemon children, or interleave restart stop/readiness/firewall reconciliation with another stop/start.
-- Added a descriptor-held, process-shared POSIX record lock at `/tmp/.sshd.lifecycle.lock`. It rejects symlinks, non-regular files, foreign owners, hard links and permissive modes; lock contention waits boundedly then returns EBUSY. Stable lock inode is never unlinked.
-- All three public RC lifecycle entry points now hold this lock across their entire operation. Internal failure recovery and restart steps call unlocked helpers so they do not recursively acquire a process-associated fcntl lock.
-- Added ASan/UBSan cross-process lock regression for path integrity, serialization, timeout and release; expanded SSHD source contract and workflow to require every public operation to acquire/release the lock.
-- Exact SSHD lock/rollback, Process lifecycle, AI and XY-C1 checks for this commit are pending. Do not claim L3 until Build XY-C1, TRX verification and artifact upload pass on this exact source SHA.
+- Added `/tmp/.sshd.lifecycle.lock` using a descriptor-held POSIX record lock; reject symlink/non-regular/foreign-owner/multilink/permissive path substitutions and bound contention. Public start/stop/restart hold the lock across the whole operation; nested recovery and restart use unlocked helpers.
+- Exact SSHD startup/lock workflow #47527501117 on `63b0f8d...` PASS, including compile+ASan/UBSan lock regression, path-integrity/process serialization and source contract.
+- Collateral contract checks revealed that two other scripts inspected the old public-function body names directly. They failed only because production logic moved into the corresponding unlocked internal helpers:
+  - Firewall Startup #47527501039 failed in `check_modem_wan_start_status.py` at the old `int restart_sshd(void)` body lookup.
+  - Process lifecycle umbrella #47527501121 failed in `check_sshd_firewall_status.py` because it expected old restart/stop body names.
+  - XY-C1 #47527501148 stopped before firmware Build/TRX/artifact because the same modem checker failed. This is a checker-contract failure, not a firmware build failure.
+- This follow-up aligns both checker scripts with the unlocked implementation bodies and separately asserts that public entry points acquire/release the SSH lifecycle lock. Exact Firewall Startup, Process, AI, and XY-C1 are pending for this checker-sync SHA.
 
-## Prior exact validation
+## Other recent exact validation
 
-- FRP generation-bound procfs fix + fixture correction: exact FRP lifecycle run #47526486735 SUCCESS on `2f18561361dd83e5e9cb0eaa08d36d9945228cd2`; Process inventory #47526486708 and AI handoff #47526486687 SUCCESS.
-- FRP exact-source XY-C1 #47526272638 SUCCESS after earlier poll; Build/TRX/artifact completed.
-- IAPP stale lock writer fix `e53d91194d77b3898ec741e351d55348fd104e1f`: lifecycle #47526055547 SUCCESS. IAPP firewall rollback and comment follow-up `275d0316...` / `faa3eed...`: exact IAPP lifecycle #47526660942 and #47527026375 SUCCESS.
-- Exact parent `faa3eed...`: AI handoff #47527026409, IAPP #47527026375 and Process inventory #47527026341 SUCCESS. Process lifecycle #47527026465 and XY-C1 #47527026360 were still IN_PROGRESS at last poll (Build XY-C1 in progress; TRX/artifact not yet reached).
+- FRP generation-bound procfs + fixture correction: FRP lifecycle #47526486735, Process inventory #47526486708, AI handoff #47526486687 and XY-C1 #47526272638 PASS on their exact source/test trees.
+- IAPP stale-lock writer #47526055547 PASS; IAPP firewall rollback/comment descendant #47527026375 PASS.
+- On `63b0f8d...`: SSHD #47527501117, AI handoff #47527501042, FRP #47527501018, DNSMasq #47527501162, DDNSTO #47527501099, HTTPD #47527501054 and several networking regressions passed. XY/Process were stopped by the two checker failures above; XY Build/TRX/artifact were skipped.
 
 ## First action for next session
 
-1. Inspect exact-head SSHD lock/rollback regression; fix its first failing step without weakening path-integrity or cross-process serialization coverage.
-2. Poll exact Process lifecycle and XY-C1 for this SHA; verify Build, TRX and artifact.
-3. Continue a distinct caller-backed service race or runtime reliability defect; leave backup untouched.
+1. Verify exact-head Firewall Startup, Process lifecycle and SSHD workflows after the checker alignment; fix only genuine first-step failures.
+2. Poll exact XY-C1 for the current checker-sync commit. Require Build, TRX verification and uploaded artifact before L3.
+3. Continue another confirmed service concurrency/readiness defect; leave the frozen backup unchanged.
 
 ## Rules
 
-- Complete all blobs → one tree → one commit → advance main with `force:false` and `expected_sha`. Never force-push, branch, PR or mutate the backup.
+- Blobs → one complete tree → one commit → main fast-forward with `force:false` and `expected_sha`. No force-push, branch, PR or backup mutation.
 - PENDING is not PASS. Physical-router L4 remains NOT VERIFIED.
 
 ---

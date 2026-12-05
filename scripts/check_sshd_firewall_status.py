@@ -36,7 +36,7 @@ policy_body = body(POLICY, "sshd_firewall_failure_requires_stop(")
 assert "firewall_status!=0" in compact(policy_body)
 assert "after_state!=PROCESS_PRESENCE_ABSENT" in compact(policy_body)
 
-restart = body(SERVICES, "restart_sshd(void)")
+restart = body(SERVICES, "restart_sshd_unlocked(void)")
 match_reader = body(SERVICES, "service_nvram_match_status(")
 assert "nvram_get_checked(param_name, &text)" in match_reader
 assert "firewall_nvram_match_status(api_result, saved_errno, text" in match_reader
@@ -54,7 +54,7 @@ assert "errno = 0;" in restart
 assert "firewall_status = restart_firewall();" in restart
 assert "firewall_errno = errno > 0 ? errno :" in restart
 assert "sshd_firewall_failure_requires_stop(firewall_status, after_state)" in restart
-assert "firewall_stop_status = stop_sshd();" in restart
+assert "firewall_stop_status = stop_sshd_unlocked();" in restart
 assert "firewall_stop_state = sshd_process_presence(&firewall_stop_scan_error);" in restart
 assert "if (firewall_stop_state == PROCESS_PRESENCE_ABSENT)" in restart
 assert "after_state = PROCESS_PRESENCE_ABSENT;" in restart
@@ -65,7 +65,7 @@ assert "if (firewall_status != 0)\n\t\terrno = firewall_errno;" in restart
 order = [
     restart.index("firewall_status = restart_firewall();"),
     restart.index("if (sshd_firewall_failure_requires_stop("),
-    restart.index("firewall_stop_status = stop_sshd();"),
+    restart.index("firewall_stop_status = stop_sshd_unlocked();"),
     restart.index("firewall_stop_state = sshd_process_presence("),
     restart.index("if (firewall_stop_state == PROCESS_PRESENCE_ABSENT)"),
     restart.index("if (start_status != 0)"),
@@ -85,14 +85,14 @@ print("SSH public-firewall failure listener shutdown contract: PASS")
 
 # SSH/Dropbear detach from their launcher: verify the child, not eval(), before
 # reporting success. Also gate the broad stop wrapper on a known initial state.
-start_wrapper = body(SERVICES, "int start_sshd(void)")
+start_wrapper = body(SERVICES, "start_sshd_unlocked(void)")
 start = body(SERVICES, "start_sshd_with_mode(int sshd_mode)")
 mode_reader = body(SERVICES, "sshd_enabled_mode_read(int *sshd_mode)")
 mode_policy = body(POLICY, "sshd_nvram_mode_status(")
 start_policy = body(POLICY, "sshd_start_postcondition(")
 restart_preflight_policy = body(POLICY, "sshd_restart_before_state_allows_stop(")
 restart_stop_policy = body(POLICY, "sshd_restart_requires_stop(")
-restart = body(SERVICES, "int restart_sshd(void)")
+restart = body(SERVICES, "restart_sshd_unlocked(void)")
 
 assert 'nvram_get_checked("sshd_enable", &value)' in mode_reader
 assert "sshd_nvram_mode_status(api_result, saved_errno" in mode_reader
@@ -115,10 +115,10 @@ assert mode_range_test.count("assert(mode == 77);") == 4
 
 assert "process_presence_start_postcondition" in start_policy
 recovery = body(SERVICES, "sshd_start_failure_recover(int failure_status, const char *phase)")
-assert "stop_sshd()" in recovery
+assert "stop_sshd_unlocked()" in recovery
 assert "sshd_process_presence(&scan_error)" in recovery
 assert "sshd_failed_start_preserve_running_state(after_stop)" in recovery
-assert recovery.index("stop_sshd()") < recovery.index("sshd_process_presence(&scan_error)") < recovery.index("sshd_failed_start_preserve_running_state(after_stop)") < recovery.index("errno = failure_errno;") < recovery.index("return failure_status;")
+assert recovery.index("stop_sshd_unlocked()") < recovery.index("sshd_process_presence(&scan_error)") < recovery.index("sshd_failed_start_preserve_running_state(after_stop)") < recovery.index("errno = failure_errno;") < recovery.index("return failure_status;")
 assert "test_failed_start_rollback_reports_unconfirmed_absence();" in TEST
 rollback_policy = body(POLICY, "sshd_failed_start_preserve_running_state(")
 rollback_test = body(TEST, "test_failed_start_rollback_reports_unconfirmed_absence(void)")
@@ -168,21 +168,21 @@ assert start_order == tuple(sorted(start_order))
 
 assert "sshd_enabled_mode_read(&sshd_mode)" in restart
 assert restart.index("sshd_enabled_mode_read(&sshd_mode)") < restart.index("before_state = sshd_process_presence(&scan_error);")
-assert restart.index("sshd_enabled_mode_read(&sshd_mode)") < restart.index("stop_status = stop_sshd();")
+assert restart.index("sshd_enabled_mode_read(&sshd_mode)") < restart.index("stop_status = stop_sshd_unlocked();")
 assert "start_sshd_with_mode(sshd_mode)" in restart
 assert 'nvram_get_int("sshd_enable")' not in restart
 assert "before_state = sshd_process_presence(&scan_error);" in restart
 assert "if (!sshd_restart_before_state_allows_stop(before_state))" in restart
 assert "if (sshd_restart_requires_stop(before_state))" in restart
 assert "stop_status = 0;" in restart
-assert "stop_status = stop_sshd();" in restart
+assert "stop_status = stop_sshd_unlocked();" in restart
 assert "stopped_state = sshd_process_presence(&scan_error);" in restart
 assert "sshd_restart_can_start(stop_status, stopped_state)" in restart
 restart_order = (
     restart.index("before_state = sshd_process_presence(&scan_error);"),
     restart.index("if (!sshd_restart_before_state_allows_stop(before_state))"),
     restart.index("if (sshd_restart_requires_stop(before_state))"),
-    restart.index("stop_status = stop_sshd();"),
+    restart.index("stop_status = stop_sshd_unlocked();"),
     restart.index("stopped_state = sshd_process_presence(&scan_error);"),
 )
 assert restart_order == tuple(sorted(restart_order))
@@ -197,7 +197,7 @@ assert 'return "sshd";' in process_name_policy
 assert "return NULL;" in process_name_policy
 presence = body(SERVICES, "sshd_process_presence(int *scan_error)")
 name_reader = body(SERVICES, "sshd_process_name_read(const char **process_name)")
-stop = body(SERVICES, "int stop_sshd(void)")
+stop = body(SERVICES, "stop_sshd_unlocked(void)")
 assert "sshd_process_name_read(&process_name)" in presence
 assert "sshd_process_name_read(&process_name)" in stop
 assert name_reader.count("check_if_file_exist_status(") == 2
@@ -215,6 +215,18 @@ assert "kill_services(service_names, 3, 1)" in stop
 assert 'eval("/usr/bin/sshd.sh", "stop")' not in stop
 assert "killall" not in stop
 assert "test_process_name_selection_matches_inventory_backend();" in TEST
+
+# The public entry points own the inter-process lock; the implementation
+# bodies above deliberately stay unlocked for nested recovery operations.
+for public, internal in (
+    ("int\\nstart_sshd(void)", "start_sshd_unlocked()"),
+    ("int\\nstop_sshd(void)", "stop_sshd_unlocked()"),
+    ("int\\nrestart_sshd(void)", "restart_sshd_unlocked()"),
+):
+    entry = body(SERVICES, public)
+    assert "sshd_lifecycle_lock_acquire()" in entry
+    assert internal in entry
+    assert "sshd_lifecycle_lock_finish(" in entry
 
 print("SSH detached-child startup, tri-state restart preflight and firewall rollback: PASS")
 

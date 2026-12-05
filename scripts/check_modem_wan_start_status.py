@@ -1413,13 +1413,18 @@ cli_pos = RC_SOURCE.index('else if (!strcmp(base, "restart_firewall"))')
 cli_end = RC_SOURCE.index('else if (!strcmp(base, "radio2_toggle"))', cli_pos)
 assert "ret = restart_firewall();" in RC_SOURCE[cli_pos:cli_end]
 
-sshd_restart = compact(body(SERVICES_SOURCE, "int restart_sshd(void)"))
+sshd_restart = compact(body(SERVICES_SOURCE, "restart_sshd_unlocked(void)"))
 assert "firewall_status = restart_firewall();" in sshd_restart
 assert "if (start_status != 0)" in sshd_restart
 assert "PROCESS_PRESENCE_UNKNOWN" in sshd_restart
 assert "return firewall_status;" in sshd_restart
 assert sshd_restart.index("if (start_status != 0)") < sshd_restart.index("return firewall_status;")
 assert sshd_restart.index("PROCESS_PRESENCE_UNKNOWN") < sshd_restart.index("return firewall_status;")
+
+sshd_restart_entry = compact(body(SERVICES_SOURCE, "int\\nrestart_sshd(void)"))
+assert "sshd_lifecycle_lock_acquire()" in sshd_restart_entry
+assert "restart_sshd_unlocked()" in sshd_restart_entry
+assert "sshd_lifecycle_lock_finish(" in sshd_restart_entry
 
 httpd_start = compact(body(SERVICES_SOURCE, "start_httpd_locked(int restart_fw)"))
 httpd_start_entry = compact(body(SERVICES_SOURCE, "start_httpd(int restart_fw)"))
