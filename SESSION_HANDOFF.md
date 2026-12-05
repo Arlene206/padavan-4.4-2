@@ -1,35 +1,34 @@
-# Current handoff — 2026-12-05 UTC (LAN bridge topology and activation gates)
+# Current handoff — 2026-12-05 UTC (LAN checker synchronization and process lifecycle)
 
 ## Repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; development branch: `main`.
-- Main before this documentation commit: `dcfb40650924d9074f73fa28d62b2ba218fd3983`.
+- Live main immediately before this atomic checker repair: `cf2c836f6feb5bee495717992d2cd91c1b8bd69f` (test/checker-only).
+- Latest product-source baseline: `27e2bfd51e711c478f37ba3e2fbafec45cf05e02`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
-- Startup protocol and prior handoff were restored at session start. Do not repeat the completed startup/backup audit.
-- No local checkout or compiler was available in this session. Source edits were committed through complete Git trees; claim only the exact Actions evidence below.
+- Startup recovery has been completed for this session. No local checkout/compiler was available; source changes are assembled through complete Git trees and validated by exact-main Actions.
 
-## Completed work this session
+## Completed work and exact validation
 
-- DDNSTO test recovery: `8d1e9f7ee762c735bdf1f890c2b5c71a0450c15c` handles unset test mode under `set -u`; `489fb2ae61f978f7da9d54ae3ea9c7b5407194ba` isolates the multi-PID fixture. DDNSTO #47516487432/#47516512745 and process inventory #47516512835 PASS.
-- FRP PID-generation stop regression: production fix `504ff0e003bd0e50e314a64f73e7196939bc0e1a`; fixture/checker follow-ups `f1ef3d10ccf1cd0c60c934e1c3061fc25a7b239f`, `36050f878c1e08ca6367acd9a241c0dd84c4057c`, `791d89eda93ecd647ac399887dea03f0634e69a7`. Exact FRP #47516779033 PASS.
-- VSFTPD stop/firewall fix `fe7a6a58bae5a4bead3ac3f383387f0eef1000f0`: firewall/UPnP refresh only follows confirmed ABSENT; RUNNING returns EBUSY, UNKNOWN preserves inventory errno (or EIO). Exact VSFTPD #47517014253 PASS. Checker sync commits `b042ede52b67b3b26ea12ae9586f648fc4d7797a` and `21fe6e5d10b346bb7e7224f3c2d5bfc69b1b4df5`; modem, firewall, process, WAN, DHCP callback and storage checks passed on their recorded exact heads.
-- LAN bridge topology fix `2d295c7e0825a7166cb0ec7ac9e87b3535ae8c54`: track required Ethernet topology operations separately from optional radio/guest work; don't IFUP `br0` if a required prerequisite or the settle wait failed.
-- Found and fixed a second activation bypass in `start_lan()`: it previously brought `br0` back up unconditionally after `init_bridge()` had rejected the topology, then continued DHCP/routes/resolver/IPv6 setup. Commit `27e2bfd51e711c478f37ba3e2fbafec45cf05e02` stores the verified bridge-start permission and block status; `start_lan()` now rejects activation at entry before any LAN IFUP/service side effects.
-- The first LAN workflow for `27e2bfd`, #47518610216, failed only because the source checker still asserted the old boolean gate; the GNU89 bridge policy and wait tests in that run passed. Checker-only correction `dcfb40650924d9074f73fa28d62b2ba218fd3983` now checks the block-status policy and the downstream `start_lan()` guard. Exact LAN bridge workflow #47518713985 PASS on `dcfb406`.
+- LAN bridge fail-closed topology and service-activation gates: product source `2d295c7e` / `27e2bfd5`; a later checker synchronization is `dcfb4065`.
+- Exact LAN bridge workflow #47518713985 on `dcfb40650924d9074f73fa28d62b2ba218fd3983`: PASS.
+- Exact XY-C1 firmware validation #47518610154 on product source `27e2bfd51e711c478f37ba3e2fbafec45cf05e02`: SUCCESS. Build XY-C1, TRX verification and artifact upload all completed successfully; L3 is verified for this exact product-source tree. Physical-router L4 remains NOT VERIFIED.
+- A subsequent checker-only main commit `cf2c836f6feb5bee495717992d2cd91c1b8bd69f` caused LAN bridge workflow #47520227596 to fail at the `stop_lan()` whitespace-sensitive checker assertion. Both compiled GNU89/ASan/UBSan regressions in that run passed. The correction in THIS COMMIT compacts the extracted function body before asserting call order; product source is unchanged. Check the exact-head run on the resulting main SHA before accepting the checker repair.
 
-## Exact validation and boundaries
+## Active task
 
-- On product-source SHA `27e2bfd`: Process inventory #47518610303 PASS; NVRAM transaction boundary #47518610097 PASS; WAN route #47518610156 PASS; DNSMasq #47518610142 PASS; Firewall Startup #47518610172 PASS; Samba #47518610235 PASS; IPv6 checked-read #47518610143 PASS; AP/router mode #47518610144 PASS; Process lifecycle #47518610099 PASS.
-- XY-C1 #47518610154 is tied to exact product-source SHA `27e2bfd`. At last poll (2026-12-05 12:14:55Z), host checks had passed and `Build XY-C1` was still IN_PROGRESS; TRX verification and artifact upload were PENDING. Recheck this run before making any L3 claim. `dcfb406` changes checker source only, not firmware inputs.
-- Firmware L3 for the bridge change is NOT VERIFIED until Build, TRX verification and artifact upload all complete successfully. Physical-router L4 remains NOT VERIFIED.
-- The backup ref remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not touch it.
+Continue the P1 process-lifecycle inventory with one caller-backed slice:
 
-## Next task
+1. Inspect exact callers of legacy `find_pid_by_name()` / `pids()` using the current source inventory.
+2. Select only a caller that can treat UNKNOWN as ABSENT or otherwise lose a process-inventory error. Do not globally change the legacy Boolean compatibility contract (UNKNOWN currently maps conservatively to true).
+3. For a confirmed defect, implement a focused source fix, regression, and exact workflow source assertions; keep the change bounded.
 
-1. First poll XY-C1 run #47518610154 on `27e2bfd`; report its actual Build/TRX/artifact state without transferring status to unrelated SHAs.
-2. Continue the P1 process-lifecycle inventory with one caller-backed slice: inspect the exact callers of legacy `find_pid_by_name()` / `pids()` using the current source inventory and select only a caller that can treat UNKNOWN as ABSENT or otherwise lose an error. Do not globally change the legacy Boolean compatibility contract (UNKNOWN currently maps conservatively to true). Add focused regression coverage and exact-source workflow assertions for any confirmed defect.
-3. Keep main-only atomic commits: full blob set → one tree → one commit → update ref with `force:false` and `expected_sha`; verify Actions by exact SHA. No force-push and no backup modifications.
+## Commit and validation rules
 
+- Main-only atomic commits: complete blob set → one tree → one commit → update ref with `force:false` and `expected_sha`.
+- No force-push, no PRs, no branches, and never modify the frozen backup.
+- Inspect Actions by exact main SHA. PENDING is not PASS; continue independent work while checks run.
+- Host tests do not prove target compatibility; L3 firmware validation does not prove physical-router L4.
 
 ---
 

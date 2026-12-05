@@ -1,3 +1,12 @@
+## 2026-12-05 UTC — Normalize LAN stop-lifecycle source assertion whitespace
+
+- Exact main push workflow #47520227596 on `cf2c836f6feb5bee495717992d2cd91c1b8bd69f` passed the GNU89 bridge policy and EINTR-safe wait regressions, then failed in the source checker because the `stop_lan()` call arguments span source lines while the checker expected a single-line literal. The production source was not implicated.
+- Normalize whitespace in the extracted `stop_lan()` body before checking that stopping the AP DHCP client precedes publication of the LAN readiness result. This keeps the ordering contract while removing the formatting dependency. No product source changed.
+- Exact XY-C1 run #47518610154 on product-source SHA `27e2bfd51e711c478f37ba3e2fbafec45cf05e02` completed SUCCESS, including Build XY-C1, TRX verification and artifact upload. L3 is verified for that product-source tree; physical-router L4 remains NOT VERIFIED.
+- Exact-head validation for this checker correction will run on the resulting main commit. Next: continue the caller-backed P1 process-lifecycle audit; inspect only concrete legacy `find_pid_by_name()` / `pids()` callers and preserve the conservative UNKNOWN compatibility contract.
+
+---
+
 ## 2026-12-05 UTC — Keep LAN bridge down after incomplete topology and gate downstream LAN services
 
 - Confirmed a fail-open in `init_bridge()`: required Ethernet topology setup and optional radio/guest initialization shared one aggregate status, while the bridge IFUP decision only checked the wireless settle wait. Commit `2d295c7e0825a7166cb0ec7ac9e87b3535ae8c54` introduced a separate first-error status for the required bridge/interface/VLAN/port operations; optional radio/guest failures remain outside that gate.
