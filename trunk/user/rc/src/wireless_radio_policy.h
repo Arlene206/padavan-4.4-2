@@ -16,6 +16,24 @@ wireless_radio_mode_x_status(int mode)
 }
 
 /*
+ * Resolve a checked mode_x read without leaving an invalid selector in the
+ * caller's output slot. The slot is always reset before propagating errors.
+ */
+static inline int
+wireless_radio_mode_x_resolve(int read_status, int mode, int *resolved_mode)
+{
+	if (!resolved_mode)
+		return EINVAL;
+	*resolved_mode = 0;
+	if (read_status != 0)
+		return read_status;
+	if (wireless_radio_mode_x_status(mode) != 0)
+		return EINVAL;
+	*resolved_mode = mode;
+	return 0;
+}
+
+/*
  * The iNIC is enabled unless its disable flag is exactly 1. A checked-read
  * failure must never be coerced to zero, which would silently power it up.
  * Initialize the output to disabled so every error is fail-closed.

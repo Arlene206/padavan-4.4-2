@@ -104,15 +104,38 @@ test_apcli_wisp_config_fails_closed(void)
 static int
 test_wireless_radio_mode_x_status(void)
 {
-	int mode;
+	int mode, resolved_mode = -1;
 
-	for (mode = 0; mode <= 4; ++mode)
-		if (wireless_radio_mode_x_status(mode) != 0)
+	for (mode = 0; mode <= 4; ++mode) {
+		if (wireless_radio_mode_x_status(mode) != 0 ||
+		    wireless_radio_mode_x_resolve(0, mode, &resolved_mode) != 0 ||
+		    resolved_mode != mode)
 			return 1;
-	return wireless_radio_mode_x_status(-1) != EINVAL ||
-	       wireless_radio_mode_x_status(5) != EINVAL ||
-	       wireless_radio_mode_x_status(INT_MIN) != EINVAL ||
-	       wireless_radio_mode_x_status(INT_MAX) != EINVAL;
+	}
+
+	resolved_mode = 99;
+	if (wireless_radio_mode_x_status(-1) != EINVAL ||
+	    wireless_radio_mode_x_resolve(0, -1, &resolved_mode) != EINVAL ||
+	    resolved_mode != 0)
+		return 1;
+	resolved_mode = 99;
+	if (wireless_radio_mode_x_status(5) != EINVAL ||
+	    wireless_radio_mode_x_resolve(0, 5, &resolved_mode) != EINVAL ||
+	    resolved_mode != 0)
+		return 1;
+	resolved_mode = 99;
+	if (wireless_radio_mode_x_resolve(0, INT_MIN, &resolved_mode) != EINVAL ||
+	    resolved_mode != 0)
+		return 1;
+	resolved_mode = 99;
+	if (wireless_radio_mode_x_resolve(0, INT_MAX, &resolved_mode) != EINVAL ||
+	    resolved_mode != 0)
+		return 1;
+	resolved_mode = 99;
+	if (wireless_radio_mode_x_resolve(EIO, 3, &resolved_mode) != EIO ||
+	    resolved_mode != 0)
+		return 1;
+	return wireless_radio_mode_x_resolve(0, 3, NULL) != EINVAL;
 }
 
 static int

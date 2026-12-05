@@ -829,7 +829,7 @@ wireless_apcli_snapshot_int(struct nvram_transaction *transaction,
 		return status;
 	if (strcmp(param_name, "wl_mode_x") == 0 ||
 	    strcmp(param_name, "rt_mode_x") == 0)
-		return wireless_radio_mode_x_status(*value);
+		return wireless_radio_mode_x_resolve(0, *value, value);
 	return 0;
 }
 
@@ -1523,8 +1523,8 @@ check_inic_mii_rebooted(void)
 	saved_errno = errno;
 	mode_read_status = wireless_radio_nvram_int_status(
 		api_result, saved_errno, mode_value, 0, &rt_mode_x);
-	if (mode_read_status == 0)
-		mode_read_status = wireless_radio_mode_x_status(rt_mode_x);
+	mode_read_status = wireless_radio_mode_x_resolve(
+		mode_read_status, rt_mode_x, &rt_mode_x);
 	if (mode_read_status != 0) {
 		logmessage(LOGNAME,
 			   "iNIC health check deferred: cannot read 2.4GHz operating mode (status=%d)",
@@ -2804,7 +2804,7 @@ wireless_nvram_get_int_status(const char *name, int *value)
 	if (status != 0)
 		return status;
 	if (strcmp(name, "wl_mode_x") == 0 || strcmp(name, "rt_mode_x") == 0)
-		return wireless_radio_mode_x_status(*value);
+		return wireless_radio_mode_x_resolve(0, *value, value);
 	return 0;
 }
 

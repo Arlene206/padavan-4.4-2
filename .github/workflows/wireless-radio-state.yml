@@ -95,6 +95,9 @@ jobs:
               raise AssertionError("unterminated function: " + signature)
 
           assert "mode >= 0 && mode <= 4" in policy
+          mode_resolver = function_body(policy, "wireless_radio_mode_x_resolve(")
+          assert "*resolved_mode = 0;" in mode_resolver
+          assert "wireless_radio_mode_x_status(mode)" in mode_resolver
           for signature in (
               "wireless_apcli_start_snapshot_resolve(",
               "wireless_apcli_reconnect_snapshot_resolve(",
@@ -108,18 +111,18 @@ jobs:
           )
           assert 'strcmp(name, "wl_mode_x") == 0' in scalar
           assert 'strcmp(name, "rt_mode_x") == 0' in scalar
-          assert "wireless_radio_mode_x_status(*value)" in scalar
+          assert "wireless_radio_mode_x_resolve(0, *value, value)" in scalar
 
           snapshot = function_body(
               source, "wireless_apcli_snapshot_int(struct nvram_transaction *transaction,"
           )
           assert 'strcmp(param_name, "wl_mode_x") == 0' in snapshot
           assert 'strcmp(param_name, "rt_mode_x") == 0' in snapshot
-          assert "wireless_radio_mode_x_status(*value)" in snapshot
+          assert "wireless_radio_mode_x_resolve(0, *value, value)" in snapshot
 
           inic = function_body(source, "check_inic_mii_rebooted(void)")
           parsed = inic.index("wireless_radio_nvram_int_status(")
-          ranged = inic.index("wireless_radio_mode_x_status(rt_mode_x)")
+          ranged = inic.index("wireless_radio_mode_x_resolve(")
           rejected = inic.index("if (mode_read_status != 0)")
           assert parsed < ranged < rejected
 
@@ -136,7 +139,9 @@ jobs:
 
           assert "test_wireless_radio_mode_x_status" in tests
           assert "wireless_radio_mode_x_status(INT_MIN)" in tests
-          assert "wireless_radio_mode_x_status(INT_MAX)" in tests
+          assert "wireless_radio_mode_x_resolve(0, INT_MIN, &resolved_mode)" in tests
+          assert "wireless_radio_mode_x_resolve(0, INT_MAX, &resolved_mode)" in tests
+          assert "resolved_mode != 0" in tests
           print("Wireless mode_x range and call-site contract: PASS")
           PY
 
