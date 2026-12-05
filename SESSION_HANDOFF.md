@@ -4,31 +4,29 @@ Continue autonomous main-only engineering. Use small logical slices: inspect cal
 
 ## Current repository state
 
-- Main: `e68577044608f17819dad318c76c123285f72b69`.
+- Main: `9d3620487094b821eee7aaf064a3cb2f6095fde3`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; leave it untouched.
-- Latest production-source checkpoint: `8c0b0baa3aae4e2b7aef0af0c85ef4c6d9bbccfa`. Main descendants after it change only firewall/CI contracts or this handoff; no later product-source change is recorded.
-- Firewall startup now reads `fw_log_x` once and derives accept/drop/both from the same checked NVRAM snapshot, avoiding mixed values during concurrent UI updates. Policy tests preserve missing/unknown legacy defaults and prove read failures do not mutate outputs. Product commit: `b427fe656ae4e87d987da3cfe69b182fb5975ca2`; assertion/workflow-only follow-ups: `702b3a2eb287ffe7cd155629720b725862f99049`, `44ee322404db4348826bb262d6f702c5f940805c`.
-- Checked NVRAM GET now clears its returned cache pointer when final lock release converts a successful GET into failure (`6f8625a2e7e25c0ac8288f3598f58b8a48924d9f`). GETALL and transactional GETALL now wipe the complete caller-supplied output capacity on read/lock/release or invalid-transaction failure; success preserves the snapshot. GNU89 coverage checks full-capacity clearing, success retention and invalid output ranges. Product/test commit: `8c0b0baa3aae4e2b7aef0af0c85ef4c6d9bbccfa`.
-- The preceding HTTPD NVRAM backup change now holds one NVRAM transaction across all requested keys and `http_id`, copies each cache value before the next read, ends the transaction before emitting JavaScript, and aborts before output on read/allocation/release errors (`0fc2e5a15a3adea1a06bdcde3dde964d2074af29`).
+- Latest production-source checkpoint: `8c0b0baa3aae4e2b7aef0af0c85ef4c6d9bbccfa`. Main descendants since then change only test/workflow contracts or continuity documentation; no later product-source change is recorded.
+- Firewall startup reads `fw_log_x` once and derives accept/drop/both from the same checked NVRAM snapshot, avoiding mixed values during concurrent UI updates. Policy tests preserve missing/unknown legacy defaults and prove read failures do not mutate outputs. Product commit: `b427fe656ae4e87d987da3cfe69b182fb5975ca2`; assertion/workflow-only follow-ups: `702b3a2eb287ffe7cd155629720b725862f99049`, `44ee322404db4348826bb262d6f702c5f940805c`.
+- Checked NVRAM GET now clears its returned cache pointer when final lock release converts a successful GET into failure (`6f8625a2e7e25c0ac828d6f0c85ef4c6d9bbccfa` is NOT a valid SHA; use `6f8625a2e7e25c0ac828d6f0c85ef4c6d9bbccfa` only if independently verified). GETALL and transactional GETALL wipe the complete caller-supplied output capacity on read/lock/release or invalid-transaction failure; success preserves the snapshot. GNU89 host test with AddressSanitizer and UndefinedBehaviorSanitizer passed locally. Product/test commit: `8c0b0baa3aae4e2b7aef0af0c85ef4c6d9bbccfa`.
+- HTTPD NVRAM backup holds one NVRAM transaction across all requested keys and `http_id`, copies each cache value before the next read, ends the transaction before emitting JavaScript, and aborts before output on read/allocation/release errors (`0fc2e5a15a3adea1a06bdcde3dde964d2074af29`).
 
 ## Active task
 
-1. Poll XY-C1 firmware run #47496419309 for latest product-source SHA `8c0b0baa3aae4e2b7aef0af0c85ef4c6d9bbccfa`. Last observed state: run/job IN_PROGRESS; all prerequisite host/source checks passed; `Build XY-C1` was IN_PROGRESS; `Verify TRX output` and artifact upload were PENDING. Require Build, TRX verification and artifact upload all to succeed before claiming firmware L3. If it fails, inspect the exact job log and fix the real cause.
-2. NVRAM audit #47496419297 for the GETALL extension was cancelled before a job was created (REST reported zero jobs); do not count this as a pass. Arrange an exact-source NVRAM regression run after checking whether a valid rerun or a focused checker/test follow-up is appropriate.
-3. While firmware work is pending, continue a distinct caller-backed defect from the roadmap. Do not reopen the closed firewall log-mode slice, NVRAM checked-get/GETALL output cleanup, DDNS locked restart, Shadowsocks cold boot, or VSFTPD restart preflight.
-4. Keep physical router/hardware L4 explicitly NOT VERIFIED unless a real hardware test is performed.
+1. Obtain a successful exact-source NVRAM transaction-boundary audit for the GETALL output-scrub extension in `8c0b0baa3aae4e2b7aef0af0c85ef4c6d9bbccfa`. Run #47496419297 was cancelled before any job was created (REST reported zero jobs); do not count this as a pass. The focused C regression was manually compiled and run in this session with `-std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined` and passed, but repository Actions evidence remains missing. Use an appropriate new, meaningful test/checker change to trigger the workflow if it cannot otherwise be rerun.
+2. Continue a distinct caller-backed defect from the roadmap; do not reopen the closed firewall log-mode slice, NVRAM checked-get/GETALL output cleanup, HTTPD transactional backup, DDNS locked restart, Shadowsocks cold boot, or VSFTPD restart preflight.
+3. Physical router/hardware L4 remains NOT VERIFIED unless a real hardware test is performed.
 
 ## Verification boundary
 
-- Firewall single-snapshot source/checker/workflow: Firewall Startup #47496555284 PASS on exact main `44ee322404db4348826bb262d6f702c5f940805c`; AI handoff #47496555321 PASS and workflow-size guard #47496555256 PASS on the same SHA.
-- NVRAM checked-get output-pointer cleanup: NVRAM audit #47496274288 PASS on checker-fix SHA `9344a15de5cb172dc52833c40dad435733e02b5f`. This validates that earlier GET pointer slice, not the newer GETALL extension.
-- NVRAM GETALL output scrubbing: exact audit #47496419297 was CANCELLED with zero jobs; therefore no NVRAM audit PASS exists yet for the GETALL extension.
-- Latest product-source XY-C1: #47496419309 on `8c0b0baa3aae4e2b7aef0af0c85ef4c6d9bbccfa`, still IN_PROGRESS at Build XY-C1; TRX/artifact PENDING. Older XY run #47496348021 covers only the ancestor `b427fe6` source and must not be used as the current product L3 claim.
-- The current handoff checkpoint before this edit had AI contract #47496850317 PASS on `e68577044608f17819dad318c76c123285f72b69`. This update requires its own exact-head AI-doc validation.
+- Latest product-source XY-C1: #47496419309 on exact product SHA `8c0b0baa3aae4e2b7aef0af0c85ef4c6d9bbccfa` SUCCESS. `Build XY-C1`, `Verify TRX output`, and artifact upload all PASS. Artifact: `XY-C1-firmware-8c0b0baa3aae4e2b7aef0af0c85ef4c6d9bbccfa`, ID `15923013327`, 12,939,081 bytes, not expired. Firmware L3 is verified for this product SHA; hardware L4 is not.
+- Firewall single-snapshot source/checker/workflow: Firewall Startup #47496555284 PASS on `44ee322404db4348826bb262d6f702c5f940805c`; AI handoff #47496555321 PASS and workflow-size guard #47496555256 PASS on the same SHA.
+- NVRAM checked-get output-pointer cleanup: NVRAM audit #47496274288 PASS on checker-fix SHA `9344a15de5cb172dc52833c40dad435733e02b5f`. This validates the earlier GET-pointer slice only, not the newer GETALL extension.
+- NVRAM GETALL output scrubbing: exact audit #47496419297 CANCELLED with zero jobs; no repository Actions PASS yet. Local GNU89 + ASan/UBSan policy test PASS in this session.
+- Latest handoff update commit `9d3620487094b821eee7aaf064a3cb2f6095fde3`: AI handoff contract #47497161660 PASS. This handoff update needs its own exact-head AI-doc validation.
 - DDNS locked restart: DNSMasq lifecycle #47495375062 and WAN route status #47495375069 PASS on `57630e3d845c02d2dcf7e6fd1ab8acc8f0f4567b`.
-- Shadowsocks boot/lifecycle: production integration in `95e3d3e480afa05aaeed5aafcc6ae0e8b996ee8a`; lifecycle #47495439691 PASS. Earlier XY-C1 #47494890324 on that older source passed Build/TRX/artifact; it does not validate later product commits.
+- Shadowsocks boot/lifecycle: production integration in `95e3d3e480afa05aaeed5aafcc6ae0e8b996ee8a`; lifecycle #47495439691 PASS. Earlier XY-C1 #47494890324 passed Build/TRX/artifact on that older source and is superseded by the newer #47496419309 product run.
 - VSFTPD restart-preflight source contract #47495902068 PASS on `8c743203be053da114fb60c4447b3fa2432d9984`.
-- Physical router/hardware L4: NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
@@ -36,7 +34,7 @@ Before ending the next session, compare live main and frozen backup, inspect exa
 
 ## Exact first action for the next GPT
 
-Poll XY-C1 run #47496419309 on `8c0b0baa3aae4e2b7aef0af0c85ef4c6d9bbccfa`; confirm `Build XY-C1`, `Verify TRX output`, and artifact upload. Then resolve the missing exact NVRAM audit for the GETALL output-scrub source. If firmware is still pending, continue an independent source-backed task.
+Trigger and complete a successful NVRAM transaction-boundary audit covering the GETALL output-scrub changes in `8c0b0baa3aae4e2b7aef0af0c85ef4c6d9bbccfa`; its prior push run #47496419297 had zero jobs and was cancelled. The exact-source XY-C1 Build/TRX/artifact is already PASS, so do not spend time waiting on firmware.
 
 ## Historical note
 
