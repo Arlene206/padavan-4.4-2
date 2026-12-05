@@ -76,7 +76,9 @@ def main() -> None:
     assert phy_mode_call in generator_compact
     assert snapshot_failure_gate in generator_compact
     assert generator_compact.index(snapshot_call) < generator_compact.index(snapshot_failure_gate) < generator_compact.index(phy_mode_call)
+    assert "i_channel=auth_snapshot.channel" in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"gmode")' not in generator_compact
+    assert 'nvram_wlan_get_int(is_aband,"channel")' not in generator_compact
 
     two_ghz_region = generator.index("//CountryRegion")
     two_ghz_branch = control_block_body(
@@ -103,8 +105,10 @@ def main() -> None:
     auth_snapshot_compact = "".join(auth_snapshot.split())
     gmode_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_gmode":"rt_gmode",0,&snapshot->gmode)'
     gmode_validation = "ralink_config_gmode_status(snapshot->gmode,is_aband)"
+    channel_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_channel":"rt_channel",0,&snapshot->channel)'
     assert gmode_read in auth_snapshot_compact
     assert gmode_validation in auth_snapshot_compact
+    assert channel_read in auth_snapshot_compact
     assert auth_snapshot_compact.index(gmode_read) < auth_snapshot_compact.index(gmode_validation)
     assert "test_gmode_matches_band_specific_wireless_ui_options" in test
     assert "ralink_config_gmode_status" in policy

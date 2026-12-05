@@ -704,6 +704,7 @@ failed:
 
 typedef struct {
 	int gmode;
+	int channel;
 	char auth_mode[RALINK_AUTH_SELECTOR_SIZE];
 	int wpa_mode;
 	char guest_auth_mode[RALINK_AUTH_SELECTOR_SIZE];
@@ -1158,6 +1159,10 @@ ralink_config_auth_snapshot_status(int is_aband,
 	if (status == 0)
 		status = ralink_config_gmode_status(snapshot->gmode, is_aband);
 	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_channel" : "rt_channel",
+			0, &snapshot->channel);
+	if (status == 0)
 		status = ralink_config_snapshot_text(
 			&transaction, is_aband ? "wl_auth_mode" : "rt_auth_mode",
 			snapshot->auth_mode, sizeof(snapshot->auth_mode));
@@ -1493,7 +1498,7 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	fprintf(fp, "WirelessMode=%d\n", i_phy_mode);
 
 	//Channel
-	i_channel = nvram_wlan_get_int(is_aband, "channel");
+	i_channel = auth_snapshot.channel;
 	if (i_channel == 0) {
 		/* force disable autoscan when AP-Client in auto-connect mode */
 		if ((i_mode_x == 3 || i_mode_x == 4) && !disable_autoscan) {
