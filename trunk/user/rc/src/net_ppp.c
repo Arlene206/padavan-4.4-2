@@ -1100,7 +1100,6 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 	struct ppp_wan_option_snapshot_context option_snapshot;
 	int auth_type, mtu, mru, mtu_max, mtu_def, mru_def, mru_max;
 	int option_status, saved_errno, launch_status, cleanup_status;
-	int interface_read_status;
 	int wan_marker_published = 0, marker_rollback_status;
 #if defined (USE_IPV6)
 	int ipv6_service_status, ipv6_if_status = 0;
@@ -1109,7 +1108,7 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 #endif
 	unsigned long callback_generation;
 	char callback_generation_text[sizeof(unsigned long) * CHAR_BIT + 1];
-	char pppoe_ifname[16], pppoe_ifname_nvram[16];
+	char pppoe_ifname[16];
 	const char *failed_option = "unknown";
 	char options[64], tmp[256];
 	char *svcs[] = { NULL, NULL };
@@ -1170,11 +1169,8 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 	/* The nic-* line is parsed as a separate pppd option. Never allow an
 	 * NVRAM interface name to inject another privileged PPP option. */
 	if (wan_proto == IPV4_WAN_PROTO_PPPOE) {
-		interface_read_status = get_wan_unit_value_copy_status(
-			unit, "ifname", pppoe_ifname_nvram,
-			sizeof(pppoe_ifname_nvram));
 		saved_errno = wan_ifname_snapshot_status(
-			interface_read_status, pppoe_ifname_nvram,
+			0, text_values.interface_name,
 			pppoe_ifname, sizeof(pppoe_ifname));
 		if (saved_errno != 0) {
 			logmessage(LOGNAME,

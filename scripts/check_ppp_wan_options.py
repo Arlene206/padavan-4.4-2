@@ -142,8 +142,13 @@ require("get_wan_unit_value_int(" not in launch and "get_wan_unit_value(" not in
         "ppp_wan_option_values_read(" not in launch and
         "ppp_wan_option_text_values_read(" not in launch,
         "PPP builder must consume one coherent checked NVRAM snapshot")
-for field in ("username", "password", "peer", "access_concentrator", "service", "user_options"):
+for field in ("username", "password", "interface_name", "peer", "access_concentrator", "service", "user_options"):
     require("text_values." + field in launch, "PPP writer omits checked string option " + field)
+interface_snapshot = launch.index("wan_ifname_snapshot_status(0, text_values.interface_name, pppoe_ifname, sizeof(pppoe_ifname))")
+pppoe_branch = launch.index("if (wan_proto == IPV4_WAN_PROTO_PPPOE)", preflight)
+require(preflight < pppoe_branch < interface_snapshot < l2tp_stop_gate and
+        "get_wan_unit_value_copy_status(unit, \"ifname\"" not in launch,
+        "PPPoE interface must come from the preflight transaction before any session stop")
 for field in ("auth_type","mtu","mru","pppoe_idletime","pppoe_demand",
               "pppoe_txonly_x","dnsenable_x","mppe_mode","lcp_echo","adaptive_lcp"):
     require("option_values." + field in launch, "unchecked PPP option: " + field)
@@ -257,6 +262,11 @@ require("status = route_status_accumulate(status, route_status)" in routes,
 text_policy = body(policy, "ppp_wan_option_text_values_read(int is_pppoe, int is_pptp")
 require("(is_pppoe && is_pptp)" in text_policy,
         "PPP text snapshot must reject conflicting PPPoE/PPTP flags")
+ifname_read = text_policy.index('PPP_WAN_READ_TEXT("ifname", interface_name)')
+pppoe_gate_for_ifname = text_policy.index("if (is_pppoe)")
+pppoe_ac_read = text_policy.index('PPP_WAN_READ_TEXT("pppoe_ac", access_concentrator)')
+require(pppoe_gate_for_ifname < ifname_read < pppoe_ac_read,
+        "PPP manual interface must be captured only in the same PPPoE option transaction")
 peer_gate = text_policy.index("if (is_pptp)")
 peer_read = text_policy.index('PPP_WAN_READ_TEXT("ppp_peer", peer)', peer_gate)
 pppoe_gate = text_policy.index("if (is_pppoe)")

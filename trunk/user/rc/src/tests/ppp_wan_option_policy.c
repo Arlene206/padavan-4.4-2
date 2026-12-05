@@ -120,11 +120,11 @@ static void
 test_pppoe_string_snapshot_reads_only_pppoe_fields(void)
 {
 	static const char *const names[] = {
-		"pppoe_username", "pppoe_passwd", "pppoe_ac",
+		"pppoe_username", "pppoe_passwd", "ifname", "pppoe_ac",
 		"pppoe_service", "ppp_pppd"
 	};
 	static const char *const inputs[] = {
-		"alice", "secret", "access-node", "fiber", "debug"
+		"alice", "secret", "eth0", "access-node", "fiber", "debug"
 	};
 	struct fake_text_reader fake;
 	struct ppp_wan_option_text_values values;
@@ -132,14 +132,15 @@ test_pppoe_string_snapshot_reads_only_pppoe_fields(void)
 
 	memset(&fake, 0, sizeof(fake));
 	fake.fail_at = -1;
-	for (i = 0; i < 5; ++i)
+	for (i = 0; i < 6; ++i)
 		fake.values[i] = inputs[i];
 	assert(ppp_wan_option_text_values_read(1, 0, fake_read_text, &fake, &values) == 0);
-	assert(fake.calls == 5);
-	for (i = 0; i < 5; ++i)
+	assert(fake.calls == 6);
+	for (i = 0; i < 6; ++i)
 		assert(strcmp(fake.names[i], names[i]) == 0);
 	assert(strcmp(values.username, "alice") == 0);
 	assert(strcmp(values.password, "secret") == 0);
+	assert(strcmp(values.interface_name, "eth0") == 0);
 	assert(values.peer[0] == '\0');
 	assert(strcmp(values.access_concentrator, "access-node") == 0);
 	assert(strcmp(values.service, "fiber") == 0);
@@ -194,6 +195,7 @@ test_l2tp_string_snapshot_skips_inactive_peer_and_pppoe_fields(void)
 	assert(strcmp(values.username, "l2tp-user") == 0);
 	assert(strcmp(values.password, "l2tp-password") == 0);
 	assert(values.peer[0] == '\0');
+	assert(values.interface_name[0] == '\0');
 	assert(values.access_concentrator[0] == '\0');
 	assert(values.service[0] == '\0');
 	assert(strcmp(values.user_options, "debug") == 0);
@@ -206,7 +208,7 @@ test_text_backend_failure_discards_partial_values(void)
 	struct ppp_wan_option_text_values values;
 	int failure;
 
-	for (failure = 0; failure < 5; ++failure) {
+	for (failure = 0; failure < 6; ++failure) {
 		memset(&fake, 0, sizeof(fake));
 		fake.fail_at = failure;
 		fake.failure_status = EACCES;
@@ -214,11 +216,13 @@ test_text_backend_failure_discards_partial_values(void)
 		fake.values[1] = "secret";
 		fake.values[2] = "ac";
 		fake.values[3] = "service";
-		fake.values[4] = "extra";
+		fake.values[4] = "service";
+		fake.values[5] = "extra";
 		memset(&values, 0x5a, sizeof(values));
 		assert(ppp_wan_option_text_values_read(1, 0, fake_read_text, &fake, &values) == EACCES);
 		assert(fake.calls == failure + 1);
 		assert(values.username[0] == '\0' && values.password[0] == '\0');
+		assert(values.interface_name[0] == '\0');
 		assert(values.peer[0] == '\0' && values.access_concentrator[0] == '\0');
 		assert(values.service[0] == '\0' && values.user_options[0] == '\0');
 	}
@@ -234,8 +238,9 @@ test_empty_text_defaults_and_oversize_failure(void)
 	memset(&fake, 0, sizeof(fake));
 	fake.fail_at = -1;
 	assert(ppp_wan_option_text_values_read(1, 0, fake_read_text, &fake, &values) == 0);
-	assert(fake.calls == 5);
+	assert(fake.calls == 6);
 	assert(values.username[0] == '\0' && values.password[0] == '\0');
+	assert(values.interface_name[0] == '\0');
 	assert(values.peer[0] == '\0' && values.access_concentrator[0] == '\0');
 	assert(values.service[0] == '\0' && values.user_options[0] == '\0');
 
@@ -370,7 +375,7 @@ test_ipv6cp_option_requires_checked_configuration(void)
 }
 
 #define SNAPSHOT_INT_READS 9
-#define SNAPSHOT_TEXT_READS 5
+#define SNAPSHOT_TEXT_READS 6
 struct fake_joint_snapshot {
 	const char *int_names[SNAPSHOT_INT_READS];
 	int backing_int[SNAPSHOT_INT_READS];
@@ -391,10 +396,10 @@ fake_joint_snapshot_init(struct fake_joint_snapshot *fake)
 		"pppoe_demand", "pppoe_txonly_x", "dnsenable_x", "ppp_lcp", "ppp_alcp"
 	};
 	static const char *const text_names[SNAPSHOT_TEXT_READS] = {
-		"pppoe_username", "pppoe_passwd", "pppoe_ac", "pppoe_service", "ppp_pppd"
+		"pppoe_username", "pppoe_passwd", "ifname", "pppoe_ac", "pppoe_service", "ppp_pppd"
 	};
 	static const char *const text_values[SNAPSHOT_TEXT_READS] = {
-		"old-user", "old-secret", "old-ac", "old-service", "old-options"
+		"old-user", "old-secret", "eth0", "old-ac", "old-service", "old-options"
 	};
 	unsigned int i;
 
@@ -448,6 +453,8 @@ fake_joint_snapshot_read_int(void *context, const char *name, int *value)
 		fake->backing_int[0] = 99;
 		snprintf(fake->backing_text[0], sizeof(fake->backing_text[0]),
 			 "%s", "new-user");
+		snprintf(fake->backing_text[2], sizeof(fake->backing_text[2]),
+			 "%s", "eth1");
 	}
 	return 0;
 }
@@ -501,8 +508,10 @@ test_joint_snapshot_keeps_integer_and_text_options_in_one_generation(void)
 	assert(option_values.auth_type == 1 && option_values.mtu == 2);
 	assert(strcmp(text_values.username, "old-user") == 0);
 	assert(strcmp(text_values.password, "old-secret") == 0);
+	assert(strcmp(text_values.interface_name, "eth0") == 0);
 	assert(fake.backing_int[0] == 99);
 	assert(strcmp(fake.backing_text[0], "new-user") == 0);
+	assert(strcmp(fake.backing_text[2], "eth1") == 0);
 }
 
 static void
@@ -535,6 +544,17 @@ test_joint_snapshot_read_and_close_failures_clear_both_groups(void)
 	assert(option_values.auth_type == 0 && text_values.username[0] == '\0');
 
 	fake_joint_snapshot_init(&fake);
+	fake.text_fail_at = 2;
+	assert(ppp_wan_option_config_snapshot_read(
+		1, 0, 0, fake_joint_snapshot_begin, fake_joint_snapshot_read_int,
+		fake_joint_snapshot_read_text, fake_joint_snapshot_end, &fake,
+		&option_values, &text_values) == ENODATA);
+	assert(fake.end_calls == 1 && !fake.locked);
+	assert(fake.int_calls == SNAPSHOT_INT_READS && fake.text_calls == 3);
+	assert(option_values.auth_type == 0 && text_values.username[0] == '\0');
+	assert(text_values.interface_name[0] == '\0');
+
+	fake_joint_snapshot_init(&fake);
 	fake.end_status = EBUSY;
 	assert(ppp_wan_option_config_snapshot_read(
 		1, 0, 0, fake_joint_snapshot_begin, fake_joint_snapshot_read_int,
@@ -542,6 +562,7 @@ test_joint_snapshot_read_and_close_failures_clear_both_groups(void)
 		&option_values, &text_values) == EBUSY);
 	assert(fake.end_calls == 1 && !fake.locked);
 	assert(option_values.auth_type == 0 && text_values.username[0] == '\0');
+	assert(text_values.interface_name[0] == '\0');
 }
 
 static void

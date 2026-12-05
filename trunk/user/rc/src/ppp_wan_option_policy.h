@@ -82,6 +82,7 @@ failed:
 struct ppp_wan_option_text_values {
 	char username[256];
 	char password[256];
+	char interface_name[16];
 	char peer[256];
 	char access_concentrator[256];
 	char service[256];
@@ -123,6 +124,7 @@ ppp_wan_option_text_values_read(int is_pppoe, int is_pptp,
 			PPP_WAN_READ_TEXT("man_gateway", peer);
 	}
 	if (is_pppoe) {
+		PPP_WAN_READ_TEXT("ifname", interface_name);
 		PPP_WAN_READ_TEXT("pppoe_ac", access_concentrator);
 		PPP_WAN_READ_TEXT("pppoe_service", service);
 	}
