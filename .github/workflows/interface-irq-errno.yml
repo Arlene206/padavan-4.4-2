@@ -149,6 +149,19 @@ jobs:
           ifconfig_close = ifconfig_body.index("close(sockfd);", ifconfig_copy)
           ifconfig_restore = ifconfig_body.index("errno = netutils_errno_after_close(-1, saved_errno);", ifconfig_copy)
           assert ifconfig_save < ifconfig_close < ifconfig_restore
+          ifconfig_error = ifconfig_body.index("\\nerr:")
+          ifconfig_status_save = ifconfig_body.index(
+              "saved_errno = ret > 0 ? ret : (errno > 0 ? errno : EIO);",
+              ifconfig_error)
+          ifconfig_status_close = ifconfig_body.index("close(sockfd);", ifconfig_error)
+          ifconfig_status_restore = ifconfig_body.index(
+              "errno = netutils_errno_status_after_close(ret, saved_errno);",
+              ifconfig_status_close)
+          assert ifconfig_status_save < ifconfig_status_close < ifconfig_status_restore
+          assert "operation_status > 0" in generic_policy
+          assert "return operation_status;" in generic_policy
+          assert "netutils_errno_status_after_close(ENODEV, EBADF) == ENODEV" in generic_test
+          assert "netutils_errno_status_after_close(-1, 0) == EIO" in generic_test
 
           for signature in (
               "vconfig_add_if(const char *ifname, unsigned int vid)",

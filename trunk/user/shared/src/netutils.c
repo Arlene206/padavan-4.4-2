@@ -607,7 +607,11 @@ ifconfig(const char *ifname, int flags, const char *addr, const char *mask)
 	}
 
 err:
+	if (ret != 0)
+		saved_errno = ret > 0 ? ret : (errno > 0 ? errno : EIO);
 	close(sockfd);
+	if (ret != 0)
+		errno = netutils_errno_status_after_close(ret, saved_errno);
 
 	return ret;
 }

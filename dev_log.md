@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Preserve ifconfig errno across socket close
+
+- Caller trace: `start_lan()` handles LAN bridge address setup by passing both `ifconfig()` status and `errno` into `rc_lan_interface_failure_status()`. The shared helper returned positive errno statuses for ioctl errors, but the `err:` path called `close(sockfd)` without restoring errno.
+- A close-side error could therefore mask the original interface ioctl failure for status-normalization and diagnostics. Preserve the established ifconfig return ABI (positive errno for ioctl failures, -1 for socket/name errors) while restoring the operation errno after close.
+- Added `netutils_errno_status_after_close()` runtime cases and extended the Interface IRQ focused workflow's production source-order contract. Parent main: `a27e02b3a1986dbf011ab2c016c90824fa6fd98b`; exact-head host/source validation pending. Latest a27 handoff docs, process matcher and workflow-size Actions passed (#47574984934, #47574984892, #47574984889).
+
+---
+
 ## 2026-12-05 UTC — Repair cross-session handoff and bridge errno integration contracts
 
 - Exact-head AI docs runs #47574609289 and #47574790792 failed because the live handoff had the checkpoint sentence but lacked the required `# Cross-session execution mandate` and `## Active task` continuation sections. Added the mandatory cross-session atomic-main/CAS rule and current concrete validation state.

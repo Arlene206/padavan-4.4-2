@@ -1,3 +1,10 @@
+## 2026-12-05 — Preserve ifconfig ioctl errno across socket cleanup
+
+- `ifconfig()` returns positive errno values for ioctl failures, and the required LAN bridge bring-up path passes both that status and global errno into its failure normalizer. Its common error exit called `close(sockfd)` without restoring errno, allowing cleanup to mask the original ioctl failure.
+- Restore errno after close while retaining the legacy status return ABI. A focused policy helper/runtime regression and production source-order assertion are added to the interface errno workflow. Exact-head validation pending.
+
+---
+
 ## 2026-12-05 — Preserve membership recheck errno after bridge mutation races
 
 - After Linux returns the idempotent duplicate-add/delete error, `br_add_del_if_internal()` verifies the requested membership by querying the bridge's port inventory. If that recheck fails, the old code restored the earlier EBUSY/EINVAL and hid the inventory failure (for example EACCES or EIO).

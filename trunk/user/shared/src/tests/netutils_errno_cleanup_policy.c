@@ -26,6 +26,12 @@ main(void)
 	CHECK(netutils_errno_after_close(0, EBADF) == 0);
 	CHECK(netutils_errno_after_close(1, EACCES) == 0);
 
+	CHECK(netutils_errno_status_after_close(0, EBADF) == 0);
+	CHECK(netutils_errno_status_after_close(ENODEV, EBADF) == ENODEV);
+	CHECK(netutils_errno_status_after_close(EACCES, 0) == EACCES);
+	CHECK(netutils_errno_status_after_close(-1, EINVAL) == EINVAL);
+	CHECK(netutils_errno_status_after_close(-1, 0) == EIO);
+
 	puts("netutils descriptor-cleanup errno policy: PASS");
 	return 0;
 }
