@@ -3943,7 +3943,7 @@ manual_change_radio_status(int is_5g, int radio_on, int *was_enabled)
 	const char *prefix, *band_name;
 	int key_length, api_result, saved_errno;
 	int read_status, write_status, wait_status;
-	int target_radio_on, should_write;
+	int target_radio_on, should_write, should_apply;
 
 	if (!was_enabled || (is_5g != 0 && is_5g != 1))
 		return -EINVAL;
@@ -3969,9 +3969,9 @@ manual_change_radio_status(int is_5g, int radio_on, int *was_enabled)
 	saved_errno = errno;
 	read_status = wireless_radio_nvram_flag_status(
 		api_result, saved_errno, nvram_value, was_enabled);
-	read_status = wireless_radio_nvram_flag_target_status(
+	read_status = wireless_radio_manual_change_plan_status(
 		read_status, *was_enabled, radio_on, &target_radio_on,
-		&should_write);
+		&should_write, &should_apply);
 	if (read_status != 0) {
 		errno = read_status;
 		logmessage(LOGNAME,
@@ -3979,7 +3979,7 @@ manual_change_radio_status(int is_5g, int radio_on, int *was_enabled)
 			   band_name, read_status);
 		return -read_status;
 	}
-	if (!should_write)
+	if (!should_apply)
 		return 0;
 	radio_on = target_radio_on;
 
@@ -3991,16 +3991,18 @@ manual_change_radio_status(int is_5g, int radio_on, int *was_enabled)
 			return wait_status;
 	}
 
-	/* Do not change hardware if the persistent target could not be saved. */
-	errno = 0;
-	write_status = nvram_set_int(nvram_key, radio_on);
-	if (write_status != 0) {
-		saved_errno = errno > 0 ? errno : EIO;
-		errno = saved_errno;
-		logmessage(LOGNAME,
-			   "manual %s radio state save failed (status=%d, errno=%d)",
-			   band_name, write_status, saved_errno);
-		return -saved_errno;
+	/* Persist a changed flag, but never skip runtime reconciliation. */
+	if (should_write) {
+		errno = 0;
+		write_status = nvram_set_int(nvram_key, radio_on);
+		if (write_status != 0) {
+			saved_errno = errno > 0 ? errno : EIO;
+			errno = saved_errno;
+			logmessage(LOGNAME,
+				   "manual %s radio state save failed (status=%d, errno=%d)",
+				   band_name, write_status, saved_errno);
+			return -saved_errno;
+		}
 	}
 
 	logmessage(LOGNAME, "Perform manual %s %s %s",

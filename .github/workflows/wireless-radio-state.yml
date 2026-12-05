@@ -362,23 +362,27 @@ jobs:
           radio_policy = radio_manual.index(
               "wireless_radio_nvram_flag_status(", radio_read
           )
-          radio_read_error = radio_manual.index("if (read_status != 0)", radio_policy)
           radio_target = radio_manual.index(
-              "wireless_radio_nvram_flag_target_status(", radio_policy
+              "wireless_radio_manual_change_plan_status(", radio_policy
           )
-          radio_noop = radio_manual.index("if (!should_write)", radio_target)
-          radio_wait = radio_manual.index("wait_wifi_watchdog_update(", radio_noop)
+          radio_read_error = radio_manual.index("if (read_status != 0)", radio_target)
+          radio_apply = radio_manual.index("if (!should_apply)", radio_read_error)
+          radio_wait = radio_manual.index("wait_wifi_watchdog_update(", radio_apply)
           radio_wait_error = radio_manual.index("if (wait_status != 0)", radio_wait)
-          radio_save = radio_manual.index("nvram_set_int(nvram_key, radio_on)", radio_wait_error)
+          radio_persist = radio_manual.index("if (should_write)", radio_wait_error)
+          radio_save = radio_manual.index("nvram_set_int(nvram_key, radio_on)", radio_persist)
           radio_save_error = radio_manual.index("if (write_status != 0)", radio_save)
           radio_rt = radio_manual.index("return control_radio_rt(radio_on, 1)", radio_save_error)
-          assert radio_read < radio_policy < radio_target < radio_read_error < radio_noop < radio_wait < radio_wait_error < radio_save < radio_save_error < radio_rt
+          assert radio_read < radio_policy < radio_target < radio_read_error < radio_apply < radio_wait < radio_wait_error < radio_persist < radio_save < radio_save_error < radio_rt
+          assert "if (!should_write)" not in radio_manual
+          assert "should_write, &should_apply" in radio_manual
           assert "nvram_wlan_get_int(" not in radio_manual
           assert "nvram_wlan_set_int(" not in radio_manual
           assert "return control_radio_wl(radio_on, 1)" in radio_manual
           assert "test_radio_nvram_flag_status_fails_closed" in notification_test
+          assert "test_manual_change_plan_reconciles_persisted_noop" in notification_test
           assert "wireless_radio_nvram_flag_status" in notification_policy
-          assert "wireless_radio_nvram_flag_target_status" in notification_policy
+          assert "wireless_radio_manual_change_plan_status" in notification_policy
           assert "radio_on = target_radio_on;" in radio_manual
 
           wan_start = function_body(wan_source, "start_wan(void)")

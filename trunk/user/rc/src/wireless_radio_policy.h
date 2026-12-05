@@ -255,6 +255,30 @@ wireless_radio_nvram_flag_target_status(int read_status, int current_value,
 	return 0;
 }
 
+/*
+ * An enable/disable command must reconcile runtime hardware even when the
+ * persisted radio_x flag already equals the requested target. Keep the NVRAM
+ * write decision separate from whether the hardware control is applied.
+ */
+static inline int
+wireless_radio_manual_change_plan_status(int read_status, int current_value,
+					 int requested_value, int *target_value,
+					 int *should_write, int *should_apply)
+{
+	int status;
+
+	if (!should_apply)
+		return EINVAL;
+	*should_apply = 0;
+	status = wireless_radio_nvram_flag_target_status(
+		read_status, current_value, requested_value, target_value,
+		should_write);
+	if (status != 0)
+		return status;
+	*should_apply = 1;
+	return 0;
+}
+
 static inline int
 wireless_radio_nvram_flag_change_status(int read_status, int current_value,
 					int requested_value, int *should_write)

@@ -1238,6 +1238,27 @@ test_manual_flag_target_status_checks_before_toggling(void)
 }
 
 static int
+test_manual_change_plan_reconciles_persisted_noop(void)
+{
+	int target = 9, should_write = 9, should_apply = 9;
+
+	if (wireless_radio_manual_change_plan_status(
+		    0, 1, 1, &target, &should_write, &should_apply) != 0 ||
+	    target != 1 || should_write != 0 || should_apply != 1)
+		return 1;
+	if (wireless_radio_manual_change_plan_status(
+		    0, 0, 1, &target, &should_write, &should_apply) != 0 ||
+	    target != 1 || should_write != 1 || should_apply != 1)
+		return 1;
+	if (wireless_radio_manual_change_plan_status(
+		    EACCES, 1, 1, &target, &should_write, &should_apply) != EACCES ||
+	    should_write != 0 || should_apply != 0)
+		return 1;
+	return wireless_radio_manual_change_plan_status(
+		0, 1, 1, &target, &should_write, NULL) != EINVAL;
+}
+
+static int
 test_guest_flag_change_gate_fails_closed_and_detects_changes(void)
 {
 	int should_write = 9;
@@ -1393,6 +1414,7 @@ main(void)
 	    test_radio_state_transition_read_failure_prevents_power_change() ||
 	    test_radio_state_transition_rejects_incomplete_operations() ||
 	    test_manual_flag_target_status_checks_before_toggling() ||
+	    test_manual_change_plan_reconciles_persisted_noop() ||
 	    test_guest_flag_change_gate_fails_closed_and_detects_changes() ||
 	    test_radio_interface_stop_accepts_absent_vifs_only() ||
 	    test_radio_interface_state_preserves_probe_errors() ||
