@@ -4223,11 +4223,14 @@ jobs:
               "EXPORT_SYMBOL(esw_get_traffic_port_wan)", 1
           )[0]
           assert "if (!stats)" in wan_traffic
-          assert "status = esw_get_port_mib_rgoc(" in wan_traffic
-          assert "status = esw_get_port_mib_tgoc(" in wan_traffic
+          assert "mtk_esw_mib_snapshot_read(" in wan_traffic
+          assert "mtk_esw_mib_snapshot_packet_totals(" in wan_traffic
+          assert "esw_get_port_mib_rgpc(" not in wan_traffic
+          assert "esw_get_port_mib_tgpc(" not in wan_traffic
           assert wan_traffic.index("if (status != 0)") < wan_traffic.index("stats->rx_packets")
-          tx_read = wan_traffic.index("status = esw_get_port_mib_tgoc(")
-          assert wan_traffic.index("if (status != 0)", tx_read) < wan_traffic.index("stats->rx_packets")
+          assert "mib_snapshot.rx_good_octets" in wan_traffic
+          assert "mib_snapshot.tx_good_octets" in wan_traffic
+          assert "test_mib_snapshot_packet_totals_use_wide_good_frame_sums" in test
 
           for ioctl_case, next_case in (
               ("case MTK_ESW_IOCTL_STATUS_LINK_PORT:", "case MTK_ESW_IOCTL_STATUS_LINK_PORTS_WAN:"),

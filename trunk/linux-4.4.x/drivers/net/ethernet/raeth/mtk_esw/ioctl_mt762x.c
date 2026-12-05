@@ -2454,23 +2454,27 @@ int esw_ioctl_init_post(void)
 #if !defined (CONFIG_RAETH_BOTH_GMAC)
 int esw_get_traffic_port_wan(struct rtnl_link_stats64 *stats)
 {
-	ULARGE_INTEGER rx_goct, tx_goct;
+	struct mtk_esw_mib_snapshot mib_snapshot;
+	unsigned long long rx_packets, tx_packets;
 	int status;
 
 	if (!stats)
 		return -EINVAL;
 
-	status = esw_get_port_mib_rgoc(WAN_PORT_X, &rx_goct);
+	status = mtk_esw_mib_snapshot_read(WAN_PORT_X * 0x100U,
+					    esw_mib_register_read, NULL,
+					    &mib_snapshot);
 	if (status != 0)
 		return status;
-	status = esw_get_port_mib_tgoc(WAN_PORT_X, &tx_goct);
+	status = mtk_esw_mib_snapshot_packet_totals(
+			&mib_snapshot, &rx_packets, &tx_packets);
 	if (status != 0)
 		return status;
 
-	stats->rx_packets = esw_get_port_mib_rgpc(WAN_PORT_X);
-	stats->tx_packets = esw_get_port_mib_tgpc(WAN_PORT_X);
-	stats->rx_bytes = rx_goct.QuadPart;
-	stats->tx_bytes = tx_goct.QuadPart;
+	stats->rx_packets = rx_packets;
+	stats->tx_packets = tx_packets;
+	stats->rx_bytes = mib_snapshot.rx_good_octets;
+	stats->tx_bytes = mib_snapshot.tx_good_octets;
 
 	return 0;
 }

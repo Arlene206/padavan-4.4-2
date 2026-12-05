@@ -707,6 +707,35 @@ test_mib_snapshot_publishes_complete_counter_set(void)
 }
 
 static void
+test_mib_snapshot_packet_totals_use_wide_good_frame_sums(void)
+{
+	struct mtk_esw_mib_snapshot snapshot;
+	unsigned long long rx_packets = 11U, tx_packets = 22U;
+
+	memset(&snapshot, 0, sizeof(snapshot));
+	snapshot.rx_unicast_frames = 0xffffffffU;
+	snapshot.rx_multicast_frames = 2U;
+	snapshot.rx_broadcast_frames = 3U;
+	snapshot.tx_unicast_frames = 0xfffffffeU;
+	snapshot.tx_multicast_frames = 4U;
+	snapshot.tx_broadcast_frames = 5U;
+
+	assert(mtk_esw_mib_snapshot_packet_totals(
+		&snapshot, &rx_packets, &tx_packets) == 0);
+	assert(rx_packets == 0x100000004ULL);
+	assert(tx_packets == 0x100000007ULL);
+
+	assert(mtk_esw_mib_snapshot_packet_totals(
+		NULL, &rx_packets, &tx_packets) == -EINVAL);
+	assert(mtk_esw_mib_snapshot_packet_totals(
+		&snapshot, NULL, &tx_packets) == -EINVAL);
+	assert(mtk_esw_mib_snapshot_packet_totals(
+		&snapshot, &rx_packets, NULL) == -EINVAL);
+	assert(rx_packets == 0x100000004ULL);
+	assert(tx_packets == 0x100000007ULL);
+}
+
+static void
 test_mib_snapshot_propagates_each_register_failure_without_publishing(void)
 {
 	struct fake_mib_register_io fake;
@@ -1654,6 +1683,7 @@ main(void)
 	test_register_write_propagates_mdio_failures();
 	test_register_read_propagates_mdio_failures();
 	test_mib_snapshot_publishes_complete_counter_set();
+	test_mib_snapshot_packet_totals_use_wide_good_frame_sums();
 	test_mib_snapshot_propagates_each_register_failure_without_publishing();
 	test_mib_snapshot_rejects_invalid_read_context_and_range();
 	test_port_register_writes_continue_after_first_failure();

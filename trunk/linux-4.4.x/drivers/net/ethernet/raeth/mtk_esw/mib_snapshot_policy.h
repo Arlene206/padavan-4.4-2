@@ -107,4 +107,31 @@ mtk_esw_mib_snapshot_read(unsigned int port_base, mtk_esw_mib_read_fn read,
 	return 0;
 }
 
+/*
+ * rtnl_link_stats64 packet totals are the sum of the good unicast,
+ * multicast, and broadcast frame counters. Use 64-bit intermediates because
+ * each hardware counter is 32-bit and their sum can exceed UINT_MAX.
+ */
+static inline int
+mtk_esw_mib_snapshot_packet_totals(
+	const struct mtk_esw_mib_snapshot *snapshot,
+	unsigned long long *rx_packets, unsigned long long *tx_packets)
+{
+	unsigned long long rx_total, tx_total;
+
+	if (!snapshot || !rx_packets || !tx_packets)
+		return -EINVAL;
+
+	rx_total = (unsigned long long)snapshot->rx_unicast_frames +
+		   snapshot->rx_multicast_frames +
+		   snapshot->rx_broadcast_frames;
+	tx_total = (unsigned long long)snapshot->tx_unicast_frames +
+		   snapshot->tx_multicast_frames +
+		   snapshot->tx_broadcast_frames;
+
+	*rx_packets = rx_total;
+	*tx_packets = tx_total;
+	return 0;
+}
+
 #endif
