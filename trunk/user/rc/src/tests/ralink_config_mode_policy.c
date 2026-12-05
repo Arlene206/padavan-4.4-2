@@ -182,6 +182,10 @@ test_acl_mac_format_preserves_empty_slot_and_legacy_mac_semantics(void)
         "001122AABBCC", formatted, sizeof(formatted), &include) == 0);
     CHECK(include == 1);
     CHECK(strcmp(formatted, "00:11:22:AA:BB:CC") == 0);
+    CHECK(ralink_config_acl_mac_format(
+        "001122aabbcc", formatted, sizeof(formatted), &include) == 0);
+    CHECK(include == 1);
+    CHECK(strcmp(formatted, "00:11:22:AA:BB:CC") == 0);
 
     CHECK(ralink_config_acl_mac_format(
         "", formatted, sizeof(formatted), &include) == 0);
@@ -203,6 +207,28 @@ test_acl_mac_format_preserves_empty_slot_and_legacy_mac_semantics(void)
         "001122AABBCC", formatted, 1U, &include) == EINVAL);
     CHECK(ralink_config_acl_mac_format(
         "001122AABBCC", formatted, sizeof(formatted), NULL) == EINVAL);
+    return 0;
+}
+
+static int
+test_acl_mac_format_rejects_non_hex_input(void)
+{
+    char formatted[RALINK_CONFIG_ACL_MAC_SIZE];
+    int include = 1;
+
+    CHECK(ralink_config_acl_mac_format(
+        "001122AABBCG", formatted, sizeof(formatted), &include) == 0);
+    CHECK(include == 0 && formatted[0] == '\0');
+
+    include = 1;
+    CHECK(ralink_config_acl_mac_format(
+        "001122AABB/G", formatted, sizeof(formatted), &include) == 0);
+    CHECK(include == 0 && formatted[0] == '\0');
+
+    include = 1;
+    CHECK(ralink_config_acl_mac_format(
+        "001122AABB  ", formatted, sizeof(formatted), &include) == 0);
+    CHECK(include == 0 && formatted[0] == '\0');
     return 0;
 }
 
@@ -871,6 +897,7 @@ main(void)
     CHECK(test_acl_policy_resolve_fails_closed_on_read_and_value_errors() == 0);
     CHECK(test_acl_metadata_resolve_bounds_count_and_guest_selector() == 0);
     CHECK(test_acl_mac_format_preserves_empty_slot_and_legacy_mac_semantics() == 0);
+    CHECK(test_acl_mac_format_rejects_non_hex_input() == 0);
     CHECK(test_acl_list_append_is_bounded_and_never_truncates() == 0);
     CHECK(test_wpa_psk_snapshot_value_is_bounded_and_line_safe() == 0);
     CHECK(test_wep_key_snapshot_value_is_bounded_and_line_safe() == 0);

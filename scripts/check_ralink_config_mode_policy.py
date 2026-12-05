@@ -709,7 +709,9 @@ def main() -> None:
     assert "mac_conv(" not in acl_block
     assert "nvram_wlan_get" not in acl_block
     assert "auth_snapshot.guest_macrule==1" in generator_compact
+    assert "ralink_config_acl_mac_hex_value" in policy
     assert "test_acl_mac_format_preserves_empty_slot_and_legacy_mac_semantics" in test
+    assert "test_acl_mac_format_rejects_non_hex_input" in test
     assert "test_acl_list_append_is_bounded_and_never_truncates" in test
 
     wep_snapshot = function_body(

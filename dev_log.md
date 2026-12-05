@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Reject malformed Ralink ACL MAC tokens
+
+- ACL/WDS snapshots previously treated every 12-character NVRAM value as a MAC address and inserted separators without validating hexadecimal digits. Malformed values could therefore be serialized into the vendor wireless configuration instead of being omitted as the helper contract intended.
+- Added strict hexadecimal validation for every nibble and canonical uppercase formatting. Empty, short, broadcast and all-zero entries retain their existing omission behavior; backend read errors still propagate from the transaction caller.
+- Added regressions for lowercase canonicalization and non-hex characters/separators/whitespace, and pinned the new policy/test in the production integration checker. Exact-head Ralink Actions pending; hardware/router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Restore Shadowsocks cold-boot startup and reconcile DDNS restart contracts
 
 - `start_services_once()` did not call the Shadowsocks start entrypoint even when `APP_SHADOWSOCKS` was built in; the package installs `/usr/bin/shadowsocks.sh`, and RC already exposes its runtime restart lifecycle. Add an `APP_SHADOWSOCKS`-guarded boot call through `start_ss_for_firmware_restore()`, log a nonzero result and aggregate it into the existing startup status. That wrapper preserves valid local-SOCKS-only deployments when no global node is selected. Production fix: `95e3d3e480afa05aaeed5aafcc6ae0e8b996ee8a`.

@@ -231,10 +231,24 @@ ralink_config_wds_peer_list_required(int mode, int apply, int *required)
  * slots and therefore omitted; transaction read errors are handled by caller.
  */
 static inline int
+ralink_config_acl_mac_hex_value(unsigned char value)
+{
+    if (value >= '0' && value <= '9')
+        return value - '0';
+    if (value >= 'A' && value <= 'F')
+        return value - 'A' + 10;
+    if (value >= 'a' && value <= 'f')
+        return value - 'a' + 10;
+    return -1;
+}
+
+static inline int
 ralink_config_acl_mac_format(const char *raw, char *formatted,
                              size_t formatted_size, int *include)
 {
+    static const char hex_digits[] = "0123456789ABCDEF";
     size_t source_index, destination_index = 0;
+    int digit;
 
     if (!formatted || formatted_size < RALINK_CONFIG_ACL_MAC_SIZE || !include)
         return EINVAL;
@@ -245,13 +259,17 @@ ralink_config_acl_mac_format(const char *raw, char *formatted,
         return 0;
 
     for (source_index = 0; source_index < 12U; ++source_index) {
+        digit = ralink_config_acl_mac_hex_value(
+            (unsigned char)raw[source_index]);
+        if (digit < 0)
+            return 0;
         if (source_index != 0 && source_index % 2U == 0)
             formatted[destination_index++] = ':';
-        formatted[destination_index++] = raw[source_index];
+        formatted[destination_index++] = hex_digits[digit];
     }
     formatted[destination_index] = '\0';
 
-    if (strcasecmp(formatted, "FF:FF:FF:FF:FF:FF") == 0 ||
+    if (strcmp(formatted, "FF:FF:FF:FF:FF:FF") == 0 ||
         strcmp(formatted, "00:00:00:00:00:00") == 0) {
         formatted[0] = '\0';
         return 0;
