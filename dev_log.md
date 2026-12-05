@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Preserve identity-validation errno through PID-file callers
+
+- A downstream audit found process_pidfile_read_identity() and process_pidfile_signal() still converted every UNKNOWN from process_identity_validate() into EIO. This masked the detailed EACCES/ENOMEM/EAGAIN errno now emitted by the shared validator, so the RC PID-file lifecycle adapter could never receive the underlying reason.
+- Both wrappers now save errno before releasing the snapshot, preserve a positive errno for UNKNOWN (EIO only if missing), and normalize confirmed ABSENT to ESRCH. The integration checker pins both call paths and forbids the unconditional UNKNOWN→EIO override. Production behavior for known success remains unchanged.
+- Exact 72b805523d28adead934703ec27636fc345c112d validations were starting at last poll: AI handoff #47523586130 and AP/router checked-consumer #47523586081 SUCCESS; Process #47523586064, Process Inventory #47523586112, XY-C1 #47523586101 and NVRAM audit #47523586089 were queued/in progress. New exact-head checks must include this downstream propagation fix.
+
+---
 ## 2026-12-05 UTC — Align PID-file lifecycle scan errno with tri-state snapshot
 
 - A focused review found the PID-file branch of service_lifecycle_scan_target() did not mirror the ordinary procfs branch's errno contract. An UNKNOWN PID-file read could fill snapshot.error with EIO while leaving errno zero; missing read_pidfile callbacks set snapshot.error=EINVAL without setting errno; and confirmed ABSENT could leave ENOENT behind. That made callers of stop_targets() observe different errno semantics depending on whether the service was found by procfs or a PID file.

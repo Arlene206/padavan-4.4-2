@@ -1,34 +1,35 @@
-# Current handoff — 2026-12-05 UTC (PID-file errno parity)
+# Current handoff — 2026-12-05 UTC (PID-file identity errno propagation)
 
 ## Repository state
 
 - Repository Arlene206/padavan-4.4-2; development branch main.
-- Parent main before this bounded lifecycle-policy change: e1c1ccc6bfdd1a3266bb101cb0911ccecf99eb6a.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; untouched.
-- Startup recovery complete. No local checkout/compiler; complete Git trees and exact-head Actions remain the validation path.
+- Parent main before this PID-file error propagation fix: 72b805523d28adead934703ec27636fc345c112d.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807 and is untouched.
+- Startup recovery complete. No local checkout/compiler; complete Git trees and exact-SHA Actions are the validation path.
 
-## Current process lifecycle work
+## Process lifecycle errno chain
 
-- e373158c introduced scan-error propagation through the HTTPD identity-notification wrapper; regression injects EACCES and verifies UNKNOWN + zero signals.
-- e1c1ccc6 completed identity-validation errno propagation: process_identity_validate_with_ops() no longer discards its proc_read_identity() error for UNKNOWN and clears errno for known RUNNING/ABSENT. Its exact Process regression #47523220919, DNSMasq #47523220956, process inventory #47523220886, AI handoff #47523220963 and AP/router checked-consumer #47523221060 passed. XY-C1 #47523220936 (same SHA) was still building at last poll; NVRAM transaction audit #47523221053 remained in progress.
-- THIS commit corrects PID-file branch error parity in service_lifecycle_scan_target(): UNKNOWN now sets errno to snapshot.error (EACCES or EIO fallback), missing read callback sets EINVAL, allocation failure sets ENOMEM, and known RUNNING/ABSENT clear stale errno. New policy regression covers each branch. Check exact-head process and XY-C1 runs.
+- e373158c: process scan errors propagate into errno; HTTPD identity-bound notification no longer overwrites lower-level errors with EIO.
+- e1c1ccc6: process_identity_validate_with_ops() preserves proc_read_identity() errno for UNKNOWN and clears errno on known RUNNING/ABSENT; test injects EACCES and confirms both known-state clears.
+- 72b80552: service_lifecycle_scan_target() PID-file path now sets errno consistently with snapshot.error (EACCES/EIO), EINVAL for a missing read callback, ENOMEM on allocation failure, and clears errno on known RUNNING/ABSENT. Policy regression covers all four cases.
+- THIS commit fixes the remaining downstream wrapper: process_pidfile_read_identity() and process_pidfile_signal() no longer unconditionally replace an identity-validation UNKNOWN error with EIO. They preserve the errno from process_identity_validate(), falling back to EIO only when none exists; confirmed ABSENT maps to ESRCH. Exact Process/Process Inventory and XY-C1 checks must validate this commit.
 
-## Validated adjacent fixes
+## Exact validation history
 
-- The two stale inline checkers are fixed: exact 2b390e23 DNSMasq #47522997692 PASS; Process #47522997816 PASS. The Process inline LAN assertion now expects return lan_interface_start_status; DNSMasq inline rollback count now expects four calls.
-- Legacy pids()/find_pid_by_name() audit found no Padavan caller treating UNKNOWN as ABSENT: 26 pids() callsites preserve fail-closed active/wait status; no external Padavan caller of find_pid_by_name().
-- LAN bridge checker exact 64cd8f2: LAN #47521865266, MiniUPnP UDP #47521865332, NFQUEUE #47521865316, select #47521865229, 802.1x #47521865275 and AI docs #47521865230 SUCCESS.
+- Exact e1c1ccc6 Process regression #47523220919, DNSMasq #47523220956, Process Inventory #47523220886, AI handoff #47523220963, AP/router mode #47523221060 and 802.1x #47523221001 SUCCESS. XY-C1 #47523220936 and NVRAM audit #47523221053 were still running at last poll.
+- Exact 2b390e23 DNSMasq #47522997692, Process #47522997816, AI handoff #47522997698, 802.1x #47522997754, MiniUPnP UDP/NFQUEUE/select #47522997722/#47522997685/#47522997863 and workflow-size guard #47522997715 SUCCESS.
+- Legacy pids()/find_pid_by_name() audit found no Padavan consumer treating UNKNOWN as ABSENT: 26 production pids() usages remain fail-closed; no external Padavan caller uses find_pid_by_name().
 
 ## Next task
 
-1. Inspect exact Actions for the current main SHA, especially Process lifecycle, Process inventory and XY-C1.
-2. Repair any real failure from exact job logs; don't treat queued/in-progress as PASS.
-3. Continue only with another distinct, caller-backed lifecycle or boot failure if confirmed.
+1. Inspect exact actions for the resulting main SHA, especially Process lifecycle and XY-C1.
+2. Check the Process Inventory run and any downstream pidfile tests; repair only failures confirmed by exact logs.
+3. Continue only with another distinct caller-backed bug, not repeated broad audit.
 
-## Rules and limits
+## Rules
 
-- Main-only atomic commits: complete blobs → one tree → one commit → non-forced main update with expected_sha. No branches, PRs, force-pushes, or backup edits.
-- Host tests do not establish firmware L3; firmware L3 does not establish physical-router L4. L4 remains NOT VERIFIED.
+- Complete blobs → one tree → one commit → non-forced main update with expected_sha. No force push, branches, PRs, or backup edits.
+- Host PASS does not prove firmware L3; firmware L3 does not prove router L4. Physical L4 remains NOT VERIFIED.
 
 ---
 # Cross-session execution mandate

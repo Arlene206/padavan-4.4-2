@@ -849,6 +849,16 @@ assert "process_pidfile.o" in shared_makefile
 assert "process_pidfile_parse_record" in pidfile_source
 assert "process_identity_validate(process_name, &snapshot.items[i])" in pidfile_source
 assert "process_inventory_scan(process_name, &snapshot)" in pidfile_source
+pidfile_read_identity_body = c_function_body(
+    pidfile_source, "process_pidfile_read_identity("
+)
+pidfile_signal_body = c_function_body(pidfile_source, "process_pidfile_signal(")
+for identity_failure_body in (pidfile_read_identity_body, pidfile_signal_body):
+    compact_identity_failure_body = " ".join(identity_failure_body.split())
+    assert "int saved_errno = errno;" in identity_failure_body or "saved_errno = errno;" in identity_failure_body
+    assert "saved_errno = saved_errno > 0 ? saved_errno : EIO;" in compact_identity_failure_body
+    assert "errno = saved_errno;" in compact_identity_failure_body
+assert "saved_errno = state == PROCESS_PRESENCE_UNKNOWN ? EIO : ESRCH;" not in pidfile_source
 assert "process_pidfile_write" in pidfile_header
 assert "process_pidfile_signal" in pidfile_header
 

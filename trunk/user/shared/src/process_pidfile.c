@@ -229,7 +229,11 @@ process_pidfile_read_identity(const char *path, const char *process_name,
 		}
 		state = process_identity_validate(process_name, &snapshot.items[i]);
 		if (state != PROCESS_PRESENCE_RUNNING) {
-			int saved_errno = state == PROCESS_PRESENCE_ABSENT ? ESRCH : EIO;
+			int saved_errno = errno;
+			if (state == PROCESS_PRESENCE_UNKNOWN)
+				saved_errno = saved_errno > 0 ? saved_errno : EIO;
+			else
+				saved_errno = ESRCH;
 			process_snapshot_release(&snapshot);
 			errno = saved_errno;
 			return state == PROCESS_PRESENCE_ABSENT ? PROCESS_PRESENCE_ABSENT :
@@ -363,7 +367,11 @@ process_pidfile_signal(const char *path, const char *process_name, int sig)
 		}
 		state = process_identity_validate(process_name, &snapshot.items[i]);
 		if (state != PROCESS_PRESENCE_RUNNING) {
-			saved_errno = state == PROCESS_PRESENCE_UNKNOWN ? EIO : ESRCH;
+			saved_errno = errno;
+			if (state == PROCESS_PRESENCE_UNKNOWN)
+				saved_errno = saved_errno > 0 ? saved_errno : EIO;
+			else
+				saved_errno = ESRCH;
 			process_snapshot_release(&snapshot);
 			errno = saved_errno;
 			return -1;
