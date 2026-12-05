@@ -29,6 +29,7 @@ on:
       - "trunk/user/rc/src/ralink.c"
       - ".github/workflows/eeprom-mtd-read-policy.yml"
       - "scripts/check_eeprom_mtd_read_policy.py"
+      - "trunk/user/shared/src/include/ralink_priv.h"
       - "trunk/linux-4.4.x/drivers/net/wireless/mediatek/mt76x2/common/cmm_txbf.c"
       - "trunk/linux-4.4.x/drivers/net/wireless/mediatek/mt76x2/common/cmm_txbf_cal.c"
       - "trunk/user/rc/src/common_ex.c"

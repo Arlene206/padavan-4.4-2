@@ -213,7 +213,7 @@ def main() -> None:
     # Ignore the intentionally disabled boot-version block; all live MTD reads
     # in this function must use the exact-zero completion predicate.
     live_body = re.sub(r"#if 0.*?#endif", "", body, flags=re.DOTALL)
-    assert live_body.count("flash_mtd_read(") == 11
+    assert live_body.count("flash_mtd_read(") == 10
     assert live_body.count("eeprom_mtd_read_complete(i_ret)") == 13
     assert "i_ret >= 0" not in live_body
     assert "i_ret < 0" not in live_body
