@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Keep the RAETH architecture parser's success return inside its function
+
+- Immediate review of commit `def54c1219002a044f299c8d4621d3e9a7037320` found the new `return 0;` was inserted after the old `raeth_arch_setting()` closing brace. This was a source-construction error, not a CI-reported diagnosis; fix the brace boundary before relying on its exact-head checks.
+- Move the success return before the parser's closing brace. The previous exact-head runs were still pending when the correction was made; check both the original tip and corrected tip separately. The frozen backup remains untouched.
+
 ## 2026-12-05 UTC — Reject missing or invalid Device Tree PHY addresses before MDIO setup
 
 - Four external-PHY auto-negotiation branches in `raeth_arch_setting()` ignored the return value from `of_property_read_u32()`, then copied an uninitialized local into the global PHY address. A missing property could select arbitrary MDIO PHY state.

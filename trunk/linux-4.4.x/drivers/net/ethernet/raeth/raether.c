@@ -3692,8 +3692,6 @@ int raeth_arch_setting(struct END_DEVICE *ei_local, struct platform_device *pdev
 	} else {
 		pr_info("GE2 no connect\n");
 	}
-}
-
 	return 0;
 }
 
