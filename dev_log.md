@@ -1,3 +1,15 @@
+## 2026-12-05 UTC — Restore Shadowsocks cold-boot startup and reconcile DDNS restart contracts
+
+- `start_services_once()` did not call the Shadowsocks start entrypoint even when `APP_SHADOWSOCKS` was built in; the package installs `/usr/bin/shadowsocks.sh`, and RC already exposes its runtime restart lifecycle. Add an `APP_SHADOWSOCKS`-guarded boot call through `start_ss_for_firmware_restore()`, log a nonzero result and aggregate it into the existing startup status. That wrapper preserves valid local-SOCKS-only deployments when no global node is selected. Production fix: `95e3d3e480afa05aaeed5aafcc6ae0e8b996ee8a`.
+- The first Shadowsocks source-contract run failed only on a whitespace-sensitive checker assertion; subsequent checker-only attempts still disagreed about whether whitespace was normalized. The current checker normalizes the extracted C block with `" ".join(split())`; exact-head Shadowsocks workflow #47495439691 PASS on main `0f7513967575b1c164943cf596fb1533a3703cbf`. Startup status, DNSMasq cleanup, process lifecycle, Adblock and ROMFS integration steps all passed.
+- WAN/DNSMasq DDNS checks failed on source SHA `95e3d3e` because the checkers still expected selector reads inline in PID 1 dispatch. The real implementation has already moved AP-mode and enable reads into checked callbacks under the `restart_ddns()` lifecycle lock. Updated the WAN source checker and DNSMasq workflow contract to validate that adapter and its no-side-effect error regression; also made the inline C function extractor skip forward declarations. Test-only commit `57630e3d845c02d2dcf7e6fd1ab8acc8f0f4567b`.
+- Exact SHA `57630e3d845c02d2dcf7e6fd1ab8acc8f0f4567b`: DNSMasq lifecycle #47495375062 PASS; WAN route status #47495375069 PASS; AI handoff contract #47495375060 PASS; workflow file-size guard #47495375126 PASS. The original failed runs #47494890152 and #47494890098 are superseded by these exact-head reruns.
+- Main at this checkpoint: `0f7513967575b1c164943cf596fb1533a3703cbf`. Backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and was not modified. XY-C1 #47494890324 is still running on production-source SHA `95e3d3e`; Build was IN_PROGRESS, TRX verification and artifact upload PENDING at last poll. Firmware L3 is not yet claimed; physical-router L4 remains NOT VERIFIED.
+
+Next: poll XY-C1 #47494890324 on `95e3d3e480afa05aaeed5aafcc6ae0e8b996ee8a`. Once its Build/TRX/artifact steps are settled, continue with a distinct caller-backed P1/P2 defect; do not reopen the closed DDNS or Shadowsocks slices without new evidence.
+
+---
+
 ## 2026-12-05 UTC — Serialize the complete HTTPD NVRAM backup snapshot
 
 - A final review of the new checked-read backup path found that each `nvram_get_checked()` took and released the shared NVRAM lock independently. A multi-key UI apply/update could therefore interleave between reads and produce a syntactically valid but mixed-generation configuration backup even though every individual read succeeded.

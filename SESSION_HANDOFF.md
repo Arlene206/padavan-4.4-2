@@ -4,36 +4,36 @@ Continue autonomous main-only engineering with caller-backed fixes, focused regr
 
 ## Current repository state
 
-- Main code checkpoint before this handoff-only commit: `58074e12d20b0530228c92162d811b62534e6287`. The newest product-source baseline is `3045195c2148c4d062dfb5fa4d8e5577ec078c3b`; later commits `740a780` and `58074e1` update validation contracts only. The frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must remain read-only.
-- New AliDDNS P1 correction: `trunk/user/aliddns/aliddns.sh` now treats `stop` and read-only `status` as config-free actions. Previously STOP read `aliddns_enable` and, when enabled, fetched credentials/domain/interval/retry values before reaching the lock; an unrelated NVRAM backend error could prevent a running keeper from being stopped. Start/restart/check/keep retain checked configuration bootstrap. The existing serialized exact-PID TERM/KILL/postcondition stop path is unchanged. Source/test commit: `7a71822b523cc4f13087cbc4020a5c94a3fdd7ea`.
-- AliDDNS lifecycle host regression, all existing transport/IPv4/IPv6/DNS/custom-script/CA/HMAC tests and the source-contract checker PASS on exact validation SHA `740a78011131046ce80edaee288cd96a1bb5b6b9`, run #47492396008. The first descendant run #47492276364 failed only because the checker still searched for the old status-only `initconfig` gate; commit `740a780` updates that source marker. The earlier run #47492219990 was cancelled by the next push and is not evidence.
-- HTTPD MFP requeue/monopolize product correction at `3045195c2148c4d062dfb5fa4d8e5577ec078c3b`: temporary NVRAM write status is checked before the U2EC FIFO action, and one-byte FIFO write/open failures are logged. The HTTPD workflow's inline sink allowlist still expected direct `nvram_set_temp()`; commit `58074e12d20b0530228c92162d811b62534e6287` updates that contract to the checked temporary-write helper. Exact HTTPD Authentication/Security #47492527182 on `58074e1` PASS; the initial stale-checker failure was #47492330814 on `3045195c`. AI handoff #47492527210 and workflow file-size guard #47492527150 also PASS on `58074e1`.
-- Other exact checks on product-source SHA `3045195c`: NVRAM transaction boundary #47492330802 PASS; Process lifecycle #47492330809 PASS; Process inventory/fail-closed #47492330860 PASS; FRP asynchronous startup #47492330780 PASS; Inadyn fail-closed lifecycle #47492330808 PASS; WAN sysfs byte counter #47492330778 PASS; AdGuardHome config security #47492330805 PASS; HTTPD shared-file/command safety #47492330843 PASS; USB storage hotplug #47492330821 PASS; AliyunDrive WebDAV lifecycle #47492331004 PASS.
-- XY-C1 Firmware Validation #47492330810 is attached to exact production-source SHA `3045195c`: Build XY-C1 was IN_PROGRESS at last poll; TRX verification and artifact upload were PENDING. Do not claim L3 until Build, TRX and artifact all succeed on this same run/SHA. Older XY-C1 #47492220044 on `7a71822` was also still building; prefer #47492330810 because it includes the later HTTPD product change. XY-C1 #47491556424 on `842e631` did pass Build/TRX/artifact but predates the AliDDNS and MFP source changes, so it is historical only.
-- USB storage stability #47491741085 PASS on `7485b503`. Physical-router L4 remains NOT VERIFIED.
+- Current main: `0f7513967575b1c164943cf596fb1533a3703cbf`. Latest product-source checkpoint: `95e3d3e480afa05aaeed5aafcc6ae0e8b996ee8a`; subsequent commits through main are test/workflow or continuity updates, not production-code changes. The frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must stay untouched.
+- Shadowsocks cold-boot integration: `start_services_once()` previously had no normal-boot call to `start_ss()` or the firmware-restore-compatible wrapper, even though the build installs the service and RC exposes its restart lifecycle. Added an `APP_SHADOWSOCKS`-guarded `start_ss_for_firmware_restore()` invocation, startup failure logging and first-error aggregation. This preserves the supported local-SOCKS-only case instead of treating an absent global node as fatal. Production commit: `95e3d3e480afa05aaeed5aafcc6ae0e8b996ee8a`.
+- Shadowsocks exact-host regression: `Shadowsocks proxy process lifecycle regression` #47495439691 PASS on current main `0f7513967575b1c164943cf596fb1533a3703cbf`. Shell syntax, start/shutdown status, DNSMasq directive cleanup, bounded process lifecycle, Adblock publication and source/ROMFS integration all PASS. Earlier failures #47494890209 and #47495314670 were stale source-contract formatting expectations; the production shell regressions passed, and the normalized source assertion is now green.
+- DDNS check repair: the implementation intentionally moved selector reads from the PID 1 notification branch into `restart_ddns()`, where AP mode and enable-state callbacks execute under one lifecycle lock. Both the WAN checker and DNSMasq workflow still expected the previous inline `nvram_get_checked()`/status branching. Updated them to verify the locked adapter, checked callbacks, RC result aggregation and existing no-side-effect-on-read-error C regression; also fixed the DNSMasq inline C-function extractor to skip forward declarations. Atomic test-only commit: `57630e3d845c02d2dcf7e6fd1ab8acc8f0f4567b`.
+- DDNS exact-head verification on `57630e3d845c02d2dcf7e6fd1ab8acc8f0f4567b`: DNSMasq lifecycle #47495375062 PASS; WAN route status #47495375069 PASS; AI handoff contract #47495375060 PASS; workflow file-size guard #47495375126 PASS. The earlier failures #47494890098 (WAN checker) and #47494890152 (DNSMasq inline checker) were stale assertions, not runtime DDNS regressions.
+- Exact production-source XY-C1 validation #47494890324 is running on `95e3d3e480afa05aaeed5aafcc6ae0e8b996ee8a`. At the last poll, Build XY-C1 was IN_PROGRESS and TRX verification/artifact upload were PENDING. The later main descendants modify only checks/continuity, so this run covers the current production source. Do not claim firmware L3 until Build, TRX verification and artifact upload all succeed on that run/SHA.
+- Physical router/hardware L4 remains NOT VERIFIED. No hardware test has been performed.
 
 ## Active task
 
-1. Poll XY-C1 #47492330810 on exact SHA `3045195c2148c4d062dfb5fa4d8e5577ec078c3b`; inspect the Build, TRX and artifact steps. If any step fails, inspect its job log and fix the underlying issue. The product source has not changed after this SHA; subsequent commits are validation/handoff-only.
-2. No need to wait on unrelated pending builds before continuing independent work. Continue with a new caller-backed P1/P2 finding only; closed service-lifecycle, NVRAM, USB and wireless slices must not be re-audited without new evidence.
-3. Keep `backup/pre-plugin-overhaul-2026-11-14` untouched. Keep physical-router L4 explicitly unverified.
+1. Poll XY-C1 #47494890324 on exact production-source SHA `95e3d3e480afa05aaeed5aafcc6ae0e8b996ee8a`; verify Build, TRX and artifact steps. If Build fails, inspect logs and fix the actual production-build issue; do not call an ancestor build equivalent.
+2. Proceed with a distinct, caller-backed defect from the active roadmap without re-auditing completed DDNS restart and Shadowsocks lifecycle slices. The DDNS locked-restart and Shadowsocks boot integration checks above are closed at L2.
+3. Keep the frozen backup unchanged and keep hardware L4 explicitly unverified.
 
 ## Verification boundary
 
-- AliDDNS: host/CI L2 PASS on `740a78011131046ce80edaee288cd96a1bb5b6b9`; includes production fix from `7a71822`.
-- HTTPD MFP NVRAM/FIFO: HTTPD host/source/workflow L2 PASS on `58074e12d20b0530228c92162d811b62534e6287`; includes production change from `3045195`.
-- NVRAM, Process, FRP, Inadyn, WAN, AdGuardHome, HTTPD shared-file and USB hotplug checks: PASS on `3045195` as listed above.
-- XY-C1 L3: PENDING on `3045195`, run #47492330810 (Build in progress; TRX/artifact pending).
+- Shadowsocks: exact-head host/source/workflow L2 PASS on `0f7513967575b1c164943cf596fb1533a3703cbf`, run #47495439691; production change is in `95e3d3e`.
+- DDNS restart and related WAN/DNSMasq contracts: exact SHA `57630e3d845c02d2dcf7e6fd1ab8acc8f0f4567b`, runs #47495375062 and #47495375069 PASS.
+- AI handoff and workflow-size guards: exact SHA `57630e3d845c02d2dcf7e6fd1ab8acc8f0f4567b`, runs #47495375060 and #47495375126 PASS. The current documentation update requires a new exact-head AI handoff run.
+- XY-C1 L3: PENDING on source SHA `95e3d3e480afa05aaeed5aafcc6ae0e8b996ee8a`, run #47494890324 (Build in progress; TRX/artifact pending at last check).
 - Frozen backup: unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 - Physical router / hardware L4: NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
-Before ending, compare live main, exact-head Actions, test baseline and validation gaps. Do not create follow-up documentation-only commits solely to rewrite completed CI results into this file.
+Before ending, compare live main, exact-head Actions, source baseline and remaining validation gaps. Never report a commit, test, CI result, firmware image or hardware validation unless its exact evidence exists.
 
 ## Exact first action for the next GPT
 
-Poll XY-C1 run #47492330810 on SHA `3045195c2148c4d062dfb5fa4d8e5577ec078c3b`; confirm Build, TRX verification and artifact upload. If still pending, proceed with a distinct caller-backed source defect without waiting.
+Poll XY-C1 run #47494890324 on production-source SHA `95e3d3e480afa05aaeed5aafcc6ae0e8b996ee8a`; confirm Build, TRX verification and uploaded artifact. If still pending, continue an independent caller-backed task rather than waiting.
 
 ## Historical note
 
