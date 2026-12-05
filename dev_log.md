@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Recheck PID ownership after pidof inventory generation validation
+
+- The AliyunDrive procfs fallback brackets PID-generation validation with owner reads, but review found the same PID-reuse boundary remained in the successful pidof reconciliation pass: it checked owner UID before executable identity and a second starttime read, then published the snapshot without a final UID read.
+- Added a final numeric owner check after the second stable-starttime read for every pidof-visible PID. A PID recycled by a different UID during that validation now makes the complete inventory UNKNOWN rather than eligible for signaling or duplicate-start suppression.
+- Added a synthetic procfs regression with a persistent counter across command substitutions: the first four owner reads report the expected UID and the final post-generation read reports a foreign UID. The lifecycle checker pins the final UID check after the starttime comparison. Exact-head AliyunDrive lifecycle, process inventory and XY-C1 Build/TRX/artifact remain required.
+
 ## 2026-12-05 UTC — Make AliyunDrive UID-race fixture survive command substitution
 
 - Exact AliyunDrive lifecycle #47559493139 on `aa7ab8188bf18fd260a922b265e6b6082a1b77aa` passed launcher syntax and bundled MIPSel QEMU compatibility, then the new owner-change regression was accepted unexpectedly. The production recheck is present; the test stub incremented a shell variable inside `$(stat ...)`, which runs in a subshell, so its counter reset on every UID lookup and both reads returned the initial owner.

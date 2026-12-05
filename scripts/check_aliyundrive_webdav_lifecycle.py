@@ -292,6 +292,9 @@ require("TEST_PIDOF_MODE=partial-success" in test and
         'test_uid_reads=$(command cat "$TEST_PROCESS_UID_READS_FILE")' in test and
         '"$TEST_PROCESS_UID_READS_FILE"' in test and
         "procfs owner change during PID generation validation" in test and
+        "TEST_PRIMARY_PROCESS_UID_MODE=foreign-after-fourth" in test and
+        'test_primary_uid_reads=$(command cat "$TEST_PRIMARY_PROCESS_UID_READS_FILE")' in test and
+        "AliyunDrive pidof owner-change/PID-reuse regression: PASS" in test and
         "same-binary process with a renamed comm" in test and
         "TEST_ALLOW_SECOND_PID=1" in test and
         "23456:654321" in test and
@@ -337,6 +340,11 @@ require('ald_process_pids=' in process_state and
         'for ald_scan_identity in $ald_proc_exe_identities; do' in process_state and
         'ald_check_identity in $ald_validated_pids' in process_state and
         'ald_check_starttime' in process_state and
+        'ald_check_final_uid=$(stat -c %u "$ALD_PROC_ROOT/$ald_check_pid" 2>/dev/null)' in process_state and
+        '[ "$ald_check_final_uid" = "$ald_expected_uid" ] || return 2' in process_state and
+        process_state.index('[ "$ald_pid_starttime" = "$ald_check_starttime" ] || return 2') <
+            process_state.index('ald_check_final_uid=$(stat -c %u') <
+            process_state.index('ald_process_pids=$ald_validated_pids') and
         'case "$ald_check_expected_exe" in' in process_state,
         "process inventory must publish only a complete PID set after UID/executable validation")
 

@@ -162,10 +162,13 @@ TEST_EXE_IDENTITY_MODE=valid
 TEST_PROCESS_UID_MODE=owner
 TEST_SECOND_PROCESS_UID_MODE=inherit
 TEST_PROCESS_UID_READS_FILE="$TEST_DIR/proc-uid-reads"
+TEST_PRIMARY_PROCESS_UID_MODE=inherit
+TEST_PRIMARY_PROCESS_UID_READS_FILE="$TEST_DIR/proc-primary-uid-reads"
 TEST_PROC_STAT_MODE=valid
 TEST_PROC_STAT_READS_FILE="$TEST_DIR/proc-stat-reads"
 printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
 printf '0\n' > "$TEST_PROCESS_UID_READS_FILE"
+printf '0\n' > "$TEST_PRIMARY_PROCESS_UID_READS_FILE"
 TEST_EXPECTED_UID=$(id -u)
 TEST_FOREIGN_UID=$((TEST_EXPECTED_UID + 1))
 export ALD_WORK_DIR TEST_UMASK_LOG
@@ -178,6 +181,26 @@ stat() {
      [ "$2" = "%u" ] &&
      { [ "$3" = "$ALD_PROC_ROOT/12345" ] || [ "$3" = "$ALD_PROC_ROOT/23456" ]; }; then
     ald_test_process_uid_mode=$TEST_PROCESS_UID_MODE
+    if [ "$3" = "$ALD_PROC_ROOT/12345" ]; then
+      case "$TEST_PRIMARY_PROCESS_UID_MODE" in
+        inherit) ;;
+        foreign-after-fourth)
+          test_primary_uid_reads=$(command cat "$TEST_PRIMARY_PROCESS_UID_READS_FILE") || return 1
+          case "$test_primary_uid_reads" in
+            ''|*[!0-9]*) return 2 ;;
+          esac
+          test_primary_uid_reads=$((test_primary_uid_reads + 1))
+          printf '%s\n' "$test_primary_uid_reads" > "$TEST_PRIMARY_PROCESS_UID_READS_FILE" || return 1
+          if [ "$test_primary_uid_reads" -le 4 ]; then
+            printf '%s\n' "$TEST_EXPECTED_UID"
+          else
+            printf '%s\n' "$TEST_FOREIGN_UID"
+          fi
+          return 0
+          ;;
+        *) return 2 ;;
+      esac
+    fi
     if [ "$3" = "$ALD_PROC_ROOT/23456" ]; then
       case "$TEST_SECOND_PROCESS_UID_MODE" in
         inherit) ;;
@@ -494,7 +517,26 @@ TEST_PROCESS_UID_MODE=owner
 TEST_SECOND_PROCESS_UID_MODE=inherit
 printf '0\n' > "$TEST_PROCESS_UID_READS_FILE"
 TEST_SECOND_EXE_IDENTITY_MODE=valid
+TEST_PRIMARY_PROCESS_UID_MODE=foreign-after-fourth
+printf '0\n' > "$TEST_PRIMARY_PROCESS_UID_READS_FILE"
 TEST_PIDOF_MODE=partial-success
+TEST_PROC_STAT_MODE=valid
+TEST_EXE_IDENTITY_MODE=valid
+printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
+if ald_process_state; then
+  echo "FAIL: pidof inventory accepted a PID whose owner changed during final generation validation" >&2
+  exit 1
+else
+  TEST_STATE_STATUS=$?
+fi
+[ "$TEST_STATE_STATUS" -eq 2 ] &&
+[ "$(command cat "$TEST_PRIMARY_PROCESS_UID_READS_FILE")" -eq 5 ] || {
+  echo "FAIL: pidof owner change was not rejected after final starttime validation" >&2
+  exit 1
+}
+echo "AliyunDrive pidof owner-change/PID-reuse regression: PASS"
+TEST_PRIMARY_PROCESS_UID_MODE=inherit
+printf '0\n' > "$TEST_PRIMARY_PROCESS_UID_READS_FILE"
 
 TEST_TERM_COUNT=0
 TEST_KILL_COUNT=0

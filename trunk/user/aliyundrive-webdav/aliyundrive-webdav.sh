@@ -210,6 +210,14 @@ ald_process_state() {
         [ "$ald_check_actual_exe" = "$ald_check_expected_exe" ] || return 2
         ald_read_pid_starttime "$ald_check_pid" || return 2
         [ "$ald_pid_starttime" = "$ald_check_starttime" ] || return 2
+        # Recheck ownership after the generation-stability pair. A PID may
+        # be recycled by another UID between the preceding owner read and
+        # the final starttime read.
+        ald_check_final_uid=$(stat -c %u "$ALD_PROC_ROOT/$ald_check_pid" 2>/dev/null) || return 2
+        case "$ald_check_final_uid" in
+          ''|*[!0123456789]*) return 2 ;;
+        esac
+        [ "$ald_check_final_uid" = "$ald_expected_uid" ] || return 2
       done
 
       # Merge the procfs-discovered subset with pidof-visible processes.
