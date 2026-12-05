@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Trigger XY-C1 builds for Ralink policy header changes
+
+- The XY-C1 firmware workflow watched ralink.c and the Ralink config-file header but omitted ralink_config_mode_policy.h, even though ralink.c includes this policy header and its static-inline logic is compiled into rc.
+- Add the production policy header to the workflow path filter. The workflow file itself is already watched, so this correction also queues an exact-head firmware validation for the current ACL hardening.
+- Ralink host regressions are tracked separately by the Ralink configuration workflow. Hardware/router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Clear partial ACL output on invalid MAC digits
 
 - Exact Ralink configuration run #47498052144 on SHA 11d9976d909e7b97daa525095e7ad2a7a2487b41 compiled the policy but exposed a regression in the new malformed-MAC test: the helper stopped at an invalid nibble while leaving the already formatted prefix in the output buffer.
