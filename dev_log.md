@@ -1,3 +1,12 @@
+## 2026-12-05 UTC — Correct Process lifecycle contract for status-returning AdGuardHome startup
+
+- The exact-source Process workflow #47485782923 on `bfa1b32d4375e77bc51a95a5bf6cbed482097594` passed its first 82 steps, then failed in `scripts/check_optional_app_start_status.py`: the checker grouped `start_adguardhome()` with legacy void wrappers and searched for `return;`, but production correctly returns `config_status` on checked-read failure and `0` when disabled.
+- Restrict the void-return expectation to DDNS.to and Adbyby. AdGuardHome remains in the int-returning status-propagation branch, which requires the checked error return and disabled no-op return. No product C behavior changes.
+- The Process workflow already invokes this checker and includes the checker path identically in push and pull_request filters. Validation on the exact checker-fix SHA is pending; the prior current-source Process run #47486269804 was already in progress before this correction.
+- This commit is a validation repair for a concrete failed gate, not a standalone documentation refresh: checker, live handoff and one dev-log record are updated together. Product source unchanged.
+
+---
+
 ## 2026-12-05 UTC — Start enabled AliyunDrive WebDAV during normal boot
 
 - Parent main SHA: `80bb1c4c9035397c9c4d7394612a4a65630abfad`. WireGuard normal-boot workflow #47485782745 / job #145566981300 passed on production SHA `bfa1b32d4375e77bc51a95a5bf6cbed482097594`; SQM lifecycle #47485868818 / job #145567248353 passed on checker/docs descendant `80bb1c4c9035397c9c4d7394612a4a65630abfad`; NVRAM audit #47485782738 / job #145567046007 passed on the same production source.

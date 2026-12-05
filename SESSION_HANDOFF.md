@@ -1,36 +1,37 @@
 # Cross-session execution mandate
 
-Continue autonomous main-only development with caller-backed source fixes, focused regression tests, complete-tree atomic commits and expected-SHA non-force ref updates. Recovery is complete; do not repeat prior wireless/WAN audits. Preserve the frozen backup permanently.
+Continue autonomous main-only engineering with caller-backed source fixes, focused regressions, complete-tree atomic commits and expected-SHA non-force updates. Preserve the frozen backup permanently. Do not repeat completed subsystem audits.
 
 ## Current repository state
 
-- Production source `bfa1b32d4375e77bc51a95a5bf6cbed482097594` includes enabled WireGuard and SQM normal-boot starts. WireGuard lifecycle #47485782745 / job #145566981300 PASSED on that source. SQM lifecycle #47485868818 / job #145567248353 PASSED on checker/docs descendant `80bb1c4c9035397c9c4d7394612a4a65630abfad`; production source was unchanged. NVRAM audit #47485782738 / job #145567046007 PASSED on `bfa1b32`.
-- XY-C1 firmware #47485782878 on `bfa1b32` remains IN_PROGRESS at Build XY-C1; TRX verification and artifact upload pending. No L3 claim for WireGuard/SQM production source yet.
-- This slice fixes a third boot omission: enabled AliyunDrive WebDAV had a checked `start_aldriver()` wrapper and no package init hook, but no ordinary boot caller. A guarded `APP_ALDRIVER` call is being added after WAN setup with status aggregation.
-- Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only only. Physical router/WAN/VPN/SQM/WebDAV L4 remains NOT VERIFIED.
+- Current main before this validation repair: `f5829e467fe4656d986958933e78c2d83f39fb69`. It includes enabled WireGuard, SQM and AliyunDrive WebDAV normal-boot starts in `start_services_once()`, each behind its `APP_*` guard and folded into the first-error startup aggregate.
+- WireGuard lifecycle #47486269908 PASS and SQM lifecycle #47486269887 PASS on the current production source tree. AliyunDrive lifecycle #47486269970 and XY-C1 firmware #47486269839 were running; the latter is the required target validation for the production source containing all three boot integrations.
+- Process lifecycle #47485782923 exposed a source-contract defect: `start_adguardhome()` is intentionally status-returning (`int`), but `scripts/check_optional_app_start_status.py` grouped it with legacy void wrappers and searched for `return;`. The failure is a stale checker assertion, not evidence of a production C defect. The same checker is wired into the Process workflow and its path is present in both push and pull_request filters.
+- Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only only. Physical router service L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Verify AliyunDrive WebDAV lifecycle workflow on the exact source commit: QEMU binary probe, lifecycle tests, early private lock provisioning and updated RC boot contract.
-2. Poll XY-C1 #47485782878 on production source `bfa1b32d4375e77bc51a95a5bf6cbed482097594` through Build, TRX and artifact upload.
-3. Recheck WireGuard and SQM exact-head workflow lineage. Inspect job logs for any failure.
-4. Continue distinct caller-backed P1 service/network work once validation gates are satisfied; don't repeat AdGuardHome, WireGuard, SQM, WAN or Shadowsocks corrections.
+1. Re-run Process lifecycle on the checker-fix commit and confirm the corrected AdGuardHome int-return contract, then inspect any subsequent failing step from its exact job log.
+2. Finish / inspect AliyunDrive workflow #47486269970 and XY-C1 firmware #47486269839 for the production source `f5829e467fe4656d986958933e78c2d83f39fb69`; require Build, TRX and artifact upload to pass on that same SHA before claiming L3.
+3. Reconcile remaining exact-head Actions for the current source and repair genuine failures without weakening coverage.
+4. After these gates, continue the next distinct caller-backed P1 service/network defect from the roadmap; do not repeat AdGuardHome, WireGuard, SQM, AliyunDrive or prior WAN/PPP fixes.
 
 ## Verification boundary
 
-- Exact `0039b2609c0767fd4d60ba75b896d3d9f511c4d7`: Shadowsocks #47485184148 PASS; AI handoff #47485184145 PASS; MiniUPnP UDP #47485184176 PASS; MiniUPnP NFQUEUE #47485184186 PASS; MiniUPnP bounds #47485184174 PASS; 802.1x #47485184141 PASS.
-- Production `bfa1b32d4375e77bc51a95a5bf6cbed482097594`: WireGuard #47485782745 PASS; NVRAM audit #47485782738 PASS; XY-C1 #47485782878 in progress at Build XY-C1.
-- Checker/docs descendant `80bb1c4c9035397c9c4d7394612a4a65630abfad`: SQM workflow #47485868818 PASS including state inspection, startup rollback, stop cleanup and boot source contract.
-- New AliyunDrive boot wiring: exact-head CI pending.
-- Physical router service L4: NOT VERIFIED.
+- WireGuard lifecycle #47486269908: PASS on `f5829e467fe4656d986958933e78c2d83f39fb69`.
+- SQM QoS normal-boot/lifecycle #47486269887: PASS on `f5829e467fe4656d986958933e78c2d83f39fb69`.
+- AliyunDrive WebDAV lifecycle #47486269970: IN_PROGRESS at last observation.
+- XY-C1 firmware #47486269839: IN_PROGRESS at last observation; Build XY-C1 running, TRX verification and artifact upload not yet complete.
+- Process lifecycle #47485782923 on `bfa1b32d4375e77bc51a95a5bf6cbed482097594`: FAILED at step 83 in `check_optional_app_start_status.py`; first 82 steps passed. Root cause and precise stale assertion are described above. The current-source Process run #47486269804 was in progress before this checker correction; this commit triggers the authoritative rerun.
+- Router / physical-device L4: NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
-Before ending, compare live refs, exact-head Actions, source/test baseline, validation gaps and first action. Avoid status-only commits when handoff remains accurate.
+Before ending, compare live main, exact-head Actions, source/test baseline, validation gaps and the precise first action for the next session. Avoid status-only commits if the handoff remains accurate.
 
 ## Exact first action for the next GPT
 
-Fetch current main and exact-head Actions. Confirm AliyunDrive WebDAV boot integration and XY-C1 Build/TRX/artifact gates on the same production source SHA. Preserve frozen backup; physical L4 stays NOT VERIFIED.
+Fetch live main and exact-head push Actions. Confirm the Process checker repair, AliyunDrive lifecycle and XY-C1 Build/TRX/artifact results on their exact SHAs. Preserve the frozen backup; keep physical L4 marked NOT VERIFIED.
 
 ## Historical note
 
