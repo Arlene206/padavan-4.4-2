@@ -1,28 +1,28 @@
-# Current handoff — 2026-12-05 UTC (finish PID 1 SSH dual-backend checker)
+# Current handoff — 2026-12-05 UTC (finish PID 1 restart dispatcher static contract)
 
 ## Repository state
 
-- Repository `Arlene206/padavan-4.4-2`; parent main before this checker follow-up: `8118933795e185017cc58a12a822aac401709715`.
+- Repository `Arlene206/padavan-4.4-2`; parent main before this checker repair: `5b5cac1c132b7f30ab84446dc5d21d3ed0630f78`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
-- Exact Process workflow #47536397281 and Process lifecycle inventory #47536397337 were running on `8118933795e185017cc58a12a822aac401709715`; XY-C1 #47536397383 was running on that same source SHA. The preceding procps argv0 reset at `230139b058d09540c98972d4210937a5dbe08c44` passed Process and XY-C1 Build/TRX/artifact; L3 applies only to that older source SHA.
-- Owner SSH dual-backend implementation `ec96288b1f03b37470b48d986419c348eb06081c` passed dedicated SSH rollback and AI checks. PID 1 notification workflow #47536171871 on `f4b78d58f446cb2a1b7f6f5827bf67d5e051db4b` passed the new SSH dual-backend source assertions but failed later in its generic restart-dispatch loop: it still required every service restart body to return `start_<name>()`. SSH intentionally uses `restart_sshd_unlocked()` to coordinate both backends and firewall reconciliation, then returns `start_status`.
-- This commit adds the SSH-specific restart-loop branch checking safe stop gating, mode-selected start, firewall refresh and status propagation. It changes only PID 1 workflow assertions and handoff/devlog.
+- The PID 1 notification workflow #47536583071 on `5b5cac1c132b7f30ab84446dc5d21d3ed0630f78` passed the new SSH dual-backend checks, then failed at the generic restart dispatch for `restart_zerotier()`. The workflow's list includes ZeroTier but its branch still assumed every unhandled service returned `start_<name>()`; production ZeroTier deliberately delegates the whole transaction to `eval("/usr/bin/zerotier.sh", "restart")` under its lifecycle lock.
+- This follow-up adds an explicit ZeroTier restart contract and removes an unreachable SSH branch from that generic loop. SSH-specific dual-backend lock/restart assertions remain in the dedicated block above.
+- Exact Process lifecycle/inventory #47536397281 and #47536397337 PASS on production SHA `8118933795e185017cc58a12a822aac401709715`. XY-C1 #47536397383 was still IN_PROGRESS at last poll. The same production SHA includes the cmdline-across-exec fix; its exact host suite passed, firmware L3 pending XY-C1.
 
-## Current process identity slice
+## Current process identity work
 
-- `8118933795e185017cc58a12a822aac401709715` brackets the exact cmdline snapshot across same-PID `exec`: saves initial bytes, re-reads `/proc/PID/cmdline`, and returns UNKNOWN/EAGAIN if length/content changed before final stat generation verification. Regression mutates argv on the second read while PID, comm and starttime remain stable.
-- Exact Process/Inventory and XY-C1 Actions for `8118933` were still running at last poll; inspect their exact-head logs before further production changes.
+- `proc_read_identity()` now preserves the first cmdline bytes and compares a second read before the final stat PID-generation check. An exec with unchanged PID, comm and starttime cannot inherit stale argv identity. The regression mutates argv on the second read and expects UNKNOWN/EAGAIN.
+- The new source is committed at `8118933795e185017cc58a12a822aac401709715`; Process host and inventory workflows PASS; no L3 claim until exact-source XY-C1 Build/TRX/artifact all pass.
 
 ## First action for next session
 
-1. Inspect PID 1 notification workflow for this checker fix and exact Process/XY-C1 Actions for `8118933`.
-2. Diagnose any first failed assertion/compiler/sanitizer output; preserve dual-backend stop/restart invariants and exact cmdline comparison.
-3. Continue another caller-backed reliability defect while independent Actions are pending. Keep the backup read-only.
+1. Check the PID 1 notification workflow triggered by this commit and exact XY-C1 #47536397383.
+2. Inspect any first failing static assertion/job log and update only the stale contract, not production behavior.
+3. Continue a distinct, caller-backed P1 defect after exact statuses are classified. Keep backup read-only.
 
 ## Rules
 
-- Complete blobs → one tree → one commit → fast-forward `main` with `force:false` and `expected_sha`. Never force-push, create branches/PRs or mutate the frozen backup.
-- PENDING is not PASS. Firmware L3 requires Build, TRX verification and artifact upload on one exact production-source SHA; physical-router L4 remains NOT VERIFIED.
+- Complete blobs → one tree → one commit → fast-forward `main` with `force:false` and `expected_sha`. No force-push, branches/PRs or backup mutation.
+- PENDING is not PASS. Firmware L3 requires Build, TRX verification and artifact upload on one exact source SHA; physical-router L4 remains NOT VERIFIED.
 
 ---
 

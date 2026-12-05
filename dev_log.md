@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Add the existing ZeroTier restart delegation to PID 1 checker
+
+- PID 1 notification run #47536583071 on `5b5cac1c132b7f30ab84446dc5d21d3ed0630f78` passed the SSH dual-backend checks and SSH-specific restart wrapper, then failed on the next generic restart-dispatch assertion.
+- The restart list also includes ZeroTier, whose public `restart_zerotier()` intentionally delegates to the lock-owning shell command `eval("/usr/bin/zerotier.sh","restart")`, rather than calling `start_zerotier()`. The static checker lacked this existing special case and incorrectly fell through to the one-call restart rule.
+- Added an explicit ZeroTier restart assertion for the shell transaction and forbade the old `return start_zerotier()` fallback. Removed the unreachable SSH branch from this list; the full SSH dual-backend restart contract is checked separately.
+- Process inventory/lifecycle on `8118933795e185017cc58a12a822aac401709715` passed; XY-C1 #47536397383 was still in progress. PID 1 workflow reruns on this checker-only commit.
+
 ## 2026-12-05 UTC — Special-case SSH dual-backend restart in PID 1 static contract
 
 - Exact PID 1 notification workflow #47536171871 on `f4b78d58f446cb2a1b7f6f5827bf67d5e051db4b` passed the new SSH dual-backend assertions, then failed in the generic restart-dispatch loop's assertion that every restart body must contain `return start_<name>();`.
