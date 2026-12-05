@@ -77,6 +77,9 @@ DROPBEAR_TEST_REUSE_CALL=0
 DROPBEAR_TEST_REUSE_COUNT_FILE="$TEST_ROOT/dropbear-reuse-count"
 DROPBEAR_TEST_DELETED_PID=
 DROPBEAR_TEST_DELETED_PATH=
+DROPBEAR_TEST_DELETED_PATH_SWITCH=0
+DROPBEAR_TEST_DELETED_PATH_LOOKUPS_FILE="$TEST_ROOT/dropbear-deleted-path-lookups"
+printf '0\n' > "$DROPBEAR_TEST_DELETED_PATH_LOOKUPS_FILE"
 DROPBEAR_TEST_REUSE_START=
 DROPBEAR_TEST_REUSE_FINAL_START=
 TEST_REAL_STAT=$(command -v stat) || {
@@ -95,7 +98,18 @@ readlink()
 	fi
 	if [ -n "$DROPBEAR_TEST_DELETED_PID" ] &&
 	   [ "$1" = "$TEST_PROC_ROOT/$DROPBEAR_TEST_DELETED_PID/exe" ]; then
-		printf '%s\n' "$DROPBEAR_TEST_DELETED_PATH"
+		if [ "$DROPBEAR_TEST_DELETED_PATH_SWITCH" -eq 1 ]; then
+			dropbear_test_link_lookups=$(cat "$DROPBEAR_TEST_DELETED_PATH_LOOKUPS_FILE") || return 1
+			dropbear_test_link_lookups=$((dropbear_test_link_lookups + 1))
+			printf '%s\n' "$dropbear_test_link_lookups" > "$DROPBEAR_TEST_DELETED_PATH_LOOKUPS_FILE" || return 1
+			if [ "$dropbear_test_link_lookups" -gt 1 ]; then
+				printf '%s\n' "$TEST_ROOT/unrelated-executable (deleted)"
+			else
+				printf '%s\n' "$DROPBEAR_TEST_DELETED_PATH"
+			fi
+		else
+			printf '%s\n' "$DROPBEAR_TEST_DELETED_PATH"
+		fi
 		return 0
 	fi
 	"$TEST_REAL_READLINK" "$@"
@@ -341,6 +355,28 @@ func_stop || fail "old daemon did not stop after executable replacement"
 DROPBEAR_TEST_DELETED_PID=
 DROPBEAR_TEST_DELETED_PATH=
 echo "Dropbear deleted executable identity remains stoppable after upgrade: PASS"
+
+# Keep PID/starttime fixed but change the deleted executable path between the
+# first and final observations. The process must become ABSENT and unsignaled.
+reset_state
+mv "$TEST_BIN" "$TEST_ROOT/dropbear.previous"
+printf 'replacement-binary\n' > "$TEST_BIN"
+chmod 755 "$TEST_BIN"
+make_proc 704 dropbear "$TEST_ROOT/dropbear.previous" 11003
+DROPBEAR_TEST_DELETED_PID=704
+DROPBEAR_TEST_DELETED_PATH="$("$TEST_REAL_READLINK" -f "$TEST_BIN") (deleted)"
+DROPBEAR_TEST_DELETED_PATH_SWITCH=1
+printf '0\n' > "$DROPBEAR_TEST_DELETED_PATH_LOOKUPS_FILE"
+if dropbear_process_state; then state=0; else state=$?; fi
+[ "$state" -eq 1 ] || fail "execve path change was not rejected as ABSENT (state=$state)"
+[ "$(cat "$DROPBEAR_TEST_DELETED_PATH_LOOKUPS_FILE")" -eq 2 ] ||
+	fail "final deleted-executable path observation did not run"
+func_stop || fail "stop failed when the verified executable identity changed"
+[ ! -s "$TEST_SIGNALS" ] || fail "signal sent after executable identity changed during validation"
+DROPBEAR_TEST_DELETED_PID=
+DROPBEAR_TEST_DELETED_PATH=
+DROPBEAR_TEST_DELETED_PATH_SWITCH=0
+echo "Dropbear revalidates deleted executable path across execve: PASS"
 
 # A same-comm process with a different deleted executable path must remain
 # unowned: the fallback is path-specific rather than a comm-only exception.

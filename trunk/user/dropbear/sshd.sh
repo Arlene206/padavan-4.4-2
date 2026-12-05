@@ -137,8 +137,33 @@ dropbear_process_identity_matches()
 		return $?
 	fi
 	[ "$dropbear_identity_start_before" = "$dropbear_identity_start_time" ] || return 1
-	# The executable was already authenticated either by inode above or by
-	# its exact configured path plus the procfs deleted marker.
+
+	# starttime does not change across execve(). Re-read the executable after
+	# the generation check and require the same inode observed above.
+	dropbear_identity_final_exe=$(stat -L -c '%d:%i' "$dropbear_identity_dir/exe" 2>/dev/null) || {
+		[ -d "$dropbear_identity_dir" ] && return 2
+		return 1
+	}
+	case "$dropbear_identity_final_exe" in
+		''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
+	esac
+	[ "$dropbear_identity_final_exe" = "$dropbear_identity_actual_exe" ] || return 1
+	if [ "$dropbear_identity_final_exe" != "$dropbear_expected_exe" ]; then
+		dropbear_identity_final_exe_path=$(readlink "$dropbear_identity_dir/exe" 2>/dev/null) || {
+			[ -d "$dropbear_identity_dir" ] && return 2
+			return 1
+		}
+		[ "$dropbear_identity_final_exe_path" = "$dropbear_expected_exe_path (deleted)" ] || return 1
+	fi
+
+	# Bracket the final executable observation with one more generation read;
+	# a same-binary PID reuse after the preceding check must not inherit it.
+	if dropbear_process_stat_identity_read; then
+		:
+	else
+		return $?
+	fi
+	[ "$dropbear_identity_start_before" = "$dropbear_identity_start_time" ] || return 1
 	return 0
 }
 

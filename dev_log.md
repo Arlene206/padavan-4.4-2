@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Revalidate Dropbear executable identity across execve
+
+- Dropbear already bracketed executable metadata with PID start-time reads, but starttime is unchanged by execve. A process could replace its executable after the initial inode/path check and before identity publication while retaining the same PID generation.
+- Added a second `stat -L` of `/proc/PID/exe` after the first generation recheck, require the inode to match the initial observation, and revalidate the exact canonical ` (deleted)` path when the inode is not the installed binary. A final stat-generation read brackets the second executable observation to reject same-binary PID reuse at the end of validation.
+- Added a fixture that preserves PID/starttime while switching the reported deleted-executable path between first and final observations. The inventory must become ABSENT and stop must send no signal. Exact Dropbear lifecycle Actions are required.
+
 ## 2026-12-05 UTC — Isolate AdGuardHome PID-reuse and execve fixture assertions
 
 - On exact SHA ea822b0f36add928a606ef8f37ec5732ee0067f1, run #47562857994 passed shell syntax and the new executable-path recheck, but the final fixture check failed because a concurrent test-only commit restores PID-reuse start_time 91 after the execve case; the intended execve fixture is 92 only during that case.
