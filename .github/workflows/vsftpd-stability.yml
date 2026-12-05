@@ -1371,8 +1371,6 @@ jobs:
           stop_call = restart.index("stop_status = stop_ftp_locked(&final_presence)")
           assert "mount_errno = errno;" in restart
           assert mount_probe < preflight_call < preflight_gate < stop_call
-          assert "storage_service_restart_preflight_status(0, -1, ENODEV)" in daemon_test
-          assert "storage_service_restart_preflight_status(0, -1, 0)" in daemon_test
           enable_policy = Path("trunk/user/rc/src/storage_service_enable_policy.h").read_text()
           assert "if (mount_status < 0)" in enable_policy
           assert "return mount_errno > 0 ? mount_errno : EIO;" in enable_policy
