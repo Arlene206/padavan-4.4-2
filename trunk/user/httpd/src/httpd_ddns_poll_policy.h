@@ -6,6 +6,14 @@
 
 /* Never mistake a failed checked read for a completed result to clear. */
 static inline int
+httpd_ddns_poll_response_status(int flush_result, int saved_errno)
+{
+    if (flush_result == 0)
+        return 0;
+    return saved_errno > 0 ? saved_errno : EIO;
+}
+
+static inline int
 httpd_ddns_poll_should_clear(int read_result, int saved_errno,
                              const char *value, int *should_clear)
 {

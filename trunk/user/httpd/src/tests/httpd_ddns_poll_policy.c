@@ -5,6 +5,14 @@
 #include "httpd_ddns_poll_policy.h"
 
 static void
+test_response_flush_failure_is_reported(void)
+{
+    assert(httpd_ddns_poll_response_status(0, 0) == 0);
+    assert(httpd_ddns_poll_response_status(-1, EPIPE) == EPIPE);
+    assert(httpd_ddns_poll_response_status(-1, 0) == EIO);
+}
+
+static void
 test_pending_result_is_not_cleared(void)
 {
     int should_clear = 99;
@@ -58,6 +66,7 @@ test_invalid_output_pointer_fails_closed(void)
 int
 main(void)
 {
+    test_response_flush_failure_is_reported();
     test_pending_result_is_not_cleared();
     test_completed_and_missing_results_are_cleared();
     test_read_errors_preserve_result_and_errno();

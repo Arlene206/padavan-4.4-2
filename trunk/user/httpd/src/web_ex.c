@@ -745,7 +745,7 @@ static int
 ej_nvram_get_ddns(int eid, webs_t wp, int argc, char **argv)
 {
 	char *sid, *name, *value = NULL;
-	int read_result, saved_errno, status, should_clear;
+	int read_result, saved_errno, status, should_clear, flush_result;
 
 	if (ejArgs(argc, argv, "%s %s", &sid, &name) < 2) {
 		websError(wp, 400, "Insufficient args\n");
@@ -766,7 +766,17 @@ ej_nvram_get_ddns(int eid, webs_t wp, int argc, char **argv)
 	}
 
 	write_js_string(wp, read_result == 1 ? value : "");
-	fflush(wp);
+	errno = 0;
+	flush_result = fflush(wp);
+	saved_errno = errno;
+	status = httpd_ddns_poll_response_status(flush_result, saved_errno);
+	if (status != 0) {
+		errno = status;
+		logmessage("HTTPD",
+			   "DDNS result poll response flush failed (status=%d)",
+			   status);
+		return -1;
+	}
 
 	if (should_clear &&
 	    httpd_nvram_set_temp_status("ddns_return_code", "") != 0)

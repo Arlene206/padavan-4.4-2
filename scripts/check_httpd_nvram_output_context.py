@@ -149,7 +149,11 @@ def check_handler_wiring():
     assert "fwrite(escaped, 1, escaped_len, wp)" in generic
     assert "nvram_get_checked(name, &value)" in ddns
     assert "httpd_ddns_poll_should_clear(read_result, saved_errno," in ddns
+    assert "httpd_ddns_poll_response_status(flush_result, saved_errno)" in ddns
+    assert ddns.index("httpd_ddns_poll_response_status(") < ddns.index(
+        'httpd_nvram_set_temp_status("ddns_return_code", "")')
     assert 'httpd_nvram_set_temp_status("ddns_return_code", "")' in ddns
+    assert "test_response_flush_failure_is_reported" in DDNS_POLL_TEST.read_text(encoding="utf-8")
     assert 'nvram_match("ddns_return_code", "ddns_query")' not in ddns
     ddns_policy = DDNS_POLL_POLICY.read_text(encoding="utf-8")
     ddns_test = DDNS_POLL_TEST.read_text(encoding="utf-8")
