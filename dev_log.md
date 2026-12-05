@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Align PID-file lifecycle scan errno with tri-state snapshot
+
+- A focused review found the PID-file branch of service_lifecycle_scan_target() did not mirror the ordinary procfs branch's errno contract. An UNKNOWN PID-file read could fill snapshot.error with EIO while leaving errno zero; missing read_pidfile callbacks set snapshot.error=EINVAL without setting errno; and confirmed ABSENT could leave ENOENT behind. That made callers of stop_targets() observe different errno semantics depending on whether the service was found by procfs or a PID file.
+- Set errno to the same normalized error for UNKNOWN (including EIO fallback), EINVAL for a missing reader, and ENOMEM on allocation failure; clear errno for known RUNNING/ABSENT results. Regression covers exact EACCES preservation, UNKNOWN→EIO fallback, ABSENT errno clearing, and missing-reader EINVAL.
+- This is a distinct lifecycle policy slice; the exact e1c1ccc6 process suite already passed (including process scanner, all-target service lifecycle, identity revalidation and zero-signal gates), DNSMasq #47523220956 and AI docs #47523220963 passed. The exact XY-C1 build #47523220936 was still in progress at last poll. New exact-head process/XY checks must include this PID-file errno change.
+
+---
 ## 2026-12-05 UTC — Preserve procfs errno from identity revalidation
 
 - Follow-up review found one remaining loss point: process_identity_validate_with_ops() captured the low-level proc_read_identity() error locally but discarded it for UNKNOWN. The lifecycle wrapper therefore had to synthesize EIO for identity-revalidation EACCES/ENOMEM, even though inventory scans now preserved their detailed errors.

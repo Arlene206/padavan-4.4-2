@@ -22,6 +22,7 @@ struct fake_service {
 	const char *pidfile_path;
 	int pidfile_present;
 	int pidfile_unknown;
+	int pidfile_error;
 	int pidfile_change_identity_after_term;
 	unsigned int sleeps;
 	struct process_identity identity;
@@ -189,8 +190,11 @@ fake_read_pidfile(void *opaque, const char *path, const char *name,
 	if (!service || !service->pidfile_path ||
 	    strcmp(service->pidfile_path, path) != 0)
 		return PROCESS_PRESENCE_UNKNOWN;
-	if (service->pidfile_unknown)
+	if (service->pidfile_unknown) {
+		if (service->pidfile_error > 0)
+			errno = service->pidfile_error;
 		return PROCESS_PRESENCE_UNKNOWN;
+	}
 	if (!service->pidfile_present) {
 		errno = ENOENT;
 		return PROCESS_PRESENCE_ABSENT;
@@ -445,6 +449,57 @@ test_delayed_exit_and_empty_list(void)
 	assert(context.kill_signals == 0 && context.total_sleeps == 2);
 	assert(service_lifecycle_stop(empty, 1, 1, &fake_ops, &context) ==
 	       SERVICE_LIFECYCLE_STOPPED);
+}
+
+static void
+test_pidfile_scan_errno_is_consistent(void)
+{
+	struct fake_service service;
+	struct fake_context context;
+	struct service_lifecycle_target target;
+	struct service_lifecycle_ops ops = fake_ops;
+	struct process_snapshot snapshot;
+
+	memset(&service, 0, sizeof(service));
+	service.name = "ppp";
+	service.pidfile_path = "/var/run/ppp10.pid";
+	service.pidfile_unknown = 1;
+	service.pidfile_error = EACCES;
+	fake_setup(&context, &service, 1);
+	memset(&target, 0, sizeof(target));
+	target.name = service.name;
+	target.pidfile = service.pidfile_path;
+
+	errno = EBADF;
+	assert(service_lifecycle_scan_target(&target, &ops, &context,
+					     &snapshot) == PROCESS_PRESENCE_UNKNOWN);
+	assert(snapshot.error == EACCES && errno == EACCES);
+	process_snapshot_release(&snapshot);
+
+	/* An UNKNOWN reader without errno is normalized to EIO in both places. */
+	service.pidfile_error = 0;
+	errno = EBADF;
+	assert(service_lifecycle_scan_target(&target, &ops, &context,
+					     &snapshot) == PROCESS_PRESENCE_UNKNOWN);
+	assert(snapshot.error == EIO && errno == EIO);
+	process_snapshot_release(&snapshot);
+
+	/* Confirmed absence is a known state and must not leak ENOENT. */
+	service.pidfile_unknown = 0;
+	service.pidfile_present = 0;
+	errno = EBADF;
+	assert(service_lifecycle_scan_target(&target, &ops, &context,
+					     &snapshot) == PROCESS_PRESENCE_ABSENT);
+	assert(snapshot.count == 0 && errno == 0);
+	process_snapshot_release(&snapshot);
+
+	/* A missing PID-file reader is a configuration error, not stale errno. */
+	ops.read_pidfile = NULL;
+	errno = EBADF;
+	assert(service_lifecycle_scan_target(&target, &ops, &context,
+					     &snapshot) == PROCESS_PRESENCE_UNKNOWN);
+	assert(snapshot.error == EINVAL && errno == EINVAL);
+	process_snapshot_release(&snapshot);
 }
 
 static void
@@ -757,6 +812,7 @@ main(void)
 	test_nonforced_timeout_blocks_followup();
 	test_sleep_failure_blocks_force_kill();
 	test_delayed_exit_and_empty_list();
+	test_pidfile_scan_errno_is_consistent();
 	test_pidfile_unknown_blocks_entire_preflight();
 	test_pidfile_identity_change_blocks_escalation();
 	test_force_only_pidfile_target_skips_term_and_joins_kill();

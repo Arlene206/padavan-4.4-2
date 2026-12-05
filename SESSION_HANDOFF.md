@@ -1,38 +1,36 @@
-# Current handoff — 2026-12-05 UTC (identity-revalidation errno preservation)
+# Current handoff — 2026-12-05 UTC (PID-file errno parity)
 
 ## Repository state
 
-- Repository: Arlene206/padavan-4.4-2; development branch: main.
-- Parent main before this focused source/test change: 2b390e23dbb22a537150763c7e8bec6bca616953.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; untouched and read-only.
-- Startup protocol/handoff recovery is complete. No local checkout/compiler is available; use full Git trees and exact-head Actions.
+- Repository Arlene206/padavan-4.4-2; development branch main.
+- Parent main before this bounded lifecycle-policy change: e1c1ccc6bfdd1a3266bb101cb0911ccecf99eb6a.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; untouched.
+- Startup recovery complete. No local checkout/compiler; complete Git trees and exact-head Actions remain the validation path.
 
-## Process errno work
+## Current process lifecycle work
 
-- e373158c introduced scan error propagation into errno and corrected the HTTPD identity-notification wrapper to preserve real inventory errors. Its new EACCES/zero-signal service lifecycle regression and integration checker passed; an unrelated stale inline LAN checker caused the overall run to fail.
-- 29c7660 fixed the standalone DNSMasq source-count checker, but its inline workflow had the same stale count.
-- 2b390e23 synchronizes the inline LAN startup checker to expect return lan_interface_start_status and the inline DNSMasq checker to expect four rollback-preserving calls. Exact DNSMasq #47522997692, AI docs #47522997698, 802.1x #47522997754, MiniUPnP UDP/NFQUEUE/select #47522997722/#47522997685/#47522997863 and workflow-size guard #47522997715 all SUCCESS. Process regression #47522997816 was still running at last poll; its run is long, covering a large set of source and shell regressions.
-- THIS commit completes the lifecycle errno path: process_identity_validate_with_ops() previously captured a detailed proc_read_identity() error but discarded it on UNKNOWN. It now propagates errno on UNKNOWN, sets EINVAL for invalid input, and clears errno for known RUNNING/ABSENT. Regression injects EACCES and also verifies known-state errno clearing. Check exact-head Process and Process Inventory workflows.
-- XY-C1 #47522517373 on e373158c was still in progress at last poll. It must be checked, but a new shared process scanner change requires current product build if included.
+- e373158c introduced scan-error propagation through the HTTPD identity-notification wrapper; regression injects EACCES and verifies UNKNOWN + zero signals.
+- e1c1ccc6 completed identity-validation errno propagation: process_identity_validate_with_ops() no longer discards its proc_read_identity() error for UNKNOWN and clears errno for known RUNNING/ABSENT. Its exact Process regression #47523220919, DNSMasq #47523220956, process inventory #47523220886, AI handoff #47523220963 and AP/router checked-consumer #47523221060 passed. XY-C1 #47523220936 (same SHA) was still building at last poll; NVRAM transaction audit #47523221053 remained in progress.
+- THIS commit corrects PID-file branch error parity in service_lifecycle_scan_target(): UNKNOWN now sets errno to snapshot.error (EACCES or EIO fallback), missing read callback sets EINVAL, allocation failure sets ENOMEM, and known RUNNING/ABSENT clear stale errno. New policy regression covers each branch. Check exact-head process and XY-C1 runs.
 
-## Closed caller audit
+## Validated adjacent fixes
 
-- Legacy pids() / find_pid_by_name() inventory found no Padavan caller interpreting UNKNOWN as ABSENT: 26 production pids() usages retain fail-closed active/wait semantics; no external Padavan use of shared find_pid_by_name().
-- LAN checker source sync: exact 64cd8f2 LAN bridge #47521865266, MiniUPnP UDP #47521865332, NFQUEUE #47521865316, select #47521865229, 802.1x #47521865275 and AI docs #47521865230 all SUCCESS.
+- The two stale inline checkers are fixed: exact 2b390e23 DNSMasq #47522997692 PASS; Process #47522997816 PASS. The Process inline LAN assertion now expects return lan_interface_start_status; DNSMasq inline rollback count now expects four calls.
+- Legacy pids()/find_pid_by_name() audit found no Padavan caller treating UNKNOWN as ABSENT: 26 pids() callsites preserve fail-closed active/wait status; no external Padavan caller of find_pid_by_name().
+- LAN bridge checker exact 64cd8f2: LAN #47521865266, MiniUPnP UDP #47521865332, NFQUEUE #47521865316, select #47521865229, 802.1x #47521865275 and AI docs #47521865230 SUCCESS.
 
-## Next steps
+## Next task
 
-1. Inspect Actions for the current main SHA, especially Process Inventory/Process lifecycle and XY-C1.
-2. Fix only concrete exact-log failures; do not mark PENDING as PASS.
-3. Continue one bounded production caller issue after this errno chain is closed.
+1. Inspect exact Actions for the current main SHA, especially Process lifecycle, Process inventory and XY-C1.
+2. Repair any real failure from exact job logs; don't treat queued/in-progress as PASS.
+3. Continue only with another distinct, caller-backed lifecycle or boot failure if confirmed.
 
-## Rules
+## Rules and limits
 
-- Atomic main-only: all blobs → one complete tree → one commit → force:false, expected_sha update. No force push, PR, feature branch, or backup changes.
-- Host regressions do not prove firmware L3; L3 does not prove physical-router L4. L4 remains NOT VERIFIED.
+- Main-only atomic commits: complete blobs → one tree → one commit → non-forced main update with expected_sha. No branches, PRs, force-pushes, or backup edits.
+- Host tests do not establish firmware L3; firmware L3 does not establish physical-router L4. L4 remains NOT VERIFIED.
 
 ---
-
 # Cross-session execution mandate
 
 Continue development on main only. For each confirmed defect, trace production behavior, implement focused source/tests, create one complete Git tree and atomic commit, then inspect Actions for the exact SHA. Update refs only with force:false and expected_sha; never rewrite history or touch the frozen backup. Pending checks are not PASS; continue independent work while they run.

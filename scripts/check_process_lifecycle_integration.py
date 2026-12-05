@@ -518,6 +518,12 @@ assert '#include <process_inventory.h>' in policy
 assert "process_inventory_scan(service_name, snapshot)" in common_ex
 assert "process_identity_validate(service_name, identity)" in common_ex
 assert "kill(identity->pid, signal_number)" in common_ex
+pidfile_scan_body = c_function_body(policy, "service_lifecycle_scan_target(")
+pidfile_scan_compact = " ".join(pidfile_scan_body.split())
+assert "snapshot->error = errno > 0 ? errno : EIO; errno = snapshot->error;" in pidfile_scan_compact
+assert "snapshot->error = EINVAL; errno = EINVAL;" in pidfile_scan_compact
+assert "snapshot->error = ENOMEM; errno = ENOMEM;" in pidfile_scan_compact
+assert "test_pidfile_scan_errno_is_consistent" in lifecycle_test
 assert 'doSystem("killall %s %s", signal_option, service_name)' not in common_ex
 assert "service_lifecycle_preflight" in policy
 pppoe_confirm = c_function_body(

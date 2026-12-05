@@ -78,6 +78,7 @@ service_lifecycle_scan_target(const struct service_lifecycle_target *target,
 	if (!ops->read_pidfile) {
 		snapshot->state = PROCESS_PRESENCE_UNKNOWN;
 		snapshot->error = EINVAL;
+		errno = EINVAL;
 		return snapshot->state;
 	}
 	errno = 0;
@@ -88,15 +89,19 @@ service_lifecycle_scan_target(const struct service_lifecycle_target *target,
 		if (!snapshot->items) {
 			snapshot->state = PROCESS_PRESENCE_UNKNOWN;
 			snapshot->error = ENOMEM;
+			errno = ENOMEM;
 			return snapshot->state;
 		}
 		snapshot->items[0] = identity;
 		snapshot->count = 1;
+		errno = 0;
 	} else if (state == PROCESS_PRESENCE_ABSENT) {
 		snapshot->count = 0;
+		errno = 0;
 	} else {
 		snapshot->state = PROCESS_PRESENCE_UNKNOWN;
-		snapshot->error = errno ? errno : EIO;
+		snapshot->error = errno > 0 ? errno : EIO;
+		errno = snapshot->error;
 	}
 	return snapshot->state;
 }
