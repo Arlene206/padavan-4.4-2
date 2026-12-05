@@ -480,6 +480,14 @@ assert "fd = open(filename, O_RDONLY)" not in legacy_read_to_buf
 assert 'strchr("RSDZTtXxKWPI", cursor[0])' in process_inventory
 assert "state == 'Z' || state == 'X' || state == 'x'" in process_inventory
 assert "test_proc_state_codes_are_validated" in process_inventory_test
+identity_validate_body = c_function_body(
+    process_inventory, "process_identity_validate_with_ops("
+)
+identity_validate_compact = " ".join(identity_validate_body.split())
+assert "errno = EINVAL;" in identity_validate_body
+assert "if (state == PROCESS_PRESENCE_UNKNOWN) { errno = error > 0 ? error : EIO; return state; }" in identity_validate_compact
+assert "errno = 0; return state;" in identity_validate_compact
+assert "test_identity_validation_preserves_procfs_errno" in process_inventory_test
 inventory_scan_body = c_function_body(process_inventory, "process_inventory_scan_with_ops(")
 assert "process_io_retry_interrupted(&open_interruptions)" in inventory_scan_body
 assert "process_io_retry_interrupted(&readdir_interruptions)" in inventory_scan_body

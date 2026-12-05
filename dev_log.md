@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Preserve procfs errno from identity revalidation
+
+- Follow-up review found one remaining loss point: process_identity_validate_with_ops() captured the low-level proc_read_identity() error locally but discarded it for UNKNOWN. The lifecycle wrapper therefore had to synthesize EIO for identity-revalidation EACCES/ENOMEM, even though inventory scans now preserved their detailed errors.
+- Return EINVAL for invalid arguments, propagate the captured procfs error (or EIO fallback) for UNKNOWN, and clear errno for known RUNNING/ABSENT results. Regression captures a valid identity, injects EACCES for revalidation, and verifies exact errno; it also verifies that stale errno is cleared for RUNNING and confirmed ABSENT.
+- On exact SHA 2b390e23dbb22a537150763c7e8bec6bca616953, DNSMasq #47522997692, AI docs #47522997698, 802.1x #47522997754, MiniUPnP UDP/NFQUEUE/select #47522997722/#47522997685/#47522997863 and workflow-size guard #47522997715 all SUCCESS. Process regression #47522997816 was still running at last poll; the earlier e373 run passed the lifecycle test but failed an inline LAN source check, fixed in 2b390e2. Exact-head validation must run on the new source/test SHA.
+
+---
+
 ## 2026-12-05 UTC — Synchronize inline process/DNSMasq source contracts
 
 - Exact process-lifecycle run #47522517352 on `e373158c21d528e2a04b33f285cac265c680c23f` passed the GNU89 all-target lifecycle build/regression (including the new UNKNOWN/EACCES/zero-signal test) and shared-library/RC integration checker, then failed in the workflow's inline LAN startup source assertion. The checker looked for `return operation_status;`, but `start_lan()` deliberately normalizes the NVRAM snapshot error into `lan_interface_start_status` and returns that value before calling `ifconfig()`. Update the assertion to match the actual fail-closed return path.

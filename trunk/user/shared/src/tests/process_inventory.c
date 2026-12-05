@@ -469,6 +469,45 @@ test_permission_and_io_failures_are_unknown(void)
 }
 
 static void
+test_identity_validation_preserves_procfs_errno(void)
+{
+	const char *entries[] = { "123" };
+	struct fake_context context;
+	struct process_snapshot snapshot;
+	struct process_identity identity;
+
+	fake_init(&context, entries, 1);
+	fake_add(&context, 123, "dnsmasq", "/usr/sbin/dnsmasq");
+	assert(run_scan(&context, &snapshot) == PROCESS_PRESENCE_RUNNING);
+	assert(snapshot.count == 1);
+	identity = snapshot.items[0];
+
+	/* Validation failures must retain the precise underlying procfs error. */
+	context.processes[0].stat_error = EACCES;
+	errno = EBADF;
+	assert(process_identity_validate_with_ops("dnsmasq", &identity,
+						  &fake_ops, &context) ==
+	       PROCESS_PRESENCE_UNKNOWN);
+	assert(errno == EACCES);
+
+	/* Known results must clear errno instead of leaking the previous error. */
+	context.processes[0].stat_error = 0;
+	errno = EBUSY;
+	assert(process_identity_validate_with_ops("dnsmasq", &identity,
+						  &fake_ops, &context) ==
+	       PROCESS_PRESENCE_RUNNING);
+	assert(errno == 0);
+
+	context.processes[0].stat_error = ENOENT;
+	errno = EBUSY;
+	assert(process_identity_validate_with_ops("dnsmasq", &identity,
+						  &fake_ops, &context) ==
+	       PROCESS_PRESENCE_ABSENT);
+	assert(errno == 0);
+	process_snapshot_release(&snapshot);
+}
+
+static void
 test_malformed_stat_and_missing_cmdline_are_unknown(void)
 {
 	const char *entries[] = { "123" };
@@ -837,6 +876,7 @@ main(void)
 	test_pid_disappearing_between_stat_and_cmdline_is_skipped();
 	test_pid_reuse_between_stat_and_cmdline_is_unknown();
 	test_permission_and_io_failures_are_unknown();
+	test_identity_validation_preserves_procfs_errno();
 	test_malformed_stat_and_missing_cmdline_are_unknown();
 	test_proc_state_codes_are_validated();
 	test_proc_start_time_requires_unsigned_decimal();

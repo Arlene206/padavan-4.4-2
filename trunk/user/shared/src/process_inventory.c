@@ -568,18 +568,29 @@ process_identity_validate_with_ops(const char *process_name,
 	int error = 0;
 	enum process_presence state;
 
-	if (!identity || !process_name || !*process_name || !proc_ops_valid(ops))
+	if (!identity || !process_name || !*process_name || !proc_ops_valid(ops)) {
+		errno = EINVAL;
 		return PROCESS_PRESENCE_UNKNOWN;
+	}
 	state = proc_read_identity(process_name, identity->pid, &current, ops,
 				   context, &error);
-	if (state != PROCESS_PRESENCE_RUNNING)
+	if (state == PROCESS_PRESENCE_UNKNOWN) {
+		errno = error > 0 ? error : EIO;
 		return state;
+	}
+	if (state != PROCESS_PRESENCE_RUNNING) {
+		errno = 0;
+		return state;
+	}
 	if (current.start_time != identity->start_time ||
 	    current.argv0_hash != identity->argv0_hash ||
 	    current.argv1_hash != identity->argv1_hash ||
 	    current.comm_truncated != identity->comm_truncated ||
-	    strcmp(current.comm, identity->comm) != 0)
+	    strcmp(current.comm, identity->comm) != 0) {
+		errno = 0;
 		return PROCESS_PRESENCE_ABSENT;
+	}
+	errno = 0;
 	return PROCESS_PRESENCE_RUNNING;
 }
 
