@@ -55,7 +55,7 @@ require("test_reject_relay_count_above_dhcp_limit" in TEST and
 # Capture the exact post-compensation tuple while the original transaction is
 # held, then restore under a fresh transaction only if that tuple still matches.
 RESTORE_START = SOURCE.index("static int\nwan6_restore_6rd_values(")
-RESTORE_END = SOURCE.index("\n/*\n * Snapshot and publish all DHCP-provided 6rd fields.", RESTORE_START)
+RESTORE_END = SOURCE.index("static int\nwan6_publish_6rd_snapshot(", RESTORE_START)
 RESTORE = SOURCE[RESTORE_START:RESTORE_END]
 require("dhcp_lease_nvram_restore_if_current(" in RESTORE and
         "wan6_dhcp_nvram_transaction_get_value" in RESTORE and

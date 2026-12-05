@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Guard WAN IPv6 6rd recovery against concurrent DHCP writers
+
+- `wan6_publish_6rd_snapshot()` previously released the original transaction and then restored all previous values unconditionally under a new lock. A newer DHCP event could publish a valid 6rd tuple between those transactions, only to have the delayed failure recovery overwrite it.
+- The production fix captures the complete post-compensation tuple while the first transaction lock is still held. Recovery acquires a fresh transaction and calls `dhcp_lease_nvram_restore_if_current()`; only an unchanged complete tuple is eligible for restoration. Read failure or a newer tuple prevents writes.
+- Added a 6rd workflow source contract for the production compare-and-restore call and in-lock snapshot ordering, bound to the existing `test_dhcp_lease_nvram_restore_if_current_protects_newer_writer` regression. WAN DHCP callback run #47538309132 passed on exact source SHA `7e3622170bd93a7b102d8c7b8f2b8b0921abe8ec`.
+- Exact 7e362 6rd run #47538309034 passed both C policy compile/run steps and SIT rollback integration, then failed only because the new checker used a nonmatching comment delimiter while extracting the helper. This commit corrects that checker boundary. Exact-head 6rd rerun required; no router L4 claim.
+
 ## 2026-12-05 UTC — Align storage safe-remove checker with bounded hotplug retry
 
 - On exact source/test SHA `07309af3fadf4666126ca8936200dedbad810485`, the new `Compile and run storage hotplug notification failure regression` passed under GNU89 + ASan/UBSan, and the whole storage caller-graph / operation-lock step passed.

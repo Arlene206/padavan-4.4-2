@@ -1,28 +1,30 @@
-# Current handoff — 2026-12-05 UTC (storage notification retry checker follow-up)
+# Current handoff — 2026-12-05 UTC (6rd DHCP rollback guard)
 
 ## Repository state
 
-- Parent main: `07309af3fadf4666126ca8936200dedbad810485`; current slice changes only `scripts/check_storage_safe_remove.py`, `dev_log.md` and this handoff. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
-- The storage notification retry production/test commit 07309af is live on main. Its new GNU89 + ASan/UBSan policy regression PASSed on exact SHA; storage caller-graph / operation-lock source contract also PASSed.
-- USB storage workflow #47537890660 on 07309af FAILED only in the final `scripts/check_storage_safe_remove.py` source contract. It still asserted that the initial notify call and errno restoration were directly in `queue_storage_hotplug_notification()`; after the refactor those responsibilities are correctly separated into `storage_hotplug_notify_once()`, `storage_hotplug_schedule_retry()`, and the tested `storage_hotplug_notify_with_retry()` wrapper. Current checker-only follow-up asserts both callbacks, one bounded retry, error logging and persistent failure propagation. Exact-head rerun required.
-- On 07309af, Process inventory #47537890536, workflow-size guard #47537890544, HTTPD #47537890447, MiniUPnP NFQUEUE/UDP/select #47537890473/#47537890477/#47537890625, AP/router #47537890457, AI handoff #47537890461 and 802.1x #47537890500 PASS.
-- XY-C1 firmware #47537890542 on 07309af remains IN_PROGRESS: Build XY-C1 active; TRX verify and artifact upload pending. NVRAM audit #47537890499 also IN_PROGRESS. No L3 claim.
+- Current main source commit: `7e3622170bd93a7b102d8c7b8f2b8b0921abe8ec`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
+- Confirmed a WAN IPv6 6rd rollback race: publication failure/transaction-close failure released the original NVRAM transaction, then called unconditional `dhcp_lease_nvram_restore()` under a fresh lock. A concurrent newer DHCP lease could commit in that gap and then be overwritten with the stale previous 6rd tuple.
+- Commit 7e362 adds an exact post-compensation tuple snapshot under the original NVRAM lock, then uses `dhcp_lease_nvram_restore_if_current()` under the recovery lock. A changed tuple returns EAGAIN without writing; snapshot-read failure skips recovery rather than risking stale writes.
+- Exact 7e362 Actions: WAN DHCP callback #47538309132 PASS (includes GNU89 + ASan/UBSan `dhcp_lease_policy.c`, whose guarded-restore regression exercises newer overlapping writer protection); WAN IPv6 service-type #47538309122 PASS; DHCPv6 config durability #47538309113 PASS; WAN route #47538309178 PASS; WAN6 native route #47538309035 PASS; DHCPv6 IA #47538309169 PASS; AP/router #47538309049 PASS; WAN IPv6 static DNS #47538309005 PASS.
+- 6rd workflow #47538309034 failed only in the new source-contract checker: all C compile/run steps and SIT rollback checker passed, but the new Python checker searched for a comment delimiter that did not match the actual helper boundary. This checker-only follow-up changes the endpoint to the next function signature. No production code/test failure was reported.
+- NVRAM audit #47538309210, Process lifecycle #47538309012, HTTPD #47538309226, and XY-C1 #47538309025 were IN_PROGRESS at last poll. Firmware L3 is NOT verified until Build, TRX verification and artifact upload all pass on the same production SHA.
 
 ## Active checker correction
 
-- The storage-safe-remove contract now checks the exact initial notifier callback (`notify_rc_status`, errno reset), deferred retry callback (`rc_notify_schedule_deferred_hotplug_retry`, errno reset), and outer wrapper's tested bounded retry, accepted-retry log, persistent-failure log and nonzero return.
-- The previous fail was checker drift, not a production or GNU89/ASan/UBSan regression. No production source or test changed in this follow-up.
+- Re-run the 6rd workflow for the corrected exact head and verify its production integration assertions pass; the WAN DHCP callback workflow must also pass on that same head.
+- Continue polling NVRAM, Process lifecycle, HTTPD and XY-C1 runs for source SHA 7e362. The XY-C1 run requires successful Build, TRX verification and artifact upload.
+- No target router/MIPS L4 behavior is claimed.
 
 ## First actions for next session
 
-1. Verify the checker follow-up commit is live on main; inspect exact-head storage hotplug Actions and ensure the source contract now passes.
-2. Re-poll XY-C1 #47537890542 and NVRAM #47537890499 on exact production SHA 07309af3fadf4666126ca8936200dedbad810485. Firmware L3 requires Build, TRX verification and artifact upload all PASS on that same SHA.
-3. Continue a separate caller-backed reliability defect while Actions are pending. Preserve the frozen backup.
+1. Verify this checker correction is live and inspect exact-head WAN 6rd and AI handoff Actions.
+2. Close the pending NVRAM #47538309210, Process #47538309012, HTTPD #47538309226 and XY-C1 #47538309025 runs against SHA 7e362; keep results tied to their exact head SHA.
+3. Continue a distinct, caller-backed network/storage/service lifecycle defect; do not duplicate the 6rd rollback work above.
 
 ## Commit discipline
 
-- Complete blobs → one tree → one commit → fast-forward `main` with `force:false` and `expected_sha`; no force push, branches or PRs.
-- PENDING is not PASS. Physical-router L4 remains NOT VERIFIED.
+- Main only; complete blobs → one tree → one commit → fast-forward with `force:false` and `expected_sha`.
+- Never rewrite history, force push, create branches/PRs, or modify the frozen backup. PENDING is not PASS.
 
 
 ---
