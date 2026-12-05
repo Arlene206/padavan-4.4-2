@@ -14,6 +14,7 @@
  */
 #include "raether.h"
 #include "raeth_lan_ip_ioctl_policy.h"
+#include "raeth_schedule_policy.h"
 #include "ra_dbg_proc.h"
 #include "ra_ethtool.h"
 #include "raeth_lro_stats_policy.h"
@@ -1560,13 +1561,21 @@ static ssize_t schedule_write(struct file *file,
 	struct END_DEVICE *ei_local = netdev_priv(dev_raether);
 
 	if (ei_local->features & TASKLET_WORKQUEUE_SW) {
-		char buf[2];
+		char buf[3];
 		int old;
+		int new_schedule;
+		int ret;
 
+		if (count == 0 || count > sizeof(buf))
+			return -EINVAL;
 		if (copy_from_user(buf, buffer, count))
 			return -EFAULT;
+		ret = raeth_schedule_parse(buf, (unsigned int)count,
+					   &new_schedule);
+		if (ret != 0)
+			return ret;
 		old = init_schedule;
-		init_schedule = kstrtol(buf, 10, NULL);
+		init_schedule = new_schedule;
 		pr_debug
 		    ("ChangeRaethInitScheduleFrom <%d> to <%d>\n",
 		     old, init_schedule);

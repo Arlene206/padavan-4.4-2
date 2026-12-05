@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Fix RAETH schedule procfs NULL-result crash and stack overwrite
+
+- `schedule_write()` copied arbitrary procfs `count` bytes into `char buf[2]`, so writes longer than two bytes overflowed the stack. It then called `kstrtol(buf, 10, NULL)`: Linux 4.4's `kstrtol` returns a status and writes the parsed value through its required result pointer; on valid numeric input it dereferences that NULL pointer. Invalid input was also published as the return code rather than a schedule value.
+- Replaced the unsafe conversion with a bounded parser accepting only `0` (tasklet) or `1` (workqueue), with optional LF or CRLF. The writer bounds the copy to three bytes, validates before changing `init_schedule`, and propagates copy/parse errors.
+- Added GNU89/ASan/UBSan tests for valid modes, LF/CRLF, NULL/empty inputs, embedded NUL, signs, whitespace, extra bytes and invalid modes; wired both push/PR Switch tests and the policy header into XY-C1 production-input triggers.
+
 ## 2026-12-05 UTC — Remove redundant mismatched-length LAN IP fixture call
 
 - The dedicated 18-byte `proc_over_capacity` fixture already exercises the destination-capacity rejection. Removed a redundant second assertion that paired that length with the shorter normal fixture; the helper rejected it before reading, but the dedicated fixture keeps the test contract straightforward and avoids relying on early-return ordering for fixture memory safety.

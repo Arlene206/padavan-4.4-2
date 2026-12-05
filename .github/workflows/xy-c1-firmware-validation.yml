@@ -491,6 +491,7 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_switch.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_dbg_proc.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_dbg_proc.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_schedule_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_switch.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_pdma_rx_target_policy.h"

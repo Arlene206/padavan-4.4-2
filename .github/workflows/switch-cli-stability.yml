@@ -20,6 +20,8 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_mdio_cl45_address_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_mdio_ioctl_status_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_lan_ip_ioctl_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_schedule_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_schedule_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_esw_rate_ioctl_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_esw_reg_offset_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_esw_reg_offset_policy.c"
@@ -122,6 +124,8 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_mdio_cl45_address_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_mdio_ioctl_status_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_lan_ip_ioctl_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_schedule_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_schedule_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_esw_rate_ioctl_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_esw_reg_offset_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_esw_reg_offset_policy.c"
@@ -1782,6 +1786,12 @@ jobs:
             -o /tmp/raeth-lan-ip-ioctl
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             /tmp/raeth-lan-ip-ioctl
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I "$RAETH_DIR" \
+            "$RAETH_DIR/tests/raeth_schedule_policy.c" \
+            -o /tmp/raeth-schedule-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/raeth-schedule-policy
           python3 - <<'PY'
           from pathlib import Path
 
@@ -1794,6 +1804,8 @@ jobs:
           mdio_test = (raeth / "tests/raeth_mdio_ioctl_status_policy.c").read_text()
           lan_policy = (raeth / "raeth_lan_ip_ioctl_policy.h").read_text()
           lan_test = (raeth / "tests/raeth_lan_ip_ioctl_policy.c").read_text()
+          schedule_policy = (raeth / "raeth_schedule_policy.h").read_text()
+          schedule_test = (raeth / "tests/raeth_schedule_policy.c").read_text()
           uapi = (raeth / "ra_ioctl.h").read_text()
           net_core = Path("trunk/linux-4.4.x/net/core/dev_ioctl.c").read_text()
           switch_workflow = Path(".github/workflows/switch-cli-stability.yml").read_text()
@@ -1832,6 +1844,25 @@ jobs:
           proc_publish = proc_lan_writer.index('pr_info("[%s]LAN IP = %s\\n", __func__')
           assert proc_limit < proc_copy < proc_validate < proc_validate_fail < proc_publish
           assert "strncpy(ei_local->lan_ip4_addr, ip_tmp, count)" not in proc_lan_writer
+
+          schedule_writer = function_body(proc_driver, "static ssize_t schedule_write(")
+          schedule_compact = "".join(schedule_writer.split())
+          assert '#include "raeth_schedule_policy.h"' in proc_driver
+          assert "raeth_schedule_parse" in schedule_policy
+          assert "value[0] != '0' && value[0] != '1'" in schedule_policy
+          assert "length == 3 && value[1] == '\\r' && value[2] == '\\n'" in schedule_policy
+          schedule_limit = schedule_writer.index("if (count == 0 || count > sizeof(buf))")
+          schedule_copy = schedule_writer.index("copy_from_user(buf, buffer, count)")
+          schedule_parse = schedule_compact.index("raeth_schedule_parse(buf,(unsignedint)count,&new_schedule)")
+          schedule_reject = schedule_writer.index("if (ret != 0)", schedule_parse)
+          schedule_publish = schedule_writer.index("init_schedule = new_schedule;", schedule_reject)
+          assert schedule_limit < schedule_copy < schedule_parse < schedule_reject < schedule_publish
+          assert "charbuf[3];" in schedule_compact
+          assert "kstrtol(buf, 10, NULL)" not in schedule_writer
+          assert "expect_rejected(nul_input, sizeof(nul_input))" in schedule_test
+          assert "raeth_schedule_parse(\"1\\r\\n\", 3, &schedule)" in schedule_test
+          assert "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_schedule_policy.h" in switch_workflow
+          assert "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_schedule_policy.c" in switch_workflow
           assert "#define RAETH_SW_IOCTL          0x89F0" in uapi
 
           for signature, boundary in (
@@ -1920,10 +1951,10 @@ jobs:
           filters = switch_workflow.split("jobs:", 1)[0]
           push, pull_request = filters.split("  pull_request:", 1)
           for event_paths in (push, pull_request):
-              for path in ("trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_private_ioctl_access_policy.h", "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_private_ioctl_access_policy.c", "trunk/linux-4.4.x/net/core/dev_ioctl.c"):
+              for path in ("trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_private_ioctl_access_policy.h", "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_private_ioctl_access_policy.c", "trunk/linux-4.4.x/net/core/dev_ioctl.c", "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_schedule_policy.h", "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_schedule_policy.c"):
                   assert event_paths.count('"' + path + '"') == 1, path
           xy_push = xy_workflow.split("  workflow_dispatch:", 1)[0]
-          for path in ("trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_private_ioctl_access_policy.h", "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_private_ioctl_access_policy.c", "trunk/linux-4.4.x/net/core/dev_ioctl.c"):
+          for path in ("trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_private_ioctl_access_policy.h", "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_private_ioctl_access_policy.c", "trunk/linux-4.4.x/net/core/dev_ioctl.c", "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_schedule_policy.h"):
               assert xy_push.count('"' + path + '"') == 1, path
 
           print("RAETH ioctls enforce CAP_NET_ADMIN, propagate MDIO errors and bound LAN IP strings: PASS")
