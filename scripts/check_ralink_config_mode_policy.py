@@ -122,6 +122,8 @@ def main() -> None:
     assert 'nvram_wlan_get_int(is_aband,"HT_OpMode")' not in generator_compact
     assert "i_gfe" not in generator_compact
     assert "auth_snapshot.ht_mpdu_density" in generator_compact
+    assert generator_compact.count("auth_snapshot.ht_auto_ba") == 2
+    assert 'nvram_wlan_get_int(is_aband,"HT_AutoBA")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"HT_MpduDensity")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"HT_RDG")' not in generator_compact
 
@@ -233,6 +235,10 @@ def main() -> None:
     mpdu_resolve = "ralink_config_ht_mpdu_density_resolve(snapshot->ht_mpdu_density,&snapshot->ht_mpdu_density)"
     assert mpdu_read in auth_snapshot_compact
     assert mpdu_resolve in auth_snapshot_compact
+    auto_ba_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_HT_AutoBA":"rt_HT_AutoBA",0,&snapshot->ht_auto_ba)'
+    auto_ba_resolve = "ralink_config_nonzero_flag_resolve(snapshot->ht_auto_ba,&snapshot->ht_auto_ba)"
+    assert auto_ba_read in auth_snapshot_compact
+    assert auto_ba_resolve in auth_snapshot_compact
     assert "ralink_config_ht_mpdu_density_resolve" in policy
     assert "test_ht_mpdu_density_resolve_preserves_legacy_range" in test
     assert "ralink_config_apsd_capable_resolve" in policy

@@ -4,23 +4,23 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main parent before the HT_MpduDensity snapshot slice: `32f516b70870932d0a59946630b73d4973b2172c`.
+- Main parent before the HT_AutoBA snapshot slice: `75b0f4893c89b1749ff2ae2449b0aa81254bd054`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Ralink config now snapshots PHY chains, BeaconPeriod, DTIM, TxPreamble, RTS/Frag thresholds, TxBurst/PktAggregate, conditional BGProtection, APSDCapable, HT_RDG and HT_OpMode through checked NVRAM reads. APSD is WME-gated; HT_RDG and HT_OpMode are shared by all related output lines, including Greenfield WDS selection.
-- Exact-head runs on parent `dcfcd141...` at the last poll: Ralink #47455482614, AI handoff #47455482456, XY-C1 #47455482518, NVRAM #47455482437, Process #47455482537, Wireless #47455482507, AP/router #47455482467, HTTPD #47455482464, MiniUPnP UDP #47455482431, NFQUEUE #47455482468, EEPROM/MTD #47455482542, 802.1x #47455482428, MiniUPnP select #47455482511 and process per-SHA #47455482519 were queued/in progress except EEPROM/MTD which completed SUCCESS. These are parent results, not this new commit's CI.
-- Exact-head runs on parent `32f516b...` at last poll: XY-C1 #47455831906, 802.1x #47455831773, AI handoff docs #47455831775, MiniUPnP NFQUEUE #47455831770, UDP #47455831774, Ralink #47455831809, EEPROM/MTD #47455831786, MiniUPnP select #47455831787, HTTPD #47455831768, Wireless #47455831860, Process #47455831819 and AP/router #47455831844 were IN_PROGRESS; NVRAM #47455831811 was PENDING and process per-SHA #47455831856 was IN_PROGRESS. No in-progress result is claimed as PASS.
+- Checked Ralink snapshot now covers PHY chains, BeaconPeriod, DTIM, TxPreamble, RTS/Frag thresholds, TxBurst/PktAggregate, conditional BGProtection, APSDCapable, HT_RDG, Greenfield HT_OpMode and HT_MpduDensity. MPDU density preserves valid zero for missing/empty and falls back to 5 only for numeric values outside [0,7].
+- HT_EXTCHA was reviewed but deferred: its 2.4 GHz extension-channel decision depends on both the selected channel and regulatory channel maximum, while 5 GHz uses a different channel whitelist. It should not be migrated as a context-free scalar.
+- Exact-head checks on parent `75b0f489...`: Ralink #47456036072, AI handoff #47456036123, XY-C1 #47456036048, EEPROM/MTD #47456036023, Wireless #47456036052, AP/router #47456036113, HTTPD #47456036143, MiniUPnP select #47456036078, Process regression #47456036042, process per-SHA #47456036146 and NVRAM audit #47456035994 were IN_PROGRESS/PENDING at last poll. 802.1x #47456035962, MiniUPnP UDP #47456036013 and NFQUEUE #47456036035 completed SUCCESS.
 - Hardware/router L4 remains NOT VERIFIED; no physical-device behavior is claimed.
 
 ## Active task
 
-The HT_MpduDensity snapshot is included in this commit. Its legacy missing/empty value is 0 (the old integer getter's empty-string conversion), which is valid in [0,7]; only numeric values outside that range fall back to 5. Next inspect HT_EXTCHA's channel-dependent bounds and snapshot the selected-band value through the same transaction without changing its existing channel/band fallback behavior.
+The HT_AutoBA snapshot is included in this commit. Its selected-band value comes from one checked transaction; every non-zero integer remains enabled, zero/missing remains disabled, and both HT_AutoBA driver fields share the same normalized value. Next snapshot HT_BAWinSize: values below 1 or above 256 become 256; missing/empty maps to 0 in the legacy integer getter and therefore also falls back to 256.
 
 ## Exact next actions
 
-1. Verify Ralink configuration durability and AI handoff documentation Actions on this commit's exact SHA; inspect GNU89 ASan/UBSan compile/run and source-contract steps.
-2. Poll parent `32f516b...` exact-head Ralink, AI handoff, XY-C1, NVRAM, Process, Wireless and AP/router runs. Queued/in-progress is not PASS. Firmware L3 requires Build #43, TRX #44 and artifact #45 all SUCCESS on the same source SHA.
-3. Continue with HT_EXTCHA after mapping its channel-dependent limits and legacy fallback in both bands. Preserve the backup and use one complete-tree commit with expected-SHA non-force update.
-4. Keep hardware/router L4 explicitly unverified.
+1. Verify Ralink wireless config durability and AI handoff documentation Actions on this commit's exact SHA, including GNU89 ASan/UBSan tests and source-contract assertions.
+2. Poll parent `75b0f489...` exact-head Ralink, AI handoff, XY-C1, NVRAM, Process, Wireless and AP/router workflows; pending/in-progress is not PASS. Firmware L3 requires Build #43, TRX #44 and artifact #45 all SUCCESS on one exact SHA.
+3. Continue HT_BAWinSize with checked selected-band read, inclusive bounds [1,256], fallback 256, and tests for boundaries/out-of-range/missing-default semantics. Keep HT_EXTCHA deferred pending a channel-map regression.
+4. Preserve the frozen backup and use complete-tree atomic commits with non-force expected-SHA updates. Keep hardware/router L4 unverified.
 
 ## Historical note
 

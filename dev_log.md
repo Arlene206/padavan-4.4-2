@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Snapshot Ralink HT_AutoBA once per selected band
+
+- The generator previously read `HT_AutoBA` via a lossy integer getter, converted every non-zero value to 1, and wrote the same value to both sides of `HT_AutoBA=%d;%d`.
+- Added selected-band `wl_HT_AutoBA/rt_HT_AutoBA` to the checked transaction with missing/empty default 0. The existing truthiness resolver retains the legacy conversion; both output positions now use the same snapshot field. Backend, parse and transaction-close errors abort publication.
+- Extended the source-contract checker to require exact selected-band key, resolver, both snapshot-backed output uses and removal of the direct getter. The shared resolver already has GNU89 unit coverage for zero, positive/negative values, INT_MIN/MAX and invalid pointers.
+- HT_EXTCHA remains deferred because 2.4 GHz output depends on channel and regulatory maximum while 5 GHz uses a channel whitelist. Handoff records the reasoning and next HT_BAWinSize range task.
+- Source, checker, handoff and dev log are committed atomically. Physical router validation remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Snapshot Ralink HT_MpduDensity with checked range validation
 
 - The generator previously read `HT_MpduDensity` through a lossy integer getter and substituted 5 only for values below 0 or above 7. Zero is valid; the legacy integer-getter path converts a missing/empty NVRAM string to 0, so the checked snapshot uses missing default 0 rather than incorrectly imposing default 5.

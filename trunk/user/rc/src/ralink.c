@@ -721,6 +721,7 @@ typedef struct {
 	int ht_rdg;
 	int ht_opmode;
 	int ht_mpdu_density;
+	int ht_auto_ba;
 	int ht_amsdu;
 	int ht_80211kv;
 	int ht_80211r;
@@ -1314,6 +1315,13 @@ ralink_config_auth_snapshot_status(int is_aband,
 	if (status == 0)
 		status = ralink_config_ht_mpdu_density_resolve(
 			snapshot->ht_mpdu_density, &snapshot->ht_mpdu_density);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_HT_AutoBA" : "rt_HT_AutoBA",
+			0, &snapshot->ht_auto_ba);
+	if (status == 0)
+		status = ralink_config_nonzero_flag_resolve(
+			snapshot->ht_auto_ba, &snapshot->ht_auto_ba);
 	if (status == 0)
 		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_HT_AMSDU" : "rt_HT_AMSDU",
@@ -2275,10 +2283,9 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	//HT_BSSCoexAPCntThr
 	fprintf(fp, "HT_BSSCoexAPCntThr=%d\n", 10);
 
-	//HT_AutoBA
-	i_val = nvram_wlan_get_int(is_aband, "HT_AutoBA");
-	if (i_val) i_val = 1;
-	fprintf(fp, "HT_AutoBA=%d;%d\n", i_val, i_val);
+	//HT_AutoBA (checked snapshot)
+	fprintf(fp, "HT_AutoBA=%d;%d\n",
+		auth_snapshot.ht_auto_ba, auth_snapshot.ht_auto_ba);
 
 	//HT_BADecline
 	fprintf(fp, "HT_BADecline=%d\n", 0);
