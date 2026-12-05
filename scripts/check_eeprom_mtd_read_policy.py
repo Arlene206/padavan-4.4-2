@@ -15,6 +15,8 @@ MTD_SOURCE = ROOT / "trunk/user/shared/src/flash_mtd.c"
 MTD_POLICY = ROOT / "trunk/user/shared/src/flash_mtd_read_status_policy.h"
 MTD_BAD_BLOCK_POLICY = ROOT / "trunk/user/shared/src/flash_mtd_bad_block_policy.h"
 MTD_TEST = ROOT / "trunk/user/shared/src/tests/flash_mtd_read_status_policy.c"
+TXBF_DRIVER_SOURCE = ROOT / "trunk/linux-4.4.x/drivers/net/wireless/mediatek/mt76x2/common/cmm_txbf.c"
+TXBF_CALIBRATION_SOURCE = ROOT / "trunk/linux-4.4.x/drivers/net/wireless/mediatek/mt76x2/common/cmm_txbf_cal.c"
 
 
 def function_body(source: str, signature: str) -> str:
@@ -46,6 +48,8 @@ def main() -> None:
     mtd_policy = MTD_POLICY.read_text(encoding="utf-8")
     mtd_bad_block_policy = MTD_BAD_BLOCK_POLICY.read_text(encoding="utf-8")
     mtd_test = MTD_TEST.read_text(encoding="utf-8")
+    txbf_driver_source = TXBF_DRIVER_SOURCE.read_text(encoding="utf-8")
+    txbf_calibration_source = TXBF_CALIBRATION_SOURCE.read_text(encoding="utf-8")
     atomic_file_policy = (RC_SOURCE.parent / "ralink_config_file.h").read_text(encoding="utf-8")
     atomic_file_test = (RC_SOURCE.parent / "tests/ralink_config_file.c").read_text(encoding="utf-8")
 
@@ -232,6 +236,17 @@ def main() -> None:
     assert "EEPROM_FACTORY_TXBF_PHASE_DATA_SIZE 14U" in policy
     assert "parameter_count != EEPROM_FACTORY_TXBF_PHASE_DATA_SIZE" in policy
     assert "unsigned char txbf_para[EEPROM_FACTORY_TXBF_PHASE_DATA_SIZE];" in txbf
+    txbf_gate = function_body(txbf_driver_source, "rtmp_chk_itxbf_calibration(")
+    txbf_calibration = function_body(txbf_calibration_source, "ITxBFGetEEPROM(")
+    txbf_phase_response = txbf_calibration[
+        txbf_calibration.index("/* Get Phase parameters */"):
+        txbf_calibration.index("//PhaseError")]
+    assert "ITxBFGetEEPROM(pAd, &phaseParams, 0, 0, 0)" in txbf_gate
+    assert "for(i=0; i<7; i++)" in txbf_phase_response
+    assert "EEPROM1_ITXBF_CAL_RESPHASE + 2*i" in txbf_phase_response
+    assert "andValue &= EE_Value[i];" in txbf_phase_response
+    assert "if (andValue == 0xFFFF)" in txbf_phase_response
+    assert "EfuseStat = FALSE;" in txbf_phase_response
     assert "eeprom_factory_txbf_should_enable" in policy
     assert txbf.count("flash_mtd_read(") == 2
     assert txbf.count("nvram_wlan_set_int_status(") == 1

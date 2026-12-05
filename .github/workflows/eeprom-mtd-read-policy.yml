@@ -7,6 +7,10 @@ on:
     paths:
       - ".github/workflows/eeprom-mtd-read-policy.yml"
       - "scripts/check_eeprom_mtd_read_policy.py"
+      - "trunk/linux-4.4.x/drivers/net/wireless/mediatek/mt76x2/common/cmm_txbf.c"
+      - "trunk/linux-4.4.x/drivers/net/wireless/mediatek/mt76x2/common/cmm_txbf_cal.c"
+      - "trunk/linux-4.4.x/drivers/net/wireless/mediatek/mt76x2/common/cmm_txbf.c"
+      - "trunk/linux-4.4.x/drivers/net/wireless/mediatek/mt76x2/common/cmm_txbf_cal.c"
       - "trunk/user/rc/src/common_ex.c"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/rc.c"
