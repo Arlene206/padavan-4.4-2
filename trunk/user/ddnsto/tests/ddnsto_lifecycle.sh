@@ -441,8 +441,9 @@ ddnsto_signal_validated_processes TERM || fail "multi-PID snapshot was rejected"
 [ "$(cat "$TEST_LOG")" = "$(printf '%s\n' '-TERM 12345' '-TERM 12346')" ] ||
 	fail "multi-PID signal snapshot did not preserve both PID/start-time pairs"
 echo "DDNSTO multi-PID snapshot parsing preserves both targets: PASS"
-sed -n -e '/^ddnsto_process_state() {$/,/^}/p' "$SCRIPT" > "$TEST_TMP/restore-state.sh"
-. "$TEST_TMP/restore-state.sh"
+# Restore the full production helper set after the isolated parser-only stub.
+. "$TEST_HELPERS"
+ddnsto_lifecycle_lock_path() { printf '%s\\n' "$LOCK_FILE"; }
 
 # Process inventory errors and malformed PID lists are UNKNOWN, never ABSENT.
 for unknown_state in error malformed empty-success inconsistent; do
