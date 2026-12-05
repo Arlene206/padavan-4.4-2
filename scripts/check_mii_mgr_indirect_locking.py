@@ -120,9 +120,9 @@ print("RAETH indirect MMD page/data operations are serialized as one MDIO transa
 PHY_RESOLVER = function_body(
     PHY_ADDRESS_POLICY, "mii_mgr_phy_address_resolve_status(")
 PHY_READER = function_body(
-    RAETHER_SOURCE, "static int raeth_of_phy_address_read(")
+    RAETHER_SOURCE, "static int\nraeth_of_phy_address_read(")
 PHY_CONFIG = function_body(
-    RAETHER_SOURCE, "static int raeth_resolve_phy_address(")
+    RAETHER_SOURCE, "static int\nraeth_resolve_phy_address(")
 ARCH_CONFIG = function_body(
     RAETHER_SOURCE, "int raeth_arch_setting(")
 PROBE = function_body(RAETHER_SOURCE, "static int rather_probe(")

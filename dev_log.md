@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Match PHY resolver source-checker signatures to multiline C definitions
+
+- Exact-head Switch CLI #47540719056 reached the new RAETH PHY resolver contract after preceding C host regressions passed, then failed with `ValueError: substring not found`: `raeth_of_phy_address_read()` and `raeth_resolve_phy_address()` declare `static int` on a separate line from the function name, while the checker searched same-line signatures.
+- Update both function-body extraction signatures to match the actual formatting. Structural validation verified the resolver's fail-closed flow, four AN call sites and probe abort ordering; Actions still required.
+
 ## 2026-12-05 UTC — Synchronize RAETH compile-integrity signature after parser error propagation
 
 - Switch CLI exact-head #47540497309 (def54) and #47540581288 (e544) failed at `check_raeth_compile_integrity.py`, which still hard-coded `raeth_arch_setting: void`. The production parser intentionally changed to `int` so DT PHY address failures can abort platform probe; no weakening of runtime validation is warranted.
