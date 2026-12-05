@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Align PID 1 SSH source contract with Dropbear/OpenSSH dual inventory
+
+- Exact PID 1 notification workflow #47535597690 on `ec96288b1f03b37470b48d986419c348eb06081c` failed in its inline source checker after the dedicated SSH rollback workflow #47535597438 passed. The first stale assertion expected `process_inventory_scan()` directly inside `sshd_process_presence()`; the implementation now separates per-name scans, both-backend aggregation, and the public tri-state accessor.
+- Further stale assertions expected the deleted binary-presence selector, single-backend start postcondition, and unlocked stop/restart bodies under the public wrapper names. Updated the PID 1 checker to verify: both process names are scanned and merged fail-closed; NVRAM mode maps to Dropbear/OpenSSH; idempotence requires selected RUNNING plus alternate ABSENT; mode switching stops both before relaunch; readiness confirms selected RUNNING and alternate ABSENT; stop targets both names; public start/stop/restart hold the lifecycle lock while unlocked implementations preserve internal serialization.
+- The checker also verifies both exact launcher forms, timeout rollback, restart absence gating, firewall refresh and policy regression dispatch. Production SSH source and policy tests are unchanged.
+- Parent `234de363943378934fcf8ecdf5c6b64c198c1503` Process umbrella #47535895339 was IN_PROGRESS; its sibling MiniUPnP, 802.1x and AI runs passed. XY-C1 on source SHA ec962 remained IN_PROGRESS at last poll and is not inherited by this checker-only change.
+
 ## 2026-12-05 UTC — Synchronize SSH firewall checker with dual-backend lifecycle
 
 - Exact SSH startup/firewall workflow #47535597438 on `ec96288b1f03b37470b48d986419c348eb06081c` passed its policy build/run, cross-process lifecycle-lock regression and detached-start rollback/source contract.

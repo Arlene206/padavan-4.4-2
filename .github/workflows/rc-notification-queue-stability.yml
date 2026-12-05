@@ -276,39 +276,70 @@ jobs:
           assert "hddtune_status);" in hddtune_event
           assert hddtune_event.index("action_result = rc_notify_merge_action_result") < hddtune_event.index("set_pagecache_reclaim();")
           assert "rc_notify_merge_action_result(action_result, restart_dhcpd())" in handler
+          sshd_presence_for_name = function_body(
+              services, "sshd_process_presence_for_name(const char *process_name, int *scan_error)"
+          )
+          sshd_states = function_body(services, "sshd_process_states_read(int *scan_error,")
           sshd_presence = function_body(services, "sshd_process_presence(int *scan_error)")
-          assert 'process_inventory_scan(process_name, &snapshot)' in sshd_presence
-          assert "process_snapshot_release(&snapshot);" in sshd_presence
-          assert "PROCESS_PRESENCE_RUNNING" in function_body(services, "is_sshd_run(void)")
           sshd_start_wrapper = function_body(services, "start_sshd(void)")
+          sshd_start_unlocked = function_body(services, "start_sshd_unlocked(void)")
           sshd_start = function_body(services, "start_sshd_with_mode(int sshd_mode)")
-          assert "sshd_enabled_mode_read(&sshd_mode)" in sshd_start_wrapper
-          assert "start_sshd_with_mode(sshd_mode)" in sshd_start_wrapper
-          assert 'nvram_get_int("sshd_enable")' not in sshd_start_wrapper
+          assert "process_inventory_scan(process_name, &snapshot)" in sshd_presence_for_name
+          assert "process_snapshot_release(&snapshot);" in sshd_presence_for_name
+          assert '"dropbear"' in sshd_states and '"sshd"' in sshd_states
+          assert "sshd_process_presence_merge" in sshd_states
+          assert "sshd_process_states_read" in sshd_presence
+          assert "PROCESS_PRESENCE_RUNNING" in function_body(services, "is_sshd_run(void)")
+          assert "sshd_lifecycle_lock_acquire()" in sshd_start_wrapper
+          assert "start_sshd_unlocked()" in sshd_start_wrapper
+          assert "sshd_lifecycle_lock_finish(lock_fd, status, \"start\")" in sshd_start_wrapper
+          assert "sshd_enabled_mode_read(&sshd_mode)" in sshd_start_unlocked
+          assert "start_sshd_with_mode(sshd_mode)" in sshd_start_unlocked
+          assert 'nvram_get_int("sshd_enable")' not in sshd_start_unlocked
+          assert "if (sshd_mode != 1 && sshd_mode != 2)" in sshd_start
+          assert "sshd_process_name_for_mode(sshd_mode)" in sshd_start
+          assert "sshd_process_states_read(&scan_error," in sshd_start
+          assert "if (state == PROCESS_PRESENCE_UNKNOWN)" in sshd_start
+          assert "sshd_start_already_satisfied(sshd_mode, dropbear_state," in sshd_start
+          assert "stop_sshd_unlocked()" in sshd_start
+          assert "state = sshd_process_presence(&scan_error);" in sshd_start
+          assert "if (state != PROCESS_PRESENCE_ABSENT)" in sshd_start
           assert 'start_status = eval("/usr/bin/sshd.sh", "start", "-s");' in sshd_start
           assert 'start_status = eval("/usr/bin/sshd.sh", "start");' in sshd_start
           assert "if (start_status != 0)" in sshd_start
           assert "PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS" in sshd_start
-          assert "sshd_start_postcondition(start_status, state) == 0" in sshd_start
+          assert "PROCESS_PRESENCE_START_PROBE_ATTEMPTS" in sshd_start
+          assert "if (sshd_mode == 1)" in sshd_start
+          assert "target_state = dropbear_state;" in sshd_start
+          assert "other_state = openssh_state;" in sshd_start
+          assert "target_state = openssh_state;" in sshd_start
+          assert "other_state = dropbear_state;" in sshd_start
+          assert "sshd_start_postcondition(start_status, target_state) == 0" in sshd_start
+          assert "other_state == PROCESS_PRESENCE_ABSENT" in sshd_start
           assert 'return sshd_start_failure_recover(-1, "readiness timeout");' in sshd_start
-          assert "sshd_start_postcondition(start_status, PROCESS_PRESENCE_ABSENT)" not in sshd_start
           timeout_status = sshd_start.index("errno = ETIMEDOUT;")
           timeout_recovery = sshd_start.index('return sshd_start_failure_recover(-1, "readiness timeout");', timeout_status)
           assert timeout_status < timeout_recovery
-          sshd_name_reader = function_body(services, "sshd_process_name_read(const char **process_name)")
-          sshd_stop = function_body(services, "stop_sshd(void)")
-          assert "sshd_process_name_read(&process_name)" in sshd_presence
-          assert "sshd_process_name_read(&process_name)" in sshd_stop
-          assert sshd_name_reader.count("check_if_file_exist_status(") == 2
-          assert "sshd_process_name_status(" in sshd_name_reader
-          assert "check_if_file_exist(" not in sshd_name_reader
-          assert "check_if_file_exist(" not in sshd_presence
-          assert "check_if_file_exist(" not in sshd_stop
-          assert "cannot inspect daemon binaries" in sshd_stop
-          assert "return -1;" in sshd_stop
+
+          sshd_stop_wrapper = function_body(services, "stop_sshd(void)")
+          sshd_stop = function_body(services, "stop_sshd_unlocked(void)")
+          assert "sshd_lifecycle_lock_acquire()" in sshd_stop_wrapper
+          assert "stop_sshd_unlocked()" in sshd_stop_wrapper
+          assert "sshd_lifecycle_lock_finish(lock_fd, status, \"stop\")" in sshd_stop_wrapper
+          assert 'service_names[0] = "dropbear";' in sshd_stop
+          assert 'service_names[1] = "sshd";' in sshd_stop
+          assert "service_names[2] = NULL;" in sshd_stop
           assert "kill_services(service_names, 3, 1)" in sshd_stop
           assert 'eval("/usr/bin/sshd.sh", "stop")' not in sshd_stop
-          sshd_restart = function_body(services, "restart_sshd(void)")
+          assert "killall" not in sshd_stop
+
+          sshd_restart_wrapper = function_body(services, "restart_sshd(void)")
+          sshd_restart = function_body(services, "restart_sshd_unlocked(void)")
+          assert "sshd_lifecycle_lock_acquire()" in sshd_restart_wrapper
+          assert "restart_sshd_unlocked()" in sshd_restart_wrapper
+          assert "sshd_lifecycle_lock_finish(lock_fd, status, \"restart\")" in sshd_restart_wrapper
+          assert "sshd_enabled_mode_read(&sshd_mode)" in sshd_restart
+          assert "sshd_restart_before_state_allows_stop(before_state)" in sshd_restart
           assert "sshd_restart_can_start(stop_status, stopped_state)" in sshd_restart
           assert "PROCESS_PRESENCE_UNKNOWN" in sshd_restart
           assert "sshd_firewall_refresh_required(before_state, after_state)" in sshd_restart
@@ -316,7 +347,9 @@ jobs:
           assert "PROCESS_PRESENCE_UNKNOWN" in sshd_policy
           assert "test_unknown" not in sshd_test or "PROCESS_PRESENCE_UNKNOWN" in sshd_test
           for name in ("restart_sshd", "restart_rstats", "restart_lltd"):
-              if name == "restart_rstats":
+              if name == "restart_sshd":
+                  restart_body = function_body(services, "restart_sshd_unlocked(void)")
+              elif name == "restart_rstats":
                   restart_body = function_body(services, "restart_rstats_unlocked(void)")
               elif name == "restart_lltd":
                   restart_body = function_body(services, "restart_lltd_unlocked(void)")

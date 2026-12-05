@@ -1,29 +1,25 @@
-# Current handoff — 2026-12-05 UTC (SSH dual-backend checker synchronization)
+# Current handoff — 2026-12-05 UTC (synchronize PID 1 SSH dual-backend contract)
 
 ## Repository state
 
-- Parent main: `ec96288b1f03b37470b48d986419c348eb06081c`; this follow-up updates the independent SSH firewall/process source checker and handoff/log only.
+- Repository `Arlene206/padavan-4.4-2`; parent main before this checker correction: `234de363943378934fcf8ecdf5c6b64c198c1503`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
-- SSH dual-backend production change and its dedicated workflow #47535597438 PASS on exact SHA ec962; SSH host policy, lifecycle lock and rollback checker all passed.
-- AI handoff #47535597392 and WAN route #47535597612 PASS on ec962.
-- Process lifecycle umbrella #47535597469 FAILED on ec962 only in `scripts/check_sshd_firewall_status.py`: its later assertions still required removed single-backend selectors/helpers. All earlier process scanner, PID identity, procfs retry, service all-target and detached-daemon policy steps passed. This checker-only follow-up aligns those assertions with the both-backend inventory and selector-aware readiness; exact-head rerun required.
-- XY-C1 #47535597584 on ec962 was IN_PROGRESS at last poll: detector had passed, Build XY-C1 was running; TRX verification and artifact upload pending. This checker-only descendant does not change product input, so do not claim firmware L3 from ec962 or from the checker descendant. Physical-router L4 remains NOT VERIFIED.
+- Main source change `ec96288b1f03b37470b48d986419c348eb06081c` adds dual-backend Dropbear/OpenSSH inventory, fail-closed merge, selected-mode idempotence, safe mode switching and selected-backend readiness. Its dedicated SSH rollback workflow #47535597438 and AI #47535597392 passed.
+- Owner follow-up `234de363943378934fcf8ecdf5c6b64c198c1503` synchronized `scripts/check_sshd_firewall_status.py`; Process umbrella #47535895339 was still IN_PROGRESS when checked. Other exact 234de checks #47535895356, #47535895349, #47535895313, #47535895360 and #47535895282 passed.
+- PID 1 notification workflow #47535597690 failed on ec962 solely because its inline static checker still required removed single-backend SSH process helpers and readiness assertions. This commit updates that independent checker to require both backend scans, UNKNOWN propagation, mode selection, alternate absence, dual-target stop, and lifecycle-lock wrappers. Production SSH code and SSH tests are unchanged.
+- XY-C1 #47535597584 was still IN_PROGRESS on exact production SHA ec962 at the last poll. No L3 claim is made for ec962 or checker-only descendants; physical-router L4 is NOT VERIFIED.
 
-## Active checker follow-up
+## First action for next session
 
-- Replace the stale single-backend assertions with contracts for: mode 1→Dropbear / mode 2→OpenSSH; both process scans and fail-closed merge; idempotence only for selected backend alone; alternate backend stopped and verified absent before switching; readiness requires selected RUNNING and alternate ABSENT; stop targets both process names.
-- No production source or test logic changed in this follow-up. Verify the exact new head's SSHD and Process lifecycle workflows. Process umbrella must pass the source checker rather than simply skip it.
+1. Inspect exact-head PID 1 notification, Process lifecycle/inventory, SSH rollback and AI workflows.
+2. If PID 1 static checking still fails, read the first failing assertion and reconcile it to the actual dual-backend source contract without weakening coverage.
+3. Re-poll XY-C1 on ec962 for Build, TRX verification and artifact upload independently; do not transfer any firmware status to checker-only descendants.
+4. Continue another caller-backed source defect once exact results are classified. Keep the frozen backup read-only.
 
-## First actions for the next session
+## Rules
 
-1. Verify the checker follow-up commit is live on main; inspect exact-head Process lifecycle run and make sure every previously passing step still passes plus the corrected firewall checker.
-2. Re-poll exact source SHA ec962 XY-C1 #47535597584; confirm Build, TRX verification and artifact upload independently, but record firmware L3 against ec962 only if all three complete there.
-3. Continue a distinct caller-backed source defect while independent workflows are pending. Preserve the frozen backup.
-
-## Commit discipline
-
-- Complete blobs → one tree → one commit → fast-forward main with `force:false` and `expected_sha`; no force push, branches or PRs.
-- PENDING is not PASS. Firmware L3 and physical-router L4 are separate.
+- Complete blobs → one tree → one commit → fast-forward `main` with `force:false` and `expected_sha`. Never force-push, create branches/PRs or mutate the frozen backup.
+- PENDING is not PASS. Firmware L3 requires Build, TRX verification and artifact upload on the same exact source SHA; physical-router L4 remains NOT VERIFIED.
 
 ---
 
