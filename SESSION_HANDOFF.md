@@ -2,24 +2,24 @@
 
 ## Current repository state
 
-- Current main: `a27e02b3a1986dbf011ab2c016c90824fa6fd98b`. Bridge cleanup errno preservation is committed on `c194189617dd45dda94e1992ef70759da3a67193`; bridge membership retry-errno precedence and its compiled regression are committed on `5e708565afac5b994e4318e2872d1267b167051a`; the handoff/workflow integration correction is committed on current main. Frozen backup remains unchanged. Fetch live main before any future write.
+- Current main: `31d9dcff3b70b864d1535c9f65b69c5f9e0f2d24` (ifconfig status/errno preservation). Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains unchanged and read-only. The bridge errno and handoff integration slices are in ancestors `c1941896`, `5e708565`, and `a27e02b3`. Fetch live main before every future write.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched and read-only.
 - Startup recovery is complete for this continuous-development session. Keep all changes main-only, atomic, and guarded by non-forced exact-SHA CAS.
 
 ## Active task
 
-- Previous bridge errno source cut `5e708565afac5b994e4318e2872d1267b167051a` passed exact Interface IRQ workflow #47574790891, including GNU89/ASan/UBSan bridge membership/teardown policy tests and source contract.
-- The handoff contract correction at `a27e02b3a1986dbf011ab2c016c90824fa6fd98b` passed AI handoff docs #47574984934, process-lifecycle #47574984892, and workflow-size guard #47574984889. The process workflow now accepts the shared bridge errno helper.
-- Exact XY-C1 for source SHA `5e708565afac5b994e4318e2872d1267b167051a` is #47574790920; production-input detector passed and Build XY-C1 remained in progress at last poll, with TRX/artifact pending. This is not L3 yet.
-- New caller-backed defect: `ifconfig()` returns positive errno values for ioctl failures, and `start_lan()` passes both that status and global `errno` to `rc_lan_interface_failure_status()`. The common `close(sockfd)` could overwrite `errno`, so downstream failure normalization/diagnostics could observe a descriptor-cleanup error instead of the original interface ioctl error. The new source slice preserves the existing return ABI and restores the primary errno after close; the focused host test/source contract is pending exact-head validation.
+- Current product source `31d9dcff3b70b864d1535c9f65b69c5f9e0f2d24` preserves the positive errno status ABI of `ifconfig()` and restores the ioctl errno after descriptor close. The compiled GNU89/ASan/UBSan helper regression passed in Interface IRQ run #47575400907; the production source-contract step failed because the workflow attempted to locate the error label using a literal backslash-n sequence.
+- The CI failure is in the new Python source matcher only, not in C compilation or policy runtime. This commit changes the matcher to find the unique `err:` label directly; exact rerun is pending.
+- Exact XY-C1 for product SHA `31d9dcff3b70b864d1535c9f65b69c5f9e0f2d24` is #47575400914. Production-input detector passed; Build XY-C1 is still running; TRX verification and artifact upload are pending. No L3 claim until all three downstream gates pass on this SHA.
+- AI handoff docs #47575400822, workflow-size guard #47575400815, and process inventory #47575400773 all passed on this SHA.
 
 ## Previous exact-head validation
 
 - Parent `cf42a7b39e85cff01aa78ecdb7c2c9b97b77eb62` passed its exact push validations, including XY-C1 Build/TRX/artifact upload (#47573004735), interface errno regression (#47573004960), documentation contract (#47573004792) and workflow-size guard (#47573004746).
-- Bridge cleanup source `c194189617dd45dda94e1992ef70759da3a67193`: focused source/host regression passed (#47574508742). Its earlier docs and process source contracts exposed real stale handoff/matcher assertions that were repaired downstream. XY-C1 #47574508596 remained in progress at last poll.
-- Bridge retry source `5e708565afac5b994e4318e2872d1267b167051a`: focused source/host regression passed (#47574790891). XY-C1 #47574790920 passed its production-input detector and continued Build XY-C1 at the last poll; TRX and artifact upload are pending.
-- Integration correction `a27e02b3a1986dbf011ab2c016c90824fa6fd98b`: AI handoff documentation #47574984934 **PASS**; process lifecycle/source matcher #47574984892 **PASS**; workflow size #47574984889 **PASS**.
-- Physical router L4 remains NOT VERIFIED.
+- Bridge cleanup source `c194189617dd45dda94e1992ef70759da3a67193`: focused source/host regression passed (#47574508742). Bridge membership retry source `5e708565afac5b994e4318e2872d1267b167051a`: focused source/host regression passed (#47574790891).
+- Integration correction `a27e02b3a1986dbf011ab2c016c90824fa6fd98b`: AI handoff docs #47574984934 **PASS**; process-lifecycle matcher #47574984892 **PASS**; workflow-size guard #47574984889 **PASS**.
+- Ifconfig status/errno source `31d9dcff3b70b864d1535c9f65b69c5f9e0f2d24`: GNU89/ASan/UBSan policy executable passed; focused source-order step in #47575400907 failed at an escaped-newline matcher. This correction makes that matcher label-based. Exact XY-C1 #47575400914 had detector PASS, Build in progress, TRX/upload pending.
+- On current `31d9...`, handoff docs #47575400822, process inventory #47575400773 and workflow-size guard #47575400815 completed **PASS**. Physical-router L4 remains NOT VERIFIED.
 
 ## Current source slice
 
@@ -30,9 +30,9 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Interface IRQ errno workflow for the current `ifconfig()` status/errno fix; require both the compiled policy regression and the production source-order assertion to pass.
-2. Poll XY-C1 run #47574790920 for product source SHA `5e708565afac5b994e4318e2872d1267b167051a`; require Build XY-C1, TRX verification and artifact upload all PASS on that exact SHA before claiming L3.
-3. Continue with another distinct caller-backed network/wireless/router-state consistency defect while independent Actions are pending; don't repeat already closed bridge cleanup/membership or prior IRQ/MTU/MAC/VLAN fixes without new evidence.
+1. Re-run or poll the Interface IRQ errno source-contract workflow after the literal `err:` label matcher correction. Require the compiled helper regression and production ordering checks to pass.
+2. Poll XY-C1 #47575400914 for source SHA `31d9dcff3b70b864d1535c9f65b69c5f9e0f2d24`; require Build XY-C1, TRX verification, and artifact upload all PASS on this exact SHA before claiming L3.
+3. Continue with the caller-backed iNIC interface-probe/isolation-state consistency defect: `switch_config_vlan()` currently uses boolean `is_interface_up()`, which turns EACCES/EIO into “down” and can silently skip a required checked MLME read before switch isolation is cleared. Add a tri-state probe gate and regression test.
 
 ## Verification boundary
 

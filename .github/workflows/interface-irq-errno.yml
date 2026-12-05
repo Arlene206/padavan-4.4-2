@@ -149,7 +149,7 @@ jobs:
           ifconfig_close = ifconfig_body.index("close(sockfd);", ifconfig_copy)
           ifconfig_restore = ifconfig_body.index("errno = netutils_errno_after_close(-1, saved_errno);", ifconfig_copy)
           assert ifconfig_save < ifconfig_close < ifconfig_restore
-          ifconfig_error = ifconfig_body.index("\\nerr:")
+          ifconfig_error = ifconfig_body.index("err:")
           ifconfig_status_save = ifconfig_body.index(
               "saved_errno = ret > 0 ? ret : (errno > 0 ? errno : EIO);",
               ifconfig_error)

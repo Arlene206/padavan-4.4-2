@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Correct ifconfig errno workflow source matcher
+
+- The new `ifconfig()` positive-status errno helper and compiled GNU89/ASan/UBSan cases passed in #47575400907, but the production source-order script failed because it searched for a literal backslash-n before `err:`, not the actual label text.
+- Replaced the brittle escaped-newline lookup with the unique `err:` label. This is a focused workflow contract correction; no C source behavior changed.
+- Current product source SHA `31d9dcff3b70b864d1535c9f65b69c5f9e0f2d24`: XY-C1 #47575400914 detector passed, Build XY-C1 running, TRX and artifact upload pending. Exact docs, process inventory and workflow-size checks #47575400822/#47575400773/#47575400815 passed.
+
+---
+
 ## 2026-12-05 UTC — Preserve ifconfig errno across socket close
 
 - Caller trace: `start_lan()` handles LAN bridge address setup by passing both `ifconfig()` status and `errno` into `rc_lan_interface_failure_status()`. The shared helper returned positive errno statuses for ioctl errors, but the `err:` path called `close(sockfd)` without restoring errno.
