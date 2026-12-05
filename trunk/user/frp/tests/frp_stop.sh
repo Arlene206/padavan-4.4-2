@@ -91,7 +91,7 @@ readlink()
 	   [ "$1" = "$FRP_PROC_ROOT/$READLINK_REUSE_PID/exe" ]; then
 		READLINK_CALLS=$(cat "$READLINK_CALLS_FILE" 2>/dev/null || echo 0)
 		READLINK_CALLS=$((READLINK_CALLS + 1))
-		printf '%s\\n' "$READLINK_CALLS" > "$READLINK_CALLS_FILE"
+		printf '%s\n' "$READLINK_CALLS" > "$READLINK_CALLS_FILE"
 		if [ "$READLINK_CALLS" -eq "$READLINK_REUSE_CALL" ]; then
 			frp_test_write_stat "$READLINK_REUSE_PID" frpc 200
 		fi
