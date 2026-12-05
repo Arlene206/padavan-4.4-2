@@ -613,6 +613,12 @@ jobs:
           header_compact = "".join(header.split())
           assert "intmanual_toggle_radio_status(intis_5g,intrequested_on);" in header_compact
           assert "wireless_radio_manual_toggle_result(int radio_enabled, int operation_status," in notification_policy
+          manual_toggle_status = function_body(
+              source, "manual_toggle_radio_status(int is_5g, int requested_on)")
+          assert "return wireless_radio_manual_toggle_result(" in manual_toggle_status
+          assert "manual_toggle_radio_operation(" in manual_toggle_status
+          assert "wireless_radio_control_result(status)" not in manual_toggle_status
+          assert "wireless_radio_notification_result(" not in manual_toggle_status
           assert "test_manual_toggle_uses_checked_operation_snapshot" in notification_test
           toggle_operation = function_body(
               source, "manual_toggle_radio_operation(int is_5g, int requested_on,")

@@ -3896,12 +3896,8 @@ manual_toggle_radio_status(int is_5g, int requested_on)
 
 	status = manual_toggle_radio_operation(
 		is_5g, requested_on, &radio_enabled, &was_on, &effective_request);
-	if (status < 0)
-		return status;
-	if (radio_enabled)
-		return wireless_radio_control_result(status);
-	return wireless_radio_notification_result(
-		was_on, effective_request, status);
+	return wireless_radio_manual_toggle_result(
+		radio_enabled, status, was_on, effective_request);
 }
 
 int
