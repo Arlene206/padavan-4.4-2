@@ -1,5 +1,12 @@
 # Current handoff — 2026-12-05 UTC (FRP PID-generation test fixtures)
 
+
+## Latest IAPP follow-up — partial firewall reconciliation
+
+- Exact main e53d91194d77b3898ec741e351d55348fd104e1f: IAPP shell lifecycle #47526055547 PASS; Process lifecycle #47526055504 PASS; Process inventory #47526055533 PASS.
+- Exact XY-C1 #47526055477 was still IN_PROGRESS at the last recorded check (Build XY-C1); no current-tree L3 claim until TRX verification and artifact upload finish.
+- This commit adds rollback of only newly-added firewall rules when the already-running IAPP daemon's TCP/UDP reconciliation partially fails. The regression injects second-append failure and checks the first append is rolled back without stopping the daemon or deleting pre-existing rules.
+
 ## Repository state
 
 - Repository Arlene206/padavan-4.4-2; parent main before this test correction: d7b4fca0d675c8ff03b2d4fc103cae24392edb09.

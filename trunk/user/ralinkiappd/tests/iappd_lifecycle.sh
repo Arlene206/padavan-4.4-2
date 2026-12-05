@@ -518,6 +518,23 @@ rc=$(capture_status run start); status "$rc" 47
 [ "$(grep -c "ralinkiappd-" "$RULES_FILE")" -eq 1 ] || fail "failed repair changed existing managed rules"
 ! grep -q "^ralinkiappd " "$COMMAND_LOG" || fail "firewall repair failure launched another daemon"
 
+# If TCP is newly added but UDP fails, roll back only the TCP rule added by
+# this invocation; preserve the already-running daemon and original status.
+reset
+mark_running
+MOCK_IPTABLES=42; MOCK_IPTABLES_FAIL_AT=2
+rc=$(capture_status run start); status "$rc" 42
+[ -f "$STATE_DIR/daemon" ] || fail "partial firewall reconciliation stopped the pre-existing daemon"
+[ ! -s "$RULES_FILE" ] || fail "partial firewall reconciliation left a newly-added TCP rule"
+[ "$(grep -c "^iptables -A " "$COMMAND_LOG")" -eq 2 ] || fail "did not attempt both firewall halves"
+[ "$(grep -c "^iptables -D " "$COMMAND_LOG")" -eq 1 ] || fail "did not roll back exactly the new TCP rule"
+grep -Fq "iptables -D INPUT -i br0 -p tcp --dport 3517 -m comment --comment ralinkiappd-tcp -j ACCEPT" "$COMMAND_LOG" ||
+  fail "partial reconciliation rollback removed the wrong rule"
+! grep -q "^iptables -D INPUT -i br0 -p udp " "$COMMAND_LOG" ||
+  fail "rollback removed the UDP rule that failed to be added"
+! grep -q "^ralinkiappd " "$COMMAND_LOG" ||
+  fail "partial firewall reconciliation relaunched the running daemon"
+
 # A tagged rule with the wrong target is not accepted as a healthy firewall rule.
 # Fail closed rather than treating a tagged DROP rule as an existing ACCEPT rule.
 reset

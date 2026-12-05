@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Roll back partial firewall repair for an already-running IAPP daemon
+
+- The idempotent `start` path reconciled TCP then UDP rules sequentially. If the daemon was already running, TCP was missing and got added, but UDP insertion then failed, the command correctly returned failure yet left the newly-added TCP half behind. That made a failed repair mutate the previously-running service's firewall state.
+- Track whether each exact tagged rule was added by the current call. Reconcile both halves as one transaction and remove only rules newly introduced by this attempt if either step fails; preserve pre-existing managed rules and the original failure status. Cleanup failures are logged without masking the primary error.
+- New host regression starts with a running daemon and no tagged rules, injects failure into the second append, and asserts that only the newly-added TCP rule is rolled back, UDP is not deleted, the existing daemon remains, and the original error status is returned. Exact IAPP lifecycle Action must pass on this SHA.
+
+---
+
 ## 2026-12-05 UTC — Complete FRP procfs fixtures for generation-bound matching
 
 - The first FRP exact-head run #47526272686 passed downloader and atomic extraction regressions, then failed in the asynchronous-start suite at the wrong-config decoy. The new validator correctly returned UNKNOWN because the synthetic live-process fixture omitted `/proc/PID/stat`; actual Linux tasks expose that metadata while alive.

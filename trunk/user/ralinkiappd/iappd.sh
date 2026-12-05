@@ -81,6 +81,7 @@ iapp_remove_firewall_rules() {
 
 iapp_ensure_firewall_rule() {
   local proto tag rules rc tag_count
+  iapp_firewall_rule_created=0
   proto="$1"
   case "$proto" in tcp|udp) ;; *) return 2 ;; esac
   tag="ralinkiappd-$proto"
@@ -134,6 +135,7 @@ iapp_ensure_firewall_rule() {
     log_iapp "failed to restore missing $tag firewall rule (status=$rc)"
     return "$rc"
   }
+  iapp_firewall_rule_created=1
 
   iptables -C INPUT -i br0 -p "$proto" --dport 3517 \
     -m comment --comment "$tag" -j ACCEPT
@@ -154,6 +156,49 @@ iapp_ensure_firewall_rule() {
   fi
   return 0
 }
+
+# When a daemon is already running, reconcile TCP and UDP as one transaction.
+# Roll back only rules added by this call if either half fails; pre-existing
+# rules must remain untouched.
+iapp_reconcile_running_firewall_rules() {
+  local status tcp_created udp_created cleanup_status
+  tcp_created=0
+  udp_created=0
+
+  iapp_ensure_firewall_rule tcp
+  status=$?
+  tcp_created=$iapp_firewall_rule_created
+  if [ "$status" -ne 0 ]; then
+    if [ "$tcp_created" -eq 1 ]; then
+      iapp_remove_firewall_rule tcp || {
+        cleanup_status=$?
+        log_iapp "failed to roll back newly added TCP rule (status=$cleanup_status)"
+      }
+    fi
+    return "$status"
+  fi
+
+  iapp_ensure_firewall_rule udp
+  status=$?
+  udp_created=$iapp_firewall_rule_created
+  if [ "$status" -ne 0 ]; then
+    if [ "$udp_created" -eq 1 ]; then
+      iapp_remove_firewall_rule udp || {
+        cleanup_status=$?
+        log_iapp "failed to roll back newly added UDP rule (status=$cleanup_status)"
+      }
+    fi
+    if [ "$tcp_created" -eq 1 ]; then
+      iapp_remove_firewall_rule tcp || {
+        cleanup_status=$?
+        log_iapp "failed to roll back newly added TCP rule (status=$cleanup_status)"
+      }
+    fi
+    return "$status"
+  fi
+  return 0
+}
+
 # Return 0=RUNNING, 1=confirmed ABSENT, 2=UNKNOWN. BusyBox pidof returns
 # the same status for an empty process list and some /proc scan failures, so
 # inspect the complete procfs listing and classify per-PID read failures.
@@ -338,8 +383,7 @@ start() {
       # A live daemon does not prove that both tagged firewall rules survived.
       # Reconcile missing rules before reporting an idempotent start as healthy.
       log_iapp "already running; reconciling tagged firewall rules"
-      iapp_ensure_firewall_rule tcp || return $?
-      iapp_ensure_firewall_rule udp || return $?
+      iapp_reconcile_running_firewall_rules || return $?
       return 0
       ;;
     1) ;;
