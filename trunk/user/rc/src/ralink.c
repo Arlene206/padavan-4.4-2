@@ -703,6 +703,7 @@ failed:
 #define RALINK_SSID_SIZE (RALINK_CONFIG_SSID_MAX_LENGTH + 1U)
 
 typedef struct {
+	int gmode;
 	char auth_mode[RALINK_AUTH_SELECTOR_SIZE];
 	int wpa_mode;
 	char guest_auth_mode[RALINK_AUTH_SELECTOR_SIZE];
@@ -1151,9 +1152,15 @@ ralink_config_auth_snapshot_status(int is_aband,
 		goto failed;
 	}
 
-	status = ralink_config_snapshot_text(
-		&transaction, is_aband ? "wl_auth_mode" : "rt_auth_mode",
-		snapshot->auth_mode, sizeof(snapshot->auth_mode));
+	status = ralink_config_snapshot_int_default(
+		&transaction, is_aband ? "wl_gmode" : "rt_gmode",
+		0, &snapshot->gmode);
+	if (status == 0)
+		status = ralink_config_gmode_status(snapshot->gmode, is_aband);
+	if (status == 0)
+		status = ralink_config_snapshot_text(
+			&transaction, is_aband ? "wl_auth_mode" : "rt_auth_mode",
+			snapshot->auth_mode, sizeof(snapshot->auth_mode));
 	if (status == 0)
 		status = ralink_config_snapshot_int(
 			&transaction, is_aband ? "wl_wpa_mode" : "rt_wpa_mode",
@@ -1409,7 +1416,7 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	if (i_stream_tx == 0 || i_stream_rx == 0)
 		return 1; // this band is not supported
 
-	i_phy_mode = calc_phy_mode(nvram_wlan_get_int(is_aband, "gmode"), is_aband);
+	i_phy_mode = calc_phy_mode(auth_snapshot.gmode, is_aband);
 
 	auth_snapshot_status = ralink_config_auth_snapshot_status(
 		is_aband, &auth_snapshot);

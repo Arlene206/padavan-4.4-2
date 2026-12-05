@@ -68,6 +68,9 @@ def main() -> None:
         source,
         "gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)",
     )
+    generator_compact = "".join(generator.split())
+    assert "calc_phy_mode(auth_snapshot.gmode,is_aband)" in generator_compact
+    assert 'nvram_wlan_get_int(is_aband,"gmode")' not in generator_compact
 
     two_ghz_region = generator.index("//CountryRegion")
     two_ghz_branch = control_block_body(
@@ -92,6 +95,13 @@ def main() -> None:
         "ralink_config_auth_snapshot_status(int is_aband,",
     )
     auth_snapshot_compact = "".join(auth_snapshot.split())
+    gmode_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_gmode":"rt_gmode",0,&snapshot->gmode)'
+    gmode_validation = "ralink_config_gmode_status(snapshot->gmode,is_aband)"
+    assert gmode_read in auth_snapshot_compact
+    assert gmode_validation in auth_snapshot_compact
+    assert auth_snapshot_compact.index(gmode_read) < auth_snapshot_compact.index(gmode_validation)
+    assert "test_gmode_matches_band_specific_wireless_ui_options" in test
+    assert "ralink_config_gmode_status" in policy
     main_auth_validation = "ralink_config_auth_selector_status(snapshot->auth_mode,snapshot->wpa_mode,snapshot->wep_x,snapshot->crypto)"
     guest_auth_validation = "ralink_config_guest_auth_selector_status(snapshot->guest_auth_mode,snapshot->guest_wpa_mode,snapshot->guest_crypto)"
     assert main_auth_validation in auth_snapshot_compact

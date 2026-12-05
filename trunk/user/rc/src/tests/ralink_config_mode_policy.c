@@ -401,6 +401,25 @@ test_boolean_access_policy_rejects_non_boolean_values(void)
 }
 
 static int
+test_gmode_matches_band_specific_wireless_ui_options(void)
+{
+    int mode;
+
+    for (mode = 0; mode <= 6; ++mode)
+        CHECK(ralink_config_gmode_status(mode, 0) == 0);
+    for (mode = 0; mode <= 5; ++mode)
+        CHECK(ralink_config_gmode_status(mode, 1) == 0);
+
+    CHECK(ralink_config_gmode_status(-1, 0) == EINVAL);
+    CHECK(ralink_config_gmode_status(7, 0) == EINVAL);
+    CHECK(ralink_config_gmode_status(-1, 1) == EINVAL);
+    CHECK(ralink_config_gmode_status(6, 1) == EINVAL);
+    CHECK(ralink_config_gmode_status(0, -1) == EINVAL);
+    CHECK(ralink_config_gmode_status(0, 2) == EINVAL);
+    return 0;
+}
+
+static int
 test_main_auth_selector_rejects_unknown_or_weaker_fallbacks(void)
 {
     CHECK(ralink_config_auth_selector_status("", 99, 0, "") == 0);
@@ -493,6 +512,7 @@ main(void)
     CHECK(test_wds_peer_list_is_only_required_for_explicit_bridge_modes() == 0);
     CHECK(test_wps_pin_snapshot_value_accepts_only_valid_factory_pins() == 0);
     CHECK(test_boolean_access_policy_rejects_non_boolean_values() == 0);
+    CHECK(test_gmode_matches_band_specific_wireless_ui_options() == 0);
     CHECK(test_main_auth_selector_rejects_unknown_or_weaker_fallbacks() == 0);
     CHECK(test_guest_auth_selector_rejects_unknown_or_weaker_fallbacks() == 0);
     CHECK(test_apcli_auth_selector_rejects_unrecognized_fallbacks() == 0);

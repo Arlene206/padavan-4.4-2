@@ -67,6 +67,17 @@ ralink_config_bool_value_status(int value)
     return (value == 0 || value == 1) ? 0 : EINVAL;
 }
 
+/* The web UI exposes gmode values 0..6 on 2.4 GHz and 0..5 on 5 GHz. */
+static inline int
+ralink_config_gmode_status(int mode, int is_aband)
+{
+    if (is_aband != 0 && is_aband != 1)
+        return EINVAL;
+    if (mode < 0 || mode > (is_aband ? 5 : 6))
+        return EINVAL;
+    return 0;
+}
+
 /* The wireless UI accepts GTK rekey intervals from 0 (disabled) to 30 days. */
 static inline int
 ralink_config_gtk_rekey_status(int interval)
