@@ -4720,8 +4720,7 @@ rc_manual_change_radio_status(int is_5g, int requested_on)
 	/* Preserve checked-NVRAM and watchdog-settling errors. */
 	if (status < 0)
 		return status;
-	return wireless_radio_notification_result(was_enabled, requested_on,
-						    status);
+	return wireless_radio_manual_change_result(status);
 }
 
 static int

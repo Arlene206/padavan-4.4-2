@@ -526,7 +526,8 @@ jobs:
           for token in ("test_radio_notification_noop_is_success_only_when_already_at_target",
                         "test_radio_notification_successful_transitions",
                         "test_radio_notification_failed_transitions_remain_pending",
-                        "test_radio_notification_status_errors_never_become_noop_success"):
+                        "test_radio_notification_status_errors_never_become_noop_success",
+                        "test_manual_radio_change_noop_after_persisted_update_is_success"):
               assert token in notification_test
 
           radio_target = function_body(
@@ -612,7 +613,8 @@ jobs:
               rc_source, "rc_manual_change_radio_status(int is_5g, int requested_on)")
           assert "status = manual_change_radio_status(is_5g, requested_on, &was_enabled);" in manual_change
           assert "if (status < 0)" in manual_change
-          assert "wireless_radio_notification_result(was_enabled, requested_on," in manual_change
+          assert "wireless_radio_manual_change_result(status)" in manual_change
+          assert "wireless_radio_notification_result(" not in manual_change
 
           rc_main = rc_source[rc_source.index("main(int argc, char **argv)"):]
           for call in (

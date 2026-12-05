@@ -447,6 +447,21 @@ wireless_radio_notification_result(int was_on, int requested_on,
 }
 
 /*
+ * A manual-change action saves the requested radio_x target before calling
+ * control_radio_*. The latter returns a boolean "hardware changed" result:
+ * zero is still success when hardware already matches the newly-persisted
+ * target. The old radio_x value is not a runtime-state snapshot and must not
+ * turn that legitimate no-op into -EIO.
+ */
+static inline int
+wireless_radio_manual_change_result(int control_status)
+{
+	if (control_status < 0)
+		return control_status;
+	return control_status <= 1 ? 0 : -EIO;
+}
+
+/*
  * A notification may report success only after its state snapshot succeeded
  * and its requested control operation did not fail. The legacy helper takes
  * a boolean change result, so it cannot distinguish "no change" from an
