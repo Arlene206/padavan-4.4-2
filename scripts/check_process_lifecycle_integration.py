@@ -2109,8 +2109,16 @@ auth_temp_write = auth_start_eapol.index("write_wpa_config_temp(")
 auth_stop = auth_start_eapol.index("ret = stop_auth_eapol();")
 auth_stop_gate = auth_start_eapol.index("if (ret != 0)", auth_stop)
 auth_publish = auth_start_eapol.index("rename(wpa_conf_temp, wpa_conf)")
-auth_launch = auth_start_eapol.index("_eval(wpa_argv, NULL, 0, NULL)")
-assert auth_user_read < auth_pass_read < auth_temp_write < auth_stop < auth_stop_gate < auth_publish < auth_launch
+auth_launch = auth_start_eapol.index("wpa_eapol_start_with_rollback(")
+auth_cli_launch = auth_start_eapol.index(
+    "wpa_eapol_start_with_rollback(", auth_launch + 1
+)
+assert auth_user_read < auth_pass_read < auth_temp_write < auth_stop < auth_stop_gate < auth_publish < auth_launch < auth_cli_launch
+assert auth_start_eapol.count("wpa_eapol_start_with_rollback(") == 2
+assert "eapol_eval_argv, eapol_stop_rollback, wpa_argv" in auth_start_eapol
+assert "eapol_eval_argv, eapol_stop_rollback, cli_argv" in auth_start_eapol
+assert "wpa_supplicant launch failed" in auth_start_eapol
+assert "wpa_cli event handler failed to start" in auth_start_eapol
 assert 'get_wan_unit_value(unit, "auth_user")' not in auth_start_eapol
 assert 'get_wan_unit_value(unit, "auth_pass")' not in auth_start_eapol
 assert 'fopen(wpa_conf, "w")' not in auth_start_eapol
@@ -2120,8 +2128,15 @@ assert "fchmod(fd, S_IRUSR | S_IWUSR)" in auth_config_writer
 assert "fsync(fileno(fp))" in auth_config_writer
 assert "wpa_eapol_config_write_quoted(fp, username)" in auth_config_writer
 assert "wpa_eapol_config_write_quoted(fp, password)" in auth_config_writer
-assert "ret = _eval(cli_argv, NULL, 0, NULL);" in auth_start_eapol
-assert "wpa_cli event handler failed to start" in auth_start_eapol
+auth_start_policy = (root / "trunk/user/rc/src/eapol_start_policy.h").read_text()
+auth_start_test = (root / "trunk/user/rc/src/tests/eapol_start_policy.c").read_text()
+assert '#include "eapol_start_policy.h"' in auth_source
+assert "errno = start_errno" in auth_start_policy
+for marker in ("test_failed_launch_cleans_up_and_preserves_errno",
+               "test_cleanup_failure_does_not_mask_launch_error",
+               "test_success_skips_cleanup",
+               "test_invalid_callbacks_are_rejected"):
+    assert marker in auth_start_test and marker + "() == 0" in auth_start_test
 assert '"trunk/user/rc/src/auth.c"' in process_workflow
 assert '"trunk/user/rc/src/auth.c"' in xy_workflow
 

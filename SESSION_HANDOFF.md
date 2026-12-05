@@ -1,36 +1,38 @@
 # Cross-session execution mandate
 
-Continue development on `main` only. For each confirmed defect, trace production behavior, implement focused source/tests, create one complete Git tree and atomic commit, then inspect Actions for the exact SHA. Update refs only with `force:false` and `expected_sha`; never rewrite history or touch the frozen backup. Pending checks are not PASS; continue independent work while they run.
+Continue development on main only. For each confirmed defect, trace production behavior, implement focused source/tests, create one complete Git tree and atomic commit, then inspect Actions for the exact SHA. Update refs only with force:false and expected_sha; never rewrite history or touch the frozen backup. Pending checks are not PASS; continue independent work while they run.
 
 ## Current repository state
 
-- Main baseline for this EAPoL slice: `575b539af51d74a87a1adce9fa0b7210e5cfe853`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only and permanently preserved.
-- DNSMasq failed-restart daemon restoration: lifecycle #47507996767 PASS on `f482c5fd...`; exact XY-C1 #47507912186 on `f68a7f4...` passed Build/TRX/artifact.
-- RAETH unaligned indirect-MDIO offset validation: `b08ca0148203d382642506d606014da90cb8649a`; Switch CLI #47508302622 and NVRAM boundary #47508302554 PASS. Four missing header triggers were added in `c9ae8be37f2f5628cf4b763ccb2249ab8dcd9697`; exact XY-C1 #47509104447 Build/TRX/artifact PASS.
-- Ralink enterprise `own_ip_addr` LAN IPv4 validation: `774744ad472e327a24e467b2795aceddb17aca5a`; exact Ralink config regression #47509954732 PASS and exact XY-C1 #47509954714 completed SUCCESS.
-- WAN IPv6 LAN identity rollback: `e0080d2806f6117400a7db08577e3f0a4ecdd51e`, regression `acceb5be4e0f96255ed6e53fdd14fc2aac90a592`.
-- WAN IPv6 SIT failed-replacement cleanup: `8f1eb9ebf16bb43b512489a903ce701c9ccb43da`; checker correction `c0eedcb81b2894ac7e18878ff0046ed681f38064`; embedded callback contract fixes `bf8d2f306db14f76b15cc68206305278036d1f63` and `3f8931b6fc2fc751046cc17951d33d738e2cfcfa`; partial tunnel-create cleanup hardening `f656e21944c0f709ab4279325fd8301ab8d18556`.
-- f656 exact WAN 6rd #47510482149, WAN DHCP callback #47510482182, NVRAM transaction audit #47510482187, process inventory #47510482214 and related IPv6/DHCP/WAN checks passed. Exact XY-C1 #47510482142 failed during RC cross-build because the new `ifname6` snapshot buffer was undeclared. Descendant `575b539af51d74a87a1adce9fa0b7210e5cfe853` adds and initializes `previous_ifname6[IFNAMSIZ]`; XY-C1 #47511146709 was in progress at last poll.
-- Current EAPoL slice fixes a partial-launch gap: failed `wpa_supplicant -B` previously returned without cleanup. New callback-driven policy calls `stop_auth_eapol()` after either supplicant or wpa_cli launch failure and preserves the original status/errno while reporting rollback failure.
+- Main baseline for this checker synchronization: 6820c3e6e77dce16e40bf157f717c7535d5b52da.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807, read-only and permanently preserved.
+- DNSMasq failed-restart daemon restoration: lifecycle #47507996767 PASS on f482c5fd...; exact XY-C1 #47507912186 on f68a7f4... passed Build/TRX/artifact.
+- RAETH unaligned indirect-MDIO offset validation: b08ca0148203d382642506d606014da90cb8649a; Switch CLI #47508302622 and NVRAM boundary #47508302554 PASS. Four missing MII header triggers were added in c9ae8be37f2f5628cf4b763ccb2249ab8dcd9697; exact XY-C1 #47509104447 Build/TRX/artifact PASS.
+- Ralink enterprise own_ip_addr LAN IPv4 validation: 774744ad472e327a24e467b2795aceddb17aca5a; exact Ralink config regression #47509954732 PASS and exact XY-C1 #47509954714 completed SUCCESS.
+- WAN IPv6 LAN identity rollback: e0080d2806f6117400a7db08577e3f0a4ecdd51e, atomic identity regression acceb5be4e0f96255ed6e53fdd14fc2aac90a592.
+- WAN IPv6 SIT failed-replacement cleanup: 8f1eb9ebf16bb43b512489a903ce701c9ccb43da; checker corrections c0eedcb81b2894ac7e18878ff0046ed681f38064, bf8d2f306db14f76b15cc68206305278036d1f63, 3f8931b6fc2fc751046cc17951d33d738e2cfcfa; partial tunnel-create cleanup f656e21944c0f709ab4279325fd8301ab8d18556; bounded prior identity snapshot fix 575b539af51d74a87a1adce9fa0b7210e5cfe853.
+- Exact f656 WAN 6rd #47510482149, WAN DHCP callback #47510482182, NVRAM audit #47510482187 and process inventory #47510482214 passed. Its XY-C1 #47510482142 exposed the undeclared prior interface snapshot; 575 added and initialized bounded previous_ifname6[IFNAMSIZ]. XY-C1 #47511146709 for 575 remained in progress at last poll.
+- EAPoL partial-launch rollback: 6820c3e6e77dce16e40bf157f717c7535d5b52da adds tested callback-driven cleanup after either wpa_supplicant or wpa_cli launch failure while preserving primary status/errno. EAPoL config policy workflow #47511387255 PASS; 802.1X signal/FD safety #47511387156 PASS; AP/router checked-consumer #47511387260 PASS; lifecycle inventory #47511387168 PASS; MiniUPnP packet/descriptor checks #47511387310/#47511387395/#47511387173 PASS; handoff contract #47511387218 PASS; workflow-size guard #47511387252 PASS.
+- Process lifecycle regression #47511387197 failed on 6820c3e only because its independent source checker still expected the old direct _eval(wpa_argv...) / _eval(cli_argv...) calls. This commit synchronizes the checker with the new rollback helper and asserts both wrapped launch sites and policy tests.
+- XY-C1 #47511387227 for 6820c3e was still in progress and building at last poll. NVRAM transaction audit #47511387210 was still running.
 
 ## Validation and limits
 
-- The EAPoL slice is not yet validated. Exact-head EAPoL workflow must compile/run the GNU89/Werror/ASan/UBSan policy regression and pass its source contract. Exact-head XY-C1 must pass detector, Build, TRX verification and artifact upload.
-- Continue polling XY-C1 #47511146709 for parent `575b539...`; it must compile `net_wan6.c` cleanly after adding the bounded previous identity snapshot.
-- The EAPoL commit will have its own exact-head Actions; do not infer its firmware result from #47511146709.
+- This process-checker synchronization is not yet validated. Exact-head process-lifecycle workflow must pass.
+- EAPoL policy workflow #47511387255 is already PASS for the unchanged 6820c3e source; this checker-only change should also retrigger the process-lifecycle validation.
+- Continue polling XY-C1 #47511387227 for source SHA 6820c3e and #47511146709 for parent 575 independently; each requires firmware build, TRX verification and artifact upload PASS on its own exact SHA.
+- NVRAM transaction audit #47511387210 must be checked to completion.
 - Host tests and firmware artifacts do not establish live-router behavior. Physical L4 remains NOT VERIFIED.
 
 ## Next task
 
-1. Fetch live main after the EAPoL commit, inspect exact-head EAPoL and XY-C1 runs, and fix the first failing step rather than weakening contracts.
-2. Poll #47511146709 for the exact parent `575b539...`.
-3. Continue P1 service lifecycle review only with a distinct caller-backed defect; DNSMasq, RAETH, Ralink, SIT remain closed absent new evidence.
-4. Keep the frozen backup untouched.
+1. Fetch current main and inspect exact-head process-lifecycle regression, NVRAM audit and XY-C1.
+2. Fix any remaining source-check or build failure at its first failing step; do not weaken product behavior assertions.
+3. Continue from a distinct caller-backed lifecycle defect only after these exact runs are closed. Keep the frozen backup untouched.
 
 ## Exact first action for the next GPT
 
-Fetch current `main`; inspect EAPoL and XY-C1 Actions whose `head_sha` exactly equals it. Require the failed-start cleanup regression and source contract to pass, and require firmware detector, Build XY-C1, TRX verification and artifact upload on that same SHA. Separately poll #47511146709 for parent `575b539...`.
+Fetch current main. Inspect the process-lifecycle regression and XY-C1 runs whose head_sha exactly equals it; verify the new EAPoL rollback integration source assertions pass and firmware detector, Build XY-C1, TRX verification and artifact upload all pass. Separately close older exact-source runs #47511146709 (575) and #47511387227 (6820c3e), plus NVRAM audit #47511387210.
 
 ## Historical note
 

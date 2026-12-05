@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Update process-lifecycle integration contract for EAPoL rollback helper
+
+- Exact 6820c3e6e77dce16e40bf157f717c7535d5b52da process-lifecycle regression reached step 121 and failed only because scripts/check_process_lifecycle_integration.py still searched for direct _eval(wpa_argv...) and _eval(cli_argv...) calls removed by the callback-driven wpa_eapol_start_with_rollback() implementation. The actual EAPoL workflow #47511387255 passed on that exact SHA, as did 802.1X event-loop safety #47511387156, AP/router checked-consumer #47511387260, inventory #47511387168, MiniUPnP packet/descriptor regressions and workflow-size guard.
+- Updated the independent process-lifecycle source contract to assert both wrapped launcher call sites, their order after atomic config publication, cleanup callback routing, preserved primary errno and all policy regression cases. This tightens the new rollback invariant instead of weakening the old check to a text-presence assertion. The exact-head process-lifecycle workflow must be rerun on this correction.
+- XY-C1 #47511387227 on 6820c3e and parent SIT fix XY-C1 #47511146709 on 575b539 were still building at last poll; do not claim L3 until their Build/TRX/artifact stages finish. Physical router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Roll back partial wired EAPoL launches
 
 - `start_auth_eapol()` previously cleaned up `wpa_supplicant` and `wpa_cli` only when the later `wpa_cli` launch failed. If the first background `wpa_supplicant -B` command returned failure after leaving a partially created process, it returned immediately without stopping either process, potentially leaving an unauthenticated supplicant running while WAN address/lease setup was skipped.
