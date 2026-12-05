@@ -149,8 +149,11 @@ assert "struct openvpn_client_secret_cleanup secret_cleanup;" in client_conf
 assert client_conf.index("struct openvpn_client_secret_cleanup secret_cleanup;") < client_conf.index(
     "openvpn_client_secret_cleanup_init(&secret_cleanup)")
 
+client_conf_signature_start = source.index("static int\nopenvpn_create_client_conf")
+client_conf_signature_end = source.index("{", client_conf_signature_start)
+client_conf_signature = source[client_conf_signature_start:client_conf_signature_end]
+assert "int *secret_published_out" in client_conf_signature
 client_conf = body(source, "static int\nopenvpn_create_client_conf")
-assert "int *secret_published_out" in client_conf
 assert "*secret_published_out = 0" in client_conf
 assert "*secret_published_out = 1" in client_conf
 assert client_conf.index("*secret_published_out = 1") < client_conf.index(
