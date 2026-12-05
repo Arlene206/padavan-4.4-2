@@ -1174,6 +1174,16 @@ jobs:
           assert "test_pppoe_mwan_hook_toggle_missing_default_and_backend_failure" in firewall_nvram_test
 
 
+          # The selected WAN protocol controls TCP-MSS and PPP/manual-interface
+          # rules. Never collapse an NVRAM read failure into the legacy -1 value.
+          wan_proto_gate = "status = get_wan_unit_proto_checked_status(unit, &wan_proto);"
+          wan_proto_status = "status = firewall_nvram_wan_proto_status(status, wan_proto, &wan_proto);"
+          assert wan_proto_gate in startup_source
+          assert wan_proto_status in startup_source
+          assert startup_source.index(wan_proto_gate) < startup_source.index("is_need_tcp_mss_wan(")
+          assert "wan_proto = get_wan_proto(unit);" not in startup_source
+          assert "test_wan_protocol_status_preserves_backend_failures" in firewall_nvram_test
+
           # NAT/DMZ policy must be one checked snapshot before host network
           # changes; neither ruleset builder may silently reread a disabled value.
           firewall_source_compact = " ".join(firewall_source.split())

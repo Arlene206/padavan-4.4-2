@@ -312,6 +312,27 @@ test_pppoe_mwan_hook_toggle_missing_default_and_backend_failure(void)
 }
 
 static void
+test_wan_protocol_status_preserves_backend_failures(void)
+{
+	int protocol = 17;
+
+	assert(firewall_nvram_wan_proto_status(0, 3, &protocol) == 0);
+	assert(protocol == 3);
+
+	protocol = 17;
+	assert(firewall_nvram_wan_proto_status(EACCES, -1, &protocol) == EACCES);
+	assert(protocol == 17);
+	assert(firewall_nvram_wan_proto_status(EIO, -1, &protocol) == EIO);
+	assert(protocol == 17);
+	assert(firewall_nvram_wan_proto_status(-1, -1, &protocol) == EIO);
+	assert(protocol == 17);
+
+	assert(firewall_nvram_wan_proto_status(0, -1, &protocol) == EINVAL);
+	assert(protocol == 17);
+	assert(firewall_nvram_wan_proto_status(0, 3, NULL) == EINVAL);
+}
+
+static void
 test_nvram_read_status_distinguishes_missing_and_backend_error(void)
 {
     assert(firewall_nvram_read_status(1, 0, "UDP") == 0);
@@ -614,6 +635,7 @@ main(void)
 	test_firewall_log_mode_values_missing_default_and_backend_error();
 	test_nat_auxiliary_policy_toggles_missing_default_and_backend_failure();
 	test_pppoe_mwan_hook_toggle_missing_default_and_backend_failure();
+	test_wan_protocol_status_preserves_backend_failures();
 	test_nvram_read_status_distinguishes_missing_and_backend_error();
 	test_checked_string_resolver_preserves_missing_default();
 	test_checked_string_resolver_rejects_backend_and_malformed_results();

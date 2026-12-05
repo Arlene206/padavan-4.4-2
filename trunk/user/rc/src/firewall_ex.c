@@ -4886,7 +4886,7 @@ ipt_nat_default(void)
 static int
 start_firewall_ex_locked(void)
 {
-	int unit, wan_proto, i_tcp_mss, i_use_man, i_rp;
+	int unit, wan_proto = -1, i_tcp_mss, i_use_man, i_rp;
 	int status = 0;
 	int builder_result, builder_errno, builder_error;
 	int is_nat_enabled = 0;
@@ -5028,7 +5028,15 @@ start_firewall_ex_locked(void)
 	}
 	ip2class(lan_ip, lan_netmask, lan_net, sizeof(lan_net));
 
-	wan_proto = get_wan_proto(unit);
+	status = get_wan_unit_proto_checked_status(unit, &wan_proto);
+	status = firewall_nvram_wan_proto_status(status, wan_proto, &wan_proto);
+	if (status != 0) {
+		logmessage(LOGNAME,
+			   "Cannot read valid WAN protocol for firewall rebuild (status=%d)",
+			   status);
+		errno = status;
+		return status;
+	}
 	i_tcp_mss = is_need_tcp_mss_wan(unit, wan_proto, man_if);
 
 	i_use_man = 0;

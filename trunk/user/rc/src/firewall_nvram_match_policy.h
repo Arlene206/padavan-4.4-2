@@ -113,6 +113,23 @@ firewall_nvram_read_status(int api_result, int saved_errno, const char *value)
     return 0;
 }
 
+/* A firewall protocol is a rule-selection input, not an optional display
+ * value. Preserve the checked reader error and reject an invalid legacy result
+ * before any firewall rules or host networking state are changed. */
+static inline int
+firewall_nvram_wan_proto_status(int read_status, int read_value,
+                                int *wan_proto)
+{
+    if (!wan_proto)
+        return EINVAL;
+    if (read_status != 0)
+        return read_status > 0 ? read_status : EIO;
+    if (read_value < 0)
+        return EINVAL;
+    *wan_proto = read_value;
+    return 0;
+}
+
 /* Resolve checked NVRAM strings while keeping a missing key distinct from
  * transport errors. Missing keys retain the legacy empty-string behavior. */
 static inline int

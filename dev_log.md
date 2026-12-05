@@ -1,3 +1,13 @@
+## 2026-12-05 UTC — Fail closed on unreadable WAN protocol during firewall rebuild
+
+- Parent main SHA: `0f9f8d72c2f0615bdc42b683e9ebbaea4caeaafa`.
+- Caller trace found a remaining lossy read: `get_wan_proto()` in `netutils.c` uses `nvram_safe_get()` and maps an NVRAM backend read/close failure to protocol `-1`. `start_firewall_ex_locked()` used this value to select TCP-MSS and PPP/manual-interface rule behavior, then continued toward firewall generation rather than refusing an unknown WAN mode.
+- Replaced this with the existing status-bearing `get_wan_unit_proto_checked_status()` API and an explicit policy guard. Backend errors and invalid negative protocol values now return before firewall rules are selected or host network settings are changed; the legacy helper remains untouched for unrelated display/compatibility callers.
+- Added GNU89 policy regressions for successful values, EACCES/EIO propagation, errno-less failure, invalid negative values and null output. Extended the Firewall Startup exact-source integration contract to require the checked preflight and prohibit the lossy getter in this function.
+- Validation: Firewall Startup and XY-C1 firmware workflows are triggered by this source/test/policy change and require exact-head PASS. Previous country rollback EEPROM MTD #47473102647 PASS on `bf68c803c307d2b94d23e75eaf2fae82029f680a`; XY-C1 #47473102681 was still at Build when last polled. Hardware/router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Include EEPROM policy header in XY-C1 firmware triggers
 
 - Parent main SHA: `e56a9de6b9787aeb708a93387b00447104683dff`.
