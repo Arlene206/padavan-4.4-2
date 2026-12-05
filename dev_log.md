@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Fix NVRAM-backup checker boundary escapes
+
+- Reviewed commit `26834c690bf55857b20fce927131ce6f37905961`: the new production `ej_backup_nvram()` path now snapshots every checked NVRAM read before emitting JavaScript, aborting the backup on backend errors or allocation failures. This avoids silently exporting a partial configuration.
+- The same commit added source-contract boundaries with doubled Python string escapes, which search for literal backslash-n text instead of C source newlines. Corrected the function-start and following-preprocessor boundary literals; production code unchanged.
+- HTTPD, process, USB, NVRAM and XY-C1 workflows were queued/running on the product SHA when this check was made. Exact-head Actions for the checker-only correction are pending.
+
+---
+
 ## 2026-12-05 UTC — Keep AliDDNS stop available during NVRAM outages
 
 - The public `stop` action previously read the enable selector and, when enabled, loaded interval, credentials, domains and retry state before reaching the lifecycle lock. A failed or malformed unrelated NVRAM read therefore exited before identity-bound keeper teardown, leaving an already-running DDNS process impossible to stop through its normal command.

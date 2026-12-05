@@ -201,8 +201,8 @@ def check_handler_wiring():
     assert bandwidth.index("httpd_nvram_set_temp_status(") < bandwidth.index("return -1;")
     assert bandwidth.index("return -1;") < bandwidth.index("unlink(fname);")
     assert "nvram_set_temp(nvkey, netdev)" not in bandwidth
-    backup_start = source.index("static int\\nej_backup_nvram(")
-    backup_end = source.index("\\n#if !defined (USE_USB_SUPPORT)", backup_start)
+    backup_start = source.index("static int\nej_backup_nvram(")
+    backup_end = source.index("\n#if !defined (USE_USB_SUPPORT)", backup_start)
     backup = source[backup_start:backup_end]
     backup_first_output = backup.index('websWrite(wp, "\\nnvram = {\\n");')
     assert "nvram_get_checked(k, &value)" in backup
