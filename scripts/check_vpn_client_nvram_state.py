@@ -82,6 +82,8 @@ ppp_test = (ROOT / "trunk/user/rc/src/tests/ppp_option_value_policy.c").read_tex
 pppd_start_policy = (ROOT / "trunk/user/rc/src/vpn_client_pppd_start_policy.h").read_text()
 pppd_start_test = (ROOT / "trunk/user/rc/src/tests/vpn_client_pppd_start_policy.c").read_text()
 test = (ROOT / "trunk/user/rc/src/tests/vpn_client_nvram_policy.c").read_text()
+vpn_callback_policy = (ROOT / "trunk/user/rc/src/vpn_client_callback_policy.h").read_text()
+vpn_callback_test = (ROOT / "trunk/user/rc/src/tests/vpn_client_callback_policy.c").read_text()
 rc_header = (ROOT / "trunk/user/rc/src/rc.h").read_text()
 openvpn = (ROOT / "trunk/user/rc/src/vpn_openvpn.c").read_text()
 
@@ -229,11 +231,19 @@ ordered(ipup, [
     "if (pdns_status == 0) {",
     'vpn_client_nvram_set_temp_status(\n\t\t\tNULL, "vpnc_dns_t", buf)',
     'refresh_resolvconf_nonfatal("VPN client DNS update", 0);',
-    "if (check_if_file_exist(script_name))"
+    "check_if_file_exist_status(script_name, &script_exists)",
+    "vpn_client_callback_optional_script_status(",
+    "else if (run_script)"
 ], "VPN up persists route lease before route side effects")
 assert 'nvram_get_int("vpnc_pdns")' not in ipup
 assert "preserving existing resolver state" in ipup
 assert 'if (strlen(buf) > 0)' not in ipup
+assert "check_if_file_exist_status(script_name, &script_exists)" in ipup
+assert "vpn_client_callback_optional_script_status(" in ipup
+assert "else if (run_script)" in ipup
+assert "if (check_if_file_exist(script_name))" not in ipup
+assert "test_optional_script_presence_preserves_inspection_errors" in vpn_callback_test
+assert "inspection_status > 0 ? inspection_status : EIO" in vpn_callback_policy
 
 restore = body(vpn, "int\nrestore_dns_from_vpnc(void)")
 ordered(restore, [
@@ -302,8 +312,14 @@ ordered(ipdown, [
     "if (route_cleanup_status == 0) {",
     'vpn_client_nvram_set_temp_status(\n\t\t\tNULL, "vpnc_state_t", "0")',
     "route_status = restore_dns_from_vpnc();",
-    "if (check_if_file_exist(script_name))"
+    "check_if_file_exist_status(script_name, &script_exists)",
+    "vpn_client_callback_optional_script_status(",
+    "else if (run_script)"
 ], "VPN down retains route lease until exact cleanup succeeds")
+assert "check_if_file_exist_status(script_name, &script_exists)" in ipdown
+assert "vpn_client_callback_optional_script_status(" in ipdown
+assert "else if (run_script)" in ipdown
+assert "if (check_if_file_exist(script_name))" not in ipdown
 
 for token in (
     "test_cache_backed_text_is_copied_without_truncation",
