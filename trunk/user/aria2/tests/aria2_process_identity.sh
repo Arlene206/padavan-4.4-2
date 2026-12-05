@@ -152,6 +152,8 @@ aria_signal_identity HUP 123 2301 || fail "execve replacement should be skipped 
 [ "$(cat "$TEST_EXE_STAT_READS")" -eq 2 ] || fail "execve race did not reach the final executable observation"
 [ ! -s "$EVENTS" ] || fail "replacement executable received HUP after mixed procfs observations"
 echo "Aria2 revalidates executable inode after start-time check to reject execve races: PASS"
+TEST_EXE_IDENTITY_MODE=live
+TEST_EXE_LINK_MODE=live
 reset_state
 make_proc 456 aria2c "$TEST_SPOOF_BIN" 3001
 if aria_process_state; then state=0; else state=$?; fi

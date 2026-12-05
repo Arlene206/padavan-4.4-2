@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Reset Aria2 executable-race fixtures before legacy stop tests
+
+- The exact Aria2 workflow passed all three new regressions (deleted configured executable, unrelated deleted path rejection, and execve inode-switch rejection), then failed the pre-existing graceful-stop case because the synthetic executable mode remained set to the race fixture for subsequent tests.
+- Reset the executable inode/path modes to the normal live fixture immediately after the execve regression so later legacy lifecycle cases remain isolated. Production code is unchanged; exact Aria2 rerun required.
+
 ## 2026-12-05 UTC — Recheck AdGuardHome executable path after argv validation
 
 - AdGuardHome already rejects unrelated executable paths and recognizes the exact configured path with procfs ` (deleted)`, but its identity check sampled `/proc/PID/exe` only before reading argv. Since execve() preserves PID start_time, a process could replace its executable between that first link read and the final start_time read while the verifier published a mixed snapshot.
