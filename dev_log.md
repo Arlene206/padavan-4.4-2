@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Preserve interface-name errno in IPv4 address lookup
+
+- `get_interface_addr4()` collapsed every `copy_ifname()` failure to `EINVAL` after closing its socket. Overlong names therefore lost the specific `ENAMETOOLONG` diagnostic, and descriptor cleanup was allowed to run before the primary error was saved.
+- Save the original error (falling back to `EIO` only when errno is unset), close the descriptor, then restore it through the shared errno-after-close policy. The legacy `INADDR_ANY` return sentinel and successful lookup behavior are unchanged.
+- Extend the GNU89/ASan/UBSan policy regression and the production source-order contract in the interface errno workflow. Exact-head host Actions and XY-C1 Build/TRX/artifact validation are required; no local checkout is available in this session.
+
+---
+
 ## 2026-12-05 UTC — Sync SSH firewall checker with first-error precedence
 
 - Exact SSHD run #47582524459 on `95af78c18c4a48aa1f73100272242fc0e9043892` PASS: GNU89/ASan/UBSan policy regression, cross-process lock regression and the updated start/rollback checker all passed.

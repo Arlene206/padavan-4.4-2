@@ -2,38 +2,38 @@
 
 ## Current repository state
 
-- Main parent before this SSHD secondary-checker sync: `95af78c18c4a48aa1f73100272242fc0e9043892`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched/read-only. Main-only atomic commits; complete tree before commit; non-forced expected-parent CAS; no branches, PRs or force-push.
-- AliyunDrive lifecycle #47581877655, Process inventory #47581877648 and AI docs #47581877664 PASS on `a3671de`.
-- Earlier production source SHA `8dd74d121c36492afe8aec37a1f618d4d4fe7f79` XY-C1 #47580448227 SUCCESS; verify Build/TRX/artifact job steps before citing L3. Aliyun production-source XY-C1 #47581713569 and its exact product-input result are under follow-up; test/docs-only #47581877615 is not an L3 build.
-- Physical-router L4 remains NOT VERIFIED.
+- Main parent before the IPv4 address-lookup errno slice: `d9b0cd4721f69c4d13ad7bc83afa335e4301cfbe`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched/read-only. All work stays on main: one atomic complete-tree commit per logical slice, followed by non-forced expected-parent CAS. No branches, PRs or force-push.
+- Exact push validation on parent `d9b0cd4721f69c4d13ad7bc83afa335e4301cfbe` passed: Process inventory/lifecycle #47582640084, MiniUPnP select-FD #47582640076, MiniUPnP NFQUEUE SSDP framing #47582640114, 802.1x signal/descriptor safety #47582640108, MiniUPnP UDP receive framing #47582640085, and AI handoff docs #47582640110.
+- SSHD checker/source slice is closed for host/source validation: SSHD #47582524459 passed on `95af78c`; exact Process lifecycle #47582640084 passed on `d9b0cd`. XY-C1 #47582411534 for SSHD product source `33efe93ce4835ff64a126f3cbc89ab7ce91495fd` was still IN_PROGRESS at last poll.
+- Latest confirmed XY-C1 L3 result is #47581713569 on production SHA `9588b5351d808d41b33c4413066a32102b43041e`: Build, TRX verification and artifact upload all PASS. That evidence does not cover subsequent product-source changes. Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-- SSHD restart source fix at `33efe93`: mode-specific final backend postcondition (disabled=both absent; Dropbear only; OpenSSH only) and preservation of primary startup/postcondition errno over firewall reconciliation.
-- SSHD exact run #47582524459 on `95af78c` PASS (policy sanitizer, cross-process lock and SSH source contract).
-- Broader Process lifecycle run #47582411343 on `33efe93` failed only because `scripts/check_sshd_firewall_status.py` still expected the previous firewall errno assignment and located the first, pre-firewall startup-error capture instead of the final return branch. This checkpoint syncs the checker; production C unchanged. Inspect its exact rerun.
+- Source defect: `get_interface_addr4()` handled `copy_ifname()` failure by closing the socket and then forcing `errno = EINVAL`. This discarded specific errors such as `ENAMETOOLONG`, and performed cleanup before preserving the primary error.
+- The implementation now saves the original errno with an `EIO` fallback, closes the socket, and restores the primary error through `netutils_errno_after_close()`. The public `INADDR_ANY` sentinel and successful behavior remain unchanged.
+- The same atomic slice extends `netutils_errno_cleanup_policy.c` with an `ENAMETOOLONG` preservation case and the interface errno workflow with production ordering assertions. Commit creation and exact-head validation are the next steps.
 
 ## Exact-head verification
 
-- Exact-head Process lifecycle must pass its existing detached-daemon, PPP relay, SSH firewall and other checks after this checker sync.
-- Recheck SSHD workflow, AI handoff and XY-C1 on this commit; if CI reports failures, inspect logs and fix.
-- Firmware L3 requires Build, TRX and artifact all PASS on the same production-source SHA; no current new-source L3 claim. Router L4 remains NOT VERIFIED.
+- The interface IRQ/errno workflow must compile and run all GNU89/ASan/UBSan policy regressions and pass the updated production source-order contract on the exact commit.
+- The XY-C1 workflow must run on the exact same product-source SHA; L3 requires its production-input detector, firmware build, TRX verification and artifact upload all to PASS.
+- Also inspect exact-head AI handoff documentation, workflow-size, Process inventory and any other affected Actions. Do not treat host-only validation as MIPS firmware proof.
 
 ## Verification boundary
 
-SSHD host policy/source tests establish L2 only. Do not infer MIPS firmware or hardware behavior from host-only regression. The source fix specifically checks the selected backend after startup and maintains primary-error precedence.
+The checked policy helper test validates errno precedence, and the source contract verifies the production save → close → restore sequence. This does not establish router runtime behavior. Preserve the existing API sentinel/ABI and do not claim hardware L4 without a physical-router test.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; inspect exact-head Process lifecycle and SSHD Actions for this checker sync.
-2. Repair the first concrete failing assertion/source contract from its job log; do not relax production invariants.
-3. Poll XY-C1 #47581713569 for Aliyun source `9588b53` and #47580448227 for earlier source `8dd74d1`; record Build, TRX and artifact independently.
-4. Continue another open P1 service/network slice while unrelated workflows remain pending.
+1. Fetch live `main` and verify the new commit SHA before interpreting any Actions.
+2. Inspect the exact-head interface errno and XY-C1 runs; if any step fails, read its job log and correct the first concrete failure without weakening the behavior contract.
+3. Confirm firmware Build, TRX and artifact states separately; retain NOT VERIFIED for any missing gate.
+4. Continue another independent P1 stability/security slice from the whole-repository ledger.
 
 ## Cross-session execution mandate
 
-One complete Git tree/commit per logical task; update `main` with non-forced compare-and-swap using exact expected parent SHA. Use one atomic main commit per logical slice; do not split multi-file changes into intermediate commits. Never touch the frozen backup.
+Use one complete Git tree/commit per logical task, then update `main` with a non-forced compare-and-swap using the exact expected parent SHA. One atomic main commit is required for every multi-file slice. Never touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

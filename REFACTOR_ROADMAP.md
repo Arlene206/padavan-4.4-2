@@ -1,3 +1,11 @@
+## 2026-12-05 — Preserve interface-name errno in IPv4 address lookup
+
+- `get_interface_addr4()` discarded the specific `copy_ifname()` error by closing its socket and then unconditionally setting `EINVAL`. In particular, an overlong interface name became indistinguishable from an invalid/empty name.
+- Preserve the original errno across close with the shared `netutils_errno_after_close()` policy (defensive `EIO` fallback), retaining the legacy `INADDR_ANY` sentinel ABI.
+- Extend the focused GNU89 sanitizer policy test and source-order assertions. Exact-head Actions and same-SHA firmware Build/TRX/artifact validation pending.
+
+---
+
 ## 2026-12-05 — Preserve IPv6 interface-probe errors in sysctl and cleanup paths
 
 - Five IPv6 call sites used is_interface_exist() to decide whether to skip per-device sysctl writes, the bridge neighbor GC sysctl, and address/route/neighbor flushes. The boolean helper collapsed EACCES/EIO/unknown interface-index failures into “absent”, causing successful no-ops.

@@ -20,6 +20,9 @@ main(void)
 	errno = EIO;
 	errno = netutils_errno_after_close(-1, ENODEV);
 	CHECK(errno == ENODEV);
+	errno = EBADF;
+	errno = netutils_errno_after_close(-1, ENAMETOOLONG);
+	CHECK(errno == ENAMETOOLONG);
 
 	CHECK(netutils_errno_after_close(-1, 0) == EIO);
 	CHECK(netutils_errno_after_close(-1, -EINVAL) == EIO);

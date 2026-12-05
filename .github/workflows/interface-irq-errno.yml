@@ -228,5 +228,18 @@ jobs:
           final_restore = bridge_cleanup.index(
               "errno = netutils_errno_after_close(status, saved_errno);", final_close)
           assert final_close < final_restore
-          print("interface IRQ/MTU/MAC/ifconfig/VLAN/bridge errno cleanup: PASS")
+          addr4_body = function_body(source, "get_interface_addr4(const char *ifname)")
+          assert "int sockfd, saved_errno = 0;" in addr4_body
+          addr4_copy = addr4_body.index("if (copy_ifname(")
+          addr4_save = addr4_body.index(
+              "saved_errno = errno > 0 ? errno : EIO;", addr4_copy)
+          addr4_close = addr4_body.index("close(sockfd);", addr4_copy)
+          addr4_restore = addr4_body.index(
+              "errno = netutils_errno_after_close(-1, saved_errno);",
+              addr4_close)
+          assert addr4_save < addr4_close < addr4_restore
+          assert "return INADDR_ANY;" in addr4_body
+          assert "errno = EINVAL;" not in addr4_body
+          assert "CHECK(errno == ENAMETOOLONG);" in generic_test
+          print("interface IRQ/MTU/MAC/ifconfig/VLAN/bridge/IPv4 lookup errno cleanup: PASS")
           PY
