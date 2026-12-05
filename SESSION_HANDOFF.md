@@ -1,46 +1,45 @@
-# Current handoff — 2026-12-05 UTC (Ethernet parser, wireless mode and process identity hardening)
+# Current handoff — 2026-12-05 UTC (network utility and sysfs input hardening)
 
 ## Current repository state
 
-- Source baseline at this checkpoint: `598c92ffbdc690e6ebccbee6ddf674f3b85cd7d8`. This handoff update is a documentation-only descendant; the next session must fetch live main before any write.
+- Main baseline at this checkpoint: `9266c1167ed53895e3f457133b6fd712b6e78750`. This commit adds the embedded-NUL guard for WAN sysfs counters; this handoff update is documentation-only. Fetch live main before any later write.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Repository startup protocol, handoff and branch recovery were already completed earlier in this continuous-development session. Do not repeat bootstrap or re-audit completed work.
-- All writes remain main-only Git data operations: create complete blobs/tree/commit, then update with `force:false` and `expected_sha`. No force-push or branch rewrite.
+- Repository startup protocol and branch recovery were completed once earlier in this continuous-development session. Do not repeat bootstrap or re-audit completed work.
+- All writes remain main-only Git data operations: create every required blob, one complete tree and one atomic commit; update with `force:false` and the exact `expected_sha`. Never force-push, rewrite history, create working branches or modify the frozen backup.
 
-## Active task
+## Completed source slices
 
-- The Ethernet parser defect is fixed. `ether_atoe()` now accepts only the exact six-octet `xx:xx:xx:xx:xx:xx` representation, with upper/lowercase hexadecimal accepted; invalid input leaves the output buffer unchanged and is rejected before `SIOCSIFHWADDR`.
-- Parser commits: `1512f9e9372ef89ec83c9413963dbff50a257bc6` introduces the policy/parser/test/workflow; `20f1d3c15df875ababd62741b04490c618e1e960` short-circuits invalid high-nibble reads; `fab5406571a57d863791994f0bf595c1cb76ae00` adds complete length preflight and further short-string regressions; `6b272747d0c51b85df628c7e5c4ed69c68119ee1` adds the new production header to XY-C1 trigger paths; `598c92ffbdc690e6ebccbee6ddf674f3b85cd7d8` synchronizes the contract with the length preflight.
-- Wireless `wl_mode_x`/`rt_mode_x` selectors are now range-checked (0–4) at checked NVRAM read/snapshot boundaries. Invalid selectors and read errors clear output values and fail closed. The related implementation/test/checker chain is `dbe22c2081fb347e22827d05bcd5f22d558ea84c`, `e39fa61fb427704656e1d73bc1f3d2192a6787dc`, `01d7a8b7a6d4390c1cdbb3cf76dc68c990f3579a`, and `15e7b5cae12274e2a810d48ed196fe720b28ac08`.
-- Recent process-lifecycle work preserves final procfs argv rechecks, frees retained snapshots on every final-stat exit, and preserves the actual stat errno when cmdline disappearance is checked. Exact regressions covered the three cmdline-read stages and execve/PID-reuse races.
-- Redsocks now recognizes only the exact configured executable path with Linux's ` (deleted)` suffix, allowing an old image to be safely identity-checked and stopped after package replacement unlinks the executable. Foreign executables and execve races remain rejected.
-- SCUT watchdog propagates restart failures at all three authentication-restart paths. Ralink 802.1X startup aborts if any required event-loop signal handler cannot be registered.
+- **Ralink wireless mode selectors:** `wl_mode_x` and `rt_mode_x` are range-checked as 0–4 at checked NVRAM read/snapshot boundaries. Invalid selectors/read failures clear output values and fail closed. Implementation and regression chain: `dbe22c2081fb347e22827d05bcd5f22d558ea84c`, `e39fa61fb427704656e1d73bc1f3d2192a6787dc`, `01d7a8b7a6d4390c1cdbb3cf76dc68c990f3579a`, `15e7b5cae12274e2a810d48ed196fe720b28ac08`.
+- **Ethernet MAC parser:** `ether_atoe()` now accepts only six two-digit hexadecimal octets separated by colons. Complete length is checked before indexed reads; malformed inputs leave the destination unchanged and are rejected before `SIOCSIFHWADDR`. Commits: `1512f9e9372ef89ec83c9413963dbff50a257bc6`, `20f1d3c15df875ababd62741b04490c618e1e960`, `fab5406571a57d863791994f0bf595c1cb76ae00`, `6b272747d0c51b85df628c7e5c4ed69c68119ee1`, `598c92ffbdc690e6ebccbee6ddf674f3b85cd7d8`.
+- **WAN sysfs counters:** `get_ifstats_counter_status()` now rejects extra records instead of silently accepting the first `fgets()` line. The latest follow-up reads bounded raw bytes and rejects embedded NUL, bytes after the first newline, and over-capacity records. Commits: `5e8533e1a70307ec61fcf9b250bd319840f32493` and `9266c1167ed53895e3f457133b6fd712b6e78750`.
+- **Shared sysinfo:** `get_swap_size()` no longer reads `info.totalswap` after a failed `sysinfo()`; it returns the legacy zero fallback on failure. Commit: `b47d35371afc9eab8636f0cafdcdf90a44a76ca6`.
+- **Public netutils NULL inputs:** `get_ifname_descriptor()`, `is_usbnet_interface()`, `is_valid_hostname()` and `is_man_wisp()` reject NULL arguments before dereference; descriptor lookup also checks its required index output. Commit: `9304d46f2ead4476963016ab099e06d67fd81fef`.
+- **Hardware-address query output:** the checked and legacy hardware-address query APIs now zero a valid output buffer before input/I/O failure, and the legacy wrapper delegates to the checked implementation while preserving `-1`/errno. Commit: `d371255a03366d845f76a6fe04b3b62976a75197`.
+- Existing process-lifecycle, Redsocks, SCUT, 802.1X, storage and related slices recorded below remain part of this branch history; do not re-audit them without a new failure or regression.
 
 ## Exact-SHA validation
 
-- Current production source baseline `598c92ffbdc690e6ebccbee6ddf674f3b85cd7d8`: Ethernet address parser regression #47567744123 **PASS** (strict GNU89/Werror ASan/UBSan unit plus source integration contract); process lifecycle inventory #47567744215 **PASS**; AP/router mode checked-consumer regression #47567744163 **PASS**.
-- On that same source SHA, XY-C1 firmware validation #47567744192 was **IN_PROGRESS** at last poll. `Build XY-C1` was running; `Verify TRX output` and artifact upload were still **PENDING**. Do not report L3 firmware success until all three steps pass on an exact production SHA.
-- On the same SHA, NVRAM transaction boundary audit #47567744197 remained **IN_PROGRESS** at last poll; check to completion.
-- Parent `6b272747d0c51b85df628c7e5c4ed69c68119ee1`: process lifecycle #47567594759, MiniUPnP UDP #47567594742, 802.1X event-loop/descriptor safety #47567594715, MiniUPnP NFQUEUE #47567594701, MiniUPnP select bounds #47567594672, AI handoff contract #47567594705, and workflow-size guard #47567594710 **PASS**. Its XY-C1 #47567594682 was still running and is superseded by the newer exact-source #47567744192.
-- Earlier `20f1d3c15df875ababd62741b04490c618e1e960` parser regression #47567268836 and process inventory #47567268841 **PASS**; AI handoff docs #47567268882 **PASS**. The failed initial parser run #47567104276 was a real ASan out-of-bounds read and was fixed by the high-nibble short-circuit and full-string-length preflight; do not represent that initial run as a pass.
+- On exact ancestor `9304d46f2ead4476963016ab099e06d67fd81fef`: WAN sysfs counter/NULL-input contract #47568538765 **PASS**; wireless radio state #47568538769 **PASS**; Ethernet parser #47568538874 **PASS**; AP/router checked consumer #47568538729 **PASS**; WAN route #47568538724 **PASS**; WAN DHCP callback #47568538734 **PASS**; IPv6 service #47568538776 **PASS**; process inventory #47568538784 **PASS**; USB modem identity #47568539007 **PASS**; storage hotplug #47568538773 **PASS**; AI handoff contract #47568538679 **PASS**; workflow-size guard #47568538684 **PASS**. Process lifecycle #47568538642, NVRAM audit #47568538716 and XY-C1 #47568538775 were still running at the last poll.
+- On exact ancestor `d371255a03366d845f76a6fe04b3b62976a75197`: hardware-address query #47568704566 **PASS**; Ethernet parser #47568704537 **PASS**; WAN sysfs counter #47568704777 **PASS**; wireless #47568704578 **PASS**; AP/router #47568704601 **PASS**; WAN route #47568704771 **PASS**; WAN DHCP #47568704535 **PASS**; IPv6 service #47568704550 **PASS**; MiniUPnP UDP #47568704531 **PASS**; NFQUEUE #47568704668 **PASS**; select bounds #47568704596 **PASS**; 802.1X #47568704706 **PASS**; process inventory #47568704715 **PASS**; AI handoff #47568704582 **PASS**; workflow-size guard #47568704545 **PASS**. Storage #47568704589, process lifecycle #47568704526, NVRAM #47568704792 and XY-C1 #47568704581 were still in progress at the last poll.
+- On current exact SHA `9266c1167ed53895e3f457133b6fd712b6e78750`: WAN sysfs counter regression #47568786494 **IN_PROGRESS**; XY-C1 #47568786477 **IN_PROGRESS**; process inventory #47568786501 **IN_PROGRESS**; process lifecycle #47568786419 and NVRAM audit #47568786460 **PENDING** at the last poll. Other current-head workflows were queued/in progress; no failing step had been observed.
+- Earlier exact SHA `5e8533e1a70307ec61fcf9b250bd319840f32493`: WAN sysfs counter regression #47568170562 **PASS** for the initial complete-stream framing implementation. This does not validate the later embedded-NUL follow-up; its exact-head #47568786494 result is still required.
+- Do not report L3 firmware success until current exact-source #47568786477 has **Build XY-C1**, **Verify TRX output**, and **artifact upload** all completed successfully. Host tests alone are L2 evidence.
+- Physical router runtime, wireless association, MAC programming on hardware and package-replacement behavior on target hardware have not been performed. L4 remains **NOT VERIFIED**.
+- `dev_log.md` now has 118 dated records, below its 120-record rotation threshold; do not rotate/archive it in this handoff.
 
-## Verification boundary
+## Exact first actions for the next GPT
 
-- The focused MAC parser, process-inventory, wireless-mode, and related source tests are host-side L2 evidence. The exact XY-C1 workflow is the L3 firmware check: Build XY-C1, TRX verification, and artifact upload must all pass.
-- Physical router runtime, wireless association, hardware MAC programming, and actual package replacement on target hardware have not been performed in this session. L4 remains **NOT VERIFIED**.
-- `dev_log.md` currently contains 112 dated records (below the 120-record rotation threshold); do not rotate or archive it for this handoff-only update.
-
-## Exact first action for the next GPT
-
-1. Fetch live `main` and inspect exact current Actions without repeating startup recovery.
-2. Close XY-C1 run #47567744192 for production source SHA `598c92ffbdc690e6ebccbee6ddf674f3b85cd7d8`; require Build XY-C1, TRX verification and artifact upload all PASS. If this run has failed, inspect its first failing step and fix the real cause.
-3. Close NVRAM transaction audit #47567744197. Pending is not PASS; continue independent source work while it runs.
-4. Continue with a distinct caller-backed production defect. Do not repeat the already-passing MAC parser, process-inventory, wireless selector, 802.1X, or Redsocks slices unless a new regression demonstrates a defect.
+1. Fetch live `main`; do not repeat startup recovery or inspect already-completed work.
+2. Close exact-current WAN sysfs run #47568786494. If it fails, inspect the first failing step/log and fix the embedded-NUL/framing contract without weakening the regression.
+3. Close exact-current XY-C1 run #47568786477. Require Build, TRX verification and artifact upload PASS on that same SHA; if pending, continue independent work rather than waiting.
+4. Close process lifecycle #47568786419, process inventory #47568786501 and NVRAM #47568786460, recording their actual conclusions.
+5. Continue with one distinct caller-backed production defect; do not repeat the wireless selector, MAC parser, prior sysfs framing, sysinfo or NULL-input slices unless a new failure demonstrates a regression.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional.
-Before context exhaustion, inspect live repository state, exact-head Actions, active task, validation limits, blockers and the precise first action for the next session. If these facts remain accurate, make no no-op documentation commit.
+Before context exhaustion, inspect live main, exact-head Actions, active task, validation limits, blockers and the precise first task for the next session. Update this section only with verified state; never describe pending checks as PASS.
+
+---
 
 # Cross-session execution mandate
 

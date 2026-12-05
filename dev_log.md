@@ -10,6 +10,19 @@
 - `get_interface_hwaddr_status()` validated the interface name before clearing a valid output buffer. A NULL or empty interface therefore returned EINVAL while leaving stale MAC bytes visible. The legacy `get_interface_hwaddr()` duplicated the ioctl path and likewise left its output untouched on socket, name-copy or ioctl failures.
 - Centralized output initialization: a valid six-byte destination is zeroed before interface-name validation. The legacy API now delegates to the checked status API and restores its `-1`/`errno` convention, keeping both entry points consistent.
 - Added GNU89/Werror ASan/UBSan policy coverage for NULL, empty and valid interface arguments plus a source contract for both adapters. Added the production policy header to both XY-C1 path filters; exact firmware build/TRX/artifact remains required.
+## 2026-12-05 UTC — Reject extra bytes and embedded NUL in WAN counter streams
+
+- The production sysfs reader originally used `fgets()`, which could accept only the first line and hide a second record. A follow-up found that C-string parsing could also stop at an embedded NUL and accept a valid numeric prefix while ignoring the remaining bytes.
+- Replaced the stream adapter with bounded raw-byte framing: reject embedded NUL, extra records/bytes after a final newline, and input that fills the bounded buffer. Keep the output value zero on failure.
+- Added binary stream fixtures for NUL before trailing bytes and NUL after newline, as well as multi-line, over-capacity, empty and valid counter records. The first complete-stream implementation passed exact host regression #47568170562; the embedded-NUL follow-up exact run #47568786494 was still pending at the latest checkpoint.
+
+
+## 2026-12-05 UTC — Guard public network utility NULL inputs
+
+- Review of exported string utilities found missing pointer checks before `strcmp()`, `strncmp()` and `strlen()`. Added fail-closed guards to interface descriptor lookup, USB-network classification, hostname validation and WISP interface classification; descriptor lookup also rejects a missing required `ifindex` output.
+- Added a source-contract step that verifies each guard appears before the first string dereference. Exact WAN sysfs/utility Actions #47568538765 on commit `9304d46f2ead4476963016ab099e06d67fd81fef` passed.
+
+
 ## 2026-12-05 UTC — Check sysinfo() before reading swap totals
 
 - `get_swap_size()` ignored the return value of `sysinfo(&info)` and immediately read `info.totalswap`. Linux leaves the output structure undefined when the call fails, so the legacy wrapper could return an uninitialized value rather than its existing zero-on-error fallback.
@@ -29,6 +42,12 @@
 - `ether_atoe()` used `strtoul()` without checking that each octet consumed hexadecimal digits or that separators were colons. It advanced one byte after every parse regardless of the character, so inputs such as malformed hex pairs or arbitrary separators could still be reported as six-byte MAC addresses and passed to `SIOCSIFHWADDR`.
 - Replaced it with a strict, transactional parser for exactly six two-digit hexadecimal octets separated by five colons. It accepts upper/lowercase hex, rejects short/long/whitespace/junk/non-hex inputs, and leaves the caller's output unchanged on failure. Added GNU89/Werror ASan/UBSan unit coverage plus a source contract proving `set_interface_hwaddr()` checks parse failure before issuing the ioctl.
 - The new focused parser workflow validates the host-side policy; XY-C1 firmware build is also required for the shared-library integration. No hardware MAC change is claimed.
+## 2026-12-05 UTC — Reject invalid Ralink radio mode selectors
+
+- Checked reads and AP-client startup/reconnect/WISP resolvers now reject `wl_mode_x`/`rt_mode_x` outside the documented 0–4 selector range. The follow-up resolver clears caller output on read or domain errors rather than leaking the invalid integer to callers.
+- Added boundary regressions for negative, out-of-range and integer-extreme values, plus source-contract assertions for production checked-read consumers. Wireless radio state regression #47568538769 on descendant `9304d46f2ead4476963016ab099e06d67fd81fef` passed.
+
+
 ## 2026-12-05 UTC — Fix Python regex escaping in Redsocks contract
 
 - The second exact Redsocks run on `e1fbe39688dfb1913bd73a0c08a2cc531a0088e9` still failed only in the static checker. The multiline-local assertion had been emitted with doubled backslashes inside a Python raw regex, so it searched for literal `\s`/`\b` text rather than whitespace/word boundaries. The shell syntax and full regression (including deleted executable behavior) passed again.
