@@ -355,6 +355,18 @@ test_route_lease_preflight_only_replays_for_absent_session(void)
 int
 main(void)
 {
+static void
+test_openvpn_running_identity_never_requests_a_second_launch(void)
+{
+	enum process_presence_start_action action;
+
+	action = process_presence_start_action_for_state(
+		PROCESS_PRESENCE_RUNNING);
+	assert(action == PROCESS_PRESENCE_START_NOTIFY);
+	assert(process_presence_start_status_for_action(
+		action, EIO, EACCES) == 0);
+}
+
 	test_delayed_identity_appearance_is_accepted();
 	test_missing_identity_times_out();
 	test_unknown_identity_fails_closed_with_errno();
@@ -362,6 +374,7 @@ main(void)
 	test_invalid_process_state_is_not_treated_as_running();
 	test_start_failure_rolls_back_once_and_preserves_original_status();
 	test_running_identity_does_not_trigger_rollback();
+	test_openvpn_running_identity_never_requests_a_second_launch();
 	test_route_lease_preflight_only_replays_for_absent_session();
 	test_route_lease_preflight_combines_all_ppp_owners();
 	test_invalid_rollback_arguments_fail_without_invoking_cleanup();
