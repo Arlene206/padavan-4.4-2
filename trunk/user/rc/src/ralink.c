@@ -729,6 +729,7 @@ typedef struct {
 	int ht_ldpc;
 	int vht_ldpc;
 	int flag_greenap;
+	int turbo_qam;
 	int igmp_sn_enable;
 	int mumimo;
 	int band_steering;
@@ -1364,6 +1365,11 @@ ralink_config_auth_snapshot_status(int is_aband,
 	if (status == 0)
 		status = ralink_config_nonzero_flag_resolve(
 			snapshot->flag_greenap, &snapshot->flag_greenap);
+#if defined (USE_WID_2G) && (USE_WID_2G==7615 || USE_WID_2G==7915)
+	if (status == 0 && !is_aband)
+		status = ralink_config_snapshot_int_default(
+			&transaction, "rt_turbo_qam", 0, &snapshot->turbo_qam);
+#endif
 #if defined (USE_WID_5G) && (USE_WID_5G==7615 || USE_WID_5G==7915)
 	if (status == 0 && is_aband)
 		status = ralink_config_snapshot_int_default(
@@ -1802,7 +1808,7 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 
 #if defined (USE_WID_2G) && (USE_WID_2G==7615 || USE_WID_2G==7915)
 	if (!is_aband) {
-		fprintf(fp, "G_BAND_256QAM=%d\n", nvram_wlan_get_int(0, "turbo_qam"));
+		fprintf(fp, "G_BAND_256QAM=%d\n", auth_snapshot.turbo_qam);
 #if defined(BOARD_HAS_2G_11AX) && BOARD_HAS_2G_11AX
 		if (i_phy_mode == PHY_11AX_24G) {
 			/* 2.4g wifi6 mode */

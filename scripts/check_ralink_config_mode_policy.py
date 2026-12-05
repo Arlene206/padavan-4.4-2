@@ -134,6 +134,9 @@ def main() -> None:
     assert "auth_snapshot.ht_ldpc" in generator_compact
     assert "auth_snapshot.vht_ldpc" in generator_compact
     assert "auth_snapshot.flag_greenap" in generator_compact
+    assert 'fprintf(fp,"G_BAND_256QAM=%d\\n",auth_snapshot.turbo_qam)' in generator_compact
+    assert "auth_snapshot.turbo_qam" in generator_compact
+    assert 'nvram_wlan_get_int(0,"turbo_qam")' not in generator_compact
     assert "auth_snapshot.band_steering" in generator_compact
     assert "auth_snapshot.igmp_sn_enable" in generator_compact
     assert "i_val=auth_snapshot.igmp_sn_enable" in generator_compact
@@ -182,6 +185,13 @@ def main() -> None:
         assert read in auth_snapshot_compact
     assert "ralink_config_stream_count_resolve" in policy
     assert "test_stream_count_resolve_preserves_legacy_clamping" in test
+    turbo_qam_read = 'ralink_config_snapshot_int_default(&transaction,"rt_turbo_qam",0,&snapshot->turbo_qam)'
+    assert turbo_qam_read in auth_snapshot_compact
+    turbo_qam_guard = "#if defined (USE_WID_2G) && (USE_WID_2G==7615 || USE_WID_2G==7915)"
+    assert turbo_qam_guard in auth_snapshot
+    turbo_qam_block = auth_snapshot.split(turbo_qam_guard, 1)[1].split("#endif", 1)[0]
+    turbo_qam_block_compact = "".join(turbo_qam_block.split())
+    assert "if(status==0&&!is_aband)status=" + turbo_qam_read in turbo_qam_block_compact
     wme_no_ack_read = 'ralink_config_snapshot_text(&transaction,is_aband?"wl_wme_no_ack":"rt_wme_no_ack",snapshot->wme_no_ack,sizeof(snapshot->wme_no_ack))'
     assert wme_no_ack_read in auth_snapshot_compact
     beacon_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_bcn":"rt_bcn",100,&snapshot->beacon_period)'

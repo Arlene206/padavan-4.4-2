@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Snapshot 2.4 GHz turbo-QAM selector transactionally
+
+- Parent main SHA: `a06cab33a76600353cf4c5cdd19acb19ce15efd7`.
+- The 2.4 GHz 7615/7915 generator block previously serialized the raw result of `nvram_wlan_get_int(0, "turbo_qam")` directly as `G_BAND_256QAM`; it did not normalize the value to a boolean.
+- Added checked `rt_turbo_qam` capture with default 0 to the Ralink snapshot, compiled only under the existing `USE_WID_2G == 7615 || 7915` guard and read only when `!is_aband`. The generated output now uses the snapshot field and preserves the raw integer value.
+- Extended the source contract to pin the key, fallback, compile/runtime gates, direct raw serialization and removal of the direct getter. The helper uses the existing checked integer parser inside the same NVRAM transaction.
+- Exact-head Ralink, AI handoff and XY-C1 Actions are pending at commit creation; previous source SHA `a06cab33a76600353cf4c5cdd19acb19ce15efd7` had Ralink and AI PASS, XY-C1 still building. Hardware MIPS/router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Snapshot WME no-ack text selector transactionally
 
 - Parent main SHA: `c3a35bbeb7b9555532ba21bc4647807b2ea186db`.
