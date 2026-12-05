@@ -2,31 +2,30 @@
 
 ## Current repository state
 
-- Main parent for the AliyunDrive fix: `3d028026e150ed385f81e26781e0a13c859a9953`; resulting commit is THIS COMMIT until the next recovery resolves its exact SHA.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched/read-only. Main-only atomic commits; complete Git tree before commit; non-forced expected-parent CAS; no development branches, PRs or force-push.
-- ZeroTier lifecycle #47581295547 PASS and AI handoff docs #47581295528 PASS on exact parent `3d02802`. XY-C1 #47580448227 on source SHA `8dd74d121c36492afe8aec37a1f618d4d4fe7f79` reports SUCCESS; verify its Build/TRX/artifact steps as a same-SHA L3 boundary. Physical-router L4 is NOT VERIFIED.
+- AliyunDrive production-source fix is in `9588b5351d808d41b33c4413066a32102b43041e`. Its complete source/test/checker/docs checkpoint is on `main`; the current commit corrects test fixture details discovered by exact Actions.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched/read-only. Main-only atomic commits; complete Git tree before commit; non-forced expected-parent CAS; no branches, PRs or force-push.
+- Prior production build XY-C1 #47580448227 on source `8dd74d121c36492afe8aec37a1f618d4d4fe7f79` passed all Build, TRX and artifact steps. This verifies L3 for that production-source SHA only. Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-- AliyunDrive WebDAV process identity inventory: close the gap after the last executable observation. Both `ald_scan_proc_executable_pids()` and successful-pidof revalidation previously read final executable inode/path after the last starttime/UID pair, then published the PID. The fix performs final UID observation followed by final starttime observation after final executable validation, before publication.
-- Regression fixture adds four late-race cases: UID change and PID-generation reuse after final executable observation in procfs-only fallback and pidof-visible inventory. Existing earlier owner/generation, deleted executable, multi-instance and exact-PID signal tests remain.
+- AliyunDrive process inventory now rechecks owner then PID starttime after the last executable observation in both procfs fallback and successful-pidof reconciliation, before publishing identities. This closes the post-exe PID reuse/UID gap.
+- Exact run #47581713567 on `9588b5351d808d41b33c4413066a32102b43041e`: shell syntax and bundled MIPSel QEMU CLI compatibility PASS; lifecycle regression FAIL at the first new procfs late-UID fixture because the UID mock did not include its new `foreign-after-second` selector. The test-only repair enables it and corrects the expected reused-PID stat-read count from 5 to 6 due to the new generation observation. Source logic unchanged.
 
 ## Exact-head verification
 
-- This AliyunDrive source/test/checker change is committed as one coherent tree. Static preflight confirms final executable → final UID → final starttime ordering in both inventory paths and all four fixture markers are required by the checker. Local shell/Python execution is unavailable in this GitHub-only environment; inspect exact-head Actions and repair the first causal failure.
-- Exact parent `3d028026e150ed385f81e26781e0a13c859a9953`: ZeroTier lifecycle #47581295547 PASS; AI handoff docs #47581295528 PASS; 802.1x #47581295581 PASS; MiniUPnP select/NFQUEUE/UDP #47581295532/#47581295527/#47581295552 PASS.
-- Firmware L3 is only claimable when Build, TRX verification and artifact upload all PASS on one production-source SHA. Physical-router L4 remains NOT VERIFIED.
+- Process lifecycle inventory #47581713504 PASS; AI handoff #47581713533 PASS; MiniUPnP UDP/NFQUEUE/select and 802.1x workflows PASS on `9588b53`. XY-C1 #47581713569 was IN_PROGRESS at last poll.
+- Rerun the full AliyunDrive workflow on the test-fixture correction; verify all four post-executable UID/generation race cases pass and the source/RC contract step executes. No local shell/Python run is available here; GitHub Actions are the verification authority.
 
 ## Verification boundary
 
-The AliyunDrive change requires `.github/workflows/aliyundrive-webdav-lifecycle.yml` to pass on the new exact commit. Preserve UNKNOWN on unreadable/malformed/reused metadata; never signal from an incomplete inventory. Host Actions do not establish target build or hardware behavior.
+The AliyunDrive workflow must pass shell syntax, QEMU daemon CLI, lifecycle regression, early private-lock and source/RC contract checks on one exact SHA. UNKNOWN remains fail-closed; never signal from incomplete process inventory. Target Build/TRX/artifact evidence and physical hardware remain separate.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect exact-head AliyunDrive WebDAV lifecycle Actions for this commit; inspect logs and repair any real failure.
-2. Verify shell regression, Python source contract and all four late-race fixtures pass.
-3. Confirm XY-C1 #47580448227 Build/TRX/artifact steps on source `8dd74d1`; record L3 only if every stage passed.
-4. If AliyunDrive Actions remain pending, continue independent source work rather than waiting.
+1. Fetch live `main`; inspect the exact AliyunDrive lifecycle run and repair the first failing assertion/source contract from its log.
+2. Verify the four late-race UID/PID-generation regressions, legacy PID-reuse test, deleted-executable behavior and exact-PID stop path all pass.
+3. Poll XY-C1 #47581713569 and confirm Build/TRX/artifact status on its exact source SHA.
+4. Continue independent source work while Actions are pending.
 
 ## Cross-session execution mandate
 

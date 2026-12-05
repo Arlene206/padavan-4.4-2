@@ -308,6 +308,7 @@ require("TEST_PIDOF_MODE=partial-success" in test and
         'test_uid_reads=$(command cat "$TEST_PROCESS_UID_READS_FILE")' in test and
         '"$TEST_PROCESS_UID_READS_FILE"' in test and
         "procfs owner change during PID generation validation" in test and
+        "TEST_PRIMARY_PROCESS_UID_MODE=foreign-after-second" in test and
         "TEST_PRIMARY_PROCESS_UID_MODE=foreign-after-fifth" in test and
         "TEST_PRIMARY_PROCESS_UID_MODE=foreign-after-sixth" in test and
         "TEST_PROC_STAT_MODE=late-reused-procfs" in test and

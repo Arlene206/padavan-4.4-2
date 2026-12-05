@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Correct AliyunDrive late-UID fixture mode and generation count
+
+- Exact `9588b5351d808d41b33c4413066a32102b43041e`: AliyunDrive launcher shell syntax PASS and bundled MIPSel CLI QEMU compatibility PASS; the lifecycle regression stopped at the first new procfs late-UID test. The primary UID shim's dispatch accepted only after-fourth/fifth/sixth modes, so the new `foreign-after-second` scenario returned UNKNOWN before incrementing the counter; the assertion exposed this fixture setup bug. Add the missing threshold-2 mode.
+- The additional post-exe starttime read also shifts the existing reused-PID stop fixture by one stat observation: it now detects the mismatch on read 6 rather than read 5. Update the expected count; no expected signaling behavior changes.
+- Extend the checker to require the newly enabled `foreign-after-second` fixture mode. The four late-race tests remain the required contract.
+- The AliyunDrive lifecycle workflow #47581713567 failed only at that first fixture assertion; subsequent lifecycle/source contract steps were skipped. The Process lifecycle inventory workflow #47581713504 PASS, AI handoff #47581713533 PASS, MiniUPnP and 802.1x checks PASS on `9588b53`. XY-C1 #47581713569 remains IN_PROGRESS at last poll.
+- Production change in `9588b53` remains: final-executable → final UID → final starttime recheck in both process inventory paths. This checkpoint adjusts regression fixture dispatch/counts and checker coverage only; rerun exact-head AliyunDrive and XY-C1 checks.
+---
 ## 2026-12-05 UTC — Close AliyunDrive post-executable PID-generation/UID race
 
 - AliyunDrive process inventory had a cross-observation gap in both procfs-only fallback and successful-pidof reconciliation: final executable inode/path was read after the last UID/starttime pair, then PID identity was published without another owner/generation check. A PID could be recycled while `stat -L /proc/PID/exe` followed the executable; a same-inode replacement could pass the last executable comparison.

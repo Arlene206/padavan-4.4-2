@@ -188,7 +188,7 @@ stat() {
     if [ "$3" = "$ALD_PROC_ROOT/12345" ]; then
       case "$TEST_PRIMARY_PROCESS_UID_MODE" in
         inherit) ;;
-        foreign-after-fourth|foreign-after-fifth|foreign-after-sixth)
+        foreign-after-second|foreign-after-fourth|foreign-after-fifth|foreign-after-sixth)
           test_primary_uid_reads=$(command cat "$TEST_PRIMARY_PROCESS_UID_READS_FILE") || return 1
           case "$test_primary_uid_reads" in
             ''|*[!0-9]*) return 2 ;;
@@ -196,6 +196,7 @@ stat() {
           test_primary_uid_reads=$((test_primary_uid_reads + 1))
           printf '%s\n' "$test_primary_uid_reads" > "$TEST_PRIMARY_PROCESS_UID_READS_FILE" || return 1
           case "$TEST_PRIMARY_PROCESS_UID_MODE" in
+            foreign-after-second) test_primary_uid_limit=2 ;;
             foreign-after-fourth) test_primary_uid_limit=4 ;;
             foreign-after-fifth) test_primary_uid_limit=5 ;;
             foreign-after-sixth) test_primary_uid_limit=6 ;;
@@ -1036,7 +1037,7 @@ if ald_signal_validated_processes TERM; then
   echo "FAIL: PID reuse was not rejected after full inventory reconciliation" >&2
   exit 1
 fi
-[ "$(command cat "$TEST_PROC_STAT_READS_FILE")" -eq 5 ] &&
+[ "$(command cat "$TEST_PROC_STAT_READS_FILE")" -eq 6 ] &&
 [ "$TEST_TARGETED_SIGNAL_COUNT" -eq 0 ] &&
 [ "$TEST_UNEXPECTED_SIGNAL_COUNT" -eq 0 ] || {
   echo "FAIL: PID-reused process received a signal or generation was not rechecked" >&2
