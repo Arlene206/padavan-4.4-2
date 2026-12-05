@@ -1954,7 +1954,7 @@ zerotier_process_matches() {
 
 	# execve keeps PID and start_time unchanged. Re-read executable and argv
 	# after the first identity bracket so an image change cannot be combined
-	# with the previous process' stat/cmdline observations.
+	# with the prior process stat/cmdline observations.
 	if zt_match_exe_final=$(readlink "$zt_match_exe_path" 2>/dev/null); then
 		:
 	else
