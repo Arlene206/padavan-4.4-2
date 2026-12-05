@@ -127,16 +127,18 @@ assert "pptp_server" in start
 assert "vpn_client_pppd_start_policy_prepare_route_lease" in pppd_start_policy
 assert "test_route_lease_preflight_only_replays_for_absent_session" in pppd_start_test
 assert "firmware_update_vpn_client_presence(&l2tp_scan_error)" in start
-assert "VPN client PPP session is already running; leaving its route lease untouched" in start
-assert "cannot verify VPN client PPP ownership; refusing startup" in start
+assert "VPN client process is already running; leaving its route lease and configuration untouched" in start
+assert "cannot verify VPN client process ownership; refusing startup" in start
 assert "refusing VPN client startup while previous route lease cleanup is pending" in start
 assert "test_route_lease_preflight_combines_all_ppp_owners" in pppd_start_test
+assert "test_cross_protocol_preflight_preserves_running_openvpn_owner" in pppd_start_test
 ordered(start, [
     "vpn_client_read_start_config_snapshot(&config)",
     "i_type = config.type",
+    "openvpn_owner_state = firmware_update_openvpn_client_presence(",
     "vpn_client_pppd_start_identity(",
     "firmware_update_vpn_client_presence(&l2tp_scan_error)",
-    "vpn_client_pppd_start_policy_combine_presence(",
+    "vpn_client_pppd_start_policy_combine_presence_with_openvpn(",
     "vpn_client_pppd_start_policy_prepare_route_lease(",
     "vpn_client_pppd_start_replay_route_lease",
     "if (!config.enabled)",
