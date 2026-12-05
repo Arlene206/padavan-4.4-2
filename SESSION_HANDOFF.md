@@ -1,31 +1,32 @@
-# Current handoff — 2026-12-05 UTC (UDPXY numeric option validation; RAETH ioctl CI repaired)
+# Current handoff — 2026-12-05 UTC (UDPXY numeric validation; ZeroTier source-checker repair)
 
 ## Repository state
-- Parent main for this task: `0bf69f7e197b0c86b5778ce69e1ec1a17f2c0a05`.
-- Frozen `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Startup protocol/branch recovery was completed once earlier in this session. Continue on `main` only; no repeated startup audit.
-- Multi-file commits are complete trees with one parent, then non-forced `expected_sha` ref updates. No force push or history rewrite.
+- Parent main for the ZeroTier checker correction: `643424b63a097f9e4f7190af6435021c1aea091f`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
+- Startup protocol and branch restoration were completed once earlier in this conversation. Continue on `main`; do not repeat the startup audit.
+- Use one complete Git tree/one-parent commit and a non-forced `expected_sha` ref update for each multi-file logical task. Never force-push or rewrite published history.
 
-## Current source changes
-- Current task hardens `start_udpxy_locked()`: NVRAM `udpxy_clients` and `udpxy_renew_period` were only bounded-copied, then passed to upstream `udpxy` where `-c` uses `atoi()` (valid 1..5000) and `-M` casts `atoi()` to 16-bit before accepting zero or 30..64000. Now a strict overflow-safe decimal policy rejects malformed/out-of-range values and canonicalizes argv. Legacy empty defaults are preserved as udpxy's actual defaults: 3 clients, refresh disabled (0).
-- New regression covers numeric boundaries, invalid signs/suffixes, prefix parsing, large overflow strings and the 65536-to-u_short wrap case. Local GNU89 + ASan/UBSan test passed; exact Actions are required after the commit.
-- Prior RAETH fixes to preserve: `af4be901...` bounded IPv4 parser; `1c43ad7...` HW-LRO boot preflight; `ec61e6e...` SW-LRO failure propagation/rollback; `00786d9...` public return-type declaration corrected after XY-C1 caught a real compile mismatch.
-- `0bf69f7e197b0c86b5778ce69e1ec1a17f2c0a05` made the RAETH SW-LRO source-order checker self-contained. Exact-head Switch CLI #47550929912 **PASS**; AI handoff #47550930127, workflow-size #47550930024, select-fd #47550929950, 802.1x #47550929918, UDP receive #47550929971 and NFQUEUE #47550930021 all **PASS**.
+## Production change to preserve
+- `643424b63a097f9e4f7190af6435021c1aea091f` hardens `start_udpxy_locked()`: NVRAM `udpxy_clients` is constrained to 1..5000 with legacy empty default 3; `udpxy_renew_period` is constrained to zero or 30..64000 with legacy empty default 0. Strict overflow-safe decimal parsing replaces passing unchecked values into upstream `atoi()` and `u_short` handling; argv is canonicalized before launch.
+- New GNU89/ASan/UBSan regression covers defaults, bounds, malformed/signed/prefix values, integer overflow and 65536 wrap. Local result: `UDPXY launcher option validation regression: PASS`.
+- Exact-head Process inventory #47551495520 and Process lifecycle regression #47551495538 both **PASS** on `643424b...`; the latter includes new UDPXY regression step 95 **PASS** and updated source contract. Network daemon wait #47551495526, firewall startup #47551495585, 802.1x #47551495478, AI handoff #47551495546, HTTPD auth #47551495564, USB storage #47551495567, workflow size #47551495497, WAN DHCP #47551495513, WAN route #47551495474, AP/router #47551495578, MiniUPnP UDP/NFQUEUE/select/config #47551495542/#47551495481/#47551495636/#47551495572, and DNSMasq #47551495558 completed **SUCCESS**.
+- XY-C1 Firmware Validation #47551495616 on the exact production SHA `643424b...` was still at Build XY-C1 (**IN_PROGRESS**) at last inspection; TRX verification and artifact upload were pending. NVRAM audit #47551495527 was also **IN_PROGRESS**. Do not claim current-source L3 until Build, TRX and artifact upload all pass on this exact production SHA.
+- Earlier production/header SHA `00786d9f263a128320267fd2d048c86f61982de1` completed XY-C1 #47550589324 and NVRAM #47550589356 successfully; that evidence does not cover the later UDPXY production change.
 
-## Exact-SHA validation boundaries
-- XY-C1 Firmware Validation #47550589324 still ran on the production/header SHA `00786d9f263a128320267fd743093d39e1b3f446` at last inspection; it is independent of subsequent checker-only commits. NVRAM transaction audit #47550589356 on that SHA **PASS**. Poll XY-C1 and record Build, TRX verification and artifact upload individually.
-- No firmware L3 claim until Build + TRX verification + artifact upload pass on one exact production SHA. No physical router was exercised; L4 remains NOT VERIFIED.
-- This UDPXY task changes production RC startup code, so require exact-head Process Lifecycle regression plus relevant workflow guard and handoff checks; do not conflate host tests with firmware L3.
+## Checker repair in this commit
+- `scripts/check_zerotier_lifecycle.py` had an over-escaped backslash comparison (two characters instead of one) and a line-comment comparison against literal `\\n` rather than newline. The scanner could mishandle escaped quotes and fail to resume after a `//` comment, causing brace-containing literals/comments to truncate extracted function bodies.
+- Fixed the character comparisons and added an inline parser fixture requiring escaped quote, string/comment braces, and a subsequent return statement to stay in the extracted body. This is checker-only; no ZeroTier production source changed.
+- Exact ZeroTier lifecycle workflow on the new checker commit SHA is required.
 
-## First actions for the next session
-1. Inspect Process Lifecycle run triggered by this UDPXY change; require the new GNU89/ASan/UBSan test and the full source-contract suite to pass on the exact head.
-2. Poll XY-C1 #47550589324 on `00786d9...`; retain its exact SHA association and inspect the Build/TRX/artifact steps.
-3. Continue the next distinct caller-backed network/service lifecycle issue; do not reopen already-closed RAETH parser/procfs/LRO or recent XUPnP/UDPXY checks without new evidence.
-4. Keep physical-router L4 marked NOT VERIFIED until real hardware testing occurs.
+## First actions for next session
+1. Inspect the ZeroTier lifecycle run triggered by the checker correction; require shell syntax, host lifecycle tests and both source contracts to pass on its exact head.
+2. Recheck XY-C1 #47551495616 and NVRAM #47551495527 against production SHA `643424b...`; record Build, TRX and artifact independently. PENDING is not PASS.
+3. Continue a distinct caller-backed service/network/storage defect; preserve completed RAETH parser/procfs/LRO and UDPXY option work unless new evidence contradicts them.
+4. Keep physical-router L4 marked NOT VERIFIED until a router is actually tested.
 
-## Validation limits
-- Local C regression passed, but GitHub Actions for the commit created from this parent have not yet run.
-- Host tests are L2 evidence only. L3 firmware and L4 hardware claims remain separate.
+## Validation boundaries
+- The current ZeroTier correction changes only a Python source checker and continuity records, not production firmware inputs.
+- Host tests and static source contracts are L2 evidence; current-source L3 is pending the exact XY-C1 Build/TRX/artifact result. L4 remains NOT VERIFIED.
 
 
 ---

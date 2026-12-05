@@ -59,7 +59,7 @@ def function_body(source: str, signature: str) -> str:
                 if depth == 0:
                     return source[opening + 1:pos]
         elif state in ("string", "char"):
-            if char == "\\\\":
+            if char == "\\":
                 pos += 1
             elif state == "string" and char == '"':
                 state = "code"
@@ -69,10 +69,25 @@ def function_body(source: str, signature: str) -> str:
             if char == "*" and nxt == "/":
                 state = "code"
                 pos += 1
-        elif state == "line_comment" and char == "\\n":
+        elif state == "line_comment" and char == "\n":
             state = "code"
         pos += 1
     raise AssertionError("unterminated function: " + signature)
+
+
+# Exercise escaped quotes, braces inside strings/comments, and line-comment
+# termination so the source parser cannot silently return a truncated body.
+parser_fixture = r'''
+int lexical_fixture(void)
+{
+    const char *escaped = "brace } after escaped quote: \" still string";
+    // a closing brace } in this comment must remain ignored
+    return escaped[0] == 'b' ? 7 : 0;
+}
+'''
+parser_fixture_body = function_body(parser_fixture, "int lexical_fixture(void)")
+require("return escaped[0]" in parser_fixture_body,
+        "source parser must skip escaped quotes and resume after line comments")
 
 wait_body = function_body(script, "zerotier_wait_stopped()")
 kill_body = function_body(script, "kill_z()")

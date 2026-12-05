@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Repair ZeroTier source-checker lexical escape handling
+
+- The ZeroTier lifecycle checker's C-style function-body scanner compared one input character against a two-backslash string, and compared a newline against the literal two-character sequence `\\n`. Thus escaped quotes could prematurely end string state and `//` comments did not terminate on newline; a brace inside either could truncate the extracted function and make the source contract incomplete.
+- Corrected both character comparisons and added an inline scanner regression fixture containing an escaped quote, a closing brace inside a string, a closing brace inside a line comment, and a real return statement after the comment. The fixture requires the complete function body to be extracted. A separate local run of the corrected parser against that fixture passed; exact ZeroTier lifecycle Actions on the new SHA are required.
+- Checker-only change; ZeroTier production shell/C sources are unchanged.
+
 ## 2026-12-05 UTC — Validate UDPXY numeric launch options before invoking daemon
 
 - Traced `start_udpxy_locked()` into `trunk/user/udpxy/src/udpxy.c`: the `-c` option uses `atoi()` and accepts only 1..5000; `-M` casts `atoi()` to `u_short` before accepting only zero or 30..64000 seconds. RC previously checked only that both NVRAM strings fit in 16-byte buffers, then passed them unchanged. Malformed strings were silently prefix-parsed/treated as zero, out-of-range values failed only after launch, and overflowing decimal text could invoke signed-`atoi` undefined behavior or wrap through the 16-bit multicast-refresh cast.
