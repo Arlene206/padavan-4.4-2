@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Record global Ralink getter regression PASS
+
+- Main parent: `bca07eb207a76d9578c099792f0e866855dd3eb4`; production firmware source stays at `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`.
+- Ralink regression #47459777402 PASS on exact checker SHA `bca07eb207a76d9578c099792f0e866855dd3eb4`; both Ralink publication and MII policy regression binaries compiled and ran successfully under GNU89, `-Wall -Wextra -Werror`, ASan and UBSan, and the generic no-direct-WLAN-getter source contract passed.
+- AI handoff documentation contract #47459777244 PASS on the same exact SHA.
+- XY-C1 #47459074551 continues IN_PROGRESS on the exact firmware source SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`; Build XY-C1 in progress, TRX verification and artifact upload pending at last inspection.
+- No physical router test is claimed; hardware L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Enforce zero direct WLAN getters in Ralink generator
 
 - Parent main SHA: `ed0886a795e5d8ef6eb53fe459c4189d538541ed`; firmware source SHA remains `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`.

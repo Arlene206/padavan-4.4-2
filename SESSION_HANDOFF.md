@@ -4,25 +4,25 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Latest main before this checker strengthening: `ed0886a795e5d8ef6eb53fe459c4189d538541ed`; firmware-source SHA remains `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`. No firmware source changed in checker/handoff/log descendants.
+- Latest main before this handoff refresh: `bca07eb207a76d9578c099792f0e866855dd3eb4`; firmware-source SHA remains `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`. This main descendant contains checker/handoff/log only and does not change firmware inputs.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Full `gen_ralink_config()` at source SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe` has zero direct `nvram_wlan_get()` / `nvram_wlan_get_int()` invocations. This follow-up adds a generic regex assertion to the Ralink source-contract checker so any future direct getter reintroduction fails CI, rather than relying only on individual selector assertions.
-- Ralink durability #47459169455 PASS on checker SHA `7898d592a663ce9915cb9dfbf1e4648f45f79da1`; AI handoff docs #47459169503 PASS on the same SHA. Docs SHA `ed0886a795e5d8ef6eb53fe459c4189d538541ed` has AI handoff docs #47459468460 PASS.
-- NVRAM transaction boundary audit #47459074563 PASS on production source SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`.
-- XY-C1 firmware validation #47459074551 remains IN_PROGRESS on exact source SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`; all pre-build checks passed. Last inspected step was `Build XY-C1` in progress; `Verify TRX output` and artifact upload remained pending. Checker-only changes do not affect firmware inputs.
-- Shared-userland transaction holds the exclusive `/tmp/.nvram.api.lock` across snapshot reads, copies each returned cache value before the next read and securely clears transaction cache at end. No further clear coherence defect identified in review.
+- Full `gen_ralink_config()` has zero direct `nvram_wlan_get()` or `nvram_wlan_get_int()` invocations. The source-contract checker now enforces this with a generic regex assertion, in addition to per-selector assertions.
+- Exact checker/main SHA `bca07eb207a76d9578c099792f0e866855dd3eb4`: Ralink wireless durability regression #47459777402 PASS; AI handoff documentation contract #47459777244 PASS. Both jobs completed all steps successfully, including GNU89 + ASan/UBSan Ralink unit compilations/runs and production source-contract checker.
+- NVRAM transaction boundary audit #47459074563 PASS on firmware-source SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`.
+- XY-C1 firmware validation #47459074551 remains `IN_PROGRESS` on exact source SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`. Latest observed pending/in-progress steps: `Build XY-C1` in_progress, `Verify TRX output` pending, `Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9` pending, `Report host-only validation` pending, `Post Run actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e` pending, `Post Run hendrikmuhs/ccache-action@f09c25b45002a07be2955cbe52e8cee55643f89d` pending, `Post Check out source` pending. All regression steps before Build passed. Do not claim L3 until Build, TRX verification and artifact upload pass on that same source SHA.
+- Shared-userland transaction holds the exclusive `/tmp/.nvram.api.lock` across snapshot reads, copies each transient cache value before the next read, and securely clears the cache at transaction end. No additional clear coherence defect identified.
 - Hardware/router L4 remains NOT VERIFIED.
 
 ## Active task
 
-The complete Ralink generator direct-getter audit is clean. This checker-only slice makes that property durable: CI will reject any `nvram_wlan_get*` call inside `gen_ralink_config()`. Existing migrations preserve each field's exact conversion and compile/runtime/band/channel gating. Keep firmware source at `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe` unchanged while exact-source XY-C1 validation completes.
+The Ralink generator direct-getter migration is complete and protected by a global source-contract regression. All migrated selectors preserve their original conversion and feature gates. Keep firmware source SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe` unchanged while exact-source XY-C1 validation completes.
 
 ## Exact next actions
 
-1. Verify the new exact-head Ralink source-contract regression and AI handoff docs Actions.
-2. Continue monitoring XY-C1 #47459074551 on source SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`. Do not claim L3 until Build, TRX verification and artifact upload all succeed on that same SHA.
-3. Keep firmware inputs stable while this build runs; continue independent review of checked snapshot error propagation or adjacent non-firmware code.
-4. Preserve the frozen backup, keep atomic expected-SHA non-force main updates, and keep hardware/router L4 NOT VERIFIED.
+1. Monitor XY-C1 run #47459074551 on the exact firmware source SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`; inspect Build log on any failure. Only report L3 after Build, TRX and artifact upload all pass.
+2. Continue independent review without touching firmware inputs while the XY-C1 build is running.
+3. Preserve the frozen backup and use complete-tree atomic commits with expected-SHA, non-force main updates.
+4. Keep hardware/router L4 explicitly NOT VERIFIED.
 
 ## Historical note
 
