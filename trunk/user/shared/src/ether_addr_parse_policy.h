@@ -27,8 +27,10 @@ ether_addr_parse_policy(const char *text, unsigned char address[6])
 		return 0;
 	for (i = 0; i < 6; ++i) {
 		high = ether_addr_parse_hex_digit(text[i * 3]);
+		if (high < 0)
+			return 0;
 		low = ether_addr_parse_hex_digit(text[i * 3 + 1]);
-		if (high < 0 || low < 0)
+		if (low < 0)
 			return 0;
 		parsed[i] = (unsigned char)((high << 4) | low);
 		if (i != 5 && text[i * 3 + 2] != ':')

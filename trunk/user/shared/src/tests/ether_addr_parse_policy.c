@@ -33,6 +33,7 @@ main(void)
 	expect_valid("a0:B1:c2:D3:e4:F5", mixed);
 	expect_invalid_without_mutation(NULL);
 	expect_invalid_without_mutation("");
+	expect_invalid_without_mutation("0");
 	expect_invalid_without_mutation("0:11:22:33:44:55");
 	expect_invalid_without_mutation("000:11:22:33:44:55");
 	expect_invalid_without_mutation("001122334455");

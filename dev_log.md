@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Short-circuit malformed MAC octet reads
+
+- Exact Ethernet parser run #47567104276 on `1512f9e9372ef89ec83c9413963dbff50a257bc6` caught a real out-of-bounds read under ASan: the parser evaluated the low nibble at `text[1]` even when the high-nibble read had already identified an empty/one-byte input as invalid.
+- Changed the parser to reject an invalid high nibble before reading the next byte, then validate the low nibble separately. Added a one-byte input regression alongside the empty-string case. Production output remains transactional; malformed strings still leave the destination unchanged.
+- Exact Ethernet parser Action and XY-C1 firmware Build/TRX/artifact checks must pass on the resulting source SHA.
 ## 2026-12-05 UTC — Reject malformed Ethernet address text
 
 - `ether_atoe()` used `strtoul()` without checking that each octet consumed hexadecimal digits or that separators were colons. It advanced one byte after every parse regardless of the character, so inputs such as malformed hex pairs or arbitrary separators could still be reported as six-byte MAC addresses and passed to `SIOCSIFHWADDR`.
