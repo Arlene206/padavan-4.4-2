@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Strengthen HT_EXTCHA channel-policy source contract
+
+- Parent main SHA: `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`; no production source files changed in this follow-up.
+- Review found the HT_EXTCHA checker had an ineffective negative assertion for a malformed compact string. Replaced it with positive assertions for the channel-8..13 regulatory max clamp, channel-14 bandwidth disable, separate 5 GHz channel whitelist cases and default invalid-channel guard.
+- Re-scanned the full production `gen_ralink_config()` at source SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`: zero direct `nvram_wlan_get()` or `nvram_wlan_get_int()` callsites remain. Structured conversion calls for fixed TX mode and multicast rate are preserved.
+- Ralink/AI Actions for the source commit were in progress at the last check; this checker-only commit requires fresh exact-head Ralink/AI runs. It does not affect XY-C1 firmware source inputs; production-source XY-C1 verification remains bound to `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`.
+- Hardware MIPS/router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Snapshot 2.4 GHz HT extension-channel selector
 
 - Parent main SHA: `ea875d8cb65f27fbc6e0799fe78ba85bfafb0567`.

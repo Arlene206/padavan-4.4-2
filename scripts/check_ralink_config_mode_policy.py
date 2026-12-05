@@ -163,7 +163,12 @@ def main() -> None:
     assert "if((i_channel>=0)&&(i_channel<=7))" in ht_extcha_output_compact
     assert "((i_channel_max-i_channel)<4)?0:1" in ht_extcha_output_compact
     assert "if(i_channel>=1&&i_channel<=4)i_val=1;" in ht_extcha_output_compact
-    assert "elseifi_val>i_EXTCHA_MAXi_val=0;" not in ht_extcha_output_compact
+    assert "elseif(i_val>i_EXTCHA_MAX)i_val=0;" in ht_extcha_output_compact
+    assert "elsei_HTBW_MAX=0;" in ht_extcha_output_compact
+    assert "switch(i_channel)" in ht_extcha_output_compact
+    assert "case36:" in ht_extcha_output_compact
+    assert "case40:" in ht_extcha_output_compact
+    assert "default:i_HTBW_MAX=0;" in ht_extcha_output_compact
     assert 'nvram_wlan_get_int' not in ht_extcha_output
     txbf_output_start = generator.index("// ITxBfEn")
     txbf_output_end = generator.index("//AccessPolicy0", txbf_output_start)
