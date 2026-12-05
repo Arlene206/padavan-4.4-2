@@ -1136,15 +1136,19 @@ jobs:
 
           # Logging policy must be validated before rp_filter/sysctl or table changes.
           startup_source = body(firewall_source, "start_firewall_ex_locked(void)")
-          log_gates = (
-              'firewall_read_match_setting("fw_log_x", "accept", 0,',
-              'firewall_read_match_setting("fw_log_x", "drop", 0,',
-              'firewall_read_match_setting("fw_log_x", "both", 0,',
-          )
-          for gate in log_gates:
-              assert gate in startup_source
-              assert startup_source.index(gate) < startup_source.index('set_interface_conf_int("ipv4", man_if, "rp_filter", i_rp)')
-          assert 'nvram_match("fw_log_x"' not in startup_source
+          startup_compact = "".join(startup_source.split())
+          log_snapshot_gate = ("firewall_read_log_mode_settings("
+                               "&is_fw_log_accept,&is_fw_log_drop,&is_fw_log_both)")
+          assert startup_compact.count(log_snapshot_gate) == 1
+          assert startup_compact.index(log_snapshot_gate) < startup_compact.index(
+              'set_interface_conf_int("ipv4",man_if,"rp_filter",i_rp)')
+          log_reader = body(firewall_source, "firewall_read_log_mode_settings(")
+          assert 'nvram_get_checked("fw_log_x", &value)' in log_reader
+          assert log_reader.count('nvram_get_checked("fw_log_x", &value)') == 1
+          assert "firewall_nvram_log_mode_status(" in log_reader
+          assert "firewall_nvram_log_mode_status" in firewall_nvram_policy
+          assert "test_log_mode_snapshot_uses_one_value_for_all_flags" in firewall_nvram_test
+          assert "test_log_mode_snapshot_errors_preserve_all_outputs" in firewall_nvram_test
           assert "test_firewall_log_mode_values_missing_default_and_backend_error" in firewall_nvram_test
 
           # NAT auxiliary policy toggles must be checked before staging and reused.
