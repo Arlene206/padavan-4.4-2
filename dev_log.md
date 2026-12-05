@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Snapshot Ralink HT/VHT LDPC from one checked selector
+
+- The legacy generator read `ldpc` once, mapping raw 1 or 3 to HT_LDPC=1 and raw 2 or 3 to VHT_LDPC=1; all other values disable the respective feature.
+- Added selected-band `wl_ldpc/rt_ldpc` to the checked NVRAM transaction with missing/empty default 0. A pure resolver derives both normalized outputs from the same raw value. The old lossy getter and `i_ldpc` local are removed.
+- Added GNU89 tests for the full 0/1/2/3 truth table, negative/unknown values, INT_MIN/MAX and invalid output pointers. The source checker requires the selected-band key, one checked read, both resolver outputs, both serialized fields and no direct getter.
+- Updated the handoff with exact parent `cc5c2e0...` CI states and the remaining scalar-audit task, while preserving the cross-session mandate and historical section.
+- Source, policy helper, tests, checker, handoff and development log are committed as one complete Git tree. Physical MIPS/router validation remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Snapshot Ralink HT/VHT STBC from one checked selector
 
 - The legacy generator read `stbc` once but used the raw value to derive two outputs with separate bit tests: HT_STBC is enabled for raw 1 or 3; VHT_STBC is enabled for raw 2 or 3. All other values disable both.

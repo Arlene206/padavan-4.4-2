@@ -806,6 +806,33 @@ test_stbc_resolve_preserves_ht_and_vht_selector_bits(void)
     return 0;
 }
 
+static int
+test_ldpc_resolve_preserves_ht_and_vht_selector_bits(void)
+{
+    int ht_enabled = -1;
+    int vht_enabled = -1;
+
+    CHECK(ralink_config_ldpc_resolve(0, &ht_enabled, &vht_enabled) == 0);
+    CHECK(ht_enabled == 0 && vht_enabled == 0);
+    CHECK(ralink_config_ldpc_resolve(1, &ht_enabled, &vht_enabled) == 0);
+    CHECK(ht_enabled == 1 && vht_enabled == 0);
+    CHECK(ralink_config_ldpc_resolve(2, &ht_enabled, &vht_enabled) == 0);
+    CHECK(ht_enabled == 0 && vht_enabled == 1);
+    CHECK(ralink_config_ldpc_resolve(3, &ht_enabled, &vht_enabled) == 0);
+    CHECK(ht_enabled == 1 && vht_enabled == 1);
+    CHECK(ralink_config_ldpc_resolve(-1, &ht_enabled, &vht_enabled) == 0);
+    CHECK(ht_enabled == 0 && vht_enabled == 0);
+    CHECK(ralink_config_ldpc_resolve(4, &ht_enabled, &vht_enabled) == 0);
+    CHECK(ht_enabled == 0 && vht_enabled == 0);
+    CHECK(ralink_config_ldpc_resolve(INT_MIN, &ht_enabled, &vht_enabled) == 0);
+    CHECK(ht_enabled == 0 && vht_enabled == 0);
+    CHECK(ralink_config_ldpc_resolve(INT_MAX, &ht_enabled, &vht_enabled) == 0);
+    CHECK(ht_enabled == 0 && vht_enabled == 0);
+    CHECK(ralink_config_ldpc_resolve(3, NULL, &vht_enabled) == EINVAL);
+    CHECK(ralink_config_ldpc_resolve(3, &ht_enabled, NULL) == EINVAL);
+    return 0;
+}
+
 int
 main(void)
 {
@@ -850,6 +877,7 @@ main(void)
     CHECK(test_ht_mpdu_density_resolve_preserves_legacy_range() == 0);
     CHECK(test_ht_ba_win_size_resolve_preserves_legacy_range() == 0);
     CHECK(test_stbc_resolve_preserves_ht_and_vht_selector_bits() == 0);
+    CHECK(test_ldpc_resolve_preserves_ht_and_vht_selector_bits() == 0);
     puts("Ralink checked auth, WEP and MAC ACL policy: PASS");
     return 0;
 }

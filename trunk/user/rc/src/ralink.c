@@ -725,6 +725,8 @@ typedef struct {
 	int ht_ba_win_size;
 	int ht_stbc;
 	int vht_stbc;
+	int ht_ldpc;
+	int vht_ldpc;
 	int ht_amsdu;
 	int ht_80211kv;
 	int ht_80211r;
@@ -1341,6 +1343,13 @@ ralink_config_auth_snapshot_status(int is_aband,
 			snapshot->ht_stbc, &snapshot->ht_stbc, &snapshot->vht_stbc);
 	if (status == 0)
 		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_ldpc" : "rt_ldpc",
+			0, &snapshot->ht_ldpc);
+	if (status == 0)
+		status = ralink_config_ldpc_resolve(
+			snapshot->ht_ldpc, &snapshot->ht_ldpc, &snapshot->vht_ldpc);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_HT_AMSDU" : "rt_HT_AMSDU",
 			0, &snapshot->ht_amsdu);
 	if (status == 0)
@@ -1546,7 +1555,7 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	char temp_path[128];
 	char list[RALINK_CONFIG_ACL_LIST_SIZE], *p_str, *c_val_mbss[2];
 	int i_pmfr, i_pmfsha256;
-	int i, i_num,  i_val, i_wmm, i_ldpc;
+	int i, i_num,  i_val, i_wmm;
 	int i_mode_x, i_phy_mode, i_auth, i_encr, i_wep, i_wds;
 	int i_ssid_num, i_channel, i_channel_max, i_HTBW_MAX;
 	int i_stream_tx, i_stream_rx, i_mphy, i_mmcs, i_fphy[2], i_val_mbss[2];
@@ -2360,10 +2369,9 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	//HT_DisallowTKIP
 	fprintf(fp, "HT_DisallowTKIP=%d\n", 0);
 
-	//HT_LDPC
-	i_ldpc = nvram_wlan_get_int(is_aband, "ldpc");
-	i_val = (i_ldpc == 1 || i_ldpc == 3) ? 1 : 0;
-	fprintf(fp, "HT_LDPC=%d;%d\n", i_val, i_val);
+	//HT_LDPC (checked snapshot; raw 1/3 enable HT LDPC)
+	fprintf(fp, "HT_LDPC=%d;%d\n",
+		auth_snapshot.ht_ldpc, auth_snapshot.ht_ldpc);
 
 #if BOARD_HAS_5G_11AC
 	if (is_aband) {
@@ -2393,9 +2401,8 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 		//VHT_DisallowNonVHT
 		fprintf(fp, "VHT_DisallowNonVHT=%d\n", 0);
 		
-		//VHT_LDPC
-		i_val = (i_ldpc == 2 || i_ldpc == 3) ? 1 : 0;
-		fprintf(fp, "VHT_LDPC=%d\n", i_val);
+		//VHT_LDPC (same checked selector; raw 2/3 enable VHT LDPC)
+		fprintf(fp, "VHT_LDPC=%d\n", auth_snapshot.vht_ldpc);
 		
 		//VHT_STBC (same checked raw selector; raw 2/3 enable VHT STBC)
 		fprintf(fp, "VHT_STBC=%d\n", auth_snapshot.vht_stbc);

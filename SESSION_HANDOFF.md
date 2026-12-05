@@ -4,23 +4,24 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main parent before the STBC snapshot slice: `ef84d60bce63fd56211c8a4c580fb7df3e5ca9f3`.
+- Main parent before the LDPC snapshot slice: `cc5c2e058b6c6ab44bd43a47b327e71dedaccbef`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Ralink checked snapshot now includes PHY chains, BeaconPeriod, DTIM, TxPreamble, RTS/Frag thresholds, TxBurst/PktAggregate, conditional BGProtection, APSDCapable, HT_RDG, Greenfield HT_OpMode, HT_MpduDensity, HT_AutoBA and HT_BAWinSize. BAWinSize uses [1,256] with fallback 256; empty/missing follows the legacy zero-to-256 fallback.
-- HT_EXTCHA remains deferred: 2.4 GHz extension-channel selection depends on the configured channel and regulatory maximum, while 5 GHz uses a different channel whitelist.
-- Exact-head runs for parent `ef84d60...`: Ralink config #47456317616 SUCCESS; AI handoff docs #47456317862 SUCCESS; Wireless radio #47456317620 SUCCESS; AP/router #47456317685 SUCCESS; HTTPD #47456317583 SUCCESS; EEPROM/MTD #47456317723 SUCCESS; MiniUPnP UDP #47456317598 SUCCESS; MiniUPnP select #47456317565 SUCCESS; NFQUEUE #47456317733 SUCCESS; 802.1x #47456317635 SUCCESS; Process regression #47456317527 SUCCESS; process per-SHA #47456317720 SUCCESS. NVRAM transaction audit #47456317617 and XY-C1 firmware validation #47456317781 were still IN_PROGRESS at the last poll. Do not infer firmware success before Build #43, TRX #44 and artifact #45 all pass.
+- The checked Ralink snapshot now includes PHY chains, BeaconPeriod, DTIM, TxPreamble, RTS/Frag thresholds, TxBurst/PktAggregate, conditional BGProtection, APSDCapable, HT_RDG, Greenfield HT_OpMode, HT_MpduDensity, HT_AutoBA, HT_BAWinSize and HT/VHT STBC. STBC raw 1/3 enables HT; raw 2/3 enables VHT, with both results from one selected-band transaction.
+- HT_EXTCHA remains deferred because 2.4 GHz extension-channel selection depends on the configured channel and regulatory maximum, while 5 GHz uses a separate channel whitelist.
+- Exact-head Actions for parent `cc5c2e0...` were all IN_PROGRESS at last poll: AI handoff docs #47456698521, NVRAM audit #47456698551, MiniUPnP select #47456698487, AP/router #47456698517, XY-C1 #47456698601, Process regression #47456698483, Wireless radio #47456698525, MiniUPnP UDP #47456698500, HTTPD #47456698605, MiniUPnP NFQUEUE #47456698608, Ralink config durability #47456698492, per-SHA process #47456698543, EEPROM/MTD #47456698536 and 802.1x #47456698607. No in-progress status is a PASS.
+- Parent `ef84d60...` Ralink config #47456317616, AI handoff docs #47456317862, Wireless #47456317620, AP/router #47456317685, HTTPD #47456317583, EEPROM/MTD #47456317723, UDP #47456317598, select #47456317565, NFQUEUE #47456317733, 802.1x #47456317635, Process regression #47456317527 and process per-SHA #47456317720 completed SUCCESS. NVRAM #47456317617 and XY-C1 #47456317781 were IN_PROGRESS at last poll.
 - Hardware/router L4 remains NOT VERIFIED; no physical-device behavior is claimed.
 
 ## Active task
 
-The STBC raw selector is now read once through the checked selected-band transaction. Raw 1 or 3 enables HT_STBC; raw 2 or 3 enables VHT_STBC; all other values disable both. Both output families now derive from that same raw read. Next migrate LDPC using the parallel mapping: raw 1/3 enables HT_LDPC and raw 2/3 enables VHT_LDPC. Snapshot `wl_ldpc/rt_ldpc` once with missing default 0.
+The LDPC selector is now read once through the checked selected-band transaction. Raw 1 or 3 enables HT_LDPC; raw 2 or 3 enables VHT_LDPC; all other values disable both. Both output groups share this raw read. Next inspect the remaining direct WLAN integer getters in the Ralink config generator and migrate the next scalar only after confirming its exact key, missing/default behavior and emitted mapping from the legacy code.
 
 ## Exact next actions
 
-1. Verify the STBC slice on exact-head Ralink durability and AI handoff Actions, including GNU89 ASan/UBSan policy compile/run and source-contract checks.
-2. Poll parent `ef84d60...` NVRAM transaction audit #47456317617 and XY-C1 #47456317781; resolve any actual failure from job logs. Firmware L3 requires Build #43, TRX #44 and artifact #45 SUCCESS on one exact SHA.
-3. Continue with the paired LDPC transaction snapshot and truth-table tests, preserving the HT/VHT selector bits.
-4. Preserve the frozen backup; use complete-tree atomic commits plus non-force expected-SHA main updates. Keep hardware/router L4 unverified.
+1. Verify Ralink config durability and AI handoff documentation Actions on this commit's exact SHA; inspect GNU89 ASan/UBSan compile/run and source-contract steps.
+2. Poll parent `cc5c2e0...` XY-C1 #47456698601 and NVRAM #47456698551; inspect job logs for failures. Firmware L3 requires Build #43, TRX #44 and artifact #45 all SUCCESS on one exact SHA.
+3. Continue auditing remaining Ralink generator scalar getters, preserving exact defaults and serialization behavior.
+4. Preserve the frozen backup and use full-tree atomic commits plus expected-SHA non-force main updates. Keep hardware/router L4 unverified.
 
 ## Historical note
 

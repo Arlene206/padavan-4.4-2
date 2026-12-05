@@ -371,6 +371,21 @@ ralink_config_frag_threshold_resolve(int configured_threshold, int *threshold)
  * The Ralink STBC selector is a two-bit flag: raw 1/3 enables HT STBC,
  * raw 2/3 enables VHT STBC. Keep both outputs derived from one checked read.
  */
+/*
+ * The Ralink LDPC selector mirrors the STBC bit-pair convention: raw 1/3
+ * enables HT_LDPC, raw 2/3 enables VHT_LDPC, and all other values disable both.
+ */
+static inline int
+ralink_config_ldpc_resolve(int configured_ldpc, int *ht_enabled,
+                           int *vht_enabled)
+{
+    if (!ht_enabled || !vht_enabled)
+        return EINVAL;
+    *ht_enabled = (configured_ldpc == 1 || configured_ldpc == 3) ? 1 : 0;
+    *vht_enabled = (configured_ldpc == 2 || configured_ldpc == 3) ? 1 : 0;
+    return 0;
+}
+
 static inline int
 ralink_config_stbc_resolve(int configured_stbc, int *ht_enabled,
                            int *vht_enabled)
