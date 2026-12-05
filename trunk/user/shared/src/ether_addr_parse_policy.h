@@ -43,8 +43,7 @@ ether_addr_parse_policy(const char *text, unsigned char address[6])
 		if (i != 5 && text[i * 3 + 2] != ':')
 			return 0;
 	}
-	if (text[17] != '\0')
-		return 0;
+	/* strlen() above already proved that byte 17 is the terminator. */
 	memcpy(address, parsed, sizeof(parsed));
 	return 1;
 }
