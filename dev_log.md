@@ -1,3 +1,7 @@
+## 2026-12-05 UTC — Remove redundant mismatched-length LAN IP fixture call
+
+- The dedicated 18-byte `proc_over_capacity` fixture already exercises the destination-capacity rejection. Removed a redundant second assertion that paired that length with the shorter normal fixture; the helper rejected it before reading, but the dedicated fixture keeps the test contract straightforward and avoids relying on early-return ordering for fixture memory safety.
+
 ## 2026-12-05 UTC — Tighten LAN IP input byte checks and test fixture bounds
 
 - Follow-up review caught two issues in the new host regression itself before claiming validation: its NUL-position assertion checked the destination's last byte rather than the string terminator, and one oversize-length case described more bytes than its fixture contained. Corrected both and added a real over-capacity fixture.

@@ -65,8 +65,6 @@ main(void)
 					     proc_double_newline,
 				     sizeof(proc_double_newline) - 1) == -EINVAL);
 		CHECK(raeth_lan_ip_input_copy(destination, sizeof(destination),
-					     proc_normal, sizeof(proc_over_capacity) - 1) == -EINVAL);
-		CHECK(raeth_lan_ip_input_copy(destination, sizeof(destination),
 					     proc_normal, 0) == -EINVAL);
 		CHECK(raeth_lan_ip_input_copy(NULL, sizeof(destination),
 					     proc_normal, sizeof(proc_normal) - 1) == -EINVAL);
