@@ -204,7 +204,6 @@ stat() {
       malformed) printf '%s\n' 'not-an-inode'; return 0 ;;
       *) return 2 ;;
     esac
-    esac
   fi
   command stat "$@"
 }

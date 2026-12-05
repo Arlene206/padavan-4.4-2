@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Correct AliyunDrive renamed-comm regression fixture
+
+- Exact AliyunDrive lifecycle run #47557685708 on `5795b291989fc2ee313dcc8aa063e6456b05a84d` passed shell syntax, QEMU MIPSel capability detection and credential-environment compatibility, then failed before exercising lifecycle assertions: the per-PID executable-identity mock retained one extra `esac`.
+- Removed the unmatched terminator. The same-binary renamed-comm fixture remains: PID 23456 uses a valid executable identity mode and a `renamed-worker` comm; the wrong-inode case remains separately covered. Re-run the lifecycle workflow and XY-C1 build on the corrected source SHA.
+
 ## 2026-12-05 UTC — Re-run PID 1 mdev suite on fixed firmware dependency trigger
 
 - The exact-head mdev run on `06d9420652c7cbe5063189ff50392dd0a6896047` passed its new multi-digit device regex sanitizer test, then stopped at the XY-C1 dependency trigger contract because the newly included `init_mdev_device_regex_policy.h` was absent from the firmware workflow paths.
