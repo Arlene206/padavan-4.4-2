@@ -4,22 +4,24 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main parent before this 5 GHz scalar snapshot slice: `d26fe1fa0d7a34ce6b4ba7c3460c8f1bf332353d`.
+- Latest production-source commit for this Ralink slice: `2d18b1826cf56f6ee1845b8c3b1127a38917f88a` (parent `d26fe1fa0d7a34ce6b4ba7c3460c8f1bf332353d`). Follow-up source-contract-only commit: `229e57568714456a1a6aebbe4a72ee646a05371e`; it did not change firmware inputs.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- The checked Ralink snapshot includes PHY chains, BeaconPeriod, DTIM, TxPreamble, RTS/Frag thresholds, TxBurst/PktAggregate, conditional BGProtection, APSDCapable, HT_RDG, Greenfield HT_OpMode, HT_MpduDensity, HT_AutoBA, HT_BAWinSize, HT/VHT STBC and LDPC, and GreenAP. The current slice adds 5 GHz `band_steering` using the same selected-band transaction, with the original 5 GHz compile/runtime gates retained.
+- The checked Ralink snapshot includes PHY chains, BeaconPeriod, DTIM, TxPreamble, RTS/Frag thresholds, TxBurst/PktAggregate, conditional BGProtection, APSDCapable, HT_RDG, Greenfield HT_OpMode, HT_MpduDensity, HT_AutoBA, HT_BAWinSize, HT/VHT STBC and LDPC, GreenAP, and 5 GHz `band_steering`. The latter retains the supported-7615/7915 compile gate and the `is_aband` runtime gate.
 - HT_EXTCHA remains deferred because 2.4 GHz extension-channel selection depends on channel/regulatory maximum while 5 GHz uses a distinct channel whitelist.
-- On parent SHA `d26fe1fa0d7a34ce6b4ba7c3460c8f1bf332353d`, Ralink durability #47457325235, AI handoff docs #47457325110, NVRAM boundary #47457325171, Process inventory #47457325131 and the other completed host regressions passed. XY-C1 #47457325097 was still in progress at the last check: Build XY-C1 running; TRX verification and artifact upload pending. These are parent-SHA results, not validation of this new commit.
+- Parent SHA `d26fe1fa0d7a34ce6b4ba7c3460c8f1bf332353d`: Ralink durability #47457325235 PASS; AI handoff docs #47457325110 PASS; NVRAM boundary #47457325171 PASS; Process inventory #47457325131 PASS.
+- Production-source SHA `2d18b1826cf56f6ee1845b8c3b1127a38917f88a`: Ralink regression #47457783216 PASS; AI handoff docs #47457783227 PASS; XY-C1 firmware validation #47457783219 is still IN_PROGRESS at the Build XY-C1 step, with TRX verification and artifact upload pending. Only this exact production SHA is eligible for the Build/TRX/artifact L3 claim.
+- Source-contract-only SHA `229e57568714456a1a6aebbe4a72ee646a05371e`: Ralink regression #47457974291 PASS and AI handoff docs #47457974282 PASS. No XY-C1 run was triggered because this descendant changed only the checker and development log.
 - Hardware/router L4 remains NOT VERIFIED; no physical-device behavior is claimed.
 
 ## Active task
 
-Migrated the 5 GHz-only `band_steering` flag from `nvram_wlan_get_int(1, "band_steering")` to the checked NVRAM transaction. The read is compiled only for supported 5 GHz 7615/7915 builds and executed only for `is_aband`, defaulting missing/empty values to 0 and normalizing non-zero values to 1, exactly matching the legacy emitted flag. The generator now serializes the snapshot rather than performing a lossy late read. Next inspect the remaining direct WLAN getters and migrate another scalar only after confirming its band gate, conversion and later local-use semantics.
+Migrated the 5 GHz-only `band_steering` flag from `nvram_wlan_get_int(1, "band_steering")` to the checked NVRAM transaction in production-source SHA `2d18b1826cf56f6ee1845b8c3b1127a38917f88a`. The read is compiled only for supported 5 GHz 7615/7915 builds and executed only for `is_aband`, defaulting missing/empty values to 0 and normalizing non-zero values to 1, exactly matching the legacy emitted flag. The generator now serializes the snapshot rather than performing a lossy late read. The follow-up checker-only SHA `229e57568714456a1a6aebbe4a72ee646a05371e` now explicitly requires both gates around the read and normalization. Next inspect the remaining direct WLAN getters and migrate another scalar only after confirming its band gate, conversion and later local-use semantics.
 
 ## Exact next actions
 
-1. Verify this commit's exact-head Ralink regression and AI handoff documentation Actions.
-2. Check this commit's exact-head XY-C1 firmware validation; Build, TRX verification and artifact upload must all complete successfully on the same SHA before claiming L3.
-3. Continue the remaining Ralink generator scalar audit, preserving compile-time and runtime band gates. Preserve the frozen backup and use complete-tree atomic commits with expected-SHA non-force main updates.
+1. Continue monitoring XY-C1 run #47457783219 for exact production SHA `2d18b1826cf56f6ee1845b8c3b1127a38917f88a`. Build, TRX verification and artifact upload must all complete successfully on that same SHA before claiming L3.
+2. Continue the remaining Ralink generator scalar audit, preserving compile-time and runtime band gates. Avoid cancelling the in-progress XY-C1 run with another firmware-source push.
+3. Preserve the frozen backup and use complete-tree atomic commits with expected-SHA non-force main updates.
 4. Keep hardware/router L4 explicitly unverified.
 
 ## Historical note
