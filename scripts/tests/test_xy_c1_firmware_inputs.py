@@ -76,6 +76,19 @@ class FirmwareInputPathTests(unittest.TestCase):
                 self.assertFalse(is_non_firmware_input(source_path))
 
 
+    def test_raeth_mii_manager_headers_trigger_xy_c1_firmware_build(self):
+        workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        for source_path in (
+            "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mii_mgr.h",
+            "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mii_mgr_indirect_policy.h",
+            "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mii_mgr_phy_address_policy.h",
+            "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_mdio_cl45_address_policy.h",
+        ):
+            with self.subTest(path=source_path):
+                self.assertEqual(workflow.count(f'      - "{source_path}"'), 1)
+                self.assertFalse(is_non_firmware_input(source_path))
+
+
     def test_libdisk_production_sources_trigger_xy_c1_firmware_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
         for path in (

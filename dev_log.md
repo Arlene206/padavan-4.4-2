@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Trigger XY-C1 builds for every RAETH MII manager production header
+
+- The RAETH MII manager translation unit directly includes `mii_mgr.h`, `mii_mgr_indirect_policy.h`, `mii_mgr_phy_address_policy.h` and `raeth_mdio_cl45_address_policy.h`. The XY-C1 workflow watched `mii_mgr.c` and some adjacent policy headers, but omitted these four included production headers. Consequently, changing the indirect-MDIO alignment policy in `b08ca0148203d382642506d606014da90cb8649a` triggered its host Switch CLI regression (#47508302622 PASS) but no XY-C1 firmware run.
+- Added all four headers to the XY-C1 main-push path filter and extended the firmware-input detector regression to require each trigger exactly once and classify each header as a firmware input. The detector-test path is itself a firmware-validation checker, so this correction must exercise the full firmware build, TRX verification and artifact upload instead of allowing a host-only false green. This milestone changes CI coverage/tests, not product source; exact-head Actions must be checked before accepting it.
+
+---
+
 ## 2026-12-05 UTC — Bound firewall hook source-open interruptions and continue WAN policy review
 
 - `firewall_hook_file_stage()` previously used a raw `open(O_RDONLY | O_NOFOLLOW | O_NONBLOCK)`, unlike its bounded read/write EINTR loops. A one-off signal interruption therefore aborted staging even though the source file remained available. It now uses the shared `rc_io_open_with_retry()` adapter, with an injectable opener. The regression proves eight EINTR retries recover, the ninth is bounded and leaves no staged file, and EACCES is not retried.
