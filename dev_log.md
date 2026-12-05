@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Fix SW-LRO header prototype mismatch found by XY-C1 compile
+
+- Exact XY-C1 build #47550014449 for source `ec61e6e5e9fc2a2b62d1efa4bcb10e7533dd870e` failed at kernel compilation: `raether.c` defined `int fe_set_sw_lro_my_ip(char *)`, while `raether.h:411` still declared `void`. Earlier host tests and source checks did not catch the conflicting declaration.
+- Updated the public prototype to `int`, and extended the Switch CLI source contract plus push path filter to require declaration/definition agreement. Re-run firmware Build/TRX/artifact on the corrected exact production SHA; no L3 claim until all three pass.
+
 ## 2026-12-05 UTC — Correct SW-LRO status-return source assertions
 
 - The follow-up Switch CLI run on `da807f076e30537ebfb9783e2cd4386f465b6003` reached all three parser host tests successfully, then failed in the newly added SW-LRO source contract. Two assertions still described the earlier void helper (direct `if (str_to_ip(...) != 0)` and bare `return;`) rather than the status-returning `err = str_to_ip(...)` / `return err;` implementation.

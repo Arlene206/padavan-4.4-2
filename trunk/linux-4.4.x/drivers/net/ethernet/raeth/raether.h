@@ -408,7 +408,7 @@ int fe_fill_tx_desc_tso(struct net_device *dev,
 			unsigned long *tx_cpu_owner_idx,
 			struct sk_buff *skb,
 			int gmac_no);
-void fe_set_sw_lro_my_ip(char *lan_ip_addr);
+int fe_set_sw_lro_my_ip(char *lan_ip_addr);
 
 /* QDMA functions */
 int fe_qdma_wait_dma_idle(void);

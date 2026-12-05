@@ -14,6 +14,7 @@ on:
       - "trunk/user/utils/src/switch/mii_mgr.c"
       - "trunk/user/utils/src/switch/tests/mii_mgr_cli.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_mac.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_private_ioctl_access_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_mdio_ioctl_status_policy.h"
@@ -1809,6 +1810,7 @@ jobs:
 
           raeth = Path("trunk/linux-4.4.x/drivers/net/ethernet/raeth")
           driver = (raeth / "raether.c").read_text()
+          raether_header = (raeth / "raether.h").read_text()
           proc_driver = (raeth / "ra_dbg_proc.c").read_text()
           policy = (raeth / "raeth_private_ioctl_access_policy.h").read_text()
           test = (raeth / "tests/raeth_private_ioctl_access_policy.c").read_text()
@@ -1866,6 +1868,8 @@ jobs:
           assert sw_lro_setter.index("str_to_ip(") < sw_lro_setter.index("lan_ip = htonl(lan_ip)")
           assert "invalid LAN IPv4 address" in sw_lro_setter and "return err;" in sw_lro_setter
           assert "int fe_set_sw_lro_my_ip(" in driver
+          assert "int fe_set_sw_lro_my_ip(char *lan_ip_addr);" in raether_header
+          assert "void fe_set_sw_lro_my_ip(char *lan_ip_addr);" not in raether_header
           assert "return err;" in sw_lro_setter and "return 0;" in sw_lro_setter
           sw_lro_open = function_body(driver, "int ei_open(")
           sw_open_call = sw_lro_open.index("err = fe_set_sw_lro_my_ip(ei_local->lan_ip4_addr)")

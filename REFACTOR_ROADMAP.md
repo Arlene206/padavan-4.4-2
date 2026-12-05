@@ -1,3 +1,10 @@
+## 2026-12-05 — Align SW-LRO declaration with propagated status
+
+- XY-C1 Build #47550014449 exposed a real compiler error: the implementation returned `int`, but `raether.h` still declared `void`. The header now declares the status-returning helper, and the Switch CLI contract checks the public declaration alongside the definition.
+- Corrected source needs fresh exact-SHA XY-C1 Build, TRX verification and artifact upload. Firmware L3 not yet verified.
+
+---
+
 ## 2026-12-05 — Propagate SW-LRO LAN identity validation failures
 
 - SW-LRO startup's setter rejected invalid addresses but had a void return type; `ei_open()` then continued. Convert it to an error-returning helper and route failures through `fail_open`. The LAN-IP ioctl now runs it against the validated temporary value before publishing the NVRAM mirror string.
