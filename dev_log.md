@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Synchronize SW-LRO source checker with status-returning setter
+
+- The exact-head Switch CLI run #47550014555 for source commit `ec61e6e5e9fc2a2b62d1efa4bcb10e7533dd870e` failed in the Python source contract before later checks: it still looked up `void fe_set_sw_lro_my_ip()` after production code had intentionally changed the return type to `int`. The RAETH IPv4 unit tests passed in that run; this is a stale checker signature, not a compiler or runtime failure.
+- Updated the source checker to inspect the new `int` signature. No production source was changed in this checker-only repair. The new exact-head run must pass before the contract is considered repaired.
+
 ## 2026-12-05 UTC — Propagate invalid SW-LRO LAN identity instead of opening the interface
 
 - A follow-up found the same fail-closed gap in software LRO: the setter rejected malformed addresses but returned void, so `ei_open()` continued opening the interface with stale LRO state. The LAN-IP ioctl also previously published the new string before calling the setter.
