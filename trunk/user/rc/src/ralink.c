@@ -727,6 +727,7 @@ typedef struct {
 	int vht_stbc;
 	int ht_ldpc;
 	int vht_ldpc;
+	int flag_greenap;
 	int ht_amsdu;
 	int ht_80211kv;
 	int ht_80211r;
@@ -1348,6 +1349,13 @@ ralink_config_auth_snapshot_status(int is_aband,
 	if (status == 0)
 		status = ralink_config_ldpc_resolve(
 			snapshot->ht_ldpc, &snapshot->ht_ldpc, &snapshot->vht_ldpc);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_greenap" : "rt_greenap",
+			0, &snapshot->flag_greenap);
+	if (status == 0)
+		status = ralink_config_nonzero_flag_resolve(
+			snapshot->flag_greenap, &snapshot->flag_greenap);
 	if (status == 0)
 		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_HT_AMSDU" : "rt_HT_AMSDU",
@@ -2032,8 +2040,7 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	fprintf(fp, "BlockCh=\n");
 
 	//GreenAP
-	i_val = nvram_wlan_get_int(is_aband, "greenap");
-	if (i_val) i_val = 1;
+		i_val = auth_snapshot.flag_greenap;
 	fprintf(fp, "GreenAP=%d\n", i_val);
 
 	//AuthMode (MBSSID used)

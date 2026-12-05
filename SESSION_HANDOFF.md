@@ -4,24 +4,23 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main parent before the LDPC snapshot slice: `cc5c2e058b6c6ab44bd43a47b327e71dedaccbef`.
+- Main parent before this scalar snapshot slice: `d077fbd73ee8b40d51d9c71e5cbc406dcc29a23a`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- The checked Ralink snapshot now includes PHY chains, BeaconPeriod, DTIM, TxPreamble, RTS/Frag thresholds, TxBurst/PktAggregate, conditional BGProtection, APSDCapable, HT_RDG, Greenfield HT_OpMode, HT_MpduDensity, HT_AutoBA, HT_BAWinSize and HT/VHT STBC. STBC raw 1/3 enables HT; raw 2/3 enables VHT, with both results from one selected-band transaction.
-- HT_EXTCHA remains deferred because 2.4 GHz extension-channel selection depends on the configured channel and regulatory maximum, while 5 GHz uses a separate channel whitelist.
-- Exact-head Actions for parent `cc5c2e0...` were all IN_PROGRESS at last poll: AI handoff docs #47456698521, NVRAM audit #47456698551, MiniUPnP select #47456698487, AP/router #47456698517, XY-C1 #47456698601, Process regression #47456698483, Wireless radio #47456698525, MiniUPnP UDP #47456698500, HTTPD #47456698605, MiniUPnP NFQUEUE #47456698608, Ralink config durability #47456698492, per-SHA process #47456698543, EEPROM/MTD #47456698536 and 802.1x #47456698607. No in-progress status is a PASS.
-- Parent `ef84d60...` Ralink config #47456317616, AI handoff docs #47456317862, Wireless #47456317620, AP/router #47456317685, HTTPD #47456317583, EEPROM/MTD #47456317723, UDP #47456317598, select #47456317565, NFQUEUE #47456317733, 802.1x #47456317635, Process regression #47456317527 and process per-SHA #47456317720 completed SUCCESS. NVRAM #47456317617 and XY-C1 #47456317781 were IN_PROGRESS at last poll.
+- The checked Ralink snapshot includes PHY chains, BeaconPeriod, DTIM, TxPreamble, RTS/Frag thresholds, TxBurst/PktAggregate, conditional BGProtection, APSDCapable, HT_RDG, Greenfield HT_OpMode, HT_MpduDensity, HT_AutoBA, HT_BAWinSize and paired HT/VHT STBC and LDPC. STBC/LDPC are derived from one selected-band integer read each with their original HT/VHT bit semantics.
+- Additional simple one-bit scalars migrated in the latest slices: `greenap`. Each keeps missing/empty default 0 and non-zero-to-1 legacy serialization through the shared resolver; original generator locals are preserved where later code still consumes them.
+- HT_EXTCHA remains deferred because 2.4 GHz extension-channel selection depends on channel/regulatory maximum while 5 GHz uses a distinct channel whitelist.
 - Hardware/router L4 remains NOT VERIFIED; no physical-device behavior is claimed.
 
 ## Active task
 
-The LDPC selector is now read once through the checked selected-band transaction. Raw 1 or 3 enables HT_LDPC; raw 2 or 3 enables VHT_LDPC; all other values disable both. Both output groups share this raw read. Next inspect the remaining direct WLAN integer getters in the Ralink config generator and migrate the next scalar only after confirming its exact key, missing/default behavior and emitted mapping from the legacy code.
+Migrated `greenap` (`GreenAP`) to the checked transaction. The selected-band `wl_greenap/rt_greenap` value defaults to 0, is normalized using the shared nonzero resolver, and is assigned back to its original local before the output so later generator logic retains the same state. Next inspect the remaining direct WLAN getters and migrate another scalar only where the full conversion and local-use semantics are confirmed.
 
 ## Exact next actions
 
-1. Verify Ralink config durability and AI handoff documentation Actions on this commit's exact SHA; inspect GNU89 ASan/UBSan compile/run and source-contract steps.
-2. Poll parent `cc5c2e0...` XY-C1 #47456698601 and NVRAM #47456698551; inspect job logs for failures. Firmware L3 requires Build #43, TRX #44 and artifact #45 all SUCCESS on one exact SHA.
-3. Continue auditing remaining Ralink generator scalar getters, preserving exact defaults and serialization behavior.
-4. Preserve the frozen backup and use full-tree atomic commits plus expected-SHA non-force main updates. Keep hardware/router L4 unverified.
+1. Verify this commit's exact-head Ralink durability and AI handoff Actions, including GNU89 ASan/UBSan compile/run and source-contract checks.
+2. Poll the parent exact-head NVRAM and XY-C1 workflows; inspect any failed job logs. Firmware L3 requires Build #43, TRX #44 and artifact #45 all SUCCESS on the same exact SHA.
+3. Continue the Ralink generator scalar audit. Preserve the frozen backup and use complete-tree atomic commits with expected-SHA non-force main updates.
+4. Keep hardware/router L4 explicitly unverified.
 
 ## Historical note
 

@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Snapshot Ralink greenap while preserving its generator local
+
+- Migrated the simple scalar `greenap` / output `GreenAP` from a direct integer getter. Its legacy behavior is precisely nonzero-to-1, zero/missing-to-0.
+- Added a selected-band `wl_greenap/rt_greenap` transaction read with default 0 and normalized it through the shared nonzero policy. Assigned the normalized field back to the original generator local before writing the output, preserving any subsequent uses of that local.
+- Added source-contract assertions for the exact read, default, resolver, snapshot output and legacy getter removal. Existing GNU89 unit coverage validates the shared normalization policy.
+- Updated handoff and dev log atomically with source, checker and session checkpoint. Physical MIPS/router validation remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Snapshot Ralink HT/VHT LDPC from one checked selector
 
 - The legacy generator read `ldpc` once, mapping raw 1 or 3 to HT_LDPC=1 and raw 2 or 3 to VHT_LDPC=1; all other values disable the respective feature.

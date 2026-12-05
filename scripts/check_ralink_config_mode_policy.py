@@ -130,6 +130,8 @@ def main() -> None:
     assert "auth_snapshot.vht_stbc" in generator_compact
     assert "auth_snapshot.ht_ldpc" in generator_compact
     assert "auth_snapshot.vht_ldpc" in generator_compact
+    assert "auth_snapshot.flag_greenap" in generator_compact
+    assert 'nvram_wlan_get_int(is_aband,"greenap")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"ldpc")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"stbc")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"HT_BAWinSize")' not in generator_compact
@@ -267,6 +269,11 @@ def main() -> None:
     assert ldpc_resolve in auth_snapshot_compact
     assert "ralink_config_ldpc_resolve" in policy
     assert "test_ldpc_resolve_preserves_ht_and_vht_selector_bits" in test
+    scalar_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_greenap":"rt_greenap",0,&snapshot->flag_greenap)'
+    scalar_resolve = "ralink_config_nonzero_flag_resolve(snapshot->flag_greenap,&snapshot->flag_greenap)"
+    assert scalar_read in auth_snapshot_compact
+    assert scalar_resolve in auth_snapshot_compact
+    assert "test_nonzero_flag_resolve_preserves_legacy_truthiness" in test
     assert "ralink_config_apsd_capable_resolve" in policy
     assert "test_apsd_capable_resolve_preserves_wme_gate" in test
     pmf_required_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_pmf":"rt_pmf",0,&snapshot->pmf_required)'
