@@ -143,7 +143,7 @@ jobs:
               assert "if (!service_enabled)" in runner_body
               wrapper = body(source, wrapper_signature)
               assert "storage_service_enabled_status(" + key in "".join(wrapper.split())
-              assert enabled_runner.split("(")[0] + "(started, service_enabled)" in "".join(wrapper.split())
+              assert (enabled_runner.split("(")[0] + "(started, service_enabled)").replace(" ", "") in "".join(wrapper.split())
           for marker in ("storage_service_restart_preflight_status(EACCES, -1, ENODEV)",
                          "storage_service_restart_preflight_status(0, -1, ENODEV)",
                          "storage_service_restart_preflight_status(0, -1, 0)"):

@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Correct normalized FTP and storage runner source contracts
+
+- Parent main SHA: `944c6254610759dba599be38457d43df5928ea54`; checker correction is `THIS COMMIT`.
+- Exact-head storage run #47465221579 passed the GNU89/ASan/UBSan policy regression but failed the integration assertion because the expected snapshot-helper call still contained a space after the comma after the source had been whitespace-normalized. Corrected that expected call exactly.
+- Exact-head vsftpd run #47465221617 failed because its legacy source check still expected `ftp_read_enabled_status()` inside the lower-level runner after the checked enable snapshot had been split into `run_ftp_with_enable_state()`. The stale check also expected restart to call the public rereading wrapper. Updated the contract to verify the lower-level runner consumes the provided state and the checked wrapper reads once before delegation.
+- Exact-head Samba workflow #47465221593 passed. XY-C1 firmware run #47465221620 was still in progress at last poll; Build/TRX/artifact completion remains required. No production C source changed in this correction. Hardware/router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Preflight FTP and Samba mount inventory before daemon restart
 
 - Parent main SHA: `06631bf4e886b8b70a240f7c255de1408392c8ba`; source change is `THIS COMMIT`.

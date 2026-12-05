@@ -448,7 +448,7 @@ jobs:
           assert "if (started)" in run and "*started = 0;" in run
           assert "ftp_read_enabled_status(&ftp_enabled)" not in run
           assert "if (!ftp_enabled)" in run
-          assert run.index("ftp_read_enabled_status(&ftp_enabled)") < run.index("is_ftp_run()")
+          assert run.index("if (!ftp_enabled)") < run.index("is_ftp_run()")
           assert 'nvram_match("enable_ftp", "0")' not in run
           failure_gate = run.index("if (write_vsftpd_conf() != 0)")
           failure_return = run.index("return -1;", failure_gate)
@@ -463,6 +463,7 @@ jobs:
           run_wrapper = function_body(source, "run_ftp_with_start_state(int *started)")
           assert "ftp_read_enabled_status(&ftp_enabled)" in run_wrapper
           assert "return run_ftp_with_enable_state(started, ftp_enabled);" in run_wrapper
+          assert run_wrapper.index("ftp_read_enabled_status(&ftp_enabled)") < run_wrapper.index("return run_ftp_with_enable_state(started, ftp_enabled);")
           public_wrapper = function_body(source, "run_ftp(void)")
           assert "return run_ftp_with_start_state(NULL);" in public_wrapper
 
@@ -488,7 +489,7 @@ jobs:
               "if (ftp_restart_firewall_reconcile_needed(stop_status, restart_presence))")
           firewall_call = restart.index("firewall_status = restart_firewall()", firewall_gate)
           final_status = restart.index("rc_first_service_start_status(start_status, firewall_status)")
-          assert restart.index("start_status = run_ftp();") < restart.index(
+          assert restart.index("start_status = run_ftp_with_enable_state(NULL, ftp_enabled);") < restart.index(
               "restart_presence = is_ftp_run();") < restart.index(
               "ftp_restart_firewall_reconcile_needed(stop_status, restart_presence)")
           assert "restart_probe_errno = errno;" in restart
