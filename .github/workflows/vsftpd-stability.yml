@@ -1335,8 +1335,15 @@ jobs:
           assert "ftp_stop_status_result(0, PROCESS_PRESENCE_UNKNOWN)" in daemon_test
           public_stop = function_body(source, "stop_ftp(void)")
           firewall_control = function_body(source, "control_ftp_fw(void)")
-          assert "int final_presence = is_ftp_run();" in firewall_control
+          assert "errno = 0;" in firewall_control
+          assert "final_presence = is_ftp_run();" in firewall_control
           assert "ftp_stop_should_reconcile_firewall(final_presence)" in firewall_control
+          gate = function_body(daemon_policy, "ftp_stop_firewall_state_status(")
+          assert "return EBUSY;" in gate and "return EIO;" in gate
+          assert "state_status = ftp_stop_firewall_state_status(final_presence);" in firewall_control
+          assert "errno = state_status;" in firewall_control
+          assert "return -1;" in firewall_control
+          assert "return restart_firewall();" in firewall_control
           assert "ftp_start_firewall_reconcile_needed" not in firewall_control
           assert "return final_presence == PROCESS_PRESENCE_ABSENT;" in daemon_policy
           storage_stop_policy = function_body(daemon_policy, "ftp_storage_stop_needs_firewall_refresh(")

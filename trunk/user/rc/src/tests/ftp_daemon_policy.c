@@ -75,6 +75,12 @@ main(void)
 	assert(!ftp_stop_should_reconcile_firewall(PROCESS_PRESENCE_UNKNOWN));
 	assert(!ftp_stop_should_reconcile_firewall((enum process_presence)9));
 
+	/* The post-stop resample must distinguish a respawn from unknown state. */
+	assert(ftp_stop_firewall_state_status(PROCESS_PRESENCE_ABSENT) == 0);
+	assert(ftp_stop_firewall_state_status(PROCESS_PRESENCE_RUNNING) == EBUSY);
+	assert(ftp_stop_firewall_state_status(PROCESS_PRESENCE_UNKNOWN) == EIO);
+	assert(ftp_stop_firewall_state_status((enum process_presence)9) == EIO);
+
 	/* A completed command still needs final procfs ABSENT. Preserve detailed
 	 * kill_services failures even when the final scan proves absence. */
 	assert(ftp_stop_status_result(0, PROCESS_PRESENCE_ABSENT) == 0);

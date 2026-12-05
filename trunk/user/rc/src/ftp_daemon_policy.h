@@ -22,6 +22,19 @@ ftp_stop_should_reconcile_firewall(int final_presence)
 	return final_presence == PROCESS_PRESENCE_ABSENT;
 }
 
+/* A second inventory sample protects the firewall refresh from a daemon
+ * respawning after stop_ftp_locked() confirmed absence. Surface RUNNING and
+ * UNKNOWN instead of reporting a successful stop while skipping cleanup. */
+static inline int
+ftp_stop_firewall_state_status(int final_presence)
+{
+	if (final_presence == PROCESS_PRESENCE_ABSENT)
+		return 0;
+	if (final_presence == PROCESS_PRESENCE_RUNNING)
+		return EBUSY;
+	return EIO;
+}
+
 /*
  * Rebuilding firewall/UPnP state can interrupt active FTP data sessions.
  * Reconcile when the final daemon absence is confirmed (remove stale rules),

@@ -722,17 +722,28 @@ run_ftp(void)
 int
 control_ftp_fw(void)
 {
-	int final_presence = is_ftp_run();
+	int final_presence, probe_errno, state_status;
 
 	/*
-	 * This helper runs only after an FTP stop. Re-sample the process inventory
-	 * and refresh only while absence is still positively confirmed. RUNNING or
-	 * UNKNOWN must never authorize FTP firewall/UPnP cleanup.
+	 * This is a second sample after stop_ftp_locked(). A daemon may respawn
+	 * between the stop result and this firewall/UPnP refresh; UNKNOWN must
+	 * likewise fail closed. Neither state may be reported as a successful
+	 * stop merely because the broad refresh was skipped.
 	 */
+	errno = 0;
+	final_presence = is_ftp_run();
+	probe_errno = errno;
 	if (ftp_stop_should_reconcile_firewall(final_presence))
 		return restart_firewall();
 
-	return 0;
+	state_status = ftp_stop_firewall_state_status(final_presence);
+	if (final_presence == PROCESS_PRESENCE_UNKNOWN && probe_errno > 0)
+		state_status = probe_errno;
+	errno = state_status;
+	logmessage("FTP server",
+		   "cannot safely refresh firewall/UPnP after stop (process_state=%d, errno=%d)",
+		   final_presence, errno);
+	return -1;
 }
 
 int
