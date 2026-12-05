@@ -3,7 +3,7 @@
 - `start_vpn_client_locked()` previously checked the OpenVPN PID identity only when the current NVRAM profile selected OpenVPN. If a prior OpenVPN client remained alive after the selected profile changed to PPTP/L2TP, the PPP preflight could treat the slot as empty, replay a saved PPP route lease and launch another client.
 - The start gate now independently checks the OpenVPN client identity before route-lease replay for every profile and combines it with pppd/xl2tpd ownership. RUNNING preserves the current owner and route lease; UNKNOWN fails closed; only all-ABSENT state permits replay and a new launch. Added a host regression for cross-protocol RUNNING/UNKNOWN/ABSENT cases.
 - Product/test commit `96ba1cffe2f77b0b80bc2661775436cc5b1a0e0c`; source-contract follow-ups `7b785c9cd6367aed1562d1e2acbe16f8bd03d849` and `8ddc4238895de3d2dab94832446c15ec8f1eb84f`. The first exact-head VPN runs exposed stale source-checker expectations; after updating both dependent checkers, VPN lifecycle #47501462355 PASS on exact main `8ddc4238895de3d2dab94832446c15ec8f1eb84f` (34 steps).
-- XY-C1 #47501281765 on product tree `04d93cbcc2ea12c4560c0f51843da0aee09657ab` passed firmware-input detection; Build was still in progress and TRX/artifact were pending at this checkpoint. Do not claim firmware L3 until all three pass. Hardware/router L4 remains NOT VERIFIED.
+- Exact-source XY-C1 #47501281765 on product tree `04d93cbcc2ea12c4560c0f51843da0aee09657ab` passed firmware-input detection, Build XY-C1, TRX verification and artifact upload (artifact #15924893281, 12,939,294 bytes). L3 verified for this source tree; hardware/router L4 remains NOT VERIFIED.
 
 ---
 
@@ -11,7 +11,7 @@
 
 - The backend now correctly enforces the 32-byte 802.11 SSID limit, but the browser only applied an HTML `maxlength=32` character cap. Because the UI allows CJK U+4E00–U+9FA5 (three UTF-8 bytes each), users could enter 32 Chinese characters and only discover the byte-length rejection when the backend generated wireless configuration.
 - Added byte-aware counting to `validate_string_ssid()`: allowed ASCII contributes one byte and allowed CJK contributes three. The UI now rejects values over 32 bytes before submission and gives a localized validation message.
-- Added a Node regression that executes the real browser validator for ASCII/CJK/mixed boundaries and invalid Unicode, added the new message to all 13 locale dictionaries plus the English fallback, and extended the Ralink workflow/static checker to verify both translations and runtime cases. Ralink run #47501281753 PASS on exact product tree `04d93cbcc2ea12c4560c0f51843da0aee09657ab`; XY-C1 #47501281765 is still building with TRX/artifact pending. Hardware/router L4 remains NOT VERIFIED.
+- Added a Node regression that executes the real browser validator for ASCII/CJK/mixed boundaries and invalid Unicode, added the new message to all 13 locale dictionaries plus the English fallback, and extended the Ralink workflow/static checker to verify both translations and runtime cases. Ralink #47501281753 PASS; exact-source XY-C1 #47501281765 passed Build, TRX verification and artifact upload (artifact #15924893281, 12,939,294 bytes) on `04d93cbcc2ea12c4560c0f51843da0aee09657ab`. L3 verified for this product tree; hardware/router L4 remains NOT VERIFIED.
 
 ---
 

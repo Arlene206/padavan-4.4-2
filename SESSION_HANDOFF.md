@@ -1,31 +1,32 @@
 # Cross-session execution mandate
 
-Continue main-only engineering with small, independently reviewable slices. For each confirmed defect: inspect callers, modify source, add a regression, create one complete Git tree and atomic commit, then inspect Actions for the exact SHA. Update main only with an expected-SHA, non-force fast-forward. Never rewrite history or touch the frozen backup. Avoid repeating completed audits.
+Continue main-only engineering in small, independently reviewable slices. For every confirmed defect: inspect callers, edit source, add a focused regression, create one complete Git tree and atomic commit, then inspect Actions on the exact SHA. Update main only using an expected-SHA non-force fast-forward. Never rewrite history or touch the frozen backup. Do not repeat completed audits.
 
 ## Current repository state
 
-- Main: `8ddc4238895de3d2dab94832446c15ec8f1eb84f`.
+- Main before this documentation checkpoint: `ec0bb3969d1d38d06028579f2ce7a2507d8814f5`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Latest product-source chain includes Ralink SSID UTF-8 byte-limit validation and RADIUS IPv4 validation, plus the VPN cross-protocol owner gate from `96ba1cffe2f77b0b80bc2661775436cc5b1a0e0c`.
-- The VPN owner gate checks the OpenVPN client PID identity before route-lease replay for every selected profile. RUNNING is an idempotent no-op; UNKNOWN blocks cleanup and startup; only confirmed ABSENT owners authorize PPP route replay/new launch.
-- Checker-only descendants `7b785c9cd6367aed1562d1e2acbe16f8bd03d849` and `8ddc4238895de3d2dab94832446c15ec8f1eb84f` update VPN integration and NVRAM source contracts after the initial exact-head run exposed stale checker expectations.
-- Hardware/router L4 is not established by host tests or cross-builds.
+- Latest product-source tree with firmware validation: `04d93cbcc2ea12c4560c0f51843da0aee09657ab`. It includes the Ralink RADIUS IPv4 and SSID UTF-8 fixes and VPN cross-protocol ownership gate `96ba1cffe2f77b0b80bc2661775436cc5b1a0e0c`.
+- The VPN start gate independently checks the OpenVPN client PID identity before route-lease replay for every selected profile. RUNNING is an idempotent no-op; UNKNOWN blocks cleanup/start; only all-ABSENT owners permit route replay and a new launch.
+- Later descendants are source-checker/documentation commits: `7b785c9cd6367aed1562d1e2acbe16f8bd03d849`, `8ddc4238895de3d2dab94832446c15ec8f1eb84f`, and documentation checkpoints. Hardware/router L4 is not established by host tests or cross-builds.
 
 ## Active task
 
-Poll XY-C1 firmware run #47501281765 on product-source tree `04d93cbcc2ea12c4560c0f51843da0aee09657ab`. Its firmware-input detector passed, but Build XY-C1 was still in progress; TRX verification and artifact upload were pending at the last observation. This tree contains the VPN product source commit `96ba1cffe2f77b0b80bc2661775436cc5b1a0e0c`. Require Build, TRX verification and artifact upload all to pass before marking the updated VPN slice L3 verified. Do independent source-backed work while the build is pending; do not wait idle.
+Start the next source-backed item from the Ralink roadmap: verify the remaining TXBF calibration gate before `ITxBfEn`/`ETxBfEnCond` are emitted. Trace the target driver's required factory EEPROM fields and existing MTD/NVRAM access conventions first; do not infer calibration validity from the two UI NVRAM flags alone. Add a bounded, fail-closed policy and regression only if the calibration format and call path support a safe check. Otherwise record the exact blocker and continue to a different open module.
 
 ## Verification boundary
 
-- VPN server/client lifecycle run #47501462355: PASS on exact main SHA `8ddc4238895de3d2dab94832446c15ec8f1eb84f` (34 steps; includes the cross-protocol policy regression and both dependent VPN source checkers).
-- Ralink configuration run #47501281753: PASS on exact product tree `04d93cbcc2ea12c4560c0f51843da0aee09657ab`; the SSID UTF-8 browser regression and RADIUS IPv4 backend checks are included.
-- XY-C1 run #47501281765: IN_PROGRESS on `04d93cbcc2ea12c4560c0f51843da0aee09657ab`; Build in progress, TRX and artifact pending. Later host-only run #47501337802 on `7b785c9cd6367aed1562d1e2acbe16f8bd03d849` succeeded but skipped Build/TRX/artifact; it is not firmware L3 evidence.
-- Factory EEPROM setter source `21a022d35ae9dfdc447995338d14da8e1d752d21`: MTD validation #47471927827 PASS on checker descendant `4c8df95520ad9e610c3aebc536af3d07ab5e67b4`; exact-source XY-C1 #47471870874 completed Build, TRX verification and artifact upload successfully. L3 verified for that EEPROM source.
+- VPN server/client lifecycle #47501462355: PASS on exact main `8ddc4238895de3d2dab94832446c15ec8f1eb84f` (34 steps; includes cross-protocol policy regression and both dependent source checkers).
+- Ralink configuration #47501281753: PASS on product-source tree `04d93cbcc2ea12c4560c0f51843da0aee09657ab`, including RADIUS IPv4 and browser SSID UTF-8 regressions.
+- XY-C1 #47501281765: SUCCESS on exact product-source tree `04d93cbcc2ea12c4560c0f51843da0aee09657ab`; firmware-input detection, Build XY-C1, TRX verification and artifact upload all completed successfully. Artifact `15924893281`, `XY-C1-firmware-04d93cbcc2ea12c4560c0f51843da0aee09657ab`, 12,939,294 bytes. L3 is verified for the VPN cross-protocol owner gate and Ralink product changes in that tree.
+- Host-only XY run #47501337802 on `7b785c9cd6367aed1562d1e2acbe16f8bd03d849` skipped Build/TRX/artifact and is not L3 evidence.
+- Factory EEPROM setter source `21a022d35ae9dfdc447995338d14da8e1d752d21`: MTD #47471927827 PASS on checker descendant `4c8df95520ad9e610c3aebc536af3d07ab5e67b4`; exact-source XY-C1 #47471870874 completed Build/TRX/artifact successfully. L3 verified for that EEPROM source.
+- AI handoff validation #47501942520: PASS on previous docs SHA `ec0bb3969d1d38d06028579f2ce7a2507d8814f5`. This checkpoint triggers a new docs validation.
 - Physical router/hardware L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and frozen-backup refs, then poll #47501281765. Confirm the exact-source Build, TRX and artifact results. If it remains pending, continue an independent source-backed task from the roadmap and keep this run marked pending. Do not repeat the VPN host regression audit unless new evidence identifies a defect.
+Fetch live `main` and frozen-backup refs. Then trace TXBF calibration data flow from the 5 GHz Ralink config generator to the actual driver/EEPROM fields, and determine whether the advertised enable path can be safely gated on complete non-erased calibration. Do not change hardware calibration formats or invent offsets.
 
 ## Historical note
 
