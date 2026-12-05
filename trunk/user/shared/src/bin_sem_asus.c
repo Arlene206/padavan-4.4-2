@@ -171,7 +171,7 @@ file_lock_registry_contains(const char *path)
 	return 0;
 }
 
-static void
+static int
 file_lock_registry_remove(int fd)
 {
 	struct file_lock_registry_entry **cursor = &file_lock_registry;
@@ -182,10 +182,11 @@ file_lock_registry_remove(int fd)
 		if (entry->fd == fd) {
 			*cursor = entry->next;
 			free(entry);
-			return;
+			return 1;
 		}
 		cursor = &entry->next;
 	}
+	return 0;
 }
 
 int
@@ -291,7 +292,9 @@ file_unlock(int fd_lock)
 {
 	if (fd_lock >= 0) {
 		file_lock_registry_prepare();
-		file_lock_registry_remove(fd_lock);
+		/* Never truncate or close a descriptor not owned by this process. */
+		if (!file_lock_registry_remove(fd_lock))
+			return;
 		(void)ftruncate(fd_lock, 0);
 		(void)close(fd_lock);
 	}

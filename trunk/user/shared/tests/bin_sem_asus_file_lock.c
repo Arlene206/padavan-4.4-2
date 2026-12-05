@@ -75,6 +75,39 @@ static void test_reentrant_refusal_does_not_leak_descriptors(void)
 	assert(unlink(path) == 0);
 }
 
+static void test_stale_unlock_does_not_truncate_reused_descriptor(void)
+{
+	char tag[32], path[128], unrelated_path[128];
+	struct stat status;
+	int lock_fd, stale_fd, unrelated_fd;
+
+	snprintf(tag, sizeof(tag), "flstale_unlock_%ld", (long)getpid());
+	lock_path(path, sizeof(path), tag);
+	snprintf(unrelated_path, sizeof(unrelated_path),
+		 "/tmp/flunrelated_%ld", (long)getpid());
+	(void)unlink(path);
+	(void)unlink(unrelated_path);
+
+	lock_fd = file_lock(tag);
+	assert(lock_fd >= 0);
+	stale_fd = lock_fd;
+	file_unlock(lock_fd);
+
+	/* The next open reuses the released descriptor for an unrelated file. */
+	unrelated_fd = open(unrelated_path, O_CREAT | O_EXCL | O_RDWR, 0600);
+	assert(unrelated_fd == stale_fd);
+	assert(write(unrelated_fd, "keep", 4) == 4);
+
+	/* A duplicate/stale unlock must not truncate or close this new file. */
+	file_unlock(stale_fd);
+	assert(fcntl(unrelated_fd, F_GETFD) >= 0);
+	assert(fstat(unrelated_fd, &status) == 0);
+	assert(status.st_size == 4);
+	assert(close(unrelated_fd) == 0);
+	assert(unlink(unrelated_path) == 0);
+	assert(unlink(path) == 0);
+}
+
 static void test_stale_same_pid_marker_does_not_block_lock(void)
 {
 	char tag[32], path[128];
@@ -280,6 +313,7 @@ int main(void)
 {
 	test_reentrant_refusal_does_not_leak_descriptors();
 	test_stale_same_pid_marker_does_not_block_lock();
+	test_stale_unlock_does_not_truncate_reused_descriptor();
 	test_forked_process_still_obeys_record_lock();
 	test_file_lock_rejects_unsafe_lock_paths();
 	test_file_lock_rejects_hardlinks_and_unsafe_tags();
