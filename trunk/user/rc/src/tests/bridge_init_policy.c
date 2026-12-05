@@ -795,6 +795,11 @@ test_bridge_up_requires_core_setup_and_wait(void)
 	assert(rc_bridge_init_bridge_up_block_status(0, ETIMEDOUT) == ETIMEDOUT);
 	assert(rc_bridge_init_bridge_up_block_status(-1, 0) == EIO);
 	assert(rc_bridge_init_bridge_up_block_status(0, -1) == EIO);
+	assert(rc_lan_interface_failure_status(0, EIO) == 0);
+	assert(rc_lan_interface_failure_status(EBUSY, 0) == EBUSY);
+	assert(rc_lan_interface_failure_status(-1, EINTR) == EINTR);
+	assert(rc_lan_interface_failure_status(-1, 0) == EIO);
+	assert(rc_lan_interface_failure_status(-1, -1) == EIO);
 }
 
 static void

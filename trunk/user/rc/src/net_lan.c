@@ -68,6 +68,8 @@ static char udhcpc_lan_state[16] = {0};
 /* start_lan() must not re-enable a bridge whose required topology failed. */
 static int lan_bridge_start_allowed;
 static int lan_bridge_start_block_status = EIO;
+/* 0 only after the LAN bridge IP/interface setup has succeeded. */
+static int lan_interface_start_status = EIO;
 
 static int
 lan_sethostname_status(const char *name, size_t length)
@@ -379,6 +381,7 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	rc_bridge_init_status_reset(&bridge_status);
 	lan_bridge_start_allowed = 0;
 	lan_bridge_start_block_status = EIO;
+	lan_interface_start_status = EIO;
 	if (switch_wan_status)
 		*switch_wan_status = EIO;
 
@@ -1839,6 +1842,12 @@ update_hosts_ap(void)
 }
 
 int
+lan_interface_readiness_status(void)
+{
+	return rc_lan_interface_failure_status(lan_interface_start_status, 0);
+}
+
+int
 start_lan(int is_ap_mode, int do_wait)
 {
 	char lan_ipaddr[16];
@@ -1858,14 +1867,17 @@ start_lan(int is_ap_mode, int do_wait)
 	int ipv6_type, ipv6_type_status;
 #endif
 
+	/* Until this attempt configures br0, dependent LAN services stay blocked. */
+	lan_interface_start_status = EIO;
 	if (!lan_bridge_start_allowed) {
-		operation_status = lan_bridge_start_block_status > 0 ?
-			lan_bridge_start_block_status : EIO;
+		lan_interface_start_status = rc_lan_interface_failure_status(
+			lan_bridge_start_block_status, 0);
+		operation_status = lan_interface_start_status;
 		errno = operation_status;
 		logmessage(LOGNAME,
 			   "refusing LAN service activation because init_bridge did not verify required Ethernet topology (status=%d)",
 			   operation_status);
-		return operation_status;
+		return lan_interface_start_status;
 	}
 
 	/*
@@ -1885,23 +1897,31 @@ start_lan(int is_ap_mode, int do_wait)
 		identity_fields[2].destination_size = sizeof(lan_dname);
 		identity_count = 3;
 	}
+	errno = 0;
 	operation_status = rc_wan_nvram_copy_snapshot(
 		identity_fields, identity_count,
 		lan_dhcp_snapshot_begin, lan_dhcp_snapshot_get,
 		lan_dhcp_snapshot_end, &identity_transaction);
 	if (operation_status != 0) {
-		errno = operation_status;
+		lan_interface_start_status = rc_lan_interface_failure_status(operation_status, errno);
+		errno = lan_interface_start_status;
 		logmessage(LOGNAME,
 			   "cannot snapshot LAN identity before interface activation (status=%d)",
-			   operation_status);
-		return operation_status;
+			   lan_interface_start_status);
+		return lan_interface_start_status;
 	}
 
-	/* Bring up and configure the LAN bridge. */
+	/* Bring up and configure the LAN bridge before any dependent LAN service. */
+	errno = 0;
 	operation_status = ifconfig(lan_ifname, IFUP, lan_ipaddr, lan_netmsk);
-	if (operation_status != 0)
-		logmessage(LOGNAME, "LAN bridge address setup failed (status=%d)",
-			   operation_status);
+	if (operation_status != 0) {
+		lan_interface_start_status = rc_lan_interface_failure_status(operation_status, errno);
+		errno = lan_interface_start_status;
+		logmessage(LOGNAME, "LAN bridge address setup failed; dependent LAN services are blocked (status=%d)",
+			   lan_interface_start_status);
+		return lan_interface_start_status;
+	}
+	lan_interface_start_status = 0;
 	start_status = rc_first_service_start_status(start_status, operation_status);
 
 	/*
@@ -2124,6 +2144,8 @@ stop_lan(int is_ap_mode)
 	 * and overwrite the router's static bridge address and default routes.
 	 * Always retire the LAN-specific client before either mode's teardown.
 	 */
+	/* Teardown has passed its non-mutating preflight; block new DNSMasq starts. */
+	lan_interface_start_status = EIO;
 	ap_dhcp_stop_status = stop_udhcpc_lan();
 
 	if (is_ap_mode) {

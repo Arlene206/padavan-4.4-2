@@ -6,6 +6,8 @@ on:
     paths:
       - ".github/workflows/lan-bridge-init-waits.yml"
       - "trunk/user/rc/src/net_lan.c"
+      - "trunk/user/rc/src/services_ex.c"
+      - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/bridge_init_policy.h"
       - "trunk/user/rc/src/tests/bridge_init_policy.c"
       - "trunk/user/rc/src/service_wait_policy.h"
@@ -15,6 +17,8 @@ on:
     paths:
       - ".github/workflows/lan-bridge-init-waits.yml"
       - "trunk/user/rc/src/net_lan.c"
+      - "trunk/user/rc/src/services_ex.c"
+      - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/bridge_init_policy.h"
       - "trunk/user/rc/src/tests/bridge_init_policy.c"
       - "trunk/user/rc/src/service_wait_policy.h"

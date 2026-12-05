@@ -225,6 +225,17 @@ rc_bridge_init_wait_status(int wait_status, int wait_errno)
  * step, even when the wireless settle wait succeeded. Optional radio/guest
  * failures are deliberately kept out of required_setup_status.
  */
+/* Normalize interface bring-up failures into the positive RC status convention. */
+static inline int
+rc_lan_interface_failure_status(int operation_status, int operation_errno)
+{
+	if (operation_status == 0)
+		return 0;
+	if (operation_status > 0)
+		return operation_status;
+	return operation_errno > 0 ? operation_errno : EIO;
+}
+
 static inline int
 rc_bridge_init_bridge_up_block_status(int required_setup_status, int wait_status)
 {

@@ -260,6 +260,8 @@ void reset_lan_vars(void);
 int reset_lan_vars_status(void);
 int update_hosts_ap(void);
 int start_lan(int is_ap_mode, int do_wait);
+/* 0 only after br0 IP/interface setup succeeds; otherwise a positive status. */
+int lan_interface_readiness_status(void);
 int stop_lan(int is_ap_mode);
 int lan_up_manual(char *lan_ifname, char *lan_dname);
 int update_lan_status(int is_auto);

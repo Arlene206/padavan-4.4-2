@@ -24,6 +24,8 @@ def function_body(source, signature):
 
 
 lan = read("trunk/user/rc/src/net_lan.c")
+services = read("trunk/user/rc/src/services_ex.c")
+rc_header = read("trunk/user/rc/src/rc.h")
 policy = read("trunk/user/rc/src/bridge_init_policy.h")
 test = read("trunk/user/rc/src/tests/bridge_init_policy.c")
 wait_policy = read("trunk/user/rc/src/service_wait_policy.h")
@@ -70,6 +72,48 @@ assert "lan_bridge_start_allowed = 1;" in bridge_compact
 assert "if (!lan_bridge_start_allowed)" in lan_start_compact
 assert "return operation_status;" in lan_start_compact
 assert lan_start_compact.index("if (!lan_bridge_start_allowed)") < lan_start_compact.index("ifconfig(lan_ifname, IFUP, lan_ipaddr, lan_netmsk)")
+lan_readiness_policy = function_body(policy, "rc_lan_interface_failure_status(")
+assert "if (operation_status == 0) return 0;" in " ".join(lan_readiness_policy.split())
+assert "if (operation_status > 0) return operation_status;" in " ".join(lan_readiness_policy.split())
+assert "return operation_errno > 0 ? operation_errno : EIO;" in " ".join(lan_readiness_policy.split())
+assert "static int lan_interface_start_status = EIO;" in lan
+assert "int lan_interface_readiness_status(void);" in rc_header
+lan_readiness_getter = function_body(lan, "lan_interface_readiness_status(void)")
+assert "rc_lan_interface_failure_status(lan_interface_start_status, 0)" in lan_readiness_getter
+init_bridge = function_body(lan, "init_bridge(int is_ap_mode, int *switch_wan_status)")
+assert "lan_interface_start_status = EIO;" in init_bridge
+assert "lan_interface_start_status = EIO;" in lan_start_compact
+assert "lan_interface_start_status = rc_lan_interface_failure_status( lan_bridge_start_block_status, 0);" in lan_start_compact
+identity_copy = lan_start.index("rc_wan_nvram_copy_snapshot(")
+identity_failure = lan_start.index("lan_interface_start_status = rc_lan_interface_failure_status(operation_status, errno);", identity_copy)
+ifup = lan_start.index("ifconfig(lan_ifname, IFUP, lan_ipaddr, lan_netmsk)")
+ifup_failure = lan_start.index("if (operation_status != 0) {", ifup)
+ifup_return = lan_start.index("return lan_interface_start_status;", ifup_failure)
+ifup_ready = lan_start.index("lan_interface_start_status = 0;", ifup)
+assert identity_copy < identity_failure < ifup < ifup_failure < ifup_return < ifup_ready
+assert ifup_return < lan_start.index("start_udhcpc_lan(lan_ifname)")
+assert ifup_return < lan_start.index("add_static_lan_routes(lan_ifname)")
+assert ifup_return < lan_start.index("config_bridge(is_ap_mode)")
+lan_stop = function_body(lan, "stop_lan(int is_ap_mode)")
+assert lan_stop.index("lan_interface_start_status = EIO;") < lan_stop.index("ap_dhcp_stop_status = stop_udhcpc_lan();")
+dns_start = function_body(services, "start_dns_dhcpd_locked(int is_ap_mode)")
+dns_compact = " ".join(dns_start.split())
+disabled_branch = dns_start.index("if (!service_enabled)")
+readiness_gate = dns_start.index("lan_interface_readiness_status()")
+disabled_cleanup_end = dns_start.index('status = dnsmasq_require_absent("after configuration preparation")')
+assert disabled_branch < readiness_gate < disabled_cleanup_end
+assert "DNSMasq start refused because LAN bridge interface readiness is not confirmed" in dns_start
+assert "dnsmasq_generated_files_snapshot_restore_preserving_primary( &static_hosts_snapshot, lan_status, \"LAN interface readiness preflight\")" in dns_compact
+assert readiness_gate < dns_start.index("arpbind_clear(&previous_ethers)")
+assert readiness_gate < dns_start.index('eval("/usr/sbin/dnsmasq")')
+assert '#include "bridge_init_policy.h"' in services
+for marker in (
+    "rc_lan_interface_failure_status(0, EIO) == 0",
+    "rc_lan_interface_failure_status(EBUSY, 0) == EBUSY",
+    "rc_lan_interface_failure_status(-1, EINTR) == EINTR",
+    "rc_lan_interface_failure_status(-1, 0) == EIO",
+):
+    assert marker in test, marker
 bridge_up_policy = function_body(policy, "rc_bridge_init_bridge_up_allowed(")
 assert "return rc_bridge_init_bridge_up_block_status(" in " ".join(bridge_up_policy.split())
 assert "int bridge_setup_status = 0;" in bridge

@@ -56,6 +56,7 @@
 #include "process_inventory.h"
 #include "service_lifecycle_policy.h"
 #include "service_start_status.h"
+#include "bridge_init_policy.h"
 #include "inadyn_daemon_policy.h"
 #include "ddns_enabled_policy.h"
 #include "manual_ddns_hostname_policy.h"
@@ -1770,7 +1771,7 @@ int
 start_dns_dhcpd_locked(int is_ap_mode)
 {
 	int service_enabled = 0;
-	int status, arp_status, rollback_status, launch_status;
+	int status, arp_status, rollback_status, launch_status, lan_status;
 	struct dnsmasq_static_arp_snapshot previous_ethers, current_ethers;
 	struct dnsmasq_generated_files_snapshot static_hosts_snapshot;
 
@@ -1800,6 +1801,15 @@ start_dns_dhcpd_locked(int is_ap_mode)
 		}
 		dnsmasq_generated_files_snapshot_commit(&static_hosts_snapshot);
 		return 0;
+	}
+
+	lan_status = rc_lan_interface_failure_status(lan_interface_readiness_status(), 0);
+	if (lan_status != 0) {
+		logmessage(LOGNAME,
+			   "DNSMasq start refused because LAN bridge interface readiness is not confirmed (status=%d)",
+			   lan_status);
+		return dnsmasq_generated_files_snapshot_restore_preserving_primary(
+			&static_hosts_snapshot, lan_status, "LAN interface readiness preflight");
 	}
 
 	status = dnsmasq_require_absent("after configuration preparation");
