@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Keep AliDDNS stop available during NVRAM outages
+
+- The public `stop` action previously read the enable selector and, when enabled, loaded interval, credentials, domains and retry state before reaching the lifecycle lock. A failed or malformed unrelated NVRAM read therefore exited before identity-bound keeper teardown, leaving an already-running DDNS process impossible to stop through its normal command.
+- Added an explicit action policy: `stop` and read-only `status` bypass enable/config reads, optional helper provisioning and custom-script initialization. Start/restart/check/keep retain checked configuration bootstrap; stop still executes the serialized exact-identity TERM/KILL/postcondition path.
+- Added a focused action-policy regression and source-contract checks for every bootstrap gate. Exact AliDDNS Actions and same-source XY-C1 Build/TRX/artifact are pending on this commit; physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Repair PID 1 optional-daemon restart source contract
 
 - Parent main: `450e81e2821079e38b9854fce313dbb0a02343c6`; final main after four atomic workflow-checker commits: `1e9f919fe6e7eb57765389f6205a27aee6645995`.

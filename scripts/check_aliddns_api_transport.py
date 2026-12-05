@@ -106,17 +106,21 @@ lifecycle_control_start = function_body(source, "aliddns_lifecycle_control_start
 lifecycle_locked_action = function_body(source, "aliddns_lifecycle_locked_action() {")
 lifecycle_lock_run = function_body(source, "aliddns_lifecycle_lock_run() {")
 
+action_requires_config = function_body(source, "aliddns_action_requires_config() {")
+require('stop|status)' in action_requires_config and
+        'return 1' in action_requires_config and '*) return 0' in action_requires_config and
+        'if aliddns_action_requires_config "$ACTION"; then\\n\\taliddns_enable_initialize' in source and
+        'if aliddns_action_requires_config "$ACTION" && [ "$aliddns_enable" != "0" ] ; then' in source and
+        'if aliddns_action_requires_config "$ACTION" && [ ! -z "$(echo $scriptfilepath' in source and
+        'if aliddns_action_requires_config "$ACTION"; then\\n\\tinitconfig' in source,
+        "stop and status must bypass NVRAM initialization, helper provisioning and initconfig")
 status_action = lifecycle_locked_action.split('status)', 1)[1].split('start|restart)', 1)[0]
 require("aliddns_find_keeper_pids" in status_action and
         "ALIDDNS_KEEPER_PIDS" in status_action and
         "return 0" in status_action and "return 3" in status_action and
         "return 4" in status_action,
         "status must map the exact keeper inventory to RUNNING/ABSENT/UNKNOWN")
-require('if [ "$ACTION" != "status" ]; then' in source and
-        'if [ "$ACTION" != "status" ] && [ "$aliddns_enable" != "0" ] ; then' in source and
-        'if [ "$ACTION" != "status" ] && [ ! -z "$(echo $scriptfilepath' in source and
-        'if [ "$ACTION" != "status" ]; then\n\tinitconfig' in source,
-        "status must bypass NVRAM initialization, helper provisioning and initconfig")
+
 require("0|3|4) return" in lifecycle_lock_run and
         "*) return 4" in lifecycle_lock_run and
         'aliddns_lifecycle_lock_path)" || return 4' in lifecycle_lock_run and
@@ -477,6 +481,7 @@ for marker in (
     "AliDDNS keeper discovery refuses incomplete /proc visibility: PASS",
         "AliDDNS cmdline read errors remain UNKNOWN and block false ABSENT stop results: PASS",
         "AliDDNS newline-containing argv cannot spoof NUL-separated keeper arguments: PASS",
+    "AliDDNS stop/status bypass configuration NVRAM bootstrap: PASS",
     "AliDDNS polling interval rejects invalid/zero values and bounds normalization: PASS",
     "AliDDNS enable and interval NVRAM read failures do not overwrite configured values: PASS",
     "AliDDNS invalid enable selector preserves the current service state: PASS",

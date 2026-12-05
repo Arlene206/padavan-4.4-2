@@ -13,6 +13,15 @@ scriptpath=$(cd "$(dirname "$0")"; pwd)
 #echo $scriptpath
 scriptname=$(basename $0)
 
+# STOP and STATUS must not depend on service configuration being readable.
+# In particular, cleanup must remain possible during an NVRAM backend outage.
+aliddns_action_requires_config() {
+	case "$1" in
+		stop|status) return 1 ;;
+		*) return 0 ;;
+	esac
+}
+
 # The web UI's keypress filter is not a trust boundary: NVRAM can also be
 # changed by scripts or direct requests. Keep the polling delay one integer
 # in the UI's five-digit range, and never allow zero to spin the keeper loop.
@@ -89,10 +98,10 @@ aliddns_enable_initialize() {
 	return 0
 }
 
-if [ "$ACTION" != "status" ]; then
+if aliddns_action_requires_config "$ACTION"; then
 	aliddns_enable_initialize || exit $?
 fi
-if [ "$ACTION" != "status" ] && [ "$aliddns_enable" != "0" ] ; then
+if aliddns_action_requires_config "$ACTION" && [ "$aliddns_enable" != "0" ] ; then
 #nvramshow=`nvram showall | grep '=' | grep aliddns | awk '{print gensub(/'"'"'/,"'"'"'\"'"'"'\"'"'"'","g",$0);}'| awk '{print gensub(/=/,"='\''",1,$0)"'\'';";}'` && eval $nvramshow
 
 aliddns_nvram_read_checked aliddns_interval || exit $?
@@ -153,7 +162,7 @@ aliddns_renum=$aliddns_nvram_value
 
 fi
 
-if [ "$ACTION" != "status" ] && [ ! -z "$(echo $scriptfilepath | grep -v "/tmp/script/" | grep aliddns)" ] && [ ! -s "$ALIDDNS_HELPER" ]; then
+if aliddns_action_requires_config "$ACTION" && [ ! -z "$(echo $scriptfilepath | grep -v "/tmp/script/" | grep aliddns)" ] && [ ! -s "$ALIDDNS_HELPER" ]; then
 	if [ ! -d "$ALIDDNS_HELPER_DIR" ] && [ ! -e "$ALIDDNS_HELPER_DIR" ] && [ ! -L "$ALIDDNS_HELPER_DIR" ]; then
 		(umask 077; mkdir "$ALIDDNS_HELPER_DIR") 2>/dev/null
 	fi
@@ -1716,7 +1725,7 @@ initconfig () {
 	return "$ddns_init_status"
 }
 
-if [ "$ACTION" != "status" ]; then
+if aliddns_action_requires_config "$ACTION"; then
 	initconfig
 fi
 

@@ -30,6 +30,7 @@ extract_function() {
 	' "$SOURCE" >> "$FUNCTIONS"
 }
 extract_function "aliddns_interval_normalize() {"
+extract_function "aliddns_action_requires_config() {"
 extract_function "aliddns_nvram_read_checked() {"
 extract_function "aliddns_enable_initialize() {"
 extract_function "aliddns_nvram_write_checked() {"
@@ -99,7 +100,9 @@ NVRAM_WRITES="$TEST_DIR/nvram-writes"
 NVRAM_LOG="$TEST_DIR/nvram-read.log"
 : > "$NVRAM_WRITES"
 : > "$NVRAM_LOG"
+NVRAM_CALL_COUNT=0
 nvram() {
+	NVRAM_CALL_COUNT=$((NVRAM_CALL_COUNT + 1))
 	case "${1:-} ${2:-}" in
 		"get_checked aliddns_enable")
 			[ "$NVRAM_READ_FAIL_KEY" != aliddns_enable ] || return "$NVRAM_READ_STATUS"
@@ -138,6 +141,28 @@ nvram() {
 	esac
 }
 logger() { printf '%s\n' "$*" >> "$NVRAM_LOG"; }
+
+# STOP must remain available when enable/configuration reads fail. STATUS
+# remains read-only; start-like operations still require checked bootstrap.
+NVRAM_READ_FAIL_KEY=aliddns_enable
+NVRAM_READ_STATUS=61
+NVRAM_CALL_COUNT=0
+for config_free_action in stop status; do
+	if aliddns_action_requires_config "$config_free_action"; then
+		aliddns_enable_initialize || :
+	fi
+done
+[ "$NVRAM_CALL_COUNT" -eq 0 ] || {
+	echo "AliDDNS stop/status attempted NVRAM bootstrap" >&2
+	exit 1
+}
+for config_required_action in start restart check keep unexpected; do
+	aliddns_action_requires_config "$config_required_action" || {
+		echo "AliDDNS $config_required_action incorrectly bypassed configuration bootstrap" >&2
+		exit 1
+	}
+done
+echo "AliDDNS stop/status bypass configuration NVRAM bootstrap: PASS"
 
 # A transient read failure must never be mistaken for an uninitialized key.
 aliddns_enable=1
