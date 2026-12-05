@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Align WAN-start checker with tri-state IPv6 sysctl writer
+
+- Exact XY-C1 #47576697069 on parent `c96e2e828c2890b7723b752b50ddd95d68596802` failed in `scripts/check_modem_wan_start_status.py` line 923, after the compiled RC LAN/WAN and NVRAM tests had passed. The checker still required the old negative-test `strcmp(all/default) != 0` and `is_interface_exist()` implementation removed by the IPv6 tri-state fix.
+- Replaced the obsolete matcher with the current contract: global `all/default` sysctls bypass device lookup; concrete interfaces use the checked presence reader, propagate UNKNOWN errors, skip only confirmed absence, and write only when present. No product code changed in this correction.
+
+---
+
 ## 2026-12-05 UTC — Keep IPv6 UNKNOWN interface probes from becoming successful skips
 
 - net6.c used legacy is_interface_exist() at five state-changing sites: per-interface IPv6 sysctl writes, the bridge neighbor GC sysctl, and address/route/neighbor flushes. EACCES/EIO or an errno-less interface-index failure could be mistaken for absence, suppressing required work while returning success.

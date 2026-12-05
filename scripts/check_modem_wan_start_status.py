@@ -920,9 +920,24 @@ assert "if (!operations || !write_operation) return EINVAL;" in global_conf_poli
 assert "if (first_status == 0 && status != 0) first_status = status;" in global_conf_policy
 assert "test_all_attempted_first_error" in IPV6_GLOBAL_CONF_POLICY_TEST
 global_writer = compact(body(NET6_SOURCE, "write_ipv6_conf_operation(void *context, const char *ifname"))
-assert 'strcmp(ifname, "all") != 0' in global_writer and 'strcmp(ifname, "default") != 0' in global_writer
-assert "!is_interface_exist(ifname)" in global_writer
-assert 'return set_interface_conf_int("ipv6", ifname, param, value);' in global_writer
+assert 'strcmp(ifname, "all") == 0 || strcmp(ifname, "default") == 0' in global_writer
+global_scope = global_writer.index('strcmp(ifname, "all") == 0 || strcmp(ifname, "default") == 0')
+global_write = global_writer.index(
+    'return set_interface_conf_int("ipv6", ifname, param, value);',
+    global_scope
+)
+presence_probe = global_writer.index("ipv6_interface_presence_read(ifname, &present)", global_write)
+presence_error = global_writer.index("if (status != 0)", presence_probe)
+presence_absent = global_writer.index("if (!present)", presence_error)
+interface_write = global_writer.rindex(
+    'return set_interface_conf_int("ipv6", ifname, param, value);'
+)
+assert global_scope < global_write < presence_probe < presence_error < presence_absent < interface_write
+assert "is_interface_exist(" not in global_writer
+presence_reader = compact(body(NET6_SOURCE, "ipv6_interface_presence_read(const char *ifname,"))
+assert "get_interface_index(ifname)" in presence_reader
+assert "wan6_interface_presence_status(ifindex, probe_errno, present)" in presence_reader
+assert "errno = status;" in presence_reader
 global_conf = compact(body(NET6_SOURCE, "control_if_ipv6_all(int enable)"))
 assert "rc_ipv6_conf_apply(enable_ops" in global_conf and "rc_ipv6_conf_apply(disable_ops" in global_conf
 assert "int write_status = fput_int(path, 900);" in global_conf and "snprintf(path, sizeof(path)" in global_conf
