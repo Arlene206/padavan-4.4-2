@@ -5780,7 +5780,7 @@ jobs:
           assert "firewall_interface_name_is_safe" in firewall_policy
           assert 'firewall_interface_name_is_safe("eth0\\n-A INPUT -j ACCEPT")' in firewall_test
           assert 'firewall_interface_name_is_safe("ppp10+")' in firewall_test
-          assert 'if (!firewall_interface_name_is_safe(wan_if_value))' in firewall
+          assert 'if (!firewall_interface_name_is_safe(wan_if))' in firewall
           assert 'if (man_if[0] && !firewall_interface_name_is_safe(man_if))' in firewall
           assert 'if (i_use_man && !firewall_interface_name_is_safe(man_if))' in firewall
           firewall_main_end = firewall.index(chr(10) + "}", firewall_main_start)
@@ -5792,7 +5792,15 @@ jobs:
           assert man_read < man_read_error < man_validate < raw_rules
           assert "errno = status;" in firewall_main and "return status;" in firewall_main
           assert "get_man_ifname(unit)" not in firewall_main
-          assert firewall_main.index('wan_if_value = get_wan_unit_value(unit, "ifname_t");') < raw_rules
+          wan_read = firewall_main.index(
+              'status = get_wan_unit_value_copy_status(\\n\\t\\tunit, "ifname_t", wan_if, sizeof(wan_if));'
+          )
+          wan_read_error = firewall_main.index("if (status != 0)", wan_read)
+          wan_validate = firewall_main.rindex(
+              "if (!firewall_interface_name_is_safe(wan_if))", 0, raw_rules
+          )
+          assert wan_read < wan_read_error < wan_validate < raw_rules
+          assert 'get_wan_unit_value(unit, "ifname_t")' not in firewall_main
           print("Firewall raw interface-token validation: OK")
           lan_copy = firewall_main.index(
               'firewall_read_string_setting_copy_status(\n\t\t"lan_ipaddr", lan_ip, sizeof(lan_ip));'
