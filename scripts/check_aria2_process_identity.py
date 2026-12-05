@@ -49,6 +49,10 @@ assert "Aria2 exact deleted-executable identity prevents duplicate start and per
 assert "TEST_EXE_LINK_MODE=other-deleted" in test
 assert "Aria2 rejects unrelated deleted executable paths without signalling: PASS" in test
 assert "TEST_EXE_IDENTITY_MODE=changed-after-first" in test
+reset_state = test.split("reset_state() {", 1)[1].split("\n}", 1)[0]
+assert "TEST_EXE_IDENTITY_MODE=live" in reset_state
+assert "TEST_EXE_LINK_MODE=live" in reset_state
+assert ': > "$TEST_EXE_STAT_READS"' in reset_state
 assert "Aria2 revalidates executable inode after start-time check to reject execve races: PASS" in test
 assert "aria_signal_identity HUP 123 9101" in test
 assert "[ ! -s \"$EVENTS\" ]" in test
