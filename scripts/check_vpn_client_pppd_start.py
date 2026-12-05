@@ -43,14 +43,13 @@ assert "service_wait_seconds(seconds)" in wait
 start = body(vpn, "start_vpn_client_locked(void)")
 ordered = (
     "i_type = config.type;",
-    "firmware_update_openvpn_client_presence(\\n\\t\\t&openvpn_owner_scan_error)",
+    "firmware_update_openvpn_client_presence(\n\t\t&openvpn_owner_scan_error)",
     "vpn_client_pppd_start_identity(",
     "firmware_update_vpn_client_presence(&l2tp_scan_error)",
     "vpn_client_pppd_start_policy_combine_presence_with_openvpn(",
     "vpn_client_pppd_start_policy_prepare_route_lease(",
     "if (!config.enabled)",
     "if (i_type == 2) {",
-    "firmware_update_openvpn_client_presence(",
     "process_presence_start_action_for_state(openvpn_state)",
     "PROCESS_PRESENCE_START_NOTIFY",
     "OpenVPN client is already running; leaving its credentials and configuration untouched",
