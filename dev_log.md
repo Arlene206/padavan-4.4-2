@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Respect actual destination capacity in RADIUS IPv4 normalization
+
+- Exact Ralink run #47500395281 on `d968dd2f21ba11a6faad0b10278a7ed445cba035` compiled both C regression binaries but failed the RADIUS IPv4 unit test: the helper required every caller buffer to be at least 16 bytes, while the helper's public size argument should allow a valid shorter mutable string buffer such as `127.0.0.1`.
+- Replaced the fixed minimum-size check and unbounded `strlen()`/generic line scan with a scan bounded by the supplied capacity. The helper still caps source text at 15 bytes, rejects CR/LF and unterminated buffers, and checks canonical output capacity before copying.
+- No production caller behavior changes (the snapshot has a 16-byte field); the unit now exercises the helper's correctly size-aware contract. Fresh exact-head Ralink validation is required. Hardware/router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Validate and canonicalize RADIUS server IPv4 addresses
 
 - Both security pages run `validate_ipaddr_final(..., 'radius_ipaddr')`: an empty address is allowed; otherwise the UI requires exactly four decimal octets in 0..255 and rejects first octet 0, 224 or 255. The snapshot only checked line safety and 15-byte length, allowing malformed or forbidden address strings to reach `RADIUS_Server`.

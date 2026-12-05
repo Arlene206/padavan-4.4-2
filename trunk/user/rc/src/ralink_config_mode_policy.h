@@ -771,14 +771,23 @@ ralink_config_radius_ipaddr_normalize(char *value, size_t value_size)
     char normalized[RALINK_CONFIG_IPV4_TEXT_SIZE];
     int status;
 
-    if (!value || value_size < RALINK_CONFIG_IPV4_TEXT_SIZE)
+    if (!value || value_size == 0U)
         return EINVAL;
 
-    status = ralink_config_line_value_status(value, 15U);
-    if (status != 0)
-        return status;
-
-    length = strlen(value);
+    /*
+     * Bound the read by the caller's actual buffer, not by the maximum
+     * canonical IPv4 size: a valid short string such as 127.0.0.1 may live
+     * in a correspondingly sized buffer.
+     */
+    while (length < value_size && value[length] != '\0') {
+        if (value[length] == '\r' || value[length] == '\n')
+            return EINVAL;
+        if (length >= 15U)
+            return ENAMETOOLONG;
+        ++length;
+    }
+    if (length == value_size)
+        return EINVAL;
     if (length == 0U)
         return 0;
 
