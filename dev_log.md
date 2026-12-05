@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Validate the lock-scoped ZeroTier restart from storage checks
+
+- USB storage hotplug run #47535597685 on `ec96288b1f03b37470b48d986419c348eb06081c` failed only in `scripts/check_storage_safe_remove.py`: its C source contract still expected `restart_zerotier()` to call `stop_zerotier()` and `start_zerotier()` separately. The C wrapper correctly delegates to `/usr/bin/zerotier.sh restart` so the complete selector/stop/optional-start operation remains under one flock.
+- Updated the storage checker to require the wrapper delegation, checked enable selector before stop, preservation of stop status, disabled-mode no-start gate, a single start after successful stop, FD-9 flock acquisition/release, and the existing selector/stop/start failure regression fixture. No production source changed.
+- PID 1 notification checker now passes on exact SHA `82cb1e6f7d0c1d24aad7a6a7457a725edeed4617` (#47536820074). Process lifecycle #47536397337 and process inventory #47536397281 pass on `8118933795e185017cc58a12a822aac401709715`; NVRAM audit #47536397300 also passes on that SHA. XY-C1 #47536397383 remains in progress on 8118933: detector PASS, Build running, TRX verification and artifact upload pending.
+
 ## 2026-12-05 UTC — Add the existing ZeroTier restart delegation to PID 1 checker
 
 - PID 1 notification run #47536583071 on `5b5cac1c132b7f30ab84446dc5d21d3ed0630f78` passed the SSH dual-backend checks and SSH-specific restart wrapper, then failed on the next generic restart-dispatch assertion.

@@ -1,28 +1,30 @@
-# Current handoff — 2026-12-05 UTC (finish PID 1 restart dispatcher static contract)
+# Current handoff — 2026-12-05 UTC (storage checker: ZeroTier lock-scoped restart)
 
 ## Repository state
 
-- Repository `Arlene206/padavan-4.4-2`; parent main before this checker repair: `5b5cac1c132b7f30ab84446dc5d21d3ed0630f78`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
-- The PID 1 notification workflow #47536583071 on `5b5cac1c132b7f30ab84446dc5d21d3ed0630f78` passed the new SSH dual-backend checks, then failed at the generic restart dispatch for `restart_zerotier()`. The workflow's list includes ZeroTier but its branch still assumed every unhandled service returned `start_<name>()`; production ZeroTier deliberately delegates the whole transaction to `eval("/usr/bin/zerotier.sh", "restart")` under its lifecycle lock.
-- This follow-up adds an explicit ZeroTier restart contract and removes an unreachable SSH branch from that generic loop. SSH-specific dual-backend lock/restart assertions remain in the dedicated block above.
-- Exact Process lifecycle/inventory #47536397281 and #47536397337 PASS on production SHA `8118933795e185017cc58a12a822aac401709715`. XY-C1 #47536397383 was still IN_PROGRESS at last poll. The same production SHA includes the cmdline-across-exec fix; its exact host suite passed, firmware L3 pending XY-C1.
+- Parent main: `82cb1e6f7d0c1d24aad7a6a7457a725edeed4617`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
+- PID 1 notification workflow #47536820074 PASS on exact main SHA 82cb1e6. Its ZeroTier restart branch now recognizes the C wrapper's deliberate delegation to the lock-owning shell transaction.
+- USB storage #47535597685 on ec962 failed only because its checker still expected a C-level split stop/start. Current storage-checker-only commit updates that contract to assert checked selector → stop → disabled gate → optional start inside the FD-9 flock and checks the existing failure regression. Exact new-head USB storage run is required.
+- Process identity source fix `8118933795e185017cc58a12a822aac401709715`: same-PID exec changes between `/proc/PID/cmdline` reads now fail closed with UNKNOWN/EAGAIN. Exact Process lifecycle #47536397337 and Process inventory #47536397281 PASS; NVRAM audit #47536397300 PASS on 8118933.
+- XY-C1 #47536397383 on exact source SHA 8118933 remains IN_PROGRESS: production-input detector PASS, Build running, TRX verification and artifact upload pending. No L3 claim.
+- SSH dual-backend implementation `ec96288b1f03b37470b48d986419c348eb06081c`: dedicated SSH rollback #47535597438 PASS; Process umbrella #47535895339 PASS after source-check synchronization. ZeroTier lifecycle exact-head #47534696995 on fd80 PASS.
 
-## Current process identity work
+## Active checker synchronization
 
-- `proc_read_identity()` now preserves the first cmdline bytes and compares a second read before the final stat PID-generation check. An exec with unchanged PID, comm and starttime cannot inherit stale argv identity. The regression mutates argv on the second read and expects UNKNOWN/EAGAIN.
-- The new source is committed at `8118933795e185017cc58a12a822aac401709715`; Process host and inventory workflows PASS; no L3 claim until exact-source XY-C1 Build/TRX/artifact all pass.
+- The storage checker now verifies `restart_zerotier()` returns the shell command `zerotier.sh restart`, then inspects the shell action to ensure selector-read error preservation, stop error propagation, no start while disabled, exactly one start after successful stop, and operation-wide flock / FD-9 release.
+- The checker also verifies regression coverage for selector, stop and start failures. This is test-contract alignment only; no storage or ZeroTier product source changed.
 
-## First action for next session
+## First actions for next session
 
-1. Check the PID 1 notification workflow triggered by this commit and exact XY-C1 #47536397383.
-2. Inspect any first failing static assertion/job log and update only the stale contract, not production behavior.
-3. Continue a distinct, caller-backed P1 defect after exact statuses are classified. Keep backup read-only.
+1. Verify this commit is live on main; inspect the exact-head USB storage hotplug run and fix any new static/test failure from its first failing step.
+2. Re-poll XY-C1 #47536397383 for exact production SHA 8118933795e185017cc58a12a822aac401709715. L3 requires Build, TRX verification and artifact upload PASS on that same SHA.
+3. Continue a distinct caller-backed reliability issue while independent Actions run; preserve the frozen backup.
 
-## Rules
+## Commit discipline and limits
 
-- Complete blobs → one tree → one commit → fast-forward `main` with `force:false` and `expected_sha`. No force-push, branches/PRs or backup mutation.
-- PENDING is not PASS. Firmware L3 requires Build, TRX verification and artifact upload on one exact source SHA; physical-router L4 remains NOT VERIFIED.
+- Complete blobs → one tree → one commit → fast-forward `main` with `force:false` and `expected_sha`; no force-push, branches or PRs.
+- PENDING is not PASS. Firmware L3 is exact-SHA-specific; physical-router L4 remains NOT VERIFIED.
+
 
 ---
 

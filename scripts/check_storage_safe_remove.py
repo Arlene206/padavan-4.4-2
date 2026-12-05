@@ -139,6 +139,8 @@ mount_link_policy = read("trunk/user/rc/src/storage_nfs_export_policy.h")
 media_link_policy = read("trunk/user/rc/src/storage_media_link_policy.h")
 mount_link_policy_test = read("trunk/user/rc/src/tests/storage_nfs_export_policy.c")
 services = read("trunk/user/rc/src/services.c")
+zerotier_script = read("trunk/user/zerotier/zerotier.sh")
+zerotier_test = read("trunk/user/zerotier/tests/zerotier_lifecycle.sh")
 scutclient_script = read("trunk/user/scutclient/scripts/scutclient.sh")
 mentohust_script = read("trunk/user/mentohust/scripts/mentohust.sh")
 ttyd_script = read("trunk/user/ttyd/ttyd.sh")
@@ -1346,12 +1348,37 @@ require('return eval("/usr/bin/zerotier.sh","stop");' in zerotier_stop and
         "int stop_zerotier(void);" in rc_header,
         "ZeroTier stop must propagate launcher status")
 zerotier_restart = " ".join(body(services, "int restart_zerotier(void)").split())
-require("int stop_status = stop_zerotier();" in zerotier_restart and
-        "if (stop_status != 0)" in zerotier_restart and
-        "return stop_status;" in zerotier_restart and
-        zerotier_restart.count("return start_zerotier();") == 1 and
-        zerotier_restart.index("return stop_status;") < zerotier_restart.index("return start_zerotier();"),
-        "ZeroTier restart must gate replacement start and propagate both stop and start statuses")
+require('return eval("/usr/bin/zerotier.sh","restart");' in zerotier_restart and
+        "stop_zerotier()" not in zerotier_restart and
+        "start_zerotier()" not in zerotier_restart and
+        "int restart_zerotier(void);" in rc_header,
+        "ZeroTier C restart must delegate to the lock-scoped shell transaction")
+zerotier_locked_action = body(zerotier_script, "zerotier_lifecycle_locked_action()")
+zerotier_lock_run = body(zerotier_script, "zerotier_lifecycle_lock_run()")
+zerotier_lock_execute = body(zerotier_script, "zerotier_lifecycle_lock_execute()")
+zerotier_restart_action = zerotier_locked_action.split("restart)", 1)[1].split(";;", 1)[0]
+restart_order = (
+    zerotier_restart_action.index("zerotier_read_enable_state || return $?"),
+    zerotier_restart_action.index("if stop_zero; then :; else"),
+    zerotier_restart_action.index('[ "$zt_enable_value" = 1 ] || return 0'),
+    zerotier_restart_action.index("start_zero"),
+)
+require(restart_order == tuple(sorted(restart_order)) and
+        "zt_restart_stop_status=$?" in zerotier_restart_action and
+        'return "$zt_restart_stop_status"' in zerotier_restart_action and
+        zerotier_restart_action.count("start_zero") == 1,
+        "ZeroTier restart must check selector, preserve stop failure, and start only after successful stop")
+require('zerotier_lifecycle_lock_execute "$zt_lock_file" "$zt_wait_seconds" zerotier_lifecycle_locked_action "$zt_action"' in zerotier_lock_run and
+        "zerotier_lifecycle_lock_prepare" in zerotier_lock_run and
+        "flock -n 9" in zerotier_lock_execute and
+        'if "$@"; then zt_action_status=0; else zt_action_status=$?; fi' in zerotier_lock_execute and
+        "exec 9>&-" in zerotier_lock_execute,
+        "ZeroTier lifecycle action must remain inside the bounded operation lock")
+require("TEST_ZT_ENABLE_STATUS=19" in zerotier_test and
+        "TEST_ZT_STOP_STATUS=17" in zerotier_test and
+        "TEST_ZT_START_STATUS=23" in zerotier_test and
+        "ZeroTier restart selector, ordering or failure propagation regression" in zerotier_test,
+        "ZeroTier restart regression must cover selector, stop and start errors")
 require('record_service_stop_status(&stop_status, "ZeroTier", stop_zerotier())' in stop_all,
         "stop_services must aggregate ZeroTier stop status")
 
