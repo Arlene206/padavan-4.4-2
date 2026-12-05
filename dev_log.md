@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Fix newline encoding in SCUT auth-marker fixture
+
+- Exact SCUT run #47563632252 on 68bd6a2eac1d95874b2a6719be72eade18bb192e still failed at the forced re-auth scenario: the prior fix wrote the two-character literal `1\\n` because the test fixture printf format was over-escaped. The production marker validator correctly rejected its three-byte file (expected `1\\n` plus newline to be two bytes).
+- Correct the fixture to write one digit followed by a real newline, then set mode 600. No production change. Exact SCUT workflow rerun required.
+
 ## 2026-12-05 UTC — Restore trusted auth marker in forced re-auth regression
 
 - Exact SCUT watchdog run #47563481231 on 3fd4d0225941d704d9e2ec5cc097e88391d7257a passed shell syntax, then the new forced re-auth failure case returned 0 instead of 76. The previous authentication-marker negative test intentionally left the shared fixture at mode 666; `reset_watchcat_case()` resets config/logs but does not restore marker metadata, so the forced `auth("flag")` branch was not entered.
