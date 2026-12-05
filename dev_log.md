@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Align AliyunDrive deleted-executable source contract
+
+- The deleted-executable identity change replaced exact-inode-only assertions in procfs and pidof paths with a shared helper, but the static checker still asserted the removed direct comparisons. Updated it to require the helper at the initial and final procfs observations and during pidof validation, and to pin canonical path resolution in the successful-pidof path.
+- Checker-only follow-up; production and shell regression behavior are unchanged. Exact-head AliyunDrive lifecycle, Process inventory and XY-C1 checks remain required for source commit 704278f7e31fa397f014f07e0caaf4fcd1846892.
+
 ## 2026-12-05 UTC — Preserve AliyunDrive process identity after atomic executable replacement
 
 - Dropbear's exact-path ` (deleted)` fallback exposed a corresponding gap in AliyunDrive: both procfs enumeration and pidof-visible validation required the live device/inode of `/usr/bin/aliyundrive-webdav`. After an atomic firmware/package replacement, a still-running daemon keeps its old unlinked inode; if its comm is renamed, procfs reconciliation skipped it as ABSENT, while pidof-visible cases became UNKNOWN, preventing reliable stop and allowing a duplicate start through the false-negative path.

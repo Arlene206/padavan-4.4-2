@@ -268,7 +268,8 @@ require('pidof "$NAME"' in process_state and
         proc_exe_scan.index('ald_proc_actual_uid=$(stat -c %u') < proc_exe_scan.index('ald_proc_actual_exe=$(stat -L -c') and
         'ald_proc_comm_prefix' not in proc_exe_scan and
         'ald_proc_actual_exe=$(stat -L -c \'%d:%i\' "$ald_proc_dir/exe"' in proc_exe_scan and
-        '[ "$ald_proc_actual_exe" = "$ald_proc_expected_exe" ] || continue' in proc_exe_scan and
+        'ald_process_exe_identity_matches "$ald_proc_pid" "$ald_proc_actual_exe"' in proc_exe_scan and
+        'ald_process_exe_identity_matches "$ald_proc_pid" "$ald_proc_final_exe"' in proc_exe_scan and
         '[ "$ald_pid_starttime" = "$ald_proc_first_starttime" ] || return 2' in proc_exe_scan and
         'ald_proc_final_uid=$(stat -c %u "$ald_proc_dir" 2>/dev/null)' in proc_exe_scan and
         '[ "$ald_proc_final_uid" = "$ald_proc_actual_uid" ] || return 2' in proc_exe_scan and
@@ -284,7 +285,8 @@ require('pidof "$NAME"' in process_state and
         '[ "$ald_actual_uid" = "$ald_expected_uid" ] || return 2' in process_state and
         "stat -L -c '%d:%i' \"$ALD_BIN\"" in process_state and
         "stat -L -c '%d:%i' \"$ALD_PROC_ROOT/$ald_pid/exe\"" in process_state and
-        '[ "$ald_actual_exe" = "$ald_expected_exe" ] || return 2' in process_state and
+        'ald_expected_exe_path=$(readlink -f "$ALD_BIN" 2>/dev/null)' in process_state and
+        'ald_process_exe_identity_matches "$ald_pid" "$ald_actual_exe"' in process_state and
         '$ald_pid:$ald_actual_starttime' in process_state and
         'return 2' in process_state,
         "procfs fallback must bind same-UID candidates to executable inode and stable starttime regardless of comm")
