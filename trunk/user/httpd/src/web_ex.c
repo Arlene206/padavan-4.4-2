@@ -72,6 +72,7 @@
 #include "httpd_nvram_commit_policy.h"
 #include "httpd_auth_nvram_policy.h"
 #include "httpd_js_output_policy.h"
+#include "httpd_ddns_poll_policy.h"
 #include "httpd_html_output_policy.h"
 #include "httpd_json_output_policy.h"
 #include "dbapi.h"
@@ -722,14 +723,55 @@ ej_nvram_get_js(int eid, webs_t wp, int argc, char **argv)
 }
 
 static int
+httpd_nvram_set_temp_status(const char *name, const char *value)
+{
+	int write_result, saved_errno, status;
+
+	errno = 0;
+	write_result = nvram_set_temp(name, value);
+	saved_errno = errno;
+	status = httpd_nvram_write_status(write_result, saved_errno);
+	if (status != 0) {
+		errno = status;
+		logmessage("HTTPD",
+			   "NVRAM temporary write failed for %s (status=%d)",
+			   name ? name : "(null)", status);
+		return -1;
+	}
+	return 0;
+}
+
+static int
 ej_nvram_get_ddns(int eid, webs_t wp, int argc, char **argv)
 {
-	int ret = ej_nvram_get_js(eid, wp, argc, argv);
+	char *sid, *name, *value = NULL;
+	int read_result, saved_errno, status, should_clear;
 
-	if (!nvram_match("ddns_return_code", "ddns_query"))
-		nvram_set_temp("ddns_return_code", "");
+	if (ejArgs(argc, argv, "%s %s", &sid, &name) < 2) {
+		websError(wp, 400, "Insufficient args\\n");
+		return -1;
+	}
 
-	return ret;
+	errno = 0;
+	read_result = nvram_get_checked(name, &value);
+	saved_errno = errno;
+	status = httpd_ddns_poll_should_clear(read_result, saved_errno,
+					      value, &should_clear);
+	if (status != 0) {
+		errno = status;
+		logmessage("HTTPD",
+			   "DDNS result poll read failed for %s (status=%d)",
+			   name ? name : "(null)", status);
+		return -1;
+	}
+
+	write_js_string(wp, read_result == 1 ? value : "");
+	fflush(wp);
+
+	if (should_clear &&
+	    httpd_nvram_set_temp_status("ddns_return_code", "") != 0)
+		return -1;
+	return 0;
 }
 
 

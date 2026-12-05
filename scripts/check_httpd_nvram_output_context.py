@@ -10,6 +10,8 @@ WEB_SOURCE = Path("trunk/user/httpd/src/web_ex.c")
 RALINK_SOURCE = Path("trunk/user/httpd/src/ralink.c")
 HTML_POLICY = Path("trunk/user/httpd/src/httpd_html_output_policy.h")
 JSON_POLICY = Path("trunk/user/httpd/src/httpd_json_output_policy.h")
+DDNS_POLL_POLICY = Path("trunk/user/httpd/src/httpd_ddns_poll_policy.h")
+DDNS_POLL_TEST = Path("trunk/user/httpd/src/tests/httpd_ddns_poll_policy.c")
 AIDISK_SOURCE = Path("trunk/user/httpd/src/aidisk.c")
 DIRECT_POLICY = Path("trunk/user/httpd/src/httpd_direct_ej_policy.h")
 RAW_JS_ENDPOINTS = {"lan_clients.asp", "ajax_ddnscode.asp"}
@@ -145,7 +147,16 @@ def check_handler_wiring():
 
     assert "httpd_html_escape_byte(*c, escaped)" in generic
     assert "fwrite(escaped, 1, escaped_len, wp)" in generic
-    assert "ej_nvram_get_js(eid, wp, argc, argv)" in ddns
+    assert "nvram_get_checked(name, &value)" in ddns
+    assert "httpd_ddns_poll_should_clear(read_result, saved_errno," in ddns
+    assert 'httpd_nvram_set_temp_status("ddns_return_code", "")' in ddns
+    assert 'nvram_match("ddns_return_code", "ddns_query")' not in ddns
+    ddns_policy = DDNS_POLL_POLICY.read_text(encoding="utf-8")
+    ddns_test = DDNS_POLL_TEST.read_text(encoding="utf-8")
+    assert "if (read_result < 0)" in ddns_policy
+    assert 'strcmp(value, "ddns_query") != 0' in ddns_policy
+    assert "test_read_errors_preserve_result_and_errno" in ddns_test
+    assert "test_pending_result_is_not_cleared" in ddns_test
     assert '{ "nvram_get_js", ej_nvram_get_js}' in source
     assert '{ "nvram_get_js", HTTPD_DIRECT_EJ_ESCAPED_OUTPUT }' in direct_policy
     assert 'entity = "&#39;"' in html_policy
