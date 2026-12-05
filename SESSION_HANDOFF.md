@@ -2,22 +2,23 @@
 
 ## Current repository state
 
-- Main before this change: `f3e10f5ea7a1a594001575461db37d7d40ee2487`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
-- RAETH PHY Device Tree validation is source-complete through `f3e10f5`: four external SGMII/RGMII AN reads now preserve read errors and validate five-bit addresses; parser/probe failure propagation is checked. The f3 Switch CLI run #47540936975 and AI handoff #47540936925 passed on exact SHA, as did MiniUPnP UDP/NFQUEUE/select #47540937333/#47540936980/#47540936994 and 802.1x #47540937037.
-- The 1feb unsigned MDIO bit mask exact XY-C1 #47539630542 later completed SUCCESS; the earlier 7e362 and 66687 source firmware runs #47538309025 and #47539011261 also completed SUCCESS with Build/TRX/artifact. These are separate source SHAs. Physical-router L4 is still unverified.
-- Older e544 XY-C1 #47540581297 was still IN_PROGRESS at the last poll (Build running, TRX/artifact pending). That run covers PHY DT source before checker-only changes; poll if useful, but the new external PHY identity fix will trigger another firmware workflow.
+- Main before the checker correction: `8ba6cc4a860cc12a5571016148449b52f825ddc0`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
+- The source fix corrects two faults in the Marvell/VTSS PHY detectors: their status test had inverted the zero-on-success MDIO callback, and GE2 detection incorrectly keyed address choice only on the GE1 auto-negotiation flag. Shared policy selects address by the explicit GE argument and publishes a match only after both ID-register reads succeed.
+- A review of the first generated checker diff found a stale contract reference to an intermediate static helper that was not retained, and test assertions were bound to the wrong test file variable. The correction removes that nonexistent-helper extraction and binds identity regressions to `ra_switch_mdio_policy.c`. This is a checker-only fix; Actions remain the authority.
+- On exact source SHA `f3e10f5ea7a1a594001575461db37d7d40ee2487`, Switch CLI #47540936975 and AI handoff #47540936925 PASS, as did MiniUPnP UDP/NFQUEUE/select #47540937333/#47540936980/#47540936994 and 802.1x #47540937037. PHY Device Tree source tests/static contracts are green on that SHA.
+- XY-C1 #47540581297 for prior source `e5446126e9d4523156f36548ddd88d93d7c73c3c` was still Build-in-progress with TRX/artifact pending at last poll. New source SHA 8ba triggers its own firmware build. Earlier firmware L3 successes on 7e362, 66687 and 1feb are SHA-specific. Physical-router L4 remains unverified.
 
-## Active source defect being fixed
+## Active defect
 
-- `is_marvell_gigaphy(int ge)` and `is_vtss_gigaphy(int ge)` had inverted status tests: `ra_switch_mdio_read()` returns 0 on success and `-EIO` on failure, but code used `if (!read()) return -EIO`. Successful reads were therefore misreported as I/O failures; actual failures could be treated as no-match.
-- Both functions also ignored their `ge` parameter and chose the address by testing only `GE1_RGMII_AN`, so when both links were configured for AN, detection for GE2 could read GE1's address.
-- Fix in progress: shared testable policy selects PHY address from GE 1/2, performs both ID reads with checked status, leaves match false on error, and distinguishes non-match from transport failure. Marvell/VTSS wrappers return the normalized I/O error or 0/1 match result. Regression covers distinct GE addresses, both ID words, first/second read errors, positive error normalization, invalid GE and null callbacks. Exact-head Actions pending.
+- `is_marvell_gigaphy(int ge)` / `is_vtss_gigaphy(int ge)` previously inverted MDIO status handling and ignored `ge` when choosing the external PHY address.
+- Production now routes both functions through `ra_switch_mdio_match_phy_id()`, which checks GE=1/2, calls `ra_switch_mdio_read_checked()` for Clause-22 ID registers 2 and 3, propagates errors and only publishes an exact two-word match after both reads succeed. Regressions cover both distinct GE addresses, match/non-match, first and second read errors, positive-status normalization and invalid inputs.
+- Checker-only correction now binds test names to the actual `ra_switch_mdio_policy.c` source and no longer extracts a helper that does not exist. Exact-head checks for the updated detector and checker still pending.
 
 ## First actions for next session
 
-1. Verify this external PHY identity fix is live and inspect exact-head Switch CLI host tests/static source contract.
-2. Poll XY-C1 Build, TRX verification and artifact upload for this exact source SHA; do not infer L3 from older source SHAs.
-3. Continue a distinct caller-backed RAETH PHY or network reliability defect without repeating closed parser, rollback, Samba or MDIO high-bit work.
+1. Verify checker correction is live and inspect exact-head Switch CLI and AI documentation runs.
+2. Poll XY-C1 production Build, TRX and artifact for source SHA 8ba; all three must pass on that exact SHA before claiming firmware L3.
+3. Continue another distinct caller-backed MTK PHY/network reliability issue only after current checks close.
 
 ## Commit discipline
 

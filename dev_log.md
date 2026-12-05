@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Bind external PHY identity checker to the actual test fixture
+
+- Review after commit `8ba6cc4a860cc12a5571016148449b52f825ddc0` found that the new checker attempted to extract an intermediate `ra_switch_detect_phy_id()` helper that was not kept in production, and looked for the added identity tests in the unrelated `mii_mgr_indirect_policy.c` variable.
+- Remove the stale helper extraction and bind the three identity test contracts to `tests/ra_switch_mdio_policy.c`. Structural validation now checks both production detector bodies and the shared policy directly; Actions on the corrected checker commit remain pending.
+
 ## 2026-12-05 UTC — Correct external Marvell/VTSS PHY identity detection
 
 - `ra_switch_mdio_read()` returns zero on success and `-EIO` on failure, but `is_marvell_gigaphy()` / `is_vtss_gigaphy()` used `if (!read()) return -EIO`, inverting the result: healthy reads aborted detection while I/O failures could fall through as a non-match.
