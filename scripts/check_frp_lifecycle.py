@@ -322,9 +322,11 @@ for marker in (
     "Partial startup times out",
     "wrong-config process is not alive FRPC",
     "argv-matching impostor executable is not FRPC",
-    "FRP identical-command PID reuse is rejected before signalling: PASS",
 ):
     require(marker in test, f"missing asynchronous lifecycle regression: {marker}")
+
+require("FRP identical-command PID reuse is rejected before signalling: PASS" in stop_test,
+        "FRP stop regression must prove PID-generation reuse is rejected before signalling")
 
 paths = (
     ".github/workflows/frp-lifecycle.yml",
