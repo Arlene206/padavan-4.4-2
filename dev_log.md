@@ -1,3 +1,14 @@
+## 2026-12-05 UTC — Repair disabled-radio manual OFF and persisted wireless no-op reconciliation
+
+- Product parent SHA: `188031d6a335c6f630cef98ed1bd73b35592d57f`; current source checkpoint: `c721b71fa7e7e4d922b34f387b7be8e1fe9ab73e`.
+- `2f685ba06c4d5bb6d328dfaa18ae8c835776fe36` separates the manual radio target's NVRAM-write decision from hardware apply, so an already-persisted `radio_x` target still reconciles the runtime radio. `cb58d057103098607f7c15989748e438becc6dd7` applies the same rule to guest-VIF enable/disable, including teardown when the persisted guest flag is already OFF.
+- `c721b71fa7e7e4d922b34f387b7be8e1fe9ab73e` fixes a concrete manual-toggle edge: `radio_x=0` must block OFF→ON, but must not short-circuit a request to turn OFF hardware that is still ON. The checked control result is normalized while negative errno is preserved. Added `test_disabled_manual_toggle_can_reconcile_power_off` and corresponding workflow source-contract assertions.
+- Checker-only commits `4d83970b64a400f10430a0a315a6df47bfa15a1f` and `a150386951bbe21fee5cc516d87248d23a43809d` update manual-radio and guest-VIF source assertions to match separate `should_write`/`should_apply` semantics. Earlier failures were stale source-contract expectations; exact-head a150 wireless-radio run #47481455603 then passed.
+- Exact-head c721 Actions passed: wireless radio #47481534801; watchdog #47481534895; wireless restart marker #47481534841; process inventory #47481534800 and process-lifecycle inventory #47481534927; USB modem #47481534896; iNIC #47481534913; AP/router #47481534936; HTTPD #47481534834; AI handoff #47481534882; workflow-size guard #47481534904.
+- Exact-head c721 XY-C1 #47481534938 / job #145553403061: Build XY-C1 IN_PROGRESS; TRX and artifact upload PENDING. NVRAM audit #47481535144 / job #145553403773: IN_PROGRESS. Physical router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Checkpoint current WAN/PPP, wireless and storage checker state
 
 - Parent source/checker SHA: 27d77c9604e19ed9a28ed0a91af81967e51da927.

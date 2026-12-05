@@ -4,34 +4,33 @@ Continue autonomous main-only development with caller-backed source fixes, focus
 
 ## Current repository state
 
-- Main baseline: 27d77c9604e19ed9a28ed0a91af81967e51da927. Frozen backup/pre-plugin-overhaul-2026-11-14 is read-only at 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- This batch covers checked WAN/firewall selectors, checked PPPoE bridge-relay and PPP-daemon interface selection, coherent PPPoE credentials/options/interface capture, IPTV fallback preservation when a valid VLAN exists, and a manual-wireless control-result false-error fix. The 14-commit development chain after 9ec10cabe5c09ac9528559d528e86b3e5dec66b3 is recorded in dev_log.md.
-- Latest commit 27d77c9604e19ed9a28ed0a91af81967e51da927 changes only scripts/check_storage_safe_remove.py: the source guard now checks restart_iptv_locked()'s checked MAN snapshot, bridge/VLAN handling, post-bridge fallback guard and status aggregation. Product source did not change in this commit.
-- PPPoE relay uses the status-bearing NVRAM ifname reader and validated snapshot. PPPoE daemon launch captures ifname in the same coherent transaction as credentials/options and validates it before session teardown, generation changes or options-file publication. A regression mutates fake NVRAM eth0 to eth1 mid-transaction and proves the captured value remains eth0.
-- Shared wan_ifname_snapshot_status() preserves read/close errors before interface-token validation. IPTV restart retains a valid existing VLAN if MAN fallback read fails; if fallback is required after bridge setup, it fails closed before proxy launch.
-- Manual radio change treats control_radio_* result 0 as successful no-op after the requested radio_x target is persisted; negative errors are preserved and notification snapshot semantics remain separate.
-- Physical router validation has not been performed; hardware/wireless L4 remains NOT VERIFIED.
+- Main at this checkpoint: `c721b71fa7e7e4d922b34f387b7be8e1fe9ab73e` (`fix(wireless): keep disabled radios switch-off capable`). Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Recent wireless chain after the prior WAN/PPP/storage checkpoint: `2f685ba06c4d5bb6d328dfaa18ae8c835776fe36` makes manual radio enable/disable reconcile runtime hardware even when the persisted `radio_x` already equals the request; `cb58d057103098607f7c15989748e438becc6dd7` applies the same separate-write/apply plan to guest VIF control; `c721b71fa7e7e4d922b34f387b7be8e1fe9ab73e` fixes a disabled radio's manual toggle path so an already-powered radio can still be switched OFF while disabled radios cannot transition OFF→ON.
+- `wireless_radio_manual_change_plan_status()` separates whether NVRAM must be written from whether hardware/VIF state must be reconciled. Regression coverage checks persisted no-op enable/disable plans. `wireless_radio_manual_toggle_result()` accepts successful control results (0=no-op, 1=changed), preserves negative errno, rejects invalid positive results, and enforces the disabled-band OFF→ON gate.
+- Checker follow-ups `4d83970b64a400f10430a0a315a6df47bfa15a1f` and `a150386951bbe21fee5cc516d87248d23a43809d` align GPIO/manual-radio and guest-VIF source contracts with the new reconciliation plan. They are CI-only changes.
+- Physical router/wireless L4 validation has not been performed. Do not equate host policy tests or a cross-build with on-device validation.
 
 ## Active task
 
-1. Poll exact-head XY-C1 #47478275319 for SHA 27d77c9604e19ed9a28ed0a91af81967e51da927, job #145542820824. At last check the job had started but input detection, Build XY-C1, TRX verification and artifact upload had not yet reported. Require all to pass on this exact SHA before claiming L3.
-2. Poll USB storage hotplug stability #47478275382, job #145542821131, on the same SHA; inspect its exact log if it fails.
-3. After these workflows finish, continue a new caller-backed P1 network/wireless/storage issue. Do not repeat completed WAN/PPP snapshots, firewall selector work or manual-radio no-op fix.
+1. Poll exact-head XY-C1 run [#47481534938](https://github.com/Arlene206/padavan-4.4-2/actions/runs/47481534938), job `145553403061`, for SHA `c721b71fa7e7e4d922b34f387b7be8e1fe9ab73e`. At last check all host regressions, production-input detection and prerequisites passed; `Build XY-C1` was IN_PROGRESS; TRX verification and artifact upload were still PENDING. Require Build, TRX verification and artifact upload to complete successfully before claiming firmware L3.
+2. Poll exact-head NVRAM transaction-boundary audit [#47481535144](https://github.com/Arlene206/padavan-4.4-2/actions/runs/47481535144), job `145553403773`; it was IN_PROGRESS at last check.
+3. Other exact-head `c721b71fa7e7e4d922b34f387b7be8e1fe9ab73e` Actions confirmed PASS: Wireless radio #47481534801; watchdog signal lifecycle #47481534895; wireless restart NVRAM marker #47481534841; process inventory #47481534800; process-lifecycle inventory #47481534927; USB modem identity #47481534896; iNIC signal lifecycle #47481534913; AP/router checked-consumer #47481534936; HTTPD security #47481534834; AI handoff docs #47481534882; workflow-size guard #47481534904. Continue with a new caller-backed P1 issue after the two pending checks are resolved; do not repeat the recent radio/guest no-op fixes.
+4. If any exact-head action fails, inspect its exact job log and repair only the concrete defect. Do not weaken source contracts or firmware production-input detection.
 
 ## Verification boundary
 
-- Exact SHA 2b34d98e2c87b401aa7ee77065a73ead756b557f: Wireless radio #47477925297 PASS; WAN route #47477925419 PASS; process inventory #47477925306 PASS; NVRAM transaction audit #47477925359 PASS; WAN DHCP #47477925304 PASS; Firewall Startup #47477925299 PASS; AI handoff #47477924918 PASS; workflow-size guard #47477925332 PASS.
-- Other exact-head successes on 2b34 include HTTPD #47477925142, EEPROM MTD #47477925315, DNSMasq #47477925341, AP/router #47477925325, router-mode NVRAM #47477925289, runtime NVRAM reset #47477925237, WAN gateway ARP #47477925298, watchdog #47477924972, NFS #47477925198, Samba #47477925328 and USB modem #47477924846, plus focused lifecycle/configuration checks.
-- Current SHA 27d77c9 changes only the storage checker. XY-C1 #47478275319 and USB storage #47478275382 were IN_PROGRESS at the last poll. Do not transfer ancestor build results to this SHA.
-- Physical wireless/router L4: NOT VERIFIED.
+- Exact SHA `c721b71fa7e7e4d922b34f387b7be8e1fe9ab73e`: wireless-radio regression passed, including the new disabled-radio manual OFF policy and test. Watchdog, wireless restart marker, process inventories, USB modem, iNIC, AP/router, HTTPD, AI-handoff and workflow-size actions also passed.
+- Exact SHA `c721b71fa7e7e4d922b34f387b7be8e1fe9ab73e`: XY-C1 firmware build remains IN_PROGRESS at last poll; TRX verification and artifact upload have not yet run. NVRAM audit remains IN_PROGRESS. No L3 firmware claim until those exact-head results are complete.
+- Exact SHA `a150386951bbe21fee5cc516d87248d23a43809d`: XY-C1 workflow #47481455571 completed success, but Build XY-C1, TRX verification and artifact upload were all SKIPPED because no production firmware inputs changed; this is host-only validation, not L3.
+- Physical router/wireless L4: NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
-Every session MUST perform a handoff checkpoint before ending, including comparison of live main, frozen backup, exact-head Actions, current source/test baseline, validation gaps and the next precise action. The checkpoint is mandatory; a document edit is conditional. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If the next-session facts and first action remain accurate, state that the checkpoint was completed without editing or committing; do not create routine snapshot archives.
+Every session MUST perform a handoff checkpoint before ending, including comparison of live main, frozen backup, exact-head Actions, current source/test baseline, validation gaps and the next precise action. The checkpoint is mandatory; a document edit is conditional. Do not create routine snapshot archives when no facts changed.
 
 ## Exact first action for the next GPT
 
-Fetch live refs and poll XY-C1 #47478275319 (head SHA 27d77c9604e19ed9a28ed0a91af81967e51da927), job #145542820824, then USB storage hotplug #47478275382, job #145542821131. For XY-C1 confirm input detection, Build XY-C1, TRX verification and artifact upload. If either fails, inspect the exact job log and repair the concrete issue without weakening production-input or safety checks. Then continue a new caller-backed P1 issue; keep the backup immutable and hardware/router L4 marked NOT VERIFIED.
+Fetch live refs and poll XY-C1 #47481534938 (head SHA `c721b71fa7e7e4d922b34f387b7be8e1fe9ab73e`, job #145553403061) and NVRAM audit #47481535144 (same SHA, job #145553403773). For XY-C1 confirm Build XY-C1, Verify TRX output and artifact upload all PASS. If either action fails, inspect the exact job log and repair the concrete defect. Then resume a new caller-backed P1 issue while keeping the backup immutable and hardware/router L4 marked NOT VERIFIED.
 
 ## Historical note
 
