@@ -93,7 +93,7 @@ def main() -> None:
     ring_start = proc_source.index("int get_ring_usage(int mode, int i)")
     ring_end = proc_source.index("void dump_reg(struct seq_file *s)", ring_start)
     ring_usage = proc_source[ring_start:ring_end]
-    rx_branch = ring_usage.split("\\n\\tswitch (i)", 1)[0]
+    rx_branch = ring_usage.split("switch (i)", 1)[0]
     rx_pointer_guard = "if (!rxring || !num_rx_desc"
     rx_descriptor_read = "rxring[rx_drx_idx].rxd_info2.DDONE_bit"
     assert rx_pointer_guard in rx_branch, (

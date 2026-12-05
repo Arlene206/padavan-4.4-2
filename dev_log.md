@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Make the RX diagnostic source check branch-bounded
+
+- Tightened the new RAETH NULL-ring regression's source extraction to split directly at the RX/TX switch, avoiding an over-escaped newline delimiter that would have included the TX branch in the inspected text. The test now explicitly scopes the `!rxring` requirement and descriptor-read ordering to the RX branch itself.
+- Revalidate on the new exact source SHA; no PASS is inferred from the previous broad-scope assertion.
+
 ## 2026-12-05 UTC — Guard the RX diagnostic against an uninitialized ring base
 
 - RAETH `get_ring_usage(mode=2)` validated descriptor count and CALC/DRX indices before reading DDONE, but unlike the TX diagnostic branch it did not validate the descriptor base pointer itself. If the RX base register is zero or the ring is not initialized while the count remains nonzero, reading `rxring[rx_drx_idx]` can dereference address zero from the diagnostic proc path.
