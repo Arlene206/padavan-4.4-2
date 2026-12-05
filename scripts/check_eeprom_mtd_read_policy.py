@@ -249,6 +249,7 @@ def main() -> None:
     assert "andValue &= EE_Value[i];" in txbf_phase_response
     assert "if (andValue == 0xFFFF)" in txbf_phase_response
     assert "EfuseStat = FALSE;" in txbf_phase_response
+    assert re.search(r"#if\\s+defined\\s*\\(BOARD_RM2100\\)\\s*\\|\\|\\s*defined\\s*\\(BOARD_R2100\\).*?#define\\s+OFFSET_TXBF_PARA\\s+0x81A0.*?#else.*?#define\\s+OFFSET_TXBF_PARA\\s+0x01A0", ralink_priv, re.DOTALL)
     assert "eeprom_factory_txbf_should_enable" in policy
     assert txbf.count("flash_mtd_read(") == 1
     assert "0x81A0" not in txbf
@@ -340,6 +341,12 @@ def main() -> None:
     assert "Compile and run atomic EEPROM file publication regression" in workflow
     for path in ("trunk/user/rc/src/ralink_config_file.h",
                  "trunk/user/rc/src/tests/ralink_config_file.c"):
+        assert push_paths.count(path) == 1 and pull_paths.count(path) == 1
+
+    for path in ("trunk/user/rc/src/common_ex.c",
+                 "trunk/user/shared/src/include/ralink_priv.h",
+                 "trunk/linux-4.4.x/drivers/net/wireless/mediatek/mt76x2/common/cmm_txbf.c",
+                 "trunk/linux-4.4.x/drivers/net/wireless/mediatek/mt76x2/common/cmm_txbf_cal.c"):
         assert push_paths.count(path) == 1 and pull_paths.count(path) == 1
 
     print("shared MTD exact-read and NAND logical read/write bad-block mapping contracts: PASS")
