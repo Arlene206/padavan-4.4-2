@@ -10,6 +10,8 @@ on:
       - "trunk/linux-4.4.x/drivers/net/wireless/mediatek/mt76x2/common/cmm_txbf.c"
       - "trunk/linux-4.4.x/drivers/net/wireless/mediatek/mt76x2/common/cmm_txbf_cal.c"
       - "trunk/user/rc/src/common_ex.c"
+      - "trunk/user/shared/src/rtutils.c"
+      - "trunk/user/shared/src/wlan_nvram_write_policy.h"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/ralink.c"

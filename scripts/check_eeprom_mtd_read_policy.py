@@ -11,6 +11,8 @@ POLICY = ROOT / "trunk/user/rc/src/eeprom_mtd_read_policy.h"
 RC_SOURCE = ROOT / "trunk/user/rc/src/rc.c"
 RC_HEADER = ROOT / "trunk/user/rc/src/rc.h"
 RALINK_SOURCE = ROOT / "trunk/user/rc/src/ralink.c"
+RTUTILS_SOURCE = ROOT / "trunk/user/shared/src/rtutils.c"
+WLAN_NVRAM_WRITE_POLICY = ROOT / "trunk/user/shared/src/wlan_nvram_write_policy.h"
 MTD_SOURCE = ROOT / "trunk/user/shared/src/flash_mtd.c"
 MTD_POLICY = ROOT / "trunk/user/shared/src/flash_mtd_read_status_policy.h"
 MTD_BAD_BLOCK_POLICY = ROOT / "trunk/user/shared/src/flash_mtd_bad_block_policy.h"
@@ -45,6 +47,8 @@ def main() -> None:
     rc_source = RC_SOURCE.read_text(encoding="utf-8")
     rc_header = RC_HEADER.read_text(encoding="utf-8")
     ralink_source = RALINK_SOURCE.read_text(encoding="utf-8")
+    rtutils_source = RTUTILS_SOURCE.read_text(encoding="utf-8")
+    wlan_nvram_write_policy = WLAN_NVRAM_WRITE_POLICY.read_text(encoding="utf-8")
     mtd_source = MTD_SOURCE.read_text(encoding="utf-8")
     mtd_policy = MTD_POLICY.read_text(encoding="utf-8")
     mtd_bad_block_policy = MTD_BAD_BLOCK_POLICY.read_text(encoding="utf-8")
@@ -266,6 +270,33 @@ def main() -> None:
     write_failure = txbf.index("if (i_ret != 0)", publication)
     failure_return = txbf.index("return i_ret;", write_failure)
     assert factory_read < factory_offset < calibration_gate < publication < write_failure < failure_return
+    # The factory result is the 5 GHz NVRAM enable gate consumed by the
+    # configuration generator; pin the unit-to-prefix mapping end to end.
+    txbf_setter = function_body(rtutils_source, "nvram_wlan_set_int_status(")
+    assert "wlan_nvram_write_int_status(is_aband, param, value" in txbf_setter
+    assert 'is_aband ? "wl" : "rt"' in wlan_nvram_write_policy
+    assert 'snprintf(destination, destination_size, "%s_%s"' in wlan_nvram_write_policy
+
+    auth_snapshot = function_body(
+        ralink_source, "ralink_config_auth_snapshot_status("
+    )
+    auth_snapshot_compact = "".join(auth_snapshot.split())
+    assert (
+        'ralink_config_snapshot_int_default(&transaction,"wl_txbf_en",0,&snapshot->txbf_en)'
+        in auth_snapshot_compact
+    )
+    assert (
+        "ralink_config_txbf_resolve(snapshot->txbf,snapshot->txbf_en,&snapshot->txbf_enabled)"
+        in auth_snapshot_compact
+    )
+    txbf_output_start = ralink_source.index("// ITxBfEn")
+    txbf_output_end = ralink_source.index("//AccessPolicy0", txbf_output_start)
+    txbf_output = "".join(ralink_source[txbf_output_start:txbf_output_end].split())
+    assert "auth_snapshot.txbf_enabled" in txbf_output
+    assert txbf_output.count("auth_snapshot.txbf_enabled") == 3
+    assert 'ITxBfEn=%d\\n' in txbf_output
+    assert 'ETxBfEnCond=%d\\n' in txbf_output
+    assert 'ITxBfEnCond=%d\\n' in txbf_output
     txbf_tests = (ROOT / "trunk/user/rc/src/tests/eeprom_mtd_read_policy.c").read_text()
     for token in ("test_factory_mac_rejects_multicast_and_zero_addresses",
                   "test_factory_country_code_requires_two_ascii_letters",
