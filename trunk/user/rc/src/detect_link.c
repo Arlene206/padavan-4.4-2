@@ -72,7 +72,7 @@ static int dl_status_wan_nvram_old = -1;
 static int dl_status_wan_nvram_error = 0;
 static int dl_post_wan_script_pending = 0;
 static int dl_post_wan_pending_status = 0;
-static int dl_post_wan_snapshot_error = 0;
+static int dl_post_wan_dispatch_error = 0;
 static int dl_status_lan = 0;
 static int dl_status_lan_old = 0;
 static int dl_status_wisp = 0;
@@ -157,11 +157,28 @@ dl_dispatch_post_wan_script_if_pending(void)
 {
 	const char *script_postw = SCRIPT_POST_WAN;
 	char ifname_value[16], wan_ifname[16], wan_addr[16];
-	int status;
+	int script_exists = 0, status;
 
 	if (!dl_post_wan_script_pending)
 		return;
-	if (!check_if_file_exist(script_postw)) {
+
+	/* An inspection error is not proof that the optional hook is absent. */
+	status = check_if_file_exist_status(script_postw, &script_exists);
+	if (status != 0) {
+		status = detect_link_post_wan_script_completion_status(
+			status, &dl_post_wan_script_pending);
+		if (dl_post_wan_dispatch_error != status)
+			logmessage("detect_link",
+				   "cannot inspect post-WAN hook before dispatch (status=%d)",
+				   status);
+		dl_post_wan_dispatch_error = status;
+		return;
+	}
+	if (!script_exists) {
+		if (dl_post_wan_dispatch_error != 0)
+			logmessage("detect_link",
+				   "post-WAN hook inspection recovered; no hook is configured");
+		dl_post_wan_dispatch_error = 0;
 		(void)detect_link_post_wan_script_completion_status(
 			0, &dl_post_wan_script_pending);
 		return;
@@ -178,18 +195,18 @@ dl_dispatch_post_wan_script_if_pending(void)
 	if (status != 0) {
 		status = detect_link_post_wan_script_completion_status(
 			status, &dl_post_wan_script_pending);
-		if (dl_post_wan_snapshot_error != status)
+		if (dl_post_wan_dispatch_error != status)
 			logmessage("detect_link",
 				   "cannot dispatch post-WAN hook: checked interface/address snapshot failed (status=%d)",
 				   status);
-		dl_post_wan_snapshot_error = status;
+		dl_post_wan_dispatch_error = status;
 		return;
 	}
 
-	if (dl_post_wan_snapshot_error != 0)
+	if (dl_post_wan_dispatch_error != 0)
 		logmessage("detect_link",
-			   "post-WAN hook interface/address snapshot recovered");
-	dl_post_wan_snapshot_error = 0;
+			   "post-WAN hook prerequisites recovered");
+	dl_post_wan_dispatch_error = 0;
 	if (!is_valid_ipv4(wan_addr))
 		snprintf(wan_addr, sizeof(wan_addr), "0.0.0.0");
 

@@ -175,6 +175,7 @@ jobs:
           post_wan = body(detect, "dl_dispatch_post_wan_script_if_pending(void)")
           post_wan_compact = "".join(post_wan.split())
           post_wan_markers = (
+              "check_if_file_exist_status(script_postw,&script_exists)",
               'get_wan_unit_value_copy_status(0,"ifname",ifname_value,sizeof(ifname_value))',
               "wan_ifname_snapshot_status(0,ifname_value,wan_ifname,sizeof(wan_ifname))",
               'get_wan_unit_value_copy_status(0,"ipaddr",wan_addr,sizeof(wan_addr))',
@@ -186,6 +187,7 @@ jobs:
           assert post_wan_positions == sorted(post_wan_positions)
           assert "get_man_ifname(" not in post_wan
           assert "get_wan_unit_value(" not in post_wan
+          assert "check_if_file_exist(" not in post_wan
           assert "detect_link_post_wan_script_completion_status(" in post_wan
           assert "wan_ifname_snapshot_status(" in wan_ifname_policy
           assert "test_post_wan_interface_snapshot_fails_closed" in (rc / "tests/detect_link_nvram_policy.c").read_text()
