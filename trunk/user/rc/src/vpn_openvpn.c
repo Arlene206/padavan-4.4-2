@@ -2041,16 +2041,10 @@ openvpn_server_lease_update(const char *path, int is_add,
 	struct stat source_stat;
 
 	staged_path[0] = '\0';
-	if (!path || !path[0] || !ifname || (is_add && !ifname[0]) ||
-	    !peer_addr_l || !peer_addr_l[0] || !peer_addr_r || !peer_addr_r[0] ||
-	    !common_name || !common_name[0] ||
-	    (ifname[0] && (strlen(ifname) >= 16 ||
-			   strpbrk(ifname, " \t\r\n"))) ||
-	    strlen(peer_addr_l) >= 64 || strlen(peer_addr_r) >= 64 ||
-	    strlen(common_name) >= 64 ||
-	    strpbrk(peer_addr_l, " \t\r\n") ||
-	    strpbrk(peer_addr_r, " \t\r\n") ||
-	    strpbrk(common_name, "\r\n")) {
+	if (!path || !path[0] ||
+	    !openvpn_server_lease_callback_values_valid(ifname, peer_addr_l,
+							peer_addr_r, common_name,
+							is_add)) {
 		errno = EINVAL;
 		return -1;
 	}
@@ -2146,6 +2140,12 @@ on_server_client_connect(int is_tun)
 #endif
 	if (strlen(dev_ifname) == 0 && is_tun >= 0)
 		dev_ifname = (is_tun) ? IFNAME_SERVER_TUN : IFNAME_SERVER_TAP;
+	if (!openvpn_server_lease_callback_values_valid(dev_ifname, peer_addr_l,
+							 peer_addr_r, common_name, 1)) {
+		logmessage(SERVER_LOG_NAME,
+			   "rejecting OpenVPN connect callback with invalid peer identity");
+		return;
+	}
 	logmessage(SERVER_LOG_NAME, "peer %s (%s) connected - local IP: %s",
 		peer_addr_r, common_name, peer_addr_l);
 	lease_status = openvpn_server_lease_update(VPN_SERVER_LEASE_FILE, 1, dev_ifname,
@@ -2184,6 +2184,12 @@ on_server_client_disconnect(int is_tun)
 #endif
 	if (strlen(dev_ifname) == 0 && is_tun >= 0)
 		dev_ifname = (is_tun) ? IFNAME_SERVER_TUN : IFNAME_SERVER_TAP;
+	if (!openvpn_server_lease_callback_values_valid(dev_ifname, peer_addr_l,
+							 peer_addr_r, common_name, 0)) {
+		logmessage(SERVER_LOG_NAME,
+			   "rejecting OpenVPN disconnect callback with invalid peer identity");
+		return;
+	}
 	logmessage(SERVER_LOG_NAME, "peer %s (%s) disconnected, sent: %llu KB, received: %llu KB",
 		peer_addr_r, common_name, llsent / 1024, llrecv / 1024);
 	lease_status = openvpn_server_lease_update(VPN_SERVER_LEASE_FILE, 0, dev_ifname,

@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Reject malformed OpenVPN peer identities before lease publication
+
+- OpenVPN's shared lease writer previously rejected CR/LF but accepted tabs and other control bytes, plus leading/trailing spaces in certificate Common Names. Its scanf-based reader also collapsed leading whitespace. The resulting row could not be parsed consistently by the PPP lease cleanup path, leaving stop-time firewall/route cleanup blocked by a malformed shared inventory.
+- Added a bounded 63-byte peer-name validator matching PPP's printable, no-edge-space grammar; strict token checks for interface/address fields; and a parser that preserves the identity bytes rather than normalizing whitespace. OpenVPN connect/disconnect callbacks now reject malformed identity tuples before logging or invoking user hooks.
+- Added GNU89/ASan/UBSan regressions for maximum-length names, edge spaces, tabs/control bytes, malformed row parsing, failed-copy non-publication, and optional device identity on disconnect. Wired the test into both push and pull-request VPN workflow filters and its job; exact-head Actions pending.
+
 ## 2026-12-05 UTC — Clear both VLAN snapshot words after partial MDIO reads
 
 - `mtk_esw_vlan_entry_snapshot()` passed VAWD output pointers directly to the injected MDIO reader. If a reader wrote a partial value and then returned an error, the VAWD1 error path exposed that partial word; the VAWD2 error path cleared VAWD1 but left partial VAWD2 visible. The tuple contract is all-or-nothing even though callers also receive a failure status.

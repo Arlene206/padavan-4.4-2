@@ -3,27 +3,150 @@
 
 #include <errno.h>
 #include <stdio.h>
+#include <stddef.h>
 #include <limits.h>
 #include <sys/types.h>
 #include <string.h>
 
 static inline int
+openvpn_server_lease_field_token_valid(const char *value, size_t capacity)
+{
+	size_t i;
+
+	if (!value || capacity == 0)
+		return 0;
+	for (i = 0; i < capacity; ++i) {
+		unsigned char ch = (unsigned char)value[i];
+
+		if (ch == '\0')
+			return i != 0;
+		if (ch <= 0x20 || ch == 0x7f)
+			return 0;
+	}
+	return 0;
+}
+
+static inline int
+openvpn_server_lease_peer_name_span_valid(const char *peer_name, size_t length)
+{
+	size_t i;
+
+	if (!peer_name || length == 0 || length >= 64 ||
+	    peer_name[0] == ' ' || peer_name[length - 1] == ' ')
+		return 0;
+	for (i = 0; i < length; ++i) {
+		unsigned char ch = (unsigned char)peer_name[i];
+
+		if (ch < 0x20 || ch == 0x7f)
+			return 0;
+	}
+	return 1;
+}
+
+static inline int
+openvpn_server_lease_peer_name_valid(const char *peer_name)
+{
+	size_t length;
+
+	if (!peer_name)
+		return 0;
+	for (length = 0; length < 64 && peer_name[length]; ++length)
+		;
+	return openvpn_server_lease_peer_name_span_valid(peer_name, length);
+}
+
+/* An OpenVPN CN becomes a shared PPP/OpenVPN lease identity and is passed
+ * through the configured up/down hook. Validate every callback field before
+ * logging, publishing it, or forwarding it to another process. Disconnects
+ * may have no device when the mode snapshot is unavailable; connects may not. */
+static inline int
+openvpn_server_lease_callback_values_valid(const char *ifname,
+					   const char *peer_addr_l,
+					   const char *peer_addr_r,
+					   const char *peer_name,
+					   int require_ifname)
+{
+	if (!ifname || (require_ifname && !ifname[0]) ||
+	    (ifname[0] && !openvpn_server_lease_field_token_valid(ifname, 16)) ||
+	    !openvpn_server_lease_field_token_valid(peer_addr_l, 64) ||
+	    !openvpn_server_lease_field_token_valid(peer_addr_r, 64) ||
+	    !openvpn_server_lease_peer_name_valid(peer_name))
+		return 0;
+	return 1;
+}
+
+/* Lease rows are emitted with exactly one ASCII-space delimiter between the
+ * first three fields. Do not use scanf whitespace collapsing here: it erases
+ * leading CN spaces and accepts tabs/control bytes that the PPP reader rejects. */
+static inline int
+openvpn_server_lease_parse_field(const char **cursor, char *destination,
+				 size_t destination_size)
+{
+	const char *start;
+	size_t length = 0;
+
+	if (!cursor || !*cursor || !destination || destination_size == 0) {
+		errno = EINVAL;
+		return -1;
+	}
+	start = *cursor;
+	while (start[length] && start[length] != ' ' && start[length] != '\n') {
+		unsigned char ch = (unsigned char)start[length];
+
+		if (ch <= 0x20 || ch == 0x7f) {
+			errno = EINVAL;
+			return -1;
+		}
+		++length;
+	}
+	if (length == 0 || start[length] != ' ') {
+		errno = EINVAL;
+		return -1;
+	}
+	if (length >= destination_size) {
+		errno = EOVERFLOW;
+		return -1;
+	}
+	memcpy(destination, start, length);
+	destination[length] = '\0';
+	*cursor = start + length + 1;
+	return 0;
+}
+
+static inline int
 openvpn_server_lease_parse_line(const char *line, char ifname[16],
 				char addr_l[64], char addr_r[64], char peer_name[64])
 {
-	int consumed = 0;
-	int fields;
+	const char *cursor, *peer_start;
+	size_t peer_length = 0;
 
 	if (!line || !ifname || !addr_l || !addr_r || !peer_name) {
 		errno = EINVAL;
 		return -1;
 	}
-	fields = sscanf(line, "%15s %63s %63s %63[^\n]%n",
-			ifname, addr_l, addr_r, peer_name, &consumed);
-	if (fields != 4 || (line[consumed] != '\0' && line[consumed] != '\n')) {
+	memset(ifname, 0, 16);
+	memset(addr_l, 0, 64);
+	memset(addr_r, 0, 64);
+	memset(peer_name, 0, 64);
+	cursor = line;
+	if (openvpn_server_lease_parse_field(&cursor, ifname, 16) != 0 ||
+	    openvpn_server_lease_parse_field(&cursor, addr_l, 64) != 0 ||
+	    openvpn_server_lease_parse_field(&cursor, addr_r, 64) != 0)
+		return -1;
+
+	peer_start = cursor;
+	while (peer_start[peer_length] && peer_start[peer_length] != '\n')
+		++peer_length;
+	if (peer_start[peer_length] == '\n' && peer_start[peer_length + 1] != '\0') {
 		errno = EINVAL;
 		return -1;
 	}
+	if (!openvpn_server_lease_peer_name_span_valid(peer_start, peer_length)) {
+		errno = EINVAL;
+		return -1;
+	}
+	memcpy(peer_name, peer_start, peer_length);
+	peer_name[peer_length] = '\0';
 	return 0;
 }
 

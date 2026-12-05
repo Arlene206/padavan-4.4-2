@@ -119,6 +119,8 @@ def ordered(txt,tokens,label):
 
 vpn=read("trunk/user/rc/src/vpn_server.c")
 vpn_openvpn=read("trunk/user/rc/src/vpn_openvpn.c")
+openvpn_server_lease_policy=read("trunk/user/rc/src/openvpn_server_lease_policy.h")
+openvpn_server_lease_test=read("trunk/user/rc/src/tests/openvpn_server_lease_policy.c")
 wait_policy=read("trunk/user/rc/src/service_wait_policy.h")
 wait_test=read("trunk/user/rc/src/tests/service_wait_policy.c")
 retry_policy=read("trunk/user/rc/src/rc_io_retry_policy.h")
@@ -1802,14 +1804,31 @@ for signature,label in (("static void\non_server_client_connect(int is_tun)","co
     ordered(callback,["lease_status = openvpn_server_lease_update(",
         "if (lease_status == -2)","check_if_file_exist(script_name)",
         "_eval(hook_argv, NULL, 0, NULL)"],f"OpenVPN {label} stale callback hook gate")
-require("(is_add && !ifname[0])" in lease_update and
-        "(ifname[0] && (strlen(ifname) >= 16" in lease_update,
-        "OpenVPN lease disconnect must allow an unknown interface while add must require one")
+require("openvpn_server_lease_callback_values_valid(ifname, peer_addr_l" in lease_update and
+        "common_name, is_add)" in lease_update,
+        "OpenVPN lease publication must use the shared strict callback identity validator")
+for token in ("openvpn_server_lease_field_token_valid",
+              "openvpn_server_lease_peer_name_span_valid",
+              "openvpn_server_lease_peer_name_valid",
+              "openvpn_server_lease_callback_values_valid",
+              "ch <= 0x20 || ch == 0x7f",
+              "peer_name[0] == ' ' || peer_name[length - 1] == ' '"):
+    require(token in openvpn_server_lease_policy,
+            "OpenVPN/PPP shared peer identity policy missing " + token)
+require("test_openvpn_peer_name_validation" in openvpn_server_lease_test and
+        "test_openvpn_server_lease_parser_rejects_noncanonical_identity" in openvpn_server_lease_test and
+        "test_openvpn_server_lease_copy_rejects_invalid_peer_before_publish" in openvpn_server_lease_test,
+        "OpenVPN server lease regression must cover identity validation and fail-closed parsing")
 for signature,label in (("static void\non_server_client_connect(int is_tun)","connect"),
                         ("static void\non_server_client_disconnect(int is_tun)","disconnect")):
     callback=body(openvpn,signature)
     require("if (strlen(dev_ifname) == 0 && is_tun >= 0)" in callback,
             f"OpenVPN {label} callback must not invent a device after a mode read failure")
+    require("openvpn_server_lease_callback_values_valid(dev_ifname, peer_addr_l, peer_addr_r, common_name, " +
+            ("1" if label == "connect" else "0") + ")" in callback and
+            callback.index("openvpn_server_lease_callback_values_valid") <
+            callback.index('logmessage(SERVER_LOG_NAME, "peer %s'),
+            f"OpenVPN {label} callback must reject malformed identities before logging or hooks")
     ordered(callback,["lease_status = openvpn_server_lease_update(",
         "if (lease_status == -2)","check_if_file_exist(script_name)",
         "_eval(hook_argv, NULL, 0, NULL)"],f"OpenVPN {label} stale callback hook gate")

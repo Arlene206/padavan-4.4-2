@@ -19,12 +19,100 @@ expect_read(FILE *fp, const char *expected)
 	assert(strcmp(actual, expected) == 0);
 }
 
+static void
+test_openvpn_peer_name_validation(void)
+{
+	char maximum[64], oversized[65];
+	static const char tab_name[] = "Alice\tAdmin";
+	static const char control_name[] = { 'A', 1, 'B', '\0' };
+	static const char del_name[] = { 'A', 127, 'B', '\0' };
+
+	memset(maximum, 'A', sizeof(maximum) - 1);
+	maximum[sizeof(maximum) - 1] = '\0';
+	memset(oversized, 'A', sizeof(oversized) - 1);
+	oversized[sizeof(oversized) - 1] = '\0';
+
+	assert(openvpn_server_lease_peer_name_valid("Alice"));
+	assert(openvpn_server_lease_peer_name_valid("Alice Smith"));
+	assert(openvpn_server_lease_peer_name_valid(maximum));
+	assert(!openvpn_server_lease_peer_name_valid(NULL));
+	assert(!openvpn_server_lease_peer_name_valid(""));
+	assert(!openvpn_server_lease_peer_name_valid(" Alice"));
+	assert(!openvpn_server_lease_peer_name_valid("Alice "));
+	assert(!openvpn_server_lease_peer_name_valid(oversized));
+	assert(!openvpn_server_lease_peer_name_valid(tab_name));
+	assert(!openvpn_server_lease_peer_name_valid(control_name));
+	assert(!openvpn_server_lease_peer_name_valid(del_name));
+
+	assert(openvpn_server_lease_callback_values_valid(
+		"tun11", "10.8.0.2", "198.51.100.7", "Alice Smith", 1));
+	assert(openvpn_server_lease_callback_values_valid(
+		"", "10.8.0.2", "198.51.100.7", "Alice Smith", 0));
+	assert(!openvpn_server_lease_callback_values_valid(
+		"", "10.8.0.2", "198.51.100.7", "Alice Smith", 1));
+	assert(!openvpn_server_lease_callback_values_valid(
+		"tun11", "10.8.0.2", "198.51.100.7", "Alice\tAdmin", 1));
+	assert(!openvpn_server_lease_callback_values_valid(
+		"tun11", "10.8.0.2\001", "198.51.100.7", "Alice", 1));
+	assert(!openvpn_server_lease_callback_values_valid(
+		"tun11", "10.8.0.2", "198.51.100.7", "Alice", 0) == 0);
+}
+
+static void
+test_openvpn_server_lease_parser_rejects_noncanonical_identity(void)
+{
+	char ifname[16], addr_l[64], addr_r[64], peer_name[64];
+
+	assert(openvpn_server_lease_parse_line(
+		"tun11 10.8.0.2 198.51.100.7 Alice Smith\n",
+		ifname, addr_l, addr_r, peer_name) == 0);
+	assert(strcmp(peer_name, "Alice Smith") == 0);
+	assert(openvpn_server_lease_parse_line(
+		"tun11 10.8.0.2 198.51.100.7  Alice\n",
+		ifname, addr_l, addr_r, peer_name) == -1);
+	assert(openvpn_server_lease_parse_line(
+		"tun11 10.8.0.2 198.51.100.7 Alice \n",
+		ifname, addr_l, addr_r, peer_name) == -1);
+	assert(openvpn_server_lease_parse_line(
+		"tun11 10.8.0.2 198.51.100.7 Alice\tAdmin\n",
+		ifname, addr_l, addr_r, peer_name) == -1);
+	assert(openvpn_server_lease_parse_line(
+		"tun11\t10.8.0.2 198.51.100.7 Alice\n",
+		ifname, addr_l, addr_r, peer_name) == -1);
+	assert(openvpn_server_lease_parse_line(
+		"tun11 10.8.0.2 198.51.100.7 Alice\nextra",
+		ifname, addr_l, addr_r, peer_name) == -1);
+}
+
+static void
+test_openvpn_server_lease_copy_rejects_invalid_peer_before_publish(void)
+{
+	FILE *source = tmpfile();
+	FILE *destination = tmpfile();
+	int trailing_newline = 0;
+
+	assert(source != NULL && destination != NULL);
+	assert(fputs("tun11 10.8.0.2 198.51.100.7 Alice\tAdmin\n", source) >= 0);
+	rewind(source);
+	errno = 0;
+	assert(openvpn_server_lease_copy(source, destination, NULL, NULL, 0,
+					 &trailing_newline) == -1);
+	assert(errno == EINVAL);
+	expect_read(destination, "");
+	assert(fclose(source) == 0);
+	assert(fclose(destination) == 0);
+}
+
 int
 main(void)
 {
 	FILE *source, *destination;
 	int trailing_newline = 0;
 	char long_line[320];
+
+	test_openvpn_peer_name_validation();
+	test_openvpn_server_lease_parser_rejects_noncanonical_identity();
+	test_openvpn_server_lease_copy_rejects_invalid_peer_before_publish();
 
 	assert(openvpn_server_lease_pid_matches("4321", 4, (pid_t)4321) == 1);
 	assert(openvpn_server_lease_pid_matches("4321\n", 5, (pid_t)4321) == 1);
