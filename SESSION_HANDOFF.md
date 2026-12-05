@@ -1,35 +1,28 @@
-# Current handoff — 2026-12-05 UTC (finish strict process lifecycle fixtures)
+# Current handoff — 2026-12-05 UTC (correct foreign-comm pidof fixture)
 
 ## Repository state
-
-- Repository `Arlene206/padavan-4.4-2`; parent main before this test repair: `0e32b1f4b3c497d144d58255b128d3b99882601a`.
+- Main before this atomic test repair: `37323a547952937ceb5fc8dd454671012db29909`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
-- Exact-head Actions are the validation source; no local checkout is available.
+- No local checkout; exact-head GitHub Actions provide validation.
 
-## Verified source checkpoint — DDNSTO PID-generation race
-
-- DDNSTO #47529938757, Process inventory #47529938750, AI handoff #47529938699 and XY-C1 #47529938657 all PASS on `e8beac482d5cdd98976aa9548fa499b14440a0f8`; XY-C1 completed Build, TRX verification and artifact upload on that exact source SHA (L3). Hardware L4 remains NOT VERIFIED.
-
-## Current process-lifecycle fixes
-
-- `pl_process_state()` now validates positive pidof candidates on both the initial lookup and the post-procfs-scan race recheck.
-- `pl_process_snapshot()` normalizes unique whitespace-separated PID tokens before per-process identity collection, preserving multi-instance daemon snapshots; regression proves PIDs 123 and 456 both receive TERM.
-- The first two Process workflow attempts exposed only test-fixture assumptions after the stricter postcondition: #47531946246/#47532113849 had a leftover fake PID in an ABSENT case; #47532253442 corrected that ordering and then failed the next startup fixture because it asserted RUNNING without a corresponding procfs PID. This commit repairs the test fixture by creating/removing the live PID around the direct and delayed startup checks. The production lifecycle gate remains fail-closed.
-- Exact Process and XY-C1 checks for `0e32b1f4b3c497d144d58255b128d3b99882601a` were still running at this checkpoint; this test-only correction requires its own exact-SHA run.
+## Process lifecycle regression failure and correction
+- Exact Process lifecycle #47532485123 on `37323a547952937ceb5fc8dd454671012db29909` failed after the new positive-pidof, post-scan-race and multi-PID tests passed.
+- Job log #145712542917 shows the only failing assertion was `foreign comm race returned 2`.
+- The fake pidof stub still returned PID 123 for test state `foreign`. That state is installed after TERM when the original PID has been replaced by a different comm. The production code correctly treats that stale name-wide pidof result as UNKNOWN (2), while the intended assertion is that procfs can confirm the original daemon name ABSENT (1).
+- Fixed only the test stub: `foreign` now returns pidof status 1 with empty output so the full procfs scan evaluates the foreign comm and proves target absence. The earlier initial candidate-reuse test remains under state `running`, so it still verifies foreign comm results are UNKNOWN and never signalled.
+- No production code was changed for this fixture-only failure.
 
 ## First action for next session
+1. Check exact-head Process lifecycle, Process inventory, AI handoff and any XY-C1 runs for the new repair SHA.
+2. If Process still fails, read the first failed step/log and fix the test or production defect at its source without weakening PID reuse, foreign-comm or multi-PID assertions.
+3. Continue another caller-backed lifecycle defect after exact-SHA checks are classified; keep backup read-only.
 
-1. Check the Process lifecycle regression and XY-C1 Actions for the exact current `main` SHA.
-2. Read the first failing step/log. Confirm all new pidof stale/reused, postscan, multi-PID and detached-start readiness cases pass.
-3. Continue another caller-backed reliability fix after exact-SHA checks are classified. Keep the frozen backup read-only.
-
-## Rules
-
-- Complete blobs → one tree → one commit → advance `main` with `force:false` and `expected_sha`. No force-push, branch, PR or backup mutation.
-- PENDING is not PASS. Firmware L3 requires Build, TRX verification and artifact upload on one exact production SHA; physical L4 remains NOT VERIFIED.
+## Validation limits
+- The latest failed Process attempt is #47532485123 on parent `37323a547952937ceb5fc8dd454671012db29909`; this test-only fix requires a fresh exact-head run.
+- Parent SHA XY-C1 and other still-running checks must be closed separately. Do not infer firmware L3 from host checks; physical L4 remains NOT VERIFIED.
 
 ---
-# Cross-session execution mandate
+
 
 Continue development on main only. For each confirmed defect, trace production behavior, implement focused source/tests, create one complete Git tree and atomic commit, then inspect Actions for the exact SHA. Update refs only with force:false and expected_sha; never rewrite history or touch the frozen backup. Pending checks are not PASS; continue independent work while they run.
 

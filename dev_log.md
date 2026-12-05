@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Correct foreign-comm pidof test fixture
+
+- Process lifecycle #47532485123 on `37323a547952937ceb5fc8dd454671012db29909` passed the positive-pidof, post-scan-race and multi-PID snapshot regressions, then failed at `foreign comm race returned 2`.
+- Job #145712542917 showed that the fake pidof still reported PID 123 after the TERM hook had replaced its comm with `foreign-daemon`. The strengthened production helper correctly classified that stale positive pidof result as UNKNOWN, not confirmed ABSENT.
+- Adjusted only the fake pidof state table: the post-TERM `foreign` state now reports pidof absence, allowing the full procfs scan to confirm the requested daemon name is absent. The earlier live candidate with a foreign comm remains tested as UNKNOWN under the normal `running` pidof state.
+- No production source is changed. Exact-head Process lifecycle and related Actions must be rerun on the new atomic test/document commit.
+
 ## 2026-12-05 UTC — Align detached-start fixtures with procfs-backed RUNNING
 
 - Exact Process lifecycle run #47532253442 on `0e32b1f4b3c497d144d58255b128d3b99882601a` passed the new positive-pidof, post-scan-race and multi-PID snapshot/TERM regressions, then failed at the pre-existing detached-start assertion `RUNNING start rejected`.

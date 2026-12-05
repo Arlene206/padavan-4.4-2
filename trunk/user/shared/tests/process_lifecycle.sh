@@ -11,7 +11,8 @@ export PL_PROC_ROOT
 cat > "$tmp/bin/pidof" <<'STUB'
 #!/bin/sh
 case "$(cat "$PL_TEST_STATE")" in
- running|stubborn|pid-reused|foreign) echo 123; exit 0 ;;
+ running|stubborn|pid-reused) echo 123; exit 0 ;;
+ foreign) exit 1 ;;
  multiple|multi-process) echo "123 456"; exit 0 ;;
  replacement) echo 456; exit 0 ;;
  absent) exit 1 ;;
