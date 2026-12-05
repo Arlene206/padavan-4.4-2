@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Keep replaced Dropbear daemon generations identifiable
+
+- Dropbear process discovery matched only the live `stat` device/inode of `/usr/sbin/dropbear`. During a package/firmware replacement while a daemon still holds the old, now-unlinked executable inode, procfs continues to expose the process as `/usr/bin/dropbearmulti (deleted)`; the inode mismatch was classified as ABSENT, allowing startup to overlook the old listener and direct stop to miss it.
+- Process matching now preserves the exact canonical configured executable path and accepts the procfs ` (deleted)` suffix only when the process link names that same path. The existing PID/comm/start-time bracketing remains in force; unreadable executable-link metadata stays UNKNOWN, and unrelated deleted paths remain ABSENT.
+- Added shell regressions for replacement-generation discovery and targeted stop, plus rejection of a same-comm process whose deleted executable path differs. Dropbear CI pending on this exact source SHA.
+
 ## 2026-12-05 UTC — Validate TX ring indices before proc descriptor reads
 
 - `get_ring_usage(mode=1)` trusted the TX_CTX/TX_DTX register values and indexed `txring[tx_ctx_idx]` in the equal-index path without checking the ring pointer, descriptor count, or either hardware index. Invalid/stale register values could make this proc diagnostic read outside the allocated descriptor ring.

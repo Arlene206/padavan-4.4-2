@@ -75,11 +75,30 @@ DROPBEAR_TEST_KEY_METADATA=
 DROPBEAR_TEST_REUSE_PID=
 DROPBEAR_TEST_REUSE_CALL=0
 DROPBEAR_TEST_REUSE_COUNT_FILE="$TEST_ROOT/dropbear-reuse-count"
+DROPBEAR_TEST_DELETED_PID=
+DROPBEAR_TEST_DELETED_PATH=
 DROPBEAR_TEST_REUSE_START=
 DROPBEAR_TEST_REUSE_FINAL_START=
 TEST_REAL_STAT=$(command -v stat) || {
 	echo "host stat utility is required for the Dropbear fixture" >&2
 	exit 1
+}
+TEST_REAL_READLINK=$(command -v readlink) || {
+	echo "host readlink utility is required for the Dropbear fixture" >&2
+	exit 1
+}
+readlink()
+{
+	if [ "${1:-}" = "-f" ]; then
+		"$TEST_REAL_READLINK" "$@"
+		return $?
+	fi
+	if [ -n "$DROPBEAR_TEST_DELETED_PID" ] &&
+	   [ "$1" = "$TEST_PROC_ROOT/$DROPBEAR_TEST_DELETED_PID/exe" ]; then
+		printf '%s\n' "$DROPBEAR_TEST_DELETED_PATH"
+		return 0
+	fi
+	"$TEST_REAL_READLINK" "$@"
 }
 stat()
 {
@@ -302,6 +321,40 @@ case "$(cat "$TEST_PROC_ROOT/701/stat")" in
 esac
 DROPBEAR_TEST_REUSE_PID=
 echo "Dropbear process metadata remains bound to one PID generation: PASS"
+
+# An upgraded binary can replace dropbearmulti while the old daemon still
+# holds its unlinked executable inode. Procfs reports the configured path with
+# " (deleted)"; retain enough identity to stop only that old daemon generation.
+reset_state
+mv "$TEST_BIN" "$TEST_ROOT/dropbear.previous"
+printf 'replacement-binary\n' > "$TEST_BIN"
+chmod 755 "$TEST_BIN"
+make_proc 702 dropbear "$TEST_ROOT/dropbear.previous" 11001
+DROPBEAR_TEST_DELETED_PID=702
+DROPBEAR_TEST_DELETED_PATH="$("$TEST_REAL_READLINK" -f "$TEST_BIN") (deleted)"
+if dropbear_process_state; then state=0; else state=$?; fi
+[ "$state" -eq 0 ] || fail "deleted configured executable was not recognized (state=$state)"
+[ "$dropbear_process_pids" = "702:11001" ] || fail "unexpected deleted-executable snapshot: $dropbear_process_pids"
+func_stop || fail "old daemon did not stop after executable replacement"
+[ "$(cat "$TEST_SIGNALS")" = "-TERM 702" ] || fail "unexpected signal for deleted executable: $(cat "$TEST_SIGNALS")"
+[ ! -d "$TEST_PROC_ROOT/702" ] || fail "deleted executable daemon remains after stop"
+DROPBEAR_TEST_DELETED_PID=
+DROPBEAR_TEST_DELETED_PATH=
+echo "Dropbear deleted executable identity remains stoppable after upgrade: PASS"
+
+# A same-comm process with a different deleted executable path must remain
+# unowned: the fallback is path-specific rather than a comm-only exception.
+reset_state
+make_proc 703 dropbear /bin/sleep 11002
+DROPBEAR_TEST_DELETED_PID=703
+DROPBEAR_TEST_DELETED_PATH="$TEST_ROOT/not-dropbear (deleted)"
+if dropbear_process_state; then state=0; else state=$?; fi
+[ "$state" -eq 1 ] || fail "unrelated deleted executable was not rejected (state=$state)"
+func_stop || fail "stop should succeed when only an unrelated deleted executable exists"
+[ ! -s "$TEST_SIGNALS" ] || fail "signal sent to unrelated deleted executable"
+DROPBEAR_TEST_DELETED_PID=
+DROPBEAR_TEST_DELETED_PATH=
+echo "Dropbear deleted executable path mismatch rejection: PASS"
 
 reset_state
 make_proc 201 dropbear /bin/sleep 6001

@@ -97,8 +97,10 @@ dropbear_process_stat_identity_read()
 }
 
 # Match only when comm, start time, and executable all belong to one PID
-# generation. /proc/PID/stat and /proc/PID/exe are separate reads, so bracket
-# the executable lookup with two identical start-time snapshots.
+# generation. During an in-place firmware/package upgrade, the old daemon can
+# still reference the unlinked executable inode. Keep identifying that process
+# by the exact configured executable path plus procfs' " (deleted)" suffix.
+# Bracket both executable metadata reads with identical start-time snapshots.
 dropbear_process_identity_matches()
 {
 	dropbear_identity_pid="$1"
@@ -117,11 +119,18 @@ dropbear_process_identity_matches()
 	   [ "$dropbear_identity_start_before" != "$dropbear_identity_required_start" ]; then
 		return 1
 	fi
-	[ -n "$dropbear_expected_exe" ] || return 2
+	[ -n "$dropbear_expected_exe" ] && [ -n "$dropbear_expected_exe_path" ] || return 2
 	dropbear_identity_actual_exe=$(stat -L -c '%d:%i' "$dropbear_identity_dir/exe" 2>/dev/null) || {
 		[ -d "$dropbear_identity_dir" ] && return 2
 		return 1
 	}
+	if [ "$dropbear_identity_actual_exe" != "$dropbear_expected_exe" ]; then
+		dropbear_identity_actual_exe_path=$(readlink "$dropbear_identity_dir/exe" 2>/dev/null) || {
+			[ -d "$dropbear_identity_dir" ] && return 2
+			return 1
+		}
+		[ "$dropbear_identity_actual_exe_path" = "$dropbear_expected_exe_path (deleted)" ] || return 1
+	fi
 	if dropbear_process_stat_identity_read; then
 		:
 	else
@@ -138,6 +147,7 @@ dropbear_process_state()
 {
 	dropbear_process_pids=
 	dropbear_expected_exe=
+	dropbear_expected_exe_path=
 	dropbear_process_root="${DROPBEAR_PROC_ROOT:-/proc}"
 	if [ ! -d "$dropbear_process_root" ] ||
 	   [ ! -r "$dropbear_process_root" ] ||
@@ -148,6 +158,8 @@ dropbear_process_state()
 	case "$dropbear_expected_exe" in
 		''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
 	esac
+	dropbear_expected_exe_path=$(readlink -f "$dropbear_bin" 2>/dev/null) || return 2
+	[ -n "$dropbear_expected_exe_path" ] || return 2
 	for dropbear_proc_dir in "$dropbear_process_root"/[0-9]*; do
 		[ -d "$dropbear_proc_dir" ] || continue
 		dropbear_proc_pid=${dropbear_proc_dir##*/}
