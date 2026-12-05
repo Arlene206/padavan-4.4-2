@@ -630,6 +630,25 @@ test_shutdown_failure_is_sticky(void)
 }
 
 static int
+test_inic_monitor_shutdown_failure_still_attempts_safe_teardown(void)
+{
+	int all_stopped = 1;
+
+	/* Health-monitor shutdown fails, but all independent safety steps run. */
+	all_stopped = wireless_radio_shutdown_status(
+		all_stopped, wireless_radio_status_success(EIO));
+	if (all_stopped)
+		return 1;
+
+	all_stopped = wireless_radio_shutdown_status(all_stopped, 1); /* isolate */
+	all_stopped = wireless_radio_shutdown_status(all_stopped, 1); /* guest VIF */
+	all_stopped = wireless_radio_shutdown_status(all_stopped, 1); /* main VIF */
+	all_stopped = wireless_radio_shutdown_status(all_stopped, 1); /* disable RGMII */
+
+	return all_stopped || wireless_radio_shutdown_result(all_stopped) != -EIO;
+}
+
+static int
 test_incomplete_shutdown_is_reported(void)
 {
 	return wireless_radio_shutdown_result(1) != 0 ||
@@ -1444,6 +1463,7 @@ main(void)
 	    test_interface_failures_are_not_published() ||
 	    test_interface_and_hw_nat_failures_preserve_first_error() ||
 	    test_shutdown_failure_is_sticky() ||
+	    test_inic_monitor_shutdown_failure_still_attempts_safe_teardown() ||
 	    test_incomplete_shutdown_is_reported() ||
 	    test_startup_failure_is_sticky() ||
 	    test_mlme_publish_failure_is_reported() ||

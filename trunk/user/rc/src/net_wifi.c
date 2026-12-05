@@ -1753,11 +1753,21 @@ int
 stop_wifi_all_rt(void)
 {
 	int all_stopped = 1;
+#if defined(USE_RT3352_MII)
+	int inicd_status;
+#endif
 
 #if defined(USE_RT3352_MII)
-	if (stop_inicd() != 0) {
-		logmessage(LOGNAME, "2.4GHz shutdown aborted: iNIC health monitor did not stop");
-		return -1;
+	/*
+	 * A failed monitor stop is not a reason to skip independent fail-safe
+	 * isolation, interface teardown and RGMII disable operations.
+	 */
+	inicd_status = stop_inicd();
+	if (inicd_status != 0) {
+		logmessage(LOGNAME,
+			   "2.4GHz shutdown: iNIC health monitor did not stop (status=%d)",
+			   inicd_status);
+		all_stopped = 0;
 	}
 
 	/* Isolate the iNIC path, then stop and detach each started bridge port. */

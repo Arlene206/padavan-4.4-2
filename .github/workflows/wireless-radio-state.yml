@@ -2254,3 +2254,47 @@ jobs:
           assert "wireless_radio_interface_stop_succeeded(EACCES)" in tests
           print("Optional wireless VIF ENODEV shutdown contract: PASS")
           PY
+
+      - name: Verify RT3352 iNIC shutdown continues fail-safe teardown after monitor failure
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          rc = Path("trunk/user/rc/src")
+          source = (rc / "net_wifi.c").read_text()
+          tests = (rc / "tests/wireless_radio_policy.c").read_text()
+
+          def function_body(text, signature):
+              start = text.index(signature)
+              brace = text.index("{", start)
+              depth = 0
+              for pos in range(brace, len(text)):
+                  if text[pos] == "{":
+                      depth += 1
+                  elif text[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[brace + 1:pos]
+              raise AssertionError("unterminated function: " + signature)
+
+          body = function_body(source, "stop_wifi_all_rt(void)")
+          compact = "".join(body.split())
+          monitor = compact.index("inicd_status=stop_inicd();")
+          failure = compact.index("all_stopped=0;", monitor)
+          isolate = compact.index("phy_isolate_inic(1)", failure)
+          guest = compact.index(
+              "wireless_stop_interface(IFNAME_INIC_GUEST,IFNAME_INIC_GUEST_VLAN)",
+              isolate,
+          )
+          main = compact.index(
+              "wireless_stop_interface(IFNAME_INIC_MAIN,IFNAME_INIC_MAIN)",
+              guest,
+          )
+          disable = compact.index("phy_disable_inic(1)", main)
+          assert monitor < failure < isolate < guest < main < disable
+          assert "return-1;" not in compact[monitor:isolate]
+          assert "wireless_radio_shutdown_result(all_stopped)" in compact
+          regression = "test_inic_monitor_shutdown_failure_still_attempts_safe_teardown"
+          assert regression in tests and regression + "()" in tests
+          print("RT3352 iNIC fail-safe shutdown continuation contract: PASS")
+          PY
