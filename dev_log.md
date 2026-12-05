@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Make OpenVPN TUN/TAP presence checks fail closed
+
+- Replaced the four lossy `is_interface_exist()` decisions in OpenVPN TAP/TUN start/stop with a checked interface-index reader. Positive ifindex means present; only ENODEV/ENXIO mean confirmed absence. Permission, I/O, interrupted, zero-index and errno-less failures propagate instead of triggering duplicate `--mktun` or false-success `--rmtun` skips.
+- Added `openvpn_interface_presence_policy.h`, a GNU89 regression covering present/absent/UNKNOWN and invalid output, source-order checks for all four lifecycle functions, and an ASan/UBSan workflow step. VPN client and XY-C1 path filters now include the new policy/test.
+- Initial implementation commit `b0f704f808fe0feb0d2f695bbe7c6888258b9808` exposed a formatting-sensitive checker mismatch (`probe_errno=errno` vs expected spacing); corrected in `4e12621855715df828c85366e325d12f1072bb70` and strengthened stop checks to include TAP bridge removal and both `--rmtun` paths.
+- Exact 4e Actions PASS: VPN server lifecycle #47578338274 (including TUN/TAP policy regression and source checker), OpenVPN client credentials #47578338213, Process inventory #47578338214, AP/router #47578338175, HTTPD #47578338204, IPv6 service-type #47578338205 and NVRAM audit #47578338167. Exact XY-C1 #47578338244 was still at Build; TRX/artifact pending, so firmware L3 is not claimed. Hardware L4 remains unverified.
+---
 ## 2026-12-05 UTC — Repair WAN route IPv6 interface-probe source contract
 
 - Exact-head WAN route run #47577155708 on `b36230a5f939c639601304bbbf8d80546661f877` failed in step 63, `Verify route result propagation and cleanup ordering`. Its inline source assertion still required `is_interface_exist()` in the three IPv6 address/route/neighbor flush functions, although `net6.c` had already switched to the checked tri-state reader. The 62 preceding steps, including compiled policy regressions, passed.

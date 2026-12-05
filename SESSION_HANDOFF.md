@@ -2,19 +2,20 @@
 
 ## Current repository state
 
-- Source/product baseline remains `c96e2e828c2890b7723b752b50ddd95d68596802`; live main before this checker correction is `b36230a5f939c639601304bbbf8d80546661f877`. The only changes from the source baseline through b362 are handoff/log/checker updates; no firmware production source changed.
+- Current main: `4e12621855715df828c85366e325d12f1072bb70` (`style(openvpn): clarify interface probe policy checks`). Product-source baseline before this session's OpenVPN work: `c96e2e828c2890b7723b752b50ddd95d68596802`; the source delta on main now includes fail-closed OpenVPN TUN/TAP presence handling plus its focused policy header/test and source contract.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched and read-only.
 - Development remains main-only, one complete Git tree/commit per logical task, followed by a non-forced exact-parent SHA compare-and-swap. Never create development branches, PRs, or force-push.
-- IPv6 interface-presence changes in `net6.c` are already present on the product baseline. The standalone IPv6 service-type source contract #47576697017 passed on c96.
-- Exact b362 push checks: Process inventory #47577155750 PASS; AI handoff docs #47577155794 PASS; Firewall Startup #47577155680, WAN DHCP callback #47577155694, USB modem #47577155845, 802.1x #47577155775 and MiniUPnP suites #47577155739/#47577155807/#47577155769 PASS.
-- WAN route #47577155708 FAILED on exact b362 at inline source-contract line 291: the workflow still expected the removed `is_interface_exist()` check in the three IPv6 flush functions. Its preceding 62 steps, including all compiled regressions, passed. The cause is a stale duplicate workflow assertion, not a new production failure; this commit updates it.
-- XY-C1 #47577155782 was IN_PROGRESS on exact b362 at the last check. No firmware Build/TRX/artifact success is inferred from that pending run.
+- IPv6 tri-state interface-presence changes remain on the source baseline; WAN-route checker follow-up `eed687fe0bca5ff8b97507c46df0775283b3052b` corrected a stale inline assertion without changing product source.
+- OpenVPN TUN/TAP follow-up: `b0f704f808fe0feb0d2f695bbe7c6888258b9808` added tri-state behavior; its VPN workflow first failed on a formatting-sensitive checker assertion. `4e12621855715df828c85366e325d12f1072bb70` reformatted production/checker contracts and strengthened stop-order checks.
+- Exact-head Actions on `4e12621855715df828c85366e325d12f1072bb70`: VPN server lifecycle #47578338274 PASS (including OpenVPN startup rollback, TUN/TAP presence regression, and lifecycle serialization); OpenVPN client credential staging #47578338213 PASS; Process inventory #47578338214 PASS; AP/router checked-consumer #47578338175 PASS; HTTPD security #47578338204 PASS; IPv6 service-type #47578338205 PASS; NVRAM transaction audit #47578338167 PASS.
+- Exact-head XY-C1 #47578338244 was IN_PROGRESS at the last poll: input detector PASS, `Build XY-C1` IN_PROGRESS, TRX verification and artifact upload PENDING. Do not claim firmware L3 until Build, TRX and artifact all PASS on a source-containing commit.
 - Hardware/router runtime L4 remains NOT VERIFIED. Fetch live main before every write.
 
 ## Active task
 
-- Immediate validation repair: update the inline IPv6 cleanup contract in `.github/workflows/wan-route-status.yml` to match the already-committed checked tri-state interface reader. For each of `clear_if_addr6()`, `clear_if_route6()`, and `clear_if_neigh6()`, require presence probe → probe error/errno propagation → confirmed absence skip → argv-based `eval()`; reject `is_interface_exist()`.
-- The next product-source engineering task remains OpenVPN TAP/TUN lifecycle: replace lossy `is_interface_exist()` calls in start/stop with a checked interface-index query. Only ENODEV/ENXIO are confirmed absence; EACCES/EIO/unknown must abort instead of causing duplicate `--mktun` or false-success stop.
+- First poll exact-head XY-C1 run #47578338244 for `4e12621855715df828c85366e325d12f1072bb70`. Record detector, Build, TRX and artifact outcomes separately; only a full same-SHA Build/TRX/artifact success supports L3.
+- Then resume the next concrete source slice, starting with the AliyunDrive WebDAV PID-generation/UID-reuse lifecycle path called out in the roadmap. Inspect the current shell implementation, persistent counter fixtures and exact-SHA workflow before changing anything; preserve fail-closed UNKNOWN semantics and do not assume a roadmap note proves a current defect.
+- Keep main-only atomic commits and continue independent source work while Actions are pending.
 
 ## Previous exact-head validation
 
@@ -27,22 +28,24 @@
 
 ## Current source slice
 
-- `net6.c` already uses `ipv6_interface_presence_read()` for per-interface IPv6 sysctl writes, bridge neighbor-GC sysctl, and address/route/neighbor flushes. Unknown probe failures propagate; only confirmed absence is skipped.
-- `scripts/check_modem_wan_start_status.py` was brought into line with the tri-state global/concrete-interface writer contract in b362.
-- The b362 WAN-route Actions run exposed a second, duplicated stale assertion inside the workflow's inline checker. This correction changes only the workflow contract and adds no production-code behavior.
-- The next source task is OpenVPN TUN/TAP presence handling as specified above.
+- IPv6 checked interface-presence work remains in `net6.c`; unknown probe failures propagate and only confirmed absence is skipped. The WAN-route inline checker was synchronized in `eed687fe0bca5ff8b97507c46df0775283b3052b`.
+- OpenVPN TUN/TAP start and stop now share `openvpn_interface_presence_read()`, backed by `openvpn_interface_presence_status()`: only ENODEV/ENXIO mean confirmed absence; EACCES/EPERM/EIO/EINTR, zero index and errno-less failure fail closed. Start calls `--mktun` only after confirmed absence, and stop skips only confirmed absence; interface teardown failures propagate.
+- Added `openvpn_interface_presence_policy.h` and a GNU89/Wall/Wextra/Werror/ASan/UBSan regression. VPN lifecycle source checker validates helper/error ordering, create gating, TAP bridge cleanup and TUN/TAP `--rmtun` ordering.
+- Exact SHA `4e12621855715df828c85366e325d12f1072bb70`: VPN server lifecycle #47578338274 PASS; its OpenVPN TUN/TAP policy regression and lifecycle/source checker passed. Its predecessor b0 had a formatting-sensitive source-check failure; 4e corrected it and the exact-head suite is green.
+- Remaining verification boundary: XY-C1 #47578338244 was still building; no firmware L3 or hardware L4 claim.
 
 ## Exact first action for the next GPT
 
-1. Fetch the live `main` SHA and verify exact-head Actions for this workflow-contract correction. WAN route regression must PASS; check AI docs and workflow-size checks; record the exact XY-C1 detector/build/TRX/artifact outcome without treating a host-only skip as L3.
-2. Resume the OpenVPN TAP/TUN tri-state start/stop fix. Inspect all callers, add a GNU89/ASan/UBSan policy regression and source-order contract, then commit the smallest complete slice on main.
-3. Keep the IPv6 product-source baseline distinguished from documentation/workflow-only descendants. A same-SHA XY-C1 Build, TRX verification and artifact upload are required before claiming L3 for any production source changes.
+1. Poll XY-C1 #47578338244 on exact SHA `4e12621855715df828c85366e325d12f1072bb70`; require Build XY-C1, TRX verification and artifact upload all PASS before recording firmware L3. NVRAM #47578338167 and the focused VPN/process/client checks already PASS on this SHA.
+2. Inspect AliyunDrive WebDAV launcher `trunk/user/aliyundrive-webdav/aliyundrive-webdav.sh`, lifecycle fixture `trunk/user/aliyundrive-webdav/tests/aliyundrive_webdav_lifecycle.sh`, and checker `scripts/check_aliyundrive_webdav_lifecycle.py`; validate the recently added PID starttime/UID bracketing against current source and the exact workflow run. Fix only a demonstrated race or contract gap, then test → atomic commit → exact-SHA Actions.
+3. Do not touch the frozen backup branch. Keep firmware L3 separate from host/ACTIONS checks and hardware/router L4.
 
 ## Verification boundary
 
-- Product source baseline c96e2e828c2890b7723b752b50ddd95d68596802: IPv6 focused workflow #47576697017 PASS; XY-C1 on c96 failed only at the stale startup checker. The checker update landed in b362; its XY-C1 run #47577155782 was still in progress.
-- Exact b362: Process inventory #47577155750 and AI handoff docs #47577155794 PASS; WAN route #47577155708 failed only at the stale inline IPv6-flush assertion. This commit repairs that contract; new exact-head rerun pending.
-- Earlier XY-C1 L3 success on 21e7c497d440022946b81c77cefa27659cd39c6c does not validate later source descendants.
+- `eed687fe0bca5ff8b97507c46df0775283b3052b` corrected the stale WAN-route IPv6 cleanup assertion. Its XY-C1 run #47577546119 passed the detector but skipped Build/TRX/artifact because it was a checker/docs-only descendant; no L3 claim.
+- `b0f704f808fe0feb0d2f695bbe7c6888258b9808` introduced the OpenVPN TUN/TAP policy; its first VPN workflow failed solely at a whitespace-sensitive checker token after the compiled policy regression passed. `4e12621855715df828c85366e325d12f1072bb70` aligned the source contract and strengthened teardown checks.
+- Exact 4e verification: VPN lifecycle #47578338274, OpenVPN client credentials #47578338213, Process inventory #47578338214, AP/router #47578338175, HTTPD #47578338204, IPv6 service-type #47578338205 and NVRAM #47578338167 all PASS. XY-C1 #47578338244 remained at Build; TRX and artifact pending.
+- Earlier XY-C1 L3 success on `21e7c497d440022946b81c77cefa27659cd39c6c` does not validate later product-source descendants.
 - Physical router L4 remains NOT VERIFIED.
 
 # Cross-session execution mandate
