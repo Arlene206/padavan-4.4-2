@@ -56,7 +56,7 @@ assert "FD_SET(eloop.readers[i].sock" in run
 
 assert "eloop_register_signal(SIGUSR1, Handle_usr1, NULL)" in RTO
 assert "eloop_register_signal(SIGHUP, Handle_usr1, NULL)" in RTO
-signal_setup = body(RTO, "static int auth_register_event_loop_signals(void)")
+signal_setup = body(RTO, "auth_register_event_loop_signals(void)")
 for signal_name, handler in (
     ("SIGINT", "Handle_term"),
     ("SIGTERM", "Handle_term"),

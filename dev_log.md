@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Align 802.1X signal helper checker with wrapped C declaration
+
+- Exact 802.1X run #47564002255 on ff65e8457d6dcca93e04e34cba1f22bbd0c6bdf8 passed GNU89/Werror ASan/UBSan compilation and the deferred-signal runtime regression, then the static checker failed to find the helper because the C declaration intentionally puts `static int` and the function name on separate lines.
+- Relaxed only the checker marker to anchor on the function name while retaining the body assertions for every checked registration and the fail-closed call site. Production behavior is unchanged; exact rerun required.
+
 ## 2026-12-05 UTC — Fail 802.1X startup when signal registration fails
 
 - Review found all four production calls to `eloop_register_signal()` ignored its integer result. The API explicitly fails on invalid registrations, allocation failure, or `sigaction()` failure; the authenticator could nevertheless publish startup readiness and run without one or more termination/reload handlers.
