@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Correct AliyunDrive procfs foreign-UID source contract
+
+- Exact lifecycle run `#47558629740` on `2a1a088feb8ff8d876feed5ba41de4d5dc814ee2` passed shell syntax and the runtime lock/readiness/process tests, then the static source checker failed because it required a foreign-UID process encountered during the full `/proc` enumeration to abort the scan.
+- That contract was too strict: procfs fallback enumerates every system process, so a well-formed process owned by another UID must be skipped (`continue`), not make the daemon inventory UNKNOWN. Unreadable or malformed owner data still fails closed. A PID specifically returned by `pidof` remains strictly bound to the current UID and returns UNKNOWN on mismatch; the test suite covers that path with foreign/inaccessible/malformed UID modes.
+- Updated only the checker expectation to match the safe production behavior. Rerun the exact AliyunDrive lifecycle and XY-C1 validations on this source SHA.
+
 ## 2026-12-05 UTC — Remove synthetic AliyunDrive PID before asserting ABSENT
 
 - Exact lifecycle run #47558230326 on `bff6e1fa69dadabfe64a4fe8ec0591d0de62f35d` passed shell syntax, QEMU MIPSel daemon CLI compatibility and private lock provisioning, then failed at the confirmed-ABSENT status case. The previous RUNNING case deliberately left synthetic PID 12345 present with the matching executable inode; the production procfs inventory correctly found it even though the mocked `pidof` switched to ABSENT.

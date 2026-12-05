@@ -262,7 +262,7 @@ require('pidof "$NAME"' in process_state and
         'ald_proc_actual_exe=$(stat -L -c \'%d:%i\' "$ald_proc_dir/exe"' in proc_exe_scan and
         '[ "$ald_proc_actual_exe" = "$ald_proc_expected_exe" ] || continue' in proc_exe_scan and
         '[ "$ald_pid_starttime" = "$ald_proc_first_starttime" ] || return 2' in proc_exe_scan and
-        '[ "$ald_proc_actual_uid" = "$ald_proc_expected_uid" ] || return 2' in proc_exe_scan and
+        '[ "$ald_proc_actual_uid" = "$ald_proc_expected_uid" ] || continue' in proc_exe_scan and
         'ald_read_pid_starttime "$ald_pid" || return 2' in process_state and
         '[ "$ald_pid_starttime" = "$ald_first_starttime" ] || return 2' in process_state and
         'ald_actual_starttime=$ald_first_starttime' in process_state and
