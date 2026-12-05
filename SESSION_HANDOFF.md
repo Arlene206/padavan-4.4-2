@@ -1,35 +1,42 @@
-# Current handoff — 2026-12-05 UTC (LED CLI operand validation; IPTV/WAN, EEPROM MAC and MTK ESW fixes)
+# Current handoff — 2026-12-05 UTC (IPTV lifecycle checker repair; NFS mount-mode hardening; LED CLI)
 
 ## Repository state
-- Parent main for LED CLI task: ee1861e5982f486e280f37212dfdd3c7cc9c3dbd.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged/read-only.
-- Startup protocol/branch recovery are complete. Continue on main only; do not repeat startup audit.
-- Multi-file atomic commits: fetch exact live head, build all blobs and one complete tree, one single-parent commit, then update ref with force:false and expected_sha. Treat a rejected lease as stale and rebase/reconcile.
+- Parent main for the current checker repair: `b6b6ecd800a1ecf939cfab7549765ce8c264d702`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
+- Startup protocol/branch recovery completed once. Continue on `main`; do not repeat startup audit.
+- Multi-file changes must be complete-tree, single-parent commits with non-forced `expected_sha` ref updates. There are active concurrent commits; refresh and reconcile every stale lease.
 
-## Recent changes
-- Current task fixes leds_front and leds_ether: no-argument calls previously printed usage but reported success because global ret remained 0; extra operands were ignored. Now exactly one non-NULL operand is required, otherwise EINVAL; existing checked numeric parser and show/hide return value remain.
-- b037ca1ba8966d8ebafa2df6bf734c6bbcea3294 fixed four EEPROM MAC CLI applets; malformed supplied values no longer fall through to successful read-only queries. Exact Wireless Radio State #47553725203 PASS, including ASan/UBSan and four command source contracts.
-- 535347b83586289170d9a339ca7d3bac63cc1dcf validates WAN interface names before UDPXY/MSD Lite process scan/config/launch. Exact Process inventory #47553916402, WAN DHCP #47553916320, MiniUPnP UDP #47553916345, AP/router #47553916400, 802.1x #47553916366, AI handoff #47553916285, NFQUEUE #47553916286, select #47553916293, daemon wait #47553916412, Firewall Startup #47553916311 and MiniUPnP config #47553916398 PASS. Process Lifecycle #47553916236, HTTPD #47553916328, WAN route #47553916299, USB #47553916266, XY-C1 #47553916330, DNSMasq #47553916333 and NVRAM #47553916268 were in progress at last poll.
-- ee1861e5982f486e280f37212dfdd3c7cc9c3dbd validates the WAN interface once at the start of IGMPproxy transition, before VLAN inspection, stopping or publishing config, then reuses IFNAMSIZ snapshot for IGMPproxy, UDPXY and optional XUPnPD. Exact-head CI must be checked.
-- ed45f64ce9c4cf6dc7341a25e50e28fe944eda04 MTK ESW unbind reset passed Switch CLI #47552653366 and NVRAM #47552653270.
-- 643424b63a097f9e4f7190af6435021c1aea091f UDPXY numeric startup bounds passed Process Lifecycle #47551495538, inventory #47551495520 and NVRAM #47551495527.
-- a12453b886dd8dffec7b196ab92a9b63704758ef ZeroTier checker lexical fix passed exact ZeroTier lifecycle #47551956433.
-- Preserve previous RAETH parser/procfs/HW-LRO/SW-LRO fixes.
+## Production changes to preserve
+- `42ffdb36ba8fe5bbd03536885d8b03384f30bbe9`: NFS exports now require a recognized leading mount access token (`ro` or `rw`); unknown prefixes such as `rwx`/`rwfoo` and malformed/empty comma fields fail before replacing exports, rather than accidentally making a mount writable.
+- `b6b6ecd800a1ecf939cfab7549765ce8c264d702`: follow-up clears the mount-mode output on invalid input, preserving the helper's output-reset contract.
+- `7aa69ed4f74af5c1301c10a4a677519ae8ddc860`: `leds_front`/`leds_ether` reject missing/extra operands with EINVAL instead of printing usage and reporting success; existing checked number parsing is preserved. Exact Wireless Radio State #47554211381 **PASS**, including GNU89/ASan/UBSan regression and both source-contract assertions.
+- `b037ca1...`: EEPROM MAC applets reject malformed supplied addresses rather than falling through to a successful read query; exact Wireless Radio State #47553725203 PASS.
+- `535347b...` / `ee1861e...`: IPTV proxy startup/IGMPproxy transitions validate and snapshot the caller's WAN interface before inventory/config/launch or stop/restart effects; consumers use validated IFNAMSIZ storage.
+- `ed45f64...`: MTK ESW teardown resets stale init and IRQ gates under `esw_access_mutex`.
+- `643424b...`: UDPXY clients and refresh settings parsed with strict overflow-safe bounds before launch; exact Process Lifecycle, inventory and NVRAM checks passed, and XY-C1 passed on that production SHA.
+- `a12453b...`: ZeroTier lifecycle source checker escaped-string/comment parsing repaired and tested.
+- Preserve earlier RAETH parser/procfs/HW-LRO/SW-LRO fixes.
 
-## CI / validation
-- Current LED task changes production RC code. Its Wireless Radio State check and XY-C1 Build/TRX/artifact must pass on its exact new SHA.
-- ee1861e... was a further production RC change; exact XY-C1 #47554064253 in progress at last poll. Do not claim L3 until Build, TRX verification and artifact upload pass on same SHA.
-- No LED, EEPROM programming or physical router behavior test was performed; L4 NOT VERIFIED.
+## CI failure and current repair
+- Exact Process inventory / fail-closed run #47554211270 on `7aa69ed...` failed at checker step 122 because `scripts/check_process_lifecycle_integration.py` expected a stale local declaration without `interface_status`.
+- Current production `start_udpxy_locked()` snapshots through `wan_ifname_copy()` after the disabled-port gate, returns errors before process inventory, and reuses the validated interface in MSD Lite config and UDPXY `-m`. This commit updates the checker to assert these actual semantics.
+- Checker-only; no production code changed. Require exact-head Process inventory and Process Lifecycle Actions after this update.
+
+## Exact-SHA validation still to verify
+- `b6b6ecd...` Process lifecycle inventory #47554793355 and XY-C1 #47554793296 were **IN_PROGRESS** at last poll; NVRAM audit #47554793440 also **IN_PROGRESS**. Storage hotplug #47554793321 was **IN_PROGRESS**, while NFS daemon lifecycle #47554793416 and relevant integrations completed SUCCESS. Re-query exact runs.
+- `42ffdb...` inventory #47554714654 and HTTPD #47554714123 were cancelled by successor `b6b6ecd...`; Firefly workflow #47554714027 passed. Cancelled results are not PASS.
+- `7aa69ed...` Wireless Radio State #47554211381 passed. XY-C1 #47554211392, Process inventory #47554211383 and NVRAM #47554211353 were pending at last poll; check successor cancellations.
+- No physical router, LED, or EEPROM hardware was exercised; L4 remains NOT VERIFIED.
 
 ## First actions for next session
-1. Inspect Wireless Radio State run for this LED change and require its GNU89/ASan/UBSan test plus both command source-contract checks to pass.
-2. Inspect remaining exact-head runs on ee1861e... including XY-C1 #47554064253, Process inventory #47554064278, NVRAM #47554064199 and Process Lifecycle #47553916236 (parent SHA).
-3. Continue with a distinct caller-backed defect; avoid re-opening fixed EEPROM MAC, WAN interface, UDPXY numeric, ZeroTier, MTK ESW or RAETH parser/LRO absent new evidence.
-4. L4 remains NOT VERIFIED until actual router testing.
+1. Inspect Process inventory and Process Lifecycle runs triggered by this checker-only commit; require updated WAN snapshot assertions and the full workflow to pass on exact head.
+2. Finish exact-SHA checks for NFS commit `b6b6ecd...` (XY-C1 Build/TRX/artifact, storage hotplug and NVRAM).
+3. Continue with a distinct caller-backed production defect. Preserve recent NFS, WAN snapshot, UDPXY numeric, LED/MAC CLI, MTK ESW, ZeroTier and RAETH fixes.
+4. Keep hardware L4 marked NOT VERIFIED.
 
-## Validation limits
-- Host C tests/source contracts are L2 evidence.
-- Production L3 requires exact-SHA Build XY-C1 + TRX verification + artifact upload; physical L4 requires actual router testing.
+## Validation boundaries
+- This commit changes only a Python source checker and continuity docs.
+- Host/source contracts are L2 evidence; L3 requires an exact production SHA with Build XY-C1, TRX verification and artifact upload. L4 requires real router testing.
 
 
 ---

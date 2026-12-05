@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Synchronize IPTV lifecycle checker with validated WAN snapshot
+
+- The exact-head Process inventory / fail-closed run #47554211270 on `7aa69ed4f74af5c1301c10a4a677519ae8ddc860` failed at source-contract step 122. Its checker still required the old local declaration `int port = 0, port_status, port_enabled;`, while production `start_udpxy_locked()` had added `interface_status` for the WAN interface snapshot.
+- Replaced the stale assertion with checks for the IFNAMSIZ snapshot buffer, the shared `wan_ifname_copy()` call and error return, ordering after the disabled-port no-op but before process inventory, and reuse of the validated name for MSD Lite config and UDPXY `-m`. The new assertions match current source and preserve coverage of the startup fail-closed contract. No production source changed.
+- Parent commits `42ffdb36...` and `b6b6ecd8...` added NFS mount access-mode validation and reset the output on invalid input; their Actions must be tracked separately against each exact source SHA.
+
 ## 2026-12-05 UTC — Fail closed on malformed NFS mount access flags
 
 - `write_nfsd_exports()` classified every mount option not beginning with the two bytes `ro` as read-write. A malformed/unknown leading option such as `rwx` or `rwfoo` could therefore be published with write access instead of aborting the generated export transaction.

@@ -568,7 +568,17 @@ process_preflight = udpxy_start.index("iptv_proxy_process_presence((void *)proce
 assert checked_port < port_policy_call < disabled_gate < process_preflight
 assert "cannot read IPTV proxy port selector" in udpxy_start
 assert "configured port is out of range" in udpxy_start
-assert "int port = 0, port_status, port_enabled;" in udpxy_start
+assert "char port_text[16], validated_wan_ifname[16];" in udpxy_start
+assert "int port = 0, port_status, port_enabled, interface_status;" in udpxy_start
+assert "interface_status = wan_ifname_copy(validated_wan_ifname," in udpxy_start
+interface_snapshot = udpxy_start.index("wan_ifname_copy(validated_wan_ifname,")
+interface_fail_closed = udpxy_start.index("if (interface_status != 0)")
+assert "return interface_status;" in udpxy_start
+assert disabled_gate < interface_snapshot < interface_fail_closed < process_preflight
+assert "msd_lite_config_publish(src_conf, dst_conf, validated_wan_ifname, port)" in udpxy_start
+assert '"-m", validated_wan_ifname' in udpxy_start
+udpxy_launch = udpxy_start.index('launch_status = eval("/usr/sbin/udpxy"')
+assert interface_fail_closed < udpxy_launch
 assert '#include "iptv_proxy_enable_port_policy.h"' in net_source
 assert 'process_name = "msd_lite";' in udpxy_start
 assert 'process_name = "udpxy";' in udpxy_start
