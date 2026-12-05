@@ -18,12 +18,12 @@
   - Workflow size guard `#47545840941`: **PASS**.
   - AI handoff contract `#47545840889`: **PASS**.
   - XY-C1 firmware `#47545840948`: **PENDING** (cross-build job still running; Build, TRX verification and artifact upload had not completed at last check).
-  - NVRAM transaction-boundary audit `#47545840851`: **PENDING** (raw userland ioctl/kernel NVRAM caller audit still running).
+  - NVRAM transaction-boundary audit `#47545840851`: **PASS** (completed successfully after the initial handoff draft).
 - The earlier RX-ring checker false positive on `c5a9531e...` was corrected in `f94eade...`; exact-head Switch CLI `#47545325196` passed. Do not report the earlier failed run as a product-code failure.
 - No physical-router test was performed. Physical L4 remains **NOT VERIFIED**; host policy tests and firmware artifacts do not establish live-router behavior.
 
 ## First actions for next session
-1. Poll XY-C1 `#47545840948` and NVRAM audit `#47545840851` to completion. Claim firmware L3 only if Build, TRX verification and upload all pass for the same source SHA `9eba3bb4ce3a6c717b0fa77e8edce90190ed8b64`.
+1. Poll XY-C1 `#47545840948` to completion. NVRAM audit `#47545840851` is PASS. Claim firmware L3 only if Build, TRX verification and upload all pass for the same source SHA `9eba3bb4ce3a6c717b0fa77e8edce90190ed8b64`.
 2. Continue from a distinct caller-backed defect in RAETH/MTK ESW or another networking subsystem; do not repeat the completed PHY identity, IRQ lookup, MIB snapshot, software-LRO, or RX/TX ring audits without a new failing signal.
 3. For a red exact-SHA workflow, inspect the first failed step and job log. Fix the implementation or source contract; do not weaken behavioral assertions to make CI green.
 
