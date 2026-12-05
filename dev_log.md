@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Pin Ralink 5 GHz runtime gate in the source contract
+
+- Follow-up review found the first band-steering source assertion required the 7615/7915 compile guard but did not independently require the `is_aband` runtime gate around both the checked read and normalization. The production code already had both gates; this was a regression-contract coverage gap, not a production behavior change.
+- The checker now extracts the guarded snapshot block and asserts the checked `wl_band_steering` read and non-zero resolver each remain under `if (status == 0 && is_aband)`. It also pins the output inside the 5 GHz band-steering block and rejects a direct integer getter there.
+- This validation-only slice does not modify firmware inputs; XY-C1 build for production SHA `2d18b1826cf56f6ee1845b8c3b1127a38917f88a` continues independently. The new checker and handoff-log Actions must run against this commit's exact SHA. Hardware/router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 08:51 CST (UTC+8) — Snapshot 5 GHz band-steering flag transactionally
 
 - Parent main SHA: `d26fe1fa0d7a34ce6b4ba7c3460c8f1bf332353d`.

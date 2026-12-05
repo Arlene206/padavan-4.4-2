@@ -282,7 +282,16 @@ def main() -> None:
     assert band_steering_resolve in auth_snapshot_compact
     five_ghz_guard = "#if defined (USE_WID_5G) && (USE_WID_5G==7615 || USE_WID_5G==7915)"
     assert five_ghz_guard in auth_snapshot
-    assert auth_snapshot.index(five_ghz_guard) < auth_snapshot.index("snapshot->band_steering")
+    band_steering_block = auth_snapshot.split(five_ghz_guard, 1)[1].split("#endif", 1)[0]
+    band_steering_block_compact = "".join(band_steering_block.split())
+    assert "if(status==0&&is_aband)status=" + band_steering_read in band_steering_block_compact
+    assert "if(status==0&&is_aband)status=" + band_steering_resolve in band_steering_block_compact
+    band_steering_output_start = generator.index("/* 5g bandsteering configs */")
+    band_steering_output_end = generator.index("#if defined(BOARD_HAS_5G_11AX)", band_steering_output_start)
+    band_steering_output = generator[band_steering_output_start:band_steering_output_end]
+    assert "auth_snapshot.band_steering" in band_steering_output
+    assert "nvram_wlan_get_int" not in band_steering_output
+    assert generator_compact.count("auth_snapshot.band_steering") == 1
     assert "ralink_config_apsd_capable_resolve" in policy
     assert "test_apsd_capable_resolve_preserves_wme_gate" in test
     pmf_required_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_pmf":"rt_pmf",0,&snapshot->pmf_required)'
