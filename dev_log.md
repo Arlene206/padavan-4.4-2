@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Correct SW-LRO status-return source assertions
+
+- The follow-up Switch CLI run on `da807f076e30537ebfb9783e2cd4386f465b6003` reached all three parser host tests successfully, then failed in the newly added SW-LRO source contract. Two assertions still described the earlier void helper (direct `if (str_to_ip(...) != 0)` and bare `return;`) rather than the status-returning `err = str_to_ip(...)` / `return err;` implementation.
+- Updated those source assertions to match the intended status-return structure and preserve the check that parsing finishes before LRO state mutation. No production code changed in this checker-only repair.
+
 ## 2026-12-05 UTC — Synchronize SW-LRO source checker with status-returning setter
 
 - The exact-head Switch CLI run #47550014555 for source commit `ec61e6e5e9fc2a2b62d1efa4bcb10e7533dd870e` failed in the Python source contract before later checks: it still looked up `void fe_set_sw_lro_my_ip()` after production code had intentionally changed the return type to `int`. The RAETH IPv4 unit tests passed in that run; this is a stale checker signature, not a compiler or runtime failure.

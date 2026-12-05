@@ -1861,9 +1861,10 @@ jobs:
           assert "(unsigned long *)&c[" not in mac_parser and "getnext(" not in mac_source
           sw_lro_setter = function_body(driver, "int fe_set_sw_lro_my_ip(")
           hw_lro_setter = function_body(hwlro_source, "void fe_set_hw_lro_my_ip(")
-          assert "if (str_to_ip(&lan_ip, lan_ip_addr) != 0)" in sw_lro_setter
+          assert "err = str_to_ip(&lan_ip, lan_ip_addr)" in sw_lro_setter
+          assert sw_lro_setter.index("if (err)") < sw_lro_setter.index("lan_ip = htonl(lan_ip)")
           assert sw_lro_setter.index("str_to_ip(") < sw_lro_setter.index("lan_ip = htonl(lan_ip)")
-          assert "invalid LAN IPv4 address" in sw_lro_setter and "return;" in sw_lro_setter
+          assert "invalid LAN IPv4 address" in sw_lro_setter and "return err;" in sw_lro_setter
           assert "int fe_set_sw_lro_my_ip(" in driver
           assert "return err;" in sw_lro_setter and "return 0;" in sw_lro_setter
           sw_lro_open = function_body(driver, "int ei_open(")
