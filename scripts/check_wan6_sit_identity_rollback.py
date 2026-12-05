@@ -60,6 +60,10 @@ def main() -> None:
     sit = function_body(SOURCE, "int start_sit_tunnel(")
     wan_up = function_body(SOURCE, "int wan6_up(")
     assert "identity_publish_attempted = 1;" in sit
+    assert 'get_wan_unit_value_copy_status(unit, "ifname6", previous_ifname6' in sit
+    assert "previous_identity_is_sit =" in sit
+    assert "tunnel_cleanup_required = 1;" in sit
+    assert "wan6_sit_identity_cleanup_should_clear(" in sit
     assert 'set_wan_unit_value_status(unit, "ifname6", IFNAME_SIT)' in sit
     assert sit.index("store_lan_addr6(lan_addr6s)") < sit.index(
         'set_wan_unit_value_status(unit, "ifname6", IFNAME_SIT)'
@@ -72,6 +76,8 @@ def main() -> None:
     )
     assert "wan6_publish_sit_identity(" not in wan_up
     assert "start_sit_tunnel(ipv6_type" in wan_up
+    assert "wan6_sit_identity_cleanup_should_clear(" in POLICY
+    assert "test_sit_identity_cleanup_decision" in TEST
     assert "wan6_sit_lan_addr6_publish_fn" in POLICY
     assert "publish_address(context, previous_address)" in POLICY
     assert "fake_sit_lan_addr6_publish" in TEST

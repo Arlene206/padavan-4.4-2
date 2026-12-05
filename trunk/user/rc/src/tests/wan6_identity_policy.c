@@ -282,6 +282,15 @@ test_lan_addr6_policy_rejects_invalid_arguments(void)
 }
 
 static void
+test_sit_identity_cleanup_decision(void)
+{
+	assert(wan6_sit_identity_cleanup_should_clear(1, 0));
+	assert(wan6_sit_identity_cleanup_should_clear(0, 1));
+	assert(wan6_sit_identity_cleanup_should_clear(1, 1));
+	assert(!wan6_sit_identity_cleanup_should_clear(0, 0));
+}
+
+static void
 test_sit_identity_commit_success(void)
 {
 	struct fake_identity_backend fake;
@@ -924,6 +933,7 @@ main(void)
 	test_lan_addr6_success_publishes_one_complete_address();
 	test_lan_addr6_publish_error_is_propagated();
 	test_lan_addr6_policy_rejects_invalid_arguments();
+	test_sit_identity_cleanup_decision();
 	test_sit_identity_commit_success();
 	test_sit_identity_failure_removes_tunnel_and_clears_partial_identity();
 	test_sit_identity_failure_retains_state_when_tunnel_removal_fails();

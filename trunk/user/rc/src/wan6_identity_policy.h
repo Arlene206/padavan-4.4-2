@@ -165,6 +165,18 @@ wan6_identity_publish_lan_addr6(wan6_lan_addr6_lookup_fn lookup,
 }
 
 
+/*
+ * A failed replacement may clear ifname6 only after SIT absence is confirmed,
+ * and only when the previous committed identity was SIT or the new commit
+ * was attempted and may have partially published.
+ */
+static inline int
+wan6_sit_identity_cleanup_should_clear(int previous_identity_is_sit,
+				       int identity_publish_attempted)
+{
+	return previous_identity_is_sit || identity_publish_attempted;
+}
+
 typedef int (*wan6_sit_lan_addr6_clear_fn)(void *context);
 typedef int (*wan6_sit_lan_addr6_add_fn)(void *context, const char *address);
 typedef int (*wan6_sit_lan_addr6_publish_fn)(void *context, const char *address);

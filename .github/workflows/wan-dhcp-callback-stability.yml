@@ -1748,6 +1748,9 @@ jobs:
           assert sit_start.index("store_lan_addr6(lan_addr6s)") < sit_start.index(sit_identity_commit) < sit_start.index("return 0;")
           assert "wan6_sit_publish_lan_addr6, NULL" in sit_start[sit_start.index("failed:"):]
           assert 'set_wan_unit_value_status(unit, "ifname6", "")' in sit_start[sit_start.index("failed:"):]
+          assert 'get_wan_unit_value_copy_status(unit, "ifname6", previous_ifname6' in sit_start
+          assert "tunnel_cleanup_required = 1;" in sit_start
+          assert "wan6_sit_identity_cleanup_should_clear(" in sit_start[sit_start.index("failed:"):]
           for operation in (
               "control_if_ipv6_dad(IFNAME_BR, 1)",
               "control_if_ipv6_dad(wan_ifname, 1)",

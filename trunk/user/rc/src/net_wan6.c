@@ -1131,7 +1131,8 @@ int start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
 	int sit_ttl, sit_mtu, size4, size6, status, cleanup_status, sit_if_exists;
 	int tunnel_created, wan_route_added, route_recorded, record_status, written;
 	int lan_address_touched, lan_rollback_status;
-	int identity_publish_attempted;
+	int identity_publish_attempted, previous_identity_is_sit;
+	int tunnel_cleanup_required;
 	char *sit_remote, *sit_relay, *sit_ep, *wan_gate6;
 	char wan_addr4_text[INET_ADDRSTRLEN];
 	char sit_remote_value[INET_ADDRSTRLEN];
@@ -1158,6 +1159,8 @@ int start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
 	lan_address_touched = 0;
 	lan_rollback_status = 0;
 	identity_publish_attempted = 0;
+	previous_identity_is_sit = 0;
+	tunnel_cleanup_required = 0;
 	previous_lan_addr6[0] = '\0';
 	sit_ep = NULL;
 	sit_relay = "";
@@ -1349,18 +1352,33 @@ int start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
 	WAN6_SIT_READ_CHECK(wan6_interface_presence_read(IFNAME_SIT,
 							 &sit_if_exists),
 			    "inspect previous SIT tunnel");
+	WAN6_SIT_READ_CHECK(get_wan_unit_value_copy_status(
+		unit, "ifname6", previous_ifname6, sizeof(previous_ifname6)),
+			    "snapshot previous SIT interface identity");
+	previous_identity_is_sit =
+		strcmp(previous_ifname6, IFNAME_SIT) == 0;
 
 	/* Reconcile the previous owned endpoint route before replacing the tunnel. */
 	WAN6_SIT_READ_CHECK(wan6_sit_route4_cleanup(unit),
 			    "remove previous owned SIT endpoint route");
 
-	if (sit_if_exists)
+	if (sit_if_exists) {
 		WAN6_SIT_CHECK(eval("ip", "tunnel", "del", IFNAME_SIT),
 			       "remove previous SIT tunnel");
+		/* On later failure, stop any partial replacement and clear stale SIT identity. */
+		tunnel_cleanup_required = 1;
+	}
 
-	WAN6_SIT_CHECK(eval("ip", "tunnel", "add", IFNAME_SIT, "mode", "sit", "remote", sit_remote, "local", wan_addr4_text, "ttl", sit_ttl_text),
-		       "create SIT tunnel");
+	/* A stale ifname6=sit1 must also be cleared if creation now fails. */
+	if (previous_identity_is_sit)
+		tunnel_cleanup_required = 1;
+	status = eval("ip", "tunnel", "add", IFNAME_SIT, "mode", "sit", "remote", sit_remote, "local", wan_addr4_text, "ttl", sit_ttl_text);
+	if (status != 0) {
+		failure = "create SIT tunnel";
+		goto failed;
+	}
 	tunnel_created = 1;
+	tunnel_cleanup_required = 1;
 
 	if (ipv6_type == IPV6_6RD)
 		WAN6_SIT_CHECK(eval("ip", "tunnel", "6rd", "dev", IFNAME_SIT, "6rd-prefix", sit_6rd_prefix, "6rd-relay_prefix", sit_6rd_relay_prefix),
@@ -1502,11 +1520,19 @@ failed:
 		if (cleanup_status != 0)
 			logmessage("WAN IPv6", "failed to clear incomplete SIT addresses (status=%d)",
 				   cleanup_status);
+	}
+	/*
+	 * ip tunnel add can fail after removing the previous interface, and can
+	 * leave a partially-created device. Probe/remove it even when add returned
+	 * failure; only erase metadata after absence is confirmed.
+	 */
+	if (tunnel_cleanup_required) {
 		cleanup_status = stop_sit_tunnel();
 		if (cleanup_status != 0)
 			logmessage("WAN IPv6", "failed to remove incomplete SIT tunnel (status=%d)",
 				   cleanup_status);
-		else if (identity_publish_attempted) {
+		else if (wan6_sit_identity_cleanup_should_clear(
+				 previous_identity_is_sit, identity_publish_attempted)) {
 			cleanup_status = set_wan_unit_value_status(unit, "ifname6", "");
 			if (cleanup_status != 0)
 				logmessage("WAN IPv6",
