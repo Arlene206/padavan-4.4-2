@@ -241,7 +241,6 @@ grep -Fq 'SubDomain=%2A.example.com' "$CURL_CONFIG_LOG" ||
 # Record IDs come from API responses; both request builders must reject
 # non-decimal input before invoking curl.
 reset_scenario transport-success
-count_before="$(cat "$CURL_COUNT_FILE")"
 if query_recordInfo '123&Action=Delete'; then
 	fail "record-info request accepted a query-injecting record ID"
 fi
@@ -251,7 +250,7 @@ fi
 if update_record '12x3'; then
 	fail "record-update request accepted a non-numeric ID"
 fi
-[ "$(cat "$CURL_COUNT_FILE")" = "$count_before" ] ||
+[ ! -e "$CURL_COUNT_FILE" ] ||
 	fail "malformed record IDs reached curl"
 
 reset_scenario transport-success
