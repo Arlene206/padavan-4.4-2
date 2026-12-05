@@ -129,5 +129,36 @@ jobs:
 
           hw_body = function_body(source, "set_interface_hwaddr(const char *ifname, const char *mac_str)")
           assert "errno = EINVAL;" in hw_body and "saved_errno = EINVAL;" in hw_body
-          print("interface IRQ/MTU/MAC errno-preserving cleanup: PASS")
+
+          ifconfig_body = function_body(
+              source, "ifconfig(const char *ifname, int flags, const char *addr, const char *mask)")
+          ifconfig_copy = ifconfig_body.index("if (copy_ifname(")
+          ifconfig_save = ifconfig_body.index("saved_errno = errno;", ifconfig_copy)
+          ifconfig_close = ifconfig_body.index("close(sockfd);", ifconfig_copy)
+          ifconfig_restore = ifconfig_body.index("errno = netutils_errno_after_close(-1, saved_errno);", ifconfig_copy)
+          assert ifconfig_save < ifconfig_close < ifconfig_restore
+
+          for signature in (
+              "vconfig_add_if(const char *ifname, unsigned int vid)",
+              "vconfig_egress_map(const char *vifname, int skb_prio, int qos_prio)",
+              "vconfig_del_if(const char *vifname)",
+          ):
+              body = function_body(source, signature)
+              assert "int sockfd, ret, saved_errno = 0;" in body
+              copy = body.index("if (copy_ifname(")
+              save = body.index("saved_errno = errno;", copy)
+              close = body.index("close(sockfd);", copy)
+              restore = body.index("errno = netutils_errno_after_close(-1, saved_errno);", copy)
+              assert save < close < restore
+              call = body.index("ioctl(sockfd, SIOCSIFVLAN, &ifr)")
+              call_save = body.index("saved_errno = errno;", call)
+              cleanup = body.index("close(sockfd);", call)
+              call_restore = body.index("errno = netutils_errno_after_close(ret, saved_errno);", cleanup)
+              assert call < call_save < cleanup < call_restore
+
+          add_vlan = function_body(source, "vconfig_add_if(const char *ifname, unsigned int vid)")
+          assert "vid > 4095" in add_vlan
+          invalid_vid = add_vlan.index("vid > 4095")
+          assert add_vlan.index("errno = EINVAL;", invalid_vid) < add_vlan.index("return -1;", invalid_vid)
+          print("interface IRQ/MTU/MAC/ifconfig/VLAN errno-preserving cleanup: PASS")
           PY

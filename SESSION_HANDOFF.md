@@ -1,37 +1,37 @@
-# Current handoff — 2026-12-05 UTC (shared netutils descriptor-cleanup errno)
+# Current handoff — 2026-12-05 UTC (errno preservation in interface/VLAN mutators)
 
 ## Current repository state
 
-- Parent main: `b5270386d35f8763df895f35cbcd51d2f255915d`. This atomic source slice adds a shared errno-after-close policy, applies it to interface MTU/MAC setters and reuses it in the IRQ adapter. It expands focused regression and XY-C1 input coverage. Fetch live main before any subsequent write.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only and untouched.
-- Startup recovery is complete for this continuous-development session. Continue main-only complete-tree commits with non-forced exact-SHA CAS; no branches, PRs or force pushes.
+- Parent main: `70239d48732c70cdee2348e502361b9845f253f0`. This source slice extends the shared errno-after-close policy to `ifconfig()`'s name-copy failure and the three `vconfig_*` mutators; invalid VLAN IDs now return `EINVAL`. Fetch live main before any future write.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched and read-only.
+- Startup recovery is complete for this cross-session development session. Keep all changes main-only atomic and use non-forced exact-SHA CAS.
 
-## Recent exact-SHA validation
+## Prior source/CI checkpoint
 
-- Interface IRQ workflow #47572473677 on `b5270386d35f8763df895f35cbcd51d2f255915d`: **PASS**. AI handoff documentation #47572473611 and workflow size guard #47572473641: **PASS**.
-- Ifconfig IPv4 validation #47572395006 on `1d2def82d4042fefb552fde5573c6a7568a342cc`: **PASS**. Process lifecycle #47572395035 and USB hotplug #47572395001 on that SHA: **PASS**.
-- XY-C1 #47572395186 on `1d2def...` was at Build XY-C1; TRX verification and artifact upload remained pending. NVRAM transaction audit #47572394986 on that SHA was pending at last poll.
+- Commit `70239d48732c70cdee2348e502361b9845f253f0` introduced shared errno cleanup across the IRQ/MTU/MAC adapters. Its exact-head IRQ regression #47572887906 and XY-C1 #47572887728 were in progress at last poll; the ifconfig, workflow-size, other affected focused runs were also in progress.
+- Previous exact parent `b5270386d35f8763df895f35cbcd51d2f255915d`: interface IRQ workflow #47572473677 **PASS**, AI handoff docs #47572473611 **PASS**, workflow-size guard #47572473641 **PASS**.
+- Earlier source SHA `1d2def82d4042fefb552fde5573c6a7568a342cc`: ifconfig IPv4 #47572395006 **PASS**, process lifecycle #47572395035 **PASS**, USB hotplug #47572395001 **PASS**. XY-C1 #47572395186 remained at Build XY-C1 and NVRAM audit #47572394986 remained pending at last poll.
 
 ## Current source slice
 
-- `set_interface_mtu()` and `set_interface_hwaddr()` returned ioctl failures after `close(sockfd)` without preserving errno, allowing a close failure to mask the primary operation error. The MAC setter also returned `-1` for malformed text without setting `EINVAL`.
-- Added generic `netutils_errno_after_close()`, reused it through the interface IRQ adapter and applied it to both setters' copy/ioctl failure paths. Invalid MAC text now reports deterministic `EINVAL`; successful returns are unchanged.
-- Added GNU89/`-Werror` ASan/UBSan helper coverage and source-order checks; XY-C1 tracks the new policy header and test. Local generic policy test must be run on the final source, and exact child Actions are required.
+- `ifconfig()`'s name-copy failure and the three public VLAN wrappers could lose the primary `copy_ifname()` or ioctl errno when descriptor cleanup called `close()`.
+- They now preserve the original errno through close using `netutils_errno_after_close()`; the VLAN add helper also assigns `EINVAL` to unsupported VID values above 4095.
+- The focused workflow now checks all five adapters' ordering. The generic helper's GNU89/`-Werror` ASan/UBSan regression exists from the parent; this child needs a fresh exact-head source-contract run. XY-C1 must rebuild because `netutils.c` changed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect the exact-head interface IRQ/MTU/MAC focused workflow and XY-C1 run.
-2. Require the focused helper and source contracts to PASS. For firmware L3, require Build XY-C1, TRX verification and artifact upload all PASS on one SHA.
-3. Continue another caller-backed source defect while independent workflows are pending. Do not repeat completed IRQ, MTU output, hardware-address output, ifconfig IPv4, process lifecycle or MAC parser slices without new regression evidence.
+1. Fetch live main and inspect this child SHA's interface IRQ cleanup workflow and XY-C1 run; verify exact head SHA.
+2. Resolve any source-check or build failure at the first failing step. Require Build XY-C1, TRX verification and artifact upload all PASS on one exact SHA before recording L3.
+3. Continue another caller-backed production defect while independent Actions are pending; do not repeat completed IRQ, MTU/MAC setter, VLAN errno, ifconfig IPv4 or process-lifecycle slices without new failure evidence.
 
 ## Verification boundary
 
-- Host GNU89/`-Werror` ASan/UBSan coverage is L2 evidence only.
-- No physical router runtime has been performed. Hardware L4 remains **NOT VERIFIED**.
+- Host tests and source contracts are L2 evidence only; this slice's exact-head Actions are required.
+- Physical router runtime has not been performed; hardware L4 remains **NOT VERIFIED**.
 
 ## Mandatory handoff checkpoint
 
-Before context exhaustion, inspect live main, exact-head Actions, current source and the precise next task. Avoid no-op documentation commits.
+Before context exhaustion, inspect live main, exact-head Actions, current source and the next concrete task. Avoid no-op documentation commits.
 
 ---
 

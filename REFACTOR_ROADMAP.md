@@ -1,3 +1,11 @@
+## 2026-12-05 — Preserve errno in legacy interface and VLAN mutators
+
+- `ifconfig()` and `vconfig_add_if()/vconfig_egress_map()/vconfig_del_if()` could have the primary interface-name or ioctl errno overwritten by `close(sockfd)`.
+- These paths now preserve the saved failure through cleanup using the shared policy. `vconfig_add_if()` also reports `EINVAL` for VID values above 4095.
+- The focused source contract covers each save/close/restore sequence and VLAN range validation; exact-head host Actions and XY-C1 Build/TRX/artifact checks remain pending.
+
+---
+
 ## 2026-12-05 — Preserve MTU/MAC setter errors across descriptor cleanup
 
 - `set_interface_mtu()` and `set_interface_hwaddr()` did not save ioctl errno before `close(sockfd)`; close could overwrite the operation error. The MAC setter also returned `-1` for malformed text without setting `EINVAL`.

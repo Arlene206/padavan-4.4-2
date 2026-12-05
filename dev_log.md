@@ -1,3 +1,12 @@
+## 2026-12-05 UTC — Preserve errno across legacy interface and VLAN cleanup
+
+- The same socket-close error masking remained in `ifconfig()`'s interface-name failure path and in the three public `vconfig_*` mutators. Their `copy_ifname()`/ioctl errors could be replaced by a later `close()` failure.
+- Reused `netutils_errno_after_close()` for those paths, including ioctl failures in add/egress-map/delete wrappers. Invalid VLAN IDs above 4095 now explicitly return `-1` with `EINVAL`.
+- Expanded the focused source contract to assert save-before-close/restore-after-close ordering for ifconfig and all VLAN wrappers. The generic ASan/UBSan helper runtime is unchanged and tracked by the same focused workflow.
+- Parent main: `70239d48732c70cdee2348e502361b9845f253f0`. The preceding helper workflow and XY-C1 run for the parent are still in progress; the current code change triggers fresh exact-head regression and firmware validation.
+
+---
+
 ## 2026-12-05 UTC — Preserve interface MTU and MAC setter errors across close
 
 - `set_interface_mtu()` and `set_interface_hwaddr()` returned ioctl failures after closing their sockets without saving errno; a failing close could mask the primary kernel error. Malformed MAC text also returned `-1` without a deterministic errno.

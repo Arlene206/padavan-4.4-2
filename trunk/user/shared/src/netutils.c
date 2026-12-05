@@ -526,7 +526,7 @@ get_internet_state_cached(void)
 int
 ifconfig(const char *ifname, int flags, const char *addr, const char *mask)
 {
-	int sockfd, ret = 0;
+	int sockfd, ret = 0, saved_errno = 0;
 	struct ifreq ifr;
 	struct in_addr addr_in, mask_in;
 
@@ -550,7 +550,9 @@ ifconfig(const char *ifname, int flags, const char *addr, const char *mask)
 	/* Set interface name */
 	memset(&ifr, 0, sizeof(ifr));
 	if (copy_ifname(ifr.ifr_name, sizeof(ifr.ifr_name), ifname) < 0) {
+		saved_errno = errno;
 		close(sockfd);
+		errno = netutils_errno_after_close(-1, saved_errno);
 		return -1;
 	}
 
@@ -940,26 +942,34 @@ set_interface_conf_int(const char *ver, const char *ifname, const char *param, i
 int
 vconfig_add_if(const char *ifname, unsigned int vid)
 {
-	int sockfd, ret;
+	int sockfd, ret, saved_errno = 0;
 	struct vlan_ioctl_args ifr;
 
-	if (vid > 4095)
+	if (vid > 4095) {
+		errno = EINVAL;
 		return -1;
+	}
 
 	if ((sockfd = socket(AF_INET, SOCK_STREAM, 0)) < 0)
 		return -1;
 
 	memset(&ifr, 0, sizeof(ifr));
 	if (copy_ifname(ifr.device1, sizeof(ifr.device1), ifname) < 0) {
+		saved_errno = errno;
 		close(sockfd);
+		errno = netutils_errno_after_close(-1, saved_errno);
 		return -1;
 	}
 	ifr.cmd = ADD_VLAN_CMD;
 	ifr.u.VID = vid;
 
 	ret = ioctl(sockfd, SIOCSIFVLAN, &ifr);
+	if (ret < 0)
+		saved_errno = errno;
 
 	close(sockfd);
+	if (ret < 0)
+		errno = netutils_errno_after_close(ret, saved_errno);
 
 	return ret;
 }
@@ -967,7 +977,7 @@ vconfig_add_if(const char *ifname, unsigned int vid)
 int
 vconfig_egress_map(const char *vifname, int skb_prio, int qos_prio)
 {
-	int sockfd, ret;
+	int sockfd, ret, saved_errno = 0;
 	struct vlan_ioctl_args ifr;
 
 	if ((sockfd = socket(AF_INET, SOCK_STREAM, 0)) < 0)
@@ -975,7 +985,9 @@ vconfig_egress_map(const char *vifname, int skb_prio, int qos_prio)
 
 	memset(&ifr, 0, sizeof(ifr));
 	if (copy_ifname(ifr.device1, sizeof(ifr.device1), vifname) < 0) {
+		saved_errno = errno;
 		close(sockfd);
+		errno = netutils_errno_after_close(-1, saved_errno);
 		return -1;
 	}
 	ifr.cmd = SET_VLAN_EGRESS_PRIORITY_CMD;
@@ -983,8 +995,12 @@ vconfig_egress_map(const char *vifname, int skb_prio, int qos_prio)
 	ifr.vlan_qos = qos_prio;
 
 	ret = ioctl(sockfd, SIOCSIFVLAN, &ifr);
+	if (ret < 0)
+		saved_errno = errno;
 
 	close(sockfd);
+	if (ret < 0)
+		errno = netutils_errno_after_close(ret, saved_errno);
 
 	return ret;
 }
@@ -992,7 +1008,7 @@ vconfig_egress_map(const char *vifname, int skb_prio, int qos_prio)
 int
 vconfig_del_if(const char *vifname)
 {
-	int sockfd, ret;
+	int sockfd, ret, saved_errno = 0;
 	struct vlan_ioctl_args ifr;
 
 	if ((sockfd = socket(AF_INET, SOCK_STREAM, 0)) < 0)
@@ -1000,14 +1016,20 @@ vconfig_del_if(const char *vifname)
 
 	memset(&ifr, 0, sizeof(ifr));
 	if (copy_ifname(ifr.device1, sizeof(ifr.device1), vifname) < 0) {
+		saved_errno = errno;
 		close(sockfd);
+		errno = netutils_errno_after_close(-1, saved_errno);
 		return -1;
 	}
 	ifr.cmd = DEL_VLAN_CMD;
 
 	ret = ioctl(sockfd, SIOCSIFVLAN, &ifr);
+	if (ret < 0)
+		saved_errno = errno;
 
 	close(sockfd);
+	if (ret < 0)
+		errno = netutils_errno_after_close(ret, saved_errno);
 
 	return ret;
 }
