@@ -13,6 +13,7 @@
  * GNU General Public License for more details.
  */
 #include "raether.h"
+#include "raeth_lan_ip_ioctl_policy.h"
 
 void enable_auto_negotiate(struct END_DEVICE *ei_local)
 {
@@ -75,52 +76,16 @@ void set_mac2_address(unsigned char p[6])
 	sys_reg_write(GDMA2_MAC_ADRL, reg_value);
 }
 
-static int getnext(const char *src, int separator, char *dest)
-{
-	char *c;
-	int len;
-
-	if (!src || !dest)
-		return -1;
-
-	c = strchr(src, separator);
-	if (!c) {
-		strcpy(dest, src);
-		return -1;
-	}
-	len = c - src;
-	strncpy(dest, src, len);
-	dest[len] = '\0';
-	return len + 1;
-}
-
 int str_to_ip(unsigned int *ip, const char *str)
 {
-	int len;
-	const char *ptr = str;
-	char buf[128];
-	unsigned char c[4];
-	int i;
-	int ret;
+	size_t length;
 
-	for (i = 0; i < 3; ++i) {
-		len = getnext(ptr, '.', buf);
-		if (len == -1)
-			return 1;	/* parse error */
+	if (!ip || !str)
+		return -EINVAL;
 
-		ret = kstrtoul(buf, 10, (unsigned long *)&c[i]);
-		if (ret)
-			return ret;
-
-		ptr += len;
-	}
-	ret = kstrtoul(ptr, 0, (unsigned long *)&c[3]);
-	if (ret)
-		return ret;
-
-	*ip = (c[0] << 24) + (c[1] << 16) + (c[2] << 8) + c[3];
-
-	return 0;
+	/* LAN IPv4 text is bounded by IP4_ADDR_LEN, including its NUL. */
+	length = strnlen(str, IP4_ADDR_LEN);
+	return raeth_lan_ip_parse(str, length, ip);
 }
 
 void set_ge1_force_1000(void)

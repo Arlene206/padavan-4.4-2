@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Fix RAETH IPv4 parser stack overwrite and fail closed on malformed LAN identity
+
+- `ra_mac.c::str_to_ip()` passed pointers to individual bytes of a four-byte array as `unsigned long *` outputs to `kstrtoul()`. Each conversion wrote a machine word through a one-byte destination, corrupting adjacent stack memory. The final octet also used base autodetection, while malformed input could leave SW/HW LRO setters consuming an uninitialized address.
+- Added one bounded dotted-quad parser shared by ioctl, procfs and `str_to_ip()`. It validates exactly four decimal octets (0–255), at most 15 bytes, and only writes the output after the entire address succeeds. Both LRO setters now return before touching software state or hardware registers on parse failure.
+- Added GNU89/ASan/UBSan regression cases for normal/zero/maximum addresses, malformed/range/hex/missing/extra/overlong octets, unchanged output on failure, invalid procfs values and ioctl rejection. Switch CLI source contracts verify parser use and failure-before-LRO-mutation; Switch and XY-C1 path filters include the changed production parser.
+- Parent main: `ecfc35c317246e558ecf3dc5d2784e0c212c074a`. Exact-head Switch CLI and XY-C1 Actions are required; no PASS or firmware L3 is claimed until their results are checked.
+
 ## 2026-12-05 UTC — Match PHY ownership source assertion to pointer-member syntax
 
 - Exact-head Switch CLI #47548856500 passed the compiled policy regressions and the earlier RAETH ioctl checks, then failed the workflow's source assertion because it searched for `.mii_info.phy_id` while both production handlers correctly use pointer-member syntax `->mii_info.phy_id`. The expected assignment was present; the checker needle was wrong.

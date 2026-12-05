@@ -1,3 +1,11 @@
+## 2026-12-05 — Fix RAETH LAN IPv4 parsing before LRO conversion
+
+- `ra_mac.c::str_to_ip()` cast pointers to individual bytes as `unsigned long *` for `kstrtoul()`, overwriting adjacent stack memory. SW/HW LRO setters ignored parse errors and could use an invalid or uninitialized address.
+- Centralized bounded decimal dotted-quad validation for ioctl, procfs and LRO conversion; parser output remains unchanged on failure and setters reject before state/register writes. Regression covers octet bounds, component framing and error paths.
+- Parent main `da927fde15f13199be4dc6fd298dc8ec336baf1b`; Switch CLI and XY-C1 exact-SHA validations pending. Hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 — Fail closed on required factory EEPROM NVRAM publication
 
 - The initial `d9d0951ecbc4d56a4e9517a77b52a7b9abc721de` fix normalized required `regspec_code` and `secret_code` setter failures; exact EEPROM MTD #47470615579 PASS and exact XY-C1 #47470615730 completed detector, Build, TRX verification and artifact upload (L3 for that source).

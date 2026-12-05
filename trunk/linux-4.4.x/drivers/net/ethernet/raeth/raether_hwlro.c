@@ -182,7 +182,10 @@ void fe_set_hw_lro_my_ip(char *lan_ip_addr)
 {
 	unsigned int lan_ip;
 
-	str_to_ip(&lan_ip, lan_ip_addr);
+	if (str_to_ip(&lan_ip, lan_ip_addr) != 0) {
+		pr_err("%s: invalid LAN IPv4 address\n", __func__);
+		return;
+	}
 	pr_info("[%s]lan_ip_addr = %s (lan_ip = 0x%x)\n",
 		__func__, lan_ip_addr, lan_ip);
 
@@ -193,6 +196,7 @@ void fe_set_hw_lro_my_ip(char *lan_ip_addr)
 	sys_reg_write(LRO_RX_RING0_DIP_DW3, 0);
 	SET_PDMA_RXRING_MYIP_VALID(ADMA_RX_RING0, 1);
 }
+
 
 /* HW LRO Auto-learn */
 int set_fe_lro_auto_cfg(struct net_device *dev)

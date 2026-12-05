@@ -14,6 +14,7 @@ on:
       - "trunk/user/utils/src/switch/mii_mgr.c"
       - "trunk/user/utils/src/switch/tests/mii_mgr_cli.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_mac.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_private_ioctl_access_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_mdio_ioctl_status_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_mdio_cl45_address_policy.h"
@@ -120,6 +121,7 @@ on:
       - "trunk/user/utils/src/switch/mii_mgr.c"
       - "trunk/user/utils/src/switch/tests/mii_mgr_cli.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_mac.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_private_ioctl_access_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_mdio_ioctl_status_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_mdio_cl45_address_policy.h"
@@ -1814,6 +1816,8 @@ jobs:
           mdio_test = (raeth / "tests/raeth_mdio_ioctl_status_policy.c").read_text()
           lan_policy = (raeth / "raeth_lan_ip_ioctl_policy.h").read_text()
           lan_test = (raeth / "tests/raeth_lan_ip_ioctl_policy.c").read_text()
+          mac_source = (raeth / "ra_mac.c").read_text()
+          hwlro_source = (raeth / "raether_hwlro.c").read_text()
           schedule_policy = (raeth / "raeth_schedule_policy.h").read_text()
           schedule_test = (raeth / "tests/raeth_schedule_policy.c").read_text()
           phy_input_policy = (raeth / "raeth_phy_id_input_policy.h").read_text()
@@ -1845,6 +1849,24 @@ jobs:
           assert "mdio_status == 1U ? 0 : -EIO" in mdio_policy
           assert "raeth_mdio_ioctl_status(0U) == -EIO" in mdio_test
           assert "value[0] == '\\0'" in lan_policy
+          assert "raeth_lan_ip_parse(const char *value" in lan_policy
+          assert "raeth_lan_ip_parse(value, (size_t)(terminator - value), NULL)" in lan_policy
+          assert "raeth_lan_ip_parse(source, length, NULL) != 0" in lan_policy
+          assert "raeth_lan_ip_parse(normal, sizeof(normal) - 1, &address)" in lan_test
+          assert "address == 0xc0000201U" in lan_test
+          assert "bad_range" in lan_test and "bad_hex" in lan_test
+          mac_parser = function_body(mac_source, "int str_to_ip(")
+          assert "strnlen(str, IP4_ADDR_LEN)" in mac_parser
+          assert "raeth_lan_ip_parse(str, length, ip)" in mac_parser
+          assert "(unsigned long *)&c[" not in mac_parser and "getnext(" not in mac_source
+          sw_lro_setter = function_body(driver, "void fe_set_sw_lro_my_ip(")
+          hw_lro_setter = function_body(hwlro_source, "void fe_set_hw_lro_my_ip(")
+          assert "if (str_to_ip(&lan_ip, lan_ip_addr) != 0)" in sw_lro_setter
+          assert sw_lro_setter.index("str_to_ip(") < sw_lro_setter.index("lan_ip = htonl(lan_ip)")
+          assert "invalid LAN IPv4 address" in sw_lro_setter and "return;" in sw_lro_setter
+          assert "if (str_to_ip(&lan_ip, lan_ip_addr) != 0)" in hw_lro_setter
+          assert hw_lro_setter.index("str_to_ip(") < hw_lro_setter.index("sys_reg_write(LRO_RX_RING0_DIP_DW0")
+          assert "invalid LAN IPv4 address" in hw_lro_setter and "return;" in hw_lro_setter
           assert "raeth_lan_ip_ioctl_status(unterminated, sizeof(unterminated)) == -EINVAL" in lan_test
           assert "raeth_lan_ip_input_copy" in lan_policy and "destination[length] = '\\0';" in lan_policy
           assert "proc_max_crlf" in lan_test and "proc_embedded_nul" in lan_test

@@ -2793,7 +2793,10 @@ void raeth_init_pseudo(struct END_DEVICE *p_ad, struct net_device *net_dev)
 
 void fe_set_sw_lro_my_ip(char *lan_ip_addr)
 {
-	str_to_ip(&lan_ip, lan_ip_addr);
+	if (str_to_ip(&lan_ip, lan_ip_addr) != 0) {
+		pr_err("%s: invalid LAN IPv4 address\n", __func__);
+		return;
+	}
 	lan_ip = htonl(lan_ip);
 	lro_para.lan_ip1 = lan_ip;
 
