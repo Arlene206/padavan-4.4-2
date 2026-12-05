@@ -174,6 +174,7 @@ def main() -> None:
     assert "country_code[i] = 0;" not in live_body
     assert "wps_pin[i] = 0;" not in live_body
     txbf = live_body[live_body.index("// TXBF, not used yet"):]
+    assert txbf.count(r'dbg("READ TXBF PARA address: Out of scope\n");') == 2
     assert "eeprom_factory_txbf_should_enable" in policy
     assert txbf.count("flash_mtd_read(") == 2
     assert txbf.count("nvram_wlan_set_int_status(") == 1

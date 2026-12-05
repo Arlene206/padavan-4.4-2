@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Correct TXBF EEPROM diagnostic escape
+
+- Parent main SHA: `76119099000fc474d144d5945a261b429ae235e6`; this checker/source cleanup is `THIS COMMIT`.
+- Corrected the two TXBF out-of-scope diagnostics to use a single C newline escape rather than printing a literal backslash-n. The EEPROM integration checker now pins the exact diagnostic string.
+- Preceding TXBF production change passed exact-head EEPROM MTD run #47463524685 (GNU89 policy regression, sanitizer tests, atomic publication and production integration all PASS). This follow-up is a firmware source touch, so it requires its own exact-head checks; predecessor XY-C1 run #47463524507 was still building and does not validate this SHA. Hardware/router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Propagate Ralink TXBF calibration publication failures
 
 - Parent main SHA: `858a787bcef95c0d620a38a3132ea5e67a913dfd`; source change is `THIS COMMIT`.

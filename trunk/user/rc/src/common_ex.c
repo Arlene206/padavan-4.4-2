@@ -469,7 +469,7 @@ get_eeprom_params(void)
 		i_ret = flash_mtd_read(MTD_PART_NAME_FACTORY, OFFSET_TXBF_PARA,
 				       txbf_para, sizeof(txbf_para));
 		if (!eeprom_mtd_read_complete(i_ret))
-			dbg("READ TXBF PARA address: Out of scope\\n");
+			dbg("READ TXBF PARA address: Out of scope\n");
 
 		txbf_enabled = eeprom_factory_txbf_should_enable(
 			i_ret, txbf_para, sizeof(txbf_para));
@@ -477,7 +477,7 @@ get_eeprom_params(void)
 			i_ret = flash_mtd_read(MTD_PART_NAME_FACTORY, 0x81A0,
 					       txbf_para, sizeof(txbf_para));
 			if (!eeprom_mtd_read_complete(i_ret))
-				dbg("READ TXBF PARA address: Out of scope\\n");
+				dbg("READ TXBF PARA address: Out of scope\n");
 			txbf_enabled = eeprom_factory_txbf_should_enable(
 				i_ret, txbf_para, sizeof(txbf_para));
 		}

@@ -4,25 +4,26 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main/source commit: `THIS COMMIT` (parent `858a787bcef95c0d620a38a3132ea5e67a913dfd`).
+- Main/source commit: `THIS COMMIT` (parent `76119099000fc474d144d5945a261b429ae235e6`).
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
-- This source change closes the unchecked EEPROM-derived TXBF publication in `get_eeprom_params()`. TXBF is enabled only when the primary factory block is fully read and contains non-erased calibration; only then is the alternate block read, and its incomplete/erased result disables TXBF. The result is published once through `nvram_wlan_set_int_status()`; a failed NVRAM write is logged and returned, aborting router initialization before wireless configuration generation.
-- Added policy tests for valid/erased calibration, short/error reads, NULL buffer and zero-length input. The production integration checker verifies the two-read gating, one checked setter, failure propagation and absence of the legacy void setter.
-- Exact-head EEPROM MTD regression and XY-C1 firmware L3 are pending for this source change. Do not reuse ancestor SHA Actions as validation for this commit.
-- NVRAM transaction boundary audit #47462479449 completed SUCCESS on predecessor source `fb80007eea5f7a79dae7c8fd65a0c044d04e57fe`; raw userland ioctl/kernel-caller audit step passed. Re-run any workflow whose path filters match this new `common_ex.c` change and inspect exact-head results.
-- The predecessor XY-C1 run #47462479648 was still building at the last poll; its result does not validate this newer source. Hardware/router L4 remains NOT VERIFIED.
+- The TXBF initialization fix now uses the checked NVRAM setter. Exact-head EEPROM MTD workflow #47463524685 passed on the immediately preceding source commit `76119099000fc474d144d5945a261b429ae235e6`: GNU89 policy regression, sanitizer MTD and atomic-publication tests, and production integration checker all passed.
+- This follow-up corrects two TXBF diagnostic C escape sequences and strengthens the EEPROM source contract to pin the exact newline escape. Because `common_ex.c` changed, exact-head firmware and EEPROM checks must be reconciled again.
+- Exact-source XY-C1 run #47463524507 was still building at the last poll; Build XY-C1 active, TRX verification and artifact upload pending. That run does not validate this follow-up commit.
+- NVRAM transaction boundary audit #47462479449 completed SUCCESS on source `fb80007eea5f7a79dae7c8fd65a0c044d04e57fe`. Exact-head audit for the newer current source remains pending as applicable.
+- Hardware/router L4 remains NOT VERIFIED.
 
 ## Active task
 
-Validate this checked TXBF publication on the exact current main SHA. Triage every relevant exact-head Actions failure; do not claim L2/L3 until its tests/build steps pass. After L3, select the next highest-priority concrete stability item from the live roadmap and continue source-backed implementation.
+Validate the TXBF checked publication and its diagnostic correction on the exact main SHA. Triage relevant failures; do not reuse ancestor CI results. After exact firmware L3, continue with the next concrete high-priority stability defect.
 
 ## Exact next actions
 
-1. Fetch live `main` and identify exact-head push Actions for the resulting source SHA.
-2. Require the EEPROM MTD GNU89 policy test, sanitizer MTD and atomic-publication tests, and production integration checker to pass on that SHA.
-3. Require the XY-C1 Build, TRX verification and artifact upload to pass on that same firmware source SHA; host checks alone are not L3.
-4. Fix any real failure in a separate complete-tree atomic commit, preserving expected-SHA non-force updates and the frozen backup.
-5. Keep hardware/router L4 explicitly NOT VERIFIED until a physical device has been tested.
+1. Fetch current main and inspect push-triggered Actions by exact `head_sha`.
+2. Require EEPROM MTD GNU89/sanitizer/integration steps to pass on the current SHA.
+3. Require XY-C1 Build, TRX verification and artifact upload to pass on that same firmware source SHA; host checks alone are not L3.
+4. Fix genuine failures atomically, using complete trees and expected-SHA non-force updates; keep the backup read-only.
+5. Preserve hardware/router L4 as NOT VERIFIED until actual device testing.
+
 
 ## Historical note
 
