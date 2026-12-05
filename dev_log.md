@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Close process-identity and IPv6 source-build gaps
+
+- ZeroTier: moved the final `/proc/PID/exe` check after the final argv read. Added an executable-only execve race with identical argv; this closes the previously unchecked ordering window before TERM/KILL authorization.
+- Shared process inventory: final stat generation check now runs after the final cmdline read; deterministic fixture reuses the PID while preserving comm/argv and expects UNKNOWN/EAGAIN. Exact d7 Process regression #47579751126 PASS.
+- IPv6: removed duplicate `int` tokens from `clear_if_addr6`, `clear_if_route6`, and `clear_if_neigh6`. The service checker now guards those signatures; WAN-route checker no longer assumes one-line return-type formatting.
+- XY-C1 #47580000722 on the fixed IPv6 source commit `37bd8e8`: in_progress/pending at documentation checkpoint. Firmware L3 and hardware L4 are not claimed without successful build/TRX/artifact and physical router verification.
+---
 ## 2026-12-05 UTC — Make OpenVPN TUN/TAP presence checks fail closed
 
 - Replaced the four lossy `is_interface_exist()` decisions in OpenVPN TAP/TUN start/stop with a checked interface-index reader. Positive ifindex means present; only ENODEV/ENXIO mean confirmed absence. Permission, I/O, interrupted, zero-index and errno-less failures propagate instead of triggering duplicate `--mktun` or false-success `--rmtun` skips.
