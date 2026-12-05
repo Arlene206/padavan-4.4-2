@@ -98,6 +98,10 @@ def main() -> None:
     assert 'nvram_wlan_get_int(is_aband,"stream_tx")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"stream_rx")' not in generator_compact
     assert "ralink_config_stream_count_resolve(" in generator_compact
+    assert "i_val=auth_snapshot.beacon_period" in generator_compact
+    assert "i_val=auth_snapshot.dtim_period" in generator_compact
+    assert 'nvram_wlan_get_int(is_aband,"bcn")' not in generator_compact
+    assert 'nvram_wlan_get_int(is_aband,"dtim")' not in generator_compact
 
     two_ghz_region = generator.index("//CountryRegion")
     two_ghz_branch = control_block_body(
@@ -133,6 +137,18 @@ def main() -> None:
         assert read in auth_snapshot_compact
     assert "ralink_config_stream_count_resolve" in policy
     assert "test_stream_count_resolve_preserves_legacy_clamping" in test
+    beacon_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_bcn":"rt_bcn",100,&snapshot->beacon_period)'
+    dtim_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_dtim":"rt_dtim",1,&snapshot->dtim_period)'
+    beacon_resolve = "ralink_config_beacon_period_resolve(snapshot->beacon_period,&snapshot->beacon_period)"
+    dtim_resolve = "ralink_config_dtim_period_resolve(snapshot->dtim_period,&snapshot->dtim_period)"
+    assert beacon_read in auth_snapshot_compact
+    assert dtim_read in auth_snapshot_compact
+    assert beacon_resolve in auth_snapshot_compact
+    assert dtim_resolve in auth_snapshot_compact
+    assert auth_snapshot_compact.index(beacon_read) < auth_snapshot_compact.index(beacon_resolve)
+    assert auth_snapshot_compact.index(dtim_read) < auth_snapshot_compact.index(dtim_resolve)
+    assert "test_beacon_period_resolve_preserves_legacy_default_and_range" in test
+    assert "test_dtim_period_resolve_preserves_legacy_default_and_range" in test
     pmf_required_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_pmf":"rt_pmf",0,&snapshot->pmf_required)'
     pmf_sha256_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_pmfsha256":"rt_pmfsha256",0,&snapshot->pmf_sha256)'
     ht_bw_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_HT_BW":"rt_HT_BW",0,&snapshot->ht_bw)'

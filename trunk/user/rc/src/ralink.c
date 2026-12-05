@@ -707,6 +707,8 @@ typedef struct {
 	int channel;
 	int stream_tx;
 	int stream_rx;
+	int beacon_period;
+	int dtim_period;
 	int ht_bw;
 	int wme;
 	int ht_amsdu;
@@ -1179,6 +1181,20 @@ ralink_config_auth_snapshot_status(int is_aband,
 		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_stream_rx" : "rt_stream_rx",
 			1, &snapshot->stream_rx);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_bcn" : "rt_bcn",
+			100, &snapshot->beacon_period);
+	if (status == 0)
+		status = ralink_config_beacon_period_resolve(
+			snapshot->beacon_period, &snapshot->beacon_period);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_dtim" : "rt_dtim",
+			1, &snapshot->dtim_period);
+	if (status == 0)
+		status = ralink_config_dtim_period_resolve(
+			snapshot->dtim_period, &snapshot->dtim_period);
 	if (status == 0)
 		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_pmf" : "rt_pmf",
@@ -1732,14 +1748,12 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	}
 	fprintf(fp, "BasicRate=%d\n", i_val);
 
-	//BeaconPeriod [20..1000], default 100
-	i_val = nvram_wlan_get_int(is_aband, "bcn");
-	if (i_val < 20 || i_val > 1000) i_val = 100;
+	//BeaconPeriod [20..1000], default 100 (checked snapshot)
+	i_val = auth_snapshot.beacon_period;
 	fprintf(fp, "BeaconPeriod=%d\n", i_val);
 
-	//DTIM Period [1..255], default 1
-	i_val = nvram_wlan_get_int(is_aband, "dtim");
-	if (i_val < 1 || i_val > 255) i_val = 1;
+	//DTIM Period [1..255], default 1 (checked snapshot)
+	i_val = auth_snapshot.dtim_period;
 	fprintf(fp, "DtimPeriod=%d\n", i_val);
 
 	//TxPower [0..100], default 100 (checked snapshot)

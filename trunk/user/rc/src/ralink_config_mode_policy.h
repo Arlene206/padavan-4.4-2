@@ -308,6 +308,28 @@ ralink_config_stream_count_resolve(int configured_count, int maximum_count,
     return 0;
 }
 
+/* Invalid but parseable beacon intervals historically fall back to 100. */
+static inline int
+ralink_config_beacon_period_resolve(int configured_period, int *period)
+{
+    if (!period)
+        return EINVAL;
+    *period = (configured_period < 20 || configured_period > 1000) ?
+              100 : configured_period;
+    return 0;
+}
+
+/* Invalid but parseable DTIM intervals historically fall back to 1. */
+static inline int
+ralink_config_dtim_period_resolve(int configured_period, int *period)
+{
+    if (!period)
+        return EINVAL;
+    *period = (configured_period < 1 || configured_period > 255) ?
+              1 : configured_period;
+    return 0;
+}
+
 /*
  * Infer the WEP key encoding only from a successful NVRAM read. An absent
  * optional key or an unrecognized legacy length preserves the existing

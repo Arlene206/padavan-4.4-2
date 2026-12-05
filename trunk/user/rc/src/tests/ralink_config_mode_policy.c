@@ -1,4 +1,5 @@
 #include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 
 #include "../ralink_config_mode_policy.h"
@@ -526,6 +527,52 @@ test_stream_count_resolve_preserves_legacy_clamping(void)
     return 0;
 }
 
+static int
+test_beacon_period_resolve_preserves_legacy_default_and_range(void)
+{
+    int period = -1;
+
+    CHECK(ralink_config_beacon_period_resolve(20, &period) == 0);
+    CHECK(period == 20);
+    CHECK(ralink_config_beacon_period_resolve(100, &period) == 0);
+    CHECK(period == 100);
+    CHECK(ralink_config_beacon_period_resolve(1000, &period) == 0);
+    CHECK(period == 1000);
+    CHECK(ralink_config_beacon_period_resolve(19, &period) == 0);
+    CHECK(period == 100);
+    CHECK(ralink_config_beacon_period_resolve(1001, &period) == 0);
+    CHECK(period == 100);
+    CHECK(ralink_config_beacon_period_resolve(INT_MIN, &period) == 0);
+    CHECK(period == 100);
+    CHECK(ralink_config_beacon_period_resolve(INT_MAX, &period) == 0);
+    CHECK(period == 100);
+    CHECK(ralink_config_beacon_period_resolve(100, NULL) == EINVAL);
+    return 0;
+}
+
+static int
+test_dtim_period_resolve_preserves_legacy_default_and_range(void)
+{
+    int period = -1;
+
+    CHECK(ralink_config_dtim_period_resolve(1, &period) == 0);
+    CHECK(period == 1);
+    CHECK(ralink_config_dtim_period_resolve(128, &period) == 0);
+    CHECK(period == 128);
+    CHECK(ralink_config_dtim_period_resolve(255, &period) == 0);
+    CHECK(period == 255);
+    CHECK(ralink_config_dtim_period_resolve(0, &period) == 0);
+    CHECK(period == 1);
+    CHECK(ralink_config_dtim_period_resolve(256, &period) == 0);
+    CHECK(period == 1);
+    CHECK(ralink_config_dtim_period_resolve(INT_MIN, &period) == 0);
+    CHECK(period == 1);
+    CHECK(ralink_config_dtim_period_resolve(INT_MAX, &period) == 0);
+    CHECK(period == 1);
+    CHECK(ralink_config_dtim_period_resolve(1, NULL) == EINVAL);
+    return 0;
+}
+
 int
 main(void)
 {
@@ -558,6 +605,8 @@ main(void)
     CHECK(test_apcli_auth_selector_rejects_unrecognized_fallbacks() == 0);
     CHECK(test_gtk_rekey_interval_matches_wireless_ui_bounds() == 0);
     CHECK(test_stream_count_resolve_preserves_legacy_clamping() == 0);
+    CHECK(test_beacon_period_resolve_preserves_legacy_default_and_range() == 0);
+    CHECK(test_dtim_period_resolve_preserves_legacy_default_and_range() == 0);
     puts("Ralink checked auth, WEP and MAC ACL policy: PASS");
     return 0;
 }
