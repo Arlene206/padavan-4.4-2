@@ -533,7 +533,9 @@ jobs:
           assert "update_svc_status_wifi5();" in wifi5_handler
           assert "notify_watchdog_time()" in dispatcher
           assert "RCN_RESTART_NTPC" in dispatcher and "RCN_RESTART_TIME" in dispatcher
-          assert "notify_watchdog_wifi(0)" in wireless and "notify_watchdog_wifi(1)" in wireless
+          manual_toggle = body(
+              wireless, "manual_toggle_radio_operation(int is_5g, int requested_on,")
+          assert "notify_watchdog_wifi(is_5g);" in manual_toggle
           assert "watchdog_time_notification_error(" in time_notify
           assert "return operation_error;" in time_notify
           assert "notify_status = notify_watchdog_time();" in lan
