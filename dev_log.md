@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Correct WireGuard lock-parent validation for host lifecycle fixtures
+
+- WireGuard lifecycle run #47487197392 on bb972f3 passed shell syntax but failed the host lifecycle test at the interface-deletion status assertion. Investigation showed the test's redirected lock inode lived in a per-run temporary directory, while the helper still validated /tmp ownership against the unprivileged runner UID; the production lock path is under /tmp on the router and should retain the same strict owner/mode/sticky checks.
+- Derive the validated directory from the configured lock-file path so production validates /tmp while the test validates its owned temporary directory. Pin the production lock path in the source contract and simplify the symlink target sentinel fixture. The target BusyBox config confirms flock/stat/id/sleep support.
+- Base main: bb972f3f6c7f9523ba8fc1c676803d2f5c32d82d. The corrected WireGuard lifecycle regression and exact-SHA Actions remain pending. Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Serialize WireGuard start/stop/restart and preserve restart as one action
 
 - WireGuard is started from both RC start_services_once() and the later optional autostart.sh path. The shell launcher previously had no inter-process lifecycle lock, while RC restart_wireguard() ran stop and start as separate commands. Concurrent boot/autostart/UI operations could interleave interface creation/deletion and firewall rule changes.

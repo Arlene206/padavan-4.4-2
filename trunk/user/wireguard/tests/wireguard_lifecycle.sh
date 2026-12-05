@@ -241,7 +241,7 @@ rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_KEY_PATH"
 
 # A symlink lock must be rejected without touching its target or the tunnel.
 WG_TEST_LOCK_VICTIM="$tmp/lock-victim"
-printf 'sentinel\\n' > "$WG_TEST_LOCK_VICTIM"
+echo sentinel > "$WG_TEST_LOCK_VICTIM"
 ln -s "$WG_TEST_LOCK_VICTIM" "$WG_TEST_LOCK_FILE"
 if /bin/sh "$script" start; then status=0; else status=$?; fi
 assert_status 1 "$status"

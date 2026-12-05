@@ -9,6 +9,7 @@ WG_FIREWALL_RULE="-t nat -A POSTROUTING -o wg0 -j MASQUERADE"
 WG_FIREWALL_CHECK="-t nat -C POSTROUTING -o wg0 -j MASQUERADE"
 WG_FIREWALL_DELETE="-t nat -D POSTROUTING -o wg0 -j MASQUERADE"
 WG_LIFECYCLE_LOCK_WAIT_SECONDS=10
+WG_LIFECYCLE_LOCK_FILE=/tmp/.wireguard.lifecycle.lock
 
 log()
 {
@@ -113,13 +114,19 @@ wg_lifecycle_lock_run()
 	wg_action=$1
 	case "$wg_action" in start|stop|restart) ;; *) return 2 ;; esac
 	require_commands id stat flock sleep || return $?
-	if [ -L /tmp ] || [ ! -d /tmp ]; then
+	wg_lock_file=$WG_LIFECYCLE_LOCK_FILE
+	case "$wg_lock_file" in
+		/*/*) wg_lock_dir=${wg_lock_file%/*} ;;
+		*) return 1 ;;
+	esac
+	[ -n "$wg_lock_dir" ] || wg_lock_dir=/
+	if [ -L "$wg_lock_dir" ] || [ ! -d "$wg_lock_dir" ]; then
 		log "unsafe lifecycle lock directory"
 		return 1
 	fi
 	wg_lock_uid=$(id -u 2>/dev/null) || return 1
 	case "$wg_lock_uid" in ''|*[!0-9]*) return 1 ;; esac
-	wg_lock_dir_info=$(stat -c '%u %a' /tmp 2>/dev/null) || return 1
+	wg_lock_dir_info=$(stat -c '%u %a' "$wg_lock_dir" 2>/dev/null) || return 1
 	set -- $wg_lock_dir_info
 	if [ "$#" -ne 2 ] || [ "$1" != "$wg_lock_uid" ]; then
 		log "lifecycle lock directory owner is unsafe"
@@ -131,7 +138,6 @@ wg_lifecycle_lock_run()
 		log "lifecycle lock directory lacks sticky protection"
 		return 1
 	fi
-	wg_lock_file=/tmp/.wireguard.lifecycle.lock
 	if [ -L "$wg_lock_file" ]; then
 		log "lifecycle lock file must not be a symlink"
 		return 1

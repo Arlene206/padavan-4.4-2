@@ -1,39 +1,37 @@
 # Cross-session execution mandate
 
-Continue autonomous main-only engineering with caller-backed source fixes, focused regressions, complete-tree atomic commits and expected-SHA non-force updates. Preserve the frozen backup permanently. Do not repeat completed subsystem audits.
+Continue autonomous main-only engineering with caller-backed fixes, focused regressions, complete-tree atomic commits and expected-SHA non-force updates. Preserve the frozen backup permanently. Do not repeat completed subsystem audits.
 
 ## Current repository state
 
-- Main parent for the active WireGuard lifecycle fix: 90afbab895604f3826fb3919ab20837d936c60d9. It includes enabled WireGuard, SQM and AliyunDrive normal-boot start hooks; selected apps are started again by delayed autostart.sh, so lifecycle actions must be serialized.
-- WireGuard's shell launcher previously had no inter-process lock. RC boot calls start_wireguard(), delayed autostart.sh calls wireguard.sh start, and RC restart previously released the stop operation before entering start; concurrent operations could race while creating/deleting wg0 and appending/removing the MASQUERADE rule.
-- Current slice adds one secure stable /tmp/.wireguard.lifecycle.lock across start/stop/restart, an atomic shell restart action, checked-enable-before-teardown in the C restart wrapper, and host contention/rollback regressions. Read-only status remains unlocked.
-- Previous exact 90afbab Actions: Process lifecycle #47486406478 PASS; AI handoff contract #47486406399 PASS; MiniUPnP select bounds #47486406477 PASS; MiniUPnP UDP #47486406459 PASS; LLTD lifecycle #47486406406 PASS; 802.1x #47486406458 PASS; MiniUPnP NFQUEUE #47486406470 PASS.
-- On source SHA f5829e467fe4656d986958933e78c2d83f39fb69: WireGuard #47486269908 PASS, SQM #47486269887 PASS, AliyunDrive #47486269970 PASS. XY-C1 firmware #47486269839 remained IN_PROGRESS at last poll with Build running and TRX/artifact pending. The checker-fix descendant Process rerun #47486406478 passed.
-- Frozen backup/pre-plugin-overhaul-2026-11-14 remains present at 72f4f157a084f8184b9597ca5bf334b8080e5807; read-only only. Physical router L4 remains NOT VERIFIED.
+- Main parent for the WireGuard lifecycle slice: bb972f3f6c7f9523ba8fc1c676803d2f5c32d82d. It adds a serialized start/stop/restart path, an atomic shell restart command, checked-enable-before-teardown in the RC wrapper, and lock/concurrency regression coverage.
+- Exact WireGuard lifecycle run #47487197392 on bb972f3 failed at test step 4. Shell syntax passed. The test exposed a host-fixture mismatch: the lock helper validated the fixed /tmp directory owner against the runner's non-root UID, even though the test redirects only the lock file. The production path remains /tmp; the fix is to validate the lock file's actual parent directory and isolate both path and parent in the fixture. The test's sentinel setup is also simplified to echo.
+- The target BusyBox configuration includes CONFIG_FLOCK=y, CONFIG_STAT=y, CONFIG_ID=y and CONFIG_SLEEP=y. The implementation does not depend on CONFIG_ASH_CMDCMD or mktemp.
+- Prior exact source SHA f5829e467fe4656d986958933e78c2d83f39fb69 had WireGuard #47486269908, SQM #47486269887 and AliyunDrive #47486269970 PASS; XY-C1 #47486269839 was still IN_PROGRESS at last poll with Build active and TRX/artifact pending. Checker-fix Process #47486406478 and AI handoff #47486406399 passed on 90afbab.
+- Frozen backup/pre-plugin-overhaul-2026-11-14 remains read-only at 72f4f157a084f8184b9597ca5bf334b8080e5807. Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Finish the WireGuard lifecycle-lock slice, run shell syntax, the full lifecycle regression and the source contract before considering it done.
-2. Inspect exact-SHA WireGuard lifecycle and Process Actions. Confirm the serialization regression executes on that SHA.
-3. Continue polling XY-C1 #47486269839 for the production source f5829e4; require Build, TRX and artifact upload to pass on that exact source before claiming L3.
-4. Continue only with another distinct, caller-backed P1 network/service issue; avoid repeating WireGuard, SQM, AliyunDrive, AdGuardHome and already-closed WAN/PPP work.
+1. Complete the lock-parent correction and rerun the exact WireGuard lifecycle, including symlink refusal, safe lock mode/link count, contention no-side-effect checks, atomic restart and failure rollback.
+2. Inspect same-SHA WireGuard lifecycle, Process lifecycle and XY-C1 Actions for the corrected commit.
+3. Continue polling XY-C1 #47486269839 on production source f5829e4; do not claim L3 until Build, TRX and artifact upload all pass on that source.
+4. Continue another distinct caller-backed P1 service/network defect only after these gates; avoid repeating WireGuard, SQM, AliyunDrive, AdGuardHome and closed WAN/PPP work.
 
 ## Verification boundary
 
-- Prior-source WireGuard lifecycle #47486269908: PASS on f5829e467fe4656d986958933e78c2d83f39fb69; new concurrency-lock coverage is pending on the current source commit.
-- SQM QoS lifecycle #47486269887: PASS on f5829e467fe4656d986958933e78c2d83f39fb69.
-- AliyunDrive WebDAV lifecycle #47486269970: PASS on f5829e467fe4656d986958933e78c2d83f39fb69.
-- XY-C1 #47486269839 on f5829e467fe4656d986958933e78c2d83f39fb69: IN_PROGRESS at last poll; Build XY-C1 running; TRX verification and artifact upload pending.
+- WireGuard lifecycle #47487197392: FAILED on bb972f3 at test step 4 because the fixture lock parent was hardcoded to /tmp; shell syntax passed. Corrected run pending.
+- Earlier WireGuard #47486269908, SQM #47486269887 and AliyunDrive #47486269970: PASS on f5829e467fe4656d986958933e78c2d83f39fb69.
+- XY-C1 #47486269839: IN_PROGRESS at last poll on f5829e4; Build active, TRX/artifact pending.
 - Process lifecycle #47486406478 and AI handoff #47486406399: PASS on 90afbab895604f3826fb3919ab20837d936c60d9.
 - Router / physical-device L4: NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
-Before ending, compare live main, exact-head Actions, source/test baseline, validation gaps and the precise first action for the next session. Avoid status-only commits if the handoff remains accurate.
+Before ending, compare live main, exact-head Actions, source/test baseline, validation gaps and the first task for the next session. Do not make status-only commits when no material handoff change exists.
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head push Actions. Confirm the WireGuard lock/concurrency regression and C restart contract, then poll XY-C1 Build/TRX/artifact for the AliyunDrive-containing production tree. Preserve the frozen backup; keep physical L4 marked NOT VERIFIED.
+Fetch live main and exact-head Actions. Verify the corrected WireGuard lock path on the exact current SHA, then poll the f5829e4 XY-C1 firmware job through Build, TRX verification and artifact upload. Preserve the frozen backup and keep physical L4 NOT VERIFIED.
 
 ## Historical note
 

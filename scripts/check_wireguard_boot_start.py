@@ -59,7 +59,8 @@ def main() -> None:
             "return stop_wireguard();" in restart_wrapper and
             'return eval("/usr/bin/wireguard.sh","restart");' in restart_wrapper,
             "WireGuard restart must validate enable state before teardown and use one locked launcher action")
-    require("WG_LIFECYCLE_LOCK_WAIT_SECONDS=10" in launcher and
+    require("WG_LIFECYCLE_LOCK_FILE=/tmp/.wireguard.lifecycle.lock" in launcher and
+            "WG_LIFECYCLE_LOCK_WAIT_SECONDS=10" in launcher and
             "flock -n 9" in launcher and
             "wg_lifecycle_locked_action" in launcher and
             "wg_lifecycle_lock_run \"$1\"" in launcher,
