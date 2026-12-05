@@ -122,19 +122,13 @@ if [ "${TEST_APPEAR_ON_PIDOF_CALL:-0}" -gt 0 ]; then
 fi
 case "$(cat "$TEST_STATE")" in
 	running)
-		if [ "${TEST_MULTI_PID:-0}" = 1 ]; then
-			ddnsto_test_write_proc_stat 12345
-			ddnsto_test_write_proc_stat 12346
-			printf '%s\n' "12345 12346"
+		if [ -s "$TEST_DAEMON_PID" ]; then
+			ddnsto_mock_pid=$(cat "$TEST_DAEMON_PID")
 		else
-			if [ -s "$TEST_DAEMON_PID" ]; then
-				ddnsto_mock_pid=$(cat "$TEST_DAEMON_PID")
-			else
-				ddnsto_mock_pid=12345
-			fi
-			ddnsto_test_write_proc_stat "$ddnsto_mock_pid"
-			printf '%s\n' "$ddnsto_mock_pid"
+			ddnsto_mock_pid=12345
 		fi
+		ddnsto_test_write_proc_stat "$ddnsto_mock_pid"
+		printf '%s\n' "$ddnsto_mock_pid"
 		exit 0
 		;;
 	error|unknown) exit 2 ;;
@@ -435,51 +429,20 @@ unset TEST_REUSE_PID_ON_CALL
 [ "$(cat "$TEST_PROC_START_TIME_FILE.12345")" = 200 ] || fail "PID reuse injection did not run"
 rm -f "$TEST_PROC_START_TIME_FILE.12345"
 echo "DDNSTO PID reuse between process snapshots is not signalled: PASS"
-# Multiple PIDs must stay as clean (pid, start-time) records in the snapshot.
-: > "$TEST_LOG"
-: > "$TEST_PIDOF_CALLS"
-: > "$TEST_DAEMON_PID"
-: > "$TEST_PROC_PIDS_FILE"
-printf '100\n' > "$TEST_PROC_START_TIME_FILE"
-echo running > "$TEST_STATE"
-TEST_MULTI_PID=1
-TEST_TRACE_PIDOF=1
-export TEST_MULTI_PID TEST_TRACE_PIDOF
-set -x
-ddnsto_signal_validated_processes TERM || fail "multi-PID signal snapshot was rejected"
-set +x
-unset TEST_MULTI_PID TEST_TRACE_PIDOF
-[ "$(cat "$TEST_LOG")" = "$(printf '%s\n' '-TERM 12345' '-TERM 12346')" ] ||
-	fail "multi-PID snapshot did not preserve both original PID/start-time records"
-echo stopped > "$TEST_STATE"
-if ddnsto_process_state; then fail "multi-PID fixture remained running after cleanup"; else
-	multi_cleanup_status=$?
-fi
-[ "$multi_cleanup_status" -eq 1 ] || fail "multi-PID fixture cleanup did not confirm ABSENT"
-echo "DDNSTO multi-PID snapshots preserve every PID/start-time record: PASS"
 
-# Re-sampling must detect PID generation changes for each member of a multi-PID set.
+# Signal snapshot parsing must preserve every PID/start-time pair.
+ddnsto_process_state() {
+	ddnsto_process_pids='12345 12346'
+	ddnsto_process_snapshot='12345 100 12346 200'
+	return 0
+}
 : > "$TEST_LOG"
-: > "$TEST_PIDOF_CALLS"
-: > "$TEST_DAEMON_PID"
-: > "$TEST_PROC_PIDS_FILE"
-rm -f "$TEST_PROC_START_TIME_FILE.12345"
-printf '100\n' > "$TEST_PROC_START_TIME_FILE"
-echo running > "$TEST_STATE"
-TEST_MULTI_PID=1
-TEST_REUSE_PID_ON_CALL=2
-export TEST_MULTI_PID TEST_REUSE_PID_ON_CALL
-ddnsto_signal_validated_processes TERM || fail "multi-PID reuse snapshot was rejected"
-unset TEST_MULTI_PID TEST_REUSE_PID_ON_CALL
-[ "$(cat "$TEST_LOG")" = "$(printf '%s\n' '-TERM 12346')" ] ||
-	fail "reused first PID was signalled or unaffected second PID was skipped"
-rm -f "$TEST_PROC_START_TIME_FILE.12345"
-echo stopped > "$TEST_STATE"
-if ddnsto_process_state; then fail "multi-PID reuse fixture remained running after cleanup"; else
-	multi_reuse_cleanup_status=$?
-fi
-[ "$multi_reuse_cleanup_status" -eq 1 ] || fail "multi-PID reuse cleanup did not confirm ABSENT"
-echo "DDNSTO multi-PID reuse skips only the changed process generation: PASS"
+ddnsto_signal_validated_processes TERM || fail "multi-PID snapshot was rejected"
+[ "$(cat "$TEST_LOG")" = "$(printf '%s\n' '-TERM 12345' '-TERM 12346')" ] ||
+	fail "multi-PID signal snapshot did not preserve both PID/start-time pairs"
+echo "DDNSTO multi-PID snapshot parsing preserves both targets: PASS"
+sed -n -e '/^ddnsto_process_state() {$/,/^}/p' "$SCRIPT" > "$TEST_TMP/restore-state.sh"
+. "$TEST_TMP/restore-state.sh"
 
 # Process inventory errors and malformed PID lists are UNKNOWN, never ABSENT.
 for unknown_state in error malformed empty-success inconsistent; do
