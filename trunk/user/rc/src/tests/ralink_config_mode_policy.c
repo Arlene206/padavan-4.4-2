@@ -339,6 +339,7 @@ test_wep_key_auth_status_matches_both_band_ui_rules(void)
     char wep128_hex[] = "0123456789abcdef0123456789";
     char bad_wep128_hex[] = "0123456789abcdef012345678G";
     char high_bit_ascii[6] = {'a', 'b', 'c', 'd', (char)0x80, '\0'};
+    char leading_quote[6] = {'"', 'b', 'c', 'd', 'e', '\0'};
 
     CHECK(ralink_config_wep_key_auth_status(0, "open", "") == 0);
     CHECK(ralink_config_wep_key_auth_status(0, "shared", "bad") == 0);
@@ -348,7 +349,7 @@ test_wep_key_auth_status_matches_both_band_ui_rules(void)
     CHECK(ralink_config_wep_key_auth_status(1, "open", "     ") == 0);
     CHECK(ralink_config_wep_key_auth_status(1, "open", "abcd") == EINVAL);
     CHECK(ralink_config_wep_key_auth_status(1, "open", "012345678G") == EINVAL);
-    CHECK(ralink_config_wep_key_auth_status(1, "open", "\\"bcde") == EINVAL);
+    CHECK(ralink_config_wep_key_auth_status(1, "open", leading_quote) == EINVAL);
     CHECK(ralink_config_wep_key_auth_status(1, "open", high_bit_ascii) == EINVAL);
 
     CHECK(ralink_config_wep_key_auth_status(2, "open", wep128_ascii) == 0);

@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Correct WEP leading-quote regression fixture
+
+- The first exact-head WEP validation (#47499237747) passed the primary Ralink publication regression but failed compilation of the MII policy test: the C string literal for a leading-quote key was over-escaped and terminated early.
+- Replace the literal with an explicit five-byte test array beginning with `"`, so the regression exercises the same leading-quote rejection as the UI rather than testing malformed C syntax.
+- The implementation still awaits a fresh exact-head Ralink run. Hardware/router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Validate active Ralink WEP keys against the wireless UI
 
 - The 2.4 GHz and 5 GHz `validate_wlkey()` functions accept only 5 printable ASCII or 10 hex bytes for WEP-64, and 13 printable ASCII or 26 hex bytes for WEP-128. The backend previously inferred `KeyNType` from length alone, so non-hex values of length 10/26 could be treated as valid hex and written to the driver config.
