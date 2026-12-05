@@ -17,6 +17,13 @@ on:
       - "trunk/user/www/n56u_ribbon_fixed/wireless_2g.js"
       - "trunk/user/www/n56u_ribbon_fixed/Advanced_WSecurity_Content.asp"
       - "trunk/user/www/n56u_ribbon_fixed/Advanced_WSecurity2g_Content.asp"
+      - "trunk/user/www/n56u_ribbon_fixed/general.js"
+      - "trunk/user/www/n56u_ribbon_fixed/Advanced_Wireless_Content.asp"
+      - "trunk/user/www/n56u_ribbon_fixed/Advanced_Wireless2g_Content.asp"
+      - "trunk/user/www/n56u_ribbon_fixed/Advanced_WGuest_Content.asp"
+      - "trunk/user/www/n56u_ribbon_fixed/Advanced_WGuest2g_Content.asp"
+      - "trunk/user/www/n56u_ribbon_fixed/Advanced_WMode_Content.asp"
+      - "trunk/user/www/n56u_ribbon_fixed/Advanced_WMode2g_Content.asp"
   pull_request:
     branches: [main]
     paths:
@@ -33,6 +40,13 @@ on:
       - "trunk/user/www/n56u_ribbon_fixed/wireless_2g.js"
       - "trunk/user/www/n56u_ribbon_fixed/Advanced_WSecurity_Content.asp"
       - "trunk/user/www/n56u_ribbon_fixed/Advanced_WSecurity2g_Content.asp"
+      - "trunk/user/www/n56u_ribbon_fixed/general.js"
+      - "trunk/user/www/n56u_ribbon_fixed/Advanced_Wireless_Content.asp"
+      - "trunk/user/www/n56u_ribbon_fixed/Advanced_Wireless2g_Content.asp"
+      - "trunk/user/www/n56u_ribbon_fixed/Advanced_WGuest_Content.asp"
+      - "trunk/user/www/n56u_ribbon_fixed/Advanced_WGuest2g_Content.asp"
+      - "trunk/user/www/n56u_ribbon_fixed/Advanced_WMode_Content.asp"
+      - "trunk/user/www/n56u_ribbon_fixed/Advanced_WMode2g_Content.asp"
 
 permissions:
   contents: read

@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Match Ralink SSID validation to the browser allowlist
+
+- The 2.4/5 GHz AP, guest and AP-client pages use `validate_string_ssid()`, whose character allowlist is printable ASCII plus CJK U+4E00–U+9FA5. The backend SSID policy previously checked only 32-byte length and CR/LF, so tab/control bytes, malformed UTF-8, other Unicode and out-of-range codepoints could still be published in the vendor config.
+- Replaced the length-only SSID policy with bounded UTF-8 decoding for the exact browser allowlist while preserving valid ASCII and supported Chinese SSIDs. Added boundary/invalid-sequence regressions and pinned the real browser validator in the integration checker.
+- The Ralink workflow now watches the SSID validator and all six AP/guest/AP-client pages. Exact-head Ralink and XY-C1 firmware validation are pending; hardware/router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Correct RADIUS validator regression C literals
 
 - Exact Ralink run #47499665500 failed at the test compile step because the initial fixture-generation escaped C quotes and NULs twice; the production RADIUS validator itself compiled and the main config regression passed. The compiler log identified `embedded_quote` and multi-character `'\\0'` literals as the cause.

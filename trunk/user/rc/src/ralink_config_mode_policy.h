@@ -591,10 +591,45 @@ ralink_config_line_value_status(const char *value, size_t maximum_length)
     return 0;
 }
 
+/*
+ * Mirror validate_string_ssid(): printable ASCII plus U+4E00..U+9FA5.
+ * The browser submits UTF-8 in NVRAM; decode only the allowed three-byte
+ * CJK range and reject malformed, control, other Unicode and surrogate data.
+ */
 static inline int
 ralink_config_ssid_status(const char *value)
 {
-    return ralink_config_line_value_status(value, RALINK_CONFIG_SSID_MAX_LENGTH);
+    const unsigned char *bytes;
+    size_t length, offset, codepoint;
+    int status;
+
+    status = ralink_config_line_value_status(value, RALINK_CONFIG_SSID_MAX_LENGTH);
+    if (status != 0)
+        return status;
+
+    bytes = (const unsigned char *)value;
+    length = strlen(value);
+    for (offset = 0; offset < length;) {
+        if (bytes[offset] >= 0x20U && bytes[offset] <= 0x7eU) {
+            ++offset;
+            continue;
+        }
+
+        if (bytes[offset] < 0xe0U || bytes[offset] > 0xefU ||
+            length - offset < 3U ||
+            (bytes[offset + 1U] & 0xc0U) != 0x80U ||
+            (bytes[offset + 2U] & 0xc0U) != 0x80U)
+            return EINVAL;
+
+        codepoint = ((size_t)(bytes[offset] & 0x0fU) << 12) |
+                    ((size_t)(bytes[offset + 1U] & 0x3fU) << 6) |
+                    (size_t)(bytes[offset + 2U] & 0x3fU);
+        if (codepoint < 0x4e00U || codepoint > 0x9fa5U)
+            return EINVAL;
+        offset += 3U;
+    }
+
+    return 0;
 }
 
 static inline int

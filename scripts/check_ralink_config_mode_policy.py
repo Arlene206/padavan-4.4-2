@@ -10,6 +10,7 @@ SOURCE = ROOT / "trunk/user/rc/src/ralink.c"
 POLICY = ROOT / "trunk/user/rc/src/ralink_config_mode_policy.h"
 TEST = ROOT / "trunk/user/rc/src/tests/ralink_config_mode_policy.c"
 STATE_JS = ROOT / "trunk/user/www/n56u_ribbon_fixed/state.js"
+GENERAL_JS = ROOT / "trunk/user/www/n56u_ribbon_fixed/general.js"
 WIRELESS_JS = ROOT / "trunk/user/www/n56u_ribbon_fixed/wireless.js"
 WIRELESS_2G_JS = ROOT / "trunk/user/www/n56u_ribbon_fixed/wireless_2g.js"
 RADIUS_5G_ASP = ROOT / "trunk/user/www/n56u_ribbon_fixed/Advanced_WSecurity_Content.asp"
@@ -64,6 +65,7 @@ def main() -> None:
     policy = POLICY.read_text(encoding="utf-8")
     test = TEST.read_text(encoding="utf-8")
     state_js = STATE_JS.read_text(encoding="utf-8")
+    general_js = GENERAL_JS.read_text(encoding="utf-8")
     wireless_js = WIRELESS_JS.read_text(encoding="utf-8")
     wireless_2g_js = WIRELESS_2G_JS.read_text(encoding="utf-8")
     radius_5g_asp = RADIUS_5G_ASP.read_text(encoding="utf-8")
@@ -544,6 +546,13 @@ def main() -> None:
     assert "if(psk_length < 8)" in state_js
     assert "psk_length >= 8 && psk_length <= 63 && !validate_string(psk_obj)" in state_js
     assert "psk_length == 64 && !validate_hex(psk_obj)" in state_js
+    ssid_char_validator = function_body(general_js, "function validate_ssidchar(")
+    ssid_validator = function_body(general_js, "function validate_string_ssid(")
+    assert "ch >= 32 && ch <= 126" in ssid_char_validator
+    assert "ch >= 0x4e00 && ch <= 0x9fa5" in ssid_char_validator
+    assert "validate_ssidchar(c)" in ssid_validator
+    assert "ralink_config_ssid_status" in policy
+    assert "test_ssid_character_policy_matches_browser_ascii_and_cjk_allowlist" in test
     assert "ralink_config_ssid_status(snapshot->ssid)" in auth_snapshot_compact
     assert "ralink_config_ssid_status(snapshot->guest_ssid)" in auth_snapshot_compact
     ssid_start = generator.index('fprintf(fp, "SSID%d=%s')

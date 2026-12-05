@@ -421,6 +421,26 @@ test_ssid_snapshot_value_is_bounded_and_line_safe(void)
 }
 
 static int
+test_ssid_character_policy_matches_browser_ascii_and_cjk_allowlist(void)
+{
+    CHECK(ralink_config_ssid_status("") == 0);
+    CHECK(ralink_config_ssid_status("ASUS_5G") == 0);
+    CHECK(ralink_config_ssid_status("\"quoted SSID\"") == 0);
+    CHECK(ralink_config_ssid_status("\xE4\xB8\x80\xE9\xBE\xA5") == 0);
+    CHECK(ralink_config_ssid_status("A\xE4\xB8\x80B") == 0);
+
+    CHECK(ralink_config_ssid_status("\t") == EINVAL);
+    CHECK(ralink_config_ssid_status("\x01") == EINVAL);
+    CHECK(ralink_config_ssid_status("\x7f") == EINVAL);
+    CHECK(ralink_config_ssid_status("\xC3\xA9") == EINVAL);
+    CHECK(ralink_config_ssid_status("\xF0\x9F\x8C\x90") == EINVAL);
+    CHECK(ralink_config_ssid_status("\xE9\xBE\xA6") == EINVAL);
+    CHECK(ralink_config_ssid_status("\xE4\xB8") == EINVAL);
+    CHECK(ralink_config_ssid_status("\xE4\x28\x80") == EINVAL);
+    return 0;
+}
+
+static int
 test_radius_key_status_matches_ui_printable_string_rules(void)
 {
     char maximum[RALINK_CONFIG_WPA_PSK_MAX_LENGTH + 1U];
@@ -1031,6 +1051,7 @@ main(void)
     CHECK(test_wep_key_auth_status_matches_both_band_ui_rules() == 0);
     CHECK(test_wep_key_snapshot_value_is_bounded_and_line_safe() == 0);
     CHECK(test_ssid_snapshot_value_is_bounded_and_line_safe() == 0);
+    CHECK(test_ssid_character_policy_matches_browser_ascii_and_cjk_allowlist() == 0);
     CHECK(test_radius_key_status_matches_ui_printable_string_rules() == 0);
     CHECK(test_radius_port_bounds_preserve_valid_legacy_range() == 0);
     CHECK(test_wds_peer_count_is_bounded_by_web_ui_capacity() == 0);
