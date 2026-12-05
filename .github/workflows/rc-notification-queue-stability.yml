@@ -507,7 +507,7 @@ jobs:
                   enable_key + '",&enabled);'
               )
               action = 'returneval("' + script_path + '",enabled?"restart":"stop");'
-              assert "int enabled=0;" in compact_restart
+              assert "intenabled=0;" in compact_restart
               assert read_call in compact_restart
               assert "if(config_status!=0)returnconfig_status;" in compact_restart
               assert action in compact_restart
