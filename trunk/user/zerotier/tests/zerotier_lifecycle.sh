@@ -803,9 +803,11 @@ for TEST_EXEC_MODE in executable argv executable-same-argv; do
 	fi
 	[ -e "$TEST_EXEC_READY" ] || fail "signal-time executable matcher did not reach the post-snapshot race"
 	[ -e "$TEST_EXEC_TRIGGER" ] || fail "post-snapshot $TEST_EXEC_MODE mutation was not injected"
-	[ "$(cat "$TEST_READLINK_COUNT")" -eq 4 ] || fail "signal-time matcher did not perform its initial and final executable observations"
 	if [ "$TEST_EXEC_MODE" = executable-same-argv ]; then
+		[ "$(cat "$TEST_READLINK_COUNT")" -eq 4 ] || fail "same-argv replacement did not reach the final executable probe"
 		[ -e "$TEST_FINAL_EXE_MUTATION" ] || fail "same-argv executable-only replacement was not injected after the final argv snapshot"
+	else
+		[ "$(cat "$TEST_READLINK_COUNT")" -eq 3 ] || fail "argv replacement should stop before the final executable probe"
 	fi
 	[ ! -s "$TEST_KILL_LOG" ] || fail "post-snapshot $TEST_EXEC_MODE change was signalled"
 	[ "$(awk '{print $NF}' "$ZT_PROC_ROOT/4321/stat")" = 100 ] || fail "execve fixture unexpectedly changed process start_time"

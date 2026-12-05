@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Correct IPv6 cleanup matcher and ZeroTier execve race fixture
+
+- ZeroTier lifecycle #47580448425 (`8dd74d121c36492afe8aec37a1f618d4d4fe7f79`) and #47580479118 (`d11fa45513f3cc34db42f1bf3b1f0591678be003`) failed at an over-broad executable-readlink count. When argv changes, the final cmdline comparison rejects the process before the final exe readlink (3 observations); the same-argv executable-only case reaches the final exe probe (4 observations). The fixture now asserts the correct count per mode and retains mutation-marker checks. Production shell logic is unchanged.
+- IPv6 service-type #47580000721 (`37bd8e809ecf98d7e6e57020065d09e4294ea646`) and #47580123851 (`096ad09a96c5d0fdcb988270b423248d09591da9`) passed their three compiled GNU89/ASan/UBSan regressions, then failed because the Python checker searched one-line cleanup signatures while production uses `int\nclear_if_*6(char *ifname)`. The checker now derives the source signature from the split declaration; checked-probe, error propagation, absence skip and argv-cleanup ordering assertions remain.
+- Parent handoff checkpoint `1436be9330354127f72bb247eae0d5ea7becd60a`: AI handoff #47580653185 PASS; roadmap is 127961 bytes (below 131072). WAN route #47580479100 and Process inventory #47580479011 passed on its parent `d11fa45`. Exact ZeroTier/IPv6 reruns for these corrections are pending.
+- XY-C1 #47580448227 on production SHA `8dd74d121c36492afe8aec37a1f618d4d4fe7f79` and #47580000722 on production SHA `37bd8e809ecf98d7e6e57020065d09e4294ea646` were IN_PROGRESS at last poll. No firmware L3 or hardware L4 claim.
+---
 ## 2026-12-05 UTC — Close process-identity and IPv6 source-build gaps
 
 - ZeroTier: moved the final `/proc/PID/exe` check after the final argv read. Added an executable-only execve race with identical argv; this closes the previously unchecked ordering window before TERM/KILL authorization.

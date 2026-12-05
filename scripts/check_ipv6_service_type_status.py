@@ -496,12 +496,12 @@ for name in ("clear_if_addr6", "clear_if_route6", "clear_if_neigh6"):
     assert ("int" + chr(10) + name + "(char *ifname)") in net6
     assert ("int" + chr(10) + "int " + name + "(char *ifname)") not in net6
 
-for signature, command in (
-    ("int clear_if_addr6(char *ifname)", '"addr", "flush"'),
-    ("int clear_if_route6(char *ifname)", '"route", "flush"'),
-    ("int clear_if_neigh6(char *ifname)", '"neigh", "flush"'),
+for name, command in (
+    ("clear_if_addr6", '"addr", "flush"'),
+    ("clear_if_route6", '"route", "flush"'),
+    ("clear_if_neigh6", '"neigh", "flush"'),
 ):
-    cleanup = function_body(net6, signature)
+    cleanup = function_body(net6, "int" + chr(10) + name + "(char *ifname)")
     probe = cleanup.index("ipv6_interface_presence_read(ifname, &present)")
     error = cleanup.index("if (probe_status != 0)", probe)
     absent = cleanup.index("if (!present)", error)
