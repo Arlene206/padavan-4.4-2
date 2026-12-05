@@ -676,8 +676,8 @@ test_argv1_argument_does_not_spoof_truncated_comm(void)
 	struct process_snapshot snapshot;
 
 	fake_init(&context, entries, 1);
-	fake_add(&context, 123, "unrelated-worker-process-name",
-		 "/usr/bin/worker");
+	/* /proc/PID/stat exposes at most 15 visible comm bytes. */
+	fake_add(&context, 123, "unrelated-worke", "/usr/bin/worker");
 	memcpy(context.processes[0].cmdline, cmdline, sizeof(cmdline));
 	context.processes[0].cmdline_length = sizeof(cmdline);
 	assert(run_scan(&context, &snapshot) == PROCESS_PRESENCE_ABSENT);
@@ -696,7 +696,8 @@ test_long_truncated_comm_requires_matching_argv1(void)
 	size_t length;
 
 	fake_init(&context, entries, 1);
-	fake_add(&context, 123, process_name, argv0);
+	/* Simulate the kernel's 15-byte comm truncation, not a long stat field. */
+	fake_add(&context, 123, "long-service-pr", argv0);
 	memcpy(cmdline, argv0, sizeof(argv0));
 	length = sizeof(argv0);
 	memcpy(cmdline + length, process_name, sizeof(process_name));
@@ -711,7 +712,33 @@ test_long_truncated_comm_requires_matching_argv1(void)
 }
 
 static void
-test_exact_max_length_comm_is_not_truncated(void)
+test_long_truncated_comm_rejects_unmatched_argv1(void)
+{
+	const char *entries[] = { "123" };
+	const char process_name[] = "long-service-process-name";
+	const char argv0[] = "/usr/bin/worker";
+	const char wrong_argv1[] = "different-service-name";
+	char cmdline[128];
+	struct fake_context context;
+	struct process_snapshot snapshot;
+	size_t length;
+
+	fake_init(&context, entries, 1);
+	fake_add(&context, 123, "long-service-pr", argv0);
+	memcpy(cmdline, argv0, sizeof(argv0));
+	length = sizeof(argv0);
+	memcpy(cmdline + length, wrong_argv1, sizeof(wrong_argv1));
+	length += sizeof(wrong_argv1);
+	memcpy(context.processes[0].cmdline, cmdline, length);
+	context.processes[0].cmdline_length = length;
+	assert(process_inventory_scan_with_ops(process_name, &snapshot,
+						&fake_ops, &context) ==
+	       PROCESS_PRESENCE_ABSENT);
+	assert(snapshot.count == 0 && snapshot.items == NULL);
+}
+
+static void
+test_exact_max_length_comm_matches_without_argv1(void)
 {
 	const char *entries[] = { "123" };
 	const char process_name[] = "123456789012345";
@@ -724,7 +751,8 @@ test_exact_max_length_comm_is_not_truncated(void)
 						&fake_ops, &context) ==
 	       PROCESS_PRESENCE_RUNNING);
 	assert(snapshot.count == 1);
-	assert(snapshot.items[0].comm_truncated == 0);
+	/* Full-width comm may be truncated, but exact equality still matches. */
+	assert(snapshot.items[0].comm_truncated == 1);
 	assert(strcmp(snapshot.items[0].comm, process_name) == 0);
 	process_snapshot_release(&snapshot);
 }
@@ -860,7 +888,8 @@ main(void)
 	test_process_io_close_preserves_operation_error();
 	test_argv1_argument_does_not_spoof_truncated_comm();
 	test_long_truncated_comm_requires_matching_argv1();
-	test_exact_max_length_comm_is_not_truncated();
+	test_long_truncated_comm_rejects_unmatched_argv1();
+	test_exact_max_length_comm_matches_without_argv1();
 	test_procfs_read_eintr_retries_are_bounded();
 	test_process_io_read_eintr_retries_are_bounded();
 	test_procfs_open_eintr_retries_are_bounded();

@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Correct process matching for the Linux 15-byte comm limit
+
+- `proc_parse_stat()` previously marked `comm_truncated` only when the parsed field exceeded 15 bytes. Linux task comm is capped at 15 visible bytes, so real procfs never supplies such a longer value. The argv1 fallback for long script names was consequently unreachable on-device, even though the synthetic unit fixture passed with an impossible long comm field.
+- Treat a full 15-byte comm field as potentially truncated. Preserve exact equality for process names whose complete requested name is exactly 15 bytes; longer names require a matching 15-byte prefix plus exact argv1 basename when argv0 is an interpreter.
+- Reworked fixtures to use realistic 15-byte stat comm values. Added a negative case where the prefix matches but argv1 names a different script, plus a positive long-script match and an exact 15-byte comm with empty argv0.
+- Parent `38d780f086d4a7a7c93863cbe348a8e926788812` Process lifecycle #47532929728 was pending; Process inventory #47532929819 and other listed checks passed. This source/test commit requires exact-head compilation, sanitizer and lifecycle regression validation.
+
 ## 2026-12-05 UTC — Expect stop success when foreign PID reuse proves target absence
 
 - Exact Process lifecycle #47532749936 on `0e2c6e4638fc156cb1c5d3920413b459f54fb8e3` failed at the post-TERM foreign-comm replacement case.

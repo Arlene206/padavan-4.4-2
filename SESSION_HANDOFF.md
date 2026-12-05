@@ -1,29 +1,28 @@
-# Current handoff — 2026-12-05 UTC (finish procfs-backed process lifecycle)
+# Current handoff — 2026-12-05 UTC (fix Linux 15-byte comm truncation)
 
 ## Repository state
 
-- Repository `Arlene206/padavan-4.4-2`; parent main before this test correction: `0e2c6e4638fc156cb1c5d3920413b459f54fb8e3`.
+- Repository `Arlene206/padavan-4.4-2`; parent main before this source/test slice: `38d780f086d4a7a7c93863cbe348a8e926788812`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
-- No local source checkout. Exact-head GitHub Actions provide host and firmware validation.
+- No local source checkout. Exact-head GitHub Actions are the host-test/build authority.
 
-## Current process lifecycle work
+## Current work — process inventory name matching
 
-- Positive `pidof` output is treated as a candidate snapshot and checked against live procfs PID/comm/starttime. Both initial and post-scan race-recheck paths are covered.
-- `pl_process_snapshot()` now normalizes whitespace-separated unique PID lists, preserving all live same-name daemon instances in the immutable stop snapshot.
-- Added regression coverage for stale/reused PIDs, an initially foreign-comm candidate, a post-scan stale pidof result, and two live daemon PIDs receiving TERM.
-- Exact Process lifecycle #47532749936 on `0e2c6e4638fc156cb1c5d3920413b459f54fb8e3` failed at the post-TERM foreign-comm case. The user's preceding fixture correction makes `pidof` report ABSENT after TERM while the procfs directory still contains the replacement process. Production correctly sees no process with the requested comm and treats the original daemon as stopped (success); it does not signal the replacement. The old assertion incorrectly treated this legitimate absence as a stop failure. This commit changes only the test to expect successful stop and retains the explicit no-KILL assertion.
-- New exact-head Process and inventory Actions are pending for this test correction. Process inventory #47532749860 PASS and AI handoff #47532749778 PASS on parent `0e2c6e4`. Parent Process lifecycle #47532749936 is FAIL only at the inverted foreign-replacement assertion.
+- Shared process lifecycle regressions now cover live/stale/reused `pidof` candidates, post-scan races, multiple PIDs, and clean stop after foreign PID replacement. Parent `38d780f086d4a7a7c93863cbe348a8e926788812` Process lifecycle #47532929728 was pending at last poll; inventory #47532929819, AI handoff #47532929739, MiniUPnP #47532929749/#47532929801/#47532929774 and 802.1x #47532929747 passed.
+- A real process inventory defect was identified: Linux `/proc/PID/stat` exposes `comm` in a 16-byte buffer including NUL (at most 15 visible bytes). The old parser set `comm_truncated` only when the parsed field exceeded 15 bytes, a length normal procfs never returns. Long script names with interpreter argv0 could therefore not be recognized via argv1 on routers; a synthetic unit fixture had passed only because it used an impossible long stat comm field.
+- Mark a full 15-byte comm as potentially truncated. Preserve exact comm equality for requested names exactly 15 bytes; for longer script names require both the 15-byte prefix and exact argv1 basename. Regressions now use realistic 15-byte stat fields for matching/mismatching argv1 and exact 15-byte names with empty argv0.
+- New Process lifecycle/Process inventory Actions are pending on this code/test commit. No firmware L3 or hardware L4 is claimed for this slice.
 
 ## First action for next session
 
-1. Check exact-head Process lifecycle, Process inventory and AI handoff Actions; inspect failed job logs if needed.
-2. Confirm the stale candidate, PID reuse, multi-PID and foreign replacement tests all pass without weakening the fail-closed source logic.
-3. Continue another caller-backed lifecycle issue after exact-SHA validation. Keep the frozen backup read-only.
+1. Inspect exact-head Process lifecycle and Process inventory Actions for this SHA, including compiler/sanitizer output and the positive/negative long-script cases.
+2. Diagnose any compile/runtime issue at its source without weakening comm-prefix or argv1 equality.
+3. Continue another caller-backed reliability fix after exact-SHA validation. Keep the frozen backup read-only.
 
 ## Rules
 
-- Complete blobs → one tree → one commit → advance `main` with `force:false` and `expected_sha`. No force-push, branch/PR creation or backup mutation.
-- PENDING is not PASS. Firmware L3 requires Build, TRX verification and artifact upload on one exact production-source SHA. Physical-router L4 remains NOT VERIFIED.
+- Complete blobs → one tree → one commit → advance `main` with `force:false` and `expected_sha`. No force-push, branches/PRs or backup mutation.
+- PENDING is not PASS. Firmware L3 requires Build, TRX verification and artifact upload on the same exact production-source SHA; physical-router L4 remains NOT VERIFIED.
 
 ---
 

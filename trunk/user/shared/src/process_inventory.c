@@ -245,8 +245,13 @@ proc_parse_stat(const char *buffer, size_t length, pid_t expected_pid,
 		copy_length = sizeof(identity->comm) - 1;
 	memcpy(identity->comm, left + 1, copy_length);
 	identity->comm[copy_length] = '\0';
+	/*
+	 * Linux task comm is capped at TASK_COMM_LEN - 1 visible bytes. A
+	 * 15-byte field may therefore be either exact or truncated; only argv0
+	 * or the matching argv1 fallback can disambiguate longer process names.
+	 */
 	identity->comm_truncated =
-		(comm_length > sizeof(identity->comm) - 1) ? 1 : 0;
+		(comm_length >= sizeof(identity->comm) - 1) ? 1 : 0;
 	identity->pid = expected_pid;
 
 	cursor = right + 2;
@@ -390,11 +395,9 @@ proc_read_identity(const char *process_name, pid_t pid,
 			   !strncmp(identity->comm, process_name,
 				    sizeof(identity->comm) - 1) &&
 			   !strcmp(proc_basename(second), process_name)) ||
-			  (!identity->comm_truncated &&
-			   !strcmp(identity->comm, process_name));
+			  !strcmp(identity->comm, process_name);
 		ops->release(context, argv0);
-	} else if (!identity->comm_truncated &&
-		   !strcmp(identity->comm, process_name)) {
+	} else if (!strcmp(identity->comm, process_name)) {
 		matched = 1;
 	}
 	if (!matched)
