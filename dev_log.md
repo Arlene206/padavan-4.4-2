@@ -1,3 +1,14 @@
+## 2026-12-05 UTC — Fail closed on regulatory and WPS NVRAM publication errors
+
+- Parent main SHA: `d9d0951ecbc4d56a4e9517a77b52a7b9abc721de`.
+- Reviewed `get_eeprom_params()` against its caller and downstream consumers. `regspec_code` is read by the SKU resolver and `secret_code` by the Ralink WPS/auth snapshot, but their factory `nvram_set_temp()` results were ignored. A failed write could therefore leave a stale old value available to later wireless configuration.
+- Fixed both required writes by clearing/capturing errno, normalizing `nvram_set_temp()` result/errno with `eeprom_nvram_set_temp_status()`, aggregating first failure and aborting before radio config generation. Added GNU89 regressions for first-error retention, second-write failure and errno-less ioctl failure; checker pins write/status/order/fatal-return integration.
+- Exact EEPROM MTD #47470615579 PASS on `d9d0951ecbc4d56a4e9517a77b52a7b9abc721de` (MTD/NAND sanitizer regression, GNU89 policy suite, atomic file publication sanitizer regression and production checker). WAN route #47470615563, WAN DHCP #47470615584, HTTPD #47470615793, process inventory #47470615619 and #47470615583, USB storage #47470615565, NVRAM transaction audit #47470615607, DNSMasq #47470615668, AP/router #47470615559, mdev #47470615594, router NVRAM #47470615642, Crond #47470615603, watchdog #47470615596, USB modem #47470615610 and Firewall Startup #47470615721 PASS.
+- Ralink/Wireless secure snapshot contracts and both test workflows passed on checker/workflow descendant `fdd86b9cb0338596c5057c99eb035d2e85f19e4d`: #47470232345 and #47470232363 PASS; workflow-size #47470232348 and handoff validator #47470232286 PASS. XY-C1 #47470232365 was host-only because its detector found no firmware input change; Build/TRX/artifact skipped.
+- XY-C1 #47470615730 on the current d9 product source was in Build XY-C1 at the latest poll; TRX/artifact pending. L3 is not claimed yet. Hardware/router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Correct remaining Ralink snapshot cleanup markers
 
 - Parent main SHA: `2ad50ade1122ea8d1a41b174d20fd314cc6b70fb`.

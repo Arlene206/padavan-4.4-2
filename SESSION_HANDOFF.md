@@ -4,28 +4,28 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main parent for this contract follow-up: `2ad50ade1122ea8d1a41b174d20fd314cc6b70fb`.
+- Main parent for this continuity update: `d9d0951ecbc4d56a4e9517a77b52a7b9abc721de`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
-- Factory wireless country initialization reads both band keys transactionally and writes defaults only for confirmed missing/empty values. TXBF is enabled only from complete non-erased factory calibration and published through the checked NVRAM setter; errors abort initialization.
-- Exact-source EEPROM MTD passed on TXBF publication source `76119099000fc474d144d5945a261b429ae235e6` (#47463524685), with XY-C1 #47463524507 Build/TRX/artifact PASS on the same SHA. Diagnostic follow-up `cf0fccb218b1af3b24f195a9209594648cdff986` passed EEPROM #47463684967 and XY-C1 #47463684992 Build/TRX/artifact.
-- Ralink snapshot source `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`: Ralink #47461038647 C publication/MII compile and run steps PASS, but the checker had obsolete return expectations. Wireless #47461038541 passed earlier policy and Ralink publication regressions but failed its stale inline return contract. XY-C1 #47461038648 Build/TRX/artifact PASS on that SHA.
-- First contract correction `2ad50ade1122ea8d1a41b174d20fd314cc6b70fb`: Ralink #47470044619 C suites PASS, but checker failed with Python PatternError because the raw regex was double-escaped. Wireless #47470044606 passed updated SKU setup assertions, then failed at the stored-user-config marker still expecting bare `return -1;`. Workflow-size guard #47470044629 and handoff validator #47470044594 PASS. XY-C1 #47470044624 was still in progress at last check.
-- The reviewed country/TXBF production paths remain fail-closed; these CI failures are source-contract drift, not a demonstrated product-source defect.
+- Ralink secure snapshot cleanup source contracts are now aligned. Exact Ralink #47470232345 and Wireless radio #47470232363 PASS on `fdd86b9cb0338596c5057c99eb035d2e85f19e4d`, including both sanitizer-backed C suites and all source contracts. Workflow-size #47470232348 and handoff validator #47470232286 also PASS. XY-C1 #47470232365 completed host-only validation; firmware detector reported no product-input delta, so Build/TRX/artifact were skipped. This is not an L3 build claim.
+- Found and fixed a boot-critical EEPROM initialization gap in `get_eeprom_params()`: unchecked `nvram_set_temp("regspec_code", ...)` and `nvram_set_temp("secret_code", ...)` could allow later SKU selection or WPS config generation to consume stale state. Both writes now clear/capture errno, normalize through `eeprom_nvram_set_temp_status()`, preserve the first setter failure, and abort initialization before radio config generation. Added GNU89 failure-order/errno regression and production source assertions. Source/test/checker commit: `d9d0951ecbc4d56a4e9517a77b52a7b9abc721de`.
+- Exact EEPROM MTD #47470615579 PASS on the d9 source SHA: shared MTD/NAND sanitizer regression, GNU89 EEPROM policy regression, atomic publication sanitizer regression and production integration checker all passed.
+- Other exact-d9 Actions: WAN route #47470615563, WAN DHCP callback #47470615584, HTTPD #47470615793, process inventory #47470615619, process lifecycle umbrella #47470615583, USB storage hotplug #47470615565, NVRAM transaction boundary #47470615607, DNSMasq #47470615668, AP/router #47470615559, mdev #47470615594, Router NVRAM update #47470615642, Crond #47470615603, watchdog #47470615596, USB modem #47470615610 and Firewall Startup #47470615721 all PASS.
+- Exact XY-C1 #47470615730 for d9 was still executing Build XY-C1 at last poll; TRX verification and artifact upload were pending. Do not claim firmware L3 until all three pass on that exact SHA.
+- Remaining unchecked `productid`/`firmver` temp writes are display metadata, not inputs to the regulatory/WPS config paths. Two factory MAC repair writes are best-effort persistence of already selected valid fallback addresses; no further source change was made for these optional paths.
 - No physical router/wireless L4 test was performed. Hardware/router L4 remains NOT VERIFIED.
 
 ## Active task
 
-Finish the remaining Ralink source-contract alignment:
-1. Replace the malformed raw-regex locator with an indentation-independent string search for the secure-clear return, including its full terminating expression.
-2. Change the Wireless radio stored-user-config failure marker to `return ralink_config_sensitive_clear_return(`, preserving the existing relative-order assertions.
-3. Rerun exact-head Ralink and Wireless radio workflows and inspect any subsequent source-contract failure. Do not weaken fail-closed checks.
+Finish exact-SHA verification for `d9d0951ecbc4d56a4e9517a77b52a7b9abc721de`:
+1. Poll XY-C1 #47470615730 for Build, TRX and artifact outcomes. The detector passed and Build was in progress; no L3 claim yet.
+2. The EEPROM, NVRAM transaction audit, WAN, process, storage and cross-service checks listed above passed. Confirm no remaining in-progress d9 runs turn into failures; inspect logs if any do.
+3. Continue with the next independent source-backed defect after verification. Do not repeat the Ralink cleanup contract or EEPROM MTD policy work.
 
 ## Exact next actions
 
-1. Publish the complete checker/workflow/handoff/log/roadmap tree in one commit from this parent; update `main` with non-force `expected_sha`.
-2. Inspect exact-SHA Ralink and Wireless radio Actions; both C suites and all static contracts must pass.
-3. Confirm XY-C1 #47470044624 outcome. Require a same-source firmware Build/TRX/artifact run only if firmware production inputs have changed since its tested source.
-4. Keep the frozen backup read-only and hardware/router L4 marked NOT VERIFIED.
+1. Fetch live `main` before every write. This update is documentation-only; retain the tested product source SHA above.
+2. Record the final XY-C1 result on exact SHA d9. If Build/TRX/artifact all pass, mark L3 for this source; otherwise state the exact limitation.
+3. Keep the frozen backup read-only and hardware/router L4 NOT VERIFIED.
 
 ## Historical note
 
