@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Revalidate positive pidof candidates before reporting RUNNING
+
+- `pl_process_state()` accepted a syntactically valid `pidof` exit-0 PID list without verifying that any listed PID still represented the requested live process. Exit/reuse between pidof and the caller's readiness check could therefore produce a false RUNNING postcondition.
+- Normalize the whitespace-separated PID list and validate each candidate against `/proc/PID/stat` through the existing `pl_process_start_time()` helper. At least one matching live identity is required; if all candidates are stale, recycled, or unverifiable, return UNKNOWN.
+- Extended the shared shell regression with a confirmed-live PID, stale candidate, recycled PID with foreign comm, and a multi-PID result where the second candidate is the live match. Existing ABSENT/UNKNOWN and procfs-race coverage remains intact.
+- The existing Process lifecycle workflow runs this shell test and XY-C1 watches the production helper. Exact-head Process and XY-C1 results are pending on the atomic source/test commit. The preceding DDNSTO source SHA `e8beac482d5cdd98976aa9548fa499b14440a0f8` passed DDNSTO #47529938757, Process inventory #47529938750, AI handoff #47529938699 and XY-C1 #47529938657 through Build/TRX/artifact. Physical L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Bind DDNSTO procfs metadata to one PID generation
 
 - Found a PID-reuse TOCTOU in `ddnsto_process_state()`: starttime was read before separate UID and executable-inode procfs reads, but was not checked again afterward. A replacement process sharing UID, comm and executable inode could be accepted using the old starttime and receive TERM/KILL during signal revalidation.

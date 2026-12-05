@@ -1,33 +1,34 @@
-# Current handoff — 2026-12-05 UTC (DDNSTO procfs generation snapshot)
+# Current handoff — 2026-12-05 UTC (validate pidof RUNNING candidates)
 
 ## Repository state
 
-- Repository `Arlene206/padavan-4.4-2`; parent main before this slice: `43b097e3abd906b2c3b14a829c2807024b3c7f3f`.
+- Repository `Arlene206/padavan-4.4-2`; parent main before this atomic slice: `e8beac482d5cdd98976aa9548fa499b14440a0f8`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
-- No local checkout/compiler is available; validate on exact-source GitHub Actions.
+- No local checkout is available; exact-head GitHub Actions is the host/firmware validation source.
 
-## DDNSTO process identity race
+## Closed exact-head checkpoint — DDNSTO PID-generation race
 
-- `ddnsto_process_state()` read process starttime once, then fetched UID and executable inode through separate procfs operations. A PID recycled during these reads to another process with the same UID, comm and executable inode could be accepted with the old starttime token and then pass the signal-snapshot comparison.
-- The candidate is now bracketed by a second `pl_process_start_time()` after UID/executable reads. A changed generation is skipped; unreadable/malformed after-state remains UNKNOWN. Only an unchanged starttime is published in the immutable PID/start snapshot.
-- Added an interleaving regression during the second `ddnsto_signal_validated_processes()` scan. The fake stat command replaces PID 12345 after the before-snapshot while preserving UID and executable inode, changes starttime, and proves TERM is not sent.
-- Exact DDNSTO lifecycle, Process inventory, AI handoff and XY-C1 checks are pending on this commit. Firmware L3 requires Build XY-C1, TRX verification and artifact upload on the exact product-source SHA.
+- Main `e8beac482d5cdd98976aa9548fa499b14440a0f8` contains the second `pl_process_start_time()` bracket around DDNSTO UID/executable metadata reads and the PID-reuse race regression.
+- Exact push workflows on this same SHA: DDNSTO lifecycle #47529938757 PASS; Process inventory #47529938750 PASS; AI handoff #47529938699 PASS; XY-C1 #47529938657 PASS through Build XY-C1, TRX verification and artifact upload.
+- This establishes firmware L3 for the DDNSTO source tree at `e8beac482d5cdd98976aa9548fa499b14440a0f8`. Physical-router L4 remains NOT VERIFIED.
 
-## Last verified Dropbear results
+## Current atomic slice — verify positive pidof results
 
-- Dropbear lifecycle #47529169404 PASS on `43b097e3abd906b2c3b14a829c2807024b3c7f3f`; Process inventory #47529169310 PASS; Process inventory artifact #47529169370 PASS (artifact #15935868684); AI handoff #47529169289 PASS.
-- XY-C1 #47528888165 was still running on Dropbear production source `96d682432c42631ea4589c246818be5a19b9722b` at the previous poll. Recheck its Build/TRX/artifact status.
+- `pl_process_state()` previously trusted syntactically valid `pidof` output (exit 0) without re-reading any reported `/proc/PID/stat`. A daemon could exit or its PID could be reused before `pl_wait_started()` consumed the result, producing a false RUNNING postcondition.
+- The success path now normalizes whitespace-separated PID candidates and confirms at least one still has the requested comm and a live task state via `pl_process_start_time()`. If no candidate validates, it returns UNKNOWN, never a false RUNNING or inferred ABSENT.
+- Host regression covers a real matching candidate, stale PID, reused PID with a foreign comm, and multiple PID tokens where only the second candidate is live.
+- Modified source/test: `trunk/user/shared/scripts/process_lifecycle.sh`, `trunk/user/shared/tests/process_lifecycle.sh`. Process lifecycle workflow already syntax-checks and executes this host test; XY-C1 path filters include the shared lifecycle script. Exact-head Actions are pending for this new commit. Physical-router L4 is not claimed.
 
 ## First action for next session
 
-1. Check exact-head DDNSTO lifecycle, source contract and process inventory Actions; fix the first failing assertion without weakening the race test.
-2. Verify exact-source XY-C1 Build, TRX and artifact. Do not infer L3 from host tests.
-3. Continue another distinct caller-backed process/lifecycle reliability issue; keep the backup read-only.
+1. Read the current `main` HEAD and inspect Process lifecycle regression plus XY-C1 Actions attached to that exact SHA.
+2. If any test fails, fix the first concrete assertion/runtime defect without weakening stale/reused PID coverage; inspect failed job logs.
+3. Continue with another caller-backed reliability defect only after exact-SHA results are classified. Keep the frozen backup read-only.
 
 ## Rules
 
-- Complete blobs → one tree → one commit → advance main with `force:false` and `expected_sha`. No force-push, branch, PR or backup mutation.
-- Preserve every root `dev_log.md` entry and archived dev-log shard/index. PENDING is not PASS; physical-router L4 remains NOT VERIFIED.
+- Complete blobs → one tree → one commit → advance `main` with `force:false` and `expected_sha`. No force-push, side branch, PR or backup mutation.
+- PENDING is not PASS. Firmware L3 requires Build, TRX verification and artifact upload on one exact production SHA. Physical-router L4 remains NOT VERIFIED.
 
 ---
 # Cross-session execution mandate

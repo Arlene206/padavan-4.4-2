@@ -9,9 +9,26 @@ pl_process_state()
     case "$pl_pid_status" in
         0)
             [ -n "$pl_pid_output" ] || return 2
-            printf '%s\n' "$pl_pid_output" |
-                awk '{ for (i = 1; i <= NF; i++) { if ($i !~ /^[1-9][0-9]*$/) invalid = 1; count++ } }
-                     END { if (invalid || count == 0) exit 1; exit 0 }' >/dev/null 2>&1 || return 2
+            # pidof reports candidate PIDs, not a stable process postcondition.
+            # Normalize its whitespace-separated output, then require at least
+            # one candidate to retain the requested comm and a live procfs state.
+            pl_pid_candidates=$(printf '%s\n' "$pl_pid_output" |
+                awk '{ for (i = 1; i <= NF; i++) {
+                    if ($i !~ /^[1-9][0-9]*$/) invalid = 1;
+                    else print $i;
+                    count++
+                } }
+                END { if (invalid || count == 0) exit 1 }' 2>/dev/null) || return 2
+            pl_pid_identity_found=0
+            while IFS= read -r pl_pid_candidate; do
+                [ -n "$pl_pid_candidate" ] || continue
+                if pl_process_start_time "$pl_pid_candidate" "$pl_name" >/dev/null 2>&1; then
+                    pl_pid_identity_found=1
+                fi
+            done <<EOF
+$pl_pid_candidates
+EOF
+            [ "$pl_pid_identity_found" -eq 1 ] || return 2
             return 0 ;;
         1)
             [ -z "$pl_pid_output" ] || return 2

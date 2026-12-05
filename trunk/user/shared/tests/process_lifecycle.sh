@@ -12,6 +12,7 @@ cat > "$tmp/bin/pidof" <<'STUB'
 #!/bin/sh
 case "$(cat "$PL_TEST_STATE")" in
  running|stubborn|pid-reused|foreign) echo 123; exit 0 ;;
+ multiple) echo "123 456"; exit 0 ;;
  replacement) echo 456; exit 0 ;;
  absent) exit 1 ;;
  unknown) exit 2 ;;
@@ -140,11 +141,28 @@ pl_signal_pid() {
 count_event() { awk -v wanted="$1" '$0 == wanted { n++ } END { print n + 0 }' "$events_file"; }
 fail() { echo "shared process lifecycle regression: FAIL: $*" >&2; exit 1; }
 
+# The pidof success path must validate a real procfs identity, not only
+# trust a syntactically valid PID token returned by an earlier snapshot.
+pl_test_write_process_stat 123 test-daemon 100
 for item in "running:0" "absent:1" "unknown:2" "empty-success:2" "malformed:2" "inconsistent:2"; do
  state="${item%%:*}"; expected="${item#*:}"; echo "$state" > "$state_file"
  if pl_process_state test-daemon; then actual=0; else actual=$?; fi
  [ "$actual" -eq "$expected" ] || fail "$state classified as $actual, expected $expected"
 done
+rm -rf "$PL_PROC_ROOT/123"
+echo running > "$state_file"
+if pl_process_state test-daemon; then actual=0; else actual=$?; fi
+[ "$actual" -eq 2 ] || fail "stale pidof PID was classified as $actual instead of UNKNOWN"
+pl_test_write_process_stat 123 foreign-daemon 100
+if pl_process_state test-daemon; then actual=0; else actual=$?; fi
+[ "$actual" -eq 2 ] || fail "recycled pidof PID was classified as $actual instead of UNKNOWN"
+rm -rf "$PL_PROC_ROOT/123"
+pl_test_write_process_stat 456 test-daemon 200
+echo multiple > "$state_file"
+if pl_process_state test-daemon; then actual=0; else actual=$?; fi
+[ "$actual" -eq 0 ] || fail "valid second PID in whitespace-separated pidof output returned $actual"
+rm -rf "$PL_PROC_ROOT/456"
+echo "pidof candidates require a live matching procfs identity: PASS"
 # pidof status 1 with empty output is not sufficient to prove absence:
 # discover a matching task directly from the complete procfs inventory.
 # A daemon appearing after the procfs name snapshot must not be lost.
