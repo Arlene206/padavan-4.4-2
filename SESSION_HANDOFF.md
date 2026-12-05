@@ -2,30 +2,31 @@
 
 ## Current repository state
 
-- AliyunDrive production-source fix is in `9588b5351d808d41b33c4413066a32102b43041e`. Its complete source/test/checker/docs checkpoint is on `main`; the current commit corrects test fixture details discovered by exact Actions.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched/read-only. Main-only atomic commits; complete Git tree before commit; non-forced expected-parent CAS; no branches, PRs or force-push.
-- Prior production build XY-C1 #47580448227 on source `8dd74d121c36492afe8aec37a1f618d4d4fe7f79` passed all Build, TRX and artifact steps. This verifies L3 for that production-source SHA only. Physical-router L4 remains NOT VERIFIED.
+- Main parent before the SSH restart postcondition slice: `a3671de7affbcaab97fedae35980f3b8cb7e0716`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched/read-only. Main-only atomic commits; complete tree before commit; non-forced expected-parent CAS; no feature branches, PRs or force-push.
+- AliyunDrive final PID UID/generation recheck is committed in `9588b5351d808d41b33c4413066a32102b43041e`; fixture correction `a3671de7affbcaab97fedae35980f3b8cb7e0716` has Aliyun lifecycle #47581877655 PASS, Process inventory #47581877648 PASS, AI docs #47581877664 PASS and MiniUPnP/802.1x PASS. XY-C1 #47581877615 on test/docs SHA was host-only (Build/TRX/artifact skipped); production-source run #47581713569 on `9588b53` was still building at last poll.
+- Prior source SHA `8dd74d121c36492afe8aec37a1f618d4d4fe7f79` XY-C1 #47580448227 SUCCESS; recheck its Build/TRX/artifact steps before relying on it for earlier IPv6/ZeroTier L3. Router L4 remains NOT VERIFIED.
 
 ## Active task
 
-- AliyunDrive process inventory now rechecks owner then PID starttime after the last executable observation in both procfs fallback and successful-pidof reconciliation, before publishing identities. This closes the post-exe PID reuse/UID gap.
-- Exact run #47581713567 on `9588b5351d808d41b33c4413066a32102b43041e`: shell syntax and bundled MIPSel QEMU CLI compatibility PASS; lifecycle regression FAIL at the first new procfs late-UID fixture because the UID mock did not include its new `foreign-after-second` selector. The test-only repair enables it and corrects the expected reused-PID stat-read count from 5 to 6 due to the new generation observation. Source logic unchanged.
+- SSH daemon RC lifecycle: `restart_sshd_unlocked()` previously sampled only merged RUNNING after `start_sshd_with_mode()`. It could report success if the selected daemon exited after readiness but the alternate daemon appeared before the later merged snapshot. This slice adds a final mode-specific check: disabled=both ABSENT; Dropbear=Dropbear only; OpenSSH=OpenSSH only.
+- SSH restart now preserves the original startup/postcondition errno across later firewall work. New GNU89 policy tests cover disabled mode, wrong backend, both active and UNKNOWN; source checker pins final detailed inventory before firewall reconciliation.
 
 ## Exact-head verification
 
-- Process lifecycle inventory #47581713504 PASS; AI handoff #47581713533 PASS; MiniUPnP UDP/NFQUEUE/select and 802.1x workflows PASS on `9588b53`. XY-C1 #47581713569 was IN_PROGRESS at last poll.
-- Rerun the full AliyunDrive workflow on the test-fixture correction; verify all four post-executable UID/generation race cases pass and the source/RC contract step executes. No local shell/Python run is available here; GitHub Actions are the verification authority.
+- This SSH source/test/checker/roadmap/handoff slice requires exact-head `.github/workflows/sshd-start-rollback.yml`, Process inventory, AI handoff and XY-C1. Inspect run logs; repair real failures before proceeding.
+- Firmware L3 requires Build, TRX verification and artifact upload PASS on one identical production-source SHA. New SSH source changes need their own XY-C1 production build. Physical-router L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
-The AliyunDrive workflow must pass shell syntax, QEMU daemon CLI, lifecycle regression, early private-lock and source/RC contract checks on one exact SHA. UNKNOWN remains fail-closed; never signal from incomplete process inventory. Target Build/TRX/artifact evidence and physical hardware remain separate.
+Host tests and source contracts establish L2 only. Do not infer router behavior or MIPS firmware L3 from host-only runs. SSH restart returns failure if configured mode is no longer satisfied; process inventory UNKNOWN remains fail-closed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; inspect the exact AliyunDrive lifecycle run and repair the first failing assertion/source contract from its log.
-2. Verify the four late-race UID/PID-generation regressions, legacy PID-reuse test, deleted-executable behavior and exact-PID stop path all pass.
-3. Poll XY-C1 #47581713569 and confirm Build/TRX/artifact status on its exact source SHA.
-4. Continue independent source work while Actions are pending.
+1. Fetch live `main`; inspect exact-head SSHD rollback workflow, Process inventory, AI handoff and XY-C1 runs.
+2. Fix the first real failure from its job log; confirm GNU89 policy and cross-process lock regressions pass.
+3. Confirm XY-C1 Build, TRX and artifact on the exact production-source SHA before an L3 claim.
+4. Continue the next open P1 service/network consistency source slice while unrelated Actions remain pending.
 
 ## Cross-session execution mandate
 

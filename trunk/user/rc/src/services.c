@@ -1675,7 +1675,9 @@ restart_sshd_unlocked(void)
 	enum process_presence before_state;
 	enum process_presence stopped_state;
 	enum process_presence after_state;
+	enum process_presence dropbear_state, openssh_state;
 	int scan_error;
+	int start_errno = 0;
 	int stop_status;
 	int start_status;
 	int firewall_status = 0;
@@ -1728,7 +1730,25 @@ restart_sshd_unlocked(void)
 	}
 
 	start_status = start_sshd_with_mode(sshd_mode);
-	after_state = sshd_process_presence(&scan_error);
+	if (start_status != 0)
+		start_errno = errno > 0 ? errno : EIO;
+	after_state = sshd_process_states_read(&scan_error, &dropbear_state,
+					       &openssh_state);
+	/*
+	 * Recheck the selected backend after startup returns: the daemon can
+	 * exit or the alternate implementation can appear between readiness
+	 * confirmation and firewall reconciliation.
+	 */
+	if (after_state != PROCESS_PRESENCE_UNKNOWN &&
+	    !sshd_restart_mode_postcondition(sshd_mode, dropbear_state,
+					     openssh_state) &&
+	    start_status == 0) {
+		start_status = -1;
+		start_errno = after_state == PROCESS_PRESENCE_ABSENT ? ESRCH : EBUSY;
+		logmessage(LOGNAME,
+			   "SSH restart postcondition failed: configured backend is not the only active daemon (mode=%d, dropbear=%d, openssh=%d)",
+			   sshd_mode, dropbear_state, openssh_state);
+	}
 
 	firewall_refresh_needed =
 		sshd_firewall_refresh_required(before_state, after_state);
@@ -1773,16 +1793,18 @@ restart_sshd_unlocked(void)
 				   firewall_stop_scan_error);
 		}
 	}
-	if (firewall_status != 0)
-		errno = firewall_errno;
-
-	if (start_status != 0)
+	/* Preserve the startup/postcondition error across firewall work. */
+	if (start_status != 0) {
+		errno = start_errno > 0 ? start_errno : EIO;
 		return start_status;
+	}
 	if (after_state == PROCESS_PRESENCE_UNKNOWN) {
 		errno = scan_error > 0 ? scan_error : EIO;
 		logmessage(LOGNAME, "SSH startup state is unknown (scan_error=%d)", scan_error);
 		return -1;
 	}
+	if (firewall_status != 0)
+		errno = firewall_errno > 0 ? firewall_errno : EIO;
 	return firewall_status;
 }
 

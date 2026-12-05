@@ -52,6 +52,32 @@ static void test_start_is_idempotent_only_for_selected_backend(void)
 					     PROCESS_PRESENCE_RUNNING));
 }
 
+static void test_restart_final_snapshot_requires_configured_backend(void)
+{
+	assert(sshd_restart_mode_postcondition(0, PROCESS_PRESENCE_ABSENT,
+					       PROCESS_PRESENCE_ABSENT));
+	assert(!sshd_restart_mode_postcondition(0, PROCESS_PRESENCE_RUNNING,
+						PROCESS_PRESENCE_ABSENT));
+	assert(!sshd_restart_mode_postcondition(0, PROCESS_PRESENCE_ABSENT,
+						PROCESS_PRESENCE_RUNNING));
+	assert(sshd_restart_mode_postcondition(1, PROCESS_PRESENCE_RUNNING,
+					       PROCESS_PRESENCE_ABSENT));
+	assert(!sshd_restart_mode_postcondition(1, PROCESS_PRESENCE_ABSENT,
+						PROCESS_PRESENCE_RUNNING));
+	assert(!sshd_restart_mode_postcondition(1, PROCESS_PRESENCE_RUNNING,
+						PROCESS_PRESENCE_RUNNING));
+	assert(!sshd_restart_mode_postcondition(1, PROCESS_PRESENCE_UNKNOWN,
+						PROCESS_PRESENCE_ABSENT));
+	assert(sshd_restart_mode_postcondition(2, PROCESS_PRESENCE_ABSENT,
+					       PROCESS_PRESENCE_RUNNING));
+	assert(!sshd_restart_mode_postcondition(2, PROCESS_PRESENCE_RUNNING,
+						PROCESS_PRESENCE_ABSENT));
+	assert(!sshd_restart_mode_postcondition(2, PROCESS_PRESENCE_ABSENT,
+						PROCESS_PRESENCE_UNKNOWN));
+	assert(!sshd_restart_mode_postcondition(3, PROCESS_PRESENCE_ABSENT,
+						PROCESS_PRESENCE_ABSENT));
+}
+
 static void test_direct_start_requires_confirmed_absence(void)
 {
 	assert(sshd_start_allowed(PROCESS_PRESENCE_ABSENT));
@@ -221,6 +247,7 @@ int main(void)
 	test_process_name_selection_follows_enabled_mode();
 	test_process_inventory_merges_both_backends_fail_closed();
 	test_start_is_idempotent_only_for_selected_backend();
+	test_restart_final_snapshot_requires_configured_backend();
 	test_direct_start_requires_confirmed_absence();
 	test_restart_initial_inventory_gates_name_based_stop();
 	test_detached_start_requires_running_child();

@@ -86,6 +86,14 @@ assert "cannot release lifecycle lock" in finish
 restart = body(services, "restart_sshd_unlocked(void)")
 assert restart.count("stop_sshd_unlocked()") == 2
 assert "stop_sshd()" not in restart
+assert "sshd_process_states_read(&scan_error, &dropbear_state," in restart
+assert "sshd_restart_mode_postcondition(sshd_mode, dropbear_state," in restart
+assert restart.index("sshd_restart_mode_postcondition") < restart.index("firewall_refresh_needed =")
+assert "start_errno = errno > 0 ? errno : EIO;" in restart
+assert "errno = start_errno > 0 ? start_errno : EIO;" in restart
+assert "errno = firewall_errno > 0 ? firewall_errno : EIO;" in restart
+assert "test_restart_final_snapshot_requires_configured_backend" in test
+assert "sshd_restart_mode_postcondition" in policy
 for public, internal in (("start_sshd(void)", "start_sshd_unlocked()"), ("stop_sshd(void)", "stop_sshd_unlocked()"), ("restart_sshd(void)", "restart_sshd_unlocked()")):
     public_body = body(services, public)
     assert "sshd_lifecycle_lock_acquire()" in public_body

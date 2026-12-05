@@ -171,4 +171,17 @@ sshd_start_already_satisfied(int sshd_mode,
 	return 0;
 }
 
+/* Disabled mode also requires that neither daemon reappeared during restart. */
+static inline int
+sshd_restart_mode_postcondition(int sshd_mode,
+				enum process_presence dropbear_state,
+				enum process_presence openssh_state)
+{
+	if (sshd_mode == 0)
+		return dropbear_state == PROCESS_PRESENCE_ABSENT &&
+		       openssh_state == PROCESS_PRESENCE_ABSENT;
+	return sshd_start_already_satisfied(sshd_mode, dropbear_state,
+					    openssh_state);
+}
+
 #endif

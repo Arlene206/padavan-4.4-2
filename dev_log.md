@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Recheck selected SSH daemon after restart and preserve first errno
+
+- Review of `restart_sshd_unlocked()` found that it accepted a merged RUNNING snapshot after `start_sshd_with_mode()` without confirming that the configured backend was still the one running. If the selected daemon exited after readiness, or the alternate backend appeared before the final sample, merged RUNNING could still produce success. Added a mode-specific final snapshot: mode 0 requires both backends ABSENT; mode 1 requires Dropbear RUNNING/OpenSSH ABSENT; mode 2 requires OpenSSH RUNNING/Dropbear ABSENT. UNKNOWN remains an error.
+- The same path allowed later firewall configuration/restart to overwrite the primary startup errno. Capture the startup errno before firewall work; a successful-launch final mismatch returns ESRCH when both are absent or EBUSY when the wrong/multiple backend is present. Startup/postcondition failure status and errno take precedence over secondary firewall failures.
+- Added GNU89 policy cases for all modes, wrong backend, both active and UNKNOWN; source contract pins detailed final inventory, mode-specific recheck before firewall work and primary errno restoration.
+- Parent `a3671de7affbcaab97fedae35980f3b8cb7e0716`; source/test/checker/workflow path coverage confirmed. Local test execution unavailable without a checkout/toolchain; exact-head SSHD Actions and XY-C1 are required. Physical-router L4 remains NOT VERIFIED.
+---
 ## 2026-12-05 UTC — Correct AliyunDrive late-UID fixture mode and generation count
 
 - Exact `9588b5351d808d41b33c4413066a32102b43041e`: AliyunDrive launcher shell syntax PASS and bundled MIPSel CLI QEMU compatibility PASS; the lifecycle regression stopped at the first new procfs late-UID test. The primary UID shim's dispatch accepted only after-fourth/fifth/sixth modes, so the new `foreign-after-second` scenario returned UNKNOWN before incrementing the counter; the assertion exposed this fixture setup bug. Add the missing threshold-2 mode.
