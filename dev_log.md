@@ -1,3 +1,12 @@
+## 2026-12-05 UTC — Continue iNIC fail-safe teardown after monitor-stop failure
+
+- Fixed `stop_wifi_all_rt()` for RT3352 MII: a failed `stop_inicd()` no longer returns before switch isolation, guest/main VIF shutdown and RGMII disable. The monitor-stop failure remains sticky in the aggregate shutdown result, so callers still receive failure and can abort/recover safely.
+- Added the GNU89 regression to `tests/wireless_radio_policy.c` and an independent workflow source contract that checks all fail-safe operations occur in order with no early return. Exact Wireless radio state run #47511869518 on `fe40932e5c3c98b7c34733850ac6b1229b8ba559` passed.
+- The same code SHA's iNIC signal workflow initially exposed an outdated checker expecting the old early return. Commit `0536122dc582b097b6affef71643b29b2c201a7b` updates the checker to assert the new behavior; exact rerun #47511971608 passed. Exact process lifecycle #47511869412 and NVRAM transaction audit #47511869397 on `fe40932...` also passed.
+- XY-C1 #47511869418 on `fe40932...` remained in progress at cross-build, with TRX and artifact upload pending. Older XY-C1 #47511387227 on `6820c3e...` also remained in progress. Older #47511146709 on `575b539...` completed Build, TRX and artifact upload successfully. Physical router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Update process-lifecycle integration contract for EAPoL rollback helper
 
 - Exact 6820c3e6e77dce16e40bf157f717c7535d5b52da process-lifecycle regression reached step 121 and failed only because scripts/check_process_lifecycle_integration.py still searched for direct _eval(wpa_argv...) and _eval(cli_argv...) calls removed by the callback-driven wpa_eapol_start_with_rollback() implementation. The actual EAPoL workflow #47511387255 passed on that exact SHA, as did 802.1X event-loop safety #47511387156, AP/router checked-consumer #47511387260, inventory #47511387168, MiniUPnP packet/descriptor regressions and workflow-size guard.
