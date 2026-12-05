@@ -370,7 +370,12 @@ get_eeprom_params(void)
 #else
 	strcpy(regspec_code, "CE");
 #endif
-	nvram_set_temp("regspec_code", regspec_code);
+	/* The SKU resolver consumes this key; never continue with a stale value. */
+	errno = 0;
+	i_ret = nvram_set_temp("regspec_code", regspec_code);
+	nvram_write_status = eeprom_record_first_status(
+		nvram_write_status,
+		eeprom_nvram_set_temp_status(i_ret, errno));
 
 #if defined (VENDOR_ASUS)
 	/* reserved for Ralink. used as ASUS pin code. */
@@ -386,7 +391,19 @@ get_eeprom_params(void)
 #else
 	strcpy(wps_pin, "12345670");
 #endif
-	nvram_set_temp("secret_code", wps_pin);
+	/* Wireless configuration reads this key for the generated WPS PIN. */
+	errno = 0;
+	i_ret = nvram_set_temp("secret_code", wps_pin);
+	nvram_write_status = eeprom_record_first_status(
+		nvram_write_status,
+		eeprom_nvram_set_temp_status(i_ret, errno));
+	if (nvram_write_status != 0) {
+		errno = nvram_write_status;
+		logmessage(LOGNAME,
+			   "cannot publish factory wireless regulatory/WPS settings (status=%d)",
+			   nvram_write_status);
+		return nvram_write_status;
+	}
 
 #if defined(USE_RT3352_MII)
  #define EEPROM_INIC_SIZE (512)

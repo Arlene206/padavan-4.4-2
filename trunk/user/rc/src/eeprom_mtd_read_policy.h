@@ -48,6 +48,17 @@ eeprom_record_first_status(int first_status, int operation_status)
 	return first_status != 0 ? first_status : operation_status;
 }
 
+/* nvram_set_temp returns -1 and reports the failure through errno. */
+static inline int
+eeprom_nvram_set_temp_status(int write_result, int write_errno)
+{
+	if (write_result == 0)
+		return 0;
+	if (write_result > 0)
+		return write_result;
+	return write_errno > 0 ? write_errno : EIO;
+}
+
 /* Reject multicast and all-zero factory MACs; locally administered unicast is valid. */
 static inline int
 eeprom_factory_mac_valid(const unsigned char *mac)

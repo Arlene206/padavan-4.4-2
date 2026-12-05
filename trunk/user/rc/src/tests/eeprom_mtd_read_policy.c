@@ -114,6 +114,31 @@ test_factory_txbf_requires_complete_non_erased_calibration(void)
 	return 0;
 }
 
+static int
+test_factory_nvram_required_writes_fail_closed(void)
+{
+	int status = 0;
+
+	/* A failed regulatory write must survive a later successful WPS write. */
+	status = eeprom_record_first_status(
+		status, eeprom_nvram_set_temp_status(-1, EACCES));
+	status = eeprom_record_first_status(
+		status, eeprom_nvram_set_temp_status(0, 0));
+	CHECK(status == EACCES);
+
+	/* A successful regulatory write must not hide a failed WPS publication. */
+	status = eeprom_record_first_status(
+		0, eeprom_nvram_set_temp_status(0, 0));
+	status = eeprom_record_first_status(
+		status, eeprom_nvram_set_temp_status(-1, ENOSPC));
+	CHECK(status == ENOSPC);
+
+	/* An errno-less failed NVRAM SET_TEMP is normalized to EIO. */
+	CHECK(eeprom_nvram_set_temp_status(-1, 0) == EIO);
+	CHECK(eeprom_nvram_set_temp_status(0, EACCES) == 0);
+	return 0;
+}
+
 int
 main(void)
 {
@@ -138,6 +163,7 @@ main(void)
 	CHECK(test_country_code_default_requires_confirmed_absence_or_empty_value() == 0);
 	CHECK(test_factory_wps_pin_rejects_any_invalid_digit() == 0);
 	CHECK(test_factory_txbf_requires_complete_non_erased_calibration() == 0);
+	CHECK(test_factory_nvram_required_writes_fail_closed() == 0);
 	puts("EEPROM full-read and factory value validation policies: PASS");
 	return 0;
 }

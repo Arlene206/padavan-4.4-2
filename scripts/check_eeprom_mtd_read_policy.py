@@ -108,11 +108,23 @@ def main() -> None:
     assert "puts(PIN);" in pin_writer and pin_writer_compact.index("puts(PIN);") > publish_pin
     assert "return0;" in pin_writer_compact[pin_writer_compact.index("puts(PIN);"):]
 
-    # Every NVRAM SET_TEMP publication retains the first failure; boot exits
-    # before generating wireless config from stale or missing factory MACs.
-    assert body.count("eeprom_record_first_status(") == 5
+    # Required factory regulatory/WPS values must be published before later
+    # wireless configuration can read them; preserve the first setter failure.
+    assert body.count("eeprom_record_first_status(") == 7
     assert body.count("nvram_set_temp(") == 12
-    assert body.count("if (nvram_write_status != 0)") == 2
+    assert body.count("if (nvram_write_status != 0)") == 3
+    assert "eeprom_nvram_set_temp_status" in policy
+    body_compact = "".join(body.split())
+    regspec_set = body_compact.index('i_ret=nvram_set_temp("regspec_code",regspec_code);')
+    regspec_status = body_compact.index("eeprom_nvram_set_temp_status(i_ret,errno)", regspec_set)
+    secret_set = body_compact.index('i_ret=nvram_set_temp("secret_code",wps_pin);')
+    secret_status = body_compact.index("eeprom_nvram_set_temp_status(i_ret,errno)", secret_set)
+    required_write_failure = body_compact.index("if(nvram_write_status!=0)", secret_status)
+    required_write_return = body_compact.index("returnnvram_write_status;", required_write_failure)
+    assert regspec_set < regspec_status < secret_set < secret_status
+    assert secret_status < required_write_failure < required_write_return
+    assert "cannot publish factory wireless regulatory/WPS settings" in body
+    assert "test_factory_nvram_required_writes_fail_closed" in (ROOT / "trunk/user/rc/src/tests/eeprom_mtd_read_policy.c").read_text()
     assert 'nvram_wlan_get(0, "country_code")' not in body
     assert 'nvram_wlan_get(1, "country_code")' not in body
     assert 'nvram_wlan_set(0, "country_code", country_code)' not in body
