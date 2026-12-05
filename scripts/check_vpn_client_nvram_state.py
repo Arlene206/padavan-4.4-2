@@ -375,7 +375,7 @@ openvpn_start = body(openvpn, "int\nstart_openvpn_client(void)")
 ordered(openvpn_start, [
     "openvpn_read_client_config_snapshot(&config)",
     "vpn_client_clear_runtime_state_status()",
-    "openvpn_create_client_conf(vpnc_cfg, &config)",
+    "openvpn_create_client_conf(vpnc_cfg, &config,",
     "_eval(openvpn_argv, NULL, 0, NULL)",
 ], "OpenVPN snapshot before runtime-state mutation")
 

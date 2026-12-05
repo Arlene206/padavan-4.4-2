@@ -110,7 +110,7 @@ ordered(client_start, [
     "openvpn_read_client_config_snapshot(&config)",
     "vpn_client_clear_runtime_state_status()",
     "openvpn_client_config_clear_credentials(&config);",
-    "config_status = openvpn_create_client_conf(vpnc_cfg, &config);",
+    "config_status = openvpn_create_client_conf(vpnc_cfg, &config,",
     "openvpn_client_config_clear_credentials(&config);",
     "if (config_status)",
     "if (config.is_tun)",
