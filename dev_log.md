@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Correct WEP key-type rollback diagnostic
+
+- Parent main SHA: `c49d6d1514985f1341442243b669b3adf2e7fc09`.
+- XY-C1 run #47459074551 completed SUCCESS on production source `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`: Build, TRX verification and artifact upload all passed. Artifact #15906203793 is `XY-C1-firmware-98f5661b388ac21868d6a7fd497fb0f93dcf9ffe` (12,936,627 bytes). Hardware/router L4 is still NOT VERIFIED.
+- Ralink regression #47460221642 and AI handoff docs #47460223417 both PASS on exact parent SHA `c49d6d1514985f1341442243b669b3adf2e7fc09`.
+- Source review found a misleading rollback warning after `nvram_wlan_set_int_status(..., "key_type", ...)` failure: it said “WEP key read failure” despite the failing operation being a write/update. Corrected the diagnostic to “WEP key type update failure”. Primary error capture, atomic file discard, SKU symlink rollback, and errno restoration are unchanged.
+- Extended the source-contract test to pin the corrected diagnostic and reject the stale read-failure wording. This changes firmware source, so this new SHA needs fresh exact-head Ralink/AI and XY-C1 validation. Hardware MIPS/router behavior remains unverified.
+
 ## 2026-12-05 UTC — Broaden Ralink generator NVRAM-read prohibition
 
 - Parent main SHA: `100142d35f227b4628a959ff9e9117252046e6a6`; firmware source remains `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`.

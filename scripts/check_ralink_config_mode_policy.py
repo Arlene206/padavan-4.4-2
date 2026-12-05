@@ -717,6 +717,8 @@ def main() -> None:
     assert 'nvram_wlan_set_int_status(is_aband,"key_type",auth_snapshot.wep_key_type)' in wep_compact
     assert "ralink_config_discard_atomic(&fp,temp_path)" in wep_compact
     assert "ralink_config_symlink_transaction_rollback(&sku_transaction)" in wep_compact
+    assert "wireless SKU rollback after WEP key type update failure was incomplete" in wep_block
+    assert "WEP key read failure" not in wep_block
     key_start = wep_block.index("//Key1Type")
     key_output = wep_block[key_start:]
     assert "auth_snapshot.wep_key_type" in key_output

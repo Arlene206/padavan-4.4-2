@@ -2252,7 +2252,7 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 			if (sku_transaction_active &&
 			    ralink_config_symlink_transaction_rollback(&sku_transaction) != 0) {
 				logmessage(LOGNAME,
-					   "wireless SKU rollback after WEP key read failure was incomplete (status=%d)",
+					   "wireless SKU rollback after WEP key type update failure was incomplete (status=%d)",
 					   errno ? errno : EIO);
 			}
 			errno = primary_status;
