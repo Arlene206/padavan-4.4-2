@@ -674,10 +674,11 @@ startup_services = c_function(services_source, "start_services_once(int is_ap_mo
 ss_start_guard = startup_services.index("#if defined(APP_SHADOWSOCKS)")
 ss_start_end = startup_services.index("#endif", ss_start_guard)
 ss_start_block = startup_services[ss_start_guard:ss_start_end]
-require("int shadowsocks_start_status = start_ss_for_firmware_restore();" in ss_start_block and
-        "Shadowsocks boot startup failed (status=%d)" in ss_start_block and
-        "start_status = rc_first_service_start_status(" in ss_start_block and
-        "start_status,shadowsocks_start_status);" in ss_start_block and
+ss_start_block_compact = " ".join(ss_start_block.split())
+require("int shadowsocks_start_status = start_ss_for_firmware_restore();" in ss_start_block_compact and
+        "Shadowsocks boot startup failed (status=%d)" in ss_start_block_compact and
+        "start_status = rc_first_service_start_status(" in ss_start_block_compact and
+        "start_status, shadowsocks_start_status);" in ss_start_block_compact and
         startup_services.count("start_ss_for_firmware_restore()") == 1,
         "normal boot must launch enabled Shadowsocks and aggregate its local-only-compatible result")
 print("Shadowsocks normal-boot startup contract: PASS")
