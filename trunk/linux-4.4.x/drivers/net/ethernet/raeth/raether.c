@@ -4015,7 +4015,7 @@ static int rather_probe(struct platform_device *pdev)
 			goto err_free_dev;
 	}
 
-	/* MT7621's switch IRQ is resource 1 even when gmac1-support is "esw". */
+	/* MT7621 exposes the frame-engine and switch IRQs as resources 0 and 1. */
 	if (ei_local->chip_name == MT7621_FE) {
 		ret = raeth_get_irq(pdev, 1, &ei_local->esw_irq);
 		if (ret)

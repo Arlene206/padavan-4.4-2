@@ -28,6 +28,10 @@ static void test_platform_irq_errors_are_propagated_without_wrapping(void)
 
 	assert(raeth_irq_resolve_status(-EIO, &resolved) == -EIO);
 	assert(resolved == 0xfeedU);
+
+	/* EPROBE_DEFER is 517 in Linux and must not wrap into an IRQ number. */
+	assert(raeth_irq_resolve_status(-517, &resolved) == -517);
+	assert(resolved == 0xfeedU);
 }
 
 static void test_null_output_is_rejected(void)
