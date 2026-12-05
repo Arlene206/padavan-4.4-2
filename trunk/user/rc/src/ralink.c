@@ -710,6 +710,8 @@ typedef struct {
 	int beacon_period;
 	int dtim_period;
 	int tx_preamble;
+	int rts_threshold;
+	int frag_threshold;
 	int ht_bw;
 	int wme;
 	int ht_amsdu;
@@ -1203,6 +1205,20 @@ ralink_config_auth_snapshot_status(int is_aband,
 	if (status == 0)
 		status = ralink_config_tx_preamble_resolve(
 			snapshot->tx_preamble, &snapshot->tx_preamble);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_rts" : "rt_rts",
+			2347, &snapshot->rts_threshold);
+	if (status == 0)
+		status = ralink_config_rts_threshold_resolve(
+			snapshot->rts_threshold, &snapshot->rts_threshold);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_frag" : "rt_frag",
+			2346, &snapshot->frag_threshold);
+	if (status == 0)
+		status = ralink_config_frag_threshold_resolve(
+			snapshot->frag_threshold, &snapshot->frag_threshold);
 	if (status == 0)
 		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_pmf" : "rt_pmf",
@@ -1785,15 +1801,11 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	//TxPreamble (0=Long, 1=Short, checked snapshot)
 	fprintf(fp, "TxPreamble=%d\n", auth_snapshot.tx_preamble);
 
-	//RTSThreshold [1..2347], default 2347
-	i_val = nvram_wlan_get_int(is_aband, "rts");
-	if (i_val < 1 || i_val > 2347) i_val = 2347;
-	fprintf(fp, "RTSThreshold=%d\n", i_val);
+	//RTSThreshold [1..2347], default 2347 (checked snapshot)
+	fprintf(fp, "RTSThreshold=%d\n", auth_snapshot.rts_threshold);
 
-	//FragThreshold [256..2346], default 2346
-	i_val = nvram_wlan_get_int(is_aband, "frag");
-	if (i_val < 256 || i_val > 2346) i_val = 2346;
-	fprintf(fp, "FragThreshold=%d\n", i_val);
+	//FragThreshold [256..2346], default 2346 (checked snapshot)
+	fprintf(fp, "FragThreshold=%d\n", auth_snapshot.frag_threshold);
 
 	//TxBurst
 	i_val = nvram_wlan_get_int(is_aband, "TxBurst");

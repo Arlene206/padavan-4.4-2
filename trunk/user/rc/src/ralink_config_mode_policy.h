@@ -341,6 +341,28 @@ ralink_config_tx_preamble_resolve(int configured_preamble, int *preamble)
     return 0;
 }
 
+/* Invalid but parseable RTS thresholds retain the legacy 2347 default. */
+static inline int
+ralink_config_rts_threshold_resolve(int configured_threshold, int *threshold)
+{
+    if (!threshold)
+        return EINVAL;
+    *threshold = (configured_threshold < 1 || configured_threshold > 2347) ?
+                 2347 : configured_threshold;
+    return 0;
+}
+
+/* Invalid but parseable fragment thresholds retain the legacy 2346 default. */
+static inline int
+ralink_config_frag_threshold_resolve(int configured_threshold, int *threshold)
+{
+    if (!threshold)
+        return EINVAL;
+    *threshold = (configured_threshold < 256 || configured_threshold > 2346) ?
+                 2346 : configured_threshold;
+    return 0;
+}
+
 /*
  * Infer the WEP key encoding only from a successful NVRAM read. An absent
  * optional key or an unrecognized legacy length preserves the existing

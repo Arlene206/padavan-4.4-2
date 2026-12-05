@@ -594,6 +594,52 @@ test_tx_preamble_resolve_preserves_legacy_default_and_range(void)
     return 0;
 }
 
+static int
+test_rts_threshold_resolve_preserves_default_and_range(void)
+{
+    int threshold = -1;
+
+    CHECK(ralink_config_rts_threshold_resolve(1, &threshold) == 0);
+    CHECK(threshold == 1);
+    CHECK(ralink_config_rts_threshold_resolve(2347, &threshold) == 0);
+    CHECK(threshold == 2347);
+    CHECK(ralink_config_rts_threshold_resolve(500, &threshold) == 0);
+    CHECK(threshold == 500);
+    CHECK(ralink_config_rts_threshold_resolve(0, &threshold) == 0);
+    CHECK(threshold == 2347);
+    CHECK(ralink_config_rts_threshold_resolve(2348, &threshold) == 0);
+    CHECK(threshold == 2347);
+    CHECK(ralink_config_rts_threshold_resolve(INT_MIN, &threshold) == 0);
+    CHECK(threshold == 2347);
+    CHECK(ralink_config_rts_threshold_resolve(INT_MAX, &threshold) == 0);
+    CHECK(threshold == 2347);
+    CHECK(ralink_config_rts_threshold_resolve(1, NULL) == EINVAL);
+    return 0;
+}
+
+static int
+test_frag_threshold_resolve_preserves_default_and_range(void)
+{
+    int threshold = -1;
+
+    CHECK(ralink_config_frag_threshold_resolve(256, &threshold) == 0);
+    CHECK(threshold == 256);
+    CHECK(ralink_config_frag_threshold_resolve(2346, &threshold) == 0);
+    CHECK(threshold == 2346);
+    CHECK(ralink_config_frag_threshold_resolve(1400, &threshold) == 0);
+    CHECK(threshold == 1400);
+    CHECK(ralink_config_frag_threshold_resolve(255, &threshold) == 0);
+    CHECK(threshold == 2346);
+    CHECK(ralink_config_frag_threshold_resolve(2347, &threshold) == 0);
+    CHECK(threshold == 2346);
+    CHECK(ralink_config_frag_threshold_resolve(INT_MIN, &threshold) == 0);
+    CHECK(threshold == 2346);
+    CHECK(ralink_config_frag_threshold_resolve(INT_MAX, &threshold) == 0);
+    CHECK(threshold == 2346);
+    CHECK(ralink_config_frag_threshold_resolve(256, NULL) == EINVAL);
+    return 0;
+}
+
 int
 main(void)
 {
@@ -629,6 +675,8 @@ main(void)
     CHECK(test_beacon_period_resolve_preserves_legacy_default_and_range() == 0);
     CHECK(test_dtim_period_resolve_preserves_legacy_default_and_range() == 0);
     CHECK(test_tx_preamble_resolve_preserves_legacy_default_and_range() == 0);
+    CHECK(test_rts_threshold_resolve_preserves_default_and_range() == 0);
+    CHECK(test_frag_threshold_resolve_preserves_default_and_range() == 0);
     puts("Ralink checked auth, WEP and MAC ACL policy: PASS");
     return 0;
 }
