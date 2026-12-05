@@ -66,6 +66,7 @@ export DDNSTO_BIN DDNSTO_LOCK_WAIT_SECONDS
 cat > "$TEST_BIN/pidof" <<'MOCK'
 #!/bin/sh
 [ "$1" = ddnsto ] || exit 1
+[ "${TEST_TRACE_PIDOF:-0}" = 1 ] && set -x
 ddnsto_test_clear_proc_stats() {
 	if [ -f "$TEST_PROC_PIDS_FILE" ]; then
 		while IFS= read -r pid; do
@@ -442,9 +443,12 @@ echo "DDNSTO PID reuse between process snapshots is not signalled: PASS"
 printf '100\n' > "$TEST_PROC_START_TIME_FILE"
 echo running > "$TEST_STATE"
 TEST_MULTI_PID=1
-export TEST_MULTI_PID
+TEST_TRACE_PIDOF=1
+export TEST_MULTI_PID TEST_TRACE_PIDOF
+set -x
 ddnsto_signal_validated_processes TERM || fail "multi-PID signal snapshot was rejected"
-unset TEST_MULTI_PID
+set +x
+unset TEST_MULTI_PID TEST_TRACE_PIDOF
 [ "$(cat "$TEST_LOG")" = "$(printf '%s\n' '-TERM 12345' '-TERM 12346')" ] ||
 	fail "multi-PID snapshot did not preserve both original PID/start-time records"
 echo stopped > "$TEST_STATE"
