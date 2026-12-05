@@ -63,6 +63,28 @@ test_empty_and_invalid_tokens_are_rejected(void)
 }
 
 static void
+test_checked_snapshot_preserves_read_failures(void)
+{
+        char name[16] = "stale";
+
+        assert(wan_ifname_snapshot_status(EACCES, "eth0", name,
+                                          sizeof(name)) == EACCES);
+        assert(name[0] == '\0');
+        assert(wan_ifname_snapshot_status(-1, "eth0", name,
+                                          sizeof(name)) == EIO);
+        assert(name[0] == '\0');
+        assert(wan_ifname_snapshot_status(0, "eth0", name,
+                                          sizeof(name)) == 0);
+        assert(strcmp(name, "eth0") == 0);
+        assert(wan_ifname_snapshot_status(0, "eth0/../x", name,
+                                          sizeof(name)) == EINVAL);
+        assert(name[0] == '\0');
+        assert(wan_ifname_snapshot_status(0, "abcdefghijklmnop", name,
+                                          sizeof(name)) == ENAMETOOLONG);
+        assert(name[0] == '\0');
+}
+
+static void
 test_invalid_destination_is_rejected(void)
 {
         char name[4] = "old";
@@ -78,6 +100,7 @@ main(void)
         test_valid_interface_names_are_copied();
         test_kernel_sized_boundary_is_enforced();
         test_empty_and_invalid_tokens_are_rejected();
+        test_checked_snapshot_preserves_read_failures();
         test_invalid_destination_is_rejected();
         puts("WAN interface-name bounds regression: PASS");
         return 0;

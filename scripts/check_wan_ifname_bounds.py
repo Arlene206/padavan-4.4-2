@@ -72,13 +72,19 @@ assert "if (status != 0)" in firewall
 assert '#include "wan_ifname_policy.h"' in ppp
 ppp_start = ppp.index("launch_wan_pppd_locked(int unit, int wan_proto,")
 ppp_launch = ppp[ppp_start:]
-assert "char pppoe_ifname[16];" in ppp_launch
 ppp_compact = " ".join(ppp_launch.split())
-assert "wan_ifname_copy(pppoe_ifname, sizeof(pppoe_ifname), get_man_ifname(unit))" in ppp_compact
-assert ppp_launch.index("wan_ifname_copy(pppoe_ifname") < ppp_launch.index("ppp_wan_session_generation_change(")
-assert ppp_launch.index("wan_ifname_copy(pppoe_ifname") < ppp_launch.index("ppp_options_file_open(options)")
+assert "int interface_read_status;" in ppp_launch
+assert "char pppoe_ifname[16], pppoe_ifname_nvram[16];" in ppp_launch
+ppp_read = ppp_compact.index('interface_read_status = get_wan_unit_value_copy_status( unit, "ifname", pppoe_ifname_nvram, sizeof(pppoe_ifname_nvram));')
+ppp_validate = ppp_compact.index('saved_errno = wan_ifname_snapshot_status( interface_read_status, pppoe_ifname_nvram, pppoe_ifname, sizeof(pppoe_ifname));')
+ppp_error = ppp_compact.index("if (saved_errno != 0)", ppp_validate)
+ppp_generation = ppp_compact.index("ppp_wan_session_generation_change(")
+ppp_options_open = ppp_compact.index("ppp_options_file_open(options)")
+assert ppp_read < ppp_validate < ppp_error < ppp_generation < ppp_options_open
+assert "get_man_ifname(unit)" not in ppp_compact
 assert 'fprintf(fp, "nic-%s\\n", pppoe_ifname);' in ppp_launch
 assert 'fprintf(fp, "nic-%s\\n", get_man_ifname(unit));' not in ppp_launch
+assert "test_checked_snapshot_preserves_read_failures" in (RC / "tests/wan_ifname_policy.c").read_text()
 
 assert '#include "wan_ifname_policy.h"' in network
 relay_start = network.index("set_passthrough_pppoe(int is_on)")
