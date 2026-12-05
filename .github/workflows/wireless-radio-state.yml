@@ -523,11 +523,12 @@ jobs:
                         "if (state_status != 0)",
                         "if (operation_status < 0)"):
               assert token in notification_policy
+          assert "wireless_radio_control_result(int control_status)" in notification_policy
           for token in ("test_radio_notification_noop_is_success_only_when_already_at_target",
                         "test_radio_notification_successful_transitions",
                         "test_radio_notification_failed_transitions_remain_pending",
                         "test_radio_notification_status_errors_never_become_noop_success",
-                        "test_manual_radio_change_noop_after_persisted_update_is_success"):
+                        "test_radio_control_accepts_already_aligned_state_and_preserves_errors"):
               assert token in notification_test
 
           radio_target = function_body(
@@ -553,12 +554,17 @@ jobs:
 
           notification_adapter = function_body(
               rc_source, "rc_notify_apply_radio_control(int is_5g, int radio_on, int manual)")
-          assert "state_status = wireless_radio_power_status(is_5g, &was_on);" in notification_adapter
           assert "operation_status = control_radio_wl(radio_on, manual);" in notification_adapter
           assert "operation_status = control_radio_rt(radio_on, manual);" in notification_adapter
-          assert "wireless_radio_notification_status_result(" in notification_adapter
-          assert "if (state_status == 0)" in notification_adapter
+          assert "wireless_radio_control_result(operation_status)" in notification_adapter
+          assert "wireless_radio_power_status(" not in notification_adapter
+          assert "wireless_radio_notification_status_result(" not in notification_adapter
           assert "is_radio_on_" not in notification_adapter
+          for signature in ("control_radio_wl(int radio_on, int manual)",
+                            "control_radio_rt(int radio_on, int manual)"):
+              control = function_body(source, signature)
+              assert "wireless_radio_power_status(" in control
+              assert "if (status != 0)" in control
 
           header_compact = "".join(header.split())
           assert "intwireless_radio_power_status(intis_5g,int*is_on);" in header_compact

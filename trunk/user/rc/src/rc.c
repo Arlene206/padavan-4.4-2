@@ -4720,31 +4720,30 @@ rc_manual_change_radio_status(int is_5g, int requested_on)
 	/* Preserve checked-NVRAM and watchdog-settling errors. */
 	if (status < 0)
 		return status;
-	return wireless_radio_manual_change_result(status);
+	return wireless_radio_control_result(status);
 }
 
 static int
 rc_notify_apply_radio_control(int is_5g, int radio_on, int manual)
 {
-	int was_on = 0;
-	int state_status;
-	int operation_status = 0;
+	int operation_status;
 	int status;
 
-	state_status = wireless_radio_power_status(is_5g, &was_on);
-	if (state_status == 0) {
-		if (is_5g)
-			operation_status = control_radio_wl(radio_on, manual);
-		else
-			operation_status = control_radio_rt(radio_on, manual);
-	}
+	/*
+	 * control_radio_* already takes a checked runtime snapshot. Avoid a second
+	 * snapshot here: a concurrent watchdog/manual transition could bring the
+	 * radio to the requested state between reads and make a successful no-op
+	 * look like a failed notification.
+	 */
+	if (is_5g)
+		operation_status = control_radio_wl(radio_on, manual);
+	else
+		operation_status = control_radio_rt(radio_on, manual);
 
-	status = wireless_radio_notification_status_result(
-		state_status, operation_status, was_on, radio_on);
+	status = wireless_radio_control_result(operation_status);
 	if (status != 0)
-		logmessage(LOGNAME, "%s radio notification incomplete (requested=%d, was_on=%d, state_status=%d, operation_status=%d)",
-			   is_5g ? "5GHz" : "2.4GHz", !!radio_on, !!was_on,
-			   state_status, operation_status);
+		logmessage(LOGNAME, "%s radio notification incomplete (requested=%d, operation_status=%d)",
+			   is_5g ? "5GHz" : "2.4GHz", !!radio_on, operation_status);
 	return status;
 }
 
