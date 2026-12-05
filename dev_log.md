@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Fix GMAC PHY-ID procfs parsing and device-reference leaks
+
+- Both `change_phyid()` and `change_gmac2_phyid()` passed NULL as the `kstrtol()` result pointer. A valid numeric procfs write can therefore NULL-dereference; the string-form `sscanf("%4s %1d")` path accepted a missing second field (only checking `EOF`), could publish an uninitialized PHY ID, and truncated multi-digit IDs.
+- Added a length-bounded parser for bare decimal IDs or the legacy `eth2 <id>` / `eth3 <id>` form, strict five-bit range 0..31, and LF/CRLF line endings. Both writers now reject empty/oversized/malformed values before lookup or mutation.
+- Balanced both successful `dev_get_by_name()` lookups with `dev_put()`; each prior procfs write leaked a net-device reference. Added GNU89/ASan/UBSan regression coverage and wired the source/helper/test into Switch push/PR checks and XY-C1 production-input filters.
+
 ## 2026-12-05 UTC — Correct the schedule-policy contract and test headers
 
 - Corrected the workflow source checker to compare all statement offsets in the same un-compacted source buffer; the normalized string remains used only for the multiline argument-shape assertion.

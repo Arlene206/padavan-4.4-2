@@ -15,6 +15,7 @@
 #include "raether.h"
 #include "raeth_lan_ip_ioctl_policy.h"
 #include "raeth_schedule_policy.h"
+#include "raeth_phy_id_input_policy.h"
 #include "ra_dbg_proc.h"
 #include "ra_ethtool.h"
 #include "raeth_lro_stats_policy.h"
@@ -1428,39 +1429,30 @@ static ssize_t change_phyid(struct file *file,
 			    const char __user *buffer, size_t count,
 			    loff_t *data)
 {
-	int val = 0;
 	struct END_DEVICE *ei_local = netdev_priv(dev_raether);
 
 	if (ei_local->features & (FE_ETHTOOL | FE_GE2_SUPPORT)) {
 		char buf[32];
 		struct net_device *cur_dev_p;
-		struct END_DEVICE *ei_local;
-		char if_name[64];
 		unsigned int phy_id;
+		int ret;
 
-		if (count > 32)
-			count = 32;
-		memset(buf, 0, 32);
+		if (count == 0 || count > sizeof(buf))
+			return -EINVAL;
 		if (copy_from_user(buf, buffer, count))
 			return -EFAULT;
+		ret = raeth_phy_id_input_parse(buf, (unsigned int)count,
+					       DEV_NAME, &phy_id);
+		if (ret != 0)
+			return ret;
 
-		/* determine interface name */
-		strncpy(if_name, DEV_NAME, sizeof(if_name) - 1);	/* "eth2" by default */
-		if (isalpha(buf[0])) {
-			val = sscanf(buf, "%4s %1d", if_name, &phy_id);
-			if (val == -1)
-				return -EFAULT;
-		} else {
-			phy_id = kstrtol(buf, 10, NULL);
-		}
 		cur_dev_p = dev_get_by_name(&init_net, DEV_NAME);
-
 		if (!cur_dev_p)
 			return -EFAULT;
 
 		ei_local = netdev_priv(cur_dev_p);
-
 		ei_local->mii_info.phy_id = (unsigned char)phy_id;
+		dev_put(cur_dev_p);
 		return count;
 	} else {
 		return 0;
@@ -1471,36 +1463,30 @@ static ssize_t change_gmac2_phyid(struct file *file,
 				  const char __user *buffer,
 				  size_t count, loff_t *data)
 {
-	int val = 0;
 	struct END_DEVICE *ei_local = netdev_priv(dev_raether);
 
 	if (ei_local->features & (FE_ETHTOOL | FE_GE2_SUPPORT)) {
 		char buf[32];
 		struct net_device *cur_dev_p;
 		struct PSEUDO_ADAPTER *p_pseudo_ad;
-		char if_name[64];
 		unsigned int phy_id;
+		int ret;
 
-		if (count > 32)
-			count = 32;
-		memset(buf, 0, 32);
+		if (count == 0 || count > sizeof(buf))
+			return -EINVAL;
 		if (copy_from_user(buf, buffer, count))
 			return -EFAULT;
-		/* determine interface name */
-		strncpy(if_name, DEV2_NAME, sizeof(if_name) - 1);	/* "eth3" by default */
-		if (isalpha(buf[0])) {
-			val = sscanf(buf, "%4s %1d", if_name, &phy_id);
-			if (val == -1)
-				return -EFAULT;
-		} else {
-			phy_id = kstrtol(buf, 10, NULL);
-		}
-		cur_dev_p = dev_get_by_name(&init_net, DEV2_NAME);
+		ret = raeth_phy_id_input_parse(buf, (unsigned int)count,
+					       DEV2_NAME, &phy_id);
+		if (ret != 0)
+			return ret;
 
+		cur_dev_p = dev_get_by_name(&init_net, DEV2_NAME);
 		if (!cur_dev_p)
 			return -EFAULT;
 		p_pseudo_ad = netdev_priv(cur_dev_p);
 		p_pseudo_ad->mii_info.phy_id = (unsigned char)phy_id;
+		dev_put(cur_dev_p);
 		return count;
 	} else {
 		return 0;
