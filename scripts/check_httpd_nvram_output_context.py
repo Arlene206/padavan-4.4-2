@@ -194,8 +194,8 @@ def check_handler_wiring():
         assert f'fifo_result = write(u2ec_fifo, "{command}", 1)' in action
         assert "if (fifo_result != 1)" in action
         assert "fifo_errno ? fifo_errno : EIO" in action
-    bandwidth_start = source.index("static int\\nej_bandwidth(")
-    bandwidth_end = source.index("\\nstatic int\\nej_backup_nvram(", bandwidth_start)
+    bandwidth_start = source.index("static int\n" + "ej_bandwidth(")
+    bandwidth_end = source.index("\nstatic int\nej_backup_nvram(", bandwidth_start)
     bandwidth = source[bandwidth_start:bandwidth_end]
     assert "httpd_nvram_set_temp_status(nvkey, netdev) != 0" in bandwidth
     assert bandwidth.index("httpd_nvram_set_temp_status(") < bandwidth.index("return -1;")
