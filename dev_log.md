@@ -1,3 +1,13 @@
+## 2026-12-05 UTC — Reconcile process-lifecycle contracts with storage snapshot runners
+
+- Parent main SHA: `f7597c13521b907687b9e05111fd28ca97a7905e`; this checker-only checkpoint changes `scripts/check_process_lifecycle_integration.py`, `SESSION_HANDOFF.md` and `dev_log.md`.
+- Earlier process-lifecycle run #47465924339 on production source `f7ec87ab14eb8522cf08a812993655028ac5b2e6` passed its compiled and shell regressions up through the RC file write/close check, then failed with `IndexError` at the old storage launcher contract (line 233). Production code had split checked public wrappers from `*_with_enable_state()` launchers; the checker still expected the prior monolithic DMS/Firefly/Torrent/Aria bodies.
+- Rewrote the storage contracts to validate the snapshot-consuming launch helpers (disabled gate, tri-state process inventory, executable support, launch result and post-launch check) independently from the public checked-enable wrappers. Updated Firefly/MiniDLNA config sections and media-link caller checks to point to those helpers.
+- Exact current-parent run #47467111525 Storage service enable PASS. Hotplug #47467111502 was still in progress at last poll after its stale FTP source ordering assertions were repaired. Firmware Build/TRX/artifact remain PASS on f7ec production input SHA via run #47465924449; NVRAM audit #47465924385 PASS. No hardware/router L4 claim.
+- No production source code or firmware build inputs changed in this commit. Fresh exact-head Actions are required to validate the revised integration checker.
+
+---
+
 ## 2026-12-05 UTC — Fix final DMS and FTP hotplug source-contract mismatches
 
 - Parent main SHA: `b5a710518c2036702ff1706d1fe8d9def414944f`; checker-only correction is `THIS COMMIT`.

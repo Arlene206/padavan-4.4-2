@@ -4,25 +4,23 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main/source commit: `THIS COMMIT` (parent `b5a710518c2036702ff1706d1fe8d9def414944f`).
+- Main/source commit: `THIS COMMIT` (parent `f7597c13521b907687b9e05111fd28ca97a7905e`). This slice updates the process-lifecycle integration checker and its continuity records; no production C, firmware configuration, or firmware build inputs change.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
-- Production fixes cover Transmission, Aria, Firefly, FTP, Samba and MiniDLNA restart preflight. The firmware source tree commit is `f7ec87ab14eb8522cf08a812993655028ac5b2e6`.
-- XY-C1 run #47465924449 on that firmware source SHA completed SUCCESS, including Build XY-C1, TRX verification and artifact upload. All commits from f7ec through `b5a710518c2036702ff1706d1fe8d9def414944f` are checker/log/handoff-only; the exact compare must show no firmware production paths changed before treating that L3 result as applicable.
-- Exact-head storage enable run #47466735634 passed GNU89/ASan/UBSan policy tests but failed one source assertion because the checker expected a spaced call after stripping whitespace. This commit fixes it.
-- Storage hotplug's prior run #47466554794 failed its FTP order source assertion: checker required mount inventory after stop, but production code correctly moved it before stop. This commit aligns the checker with enable → mount → preflight → stop → cached start.
-- Hardware/router L4 remains NOT VERIFIED.
+- Production restart preflight and checked-enable snapshot work covers Transmission, Aria, Firefly, FTP, Samba and MiniDLNA. DMS checks enable and mount inventory before stop, then reuses the checked value through `run_dms_with_enable_state()`.
+- Latest main `f7597c13521b907687b9e05111fd28ca97a7905e`: Storage application checked-enable run #47467111525 PASS after the DMS wrapper assertion fix. USB storage hotplug #47467111502 was still in progress at the last poll after the FTP enable → mount → preflight → stop → cached-start order check was corrected. AI handoff docs #47467111496, workflow-size guard #47467111521, 802.1x #47467111492, MiniUPnP select #47467111555, UDP #47467111481 and NFQUEUE #47467111526 PASS.
+- Process-lifecycle integration run #47465924339 on earlier production-source SHA `f7ec87ab14eb8522cf08a812993655028ac5b2e6` had all compiled and shell regressions before its final integration checker; it failed because the checker split the now-refactored DMS, Firefly, Transmission and Aria start paths using obsolete monolithic function boundaries. This checkpoint updates those contracts to check the four snapshot-consuming helpers separately from their checked wrappers.
+- XY-C1 run #47465924449 on production-source SHA `f7ec87ab14eb8522cf08a812993655028ac5b2e6`: Build XY-C1, TRX verification and artifact upload all PASS. NVRAM audit #47465924385 PASS. Commits after f7ec through this checkpoint alter only checker/workflow/continuity files; compare production paths before carrying the firmware result forward. Hardware/router L4 remains NOT VERIFIED.
 
 ## Active task
 
-Re-run exact-head storage enable and hotplug checks after the two assertion fixes. Confirm the XY-C1 L3 result applies to the unchanged firmware input tree. Then continue with the next caller-backed reliability issue.
+Run the process-lifecycle integration checker on the resulting exact commit and fix any further stale assertions revealed after the helper refactor. Also confirm the f759 hotplug Actions completion.
 
 ## Exact next actions
 
-1. Inspect current main and push-triggered Actions for this exact SHA.
-2. Require storage-service-enable and storage-hotplug source contracts to pass.
-3. Verify commit comparison from `f7ec87ab14eb8522cf08a812993655028ac5b2e6` contains no firmware inputs; retain XY-C1 #47465924449 only if verified.
+1. Inspect exact-head Actions for Storage hotplug and process lifecycle; keep PENDING distinct from PASS.
+2. Require process-lifecycle source contract to validate DMS, Firefly, Transmission and Aria snapshot runners plus their checked public wrappers.
+3. Confirm the commit comparison to `f7ec87ab14eb8522cf08a812993655028ac5b2e6` changes no firmware production inputs before applying the existing XY-C1 success.
 4. Keep backup immutable and hardware/router L4 NOT VERIFIED until physical device testing.
-
 
 ## Historical note
 

@@ -193,71 +193,62 @@ print("RC fput_string buffered-write and close-status integration: PASS")
 
 storage_launch_contracts = (
     (
-        "int run_dms(int force_rescan)",
-        "void restart_dms(int force_rescan)",
-        'launch_status = _eval(minidlna_argv, NULL, 0, NULL);',
-        'if (strcmp(apps_enabled, "1") != 0)',
+        "run_dms_with_enable_state(int force_rescan, int service_enabled)",
+        '_eval(minidlna_argv, NULL, 0, NULL)',
         "Media Server",
         "is_dms_run()",
-        "dms",
     ),
     (
-        "int run_itunes(void)",
-        "void restart_itunes(void)",
-        'launch_status = eval("/usr/bin/mt-daapd", "-c", conf_new);',
-        'storage_service_enabled_status(\n\t\t"apps_itunes", "iTunes Server", &service_enabled);',
+        "run_itunes_with_enable_state(int service_enabled)",
+        'eval("/usr/bin/mt-daapd", "-c", conf_new)',
         "iTunes Server",
         "is_itunes_run()",
-        "itunes",
     ),
     (
-        "static int\nrun_torrent_with_start_state(int *started)",
-        "int run_torrent(void)",
-        'launch_status = eval("/usr/bin/transmission.sh", "start");',
-        'storage_service_enabled_status(\n\t\t"trmd_enable", "Transmission", &service_enabled);',
+        "run_torrent_with_enable_state(int *started, int service_enabled)",
+        'eval("/usr/bin/transmission.sh", "start")',
         "Transmission",
         "is_torrent_run()",
-        "torrent",
     ),
     (
-        "static int\nrun_aria_with_start_state(int *started)",
-        "int run_aria(void)",
-        'launch_status = eval("/usr/bin/aria.sh", "start");',
-        'storage_service_enabled_status(\n\t\t"aria_enable", "Aria", &service_enabled);',
+        "run_aria_with_enable_state(int *started, int service_enabled)",
+        'eval("/usr/bin/aria.sh", "start")',
         "Aria",
         "is_aria_run()",
-        "aria",
     ),
 )
-for start_marker, end_marker, launcher, enable_guard, service_name, presence_call, suffix in storage_launch_contracts:
-    start_body = storage_services.split(start_marker, 1)[1].split(chr(10) + end_marker, 1)[0]
-    assert enable_guard in start_body
+for signature, launcher, service_name, presence_call in storage_launch_contracts:
+    start_body = c_function_body(storage_services, signature)
     normalized_start = " ".join(start_body.split())
-    assert "if (enable_status != 0)" in start_body
-    assert "return enable_status;" in start_body
-    if start_marker == "int run_dms(int force_rescan)":
-        dms_enable_read = 'storage_read_string_status( "apps_dms", apps_enabled, sizeof(apps_enabled));'
-        assert dms_enable_read in normalized_start
-        enabled_gate = normalized_start.index('strcmp(apps_enabled, "1")')
-    else:
-        assert "if (!service_enabled)" in start_body
-        assert normalized_start.index("storage_service_enabled_status(") < normalized_start.index("if (enable_status != 0)")
-        enabled_gate = normalized_start.index("if (!service_enabled)")
-    enable_error = normalized_start.index("if (enable_status != 0)")
+    enabled_gate = normalized_start.index("if (!service_enabled)")
     process_scan = normalized_start.index("process_state = " + presence_call + ";", enabled_gate)
     running_gate = normalized_start.index("if (process_state == PROCESS_PRESENCE_RUNNING)", process_scan)
     unknown_gate = normalized_start.index("if (process_state != PROCESS_PRESENCE_ABSENT)", running_gate)
     support_check = normalized_start.index("storage_daemon_binary_support_status(", unknown_gate)
     launcher_at = normalized_start.index(launcher, support_check)
-    assert enable_error < enabled_gate < process_scan < running_gate < unknown_gate < support_check < launcher_at
-    assert "if (!is_" + suffix + "_support())" not in normalized_start
+    assert enabled_gate < process_scan < running_gate < unknown_gate < support_check < launcher_at
+    assert "storage_service_enabled_status(" not in start_body
+    assert "nvram_match(" not in start_body
     assert "int launch_status;" in start_body
     start_result_call = "storage_log_daemon_start_result( apps_name, launch_status,"
     assert start_result_call in normalized_start
-    assert normalized_start.index(launcher) < normalized_start.index(start_result_call)
+    assert launcher_at < normalized_start.index(start_result_call)
     post_launch = start_body.split(launcher, 1)[1]
     assert "process_state = " + presence_call + ";" in post_launch
     assert service_name in start_body
+
+for public_signature, key, delegation in (
+    ("run_dms(int force_rescan)", '"apps_dms"', "run_dms_with_enable_state(force_rescan, service_enabled)"),
+    ("run_itunes(void)", '"apps_itunes"', "run_itunes_with_enable_state(service_enabled)"),
+    ("run_torrent_with_start_state(int *started)", '"trmd_enable"', "run_torrent_with_enable_state(started, service_enabled)"),
+    ("run_aria_with_start_state(int *started)", '"aria_enable"', "run_aria_with_enable_state(started, service_enabled)"),
+):
+    wrapper = c_function_body(storage_services, public_signature)
+    wrapper_compact = "".join(wrapper.split())
+    assert "storage_service_enabled_status(" + key in wrapper_compact
+    assert "if(enable_status!=0)" in wrapper_compact
+    assert "return enable_status;" in wrapper
+    assert delegation.replace(" ", "") in wrapper_compact
 
 for public_signature, delegation in (
     ("int run_torrent(void)", "return run_torrent_with_start_state(NULL);"),
@@ -265,28 +256,6 @@ for public_signature, delegation in (
 ):
     public_wrapper = c_function_body(storage_services, public_signature)
     assert delegation in public_wrapper
-
-dms_body = storage_services.split("int run_dms(int force_rescan)", 1)[1].split(
-    chr(10) + "int restart_dms(int force_rescan)", 1
-)[0]
-dms_compact = "".join(dms_body.split())
-dms_enable_read = 'storage_read_string_status("apps_dms",apps_enabled,sizeof(apps_enabled))'
-dms_enable_error = "if(enable_status!=0)"
-dms_enable_match = 'if(strcmp(apps_enabled,"1")!=0)'
-dms_enable_failure_return = "returnenable_status;"
-dms_process_scan = "process_state=is_dms_run();"
-dms_running_gate = "if(process_state==PROCESS_PRESENCE_RUNNING)"
-dms_unknown_gate = "if(process_state!=PROCESS_PRESENCE_ABSENT)"
-dms_support_check = "storage_daemon_binary_support_status("
-assert dms_enable_read in dms_compact
-assert dms_enable_error in dms_compact
-assert dms_enable_match in dms_compact
-assert dms_enable_failure_return in dms_compact
-assert dms_compact.index(dms_enable_read) < dms_compact.index(dms_enable_error) < dms_compact.index(dms_enable_match)
-assert dms_compact.index(dms_enable_failure_return) < dms_compact.index(dms_process_scan)
-assert dms_compact.index(dms_enable_match) < dms_compact.index(dms_process_scan) < dms_compact.index(dms_running_gate) < dms_compact.index(dms_unknown_gate) < dms_compact.index(dms_support_check)
-assert "is_dms_support()" not in dms_compact
-assert 'nvram_match("apps_dms","1")' not in dms_compact
 
 start_result = storage_services.split("storage_log_daemon_start_result(", 1)[1].split(
     chr(10) + "#if defined (APP_FTPD)", 1
@@ -300,7 +269,7 @@ assert "process_error > 0 ? process_error : EIO" in start_result
 assert '"trunk/user/rc/src/services_stor.c"' in process_workflow
 assert '"trunk/user/rc/src/services_stor.c"' in xy_workflow
 assert '#include "firefly_config_file.h"' in storage_services
-firefly_update = storage_services.split("static int\nupdate_firefly_conf(", 1)[1].split("\nint run_itunes(void)", 1)[0]
+firefly_update = storage_services.split("static int\nupdate_firefly_conf(", 1)[1].split("\nstatic int\nrun_itunes_with_enable_state(", 1)[0]
 assert "return firefly_config_publish_with_legacy(" in firefly_update
 assert "firefly_config_select_source_path(" in firefly_config_header
 source_selector = c_function_body(
@@ -312,7 +281,7 @@ assert "selected_path = legacy_path" in source_selector
 assert "selected_path = path" in source_selector
 assert "ENAMETOOLONG" in source_selector
 assert "ENAMETOOLONG" in firefly_update
-itunes_config = storage_services.split("int run_itunes(void)", 1)[1].split("void restart_itunes(void)", 1)[0]
+itunes_config = c_function_body(storage_services, "run_itunes_with_enable_state(int service_enabled)")
 assert "if (mkdir(conf_path, 0755) != 0 && errno != EEXIST)" in itunes_config
 assert "rename(conf_old, conf_new)" not in itunes_config
 assert "config_status = update_firefly_conf(" in itunes_config
@@ -362,10 +331,10 @@ assert '#include "minidlna_config_file.h"' in storage_services
 assert "int update_minidlna_conf(const char *link_path, const char *conf_path);" in rc_header
 assert "void update_minidlna_conf(const char *link_path, const char *conf_path);" not in rc_header
 assert "int update_minidlna_conf(const char *link_path, const char *conf_path)" in storage_services
-minidlna_update = storage_services.split("int update_minidlna_conf(", 1)[1].split("\nint run_dms(int force_rescan)", 1)[0]
+minidlna_update = storage_services.split("int update_minidlna_conf(", 1)[1].split("\nstatic int\nrun_dms_with_enable_state(int force_rescan, int service_enabled)", 1)[0]
 assert "minidlna_config_publish(conf_path, &values)" in minidlna_update
 assert "configuration publication failed (status=%d)" in minidlna_update
-dms_start = storage_services.split("int run_dms(int force_rescan)", 1)[1].split("void restart_dms(int force_rescan)", 1)[0]
+dms_start = c_function_body(storage_services, "run_dms_with_enable_state(int force_rescan, int service_enabled)")
 assert "config_status = update_minidlna_conf(link_path, conf_path);" in dms_start
 assert "if (config_status != 0)" in dms_start
 minidlna_launcher = "launch_status = _eval(minidlna_argv, NULL, 0, NULL);"
@@ -406,7 +375,7 @@ assert "0600" in minidlna_config_test
 assert "trunk/user/rc/src/minidlna_config_file.h" in process_workflow
 assert "trunk/user/rc/src/tests/minidlna_config_file.c" in process_workflow
 assert "trunk/user/rc/src/minidlna_config_file.h" in xy_workflow
-firefly_start = storage_services.split("int run_itunes(void)", 1)[1].split("void restart_itunes(void)", 1)[0]
+firefly_start = c_function_body(storage_services, "run_itunes_with_enable_state(int service_enabled)")
 normalized_firefly_start = " ".join(firefly_start.split())
 assert 'storage_wait_for_daemon("mt-daapd")' in normalized_firefly_start
 assert "process_error == ETIMEDOUT" in normalized_firefly_start
@@ -440,27 +409,32 @@ assert "create_mp_link(search_dir, link_path, force_first_valid)" in mount_statu
 assert "status = storage_nfs_export_errno_or_eio(errno);" in mount_status
 assert "errno = status;" in mount_status
 assert "return status;" in mount_status
-assert storage_services.index("static int create_mp_link_status(") < storage_services.index("int run_dms(int force_rescan)")
-for signature in ("int run_dms(int force_rescan)", "int run_itunes(void)",
-                  "run_torrent_with_start_state(int *started)",
-                  "run_aria_with_start_state(int *started)"):
+assert storage_services.index("static int create_mp_link_status(") < storage_services.index("run_dms(int force_rescan)")
+for signature in (
+    "run_dms_with_enable_state(int force_rescan, int service_enabled)",
+    "run_itunes_with_enable_state(int service_enabled)",
+    "run_torrent_with_enable_state(int *started, int service_enabled)",
+    "run_aria_with_enable_state(int *started, int service_enabled)",
+):
     caller = c_function_body(storage_services, signature)
-    publisher = ("storage_media_link_publish(" if signature in
-                 ("int run_dms(int force_rescan)", "int run_itunes(void)",
-                  "run_torrent_with_start_state(int *started)",
-                  "run_aria_with_start_state(int *started)")
-                 else "create_mp_link_status(")
-    assert publisher in caller
+    assert "storage_media_link_publish(" in caller
     assert "return link_status;" in caller
     assert "create_mp_link(" not in caller
-for signature in ("int run_dms(int force_rescan)", "int run_itunes(void)"):
+
+for signature in (
+    "run_dms_with_enable_state(int force_rescan, int service_enabled)",
+    "run_itunes_with_enable_state(int service_enabled)",
+):
     caller = c_function_body(storage_services, signature)
     assert "storage_media_link_publish(dest_dir, link_path, 0)" in caller
     assert "storage_media_link_publish(dest_dir, link_path, 1)" in caller
     assert "unlink(link_path)" not in caller
     assert "create_mp_link_status(dest_dir, link_path, 0)" not in caller
-for signature in ("run_torrent_with_start_state(int *started)",
-                  "run_aria_with_start_state(int *started)"):
+
+for signature in (
+    "run_torrent_with_enable_state(int *started, int service_enabled)",
+    "run_aria_with_enable_state(int *started, int service_enabled)",
+):
     caller = c_function_body(storage_services, signature)
     assert "storage_media_link_publish(dest_dir, link_path, 0)" in caller
     assert "storage_media_link_publish(dest_dir, link_path, 1)" not in caller
