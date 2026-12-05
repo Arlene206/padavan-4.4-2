@@ -1183,6 +1183,13 @@ jobs:
           assert startup_source.index(wan_proto_gate) < startup_source.index("is_need_tcp_mss_wan(")
           assert "wan_proto = get_wan_proto(unit);" not in startup_source
           assert "test_wan_protocol_status_preserves_backend_failures" in firewall_nvram_test
+          pppoe_man_gate = 'status = get_wan_unit_value_int_status(unit, "pppoe_man", &pppoe_man);'
+          pppoe_man_policy = "status = firewall_nvram_pppoe_man_status("
+          assert pppoe_man_gate in startup_source
+          assert pppoe_man_policy in startup_source
+          assert startup_source.index(pppoe_man_gate) < startup_source.index("if (pppoe_man_enabled)")
+          assert 'get_wan_unit_value_int(unit, "pppoe_man")' not in startup_source
+          assert "test_pppoe_man_status_preserves_backend_failures" in firewall_nvram_test
 
           # NAT/DMZ policy must be one checked snapshot before host network
           # changes; neither ruleset builder may silently reread a disabled value.

@@ -113,6 +113,21 @@ firewall_nvram_read_status(int api_result, int saved_errno, const char *value)
     return 0;
 }
 
+/* The PPPoE manual-interface selector also changes which WAN path receives
+ * generated firewall rules. Preserve a failed checked integer read instead
+ * of interpreting it as the legacy disabled default. */
+static inline int
+firewall_nvram_pppoe_man_status(int read_status, int configured_value,
+                                int *enabled)
+{
+    if (!enabled)
+        return EINVAL;
+    if (read_status != 0)
+        return read_status > 0 ? read_status : EIO;
+    *enabled = configured_value > 0;
+    return 0;
+}
+
 /* A firewall protocol is a rule-selection input, not an optional display
  * value. Preserve the checked reader error and reject an invalid legacy result
  * before any firewall rules or host networking state are changed. */

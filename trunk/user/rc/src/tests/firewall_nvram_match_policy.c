@@ -312,6 +312,30 @@ test_pppoe_mwan_hook_toggle_missing_default_and_backend_failure(void)
 }
 
 static void
+test_pppoe_man_status_preserves_backend_failures(void)
+{
+	int enabled = 23;
+
+	assert(firewall_nvram_pppoe_man_status(0, 0, &enabled) == 0);
+	assert(enabled == 0);
+	assert(firewall_nvram_pppoe_man_status(0, 1, &enabled) == 0);
+	assert(enabled == 1);
+	assert(firewall_nvram_pppoe_man_status(0, 5, &enabled) == 0);
+	assert(enabled == 1);
+	assert(firewall_nvram_pppoe_man_status(0, -1, &enabled) == 0);
+	assert(enabled == 0);
+
+	enabled = 23;
+	assert(firewall_nvram_pppoe_man_status(EACCES, 0, &enabled) == EACCES);
+	assert(enabled == 23);
+	assert(firewall_nvram_pppoe_man_status(EIO, 0, &enabled) == EIO);
+	assert(enabled == 23);
+	assert(firewall_nvram_pppoe_man_status(-1, 0, &enabled) == EIO);
+	assert(enabled == 23);
+	assert(firewall_nvram_pppoe_man_status(0, 1, NULL) == EINVAL);
+}
+
+static void
 test_wan_protocol_status_preserves_backend_failures(void)
 {
 	int protocol = 17;
@@ -635,6 +659,7 @@ main(void)
 	test_firewall_log_mode_values_missing_default_and_backend_error();
 	test_nat_auxiliary_policy_toggles_missing_default_and_backend_failure();
 	test_pppoe_mwan_hook_toggle_missing_default_and_backend_failure();
+	test_pppoe_man_status_preserves_backend_failures();
 	test_wan_protocol_status_preserves_backend_failures();
 	test_nvram_read_status_distinguishes_missing_and_backend_error();
 	test_checked_string_resolver_preserves_missing_default();

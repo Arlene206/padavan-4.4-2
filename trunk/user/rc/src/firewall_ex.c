@@ -4886,7 +4886,8 @@ ipt_nat_default(void)
 static int
 start_firewall_ex_locked(void)
 {
-	int unit, wan_proto = -1, i_tcp_mss, i_use_man, i_rp;
+	int unit, wan_proto = -1, pppoe_man = 0, pppoe_man_enabled = 0;
+	int i_tcp_mss, i_use_man, i_rp;
 	int status = 0;
 	int builder_result, builder_errno, builder_error;
 	int is_nat_enabled = 0;
@@ -5041,7 +5042,21 @@ start_firewall_ex_locked(void)
 
 	i_use_man = 0;
 	if (ppp_ifindex(wan_if) >= 0 && strcmp(man_if, wan_if)) {
-		if (wan_proto != IPV4_WAN_PROTO_PPPOE || get_wan_unit_value_int(unit, "pppoe_man") > 0)
+		if (wan_proto == IPV4_WAN_PROTO_PPPOE) {
+			status = get_wan_unit_value_int_status(unit, "pppoe_man", &pppoe_man);
+			status = firewall_nvram_pppoe_man_status(
+				status, pppoe_man, &pppoe_man_enabled);
+			if (status != 0) {
+				logmessage(LOGNAME,
+					   "Cannot read PPPoE manual-interface selector for firewall rebuild (status=%d)",
+					   status);
+				errno = status;
+				return status;
+			}
+		} else {
+			pppoe_man_enabled = 1;
+		}
+		if (pppoe_man_enabled)
 			i_use_man = 1;
 	}
 

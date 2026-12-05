@@ -1,3 +1,13 @@
+## 2026-12-05 UTC — Check PPPoE manual-interface selector before firewall rule generation
+
+- Parent main SHA: `34bb4f260b52d299d8de8b8a8c194bdc4f0d78a8`.
+- Follow-up caller review found a second lossy WAN selector in the same firewall builder: `get_wan_unit_value_int(unit, "pppoe_man")` maps NVRAM read/close failures to zero. On PPPoE with a distinct management interface, this decides whether firewall rules target the PPP interface or the management interface.
+- Replaced the legacy integer read with existing `get_wan_unit_value_int_status()`, preserving the missing-key default of zero while aborting on backend, close, or malformed-value errors. The boolean policy preserves the legacy positive-value test and is checked before rule generation.
+- Added GNU89 policy cases for absent/default zero, positive and negative values, EACCES/EIO, errno-less failure and null output; the Firewall Startup source contract now requires the status-bearing getter and forbids the old call.
+- Validation: predecessor WAN-protocol guard exact Firewall Startup #47473880948 PASS and AI handoff #47473880963 PASS on `34bb4f260b52d299d8de8b8a8c194bdc4f0d78a8`; XY-C1 #47473881003 reached Build XY-C1 at last poll, TRX/artifact pending. This PPPoE selector follow-up requires fresh exact-head Firewall Startup, WAN route and XY-C1 gates. Hardware/router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Fail closed on unreadable WAN protocol during firewall rebuild
 
 - Parent main SHA: `0f9f8d72c2f0615bdc42b683e9ebbaea4caeaafa`.
