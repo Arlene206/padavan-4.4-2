@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Clear stale MTU output before validating interface names
+
+- `get_interface_mtu_status()` returned EINVAL for a NULL or empty interface before clearing a valid `mtu` output pointer. Callers could therefore observe a stale MTU after a failed checked read, contrary to the status API's zero-on-error convention.
+- Added a small injectable preparation policy that clears the output before validating the interface name, and made the production adapter call it before opening the socket. The public declaration now documents the output contract.
+- Added NULL, empty, valid-interface and NULL-output regression cases under GNU89/Werror/ASan/UBSan; the focused host test passed. Added a source contract and both XY-C1 firmware path-filter entries for the new production header.
+
 ## 2026-12-05 UTC — Reject embedded NUL in sysfs counter streams
 
 - The bounded WAN sysfs counter reader used `fgets()` and then parsed a C string. A record such as the bytes `123\\0garbage\\n` is read in full, but string parsing stops at the embedded NUL; the subsequent EOF check then sees no unread bytes and incorrectly accepts the prefix as counter 123.

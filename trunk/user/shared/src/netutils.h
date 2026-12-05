@@ -184,6 +184,7 @@ extern int       get_interface_flags(const char *ifname);
 extern int       get_interface_index(const char *ifname);
 extern int       get_interface_irq(const char *ifname);
 extern int       get_interface_mtu(const char *ifname);
+/* Checked MTU read: errno on failure; clears *mtu on failure. */
 extern int       get_interface_mtu_status(const char *ifname, int *mtu);
 extern int       set_interface_mtu(const char *ifname, int mtu);
 extern int       get_interface_hwaddr(const char *ifname, unsigned char mac[6]);

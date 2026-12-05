@@ -52,6 +52,7 @@
 #include "bridge_membership_policy.h"
 #include "net_ifstats_policy.h"
 #include "net_hwaddr_query_policy.h"
+#include "interface_mtu_policy.h"
 #include "ipv6_service_type_policy.h"
 
 static int
@@ -724,9 +725,9 @@ get_interface_mtu_status(const char *ifname, int *mtu)
 	int sockfd, status = 0;
 	struct ifreq ifr;
 
-	if (!ifname || !ifname[0] || !mtu)
-		return EINVAL;
-	*mtu = 0;
+ 	status = interface_mtu_query_prepare(ifname, mtu);
+	if (status != 0)
+		return status;
 	sockfd = socket(AF_INET, SOCK_RAW, IPPROTO_RAW);
 	if (sockfd < 0)
 		return errno ? errno : EIO;
