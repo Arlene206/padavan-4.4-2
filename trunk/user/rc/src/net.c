@@ -1700,7 +1700,8 @@ restart_iptv_locked(int is_ap_mode)
 	int start_status = 0;
 	int vlan_exists = 0;
 	char *wan_ifname = NULL;
-	char *fallback_wan_ifname = NULL;
+	char fallback_wan_ifname[IFNAMSIZ];
+	char fallback_wan_ifname_value[IFNAMSIZ];
 	struct iptv_proxy_nvram_settings proxy_settings;
 
 	/* Snapshot policy and resolve an existing VLAN or fallback WAN before changing the bridge. */
@@ -1725,14 +1726,21 @@ restart_iptv_locked(int is_ap_mode)
 			}
 		}
 
-		fallback_wan_ifname = get_man_ifname(0);
+		operation_status = get_wan_unit_value_copy_status(
+			0, "ifname", fallback_wan_ifname_value,
+			sizeof(fallback_wan_ifname_value));
+		operation_status = wan_ifname_snapshot_status(
+			operation_status, fallback_wan_ifname_value,
+			fallback_wan_ifname, sizeof(fallback_wan_ifname));
+		if (operation_status != 0) {
+			errno = operation_status;
+			logmessage("IPTV",
+				   "cannot read or validate MAN WAN interface before bridge changes (status=%d)",
+				   operation_status);
+			return operation_status;
+		}
 		wan_ifname = vlan_exists ? proxy_settings.viptv_ifname :
 			fallback_wan_ifname;
-		if (!wan_ifname || !wan_ifname[0]) {
-			errno = EINVAL;
-			logmessage("IPTV", "cannot resolve WAN interface; refusing restart before bridge changes");
-			return EINVAL;
-		}
 	}
 
 	operation_status = config_bridge(is_ap_mode);

@@ -44,4 +44,17 @@ wan_ifname_copy(char *destination, size_t destination_size,
         return 0;
 }
 
+/* Preserve read/close errors before validating a copied interface token. */
+static inline int
+wan_ifname_snapshot_status(int read_status, const char *value,
+                           char *destination, size_t destination_size)
+{
+        if (destination == NULL || destination_size == 0)
+                return EINVAL;
+        destination[0] = '\0';
+        if (read_status != 0)
+                return read_status > 0 ? read_status : EIO;
+        return wan_ifname_copy(destination, destination_size, value);
+}
+
 #endif /* WAN_IFNAME_POLICY_H */

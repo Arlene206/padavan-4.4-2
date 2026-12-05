@@ -19,6 +19,7 @@ on:
 
       - ".github/workflows/wan-route-status.yml"
       - "trunk/user/rc/src/net.c"
+      - "trunk/user/rc/src/wan_ifname_policy.h"
       - "trunk/user/rc/src/pppoe_relay_policy.h"
       - "trunk/user/rc/src/tests/pppoe_relay_policy.c"
       - "scripts/check_pppoe_relay_interface.py"
@@ -171,6 +172,7 @@ on:
       - ".github/workflows/wan-route-status.yml"
       - "trunk/user/rc/src/vpn_client.c"
       - "trunk/user/rc/src/net.c"
+      - "trunk/user/rc/src/wan_ifname_policy.h"
       - "trunk/user/rc/src/pppoe_relay_policy.h"
       - "trunk/user/rc/src/tests/pppoe_relay_policy.c"
       - "scripts/check_pppoe_relay_interface.py"

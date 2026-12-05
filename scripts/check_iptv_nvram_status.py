@@ -166,9 +166,12 @@ require(restart_compact.index("net_iptv_proxy_nvram_settings_read(&proxy_setting
         "restart must preflight settings and interface status before bridge changes")
 require("is_interface_exist(" not in restart,
         "restart must not map an unknown VLAN probe to the physical WAN")
-require("fallback_wan_ifname=get_man_ifname(0)" in restart_compact and
-        "wan_ifname=vlan_exists?proxy_settings.viptv_ifname:fallback_wan_ifname" in restart_compact,
-        "restart must retain a validated fallback WAN and select the post-bridge VLAN state")
+read_wan = restart_compact.index('get_wan_unit_value_copy_status(0,"ifname",fallback_wan_ifname_value,sizeof(fallback_wan_ifname_value))')
+validate_wan = restart_compact.index('wan_ifname_snapshot_status(operation_status,fallback_wan_ifname_value,fallback_wan_ifname,sizeof(fallback_wan_ifname))')
+require(read_wan < validate_wan < bridge and "get_man_ifname(0)" not in restart,
+        "restart must snapshot and validate the manual WAN interface before bridge changes")
+require("wan_ifname=vlan_exists?proxy_settings.viptv_ifname:fallback_wan_ifname" in restart_compact,
+        "restart must select the post-bridge VLAN state or the validated fallback WAN")
 require("start_igmpproxy_with_settings_locked(" in restart and
         "start_igmpproxy(wan_ifname)" not in restart,
         "restart must reuse its original snapshot and avoid a second NVRAM read")

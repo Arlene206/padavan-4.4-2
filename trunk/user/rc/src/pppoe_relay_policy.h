@@ -34,12 +34,8 @@ static inline int
 pppoe_relay_interface_snapshot_status(int read_status, const char *value,
                                       char *destination, size_t destination_size)
 {
-	if (!destination || destination_size == 0)
-		return EINVAL;
-	destination[0] = '\0';
-	if (read_status != 0)
-		return read_status > 0 ? read_status : EIO;
-	return wan_ifname_copy(destination, destination_size, value);
+	return wan_ifname_snapshot_status(read_status, value, destination,
+				  destination_size);
 }
 
 

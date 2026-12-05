@@ -38,6 +38,28 @@ test_multicast_interface_name_validation(void)
 	assert(wan_ifname_copy(interface_name, 0, "eth0") == EINVAL);
 }
 
+static void
+test_checked_interface_snapshot_preserves_read_status(void)
+{
+	char interface_name[16] = "stale";
+
+	assert(wan_ifname_snapshot_status(EACCES, "eth0", interface_name,
+					 sizeof(interface_name)) == EACCES);
+	assert(interface_name[0] == '\0');
+	assert(wan_ifname_snapshot_status(-1, "eth0", interface_name,
+					 sizeof(interface_name)) == EIO);
+	assert(interface_name[0] == '\0');
+	assert(wan_ifname_snapshot_status(0, "eth0", interface_name,
+					 sizeof(interface_name)) == 0);
+	assert(strcmp(interface_name, "eth0") == 0);
+	assert(wan_ifname_snapshot_status(0, "eth0/../x", interface_name,
+					 sizeof(interface_name)) == EINVAL);
+	assert(interface_name[0] == '\0');
+	assert(wan_ifname_snapshot_status(0, "abcdefghijklmnop", interface_name,
+					 sizeof(interface_name)) == ENAMETOOLONG);
+	assert(interface_name[0] == '\0');
+}
+
 static void test_all_attempted_first_error(void)
 {
 	reset_mock();
@@ -183,6 +205,7 @@ int main(void)
 {
 	test_all_attempted_first_error(); test_later_failure(); test_negative_status();
 	test_multicast_interface_name_validation();
+	test_checked_interface_snapshot_preserves_read_status();
 	test_multicast_values_preserve_legacy_ranges();
 	test_multicast_snapshot_errors_fail_closed();
 	test_success_and_empty(); test_configured_syncookies_gate(); test_invalid_callback();

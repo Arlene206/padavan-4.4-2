@@ -27,10 +27,13 @@ def main() -> None:
     launch = relay.index('eval("/usr/sbin/pppoe-relay"', validate)
     assert read < validate < launch
     assert "get_man_ifname(0)" not in relay
-    snapshot = function_body(policy, "pppoe_relay_interface_snapshot_status(")
-    assert "if (read_status != 0)" in snapshot
-    assert "read_status > 0 ? read_status : EIO" in snapshot
-    assert "return wan_ifname_copy(destination, destination_size, value);" in snapshot
+    snapshot = " ".join(function_body(policy, "pppoe_relay_interface_snapshot_status(").split())
+    assert "return wan_ifname_snapshot_status(read_status, value, destination, destination_size);" in snapshot
+    wan_policy = (RC / "wan_ifname_policy.h").read_text()
+    common_snapshot = function_body(wan_policy, "wan_ifname_snapshot_status(")
+    assert "if (read_status != 0)" in common_snapshot
+    assert "read_status > 0 ? read_status : EIO" in common_snapshot
+    assert "return wan_ifname_copy(destination, destination_size, value);" in common_snapshot
     for required in ("test_interface_snapshot_preserves_backend_errors_and_validates_names",
                      'EACCES, "eth0"', '-1, "eth0"', '"eth0/../x"',
                      '"abcdefghijklmnop"', "0, NULL"):

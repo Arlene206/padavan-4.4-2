@@ -103,6 +103,7 @@ on:
       - "trunk/user/busybox/busybox-1.24.x/miscutils/crond_child_wait_policy.h"
       - "trunk/user/busybox/busybox-1.24.x/miscutils/tests/crond_child_wait_policy.c"
       - "trunk/user/rc/src/net.c"
+      - "trunk/user/rc/src/wan_ifname_policy.h"
       - "trunk/user/rc/src/manual_lan_resolver_policy.h"
       - "trunk/user/rc/src/tests/manual_lan_resolver_policy.c"
       - "scripts/check_manual_lan_resolver_route.py"
