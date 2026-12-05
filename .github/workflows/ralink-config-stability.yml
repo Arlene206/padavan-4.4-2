@@ -18,6 +18,8 @@ on:
       - "trunk/user/www/n56u_ribbon_fixed/Advanced_WSecurity_Content.asp"
       - "trunk/user/www/n56u_ribbon_fixed/Advanced_WSecurity2g_Content.asp"
       - "trunk/user/www/n56u_ribbon_fixed/general.js"
+      - "trunk/user/www/dict/**"
+      - "scripts/test_ssid_utf8_length.js"
       - "trunk/user/www/n56u_ribbon_fixed/Advanced_Wireless_Content.asp"
       - "trunk/user/www/n56u_ribbon_fixed/Advanced_Wireless2g_Content.asp"
       - "trunk/user/www/n56u_ribbon_fixed/Advanced_WGuest_Content.asp"
@@ -41,6 +43,8 @@ on:
       - "trunk/user/www/n56u_ribbon_fixed/Advanced_WSecurity_Content.asp"
       - "trunk/user/www/n56u_ribbon_fixed/Advanced_WSecurity2g_Content.asp"
       - "trunk/user/www/n56u_ribbon_fixed/general.js"
+      - "trunk/user/www/dict/**"
+      - "scripts/test_ssid_utf8_length.js"
       - "trunk/user/www/n56u_ribbon_fixed/Advanced_Wireless_Content.asp"
       - "trunk/user/www/n56u_ribbon_fixed/Advanced_Wireless2g_Content.asp"
       - "trunk/user/www/n56u_ribbon_fixed/Advanced_WGuest_Content.asp"
@@ -88,3 +92,5 @@ jobs:
 
       - name: Check production MII mode gating
         run: python3 scripts/check_ralink_config_mode_policy.py
+      - name: Run browser SSID UTF-8 byte regression
+        run: node scripts/test_ssid_utf8_length.js

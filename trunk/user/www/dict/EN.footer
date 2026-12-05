@@ -2031,3 +2031,4 @@ pppoemwan1=Intranet IP flow control
 pppoemwan1_1=Export serial number(1 Start)
 pppoemwan0=Disable 443 load balancing（Avoid affecting web browsing, which may affect speed testing）
 AP_Relay=AP Relay (Automatic Search Switching Channel Signal) [Click to Open Configuration Script]
+JS_validSSIDTooLong=SSID must not exceed 32 bytes.

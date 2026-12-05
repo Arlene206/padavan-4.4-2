@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Enforce the 32-byte SSID limit in the browser
+
+- The backend now correctly enforces the 32-byte 802.11 SSID limit, but the browser only applied an HTML `maxlength=32` character cap. Because the UI allows CJK U+4E00–U+9FA5 (three UTF-8 bytes each), users could enter 32 Chinese characters and only discover the byte-length rejection when the backend generated wireless configuration.
+- Added byte-aware counting to `validate_string_ssid()`: allowed ASCII contributes one byte and allowed CJK contributes three. The UI now rejects values over 32 bytes before submission and gives a localized validation message.
+- Added a Node regression that executes the real browser validator for ASCII/CJK/mixed boundaries and invalid Unicode, added the new message to all 13 locale dictionaries plus the English fallback, and extended the Ralink workflow/static checker to verify both translations and runtime cases. Exact-head Ralink CI is pending; hardware/router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Initialize bounded RADIUS IPv4 scan state
 
 - The follow-up exact-head review of `c6d70e48275262cfbf3ad635e8476701abdc00a6` caught an initialization mistake before accepting its CI result: after replacing `strlen()` with a capacity-bounded scan, the `length` cursor was left uninitialized and the old `status` local became unused.

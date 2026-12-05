@@ -1243,3 +1243,4 @@ Settings=Settings
 IPLocal=IP (local)
 IPRemote=IP (remote)
 Login=Login
+JS_validSSIDTooLong=SSID nie może przekraczać 32 bajtów.

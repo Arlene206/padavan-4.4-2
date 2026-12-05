@@ -1729,3 +1729,4 @@ ConClients=Підключені клієнти
 IPLocal=IP-адреса (локальна)
 IPRemote=IP-адреса (віддалена)
 Login=Логін
+JS_validSSIDTooLong=Довжина SSID не повинна перевищувати 32 байти.

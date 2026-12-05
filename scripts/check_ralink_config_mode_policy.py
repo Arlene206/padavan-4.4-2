@@ -11,6 +11,8 @@ POLICY = ROOT / "trunk/user/rc/src/ralink_config_mode_policy.h"
 TEST = ROOT / "trunk/user/rc/src/tests/ralink_config_mode_policy.c"
 STATE_JS = ROOT / "trunk/user/www/n56u_ribbon_fixed/state.js"
 GENERAL_JS = ROOT / "trunk/user/www/n56u_ribbon_fixed/general.js"
+DICT_DIR = ROOT / "trunk/user/www/dict"
+SSID_JS_TEST = ROOT / "scripts/test_ssid_utf8_length.js"
 WIRELESS_JS = ROOT / "trunk/user/www/n56u_ribbon_fixed/wireless.js"
 WIRELESS_2G_JS = ROOT / "trunk/user/www/n56u_ribbon_fixed/wireless_2g.js"
 RADIUS_5G_ASP = ROOT / "trunk/user/www/n56u_ribbon_fixed/Advanced_WSecurity_Content.asp"
@@ -66,6 +68,7 @@ def main() -> None:
     test = TEST.read_text(encoding="utf-8")
     state_js = STATE_JS.read_text(encoding="utf-8")
     general_js = GENERAL_JS.read_text(encoding="utf-8")
+    ssid_js_test = SSID_JS_TEST.read_text(encoding="utf-8")
     wireless_js = WIRELESS_JS.read_text(encoding="utf-8")
     wireless_2g_js = WIRELESS_2G_JS.read_text(encoding="utf-8")
     radius_5g_asp = RADIUS_5G_ASP.read_text(encoding="utf-8")
@@ -551,6 +554,16 @@ def main() -> None:
     assert "ch >= 32 && ch <= 126" in ssid_char_validator
     assert "ch >= 0x4e00 && ch <= 0x9fa5" in ssid_char_validator
     assert "validate_ssidchar(c)" in ssid_validator
+    assert "ssid_bytes += (c >= 0x4e00 && c <= 0x9fa5) ? 3 : 1;" in ssid_validator
+    assert "ssid_bytes > 32" in ssid_validator
+    assert 'alert("<#JS_validSSIDTooLong#>")' in ssid_validator
+    assert "validate_string_ssid" in ssid_js_test
+    assert '"\\u4e00".repeat(11)' in ssid_js_test
+    ssid_dictionary_files = sorted(DICT_DIR.glob("*.dict")) + [DICT_DIR / "EN.footer"]
+    assert len(ssid_dictionary_files) == 14
+    for dictionary_path in ssid_dictionary_files:
+        dictionary_text = dictionary_path.read_text(encoding="utf-8")
+        assert dictionary_text.count("JS_validSSIDTooLong=") == 1, str(dictionary_path)
     assert "ralink_config_ssid_status" in policy
     assert "test_ssid_character_policy_matches_browser_ascii_and_cjk_allowlist" in test
     assert "ralink_config_ssid_status(snapshot->ssid)" in auth_snapshot_compact

@@ -413,11 +413,19 @@ function validate_ssidchar(ch) {
 }
 
 function validate_string_ssid(o) {
-    var i,c;
+    var i,c,ssid_bytes = 0;
     for (i = 0; i < o.value.length; ++i) {
         c = o.value.charCodeAt(i);
         if (!validate_ssidchar(c)) {
             alert("<#JS_validSSID1#> " + o.value.charAt(i) + " <#JS_validSSID2#>");
+            o.value = "";
+            o.focus();
+            o.select();
+            return false;
+        }
+        ssid_bytes += (c >= 0x4e00 && c <= 0x9fa5) ? 3 : 1;
+        if (ssid_bytes > 32) {
+            alert("<#JS_validSSIDTooLong#>");
             o.value = "";
             o.focus();
             o.select();

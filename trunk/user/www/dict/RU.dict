@@ -1755,3 +1755,4 @@ ConClients=Подключенные клиенты
 IPLocal=IP (локальный)
 IPRemote=IP (удаленный)
 Login=Логин
+JS_validSSIDTooLong=Длина SSID не должна превышать 32 байта.

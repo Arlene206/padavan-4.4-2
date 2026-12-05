@@ -1243,3 +1243,4 @@ Settings=Settings
 IPLocal=IP (local)
 IPRemote=IP (remote)
 Login=Login
+JS_validSSIDTooLong=Le SSID ne doit pas dépasser 32 octets.
