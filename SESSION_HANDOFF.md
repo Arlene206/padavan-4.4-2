@@ -1,42 +1,41 @@
-# Current handoff — 2026-12-05 UTC (ATA eject CLI arity; IPTV checker and NFS mount-mode work)
+# Current handoff — 2026-12-05 UTC (bulk storage eject CLI validation; ATA/NFS/IPTV hardening)
 
 ## Repository state
-- Parent main for ATA eject CLI fix: `7d16d84cf63b88ae252a97a72ec2e7171cc5161e`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
-- Startup protocol and branch recovery were completed once. Continue on `main`; do not repeat startup audits.
-- Multi-file updates use one complete tree, one single-parent commit, and `update_ref(force=false, expected_sha=base)`. Never force-push; refetch and reconcile a stale main.
+- Current main HEAD before this handoff update: `58214a6e226dacb8230541fe8a1d55dcc4c72cc3`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
+- Startup protocol and branch recovery were completed once. Continue on `main`; do not repeat bootstrap or re-audit completed work.
+- Atomic commits only: complete tree, single parent, update `main` with `force:false` and `expected_sha`. Re-read and reconcile any stale lease.
 
-## Current task
-- `ejata` accepted argc 1 (default ATA target) or argc 2 (one optional device name), but the prior `(argc > 1) ? argv[1] : NULL` logic did not reject argc > 2. Extra operands were silently discarded before calling `safe_remove_stor_device()`, so malformed CLI input still triggered unmount/eject work.
-- Added `storage_ata_eject_cli_policy.h` to constrain argc to 1 or 2; invalid arity returns EINVAL before the eject side effect. Default behavior and the single optional device argument remain unchanged.
-- Added a GNU89/ASan/UBSan helper regression and source contract for validation-before-remove ordering. Exact Storage Hotplug CI required.
+## Current source slice
+- The `ejmmc` and `ejall` RC applets previously ignored `argc` and always called whole-MMC/all-storage removal. Extra operands could therefore trigger a destructive action despite an invalid invocation.
+- Commit `58214a6e226dacb8230541fe8a1d55dcc4c72cc3` adds `storage_bulk_eject_cli_argument_status()`, requiring exactly the applet-only argc before either removal function is called. It adds a GNU89/ASan/UBSan regression, a source contract for both call paths, and push/PR path filters.
+- Local host command completed: `cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined`; output: `Bulk storage eject CLI argument regression: PASS`.
+- `ejata` separately accepts argc 1 or 2 only (`52d6f78...`); `ejusb` already bounds the argument count. Preserve these semantics.
 
 ## Recent fixes to preserve
-- `7d16d84cf63b88ae252a97a72ec2e7171cc5161e`: updated Process Lifecycle checker to match the already-existing WAN interface snapshot in `start_udpxy_locked()`; checker-only, no production change. Exact current Actions must be polled.
-- `b6b6ecd800a1ecf939cfab7549765ce8c264d702`: NFS mount output is reset on invalid access mode; parent `42ffdb36...` introduced strict `ro`/`rw` token validation before replacing exports.
-- `7aa69ed4f74af5c1301c10a4a677519ae8ddc860`: `leds_front`/`leds_ether` now reject missing/extra operands with EINVAL; exact Wireless Radio State #47554211381 PASS including C regression and source contract.
-- `b037ca1ba8966d8ebafa2df6bf734c6bbcea3294`: four EEPROM MAC applets reject malformed supplied addresses instead of reporting success from a read-only fallback; exact Wireless Radio State #47553725203 PASS.
-- `535347b...` / `ee1861e...`: validate and snapshot WAN interface names before IPTV proxy inventory/config/launch or IGMPproxy stop/restart side effects.
-- `ed45f64...`: MTK ESW uninit resets stale switch init/IRQ gates under `esw_access_mutex`.
-- `643424b...`: UDPXY numeric launch options are strict/bounded (clients 1..5000, refresh 0 or 30..64000) before upstream atoi/16-bit parsing; exact Process Lifecycle/inventory/NVRAM passed and XY-C1 passed on that SHA.
-- `a12453b...`: ZeroTier checker escaped-string/comment parsing fixed with regression.
-- Preserve earlier RAETH IPv4/procfs/HW-LRO/SW-LRO fixes.
+- `58214a6e...`: guard no-operand `ejmmc` / `ejall` before whole-device removal.
+- `52d6f78...`: `ejata` now rejects extra operands before disk removal; helper regression and source contract added.
+- `7d16d84...`: synchronized the Process Lifecycle source checker with the already-implemented validated WAN interface snapshot; checker-only.
+- `b6b6ecd...` / `42ffdb36...`: NFS exports accept only exact leading `ro`/`rw` access flags; invalid input clears the output pointer and aborts staged publication.
+- `ee1861e...` / `535347b...`: validate/snapshot the WAN interface before IGMPproxy/UDPXY inventory, configuration, launch or stop/restart side effects.
+- `7aa69ed...`: LED CLI arity checks; `b037ca1...`: EEPROM MAC CLI validation. Preserve the prior MTK ESW, UDPXY numeric, ZeroTier and RAETH parser/LRO hardening.
 
 ## Exact-SHA validation
-- Process inventory run #47555009271 on `7d16d84...` was still running at last poll; recheck the Process inventory / Process Lifecycle source-contract result and require the updated WAN snapshot assertions to pass.
-- Parent NFS runs #47554793296 (XY-C1), #47554793440 (NVRAM), #47554793355 (Process inventory), #47554793321 (Storage Hotplug), and #47554793416 (NFS daemon lifecycle) must be checked to final status and retained with their exact SHA.
-- Current ATA eject change updates production RC code. Require its own exact-head Storage Hotplug workflow and same-SHA XY-C1 Build, TRX verification and artifact upload before claiming L3. Host tests are L2 only.
-- No actual ATA disk eject/physical-router runtime test was performed; L4 remains NOT VERIFIED.
+- On current source SHA `58214a6...`: Process inventory #47555734381 **PASS**; AI handoff-doc contract #47555734720 **PASS**; workflow-size guard #47555734358 **PASS**; NFS daemon lifecycle #47555734568 **PASS**; WAN DHCP #47555734377 **PASS**; WAN gateway ARP #47555734679 **PASS**.
+- USB storage hotplug #47555734649 was **IN_PROGRESS** at last poll (running Optware startup supervision/rollback); the newly added bulk-eject regression step had not yet been reached. XY-C1 #47555734581 and NVRAM audit #47555734652 were **QUEUED**. Do not report these as PASS.
+- Parent SHA `b6b6ecd...`: NFS daemon #47554793416, USB storage #47554793321, NVRAM #47554793440, Process inventory #47554793355 and AI handoff #47554793568 all **PASS**. XY-C1 #47554793296 remained **IN_PROGRESS** at last poll; it is not proof of L3.
+- Earlier NFS helper test on `42ffdb36...` failed because NULL input did not clear the output pointer; `b6b6ecd...` fixed that exact failure, and its NFS daemon regression passed.
+- No physical router/eject hardware test was performed. L4 remains **NOT VERIFIED**; L3 requires Build XY-C1, TRX verification and artifact upload to pass on one exact production SHA.
 
-## First actions for next session
-1. Inspect exact-head Storage Hotplug run for the ATA eject arity regression and source contract; fix any failure without weakening the side-effect ordering check.
-2. Finish pending exact-SHA results for #47555009271 and the NFS parent checks above; report Build, TRX and artifact steps separately.
-3. Continue another distinct caller-backed stability defect; preserve recent ATA eject, NFS mode, WAN interface, UDPXY numeric, LED/MAC CLI, MTK ESW, ZeroTier and RAETH work unless new evidence contradicts it.
-4. Keep physical-router L4 marked NOT VERIFIED.
+## First actions for the next session
+1. Inspect USB storage hotplug run #47555734649 on exact SHA `58214a6...`; verify the bulk-eject GNU89/ASan/UBSan step and both new `ejmmc`/`ejall` source-contract assertions. Diagnose any failure from the job log.
+2. Inspect XY-C1 #47555734581 step-by-step (Build, TRX, artifact) and NVRAM #47555734652 on that same SHA. Pending is not PASS.
+3. Continue with a distinct, caller-backed source defect; do not repeat audits of the fixed ATA/bulk-eject, NFS-mode, WAN-interface, LED, EEPROM, UDPXY or previously closed subsystem slices.
+4. Keep physical-router L4 marked **NOT VERIFIED**.
 
 ## Validation boundaries
-- The current commit changes production RC argument handling plus a host regression/source checker.
-- GNU89/ASan/UBSan and source-contract results are L2. L3 requires successful exact-SHA Build XY-C1, TRX verification and artifact upload. L4 requires real router testing.
+- The new bulk-eject helper and local sanitizer test are L2 host evidence; exact Actions must still pass.
+- L3 requires successful exact-SHA firmware build, TRX verification and artifact upload. L4 requires actual hardware testing.
 
 
 ---
