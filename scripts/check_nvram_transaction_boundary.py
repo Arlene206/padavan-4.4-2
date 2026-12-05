@@ -146,6 +146,8 @@ def run() -> int:
     open_policy_path = ROOT / "trunk/user/shared/src/nvram_open_policy.h"
     open_policy_test_path = ROOT / "trunk/user/shared/src/tests/nvram_open_policy.c"
     lock_test_path = ROOT / "trunk/user/shared/src/tests/nvram_transaction_lock.c"
+    checked_get_output_policy_path = ROOT / "trunk/user/shared/src/nvram_checked_get_output_policy.h"
+    checked_get_output_test_path = ROOT / "trunk/user/shared/src/tests/nvram_checked_get_output_policy.c"
     driver_path = ROOT / DRIVER
     driver_makefile = ROOT / "trunk/linux-4.4.x/drivers/nvram/Makefile"
     drivers_makefile = ROOT / "trunk/linux-4.4.x/drivers/Makefile"
@@ -375,8 +377,6 @@ def run() -> int:
 
     # A successful SET/COMMIT/CLEAR must not hide an fd close failure;
     # when ioctl and close both fail, retain the primary ioctl errno.
-    checked_get_output_policy_path = ROOT / "trunk/user/shared/src/nvram_checked_get_output_policy.h"
-    checked_get_output_test_path = ROOT / "trunk/user/shared/src/tests/nvram_checked_get_output_policy.c"
     close_policy_path = ROOT / "trunk/user/shared/src/nvram_ioctl_close_policy.h"
     close_policy_test_path = ROOT / "trunk/user/shared/src/tests/nvram_ioctl_close_policy.c"
     close_policy = close_policy_path.read_text(encoding="utf-8", errors="replace")
