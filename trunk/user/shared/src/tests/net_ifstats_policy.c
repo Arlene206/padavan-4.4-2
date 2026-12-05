@@ -23,6 +23,41 @@ expect_bad_counter(const char *text, int expected)
 }
 
 static void
+expect_counter_stream(const char *text, int expected_status,
+		      uint64_t expected_value)
+{
+	FILE *stream;
+	uint64_t value = 99;
+	size_t length = text ? strlen(text) : 0;
+
+	stream = tmpfile();
+	assert(stream != NULL);
+	if (length != 0)
+		assert(fwrite(text, 1, length, stream) == length);
+	assert(fflush(stream) == 0);
+	rewind(stream);
+	assert(net_ifstats_read_counter_stream(stream, &value) == expected_status);
+	if (expected_status == 0)
+		assert(value == expected_value);
+	else
+		assert(value == 0);
+	assert(fclose(stream) == 0);
+}
+
+static void
+test_counter_stream_framing(void)
+{
+	expect_counter_stream("123\n", 0, 123U);
+	expect_counter_stream("123", 0, 123U);
+	expect_counter_stream("18446744073709551615\n", 0, UINT64_MAX);
+	/* A second line must not be hidden by fgets() stopping at the first. */
+	expect_counter_stream("123\n456\n", EINVAL, 0);
+	/* A full input buffer ending in whitespace must still inspect the tail. */
+	expect_counter_stream("18446744073709551615           X", EINVAL, 0);
+	expect_counter_stream("", EIO, 0);
+}
+
+static void
 test_counter_delta(void)
 {
 	uint64_t delta = 99;
@@ -114,6 +149,7 @@ main(void)
 
 	test_counter_pair_result();
 	test_counter_delta();
+	test_counter_stream_framing();
 	assert(net_ifstats_parse_counter("0\n", &value) == 0 && value == 0);
 	assert(net_ifstats_parse_counter("18446744073709551615\n", &value) == 0);
 	assert(value == UINT64_MAX);

@@ -115,6 +115,42 @@ net_ifstats_parse_counter(const char *text, uint64_t *value)
 	return 0;
 }
 
+/*
+ * Read and parse exactly one sysfs counter record. fgets() alone only reads
+ * through the first newline (or fills its buffer), so the parser must verify
+ * that no unread bytes remain before publishing a value.
+ */
+static inline int
+net_ifstats_read_counter_stream(FILE *stream, uint64_t *value)
+{
+	char buffer[32];
+	int status, trailing;
+
+	if (value == NULL)
+		return EINVAL;
+	*value = 0;
+	if (stream == NULL)
+		return EINVAL;
+
+	errno = 0;
+	if (fgets(buffer, sizeof(buffer), stream) == NULL)
+		return ferror(stream) ? (errno > 0 ? errno : EIO) : EIO;
+
+	status = net_ifstats_parse_counter(buffer, value);
+	if (status != 0)
+		return status;
+
+	errno = 0;
+	trailing = fgetc(stream);
+	if (trailing != EOF)
+		status = EINVAL;
+	else if (ferror(stream))
+		status = errno > 0 ? errno : EIO;
+	if (status != 0)
+		*value = 0;
+	return status;
+}
+
 /* Subtract a persisted baseline without accepting strtoull's valid-prefix
  * behavior. Empty values retain the legacy zero baseline for first boot. */
 static inline int

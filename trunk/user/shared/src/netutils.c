@@ -165,7 +165,7 @@ get_ifstats_counter_status(const char *ifname, const char *cnt_name,
                            uint64_t *cnt_val64)
 {
 	FILE *fp;
-	char cnt_path[64], cnt_data[32];
+	char cnt_path[64];
 	int path_status, status = 0;
 
 	if (cnt_val64 == NULL) {
@@ -188,12 +188,7 @@ get_ifstats_counter_status(const char *ifname, const char *cnt_name,
 		return status;
 	}
 
-	errno = 0;
-	if (fgets(cnt_data, sizeof(cnt_data), fp) == NULL) {
-		status = ferror(fp) ? (errno > 0 ? errno : EIO) : EIO;
-	} else {
-		status = net_ifstats_parse_counter(cnt_data, cnt_val64);
-	}
+	status = net_ifstats_read_counter_stream(fp, cnt_val64);
 	if (fclose(fp) != 0 && status == 0)
 		status = errno > 0 ? errno : EIO;
 
