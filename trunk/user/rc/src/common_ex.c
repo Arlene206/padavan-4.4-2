@@ -462,34 +462,34 @@ get_eeprom_params(void)
 
 	// TXBF, not used yet
 	{
-		int i, count_0xff = 0;
+		int txbf_enabled;
 		unsigned char txbf_para[33];
+
 		memset(txbf_para, 0, sizeof(txbf_para));
-		i_ret = flash_mtd_read(MTD_PART_NAME_FACTORY, OFFSET_TXBF_PARA, txbf_para, 33);
-		if (!eeprom_mtd_read_complete(i_ret)) {
-			dbg("READ TXBF PARA address: Out of scope\n");
-			count_0xff = 33; /* Unknown EEPROM data must not enable TXBF. */
-		} else {
-			for (i = 0; i < 33; i++) {
-				if (txbf_para[i] == 0xff)
-					count_0xff++;
-			}
+		i_ret = flash_mtd_read(MTD_PART_NAME_FACTORY, OFFSET_TXBF_PARA,
+				       txbf_para, sizeof(txbf_para));
+		if (!eeprom_mtd_read_complete(i_ret))
+			dbg("READ TXBF PARA address: Out of scope\\n");
+
+		txbf_enabled = eeprom_factory_txbf_should_enable(
+			i_ret, txbf_para, sizeof(txbf_para));
+		if (txbf_enabled) {
+			i_ret = flash_mtd_read(MTD_PART_NAME_FACTORY, 0x81A0,
+					       txbf_para, sizeof(txbf_para));
+			if (!eeprom_mtd_read_complete(i_ret))
+				dbg("READ TXBF PARA address: Out of scope\\n");
+			txbf_enabled = eeprom_factory_txbf_should_enable(
+				i_ret, txbf_para, sizeof(txbf_para));
 		}
-		nvram_wlan_set_int(1, "txbf_en", (count_0xff == 33) ? 0 : 1);
-		if(count_0xff !=33)
-		{
-		 count_0xff = 0;
-		i_ret = flash_mtd_read(MTD_PART_NAME_FACTORY, 0x81A0, txbf_para, 33);
-		if (!eeprom_mtd_read_complete(i_ret)) {
-			dbg("READ TXBF PARA address: Out of scope\n");
-			count_0xff = 33; /* Unknown EEPROM data must not enable TXBF. */
-		} else {
-			for (i = 0; i < 33; i++) {
-				if (txbf_para[i] == 0xff)
-					count_0xff++;
-			}
-		}
-		nvram_wlan_set_int(1, "txbf_en", (count_0xff == 33) ? 0 : 1);
+
+		/* Do not let an ignored NVRAM write error enable stale radio state. */
+		i_ret = nvram_wlan_set_int_status(1, "txbf_en", txbf_enabled);
+		if (i_ret != 0) {
+			errno = i_ret;
+			logmessage(LOGNAME,
+				   "cannot publish factory wireless TXBF state (status=%d)",
+				   i_ret);
+			return i_ret;
 		}
 	}
 	return 0;

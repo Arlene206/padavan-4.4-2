@@ -94,6 +94,26 @@ test_factory_wps_pin_rejects_any_invalid_digit(void)
 	return 0;
 }
 
+static int
+test_factory_txbf_requires_complete_non_erased_calibration(void)
+{
+	static const unsigned char calibrated[4] = { 0xff, 0x00, 0xff, 0xff };
+	static const unsigned char erased[4] = { 0xff, 0xff, 0xff, 0xff };
+
+	CHECK(eeprom_factory_txbf_should_enable(0, calibrated,
+					       sizeof(calibrated)) == 1);
+	CHECK(eeprom_factory_txbf_should_enable(0, erased,
+					       sizeof(erased)) == 0);
+	CHECK(eeprom_factory_txbf_should_enable(1, calibrated,
+					       sizeof(calibrated)) == 0);
+	CHECK(eeprom_factory_txbf_should_enable(-1, calibrated,
+					       sizeof(calibrated)) == 0);
+	CHECK(eeprom_factory_txbf_should_enable(0, NULL,
+					       sizeof(calibrated)) == 0);
+	CHECK(eeprom_factory_txbf_should_enable(0, calibrated, 0) == 0);
+	return 0;
+}
+
 int
 main(void)
 {
@@ -117,6 +137,7 @@ main(void)
 	CHECK(test_factory_country_code_requires_two_ascii_letters() == 0);
 	CHECK(test_country_code_default_requires_confirmed_absence_or_empty_value() == 0);
 	CHECK(test_factory_wps_pin_rejects_any_invalid_digit() == 0);
+	CHECK(test_factory_txbf_requires_complete_non_erased_calibration() == 0);
 	puts("EEPROM full-read and factory value validation policies: PASS");
 	return 0;
 }

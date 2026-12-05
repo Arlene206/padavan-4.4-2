@@ -4,26 +4,25 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main/source commit: `fb80007eea5f7a79dae7c8fd65a0c044d04e57fe`; parent `9217eb68332ef90032706c9448f78b506f7ca698`.
+- Main/source commit: `THIS COMMIT` (parent `858a787bcef95c0d620a38a3132ea5e67a913dfd`).
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
-- This source commit fixes the factory country-code boot path in `get_eeprom_params()`: reads `rt_country_code` and `wl_country_code` through one checked NVRAM transaction, decides both defaults before writes, and writes factory fallback only for absent/empty keys. Read, write or transaction-release errors now stop initialization before wireless config generation instead of being mistaken for an empty country and overwriting a configured regulatory domain.
-- Regression coverage adds absent/present/empty/error/invalid-status country-default policy cases. The EEPROM integration checker asserts both reads precede writes, the legacy lossy getters/setters are gone from this path, and failures propagate. Exact commit run #47462479546 (EEPROM MTD policy): PASS — shared MTD regression, GNU89 policy regression, atomic EEPROM publication regression and production integration checker all succeeded.
-- Prior exact firmware SHA `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b` has XY-C1 L3 PASS from run #47461038648: firmware build, TRX verification and artifact upload all succeeded. That result does not transfer to the newer country-code source SHA `fb80007eea5f7a79dae7c8fd65a0c044d04e57fe`.
-- Exact-source XY-C1 run #47462479648 is IN_PROGRESS on `fb80007eea5f7a79dae7c8fd65a0c044d04e57fe`: all pre-build checks observed so far passed; `Build XY-C1` is active, TRX verification and artifact upload remain pending. Do not claim L3 for this SHA until all three pass.
-- Other exact-head workflows on `fb80007eea5f7a79dae7c8fd65a0c044d04e57fe` passed: router-mode NVRAM, process lifecycle inventory, USB modem identity, WAN route, WAN DHCP callback, firewall startup, crond, PID 1 mdev, USB storage hotplug, DNSMasq, HTTPD authentication, watchdog, EEPROM MTD and AP/router checked-consumer regressions.
-- NVRAM transaction boundary audit #47462479449 remains IN_PROGRESS at its raw userland ioctl/kernel-caller audit step; no failed step was reported at the last poll. Process inventory #47462479579 and USB storage #47462479511 are PASS.
-- Hardware/router L4 remains NOT VERIFIED; do not conflate cross-build L3 with physical-device validation.
+- This source change closes the unchecked EEPROM-derived TXBF publication in `get_eeprom_params()`. TXBF is enabled only when the primary factory block is fully read and contains non-erased calibration; only then is the alternate block read, and its incomplete/erased result disables TXBF. The result is published once through `nvram_wlan_set_int_status()`; a failed NVRAM write is logged and returned, aborting router initialization before wireless configuration generation.
+- Added policy tests for valid/erased calibration, short/error reads, NULL buffer and zero-length input. The production integration checker verifies the two-read gating, one checked setter, failure propagation and absence of the legacy void setter.
+- Exact-head EEPROM MTD regression and XY-C1 firmware L3 are pending for this source change. Do not reuse ancestor SHA Actions as validation for this commit.
+- NVRAM transaction boundary audit #47462479449 completed SUCCESS on predecessor source `fb80007eea5f7a79dae7c8fd65a0c044d04e57fe`; raw userland ioctl/kernel-caller audit step passed. Re-run any workflow whose path filters match this new `common_ex.c` change and inspect exact-head results.
+- The predecessor XY-C1 run #47462479648 was still building at the last poll; its result does not validate this newer source. Hardware/router L4 remains NOT VERIFIED.
 
 ## Active task
 
-Complete exact-source XY-C1 L3 for `fb80007eea5f7a79dae7c8fd65a0c044d04e57fe`. After the build exits, review the remaining unchecked EEPROM-derived `nvram_wlan_set_int(1, "txbf_en", ...)` calls in `get_eeprom_params()`; they currently use the legacy void wrapper while checked `nvram_wlan_set_int_status()` is available. Confirm error propagation and add a focused regression/source contract before changing this firmware input.
+Validate this checked TXBF publication on the exact current main SHA. Triage every relevant exact-head Actions failure; do not claim L2/L3 until its tests/build steps pass. After L3, select the next highest-priority concrete stability item from the live roadmap and continue source-backed implementation.
 
 ## Exact next actions
 
-1. Poll #47462479648; require Build XY-C1, TRX verification and artifact upload PASS on the exact source SHA before extending L3.
-2. Poll #47462479449 until its NVRAM audit completes; record the actual conclusion, not a pending-as-pass assumption.
-3. Once the firmware build is complete, implement the checked TXBF NVRAM publication as a separate atomic source/test commit, then verify its exact-SHA Actions.
-4. Keep the backup read-only, update main only with complete-tree commits and expected-SHA non-force ref updates, and preserve L4 as NOT VERIFIED.
+1. Fetch live `main` and identify exact-head push Actions for the resulting source SHA.
+2. Require the EEPROM MTD GNU89 policy test, sanitizer MTD and atomic-publication tests, and production integration checker to pass on that SHA.
+3. Require the XY-C1 Build, TRX verification and artifact upload to pass on that same firmware source SHA; host checks alone are not L3.
+4. Fix any real failure in a separate complete-tree atomic commit, preserving expected-SHA non-force updates and the frozen backup.
+5. Keep hardware/router L4 explicitly NOT VERIFIED until a physical device has been tested.
 
 ## Historical note
 

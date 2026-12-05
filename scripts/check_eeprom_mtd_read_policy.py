@@ -167,18 +167,31 @@ def main() -> None:
     assert "if (!eeprom_mtd_read_complete(i_ret) || !eeprom_factory_mac_valid(buffer)" in live_body
     assert live_body.count("if (eeprom_mtd_read_complete(i_ret))") == 2
 
-    # Short factory/header reads use conservative fallbacks. Unreadable TXBF
-    # calibration must remain disabled instead of trusting zeroed bytes.
+    # Short factory/header reads use conservative fallbacks. TXBF may be
+    # enabled only by complete, non-erased calibration data and its NVRAM
+    # publication must be checked before EEPROM initialization can succeed.
     assert live_body.count("if (!eeprom_mtd_read_complete(i_ret))") == 7
     assert "country_code[i] = 0;" not in live_body
     assert "wps_pin[i] = 0;" not in live_body
+    txbf = live_body[live_body.index("// TXBF, not used yet"):]
+    assert "eeprom_factory_txbf_should_enable" in policy
+    assert txbf.count("flash_mtd_read(") == 2
+    assert txbf.count("nvram_wlan_set_int_status(") == 1
+    assert 'nvram_wlan_set_int_status(1, "txbf_en", txbf_enabled)' in txbf
+    assert "nvram_wlan_set_int(" not in live_body
+    first_read = txbf.index("OFFSET_TXBF_PARA")
+    fallback_gate = txbf.index("if (txbf_enabled)")
+    fallback_read = txbf.index("0x81A0")
+    publication = txbf.index("nvram_wlan_set_int_status(")
+    write_failure = txbf.index("if (i_ret != 0)", publication)
+    failure_return = txbf.index("return i_ret;", write_failure)
+    assert first_read < fallback_gate < fallback_read < publication < write_failure < failure_return
+    txbf_tests = (ROOT / "trunk/user/rc/src/tests/eeprom_mtd_read_policy.c").read_text()
     for token in ("test_factory_mac_rejects_multicast_and_zero_addresses",
                   "test_factory_country_code_requires_two_ascii_letters",
-                  "test_factory_wps_pin_rejects_any_invalid_digit"):
-        assert token in (ROOT / "trunk/user/rc/src/tests/eeprom_mtd_read_policy.c").read_text()
-    assert live_body.count(
-        "count_0xff = 33; /* Unknown EEPROM data must not enable TXBF. */"
-    ) == 2
+                  "test_factory_wps_pin_rejects_any_invalid_digit",
+                  "test_factory_txbf_requires_complete_non_erased_calibration"):
+        assert token in txbf_tests
 
     mtd_read = function_body(mtd_source, "flash_mtd_read(const char *mtd_part")
     assert '#include "flash_mtd_read_status_policy.h"' in mtd_source

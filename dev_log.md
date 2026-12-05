@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Propagate Ralink TXBF calibration publication failures
+
+- Parent main SHA: `858a787bcef95c0d620a38a3132ea5e67a913dfd`; source change is `THIS COMMIT`.
+- `get_eeprom_params()` now derives TXBF enablement only from a complete, non-erased calibration read. The legacy void NVRAM setter is replaced by one checked `nvram_wlan_set_int_status()` publication; an error is logged and propagated so router initialization cannot continue with stale TXBF state.
+- Added GNU89 policy coverage for erased data, usable calibration, short reads, backend errors and invalid buffers. The EEPROM integration checker requires both calibration-read gates, a single checked publication and boot-error propagation, and forbids the legacy setter in this path.
+- Exact-head EEPROM MTD and XY-C1 firmware validation are pending for this commit; do not reuse ancestor results for this source SHA. Hardware/router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Preserve wireless country defaults on NVRAM read errors
 
 - Source commit: `fb80007eea5f7a79dae7c8fd65a0c044d04e57fe`, parent `9217eb68332ef90032706c9448f78b506f7ca698`.

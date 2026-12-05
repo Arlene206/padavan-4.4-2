@@ -98,4 +98,22 @@ eeprom_factory_wps_pin_valid(const char *wps_pin)
 	return wps_pin[8] == '\0';
 }
 
+
+/* Enable TXBF only when a complete factory read contains calibration data. */
+static inline int
+eeprom_factory_txbf_should_enable(int read_status,
+				  const unsigned char *parameters,
+				  unsigned int parameter_count)
+{
+	unsigned int i;
+
+	if (read_status != 0 || !parameters || parameter_count == 0)
+		return 0;
+	for (i = 0; i < parameter_count; ++i) {
+		if (parameters[i] != 0xff)
+			return 1;
+	}
+	return 0;
+}
+
 #endif
