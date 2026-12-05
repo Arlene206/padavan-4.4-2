@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Preserve procfs stat errors during cmdline disappearance checks
+
+- The initial cmdline read, the intermediate argv verification read and the final argv recheck all use a stat fallback when cmdline returns ENOENT/ESRCH. The inline logic mapped only confirmed stat disappearance to ABSENT, but discarded any other fallback stat error (for example EACCES) and surfaced the original cmdline ENOENT. That violated the process identity API's precise-error contract.
+- Centralized this fallback: only confirmed ENOENT/ESRCH from stat maps to ABSENT; other stat failures remain UNKNOWN with their own errno; a still-present process keeps the cmdline error. Added fault injection for all three cmdline-read stages and EACCES fallback reads, including snapshot cleanup checks.
+- Exact process-lifecycle Actions and XY-C1 build required.
+
 ## 2026-12-05 UTC — Correct Redsocks execve fixture newline escaping
 
 - Exact Redsocks lifecycle run #47564366798 on 4489617a51575c12a9ebd3e5a8f3d76db9bdfb6f passed shell syntax and the existing procfs/PID-reuse/foreign-executable cases, then failed because the new readlink counter fixture used double-escaped printf newlines. Its counter file contained literal backslash-n bytes, so the assertion reported that the final executable lookup had not run.

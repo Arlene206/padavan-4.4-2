@@ -304,6 +304,38 @@ proc_parse_stat(const char *buffer, size_t length, pid_t expected_pid,
 	return 0;
 }
 
+/*
+ * A missing cmdline does not prove that the process disappeared. Re-read
+ * stat to distinguish a vanished PID from an inaccessible/inconsistent
+ * cmdline, preserving the stat read error when the fallback itself fails.
+ */
+static enum process_presence
+proc_missing_cmdline_result(pid_t pid, int cmdline_error,
+			    const struct process_inventory_ops *ops,
+			    void *context, char *stat_buffer,
+			    size_t stat_capacity, size_t *stat_length,
+			    int *error)
+{
+	char path[64];
+	int path_length, stat_error;
+
+	path_length = snprintf(path, sizeof(path), "/proc/%ld/stat", (long)pid);
+	if (path_length < 0 || path_length >= (int)sizeof(path)) {
+		*error = ENAMETOOLONG;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (ops->read_file(context, path, stat_buffer, stat_capacity,
+			   stat_length) != 0) {
+		stat_error = errno ? errno : EIO;
+		if (stat_error == ENOENT || stat_error == ESRCH)
+			return PROCESS_PRESENCE_ABSENT;
+		*error = stat_error;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	*error = cmdline_error;
+	return PROCESS_PRESENCE_UNKNOWN;
+}
+
 static enum process_presence
 proc_read_identity(const char *process_name, pid_t pid,
 		   struct process_identity *identity,
@@ -349,15 +381,10 @@ proc_read_identity(const char *process_name, pid_t pid,
 	if (ops->read_file(context, path, cmdline, sizeof(cmdline),
 			   &cmdline_length) != 0) {
 		int cmdline_error = errno ? errno : EIO;
-		if (cmdline_error == ENOENT || cmdline_error == ESRCH) {
-			path_length = snprintf(path, sizeof(path), "/proc/%ld/stat",
-					       (long)pid);
-			if (path_length >= 0 && path_length < (int)sizeof(path) &&
-			    ops->read_file(context, path, stat_buffer,
-					   sizeof(stat_buffer), &stat_length) != 0 &&
-			    (errno == ENOENT || errno == ESRCH))
-				return PROCESS_PRESENCE_ABSENT;
-		}
+		if (cmdline_error == ENOENT || cmdline_error == ESRCH)
+			return proc_missing_cmdline_result(
+				pid, cmdline_error, ops, context, stat_buffer,
+				sizeof(stat_buffer), &stat_length, error);
 		*error = cmdline_error;
 		return PROCESS_PRESENCE_UNKNOWN;
 	}
@@ -432,15 +459,10 @@ proc_read_identity(const char *process_name, pid_t pid,
 		int cmdline_error = errno ? errno : EIO;
 		if (cmdline_snapshot)
 			ops->release(context, cmdline_snapshot);
-		if (cmdline_error == ENOENT || cmdline_error == ESRCH) {
-			path_length = snprintf(path, sizeof(path), "/proc/%ld/stat",
-					       (long)pid);
-			if (path_length >= 0 && path_length < (int)sizeof(path) &&
-			    ops->read_file(context, path, stat_buffer,
-					   sizeof(stat_buffer), &stat_length) != 0 &&
-			    (errno == ENOENT || errno == ESRCH))
-				return PROCESS_PRESENCE_ABSENT;
-		}
+		if (cmdline_error == ENOENT || cmdline_error == ESRCH)
+			return proc_missing_cmdline_result(
+				pid, cmdline_error, ops, context, stat_buffer,
+				sizeof(stat_buffer), &stat_length, error);
 		*error = cmdline_error;
 		return PROCESS_PRESENCE_UNKNOWN;
 	}
@@ -518,15 +540,10 @@ proc_read_identity(const char *process_name, pid_t pid,
 		int cmdline_error = errno ? errno : EIO;
 		if (cmdline_snapshot)
 			ops->release(context, cmdline_snapshot);
-		if (cmdline_error == ENOENT || cmdline_error == ESRCH) {
-			path_length = snprintf(path, sizeof(path), "/proc/%ld/stat",
-					       (long)pid);
-			if (path_length >= 0 && path_length < (int)sizeof(path) &&
-			    ops->read_file(context, path, stat_buffer,
-					   sizeof(stat_buffer), &stat_length) != 0 &&
-				    (errno == ENOENT || errno == ESRCH))
-				return PROCESS_PRESENCE_ABSENT;
-		}
+		if (cmdline_error == ENOENT || cmdline_error == ESRCH)
+			return proc_missing_cmdline_result(
+				pid, cmdline_error, ops, context, stat_buffer,
+				sizeof(stat_buffer), &stat_length, error);
 		*error = cmdline_error;
 		return PROCESS_PRESENCE_UNKNOWN;
 	}

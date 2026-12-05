@@ -81,6 +81,9 @@ struct fake_process {
 	int change_cmdline_on_second_read;
 	int change_cmdline_on_third_read;
 	int stat_error_on_second_read;
+	int stat_error_on_third_read;
+	int cmdline_error_on_second_read;
+	int cmdline_error_on_third_read;
 	unsigned int stat_reads;
 	unsigned int cmdline_reads;
 };
@@ -209,9 +212,18 @@ fake_read_file(void *opaque, const char *path, char *buffer,
 		if (process->stat_error_on_second_read &&
 		    process->stat_reads == 2)
 			error = process->stat_error_on_second_read;
+		if (process->stat_error_on_third_read &&
+		    process->stat_reads == 3)
+			error = process->stat_error_on_third_read;
 	}
 	if (strcmp(kind, "cmdline") == 0) {
 		process->cmdline_reads++;
+		if (process->cmdline_error_on_second_read &&
+		    process->cmdline_reads == 2)
+			error = process->cmdline_error_on_second_read;
+		if (process->cmdline_error_on_third_read &&
+		    process->cmdline_reads == 3)
+			error = process->cmdline_error_on_third_read;
 		if (process->change_cmdline_on_second_read &&
 		    process->cmdline_reads == 2) {
 			strcpy(process->cmdline, "/usr/bin/unrelated");
@@ -526,6 +538,40 @@ test_exec_between_final_stat_and_cmdline_recheck_is_unknown(void)
 	assert(snapshot.error == EAGAIN);
 	assert(context.processes[0].cmdline_reads == 3);
 	assert(snapshot.count == 0 && snapshot.items == NULL);
+}
+
+static void
+test_cmdline_missing_fallback_preserves_stat_read_error(void)
+{
+	const char *entries[] = { "123" };
+	struct fake_context context;
+	struct process_snapshot snapshot;
+
+	/* Initial cmdline disappearance followed by a denied stat recheck. */
+	fake_init(&context, entries, 1);
+	fake_add(&context, 123, "dnsmasq", "/usr/sbin/dnsmasq");
+	context.processes[0].cmdline_error = ENOENT;
+	context.processes[0].stat_error_on_second_read = EACCES;
+	assert(run_scan(&context, &snapshot) == PROCESS_PRESENCE_UNKNOWN);
+	assert(snapshot.error == EACCES);
+
+	/* The second cmdline read can fail independently of the first. */
+	fake_init(&context, entries, 1);
+	fake_add(&context, 123, "dnsmasq", "/usr/sbin/dnsmasq");
+	context.processes[0].cmdline_error_on_second_read = ENOENT;
+	context.processes[0].stat_error_on_second_read = EACCES;
+	assert(run_scan(&context, &snapshot) == PROCESS_PRESENCE_UNKNOWN);
+	assert(snapshot.error == EACCES);
+	assert(context.release_calls == 3);
+
+	/* The final argv recheck uses the same fail-closed error precedence. */
+	fake_init(&context, entries, 1);
+	fake_add(&context, 123, "dnsmasq", "/usr/sbin/dnsmasq");
+	context.processes[0].cmdline_error_on_third_read = ENOENT;
+	context.processes[0].stat_error_on_third_read = EACCES;
+	assert(run_scan(&context, &snapshot) == PROCESS_PRESENCE_UNKNOWN);
+	assert(snapshot.error == EACCES);
+	assert(context.release_calls == 3);
 }
 
 static void
@@ -1002,6 +1048,7 @@ main(void)
 	test_exec_between_cmdline_reads_is_unknown();
 	test_final_stat_error_releases_cmdline_snapshot();
 	test_exec_between_final_stat_and_cmdline_recheck_is_unknown();
+	test_cmdline_missing_fallback_preserves_stat_read_error();
 	test_permission_and_io_failures_are_unknown();
 	test_identity_validation_preserves_procfs_errno();
 	test_malformed_stat_and_missing_cmdline_are_unknown();
