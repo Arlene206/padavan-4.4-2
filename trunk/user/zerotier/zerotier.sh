@@ -12,6 +12,7 @@ PLANET="/etc/storage/planet"
 ZT_READY_TIMEOUT=30
 ZT_MAX_STATIC_ROUTES=64
 ZT_PROC_ROOT=${ZT_PROC_ROOT:-/proc}
+ZT_LIFECYCLE_LOCK_FILE=${ZT_LIFECYCLE_LOCK_FILE:-/tmp/.zerotier.lifecycle.lock}
 zt0=""
 ip_segment=""
 zt_firewall_state_checkpoint_loaded=0
@@ -617,7 +618,8 @@ start_instance() {
 		return 1
 	fi
 
-	$PROG $args $config_path >/dev/null 2>&1 &
+	# Do not let the daemon inherit FD 9 and retain the lifecycle lock.
+	$PROG $args $config_path 9>&- >/dev/null 2>&1 &
 
 	if ! rules; then
 		logger -t "zerotier" "ZeroTier接口/路由未在限定时间内就绪，停止本次启动"
@@ -2499,12 +2501,130 @@ remove_moon() {
 	return 0
 }
 
-case $1 in
-start)
-	start_zero
-	;;
-stop)
-	stop_zero
+
+# One stable private inode serializes all public service transitions.
+zerotier_lifecycle_lock_path() { echo "$ZT_LIFECYCLE_LOCK_FILE"; }
+
+zerotier_lifecycle_lock_prepare() {
+	zt_lock_file="$1"
+	[ -n "$zt_lock_file" ] || return 1
+	case "$zt_lock_file" in
+		*/*) zt_lock_dir="${zt_lock_file%/*}" ;;
+		*) zt_lock_dir=. ;;
+	esac
+	[ -n "$zt_lock_dir" ] || zt_lock_dir=/
+	if [ -L "$zt_lock_dir" ] || [ ! -d "$zt_lock_dir" ]; then
+		logger -t "zerotier" "ZeroTier lifecycle lock directory is unsafe"
+		return 1
+	fi
+	zt_lock_uid="$(id -u)" || return 1
+	zt_dir_info="$(stat -c '%u %a' "$zt_lock_dir")" || return 1
+	set -- $zt_dir_info
+	if [ "$#" -ne 2 ] || [ "$1" != "$zt_lock_uid" ]; then return 1; fi
+	zt_dir_mode=$((0$2))
+	if [ $((zt_dir_mode & 0022)) -ne 0 ] && [ $((zt_dir_mode & 01000)) -eq 0 ]; then
+		logger -t "zerotier" "ZeroTier lifecycle lock directory lacks sticky protection"
+		return 1
+	fi
+	if [ -L "$zt_lock_file" ]; then
+		logger -t "zerotier" "ZeroTier lifecycle lock cannot be a symlink"
+		return 1
+	fi
+	if [ ! -e "$zt_lock_file" ]; then
+		(umask 077; set -C; : > "$zt_lock_file") 2>/dev/null || :
+	fi
+	if [ -L "$zt_lock_file" ] || [ ! -f "$zt_lock_file" ]; then return 1; fi
+	zt_file_info="$(stat -c '%u %a %h' "$zt_lock_file")" || return 1
+	set -- $zt_file_info
+	if [ "$#" -ne 3 ] || [ "$1" != "$zt_lock_uid" ] ||
+	   [ "$2" != 600 ] || [ "$3" != 1 ]; then
+		logger -t "zerotier" "ZeroTier lifecycle lock owner, mode or link count is unsafe"
+		return 1
+	fi
+	return 0
+}
+
+# BusyBox 1.24 flock supports descriptor mode. Bound contention waits so RC
+# callers cannot stall PID 1 indefinitely, and never proceed without flock.
+zerotier_lifecycle_lock_execute() {
+	zt_lock_file="$1"
+	zt_wait_seconds="${2:-10}"
+	shift 2
+	case "$zt_wait_seconds" in ''|*[!0-9]*) return 1 ;; esac
+	[ "$#" -gt 0 ] || return 1
+	if ( : <&9 ) 2>/dev/null || ( : >&9 ) 2>/dev/null; then
+		logger -t "zerotier" "Lifecycle lock FD 9 is already occupied"
+		return 1
+	fi
+	zt_old_umask="$(umask)"
+	umask 077
+	if ! exec 9>>"$zt_lock_file"; then
+		umask "$zt_old_umask"
+		return 1
+	fi
+	umask "$zt_old_umask"
+	zt_lock_attempt=0
+	while :; do
+		if flock -n 9; then break; else zt_flock_status=$?; fi
+		case "$zt_flock_status" in
+			1) ;;
+			127) exec 9>&-; logger -t "zerotier" "flock unavailable; refusing unlocked operation"; return 127 ;;
+			*) exec 9>&-; return "$zt_flock_status" ;;
+		esac
+		if [ "$zt_lock_attempt" -ge "$zt_wait_seconds" ]; then
+			exec 9>&-
+			logger -t "zerotier" "Timed out waiting for ZeroTier lifecycle lock"
+			return 1
+		fi
+		zt_lock_attempt=$((zt_lock_attempt + 1))
+		sleep 1
+	done
+	if "$@"; then zt_action_status=0; else zt_action_status=$?; fi
+	exec 9>&-
+	return "$zt_action_status"
+}
+
+zerotier_read_enable_state() {
+	if zt_enable_value="$(nvram get_checked zerotier_enable)"; then
+		case "$zt_enable_value" in ''|0|1) return 0 ;; *) return 22 ;; esac
+	else
+		zt_enable_status=$?
+	fi
+	logger -t "zerotier" "Cannot read ZeroTier enable selector (status=$zt_enable_status)"
+	[ "$zt_enable_status" -ne 0 ] || zt_enable_status=1
+	return "$zt_enable_status"
+}
+
+zerotier_lifecycle_locked_action() {
+	case "$1" in
+		start) start_zero ;;
+		stop) stop_zero ;;
+		restart)
+			# Preserve the running daemon if a checked selector read fails.
+			zerotier_read_enable_state || return $?
+			if stop_zero; then :; else zt_restart_stop_status=$?; return "$zt_restart_stop_status"; fi
+			[ "$zt_enable_value" = 1 ] || return 0
+			start_zero
+			;;
+		*) return 2 ;;
+	esac
+}
+
+zerotier_lifecycle_lock_run() {
+	zt_action="$1"
+	zt_wait_seconds="${2:-10}"
+	case "$zt_action" in start|stop|restart) ;; *) return 2 ;; esac
+	zt_lock_file="$(zerotier_lifecycle_lock_path)" || return 1
+	zerotier_lifecycle_lock_prepare "$zt_lock_file" || {
+		logger -t "zerotier" "Lifecycle lock preparation failed; refusing transition"
+		return 1
+	}
+	zerotier_lifecycle_lock_execute "$zt_lock_file" "$zt_wait_seconds" zerotier_lifecycle_locked_action "$zt_action"
+}
+
+case "${1:-}" in
+start|stop|restart)
+	zerotier_lifecycle_lock_run "$1" 10
 	;;
 *)
 	echo "check"

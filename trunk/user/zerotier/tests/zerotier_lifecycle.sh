@@ -11,8 +11,9 @@ mktemp() {
 	return 127
 }
 ZT_PROC_ROOT="$TEST_TMP/proc"
+ZT_LIFECYCLE_LOCK_FILE="$TEST_TMP/.zerotier.lifecycle.lock"
 mkdir -p "$ZT_PROC_ROOT"
-export ZT_PROC_ROOT
+export ZT_PROC_ROOT ZT_LIFECYCLE_LOCK_FILE
 TEST_STATE="$TEST_TMP/process.state"
 TEST_NVRAM_SECRET_STATE="$TEST_TMP/nvram-secret.state"
 TEST_NVRAM_PLANET_STATE="$TEST_TMP/nvram-planet.state"
@@ -3418,4 +3419,120 @@ grep -Fq -- 'orbit 0123456789abcdef 0123456789abcdef' "$TEST_ORBIT_LOG" ||
 [ -f "$config_path/.firewall-state" ] || fail "successful Moon orbit lost its live network checkpoint"
 
 echo "ZeroTier bounded stop/start, readiness, firewall/static-route rollback and persistent-config preservation: PASS"
+
+# Verify private lock inode validation, reserved FD handling and cross-process exclusion.
+(
+	logger() { return 0; }
+	zerotier_lifecycle_lock_prepare "$ZT_LIFECYCLE_LOCK_FILE" || exit 1
+	[ -f "$ZT_LIFECYCLE_LOCK_FILE" ] && [ ! -L "$ZT_LIFECYCLE_LOCK_FILE" ] || exit 1
+	zt_info="$(stat -c '%u %a %h' "$ZT_LIFECYCLE_LOCK_FILE")"
+	set -- $zt_info
+	[ "$#" -eq 3 ] && [ "$2" = 600 ] && [ "$3" = 1 ] || exit 1
+	chmod 644 "$ZT_LIFECYCLE_LOCK_FILE"
+	if zerotier_lifecycle_lock_prepare "$ZT_LIFECYCLE_LOCK_FILE"; then exit 1; fi
+	chmod 600 "$ZT_LIFECYCLE_LOCK_FILE"
+	ln "$ZT_LIFECYCLE_LOCK_FILE" "$TEST_TMP/zt-lock-hardlink"
+	if zerotier_lifecycle_lock_prepare "$ZT_LIFECYCLE_LOCK_FILE"; then exit 1; fi
+	/bin/rm -f "$TEST_TMP/zt-lock-hardlink"
+	printf '%s\n' unchanged > "$TEST_TMP/zt-lock-target"
+	ln -s "$TEST_TMP/zt-lock-target" "$TEST_TMP/zt-lock-symlink"
+	if zerotier_lifecycle_lock_prepare "$TEST_TMP/zt-lock-symlink"; then exit 1; fi
+	grep -Fqx unchanged "$TEST_TMP/zt-lock-target" || exit 1
+	/bin/rm -f "$TEST_TMP/zt-lock-symlink" "$TEST_TMP/zt-lock-target"
+
+	exec 9>"$TEST_TMP/zt-fd9-held"
+	if zerotier_lifecycle_lock_execute "$ZT_LIFECYCLE_LOCK_FILE" 0 true; then exit 1; fi
+	exec 9>&-
+
+	# An unavailable flock applet must never degrade to an unlocked action.
+	(
+		flock() { return 127; }
+		zt_unlocked_marker="$TEST_TMP/flock-unavailable-action-ran"
+		zt_forbidden_action() { : > "$zt_unlocked_marker"; }
+		if zerotier_lifecycle_lock_execute "$ZT_LIFECYCLE_LOCK_FILE" 0 zt_forbidden_action; then exit 1; else zt_status=$?; fi
+		[ "$zt_status" -eq 127 ] && [ ! -e "$zt_unlocked_marker" ]
+	) || exit 1
+
+	# A held lock with a zero-second deadline fails without entering the action.
+	(
+		exec 8>>"$ZT_LIFECYCLE_LOCK_FILE"
+		flock -n 8 || exit 1
+		zt_contended_marker="$TEST_TMP/contended-action-ran"
+		zt_contended_action() { : > "$zt_contended_marker"; }
+		if zerotier_lifecycle_lock_execute "$ZT_LIFECYCLE_LOCK_FILE" 0 zt_contended_action; then exit 1; else zt_status=$?; fi
+		flock -u 8
+		[ "$zt_status" -eq 1 ] && [ ! -e "$zt_contended_marker" ]
+	) || exit 1
+	TEST_ZT_LOCK_LOG="$TEST_TMP/zt-lock-concurrent.log"
+	: > "$TEST_ZT_LOCK_LOG"
+	zt_lock_test_action() {
+		printf 'begin:%s\n' "$1" >> "$TEST_ZT_LOCK_LOG"
+		/bin/sleep 0.25
+		printf 'end:%s\n' "$1" >> "$TEST_ZT_LOCK_LOG"
+	}
+	zerotier_lifecycle_lock_execute "$ZT_LIFECYCLE_LOCK_FILE" 10 zt_lock_test_action first &
+	zt_first=$!
+	/bin/sleep 0.05
+	zerotier_lifecycle_lock_execute "$ZT_LIFECYCLE_LOCK_FILE" 10 zt_lock_test_action second &
+	zt_second=$!
+	wait "$zt_first" || exit 1
+	wait "$zt_second" || exit 1
+	[ "$(cat "$TEST_ZT_LOCK_LOG")" = "$(printf 'begin:first\nend:first\nbegin:second\nend:second')" ] || exit 1
+	zt_failed_action() { return 23; }
+	if zerotier_lifecycle_lock_execute "$ZT_LIFECYCLE_LOCK_FILE" 0 zt_failed_action; then exit 1; else zt_status=$?; fi
+	[ "$zt_status" -eq 23 ] || exit 1
+	zerotier_lifecycle_lock_execute "$ZT_LIFECYCLE_LOCK_FILE" 0 true || exit 1
+) || fail "ZeroTier lifecycle lock validation, concurrency or status regression"
+echo "ZeroTier lifecycle lock rejects unsafe inodes and serializes independent callers: PASS"
+
+# Restart keeps checked enable-read, stop and optional start in one lock scope.
+(
+	logger() { return 0; }
+	TEST_ZT_RESTART_LOG="$TEST_TMP/zt-restart.log"
+	TEST_ZT_ENABLE_STATUS=0
+	TEST_ZT_ENABLE_VALUE=0
+	TEST_ZT_STOP_STATUS=0
+	TEST_ZT_START_STATUS=0
+	nvram() {
+		[ "$1" = get_checked ] && [ "$2" = zerotier_enable ] || return 99
+		printf 'read\n' >> "$TEST_ZT_RESTART_LOG"
+		[ "$TEST_ZT_ENABLE_STATUS" -eq 0 ] || return "$TEST_ZT_ENABLE_STATUS"
+		printf '%s\n' "$TEST_ZT_ENABLE_VALUE"
+	}
+	stop_zero() { printf 'stop\n' >> "$TEST_ZT_RESTART_LOG"; return "$TEST_ZT_STOP_STATUS"; }
+	start_zero() { printf 'start\n' >> "$TEST_ZT_RESTART_LOG"; return "$TEST_ZT_START_STATUS"; }
+
+	: > "$TEST_ZT_RESTART_LOG"
+	TEST_ZT_ENABLE_STATUS=19
+	if zerotier_lifecycle_lock_run restart 10; then exit 1; else zt_status=$?; fi
+	[ "$zt_status" -eq 19 ] && [ ! -s "$TEST_ZT_RESTART_LOG" ] || exit 1
+
+	: > "$TEST_ZT_RESTART_LOG"
+	TEST_ZT_ENABLE_STATUS=0
+	TEST_ZT_ENABLE_VALUE=2
+	if zerotier_lifecycle_lock_run restart 10; then exit 1; else zt_status=$?; fi
+	[ "$zt_status" -eq 22 ] && [ ! -s "$TEST_ZT_RESTART_LOG" ] || exit 1
+
+	: > "$TEST_ZT_RESTART_LOG"
+	TEST_ZT_ENABLE_VALUE=1
+	TEST_ZT_STOP_STATUS=17
+	if zerotier_lifecycle_lock_run restart 10; then exit 1; else zt_status=$?; fi
+	[ "$zt_status" -eq 17 ] || exit 1
+	[ "$(cat "$TEST_ZT_RESTART_LOG")" = "$(printf 'read\nstop')" ] || exit 1
+
+	: > "$TEST_ZT_RESTART_LOG"
+	TEST_ZT_STOP_STATUS=0
+	TEST_ZT_ENABLE_VALUE=0
+	zerotier_lifecycle_lock_run restart 10 || exit 1
+	[ "$(cat "$TEST_ZT_RESTART_LOG")" = "$(printf 'read\nstop')" ] || exit 1
+
+	: > "$TEST_ZT_RESTART_LOG"
+	TEST_ZT_ENABLE_VALUE=1
+	TEST_ZT_START_STATUS=23
+	if zerotier_lifecycle_lock_run restart 10; then exit 1; else zt_status=$?; fi
+	[ "$zt_status" -eq 23 ] || exit 1
+	[ "$(cat "$TEST_ZT_RESTART_LOG")" = "$(printf 'read\nstop\nstart')" ] || exit 1
+) || fail "ZeroTier restart selector, ordering or failure propagation regression"
+echo "ZeroTier restart preserves checked enable state and stop/start status ordering: PASS"
+
 echo "ZeroTier Moon orbit propagates CLI failure and rolls back readiness state: PASS"

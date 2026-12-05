@@ -2330,13 +2330,7 @@ int start_zerotier(void){
 }
 
 int restart_zerotier(void){
-	int stop_status = stop_zerotier();
-
-	if (stop_status != 0) {
-		logmessage(LOGNAME, "ZeroTier restart aborted because stop failed");
-		return stop_status;
-	}
-	return start_zerotier();
+	return eval("/usr/bin/zerotier.sh","restart");
 }
 #endif
 

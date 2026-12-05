@@ -3,6 +3,8 @@ name: ZeroTier lifecycle stability regression
 on:
   push:
     paths:
+      - "trunk/configs/boards/busybox.config"
+      - "trunk/user/busybox/busybox-1.24.x/util-linux/flock.c"
       - ".github/workflows/zerotier-lifecycle.yml"
       - "scripts/check_zerotier_lifecycle.py"
       - "trunk/user/zerotier/zerotier.sh"
@@ -15,6 +17,8 @@ on:
       - "scripts/check_wan_zerotier_status.py"
   pull_request:
     paths:
+      - "trunk/configs/boards/busybox.config"
+      - "trunk/user/busybox/busybox-1.24.x/util-linux/flock.c"
       - ".github/workflows/zerotier-lifecycle.yml"
       - "scripts/check_zerotier_lifecycle.py"
       - "trunk/user/zerotier/zerotier.sh"
@@ -34,6 +38,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check ZeroTier shell syntax
+        run: |
+          sh -n trunk/user/zerotier/zerotier.sh
+          sh -n trunk/user/zerotier/tests/zerotier_lifecycle.sh
       - name: Run ZeroTier bounded lifecycle regression
         run: sh trunk/user/zerotier/tests/zerotier_lifecycle.sh
       - name: Verify ZeroTier lifecycle and RC integration contracts

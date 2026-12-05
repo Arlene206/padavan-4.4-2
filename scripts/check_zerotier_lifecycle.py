@@ -10,6 +10,7 @@ services_path = ROOT / "trunk/user/rc/src/services.c"
 rc_header_path = ROOT / "trunk/user/rc/src/rc.h"
 rc_path = ROOT / "trunk/user/rc/src/rc.c"
 workflow_path = ROOT / ".github/workflows/zerotier-lifecycle.yml"
+busybox_config_path = ROOT / "trunk/configs/boards/busybox.config"
 zerotier_page_path = ROOT / "trunk/user/www/n56u_ribbon_fixed/Advanced_zerotier.asp"
 
 script = script_path.read_text()
@@ -19,6 +20,7 @@ services = services_path.read_text()
 rc_header = rc_header_path.read_text()
 rc = rc_path.read_text()
 workflow = workflow_path.read_text()
+busybox_config = busybox_config_path.read_text()
 zerotier_page = zerotier_page_path.read_text()
 
 
@@ -977,13 +979,50 @@ restart_start = services.rfind("int restart_zerotier(void)")
 require(restart_start >= 0, "missing checked ZeroTier restart wrapper")
 restart = function_body(services[restart_start:], "int restart_zerotier(void)")
 restart_compact = " ".join(restart.split())
-require('int stop_status = stop_zerotier();' in restart_compact and
-        'if (stop_status != 0)' in restart_compact and
-        'return stop_status;' in restart_compact and
-        'return start_zerotier();' in restart_compact and
-        'start_zerotier();' not in restart_compact.replace('return start_zerotier();', '') and
-        restart_compact.index('return stop_status;') < restart_compact.index('return start_zerotier();'),
-        "RC ZeroTier restart must preserve stop and start launcher statuses")
+lock_prepare = function_body(script, "zerotier_lifecycle_lock_prepare()")
+lock_execute = function_body(script, "zerotier_lifecycle_lock_execute()")
+lock_run = function_body(script, "zerotier_lifecycle_lock_run()")
+locked_action = function_body(script, "zerotier_lifecycle_locked_action()")
+read_enable = function_body(script, "zerotier_read_enable_state()")
+start_instance = function_body(script, "start_instance()")
+require("CONFIG_FLOCK=y" in busybox_config and "CONFIG_STAT=y" in busybox_config,
+        "the target BusyBox build must include flock and stat for fail-closed lifecycle locking")
+require("ZT_LIFECYCLE_LOCK_FILE=${ZT_LIFECYCLE_LOCK_FILE:-/tmp/.zerotier.lifecycle.lock}" in script,
+        "ZeroTier must use the stable /tmp lifecycle lock path")
+require('(umask 077; set -C; : > "$zt_lock_file")' in lock_prepare and
+        'stat -c \'%u %a %h\' "$zt_lock_file"' in lock_prepare and
+        '[ "$2" != 600 ]' in lock_prepare and '[ "$3" != 1 ]' in lock_prepare and
+        '[ -L "$zt_lock_file" ]' in lock_prepare,
+        "lock preparation must exclusively create and validate a private, single-link regular inode")
+require('( : <&9 )' in lock_execute and 'flock -n 9' in lock_execute and
+        'exec 9>&-' in lock_execute and 'return "$zt_action_status"' in lock_execute and
+        'Timed out waiting for ZeroTier lifecycle lock' in lock_execute,
+        "lock execution must reserve FD 9, fail closed on flock errors and preserve action status")
+require('9>&-' in start_instance,
+        "the background ZeroTier daemon must close the inherited lifecycle lock descriptor")
+require('nvram get_checked zerotier_enable' in read_enable and
+        "''|0|1" in read_enable and 'return 22' in read_enable,
+        "restart must validate the checked enable selector before changing service state")
+restart_branch = locked_action.split("restart)", 1)[1].split(";;", 1)[0]
+restart_order = [restart_branch.find(token) for token in
+                 ("zerotier_read_enable_state", "stop_zero", '[ "$zt_enable_value" = 1 ]', "start_zero")]
+require(all(position >= 0 for position in restart_order) and restart_order == sorted(restart_order),
+        "restart must read enable state, stop, then conditionally start within the same locked action")
+dispatcher = script[script.rfind('case "${1:-}" in'):]
+require('start|stop|restart)' in dispatcher and
+        'zerotier_lifecycle_lock_run "$1" 10' in dispatcher and
+        'zerotier_lifecycle_lock_prepare "$zt_lock_file"' in lock_run and
+        'zerotier_lifecycle_lock_execute "$zt_lock_file" "$zt_wait_seconds"' in lock_run,
+        "all public ZeroTier start/stop/restart commands must use the shared operation-wide lock")
+for token in ("zt-lock-hardlink", "zt-lock-symlink", "zt-fd9-held",
+              "ZeroTier lifecycle lock validation, concurrency or status regression",
+              "ZeroTier restart selector, ordering or failure propagation regression"):
+    require(token in test, f"missing ZeroTier lock/restart regression: {token}")
+
+require('return eval("/usr/bin/zerotier.sh","restart");' in restart_compact and
+        'stop_zerotier();' not in restart_compact and
+        'start_zerotier();' not in restart_compact,
+        "RC ZeroTier restart must enter the shell's single locked transaction")
 require('int restart_zerotier(void);' in rc_header and
         'action_result = rc_notify_merge_action_result(action_result, restart_zerotier());' in rc,
         "RC ZeroTier restart status must reach the notification result")
@@ -1013,6 +1052,8 @@ paths = [
     'trunk/user/rc/src/services.c',
     'trunk/user/rc/src/rc.h',
     'trunk/user/rc/src/rc.c',
+    'trunk/configs/boards/busybox.config',
+    'trunk/user/busybox/busybox-1.24.x/util-linux/flock.c',
 ]
 push = workflow.split('  push:', 1)[1].split('  pull_request:', 1)[0]
 pull = workflow.split('  pull_request:', 1)[1].split('permissions:', 1)[0]

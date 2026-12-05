@@ -1,28 +1,35 @@
-# Current handoff — 2026-12-05 UTC (align comm-boundary checker)
+# Current handoff — 2026-12-05 UTC (ZeroTier operation-wide lifecycle serialization)
 
 ## Repository state
 
-- Repository `Arlene206/padavan-4.4-2`; parent main before this CI correction: `ddde6d62811042453f5ff4b925e8445fb89a6156`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
-- Exact-head GitHub Actions are the host-test/build authority; no local source checkout.
+- Implementation parent: `79b82db327a22f4968915494c6998ca6618dfd3b`; the new ZeroTier slice will be one atomic fast-forward on `main`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- No local source checkout/compiler is available. Exact-head GitHub Actions are the host and firmware validation authority.
 
-## Process inventory comm-boundary fix
+## Completed parent validation
 
-- Linux `/proc/PID/stat` provides at most 15 visible comm bytes. A full-width field may be an exact 15-byte name or a longer name truncated by the kernel. Current source correctly marks it potentially truncated and allows a match only with executable argv0 basename or a 15-byte prefix plus exact argv1 basename; comm-only matching is disabled for full-width fields.
-- Exact Process workflow #47533296509 on `e13e59e4e002cecdbfa73b30972dd74a9cd95d42` compiled and executed the C regression, then failed in the following static checker because it still required obsolete `comm_length > 15` and an old test name. Inventory #47533296379 and AI handoff #47533296406 passed; XY-C1 #47533296430 remained in progress at last poll.
-- Parent `ddde6d62811042453f5ff4b925e8445fb89a6156` now has four dispatched source regressions: long-script argv1 match, mismatched argv1 rejection, ambiguous exact-15 comm without argv evidence, and true exact-15 executable basename match. This commit synchronizes the workflow's assertions with that behavior.
-- Exact Process/Inventory/AI/XY Actions for the new SHA must be checked. No firmware L3/hardware L4 claim is made for this source slice.
+- Process lifecycle #47532929728 PASS, Process inventory #47532929819 PASS, and AI handoff #47532929739 PASS on `38d780f086d4a7a7c93863cbe348a8e926788812`. The foreign PID replacement is now treated as target absence, and the unrelated replacement process is never KILLed.
+- The later parent commits `ddde6d62811042453f5ff4b925e8445fb89a6156` and `79b82db327a22f4968915494c6998ca6618dfd3b` tightened full-width 15-byte Linux comm matching and synchronized its source/test contract. Process lifecycle #47533590358 was IN_PROGRESS at the last poll; XY-C1 #47533392231 on the earlier parent was also still IN_PROGRESS. Recheck these exact SHAs and do not treat pending as pass.
+- Latest parent AI handoff #47533590312, 802.1x #47533590299, MiniUPnP #47533590316/#47533590318/#47533590332, and workflow size guard #47533590339 passed. Other still-running host checks remain pending as recorded by their exact SHA.
+
+## Current implementation — ZeroTier lifecycle
+
+- Public `start`, `stop` and new `restart` commands now share one stable `/tmp/.zerotier.lifecycle.lock` inode using BusyBox `flock`. Lock creation is exclusive under `umask 077`; directory owner/sticky policy, regular-file type, owner, mode 0600 and single-link count are validated before opening.
+- FD 9 is reserved for the short-lived launcher; contention uses a bounded wait, missing `flock` fails closed, and action status is propagated. The long-lived `zerotier-one` daemon closes FD 9 so it cannot retain the lock after startup.
+- Restart reads `nvram get_checked zerotier_enable` before stopping, rejects invalid selector values, preserves a healthy daemon on read failure, then performs stop and optional start for exact value `1` under the same lock. RC `restart_zerotier()` now invokes one `zerotier.sh restart` command.
+- Regressions cover unsafe mode/symlink/hard-link rejection, FD 9 reservation, unavailable `flock`, bounded contention, two-process serialization, release/status propagation, and restart selector/order/error handling. The static checker asserts target BusyBox `FLOCK`/`STAT`, command dispatch, child FD closure and RC's single-command restart.
 
 ## First action for next session
 
-1. Inspect exact-head Process lifecycle, inventory, AI handoff and XY-C1 Actions; examine all failed job logs.
-2. Confirm the C sanitizer executable and the updated static source contract both pass; verify long-script and exact-15 positive/negative cases.
-3. Continue another caller-backed reliability issue after exact-SHA validation. Keep the frozen backup read-only.
+1. Fetch the newest `main` HEAD and inspect exact-SHA ZeroTier lifecycle, AI handoff, Process inventory and XY-C1 runs. This ZeroTier source/test/checker/workflow commit needs its own exact-head Actions.
+2. For any failed check, inspect the first failing step/log and fix production behavior or test fixture without weakening inode validation, lock contention, checked selector reads or restart order. PENDING does not block other independent work.
+3. For firmware L3, require Build, TRX verification and artifact upload all PASS on one exact production-source SHA. Live overlay and physical-router L4 remain NOT VERIFIED until actually exercised.
 
-## Rules
+## Commit discipline
 
-- Complete blobs → one tree → one commit → advance `main` with `force:false` and `expected_sha`. No force-push, branches/PRs or backup mutation.
-- PENDING is not PASS. Firmware L3 requires Build, TRX verification and artifact upload on one exact production-source SHA; physical-router L4 remains NOT VERIFIED.
+- Complete blobs → one Git tree → one commit → advance `main` with `force:false` and `expected_sha`. Never force-push, create a side branch/PR, or modify the frozen backup.
+- Keep each logical repair atomic; update this handoff and prepend `dev_log.md` before ending the session.
+
 
 ---
 

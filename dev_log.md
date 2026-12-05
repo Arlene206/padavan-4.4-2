@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Serialize ZeroTier start, stop and restart transactions
+
+- A concrete concurrency gap remained in ZeroTier's multi-step lifecycle: public start/stop shells could interleave while changing identity/configuration, firewall checkpoints and owned static-route manifests. RC restart launched stop and start as separate commands, leaving an interleaving window.
+- Added a stable mode-0600 lock inode under sticky /tmp, exclusive creation with umask 077, owner/mode/link-count/type checks and bounded BusyBox flock descriptor locking. Missing flock or unsafe inode state fails closed. The daemon closes FD 9 so it cannot retain the launcher lock after startup.
+- Added one restart operation that reads zerotier_enable with nvram get_checked before stopping, rejects invalid state, preserves a healthy daemon on read failure, and performs stop plus optional start under one lock. RC restart dispatches this single command.
+- Added host regressions for symlink/hard-link/permissive inode rejection, descriptor reservation, missing-flock fail-closed behavior, bounded contention, concurrent callers, action status and lock release, plus restart state/order/error propagation. The source checker asserts BusyBox applet availability, all dispatcher paths, child FD closure and RC's single-command restart. Workflow filters now include BusyBox config/source and explicit shell syntax checks.
+- Parent Process lifecycle #47532929728, Process inventory #47532929819 and AI handoff #47532929739 passed on 38d780f. Later process comm-boundary commits ddde6d6 and 79b82db were still awaiting exact-head Process/XY validation at last poll. New ZeroTier exact-head CI and XY-C1 Build/TRX/artifact remain to be checked; no L3 or L4 claim is made.
+
 ## 2026-12-05 UTC — Synchronize process comm-boundary static checker
 
 - Exact Process run #47533296509 on `e13e59e4e002cecdbfa73b30972dd74a9cd95d42` compiled and executed the process inventory C sanitizer regression, then failed in the following Python source checker, which still asserted the obsolete `comm_length > sizeof(comm)-1` condition and removed test name.
