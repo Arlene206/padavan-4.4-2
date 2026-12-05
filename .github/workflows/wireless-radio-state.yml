@@ -1539,7 +1539,9 @@ jobs:
               "ralink_config_symlink_transaction_rollback(&sku_transaction)",
               storage_config_discard
           )
-          storage_config_return = sku_config.index("return -1;", storage_config_rollback)
+          storage_config_return = sku_config.index(
+              "return ralink_config_sensitive_clear_return(", storage_config_rollback
+          )
           storage_config_publish = sku_config.index(
               "ralink_config_publish_atomic(&fp, temp_path, dat_file)", storage_config_load
           )

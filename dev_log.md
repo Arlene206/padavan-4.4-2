@@ -1,3 +1,13 @@
+## 2026-12-05 UTC — Correct remaining Ralink snapshot cleanup markers
+
+- Parent main SHA: `2ad50ade1122ea8d1a41b174d20fd314cc6b70fb`.
+- The first contract correction correctly updated both SKU setup failure paths. Exact Ralink #47470044619 confirmed publication and MII C tests PASS, then exposed a malformed double-escaped raw regex (`re.PatternError`); replace it with an indentation-independent substring search.
+- Wireless radio #47470044606 passed the updated SKU assertions and prior lifecycle/policy regressions, then exposed another stale marker: stored-user-config failure also returns through `ralink_config_sensitive_clear_return(..., -1)`. Update only this marker, retaining the required load → failure → discard → rollback → return → publish → rollback → commit ordering.
+- Workflow-size guard #47470044629 and handoff validator #47470044594 PASS on `2ad50ade1122ea8d1a41b174d20fd314cc6b70fb`. XY-C1 #47470044624 was still in progress at last poll; verify its final status.
+- Country/TXBF production paths remain fail-closed; no additional product-code defect identified. Hardware/router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Repair Ralink snapshot-cleanup source contracts
 
 - Parent main SHA: `4eccd7db86fa808ebabead97a7a60a0838167dc0`. The factory wireless country-code transaction and checked TXBF calibration publication were reviewed with their tests; no additional production defect was established.

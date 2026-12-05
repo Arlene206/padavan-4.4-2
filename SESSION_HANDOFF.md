@@ -4,27 +4,27 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main parent for this contract-only follow-up: `4eccd7db86fa808ebabead97a7a60a0838167dc0`.
+- Main parent for this contract follow-up: `2ad50ade1122ea8d1a41b174d20fd314cc6b70fb`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
-- The wireless factory country initializer now reads both band keys transactionally and writes defaults only for confirmed missing/empty values. TXBF is enabled only from complete non-erased factory calibration and uses the checked NVRAM setter; any read/write/transaction error stops initialization.
-- Exact-source EEPROM MTD validation passed on TXBF source `76119099000fc474d144d5945a261b429ae235e6` (#47463524685: sanitizer MTD/NAND regression, GNU89 policy test, atomic EEPROM publication test and production checker). XY-C1 #47463524507 passed Build, TRX verification and artifact upload on that same SHA.
-- The subsequent diagnostic-escape source `cf0fccb218b1af3b24f195a9209594648cdff986` also passed EEPROM MTD #47463684967 and XY-C1 #47463684992, including Build, TRX verification and artifact upload. These are exact-SHA results.
-- On Ralink snapshot source `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`, the C publication and MII policy compile/run steps passed, but Ralink workflow #47461038647 failed in a stale checker expecting a direct `return 0;`. Wireless radio workflow #47461038541 passed its earlier C/policy tests (including the Ralink atomic-publication regression) but failed in an inline source contract that still expected bare `return -1;` from snapshot-cleanup paths. XY-C1 #47461038648 passed Build/TRX/artifact on that source SHA. These are checker drift, not demonstrated firmware-source failures.
-- The country/TXBF source paths reviewed in this session are fail-closed; no new product-code defect was established. This follow-up updates only source-contract assertions and handoff records.
+- Factory wireless country initialization reads both band keys transactionally and writes defaults only for confirmed missing/empty values. TXBF is enabled only from complete non-erased factory calibration and published through the checked NVRAM setter; errors abort initialization.
+- Exact-source EEPROM MTD passed on TXBF publication source `76119099000fc474d144d5945a261b429ae235e6` (#47463524685), with XY-C1 #47463524507 Build/TRX/artifact PASS on the same SHA. Diagnostic follow-up `cf0fccb218b1af3b24f195a9209594648cdff986` passed EEPROM #47463684967 and XY-C1 #47463684992 Build/TRX/artifact.
+- Ralink snapshot source `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`: Ralink #47461038647 C publication/MII compile and run steps PASS, but the checker had obsolete return expectations. Wireless #47461038541 passed earlier policy and Ralink publication regressions but failed its stale inline return contract. XY-C1 #47461038648 Build/TRX/artifact PASS on that SHA.
+- First contract correction `2ad50ade1122ea8d1a41b174d20fd314cc6b70fb`: Ralink #47470044619 C suites PASS, but checker failed with Python PatternError because the raw regex was double-escaped. Wireless #47470044606 passed updated SKU setup assertions, then failed at the stored-user-config marker still expecting bare `return -1;`. Workflow-size guard #47470044629 and handoff validator #47470044594 PASS. XY-C1 #47470044624 was still in progress at last check.
+- The reviewed country/TXBF production paths remain fail-closed; these CI failures are source-contract drift, not a demonstrated product-source defect.
 - No physical router/wireless L4 test was performed. Hardware/router L4 remains NOT VERIFIED.
 
 ## Active task
 
-Complete this source-contract repair atomically:
-1. The Ralink checker must locate the secure-snapshot-clear failure return independent of indentation and include the full return expression in the checked region.
-2. The wireless-radio inline contract must expect `ralink_config_sensitive_clear_return(..., -1)` after discarding the staged file in both band-specific SKU failure branches.
-3. Run both exact-head Ralink and Wireless radio workflows; inspect logs and repair any remaining stale contract. Do not weaken production checks or claim an unrun test.
+Finish the remaining Ralink source-contract alignment:
+1. Replace the malformed raw-regex locator with an indentation-independent string search for the secure-clear return, including its full terminating expression.
+2. Change the Wireless radio stored-user-config failure marker to `return ralink_config_sensitive_clear_return(`, preserving the existing relative-order assertions.
+3. Rerun exact-head Ralink and Wireless radio workflows and inspect any subsequent source-contract failure. Do not weaken fail-closed checks.
 
 ## Exact next actions
 
-1. Verify live main and publish the complete checker/workflow/handoff/log tree using one commit and an expected-SHA non-force update.
-2. Inspect exact resulting SHA Actions for Ralink wireless configuration durability and Wireless radio state regression. Both C test suites and all checker assertions must pass.
-3. Compare current firmware production inputs with the latest exact-head XY-C1-tested source `cf0fccb218b1af3b24f195a9209594648cdff986`; require an exact-source Build/TRX/artifact run if any firmware input changed.
+1. Publish the complete checker/workflow/handoff/log/roadmap tree in one commit from this parent; update `main` with non-force `expected_sha`.
+2. Inspect exact-SHA Ralink and Wireless radio Actions; both C suites and all static contracts must pass.
+3. Confirm XY-C1 #47470044624 outcome. Require a same-source firmware Build/TRX/artifact run only if firmware production inputs have changed since its tested source.
 4. Keep the frozen backup read-only and hardware/router L4 marked NOT VERIFIED.
 
 ## Historical note
