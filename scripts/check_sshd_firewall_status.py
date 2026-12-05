@@ -60,7 +60,10 @@ assert "if (firewall_stop_state == PROCESS_PRESENCE_ABSENT)" in restart
 assert "after_state = PROCESS_PRESENCE_ABSENT;" in restart
 assert "SSH listener confirmed stopped after firewall refresh failure" in restart
 assert "SSH listener may remain active after firewall refresh failure" in restart
-assert "if (firewall_status != 0)\n\t\terrno = firewall_errno;" in restart
+assert "if (firewall_status != 0)\n\t\terrno = firewall_errno > 0 ? firewall_errno : EIO;" in restart
+assert "start_errno = errno > 0 ? errno : EIO;" in restart
+assert "errno = start_errno > 0 ? start_errno : EIO;" in restart
+assert restart.rindex("if (start_status != 0)") < restart.index("if (after_state == PROCESS_PRESENCE_UNKNOWN)") < restart.index("if (firewall_status != 0)\n\t\terrno = firewall_errno > 0")
 
 order = [
     restart.index("firewall_status = restart_firewall();"),
@@ -68,7 +71,7 @@ order = [
     restart.index("firewall_stop_status = stop_sshd_unlocked();"),
     restart.index("firewall_stop_state = sshd_process_presence("),
     restart.index("if (firewall_stop_state == PROCESS_PRESENCE_ABSENT)"),
-    restart.index("if (start_status != 0)"),
+    restart.rindex("if (start_status != 0)"),
 ]
 assert order == sorted(order)
 

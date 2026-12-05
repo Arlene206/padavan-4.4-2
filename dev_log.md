@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Sync SSH firewall checker with first-error precedence
+
+- Exact SSHD run #47582524459 on `95af78c18c4a48aa1f73100272242fc0e9043892` PASS: GNU89/ASan/UBSan policy regression, cross-process lock regression and the updated start/rollback checker all passed.
+- The broader Process lifecycle run #47582411343 on `33efe93ce4835ff64a126f3cbc89ab7ce91495fd` failed in `scripts/check_sshd_firewall_status.py`: it still expected the old unconditional `errno = firewall_errno` assignment after restart, despite the new primary-startup-error preservation logic. It also used the first `if (start_status != 0)` (the new pre-firewall errno capture) as the position for its stop/firewall ordering check. Update the contract to require the guarded fallback errno assignment, saved startup errno restoration and the final return check via `rindex`.
+- Production SSH code unchanged in this checkpoint; exact Process lifecycle rerun required. Firmware L3 checks for Aliyun source `9588b53` and earlier source `8dd74d1` should be polled independently.
+---
 ## 2026-12-05 UTC — Fix SSHD source-check assignment matcher
 
 - Exact `33efe93ce4835ff64a126f3cbc89ab7ce91495fd`: compiled GNU89/ASan/UBSan SSHD policy regression PASS and cross-process lock regression PASS. The Python source contract failed because its ordering check used the first occurrence of `firewall_refresh_needed =`, which was the local variable declaration before the restart body’s postcondition, not the later assignment. Narrow the matcher to the assignment immediately followed by `sshd_firewall_refresh_required`; production C and policy tests are unchanged.
