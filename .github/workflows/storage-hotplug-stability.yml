@@ -172,6 +172,8 @@ on:
       - "trunk/user/rc/src/tests/storage_ata_eject_cli_policy.c"
       - "trunk/user/rc/src/storage_bulk_eject_cli_policy.h"
       - "trunk/user/rc/src/tests/storage_bulk_eject_cli_policy.c"
+      - "trunk/user/rc/src/rc_factory_reset_cli_policy.h"
+      - "trunk/user/rc/src/tests/rc_factory_reset_cli_policy.c"
       - "trunk/user/scripts/files/sbin/mtd_storage.sh"
       - "trunk/user/scripts/files/sbin/rwfs2ubi.sh"
       - "trunk/user/scripts/files/sbin/reset_ss.sh"

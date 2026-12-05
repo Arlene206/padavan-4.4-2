@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Include factory-reset CLI regression in pull-request filters
+
+- The factory-reset policy/test were added to `push.paths`, but the workflow's second occurrence was not extended because the first-occurrence string replacement updated only the push block.
+- Added both paths to `pull_request.paths` as well. The exact Storage Hotplug workflow must validate this trigger contract before the factory-reset source fix is considered complete.
+
 ## 2026-12-05 UTC — Reject operands before RC factory reset
 
 - The `reset_to_defaults` dispatcher unconditionally called `erase_nvram()` and restarted PID 1 without inspecting `argc`; an invocation with stray operands could still trigger a full factory reset.
