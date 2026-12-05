@@ -24,6 +24,8 @@ on:
       - "trunk/user/shared/src/tests/bridge_membership_policy.c"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/rc.c"
+      - "trunk/user/rc/src/rc_eeprom_mac_cli_policy.h"
+      - "trunk/user/rc/src/tests/rc_eeprom_mac_cli_policy.c"
       - "trunk/user/rc/src/wireless_radio_policy.h"
       - "trunk/user/rc/src/service_wait_policy.h"
       - "trunk/user/rc/src/tests/service_wait_policy.c"
@@ -52,6 +54,8 @@ on:
       - "trunk/user/shared/src/tests/bridge_membership_policy.c"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/rc.c"
+      - "trunk/user/rc/src/rc_eeprom_mac_cli_policy.h"
+      - "trunk/user/rc/src/tests/rc_eeprom_mac_cli_policy.c"
       - "trunk/user/rc/src/wireless_radio_policy.h"
       - "trunk/user/rc/src/service_wait_policy.h"
       - "trunk/user/rc/src/tests/service_wait_policy.c"
@@ -71,6 +75,11 @@ jobs:
             trunk/user/rc/src/tests/wireless_radio_policy.c \
             -o /tmp/wireless-radio-policy
           /tmp/wireless-radio-policy
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/rc_eeprom_mac_cli_policy.c \
+            -o /tmp/rc-eeprom-mac-cli-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/rc-eeprom-mac-cli-policy
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
             -I trunk/user/rc/src \
             trunk/user/rc/src/tests/ralink_config_file.c \
@@ -2298,4 +2307,40 @@ jobs:
           regression = "test_inic_monitor_shutdown_failure_still_attempts_safe_teardown"
           assert regression in tests and regression + "()" in tests
           print("RT3352 iNIC fail-safe shutdown continuation contract: PASS")
+          PY
+      - name: Verify EEPROM MAC CLI rejects malformed supplied addresses
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/rc/src/rc.c").read_text()
+          policy = Path("trunk/user/rc/src/rc_eeprom_mac_cli_policy.h").read_text()
+          tests = Path("trunk/user/rc/src/tests/rc_eeprom_mac_cli_policy.c").read_text()
+
+          branches = (
+              ("radio2_eeprom_mac", "radio2_restart", "set_wireless_mac(0, argv[1])", "get_wireless_mac(0)"),
+              ("radio5_eeprom_mac", "radio5_restart", "set_wireless_mac(1, argv[1])", "get_wireless_mac(1)"),
+              ("lan_eeprom_mac", "wan_eeprom_mac", "set_wired_mac(0, argv[1])", "get_wired_mac(0)"),
+              ("wan_eeprom_mac", "leds_front", "set_wired_mac(1, argv[1])", "get_wired_mac(1)"),
+          )
+          for command, following, writer, reader in branches:
+              begin = f'else if (!strcmp(base, "{command}")) {{'
+              end = f'else if (!strcmp(base, "{following}"))'
+              body = source.split(begin, 1)[1].split(end, 1)[0]
+              resolve = "rc_eeprom_mac_cli_action(argc, argc == 2 ? argv[1] : NULL,"
+              assert resolve in body, command
+              assert "if (ret != 0)" in body
+              assert "else if (mac_action == RC_EEPROM_MAC_ACTION_WRITE)" in body
+              assert writer in body and reader in body
+              assert body.index(resolve) < body.index("if (ret != 0)")
+              assert body.index("if (ret != 0)") < body.index(writer)
+              assert body.index("if (ret != 0)") < body.index(reader)
+              assert "strlen(argv[1]) == 17" not in body
+
+          assert "rc_eeprom_mac_text_status(mac)" in policy
+          assert "argc != 2" in policy
+          assert "c != ':'" in policy
+          assert "EEPROM MAC CLI argument validation regression: PASS" in tests
+          assert 'check_action(2, "00:11:22:33:44:5g", EINVAL' in tests
+          print("EEPROM MAC CLI read/write dispatch contract: PASS")
           PY

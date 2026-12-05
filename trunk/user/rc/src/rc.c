@@ -43,6 +43,7 @@
 #endif
 
 #include "rc.h"
+#include "rc_eeprom_mac_cli_policy.h"
 extern int rtl8367_node_status(void);
 extern int mtk_esw_node_status(void);
 #include "char_to_ascii_policy.h"
@@ -6227,10 +6228,15 @@ main(int argc, char **argv)
 		ret = manual_change_guest_rt(0) < 0 ? -1 : 0;
 	}
 	else if (!strcmp(base, "radio2_eeprom_mac")) {
-		if (argc > 1 && strlen(argv[1]) == 17)
-			ret = set_wireless_mac(0, argv[1]);
-		else {
+		int mac_action;
+
+		ret = rc_eeprom_mac_cli_action(argc, argc == 2 ? argv[1] : NULL,
+					      &mac_action);
+		if (ret != 0) {
 			printf("Usage: %s XX:XX:XX:XX:XX:XX\n\n", base);
+		} else if (mac_action == RC_EEPROM_MAC_ACTION_WRITE) {
+			ret = set_wireless_mac(0, argv[1]);
+		} else {
 			ret = get_wireless_mac(0);
 		}
 	}
@@ -6271,10 +6277,15 @@ main(int argc, char **argv)
 		ret = manual_change_guest_wl(0) < 0 ? -1 : 0;
 	}
 	else if (!strcmp(base, "radio5_eeprom_mac")) {
-		if (argc > 1 && strlen(argv[1]) == 17)
-			ret = set_wireless_mac(1, argv[1]);
-		else {
+		int mac_action;
+
+		ret = rc_eeprom_mac_cli_action(argc, argc == 2 ? argv[1] : NULL,
+					      &mac_action);
+		if (ret != 0) {
 			printf("Usage: %s XX:XX:XX:XX:XX:XX\n\n", base);
+		} else if (mac_action == RC_EEPROM_MAC_ACTION_WRITE) {
+			ret = set_wireless_mac(1, argv[1]);
+		} else {
 			ret = get_wireless_mac(1);
 		}
 	}
@@ -6294,18 +6305,28 @@ main(int argc, char **argv)
 	}
 #endif
 	else if (!strcmp(base, "lan_eeprom_mac")) {
-		if (argc > 1 && strlen(argv[1]) == 17)
-			ret = set_wired_mac(0, argv[1]);
-		else {
+		int mac_action;
+
+		ret = rc_eeprom_mac_cli_action(argc, argc == 2 ? argv[1] : NULL,
+					      &mac_action);
+		if (ret != 0) {
 			printf("Usage: %s XX:XX:XX:XX:XX:XX\n\n", base);
+		} else if (mac_action == RC_EEPROM_MAC_ACTION_WRITE) {
+			ret = set_wired_mac(0, argv[1]);
+		} else {
 			ret = get_wired_mac(0);
 		}
 	}
 	else if (!strcmp(base, "wan_eeprom_mac")) {
-		if (argc > 1 && strlen(argv[1]) == 17)
-			ret = set_wired_mac(1, argv[1]);
-		else {
+		int mac_action;
+
+		ret = rc_eeprom_mac_cli_action(argc, argc == 2 ? argv[1] : NULL,
+					      &mac_action);
+		if (ret != 0) {
 			printf("Usage: %s XX:XX:XX:XX:XX:XX\n\n", base);
+		} else if (mac_action == RC_EEPROM_MAC_ACTION_WRITE) {
+			ret = set_wired_mac(1, argv[1]);
+		} else {
 			ret = get_wired_mac(1);
 		}
 	}

@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Reject malformed supplied EEPROM MAC CLI arguments
+
+- Reviewed all four RC EEPROM-MAC applets (`radio2_eeprom_mac`, `radio5_eeprom_mac`, `lan_eeprom_mac`, `wan_eeprom_mac`). Their old `argc > 1 && strlen(argv[1]) == 17` test sent any missing, malformed-length, or extra-argument invocation to the "show current MAC" branch and returned that read result, so an invalid supplied write request could report success without attempting the requested write.
+- Added a shared GNU89-compatible CLI policy: no operand means READ; exactly one operand must be a six-octet colon-separated hexadecimal address before WRITE; malformed characters/separators/lengths, extra arguments, and invalid argc return EINVAL. All four applets now return the validation error instead of falling through to a successful read.
+- Added ASan/UBSan boundary tests and an inline source contract that checks all four command branches route validation errors separately from read/write actions. Exact-head Wireless Radio State Actions are required; no EEPROM hardware write is claimed.
+
 ## 2026-12-05 UTC — Reset MTK ESW runtime gate during platform teardown
 
 - Traced the platform removal path: `raether_remove()` closes and unregisters the primary netdev, then calls `esw_ioctl_uninit()`. A successfully opened interface has already set static `g_switch_inited=1` in `esw_ioctl_init_post()`, but uninit previously cleared only the bridge-member initialization flag and the status callback. The module's static state survives a platform-device unbind/rebind, so `change_bridge_mode()` could still pass its `g_switch_inited` gate during the next uninitialized interval and issue MDIO/VLAN writes before the next interface open completed switch initialization.
