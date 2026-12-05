@@ -2144,9 +2144,9 @@ stop_lan(int is_ap_mode)
 	 * and overwrite the router's static bridge address and default routes.
 	 * Always retire the LAN-specific client before either mode's teardown.
 	 */
-	/* Teardown has passed its non-mutating preflight; block new DNSMasq starts. */
-	lan_interface_start_status = EIO;
 	ap_dhcp_stop_status = stop_udhcpc_lan();
+	lan_interface_start_status = rc_lan_interface_status_after_client_stop(
+		lan_interface_start_status, ap_dhcp_stop_status);
 
 	if (is_ap_mode) {
 		char *svcs[] = { "detect_wan", NULL };

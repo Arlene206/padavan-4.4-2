@@ -236,6 +236,16 @@ rc_lan_interface_failure_status(int operation_status, int operation_errno)
 	return operation_errno > 0 ? operation_errno : EIO;
 }
 
+/* A failed DHCP-client stop leaves the bridge itself unchanged; only a
+ * positively completed client stop begins the LAN interface teardown. */
+static inline int
+rc_lan_interface_status_after_client_stop(int current_status, int stop_status)
+{
+	if (stop_status == 0)
+		return EIO;
+	return rc_lan_interface_failure_status(current_status, 0);
+}
+
 static inline int
 rc_bridge_init_bridge_up_block_status(int required_setup_status, int wait_status)
 {

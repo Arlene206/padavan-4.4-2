@@ -800,6 +800,9 @@ test_bridge_up_requires_core_setup_and_wait(void)
 	assert(rc_lan_interface_failure_status(-1, EINTR) == EINTR);
 	assert(rc_lan_interface_failure_status(-1, 0) == EIO);
 	assert(rc_lan_interface_failure_status(-1, -1) == EIO);
+	assert(rc_lan_interface_status_after_client_stop(0, 0) == EIO);
+	assert(rc_lan_interface_status_after_client_stop(0, EBUSY) == 0);
+	assert(rc_lan_interface_status_after_client_stop(EACCES, EBUSY) == EACCES);
 }
 
 static void
