@@ -43,6 +43,7 @@
 #include "networkmap_lifecycle_lock.h"
 #include "crond_lifecycle_lock.h"
 #include "telnetd_lifecycle_lock.h"
+#include "sshd_lifecycle_lock.h"
 #include "rstats_lifecycle_lock.h"
 #include "lltd_lifecycle_lock.h"
 #include "logger_lifecycle_lock.h"
@@ -1435,7 +1436,8 @@ int is_sshd_run(void)
 	return sshd_process_presence(NULL) == PROCESS_PRESENCE_RUNNING;
 }
 
-int stop_sshd(void)
+static int
+stop_sshd_unlocked(void)
 {
 	char *service_names[2];
 	const char *process_name = NULL;
@@ -1460,6 +1462,45 @@ int stop_sshd(void)
 	 * the selected daemon is absent.
 	 */
 	return kill_services(service_names, 3, 1);
+}
+
+static int
+sshd_lifecycle_lock_finish(int lock_fd, int status, const char *operation)
+{
+	int saved_errno = status > 0 ? status : errno;
+	int release_errno;
+
+	if (sshd_lifecycle_lock_release(lock_fd) != 0) {
+		release_errno = errno > 0 ? errno : EIO;
+		if (status == 0) {
+			errno = release_errno;
+			logmessage(LOGNAME,
+				   "SSH %s failed: cannot release lifecycle lock (status=%d)",
+				   operation, release_errno);
+			return -1;
+		}
+	}
+	errno = saved_errno;
+	return status;
+}
+
+int
+stop_sshd(void)
+{
+	int lock_fd, status;
+
+	lock_fd = sshd_lifecycle_lock_acquire();
+	if (lock_fd < 0) {
+		int lock_status = errno > 0 ? errno : EIO;
+
+		errno = lock_status;
+		logmessage(LOGNAME,
+			   "SSH stop refused: cannot acquire lifecycle lock (status=%d)",
+			   lock_status);
+		return -1;
+	}
+	status = stop_sshd_unlocked();
+	return sshd_lifecycle_lock_finish(lock_fd, status, "stop");
 }
 
 static int
@@ -1497,7 +1538,7 @@ sshd_start_failure_recover(int failure_status, const char *phase)
 	 * The launcher may have forked the daemon before reporting an error, and
 	 * a failed wait/procfs scan does not prove the listener is absent.
 	 */
-	stop_status = stop_sshd();
+	stop_status = stop_sshd_unlocked();
 	after_stop = sshd_process_presence(&scan_error);
 	if (sshd_failed_start_preserve_running_state(after_stop)) {
 		logmessage(LOGNAME,
@@ -1574,7 +1615,8 @@ start_sshd_with_mode(int sshd_mode)
 	return sshd_start_failure_recover(-1, "readiness timeout");
 }
 
-int start_sshd(void)
+static int
+start_sshd_unlocked(void)
 {
 	int sshd_mode, config_status;
 
@@ -1584,7 +1626,27 @@ int start_sshd(void)
 	return start_sshd_with_mode(sshd_mode);
 }
 
-int restart_sshd(void)
+int
+start_sshd(void)
+{
+	int lock_fd, status;
+
+	lock_fd = sshd_lifecycle_lock_acquire();
+	if (lock_fd < 0) {
+		int lock_status = errno > 0 ? errno : EIO;
+
+		errno = lock_status;
+		logmessage(LOGNAME,
+			   "SSH start refused: cannot acquire lifecycle lock (status=%d)",
+			   lock_status);
+		return -1;
+	}
+	status = start_sshd_unlocked();
+	return sshd_lifecycle_lock_finish(lock_fd, status, "start");
+}
+
+static int
+restart_sshd_unlocked(void)
 {
 	enum process_presence before_state;
 	enum process_presence stopped_state;
@@ -1622,7 +1684,7 @@ int restart_sshd(void)
 
 	stop_status = 0;
 	if (sshd_restart_requires_stop(before_state)) {
-		stop_status = stop_sshd();
+		stop_status = stop_sshd_unlocked();
 		if (stop_status != 0) {
 			logmessage(LOGNAME, "SSH restart aborted because the previous daemon did not stop (status=%d)",
 				   stop_status);
@@ -1673,7 +1735,7 @@ int restart_sshd(void)
 	 * exposed under an unverified ruleset. Stop and verify the postcondition.
 	 */
 	if (sshd_firewall_failure_requires_stop(firewall_status, after_state)) {
-		firewall_stop_status = stop_sshd();
+		firewall_stop_status = stop_sshd_unlocked();
 		firewall_stop_state = sshd_process_presence(&firewall_stop_scan_error);
 		if (firewall_stop_state == PROCESS_PRESENCE_ABSENT) {
 			after_state = PROCESS_PRESENCE_ABSENT;
@@ -1698,6 +1760,25 @@ int restart_sshd(void)
 		return -1;
 	}
 	return firewall_status;
+}
+
+int
+restart_sshd(void)
+{
+	int lock_fd, status;
+
+	lock_fd = sshd_lifecycle_lock_acquire();
+	if (lock_fd < 0) {
+		int lock_status = errno > 0 ? errno : EIO;
+
+		errno = lock_status;
+		logmessage(LOGNAME,
+			   "SSH restart refused: cannot acquire lifecycle lock (status=%d)",
+			   lock_status);
+		return -1;
+	}
+	status = restart_sshd_unlocked();
+	return sshd_lifecycle_lock_finish(lock_fd, status, "restart");
 }
 #endif
 

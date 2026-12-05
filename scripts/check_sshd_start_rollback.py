@@ -26,6 +26,8 @@ def body(source, signature):
 services = read("trunk/user/rc/src/services.c")
 workflow = read(".github/workflows/sshd-start-rollback.yml")
 test = read("trunk/user/rc/src/tests/sshd_daemon_policy.c")
+lock = read("trunk/user/rc/src/sshd_lifecycle_lock.h")
+lock_test = read("trunk/user/rc/src/tests/sshd_lifecycle_lock.c")
 policy = read("trunk/user/rc/src/sshd_daemon_policy.h")
 
 start = body(services, "start_sshd_with_mode(int sshd_mode)")
@@ -45,7 +47,7 @@ assert 'sshd_start_failure_recover(start_status, "retry")' in start
 # Binary inspection errors must remain UNKNOWN and must not be treated as absence.
 name_reader = body(services, "sshd_process_name_read(const char **process_name)")
 presence = body(services, "sshd_process_presence(int *scan_error)")
-stop = body(services, "stop_sshd(void)")
+stop = body(services, "stop_sshd_unlocked(void)")
 assert name_reader.count("check_if_file_exist_status(") == 2
 assert "sshd_process_name_status(" in name_reader
 assert "sshd_process_name_read(&process_name)" in presence
@@ -57,7 +59,8 @@ assert "sshd_process_name_status" in policy
 assert "test_checked_process_name_selection_fails_closed" in test
 
 # Recovery is targeted at the selected SSH daemon and followed by a fresh scan.
-assert "stop_sshd()" in recover
+assert "stop_sshd_unlocked()" in recover
+assert "stop_sshd()" not in recover
 assert "sshd_process_presence(&scan_error)" in recover
 assert "sshd_failed_start_preserve_running_state(after_stop)" in recover
 assert "errno = failure_errno;" in recover
@@ -65,14 +68,39 @@ assert "sshd_start_postcondition" in policy
 assert "test_detached_start_requires_running_child" in test
 assert "test_failed_start_rollback_reports_unconfirmed_absence" in test
 
+
+assert '#include "sshd_lifecycle_lock.h"' in services
+assert 'SSHD_LIFECYCLE_LOCK_FILE "/tmp/.sshd.lifecycle.lock"' in lock
+assert "O_NOFOLLOW | O_CLOEXEC" in lock
+assert "st.st_nlink != 1" in lock
+assert "fchmod(fd, S_IRUSR | S_IWUSR)" in lock
+finish = body(services, "sshd_lifecycle_lock_finish(int lock_fd, int status, const char *operation)")
+assert "sshd_lifecycle_lock_release(lock_fd)" in finish
+assert "cannot release lifecycle lock" in finish
+restart = body(services, "restart_sshd_unlocked(void)")
+assert restart.count("stop_sshd_unlocked()") == 2
+assert "stop_sshd()" not in restart
+for public, internal in (("start_sshd(void)", "start_sshd_unlocked()"), ("stop_sshd(void)", "stop_sshd_unlocked()"), ("restart_sshd(void)", "restart_sshd_unlocked()")):
+    public_body = body(services, public)
+    assert "sshd_lifecycle_lock_acquire()" in public_body
+    assert internal in public_body
+    assert "sshd_lifecycle_lock_finish(" in public_body
+for marker in ("test_rejects_symlink", "test_rejects_hard_link", "test_serializes_processes_and_reports_timeout", "sshd lifecycle lock regression: PASS"):
+    assert marker in lock_test
+
 for path in (
     ".github/workflows/sshd-start-rollback.yml",
     "trunk/user/rc/src/services.c",
+    "trunk/user/rc/src/sshd_lifecycle_lock.h",
+    "trunk/user/rc/src/tests/sshd_lifecycle_lock.c",
     "trunk/user/rc/src/sshd_daemon_policy.h",
     "trunk/user/rc/src/tests/sshd_daemon_policy.c",
     "scripts/check_sshd_start_rollback.py",
 ):
     assert workflow.count('"' + path + '"') >= 2, path
 assert "Compile and run SSH daemon policy regression" in workflow
+assert "Compile and run SSH lifecycle lock regression" in workflow
+assert "sshd_lifecycle_lock.c" in workflow
 assert "python3 scripts/check_sshd_start_rollback.py" in workflow
+print("SSHD lifecycle operations are cross-process serialized: PASS")
 print("SSHD detached startup timeout performs targeted rollback and rescan: PASS")

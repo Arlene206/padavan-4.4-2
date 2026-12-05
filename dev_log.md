@@ -1,3 +1,13 @@
+## 2026-12-05 UTC — Serialize SSH daemon RC lifecycle operations
+
+- Production trace found that public `start_sshd()`, `stop_sshd()` and `restart_sshd()` lacked a common process-shared lock, unlike telnetd. Concurrent RC instances could race duplicate daemon launch or split a restart's stop, readiness and firewall-reconciliation sequence.
+- Added `sshd_lifecycle_lock.h` using descriptor-held POSIX record locks, O_NOFOLLOW/CLOEXEC, regular-file/UID/single-link/private-mode checks, bounded acquisition and stable-inode release. All three public RC operations acquire once around the entire transaction.
+- Split internal stop/start/restart work into unlocked helpers; failed-start recovery and restart/firewall cleanup use `stop_sshd_unlocked()` while the outer lock remains held, avoiding same-process recursive fcntl locking.
+- Added an ASan/UBSan cross-process lock test (symlink/hard-link rejection, bounded contention/timeout and successful release), and extended the SSHD Actions source contract/workflow to verify wrappers and compile/run the new regression.
+- Parent exact SHA faa3eed788c896faf1af7dc0ab8b9581d0bb23f9: IAPP #47527026375, AI handoff #47527026409 and Process inventory #47527026341 PASS; Process lifecycle #47527026465 and XY-C1 #47527026360 were still running (Build in progress) at the previous poll. Current-slice SSHD/Process/AI/XY checks must be checked on the new exact SHA.
+
+---
+
 ## 2026-12-05 UTC — Clarify IAPP stale-lock recovery contract
 
 - Correct the IAPP lock comment: it previously claimed later invocations reclaimed abandoned owner locks, but automatic reclaim was deliberately removed after identifying a TOCTOU race. The owner PID is now only used to reject a live owner and verify release; stale-looking lock directories fail closed and are never automatically stolen.

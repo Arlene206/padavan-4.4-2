@@ -1,38 +1,36 @@
-# Current handoff — 2026-12-05 UTC (IAPP partial firewall rollback and FRP fixture sync)
+# Current handoff — 2026-12-05 UTC (SSH daemon RC lifecycle serialization)
 
 ## Repository state
 
-- Repository Arlene206/padavan-4.4-2; main before this documentation/comment correction: 275d0316e18448ac4a0a7572f0b7235a04f84f46.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged.
-- Startup recovery is complete. No local checkout/compiler; Git trees and exact-SHA Actions remain the validation path.
+- Repository Arlene206/padavan-4.4-2; parent main before this slice: faa3eed788c896faf1af7dc0ab8b9581d0bb23f9.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
+- Startup recovery is complete. No local checkout/compiler; validation is via exact-SHA GitHub Actions.
 
-## Latest exact validation
+## SSH daemon lifecycle race fixed in this slice
 
-- Exact 275d0316 IAPP daemon firewall lifecycle regression #47526660942 SUCCESS; this covers the partial TCP/UDP firewall-repair rollback regression.
-- Exact 275d0316 process lifecycle fail-closed regression #47526660951 and inventory artifact #47526660915 SUCCESS. AI handoff #47526660891, 802.1x #47526660904, MiniUPnP UDP #47526660901, select #47526660964 and NFQUEUE #47526660870 SUCCESS.
-- Exact 275d0316 XY-C1 firmware validation #47526660992 was still IN_PROGRESS at the last poll. Require Build XY-C1, TRX verification and artifact upload all SUCCESS before calling this tree L3-verified.
-- FRP fixture synchronization on 2f18561361dd83e5e9cb0eaa08d36d9945228cd2 passed exact FRP lifecycle run #47526486735. It fixes missing synthetic /proc/PID/stat files so wrong-config decoys are known mismatches, while missing stat remains UNKNOWN and never gets signalled.
+- `start_sshd()`, `stop_sshd()` and `restart_sshd()` previously had no shared lifecycle mutex. Independent RC processes could both observe ABSENT and launch competing daemon children, or interleave restart stop/readiness/firewall reconciliation with another stop/start.
+- Added a descriptor-held, process-shared POSIX record lock at `/tmp/.sshd.lifecycle.lock`. It rejects symlinks, non-regular files, foreign owners, hard links and permissive modes; lock contention waits boundedly then returns EBUSY. Stable lock inode is never unlinked.
+- All three public RC lifecycle entry points now hold this lock across their entire operation. Internal failure recovery and restart steps call unlocked helpers so they do not recursively acquire a process-associated fcntl lock.
+- Added ASan/UBSan cross-process lock regression for path integrity, serialization, timeout and release; expanded SSHD source contract and workflow to require every public operation to acquire/release the lock.
+- Exact SSHD lock/rollback, Process lifecycle, AI and XY-C1 checks for this commit are pending. Do not claim L3 until Build XY-C1, TRX verification and artifact upload pass on this exact source SHA.
 
-## IAPP lifecycle
+## Prior exact validation
 
-- `start_services_once()` dispatches iappd.sh restart; stop_services() dispatches iappd.sh stop. Exact IAPP lifecycle lock on e53d911 SUCCESS; stale-lock auto-reclamation was removed due TOCTOU risk and stale-looking lock paths now fail closed (status 75).
-- Exact 275d0316 adds transactional rollback when an already-running IAPP daemon's TCP firewall rule is newly added but UDP repair fails: only the rule created by that invocation is removed, the existing daemon is preserved, and the original error is returned. Its new regression passed in #47526660942.
-- THIS commit updates the stale lock comment to match actual fail-closed behavior; no production logic changes.
+- FRP generation-bound procfs fix + fixture correction: exact FRP lifecycle run #47526486735 SUCCESS on `2f18561361dd83e5e9cb0eaa08d36d9945228cd2`; Process inventory #47526486708 and AI handoff #47526486687 SUCCESS.
+- FRP exact-source XY-C1 #47526272638 SUCCESS after earlier poll; Build/TRX/artifact completed.
+- IAPP stale lock writer fix `e53d91194d77b3898ec741e351d55348fd104e1f`: lifecycle #47526055547 SUCCESS. IAPP firewall rollback and comment follow-up `275d0316...` / `faa3eed...`: exact IAPP lifecycle #47526660942 and #47527026375 SUCCESS.
+- Exact parent `faa3eed...`: AI handoff #47527026409, IAPP #47527026375 and Process inventory #47527026341 SUCCESS. Process lifecycle #47527026465 and XY-C1 #47527026360 were still IN_PROGRESS at last poll (Build XY-C1 in progress; TRX/artifact not yet reached).
 
-## Process errno work
+## First action for next session
 
-- e373158c → e1c1ccc6 → 72b80552 → 19ed8a0 → db523e4 preserves detailed procfs/PID-file errno through scanner, identity validation, lifecycle policy and callers. Exact Process/Inventory runs on db523e4 passed.
+1. Inspect exact-head SSHD lock/rollback regression; fix its first failing step without weakening path-integrity or cross-process serialization coverage.
+2. Poll exact Process lifecycle and XY-C1 for this SHA; verify Build, TRX and artifact.
+3. Continue a distinct caller-backed service race or runtime reliability defect; leave backup untouched.
 
-## Next task
+## Rules
 
-1. Check final status of exact 275d0316 XY-C1 #47526660992; require Build/TRX/artifact.
-2. Continue one distinct caller-backed reliability defect; don't repeat completed process inventory audits.
-3. Keep the frozen backup untouched and update this handoff after each atomic slice.
-
-## Rules and validation limits
-
-- Complete blobs → one tree → one commit → update main with force:false and expected_sha. No force push, branches, PRs, or backup changes.
-- PENDING is not PASS. Host Actions do not prove physical-router L4; L4 remains NOT VERIFIED.
+- Complete all blobs → one tree → one commit → advance main with `force:false` and `expected_sha`. Never force-push, branch, PR or mutate the backup.
+- PENDING is not PASS. Physical-router L4 remains NOT VERIFIED.
 
 ---
 # Cross-session execution mandate
