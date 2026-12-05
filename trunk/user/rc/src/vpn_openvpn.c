@@ -2576,6 +2576,13 @@ stop_openvpn_client(void)
 			   errno ? errno : EIO);
 		return status;
 	}
+	status = openvpn_client_secret_remove(CLIENT_ROOT_DIR "/secret");
+	if (status != 0) {
+		logmessage(CLIENT_LOG_NAME,
+			   "cannot durably remove stopped OpenVPN client credentials (errno=%d)",
+			   errno ? errno : EIO);
+		return status;
+	}
 	snprintf(vpnc_scr, sizeof(vpnc_scr), "%s/%s", CLIENT_ROOT_DIR, SCRIPT_OVPN_CLIENT);
 	if (unlink(vpnc_scr) != 0 && errno != ENOENT)
 		return -1;

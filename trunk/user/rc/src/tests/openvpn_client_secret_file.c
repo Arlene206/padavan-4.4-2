@@ -13,6 +13,26 @@ static unsigned int openvpn_secret_fsync_eintr_remaining;
 static unsigned int openvpn_secret_unlink_calls;
 static unsigned int openvpn_secret_unlink_eintr_remaining;
 static unsigned int openvpn_secret_unlink_eacces_remaining;
+static unsigned int openvpn_secret_unlinkat_calls;
+static unsigned int openvpn_secret_unlinkat_eintr_remaining;
+static unsigned int openvpn_secret_unlinkat_eacces_remaining;
+
+static int
+openvpn_secret_test_unlinkat(int directory_fd, const char *name, int flags)
+{
+	openvpn_secret_unlinkat_calls++;
+	if (openvpn_secret_unlinkat_eintr_remaining != 0) {
+		openvpn_secret_unlinkat_eintr_remaining--;
+		errno = EINTR;
+		return -1;
+	}
+	if (openvpn_secret_unlinkat_eacces_remaining != 0) {
+		openvpn_secret_unlinkat_eacces_remaining--;
+		errno = EACCES;
+		return -1;
+	}
+	return unlinkat(directory_fd, name, flags);
+}
 
 static int
 openvpn_secret_test_unlink(const char *path)
@@ -44,6 +64,8 @@ openvpn_secret_test_fsync(int fd)
 }
 
 #define CONFIG_FILE_SYNC_FSYNC(fd) openvpn_secret_test_fsync(fd)
+#define CONFIG_FILE_SYNC_UNLINKAT(directory_fd, name, flags) \
+	openvpn_secret_test_unlinkat((directory_fd), (name), (flags))
 #define OPENVPN_CLIENT_SECRET_UNLINK(path) openvpn_secret_test_unlink(path)
 #include "openvpn_client_secret_file.h"
 
@@ -271,6 +293,35 @@ main(void)
 	read_exact(victim, "preserve-victim\n");
 	read_exact(symlink_path, "new-user\nnew-pass\n");
 
+	/* Removing the final component must unlink a symlink, never its target. */
+	assert(unlink(symlink_path) == 0);
+	assert(symlink(victim, symlink_path) == 0);
+	errno = 0;
+	assert(openvpn_client_secret_remove(symlink_path) == 0);
+	assert(lstat(symlink_path, &after) != 0 && errno == ENOENT);
+	read_exact(victim, "preserve-victim\n");
+
+	/* A published credential is removed durably, retrying transient EINTR. */
+	openvpn_secret_unlinkat_calls = 0;
+	openvpn_secret_unlinkat_eintr_remaining = 2;
+	assert(openvpn_client_secret_remove(secret) == 0);
+	assert(openvpn_secret_unlinkat_calls == 3U);
+	errno = 0;
+	assert(access(secret, F_OK) != 0 && errno == ENOENT);
+	assert(openvpn_client_secret_remove(secret) == 0);
+
+	/* Do not hide permission errors or report success while a secret remains. */
+	assert(openvpn_client_secret_publish(secret, "remove-user", "remove-pass", &cleanup) == 0);
+	openvpn_secret_unlinkat_eacces_remaining = 1;
+	errno = 0;
+	assert(openvpn_client_secret_remove(secret) == -1);
+	assert(errno == EACCES);
+	assert(access(secret, F_OK) == 0);
+	assert(openvpn_client_secret_remove(secret) == 0);
+	openvpn_secret_unlinkat_eacces_remaining = 0;
+	errno = 0;
+	assert(access(secret, F_OK) != 0 && errno == ENOENT);
+
 	/* A failed rename leaves the old destination untouched and removes stage. */
 	assert(mkdir(blocked, 0700) == 0);
 	fp = fopen(sentinel, "w");
@@ -288,9 +339,11 @@ main(void)
 	assert(errno == EINVAL);
 
 	assert(umask(old_umask) == 0000);
-	assert(unlink(secret) == 0);
+	if (unlink(secret) != 0)
+		assert(errno == ENOENT);
 	assert(unlink(victim) == 0);
-	assert(unlink(symlink_path) == 0);
+	if (unlink(symlink_path) != 0)
+		assert(errno == ENOENT);
 	assert(unlink(sentinel) == 0);
 	assert(rmdir(blocked) == 0);
 	assert(rmdir(directory) == 0);

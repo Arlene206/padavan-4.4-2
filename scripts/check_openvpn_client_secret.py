@@ -218,6 +218,18 @@ ordered(stale_cleanup, [
     "config_file_unlink_staged_at(directory_fd, entry->d_name)",
     "config_file_sync_fd(directory_fd)",
 ], "stale private OpenVPN credential staging cleanup")
+secret_remove = body(helper, "openvpn_client_secret_remove(")
+ordered(secret_remove, [
+    "config_file_open_parent_dir(",
+    "config_file_unlink_staged_at(directory_fd, target_name)",
+    "config_file_sync_fd(directory_fd)",
+    "close(directory_fd)",
+], "durable OpenVPN published credential removal")
+assert "unlinkat removes a symlink itself" in secret_remove
+assert "openvpn_client_secret_remove(symlink_path) == 0" in test
+assert "openvpn_secret_unlinkat_eintr_remaining = 2" in test
+assert "openvpn_secret_unlinkat_eacces_remaining = 1" in test
+assert "access(secret, F_OK) == 0" in test
 assert "openvpn_client_secret_cleanup_stale(secret)" in test
 assert "secret.tmp.A1b2C3" in test
 assert "secret.tmp.D4e5F6" in test
@@ -230,6 +242,7 @@ ordered(client_stop, [
     "openvpn_stop_pidfile_process(CLIENT_PID_FILE)",
     "openvpn_tunif_stop(IFNAME_CLIENT_TUN)",
     "openvpn_client_secret_cleanup_stale(CLIENT_ROOT_DIR \"/secret\")",
+    "openvpn_client_secret_remove(CLIENT_ROOT_DIR \"/secret\")",
     "unlink(vpnc_scr)",
 ], "OpenVPN client credential cleanup after daemon stop")
 

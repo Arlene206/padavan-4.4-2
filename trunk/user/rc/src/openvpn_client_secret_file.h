@@ -194,6 +194,42 @@ failed:
 	return -1;
 }
 
+/* Remove the published credential after the client daemon has stopped. */
+static inline int
+openvpn_client_secret_remove(const char *secret_path)
+{
+	char target_name[PATH_MAX];
+	int directory_fd;
+	int saved_errno;
+
+	directory_fd = config_file_open_parent_dir(
+		secret_path, target_name, sizeof(target_name));
+	if (directory_fd < 0) {
+		if (errno == ENOENT)
+			return 0;
+		return -1;
+	}
+
+	/* unlinkat removes a symlink itself; it never follows the final component. */
+	if (config_file_unlink_staged_at(directory_fd, target_name) != 0)
+		goto failed;
+	if (config_file_sync_fd(directory_fd) != 0)
+		goto failed;
+	if (close(directory_fd) != 0) {
+		saved_errno = errno ? errno : EIO;
+		directory_fd = -1;
+		errno = saved_errno;
+		return -1;
+	}
+	return 0;
+
+failed:
+	saved_errno = errno ? errno : EIO;
+	(void)close(directory_fd);
+	errno = saved_errno;
+	return -1;
+}
+
 /* Publish credentials in a pinned, no-follow parent directory. */
 static inline int
 openvpn_client_secret_publish(const char *path, const char *username,
