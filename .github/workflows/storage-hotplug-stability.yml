@@ -1423,10 +1423,10 @@ jobs:
           assert storage_stop.index("firewall_status = restart_firewall();") < storage_stop.index("return stop_status;")
 
           restart_wrappers = (
-              ("int restart_dms(int force_rescan)", "restart_status = run_dms(force_rescan);"),
-              ("int restart_itunes(void)", "restart_status = run_itunes();"),
-              ("int restart_torrent(void)", "restart_status = run_torrent_with_start_state(&daemon_started);"),
-              ("int restart_aria(void)", "restart_status = run_aria_with_start_state(&daemon_started);"),
+              ("int restart_dms(int force_rescan)", "restart_status = run_dms_with_enable_state(force_rescan, service_enabled);"),
+              ("int restart_itunes(void)", "restart_status = run_itunes_with_enable_state(service_enabled);"),
+              ("int restart_torrent(void)", "restart_status = run_torrent_with_enable_state(&daemon_started, service_enabled);"),
+              ("int restart_aria(void)", "restart_status = run_aria_with_enable_state(&daemon_started, service_enabled);"),
           )
           for signature, start_call in restart_wrappers:
               restart_body = function_body(storage, signature)
@@ -1462,10 +1462,10 @@ jobs:
           assert "storage_service_failed_start_may_leave_daemon(presence)" in rollback
           assert "errno = start_errno > 0 ? start_errno : EIO;" in rollback
           for signature, daemon, stopper in (
-              ("run_dms(int force_rescan)", "minidlnad", "stop_dms_locked"),
-              ("run_itunes(void)", "mt-daapd", "stop_itunes_locked"),
-              ("run_torrent_with_start_state(int *started)", "transmission-daemon", "stop_torrent_locked"),
-              ("run_aria_with_start_state(int *started)", "aria2c", "stop_aria_locked"),
+              ("run_dms_with_enable_state(int force_rescan, int service_enabled)", "minidlnad", "stop_dms_locked"),
+              ("run_itunes_with_enable_state(int service_enabled)", "mt-daapd", "stop_itunes_locked"),
+              ("run_torrent_with_enable_state(int *started, int service_enabled)", "transmission-daemon", "stop_torrent_locked"),
+              ("run_aria_with_enable_state(int *started, int service_enabled)", "aria2c", "stop_aria_locked"),
           ):
               daemon_start = function_body(storage, signature)
               assert "errno = 0;" in daemon_start
@@ -1488,8 +1488,8 @@ jobs:
           assert "PROCESS_PRESENCE_UNKNOWN" in daemon_wait_policy
           assert "PROCESS_PRESENCE_ABSENT" in daemon_wait_policy
           for signature, daemon in (
-              ("run_dms(int force_rescan)", "minidlnad"),
-              ("run_itunes(void)", "mt-daapd"),
+              ("run_dms_with_enable_state(int force_rescan, int service_enabled)", "minidlnad"),
+              ("run_itunes_with_enable_state(int service_enabled)", "mt-daapd"),
           ):
               daemon_start = function_body(storage, signature)
               launch_ok = daemon_start.index("if (launch_status == 0)")
@@ -1510,8 +1510,8 @@ jobs:
           storage_media_publish = function_body(storage, "static int\nstorage_media_link_publish(")
           storage_media_parent = function_body(storage, "storage_media_link_parent_snapshot(")
           storage_media_destination = function_body(storage, "storage_media_link_destination_check(")
-          transmission_start = function_body(storage, "run_torrent_with_start_state(int *started)")
-          aria_start = function_body(storage, "run_aria_with_start_state(int *started)")
+          transmission_start = function_body(storage, "run_torrent_with_enable_state(int *started, int service_enabled)")
+          aria_start = function_body(storage, "run_aria_with_enable_state(int *started, int service_enabled)")
           for download_start in (transmission_start, aria_start):
               assert "storage_media_link_publish(dest_dir, link_path, 0)" in download_start
               assert "unlink(link_path)" not in download_start
@@ -1548,7 +1548,7 @@ jobs:
           assert "force_first_valid != 0 && force_first_valid != 1" in storage_media_publish
           assert "create_mp_link_status(dest_dir, staged_path, force_first_valid)" in storage_media_publish
           assert 'strcmp(link_path, "/mnt/transmission")' not in storage_media_publish
-          for media_signature in ("run_dms(int force_rescan)", "run_itunes(void)",
+          for media_signature in ("run_dms_with_enable_state(int force_rescan, int service_enabled)", "run_itunes_with_enable_state(int service_enabled)",
                                    "run_torrent_with_start_state(int *started)",
                                    "run_aria_with_start_state(int *started)"):
               media_start = function_body(storage, media_signature)
@@ -2398,29 +2398,28 @@ jobs:
           assert "PROCESS_PRESENCE_UNKNOWN" in ftp_test and "EACCES" in ftp_test
           assert "service_daemon_wait_for_stable_presence" in ftp_test
           for restart_name, stop_name, start_call_marker, operation in (
-              ("restart_dms", "stop_dms", "run_dms(force_rescan)", "DLNA"),
-              ("restart_itunes", "stop_itunes", "run_itunes()", "Firefly"),
-              ("restart_torrent", "stop_torrent", "run_torrent_with_start_state(&daemon_started)", "Transmission"),
-              ("restart_aria", "stop_aria", "run_aria_with_start_state(&daemon_started)", "Aria"),
+              ("restart_dms", "stop_dms", "run_dms_with_enable_state(force_rescan, service_enabled)", "DLNA"),
+              ("restart_itunes", "stop_itunes", "run_itunes_with_enable_state(service_enabled)", "Firefly"),
+              ("restart_torrent", "stop_torrent", "run_torrent_with_enable_state(&daemon_started, service_enabled)", "Transmission"),
+              ("restart_aria", "stop_aria", "run_aria_with_enable_state(&daemon_started, service_enabled)", "Aria"),
           ):
               restart_body = function_body(storage, restart_name + "(")
               lock_acquire = restart_body.index("storage_operation_lock_acquire(file_lock)")
+              enable_read = restart_body.index("storage_service_enabled_status(")
+              mount_inventory = restart_body.index('mount_status = storage_has_mounted_devices("restarting ' + operation + '")')
+              preflight = restart_body.index("storage_service_restart_preflight_status(")
+              preflight_failure = restart_body.index("if (preflight_status != 0)")
               stop_call = restart_body.index("stop_status = " + stop_name + "_locked()")
               stop_failure = restart_body.index("if (stop_status != 0)")
-              mount_inventory = restart_body.index('mount_status = storage_has_mounted_devices("restarting ' + operation + '")')
-              start_gate = restart_body.index("if (mount_status > 0)")
+              start_gate = restart_body.index("mount_status > 0")
               start_call = restart_body.index(start_call_marker)
               unlock = restart_body.index("file_unlock(storage_lock);")
-              assert lock_acquire < stop_call < stop_failure < mount_inventory < start_gate < start_call < unlock
-              assert restart_body.index("goto out;", stop_failure) < mount_inventory
-              assert "if (mount_status < 0)" in restart_body
+              assert lock_acquire < enable_read < mount_inventory < preflight < preflight_failure < stop_call
+              assert stop_call < stop_failure < start_gate < start_call < unlock
+              assert restart_body.index("goto out;", preflight_failure) < stop_call
+              assert "if (mount_status < 0)" not in restart_body
               assert restart_body.count("file_unlock(storage_lock);") == 1
-              if restart_name in ("restart_dms", "restart_itunes"):
-                  unknown_gate = restart_body.index("if (mount_status < 0)")
-                  assert restart_body.index("goto out;", unknown_gate) < start_gate
-              else:
-                  assert "else if (mount_status < 0)" in restart_body
-                  assert restart_body.index("else if (mount_status < 0)") > start_call
+              if restart_name in ("restart_torrent", "restart_aria"):
                   assert "storage_service_start_firewall_refresh_needed(" in restart_body
                   assert "daemon_started" in restart_body
                   assert "is_run_after != PROCESS_PRESENCE_ABSENT" in restart_body

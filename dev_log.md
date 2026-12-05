@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Preflight MiniDLNA restart and reuse checked enable snapshot
+
+- Parent main SHA: `9dd358f1576ffd95577c946dbdb18be228285c11`; this production slice is `THIS COMMIT`.
+- MiniDLNA's remaining restart path stopped minidlnad before checking mounted storage, then re-read `apps_dms` inside the post-stop startup helper. A transient mount/NVRAM failure could therefore take down a healthy media server.
+- Split `run_dms()` into a checked public wrapper and `run_dms_with_enable_state()`. `restart_dms()` now validates `apps_dms` and, when enabled, the complete mount inventory before stopping; it passes the same enable snapshot to startup and does not probe mounts again after stop.
+- Expanded the exact-string/storage host source contracts to cover DMS and the previously refactored Firefly/Transmission/Aria helpers. Updated the hotplug caller-graph contract to assert preflight-before-stop. Previous hotplug run #47465221776 passed all focused C/shell regressions but failed its source contract on stale expected startup-call names after helper extraction.
+- Exact-head storage, hotplug, FTP and XY-C1 validation is pending for this new production SHA. Parent XY-C1 run #47465221620 remained at Build XY-C1 at last poll. Hardware/router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Correct normalized FTP and storage runner source contracts
 
 - Parent main SHA: `944c6254610759dba599be38457d43df5928ea54`; checker correction is `THIS COMMIT`.

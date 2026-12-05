@@ -3459,10 +3459,10 @@ storage_rollback_failed_start(const char *apps_name, const char *daemon,
 	return start_status;
 }
 
-int run_dms(int force_rescan)
+static int
+run_dms_with_enable_state(int force_rescan, int service_enabled)
 {
 	int db_rescan_mode = 0;
-	int enable_status;
 	int mac_status;
 	int process_state;
 	int process_error;
@@ -3474,7 +3474,6 @@ int run_dms(int force_rescan)
 	int link_status;
 	unsigned char mac_bin[ETHER_ADDR_LEN] = {0};
 	char mac_str[16];
-	char apps_enabled[8] = {0};
 	char mac_address[32] = {0};
 	char *apps_name = "Media Server";
 	char *link_path = "/mnt/minidlna";
@@ -3488,14 +3487,7 @@ int run_dms(int force_rescan)
 		NULL
 	};
 
-	enable_status = storage_read_string_status(
-		"apps_dms", apps_enabled, sizeof(apps_enabled));
-	if (enable_status != 0) {
-		logmessage("minidlna", "cannot read service enable flag; refusing startup (status=%d)",
-			   enable_status);
-		return enable_status;
-	}
-	if (strcmp(apps_enabled, "1") != 0)
+	if (!service_enabled)
 		return 0;
 
 	process_state = is_dms_run();
@@ -3598,9 +3590,26 @@ int run_dms(int force_rescan)
 	return 0;
 }
 
+int
+run_dms(int force_rescan)
+{
+	int service_enabled;
+	int enable_status = storage_service_enabled_status(
+		"apps_dms", "MiniDLNA", &service_enabled);
+
+	if (enable_status != 0) {
+		logmessage("minidlna", "cannot read service enable flag; refusing startup (status=%d)",
+			   enable_status);
+		errno = enable_status;
+		return enable_status;
+	}
+	return run_dms_with_enable_state(force_rescan, service_enabled);
+}
+
 int restart_dms(int force_rescan)
 {
-	int storage_lock, stop_status, mount_status;
+	int storage_lock, stop_status, mount_status = 0;
+	int service_enabled = 0, enable_status, mount_errno = 0, preflight_status;
 	int restart_status = 0;
 
 	/* Serialize media-server restart with hotplug and safe storage removal. */
@@ -3610,6 +3619,28 @@ int restart_dms(int force_rescan)
 		return errno ? errno : EIO;
 	}
 
+	/*
+	 * Preserve the running DLNA daemon if its enable flag or mounted-storage
+	 * inventory cannot be checked before restart side effects.
+	 */
+	enable_status = storage_service_enabled_status(
+		"apps_dms", "MiniDLNA", &service_enabled);
+	if (enable_status == 0 && service_enabled) {
+		errno = 0;
+		mount_status = storage_has_mounted_devices("restarting DLNA");
+		mount_errno = errno;
+	}
+	preflight_status = storage_service_restart_preflight_status(
+		enable_status, mount_status, mount_errno);
+	if (preflight_status != 0) {
+		logmessage("MiniDLNA",
+			   "restart preflight failed; preserving current daemon (status=%d)",
+			   preflight_status);
+		errno = preflight_status;
+		restart_status = preflight_status;
+		goto out;
+	}
+
 	stop_status = stop_dms_locked();
 	if (stop_status != 0) {
 		logmessage("MiniDLNA", "restart aborted because the existing daemon did not stop");
@@ -3617,14 +3648,8 @@ int restart_dms(int force_rescan)
 		goto out;
 	}
 
-	mount_status = storage_has_mounted_devices("restarting DLNA");
-	if (mount_status < 0) {
-		logmessage("MiniDLNA", "restart aborted because mounted storage state is unknown");
-		restart_status = errno ? errno : EIO;
-		goto out;
-	}
-	if (mount_status > 0)
-		restart_status = run_dms(force_rescan);
+	if (service_enabled && mount_status > 0)
+		restart_status = run_dms_with_enable_state(force_rescan, service_enabled);
 
 out:
 	file_unlock(storage_lock);

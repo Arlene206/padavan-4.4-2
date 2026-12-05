@@ -65,7 +65,9 @@ jobs:
           # These lower-level runners consume a checked enable snapshot;
           # their public wrappers perform the one fallible NVRAM read.
           for signature, service, process_probe, support_probe, link_mutation in (
-              ("run_itunes_with_enable_state(int service_enabled)", "itunes", "process_state=is_itunes_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)"),
+              ("run_dms_with_enable_state(int force_rescan, int service_enabled)", "dms", "process_state=is_dms_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)"),
+              ("run_dms_with_enable_state(int force_rescan, int service_enabled)",
+                            "run_itunes_with_enable_state(int service_enabled)", "itunes", "process_state=is_itunes_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)"),
               ("run_torrent_with_enable_state(int *started, int service_enabled)", "torrent", "process_state=is_torrent_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)"),
               ("run_aria_with_enable_state(int *started, int service_enabled)", "aria", "process_state=is_aria_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)"),
           ):
@@ -148,6 +150,20 @@ jobs:
                          "storage_service_restart_preflight_status(0, -1, ENODEV)",
                          "storage_service_restart_preflight_status(0, -1, 0)"):
               assert marker in test
+
+          # MiniDLNA restart must reuse a checked enable/mount snapshot too.
+          dms_restart = body(source, "restart_dms(int force_rescan)")
+          dms_compact = "".join(dms_restart.split())
+          assert 'storage_service_enabled_status("apps_dms"' in dms_compact
+          assert "storage_service_restart_preflight_status(" in dms_compact
+          assert dms_compact.index('storage_service_enabled_status("apps_dms"') < dms_compact.index("storage_has_mounted_devices(") < dms_compact.index("storage_service_restart_preflight_status(") < dms_compact.index("stop_dms_locked()")
+          assert dms_compact.index("stop_dms_locked()") < dms_compact.index("run_dms_with_enable_state(force_rescan,service_enabled)")
+          dms_runner = body(source, "run_dms_with_enable_state(int force_rescan, int service_enabled)")
+          assert "storage_service_enabled_status(" not in dms_runner
+          assert "if (!service_enabled)" in dms_runner
+          dms_wrapper = body(source, "int run_dms(int force_rescan)")
+          assert 'storage_service_enabled_status("apps_dms"' in "".join(dms_wrapper.split())
+          assert "run_dms_with_enable_state(force_rescan, service_enabled)" in "".join(dms_wrapper.split())
 
           # Firefly has the same stop-before-enable-read failure mode.
           firefly_restart = body(source, "restart_itunes(void)")
