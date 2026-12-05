@@ -142,10 +142,6 @@ vpn_server_config_int_status(int read_status, int read_errno,
 }
 
 /*
- * Two authenticated PPP peers must not be assigned the same static remote
- * host address. Zero intentionally means dynamic assignment and may repeat.
- */
-/*
  * A configured VPN ACL username must identify one client unambiguously.
  * OpenVPN uses it as a CCD filename; PPP uses it as a CHAP identity. The UI
  * checks duplicates, but NVRAM can be edited independently of that form.
@@ -169,6 +165,10 @@ vpn_server_acl_usernames_unique(const char *const *usernames,
         return 0;
 }
 
+/*
+ * Two authenticated PPP peers must not be assigned the same static remote
+ * host address. Zero intentionally means dynamic assignment and may repeat.
+ */
 static inline int
 vpn_server_acl_static_addresses_unique(const unsigned int *addresses,
 				       size_t count, size_t maximum_count)
