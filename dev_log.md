@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Correct checked-start helper delegation syntax
+
+- Parent main SHA: `64acf9139ec14247fcfc4ae1ef4ba94e4e1affdf`; correction commit is `THIS COMMIT`.
+- Follow-up review caught malformed C call expressions in the new run_torrent_with_start_state() / run_aria_with_start_state() wrappers: the helper declaration text had been emitted in the call site. Replaced them with ordinary argument calls to the already-defined checked-snapshot helpers.
+- This is a compiler-blocking correction to the preceding Transmission/Aria preflight change. Exact-head GNU89/ASan/UBSan and XY-C1 Actions must validate this correction; do not reuse the parent run. Hardware/router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Preflight Transmission and Aria restarts before stopping live daemons
 
 - Parent main SHA: `cf0fccb218b1af3b24f195a9209594648cdff986`; source change is `THIS COMMIT`.

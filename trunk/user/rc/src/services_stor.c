@@ -4160,7 +4160,7 @@ run_torrent_with_start_state(int *started)
 
 	if (enable_status != 0)
 		return enable_status;
-	return run_torrent_with_enable_state(int *started, int service_enabled) (started, service_enabled);
+	return run_torrent_with_enable_state(started, service_enabled);
 }
 
 int run_torrent(void)
@@ -4387,7 +4387,7 @@ run_aria_with_start_state(int *started)
 
 	if (enable_status != 0)
 		return enable_status;
-	return run_aria_with_enable_state(int *started, int service_enabled) (started, service_enabled);
+	return run_aria_with_enable_state(started, service_enabled);
 }
 
 int run_aria(void)
