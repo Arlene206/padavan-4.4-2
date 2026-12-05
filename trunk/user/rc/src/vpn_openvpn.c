@@ -39,6 +39,7 @@
 #include "vpn_server_lease_lock.h"
 #include <process_inventory.h>
 #include "openvpn_process_stop_policy.h"
+#include "openvpn_interface_presence_policy.h"
 #include "firmware_update_vpn_service.h"
 #include "detached_daemon_start_policy.h"
 #include "service_wait_policy.h"
@@ -1570,87 +1571,86 @@ openvpn_create_client_conf(const char *conf_file,
 }
 
 static int
+openvpn_interface_presence_read(const char *ifname, int *present)
+{
+	int ifindex, probe_errno, status;
+	if (!present) { errno=EINVAL; return EINVAL; }
+	*present=0;
+	if (!ifname || !ifname[0]) { errno=EINVAL; return EINVAL; }
+	errno=0;
+	ifindex=get_interface_index(ifname);
+	probe_errno=errno;
+	status=openvpn_interface_presence_status(ifindex,probe_errno,present);
+	if(status!=0) { errno=status; return status; }
+	errno=0;
+	return 0;
+}
+static int
 openvpn_tapif_start(const char *ifname, int is_server, int insert_to_bridge,
 		    int *interface_created)
 {
-	int created = 0;
-	int status;
-
-	if (!interface_created) {
-		errno = EINVAL;
-		return -1;
-	}
-	*interface_created = 0;
-	if (!is_interface_exist(ifname)) {
-		status = doSystem("%s %s --dev %s", OPENVPN_EXE, "--mktun", ifname);
-		if (status != 0)
-			return status;
-		created = 1;
+	int created=0, status, present, probe_status;
+	if (!interface_created) { errno=EINVAL; return -1; }
+	*interface_created=0;
+	probe_status=openvpn_interface_presence_read(ifname,&present);
+	if(probe_status!=0) return probe_status;
+	if(!present) {
+		status=doSystem("%s %s --dev %s",OPENVPN_EXE,"--mktun",ifname);
+		if(status!=0) return status;
+		created=1;
 	}
 	/* Expose ownership even if a later ifconfig step fails. */
-	*interface_created = created;
-
-	if (insert_to_bridge)
-		br_add_del_if(IFNAME_BR, ifname, 1);
-	status = doSystem("ifconfig %s %s %s", ifname, "0.0.0.0", "promisc up");
-	if (status != 0) {
+	*interface_created=created;
+	if(insert_to_bridge) br_add_del_if(IFNAME_BR,ifname,1);
+	status=doSystem("ifconfig %s %s %s",ifname,"0.0.0.0","promisc up");
+	if(status!=0) {
 		/* Keep any newly-created device/bridge membership until the caller
 		 * confirms two complete process-inventory scans show ABSENT. */
 		return status;
 	}
-	set_vpn_balancing(ifname, is_server);
+	set_vpn_balancing(ifname,is_server);
 	return 0;
 }
-
 static int
 openvpn_tapif_stop(const char *ifname)
 {
-	int status;
-
-	if (!is_interface_exist(ifname))
-		return 0;
-	status = ifconfig(ifname, 0, NULL, NULL);
-	if (status != 0)
-		return status;
-	br_add_del_if(IFNAME_BR, ifname, 0);
-	return doSystem("%s %s --dev %s", OPENVPN_EXE, "--rmtun", ifname);
+	int status,present,probe_status;
+	probe_status=openvpn_interface_presence_read(ifname,&present);
+	if(probe_status!=0) return probe_status;
+	if(!present) return 0;
+	status=ifconfig(ifname,0,NULL,NULL);
+	if(status!=0) return status;
+	br_add_del_if(IFNAME_BR,ifname,0);
+	return doSystem("%s %s --dev %s",OPENVPN_EXE,"--rmtun",ifname);
 }
-
 static int
 openvpn_tunif_start(const char *ifname, int is_server, int *interface_created)
 {
-	int created = 0;
-	int status;
-
-	if (!interface_created) {
-		errno = EINVAL;
-		return -1;
+	int created=0,status,present,probe_status;
+	if(!interface_created) { errno=EINVAL; return -1; }
+	*interface_created=0;
+	probe_status=openvpn_interface_presence_read(ifname,&present);
+	if(probe_status!=0) return probe_status;
+	if(!present) {
+		status=doSystem("%s %s --dev %s",OPENVPN_EXE,"--mktun",ifname);
+		if(status!=0) return status;
+		created=1;
 	}
-	*interface_created = 0;
-	if (!is_interface_exist(ifname)) {
-		status = doSystem("%s %s --dev %s", OPENVPN_EXE, "--mktun", ifname);
-		if (status != 0)
-			return status;
-		created = 1;
-	}
-	*interface_created = created;
-	set_vpn_balancing(ifname, is_server);
+	*interface_created=created;
+	set_vpn_balancing(ifname,is_server);
 	return 0;
 }
-
 static int
 openvpn_tunif_stop(const char *ifname)
 {
-	int status;
-
-	if (!is_interface_exist(ifname))
-		return 0;
-	status = ifconfig(ifname, 0, NULL, NULL);
-	if (status != 0)
-		return status;
-	return doSystem("%s %s --dev %s", OPENVPN_EXE, "--rmtun", ifname);
+	int status,present,probe_status;
+	probe_status=openvpn_interface_presence_read(ifname,&present);
+	if(probe_status!=0) return probe_status;
+	if(!present) return 0;
+	status=ifconfig(ifname,0,NULL,NULL);
+	if(status!=0) return status;
+	return doSystem("%s %s --dev %s",OPENVPN_EXE,"--rmtun",ifname);
 }
-
 /* Map the numeric OpenVPN writepid value to a complete, current process
  * identity before any signal. This prevents a stale PID from reaching a
  * recycled process with a different start_time or argv identity. */

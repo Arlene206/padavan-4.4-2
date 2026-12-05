@@ -823,6 +823,13 @@ for p in ("trunk/user/rc/src/vpn_server.c","trunk/user/rc/src/vpn_openvpn.c",
     require(p in workflow,f"workflow path filter missing {p}")
 push_paths=workflow.split("  push:",1)[1].split("  pull_request:",1)[0]
 pull_paths=workflow.split("  pull_request:",1)[1].split("  workflow_dispatch:",1)[0]
+for path in ("trunk/user/rc/src/openvpn_interface_presence_policy.h",
+             "trunk/user/rc/src/tests/openvpn_interface_presence_policy.c"):
+    require(push_paths.count("      - '" + path + "'") == 1 and
+            pull_paths.count("      - '" + path + "'") == 1,
+            "VPN workflow must track OpenVPN TUN/TAP policy dependency: " + path)
+require("Compile and run OpenVPN TUN/TAP interface presence policy regression" in workflow,
+        "VPN workflow must execute TUN/TAP presence regression")
 firewall_consumer_filter="      - 'trunk/user/rc/src/firewall_ex.c'"
 require(push_paths.count(firewall_consumer_filter) == 1 and
         pull_paths.count(firewall_consumer_filter) == 1,
@@ -1629,6 +1636,8 @@ require("restore_dns_from_vpnc()" not in client_restart,
 openvpn=read("trunk/user/rc/src/vpn_openvpn.c")
 openvpn_stop_policy=read("trunk/user/rc/src/openvpn_process_stop_policy.h")
 openvpn_stop_test=read("trunk/user/rc/src/tests/openvpn_process_stop_policy.c")
+openvpn_presence_policy=read("trunk/user/rc/src/openvpn_interface_presence_policy.h")
+openvpn_presence_test=read("trunk/user/rc/src/tests/openvpn_interface_presence_policy.c")
 require('#include "openvpn_process_stop_policy.h"' in openvpn,
         "OpenVPN process stop policy header is not integrated")
 pid_identity=body(openvpn,"static enum process_presence\nopenvpn_read_process_identity")
@@ -1659,32 +1668,36 @@ ordered(stop_process,["openvpn_read_process_identity(pidfile, &identity)",
     "openvpn_wait_process_stopped(&identity)"],"OpenVPN bounded stop escalation")
 require("ETIMEDOUT" in openvpn and "process_identity_validate(\"openvpn\", identity)" in openvpn,
         "OpenVPN stop must wait for a verified process exit")
+require('#include "openvpn_interface_presence_policy.h"' in openvpn,
+        "OpenVPN TUN/TAP presence policy header missing from production source")
+for token in ("ifindex > 0","ifindex == 0","probe_errno == ENODEV || probe_errno == ENXIO"):
+    require(token in openvpn_presence_policy, "OpenVPN presence policy tri-state mapping missing")
+for token in ("test_existing_interface_stays_present","test_enodev_and_enxio_are_confirmed_absence",
+              "test_permission_and_io_errors_fail_closed","test_zero_index_and_errno_less_failure_are_unknown",
+              "test_missing_output_is_rejected"):
+    require(token in openvpn_presence_test and token+"();" in openvpn_presence_test,
+            "OpenVPN interface presence regression missing "+token)
+presence_reader=body(openvpn,"static int\nopenvpn_interface_presence_read")
+ordered(presence_reader,["get_interface_index(ifname)","probe_errno = errno;",
+    "openvpn_interface_presence_status(ifindex,probe_errno,present)","if(status!=0)",
+    "errno=status;","return status;"],"OpenVPN checked interface-index reader")
 tap_start=body(openvpn,"static int\nopenvpn_tapif_start")
-ordered(tap_start,[
-    "if (!interface_created)",
-    "*interface_created = 0;",
-    'doSystem("%s %s --dev %s", OPENVPN_EXE, "--mktun", ifname)',
-    "if (status != 0)",
-    "created = 1;",
-    "*interface_created = created;",
-    "if (insert_to_bridge)",
-    "br_add_del_if(IFNAME_BR, ifname, 1)",
-    'doSystem("ifconfig %s %s %s", ifname, "0.0.0.0", "promisc up")',
-    "if (status != 0)",
-    "return status;",
-    "set_vpn_balancing(ifname, is_server)",
-], "OpenVPN TAP setup with deferred, ownership-gated rollback")
 tun_start=body(openvpn,"static int\nopenvpn_tunif_start")
-require("*interface_created = created;" in tap_start and
-        tap_start.index("*interface_created = created;") <
-        tap_start.index('doSystem("ifconfig %s %s %s"') and
-        '"--rmtun"' not in tap_start and
-        "br_add_del_if(IFNAME_BR, ifname, 0)" not in tap_start,
-        "TAP setup failure must defer destructive cleanup to the process-inventory-gated caller")
-require('doSystem("%s %s --dev %s", OPENVPN_EXE, "--mktun", ifname)' in tun_start and
-        "if (status != 0)" in tun_start and
-        "set_vpn_balancing(ifname, is_server)" in tun_start,
-        "OpenVPN TUN creation failure must be returned before balancing")
+for label,fn in (("TAP",tap_start),("TUN",tun_start)):
+    ordered(fn,["openvpn_interface_presence_read(ifname,&present)",
+        "if(probe_status!=0)","return probe_status;","if(!present)",
+        'doSystem("%s %s --dev %s",OPENVPN_EXE,"--mktun",ifname)',
+        "if(status!=0)","created=1;","*interface_created=created;"],
+        "OpenVPN "+label+" create only after confirmed absence")
+    require("is_interface_exist(" not in fn,"OpenVPN "+label+" startup still uses lossy probe")
+tap_stop=body(openvpn,"static int\nopenvpn_tapif_stop")
+tun_stop=body(openvpn,"static int\nopenvpn_tunif_stop")
+for label,fn in (("TAP",tap_stop),("TUN",tun_stop)):
+    ordered(fn,["openvpn_interface_presence_read(ifname,&present)",
+        "if(probe_status!=0)","return probe_status;","if(!present)","return 0;",
+        "ifconfig(ifname,0,NULL,NULL)","if(status!=0)","return status;"],
+        "OpenVPN "+label+" stop skips only confirmed absence")
+    require("is_interface_exist(" not in fn,"OpenVPN "+label+" stop still uses lossy probe")
 for signature,label in (("int\nstart_openvpn_server(void)","server"),
                          ("int\nstart_openvpn_client(void)","client")):
     start_fn=body(openvpn,signature)
@@ -1747,7 +1760,9 @@ for path in ("trunk/user/rc/src/l2tp_config_file.h",
              "trunk/user/rc/src/openvpn_script_link.h",
              "trunk/user/rc/src/openvpn_start_rollback_policy.h",
              "trunk/user/openvpn/openvpn-cert.sh",
-             "trunk/user/rc/src/openvpn_process_stop_policy.h"):
+             "trunk/user/rc/src/openvpn_process_stop_policy.h",
+             "trunk/user/rc/src/openvpn_interface_presence_policy.h",
+             "trunk/user/rc/src/tests/openvpn_interface_presence_policy.c"):
     require(xy_workflow.count('      - "{}"'.format(path)) == 1,
             f"XY-C1 firmware workflow must rebuild OpenVPN source dependency: {path}")
 vpn_server_stop=body(vpn,"static int\nstop_vpn_server_locked(void)")
