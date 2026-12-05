@@ -43,7 +43,7 @@ jobs:
           policy = Path("trunk/user/shared/src/interface_irq_errno_policy.h").read_text()
           test = Path("trunk/user/shared/src/tests/interface_irq_errno_policy.c").read_text()
 
-          start = source.rindex("\\nget_interface_irq(")
+          start = source.rindex("get_interface_irq(const char *ifname)")
           brace = source.index("{", start)
           depth = 0
           end = None

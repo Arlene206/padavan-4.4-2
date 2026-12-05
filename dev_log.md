@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Anchor interface IRQ source contract to function signature
+
+- Review of the new interface IRQ workflow found its source locator encoded a literal backslash-n instead of a newline, so it could fail before evaluating the production function.
+- Replaced the locator with the exact C function signature; errno save/close/restore ordering assertions remain unchanged. The GNU89/ASan/UBSan helper regression passed locally.
+- Parent main: `1d2def82d4042fefb552fde5573c6a7568a342cc`. The corrected focused regression and XY-C1 integration checks require exact-head Actions; firmware L3 is not claimed.
+
+---
+
 ## 2026-12-05 UTC — Preserve primary interface IRQ errors across socket cleanup
 
 - `get_interface_irq()` returned `-1` after a bad interface-name copy or failed `SIOCGIFMAP`, but did not save the primary `errno` before closing its socket. A failing `close()` could replace the original validation/ioctl error.

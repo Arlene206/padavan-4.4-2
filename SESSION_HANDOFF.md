@@ -1,39 +1,32 @@
-# Current handoff — 2026-12-05 UTC (interface IRQ errno preservation)
+# Current handoff — 2026-12-05 UTC (interface IRQ errno contract locator follow-up)
 
 ## Current repository state
 
-- Parent `main` SHA: `7863b18f9d92e955f3ee5cbee4336b07687c6bd5`. This atomic checkpoint fixes a real errno-masking defect in `get_interface_irq()`, adds its host regression and exact source contract, and adds the production header/test to both XY-C1 path filters. Fetch live main before subsequent writes.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Startup recovery and branch checks were already completed once for this continuous-development session. Do not repeat bootstrap or re-audit completed slices.
-- All writes remain main-only complete-tree atomic commits; update main only with `force:false` and exact `expected_sha`. Never force-push, create branches/PRs, rewrite history or modify the frozen backup.
+- Parent main: `1d2def82d4042fefb552fde5573c6a7568a342cc`; prior source fix is `1d2def82d4042fefb552fde5573c6a7568a342cc`. This atomic checkpoint fixes the new workflow's function locator. Fetch live main before subsequent writes.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched and read-only.
+- Startup restoration was completed once. Continue main-only atomic commits with non-forced exact-SHA CAS; no branches, PRs or force pushes.
 
-## Recent current-main validation
+## Active source and validation
 
-- The ifconfig IPv4 input slice was introduced at `390d84339b2fab7c2b97a266e8d84c22868b4d10`. Its source had a malformed socket-expression insertion. Commit `4d95cbd9890334e55520ad103f9d99d1a51c009c` restored the socket assignment and moved preflight checks before socket creation.
-- The exact ifconfig workflow on `4d95...` (#47572203936) **FAILED** only in its static source-contract step; policy compile/regression passed. The checker had a double-escaped raw regex. Commit `7863b18f9d92e955f3ee5cbee4336b07687c6bd5` changed function discovery to use the source definition anchor, avoiding that regex issue.
-- On parent `7863...`, ifconfig workflow #47572285851 was **IN_PROGRESS**; AI handoff documentation contract #47572285727 was **IN_PROGRESS**; workflow-size guard #47572285767 **PASS**. The older XY-C1 run #47572203942 belonged to source SHA `4d95...`, not parent `7863...`; it is not an exact-parent PASS.
-
-## Current source slice
-
-- `get_interface_irq()` saved no error before `close(sockfd)` on either the interface-name copy failure or `SIOCGIFMAP` failure path. A failing close could overwrite the real primary error.
-- Both error paths now capture errno before cleanup and restore it after close; a missing errno is normalized to `EIO`. Successful IRQ values, including zero, are unchanged.
-- Added `interface_irq_errno_policy.h`, a GNU89/`-Werror` ASan/UBSan unit regression, and an exact production source-order workflow. The local policy compile/runtime regression passed. The policy header and test are included in both XY-C1 production input filters.
+- `get_interface_irq()` now preserves the `copy_ifname()`/`SIOCGIFMAP` error across socket close, with `EIO` fallback if errno is missing. The helper's GNU89/`-Werror` ASan/UBSan regression passed locally.
+- Commit `1d2def82d4042fefb552fde5573c6a7568a342cc` added the policy, regression and workflow, but review caught a double-escaped newline in its source locator. This commit anchors the check on the exact C function signature and retains the original ordering assertions.
+- Parent `7863b18f9d92e955f3ee5cbee4336b07687c6bd5` ifconfig IPv4 workflow #47572285851 completed **SUCCESS**. The earlier failure on `4d95...` (#47572203936) was its first static locator; that checker was revised in `7863...`.
+- XY-C1 #47572203942 belongs to `4d95...`, not the then-current parent. It is not an exact-head PASS.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect the exact-head `interface-irq-errno`, `ifconfig-ipv4-input`, handoff-documentation and XY-C1 runs. Verify each run's `head_sha` matches the relevant commit before interpreting its result.
-2. Fix any failing step at its real source; the previous ifconfig checker failure was double-escaped regex and the latest checker revision is still awaiting its exact-head result.
-3. For XY-C1, require Build XY-C1, TRX verification and artifact upload all PASS on the same exact SHA before recording firmware L3.
-4. Continue with a distinct caller-backed production defect while workflows are pending. Do not repeat the completed MAC parser, WAN counter, sysinfo, interface output, wireless mode, process inventory or RAETH LAN IPv4 parser slices without a new failing regression.
+1. Fetch live main; inspect the interface IRQ workflow, ifconfig workflow and XY-C1 runs with exact matching head SHA.
+2. Verify the corrected interface IRQ source-contract step passes. For L3, require Build XY-C1, TRX verification and artifact upload all PASS on one exact SHA.
+3. Continue with a distinct caller-backed production defect while workflows are pending. Do not repeat completed parser, process lifecycle, interface-output or RAETH LAN parser slices without a new failing regression.
 
 ## Verification boundary
 
-- Local policy regression is host-side L2 evidence only. Exact-head Actions are required to confirm integrated tests and firmware build.
-- No physical router runtime or target IRQ behavior was tested. Hardware L4 remains **NOT VERIFIED**.
+- The policy helper regression is host-side L2 evidence only. Exact-head Actions are required for integrated validation.
+- Physical router runtime and target IRQ behavior have not been tested. Hardware L4 remains **NOT VERIFIED**.
 
 ## Mandatory handoff checkpoint
 
-Before context exhaustion, inspect live repository state, exact-head Actions, active task, validation limits and the precise first action for the next session. If these facts remain accurate, make no no-op documentation commit.
+Before context exhaustion, inspect current main, exact-head Actions, active task and the precise next action. Avoid no-op documentation commits.
 
 ---
 

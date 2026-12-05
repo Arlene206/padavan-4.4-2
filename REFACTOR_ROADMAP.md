@@ -1,3 +1,10 @@
+## 2026-12-05 — Fix interface IRQ source-contract locator
+
+- The interface IRQ source contract initially searched for an escaped newline literal rather than the C function name. It now anchors on `get_interface_irq(const char *ifname)` and retains the errno save/close/restore ordering checks.
+- GNU89/`-Werror` ASan/UBSan policy runtime passed locally. Exact-head focused regression and XY-C1 Build/TRX/artifact checks remain pending.
+
+---
+
 ## 2026-12-05 — Preserve interface IRQ errno across socket cleanup
 
 - `get_interface_irq()` did not preserve the primary `copy_ifname()` or `SIOCGIFMAP` failure across `close(sockfd)`; a close error could mask the actual interface-query failure.
