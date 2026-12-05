@@ -83,6 +83,7 @@
 
 static int apply_cgi_group(webs_t wp, int sid, struct variable *var, const char *groupName, int flag);
 static int httpd_nvram_set_status(const char *name, const char *value);
+static int httpd_nvram_set_temp_status(const char *name, const char *value);
 static int httpd_nvram_get_int_status(const char *name, int default_value, int *value);
 static int httpd_nvram_set_int_temp_status(const char *name, int value);
 static int httpd_nvram_unset_status(const char *name);
@@ -252,6 +253,7 @@ sys_script(char *name)
 {
 	char scmd[64];
 	int u2ec_fifo;
+	int fifo_result, fifo_errno;
 	int pidfile_signal_status;
 	int pidfile_signal_errno;
 #if defined(USE_IPV6)
@@ -312,28 +314,50 @@ sys_script(char *name)
 				       pidfile_signal_errno ? pidfile_signal_errno : EIO);
 		}
 	}
-	else if (!strcmp(name, "mfp_requeue")) 
+	else if (!strcmp(name, "mfp_requeue"))
 	{
 		fill_login_ip(s_addr, sizeof(s_addr));
-		
-		nvram_set_temp("mfp_ip_requeue", s_addr);
+		if (httpd_nvram_set_temp_status("mfp_ip_requeue", s_addr) != 0)
+			return;
+
 		u2ec_fifo = open("/var/u2ec_fifo", O_WRONLY|O_NONBLOCK);
-		if (u2ec_fifo >= 0)
-		{
-			write(u2ec_fifo, "q", 1);
+		if (u2ec_fifo >= 0) {
+			errno = 0;
+			fifo_result = write(u2ec_fifo, "q", 1);
+			fifo_errno = errno;
+			if (fifo_result != 1)
+				syslog(LOG_WARNING,
+				       "HTTPD MFP requeue notification failed (errno=%d)",
+				       fifo_errno ? fifo_errno : EIO);
 			close(u2ec_fifo);
+		} else {
+			fifo_errno = errno;
+			syslog(LOG_WARNING,
+			       "HTTPD MFP requeue FIFO unavailable (errno=%d)",
+				       fifo_errno ? fifo_errno : EIO);
 		}
 	}
-	else if (!strcmp(name, "mfp_monopolize")) 
+	else if (!strcmp(name, "mfp_monopolize"))
 	{
 		fill_login_ip(s_addr, sizeof(s_addr));
-		
-		nvram_set_temp("mfp_ip_monopoly", s_addr);
+		if (httpd_nvram_set_temp_status("mfp_ip_monopoly", s_addr) != 0)
+			return;
+
 		u2ec_fifo = open("/var/u2ec_fifo", O_WRONLY|O_NONBLOCK);
-		if (u2ec_fifo >= 0)
-		{
-			write(u2ec_fifo, "m", 1);
+		if (u2ec_fifo >= 0) {
+			errno = 0;
+			fifo_result = write(u2ec_fifo, "m", 1);
+			fifo_errno = errno;
+			if (fifo_result != 1)
+				syslog(LOG_WARNING,
+				       "HTTPD MFP monopolize notification failed (errno=%d)",
+				       fifo_errno ? fifo_errno : EIO);
 			close(u2ec_fifo);
+		} else {
+			fifo_errno = errno;
+			syslog(LOG_WARNING,
+			       "HTTPD MFP monopolize FIFO unavailable (errno=%d)",
+			       fifo_errno ? fifo_errno : EIO);
 		}
 	}
 	else if (strcmp(name, "wlan11a.sh")==0 || strcmp(name,"wlan11b.sh")==0)
@@ -1365,6 +1389,19 @@ httpd_nvram_set_status(const char *name, const char *value)
 	saved_errno = errno;
 	return httpd_nvram_status_log(
 		"write", name, httpd_nvram_write_status(write_result, saved_errno));
+}
+
+static int
+httpd_nvram_set_temp_status(const char *name, const char *value)
+{
+	int write_result, saved_errno;
+
+	errno = 0;
+	write_result = nvram_set_temp(name, value);
+	saved_errno = errno;
+	return httpd_nvram_status_log(
+		"temporary write", name,
+		httpd_nvram_write_status(write_result, saved_errno));
 }
 
 static int

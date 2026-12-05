@@ -174,6 +174,26 @@ def check_handler_wiring():
     assert 'strcmp(value, "ddns_query") != 0' in ddns_policy
     assert "test_read_errors_preserve_result_and_errno" in ddns_test
     assert "test_pending_result_is_not_cleared" in ddns_test
+    mfp_requeue_start = source.index('else if (!strcmp(name, "mfp_requeue"))')
+    mfp_monopoly_start = source.index('else if (!strcmp(name, "mfp_monopolize"))',
+                                      mfp_requeue_start)
+    mfp_fifo_end = source.index('else if (strcmp(name, "wlan11a.sh")',
+                                mfp_monopoly_start)
+    mfp_requeue = source[mfp_requeue_start:mfp_monopoly_start]
+    mfp_monopoly = source[mfp_monopoly_start:mfp_fifo_end]
+    assert "static int httpd_nvram_set_temp_status(const char *name, const char *value);" in source
+    assert "nvram_set_temp(name, value)" in source
+    for action, key, command in (
+        (mfp_requeue, "mfp_ip_requeue", "q"),
+        (mfp_monopoly, "mfp_ip_monopoly", "m"),
+    ):
+        setter = f'httpd_nvram_set_temp_status("{key}", s_addr)'
+        fifo = 'open("/var/u2ec_fifo", O_WRONLY|O_NONBLOCK)'
+        assert f"if ({setter} != 0)" in action
+        assert action.index(setter) < action.index("return;") < action.index(fifo)
+        assert f'fifo_result = write(u2ec_fifo, "{command}", 1)' in action
+        assert "if (fifo_result != 1)" in action
+        assert "fifo_errno ? fifo_errno : EIO" in action
     assert '{ "nvram_get_js", ej_nvram_get_js}' in source
     assert '{ "nvram_get_js", HTTPD_DIRECT_EJ_ESCAPED_OUTPUT }' in direct_policy
     assert 'entity = "&#39;"' in html_policy
