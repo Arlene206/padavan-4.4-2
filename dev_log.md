@@ -1,3 +1,13 @@
+## 2026-12-05 UTC — Repair PID 1 optional-daemon restart source contract
+
+- Parent main: `450e81e2821079e38b9854fce313dbb0a02343c6`; final main after four atomic workflow-checker commits: `1e9f919fe6e7eb57765389f6205a27aee6645995`.
+- The PID 1 checker was updated to verify WireGuard's checked enable read, fail-before-teardown behavior and single locked shell restart; SCUT client and MentoHUST were given their own assertions for the same atomic launcher contract.
+- Exact-source checker runs initially exposed three checker defects: WireGuard still fell through to the generic split-start expectation (#47488925561); compacting whitespace also compacted C declarations (#47489031241); and the service display name `SCUT client` was compacted to `SCUTclient` (#47489100760). Each was corrected in a separate fast-forward atomic commit; none changed production service code.
+- Final exact-head gates on `1e9f919`: PID 1 notification queue #47489180328 PASS; AI handoff contract #47489180360 PASS; workflow size guard #47489180353 PASS.
+- Process lifecycle #47488802385 PASS on source SHA `34ac54aebc75fec9829e1cdfeb744db2be5606c3`. XY-C1 run #47488802387 on that source SHA was still building at the last poll: Build IN_PROGRESS, TRX verification and artifact upload PENDING. Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Update firmware notification checker for SQM return-status aggregation
 
 - Process lifecycle #47488442672 and XY-C1 #47488442616 on `11502cd37a9bcdb9bdb572336f5b4460d0b8f1e4` both reached `scripts/check_firmware_update_notification.py` and failed on the same stale source assertion: it required `exit "$stop_status"` directly in the SQM coordinator.

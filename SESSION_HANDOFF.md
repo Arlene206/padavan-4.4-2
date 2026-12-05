@@ -4,27 +4,29 @@ Continue autonomous main-only engineering with caller-backed fixes, focused regr
 
 ## Current repository state
 
-- Main parent for this source-checker correction: `450e81e2821079e38b9854fce313dbb0a02343c6`. SQM's checked C restart and serialized shell restart are implemented.
-- SQM QoS lifecycle #47488442651 passed on exact SHA `11502cd37a9bcdb9bdb572336f5b4460d0b8f1e4`, including prior stop/status tests and the new lock/atomic-restart suite.
-- Process lifecycle #47488442672 failed at step 118 on `11502cd`; XY-C1 #47488442616 failed at pre-build step 22 on the same SHA and skipped Build/TRX/artifact. Both failures are the same stale assertion in `scripts/check_firmware_update_notification.py`: it still expected top-level `exit "$stop_status"` in `run.sh`. The refactor correctly returns from `sqm_stop_all()`, propagates the first failure via `sqm_lifecycle_run_action()`, then exits once using `exit "$action_status"`. Update the source checker to validate the new structured status flow, retaining the existing stop helper's own exit checks.
-- PID 1 notification queue contract checker for atomic SQM restart was fixed in `450e81e`; its Actions #47488680877 was QUEUED at last poll.
-- Process inventory #47488442672 had no inventory findings; the process lifecycle failure was only the SQM static checker. XY-C1 must rerun on the checker-fix descendant and reach firmware Build, TRX and artifact.
-- WireGuard lifecycle #47487427759 passed on `5d70f03`; Process AdGuardHome correction #47487804609 passed on `beddebc`.
-- Frozen `backup/pre-plugin-overhaul-2026-11-14` remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Physical-router L4 remains NOT VERIFIED.
+- Live main at checkpoint: `1e9f919fe6e7eb57765389f6205a27aee6645995`. The four most recent commits in this session are checker-only fixes for the PID 1 notification queue workflow; product source did not change in those four commits.
+- Frozen `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
+- PID 1 notification queue regression #47489180328: PASS on exact main SHA `1e9f919fe6e7eb57765389f6205a27aee6645995`. AI handoff documentation contract #47489180360: PASS on the same SHA. GitHub Actions workflow file-size guard #47489180353: PASS on the same SHA.
+- The PID 1 checker needed three follow-up corrections after real exact-SHA failures: (1) add WireGuard's checked-enable/atomic-restart contract rather than expecting a split start; (2) compare compacted declarations as `intenabled=0;`; (3) remove the embedded space from the compacted `SCUT client` service name. The failures were in the static checker, not production runtime code. The fourth commit's exact-head PID 1 run now passes.
+- Process lifecycle regression #47488802385: PASS on `34ac54aebc75fec9829e1cdfeb744db2be5606c3`. This source SHA is an ancestor of current main; subsequent commits changed only the PID 1 workflow checker.
+- XY-C1 Firmware Validation #47488802387 on `34ac54aebc75fec9829e1cdfeb744db2be5606c3`: Build XY-C1 was IN_PROGRESS at last poll; TRX verification and artifact upload were still PENDING. Do not report a firmware build PASS until all three exact-run steps succeed.
+- Earlier PID 1 checker failures: #47488925561 on `8f5e45d`, #47489031241 on `7e53927`, and #47489100760 on `fc910f1`; each was inspected in job logs and corrected in the next atomic commit. They are superseded by the exact-head PASS above.
+- The earlier SQM workflow and firmware-checker corrections remain in the historical log below. Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Rerun Process lifecycle and XY-C1 after updating the SQM firmware notification checker; require the firmware job itself to complete Build, TRX verification and artifact upload on the same source SHA.
-2. Verify PID 1's SQM restart contract checker on the latest exact SHA.
-3. Continue another distinct caller-backed P1 source defect when these gates are stable; avoid reopening WireGuard, SQM, AdGuardHome, AliyunDrive and earlier WAN/PPP fixes.
+1. Poll XY-C1 firmware run #47488802387 on exact SHA `34ac54aebc75fec9829e1cdfeb744db2be5606c3`; require Build, TRX verification and artifact upload to complete successfully. While it remains pending, continue independent source work.
+2. Continue a distinct caller-backed P1 source defect with a focused regression and the relevant exact-head workflow. DDNS/Inadyn checked NVRAM reads, lifecycle locking, atomic config publication and identity-bound signaling already have dedicated policy/host coverage; do not reopen them absent a new demonstrated defect.
+3. Keep physical-router L4 explicitly unverified until tested on the device.
 
 ## Verification boundary
 
-- SQM QoS lifecycle #47488442651: PASS on `11502cd37a9bcdb9bdb572336f5b4460d0b8f1e4`.
-- Process lifecycle #47488442672: FAILED at step 118 on `11502cd` due stale SQM top-level exit assertion; corrected here, exact rerun pending.
-- XY-C1 #47488442616: FAILED before Build on `11502cd` due the same checker; Build, TRX and artifact were SKIPPED.
-- PID 1 notification queue #47488680877: QUEUED on `450e81e` after its SQM restart contract fix.
-- Earlier XY-C1 #47487315175: PASS on `4eb629666befd199b5f8e807acf3de5b401bb21c` (L3 for that SHA only).
+- PID 1 notification queue: PASS, #47489180328 on `1e9f919fe6e7eb57765389f6205a27aee6645995`.
+- AI handoff contract: PASS, #47489180360 on `1e9f919fe6e7eb57765389f6205a27aee6645995`.
+- Workflow size guard: PASS, #47489180353 on `1e9f919fe6e7eb57765389f6205a27aee6645995`.
+- Process lifecycle inventory: PASS, #47488802385 on `34ac54aebc75fec9829e1cdfeb744db2be5606c3`.
+- XY-C1 firmware build: PENDING at last observation, #47488802387 on `34ac54aebc75fec9829e1cdfeb744db2be5606c3` (Build in progress; TRX and artifact pending).
+- Frozen backup: unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 - Router / physical-device L4: NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
@@ -33,7 +35,7 @@ Before ending, compare live main, exact-head Actions, test baseline and validati
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head Actions. Confirm the firmware notification checker accepts SQM's return-based stop aggregation and final action exit; then inspect current Process, PID 1 and XY-C1 exact-SHA runs. Preserve the frozen backup; keep physical L4 NOT VERIFIED.
+Poll run #47488802387 and inspect its Build, TRX and artifact steps. If still pending, proceed with an independent caller-backed P1 source investigation instead of waiting. Fetch live main before every write and keep the backup untouched.
 
 ## Historical note
 
