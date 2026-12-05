@@ -108,12 +108,15 @@ def main() -> None:
     assert "puts(PIN);" in pin_writer and pin_writer_compact.index("puts(PIN);") > publish_pin
     assert "return0;" in pin_writer_compact[pin_writer_compact.index("puts(PIN);"):]
 
-    # Required factory regulatory/WPS values must be published before later
-    # wireless configuration can read them; preserve the first setter failure.
+    # Every required factory NVRAM value must preserve its setter errno
+    # before another independent write can overwrite the process errno.
     assert body.count("eeprom_record_first_status(") == 7
-    assert body.count("nvram_set_temp(") == 12
+    assert body.count("eeprom_nvram_set_temp_checked(") == 6
+    assert body.count("nvram_set_temp(") == 6
     assert body.count("if (nvram_write_status != 0)") == 3
     assert "eeprom_nvram_set_temp_status" in policy
+    assert "result = nvram_set_temp(name, value);" in body
+    assert "return eeprom_nvram_set_temp_status(result, errno);" in body
     body_compact = "".join(body.split())
     regspec_set = body_compact.index('i_ret=nvram_set_temp("regspec_code",regspec_code);')
     regspec_status = body_compact.index("eeprom_nvram_set_temp_status(i_ret,errno)", regspec_set)

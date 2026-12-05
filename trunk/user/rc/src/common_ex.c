@@ -161,6 +161,18 @@ valid_subver(char subfs)
  * A checked-read failure is not an empty value: replacing an existing
  * regulatory domain with the factory fallback on I/O failure is unsafe.
  */
+/* Normalize NVRAM ioctl failures immediately so later independent writes
+ * cannot replace the primary errno before the caller aborts initialization. */
+static int
+eeprom_nvram_set_temp_checked(const char *name, const char *value)
+{
+	int result;
+
+	errno = 0;
+	result = nvram_set_temp(name, value);
+	return eeprom_nvram_set_temp_status(result, errno);
+}
+
 static int
 eeprom_initialize_wireless_country_codes(const char *factory_code)
 {
@@ -314,13 +326,13 @@ get_eeprom_params(void)
 	}
 
 	nvram_write_status = eeprom_record_first_status(
-		nvram_write_status, nvram_set_temp("il0macaddr", macaddr_lan)); // LAN
+		nvram_write_status, eeprom_nvram_set_temp_checked("il0macaddr", macaddr_lan)); // LAN
 	nvram_write_status = eeprom_record_first_status(
-		nvram_write_status, nvram_set_temp("il1macaddr", macaddr_wan)); // WAN
+		nvram_write_status, eeprom_nvram_set_temp_checked("il1macaddr", macaddr_wan)); // WAN
 	nvram_write_status = eeprom_record_first_status(
-		nvram_write_status, nvram_set_temp("wl_macaddr", macaddr_wl));  // 5GHz
+		nvram_write_status, eeprom_nvram_set_temp_checked("wl_macaddr", macaddr_wl));  // 5GHz
 	nvram_write_status = eeprom_record_first_status(
-		nvram_write_status, nvram_set_temp("rt_macaddr", macaddr_rt));  // 2.4GHz
+		nvram_write_status, eeprom_nvram_set_temp_checked("rt_macaddr", macaddr_rt));  // 2.4GHz
 
 	/* Avoid wireless startup with a partial factory MAC snapshot. */
 	if (nvram_write_status != 0)
@@ -371,11 +383,9 @@ get_eeprom_params(void)
 	strcpy(regspec_code, "CE");
 #endif
 	/* The SKU resolver consumes this key; never continue with a stale value. */
-	errno = 0;
-	i_ret = nvram_set_temp("regspec_code", regspec_code);
 	nvram_write_status = eeprom_record_first_status(
 		nvram_write_status,
-		eeprom_nvram_set_temp_status(i_ret, errno));
+		eeprom_nvram_set_temp_checked("regspec_code", regspec_code));
 
 #if defined (VENDOR_ASUS)
 	/* reserved for Ralink. used as ASUS pin code. */
@@ -392,11 +402,9 @@ get_eeprom_params(void)
 	strcpy(wps_pin, "12345670");
 #endif
 	/* Wireless configuration reads this key for the generated WPS PIN. */
-	errno = 0;
-	i_ret = nvram_set_temp("secret_code", wps_pin);
 	nvram_write_status = eeprom_record_first_status(
 		nvram_write_status,
-		eeprom_nvram_set_temp_status(i_ret, errno));
+		eeprom_nvram_set_temp_checked("secret_code", wps_pin));
 	if (nvram_write_status != 0) {
 		errno = nvram_write_status;
 		logmessage(LOGNAME,

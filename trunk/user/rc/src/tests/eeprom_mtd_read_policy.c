@@ -133,6 +133,8 @@ test_factory_nvram_required_writes_fail_closed(void)
 		status, eeprom_nvram_set_temp_status(-1, ENOSPC));
 	CHECK(status == ENOSPC);
 
+	/* The same status adapter is used for each required factory NVRAM write. */
+	CHECK(eeprom_nvram_set_temp_status(-1, EACCES) == EACCES);
 	/* Preserve explicit positive status returns and normalize errno-less failure. */
 	CHECK(eeprom_nvram_set_temp_status(17, EACCES) == 17);
 	CHECK(eeprom_nvram_set_temp_status(-1, 0) == EIO);
