@@ -1878,9 +1878,13 @@ jobs:
           sw_open_forward = sw_lro_open.index("forward_config(dev)")
           assert sw_open_call < sw_open_failure < sw_open_rollback < sw_open_forward
           lan_handler = function_body(driver, "int ei_ioctl(struct net_device *dev, struct ifreq *ifr, int cmd)")
-          lan_sw_call = lan_handler.index("ret = fe_set_sw_lro_my_ip(ip_tmp)", validate_fail)
+          lan_case = lan_handler.index("case RAETH_SET_LAN_IP:")
+          lan_validation = lan_handler.index("ret = raeth_lan_ip_ioctl_status(ip_tmp, sizeof(ip_tmp))", lan_case)
+          lan_validation_failure = lan_handler.index("if (ret != 0)", lan_validation)
+          lan_sw_call = lan_handler.index("ret = fe_set_sw_lro_my_ip(ip_tmp)", lan_validation_failure)
           lan_sw_failure = lan_handler.index("if (ret != 0)", lan_sw_call)
-          assert validate_fail < lan_sw_call < lan_sw_failure < bounded_copy
+          lan_publish = lan_handler.index("strlcpy(ei_local->lan_ip4_addr, ip_tmp", lan_sw_failure)
+          assert lan_case < lan_validation < lan_validation_failure < lan_sw_call < lan_sw_failure < lan_publish
           assert "if (str_to_ip(&lan_ip, lan_ip_addr) != 0)" in hw_lro_setter
           assert hw_lro_setter.index("str_to_ip(") < hw_lro_setter.index("sys_reg_write(LRO_RX_RING0_DIP_DW0")
           assert "invalid LAN IPv4 address" in hw_lro_setter and "return;" in hw_lro_setter

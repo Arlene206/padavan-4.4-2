@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Make SW-LRO ioctl checker ordering assertion self-contained
+
+- Exact Switch CLI run #47550773162 on `78b0ae16bc96a26fa179ca4ad62bb287db4abdf4` failed with `NameError: name 'validate_fail' is not defined`. The previous repair moved `lan_handler` extraction above its first use but left the assertion dependent on `validate_fail` and `bounded_copy`, which are assigned later in a separate source-check sequence.
+- Replaced that fragile cross-section dependency with local extraction of the RAETH_SET_LAN_IP case and its validation, failure, SW-LRO setter and publication positions in the same block. The contract still requires validation → failure gate → SW-LRO update → setter failure gate → stored-address publication.
+- Checker-only correction; no production source changed. Re-run Switch CLI on the new exact head. The exact XY-C1 result for the corrected production/header source SHA `00786d9f263a128320267fd743093d39e1b3f446` must be checked independently; no L3 claim until Build, TRX verification and artifact upload all pass on one SHA.
+
 ## 2026-12-05 UTC — Initialize RAETH ioctl source context before SW-LRO assertion
 
 - Exact Switch CLI push run #47550589405 on `00786d9f263a128320267fd743093d39e1b3f446` passed the private-ioctl, MDIO-status and LAN-IPv4 GNU89/ASan/UBSan regressions, then failed with `NameError: name 'lan_handler' is not defined`. The source contract used the extracted `ei_ioctl()` body in the SW-LRO publication-order check before initializing that local; its initialization was located later in the same block.

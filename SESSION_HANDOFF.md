@@ -1,31 +1,31 @@
-# Current handoff — 2026-12-05 UTC (RAETH LAN parsing, LRO rollback and ioctl CI repair)
+# Current handoff — 2026-12-05 UTC (RAETH IPv4/LRO validation and exact-SHA CI repair)
 
 ## Repository state
-- Main parent for the current checker correction: `00786d9f263a128320267fd743093d39e1b3f446`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and permanently read-only.
-- Continue on `main` only. Multi-file changes are complete-tree, single-parent commits followed by non-forced `expected_sha` ref updates. Startup recovery has been completed; do not repeat it.
+- Parent main before this checker correction: `78b0ae16bc96a26fa179ca4ad62bb287db4abdf4`; this change is a single-parent child of that SHA.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains unchanged and read-only.
+- Startup protocol and branch recovery were completed earlier in this conversation. Do not repeat the repository audit; start by reading the live main ref and this handoff.
+- Multi-file updates use one complete Git tree and commit, then a non-forced `update_ref` with `expected_sha`.
 
 ## Completed RAETH fixes to preserve
-- `af4be901b0568934a50c53143d59162af35b7333`: bounded dotted-quad LAN IPv4 parser; fixes the byte-array/word-pointer overwrite in `str_to_ip()` and rejects malformed values before LRO state or hardware writes.
-- `9caadac48bac4bbfc9ec5bafe7097e04f37515b5`: bounded `/proc/raeth/set_lan_ip` input; `dc1606042dc7b900765ff2a7d68dbcbc957bd948`: schedule procfs input bounded and parsed without NULL-result `kstrtol`.
-- `b4b13a6b131597ab89c29f579e312cdfd7a94297`: strict bounded GMAC PHY-ID procfs parser and balanced net-device references.
-- `1c43ad7dcff1fa05427704ab37414c035b33430c`: HW-LRO auto-learn validates boot LAN identity before waiting, allocation or register publication.
-- `ec61e6e5e9fc2a2b62d1efa4bcb10e7533dd870e`: SW-LRO validation status propagates to `ei_open()` rollback and ioctl publication.
-- `00786d9f263a128320267fd743093d39e1b3f446`: corrects the public `raether.h` declaration from void to int, resolving the real XY-C1 compiler prototype mismatch.
-- Preserve these changes. Do not repeat the closed parser/procfs/LRO audit without a new defect signal.
+- `af4be901b0568934a50c53143d59162af35b7333`: bounded decimal IPv4 parser; fixes `str_to_ip()` writing `unsigned long` results through byte-sized destinations and rejects malformed octets before LRO use.
+- `1c43ad7dcff1fa05427704ab37414c035b33430c`: HW-LRO auto-learn boot preflight before relinquish wait, secondary-ring allocation and RX register publication.
+- `ec61e6e5e9fc2a2b62d1efa4bcb10e7533dd870e`: SW-LRO setter propagates status; `ei_open()` rolls back and LAN ioctl publishes only after successful SW-LRO update.
+- `00786d9f263a128320267fd743093d39e1b3f446`: aligns public `raether.h` prototype with the `int` setter after XY-C1 exposed the declaration mismatch.
+- Checker follow-ups: `da807f076e30537ebfb9783e2cd4386f465b6003`, `03709884b48eafd57d6c1ff2d048c86f61982de1`, `78b0ae16bc96a26fa179ca4ad62bb287db4abdf4`, and this correction. These address stale Python source-contract signatures/order/context, not runtime behavior.
+- Preserve existing bounded procfs LAN IP, schedule and GMAC PHY-ID input work from prior history. Do not repeat the completed RAETH parser/LRO audit without a new caller-backed defect.
 
 ## Exact-head validation
-- Switch CLI push run #47550589405 on `00786d9f263a128320267fd743093d39e1b3f446`: **FAIL**, checker-only `NameError` because `lan_handler` was referenced before its local extraction. Private ioctl, MDIO status and LAN IPv4 host regressions passed before that failure; later steps were skipped. This correction moves the already existing extraction earlier without weakening assertions.
-- XY-C1 Firmware Validation #47550589324 and NVRAM transaction audit #47550589356 were **IN_PROGRESS** at last inspection on the exact production/header SHA `00786d9f...`. Require Build XY-C1, TRX verification and artifact upload to finish successfully on that same SHA before claiming L3; do not confuse the checker-only correction with a new firmware source baseline.
-- On `00786d9f...`, AI handoff #47550589379, workflow-size #47550589385, MiniUPnP NFQUEUE #47550589368, MiniUPnP UDP #47550589380, select bounds #47550589351 and 802.1x #47550589404 completed SUCCESS.
-- The prior `03709884...` Switch CLI run #47550353413 failed with the same undefined-local issue; the previous `da807f...` run #47550160650 had stale pre-status-return SW-LRO assertions, corrected by later checker changes. Do not treat these failed runs as product-code failures.
-- No physical router was tested; L4 remains NOT VERIFIED.
+- RAETH LAN IPv4 GNU89/ASan/UBSan host regression passed and printed `RAETH SET_LAN_IP dotted-quad and bounded string policy: PASS`.
+- Switch CLI #47550589405 on `00786d9f...` failed after private-ioctl, MDIO-status and LAN IPv4 tests passed: Python checker referenced `lan_handler` before extraction.
+- Switch CLI #47550773162 on `78b0ae16...` then failed with a second checker-only `NameError` for `validate_fail`; the current change computes all ioctl-order indices locally before asserting.
+- XY-C1 #47550014449 on the earlier `ec61e6e...` failed to compile because `raether.h` still declared the SW-LRO setter `void`; the declaration was corrected in `00786d9...`. The XY-C1 run #47550589324 on that corrected production/header SHA was pending at last recorded inspection and must be queried before any firmware L3 claim.
+- No firmware L3 is claimed until Build XY-C1, TRX verification and artifact upload all pass on the same exact production SHA. Physical router L4 remains NOT VERIFIED.
 
 ## First actions for next session
-1. Inspect the Switch CLI run triggered by this latest correction and require the full job, including all downstream PHY/MDIO/ring tests, to pass on its exact head SHA.
-2. Recheck XY-C1 #47550589324 and NVRAM #47550589356; record Build/TRX/artifact and audit results against their exact SHA, and inspect logs for any genuine failure.
-3. Continue with the next distinct caller-backed stability defect from `REFACTOR_ROADMAP.md` in another integrated user-space module. Do not re-audit RAETH parser/procfs/LRO, OpenVPN lease identity or Dropbear process identity absent new evidence.
-4. For every failed exact-head push check, inspect the first causal log; PENDING is not PASS.
+1. Inspect Switch CLI for the new main head and require the whole job (including subsequent PHY, MDIO and ring contracts) to pass. If it fails, inspect the first failing step and logs; do not weaken behavioral checks.
+2. Poll XY-C1 #47550589324 on exact SHA `00786d9f263a128320267fd743093d39e1b3f446`; record Build, TRX verification and artifact upload individually. A later checker-only commit does not validate a different production SHA.
+3. Continue with a distinct caller-backed item from `REFACTOR_ROADMAP.md`; avoid repeating closed RAETH parser/procfs/LRO, OpenVPN lease identity or Dropbear executable identity work.
+4. Keep physical-router L4 explicitly unverified until a real device is exercised.
 
 ## Validation boundaries
 - The current commit repairs an inline workflow source checker and continuity records only; it does not change product source.
