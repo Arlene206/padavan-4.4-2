@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Broaden Ralink generator NVRAM-read prohibition
+
+- Parent main SHA: `100142d35f227b4628a959ff9e9117252046e6a6`; firmware source remains `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`.
+- Expanded the Ralink source-contract regex from just `nvram_wlan_get*` to all direct `nvram_*get*` families (including safe/checked/getall forms) plus `nvram_match/invmatch`. This prevents a future change from bypassing the coherent snapshot via a different getter name.
+- This commit changes only checker, handoff and dev log; it does not invalidate the running XY-C1 build. Prior exact-head Ralink/AI checks: #47459777402 PASS and #47459777244 PASS on `bca07eb`; current docs check #47459955933 PASS on `100142d`.
+- XY-C1 #47459074551 remains IN_PROGRESS on exact firmware SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`, Build in progress with TRX/artifact pending. Hardware L4 NOT VERIFIED.
+
 ## 2026-12-05 UTC — Record global Ralink getter regression PASS
 
 - Main parent: `bca07eb207a76d9578c099792f0e866855dd3eb4`; production firmware source stays at `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`.
