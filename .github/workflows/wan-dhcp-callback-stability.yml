@@ -1675,7 +1675,7 @@ jobs:
           assert 'doSystem("ip -6 addr add %s dev %s"' not in wan6_source
           assert wan6_source.count('eval("ip", "-6", "addr", "add",') == 4
           assert 'return eval("ip", "-6", "addr", "add", address_arg, "dev", IFNAME_BR);' in wan6_source
-          sit_start = body(wan6_source, "int start_sit_tunnel(int ipv6_type, char *wan_ifname")
+          sit_start = body_at_column_zero_terminator(wan6_source, "int start_sit_tunnel(int ipv6_type, char *wan_ifname")
           sit_start_compact = "".join(sit_start.split())
           sit_presence_probe = "wan6_interface_presence_read(IFNAME_SIT,&sit_if_exists)"
           sit_route_cleanup = "wan6_sit_route4_cleanup(unit)"
