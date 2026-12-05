@@ -1,25 +1,29 @@
-# Current handoff — 2026-12-05 UTC (correct foreign-comm pidof fixture)
+# Current handoff — 2026-12-05 UTC (finish procfs-backed process lifecycle)
 
 ## Repository state
-- Main before this atomic test repair: `37323a547952937ceb5fc8dd454671012db29909`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
-- No local checkout; exact-head GitHub Actions provide validation.
 
-## Process lifecycle regression failure and correction
-- Exact Process lifecycle #47532485123 on `37323a547952937ceb5fc8dd454671012db29909` failed after the new positive-pidof, post-scan-race and multi-PID tests passed.
-- Job log #145712542917 shows the only failing assertion was `foreign comm race returned 2`.
-- The fake pidof stub still returned PID 123 for test state `foreign`. That state is installed after TERM when the original PID has been replaced by a different comm. The production code correctly treats that stale name-wide pidof result as UNKNOWN (2), while the intended assertion is that procfs can confirm the original daemon name ABSENT (1).
-- Fixed only the test stub: `foreign` now returns pidof status 1 with empty output so the full procfs scan evaluates the foreign comm and proves target absence. The earlier initial candidate-reuse test remains under state `running`, so it still verifies foreign comm results are UNKNOWN and never signalled.
-- No production code was changed for this fixture-only failure.
+- Repository `Arlene206/padavan-4.4-2`; parent main before this test correction: `0e2c6e4638fc156cb1c5d3920413b459f54fb8e3`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
+- No local source checkout. Exact-head GitHub Actions provide host and firmware validation.
+
+## Current process lifecycle work
+
+- Positive `pidof` output is treated as a candidate snapshot and checked against live procfs PID/comm/starttime. Both initial and post-scan race-recheck paths are covered.
+- `pl_process_snapshot()` now normalizes whitespace-separated unique PID lists, preserving all live same-name daemon instances in the immutable stop snapshot.
+- Added regression coverage for stale/reused PIDs, an initially foreign-comm candidate, a post-scan stale pidof result, and two live daemon PIDs receiving TERM.
+- Exact Process lifecycle #47532749936 on `0e2c6e4638fc156cb1c5d3920413b459f54fb8e3` failed at the post-TERM foreign-comm case. The user's preceding fixture correction makes `pidof` report ABSENT after TERM while the procfs directory still contains the replacement process. Production correctly sees no process with the requested comm and treats the original daemon as stopped (success); it does not signal the replacement. The old assertion incorrectly treated this legitimate absence as a stop failure. This commit changes only the test to expect successful stop and retains the explicit no-KILL assertion.
+- New exact-head Process and inventory Actions are pending for this test correction. Process inventory #47532749860 PASS and AI handoff #47532749778 PASS on parent `0e2c6e4`. Parent Process lifecycle #47532749936 is FAIL only at the inverted foreign-replacement assertion.
 
 ## First action for next session
-1. Check exact-head Process lifecycle, Process inventory, AI handoff and any XY-C1 runs for the new repair SHA.
-2. If Process still fails, read the first failed step/log and fix the test or production defect at its source without weakening PID reuse, foreign-comm or multi-PID assertions.
-3. Continue another caller-backed lifecycle defect after exact-SHA checks are classified; keep backup read-only.
 
-## Validation limits
-- The latest failed Process attempt is #47532485123 on parent `37323a547952937ceb5fc8dd454671012db29909`; this test-only fix requires a fresh exact-head run.
-- Parent SHA XY-C1 and other still-running checks must be closed separately. Do not infer firmware L3 from host checks; physical L4 remains NOT VERIFIED.
+1. Check exact-head Process lifecycle, Process inventory and AI handoff Actions; inspect failed job logs if needed.
+2. Confirm the stale candidate, PID reuse, multi-PID and foreign replacement tests all pass without weakening the fail-closed source logic.
+3. Continue another caller-backed lifecycle issue after exact-SHA validation. Keep the frozen backup read-only.
+
+## Rules
+
+- Complete blobs → one tree → one commit → advance `main` with `force:false` and `expected_sha`. No force-push, branch/PR creation or backup mutation.
+- PENDING is not PASS. Firmware L3 requires Build, TRX verification and artifact upload on one exact production-source SHA. Physical-router L4 remains NOT VERIFIED.
 
 ---
 

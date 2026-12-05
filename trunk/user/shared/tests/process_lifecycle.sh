@@ -363,8 +363,8 @@ if pl_stop_named test-daemon 1 1; then fail "reused PID was mistaken for origina
 # A changed comm identity cannot receive SIGKILL from the original snapshot.
 echo running > "$state_file"; : > "$events_file"; pl_test_prepare_target
 PL_TERM_STATE=foreign; PL_TERM_STATUS=0; PL_KILL_STATE=absent
-if pl_stop_named test-daemon 1 1; then fail "foreign comm was mistaken for original target"; else status=$?; fi
-[ "$status" -eq 1 ] || fail "foreign comm race returned $status"
+pl_stop_named test-daemon 1 1 ||
+    fail "foreign replacement kept the original daemon marked RUNNING"
 [ "$(count_event 'TERM:123')" -eq 1 ] || fail "foreign comm TERM target mismatch"
 [ "$(count_event 'KILL:123')" -eq 0 ] || fail "foreign comm received KILL"
 

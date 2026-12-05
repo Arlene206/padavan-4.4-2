@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Expect stop success when foreign PID reuse proves target absence
+
+- Exact Process lifecycle #47532749936 on `0e2c6e4638fc156cb1c5d3920413b459f54fb8e3` failed at the post-TERM foreign-comm replacement case.
+- The test fixture (updated in parent commit by the repository owner) makes pidof report status 1 after TERM replaced PID 123 with `foreign-daemon`. The complete procfs fallback then sees that no process with comm `test-daemon` remains, so `pl_stop_named()` correctly returns success: the requested daemon is absent. The replacement must not receive KILL.
+- Changed the test to expect successful stop and retained the explicit TERM-to-original-PID and zero-KILL assertions. Earlier stale positive pidof candidates with foreign comm remain separately asserted UNKNOWN.
+- Parent Process inventory #47532749860 and AI handoff #47532749778 PASS. Parent Process lifecycle #47532749936 is failed only by the inverted test expectation. Exact-head regression is pending on this atomic test/docs commit.
+
 ## 2026-12-05 UTC — Correct foreign-comm pidof test fixture
 
 - Process lifecycle #47532485123 on `37323a547952937ceb5fc8dd454671012db29909` passed the positive-pidof, post-scan-race and multi-PID snapshot regressions, then failed at `foreign comm race returned 2`.
