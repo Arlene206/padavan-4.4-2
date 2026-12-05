@@ -5349,8 +5349,8 @@ jobs:
           )
           privileged_script_sinks = {
               "lpr_remove": 'process_pidfile_signal("/var/run/lpdparent.pid", "lpd", SIGUSR2)',
-              "mfp_requeue": 'nvram_set_temp("mfp_ip_requeue", s_addr)',
-              "mfp_monopolize": 'nvram_set_temp("mfp_ip_monopoly", s_addr)',
+              "mfp_requeue": 'httpd_nvram_set_temp_status("mfp_ip_requeue", s_addr)',
+              "mfp_monopolize": 'httpd_nvram_set_temp_status("mfp_ip_monopoly", s_addr)',
               "ddnsclient": "notify_rc(RCN_MANUAL_DDNS_UPDATE)",
               "hostname_check": 'notify_rc("manual_ddns_hostname_check")',
               "dlna_rescan": 'notify_rc("restart_dms_rescan")',
