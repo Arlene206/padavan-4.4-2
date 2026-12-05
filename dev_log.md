@@ -1,3 +1,13 @@
+## 2026-12-05 UTC — Refresh exact-head firmware and audit checkpoint
+
+- Live main: `ad7031b416d8e1349c7a78af9411a9316426aeae`, a docs-only child of the production source tree `c721b71fa7e7e4d922b34f387b7be8e1fe9ab73e`. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- NVRAM transaction-boundary audit #47481535144 / job #145553403773 completed PASS on c721. Other c721 source regressions remain PASS.
+- Current-source XY-C1 #47481534938 / job #145553403061 has passed production-input detection and all host prerequisites; Build XY-C1 remains IN_PROGRESS, Verify TRX output and artifact upload are PENDING. The latest log shows active cross-build/configure steps and no failure yet.
+- Current-main ad7031 docs-only checks passed: AI handoff #47481814691, MiniUPnP NFQUEUE SSDP #47481814650, UDP framing #47481814629, 802.1x signal/descriptor #47481814659, and select bounds #47481814590.
+- Firmware L3 remains pending until the exact c721 build, TRX verification and artifact upload all pass. Hardware/router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Repair disabled-radio manual OFF and persisted wireless no-op reconciliation
 
 - Product parent SHA: `188031d6a335c6f630cef98ed1bd73b35592d57f`; current source checkpoint: `c721b71fa7e7e4d922b34f387b7be8e1fe9ab73e`.

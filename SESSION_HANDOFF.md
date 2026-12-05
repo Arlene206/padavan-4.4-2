@@ -4,7 +4,7 @@ Continue autonomous main-only development with caller-backed source fixes, focus
 
 ## Current repository state
 
-- Main at this checkpoint: `c721b71fa7e7e4d922b34f387b7be8e1fe9ab73e` (`fix(wireless): keep disabled radios switch-off capable`). Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Live main is `ad7031b416d8e1349c7a78af9411a9316426aeae`, a documentation-only child of production-source checkpoint `c721b71fa7e7e4d922b34f387b7be8e1fe9ab73e` (the intervening commit changes only `SESSION_HANDOFF.md` and `dev_log.md`). Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
 - Recent wireless chain after the prior WAN/PPP/storage checkpoint: `2f685ba06c4d5bb6d328dfaa18ae8c835776fe36` makes manual radio enable/disable reconcile runtime hardware even when the persisted `radio_x` already equals the request; `cb58d057103098607f7c15989748e438becc6dd7` applies the same separate-write/apply plan to guest VIF control; `c721b71fa7e7e4d922b34f387b7be8e1fe9ab73e` fixes a disabled radio's manual toggle path so an already-powered radio can still be switched OFF while disabled radios cannot transition OFF→ON.
 - `wireless_radio_manual_change_plan_status()` separates whether NVRAM must be written from whether hardware/VIF state must be reconciled. Regression coverage checks persisted no-op enable/disable plans. `wireless_radio_manual_toggle_result()` accepts successful control results (0=no-op, 1=changed), preserves negative errno, rejects invalid positive results, and enforces the disabled-band OFF→ON gate.
 - Checker follow-ups `4d83970b64a400f10430a0a315a6df47bfa15a1f` and `a150386951bbe21fee5cc516d87248d23a43809d` align GPIO/manual-radio and guest-VIF source contracts with the new reconciliation plan. They are CI-only changes.
@@ -13,14 +13,18 @@ Continue autonomous main-only development with caller-backed source fixes, focus
 ## Active task
 
 1. Poll exact-head XY-C1 run [#47481534938](https://github.com/Arlene206/padavan-4.4-2/actions/runs/47481534938), job `145553403061`, for SHA `c721b71fa7e7e4d922b34f387b7be8e1fe9ab73e`. At last check all host regressions, production-input detection and prerequisites passed; `Build XY-C1` was IN_PROGRESS; TRX verification and artifact upload were still PENDING. Require Build, TRX verification and artifact upload to complete successfully before claiming firmware L3.
-2. Poll exact-head NVRAM transaction-boundary audit [#47481535144](https://github.com/Arlene206/padavan-4.4-2/actions/runs/47481535144), job `145553403773`; it was IN_PROGRESS at last check.
-3. Other exact-head `c721b71fa7e7e4d922b34f387b7be8e1fe9ab73e` Actions confirmed PASS: Wireless radio #47481534801; watchdog signal lifecycle #47481534895; wireless restart NVRAM marker #47481534841; process inventory #47481534800; process-lifecycle inventory #47481534927; USB modem identity #47481534896; iNIC signal lifecycle #47481534913; AP/router checked-consumer #47481534936; HTTPD security #47481534834; AI handoff docs #47481534882; workflow-size guard #47481534904. Continue with a new caller-backed P1 issue after the two pending checks are resolved; do not repeat the recent radio/guest no-op fixes.
-4. If any exact-head action fails, inspect its exact job log and repair only the concrete defect. Do not weaken source contracts or firmware production-input detection.
+2. Exact-head NVRAM transaction-boundary audit [#47481535144](https://github.com/Arlene206/padavan-4.4-2/actions/runs/47481535144), job `145553403773`, is now COMPLETED / PASS on source SHA `c721b71fa7e7e4d922b34f387b7be8e1fe9ab73e`.
+3. Other exact-head `c721b71fa7e7e4d922b34f387b7be8e1fe9ab73e` Actions confirmed PASS: Wireless radio #47481534801; watchdog signal lifecycle #47481534895; wireless restart NVRAM marker #47481534841; process inventory #47481534800; process-lifecycle inventory #47481534927; USB modem identity #47481534896; iNIC signal lifecycle #47481534913; AP/router checked-consumer #47481534936; HTTPD security #47481534834; AI handoff docs #47481534882; workflow-size guard #47481534904.
+4. Exact current-main `ad7031b416d8e1349c7a78af9411a9316426aeae` Actions also passed: AI handoff documentation #47481814691; MiniUPnP NFQUEUE SSDP framing #47481814650; MiniUPnP UDP framing #47481814629; 802.1x event-loop signal/FD safety #47481814659; MiniUPnP select descriptor bounds #47481814590. This head contains documentation only beyond the c721 source tree.
+5. Once the exact-head XY-C1 build completes, continue with a new caller-backed P1 issue; do not repeat the recent radio/guest no-op fixes.
+6. If XY-C1 fails, inspect its exact job log and repair the concrete defect. Do not weaken source contracts or firmware production-input detection.
 
 ## Verification boundary
 
 - Exact SHA `c721b71fa7e7e4d922b34f387b7be8e1fe9ab73e`: wireless-radio regression passed, including the new disabled-radio manual OFF policy and test. Watchdog, wireless restart marker, process inventories, USB modem, iNIC, AP/router, HTTPD, AI-handoff and workflow-size actions also passed.
-- Exact SHA `c721b71fa7e7e4d922b34f387b7be8e1fe9ab73e`: XY-C1 firmware build remains IN_PROGRESS at last poll; TRX verification and artifact upload have not yet run. NVRAM audit remains IN_PROGRESS. No L3 firmware claim until those exact-head results are complete.
+- Exact source SHA `c721b71fa7e7e4d922b34f387b7be8e1fe9ab73e` (same production tree as current docs-only main `ad7031b416d8e1349c7a78af9411a9316426aeae`): XY-C1 #47481534938 / job #145553403061 has completed input detection and all host prerequisites successfully; Build XY-C1 remains IN_PROGRESS, TRX verification and artifact upload are PENDING. Its log shows normal cross-build/configure activity and no failure at last inspection. Do not claim firmware L3 yet.
+- Exact source SHA `c721b71fa7e7e4d922b34f387b7be8e1fe9ab73e`: NVRAM transaction audit #47481535144 / job #145553403773 is COMPLETED / PASS.
+- Exact docs-only main SHA `ad7031b416d8e1349c7a78af9411a9316426aeae`: AI handoff, MiniUPnP NFQUEUE/UDP/select bounds, and 802.1x signal/descriptor regression Actions all COMPLETED / PASS.
 - Exact SHA `a150386951bbe21fee5cc516d87248d23a43809d`: XY-C1 workflow #47481455571 completed success, but Build XY-C1, TRX verification and artifact upload were all SKIPPED because no production firmware inputs changed; this is host-only validation, not L3.
 - Physical router/wireless L4: NOT VERIFIED.
 
@@ -30,7 +34,7 @@ Every session MUST perform a handoff checkpoint before ending, including compari
 
 ## Exact first action for the next GPT
 
-Fetch live refs and poll XY-C1 #47481534938 (head SHA `c721b71fa7e7e4d922b34f387b7be8e1fe9ab73e`, job #145553403061) and NVRAM audit #47481535144 (same SHA, job #145553403773). For XY-C1 confirm Build XY-C1, Verify TRX output and artifact upload all PASS. If either action fails, inspect the exact job log and repair the concrete defect. Then resume a new caller-backed P1 issue while keeping the backup immutable and hardware/router L4 marked NOT VERIFIED.
+Fetch live refs and poll XY-C1 #47481534938 (source SHA `c721b71fa7e7e4d922b34f387b7be8e1fe9ab73e`, current docs-only main `ad7031b416d8e1349c7a78af9411a9316426aeae`, job #145553403061). Confirm Build XY-C1, Verify TRX output and artifact upload all PASS before recording L3. NVRAM audit #47481535144 is already PASS. Then resume a new caller-backed P1 issue while keeping the backup immutable and hardware/router L4 marked NOT VERIFIED.
 
 ## Historical note
 
