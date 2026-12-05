@@ -1678,26 +1678,52 @@ for token in ("test_existing_interface_stays_present","test_enodev_and_enxio_are
     require(token in openvpn_presence_test and token+"();" in openvpn_presence_test,
             "OpenVPN interface presence regression missing "+token)
 presence_reader=body(openvpn,"static int\nopenvpn_interface_presence_read")
-ordered(presence_reader,["get_interface_index(ifname)","probe_errno = errno;",
-    "openvpn_interface_presence_status(ifindex,probe_errno,present)","if(status!=0)",
-    "errno=status;","return status;"],"OpenVPN checked interface-index reader")
+ordered(presence_reader,[
+    "get_interface_index(ifname)",
+    "probe_errno = errno;",
+    "openvpn_interface_presence_status(ifindex, probe_errno, present)",
+    "if (status != 0)",
+    "errno = status;",
+    "return status;",
+], "OpenVPN checked interface-index reader")
 tap_start=body(openvpn,"static int\nopenvpn_tapif_start")
 tun_start=body(openvpn,"static int\nopenvpn_tunif_start")
-for label,fn in (("TAP",tap_start),("TUN",tun_start)):
-    ordered(fn,["openvpn_interface_presence_read(ifname,&present)",
-        "if(probe_status!=0)","return probe_status;","if(!present)",
-        'doSystem("%s %s --dev %s",OPENVPN_EXE,"--mktun",ifname)',
-        "if(status!=0)","created=1;","*interface_created=created;"],
-        "OpenVPN "+label+" create only after confirmed absence")
-    require("is_interface_exist(" not in fn,"OpenVPN "+label+" startup still uses lossy probe")
+ordered(tap_start,[
+    "openvpn_interface_presence_read(ifname, &present)",
+    "if (probe_status != 0)", "return probe_status;", "if (!present)",
+    'doSystem("%s %s --dev %s", OPENVPN_EXE, "--mktun", ifname)',
+    "if (status != 0)", "created = 1;", "*interface_created = created;",
+    "if (insert_to_bridge)", "br_add_del_if(IFNAME_BR, ifname, 1)",
+    'doSystem("ifconfig %s %s %s", ifname, "0.0.0.0", "promisc up")',
+    "if (status != 0)", "return status;", "set_vpn_balancing(ifname, is_server)",
+], "OpenVPN TAP start requires confirmed absence before creating")
+ordered(tun_start,[
+    "openvpn_interface_presence_read(ifname, &present)",
+    "if (probe_status != 0)", "return probe_status;", "if (!present)",
+    'doSystem("%s %s --dev %s", OPENVPN_EXE, "--mktun", ifname)',
+    "if (status != 0)", "created = 1;", "*interface_created = created;",
+    "set_vpn_balancing(ifname, is_server)",
+], "OpenVPN TUN start requires confirmed absence before creating")
+require("is_interface_exist(" not in tap_start and "is_interface_exist(" not in tun_start,
+        "OpenVPN startup must not collapse unknown interface state into absence")
+
 tap_stop=body(openvpn,"static int\nopenvpn_tapif_stop")
 tun_stop=body(openvpn,"static int\nopenvpn_tunif_stop")
-for label,fn in (("TAP",tap_stop),("TUN",tun_stop)):
-    ordered(fn,["openvpn_interface_presence_read(ifname,&present)",
-        "if(probe_status!=0)","return probe_status;","if(!present)","return 0;",
-        "ifconfig(ifname,0,NULL,NULL)","if(status!=0)","return status;"],
-        "OpenVPN "+label+" stop skips only confirmed absence")
-    require("is_interface_exist(" not in fn,"OpenVPN "+label+" stop still uses lossy probe")
+ordered(tap_stop,[
+    "openvpn_interface_presence_read(ifname, &present)",
+    "if (probe_status != 0)", "return probe_status;", "if (!present)", "return 0;",
+    "ifconfig(ifname, 0, NULL, NULL)", "if (status != 0)", "return status;",
+    "br_add_del_if(IFNAME_BR, ifname, 0)",
+    'doSystem("%s %s --dev %s", OPENVPN_EXE, "--rmtun", ifname)',
+], "OpenVPN TAP stop skips only confirmed absence and checks removal")
+ordered(tun_stop,[
+    "openvpn_interface_presence_read(ifname, &present)",
+    "if (probe_status != 0)", "return probe_status;", "if (!present)", "return 0;",
+    "ifconfig(ifname, 0, NULL, NULL)", "if (status != 0)", "return status;",
+    'doSystem("%s %s --dev %s", OPENVPN_EXE, "--rmtun", ifname)',
+], "OpenVPN TUN stop skips only confirmed absence and checks removal")
+require("is_interface_exist(" not in tap_stop and "is_interface_exist(" not in tun_stop,
+        "OpenVPN stop must not report success for unknown interface state")
 for signature,label in (("int\nstart_openvpn_server(void)","server"),
                          ("int\nstart_openvpn_client(void)","client")):
     start_fn=body(openvpn,signature)
