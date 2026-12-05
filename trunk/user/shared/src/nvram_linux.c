@@ -292,9 +292,10 @@ nvram_getall(char *buf, int count, int include_temp)
 
 	lock_fd = nvram_api_lock_acquire(0);
 	if (lock_fd < 0)
-		return -1;
+		return nvram_getall_output_status(-1, buf, count);
 	ret = nvram_getall_unlocked(buf, count, include_temp);
-	return nvram_api_lock_finish(lock_fd, ret);
+	ret = nvram_api_lock_finish(lock_fd, ret);
+	return nvram_getall_output_status(ret, buf, count);
 }
 
 static int
@@ -525,9 +526,12 @@ int
 nvram_transaction_getall(struct nvram_transaction *transaction,
 			 char *buf, int count, int include_temp)
 {
+	int ret;
+
 	if (!nvram_transaction_valid(transaction))
-		return -1;
-	return nvram_getall_unlocked(buf, count, include_temp);
+		return nvram_getall_output_status(-1, buf, count);
+	ret = nvram_getall_unlocked(buf, count, include_temp);
+	return nvram_getall_output_status(ret, buf, count);
 }
 
 int

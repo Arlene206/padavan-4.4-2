@@ -436,6 +436,39 @@ def run() -> int:
         "trunk/user/shared/src/tests/nvram_checked_get_output_policy.c" not in cli_workflow):
         failures.append("NVRAM workflow must compile and execute checked-get output cleanup regression")
 
+    try:
+        getall_body = extract_function(adapter, "nvram_getall")
+        lock_finish = getall_body.index("nvram_api_lock_finish(lock_fd, ret)")
+        output_finalize = getall_body.index(
+            "nvram_getall_output_status(ret, buf, count)", lock_finish
+        )
+        lock_error_finalize = getall_body.index("nvram_getall_output_status(-1, buf, count)")
+        if not lock_error_finalize < lock_finish < output_finalize:
+            failures.append("public NVRAM GETALL must clear output on lock/read/release failure")
+
+        transaction_getall = extract_function(adapter, "nvram_transaction_getall")
+        invalid_finalize = transaction_getall.index("nvram_getall_output_status(-1, buf, count)")
+        unlocked_read = transaction_getall.index("nvram_getall_unlocked(buf, count, include_temp)")
+        transaction_finalize = transaction_getall.index(
+            "nvram_getall_output_status(ret, buf, count)", unlocked_read
+        )
+        if not invalid_finalize < unlocked_read < transaction_finalize:
+            failures.append("transaction GETALL must clear output on invalid transaction or read failure")
+    except ValueError as error:
+        failures.append("NVRAM GETALL output source contract: " + str(error))
+    if ("status < 0 && buffer && capacity > 0" not in checked_get_policy or
+        "volatile unsigned char *cursor" not in checked_get_policy or
+        "*cursor++ = 0;" not in checked_get_policy):
+        failures.append("NVRAM GETALL error policy must scrub the full output capacity")
+    for marker in (
+        "test_getall_failure_wipes_the_complete_output_capacity",
+        "test_getall_success_preserves_the_snapshot",
+        "test_getall_invalid_output_ranges_are_safe",
+        "NVRAM checked-get and GETALL failure output cleanup: PASS",
+    ):
+        if marker not in checked_get_test:
+            failures.append("NVRAM GETALL output regression is missing " + marker)
+
     # Verify public shared-library operations hold the flock around each ioctl.
     wrapper_contracts = (
         ("nvram_get_checked", "1", "nvram_get_checked_unlocked"),

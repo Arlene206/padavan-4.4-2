@@ -58,7 +58,7 @@ jobs:
             trunk/user/shared/src/tests/nvram_ioctl_close_policy.c \
             -o "$RUNNER_TEMP/nvram-ioctl-close-policy"
           "$RUNNER_TEMP/nvram-ioctl-close-policy"
-      - name: Compile and run checked-get output pointer cleanup regression
+      - name: Compile and run checked-get and GETALL output cleanup regression
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror \
             -I trunk/user/shared/src \
