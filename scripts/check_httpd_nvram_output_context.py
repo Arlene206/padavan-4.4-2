@@ -194,6 +194,13 @@ def check_handler_wiring():
         assert f'fifo_result = write(u2ec_fifo, "{command}", 1)' in action
         assert "if (fifo_result != 1)" in action
         assert "fifo_errno ? fifo_errno : EIO" in action
+    bandwidth_start = source.index("static int\\nej_bandwidth(")
+    bandwidth_end = source.index("\\nstatic int\\nej_backup_nvram(", bandwidth_start)
+    bandwidth = source[bandwidth_start:bandwidth_end]
+    assert "httpd_nvram_set_temp_status(nvkey, netdev) != 0" in bandwidth
+    assert bandwidth.index("httpd_nvram_set_temp_status(") < bandwidth.index("return -1;")
+    assert bandwidth.index("return -1;") < bandwidth.index("unlink(fname);")
+    assert "nvram_set_temp(nvkey, netdev)" not in bandwidth
     assert '{ "nvram_get_js", ej_nvram_get_js}' in source
     assert '{ "nvram_get_js", HTTPD_DIRECT_EJ_ESCAPED_OUTPUT }' in direct_policy
     assert 'entity = "&#39;"' in html_policy

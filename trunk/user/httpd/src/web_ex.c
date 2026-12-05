@@ -5596,8 +5596,9 @@ ej_bandwidth(int eid, webs_t wp, int argc, char **argv)
 		nvkey = RSTATS_NVKEY_DM;
 	}
 
-	if (strlen(netdev) > 1)
-		nvram_set_temp(nvkey, netdev);
+	if (strlen(netdev) > 1 &&
+	    httpd_nvram_set_temp_status(nvkey, netdev) != 0)
+		return -1;
 
 	unlink(fname);
 	if (process_pidfile_signal(RSTATS_PID_FILE, "rstats", sig) == 0)
