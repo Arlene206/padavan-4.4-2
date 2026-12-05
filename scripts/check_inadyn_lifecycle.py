@@ -282,7 +282,8 @@ start_inventory = start.index("inadyn_process_presence(&scan_error)", start_verb
 assert start_ap_mode < start_ap_stop < start_enable_read
 assert start_enable_read < start_enable_policy < start_enable_error < start_disabled_gate < start_disabled_stop
 assert start_disabled_stop < start_verbose_read < start_verbose_policy < start_verbose_error < start_inventory
-assert "if (is_ap_mode)\\n\\t\\treturn stop_ddns_locked();" in start
+assert "return stop_ddns_locked();" in start[start_ap_stop:start_enable_read]
+assert "return -1;" not in start[start_ap_stop:start_enable_read]
 assert 'nvram_safe_get_int("ddns_verbose"' not in source
 assert "verbose_idx < 0 || verbose_idx > 2" in restore
 assert 'nvram_safe_get_int("ddns_verbose"' not in restore
