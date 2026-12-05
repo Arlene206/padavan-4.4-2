@@ -188,14 +188,19 @@ stat() {
     if [ "$3" = "$ALD_PROC_ROOT/12345" ]; then
       case "$TEST_PRIMARY_PROCESS_UID_MODE" in
         inherit) ;;
-        foreign-after-fourth)
+        foreign-after-fourth|foreign-after-fifth|foreign-after-sixth)
           test_primary_uid_reads=$(command cat "$TEST_PRIMARY_PROCESS_UID_READS_FILE") || return 1
           case "$test_primary_uid_reads" in
             ''|*[!0-9]*) return 2 ;;
           esac
           test_primary_uid_reads=$((test_primary_uid_reads + 1))
           printf '%s\n' "$test_primary_uid_reads" > "$TEST_PRIMARY_PROCESS_UID_READS_FILE" || return 1
-          if [ "$test_primary_uid_reads" -le 4 ]; then
+          case "$TEST_PRIMARY_PROCESS_UID_MODE" in
+            foreign-after-fourth) test_primary_uid_limit=4 ;;
+            foreign-after-fifth) test_primary_uid_limit=5 ;;
+            foreign-after-sixth) test_primary_uid_limit=6 ;;
+          esac
+          if [ "$test_primary_uid_reads" -le "$test_primary_uid_limit" ]; then
             printf '%s\n' "$TEST_EXPECTED_UID"
           else
             printf '%s\n' "$TEST_FOREIGN_UID"
@@ -343,6 +348,20 @@ cat() {
         ;;
       reused)
         if [ "$test_proc_stat_reads" -le 2 ]; then
+          test_proc_starttime=123456
+        else
+          test_proc_starttime=123457
+        fi
+        ;;
+      late-reused-procfs)
+        if [ "$test_proc_stat_reads" -le 2 ]; then
+          test_proc_starttime=123456
+        else
+          test_proc_starttime=123457
+        fi
+        ;;
+      late-reused-pidof)
+        if [ "$test_proc_stat_reads" -le 7 ]; then
           test_proc_starttime=123456
         else
           test_proc_starttime=123457
@@ -537,10 +556,48 @@ else
   exit 1
 fi
 [ "$ald_process_pids" = "12345:123456" ] &&
-[ "$(command cat "$TEST_PROC_STAT_READS_FILE")" -eq 2 ] || {
+[ "$(command cat "$TEST_PROC_STAT_READS_FILE")" -eq 3 ] || {
   echo "FAIL: pidof false-negative fallback did not retain a stable executable identity" >&2
   exit 1
 }
+
+# A foreign UID observed after the final executable read invalidates procfs-only inventory.
+TEST_PRIMARY_PROCESS_UID_MODE=foreign-after-second
+TEST_PIDOF_MODE=false-negative
+printf '0\n' > "$TEST_PRIMARY_PROCESS_UID_READS_FILE"
+if ald_process_state; then
+  echo "FAIL: procfs fallback published a PID after its post-executable UID changed" >&2
+  exit 1
+else
+  TEST_STATE_STATUS=$?
+fi
+[ "$TEST_STATE_STATUS" -eq 2 ] &&
+[ "$(command cat "$TEST_PRIMARY_PROCESS_UID_READS_FILE")" -eq 3 ] || {
+  echo "FAIL: procfs post-executable UID change was not rejected as UNKNOWN" >&2
+  exit 1
+}
+echo "AliyunDrive procfs post-executable UID recheck regression: PASS"
+TEST_PRIMARY_PROCESS_UID_MODE=inherit
+printf '0\n' > "$TEST_PRIMARY_PROCESS_UID_READS_FILE"
+
+# PID generation must also be rechecked after the final executable observation.
+TEST_PROC_STAT_MODE=late-reused-procfs
+TEST_PIDOF_MODE=false-negative
+printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
+if ald_process_state; then
+  echo "FAIL: procfs fallback published a PID after its post-executable generation changed" >&2
+  exit 1
+else
+  TEST_STATE_STATUS=$?
+fi
+[ "$TEST_STATE_STATUS" -eq 2 ] &&
+[ "$(command cat "$TEST_PROC_STAT_READS_FILE")" -eq 3 ] || {
+  echo "FAIL: procfs post-executable PID-generation change was not rejected as UNKNOWN" >&2
+  exit 1
+}
+echo "AliyunDrive procfs post-executable PID-generation recheck regression: PASS"
+TEST_PROC_STAT_MODE=valid
+printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
 
 # Atomic binary replacement unlinks the image held by a running daemon.
 # The exact configured path plus procfs "(deleted)" marker remains a safe
@@ -692,7 +749,7 @@ TEST_PROCESS_UID_MODE=owner
 TEST_SECOND_PROCESS_UID_MODE=inherit
 printf '0\n' > "$TEST_PROCESS_UID_READS_FILE"
 TEST_SECOND_EXE_IDENTITY_MODE=valid
-TEST_PRIMARY_PROCESS_UID_MODE=foreign-after-fourth
+TEST_PRIMARY_PROCESS_UID_MODE=foreign-after-fifth
 printf '0\n' > "$TEST_PRIMARY_PROCESS_UID_READS_FILE"
 TEST_PIDOF_MODE=partial-success
 TEST_PROC_STAT_MODE=valid
@@ -705,13 +762,53 @@ else
   TEST_STATE_STATUS=$?
 fi
 [ "$TEST_STATE_STATUS" -eq 2 ] &&
-[ "$(command cat "$TEST_PRIMARY_PROCESS_UID_READS_FILE")" -eq 5 ] || {
+[ "$(command cat "$TEST_PRIMARY_PROCESS_UID_READS_FILE")" -eq 6 ] || {
   echo "FAIL: pidof owner change was not rejected after final starttime validation" >&2
   exit 1
 }
 echo "AliyunDrive pidof owner-change/PID-reuse regression: PASS"
 TEST_PRIMARY_PROCESS_UID_MODE=inherit
 printf '0\n' > "$TEST_PRIMARY_PROCESS_UID_READS_FILE"
+
+# The successful-pidof path must reject an owner change after final exe lookup too.
+TEST_PRIMARY_PROCESS_UID_MODE=foreign-after-sixth
+printf '0\n' > "$TEST_PRIMARY_PROCESS_UID_READS_FILE"
+TEST_PIDOF_MODE=partial-success
+TEST_PROC_STAT_MODE=valid
+printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
+if ald_process_state; then
+  echo "FAIL: pidof inventory published a PID after its post-executable UID changed" >&2
+  exit 1
+else
+  TEST_STATE_STATUS=$?
+fi
+[ "$TEST_STATE_STATUS" -eq 2 ] &&
+[ "$(command cat "$TEST_PRIMARY_PROCESS_UID_READS_FILE")" -eq 7 ] || {
+  echo "FAIL: pidof post-executable UID change was not rejected as UNKNOWN" >&2
+  exit 1
+}
+echo "AliyunDrive pidof post-executable UID recheck regression: PASS"
+TEST_PRIMARY_PROCESS_UID_MODE=inherit
+printf '0\n' > "$TEST_PRIMARY_PROCESS_UID_READS_FILE"
+
+# In the pidof-visible path, the eighth stat read is after the final exe check.
+TEST_PROC_STAT_MODE=late-reused-pidof
+TEST_PIDOF_MODE=partial-success
+printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
+if ald_process_state; then
+  echo "FAIL: pidof inventory published a PID after its post-executable generation changed" >&2
+  exit 1
+else
+  TEST_STATE_STATUS=$?
+fi
+[ "$TEST_STATE_STATUS" -eq 2 ] &&
+[ "$(command cat "$TEST_PROC_STAT_READS_FILE")" -eq 8 ] || {
+  echo "FAIL: pidof post-executable PID-generation change was not rejected as UNKNOWN" >&2
+  exit 1
+}
+echo "AliyunDrive pidof post-executable PID-generation recheck regression: PASS"
+TEST_PROC_STAT_MODE=valid
+printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
 
 # execve() keeps starttime unchanged, so successful-pidof reconciliation must
 # recheck the executable after its final starttime and UID observations too.

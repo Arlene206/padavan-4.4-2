@@ -277,6 +277,10 @@ require('pidof "$NAME"' in process_state and
         '[ "$ald_proc_final_exe" = "$ald_proc_actual_exe" ] || return 2' in proc_exe_scan and
         proc_exe_scan.index('ald_proc_final_uid=$(stat -c %u') <
             proc_exe_scan.index('ald_proc_final_exe=') and
+        proc_exe_scan.index('ald_proc_final_exe=') <
+            proc_exe_scan.index('ald_proc_last_uid=') <
+            proc_exe_scan.rindex('ald_read_pid_starttime "$ald_proc_pid"') and
+        '[ "$ald_proc_last_uid" = "$ald_proc_actual_uid" ] || return 2' in proc_exe_scan and
         '[ "$ald_proc_actual_uid" = "$ald_proc_expected_uid" ] || continue' in proc_exe_scan and
         'ald_read_pid_starttime "$ald_pid" || return 2' in process_state and
         '[ "$ald_pid_starttime" = "$ald_first_starttime" ] || return 2' in process_state and
@@ -304,7 +308,14 @@ require("TEST_PIDOF_MODE=partial-success" in test and
         'test_uid_reads=$(command cat "$TEST_PROCESS_UID_READS_FILE")' in test and
         '"$TEST_PROCESS_UID_READS_FILE"' in test and
         "procfs owner change during PID generation validation" in test and
-        "TEST_PRIMARY_PROCESS_UID_MODE=foreign-after-fourth" in test and
+        "TEST_PRIMARY_PROCESS_UID_MODE=foreign-after-fifth" in test and
+        "TEST_PRIMARY_PROCESS_UID_MODE=foreign-after-sixth" in test and
+        "TEST_PROC_STAT_MODE=late-reused-procfs" in test and
+        "TEST_PROC_STAT_MODE=late-reused-pidof" in test and
+        "AliyunDrive procfs post-executable UID recheck regression: PASS" in test and
+        "AliyunDrive procfs post-executable PID-generation recheck regression: PASS" in test and
+        "AliyunDrive pidof post-executable UID recheck regression: PASS" in test and
+        "AliyunDrive pidof post-executable PID-generation recheck regression: PASS" in test and
         'test_primary_uid_reads=$(command cat "$TEST_PRIMARY_PROCESS_UID_READS_FILE")' in test and
         "AliyunDrive pidof owner-change/PID-reuse regression: PASS" in test and
         "TEST_PRIMARY_EXE_MODE=impostor-after-first" in test and
@@ -370,9 +381,13 @@ require('ald_process_pids=' in process_state and
         'ald_process_exe_identity_matches "$ald_check_pid" "$ald_check_actual_exe"' in process_state and
         'ald_check_final_exe' in process_state and
         '[ "$ald_check_final_exe" = "$ald_check_actual_exe" ] || return 2' in process_state and
+        'ald_check_last_uid=$(stat -c %u "$ALD_PROC_ROOT/$ald_check_pid" 2>/dev/null) || return 2' in process_state and
+        '[ "$ald_check_last_uid" = "$ald_expected_uid" ] || return 2' in process_state and
         process_state.index('[ "$ald_pid_starttime" = "$ald_check_starttime" ] || return 2') <
             process_state.index('ald_check_final_uid=$(stat -c %u') <
             process_state.index('ald_check_final_exe=') <
+            process_state.index('ald_check_last_uid=') <
+            process_state.rindex('ald_read_pid_starttime "$ald_check_pid"') <
             process_state.index('ald_process_pids=$ald_validated_pids') and
         'case "$ald_check_expected_exe" in' in process_state,
         "process inventory must publish only a complete PID set after UID/executable validation")

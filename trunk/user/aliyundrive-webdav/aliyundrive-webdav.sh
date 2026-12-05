@@ -170,6 +170,24 @@ ald_scan_proc_executable_pids() {
     ald_process_exe_identity_matches "$ald_proc_pid" "$ald_proc_final_exe" \
       "$ald_proc_expected_exe" "$ald_proc_expected_exe_path" || return 2
 
+    # Reconfirm ownership after the final executable observation, then read
+    # starttime last so PID reuse during either procfs lookup is rejected.
+    if ald_proc_last_uid=$(stat -c %u "$ald_proc_dir" 2>/dev/null); then
+      :
+    else
+      [ -d "$ald_proc_dir" ] && return 2
+      continue
+    fi
+    case "$ald_proc_last_uid" in
+      ''|*[!0-9]*) return 2 ;;
+    esac
+    [ "$ald_proc_last_uid" = "$ald_proc_actual_uid" ] || return 2
+    if ! ald_read_pid_starttime "$ald_proc_pid"; then
+      [ -d "$ald_proc_dir" ] && return 2
+      continue
+    fi
+    [ "$ald_pid_starttime" = "$ald_proc_first_starttime" ] || return 2
+
     ald_proc_exe_identities="${ald_proc_exe_identities}${ald_proc_exe_identities:+ }$ald_proc_pid:$ald_proc_first_starttime"
   done
 
@@ -276,6 +294,15 @@ ald_process_state() {
         [ "$ald_check_final_exe" = "$ald_check_actual_exe" ] || return 2
         ald_process_exe_identity_matches "$ald_check_pid" "$ald_check_final_exe" \
           "$ald_expected_exe" "$ald_expected_exe_path" || return 2
+        # Keep the final UID and generation observations after the last exe
+        # lookup: a PID can be recycled while stat follows /proc/PID/exe.
+        ald_check_last_uid=$(stat -c %u "$ALD_PROC_ROOT/$ald_check_pid" 2>/dev/null) || return 2
+        case "$ald_check_last_uid" in
+          ''|*[!0-9]*) return 2 ;;
+        esac
+        [ "$ald_check_last_uid" = "$ald_expected_uid" ] || return 2
+        ald_read_pid_starttime "$ald_check_pid" || return 2
+        [ "$ald_pid_starttime" = "$ald_check_starttime" ] || return 2
       done
 
       # Merge the procfs-discovered subset with pidof-visible processes.
