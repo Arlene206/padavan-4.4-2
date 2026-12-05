@@ -187,6 +187,8 @@ on:
       - "trunk/user/rc/src/igmpproxy_config_file.h"
       - "trunk/user/rc/src/tests/igmpproxy_config_file.c"
       - "trunk/user/rc/src/pppoe_relay_policy.h"
+      - "trunk/user/rc/src/tests/pppoe_relay_policy.c"
+      - "scripts/check_pppoe_relay_interface.py"
       - "trunk/linux-4.4.x/net/netfilter/xt_webstr.c"
       - "trunk/linux-4.4.x/drivers/nvram/nvram.c"
       - "trunk/linux-4.4.x/drivers/nvram/nvram_linux.c"

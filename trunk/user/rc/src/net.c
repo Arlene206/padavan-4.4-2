@@ -2607,16 +2607,20 @@ set_passthrough_pppoe(int is_on)
 		enum process_presence presence;
 		int scan_error = 0;
 		int start_status, launch_errno, interface_status;
-		char relay_ifname[16];
+		int interface_read_status;
+		char relay_ifname[16], relay_ifname_nvram[16];
 
 		presence = pppoe_relay_process_presence(&scan_error);
 		if (pppoe_relay_should_start(presence)) {
-			interface_status = wan_ifname_copy(relay_ifname, sizeof(relay_ifname),
-						   get_man_ifname(0));
+			interface_read_status = get_wan_unit_value_copy_status(
+				0, "ifname", relay_ifname_nvram, sizeof(relay_ifname_nvram));
+			interface_status = pppoe_relay_interface_snapshot_status(
+				interface_read_status, relay_ifname_nvram,
+				relay_ifname, sizeof(relay_ifname));
 			if (interface_status != 0) {
 				errno = interface_status;
 				logmessage(LOGNAME,
-					   "refusing PPPoE relay startup with invalid interface name (status=%d)",
+					   "refusing PPPoE relay startup because manual interface snapshot is unavailable or invalid (status=%d)",
 					   interface_status);
 				return interface_status;
 			}

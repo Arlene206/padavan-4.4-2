@@ -66,6 +66,28 @@ test_enable_setting_preserves_match_default_and_reports_backend_errors(void)
 
 
 static void
+test_interface_snapshot_preserves_backend_errors_and_validates_names(void)
+{
+	char interface_name[16] = "stale";
+
+	assert(pppoe_relay_interface_snapshot_status(EACCES, "eth0", interface_name, sizeof(interface_name)) == EACCES);
+	assert(interface_name[0] == '\0');
+	assert(pppoe_relay_interface_snapshot_status(-1, "eth0", interface_name, sizeof(interface_name)) == EIO);
+	assert(interface_name[0] == '\0');
+	assert(pppoe_relay_interface_snapshot_status(0, "eth0", interface_name, sizeof(interface_name)) == 0);
+	assert(strcmp(interface_name, "eth0") == 0);
+	assert(pppoe_relay_interface_snapshot_status(0, "", interface_name, sizeof(interface_name)) == EINVAL);
+	assert(interface_name[0] == '\0');
+	assert(pppoe_relay_interface_snapshot_status(0, "eth0/../x", interface_name, sizeof(interface_name)) == EINVAL);
+	assert(interface_name[0] == '\0');
+	assert(pppoe_relay_interface_snapshot_status(0, "abcdefghijklmnop", interface_name, sizeof(interface_name)) == ENAMETOOLONG);
+	assert(interface_name[0] == '\0');
+	assert(pppoe_relay_interface_snapshot_status(0, NULL, interface_name, sizeof(interface_name)) == EINVAL);
+	assert(interface_name[0] == '\0');
+}
+
+
+static void
 test_failed_launch_with_no_surviving_relay_skips_stop(void)
 {
 	struct fake_rollback_state state = {
@@ -196,6 +218,7 @@ int main(void)
 	assert(pppoe_relay_start_status(ETIMEDOUT, PROCESS_PRESENCE_ABSENT) == ETIMEDOUT);
 
 	test_enable_setting_preserves_match_default_and_reports_backend_errors();
+	test_interface_snapshot_preserves_backend_errors_and_validates_names();
 	test_failed_launch_with_no_surviving_relay_skips_stop();
 	test_failed_launch_stops_only_after_running_scan_and_verifies_absence();
 	test_unknown_pre_stop_scan_never_kills();

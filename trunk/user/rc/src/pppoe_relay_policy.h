@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <string.h>
 #include "process_inventory.h"
+#include "wan_ifname_policy.h"
 
 /*
  * Match the legacy nvram_match("fw_pt_pppoe", "1") result for an absent or
@@ -25,6 +26,20 @@ pppoe_relay_enabled_setting_status(int api_result, int saved_errno,
 
 	*enabled = (strcmp(value, "1") == 0);
 	return 0;
+}
+
+
+/* Resolve the MAN interface without hiding NVRAM backend failures. */
+static inline int
+pppoe_relay_interface_snapshot_status(int read_status, const char *value,
+                                      char *destination, size_t destination_size)
+{
+	if (!destination || destination_size == 0)
+		return EINVAL;
+	destination[0] = '\0';
+	if (read_status != 0)
+		return read_status > 0 ? read_status : EIO;
+	return wan_ifname_copy(destination, destination_size, value);
 }
 
 
