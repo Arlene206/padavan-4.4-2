@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Add bulk eject regression to pull-request path filters
+
+- The first exact-head Storage Hotplug run #47555734649 reached the bulk-eject GNU89/ASan/UBSan test and the `ejmmc`/`ejall` source contracts successfully, then failed the final path-trigger contract: the two new helper/test files were added to `push.paths` but not `pull_request.paths`.
+- Added both bulk-eject paths to the pull-request filter. No production code changed; the exact-head Storage Hotplug workflow must rerun and pass its source-contract step.
+
 ## 2026-12-05 UTC — Reject operands for bulk MMC/all-storage eject applets
 
 - The `ejmmc` and `ejall` RC applets have no documented operands, but their dispatcher branches ignored `argc` and unconditionally entered whole-MMC or all-storage removal. A malformed invocation such as `ejall unexpected` could still unmount/eject every storage device.
