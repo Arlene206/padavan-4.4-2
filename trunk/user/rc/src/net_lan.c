@@ -65,6 +65,10 @@
 
 static char udhcpc_lan_state[16] = {0};
 
+/* start_lan() must not re-enable a bridge whose required topology failed. */
+static int lan_bridge_start_allowed;
+static int lan_bridge_start_block_status = EIO;
+
 static int
 lan_sethostname_status(const char *name, size_t length)
 {
@@ -373,6 +377,8 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	char lan_hwaddr[24];
 
 	rc_bridge_init_status_reset(&bridge_status);
+	lan_bridge_start_allowed = 0;
+	lan_bridge_start_block_status = EIO;
 	if (switch_wan_status)
 		*switch_wan_status = EIO;
 
@@ -740,13 +746,16 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	}
 #endif
 
-	if (rc_bridge_init_bridge_up_allowed(bridge_setup_status, operation_status)) {
+	lan_bridge_start_block_status =
+		rc_bridge_init_bridge_up_block_status(bridge_setup_status, operation_status);
+	if (lan_bridge_start_block_status == 0) {
+		lan_bridge_start_allowed = 1;
 		operation_status = ifconfig(IFNAME_BR, IFUP, NULL, NULL);
 		rc_bridge_init_record(&bridge_status, "bring up LAN bridge", operation_status);
-	} else if (bridge_setup_status != 0) {
+	} else {
 		logmessage(LOGNAME,
-			   "not bringing up LAN bridge because required Ethernet bridge setup failed (status=%d)",
-			   bridge_setup_status);
+			   "not bringing up LAN bridge because required Ethernet setup or wireless readiness failed (status=%d)",
+			   lan_bridge_start_block_status);
 	}
 
 #if BOARD_HAS_5G_RADIO
@@ -1848,6 +1857,16 @@ start_lan(int is_ap_mode, int do_wait)
 #if defined (USE_IPV6)
 	int ipv6_type, ipv6_type_status;
 #endif
+
+	if (!lan_bridge_start_allowed) {
+		operation_status = lan_bridge_start_block_status > 0 ?
+			lan_bridge_start_block_status : EIO;
+		errno = operation_status;
+		logmessage(LOGNAME,
+			   "refusing LAN service activation because init_bridge did not verify required Ethernet topology (status=%d)",
+			   operation_status);
+		return operation_status;
+	}
 
 	/*
 	 * Snapshot the LAN address, mask and (in AP mode) domain together.

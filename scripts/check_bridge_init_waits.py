@@ -56,6 +56,20 @@ assert bridge.count("service_wait_seconds(1)") == 1
 assert bridge.count("service_wait_microseconds(500000U)") == 2
 assert bridge.count("rc_bridge_init_wait_status(operation_status, errno)") == 3
 
+lan_start = function_body(lan, "start_lan(int is_ap_mode, int do_wait)")
+lan_start_compact = " ".join(lan_start.split())
+bridge_up_policy = function_body(policy, "rc_bridge_init_bridge_up_allowed(")
+bridge_up_block_policy = function_body(policy, "rc_bridge_init_bridge_up_block_status(")
+assert "return rc_bridge_init_bridge_up_block_status( required_setup_status, wait_status) == 0;" in " ".join(bridge_up_policy.split())
+assert "return required_setup_status > 0 ? required_setup_status : EIO;" in " ".join(bridge_up_block_policy.split())
+assert "return wait_status > 0 ? wait_status : EIO;" in " ".join(bridge_up_block_policy.split())
+assert "static int lan_bridge_start_allowed;" in lan
+assert "static int lan_bridge_start_block_status = EIO;" in lan
+assert "lan_bridge_start_block_status = rc_bridge_init_bridge_up_block_status(bridge_setup_status, operation_status);" in bridge_compact
+assert "lan_bridge_start_allowed = 1;" in bridge_compact
+assert "if (!lan_bridge_start_allowed)" in lan_start_compact
+assert "return operation_status;" in lan_start_compact
+assert lan_start_compact.index("if (!lan_bridge_start_allowed)") < lan_start_compact.index("ifconfig(lan_ifname, IFUP, lan_ipaddr, lan_netmsk)")
 bridge_up_policy = function_body(policy, "rc_bridge_init_bridge_up_allowed(")
 assert "required_setup_status == 0 && wait_status == 0" in bridge_up_policy
 assert "int bridge_setup_status = 0;" in bridge

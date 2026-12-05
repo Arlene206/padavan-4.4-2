@@ -226,9 +226,20 @@ rc_bridge_init_wait_status(int wait_status, int wait_errno)
  * failures are deliberately kept out of required_setup_status.
  */
 static inline int
+rc_bridge_init_bridge_up_block_status(int required_setup_status, int wait_status)
+{
+	if (required_setup_status != 0)
+		return required_setup_status > 0 ? required_setup_status : EIO;
+	if (wait_status != 0)
+		return wait_status > 0 ? wait_status : EIO;
+	return 0;
+}
+
+static inline int
 rc_bridge_init_bridge_up_allowed(int required_setup_status, int wait_status)
 {
-	return required_setup_status == 0 && wait_status == 0;
+	return rc_bridge_init_bridge_up_block_status(
+		required_setup_status, wait_status) == 0;
 }
 
 /*

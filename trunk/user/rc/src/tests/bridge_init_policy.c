@@ -790,6 +790,11 @@ test_bridge_up_requires_core_setup_and_wait(void)
 	assert(rc_bridge_init_bridge_up_allowed(0, EINTR) == 0);
 	assert(rc_bridge_init_bridge_up_allowed(0, EIO) == 0);
 	assert(rc_bridge_init_bridge_up_allowed(EIO, EINTR) == 0);
+	assert(rc_bridge_init_bridge_up_block_status(0, 0) == 0);
+	assert(rc_bridge_init_bridge_up_block_status(EACCES, 0) == EACCES);
+	assert(rc_bridge_init_bridge_up_block_status(0, ETIMEDOUT) == ETIMEDOUT);
+	assert(rc_bridge_init_bridge_up_block_status(-1, 0) == EIO);
+	assert(rc_bridge_init_bridge_up_block_status(0, -1) == EIO);
 }
 
 static void
