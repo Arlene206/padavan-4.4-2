@@ -698,6 +698,31 @@ require(
 )
 targeted_eject = body(storage, "safe_remove_stor_device(")
 targeted_eject_main = body(rc, "int\nmain(int argc, char **argv)")
+ata_eject_cli_policy = read("trunk/user/rc/src/storage_ata_eject_cli_policy.h")
+ata_eject_cli_test = read("trunk/user/rc/src/tests/storage_ata_eject_cli_policy.c")
+ejata_applet = targeted_eject_main.split('else if (!strcmp(base, "ejata"))', 1)[1].split(
+    "#endif", 1
+)[0]
+ejata_validate = "ret = storage_ata_eject_cli_argument_status(argc);"
+ejata_remove = "ret = safe_remove_stor_device(ATA_VIRT_PORT_ID, ATA_VIRT_PORT_ID, devn, 1);"
+require(
+    ejata_validate in ejata_applet
+    and "if (ret == 0)" in ejata_applet
+    and ejata_remove in ejata_applet
+    and ejata_applet.index(ejata_validate) < ejata_applet.index("if (ret == 0)") < ejata_applet.index(ejata_remove)
+    and "char *devn = (argc == 2) ? argv[1] : NULL;" in ejata_applet
+    and "if (argc < 1 || argc > 2)" in ata_eject_cli_policy
+    and "ATA eject CLI optional-device argument regression: PASS" in ata_eject_cli_test,
+    "ATA eject must reject more than one optional device argument before unmount/eject side effects",
+)
+for path in ("trunk/user/rc/src/storage_ata_eject_cli_policy.h",
+             "trunk/user/rc/src/tests/storage_ata_eject_cli_policy.c"):
+    require(push_filters.count(path) == 1 and pull_filters.count(path) == 1,
+            "ATA eject CLI helper and regression must trigger push and pull_request checks")
+require(
+    "Compile and run ATA eject CLI optional-device argument regression" in workflow,
+    "ATA eject optional-argument regression must run in the storage workflow",
+)
 require(
     "int result = -1;" in targeted_eject
     and "read_disk_data_checked(&disks_info)" in targeted_eject

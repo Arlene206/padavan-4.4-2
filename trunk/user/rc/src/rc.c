@@ -45,6 +45,7 @@
 #include "rc.h"
 #include "rc_eeprom_mac_cli_policy.h"
 #include "rc_led_cli_policy.h"
+#include "storage_ata_eject_cli_policy.h"
 extern int rtl8367_node_status(void);
 extern int mtk_esw_node_status(void);
 #include "char_to_ascii_policy.h"
@@ -6401,8 +6402,11 @@ main(int argc, char **argv)
 #endif
 #if defined (USE_ATA_SUPPORT)
 	else if (!strcmp(base, "ejata")) {
-		char *devn = (argc > 1) ? argv[1] : NULL;
-		ret = safe_remove_stor_device(ATA_VIRT_PORT_ID, ATA_VIRT_PORT_ID, devn, 1);
+		ret = storage_ata_eject_cli_argument_status(argc);
+		if (ret == 0) {
+			char *devn = (argc == 2) ? argv[1] : NULL;
+			ret = safe_remove_stor_device(ATA_VIRT_PORT_ID, ATA_VIRT_PORT_ID, devn, 1);
+		}
 	}
 #endif
 #if defined (USE_MMC_SUPPORT)

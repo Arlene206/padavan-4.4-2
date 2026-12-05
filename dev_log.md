@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Reject extra operands before ATA disk eject
+
+- The `ejata` RC applet accepts an optional single device name, but previously used `(argc > 1) ? argv[1] : NULL` without bounding `argc`. Calls with three or more argv entries silently ignored the extra operands and continued into `safe_remove_stor_device()`, so a malformed command line could still unmount/eject a disk.
+- Added a small GNU89-compatible argument policy accepting only argc 1 (default ATA target) or argc 2 (one optional device). Invalid arity returns EINVAL before the storage removal function is invoked; the legacy no-argument/default-device path and valid one-device path are unchanged.
+- Added a GNU89 + ASan/UBSan regression and Storage Hotplug source contract verifying validation precedes the eject side effect, with push/PR path filters. Exact-head Storage Hotplug Actions remain required.
+
 ## 2026-12-05 UTC — Synchronize IPTV lifecycle checker with validated WAN snapshot
 
 - The exact-head Process inventory / fail-closed run #47554211270 on `7aa69ed4f74af5c1301c10a4a677519ae8ddc860` failed at source-contract step 122. Its checker still required the old local declaration `int port = 0, port_status, port_enabled;`, while production `start_udpxy_locked()` had added `interface_status` for the WAN interface snapshot.

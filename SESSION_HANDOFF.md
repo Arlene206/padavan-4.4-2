@@ -1,42 +1,42 @@
-# Current handoff — 2026-12-05 UTC (IPTV lifecycle checker repair; NFS mount-mode hardening; LED CLI)
+# Current handoff — 2026-12-05 UTC (ATA eject CLI arity; IPTV checker and NFS mount-mode work)
 
 ## Repository state
-- Parent main for the current checker repair: `b6b6ecd800a1ecf939cfab7549765ce8c264d702`.
+- Parent main for ATA eject CLI fix: `7d16d84cf63b88ae252a97a72ec2e7171cc5161e`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
-- Startup protocol/branch recovery completed once. Continue on `main`; do not repeat startup audit.
-- Multi-file changes must be complete-tree, single-parent commits with non-forced `expected_sha` ref updates. There are active concurrent commits; refresh and reconcile every stale lease.
+- Startup protocol and branch recovery were completed once. Continue on `main`; do not repeat startup audits.
+- Multi-file updates use one complete tree, one single-parent commit, and `update_ref(force=false, expected_sha=base)`. Never force-push; refetch and reconcile a stale main.
 
-## Production changes to preserve
-- `42ffdb36ba8fe5bbd03536885d8b03384f30bbe9`: NFS exports now require a recognized leading mount access token (`ro` or `rw`); unknown prefixes such as `rwx`/`rwfoo` and malformed/empty comma fields fail before replacing exports, rather than accidentally making a mount writable.
-- `b6b6ecd800a1ecf939cfab7549765ce8c264d702`: follow-up clears the mount-mode output on invalid input, preserving the helper's output-reset contract.
-- `7aa69ed4f74af5c1301c10a4a677519ae8ddc860`: `leds_front`/`leds_ether` reject missing/extra operands with EINVAL instead of printing usage and reporting success; existing checked number parsing is preserved. Exact Wireless Radio State #47554211381 **PASS**, including GNU89/ASan/UBSan regression and both source-contract assertions.
-- `b037ca1...`: EEPROM MAC applets reject malformed supplied addresses rather than falling through to a successful read query; exact Wireless Radio State #47553725203 PASS.
-- `535347b...` / `ee1861e...`: IPTV proxy startup/IGMPproxy transitions validate and snapshot the caller's WAN interface before inventory/config/launch or stop/restart effects; consumers use validated IFNAMSIZ storage.
-- `ed45f64...`: MTK ESW teardown resets stale init and IRQ gates under `esw_access_mutex`.
-- `643424b...`: UDPXY clients and refresh settings parsed with strict overflow-safe bounds before launch; exact Process Lifecycle, inventory and NVRAM checks passed, and XY-C1 passed on that production SHA.
-- `a12453b...`: ZeroTier lifecycle source checker escaped-string/comment parsing repaired and tested.
-- Preserve earlier RAETH parser/procfs/HW-LRO/SW-LRO fixes.
+## Current task
+- `ejata` accepted argc 1 (default ATA target) or argc 2 (one optional device name), but the prior `(argc > 1) ? argv[1] : NULL` logic did not reject argc > 2. Extra operands were silently discarded before calling `safe_remove_stor_device()`, so malformed CLI input still triggered unmount/eject work.
+- Added `storage_ata_eject_cli_policy.h` to constrain argc to 1 or 2; invalid arity returns EINVAL before the eject side effect. Default behavior and the single optional device argument remain unchanged.
+- Added a GNU89/ASan/UBSan helper regression and source contract for validation-before-remove ordering. Exact Storage Hotplug CI required.
 
-## CI failure and current repair
-- Exact Process inventory / fail-closed run #47554211270 on `7aa69ed...` failed at checker step 122 because `scripts/check_process_lifecycle_integration.py` expected a stale local declaration without `interface_status`.
-- Current production `start_udpxy_locked()` snapshots through `wan_ifname_copy()` after the disabled-port gate, returns errors before process inventory, and reuses the validated interface in MSD Lite config and UDPXY `-m`. This commit updates the checker to assert these actual semantics.
-- Checker-only; no production code changed. Require exact-head Process inventory and Process Lifecycle Actions after this update.
+## Recent fixes to preserve
+- `7d16d84cf63b88ae252a97a72ec2e7171cc5161e`: updated Process Lifecycle checker to match the already-existing WAN interface snapshot in `start_udpxy_locked()`; checker-only, no production change. Exact current Actions must be polled.
+- `b6b6ecd800a1ecf939cfab7549765ce8c264d702`: NFS mount output is reset on invalid access mode; parent `42ffdb36...` introduced strict `ro`/`rw` token validation before replacing exports.
+- `7aa69ed4f74af5c1301c10a4a677519ae8ddc860`: `leds_front`/`leds_ether` now reject missing/extra operands with EINVAL; exact Wireless Radio State #47554211381 PASS including C regression and source contract.
+- `b037ca1ba8966d8ebafa2df6bf734c6bbcea3294`: four EEPROM MAC applets reject malformed supplied addresses instead of reporting success from a read-only fallback; exact Wireless Radio State #47553725203 PASS.
+- `535347b...` / `ee1861e...`: validate and snapshot WAN interface names before IPTV proxy inventory/config/launch or IGMPproxy stop/restart side effects.
+- `ed45f64...`: MTK ESW uninit resets stale switch init/IRQ gates under `esw_access_mutex`.
+- `643424b...`: UDPXY numeric launch options are strict/bounded (clients 1..5000, refresh 0 or 30..64000) before upstream atoi/16-bit parsing; exact Process Lifecycle/inventory/NVRAM passed and XY-C1 passed on that SHA.
+- `a12453b...`: ZeroTier checker escaped-string/comment parsing fixed with regression.
+- Preserve earlier RAETH IPv4/procfs/HW-LRO/SW-LRO fixes.
 
-## Exact-SHA validation still to verify
-- `b6b6ecd...` Process lifecycle inventory #47554793355 and XY-C1 #47554793296 were **IN_PROGRESS** at last poll; NVRAM audit #47554793440 also **IN_PROGRESS**. Storage hotplug #47554793321 was **IN_PROGRESS**, while NFS daemon lifecycle #47554793416 and relevant integrations completed SUCCESS. Re-query exact runs.
-- `42ffdb...` inventory #47554714654 and HTTPD #47554714123 were cancelled by successor `b6b6ecd...`; Firefly workflow #47554714027 passed. Cancelled results are not PASS.
-- `7aa69ed...` Wireless Radio State #47554211381 passed. XY-C1 #47554211392, Process inventory #47554211383 and NVRAM #47554211353 were pending at last poll; check successor cancellations.
-- No physical router, LED, or EEPROM hardware was exercised; L4 remains NOT VERIFIED.
+## Exact-SHA validation
+- Process inventory run #47555009271 on `7d16d84...` was still running at last poll; recheck the Process inventory / Process Lifecycle source-contract result and require the updated WAN snapshot assertions to pass.
+- Parent NFS runs #47554793296 (XY-C1), #47554793440 (NVRAM), #47554793355 (Process inventory), #47554793321 (Storage Hotplug), and #47554793416 (NFS daemon lifecycle) must be checked to final status and retained with their exact SHA.
+- Current ATA eject change updates production RC code. Require its own exact-head Storage Hotplug workflow and same-SHA XY-C1 Build, TRX verification and artifact upload before claiming L3. Host tests are L2 only.
+- No actual ATA disk eject/physical-router runtime test was performed; L4 remains NOT VERIFIED.
 
 ## First actions for next session
-1. Inspect Process inventory and Process Lifecycle runs triggered by this checker-only commit; require updated WAN snapshot assertions and the full workflow to pass on exact head.
-2. Finish exact-SHA checks for NFS commit `b6b6ecd...` (XY-C1 Build/TRX/artifact, storage hotplug and NVRAM).
-3. Continue with a distinct caller-backed production defect. Preserve recent NFS, WAN snapshot, UDPXY numeric, LED/MAC CLI, MTK ESW, ZeroTier and RAETH fixes.
-4. Keep hardware L4 marked NOT VERIFIED.
+1. Inspect exact-head Storage Hotplug run for the ATA eject arity regression and source contract; fix any failure without weakening the side-effect ordering check.
+2. Finish pending exact-SHA results for #47555009271 and the NFS parent checks above; report Build, TRX and artifact steps separately.
+3. Continue another distinct caller-backed stability defect; preserve recent ATA eject, NFS mode, WAN interface, UDPXY numeric, LED/MAC CLI, MTK ESW, ZeroTier and RAETH work unless new evidence contradicts it.
+4. Keep physical-router L4 marked NOT VERIFIED.
 
 ## Validation boundaries
-- This commit changes only a Python source checker and continuity docs.
-- Host/source contracts are L2 evidence; L3 requires an exact production SHA with Build XY-C1, TRX verification and artifact upload. L4 requires real router testing.
+- The current commit changes production RC argument handling plus a host regression/source checker.
+- GNU89/ASan/UBSan and source-contract results are L2. L3 requires successful exact-SHA Build XY-C1, TRX verification and artifact upload. L4 requires real router testing.
 
 
 ---
