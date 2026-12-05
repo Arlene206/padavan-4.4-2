@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Correct IAPP lock owner PID expansion
+
+- Post-commit inspection of the published shell source caught a literal-expansion defect in the lock helper: the owner write and release comparison contained a single dollar rather than the shell's current PID token. This would make the lock refuse release after the action. Correct both sites to use the runtime PID, then re-run the IAPP shell regression on the new exact SHA.
+- No action result from the preceding lock commit is treated as PASS until the fix is validated.
+
+---
+
 ## 2026-12-05 UTC — Serialize Ralink IAPP daemon and firewall lifecycle
 
 - Caller trace found Ralink IAPP is restarted from start_services_once() and stopped through stop_services() during firmware-update/power-down paths. Unlike nearby RC daemons, /usr/bin/iappd.sh had no lifecycle lock: concurrent start/stop could interleave process snapshots, TERM/KILL, and TCP/UDP firewall reconciliation, leaving a stopped daemon with stale tagged rules or a running daemon with incomplete rules.

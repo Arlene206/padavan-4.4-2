@@ -1,37 +1,31 @@
-# Current handoff — 2026-12-05 UTC (Ralink IAPP lifecycle serialization)
+# Current handoff — 2026-12-05 UTC (IAPP lock owner-token correction)
 
 ## Repository state
 
-- Repository Arlene206/padavan-4.4-2; development branch main.
-- Parent main before this production/test slice: db523e449186a78cf2928254e581871d60f4dd33.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged and read-only.
-- Startup protocol/handoff recovery is complete. No local checkout/compiler; use complete Git trees and exact-SHA Actions.
+- Repository Arlene206/padavan-4.4-2; main parent before this fix: 7b63584964a50371d9a012a82b150069797b0478.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807, unchanged.
+- Startup recovery is complete. No local checkout/compiler; Git trees and exact-SHA Actions are used.
 
-## Completed process errno chain
+## Current IAPP lock work
 
-- e373158c: preserve process scan errors through identity-bound HTTPD notifications.
-- e1c1ccc6: process_identity_validate_with_ops() propagates proc_read_identity() errno for UNKNOWN and clears stale errno on known states.
-- 72b80552: PID-file lifecycle scan makes snapshot.error and errno consistent for EACCES/EIO/EINVAL/ENOMEM and clears errno for known RUNNING/ABSENT.
-- 19ed8a0: process_pidfile_read_identity() and process_pidfile_signal() preserve the identity validator's errno instead of flattening UNKNOWN to EIO.
-- db523e4 adds direct UNKNOWN/EACCES validation callback coverage through service_lifecycle_notify(), asserting zero notification/TERM/KILL signals.
-- Exact db523e4 Process regression #47523986214, Process inventory #47523986339, NVRAM audit #47523986392, AI docs #47523986211, HTTPD auth #47523986201, MiniUPnP select #47523986289/NFQUEUE #47523986220/UDP #47523986217, AP-router #47523986318, LLTD #47523986209, 802.1x #47523986221 and watchdog #47523986247 all SUCCESS.
-- XY-C1 #47523768141 on 19ed8a0 remained IN_PROGRESS at last poll. It builds the same product sources as db523e4 (db is tests/docs-only), but verify final status before making an L3 claim. Physical-router L4 remains NOT VERIFIED.
+- 7b635849 introduced serialization of start/stop/restart and tests for active/stale/malformed locks. Its first post-commit source inspection found the lock owner writer and release comparison had a single literal dollar, not the shell PID token. THIS commit corrects both to the runtime shell PID. Re-run exact Process/IAPP lifecycle workflow; do not count 7b635849 as validated.
+- The lock is fail-closed on active, malformed, incomplete, or symlinked owners. Stale PID cleanup is allowed only when kill -0 confirms the owner is absent. Read-only test remains unlocked.
 
-## New production slice — Ralink IAPP serialization
+## Completed process errno work
 
-- start_services_once() invokes iappd.sh restart; stop_services() invokes iappd.sh stop, including firmware/power-down service teardown. IAPP's script had robust tri-state procfs/executable/start-time checks but no cross-invocation lock, unlike nearby RC daemons.
-- THIS commit wraps the full start/stop/restart transaction in an atomic /var/run directory lock, while leaving read-only test unlocked. Held-lock, stale-owner and malformed-owner cases are covered by the existing iappd lifecycle test. Exact Process lifecycle run on this SHA must pass before accepting the fix.
+- e373158c → e1c1ccc6 → 72b80552 → 19ed8a0 → db523e4 propagated precise procfs/PID-file identity errors through scan, revalidation, lifecycle policy and caller adapters. Exact db523e4 Process #47523986214, Inventory #47523986339 and its related NVRAM/HTTPD/AI/802.1x/MiniUPnP/AP-router/LLTD/watchdog checks passed.
+- XY-C1 #47523768141 on 19ed8a0 later completed SUCCESS. Product inputs were unchanged in db523e4, so this verifies the product tree through db523e4; current IAPP change is shell-only. Confirm a fresh exact-head XY run if it is triggered.
 
 ## Next task
 
-1. Inspect exact-head Process and related Actions for this lock/test commit; fix any concrete failures.
-2. Check final XY-C1 #47523768141 for product source db523e4 (but do not attribute it to any later product change).
-3. Continue a distinct caller-backed service lifecycle issue only after exact tests close this slice.
+1. Inspect exact-head IAPP, Process, and XY Actions.
+2. Fix any test/source issue using exact job logs; pending is not PASS.
+3. Continue with one distinct caller-backed service lifecycle defect after lock is validated.
 
-## Rules and limits
+## Rules
 
-- Atomic main-only commits: all blobs → one tree → one commit → non-forced main ref update with expected_sha. No branches, PRs, force pushes, or backup edits.
-- Pending is not PASS. Host/Actions tests do not prove firmware L3; L3 does not prove physical-router L4. L4 remains NOT VERIFIED.
+- Atomic main-only commits: full blobs → one tree → one commit → force:false + expected_sha update. No feature branches, PRs, force pushes, or backup modifications.
+- Host/Actions tests are not physical-router L4. L4 remains NOT VERIFIED.
 
 ---
 # Cross-session execution mandate
