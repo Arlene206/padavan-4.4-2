@@ -728,6 +728,7 @@ typedef struct {
 	int ht_ldpc;
 	int vht_ldpc;
 	int flag_greenap;
+	int mumimo;
 	int band_steering;
 	int ht_amsdu;
 	int ht_80211kv;
@@ -1360,6 +1361,12 @@ ralink_config_auth_snapshot_status(int is_aband,
 #if defined (USE_WID_5G) && (USE_WID_5G==7615 || USE_WID_5G==7915)
 	if (status == 0 && is_aband)
 		status = ralink_config_snapshot_int_default(
+			&transaction, "wl_mumimo", 0, &snapshot->mumimo);
+	if (status == 0 && is_aband)
+		status = ralink_config_nonzero_flag_resolve(
+			snapshot->mumimo, &snapshot->mumimo);
+	if (status == 0 && is_aband)
+		status = ralink_config_snapshot_int_default(
 			&transaction, "wl_band_steering", 0,
 			&snapshot->band_steering);
 	if (status == 0 && is_aband)
@@ -1807,15 +1814,9 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 #if defined (USE_WID_5G) && (USE_WID_5G==7615 || USE_WID_5G==7915)
 	if (is_aband) {
 		/* 5g mumimo configs */
-		if (nvram_wlan_get_int(1, "mumimo")) {
-			fprintf(fp, "MUTxRxEnable=%d\n", 1);
-			fprintf(fp, "MuMimoDlEnable=%d\n", 1);
-			fprintf(fp, "MuMimoUlEnable=%d\n", 0);
-		} else {
-			fprintf(fp, "MUTxRxEnable=%d\n", 0);
-			fprintf(fp, "MuMimoDlEnable=%d\n", 0);
-			fprintf(fp, "MuMimoUlEnable=%d\n", 0);
-		}
+		fprintf(fp, "MUTxRxEnable=%d\n", auth_snapshot.mumimo);
+		fprintf(fp, "MuMimoDlEnable=%d\n", auth_snapshot.mumimo);
+		fprintf(fp, "MuMimoUlEnable=%d\n", 0);
 		/* 5g bandsteering configs */
 		fprintf(fp, "BandSteering=%d\n",
 			auth_snapshot.band_steering);

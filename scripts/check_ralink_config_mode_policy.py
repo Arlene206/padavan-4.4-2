@@ -132,6 +132,9 @@ def main() -> None:
     assert "auth_snapshot.vht_ldpc" in generator_compact
     assert "auth_snapshot.flag_greenap" in generator_compact
     assert "auth_snapshot.band_steering" in generator_compact
+    assert "auth_snapshot.mumimo" in generator_compact
+    assert generator_compact.count("auth_snapshot.mumimo") == 2
+    assert 'nvram_wlan_get_int(1,"mumimo")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"greenap")' not in generator_compact
     assert 'nvram_wlan_get_int(1,"band_steering")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"ldpc")' not in generator_compact
@@ -276,14 +279,20 @@ def main() -> None:
     assert scalar_read in auth_snapshot_compact
     assert scalar_resolve in auth_snapshot_compact
     assert "test_nonzero_flag_resolve_preserves_legacy_truthiness" in test
+    mumimo_read = 'ralink_config_snapshot_int_default(&transaction,"wl_mumimo",0,&snapshot->mumimo)'
+    mumimo_resolve = "ralink_config_nonzero_flag_resolve(snapshot->mumimo,&snapshot->mumimo)"
     band_steering_read = 'ralink_config_snapshot_int_default(&transaction,"wl_band_steering",0,&snapshot->band_steering)'
     band_steering_resolve = "ralink_config_nonzero_flag_resolve(snapshot->band_steering,&snapshot->band_steering)"
+    assert mumimo_read in auth_snapshot_compact
+    assert mumimo_resolve in auth_snapshot_compact
     assert band_steering_read in auth_snapshot_compact
     assert band_steering_resolve in auth_snapshot_compact
     five_ghz_guard = "#if defined (USE_WID_5G) && (USE_WID_5G==7615 || USE_WID_5G==7915)"
     assert five_ghz_guard in auth_snapshot
     band_steering_block = auth_snapshot.split(five_ghz_guard, 1)[1].split("#endif", 1)[0]
     band_steering_block_compact = "".join(band_steering_block.split())
+    assert "if(status==0&&is_aband)status=" + mumimo_read in band_steering_block_compact
+    assert "if(status==0&&is_aband)status=" + mumimo_resolve in band_steering_block_compact
     assert "if(status==0&&is_aband)status=" + band_steering_read in band_steering_block_compact
     assert "if(status==0&&is_aband)status=" + band_steering_resolve in band_steering_block_compact
     band_steering_output_start = generator.index("/* 5g bandsteering configs */")

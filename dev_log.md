@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Snapshot 5 GHz MU-MIMO selector transactionally
+
+- Parent main SHA: `54d8f7124d8f57e8ad53893a59c3149115a4a3ac`.
+- The supported 5 GHz 7615/7915 generator branch read `mumimo` late through `nvram_wlan_get_int(1, "mumimo")`. The old truth test mapped any non-zero value to MUTxRxEnable=1 and MuMimoDlEnable=1, while MuMimoUlEnable remained 0; zero/missing mapped all three to 0.
+- Added selected 5 GHz `wl_mumimo` to the same checked NVRAM transaction, missing/empty default 0 and existing non-zero-to-1 normalization. The same compile-time 7615/7915 condition and `is_aband` runtime gate apply to the read and resolver. Output now uses the normalized snapshot for both enabled fields and keeps MuMimoUlEnable fixed at 0.
+- Extended the production source contract for the exact key, default, resolver, both runtime gates, two output uses, and removal of the legacy direct getter. Existing GNU89 unit coverage tests the shared non-zero resolver.
+- Exact-head Ralink, handoff-doc and XY-C1 Actions are pending at commit creation. A fresh XY-C1 run on this production source SHA is required; physical MIPS/router validation remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Pin Ralink 5 GHz runtime gate in the source contract
 
 - Follow-up review found the first band-steering source assertion required the 7615/7915 compile guard but did not independently require the `is_aband` runtime gate around both the checked read and normalization. The production code already had both gates; this was a regression-contract coverage gap, not a production behavior change.
