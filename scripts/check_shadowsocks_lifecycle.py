@@ -670,6 +670,18 @@ require("dhcp-script=/tmp/attacker.sh" in adblock_test and
         "adblock regression must reject arbitrary dnsmasq directive injection")
 print("Downloaded dnsmasq directive whitelist contract: PASS")
 
+startup_services = c_function(services_source, "start_services_once(int is_ap_mode)")
+ss_start_guard = startup_services.index("#if defined(APP_SHADOWSOCKS)")
+ss_start_end = startup_services.index("#endif", ss_start_guard)
+ss_start_block = startup_services[ss_start_guard:ss_start_end]
+require("int shadowsocks_start_status = start_ss_for_firmware_restore();" in ss_start_block and
+        "Shadowsocks boot startup failed (status=%d)" in ss_start_block and
+        "rc_first_service_start_status(start_status, shadowsocks_start_status)" in
+        "".join(ss_start_block.split()) and
+        startup_services.count("start_ss_for_firmware_restore()") == 1,
+        "normal boot must launch enabled Shadowsocks and aggregate its local-only-compatible result")
+print("Shadowsocks normal-boot startup contract: PASS")
+
 ss_tunnel_probe = c_function(services_source, "ss_tunnel_script_status(int *available)")
 ss_tunnel_stop = c_function(services_source, "stop_ss_tunnel(void)")
 ss_tunnel_start = c_function(services_source, "start_ss_tunnel_with_mode(int ss_tunnel_mode)")

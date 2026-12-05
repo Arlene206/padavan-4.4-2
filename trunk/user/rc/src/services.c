@@ -3677,6 +3677,22 @@ start_services_once(int is_ap_mode)
 			start_status, aldriver_start_status);
 	}
 #endif
+#if defined(APP_SHADOWSOCKS)
+	{
+		/*
+		 * Use the local-only-compatible startup entrypoint: an enabled
+		 * Shadowsocks setup without a global node may still serve local SOCKS5.
+		 */
+		int shadowsocks_start_status = start_ss_for_firmware_restore();
+
+		if (shadowsocks_start_status != 0)
+			logmessage(LOGNAME,
+				   "Shadowsocks boot startup failed (status=%d)",
+				   shadowsocks_start_status);
+		start_status = rc_first_service_start_status(
+			start_status, shadowsocks_start_status);
+	}
+#endif
 #if defined(APP_TTYD)
 	{
 		int ttyd_start_status = start_ttyd();
