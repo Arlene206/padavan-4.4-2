@@ -428,11 +428,11 @@ def run() -> int:
         "test_success_preserves_present_value",
         "test_missing_key_remains_null",
         "test_failure_discards_stale_value_pointer",
-        "NVRAM checked-get failure output-pointer cleanup: PASS",
+        "NVRAM checked-get and GETALL failure output cleanup: PASS",
     ):
         if marker not in checked_get_test:
             failures.append("NVRAM checked-get output regression is missing " + marker)
-    if ("Compile and run checked-get output pointer cleanup regression" not in cli_workflow or
+    if ("Compile and run checked-get and GETALL output cleanup regression" not in cli_workflow or
         "trunk/user/shared/src/tests/nvram_checked_get_output_policy.c" not in cli_workflow):
         failures.append("NVRAM workflow must compile and execute checked-get output cleanup regression")
 
