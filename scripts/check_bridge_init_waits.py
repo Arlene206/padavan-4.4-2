@@ -71,7 +71,7 @@ assert "if (!lan_bridge_start_allowed)" in lan_start_compact
 assert "return operation_status;" in lan_start_compact
 assert lan_start_compact.index("if (!lan_bridge_start_allowed)") < lan_start_compact.index("ifconfig(lan_ifname, IFUP, lan_ipaddr, lan_netmsk)")
 bridge_up_policy = function_body(policy, "rc_bridge_init_bridge_up_allowed(")
-assert "required_setup_status == 0 && wait_status == 0" in bridge_up_policy
+assert "return rc_bridge_init_bridge_up_block_status(" in " ".join(bridge_up_policy.split())
 assert "int bridge_setup_status = 0;" in bridge
 for call, operation in (
     ("set_interface_hwaddr(IFNAME_MAC, lan_hwaddr)", "set MAC interface address"),
@@ -101,15 +101,15 @@ for optional_operation in (
 ):
     assert optional_operation in bridge_compact
     assert optional_operation + " bridge_setup_status =" not in bridge_compact
-assert "rc_bridge_init_bridge_up_allowed(bridge_setup_status, operation_status)" in bridge_compact
-assert "not bringing up LAN bridge because required Ethernet bridge setup failed" in bridge_compact
+assert "lan_bridge_start_block_status = rc_bridge_init_bridge_up_block_status(bridge_setup_status, operation_status);" in bridge_compact
+assert "not bringing up LAN bridge because required Ethernet setup or wireless readiness failed" in bridge_compact
 
 initial_wait = bridge.index("operation_status = service_wait_seconds(1);")
 initial_status = bridge.index("operation_status = rc_bridge_init_wait_status(operation_status, errno);", initial_wait)
 initial_record = bridge.index('rc_bridge_init_record(&bridge_status, "wait for wireless AP startup", operation_status);', initial_status)
-initial_gate = bridge.index("if (operation_status == 0) {", initial_record)
-bridge_up = bridge.index("ifconfig(IFNAME_BR, IFUP, NULL, NULL)", initial_gate)
-assert initial_wait < initial_status < initial_record < initial_gate < bridge_up
+bridge_status_gate = bridge.index("if (lan_bridge_start_block_status == 0)", initial_record)
+bridge_up = bridge.index("ifconfig(IFNAME_BR, IFUP, NULL, NULL)", bridge_status_gate)
+assert initial_wait < initial_status < initial_record < bridge_status_gate < bridge_up
 
 five_wait = bridge.index("operation_status = service_wait_microseconds(500000U);")
 five_status = bridge.index("operation_status = rc_bridge_init_wait_status(operation_status, errno);", five_wait)
