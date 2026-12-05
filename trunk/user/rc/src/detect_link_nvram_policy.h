@@ -52,4 +52,19 @@ detect_link_apply_ap_mode_read(int read_status, int ap_mode,
 	return 0;
 }
 
+/*
+ * Consume a queued post-WAN hook only after its argument snapshot is valid.
+ * Read failures leave the event pending for the next detect_link poll.
+ */
+static inline int
+detect_link_post_wan_script_completion_status(int snapshot_status, int *pending)
+{
+	if (!pending)
+		return EINVAL;
+	if (snapshot_status != 0)
+		return snapshot_status > 0 ? snapshot_status : EIO;
+	*pending = 0;
+	return 0;
+}
+
 #endif

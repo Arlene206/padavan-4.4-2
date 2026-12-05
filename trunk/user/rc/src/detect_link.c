@@ -38,6 +38,7 @@
 #include "switch_status_policy.h"
 #include "detect_link_signal_policy.h"
 #include "detect_link_nvram_policy.h"
+#include "wan_ifname_policy.h"
 #include "detect_link_notification_policy.h"
 #include "detect_link_dhcp_renew_policy.h"
 #include "detect_link_modem_reconnect_policy.h"
@@ -69,6 +70,9 @@ static int dl_status_wan = 0;
 static int dl_status_wan_old = 0;
 static int dl_status_wan_nvram_old = -1;
 static int dl_status_wan_nvram_error = 0;
+static int dl_post_wan_script_pending = 0;
+static int dl_post_wan_pending_status = 0;
+static int dl_post_wan_snapshot_error = 0;
 static int dl_status_lan = 0;
 static int dl_status_lan_old = 0;
 static int dl_status_wisp = 0;
@@ -149,6 +153,55 @@ dl_publish_wan_nvram_status(void)
 
 
 static void
+dl_dispatch_post_wan_script_if_pending(void)
+{
+	const char *script_postw = SCRIPT_POST_WAN;
+	char ifname_value[16], wan_ifname[16], wan_addr[16];
+	int status;
+
+	if (!dl_post_wan_script_pending)
+		return;
+	if (!check_if_file_exist(script_postw)) {
+		(void)detect_link_post_wan_script_completion_status(
+			0, &dl_post_wan_script_pending);
+		return;
+	}
+
+	status = get_wan_unit_value_copy_status(
+		0, "ifname", ifname_value, sizeof(ifname_value));
+	if (status == 0)
+		status = wan_ifname_snapshot_status(
+			0, ifname_value, wan_ifname, sizeof(wan_ifname));
+	if (status == 0)
+		status = get_wan_unit_value_copy_status(
+			0, "ipaddr", wan_addr, sizeof(wan_addr));
+	if (status != 0) {
+		status = detect_link_post_wan_script_completion_status(
+			status, &dl_post_wan_script_pending);
+		if (dl_post_wan_snapshot_error != status)
+			logmessage("detect_link",
+				   "cannot dispatch post-WAN hook: checked interface/address snapshot failed (status=%d)",
+				   status);
+		dl_post_wan_snapshot_error = status;
+		return;
+	}
+
+	if (dl_post_wan_snapshot_error != 0)
+		logmessage("detect_link",
+			   "post-WAN hook interface/address snapshot recovered");
+	dl_post_wan_snapshot_error = 0;
+	if (!is_valid_ipv4(wan_addr))
+		snprintf(wan_addr, sizeof(wan_addr), "0.0.0.0");
+
+	/* wan_ifname and wan_addr are now shell-safe argument tokens. */
+	doSystem("%s %s %s %s", script_postw,
+		 dl_post_wan_pending_status ? "up" : "down",
+		 wan_ifname, wan_addr);
+	(void)detect_link_post_wan_script_completion_status(
+		0, &dl_post_wan_script_pending);
+}
+
+static void
 dl_handle_link_wan(void)
 {
 	int front_led_x, dl_state;
@@ -157,12 +210,6 @@ dl_handle_link_wan(void)
 	dl_publish_wan_nvram_status();
 
 	if (dl_status_wan_old != dl_status_wan) {
-		const char *script_postw = SCRIPT_POST_WAN;
-		const char *wan_ifname = get_man_ifname(0);
-		const char *wan_addr = get_wan_unit_value(0, "ipaddr");
-		if (!is_valid_ipv4(wan_addr))
-			wan_addr = "0.0.0.0";
-
 		dl_status_wan_old = dl_status_wan;
 #if defined (USE_USB_SUPPORT)
 		dl_modem_reconnect_retries = 0;
@@ -218,10 +265,12 @@ dl_handle_link_wan(void)
 		
 		if (dl_counter_total > 1) {
 			logmessage("detect_link", "WAN port link %s!", (dl_status_wan) ? "restored" : "down detected");
-			if (check_if_file_exist(script_postw))
-				doSystem("%s %s %s %s", script_postw, (dl_status_wan) ? "up" : "down", wan_ifname, wan_addr);
+			dl_post_wan_script_pending = 1;
+			dl_post_wan_pending_status = dl_status_wan;
 		}
 	}
+
+	dl_dispatch_post_wan_script_if_pending();
 
 	if ((dl_counter_dhcpc_renew > 0) && (dl_counter_total >= dl_counter_dhcpc_renew)) {
 		int renew_status, retry_status;

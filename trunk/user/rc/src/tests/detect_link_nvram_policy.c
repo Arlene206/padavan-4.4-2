@@ -99,6 +99,20 @@ test_ap_mode_cache_changes_only_after_successful_read(void)
 }
 
 static void
+test_post_wan_hook_retries_failed_snapshot(void)
+{
+	int pending = 1;
+
+	assert(detect_link_post_wan_script_completion_status(EIO, &pending) == EIO);
+	assert(pending == 1);
+	assert(detect_link_post_wan_script_completion_status(-EIO, &pending) == EIO);
+	assert(pending == 1);
+	assert(detect_link_post_wan_script_completion_status(0, &pending) == 0);
+	assert(pending == 0);
+	assert(detect_link_post_wan_script_completion_status(0, NULL) == EINVAL);
+}
+
+static void
 test_invalid_policy_arguments_fail_closed(void)
 {
 	struct fake_writer writer;
@@ -120,6 +134,7 @@ main(void)
 	test_changed_state_retries_without_replaying_side_effects();
 	test_wan_link_sample_stays_unknown_until_success();
 	test_ap_mode_cache_changes_only_after_successful_read();
+	test_post_wan_hook_retries_failed_snapshot();
 	test_invalid_policy_arguments_fail_closed();
 	puts("detect_link WAN NVRAM mirror retry policy: PASS");
 	return 0;

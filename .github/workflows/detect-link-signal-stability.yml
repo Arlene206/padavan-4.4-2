@@ -27,6 +27,7 @@ on:
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/net_wan.c"
       - "trunk/user/rc/src/wan_src_phy_policy.h"
+      - "trunk/user/rc/src/wan_ifname_policy.h"
       - "trunk/user/rc/src/tests/wan_src_phy_policy.c"
       - "trunk/user/rc/src/net_lan.c"
       - "trunk/user/rc/src/services.c"
@@ -58,6 +59,7 @@ on:
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/net_wan.c"
       - "trunk/user/rc/src/wan_src_phy_policy.h"
+      - "trunk/user/rc/src/wan_ifname_policy.h"
       - "trunk/user/rc/src/tests/wan_src_phy_policy.c"
       - "trunk/user/rc/src/net_lan.c"
       - "trunk/user/rc/src/services.c"
@@ -133,6 +135,7 @@ jobs:
           dispatcher = (rc / "rc.c").read_text()
           header = (rc / "rc.h").read_text()
           wan = (rc / "net_wan.c").read_text()
+          wan_ifname_policy = (rc / "wan_ifname_policy.h").read_text()
           renew_policy = (rc / "detect_link_dhcp_renew_policy.h").read_text()
           renew_test = (rc / "tests/detect_link_dhcp_renew_policy.c").read_text()
           modem_policy = (rc / "detect_link_modem_reconnect_policy.h").read_text()
@@ -167,6 +170,25 @@ jobs:
           assert 'nvram_set_int_temp("link_wan"' not in body(detect, "dl_handle_link_wan(void)")
           wan_handler = body(detect, "dl_handle_link_wan(void)")
           assert wan_handler.index("dl_publish_wan_nvram_status();") < wan_handler.index("if (dl_status_wan_old != dl_status_wan)")
+          assert "dl_post_wan_script_pending = 1;" in wan_handler
+          assert "dl_dispatch_post_wan_script_if_pending();" in wan_handler
+          post_wan = body(detect, "dl_dispatch_post_wan_script_if_pending(void)")
+          post_wan_compact = "".join(post_wan.split())
+          post_wan_markers = (
+              'get_wan_unit_value_copy_status(0,"ifname",ifname_value,sizeof(ifname_value))',
+              "wan_ifname_snapshot_status(0,ifname_value,wan_ifname,sizeof(wan_ifname))",
+              'get_wan_unit_value_copy_status(0,"ipaddr",wan_addr,sizeof(wan_addr))',
+              "doSystem("
+          )
+          for marker in post_wan_markers:
+              assert marker in post_wan_compact, marker
+          post_wan_positions = [post_wan_compact.index(marker) for marker in post_wan_markers]
+          assert post_wan_positions == sorted(post_wan_positions)
+          assert "get_man_ifname(" not in post_wan
+          assert "get_wan_unit_value(" not in post_wan
+          assert "detect_link_post_wan_script_completion_status(" in post_wan
+          assert "wan_ifname_snapshot_status(" in wan_ifname_policy
+          assert "test_post_wan_hook_retries_failed_snapshot" in (rc / "tests/detect_link_nvram_policy.c").read_text()
           assert '#include "detect_link_dhcp_renew_policy.h"' in detect
           renew_notify = body(wan, "notify_on_wan_ether_link_restored(void)")
           assert "status = renew_udhcpc_wan(unit);" in renew_notify
