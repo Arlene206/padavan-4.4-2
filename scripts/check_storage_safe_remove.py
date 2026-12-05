@@ -1140,7 +1140,7 @@ for daemon in ("torrent", "aria"):
     before = "{}_run_before=is_{}_run();".format(daemon, daemon)
     after = "{}_run_after=is_{}_run();".format(daemon, daemon)
     started = "{}_run_started".format(daemon)
-    launch = "service_status=run_{}_with_enable_state(&{}, service_enabled);".format(daemon, started)
+    launch = "service_status=run_{}_with_start_state(&{});".format(daemon, started)
     refresh = "storage_service_start_firewall_refresh_needed({}_run_before,{}_run_after,{})".format(
         daemon, daemon, started)
     require(before in storage_start_compact and after in storage_start_compact and

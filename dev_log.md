@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Keep public wrappers for cold storage startup
+
+- Parent main SHA: `55acc35f051a47279a1392e2e0e897ef020c3e20`; checker-only follow-up changes `scripts/check_storage_safe_remove.py`, `SESSION_HANDOFF.md`, and `dev_log.md`.
+- Review against `services_stor.c` confirmed `start_stor_apps()` intentionally calls `run_torrent_with_start_state()` / `run_aria_with_start_state()`, which own their checked enable reads. Only restart functions with an already-read enable/mount snapshot invoke `run_*_with_enable_state()`. Restored the integration assertion to the actual cold-start wrapper call.
+- The 55acc USB hotplug run #47468050839 was still running its ash/Optware lifecycle stage at the last poll; it does not validate this follow-up. Fresh exact-head Actions are required. No production source changes; hardware/router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Rebase safe-remove lifecycle checks onto enable-state runners
 
 - Parent main SHA: `0f1fa25da92d8b46144d503424bc35651e4cad4b`; only `scripts/check_storage_safe_remove.py`, `SESSION_HANDOFF.md` and `dev_log.md` change.

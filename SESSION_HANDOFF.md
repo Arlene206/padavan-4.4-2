@@ -4,24 +4,21 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main/source commit: `THIS COMMIT` (parent `0f1fa25da92d8b46144d503424bc35651e4cad4b`). This checker-only slice updates `scripts/check_storage_safe_remove.py` and continuity records; no production C or firmware inputs change.
+- Main/source commit: `THIS COMMIT` (parent `55acc35f051a47279a1392e2e0e897ef020c3e20`). This follow-up corrects one checker expectation for `start_stor_apps()`; no production source changes.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
-- FTP, MiniDLNA, Firefly, Transmission and Aria now separate checked public wrappers from `*_with_enable_state()` runners. The wrappers read enable state once; process inventory, executable support, launch/readiness, rollback and media-link work stay in the runner. Restart paths reuse the enable value from preflight.
-- Process lifecycle #47467271934 on `6a22d00958b0c313779dd1995620b1ea66fd8af6` PASS (138 steps); associated LLTD lifecycle and MiniUPnP/802.1x/docs runs also PASS.
-- USB hotplug #47467353974 on parent `0f1fa25da92d8b46144d503424bc35651e4cad4b`: broad caller graph and earlier checks PASS; last safe-remove step failed on stale assertions assigning process inventory and startup rollback to `run_ftp_with_start_state()` and the old monolithic media wrappers. This slice moves those checks to the actual snapshot-consuming helpers and separately validates wrapper delegation.
-- Firewall restore errno preservation: source `5d9a228f172d769151965d73b24b096c8b14866c`; FULLCONENAT lifecycle #47427664214 PASS on checker-contract descendant `82d63b7aabd54011570bf82475b1e304f287846d`.
-- XY-C1 #47465924449 Build/TRX/artifact PASS on unchanged product input `f7ec87ab14eb8522cf08a812993655028ac5b2e6`; NVRAM audit #47465924385 PASS. No product input changes since that source baseline. Hardware/router L4 remains NOT VERIFIED.
+- Public checked-start wrappers remain the intended entry points for cold `start_stor_apps()` startup; `restart_torrent()` and `restart_aria()`, which already own checked enable/mount snapshots, call `*_with_enable_state()` directly. The checker now preserves this distinction.
+- Process lifecycle #47467271934 on `6a22d00958b0c313779dd1995620b1ea66fd8af6` PASS (138 steps). The initial hotplug run #47468050839 on parent `55acc35f051a47279a1392e2e0e897ef020c3e20` is still running at the ash Optware lifecycle regression stage; its eventual result is not yet known.
+- XY-C1 build/TRX/artifact #47465924449 PASS on unchanged production source `f7ec87ab14eb8522cf08a812993655028ac5b2e6`; hardware/router L4 remains NOT VERIFIED.
 
 ## Active task
 
-Validate the revised safe-remove checker on the exact new main SHA and fix any remaining stale source contract without weakening safety semantics.
+Verify the safe-remove checker after correcting the bulk-start wrapper expectation, then continue the hotplug failures revealed by exact-head Actions.
 
 ## Exact next actions
 
-1. Inspect exact-head USB hotplug Actions and fix only failures supported by their logs.
-2. Preserve assertions for one checked enable snapshot, tri-state presence, binary inspection, rollback and atomic media-link publication.
-3. Compare production source paths with `f7ec87ab14eb8522cf08a812993655028ac5b2e6` before carrying firmware validation forward.
-4. Keep backup immutable and hardware/router L4 NOT VERIFIED.
+1. Inspect the fresh USB hotplug run for remaining checker failures.
+2. Ensure cold storage startup uses checked public wrappers and restart functions with a preflight snapshot pass that snapshot to the private runner.
+3. Keep the backup immutable and do not claim hardware/router L4 without physical device testing.
 
 ## Historical note
 
