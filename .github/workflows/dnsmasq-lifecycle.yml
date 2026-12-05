@@ -324,8 +324,17 @@ jobs:
           workflow = Path(".github/workflows/dnsmasq-lifecycle.yml").read_text()
 
           def function_body(source, signature):
-              start = source.index(signature)
-              brace = source.index("{", start)
+              search_from = 0
+              while True:
+                  start = source.find(signature, search_from)
+                  if start < 0:
+                      raise AssertionError("function definition not found: " + signature)
+                  after_signature = start + len(signature)
+                  brace = source.find("{", after_signature)
+                  declaration_end = source.find(";", after_signature)
+                  if brace >= 0 and (declaration_end < 0 or brace < declaration_end):
+                      break
+                  search_from = after_signature
               depth = 0
               pos = brace
               state = "code"
@@ -411,29 +420,39 @@ jobs:
           assert init_loop.index("umask(0000);") < init_loop.index("init_router()")
           notifications = function_body(rc, "handle_notifications(void)")
           assert 'strcmp(entry->d_name, RCN_RESTART_DDNS)' in notifications
-          ddns_restart = notifications.split(
+          ddns_restart_dispatch = notifications.split(
               'strcmp(entry->d_name, RCN_RESTART_DDNS)', 1
           )[1].split(
               'else if (strcmp(entry->d_name, RCN_RESTART_DI)', 1
           )[0]
-          mode_read = ddns_restart.index("get_ap_mode_status(&is_ap_mode)")
-          mode_error = ddns_restart.index("if (ap_mode_status != 0)", mode_read)
-          mode_error_result = ddns_restart.index("ddns_status = ap_mode_status;", mode_error)
-          ddns_call = ddns_restart.index("rc_ddns_restart_run(is_ap_mode,", mode_error_result)
-          assert mode_read < mode_error < mode_error_result < ddns_call
-          ddns_restart_compact = " ".join(ddns_restart.split())
-          enable_read = ddns_restart_compact.index('ddns_enabled_api_result = nvram_get_checked("ddns_enable_x", &ddns_enabled_value);')
-          enable_status = ddns_restart_compact.index("ddns_enabled_status = inadyn_ddns_enabled_status(", enable_read)
-          enable_error = ddns_restart_compact.index("if (ddns_enabled_status != 0)", enable_status)
-          enable_result = ddns_restart_compact.index("ddns_status = ddns_enabled_status;", enable_error)
-          ddns_call = ddns_restart_compact.index("rc_ddns_restart_run(is_ap_mode,", enable_result)
-          assert enable_read < enable_status < enable_error < enable_result < ddns_call
+          assert "restart_ddns()" in ddns_restart_dispatch
+          assert "rc_notify_merge_action_result" in ddns_restart_dispatch
+
+          restart_test = (rc_dir / "tests/ddns_restart_policy.c").read_text()
+          restart = function_body(services, "restart_ddns(void)")
+          restart_lock = restart.index('inadyn_lifecycle_lock_acquire_status("restart", &lock_fd)')
+          restart_check = restart.index("rc_ddns_restart_checked(")
+          restart_unlock = restart.index('inadyn_lifecycle_lock_finish(lock_fd, status, "restart")')
+          assert restart_lock < restart_check < restart_unlock
+          assert "inadyn_restart_read_ap_mode" in restart[restart_check:restart_unlock]
+          assert "inadyn_restart_read_enabled" in restart[restart_check:restart_unlock]
+          assert "start_ddns_locked, stop_ddns_locked" in restart[restart_check:restart_unlock]
+
+          mode_reader = function_body(
+              services, "inadyn_restart_read_ap_mode(void *context, int *ap_mode)"
+          )
+          enabled_reader = function_body(
+              services, "inadyn_restart_read_enabled(void *context, int *enabled)"
+          )
+          assert "get_ap_mode_status(ap_mode)" in mode_reader
+          assert 'nvram_get_checked("ddns_enable_x", &value)' in enabled_reader
+          assert "inadyn_ddns_enabled_status(" in enabled_reader
+          assert "errno = status;" in mode_reader and "errno = status;" in enabled_reader
+          assert "test_checked_restart_read_errors_fail_before_side_effects" in restart_test
+          assert "fake.ap_status = EACCES" in restart_test
+          assert "fake.enabled_status = EIO" in restart_test
+          assert "start_calls == 0 && stop_calls == 0" in restart_test
           assert "inadyn_ddns_enabled_status(" in ddns_enabled_policy
-          assert 'nvram_match("ddns_enable_x", "1")' not in ddns_restart_compact
-          assert "start_ddns, stop_ddns" in ddns_restart
-          assert "action_result = rc_notify_merge_action_result(action_result, ddns_status);" in ddns_restart
-          assert "start_ddns(1);" not in ddns_restart
-          assert "stop_ddns();" not in ddns_restart
 
           for token in (
               "mkstemp(staged_path)", "fchmod(fd, S_IRUSR | S_IWUSR)",

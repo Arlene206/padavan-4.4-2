@@ -194,15 +194,42 @@ require("rc_wan_nvram_copy_snapshot(" in NVRAM_POLICY and
         "NVRAM snapshot helper must clear partial tuple data on error")
 require("inadyn_ddns_enabled_status" in DDNS_ENABLE_POLICY,
         "DDNS enable-state parser must preserve backend errors")
-ddns_start = RC_SOURCE.index('else if (strcmp(entry->d_name, RCN_RESTART_DDNS) == 0)')
-ddns_end = RC_SOURCE.index('else if (strcmp(entry->d_name, RCN_RESTART_DI)', ddns_start)
-ddns_restart = RC_SOURCE[ddns_start:ddns_end]
-ddns_restart_compact = " ".join(ddns_restart.split())
-require('nvram_get_checked("ddns_enable_x", &ddns_enabled_value)' in ddns_restart_compact and
-        "inadyn_ddns_enabled_status(" in ddns_restart_compact and
-        "ddns_status = ddns_enabled_status;" in ddns_restart_compact and
-        'nvram_match("ddns_enable_x", "1")' not in ddns_restart_compact,
-        "RC DDNS restart must preserve state on a backend error")
+ddns_restart = function_body(SERVICES_SOURCE, "restart_ddns(void)")
+restart_lock = ddns_restart.index('inadyn_lifecycle_lock_acquire_status("restart", &lock_fd)')
+restart_checked = ddns_restart.index("rc_ddns_restart_checked(")
+restart_unlock = ddns_restart.index('inadyn_lifecycle_lock_finish(lock_fd, status, "restart")')
+require(restart_lock < restart_checked < restart_unlock and
+        "inadyn_restart_read_ap_mode" in ddns_restart[restart_checked:restart_unlock] and
+        "inadyn_restart_read_enabled" in ddns_restart[restart_checked:restart_unlock] and
+        "start_ddns_locked, stop_ddns_locked" in ddns_restart[restart_checked:restart_unlock],
+        "DDNS restart must read selectors and perform the selected action under one lifecycle lock")
+
+restart_mode_reader = function_body(
+    SERVICES_SOURCE, "inadyn_restart_read_ap_mode(void *context, int *ap_mode)"
+)
+restart_enabled_reader = function_body(
+    SERVICES_SOURCE, "inadyn_restart_read_enabled(void *context, int *enabled)"
+)
+require("get_ap_mode_status(ap_mode)" in restart_mode_reader and
+        "errno = status;" in restart_mode_reader and
+        'nvram_get_checked("ddns_enable_x", &value)' in restart_enabled_reader and
+        "inadyn_ddns_enabled_status(" in restart_enabled_reader and
+        "errno = status;" in restart_enabled_reader,
+        "DDNS restart selector backends must preserve read errors before side effects")
+
+ddns_restart_test = (RC / "tests/ddns_restart_policy.c").read_text()
+for marker in ("test_checked_restart_read_errors_fail_before_side_effects",
+               "fake.ap_status = EACCES", "fake.enabled_status = EIO",
+               "start_calls == 0 && stop_calls == 0"):
+    require(marker in ddns_restart_test, f"DDNS restart regression is missing {marker}")
+
+notifications = function_body(RC_SOURCE, "handle_notifications(void)")
+ddns_start = notifications.index('else if (strcmp(entry->d_name, RCN_RESTART_DDNS) == 0)')
+ddns_end = notifications.index('else if (strcmp(entry->d_name, RCN_RESTART_DI)', ddns_start)
+ddns_dispatch = notifications[ddns_start:ddns_end]
+require("restart_ddns()" in ddns_dispatch and
+        "rc_notify_merge_action_result" in ddns_dispatch,
+        "RC must propagate the locked DDNS restart result")
 
 for marker in (
     '"trunk/user/rc/src/services_ex.c"',
