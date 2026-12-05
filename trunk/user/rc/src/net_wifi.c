@@ -4035,7 +4035,7 @@ static int
 manual_change_guest_status(int is_5g, int guest_on)
 {
 	const char *nvram_key, *band_name;
-	int current_enabled = 0, should_write = 0;
+	int current_enabled = 0, should_write = 0, should_apply = 0;
 	int read_status, write_status, saved_errno, wait_status;
 	int target_guest_on;
 
@@ -4050,9 +4050,9 @@ manual_change_guest_status(int is_5g, int guest_on)
 	band_name = is_5g ? "5GHz" : "2.4GHz";
 
 	read_status = wireless_nvram_get_int_status(nvram_key, &current_enabled);
-	read_status = wireless_radio_nvram_flag_target_status(
+	read_status = wireless_radio_manual_change_plan_status(
 		read_status, current_enabled, guest_on, &target_guest_on,
-		&should_write);
+		&should_write, &should_apply);
 	if (read_status != 0) {
 		errno = read_status;
 		logmessage(LOGNAME,
@@ -4060,9 +4060,9 @@ manual_change_guest_status(int is_5g, int guest_on)
 			   band_name, read_status);
 		return -read_status;
 	}
-	guest_on = target_guest_on;
-	if (!should_write)
+	if (!should_apply)
 		return 0;
+	guest_on = target_guest_on;
 
 	if (guest_on) {
 		notify_watchdog_wifi(is_5g);
@@ -4072,16 +4072,18 @@ manual_change_guest_status(int is_5g, int guest_on)
 			return wait_status;
 	}
 
-	/* Do not change the guest VIF if the persistent target was not saved. */
-	errno = 0;
-	write_status = nvram_set_int(nvram_key, guest_on);
-	if (write_status != 0) {
-		saved_errno = errno > 0 ? errno : EIO;
-		errno = saved_errno;
-		logmessage(LOGNAME,
-			   "manual %s guest AP state save failed (status=%d, errno=%d)",
-			   band_name, write_status, saved_errno);
-		return -saved_errno;
+	/* Persist a changed flag, but always reconcile the guest VIF. */
+	if (should_write) {
+		errno = 0;
+		write_status = nvram_set_int(nvram_key, guest_on);
+		if (write_status != 0) {
+			saved_errno = errno > 0 ? errno : EIO;
+			errno = saved_errno;
+			logmessage(LOGNAME,
+				   "manual %s guest AP state save failed (status=%d, errno=%d)",
+				   band_name, write_status, saved_errno);
+			return -saved_errno;
+		}
 	}
 
 	logmessage(LOGNAME, "Perform manual %s %s %s",

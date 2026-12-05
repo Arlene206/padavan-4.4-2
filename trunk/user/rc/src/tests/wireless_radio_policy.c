@@ -1250,6 +1250,11 @@ test_manual_change_plan_reconciles_persisted_noop(void)
 		    0, 0, 1, &target, &should_write, &should_apply) != 0 ||
 	    target != 1 || should_write != 1 || should_apply != 1)
 		return 1;
+	/* Guest-disable commands must also reapply teardown when already saved off. */
+	if (wireless_radio_manual_change_plan_status(
+		    0, 0, 0, &target, &should_write, &should_apply) != 0 ||
+	    target != 0 || should_write != 0 || should_apply != 1)
+		return 1;
 	if (wireless_radio_manual_change_plan_status(
 		    EACCES, 1, 1, &target, &should_write, &should_apply) != EACCES ||
 	    should_write != 0 || should_apply != 0)
