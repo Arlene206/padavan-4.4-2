@@ -325,7 +325,6 @@ for marker in (
 ):
     require(marker in test, f"missing asynchronous lifecycle regression: {marker}")
 
-require("FRP identical-command PID reuse is rejected before signalling: PASS" in stop_test,
         "FRP stop regression must prove PID-generation reuse is rejected before signalling")
 
 paths = (
@@ -515,6 +514,7 @@ for marker in ("FRPC survived stop", "FRPS survived stop",
                "KILL escalation", "stubborn FRPS", "failed cron removal",
                "five-plus-two poll bound", "same-name decoys",
                "argv-matching impostor executable",
+               "FRP identical-command PID reuse is rejected before signalling: PASS",
                "trailing empty argv was accepted as an exact FRPC command",
                "trailing empty argv was not rejected as a definite argv mismatch",
                "name-based killall was invoked",
