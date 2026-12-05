@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Document full-name mdev regex contract at PID 1 publisher
+
+- The multi-digit PID 1 mdev rules were covered by the GNU89/ASan/UBSan regex regression and the init-mdev-security Actions run passed on bf569776. The follow-up XY-C1 workflow was triggered by workflow-only/test commits but its Build/TRX/artifact steps were skipped; therefore that result is not L3 firmware evidence.
+- Added a call-site comment at the generated mdev.conf publisher documenting BusyBox's complete-name POSIX-ERE matching and the need for variable-length kernel indexes/partition suffixes. This keeps the reason for the [0-9]+ policy next to its firmware use and triggers an exact-head XY-C1 firmware build as well as the PID 1 host regression.
+- Require Build XY-C1, TRX verification and artifact upload all PASS on this resulting SHA. Hardware USB enumeration remains unverified.
+
 ## 2026-12-05 UTC — Add stage diagnostics to ZeroTier lock regression
 
 - The ZeroTier lifecycle suite still fails in the cross-process lock section after all process identity, bounded stop/start, readiness, route and orbit rollback checks, but its compound subshell collapsed every assertion into one generic error.

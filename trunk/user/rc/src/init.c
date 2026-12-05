@@ -964,6 +964,11 @@ init_mdev(void)
 		return ret;
 	}
 
+	/*
+	 * BusyBox mdev applies POSIX extended regexes to the complete device
+	 * name. Keep kernel indexes and partition suffixes variable-length:
+	 * mmcblk0p10, sda10 and multi-letter SCSI disks must reach their handlers.
+	 */
 	fprintf(fp, "%s\n", "# <device regex> <uid>:<gid> <octal permissions> [<@|$|*> <command>]");
 #if defined (USE_MMC_SUPPORT)
 	fprintf(fp, "%s 0:0 0660 %s/sbin/%s $MDEV $ACTION\n", INIT_MDEV_REGEX_MMC_DISK,      "*", "mdev_mmc");
