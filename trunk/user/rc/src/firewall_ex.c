@@ -457,6 +457,32 @@ firewall_read_match_setting(const char *param_name, const char *expected,
 
 
 static int
+firewall_read_log_mode_settings(int *accept, int *drop, int *both)
+{
+	char *value = NULL;
+	int api_result, saved_errno, status;
+
+	if (!accept || !drop || !both) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+
+	errno = 0;
+	api_result = nvram_get_checked("fw_log_x", &value);
+	saved_errno = errno;
+	status = firewall_nvram_log_mode_status(api_result, saved_errno, value,
+						accept, drop, both);
+	if (status != 0) {
+		firewall_abort_core_restore_after_staging_failure();
+		logmessage(LOGNAME,
+			   "cannot read firewall logging mode; refusing ruleset publication (status=%d)",
+			   status);
+		errno = status;
+	}
+	return status;
+}
+
+static int
 firewall_read_not_zero_setting(const char *param_name, int *enabled)
 {
 	char *value = NULL;
@@ -5090,16 +5116,8 @@ start_firewall_ex_locked(void)
 		return status;
 
 	/* Snapshot firewall logging mode before changing host networking state. */
-	status = firewall_read_match_setting("fw_log_x", "accept", 0,
-					     &is_fw_log_accept);
-	if (status != 0)
-		return status;
-	status = firewall_read_match_setting("fw_log_x", "drop", 0,
-					     &is_fw_log_drop);
-	if (status != 0)
-		return status;
-	status = firewall_read_match_setting("fw_log_x", "both", 0,
-					     &is_fw_log_both);
+	status = firewall_read_log_mode_settings(
+		&is_fw_log_accept, &is_fw_log_drop, &is_fw_log_both);
 	if (status != 0)
 		return status;
 

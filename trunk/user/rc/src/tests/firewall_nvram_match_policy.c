@@ -255,6 +255,54 @@ test_filter_multicast_toggle_missing_default_and_backend_failure(void)
 }
 
 static void
+test_log_mode_snapshot_uses_one_value_for_all_flags(void)
+{
+	int accept = 21, drop = 22, both = 23;
+
+	assert(firewall_nvram_log_mode_status(
+		1, 0, "accept", &accept, &drop, &both) == 0);
+	assert(accept == 1 && drop == 0 && both == 0);
+
+	assert(firewall_nvram_log_mode_status(
+		1, 0, "drop", &accept, &drop, &both) == 0);
+	assert(accept == 0 && drop == 1 && both == 0);
+
+	assert(firewall_nvram_log_mode_status(
+		1, 0, "both", &accept, &drop, &both) == 0);
+	assert(accept == 0 && drop == 0 && both == 1);
+
+	/* Missing, empty, and unrecognized settings keep the legacy no-log mode. */
+	assert(firewall_nvram_log_mode_status(
+		0, 0, NULL, &accept, &drop, &both) == 0);
+	assert(accept == 0 && drop == 0 && both == 0);
+	assert(firewall_nvram_log_mode_status(
+		1, 0, "unexpected", &accept, &drop, &both) == 0);
+	assert(accept == 0 && drop == 0 && both == 0);
+}
+
+static void
+test_log_mode_snapshot_errors_preserve_all_outputs(void)
+{
+	int accept = 31, drop = 32, both = 33;
+
+	assert(firewall_nvram_log_mode_status(
+		-1, EACCES, NULL, &accept, &drop, &both) == EACCES);
+	assert(accept == 31 && drop == 32 && both == 33);
+	assert(firewall_nvram_log_mode_status(
+		-1, 0, NULL, &accept, &drop, &both) == EIO);
+	assert(accept == 31 && drop == 32 && both == 33);
+	assert(firewall_nvram_log_mode_status(
+		2, 0, "both", &accept, &drop, &both) == EIO);
+	assert(accept == 31 && drop == 32 && both == 33);
+	assert(firewall_nvram_log_mode_status(
+		0, 0, "unexpected", &accept, &drop, &both) == EIO);
+	assert(accept == 31 && drop == 32 && both == 33);
+	assert(firewall_nvram_log_mode_status(
+		1, 0, "accept", NULL, &drop, &both) == EINVAL);
+	assert(accept == 31 && drop == 32 && both == 33);
+}
+
+static void
 test_firewall_log_mode_values_missing_default_and_backend_error(void)
 {
 	int accept = 21, drop = 21, both = 21;
@@ -656,6 +704,8 @@ main(void)
 	test_rp_filter_feature_switches_keep_legacy_defaults_and_fail_closed();
 	test_nat_remote_listener_toggles_missing_default_and_backend_failure();
 	test_filter_multicast_toggle_missing_default_and_backend_failure();
+	test_log_mode_snapshot_uses_one_value_for_all_flags();
+	test_log_mode_snapshot_errors_preserve_all_outputs();
 	test_firewall_log_mode_values_missing_default_and_backend_error();
 	test_nat_auxiliary_policy_toggles_missing_default_and_backend_failure();
 	test_pppoe_mwan_hook_toggle_missing_default_and_backend_failure();

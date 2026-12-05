@@ -85,6 +85,20 @@ wan_failure = startup.index("if (status != 0)", wan_position)
 assert wan_position < wan_failure < startup.index("ipt_raw_rules();")
 assert 'get_wan_unit_value(unit, "ipaddr")' not in startup
 
+# The three firewall logging flags must share one checked NVRAM snapshot.
+log_reader = body(SOURCE, "firewall_read_log_mode_settings(")
+assert 'nvram_get_checked("fw_log_x", &value)' in log_reader
+assert log_reader.count('nvram_get_checked("fw_log_x", &value)') == 1
+assert "firewall_nvram_log_mode_status(" in log_reader
+log_call = ("firewall_read_log_mode_settings("
+            "&is_fw_log_accept, &is_fw_log_drop, &is_fw_log_both)")
+assert startup.count(log_call) == 1
+assert startup.index(log_call) < startup.index("ipt_raw_rules();")
+assert 'firewall_read_match_setting("fw_log_x"' not in startup
+for marker in ("test_log_mode_snapshot_uses_one_value_for_all_flags",
+               "test_log_mode_snapshot_errors_preserve_all_outputs"):
+    assert marker in TEST and marker + "();" in TEST
+
 # All four values are copied before the first firewall/rp_filter side effect.
 first_network_write = startup.index("set_interface_conf_int(")
 assert startup.index('"lan_ipaddr"') < first_network_write

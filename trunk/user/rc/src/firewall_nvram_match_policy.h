@@ -166,6 +166,30 @@ firewall_nvram_string_value_status(int api_result, int saved_errno,
     return 0;
 }
 
+/* Derive all firewall log flags from one checked value so a concurrent NVRAM
+ * update cannot produce a combination that was never configured. */
+static inline int
+firewall_nvram_log_mode_status(int api_result, int saved_errno,
+                               const char *value, int *accept,
+                               int *drop, int *both)
+{
+    const char *resolved_value;
+    int status;
+
+    if (!accept || !drop || !both)
+        return EINVAL;
+
+    status = firewall_nvram_string_value_status(
+        api_result, saved_errno, value, &resolved_value);
+    if (status != 0)
+        return status;
+
+    *accept = strcmp(resolved_value, "accept") == 0;
+    *drop = strcmp(resolved_value, "drop") == 0;
+    *both = strcmp(resolved_value, "both") == 0;
+    return 0;
+}
+
 /* Copy a checked string while the shared NVRAM cache pointer is still valid.
  * A missing key retains the empty-string default; read failures and truncation
  * remain distinguishable from a genuinely empty setting. */
