@@ -619,7 +619,7 @@ jobs:
               rc_source, "rc_manual_change_radio_status(int is_5g, int requested_on)")
           assert "status = manual_change_radio_status(is_5g, requested_on, &was_enabled);" in manual_change
           assert "if (status < 0)" in manual_change
-          assert "wireless_radio_manual_change_result(status)" in manual_change
+          assert "wireless_radio_control_result(status)" in manual_change
           assert "wireless_radio_notification_result(" not in manual_change
 
           rc_main = rc_source[rc_source.index("main(int argc, char **argv)"):]
