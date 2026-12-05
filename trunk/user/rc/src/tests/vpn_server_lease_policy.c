@@ -267,6 +267,9 @@ test_vpn_server_peer_name_validation(void)
 
 	assert(!vpn_server_lease_peer_name_valid(NULL));
 	assert(!vpn_server_lease_peer_name_valid(""));
+	assert(!vpn_server_lease_peer_name_valid(" Alice"));
+	assert(!vpn_server_lease_peer_name_valid("Alice "));
+	assert(!vpn_server_lease_peer_name_valid(" "));
 	assert(vpn_server_lease_peer_name_valid("Alice Smith"));
 	memset(maximum, 'A', sizeof(maximum));
 	maximum[sizeof(maximum) - 1] = '\0';

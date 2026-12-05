@@ -2372,7 +2372,7 @@ ipup_vpns_main(int argc, char **argv)
 	enum process_presence_start_action relay_action;
 	char *peer_name;
 	char lease_record[VPN_SERVER_LEASE_LINE_SIZE];
-	char lease_ifname[VPN_SERVER_LEASE_IFNAME_SIZE];
+	struct vpn_server_lease_record lease_candidate;
 	char *svcs[] = { "bcrelay", NULL };
 	const char *script_name = VPN_SERVER_UPDOWN_SCRIPT;
 
@@ -2400,10 +2400,13 @@ ipup_vpns_main(int argc, char **argv)
 	record_length = snprintf(lease_record, sizeof(lease_record), "%s %s %s %s\n",
 				 argv[1], argv[5], argv[6], peer_name);
 	if (record_length < 0 || (size_t)record_length >= sizeof(lease_record) ||
-	    vpn_server_lease_parse_line(lease_record, (size_t)record_length,
-					lease_ifname, sizeof(lease_ifname)) != 0 ||
-	    strcmp(lease_ifname, argv[1]) != 0) {
-		logmessage(VPNS_LOG_NAME, "rejecting malformed VPN lease record for %s", argv[1]);
+	    vpn_server_lease_parse_record(lease_record, (size_t)record_length,
+					  &lease_candidate) != 0 ||
+	    strcmp(lease_candidate.ifname, argv[1]) != 0 ||
+	    strcmp(lease_candidate.peer_name, peer_name) != 0) {
+		logmessage(VPNS_LOG_NAME,
+			   "rejecting malformed or non-roundtrippable VPN lease identity for %s",
+			   argv[1]);
 		errno = EINVAL;
 		(void)vpn_server_lifecycle_lock_release(lifecycle_fd);
 		return -1;

@@ -64,7 +64,8 @@ vpn_server_lease_peer_name_valid(const char *peer_name)
 	if (!peer_name)
 		return 0;
 	length = strlen(peer_name);
-	if (length == 0 || length >= VPN_SERVER_LEASE_FIELD_SIZE)
+	if (length == 0 || length >= VPN_SERVER_LEASE_FIELD_SIZE ||
+	    peer_name[0] == ' ' || peer_name[length - 1] == ' ')
 		return 0;
 	for (i = 0; i < length; ++i) {
 		unsigned char ch = (unsigned char)peer_name[i];

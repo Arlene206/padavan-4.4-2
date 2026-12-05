@@ -2198,6 +2198,21 @@ require("ifconfig_status = _eval(ifconfig_argv, NULL, 0, NULL);" in ipup_callbac
 require("vpn_server_lease_peer_name_valid" in lease_policy and
         "test_vpn_server_peer_name_validation" in lease_policy_test,
         "VPN callback peer-name bounds/control-byte policy regression missing")
+require("peer_name[0] == ' '" in lease_policy and
+        "peer_name[length - 1] == ' '" in lease_policy and
+        'vpn_server_lease_peer_name_valid(" Alice")' in lease_policy_test and
+        'vpn_server_lease_peer_name_valid("Alice ")' in lease_policy_test,
+        "VPN peer names must reject unrepresentable leading/trailing spaces")
+up_callback=body(vpn,"ipup_vpns_main(int argc, char **argv)")
+ordered(up_callback,[
+    "vpn_server_lease_peer_name_valid(peer_name)",
+    "vpn_server_lease_parse_record(lease_record, (size_t)record_length,",
+    "&lease_candidate)",
+    "strcmp(lease_candidate.ifname, argv[1]) != 0",
+    "strcmp(lease_candidate.peer_name, peer_name) != 0",
+    "append_vpns_lease_record(lease_record, (size_t)record_length)",
+    "vpns_route_to_remote_lan(peer_name, argv[1], NULL, 1)"
+], "VPN up callback exact serialized peer identity")
 require("vpn_server_lease_peer_name_valid(peer_name)" in ipup_callback,
         "VPN up callback must validate peer identity before persisting a lease")
 require("if (!vpn_server_lease_peer_name_valid(peer_name))" in down and
