@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Add stage diagnostics to ZeroTier lock regression
+
+- The ZeroTier lifecycle suite still fails in the cross-process lock section after all process identity, bounded stop/start, readiness, route and orbit rollback checks, but its compound subshell collapsed every assertion into one generic error.
+- Added progress markers for private inode creation, owner/mode/link-count validation, unsafe mode/hardlink/symlink rejection, occupied FD 9, unavailable flock, zero-deadline contention, concurrent callers and action-status release. This commit changes test diagnostics only; the production lock functions are unchanged.
+- Use the first missing/last printed marker in the exact-head rerun to isolate the lock regression before changing production behavior.
+
 ## 2026-12-05 UTC — Correct AliyunDrive procfs foreign-UID source contract
 
 - Exact lifecycle run `#47558629740` on `2a1a088feb8ff8d876feed5ba41de4d5dc814ee2` passed shell syntax and the runtime lock/readiness/process tests, then the static source checker failed because it required a foreign-UID process encountered during the full `/proc` enumeration to abort the scan.

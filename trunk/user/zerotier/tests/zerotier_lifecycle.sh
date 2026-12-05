@@ -3426,28 +3426,35 @@ echo "ZeroTier bounded stop/start, readiness, firewall/static-route rollback and
 	# The parent lifecycle test replaces sleep() with a no-delay log stub. This
 	# section must use real delays or the contention loop would time out early.
 	sleep() { /bin/sleep "$@"; }
+	echo "ZeroTier lock subtest: private inode creation"
 	zerotier_lifecycle_lock_prepare "$ZT_LIFECYCLE_LOCK_FILE" || exit 1
 	[ -f "$ZT_LIFECYCLE_LOCK_FILE" ] && [ ! -L "$ZT_LIFECYCLE_LOCK_FILE" ] || exit 1
 	zt_info="$(stat -c '%u %a %h' "$ZT_LIFECYCLE_LOCK_FILE")"
 	set -- $zt_info
+	echo "ZeroTier lock subtest: owner/mode/link-count verification"
 	[ "$#" -eq 3 ] && [ "$2" = 600 ] && [ "$3" = 1 ] || exit 1
+	echo "ZeroTier lock subtest: reject group/world-writable lock"
 	chmod 644 "$ZT_LIFECYCLE_LOCK_FILE"
 	if zerotier_lifecycle_lock_prepare "$ZT_LIFECYCLE_LOCK_FILE"; then exit 1; fi
 	chmod 600 "$ZT_LIFECYCLE_LOCK_FILE"
+	echo "ZeroTier lock subtest: reject hardlinked lock"
 	ln "$ZT_LIFECYCLE_LOCK_FILE" "$TEST_TMP/zt-lock-hardlink"
 	if zerotier_lifecycle_lock_prepare "$ZT_LIFECYCLE_LOCK_FILE"; then exit 1; fi
 	/bin/rm -f "$TEST_TMP/zt-lock-hardlink"
+	echo "ZeroTier lock subtest: reject symlink without touching target"
 	printf '%s\n' unchanged > "$TEST_TMP/zt-lock-target"
 	ln -s "$TEST_TMP/zt-lock-target" "$TEST_TMP/zt-lock-symlink"
 	if zerotier_lifecycle_lock_prepare "$TEST_TMP/zt-lock-symlink"; then exit 1; fi
 	grep -Fqx unchanged "$TEST_TMP/zt-lock-target" || exit 1
 	/bin/rm -f "$TEST_TMP/zt-lock-symlink" "$TEST_TMP/zt-lock-target"
 
+	echo "ZeroTier lock subtest: reject occupied descriptor 9"
 	exec 9>"$TEST_TMP/zt-fd9-held"
 	if zerotier_lifecycle_lock_execute "$ZT_LIFECYCLE_LOCK_FILE" 0 true; then exit 1; fi
 	exec 9>&-
 
 	# An unavailable flock applet must never degrade to an unlocked action.
+	echo "ZeroTier lock subtest: unavailable flock fails closed"
 	(
 		flock() { return 127; }
 		zt_unlocked_marker="$TEST_TMP/flock-unavailable-action-ran"
@@ -3457,6 +3464,7 @@ echo "ZeroTier bounded stop/start, readiness, firewall/static-route rollback and
 	) || exit 1
 
 	# A held lock with a zero-second deadline fails without entering the action.
+	echo "ZeroTier lock subtest: zero-deadline contention"
 	(
 		exec 8>>"$ZT_LIFECYCLE_LOCK_FILE"
 		flock -n 8 || exit 1
@@ -3466,6 +3474,7 @@ echo "ZeroTier bounded stop/start, readiness, firewall/static-route rollback and
 		flock -u 8
 		[ "$zt_status" -eq 1 ] && [ ! -e "$zt_contended_marker" ]
 	) || exit 1
+	echo "ZeroTier lock subtest: serialize concurrent callers"
 	TEST_ZT_LOCK_LOG="$TEST_TMP/zt-lock-concurrent.log"
 	: > "$TEST_ZT_LOCK_LOG"
 	zt_lock_test_action() {
@@ -3484,6 +3493,7 @@ echo "ZeroTier bounded stop/start, readiness, firewall/static-route rollback and
 		printf 'ZeroTier lock contention order mismatch:\n%s\n' "$(cat "$TEST_ZT_LOCK_LOG")" >&2
 		exit 1
 	}
+	echo "ZeroTier lock subtest: preserve action status and close descriptor"
 	zt_failed_action() { return 23; }
 	if zerotier_lifecycle_lock_execute "$ZT_LIFECYCLE_LOCK_FILE" 0 zt_failed_action; then exit 1; else zt_status=$?; fi
 	[ "$zt_status" -eq 23 ] || exit 1
