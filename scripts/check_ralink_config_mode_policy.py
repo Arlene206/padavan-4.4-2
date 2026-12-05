@@ -138,10 +138,6 @@ def main() -> None:
         "wl_radius_key", "rt_radius_key", "lan_ipaddr_t",
         "wl_wpa_gtk_rekey", "rt_wpa_gtk_rekey",        "wl_mode_x", "rt_mode_x", "wl_wdsapply_x", "rt_wdsapply_x",
         "secret_code",
-        "wl_ap_isolate", "rt_ap_isolate",
-        "wl_guest_ap_isolate", "rt_guest_ap_isolate",
-        "wl_guest_lan_isolate", "rt_guest_lan_isolate",
-        "wl_closed", "rt_closed", "wl_guest_closed", "rt_guest_closed",
     ):
         assert key in auth_snapshot, key
 
@@ -247,6 +243,13 @@ def main() -> None:
         source,
         "ralink_config_snapshot_isolation_status(",
     )
+    for key in (
+        "wl_ap_isolate", "rt_ap_isolate",
+        "wl_guest_ap_isolate", "rt_guest_ap_isolate",
+        "wl_guest_lan_isolate", "rt_guest_lan_isolate",
+        "wl_closed", "rt_closed", "wl_guest_closed", "rt_guest_closed",
+    ):
+        assert key in isolation_snapshot, key
     isolation_snapshot_compact = "".join(isolation_snapshot.split())
     for field in ("ap_isolate", "guest_ap_isolate", "guest_lan_isolate", "closed", "guest_closed"):
         assert f"ralink_config_bool_value_status(snapshot->{field})" in isolation_snapshot_compact
