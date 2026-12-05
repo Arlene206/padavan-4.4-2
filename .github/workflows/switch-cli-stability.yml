@@ -4466,11 +4466,12 @@ jobs:
           ring_usage = proc_source.split("int get_ring_usage(int mode, int i)", 1)[1].split(
               "void dump_reg(struct seq_file *s)", 1
           )[0]
+          rx_usage_branch = ring_usage.split("\n\tswitch (i)", 1)[0]
           assert '#include "raeth_rx_ring_usage_policy.h"' in proc_source
-          assert "raeth_rx_ring_usage(" in ring_usage
-          assert "tx_usage = num_rx_desc;" not in ring_usage
-          assert "tx_usage = 0;" not in ring_usage
-          assert "rx_drx_idx >= num_rx_desc" in ring_usage
+          assert "raeth_rx_ring_usage(" in rx_usage_branch
+          assert "tx_usage = num_rx_desc;" not in rx_usage_branch
+          assert "tx_usage = 0;" not in rx_usage_branch
+          assert "rx_drx_idx >= num_rx_desc" in rx_usage_branch
           assert "test_equal_indices_distinguish_empty_and_full" in rx_ring_test
           assert "usage == 128UL" in rx_ring_test
           assert "if (calc_idx == drx_idx)" in rx_ring_policy
