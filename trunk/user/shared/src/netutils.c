@@ -55,6 +55,7 @@
 #include "net_hwaddr_query_policy.h"
 #include "interface_mtu_policy.h"
 #include "interface_flags_policy.h"
+#include "ifconfig_ipv4_policy.h"
 #include "ifname_descriptor_policy.h"
 #include "ipv6_service_type_policy.h"
 
@@ -528,7 +529,20 @@ ifconfig(const char *ifname, int flags, const char *addr, const char *mask)
 	struct in_addr addr_in, mask_in;
 
 	/* Open a socket to the kernel */
-	if ((sockfd = socket(AF_INET, SOCK_RAW, IPPROTO_RAW)) < 0)
+	if ((sockfd = 
+	/*
+	 * Keep the legacy empty-string behavior (clear the address / skip mask),
+	 * but reject malformed non-empty values before changing interface flags.
+	 */
+	if (addr && net_ifconfig_ipv4_input_validate(addr) != 0) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	if (addr && mask && net_ifconfig_ipv4_input_validate(mask) != 0) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+socket(AF_INET, SOCK_RAW, IPPROTO_RAW)) < 0)
 		return -1;
 
 	/* Set interface name */
