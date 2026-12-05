@@ -2279,6 +2279,18 @@ require("storage_nfs_export_first_error" in mount_link_policy and
         "storage_nfs_export_first_error(ENOENT, EACCES)" in mount_link_policy_test and
         "storage_nfs_export_errno_or_eio(0) == EIO" in mount_link_policy_test,
         "mount-link errno policy requires GNU89 regression cases")
+
+nfs_exports_writer = body(storage, "static int\nwrite_nfsd_exports(void)")
+require("storage_nfs_export_mount_access_mode(fsmode, &nfsmm)" in nfs_exports_writer and
+        "strncmp(fsmode, \"ro\", 2)" not in nfs_exports_writer,
+        "NFS exports must accept only an exact leading ro/rw mount access flag")
+require(nfs_exports_writer.index("storage_nfs_export_mount_access_mode(fsmode, &nfsmm)") <
+        nfs_exports_writer.index('fprintf(fp, "%s\\t", mpname)') and
+        "parse_error = 1;" in nfs_exports_writer,
+        "unknown mount access flags must abort staged export publication")
+require("test_nfs_mount_access_mode_requires_exact_read_only_or_read_write_flag" in mount_link_policy_test and
+        '"rotten", "rwx", "rwfoo", "rw,"' in mount_link_policy_test,
+        "NFS mount access mode must have GNU89 exact-token regression cases")
 require("Compile and run storage mount-link errno policy regression" in workflow,
         "storage workflow must compile and run errno policy regression")
 for path in ("trunk/user/rc/src/storage_nfs_export_policy.h",

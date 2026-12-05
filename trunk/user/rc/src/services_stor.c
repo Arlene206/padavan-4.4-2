@@ -2540,7 +2540,7 @@ write_nfsd_exports(void)
 	const char *exports_link = "/etc/storage/exports";
 	const char *exports_file = "/etc/exports";
 	const char *exports_rule = STORAGE_NFS_EXPORT_DEFAULT_OPTIONS;
-	char *nfsmm;
+	const char *nfsmm;
 	int fd = -1, read_error, close_error, parse_error = 0;
 	int close_status, output_error = 0, saved_errno = 0;
 	int exports_link_lstat_status, exports_link_stat_status = -1;
@@ -2782,7 +2782,13 @@ write_nfsd_exports(void)
 			continue;
 
 		if (strncmp(mpname, "/media/", 7) == 0) {
-			nfsmm = (strncmp(fsmode, "ro", 2) == 0) ? "ro" : "rw";
+			if (storage_nfs_export_mount_access_mode(fsmode, &nfsmm) != 0) {
+				logmessage("Storage",
+					   "refusing to export storage mount %s with unknown access mode %s",
+					   mpname, fsmode);
+				parse_error = 1;
+				break;
+			}
 			fprintf(fp, "%s\t", mpname);
 			fprintf(fp, " %s(%s,%s)", acl_lan, nfsmm, exports_rule);
 #if defined (USE_IPV6)

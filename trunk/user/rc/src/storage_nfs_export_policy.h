@@ -451,6 +451,35 @@ storage_nfs_export_decode_mountpoint(const char *encoded,
 	return 0;
 }
 
+/*
+ * The leading /proc/mounts option is the authoritative access mode. Do not
+ * turn an unknown token into a read-write NFS export by default.
+ */
+static inline int
+storage_nfs_export_mount_access_mode(const char *options, const char **mode)
+{
+	const char *p;
+
+	if (!options || !mode)
+		return EINVAL;
+	*mode = NULL;
+
+	if (options[0] != 'r' ||
+	    (options[1] != 'o' && options[1] != 'w') ||
+	    (options[2] != '\0' && options[2] != ','))
+		return EINVAL;
+
+	/* Empty comma-separated fields are malformed procfs state. */
+	for (p = options; *p; ++p) {
+		if (*p == ',' && (p == options || p[1] == '\0' || p[1] == ','))
+			return EINVAL;
+	}
+
+	*mode = options[1] == 'o' ? "ro" : "rw";
+	return 0;
+}
+
+
 static int
 storage_nfs_export_inventory_complete(int read_error, int close_error,
 				      int parse_error)

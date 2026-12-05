@@ -406,6 +406,37 @@ test_proc_mountpoint_escapes_are_decoded_for_filesystem_paths(void)
 		"/media/disk\\040one", decoded, 8) != 0);
 }
 
+static void
+test_nfs_mount_access_mode_requires_exact_read_only_or_read_write_flag(void)
+{
+	const char *mode = NULL;
+	static const char *const invalid[] = {
+		"", "rotten", "rwx", "rwfoo", "rw,", "ro,,relatime",
+		",rw", "foo,rw", NULL
+	};
+	unsigned int i;
+
+	assert(storage_nfs_export_mount_access_mode("ro", &mode) == 0);
+	assert(strcmp(mode, "ro") == 0);
+	assert(storage_nfs_export_mount_access_mode("ro,relatime", &mode) == 0);
+	assert(strcmp(mode, "ro") == 0);
+	assert(storage_nfs_export_mount_access_mode("rw", &mode) == 0);
+	assert(strcmp(mode, "rw") == 0);
+	assert(storage_nfs_export_mount_access_mode("rw,relatime", &mode) == 0);
+	assert(strcmp(mode, "rw") == 0);
+
+	for (i = 0; i < sizeof(invalid) / sizeof(invalid[0]); ++i) {
+		mode = "stale";
+		assert(storage_nfs_export_mount_access_mode(invalid[i], &mode) == EINVAL);
+		assert(mode == NULL);
+	}
+	mode = "stale";
+	assert(storage_nfs_export_mount_access_mode(NULL, &mode) == EINVAL);
+	assert(mode == NULL);
+	assert(storage_nfs_export_mount_access_mode("rw", NULL) == EINVAL);
+}
+
+
 int
 main(void)
 {
@@ -419,6 +450,7 @@ main(void)
 #endif
 
 	test_vpn_export_selectors_are_strict_enumerations();
+	test_nfs_mount_access_mode_requires_exact_read_only_or_read_write_flag();
 	test_nfs_acl_inputs_are_copied_from_one_transaction();
 	test_nfs_acl_snapshot_discards_all_fields_on_read_or_close_error();
 
