@@ -550,7 +550,7 @@ ifconfig(const char *ifname, int flags, const char *addr, const char *mask)
 	/* Set interface name */
 	memset(&ifr, 0, sizeof(ifr));
 	if (copy_ifname(ifr.ifr_name, sizeof(ifr.ifr_name), ifname) < 0) {
-		saved_errno = errno;
+		saved_errno = errno > 0 ? errno : EIO;
 		close(sockfd);
 		errno = netutils_errno_after_close(-1, saved_errno);
 		return -1;
@@ -1044,7 +1044,7 @@ vconfig_del_if(const char *vifname)
 int
 br_add_del_bridge(const char *brname, int is_add)
 {
-	int sockfd, ret, saved_errno;
+	int sockfd, ret, saved_errno = 0;
 	char bridge_name[IFNAMSIZ];
 
 	if (copy_ifname(bridge_name, sizeof(bridge_name), brname) < 0)
@@ -1053,12 +1053,12 @@ br_add_del_bridge(const char *brname, int is_add)
 		return -1;
 
 	ret = ioctl(sockfd, (is_add) ? SIOCBRADDBR : SIOCBRDELBR, bridge_name);
-	saved_errno = errno;
+	saved_errno = ret < 0 ? (errno > 0 ? errno : EIO) : 0;
 
 	close(sockfd);
 
 	if (ret < 0)
-		errno = saved_errno;
+		errno = netutils_errno_after_close(ret, saved_errno);
 	return ret;
 }
 
@@ -1081,7 +1081,8 @@ bridge_has_ifindex(int sockfd, const char *brname, int ifindex)
 
 	memset(&bridge_ifr, 0, sizeof(bridge_ifr));
 	if (copy_ifname(bridge_ifr.ifr_name, sizeof(bridge_ifr.ifr_name), brname) < 0) {
-		errno = EINVAL;
+		if (errno <= 0)
+			errno = EIO;
 		return -1;
 	}
 	bridge_ifr.ifr_data = (char *)args;
@@ -1102,11 +1103,12 @@ br_bridge_is_empty(const char *brname)
 		BRIDGE_PORT_LIST_CAPACITY,
 		0
 	};
-	int sockfd, ret, saved_errno;
+	int sockfd, ret, saved_errno = 0;
 
 	memset(&bridge_ifr, 0, sizeof(bridge_ifr));
 	if (copy_ifname(bridge_ifr.ifr_name, sizeof(bridge_ifr.ifr_name), brname) < 0) {
-		errno = EINVAL;
+		if (errno <= 0)
+			errno = EIO;
 		return -1;
 	}
 	if ((sockfd = socket(AF_INET, SOCK_STREAM, 0)) < 0)
@@ -1114,10 +1116,10 @@ br_bridge_is_empty(const char *brname)
 
 	bridge_ifr.ifr_data = (char *)&args;
 	ret = ioctl(sockfd, SIOCDEVPRIVATE, &bridge_ifr);
-	saved_errno = errno;
+	saved_errno = ret < 0 ? (errno > 0 ? errno : EIO) : 0;
 	close(sockfd);
 	if (ret < 0) {
-		errno = saved_errno;
+		errno = netutils_errno_after_close(ret, saved_errno);
 		return -1;
 	}
 
@@ -1152,7 +1154,7 @@ br_add_del_if_internal(const char *brname, const char *ifname, int is_add,
 	}
 
 	if (copy_ifname(ifr.ifr_name, sizeof(ifr.ifr_name), brname) < 0) {
-		saved_errno = errno;
+		saved_errno = errno > 0 ? errno : EIO;
 		close(sockfd);
 		errno = netutils_errno_after_close(-1, saved_errno);
 		return -1;
@@ -1165,9 +1167,9 @@ br_add_del_if_internal(const char *brname, const char *ifname, int is_add,
 	 */
 	membership = bridge_has_ifindex(sockfd, brname, ifr.ifr_ifindex);
 	if (membership < 0) {
-		saved_errno = errno;
+		saved_errno = errno > 0 ? errno : EIO;
 		close(sockfd);
-		errno = saved_errno;
+		errno = netutils_errno_after_close(-1, saved_errno);
 		return -1;
 	}
 	if (bridge_membership_request_satisfied(is_add, membership)) {
@@ -1176,7 +1178,7 @@ br_add_del_if_internal(const char *brname, const char *ifname, int is_add,
 	}
 
 	ret = ioctl(sockfd, (is_add) ? SIOCBRADDIF : SIOCBRDELIF, &ifr);
-	saved_errno = errno;
+	saved_errno = ret < 0 ? (errno > 0 ? errno : EIO) : 0;
 	if (ret == 0 && changed_out)
 		*changed_out = bridge_membership_operation_changed(is_add, membership, ret);
 	if (ret < 0 && bridge_membership_race_is_idempotent(is_add, errno)) {

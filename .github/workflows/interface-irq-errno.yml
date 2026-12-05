@@ -272,5 +272,45 @@ jobs:
           assert mtu_save < mtu_close < mtu_restore
           assert "return INADDR_ANY;" in mtu_body
           assert "errno = EINVAL;" not in mtu_body
-          print("interface IRQ/flags/MTU/MAC/ifconfig/VLAN/bridge/IPv4 lookup errno cleanup: PASS")
+          bridge_add_body = function_body(source, "br_add_del_bridge(const char *brname")
+          assert "int sockfd, ret, saved_errno = 0;" in bridge_add_body
+          bridge_add_call = bridge_add_body.index("ret = ioctl(sockfd, (is_add) ? SIOCBRADDBR : SIOCBRDELBR")
+          bridge_add_save = bridge_add_body.index(
+              "saved_errno = ret < 0 ? (errno > 0 ? errno : EIO) : 0;",
+              bridge_add_call)
+          bridge_add_close = bridge_add_body.index("close(sockfd);", bridge_add_call)
+          bridge_add_restore = bridge_add_body.index(
+              "errno = netutils_errno_after_close(ret, saved_errno);",
+              bridge_add_close)
+          assert bridge_add_call < bridge_add_save < bridge_add_close < bridge_add_restore
+
+          bridge_empty_body = function_body(source, "br_bridge_is_empty(const char *brname)")
+          bridge_empty_copy = bridge_empty_body.index("if (copy_ifname(")
+          assert "if (errno <= 0)" in bridge_empty_body[bridge_empty_copy:]
+          assert "errno = EIO;" in bridge_empty_body[bridge_empty_copy:]
+          bridge_empty_call = bridge_empty_body.index("ret = ioctl(sockfd, SIOCDEVPRIVATE, &bridge_ifr)")
+          bridge_empty_save = bridge_empty_body.index(
+              "saved_errno = ret < 0 ? (errno > 0 ? errno : EIO) : 0;",
+              bridge_empty_call)
+          bridge_empty_close = bridge_empty_body.index("close(sockfd);", bridge_empty_call)
+          bridge_empty_restore = bridge_empty_body.index(
+              "errno = netutils_errno_after_close(ret, saved_errno);",
+              bridge_empty_close)
+          assert bridge_empty_call < bridge_empty_save < bridge_empty_close < bridge_empty_restore
+
+          bridge_inventory_body = function_body(source, "bridge_has_ifindex(int sockfd")
+          bridge_inventory_copy = bridge_inventory_body.index("if (copy_ifname(")
+          assert "if (errno <= 0)" in bridge_inventory_body[bridge_inventory_copy:]
+          assert "errno = EIO;" in bridge_inventory_body[bridge_inventory_copy:]
+          bridge_mutator = function_body(source, "br_add_del_if_internal(const char *brname")
+          assert bridge_mutator.count("saved_errno = errno > 0 ? errno : EIO;") >= 3
+          inventory_failure = bridge_mutator.index("if (membership < 0)")
+          inventory_save = bridge_mutator.index(
+              "saved_errno = errno > 0 ? errno : EIO;", inventory_failure)
+          inventory_close = bridge_mutator.index("close(sockfd);", inventory_failure)
+          inventory_restore = bridge_mutator.index(
+              "errno = netutils_errno_after_close(-1, saved_errno);",
+              inventory_close)
+          assert inventory_save < inventory_close < inventory_restore
+          print("interface IRQ/flags/MTU/MAC/ifconfig/VLAN/bridge/IPv4/bridge errno cleanup: PASS")
           PY

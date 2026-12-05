@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Normalize bridge inventory and mutation errors
+
+- Review of the shared bridge ioctl paths found three error-reporting gaps: bridge create/delete and empty-inventory queries copied errno after close without an EIO fallback; the membership snapshot path overwrote the precise interface-name error with EINVAL; and the initial membership-query failure branch could return -1 with errno still zero.
+- Preserve precise copy errors (EIO only if unset), capture ioctl errno before cleanup, and restore failures via netutils_errno_after_close(). Normalize errno-less mutation/inventory errors to EIO without changing bridge ownership or idempotency rules.
+- Extend the interface errno workflow source contract to cover bridge create/delete, empty inventory, bridge-name validation and the membership snapshot failure path. Exact-head host and XY-C1 validation pending.
+
+---
+
 ## 2026-12-05 UTC — Align WAN VLAN source checker with errno normalization
 
 - Exact-head WAN route workflow #47583793223 on `78e204785b3bec5292d548478aa70993ed29e32a` passed all 43 preceding runtime/policy steps, then failed at the production checker because it still required the old literal `errno = saved_errno` after `get_interface_flags()` had correctly switched to `netutils_errno_after_close()` and normalized missing syscall errno to EIO.

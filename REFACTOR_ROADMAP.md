@@ -1,3 +1,11 @@
+## 2026-12-05 — Normalize bridge inventory and mutation errors
+
+- br_add_del_bridge() and br_bridge_is_empty() restored the value of errno after socket cleanup without normalizing an absent errno; br_bridge_is_empty() and bridge_has_ifindex() also overwrote copy-name errors with EINVAL.
+- br_add_del_if_internal() could return a failed bridge membership inventory query while errno remained zero. Checked callers then received an UNKNOWN failure without a usable diagnostic.
+- Preserve copy errors, use EIO for errno-less syscall failures and restore primary ioctl errors after close. Add exact source-order assertions to the focused GNU89 sanitizer workflow; topology/idempotency behavior remains unchanged.
+
+---
+
 ## 2026-12-05 — Align WAN VLAN source checker with interface errno helper
 
 - The WAN VLAN checker still asserted the pre-normalization `saved_errno` → `close()` → `errno = saved_errno` implementation in `get_interface_flags()`. The production helper now uses the shared `netutils_errno_after_close()` policy with EIO fallback.
