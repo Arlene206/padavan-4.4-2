@@ -252,6 +252,24 @@ test_factory_nvram_required_writes_fail_closed(void)
 		status, eeprom_nvram_set_temp_status(-1, ENOSPC));
 	CHECK(status == ENOSPC);
 
+	/* Firmware identity publication must preserve an earlier product-id failure. */
+	status = eeprom_record_first_status(
+		0, eeprom_nvram_set_temp_status(-1, EACCES));
+	status = eeprom_record_first_status(
+		status, eeprom_nvram_set_temp_status(0, 0));
+	status = eeprom_record_first_status(
+		status, eeprom_nvram_set_temp_status(0, 0));
+	CHECK(status == EACCES);
+
+	/* A final firmware-version publication failure must also abort startup. */
+	status = eeprom_record_first_status(
+		0, eeprom_nvram_set_temp_status(0, 0));
+	status = eeprom_record_first_status(
+		status, eeprom_nvram_set_temp_status(0, 0));
+	status = eeprom_record_first_status(
+		status, eeprom_nvram_set_temp_status(-1, ENOSPC));
+	CHECK(status == ENOSPC);
+
 	/* The same status adapter is used for each required factory NVRAM write. */
 	CHECK(eeprom_nvram_write_status(-1, EACCES) == EACCES);
 	CHECK(eeprom_nvram_set_temp_status(-1, EACCES) == EACCES);

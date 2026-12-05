@@ -113,9 +113,9 @@ def main() -> None:
 
     # Every required factory NVRAM value must preserve its setter errno
     # before another independent write can overwrite the process errno.
-    assert body.count("eeprom_record_first_status(") == 7
-    assert body.count("eeprom_nvram_set_temp_checked(") == 6
-    assert body.count("if (nvram_write_status != 0)") == 3
+    assert body.count("eeprom_record_first_status(") == 10
+    assert body.count("eeprom_nvram_set_temp_checked(") == 9
+    assert body.count("if (nvram_write_status != 0)") == 4
     assert "eeprom_nvram_set_temp_status" in policy
     assert "eeprom_nvram_write_status" in policy
     assert nvram_set_temp_checked.count("nvram_set_temp(") == 1
@@ -135,13 +135,24 @@ def main() -> None:
     secret_set = body_compact.index('eeprom_nvram_set_temp_checked("secret_code",wps_pin)')
     required_write_failure = body_compact.index("if(nvram_write_status!=0)", secret_set)
     required_write_return = body_compact.index("returnnvram_write_status;", required_write_failure)
+    productid_set = body_compact.index('eeprom_nvram_set_temp_checked("productid",trim_r(productid))')
+    firmver_set = body_compact.index('eeprom_nvram_set_temp_checked("firmver",trim_r(fwver))')
+    firmver_sub_set = body_compact.index('eeprom_nvram_set_temp_checked("firmver_sub",trim_r(fwver_sub))')
+    metadata_failure = body_compact.index("if(nvram_write_status!=0)", firmver_sub_set)
+    metadata_return = body_compact.index("returnnvram_write_status;", metadata_failure)
     assert mac_positions == sorted(mac_positions)
     assert mac_positions[-1] < mac_failure < country_publish < regspec_set < secret_set
     assert secret_set < required_write_failure < required_write_return
+    assert productid_set < firmver_set < firmver_sub_set < metadata_failure < metadata_return
+    assert 'nvram_set_temp("productid","unknown")' not in body_compact
+    assert 'nvram_set_temp("firmver","unknown")' not in body_compact
     assert "cannot publish factory wireless regulatory/WPS settings" in body
+    assert "cannot publish firmware identity NVRAM settings" in body
     nvram_write_tests = (ROOT / "trunk/user/rc/src/tests/eeprom_mtd_read_policy.c").read_text()
     assert "test_factory_nvram_required_writes_fail_closed" in nvram_write_tests
     assert "eeprom_nvram_set_temp_status(17, EACCES) == 17" in nvram_write_tests
+    assert "eeprom_nvram_set_temp_status(-1, EACCES)" in nvram_write_tests
+    assert "eeprom_nvram_set_temp_status(-1, ENOSPC)" in nvram_write_tests
     assert 'nvram_wlan_get(0, "country_code")' not in body
     assert 'nvram_wlan_get(1, "country_code")' not in body
     assert 'nvram_wlan_set(0, "country_code", country_code)' not in body

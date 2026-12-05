@@ -458,10 +458,7 @@ get_eeprom_params(void)
 	snprintf(productid, sizeof(productid), "%s", BOARD_PID);
 	memset(buffer, 0, sizeof(buffer));
 	i_ret = flash_mtd_read(MTD_PART_NAME_KERNEL, 0x20, buffer, 32);
-	if (!eeprom_mtd_read_complete(i_ret)) {
-		nvram_set_temp("productid", "unknown");
-		nvram_set_temp("firmver", "unknown");
-	} else {
+	if (eeprom_mtd_read_complete(i_ret)) {
 		strncpy(productid, buffer + 4, 12);
 		productid[12] = 0;
 		
@@ -485,9 +482,22 @@ get_eeprom_params(void)
 		strcat(fwver_sub, FWREVSTR);
 	}
 #endif
-	nvram_set_temp("productid", trim_r(productid));
-	nvram_set_temp("firmver", trim_r(fwver));
-	nvram_set_temp("firmver_sub", trim_r(fwver_sub));
+	nvram_write_status = eeprom_record_first_status(
+		nvram_write_status,
+		eeprom_nvram_set_temp_checked("productid", trim_r(productid)));
+	nvram_write_status = eeprom_record_first_status(
+		nvram_write_status,
+		eeprom_nvram_set_temp_checked("firmver", trim_r(fwver)));
+	nvram_write_status = eeprom_record_first_status(
+		nvram_write_status,
+		eeprom_nvram_set_temp_checked("firmver_sub", trim_r(fwver_sub)));
+	if (nvram_write_status != 0) {
+		errno = nvram_write_status;
+		logmessage(LOGNAME,
+			   "cannot publish firmware identity NVRAM settings (status=%d)",
+			   nvram_write_status);
+		return nvram_write_status;
+	}
 
 #if 0
 #if defined (VENDOR_ASUS)

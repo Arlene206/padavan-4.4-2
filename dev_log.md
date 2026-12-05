@@ -1,3 +1,14 @@
+## 2026-12-05 UTC — Fail closed on factory firmware-identity NVRAM publication
+
+- Parent main SHA: `c9e43569af87bfa20f80f7c2e972baeff3fe2b4c`.
+- Caller trace confirmed `get_eeprom_params()` is a mandatory `init_router()` gate: any nonzero result stops router initialization before wireless modules or services are started.
+- Three final firmware-identity writes (`productid`, `firmver`, `firmver_sub`) still used unchecked `nvram_set_temp()`; a failed setter could leave stale identity/version values while startup continued. Replaced all three with the existing errno-capturing checked adapter, preserve the first failure across the group, log it and return it through the existing fatal init gate.
+- Removed two earlier unchecked `unknown` writes in the incomplete-kernel-header branch: both were immediately overwritten by the final local fallback values before any read, so they were dead, transient publications. Final fallback behavior is unchanged.
+- GNU89 policy regressions now cover first and final metadata setter failures across intervening successful writes. Exact-source integration checks pin all three checked calls, ordering, fatal return, removal of the dead writes and absence of the raw metadata setters.
+- Validation: EEPROM MTD and XY-C1 workflows are triggered by `common_ex.c`; exact-head Actions pending. On the current source-equivalent predecessor, Firewall Startup #47474556207, WAN route #47474329695, AI handoff #47474556191, workflow-size #47474556256 and NVRAM transaction audit #47474329633 passed. XY-C1 #47474329889 remains in Build with TRX/artifact pending. Hardware/router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Normalize firewall checked-ifname source guard
 
 - Parent main SHA: `bffbd178634ba1ad1e97c3a8fd00f98ffc3754d9`.
