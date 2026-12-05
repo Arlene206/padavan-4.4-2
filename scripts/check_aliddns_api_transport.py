@@ -109,10 +109,10 @@ lifecycle_lock_run = function_body(source, "aliddns_lifecycle_lock_run() {")
 action_requires_config = function_body(source, "aliddns_action_requires_config() {")
 require('stop|status)' in action_requires_config and
         'return 1' in action_requires_config and '*) return 0' in action_requires_config and
-        'if aliddns_action_requires_config "$ACTION"; then\\n\\taliddns_enable_initialize' in source and
+        'if aliddns_action_requires_config "$ACTION"; then\n\taliddns_enable_initialize' in source and
         'if aliddns_action_requires_config "$ACTION" && [ "$aliddns_enable" != "0" ] ; then' in source and
         'if aliddns_action_requires_config "$ACTION" && [ ! -z "$(echo $scriptfilepath' in source and
-        'if aliddns_action_requires_config "$ACTION"; then\\n\\tinitconfig' in source,
+        'if aliddns_action_requires_config "$ACTION"; then\n\tinitconfig' in source,
         "stop and status must bypass NVRAM initialization, helper provisioning and initconfig")
 status_action = lifecycle_locked_action.split('status)', 1)[1].split('start|restart)', 1)[0]
 require("aliddns_find_keeper_pids" in status_action and
