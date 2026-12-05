@@ -1372,13 +1372,10 @@ int start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
 	/* A stale ifname6=sit1 must also be cleared if creation now fails. */
 	if (previous_identity_is_sit)
 		tunnel_cleanup_required = 1;
-	status = eval("ip", "tunnel", "add", IFNAME_SIT, "mode", "sit", "remote", sit_remote, "local", wan_addr4_text, "ttl", sit_ttl_text);
-	if (status != 0) {
-		failure = "create SIT tunnel";
-		goto failed;
-	}
-	tunnel_created = 1;
 	tunnel_cleanup_required = 1;
+	WAN6_SIT_CHECK(eval("ip", "tunnel", "add", IFNAME_SIT, "mode", "sit", "remote", sit_remote, "local", wan_addr4_text, "ttl", sit_ttl_text),
+		       "create SIT tunnel");
+	tunnel_created = 1;
 
 	if (ipv6_type == IPV6_6RD)
 		WAN6_SIT_CHECK(eval("ip", "tunnel", "6rd", "dev", IFNAME_SIT, "6rd-prefix", sit_6rd_prefix, "6rd-relay_prefix", sit_6rd_relay_prefix),
