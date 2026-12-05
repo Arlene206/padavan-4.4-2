@@ -84,12 +84,14 @@ remove_process()
 }
 READLINK_REUSE_PID=
 READLINK_REUSE_CALL=0
-READLINK_CALLS=0
+READLINK_CALLS_FILE="$test_root/readlink-calls"
 readlink()
 {
 	if [ -n "$READLINK_REUSE_PID" ] &&
 	   [ "$1" = "$FRP_PROC_ROOT/$READLINK_REUSE_PID/exe" ]; then
+		READLINK_CALLS=$(cat "$READLINK_CALLS_FILE" 2>/dev/null || echo 0)
 		READLINK_CALLS=$((READLINK_CALLS + 1))
+		printf '%s\\n' "$READLINK_CALLS" > "$READLINK_CALLS_FILE"
 		if [ "$READLINK_CALLS" -eq "$READLINK_REUSE_CALL" ]; then
 			frp_test_write_stat "$READLINK_REUSE_PID" frpc 200
 		fi
@@ -199,11 +201,12 @@ add_process 101 frpc /tmp/frp/myfrpc.ini
 : > "$SIGNAL_LOG"
 READLINK_REUSE_PID=101
 READLINK_REUSE_CALL=2
-READLINK_CALLS=0
+: > "$READLINK_CALLS_FILE"
 if frp_signal_all TERM; then :; else fail "PID reuse made FRP signal inventory UNKNOWN"; fi
 READLINK_REUSE_PID=
 [ ! -s "$SIGNAL_LOG" ] || fail "reused FRP PID received the stale snapshot's signal"
 frp_process_matches 101 frpc || fail "replacement FRP fixture did not remain a valid process"
+[ "$frp_match_start_time" = 200 ] || fail "PID generation change was not injected before revalidation"
 echo "FRP identical-command PID reuse is rejected before signalling: PASS"
 # A process surviving both TERM and KILL must make stop return failure.
 setup_crontab
