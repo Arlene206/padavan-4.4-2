@@ -71,6 +71,11 @@ ddnsto_process_state() {
 		*) return 2 ;;
 	esac
 	ddnsto_process_pids=
+	ddnsto_process_snapshot=
+	[ -r "$DDNSTO_PROCESS_LIFECYCLE_LIB" ] || return 2
+	PL_PROC_ROOT="$DDNSTO_PROC_ROOT"
+	export PL_PROC_ROOT
+	. "$DDNSTO_PROCESS_LIFECYCLE_LIB" || return 2
 	if ddnsto_pid_output=$(pidof ddnsto 2>/dev/null); then
 		ddnsto_pidof_status=0
 	else
@@ -92,6 +97,7 @@ ddnsto_process_state() {
 				*) return 2 ;;
 			esac
 			ddnsto_validated_pids=
+			ddnsto_validated_snapshot=
 			ddnsto_process_count=0
 			for ddnsto_process_pid in $ddnsto_pid_output; do
 				case "$ddnsto_process_pid" in
@@ -99,6 +105,15 @@ ddnsto_process_state() {
 				esac
 				[ "${#ddnsto_process_pid}" -le 10 ] || return 2
 				[ "$ddnsto_process_pid" -gt 1 ] 2>/dev/null || return 2
+				if ddnsto_actual_start=$(pl_process_start_time "$ddnsto_process_pid" ddnsto); then
+					:
+				else
+					ddnsto_start_status=$?
+					case "$ddnsto_start_status" in
+						1) continue ;;
+						*) return 2 ;;
+					esac
+				fi
 				ddnsto_actual_uid=$(stat -c %u "/proc/$ddnsto_process_pid" 2>/dev/null) || return 2
 				case "$ddnsto_actual_uid" in
 					''|*[!0-9]*) return 2 ;;
@@ -107,10 +122,13 @@ ddnsto_process_state() {
 				ddnsto_actual_exe=$(stat -L -c '%d:%i' "/proc/$ddnsto_process_pid/exe" 2>/dev/null) || return 2
 				[ "$ddnsto_actual_exe" = "$ddnsto_expected_exe" ] || return 2
 				ddnsto_validated_pids="${ddnsto_validated_pids}${ddnsto_validated_pids:+ }$ddnsto_process_pid"
+				ddnsto_validated_snapshot="${ddnsto_validated_snapshot}${ddnsto_validated_snapshot:+
+				}$ddnsto_process_pid $ddnsto_actual_start"
 				ddnsto_process_count=$((ddnsto_process_count + 1))
 			done
 			[ "$ddnsto_process_count" -gt 0 ] || return 2
 			ddnsto_process_pids=$ddnsto_validated_pids
+			ddnsto_process_snapshot=$ddnsto_validated_snapshot
 			return 0
 			;;
 		1)
@@ -118,7 +136,7 @@ ddnsto_process_state() {
 			if ddnsto_confirm_absent; then
 				# The shared procfs scan saw a same-name process after
 				# pidof's initial miss. Re-sample once and apply DDNSTO's
-				# stricter UID/executable-inode validation before RUNNING.
+				# stricter UID/executable-inode/start-time validation.
 				[ "$ddnsto_process_recheck_attempt" -eq 0 ] || return 2
 				ddnsto_process_state 1
 				return $?
@@ -205,9 +223,13 @@ ddnsto_signal_validated_processes() {
 		0) ;;
 		*) return 1 ;;
 	esac
-	ddnsto_signal_targets=$ddnsto_process_pids
+	# Pin both PID and kernel start time; a reused PID is not the old target.
+	ddnsto_signal_targets=$ddnsto_process_snapshot
 
-	for ddnsto_signal_pid in $ddnsto_signal_targets; do
+	while IFS=' ' read -r ddnsto_signal_pid ddnsto_signal_start; do
+		[ -n "$ddnsto_signal_pid" ] || continue
+		case "$ddnsto_signal_pid" in ''|0*|*[!0-9]*) return 1 ;; esac
+		case "$ddnsto_signal_start" in ''|*[!0-9]*) return 1 ;; esac
 		if ddnsto_process_state; then
 			ddnsto_state=0
 		else
@@ -222,6 +244,17 @@ ddnsto_signal_validated_processes() {
 			*" $ddnsto_signal_pid "*) ;;
 			*) continue ;;
 		esac
+		ddnsto_signal_identity_match=0
+		while IFS=' ' read -r ddnsto_current_pid ddnsto_current_start; do
+			if [ "$ddnsto_current_pid" = "$ddnsto_signal_pid" ] &&
+			   [ "$ddnsto_current_start" = "$ddnsto_signal_start" ]; then
+				ddnsto_signal_identity_match=1
+				break
+			fi
+		done <<EOF
+$ddnsto_process_snapshot
+EOF
+		[ "$ddnsto_signal_identity_match" -eq 1 ] || continue
 		if ! kill "-$ddnsto_signal" "$ddnsto_signal_pid" >/dev/null 2>&1; then
 			if ddnsto_process_state; then
 				ddnsto_state=0
@@ -231,7 +264,9 @@ ddnsto_signal_validated_processes() {
 			[ "$ddnsto_state" -eq 1 ] && return 0
 			return 1
 		fi
-	done
+	done <<EOF
+$ddnsto_signal_targets
+EOF
 	return 0
 }
 

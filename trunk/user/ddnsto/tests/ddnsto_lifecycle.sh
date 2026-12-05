@@ -16,14 +16,18 @@ TEST_ENABLE_FILE="$TEST_TMP/enable"
 TEST_PROC_EXE_ID="8:128"
 TEST_PROC_UID="$(id -u)"
 TEST_PROC_STAT_FAIL=0
+TEST_PROC_PIDS_FILE="$TEST_TMP/proc-pids"
+TEST_PROC_START_TIME_FILE="$TEST_TMP/proc-start-time"
 DDNSTO_PROCESS_LIFECYCLE_LIB="$ROOT/trunk/user/shared/scripts/process_lifecycle.sh"
 DDNSTO_PROC_ROOT="$TEST_TMP/proc"
 TEST_HELPERS="$TEST_TMP/helpers.sh"
 LOCK_FILE="$TEST_TMP/.ddnsto.lifecycle.lock"
-export TEST_TMP TEST_STATE TEST_LOG TEST_SLEEP_LOG TEST_NVRAM_LOG TEST_OPS TEST_DAEMON_PID TEST_PIDOF_CALLS TEST_ENABLE_FILE TEST_PROC_EXE_ID TEST_PROC_UID TEST_PROC_STAT_FAIL DDNSTO_PROCESS_LIFECYCLE_LIB DDNSTO_PROC_ROOT
+export TEST_TMP TEST_STATE TEST_LOG TEST_SLEEP_LOG TEST_NVRAM_LOG TEST_OPS TEST_DAEMON_PID TEST_PIDOF_CALLS TEST_ENABLE_FILE TEST_PROC_EXE_ID TEST_PROC_UID TEST_PROC_STAT_FAIL TEST_PROC_PIDS_FILE TEST_PROC_START_TIME_FILE DDNSTO_PROCESS_LIFECYCLE_LIB DDNSTO_PROC_ROOT
 
 mkdir -p "$TEST_BIN" "$DDNSTO_PROC_ROOT/1"
 printf '%s\n' '1 (init) S 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1' > "$DDNSTO_PROC_ROOT/1/stat"
+: > "$TEST_PROC_PIDS_FILE"
+printf '100\n' > "$TEST_PROC_START_TIME_FILE"
 trap 'if [ -s "$TEST_DAEMON_PID" ]; then /bin/kill -9 "$(cat "$TEST_DAEMON_PID")" 2>/dev/null || :; fi; rm -rf "$TEST_TMP"' EXIT HUP INT TERM
 
 fail() {
@@ -62,6 +66,36 @@ export DDNSTO_BIN DDNSTO_LOCK_WAIT_SECONDS
 cat > "$TEST_BIN/pidof" <<'MOCK'
 #!/bin/sh
 [ "$1" = ddnsto ] || exit 1
+ddnsto_test_clear_proc_stats() {
+	if [ -f "$TEST_PROC_PIDS_FILE" ]; then
+		while IFS= read -r pid; do
+			[ -n "$pid" ] && rm -rf "$DDNSTO_PROC_ROOT/$pid"
+		done < "$TEST_PROC_PIDS_FILE"
+	fi
+	: > "$TEST_PROC_PIDS_FILE"
+}
+ddnsto_test_write_proc_stat() {
+	pid="$1"
+	start_time=$(cat "$TEST_PROC_START_TIME_FILE") || exit 2
+	mkdir -p "$DDNSTO_PROC_ROOT/$pid"
+	awk -v pid="$pid" -v start_time="$start_time" 'BEGIN {
+		printf "%s (ddnsto) S", pid
+		for (i = 0; i < 18; i++) printf " 1"
+		printf " %s\n", start_time
+	}' > "$DDNSTO_PROC_ROOT/$pid/stat" || exit 2
+	if ! grep -Fqx "$pid" "$TEST_PROC_PIDS_FILE"; then
+		printf '%s\n' "$pid" >> "$TEST_PROC_PIDS_FILE"
+	fi
+}
+# PID reuse is injected between the signal snapshot and its fresh identity read.
+if [ "${TEST_REUSE_PID_ON_CALL:-0}" -gt 0 ]; then
+	pidof_call_count=$(cat "$TEST_PIDOF_CALLS" 2>/dev/null || echo 0)
+	pidof_call_count=$((pidof_call_count + 1))
+	printf '%s\n' "$pidof_call_count" > "$TEST_PIDOF_CALLS"
+	if [ "$pidof_call_count" -eq "$TEST_REUSE_PID_ON_CALL" ]; then
+		printf '200\n' > "$TEST_PROC_START_TIME_FILE"
+	fi
+fi
 # The pre-launch process check uses pidof directly, then the shared helper
 # performs its initial lookup and post-scan recheck. Fail the next lookup so the
 # UNKNOWN state is injected only after the daemon launch, independent of timing.
@@ -78,21 +112,25 @@ if [ "${TEST_APPEAR_ON_PIDOF_CALL:-0}" -gt 0 ]; then
 	if [ "$pidof_call_count" -eq "$TEST_APPEAR_ON_PIDOF_CALL" ]; then
 		echo 12345 > "$TEST_DAEMON_PID"
 		echo running > "$TEST_STATE"
+		ddnsto_test_write_proc_stat 12345
 	fi
 fi
 case "$(cat "$TEST_STATE")" in
 	running)
 		if [ -s "$TEST_DAEMON_PID" ]; then
-			cat "$TEST_DAEMON_PID"
+			ddnsto_mock_pid=$(cat "$TEST_DAEMON_PID")
 		else
-			echo 12345
+			ddnsto_mock_pid=12345
 		fi
+		ddnsto_test_write_proc_stat "$ddnsto_mock_pid"
+		printf '%s\n' "$ddnsto_mock_pid"
 		exit 0
 		;;
 	error|unknown) exit 2 ;;
 	malformed) echo "12345 invalid"; exit 0 ;;
 	empty-success) exit 0 ;;
 	inconsistent) echo 12345; exit 1 ;;
+	stopped) ddnsto_test_clear_proc_stats; exit 1 ;;
 	*) exit 1 ;;
 esac
 MOCK
@@ -366,6 +404,25 @@ unset TEST_APPEAR_ON_PIDOF_CALL
 echo stopped > "$TEST_STATE"
 : > "$TEST_DAEMON_PID"
 echo "DDNSTO procfs start race is re-sampled and identity-validated: PASS"
+# A reused PID with the same executable inode/UID but a new start time is not the same process.
+: > "$TEST_LOG"
+: > "$TEST_PIDOF_CALLS"
+: > "$TEST_DAEMON_PID"
+: > "$TEST_PROC_PIDS_FILE"
+printf '100\n' > "$TEST_PROC_START_TIME_FILE"
+echo running > "$TEST_STATE"
+TEST_REUSE_PID_ON_CALL=2
+export TEST_REUSE_PID_ON_CALL
+if ddnsto_signal_validated_processes TERM; then
+	reuse_signal_status=0
+else
+	reuse_signal_status=$?
+fi
+unset TEST_REUSE_PID_ON_CALL
+[ "$reuse_signal_status" -eq 0 ] || fail "PID reuse made the signal snapshot fail closed"
+[ ! -s "$TEST_LOG" ] || fail "same PID with a different kernel start time was signalled"
+[ "$(cat "$TEST_PROC_START_TIME_FILE")" = 200 ] || fail "PID reuse injection did not run"
+echo "DDNSTO PID reuse between process snapshots is not signalled: PASS"
 
 # Process inventory errors and malformed PID lists are UNKNOWN, never ABSENT.
 for unknown_state in error malformed empty-success inconsistent; do

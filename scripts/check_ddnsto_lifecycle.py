@@ -73,6 +73,8 @@ require('[ ! -x "$DDNSTO_BIN" ]' in start_body and
         start_body.index('ddnsto_wait_started'),
         "start must preflight executable and identity before stopping, then verify RUNNING")
 require("stat -L -c '%d:%i'" in state_body and
+        'pl_process_start_time "$ddnsto_process_pid" ddnsto' in state_body and
+        "ddnsto_process_snapshot" in state_body and
         'stat -c %u "/proc/$ddnsto_process_pid"' in state_body and
         'stat -L -c \'%d:%i\' "/proc/$ddnsto_process_pid/exe"' in state_body and
         '[ "$ddnsto_actual_exe" = "$ddnsto_expected_exe" ]' in state_body and
@@ -87,7 +89,9 @@ require('killall' not in script and
         'ddnsto_signal_validated_processes KILL' in kill_body and
         kill_body.index('ddnsto_signal_validated_processes TERM') < kill_body.index('ddnsto_wait_stopped') < kill_body.index('ddnsto_signal_validated_processes KILL') < kill_body.rindex('ddnsto_wait_stopped') and
         'kill "-$ddnsto_signal" "$ddnsto_signal_pid"' in signal_body and
-        'case " $ddnsto_process_pids " in' in signal_body,
+        'case " $ddnsto_process_pids " in' in signal_body and
+        "ddnsto_signal_start" in signal_body and
+        '[ "$ddnsto_current_start" = "$ddnsto_signal_start" ]' in signal_body,
         "TERM/KILL must use fresh exact-PID snapshots in bounded TERM-before-KILL order")
 require('return 1' in kill_body and 'ddnsto_process_state' in kill_body and
         'ddnsto_wait_status' in kill_body and 'TERM后进程状态未知' in kill_body and
@@ -204,6 +208,7 @@ for marker in ("spoofed executable", "foreign UID", "unreadable executable metad
                "inherited FD 9", "concurrent start", "TERM-END",
                "detached daemons do not retain FD 9", "serialized restart",
                "numeric PID", "lock-serialized", "confirmed ABSENT",
+                "PID reuse between process snapshots",
                "exit 3", "exit 4"):
     require(marker in test, f"regression omits lifecycle lock contract {marker}")
 require('flock -n 8' in test and 'TERM-BEGIN' in test and
