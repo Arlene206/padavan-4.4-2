@@ -1,3 +1,128 @@
+## 2026-12-05 UTC — Checkpoint current WAN/PPP, wireless and storage checker state
+
+- Parent source/checker SHA: 27d77c9604e19ed9a28ed0a91af81967e51da927.
+- Refreshed SESSION_HANDOFF.md with exact-head Actions and next task; preserved its historical tail verbatim. Documentation checkpoint only; product source did not change.
+- Current-head XY-C1 #47478275319 and USB storage hotplug #47478275382 were in progress. Ancestor 2b34 wireless, WAN route, NVRAM audit, WAN DHCP, process inventory, Firewall Startup, AI handoff and workflow-size checks passed.
+- Hardware/router L4 remains NOT VERIFIED.
+
+---
+
+## 2026-12-05 UTC — Align IPTV restart source guard with checked WAN snapshot
+
+- Parent main SHA: 2b34d98e2c87b401aa7ee77065a73ead756b557f.
+- Updated scripts/check_storage_safe_remove.py to assert restart_iptv_locked()'s checked MAN ifname snapshot, valid-existing-VLAN preservation, post-bridge fallback guard and bridge/proxy/stop/start status aggregation.
+- Checker-only follow-up to prior IPTV source changes; product source unchanged. New exact-head USB storage and XY-C1 Actions were running.
+
+---
+
+## 2026-12-05 UTC — Treat an already-aligned radio as successful manual change
+
+- Parent main SHA: 2dd0634c60c6c322e463506401e513571096e630.
+- Fixed false -EIO from rc_manual_change_radio_status(): after radio_x is saved, control_radio_* returning 0 means hardware already matched the target.
+- Added wireless_radio_manual_change_result() to accept 0/1 change results while preserving negative errno; notification snapshot semantics remain separate. Added regression and workflow source guard.
+- Wireless #47477925297, WAN route #47477925419, process inventory #47477925306, Firewall Startup #47477925299, AI handoff #47477924918 and workflow-size #47477925332 passed on descendant 2b34. Hardware L4 NOT VERIFIED.
+
+---
+
+## 2026-12-05 UTC — Normalize PPP launch snapshot checker offsets and fixture
+
+- Parent main SHA: 794b5f0a2d273c920e5ca8f77932dd44f897faa1.
+- Fixed WAN-route checker indexes that mixed compacted and raw source offsets.
+- Corrected the ifname failure fixture so the third PPPoE read is eth0 and access-concentrator/service/options remain aligned; retained six-read failure and cleanup coverage.
+- WAN route #47477318283 and NVRAM audit #47477318179 passed on corrected descendant 2dd0634c60c6c322e463506401e513571096e630. Test/checker correction only.
+
+---
+
+## 2026-12-05 UTC — Capture PPPoE interface within coherent launch transaction
+
+- Parent main SHA: 469adf5e0a2cae4315ca5ede11291b32595d1eb0.
+- Added interface_name[16] to ppp_wan_option_text_values and read ifname in the same PPPoE transaction as credentials/options; a separate read could observe a different NVRAM generation.
+- Launch validates/uses only text_values.interface_name before session teardown, generation changes or options-file publication. Regression mutates fake NVRAM eth0 to eth1 mid-snapshot and proves the captured value remains eth0; read/close failures clear the snapshot.
+- PPP options #47477188902 passed. WAN-route checker offset and fixture issues were corrected in the next test-only commit.
+
+---
+
+## 2026-12-05 UTC — Preserve PPPoE interface read failures in daemon launch
+
+- Parent main SHA: 6800392bc1f7a87fca96d4cc9567eb56501cfca1.
+- Replaced get_man_ifname(unit) in launch_wan_pppd_locked() with get_wan_unit_value_copy_status() and wan_ifname_snapshot_status(); backend/close errors and invalid names abort before session mutation.
+- Added checked-snapshot tests and updated the interface-bounds checker; next commit moved ifname into the coherent options transaction.
+- Descendant WAN route #47476694315, EEPROM MTD #47476694265 and XY-C1 #47476694123 passed on 469adf5e0a2cae4315ca5ede11291b32595d1eb0.
+
+---
+
+## 2026-12-05 UTC — Correct WAN interface source-contract expectations
+
+- Parent main SHA: b458043987478a072d5152c927063d1fe6b31837.
+- Updated check_wan_ifname_bounds.py to require checked ifname copy, validation and error guard before PPPoE bridge-relay launch; reject the former safe-get-backed selector.
+- Checker-only correction; product source unchanged.
+
+---
+
+## 2026-12-05 UTC — Keep valid IPTV VLAN route when WAN fallback is unreadable
+
+- Parent main SHA: 38decd8b011d65f9ea6a342fc4f557126b1cbdb7.
+- Refined restart_iptv_locked(): unreadable MAN fallback must not block an already-existing valid IPTV VLAN. Fail early only when no VLAN exists; after bridge setup fail closed if VLAN remains absent and MAN fallback is required.
+- Updated source ordering assertions for preflight, bridge/VLAN and post-bridge fallback guards.
+
+---
+
+## 2026-12-05 UTC — Add reusable checked WAN interface snapshot policy
+
+- Parent main SHA: e3ac78b679b6dd1346adb0c75c4bee31d5bcaff5.
+- Added wan_ifname_snapshot_status() to clear destination, preserve backend/close errors (or map errno-less failure to EIO), then validate the copied interface token.
+- Used in IPTV restart and PPPoE relay policy; added tests and WAN/XY workflow input filters. Follow-up refined VLAN-versus-fallback selection.
+
+---
+
+## 2026-12-05 UTC — Normalize PPPoE checked-read source assertion
+
+- Parent main SHA: d3304ee0775164e474022c2e3cc1fcf1f59d9a21.
+- Updated the PPPoE relay checker to normalize whitespace around the line-wrapped get_wan_unit_value_copy_status() call.
+- Checker-only change; product source unchanged.
+
+---
+
+## 2026-12-05 UTC — Add shared include path for PPPoE relay sanitizer test
+
+- Parent main SHA: 56fe504dec08d5ab38e2ae9a20a2162b96652844.
+- Added -I trunk/user/shared/src to WAN-route host test compile flags for shared process-inventory includes.
+- CI integration correction only; product source unchanged.
+
+---
+
+## 2026-12-05 UTC — Fix PPPoE relay sanitizer command continuations
+
+- Parent main SHA: 39bc3b3c36d4fc0454af7cca3ca5767900cf659f.
+- Corrected doubled backslashes in WAN-route sanitizer shell command so flags and source paths remain one compiler invocation.
+- CI command correction only; product source unchanged.
+
+---
+
+## 2026-12-05 UTC — Check MAN snapshot before PPPoE bridge relay launch
+
+- Parent main SHA: cc909c3d428edfd6a78f167073f642ff361753d2.
+- Replaced bridge relay get_man_ifname(0) selector with status-bearing ifname read and validated snapshot. Backend/close errors and invalid tokens refuse launch rather than collapsing into empty safe-get value.
+- Added helper, sanitizer regression and source integration checker; WAN-route/XY-C1 filters watch the inputs. Initial Actions exposed shell-continuation/shared-header issues, repaired in follow-ups.
+
+---
+
+## 2026-12-05 UTC — Correct escaped checked-reader assertion in HTTPD workflow
+
+- Parent main SHA: 17bba5fbe62e055992ba76a53123e41b88d2305f.
+- Fixed Python assertion escaping to match the checked reader's newline/tab sequence rather than literal backslash characters.
+- Workflow checker-only correction; product source unchanged.
+
+---
+
+## 2026-12-05 UTC — Align HTTPD firewall selector assertions with checked runtime interface
+
+- Parent main SHA: 9ec10cabe5c09ac9528559d528e86b3e5dec66b3.
+- Updated HTTPD/Firewall Startup guard to match checked wan_if and require NVRAM read/error/validation before raw-rule generation.
+- Initial integration exposed stale wan_if_value and legacy-getter expectations; checker-only correction.
+
+---
+
 ## 2026-12-05 UTC — Align EEPROM MTD source counts with simplified fallback branch
 
 - Parent main SHA: `204c0af01ee676e9552962305ec09bf718ac590f`.

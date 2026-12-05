@@ -1,42 +1,37 @@
 # Cross-session execution mandate
 
-Continue autonomous main-branch development with source-backed fixes, focused regression tests, complete-tree atomic commits and expected-SHA non-force ref updates. Startup recovery is complete; do not repeat completed audits. Keep the frozen backup immutable.
+Continue autonomous main-only development with caller-backed source fixes, focused regression tests, complete-tree atomic commits and expected-SHA non-force ref updates. Startup recovery is complete; do not repeat completed audits. Preserve the frozen backup permanently.
 
 ## Current repository state
 
-- Main parent for this handoff repair: `bf68c803c307d2b94d23e75eaf2fae82029f680a`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Wireless country-code initialization now compensates partial RT/WL NVRAM SET failures under one transaction lock. The helper restores attempted keys in reverse order, including the failed SET because its backend effect can be ambiguous; NULL (absent) and empty values are restored distinctly, and rollback errors do not replace the primary failure.
-- First implementation commit `55ea53b6f82f0e97c2eb92efecdcc0850c69c201` had a GNU89 declaration-order error and missing `<string.h>` in the regression. Both were fixed in `e56a9de6b9787aeb708a93387b00447104683dff`.
-- Exact EEPROM MTD #47472849156 PASS on e56 (shared MTD/NAND sanitizers, GNU89 country policy tests, atomic file publication tests and production integration checker). Exact EEPROM MTD #47473102647 PASS on current parent `bf68c803c307d2b94d23e75eaf2fae82029f680a`.
-- Exact XY-C1 #47473102681 for bf68 is still running at Build/validation. It has not yet provided confirmed Build, TRX and artifact results. Earlier exact XY-C1 #47471870874 (factory setter source 21a) and #47471572915 (AliDNS source d688) have both since completed successfully; these do not substitute for the newer country rollback source.
-- The XY-C1 workflow path filters now include `trunk/user/rc/src/eeprom_mtd_read_policy.h` in both push and pull-request lists because it is included by `common_ex.c`. Exact-head revalidation is still needed on the new main commit.
-- The prior AI handoff check #47473102619 failed because the shortened handoff omitted the mandatory checkpoint phrase/sections. This handoff repair restores the historic tail from its parent version and reinstates all validator-required current-state, verification, first-action and checkpoint sections.
-- Physical wireless/router L4 has not been performed and remains NOT VERIFIED.
-- New P1 findings in firewall rule selection: `get_wan_proto()` mapped NVRAM failures to protocol `-1`, `get_wan_unit_value_int(..., "pppoe_man")` mapped failures to disabled, and `get_wan_unit_value(..., "ifname_t")` could turn a failed runtime-interface read into a management-interface fallback. The builder now uses checked readers for all three and aborts before rule generation on UNKNOWN; missing `pppoe_man` still defaults to zero and missing `ifname_t` retains the established fallback.
+- Main baseline: 27d77c9604e19ed9a28ed0a91af81967e51da927. Frozen backup/pre-plugin-overhaul-2026-11-14 is read-only at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- This batch covers checked WAN/firewall selectors, checked PPPoE bridge-relay and PPP-daemon interface selection, coherent PPPoE credentials/options/interface capture, IPTV fallback preservation when a valid VLAN exists, and a manual-wireless control-result false-error fix. The 14-commit development chain after 9ec10cabe5c09ac9528559d528e86b3e5dec66b3 is recorded in dev_log.md.
+- Latest commit 27d77c9604e19ed9a28ed0a91af81967e51da927 changes only scripts/check_storage_safe_remove.py: the source guard now checks restart_iptv_locked()'s checked MAN snapshot, bridge/VLAN handling, post-bridge fallback guard and status aggregation. Product source did not change in this commit.
+- PPPoE relay uses the status-bearing NVRAM ifname reader and validated snapshot. PPPoE daemon launch captures ifname in the same coherent transaction as credentials/options and validates it before session teardown, generation changes or options-file publication. A regression mutates fake NVRAM eth0 to eth1 mid-transaction and proves the captured value remains eth0.
+- Shared wan_ifname_snapshot_status() preserves read/close errors before interface-token validation. IPTV restart retains a valid existing VLAN if MAN fallback read fails; if fallback is required after bridge setup, it fails closed before proxy launch.
+- Manual radio change treats control_radio_* result 0 as successful no-op after the requested radio_x target is persisted; negative errors are preserved and notification snapshot semantics remain separate.
+- Physical router validation has not been performed; hardware/wireless L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Poll XY-C1 #47473102681 and any new exact-head XY-C1 run after this handoff repair. Require the firmware-input detector, Build XY-C1, TRX verification and artifact upload to all succeed before marking L3.
-2. Recheck the current-head AI handoff documentation contract. The repaired file must retain at least 20 newest dev-log entries and preserve its historical handoff tail.
-3. Validate all three firewall selector guards with exact-head Firewall Startup, WAN route and XY-C1 Actions. If any fails, inspect logs and fix without weakening coverage. Then continue a new caller-backed P1 network/router issue; do not re-audit completed country rollback or AliDNS work.
+1. Poll exact-head XY-C1 #47478275319 for SHA 27d77c9604e19ed9a28ed0a91af81967e51da927, job #145542820824. At last check the job had started but input detection, Build XY-C1, TRX verification and artifact upload had not yet reported. Require all to pass on this exact SHA before claiming L3.
+2. Poll USB storage hotplug stability #47478275382, job #145542821131, on the same SHA; inspect its exact log if it fails.
+3. After these workflows finish, continue a new caller-backed P1 network/wireless/storage issue. Do not repeat completed WAN/PPP snapshots, firewall selector work or manual-radio no-op fix.
 
 ## Verification boundary
 
-- Country rollback source/tests: exact EEPROM MTD #47472849156 PASS on e56 and #47473102647 PASS on bf68.
-- bf68 XY-C1 #47473102681: pending at Build when last polled; no L3 claim.
-- WAN-protocol guard: exact Firewall Startup #47473880948 PASS on `34bb4f260b52d299d8de8b8a8c194bdc4f0d78a8`; AI handoff #47473880963 PASS; XY-C1 #47473881003 was in Build at last poll, TRX/artifact pending.
-- PPPoE manual-interface selector: exact Firewall Startup #47474105869 PASS and WAN route #47474105913 PASS on `1a4a006cf1ad22d391e83c668bed49e13560330b`; XY-C1 #47474105924 remains in Build, TRX/artifact pending.
-- Runtime `ifname_t` checked-copy follow-up: WAN route #47474329695 PASS on bff; Firewall Startup #47474329812 failed only on a line-format-sensitive source assertion and is corrected by this checker-only follow-up. AI handoff #47474329564 PASS. XY-C1 #47474329889 pending Build/TRX/artifact.
-- Exact current-head other Actions: router NVRAM, crond, PID1 mdev, 802.1x, USB modem, DNSMasq, MiniUPnP select/NFQUEUE/UDP, AP/router, HTTPD, WAN DHCP, firewall startup, WAN route, process lifecycle and workflow-size checks reported success in the latest poll. Process inventory, NVRAM transaction audit and USB storage were still running at the latest poll.
-- Hardware/router wireless L4 remains NOT VERIFIED.
+- Exact SHA 2b34d98e2c87b401aa7ee77065a73ead756b557f: Wireless radio #47477925297 PASS; WAN route #47477925419 PASS; process inventory #47477925306 PASS; NVRAM transaction audit #47477925359 PASS; WAN DHCP #47477925304 PASS; Firewall Startup #47477925299 PASS; AI handoff #47477924918 PASS; workflow-size guard #47477925332 PASS.
+- Other exact-head successes on 2b34 include HTTPD #47477925142, EEPROM MTD #47477925315, DNSMasq #47477925341, AP/router #47477925325, router-mode NVRAM #47477925289, runtime NVRAM reset #47477925237, WAN gateway ARP #47477925298, watchdog #47477924972, NFS #47477925198, Samba #47477925328 and USB modem #47477924846, plus focused lifecycle/configuration checks.
+- Current SHA 27d77c9 changes only the storage checker. XY-C1 #47478275319 and USB storage #47478275382 were IN_PROGRESS at the last poll. Do not transfer ancestor build results to this SHA.
+- Physical wireless/router L4: NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
-Every session MUST perform a handoff checkpoint before ending. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. The checkpoint is mandatory; a document edit is conditional. Before ending, inspect live main, the frozen backup, current exact-head workflow results, and the first action for the next GPT. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit.
+Every session MUST perform a handoff checkpoint before ending, including comparison of live main, frozen backup, exact-head Actions, current source/test baseline, validation gaps and the next precise action. The checkpoint is mandatory; a document edit is conditional. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If the next-session facts and first action remain accurate, state that the checkpoint was completed without editing or committing; do not create routine snapshot archives.
 
 ## Exact first action for the next GPT
 
-Fetch live main and poll the exact Firewall Startup rerun for this whitespace-normalized source guard, plus the latest XY-C1 build. WAN route and AI handoff already passed on bff; for L3 require Build XY-C1, TRX verification and artifact upload on the same current SHA. Then continue a new caller-backed P1 network/router issue rather than re-auditing completed EEPROM or AliDNS work. Keep the backup branch read-only and hardware/router L4 marked NOT VERIFIED.
+Fetch live refs and poll XY-C1 #47478275319 (head SHA 27d77c9604e19ed9a28ed0a91af81967e51da927), job #145542820824, then USB storage hotplug #47478275382, job #145542821131. For XY-C1 confirm input detection, Build XY-C1, TRX verification and artifact upload. If either fails, inspect the exact job log and repair the concrete issue without weakening production-input or safety checks. Then continue a new caller-backed P1 issue; keep the backup immutable and hardware/router L4 marked NOT VERIFIED.
 
 ## Historical note
 
