@@ -2,37 +2,37 @@
 
 ## Current repository state
 
-- Main parent before the source-contract correction: 81e2108d340d9aa60a7de7cceb756555da1f8837. The bridge ioctl error normalization source slice is committed as 81e2108d340d9aa60a7de7cceb756555da1f8837.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807, untouched/read-only. Main-only complete-tree atomic commits, non-forced expected-parent CAS; no branches or force-pushes.
-- On exact source 81e2108, AI handoff documentation #47584107437 PASS. Interface IRQ/errno #47584107434 FAILED at the production source-order script after the compiled GNU89 sanitizer regression binary PASSED. It hit stale matcher literals in ifconfig and bridge mutator code that had already normalized missing errno to EIO; the bridge membership helper's expected cleanup-call count also needed to account for the new third branch. This workflow-only commit corrects those stale assertions.
-- WAN route #47584107553 and XY-C1 #47584107484 were still running; Process inventory #47584107590, workflow size #47584107405 and other independent exact-head Actions were also active.
-- Latest confirmed XY-C1 L3 remains older #47581713569 on production SHA 9588b5351d808d41b33c4413066a32102b43041e (Build/TRX/artifact PASS only for that SHA). Physical-router L4 remains NOT VERIFIED.
+- Main parent before the workflow indentation correction: c8453732469fb022413d29d17dd84b476eb00042. Bridge errno hardening is in 81e2108d340d9aa60a7de7cceb756555da1f8837; its source-contract updates are in c8453732469fb022413d29d17dd84b476eb00042.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807, untouched/read-only. Main-only full-tree atomic commits, non-forced expected-parent CAS; no branches or force-pushes.
+- On 81e2108, the Interface IRQ sanitizer policy executable passed, but the source-order step failed because ifconfig and bridge-mutator contract assertions had stale raw-errno matchers. WAN route #47584107553 PASS; AI handoff #47584107437 PASS; Process inventory #47584107590 PASS; most independent MiniUPnP, PPP/WAN, USB, wireless, and IPv6 checks passed. XY-C1 #47584107484 was still IN_PROGRESS at last poll.
+- The c845373 workflow update matched the normalized EIO source but a continuation line escaped the YAML block indentation, creating run #47584242655 with zero jobs. This follow-up repairs only the indentation. The previous WAN-route stale matcher was corrected and passed on b2e971c (#47583970123).
+- Latest fully confirmed XY-C1 L3 is #47581713569 on older product SHA 9588b5351d808d41b33c4413066a32102b43041e (Build/TRX/artifact PASS for that SHA only). Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-- Complete the source-contract correction for the bridge errno hardening. The production code now normalizes failure errno on bridge create/delete, bridge-empty inventory, bridge-name copy validation and membership snapshot failure paths.
-- Update the Interface IRQ workflow's older ifconfig and bridge-mutator matcher literals to the EIO-fallback logic, and update the expected bridge membership cleanup count from two to three. The focused sanitizer executable on 81e2108 already passed; exact source-order and WAN route reruns are next.
+- Restore valid YAML/Python indentation in the Interface IRQ workflow after the source-contract matcher updates. The matcher checks the already-existing EIO fallbacks in ifconfig and br_add_del_if_internal, plus the new bridge error paths. No product code is changed in this correction.
+- Verify the next workflow run creates a real job and executes the full GNU89/ASan/UBSan policy binaries and production source contract.
 
 ## Exact-head verification
 
-- Inspect the Interface IRQ/errno source-order workflow on the exact correction SHA; both sanitizer executable and Python source contract must pass.
-- Inspect WAN route after its checker correction in b2e971c and the subsequent bridge source changes.
-- Inspect AI handoff, workflow-size, Process inventory and XY-C1 workflows. L3 requires production detector, firmware Build, TRX verification and artifact upload to PASS on the same SHA.
+- Inspect the Interface IRQ workflow run and job list on the new exact SHA; a workflow run with zero jobs is not a pass.
+- Verify the source-order contract completes, including get_interface_flags, get_interface_addr4, get_interface_mtu, bridge create/delete, bridge-empty inventory and membership query cleanup.
+- Inspect WAN route, AI handoff, workflow-size and XY-C1 runs; XY-C1 L3 requires input detection, firmware Build, TRX verification and artifact upload on the same SHA.
 
 ## Verification boundary
 
-The bridge source changes preserve the existing ownership, retry and topology semantics; the Interface IRQ policy executable passed on the preceding SHA, but the source-order assertions are currently being corrected. Do not treat a failed source contract as a pass. No physical-router L4 validation has been performed.
+The compiled sanitizer policy binary passed on 81e2108; the production source-order check failed on a stale matcher. c845373 corrected the matcher but did not execute because of invalid YAML block indentation. This commit repairs that formatting only. Do not claim source-order PASS until exact-head Actions execute successfully. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and verify the exact source-contract correction SHA.
-2. Inspect Interface IRQ/errno and WAN route runs and read any failed job logs.
-3. Check exact XY-C1 Build, TRX and artifact independently; keep L3 NOT VERIFIED if any gate is missing.
-4. Continue another independent P1 stability/security slice while unrelated PENDING Actions run.
+1. Fetch live main and verify the new workflow correction SHA.
+2. Inspect Interface IRQ workflow/job logs; confirm the job exists and all policy/source steps pass.
+3. Inspect WAN route and same-SHA XY-C1 Build/TRX/artifact, plus AI handoff and workflow-size.
+4. Continue independent P1 stability/security work while any unrelated checks are pending.
 
 ## Cross-session execution mandate
 
-Use one complete Git tree/commit per logical task, then update main with a non-forced compare-and-swap using the exact expected parent SHA; one atomic main commit per multi-file slice. Never touch the frozen backup. Before context exhaustion, update this handoff with exact SHA, test and CI state.
+Use one complete Git tree/commit per logical task, then update main with a non-forced compare-and-swap using the exact expected parent SHA; one atomic main commit per multi-file slice. Never touch the frozen backup. Before context exhaustion, update this handoff with exact SHA, tests and CI state.
 
 ## Mandatory handoff checkpoint
 

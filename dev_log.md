@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Repair workflow block indentation
+
+- The source-contract correction in c845373 updated the ifconfig and bridge-mutator errno matchers, but its continuation lines lost the workflow block's leading indentation. GitHub created a failed workflow run with zero jobs (#47584242655), rather than executing the Python contract.
+- Restored consistent 10-space YAML block indentation and 14/18-space Python continuation indentation without changing the assertions or production code. Re-run the exact-head workflow and verify that a real job is created before interpreting results.
+
+---
+
 ## 2026-12-05 UTC — Refresh errno workflow source-order assertions
 
 - The bridge hardening commit passed compilation of the GNU89 errno policy binary, but the production source-order step exposed two older stale assertions: ifconfig and the existing bridge mutator matcher still expected raw saved errno assignments after the code had already adopted EIO fallback. The bridge membership helper count also increased from two to three when the newly normalized membership-query failure path was added.

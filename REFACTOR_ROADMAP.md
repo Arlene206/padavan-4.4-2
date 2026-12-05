@@ -1,3 +1,10 @@
+## 2026-12-05 — Repair Interface IRQ workflow YAML indentation
+
+- The ifconfig and bridge-mutator contract updates were correct semantically, but continuation lines were less indented than the YAML literal block. GitHub recorded the push workflow as failed with zero jobs.
+- Restore the continuation lines inside the Python run block, preserving the exact EIO fallback and three-branch bridge cleanup assertions. Exact workflow job execution remains pending.
+
+---
+
 ## 2026-12-05 — Refresh interface errno source-order assertions
 
 - The focused Interface IRQ workflow's sanitizer policy executable passed on the bridge-hardening commit, but its source contract still expected the legacy raw errno assignment in ifconfig and br_add_del_if_internal.
