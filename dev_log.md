@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Snapshot HT_RDG once for both Ralink driver flags
+
+- The generator previously read `HT_RDG` through a lossy getter, normalized every non-zero integer to 1, and serialized the result twice as both `HT_HTC` and `HT_RDG`. A backend read failure could silently become zero.
+- Added selected-band `wl_HT_RDG/rt_HT_RDG` to the checked NVRAM snapshot with missing/empty default 0. Reused the established non-zero resolver; both driver outputs now consume the same `auth_snapshot.ht_rdg` value. Backend, malformed-value and transaction-close failures abort publication.
+- Extended the source-contract checker to require the exact selected-band read, shared resolver, both snapshot-backed output uses and absence of the direct getter. Existing GNU89 unit coverage already exercises the shared truthiness policy for zero, signed non-zero values, INT_MIN/MAX and invalid output pointers.
+- Updated the handoff baseline to parent `34a2c60...`, recorded the APSD unification and exact-head pending CI states, and documented the next HT_OpMode band-gating task.
+- Source, checker, handoff and dev log are committed in one complete tree. Physical router validation remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Unify Ralink APSD output on one checked WME-gated snapshot
 
 - `gen_ralink_config()` read `APSDCapable` twice: once for `APSDCapable/UAPSDCapable` and again for `ApCliAPSDCapable`. Each getter result was converted with non-zero truthiness and then forced off when WME was disabled. Independent reads could mix generations and silently disguise NVRAM backend failure as a disabled capability.

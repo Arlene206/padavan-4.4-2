@@ -718,6 +718,7 @@ typedef struct {
 	int ht_bw;
 	int wme;
 	int apsd_capable;
+	int ht_rdg;
 	int ht_amsdu;
 	int ht_80211kv;
 	int ht_80211r;
@@ -1281,6 +1282,13 @@ ralink_config_auth_snapshot_status(int is_aband,
 		status = ralink_config_apsd_capable_resolve(
 			snapshot->apsd_capable, snapshot->wme,
 			&snapshot->apsd_capable);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_HT_RDG" : "rt_HT_RDG",
+			0, &snapshot->ht_rdg);
+	if (status == 0)
+		status = ralink_config_nonzero_flag_resolve(
+			snapshot->ht_rdg, &snapshot->ht_rdg);
 	if (status == 0)
 		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_HT_AMSDU" : "rt_HT_AMSDU",
@@ -2155,11 +2163,9 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 
 	fprintf(fp, "HSCounter=%d\n", 0);
 
-	//HT_RDG
-	i_val = nvram_wlan_get_int(is_aband, "HT_RDG");
-	if (i_val) i_val = 1;
-	fprintf(fp, "HT_HTC=%d\n", i_val);
-	fprintf(fp, "HT_RDG=%d\n", i_val);
+	//HT_RDG (checked snapshot, shared by both driver flags)
+	fprintf(fp, "HT_HTC=%d\n", auth_snapshot.ht_rdg);
+	fprintf(fp, "HT_RDG=%d\n", auth_snapshot.ht_rdg);
 
 	//HT_LinkAdapt
 	fprintf(fp, "HT_LinkAdapt=%d\n", 0);

@@ -4,21 +4,22 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main parent before this APSD snapshot slice: `de1d8025a93fe19e40b2dea66ae820e8eae29d7d`.
+- Main parent before the HT_RDG snapshot slice: `34a2c60c2b538e8c547a7dd3cf032724ae3195d2`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Ralink config now snapshots PHY chains, BeaconPeriod, DTIM, TxPreamble, RTS/Frag thresholds, TxBurst/PktAggregate, and conditional BGProtection with checked NVRAM reads. Legacy defaults/ranges and formatting are preserved; backend, malformed-value, oversized-string and transaction-close failures prevent publication.
-- Exact-head checks on parent `de1d8025...`: Ralink wireless config #47455013753 SUCCESS; AI handoff docs #47455013766 SUCCESS; Wireless radio state #47455013874 SUCCESS; AP/router #47455013746 SUCCESS; MiniUPnP UDP #47455013765 SUCCESS; NFQUEUE #47455013542 SUCCESS; EEPROM/MTD #47455013512 SUCCESS; 802.1x #47455013471 SUCCESS; MiniUPnP select #47455013725 SUCCESS; process inventory per-SHA #47455013395 SUCCESS; HTTPD #47455013440 SUCCESS. NVRAM transaction audit #47455013497, Process inventory/lifecycle regression #47455013663 and XY-C1 firmware validation #47455013815 were still IN_PROGRESS at last poll.
+- Ralink config now snapshots PHY chains, BeaconPeriod, DTIM, TxPreamble, RTS/Frag thresholds, TxBurst/PktAggregate, conditional BGProtection and APSDCapable through checked NVRAM reads. APSD's three driver outputs consume one WME-gated snapshot value; its duplicated lossy getters are removed.
+- Exact-head checks on parent `de1d8025...`: Ralink wireless config #47455013753 SUCCESS; AI handoff docs #47455013766 SUCCESS; Wireless radio #47455013874 SUCCESS; AP/router #47455013746 SUCCESS; MiniUPnP UDP #47455013765 SUCCESS; NFQUEUE #47455013542 SUCCESS; EEPROM/MTD #47455013512 SUCCESS; 802.1x #47455013471 SUCCESS; MiniUPnP select #47455013725 SUCCESS; process inventory per-SHA #47455013395 SUCCESS; HTTPD #47455013440 SUCCESS. NVRAM #47455013497, Process inventory/lifecycle #47455013663 and XY-C1 #47455013815 were IN_PROGRESS at last poll.
+- Exact-head checks on parent `34a2c60...` at last poll: Ralink config #47455289627 IN_PROGRESS; Wireless radio #47455289709 IN_PROGRESS; AI handoff docs #47455289957 IN_PROGRESS; XY-C1 #47455289658 IN_PROGRESS; NVRAM audit #47455289779 IN_PROGRESS; Process inventory/lifecycle #47455289680 IN_PROGRESS. These are not PASS results.
 - Hardware/router L4 remains NOT VERIFIED; no physical-device behavior is claimed.
 
 ## Active task
 
-The APSD snapshot is included in this commit. The duplicated `APSDCapable` reads have been unified into one checked selected-band transaction value and one WME-gated resolver. Next snapshot `HT_RDG`: the legacy generator maps every non-zero `HT_RDG` integer to 1 (otherwise 0) and writes the same value to both `HT_HTC` and `HT_RDG`. Use `wl_HT_RDG/rt_HT_RDG`, missing default 0, and keep both outputs on the same snapshot value.
+The HT_RDG snapshot is included in this commit. Next snapshot `HT_OpMode` (Greenfield) while preserving the existing mode gate: any non-zero value becomes 1, but is forced to 0 unless the 2.4 GHz PHY mode is `PHY_11N` or the 5 GHz mode is `PHY_11N_5G` / `PHY_11VHT_N_MIXED`. Use selected-band `wl_HT_OpMode/rt_HT_OpMode` and keep the paired output `HT_OpMode=%d;%d`.
 
 ## Exact next actions
 
-1. Verify Ralink wireless configuration durability and AI handoff documentation Actions on this commit's exact SHA; inspect the GNU89 ASan/UBSan compile, run and source-contract steps before claiming PASS.
-2. Poll parent `de1d8025...` NVRAM audit #47455013497, Process inventory/lifecycle #47455013663 and XY-C1 #47455013815. Firmware L3 requires Build #43, TRX #44 and artifact #45 all SUCCESS on the same exact source SHA.
-3. Continue with the HT_RDG transactional snapshot. Preserve the frozen backup, create a complete Git tree/one commit and update main only via non-force expected-SHA.
+1. Verify Ralink configuration and AI handoff documentation Actions on this commit's exact SHA; inspect GNU89 ASan/UBSan compile/run and source-contract steps.
+2. Poll parent `34a2c60...` exact-head Ralink, AI handoff, XY-C1, NVRAM, Process and Wireless workflows. Queued/in-progress is not PASS. Firmware L3 requires Build #43, TRX #44 and artifact #45 all SUCCESS on the same exact SHA.
+3. Continue with the HT_OpMode snapshot as the next source slice, retaining the band-specific Greenfield gate. Preserve the frozen backup and use full-tree atomic commits and expected-SHA non-force updates.
 4. Keep hardware/router L4 explicitly unverified.
 
 ## Historical note
