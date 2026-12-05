@@ -1800,7 +1800,7 @@ jobs:
           assert 'nvram_match("lltd_enable", "1")' not in full_ipv6
           should_publish = body(ipv6_policy, "ipv6_restart_should_publish_type(")
           assert "return restart_status == 0;" in should_publish
-          clear_neigh = body(net6, "int clear_if_neigh6(char *ifname)")
+          clear_neigh = body(net6, "clear_if_neigh6(char *ifname)")
           clear_addr_all = body(net6, "int clear_all_addr6(void)")
           clear_route_all = body(net6, "int clear_all_route6(void)")
           assert "if (!ifname || !ifname[0])" in clear_neigh
