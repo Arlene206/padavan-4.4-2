@@ -6192,12 +6192,12 @@ jobs:
             trunk/user/httpd/src/tests/httpd_json_output_policy.c \
             -o "$RUNNER_TEMP/httpd_json_output_policy"
           ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/httpd_json_output_policy"
-          cc -std=gnu89 -Wall -Wextra -Werror -g \\
-            -fsanitize=address,undefined -fno-omit-frame-pointer \\
-            -I trunk/user/httpd/src \\
-            trunk/user/httpd/src/tests/httpd_ddns_poll_policy.c \\
+          cc -std=gnu89 -Wall -Wextra -Werror -g \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/httpd/src \
+            trunk/user/httpd/src/tests/httpd_ddns_poll_policy.c \
             -o "$RUNNER_TEMP/httpd_ddns_poll_policy"
-          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \\
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             "$RUNNER_TEMP/httpd_ddns_poll_policy"
           python3 scripts/check_httpd_nvram_output_context.py
 

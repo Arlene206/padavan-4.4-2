@@ -748,7 +748,7 @@ ej_nvram_get_ddns(int eid, webs_t wp, int argc, char **argv)
 	int read_result, saved_errno, status, should_clear;
 
 	if (ejArgs(argc, argv, "%s %s", &sid, &name) < 2) {
-		websError(wp, 400, "Insufficient args\\n");
+		websError(wp, 400, "Insufficient args\n");
 		return -1;
 	}
 
