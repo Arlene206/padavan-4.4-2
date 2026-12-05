@@ -903,11 +903,12 @@ KEEPER_MARKER="$TEST_DIR/late-provider-update"
 cat > "$KEEPER_CHILD" <<'KEEPER_CHILD'
 #!/bin/sh
 trap '' TERM
-while :; do sleep 1 || :; done
+sleep 8
 printf 'late-update\n' > "$KEEPER_MARKER"
+while :; do sleep 1; done
 KEEPER_CHILD
 chmod 700 "$KEEPER_CHILD"
-export KEEPER_MARKER
+export KEEPER_CHILD KEEPER_MARKER
 KEEPER_LAUNCHER="$TEST_DIR/keeper-launcher.sh"
 cat > "$KEEPER_LAUNCHER" <<'KEEPER_LAUNCHER'
 #!/bin/sh
@@ -921,6 +922,8 @@ aliddns_keeper_pid_matches "$ALIDDNS_STARTED_KEEPER_PID" "/proc" || { echo "conf
 aliddns_keeper_group_isolated "$ALIDDNS_STARTED_KEEPER_PID" "/proc" || { echo "keeper was not launched in its own session/process group" >&2; exit 1; }
 aliddns_stop_keeper || { echo "stop did not terminate the keeper's nested worker group" >&2; exit 1; }
 wait "$ALIDDNS_STARTED_KEEPER_PID" 2>/dev/null || :
+# A PID-only stop would return while this TERM-ignoring worker is still asleep.
+sleep 9
 if kill -0 "-$ALIDDNS_STARTED_KEEPER_PID" 2>/dev/null; then
 	echo "keeper process group remained after a reported successful stop" >&2
 	exit 1
