@@ -4,23 +4,25 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main parent before this source-contract strengthening: `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`; production source SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe` contains the complete Ralink generator migration described below.
+- Latest main before this handoff refresh: `7898d592a663ce9915cb9dfbf1e4648f45f79da1`; production firmware-source SHA: `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`. The intervening `7898d592a663ce9915cb9dfbf1e4648f45f79da1` was checker/handoff/dev-log only and did not alter firmware inputs.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- The full `gen_ralink_config()` source was rescanned after the latest production slice: no remaining direct `nvram_wlan_get()` or `nvram_wlan_get_int()` calls remain in the generator. Its former getter values now enter the checked transaction snapshot; MCS/multicast conversions and channel-dependent HT_EXTCHA decisions stay in their original helpers/branches.
-- Production source SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`: Ralink regression #47459074607 and AI handoff docs #47459074685 were IN_PROGRESS at checkout; XY-C1 #47459074551 was IN_PROGRESS during setup. The current checker-only commit does not alter firmware inputs, so the existing exact-source XY-C1 result remains relevant to source SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`.
-- This follow-up strengthens HT_EXTCHA source-contract assertions: it now positively requires regulatory/channel clamping and the 5 GHz channel whitelist cases, not merely the absence of an unrelated token.
+- Full `gen_ralink_config()` at production source SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe` was rescanned: zero direct `nvram_wlan_get()` / `nvram_wlan_get_int()` callsites remain. Former late reads now use the checked NVRAM transaction; legacy conversions (`strcmp(...,"on")`, TXBF predicate, fixed TX mode, multicast mode, HT_EXTCHA channel rules) are preserved.
+- Ralink wireless configuration durability regression #47459169455 PASS on latest checker/main SHA `7898d592a663ce9915cb9dfbf1e4648f45f79da1`; its compile and run steps for Ralink config publication and MII-mode policy both passed. AI handoff docs #47459169503 PASS on the same SHA.
+- NVRAM transaction boundary audit #47459074563 PASS on firmware-source SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`, including its raw ioctl/kernel API caller audit.
+- XY-C1 firmware validation #47459074551 is still IN_PROGRESS on exact firmware-source SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`. Latest observed step: `Build XY-C1` in progress; `Verify TRX output` and artifact upload pending. Checker/handoff-only descendants do not change firmware inputs. Do not claim L3 until Build, TRX and artifact upload all pass on this exact source SHA.
+- Shared-userland NVRAM operations use the common exclusive `/tmp/.nvram.api.lock`; a transaction retains that lock across all snapshot reads, copies each transient cached value before the next read, and securely clears its transaction cache at end. No additional transaction-coherence defect was identified in this review.
 - Hardware/router L4 remains NOT VERIFIED.
 
 ## Active task
 
-Completed the first pass over direct WLAN getters in `gen_ralink_config()`: zero remaining direct getter callsites at source SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`. Added transaction snapshots while preserving the raw or structured conversion for each former read: WME no-ack exact string comparison, 2.4 GHz turbo-QAM raw scalar, TX beamforming paired predicate, MCS and guest-MCS through the existing `calc_fixed_tx_mode()`, multicast rate through `calc_mcast_tx_mode()`, and 2.4 GHz HT_EXTCHA scalar while leaving the channel/regulatory and independent 5 GHz whitelist policy intact. The source-contract checker now explicitly pins those preserved HT_EXTCHA conditions. Next review the transaction snapshot for redundant reads, error handling and possible coherence gaps outside this generator.
+The direct WLAN getter audit in `gen_ralink_config()` is complete: zero direct getter calls remain in the generator. Snapshot additions preserve original per-field semantics and gates: WME no-ack exact case-sensitive string test; 2.4 GHz turbo-QAM raw integer; 5 GHz TXBF `txbf > 0 && txbf_en == 1`; primary/guest MCS via the unchanged `calc_fixed_tx_mode()`; multicast rate via unchanged `calc_mcast_tx_mode()`; 2.4 GHz HT_EXTCHA selector with unchanged channel/regulatory branches and separate 5 GHz whitelist. Ralink regression and AI documentation contracts are green on latest main. Keep firmware source stable while the exact-source XY-C1 Build/TRX/artifact workflow completes.
 
 ## Exact next actions
 
-1. Verify this checker-only commit's exact-head Ralink and AI handoff Actions; diagnose any failure from its logs.
-2. Verify Build, TRX verification and artifact upload for unchanged firmware source SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe` all succeed before claiming XY-C1 L3.
-3. Continue reviewing transaction/error propagation, keeping production firmware source stable while the exact-source build completes.
-4. Keep the frozen backup immutable, use expected-SHA non-force main updates and keep hardware/router L4 NOT VERIFIED.
+1. Monitor XY-C1 run #47459074551 on source SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`. Inspect the Build log if it fails; only claim L3 once Build, TRX verification and artifact upload all pass.
+2. Avoid firmware-source pushes while that exact build is running unless a confirmed correctness issue requires repair. Continue independent review of the transaction/read boundary or adjacent Ralink consumers without invalidating this build.
+3. Keep the frozen backup immutable; main updates remain complete-tree atomic commits with expected-SHA non-force ref updates.
+4. Hardware/router L4 remains NOT VERIFIED.
 
 ## Historical note
 

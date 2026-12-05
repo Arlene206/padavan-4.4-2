@@ -1,3 +1,12 @@
+## 2026-12-05 UTC — Record exact-head Ralink/AI validation and XY-C1 state
+
+- Latest main before this docs refresh: `7898d592a663ce9915cb9dfbf1e4648f45f79da1`; production firmware source is `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`.
+- Ralink wireless configuration durability regression #47459169455 PASS on main SHA `7898d592a663ce9915cb9dfbf1e4648f45f79da1`; compile/run for config publication and MII-mode policy both succeeded. AI handoff docs #47459169503 PASS on the same SHA.
+- NVRAM transaction boundary audit #47459074563 PASS on source SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`.
+- XY-C1 #47459074551 remains IN_PROGRESS on the unchanged firmware-source SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`, at Build XY-C1 with TRX and artifact steps pending.
+- The latest full-generator scan found zero direct `nvram_wlan_get*` calls. Reviewed shared-userland transaction semantics: the exclusive lock spans reads, cache values are copied before another read, and transaction end securely clears the cache.
+- No hardware/router validation is claimed.
+
 ## 2026-12-05 UTC — Strengthen HT_EXTCHA channel-policy source contract
 
 - Parent main SHA: `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`; no production source files changed in this follow-up.
