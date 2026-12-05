@@ -1,30 +1,37 @@
-## 2026-12-05 UTC — RT3352 iNIC recovery and AliDDNS worker-session shutdown
+# Current handoff — 2026-12-05 UTC (FTP stop/firewall fail-closed recovery)
 
-- Current main before this documentation commit: 44c3b77696806a6bd09362d99cf80a832260a521. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; it was not modified.
-- RT3352 MII: fe40932e5c3c98b7c34733850ac6b1229b8ba559 changed stop_wifi_all_rt() so failed stop_inicd() no longer skips switch isolation, guest/main VIF teardown and RGMII disable. b48c2892c844cc706951b03d2b3ff901750bffc8 then moved switch isolation ahead of the bounded iNIC lifecycle-lock wait, closing the window where the switch path remained exposed while waiting for the daemon lock. GNU89 policy and source-order regressions cover both contracts.
-- Exact wireless validation: wireless radio state #47511869518 (fe409...) PASS; iNIC signal checker correction #47511971608 (0536122...) PASS; wireless radio state #47512425002 (b48c...) PASS; iNIC signal source contract correction #47512477836 (c793...) PASS. XY-C1 #47511869418 (fe409...) and #47512425009 (b48c...) both completed Build XY-C1, TRX verification and artifact upload successfully.
-- AliDDNS process-tree defect: the previous keeper launcher ran the shell directly and stop signalled only that PID; synchronous DNS/API workers could survive the keeper shell and finish after stop returned. Code commit c7dc1e4285a549e120de84460b42f25fb1ea1420 adds the small aliddns-session C launcher (setsid(), verified SID/PGID, then execvp()), requires the exact keeper PID and isolated-session identity before accepting startup, and sends bounded TERM/KILL to the full group. Legacy non-isolated keepers retain the exact PID-only compatibility path.
-- AliDDNS regression now starts a real session-isolated keeper whose nested worker ignores TERM and would publish a late marker after eight seconds. The stop test checks the entire group is gone and the marker remains absent after the worker's deadline. The C helper is built in the AliDDNS package and installed to /usr/bin/aliddns-session; shell lifecycle, static contracts and package wiring are covered.
-- Test-only corrections: 4c0c018dc78d24644ee6bdd9960637514f21c850 uses the guaranteed host cc rather than an unset optional CC; 44c3b77696806a6bd09362d99cf80a832260a521 exports the nested worker fixture path and strengthens the late-action postcondition. Exact AliDDNS signed API/lifecycle workflow #47514026189 on 44c3... PASS, including the session-group regression and all existing AliDDNS tests. Process lifecycle inventory #47514026184 on 44c3... PASS.
-- Process inventory and lifecycle fail-closed regression #47514026193 on exact SHA 44c3... was still IN_PROGRESS at the checkpoint. XY-C1 #47513867199 for production-code SHA c7dc1e... was also IN_PROGRESS at Build XY-C1; TRX verification and artifact upload had not yet run. The following commits only changed tests, so this build covers the production C helper/package change.
-- Hardware/router live validation L4 remains NOT VERIFIED; host regressions and a successful firmware artifact do not establish operation on a physical router.
+## Repository state
 
-## Validation and limits
+- Repository: `Arlene206/padavan-4.4-2`; development branch: `main`.
+- Main before this documentation commit: `21fe6e5d10b346bb7e7224f3c2d5bfc69b1b4df5`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
+- Startup protocol, prior handoff and branch state were recovered at session start. Do not repeat the completed archive/backup audit.
+- No local checkout/compiler was used in this session; Git object writes and repository reads were performed through GitHub. Only Actions results listed below are claimed as test evidence.
 
-- Do not report #47514026193 or #47513867199 as PASS until their exact-head final conclusions are observed. For XY-C1 require Build XY-C1, Verify TRX output and artifact upload all PASS.
-- main is the only development branch. Preserve the frozen backup unchanged.
-- The session-group stop covers descendants which remain in the keeper's session/process group; detached processes which deliberately call setsid() leave that group and are outside this stop contract.
-- Physical hardware L4 remains NOT VERIFIED.
+## Completed source and regression work
+
+- DDNSTO test recovery: `8d1e9f7ee762c735bdf1f890c2b5c71a0450c15c` defaults the optional test mode safely under `set -u`; `489fb2ae61f978f7da9d54ae3ea9c7b5407194ba` isolates the multi-PID fixture's shell state. Exact DDNSTO runs #47516487432 and #47516512745 PASS; process inventory #47516512835 PASS.
+- FRP PID-generation stop regression: production fix `504ff0e003bd0e50e314a64f73e7196939bc0e1a` validates process generation before signalling. Test fixture correction `f1ef3d10ccf1cd0c60c934e1c3061fc25a7b239f`, checker corrections `36050f878c1e08ca6367acd9a241c0dd84c4057c` and `791d89eda93ecd647ac399887dea03f0634e69a7` repaired the persistent counter newline and bound the marker contract to the stop test. Exact FRP run #47516779033 PASS on `791d89e`.
+- VSFTPD stop/firewall gap: `control_ftp_fw()` previously skipped the shared firewall/UPnP refresh when its post-stop process resample was RUNNING or UNKNOWN, yet returned success. Commit `fe7a6a58bae5a4bead3ac3f383387f0eef1000f0` now allows refresh only after positively confirmed ABSENT; RUNNING returns `EBUSY`, UNKNOWN preserves the inventory error (or returns `EIO`), and invalid states fail closed. GNU89 policy tests cover ABSENT/RUNNING/UNKNOWN/invalid values.
+- Exact VSFTPD regression #47517014253 on production SHA `fe7a6a5` PASS. The production change exposed stale source-contract assertions in other workflows; `b042ede52b67b3b26ea12ae9586f648fc4d7797a` synchronized `check_modem_wan_start_status.py`, and `21fe6e5d10b346bb7e7224f3c2d5bfc69b1b4df5` synchronized `check_storage_safe_remove.py`. These are checker-only follow-ups, not further production changes.
+- Exact checks: USB modem #47517125869 PASS; Firewall Startup #47517125875 PASS; Process lifecycle #47517125874 PASS; WAN route #47517125854 PASS; WAN DHCP callback #47517125879 PASS; USB storage hotplug #47517207769 PASS. All are on `b042ede` or current `21fe6e5` as applicable.
+
+## Validation boundary
+
+- Exact current-main USB storage hotplug run #47517207769 on `21fe6e5d10b346bb7e7224f3c2d5bfc69b1b4df5` PASS.
+- Exact current-main XY-C1 run #47517207787 completed successfully as HOST-ONLY validation. Its firmware detector passed, but Build XY-C1, TRX verification and artifact upload were SKIPPED. This is not firmware L3 and must not be described as a successful firmware build.
+- XY-C1 run #47517125848 on parent `b042ede` was still IN_PROGRESS at the last poll; it is not an exact-current-main result. Recheck only if relevant; do not transfer its state to `21fe6e5`.
+- Process inventory #47517125874 and WAN/firewall/modem checks above passed on `b042ede`; current-head storage/XY checks passed on `21fe6e5`.
+- Physical-router L4 remains NOT VERIFIED.
 
 ## Next task
 
-1. Poll process inventory and lifecycle fail-closed regression #47514026193 on 44c3b77696806a6bd09362d99cf80a832260a521; investigate its first failing step if it does not pass.
-2. Poll XY-C1 #47513867199 for c7dc1e4285a549e120de84460b42f25fb1ea1420; require Build, TRX and artifact upload success.
-3. Continue with a new independently evidenced network/service-lifecycle defect; do not reopen completed RT3352 iNIC, WAN IPv6 SIT, EAPoL or AliDDNS work without new evidence.
+Audit `init_bridge(int is_ap_mode, int *switch_wan_status)` for unsafe bridge exposure after a failed prerequisite. The bridge IFUP is currently gated on the wireless settle wait succeeding, while the function separately accumulates first-error status for earlier operations. Determine, from actual dependency semantics, which operations must block bridge IFUP (for example, bridge creation/address and required port attachment) versus optional radio/guest or marker operations. Do not blanket-gate on all of `bridge_status`; that would conflate optional/degraded features with wired-LAN prerequisites. Add a focused pure policy regression and an exact source-order contract only after a concrete fail-open path is established. The aggregate switch/WAN readiness fix and guest-AP rollback have already been implemented; do not reopen them without new evidence.
 
 ## Exact first action for the next GPT
 
-Fetch live main and the frozen backup ref, then inspect exact run #47514026193 on SHA 44c3... and XY-C1 #47513867199 on SHA c7dc.... Keep backup read-only. Any next source change must use one complete tree and commit, followed by update_ref(force:false, expected_sha=current_main).
+Fetch live `main` and the frozen backup ref, then inspect the exact-head handoff-documentation Actions triggered by this checkpoint. Continue the scoped `init_bridge()` prerequisite audit from `net_lan.c`, `bridge_init_policy.h`, `tests/bridge_init_policy.c` and the existing Process/LAN bridge workflow contracts. Keep backup read-only. Any source change must use one complete tree and single-parent commit, then `update_ref(force:false, expected_sha=current_main)`; verify Actions by exact SHA.
+
 
 ---
 

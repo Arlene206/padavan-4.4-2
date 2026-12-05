@@ -1,3 +1,14 @@
+## 2026-12-05 UTC — Close FTP stop/firewall fail-closed gap and synchronize lifecycle contracts
+
+- DDNSTO regression fixture recovery: default unset TEST_MODE in mocked-signal shims to remain safe under set -u, then isolate the multi-PID counter fixture in its own subshell. Exact DDNSTO #47516487432/#47516512745 and process inventory #47516512835 passed.
+- FRP PID-reuse stop regression: persist the mocked readlink counter as an actual newline-delimited number, move the marker assertion to the stop test that owns the PID-reuse scenario, and remove the stale checker continuation. Exact FRP lifecycle #47516779033 passed on 791d89e.
+- VSFTPD stop path: control_ftp_fw() previously returned success when its post-stop process recheck saw RUNNING or UNKNOWN, even though firewall/UPnP reconciliation was deliberately skipped. Production commit fe7a6a58bae5a4bead3ac3f383387f0eef1000f0 now refreshes only for confirmed ABSENT; RUNNING reports EBUSY and UNKNOWN preserves the inventory errno or reports EIO. Added state-policy unit coverage and updated VSFTPD workflow source contracts.
+- The FTP production change correctly invalidated stale source-string checks in modem/WAN and storage workflows. Checker-only commits b042ede52b67b3b26ea12ae9586f648fc4d7797a and 21fe6e5d10b346bb7e7224f3c2d5bfc69b1b4df5 synchronize those contracts without weakening the new state assertions.
+- Exact checks passed: VSFTPD #47517014253; USB modem #47517125869; Firewall Startup #47517125875; Process lifecycle #47517125874; WAN route #47517125854; WAN DHCP callback #47517125879; USB storage hotplug #47517207769. Current-head XY-C1 #47517207787 was host-only: firmware detection passed, while Build/TRX/artifact steps were skipped. No current-source L3 claim; hardware L4 remains unverified.
+- Next scoped audit: classify required bridge-interface prerequisites in init_bridge() before changing whether the LAN bridge may be brought up; do not gate on every recorded optional/degraded operation.
+
+---
+
 ## 2026-12-05 UTC — AliDDNS stop now terminates the keeper worker session
 
 - Confirmed a lifecycle leak: the keeper was launched as a normal background shell but aliddns_stop_keeper() only signalled its PID. A synchronous DNS/API child could survive the shell and continue after stop returned.
