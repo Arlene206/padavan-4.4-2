@@ -62,26 +62,36 @@ jobs:
           assert "storage_read_string_status(" in enable_reader
           assert "storage_service_enable_value_status(" in enable_reader
 
-          for signature, service, key, process_probe, support_probe, link_mutation in (
-              ("int run_itunes(void)", "itunes", '"apps_itunes"', "process_state=is_itunes_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)"),
-              ("run_torrent_with_start_state(int *started)", "torrent", '"trmd_enable"', "process_state=is_torrent_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)"),
-              ("run_aria_with_start_state(int *started)", "aria", '"aria_enable"', "process_state=is_aria_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)"),
+          # These lower-level runners consume a checked enable snapshot;
+          # their public wrappers perform the one fallible NVRAM read.
+          for signature, service, process_probe, support_probe, link_mutation in (
+              ("run_itunes_with_enable_state(int service_enabled)", "itunes", "process_state=is_itunes_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)"),
+              ("run_torrent_with_enable_state(int *started, int service_enabled)", "torrent", "process_state=is_torrent_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)"),
+              ("run_aria_with_enable_state(int *started, int service_enabled)", "aria", "process_state=is_aria_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)"),
           ):
               fn = body(source, signature)
-              read_call = "storage_service_enabled_status(" + key
-              assert read_call in "".join(fn.split()), signature
               compact = "".join(fn.split())
-              assert compact.index(read_call) < compact.index("if(enable_status!=0)")
-              assert compact.index("if(enable_status!=0)") < compact.index("if(!service_enabled)")
               enabled_gate = compact.index("if(!service_enabled)")
               process_at = compact.index(process_probe)
               support_at = compact.index(support_probe)
-              assert compact.index("if(enable_status!=0)") < enabled_gate < process_at < support_at < compact.index(link_mutation)
+              assert enabled_gate < process_at < support_at < compact.index(link_mutation)
+              assert "storage_service_enabled_status(" not in fn
               assert "if(!is_{}_support())".format(service) not in compact
-              assert "returnenable_status;" in compact
               assert 'nvram_match(' not in fn
           assert "strcmp(stored_value, \"1\") == 0" in policy
-          for signature in ("int run_itunes(void)", "run_torrent_with_start_state(int *started)", "run_aria_with_start_state(int *started)"):
+          for public_signature, key, delegation in (
+              ("run_itunes(void)", '"apps_itunes"', "run_itunes_with_enable_state(service_enabled)"),
+              ("run_torrent_with_start_state(int *started)", '"trmd_enable"', "run_torrent_with_enable_state(started, service_enabled)"),
+              ("run_aria_with_start_state(int *started)", '"aria_enable"', "run_aria_with_enable_state(started, service_enabled)"),
+          ):
+              wrapper = body(source, public_signature)
+              compact = "".join(wrapper.split())
+              assert "storage_service_enabled_status(" + key in compact
+              assert "if(enable_status!=0)" in compact
+              assert delegation in compact
+          for signature in ("run_itunes_with_enable_state(int service_enabled)",
+                            "run_torrent_with_enable_state(int *started, int service_enabled)",
+                            "run_aria_with_enable_state(int *started, int service_enabled)"):
               media_start = body(source, signature)
               media_compact = "".join(media_start.split())
               assert "storage_media_link_publish(dest_dir,link_path,0)" in media_compact
@@ -151,7 +161,7 @@ jobs:
           firefly_runner = body(source, "run_itunes_with_enable_state(int service_enabled)")
           assert "storage_service_enabled_status(" not in firefly_runner
           assert "if (!service_enabled)" in firefly_runner
-          firefly_wrapper = body(source, "int run_itunes(void)")
+          firefly_wrapper = body(source, "run_itunes(void)")
           assert 'storage_service_enabled_status("apps_itunes"' in "".join(firefly_wrapper.split())
           assert "run_itunes_with_enable_state(service_enabled)" in "".join(firefly_wrapper.split())
 

@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Align storage restart contract with snapshot helper split
+
+- Parent main SHA: `14640bb712a948030413da097b3cacff6eb19878`; checker correction is `THIS COMMIT`.
+- Exact-head storage-service-enable run #47464556149 on parent 14640bb712a948030413da097b3cacff6eb19878 passed its GNU89/ASan/UBSan policy executable but failed the source-contract step: the old checker still expected run_itunes()/run_torrent_with_start_state()/run_aria_with_start_state() to contain the entire startup body. The production refactor correctly moved that work into *with_enable_state() helpers and retained checked public wrappers.
+- Updated the workflow contract to check the lower-level helpers for side-effect ordering and the public wrappers for checked reads + one-time snapshot delegation. The newer Firefly check also now locates the multiline int run_itunes(void) signature correctly. This commit changes the checker only; rerun exact-head host and firmware validation.
+- Firefly configuration/credential workflow #47464556190 passed on parent 14640bb712a948030413da097b3cacff6eb19878. XY-C1 run #47464556277 was still building at last poll. Hardware/router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Preserve Firefly daemon on restart preflight errors
 
 - Parent main SHA: `1e0319ab3bc38933f2c7675cb5b188e3f71ab86d`; source change is `THIS COMMIT`.
