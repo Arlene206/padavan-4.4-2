@@ -53,6 +53,8 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_switch.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_dbg_proc.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_dbg_proc.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_lro_stats_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_lro_stats_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_switch.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mii_mgr_timeout_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/mii_mgr_timeout_policy.c"
@@ -149,6 +151,8 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_switch.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_dbg_proc.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_dbg_proc.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_lro_stats_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_lro_stats_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_switch.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mii_mgr_timeout_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/mii_mgr_timeout_policy.c"
@@ -3393,6 +3397,16 @@ jobs:
           print("internal switch GPIO ioremap failure returns -ENOMEM before any mapped-register access: PASS")
           PY
 
+      - name: Compile and run RAETH software-LRO zero-flush statistics regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -g \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_lro_stats_policy.c \
+            -o "$RUNNER_TEMP/raeth-lro-stats-policy"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/raeth-lro-stats-policy"
+
       - name: Validate MTK ESW PHY and MAC-table MDIO failure propagation
         run: |
           ESW_DIR=trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw
@@ -4420,6 +4434,18 @@ jobs:
 
           proc_header = Path("trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_dbg_proc.h").read_text()
           proc_source = Path("trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_dbg_proc.c").read_text()
+          lro_policy = Path("trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_lro_stats_policy.h").read_text()
+          lro_test = Path("trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_lro_stats_policy.c").read_text()
+          lro_read = proc_source.split("int lro_stats_read(struct seq_file *seq, void *v)", 1)[1].split(
+              "static int lro_stats_open(", 1
+          )[0]
+          assert '#include "raeth_lro_stats_policy.h"' in proc_source
+          assert "raeth_lro_average_aggregation(lro_aggregated," in lro_read
+          assert "lro_aggregated / lro_flushed" not in lro_read
+          assert "if (flushed <= 0)" in lro_policy
+          assert "test_empty_and_reset_statistics_are_safe" in lro_test
+          assert "raeth_lro_average_aggregation(19, 0) == 0" in lro_test
+          print("RAETH software-LRO proc statistics handle zero-flush/reset counters safely: PASS")
           dump_macro = proc_header.split("#define DUMP_EACH_PORT(base)", 1)[1].split(
               "/* HW LRO functions */", 1
           )[0]

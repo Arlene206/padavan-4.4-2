@@ -15,6 +15,7 @@
 #include "raether.h"
 #include "ra_dbg_proc.h"
 #include "ra_ethtool.h"
+#include "raeth_lro_stats_policy.h"
 
 int txd_cnt[MAX_SKB_FRAGS / 2 + 1];
 int tso_cnt[16];
@@ -1062,7 +1063,8 @@ int lro_stats_read(struct seq_file *seq, void *v)
 			    tot_aggr + i * (lro_stats_cnt[i] +
 					    lro_flush_cnt[i]);
 		}
-		ave_aggr = lro_aggregated / lro_flushed;
+		ave_aggr = raeth_lro_average_aggregation(lro_aggregated,
+							 lro_flushed);
 		seq_printf(seq, "Total aggregated pkt: %d\n", lro_aggregated);
 		seq_printf(seq, "Flushed pkt: %d  %d\n", lro_flushed,
 			   force_flush);
