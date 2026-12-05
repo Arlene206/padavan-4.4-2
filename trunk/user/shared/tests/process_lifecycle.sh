@@ -25,6 +25,12 @@ case "$(cat "$PL_TEST_STATE")" in
          exit 1
      fi
      echo 654; exit 0 ;;
+ late-stale)
+     if [ ! -e "$PL_TEST_LATE_PIDOF_FILE" ]; then
+         : > "$PL_TEST_LATE_PIDOF_FILE"
+         exit 1
+     fi
+     echo 654; exit 0 ;;
  *) exit 2 ;;
 esac
 STUB
@@ -173,8 +179,12 @@ if pl_process_state test-daemon; then actual=0; else actual=$?; fi
 [ -s "$PL_PROC_ROOT/654/stat" ] || fail "late process fixture was not created after procfs listing"
 rm -rf "$PL_PROC_ROOT/654"
 rm -f "$PL_TEST_LATE_PIDOF_FILE" "$PL_TEST_LATE_LS_FILE"
+echo late-stale > "$state_file"
+if pl_process_state test-daemon; then actual=0; else actual=$?; fi
+[ "$actual" -eq 2 ] || fail "stale post-scan pidof candidate was classified as $actual instead of UNKNOWN"
+rm -f "$PL_TEST_LATE_PIDOF_FILE" "$PL_TEST_LATE_LS_FILE"
 echo absent > "$state_file"
-echo "process appearing after procfs snapshot is caught by post-scan pidof: PASS"
+echo "post-scan pidof candidates are revalidated against procfs: PASS"
 
 echo absent > "$state_file"
 mkdir -p "$PL_PROC_ROOT/321"

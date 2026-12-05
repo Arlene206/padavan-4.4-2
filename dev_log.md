@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Revalidate the post-scan pidof race candidate
+
+- The first RUNNING-path fix left a second positive pidof path in `pl_process_state()`: after a complete procfs absence scan, the final pidof race check still treated any syntactically valid PID list as proof of RUNNING.
+- Extract the positive-candidate check into `pl_pidof_process_running()` and use it for both the initial and post-scan pidof success results. At least one candidate must still have the requested comm and live task state in procfs; stale or recycled candidates leave the result UNKNOWN.
+- Added an interleaving regression: first pidof reports absence, the procfs scan completes without the daemon, and the final pidof returns a stale PID. The result must be UNKNOWN.
+- Parent source/test commit `958b8c60d7ddbce106d412f169889715cbd8ef3b` had exact Actions queued; this follow-up requires exact-head Process lifecycle and XY-C1 validation. DDNSTO #47529938757, Process inventory #47529938750, AI #47529938699 and XY-C1 #47529938657 passed on `e8beac482d5cdd98976aa9548fa499b14440a0f8`, including Build/TRX/artifact. Hardware L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Revalidate positive pidof candidates before reporting RUNNING
 
 - `pl_process_state()` accepted a syntactically valid `pidof` exit-0 PID list without verifying that any listed PID still represented the requested live process. Exit/reuse between pidof and the caller's readiness check could therefore produce a false RUNNING postcondition.

@@ -1,6 +1,35 @@
 #!/bin/sh
 # Shared POSIX process lifecycle primitives.
 # pl_process_state NAME: 0=RUNNING, 1=confirmed ABSENT, 2=UNKNOWN.
+# Confirm at least one whitespace-separated pidof candidate still names a live
+# process. A successful pidof exit status alone is only a possibly stale snapshot.
+pl_pidof_process_running()
+{
+    [ "$#" -eq 2 ] || return 2
+    pl_pidof_name="$1"
+    pl_pidof_output="$2"
+    [ -n "$pl_pidof_name" ] && [ -n "$pl_pidof_output" ] || return 2
+
+    pl_pidof_candidates=$(printf '%s\n' "$pl_pidof_output" |
+        awk '{ for (i = 1; i <= NF; i++) {
+            if ($i !~ /^[1-9][0-9]*$/) invalid = 1;
+            else print $i;
+            count++
+        } }
+        END { if (invalid || count == 0) exit 1 }' 2>/dev/null) || return 2
+    pl_pidof_identity_found=0
+    while IFS= read -r pl_pidof_candidate; do
+        [ -n "$pl_pidof_candidate" ] || continue
+        if pl_process_start_time "$pl_pidof_candidate" "$pl_pidof_name" >/dev/null 2>&1; then
+            pl_pidof_identity_found=1
+        fi
+    done <<EOF
+$pl_pidof_candidates
+EOF
+    [ "$pl_pidof_identity_found" -eq 1 ] || return 2
+    return 0
+}
+
 pl_process_state()
 {
     pl_name="$1"
@@ -9,26 +38,8 @@ pl_process_state()
     case "$pl_pid_status" in
         0)
             [ -n "$pl_pid_output" ] || return 2
-            # pidof reports candidate PIDs, not a stable process postcondition.
-            # Normalize its whitespace-separated output, then require at least
-            # one candidate to retain the requested comm and a live procfs state.
-            pl_pid_candidates=$(printf '%s\n' "$pl_pid_output" |
-                awk '{ for (i = 1; i <= NF; i++) {
-                    if ($i !~ /^[1-9][0-9]*$/) invalid = 1;
-                    else print $i;
-                    count++
-                } }
-                END { if (invalid || count == 0) exit 1 }' 2>/dev/null) || return 2
-            pl_pid_identity_found=0
-            while IFS= read -r pl_pid_candidate; do
-                [ -n "$pl_pid_candidate" ] || continue
-                if pl_process_start_time "$pl_pid_candidate" "$pl_name" >/dev/null 2>&1; then
-                    pl_pid_identity_found=1
-                fi
-            done <<EOF
-$pl_pid_candidates
-EOF
-            [ "$pl_pid_identity_found" -eq 1 ] || return 2
+            # A positive pidof result is provisional until its PID is checked in procfs.
+            pl_pidof_process_running "$pl_name" "$pl_pid_output" || return 2
             return 0 ;;
         1)
             [ -z "$pl_pid_output" ] || return 2
@@ -116,10 +127,9 @@ EOF
             fi
             case "$pl_proc_postscan_status" in
                 0)
-                    [ -n "$pl_proc_postscan_output" ] || return 2
-                    printf '%s\n' "$pl_proc_postscan_output" |
-                        awk '{ for (i = 1; i <= NF; i++) { if ($i !~ /^[1-9][0-9]*$/) invalid = 1; count++ } }
-                             END { if (invalid || count == 0) exit 1; exit 0 }' >/dev/null 2>&1 || return 2
+                    # The post-scan race check is also a candidate list: never
+                    # turn stale pidof output into a false RUNNING result.
+                    pl_pidof_process_running "$pl_name" "$pl_proc_postscan_output" || return 2
                     return 0 ;;
                 1)
                     [ -z "$pl_proc_postscan_output" ] || return 2
