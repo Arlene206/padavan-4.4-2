@@ -1,3 +1,12 @@
+## 2026-12-05 UTC — Preserve interface MTU and MAC setter errors across close
+
+- `set_interface_mtu()` and `set_interface_hwaddr()` returned ioctl failures after closing their sockets without saving errno; a failing close could mask the primary kernel error. Malformed MAC text also returned `-1` without a deterministic errno.
+- Added a shared errno-after-close policy, reused it in the IRQ adapter, and applied it to both setters' name-copy and ioctl failure paths. Invalid MAC text now reports `EINVAL`; successful results remain unchanged.
+- Added GNU89/`-Werror` ASan/UBSan helper coverage and exact source-order checks. The XY-C1 path filter includes the shared policy and its regression source.
+- Parent main: `b5270386d35f8763df895f35cbcd51d2f255915d`. The IRQ workflow, docs contract and workflow-size guard passed on `b5270386d35f8763df895f35cbcd51d2f255915d`; broader focused and XY-C1 validations are pending on the child SHA.
+
+---
+
 ## 2026-12-05 UTC — Anchor interface IRQ source contract to function signature
 
 - Review of the new interface IRQ workflow found its source locator encoded a literal backslash-n instead of a newline, so it could fail before evaluating the production function.

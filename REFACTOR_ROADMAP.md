@@ -1,3 +1,11 @@
+## 2026-12-05 — Preserve MTU/MAC setter errors across descriptor cleanup
+
+- `set_interface_mtu()` and `set_interface_hwaddr()` did not save ioctl errno before `close(sockfd)`; close could overwrite the operation error. The MAC setter also returned `-1` for malformed text without setting `EINVAL`.
+- Added a shared errno-after-close policy and applied it to both setters' interface-name, parse and ioctl error paths; the IRQ adapter now reuses the helper.
+- GNU89/`-Werror` ASan/UBSan coverage and source-order assertions are included in the focused workflow. Exact-head regression and XY-C1 Build/TRX/artifact validation remain pending.
+
+---
+
 ## 2026-12-05 — Fix interface IRQ source-contract locator
 
 - The interface IRQ source contract initially searched for an escaped newline literal rather than the C function name. It now anchors on `get_interface_irq(const char *ifname)` and retains the errno save/close/restore ordering checks.

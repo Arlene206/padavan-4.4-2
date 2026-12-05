@@ -8,12 +8,16 @@ on:
       - ".github/workflows/interface-irq-errno.yml"
       - "trunk/user/shared/src/netutils.c"
       - "trunk/user/shared/src/interface_irq_errno_policy.h"
+      - "trunk/user/shared/src/netutils_errno_cleanup_policy.h"
+      - "trunk/user/shared/src/tests/netutils_errno_cleanup_policy.c"
       - "trunk/user/shared/src/tests/interface_irq_errno_policy.c"
   pull_request:
     paths:
       - ".github/workflows/interface-irq-errno.yml"
       - "trunk/user/shared/src/netutils.c"
       - "trunk/user/shared/src/interface_irq_errno_policy.h"
+      - "trunk/user/shared/src/netutils_errno_cleanup_policy.h"
+      - "trunk/user/shared/src/tests/netutils_errno_cleanup_policy.c"
       - "trunk/user/shared/src/tests/interface_irq_errno_policy.c"
   workflow_dispatch:
 
@@ -34,14 +38,22 @@ jobs:
             -o "$RUNNER_TEMP/interface-irq-errno-policy"
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             "$RUNNER_TEMP/interface-irq-errno-policy"
-      - name: Verify production interface IRQ errno ordering
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -Itrunk/user/shared/src \
+            trunk/user/shared/src/tests/netutils_errno_cleanup_policy.c \
+            -o "$RUNNER_TEMP/netutils-errno-cleanup-policy"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/netutils-errno-cleanup-policy"
+      - name: Verify production interface IRQ, MTU and MAC errno ordering
         run: |
           python3 - <<'PY'
           from pathlib import Path
 
           source = Path("trunk/user/shared/src/netutils.c").read_text()
           policy = Path("trunk/user/shared/src/interface_irq_errno_policy.h").read_text()
+          generic_policy = Path("trunk/user/shared/src/netutils_errno_cleanup_policy.h").read_text()
           test = Path("trunk/user/shared/src/tests/interface_irq_errno_policy.c").read_text()
+          generic_test = Path("trunk/user/shared/src/tests/netutils_errno_cleanup_policy.c").read_text()
 
           start = source.rindex("get_interface_irq(const char *ifname)")
           brace = source.index("{", start)
@@ -76,8 +88,46 @@ jobs:
           assert ioctl_save < ioctl_result < cleanup < restore
           assert "errno = interface_irq_errno_after_close(irq, saved_errno);" in body[restore:]
           assert "return irq;" in body[restore:]
-          assert "saved_errno > 0 ? saved_errno : EIO" in policy
+          assert "netutils_errno_after_close(irq, saved_errno)" in policy
+          assert "saved_errno > 0 ? saved_errno : EIO" in generic_policy
           assert "CHECK(errno == EINVAL);" in test and "CHECK(errno == ENODEV);" in test
           assert "CHECK(interface_irq_errno_after_close(0, EBADF) == 0);" in test
-          print("get_interface_irq errno-preserving cleanup: PASS")
+          assert "CHECK(netutils_errno_after_close(-1, 0) == EIO);" in generic_test
+
+          def function_body(source, signature):
+              start = source.index(signature)
+              brace = source.index("{", start)
+              depth = 0
+              end = None
+              for pos in range(brace, len(source)):
+                  if source[pos] == "{":
+                      depth += 1
+                  elif source[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          end = pos
+                          break
+              assert end is not None
+              return source[brace + 1:end]
+
+          for signature, marker in (
+              ("set_interface_mtu(const char *ifname, int mtu)", "ioctl(sockfd, SIOCSIFMTU, &ifr)"),
+              ("set_interface_hwaddr(const char *ifname, const char *mac_str)", "ioctl(sockfd, SIOCSIFHWADDR, &ifr)"),
+          ):
+              body = function_body(source, signature)
+              assert "int sockfd, ret, saved_errno = 0;" in body
+              copy = body.index("if (copy_ifname(")
+              copy_save = body.index("saved_errno = errno;", copy)
+              copy_close = body.index("close(sockfd);", copy)
+              copy_restore = body.index("errno = netutils_errno_after_close(-1, saved_errno);", copy)
+              assert copy_save < copy_close < copy_restore
+              call = body.index(marker)
+              call_save = body.index("saved_errno = errno;", call)
+              cleanup = body.index("close(sockfd);", call)
+              restore = body.index("errno = netutils_errno_after_close(ret, saved_errno);", cleanup)
+              assert call < call_save < cleanup < restore
+
+          hw_body = function_body(source, "set_interface_hwaddr(const char *ifname, const char *mac_str)")
+          assert "errno = EINVAL;" in hw_body and "saved_errno = EINVAL;" in hw_body
+          print("interface IRQ/MTU/MAC errno-preserving cleanup: PASS")
           PY

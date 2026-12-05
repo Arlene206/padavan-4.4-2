@@ -47,6 +47,7 @@
 #include "ap_mode_read_policy.h"
 #include "usb_modem_wan_policy.h"
 #include "netutils.h"
+#include "netutils_errno_cleanup_policy.h"
 #include "net_ipv6_prefix_policy.h"
 #include "shutils.h"
 #include "process_io_retry_policy.h"
@@ -775,21 +776,27 @@ int
 set_interface_mtu(const char *ifname, int mtu)
 {
 	struct ifreq ifr;
-	int sockfd, ret;
+	int sockfd, ret, saved_errno = 0;
 
 	if ((sockfd = socket(AF_INET, SOCK_RAW, IPPROTO_RAW)) < 0)
 		return -1;
 
 	memset(&ifr, 0, sizeof(ifr));
 	if (copy_ifname(ifr.ifr_name, sizeof(ifr.ifr_name), ifname) < 0) {
+		saved_errno = errno;
 		close(sockfd);
+		errno = netutils_errno_after_close(-1, saved_errno);
 		return -1;
 	}
 	ifr.ifr_mtu = mtu;
 
 	ret = ioctl(sockfd, SIOCSIFMTU, &ifr);
+	if (ret < 0)
+		saved_errno = errno;
 
 	close(sockfd);
+	if (ret < 0)
+		errno = netutils_errno_after_close(ret, saved_errno);
 
 	return ret;
 }
@@ -835,27 +842,37 @@ int
 set_interface_hwaddr(const char *ifname, const char *mac_str)
 {
 	struct ifreq ifr;
-	int sockfd, ret;
+	int sockfd, ret, saved_errno = 0;
 
-	if (!mac_str)
+	if (!mac_str) {
+		errno = EINVAL;
 		return -1;
+	}
 	if ((sockfd = socket(AF_INET, SOCK_RAW, IPPROTO_RAW)) < 0)
 		return -1;
 
 	memset(&ifr, 0, sizeof(ifr));
 	if (copy_ifname(ifr.ifr_name, sizeof(ifr.ifr_name), ifname) < 0) {
+		saved_errno = errno;
 		close(sockfd);
+		errno = netutils_errno_after_close(-1, saved_errno);
 		return -1;
 	}
 	ifr.ifr_hwaddr.sa_family = ARPHRD_ETHER;
 	if (!ether_atoe(mac_str, (unsigned char *)ifr.ifr_hwaddr.sa_data)) {
+		saved_errno = EINVAL;
 		close(sockfd);
+		errno = netutils_errno_after_close(-1, saved_errno);
 		return -1;
 	}
 
 	ret = ioctl(sockfd, SIOCSIFHWADDR, &ifr);
+	if (ret < 0)
+		saved_errno = errno;
 
 	close(sockfd);
+	if (ret < 0)
+		errno = netutils_errno_after_close(ret, saved_errno);
 
 	return ret;
 }

@@ -1,0 +1,31 @@
+#include "netutils_errno_cleanup_policy.h"
+
+#include <errno.h>
+#include <stdio.h>
+
+#define CHECK(condition) do { \
+	if (!(condition)) { \
+		fprintf(stderr, "FAIL %s:%d: %s\\n", __FILE__, __LINE__, #condition); \
+		return 1; \
+	} \
+} while (0)
+
+int
+main(void)
+{
+	errno = EBADF;
+	errno = netutils_errno_after_close(-1, EINVAL);
+	CHECK(errno == EINVAL);
+
+	errno = EIO;
+	errno = netutils_errno_after_close(-1, ENODEV);
+	CHECK(errno == ENODEV);
+
+	CHECK(netutils_errno_after_close(-1, 0) == EIO);
+	CHECK(netutils_errno_after_close(-1, -EINVAL) == EIO);
+	CHECK(netutils_errno_after_close(0, EBADF) == 0);
+	CHECK(netutils_errno_after_close(1, EACCES) == 0);
+
+	puts("netutils descriptor-cleanup errno policy: PASS");
+	return 0;
+}
