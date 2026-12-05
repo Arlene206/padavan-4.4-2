@@ -4,33 +4,33 @@ Continue autonomous main-only development with caller-backed source fixes, focus
 
 ## Current repository state
 
-- The current source checkpoint is the live `main` tip descended from `59a10e3ed46660450fc846ca3778a5fd592f7f78`; this slice completes the queued post-WAN hook dispatcher in `trunk/user/rc/src/detect_link.c`. The prior parent had already queued WAN link changes and retried hook-stat, interface and NVRAM snapshot errors; this slice also retains the queued event when `doSystem()` returns a negative result. Fetch live `main` to resolve the exact source commit SHA.
-- Recent WAN hook chain: `796cfa69c811694b2fa019b489b2e7e11f9c06e1` adds queued snapshot-validated dispatch; `ec8ec437869cfada29505d9490de4184c0e928d6` covers invalid interface tokens; `1712485b361860c6c81edd26c59d6b6c36771cbe` retries script-inspection failures; `59a10e3ed46660450fc846ca3778a5fd592f7f78` preserves inspection errno.
-- A negative `doSystem()` result now leaves the event pending with captured errno (or EIO); a nonnegative raw wait status consumes it, including a nonzero hook exit, to avoid replaying hook side effects. GNU89 policy coverage and the detect-link workflow source contract were extended.
-- Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only only.
-- Physical router/WAN runtime L4 validation remains NOT VERIFIED.
+- Current main baseline: `9622fecea179993e2fb8108288edb824dcf34259`. WAN post-hook retry was completed at `de7a4f0e46342e2fe4d64352590994660d66d77f`; its detect-link host regression passed on that exact source (run #47483977615) and the NVRAM transaction boundary audit passed (run #47483977400). The archive inventory for `part-058.md` was corrected at `31319929fb4793488bef6bac5364050853658dec`.
+- VPN client optional callback inspection now uses checked presence status and propagates inspection failures. The stale boolean-checker contract was corrected in `9622fecea179993e2fb8108288edb824dcf34259`; exact-head VPN workflow #47484456769 remains pending.
+- This source slice closes an AdGuardHome boot wiring gap: normal `start_services_once()` omitted the enabled app even though stop and UI restart paths existed. The wrapper now returns checked configuration/launcher status and is called under `APP_ADGUARDHOME`.
+- Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only only. Physical router/WAN/VPN/DNS runtime L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Fetch live `main`, then inspect the exact-head `push` Actions for the post-WAN dispatch source commit. Require detect-link signal lifecycle regression and all other affected host suites to PASS on the exact SHA.
-2. The XY-C1 firmware workflow is triggered by the changed production `detect_link.c`. Require firmware-input detection, Build XY-C1, TRX verification and artifact upload to complete successfully on the exact source SHA before claiming L3. The predecessor run #47483106923 on `59a10e3ed46660450fc846ca3778a5fd592f7f78` was IN_PROGRESS at the prior checkpoint and cannot validate the new source.
-3. If the detect-link regression fails, inspect its exact job log and repair the concrete issue without weakening the source contract. Pending independent Actions do not block other safe work.
-4. After this source slice validates, continue the next caller-backed P1 issue from the whole-repository roadmap; do not repeat the already completed radio/guest reconciliation fixes or the closed post-WAN snapshot checks.
+1. Verify the AdGuardHome config/security workflow on the exact source commit, including shell configuration regressions and the new RC boot integration contract; repair any real failure without weakening checks.
+2. Check exact-head detect-link/WAN regression and NVRAM audit on the current source. The de7a detect-link and NVRAM checks passed; the later VPN checker-only correction requires exact-head VPN CI confirmation.
+3. The XY-C1 firmware workflow must finish production-input detection, Build XY-C1, TRX verification and artifact upload on the exact current source SHA before claiming L3. Earlier run #47484235908 was still in progress on source `7f708c56bc04b19a832a95da3bef0a00712ddfbe`; it predates this AdGuard source delta.
+4. Continue the next distinct P1 service/network defect after these gates. Do not repeat completed wireless radio, post-WAN hook, or archive-index work.
 
 ## Verification boundary
 
-- Predecessor SHA `59a10e3ed46660450fc846ca3778a5fd592f7f78`: detect-link signal lifecycle run #47483106928 completed SUCCESS; its GNU89/ASan/UBSan signal, WAN DHCP retry, USB modem retry, notification, daemon-readiness, NVRAM policy and deferred-dispatch tests passed. These results precede the additional dispatch-failure policy/test.
-- Predecessor XY-C1 run #47483106923 was IN_PROGRESS: host prerequisites and production-input detection passed; Build XY-C1 was IN_PROGRESS; TRX verification and artifact upload were PENDING. It is not evidence for the new source.
-- Current post-WAN dispatch source: exact-head Actions pending until fetched from the live tip; do not claim L2/L3 based on predecessor runs.
-- Physical router/WAN runtime L4: NOT VERIFIED.
+- Exact WAN dispatch source SHA `de7a4f0e46342e2fe4d64352590994660d66d77f`: detect-link signal lifecycle #47483977615 / job #145561223260 SUCCESS; GNU89/ASan/UBSan policy test and deferred-dispatch source contract passed.
+- Exact source SHA `de7a4f0e46342e2fe4d64352590994660d66d77f`: NVRAM transaction-boundary audit #47483977400 / job #145561222397 SUCCESS.
+- VPN callback source commit `7f708c56bc04b19a832a95da3bef0a00712ddfbe`: VPN lifecycle #47484235937 failed only in the stale checker expectation for removed boolean hook inspection; checker corrected on descendant `9622fecea179993e2fb8108288edb824dcf34259`, exact-head rerun pending.
+- XY-C1 run #47484235908 was IN_PROGRESS on `7f708c56bc04b19a832a95da3bef0a00712ddfbe`, not current after this AdGuard source delta.
+- New AdGuardHome boot startup source: exact-head Actions PENDING until fetched for the resulting commit. Physical router/DNS runtime L4: NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
-Before ending, compare the current live refs, exact-head Actions, source/test baseline, validation gaps and first action. The check is mandatory; a document edit is conditional. Do not create routine snapshot commits when the checkpoint remains accurate.
+Before ending, compare current main, exact-head Actions, source/test baseline, validation gaps and first action. The check is mandatory; do not create routine status-only commits when the checkpoint remains accurate.
 
 ## Exact first action for the next GPT
 
-Fetch the live `main` SHA and its `push` Actions. Confirm the dispatch-failure GNU89/ASan/UBSan regression and source-contract step pass on that exact SHA; then finish the XY-C1 Build/TRX/artifact gates for the same production source. Keep the frozen backup immutable and hardware/router L4 marked NOT VERIFIED.
+Fetch live main SHA and its push Actions. Confirm AdGuardHome config/security contract and all changed service host tests pass on the exact SHA, then finish XY-C1 Build/TRX/artifact for the same production source. Preserve the frozen backup and keep hardware/router L4 marked NOT VERIFIED.
 
 ## Historical note
 

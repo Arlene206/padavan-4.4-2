@@ -388,7 +388,22 @@ require('eval("/usr/bin/adguardhome.sh","stop")' in services and
         'eval("/usr/bin/adguardhome.sh","start")' in services and
         'int restart_adguardhome(void)' in services,
         "RC service wrapper must call the ROMFS-installed launcher")
+adguard_start = function_body(services, "start_adguardhome(void)")
+boot_services = function_body(services, "start_services_once(int is_ap_mode)")
+require('service_enabled_mode_status(' in adguard_start and
+        '"AdGuardHome", "adg_enable", &adg_mode' in adguard_start and
+        'if (config_status != 0)' in adguard_start and
+        'return config_status;' in adguard_start and
+        'if (adg_mode != 1)' in adguard_start and
+        'return eval("/usr/bin/adguardhome.sh","start");' in adguard_start,
+        "AdGuardHome boot wrapper must preserve checked enable-read and launcher status")
+require('#if defined(APP_ADGUARDHOME)' in boot_services and
+        'int adguardhome_start_status = start_adguardhome();' in boot_services and
+        'rc_first_service_start_status(\n\t\t\tstart_status, adguardhome_start_status)' in boot_services and
+        'AdGuardHome boot startup failed' in boot_services,
+        "enabled AdGuardHome package must start during normal router/AP boot and propagate failures")
 require('return eval("/usr/bin/adguardhome.sh","restart");' in services and
+        'int start_adguardhome(void);' in rc_header and
         'int restart_adguardhome(void);' in rc_header,
         "RC restart wrapper must return the atomic launcher restart status")
 require('{"adg_enable", "", NULL, EVM_RESTART_ADGUARDHOME}' in variables and

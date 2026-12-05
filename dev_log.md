@@ -1,3 +1,13 @@
+## 2026-12-05 UTC — Start enabled AdGuardHome during normal boot
+
+- Parent main SHA: `9622fecea179993e2fb8108288edb824dcf34259`; VPN callback checker contract was corrected at `9622fecea179993e2fb8108288edb824dcf34259`.
+- Found a real boot wiring gap: `start_adguardhome()` existed only as a void wrapper, and its symbol had no normal RC startup caller. `stop_services()` already stopped AdGuardHome and the UI exposed its enable selector, but reboot never invoked the launcher.
+- Changed the wrapper to return checked enable-selector failures and launcher status, and wired it into `start_services_once()` behind `APP_ADGUARDHOME` so both AP/router boot paths include it while disabled configurations remain a no-op. The shell launcher remains the owner of DNS/firewall preflight, lifecycle locking and process readiness.
+- Extended `scripts/check_adguardhome_config.py` to enforce both status propagation and the normal boot call. The existing AdGuardHome config/security workflow covers changed RC and checker files; exact-head host tests and XY-C1 firmware gates must still pass.
+- Physical router DNS behavior and hardware runtime L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Retry post-WAN hooks when shell dispatch cannot start
 
 - Parent main SHA: `59a10e3ed46660450fc846ca3778a5fd592f7f78`. The preceding WAN hook chain used `796cfa69c811694b2fa019b489b2e7e11f9c06e1` to queue and validate hook snapshots, `ec8ec437869cfada29505d9490de4184c0e928d6` to test interface-token rejection, `1712485b361860c6c81edd26c59d6b6c36771cbe` to retry hook-inspection failures, and `59a10e3ed46660450fc846ca3778a5fd592f7f78` to preserve inspection errno.

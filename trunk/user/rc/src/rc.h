@@ -645,7 +645,7 @@ int update_adb(void);
 #endif
 #if defined(APP_ADGUARDHOME)
 int stop_adguardhome(void);
-void start_adguardhome(void);
+int start_adguardhome(void);
 int restart_adguardhome(void);
 #endif
 #if defined(APP_ALIDDNS)

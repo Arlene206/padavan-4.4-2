@@ -2209,19 +2209,19 @@ int stop_adguardhome(void){
 	return eval("/usr/bin/adguardhome.sh","stop");
 }
 
-void start_adguardhome(void){
-	int start_status;
-	int adg_mode;
+int
+start_adguardhome(void)
+{
+	int adg_mode = 0;
 	int config_status = service_enabled_mode_status(
 		"AdGuardHome", "adg_enable", &adg_mode);
 
 	if (config_status != 0)
-		return;
-	if (adg_mode == 1) {
-		start_status = eval("/usr/bin/adguardhome.sh","start");
-		if (start_status != 0)
-			logmessage(LOGNAME, "AdGuardHome launcher failed (status=%d)", start_status);
-	}
+		return config_status;
+	if (adg_mode != 1)
+		return 0;
+
+	return eval("/usr/bin/adguardhome.sh","start");
 }
 
 int restart_adguardhome(void){
@@ -3616,6 +3616,22 @@ start_services_once(int is_ap_mode)
 			logmessage(LOGNAME, "DNS Forwarder boot startup failed (status=%d)",
 				   dnsforwarder_start_status);
 		start_status = rc_first_service_start_status(start_status, dnsforwarder_start_status);
+	}
+#endif
+#if defined(APP_ADGUARDHOME)
+	{
+		/*
+		 * The launcher owns its DNS/firewall preflight and process lock;
+		 * propagate its result into the aggregate boot startup status.
+		 */
+		int adguardhome_start_status = start_adguardhome();
+
+		if (adguardhome_start_status != 0)
+			logmessage(LOGNAME,
+				   "AdGuardHome boot startup failed (status=%d)",
+				   adguardhome_start_status);
+		start_status = rc_first_service_start_status(
+			start_status, adguardhome_start_status);
 	}
 #endif
 #if defined(APP_TTYD)
