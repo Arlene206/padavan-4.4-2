@@ -164,6 +164,8 @@ dl_dispatch_post_wan_script_if_pending(void)
 
 	/* An inspection error is not proof that the optional hook is absent. */
 	status = check_if_file_exist_status(script_postw, &script_exists);
+	if (status < 0)
+		status = errno > 0 ? errno : EIO;
 	if (status != 0) {
 		status = detect_link_post_wan_script_completion_status(
 			status, &dl_post_wan_script_pending);

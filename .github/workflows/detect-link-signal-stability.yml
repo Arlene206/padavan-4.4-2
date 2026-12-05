@@ -176,6 +176,7 @@ jobs:
           post_wan_compact = "".join(post_wan.split())
           post_wan_markers = (
               "check_if_file_exist_status(script_postw,&script_exists)",
+              "if(status<0)status=errno>0?errno:EIO;",
               'get_wan_unit_value_copy_status(0,"ifname",ifname_value,sizeof(ifname_value))',
               "wan_ifname_snapshot_status(0,ifname_value,wan_ifname,sizeof(wan_ifname))",
               'get_wan_unit_value_copy_status(0,"ipaddr",wan_addr,sizeof(wan_addr))',

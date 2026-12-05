@@ -126,7 +126,7 @@ test_post_wan_interface_snapshot_fails_closed(void)
 	assert(wan_ifname_snapshot_status(0, "eth0;reboot",
 					  ifname, sizeof(ifname)) == EINVAL);
 	assert(ifname[0] == '\0');
-	assert(wan_ifname_snapshot_status(0, "eth0\\nreboot",
+	assert(wan_ifname_snapshot_status(0, "eth0\nreboot",
 					  ifname, sizeof(ifname)) == EINVAL);
 	assert(ifname[0] == '\0');
 	assert(wan_ifname_snapshot_status(0, "1234567890123456",
