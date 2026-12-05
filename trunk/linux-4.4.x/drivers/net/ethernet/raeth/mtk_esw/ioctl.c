@@ -333,6 +333,9 @@ void esw_ioctl_uninit(void)
 	esw_link_status_hook = NULL;
 	mutex_lock(&esw_access_mutex);
 	g_bwan_member_initialized = 0;
+	/* A platform unbind keeps this module's static state alive. */
+	atomic_set(&g_switch_allow_irq, 0);
+	atomic_set(&g_switch_inited, 0);
 	mutex_unlock(&esw_access_mutex);
 
 #if defined (CONFIG_RAETH_ESW_IGMP_SNOOP_SW)

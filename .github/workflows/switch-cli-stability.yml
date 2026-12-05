@@ -4048,6 +4048,19 @@ jobs:
           assert "g_bwan_member_initialized = 0;" in register_failure
           ioctl_uninit = ioctl_source.split("void esw_ioctl_uninit(void)", 1)[1]
           assert "g_bwan_member_initialized = 0;" in ioctl_uninit
+          switch_initialized_reset = "atomic_set(&g_switch_inited, 0);"
+          switch_irq_reset = "atomic_set(&g_switch_allow_irq, 0);"
+          assert switch_initialized_reset in ioctl_uninit
+          assert switch_irq_reset in ioctl_uninit
+          reset_lock = ioctl_uninit.index("mutex_lock(&esw_access_mutex);")
+          reset_unlock = ioctl_uninit.index("mutex_unlock(&esw_access_mutex);")
+          assert reset_lock < ioctl_uninit.index(switch_initialized_reset) < reset_unlock
+          assert reset_lock < ioctl_uninit.index(switch_irq_reset) < reset_unlock
+          assert reset_unlock < ioctl_uninit.index("unregister_chrdev(")
+          bridge_mode = source.split("static int change_bridge_mode", 1)[1].split(
+              "static int vlan_accept_port_mode", 1
+          )[0]
+          assert "if (atomic_read(&g_switch_inited) == 0)" in bridge_mode
           init_post = source.split("int esw_ioctl_init_post(void)", 1)[1]
           assert init_post.index("fill_bridge_members();") < init_post.index("esw_mask_bridge_isolate(")
           assert "static void fill_bridge_members(void);" in source

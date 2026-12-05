@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Reset MTK ESW runtime gate during platform teardown
+
+- Traced the platform removal path: `raether_remove()` closes and unregisters the primary netdev, then calls `esw_ioctl_uninit()`. A successfully opened interface has already set static `g_switch_inited=1` in `esw_ioctl_init_post()`, but uninit previously cleared only the bridge-member initialization flag and the status callback. The module's static state survives a platform-device unbind/rebind, so `change_bridge_mode()` could still pass its `g_switch_inited` gate during the next uninitialized interval and issue MDIO/VLAN writes before the next interface open completed switch initialization.
+- Uninit now clears `g_switch_inited` and `g_switch_allow_irq` while holding the same `esw_access_mutex` used by switch ioctls, before unregistering the character device. This serializes the lifecycle gate reset with in-flight MTK ESW ioctl handling and restores the pre-init guard for subsequent calls.
+- Extended the exact Switch CLI source contract to require both reset flags under the mutex, before `unregister_chrdev()`, and to retain the `change_bridge_mode()` initialization guard. Exact-head Switch CLI Actions are required; no physical hardware test is claimed.
+
 ## 2026-12-05 UTC — Repair ZeroTier source-checker lexical escape handling
 
 - The ZeroTier lifecycle checker's C-style function-body scanner compared one input character against a two-backslash string, and compared a newline against the literal two-character sequence `\\n`. Thus escaped quotes could prematurely end string state and `//` comments did not terminate on newline; a brace inside either could truncate the extracted function and make the source contract incomplete.

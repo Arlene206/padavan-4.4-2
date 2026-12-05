@@ -1,32 +1,33 @@
-# Current handoff — 2026-12-05 UTC (UDPXY numeric validation; ZeroTier source-checker repair)
+# Current handoff — 2026-12-05 UTC (MTK ESW teardown gate; UDPXY and ZeroTier fixes)
 
 ## Repository state
-- Parent main for the ZeroTier checker correction: `643424b63a097f9e4f7190af6435021c1aea091f`.
+- Parent main for this MTK ESW lifecycle fix: `a12453b886dd8dffec7b196ab92a9b63704758ef`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Startup protocol and branch restoration were completed once earlier in this conversation. Continue on `main`; do not repeat the startup audit.
-- Use one complete Git tree/one-parent commit and a non-forced `expected_sha` ref update for each multi-file logical task. Never force-push or rewrite published history.
+- Startup protocol/branch recovery was completed once. Continue on `main`; do not repeat the startup audit.
+- Multi-file tasks use one complete Git tree, one single-parent commit, and a non-forced `expected_sha` ref update. No force-push or published-history rewrite.
 
-## Production change to preserve
-- `643424b63a097f9e4f7190af6435021c1aea091f` hardens `start_udpxy_locked()`: NVRAM `udpxy_clients` is constrained to 1..5000 with legacy empty default 3; `udpxy_renew_period` is constrained to zero or 30..64000 with legacy empty default 0. Strict overflow-safe decimal parsing replaces passing unchecked values into upstream `atoi()` and `u_short` handling; argv is canonicalized before launch.
-- New GNU89/ASan/UBSan regression covers defaults, bounds, malformed/signed/prefix values, integer overflow and 65536 wrap. Local result: `UDPXY launcher option validation regression: PASS`.
-- Exact-head Process inventory #47551495520 and Process lifecycle regression #47551495538 both **PASS** on `643424b...`; the latter includes new UDPXY regression step 95 **PASS** and updated source contract. Network daemon wait #47551495526, firewall startup #47551495585, 802.1x #47551495478, AI handoff #47551495546, HTTPD auth #47551495564, USB storage #47551495567, workflow size #47551495497, WAN DHCP #47551495513, WAN route #47551495474, AP/router #47551495578, MiniUPnP UDP/NFQUEUE/select/config #47551495542/#47551495481/#47551495636/#47551495572, and DNSMasq #47551495558 completed **SUCCESS**.
-- XY-C1 Firmware Validation #47551495616 on the exact production SHA `643424b...` was still at Build XY-C1 (**IN_PROGRESS**) at last inspection; TRX verification and artifact upload were pending. NVRAM audit #47551495527 was also **IN_PROGRESS**. Do not claim current-source L3 until Build, TRX and artifact upload all pass on this exact production SHA.
-- Earlier production/header SHA `00786d9f263a128320267fd2d048c86f61982de1` completed XY-C1 #47550589324 and NVRAM #47550589356 successfully; that evidence does not cover the later UDPXY production change.
+## Latest production/source fixes
+- `643424b63a097f9e4f7190af6435021c1aea091f`: `start_udpxy_locked()` validates NVRAM client count (1..5000; empty default 3) and multicast refresh (0 or 30..64000; empty default 0) with strict overflow-safe decimal parsing, then canonicalizes argv before upstream `atoi()`/16-bit handling. Local GNU89 + ASan/UBSan regression passed. Exact-head Process Lifecycle #47551495538 **PASS** including the UDPXY regression step; NVRAM #47551495527 later completed **SUCCESS**.
+- `a12453b886dd8dffec7b196ab92a9b63704758ef`: fixed ZeroTier checker's over-escaped backslash/newline comparisons and added escaped-string/comment brace scanner regression. Exact-head ZeroTier #47551956433, AI handoff #47551956443, 802.1x #47551956416, MiniUPnP UDP #47551956473, NFQUEUE #47551956462 and select #47551956507 all **PASS**.
+- Current task resets MTK ESW initialization flags in `esw_ioctl_uninit()` under `esw_access_mutex`. `raether_remove()` closes the netdev, then calls uninit; without clearing static `g_switch_inited`, platform unbind/rebind could leave `change_bridge_mode()` believing hardware initialization is still active and issue MDIO/VLAN programming before the next `ei_open()`. The updated source contract checks reset-under-lock, reset-before-char-device-unregister and preservation of the uninitialized guard.
+- Preserve prior RAETH parser/procfs/HW-LRO/SW-LRO fixes listed in historical handoff entries; do not repeat those reviews absent a new failing signal.
 
-## Checker repair in this commit
-- `scripts/check_zerotier_lifecycle.py` had an over-escaped backslash comparison (two characters instead of one) and a line-comment comparison against literal `\\n` rather than newline. The scanner could mishandle escaped quotes and fail to resume after a `//` comment, causing brace-containing literals/comments to truncate extracted function bodies.
-- Fixed the character comparisons and added an inline parser fixture requiring escaped quote, string/comment braces, and a subsequent return statement to stay in the extracted body. This is checker-only; no ZeroTier production source changed.
-- Exact ZeroTier lifecycle workflow on the new checker commit SHA is required.
+## Exact-SHA validation
+- Production firmware source SHA for the UDPXY fix: `643424b63a097f9e4f7190af6435021c1aea091f`. XY-C1 #47551495616 was still **IN_PROGRESS** at Build XY-C1 on the last poll; TRX verification and artifact upload were pending. Recheck this run; L3 may be claimed only if Build, TRX and artifact upload all pass on this exact SHA.
+- NVRAM transaction audit #47551495527 completed **SUCCESS** on `643424b...`. Process Lifecycle #47551495538 completed **SUCCESS** on that SHA. Verify Process inventory #47551495520 state before claiming it green.
+- ZeroTier checker-only SHA `a12453b...` is a descendant of production SHA `643424b...`; ZeroTier lifecycle #47551956433 passed on exact checker SHA. It adds no production-source coverage to XY-C1.
+- Current MTK ESW fix changes kernel source and the Switch CLI workflow contract; require Switch CLI and any additional triggered checks to pass on its exact commit SHA. Do not conflate host static contracts with hardware validation.
+- Physical-router L4 remains NOT VERIFIED. No hardware was exercised in these slices.
 
 ## First actions for next session
-1. Inspect the ZeroTier lifecycle run triggered by the checker correction; require shell syntax, host lifecycle tests and both source contracts to pass on its exact head.
-2. Recheck XY-C1 #47551495616 and NVRAM #47551495527 against production SHA `643424b...`; record Build, TRX and artifact independently. PENDING is not PASS.
-3. Continue a distinct caller-backed service/network/storage defect; preserve completed RAETH parser/procfs/LRO and UDPXY option work unless new evidence contradicts them.
-4. Keep physical-router L4 marked NOT VERIFIED until a router is actually tested.
+1. Inspect Switch CLI run triggered by this MTK ESW teardown change; require exact-head source contracts and the rest of the switch/MDIO regression suite to pass.
+2. Recheck XY-C1 #47551495616 and Process inventory #47551495520; record exact-SHA Build, TRX, artifact and inventory results individually. Pending is not PASS.
+3. Continue the next distinct caller-backed service/network/storage defect. Do not reopen completed RAETH parser/procfs/LRO, UDPXY numeric parsing or ZeroTier checker fixes without new evidence.
+4. Keep physical-router L4 marked NOT VERIFIED until actual router testing occurs.
 
 ## Validation boundaries
-- The current ZeroTier correction changes only a Python source checker and continuity records, not production firmware inputs.
-- Host tests and static source contracts are L2 evidence; current-source L3 is pending the exact XY-C1 Build/TRX/artifact result. L4 remains NOT VERIFIED.
+- Host tests/static source contracts are L2 evidence. Current production-source L3 is pending exact `643424b...` Build/TRX/artifact completion.
+- The current MTK ESW change is a kernel lifecycle source fix; no target build or router behavior is claimed until exact Actions/hardware evidence exists.
 
 
 ---
