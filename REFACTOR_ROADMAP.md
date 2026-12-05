@@ -1,3 +1,10 @@
+## 2026-12-05 — Propagate SW-LRO LAN identity validation failures
+
+- SW-LRO startup's setter rejected invalid addresses but had a void return type; `ei_open()` then continued. Convert it to an error-returning helper and route failures through `fail_open`. The LAN-IP ioctl now runs it against the validated temporary value before publishing the NVRAM mirror string.
+- Switch CLI source contract verifies start rollback and ioctl validate/set/publish ordering. Exact-head validation pending; hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 — Reject invalid boot LAN identity before HW-LRO ring setup
 
 - The first parser fix made the HW-LRO address setter fail closed, but auto-learn startup ignored that void setter's failure and continued marking RX rings valid and enabling LRO. This could leave HW LRO active without a valid configured LAN destination.

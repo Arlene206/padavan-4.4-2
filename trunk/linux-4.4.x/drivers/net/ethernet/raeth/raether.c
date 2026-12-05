@@ -2791,17 +2791,21 @@ void raeth_init_pseudo(struct END_DEVICE *p_ad, struct net_device *net_dev)
 	}
 }
 
-void fe_set_sw_lro_my_ip(char *lan_ip_addr)
+int fe_set_sw_lro_my_ip(char *lan_ip_addr)
 {
-	if (str_to_ip(&lan_ip, lan_ip_addr) != 0) {
+	int err;
+
+	err = str_to_ip(&lan_ip, lan_ip_addr);
+	if (err) {
 		pr_err("%s: invalid LAN IPv4 address\n", __func__);
-		return;
+		return err;
 	}
 	lan_ip = htonl(lan_ip);
 	lro_para.lan_ip1 = lan_ip;
 
 	pr_info("[%s]lan_ip_addr = %s (lan_ip = 0x%x)\n",
 		__func__, lan_ip_addr, lan_ip);
+	return 0;
 }
 
 int ei_open(struct net_device *dev)
@@ -2867,8 +2871,11 @@ int ei_open(struct net_device *dev)
 		}
 	}
 
-	if (ei_local->features & FE_SW_LRO)
-		fe_set_sw_lro_my_ip(ei_local->lan_ip4_addr);
+	if (ei_local->features & FE_SW_LRO) {
+		err = fe_set_sw_lro_my_ip(ei_local->lan_ip4_addr);
+		if (err)
+			goto fail_open;
+	}
 
 #if defined (CONFIG_RAETH_ESW_CONTROL)
 	err = esw_ioctl_init_post();
@@ -3357,12 +3364,14 @@ phy_dump_done:
 		spin_lock_irq(&ei_local->page_lock);
 		if (ret != 0)
 			break;
+		if (ei_local->features & FE_SW_LRO) {
+			ret = fe_set_sw_lro_my_ip(ip_tmp);
+			if (ret != 0)
+				break;
+		}
 		strlcpy(ei_local->lan_ip4_addr, ip_tmp,
 			sizeof(ei_local->lan_ip4_addr));
 		pr_info("RAETH_SET_LAN_IP: %s\n", ei_local->lan_ip4_addr);
-
-		if (ei_local->features & FE_SW_LRO)
-			fe_set_sw_lro_my_ip(ei_local->lan_ip4_addr);
 
 		if (ei_local->features & FE_HW_LRO)
 			fe_set_hw_lro_my_ip(ei_local->lan_ip4_addr);

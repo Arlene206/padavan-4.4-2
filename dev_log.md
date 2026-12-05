@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Propagate invalid SW-LRO LAN identity instead of opening the interface
+
+- A follow-up found the same fail-closed gap in software LRO: the setter rejected malformed addresses but returned void, so `ei_open()` continued opening the interface with stale LRO state. The LAN-IP ioctl also previously published the new string before calling the setter.
+- The setter now returns the parse status. `ei_open()` routes failures through its existing `fail_open` teardown; the ioctl applies the validated temporary string first and publishes it only after the SW-LRO update succeeds. This preserves the previous configured value on a setter failure.
+- Switch CLI source contracts now pin both error-propagation paths and the rollback ordering. Exact-head validation is pending.
+
 ## 2026-12-05 UTC — Reject invalid boot LAN identity before HW-LRO ring setup
 
 - Follow-up review found that the guarded HW-LRO address setter returned early on malformed LAN IP, but auto-learn startup still continued to configure and enable LRO rings. That left an incomplete destination-address configuration while reporting initialization success.

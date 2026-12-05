@@ -1864,6 +1864,17 @@ jobs:
           assert "if (str_to_ip(&lan_ip, lan_ip_addr) != 0)" in sw_lro_setter
           assert sw_lro_setter.index("str_to_ip(") < sw_lro_setter.index("lan_ip = htonl(lan_ip)")
           assert "invalid LAN IPv4 address" in sw_lro_setter and "return;" in sw_lro_setter
+          assert "int fe_set_sw_lro_my_ip(" in driver
+          assert "return err;" in sw_lro_setter and "return 0;" in sw_lro_setter
+          sw_lro_open = function_body(driver, "int ei_open(")
+          sw_open_call = sw_lro_open.index("err = fe_set_sw_lro_my_ip(ei_local->lan_ip4_addr)")
+          sw_open_failure = sw_lro_open.index("if (err)", sw_open_call)
+          sw_open_rollback = sw_lro_open.index("goto fail_open;", sw_open_failure)
+          sw_open_forward = sw_lro_open.index("forward_config(dev)")
+          assert sw_open_call < sw_open_failure < sw_open_rollback < sw_open_forward
+          lan_sw_call = lan_handler.index("ret = fe_set_sw_lro_my_ip(ip_tmp)", validate_fail)
+          lan_sw_failure = lan_handler.index("if (ret != 0)", lan_sw_call)
+          assert validate_fail < lan_sw_call < lan_sw_failure < bounded_copy
           assert "if (str_to_ip(&lan_ip, lan_ip_addr) != 0)" in hw_lro_setter
           assert hw_lro_setter.index("str_to_ip(") < hw_lro_setter.index("sys_reg_write(LRO_RX_RING0_DIP_DW0")
           assert "invalid LAN IPv4 address" in hw_lro_setter and "return;" in hw_lro_setter
