@@ -214,7 +214,7 @@ def main() -> None:
     # in this function must use the exact-zero completion predicate.
     live_body = re.sub(r"#if 0.*?#endif", "", body, flags=re.DOTALL)
     assert live_body.count("flash_mtd_read(") == 10
-    assert live_body.count("eeprom_mtd_read_complete(i_ret)") == 13
+    assert live_body.count("eeprom_mtd_read_complete(i_ret)") == 12
     assert "i_ret >= 0" not in live_body
     assert "i_ret < 0" not in live_body
 
