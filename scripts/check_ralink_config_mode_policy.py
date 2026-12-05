@@ -69,7 +69,13 @@ def main() -> None:
         "gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)",
     )
     generator_compact = "".join(generator.split())
-    assert "calc_phy_mode(auth_snapshot.gmode,is_aband)" in generator_compact
+    snapshot_call = "auth_snapshot_status=ralink_config_auth_snapshot_status(is_aband,&auth_snapshot)"
+    phy_mode_call = "i_phy_mode=calc_phy_mode(auth_snapshot.gmode,is_aband)"
+    snapshot_failure_gate = "if(auth_snapshot_status!=0)"
+    assert snapshot_call in generator_compact
+    assert phy_mode_call in generator_compact
+    assert snapshot_failure_gate in generator_compact
+    assert generator_compact.index(snapshot_call) < generator_compact.index(snapshot_failure_gate) < generator_compact.index(phy_mode_call)
     assert 'nvram_wlan_get_int(is_aband,"gmode")' not in generator_compact
 
     two_ghz_region = generator.index("//CountryRegion")

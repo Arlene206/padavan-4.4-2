@@ -1416,8 +1416,6 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	if (i_stream_tx == 0 || i_stream_rx == 0)
 		return 1; // this band is not supported
 
-	i_phy_mode = calc_phy_mode(auth_snapshot.gmode, is_aband);
-
 	auth_snapshot_status = ralink_config_auth_snapshot_status(
 		is_aband, &auth_snapshot);
 	if (auth_snapshot_status != 0) {
@@ -1428,6 +1426,7 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 		return -1;
 	}
 
+	i_phy_mode = calc_phy_mode(auth_snapshot.gmode, is_aband);
 	i_mode_x = auth_snapshot.mode_x;
 
 	if (ralink_config_open_atomic(dat_file, temp_path, sizeof(temp_path), &fp) < 0)
