@@ -54,7 +54,6 @@ ordered = (
     "PROCESS_PRESENCE_START_NOTIFY",
     "OpenVPN client is already running; leaving its credentials and configuration untouched",
     "PROCESS_PRESENCE_START_NEW",
-    "free(config.pppd_options)",
     "return start_openvpn_client()",
     "vpn_client_clear_runtime_state_status()",
     'eval("/usr/sbin/pppd", "file", vpnc_opt)',
@@ -73,8 +72,18 @@ assert "process_presence_start_action_for_state(openvpn_state)" in openvpn_start
 assert "PROCESS_PRESENCE_START_NOTIFY" in openvpn_start
 assert "PROCESS_PRESENCE_START_ABORT" not in openvpn_start
 assert "cannot verify OpenVPN client process identity; refusing duplicate startup" in openvpn_start
-assert openvpn_start.index("free(config.pppd_options)") < openvpn_start.index(
+openvpn_branch = openvpn_start[:openvpn_start.index("#endif")]
+notify_branch = openvpn_branch[
+    openvpn_branch.index("if (openvpn_action == PROCESS_PRESENCE_START_NOTIFY)") :
+    openvpn_branch.index("if (openvpn_action !=")]
+abort_branch = openvpn_branch[
+    openvpn_branch.index("if (openvpn_action !=") :
+    openvpn_branch.index("free(config.pppd_options);\n\t\treturn start_openvpn_client()")]
+assert "free(config.pppd_options)" in notify_branch
+assert "free(config.pppd_options)" in abort_branch
+assert openvpn_branch.rfind("free(config.pppd_options)") < openvpn_branch.index(
     "return start_openvpn_client()")
+assert "test_openvpn_running_identity_never_requests_a_second_launch" in process_start_test
 
 assert "pppd did not reach confirmed running state" in start
 assert "test_openvpn_running_identity_never_requests_a_second_launch" in process_start_test
@@ -98,7 +107,6 @@ for marker in (
     "test_invalid_rollback_arguments_fail_without_invoking_cleanup",
     "test_route_lease_preflight_only_replays_for_absent_session",
     "test_route_lease_preflight_combines_all_ppp_owners",
-    "test_openvpn_running_identity_never_requests_a_second_launch",
 ):
     assert marker in test, "missing pppd readiness regression: " + marker
 
