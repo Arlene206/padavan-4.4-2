@@ -492,6 +492,10 @@ bridge_neighbor = global_ipv6.index('"/proc/sys/net/ipv6/neigh/%s/gc_stale_time"
 assert bridge_probe < bridge_error < bridge_aggregate < bridge_neighbor
 assert "is_interface_exist(" not in global_ipv6
 
+for name in ("clear_if_addr6", "clear_if_route6", "clear_if_neigh6"):
+    assert f"int\\n{name}(char *ifname)" in net6
+    assert f"int\\nint {name}(char *ifname)" not in net6
+
 for signature, command in (
     ("int clear_if_addr6(char *ifname)", '"addr", "flush"'),
     ("int clear_if_route6(char *ifname)", '"route", "flush"'),

@@ -223,7 +223,7 @@ int control_if_ipv6_privacy(const char *ifname, int enable)
 }
 
 int
-int clear_if_addr6(char *ifname)
+clear_if_addr6(char *ifname)
 {
 	int present, probe_status;
 
@@ -243,7 +243,7 @@ int clear_if_addr6(char *ifname)
 }
 
 int
-int clear_if_route6(char *ifname)
+clear_if_route6(char *ifname)
 {
 	int present, probe_status;
 
@@ -263,7 +263,7 @@ int clear_if_route6(char *ifname)
 }
 
 int
-int clear_if_neigh6(char *ifname)
+clear_if_neigh6(char *ifname)
 {
 	int present, probe_status;
 
