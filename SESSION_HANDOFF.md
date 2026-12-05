@@ -1,28 +1,38 @@
-# Current handoff — 2026-12-05 UTC (MTK ESW VLAN snapshot failure outputs)
+# Current handoff — 2026-12-05 UTC (RAETH IRQ, MIB and ring diagnostics)
 
-## Current repository state
+## Repository state
+- Main at handoff: `9eba3bb4ce3a6c717b0fa77e8edce90190ed8b64`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; do not update it).
+- Continue on main only. Since the PHY identity baseline `e43777b195884e220adbd899286e80d0683475d2`, this session added the following focused fixes:
+  - `75ba7ff0f316ba30057ba5ca826d50d13861704b`, `3edfd7e27c1ceaa3dfee7986187c9827d87b0b26`, `2a51422cfd6e2469fb384cfe2eec9743e82bc1d9`: preserve signed `platform_get_irq()` errors, correct IRQ lookup/cleanup and exercise `-EPROBE_DEFER`; synchronize the static source checker.
+  - `7622c8299171030af3122fdaeb158c9c27ebb7cb`, `ad8a32cc8d04e2d7bd524f870c53f522c773a5c4`: only track/request RSS irq3 when the active NAPI branch actually requests it; TX/RX mode takes precedence over RX-only mode.
+  - `220dba51b476049b568585f624da34cfd5c7a45b`, `19563fcc2a89e52387aaf8a8c13cf2afa43ab6c2`: make WAN rtnl packet/byte statistics use a complete checked MIB snapshot and 64-bit good-frame totals; verify both read stages fail closed before publishing stats.
+  - `bd7c14750294bad3e5048774a0b2ebd446dbd8ab`: guard the software-LRO average against zero/negative flush counts.
+  - `c5a9531e324085095db06f8379bef7f6ee94a2ff`, `f94eade21c931998e66dd14f1d00c5a5abb1cab9`: correctly distinguish RX ring empty/full when CALC equals DRX; scope the source checker to the RX branch to avoid matching valid TX assignments.
+  - `9eba3bb4ce3a6c717b0fa77e8edce90190ed8b64`: validate TX ring pointer/count/hardware indices before reading the descriptor; add empty/full, wrap, non-power-of-two and invalid-index policy tests.
+- Concurrent OpenVPN lease-identity work is also present on main (`7e229ffd3ea5ee4eaf74ac359af38def7dc009eb` and subsequent checker/test commits). Preserve those changes; do not revert other contributors' files.
 
-- Main before this slice: `e43777b195884e220adbd899286e80d0683475d2`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
-- External PHY identity source in `8ba6cc4a860cc12a5571016148449b52f825ddc0` corrected the Marvell/VTSS detector's inverted MDIO status handling and GE1/GE2 address selection. It was subsequently hardened by `e43777b195884e220adbd899286e80d0683475d2` so a null read callback cannot leave a caller's stale `matches=1`. Exact-head Switch CLI / XY-C1 / NVRAM runs on e437: #47541643299 / #47541643300 / #47541643353; results need rechecking before next handoff.
-- Previous exact-source firmware L3 successes remain SHA-specific: XY-C1 #47538309025 for 7e362, #47539011261 for 66687, and #47539630542 for 1feb all passed Build, TRX verification and artifact upload. This does not assert those results for newer source. Physical-router L4 remains unverified.
-- RAETH PHY DT validation (def54/e544/f3) and external identity detection (8ba/4912/57e/e437) have been implemented; do not repeat those audits unless an exact-head red run requires it.
+## Exact-head validation
+- For `9eba3bb4ce3a6c717b0fa77e8edce90190ed8b64`:
+  - Switch CLI `#47545840912`: **PASS**. The RAETH platform IRQ, software-LRO zero-flush, RX ring usage, TX ring usage and MTK ESW PHY/MAC-table MDIO steps all completed successfully.
+  - Workflow size guard `#47545840941`: **PASS**.
+  - AI handoff contract `#47545840889`: **PASS**.
+  - XY-C1 firmware `#47545840948`: **PENDING** (cross-build job still running; Build, TRX verification and artifact upload had not completed at last check).
+  - NVRAM transaction-boundary audit `#47545840851`: **PENDING** (raw userland ioctl/kernel NVRAM caller audit still running).
+- The earlier RX-ring checker false positive on `c5a9531e...` was corrected in `f94eade...`; exact-head Switch CLI `#47545325196` passed. Do not report the earlier failed run as a product-code failure.
+- No physical-router test was performed. Physical L4 remains **NOT VERIFIED**; host policy tests and firmware artifacts do not establish live-router behavior.
 
-## Active MTK ESW VLAN snapshot issue
+## First actions for next session
+1. Poll XY-C1 `#47545840948` and NVRAM audit `#47545840851` to completion. Claim firmware L3 only if Build, TRX verification and upload all pass for the same source SHA `9eba3bb4ce3a6c717b0fa77e8edce90190ed8b64`.
+2. Continue from a distinct caller-backed defect in RAETH/MTK ESW or another networking subsystem; do not repeat the completed PHY identity, IRQ lookup, MIB snapshot, software-LRO, or RX/TX ring audits without a new failing signal.
+3. For a red exact-SHA workflow, inspect the first failed step and job log. Fix the implementation or source contract; do not weaken behavioral assertions to make CI green.
 
-- `mtk_esw_vlan_entry_snapshot()` clears both output words before starting, but the injected MDIO read callback can partially write its output pointer and then return an error. The VAWD1 failure branch previously returned with that partially written VAWD1 visible; the VAWD2 failure branch cleared VAWD1 but left a partial VAWD2 visible. Callers received an error and `entry_valid=0`, but the output tuple was not fully fail-closed.
-- Production now clears both VAWD1 and VAWD2 on either data-word read failure. The fake callback writes a sentinel before returning its configured error; tests assert the complete tuple and valid flag are zero for every failure stage, including positive legacy status normalized to `-EIO`.
-- Added an inline Switch workflow contract for both error branches and the partial-write regression. Structural edit checks passed; exact-head Actions still pending.
+## Commit and test discipline
+- Small logical commits; for multi-file slices create all blobs, one complete tree and one commit, then update main with `force:false` and `expected_sha`.
+- Re-fetch main immediately before each write because another contributor is actively committing.
+- Never force-push, rewrite history, or touch the frozen backup. PENDING is not PASS.
+- Preserve all historical handoff records below.
 
-## Exact first actions for next session
-
-1. Verify this snapshot output fix is live and inspect exact-head Switch CLI (GNU89/ASan/UBSan link-mode policy run and inline source contract).
-2. Poll the e437 exact run IDs above for external PHY and any dependent NVRAM/firmware statuses; do not claim L3 for e437 until Build, TRX verification and artifact upload all pass on that exact SHA.
-3. Continue from a distinct caller-backed network/switch defect only after current checks close.
-
-## Commit discipline
-
-- Main only; complete blobs → one tree → one commit → fast-forward using `force:false` and `expected_sha`.
-- Never rewrite history, force push, create branches/PRs, or modify the frozen backup. PENDING is not PASS. Preserve historical handoff records below.
 
 
 ---

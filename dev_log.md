@@ -1,3 +1,15 @@
+## 2026-12-05 UTC — Validate TX ring indices before proc descriptor reads
+
+- `get_ring_usage(mode=1)` trusted the TX_CTX/TX_DTX register values and indexed `txring[tx_ctx_idx]` in the equal-index path without checking the ring pointer, descriptor count, or either hardware index. Invalid/stale register values could make this proc diagnostic read outside the allocated descriptor ring.
+- Added `raeth_tx_ring_usage()` with count/index/output validation and explicit empty/full handling; the proc path checks the pointer and indices before reading DDONE. Regression cases cover a 100-entry non-power-of-two ring, wrapped and linear indices, equal-index empty/full, zero count, out-of-range indices, and a null output. Added push/PR path filters, sanitizer-backed GNU89 test step, and source-contract assertions.
+- Commit: `9eba3bb4ce3a6c717b0fa77e8edce90190ed8b64`. Exact-head Switch CLI #47545840912 PASS, including RAETH TX/RX ring, LRO and IRQ policy tests; workflow-size #47545840941 PASS; AI handoff contract #47545840889 PASS. XY-C1 #47545840948 and NVRAM audit #47545840851 remain PENDING at handoff.
+
+## 2026-12-05 UTC — Consolidate RAETH IRQ, statistics and diagnostic hardening
+
+- Since `e43777b195884e220adbd899286e80d0683475d2`, added the IRQ errno/deferred-probe and RSS irq3 request fixes (`75ba7ff`, `3edfd7e`, `2a51422`, `7622c82`, `ad8a32c`); checked WAN MIB snapshots and 64-bit good-frame totals (`220dba5`, `19563fc`); and fixed software-LRO zero-flush and RX ring empty/full accounting (`bd7c147`, `c5a9531`, `f94eade`).
+- The c5 Switch CLI run initially failed only because the new static checker searched the entire RX/TX function and matched a legitimate TX assignment. The checker was scoped to the RX branch in f94; exact-head Switch CLI #47545325196 subsequently passed.
+- On 9eba, Switch CLI #47545840912 passed all included host policy tests and source contracts. Current XY-C1 and NVRAM results remain pending; do not infer hardware validation from host tests.
+
 ## 2026-12-05 UTC — Clarify optional-interface disconnect assertion
 
 - Cleaned the OpenVPN callback-policy regression to assert the expected truth value directly instead of relying on a double-negation comparison. Behavior is unchanged; this test-source commit also triggers the VPN stability workflow so the latest whitespace-insensitive checker can run against the production/test slice.
