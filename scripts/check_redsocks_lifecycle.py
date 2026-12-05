@@ -69,7 +69,9 @@ require('stat_fields[19]' in stat_identity and 'readlink -f "$BINARY_PATH"' in i
         identity.count('redsocks_read_stat_identity "$pid"') == 3 and
         identity.index('final_exe=$(readlink "$RED_SOCKS_PROC_ROOT/$pid/exe"') <
             identity.rindex('redsocks_read_stat_identity "$pid"') and
+        '[ "$actual_exe" = "$expected_exe (deleted)" ] || return 2' in identity and
         '[ "$final_exe" = "$actual_exe" ] || return 2' in identity and
+        "final_exe" in identity.splitlines()[0] and
         'redsocks_stat_start_time' in identity and 'return 2' in identity,
         "process identity must revalidate executable across execve and bracket its final read with a third stat generation check")
 require('redsocks_target_start[$pid]' in signal_snapshot and
@@ -160,6 +162,7 @@ for marker in ("non-sticky Redsocks marker parent", "dangling Redsocks set-marke
                "UNKNOWN startup inventory", "startup sleep failure",
                "launcher status was changed", "generated-config detached startup",
                "PID reuse between TERM and KILL", "same-comm foreign executable",
+               "Redsocks accepts exact configured executable path after unlink for safe stop",
                "Redsocks revalidates executable path after start-time check to reject execve races",
                "exclusive staging reservation rejects symlinks",
                "atomic config publication refuses destination symlink races"):

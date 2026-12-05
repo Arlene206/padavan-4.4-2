@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Preserve Redsocks identity after binary unlink
+
+- Redsocks compared `/proc/PID/exe` only with `readlink -f BINARY_PATH`. During atomic package replacement, an old daemon can continue executing the configured image after its pathname is unlinked; Linux exposes the procfs executable path with the exact ` (deleted)` suffix. The old check returned UNKNOWN and blocked safe stop/replacement even though the path still identified the configured image.
+- Accept only the exact canonical path plus kernel suffix, continue requiring both executable reads and all three PID-generation reads to match, and keep the final readlink in function-local scope. Added a file-backed regression proving the deleted-image daemon receives only identity-bound TERM and reaches ABSENT; foreign executable still fails closed.
+- Exact Redsocks lifecycle Action and XY-C1 build required; no hardware result claimed.
 ## 2026-12-05 UTC — Preserve procfs stat errors during cmdline disappearance checks
 
 - The initial cmdline read, the intermediate argv verification read and the final argv recheck all use a stat fallback when cmdline returns ENOENT/ESRCH. The inline logic mapped only confirmed stat disappearance to ABSENT, but discarded any other fallback stat error (for example EACCES) and surfaced the original cmdline ENOENT. That violated the process identity API's precise-error contract.

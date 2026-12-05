@@ -36,8 +36,11 @@ sync_test_proc() {
       mkdir -p "$TEST_PROC_ROOT/12345"
       printf '%s\n' "12345 (redsocks) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 $start_time" > "$TEST_PROC_ROOT/12345/stat"
       rm -f "$TEST_PROC_ROOT/12345/exe"
-      exe_target="$BINARY_PATH"
-      [[ "${TEST_EXE_MODE:-valid}" == valid ]] || exe_target="$TEST_TMP/not-redsocks"
+      case "${TEST_EXE_MODE:-valid}" in
+        valid) exe_target="$BINARY_PATH" ;;
+        deleted) exe_target="$BINARY_PATH (deleted)" ;;
+        *) exe_target="$TEST_TMP/not-redsocks" ;;
+      esac
       ln -s "$exe_target" "$TEST_PROC_ROOT/12345/exe"
       ;;
     *) rm -rf "$TEST_PROC_ROOT/12345" ;;
@@ -230,6 +233,16 @@ export TEST_EXE_MODE
 if func_stop; then fail "same-comm foreign executable was accepted"; fi
 [[ ! -s "$TEST_SIGNALS" ]] || fail "foreign executable received a signal"
 echo "Redsocks refuses same-comm foreign executable: PASS"
+
+# An old daemon may retain the configured image after an atomic package update unlinks it.
+# Accept only the kernel exact deleted suffix so the old process remains safely stoppable.
+reset running
+TEST_EXE_MODE=deleted
+export TEST_EXE_MODE
+if ! func_stop; then fail "configured Redsocks daemon with deleted executable path was rejected"; fi
+[[ "$(cat "$TEST_SIGNALS")" == "-TERM 12345" ]] || fail "deleted configured executable did not receive identity-bound TERM"
+[[ "$(cat "$TEST_STATE")" == absent ]] || fail "deleted configured executable was not observed stopped"
+echo "Redsocks accepts exact configured executable path after unlink for safe stop: PASS"
 
 # execve() preserves PID start_time. A path change between the initial and
 # final executable reads must make identity UNKNOWN and block every signal.

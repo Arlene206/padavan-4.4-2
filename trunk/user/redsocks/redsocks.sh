@@ -65,7 +65,7 @@ redsocks_read_stat_identity()
 
 redsocks_read_identity()
 {
-	local pid="$1" expected_exe actual_exe first_comm first_state first_start status
+	local pid="$1" expected_exe actual_exe final_exe first_comm first_state first_start status
 	redsocks_read_stat_identity "$pid"
 	status=$?
 	[ "$status" -eq 0 ] || return "$status"
@@ -79,7 +79,8 @@ redsocks_read_identity()
 		[ -d "$RED_SOCKS_PROC_ROOT/$pid" ] && return 2
 		return 1
 	}
-	[ "$actual_exe" = "$expected_exe" ] || return 2
+	[ "$actual_exe" = "$expected_exe" ] ||
+		[ "$actual_exe" = "$expected_exe (deleted)" ] || return 2
 	# stat and exe are separate procfs reads. Reject a PID recycled while
 	# collecting identity instead of combining metadata from two processes.
 	redsocks_read_stat_identity "$pid"
