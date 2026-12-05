@@ -503,7 +503,7 @@ jobs:
               restart_body = function_body(services, "restart_" + name + "(void)")
               compact_restart = "".join(restart_body.split())
               read_call = (
-                  'service_enabled_mode_status("' + service_name + '","' +
+                  'service_enabled_mode_status("' + service_name.replace(" ", "") + '","' +
                   enable_key + '",&enabled);'
               )
               action = 'returneval("' + script_path + '",enabled?"restart":"stop");'
