@@ -13,8 +13,15 @@ static int
 test_sixteen_bit_indirect_register_boundaries(void)
 {
 	CHECK(mii_mgr_indirect_register_status(0U) == 0);
-	CHECK(mii_mgr_indirect_register_status(31U) == 0);
-	CHECK(mii_mgr_indirect_register_status(0xffffU) == 0);
+	CHECK(mii_mgr_indirect_register_status(4U) == 0);
+	CHECK(mii_mgr_indirect_register_status(0xfffcU) == 0);
+	/* Low bits are discarded by the hardware selector and must never alias. */
+	CHECK(mii_mgr_indirect_register_status(1U) == -EINVAL);
+	CHECK(mii_mgr_indirect_register_status(31U) == -EINVAL);
+	CHECK(mii_mgr_indirect_register_status(0x1235U) == -EINVAL);
+	CHECK(mii_mgr_indirect_register_status(0xfffdU) == -EINVAL);
+	CHECK(mii_mgr_indirect_register_status(0xfffeU) == -EINVAL);
+	CHECK(mii_mgr_indirect_register_status(0xffffU) == -EINVAL);
 	CHECK(mii_mgr_indirect_register_status(0x10000U) == -EINVAL);
 	CHECK(mii_mgr_indirect_register_status(0xffffffffU) == -EINVAL);
 	return 0;

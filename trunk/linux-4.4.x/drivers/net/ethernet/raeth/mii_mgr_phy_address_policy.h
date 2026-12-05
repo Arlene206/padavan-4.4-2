@@ -19,10 +19,16 @@ mii_mgr_phy_address_status(unsigned int phy_addr)
 	return phy_addr <= RAETH_MII_PHY_ADDRESS_MAX ? 0 : -EINVAL;
 }
 
+/*
+ * These indirect MMD windows expose 32-bit byte-addressed registers. The
+ * page/data selector uses bits [15:2], so accepting low-bit noise would
+ * silently alias an unaligned request to a different register.
+ */
 static inline int
 mii_mgr_indirect_register_status(unsigned int phy_register)
 {
-	return phy_register <= RAETH_MII_INDIRECT_REGISTER_MAX ? 0 : -EINVAL;
+	return phy_register <= RAETH_MII_INDIRECT_REGISTER_MAX &&
+	       (phy_register & 0x3U) == 0U ? 0 : -EINVAL;
 }
 
 static inline int

@@ -8,6 +8,8 @@ RAETH = ROOT / "trunk/linux-4.4.x/drivers/net/ethernet/raeth"
 SOURCE = (RAETH / "mii_mgr.c").read_text()
 POLICY = (RAETH / "mii_mgr_indirect_policy.h").read_text()
 TEST = (RAETH / "tests/mii_mgr_indirect_policy.c").read_text()
+PHY_ADDRESS_POLICY = (RAETH / "mii_mgr_phy_address_policy.h").read_text()
+PHY_ADDRESS_TEST = (RAETH / "tests/mii_mgr_phy_address_policy.c").read_text()
 WORKFLOW = (ROOT / ".github/workflows/switch-cli-stability.yml").read_text()
 
 
@@ -71,6 +73,12 @@ assert "mii_mgr_indirect_locked_read" in read_public
 assert "mii_mgr_indirect_locked_write" in write_public
 assert "0x1fU" in POLICY and "0x10U" in POLICY
 assert POLICY.index("0x1fU") < POLICY.index("(phy_register >> 2)") < POLICY.index("0x10U")
+# Indirect register addresses are 32-bit byte offsets. The page/data selector
+# drops the low two bits, so rejecting unaligned input prevents silent aliases.
+assert "(phy_register & 0x3U) == 0U" in PHY_ADDRESS_POLICY
+assert "mii_mgr_indirect_register_status(0x1235U) == -EINVAL" in PHY_ADDRESS_TEST
+assert "mii_mgr_indirect_register_status(0xfffcU) == 0" in PHY_ADDRESS_TEST
+assert "mii_mgr_indirect_register_status(0xffffU) == -EINVAL" in PHY_ADDRESS_TEST
 for signature in ("u32 mii_mgr_read_cl45(", "u32 mii_mgr_write_cl45("):
     body = function_body(SOURCE, signature)
     lock_at = body.index("spin_lock_irqsave(&ei_local->mdio_lock")
