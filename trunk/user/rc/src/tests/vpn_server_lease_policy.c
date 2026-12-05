@@ -280,6 +280,39 @@ test_vpn_server_peer_name_validation(void)
 	assert(!vpn_server_lease_peer_name_valid(with_control));
 }
 
+static void
+test_vpn_server_peer_identity_round_trip(void)
+{
+	static const char peer[] = "Alice Smith";
+	static const char leading_space_peer[] = " Alice Smith";
+	static const char trailing_space_peer[] = "Alice Smith ";
+	char line[VPN_SERVER_LEASE_LINE_SIZE];
+	struct vpn_server_lease_record record;
+	int length;
+
+	length = snprintf(line, sizeof(line), "ppp10 10.0.0.1 10.0.0.2 %s\n", peer);
+	assert(length > 0 && (size_t)length < sizeof(line));
+	assert(vpn_server_lease_parse_record(line, (size_t)length, &record) == 0);
+	assert(strcmp(record.peer_name, peer) == 0);
+
+	/*
+	 * The legacy row parser skips separator spaces after the remote address.
+	 * The callback must reject a PEERNAME that would be changed by this parse.
+	 */
+	length = snprintf(line, sizeof(line), "ppp10 10.0.0.1 10.0.0.2 %s\n",
+			  leading_space_peer);
+	assert(length > 0 && (size_t)length < sizeof(line));
+	assert(vpn_server_lease_parse_record(line, (size_t)length, &record) == 0);
+	assert(strcmp(record.peer_name, leading_space_peer) != 0);
+	assert(!vpn_server_lease_peer_name_valid(leading_space_peer));
+
+	length = snprintf(line, sizeof(line), "ppp10 10.0.0.1 10.0.0.2 %s\n",
+			  trailing_space_peer);
+	assert(length > 0 && (size_t)length < sizeof(line));
+	assert(vpn_server_lease_parse_record(line, (size_t)length, &record) != 0);
+	assert(!vpn_server_lease_peer_name_valid(trailing_space_peer));
+}
+
 int
 main(void)
 {
@@ -306,6 +339,7 @@ main(void)
 	test_lease_record_count_limit_is_fail_closed();
 	test_replayed_lease_record_is_idempotent_and_conflicts_fail_closed();
 	test_vpn_server_peer_name_validation();
+	test_vpn_server_peer_identity_round_trip();
 	test_lease_line_read_retries_eintr_and_preserves_bounded_progress();
 	test_lease_line_read_eintr_budget_is_bounded();
 	test_pppd_child_wait_requires_stop_owner_replay();

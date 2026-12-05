@@ -2203,6 +2203,10 @@ require("peer_name[0] == ' '" in lease_policy and
         'vpn_server_lease_peer_name_valid(" Alice")' in lease_policy_test and
         'vpn_server_lease_peer_name_valid("Alice ")' in lease_policy_test,
         "VPN peer names must reject unrepresentable leading/trailing spaces")
+require("test_vpn_server_peer_identity_round_trip" in lease_policy_test and
+        "test_vpn_server_peer_identity_round_trip();" in lease_policy_test and
+        "strcmp(record.peer_name, leading_space_peer) != 0" in lease_policy_test,
+        "VPN peer-name lease serialization round-trip regression missing")
 up_callback=body(vpn,"ipup_vpns_main(int argc, char **argv)")
 ordered(up_callback,[
     "vpn_server_lease_peer_name_valid(peer_name)",
