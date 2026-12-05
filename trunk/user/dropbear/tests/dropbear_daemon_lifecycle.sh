@@ -72,6 +72,10 @@ DROPBEAR_TEST_KEY_PATH="$DROPBEAR_TEST_KEY_DIR/host_key"
 DROPBEAR_TEST_KEY_OWNER=$(id -u)
 DROPBEAR_TEST_KEY_STAT_FAIL=0
 DROPBEAR_TEST_KEY_METADATA=
+DROPBEAR_TEST_REUSE_PID=
+DROPBEAR_TEST_REUSE_CALL=0
+DROPBEAR_TEST_REUSE_COUNT=0
+DROPBEAR_TEST_REUSE_START=
 TEST_REAL_STAT=$(command -v stat) || {
 	echo "host stat utility is required for the Dropbear fixture" >&2
 	exit 1
@@ -87,6 +91,19 @@ stat()
 			printf '%s:%s\n' "$DROPBEAR_TEST_KEY_OWNER" "$actual_links"
 		fi
 		return 0
+	fi
+	if [ "$1" = "-L" ] && [ "$2" = "-c" ] && [ "$3" = "%d:%i" ] &&
+	   [ -n "$DROPBEAR_TEST_REUSE_PID" ] &&
+	   [ "$4" = "$TEST_PROC_ROOT/$DROPBEAR_TEST_REUSE_PID/exe" ]; then
+		DROPBEAR_TEST_REUSE_COUNT=$((DROPBEAR_TEST_REUSE_COUNT + 1))
+		if [ "$DROPBEAR_TEST_REUSE_COUNT" -eq "$DROPBEAR_TEST_REUSE_CALL" ]; then
+			# Swap the PID before stat resolves /proc/PID/exe. The replacement
+			# deliberately uses the same binary inode but an unrelated comm.
+			printf '%s (unrelated) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 0 0 1 0 %s\\n' \
+				"$DROPBEAR_TEST_REUSE_PID" "$DROPBEAR_TEST_REUSE_START" \
+				> "$TEST_PROC_ROOT/$DROPBEAR_TEST_REUSE_PID/stat"
+			ln -sfn "$TEST_BIN" "$TEST_PROC_ROOT/$DROPBEAR_TEST_REUSE_PID/exe"
+		fi
 	fi
 	"$TEST_REAL_STAT" "$@"
 }
@@ -225,7 +242,7 @@ echo "Dropbear daemon-argument symlink/special/hard-link rejection: PASS"
 make_proc() {
   pid=$1; comm=$2; exe=$3; start=$4
   mkdir -p "$TEST_PROC_ROOT/$pid"
-  ln -s "$exe" "$TEST_PROC_ROOT/$pid/exe"
+  ln -sfn "$exe" "$TEST_PROC_ROOT/$pid/exe"
   # Linux /proc/PID/stat fields 3..22: state through starttime (20 tokens).
   printf '%s (%s) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 0 0 1 0 %s\n' "$pid" "$comm" "$start" > "$TEST_PROC_ROOT/$pid/stat"
 }
@@ -256,6 +273,25 @@ func_stop || fail "verified Dropbear did not stop"
 [ -d "$TEST_PROC_ROOT/102" ] || fail "comm-spoofed process was removed"
 [ "$TEST_KILLALL_CALLS" -eq 0 ] || fail "comm-only killall was called"
 echo "Dropbear executable identity and targeted TERM stop: PASS"
+
+# Snapshot an old Dropbear identity, then recycle its PID just before the
+# executable lookup during func_stop() validation. The new process has the
+# same executable inode but a different comm, so stale stat + new exe must fail.
+reset_state
+make_proc 701 dropbear "$TEST_BIN" 10001
+DROPBEAR_TEST_REUSE_PID=701
+DROPBEAR_TEST_REUSE_CALL=2
+DROPBEAR_TEST_REUSE_COUNT=0
+DROPBEAR_TEST_REUSE_START=10002
+func_stop || fail "stop did not complete after definite PID-generation mismatch"
+[ "$DROPBEAR_TEST_REUSE_COUNT" -eq 2 ] || fail "PID-reuse injection missed the saved-identity revalidation"
+[ ! -s "$TEST_SIGNALS" ] || fail "TERM/KILL was sent to the replacement process"
+case "$(cat "$TEST_PROC_ROOT/701/stat")" in
+  "701 (unrelated) "*) ;;
+  *) fail "PID-reuse fixture did not publish the replacement generation" ;;
+esac
+DROPBEAR_TEST_REUSE_PID=
+echo "Dropbear process metadata remains bound to one PID generation: PASS"
 
 reset_state
 make_proc 201 dropbear /bin/sleep 6001

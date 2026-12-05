@@ -1,38 +1,34 @@
-# Current handoff — 2026-12-05 UTC (SSHD checker signature and handoff history repair)
+# Current handoff — 2026-12-05 UTC (Dropbear PID-generation snapshot)
 
 ## Repository state
 
-- Repository `Arlene206/padavan-4.4-2`; parent main before this correction: `4d288cf653ff9557a603ba9dfa587b977eb2d729`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
-- Startup recovery is complete. No local compiler/checkout was available; exact GitHub Actions are the validation source.
+- Repository `Arlene206/padavan-4.4-2`; parent main before this fix: `b961ae4dc8d4805b8a2d91f263096af4a26b01fe`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched and read-only.
+- No local checkout/compiler is available; use exact-source shell, process inventory and XY-C1 Actions.
 
-## SSH lifecycle serialization
+## Dropbear process identity race
 
-- Implementation commit `63b0f8d1783c95b2d9cf38cd9eacf2a0de08119b` adds descriptor-held POSIX lifecycle locking around public SSH start/stop/restart, using unlocked helpers for nested rollback/restart operations.
-- Exact SSHD lifecycle/lock workflow #47527501117 passed, including the compiled ASan/UBSan path-integrity and cross-process serialization test.
-- Checker sync `4d288cf653ff9557a603ba9dfa587b977eb2d729` still failed:
-  - Firewall Startup #47527799000: modem checker used a literal backslash-n function signature at `restart_sshd`.
-  - Process lifecycle #47527799016: SSH firewall checker used over-escaped public wrapper signatures.
-  - AI handoff #47527798991: `dev_log.md` had accidentally been replaced by a single entry; recovered full root history from parent `63b0f8d...` (88 complete entries) and prepend the correction.
-  - XY-C1 #47527799021 failed at the same modem checker before firmware Build/TRX/artifact; this was not a compiler/build result.
-- This correction uses stable bare function-name lookups in the two checker scripts and restores the root log. Exact new head runs remain to be checked.
+- Found a PID-reuse TOCTOU in `dropbear_process_identity_matches()`: it read `/proc/PID/stat` (comm/starttime) and then separately resolved `/proc/PID/exe`. A PID could be recycled by a different process running the same Dropbear executable between those calls; stale comm/starttime plus the replacement executable inode could pass and direct TERM/KILL at the replacement.
+- This fix factors strict proc-stat parsing into `dropbear_process_stat_identity_read()`, samples the complete live Dropbear process identity before and after executable inode lookup, and only accepts matching starttimes. Missing/malformed procfs remains UNKNOWN; a definite generation or comm mismatch is rejected.
+- Regression injects a same-executable PID replacement immediately before the second `stat -L` lookup while `func_stop()` revalidates the saved PID/starttime. It asserts the replacement comm is observed and no signal is sent.
+- Exact Dropbear lifecycle and broader Process/AI/XY-C1 checks are pending on the resulting source SHA. Do not report firmware L3 until Build XY-C1, TRX verification and artifact upload all pass.
 
-## Other verified work
+## Latest exact validation before this slice
 
-- FRP PID-generation fix plus procfs fixture correction `2f18561361dd83e5e9cb0eaa08d36d9945228cd2`: FRP lifecycle #47526486735, Process inventory #47526486708, AI handoff #47526486687 and XY-C1 #47526272638 passed.
-- IAPP stale-lock writer fix `e53d91194d77b3898ec741e351d55348fd104e1f`: exact IAPP lifecycle #47526055547 passed. IAPP firewall rollback follow-up exact IAPP #47527026375 passed.
-- No physical-router/hardware test has been performed. L4 remains NOT VERIFIED.
+- Main `b961ae4dc8d4805b8a2d91f263096af4a26b01fe`: Process inventory/lifecycle #47528035020 PASS; AI handoff #47528035121 PASS. Firewall Startup #47528035064 needs final confirmation. XY-C1 #47528035026 was still building at last poll (Build XY-C1 active; TRX and artifact pending).
+- SSHD lifecycle lock workflow #47527501117 PASS including ASan/UBSan lock test.
+- FRP exact lifecycle #47526486735, Process inventory #47526486708, AI handoff #47526486687 and XY-C1 #47526272638 PASS on their respective exact source SHAs.
 
 ## First action for next session
 
-1. Check exact-head Firewall Startup, Process lifecycle and AI handoff after the checker/log repair; inspect and fix the first true failure.
-2. Check exact-head XY-C1; only report firmware L3 if Build XY-C1, TRX verification and artifact upload all pass.
-3. Continue another source-backed reliability task; keep backup read-only.
+1. Inspect exact-head Dropbear process identity regression and syntax; fix the first failing assertion without weakening the PID-reuse interleaving.
+2. Check Process inventory and AI handoff exact-head statuses; require XY-C1 Build/TRX/artifact before firmware L3.
+3. Continue a separate source-backed reliability defect; keep backup unchanged.
 
 ## Rules
 
-- Complete blobs → one tree → one commit → main fast-forward with `force:false` and `expected_sha`. Never force-push, branch, PR, or modify backup.
-- PENDING is not PASS. Preserve the full `dev_log.md` history and archive index/shards.
+- Blobs → one complete tree → one commit → main fast-forward with `force:false` and `expected_sha`; no force-push, branch/PR or backup mutation.
+- Preserve all root `dev_log.md` entries and archive shards. PENDING is not PASS. Physical-router L4 remains NOT VERIFIED.
 
 ---
 # Cross-session execution mandate

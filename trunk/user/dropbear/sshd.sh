@@ -65,17 +65,10 @@ func_storage_dir_prepare()
 }
 
 
-# Match a PID only when its procfs identity is complete and its executable is
-# the installed Dropbear binary. BusyBox pidof/killall use the short comm name,
-# which any process can spoof with PR_SET_NAME.
-dropbear_process_identity_matches()
+# Read one complete live Dropbear procfs generation. Return 0=verified,
+# 1=absent/definite mismatch, 2=UNKNOWN/incomplete procfs metadata.
+dropbear_process_stat_identity_read()
 {
-	dropbear_identity_pid="$1"
-	dropbear_identity_required_start="$2"
-	dropbear_identity_root="${DROPBEAR_PROC_ROOT:-/proc}"
-	case "$dropbear_identity_pid" in ''|0*|*[!0-9]*) return 1 ;; esac
-	dropbear_identity_dir="$dropbear_identity_root/$dropbear_identity_pid"
-	[ -d "$dropbear_identity_dir" ] || return 1
 	if IFS= read -r dropbear_identity_stat_line < "$dropbear_identity_dir/stat"; then
 		:
 	else
@@ -100,8 +93,28 @@ dropbear_process_identity_matches()
 	dropbear_identity_comm=${dropbear_identity_stat_line#*(}
 	dropbear_identity_comm=${dropbear_identity_comm%)*}
 	[ "$dropbear_identity_comm" = dropbear ] || return 1
+	return 0
+}
+
+# Match only when comm, start time, and executable all belong to one PID
+# generation. /proc/PID/stat and /proc/PID/exe are separate reads, so bracket
+# the executable lookup with two identical start-time snapshots.
+dropbear_process_identity_matches()
+{
+	dropbear_identity_pid="$1"
+	dropbear_identity_required_start="$2"
+	dropbear_identity_root="${DROPBEAR_PROC_ROOT:-/proc}"
+	case "$dropbear_identity_pid" in ''|0*|*[!0-9]*) return 1 ;; esac
+	dropbear_identity_dir="$dropbear_identity_root/$dropbear_identity_pid"
+	[ -d "$dropbear_identity_dir" ] || return 1
+	if dropbear_process_stat_identity_read; then
+		:
+	else
+		return $?
+	fi
+	dropbear_identity_start_before="$dropbear_identity_start_time"
 	if [ -n "$dropbear_identity_required_start" ] &&
-	   [ "$dropbear_identity_start_time" != "$dropbear_identity_required_start" ]; then
+	   [ "$dropbear_identity_start_before" != "$dropbear_identity_required_start" ]; then
 		return 1
 	fi
 	[ -n "$dropbear_expected_exe" ] || return 2
@@ -109,6 +122,12 @@ dropbear_process_identity_matches()
 		[ -d "$dropbear_identity_dir" ] && return 2
 		return 1
 	}
+	if dropbear_process_stat_identity_read; then
+		:
+	else
+		return $?
+	fi
+	[ "$dropbear_identity_start_before" = "$dropbear_identity_start_time" ] || return 1
 	[ "$dropbear_identity_actual_exe" = "$dropbear_expected_exe" ] || return 1
 	return 0
 }

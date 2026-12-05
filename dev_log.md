@@ -1,3 +1,12 @@
+## 2026-12-05 UTC — Bind Dropbear procfs metadata to one PID generation
+
+- Found a PID-reuse TOCTOU in `dropbear_process_identity_matches()`: it compared comm/starttime from one `/proc/PID/stat` read with an executable inode resolved later from `/proc/PID/exe`. A PID recycled to a different process running the same executable could pass the stale identity check and receive TERM/KILL.
+- Added a shared strict proc-stat identity reader and bracket executable inode resolution with before/after stat snapshots; starttime must remain identical and both snapshots must still describe a live `dropbear` process. UNKNOWN procfs still fails closed.
+- Added an interleaving regression: after inventory snapshots the old Dropbear PID, the second executable lookup replaces that PID with an unrelated comm running the same test binary. `func_stop()` must detect the generation change and send neither TERM nor KILL.
+- Parent Process inventory/lifecycle #47528035020 and AI handoff #47528035121 passed; XY-C1 #47528035026 was still at Build XY-C1, with TRX and artifact pending at the prior poll.
+
+---
+
 ## 2026-12-05 UTC — Repair SSHD checker signatures and restore complete dev log
 
 - Exact checker-sync SHA 4d288cf653ff9557a603ba9dfa587b977eb2d729 exposed two remaining checker implementation errors, not a daemon-code regression. Firewall Startup #47527799000 failed because the new modem checker encoded the C newline as a literal backslash-n; Process lifecycle #47527799016 failed because the SSH firewall checker used the same over-escaped signature in its public-wrapper assertions.
