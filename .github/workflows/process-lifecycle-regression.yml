@@ -993,9 +993,9 @@ jobs:
               assert case in test, "missing process-identity regression: " + case
           assert "verified_cmdline_length != cmdline_length" in source
           assert "memcmp(cmdline_snapshot, cmdline, cmdline_length) != 0" in source
-          identity_start = source.index("static enum process_presence\\nproc_read_identity(")
+          identity_start = source.index("proc_read_identity(const char *process_name")
           identity_body_start = source.index("{", identity_start)
-          identity_body_end = source.index("\\nenum process_presence\\nprocess_inventory_scan_with_ops", identity_body_start)
+          identity_body_end = source.index("process_inventory_scan_with_ops(", identity_body_start)
           identity_body = source[identity_body_start:identity_body_end]
           final_cmdline_read = identity_body.rindex(
               "ops->read_file(context, path, cmdline, sizeof(cmdline),"
