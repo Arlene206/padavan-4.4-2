@@ -161,10 +161,11 @@ TEST_UMASK_LOG="$TEST_DIR/umask.log"
 TEST_EXE_IDENTITY_MODE=valid
 TEST_PROCESS_UID_MODE=owner
 TEST_SECOND_PROCESS_UID_MODE=inherit
-TEST_SECOND_PROCESS_UID_READS=0
+TEST_PROCESS_UID_READS_FILE="$TEST_DIR/proc-uid-reads"
 TEST_PROC_STAT_MODE=valid
 TEST_PROC_STAT_READS_FILE="$TEST_DIR/proc-stat-reads"
 printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
+printf '0\n' > "$TEST_PROCESS_UID_READS_FILE"
 TEST_EXPECTED_UID=$(id -u)
 TEST_FOREIGN_UID=$((TEST_EXPECTED_UID + 1))
 export ALD_WORK_DIR TEST_UMASK_LOG
@@ -181,8 +182,13 @@ stat() {
       case "$TEST_SECOND_PROCESS_UID_MODE" in
         inherit) ;;
         foreign-after-first)
-          TEST_SECOND_PROCESS_UID_READS=$((TEST_SECOND_PROCESS_UID_READS + 1))
-          if [ "$TEST_SECOND_PROCESS_UID_READS" -eq 1 ]; then
+          test_uid_reads=$(command cat "$TEST_PROCESS_UID_READS_FILE") || return 1
+          case "$test_uid_reads" in
+            ''|*[!0-9]*) return 2 ;;
+          esac
+          test_uid_reads=$((test_uid_reads + 1))
+          printf '%s\n' "$test_uid_reads" > "$TEST_PROCESS_UID_READS_FILE" || return 1
+          if [ "$test_uid_reads" -eq 1 ]; then
             printf '%s\n' "$TEST_EXPECTED_UID"
           else
             printf '%s\n' "$TEST_FOREIGN_UID"
@@ -470,7 +476,7 @@ fi
 # A PID reused by a different owner during procfs inventory must be UNKNOWN.
 TEST_PROCESS_UID_MODE=foreign
 TEST_SECOND_PROCESS_UID_MODE=foreign-after-first
-TEST_SECOND_PROCESS_UID_READS=0
+printf '0\n' > "$TEST_PROCESS_UID_READS_FILE"
 TEST_SECOND_EXE_IDENTITY_MODE=valid
 TEST_PIDOF_MODE=false-negative
 if ald_process_state; then
@@ -479,14 +485,14 @@ if ald_process_state; then
 else
   TEST_STATE_STATUS=$?
 fi
-[ "$TEST_STATE_STATUS" -eq 2 ] && [ "$TEST_SECOND_PROCESS_UID_READS" -eq 2 ] || {
+[ "$TEST_STATE_STATUS" -eq 2 ] && [ "$(command cat "$TEST_PROCESS_UID_READS_FILE")" -eq 2 ] || {
   echo "FAIL: changed process owner was not rejected as UNKNOWN" >&2
   exit 1
 }
 echo "AliyunDrive procfs owner-change/PID-reuse regression: PASS"
 TEST_PROCESS_UID_MODE=owner
 TEST_SECOND_PROCESS_UID_MODE=inherit
-TEST_SECOND_PROCESS_UID_READS=0
+printf '0\n' > "$TEST_PROCESS_UID_READS_FILE"
 TEST_SECOND_EXE_IDENTITY_MODE=valid
 TEST_PIDOF_MODE=partial-success
 

@@ -289,6 +289,8 @@ require("TEST_PIDOF_MODE=partial-success" in test and
         "23456 (renamed-worker)" in test and
         "TEST_SECOND_EXE_IDENTITY_MODE=valid" in test and
         "TEST_SECOND_PROCESS_UID_MODE=foreign-after-first" in test and
+        'test_uid_reads=$(command cat "$TEST_PROCESS_UID_READS_FILE")' in test and
+        '"$TEST_PROCESS_UID_READS_FILE"' in test and
         "procfs owner change during PID generation validation" in test and
         "same-binary process with a renamed comm" in test and
         "TEST_ALLOW_SECOND_PID=1" in test and

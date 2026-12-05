@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Make AliyunDrive UID-race fixture survive command substitution
+
+- Exact AliyunDrive lifecycle #47559493139 on `aa7ab8188bf18fd260a922b265e6b6082a1b77aa` passed launcher syntax and bundled MIPSel QEMU compatibility, then the new owner-change regression was accepted unexpectedly. The production recheck is present; the test stub incremented a shell variable inside `$(stat ...)`, which runs in a subshell, so its counter reset on every UID lookup and both reads returned the initial owner.
+- Replaced that counter with a dedicated file under the test temp directory. The mocked `stat` records each lookup through `command cat` + file update, so the second process-owner read deterministically returns the foreign UID and the test verifies exactly two reads. Tightened the source-contract checker accordingly.
+- Exact AliyunDrive lifecycle and XY-C1 Build/TRX/artifact must rerun on the corrected SHA. No physical router validation is claimed.
+
 ## 2026-12-05 UTC — Revalidate procfs owner across PID-generation reads
 
 - Review of the comm-independent AliyunDrive fallback found a narrow PID-reuse race: it read `/proc/PID` ownership, then read starttime and executable identity twice, but did not re-read the directory UID. If a PID were recycled by a different UID between the first owner read and starttime, a same-inode executable owned by the new UID could enter the signal inventory.
