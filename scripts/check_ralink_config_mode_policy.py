@@ -83,6 +83,14 @@ def main() -> None:
     assert 'nvram_wlan_get_int(is_aband,"pmfsha256")' not in generator_compact
     assert "auth_snapshot.ht_bw" in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"HT_BW")' not in generator_compact
+    for field, key in (
+        ("wme", "wme"),
+        ("ht_amsdu", "HT_AMSDU"),
+        ("ht_80211kv", "HT_80211KV"),
+        ("ht_80211r", "HT_80211R"),
+    ):
+        assert f"auth_snapshot.{field}" in generator_compact
+        assert f'nvram_wlan_get_int(is_aband,"{key}")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"gmode")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"channel")' not in generator_compact
 
@@ -116,6 +124,22 @@ def main() -> None:
     pmf_sha256_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_pmfsha256":"rt_pmfsha256",0,&snapshot->pmf_sha256)'
     ht_bw_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_HT_BW":"rt_HT_BW",0,&snapshot->ht_bw)'
     ht_bw_validation = "ralink_config_ht_bw_status(snapshot->ht_bw,is_aband)"
+    boolean_reads = (
+        'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_wme":"rt_wme",0,&snapshot->wme)',
+        'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_HT_AMSDU":"rt_HT_AMSDU",0,&snapshot->ht_amsdu)',
+        'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_HT_80211KV":"rt_HT_80211KV",0,&snapshot->ht_80211kv)',
+        'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_HT_80211R":"rt_HT_80211R",0,&snapshot->ht_80211r)',
+    )
+    boolean_validations = (
+        "ralink_config_bool_value_status(snapshot->wme)",
+        "ralink_config_bool_value_status(snapshot->ht_amsdu)",
+        "ralink_config_bool_value_status(snapshot->ht_80211kv)",
+        "ralink_config_bool_value_status(snapshot->ht_80211r)",
+    )
+    for read in boolean_reads:
+        assert read in auth_snapshot_compact
+    for validation in boolean_validations:
+        assert validation in auth_snapshot_compact
     assert gmode_read in auth_snapshot_compact
     assert ht_bw_read in auth_snapshot_compact
     assert ht_bw_validation in auth_snapshot_compact

@@ -706,6 +706,10 @@ typedef struct {
 	int gmode;
 	int channel;
 	int ht_bw;
+	int wme;
+	int ht_amsdu;
+	int ht_80211kv;
+	int ht_80211r;
 	int pmf_required;
 	int pmf_sha256;
 	char auth_mode[RALINK_AUTH_SELECTOR_SIZE];
@@ -1183,6 +1187,30 @@ ralink_config_auth_snapshot_status(int is_aband,
 			0, &snapshot->ht_bw);
 	if (status == 0)
 		status = ralink_config_ht_bw_status(snapshot->ht_bw, is_aband);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_wme" : "rt_wme",
+			0, &snapshot->wme);
+	if (status == 0)
+		status = ralink_config_bool_value_status(snapshot->wme);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_HT_AMSDU" : "rt_HT_AMSDU",
+			0, &snapshot->ht_amsdu);
+	if (status == 0)
+		status = ralink_config_bool_value_status(snapshot->ht_amsdu);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_HT_80211KV" : "rt_HT_80211KV",
+			0, &snapshot->ht_80211kv);
+	if (status == 0)
+		status = ralink_config_bool_value_status(snapshot->ht_80211kv);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_HT_80211R" : "rt_HT_80211R",
+			0, &snapshot->ht_80211r);
+	if (status == 0)
+		status = ralink_config_bool_value_status(snapshot->ht_80211r);
 	if (status == 0)
 		status = ralink_config_snapshot_text(
 			&transaction, is_aband ? "wl_auth_mode" : "rt_auth_mode",
@@ -1752,7 +1780,7 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	fprintf(fp, "FreqDelta=%d\n", 0);
 
 	//WmmCapable (MBSSID used)
-	i_wmm = nvram_wlan_get_int(is_aband, "wme");
+	i_wmm = auth_snapshot.wme;
 	fprintf(fp, "WmmCapable=%d;%d\n", i_wmm, i_wmm);
 
 	fprintf(fp, "APAifsn=3;7;1;1\n");
@@ -2171,7 +2199,7 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	fprintf(fp, "HT_BADecline=%d\n", 0);
 
 	//HT_AMSDU
-	i_val = nvram_wlan_get_int(is_aband, "HT_AMSDU");
+	i_val = auth_snapshot.ht_amsdu;
 	fprintf(fp, "HT_AMSDU=%d;%d\n", i_val, i_val);
 
 	//HT_BAWinSize
@@ -2180,10 +2208,10 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	fprintf(fp, "HT_BAWinSize=%d\n", i_val);
 
 	//802.11KVR
-	i_val = nvram_wlan_get_int(is_aband, "HT_80211KV");
+	i_val = auth_snapshot.ht_80211kv;
 	fprintf(fp, "RRMEnable=%d;%d\n", i_val,i_val);
 	fprintf(fp, "WNMEnable=%d;%d\n", i_val,i_val);
-	i_val = nvram_wlan_get_int(is_aband, "HT_80211R");
+	i_val = auth_snapshot.ht_80211r;
 	#if defined (BOARD_MT7915_DBDC)
 	if (is_aband)
 	{fprintf(fp, "FtSupport=%d;%d\n",i_val);}
