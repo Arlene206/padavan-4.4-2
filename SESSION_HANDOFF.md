@@ -1,39 +1,38 @@
 # Cross-session execution mandate
 
-Continue autonomous main-only engineering with caller-backed fixes, focused regressions, complete-tree atomic commits and expected-SHA non-force updates. Preserve the frozen backup permanently. Do not repeat completed subsystem audits.
+Continue autonomous main-only engineering. Use small logical slices: inspect callers, fix confirmed source defects, add focused regressions, create a complete Git tree and one atomic commit, then check Actions by exact SHA. Use an expected-SHA, non-force fast-forward update. Never alter the frozen backup. Do not repeat completed subsystem audits or report speculative validation.
 
 ## Current repository state
 
-- Current main: `0f7513967575b1c164943cf596fb1533a3703cbf`. Latest product-source checkpoint: `95e3d3e480afa05aaeed5aafcc6ae0e8b996ee8a`; subsequent commits through main are test/workflow or continuity updates, not production-code changes. The frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must stay untouched.
-- Shadowsocks cold-boot integration: `start_services_once()` previously had no normal-boot call to `start_ss()` or the firmware-restore-compatible wrapper, even though the build installs the service and RC exposes its restart lifecycle. Added an `APP_SHADOWSOCKS`-guarded `start_ss_for_firmware_restore()` invocation, startup failure logging and first-error aggregation. This preserves the supported local-SOCKS-only case instead of treating an absent global node as fatal. Production commit: `95e3d3e480afa05aaeed5aafcc6ae0e8b996ee8a`.
-- Shadowsocks exact-host regression: `Shadowsocks proxy process lifecycle regression` #47495439691 PASS on current main `0f7513967575b1c164943cf596fb1533a3703cbf`. Shell syntax, start/shutdown status, DNSMasq directive cleanup, bounded process lifecycle, Adblock publication and source/ROMFS integration all PASS. Earlier failures #47494890209 and #47495314670 were stale source-contract formatting expectations; the production shell regressions passed, and the normalized source assertion is now green.
-- DDNS check repair: the implementation intentionally moved selector reads from the PID 1 notification branch into `restart_ddns()`, where AP mode and enable-state callbacks execute under one lifecycle lock. Both the WAN checker and DNSMasq workflow still expected the previous inline `nvram_get_checked()`/status branching. Updated them to verify the locked adapter, checked callbacks, RC result aggregation and existing no-side-effect-on-read-error C regression; also fixed the DNSMasq inline C-function extractor to skip forward declarations. Atomic test-only commit: `57630e3d845c02d2dcf7e6fd1ab8acc8f0f4567b`.
-- DDNS exact-head verification on `57630e3d845c02d2dcf7e6fd1ab8acc8f0f4567b`: DNSMasq lifecycle #47495375062 PASS; WAN route status #47495375069 PASS; AI handoff contract #47495375060 PASS; workflow file-size guard #47495375126 PASS. The earlier failures #47494890098 (WAN checker) and #47494890152 (DNSMasq inline checker) were stale assertions, not runtime DDNS regressions.
-- Exact production-source XY-C1 validation #47494890324 is running on `95e3d3e480afa05aaeed5aafcc6ae0e8b996ee8a`. At the last poll, Build XY-C1 was IN_PROGRESS and TRX verification/artifact upload were PENDING. The later main descendants modify only checks/continuity, so this run covers the current production source. Do not claim firmware L3 until Build, TRX verification and artifact upload all succeed on that run/SHA.
-- Physical router/hardware L4 remains NOT VERIFIED. No hardware test has been performed.
+- Main: `44ee322404db4348826bb262d6f702c5f940805c`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; leave it untouched.
+- This session's product-source slice is `b427fe656ae4e87d987da3cfe69b182fb5975ca2`: firewall startup now reads `fw_log_x` once and derives accept/drop/both flags from the same checked NVRAM snapshot. This avoids mixing independently-read values during a concurrent UI update. The pure policy preserves missing/unknown legacy defaults, keeps outputs unchanged on read errors, and has GNU89 regression cases.
+- Follow-up checker/workflow commits: `702b3a2eb287ffe7cd155629720b725862f99049` normalizes the multiline source assertion; `44ee322404db4348826bb262d6f702c5f940805c` updates the inline firewall workflow to enforce the single-snapshot contract. These are test/workflow-only descendants of the product source.
+- NVRAM checked-get output cleanup source `6f8625a2e7e25c0ac8288f3598f58b8a48924d9f` clears the returned cache pointer if final lock release turns an otherwise successful GET into an API failure. Its checker path-initialization follow-up is `9344a15de5cb172dc52833c40dad435733e02b5f`.
 
 ## Active task
 
-1. Poll XY-C1 #47494890324 on exact production-source SHA `95e3d3e480afa05aaeed5aafcc6ae0e8b996ee8a`; verify Build, TRX and artifact steps. If Build fails, inspect logs and fix the actual production-build issue; do not call an ancestor build equivalent.
-2. Proceed with a distinct, caller-backed defect from the active roadmap without re-auditing completed DDNS restart and Shadowsocks lifecycle slices. The DDNS locked-restart and Shadowsocks boot integration checks above are closed at L2.
-3. Keep the frozen backup unchanged and keep hardware L4 explicitly unverified.
+1. Poll XY-C1 firmware run #47496348021 for product source SHA `b427fe656ae4e87d987da3cfe69b182fb5975ca2`. Last observed state: run IN_PROGRESS; all prerequisite host/source steps passed; `Build XY-C1` was IN_PROGRESS; `Verify TRX output` and artifact upload were PENDING. Require Build, TRX verification and artifact upload all to succeed before claiming firmware L3. If it fails, inspect the exact job log and fix the real cause.
+2. While that build is pending, continue a distinct caller-backed defect from the roadmap. Do not revisit the closed firewall log-mode slice, NVRAM checked-get cleanup, DDNS locked restart, Shadowsocks cold boot, or VSFTPD restart preflight.
+3. Keep physical router/hardware L4 explicitly NOT VERIFIED unless a real hardware test is performed.
 
 ## Verification boundary
 
-- Shadowsocks: exact-head host/source/workflow L2 PASS on `0f7513967575b1c164943cf596fb1533a3703cbf`, run #47495439691; production change is in `95e3d3e`.
-- DDNS restart and related WAN/DNSMasq contracts: exact SHA `57630e3d845c02d2dcf7e6fd1ab8acc8f0f4567b`, runs #47495375062 and #47495375069 PASS.
-- AI handoff and workflow-size guards: exact SHA `57630e3d845c02d2dcf7e6fd1ab8acc8f0f4567b`, runs #47495375060 and #47495375126 PASS. The current documentation update requires a new exact-head AI handoff run.
-- XY-C1 L3: PENDING on source SHA `95e3d3e480afa05aaeed5aafcc6ae0e8b996ee8a`, run #47494890324 (Build in progress; TRX/artifact pending at last check).
-- Frozen backup: unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Physical router / hardware L4: NOT VERIFIED.
+- Firewall log-mode single-snapshot source/checker/workflow: exact main SHA `44ee322404db4348826bb262d6f702c5f940805c`, Firewall Startup #47496555284 PASS; AI handoff contract #47496555321 PASS; workflow size guard #47496555256 PASS.
+- NVRAM checked-get output-pointer cleanup: NVRAM transaction-boundary audit #47496274288 PASS on checker-fix SHA `9344a15de5cb172dc52833c40dad435733e02b5f`. The first run was cancelled during a concurrent update and the single cancelled job was rerun; do not describe the cancelled attempt as a pass.
+- DDNS locked restart/source contracts: DNSMasq lifecycle #47495375062 and WAN route status #47495375069 PASS on `57630e3d845c02d2dcf7e6fd1ab8acc8f0f4567b`.
+- Shadowsocks boot/lifecycle: source integration in `95e3d3e480afa05aaeed5aafcc6ae0e8b996ee8a`; later exact lifecycle checks passed (including #47495439691). Prior XY-C1 #47494890324 on that earlier product tree passed Build, TRX and artifact upload; it does not validate later NVRAM/firewall source changes.
+- VSFTPD restart-preflight source contract #47495902068 PASS on `8c743203be053da114fb60c4447b3fa2432d9984`.
+- Current-product XY-C1 L3: PENDING on #47496348021 (product SHA `b427fe656ae4e87d987da3cfe69b182fb5975ca2`); Build was in progress and TRX/artifact pending at last poll.
+- Physical router/hardware L4: NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
-Before ending, compare live main, exact-head Actions, source baseline and remaining validation gaps. Never report a commit, test, CI result, firmware image or hardware validation unless its exact evidence exists.
+Before ending the next session, compare live main and frozen backup, inspect exact-head Actions, record the active task and validation gaps, and give the next GPT one precise first action. Never claim a test/build/artifact result without exact evidence.
 
 ## Exact first action for the next GPT
 
-Poll XY-C1 run #47494890324 on production-source SHA `95e3d3e480afa05aaeed5aafcc6ae0e8b996ee8a`; confirm Build, TRX verification and uploaded artifact. If still pending, continue an independent caller-backed task rather than waiting.
+Poll XY-C1 run #47496348021 on `b427fe656ae4e87d987da3cfe69b182fb5975ca2`; confirm `Build XY-C1`, `Verify TRX output`, and artifact upload. If still pending, continue an independent source-backed task rather than waiting.
 
 ## Historical note
 
