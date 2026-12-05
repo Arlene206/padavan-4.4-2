@@ -4,21 +4,25 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main/source commit: `THIS COMMIT` (parent `5247b26eb28c786d43020a56843945938a4b7395`). This checker-only follow-up removes whitespace from one expected C source marker to match the whitespace-compacted function body.
+- Main: `44dfad8fdb035eb331ad1e156056bae28689b205`; this follow-up updates the handoff, development log and roadmap only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
-- Both duplicate FTP safe-remove contracts now assert the internal FTP runner and checked public wrapper delegation. Cold storage startup retains public wrappers, while restart functions with preflight snapshots call internal helpers.
-- USB hotplug #47468602240 on `5247b26`: all 54 prior steps passed; final safe-remove test gave a precise diagnostic: the expected Transmission helper marker contained a space after the comma although the source had been whitespace-compacted. The check is corrected to a whitespace-free marker. No production code changed.
-- XY-C1 firmware build/TRX/artifact #47468602150 on the same `5247b26` PASS (50/50 steps). This is an exact-head run, and the compared production tree since the validated source SHA `f7ec87ab14eb8522cf08a812993655028ac5b2e6` is unchanged. Router hardware L4 remains NOT VERIFIED.
+- USB hotplug run #47468822940: exact-head PASS. The final safe-remove checker now passes after aligning the restart, FTP and media-daemon contracts with the production enable-snapshot helpers. The earlier 54/55-step failures were checker drift and were not counted as source-test failures.
+- XY-C1 Firmware Validation #47468822846: exact-head PASS, including Build XY-C1, TRX verification and artifact upload. The product-source comparison from the validated firmware baseline `f7ec87ab14eb8522cf08a812993655028ac5b2e6` to this SHA contains no production source changes.
+- Process lifecycle #47467271934 on `6a22d00958b0c313779dd1995620b1ea66fd8af6`: PASS, 138 steps. Storage checked-enable #47467111525 PASS; related MiniUPnP, 802.1x, NFQUEUE, UDP and documentation checks in this validation sequence also passed.
+- Firewall restore primary-errno fix: source `5d9a228f172d769151965d73b24b096c8b14866c`; XY-C1 #47427259062 PASS on that exact source SHA. FULLCONENAT #47427664214 PASS on checker-only descendant `82d63b7aabd54011570bf82475b1e304f287846d`. Comparing those SHAs shows only the FULLCONENAT workflow and continuity docs changed; the production fix remained the same.
+- Ralink 5 GHz SKU transaction fix: exact Ralink regression #47424161244 and XY-C1 #47424161206 PASS on `b9f423797a2b76471b2415fe80c9b3ec95795673`. Later country/TXBF work is recorded below in the roadmap; inspect its own exact runs before relying on it.
+- No physical router/wireless L4 test was performed in this session. Hardware/router L4 remains NOT VERIFIED.
 
 ## Active task
 
-Run the compacted Transmission/Aria restart contract on the new exact SHA, then require the final safe-remove and persistence gates to pass.
+Inspect the Ralink wireless configuration durability and TXBF NVRAM publication paths added after the 5 GHz SKU gate fix. Find a concrete unchecked failure/rollback edge, add a focused regression and update the matching workflow contract. Do not invent a defect if the existing implementation is already fail-safe.
 
 ## Exact next actions
 
-1. Inspect the exact-head USB hotplug result and act only on its diagnostic.
-2. Preserve the process inventory, cached enable snapshot, UNKNOWN fail-closed and firewall transition ordering checks.
-3. Keep backup immutable; physical router L4 remains NOT VERIFIED.
+1. Start with commits `fb80007eea5f7a79dae7c8fd65a0c044d04e57fe` (wireless country persistence on NVRAM read errors) and `76119099000fc474d144d5945a261b429ae235e6` (TXBF NVRAM publication diagnostics); inspect their source diffs and tests together.
+2. Check their exact-head Actions and compare production behavior against the regression assertions. Focus on transaction boundaries, stale state, error propagation and recovery—not cosmetic cleanup.
+3. If a concrete bug is found, patch source + regression + workflow contract in one small atomic commit; query Actions for that exact SHA.
+4. Keep the backup immutable. Router hardware L4 remains NOT VERIFIED.
 
 ## Historical note
 

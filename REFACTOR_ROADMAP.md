@@ -3,7 +3,7 @@
 - `firewall_restore_transaction_apply()` previously called rollback and snapshot cleanup directly on invalid input, snapshot callback failure/invalid output, duplicate snapshot paths, capacity exhaustion and command/apply failure. Those secondary callbacks can overwrite `errno`, although the transaction layer already provides `firewall_restore_transaction_abort_preserving_errno()`.
 - Route all apply-path aborts through the preserving helper. Set deterministic EINVAL/ENOSPC/EEXIST statuses for invalid arguments, capacity exhaustion and duplicate paths; clear errno before callbacks and map callback failures without errno to EIO. Preserve callback-provided primary errno across rollback and unlink.
 - Add fault-injection tests for apply and snapshot errno precedence when rollback/cleanup callbacks overwrite errno, plus deterministic EINVAL for malformed successful snapshot output. Extend the firewall workflow source contract to require the helper calls and regression tests.
-- Parent main SHA: `854866db666c7aebc54667ce86212af80eb3fc37`; exact-head firewall and XY-C1 validation pending. Hardware L4 NOT VERIFIED.
+- Source fix commit: `5d9a228f172d769151965d73b24b096c8b14866c`; XY-C1 #47427259062 PASS on that exact source SHA. FULLCONENAT lifecycle #47427664214 PASS on checker-only descendant `82d63b7aabd54011570bf82475b1e304f287846d`. The descendant comparison changes only the workflow and continuity docs; no production source changed. Hardware L4 remains NOT VERIFIED.
 
 ---
 

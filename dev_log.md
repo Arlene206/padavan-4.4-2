@@ -1,3 +1,14 @@
+## 2026-12-05 UTC — Exact-head storage hotplug and XY-C1 validation
+
+- Parent main SHA: `44dfad8fdb035eb331ad1e156056bae28689b205`; this commit is continuity-only.
+- USB storage hotplug #47468822940 PASS on exact main `44dfad8fdb035eb331ad1e156056bae28689b205`, including the final safe-remove source contract. The checker now follows the actual split between checked public wrappers and `*_with_enable_state()` runners, preserving process tri-state, cached preflight, executable, rollback and firewall-transition assertions.
+- XY-C1 Firmware Validation #47468822846 PASS on the same exact SHA, including build, TRX verification and artifact upload. Compare against product-source anchor `f7ec87ab14eb8522cf08a812993655028ac5b2e6`: no production files changed after the validated firmware baseline.
+- Process lifecycle #47467271934 PASS (138 steps) on `6a22d00958b0c313779dd1995620b1ea66fd8af6`. Firewall restore source `5d9a228f172d769151965d73b24b096c8b14866c`: XY-C1 #47427259062 PASS on source SHA; FULLCONENAT #47427664214 PASS on workflow-only descendant `82d63b7aabd54011570bf82475b1e304f287846d`. Ralink SKU transaction source SHA `b9f423797a2b76471b2415fe80c9b3ec95795673`: Ralink #47424161244 and XY-C1 #47424161206 PASS.
+- Next source review: wireless country-code NVRAM error handling (`fb80007eea5f7a79dae7c8fd65a0c044d04e57fe`) and TXBF NVRAM publication/diagnostics (`76119099000fc474d144d5945a261b429ae235e6`). Seek a concrete missing rollback/error-propagation edge and extend the existing host regression before changing production code.
+- Backup branch unchanged. Physical router/wireless L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Match whitespace-compacted restart marker
 
 - Parent main SHA: `5247b26eb28c786d43020a56843945938a4b7395`; this commit changes only the safe-remove checker and continuity notes.
