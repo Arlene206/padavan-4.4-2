@@ -721,6 +721,7 @@ int notify_ddns_update(void);
 int notify_ddns_manual_update(void);
 int start_ddns(int clear_cache);
 int stop_ddns(void);
+int restart_ddns(void);
 int stop_ftpsamba(void);
 char *get_ddns_fqdn(void);
 int manual_ddns_hostname_check(void);

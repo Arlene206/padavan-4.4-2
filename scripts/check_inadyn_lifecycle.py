@@ -153,7 +153,14 @@ assert "rc_ddns_restart_run(int ap_mode, int ddns_enabled," in restart_policy
 assert "(ap_mode != 0 && ap_mode != 1)" in restart_policy
 assert "(ddns_enabled != 0 && ddns_enabled != 1)" in restart_policy
 assert "if (ap_mode || !ddns_enabled)" in restart_policy
+assert "rc_ddns_restart_checked(" in restart_policy
+assert "read_ap_mode(context, &ap_mode)" in restart_policy
+assert "read_enabled(context, &ddns_enabled)" in restart_policy
 for case in (
+    "test_checked_restart_reads_selectors_before_action",
+    "test_checked_restart_stops_for_ap_or_disabled",
+    "test_checked_restart_read_errors_fail_before_side_effects",
+    "test_checked_restart_rejects_invalid_selector_without_action",
     "test_enabled_router_uses_one_start_transaction",
     "test_enabled_router_propagates_start_failure",
     "test_disabled_ddns_stops_without_starting",
@@ -261,17 +268,21 @@ assert "trunk/user/rc/src/tests/inadyn_config_file.c" in workflow
 restore = body("inadyn_restore_previous_instance(int previous_running, int verbose_idx)")
 rollback = body("inadyn_rollback_failed_start(int start_status, int start_errno,")
 start = body("start_ddns_locked(int clear_cache)")
-start_verbose_read = start.index('verbose_api_result = nvram_get_checked("ddns_verbose", &verbose_value)')
-start_verbose_policy = start.index("inadyn_config_file_read_verbose_status(", start_verbose_read)
-start_verbose_error = start.index("if (verbose_status != 0)", start_verbose_policy)
+start_ap_mode = start.index("get_ap_mode_status(&is_ap_mode)")
+start_ap_stop = start.index("if (is_ap_mode)", start_ap_mode)
 start_enable_read = start.index('enabled_api_result = nvram_get_checked("ddns_enable_x", &enabled_value)')
 start_enable_policy = start.index("enabled_status = inadyn_ddns_enabled_status(", start_enable_read)
 start_enable_error = start.index("if (enabled_status != 0)", start_enable_policy)
-start_enable_return = start.index("return enabled_status;", start_enable_error)
-start_inventory = start.index("inadyn_process_presence(&scan_error)", start_enable_return)
-assert start.index("int verbose_idx = 0;") < start_verbose_read
-assert start_verbose_read < start_verbose_policy < start_verbose_error < start_enable_read
-assert start.index("return verbose_status;", start_verbose_error) < start_inventory
+start_disabled_gate = start.index("if (!ddns_enabled)", start_enable_error)
+start_disabled_stop = start.index("return stop_ddns_locked();", start_disabled_gate)
+start_verbose_read = start.index('verbose_api_result = nvram_get_checked("ddns_verbose", &verbose_value)')
+start_verbose_policy = start.index("inadyn_config_file_read_verbose_status(", start_verbose_read)
+start_verbose_error = start.index("if (verbose_status != 0)", start_verbose_policy)
+start_inventory = start.index("inadyn_process_presence(&scan_error)", start_verbose_error)
+assert start_ap_mode < start_ap_stop < start_enable_read
+assert start_enable_read < start_enable_policy < start_enable_error < start_disabled_gate < start_disabled_stop
+assert start_disabled_stop < start_verbose_read < start_verbose_policy < start_verbose_error < start_inventory
+assert "return stop_ddns_locked();" in start[start_ap_stop:start_enable_read]
 assert 'nvram_safe_get_int("ddns_verbose"' not in source
 assert "verbose_idx < 0 || verbose_idx > 2" in restore
 assert 'nvram_safe_get_int("ddns_verbose"' not in restore
@@ -282,10 +293,8 @@ assert start.count("inadyn_restore_previous_instance(previous_running, verbose_i
 assert start.count("inadyn_rollback_failed_start(") == 2
 assert 'nvram_safe_get_int("ddns_verbose"' not in start
 start_stop = start.index("stop_status = stop_ddns_locked()", start_inventory)
-start_disabled_gate = start.index("if (!ddns_enabled)", start_stop)
-start_cache = start.index("inadyn_prepare_cache_directory(", start_disabled_gate)
-assert start_enable_read < start_enable_policy < start_enable_error < start_enable_return
-assert start_enable_return < start_inventory < start_stop < start_disabled_gate < start_cache
+start_cache = start.index("inadyn_prepare_cache_directory(", start_stop)
+assert start_inventory < start_stop < start_cache
 assert 'nvram_match("ddns_enable_x", "1")' not in start
 assert "stop_status = stop_ddns_locked()" in start
 assert start.index("if (stop_status != 0)") < start.index('eval("/bin/inadyn"')
@@ -364,11 +373,13 @@ stop = body("stop_ddns_locked(void)")
 assert "service_lifecycle_stop(svcs, 3, 1," in stop
 assert "&inadyn_service_lifecycle_ops" in stop
 for entry in (body("stop_ddns(void)"), body("start_ddns(int clear_cache)"),
-              body("notify_ddns_update(void)"), body("notify_ddns_manual_update(void)")):
+              body("restart_ddns(void)"), body("notify_ddns_update(void)"),
+              body("notify_ddns_manual_update(void)")):
     assert "inadyn_lifecycle_lock_acquire_status(" in entry
     assert "inadyn_lifecycle_lock_finish(" in entry
 assert "start_ddns_locked(0)" in notify
 assert '#include "inadyn_lifecycle_lock.h"' in source
+assert '#include "ddns_restart_policy.h"' in source
 assert "O_NOFOLLOW" in lock_header and "F_SETLK" in lock_header
 assert "st.st_nlink != 1" in lock_header and "(st.st_mode & 077) != 0" in lock_header
 assert "INADYN_LIFECYCLE_LOCK_WAIT_SECONDS 10" in lock_header
@@ -382,6 +393,7 @@ assert "Compile Inadyn exclusive lifecycle lock regression" in workflow
 assert "trunk/user/rc/src/inadyn_lifecycle_lock.h" in xy
 assert "trunk/user/rc/src/tests/inadyn_lifecycle_lock.c" in xy
 assert "int stop_ddns(void);" in header
+assert "int restart_ddns(void);" in header
 assert "INADYN_DAEMON_RELOAD" in policy
 assert "state == PROCESS_PRESENCE_UNKNOWN" in policy
 assert "sig != SIGHUP && sig != SIGUSR1" in policy
@@ -414,14 +426,18 @@ assert "process_snapshot_release(&snapshot)" in manual_update
 ddns_start = rc_source.index('else if (strcmp(entry->d_name, RCN_RESTART_DDNS) == 0)')
 ddns_end = rc_source.index('else if (strcmp(entry->d_name, RCN_RESTART_DI)', ddns_start)
 ddns_restart = rc_source[ddns_start:ddns_end]
-ddns_read = ddns_restart.index('ddns_enabled_api_result = nvram_get_checked("ddns_enable_x",')
-ddns_check = ddns_restart.index("inadyn_ddns_enabled_status(", ddns_read)
-ddns_error = ddns_restart.index("if (ddns_enabled_status != 0)", ddns_check)
-ddns_error_result = ddns_restart.index("ddns_status = ddns_enabled_status;", ddns_error)
-ddns_restart_call = ddns_restart.index("rc_ddns_restart_run(is_ap_mode,", ddns_error_result)
-assert ddns_read < ddns_check < ddns_error < ddns_error_result < ddns_restart_call
-assert 'nvram_match("ddns_enable_x", "1")' not in ddns_restart
-assert '#include "ddns_enabled_policy.h"' in rc_source
+assert "restart_ddns()" in ddns_restart
+assert "nvram_get_checked(" not in ddns_restart
+assert "rc_ddns_restart_run(" not in ddns_restart
+restart = body("restart_ddns(void)")
+restart_lock = restart.index('inadyn_lifecycle_lock_acquire_status("restart", &lock_fd)')
+restart_ap_read = restart.index("rc_ddns_restart_checked(")
+restart_release = restart.index('inadyn_lifecycle_lock_finish(lock_fd, status, "restart")')
+assert restart_lock < restart_ap_read < restart_release
+assert "inadyn_restart_read_ap_mode" in restart[restart_ap_read:restart_release]
+assert "inadyn_restart_read_enabled" in restart[restart_ap_read:restart_release]
+assert "start_ddns_locked, stop_ddns_locked" in restart[restart_ap_read:restart_release]
+assert "int restart_ddns(void);" in header
 ddns_start = webex.index('else if (strcmp(name,"ddnsclient")==0)')
 ddns_end = webex.index('else if (strcmp(name,"hostname_check")', ddns_start)
 ddns_button = webex[ddns_start:ddns_end]

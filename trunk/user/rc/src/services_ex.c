@@ -48,6 +48,7 @@
 #include "inadyn_config_file.h"
 #include "wan_nvram_status_policy.h"
 #include "inadyn_lifecycle_lock.h"
+#include "ddns_restart_policy.h"
 #include "dnsmasq_lifecycle_lock.h"
 #include "dnsmasq_restart_policy.h"
 #include "dnsmasq_nvram_option_policy.h"
@@ -3741,6 +3742,59 @@ stop_ddns(void)
 	return inadyn_lifecycle_lock_finish(lock_fd, status, "stop");
 }
 
+static int start_ddns_locked(int clear_cache);
+
+static int
+inadyn_restart_read_ap_mode(void *context, int *ap_mode)
+{
+	(void)context;
+	return get_ap_mode_status(ap_mode);
+}
+
+static int
+inadyn_restart_read_enabled(void *context, int *enabled)
+{
+	int api_result, saved_errno, status;
+	char *value = NULL;
+
+	(void)context;
+	if (!enabled) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	errno = 0;
+	api_result = nvram_get_checked("ddns_enable_x", &value);
+	saved_errno = errno;
+	status = inadyn_ddns_enabled_status(api_result, saved_errno,
+					    value, enabled);
+	if (status != 0) {
+		errno = status;
+		logmessage(LOGNAME,
+			   "DDNS restart skipped because enable state cannot be read (status=%d)",
+			   status);
+	}
+	return status;
+}
+
+/*
+ * Keep selector reads and the selected stop/start under one Inadyn lifecycle
+ * lock. Otherwise a stale disabled/AP decision can stop a newly-enabled client.
+ */
+int
+restart_ddns(void)
+{
+	int lock_fd, lock_status, status;
+
+	lock_status = inadyn_lifecycle_lock_acquire_status("restart", &lock_fd);
+	if (lock_status != 0)
+		return lock_status;
+	status = rc_ddns_restart_checked(inadyn_restart_read_ap_mode,
+					 inadyn_restart_read_enabled,
+					 start_ddns_locked, stop_ddns_locked, NULL);
+	return inadyn_lifecycle_lock_finish(lock_fd, status, "restart");
+}
+
+
 static const struct inadyn_system_t {
 	const char *alias;
 	const char *system;
@@ -4564,6 +4618,35 @@ start_ddns_locked(int clear_cache)
 		return -1;
 
 	/*
+	 * AP mode never runs the WAN DDNS client. A direct start request must
+	 * still remove a stale instance left by a router-to-AP mode transition.
+	 */
+	if (is_ap_mode)
+		return stop_ddns_locked();
+
+	/*
+	 * Read the enable flag before stopping the existing daemon. An NVRAM
+	 * backend error must not masquerade as "disabled" and take DDNS offline.
+	 * A confirmed disabled value stops the existing daemon and is a successful
+	 * no-op, rather than being reported as a failed start request.
+	 */
+	errno = 0;
+	enabled_api_result = nvram_get_checked("ddns_enable_x", &enabled_value);
+	saved_errno = errno;
+	enabled_status = inadyn_ddns_enabled_status(
+		enabled_api_result, saved_errno, enabled_value, &ddns_enabled);
+	if (enabled_status != 0) {
+		errno = enabled_status;
+		logmessage(LOGNAME,
+			   "Inadyn start aborted because enable state cannot be read (status=%d)",
+			   enabled_status);
+		return enabled_status;
+	}
+
+	if (!ddns_enabled)
+		return stop_ddns_locked();
+
+	/*
 	 * Read the verbosity selector through the checked API before any daemon
 	 * stop. Preserve the legacy zero fallback for absent/malformed values,
 	 * but never convert an NVRAM backend error into an apparently valid level.
@@ -4579,25 +4662,6 @@ start_ddns_locked(int clear_cache)
 			   "Inadyn start aborted because verbosity state cannot be read (status=%d)",
 			   verbose_status);
 		return verbose_status;
-	}
-
-	/*
-	 * Read the enable flag before stopping the existing daemon. An NVRAM
-	 * backend error must not masquerade as "disabled" and take DDNS offline.
-	 * A confirmed disabled value still follows the legacy stop-then-return
-	 * behavior below.
-	 */
-	errno = 0;
-	enabled_api_result = nvram_get_checked("ddns_enable_x", &enabled_value);
-	saved_errno = errno;
-	enabled_status = inadyn_ddns_enabled_status(
-		enabled_api_result, saved_errno, enabled_value, &ddns_enabled);
-	if (enabled_status != 0) {
-		errno = enabled_status;
-		logmessage(LOGNAME,
-			   "Inadyn start aborted because enable state cannot be read (status=%d)",
-			   enabled_status);
-		return enabled_status;
 	}
 
 	/* Do not destroy the current DDNS service when its state is unknown. */
@@ -4624,9 +4688,6 @@ start_ddns_locked(int clear_cache)
 			   stop_status);
 		return stop_status;
 	}
-
-	if (!ddns_enabled)
-		return -1;
 
 	cache_status = inadyn_prepare_cache_directory(
 		clear_cache, DDNS_CACHE_DIR, inadyn_cache_clear_cb,

@@ -111,6 +111,144 @@ test_invalid_mode_values_fail_without_side_effects(void)
     assert(start_calls == 0 && stop_calls == 0);
 }
 
+struct fake_ddns_selectors {
+    int ap_mode;
+    int enabled;
+    int ap_status;
+    int enabled_status;
+    int ap_reads;
+    int enabled_reads;
+};
+
+static int
+fake_read_ap_mode(void *context, int *value)
+{
+    struct fake_ddns_selectors *fake =
+        (struct fake_ddns_selectors *)context;
+    fake->ap_reads++;
+    if (fake->ap_status != 0)
+        return fake->ap_status;
+    *value = fake->ap_mode;
+    return 0;
+}
+
+static int
+fake_read_enabled(void *context, int *value)
+{
+    struct fake_ddns_selectors *fake =
+        (struct fake_ddns_selectors *)context;
+    fake->enabled_reads++;
+    if (fake->enabled_status != 0)
+        return fake->enabled_status;
+    *value = fake->enabled;
+    return 0;
+}
+
+static void
+test_checked_restart_reads_selectors_before_action(void)
+{
+    struct fake_ddns_selectors fake;
+
+    reset_case(0, 0);
+    fake.ap_mode = 0;
+    fake.enabled = 1;
+    fake.ap_status = 0;
+    fake.enabled_status = 0;
+    fake.ap_reads = 0;
+    fake.enabled_reads = 0;
+    assert(rc_ddns_restart_checked(fake_read_ap_mode, fake_read_enabled,
+                                   mock_start, mock_stop, &fake) == 0);
+    assert(fake.ap_reads == 1 && fake.enabled_reads == 1);
+    assert(start_calls == 1 && stop_calls == 0 && start_clear_cache == 1);
+}
+
+static void
+test_checked_restart_stops_for_ap_or_disabled(void)
+{
+    struct fake_ddns_selectors fake;
+
+    reset_case(0, 0);
+    fake.ap_mode = 1;
+    fake.enabled = 1;
+    fake.ap_status = 0;
+    fake.enabled_status = 0;
+    fake.ap_reads = 0;
+    fake.enabled_reads = 0;
+    assert(rc_ddns_restart_checked(fake_read_ap_mode, fake_read_enabled,
+                                   mock_start, mock_stop, &fake) == 0);
+    assert(fake.ap_reads == 1 && fake.enabled_reads == 1);
+    assert(start_calls == 0 && stop_calls == 1);
+
+    reset_case(0, 0);
+    fake.ap_mode = 0;
+    fake.enabled = 0;
+    fake.ap_status = 0;
+    fake.enabled_status = 0;
+    fake.ap_reads = 0;
+    fake.enabled_reads = 0;
+    assert(rc_ddns_restart_checked(fake_read_ap_mode, fake_read_enabled,
+                                   mock_start, mock_stop, &fake) == 0);
+    assert(fake.ap_reads == 1 && fake.enabled_reads == 1);
+    assert(start_calls == 0 && stop_calls == 1);
+}
+
+static void
+test_checked_restart_read_errors_fail_before_side_effects(void)
+{
+    struct fake_ddns_selectors fake;
+
+    reset_case(0, 0);
+    fake.ap_mode = 0;
+    fake.enabled = 1;
+    fake.ap_status = EACCES;
+    fake.enabled_status = 0;
+    fake.ap_reads = 0;
+    fake.enabled_reads = 0;
+    assert(rc_ddns_restart_checked(fake_read_ap_mode, fake_read_enabled,
+                                   mock_start, mock_stop, &fake) == EACCES);
+    assert(fake.ap_reads == 1 && fake.enabled_reads == 0);
+    assert(start_calls == 0 && stop_calls == 0);
+
+    reset_case(0, 0);
+    fake.ap_mode = 0;
+    fake.enabled = 1;
+    fake.ap_status = 0;
+    fake.enabled_status = EIO;
+    fake.ap_reads = 0;
+    fake.enabled_reads = 0;
+    assert(rc_ddns_restart_checked(fake_read_ap_mode, fake_read_enabled,
+                                   mock_start, mock_stop, &fake) == EIO);
+    assert(fake.ap_reads == 1 && fake.enabled_reads == 1);
+    assert(start_calls == 0 && stop_calls == 0);
+}
+
+static void
+test_checked_restart_rejects_invalid_selector_without_action(void)
+{
+    struct fake_ddns_selectors fake;
+
+    reset_case(0, 0);
+    fake.ap_mode = 2;
+    fake.enabled = 1;
+    fake.ap_status = 0;
+    fake.enabled_status = 0;
+    fake.ap_reads = 0;
+    fake.enabled_reads = 0;
+    assert(rc_ddns_restart_checked(fake_read_ap_mode, fake_read_enabled,
+                                   mock_start, mock_stop, &fake) == EINVAL);
+    assert(fake.ap_reads == 1 && fake.enabled_reads == 0);
+    assert(start_calls == 0 && stop_calls == 0);
+
+    fake.ap_mode = 0;
+    fake.enabled = 7;
+    fake.ap_reads = 0;
+    fake.enabled_reads = 0;
+    assert(rc_ddns_restart_checked(fake_read_ap_mode, fake_read_enabled,
+                                   mock_start, mock_stop, &fake) == EINVAL);
+    assert(fake.ap_reads == 1 && fake.enabled_reads == 1);
+    assert(start_calls == 0 && stop_calls == 0);
+}
+
 int
 main(void)
 {
@@ -122,6 +260,10 @@ main(void)
     test_ap_mode_propagates_stop_failure();
     test_invalid_callbacks_fail_without_side_effects();
     test_invalid_mode_values_fail_without_side_effects();
+    test_checked_restart_reads_selectors_before_action();
+    test_checked_restart_stops_for_ap_or_disabled();
+    test_checked_restart_read_errors_fail_before_side_effects();
+    test_checked_restart_rejects_invalid_selector_without_action();
     puts("RC DDNS restart result policy: PASS");
     return 0;
 }
