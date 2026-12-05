@@ -617,7 +617,7 @@ jobs:
               notification_policy, "wireless_radio_manual_toggle_result(")
           assert "if (operation_status != 0)" in manual_toggle_policy
           assert "return -EIO;" in manual_toggle_policy
-          assert "wireless_radio_notification_result(was_on, requested_on, 0)" in "".join(
+          assert "wireless_radio_notification_result(was_on,requested_on,0)" in "".join(
               manual_toggle_policy.split())
           assert "wireless_radio_manual_toggle_result(0, 1, 0, 1) != -EIO" in notification_test
           manual_toggle_status = function_body(
