@@ -525,10 +525,16 @@ start_vpn_client_locked(void)
 	int i_type, i_mppe, i_auth, xl2tpd_status, saved_errno, cleanup_status;
 	int route_cleanup_status, already_running;
 	int pppd_scan_error, l2tp_scan_error;
+#if defined(APP_OPENVPN)
+	int openvpn_owner_scan_error = 0;
+#endif
 	int pppd_wait_status, pppd_launch_status;
 	int ap_mode = 0, ap_mode_status, should_run_router_service;
 	int pppd_rollback_status;
 	enum process_presence pppd_state, l2tp_state;
+#if defined(APP_OPENVPN)
+	enum process_presence openvpn_owner_state;
+#endif
 	struct vpn_client_start_config config;
 	char *vpnc_opt;
 
@@ -556,18 +562,30 @@ start_vpn_client_locked(void)
 	i_type = config.type;
 
 	/*
-	 * Reconcile both PPP ownership forms before selecting PPTP, L2TP or
-	 * OpenVPN. This protects direct OpenVPN starts from leaving a previous PPP
-	 * route lease behind when the configured protocol has changed. A live
-	 * owner keeps its lease; uncertain ownership blocks every protocol.
+	 * Reconcile every VPN-client protocol before replaying a saved PPP route
+	 * lease or launching a replacement. The OpenVPN client is an independent
+	 * owner: its PID identity must still block a PPTP/L2TP start even when the
+	 * selected NVRAM protocol has changed since that daemon was launched.
+	 * RUNNING wins over an unrelated UNKNOWN probe; otherwise uncertainty
+	 * blocks destructive route cleanup and every new launch.
 	 */
+#if defined(APP_OPENVPN)
+	openvpn_owner_state = firmware_update_openvpn_client_presence(
+		&openvpn_owner_scan_error);
+#endif
 	pppd_scan_error = 0;
 	l2tp_scan_error = 0;
 	pppd_state = vpn_client_pppd_start_identity(
 		(void *)VPNC_PPP_LINK_PIDFILE, &pppd_scan_error);
 	l2tp_state = firmware_update_vpn_client_presence(&l2tp_scan_error);
-	pppd_state = vpn_client_pppd_start_policy_combine_presence(
-		pppd_state, l2tp_state);
+	pppd_state = vpn_client_pppd_start_policy_combine_presence_with_openvpn(
+		pppd_state, l2tp_state,
+#if defined(APP_OPENVPN)
+		openvpn_owner_state
+#else
+		PROCESS_PRESENCE_ABSENT
+#endif
+		);
 	route_cleanup_status =
 		vpn_client_pppd_start_policy_prepare_route_lease(
 			pppd_state, vpn_client_pppd_start_replay_route_lease,
@@ -575,17 +593,24 @@ start_vpn_client_locked(void)
 	if (already_running) {
 		free(config.pppd_options);
 		logmessage(VPNC_LOG_NAME,
-			   "VPN client PPP session is already running; leaving its route lease untouched");
+			   "VPN client process is already running; leaving its route lease and configuration untouched");
 		return 1;
 	}
 	if (route_cleanup_status != 0) {
 		if (pppd_state != PROCESS_PRESENCE_ABSENT &&
 		    pppd_state != PROCESS_PRESENCE_RUNNING) {
+#if defined(APP_OPENVPN)
+			saved_errno = pppd_scan_error > 0 ? pppd_scan_error :
+				(l2tp_scan_error > 0 ? l2tp_scan_error :
+				 (openvpn_owner_scan_error > 0 ?
+				  openvpn_owner_scan_error : route_cleanup_status));
+#else
 			saved_errno = pppd_scan_error > 0 ? pppd_scan_error :
 				(l2tp_scan_error > 0 ? l2tp_scan_error :
 				 route_cleanup_status);
+#endif
 			logmessage(VPNC_LOG_NAME,
-				   "cannot verify VPN client PPP ownership; refusing startup (status=%d)",
+				   "cannot verify VPN client process ownership; refusing startup (status=%d)",
 				   saved_errno);
 		} else {
 			saved_errno = route_cleanup_status;

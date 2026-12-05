@@ -302,6 +302,53 @@ test_route_lease_preflight_combines_all_ppp_owners(void)
 }
 
 static void
+test_cross_protocol_preflight_preserves_running_openvpn_owner(void)
+{
+	struct route_lease_start_fixture fixture;
+	enum process_presence combined;
+	int already_running = 0;
+
+	memset(&fixture, 0, sizeof(fixture));
+
+	/*
+	 * The selected profile may now be PPTP, but a live OpenVPN client still
+	 * owns the VPN-client slot. Do not replay PPP lease state or start again.
+	 */
+	combined = vpn_client_pppd_start_policy_combine_presence_with_openvpn(
+		PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_ABSENT,
+		PROCESS_PRESENCE_RUNNING);
+	assert(combined == PROCESS_PRESENCE_RUNNING);
+	assert(vpn_client_pppd_start_policy_prepare_route_lease(
+		combined, fixture_route_lease_replay, &fixture,
+		&already_running) == 0);
+	assert(already_running == 1);
+	assert(fixture.replay_calls == 0U);
+
+	/* An unreadable OpenVPN PID identity blocks route cleanup and startup. */
+	combined = vpn_client_pppd_start_policy_combine_presence_with_openvpn(
+		PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_ABSENT,
+		PROCESS_PRESENCE_UNKNOWN);
+	already_running = 0;
+	errno = 0;
+	assert(vpn_client_pppd_start_policy_prepare_route_lease(
+		combined, fixture_route_lease_replay, &fixture,
+		&already_running) == EIO);
+	assert(already_running == 0);
+	assert(fixture.replay_calls == 0U);
+	assert(errno == EIO);
+
+	/* A new protocol is allowed only when all existing owners are absent. */
+	combined = vpn_client_pppd_start_policy_combine_presence_with_openvpn(
+		PROCESS_PRESENCE_ABSENT, PROCESS_PRESENCE_ABSENT,
+		PROCESS_PRESENCE_ABSENT);
+	assert(vpn_client_pppd_start_policy_prepare_route_lease(
+		combined, fixture_route_lease_replay, &fixture,
+		&already_running) == 0);
+	assert(already_running == 0);
+	assert(fixture.replay_calls == 1U);
+}
+
+static void
 test_route_lease_preflight_only_replays_for_absent_session(void)
 {
 	struct route_lease_start_fixture fixture;
@@ -377,6 +424,7 @@ main(void)
 	test_openvpn_running_identity_never_requests_a_second_launch();
 	test_route_lease_preflight_only_replays_for_absent_session();
 	test_route_lease_preflight_combines_all_ppp_owners();
+	test_cross_protocol_preflight_preserves_running_openvpn_owner();
 	test_invalid_rollback_arguments_fail_without_invoking_cleanup();
 	puts("VPN client detached pppd identity/readiness rollback regression: PASS");
 	return 0;

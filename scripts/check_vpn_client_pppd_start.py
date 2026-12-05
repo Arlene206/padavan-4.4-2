@@ -42,9 +42,11 @@ assert "service_wait_seconds(seconds)" in wait
 
 start = body(vpn, "start_vpn_client_locked(void)")
 ordered = (
+    "i_type = config.type;",
+    "firmware_update_openvpn_client_presence(\\n\\t\\t&openvpn_owner_scan_error)",
     "vpn_client_pppd_start_identity(",
     "firmware_update_vpn_client_presence(&l2tp_scan_error)",
-    "vpn_client_pppd_start_policy_combine_presence(",
+    "vpn_client_pppd_start_policy_combine_presence_with_openvpn(",
     "vpn_client_pppd_start_policy_prepare_route_lease(",
     "if (!config.enabled)",
     "if (i_type == 2) {",
@@ -61,9 +63,9 @@ ordered = (
 positions = [start.index(marker) for marker in ordered]
 assert positions == sorted(positions), "all VPN protocols must reconcile PPP owners and replay stale routes before startup"
 assert "VPNC_PPP_LINK_PIDFILE" in start
-assert "vpn_client_pppd_start_policy_combine_presence" in policy
-assert "VPN client PPP session is already running; leaving its route lease untouched" in start
-assert "cannot verify VPN client PPP ownership; refusing startup" in start
+assert "vpn_client_pppd_start_policy_combine_presence_with_openvpn" in policy
+assert "VPN client process is already running; leaving its route lease and configuration untouched" in start
+assert "cannot verify VPN client process ownership; refusing startup" in start
 assert "refusing VPN client startup while previous route lease cleanup is pending" in start
 openvpn_start = start[start.index("if (i_type == 2) {"):]
 openvpn_start_compact = " ".join(openvpn_start.split())
@@ -105,6 +107,7 @@ for marker in (
     "test_invalid_rollback_arguments_fail_without_invoking_cleanup",
     "test_route_lease_preflight_only_replays_for_absent_session",
     "test_route_lease_preflight_combines_all_ppp_owners",
+    "test_cross_protocol_preflight_preserves_running_openvpn_owner",
     "test_openvpn_running_identity_never_requests_a_second_launch",
 ):
     assert marker in test, "missing pppd readiness regression: " + marker

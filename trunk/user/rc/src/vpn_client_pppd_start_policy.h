@@ -162,4 +162,20 @@ vpn_client_pppd_start_policy_combine_presence(
 	return PROCESS_PRESENCE_UNKNOWN;
 }
 
+/* OpenVPN has a separate PID lease from pppd/xl2tpd. Always include it in
+ * protocol arbitration, even when NVRAM currently selects a PPP profile. */
+static inline enum process_presence
+vpn_client_pppd_start_policy_combine_presence_with_openvpn(
+	enum process_presence pppd_presence,
+	enum process_presence configured_vpn_presence,
+	enum process_presence openvpn_presence)
+{
+	enum process_presence combined;
+
+	combined = vpn_client_pppd_start_policy_combine_presence(
+		pppd_presence, configured_vpn_presence);
+	return vpn_client_pppd_start_policy_combine_presence(
+		combined, openvpn_presence);
+}
+
 #endif /* PADAVAN_VPN_CLIENT_PPPD_START_POLICY_H */
