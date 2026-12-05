@@ -150,9 +150,22 @@ def check_handler_wiring():
     assert "nvram_get_checked(name, &value)" in ddns
     assert "httpd_ddns_poll_should_clear(read_result, saved_errno," in ddns
     assert "httpd_ddns_poll_response_status(flush_result, saved_errno)" in ddns
+    clear_start = source.index(
+        "static int\\nhttpd_nvram_clear_ddns_result_if_unchanged("
+    )
+    clear_end = source.index("\\nstatic int\\nej_nvram_get_ddns(", clear_start)
+    clear_helper = source[clear_start:clear_end]
+    assert "nvram_transaction_begin(&transaction)" in clear_helper
+    assert "nvram_transaction_get(&transaction," in clear_helper
+    assert "httpd_ddns_poll_clear_matches(read_result, saved_errno," in clear_helper
+    assert "nvram_transaction_set(&transaction," in clear_helper
+    assert "nvram_transaction_end(&transaction)" in clear_helper
+    assert "httpd_ddns_poll_clear_matches(" in DDNS_POLL_POLICY.read_text(encoding="utf-8")
+    assert "test_clear_only_when_reported_value_is_unchanged" in DDNS_POLL_TEST.read_text(encoding="utf-8")
+    assert "test_compare_clear_read_errors_fail_closed" in DDNS_POLL_TEST.read_text(encoding="utf-8")
     assert ddns.index("httpd_ddns_poll_response_status(") < ddns.index(
-        'httpd_nvram_set_temp_status("ddns_return_code", "")')
-    assert 'httpd_nvram_set_temp_status("ddns_return_code", "")' in ddns
+        "httpd_nvram_clear_ddns_result_if_unchanged(reported_value)")
+    assert "httpd_nvram_clear_ddns_result_if_unchanged(reported_value)" in ddns
     assert "test_response_flush_failure_is_reported" in DDNS_POLL_TEST.read_text(encoding="utf-8")
     assert 'nvram_match("ddns_return_code", "ddns_query")' not in ddns
     ddns_policy = DDNS_POLL_POLICY.read_text(encoding="utf-8")

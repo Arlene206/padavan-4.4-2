@@ -723,35 +723,64 @@ ej_nvram_get_js(int eid, webs_t wp, int argc, char **argv)
 }
 
 static int
-httpd_nvram_set_temp_status(const char *name, const char *value)
+httpd_nvram_clear_ddns_result_if_unchanged(const char *reported_value)
 {
-	int write_result, saved_errno, status;
+	struct nvram_transaction transaction;
+	char *current_value = NULL;
+	int read_result, saved_errno, status, should_clear = 0;
+	int write_result, end_result, end_errno;
 
-	errno = 0;
-	write_result = nvram_set_temp(name, value);
-	saved_errno = errno;
-	status = httpd_nvram_write_status(write_result, saved_errno);
-	if (status != 0) {
-		errno = status;
-		logmessage("HTTPD",
-			   "NVRAM temporary write failed for %s (status=%d)",
-			   name ? name : "(null)", status);
+	if (!reported_value) {
+		errno = EINVAL;
 		return -1;
 	}
-	return 0;
+	errno = 0;
+	status = nvram_transaction_begin(&transaction);
+	saved_errno = errno;
+	if (status != 0) {
+		status = saved_errno > 0 ? saved_errno : EIO;
+		goto report_error;
+	}
+
+	errno = 0;
+	read_result = nvram_transaction_get(&transaction,
+					    "ddns_return_code", &current_value);
+	saved_errno = errno;
+	status = httpd_ddns_poll_clear_matches(read_result, saved_errno,
+					       current_value, reported_value,
+					       &should_clear);
+	if (status == 0 && should_clear) {
+		errno = 0;
+		write_result = nvram_transaction_set(&transaction,
+						     "ddns_return_code", "", 1);
+		saved_errno = errno;
+		status = httpd_nvram_write_status(write_result, saved_errno);
+	}
+	errno = 0;
+	end_result = nvram_transaction_end(&transaction);
+	end_errno = errno;
+	if (end_result != 0 && status == 0)
+		status = end_errno > 0 ? end_errno : EIO;
+	if (status == 0)
+		return 0;
+
+report_error:
+	errno = status;
+	logmessage("HTTPD",
+		   "DDNS result compare-and-clear failed (status=%d)", status);
+	return -1;
 }
 
 static int
 ej_nvram_get_ddns(int eid, webs_t wp, int argc, char **argv)
 {
-	char *sid, *name, *value = NULL;
+	char *sid, *name, *value = NULL, *reported_value = NULL;
 	int read_result, saved_errno, status, should_clear, flush_result;
 
 	if (ejArgs(argc, argv, "%s %s", &sid, &name) < 2) {
 		websError(wp, 400, "Insufficient args\n");
 		return -1;
 	}
-
 	errno = 0;
 	read_result = nvram_get_checked(name, &value);
 	saved_errno = errno;
@@ -764,8 +793,18 @@ ej_nvram_get_ddns(int eid, webs_t wp, int argc, char **argv)
 			   name ? name : "(null)", status);
 		return -1;
 	}
-
-	write_js_string(wp, read_result == 1 ? value : "");
+	if (read_result == 1) {
+		reported_value = strdup(value);
+		if (!reported_value) {
+			status = errno > 0 ? errno : ENOMEM;
+			logmessage("HTTPD",
+				   "Unable to snapshot DDNS result before response (status=%d)",
+				   status);
+			errno = status;
+			return -1;
+		}
+	}
+	write_js_string(wp, read_result == 1 ? reported_value : "");
 	errno = 0;
 	flush_result = fflush(wp);
 	saved_errno = errno;
@@ -775,12 +814,15 @@ ej_nvram_get_ddns(int eid, webs_t wp, int argc, char **argv)
 		logmessage("HTTPD",
 			   "DDNS result poll response flush failed (status=%d)",
 			   status);
+		free(reported_value);
 		return -1;
 	}
-
-	if (should_clear &&
-	    httpd_nvram_set_temp_status("ddns_return_code", "") != 0)
+	if (should_clear && read_result == 1 &&
+	    httpd_nvram_clear_ddns_result_if_unchanged(reported_value) != 0) {
+		free(reported_value);
 		return -1;
+	}
+	free(reported_value);
 	return 0;
 }
 
