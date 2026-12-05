@@ -1,3 +1,12 @@
+## 2026-12-05 UTC — Preserve primary interface IRQ errors across socket cleanup
+
+- `get_interface_irq()` returned `-1` after a bad interface-name copy or failed `SIOCGIFMAP`, but did not save the primary `errno` before closing its socket. A failing `close()` could replace the original validation/ioctl error.
+- Capture the primary error on both failure paths before cleanup, then restore it after `close()`; normalize a missing error to `EIO`. Valid IRQ values, including zero, remain unchanged.
+- Added a GNU89/`-Werror` ASan/UBSan policy regression and an exact source-order contract. Added the policy header and test to both XY-C1 firmware path filters.
+- Parent main: `7863b18f9d92e955f3ee5cbee4336b07687c6bd5`. Local policy regression passed. Exact-head interface IRQ, XY-C1 and handoff Actions are triggered by this atomic commit; firmware L3 requires Build/TRX/artifact PASS. Hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Clear descriptor outputs on failed interface lookup
 
 - `get_ifname_descriptor()` left caller-provided `ifindex` and optional `wan_no` untouched when the interface name was NULL or unknown. A failed lookup could therefore leak metadata from a previous successful lookup into later routing decisions.

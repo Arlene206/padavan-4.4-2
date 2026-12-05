@@ -1,3 +1,11 @@
+## 2026-12-05 — Preserve interface IRQ errno across socket cleanup
+
+- `get_interface_irq()` did not preserve the primary `copy_ifname()` or `SIOCGIFMAP` failure across `close(sockfd)`; a close error could mask the actual interface-query failure.
+- Both failure paths now save errno before cleanup and restore it afterward, with `EIO` as a defensive fallback. IRQ zero remains a successful result.
+- GNU89/`-Werror` ASan/UBSan policy test passed locally; exact-head interface IRQ and XY-C1 Build/TRX/artifact checks remain pending. Hardware L4 is NOT VERIFIED.
+
+---
+
 ## 2026-12-05 — Align SW-LRO declaration with propagated status
 
 - XY-C1 Build #47550014449 exposed a real compiler error: the implementation returned `int`, but `raether.h` still declared `void`. The header now declares the status-returning helper, and the Switch CLI contract checks the public declaration alongside the definition.

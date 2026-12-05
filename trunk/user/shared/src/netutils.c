@@ -55,6 +55,7 @@
 #include "net_hwaddr_query_policy.h"
 #include "interface_mtu_policy.h"
 #include "interface_flags_policy.h"
+#include "interface_irq_errno_policy.h"
 #include "ifconfig_ipv4_policy.h"
 #include "ifname_descriptor_policy.h"
 #include "ipv6_service_type_policy.h"
@@ -695,22 +696,28 @@ int
 get_interface_irq(const char *ifname)
 {
 	struct ifreq ifr;
-	int sockfd, irq;
+	int sockfd, irq, saved_errno = 0;
 
 	if ((sockfd = socket(AF_INET, SOCK_RAW, IPPROTO_RAW)) < 0)
 		return -1;
 
 	memset(&ifr, 0, sizeof(ifr));
 	if (copy_ifname(ifr.ifr_name, sizeof(ifr.ifr_name), ifname) < 0) {
+		saved_errno = errno;
 		close(sockfd);
+		errno = interface_irq_errno_after_close(-1, saved_errno);
 		return -1;
 	}
-	if (ioctl(sockfd, SIOCGIFMAP, &ifr) < 0)
+	if (ioctl(sockfd, SIOCGIFMAP, &ifr) < 0) {
+		saved_errno = errno;
 		irq = -1;
-	else
+	} else {
 		irq = ifr.ifr_map.irq;
+	}
 
 	close(sockfd);
+	if (irq < 0)
+		errno = interface_irq_errno_after_close(irq, saved_errno);
 
 	return irq;
 }
