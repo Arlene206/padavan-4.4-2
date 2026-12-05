@@ -4,22 +4,21 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main parent before this IGMP selector slice: `672b768860fa0180dd38815ce763e9bf1275f534`.
+- Main parent before this WME no-ack text snapshot slice: `c3a35bbeb7b9555532ba21bc4647807b2ea186db`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- The checked Ralink snapshot includes PHY chains, BeaconPeriod, DTIM, TxPreamble, RTS/Frag thresholds, TxBurst/PktAggregate, conditional BGProtection, APSDCapable, HT_RDG, Greenfield HT_OpMode, HT_MpduDensity, HT_AutoBA, HT_BAWinSize, HT/VHT STBC/LDPC, GreenAP, 5 GHz band steering/MU-MIMO, and internal IGMP snooping. IGMP snapshot reads use the same compile-time `USE_IGMP_SNOOP || USE_RT3352_MII` gate as its generator output and retain selected-band `wl_/rt_` key selection.
-- Prior exact-head host checks on `229e57568714456a1a6aebbe4a72ee646a05371e` passed Ralink #47457974291 and AI docs #47457974282. The 5 GHz MU-MIMO source commit `672b768860fa0180dd38815ce763e9bf1275f534` had its Ralink/AI/XY-C1 runs queued when superseded by this further source slice; its XY run may be cancelled by the newer push.
-- Exact-head Ralink regression, AI handoff docs and XY-C1 firmware build must be checked for this new source SHA after push. Only the latest unchanged production-source SHA with Build, TRX and artifact all successful qualifies for L3.
+- The checked Ralink snapshot now includes PHY chains, BeaconPeriod, DTIM, TxPreamble, RTS/Frag thresholds, TxBurst/PktAggregate, conditional BGProtection, APSDCapable, HT_RDG, Greenfield HT_OpMode, HT_MpduDensity, HT_AutoBA, HT_BAWinSize, HT/VHT STBC/LDPC, GreenAP, 5 GHz band steering/MU-MIMO, internal IGMP snooping, and the WME no-ack text selector. The latter uses the selected-band transaction key and keeps the exact legacy `strcmp(value, "on") == 0` decision.
+- The previous exact production source `c3a35bbeb7b9555532ba21bc4647807b2ea186db` had its Ralink/AI/XY-C1 workflows pending at last check and may be superseded by this further source push. Exact-head Ralink, AI docs and XY-C1 must be checked on the current source commit; firmware L3 requires Build/TRX/artifact all passing on one unchanged SHA.
 - Hardware/router L4 remains NOT VERIFIED; no physical-device behavior is claimed.
 
 ## Active task
 
-Migrated the internal IGMP snooping selector `IgmpSnEnable` from a direct getter to the same checked NVRAM transaction used for Ralink config generation. The read remains compiled only for `USE_IGMP_SNOOP` or `USE_RT3352_MII`, selects `wl_IgmpSnEnable` or `rt_IgmpSnEnable` by band, defaults missing/empty values to 0, and normalizes non-zero to 1. The generator consumes the snapshot; when the compile gate is absent the zero-initialized snapshot preserves the legacy output of 0. The 5 GHz band steering and MU-MIMO conversions remain in the same supported-chip scope. Next inspect the remaining direct WLAN getters and preserve their exact legacy conversion/gating semantics.
+Migrated `wme_no_ack` from a direct late `nvram_wlan_get()` to the checked auth snapshot transaction. Missing/empty remains an empty string, and the generator still performs an exact case-sensitive comparison against `"on"`, preserving the legacy 0/1 decision before the existing WME and PHY-mode gates. The transaction read now fails closed on backend/length errors instead of silently treating them as disabled. Next inspect remaining direct generator getters; HT_EXTCHA remains deferred due to different band-specific channel policies.
 
 ## Exact next actions
 
-1. Verify exact-head Ralink and AI handoff Actions for this source commit, including GNU89 sanitizer tests and source-contract checks.
-2. Verify the newest exact-source XY-C1 Build, TRX verification and artifact upload all pass on one identical SHA before claiming L3.
-3. Continue the Ralink scalar audit; defer HT_EXTCHA until its distinct channel/regulatory policy can be handled without changing 2.4/5 GHz behavior.
+1. Verify exact-head Ralink and AI handoff Actions for this source commit, including GNU89 sanitizer coverage and source-contract checks.
+2. Verify newest exact-source XY-C1 Build, TRX verification and artifact upload on one identical SHA before claiming L3.
+3. Continue scalar audit with the same selected-band and compile/runtime gate discipline; inspect mcs_mode, guest_mcs_mode, txbf/txbf_en and mrate as paired/structured follow-ups rather than blindly normalizing them.
 4. Preserve the frozen backup and use complete-tree atomic commits with expected-SHA non-force main updates. Hardware/router L4 remains NOT VERIFIED.
 
 ## Historical note

@@ -717,6 +717,7 @@ typedef struct {
 	int bg_protection;
 	int ht_bw;
 	int wme;
+	char wme_no_ack[RALINK_AUTH_SELECTOR_SIZE];
 	int apsd_capable;
 	int ht_rdg;
 	int ht_opmode;
@@ -1294,6 +1295,10 @@ ralink_config_auth_snapshot_status(int is_aband,
 			0, &snapshot->wme);
 	if (status == 0)
 		status = ralink_config_bool_value_status(snapshot->wme);
+	if (status == 0)
+		status = ralink_config_snapshot_text(
+			&transaction, is_aband ? "wl_wme_no_ack" : "rt_wme_no_ack",
+			snapshot->wme_no_ack, sizeof(snapshot->wme_no_ack));
 	if (status == 0)
 		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_APSDCapable" : "rt_APSDCapable",
@@ -1955,8 +1960,8 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	fprintf(fp, "BSSTxop=0;0;94;47\n");
 	fprintf(fp, "BSSACM=0;0;0;0\n");
 
-	//AckPolicy
-	p_str = nvram_wlan_get(is_aband, "wme_no_ack");
+	//AckPolicy (checked text snapshot)
+	p_str = auth_snapshot.wme_no_ack;
 	i_val = (strcmp(p_str, "on")) ? 0 : 1;
 	if (!i_wmm)
 		i_val = 0;

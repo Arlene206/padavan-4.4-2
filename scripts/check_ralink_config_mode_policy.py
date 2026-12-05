@@ -82,6 +82,9 @@ def main() -> None:
     assert 'nvram_wlan_get_int(is_aband,"pmf")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"pmfsha256")' not in generator_compact
     assert "auth_snapshot.ht_bw" in generator_compact
+    assert "p_str=auth_snapshot.wme_no_ack" in generator_compact
+    assert 'nvram_wlan_get(is_aband,"wme_no_ack")' not in generator_compact
+    assert 'i_val=(strcmp(p_str,"on"))?0:1' in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"HT_BW")' not in generator_compact
     for field, key in (
         ("wme", "wme"),
@@ -179,6 +182,8 @@ def main() -> None:
         assert read in auth_snapshot_compact
     assert "ralink_config_stream_count_resolve" in policy
     assert "test_stream_count_resolve_preserves_legacy_clamping" in test
+    wme_no_ack_read = 'ralink_config_snapshot_text(&transaction,is_aband?"wl_wme_no_ack":"rt_wme_no_ack",snapshot->wme_no_ack,sizeof(snapshot->wme_no_ack))'
+    assert wme_no_ack_read in auth_snapshot_compact
     beacon_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_bcn":"rt_bcn",100,&snapshot->beacon_period)'
     dtim_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_dtim":"rt_dtim",1,&snapshot->dtim_period)'
     beacon_resolve = "ralink_config_beacon_period_resolve(snapshot->beacon_period,&snapshot->beacon_period)"

@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Snapshot WME no-ack text selector transactionally
+
+- Parent main SHA: `c3a35bbeb7b9555532ba21bc4647807b2ea186db`.
+- The generator read `wme_no_ack` after taking the WME integer snapshot, then enabled AckPolicy only when the raw text matched lowercase `"on"`; missing/empty or any other spelling disabled it. Existing WME and PHY-mode gates applied afterward.
+- Added bounded checked text capture of the selected-band `wl_wme_no_ack/rt_wme_no_ack` value in the same NVRAM transaction. The generator still uses the exact case-sensitive `strcmp(..., "on")` conversion, then retains the original WME and band-specific PHY-mode restrictions.
+- Extended the source contract for the selected-band key, snapshot consumption, exact legacy string comparison and direct getter removal. The shared text snapshot helper preserves empty-on-missing and reports backend/length errors.
+- Exact-head Ralink, AI handoff and XY-C1 Actions are pending at commit creation. Physical MIPS/router validation remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Snapshot Ralink internal IGMP snooping selector
 
 - Parent main SHA: `672b768860fa0180dd38815ce763e9bf1275f534`.
