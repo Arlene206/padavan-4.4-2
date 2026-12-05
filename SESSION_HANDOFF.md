@@ -2,27 +2,27 @@
 
 ## Current repository state
 
-- Main source tip before this correction: `def54c1219002a044f299c8d4621d3e9a7037320`. This commit added checked Device Tree PHY address resolution but placed its new success return after the parser's closing brace; correct that syntax before considering the slice validated. Its exact-head checks #47540497307 (XY-C1), #47540497309 (Switch CLI), #47540497365 (AI docs), #47540497377 (NVRAM), and #47540497342/#47540497376/#47540497312/#47540497313/#47540497420 (other regressions) were PENDING at last poll.
-- The corrective change moves `return 0;` inside `raeth_arch_setting()`; no source test or workflow result has yet been claimed for the corrected source.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched. Main-only, no force.
-- Previous verified states remain recorded below. In particular XY-C1 #47538309025 for 7e362 and #47539011261 for 66687 both completed Build/TRX/artifact successfully; physical-router L4 remains NOT VERIFIED.
+- Main before this checker correction: `e5446126e9d4523156f36548ddd88d93d7c73c3c`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
+- 6rd rollback source `7e3622170bd93a7b102d8c7b8f2b8b0921abe8ec` and Samba metadata source `66687eeec83f4004c06ae53a573f87d7e4c5fbb9` both have exact-source XY-C1 Build/TRX/artifact PASS. Physical-router L4 remains unverified.
+- MDIO unsigned high-bit source `1feb32ea54871f221a81df0fa7469db8b21d3983`: exact Switch CLI #47539630586 and NVRAM #47539630584 PASS; XY-C1 #47539630542 was still in progress at last poll. The follow-up `3999aadcb2ae27ce239c7307319b3921c4e05912` passed AI docs #47539913272, Switch CLI #47539913239, MiniUPnP and 802.1x workflows.
+- PHY DT work: `def54c1219002a044f299c8d4621d3e9a7037320` introduced callback-driven property resolution but had a misplaced success return; `e5446126e9d4523156f36548ddd88d93d7c73c3c` moved it inside `raeth_arch_setting()`. Exact Switch CLI #47540497309 and #47540581288 both failed in the compile-integrity script before kernel compilation because its signature allowlist still expected `void` after the parser became status-bearing `int`. The checker update below synchronizes that explicit contract. Other e544 checks were pending at last poll.
 
-## Active RAETH PHY Device Tree fix
+## Active fix
 
-- Four ignored `of_property_read_u32()` results in GMAC1/GMAC2 external SGMII/RGMII auto-negotiation could copy an uninitialized `u32 val` into global MDIO PHY address selectors.
-- Commit `def54c1219002a044f299c8d4621d3e9a7037320` adds a callback-driven resolver preserving read errors, validates Clause-22 address 0–31, uses it from all four AN branches, and propagates parser failure from platform probe. It also adds tests for valid 0/31, ENOENT/EIO, 32/UINT_MAX, null input and output-preservation. A syntax-boundary mistake left the success return outside the function; the immediate child correction fixes it.
-- Next, run exact-head Switch CLI and XY-C1 checks after the correction; inspect any red runs on def54 as the known syntax boundary until their logs establish additional issues.
+- Four external-PHY auto-negotiation branches in `raeth_arch_setting()` ignored the return value from `of_property_read_u32()` and copied an uninitialized `u32 val` into global PHY address state. All four GMAC1/GMAC2 SGMII/RGMII AN branches now use the callback-driven resolver, which preserves read errors, validates Clause-22 addresses 0–31 and leaves output unchanged on error. `rather_probe()` aborts before descriptor setup when parsing fails.
+- Regression test exercises valid 0/31, ENOENT, EIO, 32/UINT_MAX, null arguments and output preservation. Static source checker verifies all four production call sites and probe abort ordering.
+- This commit updates `check_raeth_compile_integrity.py` to expect the intentional `int raeth_arch_setting()` contract; no compiler or host-test PASS is claimed until exact-head Actions complete.
 
 ## Exact first actions for next session
 
-1. Verify the correction commit is live and inspect exact-head Switch CLI static source contract + GNU89/ASan/UBSan policy test.
-2. Poll exact-head XY-C1 Build, TRX verification and artifact upload; do not claim L3 until all three pass on one source SHA.
-3. Continue an independent caller-backed RAETH PHY/link-state or network reliability task only after exact-head tests close.
+1. Verify this checker sync is live and inspect exact-head Switch CLI, especially compile-integrity, PHY address GNU89/ASan/UBSan test and new static source contracts.
+2. Poll XY-C1 for the corrected source; firmware L3 requires Build, TRX verification and artifact upload all PASS on the same SHA.
+3. Continue with a distinct caller-backed MTK PHY/link-state or network reliability defect after exact-head validations close.
 
 ## Commit discipline
 
 - Main only; complete blobs → one tree → one commit → fast-forward using `force:false` and `expected_sha`.
-- Never rewrite history, force push, create branches/PRs, or modify the frozen backup. PENDING is not PASS. Preserve historical handoff records below.
+- Never rewrite history, force push, create branches/PRs, or modify the frozen backup. PENDING is not PASS. Preserve legacy handoff records below.
 
 
 ---

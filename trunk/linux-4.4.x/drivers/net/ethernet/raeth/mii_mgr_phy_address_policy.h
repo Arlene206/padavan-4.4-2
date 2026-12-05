@@ -20,11 +20,6 @@ mii_mgr_phy_address_status(unsigned int phy_addr)
 }
 
 /*
- * These indirect MMD windows expose 32-bit byte-addressed registers. The
- * page/data selector uses bits [15:2], so accepting low-bit noise would
- * silently alias an unaligned request to a different register.
- */
-/*
  * Resolve a required Device Tree PHY address without consuming an
  * uninitialized value when the property is absent or malformed.
  */
@@ -52,6 +47,11 @@ mii_mgr_phy_address_resolve_status(mii_mgr_phy_address_reader_fn reader,
 	return 0;
 }
 
+/*
+ * These indirect MMD windows expose 32-bit byte-addressed registers. The
+ * page/data selector uses bits [15:2], so accepting low-bit noise would
+ * silently alias an unaligned request to a different register.
+ */
 static inline int
 mii_mgr_indirect_register_status(unsigned int phy_register)
 {

@@ -8,7 +8,7 @@ SOURCE = Path("trunk/linux-4.4.x/drivers/net/ethernet/raeth/raether.c")
 EXPECTED_RETURN_TYPES = {
     "fe_chip_name_config": "int",
     "raeth_set_wol": "void",
-    "raeth_arch_setting": "void",
+    "raeth_arch_setting": "int",
     "fe_tx_rx_dec": "int",
     "fe_tx_rx_dec_release": "void",
 }

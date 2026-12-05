@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Synchronize RAETH compile-integrity signature after parser error propagation
+
+- Switch CLI exact-head #47540497309 (def54) and #47540581288 (e544) failed at `check_raeth_compile_integrity.py`, which still hard-coded `raeth_arch_setting: void`. The production parser intentionally changed to `int` so DT PHY address failures can abort platform probe; no weakening of runtime validation is warranted.
+- Update the explicit signature allowlist to `int`, and move the MMD-address explanatory comment back directly above its helper after inserting the DT resolver. Re-run exact-head Switch CLI; previous failing commits remain in history.
+
 ## 2026-12-05 UTC — Keep the RAETH architecture parser's success return inside its function
 
 - Immediate review of commit `def54c1219002a044f299c8d4621d3e9a7037320` found the new `return 0;` was inserted after the old `raeth_arch_setting()` closing brace. This was a source-construction error, not a CI-reported diagnosis; fix the brace boundary before relying on its exact-head checks.
