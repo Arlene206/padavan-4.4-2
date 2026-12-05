@@ -90,10 +90,11 @@ log_reader = body(SOURCE, "firewall_read_log_mode_settings(")
 assert 'nvram_get_checked("fw_log_x", &value)' in log_reader
 assert log_reader.count('nvram_get_checked("fw_log_x", &value)') == 1
 assert "firewall_nvram_log_mode_status(" in log_reader
+startup_compact = "".join(startup.split())
 log_call = ("firewall_read_log_mode_settings("
-            "&is_fw_log_accept, &is_fw_log_drop, &is_fw_log_both)")
-assert startup.count(log_call) == 1
-assert startup.index(log_call) < startup.index("ipt_raw_rules();")
+            "&is_fw_log_accept,&is_fw_log_drop,&is_fw_log_both)")
+assert startup_compact.count(log_call) == 1
+assert startup_compact.index(log_call) < startup_compact.index("ipt_raw_rules();")
 assert 'firewall_read_match_setting("fw_log_x"' not in startup
 for marker in ("test_log_mode_snapshot_uses_one_value_for_all_flags",
                "test_log_mode_snapshot_errors_preserve_all_outputs"):
