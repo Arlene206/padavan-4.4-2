@@ -705,6 +705,7 @@ failed:
 typedef struct {
 	int gmode;
 	int channel;
+	int ht_bw;
 	int pmf_required;
 	int pmf_sha256;
 	char auth_mode[RALINK_AUTH_SELECTOR_SIZE];
@@ -1176,6 +1177,12 @@ ralink_config_auth_snapshot_status(int is_aband,
 			0, &snapshot->pmf_sha256);
 	if (status == 0)
 		status = ralink_config_bool_value_status(snapshot->pmf_sha256);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_HT_BW" : "rt_HT_BW",
+			0, &snapshot->ht_bw);
+	if (status == 0)
+		status = ralink_config_ht_bw_status(snapshot->ht_bw, is_aband);
 	if (status == 0)
 		status = ralink_config_snapshot_text(
 			&transaction, is_aband ? "wl_auth_mode" : "rt_auth_mode",
@@ -2144,7 +2151,7 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	}
 
 	//HT_BW
-	i_val = nvram_wlan_get_int(is_aband, "HT_BW");
+	i_val = auth_snapshot.ht_bw;
 	if (i_val > 1) i_val = 1;
 	if (i_HTBW_MAX == 0) i_val = 0;
 	fprintf(fp, "HT_BW=%d\n", i_val);
@@ -2231,7 +2238,7 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 		if (i_phy_mode == PHY_11VHT_N_A_MIXED || i_phy_mode == PHY_11VHT_N_MIXED || i_phy_mode == PHY_11AX_5G)
 			i_VHTBW_MAX = 1;
 		//VHT_BW
-		i_val = nvram_wlan_get_int(is_aband, "HT_BW");
+		i_val = auth_snapshot.ht_bw;
 #if (USE_WID_5G==7615 && !defined (BOARD_MT7615_DBDC)) || (USE_WID_5G==7915 && !defined (BOARD_MT7915_DBDC))
 		if (i_val == 3) //160Mhz
 			fprintf(fp, "VHT_BW=%d\n", 2);

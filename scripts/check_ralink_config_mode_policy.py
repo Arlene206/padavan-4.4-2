@@ -81,6 +81,8 @@ def main() -> None:
     assert "i_pmfsha256=auth_snapshot.pmf_sha256" in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"pmf")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"pmfsha256")' not in generator_compact
+    assert "auth_snapshot.ht_bw" in generator_compact
+    assert 'nvram_wlan_get_int(is_aband,"HT_BW")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"gmode")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"channel")' not in generator_compact
 
@@ -112,7 +114,13 @@ def main() -> None:
     channel_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_channel":"rt_channel",0,&snapshot->channel)'
     pmf_required_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_pmf":"rt_pmf",0,&snapshot->pmf_required)'
     pmf_sha256_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_pmfsha256":"rt_pmfsha256",0,&snapshot->pmf_sha256)'
+    ht_bw_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_HT_BW":"rt_HT_BW",0,&snapshot->ht_bw)'
+    ht_bw_validation = "ralink_config_ht_bw_status(snapshot->ht_bw,is_aband)"
     assert gmode_read in auth_snapshot_compact
+    assert ht_bw_read in auth_snapshot_compact
+    assert ht_bw_validation in auth_snapshot_compact
+    assert "test_ht_bandwidth_matches_band_specific_wireless_ui_options" in test
+    assert "ralink_config_ht_bw_status" in policy
     assert gmode_validation in auth_snapshot_compact
     assert channel_read in auth_snapshot_compact
     assert pmf_required_read in auth_snapshot_compact

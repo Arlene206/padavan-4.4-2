@@ -78,6 +78,17 @@ ralink_config_gmode_status(int mode, int is_aband)
     return 0;
 }
 
+/* The wireless UI exposes HT_BW 0..1 on 2.4 GHz and 0..3 on 5 GHz. */
+static inline int
+ralink_config_ht_bw_status(int bandwidth, int is_aband)
+{
+    if (is_aband != 0 && is_aband != 1)
+        return EINVAL;
+    if (bandwidth < 0 || bandwidth > (is_aband ? 3 : 1))
+        return EINVAL;
+    return 0;
+}
+
 /* The wireless UI accepts GTK rekey intervals from 0 (disabled) to 30 days. */
 static inline int
 ralink_config_gtk_rekey_status(int interval)
