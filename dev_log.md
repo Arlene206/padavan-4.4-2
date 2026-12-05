@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Fix normalized snapshot-wrapper source assertion
+
+- Parent main SHA: `b9cb223d74daff8637bca92db29f705cdfb8ebb1`; correction is `THIS COMMIT`.
+- Exact-head storage run #47464712311 passed the GNU89/ASan/UBSan policy executable but the source-contract step failed at the new delegation assertion: the test compared a call string containing a space after the comma against whitespace-stripped source. The production C wrappers were correct; normalized the expected call string before comparison.
+- Parent Firefly credential/config run #47464556190 passed. Parent XY-C1 build #47464556277 was still in progress at last poll. Rerun the storage contract against this correction; no production source changed in this commit. Hardware/router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Align storage restart contract with snapshot helper split
 
 - Parent main SHA: `14640bb712a948030413da097b3cacff6eb19878`; checker correction is `THIS COMMIT`.

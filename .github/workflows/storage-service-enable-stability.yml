@@ -88,7 +88,7 @@ jobs:
               compact = "".join(wrapper.split())
               assert "storage_service_enabled_status(" + key in compact
               assert "if(enable_status!=0)" in compact
-              assert delegation in compact
+              assert delegation.replace(" ", "") in compact
           for signature in ("run_itunes_with_enable_state(int service_enabled)",
                             "run_torrent_with_enable_state(int *started, int service_enabled)",
                             "run_aria_with_enable_state(int *started, int service_enabled)"):
