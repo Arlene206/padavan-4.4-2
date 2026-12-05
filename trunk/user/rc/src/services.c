@@ -2303,13 +2303,18 @@ int start_sqm(void){
 }
 
 int restart_sqm(void){
-	int stop_status = stop_sqm();
+	int sqm_mode;
+	int config_status = service_enabled_mode_status(
+		"SQM", "sqm_enable", &sqm_mode);
 
-	if (stop_status != 0) {
-		logmessage(LOGNAME, "sqm restart aborted because stop failed");
-		return stop_status;
-	}
-	return start_sqm();
+	/* A failed selector read must not tear down the last known-good shaper. */
+	if (config_status != 0)
+		return config_status;
+	if (sqm_mode != 1)
+		return stop_sqm();
+
+	/* One launcher lock covers teardown and reapplication of every interface. */
+	return eval("/usr/lib/sqm/run.sh","restart");
 }
 #endif
 

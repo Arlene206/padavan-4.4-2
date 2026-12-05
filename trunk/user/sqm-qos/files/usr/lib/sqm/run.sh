@@ -11,6 +11,8 @@
 
 ACTION="${1:-start}"
 RUN_IFACE="$2"
+SQM_LIFECYCLE_LOCK_FILE=/tmp/.sqm-qos.lifecycle.lock
+SQM_LIFECYCLE_LOCK_WAIT_SECONDS=30
 
 # SQM has no resident daemon: these files describe qdisc/IFB state.
 # This observer is deliberately read-only.
@@ -36,10 +38,98 @@ if [ "$ACTION" = "status" ]; then
     exit $?
 fi
 
-# Stopping consumes existing state files; qdisc metadata generation is start-only.
-if [ "$ACTION" != "stop" ] && [ ! -d "${SQM_QDISC_STATE_DIR}" ]; then
-    ${SQM_LIB_DIR}/update-available-qdiscs
-fi
+
+# Boot and delayed autostart can both enter this coordinator. Serialize all
+# qdisc mutations and state-file publication/deletion through one stable inode.
+sqm_lifecycle_lock_acquire() {
+    sqm_lock_file=$SQM_LIFECYCLE_LOCK_FILE
+    case "$sqm_lock_file" in
+        /*/*) sqm_lock_dir=${sqm_lock_file%/*} ;;
+        *) return 1 ;;
+    esac
+    [ -n "$sqm_lock_dir" ] || sqm_lock_dir=/
+    if [ -L "$sqm_lock_dir" ] || [ ! -d "$sqm_lock_dir" ]; then
+        echo "sqm: unsafe lifecycle lock directory" >&2
+        return 1
+    fi
+
+    sqm_lock_uid=$(id -u 2>/dev/null) || return 1
+    case "$sqm_lock_uid" in ''|*[!0-9]*) return 1 ;; esac
+    sqm_lock_dir_info=$(stat -c '%u %a' "$sqm_lock_dir" 2>/dev/null) || return 1
+    set -- $sqm_lock_dir_info
+    if [ "$#" -ne 2 ] || [ "$1" != "$sqm_lock_uid" ]; then
+        echo "sqm: lifecycle lock directory owner is unsafe" >&2
+        return 1
+    fi
+    case "$2" in ''|*[!01234567]*) return 1 ;; esac
+    sqm_lock_dir_mode=$((0$2))
+    if [ $((sqm_lock_dir_mode & 0022)) -ne 0 ] &&
+       [ $((sqm_lock_dir_mode & 01000)) -eq 0 ]; then
+        echo "sqm: lifecycle lock directory lacks sticky protection" >&2
+        return 1
+    fi
+
+    if [ -L "$sqm_lock_file" ]; then
+        echo "sqm: lifecycle lock file must not be a symlink" >&2
+        return 1
+    fi
+    if [ ! -e "$sqm_lock_file" ]; then
+        (umask 077; set -C; : > "$sqm_lock_file") 2>/dev/null || :
+    fi
+    if [ -L "$sqm_lock_file" ] || [ ! -f "$sqm_lock_file" ]; then
+        echo "sqm: lifecycle lock file is not regular" >&2
+        return 1
+    fi
+    sqm_lock_file_info=$(stat -c '%u %a %h' "$sqm_lock_file" 2>/dev/null) || return 1
+    set -- $sqm_lock_file_info
+    if [ "$#" -ne 3 ] || [ "$1" != "$sqm_lock_uid" ] ||
+       [ "$2" != 600 ] || [ "$3" != 1 ]; then
+        echo "sqm: lifecycle lock owner, mode or link count is unsafe" >&2
+        return 1
+    fi
+
+    if ( : <&9 ) 2>/dev/null || ( : >&9 ) 2>/dev/null; then
+        echo "sqm: lifecycle lock FD 9 is already occupied" >&2
+        return 1
+    fi
+    if ! exec 9>>"$sqm_lock_file"; then
+        echo "sqm: cannot open lifecycle lock file" >&2
+        return 1
+    fi
+
+    sqm_lock_attempt=0
+    while :; do
+        if flock -n 9; then
+            return 0
+        else
+            sqm_flock_status=$?
+        fi
+        case "$sqm_flock_status" in
+            1) ;;
+            127)
+                exec 9>&-
+                echo "sqm: flock is unavailable; refusing unlocked lifecycle action" >&2
+                return 127
+                ;;
+            *)
+                exec 9>&-
+                echo "sqm: flock failed (status=$sqm_flock_status)" >&2
+                return "$sqm_flock_status"
+                ;;
+        esac
+        if [ "$sqm_lock_attempt" -ge "$SQM_LIFECYCLE_LOCK_WAIT_SECONDS" ]; then
+            exec 9>&-
+            echo "sqm: timed out waiting for lifecycle lock" >&2
+            return 1
+        fi
+        sqm_lock_attempt=$((sqm_lock_attempt + 1))
+        if ! sleep 1; then
+            exec 9>&-
+            echo "sqm: sleep failed while waiting for lifecycle lock" >&2
+            return 1
+        fi
+    done
+}
 
 stop_statefile() {
     local f="$1"
@@ -154,7 +244,7 @@ fi
     "${SQM_LIB_DIR}/start-sqm"
 }
 
-if [ "$ACTION" = "stop" ]; then
+sqm_stop_all() {
     if [ -z "$RUN_IFACE" ]; then
         # Continue across interfaces while preserving the first failure.
         stop_status=0
@@ -166,9 +256,61 @@ if [ "$ACTION" = "stop" ]; then
                 [ "$stop_status" -ne 0 ] || stop_status=$current_status
             fi
         done
-        exit "$stop_status"
+        return "$stop_status"
     fi
     stop_statefile "${SQM_STATE_DIR}/${RUN_IFACE}.state"
-else
+}
+
+sqm_start_all() {
+    # Stopping consumes state files; qdisc metadata generation is start-only.
+    if [ ! -d "${SQM_QDISC_STATE_DIR}" ]; then
+        ${SQM_LIB_DIR}/update-available-qdiscs
+    fi
     start_sqm_section
+}
+
+sqm_lifecycle_run_action() {
+    case "$ACTION" in
+        start)
+            sqm_start_all
+            ;;
+        stop)
+            sqm_stop_all
+            ;;
+        restart)
+            # Keep teardown and replacement under the same inter-process lock.
+            if sqm_stop_all; then
+                sqm_start_all
+            else
+                restart_stop_status=$?
+                echo "sqm: restart aborted because stop failed (status=$restart_stop_status)" >&2
+                return "$restart_stop_status"
+            fi
+            ;;
+        *)
+            return 2
+            ;;
+    esac
+}
+
+case "$ACTION" in
+    start|stop|restart) ;;
+    *)
+        echo "Usage: $0 { start | stop | restart | status } [interface]" >&2
+        exit 2
+        ;;
+esac
+
+if sqm_lifecycle_lock_acquire; then
+    :
+else
+    lock_status=$?
+    exit "$lock_status"
 fi
+if sqm_lifecycle_run_action; then
+    action_status=0
+else
+    action_status=$?
+fi
+exec 9>&-
+exit "$action_status"

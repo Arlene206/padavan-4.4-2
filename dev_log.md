@@ -1,3 +1,13 @@
+## 2026-12-05 UTC — Serialize SQM shaping transitions and make RC restart atomic
+
+- Normal RC boot and delayed optional-app autostart both invoke `/usr/lib/sqm/run.sh`; the coordinator previously had no inter-process lock around qdisc programming or state-file publication/deletion. Concurrent starts could both pass the absent-state check, while stop could race a start before its state marker appeared.
+- RC `restart_sqm()` called stop and start as separate invocations. A failed checked NVRAM read in the later `start_sqm()` gate could therefore be discovered only after the old shaper had already been removed.
+- Added a protected stable lock at the public run.sh coordinator, covering qdisc metadata generation and all-interface teardown; added one lock-held restart action that aborts on stop failure; and preflights the SQM enable selector before RC restart tears down state. Read-only status remains unlocked.
+- Added a dedicated host lifecycle test for symlink refusal, lock inode mode/link count, start/stop contention without side effects, stop-before-start restart, failed-stop rollback and read-only status while locked. The SQM workflow now runs the test for push and pull_request.
+- Base main: `beddebc2f0d749ee9a920433d1efc919d75d0121`. Exact SHA and SQM/Process/firmware Actions remain pending at commit time. Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Correct second stale AdGuardHome return-contract assertion
 
 - Process lifecycle #47487427787 on `5d70f03abefecef4c8137c4ee1f37bf9e3941a39` passed its preceding product and host regressions, then failed at step 83 in `check_optional_app_start_status.py`. Its optional-start checker still grouped AdGuardHome with the two legacy void wrappers and required `return;`.

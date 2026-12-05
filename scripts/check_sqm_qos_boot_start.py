@@ -21,6 +21,9 @@ def main() -> None:
                   "\nint\nstop_services(int stopall)")
     wrapper = region(source, "int start_sqm(void){",
                      "\nint restart_sqm(void){")
+    restart_wrapper = region(source, "int restart_sqm(void){", "\n#endif")
+    run_script = (ROOT / "trunk/user/sqm-qos/files/usr/lib/sqm/run.sh").read_text()
+    workflow = (ROOT / ".github/workflows/sqm-qos-lifecycle.yml").read_text()
 
     assert "#if defined(APP_SQM)" in boot
     assert "int sqm_start_status = start_sqm();" in boot
@@ -31,7 +34,35 @@ def main() -> None:
     assert "if (config_status != 0)" in wrapper
     assert "if (sqm_mode != 1)" in wrapper
     assert 'return eval("/usr/lib/sqm/run.sh");' in wrapper
-    print("SQM normal-boot integration source contract: PASS")
+
+    assert '"SQM", "sqm_enable", &sqm_mode' in restart_wrapper
+    assert "if (config_status != 0)" in restart_wrapper
+    assert "if (sqm_mode != 1)" in restart_wrapper
+    assert "return stop_sqm();" in restart_wrapper
+    assert 'return eval("/usr/lib/sqm/run.sh","restart");' in restart_wrapper
+    assert "SQM_LIFECYCLE_LOCK_FILE=/tmp/.sqm-qos.lifecycle.lock" in run_script
+    assert "flock -n 9" in run_script
+    assert "sqm_lifecycle_lock_acquire" in run_script
+    assert "sqm_lifecycle_run_action" in run_script
+    assert "start|stop|restart)" in run_script
+    assert "if sqm_stop_all; then" in run_script
+    assert run_script.index('if [ "$ACTION" = "status" ]') < run_script.index("sqm_lifecycle_lock_acquire")
+    assert run_script.index("sqm_lifecycle_lock_acquire") < run_script.index("sqm_lifecycle_run_action")
+
+    paths, _, remainder = workflow.partition("  pull_request:")
+    pull_paths = remainder.split("permissions:", 1)[0]
+    for path in (
+        ".github/workflows/sqm-qos-lifecycle.yml",
+        "trunk/user/rc/src/services.c",
+        "trunk/user/sqm-qos/files/usr/lib/sqm/run.sh",
+        "trunk/user/sqm-qos/tests/run_lifecycle.sh",
+        "scripts/check_sqm_qos_boot_start.py",
+    ):
+        needle = '      - "' + path + '"'
+        assert paths.count(needle) == 1, path
+        assert pull_paths.count(needle) == 1, path
+
+    print("SQM normal boot and serialized lifecycle source contract: PASS")
 
 
 if __name__ == "__main__":

@@ -4,35 +4,35 @@ Continue autonomous main-only engineering with caller-backed source fixes, focus
 
 ## Current repository state
 
-- Current main parent: `5d70f03abefecef4c8137c4ee1f37bf9e3941a39`. The WireGuard launcher lock, atomic restart and checked RC restart gate are implemented; the latest full lifecycle run #47487427759 passed on this exact SHA.
-- Process lifecycle #47487427787 failed at step 83 on `5d70f03` after all prior product/runtime regressions passed. The failure is a stale assertion in `scripts/check_optional_app_start_status.py`: it still classified `start_adguardhome()` as a void wrapper and searched for `return;`, while production correctly returns `config_status`/0 as an int function. The correct classification is to keep only DDNS.to and Adbyby in the void-only branch. No product C defect was found.
-- Process inventory #47487315642 passed on product source `4eb629666befd199b5f8e807acf3de5b401bb21c`. WireGuard lifecycle #47487427759 passed on `5d70f03`.
-- XY-C1 firmware #47487315175 is still building the exact product tree `4eb629`; at the last poll Build XY-C1 was active, TRX verification and artifact upload pending. The source-equivalent predecessor `f5829e4` did pass complete Build/TRX/artifact run #47486269839, but that does not validate the newer WireGuard product change.
+- Main parent for the SQM lifecycle slice: `beddebc2f0d749ee9a920433d1efc919d75d0121`. The SQM coordinator currently has no inter-process lock. Both RC normal boot and delayed autostart call `/usr/lib/sqm/run.sh`; concurrent start/stop can race around qdisc programming and `/var/run/sqm/*.state` publication/deletion. RC `restart_sqm()` also performed stop and start in separate invocations.
+- Existing SQM host tests cover status observation, failed-start rollback and stop state-marker cleanup, but did not exercise cross-process serialization or atomic restart. This slice adds a stable protected lock at the public coordinator, one lock-held `restart` action, C-side checked-enable-before-teardown, and dedicated lock contention/rollback tests.
+- Process lifecycle #47487804609 on checker-fix SHA `beddebc2f0d749ee9a920433d1efc919d75d0121` was still in progress at last poll (active inventory/Optware lock steps).
+- WireGuard lifecycle #47487427759 passed on `5d70f03`. XY-C1 firmware #47487315175 is building product source `4eb629666befd199b5f8e807acf3de5b401bb21c`; at last poll Build active, TRX/artifact pending. Earlier firmware #47486269839 passed Build/TRX/artifact on older source `f5829e4` only.
 - Frozen `backup/pre-plugin-overhaul-2026-11-14` remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Rerun Process lifecycle after this checker-only correction; confirm AdGuardHome's int-return contract and the remaining optional-app source contracts all pass.
-2. Check exact-head Actions for the checker-fix SHA and ensure WireGuard's passing lock/concurrency regression remains green.
-3. Poll XY-C1 #47487315175 through Build, TRX verification and artifact upload on the exact product source `4eb629`; only then claim firmware L3 for that product source.
-4. Continue with another distinct caller-backed P1 issue after these gates; do not repeat WireGuard, SQM, AliyunDrive, AdGuardHome or already-closed WAN/PPP work.
+1. Validate the SQM serialization/atomic restart slice on its exact SHA; require shell syntax, the existing SQM tests, new lifecycle regression and source contract to pass.
+2. Check Process lifecycle #47487804609 on `beddebc` and its exact successor; fix any genuine source/test failure without weakening assertions.
+3. Poll XY-C1 #47487315175 through Build, TRX verification and artifact upload on product source `4eb629`; only that exact source can receive firmware L3.
+4. Continue another distinct caller-backed P1 issue after these gates; avoid repeating WireGuard, SQM boot-start, AliyunDrive, AdGuardHome and already-closed WAN/PPP tasks.
 
 ## Verification boundary
 
-- WireGuard lifecycle #47487427759: PASS on `5d70f03abefecef4c8137c4ee1f37bf9e3941a39`, including shell syntax, lock safety, lock contention, atomic restart, failed-stop rollback and boot source contract.
-- Process lifecycle #47487427787: FAILED at step 83 on `5d70f03`; exact cause is stale AdGuardHome void-return classification in the checker, fixed in this commit; rerun pending.
+- WireGuard lifecycle #47487427759: PASS on `5d70f03abefecef4c8137c4ee1f37bf9e3941a39`, including the full lock/contention/restart tests.
+- Process lifecycle #47487804609: IN_PROGRESS on `beddebc2f0d749ee9a920433d1efc919d75d0121`; active at the inventory/Optware lock regression.
+- SQM QoS lifecycle #47486269887: PASS on `f5829e467fe4656d986958933e78c2d83f39fb69` for the prior boot/status/rollback implementation; new lock/atomic restart tests pending on this slice.
+- XY-C1 #47487315175: IN_PROGRESS on `4eb629666befd199b5f8e807acf3de5b401bb21c`; Build active; TRX/artifact pending. Prior #47486269839 passed complete Build/TRX/artifact only on `f5829e4`.
 - Process inventory #47487315642: PASS on `4eb629666befd199b5f8e807acf3de5b401bb21c`.
-- WireGuard private config staging #47487315187, AI handoff #47487315159 and MiniUPnP UDP #47487315151: PASS on `4eb629`.
-- XY-C1 #47487315175: IN_PROGRESS on `4eb629` at last poll; Build active; TRX/artifact pending. Prior #47486269839 passed Build/TRX/artifact on earlier source `f5829e4` only.
 - Router / physical-device L4: NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
-Before ending, compare live main, exact-head Actions, source/test baseline, validation gaps and the precise first task for the next session. Do not make status-only commits if the handoff remains accurate.
+Before ending, compare live main, exact-head Actions, source/test baseline, validation gaps and the precise first task for the next session. Do not create status-only commits when the handoff remains accurate.
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head Actions. Verify the Process checker correction and rerun, poll XY-C1 #47487315175 through TRX/artifact for product source `4eb629`, and preserve the frozen backup; keep physical L4 NOT VERIFIED.
+Fetch live main and exact-head Actions. Verify the SQM lifecycle lock/atomic restart tests and checked C restart contract, then poll Process and XY-C1 for the precise SHAs above. Preserve the frozen backup; keep physical L4 NOT VERIFIED.
 
 ## Historical note
 

@@ -8,6 +8,7 @@ on:
       - "trunk/user/sqm-qos/files/usr/lib/sqm/run.sh"
       - "trunk/user/sqm-qos/files/usr/lib/sqm/start-sqm"
       - "trunk/user/sqm-qos/tests/run_status.sh"
+      - "trunk/user/sqm-qos/tests/run_lifecycle.sh"
       - "trunk/user/sqm-qos/tests/start_status.sh"
       - "trunk/user/sqm-qos/tests/stop_status.sh"
       - "scripts/check_sqm_qos_boot_start.py"
@@ -18,6 +19,7 @@ on:
       - "trunk/user/sqm-qos/files/usr/lib/sqm/run.sh"
       - "trunk/user/sqm-qos/files/usr/lib/sqm/start-sqm"
       - "trunk/user/sqm-qos/tests/run_status.sh"
+      - "trunk/user/sqm-qos/tests/run_lifecycle.sh"
       - "trunk/user/sqm-qos/tests/start_status.sh"
       - "trunk/user/sqm-qos/tests/stop_status.sh"
       - "scripts/check_sqm_qos_boot_start.py"
@@ -35,10 +37,13 @@ jobs:
           sh -n trunk/user/sqm-qos/files/usr/lib/sqm/run.sh
           sh -n trunk/user/sqm-qos/files/usr/lib/sqm/start-sqm
           sh -n trunk/user/sqm-qos/tests/run_status.sh
+          sh -n trunk/user/sqm-qos/tests/run_lifecycle.sh
           sh -n trunk/user/sqm-qos/tests/start_status.sh
           sh -n trunk/user/sqm-qos/tests/stop_status.sh
       - name: Exercise SQM state inspection and stop semantics
         run: sh trunk/user/sqm-qos/tests/run_status.sh
+      - name: Exercise SQM lifecycle serialization and atomic restart
+        run: sh trunk/user/sqm-qos/tests/run_lifecycle.sh
       - name: Exercise SQM startup rollback
         run: sh trunk/user/sqm-qos/tests/start_status.sh
       - name: Exercise SQM stop cleanup status
