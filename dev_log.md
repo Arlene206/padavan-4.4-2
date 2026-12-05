@@ -1,3 +1,12 @@
+## 2026-12-05 UTC — Reconcile Shadowsocks ChinaDNS readiness source contract
+
+- Parent main SHA: `460a8b6db4637bd09dc5698089709a57428a8519`. Exact-head Shadowsocks lifecycle run #47484620883 / job #145563267592 passed shell syntax, startup status, DNSMasq cleanup, process lifecycle and adblock publication tests, then failed only in `scripts/check_shadowsocks_lifecycle.py`.
+- The checker expected the literal test label `ChinaDNS-ng detached readiness`, but the actual regression validates readiness with a direct assertion that the launched child appears in the process fixture and a launch-count assertion (plus separate duplicate, immediate-exit, UNKNOWN and empty-upstream cases). The test already checks the intended behavior; its wording differs from the stale marker.
+- Updated the checker to assert those actual readiness/one-launch invariants instead of the nonexistent label. No production Shadowsocks code or test behavior was changed.
+- Re-run the exact-head Shadowsocks job before calling this contract fixed. Physical router proxy/DNS runtime L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Start enabled AdGuardHome during normal boot
 
 - Parent main SHA: `9622fecea179993e2fb8108288edb824dcf34259`; VPN callback checker contract was corrected at `9622fecea179993e2fb8108288edb824dcf34259`.

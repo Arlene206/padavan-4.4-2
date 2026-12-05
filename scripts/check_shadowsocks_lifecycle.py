@@ -383,12 +383,13 @@ require('local dnsmasq_restart_done=0' in start_dns and
         'if [ "$dnsmasq_restart_done" -eq 1 ]; then' in start_dns and
         start_dns.count('/sbin/restart_dhcpd') == 1,
         "router/GFW DNSMasq publication must not immediately restart the service twice")
-require("ChinaDNS-ng detached readiness" in test and
+require('[ -f "$PROCESS_STATE_DIR/chinadns-ng" ] || fail "ChinaDNS-ng child was not observed"' in test and
+        '[ "$(wc -l < "$PROCESS_STATE_DIR/chinadns_launches")" -eq 1 ] || fail "ChinaDNS-ng was not launched exactly once"' in test and
         "ChinaDNS-ng immediate child exit" in test and
         "ChinaDNS-ng UNKNOWN startup inventory" in test and
         "ChinaDNS-ng duplicate startup is idempotent" in test and
         "ChinaDNS-ng rejects empty upstream" in test,
-        "ChinaDNS-ng tests must cover config, readiness, duplicate and fail-closed errors")
+        "ChinaDNS-ng tests must cover observed detached readiness, duplicate, child-exit and fail-closed errors")
 
 dnsmasq_tx_start = script.index("ss_publish_and_restart_dnsmasq() {")
 dnsmasq_tx_end = script.index("\n\nstart_dns() {", dnsmasq_tx_start)
