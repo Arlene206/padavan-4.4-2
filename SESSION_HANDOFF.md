@@ -1,43 +1,54 @@
-# Current handoff — 2026-12-05 UTC (network utility and sysfs input hardening)
+# Current handoff — 2026-12-05 UTC (network-interface failure outputs and documentation rotation)
 
 ## Current repository state
 
-- Main baseline at this checkpoint: `9266c1167ed53895e3f457133b6fd712b6e78750`. This commit adds the embedded-NUL guard for WAN sysfs counters; this handoff update is documentation-only. Fetch live main before any later write.
+- Source baseline at this checkpoint: `bfe5af5a6961f69b7b793943e155bc3d6cf10d9b`. This commit rotates the append-only development log and refreshes this handoff; it changes no production code. Fetch live main before any later write.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Repository startup protocol and branch recovery were completed once earlier in this continuous-development session. Do not repeat bootstrap or re-audit completed work.
-- All writes remain main-only Git data operations: create every required blob, one complete tree and one atomic commit; update with `force:false` and the exact `expected_sha`. Never force-push, rewrite history, create working branches or modify the frozen backup.
+- Startup protocol, handoff recovery and branch status were already restored once in this continuous-development session. Do not repeat bootstrap or re-audit completed slices.
+- All repository writes remain main-only atomic Git data operations: create every required blob, one complete tree and one commit; advance with `force:false` and the exact `expected_sha`. Never force-push, rewrite history, create working branches or modify the frozen backup.
+- `dev_log.md` reached its 120-record rotation boundary. The oldest 100 complete records were moved verbatim, chronological oldest-to-newest, into `docs/dev-log/2026/12/part-060.md`; the root now retains the newest 20 complete records. `docs/dev-log/INDEX.md` records the shard's byte count, record range and Git blob SHA.
 
 ## Completed source slices
 
-- **Ralink wireless mode selectors:** `wl_mode_x` and `rt_mode_x` are range-checked as 0–4 at checked NVRAM read/snapshot boundaries. Invalid selectors/read failures clear output values and fail closed. Implementation and regression chain: `dbe22c2081fb347e22827d05bcd5f22d558ea84c`, `e39fa61fb427704656e1d73bc1f3d2192a6787dc`, `01d7a8b7a6d4390c1cdbb3cf76dc68c990f3579a`, `15e7b5cae12274e2a810d48ed196fe720b28ac08`.
-- **Ethernet MAC parser:** `ether_atoe()` now accepts only six two-digit hexadecimal octets separated by colons. Complete length is checked before indexed reads; malformed inputs leave the destination unchanged and are rejected before `SIOCSIFHWADDR`. Commits: `1512f9e9372ef89ec83c9413963dbff50a257bc6`, `20f1d3c15df875ababd62741b04490c618e1e960`, `fab5406571a57d863791994f0bf595c1cb76ae00`, `6b272747d0c51b85df628c7e5c4ed69c68119ee1`, `598c92ffbdc690e6ebccbee6ddf674f3b85cd7d8`.
-- **WAN sysfs counters:** `get_ifstats_counter_status()` now rejects extra records instead of silently accepting the first `fgets()` line. The latest follow-up reads bounded raw bytes and rejects embedded NUL, bytes after the first newline, and over-capacity records. Commits: `5e8533e1a70307ec61fcf9b250bd319840f32493` and `9266c1167ed53895e3f457133b6fd712b6e78750`.
-- **Shared sysinfo:** `get_swap_size()` no longer reads `info.totalswap` after a failed `sysinfo()`; it returns the legacy zero fallback on failure. Commit: `b47d35371afc9eab8636f0cafdcdf90a44a76ca6`.
-- **Public netutils NULL inputs:** `get_ifname_descriptor()`, `is_usbnet_interface()`, `is_valid_hostname()` and `is_man_wisp()` reject NULL arguments before dereference; descriptor lookup also checks its required index output. Commit: `9304d46f2ead4476963016ab099e06d67fd81fef`.
-- **Hardware-address query output:** the checked and legacy hardware-address query APIs now zero a valid output buffer before input/I/O failure, and the legacy wrapper delegates to the checked implementation while preserving `-1`/errno. Commit: `d371255a03366d845f76a6fe04b3b62976a75197`.
-- Existing process-lifecycle, Redsocks, SCUT, 802.1X, storage and related slices recorded below remain part of this branch history; do not re-audit them without a new failure or regression.
+- **Ralink wireless mode selectors:** `wl_mode_x` and `rt_mode_x` are checked as 0–4 at NVRAM read/snapshot boundaries; invalid values and read errors fail closed. Chain: `dbe22c2081fb347e22827d05bcd5f22d558ea84c`, `e39fa61fb427704656e1d73bc1f3d2192a6787dc`, `01d7a8b7a6d4390c1cdbb3cf76dc68c990f3579a`, `15e7b5cae12274e2a810d48ed196fe720b28ac08`.
+- **Ethernet MAC parser:** `ether_atoe()` accepts only six two-digit hexadecimal octets separated by colons; malformed/short input is rejected without mutating output and before `SIOCSIFHWADDR`. Chain includes `1512f9e9372ef89ec83c9413963dbff50a257bc6`, `20f1d3c15df875ababd62741b04490c618e1e960`, `fab5406571a57d863791994f0bf595c1cb76ae00`, `6b272747d0c51b85df628c7e5c4ed69c68119ee1`, `598c92ffbdc690e6ebccbee6ddf674f3b85cd7d8`.
+- **WAN sysfs counters:** bounded raw reads reject trailing bytes, embedded NUL and extra records rather than silently accepting a valid prefix. Commits: `5e8533e1a70307ec61fcf9b250bd319840f32493`, `9266c1167ed53895e3f457133b6fd712b6e78750`.
+- **Shared sysinfo:** `get_swap_size()` returns the legacy zero fallback when `sysinfo()` fails and never reads undefined output fields. Commit: `b47d35371afc9eab8636f0cafdcdf90a44a76ca6`.
+- **Network-interface fail-closed outputs:** NULL/name guards for public netutils readers; `get_interface_hwaddr_status()` and its legacy wrapper clear valid MAC output on every failure and share one checked implementation; MTU status clears output before validating interface names; `get_ifname_descriptor()` clears required/optional descriptor outputs on failed lookups. Commits: `9304d46f2ead4476963016ab099e06d67fd81fef`, `d371255a03366d845f76a6fe04b3b62976a75197`, `dfc9004fd54f1f7d9caf89a9b82ef5dd999263a4`, `bfe5af5a6961f69b7b793943e155bc3d6cf10d9b`.
+- **Process lifecycle:** final procfs argv recheck closes the same-interpreter execve window; retained snapshots are freed on every final-stat exit; missing-cmdline fallbacks preserve real stat errno. Commits: `2e349ebd4bd2291383815771c712cdb190b7c943`, `99c17aa13d3ff560053328767cc82d003b73c970`, `e8a02e53ed380ae71a325f401b8797ed0d6fdea4`.
+- **Redsocks:** exact configured executable path plus Linux's literal ` (deleted)` suffix is accepted for safe stopping of an old daemon after package replacement; foreign executable and execve races remain rejected. Key implementation commit: `164f636c87214d1d5651c7a26a177f042b62efb1`.
+- **SCUT watchdog:** all three authentication-restart paths propagate the exact restart failure status and release watchdog ownership. **802.1X:** startup aborts if any required signal handler registration fails. These earlier slices passed their focused source tests and are recorded in the preserved historical handoff below.
+- **Shared hardware-address and MTU status wrappers, and WAN counter parsing:** focused tests now exercise zero-on-error outputs and strict input parsing; do not repeat these changes without a new failing regression.
 
 ## Exact-SHA validation
 
-- On exact ancestor `9304d46f2ead4476963016ab099e06d67fd81fef`: WAN sysfs counter/NULL-input contract #47568538765 **PASS**; wireless radio state #47568538769 **PASS**; Ethernet parser #47568538874 **PASS**; AP/router checked consumer #47568538729 **PASS**; WAN route #47568538724 **PASS**; WAN DHCP callback #47568538734 **PASS**; IPv6 service #47568538776 **PASS**; process inventory #47568538784 **PASS**; USB modem identity #47568539007 **PASS**; storage hotplug #47568538773 **PASS**; AI handoff contract #47568538679 **PASS**; workflow-size guard #47568538684 **PASS**. Process lifecycle #47568538642, NVRAM audit #47568538716 and XY-C1 #47568538775 were still running at the last poll.
-- On exact ancestor `d371255a03366d845f76a6fe04b3b62976a75197`: hardware-address query #47568704566 **PASS**; Ethernet parser #47568704537 **PASS**; WAN sysfs counter #47568704777 **PASS**; wireless #47568704578 **PASS**; AP/router #47568704601 **PASS**; WAN route #47568704771 **PASS**; WAN DHCP #47568704535 **PASS**; IPv6 service #47568704550 **PASS**; MiniUPnP UDP #47568704531 **PASS**; NFQUEUE #47568704668 **PASS**; select bounds #47568704596 **PASS**; 802.1X #47568704706 **PASS**; process inventory #47568704715 **PASS**; AI handoff #47568704582 **PASS**; workflow-size guard #47568704545 **PASS**. Storage #47568704589, process lifecycle #47568704526, NVRAM #47568704792 and XY-C1 #47568704581 were still in progress at the last poll.
-- On current exact SHA `9266c1167ed53895e3f457133b6fd712b6e78750`: WAN sysfs counter regression #47568786494 **IN_PROGRESS**; XY-C1 #47568786477 **IN_PROGRESS**; process inventory #47568786501 **IN_PROGRESS**; process lifecycle #47568786419 and NVRAM audit #47568786460 **PENDING** at the last poll. Other current-head workflows were queued/in progress; no failing step had been observed.
-- Earlier exact SHA `5e8533e1a70307ec61fcf9b250bd319840f32493`: WAN sysfs counter regression #47568170562 **PASS** for the initial complete-stream framing implementation. This does not validate the later embedded-NUL follow-up; its exact-head #47568786494 result is still required.
-- Do not report L3 firmware success until current exact-source #47568786477 has **Build XY-C1**, **Verify TRX output**, and **artifact upload** all completed successfully. Host tests alone are L2 evidence.
-- Physical router runtime, wireless association, MAC programming on hardware and package-replacement behavior on target hardware have not been performed. L4 remains **NOT VERIFIED**.
-- `dev_log.md` now has 118 dated records, below its 120-record rotation threshold; do not rotate/archive it in this handoff.
+- On production source SHA `bfe5af5a6961f69b7b793943e155bc3d6cf10d9b`: hardware-address query #47569256305 **PASS**; interface MTU output #47569256317 **PASS**; WAN sysfs counter #47569256389 **PASS**; process inventory #47569256310 **PASS**; AP/router checked consumer #47569256231 **PASS**; Ethernet parser #47569256308 **PASS**; WAN DHCP callback #47569256314 **PASS**; IPv6 checked service read #47569256395 **PASS**; 802.1X event-loop/descriptor safety #47569256346 **PASS**; MiniUPnP UDP #47569256407 **PASS**; select bounds #47569256353 **PASS**; NFQUEUE framing #47569256406 **PASS**; USB modem identity #47569256257 **PASS**; wireless radio state #47569256281 **PASS**; WAN route #47569256390 **PASS**; storage hotplug #47569256244 **PASS**; workflow-size guard #47569256253 **PASS**.
+- Still open on that exact production SHA at last poll: XY-C1 firmware validation #47569256404 **IN_PROGRESS**; process inventory/lifecycle aggregate #47569256382 **IN_PROGRESS**; NVRAM transaction boundary audit #47569256421 **IN_PROGRESS**.
+- AI handoff documentation contract #47569256256 failed solely because the root log had reached 120 entries. This commit archives the oldest 100 complete records, retains 20, updates the archive index and refreshes this handoff; exact documentation workflow must pass on the resulting SHA.
 
-## Exact first actions for the next GPT
+## Verification boundary
 
-1. Fetch live `main`; do not repeat startup recovery or inspect already-completed work.
-2. Close exact-current WAN sysfs run #47568786494. If it fails, inspect the first failing step/log and fix the embedded-NUL/framing contract without weakening the regression.
-3. Close exact-current XY-C1 run #47568786477. Require Build, TRX verification and artifact upload PASS on that same SHA; if pending, continue independent work rather than waiting.
-4. Close process lifecycle #47568786419, process inventory #47568786501 and NVRAM #47568786460, recording their actual conclusions.
-5. Continue with one distinct caller-backed production defect; do not repeat the wireless selector, MAC parser, prior sysfs framing, sysinfo or NULL-input slices unless a new failure demonstrates a regression.
+- Focused GNU89/Werror ASan/UBSan regressions and source contracts are host-side L2 evidence. XY-C1 is L3 firmware validation and is not complete until Build XY-C1, TRX output verification and artifact upload all pass on the exact production SHA.
+- Physical router runtime, actual wireless association, hardware MAC programming and package replacement on target hardware have not been performed here. L4 remains **NOT VERIFIED**.
+- The log archive rotation is lossless: it moves 100 full dated records without editing their contents; newest 20 remain at repository root. No roadmap or historical handoff entries are removed.
+
+## Exact first action for the next GPT
+
+1. Fetch live main and check the exact-head AI handoff documentation workflow triggered by this log rotation. Do not repeat startup recovery.
+2. Close XY-C1 run #47569256404 for production source SHA `bfe5af5a6961f69b7b793943e155bc3d6cf10d9b`; require Build XY-C1, TRX verification and artifact upload all PASS. If it fails, inspect and fix the first real failing step.
+3. Close process inventory/lifecycle aggregate #47569256382 and NVRAM transaction boundary audit #47569256421; pending is not PASS.
+4. Continue with a distinct caller-backed production defect while Actions run. Do not repeat the completed MAC parser, WAN counter, sysinfo, network-interface output, wireless mode, process inventory, Redsocks, SCUT or 802.1X slices without a new regression.
 
 ## Mandatory handoff checkpoint
 
-Before context exhaustion, inspect live main, exact-head Actions, active task, validation limits, blockers and the precise first task for the next session. Update this section only with verified state; never describe pending checks as PASS.
+The checkpoint is mandatory; a document edit is conditional.
+Before context exhaustion, inspect live repository state, exact-head Actions, active task, validation limits, blockers and the precise first action for the next session. If these facts remain accurate, make no no-op documentation commit.
+
+# Cross-session execution mandate
+
+Continue the same main-only engineering job. For each logical slice, create all required blobs and one complete Git tree, then create one atomic main commit. Advance main only with a non-forced compare-and-swap using the exact parent SHA. Never force-push, create branches or PRs, and never modify the frozen backup. Inspect Actions by exact head SHA. While an Action is pending, continue independent work.
+
+Before context exhaustion, checkpoint the exact commit SHA, tests, Actions status and the first concrete next task. Each logical change remains one atomic main commit; do not create partial multi-file commits.
 
 ---
 
