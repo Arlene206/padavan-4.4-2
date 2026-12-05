@@ -91,7 +91,7 @@ require('killall' not in script and
         'kill "-$ddnsto_signal" "$ddnsto_signal_pid"' in signal_body and
         'case " $ddnsto_process_pids " in' in signal_body and
         "ddnsto_signal_start" in signal_body and
-        '[ "$ddnsto_current_start" = "$ddnsto_signal_start" ]' in signal_body,
+        'case " $ddnsto_process_snapshot " in' in signal_body,
         "TERM/KILL must use fresh exact-PID snapshots in bounded TERM-before-KILL order")
 require('return 1' in kill_body and 'ddnsto_process_state' in kill_body and
         'ddnsto_wait_status' in kill_body and 'TERM后进程状态未知' in kill_body and

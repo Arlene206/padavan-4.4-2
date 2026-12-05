@@ -122,12 +122,7 @@ ddnsto_process_state() {
 				ddnsto_actual_exe=$(stat -L -c '%d:%i' "/proc/$ddnsto_process_pid/exe" 2>/dev/null) || return 2
 				[ "$ddnsto_actual_exe" = "$ddnsto_expected_exe" ] || return 2
 				ddnsto_validated_pids="${ddnsto_validated_pids}${ddnsto_validated_pids:+ }$ddnsto_process_pid"
-				if [ -n "$ddnsto_validated_snapshot" ]; then
-					ddnsto_validated_snapshot="$ddnsto_validated_snapshot
-$ddnsto_process_pid $ddnsto_actual_start"
-				else
-					ddnsto_validated_snapshot="$ddnsto_process_pid $ddnsto_actual_start"
-				fi
+				ddnsto_validated_snapshot="${ddnsto_validated_snapshot}${ddnsto_validated_snapshot:+ }$ddnsto_process_pid $ddnsto_actual_start"
 				ddnsto_process_count=$((ddnsto_process_count + 1))
 			done
 			[ "$ddnsto_process_count" -gt 0 ] || return 2
@@ -227,11 +222,13 @@ ddnsto_signal_validated_processes() {
 		0) ;;
 		*) return 1 ;;
 	esac
-	# Pin both PID and kernel start time; a reused PID is not the old target.
+	# Keep immutable PID/start-time pairs; a recycled PID is a different target.
 	ddnsto_signal_targets=$ddnsto_process_snapshot
-
-	while IFS=' ' read -r ddnsto_signal_pid ddnsto_signal_start; do
-		[ -n "$ddnsto_signal_pid" ] || continue
+	set -- $ddnsto_signal_targets
+	while [ "$#" -ge 2 ]; do
+		ddnsto_signal_pid=$1
+		ddnsto_signal_start=$2
+		shift 2
 		case "$ddnsto_signal_pid" in ''|0*|*[!0-9]*) return 1 ;; esac
 		case "$ddnsto_signal_start" in ''|*[!0-9]*) return 1 ;; esac
 		if ddnsto_process_state; then
@@ -248,17 +245,10 @@ ddnsto_signal_validated_processes() {
 			*" $ddnsto_signal_pid "*) ;;
 			*) continue ;;
 		esac
-		ddnsto_signal_identity_match=0
-		while IFS=' ' read -r ddnsto_current_pid ddnsto_current_start; do
-			if [ "$ddnsto_current_pid" = "$ddnsto_signal_pid" ] &&
-			   [ "$ddnsto_current_start" = "$ddnsto_signal_start" ]; then
-				ddnsto_signal_identity_match=1
-				break
-			fi
-		done <<EOF
-$ddnsto_process_snapshot
-EOF
-		[ "$ddnsto_signal_identity_match" -eq 1 ] || continue
+		case " $ddnsto_process_snapshot " in
+			*" $ddnsto_signal_pid $ddnsto_signal_start "*) ;;
+			*) continue ;;
+		esac
 		if ! kill "-$ddnsto_signal" "$ddnsto_signal_pid" >/dev/null 2>&1; then
 			if ddnsto_process_state; then
 				ddnsto_state=0
@@ -268,9 +258,8 @@ EOF
 			[ "$ddnsto_state" -eq 1 ] && return 0
 			return 1
 		fi
-	done <<EOF
-$ddnsto_signal_targets
-EOF
+	done
+	[ "$#" -eq 0 ] || return 1
 	return 0
 }
 
