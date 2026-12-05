@@ -1,33 +1,34 @@
-# Current handoff — 2026-12-05 UTC (ZeroTier lock regression fixture follow-up)
+# Current handoff — 2026-12-05 UTC (ZeroTier restart regression fixture follow-up)
 
 ## Repository state
 
-- Parent main: `8732911a45ef59c12b83c45dcb6fed09e4667ec7`; one test-only follow-up is being prepared.
+- Parent main: `2b818325535583475364115153abb82b94d8fab2`; a test-only follow-up is being committed atomically.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
-- No local source checkout/compiler. GitHub Actions exact-SHA runs are the validation authority.
+- No local checkout/compiler. Exact-SHA GitHub Actions are the validation authority.
 
-## ZeroTier operation-wide lock follow-up
+## ZeroTier lifecycle validation
 
-- Production slice `8732911a45ef59c12b83c45dcb6fed09e4667ec7` added the validated /tmp flock inode, FD 9 lock scope, daemon descriptor close, restart read/stop/conditional-start, RC wrapper, and new host/static contracts.
-- Exact ZeroTier lifecycle run #47533843476: shell syntax step PASS; lifecycle test step FAIL at the new generic lock test assertion. The log shows all prior lifecycle/orbit sections passed; static/WAN contract steps were skipped after the shell test failure.
-- Root cause in the host test harness: the pre-existing lifecycle suite overrides `sleep()` to log calls and return immediately. The new two-process contention test used the production helper's `sleep 1` backoff and therefore exhausted its wait loop before the first 250ms lock holder released. This follow-up overrides `sleep()` with real `/bin/sleep` only inside the new lock-test subshell and prints the observed lock sequence if ordering fails. Production source is unchanged.
-- Re-run ZeroTier lifecycle, source contract, WAN launch-status contract, AI handoff and exact-source XY-C1 Build/TRX/artifact checks on this follow-up SHA. Do not infer any pass from the parent run.
+- Production operation-wide lock implementation is in `8732911a45ef59c12b83c45dcb6fed09e4667ec7`: stable validated flock inode, FD 9 release, daemon closes inherited descriptor, checked-enable restart, and single RC restart invocation.
+- Exact run #47533843476 passed shell syntax and earlier lifecycle/orbit tests, then failed only at the newly added lock test. Root cause was the suite's global no-delay `sleep()` logger; fixed in #2b818325535583475364115153abb82b94d8fab2 by using real `/bin/sleep` inside the new lock-concurrency test.
+- Exact run #47534046534 on #2b818 passed the complete lock validation/concurrency test, but failed the new restart test. Root cause: the mocked `nvram` intentionally writes `read` to the action log before returning a failure/invalid selector, while the assertion incorrectly expected an empty log. This follow-up changes only those two assertions to expect the attempted read and still prove that neither stop nor start ran.
+- Re-run exact ZeroTier lifecycle, static RC/source contract and WAN launch-status contract on this follow-up SHA. No production source change is included here.
 
-## Parent process validation
+## Parent validation
 
-- Process lifecycle #47532929728 and Process inventory #47532929819 passed on `38d780f086d4a7a7c93863cbe348a8e926788812`; AI handoff #47532929739 passed.
-- The 15-byte Linux comm boundary follow-ups `ddde6d6...` and `79b82db...` had Process and/or XY-C1 checks in progress at the previous poll. Recheck their exact-SHA runs independently.
+- Process lifecycle #47532929728, Process inventory #47532929819 and AI handoff #47532929739 passed on `38d780f086d4a7a7c93863cbe348a8e926788812`.
+- On `2b818325535583475364115153abb82b94d8fab2`, AI handoff #47534046526 passed; Process inventory #47534046489 and XY-C1 #47534046637 were still running at last poll. Recheck exact SHA results separately.
+- Firmware L3 is not claimed; physical-router L4 remains NOT VERIFIED.
 
 ## Next action
 
-1. Verify this test-only commit is the main head and inspect its ZeroTier lifecycle job/log; diagnose any further failure from the failing command, not by weakening lock correctness checks.
-2. Once ZeroTier host checks pass, confirm the exact follow-up SHA's XY-C1 Build, TRX verification and artifact upload all pass before any L3 claim.
-3. Continue the next caller-backed lifecycle issue while unrelated Actions are pending; preserve backup read-only.
+1. Inspect the follow-up SHA's ZeroTier lifecycle test. The expected read/stop/start traces now match the mock's explicit read side effect.
+2. Fix any subsequent failure at the first failing assertion/log; do not weaken unsafe-inode rejection, real contention, selector status propagation or restart ordering.
+3. After ZeroTier host contracts pass, verify exact-production-SHA XY-C1 Build, TRX and artifact upload before L3.
 
-## Commit discipline and limits
+## Commit discipline
 
-- Complete blobs → one tree → one commit → fast-forward main with `force:false` and `expected_sha`; never force-push or touch the backup.
-- Firmware L3 and physical-router L4 are not verified for this slice until exact firmware validation and actual device testing respectively.
+- Use complete blobs → one full Git tree → one commit → fast-forward with `force:false` and `expected_sha`. No force push, no side branch/PR, no changes to the frozen backup.
+- Keep source and test fixes in distinct logical commits; preserve history below.
 
 
 ---

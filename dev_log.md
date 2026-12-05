@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Correct failed-enable restart trace expectations
+
+- On exact SHA `2b818325535583475364115153abb82b94d8fab2`, ZeroTier lifecycle #47534046534 passed shell syntax and the new stable-inode/concurrency regression, then failed the restart regression.
+- Root cause was a test expectation, not production code: the mocked `nvram get_checked zerotier_enable` appends `read` to the trace before returning an injected failure or invalid value. The test correctly expects no stop/start side effects but incorrectly expected an empty trace.
+- Updated the two assertions to require the trace to equal exactly `read`, proving the selector read occurred and neither stop nor start ran. Production ZeroTier and RC source are unchanged; rerun the full lifecycle suite on the new SHA.
+
 ## 2026-12-05 UTC — Use real sleep in ZeroTier lock contention regression
 
 - ZeroTier lifecycle run #47533843476 on `8732911a45ef59c12b83c45dcb6fed09e4667ec7` passed both shell syntax checks, then failed in the new lock serialization test. Earlier ZeroTier lifecycle/orbit cases in that same script had passed; source-contract and WAN-status steps were skipped after test failure.

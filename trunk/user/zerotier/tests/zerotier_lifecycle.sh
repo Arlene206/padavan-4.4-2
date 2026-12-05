@@ -3511,13 +3511,13 @@ echo "ZeroTier lifecycle lock rejects unsafe inodes and serializes independent c
 	: > "$TEST_ZT_RESTART_LOG"
 	TEST_ZT_ENABLE_STATUS=19
 	if zerotier_lifecycle_lock_run restart 10; then exit 1; else zt_status=$?; fi
-	[ "$zt_status" -eq 19 ] && [ ! -s "$TEST_ZT_RESTART_LOG" ] || exit 1
+	[ "$zt_status" -eq 19 ] && [ "$(cat "$TEST_ZT_RESTART_LOG")" = "read" ] || exit 1
 
 	: > "$TEST_ZT_RESTART_LOG"
 	TEST_ZT_ENABLE_STATUS=0
 	TEST_ZT_ENABLE_VALUE=2
 	if zerotier_lifecycle_lock_run restart 10; then exit 1; else zt_status=$?; fi
-	[ "$zt_status" -eq 22 ] && [ ! -s "$TEST_ZT_RESTART_LOG" ] || exit 1
+	[ "$zt_status" -eq 22 ] && [ "$(cat "$TEST_ZT_RESTART_LOG")" = "read" ] || exit 1
 
 	: > "$TEST_ZT_RESTART_LOG"
 	TEST_ZT_ENABLE_VALUE=1
