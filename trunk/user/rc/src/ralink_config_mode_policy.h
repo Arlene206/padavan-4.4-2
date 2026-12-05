@@ -287,6 +287,28 @@ ralink_config_acl_list_append(char *list, size_t list_size,
 }
 
 /*
+ * Preserve the legacy Ralink PHY-chain normalization: values below one become
+ * one, values above the board's antenna count are clamped, and a zero-capacity
+ * band remains unsupported (zero). A negative board limit is a build-policy
+ * error rather than a value that can safely be serialized.
+ */
+static inline int
+ralink_config_stream_count_resolve(int configured_count, int maximum_count,
+                                   int *resolved_count)
+{
+    if (!resolved_count || maximum_count < 0)
+        return EINVAL;
+
+    if (configured_count < 1)
+        configured_count = 1;
+    if (configured_count > maximum_count)
+        configured_count = maximum_count;
+
+    *resolved_count = configured_count;
+    return 0;
+}
+
+/*
  * Infer the WEP key encoding only from a successful NVRAM read. An absent
  * optional key or an unrecognized legacy length preserves the existing
  * key_type; a backend error must not publish a config based on stale state.

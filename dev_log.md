@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Snapshot Ralink PHY chain counts transactionally
+
+- `gen_ralink_config()` previously read `stream_tx` and `stream_rx` with independent lossy getters before opening the auth/config snapshot transaction. Backend failures could silently become the minimum one-stream fallback, and concurrent UI updates could produce a driver file whose antenna counts came from a different NVRAM generation than its channel/security selectors.
+- Added both values to the existing checked transaction snapshot. Missing values retain the legacy effective default of one; malformed integers and NVRAM/transaction-close errors now stop publication. A small pure resolver preserves low/high normalization against the board's antenna count and the existing zero-chain unsupported-band behavior.
+- Added GNU89 policy coverage for in-range, low, high, zero-capacity, and invalid resolver inputs, plus source-contract assertions proving both band-specific values are transaction-read and the generator no longer uses the direct getters.
+- Production/policy/test/checker/handoff change: THIS COMMIT. Ralink wireless configuration durability and AI handoff documentation Actions are triggered on this exact SHA; their results must be checked live before being claimed.
+- Physical MIPS/router validation remains NOT VERIFIED.
+
 ## 2026-12-04 UTC — Ralink WEP and auth-selector fail-closed publication
 
 - WEP key type in `gen_ralink_config()` previously made three lossy `nvram_safe_get()` reads and ignored the `key_type` NVRAM write result. Replaced this with one `nvram_get_checked()`, a pure length resolver, and `nvram_wlan_set_int_status()`. Backend read/write errors discard the staged config and roll back any active SKU symlink transaction while preserving the primary error. Missing/unsupported lengths keep the legacy behavior.

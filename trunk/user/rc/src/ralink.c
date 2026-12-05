@@ -705,6 +705,8 @@ failed:
 typedef struct {
 	int gmode;
 	int channel;
+	int stream_tx;
+	int stream_rx;
 	int ht_bw;
 	int wme;
 	int ht_amsdu;
@@ -1171,6 +1173,14 @@ ralink_config_auth_snapshot_status(int is_aband,
 			0, &snapshot->channel);
 	if (status == 0)
 		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_stream_tx" : "rt_stream_tx",
+			1, &snapshot->stream_tx);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_stream_rx" : "rt_stream_rx",
+			1, &snapshot->stream_rx);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_pmf" : "rt_pmf",
 			0, &snapshot->pmf_required);
 	if (status == 0)
@@ -1444,31 +1454,10 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 		sku_file = "/etc/Wireless/iNIC/SingleSKU.dat";
 	}
 
-	// 1T1R, 1T2R, 2T2R, 2T3R, 3T3R
-	i_stream_tx = nvram_wlan_get_int(is_aband, "stream_tx");
-	i_stream_rx = nvram_wlan_get_int(is_aband, "stream_rx");
-
-	if (i_stream_tx < 1)
-		i_stream_tx = 1;
-	if (i_stream_rx < 1)
-		i_stream_rx = 1;
-
-	if (!is_aband) {
-		if (i_stream_tx > BOARD_NUM_ANT_2G_TX)
-			i_stream_tx = BOARD_NUM_ANT_2G_TX;
-		
-		if (i_stream_rx > BOARD_NUM_ANT_2G_RX)
-			i_stream_rx = BOARD_NUM_ANT_2G_RX;
-	} else {
-		if (i_stream_tx > BOARD_NUM_ANT_5G_TX)
-			i_stream_tx = BOARD_NUM_ANT_5G_TX;
-		
-		if (i_stream_rx > BOARD_NUM_ANT_5G_RX)
-			i_stream_rx = BOARD_NUM_ANT_5G_RX;
-	}
-
-	if (i_stream_tx == 0 || i_stream_rx == 0)
-		return 1; // this band is not supported
+	/* A band without physical TX or RX chains is unsupported. */
+	if ((is_aband ? BOARD_NUM_ANT_5G_TX : BOARD_NUM_ANT_2G_TX) == 0 ||
+	    (is_aband ? BOARD_NUM_ANT_5G_RX : BOARD_NUM_ANT_2G_RX) == 0)
+		return 1;
 
 	auth_snapshot_status = ralink_config_auth_snapshot_status(
 		is_aband, &auth_snapshot);
@@ -1479,6 +1468,26 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 			   auth_snapshot_status);
 		return -1;
 	}
+
+	/* Keep the PHY chain counts in the same NVRAM generation as its selectors. */
+	auth_snapshot_status = ralink_config_stream_count_resolve(
+		auth_snapshot.stream_tx,
+		is_aband ? BOARD_NUM_ANT_5G_TX : BOARD_NUM_ANT_2G_TX,
+		&i_stream_tx);
+	if (auth_snapshot_status == 0)
+		auth_snapshot_status = ralink_config_stream_count_resolve(
+			auth_snapshot.stream_rx,
+			is_aband ? BOARD_NUM_ANT_5G_RX : BOARD_NUM_ANT_2G_RX,
+			&i_stream_rx);
+	if (auth_snapshot_status != 0) {
+		errno = auth_snapshot_status;
+		logmessage(LOGNAME,
+			   "cannot resolve wireless TX/RX chain counts (status=%d)",
+			   auth_snapshot_status);
+		return -1;
+	}
+	if (i_stream_tx == 0 || i_stream_rx == 0)
+		return 1; /* this band is not supported */
 
 	i_phy_mode = calc_phy_mode(auth_snapshot.gmode, is_aband);
 	i_mode_x = auth_snapshot.mode_x;

@@ -93,6 +93,11 @@ def main() -> None:
         assert f'nvram_wlan_get_int(is_aband,"{key}")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"gmode")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"channel")' not in generator_compact
+    assert "auth_snapshot.stream_tx" in generator_compact
+    assert "auth_snapshot.stream_rx" in generator_compact
+    assert 'nvram_wlan_get_int(is_aband,"stream_tx")' not in generator_compact
+    assert 'nvram_wlan_get_int(is_aband,"stream_rx")' not in generator_compact
+    assert "ralink_config_stream_count_resolve(" in generator_compact
 
     two_ghz_region = generator.index("//CountryRegion")
     two_ghz_branch = control_block_body(
@@ -120,6 +125,14 @@ def main() -> None:
     gmode_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_gmode":"rt_gmode",0,&snapshot->gmode)'
     gmode_validation = "ralink_config_gmode_status(snapshot->gmode,is_aband)"
     channel_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_channel":"rt_channel",0,&snapshot->channel)'
+    stream_reads = (
+        'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_stream_tx":"rt_stream_tx",1,&snapshot->stream_tx)',
+        'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_stream_rx":"rt_stream_rx",1,&snapshot->stream_rx)',
+    )
+    for read in stream_reads:
+        assert read in auth_snapshot_compact
+    assert "ralink_config_stream_count_resolve" in policy
+    assert "test_stream_count_resolve_preserves_legacy_clamping" in test
     pmf_required_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_pmf":"rt_pmf",0,&snapshot->pmf_required)'
     pmf_sha256_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_pmfsha256":"rt_pmfsha256",0,&snapshot->pmf_sha256)'
     ht_bw_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_HT_BW":"rt_HT_BW",0,&snapshot->ht_bw)'
