@@ -249,6 +249,14 @@ require('ald_secure_workdir || return 1' in start and
         "daemon launch must protect token storage, suppress token-bearing INFO logs, and close inherited lifecycle lock")
 
 proc_exe_scan = function_body(launcher, "ald_scan_proc_executable_pids() {")
+proc_exe_identity = function_body(launcher, "ald_process_exe_identity_matches() {")
+require('ald_identity_exe_path=$(readlink "$ALD_PROC_ROOT/$ald_identity_pid/exe" 2>/dev/null)' in proc_exe_identity and
+        '[ "$ald_identity_exe_path" = "$ald_identity_expected_path (deleted)" ] && return 0' in proc_exe_identity and
+        'ald_proc_expected_exe_path=$(readlink -f "$ALD_BIN" 2>/dev/null)' in proc_exe_scan and
+        'ald_process_exe_identity_matches "$ald_proc_pid"' in proc_exe_scan and
+        'ald_process_exe_identity_matches "$ald_check_pid"' in process_state and
+        'case "$ald_identity_exe_path" in' not in proc_exe_identity,
+        "deleted executable fallback must match only the exact canonical configured path")
 require('pidof "$NAME"' in process_state and
         'case "$ald_pid_status" in' in process_state and
         '[ -z "$ald_pid_output" ] || return 2' in process_state and
@@ -301,6 +309,12 @@ require("TEST_PIDOF_MODE=partial-success" in test and
         "AliyunDrive procfs executable-change/PID-reuse regression: PASS" in test and
         "TEST_PRIMARY_EXE_MODE=impostor-after-fourth" in test and
         "AliyunDrive pidof executable-change/PID-reuse regression: PASS" in test and
+        "TEST_PRIMARY_EXE_MODE=deleted" in test and
+        "TEST_PRIMARY_EXE_LINK_MODE=deleted" in test and
+        "AliyunDrive deleted-executable procfs identity and targeted stop regression: PASS" in test and
+        "AliyunDrive pidof deleted-executable identity regression: PASS" in test and
+        "TEST_EXPECTED_EXE_PATH (deleted)" in test and
+        "TEST_REAL_READLINK=$(command -v readlink)" in test and
         'test_exe_reads=$(command cat "$TEST_PRIMARY_EXE_READS_FILE")' in test and
         "same-binary process with a renamed comm" in test and
         "TEST_ALLOW_SECOND_PID=1" in test and

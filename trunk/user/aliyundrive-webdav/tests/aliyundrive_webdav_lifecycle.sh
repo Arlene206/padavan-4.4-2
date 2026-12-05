@@ -166,6 +166,7 @@ TEST_PRIMARY_PROCESS_UID_MODE=inherit
 TEST_PRIMARY_PROCESS_UID_READS_FILE="$TEST_DIR/proc-primary-uid-reads"
 TEST_PRIMARY_EXE_MODE=inherit
 TEST_PRIMARY_EXE_READS_FILE="$TEST_DIR/proc-primary-exe-reads"
+TEST_PRIMARY_EXE_LINK_MODE=live
 TEST_PROC_STAT_MODE=valid
 TEST_PROC_STAT_READS_FILE="$TEST_DIR/proc-stat-reads"
 printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
@@ -244,6 +245,10 @@ stat() {
           inherit)
             ald_test_exe_identity_mode=$TEST_EXE_IDENTITY_MODE
             ;;
+          deleted)
+            printf '%s\n' '8:101'
+            return 0
+            ;;
           impostor-after-first|impostor-after-fourth)
             test_exe_reads=$(command cat "$TEST_PRIMARY_EXE_READS_FILE") || return 1
             case "$test_exe_reads" in
@@ -276,6 +281,42 @@ stat() {
     esac
   fi
   command stat "$@"
+}
+
+TEST_REAL_READLINK=$(command -v readlink) || {
+  echo "FAIL: readlink utility is required for executable-path identity fixtures" >&2
+  exit 1
+}
+TEST_EXPECTED_EXE_PATH="$ALD_BIN"
+readlink() {
+  if [ "$#" -eq 2 ] && [ "$1" = "-f" ]; then
+    "$TEST_REAL_READLINK" "$@"
+    return $?
+  fi
+  if [ "$#" -eq 1 ]; then
+    case "$1" in
+      "$ALD_PROC_ROOT/12345/exe")
+        if [ "$TEST_PRIMARY_EXE_LINK_MODE" = deleted ]; then
+          printf '%s\n' "$TEST_EXPECTED_EXE_PATH (deleted)"
+        elif [ "$TEST_PRIMARY_EXE_MODE" = inherit ] &&
+             [ "$TEST_EXE_IDENTITY_MODE" = valid ]; then
+          printf '%s\n' "$TEST_EXPECTED_EXE_PATH"
+        else
+          printf '%s\n' "$TEST_DIR/unrelated-executable"
+        fi
+        return 0
+        ;;
+      "$ALD_PROC_ROOT/23456/exe")
+        if [ "$TEST_SECOND_EXE_IDENTITY_MODE" = valid ]; then
+          printf '%s\n' "$TEST_EXPECTED_EXE_PATH"
+        else
+          printf '%s\n' "$TEST_DIR/unrelated-executable"
+        fi
+        return 0
+        ;;
+    esac
+  fi
+  "$TEST_REAL_READLINK" "$@"
 }
 
 # Persist reads across command substitutions to model a changing PID generation.
@@ -499,6 +540,43 @@ fi
   exit 1
 }
 
+# Atomic binary replacement unlinks the image held by a running daemon.
+# The exact configured path plus procfs "(deleted)" marker remains a safe
+# identity fallback, including when pidof misses a renamed comm.
+TEST_PRIMARY_EXE_MODE=deleted
+TEST_PRIMARY_EXE_LINK_MODE=deleted
+TEST_PIDOF_MODE=false-negative
+printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
+if ald_process_state; then
+  :
+else
+  TEST_STATE_STATUS=$?
+  echo "FAIL: old configured executable was not found after atomic replacement (status=$TEST_STATE_STATUS)" >&2
+  exit 1
+fi
+[ "$ald_process_pids" = "12345:123456" ] || {
+  echo "FAIL: deleted executable fallback returned an unexpected PID snapshot: $ald_process_pids" >&2
+  exit 1
+}
+: > "$TEST_SIGNAL_LOG"
+TEST_TARGETED_SIGNAL_COUNT=0
+TEST_UNEXPECTED_SIGNAL_COUNT=0
+ald_signal_validated_processes TERM || {
+  echo "FAIL: old configured executable could not be safely stopped after replacement" >&2
+  exit 1
+}
+[ "$(command cat "$TEST_SIGNAL_LOG")" = "12345" ] &&
+[ "$TEST_TARGETED_SIGNAL_COUNT" -eq 1 ] &&
+[ "$TEST_UNEXPECTED_SIGNAL_COUNT" -eq 0 ] || {
+  echo "FAIL: deleted executable fallback signaled an unrelated process" >&2
+  exit 1
+}
+echo "AliyunDrive deleted-executable procfs identity and targeted stop regression: PASS"
+TEST_PRIMARY_EXE_MODE=inherit
+TEST_PRIMARY_EXE_LINK_MODE=live
+TEST_PIDOF_MODE=false-negative
+printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
+
 # execve() does not change /proc/PID/stat starttime. A changed executable
 # between the two procfs observations must make this inventory UNKNOWN.
 TEST_PRIMARY_EXE_MODE=impostor-after-first
@@ -537,6 +615,29 @@ fi
   echo "FAIL: partial pidof inventory omitted a same-binary process with a renamed comm: $ald_process_pids" >&2
   exit 1
 }
+
+# The successful-pidof branch must accept the same exact deleted-path fallback
+# during its direct validation, post-scan revalidation and procfs merge.
+TEST_PRIMARY_EXE_MODE=deleted
+TEST_PRIMARY_EXE_LINK_MODE=deleted
+TEST_PIDOF_MODE=partial-success
+printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
+if ald_process_state; then
+  :
+else
+  TEST_STATE_STATUS=$?
+  echo "FAIL: pidof-visible old executable was rejected after atomic replacement (status=$TEST_STATE_STATUS)" >&2
+  exit 1
+fi
+[ "$ald_process_pids" = "12345:123456 23456:654321" ] || {
+  echo "FAIL: pidof deleted-executable reconciliation changed the PID snapshot: $ald_process_pids" >&2
+  exit 1
+}
+echo "AliyunDrive pidof deleted-executable identity regression: PASS"
+TEST_PRIMARY_EXE_MODE=inherit
+TEST_PRIMARY_EXE_LINK_MODE=live
+TEST_PIDOF_MODE=partial-success
+printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
 
 # A PID reused by a different owner during procfs inventory must be UNKNOWN.
 TEST_PROCESS_UID_MODE=foreign

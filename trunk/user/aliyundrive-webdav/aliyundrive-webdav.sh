@@ -43,6 +43,23 @@ ald_read_pid_starttime() {
   return 1
 }
 
+# Return 0 for the configured live inode or its exact procfs " (deleted)"
+# path, 1 for a positively different executable, and 2 for unreadable metadata.
+ald_process_exe_identity_matches() {
+  ald_identity_pid=$1
+  ald_identity_inode=$2
+  ald_identity_expected_inode=$3
+  ald_identity_expected_path=$4
+
+  [ "$ald_identity_inode" = "$ald_identity_expected_inode" ] && return 0
+  ald_identity_exe_path=$(readlink "$ALD_PROC_ROOT/$ald_identity_pid/exe" 2>/dev/null) || {
+    [ -d "$ALD_PROC_ROOT/$ald_identity_pid" ] && return 2
+    return 1
+  }
+  [ "$ald_identity_exe_path" = "$ald_identity_expected_path (deleted)" ] && return 0
+  return 1
+}
+
 # BusyBox pidof can miss truncated comm names when argv data is unavailable.
 # Reconcile an ABSENT result against the target executable inode before
 # permitting a duplicate start or reporting a successful stop.
@@ -68,6 +85,8 @@ ald_scan_proc_executable_pids() {
       case "$ald_proc_expected_exe" in
         ''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
       esac
+      ald_proc_expected_exe_path=$(readlink -f "$ALD_BIN" 2>/dev/null) || return 2
+      case "$ald_proc_expected_exe_path" in /*) ;; *) return 2 ;; esac
       ald_proc_expected_uid=$(id -u 2>/dev/null) || return 2
       case "$ald_proc_expected_uid" in
         ''|*[!0-9]*) return 2 ;;
@@ -105,7 +124,16 @@ ald_scan_proc_executable_pids() {
     case "$ald_proc_actual_exe" in
       ''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
     esac
-    [ "$ald_proc_actual_exe" = "$ald_proc_expected_exe" ] || continue
+    if ald_process_exe_identity_matches "$ald_proc_pid" "$ald_proc_actual_exe" \
+       "$ald_proc_expected_exe" "$ald_proc_expected_exe_path"; then
+      :
+    else
+      ald_proc_exe_match_status=$?
+      case "$ald_proc_exe_match_status" in
+        1) continue ;;
+        *) return 2 ;;
+      esac
+    fi
 
     if ! ald_read_pid_starttime "$ald_proc_pid"; then
       [ -d "$ald_proc_dir" ] && return 2
@@ -139,6 +167,8 @@ ald_scan_proc_executable_pids() {
       ''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
     esac
     [ "$ald_proc_final_exe" = "$ald_proc_actual_exe" ] || return 2
+    ald_process_exe_identity_matches "$ald_proc_pid" "$ald_proc_final_exe" \
+      "$ald_proc_expected_exe" "$ald_proc_expected_exe_path" || return 2
 
     ald_proc_exe_identities="${ald_proc_exe_identities}${ald_proc_exe_identities:+ }$ald_proc_pid:$ald_proc_first_starttime"
   done
@@ -183,6 +213,8 @@ ald_process_state() {
         [ "$ald_actual_uid" = "$ald_expected_uid" ] || return 2
 
         ald_expected_exe=$(stat -L -c '%d:%i' "$ALD_BIN" 2>/dev/null) || return 2
+        ald_expected_exe_path=$(readlink -f "$ALD_BIN" 2>/dev/null) || return 2
+        case "$ald_expected_exe_path" in /*) ;; *) return 2 ;; esac
         case "$ald_expected_exe" in
           *:*) ;;
           *) return 2 ;;
@@ -191,7 +223,8 @@ ald_process_state() {
           ''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
         esac
         ald_actual_exe=$(stat -L -c '%d:%i' "$ALD_PROC_ROOT/$ald_pid/exe" 2>/dev/null) || return 2
-        [ "$ald_actual_exe" = "$ald_expected_exe" ] || return 2
+        ald_process_exe_identity_matches "$ald_pid" "$ald_actual_exe" \
+          "$ald_expected_exe" "$ald_expected_exe_path" || return 2
         ald_read_pid_starttime "$ald_pid" || return 2
         [ "$ald_pid_starttime" = "$ald_first_starttime" ] || return 2
         ald_actual_starttime=$ald_first_starttime
@@ -240,6 +273,8 @@ ald_process_state() {
           ''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
         esac
         [ "$ald_check_final_exe" = "$ald_check_actual_exe" ] || return 2
+        ald_process_exe_identity_matches "$ald_check_pid" "$ald_check_final_exe" \
+          "$ald_expected_exe" "$ald_expected_exe_path" || return 2
       done
 
       # Merge the procfs-discovered subset with pidof-visible processes.
