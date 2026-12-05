@@ -77,6 +77,10 @@ def main() -> None:
     assert snapshot_failure_gate in generator_compact
     assert generator_compact.index(snapshot_call) < generator_compact.index(snapshot_failure_gate) < generator_compact.index(phy_mode_call)
     assert "i_channel=auth_snapshot.channel" in generator_compact
+    assert "i_pmfr=auth_snapshot.pmf_required" in generator_compact
+    assert "i_pmfsha256=auth_snapshot.pmf_sha256" in generator_compact
+    assert 'nvram_wlan_get_int(is_aband,"pmf")' not in generator_compact
+    assert 'nvram_wlan_get_int(is_aband,"pmfsha256")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"gmode")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"channel")' not in generator_compact
 
@@ -106,9 +110,15 @@ def main() -> None:
     gmode_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_gmode":"rt_gmode",0,&snapshot->gmode)'
     gmode_validation = "ralink_config_gmode_status(snapshot->gmode,is_aband)"
     channel_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_channel":"rt_channel",0,&snapshot->channel)'
+    pmf_required_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_pmf":"rt_pmf",0,&snapshot->pmf_required)'
+    pmf_sha256_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_pmfsha256":"rt_pmfsha256",0,&snapshot->pmf_sha256)'
     assert gmode_read in auth_snapshot_compact
     assert gmode_validation in auth_snapshot_compact
     assert channel_read in auth_snapshot_compact
+    assert pmf_required_read in auth_snapshot_compact
+    assert pmf_sha256_read in auth_snapshot_compact
+    assert "ralink_config_bool_value_status(snapshot->pmf_required)" in auth_snapshot_compact
+    assert "ralink_config_bool_value_status(snapshot->pmf_sha256)" in auth_snapshot_compact
     assert auth_snapshot_compact.index(gmode_read) < auth_snapshot_compact.index(gmode_validation)
     assert "test_gmode_matches_band_specific_wireless_ui_options" in test
     assert "ralink_config_gmode_status" in policy

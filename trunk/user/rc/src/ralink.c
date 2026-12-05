@@ -705,6 +705,8 @@ failed:
 typedef struct {
 	int gmode;
 	int channel;
+	int pmf_required;
+	int pmf_sha256;
 	char auth_mode[RALINK_AUTH_SELECTOR_SIZE];
 	int wpa_mode;
 	char guest_auth_mode[RALINK_AUTH_SELECTOR_SIZE];
@@ -1163,6 +1165,18 @@ ralink_config_auth_snapshot_status(int is_aband,
 			&transaction, is_aband ? "wl_channel" : "rt_channel",
 			0, &snapshot->channel);
 	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_pmf" : "rt_pmf",
+			0, &snapshot->pmf_required);
+	if (status == 0)
+		status = ralink_config_bool_value_status(snapshot->pmf_required);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_pmfsha256" : "rt_pmfsha256",
+			0, &snapshot->pmf_sha256);
+	if (status == 0)
+		status = ralink_config_bool_value_status(snapshot->pmf_sha256);
+	if (status == 0)
 		status = ralink_config_snapshot_text(
 			&transaction, is_aband ? "wl_auth_mode" : "rt_auth_mode",
 			snapshot->auth_mode, sizeof(snapshot->auth_mode));
@@ -1513,8 +1527,8 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	fprintf(fp, "Channel=%d\n", i_channel);
 
 	//PMF Capbility and required
-	i_pmfr = nvram_wlan_get_int(is_aband, "pmf");
-	i_pmfsha256 = nvram_wlan_get_int(is_aband, "pmfsha256");
+	i_pmfr = auth_snapshot.pmf_required;
+	i_pmfsha256 = auth_snapshot.pmf_sha256;
 	fprintf(fp, "PMFMFPC=%d\n", 1);
 	fprintf(fp, "PMFMFPR=%d\n", i_pmfr);
 	fprintf(fp, "PMFSHA256=%d\n", i_pmfsha256);
