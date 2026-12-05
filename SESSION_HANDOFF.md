@@ -1,34 +1,41 @@
 # Cross-session execution mandate
 
-Continue main-only engineering in small, independently reviewable slices. For each confirmed defect: trace callers, fix production source, add a focused regression, create one complete Git tree and atomic commit, then inspect Actions on the exact SHA. Update main only through an expected-SHA, non-force fast-forward. Never rewrite history or touch the frozen backup. Do not repeat completed audits.
+Continue engineering on `main` only. Work in small, independently reviewable slices: trace a confirmed defect, patch production code, add a focused regression, create one complete Git tree and atomic commit, then inspect Actions for the exact SHA. Move refs only with `force:false` and `expected_sha`; never rewrite history or touch the frozen backup. Do not repeat completed audits or claim pending CI as passing.
 
-## Current repository state
+## Repository state at this handoff
 
-- Main at this checkpoint: `1aa8cef1b75dbf72acd76dfe033025379bfb4e51`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; its preservation notice is explicit. Read-only; never modify, rename, recreate, or delete it.
-- The earlier handoff's TXBF task is complete. The 5 GHz Ralink generator now reads the MT76x2 phase-response calibration window once at board-specific `OFFSET_TXBF_PARA`, requires exactly 14 bytes, rejects read/size failures, and enables TXBF only when the bytes are not all erased (`0xff`). This matches the driver's seven 16-bit phase values and its all-`0xffff` erased check. The checked `wl_txbf_en` NVRAM publication failure propagates.
-- VPN server lease publication now round-trips peer names exactly before writing a lease or adding remote-LAN routes. A later route-ACL helper treats a valid peer name longer than the ACL's 32-byte representation as an ordinary no-match, not a callback failure.
-- The latest VPN checker failure was test-only: the source contract looked for the helper call in the policy header instead of the production caller. Commit `1aa8cef1b75dbf72acd76dfe033025379bfb4e51` corrects the assertion; the exact-head VPN workflow passes.
+- Main before this handoff documentation commit: `f0383495a2fae21f856d620adecb9e0d1f6958d4`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Its explicit preservation notice remains binding: read-only, never modify, rename, recreate or delete.
+- Recent main descendants after the prior checkpoint include VPN ACL duplicate-username validation (`a6baa5813e4d0962b786bdbdd88b1690d4188af8`) and comment-only alignment (`f0383495a2fae21f856d620adecb9e0d1f6958d4`).
 
-## Verified milestones and exact-SHA evidence
+## Completed production work
 
-- TXBF production fix: `40c7dbee7cf49e269e73e6ee12d6a1bc8745127c`; board-specific offset single-read fix: `485199fa4243d4853876f1862a0c1cc10ac68595`.
-- EEPROM/MTD exact-read and NAND logical mapping regression #47504373483: PASS on exact checker/test SHA `3ef8dbeced6d4a5f69c8974b6b00d2d07bc83d9c`.
-- XY-C1 #47503732466: SUCCESS on TXBF product source `485199fa4243d4853876f1862a0c1cc10ac68595`; firmware-input detection, Build XY-C1, TRX verification, and artifact upload all succeeded. This verifies MIPS firmware/TRX L3 for the TXBF production change; it does not establish physical-router L4.
-- VPN lease identity fix: `1365383778724334ecdff50bbce4e6d23c4b5252`; long peer-name route-ACL handling: `f43f08f7fcc22fc0bf25bcc54bd178809607e02f`.
-- VPN server lifecycle #47506355524: PASS on exact main `1aa8cef1b75dbf72acd76dfe033025379bfb4e51`, including the long-peer-name regression and source integration checker.
-- Exact-source XY-C1 #47506139770 on VPN production source `f43f08f7fcc22fc0bf25bcc54bd178809607e02f`: still IN PROGRESS at Build XY-C1; TRX verification and artifact upload remain PENDING.
-- Firewall Startup Stability #47506139822 on the same source `f43f08f7fcc22fc0bf25bcc54bd178809607e02f`: IN PROGRESS; its test steps had not started at the last poll. NVRAM boundary #47506139845 and Process inventory #47506139765 on that source are PASS.
-- The two failed VPN workflow runs on `f43f08f7` and `31fb664a` were caused by the same erroneous source-checker assertion; the corrected exact-head run above passes. The earlier TXBF checker failures were corrected by follow-up test-only commits; the final MTD and exact-source XY evidence above is the accepted result.
-- Physical RT3352/MT76x2 hardware, live router behavior, and all L4 tests remain NOT VERIFIED.
+- Ralink TXBF: the 5 GHz generator performs one exact 14-byte read at board-specific `OFFSET_TXBF_PARA`; this matches seven MT76x2 16-bit phase words, rejects read/size failures and all-erased `0xff` calibration, and propagates checked `wl_txbf_en` publication errors. Production commits: `40c7dbee7cf49e269e73e6ee12d6a1bc8745127c`, `485199fa4243d4853876f1862a0c1cc10ac68595`. EEPROM/MTD #47504373483 PASS; XY-C1 #47503732466 Build/TRX/artifact PASS on the exact TXBF production source. Physical hardware L4 remains unverified.
+- VPN server peer identity: lease writes and route updates now require an exact peer-name round trip. Names that exceed the ACL's 32-byte representation safely become no-match rather than lossy aliases. Production commits: `1365383778724334ecdff50bbce4e6d23c4b5252`, `f43f08f7fcc22fc0bf25bcc54bd178809607e02f`; exact VPN lifecycle #47506355524 PASS on `1aa8cef1b75dbf72acd76dfe033025379bfb4e51`.
+- VPN server ACL: duplicate configured ACL usernames are rejected; comment-only follow-up keeps the static-address policy comment above the matching helper. Exact VPN lifecycle #47507296908 PASS on main `f0383495a2fae21f856d620adecb9e0d1f6958d4`.
+- Firewall hook staging: `firewall_hook_file_stage()` now opens its source through the shared bounded EINTR retry helper, matching the existing bounded read/write behavior. Eight interrupted opens may recover; a ninth fails with EINTR and removes any staged artifact; non-EINTR errors such as EACCES are not retried. Source/test commits: `39a52105e9dd751b83cbfd79d7a8ed77f90452b6`; test-literal correction: `ea290b0f90474cba53c8fb9167feb5c93cf56065`.
+- Firewall snapshot/restore and WAN network reviews in this session found no additional reproducible production defect. The rule-builder open-failure paths were traced through the sticky transaction failure flag and the caller's `firewall_restore_transaction_ok()` gate; their apparent zero return cannot reach transaction finish. `set_nf_conntrack()` legacy integer fallback and `set_igmp_mld_version()` checked transactional snapshot/apply behavior were also reviewed without finding a supported defect. Do not change these areas absent a new reproduction.
 
-## Active next task
+## Exact-SHA validation
 
-Continue the P1 firewall/network reliability work without re-auditing completed selector checks. First settle the pending XY-C1 and Firewall Startup runs above. Then inspect the core firewall snapshot/restore lifecycle at `firewall_snapshot_core_table()`, `firewall_restore_transaction_apply()`, and their production callers. Look for a reproducible failure path that could lose a recovery snapshot, publish incomplete rules, or leave forwarding enabled after an incomplete rollback. Only change code when the call path demonstrates a real defect; add a fault-injection regression and exact workflow coverage. If that bounded review finds no defect, move to a different unreviewed P1 module rather than inventing work.
+- Firewall Startup #47507096173: PASS on `ea290b0f90474cba53c8fb9167feb5c93cf56065`. This includes the GNU89/Werror sanitizer-backed firewall helper and hook security suite, including the new open-EINTR regression, plus core restore fault injection.
+- HTTPD Security #47507096180: PASS on the same exact SHA; its add-on firewall hook staging check passed.
+- AP/router checked consumers #47507096157 and Process lifecycle inventory #47507096142: PASS on the same exact SHA.
+- XY-C1 #47507054603 on production-source commit `39a52105e9dd751b83cbfd79d7a8ed77f90452b6`: last observed in Build XY-C1; TRX verification and artifact upload were still pending. The later `ea290...` commit only corrected test literals; the production header is unchanged.
+- XY-C1 #47507243051 on `a6baa5813e4d0962b786bdbdd88b1690d4188af8`: last observed in Build XY-C1; TRX/artifact pending. This tree includes the same firewall hook production header.
+- NVRAM boundary #47507296912 on exact main `f0383495a2fae21f856d620adecb9e0d1f6958d4`: still in progress at the raw userland ioctl / kernel NVRAM caller audit step; earlier migration, checked-get, ioctl error precedence, cleanup, descriptor, cache-erasure, concurrency, device permission, lock and checked-integer steps had passed. It is not a PASS.
+- The first firewall test attempt on `39a5210...` failed because the new regression contained the C multi-character literal `'\\\\0'`; exact logs showed `-Werror=multichar`. This was corrected in `ea290...`, whose exact Firewall Startup and HTTPD runs passed. Do not omit or misrepresent the intermediate failure.
+- Main's exact VPN, AP/router and Process checks on `f0383495a2fae21f856d620adecb9e0d1f6958d4` passed (#47507296908, #47507296873, #47507296864). Hardware/router L4 is not verified.
+
+## Next execution task
+
+1. Poll XY-C1 #47507243051 and NVRAM boundary #47507296912; report Build/TRX/artifact and all remaining audit steps separately.
+2. Continue with a fresh, bounded P1 review of DNSMasq startup/recovery. Trace config/host/resolver staging and failed-start rollback through the actual RC caller; look for a reproducible race or ownership-loss path. Add fault injection only if the source path demonstrates a defect. Keep source/test changes atomic and check exact-SHA Actions.
+3. If DNSMasq review finds no concrete defect, move to another unreviewed P1 rather than inventing a patch. Update this file and the roadmap only with verified milestones.
 
 ## Exact first action for the next GPT
 
-Fetch the live main ref and the frozen backup ref read-only. Poll exact run #47506139770 (XY-C1) and #47506139822 (Firewall Startup) to completion. Do not mark either PASS before Build/TRX/artifact or all required firewall regression steps complete. Then continue the firewall snapshot/restore review above.
+Fetch live `main`, then poll #47507243051 and #47507296912 for their terminal state. Continue the DNSMasq startup/recovery trace above; do not re-audit the completed firewall selector and snapshot/restore work.
 
 ## Historical note
 
