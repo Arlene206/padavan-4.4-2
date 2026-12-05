@@ -44,6 +44,7 @@
 
 #include "rc.h"
 #include "rc_eeprom_mac_cli_policy.h"
+#include "rc_led_cli_policy.h"
 extern int rtl8367_node_status(void);
 extern int mtk_esw_node_status(void);
 #include "char_to_ascii_policy.h"
@@ -6331,28 +6332,36 @@ main(int argc, char **argv)
 		}
 	}
 	else if (!strcmp(base, "leds_front")) {
-		if (argc > 1) {
-			int power_on;
-			if (rc_atoi_checked(argv[1], &power_on) != 0)
-				ret = errno > 0 ? errno : EINVAL;
-			else
-				ret = show_hide_front_leds(power_on);
-		} else {
+		int argument_status;
+		int power_on;
+
+		argument_status = rc_led_cli_argument_status(
+			argc, argc == 2 ? argv[1] : NULL);
+		if (argument_status != 0) {
 			printf("Usage: %s <show>\n\n", base);
+			ret = argument_status;
+		} else if (rc_atoi_checked(argv[1], &power_on) != 0) {
+			ret = errno > 0 ? errno : EINVAL;
+		} else {
+			ret = show_hide_front_leds(power_on);
 		}
 	}
 	else if (!strcmp(base, "leds_ether")) {
-		if (argc > 1) {
-			int power_on;
-			if (rc_atoi_checked(argv[1], &power_on) != 0)
-				ret = errno > 0 ? errno : EINVAL;
-			else
-				ret = show_hide_ether_leds(power_on);
-		} else {
+		int argument_status;
+		int power_on;
+
+		argument_status = rc_led_cli_argument_status(
+			argc, argc == 2 ? argv[1] : NULL);
+		if (argument_status != 0) {
 			printf("Usage: %s <show>\n\n", base);
+			ret = argument_status;
+		} else if (rc_atoi_checked(argv[1], &power_on) != 0) {
+			ret = errno > 0 ? errno : EINVAL;
+		} else {
+			ret = show_hide_ether_leds(power_on);
 		}
 	}
-#if defined (USE_USB_SUPPORT)
+	#if defined (USE_USB_SUPPORT)
 	else if (!strcmp(base, "ejusb")) {
 		int port = 0;
 		unsigned int parsed_port = 0;

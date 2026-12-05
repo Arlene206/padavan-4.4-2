@@ -1,33 +1,35 @@
-# Current handoff — 2026-12-05 UTC (EEPROM MAC CLI validation; MTK ESW/UDPXY/ZeroTier fixes)
+# Current handoff — 2026-12-05 UTC (LED CLI operand validation; IPTV/WAN, EEPROM MAC and MTK ESW fixes)
 
 ## Repository state
-- Parent main for the EEPROM MAC CLI task: `ed45f64ce9c4cf6dc7341a25e50e28fe944eda04`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Startup protocol and branch recovery were completed once. Continue on `main`; do not repeat startup audits.
-- Multi-file changes use one complete Git tree, one single-parent commit, and a non-forced `expected_sha` ref update. No force-push or history rewrite.
+- Parent main for LED CLI task: ee1861e5982f486e280f37212dfdd3c7cc9c3dbd.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged/read-only.
+- Startup protocol/branch recovery are complete. Continue on main only; do not repeat startup audit.
+- Multi-file atomic commits: fetch exact live head, build all blobs and one complete tree, one single-parent commit, then update ref with force:false and expected_sha. Treat a rejected lease as stale and rebase/reconcile.
 
-## Latest production fixes
-- Current task corrects the four `*_eeprom_mac` RC applets. Previously a supplied malformed MAC (or extra args) failed the `strlen == 17` predicate and fell into the no-argument read path, printing the current address and returning success. New `rc_eeprom_mac_cli_policy.h` distinguishes READ only when `argc==1`; exactly one argument must be six colon-separated hex octets for WRITE; otherwise return EINVAL. All four 2.4GHz/5GHz/LAN/WAN branches share the policy.
-- New GNU89 ASan/UBSan regression covers no-argument query, valid uppercase/lowercase writes, bad separators, bad hex, short/empty/null value, extra operands and invalid argc. Inline workflow source contract checks all four branches.
-- `ed45f64ce9c4cf6dc7341a25e50e28fe944eda04` MTK ESW unbind fix passed exact Switch CLI #47552653366 and NVRAM audit #47552653270. It resets `g_switch_inited` and `g_switch_allow_irq` under `esw_access_mutex` before unregistering the ioctl device.
-- `643424b63a097f9e4f7190af6435021c1aea091f` UDPXY numeric startup validation passed exact Process Lifecycle #47551495538, Process inventory #47551495520 and NVRAM audit #47551495527. Strictly bounds client count to 1..5000 (default 3) and refresh to 0 or 30..64000 (default 0), then canonicalizes argv before upstream atoi/16-bit parsing.
-- `a12453b886dd8dffec7b196ab92a9b63704758ef` ZeroTier source-checker lexical fix passed exact ZeroTier lifecycle #47551956433 and its source checker regression.
-- Preserve the existing RAETH parser/procfs/HW-LRO/SW-LRO fixes; do not repeat their audits without new evidence.
+## Recent changes
+- Current task fixes leds_front and leds_ether: no-argument calls previously printed usage but reported success because global ret remained 0; extra operands were ignored. Now exactly one non-NULL operand is required, otherwise EINVAL; existing checked numeric parser and show/hide return value remain.
+- b037ca1ba8966d8ebafa2df6bf734c6bbcea3294 fixed four EEPROM MAC CLI applets; malformed supplied values no longer fall through to successful read-only queries. Exact Wireless Radio State #47553725203 PASS, including ASan/UBSan and four command source contracts.
+- 535347b83586289170d9a339ca7d3bac63cc1dcf validates WAN interface names before UDPXY/MSD Lite process scan/config/launch. Exact Process inventory #47553916402, WAN DHCP #47553916320, MiniUPnP UDP #47553916345, AP/router #47553916400, 802.1x #47553916366, AI handoff #47553916285, NFQUEUE #47553916286, select #47553916293, daemon wait #47553916412, Firewall Startup #47553916311 and MiniUPnP config #47553916398 PASS. Process Lifecycle #47553916236, HTTPD #47553916328, WAN route #47553916299, USB #47553916266, XY-C1 #47553916330, DNSMasq #47553916333 and NVRAM #47553916268 were in progress at last poll.
+- ee1861e5982f486e280f37212dfdd3c7cc9c3dbd validates the WAN interface once at the start of IGMPproxy transition, before VLAN inspection, stopping or publishing config, then reuses IFNAMSIZ snapshot for IGMPproxy, UDPXY and optional XUPnPD. Exact-head CI must be checked.
+- ed45f64ce9c4cf6dc7341a25e50e28fe944eda04 MTK ESW unbind reset passed Switch CLI #47552653366 and NVRAM #47552653270.
+- 643424b63a097f9e4f7190af6435021c1aea091f UDPXY numeric startup bounds passed Process Lifecycle #47551495538, inventory #47551495520 and NVRAM #47551495527.
+- a12453b886dd8dffec7b196ab92a9b63704758ef ZeroTier checker lexical fix passed exact ZeroTier lifecycle #47551956433.
+- Preserve previous RAETH parser/procfs/HW-LRO/SW-LRO fixes.
 
-## Exact-SHA validation
-- Prior XY-C1 Firmware Validation #47552653283 ran on production/kernel SHA `ed45f64...`. Last inspected: all pre-build host checks passed; `Build XY-C1` remained IN_PROGRESS, TRX verification and artifact upload pending. Recheck its final state, but this run does not include the new RC EEPROM-MAC CLI change.
-- The current EEPROM CLI commit changes production RC source. Require its own exact-head Wireless Radio State Actions, plus a same-SHA XY-C1 Build/TRX/artifact run before claiming L3 for the current tree.
-- The exact `ed45f64...` NVRAM and Switch CLI workflows are SUCCESS. No physical EEPROM programming or router test was performed; L4 remains NOT VERIFIED.
+## CI / validation
+- Current LED task changes production RC code. Its Wireless Radio State check and XY-C1 Build/TRX/artifact must pass on its exact new SHA.
+- ee1861e... was a further production RC change; exact XY-C1 #47554064253 in progress at last poll. Do not claim L3 until Build, TRX verification and artifact upload pass on same SHA.
+- No LED, EEPROM programming or physical router behavior test was performed; L4 NOT VERIFIED.
 
 ## First actions for next session
-1. Inspect the Wireless Radio State workflow triggered by this EEPROM-MAC change; require its ASan/UBSan test and all four applet source-contract checks to pass on the exact new SHA.
-2. Inspect XY-C1 firmware validation for the new production SHA; confirm Build, TRX verification and artifact upload separately. Older-SHA success does not cover current source.
-3. Continue with a distinct caller-backed stability defect. Avoid reopening the completed RAETH parser/procfs/LRO, UDPXY numeric options, ZeroTier checker or MTK ESW teardown without new failing evidence.
-4. Keep hardware L4 marked NOT VERIFIED until the router itself is exercised.
+1. Inspect Wireless Radio State run for this LED change and require its GNU89/ASan/UBSan test plus both command source-contract checks to pass.
+2. Inspect remaining exact-head runs on ee1861e... including XY-C1 #47554064253, Process inventory #47554064278, NVRAM #47554064199 and Process Lifecycle #47553916236 (parent SHA).
+3. Continue with a distinct caller-backed defect; avoid re-opening fixed EEPROM MAC, WAN interface, UDPXY numeric, ZeroTier, MTK ESW or RAETH parser/LRO absent new evidence.
+4. L4 remains NOT VERIFIED until actual router testing.
 
-## Validation boundaries
-- The current MAC task changes RC firmware source and adds host-only policy tests. Until exact current-SHA Build/TRX/artifact succeeds, L3 remains pending.
-- Host ASan/UBSan and source contracts are L2 evidence; EEPROM programming behavior on physical hardware was not tested.
+## Validation limits
+- Host C tests/source contracts are L2 evidence.
+- Production L3 requires exact-SHA Build XY-C1 + TRX verification + artifact upload; physical L4 requires actual router testing.
 
 
 ---

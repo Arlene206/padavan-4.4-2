@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Make LED CLI operand errors fail visibly
+
+- leds_front and leds_ether previously printed usage when called without a value but left the global dispatch result at its initialized zero; extra operands were silently ignored while the first value was applied.
+- Added a shared exact-argument policy requiring precisely one non-NULL operand. Missing or extra values now return EINVAL, preserving the existing checked integer parser and LED operation result for valid calls.
+- Added GNU89 + ASan/UBSan argument-boundary regression and a Wireless Radio State source contract for both branches. Exact-head Actions are required; actual front-panel LED hardware is not claimed tested.
+
 ## 2026-12-05 UTC — Validate IPTV proxy interface before IGMPproxy restart
 
 - `start_igmpproxy_with_settings_locked()` checked only for a nonempty pointer before passing the interface into the IPTV transition. Its config token filter rejected whitespace and comments but did not enforce the shared kernel-sized interface-name grammar, and the same input also flowed to UDPXY and optional XUPnPD startup. The transition could therefore stop existing daemons and publish configuration for an invalid interface token.

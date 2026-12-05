@@ -24,6 +24,8 @@ on:
       - "trunk/user/shared/src/tests/bridge_membership_policy.c"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/rc.c"
+      - "trunk/user/rc/src/rc_led_cli_policy.h"
+      - "trunk/user/rc/src/tests/rc_led_cli_policy.c"
       - "trunk/user/rc/src/rc_eeprom_mac_cli_policy.h"
       - "trunk/user/rc/src/tests/rc_eeprom_mac_cli_policy.c"
       - "trunk/user/rc/src/wireless_radio_policy.h"
@@ -54,6 +56,8 @@ on:
       - "trunk/user/shared/src/tests/bridge_membership_policy.c"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/rc.c"
+      - "trunk/user/rc/src/rc_led_cli_policy.h"
+      - "trunk/user/rc/src/tests/rc_led_cli_policy.c"
       - "trunk/user/rc/src/rc_eeprom_mac_cli_policy.h"
       - "trunk/user/rc/src/tests/rc_eeprom_mac_cli_policy.c"
       - "trunk/user/rc/src/wireless_radio_policy.h"
@@ -80,6 +84,11 @@ jobs:
             trunk/user/rc/src/tests/rc_eeprom_mac_cli_policy.c \
             -o /tmp/rc-eeprom-mac-cli-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/rc-eeprom-mac-cli-policy
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/rc_led_cli_policy.c \
+            -o /tmp/rc-led-cli-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/rc-led-cli-policy
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
             -I trunk/user/rc/src \
             trunk/user/rc/src/tests/ralink_config_file.c \
@@ -2343,4 +2352,29 @@ jobs:
           assert "EEPROM MAC CLI argument validation regression: PASS" in tests
           assert 'check_action(2, "00:11:22:33:44:5g", EINVAL' in tests
           print("EEPROM MAC CLI read/write dispatch contract: PASS")
+          PY
+      - name: Verify LED CLI reports missing or extra operands as errors
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("trunk/user/rc/src/rc.c").read_text()
+          policy = Path("trunk/user/rc/src/rc_led_cli_policy.h").read_text()
+          tests = Path("trunk/user/rc/src/tests/rc_led_cli_policy.c").read_text()
+          branches = (
+              ('else if (!strcmp(base, "leds_front")) {', 'else if (!strcmp(base, "leds_ether")) {', "show_hide_front_leds(power_on)"),
+              ('else if (!strcmp(base, "leds_ether")) {', '#if defined (USE_USB_SUPPORT)', "show_hide_ether_leds(power_on)"),
+          )
+          for begin, end, apply in branches:
+              body = source.split(begin, 1)[1].split(end, 1)[0]
+              validate = "rc_led_cli_argument_status("
+              error = "if (argument_status != 0)"
+              assert validate in body and error in body
+              assert "ret = argument_status;" in body
+              assert "rc_atoi_checked(argv[1], &power_on)" in body
+              assert apply in body
+              assert body.index(validate) < body.index(error) < body.index("rc_atoi_checked(argv[1], &power_on)") < body.index(apply)
+              assert "if (argc > 1)" not in body
+          assert "argc != 2 || value == NULL" in policy
+          assert "LED CLI exact-argument validation regression: PASS" in tests
+          print("LED CLI exact-argument error propagation contract: PASS")
           PY
