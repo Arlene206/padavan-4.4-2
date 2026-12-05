@@ -80,6 +80,8 @@ else
 fi
 [ "$status" -eq 1 ] || fail "PID reuse returned $status instead of replaced-identity status 1"
 [ -e "$ADG_TEST_REUSE_TRIGGERED" ] || fail "PID reuse injection did not run"
+[ "$(cat "$ADG_PROC_ROOT/123/stat" | awk '{print $NF}')" = 91 ] ||
+  fail "PID-reuse start_time fixture was not installed"
 
 # execve() keeps PID start_time constant. Switch the reported executable only
 # for the final readlink after argv validation and require the mixed scan to fail.
@@ -128,7 +130,7 @@ adg_lifecycle_locked_action() { [ "$1" = start ]; }
   [ "$missing_flock_status" -eq 127 ] || fail "missing flock status changed to $missing_flock_status"
   if ( : >&9 ) 2>/dev/null; then fail "FD 9 leaked after missing flock"; fi
 )
-[ "$(cat "$ADG_PROC_ROOT/123/stat" | awk '{print $NF}')" = 91 ] ||
-  fail "replacement start_time fixture was not installed"
+[ "$(cat "$ADG_PROC_ROOT/123/stat" | awk '{print $NF}')" = 92 ] ||
+  fail "execve-race start_time fixture was not preserved"
 
 echo "AdGuardHome start_time is sampled before and after executable/argv validation: PASS"
