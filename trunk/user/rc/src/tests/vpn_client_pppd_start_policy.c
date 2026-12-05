@@ -352,9 +352,6 @@ test_route_lease_preflight_only_replays_for_absent_session(void)
 	assert(fixture.replay_calls == 0U);
 }
 
-int
-main(void)
-{
 static void
 test_openvpn_running_identity_never_requests_a_second_launch(void)
 {
@@ -367,6 +364,9 @@ test_openvpn_running_identity_never_requests_a_second_launch(void)
 		action, EIO, EACCES) == 0);
 }
 
+int
+main(void)
+{
 	test_delayed_identity_appearance_is_accepted();
 	test_missing_identity_times_out();
 	test_unknown_identity_fails_closed_with_errno();

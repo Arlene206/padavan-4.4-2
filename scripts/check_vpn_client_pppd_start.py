@@ -84,9 +84,7 @@ assert "free(config.pppd_options)" in abort_branch
 assert openvpn_branch.rfind("free(config.pppd_options)") < openvpn_branch.index(
     "return start_openvpn_client()")
 assert "test_openvpn_running_identity_never_requests_a_second_launch" in test
-
 assert "pppd did not reach confirmed running state" in start
-assert "test_openvpn_running_identity_never_requests_a_second_launch" in test
 
 rollback = body(vpn, "vpn_client_pppd_start_rollback(void *context")
 assert 'strcmp(pidfile, VPNC_PPP_LINK_PIDFILE)' in rollback
