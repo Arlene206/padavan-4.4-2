@@ -244,7 +244,7 @@ eeprom_initialize_wireless_country_codes(const char *factory_code)
 		status = end_errno > 0 ? end_errno : EIO;
 	if (rollback_status != 0)
 		logmessage(LOGNAME,
-			   "wireless country-code rollback incomplete (status=%d rollback_status=%d)",
+			   "wireless country-code rollback incomplete (primary_status=%d rollback_status=%d)",
 			   status, rollback_status);
 	if (status != 0)
 		goto failed;

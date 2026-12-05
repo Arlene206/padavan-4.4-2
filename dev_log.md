@@ -1,3 +1,13 @@
+## 2026-12-05 UTC — Include EEPROM policy header in XY-C1 firmware triggers
+
+- Parent main SHA: `e56a9de6b9787aeb708a93387b00447104683dff`.
+- Exact EEPROM MTD run #47472849156 PASS on `e56a9de6b9787aeb708a93387b00447104683dff`: MTD/NAND sanitizer tests, GNU89 country rollback/value policy tests, atomic file publication tests and production integration checker all succeeded.
+- The production policy header `eeprom_mtd_read_policy.h` is included by `common_ex.c`, but XY-C1 push and pull-request path filters listed the C file and omitted this header. Added the header to both filters so a production-header change cannot bypass target firmware validation.
+- Clarified the rollback diagnostic field as `primary_status` and pinned it in the production checker. This common_ex source touch requests an exact-source XY-C1 build of the corrected header baseline.
+- Fresh EEPROM MTD and XY-C1 runs for this commit are pending; do not infer L3 from the previous SHA. Hardware/router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Fix first country-default rollback build/checker integration
 
 - Parent main SHA: `55ea53b6f82f0e97c2eb92efecdcc0850c69c201`.

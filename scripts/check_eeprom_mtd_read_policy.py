@@ -164,6 +164,7 @@ def main() -> None:
     assert country_initializer_compact.index("wl_original=wl_value!=NULL?\"\":NULL;") < country_initializer_compact.index("eeprom_country_code_apply_defaults(")
     assert "if(rollback_status!=0)" in country_initializer_compact
     assert "wireless country-code rollback incomplete" in country_initializer
+    assert "primary_status=%d rollback_status=%d" in country_initializer
     assert country_defaults_compact.index('"rt_country_code",factory_code') < country_defaults_compact.index('"wl_country_code",factory_code')
     assert country_defaults_compact.index('"wl_country_code",wl_original') < country_defaults_compact.index('"rt_country_code",rt_original')
     assert "rt_attempted=1;" in country_defaults_compact
