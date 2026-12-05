@@ -1,3 +1,12 @@
+## 2026-12-05 UTC — Match Shadowsocks DNS proxy source contract to configured executable
+
+- Parent main SHA: `7800b0f130595856c3464ea1190368148a49edb1`. Shadowsocks lifecycle run #47485046521 fixed the ChinaDNS and procfs fallback label mismatches but then failed at `DNS proxy startup readiness and rollback`.
+- The checker still expected literal `dns2tcp` and `dnsproxy` commands; the production helper intentionally chooses a validated `dns_process_executable` and dispatches per process type, appending the checked upstream in both branches. Updated the source-order contract to require the dynamic executable, exact DNS2TCP/DNSProxy argument forms, readiness wait, rollback cleanup and returned launch status.
+- No production script or runtime fixture changed. Continue exact-head checker validation because this workflow has accumulated several obsolete source literals.
+- Firmware ash / device proxy runtime L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Align Shadowsocks procfs fallback contract with test cases
 
 - Parent main SHA: `ba41c3f78571788ec15e3eeaee662e3bc8d45071`. The first checker correction removed the stale ChinaDNS label; exact-head Shadowsocks run #47484898009 progressed through shell syntax, startup, DNSMasq, process and adblock runtime suites, then exposed a second stale source assertion.

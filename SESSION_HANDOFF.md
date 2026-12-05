@@ -4,33 +4,31 @@ Continue autonomous main-only development with caller-backed source fixes, focus
 
 ## Current repository state
 
-- Latest production source checkpoint remains `460a8b6db4637bd09dc5698089709a57428a8519`; the current main `ba41c3f78571788ec15e3eeaee662e3bc8d45071` changes only the Shadowsocks checker and continuity documentation. Production source has not changed since the AdGuardHome boot fix.
-- AdGuardHome config/security #47484621568, VPN lifecycle #47484621390, detect-link #47484621677, NVRAM transaction audit #47484621289, AI handoff #47484898036, Process lifecycle inventory #47484621684, wireless radio #47484621207, firewall #47484621564, and numerous other service regressions passed on source SHA `460a8b6db4637bd09dc5698089709a57428a8519`.
-- The Shadowsocks source checker had two stale expectations on `460a`: nonexistent ChinaDNS readiness label, then outdated pidof/pgrep fallback test labels. The ChinaDNS contract was corrected on `ba41c3f78571788ec15e3eeaee662e3bc8d45071`; its exact-head run #47484898009 reached the next stale fallback assertion. This second correction uses the current process fixture's actual fallback/UNKNOWN labels.
-- XY-C1 workflow #47484621223 remains IN_PROGRESS on production source SHA `460a8b6db4637bd09dc5698089709a57428a8519`; at last poll it was building XY-C1. Require Build, TRX and artifact upload success for L3.
-- Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only only. Physical router/service L4 remains NOT VERIFIED.
+- Latest production source remains `460a8b6db4637bd09dc5698089709a57428a8519`; current main `7800b0f130595856c3464ea1190368148a49edb1` and the previous checker descendants only change Shadowsocks validation/docs, not production.
+- AdGuardHome config/security #47484621568, VPN lifecycle #47484621390, detect-link #47484621677, NVRAM transaction audit #47484621289, AI handoff #47484898036, Process lifecycle inventory #47484621684 and many other service/network checks passed on production SHA `460a8b6db4637bd09dc5698089709a57428a8519`.
+- Shadowsocks checker has been repaired iteratively: #47484620883 failed on an obsolete ChinaDNS readiness label; #47484898009 then failed on stale pidof/pgrep fallback labels; #47485046521 fixed those assertions and exposed an outdated DNS proxy command-literal expectation. This follow-up requires the current selected executable, actual DNS2TCP/DNSProxy arguments, readiness probe and rollback ordering.
 
 ## Active task
 
-1. Verify the second Shadowsocks source-checker correction on its exact descendant; inspect the next failing assertion if any, without weakening the test contract.
-2. Poll XY-C1 #47484621223 on exact production source `460a8b6db4637bd09dc5698089709a57428a8519` through Build, TRX verification and artifact upload.
-3. Continue a distinct, caller-backed P1 service/network fix after these gates; no repeat of the AdGuardHome, WAN hook, wireless radio or NVRAM slices already completed.
+1. Verify the DNS proxy checker correction on its exact descendant. If another assertion fails, inspect the production script/test and fix only stale checker assumptions; don't relax behavior.
+2. XY-C1 firmware workflow #47484621223 remains IN_PROGRESS on production SHA `460a8b6db4637bd09dc5698089709a57428a8519`; last seen at Build XY-C1. Require TRX and artifact upload too before L3.
+3. Continue a distinct caller-backed P1 issue once validation stabilizes; no repeat of completed AdGuardHome, WAN, radio or NVRAM changes.
 
 ## Verification boundary
 
-- Production source SHA `460a8b6db4637bd09dc5698089709a57428a8519`: AdGuardHome config/security #47484621568 SUCCESS; VPN lifecycle #47484621390 SUCCESS; detect-link #47484621677 SUCCESS; NVRAM transaction audit #47484621289 SUCCESS; AI handoff #47484621607 SUCCESS; process inventory #47484621684 SUCCESS; wireless radio #47484621207 SUCCESS; firewall startup #47484621564 SUCCESS; AP/router checked-consumer #47484621586 SUCCESS; HTTPD lifecycle #47484621417 SUCCESS; exact suite also passed multiple other lifecycle/security regressions.
-- Shadowsocks #47484620883 on `460a` FAILED only at stale checker marker for ChinaDNS readiness after all shell/runtime fixture steps passed. Its checker-only descendant #47484898009 removed that assertion but exposed a second stale pidof/pgrep fallback label after all shell/runtime fixture steps passed. The second correction is pending exact-head CI.
-- AI handoff #47484898036 on docs/checker SHA `ba41c3f78571788ec15e3eeaee662e3bc8d45071` SUCCESS.
-- XY-C1 #47484621223 on production SHA `460a` remains IN_PROGRESS at Build XY-C1; TRX/artifact pending. No L3 claim.
-- Physical router/service L4: NOT VERIFIED.
+- Production SHA `460a8b6db4637bd09dc5698089709a57428a8519`: AdGuardHome #47484621568, VPN #47484621390, detect-link #47484621677, NVRAM #47484621289, Process inventory #47484621684, AI #47484621607, wireless #47484621207, firewall #47484621564, AP/router consumers #47484621586 and other exact-head host regressions all SUCCESS.
+- Shadowsocks #47484620883 on `460a` failed only at stale ChinaDNS marker; #47484898009 on `ba41` passed the ChinaDNS contract but failed at stale procfs fallback labels; #47485046521 on `7800` passed both but failed at old DNS proxy literal names. Each failure occurred in the final Python source checker after shell/runtime tests passed. The dynamic-executable checker update is pending exact-head Actions.
+- AI handoff #47484898036 on `ba41c3f78571788ec15e3eeaee662e3bc8d45071` SUCCESS.
+- XY-C1 #47484621223 on production SHA `460a` remains IN_PROGRESS at Build XY-C1; TRX/artifact pending; no L3 claim.
+- Physical router/network/service L4: NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
-Before ending, compare live refs, exact-head Actions, source/test baseline, validation gaps and first action. Avoid status-only commits when the checkpoint remains accurate.
+Before ending, compare live refs, exact-head Actions, source/test baseline, validation gaps and first action. Avoid status-only commits when handoff remains accurate.
 
 ## Exact first action for the next GPT
 
-Fetch live main and its push Actions. Confirm the Shadowsocks checker correction passes on its exact SHA, then finish XY-C1 Build/TRX/artifact on unchanged production source `460a8b6db4637bd09dc5698089709a57428a8519`. Keep the frozen backup untouched and hardware L4 marked NOT VERIFIED.
+Fetch live main and its push Actions. Confirm Shadowsocks checker on its newest exact SHA; finish XY-C1 Build/TRX/artifact on unchanged production source `460a8b6db4637bd09dc5698089709a57428a8519`. Preserve frozen backup and keep hardware L4 NOT VERIFIED.
 
 ## Historical note
 

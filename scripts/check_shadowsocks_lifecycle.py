@@ -598,8 +598,10 @@ dns_start = script[dns_start_start:dns_start_end]
 require("ss_stop_named_processes dns2tcp dnsproxy" in dns_stop,
         "DNS proxy teardown must use fail-closed process inventory")
 ordered(dns_start, [
-    'dns2tcp -L"127.0.0.1#5353"',
-    'dnsproxy -d -p 5353',
+    'if [ "$dns_process" = "dns2tcp" ]; then',
+    '"$dns_process_executable" -L"127.0.0.1#5353" -R"$dns_upstream"',
+    'else',
+    '"$dns_process_executable" -d -p 5353 -R "$dns_upstream"',
     'ss_wait_named_process_started "$dns_process" 5',
     'ss_stop_named_processes "$dns_process"',
     'return "$launch_status"',
