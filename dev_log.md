@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Fix SSHD source-check assignment matcher
+
+- Exact `33efe93ce4835ff64a126f3cbc89ab7ce91495fd`: compiled GNU89/ASan/UBSan SSHD policy regression PASS and cross-process lock regression PASS. The Python source contract failed because its ordering check used the first occurrence of `firewall_refresh_needed =`, which was the local variable declaration before the restart body’s postcondition, not the later assignment. Narrow the matcher to the assignment immediately followed by `sshd_firewall_refresh_required`; production C and policy tests are unchanged.
+- AI handoff docs #47582411247 PASS. Exact SSHD source-check step was the sole failure in run #47582411512; inspect its rerun. Process inventory #47582411591 and XY-C1 #47582411534 were queued at last poll.
+---
 ## 2026-12-05 UTC — Recheck selected SSH daemon after restart and preserve first errno
 
 - Review of `restart_sshd_unlocked()` found that it accepted a merged RUNNING snapshot after `start_sshd_with_mode()` without confirming that the configured backend was still the one running. If the selected daemon exited after readiness, or the alternate backend appeared before the final sample, merged RUNNING could still produce success. Added a mode-specific final snapshot: mode 0 requires both backends ABSENT; mode 1 requires Dropbear RUNNING/OpenSSH ABSENT; mode 2 requires OpenSSH RUNNING/Dropbear ABSENT. UNKNOWN remains an error.

@@ -88,7 +88,7 @@ assert restart.count("stop_sshd_unlocked()") == 2
 assert "stop_sshd()" not in restart
 assert "sshd_process_states_read(&scan_error, &dropbear_state," in restart
 assert "sshd_restart_mode_postcondition(sshd_mode, dropbear_state," in restart
-assert restart.index("sshd_restart_mode_postcondition") < restart.index("firewall_refresh_needed =")
+assert restart.index("sshd_restart_mode_postcondition") < restart.index("firewall_refresh_needed =\n\t\tsshd_firewall_refresh_required")
 assert "start_errno = errno > 0 ? errno : EIO;" in restart
 assert "errno = start_errno > 0 ? start_errno : EIO;" in restart
 assert "errno = firewall_errno > 0 ? firewall_errno : EIO;" in restart
