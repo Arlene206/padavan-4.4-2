@@ -770,6 +770,7 @@ on:
       - "trunk/user/rc/src/pid1_signal_policy.h"
       - "trunk/user/rc/src/pid1_console_policy.h"
       - "trunk/user/rc/src/init_mdev_config_file.h"
+      - "trunk/user/rc/src/init_mdev_device_regex_policy.h"
       - "trunk/user/rc/src/nvram_device_node_policy.h"
       - "trunk/user/rc/src/boot_device_node_policy.h"
       - "trunk/user/rc/src/pid1_clock_policy.h"

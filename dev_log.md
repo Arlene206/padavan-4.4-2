@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Trigger XY-C1 for PID 1 mdev regex dependency
+
+- The first exact-head PID 1 mdev security run on `06d9420652c7cbe5063189ff50392dd0a6896047` passed the new POSIX-ERE GNU89/ASan/UBSan regression but failed the boot-source contract: `scripts/check_dev_init_boot.py` found that XY-C1 push paths did not include the newly added direct `init.c` dependency `init_mdev_device_regex_policy.h`.
+- Added that production header to the XY-C1 firmware-validation push path filter. The checker verifies all direct `init.c` headers; this was the only missing entry. The XY-C1 workflow itself has only a push path filter, so no pull-request block exists there.
+- Exact-head PID 1 mdev security and XY-C1 Build/TRX/artifact must pass on this follow-up SHA before the regex fix is considered CI-verified.
+
 ## 2026-12-05 UTC — Identify AliyunDrive processes independently of mutable comm names
 
 - The procfs fallback filtered candidate processes by the first 15 bytes of `/proc/PID/stat` comm before checking executable identity. A daemon whose comm was rewritten (for example via `PR_SET_NAME`) could therefore be invisible to both `pidof` and the fallback, causing a false ABSENT result and allowing duplicate launch or a false successful stop.
