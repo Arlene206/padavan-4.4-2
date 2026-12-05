@@ -1,3 +1,7 @@
+## 2026-12-05 UTC — Correct Redsocks local-variable contract matcher
+
+- Exact Redsocks run #47566122609 on `164f636c87214d1d5651c7a26a177f042b62efb1`: shell syntax and the complete lifecycle regression PASSED, including the new exact `(deleted)` executable-path stop case. The source-contract checker alone failed because its function-body extractor includes a leading blank line, while the new local-variable assertion inspected `splitlines()[0]`.
+- Replace the brittle first-line check with a multiline declaration regex requiring `final_exe` in a shell `local` declaration. No production or test behavior changes; exact source-contract workflow rerun required.
 ## 2026-12-05 UTC — Preserve Redsocks identity after binary unlink
 
 - Redsocks compared `/proc/PID/exe` only with `readlink -f BINARY_PATH`. During atomic package replacement, an old daemon can continue executing the configured image after its pathname is unlinked; Linux exposes the procfs executable path with the exact ` (deleted)` suffix. The old check returned UNKNOWN and blocked safe stop/replacement even though the path still identified the configured image.
