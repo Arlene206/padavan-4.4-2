@@ -1,42 +1,40 @@
-# Current handoff — 2026-12-05 UTC (FRP PID-generation test fixtures)
-
-
-## Latest IAPP follow-up — partial firewall reconciliation
-
-- Exact main e53d91194d77b3898ec741e351d55348fd104e1f: IAPP shell lifecycle #47526055547 PASS; Process lifecycle #47526055504 PASS; Process inventory #47526055533 PASS.
-- Exact XY-C1 #47526055477 was still IN_PROGRESS at the last recorded check (Build XY-C1); no current-tree L3 claim until TRX verification and artifact upload finish.
-- This commit adds rollback of only newly-added firewall rules when the already-running IAPP daemon's TCP/UDP reconciliation partially fails. The regression injects second-append failure and checks the first append is rolled back without stopping the daemon or deleting pre-existing rules.
+# Current handoff — 2026-12-05 UTC (IAPP partial firewall rollback and FRP fixture sync)
 
 ## Repository state
 
-- Repository Arlene206/padavan-4.4-2; parent main before this test correction: d7b4fca0d675c8ff03b2d4fc103cae24392edb09.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- Startup recovery is complete. No local checkout/compiler; use exact-SHA GitHub Actions.
+- Repository Arlene206/padavan-4.4-2; main before this documentation/comment correction: 275d0316e18448ac4a0a7572f0b7235a04f84f46.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged.
+- Startup recovery is complete. No local checkout/compiler; Git trees and exact-SHA Actions remain the validation path.
 
-## IAPP lock — closed
+## Latest exact validation
 
-- Exact IAPP lifecycle #47526055547 on e53d91194d77b3898ec741e351d55348fd104e1f PASS. It corrected the single-dollar lock writer exposed by failed predecessor #47525933739; dead-owner lock reclamation remains fail-closed.
-- Parent Process inventory #47526055533 and Process fail-closed #47526055504 completed SUCCESS. Parent XY-C1 #47526055477 still needs final Build/TRX/artifact confirmation; do not attribute a pending build to the newer product source.
+- Exact 275d0316 IAPP daemon firewall lifecycle regression #47526660942 SUCCESS; this covers the partial TCP/UDP firewall-repair rollback regression.
+- Exact 275d0316 process lifecycle fail-closed regression #47526660951 and inventory artifact #47526660915 SUCCESS. AI handoff #47526660891, 802.1x #47526660904, MiniUPnP UDP #47526660901, select #47526660964 and NFQUEUE #47526660870 SUCCESS.
+- Exact 275d0316 XY-C1 firmware validation #47526660992 was still IN_PROGRESS at the last poll. Require Build XY-C1, TRX verification and artifact upload all SUCCESS before calling this tree L3-verified.
+- FRP fixture synchronization on 2f18561361dd83e5e9cb0eaa08d36d9945228cd2 passed exact FRP lifecycle run #47526486735. It fixes missing synthetic /proc/PID/stat files so wrong-config decoys are known mismatches, while missing stat remains UNKNOWN and never gets signalled.
 
-## FRP process-generation guard
+## IAPP lifecycle
 
-- Production fix d7b4fca0d675c8ff03b2d4fc103cae24392edb09 brackets `exe`, cmdline and EUID reads with shared `/proc/PID/stat` start-time snapshots. A targeted PID-reuse regression captures the old executable, then injects a new generation and executable replacement.
-- Exact FRP run #47526272686 passed downloader and atomic extraction regressions, then failed in the asynchronous-start suite at the wrong-config decoy. Synthetic live-process fixtures omitted `stat`, so the stricter identity reader correctly returned UNKNOWN instead of a definite mismatch.
-- This test-only follow-up adds valid stat records to all synthetic live-process fixtures and explicitly checks missing-stat as UNKNOWN/no-signal. Exact FRP workflow and source guard must pass on this commit; d7b4fca0 is FAILED, not PASS.
-- Exact d7b4fca0 XY-C1 #47526272638 was still running; check it separately. New exact-SHA XY-C1 must pass Build, TRX verification and artifact upload before L3 is claimed.
+- `start_services_once()` dispatches iappd.sh restart; stop_services() dispatches iappd.sh stop. Exact IAPP lifecycle lock on e53d911 SUCCESS; stale-lock auto-reclamation was removed due TOCTOU risk and stale-looking lock paths now fail closed (status 75).
+- Exact 275d0316 adds transactional rollback when an already-running IAPP daemon's TCP firewall rule is newly added but UDP repair fails: only the rule created by that invocation is removed, the existing daemon is preserved, and the original error is returned. Its new regression passed in #47526660942.
+- THIS commit updates the stale lock comment to match actual fail-closed behavior; no production logic changes.
 
-## First action for the next session
+## Process errno work
 
-1. Verify exact-head FRP asynchronous startup, process-stop, source-contract and AI handoff Actions.
-2. Poll XY-C1 and Process inventory for this commit; require Build/TRX/artifact for firmware L3.
-3. Continue one distinct caller-backed reliability fix; keep backup read-only.
+- e373158c → e1c1ccc6 → 72b80552 → 19ed8a0 → db523e4 preserves detailed procfs/PID-file errno through scanner, identity validation, lifecycle policy and callers. Exact Process/Inventory runs on db523e4 passed.
 
-## Rules
+## Next task
 
-- Complete blobs → one tree → one commit → main fast-forward update with `force:false` and `expected_sha`. No branch, PR, force-push or backup mutation.
-- PENDING is not PASS. Physical-router L4 remains NOT VERIFIED.
+1. Check final status of exact 275d0316 XY-C1 #47526660992; require Build/TRX/artifact.
+2. Continue one distinct caller-backed reliability defect; don't repeat completed process inventory audits.
+3. Keep the frozen backup untouched and update this handoff after each atomic slice.
+
+## Rules and validation limits
+
+- Complete blobs → one tree → one commit → update main with force:false and expected_sha. No force push, branches, PRs, or backup changes.
+- PENDING is not PASS. Host Actions do not prove physical-router L4; L4 remains NOT VERIFIED.
+
 ---
-
 # Cross-session execution mandate
 
 Continue development on main only. For each confirmed defect, trace production behavior, implement focused source/tests, create one complete Git tree and atomic commit, then inspect Actions for the exact SHA. Update refs only with force:false and expected_sha; never rewrite history or touch the frozen backup. Pending checks are not PASS; continue independent work while they run.

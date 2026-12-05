@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Clarify IAPP stale-lock recovery contract
+
+- Correct the IAPP lock comment: it previously claimed later invocations reclaimed abandoned owner locks, but automatic reclaim was deliberately removed after identifying a TOCTOU race. The owner PID is now only used to reject a live owner and verify release; stale-looking lock directories fail closed and are never automatically stolen.
+- Exact parent SHA 275d0316e18448ac4a0a7572f0b7235a04f84f46 validation: IAPP firewall lifecycle #47526660942 PASS; process inventory artifact #47526660915 PASS; process inventory/lifecycle fail-closed regression #47526660951 PASS; AI handoff #47526660891, 802.1x #47526660904, MiniUPnP UDP #47526660901, select #47526660964 and NFQUEUE #47526660870 PASS. XY-C1 #47526660992 was still IN_PROGRESS; do not claim current-tree L3 until Build XY-C1, TRX verification and artifact upload finish.
+- The FRP synthetic proc-stat fixture follow-up on 2f18561361dd83e5e9cb0eaa08d36d9945228cd2 passed exact FRP lifecycle run #47526486735. The earlier production process-generation guard d7b4fca0 failed only because fixture stat records were absent; the test-only follow-up fixed fixtures and added missing-stat UNKNOWN coverage.
+
+---
 ## 2026-12-05 UTC — Roll back partial firewall repair for an already-running IAPP daemon
 
 - The idempotent `start` path reconciled TCP then UDP rules sequentially. If the daemon was already running, TCP was missing and got added, but UDP insertion then failed, the command correctly returned failure yet left the newly-added TCP half behind. That made a failed repair mutate the previously-running service's firewall state.

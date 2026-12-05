@@ -503,8 +503,9 @@ rollback_start_failure() {
 test_running() { process_state; rc=$?; [ "$rc" -ne 1 ] && return "$rc"; log_iapp "daemon is not running"; return 1; }
 
 # Serialize all mutating daemon/firewall transactions. mkdir is atomic on
-# the shared /var/run filesystem; an owner PID lets later invocations reclaim
-# a lock left by a process that exited unexpectedly. Ambiguous locks fail shut.
+# the shared /var/run filesystem. The owner PID is used only to reject active
+# owners and verify release; stale-looking locks fail closed and are never
+# automatically reclaimed because PID checks and directory removal are not atomic.
 iappd_lifecycle_lock_acquire() {
   local lock_owner
   iappd_lifecycle_lock_path=${IAPPD_LIFECYCLE_LOCK_DIR:-/var/run/ralinkiappd.lifecycle.lock}
