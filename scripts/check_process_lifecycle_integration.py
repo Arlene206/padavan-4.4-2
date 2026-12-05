@@ -145,6 +145,16 @@ assert "test_force_only_pidfile_target_skips_term_and_joins_kill" in lifecycle_t
 assert "signal_services_by_identity" in rc_header
 assert "signal_services_with_pidfiles" in rc_header
 assert "service_lifecycle_notify(svc_name, signal_number, &ops, NULL)" in common_ex
+identity_notification = c_function_body(common_ex, "signal_services_by_identity(")
+identity_notification_compact = " ".join(identity_notification.split())
+assert "if (result == SERVICE_LIFECYCLE_UNKNOWN && errno == 0) errno = EIO;" in identity_notification_compact
+assert "if (result == SERVICE_LIFECYCLE_UNKNOWN) errno = EIO;" not in identity_notification_compact
+scan_target = c_function_body(policy, "service_lifecycle_scan_target(")
+scan_target_compact = " ".join(scan_target.split())
+assert "errno = 0; state = ops->scan(context, target->name, snapshot);" in scan_target_compact
+assert "snapshot->error = errno > 0 ? errno : EIO;" in scan_target_compact
+assert "errno = snapshot->error;" in scan_target_compact
+assert "test_unknown_notification_preserves_inventory_errno" in lifecycle_test
 assert "service_lifecycle_notification_allowed(signal_number)" in common_ex
 pidfile_notification = c_function_body(common_ex, "signal_services_with_pidfiles(")
 pidfile_notification_compact = " ".join(pidfile_notification.split())

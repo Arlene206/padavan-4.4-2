@@ -1815,8 +1815,9 @@ signal_services_by_identity(char *svc_name[], int signal_number)
 	int saved_errno;
 	int i;
 
+	errno = 0;
 	result = service_lifecycle_notify(svc_name, signal_number, &ops, NULL);
-	if (result == SERVICE_LIFECYCLE_UNKNOWN)
+	if (result == SERVICE_LIFECYCLE_UNKNOWN && errno == 0)
 		errno = EIO;
 	else if (result == SERVICE_LIFECYCLE_CHANGED)
 		errno = EAGAIN;

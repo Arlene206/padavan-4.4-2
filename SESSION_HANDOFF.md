@@ -1,34 +1,31 @@
-# Current handoff — 2026-12-05 UTC (LAN checker repair and process lifecycle callers)
+# Current handoff — 2026-12-05 UTC (identity-notification errno propagation)
 
 ## Repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; development branch: `main`.
-- Parent main before this checker correction: `17fc47f4f6822b3ed0c2f45a0d1d764f23029ee0`.
+- Parent main before this source/test slice: `64cd8f24f8151ec90cfc258e1d3accee637dc8a3`.
 - Latest product-source baseline: `27e2bfd51e711c478f37ba3e2fbafec45cf05e02`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
-- Recovery is complete. No local checkout/compiler is available; Git trees/blobs are used for atomic main commits and Actions for validation.
+- Repository startup protocol/handoff recovery is complete. No local checkout/compiler is available; complete Git trees and exact-head Actions are used.
 
-## LAN bridge validation
+## Closed LAN bridge checker synchronization
 
-- Product source `27e2bfd51e711c478f37ba3e2fbafec45cf05e02` keeps `br0` down when required Ethernet topology/settle work fails and prevents downstream `start_lan()` activation.
-- Exact LAN workflow #47518713985 on checker SHA `dcfb40650924d9074f73fa28d62b2ba218fd3983`: PASS.
-- Exact XY-C1 #47518610154 on product SHA `27e2bfd`: SUCCESS; Build XY-C1, TRX verification and artifact upload all PASS, therefore L3 verified for that source tree. Physical-router L4 remains NOT VERIFIED.
-- Checker-only SHA `cf2c836f` run #47520227596 failed at a multiline whitespace-sensitive `stop_lan()` assertion; GNU89 bridge and wait tests passed.
-- Checker-only SHA `17fc47f` compacted `stop_lan()` before the ordering assertion; exact LAN run #47521626132 then exposed an over-broad assertion that compared readiness with the disabled-service branch's legitimate ARP cleanup. The correction in THIS COMMIT scopes the ordering check to the active-service ARP clear; no production source has changed. Exact-head LAN run must pass on the resulting main SHA.
+- Product source `27e2bfd...` prevents bridge/LAN activation after required Ethernet topology/settle failure; exact XY-C1 #47518610154 passed Build, TRX verification and artifact upload (L3 for that exact product tree only).
+- Checker-only `cf2c836f` LAN run #47520227596 and checker-only `17fc47f` LAN run #47521626132 exposed two stale source-order assumptions; both compiled GNU89/ASan/UBSan policy tests passed. Whitespace normalization and enabled-service ARP ordering were repaired in `64cd8f24f8151ec90cfc258e1d3accee637dc8a3`.
+- Exact-head checks for `64cd8f24` all SUCCESS: LAN bridge #47521865266, MiniUPnP UDP #47521865332, MiniUPnP NFQUEUE #47521865316, MiniUPnP select #47521865229, 802.1x #47521865275, AI docs #47521865230.
 
-## Active task — P1 process lifecycle caller audit
+## Active service-lifecycle slice — exact-head validation pending
 
-- Process inventory run #47518610099 is PASS on exact source SHA `27e2bfd`; artifact #15932271412 contains complete inventory (7,231 text files scanned, 138 API hits, 10,101 lifecycle hits).
-- Legacy `pids()` has 26 production callsites, all lexical hits in `httpd/src/web_ex.c` and `rc/src/services_ex.c`; its Boolean adapter is fail-closed (`UNKNOWN != ABSENT` maps to true). The web callers checked so far map true to WAIT/RUNNING-like status rather than INACTIVE. Shared `find_pid_by_name()` has no external Padavan caller; its other hits are BusyBox internals.
-- The RC wrapper `is_dns_dhcpd_run()` and typed `dnsmasq_process_status()` callers remain to be inspected. The typed API returns 1 RUNNING, 0 ABSENT, -1 UNKNOWN and is already used by WAN resolver refresh to block cache reload on UNKNOWN. A nearby legacy comment describing the old Boolean behavior is stale relative to the typed implementation.
-- Next: inspect exact `is_dns_dhcpd_run()` and remaining `httpd/web_ex.c` callsites, then select a confirmed caller that loses process-inventory errors. Do not globally change legacy `pids()` semantics.
+- Legacy process API audit is closed: 26 production `pids()` callsites are fail-closed/status-only; shared `find_pid_by_name()` has no external Padavan caller. No behavior change was justified.
+- A direct `lan_restart()` caller uses `signal_services_by_identity(httpd_services, SIGUSR1)`. The wrapper previously overwrote all UNKNOWN process-inventory failures with EIO, losing precise procfs/metadata errors in its diagnostic.
+- This commit adds errno propagation from the lifecycle scanner, clears stale errno around identity validation, preserves the lower-level error in `signal_services_by_identity()`, and tests an injected EACCES inventory failure. Exact Process lifecycle regression and its source integration checker must pass on the resulting main SHA.
 
-## Rules and validation
+## Verification limits and rules
 
-- Main-only atomic commits: complete blob set → one Git tree → one commit → non-forced `main` ref update with `expected_sha`.
-- No force push, feature branch, PR, or backup modifications.
-- Validate exact `main` push SHA. Pending is not PASS; continue independent work.
-- Host tests do not prove L3; L3 does not prove physical L4.
+- Latest confirmed firmware L3: XY-C1 #47518610154 on product source `27e2bfd...`; the current checker/lifecycle commit still needs exact-source workflow checks and a new firmware run only if product inputs changed (they do in this slice: `common_ex.c`/policy headers affect firmware and therefore XY-C1 should trigger).
+- Physical-router L4 remains NOT VERIFIED.
+- Main-only atomic commits: complete blob set → one tree → one commit → update ref with `force:false` and `expected_sha`. No force push, PR, feature branch, or backup modifications.
+- Next: inspect exact Actions for the new main SHA; fix any real failure before continuing with one distinct caller-backed lifecycle issue.
 
 ---
 

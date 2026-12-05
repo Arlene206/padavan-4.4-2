@@ -13,6 +13,7 @@ struct fake_service {
 	int stop_on_term;
 	int stop_on_kill;
 	int initial_unknown;
+	int scan_error;
 	int unknown_after_term;
 	int validate_unknown_after_term;
 	int change_identity_after_term;
@@ -65,14 +66,17 @@ fake_scan(void *opaque, const char *name, struct process_snapshot *snapshot)
 	memset(snapshot, 0, sizeof(*snapshot));
 	if (!service) {
 		snapshot->state = PROCESS_PRESENCE_UNKNOWN;
+		snapshot->error = EIO;
 		return snapshot->state;
 	}
 	if (service->initial_unknown && context->term_signals == 0) {
 		snapshot->state = PROCESS_PRESENCE_UNKNOWN;
+		snapshot->error = service->scan_error;
 		return snapshot->state;
 	}
 	if (service->unknown_after_term && context->term_signals > 0) {
 		snapshot->state = PROCESS_PRESENCE_UNKNOWN;
+		snapshot->error = service->scan_error;
 		return snapshot->state;
 	}
 	if (service->present)
@@ -647,6 +651,28 @@ test_unknown_notification_inventory_sends_zero_signals(void)
 }
 
 static void
+test_unknown_notification_preserves_inventory_errno(void)
+{
+	struct fake_service service;
+	struct fake_context context;
+	char *names[] = { "httpd", NULL };
+
+	memset(&service, 0, sizeof(service));
+	service.name = "httpd";
+	service.present = 1;
+	service.initial_unknown = 1;
+	service.scan_error = EACCES;
+	fake_setup(&context, &service, 1);
+
+	errno = 0;
+	assert(service_lifecycle_notify(names, SIGUSR1, &fake_ops, &context) ==
+	       SERVICE_LIFECYCLE_UNKNOWN);
+	assert(errno == EACCES);
+	assert(context.notification_signals == 0);
+	assert(context.term_signals == 0 && context.kill_signals == 0);
+}
+
+static void
 test_unknown_identity_preflight_sends_zero_notification_signals(void)
 {
 	struct fake_service service;
@@ -737,6 +763,7 @@ main(void)
 	test_identity_bound_notification_preflights_all_targets();
 	test_pidfile_notification_preflights_all_targets();
 	test_unknown_notification_inventory_sends_zero_signals();
+	test_unknown_notification_preserves_inventory_errno();
 	test_unknown_identity_preflight_sends_zero_notification_signals();
 	test_notification_api_rejects_stop_and_unsupported_signals();
 	test_absent_pidfile_does_not_block_service_stop();

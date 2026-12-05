@@ -1,3 +1,12 @@
+## 2026-12-05 UTC — Preserve procfs failure errno through identity-bound notifications
+
+- The legacy `pids()` / `find_pid_by_name()` caller audit found no caller that treats UNKNOWN as ABSENT: all 26 `pids()` callsites either report an active/wait state or retain fail-closed behavior; `find_pid_by_name()` has no external Padavan caller. The audit is closed without changing the Boolean compatibility adapter.
+- A distinct direct caller was confirmed in `lan_restart()`: `signal_services_by_identity(httpd_services, SIGUSR1)` reports incomplete identity-bound HTTPD notifications. Its wrapper unconditionally replaced every UNKNOWN inventory failure with EIO, discarding precise procfs errors such as EACCES/ENOMEM before logging them.
+- Carry `process_snapshot.error` into errno at the lifecycle scan boundary, isolate validation errno from stale scan errno, and make the wrapper synthesize EIO only when no lower-level error exists. The new regression injects EACCES and asserts UNKNOWN remains fail-closed with zero notification signals while preserving errno. Exact-head Process lifecycle and AI handoff checks must pass on this commit.
+- The LAN bridge checker fixes are closed: exact-head #47521865332, #47521865316, #47521865275, #47521865229, #47521865266 and #47521865230 all SUCCESS on `64cd8f24f8151ec90cfc258e1d3accee637dc8a3`. Product firmware SHA `27e2bfd...` retains its separate XY-C1 Build/TRX/artifact SUCCESS; checker-only commits do not alter that product-source claim.
+
+---
+
 ## 2026-12-05 UTC — Restrict LAN readiness ordering assertion to active DNSMasq startup
 
 - Exact main LAN workflow #47521626132 on `17fc47f4f6822b3ed0c2f45a0d1d764f23029ee0` passed both GNU89/ASan/UBSan regressions, then exposed a second stale source-order assertion: the checker compared the readiness gate against the *first* `arpbind_clear()`, which intentionally belongs to the disabled-service cleanup branch and returns without launching DNSMasq.

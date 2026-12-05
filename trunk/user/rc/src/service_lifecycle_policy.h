@@ -62,8 +62,18 @@ service_lifecycle_scan_target(const struct service_lifecycle_target *target,
 	enum process_presence state;
 	struct process_identity identity;
 
-	if (!target->pidfile)
-		return ops->scan(context, target->name, snapshot);
+	if (!target->pidfile) {
+		errno = 0;
+		state = ops->scan(context, target->name, snapshot);
+		if (state == PROCESS_PRESENCE_UNKNOWN) {
+			if (snapshot->error <= 0)
+				snapshot->error = errno > 0 ? errno : EIO;
+			errno = snapshot->error;
+		} else {
+			errno = 0;
+		}
+		return state;
+	}
 	memset(snapshot, 0, sizeof(*snapshot));
 	if (!ops->read_pidfile) {
 		snapshot->state = PROCESS_PRESENCE_UNKNOWN;
@@ -89,6 +99,25 @@ service_lifecycle_scan_target(const struct service_lifecycle_target *target,
 		snapshot->error = errno ? errno : EIO;
 	}
 	return snapshot->state;
+}
+
+static inline enum process_presence
+service_lifecycle_validate_identity(const struct service_lifecycle_target *target,
+				    const struct service_lifecycle_ops *ops,
+				    void *context,
+				    const struct process_identity *identity)
+{
+	enum process_presence state;
+
+	errno = 0;
+	state = ops->validate(context, target->name, identity);
+	if (state == PROCESS_PRESENCE_UNKNOWN) {
+		if (errno <= 0)
+			errno = EIO;
+	} else {
+		errno = 0;
+	}
+	return state;
 }
 
 static inline int
@@ -192,8 +221,9 @@ service_lifecycle_preflight(struct service_lifecycle_target *targets,
 	/* Validate all captured identities before the transaction can signal. */
 	for (i = 0; i < count; i++) {
 		for (j = 0; j < targets[i].initial.count; j++) {
-			state = ops->validate(context, targets[i].name,
-					      &targets[i].initial.items[j]);
+			state = service_lifecycle_validate_identity(
+				&targets[i], ops, context,
+				&targets[i].initial.items[j]);
 			if (state == PROCESS_PRESENCE_UNKNOWN)
 				return SERVICE_LIFECYCLE_UNKNOWN;
 			if (state != PROCESS_PRESENCE_RUNNING &&
@@ -218,8 +248,9 @@ service_lifecycle_signal_targets(struct service_lifecycle_target *targets,
 			continue;
 		for (j = 0; j < targets[i].initial.count; j++) {
 			/* Revalidate the exact PID/start-time identity before each signal. */
-			state = ops->validate(context, targets[i].name,
-					      &targets[i].initial.items[j]);
+			state = service_lifecycle_validate_identity(
+				&targets[i], ops, context,
+				&targets[i].initial.items[j]);
 			if (state == PROCESS_PRESENCE_UNKNOWN)
 				return SERVICE_LIFECYCLE_UNKNOWN;
 			if (state == PROCESS_PRESENCE_ABSENT)
