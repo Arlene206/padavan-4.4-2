@@ -1889,7 +1889,8 @@ require("vpn_server_route_netmask_status" in config_policy and
         "test_route_netmask_validation" in config_policy_test,
         "VPN remote-LAN ACL mask validation needs unit regression")
 require("#define VPN_SERVER_ACL_CREDENTIAL_MAX VPN_SERVER_ROUTE_ACL_USERNAME_MAX" in vpn and
-        "vpn_server_route_acl_peer_lookup_status(cname)" in route_acl_policy and
+        "vpn_server_route_acl_peer_lookup_status(const char *peer_name)" in route_acl_policy and
+        "vpn_server_route_acl_peer_lookup_status(cname)" in vpn and
         "VPN_SERVER_ROUTE_ACL_USERNAME_MAX 32" in route_acl_policy and
         "test_route_acl_peer_lookup_bounds" in route_acl_policy_test and
         "test_route_acl_peer_lookup_rejects_empty_identity" in route_acl_policy_test,
