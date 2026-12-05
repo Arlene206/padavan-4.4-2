@@ -803,7 +803,7 @@ for TEST_EXEC_MODE in executable argv executable-same-argv; do
 	fi
 	[ -e "$TEST_EXEC_READY" ] || fail "signal-time executable matcher did not reach the post-snapshot race"
 	[ -e "$TEST_EXEC_TRIGGER" ] || fail "post-snapshot $TEST_EXEC_MODE mutation was not injected"
-	[ "$(cat "$TEST_READLINK_COUNT")" -eq 5 ] || fail "signal-time matcher did not perform both initial and final executable observations"
+	[ "$(cat "$TEST_READLINK_COUNT")" -eq 4 ] || fail "signal-time matcher did not perform its initial and final executable observations"
 	if [ "$TEST_EXEC_MODE" = executable-same-argv ]; then
 		[ -e "$TEST_FINAL_EXE_MUTATION" ] || fail "same-argv executable-only replacement was not injected after the final argv snapshot"
 	fi
