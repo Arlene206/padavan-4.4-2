@@ -1416,6 +1416,20 @@ for name in ("scutclient", "mentohust", "ttyd", "ss", "ss_tunnel",
                     'return "$stop_status"' in ttyd_stop,
                     "ttyd stop must preserve the process-stop result")
         continue
+    if name == "wireguard":
+        # WireGuard validates its enable selector and delegates the complete
+        # enabled restart to the launcher's single locked stop/start action.
+        require("int wireguard_enable;" in restart_body and
+                "int config_status = service_enabled_mode_status(" in restart_body and
+                '"WireGuard", "wireguard_enable", &wireguard_enable' in restart_body and
+                "if (config_status != 0)" in restart_body and
+                "return config_status;" in restart_body and
+                "if (wireguard_enable != 1)" in restart_body and
+                "return stop_wireguard();" in restart_body and
+                'return eval("/usr/bin/wireguard.sh","restart");' in restart_body and
+                "return start_wireguard();" not in restart_body,
+                "WireGuard must validate enable state and delegate one atomic shell restart")
+        continue
     if name == "sqm":
         # SQM validates its enable flag in C, then delegates the full
         # teardown/reapply to one shell transaction under its own lock.
