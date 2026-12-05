@@ -15,6 +15,7 @@ MTD_SOURCE = ROOT / "trunk/user/shared/src/flash_mtd.c"
 MTD_POLICY = ROOT / "trunk/user/shared/src/flash_mtd_read_status_policy.h"
 MTD_BAD_BLOCK_POLICY = ROOT / "trunk/user/shared/src/flash_mtd_bad_block_policy.h"
 MTD_TEST = ROOT / "trunk/user/shared/src/tests/flash_mtd_read_status_policy.c"
+RALINK_PRIV_HEADER = ROOT / "trunk/user/shared/src/include/ralink_priv.h"
 TXBF_DRIVER_SOURCE = ROOT / "trunk/linux-4.4.x/drivers/net/wireless/mediatek/mt76x2/common/cmm_txbf.c"
 TXBF_CALIBRATION_SOURCE = ROOT / "trunk/linux-4.4.x/drivers/net/wireless/mediatek/mt76x2/common/cmm_txbf_cal.c"
 
@@ -48,6 +49,7 @@ def main() -> None:
     mtd_policy = MTD_POLICY.read_text(encoding="utf-8")
     mtd_bad_block_policy = MTD_BAD_BLOCK_POLICY.read_text(encoding="utf-8")
     mtd_test = MTD_TEST.read_text(encoding="utf-8")
+    ralink_priv = RALINK_PRIV_HEADER.read_text(encoding="utf-8")
     txbf_driver_source = TXBF_DRIVER_SOURCE.read_text(encoding="utf-8")
     txbf_calibration_source = TXBF_CALIBRATION_SOURCE.read_text(encoding="utf-8")
     atomic_file_policy = (RC_SOURCE.parent / "ralink_config_file.h").read_text(encoding="utf-8")
@@ -232,7 +234,7 @@ def main() -> None:
     assert "country_code[i] = 0;" not in live_body
     assert "wps_pin[i] = 0;" not in live_body
     txbf = live_body[live_body.index("// TXBF, not used yet"):]
-    assert txbf.count(r'dbg("READ TXBF PARA address: Out of scope\n");') == 2
+    assert txbf.count(r'dbg("READ TXBF PARA address: Out of scope\n");') == 1
     assert "EEPROM_FACTORY_TXBF_PHASE_DATA_SIZE 14U" in policy
     assert "parameter_count != EEPROM_FACTORY_TXBF_PHASE_DATA_SIZE" in policy
     assert "unsigned char txbf_para[EEPROM_FACTORY_TXBF_PHASE_DATA_SIZE];" in txbf
@@ -248,17 +250,20 @@ def main() -> None:
     assert "if (andValue == 0xFFFF)" in txbf_phase_response
     assert "EfuseStat = FALSE;" in txbf_phase_response
     assert "eeprom_factory_txbf_should_enable" in policy
-    assert txbf.count("flash_mtd_read(") == 2
+    assert txbf.count("flash_mtd_read(") == 1
+    assert "0x81A0" not in txbf
+    assert re.search(r"#define\s+OFFSET_TXBF_PARA\s+0x01A0", ralink_priv)
+    assert re.search(r"#define\s+OFFSET_TXBF_PARA\s+0x81A0", ralink_priv)
     assert txbf.count("nvram_wlan_set_int_status(") == 1
     assert 'nvram_wlan_set_int_status(1, "txbf_en", txbf_enabled)' in txbf
     assert "nvram_wlan_set_int(" not in live_body
-    first_read = txbf.index("OFFSET_TXBF_PARA")
-    fallback_gate = txbf.index("if (txbf_enabled)")
-    fallback_read = txbf.index("0x81A0")
+    factory_read = txbf.index("flash_mtd_read(")
+    factory_offset = txbf.index("OFFSET_TXBF_PARA")
+    calibration_gate = txbf.index("eeprom_factory_txbf_should_enable(")
     publication = txbf.index("nvram_wlan_set_int_status(")
     write_failure = txbf.index("if (i_ret != 0)", publication)
     failure_return = txbf.index("return i_ret;", write_failure)
-    assert first_read < fallback_gate < fallback_read < publication < write_failure < failure_return
+    assert factory_read < factory_offset < calibration_gate < publication < write_failure < failure_return
     txbf_tests = (ROOT / "trunk/user/rc/src/tests/eeprom_mtd_read_policy.c").read_text()
     for token in ("test_factory_mac_rejects_multicast_and_zero_addresses",
                   "test_factory_country_code_requires_two_ascii_letters",

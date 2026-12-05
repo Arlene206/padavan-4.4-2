@@ -511,7 +511,7 @@ get_eeprom_params(void)
 #endif
 #endif
 
-	// TXBF, not used yet: match the MT76x2 response-phase calibration gate.
+	// TXBF, not used yet: use the board-specific MT76x2 phase EEPROM offset.
 	{
 		int txbf_enabled;
 		unsigned char txbf_para[EEPROM_FACTORY_TXBF_PHASE_DATA_SIZE];
@@ -524,14 +524,6 @@ get_eeprom_params(void)
 
 		txbf_enabled = eeprom_factory_txbf_should_enable(
 			i_ret, txbf_para, sizeof(txbf_para));
-		if (txbf_enabled) {
-			i_ret = flash_mtd_read(MTD_PART_NAME_FACTORY, 0x81A0,
-					       txbf_para, sizeof(txbf_para));
-			if (!eeprom_mtd_read_complete(i_ret))
-				dbg("READ TXBF PARA address: Out of scope\n");
-			txbf_enabled = eeprom_factory_txbf_should_enable(
-				i_ret, txbf_para, sizeof(txbf_para));
-		}
 
 		/* Do not let an ignored NVRAM write error enable stale radio state. */
 		i_ret = nvram_wlan_set_int_status(1, "txbf_en", txbf_enabled);
