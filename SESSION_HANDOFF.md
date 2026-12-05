@@ -4,38 +4,36 @@ Continue autonomous main-only engineering with caller-backed fixes, focused regr
 
 ## Current repository state
 
-- Live main at checkpoint: `1e9f919fe6e7eb57765389f6205a27aee6645995`. The four most recent commits in this session are checker-only fixes for the PID 1 notification queue workflow; product source did not change in those four commits.
-- Frozen `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
-- PID 1 notification queue regression #47489180328: PASS on exact main SHA `1e9f919fe6e7eb57765389f6205a27aee6645995`. AI handoff documentation contract #47489180360: PASS on the same SHA. GitHub Actions workflow file-size guard #47489180353: PASS on the same SHA.
-- The PID 1 checker needed three follow-up corrections after real exact-SHA failures: (1) add WireGuard's checked-enable/atomic-restart contract rather than expecting a split start; (2) compare compacted declarations as `intenabled=0;`; (3) remove the embedded space from the compacted `SCUT client` service name. The failures were in the static checker, not production runtime code. The fourth commit's exact-head PID 1 run now passes.
-- Process lifecycle regression #47488802385: PASS on `34ac54aebc75fec9829e1cdfeb744db2be5606c3`. This source SHA is an ancestor of current main; subsequent commits changed only the PID 1 workflow checker.
-- XY-C1 Firmware Validation #47488802387 on `34ac54aebc75fec9829e1cdfeb744db2be5606c3`: Build XY-C1 was IN_PROGRESS at last poll; TRX verification and artifact upload were still PENDING. Do not report a firmware build PASS until all three exact-run steps succeed.
-- Earlier PID 1 checker failures: #47488925561 on `8f5e45d`, #47489031241 on `7e53927`, and #47489100760 on `fc910f1`; each was inspected in job logs and corrected in the next atomic commit. They are superseded by the exact-head PASS above.
-- The earlier SQM workflow and firmware-checker corrections remain in the historical log below. Physical-router L4 remains NOT VERIFIED.
+- Main code checkpoint before this handoff-only commit: `58074e12d20b0530228c92162d811b62534e6287`. The newest product-source baseline is `3045195c2148c4d062dfb5fa4d8e5577ec078c3b`; later commits `740a780` and `58074e1` update validation contracts only. The frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must remain read-only.
+- New AliDDNS P1 correction: `trunk/user/aliddns/aliddns.sh` now treats `stop` and read-only `status` as config-free actions. Previously STOP read `aliddns_enable` and, when enabled, fetched credentials/domain/interval/retry values before reaching the lock; an unrelated NVRAM backend error could prevent a running keeper from being stopped. Start/restart/check/keep retain checked configuration bootstrap. The existing serialized exact-PID TERM/KILL/postcondition stop path is unchanged. Source/test commit: `7a71822b523cc4f13087cbc4020a5c94a3fdd7ea`.
+- AliDDNS lifecycle host regression, all existing transport/IPv4/IPv6/DNS/custom-script/CA/HMAC tests and the source-contract checker PASS on exact validation SHA `740a78011131046ce80edaee288cd96a1bb5b6b9`, run #47492396008. The first descendant run #47492276364 failed only because the checker still searched for the old status-only `initconfig` gate; commit `740a780` updates that source marker. The earlier run #47492219990 was cancelled by the next push and is not evidence.
+- HTTPD MFP requeue/monopolize product correction at `3045195c2148c4d062dfb5fa4d8e5577ec078c3b`: temporary NVRAM write status is checked before the U2EC FIFO action, and one-byte FIFO write/open failures are logged. The HTTPD workflow's inline sink allowlist still expected direct `nvram_set_temp()`; commit `58074e12d20b0530228c92162d811b62534e6287` updates that contract to the checked temporary-write helper. Exact HTTPD Authentication/Security #47492527182 on `58074e1` PASS; the initial stale-checker failure was #47492330814 on `3045195c`. AI handoff #47492527210 and workflow file-size guard #47492527150 also PASS on `58074e1`.
+- Other exact checks on product-source SHA `3045195c`: NVRAM transaction boundary #47492330802 PASS; Process lifecycle #47492330809 PASS; Process inventory/fail-closed #47492330860 PASS; FRP asynchronous startup #47492330780 PASS; Inadyn fail-closed lifecycle #47492330808 PASS; WAN sysfs byte counter #47492330778 PASS; AdGuardHome config security #47492330805 PASS; HTTPD shared-file/command safety #47492330843 PASS; USB storage hotplug #47492330821 PASS; AliyunDrive WebDAV lifecycle #47492331004 PASS.
+- XY-C1 Firmware Validation #47492330810 is attached to exact production-source SHA `3045195c`: Build XY-C1 was IN_PROGRESS at last poll; TRX verification and artifact upload were PENDING. Do not claim L3 until Build, TRX and artifact all succeed on this same run/SHA. Older XY-C1 #47492220044 on `7a71822` was also still building; prefer #47492330810 because it includes the later HTTPD product change. XY-C1 #47491556424 on `842e631` did pass Build/TRX/artifact but predates the AliDDNS and MFP source changes, so it is historical only.
+- USB storage stability #47491741085 PASS on `7485b503`. Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Poll XY-C1 firmware run #47488802387 on exact SHA `34ac54aebc75fec9829e1cdfeb744db2be5606c3`; require Build, TRX verification and artifact upload to complete successfully. While it remains pending, continue independent source work.
-2. Continue a distinct caller-backed P1 source defect with a focused regression and the relevant exact-head workflow. DDNS/Inadyn checked NVRAM reads, lifecycle locking, atomic config publication and identity-bound signaling already have dedicated policy/host coverage; do not reopen them absent a new demonstrated defect.
-3. Keep physical-router L4 explicitly unverified until tested on the device.
+1. Poll XY-C1 #47492330810 on exact SHA `3045195c2148c4d062dfb5fa4d8e5577ec078c3b`; inspect the Build, TRX and artifact steps. If any step fails, inspect its job log and fix the underlying issue. The product source has not changed after this SHA; subsequent commits are validation/handoff-only.
+2. No need to wait on unrelated pending builds before continuing independent work. Continue with a new caller-backed P1/P2 finding only; closed service-lifecycle, NVRAM, USB and wireless slices must not be re-audited without new evidence.
+3. Keep `backup/pre-plugin-overhaul-2026-11-14` untouched. Keep physical-router L4 explicitly unverified.
 
 ## Verification boundary
 
-- PID 1 notification queue: PASS, #47489180328 on `1e9f919fe6e7eb57765389f6205a27aee6645995`.
-- AI handoff contract: PASS, #47489180360 on `1e9f919fe6e7eb57765389f6205a27aee6645995`.
-- Workflow size guard: PASS, #47489180353 on `1e9f919fe6e7eb57765389f6205a27aee6645995`.
-- Process lifecycle inventory: PASS, #47488802385 on `34ac54aebc75fec9829e1cdfeb744db2be5606c3`.
-- XY-C1 firmware build: PENDING at last observation, #47488802387 on `34ac54aebc75fec9829e1cdfeb744db2be5606c3` (Build in progress; TRX and artifact pending).
+- AliDDNS: host/CI L2 PASS on `740a78011131046ce80edaee288cd96a1bb5b6b9`; includes production fix from `7a71822`.
+- HTTPD MFP NVRAM/FIFO: HTTPD host/source/workflow L2 PASS on `58074e12d20b0530228c92162d811b62534e6287`; includes production change from `3045195`.
+- NVRAM, Process, FRP, Inadyn, WAN, AdGuardHome, HTTPD shared-file and USB hotplug checks: PASS on `3045195` as listed above.
+- XY-C1 L3: PENDING on `3045195`, run #47492330810 (Build in progress; TRX/artifact pending).
 - Frozen backup: unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Router / physical-device L4: NOT VERIFIED.
+- Physical router / hardware L4: NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
-Before ending, compare live main, exact-head Actions, test baseline and validation gaps. Avoid status-only commits when handoff remains accurate.
+Before ending, compare live main, exact-head Actions, test baseline and validation gaps. Do not create follow-up documentation-only commits solely to rewrite completed CI results into this file.
 
 ## Exact first action for the next GPT
 
-Poll run #47488802387 and inspect its Build, TRX and artifact steps. If still pending, proceed with an independent caller-backed P1 source investigation instead of waiting. Fetch live main before every write and keep the backup untouched.
+Poll XY-C1 run #47492330810 on SHA `3045195c2148c4d062dfb5fa4d8e5577ec078c3b`; confirm Build, TRX verification and artifact upload. If still pending, proceed with a distinct caller-backed source defect without waiting.
 
 ## Historical note
 
