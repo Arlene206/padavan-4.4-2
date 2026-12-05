@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Reject operands before RC factory reset
+
+- The `reset_to_defaults` dispatcher unconditionally called `erase_nvram()` and restarted PID 1 without inspecting `argc`; an invocation with stray operands could still trigger a full factory reset.
+- Added a no-operand argument policy and return `EINVAL` before NVRAM erase on any argument-count mismatch. Added GNU89/ASan/UBSan cases plus a source-order contract and push/PR path filters.
+- The bulk eject pull-request filter follow-up is in `7f203ae5...`; exact Storage Hotplug rerun on this new combined source SHA must validate both CLI guards.
+
 ## 2026-12-05 UTC — Add bulk eject regression to pull-request path filters
 
 - The first exact-head Storage Hotplug run #47555734649 reached the bulk-eject GNU89/ASan/UBSan test and the `ejmmc`/`ejall` source contracts successfully, then failed the final path-trigger contract: the two new helper/test files were added to `push.paths` but not `pull_request.paths`.

@@ -758,6 +758,35 @@ require(
     "Compile and run bulk storage eject CLI argument regression" in workflow,
     "bulk eject CLI argument regression must run in the storage workflow",
 )
+
+factory_reset_policy = read("trunk/user/rc/src/rc_factory_reset_cli_policy.h")
+factory_reset_test = read("trunk/user/rc/src/tests/rc_factory_reset_cli_policy.c")
+factory_reset_applet = targeted_eject_main.split(
+    'if (!strcmp(base, "reset_to_defaults"))', 1
+)[1].split('else if (!strcmp(base, "run_telnetd"))', 1)[0]
+factory_reset_validate = "ret = rc_factory_reset_cli_argument_status(argc);"
+require(
+    factory_reset_applet.count(factory_reset_validate) == 1
+    and "if (ret != 0)" in factory_reset_applet
+    and "erase_nvram()" in factory_reset_applet
+    and factory_reset_applet.index(factory_reset_validate) <
+        factory_reset_applet.index("if (ret != 0)") <
+        factory_reset_applet.index("erase_nvram()"),
+    "factory reset must reject extra operands before erasing NVRAM",
+)
+require(
+    "return argc == 1 ? 0 : EINVAL;" in factory_reset_policy
+    and "Factory reset CLI argument regression: PASS" in factory_reset_test,
+    "factory reset no-operand policy must have GNU89 regression coverage",
+)
+for path in ("trunk/user/rc/src/rc_factory_reset_cli_policy.h",
+             "trunk/user/rc/src/tests/rc_factory_reset_cli_policy.c"):
+    require(push_filters.count(path) == 1 and pull_filters.count(path) == 1,
+            "factory reset helper and regression must trigger push and pull_request checks")
+require(
+    "Compile and run factory reset CLI argument regression" in workflow,
+    "factory reset CLI regression must run in the storage workflow",
+)
 require(
     "Compile and run ATA eject CLI optional-device argument regression" in workflow,
     "ATA eject optional-argument regression must run in the storage workflow",
