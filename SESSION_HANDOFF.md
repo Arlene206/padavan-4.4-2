@@ -1,35 +1,36 @@
-# Current handoff — 2026-12-05 UTC (PID-file identity errno propagation)
+# Current handoff — 2026-12-05 UTC (identity validation errno regression)
 
 ## Repository state
 
 - Repository Arlene206/padavan-4.4-2; development branch main.
-- Parent main before this PID-file error propagation fix: 72b805523d28adead934703ec27636fc345c112d.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807 and is untouched.
-- Startup recovery complete. No local checkout/compiler; complete Git trees and exact-SHA Actions are the validation path.
+- Parent main before this test-only slice: 19ed8a05217518686a24afbb0d66136a1e3a15a3.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; never modified.
+- Startup protocol/handoff recovery is complete. No local checkout/compiler; use complete Git tree commits and exact-SHA Actions.
 
-## Process lifecycle errno chain
+## Process lifecycle errno chain and coverage
 
-- e373158c: process scan errors propagate into errno; HTTPD identity-bound notification no longer overwrites lower-level errors with EIO.
-- e1c1ccc6: process_identity_validate_with_ops() preserves proc_read_identity() errno for UNKNOWN and clears errno on known RUNNING/ABSENT; test injects EACCES and confirms both known-state clears.
-- 72b80552: service_lifecycle_scan_target() PID-file path now sets errno consistently with snapshot.error (EACCES/EIO), EINVAL for a missing read callback, ENOMEM on allocation failure, and clears errno on known RUNNING/ABSENT. Policy regression covers all four cases.
-- THIS commit fixes the remaining downstream wrapper: process_pidfile_read_identity() and process_pidfile_signal() no longer unconditionally replace an identity-validation UNKNOWN error with EIO. They preserve the errno from process_identity_validate(), falling back to EIO only when none exists; confirmed ABSENT maps to ESRCH. Exact Process/Process Inventory and XY-C1 checks must validate this commit.
+- e373158c: preserve procfs scan errno through HTTPD identity-bound notification.
+- e1c1ccc6: process_identity_validate_with_ops() carries proc_read_identity() errno for UNKNOWN and clears stale errno for known RUNNING/ABSENT; tests cover EACCES and known-state clearing.
+- 72b80552: service_lifecycle_scan_target() PID-file path now aligns snapshot.error and errno for EACCES/EIO, EINVAL, ENOMEM, and clears errno for known states.
+- 19ed8a0: process_pidfile_read_identity() and process_pidfile_signal() preserve the lower-level process_identity_validate() errno instead of flattening all UNKNOWN results to EIO.
+- THIS commit adds direct coverage that an identity validation callback returning UNKNOWN/EACCES is preserved through service_lifecycle_notify() preflight, with zero signals. The source code itself is unchanged in this commit.
 
-## Exact validation history
+## Exact validation state before this test commit
 
-- Exact e1c1ccc6 Process regression #47523220919, DNSMasq #47523220956, Process Inventory #47523220886, AI handoff #47523220963, AP/router mode #47523221060 and 802.1x #47523221001 SUCCESS. XY-C1 #47523220936 and NVRAM audit #47523221053 were still running at last poll.
-- Exact 2b390e23 DNSMasq #47522997692, Process #47522997816, AI handoff #47522997698, 802.1x #47522997754, MiniUPnP UDP/NFQUEUE/select #47522997722/#47522997685/#47522997863 and workflow-size guard #47522997715 SUCCESS.
-- Legacy pids()/find_pid_by_name() audit found no Padavan consumer treating UNKNOWN as ABSENT: 26 production pids() usages remain fail-closed; no external Padavan caller uses find_pid_by_name().
+- Exact 19ed8a0: Process inventory #47523768093 SUCCESS; AI handoff #47523768216, MiniUPnP UDP #47523768074, NFQUEUE #47523768073, AP/router #47523768115, watchdog #47523768222, MiniUPnP select #47523768146, HTTPD security #47523768123, 802.1x #47523768228, LLTD #47523768238 and VPN server #47523768077 SUCCESS. Process regression #47523768095, XY-C1 #47523768141 and NVRAM audit #47523768181 were still in progress at last poll.
+- Exact 72b80552: Process Inventory #47523586112 SUCCESS; Process regression #47523586064 was cancelled by a subsequent main push before completion. AI docs/AP-router/Crond/Inadyn/watchdog/802.1x/MiniUPnP/LLTD passed. XY-C1 #47523586101 and NVRAM #47523586089 still needed final checks.
+- Earlier exact e1c1ccc6 Process #47523220919, DNSMasq #47523220956 and Process Inventory #47523220886 passed; exact XY-C1 #47523220936 still needs final check.
 
 ## Next task
 
-1. Inspect exact actions for the resulting main SHA, especially Process lifecycle and XY-C1.
-2. Check the Process Inventory run and any downstream pidfile tests; repair only failures confirmed by exact logs.
-3. Continue only with another distinct caller-backed bug, not repeated broad audit.
+1. Inspect exact Actions for the resulting main SHA; test-only changes still require exact Process CI.
+2. Determine final XY-C1 and NVRAM results for prior exact SHAs; do not transfer status to a different SHA.
+3. Continue a new caller-backed production issue only after closing this error-propagation chain.
 
 ## Rules
 
-- Complete blobs → one tree → one commit → non-forced main update with expected_sha. No force push, branches, PRs, or backup edits.
-- Host PASS does not prove firmware L3; firmware L3 does not prove router L4. Physical L4 remains NOT VERIFIED.
+- Main-only atomic commits: complete blobs → one tree → one commit → force:false ref update with expected_sha. No force push, branch/PR or backup modifications.
+- Host PASS is not firmware L3; firmware L3 is not physical-router L4. Router L4 remains NOT VERIFIED.
 
 ---
 # Cross-session execution mandate

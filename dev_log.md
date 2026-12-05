@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Cover detailed errno from identity validation callbacks
+
+- Added a missing direct regression for the validation side of the service-lifecycle errno contract. Existing coverage verified scan UNKNOWN→EACCES; this test now makes the identity validator itself return UNKNOWN with EACCES and asserts notification preflight preserves errno while sending zero signals. The fake callback also retains its legacy UNKNOWN-with-no-errno behavior for fallback coverage.
+- The exact 19ed8a0 process regression, XY-C1 build and inventory checks were still running at the last poll. Process inventory #47523768093, MiniUPnP UDP #47523768074, NFQUEUE #47523768073, AP/router #47523768115, watchdog #47523768222, select #47523768146, HTTPD security #47523768123, 802.1x #47523768228, LLTD #47523768238, VPN server #47523768077 and AI handoff #47523768216 were/are SUCCESS on that SHA. NVRAM audit #47523768181 and process regression #47523768095 remained in progress.
+- This test-only change requires a fresh exact-head Process regression; it does not alter firmware production inputs. XY-C1 remains tied to its exact source SHA, and hardware L4 is not verified.
+
+---
 ## 2026-12-05 UTC — Preserve identity-validation errno through PID-file callers
 
 - A downstream audit found process_pidfile_read_identity() and process_pidfile_signal() still converted every UNKNOWN from process_identity_validate() into EIO. This masked the detailed EACCES/ENOMEM/EAGAIN errno now emitted by the shared validator, so the RC PID-file lifecycle adapter could never receive the underlying reason.

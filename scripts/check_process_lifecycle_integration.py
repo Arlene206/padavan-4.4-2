@@ -155,6 +155,13 @@ assert "errno = 0; state = ops->scan(context, target->name, snapshot);" in scan_
 assert "snapshot->error = errno > 0 ? errno : EIO;" in scan_target_compact
 assert "errno = snapshot->error;" in scan_target_compact
 assert "test_unknown_notification_preserves_inventory_errno" in lifecycle_test
+assert "test_unknown_notification_preserves_validation_errno" in lifecycle_test
+validate_helper = c_function_body(policy, "service_lifecycle_validate_identity(")
+validate_helper_compact = " ".join(validate_helper.split())
+assert "state = ops->validate(context, target->name, identity);" in validate_helper_compact
+assert "if (state == PROCESS_PRESENCE_UNKNOWN) { if (errno <= 0) errno = EIO; } else { errno = 0; }" in validate_helper_compact
+assert "service_lifecycle_validate_identity(" in policy
+
 assert "service_lifecycle_notification_allowed(signal_number)" in common_ex
 pidfile_notification = c_function_body(common_ex, "signal_services_with_pidfiles(")
 pidfile_notification_compact = " ".join(pidfile_notification.split())

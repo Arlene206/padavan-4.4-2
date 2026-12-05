@@ -19,6 +19,7 @@ struct fake_service {
 	int change_identity_after_term;
 	int disappear_on_validate;
 	int validate_unknown_initial;
+	int validate_error;
 	const char *pidfile_path;
 	int pidfile_present;
 	int pidfile_unknown;
@@ -112,10 +113,16 @@ fake_validate(void *opaque, const char *name,
 	context->validations++;
 	if (!service)
 		return PROCESS_PRESENCE_UNKNOWN;
-	if (service->validate_unknown_initial && context->term_signals == 0)
+	if (service->validate_unknown_initial && context->term_signals == 0) {
+		if (service->validate_error > 0)
+			errno = service->validate_error;
 		return PROCESS_PRESENCE_UNKNOWN;
-	if (service->validate_unknown_after_term && context->term_signals > 0)
+	}
+	if (service->validate_unknown_after_term && context->term_signals > 0) {
+		if (service->validate_error > 0)
+			errno = service->validate_error;
 		return PROCESS_PRESENCE_UNKNOWN;
+	}
 	if (service->disappear_on_validate) {
 		service->present = 0;
 		return PROCESS_PRESENCE_ABSENT;
@@ -728,6 +735,29 @@ test_unknown_notification_preserves_inventory_errno(void)
 }
 
 static void
+test_unknown_notification_preserves_validation_errno(void)
+{
+	struct fake_service service;
+	struct fake_context context;
+	char *names[] = { "httpd", NULL };
+
+	memset(&service, 0, sizeof(service));
+	service.name = "httpd";
+	service.present = 1;
+	service.validate_unknown_initial = 1;
+	service.validate_error = EACCES;
+	fake_setup(&context, &service, 1);
+
+	errno = EBADF;
+	assert(service_lifecycle_notify(names, SIGHUP, &fake_ops, &context) ==
+	       SERVICE_LIFECYCLE_UNKNOWN);
+	assert(errno == EACCES);
+	assert(context.validations == 1);
+	assert(context.notification_signals == 0);
+	assert(context.term_signals == 0 && context.kill_signals == 0);
+}
+
+static void
 test_unknown_identity_preflight_sends_zero_notification_signals(void)
 {
 	struct fake_service service;
@@ -820,6 +850,7 @@ main(void)
 	test_pidfile_notification_preflights_all_targets();
 	test_unknown_notification_inventory_sends_zero_signals();
 	test_unknown_notification_preserves_inventory_errno();
+	test_unknown_notification_preserves_validation_errno();
 	test_unknown_identity_preflight_sends_zero_notification_signals();
 	test_notification_api_rejects_stop_and_unsupported_signals();
 	test_absent_pidfile_does_not_block_service_stop();
