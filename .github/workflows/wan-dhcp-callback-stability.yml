@@ -1679,7 +1679,7 @@ jobs:
           sit_start_compact = "".join(sit_start.split())
           sit_presence_probe = "wan6_interface_presence_read(IFNAME_SIT,&sit_if_exists)"
           sit_route_cleanup = "wan6_sit_route4_cleanup(unit)"
-          sit_existing_delete = 'if(sit_if_exists)WAN6_SIT_CHECK(eval("ip","tunnel","del",IFNAME_SIT)'
+          sit_existing_delete = 'if(sit_if_exists){WAN6_SIT_CHECK(eval("ip","tunnel","del",IFNAME_SIT)'
           assert sit_presence_probe in sit_start_compact
           assert sit_route_cleanup in sit_start_compact
           assert sit_existing_delete in sit_start_compact

@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Match WAN DHCP SIT-replacement source contract to braced cleanup
+
+- The WAN 6rd failure-path hardening in `8f1eb9ebf16bb43b512489a903ce701c9ccb43da` correctly brackets the existing-tunnel deletion and marks cleanup required inside that branch. The older embedded WAN DHCP source contract still searched for `if(sit_if_exists)WAN6_SIT_CHECK(...)`, omitting the newly added brace; the 8f1eb9e and checker-correction descendant `c0eedcb81b2894ac7e18878ff0046ed681f38064` therefore failed the same stale assertion even though the standalone 6rd policy binary passed.
+- Updated the compacted source contract to require the braced branch `if(sit_if_exists){WAN6_SIT_CHECK(...)`, keeping the assertion anchored to the exact cleanup branch rather than weakening it to a bare symbol check. Standalone WAN 6rd regression #47510277494 passed on `c0eedcb...`; WAN DHCP callback #47510277531 failed only at this obsolete brace-insensitive source assertion. The corrected embedded contract's exact-head Actions are pending.
+- No new product-source change in this slice; the SIT replacement logic remains the separately committed `8f1eb9e...` change. Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Validate Ralink enterprise own_ip_addr against LAN IPv4 policy
 
 - The Ralink auth snapshot copied `lan_ipaddr_t` into `own_ip_addr` but only rejected line breaks/overlong text. The LAN form requires a valid dotted IPv4 address and rejects unspecified, loopback and multicast/reserved first-octet ranges; `valid_LAN_IP()` also excludes the classful range endpoints. In WPA/WPA2-Enterprise and direct RADIUS modes the generator publishes this value as the driver's `own_ip_addr`, so malformed persistent/runtime NVRAM could reach wireless driver config despite the UI checks.

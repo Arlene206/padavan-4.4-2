@@ -1,31 +1,33 @@
 # Cross-session execution mandate
 
-Continue development on `main` only. For each confirmed defect, trace production behavior, implement a focused fix, add regression coverage, create one complete Git tree/atomic commit, then inspect Actions for the exact SHA. Update refs only with `force:false` and `expected_sha`; never rewrite history or touch the frozen backup. Pending checks are not PASS; continue independent work while they run.
+Continue development on `main` only. For each confirmed defect, trace production behavior, implement focused source/tests, create one complete Git tree and atomic commit, then inspect Actions for the exact SHA. Update refs only with `force:false` and `expected_sha`; never rewrite history or touch the frozen backup. Pending checks are not PASS; continue independent work while they run.
 
 ## Current repository state
 
-- Main before this slice: `acceb5be4e0f96255ed6e53fdd14fc2aac90a592`; this Ralink enterprise own-IP validation slice is prepared against that exact parent.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only; never modify it.
-- RAETH indirect-MDIO alignment fix: `b08ca0148203d382642506d606014da90cb8649a`; Switch CLI #47508302622 and NVRAM boundary #47508302554 PASS. CI trigger coverage for its four direct MII-manager production headers was added in `c9ae8be37f2f5628cf4b763ccb2249ab8dcd9697`; exact XY-C1 run #47509104447 completed successfully on that SHA.
-- Concurrent main descendants `e0080d2806f6117400a7db08577e3f0a4ecdd51e` and `acceb5be4e0f96255ed6e53fdd14fc2aac90a592` added WAN IPv6 SIT-identity rollback and its atomic-commit regression. Exact XY-C1 #47509645220 for `e0080d...` was still in progress at last poll.
-- DNSMasq failed-start daemon restore remains validated by lifecycle #47507996767 on `f482c5fd...`; XY-C1 #47507912186 on `f68a7f4...` passed Build/TRX/artifact.
-- The current Ralink slice validates the runtime LAN address only when generating enterprise 802.1X/RADIUS driver output. Before this fix, `ralink_config_auth_snapshot_status()` merely line-checked `lan_ipaddr_t`; the Ralink driver then wrote it as `own_ip_addr` for `wpa`, `wpa2` and `radius`. It now normalizes and rejects invalid LAN IPv4 values only for those enterprise modes, preserving OPEN/shared/personal modes that do not consume the field.
+- Main before this source-contract correction: `c0eedcb81b2894ac7e18878ff0046ed681f38064`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only and permanently preserved.
+- RAETH unaligned indirect-MDIO offset validation: source `b08ca0148203d382642506d606014da90cb8649a`; Switch CLI #47508302622 and NVRAM boundary #47508302554 PASS. Four MII manager header trigger paths were added in `c9ae8be37f2f5628cf4b763ccb2249ab8dcd9697`; exact XY-C1 #47509104447 completed Build/TRX/artifact PASS.
+- Ralink enterprise driver `own_ip_addr` validation: source `774744ad472e327a24e467b2795aceddb17aca5a`; backend now validates/canonicalizes LAN IPv4 only for WPA/WPA2-Enterprise and direct RADIUS modes. Exact Ralink wireless configuration durability run #47509954732 PASS, including GNU89/Werror/ASan/UBSan policy binaries and the production source checker. Exact XY-C1 #47509954714 was still at Build XY-C1 at last poll; detector PASS, TRX and artifact pending. Do not claim L3 until all target stages pass on that same SHA.
+- WAN IPv6 SIT identity/rollback source fix: `8f1eb9ebf16bb43b512489a903ce701c9ccb43da`; it snapshots prior `ifname6`, marks tunnel cleanup required before any possible replacement failure and clears stale identity only after tunnel absence is confirmed. The first WAN 6rd run #47510151196 failed only because the Python source checker did not tolerate the split-line call; checker normalization commit `c0eedcb81b2894ac7e18878ff0046ed681f38064` made the standalone WAN 6rd regression #47510277494 PASS. The WAN DHCP callback workflow #47510277531 still failed an older embedded assertion which expected an unbraced `if(sit_if_exists)WAN6_SIT_CHECK` branch; this commit makes that check brace-aware.
+- WAN IPv6 LAN identity rollback commit `e0080d2806f6117400a7db08577e3f0a4ecdd51e` and atomic identity regression `acceb5be4e0f96255ed6e53fdd14fc2aac90a592` are already ancestors of main. Their exact XY-C1 #47509645220 was pending/in-progress at the last recorded poll.
+- DNSMasq failed-restart daemon restore remains validated by lifecycle #47507996767 on `f482c5fd...`; XY-C1 #47507912186 on `f68a7f4...` passed Build/TRX/artifact.
 
-## Validation status and limits
+## Validation and limits
 
-- This Ralink source change has not yet been validated. Exact-head Ralink config regression must compile/run its GNU89/Werror/ASan/UBSan tests and source checker successfully. Exact-head XY-C1 must pass firmware input detection, Build XY-C1, TRX verification and artifact upload before L3 can be claimed.
-- Check the exact source SHA for each Actions run; do not infer that a descendant or prior artifact validates changed product source.
-- Physical router/hardware L4 remains NOT VERIFIED.
+- This brace-aware contract correction has not yet been validated. Inspect exact-head WAN DHCP callback workflow and require its source-contract step to pass. The standalone WAN 6rd suite is already green on its checker-correction SHA `c0eedcb...`.
+- Exact XY-C1 #47509954714 is tied to Ralink product source SHA `774744a...`; require Build XY-C1, Verify TRX output and upload-artifact PASS before L3 can be recorded. It must not be conflated with the later WAN6 checker-only commits.
+- Physical router/hardware L4 remains NOT VERIFIED. Host tests and a firmware artifact do not prove live router behavior.
 
 ## Next task
 
-1. Fetch live `main` and poll the Ralink configuration regression plus XY-C1 Firmware Validation runs for this commit's exact SHA. Fix any first failing step on `main`; retain successful evidence separately by SHA.
-2. Continue with another distinct P1 RC/service lifecycle caller review only after these exact checks have been inspected. Do not reopen the already-corrected DNSMasq rollback or completed LAN IPv6 SIT rollback without new evidence.
-3. Keep the frozen backup untouched and update this file only when the active source baseline, exact validation state or first next task changes.
+1. Fetch live `main`; inspect the new exact-head WAN DHCP callback and WAN 6rd runs. Fix the next first failing assertion, if any, without weakening production behavior checks.
+2. Poll XY-C1 #47509954714 separately by exact source SHA. Preserve its completion state even though later commits have advanced main.
+3. Continue with a distinct P1 network/wireless/service-lifecycle caller only after exact CI failures are closed; do not reopen completed DNSMasq, RAETH or SIT slices absent new evidence.
+4. Keep the frozen backup untouched.
 
 ## Exact first action for the next GPT
 
-Fetch the current main ref, then inspect the Ralink config regression and XY-C1 push run whose `head_sha` exactly matches it. Require the source checker, GNU89 regression binary, firmware build, TRX verification and artifact upload to PASS on that SHA. If any stage fails, inspect its job logs and repair the failing assertion or source before moving to another issue.
+Fetch current `main`, then inspect its WAN DHCP callback regression run and the exact Ralink source SHA's XY-C1 #47509954714. Confirm the WAN embedded SIT cleanup contract passes, and verify that XY-C1 completed Build, TRX and artifact upload on `774744ad...`. Continue any outstanding exact-SHA failure from its first failing step; do not label pending as PASS.
 
 ## Historical note
 
