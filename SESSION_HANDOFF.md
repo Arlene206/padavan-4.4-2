@@ -1,29 +1,29 @@
-# Current handoff — 2026-12-05 UTC (SSH dual-backend process inventory)
+# Current handoff — 2026-12-05 UTC (SSH dual-backend checker synchronization)
 
 ## Repository state
 
-- Parent main: `fd80e75ed5eb6179faaa21d0e99865b3caa2cdc0`; current change updates SSH RC backend inventory, start-mode reconciliation, policy regressions and source contract.
+- Parent main: `ec96288b1f03b37470b48d986419c348eb06081c`; this follow-up updates the independent SSH firewall/process source checker and handoff/log only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
-- ZeroTier exact-head run #47534696995 on parent fd80 PASS including shell syntax, lifecycle/lock regression, RC integration and WAN launch-status contract. AI handoff #47534696973 PASS.
-- Process source ancestor `230139b058d09540c98972d4210937a5dbe08c44`: Process inventory #47534455594, Process lifecycle #47534455626 and NVRAM #47534455568 PASS. XY-C1 #47534455563 remains IN_PROGRESS on that exact production-source SHA; Build still running, TRX verification and artifact upload pending. No L3 claim.
+- SSH dual-backend production change and its dedicated workflow #47535597438 PASS on exact SHA ec962; SSH host policy, lifecycle lock and rollback checker all passed.
+- AI handoff #47535597392 and WAN route #47535597612 PASS on ec962.
+- Process lifecycle umbrella #47535597469 FAILED on ec962 only in `scripts/check_sshd_firewall_status.py`: its later assertions still required removed single-backend selectors/helpers. All earlier process scanner, PID identity, procfs retry, service all-target and detached-daemon policy steps passed. This checker-only follow-up aligns those assertions with the both-backend inventory and selector-aware readiness; exact-head rerun required.
+- XY-C1 #47535597584 on ec962 was IN_PROGRESS at last poll: detector had passed, Build XY-C1 was running; TRX verification and artifact upload pending. This checker-only descendant does not change product input, so do not claim firmware L3 from ec962 or from the checker descendant. Physical-router L4 remains NOT VERIFIED.
 
-## Active SSH dual-backend fix
+## Active checker follow-up
 
-- Found the RC selector chose Dropbear solely because `/usr/bin/dropbearmulti` existed. The repository's Dropbear ROMFS installation is unconditional; OpenSSH separately installs `/usr/sbin/sshd` when configured. Therefore both can be present, but `sshd_enable=2` selects OpenSSH. The old process scan/stop path nevertheless examined Dropbear only, allowing OpenSSH start/readiness/stop/restart to falsely treat a live `sshd` as absent.
-- Current change inventories both process names, fails closed if either scan is UNKNOWN, stops both on explicit stop or a backend mode switch, and accepts startup idempotence only when the configured backend is running and the other is absent. The launch postcondition similarly requires the selected backend RUNNING with the alternate ABSENT.
-- New host-policy regressions and updated source contract are included. Inspect exact-head `sshd-start-rollback.yml` after the commit; also run Dropbear's standalone lifecycle workflow if the changed paths require it.
-- Preserve the original lock/first-error semantics and don't weaken the UNKNOWN state.
+- Replace the stale single-backend assertions with contracts for: mode 1→Dropbear / mode 2→OpenSSH; both process scans and fail-closed merge; idempotence only for selected backend alone; alternate backend stopped and verified absent before switching; readiness requires selected RUNNING and alternate ABSENT; stop targets both process names.
+- No production source or test logic changed in this follow-up. Verify the exact new head's SSHD and Process lifecycle workflows. Process umbrella must pass the source checker rather than simply skip it.
 
 ## First actions for the next session
 
-1. Verify the SSH dual-backend commit is live on main; inspect exact-head SSHD workflow and diagnose any failure from logs.
-2. Recheck XY-C1 #47534455563 on exact production SHA `230139b058d09540c98972d4210937a5dbe08c44`; Build, TRX verify and artifact upload are separate required gates.
-3. Continue only with a distinct caller-backed lifecycle/storage issue; do not repeat the completed ZeroTier checker work. Backup remains immutable.
+1. Verify the checker follow-up commit is live on main; inspect exact-head Process lifecycle run and make sure every previously passing step still passes plus the corrected firewall checker.
+2. Re-poll exact source SHA ec962 XY-C1 #47535597584; confirm Build, TRX verification and artifact upload independently, but record firmware L3 against ec962 only if all three complete there.
+3. Continue a distinct caller-backed source defect while independent workflows are pending. Preserve the frozen backup.
 
 ## Commit discipline
 
-- Complete blobs → one tree → one commit → fast-forward main with `force:false` and `expected_sha`; no force push, extra branch, or PR.
-- PENDING is not PASS. Firmware L3 and physical-router L4 are separate; L4 remains NOT VERIFIED.
+- Complete blobs → one tree → one commit → fast-forward main with `force:false` and `expected_sha`; no force push, branches or PRs.
+- PENDING is not PASS. Firmware L3 and physical-router L4 are separate.
 
 ---
 

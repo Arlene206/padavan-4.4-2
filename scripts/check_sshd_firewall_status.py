@@ -132,8 +132,15 @@ assert "process_state == PROCESS_PRESENCE_RUNNING" in restart_stop_policy
 assert "test_restart_initial_inventory_gates_name_based_stop();" in TEST
 assert "test_detached_start_requires_running_child();" in TEST
 
+assert "if (sshd_mode != 1 && sshd_mode != 2)" in start
+assert "sshd_process_name_for_mode(sshd_mode)" in start
+assert "if (!process_name)" in start
+assert "state = sshd_process_states_read(&scan_error," in start
+assert "if (state == PROCESS_PRESENCE_UNKNOWN)" in start
+assert "sshd_start_already_satisfied(sshd_mode, dropbear_state," in start
 assert "if (state == PROCESS_PRESENCE_RUNNING)" in start
-assert "if (!sshd_start_allowed(state))" in start
+assert "stop_sshd_unlocked()" in start
+assert "state = sshd_process_presence(&scan_error);" in start
 assert 'start_status = eval("/usr/bin/sshd.sh", "start", "-s");' in start
 assert 'start_status = eval("/usr/bin/sshd.sh", "start");' in start
 assert "if (start_status != 0)" in start
@@ -145,24 +152,31 @@ assert "PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS" in start
 assert "PROCESS_PRESENCE_START_PROBE_ATTEMPTS" in start
 assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in start
 assert "sshd_process_presence(&scan_error)" in start
-assert "sshd_start_postcondition(start_status, state) == 0" in start
-assert "if (state == PROCESS_PRESENCE_UNKNOWN)" in start
-assert "errno = scan_error > 0 ? scan_error : EIO;" in start
+assert "if (sshd_mode == 1)" in start
+assert "target_state = dropbear_state;" in start
+assert "target_state = openssh_state;" in start
+assert "other_state == PROCESS_PRESENCE_ABSENT" in start
+assert "sshd_start_postcondition(start_status, target_state) == 0" in start
 assert "errno = ETIMEDOUT;" in start
 assert 'return sshd_start_failure_recover(-1, "readiness timeout");' in start
-assert "sshd_start_postcondition(start_status, PROCESS_PRESENCE_ABSENT)" not in start
 timeout_recover = start.index('return sshd_start_failure_recover(-1, "readiness timeout");')
 assert start.index("errno = ETIMEDOUT;") < timeout_recover
-assert "if (sshd_mode != 1 && sshd_mode != 2)" in start
 start_order = (
     start.index("if (sshd_mode != 1 && sshd_mode != 2)"),
-    start.index("if (!sshd_start_allowed(state))"),
+    start.index("sshd_process_name_for_mode(sshd_mode)"),
+    start.index("state = sshd_process_states_read(&scan_error,"),
+    start.index("if (state == PROCESS_PRESENCE_UNKNOWN)"),
+    start.index("sshd_start_already_satisfied(sshd_mode,"),
+    start.index("if (state == PROCESS_PRESENCE_RUNNING)"),
+    start.index("stop_sshd_unlocked()"),
+    start.index("state = sshd_process_presence(&scan_error);"),
     start.index('start_status = eval("/usr/bin/sshd.sh", "start"'),
     start.index("if (start_status != 0)"),
     start.index('service_start_probe_wait("SSH", PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS);'),
     start.index("for (attempt = 0; attempt < PROCESS_PRESENCE_START_PROBE_ATTEMPTS; attempt++)"),
-    start.index("state = sshd_process_presence(&scan_error)", start.index("for (attempt")),
-    start.index("sshd_start_postcondition(start_status, state) == 0"),
+    start.index("state = sshd_process_states_read(&scan_error,", start.index("for (attempt")),
+    start.index("if (sshd_mode == 1)", start.index("for (attempt")),
+    start.index("sshd_start_postcondition(start_status, target_state) == 0"),
 )
 assert start_order == tuple(sorted(start_order))
 
@@ -188,33 +202,38 @@ restart_order = (
 assert restart_order == tuple(sorted(restart_order))
 
 
-# A stop operation must use the same executable-to-process mapping as
-# inventory and the identity-bound lifecycle engine; shell killall success
-# only proves a signal was sent, not that the daemon exited.
-process_name_policy = body(POLICY, "sshd_process_name_for_binaries(")
-assert 'return "dropbear";' in process_name_policy
-assert 'return "sshd";' in process_name_policy
-assert "return NULL;" in process_name_policy
+# Both installed SSH backends participate in presence and stop decisions;
+# selector-based startup must leave exactly the configured one running.
+mode_name_policy = body(POLICY, "sshd_process_name_for_mode(")
+assert 'if (sshd_mode == 1)' in mode_name_policy
+assert 'return "dropbear";' in mode_name_policy
+assert 'if (sshd_mode == 2)' in mode_name_policy
+assert 'return "sshd";' in mode_name_policy
+assert "return NULL;" in mode_name_policy
+merge_policy = body(POLICY, "sshd_process_presence_merge(")
+assert "dropbear_state == PROCESS_PRESENCE_UNKNOWN" in merge_policy
+assert "openssh_state == PROCESS_PRESENCE_UNKNOWN" in merge_policy
+assert "PROCESS_PRESENCE_RUNNING" in merge_policy
+already_policy = body(POLICY, "sshd_start_already_satisfied(")
+assert "dropbear_state == PROCESS_PRESENCE_RUNNING" in already_policy
+assert "openssh_state == PROCESS_PRESENCE_RUNNING" in already_policy
 presence = body(SERVICES, "sshd_process_presence(int *scan_error)")
-name_reader = body(SERVICES, "sshd_process_name_read(const char **process_name)")
+presence_for_name = body(SERVICES, "sshd_process_presence_for_name(const char *process_name, int *scan_error)")
+states = body(SERVICES, "sshd_process_states_read(int *scan_error,")
 stop = body(SERVICES, "stop_sshd_unlocked(void)")
-assert "sshd_process_name_read(&process_name)" in presence
-assert "sshd_process_name_read(&process_name)" in stop
-assert name_reader.count("check_if_file_exist_status(") == 2
-assert "sshd_process_name_status(" in name_reader
-assert '"/usr/bin/dropbearmulti"' in name_reader
-assert '"/usr/sbin/sshd"' in name_reader
-assert "check_if_file_exist(" not in name_reader
-assert "check_if_file_exist(" not in presence
-assert "check_if_file_exist(" not in stop
-assert "cannot inspect daemon binaries" in stop
-assert "return -1;" in stop
-assert "service_names[0] = (char *)process_name;" in stop
-assert "service_names[1] = NULL;" in stop
+assert "sshd_process_states_read" in presence
+assert "process_inventory_scan(process_name, &snapshot)" in presence_for_name
+assert '"dropbear"' in states and '"sshd"' in states
+assert "sshd_process_presence_merge" in states
+assert 'service_names[0] = "dropbear";' in stop
+assert 'service_names[1] = "sshd";' in stop
+assert "service_names[2] = NULL;" in stop
 assert "kill_services(service_names, 3, 1)" in stop
 assert 'eval("/usr/bin/sshd.sh", "stop")' not in stop
 assert "killall" not in stop
-assert "test_process_name_selection_matches_inventory_backend();" in TEST
+assert "test_process_name_selection_follows_enabled_mode();" in TEST
+assert "test_process_inventory_merges_both_backends_fail_closed();" in TEST
+assert "test_start_is_idempotent_only_for_selected_backend();" in TEST
 
 # The public entry points own the inter-process lock; the implementation
 # bodies above deliberately stay unlocked for nested recovery operations.

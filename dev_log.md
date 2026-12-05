@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Synchronize SSH firewall checker with dual-backend lifecycle
+
+- Exact SSH startup/firewall workflow #47535597438 on `ec96288b1f03b37470b48d986419c348eb06081c` passed its policy build/run, cross-process lifecycle-lock regression and detached-start rollback/source contract.
+- The broad Process lifecycle umbrella #47535597469 on that same SHA failed only in the later `scripts/check_sshd_firewall_status.py` source contract: lines 136 onward still required the removed single-backend `sshd_start_allowed(state)`/single-process readiness path and lines 194–218 still referenced deleted `sshd_process_name_for_binaries()` helpers. Earlier umbrella checks, including scanner/identity, process inventory, service all-target preflight and detached-daemon policy regressions, all passed.
+- Updated that independent firewall/source checker to assert selector-to-backend mapping, both-backend tri-state aggregation, alternate-daemon absence before accepting startup, and stop targeting for both names. Product code and policy tests are unchanged in this checker-only follow-up.
+- WAN route status #47535597612 and AI handoff #47535597392 passed on exact SHA ec962. XY-C1 #47535597584 on ec962 was still building; TRX verification and artifact upload pending.
+
 ## 2026-12-05 UTC — Keep SSH backend inventory aligned with the selected daemon
 
 - Confirmed a concrete dual-backend bug in `trunk/user/rc/src/services.c`: process selection preferred `dropbear` whenever `/usr/bin/dropbearmulti` existed, even when `sshd_enable=2` selected OpenSSH. The Dropbear package installs its binary unconditionally; the OpenSSH package independently installs `/usr/sbin/sshd` when enabled, so both can be present. In that configuration, SSH readiness/stop/restart could inspect the wrong daemon and report absence while the other listener remained active.
