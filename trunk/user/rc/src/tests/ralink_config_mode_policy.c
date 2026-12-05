@@ -441,6 +441,20 @@ test_guest_auth_selector_rejects_unknown_or_weaker_fallbacks(void)
     return 0;
 }
 
+static int
+test_apcli_auth_selector_rejects_unrecognized_fallbacks(void)
+{
+    CHECK(ralink_config_apcli_auth_selector_status("", 99, "") == 0);
+    CHECK(ralink_config_apcli_auth_selector_status("open", 99, "invalid") == 0);
+    CHECK(ralink_config_apcli_auth_selector_status("psk", 1, "tkip") == 0);
+    CHECK(ralink_config_apcli_auth_selector_status("psk", 2, "aes") == 0);
+    CHECK(ralink_config_apcli_auth_selector_status("psk", 0, "aes") == EINVAL);
+    CHECK(ralink_config_apcli_auth_selector_status("psk", 2, "tkip+aes") == EINVAL);
+    CHECK(ralink_config_apcli_auth_selector_status("unsupported", 1, "aes") == EINVAL);
+    CHECK(ralink_config_apcli_auth_selector_status(NULL, 1, "aes") == EINVAL);
+    return 0;
+}
+
 int
 main(void)
 {
@@ -468,6 +482,7 @@ main(void)
     CHECK(test_boolean_access_policy_rejects_non_boolean_values() == 0);
     CHECK(test_main_auth_selector_rejects_unknown_or_weaker_fallbacks() == 0);
     CHECK(test_guest_auth_selector_rejects_unknown_or_weaker_fallbacks() == 0);
+    CHECK(test_apcli_auth_selector_rejects_unrecognized_fallbacks() == 0);
     puts("Ralink checked auth, WEP and MAC ACL policy: PASS");
     return 0;
 }

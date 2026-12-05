@@ -130,6 +130,25 @@ ralink_config_guest_auth_selector_status(const char *auth_mode, int wpa_mode,
     return ralink_config_crypto_status(crypto);
 }
 
+/* AP-client mode exposes only OPEN and WPA/WPA2-Personal in its UI. */
+static inline int
+ralink_config_apcli_auth_selector_status(const char *auth_mode, int wpa_mode,
+                                         const char *crypto)
+{
+    if (!auth_mode)
+        return EINVAL;
+    if (!*auth_mode || strcmp(auth_mode, "open") == 0)
+        return 0;
+    if (strcmp(auth_mode, "psk") != 0)
+        return EINVAL;
+    if (wpa_mode != 1 && wpa_mode != 2)
+        return EINVAL;
+    if (!crypto ||
+        (strcmp(crypto, "tkip") != 0 && strcmp(crypto, "aes") != 0))
+        return EINVAL;
+    return 0;
+}
+
 static inline int
 ralink_config_mode_x_status(int mode)
 {

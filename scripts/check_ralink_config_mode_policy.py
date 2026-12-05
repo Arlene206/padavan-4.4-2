@@ -211,8 +211,13 @@ def main() -> None:
         assert key in apcli_snapshot, key
     assert "ralink_config_ssid_status(snapshot->sta_ssid)" in apcli_snapshot_compact
     assert "ralink_config_wpa_psk_status(snapshot->sta_wpa_psk)" in apcli_snapshot_compact
+    assert "ralink_config_apcli_auth_selector_status(snapshot->sta_auth_mode,snapshot->sta_wpa_mode,snapshot->sta_crypto)" in apcli_snapshot_compact
     assert 'is_aband?"wl_sta_wpa_mode":"rt_sta_wpa_mode"' in apcli_snapshot_compact
-    assert "snapshot->sta_wpa_mode!=1&&snapshot->sta_wpa_mode!=2" in apcli_snapshot_compact
+    assert "test_apcli_auth_selector_rejects_unrecognized_fallbacks" in test
+    apcli_call = "ralink_config_snapshot_apcli_status(&transaction,is_aband,snapshot)"
+    assert apcli_call in auth_snapshot_compact
+    assert auth_snapshot_compact.index("snapshot->mode_x") < auth_snapshot_compact.index(apcli_call)
+    assert "if(status==0&&(snapshot->mode_x==3||snapshot->mode_x==4))" + apcli_call in auth_snapshot_compact
     apcli_start = generator.index("//ApCliEnable")
     apcli_end = generator.index('fprintf(fp, "ApCliDefaultKeyID', apcli_start)
     apcli_output = generator[apcli_start:apcli_end]

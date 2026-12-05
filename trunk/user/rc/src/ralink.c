@@ -842,20 +842,27 @@ ralink_config_snapshot_apcli_status(struct nvram_transaction *transaction,
 	if (status == 0)
 		status = ralink_config_line_value_status(
 			snapshot->sta_auth_mode, sizeof(snapshot->sta_auth_mode) - 1U);
+	if (status == 0 &&
+	    (!snapshot->sta_auth_mode[0] ||
+	     strcmp(snapshot->sta_auth_mode, "open") == 0)) {
+		/* WPA selectors and credentials are unused by an open AP-client. */
+		snapshot->sta_wpa_mode = 2;
+		return 0;
+	}
+	if (status == 0 && strcmp(snapshot->sta_auth_mode, "psk") != 0)
+		status = EINVAL;
 	if (status == 0)
 		status = ralink_config_snapshot_int_default(
 			transaction, is_aband ? "wl_sta_wpa_mode" : "rt_sta_wpa_mode",
 			2, &snapshot->sta_wpa_mode);
-	if (status == 0 &&
-	    snapshot->sta_wpa_mode != 1 && snapshot->sta_wpa_mode != 2)
-		status = EINVAL;
 	if (status == 0)
 		status = ralink_config_snapshot_text(
 			transaction, is_aband ? "wl_sta_crypto" : "rt_sta_crypto",
 			snapshot->sta_crypto, sizeof(snapshot->sta_crypto));
 	if (status == 0)
-		status = ralink_config_line_value_status(
-			snapshot->sta_crypto, sizeof(snapshot->sta_crypto) - 1U);
+		status = ralink_config_apcli_auth_selector_status(
+			snapshot->sta_auth_mode, snapshot->sta_wpa_mode,
+			snapshot->sta_crypto);
 	if (status == 0)
 		status = ralink_config_snapshot_text(
 			transaction, is_aband ? "wl_sta_wpa_psk" : "rt_sta_wpa_psk",
@@ -1198,9 +1205,6 @@ ralink_config_auth_snapshot_status(int is_aband,
 		status = ralink_config_line_value_status(
 			snapshot->own_ip_addr, 15U);
 	if (status == 0)
-		status = ralink_config_snapshot_apcli_status(
-			&transaction, is_aband, snapshot);
-	if (status == 0)
 		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_wpa_gtk_rekey" : "rt_wpa_gtk_rekey",
 			3600, &snapshot->gtk_rekey);
@@ -1248,6 +1252,10 @@ ralink_config_auth_snapshot_status(int is_aband,
 		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_mode_x" : "rt_mode_x",
 			0, &snapshot->mode_x);
+	if (status == 0 &&
+	    (snapshot->mode_x == 3 || snapshot->mode_x == 4))
+		status = ralink_config_snapshot_apcli_status(
+			&transaction, is_aband, snapshot);
 	if (status == 0 &&
 	    (snapshot->mode_x == 1 || snapshot->mode_x == 2))
 		status = ralink_config_snapshot_int_default(
