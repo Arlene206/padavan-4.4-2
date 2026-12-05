@@ -313,6 +313,8 @@ require("TEST_PIDOF_MODE=partial-success" in test and
         "AliyunDrive pidof executable-change/PID-reuse regression: PASS" in test and
         "TEST_PRIMARY_EXE_MODE=deleted" in test and
         "TEST_PRIMARY_EXE_LINK_MODE=deleted" in test and
+        "TEST_PRIMARY_EXE_LINK_MODE=other-deleted" in test and
+        "AliyunDrive unrelated deleted-executable path rejection regression: PASS" in test and
         "AliyunDrive deleted-executable procfs identity and targeted stop regression: PASS" in test and
         "AliyunDrive pidof deleted-executable identity regression: PASS" in test and
         "TEST_EXPECTED_EXE_PATH (deleted)" in test and

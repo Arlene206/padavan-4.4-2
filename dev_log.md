@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Reject unrelated deleted executable paths in AliyunDrive inventory
+
+- Added the negative half of the deleted-inode regression: a same-UID process whose executable resolves to an unrelated path ending in ` (deleted)` must be classified ABSENT and never signaled. The existing positive regression still proves that only the exact configured canonical path is recognized and safely stopped after binary replacement.
+- The exact AliyunDrive lifecycle workflow on `d8a8fd6d51548c3c5ee7c3ef02983d63639ceb56` passed both deleted-executable positive paths, the execve/PID-reuse and owner/PID-reuse regressions, MIPSel CLI compatibility, lock provisioning, and RC integration. This follow-up strengthens negative-path coverage only.
+
 ## 2026-12-05 UTC — Apply deleted-inode identity to the pidof reconciliation pass
 
 - The first exact-head lifecycle run for the deleted-executable fallback passed the pidof-negative procfs enumeration and targeted-stop regression but failed the pidof-visible path. The direct pidof preflight used the shared helper, while the later post-scan reconciliation loop still retained its old unconditional live-inode equality check.

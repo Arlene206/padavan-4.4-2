@@ -298,6 +298,8 @@ readlink() {
       "$ALD_PROC_ROOT/12345/exe")
         if [ "$TEST_PRIMARY_EXE_LINK_MODE" = deleted ]; then
           printf '%s\n' "$TEST_EXPECTED_EXE_PATH (deleted)"
+        elif [ "$TEST_PRIMARY_EXE_LINK_MODE" = other-deleted ]; then
+          printf '%s\n' "$TEST_DIR/unrelated-executable (deleted)"
         elif [ "$TEST_PRIMARY_EXE_MODE" = inherit ] &&
              [ "$TEST_EXE_IDENTITY_MODE" = valid ]; then
           printf '%s\n' "$TEST_EXPECTED_EXE_PATH"
@@ -572,6 +574,36 @@ ald_signal_validated_processes TERM || {
   exit 1
 }
 echo "AliyunDrive deleted-executable procfs identity and targeted stop regression: PASS"
+# A different executable's deleted path must not be accepted merely
+# because it carries the same procfs suffix; it must remain absent and unsignaled.
+TEST_PRIMARY_EXE_MODE=deleted
+TEST_PRIMARY_EXE_LINK_MODE=other-deleted
+TEST_PIDOF_MODE=false-negative
+if ald_process_state; then
+  echo "FAIL: unrelated deleted executable path was accepted as the configured daemon" >&2
+  exit 1
+else
+  TEST_STATE_STATUS=$?
+fi
+[ "$TEST_STATE_STATUS" -eq 1 ] || {
+  echo "FAIL: unrelated deleted executable path was not classified as ABSENT" >&2
+  exit 1
+}
+: > "$TEST_SIGNAL_LOG"
+TEST_TARGETED_SIGNAL_COUNT=0
+TEST_UNEXPECTED_SIGNAL_COUNT=0
+ald_signal_validated_processes TERM || {
+  echo "FAIL: confirmed-absent unrelated deleted executable prevented a no-op stop" >&2
+  exit 1
+}
+[ ! -s "$TEST_SIGNAL_LOG" ] &&
+[ "$TEST_TARGETED_SIGNAL_COUNT" -eq 0 ] &&
+[ "$TEST_UNEXPECTED_SIGNAL_COUNT" -eq 0 ] || {
+  echo "FAIL: unrelated deleted executable path received a signal" >&2
+  exit 1
+}
+echo "AliyunDrive unrelated deleted-executable path rejection regression: PASS"
+
 TEST_PRIMARY_EXE_MODE=inherit
 TEST_PRIMARY_EXE_LINK_MODE=live
 TEST_PIDOF_MODE=false-negative
