@@ -431,6 +431,17 @@ ralink_config_nonzero_flag_resolve(int configured_value, int *enabled)
     return 0;
 }
 
+/* Preserve the driver's separate positive txbf and exact txbf_en gates. */
+static inline int
+ralink_config_txbf_resolve(int configured_txbf, int configured_enable,
+                           int *enabled)
+{
+    if (!enabled)
+        return EINVAL;
+    *enabled = (configured_txbf > 0 && configured_enable == 1) ? 1 : 0;
+    return 0;
+}
+
 /* Resolve Greenfield's checked raw selector against the selected PHY mode. */
 static inline int
 ralink_config_ht_opmode_resolve(int configured_value,

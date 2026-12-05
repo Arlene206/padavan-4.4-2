@@ -733,6 +733,9 @@ typedef struct {
 	int igmp_sn_enable;
 	int mumimo;
 	int band_steering;
+	int txbf;
+	int txbf_en;
+	int txbf_enabled;
 	int ht_amsdu;
 	int ht_80211kv;
 	int ht_80211r;
@@ -1385,6 +1388,15 @@ ralink_config_auth_snapshot_status(int is_aband,
 		status = ralink_config_nonzero_flag_resolve(
 			snapshot->band_steering, &snapshot->band_steering);
 #endif
+	if (status == 0 && is_aband)
+		status = ralink_config_snapshot_int_default(
+			&transaction, "wl_txbf", 0, &snapshot->txbf);
+	if (status == 0 && is_aband)
+		status = ralink_config_snapshot_int_default(
+			&transaction, "wl_txbf_en", 0, &snapshot->txbf_en);
+	if (status == 0 && is_aband)
+		status = ralink_config_txbf_resolve(
+			snapshot->txbf, snapshot->txbf_en, &snapshot->txbf_enabled);
 #if defined(USE_IGMP_SNOOP) || defined(USE_RT3352_MII)
 	if (status == 0)
 		status = ralink_config_snapshot_int_default(
@@ -2457,16 +2469,11 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	fprintf(fp, "WscSerialNumber=%s\n", "00000000");
 	fprintf(fp, "WscV2Support=%d\n", 1);
 
-	// ITxBfEn
+	// ITxBfEn (checked 5 GHz snapshot; positive txbf and txbf_en == 1)
 	if (is_aband) {
-		i_val = nvram_wlan_get_int(1, "txbf");
-		if (i_val > 0 && nvram_wlan_get_int(1, "txbf_en") == 1)
-			i_val = 1;
-		else
-			i_val = 0;
-		fprintf(fp, "ITxBfEn=%d\n", i_val);
-		fprintf(fp, "ETxBfEnCond=%d\n", i_val);
-		fprintf(fp, "ITxBfEnCond=%d\n", i_val);
+		fprintf(fp, "ITxBfEn=%d\n", auth_snapshot.txbf_enabled);
+		fprintf(fp, "ETxBfEnCond=%d\n", auth_snapshot.txbf_enabled);
+		fprintf(fp, "ITxBfEnCond=%d\n", auth_snapshot.txbf_enabled);
 	}
 
 	//AccessPolicy0

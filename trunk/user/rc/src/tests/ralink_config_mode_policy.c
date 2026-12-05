@@ -660,6 +660,29 @@ test_nonzero_flag_resolve_preserves_legacy_truthiness(void)
 }
 
 static int
+test_txbf_resolve_preserves_both_legacy_gates(void)
+{
+    int enabled = -1;
+
+    CHECK(ralink_config_txbf_resolve(0, 1, &enabled) == 0);
+    CHECK(enabled == 0);
+    CHECK(ralink_config_txbf_resolve(-1, 1, &enabled) == 0);
+    CHECK(enabled == 0);
+    CHECK(ralink_config_txbf_resolve(1, 0, &enabled) == 0);
+    CHECK(enabled == 0);
+    CHECK(ralink_config_txbf_resolve(1, -1, &enabled) == 0);
+    CHECK(enabled == 0);
+    CHECK(ralink_config_txbf_resolve(1, 2, &enabled) == 0);
+    CHECK(enabled == 0);
+    CHECK(ralink_config_txbf_resolve(1, 1, &enabled) == 0);
+    CHECK(enabled == 1);
+    CHECK(ralink_config_txbf_resolve(7, 1, &enabled) == 0);
+    CHECK(enabled == 1);
+    CHECK(ralink_config_txbf_resolve(0, 0, NULL) == EINVAL);
+    return 0;
+}
+
+static int
 test_bg_protection_resolve_preserves_legacy_mapping(void)
 {
     int resolved = -1;
@@ -871,6 +894,7 @@ main(void)
     CHECK(test_rts_threshold_resolve_preserves_default_and_range() == 0);
     CHECK(test_frag_threshold_resolve_preserves_default_and_range() == 0);
     CHECK(test_nonzero_flag_resolve_preserves_legacy_truthiness() == 0);
+    CHECK(test_txbf_resolve_preserves_both_legacy_gates() == 0);
     CHECK(test_bg_protection_resolve_preserves_legacy_mapping() == 0);
     CHECK(test_apsd_capable_resolve_preserves_wme_gate() == 0);
     CHECK(test_ht_opmode_resolve_preserves_phy_mode_gate() == 0);

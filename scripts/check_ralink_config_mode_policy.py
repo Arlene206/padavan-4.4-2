@@ -143,6 +143,16 @@ def main() -> None:
     assert 'nvram_wlan_get_int(is_aband,"IgmpSnEnable")' not in generator_compact
     assert "auth_snapshot.mumimo" in generator_compact
     assert generator_compact.count("auth_snapshot.mumimo") == 2
+    assert "auth_snapshot.txbf_enabled" in generator_compact
+    assert generator_compact.count("auth_snapshot.txbf_enabled") == 3
+    txbf_output_start = generator.index("// ITxBfEn")
+    txbf_output_end = generator.index("//AccessPolicy0", txbf_output_start)
+    txbf_output = generator[txbf_output_start:txbf_output_end]
+    assert "if (is_aband)" in txbf_output
+    assert txbf_output.count("auth_snapshot.txbf_enabled") == 3
+    assert "nvram_wlan_get_int" not in txbf_output
+    assert 'nvram_wlan_get_int(1,"txbf")' not in generator_compact
+    assert 'nvram_wlan_get_int(1,"txbf_en")' not in generator_compact
     assert 'nvram_wlan_get_int(1,"mumimo")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"greenap")' not in generator_compact
     assert 'nvram_wlan_get_int(1,"band_steering")' not in generator_compact
@@ -292,6 +302,17 @@ def main() -> None:
     assert ldpc_resolve in auth_snapshot_compact
     assert "ralink_config_ldpc_resolve" in policy
     assert "test_ldpc_resolve_preserves_ht_and_vht_selector_bits" in test
+    txbf_read = 'ralink_config_snapshot_int_default(&transaction,"wl_txbf",0,&snapshot->txbf)'
+    txbf_enable_read = 'ralink_config_snapshot_int_default(&transaction,"wl_txbf_en",0,&snapshot->txbf_en)'
+    txbf_resolve = "ralink_config_txbf_resolve(snapshot->txbf,snapshot->txbf_en,&snapshot->txbf_enabled)"
+    assert txbf_read in auth_snapshot_compact
+    assert txbf_enable_read in auth_snapshot_compact
+    assert txbf_resolve in auth_snapshot_compact
+    assert "if(status==0&&is_aband)status=" + txbf_read in auth_snapshot_compact
+    assert "if(status==0&&is_aband)status=" + txbf_enable_read in auth_snapshot_compact
+    assert "if(status==0&&is_aband)status=" + txbf_resolve in auth_snapshot_compact
+    assert "ralink_config_txbf_resolve" in policy
+    assert "test_txbf_resolve_preserves_both_legacy_gates" in test
     scalar_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_greenap":"rt_greenap",0,&snapshot->flag_greenap)'
     scalar_resolve = "ralink_config_nonzero_flag_resolve(snapshot->flag_greenap,&snapshot->flag_greenap)"
     assert scalar_read in auth_snapshot_compact

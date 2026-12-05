@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Snapshot 5 GHz TX beamforming pair transactionally
+
+- Parent main SHA: `9c97cfb5725190db0d3486213955f95f0127976f`.
+- The generator read `wl_txbf` and `wl_txbf_en` separately inside `if (is_aband)`, enabling ITxBfEn/ETxBfEnCond/ITxBfEnCond only when `txbf > 0 && txbf_en == 1`.
+- Added both checked integer reads to the auth snapshot transaction, defaulting each missing/empty selector to 0 and retaining the original 5 GHz runtime guard. Added a pure policy resolver to preserve the strict positive and exact-equals-one predicate; all three serialized fields use the same resolved result.
+- Added a GNU89 regression truth table for zero/negative/positive txbf and zero/negative/other-positive/exact-one txbf_en. Extended the production checker for key selection, defaults, runtime gates, helper use, three outputs and removal of both direct getters. Existing Ralink Actions compile this unit with `-Wall -Wextra -Werror -fsanitize=address,undefined`.
+- Previous production SHA `9c97cfb5725190db0d3486213955f95f0127976f` had its Ralink/AI/XY workflows still starting; exact-head validation for this new source SHA is required. Hardware MIPS/router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Snapshot 2.4 GHz turbo-QAM selector transactionally
 
 - Parent main SHA: `a06cab33a76600353cf4c5cdd19acb19ce15efd7`.
