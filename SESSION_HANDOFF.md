@@ -4,29 +4,27 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Current main: `4c8df95520ad9e610c3aebc536af3d07ab5e67b4`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Ralink wireless publication / secure snapshot contracts: Ralink #47470232345, Wireless radio #47470232363, workflow-size #47470232348 and handoff validator #47470232286 all PASS on `fdd86b9cb0338596c5057c99eb035d2e85f19e4d`. XY-C1 #47470232365 was host-only because detector found no firmware input changes; no Build/TRX/artifact or L3 claim for that SHA.
-- Factory EEPROM/NVRAM: `d9d0951ecbc4d56a4e9517a77b52a7b9abc721de` fixed unchecked required `regspec_code` and `secret_code` writes; exact EEPROM MTD #47470615579 PASS and exact XY-C1 #47470615730 SUCCESS including detector, Build XY-C1, TRX verification and artifact upload. This is L3 build/TRX/artifact evidence for d9, not hardware validation.
-- Positive setter status regression commit `0c4415a667325a2c25b7bca30cb2ad56ee2cfc5f`: EEPROM MTD #47471005289 and process inventory #47471005328 PASS.
-- Follow-up `21a022d35ae9dfdc447995338d14da8e1d752d21` consolidated all six required factory NVRAM writes (four MACs, regulatory code, WPS PIN) behind immediate errno normalization. The first exact EEPROM run #47471870827 failed only because the source checker still expected direct setters in the caller. Checker correction commit `4c8df95520ad9e610c3aebc536af3d07ab5e67b4` checks the common wrapper and ordered failure gates; exact EEPROM MTD #47471927827 PASS. Same-source XY-C1 #47471870874 remains IN_PROGRESS at Build XY-C1; TRX/artifact pending.
-- AliDNS dynamic API parameters fix commit `d6886a149ef195c91d807238fb2fb49d2d22d9fc` percent-encodes AccessKeyId, SubDomain, DomainName, RR and TTL before signing/transmission, with special-character/wildcard regressions. Exact AliDDNS #47471572913, HTTPD #47471572910 and process inventory/lifecycle #47471572916 PASS. Exact-source XY-C1 #47471572915 remains IN_PROGRESS at Build XY-C1; TRX/artifact pending.
-- The additional d9 Actions verified PASS: WAN route #47470615563, WAN DHCP #47470615584, HTTPD #47470615793, process inventory #47470615619, lifecycle umbrella #47470615583, USB storage #47470615565, NVRAM transaction boundary #47470615607, DNSMasq #47470615668, AP/router #47470615559, mdev #47470615594, Router NVRAM #47470615642, Crond #47470615603, watchdog #47470615596, USB modem #47470615610 and Firewall Startup #47470615721.
-- Additional exact 21a checks passed: Firewall Startup #47471870919, Router NVRAM #47471870806, mdev #47471870910, AP/router #47471870809, WAN route #47471870832, watchdog #47471870856, process inventory #47471870928, WAN DHCP #47471870900, HTTPD #47471870903, Crond #47471871016, DNSMasq #47471871453, USB modem #47471870802, NVRAM transaction #47471870846, USB storage #47471870810 and process inventory/lifecycle #47471870798.
-- AliDDNS follow-up also removed the old manual `name1` wildcard/@ substitutions; shared RFC3986 encoding handles those values. Current regression covers API query separators, equals, quotes, backslashes and wildcard.
-- Factory `productid`/`firmver` writes remain display metadata. EEPROM MAC fallback flash writes remain best-effort persistence after valid address selection; no unsafe downstream use identified.
-- No physical router/wireless L4 test was performed. Hardware/router L4 remains NOT VERIFIED.
+- Main parent for the current source slice: `8e755593deccff33ecfed4929e66ea001a85f0e1`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Ralink wireless config/SKU publication and secure snapshot-cleanup contracts remain host-verified on their recorded exact source/checker SHAs. Physical wireless/router L4 is NOT VERIFIED.
+- Factory EEPROM NVRAM writes: the d9 required `regspec_code`/`secret_code` fix passed EEPROM MTD #47470615579 and XY-C1 #47470615730 Build/TRX/artifact. The 21a six-setter errno-normalization fix passed corrected EEPROM MTD #47471927827 on checker descendant `4c8df95520ad9e610c3aebc536af3d07ab5e67b4`; exact 21a XY-C1 #47471870874 was still building at last poll.
+- AliDNS query parameter encoding source `d6886a149ef195c91d807238fb2fb49d2d22d9fc` passed AliDDNS #47471572913, HTTPD #47471572910 and process inventory/lifecycle #47471572916. Exact XY-C1 #47471572915 was still building at last poll.
+- New source finding: `nvram_transaction_set()` performs each `NVRAM_IOCTL_SET` immediately; the transaction API only holds the lock and clears the cache at end. The previous country-code initializer could leave `rt_country_code` changed when the later `wl_country_code` SET failed. This slice adds reverse-order compensation for every attempted write, preserving absent versus empty state and reporting rollback failure separately. Source/test/checker/roadmap/devlog are included in this atomic commit.
+- Current rollback validation: exact-head EEPROM MTD and XY-C1 checks are PENDING until queried for the landed SHA. No physical router test has been performed; hardware/router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Continue independent source review; do not repeat completed Ralink snapshot, factory EEPROM, or AliDDNS parameter-encoding audits.
-2. Poll exact-source XY-C1 #47471572915 (d688) and #47471870874 (21a). Both were still building at the latest poll; require Build, TRX and artifact all PASS before assigning L3.
-3. When either build completes, inspect any failure logs and update the source-specific evidence. If still pending, proceed with another independent code task.
+Complete and verify the wireless country-default compensation slice on the exact main commit:
+1. Poll the landed commit's EEPROM MTD workflow; inspect any failed step/log and repair the source/test/checker contract without weakening regression coverage.
+2. Poll the same commit's XY-C1 workflow. Require the detector, Build XY-C1, TRX verification and artifact upload before claiming L3. If Build/TRX/artifact is skipped by the detector, record host-only validation.
+3. Once exact-head validation is clear, continue the next highest-priority independent stability defect from the live roadmap; do not repeat the completed Ralink snapshot, EEPROM setter normalization, or AliDNS encoding reviews.
 
 ## Exact next actions
 
-- Fetch live `main` before each write. Keep changes source-backed and atomic; use a complete Git tree, one commit per logical task and expected-SHA non-force ref update.
-- Update this handoff and roadmap after each completed code/CI slice.
-- Keep the frozen backup read-only and hardware/router L4 marked NOT VERIFIED.
+- Fetch live `main` and confirm the current parent before every write; use complete Git trees, one commit per logical task and expected-SHA non-force ref updates.
+- Keep the frozen backup branch read-only. Hardware/router L4 stays NOT VERIFIED.
+
+## Historical note
+
 
 ## Historical note
 

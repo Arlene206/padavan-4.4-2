@@ -48,15 +48,87 @@ eeprom_record_first_status(int first_status, int operation_status)
 	return first_status != 0 ? first_status : operation_status;
 }
 
-/* nvram_set_temp returns -1 and reports the failure through errno. */
+/*
+ * A transaction serializes the two country-code writes but each SET ioctl is
+ * still independently applied. Compensate every attempted write on failure,
+ * including the failing call (its result may not prove whether it took effect).
+ * The caller supplies the original value: NULL means absent, "" means present
+ * but empty. Roll back in reverse order and report rollback failure separately
+ * without replacing the primary write error.
+ */
+typedef int (*eeprom_country_code_setter_t)(void *context,
+					    const char *name,
+					    const char *value);
+
 static inline int
-eeprom_nvram_set_temp_status(int write_result, int write_errno)
+eeprom_country_code_apply_defaults(eeprom_country_code_setter_t set_value,
+				   void *context,
+				   const char *factory_code,
+				   int rt_needs_default,
+				   const char *rt_original,
+				   int wl_needs_default,
+				   const char *wl_original,
+				   int *rollback_status)
+{
+	int status = 0, rollback = 0;
+	int rt_attempted = 0, wl_attempted = 0;
+	int write_status;
+
+	if (!rollback_status)
+		return EINVAL;
+	*rollback_status = 0;
+	if (!set_value ||
+	    !eeprom_factory_country_code_valid(factory_code) ||
+	    (rt_needs_default != 0 && rt_needs_default != 1) ||
+	    (wl_needs_default != 0 && wl_needs_default != 1) ||
+	    (rt_needs_default && rt_original && rt_original[0] != '\0') ||
+	    (wl_needs_default && wl_original && wl_original[0] != '\0'))
+		return EINVAL;
+
+	if (rt_needs_default) {
+		rt_attempted = 1;
+		write_status = set_value(context, "rt_country_code", factory_code);
+		status = write_status < 0 ? EIO : write_status;
+	}
+	if (status == 0 && wl_needs_default) {
+		wl_attempted = 1;
+		write_status = set_value(context, "wl_country_code", factory_code);
+		status = write_status < 0 ? EIO : write_status;
+	}
+	if (status == 0)
+		return 0;
+
+	/* Include a failed SET in compensation in case the backend applied it. */
+	if (wl_attempted) {
+		write_status = set_value(context, "wl_country_code", wl_original);
+		write_status = write_status < 0 ? EIO : write_status;
+		rollback = eeprom_record_first_status(rollback, write_status);
+	}
+	if (rt_attempted) {
+		write_status = set_value(context, "rt_country_code", rt_original);
+		write_status = write_status < 0 ? EIO : write_status;
+		rollback = eeprom_record_first_status(rollback, write_status);
+	}
+	*rollback_status = rollback;
+	return status;
+}
+
+/* Normalize NVRAM SET ioctl results; negative results carry errno. */
+static inline int
+eeprom_nvram_write_status(int write_result, int write_errno)
 {
 	if (write_result == 0)
 		return 0;
 	if (write_result > 0)
 		return write_result;
 	return write_errno > 0 ? write_errno : EIO;
+}
+
+/* Keep the explicit name for direct volatile factory-value publications. */
+static inline int
+eeprom_nvram_set_temp_status(int write_result, int write_errno)
+{
+	return eeprom_nvram_write_status(write_result, write_errno);
 }
 
 /* Reject multicast and all-zero factory MACs; locally administered unicast is valid. */

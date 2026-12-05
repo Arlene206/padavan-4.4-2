@@ -160,6 +160,8 @@ valid_subver(char subfs)
  * Initialize both wireless country codes under one NVRAM transaction.
  * A checked-read failure is not an empty value: replacing an existing
  * regulatory domain with the factory fallback on I/O failure is unsafe.
+ * SET operations are individually applied, so the policy also compensates
+ * all attempted writes if either band cannot be updated.
  */
 /* Normalize NVRAM ioctl failures immediately so later independent writes
  * cannot replace the primary errno before the caller aborts initialization. */
@@ -174,14 +176,29 @@ eeprom_nvram_set_temp_checked(const char *name, const char *value)
 }
 
 static int
+eeprom_country_code_nvram_set(void *context, const char *name,
+			      const char *value)
+{
+	struct nvram_transaction *transaction = context;
+	int result, saved_errno;
+
+	if (!transaction)
+		return EINVAL;
+	errno = 0;
+	result = nvram_transaction_set(transaction, name, value, 0);
+	saved_errno = errno;
+	return eeprom_nvram_write_status(result, saved_errno);
+}
+
+static int
 eeprom_initialize_wireless_country_codes(const char *factory_code)
 {
 	struct nvram_transaction transaction;
 	char *rt_value = NULL, *wl_value = NULL;
+	const char *rt_original = NULL, *wl_original = NULL;
 	int api_result, saved_errno, status = 0;
-	int end_result, end_errno;
+	int end_result, end_errno, rollback_status = 0;
 	int rt_needs_default = 0, wl_needs_default = 0;
-	int write_status;
 
 	if (!eeprom_factory_country_code_valid(factory_code))
 		return EINVAL;
@@ -199,6 +216,8 @@ eeprom_initialize_wireless_country_codes(const char *factory_code)
 	saved_errno = errno;
 	status = eeprom_factory_country_code_needs_default(
 		api_result, saved_errno, rt_value, &rt_needs_default);
+	if (status == 0 && rt_needs_default)
+		rt_original = rt_value != NULL ? "" : NULL;
 	if (status == 0) {
 		errno = 0;
 		api_result = nvram_transaction_get(&transaction, "wl_country_code",
@@ -206,30 +225,27 @@ eeprom_initialize_wireless_country_codes(const char *factory_code)
 		saved_errno = errno;
 		status = eeprom_factory_country_code_needs_default(
 			api_result, saved_errno, wl_value, &wl_needs_default);
+		if (status == 0 && wl_needs_default)
+			wl_original = wl_value != NULL ? "" : NULL;
 	}
 
-	/* A failed read leaves both bands untouched. */
-	if (status == 0 && rt_needs_default) {
-		errno = 0;
-		write_status = nvram_transaction_set(
-			&transaction, "rt_country_code", factory_code, 0);
-		if (write_status != 0)
-			status = errno > 0 ? errno : EIO;
-	}
-	if (status == 0 && wl_needs_default) {
-		errno = 0;
-		write_status = nvram_transaction_set(
-			&transaction, "wl_country_code", factory_code, 0);
-		if (write_status != 0)
-			status = errno > 0 ? errno : EIO;
-	}
+	/* The helper restores attempted keys in reverse order on any SET error. */
+	if (status == 0)
+		status = eeprom_country_code_apply_defaults(
+			eeprom_country_code_nvram_set, &transaction, factory_code,
+			rt_needs_default, rt_original,
+			wl_needs_default, wl_original, &rollback_status);
 
-	/* Always release a started transaction; retain an earlier failure. */
+	/* Always release a started transaction; retain the primary write error. */
 	errno = 0;
 	end_result = nvram_transaction_end(&transaction);
 	end_errno = errno;
 	if (status == 0 && end_result != 0)
 		status = end_errno > 0 ? end_errno : EIO;
+	if (rollback_status != 0)
+		logmessage(LOGNAME,
+			   "wireless country-code rollback incomplete (status=%d rollback_status=%d)",
+			   status, rollback_status);
 	if (status != 0)
 		goto failed;
 

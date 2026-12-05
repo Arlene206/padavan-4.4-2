@@ -1,3 +1,14 @@
+## 2026-12-05 UTC — Compensate partial factory wireless country-code writes
+
+- Parent main SHA: `8e755593deccff33ecfed4929e66ea001a85f0e1`.
+- Source review found that the country-code initializer held the shared NVRAM transaction lock but issued two independent `NVRAM_IOCTL_SET` operations. If the RT-band default succeeded and the WL-band write failed, `nvram_transaction_end()` only released the lock/cache; the RT default remained applied while initialization returned failure.
+- Added an explicit compensation policy. It snapshots whether each defaulted key was absent or empty, restores every attempted write (including the failed call, whose effect may be ambiguous) in reverse order, and returns the original write failure separately from any rollback failure. The production adapter captures errno immediately; incomplete rollback is logged without masking the primary error.
+- Added GNU89 regressions for a second-write failure after application, reverse-order rollback, absent-versus-empty restoration, first-write failure compensation, rollback failure reporting, and invalid snapshots. Updated the exact-source checker to pin the production adapter, helper integration, rollback diagnostic and test registration.
+- Tests: GNU89 EEPROM policy regression and EEPROM MTD integration workflow are `THIS COMMIT / PENDING`; exact-head push Actions must pass. XY-C1 target build/TRX/artifact is pending the production-input detector on this source change. Hardware/router L4 NOT VERIFIED.
+- Backup branch remains frozen and unchanged.
+
+---
+
 ## 2026-12-05 UTC — Encode all dynamic AliDNS query parameter values
 
 - Source commit: `d6886a149ef195c91d807238fb2fb49d2d22d9fc`.

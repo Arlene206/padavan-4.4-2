@@ -35,7 +35,9 @@ def main() -> None:
     source = SOURCE.read_text(encoding="utf-8")
     body = function_body(source, "get_eeprom_params(void)")
     nvram_set_temp_checked = function_body(source, "eeprom_nvram_set_temp_checked(")
+    country_setter = function_body(source, "eeprom_country_code_nvram_set(")
     country_initializer = function_body(source, "eeprom_initialize_wireless_country_codes(const char *factory_code)")
+    country_defaults_policy = function_body(policy, "eeprom_country_code_apply_defaults(")
     policy = POLICY.read_text(encoding="utf-8")
     rc_source = RC_SOURCE.read_text(encoding="utf-8")
     rc_header = RC_HEADER.read_text(encoding="utf-8")
@@ -115,6 +117,7 @@ def main() -> None:
     assert body.count("eeprom_nvram_set_temp_checked(") == 6
     assert body.count("if (nvram_write_status != 0)") == 3
     assert "eeprom_nvram_set_temp_status" in policy
+    assert "eeprom_nvram_write_status" in policy
     assert nvram_set_temp_checked.count("nvram_set_temp(") == 1
     assert "result = nvram_set_temp(name, value);" in nvram_set_temp_checked
     assert "return eeprom_nvram_set_temp_status(result, errno);" in nvram_set_temp_checked
@@ -145,14 +148,27 @@ def main() -> None:
     assert 'nvram_wlan_set(1, "country_code", country_code)' not in body
     assert 'eeprom_initialize_wireless_country_codes(country_code)' in body
     country_initializer_compact = "".join(country_initializer.split())
+    country_setter_compact = "".join(country_setter.split())
+    country_defaults_compact = "".join(country_defaults_policy.split())
     for token in ("nvram_transaction_begin(", "nvram_transaction_get(",
-                  "nvram_transaction_set(", "nvram_transaction_end(",
-                  "eeprom_factory_country_code_needs_default("):
+                  "nvram_transaction_end(", "eeprom_factory_country_code_needs_default(",
+                  "eeprom_country_code_apply_defaults("):
         assert token in country_initializer, token
+    assert "nvram_transaction_set(" not in country_initializer
+    assert "errno=0;" in country_setter_compact
+    assert "result=nvram_transaction_set(transaction,name,value,0);" in country_setter_compact
+    assert "saved_errno=errno;" in country_setter_compact
+    assert "returneeprom_nvram_write_status(result,saved_errno);" in country_setter_compact
     assert country_initializer_compact.index('"rt_country_code"') < country_initializer_compact.index('"wl_country_code"')
-    assert country_initializer_compact.index('"wl_country_code"') < country_initializer_compact.index('"rt_country_code",factory_code')
-    assert country_initializer_compact.index('"rt_country_code",factory_code') < country_initializer_compact.index('"wl_country_code",factory_code')
-    assert "eeprom_factory_country_code_needs_default" in policy
+    assert country_initializer_compact.index("rt_original=rt_value!=NULL?\"\":NULL;") < country_initializer_compact.index('"wl_country_code"')
+    assert country_initializer_compact.index("wl_original=wl_value!=NULL?\"\":NULL;") < country_initializer_compact.index("eeprom_country_code_apply_defaults(")
+    assert "if(rollback_status!=0)" in country_initializer_compact
+    assert "wireless country-code rollback incomplete" in country_initializer
+    assert country_defaults_compact.index('"rt_country_code",factory_code') < country_defaults_compact.index('"wl_country_code",factory_code')
+    assert country_defaults_compact.index('"wl_country_code",wl_original') < country_defaults_compact.index('"rt_country_code",rt_original')
+    assert "rt_attempted=1;" in country_defaults_compact
+    assert "wl_attempted=1;" in country_defaults_compact
+    assert "test_country_code_default_pair_rolls_back_partial_writes" in (ROOT / "trunk/user/rc/src/tests/eeprom_mtd_read_policy.c").read_text()
     assert "test_country_code_default_requires_confirmed_absence_or_empty_value" in (ROOT / "trunk/user/rc/src/tests/eeprom_mtd_read_policy.c").read_text()
     call_at = rc_source.index("eeprom_params_status = get_eeprom_params();")
     fail_at = rc_source.index("if (eeprom_params_status != 0)", call_at)

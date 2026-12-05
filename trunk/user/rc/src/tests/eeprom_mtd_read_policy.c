@@ -114,6 +114,124 @@ test_factory_txbf_requires_complete_non_erased_calibration(void)
 	return 0;
 }
 
+struct fake_country_nvram {
+	const char *rt_value;
+	const char *wl_value;
+	int calls;
+	int fail_call;
+	int fail_status;
+	int apply_before_fail;
+	int rollback_fail_call;
+	int rollback_fail_status;
+	char operations[8];
+};
+
+static int
+fake_country_nvram_set(void *context, const char *name, const char *value)
+{
+	struct fake_country_nvram *fake = context;
+	int call = ++fake->calls;
+
+	if (call > (int)sizeof(fake->operations))
+		return EOVERFLOW;
+	fake->operations[call - 1] =
+		(strcmp(name, "rt_country_code") == 0) ? 'R' : 'W';
+
+	if (call == fake->rollback_fail_call)
+		return fake->rollback_fail_status;
+	if (call == fake->fail_call && !fake->apply_before_fail)
+		return fake->fail_status;
+
+	if (strcmp(name, "rt_country_code") == 0)
+		fake->rt_value = value;
+	else if (strcmp(name, "wl_country_code") == 0)
+		fake->wl_value = value;
+	else
+		return EINVAL;
+
+	if (call == fake->fail_call)
+		return fake->fail_status;
+	return 0;
+}
+
+static int
+test_country_code_default_pair_rolls_back_partial_writes(void)
+{
+	struct fake_country_nvram fake;
+	int status, rollback_status;
+
+	/* A failing second SET may have applied; restore both absent keys. */
+	memset(&fake, 0, sizeof(fake));
+	fake.fail_call = 2;
+	fake.fail_status = ENOSPC;
+	fake.apply_before_fail = 1;
+	status = eeprom_country_code_apply_defaults(
+		fake_country_nvram_set, &fake, "US", 1, NULL, 1, NULL,
+		&rollback_status);
+	CHECK(status == ENOSPC);
+	CHECK(rollback_status == 0);
+	CHECK(fake.calls == 4);
+	CHECK(memcmp(fake.operations, "RWWR", 4) == 0);
+	CHECK(fake.rt_value == NULL);
+	CHECK(fake.wl_value == NULL);
+
+	/* Distinguish a pre-existing empty key from an absent key on rollback. */
+	memset(&fake, 0, sizeof(fake));
+	fake.rt_value = "";
+	fake.fail_call = 2;
+	fake.fail_status = EIO;
+	fake.apply_before_fail = 1;
+	status = eeprom_country_code_apply_defaults(
+		fake_country_nvram_set, &fake, "GB", 1, "", 1, NULL,
+		&rollback_status);
+	CHECK(status == EIO);
+	CHECK(rollback_status == 0);
+	CHECK(fake.rt_value != NULL && fake.rt_value[0] == '\0');
+	CHECK(fake.wl_value == NULL);
+	CHECK(memcmp(fake.operations, "RWWR", 4) == 0);
+
+	/* A failed first SET is also compensated, even when no later SET ran. */
+	memset(&fake, 0, sizeof(fake));
+	fake.fail_call = 1;
+	fake.fail_status = EACCES;
+	fake.apply_before_fail = 1;
+	status = eeprom_country_code_apply_defaults(
+		fake_country_nvram_set, &fake, "CA", 1, NULL, 1, NULL,
+		&rollback_status);
+	CHECK(status == EACCES);
+	CHECK(rollback_status == 0);
+	CHECK(fake.calls == 2);
+	CHECK(memcmp(fake.operations, "RR", 2) == 0);
+	CHECK(fake.rt_value == NULL);
+	CHECK(fake.wl_value == NULL);
+
+	/* Report secondary rollback failure without replacing the primary error. */
+	memset(&fake, 0, sizeof(fake));
+	fake.fail_call = 2;
+	fake.fail_status = ENOSPC;
+	fake.apply_before_fail = 1;
+	fake.rollback_fail_call = 3;
+	fake.rollback_fail_status = EPERM;
+	status = eeprom_country_code_apply_defaults(
+		fake_country_nvram_set, &fake, "US", 1, NULL, 1, NULL,
+		&rollback_status);
+	CHECK(status == ENOSPC);
+	CHECK(rollback_status == EPERM);
+	CHECK(fake.calls == 4);
+	CHECK(fake.rt_value == NULL);
+	CHECK(fake.wl_value != NULL && strcmp(fake.wl_value, "US") == 0);
+
+	/* Only confirmed absent/empty snapshots may be restored by this policy. */
+	memset(&fake, 0, sizeof(fake));
+	status = eeprom_country_code_apply_defaults(
+		fake_country_nvram_set, &fake, "US", 1, "CA", 0, NULL,
+		&rollback_status);
+	CHECK(status == EINVAL);
+	CHECK(rollback_status == 0);
+	CHECK(fake.calls == 0);
+	return 0;
+}
+
 static int
 test_factory_nvram_required_writes_fail_closed(void)
 {
@@ -134,6 +252,7 @@ test_factory_nvram_required_writes_fail_closed(void)
 	CHECK(status == ENOSPC);
 
 	/* The same status adapter is used for each required factory NVRAM write. */
+	CHECK(eeprom_nvram_write_status(-1, EACCES) == EACCES);
 	CHECK(eeprom_nvram_set_temp_status(-1, EACCES) == EACCES);
 	/* Preserve explicit positive status returns and normalize errno-less failure. */
 	CHECK(eeprom_nvram_set_temp_status(17, EACCES) == 17);
@@ -166,6 +285,7 @@ main(void)
 	CHECK(test_country_code_default_requires_confirmed_absence_or_empty_value() == 0);
 	CHECK(test_factory_wps_pin_rejects_any_invalid_digit() == 0);
 	CHECK(test_factory_txbf_requires_complete_non_erased_calibration() == 0);
+	CHECK(test_country_code_default_pair_rolls_back_partial_writes() == 0);
 	CHECK(test_factory_nvram_required_writes_fail_closed() == 0);
 	puts("EEPROM full-read and factory value validation policies: PASS");
 	return 0;
