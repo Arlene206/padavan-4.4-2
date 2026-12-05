@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Tighten LAN IP input byte checks and test fixture bounds
+
+- Follow-up review caught two issues in the new host regression itself before claiming validation: its NUL-position assertion checked the destination's last byte rather than the string terminator, and one oversize-length case described more bytes than its fixture contained. Corrected both and added a real over-capacity fixture.
+- The shared copy helper now also rejects tabs, spaces and all ASCII control/DEL bytes in the retained address, in addition to embedded NUL/CR/LF. This keeps the procfs input an unambiguous single line before it reaches LRO address setters.
+- Exact-head Switch CLI and XY-C1 validations must run on the resulting commit; no PASS is inferred from the predecessor.
+
 ## 2026-12-05 UTC — Bound the RAETH procfs LAN IP writer
 
 - The `/proc/raeth/set_lan_ip` writer copied user-controlled `count` bytes into a 16-byte stack array, allowed `count == 16`, and then passed that unterminated buffer to `strncpy` and `%s` logging. A full-width write could read beyond the stack input; shorter writes could also leave stale suffix bytes in the published address.

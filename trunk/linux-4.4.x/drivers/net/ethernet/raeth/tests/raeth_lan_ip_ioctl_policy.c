@@ -30,13 +30,15 @@ main(void)
 			'1', '2', '7', '.', '0', '.', '0', '.', '1', '\0', 'x'
 		};
 		static const char proc_embedded_newline[] = "192.0.\n2.1";
+		static const char proc_tab[] = "192.0.\t2.1";
 		static const char proc_double_newline[] = "192.0.2.1\n\n";
+		static const char proc_over_capacity[] = "123456789012345678";
 
 		memset(destination, 0xa5, sizeof(destination));
 		CHECK(raeth_lan_ip_input_copy(destination, sizeof(destination),
 					     proc_normal, sizeof(proc_normal) - 1) == 0);
 		CHECK(strcmp(destination, proc_normal) == 0);
-		CHECK(destination[sizeof(destination) - 1] == '\0');
+		CHECK(destination[sizeof(proc_normal) - 1] == '\0');
 
 		CHECK(raeth_lan_ip_input_copy(destination, sizeof(destination),
 					     proc_max_lf, sizeof(proc_max_lf) - 1) == 0);
@@ -55,10 +57,15 @@ main(void)
 					     proc_embedded_newline,
 					     sizeof(proc_embedded_newline) - 1) == -EINVAL);
 		CHECK(raeth_lan_ip_input_copy(destination, sizeof(destination),
+					     proc_tab, sizeof(proc_tab) - 1) == -EINVAL);
+		CHECK(raeth_lan_ip_input_copy(destination, sizeof(destination),
+					     proc_over_capacity,
+					     sizeof(proc_over_capacity) - 1) == -EINVAL);
+		CHECK(raeth_lan_ip_input_copy(destination, sizeof(destination),
 					     proc_double_newline,
 				     sizeof(proc_double_newline) - 1) == -EINVAL);
 		CHECK(raeth_lan_ip_input_copy(destination, sizeof(destination),
-					     proc_normal, sizeof(proc_normal) + 1) == -EINVAL);
+					     proc_normal, sizeof(proc_over_capacity) - 1) == -EINVAL);
 		CHECK(raeth_lan_ip_input_copy(destination, sizeof(destination),
 					     proc_normal, 0) == -EINVAL);
 		CHECK(raeth_lan_ip_input_copy(NULL, sizeof(destination),

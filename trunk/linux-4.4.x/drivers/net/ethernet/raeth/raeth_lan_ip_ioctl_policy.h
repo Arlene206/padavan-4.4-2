@@ -40,6 +40,7 @@ raeth_lan_ip_input_copy(char *destination, size_t destination_size,
 		const char *source, size_t source_length)
 {
 	size_t length = source_length;
+	size_t i;
 
 	if (!destination || !source || destination_size == 0 || source_length == 0)
 		return -EINVAL;
@@ -56,6 +57,12 @@ raeth_lan_ip_input_copy(char *destination, size_t destination_size,
 	    memchr(source, '\r', length) ||
 	    memchr(source, '\n', length))
 		return -EINVAL;
+	for (i = 0; i < length; ++i) {
+		unsigned char ch = (unsigned char)source[i];
+
+		if (ch <= 0x20 || ch == 0x7f)
+			return -EINVAL;
+	}
 
 	memcpy(destination, source, length);
 	destination[length] = '\0';
