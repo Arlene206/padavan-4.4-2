@@ -2084,8 +2084,14 @@ jobs:
           assert "status = is_vtss_gigaphy(1);" in fe_init
           assert "status = is_vtss_gigaphy(2);" in fe_init
           marvell = function_body("int is_marvell_gigaphy(int ge)")
-          assert "mii_mgr_read(" not in marvell
-          assert "return -EIO;" in marvell
+          for detector in (marvell, vtss):
+              assert "ra_switch_mdio_match_phy_id(" in detector
+              assert "mac_to_gigaphy_mode_addr" in detector
+              assert "mac_to_gigaphy_mode_addr2" in detector
+              assert "status != 0 ? status : matches" in detector
+              assert "if (!ra_switch_mdio_read(" not in detector
+          assert "EV_MARVELL_PHY_ID0" in marvell and "EV_MARVELL_PHY_ID1" in marvell
+          assert "EV_VTSS_PHY_ID0" in vtss and "EV_VTSS_PHY_ID1" in vtss
           assert "status = is_marvell_gigaphy(1);" in fe_init
           assert "status = is_marvell_gigaphy(2);" in fe_init
           gpio_init = function_body("static int mt7622_esw_5port_gpio(void)")
@@ -2093,9 +2099,8 @@ jobs:
           assert "goto mdio_error;" in gpio_init
           assert "status = mt7622_esw_5port_gpio();" in fe_init
           assert "clk_disable_unprepare(ei_local->clks[MTK_CLK_GP0]);" in fe_init
-          assert "return -EIO;" in vtss
           assert "mii_mgr_read(" not in vtss
-          print("RAETH global/local PHY helpers stop on page-select and register I/O failures: PASS")
+          print("RAETH external PHY identity uses GE-specific addresses and propagates MDIO failures: PASS")
           PY
 
       - name: Validate link IRQs ignore failed PHY status reads

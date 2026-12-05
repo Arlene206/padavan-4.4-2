@@ -2,27 +2,26 @@
 
 ## Current repository state
 
-- Main before the checker correction: `8ba6cc4a860cc12a5571016148449b52f825ddc0`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
-- The source fix corrects two faults in the Marvell/VTSS PHY detectors: their status test had inverted the zero-on-success MDIO callback, and GE2 detection incorrectly keyed address choice only on the GE1 auto-negotiation flag. Shared policy selects address by the explicit GE argument and publishes a match only after both ID-register reads succeed.
-- A review of the first generated checker diff found a stale contract reference to an intermediate static helper that was not retained, and test assertions were bound to the wrong test file variable. The correction removes that nonexistent-helper extraction and binds identity regressions to `ra_switch_mdio_policy.c`. This is a checker-only fix; Actions remain the authority.
-- On exact source SHA `f3e10f5ea7a1a594001575461db37d7d40ee2487`, Switch CLI #47540936975 and AI handoff #47540936925 PASS, as did MiniUPnP UDP/NFQUEUE/select #47540937333/#47540936980/#47540936994 and 802.1x #47540937037. PHY Device Tree source tests/static contracts are green on that SHA.
-- XY-C1 #47540581297 for prior source `e5446126e9d4523156f36548ddd88d93d7c73c3c` was still Build-in-progress with TRX/artifact pending at last poll. New source SHA 8ba triggers its own firmware build. Earlier firmware L3 successes on 7e362, 66687 and 1feb are SHA-specific. Physical-router L4 remains unverified.
+- Main before this workflow correction: `4912dd88979b87aa965136f8eb0dac070bbb7d6a`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
+- Production fix in `8ba6cc4a860cc12a5571016148449b52f825ddc0`: Marvell/VTSS PHY identity reads previously inverted zero-on-success MDIO status and ignored `ge` when selecting addresses. Shared policy now selects GE1/GE2 address explicitly, checks both ID reads and propagates transport errors; test coverage includes positive-status normalization and first/second read failures.
+- Review found the existing inline Switch workflow still asserted that both detectors return `-EIO` directly, a contract invalidated by the new shared status helper. Its exact run #47541270255 failed only at that stale inline assertion after preceding C host tests passed. Checker correction `4912dd88979b87aa965136f8eb0dac070bbb7d6a` fixed the separate standalone Python test binding but did not yet update this inline workflow. This commit updates both old assertions and binds the new source contract.
+- On exact source SHA `f3e10f5ea7a1a594001575461db37d7d40ee2487`, Switch CLI #47540936975 and AI docs #47540936925 PASS, as did MiniUPnP UDP/NFQUEUE/select #47540937333/#47540936980/#47540936994 and 802.1x #47540937037.
+- XY-C1 #47541270251 for source SHA 8ba was still in progress with Build queued, TRX/artifact pending at last poll; NVRAM audit #47541270212 was also in progress. Earlier XY-C1 L3 passes on 7e362, 66687 and 1feb are specific to those exact source SHAs; physical-router L4 is not verified.
 
 ## Active defect
 
-- `is_marvell_gigaphy(int ge)` / `is_vtss_gigaphy(int ge)` previously inverted MDIO status handling and ignored `ge` when choosing the external PHY address.
-- Production now routes both functions through `ra_switch_mdio_match_phy_id()`, which checks GE=1/2, calls `ra_switch_mdio_read_checked()` for Clause-22 ID registers 2 and 3, propagates errors and only publishes an exact two-word match after both reads succeed. Regressions cover both distinct GE addresses, match/non-match, first and second read errors, positive-status normalization and invalid inputs.
-- Checker-only correction now binds test names to the actual `ra_switch_mdio_policy.c` source and no longer extracts a helper that does not exist. Exact-head checks for the updated detector and checker still pending.
+- `is_marvell_gigaphy(int ge)` / `is_vtss_gigaphy(int ge)` previously inverted MDIO status and ignored the GE selector. The production fix and regression suite are committed in 8ba; this checker/workflow contract correction makes CI assert the new behavior rather than the obsolete direct-`-EIO` implementation.
+- Exact-head Switch CLI and AI documentation must pass on the workflow correction commit. The 8ba firmware validation must be polled separately; firmware L3 requires Build, TRX and artifact all PASS on that same SHA.
 
 ## First actions for next session
 
-1. Verify checker correction is live and inspect exact-head Switch CLI and AI documentation runs.
-2. Poll XY-C1 production Build, TRX and artifact for source SHA 8ba; all three must pass on that exact SHA before claiming firmware L3.
-3. Continue another distinct caller-backed MTK PHY/network reliability issue only after current checks close.
+1. Verify the workflow assertion correction is live and inspect exact-head Switch CLI plus AI documentation.
+2. Poll XY-C1 Build, TRX verification and artifact upload for source SHA 8ba.
+3. Continue a distinct caller-backed RAETH PHY or network reliability defect after those checks close.
 
 ## Commit discipline
 
-- Main only; complete blobs → one tree → one commit → fast-forward with `force:false` and `expected_sha`.
+- Main only; complete blobs → one tree → one commit → fast-forward using `force:false` and `expected_sha`.
 - Never rewrite history, force push, create branches/PRs, or modify the frozen backup. PENDING is not PASS. Preserve historical handoff records below.
 
 

@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Update the inline Switch CI contract for external PHY identity status
+
+- Switch run #47541270255 on source SHA `8ba6cc4a860cc12a5571016148449b52f825ddc0` passed the C policy host compile/run steps, then failed in the workflow's inline source contract because it still required `return -EIO;` directly from both detector wrappers. The new wrappers intentionally return the shared helper's propagated status or a 0/1 match.
+- Updated the inline workflow to verify GE-specific helper invocation, both PHY address selectors, ID constants, zero/nonzero status propagation, and absence of the inverted read test. Actions on the workflow correction commit pending.
+
 ## 2026-12-05 UTC — Bind external PHY identity checker to the actual test fixture
 
 - Review after commit `8ba6cc4a860cc12a5571016148449b52f825ddc0` found that the new checker attempted to extract an intermediate `ra_switch_detect_phy_id()` helper that was not kept in production, and looked for the added identity tests in the unrelated `mii_mgr_indirect_policy.c` variable.
