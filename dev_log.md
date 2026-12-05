@@ -1,3 +1,12 @@
+## 2026-12-05 UTC — Align EEPROM MTD source counts with simplified fallback branch
+
+- Parent main SHA: `204c0af01ee676e9552962305ec09bf718ac590f`.
+- Exact EEPROM MTD #47474963118 on `204c0af01ee676e9552962305ec09bf718ac590f`: ASan/UBSan flash-MTD tests, GNU89 factory policy regressions and atomic Ralink publication tests PASS. The production integration checker then failed because it still expected the old count of two positive MTD-completion branches and seven negative branches; removing the two dead overwritten metadata writes converted one existing negative branch into a positive one (three positive, six negative). No source compile or behavioral regression failed.
+- Updated only those exact-source branch-count assertions to reflect the deliberate condition simplification; all MAC, country, WPS, TXBF and firmware-identity checks remain enforced. Fresh exact-head EEPROM MTD validation is required.
+- Firewall Startup #47474963103 completed SUCCESS and AI handoff #47474963024 was running when last polled; XY-C1 #47474963049 is building with Build/TRX/artifact not yet reported. Hardware/router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Fail closed on factory firmware-identity NVRAM publication
 
 - Parent main SHA: `c9e43569af87bfa20f80f7c2e972baeff3fe2b4c`.
