@@ -1,32 +1,32 @@
-# Current handoff — 2026-12-05 UTC (normalize multi-PID lifecycle snapshots)
+# Current handoff — 2026-12-05 UTC (finish strict process lifecycle fixtures)
 
 ## Repository state
 
-- Repository `Arlene206/padavan-4.4-2`; parent main before this slice: `4c2d30024111b8b06a8bff006da709f7ef94fd04`.
+- Repository `Arlene206/padavan-4.4-2`; parent main before this test repair: `0e32b1f4b3c497d144d58255b128d3b99882601a`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
-- Exact-head GitHub Actions is the validation source; no local checkout is available.
+- Exact-head Actions are the validation source; no local checkout is available.
 
 ## Verified source checkpoint — DDNSTO PID-generation race
 
-- Exact push checks on `e8beac482d5cdd98976aa9548fa499b14440a0f8`: DDNSTO lifecycle #47529938757, Process inventory #47529938750, AI handoff #47529938699 and XY-C1 #47529938657 PASS. The same XY-C1 SHA passed Build, TRX verification and artifact upload (firmware L3); physical-router L4 remains NOT VERIFIED.
+- DDNSTO #47529938757, Process inventory #47529938750, AI handoff #47529938699 and XY-C1 #47529938657 all PASS on `e8beac482d5cdd98976aa9548fa499b14440a0f8`; XY-C1 completed Build, TRX verification and artifact upload on that exact source SHA (L3). Hardware L4 remains NOT VERIFIED.
 
-## Current process-lifecycle work
+## Current process-lifecycle fixes
 
-- Positive `pidof` results are now candidate lists, validated through `pl_process_start_time()` on both the initial query and the post-procfs-scan race check. No valid candidate means UNKNOWN.
-- `pl_process_snapshot()` had a separate multi-instance defect: BusyBox `pidof` emits whitespace-separated PIDs on one line, but the old `while read` loop treated that entire line as one PID and failed closed. Normalize validated unique PIDs to one per line before collecting each PID/starttime.
-- Regression now verifies two same-name PID candidates survive snapshot capture and both receive TERM through the identity-bound stop transaction.
-- The first Process lifecycle run on `958b8c60d7ddbce106d412f169889715cbd8ef3b` failed because the new test fixture kept a synthetic live PID present while checking confirmed ABSENT; source behavior correctly found that process. This commit fixes fixture ordering so the live PID is removed before ABSENT cases, and adds multi-PID coverage. The later `4c2d30024111b8b06a8bff006da709f7ef94fd04` exact-head Actions were still in progress at handoff. New exact-head Process and XY-C1 checks remain pending.
+- `pl_process_state()` now validates positive pidof candidates on both the initial lookup and the post-procfs-scan race recheck.
+- `pl_process_snapshot()` normalizes unique whitespace-separated PID tokens before per-process identity collection, preserving multi-instance daemon snapshots; regression proves PIDs 123 and 456 both receive TERM.
+- The first two Process workflow attempts exposed only test-fixture assumptions after the stricter postcondition: #47531946246/#47532113849 had a leftover fake PID in an ABSENT case; #47532253442 corrected that ordering and then failed the next startup fixture because it asserted RUNNING without a corresponding procfs PID. This commit repairs the test fixture by creating/removing the live PID around the direct and delayed startup checks. The production lifecycle gate remains fail-closed.
+- Exact Process and XY-C1 checks for `0e32b1f4b3c497d144d58255b128d3b99882601a` were still running at this checkpoint; this test-only correction requires its own exact-SHA run.
 
 ## First action for next session
 
-1. Check Process lifecycle and XY-C1 Actions for the exact current `main` SHA.
-2. Inspect the shared process lifecycle regression first; diagnose actual source/test failures from job logs without reducing PID-generation or multi-PID assertions.
-3. Continue another caller-backed reliability defect after exact-source checks are classified. Keep backup read-only.
+1. Check the Process lifecycle regression and XY-C1 Actions for the exact current `main` SHA.
+2. Read the first failing step/log. Confirm all new pidof stale/reused, postscan, multi-PID and detached-start readiness cases pass.
+3. Continue another caller-backed reliability fix after exact-SHA checks are classified. Keep the frozen backup read-only.
 
 ## Rules
 
-- Complete blobs → one tree → one commit → advance `main` with `force:false` and `expected_sha`. Never force-push, create a branch/PR, or mutate the frozen backup.
-- PENDING is not PASS. L3 requires Build, TRX verification and artifact upload on one exact production SHA. Physical L4 remains NOT VERIFIED.
+- Complete blobs → one tree → one commit → advance `main` with `force:false` and `expected_sha`. No force-push, branch, PR or backup mutation.
+- PENDING is not PASS. Firmware L3 requires Build, TRX verification and artifact upload on one exact production SHA; physical L4 remains NOT VERIFIED.
 
 ---
 # Cross-session execution mandate

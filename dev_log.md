@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Align detached-start fixtures with procfs-backed RUNNING
+
+- Exact Process lifecycle run #47532253442 on `0e32b1f4b3c497d144d58255b128d3b99882601a` passed the new positive-pidof, post-scan-race and multi-PID snapshot/TERM regressions, then failed at the pre-existing detached-start assertion `RUNNING start rejected`.
+- The old startup fixture only changed the pidof stub state to RUNNING; it did not create a matching procfs task. Under the new source contract this correctly remains UNKNOWN. The fixture now provides a valid PID/stat record for immediate readiness, removes it before ABSENT polling, and creates a real fake process when the delayed-start sleep hook transitions to RUNNING.
+- No production source change is made in this test repair. Re-run the complete exact-head Process lifecycle workflow and the XY-C1 validation for the resulting SHA; earlier failure is a fixture mismatch, not a reason to weaken procfs verification.
+
 ## 2026-12-05 UTC — Normalize multi-PID process lifecycle snapshots
 
 - `pl_process_snapshot()` validated pidof's whitespace-separated PID tokens but then fed the original one-line output to a line-oriented `while read` loop. Multiple live instances were merged into one invalid PID path, so identity-bound stop could not capture or stop a valid multi-instance daemon.

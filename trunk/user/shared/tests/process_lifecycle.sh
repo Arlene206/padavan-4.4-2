@@ -86,6 +86,10 @@ if [ -n "$PL_TEST_SLEEP_COUNT" ]; then
     echo "$pl_sleep_count" > "$PL_TEST_SLEEP_COUNT"
     if [ "$PL_TEST_SLEEP_AFTER" -gt 0 ] && [ "$pl_sleep_count" -ge "$PL_TEST_SLEEP_AFTER" ]; then
         echo "$PL_TEST_SLEEP_STATE" > "$PL_TEST_STATE"
+        if [ "$PL_TEST_SLEEP_STATE" = running ]; then
+            mkdir -p "$PL_PROC_ROOT/123"
+            printf '%s\n' '123 (test-daemon) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 100' > "$PL_PROC_ROOT/123/stat"
+        fi
     fi
 fi
 exit "$PL_SLEEP_STATUS"
@@ -279,12 +283,15 @@ export PL_PROC_ROOT
 
 
 # Detached startup requires a confirmed RUNNING inventory.
+pl_test_prepare_target
 echo running > "$state_file"; echo 0 > "$PL_TEST_SLEEP_COUNT"; PL_TEST_SLEEP_AFTER=0
 pl_wait_started test-daemon 1 4 1 || fail "RUNNING start rejected"
 [ "$(cat "$PL_TEST_SLEEP_COUNT")" -eq 1 ] || fail "initial start delay mismatch"
+rm -rf "$PL_PROC_ROOT/123"
 echo absent > "$state_file"; echo 0 > "$PL_TEST_SLEEP_COUNT"; PL_TEST_SLEEP_AFTER=2
 pl_wait_started test-daemon 1 4 1 || fail "delayed RUNNING start rejected"
 [ "$(cat "$PL_TEST_SLEEP_COUNT")" -eq 2 ] || fail "delayed child count mismatch"
+rm -rf "$PL_PROC_ROOT/123"
 echo absent > "$state_file"; echo 0 > "$PL_TEST_SLEEP_COUNT"; PL_TEST_SLEEP_AFTER=0
 if pl_wait_started test-daemon 1 4 1; then fail "ABSENT startup timeout accepted"; else status=$?; fi
 [ "$status" -eq 1 ] && [ "$(cat "$PL_TEST_SLEEP_COUNT")" -eq 4 ] || fail "ABSENT timeout bounds/status mismatch"
