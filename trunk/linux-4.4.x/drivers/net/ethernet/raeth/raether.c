@@ -4011,9 +4011,12 @@ static int rather_probe(struct platform_device *pdev)
 		if (ret)
 			goto err_free_dev;
 	}
-	if ((ei_local->features & FE_IRQ_SEPARATE) &&
-	    (ei_local->features & FE_INT_NAPI_RX_ONLY) &&
-	    (ei_local->features & (FE_RSS_4RING | FE_RSS_2RING))) {
+	if (raeth_irq3_is_required(
+		    !!(ei_local->features & FE_IRQ_SEPARATE),
+		    !!(ei_local->features & FE_INT_NAPI),
+		    !!(ei_local->features & FE_INT_NAPI_TX_RX),
+		    !!(ei_local->features & FE_INT_NAPI_RX_ONLY),
+		    !!(ei_local->features & (FE_RSS_4RING | FE_RSS_2RING)))) {
 		ret = raeth_get_irq(pdev, 3, &ei_local->irq3);
 		if (ret)
 			goto err_free_dev;

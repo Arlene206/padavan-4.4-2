@@ -36,15 +36,16 @@ static void test_platform_irq_errors_are_propagated_without_wrapping(void)
 
 static void test_irq3_tracking_matches_request_branch(void)
 {
-	/* The RX-only RSS branch is the only path that requests irq3. */
+	/* Only the active RX-only RSS branch needs the third IRQ. */
+	assert(raeth_irq3_is_required(1, 1, 0, 1, 1));
 	assert(raeth_irq3_was_requested(1, 1, 0, 1, 1, 0));
 
 	/* fe_int_enable() prefers TX/RX even when RX-only is also set. */
-	assert(!raeth_irq3_was_requested(1, 1, 1, 1, 1, 0));
-	assert(!raeth_irq3_was_requested(1, 0, 0, 1, 1, 0));
-	assert(!raeth_irq3_was_requested(0, 1, 0, 1, 1, 0));
-	assert(!raeth_irq3_was_requested(1, 1, 0, 0, 1, 0));
-	assert(!raeth_irq3_was_requested(1, 1, 0, 1, 0, 0));
+	assert(!raeth_irq3_is_required(1, 1, 1, 1, 1));
+	assert(!raeth_irq3_is_required(1, 0, 0, 1, 1));
+	assert(!raeth_irq3_is_required(0, 1, 0, 1, 1));
+	assert(!raeth_irq3_is_required(1, 1, 0, 0, 1));
+	assert(!raeth_irq3_is_required(1, 1, 0, 1, 0));
 	assert(!raeth_irq3_was_requested(1, 1, 0, 1, 1, -EIO));
 }
 

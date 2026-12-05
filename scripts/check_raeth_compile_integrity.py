@@ -110,6 +110,7 @@ def main() -> None:
     tracking_end = irq_enable.index("err = err0", tracking_start)
     irq_tracking = irq_enable[tracking_start:tracking_end]
     assert "raeth_irq3_was_requested(" in irq_tracking
+    assert "raeth_irq3_is_required(" in probe
     assert "FE_INT_NAPI_TX_RX" in irq_tracking
     assert "FE_INT_NAPI_RX_ONLY" in irq_tracking
     assert "FE_IRQ_SEPARATE" in irq_tracking

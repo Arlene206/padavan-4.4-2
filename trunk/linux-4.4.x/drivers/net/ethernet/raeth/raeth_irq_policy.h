@@ -29,12 +29,21 @@ raeth_irq_resolve_status(int irq_number, unsigned int *resolved_irq)
  * precedence when recording which handlers need to be freed.
  */
 static inline int
+raeth_irq3_is_required(int irq_separate, int napi_enabled,
+		       int napi_tx_rx, int napi_rx_only, int rss_enabled)
+{
+	return irq_separate && napi_enabled && !napi_tx_rx &&
+	       napi_rx_only && rss_enabled;
+}
+
+static inline int
 raeth_irq3_was_requested(int irq_separate, int napi_enabled,
 			 int napi_tx_rx, int napi_rx_only,
 			 int rss_enabled, int request_status)
 {
-	return irq_separate && napi_enabled && !napi_tx_rx &&
-	       napi_rx_only && rss_enabled && request_status == 0;
+	return raeth_irq3_is_required(irq_separate, napi_enabled,
+				      napi_tx_rx, napi_rx_only, rss_enabled) &&
+	       request_status == 0;
 }
 
 #endif
