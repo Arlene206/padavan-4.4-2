@@ -1144,6 +1144,7 @@ int start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
 	char generated_gate6_text[INET6_ADDRSTRLEN];
 	char addr6s[INET6_ADDRSTRLEN + 5];
 	char previous_lan_addr6[INET6_ADDRSTRLEN + 5];
+	char previous_ifname6[IFNAMSIZ];
 	char lan_addr6s[INET6_ADDRSTRLEN + 5];
 	char sit_6rd_prefix[INET6_ADDRSTRLEN + 5];
 	char sit_6rd_relay_prefix[32];
@@ -1162,6 +1163,7 @@ int start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
 	previous_identity_is_sit = 0;
 	tunnel_cleanup_required = 0;
 	previous_lan_addr6[0] = '\0';
+	previous_ifname6[0] = '\0';
 	sit_ep = NULL;
 	sit_relay = "";
 	sit_remote = "any";
