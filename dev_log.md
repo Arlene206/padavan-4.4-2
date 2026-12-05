@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Restore trusted auth marker in forced re-auth regression
+
+- Exact SCUT watchdog run #47563481231 on 3fd4d0225941d704d9e2ec5cc097e88391d7257a passed shell syntax, then the new forced re-auth failure case returned 0 instead of 76. The previous authentication-marker negative test intentionally left the shared fixture at mode 666; `reset_watchcat_case()` resets config/logs but does not restore marker metadata, so the forced `auth("flag")` branch was not entered.
+- Recreate the marker with content `1` and mode 600 immediately before the forced re-auth scenario. No production change; rerun exact SCUT watchdog workflow.
+
 ## 2026-12-05 UTC — Pin all three SCUT restart wrapper call sites
 
 - The exact-head SCUT watchdog Actions exposed a static source-contract spelling issue: the first contract asserted a literal backslash-n instead of an actual line ending. Replace it with a direct count of all three restart-wrapper invocations and reject any remaining direct client restart.
