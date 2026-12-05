@@ -7,12 +7,16 @@ on:
       - "trunk/user/wireguard/wireguard.sh"
       - "trunk/user/wireguard/tests/wireguard_lifecycle.sh"
       - "trunk/user/wireguard/tests/wireguard_private_key_staging.sh"
+      - "trunk/user/rc/src/services.c"
+      - "scripts/check_wireguard_boot_start.py"
   pull_request:
     paths:
       - ".github/workflows/wireguard-lifecycle.yml"
       - "trunk/user/wireguard/wireguard.sh"
       - "trunk/user/wireguard/tests/wireguard_lifecycle.sh"
       - "trunk/user/wireguard/tests/wireguard_private_key_staging.sh"
+      - "trunk/user/rc/src/services.c"
+      - "scripts/check_wireguard_boot_start.py"
 
 permissions:
   contents: read
@@ -31,3 +35,5 @@ jobs:
         run: sh trunk/user/wireguard/tests/wireguard_lifecycle.sh
       - name: Exercise private-key staging compatibility
         run: sh trunk/user/wireguard/tests/wireguard_private_key_staging.sh
+      - name: Verify enabled WireGuard is started during normal boot
+        run: python3 scripts/check_wireguard_boot_start.py

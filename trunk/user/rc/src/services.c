@@ -3634,6 +3634,17 @@ start_services_once(int is_ap_mode)
 			start_status, adguardhome_start_status);
 	}
 #endif
+#if defined(APP_WIREGUARD)
+	{
+		int wireguard_start_status = start_wireguard();
+
+		if (wireguard_start_status != 0)
+			logmessage(LOGNAME, "WireGuard boot startup failed (status=%d)",
+				   wireguard_start_status);
+		start_status = rc_first_service_start_status(
+			start_status, wireguard_start_status);
+	}
+#endif
 #if defined(APP_TTYD)
 	{
 		int ttyd_start_status = start_ttyd();

@@ -1,3 +1,13 @@
+## 2026-12-05 UTC — Start enabled WireGuard during normal boot
+
+- Parent main SHA: `126f54504f8d1f058efc9bafe1bac8be3ebfe63e`; the latest Shadowsocks source-contract correction `0039b2609c0767fd4d60ba75b896d3d9f511c4d7` passed exact-head Shadowsocks #47485184148 and AI handoff #47485184145.
+- Confirmed a normal-boot omission: `start_wireguard()` performed checked `wireguard_enable` reads and invoked the lifecycle launcher, but its only existing callers were the restart wrapper and firmware-update rollback; `start_services_once()` had no call and the WireGuard package installs no init script. Thus an enabled tunnel was not automatically restored after ordinary reboot.
+- Added an `APP_WIREGUARD`-guarded call in `start_services_once()`, after WAN startup, and folded its return into the existing first-error status. Disabled state remains a no-op; checked NVRAM and launcher failures propagate.
+- Added a focused boot integration source contract to the existing WireGuard lifecycle workflow and expanded its path filters to include the production RC caller. Existing POSIX shell and private-key staging tests remain intact.
+- Exact-head WireGuard host tests and XY-C1 build/TRX/artifact validation are pending on the resulting source SHA. Physical router tunnel L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Match Shadowsocks DNS proxy source contract to configured executable
 
 - Parent main SHA: `7800b0f130595856c3464ea1190368148a49edb1`. Shadowsocks lifecycle run #47485046521 fixed the ChinaDNS and procfs fallback label mismatches but then failed at `DNS proxy startup readiness and rollback`.
