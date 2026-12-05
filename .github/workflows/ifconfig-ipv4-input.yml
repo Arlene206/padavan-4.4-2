@@ -43,8 +43,11 @@ jobs:
           policy = Path("trunk/user/shared/src/ifconfig_ipv4_policy.h").read_text()
           test = Path("trunk/user/shared/src/tests/ifconfig_ipv4_policy.c").read_text()
 
-          start = source.index("ifconfig(")
-          brace = source.index("{", start)
+          import re
+
+          definitions = list(re.finditer(r'\\bifconfig\\s*\\([^;{}]*\\)\\s*\\{', source))
+          assert len(definitions) == 1, "expected one ifconfig definition"
+          brace = source.index("{", definitions[0].start())
           depth = 0
           end = None
           for pos in range(brace, len(source)):
@@ -57,12 +60,16 @@ jobs:
                       break
           assert end is not None
           body = source[brace + 1:end]
-          socket = body.index("socket(")
+          socket_assignment = body.index("if ((sockfd =")
+          socket_call = body.index("socket(", socket_assignment)
           address = body.index("net_ifconfig_ipv4_input_validate(addr)")
           mask = body.index("net_ifconfig_ipv4_input_validate(mask)")
-          assert address < socket and mask < socket
-          assert "errno = EINVAL;" in body[:socket]
-          assert "return EINVAL;" in body[:socket]
+          assert address < socket_assignment and mask < socket_assignment
+          assert socket_call > socket_assignment
+          assert "errno = EINVAL;" in body[:socket_assignment]
+          assert "return EINVAL;" in body[:socket_assignment]
+          assert "if (mask && net_ifconfig_ipv4_input_validate(mask)" in body
+          assert "if (addr && mask && net_ifconfig_ipv4_input_validate(mask)" not in body
           assert "inet_aton(text, &parsed)" in policy
           assert 'net_ifconfig_ipv4_input_validate("192.0.2.999") == EINVAL' in test
           print("ifconfig IPv4 preflight source contract: PASS")
