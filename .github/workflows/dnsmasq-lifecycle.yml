@@ -1154,7 +1154,7 @@ jobs:
           start_launch = start_locked.index('eval("/usr/sbin/dnsmasq")')
           assert start_snapshot < start_files_snapshot < start_prepare < start_prepare_restore
           assert start_prepare_restore < start_disabled < start_disabled_clear < start_disabled_commit < start_preflight
-          assert start_locked.count("dnsmasq_generated_files_snapshot_restore_preserving_primary(") == 3
+          assert start_locked.count("dnsmasq_generated_files_snapshot_restore_preserving_primary(") == 4
           assert "dnsmasq_generated_files_snapshot_restore(&static_hosts_snapshot)" not in start_locked
           start_confirm = start_locked.index("dnsmasq_confirm_started(launch_status)", start_launch)
           start_failed_rollback = start_locked.index("dnsmasq_rollback_failed_start(", start_confirm)

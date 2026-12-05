@@ -1,3 +1,12 @@
+## 2026-12-05 UTC — Synchronize inline process/DNSMasq source contracts
+
+- Exact process-lifecycle run #47522517352 on `e373158c21d528e2a04b33f285cac265c680c23f` passed the GNU89 all-target lifecycle build/regression (including the new UNKNOWN/EACCES/zero-signal test) and shared-library/RC integration checker, then failed in the workflow's inline LAN startup source assertion. The checker looked for `return operation_status;`, but `start_lan()` deliberately normalizes the NVRAM snapshot error into `lan_interface_start_status` and returns that value before calling `ifconfig()`. Update the assertion to match the actual fail-closed return path.
+- Exact DNSMasq run #47522759373 on `29c7660434141a3a33a344fb43edc26620a4578f` passed the standalone `check_dnsmasq_start_rollback.py` after its prior correction, then failed at a duplicate inline workflow assertion that still expected 3 restore calls. The current function has 4 (including the LAN readiness rollback); synchronize that assertion too. No production source changes in this commit.
+- Exact `29c7660` AI handoff contract #47522759257, MiniUPnP UDP #47522759173, NFQUEUE #47522759231, select #47522759313 and 802.1x #47522759371 all SUCCESS. Exact `e373158` process inventory #47522517408 and AI handoff #47522517376 are SUCCESS; XY-C1 #47522517373 was still in progress at the last poll and must be checked before attributing current-tree L3.
+- Both workflow inline corrections require exact-head revalidation on the resulting main SHA. No hardware-router L4 evidence is available.
+
+---
+
 ## 2026-12-05 UTC — Synchronize DNSMasq rollback source-count assertion with LAN readiness gate
 
 - Exact DNSMasq workflow #47522517371 on `e373158c21d528e2a04b33f285cac265c680c23f` passed its earlier policy/config/lock checks and failed at `check_dnsmasq_start_rollback.py:171`: the checker expected 3 calls to `dnsmasq_generated_files_snapshot_restore_preserving_primary()`, but the current `start_dns_dhcpd_locked()` correctly has 4.

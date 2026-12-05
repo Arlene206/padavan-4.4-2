@@ -1,29 +1,37 @@
-# Current handoff — 2026-12-05 UTC (DNSMasq checker sync and process errno propagation)
+# Current handoff — 2026-12-05 UTC (workflow source-contract synchronization)
 
 ## Repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; development branch: `main`.
-- Parent main before this checker-only correction: `e373158c21d528e2a04b33f285cac265c680c23f`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
-- Startup protocol/handoff recovery is complete. No local checkout/compiler is available; use complete Git trees and exact-head Actions.
+- Parent main before this checker-only change: `29c7660434141a3a33a344fb43edc26620a4578f`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only, unchanged.
+- Startup protocol/handoff recovery is complete. No local checkout/compiler is available; use complete Git trees and Actions against exact SHA.
 
-## Recent source and validation state
+## Latest product/test change
 
-- Main `e373158c` contains the process lifecycle errno propagation slice: UNKNOWN scans carry `process_snapshot.error` to errno; identity-validation errno is isolated from stale scan state; the `lan_restart()` identity-bound HTTPD notification wrapper no longer overwrites a real scan error with EIO. A GNU89 lifecycle regression injects EACCES and verifies UNKNOWN + zero signals + preserved errno.
-- On exact `e373158c`: AI handoff contract #47522517376 SUCCESS; process inventory artifact run #47522517408 SUCCESS; Process lifecycle regression #47522517352 was still running at the last poll; XY-C1 #47522517373 was still running. DNSMasq #47522517371 failed only at a stale checker count assertion (it expected 3 rollback-restore calls; current function has 4, including the required LAN-readiness refusal rollback).
-- THIS commit synchronizes `check_dnsmasq_start_rollback.py` to require 4 restore calls and the explicit `LAN interface readiness preflight` restore path. No DNSMasq production code changes in this commit. Re-check all exact-head Actions on the resulting main SHA; do not inherit e373 workflow status as the new SHA's status.
-- The older XY-C1 #47518610154 passed only on product SHA `27e2bfd...`. Subsequent LAN product changes exist in the history, so current-tree L3 is pending the current XY-C1 action. Physical-router L4 remains NOT VERIFIED.
+- Product/test commit `e373158c21d528e2a04b33f285cac265c680c23f` preserves precise procfs errors through identity-bound HTTPD notifications: UNKNOWN process scans now propagate `process_snapshot.error` through errno; validation resets stale errno; the wrapper falls back to EIO only when no actual error is present.
+- Regression injects EACCES and verifies UNKNOWN, preserved errno, and zero notification/TERM/KILL signals. Exact process-lifecycle run #47522517352 compiled and passed this regression and the all-target preflight tests, plus shared-library/RC integration, but later failed on an unrelated inline source assertion expecting `return operation_status;` instead of the actual `return lan_interface_start_status;` in `start_lan()`. THIS commit synchronizes that workflow assertion; no production code changes.
+- Exact process inventory artifact #47522517408 and AI handoff contract #47522517376 succeeded on `e373158c`. XY-C1 run #47522517373 was still in progress at the last poll. Verify its final result.
+- Exact DNSMasq run #47522759373 on `29c7660` passed the standalone source checker after the previous fix, then failed at the workflow's duplicate inline assertion still expecting 3 generated-file rollback calls. The current implementation has 4, including its LAN readiness rollback. THIS commit changes the inline assertion to 4; no DNSMasq source changed.
+- Exact `29c7660` AI handoff #47522759257, MiniUPnP UDP #47522759173, NFQUEUE #47522759231, select #47522759313 and 802.1x #47522759371 all SUCCESS.
+- The product tree used by e373/29c includes LAN hardening beyond old product SHA `27e2bfd...`; #47518610154 is only historical L3 evidence for that older tree. Current-tree XY-C1 must pass before claiming latest L3. Physical-router L4 remains NOT VERIFIED.
 
-## Closed audits and prior LAN checker repair
+## Prior audits closed
 
-- Legacy `pids()` / `find_pid_by_name()` audit found no caller treating UNKNOWN as ABSENT: 26 production `pids()` callsites use fail-closed active/wait status; shared `find_pid_by_name()` has no external Padavan caller.
-- LAN bridge checker corrections in `17fc47f` and `64cd8f2` addressed the multiline `stop_lan()` assertion and distinguished disabled-service ARP cleanup from active-start ARP cleanup. Exact-head `64cd8f2` checks all SUCCESS: LAN bridge #47521865266, MiniUPnP UDP #47521865332, NFQUEUE #47521865316, select bounds #47521865229, 802.1x #47521865275 and AI docs #47521865230.
+- Legacy `pids()` / `find_pid_by_name()` audit found no Padavan caller interpreting UNKNOWN as ABSENT: 26 `pids()` callsites are fail-closed active/wait statuses; no external Padavan caller of shared `find_pid_by_name()`.
+- LAN source-check synchronization on `64cd8f2`: exact LAN bridge #47521865266, MiniUPnP UDP #47521865332, NFQUEUE #47521865316, select #47521865229, 802.1x #47521865275 and AI docs #47521865230 passed.
 
-## Rules and next task
+## Next task
 
-- Main-only atomic commits: full blob set → one tree → one commit → non-forced main ref update with `expected_sha`. No force push, PR, feature branch, or backup modifications.
-- Pending is not PASS; inspect exact SHA. Continue only after closing current process/DNSMasq validations, then select one distinct caller-backed lifecycle issue.
-- Host policy tests do not prove firmware L3; L3 does not prove physical L4.
+1. Inspect Actions for the resulting main SHA. Confirm the corrected process and DNSMasq workflow inline checks pass.
+2. If an exact-head check still fails, inspect its actual log and correct the contract rather than masking the failure.
+3. Resume one bounded caller-backed process/service-lifecycle issue; retain main-only atomic commits and exact-SHA verification.
+
+## Rules
+
+- Full blobs → one complete tree → one commit → update `main` with `force:false` and `expected_sha`. Never force push, create a PR/feature branch, or touch backup.
+- Pending is not PASS. Continue independent work while Actions run.
+- Host tests are not firmware L3; firmware L3 is not physical-router L4.
 
 ---
 

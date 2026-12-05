@@ -2947,7 +2947,7 @@ jobs:
           start_lan_snapshot = start_lan_compact.index("operation_status = rc_wan_nvram_copy_snapshot(")
           start_lan_ifup = start_lan_compact.index("ifconfig(lan_ifname, IFUP, lan_ipaddr, lan_netmsk)")
           start_lan_error = start_lan_compact.index("if (operation_status != 0)")
-          start_lan_return = start_lan_compact.index("return operation_status;", start_lan_error)
+          start_lan_return = start_lan_compact.index("return lan_interface_start_status;", start_lan_error)
           assert start_lan_ip < start_lan_mask < start_lan_domain < start_lan_snapshot < start_lan_error < start_lan_return < start_lan_ifup
           hosts_ap = body(lan, "update_hosts_ap(void)")
           hosts_ap_compact = " ".join(hosts_ap.split())
