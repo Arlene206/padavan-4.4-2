@@ -22,7 +22,7 @@ def main() -> None:
     workflow = (ROOT / ".github/workflows/wan-route-status.yml").read_text()
     xy_workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
     relay = " ".join(function_body(net, "set_passthrough_pppoe(int is_on)").split())
-    read = relay.index('interface_read_status = get_wan_unit_value_copy_status(0, "ifname",')
+    read = relay.index('interface_read_status = get_wan_unit_value_copy_status( 0, "ifname",')
     validate = relay.index("pppoe_relay_interface_snapshot_status(", read)
     launch = relay.index('eval("/usr/sbin/pppoe-relay"', validate)
     assert read < validate < launch
