@@ -1528,13 +1528,22 @@ ralink_config_auth_snapshot_status(int is_aband,
 			snapshot->radius_key, sizeof(snapshot->radius_key));
 	if (status == 0)
 		status = ralink_config_radius_key_status(snapshot->radius_key);
-	if (status == 0)
+	/*
+	 * Ralink consumes own_ip_addr only for WPA/WPA2-Enterprise and direct
+	 * 802.1X/RADIUS. Personal/open/shared modes must not depend on this
+	 * runtime LAN address, but enterprise output requires a valid LAN IPv4.
+	 */
+	if (status == 0 &&
+	    (!strcmp(snapshot->auth_mode, "wpa") ||
+	     !strcmp(snapshot->auth_mode, "wpa2") ||
+	     !strcmp(snapshot->auth_mode, "radius"))) {
 		status = ralink_config_snapshot_text(
 			&transaction, "lan_ipaddr_t",
 			snapshot->own_ip_addr, sizeof(snapshot->own_ip_addr));
-	if (status == 0)
-		status = ralink_config_line_value_status(
-			snapshot->own_ip_addr, 15U);
+		if (status == 0)
+			status = ralink_config_lan_ipaddr_normalize(
+				snapshot->own_ip_addr, sizeof(snapshot->own_ip_addr));
+	}
 	if (status == 0)
 		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_wpa_gtk_rekey" : "rt_wpa_gtk_rekey",

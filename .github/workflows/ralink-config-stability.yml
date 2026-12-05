@@ -26,6 +26,7 @@ on:
       - "trunk/user/www/n56u_ribbon_fixed/Advanced_WGuest2g_Content.asp"
       - "trunk/user/www/n56u_ribbon_fixed/Advanced_WMode_Content.asp"
       - "trunk/user/www/n56u_ribbon_fixed/Advanced_WMode2g_Content.asp"
+      - "trunk/user/www/n56u_ribbon_fixed/Advanced_LAN_Content.asp"
   pull_request:
     branches: [main]
     paths:
@@ -51,6 +52,7 @@ on:
       - "trunk/user/www/n56u_ribbon_fixed/Advanced_WGuest2g_Content.asp"
       - "trunk/user/www/n56u_ribbon_fixed/Advanced_WMode_Content.asp"
       - "trunk/user/www/n56u_ribbon_fixed/Advanced_WMode2g_Content.asp"
+      - "trunk/user/www/n56u_ribbon_fixed/Advanced_LAN_Content.asp"
 
 permissions:
   contents: read

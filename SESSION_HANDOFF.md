@@ -1,31 +1,31 @@
 # Cross-session execution mandate
 
-Continue engineering on `main` only. Work in small, independently reviewable slices: trace a confirmed defect, patch production code, add focused regressions, create one complete Git tree and atomic commit, then inspect Actions for the exact SHA. Move refs only with `force:false` and `expected_sha`; never rewrite history or touch the frozen backup. Do not claim pending CI as passing.
+Continue development on `main` only. For each confirmed defect, trace production behavior, implement a focused fix, add regression coverage, create one complete Git tree/atomic commit, then inspect Actions for the exact SHA. Update refs only with `force:false` and `expected_sha`; never rewrite history or touch the frozen backup. Pending checks are not PASS; continue independent work while they run.
 
-## Repository state at this handoff
+## Current repository state
 
-- Current main before this CI-coverage correction: `b08ca0148203d382642506d606014da90cb8649a`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and permanently preserved.
-- Recent DNSMasq source repair: `f68a7f45297839c3c72e3c0295f04e84c3c9324c` restores the previous daemon after a failed restart only when the replacement is stopped, process absence is confirmed and generated config/ARP state is restored. DNSMasq lifecycle run `#47507996767` PASS on the checker-corrected descendant `f482c5fdc83fb30a218d2af239a6c50aa132f0e3`; the first run `#47507912166` failed only because the source checker omitted a formatting space. Exact-source XY-C1 `#47507912186` on `f68a7f4...` passed firmware input detection, Build XY-C1, TRX verification and artifact upload (L3 for that product tree).
-- Recent RAETH source repair: `b08ca0148203d382642506d606014da90cb8649a` rejects unaligned indirect-MMD byte offsets, which the page/data selector would otherwise truncate into an alias. Switch CLI regression `#47508302622` and NVRAM boundary audit `#47508302554` both completed successfully on that exact SHA. No XY-C1 run was triggered for `b08ca014...`.
-- The missing XY-C1 coverage is now the active slice: `mii_mgr.c` directly includes four production headers that were absent from the firmware workflow's explicit push-path filter: `mii_mgr.h`, `mii_mgr_indirect_policy.h`, `mii_mgr_phy_address_policy.h` and `raeth_mdio_cl45_address_policy.h`. The detector already treats unknown paths as firmware inputs; the workflow and detector regression are being updated together so header-only changes reliably trigger the target build. The detector-test file itself is in the workflow trigger list and is classified as a firmware validation checker, forcing a full build.
+- Main before this slice: `acceb5be4e0f96255ed6e53fdd14fc2aac90a592`; this Ralink enterprise own-IP validation slice is prepared against that exact parent.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only; never modify it.
+- RAETH indirect-MDIO alignment fix: `b08ca0148203d382642506d606014da90cb8649a`; Switch CLI #47508302622 and NVRAM boundary #47508302554 PASS. CI trigger coverage for its four direct MII-manager production headers was added in `c9ae8be37f2f5628cf4b763ccb2249ab8dcd9697`; exact XY-C1 run #47509104447 completed successfully on that SHA.
+- Concurrent main descendants `e0080d2806f6117400a7db08577e3f0a4ecdd51e` and `acceb5be4e0f96255ed6e53fdd14fc2aac90a592` added WAN IPv6 SIT-identity rollback and its atomic-commit regression. Exact XY-C1 #47509645220 for `e0080d...` was still in progress at last poll.
+- DNSMasq failed-start daemon restore remains validated by lifecycle #47507996767 on `f482c5fd...`; XY-C1 #47507912186 on `f68a7f4...` passed Build/TRX/artifact.
+- The current Ralink slice validates the runtime LAN address only when generating enterprise 802.1X/RADIUS driver output. Before this fix, `ralink_config_auth_snapshot_status()` merely line-checked `lan_ipaddr_t`; the Ralink driver then wrote it as `own_ip_addr` for `wpa`, `wpa2` and `radius`. It now normalizes and rejects invalid LAN IPv4 values only for those enterprise modes, preserving OPEN/shared/personal modes that do not consume the field.
 
-## Exact validation and limits
+## Validation status and limits
 
-- DNSMasq lifecycle: `#47507996767` PASS on `f482c5fd...`; exact-source XY-C1 `#47507912186` Build/TRX/artifact PASS on `f68a7f4...`.
-- RAETH exact main SHA `b08ca014...`: Switch CLI `#47508302622` PASS; NVRAM boundary `#47508302554` PASS; XY-C1 was not triggered because the four MII manager headers were missing from the path filter.
-- The current CI-coverage correction has not yet been validated. Its exact-head XY-C1 push run must complete firmware-input detection, Build XY-C1, TRX verification and artifact upload successfully before claiming L3 for the `b08ca014...` source tree.
-- Physical router/hardware L4 remains NOT VERIFIED. Host tests and a firmware artifact do not establish flashed-device behavior.
+- This Ralink source change has not yet been validated. Exact-head Ralink config regression must compile/run its GNU89/Werror/ASan/UBSan tests and source checker successfully. Exact-head XY-C1 must pass firmware input detection, Build XY-C1, TRX verification and artifact upload before L3 can be claimed.
+- Check the exact source SHA for each Actions run; do not infer that a descendant or prior artifact validates changed product source.
+- Physical router/hardware L4 remains NOT VERIFIED.
 
-## Next execution task
+## Next task
 
-1. Fetch live `main` and poll the XY-C1 Firmware Validation `push` run for the exact current handoff SHA. Confirm all four required stages (detector, Build, TRX verification, upload); inspect logs for any failure rather than treating a completed workflow alone as sufficient.
-2. Once target validation closes, continue with a distinct P1 review from the roadmap: trace a new RC/PID 1 startup-result or service lifecycle caller for a reproducible failure. DNSMasq rollback and the already-reviewed firewall restore/staging paths are closed unless new evidence appears.
-3. Keep the backup branch untouched and update this handoff only when the active source baseline, validation boundary or first next action materially changes.
+1. Fetch live `main` and poll the Ralink configuration regression plus XY-C1 Firmware Validation runs for this commit's exact SHA. Fix any first failing step on `main`; retain successful evidence separately by SHA.
+2. Continue with another distinct P1 RC/service lifecycle caller review only after these exact checks have been inspected. Do not reopen the already-corrected DNSMasq rollback or completed LAN IPv6 SIT rollback without new evidence.
+3. Keep the frozen backup untouched and update this file only when the active source baseline, exact validation state or first next task changes.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, then inspect the XY-C1 Firmware Validation `push` run whose `head_sha` equals that exact ref. Require Build XY-C1, Verify TRX output and artifact upload all PASS on that same SHA; otherwise inspect the first failing step and repair it on `main`.
+Fetch the current main ref, then inspect the Ralink config regression and XY-C1 push run whose `head_sha` exactly matches it. Require the source checker, GNU89 regression binary, firmware build, TRX verification and artifact upload to PASS on that SHA. If any stage fails, inspect its job logs and repair the failing assertion or source before moving to another issue.
 
 ## Historical note
 

@@ -487,6 +487,39 @@ test_radius_ipaddr_normalize_matches_ui_ipv4_rules(void)
 }
 
 static int
+test_lan_ipaddr_normalize_matches_ui_unicast_rules(void)
+{
+    char empty[] = "";
+    char valid[] = "192.168.1.1";
+    char leading_zeroes[] = "001.002.003.004";
+    char loopback[] = "127.0.0.1";
+    char first_a_endpoint[] = "1.0.0.0";
+    char last_a_endpoint[] = "126.255.255.255";
+    char first_c_endpoint[] = "128.0.0.0";
+    char first_a_host[] = "1.0.0.1";
+    char last_a_host[] = "126.255.255.254";
+    char first_c_host[] = "128.0.0.1";
+    char invalid_network[] = "224.0.0.1";
+
+    CHECK(ralink_config_lan_ipaddr_normalize(NULL, 16U) == EINVAL);
+    CHECK(ralink_config_lan_ipaddr_normalize(empty, sizeof(empty)) == EINVAL);
+    CHECK(ralink_config_lan_ipaddr_normalize(valid, sizeof(valid)) == 0);
+    CHECK(strcmp(valid, "192.168.1.1") == 0);
+    CHECK(ralink_config_lan_ipaddr_normalize(leading_zeroes, sizeof(leading_zeroes)) == 0);
+    CHECK(strcmp(leading_zeroes, "1.2.3.4") == 0);
+
+    CHECK(ralink_config_lan_ipaddr_normalize(loopback, sizeof(loopback)) == EINVAL);
+    CHECK(ralink_config_lan_ipaddr_normalize(first_a_endpoint, sizeof(first_a_endpoint)) == EINVAL);
+    CHECK(ralink_config_lan_ipaddr_normalize(last_a_endpoint, sizeof(last_a_endpoint)) == EINVAL);
+    CHECK(ralink_config_lan_ipaddr_normalize(first_c_endpoint, sizeof(first_c_endpoint)) == EINVAL);
+    CHECK(ralink_config_lan_ipaddr_normalize(invalid_network, sizeof(invalid_network)) == EINVAL);
+    CHECK(ralink_config_lan_ipaddr_normalize(first_a_host, sizeof(first_a_host)) == 0);
+    CHECK(ralink_config_lan_ipaddr_normalize(last_a_host, sizeof(last_a_host)) == 0);
+    CHECK(ralink_config_lan_ipaddr_normalize(first_c_host, sizeof(first_c_host)) == 0);
+    return 0;
+}
+
+static int
 test_radius_key_status_matches_ui_printable_string_rules(void)
 {
     char maximum[RALINK_CONFIG_WPA_PSK_MAX_LENGTH + 1U];
@@ -1099,6 +1132,7 @@ main(void)
     CHECK(test_ssid_snapshot_value_is_bounded_and_line_safe() == 0);
     CHECK(test_ssid_character_policy_matches_browser_ascii_and_cjk_allowlist() == 0);
     CHECK(test_radius_ipaddr_normalize_matches_ui_ipv4_rules() == 0);
+    CHECK(test_lan_ipaddr_normalize_matches_ui_unicast_rules() == 0);
     CHECK(test_radius_key_status_matches_ui_printable_string_rules() == 0);
     CHECK(test_radius_port_bounds_preserve_valid_legacy_range() == 0);
     CHECK(test_wds_peer_count_is_bounded_by_web_ui_capacity() == 0);

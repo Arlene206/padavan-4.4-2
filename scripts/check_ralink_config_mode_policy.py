@@ -17,6 +17,7 @@ WIRELESS_JS = ROOT / "trunk/user/www/n56u_ribbon_fixed/wireless.js"
 WIRELESS_2G_JS = ROOT / "trunk/user/www/n56u_ribbon_fixed/wireless_2g.js"
 RADIUS_5G_ASP = ROOT / "trunk/user/www/n56u_ribbon_fixed/Advanced_WSecurity_Content.asp"
 RADIUS_2G_ASP = ROOT / "trunk/user/www/n56u_ribbon_fixed/Advanced_WSecurity2g_Content.asp"
+LAN_ASP = ROOT / "trunk/user/www/n56u_ribbon_fixed/Advanced_LAN_Content.asp"
 WIRELESS_TEST = ROOT / "trunk/user/rc/src/tests/wireless_radio_policy.c"
 FILE_HELPER = ROOT / "trunk/user/rc/src/ralink_config_file.h"
 FILE_TEST = ROOT / "trunk/user/rc/src/tests/ralink_config_file.c"
@@ -73,6 +74,7 @@ def main() -> None:
     wireless_2g_js = WIRELESS_2G_JS.read_text(encoding="utf-8")
     radius_5g_asp = RADIUS_5G_ASP.read_text(encoding="utf-8")
     radius_2g_asp = RADIUS_2G_ASP.read_text(encoding="utf-8")
+    lan_asp = LAN_ASP.read_text(encoding="utf-8")
     wireless_test = WIRELESS_TEST.read_text(encoding="utf-8")
     file_helper = FILE_HELPER.read_text(encoding="utf-8")
     file_test = FILE_TEST.read_text(encoding="utf-8")
@@ -592,7 +594,35 @@ def main() -> None:
     assert "test_radius_key_status_matches_ui_printable_string_rules" in test
     assert "validate_string(document.form.wl_radius_key)" in radius_5g_asp
     assert "validate_string(document.form.rt_radius_key)" in radius_2g_asp
-    assert "ralink_config_line_value_status(snapshot->own_ip_addr,15U)" in auth_snapshot_compact
+    own_ip_gate = (
+        'if(status==0&&(!strcmp(snapshot->auth_mode,"wpa")||'
+        '!strcmp(snapshot->auth_mode,"wpa2")||!strcmp(snapshot->auth_mode,"radius")))'
+    )
+    own_ip_read = (
+        'ralink_config_snapshot_text(&transaction,"lan_ipaddr_t",'
+        'snapshot->own_ip_addr,sizeof(snapshot->own_ip_addr))'
+    )
+    own_ip_validate = (
+        'ralink_config_lan_ipaddr_normalize(snapshot->own_ip_addr,'
+        'sizeof(snapshot->own_ip_addr))'
+    )
+    assert own_ip_gate in auth_snapshot_compact
+    assert own_ip_read in auth_snapshot_compact
+    assert own_ip_validate in auth_snapshot_compact
+    assert auth_snapshot_compact.index(own_ip_gate) < auth_snapshot_compact.index(own_ip_read)
+    assert auth_snapshot_compact.index(own_ip_read) < auth_snapshot_compact.index(own_ip_validate)
+    assert "ralink_config_lan_ipaddr_normalize" in policy
+    assert "test_lan_ipaddr_normalize_matches_ui_unicast_rules" in test
+    lan_validator = function_body(lan_asp, "function valid_LAN_IP(")
+    for address in ("127.0.0.0", "1.0.0.0", "126.255.255.255", "128.0.0.0", "255.255.255.255"):
+        assert f'inet_network("{address}")' in lan_validator
+    lan_form = function_body(lan_asp, "function validForm(")
+    lan_form_compact = "".join(lan_form.split())
+    assert "validate_ipaddr_final(addr_obj,'lan_ipaddr')" in lan_form_compact
+    assert "valid_LAN_IP(addr_obj)" in lan_form_compact
+    ipv4_validator_compact = "".join(ipv4_validator.split())
+    assert "v=='lan_ipaddr'" in ipv4_validator_compact
+    assert "ip4[0]==255||ip4[0]==0||ip4[0]==127||ip4[0]==224" in ipv4_validator_compact
     radius_start = generator.index("// RADIUS")
     radius_end = generator.index("//WiFiTest", radius_start)
     radius_output = generator[radius_start:radius_end]

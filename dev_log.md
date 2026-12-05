@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Validate Ralink enterprise own_ip_addr against LAN IPv4 policy
+
+- The Ralink auth snapshot copied `lan_ipaddr_t` into `own_ip_addr` but only rejected line breaks/overlong text. The LAN form requires a valid dotted IPv4 address and rejects unspecified, loopback and multicast/reserved first-octet ranges; `valid_LAN_IP()` also excludes the classful range endpoints. In WPA/WPA2-Enterprise and direct RADIUS modes the generator publishes this value as the driver's `own_ip_addr`, so malformed persistent/runtime NVRAM could reach wireless driver config despite the UI checks.
+- Added a backend normalizer matching the LAN page's unicast restrictions and enabled it only for the three auth selectors that emit enterprise/802.1X own-IP configuration (`wpa`, `wpa2`, `radius`). OPEN, shared-key and personal-PSK modes no longer depend on reading an unused LAN field. Added boundary/canonicalization regressions and extended the source checker to pin the LAN page's corresponding validation contract; the Ralink workflow now watches that page.
+- No validation result is claimed yet. Require exact-head Ralink config regression and XY-C1 Build/TRX/artifact validation; hardware router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Trigger XY-C1 builds for every RAETH MII manager production header
 
 - The RAETH MII manager translation unit directly includes `mii_mgr.h`, `mii_mgr_indirect_policy.h`, `mii_mgr_phy_address_policy.h` and `raeth_mdio_cl45_address_policy.h`. The XY-C1 workflow watched `mii_mgr.c` and some adjacent policy headers, but omitted these four included production headers. Consequently, changing the indirect-MDIO alignment policy in `b08ca0148203d382642506d606014da90cb8649a` triggered its host Switch CLI regression (#47508302622 PASS) but no XY-C1 firmware run.

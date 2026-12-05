@@ -840,6 +840,27 @@ ralink_config_radius_ipaddr_normalize(char *value, size_t value_size)
 }
 
 /*
+ * Match the LAN address form's IPv4 parser and LAN-specific unicast rules.
+ * The RADIUS parser already rejects 0/8, 224/4 and 255/8; LAN addresses
+ * additionally forbid loopback and classful range endpoints.
+ */
+static inline int
+ralink_config_lan_ipaddr_normalize(char *value, size_t value_size)
+{
+    int status;
+
+    status = ralink_config_radius_ipaddr_normalize(value, value_size);
+    if (status != 0)
+        return status;
+    if (!value[0] || strncmp(value, "127.", 4U) == 0 ||
+        strcmp(value, "1.0.0.0") == 0 ||
+        strcmp(value, "126.255.255.255") == 0 ||
+        strcmp(value, "128.0.0.0") == 0)
+        return EINVAL;
+    return 0;
+}
+
+/*
  * The 2.4/5 GHz RADIUS pages validate the shared secret with validate_string:
  * printable ASCII only and no leading double quote, with a 64-byte HTML limit.
  */
