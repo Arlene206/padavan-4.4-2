@@ -98,13 +98,29 @@ test_factory_wps_pin_rejects_any_invalid_digit(void)
 static int
 test_factory_txbf_requires_complete_non_erased_calibration(void)
 {
-	static const unsigned char calibrated[4] = { 0xff, 0x00, 0xff, 0xff };
-	static const unsigned char erased[4] = { 0xff, 0xff, 0xff, 0xff };
+	static const unsigned char calibrated[EEPROM_FACTORY_TXBF_PHASE_DATA_SIZE] = {
+		0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+		0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00
+	};
+	static const unsigned char erased[EEPROM_FACTORY_TXBF_PHASE_DATA_SIZE] = {
+		0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+		0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff
+	};
+	static const unsigned char adjacent_only[EEPROM_FACTORY_TXBF_PHASE_DATA_SIZE + 1] = {
+		0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+		0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00
+	};
 
 	CHECK(eeprom_factory_txbf_should_enable(0, calibrated,
 					       sizeof(calibrated)) == 1);
 	CHECK(eeprom_factory_txbf_should_enable(0, erased,
 					       sizeof(erased)) == 0);
+	CHECK(eeprom_factory_txbf_should_enable(0, adjacent_only,
+					       EEPROM_FACTORY_TXBF_PHASE_DATA_SIZE) == 0);
+	CHECK(eeprom_factory_txbf_should_enable(0, calibrated,
+					       EEPROM_FACTORY_TXBF_PHASE_DATA_SIZE - 1) == 0);
+	CHECK(eeprom_factory_txbf_should_enable(0, calibrated,
+					       EEPROM_FACTORY_TXBF_PHASE_DATA_SIZE + 1) == 0);
 	CHECK(eeprom_factory_txbf_should_enable(1, calibrated,
 					       sizeof(calibrated)) == 0);
 	CHECK(eeprom_factory_txbf_should_enable(-1, calibrated,

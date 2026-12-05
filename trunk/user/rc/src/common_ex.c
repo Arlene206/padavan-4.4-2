@@ -511,10 +511,10 @@ get_eeprom_params(void)
 #endif
 #endif
 
-	// TXBF, not used yet
+	// TXBF, not used yet: match the MT76x2 response-phase calibration gate.
 	{
 		int txbf_enabled;
-		unsigned char txbf_para[33];
+		unsigned char txbf_para[EEPROM_FACTORY_TXBF_PHASE_DATA_SIZE];
 
 		memset(txbf_para, 0, sizeof(txbf_para));
 		i_ret = flash_mtd_read(MTD_PART_NAME_FACTORY, OFFSET_TXBF_PARA,

@@ -229,6 +229,9 @@ def main() -> None:
     assert "wps_pin[i] = 0;" not in live_body
     txbf = live_body[live_body.index("// TXBF, not used yet"):]
     assert txbf.count(r'dbg("READ TXBF PARA address: Out of scope\n");') == 2
+    assert "EEPROM_FACTORY_TXBF_PHASE_DATA_SIZE 14U" in policy
+    assert "parameter_count != EEPROM_FACTORY_TXBF_PHASE_DATA_SIZE" in policy
+    assert "unsigned char txbf_para[EEPROM_FACTORY_TXBF_PHASE_DATA_SIZE];" in txbf
     assert "eeprom_factory_txbf_should_enable" in policy
     assert txbf.count("flash_mtd_read(") == 2
     assert txbf.count("nvram_wlan_set_int_status(") == 1

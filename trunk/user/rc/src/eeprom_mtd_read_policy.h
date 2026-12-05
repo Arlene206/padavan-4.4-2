@@ -182,7 +182,13 @@ eeprom_factory_wps_pin_valid(const char *wps_pin)
 }
 
 
-/* Enable TXBF only when a complete factory read contains calibration data. */
+#define EEPROM_FACTORY_TXBF_PHASE_DATA_SIZE 14U
+
+/*
+ * Match MT76x2 ITxBFGetEEPROM(): it reads seven 16-bit response-phase words
+ * and rejects calibration only when their bitwise AND remains 0xffff. That
+ * condition is equivalent to all 14 bytes being erased (0xff).
+ */
 static inline int
 eeprom_factory_txbf_should_enable(int read_status,
 				  const unsigned char *parameters,
@@ -190,9 +196,10 @@ eeprom_factory_txbf_should_enable(int read_status,
 {
 	unsigned int i;
 
-	if (read_status != 0 || !parameters || parameter_count == 0)
+	if (read_status != 0 || !parameters ||
+	    parameter_count != EEPROM_FACTORY_TXBF_PHASE_DATA_SIZE)
 		return 0;
-	for (i = 0; i < parameter_count; ++i) {
+	for (i = 0; i < EEPROM_FACTORY_TXBF_PHASE_DATA_SIZE; ++i) {
 		if (parameters[i] != 0xff)
 			return 1;
 	}
