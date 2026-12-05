@@ -1,23 +1,23 @@
-# Current handoff — 2026-12-05 UTC (Samba metadata errno contract)
+# Current handoff — 2026-12-05 UTC (RAETH MDIO high-bit type)
 
 ## Repository state
 
-- Main source fix: `7e3622170bd93a7b102d8c7b8f2b8b0921abe8ec` guards WAN IPv6 6rd DHCP rollback against overwriting a newer NVRAM tuple. Checker boundary correction + docs: `b6dc6b876e8b64473d8384bb913e3d1d119313d1`, live on main. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
-- 6rd rollback checker #47538472969 on b6dc6b8 PASS; AI handoff documentation #47538472967 PASS; MiniUPnP UDP/NFQUEUE/select and 802.1x exact-head workflows #47538472946/#47538473047/#47538473005/#47538473033 PASS.
-- Exact 7e362 WAN DHCP callback #47538309132, WAN6 service-type #47538309122, DHCPv6 durability #47538309113, WAN route #47538309178, native route #47538309035, DHCPv6 IA #47538309169, AP/router #47538309049 and static DNS #47538309005 PASS. Process #47538309012 and HTTPD #47538309226 PASS. NVRAM audit #47538309210 completed SUCCESS. XY-C1 #47538309025 remained IN_PROGRESS at last poll: all host regressions and detector PASS; Build XY-C1 still active, TRX/artifact pending. Do not claim firmware L3 yet.
-- On 7e362, 6rd run #47538309034 failed only from a source-checker extraction delimiter. The checker-only follow-up in b6dc6b8 corrected it; the exact rerun on b6 is green.
+- Main before this slice: `66687eeec83f4004c06ae53a573f87d7e4c5fbb9`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
+- WAN IPv6 6rd rollback race fix `7e3622170bd93a7b102d8c7b8f2b8b0921abe8ec` is host/ACTIONS verified; XY-C1 run #47538309025 on that exact production SHA completed SUCCESS including Build, TRX verification and artifact upload. This establishes firmware L3 for source SHA 7e only, not physical-router L4.
+- 6rd checker boundary correction + docs `b6dc6b876e8b64473d8384bb913e3d1d119313d1` live on main; exact 6rd #47538472969 and AI handoff #47538472967 PASS; MiniUPnP UDP/NFQUEUE/select and 802.1x #47538472946/#47538473005/#47538473047/#47538473033 PASS.
+- Samba metadata errno fix `66687eeec83f4004c06ae53a573f87d7e4c5fbb9`: Samba stability #47539011257 PASS (GNU89/ASan/UBSan), Process inventory #47539011245 PASS, NVRAM audit #47539011362 PASS, AI handoff #47539011350 PASS; MiniUPnP UDP/NFQUEUE/select and 802.1x #47539011262/#47539011354/#47539011391/#47539011277 PASS. Exact XY-C1 #47539011261 was IN_PROGRESS at last poll: firmware detector PASS, Build running, TRX verification and upload pending. Do not claim 66687 firmware L3 until all three production steps pass on that SHA.
 
-## Active Samba transaction errno correction
+## Active RAETH MDIO high-bit correction
 
-- Both `samba_config_transaction_lock_acquire()` and the V1/V2 `samba_config_transaction_read_state*()` readers combined `fstat()` syscall failure with successful-but-invalid inode metadata in one condition, then used ambient `errno`. POSIX does not clear errno after successful calls, so an unrelated stale value (for example EINTR) could be reported instead of an invalid-metadata error.
-- The focused fix separates syscall failure (preserve its errno, default EIO) from metadata rejection (deterministic EINVAL). Added FIFO-lock and directory-journal fixtures that preseed errno=EINTR and require EINVAL for both journal readers, plus checker coverage.
-- Samba stability workflow compiles/runs the regression with its existing GNU89/ASan/UBSan step. Exact-head Actions for this slice have not yet been checked.
+- `mii_mgr.c` used signed-int expressions `1 << 31` and `0x1 << 31` as the MDIO busy/autoneg bit-31 mask. The controller register and data are explicitly 32-bit; converting a non-representable signed shift result relies on implementation-defined behavior.
+- Replaced all 19 bit-mask sites with shared unsigned `MDIO_BUSY_BIT (1U << 31)`; added GNU89/UBSan regression proving the exact 32-bit mask and extended the existing indirect-lock source contract to reject reintroduction of signed bit-31 shifts.
+- Exact-head Switch CLI Actions for this slice have not yet been inspected. The MIPS firmware build remains pending for the prior 66687 source.
 
 ## First actions for next session
 
-1. Verify this Samba metadata errno fix is live and inspect its exact-head Samba workflow, including stale-errno regressions.
-2. Poll XY-C1 #47538309025 for production source SHA 7e362; firmware L3 requires Build, TRX verification and artifact upload all PASS on that same SHA.
-3. Continue from a distinct caller-backed reliability defect; preserve the frozen backup and do not repeat the already-closed 6rd/Samba audits.
+1. Verify this RAETH high-bit source/test/checker commit is live and inspect exact-head Switch CLI workflow, including the timeout-policy binary and static source contract.
+2. Poll XY-C1 #47539011261 for production SHA 66687; firmware L3 requires Build, TRX verification and artifact upload all PASS on that exact SHA.
+3. Continue from a distinct, caller-backed MTK PHY or network reliability defect. Do not re-open closed Samba/6rd audits.
 
 ## Commit discipline
 

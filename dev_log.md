@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Use an unsigned 32-bit MDIO command-busy mask
+
+- The RAETH MII manager repeated `1 << 31` / `0x1 << 31` as the active-command and autoneg-polling bit mask. These are signed-int shifts whose conversion to a signed 32-bit value is implementation-defined; the hardware fields are explicitly 32-bit.
+- Centralized all 19 call sites on `MDIO_BUSY_BIT (1U << 31)` in the timeout policy header. Added a GNU89 ASan/UBSan assertion for the exact high-bit value and strengthened the existing MII source checker to enforce unsigned-mask use.
+- The Switch CLI workflow already watches `mii_mgr.c`, the timeout policy header/test and the checker. Exact-head result pending; no hardware behavior is claimed.
+
 ## 2026-12-05 UTC — Make Samba transaction metadata errors deterministic
 
 - The shared Samba transaction lock and both V1/V2 journal readers combined `fstat()` syscall failure with invalid file-type/owner/mode checks, then selected `errno` after the compound condition. Successful POSIX calls do not clear errno, so a caller's stale EINTR/EACCES could leak as the reported metadata error.

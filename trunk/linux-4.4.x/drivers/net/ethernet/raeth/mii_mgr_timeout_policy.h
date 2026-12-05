@@ -6,6 +6,8 @@
  * jiffies cannot be relied on to advance in that context. Use elapsed
  * monotonic nanoseconds supplied by ktime_get_ns() instead.
  */
+/* Bit 31 is asserted by the 32-bit MDIO controller for an active command. */
+#define MDIO_BUSY_BIT		(1U << 31)
 #define MDIO_BUSY_TIMEOUT_NS	100000000ULL
 
 static inline int

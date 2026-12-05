@@ -21,9 +21,9 @@
 void set_an_polling(u32 an_status)
 {
 	if (an_status == 1)
-		*(unsigned long *)(ESW_PHY_POLLING) |= (1 << 31);
+		*(unsigned long *)(ESW_PHY_POLLING) |= MDIO_BUSY_BIT;
 	else
-		*(unsigned long *)(ESW_PHY_POLLING) &= ~(1 << 31);
+		*(unsigned long *)(ESW_PHY_POLLING) &= ~MDIO_BUSY_BIT;
 }
 
 static u32 __mii_mgr_read_locked(u32 phy_addr, u32 phy_register,
@@ -41,7 +41,7 @@ static u32 __mii_mgr_read_locked(u32 phy_addr, u32 phy_register,
 	/* make sure previous read operation is complete */
 	while (1) {
 		/* 0 : Read/write operation complete */
-		if (!(sys_reg_read(MDIO_PHY_CONTROL_0) & (0x1 << 31))) {
+		if (!(sys_reg_read(MDIO_PHY_CONTROL_0) & MDIO_BUSY_BIT)) {
 			break;
 		} else if (mii_mgr_busy_timeout_expired(t_start_ns, ktime_get_ns())) {
 			enable_mdio(0);
@@ -55,12 +55,12 @@ static u32 __mii_mgr_read_locked(u32 phy_addr, u32 phy_register,
 	    (0x01 << 16) | (0x02 << 18) | (phy_addr << 20) | (phy_register <<
 							      25);
 	sys_reg_write(MDIO_PHY_CONTROL_0, data);
-	sys_reg_write(MDIO_PHY_CONTROL_0, (data | (1 << 31)));
+	sys_reg_write(MDIO_PHY_CONTROL_0, (data | MDIO_BUSY_BIT));
 
 	/* make sure read operation is complete */
 	t_start_ns = ktime_get_ns();
 	while (1) {
-		if (!(sys_reg_read(MDIO_PHY_CONTROL_0) & (0x1 << 31))) {
+		if (!(sys_reg_read(MDIO_PHY_CONTROL_0) & MDIO_BUSY_BIT)) {
 			status = sys_reg_read(MDIO_PHY_CONTROL_0);
 			*read_data = (u32)(status & 0x0000FFFF);
 
@@ -90,7 +90,7 @@ static u32 __mii_mgr_write_locked(u32 phy_addr, u32 phy_register,
 
 	/* make sure previous write operation is complete */
 	while (1) {
-		if (!(sys_reg_read(MDIO_PHY_CONTROL_0) & (0x1 << 31))) {
+		if (!(sys_reg_read(MDIO_PHY_CONTROL_0) & MDIO_BUSY_BIT)) {
 			break;
 		} else if (mii_mgr_busy_timeout_expired(t_start_ns, ktime_get_ns())) {
 			enable_mdio(0);
@@ -104,13 +104,13 @@ static u32 __mii_mgr_write_locked(u32 phy_addr, u32 phy_register,
 	    (0x01 << 16) | (1 << 18) | (phy_addr << 20) | (phy_register << 25) |
 	    write_data;
 	sys_reg_write(MDIO_PHY_CONTROL_0, data);
-	sys_reg_write(MDIO_PHY_CONTROL_0, (data | (1 << 31))); /*start*/
+	sys_reg_write(MDIO_PHY_CONTROL_0, (data | MDIO_BUSY_BIT)); /*start*/
 
 	t_start_ns = ktime_get_ns();
 
 	/* make sure write operation is complete */
 	while (1) {
-		if (!(sys_reg_read(MDIO_PHY_CONTROL_0) & (0x1 << 31))) {
+		if (!(sys_reg_read(MDIO_PHY_CONTROL_0) & MDIO_BUSY_BIT)) {
 			enable_mdio(0);
 			rc = 1;
 			goto out;
@@ -197,7 +197,7 @@ u32 mii_mgr_read(u32 phy_addr, u32 phy_register, u32 *read_data)
 			return 0;
 		/* Keep page-select and both data words indivisible to every MDIO user. */
 		spin_lock_irqsave(&ei_local->mdio_lock, flags);
-		an_status = (*(unsigned long *)(ESW_PHY_POLLING) & (1 << 31));
+		an_status = (*(unsigned long *)(ESW_PHY_POLLING) & MDIO_BUSY_BIT);
 		if (an_status)
 			set_an_polling(0);
 		status = mii_mgr_indirect_read(
@@ -237,7 +237,7 @@ u32 mii_mgr_write(u32 phy_addr, u32 phy_register, u32 write_data)
 			return 0;
 		/* Page-select and both data words share one bus-lock critical section. */
 		spin_lock_irqsave(&ei_local->mdio_lock, flags);
-		an_status = (*(unsigned long *)(ESW_PHY_POLLING) & (1 << 31));
+		an_status = (*(unsigned long *)(ESW_PHY_POLLING) & MDIO_BUSY_BIT);
 		if (an_status)
 			set_an_polling(0);
 		status = mii_mgr_indirect_write(
@@ -270,7 +270,7 @@ u32 mii_mgr_cl45_set_address(u32 port_num, u32 dev_addr, u32 reg_addr)
 	enable_mdio(1);
 
 	while (1) {
-		if (!(sys_reg_read(MDIO_PHY_CONTROL_0) & (0x1 << 31))) {
+		if (!(sys_reg_read(MDIO_PHY_CONTROL_0) & MDIO_BUSY_BIT)) {
 			break;
 		} else if (mii_mgr_busy_timeout_expired(t_start_ns, ktime_get_ns())) {
 			enable_mdio(0);
@@ -282,11 +282,11 @@ u32 mii_mgr_cl45_set_address(u32 port_num, u32 dev_addr, u32 reg_addr)
 	    (dev_addr << 25) | (port_num << 20) | (0x00 << 18) | (0x00 << 16) |
 	    reg_addr;
 	sys_reg_write(MDIO_PHY_CONTROL_0, data);
-	sys_reg_write(MDIO_PHY_CONTROL_0, (data | (1 << 31)));
+	sys_reg_write(MDIO_PHY_CONTROL_0, (data | MDIO_BUSY_BIT));
 
 	t_start_ns = ktime_get_ns();
 	while (1) {
-		if (!(sys_reg_read(MDIO_PHY_CONTROL_0) & (0x1 << 31))) {
+		if (!(sys_reg_read(MDIO_PHY_CONTROL_0) & MDIO_BUSY_BIT)) {
 			enable_mdio(0);
 			return 1;
 		} else if (mii_mgr_busy_timeout_expired(t_start_ns, ktime_get_ns())) {
@@ -321,7 +321,7 @@ u32 mii_mgr_read_cl45(u32 port_num, u32 dev_addr, u32 reg_addr, u32 *read_data)
 	enable_mdio(1);
 
 	while (1) {
-		if (!(sys_reg_read(MDIO_PHY_CONTROL_0) & (0x1 << 31))) {
+		if (!(sys_reg_read(MDIO_PHY_CONTROL_0) & MDIO_BUSY_BIT)) {
 			break;
 		} else if (mii_mgr_busy_timeout_expired(t_start_ns, ktime_get_ns())) {
 			enable_mdio(0);
@@ -334,10 +334,10 @@ u32 mii_mgr_read_cl45(u32 port_num, u32 dev_addr, u32 reg_addr, u32 *read_data)
 	    (dev_addr << 25) | (port_num << 20) | (0x03 << 18) | (0x00 << 16) |
 	    reg_addr;
 	sys_reg_write(MDIO_PHY_CONTROL_0, data);
-	sys_reg_write(MDIO_PHY_CONTROL_0, (data | (1 << 31)));
+	sys_reg_write(MDIO_PHY_CONTROL_0, (data | MDIO_BUSY_BIT));
 	t_start_ns = ktime_get_ns();
 	while (1) {
-		if (!(sys_reg_read(MDIO_PHY_CONTROL_0) & (0x1 << 31))) {
+		if (!(sys_reg_read(MDIO_PHY_CONTROL_0) & MDIO_BUSY_BIT)) {
 			*read_data =
 			    (sys_reg_read(MDIO_PHY_CONTROL_0) & 0x0000FFFF);
 			enable_mdio(0);
@@ -379,7 +379,7 @@ u32 mii_mgr_write_cl45(u32 port_num, u32 dev_addr, u32 reg_addr, u32 write_data)
 
 	enable_mdio(1);
 	while (1) {
-		if (!(sys_reg_read(MDIO_PHY_CONTROL_0) & (0x1 << 31))) {
+		if (!(sys_reg_read(MDIO_PHY_CONTROL_0) & MDIO_BUSY_BIT)) {
 			break;
 		} else if (mii_mgr_busy_timeout_expired(t_start_ns, ktime_get_ns())) {
 			enable_mdio(0);
@@ -393,12 +393,12 @@ u32 mii_mgr_write_cl45(u32 port_num, u32 dev_addr, u32 reg_addr, u32 write_data)
 	    (dev_addr << 25) | (port_num << 20) | (0x01 << 18) | (0x00 << 16) |
 	    write_data;
 	sys_reg_write(MDIO_PHY_CONTROL_0, data);
-	sys_reg_write(MDIO_PHY_CONTROL_0, (data | (1 << 31)));
+	sys_reg_write(MDIO_PHY_CONTROL_0, (data | MDIO_BUSY_BIT));
 
 	t_start_ns = ktime_get_ns();
 
 	while (1) {
-		if (!(sys_reg_read(MDIO_PHY_CONTROL_0) & (0x1 << 31))) {
+		if (!(sys_reg_read(MDIO_PHY_CONTROL_0) & MDIO_BUSY_BIT)) {
 			enable_mdio(0);
 			rc = 1;
 			goto out;

@@ -8,6 +8,8 @@ RAETH = ROOT / "trunk/linux-4.4.x/drivers/net/ethernet/raeth"
 SOURCE = (RAETH / "mii_mgr.c").read_text()
 POLICY = (RAETH / "mii_mgr_indirect_policy.h").read_text()
 TEST = (RAETH / "tests/mii_mgr_indirect_policy.c").read_text()
+TIMEOUT_POLICY = (RAETH / "mii_mgr_timeout_policy.h").read_text()
+TIMEOUT_TEST = (RAETH / "tests/mii_mgr_timeout_policy.c").read_text()
 PHY_ADDRESS_POLICY = (RAETH / "mii_mgr_phy_address_policy.h").read_text()
 PHY_ADDRESS_TEST = (RAETH / "tests/mii_mgr_phy_address_policy.c").read_text()
 WORKFLOW = (ROOT / ".github/workflows/switch-cli-stability.yml").read_text()
@@ -28,6 +30,12 @@ def function_body(source: str, signature: str) -> str:
 
 
 assert '#include "mii_mgr_indirect_policy.h"' in SOURCE
+assert "#define MDIO_BUSY_BIT" in TIMEOUT_POLICY
+assert "(1U << 31)" in TIMEOUT_POLICY
+assert SOURCE.count("MDIO_BUSY_BIT") == 19
+assert not __import__("re").search(r"\\b(?:1|0x0*1)\\s*<<\\s*31\\b", SOURCE)
+assert "test_mdio_busy_bit_is_unsigned_32_bit_mask" in TIMEOUT_TEST
+assert "test_mdio_busy_bit_is_unsigned_32_bit_mask();" in TIMEOUT_TEST
 
 read_locked = function_body(SOURCE, "static u32 __mii_mgr_read_locked(")
 write_locked = function_body(SOURCE, "static u32 __mii_mgr_write_locked(")
