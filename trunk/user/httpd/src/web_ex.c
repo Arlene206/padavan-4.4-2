@@ -5638,28 +5638,116 @@ ej_bandwidth(int eid, webs_t wp, int argc, char **argv)
 static int
 ej_backup_nvram(int eid, webs_t wp, int argc, char **argv)
 {
-	char *list, *p, *k;
-	const char *v;
+	struct httpd_nvram_backup_entry {
+		const char *name;
+		char *value;
+	};
+	struct httpd_nvram_backup_entry *entries = NULL;
+	char *list = NULL, *p, *k, *value = NULL, *http_id = NULL;
+	const char *failed_key = NULL;
+	size_t capacity = 1, count = 0, index;
+	int read_result, saved_errno, status = 0;
 
-	if (argc != 1 || !argv || !argv[0] || !(list = strdup(argv[0])))
+	if (argc != 1 || !argv || !argv[0])
 		return 0;
 
-	websWrite(wp, "\nnvram = {\n");
+	list = strdup(argv[0]);
+	if (!list)
+		return -1;
+	for (index = 0; argv[0][index] != '\0'; index++) {
+		if (argv[0][index] == ',')
+			capacity++;
+	}
+	if (capacity > ((size_t)-1) / sizeof(*entries)) {
+		status = EOVERFLOW;
+		goto fail;
+	}
+	entries = calloc(capacity, sizeof(*entries));
+	if (!entries) {
+		status = errno > 0 ? errno : ENOMEM;
+		goto fail;
+	}
+
+	/*
+	 * Read and snapshot every requested value before emitting any JavaScript.
+	 * nvram_safe_get() conflates a missing key with a backend read failure;
+	 * using it here can silently generate a partial, destructive config backup.
+	 */
 	p = list;
 	while ((k = strsep(&p, ",")) != NULL) {
 		if (!is_valid_js_identifier(k))
 			continue;
-		v = nvram_safe_get(k);
-		websWrite(wp, "\t%s: ", k);
-		write_js_string(wp, v);
+
+		errno = 0;
+		read_result = nvram_get_checked(k, &value);
+		saved_errno = errno;
+		status = httpd_nvram_read_status(read_result, saved_errno);
+		if (status != 0 || (read_result == 1 && !value)) {
+			if (status == 0)
+				status = EIO;
+			failed_key = k;
+			goto fail;
+		}
+
+		entries[count].name = k;
+		entries[count].value = strdup(read_result == 1 ? value : "");
+		if (!entries[count].value) {
+			status = errno > 0 ? errno : ENOMEM;
+			failed_key = k;
+			goto fail;
+		}
+		count++;
+	}
+
+	errno = 0;
+	read_result = nvram_get_checked("http_id", &value);
+	saved_errno = errno;
+	status = httpd_nvram_read_status(read_result, saved_errno);
+	if (status != 0 || (read_result == 1 && !value)) {
+		if (status == 0)
+			status = EIO;
+		failed_key = "http_id";
+		goto fail;
+	}
+	http_id = strdup(read_result == 1 ? value : "");
+	if (!http_id) {
+		status = errno > 0 ? errno : ENOMEM;
+		failed_key = "http_id";
+		goto fail;
+	}
+
+	websWrite(wp, "\nnvram = {\n");
+	for (index = 0; index < count; index++) {
+		websWrite(wp, "\t%s: ", entries[index].name);
+		write_js_string(wp, entries[index].value);
 		websWrite(wp, ",\n");
 	}
-	free(list);
 	websWrite(wp, "\thttp_id: ");
-	write_js_string(wp, nvram_safe_get("http_id"));
+	write_js_string(wp, http_id);
 	websWrite(wp, "};\n");
 
+	free(http_id);
+	for (index = 0; index < count; index++)
+		free(entries[index].value);
+	free(entries);
+	free(list);
 	return 0;
+
+fail:
+	if (status == 0)
+		status = EIO;
+	errno = status;
+	logmessage("HTTPD",
+		   "NVRAM backup aborted before output for %s (status=%d)",
+		   failed_key ? failed_key : "(allocation)", status);
+	free(http_id);
+	if (entries) {
+		for (index = 0; index < capacity; index++)
+			free(entries[index].value);
+	}
+	free(entries);
+	free(list);
+	return -1;
 }
 #if !defined (USE_USB_SUPPORT)
 static int
