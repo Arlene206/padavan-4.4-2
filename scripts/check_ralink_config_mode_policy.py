@@ -12,6 +12,8 @@ TEST = ROOT / "trunk/user/rc/src/tests/ralink_config_mode_policy.c"
 STATE_JS = ROOT / "trunk/user/www/n56u_ribbon_fixed/state.js"
 WIRELESS_JS = ROOT / "trunk/user/www/n56u_ribbon_fixed/wireless.js"
 WIRELESS_2G_JS = ROOT / "trunk/user/www/n56u_ribbon_fixed/wireless_2g.js"
+RADIUS_5G_ASP = ROOT / "trunk/user/www/n56u_ribbon_fixed/Advanced_WSecurity_Content.asp"
+RADIUS_2G_ASP = ROOT / "trunk/user/www/n56u_ribbon_fixed/Advanced_WSecurity2g_Content.asp"
 WIRELESS_TEST = ROOT / "trunk/user/rc/src/tests/wireless_radio_policy.c"
 FILE_HELPER = ROOT / "trunk/user/rc/src/ralink_config_file.h"
 FILE_TEST = ROOT / "trunk/user/rc/src/tests/ralink_config_file.c"
@@ -64,6 +66,8 @@ def main() -> None:
     state_js = STATE_JS.read_text(encoding="utf-8")
     wireless_js = WIRELESS_JS.read_text(encoding="utf-8")
     wireless_2g_js = WIRELESS_2G_JS.read_text(encoding="utf-8")
+    radius_5g_asp = RADIUS_5G_ASP.read_text(encoding="utf-8")
+    radius_2g_asp = RADIUS_2G_ASP.read_text(encoding="utf-8")
     wireless_test = WIRELESS_TEST.read_text(encoding="utf-8")
     file_helper = FILE_HELPER.read_text(encoding="utf-8")
     file_test = FILE_TEST.read_text(encoding="utf-8")
@@ -551,7 +555,11 @@ def main() -> None:
 
     assert "ralink_config_line_value_status(snapshot->radius_ipaddr,15U)" in auth_snapshot_compact
     assert "ralink_config_radius_port_status(snapshot->radius_port)" in auth_snapshot_compact
-    assert "ralink_config_line_value_status(snapshot->radius_key,RALINK_CONFIG_WPA_PSK_MAX_LENGTH)" in auth_snapshot_compact
+    assert "ralink_config_radius_key_status(snapshot->radius_key)" in auth_snapshot_compact
+    assert "ralink_config_radius_key_status" in policy
+    assert "test_radius_key_status_matches_ui_printable_string_rules" in test
+    assert "validate_string(document.form.wl_radius_key)" in radius_5g_asp
+    assert "validate_string(document.form.rt_radius_key)" in radius_2g_asp
     assert "ralink_config_line_value_status(snapshot->own_ip_addr,15U)" in auth_snapshot_compact
     radius_start = generator.index("// RADIUS")
     radius_end = generator.index("//WiFiTest", radius_start)

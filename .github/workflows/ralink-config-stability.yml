@@ -15,6 +15,8 @@ on:
       - "trunk/user/www/n56u_ribbon_fixed/state.js"
       - "trunk/user/www/n56u_ribbon_fixed/wireless.js"
       - "trunk/user/www/n56u_ribbon_fixed/wireless_2g.js"
+      - "trunk/user/www/n56u_ribbon_fixed/Advanced_WSecurity_Content.asp"
+      - "trunk/user/www/n56u_ribbon_fixed/Advanced_WSecurity2g_Content.asp"
   pull_request:
     branches: [main]
     paths:
@@ -29,6 +31,8 @@ on:
       - "trunk/user/www/n56u_ribbon_fixed/state.js"
       - "trunk/user/www/n56u_ribbon_fixed/wireless.js"
       - "trunk/user/www/n56u_ribbon_fixed/wireless_2g.js"
+      - "trunk/user/www/n56u_ribbon_fixed/Advanced_WSecurity_Content.asp"
+      - "trunk/user/www/n56u_ribbon_fixed/Advanced_WSecurity2g_Content.asp"
 
 permissions:
   contents: read

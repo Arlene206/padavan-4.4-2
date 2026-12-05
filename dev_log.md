@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Match RADIUS shared-secret validation to both security pages
+
+- Both 2.4 GHz and 5 GHz RADIUS security pages call `validate_string()` for the shared secret and cap the input at 64 bytes. The Ralink generator previously enforced only line breaks and the byte limit, allowing leading quotes, tabs, other controls and non-ASCII bytes to reach `RADIUS_KeyN` output.
+- Added a dedicated backend validator matching the UI's printable-ASCII/leading-quote contract without changing generic line-value handling. Added regressions for empty/space values, embedded quote, leading quote, tabs, line breaks, high-bit bytes and the 64-byte boundary.
+- The source checker now pins both security-page validators and the workflow watches both pages. Exact-head Ralink and firmware validation are pending; hardware/router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Correct WEP leading-quote regression fixture
 
 - The first exact-head WEP validation (#47499237747) passed the primary Ralink publication regression but failed compilation of the MII policy test: the C string literal for a leading-quote key was over-escaped and terminated early.

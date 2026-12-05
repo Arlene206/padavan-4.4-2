@@ -421,6 +421,42 @@ test_ssid_snapshot_value_is_bounded_and_line_safe(void)
 }
 
 static int
+test_radius_key_status_matches_ui_printable_string_rules(void)
+{
+    char maximum[RALINK_CONFIG_WPA_PSK_MAX_LENGTH + 1U];
+    char oversized[RALINK_CONFIG_WPA_PSK_MAX_LENGTH + 2U];
+    char embedded_quote[] = "shared\\"secret";
+    char leading_quote[] = {'"', 's', 'e', 'c', 'r', 'e', 't', '\\0'};
+    char tab_value[] = "shared\\tsecret";
+    char newline_value[] = "shared\\nsecret";
+    char carriage_return[] = "radius\\rkey";
+    char high_bit[] = {'s', 'h', 'a', 'r', 'e', 'd', (char)0x80, '\\0'};
+    size_t i;
+
+    CHECK(ralink_config_radius_key_status(NULL) == EINVAL);
+    CHECK(ralink_config_radius_key_status("") == 0);
+    CHECK(ralink_config_radius_key_status("                ") == 0);
+    CHECK(ralink_config_radius_key_status("shared-secret") == 0);
+    CHECK(ralink_config_radius_key_status(embedded_quote) == 0);
+    CHECK(ralink_config_radius_key_status(leading_quote) == EINVAL);
+    CHECK(ralink_config_radius_key_status(tab_value) == EINVAL);
+    CHECK(ralink_config_radius_key_status(newline_value) == EINVAL);
+    CHECK(ralink_config_radius_key_status(carriage_return) == EINVAL);
+    CHECK(ralink_config_radius_key_status(high_bit) == EINVAL);
+
+    for (i = 0; i < RALINK_CONFIG_WPA_PSK_MAX_LENGTH; ++i)
+        maximum[i] = 'R';
+    maximum[RALINK_CONFIG_WPA_PSK_MAX_LENGTH] = '\\0';
+    CHECK(ralink_config_radius_key_status(maximum) == 0);
+
+    for (i = 0; i < RALINK_CONFIG_WPA_PSK_MAX_LENGTH + 1U; ++i)
+        oversized[i] = 'R';
+    oversized[RALINK_CONFIG_WPA_PSK_MAX_LENGTH + 1U] = '\\0';
+    CHECK(ralink_config_radius_key_status(oversized) == ENAMETOOLONG);
+    return 0;
+}
+
+static int
 test_radius_port_bounds_preserve_valid_legacy_range(void)
 {
     CHECK(ralink_config_radius_port_status(0) == 0);
@@ -995,6 +1031,7 @@ main(void)
     CHECK(test_wep_key_auth_status_matches_both_band_ui_rules() == 0);
     CHECK(test_wep_key_snapshot_value_is_bounded_and_line_safe() == 0);
     CHECK(test_ssid_snapshot_value_is_bounded_and_line_safe() == 0);
+    CHECK(test_radius_key_status_matches_ui_printable_string_rules() == 0);
     CHECK(test_radius_port_bounds_preserve_valid_legacy_range() == 0);
     CHECK(test_wds_peer_count_is_bounded_by_web_ui_capacity() == 0);
     CHECK(test_wireless_mode_selectors_are_bounded() == 0);

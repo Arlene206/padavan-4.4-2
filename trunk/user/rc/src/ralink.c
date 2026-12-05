@@ -1527,8 +1527,7 @@ ralink_config_auth_snapshot_status(int is_aband,
 			&transaction, is_aband ? "wl_radius_key" : "rt_radius_key",
 			snapshot->radius_key, sizeof(snapshot->radius_key));
 	if (status == 0)
-		status = ralink_config_line_value_status(
-			snapshot->radius_key, RALINK_CONFIG_WPA_PSK_MAX_LENGTH);
+		status = ralink_config_radius_key_status(snapshot->radius_key);
 	if (status == 0)
 		status = ralink_config_snapshot_text(
 			&transaction, "lan_ipaddr_t",

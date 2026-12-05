@@ -720,6 +720,34 @@ ralink_config_radius_port_status(int port)
 }
 
 /*
+ * The 2.4/5 GHz RADIUS pages validate the shared secret with validate_string:
+ * printable ASCII only and no leading double quote, with a 64-byte HTML limit.
+ */
+static inline int
+ralink_config_radius_key_status(const char *value)
+{
+    size_t length, i;
+    unsigned char character;
+    int status;
+
+    status = ralink_config_line_value_status(
+        value, RALINK_CONFIG_WPA_PSK_MAX_LENGTH);
+    if (status != 0)
+        return status;
+
+    length = strlen(value);
+    if (length != 0U && value[0] == '"')
+        return EINVAL;
+
+    for (i = 0; i < length; ++i) {
+        character = (unsigned char)value[i];
+        if (character < ' ' || character > '~')
+            return EINVAL;
+    }
+    return 0;
+}
+
+/*
  * Factory WPS PINs may be four or eight decimal digits. Eight-digit values
  * must pass the WPS checksum; empty retains the disabled/unconfigured state.
  */
