@@ -2032,11 +2032,15 @@ static int fe_int_enable(struct net_device *dev)
 			ei_local->irq_requested |= RAETH_IRQ_REQ_IRQ1;
 		if (!err2)
 			ei_local->irq_requested |= RAETH_IRQ_REQ_IRQ2;
-		if ((ei_local->features & FE_INT_NAPI_RX_ONLY) &&
-		    (ei_local->features & (FE_RSS_4RING | FE_RSS_2RING)) &&
-		    !err3)
-			ei_local->irq_requested |= RAETH_IRQ_REQ_IRQ3;
 	}
+	if (raeth_irq3_was_requested(
+		    !!(ei_local->features & FE_IRQ_SEPARATE),
+		    !!(ei_local->features & FE_INT_NAPI),
+		    !!(ei_local->features & FE_INT_NAPI_TX_RX),
+		    !!(ei_local->features & FE_INT_NAPI_RX_ONLY),
+		    !!(ei_local->features & (FE_RSS_4RING | FE_RSS_2RING)),
+		    err3))
+		ei_local->irq_requested |= RAETH_IRQ_REQ_IRQ3;
 
 	err = err0 ? err0 : (err1 ? err1 : (err2 ? err2 : err3));
 	if (err)

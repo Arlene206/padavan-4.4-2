@@ -103,6 +103,18 @@ def main() -> None:
         "else if (ei_local->architecture & RAETH_ESW)"
     )
 
+    irq_enable_start = source.index("static int fe_int_enable(")
+    irq_enable_end = source.index("\nstatic int fe_int_disable(", irq_enable_start)
+    irq_enable = source[irq_enable_start:irq_enable_end]
+    tracking_start = irq_enable.index("if (!err0)")
+    tracking_end = irq_enable.index("err = err0", tracking_start)
+    irq_tracking = irq_enable[tracking_start:tracking_end]
+    assert "raeth_irq3_was_requested(" in irq_tracking
+    assert "FE_INT_NAPI_TX_RX" in irq_tracking
+    assert "FE_INT_NAPI_RX_ONLY" in irq_tracking
+    assert "FE_IRQ_SEPARATE" in irq_tracking
+    assert "FE_RSS_4RING | FE_RSS_2RING" in irq_tracking
+
     print("RAETH helper definitions are unique and return types match the source contract: PASS")
 
 

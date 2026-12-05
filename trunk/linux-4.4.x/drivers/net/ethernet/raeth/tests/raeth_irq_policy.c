@@ -34,6 +34,20 @@ static void test_platform_irq_errors_are_propagated_without_wrapping(void)
 	assert(resolved == 0xfeedU);
 }
 
+static void test_irq3_tracking_matches_request_branch(void)
+{
+	/* The RX-only RSS branch is the only path that requests irq3. */
+	assert(raeth_irq3_was_requested(1, 1, 0, 1, 1, 0));
+
+	/* fe_int_enable() prefers TX/RX even when RX-only is also set. */
+	assert(!raeth_irq3_was_requested(1, 1, 1, 1, 1, 0));
+	assert(!raeth_irq3_was_requested(1, 0, 0, 1, 1, 0));
+	assert(!raeth_irq3_was_requested(0, 1, 0, 1, 1, 0));
+	assert(!raeth_irq3_was_requested(1, 1, 0, 0, 1, 0));
+	assert(!raeth_irq3_was_requested(1, 1, 0, 1, 0, 0));
+	assert(!raeth_irq3_was_requested(1, 1, 0, 1, 1, -EIO));
+}
+
 static void test_null_output_is_rejected(void)
 {
 	unsigned int resolved = 0xfeedU;
@@ -46,6 +60,7 @@ int main(void)
 {
 	test_valid_irq_numbers_are_preserved();
 	test_platform_irq_errors_are_propagated_without_wrapping();
+	test_irq3_tracking_matches_request_branch();
 	test_null_output_is_rejected();
 	puts("RAETH platform IRQ errors propagate before unsigned conversion: PASS");
 	return 0;
