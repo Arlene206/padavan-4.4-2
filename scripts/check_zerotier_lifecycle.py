@@ -151,8 +151,8 @@ identity_cmdline = process_matches_body.index('"$zt_match_cmdline"')
 identity_middle_stat = process_matches_body.index(
         'zt_match_start_after=$(zerotier_read_process_start_time'
 )
-identity_final_exe = process_matches_body.index('zt_match_exe_final=$(readlink')
 identity_final_cmdline = process_matches_body.index('zt_match_cmdline_final=$(tr')
+identity_final_exe = process_matches_body.index('zt_match_exe_verified=$(readlink')
 identity_final_stat = process_matches_body.rindex(
         'zerotier_read_process_start_time "$zt_match_pid"'
 )
@@ -160,7 +160,7 @@ require('field[1] !~ /^[RSDZTtXxKWPI]$/' in process_start_time_body and
         'field[20] !~ /^[0-9]+$/' in process_start_time_body and
         process_matches_body.count('zerotier_read_process_start_time "$zt_match_pid"') == 3 and
         identity_initial_stat < identity_exe < identity_cmdline < identity_middle_stat <
-        identity_final_exe < identity_final_cmdline < identity_final_stat and
+        identity_final_cmdline < identity_final_exe < identity_final_stat and
         '[ "$zt_match_start_after" = "$zt_match_start_before" ] || return 2' in process_matches_body and
         '[ "$zt_match_exe_final" = "$zt_match_exe" ] || return 2' in process_matches_body and
         '[ "$zt_match_cmdline_final" = "$zt_match_cmdline_text" ] || return 2' in process_matches_body and
@@ -176,7 +176,8 @@ require('field[1] !~ /^[RSDZTtXxKWPI]$/' in process_start_time_body and
         "Recycle a PID during signal-time executable lookup" in test and
         "reused PID received TERM or KILL" in test and
         "execve preserves PID/start_time" in test and
-        "for TEST_EXEC_MODE in executable argv" in test and
+        "for TEST_EXEC_MODE in executable argv executable-same-argv" in test and
+        "same-argv executable-only replacement was not injected" in test and
         "post-snapshot $TEST_EXEC_MODE change was signalled" in test,
         "process identity must reject mixed pre/post procfs observations and embedded-newline argv spoofing")
 require('"$ZT_PROC_ROOT"/[0-9]*' in process_pids_body and
