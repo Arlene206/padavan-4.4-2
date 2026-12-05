@@ -279,7 +279,10 @@ require("int" + chr(10) + "vpns_route_to_remote_lan(" in vpn and
         "VPN remote-LAN helper must expose operation status")
 vpn_remote_route=body(vpn,"vpns_route_to_remote_lan(const char *cname, char *ifname, char *gw, int add)")
 ordered(vpn_remote_route,[
-    "if (!cname || !cname[0] || !ifname || !ifname[0]",
+    "if (!ifname || !ifname[0])",
+    "vpn_server_route_acl_peer_lookup_status(cname)",
+    "if (peer_lookup_status < 0)",
+    "if (peer_lookup_status == 0)",
     "vpn_server_read_route_acl_snapshot(&snapshot)",
     "route_add(ifname, 0,",
     "route_del(ifname, 0,",
