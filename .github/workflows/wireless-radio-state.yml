@@ -138,7 +138,7 @@ jobs:
               assert f'wireless_nvram_get_int_status("{key}", &i_mode_x)' in body
 
           assert "test_wireless_radio_mode_x_status" in tests
-          assert "wireless_radio_mode_x_status(INT_MIN)" in tests
+          assert "wireless_radio_mode_x_status(-1)" in tests
           assert "wireless_radio_mode_x_resolve(0, INT_MIN, &resolved_mode)" in tests
           assert "wireless_radio_mode_x_resolve(0, INT_MAX, &resolved_mode)" in tests
           assert "resolved_mode != 0" in tests
