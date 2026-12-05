@@ -117,13 +117,19 @@ if [ "${TEST_APPEAR_ON_PIDOF_CALL:-0}" -gt 0 ]; then
 fi
 case "$(cat "$TEST_STATE")" in
 	running)
-		if [ -s "$TEST_DAEMON_PID" ]; then
-			ddnsto_mock_pid=$(cat "$TEST_DAEMON_PID")
+		if [ "${TEST_MULTI_PID:-0}" = 1 ]; then
+			ddnsto_test_write_proc_stat 12345
+			ddnsto_test_write_proc_stat 12346
+			printf '%s\n' "12345 12346"
 		else
-			ddnsto_mock_pid=12345
+			if [ -s "$TEST_DAEMON_PID" ]; then
+				ddnsto_mock_pid=$(cat "$TEST_DAEMON_PID")
+			else
+				ddnsto_mock_pid=12345
+			fi
+			ddnsto_test_write_proc_stat "$ddnsto_mock_pid"
+			printf '%s\n' "$ddnsto_mock_pid"
 		fi
-		ddnsto_test_write_proc_stat "$ddnsto_mock_pid"
-		printf '%s\n' "$ddnsto_mock_pid"
 		exit 0
 		;;
 	error|unknown) exit 2 ;;
@@ -423,6 +429,25 @@ unset TEST_REUSE_PID_ON_CALL
 [ ! -s "$TEST_LOG" ] || fail "same PID with a different kernel start time was signalled"
 [ "$(cat "$TEST_PROC_START_TIME_FILE")" = 200 ] || fail "PID reuse injection did not run"
 echo "DDNSTO PID reuse between process snapshots is not signalled: PASS"
+# Multiple PIDs must stay as clean (pid, start-time) records in the snapshot.
+: > "$TEST_LOG"
+: > "$TEST_PIDOF_CALLS"
+: > "$TEST_DAEMON_PID"
+: > "$TEST_PROC_PIDS_FILE"
+printf '100\n' > "$TEST_PROC_START_TIME_FILE"
+echo running > "$TEST_STATE"
+TEST_MULTI_PID=1
+export TEST_MULTI_PID
+ddnsto_signal_validated_processes TERM || fail "multi-PID signal snapshot was rejected"
+unset TEST_MULTI_PID
+[ "$(cat "$TEST_LOG")" = "$(printf '%s\n' '-TERM 12345' '-TERM 12346')" ] ||
+	fail "multi-PID snapshot did not preserve both original PID/start-time records"
+echo stopped > "$TEST_STATE"
+if ddnsto_process_state; then fail "multi-PID fixture remained running after cleanup"; else
+	multi_cleanup_status=$?
+fi
+[ "$multi_cleanup_status" -eq 1 ] || fail "multi-PID fixture cleanup did not confirm ABSENT"
+echo "DDNSTO multi-PID snapshots preserve every PID/start-time record: PASS"
 
 # Process inventory errors and malformed PID lists are UNKNOWN, never ABSENT.
 for unknown_state in error malformed empty-success inconsistent; do

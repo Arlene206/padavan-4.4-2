@@ -122,8 +122,12 @@ ddnsto_process_state() {
 				ddnsto_actual_exe=$(stat -L -c '%d:%i' "/proc/$ddnsto_process_pid/exe" 2>/dev/null) || return 2
 				[ "$ddnsto_actual_exe" = "$ddnsto_expected_exe" ] || return 2
 				ddnsto_validated_pids="${ddnsto_validated_pids}${ddnsto_validated_pids:+ }$ddnsto_process_pid"
-				ddnsto_validated_snapshot="${ddnsto_validated_snapshot}${ddnsto_validated_snapshot:+
-				}$ddnsto_process_pid $ddnsto_actual_start"
+				if [ -n "$ddnsto_validated_snapshot" ]; then
+					ddnsto_validated_snapshot="$ddnsto_validated_snapshot
+$ddnsto_process_pid $ddnsto_actual_start"
+				else
+					ddnsto_validated_snapshot="$ddnsto_process_pid $ddnsto_actual_start"
+				fi
 				ddnsto_process_count=$((ddnsto_process_count + 1))
 			done
 			[ "$ddnsto_process_count" -gt 0 ] || return 2
