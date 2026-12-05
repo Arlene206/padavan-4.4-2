@@ -4910,7 +4910,6 @@ start_firewall_ex_locked(void)
 	char logaccept[16], logdrop[16];
 	int is_fw_log_accept = 0, is_fw_log_drop = 0, is_fw_log_both = 0;
 	char wan_if[16], man_if[16], lan_if[16];
-	const char *wan_if_value;
 	char wan_ip[16], man_ip[16], lan_ip[16], lan_net[24] = {0};
 	char lan_netmask[16] = {0};
 	char dmz_ip[16] = {0};
@@ -4967,14 +4966,21 @@ start_firewall_ex_locked(void)
 		return EINVAL;
 	}
 
-	wan_if_value = get_wan_unit_value(unit, "ifname_t");
-	if (wan_if_value && *wan_if_value) {
-		if (!firewall_interface_name_is_safe(wan_if_value)) {
+	status = get_wan_unit_value_copy_status(
+		unit, "ifname_t", wan_if, sizeof(wan_if));
+	if (status != 0) {
+		logmessage(LOGNAME,
+			   "Cannot read WAN interface for firewall rebuild (status=%d)",
+			   status);
+		errno = status;
+		return status;
+	}
+	if (wan_if[0]) {
+		if (!firewall_interface_name_is_safe(wan_if)) {
 			logmessage(LOGNAME, "Unsafe WAN interface token; refusing firewall rebuild");
 			errno = EINVAL;
 			return EINVAL;
 		}
-		snprintf(wan_if, sizeof(wan_if), "%s", wan_if_value);
 	} else {
 		status = get_wan_ifname(wan_if);
 		if (status != 0) {

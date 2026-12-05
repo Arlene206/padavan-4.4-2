@@ -1,3 +1,13 @@
+## 2026-12-05 UTC — Fail closed on unreadable runtime WAN interface in firewall setup
+
+- Parent main SHA: `1a4a006cf1ad22d391e83c668bed49e13560330b`.
+- Caller review found one remaining lossy interface selector in `start_firewall_ex_locked()`: `get_wan_unit_value(unit, "ifname_t")` uses `nvram_safe_get()`. A backend failure became an empty string and took the same fallback path as a genuinely absent runtime interface, which can select the configured management interface instead of the active runtime interface.
+- Replaced it with `get_wan_unit_value_copy_status()`. Backend/close and overlong-value errors now abort firewall rebuild; a genuinely absent/empty key still uses the established checked `get_wan_ifname()` fallback. The checked copy also prevents truncating a long interface token into a different name.
+- Extended the Firewall Startup exact-source integration regression to require the checked `ifname_t` snapshot and prohibit the lossy getter. The underlying checked-copy helper's missing/error/truncation behavior is covered by the WAN NVRAM policy tests in the WAN route workflow.
+- Validation before this follow-up: firewall protocol + PPPoE selector Firewall Startup #47474105869 PASS, WAN route #47474105913 PASS and AI handoff #47474105985 PASS on `1a4a006cf1ad22d391e83c668bed49e13560330b`; XY-C1 #47474105924 was in Build at last poll, TRX/artifact pending. This change requires fresh exact-head Firewall Startup, WAN route and XY-C1 gates. Hardware/router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Check PPPoE manual-interface selector before firewall rule generation
 
 - Parent main SHA: `34bb4f260b52d299d8de8b8a8c194bdc4f0d78a8`.
