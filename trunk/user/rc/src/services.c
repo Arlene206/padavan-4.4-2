@@ -2359,13 +2359,18 @@ int start_wireguard(void){
 }
 
 int restart_wireguard(void){
-	int stop_status = stop_wireguard();
+	int wireguard_enable;
+	int config_status = service_enabled_mode_status(
+		"WireGuard", "wireguard_enable", &wireguard_enable);
 
-	if (stop_status != 0) {
-		logmessage(LOGNAME, "wireguard restart aborted because stop failed");
-		return stop_status;
-	}
-	return start_wireguard();
+	/* Never tear down a healthy tunnel when the enable selector is UNKNOWN. */
+	if (config_status != 0)
+		return config_status;
+	if (wireguard_enable != 1)
+		return stop_wireguard();
+
+	/* One launcher lock covers both teardown and startup as a single action. */
+	return eval("/usr/bin/wireguard.sh","restart");
 }
 #endif
 

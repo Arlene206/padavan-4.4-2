@@ -34,6 +34,12 @@ def main() -> None:
         "int start_wireguard(void){",
         "\nint restart_wireguard(void){",
     )
+    restart_wrapper = region(
+        source,
+        "int restart_wireguard(void){",
+        "\n#endif",
+    )
+    launcher = (ROOT / "trunk/user/wireguard/wireguard.sh").read_text()
 
     require("#if defined(APP_WIREGUARD)" in boot and
             "int wireguard_start_status = start_wireguard();" in boot,
@@ -47,8 +53,21 @@ def main() -> None:
             "if (wireguard_enable != 1)" in wrapper and
             'return eval("/usr/bin/wireguard.sh","start");' in wrapper,
             "WireGuard boot must preserve checked enable gating and launcher status")
+    require('"WireGuard", "wireguard_enable", &wireguard_enable' in restart_wrapper and
+            "if (config_status != 0)" in restart_wrapper and
+            "if (wireguard_enable != 1)" in restart_wrapper and
+            "return stop_wireguard();" in restart_wrapper and
+            'return eval("/usr/bin/wireguard.sh","restart");' in restart_wrapper,
+            "WireGuard restart must validate enable state before teardown and use one locked launcher action")
+    require("WG_LIFECYCLE_LOCK_WAIT_SECONDS=10" in launcher and
+            "flock -n 9" in launcher and
+            "wg_lifecycle_locked_action" in launcher and
+            "wg_lifecycle_lock_run \"$1\"" in launcher,
+            "WireGuard mutating actions must share the lifecycle lock")
+    require("stop_wg || return $?" in launcher,
+            "WireGuard restart must abort startup when teardown fails")
 
-    print("WireGuard normal boot integration source contract: PASS")
+    print("WireGuard boot and serialized lifecycle source contract: PASS")
 
 
 if __name__ == "__main__":

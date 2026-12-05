@@ -4,25 +4,27 @@ Continue autonomous main-only engineering with caller-backed source fixes, focus
 
 ## Current repository state
 
-- Current main before this validation repair: `f5829e467fe4656d986958933e78c2d83f39fb69`. It includes enabled WireGuard, SQM and AliyunDrive WebDAV normal-boot starts in `start_services_once()`, each behind its `APP_*` guard and folded into the first-error startup aggregate.
-- WireGuard lifecycle #47486269908 PASS and SQM lifecycle #47486269887 PASS on the current production source tree. AliyunDrive lifecycle #47486269970 and XY-C1 firmware #47486269839 were running; the latter is the required target validation for the production source containing all three boot integrations.
-- Process lifecycle #47485782923 exposed a source-contract defect: `start_adguardhome()` is intentionally status-returning (`int`), but `scripts/check_optional_app_start_status.py` grouped it with legacy void wrappers and searched for `return;`. The failure is a stale checker assertion, not evidence of a production C defect. The same checker is wired into the Process workflow and its path is present in both push and pull_request filters.
-- Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only only. Physical router service L4 remains NOT VERIFIED.
+- Main parent for the active WireGuard lifecycle fix: 90afbab895604f3826fb3919ab20837d936c60d9. It includes enabled WireGuard, SQM and AliyunDrive normal-boot start hooks; selected apps are started again by delayed autostart.sh, so lifecycle actions must be serialized.
+- WireGuard's shell launcher previously had no inter-process lock. RC boot calls start_wireguard(), delayed autostart.sh calls wireguard.sh start, and RC restart previously released the stop operation before entering start; concurrent operations could race while creating/deleting wg0 and appending/removing the MASQUERADE rule.
+- Current slice adds one secure stable /tmp/.wireguard.lifecycle.lock across start/stop/restart, an atomic shell restart action, checked-enable-before-teardown in the C restart wrapper, and host contention/rollback regressions. Read-only status remains unlocked.
+- Previous exact 90afbab Actions: Process lifecycle #47486406478 PASS; AI handoff contract #47486406399 PASS; MiniUPnP select bounds #47486406477 PASS; MiniUPnP UDP #47486406459 PASS; LLTD lifecycle #47486406406 PASS; 802.1x #47486406458 PASS; MiniUPnP NFQUEUE #47486406470 PASS.
+- On source SHA f5829e467fe4656d986958933e78c2d83f39fb69: WireGuard #47486269908 PASS, SQM #47486269887 PASS, AliyunDrive #47486269970 PASS. XY-C1 firmware #47486269839 remained IN_PROGRESS at last poll with Build running and TRX/artifact pending. The checker-fix descendant Process rerun #47486406478 passed.
+- Frozen backup/pre-plugin-overhaul-2026-11-14 remains present at 72f4f157a084f8184b9597ca5bf334b8080e5807; read-only only. Physical router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Re-run Process lifecycle on the checker-fix commit and confirm the corrected AdGuardHome int-return contract, then inspect any subsequent failing step from its exact job log.
-2. Finish / inspect AliyunDrive workflow #47486269970 and XY-C1 firmware #47486269839 for the production source `f5829e467fe4656d986958933e78c2d83f39fb69`; require Build, TRX and artifact upload to pass on that same SHA before claiming L3.
-3. Reconcile remaining exact-head Actions for the current source and repair genuine failures without weakening coverage.
-4. After these gates, continue the next distinct caller-backed P1 service/network defect from the roadmap; do not repeat AdGuardHome, WireGuard, SQM, AliyunDrive or prior WAN/PPP fixes.
+1. Finish the WireGuard lifecycle-lock slice, run shell syntax, the full lifecycle regression and the source contract before considering it done.
+2. Inspect exact-SHA WireGuard lifecycle and Process Actions. Confirm the serialization regression executes on that SHA.
+3. Continue polling XY-C1 #47486269839 for the production source f5829e4; require Build, TRX and artifact upload to pass on that exact source before claiming L3.
+4. Continue only with another distinct, caller-backed P1 network/service issue; avoid repeating WireGuard, SQM, AliyunDrive, AdGuardHome and already-closed WAN/PPP work.
 
 ## Verification boundary
 
-- WireGuard lifecycle #47486269908: PASS on `f5829e467fe4656d986958933e78c2d83f39fb69`.
-- SQM QoS normal-boot/lifecycle #47486269887: PASS on `f5829e467fe4656d986958933e78c2d83f39fb69`.
-- AliyunDrive WebDAV lifecycle #47486269970: IN_PROGRESS at last observation.
-- XY-C1 firmware #47486269839: IN_PROGRESS at last observation; Build XY-C1 running, TRX verification and artifact upload not yet complete.
-- Process lifecycle #47485782923 on `bfa1b32d4375e77bc51a95a5bf6cbed482097594`: FAILED at step 83 in `check_optional_app_start_status.py`; first 82 steps passed. Root cause and precise stale assertion are described above. The current-source Process run #47486269804 was in progress before this checker correction; this commit triggers the authoritative rerun.
+- Prior-source WireGuard lifecycle #47486269908: PASS on f5829e467fe4656d986958933e78c2d83f39fb69; new concurrency-lock coverage is pending on the current source commit.
+- SQM QoS lifecycle #47486269887: PASS on f5829e467fe4656d986958933e78c2d83f39fb69.
+- AliyunDrive WebDAV lifecycle #47486269970: PASS on f5829e467fe4656d986958933e78c2d83f39fb69.
+- XY-C1 #47486269839 on f5829e467fe4656d986958933e78c2d83f39fb69: IN_PROGRESS at last poll; Build XY-C1 running; TRX verification and artifact upload pending.
+- Process lifecycle #47486406478 and AI handoff #47486406399: PASS on 90afbab895604f3826fb3919ab20837d936c60d9.
 - Router / physical-device L4: NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
@@ -31,7 +33,7 @@ Before ending, compare live main, exact-head Actions, source/test baseline, vali
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head push Actions. Confirm the Process checker repair, AliyunDrive lifecycle and XY-C1 Build/TRX/artifact results on their exact SHAs. Preserve the frozen backup; keep physical L4 marked NOT VERIFIED.
+Fetch live main and exact-head push Actions. Confirm the WireGuard lock/concurrency regression and C restart contract, then poll XY-C1 Build/TRX/artifact for the AliyunDrive-containing production tree. Preserve the frozen backup; keep physical L4 marked NOT VERIFIED.
 
 ## Historical note
 

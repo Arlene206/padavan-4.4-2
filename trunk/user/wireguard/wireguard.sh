@@ -8,6 +8,7 @@ WG_FIREWALL_ADDED=0
 WG_FIREWALL_RULE="-t nat -A POSTROUTING -o wg0 -j MASQUERADE"
 WG_FIREWALL_CHECK="-t nat -C POSTROUTING -o wg0 -j MASQUERADE"
 WG_FIREWALL_DELETE="-t nat -D POSTROUTING -o wg0 -j MASQUERADE"
+WG_LIFECYCLE_LOCK_WAIT_SECONDS=10
 
 log()
 {
@@ -89,6 +90,92 @@ require_commands()
 		fi
 	done
 	return 0
+}
+
+wg_lifecycle_locked_action()
+{
+	case "$1" in
+		start) start_wg ;;
+		stop) stop_wg ;;
+		restart)
+			# Do not start again if teardown could not be completed.
+			stop_wg || return $?
+			start_wg
+			;;
+		*) return 2 ;;
+	esac
+}
+
+# RC boot and delayed autostart can both request WireGuard transitions.
+# Keep every mutating action under one stable lock inode in sticky /tmp.
+wg_lifecycle_lock_run()
+{
+	wg_action=$1
+	case "$wg_action" in start|stop|restart) ;; *) return 2 ;; esac
+	require_commands id stat flock sleep || return $?
+	if [ -L /tmp ] || [ ! -d /tmp ]; then
+		log "unsafe lifecycle lock directory"
+		return 1
+	fi
+	wg_lock_uid=$(id -u 2>/dev/null) || return 1
+	case "$wg_lock_uid" in ''|*[!0-9]*) return 1 ;; esac
+	wg_lock_dir_info=$(stat -c '%u %a' /tmp 2>/dev/null) || return 1
+	set -- $wg_lock_dir_info
+	if [ "$#" -ne 2 ] || [ "$1" != "$wg_lock_uid" ]; then
+		log "lifecycle lock directory owner is unsafe"
+		return 1
+	fi
+	case "$2" in ''|*[!01234567]*) return 1 ;; esac
+	wg_lock_dir_mode=$((0$2))
+	if [ $((wg_lock_dir_mode & 0022)) -ne 0 ] && [ $((wg_lock_dir_mode & 01000)) -eq 0 ]; then
+		log "lifecycle lock directory lacks sticky protection"
+		return 1
+	fi
+	wg_lock_file=/tmp/.wireguard.lifecycle.lock
+	if [ -L "$wg_lock_file" ]; then
+		log "lifecycle lock file must not be a symlink"
+		return 1
+	fi
+	if [ ! -e "$wg_lock_file" ]; then
+		(umask 077; set -C; : > "$wg_lock_file") 2>/dev/null || :
+	fi
+	if [ -L "$wg_lock_file" ] || [ ! -f "$wg_lock_file" ]; then
+		log "lifecycle lock file is not regular"
+		return 1
+	fi
+	wg_lock_file_info=$(stat -c '%u %a %h' "$wg_lock_file" 2>/dev/null) || return 1
+	set -- $wg_lock_file_info
+	if [ "$#" -ne 3 ] || [ "$1" != "$wg_lock_uid" ] || [ "$2" != 600 ] || [ "$3" != 1 ]; then
+		log "lifecycle lock owner, mode or link count is unsafe"
+		return 1
+	fi
+	if ( : <&9 ) 2>/dev/null || ( : >&9 ) 2>/dev/null; then
+		log "lifecycle lock FD 9 is already occupied"
+		return 1
+	fi
+	if ! exec 9>>"$wg_lock_file"; then
+		log "cannot open lifecycle lock file"
+		return 1
+	fi
+	wg_lock_attempt=0
+	while :; do
+		if flock -n 9; then break; else wg_flock_status=$?; fi
+		case "$wg_flock_status" in
+			1) ;;
+			127) exec 9>&-; log "flock unavailable; refusing unlocked lifecycle action"; return 127 ;;
+			*) exec 9>&-; log "flock failed (status=$wg_flock_status)"; return "$wg_flock_status" ;;
+		esac
+		if [ "$wg_lock_attempt" -ge "$WG_LIFECYCLE_LOCK_WAIT_SECONDS" ]; then
+			exec 9>&-
+			log "timed out waiting for lifecycle lock"
+			return 1
+		fi
+		wg_lock_attempt=$((wg_lock_attempt + 1))
+		if ! sleep 1; then exec 9>&-; return 1; fi
+	done
+	if wg_lifecycle_locked_action "$wg_action"; then wg_action_status=0; else wg_action_status=$?; fi
+	exec 9>&-
+	return "$wg_action_status"
 }
 
 required_setting()
@@ -412,18 +499,16 @@ stop_wg()
 	return "$stop_status"
 }
 
-case "$1" in
-	start)
-		start_wg
-		;;
-	stop)
-		stop_wg
+case "${1:-}" in
+	start|stop|restart)
+		wg_lifecycle_lock_run "$1"
 		;;
 	status)
+		# Read-only status must remain available without lifecycle serialization.
 		status_wg
 		;;
 	*)
-		echo "Usage: $0 { start | stop | status }" >&2
+		echo "Usage: $0 { start | stop | restart | status }" >&2
 		exit 2
 		;;
 esac

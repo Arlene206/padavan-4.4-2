@@ -1,3 +1,13 @@
+## 2026-12-05 UTC — Serialize WireGuard start/stop/restart and preserve restart as one action
+
+- WireGuard is started from both RC start_services_once() and the later optional autostart.sh path. The shell launcher previously had no inter-process lifecycle lock, while RC restart_wireguard() ran stop and start as separate commands. Concurrent boot/autostart/UI operations could interleave interface creation/deletion and firewall rule changes.
+- Added a stable, owner/mode/link-count-validated lock under sticky /tmp, bounded nonblocking flock acquisition, and one lock around every mutating start/stop/restart action. Read-only status remains available without taking the lock.
+- Added a shell restart action that holds the same lock across teardown and startup and aborts startup on any stop failure. RC now checked-reads the enable selector before teardown; disabled restart performs only a locked stop, and an NVRAM error leaves an existing healthy tunnel untouched.
+- Extended the host lifecycle regression with lock-inode mode/link assertions, symlink refusal, start/stop contention no-side-effect checks, atomic restart resource accounting, and failed-stop restart-abort coverage. Extended the boot source contract for lock use and restart routing.
+- Base main: 90afbab895604f3826fb3919ab20837d936c60d9. Exact commit SHA and same-SHA WireGuard/Process/XY-C1 Actions are recorded in the next handoff checkpoint. Host tests and exact Actions remain pending at commit time. Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Correct Process lifecycle contract for status-returning AdGuardHome startup
 
 - The exact-source Process workflow #47485782923 on `bfa1b32d4375e77bc51a95a5bf6cbed482097594` passed its first 82 steps, then failed in `scripts/check_optional_app_start_status.py`: the checker grouped `start_adguardhome()` with legacy void wrappers and searched for `return;`, but production correctly returns `config_status` on checked-read failure and `0` when disabled.

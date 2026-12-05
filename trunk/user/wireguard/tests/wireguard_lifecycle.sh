@@ -16,6 +16,10 @@ tested_script="$tmp/wireguard.no-command-builtin.sh"
 	printf '%s\\n' "$wireguard_shebang" 'command() { return 127; }'
 	sed '1d' "$script"
 } < "$script" > "$tested_script"
+# Isolate the absolute firmware lock path in this host fixture; use zero wait
+# so lock-contention assertions complete deterministically.
+WG_TEST_LOCK_FILE="$tmp/wireguard.lifecycle.lock"
+sed -i "s|/tmp/.wireguard.lifecycle.lock|$WG_TEST_LOCK_FILE|; s|WG_LIFECYCLE_LOCK_WAIT_SECONDS=10|WG_LIFECYCLE_LOCK_WAIT_SECONDS=0|" "$tested_script"
 chmod 755 "$tested_script"
 script="$tested_script"
 
@@ -170,6 +174,7 @@ export WG_TEST_FIREWALL="$tmp/firewall"
 export WG_TEST_EVENTS="$tmp/events"
 export WG_TEST_KEY_PATH="$tmp/key-path"
 export WG_TEST_NVRAM_LOG="$tmp/nvram.log"
+export WG_TEST_LOCK_FILE
 export WG_TEST_NVRAM_FAIL_KEY= WG_TEST_NVRAM_FAIL_STATUS=0
 export WG_TEST_LOCALKEY="test-private-key"
 export WG_TEST_IP_ADD_STATUS=0 WG_TEST_IP_MTU_STATUS=0
@@ -234,12 +239,25 @@ assert_status 4 "$status"
 : > "$WG_TEST_EVENTS"
 rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_KEY_PATH"
 
+# A symlink lock must be rejected without touching its target or the tunnel.
+WG_TEST_LOCK_VICTIM="$tmp/lock-victim"
+printf 'sentinel\\n' > "$WG_TEST_LOCK_VICTIM"
+ln -s "$WG_TEST_LOCK_VICTIM" "$WG_TEST_LOCK_FILE"
+if /bin/sh "$script" start; then status=0; else status=$?; fi
+assert_status 1 "$status"
+[ "$(cat "$WG_TEST_LOCK_VICTIM")" = "sentinel" ] || fail "symlinked lock target was modified"
+[ ! -e "$WG_TEST_INTERFACE" ] || fail "unsafe lock path allowed interface creation"
+rm -f "$WG_TEST_LOCK_FILE" "$WG_TEST_LOCK_VICTIM"
+
 # Startup proves the daemon commands succeeded, writes a 0600 private key,
 # creates one NAT rule, and deletes the staged key immediately afterwards.
 if /bin/sh "$script" start; then status=0; else status=$?; fi
 assert_status 0 "$status"
 [ -f "$WG_TEST_INTERFACE" ] || fail "successful start did not create wg0"
 [ -f "$WG_TEST_FIREWALL" ] || fail "successful start did not add NAT rule"
+[ -f "$WG_TEST_LOCK_FILE" ] || fail "lifecycle lock file was not created"
+[ "$(stat -c %a "$WG_TEST_LOCK_FILE")" = 600 ] || fail "lifecycle lock file mode is not 0600"
+[ "$(stat -c %h "$WG_TEST_LOCK_FILE")" = 1 ] || fail "lifecycle lock file has unexpected hard links"
 [ -f "$WG_TEST_KEY_PATH" ] || fail "private-key consumer was never called"
 key_file=$(cat "$WG_TEST_KEY_PATH")
 [ ! -e "$key_file" ] || fail "private-key staging file was not removed"
@@ -252,6 +270,32 @@ if /bin/sh "$script" start; then status=0; else status=$?; fi
 assert_status 0 "$status"
 [ "$(grep -c '^ip link add dev wg0 type wireguard$' "$WG_TEST_EVENTS" || true)" -eq 0 ] || fail "duplicate interface creation"
 [ "$(grep -c '^iptables -t nat -A POSTROUTING -o wg0 -j MASQUERADE$' "$WG_TEST_EVENTS" || true)" -eq 0 ] || fail "duplicate NAT rule"
+
+# A concurrent start cannot inspect configuration or mutate resources until
+# the existing lifecycle lock is available.
+exec 8>>"$WG_TEST_LOCK_FILE"
+flock -n 8 || fail "could not reserve lifecycle lock for start contention test"
+: > "$WG_TEST_EVENTS"
+: > "$WG_TEST_NVRAM_LOG"
+rm -f "$WG_TEST_KEY_PATH"
+if /bin/sh "$script" start; then status=0; else status=$?; fi
+assert_status 1 "$status"
+[ ! -s "$WG_TEST_NVRAM_LOG" ] || fail "contending start read configuration before obtaining the lock"
+[ -f "$WG_TEST_INTERFACE" ] || fail "contending start changed the existing interface"
+[ ! -e "$WG_TEST_KEY_PATH" ] || fail "contending start staged a private key"
+if grep -Eq '^(ip|wg|iptables) ' "$WG_TEST_EVENTS"; then fail "contending start performed a lifecycle side effect"; fi
+flock -u 8
+exec 8>&-
+
+# Restart holds the same lock across teardown and startup.
+: > "$WG_TEST_EVENTS"
+if /bin/sh "$script" restart; then status=0; else status=$?; fi
+assert_status 0 "$status"
+[ -f "$WG_TEST_INTERFACE" ] || fail "restart did not recreate wg0"
+[ -f "$WG_TEST_FIREWALL" ] || fail "restart did not restore the NAT rule"
+[ "$(grep -c '^ip link del dev wg0$' "$WG_TEST_EVENTS")" -eq 1 ] || fail "restart did not remove the old interface exactly once"
+[ "$(grep -c '^ip link add dev wg0 type wireguard$' "$WG_TEST_EVENTS")" -eq 1 ] || fail "restart did not recreate the interface exactly once"
+[ "$(cat "$WG_TEST_FIREWALL")" -eq 1 ] || fail "restart left duplicate NAT rules"
 
 # Missing configuration fails before interface or private-key side effects.
 rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_KEY_PATH"
@@ -299,6 +343,16 @@ assert_status 0 "$status"
 if /bin/sh "$script" stop; then status=0; else status=$?; fi
 assert_status 0 "$status"
 
+# Restart must not start again if firewall teardown failed.
+: > "$WG_TEST_INTERFACE"
+set_firewall_count 1
+: > "$WG_TEST_EVENTS"
+if WG_TEST_IPTABLES_DEL_STATUS=43 /bin/sh "$script" restart; then status=0; else status=$?; fi
+assert_status 43 "$status"
+[ ! -e "$WG_TEST_INTERFACE" ] || fail "restart did not attempt the expected interface teardown"
+[ -f "$WG_TEST_FIREWALL" ] || fail "failed restart unexpectedly removed the firewall rule"
+[ "$(grep -c '^ip link add dev wg0 type wireguard$' "$WG_TEST_EVENTS" || true)" -eq 0 ] || fail "restart created a new interface after teardown failed"
+
 # Interface deletion failure remains visible even after all firewall rules are removed.
 : > "$WG_TEST_INTERFACE"
 set_firewall_count 1
@@ -306,6 +360,20 @@ if WG_TEST_IP_DEL_STATUS=41 /bin/sh "$script" stop; then status=0; else status=$
 assert_status 41 "$status"
 [ -f "$WG_TEST_INTERFACE" ] || fail "failed delete unexpectedly removed interface"
 [ ! -e "$WG_TEST_FIREWALL" ] || fail "stop skipped firewall cleanup after interface failure"
+
+# Stop is serialized by the same lock as start and restart.
+: > "$WG_TEST_INTERFACE"
+set_firewall_count 1
+exec 8>>"$WG_TEST_LOCK_FILE"
+flock -n 8 || fail "could not reserve lifecycle lock for stop contention test"
+: > "$WG_TEST_EVENTS"
+if /bin/sh "$script" stop; then status=0; else status=$?; fi
+assert_status 1 "$status"
+[ -f "$WG_TEST_INTERFACE" ] || fail "contending stop changed the interface"
+[ -f "$WG_TEST_FIREWALL" ] || fail "contending stop changed firewall state"
+if grep -Eq '^(ip|wg|iptables) ' "$WG_TEST_EVENTS"; then fail "contending stop performed a lifecycle side effect"; fi
+flock -u 8
+exec 8>&-
 
 # Firewall deletion failure is returned while interface teardown still runs.
 set_firewall_count 1
