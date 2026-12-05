@@ -1140,7 +1140,7 @@ br_add_del_if_internal(const char *brname, const char *ifname, int is_add,
 
 	memset(&ifr, 0, sizeof(ifr));
 	if (copy_ifname(ifr.ifr_name, sizeof(ifr.ifr_name), ifname) < 0) {
-		saved_errno = errno;
+		saved_errno = errno > 0 ? errno : EIO;
 		close(sockfd);
 		errno = netutils_errno_after_close(-1, saved_errno);
 		return -1;

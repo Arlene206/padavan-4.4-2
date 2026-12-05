@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Complete bridge member-name errno fallback
+
+- The first `br_add_del_if_internal()` member-name copy path still copied errno verbatim, unlike the bridge-name and membership-inventory paths. If `copy_ifname()` failed without setting errno, the returned failure could again have errno zero and violate the source contract's EIO normalization.
+- Normalize that remaining path to EIO before close, then restore through `netutils_errno_after_close()`. No bridge operation, ownership or idempotency behavior changes.
+- Exact-head sanitizer/source-order workflow and AI handoff documentation check are required; this commit also compresses redundant recent roadmap entries because the previous roadmap exceeded the documented 128 KiB limit.
+
+---
+
 ## 2026-12-05 UTC — Repair workflow block indentation
 
 - The source-contract correction in c845373 updated the ifconfig and bridge-mutator errno matchers, but its continuation lines lost the workflow block's leading indentation. GitHub created a failed workflow run with zero jobs (#47584242655), rather than executing the Python contract.

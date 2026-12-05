@@ -1,55 +1,7 @@
-## 2026-12-05 — Repair Interface IRQ workflow YAML indentation
+## 2026-12-05 — Network interface and bridge errno hardening
 
-- The ifconfig and bridge-mutator contract updates were correct semantically, but continuation lines were less indented than the YAML literal block. GitHub recorded the push workflow as failed with zero jobs.
-- Restore the continuation lines inside the Python run block, preserving the exact EIO fallback and three-branch bridge cleanup assertions. Exact workflow job execution remains pending.
-
----
-
-## 2026-12-05 — Refresh interface errno source-order assertions
-
-- The focused Interface IRQ workflow's sanitizer policy executable passed on the bridge-hardening commit, but its source contract still expected the legacy raw errno assignment in ifconfig and br_add_del_if_internal.
-- Update those contracts to match the existing production EIO fallback and assert the bridge mutator's third errno-after-close branch added by the bridge error hardening. No production assertions or behavior were weakened.
-- Re-run the exact Interface IRQ and WAN route workflows.
-
----
-
-## 2026-12-05 — Normalize bridge inventory and mutation errors
-
-- br_add_del_bridge() and br_bridge_is_empty() restored the value of errno after socket cleanup without normalizing an absent errno; br_bridge_is_empty() and bridge_has_ifindex() also overwrote copy-name errors with EINVAL.
-- br_add_del_if_internal() could return a failed bridge membership inventory query while errno remained zero. Checked callers then received an UNKNOWN failure without a usable diagnostic.
-- Preserve copy errors, use EIO for errno-less syscall failures and restore primary ioctl errors after close. Add exact source-order assertions to the focused GNU89 sanitizer workflow; topology/idempotency behavior remains unchanged.
-
----
-
-## 2026-12-05 — Align WAN VLAN source checker with interface errno helper
-
-- The WAN VLAN checker still asserted the pre-normalization `saved_errno` → `close()` → `errno = saved_errno` implementation in `get_interface_flags()`. The production helper now uses the shared `netutils_errno_after_close()` policy with EIO fallback.
-- Replace the stale text assertion with save → close → restore ordering checks for both interface-name and ioctl failures. Keep the behavioral fail-closed rules intact.
-- Exact WAN route checker rerun and same-SHA regression validation pending.
-
----
-
-## 2026-12-05 — Normalize errno-less interface flags query failures
-
-- `get_interface_flags()` could return `-1` with errno unset after a failing name copy or `SIOCGIFFLAGS` call. Consumers cannot safely classify an empty error as confirmed optional absence.
-- Use `EIO` when no primary errno is present and the shared close-preservation helper for both failure paths. Successful flags and the legacy return ABI are unchanged.
-- Extend exact source-order verification in the interface errno workflow; the existing policy executable covers errno-less fallback. Correct the lowercase cross-session handoff contract phrase required by CI.
-
----
-
-## 2026-12-05 — Preserve interface-name errno in legacy MTU lookup
-
-- The legacy `get_interface_mtu()` path also discarded `copy_ifname()` failures across `close(sockfd)`. It returned the established `INADDR_ANY` sentinel but allowed the descriptor close to mask the more useful original error.
-- Save and restore the copy error through the shared errno cleanup policy; keep the existing 1500-byte fallback for ioctl lookup failures and preserve the public return convention.
-- Add exact production save → close → restore assertions to the existing interface errno workflow. Exact-head host Actions and XY-C1 remain required.
-
----
-
-## 2026-12-05 — Preserve interface-name errno in IPv4 address lookup
-
-- `get_interface_addr4()` discarded the specific `copy_ifname()` error by closing its socket and then unconditionally setting `EINVAL`. In particular, an overlong interface name became indistinguishable from an invalid/empty name.
-- Preserve the original errno across close with the shared `netutils_errno_after_close()` policy (defensive `EIO` fallback), retaining the legacy `INADDR_ANY` sentinel ABI.
-- Extend the focused GNU89 sanitizer policy test and source-order assertions. Exact-head Actions and same-SHA firmware Build/TRX/artifact validation pending.
+- Normalized errno across interface flag/IPv4/MTU queries, setters, VLAN and bridge operations; preserved primary failures across descriptor cleanup and use EIO when a failing operation supplies no errno.
+- Bridge membership rechecks remain fail-closed and retain the most relevant error; public sentinel/status ABIs and ownership/idempotency behavior are unchanged. GNU89 sanitizer policy tests and production source-order contracts cover the changed paths; exact-head validation is recorded below.
 
 ---
 
