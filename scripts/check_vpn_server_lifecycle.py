@@ -1823,10 +1823,11 @@ require("test_openvpn_peer_name_validation" in openvpn_server_lease_test and
 for signature,label in (("static void\non_server_client_connect(int is_tun)","connect"),
                         ("static void\non_server_client_disconnect(int is_tun)","disconnect")):
     callback=body(openvpn,signature)
+    callback_compact = "".join(callback.split())
     require("if (strlen(dev_ifname) == 0 && is_tun >= 0)" in callback,
             f"OpenVPN {label} callback must not invent a device after a mode read failure")
-    require("openvpn_server_lease_callback_values_valid(dev_ifname, peer_addr_l, peer_addr_r, common_name, " +
-            ("1" if label == "connect" else "0") + ")" in callback and
+    require("openvpn_server_lease_callback_values_valid(dev_ifname,peer_addr_l,peer_addr_r,common_name," +
+            ("1" if label == "connect" else "0") + ")" in callback_compact and
             callback.index("openvpn_server_lease_callback_values_valid") <
             callback.index('logmessage(SERVER_LOG_NAME, "peer %s'),
             f"OpenVPN {label} callback must reject malformed identities before logging or hooks")

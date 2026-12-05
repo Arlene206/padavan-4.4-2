@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Normalize OpenVPN callback identity contract formatting
+
+- The checker-only follow-up #47545402519 on `824c61652838dddabf38bc43df0b1c14465680bb` passed the new OpenVPN lease GNU89/ASan/UBSan regression but exposed a second formatting-sensitive source assertion: callback arguments are wrapped across lines in the C implementation. The first lease-writer call assertion had already been made whitespace-insensitive.
+- The connect/disconnect contract now compacts whitespace before comparing the full argument tuple and still checks validation occurs before peer logging. Exact-head VPN Actions must be rerun again.
+
 ## 2026-12-05 UTC — Match OpenVPN source contract to multiline identity validator call
 
 - Exact-head VPN server lifecycle run #47545210796 on `7e229ffd3ea5ee4eaf74ac359af38def7dc009eb` passed all GNU89/ASan/UBSan policy tests, including the new OpenVPN peer-identity regression, then failed only in the Python source checker: its assertion expected the validator arguments on one line while production intentionally wraps them across lines.
