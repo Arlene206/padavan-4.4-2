@@ -31,7 +31,7 @@ Host Actions must not be represented as target-build or hardware evidence. The I
 
 ## Cross-session execution mandate
 
-One complete Git tree/commit per logical task; update `main` with non-forced compare-and-swap using exact expected parent SHA. Do not split multi-file changes into intermediate commits. Never touch the frozen backup.
+One complete Git tree/commit per logical task; update `main` with non-forced compare-and-swap using exact expected parent SHA. Use one atomic main commit per logical slice, built as a complete Git tree and moved to main with a non-forced expected-SHA compare-and-swap. Do not split multi-file changes into intermediate commits. Never touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

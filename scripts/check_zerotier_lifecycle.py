@@ -162,7 +162,7 @@ require('field[1] !~ /^[RSDZTtXxKWPI]$/' in process_start_time_body and
         identity_initial_stat < identity_exe < identity_cmdline < identity_middle_stat <
         identity_final_cmdline < identity_final_exe < identity_final_stat and
         '[ "$zt_match_start_after" = "$zt_match_start_before" ] || return 2' in process_matches_body and
-        '[ "$zt_match_exe_final" = "$zt_match_exe" ] || return 2' in process_matches_body and
+        '[ "$zt_match_exe_verified" = "$zt_match_exe" ] || return 2' in process_matches_body and
         '[ "$zt_match_cmdline_final" = "$zt_match_cmdline_text" ] || return 2' in process_matches_body and
         'readlink "$zt_match_exe_path"' in process_matches_body and
         'case "$zt_match_exe" in' in process_matches_body and
