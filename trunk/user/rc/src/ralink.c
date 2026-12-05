@@ -719,6 +719,7 @@ typedef struct {
 	int wme;
 	int apsd_capable;
 	int ht_rdg;
+	int ht_opmode;
 	int ht_amsdu;
 	int ht_80211kv;
 	int ht_80211r;
@@ -1161,6 +1162,7 @@ ralink_config_auth_snapshot_status(int is_aband,
 {
 	struct nvram_transaction transaction;
 	int status = 0, end_status = 0, wds_list_required = 0;
+	int snapshot_phy_mode = 0, ht_opmode_phy_mode_supported = 0;
 	char bg_protection_value[16];
 
 	if (!snapshot || (is_aband != 0 && is_aband != 1))
@@ -1179,6 +1181,13 @@ ralink_config_auth_snapshot_status(int is_aband,
 		0, &snapshot->gmode);
 	if (status == 0)
 		status = ralink_config_gmode_status(snapshot->gmode, is_aband);
+	if (status == 0) {
+		snapshot_phy_mode = calc_phy_mode(snapshot->gmode, is_aband);
+		ht_opmode_phy_mode_supported =
+			(!is_aband && snapshot_phy_mode == PHY_11N) ||
+			(is_aband && (snapshot_phy_mode == PHY_11N_5G ||
+			              snapshot_phy_mode == PHY_11VHT_N_MIXED));
+	}
 	if (status == 0 && !is_aband &&
 	    (calc_phy_mode(snapshot->gmode, is_aband) == PHY_11BG_MIXED ||
 	     calc_phy_mode(snapshot->gmode, is_aband) == PHY_11BGN_MIXED)) {
@@ -1289,6 +1298,14 @@ ralink_config_auth_snapshot_status(int is_aband,
 	if (status == 0)
 		status = ralink_config_nonzero_flag_resolve(
 			snapshot->ht_rdg, &snapshot->ht_rdg);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_HT_OpMode" : "rt_HT_OpMode",
+			0, &snapshot->ht_opmode);
+	if (status == 0)
+		status = ralink_config_ht_opmode_resolve(
+			snapshot->ht_opmode, ht_opmode_phy_mode_supported,
+			&snapshot->ht_opmode);
 	if (status == 0)
 		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_HT_AMSDU" : "rt_HT_AMSDU",
@@ -1497,7 +1514,7 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	char list[RALINK_CONFIG_ACL_LIST_SIZE], *p_str, *c_val_mbss[2];
 	int i_pmfr, i_pmfsha256;
 	int i, i_num,  i_val, i_wmm, i_ldpc, i_stbc;
-	int i_mode_x, i_phy_mode, i_gfe, i_auth, i_encr, i_wep, i_wds;
+	int i_mode_x, i_phy_mode, i_auth, i_encr, i_wep, i_wds;
 	int i_ssid_num, i_channel, i_channel_max, i_HTBW_MAX;
 	int i_stream_tx, i_stream_rx, i_mphy, i_mmcs, i_fphy[2], i_val_mbss[2];
 	int user_config_status;
@@ -2170,17 +2187,9 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	//HT_LinkAdapt
 	fprintf(fp, "HT_LinkAdapt=%d\n", 0);
 
-	//HT_OpMode
-	i_gfe = nvram_wlan_get_int(is_aband, "HT_OpMode");
-	if (i_gfe) i_gfe = 1;
-	if (!is_aband) {
-		if (i_phy_mode != PHY_11N)
-			i_gfe = 0; // GreenField only for N only
-	} else {
-		if (i_phy_mode != PHY_11N_5G && i_phy_mode != PHY_11VHT_N_MIXED)
-			i_gfe = 0; // GreenField only for N, N/AC only
-	}
-	fprintf(fp, "HT_OpMode=%d;%d\n", i_gfe, i_gfe);
+	//HT_OpMode (checked snapshot with legacy Greenfield PHY-mode gate)
+	fprintf(fp, "HT_OpMode=%d;%d\n",
+		auth_snapshot.ht_opmode, auth_snapshot.ht_opmode);
 
 	//HT_MpduDensity
 	i_val = nvram_wlan_get_int(is_aband, "HT_MpduDensity");
@@ -2439,12 +2448,12 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 			p_str = "CCK";
 		else if (i_phy_mode == PHY_11BG_MIXED || i_phy_mode == PHY_11G)
 			p_str = "OFDM";
-		else if ((i_phy_mode == PHY_11N) && i_gfe)
+		else if ((i_phy_mode == PHY_11N) && auth_snapshot.ht_opmode)
 			p_str = "GREENFIELD";
 	} else {
 		if (i_phy_mode == PHY_11A)
 			p_str = "OFDM";
-		else if ((i_phy_mode == PHY_11N_5G || i_phy_mode == PHY_11VHT_N_MIXED) && i_gfe)
+		else if ((i_phy_mode == PHY_11N_5G || i_phy_mode == PHY_11VHT_N_MIXED) && auth_snapshot.ht_opmode)
 			p_str = "GREENFIELD";
 	}
 	fprintf(fp, "WdsPhyMode=%s;%s;%s;%s\n", p_str, p_str, p_str, p_str);

@@ -118,6 +118,9 @@ def main() -> None:
     assert 'nvram_wlan_get_int(is_aband,"APSDCapable")' not in generator_compact
     assert generator_compact.count("auth_snapshot.apsd_capable") >= 3
     assert generator_compact.count("auth_snapshot.ht_rdg") == 2
+    assert generator_compact.count("auth_snapshot.ht_opmode") == 4
+    assert 'nvram_wlan_get_int(is_aband,"HT_OpMode")' not in generator_compact
+    assert "i_gfe" not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"HT_RDG")' not in generator_compact
 
     two_ghz_region = generator.index("//CountryRegion")
@@ -215,6 +218,15 @@ def main() -> None:
     ht_rdg_resolve = "ralink_config_nonzero_flag_resolve(snapshot->ht_rdg,&snapshot->ht_rdg)"
     assert ht_rdg_read in auth_snapshot_compact
     assert ht_rdg_resolve in auth_snapshot_compact
+    ht_opmode_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_HT_OpMode":"rt_HT_OpMode",0,&snapshot->ht_opmode)'
+    ht_opmode_resolve = "ralink_config_ht_opmode_resolve(snapshot->ht_opmode,ht_opmode_phy_mode_supported,&snapshot->ht_opmode)"
+    assert ht_opmode_read in auth_snapshot_compact
+    assert ht_opmode_resolve in auth_snapshot_compact
+    assert "snapshot_phy_mode=calc_phy_mode(snapshot->gmode,is_aband)" in auth_snapshot_compact
+    assert "!is_aband&&snapshot_phy_mode==PHY_11N" in auth_snapshot_compact
+    assert "is_aband&&(snapshot_phy_mode==PHY_11N_5G||snapshot_phy_mode==PHY_11VHT_N_MIXED)" in auth_snapshot_compact
+    assert "ralink_config_ht_opmode_resolve" in policy
+    assert "test_ht_opmode_resolve_preserves_phy_mode_gate" in test
     assert "ralink_config_apsd_capable_resolve" in policy
     assert "test_apsd_capable_resolve_preserves_wme_gate" in test
     pmf_required_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_pmf":"rt_pmf",0,&snapshot->pmf_required)'

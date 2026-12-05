@@ -377,6 +377,19 @@ ralink_config_nonzero_flag_resolve(int configured_value, int *enabled)
     return 0;
 }
 
+/* Resolve Greenfield's checked raw selector against the selected PHY mode. */
+static inline int
+ralink_config_ht_opmode_resolve(int configured_value,
+                                int phy_mode_supported, int *resolved_value)
+{
+    if (!resolved_value ||
+        (phy_mode_supported != 0 && phy_mode_supported != 1))
+        return EINVAL;
+    *resolved_value = (configured_value != 0 && phy_mode_supported != 0) ?
+                      1 : 0;
+    return 0;
+}
+
 /*
  * Resolve the legacy Ralink BGProtection selector. Its only recognized values
  * are "auto" (0) and "on" (1); missing, empty or other strings retain "off"

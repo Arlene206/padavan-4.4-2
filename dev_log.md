@@ -1,3 +1,12 @@
+## 2026-12-05 UTC — Snapshot Ralink HT_OpMode with its Greenfield PHY-mode gate
+
+- The legacy generator read `HT_OpMode` independently, mapped any non-zero value to 1, then forced it to 0 unless 2.4 GHz used `PHY_11N` or 5 GHz used `PHY_11N_5G/PHY_11VHT_N_MIXED`. It reused the resolved value later to select WDS PHY mode.
+- Added selected-band `wl_HT_OpMode/rt_HT_OpMode` to the checked transaction. PHY eligibility comes from the same validated `gmode` snapshot; a pure policy resolver preserves non-zero semantics while enforcing the existing band-specific gate.
+- The paired `HT_OpMode=%d;%d` and both WDS Greenfield branches now consume `auth_snapshot.ht_opmode`; removed the direct getter and stale `i_gfe` local.
+- Added GNU89 tests for supported/unsupported PHY gating, zero/non-zero values, INT_MIN/MAX and invalid arguments. Source-contract assertions verify exact band predicates, checked key, resolver, all four snapshot uses and getter removal.
+- Updated handoff with exact parent CI states and next HT_MpduDensity task. Source, policy, tests, checker, handoff and log are committed atomically.
+- Physical router validation remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Snapshot HT_RDG once for both Ralink driver flags
 
 - The generator previously read `HT_RDG` through a lossy getter, normalized every non-zero integer to 1, and serialized the result twice as both `HT_HTC` and `HT_RDG`. A backend read failure could silently become zero.
