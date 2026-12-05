@@ -558,7 +558,7 @@ ifconfig(const char *ifname, int flags, const char *addr, const char *mask)
 
 	/* Get interface flags */
 	if (ioctl(sockfd, SIOCGIFFLAGS, &ifr) < 0) {
-		ret = errno;
+		ret = errno > 0 ? errno : EIO;
 		goto err;
 	}
 
@@ -569,7 +569,7 @@ ifconfig(const char *ifname, int flags, const char *addr, const char *mask)
 		ifr.ifr_flags |= flags;
 
 	if (ioctl(sockfd, SIOCSIFFLAGS, &ifr) < 0) {
-		ret = errno;
+		ret = errno > 0 ? errno : EIO;
 		goto err;
 	}
 
@@ -580,7 +580,7 @@ ifconfig(const char *ifname, int flags, const char *addr, const char *mask)
 		sin_addr(&ifr.ifr_addr).s_addr = addr_in.s_addr;
 		ifr.ifr_addr.sa_family = AF_INET;
 		if (ioctl(sockfd, SIOCSIFADDR, &ifr) < 0) {
-			ret = errno;
+			ret = errno > 0 ? errno : EIO;
 			goto err;
 		}
 	}
@@ -593,14 +593,14 @@ ifconfig(const char *ifname, int flags, const char *addr, const char *mask)
 			sin_addr(&ifr.ifr_netmask).s_addr = mask_in.s_addr;
 			ifr.ifr_netmask.sa_family = AF_INET;
 			if (ioctl(sockfd, SIOCSIFNETMASK, &ifr) < 0) {
-				ret = errno;
+				ret = errno > 0 ? errno : EIO;
 				goto err;
 			}
 			
 			sin_addr(&ifr.ifr_broadaddr).s_addr = htonl((ntohl(addr_in.s_addr) & ntohl(mask_in.s_addr)) | ~(ntohl(mask_in.s_addr)));
 			ifr.ifr_broadaddr.sa_family = AF_INET;
 			if (ioctl(sockfd, SIOCSIFBRDADDR, &ifr) < 0) {
-				ret = errno;
+				ret = errno > 0 ? errno : EIO;
 				goto err;
 			}
 		}

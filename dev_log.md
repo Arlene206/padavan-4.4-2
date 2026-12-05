@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Normalize errno-less ifconfig ioctl failures
+
+- `ifconfig()` uses a legacy positive-errno status ABI for ioctl failures. Each of its five ioctl branches copied raw `errno` into `ret`; if a failing ioctl shim returned -1 without setting errno, `ret` remained zero and the routine fell through the cleanup label as apparent success.
+- Normalize every failed ioctl to its positive errno or EIO before the shared close-preservation path. The positive errno return ABI, socket/name-error `-1` convention and all successful behavior remain unchanged.
+- Add an EIO status-policy regression and source-contract coverage requiring all five ioctl failure sites to use the fallback. Exact-head Interface IRQ, Process and XY-C1 validation required.
+
+---
+
 ## 2026-12-05 UTC — Synchronize process regression with bridge errno policy
 
 - Exact-head Process lifecycle #47584561239 on `b6e205e` failed at its bridge source contract after the sanitizer and earlier policy steps completed. The checker still required `br_add_del_bridge()` and `br_add_del_if_internal()` to save errno verbatim and restore via the old direct assignment.

@@ -34,6 +34,7 @@ main(void)
 	CHECK(netutils_errno_status_after_close(EACCES, 0) == EACCES);
 	CHECK(netutils_errno_status_after_close(-1, EINVAL) == EINVAL);
 	CHECK(netutils_errno_status_after_close(-1, 0) == EIO);
+	CHECK(netutils_errno_status_after_close(EIO, 0) == EIO);
 
 	puts("netutils descriptor-cleanup errno policy: PASS");
 	return 0;

@@ -1,3 +1,10 @@
+## 2026-12-05 — Normalize errno-less ifconfig ioctl failures
+
+- ifconfig() returned zero after an ioctl failed without setting errno because its legacy positive-errno status ABI copied raw errno into the result. Normalize all five ioctl failure sites to EIO when errno is unset; preserve positive errno returns and the -1 socket/name failure convention.
+- GNU89 sanitizer policy and exact source matcher added; exact-head host and firmware validation pending.
+
+---
+
 ## 2026-12-05 — Refresh bridge errno process source contract
 
 - The process-lifecycle source checker retained pre-hardening errno literals for bridge create/delete and membership mutation. It now validates EIO fallback and source ordering across bridge create/delete, member and bridge names, ifindex lookup, inventory failure and final mutation.
