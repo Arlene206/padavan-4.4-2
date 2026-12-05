@@ -2,6 +2,7 @@
 #define PADAVAN_VPN_CLIENT_CALLBACK_POLICY_H
 
 #include <sys/types.h>
+#include <errno.h>
 
 #include "ppp_callback_identity_policy.h"
 #include "vpn_server_callback_policy.h"
@@ -36,6 +37,26 @@ vpn_client_callback_session_matches(const char *ifname, const char *pid_text,
 
 	return vpn_server_callback_pids_match(
 		callback_pid, parent_pid, pidfile_pid);
+}
+
+/*
+ * Optional PPP up/down hooks may be absent, but unexpected inspection errors
+ * must propagate instead of being mistaken for an absent file.
+ */
+static inline int
+vpn_client_callback_optional_script_status(int inspection_status,
+						   int script_exists,
+						   int *run_script)
+{
+	if (!run_script)
+		return EINVAL;
+	*run_script = 0;
+	if (inspection_status != 0)
+		return inspection_status > 0 ? inspection_status : EIO;
+	if (script_exists != 0 && script_exists != 1)
+		return EINVAL;
+	*run_script = script_exists;
+	return 0;
 }
 
 #endif /* PADAVAN_VPN_CLIENT_CALLBACK_POLICY_H */

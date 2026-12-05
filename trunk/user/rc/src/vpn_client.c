@@ -1613,11 +1613,22 @@ ipup_vpnc_main(int argc, char **argv)
 				   route_status);
 	}
 
-	if (check_if_file_exist(script_name)) {
-		route_status = doSystem("%s %s", script_name, "up");
-		status = route_status_accumulate(status, route_status);
-		if (route_status != 0)
-			logmessage(VPNC_LOG_NAME, "VPN client up hook failed (status=%d)", route_status);
+	{
+		int script_exists = 0, run_script = 0;
+
+		route_status = check_if_file_exist_status(script_name, &script_exists);
+		route_status = vpn_client_callback_optional_script_status(
+			route_status, script_exists, &run_script);
+		if (route_status != 0) {
+			status = route_status_accumulate(status, route_status);
+			logmessage(VPNC_LOG_NAME, "cannot inspect VPN client up hook (status=%d)",
+				   route_status);
+		} else if (run_script) {
+			route_status = doSystem("%s %s", script_name, "up");
+			status = route_status_accumulate(status, route_status);
+			if (route_status != 0)
+				logmessage(VPNC_LOG_NAME, "VPN client up hook failed (status=%d)", route_status);
+		}
 	}
 
 	release_lifecycle:
@@ -1710,11 +1721,22 @@ ipdown_vpnc_main(int argc, char **argv)
 	route_status = restore_dns_from_vpnc();
 	status = route_status_accumulate(status, route_status);
 
-	if (check_if_file_exist(script_name)) {
-		route_status = doSystem("%s %s", script_name, "down");
-		status = route_status_accumulate(status, route_status);
-		if (route_status != 0)
-			logmessage(VPNC_LOG_NAME, "VPN client down hook failed (status=%d)", route_status);
+	{
+		int script_exists = 0, run_script = 0;
+
+		route_status = check_if_file_exist_status(script_name, &script_exists);
+		route_status = vpn_client_callback_optional_script_status(
+			route_status, script_exists, &run_script);
+		if (route_status != 0) {
+			status = route_status_accumulate(status, route_status);
+			logmessage(VPNC_LOG_NAME, "cannot inspect VPN client down hook (status=%d)",
+				   route_status);
+		} else if (run_script) {
+			route_status = doSystem("%s %s", script_name, "down");
+			status = route_status_accumulate(status, route_status);
+			if (route_status != 0)
+				logmessage(VPNC_LOG_NAME, "VPN client down hook failed (status=%d)", route_status);
+		}
 	}
 
 	if (vpn_server_lifecycle_lock_release(lifecycle_fd) != 0) {
