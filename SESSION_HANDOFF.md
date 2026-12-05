@@ -4,21 +4,21 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main/source commit: `THIS COMMIT` (parent `55acc35f051a47279a1392e2e0e897ef020c3e20`). This follow-up corrects one checker expectation for `start_stor_apps()`; no production source changes.
+- Main/source commit: `THIS COMMIT` (parent `ddf64301969d2d573632ac8d7099c030ac499f94`). This follow-up aligns the second, duplicated FTP safe-remove assertion block; no production C or firmware inputs change.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
-- Public checked-start wrappers remain the intended entry points for cold `start_stor_apps()` startup; `restart_torrent()` and `restart_aria()`, which already own checked enable/mount snapshots, call `*_with_enable_state()` directly. The checker now preserves this distinction.
-- Process lifecycle #47467271934 on `6a22d00958b0c313779dd1995620b1ea66fd8af6` PASS (138 steps). The initial hotplug run #47468050839 on parent `55acc35f051a47279a1392e2e0e897ef020c3e20` is still running at the ash Optware lifecycle regression stage; its eventual result is not yet known.
+- FTP's private `run_ftp_with_enable_state()` owns daemon inventory and launch. Both safe-remove test sections now assert that behavior there, while checking the public `run_ftp_with_start_state()` wrapper reads `enable_ftp` once and delegates.
+- Process lifecycle #47467271934 on `6a22d00958b0c313779dd1995620b1ea66fd8af6` PASS (138 steps). USB hotplug #47468173206 on parent `ddf6430` was still pending/in progress; its final safe-remove step is not yet established.
 - XY-C1 build/TRX/artifact #47465924449 PASS on unchanged production source `f7ec87ab14eb8522cf08a812993655028ac5b2e6`; hardware/router L4 remains NOT VERIFIED.
 
 ## Active task
 
-Verify the safe-remove checker after correcting the bulk-start wrapper expectation, then continue the hotplug failures revealed by exact-head Actions.
+Validate both duplicated FTP assertions and all other safe-remove integration contracts on exact-head USB hotplug Actions.
 
 ## Exact next actions
 
-1. Inspect the fresh USB hotplug run for remaining checker failures.
-2. Ensure cold storage startup uses checked public wrappers and restart functions with a preflight snapshot pass that snapshot to the private runner.
-3. Keep the backup immutable and do not claim hardware/router L4 without physical device testing.
+1. Inspect exact-head USB hotplug Actions for the full safe-remove checker result.
+2. Keep public checked wrappers distinct from snapshot-consuming private runners.
+3. Keep the backup immutable; physical router L4 remains NOT VERIFIED.
 
 ## Historical note
 

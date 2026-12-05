@@ -980,7 +980,7 @@ require("final_state = is_ftp_run();" in ftp_stop and
         "return result;" in ftp_stop and
         "ftp_stop_status_result(int command_status, int final_presence)" in ftp_policy,
         "FTP stop must preserve the detailed command result and final tri-state presence")
-ftp_start = body(storage, "run_ftp_with_start_state(int *started)")
+ftp_start = body(storage, "run_ftp_with_enable_state(int *started, int ftp_enabled)")
 require("process_state = is_ftp_run();" in ftp_start and
         "if (process_state == PROCESS_PRESENCE_RUNNING)" in ftp_start and
         "if (process_state != PROCESS_PRESENCE_ABSENT)" in ftp_start and
@@ -988,6 +988,10 @@ require("process_state = is_ftp_run();" in ftp_start and
         ftp_start.index("if (process_state != PROCESS_PRESENCE_ABSENT)") <
         ftp_start.index('command_status = eval("/sbin/vsftpd");'),
         "FTP start must refuse unknown daemon presence before launch")
+ftp_enable_wrapper = body(storage, "run_ftp_with_start_state(int *started)")
+require("ftp_read_enabled_status(&ftp_enabled)" in ftp_enable_wrapper and
+        "return run_ftp_with_enable_state(started, ftp_enabled);" in ftp_enable_wrapper,
+        "FTP checked wrapper must pass its validated enable snapshot to the runner")
 ftp_wrapper = body(storage, "run_ftp(void)")
 require("return run_ftp_with_start_state(NULL);" in ftp_wrapper,
         "public FTP start wrapper must delegate to the checked start-state helper")
