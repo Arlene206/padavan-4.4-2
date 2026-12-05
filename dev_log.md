@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Snapshot Ralink TxBurst and PktAggregate transactionally
+
+- `gen_ralink_config()` previously read `TxBurst` and `PktAggregate` with separate lossy NVRAM getters and converted every non-zero integer to 1. A read failure could therefore silently disable a feature and a concurrent update could mix generations with the already checked wireless selectors.
+- Added selected-band `wl_TxBurst/rt_TxBurst` and `wl_PktAggregate/rt_PktAggregate` reads through the existing checked transaction. Missing/empty retains the legacy zero default; all successfully parsed non-zero integers continue to serialize as 1, preserving compatibility. Read, parse and transaction-close failures abort before publication.
+- Added a pure truthiness normalizer and GNU89 tests for zero, positive/negative values, INT_MIN/INT_MAX and invalid output pointers. The production source checker requires both transactional reads and snapshot use and forbids the direct legacy getters.
+- Updated the session handoff current main baseline and next task while preserving the mandate at the top and all historical notes. The source, test, checker, handoff and log are one atomic tree/commit.
+- Exact-head CI must be polled before any PASS claim; physical MIPS/router behavior remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Snapshot Ralink TxPreamble transactionally
 
 - `gen_ralink_config()` previously read `preamble` through the lossy WLAN getter and locally normalized values outside [0,1] to long preamble. A backend NVRAM failure therefore looked like a valid default and the value was outside the transaction generation used by the rest of the driver config.

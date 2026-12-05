@@ -108,6 +108,10 @@ def main() -> None:
     assert "auth_snapshot.frag_threshold" in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"rts")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"frag")' not in generator_compact
+    assert "auth_snapshot.tx_burst" in generator_compact
+    assert "auth_snapshot.pkt_aggregate" in generator_compact
+    assert 'nvram_wlan_get_int(is_aband,"TxBurst")' not in generator_compact
+    assert 'nvram_wlan_get_int(is_aband,"PktAggregate")' not in generator_compact
 
     two_ghz_region = generator.index("//CountryRegion")
     two_ghz_branch = control_block_body(
@@ -173,6 +177,18 @@ def main() -> None:
     assert auth_snapshot_compact.index(frag_read) < auth_snapshot_compact.index(frag_resolve)
     assert "test_rts_threshold_resolve_preserves_default_and_range" in test
     assert "test_frag_threshold_resolve_preserves_default_and_range" in test
+    toggle_reads = (
+        'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_TxBurst":"rt_TxBurst",0,&snapshot->tx_burst)',
+        'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_PktAggregate":"rt_PktAggregate",0,&snapshot->pkt_aggregate)',
+    )
+    toggle_resolves = (
+        "ralink_config_nonzero_flag_resolve(snapshot->tx_burst,&snapshot->tx_burst)",
+        "ralink_config_nonzero_flag_resolve(snapshot->pkt_aggregate,&snapshot->pkt_aggregate)",
+    )
+    for item in toggle_reads + toggle_resolves:
+        assert item in auth_snapshot_compact
+    assert "ralink_config_nonzero_flag_resolve" in policy
+    assert "test_nonzero_flag_resolve_preserves_legacy_truthiness" in test
     pmf_required_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_pmf":"rt_pmf",0,&snapshot->pmf_required)'
     pmf_sha256_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_pmfsha256":"rt_pmfsha256",0,&snapshot->pmf_sha256)'
     ht_bw_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_HT_BW":"rt_HT_BW",0,&snapshot->ht_bw)'

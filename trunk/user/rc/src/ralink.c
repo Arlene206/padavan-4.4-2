@@ -712,6 +712,8 @@ typedef struct {
 	int tx_preamble;
 	int rts_threshold;
 	int frag_threshold;
+	int tx_burst;
+	int pkt_aggregate;
 	int ht_bw;
 	int wme;
 	int ht_amsdu;
@@ -1219,6 +1221,20 @@ ralink_config_auth_snapshot_status(int is_aband,
 	if (status == 0)
 		status = ralink_config_frag_threshold_resolve(
 			snapshot->frag_threshold, &snapshot->frag_threshold);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_TxBurst" : "rt_TxBurst",
+			0, &snapshot->tx_burst);
+	if (status == 0)
+		status = ralink_config_nonzero_flag_resolve(
+			snapshot->tx_burst, &snapshot->tx_burst);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_PktAggregate" : "rt_PktAggregate",
+			0, &snapshot->pkt_aggregate);
+	if (status == 0)
+		status = ralink_config_nonzero_flag_resolve(
+			snapshot->pkt_aggregate, &snapshot->pkt_aggregate);
 	if (status == 0)
 		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_pmf" : "rt_pmf",
@@ -1807,15 +1823,11 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	//FragThreshold [256..2346], default 2346 (checked snapshot)
 	fprintf(fp, "FragThreshold=%d\n", auth_snapshot.frag_threshold);
 
-	//TxBurst
-	i_val = nvram_wlan_get_int(is_aband, "TxBurst");
-	if (i_val) i_val = 1;
-	fprintf(fp, "TxBurst=%d\n", i_val);
+	//TxBurst (checked snapshot, any non-zero value means enabled)
+	fprintf(fp, "TxBurst=%d\n", auth_snapshot.tx_burst);
 
-	//PktAggregate
-	i_val = nvram_wlan_get_int(is_aband, "PktAggregate");
-	if (i_val) i_val = 1;
-	fprintf(fp, "PktAggregate=%d\n", i_val);
+	//PktAggregate (checked snapshot, any non-zero value means enabled)
+	fprintf(fp, "PktAggregate=%d\n", auth_snapshot.pkt_aggregate);
 
 	//FreqDelta
 	fprintf(fp, "FreqDelta=%d\n", 0);

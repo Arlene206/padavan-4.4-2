@@ -364,6 +364,20 @@ ralink_config_frag_threshold_resolve(int configured_threshold, int *threshold)
 }
 
 /*
+ * Preserve the legacy driver's boolean serialization: every non-zero NVRAM
+ * integer enables the flag. Keep parsing errors separate in the checked
+ * snapshot reader so only a successfully parsed integer reaches this helper.
+ */
+static inline int
+ralink_config_nonzero_flag_resolve(int configured_value, int *enabled)
+{
+    if (!enabled)
+        return EINVAL;
+    *enabled = configured_value != 0 ? 1 : 0;
+    return 0;
+}
+
+/*
  * Infer the WEP key encoding only from a successful NVRAM read. An absent
  * optional key or an unrecognized legacy length preserves the existing
  * key_type; a backend error must not publish a config based on stale state.
