@@ -4,21 +4,20 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main/source commit: `THIS COMMIT` (parent `83b152990b2a6c854682efe0d8b5ec33e2457d57`). This checker-only slice splits the storage restart contract into individually diagnosed requirements; production C and firmware inputs are unchanged.
+- Main/source commit: `THIS COMMIT` (parent `5247b26eb28c786d43020a56843945938a4b7395`). This checker-only follow-up removes whitespace from one expected C source marker to match the whitespace-compacted function body.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
-- Both duplicated FTP assertions now target `run_ftp_with_enable_state()` and verify the checked wrapper delegates using one enable snapshot. Storage cold-start remains on public wrappers; restart functions with preflight state use internal snapshot runners.
-- Process lifecycle #47467271934 on `6a22d00958b0c313779dd1995620b1ea66fd8af6` PASS (138 steps). XY-C1 build/TRX/artifact #47465924449 PASS on unchanged production source `f7ec87ab14eb8522cf08a812993655028ac5b2e6`; physical router L4 remains NOT VERIFIED.
-- USB hotplug #47468261448 on parent `83b152990b2a6c854682efe0d8b5ec33e2457d57` reached the safe-remove integration checker only after the full hotplug caller graph, BusyBox 1.24.2 ash/Optware lifecycle tests, storage inventory, wait and swap regressions passed. The final checker failed in the combined Transmission restart assertion. That condition had several independent source markers and order checks; it is now split so the next exact-head run reports the exact missing marker/order rather than one opaque assertion.
-- No production source change is part of this checkpoint. Do not call hotplug PASS until the full final safe-remove and persistence gate passes on the exact SHA.
+- Both duplicate FTP safe-remove contracts now assert the internal FTP runner and checked public wrapper delegation. Cold storage startup retains public wrappers, while restart functions with preflight snapshots call internal helpers.
+- USB hotplug #47468602240 on `5247b26`: all 54 prior steps passed; final safe-remove test gave a precise diagnostic: the expected Transmission helper marker contained a space after the comma although the source had been whitespace-compacted. The check is corrected to a whitespace-free marker. No production code changed.
+- XY-C1 firmware build/TRX/artifact #47468602150 on the same `5247b26` PASS (50/50 steps). This is an exact-head run, and the compared production tree since the validated source SHA `f7ec87ab14eb8522cf08a812993655028ac5b2e6` is unchanged. Router hardware L4 remains NOT VERIFIED.
 
 ## Active task
 
-Run the diagnostic restart checks on the new main SHA. Address only the concrete marker or ordering discrepancy reported by the exact-head test, preserving checked enable, tri-state daemon presence, cached start snapshot and firewall UNKNOWN suppression.
+Run the compacted Transmission/Aria restart contract on the new exact SHA, then require the final safe-remove and persistence gates to pass.
 
 ## Exact next actions
 
-1. Inspect new exact-head USB hotplug run and the granular restart contract output.
-2. Keep cold-start public-wrapper versus restart cached-snapshot distinction.
+1. Inspect the exact-head USB hotplug result and act only on its diagnostic.
+2. Preserve the process inventory, cached enable snapshot, UNKNOWN fail-closed and firewall transition ordering checks.
 3. Keep backup immutable; physical router L4 remains NOT VERIFIED.
 
 ## Historical note

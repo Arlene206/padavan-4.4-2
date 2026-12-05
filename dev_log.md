@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Match whitespace-compacted restart marker
+
+- Parent main SHA: `5247b26eb28c786d43020a56843945938a4b7395`; this commit changes only the safe-remove checker and continuity notes.
+- USB hotplug #47468602240 on `5247b26` passed the earlier caller graph/Optware/storage policy checks, then the newly granular check identified the exact mismatch: the expected helper string had a space after the comma but was searched in a whitespace-stripped function body. Corrected the expected marker, retaining the complete marker and order checks.
+- XY-C1 firmware build, TRX verification and artifact upload #47468602150 on `5247b26` all PASS (50 steps). Production paths remain unchanged from the validated source baseline. Physical router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Diagnose storage restart contract markers independently
 
 - Parent main SHA: `83b152990b2a6c854682efe0d8b5ec33e2457d57`; checker/docs-only checkpoint.

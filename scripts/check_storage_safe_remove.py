@@ -1078,7 +1078,7 @@ for signature, suffix, label in (
     restart_compact = "".join(restart_body.split())
     before_probe = "is_run_before=is_{}_run();".format(suffix)
     stop_call = "stop_status=stop_{}_locked();".format(suffix)
-    launch = "restart_status=run_{}_with_enable_state(&daemon_started, service_enabled);".format(suffix)
+    launch = "restart_status=run_{}_with_enable_state(&daemon_started,service_enabled);".format(suffix)
     after_probe = "is_run_after=is_{}_run();".format(suffix)
     unknown_gate = "if(is_run_after!=PROCESS_PRESENCE_ABSENT&&is_run_after!=PROCESS_PRESENCE_RUNNING)"
     reconcile = "storage_service_start_firewall_refresh_needed(is_run_before,is_run_after,daemon_started)"
