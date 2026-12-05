@@ -4,22 +4,26 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Latest main parent before this handoff refresh: `7fde7e009843ba809e405cf7feb9de1802a6f011`; production firmware-source SHA: `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`.
+- Main/source commit: `fb80007eea5f7a79dae7c8fd65a0c044d04e57fe`; parent `9217eb68332ef90032706c9448f78b506f7ca698`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
-- Exact-source XY-C1 L3 for earlier source `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe` is PASS: Build, TRX verification and artifact upload all passed; artifact #15906203793 exists. This does not transfer to newer firmware-source SHA `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`. Hardware/router L4 remains NOT VERIFIED.
-- The secure snapshot-clear production change `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b` routes all 13 generator return paths through volatile byte clearing of the credential-bearing stack struct, preserving original `-1/0/1` statuses.
-- Exact checker/main SHA `7fde7e009843ba809e405cf7feb9de1802a6f011`: Ralink wireless configuration durability #47461480093 PASS; AI handoff docs #47461480106 PASS. GNU89 ASan/UBSan regression binaries and production source-contract checks all passed. Other triggered host regressions (MiniUPnP receive/FD bounds/NFQUEUE and 802.1x event-loop) also PASS.
-- XY-C1 run #47461038648 is `IN_PROGRESS` on the exact production source SHA `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`. Active steps: `Build XY-C1` in_progress, `Verify TRX output` pending, `Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9` pending, `Report host-only validation` pending, `Post Run actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e` pending, `Post Run hendrikmuhs/ccache-action@f09c25b45002a07be2955cbe52e8cee55643f89d` pending, `Post Check out source` pending. All pre-build regression and firmware input-detection steps passed; Build is currently active, with TRX and artifact upload pending.
+- This source commit fixes the factory country-code boot path in `get_eeprom_params()`: reads `rt_country_code` and `wl_country_code` through one checked NVRAM transaction, decides both defaults before writes, and writes factory fallback only for absent/empty keys. Read, write or transaction-release errors now stop initialization before wireless config generation instead of being mistaken for an empty country and overwriting a configured regulatory domain.
+- Regression coverage adds absent/present/empty/error/invalid-status country-default policy cases. The EEPROM integration checker asserts both reads precede writes, the legacy lossy getters/setters are gone from this path, and failures propagate. Exact commit run #47462479546 (EEPROM MTD policy): PASS — shared MTD regression, GNU89 policy regression, atomic EEPROM publication regression and production integration checker all succeeded.
+- Prior exact firmware SHA `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b` has XY-C1 L3 PASS from run #47461038648: firmware build, TRX verification and artifact upload all succeeded. That result does not transfer to the newer country-code source SHA `fb80007eea5f7a79dae7c8fd65a0c044d04e57fe`.
+- Exact-source XY-C1 run #47462479648 is IN_PROGRESS on `fb80007eea5f7a79dae7c8fd65a0c044d04e57fe`: all pre-build checks observed so far passed; `Build XY-C1` is active, TRX verification and artifact upload remain pending. Do not claim L3 for this SHA until all three pass.
+- Other exact-head workflows on `fb80007eea5f7a79dae7c8fd65a0c044d04e57fe` passed: router-mode NVRAM, process lifecycle inventory, USB modem identity, WAN route, WAN DHCP callback, firewall startup, crond, PID 1 mdev, USB storage hotplug, DNSMasq, HTTPD authentication, watchdog, EEPROM MTD and AP/router checked-consumer regressions.
+- NVRAM transaction boundary audit #47462479449 remains IN_PROGRESS at its raw userland ioctl/kernel-caller audit step; no failed step was reported at the last poll. Process inventory #47462479579 and USB storage #47462479511 are PASS.
+- Hardware/router L4 remains NOT VERIFIED; do not conflate cross-build L3 with physical-device validation.
 
 ## Active task
 
-Complete the exact-source XY-C1 validation for `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`. The Ralink source-contract checker and both GNU89 sanitizer unit binaries now pass on main descendant `7fde7e009843ba809e405cf7feb9de1802a6f011`; AI handoff docs also PASS. The checker fix was documentation/test-only, so the firmware source SHA remains unchanged.
+Complete exact-source XY-C1 L3 for `fb80007eea5f7a79dae7c8fd65a0c044d04e57fe`. After the build exits, review the remaining unchecked EEPROM-derived `nvram_wlan_set_int(1, "txbf_en", ...)` calls in `get_eeprom_params()`; they currently use the legacy void wrapper while checked `nvram_wlan_set_int_status()` is available. Confirm error propagation and add a focused regression/source contract before changing this firmware input.
 
 ## Exact next actions
 
-1. Monitor XY-C1 #47461038648 on exact source SHA `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`; require Build, TRX verification and artifact upload all PASS before extending L3.
-2. Continue review of other credential-bearing local buffers or the adjacent NVRAM transaction cleanup without changing firmware inputs while the build is active.
-3. Preserve the frozen backup, use complete-tree atomic commits with expected-SHA non-force main updates, and keep hardware/router L4 NOT VERIFIED.
+1. Poll #47462479648; require Build XY-C1, TRX verification and artifact upload PASS on the exact source SHA before extending L3.
+2. Poll #47462479449 until its NVRAM audit completes; record the actual conclusion, not a pending-as-pass assumption.
+3. Once the firmware build is complete, implement the checked TXBF NVRAM publication as a separate atomic source/test commit, then verify its exact-SHA Actions.
+4. Keep the backup read-only, update main only with complete-tree commits and expected-SHA non-force ref updates, and preserve L4 as NOT VERIFIED.
 
 ## Historical note
 

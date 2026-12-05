@@ -1,3 +1,13 @@
+## 2026-12-05 UTC — Preserve wireless country defaults on NVRAM read errors
+
+- Source commit: `fb80007eea5f7a79dae7c8fd65a0c044d04e57fe`, parent `9217eb68332ef90032706c9448f78b506f7ca698`.
+- `get_eeprom_params()` no longer uses lossy `nvram_wlan_get()` plus ignored void setters for the 2.4/5 GHz country-code defaults. Both country keys are read under one NVRAM transaction before either write; the factory fallback is applied only to absent/empty keys. Read, set and transaction-end errors stop boot before wireless configuration.
+- Added policy tests for absent/present/empty values, backend errors with/without errno, invalid result codes and invalid output pointers. Updated the EEPROM source-contract checker to verify checked transaction ordering and failure propagation.
+- Exact run #47462479546 EEPROM MTD policy PASS: shared MTD sanitizer regression, GNU89 policy compile/run, atomic EEPROM publication regression and production integration checker all succeeded.
+- Other exact-head host workflows passed: router mode, process lifecycle inventory, USB modem identity, WAN route/DHCP callback, firewall, crond, PID 1 mdev, USB storage hotplug, DNSMasq, HTTPD auth, watchdog and AP/router checked consumers.
+- Exact-source XY-C1 run #47462479648 is still IN_PROGRESS on `fb80007eea5f7a79dae7c8fd65a0c044d04e57fe`; Build XY-C1 active at last check; TRX and artifact pending. Earlier source `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b` did pass Build/TRX/artifact in #47461038648.
+- NVRAM transaction boundary audit #47462479449 remains IN_PROGRESS at raw ioctl/kernel-caller audit, no failed step reported. Hardware/router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Record secure-clear Ralink regression PASS
 
 - Main SHA: `7fde7e009843ba809e405cf7feb9de1802a6f011`; production firmware source remains `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`.
