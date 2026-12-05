@@ -3024,12 +3024,68 @@ jobs:
           assert len(lan_member_calls) == 2
           assert all(call.startswith("operation_status = ") for call in lan_member_calls)
           assert "br_add_del_bridge(bridge_ifname, 1)" in bridge_create
-          assert "saved_errno = errno;" in bridge_add
-          assert bridge_add.index("saved_errno = errno;") < bridge_add.index("close(sockfd);")
-          assert "if (ret < 0)\n\t\terrno = saved_errno;" in bridge_add
-          assert "saved_errno = errno;" in bridge_member_add
-          assert bridge_member_add.index("saved_errno = errno;") < bridge_member_add.rindex("close(sockfd);")
-          assert "if (ret < 0)\n\t\terrno = netutils_errno_after_close(ret, saved_errno);" in bridge_member_add
+          bridge_add_ioctl = bridge_add.index("ret = ioctl(sockfd, (is_add) ? SIOCBRADDBR : SIOCBRDELBR")
+          bridge_add_save = bridge_add.index(
+              "saved_errno = ret < 0 ? (errno > 0 ? errno : EIO) : 0;",
+              bridge_add_ioctl)
+          bridge_add_close = bridge_add.index("close(sockfd);", bridge_add_ioctl)
+          bridge_add_restore = bridge_add.index(
+              "errno = netutils_errno_after_close(ret, saved_errno);",
+              bridge_add_close)
+          assert bridge_add_ioctl < bridge_add_save < bridge_add_close < bridge_add_restore
+
+          member_if_copy = bridge_member_add.index(
+              "if (copy_ifname(ifr.ifr_name, sizeof(ifr.ifr_name), ifname) < 0)")
+          member_if_save = bridge_member_add.index(
+              "saved_errno = errno > 0 ? errno : EIO;", member_if_copy)
+          member_if_close = bridge_member_add.index("close(sockfd);", member_if_copy)
+          member_if_restore = bridge_member_add.index(
+              "errno = netutils_errno_after_close(-1, saved_errno);",
+              member_if_close)
+          assert member_if_copy < member_if_save < member_if_close < member_if_restore
+
+          member_index_ioctl = bridge_member_add.index(
+              "ret = ioctl(sockfd, SIOCGIFINDEX, &ifr);")
+          member_index_save = bridge_member_add.index(
+              "saved_errno = errno > 0 ? errno : EIO;", member_index_ioctl)
+          member_index_close = bridge_member_add.index(
+              "close(sockfd);", member_index_ioctl)
+          member_index_restore = bridge_member_add.index(
+              "errno = saved_errno;", member_index_close)
+          assert member_index_ioctl < member_index_save < member_index_close < member_index_restore
+          assert "return bridge_ifindex_lookup_status(ret, saved_errno);" in bridge_member_add
+
+          member_bridge_copy = bridge_member_add.index(
+              "if (copy_ifname(ifr.ifr_name, sizeof(ifr.ifr_name), brname) < 0)")
+          member_bridge_save = bridge_member_add.index(
+              "saved_errno = errno > 0 ? errno : EIO;", member_bridge_copy)
+          member_bridge_close = bridge_member_add.index(
+              "close(sockfd);", member_bridge_copy)
+          member_bridge_restore = bridge_member_add.index(
+              "errno = netutils_errno_after_close(-1, saved_errno);",
+              member_bridge_close)
+          assert member_bridge_copy < member_bridge_save < member_bridge_close < member_bridge_restore
+
+          member_inventory = bridge_member_add.index("if (membership < 0)")
+          member_inventory_save = bridge_member_add.index(
+              "saved_errno = errno > 0 ? errno : EIO;", member_inventory)
+          member_inventory_close = bridge_member_add.index(
+              "close(sockfd);", member_inventory)
+          member_inventory_restore = bridge_member_add.index(
+              "errno = netutils_errno_after_close(-1, saved_errno);",
+              member_inventory_close)
+          assert member_inventory < member_inventory_save < member_inventory_close < member_inventory_restore
+
+          member_ioctl = bridge_member_add.index(
+              "ret = ioctl(sockfd, (is_add) ? SIOCBRADDIF : SIOCBRDELIF, &ifr);")
+          member_ioctl_save = bridge_member_add.index(
+              "saved_errno = ret < 0 ? (errno > 0 ? errno : EIO) : 0;",
+              member_ioctl)
+          member_ioctl_close = bridge_member_add.index("close(sockfd);", member_ioctl)
+          member_ioctl_restore = bridge_member_add.index(
+              "errno = netutils_errno_after_close(ret, saved_errno);",
+              member_ioctl_close)
+          assert member_ioctl < member_ioctl_save < member_ioctl_close < member_ioctl_restore
           assert "saved_errno == EEXIST" in bridge_create
           assert "br_bridge_is_empty(bridge_ifname)" in bridge_create
           assert "rc_bridge_init_add_bridge_result" in bridge_create

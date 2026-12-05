@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Synchronize process regression with bridge errno policy
+
+- Exact-head Process lifecycle #47584561239 on `b6e205e` failed at its bridge source contract after the sanitizer and earlier policy steps completed. The checker still required `br_add_del_bridge()` and `br_add_del_if_internal()` to save errno verbatim and restore via the old direct assignment.
+- Replaced the stale matcher with production-order checks for EIO fallback and save → close → restore on bridge creation, member-name validation, ifindex lookup, membership inventory and final bridge add/delete ioctl. This does not relax behavior or modify product code.
+- Exact-head Process and Interface IRQ regressions must be rerun; XY-C1 #47584561283 was still building the same product SHA.
+
+---
+
 ## 2026-12-05 UTC — Complete bridge member-name errno fallback
 
 - The first `br_add_del_if_internal()` member-name copy path still copied errno verbatim, unlike the bridge-name and membership-inventory paths. If `copy_ifname()` failed without setting errno, the returned failure could again have errno zero and violate the source contract's EIO normalization.

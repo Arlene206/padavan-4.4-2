@@ -1,3 +1,10 @@
+## 2026-12-05 — Refresh bridge errno process source contract
+
+- The process-lifecycle source checker retained pre-hardening errno literals for bridge create/delete and membership mutation. It now validates EIO fallback and source ordering across bridge create/delete, member and bridge names, ifindex lookup, inventory failure and final mutation.
+- Host regression and same-source firmware validation pending; no behavior assertion weakened.
+
+---
+
 ## 2026-12-05 — Network interface and bridge errno hardening
 
 - Normalized errno across interface flag/IPv4/MTU queries, setters, VLAN and bridge operations; preserved primary failures across descriptor cleanup and use EIO when a failing operation supplies no errno.
