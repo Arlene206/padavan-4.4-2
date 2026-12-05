@@ -4,24 +4,24 @@ Continue autonomous main-only development with caller-backed source fixes, focus
 
 ## Current repository state
 
-- Production baseline before boot integration changes: `460a8b6db4637bd09dc5698089709a57428a8519`; its AdGuardHome/VPN/WAN host suites passed and XY-C1 Build/TRX/artifact completed successfully.
-- WireGuard ordinary-boot omission was fixed at `85b52aa4a91d9562578bd1e32ade976627a934f3`: checked `start_wireguard()` now runs from `start_services_once()` after WAN startup; exact-head WireGuard workflow #47485593459 was queued at last observation.
-- This slice fixes the analogous SQM boot omission: `start_sqm()` previously had firmware rollback/restart callers only, with no normal boot caller or package init hook. Enabled SQM now starts from `start_services_once()` after WAN initialization, with checked status propagation. New workflow runs existing state/rollback regressions and the boot contract.
+- Production source baseline before service boot integration changes: `460a8b6db4637bd09dc5698089709a57428a8519`, which passed prior AdGuardHome/VPN/WAN checks and XY-C1 Build/TRX/artifact validation for that older source only.
+- WireGuard normal-boot integration was added in `85b52aa4a91d9562578bd1e32ade976627a934f3`; its exact-head workflow was triggered again on descendant `bfa1b32d4375e77bc51a95a5bf6cbed482097594`.
+- SQM normal-boot integration was added in `bfa1b32d4375e77bc51a95a5bf6cbed482097594`. Review caught and corrected doubled newline escaping in the first SQM boot source-checker script; this correction is a checker/docs-only descendant and must be exact-head validated.
 - Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only only. Physical router/WAN/VPN/SQM L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Verify WireGuard lifecycle run #47485593459 on exact SHA `85b52aa4a91d9562578bd1e32ade976627a934f3`: shell syntax, lifecycle command-builtin compatibility, key staging, and its boot integration checker.
-2. Verify the new SQM QoS workflow on the exact commit containing the SQM boot call: shell syntax, run/status, startup rollback, stop cleanup and boot integration source contract.
-3. Check all workflows triggered by the SQM `services.c` change, especially XY-C1 Build, TRX verification and artifact upload, on that same exact source SHA. The earlier 460a L3 success does not apply to later production edits.
-4. Fix exact job failures from their own logs. Continue distinct caller-backed P1 service/network issues after these validations.
+1. Validate the corrected SQM boot source contract on the checker-only descendant; the run on `bfa1b32` may fail because its checker delimiters were malformed.
+2. Poll WireGuard lifecycle #47485782745 on the production source `bfa1b32` descendant through all shell lifecycle, private-key staging and normal-boot contract steps.
+3. Check XY-C1 Build, TRX verification and artifact upload on the latest production source SHA containing both WireGuard and SQM boot changes; earlier `460a` build evidence does not transfer.
+4. Diagnose any concrete failures from exact job logs, then continue independent P1 work.
 
 ## Verification boundary
 
 - Exact SHA `0039b2609c0767fd4d60ba75b896d3d9f511c4d7`: Shadowsocks #47485184148 PASS; AI handoff #47485184145 PASS; MiniUPnP UDP #47485184176 PASS; MiniUPnP NFQUEUE #47485184186 PASS; MiniUPnP descriptor bounds #47485184174 PASS; 802.1x #47485184141 PASS.
-- Production source `460a8b6db4637bd09dc5698089709a57428a8519`: XY-C1 #47484621223 / job #145563268853 passed Build, TRX and artifact upload (L3 for that SHA only).
-- WireGuard boot source `85b52aa4a91d9562578bd1e32ade976627a934f3`: lifecycle workflow #47485593459 queued at last poll; exact build/host status must be rechecked.
-- SQM boot source: exact-head Actions pending for resulting commit.
+- Earlier production SHA `460a8b6db4637bd09dc5698089709a57428a8519`: XY-C1 #47484621223 / job #145563268853 passed Build, TRX and artifact upload; this is not validation for later source edits.
+- WireGuard / SQM integration SHA `bfa1b32d4375e77bc51a95a5bf6cbed482097594`: WireGuard run #47485782745 and SQM run #47485782786 were pending/in progress at the last poll.
+- SQM checker newline-escape fix: new exact-head validation pending.
 - Physical router WireGuard/SQM runtime L4: NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
@@ -30,7 +30,7 @@ Before ending, compare live main, exact-head Actions, source/test baseline, vali
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head push Actions. Verify WireGuard and SQM boot integration, plus XY-C1 Build/TRX/artifact, on the same latest production source SHA. Preserve the frozen backup and keep hardware L4 marked NOT VERIFIED.
+Fetch live main and exact-head push Actions. Confirm the corrected SQM checker and WireGuard lifecycle pass, then finish XY-C1 Build/TRX/artifact on the latest production source SHA. Preserve the frozen backup and keep hardware L4 marked NOT VERIFIED.
 
 ## Historical note
 

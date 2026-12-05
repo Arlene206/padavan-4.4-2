@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Correct SQM boot checker function delimiters
+
+- Parent main SHA: `bfa1b32d4375e77bc51a95a5bf6cbed482097594`. Review caught a quoting defect in the new source-contract script: its Python delimiter strings contained doubled backslash escapes, so they searched for literal `\n` text instead of C source newlines.
+- Corrected the delimiters to actual Python newline escapes. This is a checker-only follow-up; the SQM production change remains `bfa1b32d4375e77bc51a95a5bf6cbed482097594`. The first run on the parent may fail on the malformed checker; the descendant run is the authoritative recheck.
+- WireGuard exact-head run #47485782745 was still running its private-key staging test at the last observation. Recheck both workflows and the XY-C1 firmware run for the production SHA containing both boot integrations.
+
+---
+
 ## 2026-12-05 UTC — Start enabled SQM shaping during normal boot
 
 - Parent main SHA: `85b52aa4a91d9562578bd1e32ade976627a934f3`. WireGuard normal-boot integration was committed at `85b52aa4a91d9562578bd1e32ade976627a934f3`; its exact-head lifecycle workflow is queued.
