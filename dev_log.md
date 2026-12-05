@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Harden Aria2 identity across atomic binary replacement and execve
+
+- Aria2 previously required the running process executable inode to equal the currently installed `/usr/bin/aria2c` inode. After an atomic package/firmware replacement, an old daemon can continue running from the unlinked prior inode; the old logic classified it as ABSENT, allowing a duplicate daemon start and preventing a safe targeted stop.
+- Added exact canonical-path deleted-image handling: the old inode is accepted only when `readlink /proc/PID/exe` is exactly the resolved configured Aria2 path plus ` (deleted)`. Other deleted executables remain a mismatch.
+- Closed an execve race: process start time is unchanged by execve, so after the second start-time read the verifier now re-reads the executable inode and requires it to equal the initial observation. Both initial and final observations re-apply the exact deleted-path rule.
+- Added regressions proving the exact deleted executable prevents duplicate start and allows exact-PID TERM, unrelated deleted paths are never signaled, and an executable switch between stat observations is not signaled. The Aria2 process-identity workflow is the exact-head validator; physical-router runtime remains unverified.
+
 ## 2026-12-05 UTC — Reject unrelated deleted executable paths in AliyunDrive inventory
 
 - Added the negative half of the deleted-inode regression: a same-UID process whose executable resolves to an unrelated path ending in ` (deleted)` must be classified ABSENT and never signaled. The existing positive regression still proves that only the exact configured canonical path is recognized and safely stopped after binary replacement.

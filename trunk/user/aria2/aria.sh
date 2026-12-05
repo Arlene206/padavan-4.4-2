@@ -65,6 +65,23 @@ aria_proc_stat()
 	return 0
 }
 
+# Accept the installed executable inode or only its exact canonical path
+# when the currently running image has been unlinked by atomic replacement.
+aria_process_exe_identity_matches()
+{
+	aria_exe_identity_pid="$1"
+	aria_exe_identity_inode="$2"
+	aria_exe_identity_root="\${ARIA_PROC_ROOT:-/proc}"
+	[ -n "$aria_expected_exe" ] && [ -n "$aria_expected_exe_path" ] || return 2
+	[ "$aria_exe_identity_inode" = "$aria_expected_exe" ] && return 0
+	aria_exe_identity_path=$(readlink "$aria_exe_identity_root/$aria_exe_identity_pid/exe" 2>/dev/null) || {
+		[ -d "$aria_exe_identity_root/$aria_exe_identity_pid" ] && return 2
+		return 1
+	}
+	[ "$aria_exe_identity_path" = "$aria_expected_exe_path (deleted)" ] && return 0
+	return 1
+}
+
 # Return 0 for the exact executable/start-time identity, 1 for absent or
 # replaced PID, and 2 when procfs cannot provide a complete identity.
 aria_process_identity_matches()
@@ -84,15 +101,25 @@ aria_process_identity_matches()
 	if [ -z "$aria_expected_exe" ]; then
 		aria_expected_exe=$(stat -L -c '%d:%i' "$SVC_PATH" 2>/dev/null) || return 2
 	fi
+	case "$aria_expected_exe" in ''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;; esac
+	if [ -z "$aria_expected_exe_path" ]; then
+		aria_expected_exe_path=$(readlink -f "$SVC_PATH" 2>/dev/null) || return 2
+		case "$aria_expected_exe_path" in /*) ;; *) return 2 ;; esac
+	fi
 	aria_actual_exe=$(stat -L -c '%d:%i' "$aria_identity_dir/exe" 2>/dev/null) || {
 		[ -d "$aria_identity_dir" ] && return 2
 		return 1
 	}
-	[ "$aria_actual_exe" = "$aria_expected_exe" ] || return 1
+	case "$aria_actual_exe" in ''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;; esac
+	if aria_process_exe_identity_matches "$aria_identity_pid" "$aria_actual_exe"; then
+		:
+	else
+		aria_identity_exe_status=$?
+		return "$aria_identity_exe_status"
+	fi
 
-	# stat(2) of /proc/PID/exe and the earlier stat-file read are separate
-	# observations. Re-read start_time after resolving the executable so a
-	# PID recycled between those reads cannot inherit the earlier identity.
+	# execve() preserves PID start_time. Re-read the executable after the
+	# generation check so an image switch between procfs observations is seen.
 	aria_identity_initial_start_time="$aria_stat_start_time"
 	if aria_proc_stat "$aria_identity_pid"; then
 		:
@@ -102,6 +129,18 @@ aria_process_identity_matches()
 	fi
 	[ "$aria_stat_comm" = "aria2c" ] || return 1
 	[ "$aria_stat_start_time" = "$aria_identity_initial_start_time" ] || return 1
+	aria_identity_final_exe=$(stat -L -c '%d:%i' "$aria_identity_dir/exe" 2>/dev/null) || {
+		[ -d "$aria_identity_dir" ] && return 2
+		return 1
+	}
+	case "$aria_identity_final_exe" in ''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;; esac
+	[ "$aria_identity_final_exe" = "$aria_actual_exe" ] || return 1
+	if aria_process_exe_identity_matches "$aria_identity_pid" "$aria_identity_final_exe"; then
+		:
+	else
+		aria_identity_exe_status=$?
+		return "$aria_identity_exe_status"
+	fi
 
 	if [ -n "$aria_identity_required_start" ] &&
 	   [ "$aria_stat_start_time" != "$aria_identity_required_start" ]; then
@@ -122,6 +161,8 @@ aria_process_state_once()
 	case "$aria_expected_exe" in
 		''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
 	esac
+	aria_expected_exe_path=$(readlink -f "$SVC_PATH" 2>/dev/null) || return 2
+	case "$aria_expected_exe_path" in /*) ;; *) return 2 ;; esac
 	aria_numeric_found=0
 	for aria_proc_dir in "$aria_process_root"/[0-9]*; do
 		[ -d "$aria_proc_dir" ] || continue

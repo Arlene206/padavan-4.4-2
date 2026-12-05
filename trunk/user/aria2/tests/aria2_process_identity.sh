@@ -37,9 +37,41 @@ if [ "${TEST_EXE_REUSE_ON_STAT:-0}" = 1 ] &&
   printf '%s (%s) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 0 0 1 0 %s\n' \
     123 aria2c 9102 > "$TEST_PROC_ROOT/123/stat"
 fi
+if [ "${4:-}" = "$TEST_PROC_ROOT/123/exe" ]; then
+  case "${TEST_EXE_IDENTITY_MODE:-live}" in
+    deleted|other-deleted)
+      printf '%s\n' '999999:999999'
+      exit 0
+      ;;
+    changed-after-first)
+      test_exe_stat_reads=$(cat "$TEST_EXE_STAT_READS") || exit 1
+      test_exe_stat_reads=$((test_exe_stat_reads + 1))
+      printf '%s\n' "$test_exe_stat_reads" > "$TEST_EXE_STAT_READS"
+      if [ "$test_exe_stat_reads" -gt 1 ]; then
+        printf '%s\n' '999999:999999'
+        exit 0
+      fi
+      ;;
+  esac
+fi
 exec /usr/bin/stat "$@"
 EOF
-chmod 755 "$TMP_DIR/bin/start-stop-daemon" "$TMP_DIR/bin/stat"
+cat > "$TMP_DIR/bin/readlink" <<'EOF'
+#!/bin/sh
+if [ "$#" -eq 1 ] && [ "$1" = "$TEST_PROC_ROOT/123/exe" ]; then
+  case "${TEST_EXE_LINK_MODE:-live}" in
+    deleted) printf '%s\n' "$TEST_BIN (deleted)"; exit 0 ;;
+    other-deleted) printf '%s\n' "$TEST_SPOOF_BIN (deleted)"; exit 0 ;;
+  esac
+fi
+exec /usr/bin/readlink "$@"
+EOF
+chmod 755 "$TMP_DIR/bin/start-stop-daemon" "$TMP_DIR/bin/stat" "$TMP_DIR/bin/readlink"
+TEST_EXE_STAT_READS="$TMP_DIR/exe-stat-reads"
+: > "$TEST_EXE_STAT_READS"
+TEST_EXE_IDENTITY_MODE=live
+TEST_EXE_LINK_MODE=live
+export TEST_EXE_STAT_READS TEST_EXE_IDENTITY_MODE TEST_EXE_LINK_MODE
 PATH="$TMP_DIR/bin:$PATH"
 export PATH TEST_START_LOG
 TEST_TERM_STUCK=0
@@ -91,6 +123,35 @@ func_start > "$TMP_DIR/already-running.out" || fail "start did not recognize exi
 [ ! -s "$TEST_START_LOG" ] || fail "start launched a duplicate daemon"
 [ ! -s "$EVENTS" ] || fail "start signalled an existing daemon"
 echo "Aria2 start accepts exact executable and avoids duplicate launch: PASS"
+reset_state
+make_proc 123 aria2c "$TEST_BIN" 2101
+TEST_EXE_IDENTITY_MODE=deleted
+TEST_EXE_LINK_MODE=deleted
+if aria_process_state; then state=0; else state=$?; fi
+[ "$state" -eq 0 ] && [ "$aria_process_pids" = "123:2101" ] ||
+  fail "exact deleted configured executable was not recognized ($state, $aria_process_pids)"
+func_start > "$TMP_DIR/deleted-start.out" || fail "start rejected the daemon holding the deleted configured executable"
+[ ! -s "$TEST_START_LOG" ] || fail "start launched a duplicate while the replaced daemon was still live"
+func_stop > "$TMP_DIR/deleted-stop.out" || fail "stop could not target the old configured executable"
+[ "$(cat "$EVENTS")" = "-TERM 123" ] || fail "deleted executable stop did not signal the exact old PID"
+echo "Aria2 exact deleted-executable identity prevents duplicate start and permits targeted stop: PASS"
+reset_state
+make_proc 123 aria2c "$TEST_BIN" 2201
+TEST_EXE_IDENTITY_MODE=deleted
+TEST_EXE_LINK_MODE=other-deleted
+if aria_process_state; then state=0; else state=$?; fi
+[ "$state" -eq 1 ] || fail "unrelated deleted executable path was not ABSENT ($state)"
+func_stop > "$TMP_DIR/unrelated-deleted-stop.out" || fail "unrelated deleted executable should be a no-op stop"
+[ ! -s "$EVENTS" ] || fail "unrelated deleted executable path received a signal"
+echo "Aria2 rejects unrelated deleted executable paths without signalling: PASS"
+reset_state
+make_proc 123 aria2c "$TEST_BIN" 2301
+TEST_EXE_IDENTITY_MODE=changed-after-first
+: > "$TEST_EXE_STAT_READS"
+aria_signal_identity HUP 123 2301 || fail "execve replacement should be skipped without an unsafe signal"
+[ "$(cat "$TEST_EXE_STAT_READS")" -eq 2 ] || fail "execve race did not reach the final executable observation"
+[ ! -s "$EVENTS" ] || fail "replacement executable received HUP after mixed procfs observations"
+echo "Aria2 revalidates executable inode after start-time check to reject execve races: PASS"
 reset_state
 make_proc 456 aria2c "$TEST_SPOOF_BIN" 3001
 if aria_process_state; then state=0; else state=$?; fi

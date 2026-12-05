@@ -23,16 +23,33 @@ second_stat = identity.index('aria_proc_stat "$aria_identity_pid"', first_stat +
 start_match = identity.index(
     '[ "$aria_stat_start_time" = "$aria_identity_initial_start_time" ]'
 )
+final_exe = identity.index(
+    'aria_identity_final_exe=$(stat -L -c \'%d:%i\' "$aria_identity_dir/exe"'
+)
+final_inode_match = identity.index(
+    '[ "$aria_identity_final_exe" = "$aria_actual_exe" ]'
+)
 required_match = identity.index(
     '[ "$aria_stat_start_time" != "$aria_identity_required_start" ]'
 )
-assert first_stat < exe_stat < second_stat < start_match < required_match
+assert first_stat < exe_stat < second_stat < start_match < final_exe < final_inode_match < required_match
+assert "aria_process_exe_identity_matches()" in source
+assert 'aria_exe_identity_path=$(readlink "$aria_exe_identity_root/$aria_exe_identity_pid/exe" 2>/dev/null)' in source
+assert '[ "$aria_exe_identity_path" = "$aria_expected_exe_path (deleted)" ] && return 0' in source
+assert 'aria_expected_exe_path=$(readlink -f "$SVC_PATH" 2>/dev/null)' in source
 assert 'case "$aria_stat_comm" in' in identity
 assert '[ "$aria_stat_comm" = "aria2c" ]' in identity
 assert "command -v stat" not in source
 assert "command() { return 127; }" in test
 assert "process inventory required optional command builtin" in test
 assert "TEST_EXE_REUSE_ON_STAT=1" in test
+assert "TEST_EXE_IDENTITY_MODE=deleted" in test
+assert "TEST_EXE_LINK_MODE=deleted" in test
+assert "Aria2 exact deleted-executable identity prevents duplicate start and permits targeted stop: PASS" in test
+assert "TEST_EXE_LINK_MODE=other-deleted" in test
+assert "Aria2 rejects unrelated deleted executable paths without signalling: PASS" in test
+assert "TEST_EXE_IDENTITY_MODE=changed-after-first" in test
+assert "Aria2 revalidates executable inode after start-time check to reject execve races: PASS" in test
 assert "aria_signal_identity HUP 123 9101" in test
 assert "[ ! -s \"$EVENTS\" ]" in test
 assert "revalidates start_time after executable lookup" in test
