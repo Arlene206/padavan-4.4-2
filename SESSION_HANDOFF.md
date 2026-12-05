@@ -2,18 +2,19 @@
 
 ## Current repository state
 
-- Parent main: `c96e2e828c2890b7723b752b50ddd95d68596802`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched and read-only.
+- Source/product baseline remains `c96e2e828c2890b7723b752b50ddd95d68596802`; live main before this checker correction is `b36230a5f939c639601304bbbf8d80546661f877`. The only changes from the source baseline through b362 are handoff/log/checker updates; no firmware production source changed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched and read-only.
 - Development remains main-only, one complete Git tree/commit per logical task, followed by a non-forced exact-parent SHA compare-and-swap. Never create development branches, PRs, or force-push.
-- The bridge errno, ifconfig errno, iNIC tri-state, and IPv6 interface-presence changes are committed in main ancestors and their focused host/source checks passed.
-- IPv6 service-type workflow #47576697017 passed for parent `c96e2e828c2890b7723b752b50ddd95d68596802`.
-- XY-C1 for `c96e2e828c2890b7723b752b50ddd95d68596802` failed at `scripts/check_modem_wan_start_status.py:923`, a stale assertion that expected the old IPv6 sysctl-writer implementation. The compiled RC LAN/WAN and NVRAM tests before it passed. This commit updates the checker; rerun is required.
-- XY-C1 on earlier production SHA `21e7c497d440022946b81c77cefa27659cd39c6c` completed SUCCESS in #47575902097, including input detection, Build XY-C1, TRX verification and artifact upload. That does not verify later descendants.
+- IPv6 interface-presence changes in `net6.c` are already present on the product baseline. The standalone IPv6 service-type source contract #47576697017 passed on c96.
+- Exact b362 push checks: Process inventory #47577155750 PASS; AI handoff docs #47577155794 PASS; Firewall Startup #47577155680, WAN DHCP callback #47577155694, USB modem #47577155845, 802.1x #47577155775 and MiniUPnP suites #47577155739/#47577155807/#47577155769 PASS.
+- WAN route #47577155708 FAILED on exact b362 at inline source-contract line 291: the workflow still expected the removed `is_interface_exist()` check in the three IPv6 flush functions. Its preceding 62 steps, including all compiled regressions, passed. The cause is a stale duplicate workflow assertion, not a new production failure; this commit updates it.
+- XY-C1 #47577155782 was IN_PROGRESS on exact b362 at the last check. No firmware Build/TRX/artifact success is inferred from that pending run.
 - Hardware/router runtime L4 remains NOT VERIFIED. Fetch live main before every write.
 
 ## Active task
 
-- The current diff only updates the legacy checker contract to match the already-committed checked IPv6 presence reader. It expects global `all/default` sysctl names to bypass per-device probes, and concrete interface names to pass through probe/error/absence/write gates.
-- Next engineering task is to replace the lossy `is_interface_exist()` calls in OpenVPN TAP/TUN start/stop paths with a checked tri-state interface-index query. Only ENODEV/ENXIO should mean confirmed absence; EACCES/EIO/unknown must abort instead of triggering duplicate `--mktun` or false-success stop.
+- Immediate validation repair: update the inline IPv6 cleanup contract in `.github/workflows/wan-route-status.yml` to match the already-committed checked tri-state interface reader. For each of `clear_if_addr6()`, `clear_if_route6()`, and `clear_if_neigh6()`, require presence probe → probe error/errno propagation → confirmed absence skip → argv-based `eval()`; reject `is_interface_exist()`.
+- The next product-source engineering task remains OpenVPN TAP/TUN lifecycle: replace lossy `is_interface_exist()` calls in start/stop with a checked interface-index query. Only ENODEV/ENXIO are confirmed absence; EACCES/EIO/unknown must abort instead of causing duplicate `--mktun` or false-success stop.
 
 ## Previous exact-head validation
 
@@ -26,20 +27,22 @@
 
 ## Current source slice
 
-- `net6.c` no longer collapses interface-index errors into “absent” for the sysctl writer, bridge neighbor-GC sysctl, and IPv6 address/route/neighbor flushes. It reuses tested WAN6 presence semantics.
-- The immediately following XY-C1 run exposed the old checker contract that no longer matches this behavior; it is fixed in the current commit, pending exact rerun.
-- The OpenVPN TUN/TAP tri-state probe is the next source task.
+- `net6.c` already uses `ipv6_interface_presence_read()` for per-interface IPv6 sysctl writes, bridge neighbor-GC sysctl, and address/route/neighbor flushes. Unknown probe failures propagate; only confirmed absence is skipped.
+- `scripts/check_modem_wan_start_status.py` was brought into line with the tri-state global/concrete-interface writer contract in b362.
+- The b362 WAN-route Actions run exposed a second, duplicated stale assertion inside the workflow's inline checker. This correction changes only the workflow contract and adds no production-code behavior.
+- The next source task is OpenVPN TUN/TAP presence handling as specified above.
 
 ## Exact first action for the next GPT
 
-1. Verify exact-head Actions for this checker repair; require the WAN-start / RC restart regression to pass and docs/workflow-size checks to finish.
-2. Implement the OpenVPN checked TUN/TAP presence helper, compiled GNU89/ASan/UBSan policy tests, and lifecycle source-order assertions. Start only creates after confirmed absence; stop skips only on confirmed absence.
-3. Re-run XY-C1 for the IPv6 descendant after the stale checker fix. Require Build XY-C1, TRX and artifact upload on the same exact production SHA before claiming L3.
+1. Fetch the live `main` SHA and verify exact-head Actions for this workflow-contract correction. WAN route regression must PASS; check AI docs and workflow-size checks; record the exact XY-C1 detector/build/TRX/artifact outcome without treating a host-only skip as L3.
+2. Resume the OpenVPN TAP/TUN tri-state start/stop fix. Inspect all callers, add a GNU89/ASan/UBSan policy regression and source-order contract, then commit the smallest complete slice on main.
+3. Keep the IPv6 product-source baseline distinguished from documentation/workflow-only descendants. A same-SHA XY-C1 Build, TRX verification and artifact upload are required before claiming L3 for any production source changes.
 
 ## Verification boundary
 
-- Parent `c96e2e828c2890b7723b752b50ddd95d68596802`: IPv6 focused workflow PASS; XY-C1 failed only at stale checker line 923; this commit repairs that checker, but rerun is pending.
-- XY-C1 completed L3 only on earlier SHA `21e7c497d440022946b81c77cefa27659cd39c6c`.
+- Product source baseline c96e2e828c2890b7723b752b50ddd95d68596802: IPv6 focused workflow #47576697017 PASS; XY-C1 on c96 failed only at the stale startup checker. The checker update landed in b362; its XY-C1 run #47577155782 was still in progress.
+- Exact b362: Process inventory #47577155750 and AI handoff docs #47577155794 PASS; WAN route #47577155708 failed only at the stale inline IPv6-flush assertion. This commit repairs that contract; new exact-head rerun pending.
+- Earlier XY-C1 L3 success on 21e7c497d440022946b81c77cefa27659cd39c6c does not validate later source descendants.
 - Physical router L4 remains NOT VERIFIED.
 
 # Cross-session execution mandate

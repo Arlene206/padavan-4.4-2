@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Repair WAN route IPv6 interface-probe source contract
+
+- Exact-head WAN route run #47577155708 on `b36230a5f939c639601304bbbf8d80546661f877` failed in step 63, `Verify route result propagation and cleanup ordering`. Its inline source assertion still required `is_interface_exist()` in the three IPv6 address/route/neighbor flush functions, although `net6.c` had already switched to the checked tri-state reader. The 62 preceding steps, including compiled policy regressions, passed.
+- Updated the workflow contract to require checked presence probe → error/errno propagation → confirmed-absence skip → argv-based `eval()` ordering, and to reject the lossy legacy helper in all three cleanup paths. No firmware production source changed.
+- Parent main: `b36230a5f939c639601304bbbf8d80546661f877`. Exact-head WAN route, documentation and firmware-detector checks are required on this commit; firmware L3 is not claimed. Process inventory #47577155750 and AI handoff docs #47577155794 passed on the parent SHA. XY-C1 #47577155782 was still in progress at the last check.
+---
 ## 2026-12-05 UTC — Align WAN-start checker with tri-state IPv6 sysctl writer
 
 - Exact XY-C1 #47576697069 on parent `c96e2e828c2890b7723b752b50ddd95d68596802` failed in `scripts/check_modem_wan_start_status.py` line 923, after the compiled RC LAN/WAN and NVRAM tests had passed. The checker still required the old negative-test `strcmp(all/default) != 0` and `is_interface_exist()` implementation removed by the IPv6 tri-state fix.

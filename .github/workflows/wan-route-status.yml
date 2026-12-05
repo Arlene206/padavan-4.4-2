@@ -1007,7 +1007,14 @@ jobs:
               flush_body = body(net6, signature)
               flush_compact = " ".join(flush_body.split())
               assert "if (!ifname || !ifname[0])" in flush_body
-              assert "if (!is_interface_exist(ifname)) return 0;" in flush_compact
+              probe_at = flush_compact.index("ipv6_interface_presence_read(ifname, &present)")
+              error_at = flush_compact.index("if (probe_status != 0)", probe_at)
+              errno_at = flush_compact.index("errno = probe_status;", error_at)
+              absent_at = flush_compact.index("if (!present)", errno_at)
+              operation_at = flush_compact.index("return eval(", absent_at)
+              assert probe_at < error_at < errno_at < absent_at < operation_at
+              assert "return -1;" in flush_compact[error_at:absent_at]
+              assert "is_interface_exist(" not in flush_body
               assert argv_call in flush_body
               assert "doSystem(" not in flush_body
           
