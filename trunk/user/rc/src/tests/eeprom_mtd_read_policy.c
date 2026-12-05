@@ -48,6 +48,38 @@ test_factory_country_code_requires_two_ascii_letters(void)
 }
 
 static int
+test_country_code_default_requires_confirmed_absence_or_empty_value(void)
+{
+	int needs_default = 0;
+
+	CHECK(eeprom_factory_country_code_needs_default(
+		0, 0, NULL, &needs_default) == 0);
+	CHECK(needs_default == 1);
+	CHECK(eeprom_factory_country_code_needs_default(
+		1, 0, "US", &needs_default) == 0);
+	CHECK(needs_default == 0);
+	CHECK(eeprom_factory_country_code_needs_default(
+		1, 0, "", &needs_default) == 0);
+	CHECK(needs_default == 1);
+
+	CHECK(eeprom_factory_country_code_needs_default(
+		-1, EACCES, "US", &needs_default) == EACCES);
+	CHECK(needs_default == 0);
+	CHECK(eeprom_factory_country_code_needs_default(
+		-1, 0, NULL, &needs_default) == EIO);
+	CHECK(needs_default == 0);
+	CHECK(eeprom_factory_country_code_needs_default(
+		2, 0, "US", &needs_default) == EIO);
+	CHECK(needs_default == 0);
+	CHECK(eeprom_factory_country_code_needs_default(
+		1, 0, NULL, &needs_default) == EIO);
+	CHECK(needs_default == 0);
+	CHECK(eeprom_factory_country_code_needs_default(
+		0, 0, NULL, NULL) == EINVAL);
+	return 0;
+}
+
+static int
 test_factory_wps_pin_rejects_any_invalid_digit(void)
 {
 	CHECK(eeprom_factory_wps_pin_valid("12345670"));
@@ -83,6 +115,7 @@ main(void)
 	CHECK(eeprom_record_first_status(23, -1) == 23);
 	CHECK(test_factory_mac_rejects_multicast_and_zero_addresses() == 0);
 	CHECK(test_factory_country_code_requires_two_ascii_letters() == 0);
+	CHECK(test_country_code_default_requires_confirmed_absence_or_empty_value() == 0);
 	CHECK(test_factory_wps_pin_rejects_any_invalid_digit() == 0);
 	puts("EEPROM full-read and factory value validation policies: PASS");
 	return 0;

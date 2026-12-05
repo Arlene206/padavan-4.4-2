@@ -1,6 +1,30 @@
 #ifndef EEPROM_MTD_READ_POLICY_H
 #define EEPROM_MTD_READ_POLICY_H
 
+#include <errno.h>
+
+/*
+ * Apply factory country defaults only when a key is genuinely absent or
+ * empty. NVRAM backend errors must never authorize overwriting the value.
+ */
+static inline int
+eeprom_factory_country_code_needs_default(int read_result, int read_errno,
+					  const char *stored_value,
+					  int *needs_default)
+{
+	if (!needs_default)
+		return EINVAL;
+
+	*needs_default = 0;
+	if (read_result < 0)
+		return read_errno > 0 ? read_errno : EIO;
+	if (read_result > 1 || (read_result == 1 && !stored_value))
+		return EIO;
+
+	*needs_default = (read_result == 0 || stored_value[0] == '\0');
+	return 0;
+}
+
 /* flash_mtd_read returns 0 only for a complete read. Positive values include
  * short reads and seek failures; negative values report other failures. */
 static inline int

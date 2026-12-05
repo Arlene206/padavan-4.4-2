@@ -156,6 +156,78 @@ valid_subver(char subfs)
 		return 0;
 }
 
+/*
+ * Initialize both wireless country codes under one NVRAM transaction.
+ * A checked-read failure is not an empty value: replacing an existing
+ * regulatory domain with the factory fallback on I/O failure is unsafe.
+ */
+static int
+eeprom_initialize_wireless_country_codes(const char *factory_code)
+{
+	struct nvram_transaction transaction;
+	char *rt_value = NULL, *wl_value = NULL;
+	int api_result, saved_errno, status = 0;
+	int end_result, end_errno;
+	int rt_needs_default = 0, wl_needs_default = 0;
+	int write_status;
+
+	if (!eeprom_factory_country_code_valid(factory_code))
+		return EINVAL;
+
+	errno = 0;
+	if (nvram_transaction_begin(&transaction) != 0) {
+		status = errno > 0 ? errno : EIO;
+		goto failed;
+	}
+
+	/* Decide both defaults before making either change. */
+	errno = 0;
+	api_result = nvram_transaction_get(&transaction, "rt_country_code",
+					   &rt_value);
+	saved_errno = errno;
+	status = eeprom_factory_country_code_needs_default(
+		api_result, saved_errno, rt_value, &rt_needs_default);
+	if (status == 0) {
+		errno = 0;
+		api_result = nvram_transaction_get(&transaction, "wl_country_code",
+						   &wl_value);
+		saved_errno = errno;
+		status = eeprom_factory_country_code_needs_default(
+			api_result, saved_errno, wl_value, &wl_needs_default);
+	}
+
+	/* A failed read leaves both bands untouched. */
+	if (status == 0 && rt_needs_default) {
+		errno = 0;
+		write_status = nvram_transaction_set(
+			&transaction, "rt_country_code", factory_code, 0);
+		if (write_status != 0)
+			status = errno > 0 ? errno : EIO;
+	}
+	if (status == 0 && wl_needs_default) {
+		errno = 0;
+		write_status = nvram_transaction_set(
+			&transaction, "wl_country_code", factory_code, 0);
+		if (write_status != 0)
+			status = errno > 0 ? errno : EIO;
+	}
+
+	/* Always release a started transaction; retain an earlier failure. */
+	errno = 0;
+	end_result = nvram_transaction_end(&transaction);
+	end_errno = errno;
+	if (status == 0 && end_result != 0)
+		status = end_errno > 0 ? end_errno : EIO;
+	if (status != 0)
+		goto failed;
+
+	return 0;
+
+failed:
+	errno = status;
+	return status;
+}
+
 int
 get_eeprom_params(void)
 {
@@ -269,11 +341,16 @@ get_eeprom_params(void)
 	strcpy(country_code, "GB");
 #endif
 
-	if (strlen(nvram_wlan_get(0, "country_code")) == 0)
-		nvram_wlan_set(0, "country_code", country_code);
-
-	if (strlen(nvram_wlan_get(1, "country_code")) == 0)
-		nvram_wlan_set(1, "country_code", country_code);
+	nvram_write_status = eeprom_record_first_status(
+		nvram_write_status,
+		eeprom_initialize_wireless_country_codes(country_code));
+	if (nvram_write_status != 0) {
+		errno = nvram_write_status;
+		logmessage(LOGNAME,
+			   "cannot initialize factory wireless country codes (status=%d)",
+			   nvram_write_status);
+		return nvram_write_status;
+	}
 
 #if defined (VENDOR_ASUS)
 	/* reserved for Ralink. used as ASUS RegSpec code. */

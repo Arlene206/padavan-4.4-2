@@ -34,6 +34,7 @@ def function_body(source: str, signature: str) -> str:
 def main() -> None:
     source = SOURCE.read_text(encoding="utf-8")
     body = function_body(source, "get_eeprom_params(void)")
+    country_initializer = function_body(source, "eeprom_initialize_wireless_country_codes(const char *factory_code)")
     policy = POLICY.read_text(encoding="utf-8")
     rc_source = RC_SOURCE.read_text(encoding="utf-8")
     rc_header = RC_HEADER.read_text(encoding="utf-8")
@@ -109,9 +110,24 @@ def main() -> None:
 
     # Every NVRAM SET_TEMP publication retains the first failure; boot exits
     # before generating wireless config from stale or missing factory MACs.
-    assert body.count("eeprom_record_first_status(") == 4
+    assert body.count("eeprom_record_first_status(") == 5
     assert body.count("nvram_set_temp(") == 12
-    assert body.count("if (nvram_write_status != 0)") == 1
+    assert body.count("if (nvram_write_status != 0)") == 2
+    assert 'nvram_wlan_get(0, "country_code")' not in body
+    assert 'nvram_wlan_get(1, "country_code")' not in body
+    assert 'nvram_wlan_set(0, "country_code", country_code)' not in body
+    assert 'nvram_wlan_set(1, "country_code", country_code)' not in body
+    assert 'eeprom_initialize_wireless_country_codes(country_code)' in body
+    country_initializer_compact = "".join(country_initializer.split())
+    for token in ("nvram_transaction_begin(", "nvram_transaction_get(",
+                  "nvram_transaction_set(", "nvram_transaction_end(",
+                  "eeprom_factory_country_code_needs_default("):
+        assert token in country_initializer, token
+    assert country_initializer_compact.index('"rt_country_code"') < country_initializer_compact.index('"wl_country_code"')
+    assert country_initializer_compact.index('"wl_country_code"') < country_initializer_compact.index('"rt_country_code",factory_code')
+    assert country_initializer_compact.index('"rt_country_code",factory_code') < country_initializer_compact.index('"wl_country_code",factory_code')
+    assert "eeprom_factory_country_code_needs_default" in policy
+    assert "test_country_code_default_requires_confirmed_absence_or_empty_value" in (ROOT / "trunk/user/rc/src/tests/eeprom_mtd_read_policy.c").read_text()
     call_at = rc_source.index("eeprom_params_status = get_eeprom_params();")
     fail_at = rc_source.index("if (eeprom_params_status != 0)", call_at)
     wireless_at = rc_source.index("gen_ralink_config_2g(0)", call_at)
