@@ -219,9 +219,9 @@ assert "test_process_name_selection_matches_inventory_backend();" in TEST
 # The public entry points own the inter-process lock; the implementation
 # bodies above deliberately stay unlocked for nested recovery operations.
 for public, internal in (
-    ("int\\nstart_sshd(void)", "start_sshd_unlocked()"),
-    ("int\\nstop_sshd(void)", "stop_sshd_unlocked()"),
-    ("int\\nrestart_sshd(void)", "restart_sshd_unlocked()"),
+    ("start_sshd(void)", "start_sshd_unlocked()"),
+    ("stop_sshd(void)", "stop_sshd_unlocked()"),
+    ("restart_sshd(void)", "restart_sshd_unlocked()"),
 ):
     entry = body(SERVICES, public)
     assert "sshd_lifecycle_lock_acquire()" in entry

@@ -1421,7 +1421,7 @@ assert "return firewall_status;" in sshd_restart
 assert sshd_restart.index("if (start_status != 0)") < sshd_restart.index("return firewall_status;")
 assert sshd_restart.index("PROCESS_PRESENCE_UNKNOWN") < sshd_restart.index("return firewall_status;")
 
-sshd_restart_entry = compact(body(SERVICES_SOURCE, "int\\nrestart_sshd(void)"))
+sshd_restart_entry = compact(body(SERVICES_SOURCE, "restart_sshd(void)"))
 assert "sshd_lifecycle_lock_acquire()" in sshd_restart_entry
 assert "restart_sshd_unlocked()" in sshd_restart_entry
 assert "sshd_lifecycle_lock_finish(" in sshd_restart_entry

@@ -1,37 +1,38 @@
-# Current handoff — 2026-12-05 UTC (SSHD lifecycle lock + consumer-contract repair)
+# Current handoff — 2026-12-05 UTC (SSHD checker signature and handoff history repair)
 
 ## Repository state
 
-- Repository Arlene206/padavan-4.4-2; main implementation commit: `63b0f8d1783c95b2d9cf38cd9eacf2a0de08119b`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
-- Startup recovery is complete. No local checkout/compiler; all code validation is through Actions.
+- Repository `Arlene206/padavan-4.4-2`; parent main before this correction: `4d288cf653ff9557a603ba9dfa587b977eb2d729`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
+- Startup recovery is complete. No local compiler/checkout was available; exact GitHub Actions are the validation source.
 
 ## SSH lifecycle serialization
 
-- Added `/tmp/.sshd.lifecycle.lock` using a descriptor-held POSIX record lock; reject symlink/non-regular/foreign-owner/multilink/permissive path substitutions and bound contention. Public start/stop/restart hold the lock across the whole operation; nested recovery and restart use unlocked helpers.
-- Exact SSHD startup/lock workflow #47527501117 on `63b0f8d...` PASS, including compile+ASan/UBSan lock regression, path-integrity/process serialization and source contract.
-- Collateral contract checks revealed that two other scripts inspected the old public-function body names directly. They failed only because production logic moved into the corresponding unlocked internal helpers:
-  - Firewall Startup #47527501039 failed in `check_modem_wan_start_status.py` at the old `int restart_sshd(void)` body lookup.
-  - Process lifecycle umbrella #47527501121 failed in `check_sshd_firewall_status.py` because it expected old restart/stop body names.
-  - XY-C1 #47527501148 stopped before firmware Build/TRX/artifact because the same modem checker failed. This is a checker-contract failure, not a firmware build failure.
-- This follow-up aligns both checker scripts with the unlocked implementation bodies and separately asserts that public entry points acquire/release the SSH lifecycle lock. Exact Firewall Startup, Process, AI, and XY-C1 are pending for this checker-sync SHA.
+- Implementation commit `63b0f8d1783c95b2d9cf38cd9eacf2a0de08119b` adds descriptor-held POSIX lifecycle locking around public SSH start/stop/restart, using unlocked helpers for nested rollback/restart operations.
+- Exact SSHD lifecycle/lock workflow #47527501117 passed, including the compiled ASan/UBSan path-integrity and cross-process serialization test.
+- Checker sync `4d288cf653ff9557a603ba9dfa587b977eb2d729` still failed:
+  - Firewall Startup #47527799000: modem checker used a literal backslash-n function signature at `restart_sshd`.
+  - Process lifecycle #47527799016: SSH firewall checker used over-escaped public wrapper signatures.
+  - AI handoff #47527798991: `dev_log.md` had accidentally been replaced by a single entry; recovered full root history from parent `63b0f8d...` (88 complete entries) and prepend the correction.
+  - XY-C1 #47527799021 failed at the same modem checker before firmware Build/TRX/artifact; this was not a compiler/build result.
+- This correction uses stable bare function-name lookups in the two checker scripts and restores the root log. Exact new head runs remain to be checked.
 
-## Other recent exact validation
+## Other verified work
 
-- FRP generation-bound procfs + fixture correction: FRP lifecycle #47526486735, Process inventory #47526486708, AI handoff #47526486687 and XY-C1 #47526272638 PASS on their exact source/test trees.
-- IAPP stale-lock writer #47526055547 PASS; IAPP firewall rollback/comment descendant #47527026375 PASS.
-- On `63b0f8d...`: SSHD #47527501117, AI handoff #47527501042, FRP #47527501018, DNSMasq #47527501162, DDNSTO #47527501099, HTTPD #47527501054 and several networking regressions passed. XY/Process were stopped by the two checker failures above; XY Build/TRX/artifact were skipped.
+- FRP PID-generation fix plus procfs fixture correction `2f18561361dd83e5e9cb0eaa08d36d9945228cd2`: FRP lifecycle #47526486735, Process inventory #47526486708, AI handoff #47526486687 and XY-C1 #47526272638 passed.
+- IAPP stale-lock writer fix `e53d91194d77b3898ec741e351d55348fd104e1f`: exact IAPP lifecycle #47526055547 passed. IAPP firewall rollback follow-up exact IAPP #47527026375 passed.
+- No physical-router/hardware test has been performed. L4 remains NOT VERIFIED.
 
 ## First action for next session
 
-1. Verify exact-head Firewall Startup, Process lifecycle and SSHD workflows after the checker alignment; fix only genuine first-step failures.
-2. Poll exact XY-C1 for the current checker-sync commit. Require Build, TRX verification and uploaded artifact before L3.
-3. Continue another confirmed service concurrency/readiness defect; leave the frozen backup unchanged.
+1. Check exact-head Firewall Startup, Process lifecycle and AI handoff after the checker/log repair; inspect and fix the first true failure.
+2. Check exact-head XY-C1; only report firmware L3 if Build XY-C1, TRX verification and artifact upload all pass.
+3. Continue another source-backed reliability task; keep backup read-only.
 
 ## Rules
 
-- Blobs → one complete tree → one commit → main fast-forward with `force:false` and `expected_sha`. No force-push, branch, PR or backup mutation.
-- PENDING is not PASS. Physical-router L4 remains NOT VERIFIED.
+- Complete blobs → one tree → one commit → main fast-forward with `force:false` and `expected_sha`. Never force-push, branch, PR, or modify backup.
+- PENDING is not PASS. Preserve the full `dev_log.md` history and archive index/shards.
 
 ---
 # Cross-session execution mandate
