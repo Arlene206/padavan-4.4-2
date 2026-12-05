@@ -1,39 +1,41 @@
-# Current handoff — 2026-12-05 UTC (RAETH IRQ, MIB and ring diagnostics)
+# Current handoff — 2026-12-05 UTC (Dropbear process identity, OpenVPN leases and RAETH RX diagnostics)
 
 ## Repository state
-- Main at handoff: `9eba3bb4ce3a6c717b0fa77e8edce90190ed8b64`.
+- Main at handoff: `16fc666290ad2f673c9a3d2579b37bf680e48f30`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; do not update it).
-- Continue on main only. Since the PHY identity baseline `e43777b195884e220adbd899286e80d0683475d2`, this session added the following focused fixes:
-  - `75ba7ff0f316ba30057ba5ca826d50d13861704b`, `3edfd7e27c1ceaa3dfee7986187c9827d87b0b26`, `2a51422cfd6e2469fb384cfe2eec9743e82bc1d9`: preserve signed `platform_get_irq()` errors, correct IRQ lookup/cleanup and exercise `-EPROBE_DEFER`; synchronize the static source checker.
-  - `7622c8299171030af3122fdaeb158c9c27ebb7cb`, `ad8a32cc8d04e2d7bd524f870c53f522c773a5c4`: only track/request RSS irq3 when the active NAPI branch actually requests it; TX/RX mode takes precedence over RX-only mode.
-  - `220dba51b476049b568585f624da34cfd5c7a45b`, `19563fcc2a89e52387aaf8a8c13cf2afa43ab6c2`: make WAN rtnl packet/byte statistics use a complete checked MIB snapshot and 64-bit good-frame totals; verify both read stages fail closed before publishing stats.
-  - `bd7c14750294bad3e5048774a0b2ebd446dbd8ab`: guard the software-LRO average against zero/negative flush counts.
-  - `c5a9531e324085095db06f8379bef7f6ee94a2ff`, `f94eade21c931998e66dd14f1d00c5a5abb1cab9`: correctly distinguish RX ring empty/full when CALC equals DRX; scope the source checker to the RX branch to avoid matching valid TX assignments.
-  - `9eba3bb4ce3a6c717b0fa77e8edce90190ed8b64`: validate TX ring pointer/count/hardware indices before reading the descriptor; add empty/full, wrap, non-power-of-two and invalid-index policy tests.
-- Concurrent OpenVPN lease-identity work is also present on main (`7e229ffd3ea5ee4eaf74ac359af38def7dc009eb` and subsequent checker/test commits). Preserve those changes; do not revert other contributors' files.
+- Continue on main only. Multi-file changes were created as complete trees and single-parent commits, then main was updated with `force:false` and `expected_sha`.
+- Startup protocol was restored once in this conversation; do not repeat the startup audit.
+
+## Completed source slices
+- OpenVPN shared lease identity: `7e229ffd3ea5ee4eaf74ac359af38def7dc009eb`, followed by checker synchronization `824c61652838dddabf38bc43df0b1c14465680bb`, `bb565349b3a7c0297b47e133084d8f935bd33a2a`, and test cleanup `8365503d7c15dc86ca68151a64d71b376f291904`. Peer Common Names now reject control bytes and edge spaces, the shared parser no longer collapses malformed whitespace, and callbacks validate before logging or user hooks. Exact VPN workflow #47545504254 passed the OpenVPN lease GNU89/ASan/UBSan regression and source contract on `bb565349...`.
+- Dropbear replaced-executable identity: `fb833dc3f0e8cd0e1a50483f087774eb18b255ad` implemented path-specific recognition of an unlinked old daemon executable; its first exact workflow #47546281375 exposed a stale final inode comparison. Follow-up `2ff3adcca8314a05df01da7fe15b247358c00843` removed that duplicate comparison and restored the two shell files' original Git mode `100644`. Exact Dropbear run #47546430667 passed, including old executable recognition/targeted stop and mismatching deleted-path rejection.
+- RAETH TX ring diagnostics: `9eba3bb4ce3a6c717b0fa77e8edce90190ed8b64` validates TX pointer/count/indices before reading DDONE; non-power-of-two, wrap, empty/full and invalid-index policy tests passed in Switch CLI #47545840912.
+- RAETH RX diagnostic pointer: `474edb52c1070d6e8de65eb80a583f10483ef7d9` adds a NULL RX-ring-base guard before DDONE access; `16fc666290ad2f673c9a3d2579b37bf680e48f30` makes the source regression explicitly inspect only the RX branch. The latter exact Switch CLI run #47546850576 passed, including the unique-definition/source-integrity checker and GNU89/ASan/UBSan RX and TX ring tests.
+- The concurrent RAETH IRQ, MIB and RX empty/full fixes summarized in the previous handoff remain in main; preserve them and avoid repeating completed audits.
 
 ## Exact-head validation
-- For `9eba3bb4ce3a6c717b0fa77e8edce90190ed8b64`:
-  - Switch CLI `#47545840912`: **PASS**. The RAETH platform IRQ, software-LRO zero-flush, RX ring usage, TX ring usage and MTK ESW PHY/MAC-table MDIO steps all completed successfully.
-  - Workflow size guard `#47545840941`: **PASS**.
-  - AI handoff contract `#47545840889`: **PASS**.
-  - XY-C1 firmware `#47545840948`: **PENDING** (cross-build job still running; Build, TRX verification and artifact upload had not completed at last check).
-  - NVRAM transaction-boundary audit `#47545840851`: **PASS** (completed successfully after the initial handoff draft).
-- The earlier RX-ring checker false positive on `c5a9531e...` was corrected in `f94eade...`; exact-head Switch CLI `#47545325196` passed. Do not report the earlier failed run as a product-code failure.
-- No physical-router test was performed. Physical L4 remains **NOT VERIFIED**; host policy tests and firmware artifacts do not establish live-router behavior.
+- Current main `16fc666290ad2f673c9a3d2579b37bf680e48f30`:
+  - Switch CLI #47546850576: **PASS**, including the updated RX NULL-base source contract, RX/TX ring policy regressions and MTK ESW MDIO checks.
+  - MiniUPnP UDP framing #47546850455, NFQUEUE framing #47546850529, select bounds #47546850563, 802.1x event-loop safety #47546850637 and AI handoff contract #47546850521: **PASS**.
+  - XY-C1 build/TRX/artifact and NVRAM audit are not triggered by the latest checker-only follow-up; see the exact production-source runs below.
+- Dropbear production source SHA `2ff3adcca8314a05df01da7fe15b247358c00843`:
+  - Dropbear lifecycle #47546430667, process inventory #47546430677, process fail-closed umbrella #47546430744 and AI handoff #47546430617: **PASS**.
+  - XY-C1 #47546430710: **PENDING** at last poll (Build running; TRX verification and artifact upload not yet started).
+- RAETH source SHA `474edb52c1070d6e8de65eb80a583f10483ef7d9`:
+  - Switch CLI #47546791027, MiniUPnP framing/bounds #47546791029/#47546791030/#47546791080, 802.1x #47546791035 and AI #47546791020: **PASS**.
+  - XY-C1 #47546791017 and NVRAM audit #47546791111: **PENDING** at last poll (Build and audit still running).
+- OpenVPN workflow #47545504254 passed on `bb565349...`; additional follow-up test cleanup `8365503d...` was validated by the then-current VPN regression. Do not claim firmware L3 from host-only policy checks.
+- Physical-router behavior remains **L4 NOT VERIFIED**. No hardware was exercised in this session.
 
 ## First actions for next session
-1. Poll XY-C1 `#47545840948` to completion. NVRAM audit `#47545840851` is PASS. Claim firmware L3 only if Build, TRX verification and upload all pass for the same source SHA `9eba3bb4ce3a6c717b0fa77e8edce90190ed8b64`.
-2. Continue from a distinct caller-backed defect in RAETH/MTK ESW or another networking subsystem; do not repeat the completed PHY identity, IRQ lookup, MIB snapshot, software-LRO, or RX/TX ring audits without a new failing signal.
-3. For a red exact-SHA workflow, inspect the first failed step and job log. Fix the implementation or source contract; do not weaken behavioral assertions to make CI green.
+1. Poll XY-C1 #47546791017 and NVRAM audit #47546791111 on `474edb52c1070d6e8de65eb80a583f10483ef7d9`; separately poll XY-C1 #47546430710 on Dropbear source `2ff3adcca8314a05df01da7fe15b247358c00843`. Claim firmware L3 only when Build, TRX verification and artifact upload pass for the same SHA.
+2. Continue with the next distinct, caller-backed defect. Do not repeat completed OpenVPN identity, Dropbear PID/executable-generation, RAETH IRQ/MIB/LRO or RX/TX ring-policy audits without a new failing signal.
+3. For any failed exact-SHA workflow, inspect the first failed step and logs; correct source or test assumptions without weakening behavioral checks. PENDING is not PASS.
 
 ## Commit and test discipline
-- Small logical commits; for multi-file slices create all blobs, one complete tree and one commit, then update main with `force:false` and `expected_sha`.
-- Re-fetch main immediately before each write because another contributor is actively committing.
-- Never force-push, rewrite history, or touch the frozen backup. PENDING is not PASS.
-- Preserve all historical handoff records below.
-
-
+- Small logical commits. For multi-file slices create every blob, one complete tree and one atomic commit, then update main with `force:false` and `expected_sha`.
+- Re-fetch main immediately before each write because other contributors are actively committing.
+- Never force-push, rewrite history or touch the frozen backup. Preserve the complete historic handoff below.
 
 ---
 

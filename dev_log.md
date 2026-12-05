@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Refresh handoff after Dropbear and RAETH diagnostic hardening
+
+- Main is `16fc666290ad2f673c9a3d2579b37bf680e48f30`. The handoff now records the OpenVPN peer-identity, Dropbear replaced-executable identity and RAETH RX descriptor-base fixes, exact-head host Actions, and the still-pending XY-C1/NVRAM runs. The frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Updated the Dropbear roadmap row from regression-pending to L2 HOST/ACTIONS VERIFIED based on exact lifecycle #47546430667 plus process inventory/umbrella #47546430677/#47546430744. XY-C1 remains pending; no firmware L3 or hardware L4 claim is made.
+- RAETH RX NULL-base source contract and policy checks passed on current main `16fc666290ad2f673c9a3d2579b37bf680e48f30` in Switch CLI #47546850576. Exact XY-C1 #47546791017 and NVRAM #47546791111 had not completed at handoff.
+
 ## 2026-12-05 UTC — Make the RX diagnostic source check branch-bounded
 
 - Tightened the new RAETH NULL-ring regression's source extraction to split directly at the RX/TX switch, avoiding an over-escaped newline delimiter that would have included the TX branch in the inspected text. The test now explicitly scopes the `!rxring` requirement and descriptor-read ordering to the RX branch itself.
