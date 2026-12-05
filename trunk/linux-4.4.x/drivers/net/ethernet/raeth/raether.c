@@ -22,6 +22,7 @@
 #include "ra_switch_mdio_policy.h"
 #include "mii_mgr_phy_address_policy.h"
 #include "ra_desc_policy.h"
+#include "raeth_irq_policy.h"
 #include "raeth_pdma_rx_target_policy.h"
 #include "raeth_pdma_rx_length_policy.h"
 #include "raeth_rx_budget_policy.h"
@@ -3862,6 +3863,23 @@ no_memory:
 }
 
 
+static int raeth_get_irq(struct platform_device *pdev,
+			 unsigned int index, unsigned int *irq)
+{
+	int irq_number;
+	int status;
+
+	if (!pdev || !irq)
+		return -EINVAL;
+
+	irq_number = platform_get_irq(pdev, index);
+	status = raeth_irq_resolve_status(irq_number, irq);
+	if (status != 0)
+		dev_err(&pdev->dev, "failed to get Ethernet IRQ %u: %d\n",
+			index, status);
+	return status;
+}
+
 static int rather_probe(struct platform_device *pdev)
 {
 	struct resource *res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
@@ -3975,23 +3993,44 @@ static int rather_probe(struct platform_device *pdev)
 	if (mac_addr)
 		ether_addr_copy(netdev->dev_addr, mac_addr);
 
-	/* get IRQs */
-	ei_local->irq0 = platform_get_irq(pdev, 0);
-	if (ei_local->chip_name != MT7621_FE) {
-		ei_local->irq1 = platform_get_irq(pdev, 1);
-		ei_local->irq2 = platform_get_irq(pdev, 2);
+	/* Resolve required IRQs before storing them in unsigned fields. */
+	ret = raeth_get_irq(pdev, 0, &ei_local->irq0);
+	if (ret)
+		goto err_free_dev;
+
+	if (ei_local->chip_name != MT7621_FE &&
+	    (ei_local->features & FE_IRQ_SEPARATE)) {
+		ret = raeth_get_irq(pdev, 1, &ei_local->irq1);
+		if (ret)
+			goto err_free_dev;
+		ret = raeth_get_irq(pdev, 2, &ei_local->irq2);
+		if (ret)
+			goto err_free_dev;
 	}
-	if (ei_local->features & (FE_RSS_4RING | FE_RSS_2RING)) {
-		ei_local->irq3 = platform_get_irq(pdev, 3);
+	if ((ei_local->features & FE_IRQ_SEPARATE) &&
+	    (ei_local->features & FE_INT_NAPI_RX_ONLY) &&
+	    (ei_local->features & (FE_RSS_4RING | FE_RSS_2RING))) {
+		ret = raeth_get_irq(pdev, 3, &ei_local->irq3);
+		if (ret)
+			goto err_free_dev;
 	}
-	if (ei_local->architecture & RAETH_ESW) {
-		if (ei_local->architecture & MT7622_EPHY)
-			ei_local->esw_irq = platform_get_irq(pdev, 3);
-		else if (ei_local->architecture & LEOPARD_EPHY)
-			ei_local->esw_irq = platform_get_irq(pdev, 4);
+
+	/* MT7621's switch IRQ is resource 1 even when gmac1-support is "esw". */
+	if (ei_local->chip_name == MT7621_FE) {
+		ret = raeth_get_irq(pdev, 1, &ei_local->esw_irq);
+		if (ret)
+			goto err_free_dev;
+	} else if (ei_local->architecture & RAETH_ESW) {
+		if (ei_local->architecture & MT7622_EPHY) {
+			ret = raeth_get_irq(pdev, 3, &ei_local->esw_irq);
+			if (ret)
+				goto err_free_dev;
+		} else if (ei_local->architecture & LEOPARD_EPHY) {
+			ret = raeth_get_irq(pdev, 4, &ei_local->esw_irq);
+			if (ret)
+				goto err_free_dev;
+		}
 		pr_info("ei_local->esw_irq = %d\n", ei_local->esw_irq);
-	} else if (ei_local->chip_name == MT7621_FE) {
-		ei_local->esw_irq = platform_get_irq(pdev, 1);
 	}
 
 	ret = ei_clock_enable(ei_local);

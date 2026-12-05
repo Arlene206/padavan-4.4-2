@@ -85,6 +85,24 @@ def main() -> None:
     assert "desc_initialized = 1;" in probe
     assert "if (desc_initialized)\n\t\tfe_tx_rx_dec_release(ei_local);" in probe
 
+    assert '#include "raeth_irq_policy.h"' in source
+    irq_helper_start = source.index("static int raeth_get_irq(")
+    irq_helper_end = source.index("\n}\n", irq_helper_start) + 2
+    irq_helper = source[irq_helper_start:irq_helper_end]
+    assert "platform_get_irq(pdev, index)" in irq_helper
+    assert "raeth_irq_resolve_status(irq_number, irq)" in irq_helper
+    assert source.count("platform_get_irq(") == 1
+    assert "raeth_get_irq(pdev, 0, &ei_local->irq0)" in probe
+    assert "raeth_get_irq(pdev, 1, &ei_local->irq1)" in probe
+    assert "raeth_get_irq(pdev, 2, &ei_local->irq2)" in probe
+    assert "raeth_get_irq(pdev, 3, &ei_local->irq3)" in probe
+    assert "raeth_get_irq(pdev, 1, &ei_local->esw_irq)" in probe
+    assert "raeth_get_irq(pdev, 3, &ei_local->esw_irq)" in probe
+    assert "raeth_get_irq(pdev, 4, &ei_local->esw_irq)" in probe
+    assert probe.index("if (ei_local->chip_name == MT7621_FE)") < probe.index(
+        "else if (ei_local->architecture & RAETH_ESW)"
+    )
+
     print("RAETH helper definitions are unique and return types match the source contract: PASS")
 
 
