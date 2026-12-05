@@ -48,12 +48,47 @@ for marker in (
 ):
     assert marker in test, marker
 bridge = function_body(lan, "init_bridge(int is_ap_mode, int *switch_wan_status)")
+bridge_compact = " ".join(bridge.split())
 
 assert '#include "service_wait_policy.h"' in lan
 assert "sleep(" not in bridge and "usleep(" not in bridge and "nanosleep(" not in bridge
 assert bridge.count("service_wait_seconds(1)") == 1
 assert bridge.count("service_wait_microseconds(500000U)") == 2
 assert bridge.count("rc_bridge_init_wait_status(operation_status, errno)") == 3
+
+bridge_up_policy = function_body(policy, "rc_bridge_init_bridge_up_allowed(")
+assert "required_setup_status == 0 && wait_status == 0" in bridge_up_policy
+assert "int bridge_setup_status = 0;" in bridge
+for call, operation in (
+    ("set_interface_hwaddr(IFNAME_MAC, lan_hwaddr)", "set MAC interface address"),
+    ("ifconfig(IFNAME_MAC, IFUP, NULL, NULL)", "bring up MAC interface"),
+    ("create_vlan_iface(IFNAME_MAC, 1, -1, -1, lan_hwaddr, 1)", "create MAC VLAN1"),
+    ("create_vlan_iface(IFNAME_MAC, 1, -1, -1, lan_hwaddr, 1)", "create AP MAC VLAN1"),
+    ("init_bridge_add_bridge(IFNAME_BR)", "create LAN bridge"),
+    ("br_set_stp(IFNAME_BR, 0)", "set LAN bridge STP"),
+    ("br_set_fd(IFNAME_BR, 2)", "set LAN bridge forward delay"),
+    ("set_interface_hwaddr(IFNAME_BR, lan_hwaddr)", "set LAN bridge address"),
+    ("create_vlan_iface(IFNAME_MAC, 1, -1, -1, lan_hwaddr, 1)", "create GMAC2 VLAN1"),
+    ("br_add_del_if(IFNAME_BR, \"eth2.1\", 1)", "attach GMAC2 VLAN1"),
+    ("br_add_del_if(IFNAME_BR, IFNAME_LAN, 1)", "attach router LAN port"),
+    ("br_add_del_if(IFNAME_BR, IFNAME_LAN, 1)", "attach AP LAN port"),
+    ("br_add_del_if(IFNAME_BR, IFNAME_MAC, 1)", "attach AP MAC port"),
+    ("ifconfig(IFNAME_MAC2, IFUP, NULL, NULL)", "bring up GMAC2 secondary interface"),
+    ("br_add_del_if(IFNAME_BR, IFNAME_MAC2, 1)", "attach GMAC2 secondary interface"),
+):
+    capture = "operation_status = " + call + '; rc_bridge_init_record(&bridge_status, "' + operation + '", operation_status); bridge_setup_status = rc_first_service_start_status(bridge_setup_status, operation_status);'
+    assert capture in bridge_compact, operation
+for optional_operation in (
+    'rc_bridge_init_record(&bridge_status, "create MAC VLAN2", operation_status);',
+    'rc_bridge_init_record(&bridge_status, "create iNIC guest VLAN", operation_status);',
+    'rc_bridge_init_record(&bridge_status, "prepare 2.4GHz wireless configuration", operation_status);',
+    'rc_bridge_init_record(&bridge_status, "2.4GHz AP radio startup", rt_ap_start_status);',
+    'rc_bridge_init_record(&bridge_status, "guest LAN isolation", guest_isolation_status);',
+):
+    assert optional_operation in bridge_compact
+    assert optional_operation + " bridge_setup_status =" not in bridge_compact
+assert "rc_bridge_init_bridge_up_allowed(bridge_setup_status, operation_status)" in bridge_compact
+assert "not bringing up LAN bridge because required Ethernet bridge setup failed" in bridge_compact
 
 initial_wait = bridge.index("operation_status = service_wait_seconds(1);")
 initial_status = bridge.index("operation_status = rc_bridge_init_wait_status(operation_status, errno);", initial_wait)

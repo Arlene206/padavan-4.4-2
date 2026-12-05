@@ -781,6 +781,18 @@ test_runtime_vlan_restore_reenables_wan_only_after_success(void)
 }
 
 static void
+test_bridge_up_requires_core_setup_and_wait(void)
+{
+	assert(rc_bridge_init_bridge_up_allowed(0, 0) == 1);
+	assert(rc_bridge_init_bridge_up_allowed(EIO, 0) == 0);
+	assert(rc_bridge_init_bridge_up_allowed(EBUSY, 0) == 0);
+	assert(rc_bridge_init_bridge_up_allowed(-1, 0) == 0);
+	assert(rc_bridge_init_bridge_up_allowed(0, EINTR) == 0);
+	assert(rc_bridge_init_bridge_up_allowed(0, EIO) == 0);
+	assert(rc_bridge_init_bridge_up_allowed(EIO, EINTR) == 0);
+}
+
+static void
 test_inic_isolation_reset_requires_checked_mlme_state(void)
 {
 	int required = 1;
@@ -871,6 +883,7 @@ main(void)
 	test_wan_readiness_requires_confirmed_switch_isolation_and_phy();
 	test_runtime_vlan_restore_reenables_wan_only_after_success();
 	test_bridge_settle_wait_status_is_fail_closed();
+	test_bridge_up_requires_core_setup_and_wait();
 	test_inic_isolation_reset_requires_checked_mlme_state();
 	puts("RC bridge/VLAN fail-closed topology policy: PASS");
 	return 0;

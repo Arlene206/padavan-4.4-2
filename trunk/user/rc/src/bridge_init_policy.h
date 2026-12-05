@@ -221,6 +221,17 @@ rc_bridge_init_wait_status(int wait_status, int wait_errno)
 }
 
 /*
+ * Do not expose the Linux bridge after a failed required Ethernet-topology
+ * step, even when the wireless settle wait succeeded. Optional radio/guest
+ * failures are deliberately kept out of required_setup_status.
+ */
+static inline int
+rc_bridge_init_bridge_up_allowed(int required_setup_status, int wait_status)
+{
+	return required_setup_status == 0 && wait_status == 0;
+}
+
+/*
  * Runtime VLAN reconfiguration deliberately leaves WAN quiesced while the
  * table and bridge mode change. Restore WAN only after the complete topology
  * update has succeeded; a failed update stays fail-closed.

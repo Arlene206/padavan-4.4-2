@@ -345,6 +345,7 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 {
 	rc_bridge_init_status_t bridge_status;
 	int operation_status;
+	int bridge_setup_status = 0;
 	int switch_config_status = 0;
 	int switch_power_status;
 	int rt_ap_start_status = 0;
@@ -463,8 +464,10 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 #endif
 	operation_status = set_interface_hwaddr(IFNAME_MAC, lan_hwaddr);
 	rc_bridge_init_record(&bridge_status, "set MAC interface address", operation_status);
+	bridge_setup_status = rc_first_service_start_status(bridge_setup_status, operation_status);
 	operation_status = ifconfig(IFNAME_MAC, IFUP, NULL, NULL);
 	rc_bridge_init_record(&bridge_status, "bring up MAC interface", operation_status);
+	bridge_setup_status = rc_first_service_start_status(bridge_setup_status, operation_status);
 
 	operation_status = switch_config_base();
 	switch_config_status = rc_first_service_start_status(
@@ -512,6 +515,7 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 		/* create VLAN1/2 */
 		operation_status = create_vlan_iface(IFNAME_MAC, 1, -1, -1, lan_hwaddr, 1);
 		rc_bridge_init_record(&bridge_status, "create MAC VLAN1", operation_status);
+		bridge_setup_status = rc_first_service_start_status(bridge_setup_status, operation_status);
 		operation_status = create_vlan_iface(IFNAME_MAC, 2, -1, -1, NULL, 0);
 		rc_bridge_init_record(&bridge_status, "create MAC VLAN2", operation_status);
 	}
@@ -521,6 +525,7 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 		/* create VLAN1 */
 		operation_status = create_vlan_iface(IFNAME_MAC, 1, -1, -1, lan_hwaddr, 1);
 		rc_bridge_init_record(&bridge_status, "create AP MAC VLAN1", operation_status);
+		bridge_setup_status = rc_first_service_start_status(bridge_setup_status, operation_status);
 	}
 #endif
 #endif
@@ -577,12 +582,16 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 
 	operation_status = init_bridge_add_bridge(IFNAME_BR);
 	rc_bridge_init_record(&bridge_status, "create LAN bridge", operation_status);
+	bridge_setup_status = rc_first_service_start_status(bridge_setup_status, operation_status);
 	operation_status = br_set_stp(IFNAME_BR, 0);
 	rc_bridge_init_record(&bridge_status, "set LAN bridge STP", operation_status);
+	bridge_setup_status = rc_first_service_start_status(bridge_setup_status, operation_status);
 	operation_status = br_set_fd(IFNAME_BR, 2);
 	rc_bridge_init_record(&bridge_status, "set LAN bridge forward delay", operation_status);
+	bridge_setup_status = rc_first_service_start_status(bridge_setup_status, operation_status);
 	operation_status = set_interface_hwaddr(IFNAME_BR, lan_hwaddr);
 	rc_bridge_init_record(&bridge_status, "set LAN bridge address", operation_status);
+	bridge_setup_status = rc_first_service_start_status(bridge_setup_status, operation_status);
 
 	if (!is_ap_mode) {
 		/* add eth2 (or eth2.1) to bridge */
@@ -590,30 +599,37 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 		if (wan_port_uses_vlan) {
 			operation_status = create_vlan_iface(IFNAME_MAC, 1, -1, -1, lan_hwaddr, 1);
 			rc_bridge_init_record(&bridge_status, "create GMAC2 VLAN1", operation_status);
+			bridge_setup_status = rc_first_service_start_status(bridge_setup_status, operation_status);
 			operation_status = br_add_del_if(IFNAME_BR, "eth2.1", 1);
 			rc_bridge_init_record(&bridge_status, "attach GMAC2 VLAN1", operation_status);
+			bridge_setup_status = rc_first_service_start_status(bridge_setup_status, operation_status);
 		} else
 #endif
 		{
 			operation_status = br_add_del_if(IFNAME_BR, IFNAME_LAN, 1);
 			rc_bridge_init_record(&bridge_status, "attach router LAN port", operation_status);
+			bridge_setup_status = rc_first_service_start_status(bridge_setup_status, operation_status);
 		}
 	} else {
 #if defined (AP_MODE_LAN_TAGGED)
 		/* add eth2 (or eth2.1) to bridge */
 		operation_status = br_add_del_if(IFNAME_BR, IFNAME_LAN, 1);
 		rc_bridge_init_record(&bridge_status, "attach AP LAN port", operation_status);
+		bridge_setup_status = rc_first_service_start_status(bridge_setup_status, operation_status);
 #else
 		/* add only eth2 to bridge */
 		operation_status = br_add_del_if(IFNAME_BR, IFNAME_MAC, 1);
 		rc_bridge_init_record(&bridge_status, "attach AP MAC port", operation_status);
+		bridge_setup_status = rc_first_service_start_status(bridge_setup_status, operation_status);
 #endif
 #if defined (USE_GMAC2_TO_GPHY) || defined (USE_GMAC2_TO_GSW)
 		/* add eth3 to bridge */
 		operation_status = ifconfig(IFNAME_MAC2, IFUP, NULL, NULL);
 		rc_bridge_init_record(&bridge_status, "bring up GMAC2 secondary interface", operation_status);
+		bridge_setup_status = rc_first_service_start_status(bridge_setup_status, operation_status);
 		operation_status = br_add_del_if(IFNAME_BR, IFNAME_MAC2, 1);
 		rc_bridge_init_record(&bridge_status, "attach GMAC2 secondary interface", operation_status);
+		bridge_setup_status = rc_first_service_start_status(bridge_setup_status, operation_status);
 #if defined (USE_HW_NAT)
 		/* Hardware offload is optional; report accurately without failing bridge startup. */
 		operation_status = init_bridge_load_module_verified("hw_nat", "ttl_regen=0");
@@ -724,9 +740,13 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	}
 #endif
 
-	if (operation_status == 0) {
+	if (rc_bridge_init_bridge_up_allowed(bridge_setup_status, operation_status)) {
 		operation_status = ifconfig(IFNAME_BR, IFUP, NULL, NULL);
 		rc_bridge_init_record(&bridge_status, "bring up LAN bridge", operation_status);
+	} else if (bridge_setup_status != 0) {
+		logmessage(LOGNAME,
+			   "not bringing up LAN bridge because required Ethernet bridge setup failed (status=%d)",
+			   bridge_setup_status);
 	}
 
 #if BOARD_HAS_5G_RADIO
