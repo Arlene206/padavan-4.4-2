@@ -55,6 +55,7 @@ MOCK
 cat > "$TEST_BIN/scutclient.sh" <<'MOCK'
 #!/bin/sh
 printf '%s\n' "$*" >> "$CLIENT_LOG"
+exit "${CLIENT_RESTART_STATUS:-0}"
 MOCK
 cat > "$TEST_BIN/kill" <<'MOCK'
 #!/bin/sh
@@ -95,10 +96,13 @@ NVRAM_FAIL_KEY=
 NVRAM_FAIL_STATUS=75
 WATCHCAT_HOUR=12
 WATCHCAT_YEAR=2026
+CLIENT_RESTART_STATUS=0
+PING_STATUS=0
 MTK_ESW_STATUS=0
 WAN_LINK_STATE="WAN ports link state: 1"
 export WATCHCAT_ENABLED SCUTCLIENT_ENABLED WATCHCAT_FLAG_ENABLED WATCHCAT_FORCE
 export NVRAM_FAIL_KEY NVRAM_FAIL_STATUS WATCHCAT_HOUR WATCHCAT_YEAR
+export CLIENT_RESTART_STATUS PING_STATUS
 export MTK_ESW_STATUS WAN_LINK_STATE
 
 command -v flock >/dev/null 2>&1 || {
@@ -279,6 +283,8 @@ reset_watchcat_case()
 	NVRAM_FAIL_STATUS=75
 	WATCHCAT_HOUR=12
 	WATCHCAT_YEAR=2026
+	CLIENT_RESTART_STATUS=0
+	PING_STATUS=0
 	MTK_ESW_STATUS=0
 	WAN_LINK_STATE="WAN ports link state: 1"
 	unset REPLACE_PIDFILE_ON_NVRAM BLOCK_FIRST_RM
@@ -431,5 +437,31 @@ run_watchcat 0
 	echo "watchdog trusted a group/other-writable authentication marker" >&2; exit 1;
 }
 
+
+# Failed client restarts must be returned to the caller, not hidden by go_exit().
+reset_watchcat_case
+WATCHCAT_ENABLED=1
+SCUTCLIENT_ENABLED=1
+PING_STATUS=1
+CLIENT_RESTART_STATUS=76
+export WATCHCAT_ENABLED SCUTCLIENT_ENABLED PING_STATUS CLIENT_RESTART_STATUS
+run_watchcat 76
+[ "$(cat "$CLIENT_LOG")" = "restart" ] && [ ! -e "$PIDFILE" ] &&
+  grep -F "SCUTClient restart command failed (status=76)" "$LOG_LOG" >/dev/null || {
+	echo "failed SCUTClient restart was hidden or watchdog ownership was retained" >&2; exit 1;
+}
+
+# The pre-06:00 forced re-auth path must preserve the same failure status.
+reset_watchcat_case
+WATCHCAT_ENABLED=1
+SCUTCLIENT_ENABLED=1
+WATCHCAT_FLAG_ENABLED=1
+WATCHCAT_HOUR=04
+CLIENT_RESTART_STATUS=76
+export WATCHCAT_ENABLED SCUTCLIENT_ENABLED WATCHCAT_FLAG_ENABLED WATCHCAT_HOUR CLIENT_RESTART_STATUS
+run_watchcat 76
+[ "$(cat "$CLIENT_LOG")" = "restart nolog" ] && [ ! -e "$PIDFILE" ] || {
+	echo "failed forced SCUTClient re-auth was hidden or watchdog ownership was retained" >&2; exit 1;
+}
 
 echo "SCUT watchdog PID identity, serialized stale-PID reclaim, and checked NVRAM/link-state policy regression: PASS"

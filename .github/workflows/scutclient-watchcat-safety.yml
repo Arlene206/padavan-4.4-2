@@ -81,6 +81,11 @@ jobs:
           assert "watchcat_read_boolean scutclient_wdg_flag" in source
           assert "watchcat_read_force" in source
           assert "watchcat_fail" in source
+          assert 'watchcat_restart_client restart nolog' in source
+          assert 'watchcat_restart_client restart\\n' in source
+          assert 'watchcat_fail "$watchcat_restart_status" "SCUTClient restart command failed"' in source
+          assert "CLIENT_RESTART_STATUS" in watchcat_test
+          assert "failed SCUTClient restart was hidden" in watchcat_test
           assert "SCUTCLIENT_WATCHCAT_AUTH_FLAG" in source
           client_source = Path("trunk/user/scutclient/scripts/scutclient.sh").read_text()
           status_writer = Path("trunk/user/scutclient/scripts/scutclient_status_file.sh").read_text()

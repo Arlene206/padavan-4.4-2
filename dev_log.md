@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Propagate SCUT watchdog authentication restart failures
+
+- The SCUT watchdog's `auth()` path invoked the lifecycle-aware `scutclient.sh restart` command but discarded its exit status in both the normal connectivity-failure path and the pre-06:00 forced re-auth path, then called `go_exit` and returned success. This hid failed recovery from cron/callers.
+- Added one checked restart wrapper that preserves the exact nonzero client status through the watchdog's existing error logger and PID-file cleanup. Added regressions for both restart call sites and pinned them in the workflow's source contract.
+- Production shell change plus regression; exact-head SCUT watchdog Actions and firmware integration checks required. No router hardware result is claimed.
+
 ## 2026-12-05 UTC — Revalidate Dropbear executable identity across execve
 
 - Dropbear already bracketed executable metadata with PID start-time reads, but starttime is unchanged by execve. A process could replace its executable after the initial inode/path check and before identity publication while retaining the same PID generation.

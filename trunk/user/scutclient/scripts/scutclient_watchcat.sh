@@ -183,6 +183,15 @@ watchcat_fail(){
 	watchcat_cleanup_pidfile
 	exit "$watchcat_failure_status"
 }
+watchcat_restart_client(){
+	if "$scutclient_client_bin" "$@" > /dev/null 2>&1; then
+		return 0
+	else
+		watchcat_restart_status=$?
+		watchcat_fail "$watchcat_restart_status" "SCUTClient restart command failed"
+	fi
+}
+
 
 # Distinguish a missing key (successful empty value) from an NVRAM backend
 # failure. The legacy empty defaults are interpreted by the individual
@@ -270,7 +279,7 @@ auth(){
 	if [ "$(date '+%H')" -lt 6 ]; then
 		# NTP failure forces re-auth; otherwise honor the checked UI selector.
 		if [ "$(date '+%Y')" -lt 2019 ]; then
-			"$scutclient_client_bin" restart nolog > /dev/null 2>&1
+			watchcat_restart_client restart nolog
 		else
 			if watchcat_read_force; then
 				:
@@ -279,11 +288,11 @@ auth(){
 				watchcat_fail "$watchcat_auth_status" "cannot verify force re-auth policy"
 			fi
 			[ "$watchcat_force" = "1" ] &&
-				"$scutclient_client_bin" restart nolog > /dev/null 2>&1
+				watchcat_restart_client restart nolog
 		fi
 	else
 		logger -t "scutclient_watchcat" "Connection failed ($1), restart scutclient!"
-		"$scutclient_client_bin" restart > /dev/null 2>&1
+		watchcat_restart_client restart
 	fi
 	go_exit
 }
