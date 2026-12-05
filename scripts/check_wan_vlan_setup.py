@@ -58,10 +58,23 @@ require("get_interface_flags(vlan_ifname)" in inspect_vlan and
         "errno = status;" in inspect_vlan,
         "VLAN inspection must distinguish absence from probe errors and preserve errno")
 flags_reader = body(netutils, "get_interface_flags(const char *ifname)")
-require("saved_errno = errno;" in flags_reader and
-        "errno = saved_errno;" in flags_reader and
-        "close(sockfd);" in flags_reader,
-        "get_interface_flags() must preserve ioctl/copy errno across socket close")
+flags_copy = flags_reader.index("if (copy_ifname(")
+flags_copy_save = flags_reader.index(
+    "saved_errno = errno > 0 ? errno : EIO;", flags_copy)
+flags_copy_close = flags_reader.index("close(sockfd);", flags_copy)
+flags_copy_restore = flags_reader.index(
+    "errno = netutils_errno_after_close(-1, saved_errno);",
+    flags_copy_close)
+flags_ioctl = flags_reader.index("if (ioctl(sockfd, SIOCGIFFLAGS, &ifr) < 0)")
+flags_ioctl_save = flags_reader.index(
+    "saved_errno = errno > 0 ? errno : EIO;", flags_ioctl)
+flags_ioctl_close = flags_reader.index("close(sockfd);", flags_ioctl)
+flags_ioctl_restore = flags_reader.index(
+    "errno = netutils_errno_after_close(iflags, saved_errno);",
+    flags_ioctl_close)
+require(flags_copy_save < flags_copy_close < flags_copy_restore and
+        flags_ioctl < flags_ioctl_save < flags_ioctl_close < flags_ioctl_restore,
+        "get_interface_flags() must normalize and preserve ioctl/copy errno across socket close")
 
 create_vlan = body(net, "create_vlan_iface_internal(")
 for marker in ("vconfig_add_if(", "vconfig_egress_map(", "set_interface_mtu(",

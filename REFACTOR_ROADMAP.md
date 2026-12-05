@@ -1,3 +1,11 @@
+## 2026-12-05 — Align WAN VLAN source checker with interface errno helper
+
+- The WAN VLAN checker still asserted the pre-normalization `saved_errno` → `close()` → `errno = saved_errno` implementation in `get_interface_flags()`. The production helper now uses the shared `netutils_errno_after_close()` policy with EIO fallback.
+- Replace the stale text assertion with save → close → restore ordering checks for both interface-name and ioctl failures. Keep the behavioral fail-closed rules intact.
+- Exact WAN route checker rerun and same-SHA regression validation pending.
+
+---
+
 ## 2026-12-05 — Normalize errno-less interface flags query failures
 
 - `get_interface_flags()` could return `-1` with errno unset after a failing name copy or `SIOCGIFFLAGS` call. Consumers cannot safely classify an empty error as confirmed optional absence.

@@ -2,36 +2,34 @@
 
 ## Current repository state
 
-- Main parent before the interface-flags errno slice: `bdd04db826ec5156c976896ff413da54bbe2dae4`. The IPv4 address and legacy MTU getter errno fixes are committed in `cefdf09cd434c2065fd9d647128bfc18fbbd072a` and `bdd04db826ec5156c976896ff413da54bbe2dae4`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched/read-only. All development remains main-only, one complete-tree commit per logical task, non-forced expected-parent CAS; no branches or force-pushes.
-- On exact source `bdd04db`, Interface IRQ errno #47583634257 PASS, workflow-size guard #47583634362 PASS, Process inventory #47583634300 PASS, and WAN route #47583634214 PASS. XY-C1 #47583634282 remained IN_PROGRESS at last poll.
-- AI handoff docs #47583634240 failed only because the required literal `one atomic main commit` was capitalized in the handoff. This commit corrects the exact phrase and preserves the mandatory checkpoint and cross-session section. The prior `cefdf09` AI docs run #47583552377 failed for the same exact-string contract; source host regression #47583552312 PASS.
-- The older SSHD checker/source validation remains closed: SSHD #47582524459 passed on `95af78c`; Process lifecycle #47582640084 passed on `d9b0cd`. XY-C1 #47582411534 on `33efe93` was still IN_PROGRESS at last poll.
-- Latest fully confirmed XY-C1 L3 result is #47581713569 on product SHA `9588b5351d808d41b33c4413066a32102b43041e`, with Build, TRX and artifact all PASS. It does not cover later product sources. Physical-router L4 remains NOT VERIFIED.
+- Main parent before the WAN VLAN checker correction: `78e204785b3bec5292d548478aa70993ed29e32a`. The interface errno normalization product fix is `78e204785b3bec5292d548478aa70993ed29e32a`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched/read-only. Main-only complete-tree commits, non-forced expected-parent CAS; no branches or force-pushes.
+- On exact source `78e2047`: Interface IRQ errno #47583793306 PASS; AI handoff docs #47583793292 PASS; workflow-size guard #47583793373 PASS; Ethernet parser #47583793321 PASS; MTU query #47583793251 PASS; IPv4 input #47583793311 PASS; hardware address query #47583793240 PASS; signed flags #47583793349 PASS; AP/router checked consumers #47583793341 PASS; IPv6 prefix/type #47583793221/#47583793241 PASS; 802.1x #47583793357, WAN sysfs #47583793332, USB modem #47583793236 and MiniUPnP select #47583793356 PASS.
+- WAN route #47583793223 failed only at `scripts/check_wan_vlan_setup.py`: it expected the old literal `errno = saved_errno` in `get_interface_flags()`, while the new source correctly uses `netutils_errno_after_close()` and EIO normalization. All prior 43 steps passed. This checker-only correction updates the expected production source ordering; exact rerun is next.
+- XY-C1 #47583793249 and Process inventory #47583793262 were IN_PROGRESS at last poll; MiniUPnP datagram #47583793404, wireless radio #47583793216 and NVRAM audit #47583793213 also remained IN_PROGRESS.
+- Latest confirmed XY-C1 L3 result still belongs to production SHA `9588b5351d808d41b33c4413066a32102b43041e` (#47581713569), where Build, TRX and artifact passed. It does not cover newer product sources. Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-- `get_interface_flags()` previously returned `-1` but could leave errno unset if interface-name copying or `SIOCGIFFLAGS` failed without a supplied errno. State consumers use errno to distinguish known optional interface absence from UNKNOWN; the empty value is unsafe.
-- The change normalizes missing errno to `EIO` and routes both copy and ioctl failure paths through `netutils_errno_after_close()`. Successful flag values and the legacy return convention are unchanged.
-- The existing policy executable covers errno-less `EIO`; the interface workflow adds exact source-order checks for both failure paths. The same task corrects the AI handoff literal in response to the exact CI failure above.
+- Repair the WAN VLAN checker’s stale `get_interface_flags()` source matcher. The old matcher expected direct errno restoration; the shared helper now saves a nonzero primary errno (EIO fallback), closes the socket, then restores errno with `netutils_errno_after_close()`.
+- The updated checker verifies source-order for both interface-name copy failure and SIOCGIFFLAGS failure. No production source or functional assertion was relaxed; run the WAN route workflow again on the new exact SHA.
 
 ## Exact-head verification
 
-- Inspect the interface errno GNU89/ASan/UBSan policy run and production source-order assertions on the exact new SHA.
-- Inspect AI handoff docs and workflow-size guard; the expected cross-session phrase is lowercase `one atomic main commit`.
-- Inspect exact XY-C1; L3 requires production-input detection, Build, TRX verification and artifact upload all PASS on the same SHA.
-- Inspect Process inventory, WAN route and every affected exact-head Action. Pending is not PASS; read logs and repair concrete failures without weakening product contracts.
+- Inspect exact-head WAN route job: `scripts/check_wan_vlan_setup.py` must pass after its matcher update, while all existing runtime and topology regressions remain enabled.
+- Inspect Interface IRQ errno and AI handoff docs on the new head, plus workflow-size guard and affected independent Actions.
+- Inspect exact XY-C1 and Process inventory runs. L3 requires production-input detection, Build, TRX and artifact upload all PASS on the same product SHA.
 
 ## Verification boundary
 
-The policy regression validates the shared errno precedence and EIO fallback; the workflow source contract verifies production ordering. Host tests do not prove MIPS router behavior. The previous getter fixes retain the INADDR_ANY sentinel and 1500-byte MTU fallback. No physical-router L4 claim is supported.
+This correction updates a static source contract only. Earlier Interface IRQ policy runtime and source contract passed on `78e2047`, but the WAN checker rerun has not yet passed. Host policy regressions do not prove physical-router behavior; L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and verify the exact new commit SHA.
-2. Inspect exact-head interface errno, AI handoff, workflow-size and XY-C1 runs; read logs for any failure.
-3. Confirm firmware Build, TRX and artifact independently; retain NOT VERIFIED for any incomplete gate.
-4. Continue another independent P1 stability/security task from the repository ledger.
+1. Fetch live `main` and verify the new checker commit SHA.
+2. Inspect exact-head WAN route, Interface IRQ, AI handoff and XY-C1 runs; read and fix any concrete failed step.
+3. Confirm Build, TRX and artifact status independently; do not infer L3 from a generic completed status.
+4. Continue the next concrete P1 networking/service defect without waiting on independent PENDING Actions.
 
 ## Cross-session execution mandate
 

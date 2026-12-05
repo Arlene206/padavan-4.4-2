@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Align WAN VLAN source checker with errno normalization
+
+- Exact-head WAN route workflow #47583793223 on `78e204785b3bec5292d548478aa70993ed29e32a` passed all 43 preceding runtime/policy steps, then failed at the production checker because it still required the old literal `errno = saved_errno` after `get_interface_flags()` had correctly switched to `netutils_errno_after_close()` and normalized missing syscall errno to EIO.
+- Updated the source contract to verify both copy and `SIOCGIFFLAGS` failure ordering, EIO fallback and the shared close-preservation policy. No product source or runtime assertion was changed.
+- Exact-head WAN route rerun is required. On the same parent, Interface IRQ errno #47583793306, AI handoff docs #47583793292 and workflow-size guard #47583793373 PASS; XY-C1 #47583793249 and Process inventory #47583793262 remained IN_PROGRESS at the prior poll.
+
+---
+
 ## 2026-12-05 UTC — Normalize errno-less interface flags query failures
 
 - `get_interface_flags()` returned `-1` after interface-name or `SIOCGIFFLAGS` failure but could leave `errno` at zero when a syscall shim or unusual failure path supplied no error number. Checked consumers use errno to distinguish optional interface absence from UNKNOWN; an empty error is not a valid absence classification.
