@@ -1471,22 +1471,39 @@ require("net_iptv_proxy_nvram_settings_read(&settings)" in igmp_start_wrapper an
         "public IPTV start must validate one settings snapshot before service changes")
 
 iptv_restart = body(net, "static int\nrestart_iptv_locked(int is_ap_mode)")
-require("net_iptv_proxy_nvram_settings_read(&proxy_settings)" in iptv_restart and
-        iptv_restart.index("net_iptv_proxy_nvram_settings_read(&proxy_settings)") <
-        iptv_restart.index("config_bridge(is_ap_mode)") and
-        "get_man_ifname(0)" in iptv_restart and
-        "if (!wan_ifname || !wan_ifname[0])" in iptv_restart and
-        "operation_status = config_bridge(is_ap_mode);" in iptv_restart and
-        "start_igmpproxy_with_settings_locked(" in iptv_restart and
+iptv_settings_read = "operation_status = net_iptv_proxy_nvram_settings_read(&proxy_settings);"
+iptv_vlan_probe = "operation_status = inspect_vlan_iface("
+iptv_fallback_read = "operation_status = get_wan_unit_value_copy_status("
+iptv_fallback_status = "fallback_wan_status = wan_ifname_snapshot_status("
+iptv_bridge_call = "operation_status = config_bridge(is_ap_mode);"
+iptv_start_call = "operation_status = start_igmpproxy_with_settings_locked("
+require("struct iptv_proxy_nvram_settings proxy_settings;" in iptv_restart and
+        "if (!is_ap_mode)" in iptv_restart and
+        iptv_settings_read in iptv_restart and
+        iptv_restart.index(iptv_settings_read) < iptv_restart.index(iptv_bridge_call) and
+        iptv_vlan_probe in iptv_restart and
+        iptv_fallback_read in iptv_restart and
+        '"ifname"' in iptv_restart and
+        iptv_fallback_status in iptv_restart and
+        iptv_restart.index(iptv_fallback_read) < iptv_restart.index(iptv_bridge_call) and
+        iptv_restart.index(iptv_fallback_status) < iptv_restart.index(iptv_bridge_call) and
+        "if (fallback_wan_status != 0 && !vlan_exists)" in iptv_restart and
+        "wan_ifname = vlan_exists ? proxy_settings.viptv_ifname :" in iptv_restart and
+        iptv_bridge_call in iptv_restart and
+        "start_status = rc_first_service_start_status(start_status, operation_status);" in iptv_restart and
+        "/* Bridge setup may bring up a previously absent IPTV VLAN. */" in iptv_restart and
+        iptv_restart.index("/* Bridge setup may bring up a previously absent IPTV VLAN. */") < iptv_restart.index(iptv_start_call) and
+        "if (!vlan_exists && fallback_wan_status != 0)" in iptv_restart and
         "start_igmpproxy(wan_ifname)" not in iptv_restart and
-        "stop_status = stop_igmpproxy_locked(NULL);" in iptv_restart and
-        "return rc_first_service_start_status(start_status, stop_status);" in iptv_restart and
-        iptv_restart.index("return rc_first_service_start_status(start_status, stop_status);") <
-        iptv_restart.index("start_udpxy_locked(IFNAME_BR)") and
         "start_status = rc_first_service_start_status(start_status, start_udpxy_locked(IFNAME_BR));" in iptv_restart and
         "start_status = rc_first_service_start_status(start_status, start_xupnpd_locked(IFNAME_BR));" in iptv_restart and
-        "return start_status;" in iptv_restart,
-        "IPTV restart must preflight/reuse proxy settings and preserve bridge, stop and launch results")
+        "stop_status = stop_igmpproxy_locked(NULL);" in iptv_restart and
+        iptv_restart.index("if (stop_status != 0)") < iptv_restart.index("start_udpxy_locked(IFNAME_BR)") and
+        "return rc_first_service_start_status(start_status, stop_status);" in iptv_restart and
+        "return start_status;" in iptv_restart and
+        "get_man_ifname(0)" not in iptv_restart and
+        "get_wan_ifname()" not in iptv_restart,
+        "IPTV restart must use one checked VLAN/WAN snapshot, preserve a valid VLAN when fallback is unavailable, and aggregate bridge/proxy/stop/start results")
 require("int restart_iptv(int is_ap_mode);" in rc_header and
         "int start_igmpproxy(char *wan_ifname);" in rc_header,
         "IPTV start/restart declarations must return checked status")
