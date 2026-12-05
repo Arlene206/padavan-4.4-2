@@ -18,6 +18,7 @@
 #include "pids_presence_policy.h"
 #include "process_io_retry_policy.h"
 #include "process_readdir_policy.h"
+#include "pids_scan_policy.h"
 
 enum {
         PSSCAN_PID      = 1 << 0,
@@ -271,6 +272,9 @@ procps_status_t* procps_scan(procps_status_t* sp, int flags)
 		if (errno)
 			continue;
 
+		/* Drop the previous entry's argv before any PID-specific early exit. */
+		pids_scan_reset_argv(&sp->argv0, &sp->argv_len);
+
 		/* After this point we have to break, not continue
 		 * ("continue" would mean that current /proc/NNN
 		 * is not a valid process info) */
@@ -360,8 +364,6 @@ procps_status_t* procps_scan(procps_status_t* sp, int flags)
 		}
 
 		if (flags & (PSSCAN_ARGV0|PSSCAN_ARGVN)) {
-			free(sp->argv0);
-			sp->argv0 = NULL;
 			strcpy(filename_tail, "/cmdline");
 			n = read_to_buf(filename, buf);
 			if (n <= 0)

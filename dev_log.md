@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Prevent stale argv0 from matching the next procfs PID
+
+- `procps_scan()` reuses its `procps_status_t` for each numeric /proc entry. The old implementation released `sp->argv0` only after stat parsing, inside the cmdline-read branch. If PID N had a valid argv0 and PID N+1 failed stat/path parsing before that branch, the returned record contained PID N+1 with PID N's argv0.
+- `find_pid_by_name()` has a basename(argv0) fallback, so this stale field could falsely append an unrelated PID to a name match and expose it to kill/pidof callers.
+- Added `pids_scan_reset_argv()` to free the prior string and clear argv length immediately after validating the next numeric PID entry, before path construction or stat reads can break. Removed the later duplicate free.
+- Added a C89 + ASan/UBSan helper regression for release/length reset and idempotency, plus a workflow source-order assertion that reset precedes all per-PID early exits. Exact Process and XY-C1 validation is pending on the new SHA.
+
 ## 2026-12-05 UTC — Update ZeroTier static check for deliberate FD 9 closure
 
 - Exact ZeroTier lifecycle #47534185537 on `f5ea6919933fbf00ced8765fb9414e346a0f0b91` passed shell syntax, all bounded lifecycle tests, the unsafe-lock validation/concurrency group and checked-enable restart status/order regression.
