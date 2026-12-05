@@ -893,9 +893,7 @@ echo "AliDDNS PID identity rejects mixed cmdline/stat observations across PID re
 # The launcher gives each keeper a private session/process group. Stop must
 # terminate nested work as well as the exact keep shell; otherwise a foreground
 # request can outlive stop and continue changing provider state.
-ALIDDNS_TEST_CC="$CC"
-[ -n "$ALIDDNS_TEST_CC" ] || ALIDDNS_TEST_CC=cc
-"$ALIDDNS_TEST_CC" -std=c99 -Wall -Wextra -Werror -o "$TEST_DIR/aliddns-session" "$SCRIPT_DIR/../src/aliddns-session.c"
+cc -std=c99 -Wall -Wextra -Werror -o "$TEST_DIR/aliddns-session" "$SCRIPT_DIR/../src/aliddns-session.c"
 ALIDDNS_SESSION_HELPER="$TEST_DIR/aliddns-session"
 export ALIDDNS_SESSION_HELPER
 ALIDDNS_PROC_ROOT="/proc"
