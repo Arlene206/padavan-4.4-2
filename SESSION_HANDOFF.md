@@ -1,27 +1,30 @@
-## 2026-12-05 UTC — RT3352 iNIC shutdown recovery and exact-head validation
+## 2026-12-05 UTC — RT3352 iNIC recovery and AliDDNS worker-session shutdown
 
-- Code/test tip before this handoff update: `0536122dc582b097b6affef71643b29b2c201a7b`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; it was not modified.
-- Confirmed RT3352 MII shutdown defect: `stop_wifi_all_rt()` returned immediately when `stop_inicd()` failed, skipping independent switch isolation, guest/main VIF teardown and RGMII disable. Commit `fe40932e5c3c98b7c34733850ac6b1229b8ba559` now records the monitor-stop failure in the sticky aggregate result while continuing all safety teardown operations. It adds a GNU89 policy regression and a source-order contract in `wireless-radio-state.yml`.
-- Exact `fe40932...` Actions: Wireless radio state #47511869518 PASS (including the new shutdown source contract); process lifecycle #47511869412 PASS; NVRAM transaction audit #47511869397 PASS; AP/router checked consumers #47511869437 PASS; wireless restart marker #47511869463 PASS; watchdog lifecycle #47511869451 PASS; USB WDM/NDIS identity #47511869426 PASS; HTTPD auth/security #47511869453 PASS; workflow-size guard #47511869416 PASS; process inventory #47511869566 PASS; AI handoff docs #47511869452 PASS.
-- iNIC signal lifecycle #47511869393 on `fe40932...` initially FAILED solely because `scripts/check_inicd_signals.py` still expected the removed early return after `stop_inicd()`. The checker now verifies the new continue-teardown ordering and no early return. Test-only correction commit `0536122dc582b097b6affef71643b29b2c201a7b`; exact rerun #47511971608 on that SHA PASS, with all compile/runtime sanitizer tests and the source contract passing.
-- XY-C1 #47511869418 for `fe40932...` was still IN_PROGRESS at checkpoint: cross-build step was running, with TRX verification and artifact upload pending. Do not claim firmware validation until all three steps complete on that exact SHA. Older XY-C1 #47511387227 for `6820c3e...` was also IN_PROGRESS at the cross-build step. The earlier #47511146709 for `575b539...` completed SUCCESS, including Build XY-C1, TRX verification and artifact upload.
-- Historical old-source NVRAM audit #47511387210 on `6820c3e...` completed SUCCESS. Host tests/firmware artifacts do not establish live-router behavior; physical L4 remains NOT VERIFIED.
+- Current main before this documentation commit: 44c3b77696806a6bd09362d99cf80a832260a521. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; it was not modified.
+- RT3352 MII: fe40932e5c3c98b7c34733850ac6b1229b8ba559 changed stop_wifi_all_rt() so failed stop_inicd() no longer skips switch isolation, guest/main VIF teardown and RGMII disable. b48c2892c844cc706951b03d2b3ff901750bffc8 then moved switch isolation ahead of the bounded iNIC lifecycle-lock wait, closing the window where the switch path remained exposed while waiting for the daemon lock. GNU89 policy and source-order regressions cover both contracts.
+- Exact wireless validation: wireless radio state #47511869518 (fe409...) PASS; iNIC signal checker correction #47511971608 (0536122...) PASS; wireless radio state #47512425002 (b48c...) PASS; iNIC signal source contract correction #47512477836 (c793...) PASS. XY-C1 #47511869418 (fe409...) and #47512425009 (b48c...) both completed Build XY-C1, TRX verification and artifact upload successfully.
+- AliDDNS process-tree defect: the previous keeper launcher ran the shell directly and stop signalled only that PID; synchronous DNS/API workers could survive the keeper shell and finish after stop returned. Code commit c7dc1e4285a549e120de84460b42f25fb1ea1420 adds the small aliddns-session C launcher (setsid(), verified SID/PGID, then execvp()), requires the exact keeper PID and isolated-session identity before accepting startup, and sends bounded TERM/KILL to the full group. Legacy non-isolated keepers retain the exact PID-only compatibility path.
+- AliDDNS regression now starts a real session-isolated keeper whose nested worker ignores TERM and would publish a late marker after eight seconds. The stop test checks the entire group is gone and the marker remains absent after the worker's deadline. The C helper is built in the AliDDNS package and installed to /usr/bin/aliddns-session; shell lifecycle, static contracts and package wiring are covered.
+- Test-only corrections: 4c0c018dc78d24644ee6bdd9960637514f21c850 uses the guaranteed host cc rather than an unset optional CC; 44c3b77696806a6bd09362d99cf80a832260a521 exports the nested worker fixture path and strengthens the late-action postcondition. Exact AliDDNS signed API/lifecycle workflow #47514026189 on 44c3... PASS, including the session-group regression and all existing AliDDNS tests. Process lifecycle inventory #47514026184 on 44c3... PASS.
+- Process inventory and lifecycle fail-closed regression #47514026193 on exact SHA 44c3... was still IN_PROGRESS at the checkpoint. XY-C1 #47513867199 for production-code SHA c7dc1e... was also IN_PROGRESS at Build XY-C1; TRX verification and artifact upload had not yet run. The following commits only changed tests, so this build covers the production C helper/package change.
+- Hardware/router live validation L4 remains NOT VERIFIED; host regressions and a successful firmware artifact do not establish operation on a physical router.
 
 ## Validation and limits
 
-- The RT3352 iNIC change has exact-head host regression PASS on `fe40932...`; its iNIC signal source checker initially failed due to a stale checker and now passes on exact follow-up SHA `0536122...`.
-- The `fe40932...` XY-C1 cross-build remains PENDING/IN_PROGRESS (#47511869418); TRX and artifact stages have not yet been observed complete. Also close older #47511387227 on `6820c3e...` if it finishes.
-- Main remains the only writable development branch. Preserve the frozen backup. Do not report a pending firmware result as PASS.
+- Do not report #47514026193 or #47513867199 as PASS until their exact-head final conclusions are observed. For XY-C1 require Build XY-C1, Verify TRX output and artifact upload all PASS.
+- main is the only development branch. Preserve the frozen backup unchanged.
+- The session-group stop covers descendants which remain in the keeper's session/process group; detached processes which deliberately call setsid() leave that group and are outside this stop contract.
+- Physical hardware L4 remains NOT VERIFIED.
 
 ## Next task
 
-1. Poll XY-C1 #47511869418 for exact source SHA `fe40932e5c3c98b7c34733850ac6b1229b8ba559`; require Build, TRX verification and artifact upload success. Check #47511387227 for `6820c3e...` separately.
-2. Verify the handoff-document contract triggered by this update.
-3. Continue only with a new, caller-backed network/wireless/service-lifecycle defect; do not reopen completed DNSMasq, RAETH, Ralink, SIT or EAPoL work without new evidence.
+1. Poll process inventory and lifecycle fail-closed regression #47514026193 on 44c3b77696806a6bd09362d99cf80a832260a521; investigate its first failing step if it does not pass.
+2. Poll XY-C1 #47513867199 for c7dc1e4285a549e120de84460b42f25fb1ea1420; require Build, TRX and artifact upload success.
+3. Continue with a new independently evidenced network/service-lifecycle defect; do not reopen completed RT3352 iNIC, WAN IPv6 SIT, EAPoL or AliDDNS work without new evidence.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, inspect the exact-head XY-C1 run #47511869418 and its Build/TRX/artifact steps, then check #47511387227 on its own SHA. Keep the backup untouched; start any new fix from the current main SHA using one complete tree/commit and expected-SHA non-force ref update.
+Fetch live main and the frozen backup ref, then inspect exact run #47514026193 on SHA 44c3... and XY-C1 #47513867199 on SHA c7dc.... Keep backup read-only. Any next source change must use one complete tree and commit, followed by update_ref(force:false, expected_sha=current_main).
 
 ---
 

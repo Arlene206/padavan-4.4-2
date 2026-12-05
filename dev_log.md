@@ -1,3 +1,14 @@
+## 2026-12-05 UTC — AliDDNS stop now terminates the keeper worker session
+
+- Confirmed a lifecycle leak: the keeper was launched as a normal background shell but aliddns_stop_keeper() only signalled its PID. A synchronous DNS/API child could survive the shell and continue after stop returned.
+- c7dc1e4285a549e120de84460b42f25fb1ea1420 adds aliddns-session.c, a minimal setsid() + SID/PGID verification + execvp() launcher. Startup now accepts a keeper only after exact argv/start-time identity and session isolation are both confirmed. Stop discovers isolated groups and signals the entire group with bounded TERM/KILL and disappearance checks; non-isolated pre-upgrade keepers retain the old direct-PID compatibility path.
+- Packaging compiles and installs /usr/bin/aliddns-session. The lifecycle test launches a real child worker which ignores TERM and attempts a delayed marker write; stop must kill the entire session before that late action. The test fixture exports both nested script and marker variables.
+- Exact AliDDNS workflow #47514026189 on 44c3b77696806a6bd09362d99cf80a832260a521 PASS, including all prior API, IPv4/IPv6, retry, lock, NVRAM, CA, HMAC and lifecycle tests plus the new session-group test. Process lifecycle inventory #47514026184 on the same SHA PASS. Process inventory regression #47514026193 still IN_PROGRESS at this checkpoint.
+- XY-C1 #47513867199 on production code SHA c7dc1e4285a549e120de84460b42f25fb1ea1420 still IN_PROGRESS at Build; TRX verification and artifact upload pending. 4c0c018... and 44c3b77... are test-only follow-ups.
+- RT3352 iNIC shutdown fix fe409... and isolation-before-lock-order fix b48... have exact XY-C1 Build/TRX/artifact PASS. Physical router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Continue iNIC fail-safe teardown after monitor-stop failure
 
 - Fixed `stop_wifi_all_rt()` for RT3352 MII: a failed `stop_inicd()` no longer returns before switch isolation, guest/main VIF shutdown and RGMII disable. The monitor-stop failure remains sticky in the aggregate shutdown result, so callers still receive failure and can abort/recover safely.
