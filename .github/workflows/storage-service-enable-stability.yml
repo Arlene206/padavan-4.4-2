@@ -139,5 +139,21 @@ jobs:
                          "storage_service_restart_preflight_status(0, -1, 0)"):
               assert marker in test
 
+          # Firefly has the same stop-before-enable-read failure mode.
+          firefly_restart = body(source, "restart_itunes(void)")
+          firefly_compact = "".join(firefly_restart.split())
+          assert 'storage_service_enabled_status("apps_itunes"' in firefly_compact
+          assert "storage_service_restart_preflight_status(" in firefly_compact
+          assert firefly_compact.index('storage_service_enabled_status("apps_itunes"') < firefly_compact.index("storage_service_restart_preflight_status(") < firefly_compact.index("stop_itunes_locked()")
+          assert firefly_compact.index("storage_has_mounted_devices(") < firefly_compact.index("stop_itunes_locked()")
+          assert firefly_compact.index("stop_itunes_locked()") < firefly_compact.index("run_itunes_with_enable_state(service_enabled)")
+          assert "run_itunes()" not in firefly_restart
+          firefly_runner = body(source, "run_itunes_with_enable_state(int service_enabled)")
+          assert "storage_service_enabled_status(" not in firefly_runner
+          assert "if (!service_enabled)" in firefly_runner
+          firefly_wrapper = body(source, "int run_itunes(void)")
+          assert 'storage_service_enabled_status("apps_itunes"' in "".join(firefly_wrapper.split())
+          assert "run_itunes_with_enable_state(service_enabled)" in "".join(firefly_wrapper.split())
+
           print("Storage service checked enable source contract: PASS")
           PY

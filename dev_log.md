@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Preserve Firefly daemon on restart preflight errors
+
+- Parent main SHA: `1e0319ab3bc38933f2c7675cb5b188e3f71ab86d`; source change is `THIS COMMIT`.
+- The same concrete stop-before-check defect also existed in restart_itunes(): it stopped mt-daapd, then run_itunes() read apps_itunes and inspected the mounted-storage inventory. A transient NVRAM or /proc/mounts failure could therefore take down a healthy Firefly daemon.
+- Split run_itunes() into a checked public wrapper and a lower helper that consumes the validated enable snapshot. restart_itunes() now performs NVRAM and (when enabled) mount preflight before stopping, then reuses that snapshot without a post-stop re-read. The existing Transmission/Aria fixes remain in place.
+- Extended the source-contract workflow to enforce Firefly's preflight order and snapshot reuse. Exact-head host regression and XY-C1 firmware Actions are pending for this new production SHA. Hardware/router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Correct checked-start helper delegation syntax
 
 - Parent main SHA: `64acf9139ec14247fcfc4ae1ef4ba94e4e1affdf`; correction commit is `THIS COMMIT`.

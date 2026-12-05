@@ -3722,7 +3722,8 @@ update_firefly_conf(const char *link_path, const char *conf_path,
 		conf_full, legacy_conf_path, link_path, username, password);
 }
 
-int run_itunes(void)
+static int
+run_itunes_with_enable_state(int service_enabled)
 {
 	char *apps_name = "iTunes Server";
 	char *link_path = "/mnt/firefly";
@@ -3739,12 +3740,7 @@ int run_itunes(void)
 	int config_status;
 	int path_length;
 	int link_status;
-	int service_enabled, enable_status;
 
-	enable_status = storage_service_enabled_status(
-		"apps_itunes", "iTunes Server", &service_enabled);
-	if (enable_status != 0)
-		return enable_status;
 	if (!service_enabled)
 		return 0;
 
@@ -3839,9 +3835,23 @@ int run_itunes(void)
 	return 0;
 }
 
+int
+run_itunes(void)
+{
+	int service_enabled;
+	int enable_status = storage_service_enabled_status(
+		"apps_itunes", "iTunes Server", &service_enabled);
+
+	if (enable_status != 0)
+		return enable_status;
+	return run_itunes_with_enable_state(service_enabled);
+}
+
 int restart_itunes(void)
 {
-	int storage_lock, stop_status, mount_status;
+	int storage_lock, stop_status, mount_status = 0;
+	int enable_status, mount_errno = 0, preflight_status;
+	int service_enabled = 0;
 	int restart_status = 0;
 
 	/* Serialize Firefly's storage-backed database with safe storage removal. */
@@ -3851,6 +3861,28 @@ int restart_itunes(void)
 		return errno ? errno : EIO;
 	}
 
+	/*
+	 * Preserve the existing Firefly daemon if NVRAM or mounted-storage
+	 * inventory cannot be read before restart side effects begin.
+	 */
+	enable_status = storage_service_enabled_status(
+		"apps_itunes", "iTunes Server", &service_enabled);
+	if (service_enabled) {
+		errno = 0;
+		mount_status = storage_has_mounted_devices("restarting Firefly");
+		mount_errno = errno;
+	}
+	preflight_status = storage_service_restart_preflight_status(
+		enable_status, mount_status, mount_errno);
+	if (preflight_status != 0) {
+		logmessage("Firefly",
+			   "restart preflight failed; preserving current daemon (status=%d)",
+			   preflight_status);
+		restart_status = preflight_status;
+		errno = preflight_status;
+		goto out;
+	}
+
 	stop_status = stop_itunes_locked();
 	if (stop_status != 0) {
 		logmessage("Firefly", "restart aborted because the existing daemon did not stop");
@@ -3858,14 +3890,8 @@ int restart_itunes(void)
 		goto out;
 	}
 
-	mount_status = storage_has_mounted_devices("restarting Firefly");
-	if (mount_status < 0) {
-		logmessage("Firefly", "restart aborted because mounted storage state is unknown");
-		restart_status = errno ? errno : EIO;
-		goto out;
-	}
-	if (mount_status > 0)
-		restart_status = run_itunes();
+	if (service_enabled && mount_status > 0)
+		restart_status = run_itunes_with_enable_state(service_enabled);
 
 out:
 	file_unlock(storage_lock);

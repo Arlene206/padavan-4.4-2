@@ -4,21 +4,21 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main/source commit: THIS COMMIT (parent 64acf9139ec14247fcfc4ae1ef4ba94e4e1affdf).
+- Main/source commit: THIS COMMIT (parent 1e0319ab3bc38933f2c7675cb5b188e3f71ab86d).
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged/read-only.
-- TXBF changes on ancestor source cf0fccb218b1af3b24f195a9209594648cdff986 passed exact-head EEPROM MTD #47463684967 (GNU89 policy, sanitizer MTD, atomic publication and production integration).
-- The current slice adds pre-stop checked enable and mount-inventory checks to Transmission/Aria restarts, passing the same enable snapshot into their start helpers. Commit 64acf9139ec14247fcfc4ae1ef4ba94e4e1affdf introduced a malformed helper call in both wrappers; this correction repairs the C expressions. Treat THIS COMMIT as the first valid combined implementation and require its Actions.
-- Parent XY-C1 run #47463684992 belongs to source cf0fccb218b1af3b24f195a9209594648cdff986; it was still building at last poll and cannot validate the current source. Exact-head storage-service-enable and XY-C1 runs must pass on this correction SHA.
+- TXBF EEPROM source ancestor cf0fccb218b1af3b24f195a9209594648cdff986 passed exact-head EEPROM MTD #47463684967 (GNU89 policy, sanitizer MTD, atomic publication and production integration).
+- Transmission/Aria restart preflight was committed in 64acf9139ec14247fcfc4ae1ef4ba94e4e1affdf; malformed helper-call syntax was corrected in 1e0319ab3bc38933f2c7675cb5b188e3f71ab86d. Require the exact-head storage Actions for that corrected source; ancestor evidence does not validate subsequent code changes.
+- This source slice extends the same protection to Firefly: restart_itunes() now checks apps_itunes and mounted-storage inventory before stopping, and passes the checked enable snapshot to its startup helper. Current exact-head storage and XY-C1 Actions are pending.
 - Hardware/router L4 remains NOT VERIFIED.
 
 ## Active task
 
-Validate the complete Transmission/Aria restart-preflight change on this exact source SHA. Diagnose any source-check, host-test or firmware build failures. Then continue with another caller-backed reliability issue.
+Validate Transmission, Aria and Firefly restart preflight on the exact source SHA. Diagnose any host-source-contract or firmware build failure, then continue with another caller-backed reliability issue.
 
 ## Exact next actions
 
 1. Inspect push-triggered Actions by exact head SHA.
-2. Require storage-service-enable GNU89/ASan/UBSan and caller-level ordering checks to pass.
+2. Require storage-service-enable GNU89/ASan/UBSan and all three caller-level preflight checks to pass.
 3. Require XY-C1 Build, TRX verification and artifact upload on this same SHA before claiming L3.
 4. Fix genuine failures atomically, using complete trees and expected-SHA non-force updates; keep backup immutable.
 5. Keep hardware/router L4 NOT VERIFIED until physical device testing.
