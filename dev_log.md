@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Fix final DMS and FTP hotplug source-contract mismatches
+
+- Parent main SHA: `b5a710518c2036702ff1706d1fe8d9def414944f`; checker-only correction is `THIS COMMIT`.
+- Exact-head storage-service-enable run #47466735634 passed the GNU89/ASan/UBSan policy regression, then failed its source contract because the expected DMS wrapper call kept a space after the comma while the source was whitespace-normalized. Corrected the expected call to its compact form.
+- The storage-hotplug checker still expected FTP mounted-storage inventory after `stop_ftp_locked()`. Production `restart_ftpd()` intentionally performs enable read → mount inventory → restart preflight → stop → failure handling → cached-snapshot start. Updated the integrated graph assertion to enforce this order and snapshot use.
+- XY-C1 firmware run #47465924449 for production source SHA `f7ec87ab14eb8522cf08a812993655028ac5b2e6` completed SUCCESS: Build XY-C1, TRX verification and artifact upload all PASS. The intervening commits through `b5a710518c2036702ff1706d1fe8d9def414944f` change only checker/docs/handoff files; confirm the compare contains no production firmware inputs before carrying this L3 result forward.
+- Hardware/router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Fix MiniDLNA wrapper signature in storage enable checker
 
 - Parent main SHA: `fa5abff633612367493a132a92121b9aaa53bea6`; checker correction is `THIS COMMIT`.

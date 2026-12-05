@@ -2466,16 +2466,22 @@ jobs:
           # eject barrier used by mdev and safe removal, without nesting it
           # inside start_stor_apps()/stop_stor_apps() locked callers.
           ftp_restart = function_body(storage, "restart_ftpd(void)")
-          assert ftp_restart.index("storage_operation_lock_acquire(file_lock)") < ftp_restart.index("stop_status = stop_ftp_locked(&final_presence)")
-          assert ftp_restart.index("stop_status = stop_ftp_locked(&final_presence)") < ftp_restart.index("storage_has_mounted_devices")
+          enable_gate = ftp_restart.index("ftp_read_enabled_status(&ftp_enabled)")
+          mount_gate = ftp_restart.index('mount_status = storage_has_mounted_devices("restarting FTP")')
+          preflight_gate = ftp_restart.index("storage_service_restart_preflight_status(")
+          stop_gate = ftp_restart.index("stop_status = stop_ftp_locked(&final_presence)")
           failed_stop_gate = ftp_restart.index("if (stop_status != 0)")
           failed_firewall_gate = ftp_restart.index("if (ftp_stop_should_reconcile_firewall(final_presence))", failed_stop_gate)
           failed_firewall_call = ftp_restart.index("firewall_status = control_ftp_fw()", failed_firewall_gate)
           failed_abort = ftp_restart.index("goto out;", failed_firewall_call)
-          assert failed_stop_gate < failed_firewall_gate < failed_firewall_call < failed_abort < ftp_restart.index("storage_has_mounted_devices")
+          ftp_start = ftp_restart.index("start_status = run_ftp_with_enable_state(NULL, ftp_enabled);")
+          unlock = ftp_restart.index("file_unlock(storage_lock);")
+          assert ftp_restart.index("storage_operation_lock_acquire(file_lock)") < enable_gate < mount_gate < preflight_gate < stop_gate
+          assert stop_gate < failed_stop_gate < failed_firewall_gate < failed_firewall_call < failed_abort < ftp_start < unlock
+          assert failed_abort > stop_gate
           assert "restart_status = rc_first_service_start_status(stop_status, firewall_status)" in ftp_restart
-          assert ftp_restart.index("storage_has_mounted_devices") < ftp_restart.index("run_ftp()")
-          assert ftp_restart.index("run_ftp()") < ftp_restart.index("file_unlock(storage_lock);")
+          assert "start_status = run_ftp();" not in ftp_restart
+          assert ftp_restart.count("file_unlock(storage_lock);") == 1
           assert ftp_restart.count("file_unlock(storage_lock);") == 1
           samba_restart = function_body(storage, "int restart_smbd(void)")
           assert samba_restart.index("storage_operation_lock_acquire(file_lock)") < samba_restart.index("stop_samba_locked(1)")

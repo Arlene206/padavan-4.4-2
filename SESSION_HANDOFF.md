@@ -4,23 +4,24 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main/source commit: `THIS COMMIT` (parent `fa5abff633612367493a132a92121b9aaa53bea6`).
+- Main/source commit: `THIS COMMIT` (parent `b5a710518c2036702ff1706d1fe8d9def414944f`).
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
-- Production restart preflight changes cover Transmission, Aria, Firefly, FTP, Samba and MiniDLNA. DMS checks `apps_dms` + mount inventory before stop, then passes the snapshot to `run_dms_with_enable_state()`.
-- Exact-head checks for parent `fa5abff633612367493a132a92121b9aaa53bea6`: service-enable GNU89/ASan/UBSan PASS but source checker failed on its `int run_dms` signature assumption; this is corrected in THIS COMMIT. vsftpd #47466554886 PASS; share-list #47466554783 PASS; MiniDLNA config #47466554876 PASS. Other completed MiniUPnP, 802.1x, workflow-size and handoff checks PASS.
-- Storage hotplug #47466554794 remains in progress; all focused C/shell regressions to the BusyBox/ash stage had passed at last poll.
-- XY-C1 build for the production input SHA `f7ec87ab14eb8522cf08a812993655028ac5b2e6` requires checking Build, TRX validation and artifact upload. This commit contains only workflow/source-contract/docs changes; firmware sources match f7ec. Hardware/router L4 remains NOT VERIFIED.
+- Production fixes cover Transmission, Aria, Firefly, FTP, Samba and MiniDLNA restart preflight. The firmware source tree commit is `f7ec87ab14eb8522cf08a812993655028ac5b2e6`.
+- XY-C1 run #47465924449 on that firmware source SHA completed SUCCESS, including Build XY-C1, TRX verification and artifact upload. All commits from f7ec through `b5a710518c2036702ff1706d1fe8d9def414944f` are checker/log/handoff-only; the exact compare must show no firmware production paths changed before treating that L3 result as applicable.
+- Exact-head storage enable run #47466735634 passed GNU89/ASan/UBSan policy tests but failed one source assertion because the checker expected a spaced call after stripping whitespace. This commit fixes it.
+- Storage hotplug's prior run #47466554794 failed its FTP order source assertion: checker required mount inventory after stop, but production code correctly moved it before stop. This commit aligns the checker with enable → mount → preflight → stop → cached start.
+- Hardware/router L4 remains NOT VERIFIED.
 
 ## Active task
 
-Validate the service-enable integration contract fix and finish the in-progress hotplug + XY-C1 jobs. Then inspect and fix the next concrete caller-backed defect.
+Re-run exact-head storage enable and hotplug checks after the two assertion fixes. Confirm the XY-C1 L3 result applies to the unchanged firmware input tree. Then continue with the next caller-backed reliability issue.
 
 ## Exact next actions
 
-1. Inspect push-triggered Actions for THIS commit and require service-enable source contract PASS.
-2. Poll hotplug #47466554794 for the caller graph and remaining storage tests; investigate any failure logs.
-3. Check XY-C1 run for production source `f7ec87ab14eb8522cf08a812993655028ac5b2e6`; require Build, TRX and artifact upload.
-4. Keep the frozen backup immutable and hardware/router L4 NOT VERIFIED until physical device testing.
+1. Inspect current main and push-triggered Actions for this exact SHA.
+2. Require storage-service-enable and storage-hotplug source contracts to pass.
+3. Verify commit comparison from `f7ec87ab14eb8522cf08a812993655028ac5b2e6` contains no firmware inputs; retain XY-C1 #47465924449 only if verified.
+4. Keep backup immutable and hardware/router L4 NOT VERIFIED until physical device testing.
 
 
 ## Historical note

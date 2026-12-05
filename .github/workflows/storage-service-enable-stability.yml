@@ -164,7 +164,7 @@ jobs:
           assert "if (!service_enabled)" in dms_runner
           dms_wrapper = body(source, "run_dms(int force_rescan)")
           assert 'storage_service_enabled_status("apps_dms"' in "".join(dms_wrapper.split())
-          assert "run_dms_with_enable_state(force_rescan, service_enabled)" in "".join(dms_wrapper.split())
+          assert "run_dms_with_enable_state(force_rescan,service_enabled)" in "".join(dms_wrapper.split())
 
           # Firefly has the same stop-before-enable-read failure mode.
           firefly_restart = body(source, "restart_itunes(void)")
