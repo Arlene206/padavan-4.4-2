@@ -1,3 +1,12 @@
+## 2026-12-05 UTC — Align Samba hotplug restart contract with preflight ordering
+
+- Parent main SHA: `6a22d00958b0c313779dd1995620b1ea66fd8af6`; this slice changes only `.github/workflows/storage-hotplug-stability.yml`, `SESSION_HANDOFF.md` and `dev_log.md`.
+- Exact-head hotplug run #47467111502 failed in the final source-contract step at the Samba restart assertion. That assertion still required `stop_samba_locked(1)` before mount inventory. The production code correctly checks Samba enable, conditionally reads WINS enable, verifies mounted-storage inventory, executes restart preflight, then stops and proves daemon absence before choosing Samba or WINS startup. Updated the checker to enforce those safety gates and one lock release.
+- Storage checked-enable #47467111525 PASS on parent `f7597c1`. Process lifecycle #47467271934 on parent `6a22d00` was still running at last poll after its storage-runner contract repair; its outcome remains pending.
+- XY-C1 build/TRX/artifact #47465924449 and NVRAM #47465924385 remain confirmed PASS for the unchanged production source SHA `f7ec87ab14eb8522cf08a812993655028ac5b2e6`. Physical router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Reconcile process-lifecycle contracts with storage snapshot runners
 
 - Parent main SHA: `f7597c13521b907687b9e05111fd28ca97a7905e`; this checker-only checkpoint changes `scripts/check_process_lifecycle_integration.py`, `SESSION_HANDOFF.md` and `dev_log.md`.

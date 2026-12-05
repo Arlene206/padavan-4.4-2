@@ -2482,13 +2482,20 @@ jobs:
           assert "restart_status = rc_first_service_start_status(stop_status, firewall_status)" in ftp_restart
           assert "start_status = run_ftp();" not in ftp_restart
           assert ftp_restart.count("file_unlock(storage_lock);") == 1
-          assert ftp_restart.count("file_unlock(storage_lock);") == 1
           samba_restart = function_body(storage, "int restart_smbd(void)")
-          assert samba_restart.index("storage_operation_lock_acquire(file_lock)") < samba_restart.index("stop_samba_locked(1)")
-          assert samba_restart.index("stop_samba_locked(1)") < samba_restart.index("storage_has_mounted_devices")
-          assert samba_restart.index("storage_has_mounted_devices") < samba_restart.index("run_samba()")
-          assert samba_restart.index("run_samba()") < samba_restart.index("file_unlock(storage_lock);")
-          assert samba_restart.index("start_wins()") < samba_restart.index("file_unlock(storage_lock);")
+          samba_enable = samba_restart.index("samba_read_runtime_enabled_status(&samba_enabled)")
+          samba_wins = samba_restart.index('samba_read_boolean_status("wins_enable", 1, &wins_enabled)')
+          samba_mount = samba_restart.index('mount_status = storage_has_mounted_devices("restarting Samba")')
+          samba_preflight = samba_restart.index("storage_service_restart_preflight_status(")
+          samba_stop = samba_restart.index("stop_status = stop_samba_locked(1)")
+          samba_absent = samba_restart.index('samba_require_daemon_absent("smbd", "after restart stop")')
+          samba_action = samba_restart.index("samba_storage_restart_action_for(samba_enabled,")
+          samba_unlock = samba_restart.index("file_unlock(storage_lock);")
+          assert samba_restart.index("storage_operation_lock_acquire(file_lock)") < samba_enable < samba_wins < samba_mount < samba_preflight < samba_stop
+          assert samba_stop < samba_absent < samba_action < samba_unlock
+          assert samba_action < samba_restart.index("samba_status = run_samba();") < samba_unlock
+          assert samba_action < samba_restart.index("samba_status = start_wins();") < samba_unlock
+          assert "nvram_match(" not in samba_restart
           assert samba_restart.count("file_unlock(storage_lock);") == 1
           assert 'action_result = rc_notify_merge_action_result(action_result, restart_nfsd());' in rc and 'ret = stop_nfsd();' in rc
           assert 'ret = stop_ftpsamba();' in rc
