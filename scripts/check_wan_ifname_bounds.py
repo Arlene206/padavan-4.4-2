@@ -85,8 +85,22 @@ relay_start = network.index("set_passthrough_pppoe(int is_on)")
 relay_end = network.index("\n}\n", relay_start)
 relay = network[relay_start:relay_end]
 relay_compact = " ".join(relay.split())
-assert "wan_ifname_copy(relay_ifname, sizeof(relay_ifname), get_man_ifname(0))" in relay_compact
+assert "int interface_read_status;" in relay
+assert "char relay_ifname[16], relay_ifname_nvram[16];" in relay
+relay_read = relay_compact.index('interface_read_status = get_wan_unit_value_copy_status( 0, "ifname", relay_ifname_nvram, sizeof(relay_ifname_nvram));')
+relay_validate = relay_compact.index('interface_status = pppoe_relay_interface_snapshot_status( interface_read_status, relay_ifname_nvram, relay_ifname, sizeof(relay_ifname));')
+relay_error = relay_compact.index("if (interface_status != 0)", relay_validate)
+relay_launch = relay_compact.index('eval("/usr/sbin/pppoe-relay"')
+assert relay_read < relay_validate < relay_error < relay_launch
+assert "get_man_ifname(0)" not in relay_compact
 assert 'eval("/usr/sbin/pppoe-relay", "-C", IFNAME_BR, "-S", relay_ifname)' in relay_compact
 assert 'eval("/usr/sbin/pppoe-relay", "-C", IFNAME_BR, "-S", get_man_ifname(0))' not in relay_compact
-assert relay.index("wan_ifname_copy(relay_ifname") < relay.index('eval("/usr/sbin/pppoe-relay"')
+
+relay_policy = (RC / "pppoe_relay_policy.h").read_text()
+relay_policy_compact = " ".join(relay_policy.split())
+assert "return wan_ifname_snapshot_status(read_status, value, destination, destination_size);" in relay_policy_compact
+snapshot_start = policy.index("wan_ifname_snapshot_status(")
+snapshot_end = policy.index("\n}", snapshot_start)
+snapshot = policy[snapshot_start:snapshot_end]
+assert "read_status > 0 ? read_status : EIO" in snapshot
 print("WAN interface-name bounds and PPPoE configuration/argv contracts: PASS")
