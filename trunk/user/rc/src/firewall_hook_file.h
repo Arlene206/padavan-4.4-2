@@ -9,6 +9,9 @@
 #include <unistd.h>
 #include "rc_io_retry_policy.h"
 
+#ifndef FIREWALL_HOOK_FILE_OPEN
+#define FIREWALL_HOOK_FILE_OPEN rc_io_system_open
+#endif
 #ifndef FIREWALL_HOOK_FILE_READ
 #define FIREWALL_HOOK_FILE_READ read
 #endif
@@ -65,7 +68,10 @@ firewall_hook_file_stage(const char *source_path, const char *private_dir,
         errno = ENAMETOOLONG;
         return -1;
     }
-    source_fd = open(source_path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+    /* Storage-backed hook opens can be interrupted too; bound retries like read/write. */
+    source_fd = rc_io_open_with_retry(source_path,
+                                      O_RDONLY | O_NOFOLLOW | O_NONBLOCK,
+                                      FIREWALL_HOOK_FILE_OPEN, NULL);
     if (source_fd < 0)
         goto fail;
     if (fstat(source_fd, &source_stat) != 0)

@@ -8,8 +8,29 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+static unsigned int open_eintr_remaining, open_eintr_seen;
+static int open_fail_errno;
 static unsigned int read_eintr_remaining, read_eintr_seen;
 static unsigned int write_eintr_remaining, write_eintr_seen;
+
+static int
+test_hook_open(const char *path, int flags, void *context)
+{
+    (void)context;
+    if (open_eintr_remaining) {
+        --open_eintr_remaining;
+        ++open_eintr_seen;
+        errno = EINTR;
+        return -1;
+    }
+    if (open_fail_errno) {
+        int error_number = open_fail_errno;
+        open_fail_errno = 0;
+        errno = error_number;
+        return -1;
+    }
+    return open(path, flags);
+}
 
 static ssize_t
 test_hook_read(int fd, void *buffer, size_t size)
@@ -35,6 +56,7 @@ test_hook_write(int fd, const void *buffer, size_t size)
     return write(fd, buffer, size);
 }
 
+#define FIREWALL_HOOK_FILE_OPEN test_hook_open
 #define FIREWALL_HOOK_FILE_READ test_hook_read
 #define FIREWALL_HOOK_FILE_WRITE test_hook_write
 #include "../firewall_hook_file.h"
@@ -70,13 +92,31 @@ static void
 test_bounded_io_retries(const char *src, const char *dir,
                         char *staged, size_t staged_size)
 {
+ open_eintr_remaining = RC_IO_MAX_EINTR_RETRIES;
  read_eintr_remaining = RC_IO_MAX_EINTR_RETRIES;
  write_eintr_remaining = RC_IO_MAX_EINTR_RETRIES;
- read_eintr_seen = write_eintr_seen = 0;
+ open_eintr_seen = read_eintr_seen = write_eintr_seen = 0;
  assert(firewall_hook_file_stage(src,dir,".hook-",staged,staged_size) == 0);
+ assert(open_eintr_seen == RC_IO_MAX_EINTR_RETRIES);
  assert(read_eintr_seen == RC_IO_MAX_EINTR_RETRIES);
  assert(write_eintr_seen == RC_IO_MAX_EINTR_RETRIES);
  assert(firewall_hook_file_remove(staged) == 0);
+
+ open_eintr_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
+ open_eintr_seen = 0;
+ errno = 0;
+ assert(firewall_hook_file_stage(src,dir,".hook-",staged,staged_size) == -1);
+ assert(errno == EINTR && open_eintr_seen == RC_IO_MAX_EINTR_RETRIES + 1U);
+ assert(staged[0] == '\\0' && test_directory_entry_count(dir) == 0);
+
+ open_eintr_remaining = 0;
+ open_eintr_seen = 0;
+ open_fail_errno = EACCES;
+ errno = 0;
+ assert(firewall_hook_file_stage(src,dir,".hook-",staged,staged_size) == -1);
+ assert(errno == EACCES && open_eintr_seen == 0 && open_fail_errno == 0);
+ assert(staged[0] == '\\0' && test_directory_entry_count(dir) == 0);
+
 
  read_eintr_remaining = RC_IO_MAX_EINTR_RETRIES + 1U;
  write_eintr_remaining = 0;
