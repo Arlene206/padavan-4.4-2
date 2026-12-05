@@ -37,6 +37,8 @@ SERVICES_SOURCE = (RC / "services.c").read_text()
 HTTPD_POLICY_SOURCE = (RC / "httpd_daemon_policy.h").read_text()
 HTTPD_POLICY_TEST_SOURCE = (RC / "tests/httpd_daemon_policy.c").read_text()
 STORAGE_SOURCE = (RC / "services_stor.c").read_text()
+FTP_POLICY_SOURCE = (RC / "ftp_daemon_policy.h").read_text()
+FTP_POLICY_TEST_SOURCE = (RC / "tests/ftp_daemon_policy.c").read_text()
 NET6_SOURCE = (RC / "net6.c").read_text()
 IPV6_GLOBAL_CONF_POLICY_SOURCE = (RC / "ipv6_global_conf_policy.h").read_text()
 IPV6_GLOBAL_CONF_POLICY_TEST = (RC / "tests/ipv6_global_conf_policy.c").read_text()
@@ -1476,9 +1478,25 @@ assert "rc_notify_merge_action_result(0, EIO) == -1" in notify_test
 
 
 ftp_fw = compact(body(STORAGE_SOURCE, "control_ftp_fw(void)"))
-assert "int final_presence = is_ftp_run();" in ftp_fw
+assert "errno = 0;" in ftp_fw
+assert "final_presence = is_ftp_run();" in ftp_fw
+assert "probe_errno = errno;" in ftp_fw
 assert "ftp_stop_should_reconcile_firewall(final_presence)" in ftp_fw
+assert "state_status = ftp_stop_firewall_state_status(final_presence);" in ftp_fw
+assert "if (final_presence == PROCESS_PRESENCE_UNKNOWN && probe_errno > 0)" in ftp_fw
+assert "state_status = probe_errno;" in ftp_fw
+assert "errno = state_status;" in ftp_fw
 assert "return restart_firewall();" in ftp_fw
+assert "return -1;" in ftp_fw
+ftp_stop_fw_policy = compact(body(FTP_POLICY_SOURCE, "ftp_stop_firewall_state_status("))
+assert "if (final_presence == PROCESS_PRESENCE_ABSENT) return 0;" in ftp_stop_fw_policy
+assert "if (final_presence == PROCESS_PRESENCE_RUNNING) return EBUSY;" in ftp_stop_fw_policy
+assert "return EIO;" in ftp_stop_fw_policy
+ftp_stop_fw_test = compact(body(FTP_POLICY_TEST_SOURCE, "main(void)"))
+assert "ftp_stop_firewall_state_status(PROCESS_PRESENCE_ABSENT) == 0" in ftp_stop_fw_test
+assert "ftp_stop_firewall_state_status(PROCESS_PRESENCE_RUNNING) == EBUSY" in ftp_stop_fw_test
+assert "ftp_stop_firewall_state_status(PROCESS_PRESENCE_UNKNOWN) == EIO" in ftp_stop_fw_test
+assert "ftp_stop_firewall_state_status((enum process_presence)9) == EIO" in ftp_stop_fw_test
 assert "int control_ftp_fw(void);" in HEADER
 ftp_restart = compact(body(STORAGE_SOURCE, "restart_ftpd(void)"))
 assert "firewall_status = control_ftp_fw();" in ftp_restart
