@@ -40,6 +40,18 @@ main(void)
 	assert(dnsmasq_failed_start_may_leave_daemon(PROCESS_PRESENCE_RUNNING));
 	assert(dnsmasq_failed_start_may_leave_daemon(PROCESS_PRESENCE_UNKNOWN));
 	assert(dnsmasq_failed_start_may_leave_daemon((enum process_presence)7));
+	assert(dnsmasq_failed_start_should_restore_previous_daemon(
+		1, 0, PROCESS_PRESENCE_ABSENT, 0));
+	assert(!dnsmasq_failed_start_should_restore_previous_daemon(
+		0, 0, PROCESS_PRESENCE_ABSENT, 0));
+	assert(!dnsmasq_failed_start_should_restore_previous_daemon(
+		1, EIO, PROCESS_PRESENCE_ABSENT, 0));
+	assert(!dnsmasq_failed_start_should_restore_previous_daemon(
+		1, 0, PROCESS_PRESENCE_RUNNING, 0));
+	assert(!dnsmasq_failed_start_should_restore_previous_daemon(
+		1, 0, PROCESS_PRESENCE_UNKNOWN, 0));
+	assert(!dnsmasq_failed_start_should_restore_previous_daemon(
+		1, 0, PROCESS_PRESENCE_ABSENT, EIO));
 	assert(dnsmasq_stop_policy_should_clear_arp(0));
 	assert(!dnsmasq_stop_policy_should_clear_arp(EBUSY));
 	assert(dnsmasq_stop_policy_cleanup_status(0, 0) == 0);

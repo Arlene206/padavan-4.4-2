@@ -114,4 +114,18 @@ dnsmasq_failed_start_may_leave_daemon(enum process_presence state)
 	return state != PROCESS_PRESENCE_ABSENT;
 }
 
+/*
+ * Restore the previous daemon only after a failed replacement was stopped,
+ * its absence was confirmed, and the previous generated state was restored.
+ */
+static int
+dnsmasq_failed_start_should_restore_previous_daemon(
+	int was_running, int stop_status, enum process_presence final_presence,
+	int generated_state_restore_status)
+{
+	return was_running && stop_status == 0 &&
+	       final_presence == PROCESS_PRESENCE_ABSENT &&
+	       generated_state_restore_status == 0;
+}
+
 #endif /* PADAVAN_DNSMASQ_RESTART_POLICY_H */

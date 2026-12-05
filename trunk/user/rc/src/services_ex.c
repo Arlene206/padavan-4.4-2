@@ -1761,7 +1761,7 @@ dnsmasq_restore_previous_daemon_if_stopped(
 }
 
 static int dnsmasq_rollback_failed_start(
-	int start_status, const char *operation,
+	int start_status, int was_running, const char *operation,
 	struct dnsmasq_generated_files_snapshot *files,
 	const struct dnsmasq_static_arp_snapshot *previous,
 	const struct dnsmasq_static_arp_snapshot *current);
@@ -1838,7 +1838,7 @@ start_dns_dhcpd_locked(int is_ap_mode)
 			logmessage(LOGNAME, "DNSMasq launch returned success but no running process appeared within %d seconds",
 				   DNSMASQ_START_WAIT_ATTEMPTS - 1);
 		status = dnsmasq_rollback_failed_start(
-			status, "start", &static_hosts_snapshot,
+			status, 0, "start", &static_hosts_snapshot,
 			&previous_ethers, &current_ethers);
 		return status;
 	}
@@ -1901,13 +1901,13 @@ stop_dns_dhcpd_locked(void)
 
 static int
 dnsmasq_rollback_failed_start(
-	int start_status, const char *operation,
+	int start_status, int was_running, const char *operation,
 	struct dnsmasq_generated_files_snapshot *files,
 	const struct dnsmasq_static_arp_snapshot *previous,
 	const struct dnsmasq_static_arp_snapshot *current)
 {
 	int start_errno;
-	int rollback_status, snapshot_status;
+	int rollback_status, snapshot_status, restore_daemon_status;
 	int scan_error = 0;
 	enum process_presence presence;
 
@@ -1947,6 +1947,19 @@ dnsmasq_rollback_failed_start(
 			logmessage(LOGNAME,
 				   "DNSMasq is absent and previous generated DNSMasq/ARP state restored after failed %s; stop reported status=%d",
 				   operation, rollback_status);
+		else if (dnsmasq_failed_start_should_restore_previous_daemon(
+				 was_running, rollback_status, presence, snapshot_status)) {
+			/*
+			 * Restore the old generated files and ARP ownership before starting
+			 * the daemon that served the previous known-good generation.
+			 */
+			restore_daemon_status = dnsmasq_restore_previous_daemon_if_stopped(
+				was_running, presence);
+			if (restore_daemon_status != 0)
+				logmessage(LOGNAME,
+					   "DNSMasq previous daemon could not be restored after failed %s (status=%d)",
+					   operation, restore_daemon_status);
+		}
 	}
 	/* Keep stop/rollback diagnostics from replacing the startup failure. */
 	errno = start_errno;
@@ -2068,7 +2081,7 @@ restart_dhcpd_locked(void)
 			logmessage(LOGNAME, "DNSMasq restart returned success but no running process appeared within %d seconds",
 				   DNSMASQ_START_WAIT_ATTEMPTS - 1);
 		start_status = dnsmasq_rollback_failed_start(
-			start_status, "restart", &static_hosts_snapshot,
+			start_status, was_running, "restart", &static_hosts_snapshot,
 			&previous_ethers, &current_ethers);
 		return start_status;
 	}
