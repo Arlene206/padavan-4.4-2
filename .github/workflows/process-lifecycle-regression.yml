@@ -3013,7 +3013,7 @@ jobs:
           assert "if (ret < 0)\n\t\terrno = saved_errno;" in bridge_add
           assert "saved_errno = errno;" in bridge_member_add
           assert bridge_member_add.index("saved_errno = errno;") < bridge_member_add.rindex("close(sockfd);")
-          assert "if (ret < 0)\n\t\terrno = saved_errno;" in bridge_member_add
+          assert "if (ret < 0)\n\t\terrno = netutils_errno_after_close(ret, saved_errno);" in bridge_member_add
           assert "saved_errno == EEXIST" in bridge_create
           assert "br_bridge_is_empty(bridge_ifname)" in bridge_create
           assert "rc_bridge_init_add_bridge_result" in bridge_create

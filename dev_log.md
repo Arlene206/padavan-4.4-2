@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Repair cross-session handoff and bridge errno integration contracts
+
+- Exact-head AI docs runs #47574609289 and #47574790792 failed because the live handoff had the checkpoint sentence but lacked the required `# Cross-session execution mandate` and `## Active task` continuation sections. Added the mandatory cross-session atomic-main/CAS rule and current concrete validation state.
+- Process-lifecycle run #47574508747 failed at one stale source assertion: the bridge member helper now restores errors through `netutils_errno_after_close(ret, saved_errno)`, while the workflow still expected the old direct `errno = saved_errno` string. Updated that assertion to follow the production helper; no production behavior changed.
+- The bridge retry policy and test on `5e708565afac5b994e4318e2872d1267b167051a` passed the exact focused workflow #47574790891, including the new GNU89/ASan/UBSan bridge policy executable. XY-C1 #47574790920 remained pending. This combined docs/workflow correction responds to two real validator failures, not routine synchronization.
+
+---
+
 ## 2026-12-05 UTC — Preserve failed bridge membership recheck errno
 
 - After an add/delete ioctl returned an idempotent race status, `br_add_del_if_internal()` rechecked bridge membership. If the inventory ioctl failed, the old fallback restored EBUSY/EINVAL from the original mutation, hiding the recheck's EACCES/EIO cause.
