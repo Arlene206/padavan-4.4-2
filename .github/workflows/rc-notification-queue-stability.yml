@@ -522,6 +522,11 @@ jobs:
                       assert "if(sqm_mode!=1)returnstop_sqm();" in compact_restart
                       assert 'returneval("/usr/lib/sqm/run.sh","restart");' in compact_restart
                       assert "returnstart_sqm();" not in compact_restart
+                  elif name == "sshd":
+                      assert "sshd_restart_can_start(stop_status, stopped_state)" in restart_body
+                      assert "start_sshd_with_mode(sshd_mode)" in restart_body
+                      assert "sshd_firewall_refresh_required(before_state, after_state)" in restart_body
+                      assert "return start_status;" in restart_body
                   else:
                       assert "return start_" + name + "();" in restart_body
                       assert "start_" + name + "();" not in restart_body.replace(

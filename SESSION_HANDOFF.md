@@ -1,31 +1,28 @@
-# Current handoff — 2026-12-05 UTC (reject torn process argv across exec)
+# Current handoff — 2026-12-05 UTC (finish PID 1 SSH dual-backend checker)
 
 ## Repository state
 
-- Repository `Arlene206/padavan-4.4-2`; parent main before this process-identity slice: `f4b78d58f446cb2a1b7f6f5827bf67d5e051db4b`.
+- Repository `Arlene206/padavan-4.4-2`; parent main before this checker follow-up: `8118933795e185017cc58a12a822aac401709715`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
-- ZeroTier lock/FD-close lifecycle and checker passed on exact SHA `fd80e75ed5eb6179faaa21d0e99865b3caa2cdc0`. The stale procps argv0 reset fix passed Process lifecycle #47534455626 and XY-C1 #47534455563 (Build/TRX/artifact) on exact production SHA `230139b058d09540c98972d4210937a5dbe08c44`; this proves firmware L3 only for that older source SHA. Hardware L4 remains NOT VERIFIED.
-- Owner SSH dual-backend change `ec96288b1f03b37470b48d986419c348eb06081c`; dedicated SSH rollback #47535597438 and AI #47535597392 PASS. Owner Process checker follow-up `234de363943378934fcf8ecdf5c6b64c198c1503` Process umbrella #47535895339 PASS.
-- PID 1 notification queue static checker was updated in `f4b78d58f446cb2a1b7f6f5827bf67d5e051db4b` to verify both SSH backends, tri-state merge, selected-mode readiness and locked start/stop/restart wrappers. Exact PID 1 run #47536171871 was IN_PROGRESS at last poll.
-- This current source change rejects a torn procfs command-line snapshot across same-PID `exec`; its exact Process and XY-C1 Actions must be checked independently.
+- Exact Process workflow #47536397281 and Process lifecycle inventory #47536397337 were running on `8118933795e185017cc58a12a822aac401709715`; XY-C1 #47536397383 was running on that same source SHA. The preceding procps argv0 reset at `230139b058d09540c98972d4210937a5dbe08c44` passed Process and XY-C1 Build/TRX/artifact; L3 applies only to that older source SHA.
+- Owner SSH dual-backend implementation `ec96288b1f03b37470b48d986419c348eb06081c` passed dedicated SSH rollback and AI checks. PID 1 notification workflow #47536171871 on `f4b78d58f446cb2a1b7f6f5827bf67d5e051db4b` passed the new SSH dual-backend source assertions but failed later in its generic restart-dispatch loop: it still required every service restart body to return `start_<name>()`. SSH intentionally uses `restart_sshd_unlocked()` to coordinate both backends and firewall reconciliation, then returns `start_status`.
+- This commit adds the SSH-specific restart-loop branch checking safe stop gating, mode-selected start, firewall refresh and status propagation. It changes only PID 1 workflow assertions and handoff/devlog.
 
-## Current process identity repair
+## Current process identity slice
 
-- `proc_read_identity()` previously read stat → cmdline → stat. Start time and comm prevent combining different PID generations, but a process can exec a different script under the same interpreter while retaining its PID, start time and comm. That could associate the old argv snapshot with the new process image and falsely report a target daemon as RUNNING.
-- The scanner now saves the exact initial cmdline bytes, reads `/proc/PID/cmdline` again, and requires identical length and bytes before the final stat generation check. Changed argv returns UNKNOWN/EAGAIN; disappearance is distinguished from unreadable metadata via a stat recheck. Snapshot allocation failures also fail closed.
-- Regression mutates argv on the second cmdline read while keeping PID, comm and starttime stable; it must return UNKNOWN and discard partial inventory. Existing PID-reuse, stale comm, long-name argv1 and 15-byte comm tests remain. The allocation-failure fixture now accounts for the extra snapshot buffer.
+- `8118933795e185017cc58a12a822aac401709715` brackets the exact cmdline snapshot across same-PID `exec`: saves initial bytes, re-reads `/proc/PID/cmdline`, and returns UNKNOWN/EAGAIN if length/content changed before final stat generation verification. Regression mutates argv on the second read while PID, comm and starttime remain stable.
+- Exact Process/Inventory and XY-C1 Actions for `8118933` were still running at last poll; inspect their exact-head logs before further production changes.
 
 ## First action for next session
 
-1. Inspect exact Process lifecycle/Inventory and PID 1 notification Actions for the current main SHA.
-2. Diagnose any compile, sanitizer or static-check failure from the exact job log; do not weaken UNKNOWN handling or the cmdline byte comparison.
-3. Re-poll XY-C1 on exact production SHA ec962; Build/TRX/artifact must all complete on that same SHA before claiming L3 for it.
-4. Continue another caller-backed reliability defect while PENDING checks run. Preserve the backup read-only.
+1. Inspect PID 1 notification workflow for this checker fix and exact Process/XY-C1 Actions for `8118933`.
+2. Diagnose any first failed assertion/compiler/sanitizer output; preserve dual-backend stop/restart invariants and exact cmdline comparison.
+3. Continue another caller-backed reliability defect while independent Actions are pending. Keep the backup read-only.
 
 ## Rules
 
-- Complete blobs → one tree → one commit → fast-forward `main` with `force:false` and `expected_sha`. Never force-push, create branches/PRs or touch the frozen backup.
-- PENDING is not PASS. L3 requires Build, TRX verification and artifact upload on one exact source SHA; physical-router L4 remains NOT VERIFIED.
+- Complete blobs → one tree → one commit → fast-forward `main` with `force:false` and `expected_sha`. Never force-push, create branches/PRs or mutate the frozen backup.
+- PENDING is not PASS. Firmware L3 requires Build, TRX verification and artifact upload on one exact production-source SHA; physical-router L4 remains NOT VERIFIED.
 
 ---
 

@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Special-case SSH dual-backend restart in PID 1 static contract
+
+- Exact PID 1 notification workflow #47536171871 on `f4b78d58f446cb2a1b7f6f5827bf67d5e051db4b` passed the new SSH dual-backend assertions, then failed in the generic restart-dispatch loop's assertion that every restart body must contain `return start_<name>();`.
+- The SSH restart implementation intentionally differs: `restart_sshd_unlocked()` gates stop on tri-state inventory, verifies previous daemon absence, launches the NVRAM-selected backend via `start_sshd_with_mode(sshd_mode)`, reconciles the firewall, and returns the selected start status. The detailed SSH-specific checker already covers this behavior; the generic one-backend assertion was inappropriate.
+- Added an SSH-specific loop branch requiring dual-backend stop/start gating, firewall refresh and status propagation while retaining the generic assertion for all other services.
+- Process inventory/lifecycle and XY-C1 Actions on `8118933795e185017cc58a12a822aac401709715` were still running at last poll; this checker-only commit triggers a new PID 1 workflow run.
+
 ## 2026-12-05 UTC — Reject torn procfs cmdline snapshots across exec
 
 - `proc_read_identity()` previously read stat → cmdline → stat. This brackets a PID generation but does not detect `execve()` of a different script under the same interpreter: PID, starttime and comm can remain unchanged while argv0/argv1 changes. The scanner could then accept a cmdline snapshot from a process image that no longer owns the PID.
