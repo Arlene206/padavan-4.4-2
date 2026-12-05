@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Use real sleep in ZeroTier lock contention regression
+
+- ZeroTier lifecycle run #47533843476 on `8732911a45ef59c12b83c45dcb6fed09e4667ec7` passed both shell syntax checks, then failed in the new lock serialization test. Earlier ZeroTier lifecycle/orbit cases in that same script had passed; source-contract and WAN-status steps were skipped after test failure.
+- Diagnosed the host fixture interaction: the existing test harness overrides `sleep()` to append to a log and return immediately. The new lock contention helper correctly retries while the first caller holds FD 9, but its retry loop was intercepted by that no-delay stub and expired before the first 250ms critical section ended.
+- Updated only the new lock-test subshell to use real `/bin/sleep`, leaving the old deterministic sleep logger intact for prior tests. Added a diagnostic print of the observed critical-section sequence on ordering failure. Production ZeroTier source is unchanged; exact-head rerun is required.
+
 ## 2026-12-05 UTC — Serialize ZeroTier start, stop and restart transactions
 
 - A concrete concurrency gap remained in ZeroTier's multi-step lifecycle: public start/stop shells could interleave while changing identity/configuration, firewall checkpoints and owned static-route manifests. RC restart launched stop and start as separate commands, leaving an interleaving window.

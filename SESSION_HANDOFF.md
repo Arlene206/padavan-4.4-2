@@ -1,34 +1,33 @@
-# Current handoff — 2026-12-05 UTC (ZeroTier operation-wide lifecycle serialization)
+# Current handoff — 2026-12-05 UTC (ZeroTier lock regression fixture follow-up)
 
 ## Repository state
 
-- Implementation parent: `79b82db327a22f4968915494c6998ca6618dfd3b`; the new ZeroTier slice will be one atomic fast-forward on `main`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- No local source checkout/compiler is available. Exact-head GitHub Actions are the host and firmware validation authority.
+- Parent main: `8732911a45ef59c12b83c45dcb6fed09e4667ec7`; one test-only follow-up is being prepared.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
+- No local source checkout/compiler. GitHub Actions exact-SHA runs are the validation authority.
 
-## Completed parent validation
+## ZeroTier operation-wide lock follow-up
 
-- Process lifecycle #47532929728 PASS, Process inventory #47532929819 PASS, and AI handoff #47532929739 PASS on `38d780f086d4a7a7c93863cbe348a8e926788812`. The foreign PID replacement is now treated as target absence, and the unrelated replacement process is never KILLed.
-- The later parent commits `ddde6d62811042453f5ff4b925e8445fb89a6156` and `79b82db327a22f4968915494c6998ca6618dfd3b` tightened full-width 15-byte Linux comm matching and synchronized its source/test contract. Process lifecycle #47533590358 was IN_PROGRESS at the last poll; XY-C1 #47533392231 on the earlier parent was also still IN_PROGRESS. Recheck these exact SHAs and do not treat pending as pass.
-- Latest parent AI handoff #47533590312, 802.1x #47533590299, MiniUPnP #47533590316/#47533590318/#47533590332, and workflow size guard #47533590339 passed. Other still-running host checks remain pending as recorded by their exact SHA.
+- Production slice `8732911a45ef59c12b83c45dcb6fed09e4667ec7` added the validated /tmp flock inode, FD 9 lock scope, daemon descriptor close, restart read/stop/conditional-start, RC wrapper, and new host/static contracts.
+- Exact ZeroTier lifecycle run #47533843476: shell syntax step PASS; lifecycle test step FAIL at the new generic lock test assertion. The log shows all prior lifecycle/orbit sections passed; static/WAN contract steps were skipped after the shell test failure.
+- Root cause in the host test harness: the pre-existing lifecycle suite overrides `sleep()` to log calls and return immediately. The new two-process contention test used the production helper's `sleep 1` backoff and therefore exhausted its wait loop before the first 250ms lock holder released. This follow-up overrides `sleep()` with real `/bin/sleep` only inside the new lock-test subshell and prints the observed lock sequence if ordering fails. Production source is unchanged.
+- Re-run ZeroTier lifecycle, source contract, WAN launch-status contract, AI handoff and exact-source XY-C1 Build/TRX/artifact checks on this follow-up SHA. Do not infer any pass from the parent run.
 
-## Current implementation — ZeroTier lifecycle
+## Parent process validation
 
-- Public `start`, `stop` and new `restart` commands now share one stable `/tmp/.zerotier.lifecycle.lock` inode using BusyBox `flock`. Lock creation is exclusive under `umask 077`; directory owner/sticky policy, regular-file type, owner, mode 0600 and single-link count are validated before opening.
-- FD 9 is reserved for the short-lived launcher; contention uses a bounded wait, missing `flock` fails closed, and action status is propagated. The long-lived `zerotier-one` daemon closes FD 9 so it cannot retain the lock after startup.
-- Restart reads `nvram get_checked zerotier_enable` before stopping, rejects invalid selector values, preserves a healthy daemon on read failure, then performs stop and optional start for exact value `1` under the same lock. RC `restart_zerotier()` now invokes one `zerotier.sh restart` command.
-- Regressions cover unsafe mode/symlink/hard-link rejection, FD 9 reservation, unavailable `flock`, bounded contention, two-process serialization, release/status propagation, and restart selector/order/error handling. The static checker asserts target BusyBox `FLOCK`/`STAT`, command dispatch, child FD closure and RC's single-command restart.
+- Process lifecycle #47532929728 and Process inventory #47532929819 passed on `38d780f086d4a7a7c93863cbe348a8e926788812`; AI handoff #47532929739 passed.
+- The 15-byte Linux comm boundary follow-ups `ddde6d6...` and `79b82db...` had Process and/or XY-C1 checks in progress at the previous poll. Recheck their exact-SHA runs independently.
 
-## First action for next session
+## Next action
 
-1. Fetch the newest `main` HEAD and inspect exact-SHA ZeroTier lifecycle, AI handoff, Process inventory and XY-C1 runs. This ZeroTier source/test/checker/workflow commit needs its own exact-head Actions.
-2. For any failed check, inspect the first failing step/log and fix production behavior or test fixture without weakening inode validation, lock contention, checked selector reads or restart order. PENDING does not block other independent work.
-3. For firmware L3, require Build, TRX verification and artifact upload all PASS on one exact production-source SHA. Live overlay and physical-router L4 remain NOT VERIFIED until actually exercised.
+1. Verify this test-only commit is the main head and inspect its ZeroTier lifecycle job/log; diagnose any further failure from the failing command, not by weakening lock correctness checks.
+2. Once ZeroTier host checks pass, confirm the exact follow-up SHA's XY-C1 Build, TRX verification and artifact upload all pass before any L3 claim.
+3. Continue the next caller-backed lifecycle issue while unrelated Actions are pending; preserve backup read-only.
 
-## Commit discipline
+## Commit discipline and limits
 
-- Complete blobs → one Git tree → one commit → advance `main` with `force:false` and `expected_sha`. Never force-push, create a side branch/PR, or modify the frozen backup.
-- Keep each logical repair atomic; update this handoff and prepend `dev_log.md` before ending the session.
+- Complete blobs → one tree → one commit → fast-forward main with `force:false` and `expected_sha`; never force-push or touch the backup.
+- Firmware L3 and physical-router L4 are not verified for this slice until exact firmware validation and actual device testing respectively.
 
 
 ---

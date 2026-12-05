@@ -3423,6 +3423,9 @@ echo "ZeroTier bounded stop/start, readiness, firewall/static-route rollback and
 # Verify private lock inode validation, reserved FD handling and cross-process exclusion.
 (
 	logger() { return 0; }
+	# The parent lifecycle test replaces sleep() with a no-delay log stub. This
+	# section must use real delays or the contention loop would time out early.
+	sleep() { /bin/sleep "$@"; }
 	zerotier_lifecycle_lock_prepare "$ZT_LIFECYCLE_LOCK_FILE" || exit 1
 	[ -f "$ZT_LIFECYCLE_LOCK_FILE" ] && [ ! -L "$ZT_LIFECYCLE_LOCK_FILE" ] || exit 1
 	zt_info="$(stat -c '%u %a %h' "$ZT_LIFECYCLE_LOCK_FILE")"
@@ -3477,7 +3480,10 @@ echo "ZeroTier bounded stop/start, readiness, firewall/static-route rollback and
 	zt_second=$!
 	wait "$zt_first" || exit 1
 	wait "$zt_second" || exit 1
-	[ "$(cat "$TEST_ZT_LOCK_LOG")" = "$(printf 'begin:first\nend:first\nbegin:second\nend:second')" ] || exit 1
+	[ "$(cat "$TEST_ZT_LOCK_LOG")" = "$(printf 'begin:first\nend:first\nbegin:second\nend:second')" ] || {
+		printf 'ZeroTier lock contention order mismatch:\n%s\n' "$(cat "$TEST_ZT_LOCK_LOG")" >&2
+		exit 1
+	}
 	zt_failed_action() { return 23; }
 	if zerotier_lifecycle_lock_execute "$ZT_LIFECYCLE_LOCK_FILE" 0 zt_failed_action; then exit 1; else zt_status=$?; fi
 	[ "$zt_status" -eq 23 ] || exit 1
