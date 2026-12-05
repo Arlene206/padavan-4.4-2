@@ -623,11 +623,10 @@ jobs:
           assert "wireless_radio_manual_toggle_result(int radio_enabled, int operation_status," in notification_policy
           manual_toggle_policy = function_body(
               notification_policy, "wireless_radio_manual_toggle_result(")
-          assert "if (operation_status != 0)" in manual_toggle_policy
-          assert "return -EIO;" in manual_toggle_policy
-          assert "wireless_radio_notification_result(was_on,requested_on,0)" in "".join(
-              manual_toggle_policy.split())
-          assert "wireless_radio_manual_toggle_result(0, 1, 0, 1) != -EIO" in notification_test
+          manual_toggle_policy_compact = "".join(manual_toggle_policy.split())
+          assert "if(!radio_enabled&&requested_on&&!was_on)return-EIO;" in manual_toggle_policy_compact
+          assert "returnwireless_radio_control_result(operation_status);" in manual_toggle_policy_compact
+          assert "test_disabled_manual_toggle_can_reconcile_power_off" in notification_test
           manual_toggle_status = function_body(
               source, "manual_toggle_radio_status(int is_5g, int requested_on)")
           assert "return wireless_radio_manual_toggle_result(" in manual_toggle_status
@@ -641,7 +640,8 @@ jobs:
           power_read = "status = wireless_radio_power_status(is_5g, &was_on);"
           assert enabled_read in toggle_operation and power_read in toggle_operation
           assert toggle_operation.index(enabled_read) < toggle_operation.index(power_read)
-          assert "if (!enabled || was_on == requested_on)" in toggle_operation
+          toggle_operation_compact = "".join(toggle_operation.split())
+          assert "if(was_on==requested_on||(!enabled&&requested_on))" in toggle_operation_compact
           assert "if (is_5g)" in toggle_operation
           assert "return control_radio_wl(requested_on, 1);" in toggle_operation
           assert "return control_radio_rt(requested_on, 1);" in toggle_operation

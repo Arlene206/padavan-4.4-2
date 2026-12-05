@@ -796,6 +796,16 @@ test_manual_toggle_uses_checked_operation_snapshot(void)
 }
 
 static int
+test_disabled_manual_toggle_can_reconcile_power_off(void)
+{
+	return wireless_radio_manual_toggle_result(0, 1, 1, 0) != 0 ||
+	       wireless_radio_manual_toggle_result(0, 0, 1, 0) != 0 ||
+	       wireless_radio_manual_toggle_result(0, -EACCES, 1, 0) != -EACCES ||
+	       wireless_radio_manual_toggle_result(0, 2, 1, 0) != -EIO ||
+	       wireless_radio_manual_toggle_result(0, 0, 0, 1) != -EIO ||
+	       wireless_radio_manual_toggle_result(0, 0, 1, 1) != 0;
+}
+static int
 test_radio_control_accepts_already_aligned_state_and_preserves_errors(void)
 {
 	return wireless_radio_control_result(0) != 0 ||
@@ -1449,6 +1459,7 @@ main(void)
 	    test_radio_notification_failed_transitions_remain_pending() ||
 	    test_radio_notification_status_errors_never_become_noop_success() ||
 	    test_manual_toggle_uses_checked_operation_snapshot() ||
+	    test_disabled_manual_toggle_can_reconcile_power_off() ||
 	    test_radio_control_accepts_already_aligned_state_and_preserves_errors() ||
 	    test_inic_radio_enable_orders_power_before_unisolation_and_publication() ||
 	    test_inic_radio_disable_isolates_before_power_off_and_publication() ||

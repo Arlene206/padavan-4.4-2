@@ -486,11 +486,10 @@ wireless_radio_control_result(int control_status)
 }
 
 /*
- * Manual toggles have two different no-op cases. When radio_x disables the
- * band, no hardware operation is attempted and the observed state must still
- * match the request. When enabled, control_radio_* owns the checked runtime
- * snapshot; a zero result is a successful already-at-target operation even
- * if an earlier snapshot would have been stale.
+ * radio_x is a one-way enable gate. A disabled radio cannot transition from
+ * OFF to ON, but an already-powered radio remains switch-off capable. The
+ * control path owns a fresh checked snapshot and returns 0/1 for successful
+ * no-op/change; negative errors and invalid positive results stay failures.
  */
 static inline int
 wireless_radio_manual_toggle_result(int radio_enabled, int operation_status,
@@ -498,11 +497,9 @@ wireless_radio_manual_toggle_result(int radio_enabled, int operation_status,
 {
 	if (operation_status < 0)
 		return operation_status;
-	if (radio_enabled)
-		return wireless_radio_control_result(operation_status);
-	if (operation_status != 0)
+	if (!radio_enabled && requested_on && !was_on)
 		return -EIO;
-	return wireless_radio_notification_result(was_on, requested_on, 0);
+	return wireless_radio_control_result(operation_status);
 }
 
 /*

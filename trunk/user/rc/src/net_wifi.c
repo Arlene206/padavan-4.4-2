@@ -3877,7 +3877,11 @@ manual_toggle_radio_operation(int is_5g, int requested_on,
 	if (effective_request_out)
 		*effective_request_out = requested_on;
 
-	if (!enabled || was_on == requested_on)
+	/*
+	 * A disabled band may never be powered on, but an OFF request must still
+	 * reconcile hardware that remains active despite radio_x being disabled.
+	 */
+	if (was_on == requested_on || (!enabled && requested_on))
 		return 0;
 
 	notify_watchdog_wifi(is_5g);
