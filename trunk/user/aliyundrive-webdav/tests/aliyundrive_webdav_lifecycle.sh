@@ -160,6 +160,8 @@ ALD_WORK_DIR="$TEST_DIR/aliyundrive-webdav-workdir"
 TEST_UMASK_LOG="$TEST_DIR/umask.log"
 TEST_EXE_IDENTITY_MODE=valid
 TEST_PROCESS_UID_MODE=owner
+TEST_SECOND_PROCESS_UID_MODE=inherit
+TEST_SECOND_PROCESS_UID_READS=0
 TEST_PROC_STAT_MODE=valid
 TEST_PROC_STAT_READS_FILE="$TEST_DIR/proc-stat-reads"
 printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
@@ -174,7 +176,23 @@ stat() {
   if [ "$#" -eq 3 ] && [ "$1" = "-c" ] &&
      [ "$2" = "%u" ] &&
      { [ "$3" = "$ALD_PROC_ROOT/12345" ] || [ "$3" = "$ALD_PROC_ROOT/23456" ]; }; then
-    case "$TEST_PROCESS_UID_MODE" in
+    ald_test_process_uid_mode=$TEST_PROCESS_UID_MODE
+    if [ "$3" = "$ALD_PROC_ROOT/23456" ]; then
+      case "$TEST_SECOND_PROCESS_UID_MODE" in
+        inherit) ;;
+        foreign-after-first)
+          TEST_SECOND_PROCESS_UID_READS=$((TEST_SECOND_PROCESS_UID_READS + 1))
+          if [ "$TEST_SECOND_PROCESS_UID_READS" -eq 1 ]; then
+            printf '%s\n' "$TEST_EXPECTED_UID"
+          else
+            printf '%s\n' "$TEST_FOREIGN_UID"
+          fi
+          return 0
+          ;;
+        *) return 2 ;;
+      esac
+    fi
+    case "$ald_test_process_uid_mode" in
       owner) printf '%s\n' "$TEST_EXPECTED_UID"; return 0 ;;
       foreign) printf '%s\n' "$TEST_FOREIGN_UID"; return 0 ;;
       inaccessible) return 1 ;;
@@ -448,6 +466,30 @@ fi
   echo "FAIL: partial pidof inventory omitted a same-binary process with a renamed comm: $ald_process_pids" >&2
   exit 1
 }
+
+# A PID reused by a different owner during procfs inventory must be UNKNOWN.
+TEST_PROCESS_UID_MODE=foreign
+TEST_SECOND_PROCESS_UID_MODE=foreign-after-first
+TEST_SECOND_PROCESS_UID_READS=0
+TEST_SECOND_EXE_IDENTITY_MODE=valid
+TEST_PIDOF_MODE=false-negative
+if ald_process_state; then
+  echo "FAIL: procfs owner change during PID generation validation was accepted" >&2
+  exit 1
+else
+  TEST_STATE_STATUS=$?
+fi
+[ "$TEST_STATE_STATUS" -eq 2 ] && [ "$TEST_SECOND_PROCESS_UID_READS" -eq 2 ] || {
+  echo "FAIL: changed process owner was not rejected as UNKNOWN" >&2
+  exit 1
+}
+echo "AliyunDrive procfs owner-change/PID-reuse regression: PASS"
+TEST_PROCESS_UID_MODE=owner
+TEST_SECOND_PROCESS_UID_MODE=inherit
+TEST_SECOND_PROCESS_UID_READS=0
+TEST_SECOND_EXE_IDENTITY_MODE=valid
+TEST_PIDOF_MODE=partial-success
+
 TEST_TERM_COUNT=0
 TEST_KILL_COUNT=0
 TEST_TARGETED_SIGNAL_COUNT=0

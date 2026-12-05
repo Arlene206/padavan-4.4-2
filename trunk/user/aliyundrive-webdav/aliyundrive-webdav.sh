@@ -112,6 +112,20 @@ ald_scan_proc_executable_pids() {
       continue
     fi
     [ "$ald_pid_starttime" = "$ald_proc_first_starttime" ] || return 2
+
+    # Bracket the PID-generation check with owner reads. A PID can be reused
+    # by a different UID between the initial directory stat and starttime.
+    if ald_proc_final_uid=$(stat -c %u "$ald_proc_dir" 2>/dev/null); then
+      :
+    else
+      [ -d "$ald_proc_dir" ] && return 2
+      continue
+    fi
+    case "$ald_proc_final_uid" in
+      ''|*[!0-9]*) return 2 ;;
+    esac
+    [ "$ald_proc_final_uid" = "$ald_proc_actual_uid" ] || return 2
+
     ald_proc_exe_identities="${ald_proc_exe_identities}${ald_proc_exe_identities:+ }$ald_proc_pid:$ald_proc_first_starttime"
   done
 

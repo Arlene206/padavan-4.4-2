@@ -262,6 +262,10 @@ require('pidof "$NAME"' in process_state and
         'ald_proc_actual_exe=$(stat -L -c \'%d:%i\' "$ald_proc_dir/exe"' in proc_exe_scan and
         '[ "$ald_proc_actual_exe" = "$ald_proc_expected_exe" ] || continue' in proc_exe_scan and
         '[ "$ald_pid_starttime" = "$ald_proc_first_starttime" ] || return 2' in proc_exe_scan and
+        'ald_proc_final_uid=$(stat -c %u "$ald_proc_dir" 2>/dev/null)' in proc_exe_scan and
+        '[ "$ald_proc_final_uid" = "$ald_proc_actual_uid" ] || return 2' in proc_exe_scan and
+        proc_exe_scan.index('[ "$ald_pid_starttime" = "$ald_proc_first_starttime" ] || return 2') <
+            proc_exe_scan.index('ald_proc_final_uid=$(stat -c %u') and
         '[ "$ald_proc_actual_uid" = "$ald_proc_expected_uid" ] || continue' in proc_exe_scan and
         'ald_read_pid_starttime "$ald_pid" || return 2' in process_state and
         '[ "$ald_pid_starttime" = "$ald_first_starttime" ] || return 2' in process_state and
@@ -284,6 +288,8 @@ require('ald_stat_line=$(cat "$ALD_PROC_ROOT/$ald_stat_pid/stat" 2>/dev/null) ||
 require("TEST_PIDOF_MODE=partial-success" in test and
         "23456 (renamed-worker)" in test and
         "TEST_SECOND_EXE_IDENTITY_MODE=valid" in test and
+        "TEST_SECOND_PROCESS_UID_MODE=foreign-after-first" in test and
+        "procfs owner change during PID generation validation" in test and
         "same-binary process with a renamed comm" in test and
         "TEST_ALLOW_SECOND_PID=1" in test and
         "23456:654321" in test and

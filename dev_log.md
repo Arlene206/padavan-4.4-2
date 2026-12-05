@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Revalidate procfs owner across PID-generation reads
+
+- Review of the comm-independent AliyunDrive fallback found a narrow PID-reuse race: it read `/proc/PID` ownership, then read starttime and executable identity twice, but did not re-read the directory UID. If a PID were recycled by a different UID between the first owner read and starttime, a same-inode executable owned by the new UID could enter the signal inventory.
+- The scanner now checks owner UID again after the second starttime read and requires it to match the initial UID. A vanished PID remains a normal procfs race; malformed, unreadable or changed ownership returns UNKNOWN. Added synthetic procfs coverage for expected UID on the first read and foreign UID on the second.
+- Exact AliyunDrive lifecycle, Process inventory and XY-C1 firmware checks are pending for this follow-up. Router L4 remains unverified.
+
 ## 2026-12-05 UTC — Document full-name mdev regex contract at PID 1 publisher
 
 - The multi-digit PID 1 mdev rules were covered by the GNU89/ASan/UBSan regex regression and the init-mdev-security Actions run passed on bf569776. The follow-up XY-C1 workflow was triggered by workflow-only/test commits but its Build/TRX/artifact steps were skipped; therefore that result is not L3 firmware evidence.
