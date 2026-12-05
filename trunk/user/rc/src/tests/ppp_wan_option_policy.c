@@ -214,8 +214,8 @@ test_text_backend_failure_discards_partial_values(void)
 		fake.failure_status = EACCES;
 		fake.values[0] = "alice";
 		fake.values[1] = "secret";
-		fake.values[2] = "ac";
-		fake.values[3] = "service";
+		fake.values[2] = "eth0";
+		fake.values[3] = "ac";
 		fake.values[4] = "service";
 		fake.values[5] = "extra";
 		memset(&values, 0x5a, sizeof(values));

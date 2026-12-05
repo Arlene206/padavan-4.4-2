@@ -127,13 +127,14 @@ require('get_wan_unit_value_copy_status(unit, "ppp_peer"' in peer_copy and
 launch = body(net_ppp, "launch_wan_pppd_locked(int unit, int wan_proto,")
 require("int auth_type, mtu, mru, mtu_max, mtu_def, mru_def, mru_max;" in launch,
         "PPP MTU default local must remain declared for all protocol branches")
-preflight = launch.index("ppp_wan_option_config_snapshot_read(")
-generation = launch.index("ppp_wan_session_generation_change(&callback_generation)")
-options_open = launch.index("ppp_options_file_open(options)")
-l2tp_stop_gate = launch.index("if (kill_services(svcs, 5, 1) != 0)")
-l2tp_stop_return = launch.index("return -1;", l2tp_stop_gate)
-multiwan_stop_gate = launch.index("if (kill_services(svcs_pppd, 5, 1) != 0)")
-multiwan_stop_return = launch.index("return -1;", multiwan_stop_gate)
+launch_compact = " ".join(launch.split())
+preflight = launch_compact.index("ppp_wan_option_config_snapshot_read(")
+generation = launch_compact.index("ppp_wan_session_generation_change(&callback_generation)")
+options_open = launch_compact.index("ppp_options_file_open(options)")
+l2tp_stop_gate = launch_compact.index("if (kill_services(svcs, 5, 1) != 0)")
+l2tp_stop_return = launch_compact.index("return -1;", l2tp_stop_gate)
+multiwan_stop_gate = launch_compact.index("if (kill_services(svcs_pppd, 5, 1) != 0)")
+multiwan_stop_return = launch_compact.index("return -1;", multiwan_stop_gate)
 require(preflight < l2tp_stop_gate < l2tp_stop_return < generation and
         preflight < multiwan_stop_gate < multiwan_stop_return < generation and
         generation < options_open,
@@ -144,8 +145,8 @@ require("get_wan_unit_value_int(" not in launch and "get_wan_unit_value(" not in
         "PPP builder must consume one coherent checked NVRAM snapshot")
 for field in ("username", "password", "interface_name", "peer", "access_concentrator", "service", "user_options"):
     require("text_values." + field in launch, "PPP writer omits checked string option " + field)
-interface_snapshot = launch.index("wan_ifname_snapshot_status(0, text_values.interface_name, pppoe_ifname, sizeof(pppoe_ifname))")
-pppoe_branch = launch.index("if (wan_proto == IPV4_WAN_PROTO_PPPOE)", preflight)
+interface_snapshot = launch_compact.index("wan_ifname_snapshot_status( 0, text_values.interface_name, pppoe_ifname, sizeof(pppoe_ifname))")
+pppoe_branch = launch_compact.index("if (wan_proto == IPV4_WAN_PROTO_PPPOE)", preflight)
 require(preflight < pppoe_branch < interface_snapshot < l2tp_stop_gate and
         "get_wan_unit_value_copy_status(unit, \"ifname\"" not in launch,
         "PPPoE interface must come from the preflight transaction before any session stop")
