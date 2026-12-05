@@ -1,3 +1,12 @@
+## 2026-12-05 UTC — Fix first country-default rollback build/checker integration
+
+- Parent main SHA: `55ea53b6f82f0e97c2eb92efecdcc0850c69c201`.
+- Reviewed the newly published compensation slice before its exact-head checks completed. The policy helper had been placed before the country-code validator definition, the host regression now uses string routines and needed its explicit header, and the source checker extracted the policy function before loading the policy file.
+- Moved the helper below its validator, added the self-contained test include, and corrected checker initialization order. No production behavior or regression assertion was weakened.
+- Exact-head EEPROM MTD run #47472781354 on parent `55ea53b6f82f0e97c2eb92efecdcc0850c69c201` was still at checkout when this correction was prepared; it does not validate this follow-up. Fresh exact-head EEPROM MTD and XY-C1 checks are required. Hardware/router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Compensate partial factory wireless country-code writes
 
 - Parent main SHA: `8e755593deccff33ecfed4929e66ea001a85f0e1`.

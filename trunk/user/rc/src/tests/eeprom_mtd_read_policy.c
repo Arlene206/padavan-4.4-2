@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <string.h>
 
 #include "eeprom_mtd_read_policy.h"
 

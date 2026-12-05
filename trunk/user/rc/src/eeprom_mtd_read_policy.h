@@ -48,6 +48,57 @@ eeprom_record_first_status(int first_status, int operation_status)
 	return first_status != 0 ? first_status : operation_status;
 }
 
+/* Normalize NVRAM SET ioctl results; negative results carry errno. */
+static inline int
+eeprom_nvram_write_status(int write_result, int write_errno)
+{
+	if (write_result == 0)
+		return 0;
+	if (write_result > 0)
+		return write_result;
+	return write_errno > 0 ? write_errno : EIO;
+}
+
+/* Keep the explicit name for direct volatile factory-value publications. */
+static inline int
+eeprom_nvram_set_temp_status(int write_result, int write_errno)
+{
+	return eeprom_nvram_write_status(write_result, write_errno);
+}
+
+/* Reject multicast and all-zero factory MACs; locally administered unicast is valid. */
+static inline int
+eeprom_factory_mac_valid(const unsigned char *mac)
+{
+	unsigned char any_nonzero = 0;
+	int i;
+
+	if (!mac || (mac[0] & 0x01))
+		return 0;
+	for (i = 0; i < 6; ++i)
+		any_nonzero |= mac[i];
+	return any_nonzero != 0;
+}
+
+/* Factory country values must be exactly two ASCII letters. */
+static inline int
+eeprom_factory_country_code_valid(const char *country_code)
+{
+	int i;
+
+	if (!country_code || !country_code[0] || !country_code[1] ||
+	    country_code[2] != '\0')
+		return 0;
+	for (i = 0; i < 2; ++i) {
+		unsigned char value = (unsigned char)country_code[i];
+
+		if (!((value >= 'A' && value <= 'Z') ||
+		      (value >= 'a' && value <= 'z')))
+			return 0;
+	}
+	return 1;
+}
+
 /*
  * A transaction serializes the two country-code writes but each SET ioctl is
  * still independently applied. Compensate every attempted write on failure,
@@ -111,57 +162,6 @@ eeprom_country_code_apply_defaults(eeprom_country_code_setter_t set_value,
 	}
 	*rollback_status = rollback;
 	return status;
-}
-
-/* Normalize NVRAM SET ioctl results; negative results carry errno. */
-static inline int
-eeprom_nvram_write_status(int write_result, int write_errno)
-{
-	if (write_result == 0)
-		return 0;
-	if (write_result > 0)
-		return write_result;
-	return write_errno > 0 ? write_errno : EIO;
-}
-
-/* Keep the explicit name for direct volatile factory-value publications. */
-static inline int
-eeprom_nvram_set_temp_status(int write_result, int write_errno)
-{
-	return eeprom_nvram_write_status(write_result, write_errno);
-}
-
-/* Reject multicast and all-zero factory MACs; locally administered unicast is valid. */
-static inline int
-eeprom_factory_mac_valid(const unsigned char *mac)
-{
-	unsigned char any_nonzero = 0;
-	int i;
-
-	if (!mac || (mac[0] & 0x01))
-		return 0;
-	for (i = 0; i < 6; ++i)
-		any_nonzero |= mac[i];
-	return any_nonzero != 0;
-}
-
-/* Factory country values must be exactly two ASCII letters. */
-static inline int
-eeprom_factory_country_code_valid(const char *country_code)
-{
-	int i;
-
-	if (!country_code || !country_code[0] || !country_code[1] ||
-	    country_code[2] != '\0')
-		return 0;
-	for (i = 0; i < 2; ++i) {
-		unsigned char value = (unsigned char)country_code[i];
-
-		if (!((value >= 'A' && value <= 'Z') ||
-		      (value >= 'a' && value <= 'z')))
-			return 0;
-	}
-	return 1;
 }
 
 /* Accept a factory WPS PIN only when all eight bytes are decimal digits. */
