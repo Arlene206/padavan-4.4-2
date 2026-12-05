@@ -1,29 +1,28 @@
-# Current handoff — 2026-12-05 UTC (RAETH MDIO high-bit type)
+# Current handoff — 2026-12-05 UTC (RAETH PHY Device Tree address validation)
 
 ## Current repository state
 
-- Main before this docs correction: `1feb32ea54871f221a81df0fa7469db8b21d3983`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
-- WAN IPv6 6rd rollback race fix `7e3622170bd93a7b102d8c7b8f2b8b0921abe8ec` is host/ACTIONS verified; XY-C1 #47538309025 on that exact production SHA passed Build, TRX verification and artifact upload (L3 for SHA 7e only; not hardware L4).
-- 6rd checker correction `b6dc6b876e8b64473d8384bb913e3d1d119313d1`: exact 6rd #47538472969 PASS. Samba metadata errno fix `66687eeec83f4004c06ae53a573f87d7e4c5fbb9`: Samba #47539011257, Process #47539011245, NVRAM #47539011362, AI docs #47539011350 and focused MiniUPnP/802.1x runs all PASS; XY-C1 #47539011261 was IN_PROGRESS on its exact SHA with Build active at last poll.
-- RAETH MDIO high-bit fix `1feb32ea54871f221a81df0fa7469db8b21d3983`: Switch CLI #47539630586 PASS including timeout-policy GNU89/ASan/UBSan run and static MII source checker; MiniUPnP UDP #47539630575, NFQUEUE #47539630685, select #47539630536 and 802.1x #47539630693 PASS. AI handoff #47539630603 failed only because root `dev_log.md` reached 120 entries; this commit performs the mandatory 100-record archive rotation and corrects the checker regex. NVRAM #47539630584 and XY-C1 #47539630542 were IN_PROGRESS at last poll.
-- Root log rotation preserves 100 complete records oldest-first in `docs/dev-log/2026/12/part-059.md`, with exact blob SHA/byte count in the index; root keeps 20 previous newest records plus the new compaction checkpoint.
+- Current main before this slice: `3999aadcb2ae27ce239c7307319b3921c4e05912`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
+- WAN IPv6 6rd rollback race fix `7e3622170bd93a7b102d8c7b8f2b8b0921abe8ec`: exact XY-C1 #47538309025 PASS (Build/TRX/artifact). Samba metadata errno fix `66687eeec83f4004c06ae53a573f87d7e4c5fbb9`: Samba #47539011257, Process #47539011245, NVRAM #47539011362, AI docs #47539011350 and XY-C1 #47539011261 PASS (Build/TRX/artifact).
+- RAETH unsigned MDIO busy-bit change `1feb32ea54871f221a81df0fa7469db8b21d3983`: Switch CLI #47539630586 and NVRAM #47539630584 PASS; exact XY-C1 #47539630542 remained IN_PROGRESS at last poll. AI docs #47539630603 failed only because the root log hit the prescribed 120-record threshold. Its correction `3999aadcb2ae27ce239c7307319b3921c4e05912` rotated 100 complete log records to part-059, retained 20, fixed the checker regex, and passed AI docs #47539913272, Switch CLI #47539913239, MiniUPnP UDP/NFQUEUE/select #47539913244/#47539913229/#47539913261 and 802.1x #47539913246.
+- The current 3999 commit is docs/checker only; no fresh firmware L3 is implied. Physical router L4 remains NOT VERIFIED.
 
-## Active task and verification boundary
+## Active RAETH PHY Device Tree validation slice
 
-- Last production source slice: `1feb32ea54871f221a81df0fa7469db8b21d3983` centralizes all 19 RAETH MDIO bit-31 command/autoneg masks on unsigned `MDIO_BUSY_BIT (1U << 31)`; its high-bit regression passed in Switch CLI CI. The checker now directly rejects both signed source spellings.
-- Exact-head Actions for the compaction/checker correction have not yet run. Poll its AI handoff documentation and Switch CLI checks; continue independent work while XY-C1/NVRAM remain pending.
-- Do not claim firmware L3 for 66687 or 1feb until their own exact-head XY-C1 Build, TRX verification and artifact upload all pass. Physical-router L4 remains NOT VERIFIED.
+- Found four unchecked `of_property_read_u32()` calls in `raeth_arch_setting()` for `gmac1-phy-address` / `gmac2-phy-address` when external PHY auto-negotiation is selected (GMAC1 SGMII/RGMII AN; GMAC2 SGMII/RGMII AN). The return codes were discarded and the local `u32 val` then copied to global PHY selector state unconditionally; an absent/malformed property could therefore feed an indeterminate or invalid value into later MDIO operations.
+- Change prepared: shared resolver policy preserves Device Tree read errors, validates the Clause-22 five-bit address (0–31), writes output only after validation; all four AN sites use it and `raeth_arch_setting()` becomes status-bearing with `rather_probe()` aborting before descriptor/device registration on failure. Regression covers valid 0/31, absent property, EIO, out-of-range 32/UINT_MAX and unchanged output. Exact-head validation not yet run.
+- Current XY-C1 DTS references the MT7621 GMAC2 include; its configured GMAC2 is fixed 1000 (not AN) and includes address 0. This change gates only the four AN modes, not fixed-link paths.
 
-## Exact first action for the next GPT
+## First actions for next session
 
-1. Fetch current main and verify this 100-record archive rotation, index blob SHA/count and exact-head AI handoff workflow result.
-2. Poll XY-C1 and NVRAM runs #47539630542/#47539630584 on source SHA 1feb; firmware L3 requires Build, TRX verification and artifact upload on the same SHA.
-3. Continue a distinct, caller-backed MTK PHY/network reliability defect. Do not repeat closed 6rd, Samba or MDIO high-bit work.
+1. Verify the RAETH PHY address resolver commit is live and inspect exact-head Switch CLI (GNU89/ASan/UBSan policy regression + static caller contracts) and XY-C1 (Build/TRX/artifact).
+2. Poll XY-C1 #47539630542 for production SHA 1feb; do not claim L3 until Build, TRX verification and artifact upload all pass on that exact SHA.
+3. Continue with a distinct caller-backed MTK PHY/link-state or network reliability defect; do not repeat 6rd rollback, Samba metadata errno or MDIO high-bit work.
 
 ## Commit discipline
 
-- Main only; complete blobs → one tree → one commit → fast-forward with `force:false` and `expected_sha`.
-- Never rewrite history, force push, create branches/PRs, or modify the frozen backup. PENDING is not PASS. Preserve existing historical handoff records below.
+- Main only; complete blobs → one tree → one commit → fast-forward using `force:false` and `expected_sha`.
+- Never rewrite history, force push, create branches/PRs, or modify the frozen backup. PENDING is not PASS. Preserve legacy handoff records below.
 
 
 ---

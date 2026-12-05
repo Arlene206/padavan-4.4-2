@@ -6,6 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RAETH = ROOT / "trunk/linux-4.4.x/drivers/net/ethernet/raeth"
 SOURCE = (RAETH / "mii_mgr.c").read_text()
+RAETHER_SOURCE = (RAETH / "raether.c").read_text()
 POLICY = (RAETH / "mii_mgr_indirect_policy.h").read_text()
 TEST = (RAETH / "tests/mii_mgr_indirect_policy.c").read_text()
 TIMEOUT_POLICY = (RAETH / "mii_mgr_timeout_policy.h").read_text()
@@ -113,3 +114,45 @@ for path in (
     assert pull_request.count('"' + path + '"') == 1, ("pull_request", path)
 
 print("RAETH indirect MMD page/data operations are serialized as one MDIO transaction: PASS")
+
+# Device Tree PHY addresses are mandatory for external PHY auto-negotiation.
+# Missing DT cells must never feed an uninitialized stack value into MDIO.
+PHY_RESOLVER = function_body(
+    PHY_ADDRESS_POLICY, "mii_mgr_phy_address_resolve_status(")
+PHY_READER = function_body(
+    RAETHER_SOURCE, "static int raeth_of_phy_address_read(")
+PHY_CONFIG = function_body(
+    RAETHER_SOURCE, "static int raeth_resolve_phy_address(")
+ARCH_CONFIG = function_body(
+    RAETHER_SOURCE, "int raeth_arch_setting(")
+PROBE = function_body(RAETHER_SOURCE, "static int rather_probe(")
+assert "status = reader(context, property, &candidate)" in PHY_RESOLVER
+assert "if (status != 0)" in PHY_RESOLVER
+assert "mii_mgr_phy_address_status(candidate)" in PHY_RESOLVER
+assert "*resolved = candidate" in PHY_RESOLVER
+assert "of_property_read_u32(node, property, value)" in PHY_READER
+assert "mii_mgr_phy_address_resolve_status(" in PHY_CONFIG
+assert "if (ret)" in PHY_CONFIG and "return ret;" in PHY_CONFIG
+for property in ("gmac1-phy-address", "gmac2-phy-address"):
+    assert ARCH_CONFIG.count('raeth_resolve_phy_address(pdev, "' + property + '"') == 2
+assert ARCH_CONFIG.count("of_property_read_u32") == 0
+assert ARCH_CONFIG.count("raeth_resolve_phy_address(") == 4
+assert "return 0;" in ARCH_CONFIG
+assert "ret = raeth_arch_setting(ei_local, pdev);" in PROBE
+arch_call = PROBE.index("ret = raeth_arch_setting(ei_local, pdev);")
+arch_guard = PROBE.index("if (ret)", arch_call)
+arch_abort = PROBE.index("goto err_free_dev;", arch_guard)
+descriptor_setup = PROBE.index("ret = fe_tx_rx_dec(ei_local, pdev);")
+assert arch_call < arch_guard < arch_abort < descriptor_setup
+for case in (
+    "test_phy_address_resolver_propagates_read_errors_and_rejects_aliases",
+    "CHECK(resolved == 0U)",
+    "CHECK(resolved == 31U)",
+    "CHECK(resolved == 17U)",
+    "fixture.status = -ENOENT",
+    "fixture.status = -EIO",
+    "fixture.value = 32U",
+):
+    assert case in PHY_ADDRESS_TEST, case
+
+print("RAETH Device Tree PHY address resolution is fail-closed and five-bit bounded: PASS")

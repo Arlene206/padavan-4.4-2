@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Reject missing or invalid Device Tree PHY addresses before MDIO setup
+
+- Four external-PHY auto-negotiation branches in `raeth_arch_setting()` ignored the return value from `of_property_read_u32()`, then copied an uninitialized local into the global PHY address. A missing property could select arbitrary MDIO PHY state.
+- Added a reusable callback-driven resolver which propagates the original DT read errno, enforces the five-bit Clause-22 address range 0–31 and leaves output untouched on failure. All four GMAC1/GMAC2 SGMII/RGMII AN branches use the checked resolver; architecture parsing now returns status and the platform probe aborts before descriptor setup/device registration when required DT is invalid.
+- Added GNU89 host-test coverage for PHY address 0/31, missing-property ENOENT, EIO, invalid 32/UINT_MAX, null arguments and output-preservation. Static source contracts bind all four production paths and probe error propagation. Exact-head Switch CLI and XY-C1 validation pending.
+
 ## 2026-12-05 UTC — Rotate the development log and harden the MDIO source guard
 
 - Exact-head Switch CLI workflow #47539630586 for source SHA `1feb32ea54871f221a81df0fa7469db8b21d3983` passed, including the GNU89/ASan/UBSan MDIO timeout-policy test and the indirect-MDIO source contract. The 1feb AI handoff workflow #47539630603 failed only because `dev_log.md` reached its 120-record rotation threshold; the oldest 100 complete records are now preserved verbatim, chronological oldest-first, in `docs/dev-log/2026/12/part-059.md`, and the root retains its newest 20 plus this checkpoint.

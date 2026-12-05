@@ -20,6 +20,7 @@
 #include "ra_ioctl.h"
 #include "ra_switch.h"
 #include "ra_switch_mdio_policy.h"
+#include "mii_mgr_phy_address_policy.h"
 #include "ra_desc_policy.h"
 #include "raeth_pdma_rx_target_policy.h"
 #include "raeth_pdma_rx_length_policy.h"
@@ -3541,12 +3542,45 @@ static int raeth_suspend(struct device *dev)
 #endif
 u32 mac_to_gigaphy_mode_addr;
 u32 mac_to_gigaphy_mode_addr2;
-void raeth_arch_setting(struct END_DEVICE *ei_local, struct platform_device *pdev)
+static int
+raeth_of_phy_address_read(void *context, const char *property,
+			  unsigned int *value)
+{
+	struct device_node *node = (struct device_node *)context;
+
+	if (!node || !property || !value)
+		return -EINVAL;
+	return of_property_read_u32(node, property, value);
+}
+
+static int
+raeth_resolve_phy_address(struct platform_device *pdev, const char *property,
+			  u32 *address)
+{
+	unsigned int resolved;
+	int ret;
+
+	if (!pdev || !property || !address)
+		return -EINVAL;
+	ret = mii_mgr_phy_address_resolve_status(
+		raeth_of_phy_address_read, pdev->dev.of_node, property, &resolved);
+	if (ret) {
+		dev_err(&pdev->dev,
+			"required PHY address property %s is missing or invalid: %d\n",
+			property, ret);
+		return ret;
+	}
+	*address = resolved;
+	return 0;
+}
+
+int raeth_arch_setting(struct END_DEVICE *ei_local, struct platform_device *pdev)
 {
 	const char *pm;
 	int ret;
-	u32 val;
 
+	mac_to_gigaphy_mode_addr = 0;
+	mac_to_gigaphy_mode_addr2 = 0;
 	ret = of_property_read_string(pdev->dev.of_node, "wan_at", &pm);
 	if (!ret) {
 		ei_local->architecture |= LAN_WAN_SUPPORT;
@@ -3569,8 +3603,10 @@ void raeth_arch_setting(struct END_DEVICE *ei_local, struct platform_device *pde
 		} else if (!ret && !strcasecmp(pm, "an")) {
 			pr_info("GE1_SGMII_AN\n");
 			ei_local->architecture |= GE1_SGMII_AN;
-			of_property_read_u32(pdev->dev.of_node, "gmac1-phy-address", &val);
-			mac_to_gigaphy_mode_addr = val;
+			ret = raeth_resolve_phy_address(pdev, "gmac1-phy-address",
+						 &mac_to_gigaphy_mode_addr);
+			if (ret)
+				return ret;
 			pr_info("mac_to_gigaphy_mode_addr = 0x%x\n", mac_to_gigaphy_mode_addr);
 		}
 	} else if (!ret && !strcasecmp(pm, "rgmii-1")) {
@@ -3581,8 +3617,10 @@ void raeth_arch_setting(struct END_DEVICE *ei_local, struct platform_device *pde
 			ei_local->architecture |= GE1_RGMII_FORCE_1000;
 		} else if (!ret && !strcasecmp(pm, "an")) {
 			pr_info("GE1_RGMII_AN\n");
-			of_property_read_u32(pdev->dev.of_node, "gmac1-phy-address", &val);
-			mac_to_gigaphy_mode_addr = val;
+			ret = raeth_resolve_phy_address(pdev, "gmac1-phy-address",
+						 &mac_to_gigaphy_mode_addr);
+			if (ret)
+				return ret;
 			ei_local->architecture |= GE1_RGMII_AN;
 			pr_info("mac_to_gigaphy_mode_addr = 0x%x\n", mac_to_gigaphy_mode_addr);
 		} else if (!ret && !strcasecmp(pm, "one-ephy")) {
@@ -3628,8 +3666,10 @@ void raeth_arch_setting(struct END_DEVICE *ei_local, struct platform_device *pde
 		} else if (!ret && !strcasecmp(pm, "an")) {
 			pr_info("GE2_SGMII_AN\n");
 			ei_local->architecture |= GE2_SGMII_AN;
-			of_property_read_u32(pdev->dev.of_node, "gmac2-phy-address", &val);
-			mac_to_gigaphy_mode_addr2 = val;
+			ret = raeth_resolve_phy_address(pdev, "gmac2-phy-address",
+						 &mac_to_gigaphy_mode_addr2);
+			if (ret)
+				return ret;
 		}
 	} else if (!ret && !strcasecmp(pm, "rgmii-2")) {
 		pr_info("GMAC2 support rgmii\n");
@@ -3639,8 +3679,10 @@ void raeth_arch_setting(struct END_DEVICE *ei_local, struct platform_device *pde
 			ei_local->architecture |= GE2_RGMII_FORCE_1000;
 		} else if (!ret && !strcasecmp(pm, "an")) {
 			pr_info("RGMII_AN (External GigaPhy)\n");
-			of_property_read_u32(pdev->dev.of_node, "gmac2-phy-address", &val);
-			mac_to_gigaphy_mode_addr2 = val;
+			ret = raeth_resolve_phy_address(pdev, "gmac2-phy-address",
+						 &mac_to_gigaphy_mode_addr2);
+			if (ret)
+				return ret;
 			pr_info("mac_to_gigaphy_mode_addr2 = 0x%x\n", mac_to_gigaphy_mode_addr2);
 			ei_local->architecture |= GE2_RGMII_AN;
 		} else if (!ret && !strcasecmp(pm, "an-internal")) {
@@ -3650,6 +3692,9 @@ void raeth_arch_setting(struct END_DEVICE *ei_local, struct platform_device *pde
 	} else {
 		pr_info("GE2 no connect\n");
 	}
+}
+
+	return 0;
 }
 
 static void fe_tx_rx_dec_release(struct END_DEVICE *ei_local)
@@ -3851,7 +3896,9 @@ static int rather_probe(struct platform_device *pdev)
 	ret = fe_chip_name_config(ei_local, pdev);
 	if (ret)
 		goto err_free_dev;
-	raeth_arch_setting(ei_local, pdev);
+	ret = raeth_arch_setting(ei_local, pdev);
+	if (ret)
+		goto err_free_dev;
 	ret = fe_tx_rx_dec(ei_local, pdev);
 	if (ret)
 		goto err_free_dev;

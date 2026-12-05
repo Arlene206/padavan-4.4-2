@@ -24,6 +24,34 @@ mii_mgr_phy_address_status(unsigned int phy_addr)
  * page/data selector uses bits [15:2], so accepting low-bit noise would
  * silently alias an unaligned request to a different register.
  */
+/*
+ * Resolve a required Device Tree PHY address without consuming an
+ * uninitialized value when the property is absent or malformed.
+ */
+typedef int (*mii_mgr_phy_address_reader_fn)(void *context,
+					     const char *property,
+					     unsigned int *value);
+
+static inline int
+mii_mgr_phy_address_resolve_status(mii_mgr_phy_address_reader_fn reader,
+				   void *context, const char *property,
+				   unsigned int *resolved)
+{
+	unsigned int candidate = 0;
+	int status;
+
+	if (!reader || !property || !property[0] || !resolved)
+		return -EINVAL;
+	status = reader(context, property, &candidate);
+	if (status != 0)
+		return status;
+	status = mii_mgr_phy_address_status(candidate);
+	if (status != 0)
+		return status;
+	*resolved = candidate;
+	return 0;
+}
+
 static inline int
 mii_mgr_indirect_register_status(unsigned int phy_register)
 {
