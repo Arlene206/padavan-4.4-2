@@ -16,6 +16,7 @@
 #include "ra_dbg_proc.h"
 #include "ra_ethtool.h"
 #include "raeth_lro_stats_policy.h"
+#include "raeth_rx_ring_usage_policy.h"
 
 int txd_cnt[MAX_SKB_FRAGS / 2 + 1];
 int tso_cnt[16];
@@ -121,14 +122,17 @@ int get_ring_usage(int mode, int i)
 		rx_drx_idx = *(unsigned long *)RX_DRX_IDX0;
 		rxring = (struct PDMA_rxdesc *)RX_BASE_PTR0;
 
-		rx_usage =
-		    (rx_drx_idx - rx_calc_idx - 1 + num_rx_desc) % num_rx_desc;
-		if (rx_calc_idx == rx_drx_idx) {
-			if (rxring[rx_drx_idx].rxd_info2.DDONE_bit == 1)
-				tx_usage = num_rx_desc;
-			else
-				tx_usage = 0;
+		if (!num_rx_desc || rx_calc_idx >= num_rx_desc ||
+		    rx_drx_idx >= num_rx_desc) {
+			pr_debug("invalid RX ring indices: calc=%lu drx=%lu count=%u\n",
+				 rx_calc_idx, rx_drx_idx, num_rx_desc);
+			return 0;
 		}
+		if (raeth_rx_ring_usage(
+			    rx_calc_idx, rx_drx_idx, num_rx_desc,
+			    rxring[rx_drx_idx].rxd_info2.DDONE_bit,
+			    &rx_usage) != 0)
+			return 0;
 		return rx_usage;
 	}
 
