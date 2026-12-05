@@ -431,7 +431,8 @@ fi
 unset TEST_REUSE_PID_ON_CALL
 [ "$reuse_signal_status" -eq 0 ] || fail "PID reuse made the signal snapshot fail closed"
 [ ! -s "$TEST_LOG" ] || fail "same PID with a different kernel start time was signalled"
-[ "$(cat "$TEST_PROC_START_TIME_FILE")" = 200 ] || fail "PID reuse injection did not run"
+[ "$(cat "$TEST_PROC_START_TIME_FILE.12345")" = 200 ] || fail "PID reuse injection did not run"
+rm -f "$TEST_PROC_START_TIME_FILE.12345"
 echo "DDNSTO PID reuse between process snapshots is not signalled: PASS"
 # Multiple PIDs must stay as clean (pid, start-time) records in the snapshot.
 : > "$TEST_LOG"
