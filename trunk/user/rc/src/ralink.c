@@ -1139,6 +1139,14 @@ ralink_config_auth_snapshot_status(int is_aband,
 			&transaction, is_aband ? "wl_guest_crypto" : "rt_guest_crypto",
 			snapshot->guest_crypto, sizeof(snapshot->guest_crypto));
 	if (status == 0)
+		status = ralink_config_auth_selector_status(
+			snapshot->auth_mode, snapshot->wpa_mode,
+			snapshot->wep_x, snapshot->crypto);
+	if (status == 0)
+		status = ralink_config_guest_auth_selector_status(
+			snapshot->guest_auth_mode, snapshot->guest_wpa_mode,
+			snapshot->guest_crypto);
+	if (status == 0)
 		status = ralink_config_snapshot_text(
 			&transaction, is_aband ? "wl_wpa_psk" : "rt_wpa_psk",
 			snapshot->wpa_psk, sizeof(snapshot->wpa_psk));

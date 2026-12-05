@@ -67,6 +67,69 @@ ralink_config_bool_value_status(int value)
     return (value == 0 || value == 1) ? 0 : EINVAL;
 }
 
+/* Accept only the cipher spellings emitted by the wireless UI/driver. */
+static inline int
+ralink_config_crypto_status(const char *crypto)
+{
+    if (!crypto)
+        return EINVAL;
+    if (strcmp(crypto, "tkip") == 0 ||
+        strcmp(crypto, "aes") == 0 ||
+        strcmp(crypto, "tkip+aes") == 0)
+        return 0;
+    return EINVAL;
+}
+
+/*
+ * gen_ralink_config() defaults to OPEN/NONE before mapping auth strings.
+ * Reject unknown selectors and impossible WPA submodes before that fallback
+ * can publish a weaker configuration.
+ */
+static inline int
+ralink_config_auth_selector_status(const char *auth_mode, int wpa_mode,
+                                   int wep_mode, const char *crypto)
+{
+    if (!auth_mode)
+        return EINVAL;
+
+    if (!*auth_mode || strcmp(auth_mode, "open") == 0)
+        return (wep_mode >= 0 && wep_mode <= 2) ? 0 : EINVAL;
+    if (strcmp(auth_mode, "shared") == 0 ||
+        strcmp(auth_mode, "radius") == 0)
+        return 0;
+
+    if (strcmp(auth_mode, "psk") == 0) {
+        if (wpa_mode < 0 || wpa_mode > 2)
+            return EINVAL;
+        return ralink_config_crypto_status(crypto);
+    }
+    if (strcmp(auth_mode, "wpa") == 0) {
+        if (wpa_mode != 3 && wpa_mode != 4)
+            return EINVAL;
+        return ralink_config_crypto_status(crypto);
+    }
+    if (strcmp(auth_mode, "wpa2") == 0)
+        return ralink_config_crypto_status(crypto);
+
+    return EINVAL;
+}
+
+/* Guest SSIDs support only OPEN and WPA-Personal in the administration UI. */
+static inline int
+ralink_config_guest_auth_selector_status(const char *auth_mode, int wpa_mode,
+                                         const char *crypto)
+{
+    if (!auth_mode)
+        return EINVAL;
+    if (!*auth_mode || strcmp(auth_mode, "open") == 0)
+        return 0;
+    if (strcmp(auth_mode, "psk") != 0)
+        return EINVAL;
+    if (wpa_mode < 0 || wpa_mode > 2)
+        return EINVAL;
+    return ralink_config_crypto_status(crypto);
+}
+
 static inline int
 ralink_config_mode_x_status(int mode)
 {

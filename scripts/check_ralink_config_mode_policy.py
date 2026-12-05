@@ -92,6 +92,15 @@ def main() -> None:
         "ralink_config_auth_snapshot_status(int is_aband,",
     )
     auth_snapshot_compact = "".join(auth_snapshot.split())
+    main_auth_validation = "ralink_config_auth_selector_status(snapshot->auth_mode,snapshot->wpa_mode,snapshot->wep_x,snapshot->crypto)"
+    guest_auth_validation = "ralink_config_guest_auth_selector_status(snapshot->guest_auth_mode,snapshot->guest_wpa_mode,snapshot->guest_crypto)"
+    assert main_auth_validation in auth_snapshot_compact
+    assert guest_auth_validation in auth_snapshot_compact
+    assert auth_snapshot_compact.index(main_auth_validation) < auth_snapshot_compact.index("nvram_transaction_end")
+    assert auth_snapshot_compact.index(guest_auth_validation) < auth_snapshot_compact.index("nvram_transaction_end")
+    assert "test_main_auth_selector_rejects_unknown_or_weaker_fallbacks" in test
+    assert "test_guest_auth_selector_rejects_unknown_or_weaker_fallbacks" in test
+    assert "ralink_config_crypto_status" in policy
     assert "ralink_config_snapshot_apcli_status(&transaction,is_aband,snapshot)" in auth_snapshot_compact
     mode_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_mode_x":"rt_mode_x",0,&snapshot->mode_x)'
     apply_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_wdsapply_x":"rt_wdsapply_x",0,&snapshot->wds_apply)'

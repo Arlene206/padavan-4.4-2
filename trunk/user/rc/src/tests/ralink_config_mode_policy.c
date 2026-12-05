@@ -400,6 +400,47 @@ test_boolean_access_policy_rejects_non_boolean_values(void)
     return 0;
 }
 
+static int
+test_main_auth_selector_rejects_unknown_or_weaker_fallbacks(void)
+{
+    CHECK(ralink_config_auth_selector_status("", 99, 0, "") == 0);
+    CHECK(ralink_config_auth_selector_status("open", 99, 2, "") == 0);
+    CHECK(ralink_config_auth_selector_status("open", 99, 3, "") == EINVAL);
+    CHECK(ralink_config_auth_selector_status("shared", 99, 99, "") == 0);
+    CHECK(ralink_config_auth_selector_status("radius", 99, 99, "") == 0);
+
+    CHECK(ralink_config_auth_selector_status("psk", 0, 0, "aes") == 0);
+    CHECK(ralink_config_auth_selector_status("psk", 1, 0, "tkip") == 0);
+    CHECK(ralink_config_auth_selector_status("psk", 2, 0, "tkip+aes") == 0);
+    CHECK(ralink_config_auth_selector_status("psk", 3, 0, "aes") == EINVAL);
+    CHECK(ralink_config_auth_selector_status("psk", 1, 0, "none") == EINVAL);
+
+    CHECK(ralink_config_auth_selector_status("wpa", 3, 0, "aes") == 0);
+    CHECK(ralink_config_auth_selector_status("wpa", 4, 0, "tkip+aes") == 0);
+    CHECK(ralink_config_auth_selector_status("wpa", 2, 0, "aes") == EINVAL);
+    CHECK(ralink_config_auth_selector_status("wpa2", 99, 0, "aes") == 0);
+    CHECK(ralink_config_auth_selector_status("wpa2", 99, 0, "invalid") == EINVAL);
+    CHECK(ralink_config_auth_selector_status("unsupported", 0, 0, "aes") == EINVAL);
+    CHECK(ralink_config_auth_selector_status(NULL, 0, 0, "aes") == EINVAL);
+    return 0;
+}
+
+static int
+test_guest_auth_selector_rejects_unknown_or_weaker_fallbacks(void)
+{
+    CHECK(ralink_config_guest_auth_selector_status("", 99, "") == 0);
+    CHECK(ralink_config_guest_auth_selector_status("open", 99, "") == 0);
+
+    CHECK(ralink_config_guest_auth_selector_status("psk", 0, "tkip") == 0);
+    CHECK(ralink_config_guest_auth_selector_status("psk", 1, "aes") == 0);
+    CHECK(ralink_config_guest_auth_selector_status("psk", 2, "tkip+aes") == 0);
+    CHECK(ralink_config_guest_auth_selector_status("psk", 3, "aes") == EINVAL);
+    CHECK(ralink_config_guest_auth_selector_status("psk", 1, "invalid") == EINVAL);
+    CHECK(ralink_config_guest_auth_selector_status("radius", 1, "aes") == EINVAL);
+    CHECK(ralink_config_guest_auth_selector_status(NULL, 0, "aes") == EINVAL);
+    return 0;
+}
+
 int
 main(void)
 {
@@ -425,6 +466,8 @@ main(void)
     CHECK(test_wds_peer_list_is_only_required_for_explicit_bridge_modes() == 0);
     CHECK(test_wps_pin_snapshot_value_accepts_only_valid_factory_pins() == 0);
     CHECK(test_boolean_access_policy_rejects_non_boolean_values() == 0);
+    CHECK(test_main_auth_selector_rejects_unknown_or_weaker_fallbacks() == 0);
+    CHECK(test_guest_auth_selector_rejects_unknown_or_weaker_fallbacks() == 0);
     puts("Ralink checked auth, WEP and MAC ACL policy: PASS");
     return 0;
 }
