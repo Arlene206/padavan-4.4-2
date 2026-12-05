@@ -465,23 +465,32 @@ proc_read_identity(const char *process_name, pid_t pid,
 	 */
 	path_length = snprintf(path, sizeof(path), "/proc/%ld/stat", (long)pid);
 	if (path_length < 0 || path_length >= (int)sizeof(path)) {
+		if (cmdline_snapshot)
+			ops->release(context, cmdline_snapshot);
 		*error = ENAMETOOLONG;
 		return PROCESS_PRESENCE_UNKNOWN;
 	}
 	if (ops->read_file(context, path, stat_buffer, sizeof(stat_buffer),
 			   &stat_length) != 0) {
 		*error = errno ? errno : EIO;
+		if (cmdline_snapshot)
+			ops->release(context, cmdline_snapshot);
 		return (*error == ENOENT || *error == ESRCH) ?
 			PROCESS_PRESENCE_ABSENT : PROCESS_PRESENCE_UNKNOWN;
 	}
 	if (proc_parse_stat(stat_buffer, stat_length, pid, &verified_identity,
 			    &verified_state) != 0) {
 		*error = errno ? errno : EPROTO;
+		if (cmdline_snapshot)
+			ops->release(context, cmdline_snapshot);
 		return PROCESS_PRESENCE_UNKNOWN;
 	}
 	if (verified_state == 'Z' || verified_state == 'X' ||
-	    verified_state == 'x')
+	    verified_state == 'x') {
+		if (cmdline_snapshot)
+			ops->release(context, cmdline_snapshot);
 		return PROCESS_PRESENCE_ABSENT;
+	}
 	if (verified_identity.start_time != identity->start_time ||
 	    verified_identity.comm_truncated != identity->comm_truncated ||
 	    strcmp(verified_identity.comm, identity->comm) != 0) {

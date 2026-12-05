@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Release retained argv snapshot on final-stat failures
+
+- Reviewing the new final cmdline recheck found that retaining the original argv snapshot through the final stat step also requires releasing it on every final-stat failure/absent return. Added cleanup for path construction, stat read/parse errors, and zombie/dead-state returns.
+- Added fault injection for an EACCES on the second stat read and asserted all three allocations (scan context, argv0 and cmdline snapshot) are released. This is a memory-safety follow-up to the argv race fix; exact process-lifecycle regression rerun required.
+
 ## 2026-12-05 UTC — Recheck process argv after final procfs stat
 
 - Process-inventory review found a remaining execve window: the scanner read cmdline twice, then checked start_time/comm once more. A process execing a different script under the same interpreter after the second cmdline read but before that final stat check kept the same start_time and comm, so the stale argv could still be accepted.
