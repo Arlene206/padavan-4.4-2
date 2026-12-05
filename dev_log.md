@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Serialize the complete HTTPD NVRAM backup snapshot
+
+- A final review of the new checked-read backup path found that each `nvram_get_checked()` took and released the shared NVRAM lock independently. A multi-key UI apply/update could therefore interleave between reads and produce a syntactically valid but mixed-generation configuration backup even though every individual read succeeded.
+- Changed `ej_backup_nvram()` to hold one `nvram_transaction` across all requested keys and `http_id`, copying each transaction-cache value before the next read. The transaction is ended before JavaScript output; read, allocation or transaction-release failures still abort before output, and the failure path releases any held transaction while preserving the original error.
+- Tightened the HTTPD source-contract regression to require begin → all transaction reads → end → first output, and to forbid per-key unlocked checked-get calls in the backup path. Exact HTTPD / NVRAM / XY-C1 Actions for this source SHA are pending. The transaction lock is shared-userland serialization; physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Fix NVRAM-backup checker boundary escapes
 
 - Reviewed commit `26834c690bf55857b20fce927131ce6f37905961`: the new production `ej_backup_nvram()` path now snapshots every checked NVRAM read before emitting JavaScript, aborting the backup on backend errors or allocation failures. This avoids silently exporting a partial configuration.

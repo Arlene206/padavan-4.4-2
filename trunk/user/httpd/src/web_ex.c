@@ -5645,8 +5645,9 @@ ej_backup_nvram(int eid, webs_t wp, int argc, char **argv)
 	struct httpd_nvram_backup_entry *entries = NULL;
 	char *list = NULL, *p, *k, *value = NULL, *http_id = NULL;
 	const char *failed_key = NULL;
+	struct nvram_transaction transaction;
 	size_t capacity = 1, count = 0, index;
-	int read_result, saved_errno, status = 0;
+	int read_result, saved_errno, status = 0, transaction_active = 0;
 
 	if (argc != 1 || !argv || !argv[0])
 		return 0;
@@ -5669,17 +5670,24 @@ ej_backup_nvram(int eid, webs_t wp, int argc, char **argv)
 	}
 
 	/*
-	 * Read and snapshot every requested value before emitting any JavaScript.
-	 * nvram_safe_get() conflates a missing key with a backend read failure;
-	 * using it here can silently generate a partial, destructive config backup.
+	 * Hold one shared-userland NVRAM transaction across the complete snapshot.
+	 * Individual checked reads would allow a concurrent multi-key update to
+	 * produce a backup containing values from different configuration states.
+	 * Copy each transaction-cache value before the next read reuses that cache.
 	 */
+	if (nvram_transaction_begin(&transaction) != 0) {
+		status = errno > 0 ? errno : EIO;
+		failed_key = "(transaction begin)";
+		goto fail;
+	}
+	transaction_active = 1;
 	p = list;
 	while ((k = strsep(&p, ",")) != NULL) {
 		if (!is_valid_js_identifier(k))
 			continue;
 
 		errno = 0;
-		read_result = nvram_get_checked(k, &value);
+		read_result = nvram_transaction_get(&transaction, k, &value);
 		saved_errno = errno;
 		status = httpd_nvram_read_status(read_result, saved_errno);
 		if (status != 0 || (read_result == 1 && !value)) {
@@ -5700,7 +5708,7 @@ ej_backup_nvram(int eid, webs_t wp, int argc, char **argv)
 	}
 
 	errno = 0;
-	read_result = nvram_get_checked("http_id", &value);
+	read_result = nvram_transaction_get(&transaction, "http_id", &value);
 	saved_errno = errno;
 	status = httpd_nvram_read_status(read_result, saved_errno);
 	if (status != 0 || (read_result == 1 && !value)) {
@@ -5715,6 +5723,14 @@ ej_backup_nvram(int eid, webs_t wp, int argc, char **argv)
 		failed_key = "http_id";
 		goto fail;
 	}
+
+	if (nvram_transaction_end(&transaction) != 0) {
+		status = errno > 0 ? errno : EIO;
+		transaction_active = 0;
+		failed_key = "(transaction end)";
+		goto fail;
+	}
+	transaction_active = 0;
 
 	websWrite(wp, "\nnvram = {\n");
 	for (index = 0; index < count; index++) {
@@ -5734,6 +5750,15 @@ ej_backup_nvram(int eid, webs_t wp, int argc, char **argv)
 	return 0;
 
 fail:
+	if (transaction_active) {
+		int transaction_end_status = nvram_transaction_end(&transaction);
+
+		transaction_active = 0;
+		if (transaction_end_status != 0)
+			logmessage("HTTPD",
+				   "NVRAM backup transaction release failed (status=%d)",
+				   errno > 0 ? errno : EIO);
+	}
 	if (status == 0)
 		status = EIO;
 	errno = status;

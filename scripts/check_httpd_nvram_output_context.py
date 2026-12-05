@@ -205,12 +205,16 @@ def check_handler_wiring():
     backup_end = source.index("\n#if !defined (USE_USB_SUPPORT)", backup_start)
     backup = source[backup_start:backup_end]
     backup_first_output = backup.index('websWrite(wp, "\\nnvram = {\\n");')
-    assert "nvram_get_checked(k, &value)" in backup
-    assert 'nvram_get_checked("http_id", &value)' in backup
+    transaction_begin = backup.index("nvram_transaction_begin(&transaction)")
+    first_read = backup.index("nvram_transaction_get(&transaction, k, &value)")
+    http_id_read = backup.index('nvram_transaction_get(&transaction, "http_id", &value)')
+    transaction_end = backup.index("nvram_transaction_end(&transaction)")
+    assert transaction_begin < first_read < http_id_read < transaction_end < backup_first_output
+    assert "struct nvram_transaction transaction;" in backup
+    assert "transaction_active = 1" in backup and "if (transaction_active)" in backup
+    assert "nvram_get_checked(" not in backup
+    assert "nvram_safe_get(" not in backup
     assert "httpd_nvram_read_status(read_result, saved_errno)" in backup
-    assert backup.index("httpd_nvram_read_status(") < backup_first_output
-    assert "nvram_safe_get(k)" not in backup
-    assert 'nvram_safe_get("http_id")' not in backup
     assert "NVRAM backup aborted before output" in backup
     assert '{ "nvram_get_js", ej_nvram_get_js}' in source
     assert '{ "nvram_get_js", HTTPD_DIRECT_EJ_ESCAPED_OUTPUT }' in direct_policy
