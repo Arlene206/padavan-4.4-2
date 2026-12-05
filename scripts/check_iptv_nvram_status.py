@@ -167,11 +167,15 @@ require(restart_compact.index("net_iptv_proxy_nvram_settings_read(&proxy_setting
 require("is_interface_exist(" not in restart,
         "restart must not map an unknown VLAN probe to the physical WAN")
 read_wan = restart_compact.index('get_wan_unit_value_copy_status(0,"ifname",fallback_wan_ifname_value,sizeof(fallback_wan_ifname_value))')
-validate_wan = restart_compact.index('wan_ifname_snapshot_status(operation_status,fallback_wan_ifname_value,fallback_wan_ifname,sizeof(fallback_wan_ifname))')
-require(read_wan < validate_wan < bridge and "get_man_ifname(0)" not in restart,
-        "restart must snapshot and validate the manual WAN interface before bridge changes")
-require("wan_ifname=vlan_exists?proxy_settings.viptv_ifname:fallback_wan_ifname" in restart_compact,
-        "restart must select the post-bridge VLAN state or the validated fallback WAN")
+validate_wan = restart_compact.index('fallback_wan_status=wan_ifname_snapshot_status(operation_status,fallback_wan_ifname_value,fallback_wan_ifname,sizeof(fallback_wan_ifname))')
+preflight_guard = restart_compact.index("if(fallback_wan_status!=0&&!vlan_exists)")
+post_bridge_guard = restart_compact.index("if(!vlan_exists&&fallback_wan_status!=0)", bridge)
+proxy_start = restart_compact.index("start_igmpproxy_with_settings_locked(wan_ifname,&proxy_settings)")
+require(read_wan < validate_wan < preflight_guard < bridge < vlan_checks[1] < post_bridge_guard < proxy_start,
+        "restart must validate the fallback before bridge mutation when needed, then fail closed if post-bridge VLAN fallback is unavailable")
+require("get_man_ifname(0)" not in restart and
+        "wan_ifname=vlan_exists?proxy_settings.viptv_ifname:fallback_wan_ifname" in restart_compact,
+        "restart must keep the checked MAN fallback and post-bridge VLAN selection")
 require("start_igmpproxy_with_settings_locked(" in restart and
         "start_igmpproxy(wan_ifname)" not in restart,
         "restart must reuse its original snapshot and avoid a second NVRAM read")

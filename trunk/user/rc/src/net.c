@@ -1696,6 +1696,7 @@ static int
 restart_iptv_locked(int is_ap_mode)
 {
 	int operation_status;
+	int fallback_wan_status;
 	int stop_status;
 	int start_status = 0;
 	int vlan_exists = 0;
@@ -1729,15 +1730,15 @@ restart_iptv_locked(int is_ap_mode)
 		operation_status = get_wan_unit_value_copy_status(
 			0, "ifname", fallback_wan_ifname_value,
 			sizeof(fallback_wan_ifname_value));
-		operation_status = wan_ifname_snapshot_status(
+		fallback_wan_status = wan_ifname_snapshot_status(
 			operation_status, fallback_wan_ifname_value,
 			fallback_wan_ifname, sizeof(fallback_wan_ifname));
-		if (operation_status != 0) {
-			errno = operation_status;
+		if (fallback_wan_status != 0 && !vlan_exists) {
+			errno = fallback_wan_status;
 			logmessage("IPTV",
 				   "cannot read or validate MAN WAN interface before bridge changes (status=%d)",
-				   operation_status);
-			return operation_status;
+				   fallback_wan_status);
+			return fallback_wan_status;
 		}
 		wan_ifname = vlan_exists ? proxy_settings.viptv_ifname :
 			fallback_wan_ifname;
@@ -1763,6 +1764,14 @@ restart_iptv_locked(int is_ap_mode)
 		}
 		wan_ifname = vlan_exists ? proxy_settings.viptv_ifname :
 			fallback_wan_ifname;
+		if (!vlan_exists && fallback_wan_status != 0) {
+			errno = fallback_wan_status;
+			logmessage("IPTV",
+				   "cannot use MAN WAN fallback after bridge setup (status=%d)",
+				   fallback_wan_status);
+			return rc_first_service_start_status(start_status,
+								     fallback_wan_status);
+		}
 		operation_status = start_igmpproxy_with_settings_locked(
 			wan_ifname, &proxy_settings);
 		return rc_first_service_start_status(start_status, operation_status);
