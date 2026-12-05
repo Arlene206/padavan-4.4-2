@@ -766,6 +766,14 @@ adg_process_identity() {
     return 1
   fi
 
+  # start_time is unchanged by execve(); confirm /proc/PID/exe still names
+  # the same image after argv validation, not merely the same process generation.
+  adg_identity_recheck_exe=$(readlink "$adg_identity_dir/exe" 2>/dev/null) || {
+    [ -d "$adg_identity_dir" ] && return 2
+    return 1
+  }
+  [ "$adg_identity_recheck_exe" = "$adg_identity_exe" ] || return 1
+
   adg_identity_recheck_start=$(adg_read_process_start_time "$adg_identity_pid") || return $?
   [ "$adg_identity_recheck_start" = "$adg_identity_start" ] || return 1
   printf '%s\n' "$adg_identity_recheck_start"

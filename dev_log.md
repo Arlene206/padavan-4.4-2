@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Recheck AdGuardHome executable path after argv validation
+
+- AdGuardHome already rejects unrelated executable paths and recognizes the exact configured path with procfs ` (deleted)`, but its identity check sampled `/proc/PID/exe` only before reading argv. Since execve() preserves PID start_time, a process could replace its executable between that first link read and the final start_time read while the verifier published a mixed snapshot.
+- Added a final `readlink /proc/PID/exe` after complete argv validation and require it to equal the initially accepted exact path/deleted-path value before rechecking start_time.
+- Added a file-backed readlink fixture that reports the configured executable on its first lookup and a different image only on the final lookup while keeping start_time stable. The regression requires status 1 and two link observations. Exact AdGuardHome process-identity Actions are required.
+
 ## 2026-12-05 UTC — Export Aria2 executable paths to the process-identity fixtures
 
 - The first exact Aria2 lifecycle run reached the new atomic-replacement case and correctly classified its PID as absent; investigation found the synthetic `readlink` subprocess did not inherit the shell-only `TEST_BIN` and `TEST_SPOOF_BIN` fixture variables, so it returned an empty path rather than the intended exact deleted path.

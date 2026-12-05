@@ -52,13 +52,25 @@ readlink() {
     : > "$ADG_TEST_REUSE_TRIGGERED"
     write_stat 123 91
   fi
+  if [ "${ADG_TEST_EXEC_CHANGE_AFTER_FIRST:-0}" = 1 ] &&
+     [ "$1" = "$ADG_PROC_ROOT/123/exe" ]; then
+    adg_exe_lookups=$(cat "$ADG_TEST_EXE_LOOKUP_COUNT") || return 2
+    adg_exe_lookups=$((adg_exe_lookups + 1))
+    printf '%s\n' "$adg_exe_lookups" > "$ADG_TEST_EXE_LOOKUP_COUNT"
+    if [ "$adg_exe_lookups" -gt 1 ]; then
+      printf '%s\n' "$TMP_DIR/replacement/AdGuardHome"
+      return 0
+    fi
+  fi
   /usr/bin/readlink "$@"
 }
 
 [ "$(adg_process_identity 123)" = 90 ] || fail "stable process identity was not accepted"
 write_stat 123 90
 ADG_TEST_REUSE_TRIGGERED="$TMP_DIR/reuse-triggered"
-export ADG_TEST_REUSE_TRIGGERED
+ADG_TEST_EXE_LOOKUP_COUNT="$TMP_DIR/exe-lookup-count"
+printf '0\n' > "$ADG_TEST_EXE_LOOKUP_COUNT"
+export ADG_TEST_REUSE_TRIGGERED ADG_TEST_EXE_LOOKUP_COUNT
 ADG_TEST_REUSE_DURING_EXE_LOOKUP=1
 export ADG_TEST_REUSE_DURING_EXE_LOOKUP
 if adg_process_identity 123 >/dev/null; then
@@ -68,6 +80,24 @@ else
 fi
 [ "$status" -eq 1 ] || fail "PID reuse returned $status instead of replaced-identity status 1"
 [ -e "$ADG_TEST_REUSE_TRIGGERED" ] || fail "PID reuse injection did not run"
+
+# execve() keeps PID start_time constant. Switch the reported executable only
+# for the final readlink after argv validation and require the mixed scan to fail.
+write_stat 123 92
+ADG_TEST_REUSE_DURING_EXE_LOOKUP=0
+ADG_TEST_EXEC_CHANGE_AFTER_FIRST=1
+export ADG_TEST_REUSE_DURING_EXE_LOOKUP ADG_TEST_EXEC_CHANGE_AFTER_FIRST
+printf '0\n' > "$ADG_TEST_EXE_LOOKUP_COUNT"
+if adg_process_identity 123 >/dev/null; then
+  fail "execve during argv validation was accepted with an unchanged start_time"
+else
+  status=$?
+fi
+[ "$status" -eq 1 ] || fail "execve race returned $status instead of identity mismatch status 1"
+[ "$(cat "$ADG_TEST_EXE_LOOKUP_COUNT")" -eq 2 ] || fail "final executable recheck did not run"
+echo "AdGuardHome rechecks executable path after argv validation to reject execve races: PASS"
+ADG_TEST_EXEC_CHANGE_AFTER_FIRST=0
+export ADG_TEST_EXEC_CHANGE_AFTER_FIRST
 
 # Process inventory must work when ash omits CONFIG_ASH_CMDCMD. ls, awk and
 # grep remain external applets and are validated by their real invocations.
