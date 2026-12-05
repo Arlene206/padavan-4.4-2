@@ -45,7 +45,7 @@ def main() -> None:
             f"{name}: expected return type {expected_type}, got {definitions[0]}"
         )
     desc_start = source.index("static int fe_tx_rx_dec(")
-    desc_end = source.index("\n\n\nstatic int rather_probe(", desc_start)
+    desc_end = source.index("\n\n\nstatic int raeth_get_irq(", desc_start)
     desc = source[desc_start:desc_end]
     for property_name in (
         "gmac1_txq_num", "gmac1_txq_txd_num", "num_rx_desc",
