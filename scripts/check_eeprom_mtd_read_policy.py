@@ -124,7 +124,9 @@ def main() -> None:
     assert regspec_set < regspec_status < secret_set < secret_status
     assert secret_status < required_write_failure < required_write_return
     assert "cannot publish factory wireless regulatory/WPS settings" in body
-    assert "test_factory_nvram_required_writes_fail_closed" in (ROOT / "trunk/user/rc/src/tests/eeprom_mtd_read_policy.c").read_text()
+    nvram_write_tests = (ROOT / "trunk/user/rc/src/tests/eeprom_mtd_read_policy.c").read_text()
+    assert "test_factory_nvram_required_writes_fail_closed" in nvram_write_tests
+    assert "eeprom_nvram_set_temp_status(17, EACCES) == 17" in nvram_write_tests
     assert 'nvram_wlan_get(0, "country_code")' not in body
     assert 'nvram_wlan_get(1, "country_code")' not in body
     assert 'nvram_wlan_set(0, "country_code", country_code)' not in body

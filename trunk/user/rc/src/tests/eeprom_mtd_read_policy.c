@@ -133,7 +133,8 @@ test_factory_nvram_required_writes_fail_closed(void)
 		status, eeprom_nvram_set_temp_status(-1, ENOSPC));
 	CHECK(status == ENOSPC);
 
-	/* An errno-less failed NVRAM SET_TEMP is normalized to EIO. */
+	/* Preserve explicit positive status returns and normalize errno-less failure. */
+	CHECK(eeprom_nvram_set_temp_status(17, EACCES) == 17);
 	CHECK(eeprom_nvram_set_temp_status(-1, 0) == EIO);
 	CHECK(eeprom_nvram_set_temp_status(0, EACCES) == 0);
 	return 0;
