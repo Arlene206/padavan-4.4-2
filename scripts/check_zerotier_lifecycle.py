@@ -979,12 +979,24 @@ restart_start = services.rfind("int restart_zerotier(void)")
 require(restart_start >= 0, "missing checked ZeroTier restart wrapper")
 restart = function_body(services[restart_start:], "int restart_zerotier(void)")
 restart_compact = " ".join(restart.split())
-lock_prepare = function_body(script, "zerotier_lifecycle_lock_prepare()")
-lock_execute = function_body(script, "zerotier_lifecycle_lock_execute()")
-lock_run = function_body(script, "zerotier_lifecycle_lock_run()")
-locked_action = function_body(script, "zerotier_lifecycle_locked_action()")
-read_enable = function_body(script, "zerotier_read_enable_state()")
-start_instance = function_body(script, "start_instance()")
+def shell_function_body(source, signature):
+    start = source.find(signature)
+    require(start >= 0, f"missing shell function {signature}")
+    opening = source.find("{", start + len(signature))
+    require(opening >= 0, f"missing shell function body {signature}")
+    line_end = source.find("\\n", opening)
+    closing = source.find("\\n}\\n", line_end)
+    require(line_end >= 0 and closing >= 0,
+            f"unterminated shell function {signature}")
+    return source[line_end + 1:closing]
+
+
+lock_prepare = shell_function_body(script, "zerotier_lifecycle_lock_prepare()")
+lock_execute = shell_function_body(script, "zerotier_lifecycle_lock_execute()")
+lock_run = shell_function_body(script, "zerotier_lifecycle_lock_run()")
+locked_action = shell_function_body(script, "zerotier_lifecycle_locked_action()")
+read_enable = shell_function_body(script, "zerotier_read_enable_state()")
+start_instance = shell_function_body(script, "start_instance()")
 require("CONFIG_FLOCK=y" in busybox_config and "CONFIG_STAT=y" in busybox_config,
         "the target BusyBox build must include flock and stat for fail-closed lifecycle locking")
 require("ZT_LIFECYCLE_LOCK_FILE=${ZT_LIFECYCLE_LOCK_FILE:-/tmp/.zerotier.lifecycle.lock}" in script,

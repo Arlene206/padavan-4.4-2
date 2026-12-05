@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Make ZeroTier static checker extract shell functions safely
+
+- Exact ZeroTier run #47534340600 on `a73b459e11a972364f68f5a099983b87fb4285de` passed shell syntax, the full lifecycle/orbit tests, flock inode/FD/concurrency regression and restart preflight/order tests.
+- The static checker then failed while extracting `zerotier_lifecycle_lock_prepare()`. Its generic parser understands C strings/comments but not shell's nested double quotes inside command substitutions (for example `"$(stat ... "$zt_lock_dir")"`), so the function body was incorrectly reported as unterminated.
+- Added a dedicated line-delimited shell-function extractor for the lock, dispatcher, restart and read-enable functions. It uses the actual standalone `}` line boundary and leaves the stricter C parser in place for C sources. Production ZeroTier source/test logic is unchanged.
+- Exact ZeroTier and WAN source-contract reruns are required for this checker-only correction; Process source repair `230139b` has its own queued exact-SHA regression.
+
 ## 2026-12-05 UTC — Prevent stale argv0 from matching the next procfs PID
 
 - `procps_scan()` reuses its `procps_status_t` for each numeric /proc entry. The old implementation released `sp->argv0` only after stat parsing, inside the cmdline-read branch. If PID N had a valid argv0 and PID N+1 failed stat/path parsing before that branch, the returned record contained PID N+1 with PID N's argv0.

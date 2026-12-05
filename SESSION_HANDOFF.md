@@ -1,32 +1,32 @@
-# Current handoff — 2026-12-05 UTC (clear procps argv identity between PIDs)
+# Current handoff — 2026-12-05 UTC (use shell-aware ZeroTier checker extraction)
 
 ## Repository state
 
-- Repository `Arlene206/padavan-4.4-2`; parent main before this source slice: `a73b459e11a972364f68f5a099983b87fb4285de`.
+- Repository `Arlene206/padavan-4.4-2`; parent main before this checker repair: `230139b058d09540c98972d4210937a5dbe08c44`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
-- No local checkout/compiler; GitHub Actions are the host/build validation authority.
+- No local checkout/compiler; exact-head GitHub Actions are authoritative.
 
-## Completed ZeroTier lock follow-ups
+## Current process-scan source repair
 
-- Production at `8732911a45ef59c12b83c45dcb6fed09e4667ec7` serializes start/stop/restart using a validated stable flock inode; FD 9 is closed in the daemon. Lock wait fixture fixed in `2b818325535583475364115153abb82b94d8fab2`; checked-selector expected-read fixture fixed in `f5ea6919933fbf00ced8765fb9414e346a0f0b91`.
-- Exact ZeroTier run #47534185537 on `f5ea691` passed shell syntax, lifecycle/orbit tests, lock concurrency and restart state/order tests; only the Python source checker failed because it expected the pre-FD-close daemon command. Checker corrected in `a73b459e11a972364f68f5a099983b87fb4285de`. Exact follow-up ZeroTier/WAN and XY-C1 results must be polled.
+- `230139b058d09540c98972d4210937a5dbe08c44` fixes a stale-identity path in `procps_scan()`: each new numeric /proc candidate now frees the prior argv0 and clears argv_len before PID-specific stat/path failures. A sanitizer-backed reset helper test and source-order checker were added. Its Process, workflow-size and XY-C1 Actions were queued at last poll.
 
-## Current source repair — stale argv0 across procps candidates
+## ZeroTier lifecycle checker follow-up
 
-- In `trunk/user/shared/src/pids.c`, `procps_scan()` reuses one status object and only frees `sp->argv0` inside the later `PSSCAN_ARGVN` branch. After a successful cmdline read for PID N, PID N+1 may fail path/stat parsing before reaching that branch. The returned status then carries PID N+1 with PID N's `argv0`; `find_pid_by_name()` can incorrectly match an unrelated process via the stale argv0 fallback.
-- New `pids_scan_reset_argv()` releases the old string and clears `argv_len` immediately after a valid numeric proc entry is selected, before any PID-specific early-break path. The late free is removed to avoid double free.
-- Added a sanitizer-backed host regression for the reset helper and a workflow source-order contract proving the reset is after numeric-entry validation and before all stat/cmdline early exits. Exact Process lifecycle/inventory and XY-C1 Actions are pending for this slice.
+- Production lock/restart work: `8732911a45ef59c12b83c45dcb6fed09e4667ec7`; lock-wait fixture repair: `2b818325535583475364115153abb82b94d8fab2`; checked-read trace repair: `f5ea6919933fbf00ced8765fb9414e346a0f0b91`; launch-FD static matcher: `a73b459e11a972364f68f5a099983b87fb4285de`.
+- Exact ZeroTier run #47534340600 on `a73b459` passes shell syntax, all lifecycle/orbit tests, lock concurrency and restart preflight/ordering. It then fails because the static checker uses its generic C brace/string parser to extract shell functions. The parser is not shell-aware: nested quotes inside `$(stat ... "$var")` leave it in string state and it falsely reports `zerotier_lifecycle_lock_prepare()` unterminated.
+- This follow-up introduces a line-delimited shell-function extractor for the ZeroTier lock helpers and restart functions. It changes only the checker implementation; the real shell functions and host behavior are unchanged.
+- Re-run ZeroTier checker/WAN contracts and verify Process/AI/XY Actions for exact main.
 
 ## First action for next session
 
-1. Inspect exact-head Process inventory/lifecycle and XY-C1 runs for this commit, plus ZeroTier/WAN/AI runs for `a73b459`.
-2. Fix any source/test/checker failures from the earliest failing log; do not relax process-name or PID identity checks.
-3. Continue caller-backed process/lifecycle reliability work. Keep the frozen backup read-only.
+1. Check exact-head Process inventory/lifecycle and XY-C1 for `230139b`, and ZeroTier lifecycle/WAN for this checker repair.
+2. Diagnose any earliest failing job/log before adding another task; do not weaken lock or process identity contracts.
+3. Continue independent caller-backed process/lifecycle reliability work. Keep backup read-only.
 
 ## Rules
 
-- Complete blobs → one tree → one commit → fast-forward `main` with `force:false` and `expected_sha`. No force-push, side branch/PR or backup mutation.
-- PENDING is not PASS. Firmware L3 requires Build, TRX verification and artifact upload on the same exact production-source SHA; physical-router L4 remains NOT VERIFIED.
+- Complete blobs → one tree → one commit → fast-forward main with `force:false` and `expected_sha`. No force-push, side branches/PRs or backup mutation.
+- PENDING is not PASS. Firmware L3 requires Build, TRX verification and artifact upload on one exact source SHA; physical-router L4 remains NOT VERIFIED.
 
 ---
 
