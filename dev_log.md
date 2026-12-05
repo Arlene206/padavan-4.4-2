@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Keep SSH backend inventory aligned with the selected daemon
+
+- Confirmed a concrete dual-backend bug in `trunk/user/rc/src/services.c`: process selection preferred `dropbear` whenever `/usr/bin/dropbearmulti` existed, even when `sshd_enable=2` selected OpenSSH. The Dropbear package installs its binary unconditionally; the OpenSSH package independently installs `/usr/sbin/sshd` when enabled, so both can be present. In that configuration, SSH readiness/stop/restart could inspect the wrong daemon and report absence while the other listener remained active.
+- RC process inventory now checks both `dropbear` and `sshd`, merges them fail-closed (UNKNOWN from either remains UNKNOWN), and stop targets both known backends. Startup is idempotent only when the configured backend alone is RUNNING; a stale alternate backend is stopped and verified absent before launching the selected backend, and readiness requires the selected one RUNNING with the alternate ABSENT.
+- Added GNU89 policy regressions for both-mode selection, dual-backend state aggregation, and wrong-backend idempotence; updated the source contract. Exact SSHD Actions are required on this commit. This is an RC daemon-selection fix, not a change to either SSH package's daemon implementation.
+- Parent main: `fd80e75ed5eb6179faaa21d0e99865b3caa2cdc0`; frozen backup remains untouched.
+
 ## 2026-12-05 UTC — Correct newline matching in ZeroTier shell-function extractor
 
 - The first shell-aware extractor in `111ebf457a89b7f5eb68eb25627822d660ae7c00` used an over-escaped Python string and searched for literal backslash-n tokens instead of line breaks. That would still report shell functions unterminated.

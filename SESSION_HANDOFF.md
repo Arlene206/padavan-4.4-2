@@ -1,32 +1,29 @@
-# Current handoff — 2026-12-05 UTC (finish shell-aware checker newline handling)
+# Current handoff — 2026-12-05 UTC (SSH dual-backend process inventory)
 
 ## Repository state
 
-- Repository `Arlene206/padavan-4.4-2`; parent main before this checker correction: `111ebf457a89b7f5eb68eb25627822d660ae7c00`.
+- Parent main: `fd80e75ed5eb6179faaa21d0e99865b3caa2cdc0`; current change updates SSH RC backend inventory, start-mode reconciliation, policy regressions and source contract.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
-- No local source checkout/compiler. Exact-head Actions are authoritative.
+- ZeroTier exact-head run #47534696995 on parent fd80 PASS including shell syntax, lifecycle/lock regression, RC integration and WAN launch-status contract. AI handoff #47534696973 PASS.
+- Process source ancestor `230139b058d09540c98972d4210937a5dbe08c44`: Process inventory #47534455594, Process lifecycle #47534455626 and NVRAM #47534455568 PASS. XY-C1 #47534455563 remains IN_PROGRESS on that exact production-source SHA; Build still running, TRX verification and artifact upload pending. No L3 claim.
 
-## Current process-scan repair
+## Active SSH dual-backend fix
 
-- `230139b058d09540c98972d4210937a5dbe08c44` clears/frees prior `procps_scan()` argv0 and length immediately after selecting the next valid numeric proc entry, before any PID-specific early break. Includes sanitizer-backed helper regression and static ordering contract.
-- On that SHA: Process lifecycle/inventory #47534455626 remained in progress; process inventory artifact #47534455594 PASS; workflow file-size guard #47534455619 PASS; AI #47534455576 PASS. XY-C1 #47534455563 and NVRAM audit #47534455568 were still running.
+- Found the RC selector chose Dropbear solely because `/usr/bin/dropbearmulti` existed. The repository's Dropbear ROMFS installation is unconditional; OpenSSH separately installs `/usr/sbin/sshd` when configured. Therefore both can be present, but `sshd_enable=2` selects OpenSSH. The old process scan/stop path nevertheless examined Dropbear only, allowing OpenSSH start/readiness/stop/restart to falsely treat a live `sshd` as absent.
+- Current change inventories both process names, fails closed if either scan is UNKNOWN, stops both on explicit stop or a backend mode switch, and accepts startup idempotence only when the configured backend is running and the other is absent. The launch postcondition similarly requires the selected backend RUNNING with the alternate ABSENT.
+- New host-policy regressions and updated source contract are included. Inspect exact-head `sshd-start-rollback.yml` after the commit; also run Dropbear's standalone lifecycle workflow if the changed paths require it.
+- Preserve the original lock/first-error semantics and don't weaken the UNKNOWN state.
 
-## ZeroTier checker repair
+## First actions for the next session
 
-- Production lock/restart: `8732911a45ef59c12b83c45dcb6fed09e4667ec7`; timing fixture: `2b818325535583475364115153abb82b94d8fab2`; preflight trace fixture: `f5ea6919933fbf00ced8765fb9414e346a0f0b91`; descriptor static matcher: `a73b459e11a972364f68f5a099983b87fb4285de`.
-- Exact ZeroTier run #47534340600 on `a73b459` passed the shell suite then exposed the C-parser limitation extracting shell functions. The first dedicated shell extractor in `111ebf457a89b7f5eb68eb25627822d660ae7c00` contained an escaping error: its Python code searched for literal backslash-n rather than newline, so it could not find function line boundaries.
-- This commit uses `chr(10)` to locate real newline and standalone closing-brace lines. It changes only the checker and handoff; source/test behavior remains untouched. Verify ZeroTier on the exact new SHA.
+1. Verify the SSH dual-backend commit is live on main; inspect exact-head SSHD workflow and diagnose any failure from logs.
+2. Recheck XY-C1 #47534455563 on exact production SHA `230139b058d09540c98972d4210937a5dbe08c44`; Build, TRX verify and artifact upload are separate required gates.
+3. Continue only with a distinct caller-backed lifecycle/storage issue; do not repeat the completed ZeroTier checker work. Backup remains immutable.
 
-## First action for next session
+## Commit discipline
 
-1. Check ZeroTier lifecycle/WAN and Process lifecycle/inventory plus XY-C1 Actions for the exact main head.
-2. Read complete failed job logs; confirm the shell extractor reaches every lock function and new procps scan tests pass.
-3. Continue other caller-backed reliability work once these exact results are classified. Keep backup read-only.
-
-## Rules
-
-- Complete blobs → one tree → one commit → fast-forward main with `force:false` and `expected_sha`. No force-push, branches/PRs or backup mutation.
-- PENDING is not PASS. Firmware L3 requires Build, TRX verification and artifact upload on one exact source SHA; physical-router L4 remains NOT VERIFIED.
+- Complete blobs → one tree → one commit → fast-forward main with `force:false` and `expected_sha`; no force push, extra branch, or PR.
+- PENDING is not PASS. Firmware L3 and physical-router L4 are separate; L4 remains NOT VERIFIED.
 
 ---
 

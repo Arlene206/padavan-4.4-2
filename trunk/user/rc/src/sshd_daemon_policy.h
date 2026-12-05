@@ -124,32 +124,50 @@ sshd_firewall_failure_requires_stop(int firewall_status,
 	       after_state != PROCESS_PRESENCE_ABSENT;
 }
 
-/* Keep process inventory and stop targeting on the same selected daemon. */
+/* Map the saved selector to the daemon that startup must leave running. */
 static inline const char *
-sshd_process_name_for_binaries(int dropbear_available, int openssh_available)
+sshd_process_name_for_mode(int sshd_mode)
 {
-	if (dropbear_available)
+	if (sshd_mode == 1)
 		return "dropbear";
-	if (openssh_available)
+	if (sshd_mode == 2)
 		return "sshd";
 	return NULL;
 }
 
-/* Never select a daemon name when either binary inspection is uncertain. */
-static inline int
-sshd_process_name_status(int dropbear_status, int dropbear_available,
-                         int openssh_status, int openssh_available,
-                         const char **process_name)
+/* Any unknown backend makes the combined inventory unknown. */
+static inline enum process_presence
+sshd_process_presence_merge(enum process_presence dropbear_state,
+			    enum process_presence openssh_state)
 {
-	if (!process_name)
-		return EINVAL;
-	*process_name = NULL;
-	if (dropbear_status != 0)
-		return dropbear_status > 0 ? dropbear_status : EIO;
-	if (openssh_status != 0)
-		return openssh_status > 0 ? openssh_status : EIO;
-	*process_name = sshd_process_name_for_binaries(
-		dropbear_available, openssh_available);
+	if ((dropbear_state != PROCESS_PRESENCE_ABSENT &&
+	     dropbear_state != PROCESS_PRESENCE_RUNNING &&
+	     dropbear_state != PROCESS_PRESENCE_UNKNOWN) ||
+	    (openssh_state != PROCESS_PRESENCE_ABSENT &&
+	     openssh_state != PROCESS_PRESENCE_RUNNING &&
+	     openssh_state != PROCESS_PRESENCE_UNKNOWN))
+		return PROCESS_PRESENCE_UNKNOWN;
+	if (dropbear_state == PROCESS_PRESENCE_UNKNOWN ||
+	    openssh_state == PROCESS_PRESENCE_UNKNOWN)
+		return PROCESS_PRESENCE_UNKNOWN;
+	if (dropbear_state == PROCESS_PRESENCE_RUNNING ||
+	    openssh_state == PROCESS_PRESENCE_RUNNING)
+		return PROCESS_PRESENCE_RUNNING;
+	return PROCESS_PRESENCE_ABSENT;
+}
+
+/* An existing listener is idempotent only when it is the selected backend. */
+static inline int
+sshd_start_already_satisfied(int sshd_mode,
+			     enum process_presence dropbear_state,
+			     enum process_presence openssh_state)
+{
+	if (sshd_mode == 1)
+		return dropbear_state == PROCESS_PRESENCE_RUNNING &&
+		       openssh_state == PROCESS_PRESENCE_ABSENT;
+	if (sshd_mode == 2)
+		return openssh_state == PROCESS_PRESENCE_RUNNING &&
+		       dropbear_state == PROCESS_PRESENCE_ABSENT;
 	return 0;
 }
 

@@ -6,37 +6,50 @@
 #include "firewall_nvram_match_policy.h"
 #include "sshd_daemon_policy.h"
 
-static void test_process_name_selection_matches_inventory_backend(void)
+static void test_process_name_selection_follows_enabled_mode(void)
 {
-	assert(strcmp(sshd_process_name_for_binaries(1, 1), "dropbear") == 0);
-	assert(strcmp(sshd_process_name_for_binaries(1, 0), "dropbear") == 0);
-	assert(strcmp(sshd_process_name_for_binaries(0, 1), "sshd") == 0);
-	assert(sshd_process_name_for_binaries(0, 0) == NULL);
+	assert(strcmp(sshd_process_name_for_mode(1), "dropbear") == 0);
+	assert(strcmp(sshd_process_name_for_mode(2), "sshd") == 0);
+	assert(sshd_process_name_for_mode(0) == NULL);
+	assert(sshd_process_name_for_mode(3) == NULL);
 }
 
-static void test_checked_process_name_selection_fails_closed(void)
+static void test_process_inventory_merges_both_backends_fail_closed(void)
 {
-	const char *name = NULL;
+	assert(sshd_process_presence_merge(PROCESS_PRESENCE_ABSENT,
+					   PROCESS_PRESENCE_ABSENT) ==
+	       PROCESS_PRESENCE_ABSENT);
+	assert(sshd_process_presence_merge(PROCESS_PRESENCE_RUNNING,
+					   PROCESS_PRESENCE_ABSENT) ==
+	       PROCESS_PRESENCE_RUNNING);
+	assert(sshd_process_presence_merge(PROCESS_PRESENCE_ABSENT,
+					   PROCESS_PRESENCE_RUNNING) ==
+	       PROCESS_PRESENCE_RUNNING);
+	assert(sshd_process_presence_merge(PROCESS_PRESENCE_RUNNING,
+					   PROCESS_PRESENCE_UNKNOWN) ==
+	       PROCESS_PRESENCE_UNKNOWN);
+	assert(sshd_process_presence_merge(PROCESS_PRESENCE_ABSENT,
+					   PROCESS_PRESENCE_UNKNOWN) ==
+	       PROCESS_PRESENCE_UNKNOWN);
+	assert(sshd_process_presence_merge((enum process_presence)9,
+					   PROCESS_PRESENCE_ABSENT) ==
+	       PROCESS_PRESENCE_UNKNOWN);
+}
 
-	assert(sshd_process_name_status(0, 1, 0, 1, &name) == 0);
-	assert(strcmp(name, "dropbear") == 0);
-	name = NULL;
-	assert(sshd_process_name_status(0, 0, 0, 1, &name) == 0);
-	assert(strcmp(name, "sshd") == 0);
-	name = (const char *)1;
-	assert(sshd_process_name_status(0, 0, 0, 0, &name) == 0);
-	assert(name == NULL);
-
-	name = (const char *)1;
-	assert(sshd_process_name_status(EACCES, 0, 0, 1, &name) == EACCES);
-	assert(name == NULL);
-	name = (const char *)1;
-	assert(sshd_process_name_status(0, 1, EIO, 0, &name) == EIO);
-	assert(name == NULL);
-	name = (const char *)1;
-	assert(sshd_process_name_status(-1, 1, 0, 1, &name) == EIO);
-	assert(name == NULL);
-	assert(sshd_process_name_status(0, 1, 0, 1, NULL) == EINVAL);
+static void test_start_is_idempotent_only_for_selected_backend(void)
+{
+	assert(sshd_start_already_satisfied(1, PROCESS_PRESENCE_RUNNING,
+					    PROCESS_PRESENCE_ABSENT));
+	assert(sshd_start_already_satisfied(2, PROCESS_PRESENCE_ABSENT,
+					    PROCESS_PRESENCE_RUNNING));
+	assert(!sshd_start_already_satisfied(1, PROCESS_PRESENCE_ABSENT,
+					     PROCESS_PRESENCE_RUNNING));
+	assert(!sshd_start_already_satisfied(2, PROCESS_PRESENCE_RUNNING,
+					     PROCESS_PRESENCE_ABSENT));
+	assert(!sshd_start_already_satisfied(1, PROCESS_PRESENCE_RUNNING,
+					     PROCESS_PRESENCE_RUNNING));
+	assert(!sshd_start_already_satisfied(2, PROCESS_PRESENCE_UNKNOWN,
+					     PROCESS_PRESENCE_RUNNING));
 }
 
 static void test_direct_start_requires_confirmed_absence(void)
@@ -205,8 +218,9 @@ int main(void)
 {
 	test_checked_sshd_enable_mode_read();
 	test_sshd_enable_mode_rejects_unsupported_values();
-	test_process_name_selection_matches_inventory_backend();
-	test_checked_process_name_selection_fails_closed();
+	test_process_name_selection_follows_enabled_mode();
+	test_process_inventory_merges_both_backends_fail_closed();
+	test_start_is_idempotent_only_for_selected_backend();
 	test_direct_start_requires_confirmed_absence();
 	test_restart_initial_inventory_gates_name_based_stop();
 	test_detached_start_requires_running_child();

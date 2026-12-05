@@ -1366,57 +1366,11 @@ run_telnetd(void)
 }
 
 #if defined(APP_SSHD)
-static int
-sshd_process_name_read(const char **process_name)
-{
-	int dropbear_available = 0, openssh_available = 0;
-	int dropbear_status, openssh_status = 0, status;
-
-	if (!process_name) {
-		errno = EINVAL;
-		return EINVAL;
-	}
-	*process_name = NULL;
-
-	dropbear_status = check_if_file_exist_status(
-		"/usr/bin/dropbearmulti", &dropbear_available);
-	if (dropbear_status < 0)
-		dropbear_status = errno > 0 ? errno : EIO;
-	if (dropbear_status == 0) {
-		openssh_status = check_if_file_exist_status(
-			"/usr/sbin/sshd", &openssh_available);
-		if (openssh_status < 0)
-			openssh_status = errno > 0 ? errno : EIO;
-	}
-
-	status = sshd_process_name_status(
-		dropbear_status, dropbear_available,
-		openssh_status, openssh_available, process_name);
-	if (status != 0)
-		errno = status;
-	return status;
-}
-
 static enum process_presence
-sshd_process_presence(int *scan_error)
+sshd_process_presence_for_name(const char *process_name, int *scan_error)
 {
 	struct process_snapshot snapshot;
 	enum process_presence presence;
-	const char *process_name = NULL;
-	int name_status;
-
-	name_status = sshd_process_name_read(&process_name);
-	if (name_status != 0) {
-		if (scan_error)
-			*scan_error = name_status;
-		errno = name_status;
-		return PROCESS_PRESENCE_UNKNOWN;
-	}
-	if (!process_name) {
-		if (scan_error)
-			*scan_error = 0;
-		return PROCESS_PRESENCE_ABSENT;
-	}
 
 	presence = process_inventory_scan(process_name, &snapshot);
 	if (scan_error)
@@ -1424,11 +1378,56 @@ sshd_process_presence(int *scan_error)
 	process_snapshot_release(&snapshot);
 	if (presence != PROCESS_PRESENCE_ABSENT &&
 	    presence != PROCESS_PRESENCE_RUNNING) {
-		presence = PROCESS_PRESENCE_UNKNOWN;
 		if (scan_error && *scan_error <= 0)
 			*scan_error = EIO;
+		return PROCESS_PRESENCE_UNKNOWN;
 	}
 	return presence;
+}
+
+/*
+ * Both SSH servers can be installed in one firmware: Dropbear is included
+ * unconditionally, while OpenSSH is an optional feature. Inspect both names
+ * so the configured backend does not hide an already-running alternate one.
+ */
+static enum process_presence
+sshd_process_states_read(int *scan_error,
+			 enum process_presence *dropbear_state,
+			 enum process_presence *openssh_state)
+{
+	int dropbear_error = 0, openssh_error = 0;
+	enum process_presence state;
+
+	if (!dropbear_state || !openssh_state) {
+		if (scan_error)
+			*scan_error = EINVAL;
+		errno = EINVAL;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	*dropbear_state = sshd_process_presence_for_name(
+		"dropbear", &dropbear_error);
+	*openssh_state = sshd_process_presence_for_name(
+		"sshd", &openssh_error);
+	state = sshd_process_presence_merge(*dropbear_state, *openssh_state);
+	if (scan_error)
+		*scan_error = 0;
+	if (state == PROCESS_PRESENCE_UNKNOWN) {
+		int saved_error = dropbear_error > 0 ? dropbear_error :
+			(openssh_error > 0 ? openssh_error : EIO);
+		if (scan_error)
+			*scan_error = saved_error;
+		errno = saved_error;
+	}
+	return state;
+}
+
+static enum process_presence
+sshd_process_presence(int *scan_error)
+{
+	enum process_presence dropbear_state, openssh_state;
+
+	return sshd_process_states_read(scan_error, &dropbear_state,
+					&openssh_state);
 }
 
 int is_sshd_run(void)
@@ -1439,28 +1438,15 @@ int is_sshd_run(void)
 static int
 stop_sshd_unlocked(void)
 {
-	char *service_names[2];
-	const char *process_name = NULL;
-	int name_status;
-
-	name_status = sshd_process_name_read(&process_name);
-	if (name_status != 0) {
-		errno = name_status;
-		logmessage(LOGNAME,
-			   "SSH stop refused: cannot inspect daemon binaries (errno=%d)",
-			   name_status);
-		return -1;
-	}
-	if (!process_name)
-		return 0;
-
-	service_names[0] = (char *)process_name;
-	service_names[1] = NULL;
 	/*
-	 * kill_services() snapshots PID/start-time identities, validates them
-	 * before TERM/KILL, and returns success only after a fresh scan confirms
-	 * the selected daemon is absent.
+	 * The selector can change before its restart notification runs. Stop
+	 * either known backend, not merely the one currently selected by NVRAM.
 	 */
+	char *service_names[3];
+
+	service_names[0] = "dropbear";
+	service_names[1] = "sshd";
+	service_names[2] = NULL;
 	return kill_services(service_names, 3, 1);
 }
 
@@ -1557,22 +1543,53 @@ sshd_start_failure_recover(int failure_status, const char *phase)
 static int
 start_sshd_with_mode(int sshd_mode)
 {
-	enum process_presence state;
+	enum process_presence state, dropbear_state, openssh_state;
+	enum process_presence target_state, other_state;
+	const char *process_name;
 	int scan_error = 0;
 	int start_status;
 	int attempt;
 
 	if (sshd_mode != 1 && sshd_mode != 2)
 		return 0;
+	process_name = sshd_process_name_for_mode(sshd_mode);
+	if (!process_name) {
+		errno = EINVAL;
+		return -1;
+	}
 
-	state = sshd_process_presence(&scan_error);
-	if (state == PROCESS_PRESENCE_RUNNING)
-		return 0;
-	if (!sshd_start_allowed(state)) {
+	state = sshd_process_states_read(&scan_error, &dropbear_state,
+					 &openssh_state);
+	if (state == PROCESS_PRESENCE_UNKNOWN) {
 		errno = scan_error > 0 ? scan_error : EIO;
-		logmessage(LOGNAME, "SSH start aborted: process inventory unknown (errno=%d)",
+		logmessage(LOGNAME,
+			   "SSH start aborted: process inventory unknown (errno=%d)",
 			   errno);
 		return -1;
+	}
+	if (sshd_start_already_satisfied(sshd_mode, dropbear_state,
+					 openssh_state))
+		return 0;
+
+	/*
+	 * A mode switch can leave the previous backend running. Do not report
+	 * that process as satisfying the new mode: stop both and verify absence
+	 * before launching the selected daemon.
+	 */
+	if (state == PROCESS_PRESENCE_RUNNING) {
+		int stop_status = stop_sshd_unlocked();
+
+		if (stop_status != 0)
+			return stop_status;
+		state = sshd_process_presence(&scan_error);
+		if (state != PROCESS_PRESENCE_ABSENT) {
+			errno = state == PROCESS_PRESENCE_UNKNOWN &&
+				scan_error > 0 ? scan_error : EBUSY;
+			logmessage(LOGNAME,
+				   "SSH mode switch aborted: previous backend absence is unconfirmed (errno=%d)",
+				   errno);
+			return -1;
+		}
 	}
 
 	if (sshd_mode == 2)
@@ -1585,23 +1602,31 @@ start_sshd_with_mode(int sshd_mode)
 	}
 
 	/*
-	 * OpenSSH and Dropbear detach from the RC launcher. A successful eval()
-	 * only proves that the wrapper returned; require the child to remain
-	 * visible before reporting a successful start or restart.
+	 * OpenSSH and Dropbear detach from the RC launcher. Require the selected
+	 * daemon to remain visible and the alternate backend to remain absent.
 	 */
 	start_status = service_start_probe_wait("SSH", PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS);
 	if (start_status != 0)
 		return sshd_start_failure_recover(start_status, "initial startup");
 	for (attempt = 0; attempt < PROCESS_PRESENCE_START_PROBE_ATTEMPTS; attempt++) {
-		state = sshd_process_presence(&scan_error);
-		if (sshd_start_postcondition(start_status, state) == 0)
-			return 0;
+		state = sshd_process_states_read(&scan_error, &dropbear_state,
+						 &openssh_state);
 		if (state == PROCESS_PRESENCE_UNKNOWN) {
 			errno = scan_error > 0 ? scan_error : EIO;
 			logmessage(LOGNAME, "cannot verify SSH startup (scan_error=%d)",
 				   errno);
 			return sshd_start_failure_recover(-1, "process inventory");
 		}
+		if (sshd_mode == 1) {
+			target_state = dropbear_state;
+			other_state = openssh_state;
+		} else {
+			target_state = openssh_state;
+			other_state = dropbear_state;
+		}
+		if (sshd_start_postcondition(start_status, target_state) == 0 &&
+		    other_state == PROCESS_PRESENCE_ABSENT)
+			return 0;
 		if (attempt + 1 < PROCESS_PRESENCE_START_PROBE_ATTEMPTS) {
 			start_status = service_start_probe_wait("SSH", PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS);
 			if (start_status != 0)
@@ -1610,8 +1635,7 @@ start_sshd_with_mode(int sshd_mode)
 	}
 
 	errno = ETIMEDOUT;
-	logmessage(LOGNAME, "SSH daemon did not remain running after launch");
-	/* Reconcile a detached child that can appear after the final ABSENT scan. */
+	logmessage(LOGNAME, "selected SSH daemon did not remain running after launch");
 	return sshd_start_failure_recover(-1, "readiness timeout");
 }
 

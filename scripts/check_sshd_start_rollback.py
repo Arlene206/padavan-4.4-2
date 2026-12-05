@@ -44,19 +44,25 @@ assert 'sshd_start_failure_recover(start_status, "initial startup")' in start
 assert 'sshd_start_failure_recover(-1, "process inventory")' in start
 assert 'sshd_start_failure_recover(start_status, "retry")' in start
 
-# Binary inspection errors must remain UNKNOWN and must not be treated as absence.
-name_reader = body(services, "sshd_process_name_read(const char **process_name)")
-presence = body(services, "sshd_process_presence(int *scan_error)")
+# Dropbear is always installed; OpenSSH can also be installed. Inventory and
+# stop both backends so a mode switch cannot mistake the alternate daemon for
+# absence, while startup must leave exactly the configured backend running.
+states = body(services, "sshd_process_states_read(int *scan_error,")
+presence_for_name = body(services, "sshd_process_presence_for_name(const char *process_name, int *scan_error)")
 stop = body(services, "stop_sshd_unlocked(void)")
-assert name_reader.count("check_if_file_exist_status(") == 2
-assert "sshd_process_name_status(" in name_reader
-assert "sshd_process_name_read(&process_name)" in presence
-assert "return PROCESS_PRESENCE_UNKNOWN;" in presence
-assert "sshd_process_name_read(&process_name)" in stop
-assert "cannot inspect daemon binaries" in stop
-assert "check_if_file_exist(" not in presence and "check_if_file_exist(" not in stop
-assert "sshd_process_name_status" in policy
-assert "test_checked_process_name_selection_fails_closed" in test
+start_mode = body(services, "start_sshd_with_mode(int sshd_mode)")
+assert 'process_inventory_scan(process_name, &snapshot)' in presence_for_name
+assert '"dropbear"' in states and '"sshd"' in states
+assert "sshd_process_presence_merge" in states
+assert "test_process_inventory_merges_both_backends_fail_closed" in test
+assert "sshd_process_name_for_mode" in policy
+assert 'service_names[0] = "dropbear"' in stop
+assert 'service_names[1] = "sshd"' in stop
+assert "sshd_process_states_read" in start_mode
+assert "sshd_start_already_satisfied" in start_mode
+assert "other_state == PROCESS_PRESENCE_ABSENT" in start_mode
+assert "test_process_name_selection_follows_enabled_mode" in test
+assert "test_start_is_idempotent_only_for_selected_backend" in test
 
 # Recovery is targeted at the selected SSH daemon and followed by a fresh scan.
 assert "stop_sshd_unlocked()" in recover
