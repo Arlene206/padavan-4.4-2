@@ -1,46 +1,31 @@
 # Cross-session execution mandate
 
-Continue autonomous main-only engineering. Use small logical slices: inspect callers, fix confirmed source defects, add focused regressions, create a complete Git tree and one atomic commit, then check Actions by exact SHA. Use an expected-SHA, non-force fast-forward update. Never alter the frozen backup. Do not repeat completed subsystem audits or report speculative validation.
+Continue main-only engineering with small, independently reviewable slices. For each confirmed defect: inspect callers, modify source, add a regression, create one complete Git tree and atomic commit, then inspect Actions for the exact SHA. Update main only with an expected-SHA, non-force fast-forward. Never rewrite history or touch the frozen backup. Avoid repeating completed audits.
 
 ## Current repository state
 
-- Main at this checkpoint: `d446ff7d01f34f6c55372b185228fd1d9b9a33f3`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; leave it untouched.
-- Latest product source includes:
-  - OpenVPN client stop now durably removes published username/password credentials after the process and interface stop successfully (`1ba9a99334298fa6ad7418cbdb20a290f9f13de2`).
-  - Failed OpenVPN client startup tracks whether credentials were newly published and scrubs them after config/callback failure only after confirmed process absence; ordinary rollback uses the same absence/ownership rule (`007cd69272601b2f9507f7e639976686130c65f7`).
-  - The later Ralink WLAN WPA-Personal change validates PSKs against the administration UI contract in AP, guest and AP-client snapshots (`d446ff7d01f34f6c55372b185228fd1d9b9a33f3`).
-- Main descendants after the OpenVPN production source SHA `007cd69272601b2f9507f7e639976686130c65f7` are CI/source-checker and documentation commits, plus the Ralink product change at current HEAD.
-- NVRAM GET checked output is cleared when final transaction release converts a successful GET to failure (`6f8625a2e7e25c0ac8288f3598f58b8a48924d9f`). GETALL and transactional GETALL scrub the complete caller-supplied capacity on API/lock/read/release/invalid-transaction failures while preserving successful snapshots (`8c0b0baa3aae4e2b7aef0af0c85ef4c6d9bbccfa)).
-- Firewall startup reads `fw_log_x` once and derives accept/drop/both flags from the same checked NVRAM snapshot; no impossible mixed combination on concurrent UI updates (`b427fe656ae4e87d987da3cfe69b182fb5975ca2`).
-- HTTPD NVRAM backup now holds one transaction across requested values and `http_id`, copies each cache value before the next read and ends the transaction before output (`0fc2e5a15a3adea1a06bdcde3dde964d2074af29`).
+- Main: `8ddc4238895de3d2dab94832446c15ec8f1eb84f`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
+- Latest product-source chain includes Ralink SSID UTF-8 byte-limit validation and RADIUS IPv4 validation, plus the VPN cross-protocol owner gate from `96ba1cffe2f77b0b80bc2661775436cc5b1a0e0c`.
+- The VPN owner gate checks the OpenVPN client PID identity before route-lease replay for every selected profile. RUNNING is an idempotent no-op; UNKNOWN blocks cleanup and startup; only confirmed ABSENT owners authorize PPP route replay/new launch.
+- Checker-only descendants `7b785c9cd6367aed1562d1e2acbe16f8bd03d849` and `8ddc4238895de3d2dab94832446c15ec8f1eb84f` update VPN integration and NVRAM source contracts after the initial exact-head run exposed stale checker expectations.
+- Hardware/router L4 is not established by host tests or cross-builds.
 
-## Active tasks
+## Active task
 
-1. Poll exact-head XY-C1 firmware run #47498918858 for source SHA `d446ff7d01f34f6c55372b185228fd1d9b9a33f3`. Last state: Build preflight had passed and the build job was running cache setup; actual `Build XY-C1`, TRX verification and artifact upload had not yet completed. Require all three before claiming firmware L3. Earlier build #47498381434 on older product SHA `007cd69272601b2f9507f7e639976686130c65f7` was also still building and is superseded.
-2. Continue a distinct caller-backed issue from the roadmap. Do not reopen the just-verified OpenVPN secret-cleanup, NVRAM GETALL scrubbing, firewall log snapshot, DDNS locked restart, Shadowsocks cold boot or VSFTPD restart-preflight slices without new evidence.
-3. Keep physical router/hardware L4 explicitly NOT VERIFIED unless real target hardware is exercised.
+Poll XY-C1 firmware run #47501281765 on product-source tree `04d93cbcc2ea12c4560c0f51843da0aee09657ab`. Its firmware-input detector passed, but Build XY-C1 was still in progress; TRX verification and artifact upload were pending at the last observation. This tree contains the VPN product source commit `96ba1cffe2f77b0b80bc2661775436cc5b1a0e0c`. Require Build, TRX verification and artifact upload all to pass before marking the updated VPN slice L3 verified. Do independent source-backed work while the build is pending; do not wait idle.
 
 ## Verification boundary
 
-- OpenVPN client secret publication/removal and failed-start cleanup: exact client credential regression #47498836508 PASS on checker/source tree `b8c0dfb457063c373711f3d7b3d4f0465cd47fdd`; product source `007cd69272601b2f9507f7e639976686130c65f7` is included. VPN server lifecycle #47498652671 PASS on `d2522c4e97f668610e4b92bad8a9124c06cd90d8`. Earlier checker-failure runs are not passes.
-- NVRAM GETALL and checked-GET output cleanup: NVRAM transaction-boundary audit #47498381376 PASS on exact source-containing tree `007cd69272601b2f9507f7e639976686130c65f7`; earlier rerun #47498185464 PASS on `676f7778604ce7439b65b9c0f3194fadfd2ca259`.
-- Latest wireless host validation: Ralink configuration durability #47498918893 PASS and Wireless radio state #47498918864 PASS on exact current source SHA `d446ff7d01f34f6c55372b185228fd1d9b9a33f3`. AI handoff validation #47498918874 PASS on the same SHA.
-- Latest exact-source XY-C1 #47498918858 on `d446ff7d01f34f6c55372b185228fd1d9b9a33f3`: IN_PROGRESS at last observation; Build/TRX/artifact still not complete. Firmware L3 for current main is therefore PENDING.
-- Earlier XY-C1 #47496419309 passed Build/TRX/artifact on source `8c0b0baa3aae4e2b7aef0af0c85ef4c6d9bbccfa`; it is superseded by later production source commits and is not the current L3 claim.
-- Firewall single-snapshot source/checker/workflow: Firewall Startup #47496555284 PASS on `44ee322404db4348826bb262d6f702c5f940805c`; AI handoff #47496555321 and workflow-size guard #47496555256 PASS.
-- DDNS locked restart: DNSMasq lifecycle #47495375062 and WAN route status #47495375069 PASS on `57630e3d845c02d2dcf7e6fd1ab8acc8f0f4567b`.
-- Shadowsocks cold boot/lifecycle: production source `95e3d3e480afa05aaeed5aafcc6ae0e8b996ee8a`; lifecycle #47495439691 PASS.
-- VSFTPD restart-preflight source contract #47495902068 PASS on `8c743203be053da114fb60c4447b3fa2432d9984`.
+- VPN server/client lifecycle run #47501462355: PASS on exact main SHA `8ddc4238895de3d2dab94832446c15ec8f1eb84f` (34 steps; includes the cross-protocol policy regression and both dependent VPN source checkers).
+- Ralink configuration run #47501281753: PASS on exact product tree `04d93cbcc2ea12c4560c0f51843da0aee09657ab`; the SSID UTF-8 browser regression and RADIUS IPv4 backend checks are included.
+- XY-C1 run #47501281765: IN_PROGRESS on `04d93cbcc2ea12c4560c0f51843da0aee09657ab`; Build in progress, TRX and artifact pending. Later host-only run #47501337802 on `7b785c9cd6367aed1562d1e2acbe16f8bd03d849` succeeded but skipped Build/TRX/artifact; it is not firmware L3 evidence.
+- Factory EEPROM setter source `21a022d35ae9dfdc447995338d14da8e1d752d21`: MTD validation #47471927827 PASS on checker descendant `4c8df95520ad9e610c3aebc536af3d07ab5e67b4`; exact-source XY-C1 #47471870874 completed Build, TRX verification and artifact upload successfully. L3 verified for that EEPROM source.
 - Physical router/hardware L4 remains NOT VERIFIED.
-
-## Mandatory handoff checkpoint
-
-Before ending the next session, compare live main and frozen backup, inspect exact-head Actions, record the active task and validation gaps, and give the next GPT one precise first action. Never claim a test/build/artifact result without exact evidence.
 
 ## Exact first action for the next GPT
 
-Poll XY-C1 run #47498918858 on `d446ff7d01f34f6c55372b185228fd1d9b9a33f3`; confirm Build XY-C1, Verify TRX output and artifact upload. If it remains pending, continue an independent source-backed task instead of waiting.
+Fetch live main and frozen-backup refs, then poll #47501281765. Confirm the exact-source Build, TRX and artifact results. If it remains pending, continue an independent source-backed task from the roadmap and keep this run marked pending. Do not repeat the VPN host regression audit unless new evidence identifies a defect.
 
 ## Historical note
 
