@@ -791,6 +791,7 @@ test_manual_toggle_uses_checked_operation_snapshot(void)
 	       wireless_radio_manual_toggle_result(1, 2, 0, 1) != -EIO ||
 	       wireless_radio_manual_toggle_result(0, 0, 0, 0) != 0 ||
 	       wireless_radio_manual_toggle_result(0, 0, 0, 1) != -EIO ||
+	       wireless_radio_manual_toggle_result(0, 1, 0, 1) != -EIO ||
 	       wireless_radio_manual_toggle_result(0, -EIO, 1, 0) != -EIO;
 }
 

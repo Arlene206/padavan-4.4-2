@@ -476,8 +476,9 @@ wireless_radio_manual_toggle_result(int radio_enabled, int operation_status,
 		return operation_status;
 	if (radio_enabled)
 		return wireless_radio_control_result(operation_status);
-	return wireless_radio_notification_result(
-		was_on, requested_on, operation_status);
+	if (operation_status != 0)
+		return -EIO;
+	return wireless_radio_notification_result(was_on, requested_on, 0);
 }
 
 /*
