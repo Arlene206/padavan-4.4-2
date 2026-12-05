@@ -49,6 +49,9 @@ extract_function "aliddns_lifecycle_locked_action() {"
 extract_function "aliddns_lifecycle_lock_run() {"
 extract_function "aliddns_keeper_read_start_time() {"
 extract_function "aliddns_keeper_pid_matches() {"
+extract_function "aliddns_keeper_group_isolated() {"
+extract_function "aliddns_keeper_stop_refresh_pending() {"
+extract_function "aliddns_keeper_stop_signal_pending() {"
 extract_function "aliddns_keeper_collect_matches() {"
 extract_function "aliddns_find_keeper_pids() {"
 extract_function "aliddns_stop_keeper() {"
@@ -887,22 +890,45 @@ unset -f tr
 rm -rf "$PROC_ROOT/108"
 echo "AliDDNS PID identity rejects mixed cmdline/stat observations across PID reuse: PASS"
 
-# A new keeper is not accepted until its exact path/final-keep argv is visible.
+# The launcher gives each keeper a private session/process group. Stop must
+# terminate nested work as well as the exact keep shell; otherwise a foreground
+# request can outlive stop and continue changing provider state.
+ALIDDNS_TEST_CC="$CC"
+[ -n "$ALIDDNS_TEST_CC" ] || ALIDDNS_TEST_CC=cc
+"$ALIDDNS_TEST_CC" -std=c99 -Wall -Wextra -Werror -o "$TEST_DIR/aliddns-session" "$SCRIPT_DIR/../src/aliddns-session.c"
+ALIDDNS_SESSION_HELPER="$TEST_DIR/aliddns-session"
+export ALIDDNS_SESSION_HELPER
 ALIDDNS_PROC_ROOT="/proc"
 export ALIDDNS_PROC_ROOT
+KEEPER_CHILD="$TEST_DIR/keeper-child.sh"
+KEEPER_MARKER="$TEST_DIR/late-provider-update"
+cat > "$KEEPER_CHILD" <<'KEEPER_CHILD'
+#!/bin/sh
+trap '' TERM
+while :; do sleep 1 || :; done
+printf 'late-update\n' > "$KEEPER_MARKER"
+KEEPER_CHILD
+chmod 700 "$KEEPER_CHILD"
+export KEEPER_MARKER
 KEEPER_LAUNCHER="$TEST_DIR/keeper-launcher.sh"
 cat > "$KEEPER_LAUNCHER" <<'KEEPER_LAUNCHER'
 #!/bin/sh
-trap 'exit 0' TERM INT HUP
-while :; do sleep 1; done
+"$KEEPER_CHILD"
 KEEPER_LAUNCHER
 chmod 700 "$KEEPER_LAUNCHER"
 scriptfilepath="$KEEPER_LAUNCHER"
-aliddns_start_keeper || { echo "keeper launch did not confirm exact /proc identity" >&2; exit 1; }
+aliddns_start_keeper || { echo "keeper launch did not confirm exact session and /proc identity" >&2; exit 1; }
 [ -n "$ALIDDNS_STARTED_KEEPER_PID" ] || { echo "confirmed keeper PID was not published" >&2; exit 1; }
 aliddns_keeper_pid_matches "$ALIDDNS_STARTED_KEEPER_PID" "/proc" || { echo "confirmed PID lost exact argv identity" >&2; exit 1; }
-kill -TERM "$ALIDDNS_STARTED_KEEPER_PID" 2>/dev/null || :
+aliddns_keeper_group_isolated "$ALIDDNS_STARTED_KEEPER_PID" "/proc" || { echo "keeper was not launched in its own session/process group" >&2; exit 1; }
+aliddns_stop_keeper || { echo "stop did not terminate the keeper's nested worker group" >&2; exit 1; }
 wait "$ALIDDNS_STARTED_KEEPER_PID" 2>/dev/null || :
+if kill -0 "-$ALIDDNS_STARTED_KEEPER_PID" 2>/dev/null; then
+	echo "keeper process group remained after a reported successful stop" >&2
+	exit 1
+fi
+[ ! -e "$KEEPER_MARKER" ] || { echo "nested worker completed a late provider update after stop" >&2; exit 1; }
+echo "AliDDNS session-group stop kills nested keeper work before returning: PASS"
 
 # A missing executable must never be accepted as a successful background start.
 scriptfilepath="$TEST_DIR/missing-keeper"

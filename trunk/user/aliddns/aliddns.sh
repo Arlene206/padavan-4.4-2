@@ -358,13 +358,21 @@ fi
 aliddns_start_keeper() {
 	ALIDDNS_STARTED_KEEPER_PID=""
 	[ -n "$scriptfilepath" ] || return 1
-	"$scriptfilepath" keep 9>&- &
+	aliddns_session_helper="$ALIDDNS_SESSION_HELPER"
+	[ -n "$aliddns_session_helper" ] || aliddns_session_helper=/usr/bin/aliddns-session
+	[ -x "$aliddns_session_helper" ] || {
+		logger -t "AliDDNS" "独立 keeper session launcher is unavailable: $aliddns_session_helper"
+		return 127
+	}
+	"$aliddns_session_helper" "$scriptfilepath" keep 9>&- &
 	aliddns_start_pid=$!
 	aliddns_start_wait=5
 	aliddns_start_attempt=0
-	aliddns_proc_root="${ALIDDNS_PROC_ROOT:-/proc}"
+	aliddns_proc_root="$ALIDDNS_PROC_ROOT"
+	[ -n "$aliddns_proc_root" ] || aliddns_proc_root=/proc
 	while [ "$aliddns_start_attempt" -lt "$aliddns_start_wait" ]; do
-		if aliddns_keeper_pid_matches "$aliddns_start_pid" "$aliddns_proc_root"; then
+		if aliddns_keeper_pid_matches "$aliddns_start_pid" "$aliddns_proc_root" &&
+		   aliddns_keeper_group_isolated "$aliddns_start_pid" "$aliddns_proc_root"; then
 			ALIDDNS_STARTED_KEEPER_PID="$aliddns_start_pid"
 			return 0
 		fi
@@ -375,29 +383,35 @@ aliddns_start_keeper() {
 		aliddns_start_attempt=$((aliddns_start_attempt + 1))
 	done
 
-	if aliddns_keeper_pid_matches "$aliddns_start_pid" "$aliddns_proc_root"; then
+	if aliddns_keeper_pid_matches "$aliddns_start_pid" "$aliddns_proc_root" &&
+	   aliddns_keeper_group_isolated "$aliddns_start_pid" "$aliddns_proc_root"; then
 		ALIDDNS_STARTED_KEEPER_PID="$aliddns_start_pid"
 		return 0
 	fi
 
-	# This PID is still our unreaped direct child, so cleanup is scoped to it.
-	if kill -0 "$aliddns_start_pid" 2>/dev/null; then
+	# Startup cleanup is scoped to this just-created process. If session
+	# isolation succeeded, terminate its entire group, not only the shell.
+	if aliddns_keeper_group_isolated "$aliddns_start_pid" "$aliddns_proc_root"; then
+		kill -TERM "-$aliddns_start_pid" 2>/dev/null || :
+	elif kill -0 "$aliddns_start_pid" 2>/dev/null; then
 		kill -TERM "$aliddns_start_pid" 2>/dev/null || :
-		aliddns_start_grace=0
-		while [ "$aliddns_start_grace" -lt 1 ]; do
-			if ! kill -0 "$aliddns_start_pid" 2>/dev/null; then
-				break
-			fi
-			sleep 1
-			aliddns_start_grace=$((aliddns_start_grace + 1))
-		done
-		if kill -0 "$aliddns_start_pid" 2>/dev/null; then
-			kill -KILL "$aliddns_start_pid" 2>/dev/null || :
+	fi
+	aliddns_start_grace=0
+	while [ "$aliddns_start_grace" -lt 1 ]; do
+		if ! kill -0 "$aliddns_start_pid" 2>/dev/null; then
+			break
 		fi
+		sleep 1
+		aliddns_start_grace=$((aliddns_start_grace + 1))
+	done
+	if aliddns_keeper_group_isolated "$aliddns_start_pid" "$aliddns_proc_root"; then
+		kill -KILL "-$aliddns_start_pid" 2>/dev/null || :
+	elif kill -0 "$aliddns_start_pid" 2>/dev/null; then
+		kill -KILL "$aliddns_start_pid" 2>/dev/null || :
 	fi
 	aliddns_start_exit_status=0
 	wait "$aliddns_start_pid" 2>/dev/null || aliddns_start_exit_status=$?
-	logger -t "AliDDNS" "keeper 启动后未能确认精确进程身份 (pid=$aliddns_start_pid, status=$aliddns_start_exit_status)"
+	logger -t "AliDDNS" "keeper 启动后未能确认精确 session/argv identity (pid=$aliddns_start_pid, status=$aliddns_start_exit_status)"
 	return 1
 }
 aliddns_check () {
@@ -565,6 +579,101 @@ keep
 }
 # Keep the discovered PID set stable for this stop attempt. A missing /proc
 # view is an error, not proof that the service is stopped.
+
+aliddns_keeper_group_isolated() {
+	[ "$#" -eq 2 ] || return 2
+	aliddns_group_pid="$1"
+	aliddns_group_root="$2"
+	case "$aliddns_group_pid" in
+		''|0|1|0*|*[!0-9]*) return 2 ;;
+	esac
+	aliddns_group_start_before="$(aliddns_keeper_read_start_time "$aliddns_group_pid" "$aliddns_group_root")" || return $?
+	aliddns_group_info="$(awk -v expected_pid="$aliddns_group_pid" '
+		NR != 1 { invalid = 1 }
+		NR == 1 {
+			prefix = expected_pid " ("
+			if (index($0, prefix) != 1)
+				invalid = 1
+			sub(/^.*\) /, "")
+			if (NF < 20 || $1 !~ /^[RSDZTtXxKWPI]$/ ||
+			    $1 == "Z" || $1 == "X" || $1 == "x" ||
+			    $3 !~ /^[0-9]+$/ || $4 !~ /^[0-9]+$/ ||
+			    $20 !~ /^[0-9]+$/)
+				invalid = 1
+			else
+				printf "%s %s %s\n", $3, $4, $20
+		}
+		END {
+			if (invalid || NR != 1)
+				exit 1
+		}
+	' "$aliddns_group_root/$aliddns_group_pid/stat" 2>/dev/null)" || {
+		[ -d "$aliddns_group_root/$aliddns_group_pid" ] || return 1
+		return 2
+	}
+	aliddns_group_start_after="$(aliddns_keeper_read_start_time "$aliddns_group_pid" "$aliddns_group_root")" || return $?
+	[ "$aliddns_group_start_after" = "$aliddns_group_start_before" ] || return 2
+	set -- $aliddns_group_info
+	[ "$#" -eq 3 ] || return 2
+	[ "$1" = "$aliddns_group_pid" ] &&
+		[ "$2" = "$aliddns_group_pid" ] &&
+		[ "$3" = "$aliddns_group_start_before" ]
+}
+
+aliddns_keeper_stop_refresh_pending() {
+	ALIDDNS_KEEPER_STOP_PENDING_GROUPS=""
+	ALIDDNS_KEEPER_STOP_PENDING_PIDS=""
+	for aliddns_pgid in $ALIDDNS_KEEPER_STOP_GROUP_PIDS; do
+		if kill -0 "-$aliddns_pgid" 2>/dev/null; then
+			if [ -n "$ALIDDNS_KEEPER_STOP_PENDING_GROUPS" ]; then
+				ALIDDNS_KEEPER_STOP_PENDING_GROUPS="$ALIDDNS_KEEPER_STOP_PENDING_GROUPS $aliddns_pgid"
+			else
+				ALIDDNS_KEEPER_STOP_PENDING_GROUPS="$aliddns_pgid"
+			fi
+		fi
+	done
+	if [ -n "$ALIDDNS_KEEPER_STOP_LEGACY_PIDS" ]; then
+		aliddns_keeper_collect_matches "$ALIDDNS_KEEPER_STOP_LEGACY_PIDS" "$ALIDDNS_KEEPER_STOP_PROC_ROOT" || return 1
+		ALIDDNS_KEEPER_STOP_PENDING_PIDS="$ALIDDNS_KEEPER_MATCHING_PIDS"
+	fi
+	return 0
+}
+
+aliddns_keeper_stop_signal_pending() {
+	[ "$#" -eq 1 ] || return 2
+	aliddns_signal="$1"
+	case "$aliddns_signal" in
+		TERM|KILL) ;;
+		*) return 2 ;;
+	esac
+	for aliddns_pgid in $ALIDDNS_KEEPER_STOP_PENDING_GROUPS; do
+		if kill -0 "-$aliddns_pgid" 2>/dev/null; then
+			if ! kill -"$aliddns_signal" "-$aliddns_pgid" 2>/dev/null &&
+			   kill -0 "-$aliddns_pgid" 2>/dev/null; then
+				logger -t "AliDDNS" "无法向 keeper session/process group $aliddns_pgid 发送 $aliddns_signal"
+				return 1
+			fi
+		fi
+	done
+	for aliddns_pid in $ALIDDNS_KEEPER_STOP_PENDING_PIDS; do
+		if aliddns_keeper_pid_matches "$aliddns_pid" "$ALIDDNS_KEEPER_STOP_PROC_ROOT"; then
+			if ! kill -"$aliddns_signal" "$aliddns_pid" 2>/dev/null; then
+				if aliddns_keeper_pid_matches "$aliddns_pid" "$ALIDDNS_KEEPER_STOP_PROC_ROOT"; then
+					logger -t "AliDDNS" "无法向 legacy keeper PID $aliddns_pid 发送 $aliddns_signal"
+					return 1
+				else
+					aliddns_match_status=$?
+					[ "$aliddns_match_status" -le 1 ] || return 1
+				fi
+			fi
+		else
+			aliddns_match_status=$?
+			[ "$aliddns_match_status" -le 1 ] || return 1
+		fi
+	done
+	return 0
+}
+
 aliddns_keeper_collect_matches() {
 	aliddns_pid_list="$1"
 	aliddns_proc_root="${2:-${ALIDDNS_PROC_ROOT:-/proc}}"
@@ -630,32 +739,43 @@ aliddns_find_keeper_pids() {
 # argv are escalated to KILL; two more seconds confirm disappearance. A
 # failed postcondition prevents restart from starting a second keeper.
 aliddns_stop_keeper() {
-	aliddns_proc_root="${ALIDDNS_PROC_ROOT:-/proc}"
+	aliddns_proc_root="$ALIDDNS_PROC_ROOT"
+	[ -n "$aliddns_proc_root" ] || aliddns_proc_root=/proc
 	aliddns_find_keeper_pids || return 1
 	aliddns_stop_pids="$ALIDDNS_KEEPER_PIDS"
 	[ -n "$aliddns_stop_pids" ] || return 0
 
-	# Revalidate the candidate set before every wait/termination phase. A PID
-	# that vanishes is harmless; a still-live PID with unreadable cmdline is
-	# UNKNOWN and must never be treated as a completed stop.
+	# Isolated keepers are stopped as a complete process group so an in-flight
+	# curl/nslookup child cannot outlive the service stop. Legacy keepers from
+	# before this launcher existed retain the exact PID-only compatibility path.
 	aliddns_keeper_collect_matches "$aliddns_stop_pids" "$aliddns_proc_root" || {
 		logger -t "AliDDNS" "keeper identity became unreadable before TERM; refusing stop"
 		return 1
 	}
 	aliddns_stop_pids="$ALIDDNS_KEEPER_MATCHING_PIDS"
 	[ -n "$aliddns_stop_pids" ] || return 0
-
+	ALIDDNS_KEEPER_STOP_PROC_ROOT="$aliddns_proc_root"
+	ALIDDNS_KEEPER_STOP_GROUP_PIDS=""
+	ALIDDNS_KEEPER_STOP_LEGACY_PIDS=""
 	for aliddns_pid in $aliddns_stop_pids; do
 		if aliddns_keeper_pid_matches "$aliddns_pid" "$aliddns_proc_root"; then
-			if ! kill -TERM "$aliddns_pid" 2>/dev/null; then
-				if aliddns_keeper_pid_matches "$aliddns_pid" "$aliddns_proc_root"; then
-					logger -t "AliDDNS" "无法向 keeper PID $aliddns_pid 发送 TERM"
+			if aliddns_keeper_group_isolated "$aliddns_pid" "$aliddns_proc_root"; then
+				if [ -n "$ALIDDNS_KEEPER_STOP_GROUP_PIDS" ]; then
+					ALIDDNS_KEEPER_STOP_GROUP_PIDS="$ALIDDNS_KEEPER_STOP_GROUP_PIDS $aliddns_pid"
 				else
-					aliddns_match_status=$?
-					if [ "$aliddns_match_status" -gt 1 ]; then
-						logger -t "AliDDNS" "keeper PID $aliddns_pid 的身份变为未知，拒绝继续停止"
-						return 1
+					ALIDDNS_KEEPER_STOP_GROUP_PIDS="$aliddns_pid"
+				fi
+			else
+				aliddns_group_status=$?
+				if [ "$aliddns_group_status" -eq 1 ]; then
+					if [ -n "$ALIDDNS_KEEPER_STOP_LEGACY_PIDS" ]; then
+						ALIDDNS_KEEPER_STOP_LEGACY_PIDS="$ALIDDNS_KEEPER_STOP_LEGACY_PIDS $aliddns_pid"
+					else
+						ALIDDNS_KEEPER_STOP_LEGACY_PIDS="$aliddns_pid"
 					fi
+				else
+					logger -t "AliDDNS" "无法确认 keeper PID $aliddns_pid 的进程组身份，拒绝停止"
+					return 1
 				fi
 			fi
 		else
@@ -667,14 +787,20 @@ aliddns_stop_keeper() {
 		fi
 	done
 
+	aliddns_keeper_stop_refresh_pending || {
+		logger -t "AliDDNS" "无法刷新 keeper worker/process-group inventory before TERM"
+		return 1
+	}
+	[ -n "$ALIDDNS_KEEPER_STOP_PENDING_GROUPS$ALIDDNS_KEEPER_STOP_PENDING_PIDS" ] || return 0
+	aliddns_keeper_stop_signal_pending TERM || return 1
+
 	aliddns_attempt=0
 	while [ "$aliddns_attempt" -lt 5 ]; do
-		aliddns_keeper_collect_matches "$aliddns_stop_pids" "$aliddns_proc_root" || {
-			logger -t "AliDDNS" "keeper 身份在 TERM 等待期间变为未知"
+		aliddns_keeper_stop_refresh_pending || {
+			logger -t "AliDDNS" "keeper/worker 身份在 TERM 等待期间变为未知"
 			return 1
 		}
-		aliddns_remaining_pids="$ALIDDNS_KEEPER_MATCHING_PIDS"
-		[ -z "$aliddns_remaining_pids" ] && return 0
+		[ -z "$ALIDDNS_KEEPER_STOP_PENDING_GROUPS$ALIDDNS_KEEPER_STOP_PENDING_PIDS" ] && return 0
 		# An interrupted wait does not prove the full TERM grace elapsed.
 		sleep 1 || {
 			aliddns_wait_status=$?
@@ -684,41 +810,20 @@ aliddns_stop_keeper() {
 		aliddns_attempt=$((aliddns_attempt + 1))
 	done
 
-	aliddns_keeper_collect_matches "$aliddns_stop_pids" "$aliddns_proc_root" || {
-		logger -t "AliDDNS" "keeper 身份在 TERM 窗口后变为未知"
+	aliddns_keeper_stop_refresh_pending || {
+		logger -t "AliDDNS" "keeper/worker identity in TERM window became unknown"
 		return 1
 	}
-	aliddns_remaining_pids="$ALIDDNS_KEEPER_MATCHING_PIDS"
-	for aliddns_pid in $aliddns_remaining_pids; do
-		if aliddns_keeper_pid_matches "$aliddns_pid" "$aliddns_proc_root"; then
-			if ! kill -KILL "$aliddns_pid" 2>/dev/null; then
-				if aliddns_keeper_pid_matches "$aliddns_pid" "$aliddns_proc_root"; then
-					logger -t "AliDDNS" "无法向残留 keeper PID $aliddns_pid 发送 KILL"
-				else
-					aliddns_match_status=$?
-					if [ "$aliddns_match_status" -gt 1 ]; then
-						logger -t "AliDDNS" "残留 keeper PID $aliddns_pid 的身份变为未知"
-						return 1
-					fi
-				fi
-			fi
-		else
-			aliddns_match_status=$?
-			if [ "$aliddns_match_status" -gt 1 ]; then
-				logger -t "AliDDNS" "残留 keeper PID $aliddns_pid 的身份变为未知"
-				return 1
-			fi
-		fi
-	done
+	[ -z "$ALIDDNS_KEEPER_STOP_PENDING_GROUPS$ALIDDNS_KEEPER_STOP_PENDING_PIDS" ] && return 0
+	aliddns_keeper_stop_signal_pending KILL || return 1
 
 	aliddns_attempt=0
 	while [ "$aliddns_attempt" -lt 2 ]; do
-		aliddns_keeper_collect_matches "$aliddns_stop_pids" "$aliddns_proc_root" || {
-			logger -t "AliDDNS" "keeper 身份在 KILL 等待期间变为未知"
+		aliddns_keeper_stop_refresh_pending || {
+			logger -t "AliDDNS" "keeper/worker identity in KILL wait became unknown"
 			return 1
 		}
-		aliddns_remaining_pids="$ALIDDNS_KEEPER_MATCHING_PIDS"
-		[ -z "$aliddns_remaining_pids" ] && return 0
+		[ -z "$ALIDDNS_KEEPER_STOP_PENDING_GROUPS$ALIDDNS_KEEPER_STOP_PENDING_PIDS" ] && return 0
 		# Do not report a complete stop when the post-KILL wait was interrupted.
 		sleep 1 || {
 			aliddns_wait_status=$?
@@ -728,13 +833,12 @@ aliddns_stop_keeper() {
 		aliddns_attempt=$((aliddns_attempt + 1))
 	done
 
-	aliddns_keeper_collect_matches "$aliddns_stop_pids" "$aliddns_proc_root" || {
-		logger -t "AliDDNS" "keeper 身份在 KILL 窗口后变为未知"
+	aliddns_keeper_stop_refresh_pending || {
+		logger -t "AliDDNS" "keeper/worker identity in KILL window became unknown"
 		return 1
 	}
-	aliddns_remaining_pids="$ALIDDNS_KEEPER_MATCHING_PIDS"
-	if [ -n "$aliddns_remaining_pids" ]; then
-		logger -t "AliDDNS" "keeper 未在有界等待内退出，残留 PID:$aliddns_remaining_pids"
+	if [ -n "$ALIDDNS_KEEPER_STOP_PENDING_GROUPS$ALIDDNS_KEEPER_STOP_PENDING_PIDS" ]; then
+		logger -t "AliDDNS" "keeper session workers did not exit within bounded wait; groups:$ALIDDNS_KEEPER_STOP_PENDING_GROUPS pids:$ALIDDNS_KEEPER_STOP_PENDING_PIDS"
 		return 1
 	fi
 	return 0

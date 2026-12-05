@@ -20,6 +20,7 @@ on:
       - "trunk/user/aliddns/tests/aliddns_hmac_sha1.sh"
       - "trunk/user/aliddns/tests/aliddns_hmac_io.c"
       - "trunk/user/aliddns/src/aliddns-hmac-sha1.c"
+      - "trunk/user/aliddns/src/aliddns-session.c"
       - "trunk/user/aliddns/src/Makefile"
       - "trunk/user/aliddns/Makefile"
       - "trunk/user/Makefile"

@@ -18,6 +18,7 @@ FLOCK_SOURCE_PATH = ROOT / "trunk/user/busybox/busybox-1.24.x/util-linux/flock.c
 CA_BOOTSTRAP_TEST_PATH = ROOT / "trunk/user/aliddns/tests/copyscripts_ca_bootstrap.sh"
 HMAC_TEST_PATH = ROOT / "trunk/user/aliddns/tests/aliddns_hmac_sha1.sh"
 HMAC_SOURCE_PATH = ROOT / "trunk/user/aliddns/src/aliddns-hmac-sha1.c"
+SESSION_SOURCE_PATH = ROOT / "trunk/user/aliddns/src/aliddns-session.c"
 HMAC_MAKEFILE_PATH = ROOT / "trunk/user/aliddns/src/Makefile"
 HMAC_IO_TEST_PATH = ROOT / "trunk/user/aliddns/tests/aliddns_hmac_io.c"
 LIBSSL_MAKEFILE_PATH = ROOT / "trunk/libs/libssl/Makefile"
@@ -49,6 +50,7 @@ ca_bootstrap_test = CA_BOOTSTRAP_TEST_PATH.read_text()
 ca_status_test = CA_STATUS_TEST_PATH.read_text()
 hmac_test = HMAC_TEST_PATH.read_text()
 hmac_source = HMAC_SOURCE_PATH.read_text()
+session_source = SESSION_SOURCE_PATH.read_text()
 hmac_makefile = HMAC_MAKEFILE_PATH.read_text()
 hmac_io_test = HMAC_IO_TEST_PATH.read_text()
 libssl_makefile = LIBSSL_MAKEFILE_PATH.read_text()
@@ -142,6 +144,10 @@ ttl_default = function_body(source, "aliddns_ttl_default() {")
 enable_initialize = function_body(source, "aliddns_enable_initialize() {")
 keeper_loop = function_body(source, "aliddns_keep () {")
 stop_keeper = function_body(source, "aliddns_stop_keeper() {")
+keeper_start = function_body(source, "aliddns_start_keeper() {")
+keeper_group_isolated = function_body(source, "aliddns_keeper_group_isolated() {")
+keeper_stop_refresh = function_body(source, "aliddns_keeper_stop_refresh_pending() {")
+keeper_stop_signal = function_body(source, "aliddns_keeper_stop_signal_pending() {")
 keeper_close = function_body(source, "aliddns_close () {")
 lifecycle_check = function_body(source, "aliddns_check () {")
 lifecycle_control_start = function_body(source, "aliddns_lifecycle_control_start() {")
@@ -449,15 +455,27 @@ require('aliddns_keeper_pid_matches "$aliddns_pid" "$aliddns_proc_root"' in keep
         'aliddns_keeper_collect_matches "$aliddns_stop_pids" "$aliddns_proc_root"' in stop_keeper and
         '"$aliddns_match_status" -gt 1' in stop_keeper,
         "keeper stop revalidation must propagate UNKNOWN metadata reads instead of treating them as process exit")
-require('kill -TERM "$aliddns_pid"' in stop_keeper and
-        'kill -KILL "$aliddns_pid"' in stop_keeper and
+require('aliddns_keeper_group_isolated "$aliddns_pid" "$aliddns_proc_root"' in stop_keeper and
+        'kill -0 "-$aliddns_pgid"' in keeper_stop_refresh and
+        'kill -"$aliddns_signal" "-$aliddns_pgid"' in keeper_stop_signal and
+        'kill -"$aliddns_signal" "$aliddns_pid"' in keeper_stop_signal and
         'while [ "$aliddns_attempt" -lt 5 ]' in stop_keeper and
         'while [ "$aliddns_attempt" -lt 2 ]' in stop_keeper and
         stop_keeper.count('sleep 1 || {') == 2 and
         'graceful keeper stop wait failed' in stop_keeper and
         'post-KILL keeper wait failed' in stop_keeper and
-        'aliddns_keeper_pid_matches "$aliddns_pid" "$aliddns_proc_root"' in stop_keeper,
-        "keeper stop must revalidate process identity, bound TERM/KILL waits and check disappearance")
+        'ALIDDNS_KEEPER_STOP_GROUP_PIDS' in keeper_stop_refresh and
+        'ALIDDNS_KEEPER_STOP_LEGACY_PIDS' in keeper_stop_refresh,
+        "keeper stop must terminate the isolated worker group, preserve legacy PID-only cleanup, and retain bounded TERM/KILL postconditions")
+require('"$aliddns_session_helper" "$scriptfilepath" keep' in keeper_start and
+        'aliddns_keeper_group_isolated "$aliddns_start_pid" "$aliddns_proc_root"' in keeper_start and
+        'setsid()' in session_source and 'getpgrp()' in session_source and
+        'getsid(0)' in session_source and 'execvp(' in session_source and
+        'aliddns-session' in hmac_makefile and
+        'aliddns-session' in package and
+        'trunk/user/aliddns/src/aliddns-session.c' in workflow and
+        'AliDDNS session-group stop kills nested keeper work before returning: PASS' in lifecycle_test,
+        "new AliDDNS keepers must use a packaged isolated session launcher and stop must cover nested workers")
 require('aliddns_stop_keeper' in keeper_close and
         'ps -w' not in source and 'kill_ps' not in source and
         'eval $(ps' not in source,
