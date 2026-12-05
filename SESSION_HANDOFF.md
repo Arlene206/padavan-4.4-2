@@ -4,25 +4,27 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main/source commit: THIS COMMIT (parent b9cb223d74daff8637bca92db29f705cdfb8ebb1).
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged/read-only.
-- TXBF source commit cf0fccb218b1af3b24f195a9209594648cdff986 passed exact-head EEPROM MTD #47463684967.
-- Transmission/Aria/Firefly restarts now preflight checked enable state and mounted-storage inventory before stopping, and pass a single checked state snapshot into startup helpers. Source helper call syntax was repaired in 1e0319ab3bc38933f2c7675cb5b188e3f71ab86d.
-- Storage source-contract run #47464712311 on parent b9cb223d74daff8637bca92db29f705cdfb8ebb1 passed the GNU89/ASan/UBSan policy executable but failed because its normalized-source assertion retained a space in the expected helper call. The checker-only correction in THIS COMMIT removes that whitespace mismatch; rerun exact-head Actions.
-- Firefly credential/config run #47464556190 passed on ancestor 14640bb712a948030413da097b3cacff6eb19878. XY-C1 run #47464556277 was still building at last poll; it is tied to the unchanged production source from 14640, not the current metadata/workflow commit.
+- Main/source commit: `THIS COMMIT` (parent `06631bf4e886b8b70a240f7c255de1408392c8ba`).
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
+- TXBF source commit `cf0fccb218b1af3b24f195a9209594648cdff986` passed exact-head EEPROM MTD #47463684967 (GNU89 policy, sanitizer MTD, atomic publication and integration checks).
+- Transmission, Aria and Firefly now preflight checked enable state + mounted storage before stop and reuse the checked snapshot for startup.
+- FTP and Samba are now covered by the same fix: FTP validates enabled/mounted state before stop and passes the cached enabled flag to its lower-level startup helper; Samba validates mount inventory before stop and reuses it for Samba/WINS action selection. Exact-head FTP, Samba, storage and XY-C1 checks are pending for this production source commit.
+- Storage source-contract run #47464856959 on parent `06631bf4e886b8b70a240f7c255de1408392c8ba` passed its GNU89/ASan/UBSan executable but failed on the normalized helper-call assertion (space in expected string). The assertion is fixed in this commit alongside production FTP/Samba preflight changes.
+- Parent Firefly credential/config workflow #47464556190 passed. Parent XY-C1 build #47464556277 was still in progress at last poll; it does not validate the current source.
 - Hardware/router L4 remains NOT VERIFIED.
 
 ## Active task
 
-Validate the corrected exact-head storage source contract. Then inspect the XY-C1 run and continue with another caller-backed storage-service reliability issue.
+Validate all five storage-backed restart preflights on the exact source SHA (FTP, Samba, Firefly, Transmission, Aria). Triage host regressions and finish exact-head XY-C1 firmware build/TRX/artifact checks. Then continue with another caller-backed reliability issue.
 
 ## Exact next actions
 
 1. Inspect push-triggered Actions by exact head SHA.
-2. Require storage-service-enable GNU89/ASan/UBSan and all caller-level preflight checks to pass.
-3. Require XY-C1 Build, TRX verification and artifact upload on the same firmware input tree before claiming L3.
+2. Require storage-service-enable GNU89/ASan/UBSan, FTP and Samba lifecycle/source contracts, and Firefly config tests to pass.
+3. Require XY-C1 Build, TRX verification and artifact upload on this same production source SHA before claiming L3.
 4. Fix genuine failures atomically, using complete trees and expected-SHA non-force updates; keep backup immutable.
 5. Keep hardware/router L4 NOT VERIFIED until physical device testing.
+
 
 ## Historical note
 

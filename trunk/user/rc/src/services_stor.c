@@ -642,23 +642,15 @@ ftp_read_enabled_status(int *enabled)
 
 
 static int
-run_ftp_with_start_state(int *started)
+run_ftp_with_enable_state(int *started, int ftp_enabled)
 {
 	int saved_errno, command_status;
 	int process_state;
-	int start_errno, ftp_enabled;
+	int start_errno;
 
 	if (started)
 		*started = 0;
 
-	if (ftp_read_enabled_status(&ftp_enabled) != 0) {
-		saved_errno = errno ? errno : EIO;
-		logmessage("FTP server",
-			   "cannot determine FTP enable state; refusing startup (errno %d)",
-			   saved_errno);
-		errno = saved_errno;
-		return -1;
-	}
 	if (!ftp_enabled)
 		return 0;
 
@@ -702,6 +694,25 @@ run_ftp_with_start_state(int *started)
 	return 0;
 }
 
+static int
+run_ftp_with_start_state(int *started)
+{
+	int ftp_enabled;
+	int saved_errno;
+
+	if (started)
+		*started = 0;
+	if (ftp_read_enabled_status(&ftp_enabled) != 0) {
+		saved_errno = errno ? errno : EIO;
+		logmessage("FTP server",
+			   "cannot determine FTP enable state; refusing startup (errno %d)",
+			   saved_errno);
+		errno = saved_errno;
+		return -1;
+	}
+	return run_ftp_with_enable_state(started, ftp_enabled);
+}
+
 int
 run_ftp(void)
 {
@@ -728,8 +739,9 @@ int
 restart_ftpd(void)
 {
 	int storage_lock, final_presence;
-	int stop_status, mount_status, start_status = 0, restart_status = -1;
+	int stop_status, mount_status = 0, start_status = 0, restart_status = -1;
 	int firewall_status = 0, ftp_enabled, restart_presence, restart_probe_errno;
+	int mount_errno = 0, preflight_status;
 
 	/* Serialize stop/inventory/start with hotplug and safe storage removal. */
 	storage_lock = storage_operation_lock_acquire(file_lock);
@@ -748,6 +760,25 @@ restart_ftpd(void)
 		goto out;
 	}
 
+	/*
+	 * Do not stop a healthy FTP daemon if mounted-storage inventory is
+	 * unavailable. Explicitly disabled FTP needs no storage probe to stop.
+	 */
+	if (ftp_enabled) {
+		errno = 0;
+		mount_status = storage_has_mounted_devices("restarting FTP");
+		mount_errno = errno;
+	}
+	preflight_status = storage_service_restart_preflight_status(
+		0, mount_status, mount_errno);
+	if (preflight_status != 0) {
+		logmessage("FTP server",
+			   "restart cannot verify mounted storage; preserving current daemon (status=%d)",
+			   preflight_status);
+		errno = preflight_status;
+		goto out;
+	}
+
 	stop_status = stop_ftp_locked(&final_presence);
 	if (stop_status != 0) {
 		logmessage("FTP server", "restart aborted because existing daemon did not stop");
@@ -761,15 +792,8 @@ restart_ftpd(void)
 		goto out;
 	}
 
-	errno = 0;
-	mount_status = storage_has_mounted_devices("restarting FTP");
-	if (mount_status < 0) {
-		start_status = errno > 0 ? errno : EIO;
-		logmessage("FTP server",
-			   "restart cannot verify mounted storage; refusing FTP start (status=%d)",
-			   start_status);
-	} else if (mount_status > 0) {
-		start_status = run_ftp();
+	if (mount_status > 0) {
+		start_status = run_ftp_with_enable_state(NULL, ftp_enabled);
 		if (start_status != 0)
 			logmessage("FTP server", "FTP restart failed (status=%d)",
 				   start_status);
@@ -2371,8 +2395,9 @@ out:
 int restart_smbd(void)
 {
 	int storage_lock, samba_status = 0;
-	int stop_status, mount_status, restart_status = -1;
+	int stop_status, mount_status = 0, restart_status = -1;
 	int samba_enabled, wins_enabled;
+	int mount_errno = 0, preflight_status;
 	enum samba_storage_restart_action restart_action;
 
 	/* Keep Samba's stop/inventory/start transaction inside the eject barrier. */
@@ -2402,6 +2427,24 @@ int restart_smbd(void)
 		goto out;
 	}
 
+	/*
+	 * Samba/WINS restart action depends on a complete mount snapshot. Acquire
+	 * it before stopping either daemon so procfs/mount failures preserve the
+	 * last-known-good service state.
+	 */
+	errno = 0;
+	mount_status = storage_has_mounted_devices("restarting Samba");
+	mount_errno = errno;
+	preflight_status = storage_service_restart_preflight_status(
+		0, mount_status, mount_errno);
+	if (preflight_status != 0) {
+		logmessage("Samba Server",
+			   "restart aborted before daemon stop because mounted storage state is unknown (status=%d)",
+			   preflight_status);
+		errno = preflight_status;
+		goto out;
+	}
+
 	stop_status = stop_samba_locked(1);
 	if (stop_status != 0) {
 		logmessage("Samba Server", "restart aborted because existing daemons did not stop");
@@ -2418,11 +2461,6 @@ int restart_smbd(void)
 		goto out;
 #endif
 
-	mount_status = storage_has_mounted_devices("restarting Samba");
-	if (mount_status < 0) {
-		logmessage("Samba Server", "restart aborted because mounted storage state is unknown");
-		goto out;
-	}
 	restart_action = samba_storage_restart_action_for(samba_enabled,
 						  mount_status);
 	if (restart_action == SAMBA_STORAGE_RESTART_ACTION_ABORT) {

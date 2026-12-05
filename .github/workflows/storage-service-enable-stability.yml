@@ -132,7 +132,7 @@ jobs:
               assert compact.index("storage_service_restart_preflight_status(") < compact.index(stop_call)
               assert compact.index("storage_has_mounted_devices(") < compact.index(stop_call)
               assert "if(service_enabled){errno=0;mount_status=storage_has_mounted_devices(" in compact
-              assert compact.index(stop_call) < compact.index(enabled_runner)
+              assert compact.index(stop_call) < compact.index(enabled_runner.replace(" ", ""))
               assert "run_" + ("torrent" if "torrent" in signature else "aria") + "_with_start_state(" not in restart
           for enabled_runner, wrapper_signature, key, service in (
               ("run_torrent_with_enable_state(int *started, int service_enabled)", "run_torrent_with_start_state(int *started)", '"trmd_enable"', '"Transmission"'),

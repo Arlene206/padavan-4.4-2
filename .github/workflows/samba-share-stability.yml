@@ -619,7 +619,9 @@ jobs:
           restart_lock = restart_smbd.index("storage_operation_lock_acquire(file_lock)")
           assert restart_lock < restart_smbd.index("stop_status = stop_samba_locked(1)")
           assert restart_smbd.index("stop_status = stop_samba_locked(1)") < restart_smbd.index('samba_require_daemon_absent("smbd"')
-          assert restart_smbd.index('samba_require_daemon_absent("smbd"') < restart_smbd.index("storage_has_mounted_devices")
+          assert restart_smbd.index("storage_has_mounted_devices") < restart_smbd.index("stop_status = stop_samba_locked(1)")
+          assert restart_smbd.index("stop_status = stop_samba_locked(1)") < restart_smbd.index('samba_require_daemon_absent("smbd"')
+          assert "storage_service_restart_preflight_status(" in restart_smbd
           assert 'samba_require_daemon_absent("nmbd"' in restart_smbd
           assert 'samba_require_daemon_absent("wsdd2"' in restart_smbd
           assert "pids(" not in restart_smbd
@@ -701,7 +703,9 @@ jobs:
           assert "stop_status = stop_samba_locked(1)" in restart_smbd
           assert "if (stop_status != 0)" in restart_smbd
           assert "mount_status = storage_has_mounted_devices" in restart_smbd
-          assert "if (mount_status < 0)" in restart_smbd
+          assert "if (mount_status < 0)" not in restart_smbd
+          assert restart_smbd.index("storage_has_mounted_devices") < restart_smbd.index("stop_samba_locked(1)")
+          assert restart_smbd.index("storage_service_restart_preflight_status(") < restart_smbd.index("stop_samba_locked(1)")
           restart_smbd_compact = "".join(restart_smbd.split())
           assert "samba_storage_restart_action_for(samba_enabled,mount_status)" in restart_smbd_compact
           assert "SAMBA_STORAGE_RESTART_ACTION_ABORT" in restart_smbd

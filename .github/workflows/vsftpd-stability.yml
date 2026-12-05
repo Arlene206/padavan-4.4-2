@@ -444,9 +444,10 @@ jobs:
           assert "rc_wan_nvram_read_int_status(api_result, saved_errno" in enable_reader
           assert "ftp_enable_value_status(read_status, parsed, enabled)" in enable_reader
 
-          run = function_body(source, "run_ftp_with_start_state(")
+          run = function_body(source, "run_ftp_with_enable_state(int *started, int ftp_enabled)")
           assert "if (started)" in run and "*started = 0;" in run
-          assert "ftp_read_enabled_status(&ftp_enabled)" in run
+          assert "ftp_read_enabled_status(&ftp_enabled)" not in run
+          assert "if (!ftp_enabled)" in run
           assert run.index("ftp_read_enabled_status(&ftp_enabled)") < run.index("is_ftp_run()")
           assert 'nvram_match("enable_ftp", "0")' not in run
           failure_gate = run.index("if (write_vsftpd_conf() != 0)")
@@ -459,12 +460,19 @@ jobs:
           assert "errno = 0;" in run
           assert run.count('ftp_rollback_failed_start(start_errno, "start")') == 2
           assert run.index('eval("/sbin/vsftpd")') < run.index('ftp_wait_for_daemon("vsftpd")')
-          run_wrapper = function_body(source, "run_ftp(void)")
-          assert "return run_ftp_with_start_state(NULL);" in run_wrapper
+          run_wrapper = function_body(source, "run_ftp_with_start_state(int *started)")
+          assert "ftp_read_enabled_status(&ftp_enabled)" in run_wrapper
+          assert "return run_ftp_with_enable_state(started, ftp_enabled);" in run_wrapper
+          public_wrapper = function_body(source, "run_ftp(void)")
+          assert "return run_ftp_with_start_state(NULL);" in public_wrapper
 
           restart = function_body(source, "restart_ftpd(void)")
           assert "ftp_read_enabled_status(&ftp_enabled)" in restart
-          assert restart.index("ftp_read_enabled_status(&ftp_enabled)") < restart.index("stop_status = stop_ftp_locked(&final_presence)")
+          assert restart.index("ftp_read_enabled_status(&ftp_enabled)") < restart.index('mount_status = storage_has_mounted_devices("restarting FTP")') < restart.index("stop_status = stop_ftp_locked(&final_presence)")
+          assert "storage_service_restart_preflight_status(" in restart
+          assert "if (ftp_enabled)" in restart
+          assert "run_ftp_with_enable_state(NULL, ftp_enabled)" in restart
+          assert "start_status = run_ftp();" not in restart
           assert "is_run_before = is_ftp_run()" not in restart
           assert "ftp_stop_should_reconcile_firewall(PROCESS_PRESENCE_ABSENT)" in daemon_test
           assert "ftp_stop_should_reconcile_firewall(PROCESS_PRESENCE_RUNNING)" in daemon_test
@@ -491,11 +499,11 @@ jobs:
           assert "ftp_restart_firewall_reconcile_needed(0,PROCESS_PRESENCE_UNKNOWN)" in daemon_test_compact
           assert "stop_status == 0" in daemon_policy
           assert "final_presence == PROCESS_PRESENCE_RUNNING" in daemon_policy
-          assert stop_gate < failed_firewall_gate < failed_firewall_call < failed_status_merge < failed_return < mount_gate
+          assert mount_gate < stop_gate < failed_firewall_gate < failed_firewall_call < failed_status_merge < failed_return
           assert mount_gate < firewall_gate < firewall_call < final_status
           assert "errno = 0;" in restart[mount_gate - 40:mount_gate]
-          assert "start_status = errno > 0 ? errno : EIO;" in restart
-          assert "start_status = run_ftp();" in restart
+          assert "restart cannot verify mounted storage; preserving current daemon" in restart
+          assert "start_status = run_ftp_with_enable_state(NULL, ftp_enabled);" in restart
           assert restart.count("control_ftp_fw()") == 1
           assert "firewall_status = restart_firewall()" in restart
           assert "ftp_enable_value_status(EIO, 1, &enabled)" in daemon_test

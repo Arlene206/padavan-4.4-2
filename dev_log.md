@@ -1,3 +1,12 @@
+## 2026-12-05 UTC — Preflight FTP and Samba mount inventory before daemon restart
+
+- Parent main SHA: `06631bf4e886b8b70a240f7c255de1408392c8ba`; source change is `THIS COMMIT`.
+- FTP and Samba restart paths had one remaining instance of the same last-known-good outage pattern. Both queried mounted-storage inventory only after stopping their daemon(s); a transient /proc/mounts read failure therefore left a healthy service down even though the restart could not safely proceed.
+- `restart_ftpd()` now reads the enabled flag and, when enabled, obtains/validates the mount snapshot before stopping. Explicitly disabled FTP can still be stopped without a storage probe. The checked FTP enable snapshot is passed to `run_ftp_with_enable_state()`, eliminating a second post-stop NVRAM read.
+- `restart_smbd()` now validates the mount snapshot before any stop signals and reuses it for the existing Samba-vs-WINS restart decision. The post-stop process-absence proofs remain after stop.
+- Updated FTP, Samba and storage source-contract workflows to pin preflight-before-stop and snapshot reuse. Storage run #47464856959 on parent `06631bf4e886b8b70a240f7c255de1408392c8ba` passed the GNU89/ASan/UBSan policy test but still failed at the expected runner call because the checker retained a space after the comma; that normalized-source assertion is fixed in this commit.
+- Exact-head FTP/Samba/storage and XY-C1 firmware validation are pending for this production SHA. The previous XY-C1 run #47464556277 was still building at last poll on the earlier production input. Hardware/router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Fix normalized snapshot-wrapper source assertion
 
 - Parent main SHA: `b9cb223d74daff8637bca92db29f705cdfb8ebb1`; correction is `THIS COMMIT`.
