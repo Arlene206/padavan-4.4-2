@@ -1091,6 +1091,7 @@ switch_config_vlan(int first_call)
 	int status;
 #if defined(USE_RT3352_MII)
 	int inic_interface_up;
+	int inic_interface_flags, inic_interface_error;
 	int mlme_radio_rt = 0;
 	int inic_isolation_reset_required = 0;
 #endif
@@ -1248,8 +1249,21 @@ switch_config_vlan(int first_call)
 
 #if defined(USE_RT3352_MII)
 	if (!first_call) {
-		// clear isolation only after the iNIC main port and radio state are known.
-		inic_interface_up = is_interface_up(IFNAME_INIC_MAIN);
+		// Clear isolation only after both the iNIC interface probe and radio state are known.
+		errno = 0;
+		inic_interface_flags = get_interface_flags(IFNAME_INIC_MAIN);
+		inic_interface_error = errno;
+		status = rc_bridge_init_inic_interface_probe_status(
+			inic_interface_flags, inic_interface_error);
+		if (status != 0) {
+			logmessage(LOGNAME,
+				   "cannot determine iNIC main interface state before clearing switch isolation (status=%d)",
+				   status);
+			errno = status;
+			return status;
+		}
+		inic_interface_up = inic_interface_flags >= 0 &&
+			(inic_interface_flags & IFF_UP) != 0;
 		status = inic_interface_up ?
 			lan_nvram_get_int_status("mlme_radio_rt", &mlme_radio_rt) : 0;
 		operation_status = rc_bridge_init_inic_isolation_reset_required(

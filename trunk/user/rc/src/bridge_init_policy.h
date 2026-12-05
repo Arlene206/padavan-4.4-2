@@ -281,6 +281,21 @@ rc_bridge_vlan_topology_restore_wan(int topology_status,
 
 
 /*
+ * An absent optional iNIC is a known-down state. A permission, socket or
+ * other interface-probe failure is UNKNOWN and must block isolation changes.
+ * A failed probe without errno is reported as EIO.
+ */
+static inline int
+rc_bridge_init_inic_interface_probe_status(int probe_result, int probe_errno)
+{
+	if (probe_result >= 0)
+		return 0;
+	if (probe_errno == ENODEV || probe_errno == ENXIO)
+		return 0;
+	return probe_errno > 0 ? probe_errno : EIO;
+}
+
+/*
  * During runtime VLAN reconfiguration, clear the iNIC switch isolation only
  * when the main interface is up and the checked MLME state confirms radio-on.
  * An unreadable radio state must not be collapsed into radio-off.

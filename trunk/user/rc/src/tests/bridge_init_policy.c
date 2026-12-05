@@ -810,6 +810,22 @@ test_inic_isolation_reset_requires_checked_mlme_state(void)
 {
 	int required = 1;
 
+	/* A successful flags query may report either up or down regardless of stale errno. */
+	assert(rc_bridge_init_inic_interface_probe_status(0, EIO) == 0);
+	assert(rc_bridge_init_inic_interface_probe_status(1, EACCES) == 0);
+
+	/* ENODEV/ENXIO mean the optional iNIC is absent, not unknown. */
+	assert(rc_bridge_init_inic_interface_probe_status(-1, ENODEV) == 0);
+	assert(rc_bridge_init_inic_interface_probe_status(-1, ENXIO) == 0);
+
+	/* Other probe failures must not be collapsed into an interface-down result. */
+	assert(rc_bridge_init_inic_interface_probe_status(-1, EACCES) == EACCES);
+	assert(rc_bridge_init_inic_interface_probe_status(-1, EPERM) == EPERM);
+	assert(rc_bridge_init_inic_interface_probe_status(-1, EIO) == EIO);
+	assert(rc_bridge_init_inic_interface_probe_status(-1, 0) == EIO);
+	assert(rc_bridge_init_inic_interface_probe_status(-1, -1) == EIO);
+
+
 	/* An absent/down iNIC interface needs no isolation reset or NVRAM read. */
 	assert(rc_bridge_init_inic_isolation_reset_required(
 		0, EIO, 0, &required) == 0);

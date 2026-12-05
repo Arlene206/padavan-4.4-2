@@ -1,3 +1,11 @@
+## 2026-12-05 — Preserve tri-state iNIC interface probe before clearing switch isolation
+
+- Runtime VLAN reconciliation treated `is_interface_up(IFNAME_INIC_MAIN)` false as confirmed-down. That helper collapses permission/socket/ioctl failures into false; the caller then skipped `mlme_radio_rt` and could clear switch isolation based on an unknown interface state.
+- Replace the boolean probe with checked `get_interface_flags()`: only successful flags or ENODEV/ENXIO optional absence allow continuation; EACCES/EPERM/EIO and errno-less failures block the isolation transition.
+- Add GNU89 policy regressions and source-order checks in the existing LAN bridge initialization workflow. Exact-head validation pending.
+
+---
+
 ## 2026-12-05 — Preserve ifconfig ioctl errno across socket cleanup
 
 - `ifconfig()` returns positive errno values for ioctl failures, and the required LAN bridge bring-up path passes both that status and global errno into its failure normalizer. Its common error exit called `close(sockfd)` without restoring errno, allowing cleanup to mask the original ioctl failure.

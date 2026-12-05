@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Keep unknown iNIC interface state from clearing switch isolation
+
+- `switch_config_vlan()` used `is_interface_up(IFNAME_INIC_MAIN)` to decide whether to read checked MLME state before clearing iNIC isolation. The boolean helper maps EACCES/EIO and other get-flags failures to false, so unknown could become “down” and bypass the radio-state precondition.
+- Replace the lossy call with a direct checked flags probe. Successful results use IFF_UP; ENODEV/ENXIO are treated as expected optional absence; other failures and missing errno (EIO fallback) abort before the isolation-reset decision.
+- Added regression cases in `bridge_init_policy.c` and source-order assertions in `check_bridge_init_waits.py`. Parent main: `e1adc23622f5e20cd5903f57020e64319debebae`; exact Actions pending. The ifconfig matcher correction is committed on e1adc and its rerun is pending.
+
+---
+
 ## 2026-12-05 UTC — Correct ifconfig errno workflow source matcher
 
 - The new `ifconfig()` positive-status errno helper and compiled GNU89/ASan/UBSan cases passed in #47575400907, but the production source-order script failed because it searched for a literal backslash-n before `err:`, not the actual label text.

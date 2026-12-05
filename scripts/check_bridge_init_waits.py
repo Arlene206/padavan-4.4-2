@@ -34,17 +34,31 @@ workflow = read(".github/workflows/lan-bridge-init-waits.yml")
 inic_reset = function_body(lan, "switch_config_vlan(int first_call)")
 assert "get_mlme_radio_rt()" not in inic_reset
 assert 'lan_nvram_get_int_status("mlme_radio_rt", &mlme_radio_rt)' in inic_reset
-assert "rc_bridge_init_inic_isolation_reset_required" in inic_reset
-assert inic_reset.index("is_interface_up(IFNAME_INIC_MAIN)") < inic_reset.index(
-    'lan_nvram_get_int_status("mlme_radio_rt", &mlme_radio_rt)'
-) < inic_reset.index("rc_bridge_init_inic_isolation_reset_required")
+assert "rc_bridge_init_inic_interface_probe_status" in inic_reset
+assert "is_interface_up(IFNAME_INIC_MAIN)" not in inic_reset
+probe_reset = inic_reset.index("errno = 0;")
+probe = inic_reset.index("inic_interface_flags = get_interface_flags(IFNAME_INIC_MAIN);")
+probe_errno = inic_reset.index("inic_interface_error = errno;", probe)
+probe_gate = inic_reset.index("rc_bridge_init_inic_interface_probe_status(", probe)
+probe_failure = inic_reset.index("if (status != 0)", probe_gate)
+probe_return = inic_reset.index("return status;", probe_failure)
+interface_up = inic_reset.index("inic_interface_flags & IFF_UP", probe_return)
+radio_read = inic_reset.index(
+    'lan_nvram_get_int_status("mlme_radio_rt", &mlme_radio_rt)', interface_up
+)
+reset_policy = inic_reset.index("rc_bridge_init_inic_isolation_reset_required", radio_read)
+assert probe_reset < probe < probe_errno < probe_gate < probe_failure < probe_return < interface_up < radio_read < reset_policy
 assert inic_reset.index("if (inic_isolation_reset_required)") < inic_reset.index(
     "phy_isolate_inic(0)"
 )
 assert "return operation_status;" in inic_reset
+assert "probe_errno == ENODEV || probe_errno == ENXIO" in policy
+assert "return probe_errno > 0 ? probe_errno : EIO;" in policy
 assert "radio_read_status != 0" in policy
 for marker in (
     "test_inic_isolation_reset_requires_checked_mlme_state",
+    "rc_bridge_init_inic_interface_probe_status(-1, EACCES) == EACCES",
+    "rc_bridge_init_inic_interface_probe_status(-1, 0) == EIO",
     "rc_bridge_init_inic_isolation_reset_required(\n\t\t1, EIO, 0, &required) == EIO",
     "rc_bridge_init_inic_isolation_reset_required(\n\t\t0, EIO, 0, &required) == 0",
 ):
