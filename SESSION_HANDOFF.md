@@ -1,36 +1,34 @@
-# Current handoff — 2026-12-05 UTC (FTP stop/firewall fail-closed recovery)
+# Current handoff — 2026-12-05 UTC (LAN bridge topology and activation gates)
 
 ## Repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; development branch: `main`.
-- Main before this documentation commit: `21fe6e5d10b346bb7e7224f3c2d5bfc69b1b4df5`.
+- Main before this documentation commit: `dcfb40650924d9074f73fa28d62b2ba218fd3983`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
-- Startup protocol, prior handoff and branch state were recovered at session start. Do not repeat the completed archive/backup audit.
-- No local checkout/compiler was used in this session; Git object writes and repository reads were performed through GitHub. Only Actions results listed below are claimed as test evidence.
+- Startup protocol and prior handoff were restored at session start. Do not repeat the completed startup/backup audit.
+- No local checkout or compiler was available in this session. Source edits were committed through complete Git trees; claim only the exact Actions evidence below.
 
-## Completed source and regression work
+## Completed work this session
 
-- DDNSTO test recovery: `8d1e9f7ee762c735bdf1f890c2b5c71a0450c15c` defaults the optional test mode safely under `set -u`; `489fb2ae61f978f7da9d54ae3ea9c7b5407194ba` isolates the multi-PID fixture's shell state. Exact DDNSTO runs #47516487432 and #47516512745 PASS; process inventory #47516512835 PASS.
-- FRP PID-generation stop regression: production fix `504ff0e003bd0e50e314a64f73e7196939bc0e1a` validates process generation before signalling. Test fixture correction `f1ef3d10ccf1cd0c60c934e1c3061fc25a7b239f`, checker corrections `36050f878c1e08ca6367acd9a241c0dd84c4057c` and `791d89eda93ecd647ac399887dea03f0634e69a7` repaired the persistent counter newline and bound the marker contract to the stop test. Exact FRP run #47516779033 PASS on `791d89e`.
-- VSFTPD stop/firewall gap: `control_ftp_fw()` previously skipped the shared firewall/UPnP refresh when its post-stop process resample was RUNNING or UNKNOWN, yet returned success. Commit `fe7a6a58bae5a4bead3ac3f383387f0eef1000f0` now allows refresh only after positively confirmed ABSENT; RUNNING returns `EBUSY`, UNKNOWN preserves the inventory error (or returns `EIO`), and invalid states fail closed. GNU89 policy tests cover ABSENT/RUNNING/UNKNOWN/invalid values.
-- Exact VSFTPD regression #47517014253 on production SHA `fe7a6a5` PASS. The production change exposed stale source-contract assertions in other workflows; `b042ede52b67b3b26ea12ae9586f648fc4d7797a` synchronized `check_modem_wan_start_status.py`, and `21fe6e5d10b346bb7e7224f3c2d5bfc69b1b4df5` synchronized `check_storage_safe_remove.py`. These are checker-only follow-ups, not further production changes.
-- Exact checks: USB modem #47517125869 PASS; Firewall Startup #47517125875 PASS; Process lifecycle #47517125874 PASS; WAN route #47517125854 PASS; WAN DHCP callback #47517125879 PASS; USB storage hotplug #47517207769 PASS. All are on `b042ede` or current `21fe6e5` as applicable.
+- DDNSTO test recovery: `8d1e9f7ee762c735bdf1f890c2b5c71a0450c15c` handles unset test mode under `set -u`; `489fb2ae61f978f7da9d54ae3ea9c7b5407194ba` isolates the multi-PID fixture. DDNSTO #47516487432/#47516512745 and process inventory #47516512835 PASS.
+- FRP PID-generation stop regression: production fix `504ff0e003bd0e50e314a64f73e7196939bc0e1a`; fixture/checker follow-ups `f1ef3d10ccf1cd0c60c934e1c3061fc25a7b239f`, `36050f878c1e08ca6367acd9a241c0dd84c4057c`, `791d89eda93ecd647ac399887dea03f0634e69a7`. Exact FRP #47516779033 PASS.
+- VSFTPD stop/firewall fix `fe7a6a58bae5a4bead3ac3f383387f0eef1000f0`: firewall/UPnP refresh only follows confirmed ABSENT; RUNNING returns EBUSY, UNKNOWN preserves inventory errno (or EIO). Exact VSFTPD #47517014253 PASS. Checker sync commits `b042ede52b67b3b26ea12ae9586f648fc4d7797a` and `21fe6e5d10b346bb7e7224f3c2d5bfc69b1b4df5`; modem, firewall, process, WAN, DHCP callback and storage checks passed on their recorded exact heads.
+- LAN bridge topology fix `2d295c7e0825a7166cb0ec7ac9e87b3535ae8c54`: track required Ethernet topology operations separately from optional radio/guest work; don't IFUP `br0` if a required prerequisite or the settle wait failed.
+- Found and fixed a second activation bypass in `start_lan()`: it previously brought `br0` back up unconditionally after `init_bridge()` had rejected the topology, then continued DHCP/routes/resolver/IPv6 setup. Commit `27e2bfd51e711c478f37ba3e2fbafec45cf05e02` stores the verified bridge-start permission and block status; `start_lan()` now rejects activation at entry before any LAN IFUP/service side effects.
+- The first LAN workflow for `27e2bfd`, #47518610216, failed only because the source checker still asserted the old boolean gate; the GNU89 bridge policy and wait tests in that run passed. Checker-only correction `dcfb40650924d9074f73fa28d62b2ba218fd3983` now checks the block-status policy and the downstream `start_lan()` guard. Exact LAN bridge workflow #47518713985 PASS on `dcfb406`.
 
-## Validation boundary
+## Exact validation and boundaries
 
-- Exact current-main USB storage hotplug run #47517207769 on `21fe6e5d10b346bb7e7224f3c2d5bfc69b1b4df5` PASS.
-- Exact current-main XY-C1 run #47517207787 completed successfully as HOST-ONLY validation. Its firmware detector passed, but Build XY-C1, TRX verification and artifact upload were SKIPPED. This is not firmware L3 and must not be described as a successful firmware build.
-- XY-C1 run #47517125848 on parent `b042ede` was still IN_PROGRESS at the last poll; it is not an exact-current-main result. Recheck only if relevant; do not transfer its state to `21fe6e5`.
-- Process inventory #47517125874 and WAN/firewall/modem checks above passed on `b042ede`; current-head storage/XY checks passed on `21fe6e5`.
-- Physical-router L4 remains NOT VERIFIED.
+- On product-source SHA `27e2bfd`: Process inventory #47518610303 PASS; NVRAM transaction boundary #47518610097 PASS; WAN route #47518610156 PASS; DNSMasq #47518610142 PASS; Firewall Startup #47518610172 PASS; Samba #47518610235 PASS; IPv6 checked-read #47518610143 PASS; AP/router mode #47518610144 PASS; Process lifecycle #47518610099 PASS.
+- XY-C1 #47518610154 is tied to exact product-source SHA `27e2bfd`. At last poll (2026-12-05 12:14:55Z), host checks had passed and `Build XY-C1` was still IN_PROGRESS; TRX verification and artifact upload were PENDING. Recheck this run before making any L3 claim. `dcfb406` changes checker source only, not firmware inputs.
+- Firmware L3 for the bridge change is NOT VERIFIED until Build, TRX verification and artifact upload all complete successfully. Physical-router L4 remains NOT VERIFIED.
+- The backup ref remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not touch it.
 
 ## Next task
 
-Audit `init_bridge(int is_ap_mode, int *switch_wan_status)` for unsafe bridge exposure after a failed prerequisite. The bridge IFUP is currently gated on the wireless settle wait succeeding, while the function separately accumulates first-error status for earlier operations. Determine, from actual dependency semantics, which operations must block bridge IFUP (for example, bridge creation/address and required port attachment) versus optional radio/guest or marker operations. Do not blanket-gate on all of `bridge_status`; that would conflate optional/degraded features with wired-LAN prerequisites. Add a focused pure policy regression and an exact source-order contract only after a concrete fail-open path is established. The aggregate switch/WAN readiness fix and guest-AP rollback have already been implemented; do not reopen them without new evidence.
-
-## Exact first action for the next GPT
-
-Fetch live `main` and the frozen backup ref, then inspect the exact-head handoff-documentation Actions triggered by this checkpoint. Continue the scoped `init_bridge()` prerequisite audit from `net_lan.c`, `bridge_init_policy.h`, `tests/bridge_init_policy.c` and the existing Process/LAN bridge workflow contracts. Keep backup read-only. Any source change must use one complete tree and single-parent commit, then `update_ref(force:false, expected_sha=current_main)`; verify Actions by exact SHA.
+1. First poll XY-C1 run #47518610154 on `27e2bfd`; report its actual Build/TRX/artifact state without transferring status to unrelated SHAs.
+2. Continue the P1 process-lifecycle inventory with one caller-backed slice: inspect the exact callers of legacy `find_pid_by_name()` / `pids()` using the current source inventory and select only a caller that can treat UNKNOWN as ABSENT or otherwise lose an error. Do not globally change the legacy Boolean compatibility contract (UNKNOWN currently maps conservatively to true). Add focused regression coverage and exact-source workflow assertions for any confirmed defect.
+3. Keep main-only atomic commits: full blob set → one tree → one commit → update ref with `force:false` and `expected_sha`; verify Actions by exact SHA. No force-push and no backup modifications.
 
 
 ---

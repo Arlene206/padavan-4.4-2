@@ -1,3 +1,15 @@
+## 2026-12-05 UTC — Keep LAN bridge down after incomplete topology and gate downstream LAN services
+
+- Confirmed a fail-open in `init_bridge()`: required Ethernet topology setup and optional radio/guest initialization shared one aggregate status, while the bridge IFUP decision only checked the wireless settle wait. Commit `2d295c7e0825a7166cb0ec7ac9e87b3535ae8c54` introduced a separate first-error status for the required bridge/interface/VLAN/port operations; optional radio/guest failures remain outside that gate.
+- Follow-up inspection found the direct IFUP gate was not sufficient: `start_lan()` independently re-enabled `IFNAME_BR` and proceeded with DHCP, routes, resolver and IPv6 setup. Commit `27e2bfd51e711c478f37ba3e2fbafec45cf05e02` persists bridge-start permission from `init_bridge()` and rejects `start_lan()` before any side effects when required topology or settle wait failed.
+- Added pure block-status coverage for positive/negative required-setup and wait errors, and source-order contracts proving the `start_lan()` guard precedes LAN IFUP.
+- The first exact LAN workflow #47518610216 on `27e2bfd` failed solely on stale checker assertions; its GNU89 bridge-policy and wait regressions passed. Checker-only commit `dcfb40650924d9074f73fa28d62b2ba218fd3983` aligned the source-order and policy assertions. Exact LAN bridge workflow #47518713985 on `dcfb406` PASS.
+- Related exact checks on `27e2bfd`: Process inventory #47518610303, NVRAM #47518610097, WAN route #47518610156, DNSMasq #47518610142, Firewall Startup #47518610172, Samba #47518610235, IPv6 #47518610143, AP/router #47518610144 and Process lifecycle #47518610099 PASS.
+- XY-C1 #47518610154 on `27e2bfd` was still at Build XY-C1 (IN_PROGRESS) at last poll; TRX/artifact pending. No firmware L3 claim until all three pass. Physical-router L4 remains NOT VERIFIED.
+- Next: poll the exact XY-C1 run, then inspect actual legacy process-API callers for one concrete UNKNOWN-as-ABSENT or error-loss path. Do not globally change the legacy `pids()` Boolean compatibility contract.
+
+---
+
 ## 2026-12-05 UTC — Close FTP stop/firewall fail-closed gap and synchronize lifecycle contracts
 
 - DDNSTO regression fixture recovery: default unset TEST_MODE in mocked-signal shims to remain safe under set -u, then isolate the multi-PID counter fixture in its own subshell. Exact DDNSTO #47516487432/#47516512745 and process inventory #47516512835 passed.
