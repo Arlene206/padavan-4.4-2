@@ -1183,9 +1183,10 @@ jobs:
           assert startup_source.index(wan_proto_gate) < startup_source.index("is_need_tcp_mss_wan(")
           assert "wan_proto = get_wan_proto(unit);" not in startup_source
           assert "test_wan_protocol_status_preserves_backend_failures" in firewall_nvram_test
-          wan_ifname_gate = 'status = get_wan_unit_value_copy_status(unit, "ifname_t", wan_if, sizeof(wan_if));'
-          assert wan_ifname_gate in startup_source
-          assert startup_source.index(wan_ifname_gate) < startup_source.index("if (wan_if[0])")
+          startup_source_compact = "".join(startup_source.split())
+          wan_ifname_gate = 'status=get_wan_unit_value_copy_status(unit,"ifname_t",wan_if,sizeof(wan_if));'
+          assert wan_ifname_gate in startup_source_compact
+          assert startup_source_compact.index(wan_ifname_gate) < startup_source_compact.index("if(wan_if[0])")
           assert 'get_wan_unit_value(unit, "ifname_t")' not in startup_source
           pppoe_man_gate = 'status = get_wan_unit_value_int_status(unit, "pppoe_man", &pppoe_man);'
           pppoe_man_policy = "status = firewall_nvram_pppoe_man_status("

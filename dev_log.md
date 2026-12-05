@@ -1,3 +1,12 @@
+## 2026-12-05 UTC — Normalize firewall checked-ifname source guard
+
+- Parent main SHA: `bffbd178634ba1ad1e97c3a8fd00f98ffc3754d9`.
+- Exact-head Firewall Startup #47474329812 on `bffbd178634ba1ad1e97c3a8fd00f98ffc3754d9` failed only in the newly added source-text integration assertion: it expected a single-line `get_wan_unit_value_copy_status()` call, while the production call is intentionally line-wrapped. The checked-copy C source and WAN route regression were not the failing part.
+- Updated the workflow guard to normalize source whitespace before asserting the checked `ifname_t` getter and its ordering before the fallback. This is a checker-only correction; production behavior and regression coverage are unchanged.
+- Exact WAN route #47474329695 PASS and AI handoff #47474329564 PASS on bff. XY-C1 #47474329889 was in pre-build setup at last poll, with Build/TRX/artifact pending. This checker correction requires a fresh exact-head Firewall Startup run; hardware/router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Fail closed on unreadable runtime WAN interface in firewall setup
 
 - Parent main SHA: `1a4a006cf1ad22d391e83c668bed49e13560330b`.

@@ -26,7 +26,7 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 - bf68 XY-C1 #47473102681: pending at Build when last polled; no L3 claim.
 - WAN-protocol guard: exact Firewall Startup #47473880948 PASS on `34bb4f260b52d299d8de8b8a8c194bdc4f0d78a8`; AI handoff #47473880963 PASS; XY-C1 #47473881003 was in Build at last poll, TRX/artifact pending.
 - PPPoE manual-interface selector: exact Firewall Startup #47474105869 PASS and WAN route #47474105913 PASS on `1a4a006cf1ad22d391e83c668bed49e13560330b`; XY-C1 #47474105924 remains in Build, TRX/artifact pending.
-- Runtime `ifname_t` checked-copy follow-up: this commit requires fresh exact Firewall Startup, WAN route and XY-C1 Build/TRX/artifact checks; no result may be inferred from the predecessor SHA.
+- Runtime `ifname_t` checked-copy follow-up: WAN route #47474329695 PASS on bff; Firewall Startup #47474329812 failed only on a line-format-sensitive source assertion and is corrected by this checker-only follow-up. AI handoff #47474329564 PASS. XY-C1 #47474329889 pending Build/TRX/artifact.
 - Exact current-head other Actions: router NVRAM, crond, PID1 mdev, 802.1x, USB modem, DNSMasq, MiniUPnP select/NFQUEUE/UDP, AP/router, HTTPD, WAN DHCP, firewall startup, WAN route, process lifecycle and workflow-size checks reported success in the latest poll. Process inventory, NVRAM transaction audit and USB storage were still running at the latest poll.
 - Hardware/router wireless L4 remains NOT VERIFIED.
 
@@ -36,7 +36,7 @@ Every session MUST perform a handoff checkpoint before ending. A relevant exact-
 
 ## Exact first action for the next GPT
 
-Fetch live main and poll exact Firewall Startup, WAN route and XY-C1 Firmware Validation runs for the newest source commit. Confirm all three WAN selector regressions and integration guards pass; for L3 require Build XY-C1, TRX verification and artifact upload all to succeed. Then continue a new caller-backed P1 network/router issue rather than re-auditing completed EEPROM or AliDNS work. Keep the backup branch read-only and hardware/router L4 marked NOT VERIFIED.
+Fetch live main and poll the exact Firewall Startup rerun for this whitespace-normalized source guard, plus the latest XY-C1 build. WAN route and AI handoff already passed on bff; for L3 require Build XY-C1, TRX verification and artifact upload on the same current SHA. Then continue a new caller-backed P1 network/router issue rather than re-auditing completed EEPROM or AliDNS work. Keep the backup branch read-only and hardware/router L4 marked NOT VERIFIED.
 
 ## Historical note
 
