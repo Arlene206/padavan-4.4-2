@@ -173,7 +173,7 @@ kill() {
 	printf '%s\n' "$*" >> "$TEST_LOG"
 	ddnsto_test_signal_name="${1#-}"
 	ddnsto_test_signal_pid="$2"
-	case "$TEST_MODE:$ddnsto_test_signal_name" in
+	case "${TEST_MODE:-unused}:$ddnsto_test_signal_name" in
 		graceful:TERM|nonzero-graceful:TERM)
 			ddnsto_test_real_signal TERM "$ddnsto_test_signal_pid"
 			echo stopped > "$TEST_STATE"
@@ -197,7 +197,7 @@ kill() {
 			;;
 		*) ddnsto_test_real_signal "$ddnsto_test_signal_name" "$ddnsto_test_signal_pid" ;;
 	esac
-	[ "$TEST_MODE" != nonzero-graceful ] || return 29
+	[ "${TEST_MODE:-unused}" != nonzero-graceful ] || return 29
 	return 0
 }
 
