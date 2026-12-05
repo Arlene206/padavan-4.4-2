@@ -257,8 +257,8 @@ rollback = body(source, "static int\nopenvpn_start_rollback_failed(")
 assert "client_secret_created" in rollback
 assert "process_state == PROCESS_PRESENCE_ABSENT" in rollback
 assert "openvpn_client_secret_remove(CLIENT_ROOT_DIR \"/secret\")" in rollback
-assert "openvpn_client_secret_remove_if_stopped(\"configuration\")" in start_client
-assert "openvpn_client_secret_remove_if_stopped(\"callback preparation\")" in start_client
+assert "openvpn_client_secret_remove_if_stopped(\"configuration\")" in client_start
+assert "openvpn_client_secret_remove_if_stopped(\"callback preparation\")" in client_start
 
 client_stop = body(source, "int\nstop_openvpn_client(void)")
 ordered(client_stop, [
