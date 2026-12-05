@@ -4,23 +4,23 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main parent before the current 5 GHz scalar slice: `54d8f7124d8f57e8ad53893a59c3149115a4a3ac`.
+- Main parent before this IGMP selector slice: `672b768860fa0180dd38815ce763e9bf1275f534`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- The checked Ralink snapshot includes PHY chains, BeaconPeriod, DTIM, TxPreamble, RTS/Frag thresholds, TxBurst/PktAggregate, conditional BGProtection, APSDCapable, HT_RDG, Greenfield HT_OpMode, HT_MpduDensity, HT_AutoBA, HT_BAWinSize, HT/VHT STBC/LDPC, GreenAP, 5 GHz band steering, and now 5 GHz MU-MIMO. The current source slice keeps both new fields behind the supported 7615/7915 compile guard and the `is_aband` runtime guard.
-- Previous Ralink production-source SHA `2d18b1826cf56f6ee1845b8c3b1127a38917f88a` had Ralink regression #47457783216 PASS and AI docs #47457783227 PASS; its XY-C1 run #47457783219 was still at Build XY-C1 with TRX/artifact pending before this newer production-source push. The source and handoff checker descendant `229e57568714456a1a6aebbe4a72ee646a05371e` passed Ralink #47457974291 and AI docs #47457974282; the later handoff-only commit `54d8f7124d8f57e8ad53893a59c3149115a4a3ac` only clarified those references.
-- This source commit is being created on top of `54d8f7124d8f57e8ad53893a59c3149115a4a3ac`; exact-head Ralink, AI docs and XY-C1 runs must be checked after the push. The previous XY-C1 run may be superseded/cancelled by the new production source SHA; only the final current-source SHA can establish L3.
+- The checked Ralink snapshot includes PHY chains, BeaconPeriod, DTIM, TxPreamble, RTS/Frag thresholds, TxBurst/PktAggregate, conditional BGProtection, APSDCapable, HT_RDG, Greenfield HT_OpMode, HT_MpduDensity, HT_AutoBA, HT_BAWinSize, HT/VHT STBC/LDPC, GreenAP, 5 GHz band steering/MU-MIMO, and internal IGMP snooping. IGMP snapshot reads use the same compile-time `USE_IGMP_SNOOP || USE_RT3352_MII` gate as its generator output and retain selected-band `wl_/rt_` key selection.
+- Prior exact-head host checks on `229e57568714456a1a6aebbe4a72ee646a05371e` passed Ralink #47457974291 and AI docs #47457974282. The 5 GHz MU-MIMO source commit `672b768860fa0180dd38815ce763e9bf1275f534` had its Ralink/AI/XY-C1 runs queued when superseded by this further source slice; its XY run may be cancelled by the newer push.
+- Exact-head Ralink regression, AI handoff docs and XY-C1 firmware build must be checked for this new source SHA after push. Only the latest unchanged production-source SHA with Build, TRX and artifact all successful qualifies for L3.
 - Hardware/router L4 remains NOT VERIFIED; no physical-device behavior is claimed.
 
 ## Active task
 
-Migrated the 5 GHz `mumimo` flag from `nvram_wlan_get_int(1, "mumimo")` into the same checked transaction as the other 5 GHz controls. Missing/empty defaults to 0, all non-zero integers normalize to 1, and the three driver outputs preserve the previous mapping (MUTxRx=1, MuMimoDl=1, MuMimoUl=0 when enabled; all zero otherwise). The supported 7615/7915 compile gate and `is_aband` runtime gate are retained. The 5 GHz `band_steering` transaction conversion remains in place. Next inspect the remaining direct WLAN getters and confirm exact gate, conversion and later use before migrating.
+Migrated the internal IGMP snooping selector `IgmpSnEnable` from a direct getter to the same checked NVRAM transaction used for Ralink config generation. The read remains compiled only for `USE_IGMP_SNOOP` or `USE_RT3352_MII`, selects `wl_IgmpSnEnable` or `rt_IgmpSnEnable` by band, defaults missing/empty values to 0, and normalizes non-zero to 1. The generator consumes the snapshot; when the compile gate is absent the zero-initialized snapshot preserves the legacy output of 0. The 5 GHz band steering and MU-MIMO conversions remain in the same supported-chip scope. Next inspect the remaining direct WLAN getters and preserve their exact legacy conversion/gating semantics.
 
 ## Exact next actions
 
-1. Verify exact-head Ralink and AI handoff Actions for this source commit, including GNU89 sanitizer tests and production source contracts.
+1. Verify exact-head Ralink and AI handoff Actions for this source commit, including GNU89 sanitizer tests and source-contract checks.
 2. Verify the newest exact-source XY-C1 Build, TRX verification and artifact upload all pass on one identical SHA before claiming L3.
-3. Continue the Ralink scalar audit without changing the 2.4 GHz/5 GHz behavior or conflating physical hardware validation.
-4. Preserve the frozen backup and use complete-tree atomic commits with expected-SHA non-force main updates; keep hardware/router L4 NOT VERIFIED.
+3. Continue the Ralink scalar audit; defer HT_EXTCHA until its distinct channel/regulatory policy can be handled without changing 2.4/5 GHz behavior.
+4. Preserve the frozen backup and use complete-tree atomic commits with expected-SHA non-force main updates. Hardware/router L4 remains NOT VERIFIED.
 
 ## Historical note
 

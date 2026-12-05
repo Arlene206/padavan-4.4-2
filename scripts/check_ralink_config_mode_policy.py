@@ -132,6 +132,9 @@ def main() -> None:
     assert "auth_snapshot.vht_ldpc" in generator_compact
     assert "auth_snapshot.flag_greenap" in generator_compact
     assert "auth_snapshot.band_steering" in generator_compact
+    assert "auth_snapshot.igmp_sn_enable" in generator_compact
+    assert "i_val=auth_snapshot.igmp_sn_enable" in generator_compact
+    assert 'nvram_wlan_get_int(is_aband,"IgmpSnEnable")' not in generator_compact
     assert "auth_snapshot.mumimo" in generator_compact
     assert generator_compact.count("auth_snapshot.mumimo") == 2
     assert 'nvram_wlan_get_int(1,"mumimo")' not in generator_compact
@@ -279,10 +282,20 @@ def main() -> None:
     assert scalar_read in auth_snapshot_compact
     assert scalar_resolve in auth_snapshot_compact
     assert "test_nonzero_flag_resolve_preserves_legacy_truthiness" in test
+    igmp_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_IgmpSnEnable":"rt_IgmpSnEnable",0,&snapshot->igmp_sn_enable)'
+    igmp_resolve = "ralink_config_nonzero_flag_resolve(snapshot->igmp_sn_enable,&snapshot->igmp_sn_enable)"
     mumimo_read = 'ralink_config_snapshot_int_default(&transaction,"wl_mumimo",0,&snapshot->mumimo)'
     mumimo_resolve = "ralink_config_nonzero_flag_resolve(snapshot->mumimo,&snapshot->mumimo)"
     band_steering_read = 'ralink_config_snapshot_int_default(&transaction,"wl_band_steering",0,&snapshot->band_steering)'
     band_steering_resolve = "ralink_config_nonzero_flag_resolve(snapshot->band_steering,&snapshot->band_steering)"
+    assert igmp_read in auth_snapshot_compact
+    assert igmp_resolve in auth_snapshot_compact
+    igmp_guard = "#if defined(USE_IGMP_SNOOP) || defined(USE_RT3352_MII)"
+    assert igmp_guard in auth_snapshot
+    igmp_block = auth_snapshot.split(igmp_guard, 1)[1].split("#endif", 1)[0]
+    igmp_block_compact = "".join(igmp_block.split())
+    assert "if(status==0)status=" + igmp_read in igmp_block_compact
+    assert "if(status==0)status=" + igmp_resolve in igmp_block_compact
     assert mumimo_read in auth_snapshot_compact
     assert mumimo_resolve in auth_snapshot_compact
     assert band_steering_read in auth_snapshot_compact

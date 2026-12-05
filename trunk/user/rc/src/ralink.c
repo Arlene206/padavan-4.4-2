@@ -728,6 +728,7 @@ typedef struct {
 	int ht_ldpc;
 	int vht_ldpc;
 	int flag_greenap;
+	int igmp_sn_enable;
 	int mumimo;
 	int band_steering;
 	int ht_amsdu;
@@ -1372,6 +1373,15 @@ ralink_config_auth_snapshot_status(int is_aband,
 	if (status == 0 && is_aband)
 		status = ralink_config_nonzero_flag_resolve(
 			snapshot->band_steering, &snapshot->band_steering);
+#endif
+#if defined(USE_IGMP_SNOOP) || defined(USE_RT3352_MII)
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_IgmpSnEnable" : "rt_IgmpSnEnable",
+			0, &snapshot->igmp_sn_enable);
+	if (status == 0)
+		status = ralink_config_nonzero_flag_resolve(
+			snapshot->igmp_sn_enable, &snapshot->igmp_sn_enable);
 #endif
 	if (status == 0)
 		status = ralink_config_snapshot_int_default(
@@ -2635,12 +2645,8 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	//RadioOn
 	fprintf(fp, "RadioOn=%d\n", 1);
 
-	// IgmpSnEnable (internal IGMP Snooping)
-	i_val = 0;
-#if defined(USE_IGMP_SNOOP) || defined(USE_RT3352_MII)
-	i_val = nvram_wlan_get_int(is_aband, "IgmpSnEnable");
-	if (i_val) i_val = 1;
-#endif
+	// IgmpSnEnable (internal IGMP Snooping; checked snapshot)
+	i_val = auth_snapshot.igmp_sn_enable;
 	fprintf(fp, "IgmpSnEnable=%d;%d\n", i_val, i_val);
 
 	i_mphy = calc_mcast_tx_mode(nvram_wlan_get_int(is_aband, "mrate"), is_aband, &i_mmcs);

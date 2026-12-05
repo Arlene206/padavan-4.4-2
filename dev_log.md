@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Snapshot Ralink internal IGMP snooping selector
+
+- Parent main SHA: `672b768860fa0180dd38815ce763e9bf1275f534`.
+- The generator previously initialized `IgmpSnEnable` to 0, then under `USE_IGMP_SNOOP || USE_RT3352_MII` performed an unchecked selected-band integer read and normalized every non-zero value to 1. When neither compile option was present, serialization remained 0.
+- Added the selected-band `wl_IgmpSnEnable/rt_IgmpSnEnable` transaction read with default 0 and the established non-zero resolver under the identical compile-time gate. The output now consumes the checked snapshot; if the feature gate is absent, the zeroed snapshot preserves the old default.
+- Extended the source contract to pin the exact band-key selection, default, resolver, compile guard, snapshot output and removal of the direct getter. Existing GNU89 nonzero policy tests cover the legacy normalization behavior.
+- Exact-head Ralink, AI handoff and XY-C1 Actions are pending at commit creation. Hardware MIPS/router validation remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Snapshot 5 GHz MU-MIMO selector transactionally
 
 - Parent main SHA: `54d8f7124d8f57e8ad53893a59c3149115a4a3ac`.
