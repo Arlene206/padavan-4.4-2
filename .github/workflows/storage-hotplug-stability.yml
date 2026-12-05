@@ -1200,6 +1200,7 @@ jobs:
 
 
           hotplug = (rc_dir / "hotplug_stor.c").read_text()
+          hotplug_notify_test = (rc_dir / "tests/storage_hotplug_notify_policy.c").read_text()
           probe = (rc_dir / "storage_partition_probe.h").read_text()
           libdisk_dir = Path("trunk/user/libdisk/src")
           dev_info = (libdisk_dir / "dev_info.c").read_text()
@@ -1829,6 +1830,17 @@ jobs:
               assert "return storage_hotplug_completion_status(" in body
               assert "notification_status);" in body
               assert 'queue_storage_hotplug_notification(device_name, "on_hotplug_mass_storage")' in body
+
+          notify_once = function_body(hotplug, "storage_hotplug_notify_once(")
+          notify_retry = function_body(hotplug, "storage_hotplug_schedule_retry(")
+          notify_queue = function_body(hotplug, "queue_storage_hotplug_notification(")
+          assert "notify_rc_status(event_name)" in notify_once
+          assert "rc_notify_schedule_deferred_hotplug_retry(event_name)" in notify_retry
+          assert "storage_hotplug_notify_with_retry" in notify_queue
+          assert "result.retry_attempted" in notify_queue
+          assert "result.retry_status == 0" in notify_queue
+          assert "test_transient_queue_failure_is_retried_once" in hotplug_notify_test
+          assert "test_retry_failure_is_reported" in hotplug_notify_test
 
           check_root = function_body(hotplug, "check_root_partition(")
           assert check_root.index("storage_disk_name_is_valid") < check_root.index("fopen(PROC_PARTITIONS_FILE")

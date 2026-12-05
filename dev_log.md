@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Retry transient storage hotplug notification failures
+
+- Confirmed a recovery gap: generated `/etc/mdev.conf` invokes `mdev_sd`/`mdev_mmc` as BusyBox mdev command handlers, but BusyBox's `system(command)` path does not propagate a configured helper's nonzero exit status. Therefore returning failure from the storage helper does not make mdev retry a lost PID 1 notification.
+- Storage hotplug performed only one `notify_rc_status()` attempt even though RC exposes `rc_notify_schedule_deferred_hotplug_retry()` for short-lived event handlers. A transient queue failure could leave a successfully mounted disk unannounced, or a removed disk's mounts/swap unprocessed.
+- Added one bounded retry through the existing RC helper for both plug and unplug notifications. PID 1 callers retain alarm-backed retry semantics; short-lived mdev handlers get one additional queue attempt. Persistent failure still returns nonzero and logs both attempts.
+- Extended the gnu89 ASan/UBSan policy test with callback-count, event-preservation, retry-success, retry-failure and invalid-input cases; added a CI source contract proving the production wrapper uses both tested callbacks. Exact-head storage Actions required.
+- Parent main: `ca3e98c29ce3e502894f428567414fc7366aa6f7`; no filesystem mount/eject semantics changed.
+
 ## 2026-12-05 UTC — Validate the lock-scoped ZeroTier restart from storage checks
 
 - USB storage hotplug run #47535597685 on `ec96288b1f03b37470b48d986419c348eb06081c` failed only in `scripts/check_storage_safe_remove.py`: its C source contract still expected `restart_zerotier()` to call `stop_zerotier()` and `start_zerotier()` separately. The C wrapper correctly delegates to `/usr/bin/zerotier.sh restart` so the complete selector/stop/optional-start operation remains under one flock.

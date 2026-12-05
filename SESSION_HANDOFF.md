@@ -1,29 +1,28 @@
-# Current handoff — 2026-12-05 UTC (storage checker: ZeroTier lock-scoped restart)
+# Current handoff — 2026-12-05 UTC (storage notification retry)
 
 ## Repository state
 
-- Parent main: `82cb1e6f7d0c1d24aad7a6a7457a725edeed4617`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
-- PID 1 notification workflow #47536820074 PASS on exact main SHA 82cb1e6. Its ZeroTier restart branch now recognizes the C wrapper's deliberate delegation to the lock-owning shell transaction.
-- USB storage #47535597685 on ec962 failed only because its checker still expected a C-level split stop/start. Current storage-checker-only commit updates that contract to assert checked selector → stop → disabled gate → optional start inside the FD-9 flock and checks the existing failure regression. Exact new-head USB storage run is required.
-- Process identity source fix `8118933795e185017cc58a12a822aac401709715`: same-PID exec changes between `/proc/PID/cmdline` reads now fail closed with UNKNOWN/EAGAIN. Exact Process lifecycle #47536397337 and Process inventory #47536397281 PASS; NVRAM audit #47536397300 PASS on 8118933.
-- XY-C1 #47536397383 on exact source SHA 8118933 remains IN_PROGRESS: production-input detector PASS, Build running, TRX verification and artifact upload pending. No L3 claim.
-- SSH dual-backend implementation `ec96288b1f03b37470b48d986419c348eb06081c`: dedicated SSH rollback #47535597438 PASS; Process umbrella #47535895339 PASS after source-check synchronization. ZeroTier lifecycle exact-head #47534696995 on fd80 PASS.
+- Parent main: `ca3e98c29ce3e502894f428567414fc7366aa6f7`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
+- On exact ca3e98: USB storage hotplug #47536984881 PASS; AI contract #47536984869 PASS; MiniUPnP NFQUEUE #47536984907, select #47536984882, UDP #47536984959 PASS; 802.1x #47536984884 PASS. XY-C1 #47536984868 is checker-only and correctly skips firmware build.
+- Process identity source SHA `8118933795e185017cc58a12a822aac401709715`: Process lifecycle #47536397337, Process inventory #47536397281 and NVRAM #47536397300 PASS. XY-C1 #47536397383 on this source SHA was still IN_PROGRESS at last poll; detector PASS, Build active, TRX verification and artifact upload pending. Firmware L3 not verified.
+- SSH dual-backend source fix `ec96288b1f03b37470b48d986419c348eb06081c` remains validated by dedicated SSH rollback and Process umbrella after checker sync. ZeroTier lifecycle exact-head #47534696995 on fd80 PASS. PID 1 ZeroTier restart checker #47536820074 on 82cb PASS; storage checker follow-up in ca3.
 
-## Active checker synchronization
+## Active storage hotplug notification retry
 
-- The storage checker now verifies `restart_zerotier()` returns the shell command `zerotier.sh restart`, then inspects the shell action to ensure selector-read error preservation, stop error propagation, no start while disabled, exactly one start after successful stop, and operation-wide flock / FD-9 release.
-- The checker also verifies regression coverage for selector, stop and start failures. This is test-contract alignment only; no storage or ZeroTier product source changed.
+- Generated mdev configuration invokes storage helpers as BusyBox mdev command handlers. BusyBox's configured command execution uses `system(command)` but does not propagate the helper's nonzero exit status; therefore relying on that return status does not trigger an automatic mdev retry.
+- Storage hotplug now invokes the existing `rc_notify_schedule_deferred_hotplug_retry()` helper once when the initial queue call fails, for both `on_hotplug_mass_storage` and `on_unplug_mass_storage`. The policy reports the primary/retry statuses and does not retry a successful first attempt.
+- Callback-based gnu89 + ASan/UBSan regressions verify no-retry success, exactly one transient retry, persistent failure propagation, event-name preservation, and invalid-argument rejection. The storage workflow has a source contract for the callbacks. No mount/eject policy changed.
 
 ## First actions for next session
 
-1. Verify this commit is live on main; inspect the exact-head USB storage hotplug run and fix any new static/test failure from its first failing step.
-2. Re-poll XY-C1 #47536397383 for exact production SHA 8118933795e185017cc58a12a822aac401709715. L3 requires Build, TRX verification and artifact upload PASS on that same SHA.
-3. Continue a distinct caller-backed reliability issue while independent Actions run; preserve the frozen backup.
+1. Verify this commit is live on main; inspect exact-head Storage hotplug workflow and compile/test steps. Diagnose any failing step from its logs.
+2. Recheck XY-C1 #47536397383 on production-source SHA 8118933795e185017cc58a12a822aac401709715; L3 requires Build, TRX verification and artifact upload all PASS on that exact SHA.
+3. Continue another caller-backed service-lifecycle or storage defect; do not repeat completed audits.
 
-## Commit discipline and limits
+## Commit discipline
 
-- Complete blobs → one tree → one commit → fast-forward `main` with `force:false` and `expected_sha`; no force-push, branches or PRs.
-- PENDING is not PASS. Firmware L3 is exact-SHA-specific; physical-router L4 remains NOT VERIFIED.
+- Complete blobs → one tree → one commit → fast-forward `main` with `force:false` and `expected_sha`. No force push, branches or PRs.
+- PENDING is not PASS. Physical-router L4 remains NOT VERIFIED.
 
 
 ---

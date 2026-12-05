@@ -38,18 +38,49 @@
 #include "storage_hotplug_notify_policy.h"
 
 static int
+storage_hotplug_notify_once(const char *event_name, void *context)
+{
+	(void)context;
+	errno = 0;
+	return notify_rc_status(event_name);
+}
+
+
+static int
+storage_hotplug_schedule_retry(const char *event_name, void *context)
+{
+	(void)context;
+	errno = 0;
+	return rc_notify_schedule_deferred_hotplug_retry(event_name);
+}
+
+
+static int
 queue_storage_hotplug_notification(const char *device_name, const char *event_name)
 {
+	storage_hotplug_notification_result_t result;
 	int status, saved_errno;
 
-	errno = 0;
-	status = notify_rc_status(event_name);
-	if (status != 0) {
-		saved_errno = errno ? errno : EIO;
-		logmessage("Storage", "cannot queue %s notification for %s (status %d, errno %d)",
-			   event_name, device_name ? device_name : "(unknown)",
-			   status, saved_errno);
-		errno = saved_errno;
+	result.initial_status = 0;
+	result.retry_status = 0;
+	result.retry_attempted = 0;
+	status = storage_hotplug_notify_with_retry(
+		event_name, storage_hotplug_notify_once,
+		storage_hotplug_schedule_retry, NULL, &result);
+	if (result.retry_attempted) {
+		if (result.retry_status == 0) {
+			logmessage("Storage",
+				   "initial %s notification queue failed for %s (status %d); deferred retry accepted",
+				   event_name, device_name ? device_name : "(unknown)",
+				   result.initial_status);
+		} else {
+			saved_errno = errno ? errno : EIO;
+			logmessage("Storage",
+				   "cannot queue %s notification for %s (initial status %d, retry status %d, errno %d)",
+				   event_name, device_name ? device_name : "(unknown)",
+				   result.initial_status, result.retry_status, saved_errno);
+			errno = saved_errno;
+		}
 	}
 
 	return status;
