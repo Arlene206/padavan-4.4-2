@@ -431,20 +431,18 @@ rm -f "$TEST_PROC_START_TIME_FILE.12345"
 echo "DDNSTO PID reuse between process snapshots is not signalled: PASS"
 
 # Signal snapshot parsing must preserve every PID/start-time pair.
-ddnsto_process_state() {
-	ddnsto_process_pids='12345 12346'
-	ddnsto_process_snapshot='12345 100 12346 200'
-	return 0
-}
 : > "$TEST_LOG"
-ddnsto_signal_validated_processes TERM || fail "multi-PID snapshot was rejected"
+if (
+	ddnsto_process_state() {
+		ddnsto_process_pids='12345 12346'
+		ddnsto_process_snapshot='12345 100 12346 200'
+		return 0
+	}
+	ddnsto_signal_validated_processes TERM
+); then :; else fail "multi-PID snapshot was rejected"; fi
 [ "$(cat "$TEST_LOG")" = "$(printf '%s\n' '-TERM 12345' '-TERM 12346')" ] ||
 	fail "multi-PID signal snapshot did not preserve both PID/start-time pairs"
 echo "DDNSTO multi-PID snapshot parsing preserves both targets: PASS"
-# Restore the full production helper set after the isolated parser-only stub.
-. "$TEST_HELPERS"
-ddnsto_lifecycle_lock_path() { printf '%s\\n' "$LOCK_FILE"; }
-
 # Process inventory errors and malformed PID lists are UNKNOWN, never ABSENT.
 for unknown_state in error malformed empty-success inconsistent; do
 	: > "$TEST_LOG"
