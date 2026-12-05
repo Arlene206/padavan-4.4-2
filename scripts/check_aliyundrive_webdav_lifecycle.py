@@ -465,6 +465,16 @@ require('return eval("/usr/bin/aliyundrive-webdav.sh","stop");' in stop_aldriver
         "int stop_aldriver(void);" in rc_header,
         "RC service wrapper must propagate checked stop status through restart, public declaration and shutdown aggregate")
 
+boot_start = services.index("start_services_once(int is_ap_mode)")
+boot_end = services.index("\nint\nstop_services(int stopall)", boot_start)
+boot_services = services[boot_start:boot_end]
+require("#if defined(APP_ALDRIVER)" in boot_services and
+        "int aldriver_start_status = start_aldriver();" in boot_services and
+        '"AliyunDrive WebDAV boot startup failed (status=%d)"' in boot_services and
+        "start_status, aldriver_start_status" in boot_services and
+        "rc_first_service_start_status(" in boot_services,
+        "enabled AliyunDrive WebDAV must start in normal boot and propagate launcher status")
+
 require('RCN_RESTART_ALDRIVER' in rc and
         'rc_notify_merge_action_result(action_result, restart_aldriver())' in rc and
         '#if defined(APP_ALDRIVER)' in rc,

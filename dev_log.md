@@ -1,3 +1,12 @@
+## 2026-12-05 UTC — Start enabled AliyunDrive WebDAV during normal boot
+
+- Parent main SHA: `80bb1c4c9035397c9c4d7394612a4a65630abfad`. WireGuard normal-boot workflow #47485782745 / job #145566981300 passed on production SHA `bfa1b32d4375e77bc51a95a5bf6cbed482097594`; SQM lifecycle #47485868818 / job #145567248353 passed on checker/docs descendant `80bb1c4c9035397c9c4d7394612a4a65630abfad`; NVRAM audit #47485782738 / job #145567046007 passed on the same production source.
+- Found a third normal-boot omission: `start_aldriver()` already checked `aliyundrive_enable` and propagated launcher status, but `start_services_once()` never called it. The package installs the daemon and lifecycle script with no init.d hook; the only service start route was an RC restart notification. Persistently enabled WebDAV was therefore not restored by ordinary reboot.
+- Added an `APP_ALDRIVER`-guarded start after WAN setup, logging and aggregating the checked result with `rc_first_service_start_status()`. Extended the existing AliyunDrive lifecycle source contract; its workflow already watches `services.c`.
+- Exact-head AliyunDrive and XY-C1 validation are pending for the new source SHA. Router WebDAV runtime L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Correct SQM boot checker function delimiters
 
 - Parent main SHA: `bfa1b32d4375e77bc51a95a5bf6cbed482097594`. Review caught a quoting defect in the new source-contract script: its Python delimiter strings contained doubled backslash escapes, so they searched for literal `\n` text instead of C source newlines.

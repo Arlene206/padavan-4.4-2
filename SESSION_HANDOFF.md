@@ -4,33 +4,33 @@ Continue autonomous main-only development with caller-backed source fixes, focus
 
 ## Current repository state
 
-- Production source baseline before service boot integration changes: `460a8b6db4637bd09dc5698089709a57428a8519`, which passed prior AdGuardHome/VPN/WAN checks and XY-C1 Build/TRX/artifact validation for that older source only.
-- WireGuard normal-boot integration was added in `85b52aa4a91d9562578bd1e32ade976627a934f3`; its exact-head workflow was triggered again on descendant `bfa1b32d4375e77bc51a95a5bf6cbed482097594`.
-- SQM normal-boot integration was added in `bfa1b32d4375e77bc51a95a5bf6cbed482097594`. Review caught and corrected doubled newline escaping in the first SQM boot source-checker script; this correction is a checker/docs-only descendant and must be exact-head validated.
-- Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only only. Physical router/WAN/VPN/SQM L4 remains NOT VERIFIED.
+- Production source `bfa1b32d4375e77bc51a95a5bf6cbed482097594` includes enabled WireGuard and SQM normal-boot starts. WireGuard lifecycle #47485782745 / job #145566981300 PASSED on that source. SQM lifecycle #47485868818 / job #145567248353 PASSED on checker/docs descendant `80bb1c4c9035397c9c4d7394612a4a65630abfad`; production source was unchanged. NVRAM audit #47485782738 / job #145567046007 PASSED on `bfa1b32`.
+- XY-C1 firmware #47485782878 on `bfa1b32` remains IN_PROGRESS at Build XY-C1; TRX verification and artifact upload pending. No L3 claim for WireGuard/SQM production source yet.
+- This slice fixes a third boot omission: enabled AliyunDrive WebDAV had a checked `start_aldriver()` wrapper and no package init hook, but no ordinary boot caller. A guarded `APP_ALDRIVER` call is being added after WAN setup with status aggregation.
+- Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only only. Physical router/WAN/VPN/SQM/WebDAV L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Validate the corrected SQM boot source contract on the checker-only descendant; the run on `bfa1b32` may fail because its checker delimiters were malformed.
-2. Poll WireGuard lifecycle #47485782745 on the production source `bfa1b32` descendant through all shell lifecycle, private-key staging and normal-boot contract steps.
-3. Check XY-C1 Build, TRX verification and artifact upload on the latest production source SHA containing both WireGuard and SQM boot changes; earlier `460a` build evidence does not transfer.
-4. Diagnose any concrete failures from exact job logs, then continue independent P1 work.
+1. Verify AliyunDrive WebDAV lifecycle workflow on the exact source commit: QEMU binary probe, lifecycle tests, early private lock provisioning and updated RC boot contract.
+2. Poll XY-C1 #47485782878 on production source `bfa1b32d4375e77bc51a95a5bf6cbed482097594` through Build, TRX and artifact upload.
+3. Recheck WireGuard and SQM exact-head workflow lineage. Inspect job logs for any failure.
+4. Continue distinct caller-backed P1 service/network work once validation gates are satisfied; don't repeat AdGuardHome, WireGuard, SQM, WAN or Shadowsocks corrections.
 
 ## Verification boundary
 
-- Exact SHA `0039b2609c0767fd4d60ba75b896d3d9f511c4d7`: Shadowsocks #47485184148 PASS; AI handoff #47485184145 PASS; MiniUPnP UDP #47485184176 PASS; MiniUPnP NFQUEUE #47485184186 PASS; MiniUPnP descriptor bounds #47485184174 PASS; 802.1x #47485184141 PASS.
-- Earlier production SHA `460a8b6db4637bd09dc5698089709a57428a8519`: XY-C1 #47484621223 / job #145563268853 passed Build, TRX and artifact upload; this is not validation for later source edits.
-- WireGuard / SQM integration SHA `bfa1b32d4375e77bc51a95a5bf6cbed482097594`: WireGuard run #47485782745 and SQM run #47485782786 were pending/in progress at the last poll.
-- SQM checker newline-escape fix: new exact-head validation pending.
-- Physical router WireGuard/SQM runtime L4: NOT VERIFIED.
+- Exact `0039b2609c0767fd4d60ba75b896d3d9f511c4d7`: Shadowsocks #47485184148 PASS; AI handoff #47485184145 PASS; MiniUPnP UDP #47485184176 PASS; MiniUPnP NFQUEUE #47485184186 PASS; MiniUPnP bounds #47485184174 PASS; 802.1x #47485184141 PASS.
+- Production `bfa1b32d4375e77bc51a95a5bf6cbed482097594`: WireGuard #47485782745 PASS; NVRAM audit #47485782738 PASS; XY-C1 #47485782878 in progress at Build XY-C1.
+- Checker/docs descendant `80bb1c4c9035397c9c4d7394612a4a65630abfad`: SQM workflow #47485868818 PASS including state inspection, startup rollback, stop cleanup and boot source contract.
+- New AliyunDrive boot wiring: exact-head CI pending.
+- Physical router service L4: NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
-Before ending, compare live main, exact-head Actions, source/test baseline, validation gaps and first action. Avoid status-only commits when handoff remains accurate.
+Before ending, compare live refs, exact-head Actions, source/test baseline, validation gaps and first action. Avoid status-only commits when handoff remains accurate.
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head push Actions. Confirm the corrected SQM checker and WireGuard lifecycle pass, then finish XY-C1 Build/TRX/artifact on the latest production source SHA. Preserve the frozen backup and keep hardware L4 marked NOT VERIFIED.
+Fetch current main and exact-head Actions. Confirm AliyunDrive WebDAV boot integration and XY-C1 Build/TRX/artifact gates on the same production source SHA. Preserve frozen backup; physical L4 stays NOT VERIFIED.
 
 ## Historical note
 
