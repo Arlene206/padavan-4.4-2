@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Export Aria2 executable paths to the process-identity fixtures
+
+- The first exact Aria2 lifecycle run reached the new atomic-replacement case and correctly classified its PID as absent; investigation found the synthetic `readlink` subprocess did not inherit the shell-only `TEST_BIN` and `TEST_SPOOF_BIN` fixture variables, so it returned an empty path rather than the intended exact deleted path.
+- Exported both fixture paths so the process-level `readlink` wrapper can return the canonical configured target or an unrelated target deterministically. Production code and its source contract are unchanged. Exact rerun required.
+
 ## 2026-12-05 UTC — Harden Aria2 identity across atomic binary replacement and execve
 
 - Aria2 previously required the running process executable inode to equal the currently installed `/usr/bin/aria2c` inode. After an atomic package/firmware replacement, an old daemon can continue running from the unlinked prior inode; the old logic classified it as ABSENT, allowing a duplicate daemon start and preventing a safe targeted stop.
