@@ -50,6 +50,8 @@ rc_ddns_restart_checked(rc_ddns_read_mode_fn read_ap_mode,
         return status;
     if (ap_mode != 0 && ap_mode != 1)
         return EINVAL;
+    if (ap_mode)
+        return stop();
 
     status = read_enabled(context, &ddns_enabled);
     if (status != 0)

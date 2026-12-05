@@ -156,6 +156,10 @@ assert "if (ap_mode || !ddns_enabled)" in restart_policy
 assert "rc_ddns_restart_checked(" in restart_policy
 assert "read_ap_mode(context, &ap_mode)" in restart_policy
 assert "read_enabled(context, &ddns_enabled)" in restart_policy
+checked_policy = restart_policy[restart_policy.index("rc_ddns_restart_checked("):]
+ap_short_circuit = checked_policy.index("if (ap_mode)")
+assert ap_short_circuit < checked_policy.index("return stop();") < checked_policy.index(
+    "read_enabled(context, &ddns_enabled)")
 for case in (
     "test_checked_restart_reads_selectors_before_action",
     "test_checked_restart_stops_for_ap_or_disabled",

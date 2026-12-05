@@ -171,12 +171,12 @@ test_checked_restart_stops_for_ap_or_disabled(void)
     fake.ap_mode = 1;
     fake.enabled = 1;
     fake.ap_status = 0;
-    fake.enabled_status = 0;
+    fake.enabled_status = EIO;
     fake.ap_reads = 0;
     fake.enabled_reads = 0;
     assert(rc_ddns_restart_checked(fake_read_ap_mode, fake_read_enabled,
                                    mock_start, mock_stop, &fake) == 0);
-    assert(fake.ap_reads == 1 && fake.enabled_reads == 1);
+    assert(fake.ap_reads == 1 && fake.enabled_reads == 0);
     assert(start_calls == 0 && stop_calls == 1);
 
     reset_case(0, 0);
