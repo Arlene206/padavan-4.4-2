@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Snapshot multicast rate selector transactionally
+
+- Parent main SHA: `c3410af4281be3f067137892877cfca73d420eb3`.
+- The generator read selected-band `mrate` late, then passed the raw integer plus `is_aband` and an output pointer to `calc_mcast_tx_mode()`, which derives the serialized multicast PHY mode and MCS.
+- Added selected-band checked transaction read of `wl_mrate/rt_mrate` with default 0. The converter invocation is otherwise unchanged and still sets both outputs, preserving existing mapping.
+- Extended the source contract for the key/default, converter arguments and removal of the direct getter. No conversion policy changed.
+- Prior exact source `b3efc060026917bcc13dffadc65f674da93a31af` Ralink/AI PASS; its XY-C1 run was still starting. The immediately preceding MCS source SHA `c3410af4281be3f067137892877cfca73d420eb3` has its own Ralink/AI/XY Actions queued; current commit requires fresh exact-head checks. Hardware MIPS/router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Snapshot primary and guest MCS mode selectors
 
 - Parent main SHA: `b3efc060026917bcc13dffadc65f674da93a31af`.

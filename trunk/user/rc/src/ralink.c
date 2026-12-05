@@ -738,6 +738,7 @@ typedef struct {
 	int txbf_enabled;
 	int mcs_mode;
 	int guest_mcs_mode;
+	int mrate;
 	int ht_amsdu;
 	int ht_80211kv;
 	int ht_80211r;
@@ -1407,6 +1408,10 @@ ralink_config_auth_snapshot_status(int is_aband,
 		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_guest_mcs_mode" : "rt_guest_mcs_mode",
 			0, &snapshot->guest_mcs_mode);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_mrate" : "rt_mrate",
+			0, &snapshot->mrate);
 #if defined(USE_IGMP_SNOOP) || defined(USE_RT3352_MII)
 	if (status == 0)
 		status = ralink_config_snapshot_int_default(
@@ -2677,7 +2682,7 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	i_val = auth_snapshot.igmp_sn_enable;
 	fprintf(fp, "IgmpSnEnable=%d;%d\n", i_val, i_val);
 
-	i_mphy = calc_mcast_tx_mode(nvram_wlan_get_int(is_aband, "mrate"), is_aband, &i_mmcs);
+	i_mphy = calc_mcast_tx_mode(auth_snapshot.mrate, is_aband, &i_mmcs);
 	fprintf(fp, "McastPhyMode=%d\n", i_mphy);
 	fprintf(fp, "McastMcs=%d\n", i_mmcs);
 

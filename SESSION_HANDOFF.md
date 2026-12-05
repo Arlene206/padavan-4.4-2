@@ -4,22 +4,22 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main parent before this MCS mode snapshot slice: `b3efc060026917bcc13dffadc65f674da93a31af`.
+- Main parent before this multicast-rate snapshot slice: `c3410af4281be3f067137892877cfca73d420eb3`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Checked Ralink snapshot includes PHY chains, BeaconPeriod/DTIM, preamble, RTS/Frag, TxBurst/PktAggregate, BGProtection, APSD, HT/VHT capability fields, GreenAP, 2.4 GHz turbo-QAM, WME no-ack, IGMP snooping, 5 GHz MU-MIMO/band steering/TXBF pair, and now both primary and guest MCS-mode selectors.
-- Previous exact source SHA `b3efc060026917bcc13dffadc65f674da93a31af`: Ralink #47458796149 PASS; AI handoff #47458796095 PASS; XY-C1 #47458796145 still IN_PROGRESS in ccache setup at last check. This production change supersedes that firmware build; check the new SHA's own Build/TRX/artifact before any L3 claim.
+- The Ralink checked auth snapshot covers the existing security/radio fields plus 2.4 GHz turbo-QAM, WME no-ack text, IGMP snooping, 5 GHz MU-MIMO/band steering/TXBF and paired primary/guest MCS modes. This slice adds the selected-band `mrate` integer used by multicast PHY/MCS conversion.
+- Prior source SHA `b3efc060026917bcc13dffadc65f674da93a31af`: Ralink #47458796149 PASS and AI docs #47458796095 PASS; XY-C1 #47458796145 remained at ccache setup. MCS source SHA `c3410af4281be3f067137892877cfca73d420eb3` has its exact-head workflow checks queued. A new production push supersedes older XY runs; L3 only on one exact final source SHA with Build/TRX/artifact all successful.
 - Hardware/router L4 remains NOT VERIFIED.
 
 ## Active task
 
-Migrated `mcs_mode` and `guest_mcs_mode` from two late unchecked selected-band getters into the checked transaction. Keys remain `wl_mcs_mode/rt_mcs_mode` and `wl_guest_mcs_mode/rt_guest_mcs_mode`; missing/empty defaults remain 0. The generator still passes each raw integer through the exact same `calc_fixed_tx_mode(..., is_aband, i_phy_mode, ...)` helper and preserves its original per-SSID output mapping into FixedTxMode/HT_MCS. No helper semantics or PHY gating were changed. Next audit mrate and HT_EXTCHA carefully; mrate still requires preserving the existing multicast PHY/MCS mapping, while HT_EXTCHA is deferred due to band-specific channel rules.
+Migrated `mrate` from a late selected-band integer getter to the checked NVRAM transaction (`wl_mrate/rt_mrate`, default 0). The generator still passes the same raw integer, selected `is_aband`, and `&i_mmcs` output pointer to `calc_mcast_tx_mode()`, so multicast PHY/MCS policy is unchanged while read/backend failures now abort checked config publication. Next inspect HT_EXTCHA's full channel-dependent selection and preserve its 2.4 GHz-only band/regulatory decisions.
 
 ## Exact next actions
 
-1. Verify exact-head Ralink regression and AI handoff docs Actions for this commit.
-2. Verify the exact-source XY-C1 Build, TRX verification and artifact upload all pass on one identical SHA before claiming L3.
-3. Continue the direct getter audit with source-backed conversion semantics; don't replace structured mappings with generic boolean handling.
-4. Keep backup immutable and main updates non-forced with expected-SHA leases; hardware/router L4 remains NOT VERIFIED.
+1. Verify exact-head Ralink regression and AI handoff docs for this commit.
+2. Verify the exact-source XY-C1 Build, TRX verification and artifact upload on one unchanged SHA before claiming L3.
+3. Review HT_EXTCHA in context before any migration; maintain separate band/channel rules and defer if the transaction cannot preserve them.
+4. Keep the frozen backup immutable and main writes non-force with expected-SHA; hardware/router L4 remains NOT VERIFIED.
 
 ## Historical note
 

@@ -148,6 +148,8 @@ def main() -> None:
     assert "auth_snapshot.mcs_mode" in generator_compact
     assert "auth_snapshot.guest_mcs_mode" in generator_compact
     assert "calc_fixed_tx_mode(auth_snapshot.mcs_mode,is_aband,i_phy_mode,&i_val_mbss[0])" in generator_compact
+    assert "calc_mcast_tx_mode(auth_snapshot.mrate,is_aband,&i_mmcs)" in generator_compact
+    assert 'nvram_wlan_get_int(is_aband,"mrate")' not in generator_compact
     assert "calc_fixed_tx_mode(auth_snapshot.guest_mcs_mode,is_aband,i_phy_mode,&i_val_mbss[1])" in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"mcs_mode")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"guest_mcs_mode")' not in generator_compact
@@ -308,6 +310,8 @@ def main() -> None:
     assert ldpc_resolve in auth_snapshot_compact
     assert "ralink_config_ldpc_resolve" in policy
     assert "test_ldpc_resolve_preserves_ht_and_vht_selector_bits" in test
+    mrate_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_mrate":"rt_mrate",0,&snapshot->mrate)'
+    assert mrate_read in auth_snapshot_compact
     mcs_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_mcs_mode":"rt_mcs_mode",0,&snapshot->mcs_mode)'
     guest_mcs_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_guest_mcs_mode":"rt_guest_mcs_mode",0,&snapshot->guest_mcs_mode)'
     assert mcs_read in auth_snapshot_compact
