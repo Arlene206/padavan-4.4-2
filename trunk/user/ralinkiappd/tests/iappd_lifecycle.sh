@@ -609,16 +609,22 @@ rc=$(capture_status run restart); status "$rc" 54
 sed '/^case "$1" in/,$d' "$base/iappd.sh" > "$tmp/iappd-functions.sh"
 . "$tmp/iappd-functions.sh"
 
-# Reclaim only a well-formed lock whose owner PID is definitely gone.
+# A stale-looking owner is not reclaimed automatically: a competing
+# mkdir could replace the directory after the PID check but before unlink.
 IAPPD_LIFECYCLE_LOCK_DIR="$tmp/stale-iappd-lock"
 export IAPPD_LIFECYCLE_LOCK_DIR
 mkdir "$IAPPD_LIFECYCLE_LOCK_DIR" || fail "could not create stale lock fixture"
 printf '%s\n' 2147483647 > "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
-iappd_lifecycle_lock_acquire || fail "stale lifecycle lock was not reclaimed"
-[ "$(cat "$IAPPD_LIFECYCLE_LOCK_DIR/pid")" = "$$" ] ||
-  fail "stale lock recovery did not publish the current owner"
-iappd_lifecycle_lock_release || fail "recovered lifecycle lock did not release"
-[ ! -e "$IAPPD_LIFECYCLE_LOCK_DIR" ] || fail "recovered lifecycle lock directory remained"
+if iappd_lifecycle_lock_acquire; then
+  fail "stale-looking lifecycle lock was automatically reclaimed"
+else
+  rc=$?
+fi
+status "$rc" 75
+[ "$(cat "$IAPPD_LIFECYCLE_LOCK_DIR/pid")" = "2147483647" ] ||
+  fail "stale lock owner record changed during fail-closed refusal"
+rm -f "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
+rmdir "$IAPPD_LIFECYCLE_LOCK_DIR" || fail "could not remove stale lock fixture"
 
 # An ambiguous owner record must fail closed and remain available for diagnosis.
 mkdir "$IAPPD_LIFECYCLE_LOCK_DIR" || fail "could not create malformed lock fixture"

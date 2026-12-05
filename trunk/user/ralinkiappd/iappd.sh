@@ -462,63 +462,48 @@ test_running() { process_state; rc=$?; [ "$rc" -ne 1 ] && return "$rc"; log_iapp
 # the shared /var/run filesystem; an owner PID lets later invocations reclaim
 # a lock left by a process that exited unexpectedly. Ambiguous locks fail shut.
 iappd_lifecycle_lock_acquire() {
-  local lock_owner lock_current attempts
+  local lock_owner
   iappd_lifecycle_lock_path=${IAPPD_LIFECYCLE_LOCK_DIR:-/var/run/ralinkiappd.lifecycle.lock}
   iappd_lifecycle_lock_owned=0
-  attempts=0
 
-  while [ "$attempts" -lt 2 ]; do
-    attempts=$((attempts + 1))
-    if mkdir "$iappd_lifecycle_lock_path" 2>/dev/null; then
-      if (umask 077; printf '%s\n' "$$" > "$iappd_lifecycle_lock_path/pid"); then
-        iappd_lifecycle_lock_owned=1
-        return 0
-      fi
-      rmdir "$iappd_lifecycle_lock_path" 2>/dev/null || :
-      log_iapp "cannot publish lifecycle lock owner"
-      return 1
+  if mkdir "$iappd_lifecycle_lock_path" 2>/dev/null; then
+    if (umask 077; printf '%s\n' "$" > "$iappd_lifecycle_lock_path/pid"); then
+      iappd_lifecycle_lock_owned=1
+      return 0
     fi
+    rmdir "$iappd_lifecycle_lock_path" 2>/dev/null || :
+    log_iapp "cannot publish lifecycle lock owner"
+    return 1
+  fi
 
-    if [ -L "$iappd_lifecycle_lock_path" ] ||
-       [ ! -d "$iappd_lifecycle_lock_path" ]; then
-      log_iapp "lifecycle lock path is not a private directory"
+  if [ -L "$iappd_lifecycle_lock_path" ] ||
+     [ ! -d "$iappd_lifecycle_lock_path" ]; then
+    log_iapp "lifecycle lock path is not a private directory"
+    return 75
+  fi
+  if [ -L "$iappd_lifecycle_lock_path/pid" ] ||
+     [ ! -f "$iappd_lifecycle_lock_path/pid" ]; then
+    log_iapp "lifecycle lock owner is missing or unsafe; refusing operation"
+    return 75
+  fi
+  if ! IFS= read -r lock_owner < "$iappd_lifecycle_lock_path/pid"; then
+    log_iapp "cannot read lifecycle lock owner; refusing operation"
+    return 75
+  fi
+  case "$lock_owner" in
+    ''|0|0*|*[!0-9]*)
+      log_iapp "lifecycle lock owner is malformed; refusing operation"
       return 75
-    fi
-    if [ -L "$iappd_lifecycle_lock_path/pid" ] ||
-       [ ! -f "$iappd_lifecycle_lock_path/pid" ]; then
-      log_iapp "lifecycle lock owner is missing or unsafe; refusing operation"
-      return 75
-    fi
-    if ! IFS= read -r lock_owner < "$iappd_lifecycle_lock_path/pid"; then
-      log_iapp "cannot read lifecycle lock owner; refusing operation"
-      return 75
-    fi
-    case "$lock_owner" in
-      ''|0|0*|*[!0-9]*)
-        log_iapp "lifecycle lock owner is malformed; refusing operation"
-        return 75
-        ;;
-    esac
-    if kill -0 "$lock_owner" 2>/dev/null; then
-      log_iapp "daemon lifecycle transaction is already active (pid=$lock_owner)"
-      return 75
-    fi
-
-    # Re-read before reclaiming so competing cleanup cannot remove a
-    # different owner's lock.
-    if ! IFS= read -r lock_current < "$iappd_lifecycle_lock_path/pid" ||
-       [ "$lock_current" != "$lock_owner" ]; then
-      log_iapp "lifecycle lock changed during stale-owner recovery"
-      return 75
-    fi
-    if ! rm -f "$iappd_lifecycle_lock_path/pid" ||
-       ! rmdir "$iappd_lifecycle_lock_path"; then
-      log_iapp "cannot reclaim stale lifecycle lock"
-      return 75
-    fi
-  done
-
-  log_iapp "cannot acquire daemon lifecycle lock"
+      ;;
+  esac
+  if kill -0 "$lock_owner" 2>/dev/null; then
+    log_iapp "daemon lifecycle transaction is already active (pid=$lock_owner)"
+  else
+    # Removing a stale directory after a PID check is not atomic with a
+    # competing mkdir: another caller could replace it between check/unlink.
+    # Fail closed and require verified manual cleanup instead of stealing it.
+    log_iapp "lifecycle lock owner is not signalable (pid=$lock_owner); refusing automatic reclaim"
+  fi
   return 75
 }
 

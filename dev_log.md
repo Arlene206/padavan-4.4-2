@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Remove racy automatic stale-lock reclamation
+
+- Review of the IAPP directory-lock stale-owner path found a TOCTOU race: after re-reading a dead owner PID, two reclaimers could both proceed; one could remove the old directory, a new caller could create a replacement lock, and the second reclaimer could then unlink the replacement owner's PID file and remove its directory. That would allow overlapping start/stop/restart transactions despite the lock.
+- Remove automatic stale-directory reclamation. Active, stale-looking, malformed, incomplete, and symlinked lock paths now all fail closed with status 75; a stale-looking lock requires manual cleanup only after its owner is independently verified gone. This trades automatic recovery after SIGKILL for preservation of mutual exclusion. The /var/run lock is normally cleared by reboot.
+- Update the regression to assert that a dead-PID lock is left byte-for-byte intact and refused, alongside the existing active-owner/malformed-owner tests. Exact IAPP lifecycle Action on this commit must pass.
+
+---
+
 ## 2026-12-05 UTC — Preserve shell PID token in IAPP lock owner records
 
 - Exact IAPP lifecycle run #47525119076 on 7b635849 failed in the new stale-lock regression: the writer stored a literal dollar and the recovery test could not observe the current process PID. Post-commit source inspection found the preceding attempted correction had repeated the same replacement-token escaping issue. This commit now writes and compares the exact shell PID token; verify the new exact-head IAPP run.
