@@ -34,6 +34,7 @@ def function_body(source: str, signature: str) -> str:
 def main() -> None:
     source = SOURCE.read_text(encoding="utf-8")
     body = function_body(source, "get_eeprom_params(void)")
+    nvram_set_temp_checked = function_body(source, "eeprom_nvram_set_temp_checked(")
     country_initializer = function_body(source, "eeprom_initialize_wireless_country_codes(const char *factory_code)")
     policy = POLICY.read_text(encoding="utf-8")
     rc_source = RC_SOURCE.read_text(encoding="utf-8")
@@ -112,20 +113,28 @@ def main() -> None:
     # before another independent write can overwrite the process errno.
     assert body.count("eeprom_record_first_status(") == 7
     assert body.count("eeprom_nvram_set_temp_checked(") == 6
-    assert body.count("nvram_set_temp(") == 6
     assert body.count("if (nvram_write_status != 0)") == 3
     assert "eeprom_nvram_set_temp_status" in policy
-    assert "result = nvram_set_temp(name, value);" in body
-    assert "return eeprom_nvram_set_temp_status(result, errno);" in body
+    assert nvram_set_temp_checked.count("nvram_set_temp(") == 1
+    assert "result = nvram_set_temp(name, value);" in nvram_set_temp_checked
+    assert "return eeprom_nvram_set_temp_status(result, errno);" in nvram_set_temp_checked
     body_compact = "".join(body.split())
-    regspec_set = body_compact.index('i_ret=nvram_set_temp("regspec_code",regspec_code);')
-    regspec_status = body_compact.index("eeprom_nvram_set_temp_status(i_ret,errno)", regspec_set)
-    secret_set = body_compact.index('i_ret=nvram_set_temp("secret_code",wps_pin);')
-    secret_status = body_compact.index("eeprom_nvram_set_temp_status(i_ret,errno)", secret_set)
-    required_write_failure = body_compact.index("if(nvram_write_status!=0)", secret_status)
+    mac_setters = (
+        'eeprom_nvram_set_temp_checked("il0macaddr",macaddr_lan)',
+        'eeprom_nvram_set_temp_checked("il1macaddr",macaddr_wan)',
+        'eeprom_nvram_set_temp_checked("wl_macaddr",macaddr_wl)',
+        'eeprom_nvram_set_temp_checked("rt_macaddr",macaddr_rt)',
+    )
+    mac_positions = [body_compact.index(token) for token in mac_setters]
+    mac_failure = body_compact.index("if(nvram_write_status!=0)", mac_positions[-1])
+    country_publish = body_compact.index("eeprom_initialize_wireless_country_codes(country_code)")
+    regspec_set = body_compact.index('eeprom_nvram_set_temp_checked("regspec_code",regspec_code)')
+    secret_set = body_compact.index('eeprom_nvram_set_temp_checked("secret_code",wps_pin)')
+    required_write_failure = body_compact.index("if(nvram_write_status!=0)", secret_set)
     required_write_return = body_compact.index("returnnvram_write_status;", required_write_failure)
-    assert regspec_set < regspec_status < secret_set < secret_status
-    assert secret_status < required_write_failure < required_write_return
+    assert mac_positions == sorted(mac_positions)
+    assert mac_positions[-1] < mac_failure < country_publish < regspec_set < secret_set
+    assert secret_set < required_write_failure < required_write_return
     assert "cannot publish factory wireless regulatory/WPS settings" in body
     nvram_write_tests = (ROOT / "trunk/user/rc/src/tests/eeprom_mtd_read_policy.c").read_text()
     assert "test_factory_nvram_required_writes_fail_closed" in nvram_write_tests
