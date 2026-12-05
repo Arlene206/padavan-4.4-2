@@ -4,25 +4,28 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main: `44dfad8fdb035eb331ad1e156056bae28689b205`; this follow-up updates the handoff, development log and roadmap only.
+- Main parent for this contract-only follow-up: `4eccd7db86fa808ebabead97a7a60a0838167dc0`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
-- USB hotplug run #47468822940: exact-head PASS. The final safe-remove checker now passes after aligning the restart, FTP and media-daemon contracts with the production enable-snapshot helpers. The earlier 54/55-step failures were checker drift and were not counted as source-test failures.
-- XY-C1 Firmware Validation #47468822846: exact-head PASS, including Build XY-C1, TRX verification and artifact upload. The product-source comparison from the validated firmware baseline `f7ec87ab14eb8522cf08a812993655028ac5b2e6` to this SHA contains no production source changes.
-- Process lifecycle #47467271934 on `6a22d00958b0c313779dd1995620b1ea66fd8af6`: PASS, 138 steps. Storage checked-enable #47467111525 PASS; related MiniUPnP, 802.1x, NFQUEUE, UDP and documentation checks in this validation sequence also passed.
-- Firewall restore primary-errno fix: source `5d9a228f172d769151965d73b24b096c8b14866c`; XY-C1 #47427259062 PASS on that exact source SHA. FULLCONENAT #47427664214 PASS on checker-only descendant `82d63b7aabd54011570bf82475b1e304f287846d`. Comparing those SHAs shows only the FULLCONENAT workflow and continuity docs changed; the production fix remained the same.
-- Ralink 5 GHz SKU transaction fix: exact Ralink regression #47424161244 and XY-C1 #47424161206 PASS on `b9f423797a2b76471b2415fe80c9b3ec95795673`. Later country/TXBF work is recorded below in the roadmap; inspect its own exact runs before relying on it.
-- No physical router/wireless L4 test was performed in this session. Hardware/router L4 remains NOT VERIFIED.
+- The wireless factory country initializer now reads both band keys transactionally and writes defaults only for confirmed missing/empty values. TXBF is enabled only from complete non-erased factory calibration and uses the checked NVRAM setter; any read/write/transaction error stops initialization.
+- Exact-source EEPROM MTD validation passed on TXBF source `76119099000fc474d144d5945a261b429ae235e6` (#47463524685: sanitizer MTD/NAND regression, GNU89 policy test, atomic EEPROM publication test and production checker). XY-C1 #47463524507 passed Build, TRX verification and artifact upload on that same SHA.
+- The subsequent diagnostic-escape source `cf0fccb218b1af3b24f195a9209594648cdff986` also passed EEPROM MTD #47463684967 and XY-C1 #47463684992, including Build, TRX verification and artifact upload. These are exact-SHA results.
+- On Ralink snapshot source `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`, the C publication and MII policy compile/run steps passed, but Ralink workflow #47461038647 failed in a stale checker expecting a direct `return 0;`. Wireless radio workflow #47461038541 passed its earlier C/policy tests (including the Ralink atomic-publication regression) but failed in an inline source contract that still expected bare `return -1;` from snapshot-cleanup paths. XY-C1 #47461038648 passed Build/TRX/artifact on that source SHA. These are checker drift, not demonstrated firmware-source failures.
+- The country/TXBF source paths reviewed in this session are fail-closed; no new product-code defect was established. This follow-up updates only source-contract assertions and handoff records.
+- No physical router/wireless L4 test was performed. Hardware/router L4 remains NOT VERIFIED.
 
 ## Active task
 
-Inspect the Ralink wireless configuration durability and TXBF NVRAM publication paths added after the 5 GHz SKU gate fix. Find a concrete unchecked failure/rollback edge, add a focused regression and update the matching workflow contract. Do not invent a defect if the existing implementation is already fail-safe.
+Complete this source-contract repair atomically:
+1. The Ralink checker must locate the secure-snapshot-clear failure return independent of indentation and include the full return expression in the checked region.
+2. The wireless-radio inline contract must expect `ralink_config_sensitive_clear_return(..., -1)` after discarding the staged file in both band-specific SKU failure branches.
+3. Run both exact-head Ralink and Wireless radio workflows; inspect logs and repair any remaining stale contract. Do not weaken production checks or claim an unrun test.
 
 ## Exact next actions
 
-1. Start with commits `fb80007eea5f7a79dae7c8fd65a0c044d04e57fe` (wireless country persistence on NVRAM read errors) and `76119099000fc474d144d5945a261b429ae235e6` (TXBF NVRAM publication diagnostics); inspect their source diffs and tests together.
-2. Check their exact-head Actions and compare production behavior against the regression assertions. Focus on transaction boundaries, stale state, error propagation and recovery—not cosmetic cleanup.
-3. If a concrete bug is found, patch source + regression + workflow contract in one small atomic commit; query Actions for that exact SHA.
-4. Keep the backup immutable. Router hardware L4 remains NOT VERIFIED.
+1. Verify live main and publish the complete checker/workflow/handoff/log tree using one commit and an expected-SHA non-force update.
+2. Inspect exact resulting SHA Actions for Ralink wireless configuration durability and Wireless radio state regression. Both C test suites and all checker assertions must pass.
+3. Compare current firmware production inputs with the latest exact-head XY-C1-tested source `cf0fccb218b1af3b24f195a9209594648cdff986`; require an exact-source Build/TRX/artifact run if any firmware input changed.
+4. Keep the frozen backup read-only and hardware/router L4 marked NOT VERIFIED.
 
 ## Historical note
 

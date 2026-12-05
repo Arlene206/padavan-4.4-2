@@ -1525,7 +1525,9 @@ jobs:
           assert "symlink_sku_file(sku_file,\"\",p_str,i_val,0,&sku_transaction)" in sku_config_compact
           assert "symlink_sku_file(sku_file,\"_5G\",p_str,i_val,1,&sku_transaction)" in sku_config_compact
           assert sku_config_compact.count(
-              "ralink_config_discard_atomic(&fp,temp_path);return-1;") == 2
+              "ralink_config_discard_atomic(&fp,temp_path);"
+              "returnralink_config_sensitive_clear_return(&auth_snapshot,sizeof(auth_snapshot),-1)"
+          ) == 2
           storage_config_load = sku_config.index("user_config_status = load_user_config(")
           storage_config_failure = sku_config.index(
               "if (user_config_status != 0)", storage_config_load

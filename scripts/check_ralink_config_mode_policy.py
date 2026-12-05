@@ -796,13 +796,14 @@ def main() -> None:
     publish_index = generator.index("ralink_config_publish_atomic(&fp, temp_path, dat_file)")
     commit_index = generator.index("ralink_config_symlink_transaction_commit(&sku_transaction)")
     assert publish_index < commit_index
-    commit_end_match = re.search(
-        r"(?m)^\treturn ralink_config_sensitive_clear_return\(",
+    commit_return_match = re.search(
+        r"(?m)^[ \\t]*return\\s+ralink_config_sensitive_clear_return\\(",
         generator[commit_index:],
     )
-    assert commit_end_match
-    commit_end = commit_index + commit_end_match.start()
-    commit_failure = generator[commit_index:commit_end]
+    assert commit_return_match
+    commit_return_start = commit_index + commit_return_match.start()
+    commit_return_end = generator.index(";", commit_return_start) + 1
+    commit_failure = generator[commit_index:commit_return_end]
     assert "directory durability is unconfirmed" in commit_failure
     assert "return ralink_config_sensitive_clear_return(" in commit_failure
     assert "sizeof(auth_snapshot), -1" in commit_failure

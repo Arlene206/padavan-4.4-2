@@ -1,3 +1,13 @@
+## 2026-12-05 UTC — Repair Ralink snapshot-cleanup source contracts
+
+- Parent main SHA: `4eccd7db86fa808ebabead97a7a60a0838167dc0`. The factory wireless country-code transaction and checked TXBF calibration publication were reviewed with their tests; no additional production defect was established.
+- Exact-source EEPROM MTD and XY-C1 validations passed for TXBF publication source `76119099000fc474d144d5945a261b429ae235e6` (#47463524685 and #47463524507), and for diagnostic follow-up `cf0fccb218b1af3b24f195a9209594648cdff986` (#47463684967 and #47463684992). XY-C1 runs included Build XY-C1, TRX verification and artifact upload.
+- Ralink source SHA `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`: atomic publication and MII policy C tests passed, but #47461038647 exposed checker drift (direct `return 0;` expected instead of secure-clear return). Wireless radio #47461038541 likewise reached the Ralink publication and earlier lifecycle policy PASS steps before an inline contract failed on a stale bare-`return -1;` assumption. XY-C1 #47461038648 passed Build/TRX/artifact.
+- Updated the Ralink checker to find the secure-clear return independent of indentation and include the complete expression; updated the wireless workflow contract for both secure-clear SKU failure returns. Exact-head Actions for this documentation/checker-only repair are pending; do not claim them until checked.
+- Hardware/router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Exact-head storage hotplug and XY-C1 validation
 
 - Parent main SHA: `44dfad8fdb035eb331ad1e156056bae28689b205`; this commit is continuity-only.
