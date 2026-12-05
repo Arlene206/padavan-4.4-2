@@ -460,4 +460,53 @@ assert "is_wan_ipv6_if_ppp()" not in ppp_ipv6up
 ppp_ipv6down = function_body(net_ppp, "int\nipv6down_main(")
 assert "if (!is_wan_ipv6_if_ppp())" in ppp_ipv6down
 
+# Interface probes in IPv6 setup/cleanup are tri-state: only a confirmed
+# ENODEV/ENXIO absence is a successful skip. EACCES/EIO/unknown probes must
+# remain failures rather than suppressing sysctl or address/route/neighbor work.
+presence_reader = function_body(net6, "ipv6_interface_presence_read(const char *ifname,")
+presence_index = presence_reader.index("get_interface_index(ifname)")
+presence_errno = presence_reader.index("probe_errno = errno;", presence_index)
+presence_policy = presence_reader.index(
+    "wan6_interface_presence_status(ifindex, probe_errno, present)", presence_errno
+)
+assert presence_index < presence_errno < presence_policy
+assert "if (status != 0)" in presence_reader
+assert "errno = status;" in presence_reader
+
+writer = function_body(net6, "write_ipv6_conf_operation(void *context,")
+writer_special = writer.index('strcmp(ifname, "all") == 0 || strcmp(ifname, "default") == 0')
+writer_probe = writer.index("ipv6_interface_presence_read(ifname, &present)", writer_special)
+writer_error = writer.index("if (status != 0)", writer_probe)
+writer_skip = writer.index("if (!present)", writer_error)
+writer_set = writer.index('set_interface_conf_int("ipv6", ifname, param, value)', writer_skip)
+assert writer_special < writer_probe < writer_error < writer_skip < writer_set
+assert "is_interface_exist(" not in writer
+
+global_ipv6 = function_body(net6, "int control_if_ipv6_all(int enable)")
+bridge_probe = global_ipv6.index("ipv6_interface_presence_read(IFNAME_BR,")
+bridge_error = global_ipv6.index("if (probe_status != 0)", bridge_probe)
+bridge_aggregate = global_ipv6.index(
+    "rc_first_service_start_status(status, probe_status)", bridge_error
+)
+bridge_neighbor = global_ipv6.index('"/proc/sys/net/ipv6/neigh/%s/gc_stale_time"', bridge_aggregate)
+assert bridge_probe < bridge_error < bridge_aggregate < bridge_neighbor
+assert "is_interface_exist(" not in global_ipv6
+
+for signature, command in (
+    ("int clear_if_addr6(char *ifname)", '"addr", "flush"'),
+    ("int clear_if_route6(char *ifname)", '"route", "flush"'),
+    ("int clear_if_neigh6(char *ifname)", '"neigh", "flush"'),
+):
+    cleanup = function_body(net6, signature)
+    probe = cleanup.index("ipv6_interface_presence_read(ifname, &present)")
+    error = cleanup.index("if (probe_status != 0)", probe)
+    absent = cleanup.index("if (!present)", error)
+    operation = cleanup.index("eval(", absent)
+    assert probe < error < absent < operation
+    assert "errno = probe_status;" in cleanup
+    assert "is_interface_exist(" not in cleanup
+    assert command in cleanup
+
+assert "is_interface_exist(" not in net6
+
 print("IPv6 service-type checked-read source contract: PASS")

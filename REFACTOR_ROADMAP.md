@@ -1,3 +1,11 @@
+## 2026-12-05 — Preserve IPv6 interface-probe errors in sysctl and cleanup paths
+
+- Five IPv6 call sites used is_interface_exist() to decide whether to skip per-device sysctl writes, the bridge neighbor GC sysctl, and address/route/neighbor flushes. The boolean helper collapsed EACCES/EIO/unknown interface-index failures into “absent”, causing successful no-ops.
+- Reuse the tested wan6_interface_presence_status() policy: only ENODEV/ENXIO are optional absence; all other probe failures propagate (and errno-less failures become EIO). Apply it before every sysctl/flush operation and preserve the legacy clear-helper return convention.
+- Extend the existing IPv6 source contract to verify all five caller gates. Exact-host and firmware validation pending.
+
+---
+
 ## 2026-12-05 — Preserve tri-state iNIC interface probe before clearing switch isolation
 
 - Runtime VLAN reconciliation treated `is_interface_up(IFNAME_INIC_MAIN)` false as confirmed-down. That helper collapses permission/socket/ioctl failures into false; the caller then skipped `mlme_radio_rt` and could clear switch isolation based on an unknown interface state.

@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Keep IPv6 UNKNOWN interface probes from becoming successful skips
+
+- net6.c used legacy is_interface_exist() at five state-changing sites: per-interface IPv6 sysctl writes, the bridge neighbor GC sysctl, and address/route/neighbor flushes. EACCES/EIO or an errno-less interface-index failure could be mistaken for absence, suppressing required work while returning success.
+- Added ipv6_interface_presence_read() backed by existing tested wan6_interface_presence_status(): only ENODEV/ENXIO are valid optional absence; unknown probe results propagate. Sysctl paths return positive errno; cleanup helpers preserve their existing -1/errno convention.
+- Extended check_ipv6_service_type_status.py to pin all five fail-closed call paths. Parent main 21e7c497d440022946b81c77cefa27659cd39c6c: all non-XY exact push Actions PASS; XY-C1 #47575902097 detector PASS, Build IN_PROGRESS, TRX/artifact PENDING. This child's exact-head validation is pending.
+
+---
+
 ## 2026-12-05 UTC — Keep unknown iNIC interface state from clearing switch isolation
 
 - `switch_config_vlan()` used `is_interface_up(IFNAME_INIC_MAIN)` to decide whether to read checked MLME state before clearing iNIC isolation. The boolean helper maps EACCES/EIO and other get-flags failures to false, so unknown could become “down” and bypass the radio-state precondition.

@@ -94,12 +94,49 @@ int init_ipv6(void)
 	return conf_status;
 }
 
-static int write_ipv6_conf_operation(void *context, const char *ifname, const char *param, int value)
+static int
+ipv6_interface_presence_read(const char *ifname, int *present)
 {
+	int ifindex, probe_errno, status;
+
+	if (!ifname || !ifname[0] || !present) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+
+	errno = 0;
+	ifindex = get_interface_index(ifname);
+	probe_errno = errno;
+	status = wan6_interface_presence_status(ifindex, probe_errno, present);
+	if (status != 0) {
+		errno = status;
+		return status;
+	}
+
+	errno = 0;
+	return 0;
+}
+
+static int
+write_ipv6_conf_operation(void *context, const char *ifname,
+			  const char *param, int value)
+{
+	int present, status;
+
 	(void)context;
-	/* Per-device sysctls do not exist until their interface is registered. */
-	if (strcmp(ifname, "all") != 0 && strcmp(ifname, "default") != 0 && !is_interface_exist(ifname))
+	if (!ifname || !param) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	if (strcmp(ifname, "all") == 0 || strcmp(ifname, "default") == 0)
+		return set_interface_conf_int("ipv6", ifname, param, value);
+
+	status = ipv6_interface_presence_read(ifname, &present);
+	if (status != 0)
+		return status;
+	if (!present)
 		return 0;
+
 	return set_interface_conf_int("ipv6", ifname, param, value);
 }
 
@@ -118,17 +155,35 @@ int control_if_ipv6_all(int enable)
 		{ "lo", "disable_ipv6", 0 }, { IFNAME_BR, "disable_ipv6", 0 }
 	};
 	char path[64];
-	int path_len, status;
+	int path_len, status, bridge_present, probe_status;
+
 	if (enable) {
-		status = rc_ipv6_conf_apply(enable_ops, sizeof(enable_ops)/sizeof(enable_ops[0]), write_ipv6_conf_operation, NULL);
-		if (is_interface_exist(IFNAME_BR)) {
-			path_len = snprintf(path, sizeof(path), "/proc/sys/net/ipv6/neigh/%s/gc_stale_time", IFNAME_BR);
-			if (path_len < 0) { errno = EIO; status = rc_first_service_start_status(status, EIO); }
-			else if (path_len >= (int)sizeof(path)) { errno = ENAMETOOLONG; status = rc_first_service_start_status(status, ENAMETOOLONG); }
-			else { int write_status = fput_int(path, 900); status = rc_first_service_start_status(status, write_status); }
+		status = rc_ipv6_conf_apply(enable_ops,
+					    sizeof(enable_ops) / sizeof(enable_ops[0]),
+					    write_ipv6_conf_operation, NULL);
+		probe_status = ipv6_interface_presence_read(IFNAME_BR,
+							     &bridge_present);
+		if (probe_status != 0) {
+			status = rc_first_service_start_status(status, probe_status);
+		} else if (bridge_present) {
+			path_len = snprintf(path, sizeof(path),
+					    "/proc/sys/net/ipv6/neigh/%s/gc_stale_time",
+					    IFNAME_BR);
+			if (path_len < 0) {
+				errno = EIO;
+				status = rc_first_service_start_status(status, EIO);
+			} else if (path_len >= (int)sizeof(path)) {
+				errno = ENAMETOOLONG;
+				status = rc_first_service_start_status(status, ENAMETOOLONG);
+			} else {
+				int write_status = fput_int(path, 900);
+				status = rc_first_service_start_status(status, write_status);
+			}
 		}
 	} else {
-		status = rc_ipv6_conf_apply(disable_ops, sizeof(disable_ops)/sizeof(disable_ops[0]), write_ipv6_conf_operation, NULL);
+		status = rc_ipv6_conf_apply(disable_ops,
+					    sizeof(disable_ops) / sizeof(disable_ops[0]),
+					    write_ipv6_conf_operation, NULL);
 	}
 	return status;
 }
@@ -167,36 +222,63 @@ int control_if_ipv6_privacy(const char *ifname, int enable)
 	return set_interface_conf_int("ipv6", ifname, "use_tempaddr", (enable) ? 2 : 0);
 }
 
+int
 int clear_if_addr6(char *ifname)
 {
+	int present, probe_status;
+
 	if (!ifname || !ifname[0]) {
 		errno = EINVAL;
 		return -1;
 	}
-	if (!is_interface_exist(ifname))
+	probe_status = ipv6_interface_presence_read(ifname, &present);
+	if (probe_status != 0) {
+		errno = probe_status;
+		return -1;
+	}
+	if (!present)
 		return 0;
+
 	return eval("ip", "-6", "addr", "flush", "dev", ifname, "scope", "global");
 }
 
+int
 int clear_if_route6(char *ifname)
 {
+	int present, probe_status;
+
 	if (!ifname || !ifname[0]) {
 		errno = EINVAL;
 		return -1;
 	}
-	if (!is_interface_exist(ifname))
+	probe_status = ipv6_interface_presence_read(ifname, &present);
+	if (probe_status != 0) {
+		errno = probe_status;
+		return -1;
+	}
+	if (!present)
 		return 0;
+
 	return eval("ip", "-6", "route", "flush", "dev", ifname);
 }
 
+int
 int clear_if_neigh6(char *ifname)
 {
+	int present, probe_status;
+
 	if (!ifname || !ifname[0]) {
 		errno = EINVAL;
 		return -1;
 	}
-	if (!is_interface_exist(ifname))
+	probe_status = ipv6_interface_presence_read(ifname, &present);
+	if (probe_status != 0) {
+		errno = probe_status;
+		return -1;
+	}
+	if (!present)
 		return 0;
+
 	return eval("ip", "-6", "neigh", "flush", "dev", ifname);
 }
 
