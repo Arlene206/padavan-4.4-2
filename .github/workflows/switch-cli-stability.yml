@@ -4227,7 +4227,12 @@ jobs:
           assert "mtk_esw_mib_snapshot_packet_totals(" in wan_traffic
           assert "esw_get_port_mib_rgpc(" not in wan_traffic
           assert "esw_get_port_mib_tgpc(" not in wan_traffic
-          assert wan_traffic.index("if (status != 0)") < wan_traffic.index("stats->rx_packets")
+          snapshot_read = wan_traffic.index("mtk_esw_mib_snapshot_read(")
+          snapshot_status = wan_traffic.index("if (status != 0)", snapshot_read)
+          packet_totals = wan_traffic.index("mtk_esw_mib_snapshot_packet_totals(")
+          packet_totals_status = wan_traffic.index("if (status != 0)", packet_totals)
+          first_stats_write = wan_traffic.index("stats->rx_packets")
+          assert snapshot_read < snapshot_status < packet_totals < packet_totals_status < first_stats_write
           assert "mib_snapshot.rx_good_octets" in wan_traffic
           assert "mib_snapshot.tx_good_octets" in wan_traffic
           assert "test_mib_snapshot_packet_totals_use_wide_good_frame_sums" in test
