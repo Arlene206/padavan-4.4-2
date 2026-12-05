@@ -46,6 +46,7 @@
 #include "rc_eeprom_mac_cli_policy.h"
 #include "rc_led_cli_policy.h"
 #include "storage_ata_eject_cli_policy.h"
+#include "storage_bulk_eject_cli_policy.h"
 extern int rtl8367_node_status(void);
 extern int mtk_esw_node_status(void);
 #include "char_to_ascii_policy.h"
@@ -6411,13 +6412,17 @@ main(int argc, char **argv)
 #endif
 #if defined (USE_MMC_SUPPORT)
 	else if (!strcmp(base, "ejmmc")) {
-		ret = safe_remove_stor_device(MMC_VIRT_PORT_ID, MMC_VIRT_PORT_ID, NULL, 0);
+		ret = storage_bulk_eject_cli_argument_status(argc);
+		if (ret == 0)
+			ret = safe_remove_stor_device(MMC_VIRT_PORT_ID, MMC_VIRT_PORT_ID, NULL, 0);
 	}
 #endif
 #if defined (USE_STORAGE)
 	else if (!strcmp(base, "ejall")) {
-		ret = safe_remove_all_stor_devices(1);
-	}
+		ret = storage_bulk_eject_cli_argument_status(argc);
+		if (ret == 0)
+			ret = safe_remove_all_stor_devices(1);
+}
 #endif
 	else if (!strcmp(base, "pids")) {
 		if (argc > 1)

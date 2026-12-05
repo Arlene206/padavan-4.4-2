@@ -719,6 +719,45 @@ for path in ("trunk/user/rc/src/storage_ata_eject_cli_policy.h",
              "trunk/user/rc/src/tests/storage_ata_eject_cli_policy.c"):
     require(push_filters.count(path) == 1 and pull_filters.count(path) == 1,
             "ATA eject CLI helper and regression must trigger push and pull_request checks")
+
+bulk_eject_cli_policy = read("trunk/user/rc/src/storage_bulk_eject_cli_policy.h")
+bulk_eject_cli_test = read("trunk/user/rc/src/tests/storage_bulk_eject_cli_policy.c")
+ejmmc_applet = targeted_eject_main.split('else if (!strcmp(base, "ejmmc"))', 1)[1].split(
+    "#endif", 1
+)[0]
+ejall_applet = targeted_eject_main.split('else if (!strcmp(base, "ejall"))', 1)[1].split(
+    'else if (!strcmp(base, "pids"))', 1
+)[0]
+bulk_eject_validate = "ret = storage_bulk_eject_cli_argument_status(argc);"
+require(
+    ejmmc_applet.count(bulk_eject_validate) == 1
+    and "if (ret == 0)" in ejmmc_applet
+    and "ret = safe_remove_stor_device(MMC_VIRT_PORT_ID, MMC_VIRT_PORT_ID, NULL, 0);" in ejmmc_applet
+    and ejmmc_applet.index(bulk_eject_validate) < ejmmc_applet.index("if (ret == 0)") <
+        ejmmc_applet.index("ret = safe_remove_stor_device("),
+    "ejmmc must reject all operands before ejecting MMC storage",
+)
+require(
+    ejall_applet.count(bulk_eject_validate) == 1
+    and "if (ret == 0)" in ejall_applet
+    and "ret = safe_remove_all_stor_devices(1);" in ejall_applet
+    and ejall_applet.index(bulk_eject_validate) < ejall_applet.index("if (ret == 0)") <
+        ejall_applet.index("ret = safe_remove_all_stor_devices(1);"),
+    "ejall must reject all operands before ejecting all storage",
+)
+require(
+    "return argc == 1 ? 0 : EINVAL;" in bulk_eject_cli_policy
+    and "Bulk storage eject CLI argument regression: PASS" in bulk_eject_cli_test,
+    "bulk eject helper must have GNU89 no-operand regression coverage",
+)
+for path in ("trunk/user/rc/src/storage_bulk_eject_cli_policy.h",
+             "trunk/user/rc/src/tests/storage_bulk_eject_cli_policy.c"):
+    require(push_filters.count(path) == 1 and pull_filters.count(path) == 1,
+            "bulk eject helper and regression must trigger push and pull_request checks")
+require(
+    "Compile and run bulk storage eject CLI argument regression" in workflow,
+    "bulk eject CLI argument regression must run in the storage workflow",
+)
 require(
     "Compile and run ATA eject CLI optional-device argument regression" in workflow,
     "ATA eject optional-argument regression must run in the storage workflow",

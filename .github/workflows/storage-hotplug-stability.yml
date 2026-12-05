@@ -26,6 +26,8 @@ on:
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/storage_ata_eject_cli_policy.h"
       - "trunk/user/rc/src/tests/storage_ata_eject_cli_policy.c"
+      - "trunk/user/rc/src/storage_bulk_eject_cli_policy.h"
+      - "trunk/user/rc/src/tests/storage_bulk_eject_cli_policy.c"
       - "trunk/user/scripts/files/sbin/mtd_storage.sh"
       - "trunk/user/scripts/files/sbin/rwfs2ubi.sh"
       - "trunk/user/scripts/files/sbin/reset_ss.sh"
@@ -604,6 +606,16 @@ jobs:
             -o /tmp/storage-ata-eject-cli-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             /tmp/storage-ata-eject-cli-policy
+
+      - name: Compile and run bulk storage eject CLI argument regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/storage_bulk_eject_cli_policy.c \
+            -o /tmp/storage-bulk-eject-cli-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/storage-bulk-eject-cli-policy
       - name: Compile and run USB module port scan tri-state regression
         run: |
           set -eu

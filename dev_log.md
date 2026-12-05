@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Reject operands for bulk MMC/all-storage eject applets
+
+- The `ejmmc` and `ejall` RC applets have no documented operands, but their dispatcher branches ignored `argc` and unconditionally entered whole-MMC or all-storage removal. A malformed invocation such as `ejall unexpected` could still unmount/eject every storage device.
+- Added a shared no-operand argument policy and validate before either destructive call. Kept the zero-option behavior unchanged; GNU89/ASan/UBSan cases cover the accepted no-argument form and reject missing/extra argc values. Storage Hotplug source contract checks both validation-before-side-effect paths.
+- Exact Storage Hotplug, Process inventory and XY-C1 Actions are required for this production SHA. Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Reject extra operands before ATA disk eject
 
 - The `ejata` RC applet accepts an optional single device name, but previously used `(argc > 1) ? argv[1] : NULL` without bounding `argc`. Calls with three or more argv entries silently ignored the extra operands and continued into `safe_remove_stor_device()`, so a malformed command line could still unmount/eject a disk.
