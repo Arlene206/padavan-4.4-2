@@ -27,6 +27,7 @@
 #include "rc.h"
 #include "rc_io_retry_policy.h"
 #include "eapol_config_policy.h"
+#include "eapol_start_policy.h"
 #include "auth_kabinet_restart_policy.h"
 #include "wan_nvram_status_policy.h"
 
@@ -201,6 +202,23 @@ int stop_auth_eapol(void)
 {
     char *svcs[] = { "wpa_cli", "wpa_supplicant", NULL };
     return kill_services(svcs, 3, 1);
+}
+
+static int
+eapol_eval_argv(void *context)
+{
+    if (!context) {
+        errno = EINVAL;
+        return EINVAL;
+    }
+    return _eval((char **)context, NULL, 0, NULL);
+}
+
+static int
+eapol_stop_rollback(void *context)
+{
+    (void)context;
+    return stop_auth_eapol();
 }
 
 static int
@@ -406,20 +424,28 @@ int start_auth_eapol(char *ifname, int unit, int eap_algo)
         return status;
     }
 
-    ret = _eval(wpa_argv, NULL, 0, NULL);
-    if (ret == 0) {
-        logmessage(log_prefix, "Start authentication...");
-        ret = _eval(cli_argv, NULL, 0, NULL);
-        if (ret != 0) {
+    ret = wpa_eapol_start_with_rollback(
+        eapol_eval_argv, eapol_stop_rollback, wpa_argv, &cleanup_status);
+    if (ret != 0) {
+        logmessage("EAPoL",
+                   "wpa_supplicant launch failed (status=%d)", ret);
+        if (cleanup_status != 0)
             logmessage("EAPoL",
-                       "wpa_cli event handler failed to start (status=%d)",
-                       ret);
-            cleanup_status = stop_auth_eapol();
-            if (cleanup_status != 0)
-                logmessage("EAPoL",
-                           "cannot roll back incomplete EAP authentication startup (status=%d)",
-                           cleanup_status);
-        }
+                       "wpa_supplicant startup rollback incomplete (status=%d)",
+                       cleanup_status);
+        return ret;
+    }
+
+    logmessage(log_prefix, "Start authentication...");
+    ret = wpa_eapol_start_with_rollback(
+        eapol_eval_argv, eapol_stop_rollback, cli_argv, &cleanup_status);
+    if (ret != 0) {
+        logmessage("EAPoL",
+                   "wpa_cli event handler failed to start (status=%d)", ret);
+        if (cleanup_status != 0)
+            logmessage("EAPoL",
+                       "cannot roll back incomplete EAP authentication startup (status=%d)",
+                       cleanup_status);
     }
 
     return ret;

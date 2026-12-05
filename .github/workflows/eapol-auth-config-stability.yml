@@ -9,6 +9,8 @@ on:
       - "trunk/user/rc/src/rc_io_retry_policy.h"
       - "trunk/user/rc/src/tests/rc_io_retry_policy.c"
       - "trunk/user/rc/src/tests/eapol_config_policy.c"
+      - "trunk/user/rc/src/eapol_start_policy.h"
+      - "trunk/user/rc/src/tests/eapol_start_policy.c"
   pull_request:
     paths:
       - ".github/workflows/eapol-auth-config-stability.yml"
@@ -17,6 +19,8 @@ on:
       - "trunk/user/rc/src/rc_io_retry_policy.h"
       - "trunk/user/rc/src/tests/rc_io_retry_policy.c"
       - "trunk/user/rc/src/tests/eapol_config_policy.c"
+      - "trunk/user/rc/src/eapol_start_policy.h"
+      - "trunk/user/rc/src/tests/eapol_start_policy.c"
 
 permissions:
   contents: read
@@ -35,6 +39,10 @@ jobs:
             -o /tmp/eapol-config-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/eapol-config-policy
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src trunk/user/rc/src/tests/eapol_start_policy.c \
+            -o /tmp/eapol-start-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/eapol-start-policy
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
             -I trunk/user/rc/src trunk/user/rc/src/tests/rc_io_retry_policy.c -o /tmp/rc-io-retry-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/rc-io-retry-policy
       - name: Verify private atomic config and launcher result propagation
@@ -48,6 +56,8 @@ jobs:
           test = (root / "tests/eapol_config_policy.c").read_text()
           retry_policy = (root / "rc_io_retry_policy.h").read_text()
           retry_test = (root / "tests/rc_io_retry_policy.c").read_text()
+          start_policy = (root / "eapol_start_policy.h").read_text()
+          start_test = (root / "tests/eapol_start_policy.c").read_text()
 
           def body(source, signature):
               start = source.index(signature)
@@ -63,6 +73,12 @@ jobs:
               raise AssertionError("unterminated function: " + signature)
 
           assert '#include "eapol_config_policy.h"' in auth
+          assert '#include "eapol_start_policy.h"' in auth
+          assert "wpa_eapol_start_with_rollback" in start_policy
+          for marker in ("test_failed_launch_cleans_up_and_preserves_errno",
+                         "test_cleanup_failure_does_not_mask_launch_error",
+                         "test_success_skips_cleanup"):
+              assert marker in start_test and marker + "() == 0" in start_test
           assert "wpa_eapol_config_write_quoted(" in policy
           password_writer = body(auth, "auth_kabinet_write_password_file(")
           assert '#include "rc_io_retry_policy.h"' in auth
@@ -82,7 +98,7 @@ jobs:
           temp_write = start.index("write_wpa_config_temp(")
           stop = start.index("ret = stop_auth_eapol();")
           publish = start.index("rename(wpa_conf_temp, wpa_conf)")
-          launch = start.index("_eval(wpa_argv, NULL, 0, NULL)")
+          launch = start.index("wpa_eapol_start_with_rollback(")
           assert user_read < pass_read < temp_write < stop < publish < launch
           assert 'get_wan_unit_value(unit, "auth_user")' not in start
           assert 'get_wan_unit_value(unit, "auth_pass")' not in start
@@ -95,7 +111,19 @@ jobs:
           assert "wpa_eapol_config_write_quoted(fp, username)" in writer
           assert "wpa_eapol_config_write_quoted(fp, password)" in writer
           assert "unlink(temporary_path)" in writer
-          assert "ret = _eval(cli_argv, NULL, 0, NULL);" in start
+          assert start.count("wpa_eapol_start_with_rollback(") == 2
+          assert "eapol_eval_argv, eapol_stop_rollback, wpa_argv" in start
+          assert "eapol_eval_argv, eapol_stop_rollback, cli_argv" in start
+          supplicant_call = start.index("wpa_eapol_start_with_rollback(")
+          supplicant_failure = start.index("wpa_supplicant launch failed", supplicant_call)
+          cli_call = start.index("wpa_eapol_start_with_rollback(", supplicant_call + 1)
+          cli_failure = start.index("wpa_cli event handler failed to start", cli_call)
+          assert supplicant_call < supplicant_failure < cli_call < cli_failure
+          eval_wrapper = body(auth, "eapol_eval_argv(")
+          stop_wrapper = body(auth, "eapol_stop_rollback(")
+          assert "return _eval((char **)context, NULL, 0, NULL)" in eval_wrapper
+          assert "return stop_auth_eapol()" in stop_wrapper
+          assert "errno = start_errno" in start_policy
           assert "if (ret != 0)" in start
           assert "wpa_cli event handler failed to start" in start
           print("EAPoL credential snapshot/config confidentiality contract: PASS")

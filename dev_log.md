@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Roll back partial wired EAPoL launches
+
+- `start_auth_eapol()` previously cleaned up `wpa_supplicant` and `wpa_cli` only when the later `wpa_cli` launch failed. If the first background `wpa_supplicant -B` command returned failure after leaving a partially created process, it returned immediately without stopping either process, potentially leaving an unauthenticated supplicant running while WAN address/lease setup was skipped.
+- Added a callback-driven launch/rollback policy that calls `stop_auth_eapol()` after either background launch failure, preserves the original launch status/errno when cleanup also fails, and skips cleanup on success. New GNU89/Werror/ASan/UBSan regression tests exercise partial-start cleanup, cleanup failure, primary-error preservation and the no-cleanup success path. EAPoL and XY-C1 path filters now cover the helper/test, with source contracts pinning both production launch sites.
+- Validation is pending for the new exact commit SHA. Parent f656e21944c0f709ab4279325fd8301ab8d18556 WAN 6rd #47510482149, WAN DHCP callback #47510482182, NVRAM audit #47510482187 and process inventory #47510482214 passed. Its XY-C1 #47510482142 failed in `net_wan6.c`: the rollback path referenced an undeclared `previous_ifname6`. Descendant `575b539af51d74a87a1adce9fa0b7210e5cfe853` declares and initializes `char previous_ifname6[IFNAMSIZ]`; its exact XY-C1 #47511146709 is in progress and recompiles this fix. Physical router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Match WAN DHCP SIT-replacement source contract to braced cleanup
 
 - The WAN 6rd failure-path hardening in `8f1eb9ebf16bb43b512489a903ce701c9ccb43da` correctly brackets the existing-tunnel deletion and marks cleanup required inside that branch. The older embedded WAN DHCP source contract still searched for `if(sit_if_exists)WAN6_SIT_CHECK(...)`, omitting the newly added brace; the 8f1eb9e and checker-correction descendant `c0eedcb81b2894ac7e18878ff0046ed681f38064` therefore failed the same stale assertion even though the standalone 6rd policy binary passed.

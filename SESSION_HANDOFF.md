@@ -4,30 +4,33 @@ Continue development on `main` only. For each confirmed defect, trace production
 
 ## Current repository state
 
-- Main before this source-contract correction: `c0eedcb81b2894ac7e18878ff0046ed681f38064`.
+- Main baseline for this EAPoL slice: `575b539af51d74a87a1adce9fa0b7210e5cfe853`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only and permanently preserved.
-- RAETH unaligned indirect-MDIO offset validation: source `b08ca0148203d382642506d606014da90cb8649a`; Switch CLI #47508302622 and NVRAM boundary #47508302554 PASS. Four MII manager header trigger paths were added in `c9ae8be37f2f5628cf4b763ccb2249ab8dcd9697`; exact XY-C1 #47509104447 completed Build/TRX/artifact PASS.
-- Ralink enterprise driver `own_ip_addr` validation: source `774744ad472e327a24e467b2795aceddb17aca5a`; backend now validates/canonicalizes LAN IPv4 only for WPA/WPA2-Enterprise and direct RADIUS modes. Exact Ralink wireless configuration durability run #47509954732 PASS, including GNU89/Werror/ASan/UBSan policy binaries and the production source checker. Exact XY-C1 #47509954714 was still at Build XY-C1 at last poll; detector PASS, TRX and artifact pending. Do not claim L3 until all target stages pass on that same SHA.
-- WAN IPv6 SIT identity/rollback source fix: `8f1eb9ebf16bb43b512489a903ce701c9ccb43da`; it snapshots prior `ifname6`, marks tunnel cleanup required before any possible replacement failure and clears stale identity only after tunnel absence is confirmed. The first WAN 6rd run #47510151196 failed only because the Python source checker did not tolerate the split-line call; checker normalization commit `c0eedcb81b2894ac7e18878ff0046ed681f38064` made the standalone WAN 6rd regression #47510277494 PASS. The WAN DHCP callback workflow #47510277531 still failed an older embedded assertion which expected an unbraced `if(sit_if_exists)WAN6_SIT_CHECK` branch; this commit makes that check brace-aware.
-- WAN IPv6 LAN identity rollback commit `e0080d2806f6117400a7db08577e3f0a4ecdd51e` and atomic identity regression `acceb5be4e0f96255ed6e53fdd14fc2aac90a592` are already ancestors of main. Their exact XY-C1 #47509645220 was pending/in-progress at the last recorded poll.
-- DNSMasq failed-restart daemon restore remains validated by lifecycle #47507996767 on `f482c5fd...`; XY-C1 #47507912186 on `f68a7f4...` passed Build/TRX/artifact.
+- DNSMasq failed-restart daemon restoration: lifecycle #47507996767 PASS on `f482c5fd...`; exact XY-C1 #47507912186 on `f68a7f4...` passed Build/TRX/artifact.
+- RAETH unaligned indirect-MDIO offset validation: `b08ca0148203d382642506d606014da90cb8649a`; Switch CLI #47508302622 and NVRAM boundary #47508302554 PASS. Four missing header triggers were added in `c9ae8be37f2f5628cf4b763ccb2249ab8dcd9697`; exact XY-C1 #47509104447 Build/TRX/artifact PASS.
+- Ralink enterprise `own_ip_addr` LAN IPv4 validation: `774744ad472e327a24e467b2795aceddb17aca5a`; exact Ralink config regression #47509954732 PASS and exact XY-C1 #47509954714 completed SUCCESS.
+- WAN IPv6 LAN identity rollback: `e0080d2806f6117400a7db08577e3f0a4ecdd51e`, regression `acceb5be4e0f96255ed6e53fdd14fc2aac90a592`.
+- WAN IPv6 SIT failed-replacement cleanup: `8f1eb9ebf16bb43b512489a903ce701c9ccb43da`; checker correction `c0eedcb81b2894ac7e18878ff0046ed681f38064`; embedded callback contract fixes `bf8d2f306db14f76b15cc68206305278036d1f63` and `3f8931b6fc2fc751046cc17951d33d738e2cfcfa`; partial tunnel-create cleanup hardening `f656e21944c0f709ab4279325fd8301ab8d18556`.
+- f656 exact WAN 6rd #47510482149, WAN DHCP callback #47510482182, NVRAM transaction audit #47510482187, process inventory #47510482214 and related IPv6/DHCP/WAN checks passed. Exact XY-C1 #47510482142 failed during RC cross-build because the new `ifname6` snapshot buffer was undeclared. Descendant `575b539af51d74a87a1adce9fa0b7210e5cfe853` adds and initializes `previous_ifname6[IFNAMSIZ]`; XY-C1 #47511146709 was in progress at last poll.
+- Current EAPoL slice fixes a partial-launch gap: failed `wpa_supplicant -B` previously returned without cleanup. New callback-driven policy calls `stop_auth_eapol()` after either supplicant or wpa_cli launch failure and preserves the original status/errno while reporting rollback failure.
 
 ## Validation and limits
 
-- This brace-aware contract correction has not yet been validated. Inspect exact-head WAN DHCP callback workflow and require its source-contract step to pass. The standalone WAN 6rd suite is already green on its checker-correction SHA `c0eedcb...`.
-- Exact XY-C1 #47509954714 is tied to Ralink product source SHA `774744a...`; require Build XY-C1, Verify TRX output and upload-artifact PASS before L3 can be recorded. It must not be conflated with the later WAN6 checker-only commits.
-- Physical router/hardware L4 remains NOT VERIFIED. Host tests and a firmware artifact do not prove live router behavior.
+- The EAPoL slice is not yet validated. Exact-head EAPoL workflow must compile/run the GNU89/Werror/ASan/UBSan policy regression and pass its source contract. Exact-head XY-C1 must pass detector, Build, TRX verification and artifact upload.
+- Continue polling XY-C1 #47511146709 for parent `575b539...`; it must compile `net_wan6.c` cleanly after adding the bounded previous identity snapshot.
+- The EAPoL commit will have its own exact-head Actions; do not infer its firmware result from #47511146709.
+- Host tests and firmware artifacts do not establish live-router behavior. Physical L4 remains NOT VERIFIED.
 
 ## Next task
 
-1. Fetch live `main`; inspect the new exact-head WAN DHCP callback and WAN 6rd runs. Fix the next first failing assertion, if any, without weakening production behavior checks.
-2. Poll XY-C1 #47509954714 separately by exact source SHA. Preserve its completion state even though later commits have advanced main.
-3. Continue with a distinct P1 network/wireless/service-lifecycle caller only after exact CI failures are closed; do not reopen completed DNSMasq, RAETH or SIT slices absent new evidence.
+1. Fetch live main after the EAPoL commit, inspect exact-head EAPoL and XY-C1 runs, and fix the first failing step rather than weakening contracts.
+2. Poll #47511146709 for the exact parent `575b539...`.
+3. Continue P1 service lifecycle review only with a distinct caller-backed defect; DNSMasq, RAETH, Ralink, SIT remain closed absent new evidence.
 4. Keep the frozen backup untouched.
 
 ## Exact first action for the next GPT
 
-Fetch current `main`, then inspect its WAN DHCP callback regression run and the exact Ralink source SHA's XY-C1 #47509954714. Confirm the WAN embedded SIT cleanup contract passes, and verify that XY-C1 completed Build, TRX and artifact upload on `774744ad...`. Continue any outstanding exact-SHA failure from its first failing step; do not label pending as PASS.
+Fetch current `main`; inspect EAPoL and XY-C1 Actions whose `head_sha` exactly equals it. Require the failed-start cleanup regression and source contract to pass, and require firmware detector, Build XY-C1, TRX verification and artifact upload on that same SHA. Separately poll #47511146709 for parent `575b539...`.
 
 ## Historical note
 
