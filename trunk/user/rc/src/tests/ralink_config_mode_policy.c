@@ -573,6 +573,27 @@ test_dtim_period_resolve_preserves_legacy_default_and_range(void)
     return 0;
 }
 
+static int
+test_tx_preamble_resolve_preserves_legacy_default_and_range(void)
+{
+    int preamble = -1;
+
+    CHECK(ralink_config_tx_preamble_resolve(0, &preamble) == 0);
+    CHECK(preamble == 0);
+    CHECK(ralink_config_tx_preamble_resolve(1, &preamble) == 0);
+    CHECK(preamble == 1);
+    CHECK(ralink_config_tx_preamble_resolve(-1, &preamble) == 0);
+    CHECK(preamble == 0);
+    CHECK(ralink_config_tx_preamble_resolve(2, &preamble) == 0);
+    CHECK(preamble == 0);
+    CHECK(ralink_config_tx_preamble_resolve(INT_MIN, &preamble) == 0);
+    CHECK(preamble == 0);
+    CHECK(ralink_config_tx_preamble_resolve(INT_MAX, &preamble) == 0);
+    CHECK(preamble == 0);
+    CHECK(ralink_config_tx_preamble_resolve(1, NULL) == EINVAL);
+    return 0;
+}
+
 int
 main(void)
 {
@@ -607,6 +628,7 @@ main(void)
     CHECK(test_stream_count_resolve_preserves_legacy_clamping() == 0);
     CHECK(test_beacon_period_resolve_preserves_legacy_default_and_range() == 0);
     CHECK(test_dtim_period_resolve_preserves_legacy_default_and_range() == 0);
+    CHECK(test_tx_preamble_resolve_preserves_legacy_default_and_range() == 0);
     puts("Ralink checked auth, WEP and MAC ACL policy: PASS");
     return 0;
 }

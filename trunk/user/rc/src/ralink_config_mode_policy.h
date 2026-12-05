@@ -330,6 +330,17 @@ ralink_config_dtim_period_resolve(int configured_period, int *period)
     return 0;
 }
 
+/* Invalid but parseable transmit-preamble selectors fall back to long (0). */
+static inline int
+ralink_config_tx_preamble_resolve(int configured_preamble, int *preamble)
+{
+    if (!preamble)
+        return EINVAL;
+    *preamble = (configured_preamble < 0 || configured_preamble > 1) ?
+                0 : configured_preamble;
+    return 0;
+}
+
 /*
  * Infer the WEP key encoding only from a successful NVRAM read. An absent
  * optional key or an unrecognized legacy length preserves the existing

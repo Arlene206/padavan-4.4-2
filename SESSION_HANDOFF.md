@@ -1,25 +1,26 @@
+# Cross-session execution mandate
+
+Continue autonomous main-branch development with source-backed fixes, focused regression tests, complete-tree atomic commits and expected-SHA non-force ref updates. Startup recovery is complete; do not repeat completed audits. Keep the frozen backup immutable.
+
 ## Current state — 2026-12-05 UTC
 
-- Main parent before the transactional PHY-chain snapshot slice: `6fc93828c4460e753b6168f02899e67b23bd059a`; this commit contains the completed source/test slice.
+- Main parent before the TxPreamble snapshot slice: `8c28023abe34171aad37390ffcaec468bc863733`; this parent already contains transactional PHY stream, BeaconPeriod and DTIM snapshots.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Ralink configuration publication now snapshots the selected-band `stream_tx` and `stream_rx` values through the same checked NVRAM transaction as channel, PHY, security, and country selectors. Missing values preserve the legacy effective default of one stream; malformed values and backend/transaction-close failures abort before publication. Board antenna limits retain the previous low/high clamping and zero-chain unsupported-band result.
-- Related recent completed work:
-  - `78d65911b9e13acea2c01b3c22c6fb058233111f` moved Ralink TxPower to the checked transaction snapshot. Missing/empty uses 100, explicit 0 remains valid, out-of-range values clamp to 100, and backend/malformed values fail closed.
-  - `5844e5d9f419cc0428bec3b2d2e952adc798aecc` snapshots both regulatory country selectors.
-  - `e118c6168a9c7dd08c1762fc8168743298ae11f0` snapshots all configured MAC ACL entries transactionally and fails closed on read/count/list errors.
-  - `6fc93828c4460e753b6168f02899e67b23bd059a` snapshots and validates WME, HT-AMSDU, 802.11k/v and 802.11r boolean selectors. Other recent commits similarly checked the selected PHY mode, channel, bandwidth, PMF, WPA/WEP, AP-client, WDS, isolation, SSID, GTK rekey, RADIUS, and WPS inputs.
-- Exact-head Actions for pre-slice main `6fc93828...`: Ralink wireless configuration durability #47453527600 SUCCESS; Wireless radio state #47453527645 SUCCESS; AP/router #47453527430 SUCCESS; EEPROM/MTD #47453527453 SUCCESS; HTTPD #47453527436 SUCCESS; Process inventory #47453527466 SUCCESS. NVRAM transaction audit #47453527427, Process lifecycle #47453527545, and XY-C1 Firmware Validation #47453527961 were IN_PROGRESS at last poll. Do not infer Build/TRX/artifact success until the matching XY-C1 run completes.
-- Hardware/router L4 remains NOT VERIFIED. No live-device behavior is claimed.
+- Ralink config now reads `stream_tx/rx`, `bcn`, and `dtim` in the same checked NVRAM transaction. BeaconPeriod retains default 100 and bounds 20–1000; DTIM retains default 1 and bounds 1–255. Missing/empty values keep defaults, numeric out-of-range values keep the legacy fallbacks, and malformed values, backend errors, or transaction-close failures prevent publication.
+- Main advanced from `e96e88527e2ca3b3bbda0d46bcbbbb7f5b9c9904` to `8c28023abe34171aad37390ffcaec468bc863733` while a stale expected-SHA commit was being prepared. The stale ref update was correctly rejected; no force update was attempted. Re-reading main confirmed the concurrent `8c28023...` commit had already landed the BeaconPeriod/DTIM source, test and checker slice, so it was not duplicated. The same approach applies to later cross-session main advances: reload the new head and rebase work before attempting an expected-SHA update.
+- Exact-head Actions for `8c28023...` were still IN_PROGRESS at the latest poll: Ralink config #47454286837 (compile step running), Wireless radio #47454286800, NVRAM audit #47454286779, Process inventory #47454288100, process inventory per-SHA #47454286971, AP/router #47454286841, HTTPD #47454286934, EEPROM/MTD #47454286792 and XY-C1 firmware #47454286861. Do not infer success from queued/in-progress runs. For XY-C1 require Build #43, TRX #44 and artifact upload #45 all SUCCESS.
+- On ancestor `e96e885...`, Ralink config #47454034013 and AI handoff docs #47454033940 completed SUCCESS; Wireless #47454034045, HTTPD #47454034019, AP/router #47454033931, EEPROM/MTD #47454034034, 802.1x #47454034056, MiniUPnP UDP #47454033989, NFQUEUE #47454034058, select bounds #47454034071 and process inventory #47454033926 also completed SUCCESS. NVRAM #47454033988, Process inventory/lifecycle #47454034266 and XY-C1 #47454033957 were IN_PROGRESS at last poll.
+- Hardware/router L4 remains NOT VERIFIED. No physical-device behavior is claimed.
 
 ## Active task
 
-The immediate stream-chain slice is included in this checkpoint commit. Next migrate the Ralink `BeaconPeriod` (`bcn`) and `DtimPeriod` (`dtim`) values into the same checked transaction snapshot, preserving legacy defaults (100 and 1 respectively), exact accepted ranges (20–1000 and 1–255), and existing output formatting. Backend read or transaction-close errors must abort before config publication; malformed numeric values must not be silently treated as zero.
+The TxPreamble checked snapshot is included in this commit. Next audit and migrate `RTSThreshold` (`rts`, default 2347, accepted range 1–2347) and `FragThreshold` (`frag`, default 2346, accepted range 256–2346) into the transaction snapshot. Preserve the numeric out-of-range defaults, fail closed on malformed strings/backend errors, and retain existing serialized output names.
 
 ## Exact next actions
 
-1. Verify the Ralink wireless configuration durability and AI handoff documentation workflows on this commit's exact SHA; inspect failed steps/logs rather than treating a trigger as a pass.
-2. Poll the existing XY-C1 #47453527961, NVRAM audit #47453527427, and Process lifecycle #47453527545 runs for exact source SHA `6fc93828...`; distinguish their ancestor results from this commit's newly triggered runs.
-3. Continue with the BeaconPeriod/DTIM snapshot as the first next source slice. Preserve the frozen backup and use complete-tree atomic commits with a non-forced expected-SHA update.
+1. Check this commit's Ralink wireless configuration durability and AI handoff documentation Actions on the exact SHA; do not claim tests passed until their exact-head jobs finish.
+2. Poll current `8c28023...` exact-head runs #47454286837, #47454286800, #47454286779, #47454288100 and #47454286861; resolve any real failures by inspecting the failing step/log. Require XY-C1 Build #43, TRX #44 and artifact #45 SUCCESS.
+3. Continue with RTS/Fragment threshold transaction snapshot as the next independent source slice; preserve the frozen backup and use one complete-tree commit plus a non-force expected-SHA main ref update.
 4. Keep hardware/router L4 explicitly unverified.
 
 ## Historical note

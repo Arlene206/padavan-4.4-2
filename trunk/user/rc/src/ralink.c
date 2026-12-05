@@ -709,6 +709,7 @@ typedef struct {
 	int stream_rx;
 	int beacon_period;
 	int dtim_period;
+	int tx_preamble;
 	int ht_bw;
 	int wme;
 	int ht_amsdu;
@@ -1195,6 +1196,13 @@ ralink_config_auth_snapshot_status(int is_aband,
 	if (status == 0)
 		status = ralink_config_dtim_period_resolve(
 			snapshot->dtim_period, &snapshot->dtim_period);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_preamble" : "rt_preamble",
+			0, &snapshot->tx_preamble);
+	if (status == 0)
+		status = ralink_config_tx_preamble_resolve(
+			snapshot->tx_preamble, &snapshot->tx_preamble);
 	if (status == 0)
 		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_pmf" : "rt_pmf",
@@ -1774,10 +1782,8 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	}
 	fprintf(fp, "BGProtection=%d\n", i_val);
 
-	//TxPreamble (0=Long, 1=Short)
-	i_val = nvram_wlan_get_int(is_aband, "preamble");
-	if (i_val < 0 || i_val > 1) i_val = 0;
-	fprintf(fp, "TxPreamble=%d\n", i_val);
+	//TxPreamble (0=Long, 1=Short, checked snapshot)
+	fprintf(fp, "TxPreamble=%d\n", auth_snapshot.tx_preamble);
 
 	//RTSThreshold [1..2347], default 2347
 	i_val = nvram_wlan_get_int(is_aband, "rts");

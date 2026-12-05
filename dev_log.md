@@ -1,3 +1,12 @@
+## 2026-12-05 UTC — Snapshot Ralink TxPreamble transactionally
+
+- `gen_ralink_config()` previously read `preamble` through the lossy WLAN getter and locally normalized values outside [0,1] to long preamble. A backend NVRAM failure therefore looked like a valid default and the value was outside the transaction generation used by the rest of the driver config.
+- Added selected-band `wl_preamble/rt_preamble` to the checked auth/config transaction, with missing/empty default 0 and legacy numeric range fallback to 0. The output now consumes only `auth_snapshot.tx_preamble`; read, parse and transaction-end failures abort publication as for the other snapshot selectors.
+- Added pure GNU89 policy tests for both valid values, low/high out-of-range values, INT_MIN/INT_MAX, and invalid output pointer; extended source-contract assertions to require the transaction read/resolver and forbid the old getter.
+- Restored the required cross-session execution-mandate heading at the top of `SESSION_HANDOFF.md`, which was missing after an earlier rewrite. Handoff records the concurrent main advance to `8c28023...` and its exact-head CI status; the stale expected-SHA update was rejected without force.
+- This source/policy/test/checker/handoff/log slice is committed atomically in THIS COMMIT. Exact-head Actions results must be checked after push.
+- Physical MIPS/router validation remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Snapshot Ralink PHY chain counts transactionally
 
 - `gen_ralink_config()` previously read `stream_tx` and `stream_rx` with independent lossy getters before opening the auth/config snapshot transaction. Backend failures could silently become the minimum one-stream fallback, and concurrent UI updates could produce a driver file whose antenna counts came from a different NVRAM generation than its channel/security selectors.

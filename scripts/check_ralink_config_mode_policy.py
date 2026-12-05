@@ -102,6 +102,8 @@ def main() -> None:
     assert "i_val=auth_snapshot.dtim_period" in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"bcn")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"dtim")' not in generator_compact
+    assert "auth_snapshot.tx_preamble" in generator_compact
+    assert 'nvram_wlan_get_int(is_aband,"preamble")' not in generator_compact
 
     two_ghz_region = generator.index("//CountryRegion")
     two_ghz_branch = control_block_body(
@@ -149,6 +151,12 @@ def main() -> None:
     assert auth_snapshot_compact.index(dtim_read) < auth_snapshot_compact.index(dtim_resolve)
     assert "test_beacon_period_resolve_preserves_legacy_default_and_range" in test
     assert "test_dtim_period_resolve_preserves_legacy_default_and_range" in test
+    preamble_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_preamble":"rt_preamble",0,&snapshot->tx_preamble)'
+    preamble_resolve = "ralink_config_tx_preamble_resolve(snapshot->tx_preamble,&snapshot->tx_preamble)"
+    assert preamble_read in auth_snapshot_compact
+    assert preamble_resolve in auth_snapshot_compact
+    assert "ralink_config_tx_preamble_resolve" in policy
+    assert "test_tx_preamble_resolve_preserves_legacy_default_and_range" in test
     pmf_required_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_pmf":"rt_pmf",0,&snapshot->pmf_required)'
     pmf_sha256_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_pmfsha256":"rt_pmfsha256",0,&snapshot->pmf_sha256)'
     ht_bw_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_HT_BW":"rt_HT_BW",0,&snapshot->ht_bw)'
