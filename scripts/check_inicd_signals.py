@@ -220,7 +220,7 @@ disable_hardware = stop_wifi.index("phy_disable_inic(1)", stop_main)
 assert isolate_hardware < isolate_failure < stop_daemon < monitor_failure < stop_guest < stop_main < disable_hardware
 assert "if (inicd_status != 0)" in stop_wifi[stop_daemon:stop_guest]
 assert "return -1;" not in stop_wifi[stop_daemon:stop_guest]
-assert "iNIC health monitor did not stop" in stop_wifi[stop_daemon:isolate_hardware]
+assert "iNIC health monitor did not stop" in stop_wifi[stop_daemon:stop_guest]
 assert "int\ncheck_inic_mii_rebooted(void)" in wifi
 inic_check = function_body(wifi, "check_inic_mii_rebooted(void)")
 radio_read_call = 'api_result = nvram_get_checked("mlme_radio_rt", &radio_value);'
