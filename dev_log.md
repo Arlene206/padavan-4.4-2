@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Correct RADIUS validator regression C literals
+
+- Exact Ralink run #47499665500 failed at the test compile step because the initial fixture-generation escaped C quotes and NULs twice; the production RADIUS validator itself compiled and the main config regression passed. The compiler log identified `embedded_quote` and multi-character `'\\0'` literals as the cause.
+- Rebuilt the fixture using explicit byte arrays for quote cases and one-level C escapes for tab/newline/CR/NUL, then checked the emitted source text before committing.
+- Exact-head Ralink validation must be rerun after this test-only correction. Hardware/router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Match RADIUS shared-secret validation to both security pages
 
 - Both 2.4 GHz and 5 GHz RADIUS security pages call `validate_string()` for the shared secret and cap the input at 64 bytes. The Ralink generator previously enforced only line breaks and the byte limit, allowing leading quotes, tabs, other controls and non-ASCII bytes to reach `RADIUS_KeyN` output.

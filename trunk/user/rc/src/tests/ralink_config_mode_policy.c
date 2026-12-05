@@ -425,12 +425,12 @@ test_radius_key_status_matches_ui_printable_string_rules(void)
 {
     char maximum[RALINK_CONFIG_WPA_PSK_MAX_LENGTH + 1U];
     char oversized[RALINK_CONFIG_WPA_PSK_MAX_LENGTH + 2U];
-    char embedded_quote[] = "shared\\"secret";
-    char leading_quote[] = {'"', 's', 'e', 'c', 'r', 'e', 't', '\\0'};
-    char tab_value[] = "shared\\tsecret";
-    char newline_value[] = "shared\\nsecret";
-    char carriage_return[] = "radius\\rkey";
-    char high_bit[] = {'s', 'h', 'a', 'r', 'e', 'd', (char)0x80, '\\0'};
+    char embedded_quote[] = {'s', 'h', 'a', 'r', 'e', 'd', '"', 's', 'e', 'c', 'r', 'e', 't', '\0'};
+    char leading_quote[] = {'"', 's', 'e', 'c', 'r', 'e', 't', '\0'};
+    char tab_value[] = "shared\tsecret";
+    char newline_value[] = "shared\nsecret";
+    char carriage_return[] = "radius\rkey";
+    char high_bit[] = {'s', 'h', 'a', 'r', 'e', 'd', (char)0x80, '\0'};
     size_t i;
 
     CHECK(ralink_config_radius_key_status(NULL) == EINVAL);
@@ -446,12 +446,12 @@ test_radius_key_status_matches_ui_printable_string_rules(void)
 
     for (i = 0; i < RALINK_CONFIG_WPA_PSK_MAX_LENGTH; ++i)
         maximum[i] = 'R';
-    maximum[RALINK_CONFIG_WPA_PSK_MAX_LENGTH] = '\\0';
+    maximum[RALINK_CONFIG_WPA_PSK_MAX_LENGTH] = '\0';
     CHECK(ralink_config_radius_key_status(maximum) == 0);
 
     for (i = 0; i < RALINK_CONFIG_WPA_PSK_MAX_LENGTH + 1U; ++i)
         oversized[i] = 'R';
-    oversized[RALINK_CONFIG_WPA_PSK_MAX_LENGTH + 1U] = '\\0';
+    oversized[RALINK_CONFIG_WPA_PSK_MAX_LENGTH + 1U] = '\0';
     CHECK(ralink_config_radius_key_status(oversized) == ENAMETOOLONG);
     return 0;
 }
