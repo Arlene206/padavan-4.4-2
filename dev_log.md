@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Fix adjacent C hex escape in SSID regression
+
+- Exact Ralink run #47500020787 on `c849614aa1529b81cdab6cfa21014142f28e0f11` compiled the config-publication regression, then failed compiling the new SSID-policy test because the trailing `B` was consumed as part of the preceding `\\x80` hexadecimal escape.
+- Split the mixed ASCII/UTF-8 test value into adjacent C string literals so the UTF-8 bytes and trailing ASCII byte are unambiguous. The backend SSID policy is unchanged; rerun the exact-head regression.
+- Hardware/router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Match Ralink SSID validation to the browser allowlist
 
 - The 2.4/5 GHz AP, guest and AP-client pages use `validate_string_ssid()`, whose character allowlist is printable ASCII plus CJK U+4E00–U+9FA5. The backend SSID policy previously checked only 32-byte length and CR/LF, so tab/control bytes, malformed UTF-8, other Unicode and out-of-range codepoints could still be published in the vendor config.

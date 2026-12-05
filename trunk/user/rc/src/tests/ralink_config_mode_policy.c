@@ -427,7 +427,7 @@ test_ssid_character_policy_matches_browser_ascii_and_cjk_allowlist(void)
     CHECK(ralink_config_ssid_status("ASUS_5G") == 0);
     CHECK(ralink_config_ssid_status("\"quoted SSID\"") == 0);
     CHECK(ralink_config_ssid_status("\xE4\xB8\x80\xE9\xBE\xA5") == 0);
-    CHECK(ralink_config_ssid_status("A\xE4\xB8\x80B") == 0);
+    CHECK(ralink_config_ssid_status("A\xE4\xB8\x80" "B") == 0);
 
     CHECK(ralink_config_ssid_status("\t") == EINVAL);
     CHECK(ralink_config_ssid_status("\x01") == EINVAL);
