@@ -1,42 +1,52 @@
-# Current handoff — 2026-12-05 UTC (bulk storage eject CLI validation; ATA/NFS/IPTV hardening)
+# Current handoff — 2026-12-05 UTC (Ethernet parser, wireless mode and process identity hardening)
 
-## Repository state
-- Current main HEAD before this handoff update: `58214a6e226dacb8230541fe8a1d55dcc4c72cc3`.
+## Current repository state
+
+- Source baseline at this checkpoint: `598c92ffbdc690e6ebccbee6ddf674f3b85cd7d8`. This handoff update is a documentation-only descendant; the next session must fetch live main before any write.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Startup protocol and branch recovery were completed once. Continue on `main`; do not repeat bootstrap or re-audit completed work.
-- Atomic commits only: complete tree, single parent, update `main` with `force:false` and `expected_sha`. Re-read and reconcile any stale lease.
+- Repository startup protocol, handoff and branch recovery were already completed earlier in this continuous-development session. Do not repeat bootstrap or re-audit completed work.
+- All writes remain main-only Git data operations: create complete blobs/tree/commit, then update with `force:false` and `expected_sha`. No force-push or branch rewrite.
 
-## Current source slice
-- The `ejmmc` and `ejall` RC applets previously ignored `argc` and always called whole-MMC/all-storage removal. Extra operands could therefore trigger a destructive action despite an invalid invocation.
-- Commit `58214a6e226dacb8230541fe8a1d55dcc4c72cc3` adds `storage_bulk_eject_cli_argument_status()`, requiring exactly the applet-only argc before either removal function is called. It adds a GNU89/ASan/UBSan regression, a source contract for both call paths, and push/PR path filters.
-- Local host command completed: `cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined`; output: `Bulk storage eject CLI argument regression: PASS`.
-- `ejata` separately accepts argc 1 or 2 only (`52d6f78...`); `ejusb` already bounds the argument count. Preserve these semantics.
+## Active task
 
-## Recent fixes to preserve
-- `58214a6e...`: guard no-operand `ejmmc` / `ejall` before whole-device removal.
-- `52d6f78...`: `ejata` now rejects extra operands before disk removal; helper regression and source contract added.
-- `7d16d84...`: synchronized the Process Lifecycle source checker with the already-implemented validated WAN interface snapshot; checker-only.
-- `b6b6ecd...` / `42ffdb36...`: NFS exports accept only exact leading `ro`/`rw` access flags; invalid input clears the output pointer and aborts staged publication.
-- `ee1861e...` / `535347b...`: validate/snapshot the WAN interface before IGMPproxy/UDPXY inventory, configuration, launch or stop/restart side effects.
-- `7aa69ed...`: LED CLI arity checks; `b037ca1...`: EEPROM MAC CLI validation. Preserve the prior MTK ESW, UDPXY numeric, ZeroTier and RAETH parser/LRO hardening.
+- The Ethernet parser defect is fixed. `ether_atoe()` now accepts only the exact six-octet `xx:xx:xx:xx:xx:xx` representation, with upper/lowercase hexadecimal accepted; invalid input leaves the output buffer unchanged and is rejected before `SIOCSIFHWADDR`.
+- Parser commits: `1512f9e9372ef89ec83c9413963dbff50a257bc6` introduces the policy/parser/test/workflow; `20f1d3c15df875ababd62741b04490c618e1e960` short-circuits invalid high-nibble reads; `fab5406571a57d863791994f0bf595c1cb76ae00` adds complete length preflight and further short-string regressions; `6b272747d0c51b85df628c7e5c4ed69c68119ee1` adds the new production header to XY-C1 trigger paths; `598c92ffbdc690e6ebccbee6ddf674f3b85cd7d8` synchronizes the contract with the length preflight.
+- Wireless `wl_mode_x`/`rt_mode_x` selectors are now range-checked (0–4) at checked NVRAM read/snapshot boundaries. Invalid selectors and read errors clear output values and fail closed. The related implementation/test/checker chain is `dbe22c2081fb347e22827d05bcd5f22d558ea84c`, `e39fa61fb427704656e1d73bc1f3d2192a6787dc`, `01d7a8b7a6d4390c1cdbb3cf76dc68c990f3579a`, and `15e7b5cae12274e2a810d48ed196fe720b28ac08`.
+- Recent process-lifecycle work preserves final procfs argv rechecks, frees retained snapshots on every final-stat exit, and preserves the actual stat errno when cmdline disappearance is checked. Exact regressions covered the three cmdline-read stages and execve/PID-reuse races.
+- Redsocks now recognizes only the exact configured executable path with Linux's ` (deleted)` suffix, allowing an old image to be safely identity-checked and stopped after package replacement unlinks the executable. Foreign executables and execve races remain rejected.
+- SCUT watchdog propagates restart failures at all three authentication-restart paths. Ralink 802.1X startup aborts if any required event-loop signal handler cannot be registered.
 
 ## Exact-SHA validation
-- On current source SHA `58214a6...`: Process inventory #47555734381 **PASS**; AI handoff-doc contract #47555734720 **PASS**; workflow-size guard #47555734358 **PASS**; NFS daemon lifecycle #47555734568 **PASS**; WAN DHCP #47555734377 **PASS**; WAN gateway ARP #47555734679 **PASS**.
-- USB storage hotplug #47555734649 was **IN_PROGRESS** at last poll (running Optware startup supervision/rollback); the newly added bulk-eject regression step had not yet been reached. XY-C1 #47555734581 and NVRAM audit #47555734652 were **QUEUED**. Do not report these as PASS.
-- Parent SHA `b6b6ecd...`: NFS daemon #47554793416, USB storage #47554793321, NVRAM #47554793440, Process inventory #47554793355 and AI handoff #47554793568 all **PASS**. XY-C1 #47554793296 remained **IN_PROGRESS** at last poll; it is not proof of L3.
-- Earlier NFS helper test on `42ffdb36...` failed because NULL input did not clear the output pointer; `b6b6ecd...` fixed that exact failure, and its NFS daemon regression passed.
-- No physical router/eject hardware test was performed. L4 remains **NOT VERIFIED**; L3 requires Build XY-C1, TRX verification and artifact upload to pass on one exact production SHA.
 
-## First actions for the next session
-1. Inspect USB storage hotplug run #47555734649 on exact SHA `58214a6...`; verify the bulk-eject GNU89/ASan/UBSan step and both new `ejmmc`/`ejall` source-contract assertions. Diagnose any failure from the job log.
-2. Inspect XY-C1 #47555734581 step-by-step (Build, TRX, artifact) and NVRAM #47555734652 on that same SHA. Pending is not PASS.
-3. Continue with a distinct, caller-backed source defect; do not repeat audits of the fixed ATA/bulk-eject, NFS-mode, WAN-interface, LED, EEPROM, UDPXY or previously closed subsystem slices.
-4. Keep physical-router L4 marked **NOT VERIFIED**.
+- Current production source baseline `598c92ffbdc690e6ebccbee6ddf674f3b85cd7d8`: Ethernet address parser regression #47567744123 **PASS** (strict GNU89/Werror ASan/UBSan unit plus source integration contract); process lifecycle inventory #47567744215 **PASS**; AP/router mode checked-consumer regression #47567744163 **PASS**.
+- On that same source SHA, XY-C1 firmware validation #47567744192 was **IN_PROGRESS** at last poll. `Build XY-C1` was running; `Verify TRX output` and artifact upload were still **PENDING**. Do not report L3 firmware success until all three steps pass on an exact production SHA.
+- On the same SHA, NVRAM transaction boundary audit #47567744197 remained **IN_PROGRESS** at last poll; check to completion.
+- Parent `6b272747d0c51b85df628c7e5c4ed69c68119ee1`: process lifecycle #47567594759, MiniUPnP UDP #47567594742, 802.1X event-loop/descriptor safety #47567594715, MiniUPnP NFQUEUE #47567594701, MiniUPnP select bounds #47567594672, AI handoff contract #47567594705, and workflow-size guard #47567594710 **PASS**. Its XY-C1 #47567594682 was still running and is superseded by the newer exact-source #47567744192.
+- Earlier `20f1d3c15df875ababd62741b04490c618e1e960` parser regression #47567268836 and process inventory #47567268841 **PASS**; AI handoff docs #47567268882 **PASS**. The failed initial parser run #47567104276 was a real ASan out-of-bounds read and was fixed by the high-nibble short-circuit and full-string-length preflight; do not represent that initial run as a pass.
 
-## Validation boundaries
-- The new bulk-eject helper and local sanitizer test are L2 host evidence; exact Actions must still pass.
-- L3 requires successful exact-SHA firmware build, TRX verification and artifact upload. L4 requires actual hardware testing.
+## Verification boundary
 
+- The focused MAC parser, process-inventory, wireless-mode, and related source tests are host-side L2 evidence. The exact XY-C1 workflow is the L3 firmware check: Build XY-C1, TRX verification, and artifact upload must all pass.
+- Physical router runtime, wireless association, hardware MAC programming, and actual package replacement on target hardware have not been performed in this session. L4 remains **NOT VERIFIED**.
+- `dev_log.md` currently contains 112 dated records (below the 120-record rotation threshold); do not rotate or archive it for this handoff-only update.
+
+## Exact first action for the next GPT
+
+1. Fetch live `main` and inspect exact current Actions without repeating startup recovery.
+2. Close XY-C1 run #47567744192 for production source SHA `598c92ffbdc690e6ebccbee6ddf674f3b85cd7d8`; require Build XY-C1, TRX verification and artifact upload all PASS. If this run has failed, inspect its first failing step and fix the real cause.
+3. Close NVRAM transaction audit #47567744197. Pending is not PASS; continue independent source work while it runs.
+4. Continue with a distinct caller-backed production defect. Do not repeat the already-passing MAC parser, process-inventory, wireless selector, 802.1X, or Redsocks slices unless a new regression demonstrates a defect.
+
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional.
+Before context exhaustion, inspect live repository state, exact-head Actions, active task, validation limits, blockers and the precise first action for the next session. If these facts remain accurate, make no no-op documentation commit.
+
+# Cross-session execution mandate
+
+Continue the same main-only engineering job. For each logical slice, create all required blobs and one complete Git tree, then create one atomic main commit. Advance main only with a non-forced compare-and-swap using the exact parent SHA. Never force-push, create branches or PRs, and never modify the frozen backup. Inspect Actions by exact head SHA. While an Action is pending, continue independent work.
+
+Before context exhaustion, checkpoint the exact commit SHA, tests, Actions status and the first concrete next task. Each logical change remains one atomic main commit; do not create partial multi-file commits.
 
 ---
 
