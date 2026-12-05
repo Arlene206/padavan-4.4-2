@@ -2091,7 +2091,7 @@ client_start=body(vpn_openvpn,"start_openvpn_client(void)")
 ordered(client_start,[
     "openvpn_read_client_config_snapshot(&config)",
     'doSystem("mkdir -p -m %s %s", "755", CLIENT_ROOT_DIR)',
-    "openvpn_create_client_conf(vpnc_cfg, &config)",
+    "openvpn_create_client_conf(vpnc_cfg, &config,",
     "config.is_tun",
     "config.client_nat"
 ],"OpenVPN client startup must validate and reuse one snapshot before filesystem/interface side effects")

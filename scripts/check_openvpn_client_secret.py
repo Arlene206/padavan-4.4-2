@@ -116,7 +116,7 @@ ordered(client_start, [
     "if (config.is_tun)",
 ], "OpenVPN client credentials erased before interface setup")
 ordered(client_start, [
-    "openvpn_create_client_conf(vpnc_cfg, &config)",
+    "openvpn_create_client_conf(vpnc_cfg, &config,",
     'openvpn_script_link_ensure(vpnc_scr, "/sbin/rc",',
     "openvpn_tunif_start(IFNAME_CLIENT_TUN, 0, &interface_created)",
 ], "OpenVPN client callback link gates interface startup")
