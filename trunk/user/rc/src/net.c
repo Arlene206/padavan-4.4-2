@@ -1610,13 +1610,25 @@ start_igmpproxy_with_settings_locked(char *wan_ifname,
 	struct igmpproxy_config_values config_values;
 	const char *altnet_mask = "0.0.0.0/0";
 	char *igmpproxy_conf = "/etc/igmpproxy.conf";
+	char validated_wan_ifname[IFNAMSIZ];
+	int interface_status;
 	int config_status, launch_status, scan_error = 0, saved_errno;
 	int launch_errno, vlan_exists = 0, vlan_status;
 	int start_status = 0;
 	enum process_presence process_state;
 
-	if (wan_ifname == NULL || *wan_ifname == '\0' || settings == NULL)
+	if (settings == NULL)
 		return EINVAL;
+	interface_status = wan_ifname_copy(validated_wan_ifname,
+					   sizeof(validated_wan_ifname), wan_ifname);
+	if (interface_status != 0) {
+		errno = interface_status;
+		logmessage("IPTV",
+			   "refusing proxy startup: invalid WAN interface name (status=%d)",
+			   interface_status);
+		return interface_status;
+	}
+	wan_ifname = validated_wan_ifname;
 	if (settings->viptv_ifname[0]) {
 		vlan_status = inspect_vlan_iface(settings->viptv_ifname,
 						 &vlan_exists);

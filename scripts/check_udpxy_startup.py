@@ -146,6 +146,23 @@ assert 'eval("/bin/igmpproxy", igmpproxy_conf)' in igmpproxy_start
 assert 'iptv_proxy_confirm_started("igmpproxy", launch_status)' in igmpproxy_start
 assert "return rc_first_service_start_status(start_status, launch_status);" in igmpproxy_start
 
+# The same caller-supplied interface feeds IGMPproxy, UDPXY and optional XUPnPD.
+# Validate once before VLAN/daemon transitions, then bind config and child starts
+# to the validated stack snapshot.
+igmpproxy_start_compact = " ".join(igmpproxy_start.split())
+assert "char validated_wan_ifname[IFNAMSIZ];" in igmpproxy_start
+igmp_ifname_validation = igmpproxy_start_compact.index(
+    "interface_status = wan_ifname_copy(validated_wan_ifname, sizeof(validated_wan_ifname), wan_ifname)"
+)
+igmp_ifname_binding = igmpproxy_start_compact.index("wan_ifname = validated_wan_ifname")
+igmp_vlan_probe = igmpproxy_start_compact.index("inspect_vlan_iface(settings->viptv_ifname, &vlan_exists)")
+igmp_proxy_stop = igmpproxy_start_compact.index("stop_igmpproxy_with_viptv_locked(")
+igmp_config_publish = igmpproxy_start_compact.index("igmpproxy_config_publish(igmpproxy_conf, &config_values)")
+assert igmp_ifname_validation < igmp_ifname_binding < igmp_vlan_probe < igmp_proxy_stop < igmp_config_publish
+assert "config_values.upstream_interface = wan_ifname;" in igmpproxy_start_compact
+assert "start_udpxy_locked(wan_ifname)" in igmpproxy_start_compact
+assert "start_xupnpd_locked(wan_ifname)" in igmpproxy_start_compact
+assert "if (interface_status != 0)" in igmpproxy_start_compact
 
 option_policy = (RC / "iptv_proxy_udpxy_option_policy.h").read_text()
 option_test = (RC / "tests/iptv_proxy_udpxy_option_policy.c").read_text()

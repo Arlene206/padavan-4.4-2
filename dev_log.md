@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Validate IPTV proxy interface before IGMPproxy restart
+
+- `start_igmpproxy_with_settings_locked()` checked only for a nonempty pointer before passing the interface into the IPTV transition. Its config token filter rejected whitespace and comments but did not enforce the shared kernel-sized interface-name grammar, and the same input also flowed to UDPXY and optional XUPnPD startup. The transition could therefore stop existing daemons and publish configuration for an invalid interface token.
+- Snapshot through `wan_ifname_copy()` at the start of the locked transition; fail before VLAN inspection, stop/start operations or config publication, then reuse the validated IFNAMSIZ buffer for IGMPproxy config and child proxy launchers. The existing interface policy regression covers malformed/empty/overlong names; the UDPXY lifecycle checker now asserts the shared snapshot precedes all transition effects and all consumers use it.
+- Exact Process lifecycle, WAN DHCP/interface-name and XY-C1 Actions are required on this source SHA. Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Validate WAN interface identity before UDPXY/MSD Lite startup
 
 - `start_udpxy_locked()` passed its caller-supplied `wan_ifname` directly to UDPXY's `-m` argument and the MSD Lite configuration publisher. Unlike other WAN consumers in this file and DHCPv6 startup, this path did not apply the shared kernel-sized interface token validation, so empty, overlong or malformed names could reach daemon/configuration work and fail only downstream.
