@@ -60,10 +60,11 @@ def main() -> None:
     sit = function_body(SOURCE, "int start_sit_tunnel(")
     wan_up = function_body(SOURCE, "int wan6_up(")
     assert "identity_publish_attempted = 1;" in sit
-    assert 'get_wan_unit_value_copy_status(unit, "ifname6", previous_ifname6' in sit
-    assert "previous_identity_is_sit =" in sit
-    assert "tunnel_cleanup_required = 1;" in sit
-    assert "wan6_sit_identity_cleanup_should_clear(" in sit
+    sit_compact = "".join(sit.split())
+    assert 'get_wan_unit_value_copy_status(unit,"ifname6",previous_ifname6' in sit_compact
+    assert "previous_identity_is_sit=strcmp(previous_ifname6,IFNAME_SIT)==0;" in sit_compact
+    assert "tunnel_cleanup_required=1;" in sit_compact
+    assert "wan6_sit_identity_cleanup_should_clear(previous_identity_is_sit,identity_publish_attempted)" in sit_compact
     assert 'set_wan_unit_value_status(unit, "ifname6", IFNAME_SIT)' in sit
     assert sit.index("store_lan_addr6(lan_addr6s)") < sit.index(
         'set_wan_unit_value_status(unit, "ifname6", IFNAME_SIT)'
