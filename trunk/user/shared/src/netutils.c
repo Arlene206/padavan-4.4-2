@@ -1121,7 +1121,7 @@ static int
 br_add_del_if_internal(const char *brname, const char *ifname, int is_add,
 		       int *changed_out)
 {
-	int sockfd, ret, membership, saved_errno;
+	int sockfd, ret, membership, saved_errno = 0;
 	struct ifreq ifr;
 
 	if (changed_out)
@@ -1131,7 +1131,9 @@ br_add_del_if_internal(const char *brname, const char *ifname, int is_add,
 
 	memset(&ifr, 0, sizeof(ifr));
 	if (copy_ifname(ifr.ifr_name, sizeof(ifr.ifr_name), ifname) < 0) {
+		saved_errno = errno;
 		close(sockfd);
+		errno = netutils_errno_after_close(-1, saved_errno);
 		return -1;
 	}
 	ret = ioctl(sockfd, SIOCGIFINDEX, &ifr);
@@ -1143,7 +1145,9 @@ br_add_del_if_internal(const char *brname, const char *ifname, int is_add,
 	}
 
 	if (copy_ifname(ifr.ifr_name, sizeof(ifr.ifr_name), brname) < 0) {
+		saved_errno = errno;
 		close(sockfd);
+		errno = netutils_errno_after_close(-1, saved_errno);
 		return -1;
 	}
 
@@ -1181,7 +1185,7 @@ br_add_del_if_internal(const char *brname, const char *ifname, int is_add,
 
 	close(sockfd);
 	if (ret < 0)
-		errno = saved_errno;
+		errno = netutils_errno_after_close(ret, saved_errno);
 
 	return ret;
 }
@@ -1207,7 +1211,7 @@ int
 br_del_all_ifs(const char *brname, int do_if_down, int do_if_rem)
 {
 	struct ifreq ifr;
-	int i, sockfd, ret, status = 0;
+	int i, sockfd, ret, status = 0, saved_errno = 0;
 	int ifindices[BRIDGE_PORT_LIST_CAPACITY] = {0};
 	unsigned char detached[BRIDGE_PORT_LIST_CAPACITY] = {0};
 	unsigned long args[4] = {
@@ -1222,12 +1226,16 @@ br_del_all_ifs(const char *brname, int do_if_down, int do_if_rem)
 
 	memset(&ifr, 0, sizeof(ifr));
 	if (copy_ifname(ifr.ifr_name, sizeof(ifr.ifr_name), brname) < 0) {
+		saved_errno = errno;
 		close(sockfd);
+		errno = netutils_errno_after_close(-1, saved_errno);
 		return -1;
 	}
 	ifr.ifr_data = (char *)&args;
 	if (ioctl(sockfd, SIOCDEVPRIVATE, &ifr) < 0) {
+		saved_errno = errno > 0 ? errno : EIO;
 		close(sockfd);
+		errno = netutils_errno_after_close(-1, saved_errno);
 		return -1;
 	}
 
@@ -1237,6 +1245,8 @@ br_del_all_ifs(const char *brname, int do_if_down, int do_if_rem)
 		ifr.ifr_data = NULL;
 		ifr.ifr_ifindex = ifindices[i];
 		ret = ioctl(sockfd, SIOCBRDELIF, &ifr);
+		if (ret < 0 && status == 0)
+			saved_errno = errno > 0 ? errno : EIO;
 		status = bridge_cleanup_status_update(status, ret);
 		if (ret < 0)
 			continue;
@@ -1250,31 +1260,41 @@ br_del_all_ifs(const char *brname, int do_if_down, int do_if_rem)
 			memset(&ifr, 0, sizeof(ifr));
 			ifr.ifr_ifindex = ifindices[i];
 			ret = ioctl(sockfd, SIOCGIFNAME, &ifr);
-			status = bridge_cleanup_status_update(status, ret);
+			if (ret < 0 && status == 0)
+			saved_errno = errno > 0 ? errno : EIO;
+		status = bridge_cleanup_status_update(status, ret);
 			if (ret < 0)
 				continue;
 			if (do_if_down) {
 				ret = ioctl(sockfd, SIOCGIFFLAGS, &ifr);
-				status = bridge_cleanup_status_update(status, ret);
+				if (ret < 0 && status == 0)
+			saved_errno = errno > 0 ? errno : EIO;
+		status = bridge_cleanup_status_update(status, ret);
 				if (ret < 0)
 					continue;
 				if (bridge_cleanup_should_set_interface_down(
 						do_if_down, (ifr.ifr_flags & IFF_UP) != 0)) {
 					ifr.ifr_flags &= ~(IFF_UP);
 					ret = ioctl(sockfd, SIOCSIFFLAGS, &ifr);
-					status = bridge_cleanup_status_update(status, ret);
+					if (ret < 0 && status == 0)
+			saved_errno = errno > 0 ? errno : EIO;
+		status = bridge_cleanup_status_update(status, ret);
 					if (ret < 0)
 						continue;
 				}
 			}
 			if (bridge_cleanup_should_remove_vlan(do_if_rem, ifr.ifr_name, IFNAME_LAN)) {
 				ret = vconfig_del_if(ifr.ifr_name);
-				status = bridge_cleanup_status_update(status, ret);
+				if (ret < 0 && status == 0)
+			saved_errno = errno > 0 ? errno : EIO;
+		status = bridge_cleanup_status_update(status, ret);
 			}
 		}
 	}
 
 	close(sockfd);
+	if (status < 0)
+		errno = netutils_errno_after_close(status, saved_errno);
 
 	return status;
 }

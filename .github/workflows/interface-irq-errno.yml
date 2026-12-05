@@ -160,5 +160,38 @@ jobs:
           assert "vid > 4095" in add_vlan
           invalid_vid = add_vlan.index("vid > 4095")
           assert add_vlan.index("errno = EINVAL;", invalid_vid) < add_vlan.index("return -1;", invalid_vid)
-          print("interface IRQ/MTU/MAC/ifconfig/VLAN errno-preserving cleanup: PASS")
+          bridge_if = function_body(
+              source, "br_add_del_if_internal(const char *brname")
+          for name in ("ifname", "brname"):
+              copy = bridge_if.index(
+                  "if (copy_ifname(ifr.ifr_name, sizeof(ifr.ifr_name), " + name + ") < 0)")
+              save = bridge_if.index("saved_errno = errno;", copy)
+              cleanup = bridge_if.index("close(sockfd);", copy)
+              restore = bridge_if.index(
+                  "errno = netutils_errno_after_close(-1, saved_errno);", cleanup)
+              assert save < cleanup < restore
+          assert bridge_if.count("netutils_errno_after_close(-1, saved_errno)") == 2
+          assert "netutils_errno_after_close(ret, saved_errno)" in bridge_if
+
+          bridge_cleanup = function_body(source, "br_del_all_ifs(const char *brname")
+          assert "int i, sockfd, ret, status = 0, saved_errno = 0;" in bridge_cleanup
+          copy = bridge_cleanup.index("if (copy_ifname(ifr.ifr_name")
+          copy_save = bridge_cleanup.index("saved_errno = errno;", copy)
+          copy_close = bridge_cleanup.index("close(sockfd);", copy)
+          copy_restore = bridge_cleanup.index(
+              "errno = netutils_errno_after_close(-1, saved_errno);", copy_close)
+          assert copy_save < copy_close < copy_restore
+          inventory = bridge_cleanup.index("if (ioctl(sockfd, SIOCDEVPRIVATE, &ifr) < 0)")
+          inventory_save = bridge_cleanup.index("saved_errno = errno > 0 ? errno : EIO;", inventory)
+          inventory_close = bridge_cleanup.index("close(sockfd);", inventory)
+          inventory_restore = bridge_cleanup.index(
+              "errno = netutils_errno_after_close(-1, saved_errno);", inventory_close)
+          assert inventory_save < inventory_close < inventory_restore
+          assert bridge_cleanup.count("if (ret < 0 && status == 0)") == 5
+          assert bridge_cleanup.count("status = bridge_cleanup_status_update(status, ret);") == 5
+          final_close = bridge_cleanup.rindex("close(sockfd);")
+          final_restore = bridge_cleanup.index(
+              "errno = netutils_errno_after_close(status, saved_errno);", final_close)
+          assert final_close < final_restore
+          print("interface IRQ/MTU/MAC/ifconfig/VLAN/bridge errno cleanup: PASS")
           PY

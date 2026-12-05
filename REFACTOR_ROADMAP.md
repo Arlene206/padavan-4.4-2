@@ -1,3 +1,11 @@
+## 2026-12-05 — Preserve errno across bridge membership and teardown cleanup
+
+- `br_add_del_if_internal()` now preserves both member-name and bridge-name validation errors across socket close.
+- `br_del_all_ifs()` preserves bridge-name and initial port-inventory ioctl failures, then retains the first errno across partial detach/down/VLAN cleanup and final descriptor close.
+- The interface errno workflow's source contract now verifies both bridge paths and every first-error aggregation site. Exact-head Actions and XY-C1 Build/TRX/artifact checks for this child are required.
+
+---
+
 ## 2026-12-05 — Preserve errno in legacy interface and VLAN mutators
 
 - `ifconfig()` and `vconfig_add_if()/vconfig_egress_map()/vconfig_del_if()` could have the primary interface-name or ioctl errno overwritten by `close(sockfd)`.

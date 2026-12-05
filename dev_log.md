@@ -1,3 +1,12 @@
+## 2026-12-05 UTC — Preserve errno across bridge membership and teardown cleanup
+
+- `br_add_del_if_internal()` did not preserve `copy_ifname()` failures across socket close for either interface name; `br_del_all_ifs()` had the same gap for bridge-name validation and initial port-inventory ioctl failure.
+- The bridge teardown loop also returned generic failure without retaining its first errno across later detach, interface lookup, flag, VLAN-delete and descriptor-cleanup operations.
+- Save/restore primary errors across early closes, retain the first failed cleanup errno, and normalize missing errno to EIO. Existing idempotent bridge membership and teardown behavior is unchanged.
+- Expanded the GNU89 source contract to check each bridge failure path and first-error aggregation. Parent main: `cf42a7b39e85cff01aa78ecdb7c2c9b97b77eb62`; exact-head host and XY-C1 validation for this child are pending.
+
+---
+
 ## 2026-12-05 UTC — Preserve errno across legacy interface and VLAN cleanup
 
 - The same socket-close error masking remained in `ifconfig()`'s interface-name failure path and in the three public `vconfig_*` mutators. Their `copy_ifname()`/ioctl errors could be replaced by a later `close()` failure.
