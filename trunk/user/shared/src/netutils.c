@@ -47,6 +47,7 @@
 #include "ap_mode_read_policy.h"
 #include "usb_modem_wan_policy.h"
 #include "netutils.h"
+#include "net_ipv6_prefix_policy.h"
 #include "shutils.h"
 #include "process_io_retry_policy.h"
 #include "bridge_membership_policy.h"
@@ -1419,19 +1420,10 @@ int is_valid_ipv6(const char *cp)
 
 static int get_prefix6_len(struct sockaddr_in6 *mask6)
 {
-	int i, j, prefix = 0;
-	unsigned char *netmask = (unsigned char *) &(mask6)->sin6_addr;
-
-	for (i = 0; i < 16; i++, prefix += 8)
-		if (netmask[i] != 0xff)
-			break;
-
-	if (i != 16 && netmask[i])
-		for (j = 7; j > 0; j--, prefix++)
-			if ((netmask[i] & (1 << j)) == 0)
-				break;
-
-	return prefix;
+	if (!mask6)
+		return -1;
+	return net_ipv6_prefix_length(
+		(const unsigned char *)&mask6->sin6_addr);
 }
 
 char *get_ifaddr6(const char *ifname, int linklocal, char *p_addr6s)
