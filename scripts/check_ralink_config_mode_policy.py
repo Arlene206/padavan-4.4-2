@@ -226,6 +226,16 @@ def main() -> None:
     assert "ralink_config_wpa_psk_status(snapshot->sta_wpa_psk)" in apcli_snapshot_compact
     assert "ralink_config_apcli_auth_selector_status(snapshot->sta_auth_mode,snapshot->sta_wpa_mode,snapshot->sta_crypto)" in apcli_snapshot_compact
     assert 'is_aband?"wl_sta_wpa_mode":"rt_sta_wpa_mode"' in apcli_snapshot_compact
+    auto_snapshot = function_body(
+        source,
+        "ralink_config_snapshot_apcli_auto_status(",
+    )
+    auto_snapshot_compact = "".join(auto_snapshot.split())
+    assert 'is_aband?"wl_sta_auto":"rt_sta_auto"' in auto_snapshot_compact
+    assert "ralink_config_bool_value_status(snapshot->sta_auto)" in auto_snapshot_compact
+    assert "ralink_config_snapshot_apcli_auto_status(&transaction,is_aband,snapshot)" in auth_snapshot_compact
+    assert "auth_snapshot.sta_auto" in generator
+    assert "get_apcli_sta_auto(is_aband)" not in generator
     assert "test_apcli_auth_selector_rejects_unrecognized_fallbacks" in test
     apcli_call = "ralink_config_snapshot_apcli_status(&transaction,is_aband,snapshot)"
     assert apcli_call in auth_snapshot_compact

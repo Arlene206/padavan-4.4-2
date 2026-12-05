@@ -725,6 +725,7 @@ typedef struct {
 	char sta_crypto[RALINK_AUTH_SELECTOR_SIZE];
 	char sta_wpa_psk[RALINK_WPA_PSK_SIZE];
 	int sta_wpa_mode;
+	int sta_auto;
 	char wpa_psk[RALINK_WPA_PSK_SIZE];
 	char guest_wpa_psk[RALINK_WPA_PSK_SIZE];
 	char country_code_2g[RALINK_AUTH_SELECTOR_SIZE];
@@ -872,6 +873,36 @@ ralink_config_snapshot_apcli_status(struct nvram_transaction *transaction,
 	if (status == 0)
 		status = ralink_config_wpa_psk_status(snapshot->sta_wpa_psk);
 
+	return status;
+}
+
+/*
+ * Auto-connect changes both AP-client enablement and channel auto-scan
+ * behavior. Snapshot it with the remaining AP-client selectors so a
+ * backend error or concurrent web update cannot be mistaken for disabled.
+ * RT3352 MII 2.4 GHz intentionally skips this setting, matching the legacy
+ * driver capability check in get_apcli_sta_auto().
+ */
+static int
+ralink_config_snapshot_apcli_auto_status(
+	struct nvram_transaction *transaction, int is_aband,
+	ralink_auth_config_snapshot_t *snapshot)
+{
+	int status;
+
+	if (!transaction || !snapshot || (is_aband != 0 && is_aband != 1))
+		return EINVAL;
+#if defined(USE_RT3352_MII)
+	if (!is_aband) {
+		snapshot->sta_auto = 0;
+		return 0;
+	}
+#endif
+	status = ralink_config_snapshot_int_default(
+		transaction, is_aband ? "wl_sta_auto" : "rt_sta_auto",
+		0, &snapshot->sta_auto);
+	if (status == 0)
+		status = ralink_config_bool_value_status(snapshot->sta_auto);
 	return status;
 }
 
@@ -1261,6 +1292,10 @@ ralink_config_auth_snapshot_status(int is_aband,
 		status = ralink_config_snapshot_apcli_status(
 			&transaction, is_aband, snapshot);
 	if (status == 0 &&
+	    (snapshot->mode_x == 3 || snapshot->mode_x == 4))
+		status = ralink_config_snapshot_apcli_auto_status(
+			&transaction, is_aband, snapshot);
+	if (status == 0 &&
 	    (snapshot->mode_x == 1 || snapshot->mode_x == 2))
 		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_wdsapply_x" : "rt_wdsapply_x",
@@ -1456,7 +1491,7 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	if (i_channel == 0) {
 		/* force disable autoscan when AP-Client in auto-connect mode */
 		if ((i_mode_x == 3 || i_mode_x == 4) && !disable_autoscan) {
-			if (get_apcli_sta_auto(is_aband))
+			if (auth_snapshot.sta_auto)
 				disable_autoscan = 1;
 		}
 		
@@ -2364,7 +2399,7 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	p_str = auth_snapshot.sta_ssid;
 	if ((i_mode_x == 3 || i_mode_x == 4) && strlen(p_str) > 0)
 		i_val = 1;
-	if (get_apcli_sta_auto(is_aband))
+	if (auth_snapshot.sta_auto)
 		i_val = 0;
 
 	fprintf(fp, "ApCliEnable=%d\n", i_val);
