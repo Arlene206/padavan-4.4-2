@@ -704,7 +704,7 @@ require(
 
 
 initconfig_start = source.find("initconfig () {")
-initconfig_end = source.find("\n}\n\nif [ \"$ACTION\" != \"status\" ]; then\n\tinitconfig\nfi\n", initconfig_start)
+initconfig_end = source.find("\n}\n\nif aliddns_action_requires_config \"$ACTION\"; then\n\tinitconfig\nfi\n", initconfig_start)
 require(initconfig_start >= 0 and initconfig_end > initconfig_start,
         "could not locate persistent DDNS default-script initializer")
 initconfig_body = source[initconfig_start:initconfig_end]
