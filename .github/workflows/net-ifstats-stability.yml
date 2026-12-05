@@ -37,6 +37,42 @@ jobs:
             -o /tmp/net-ifstats-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             /tmp/net-ifstats-policy
+      - name: Verify public network utility string inputs fail closed on NULL
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/shared/src/netutils.c").read_text()
+
+          def function_body(signature):
+              start = source.rindex(signature)
+              brace = source.index("{", start)
+              depth = 0
+              for pos in range(brace, len(source)):
+                  if source[pos] == "{":
+                      depth += 1
+                  elif source[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return source[brace + 1:pos]
+              raise AssertionError("unterminated function: " + signature)
+
+          contracts = (
+              ("get_ifname_descriptor(const char* ifname, int ap_mode, int *ifindex, int *wan_no)",
+               "if (!ifname || !ifindex)", "strcmp(ifname"),
+              ("is_usbnet_interface(const char *ifname)",
+               "if (!ifname)", "strncmp(ifname"),
+              ("is_valid_hostname(const char *hname)",
+               "if (!hname)", "strlen(hname)"),
+              ("is_man_wisp(const char *ifname)",
+               "if (!ifname)", "strcmp(ifname"),
+          )
+          for signature, guard, dereference in contracts:
+              body = function_body(signature)
+              assert guard in body, signature + ": missing " + guard
+              assert body.index(guard) < body.index(dereference), signature
+          print("Public network utility NULL-input guards: PASS")
+          PY
       - name: Verify counter read errors reach WAN UI
         run: |
           python3 - <<'PY'

@@ -132,6 +132,9 @@ get_ifname_descriptor(const char* ifname, int ap_mode, int *ifindex, int *wan_no
 {
 	struct ifname_desc_t *ifd;
 
+	if (!ifname || !ifindex)
+		return NULL;
+
 	for (ifd = (struct ifname_desc_t *)&ifname_descs[0]; ifd->ifname; ifd++) {
 		if (ap_mode && ifd->is_router_mode)
 			continue;
@@ -153,6 +156,8 @@ get_ifname_descriptor(const char* ifname, int ap_mode, int *ifindex, int *wan_no
 
 int is_usbnet_interface(const char *ifname)
 {
+	if (!ifname)
+		return 0;
 	if(!strncmp(ifname, "weth", 4))
 		return 1;
 	if(!strncmp(ifname, "wwan", 4))
@@ -283,6 +288,8 @@ is_valid_hostname(const char *hname)
 {
 	int len, i;
 
+	if (!hname)
+		return 0;
 	len = strlen(hname);
 	if (len < 1)
 		return 0;
@@ -318,6 +325,8 @@ is_valid_ipv4(const char *cp)
 int
 is_man_wisp(const char *ifname)
 {
+	if (!ifname)
+		return 0;
 	if (strcmp(ifname, IFNAME_2G_APCLI) == 0
 #if BOARD_HAS_5G_RADIO
 	 || strcmp(ifname, IFNAME_5G_APCLI) == 0
