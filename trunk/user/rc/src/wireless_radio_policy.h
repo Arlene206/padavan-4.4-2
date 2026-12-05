@@ -447,6 +447,25 @@ wireless_radio_notification_result(int was_on, int requested_on,
 }
 
 /*
+ * Manual toggles have two different no-op cases. When radio_x disables the
+ * band, no hardware operation is attempted and the observed state must still
+ * match the request. When enabled, control_radio_* owns the checked runtime
+ * snapshot; a zero result is a successful already-at-target operation even
+ * if an earlier snapshot would have been stale.
+ */
+static inline int
+wireless_radio_manual_toggle_result(int radio_enabled, int operation_status,
+				    int was_on, int requested_on)
+{
+	if (operation_status < 0)
+		return operation_status;
+	if (radio_enabled)
+		return wireless_radio_control_result(operation_status);
+	return wireless_radio_notification_result(
+		was_on, requested_on, operation_status);
+}
+
+/*
  * control_radio_* takes its own checked runtime-state snapshot and retains
  * the legacy result: zero means the hardware was already at the target, one
  * means it changed, and a negative value reports a failed operation.

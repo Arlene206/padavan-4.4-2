@@ -4692,22 +4692,7 @@ shutdown_router(int level)
 static int
 rc_manual_toggle_radio_status(int is_5g, int requested_on)
 {
-	int was_on = 0;
-	int effective_request = requested_on < 0 ? 0 : !!requested_on;
-	int state_status;
-	int operation_status = 0;
-
-	state_status = wireless_radio_power_status(is_5g, &was_on);
-	if (state_status == 0) {
-		effective_request = requested_on < 0 ? !was_on : !!requested_on;
-		if (is_5g)
-			operation_status = manual_toggle_radio_wl(requested_on);
-		else
-			operation_status = manual_toggle_radio_rt(requested_on);
-	}
-
-	return wireless_radio_notification_status_result(
-		state_status, operation_status, was_on, effective_request);
+	return manual_toggle_radio_status(is_5g, requested_on);
 }
 
 static int

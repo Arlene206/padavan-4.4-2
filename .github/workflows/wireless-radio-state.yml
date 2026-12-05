@@ -607,13 +607,27 @@ jobs:
 
           manual_toggle = function_body(
               rc_source, "rc_manual_toggle_radio_status(int is_5g, int requested_on)")
-          assert "state_status = wireless_radio_power_status(is_5g, &was_on);" in manual_toggle
-          assert "effective_request = requested_on < 0 ? !was_on : !!requested_on;" in manual_toggle
-          assert "operation_status = manual_toggle_radio_wl(requested_on);" in manual_toggle
-          assert "operation_status = manual_toggle_radio_rt(requested_on);" in manual_toggle
-          assert "wireless_radio_notification_status_result(" in manual_toggle
-          assert "if (state_status == 0)" in manual_toggle
-          assert "is_radio_on_" not in manual_toggle
+          assert "return manual_toggle_radio_status(is_5g, requested_on);" in manual_toggle
+          assert "wireless_radio_power_status(" not in manual_toggle
+          assert "wireless_radio_notification_status_result(" not in manual_toggle
+          header_compact = "".join(header.split())
+          assert "intmanual_toggle_radio_status(intis_5g,intrequested_on);" in header_compact
+          assert "wireless_radio_manual_toggle_result(int radio_enabled, int operation_status," in notification_policy
+          assert "test_manual_toggle_uses_checked_operation_snapshot" in notification_test
+          toggle_operation = function_body(
+              source, "manual_toggle_radio_operation(int is_5g, int requested_on,")
+          enabled_read = "status = wireless_radio_enabled_status(is_5g, &enabled);"
+          power_read = "status = wireless_radio_power_status(is_5g, &was_on);"
+          assert enabled_read in toggle_operation and power_read in toggle_operation
+          assert toggle_operation.index(enabled_read) < toggle_operation.index(power_read)
+          assert "if (!enabled || was_on == requested_on)" in toggle_operation
+          assert "if (is_5g)" in toggle_operation
+          assert "return control_radio_wl(requested_on, 1);" in toggle_operation
+          assert "return control_radio_rt(requested_on, 1);" in toggle_operation
+          assert "return manual_toggle_radio_operation(0, radio_on, NULL, NULL, NULL);" in function_body(
+              source, "manual_toggle_radio_rt(int radio_on)")
+          assert "return manual_toggle_radio_operation(1, radio_on, NULL, NULL, NULL);" in function_body(
+              source, "manual_toggle_radio_wl(int radio_on)")
 
           manual_change = function_body(
               rc_source, "rc_manual_change_radio_status(int is_5g, int requested_on)")

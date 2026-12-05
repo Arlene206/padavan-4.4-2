@@ -3846,58 +3846,82 @@ wireless_radio_enabled_status(int is_5g, int *enabled)
 	return 0;
 }
 
+static int
+manual_toggle_radio_operation(int is_5g, int requested_on,
+			      int *radio_enabled_out, int *was_on_out,
+			      int *effective_request_out)
+{
+	int enabled = 0, was_on = 0, status;
+
+	if (radio_enabled_out)
+		*radio_enabled_out = 0;
+	if (was_on_out)
+		*was_on_out = 0;
+	if (effective_request_out)
+		*effective_request_out = 0;
+	if (is_5g != 0 && is_5g != 1)
+		return -EINVAL;
+
+	status = wireless_radio_enabled_status(is_5g, &enabled);
+	if (status != 0)
+		return status;
+	status = wireless_radio_power_status(is_5g, &was_on);
+	if (status != 0)
+		return status;
+
+	requested_on = requested_on < 0 ? !was_on : !!requested_on;
+	if (radio_enabled_out)
+		*radio_enabled_out = enabled;
+	if (was_on_out)
+		*was_on_out = was_on;
+	if (effective_request_out)
+		*effective_request_out = requested_on;
+
+	if (!enabled || was_on == requested_on)
+		return 0;
+
+	notify_watchdog_wifi(is_5g);
+	logmessage(LOGNAME, "Perform manual toggle %s radio: %s",
+		   is_5g ? "5GHz" : "2.4GHz", requested_on ? "ON" : "OFF");
+	if (is_5g)
+		return control_radio_wl(requested_on, 1);
+	return control_radio_rt(requested_on, 1);
+}
+
+int
+manual_toggle_radio_status(int is_5g, int requested_on)
+{
+	int radio_enabled = 0, was_on = 0, effective_request = 0;
+	int status;
+
+	status = manual_toggle_radio_operation(
+		is_5g, requested_on, &radio_enabled, &was_on, &effective_request);
+	if (status < 0)
+		return status;
+	if (radio_enabled)
+		return wireless_radio_control_result(status);
+	return wireless_radio_notification_result(
+		was_on, effective_request, status);
+}
+
 int
 manual_toggle_radio_rt(int radio_on)
 {
-	int enabled, was_on, status;
-
-	status = wireless_radio_enabled_status(0, &enabled);
-	if (status != 0)
-		return status;
-	if (!enabled)
-		return 0;
-	status = wireless_radio_power_status(0, &was_on);
-	if (status != 0)
-		return status;
-
-	radio_on = radio_on < 0 ? !was_on : !!radio_on;
-	if (was_on == radio_on)
-		return 0;
-
-	notify_watchdog_wifi(0);
-	logmessage(LOGNAME, "Perform manual toggle %s radio: %s",
-		   "2.4GHz", radio_on ? "ON" : "OFF");
-	return control_radio_rt(radio_on, 1);
+	return manual_toggle_radio_operation(0, radio_on, NULL, NULL, NULL);
 }
 
 int
 manual_toggle_radio_wl(int radio_on)
 {
 #if BOARD_HAS_5G_RADIO
-	int enabled, was_on, status;
-
-	status = wireless_radio_enabled_status(1, &enabled);
-	if (status != 0)
-		return status;
-	if (!enabled)
-		return 0;
-	status = wireless_radio_power_status(1, &was_on);
-	if (status != 0)
-		return status;
-
-	radio_on = radio_on < 0 ? !was_on : !!radio_on;
-	if (was_on == radio_on)
-		return 0;
-
-	notify_watchdog_wifi(1);
-	logmessage(LOGNAME, "Perform manual toggle %s radio: %s",
-		   "5GHz", radio_on ? "ON" : "OFF");
-	return control_radio_wl(radio_on, 1);
+	return manual_toggle_radio_operation(1, radio_on, NULL, NULL, NULL);
 #else
 	(void)radio_on;
 	return 0;
 #endif
 }
+
+
 
 static int
 wait_wifi_watchdog_update(const char *radio_name)
