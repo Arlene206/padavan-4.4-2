@@ -1400,7 +1400,8 @@ finish_transaction:
 
 static int
 openvpn_create_client_conf(const char *conf_file,
-			   const struct openvpn_client_config_snapshot *config)
+			   const struct openvpn_client_config_snapshot *config,
+			   int *secret_published_out)
 {
 	FILE *fp;
 	char staged_conf[128];
@@ -1410,7 +1411,9 @@ openvpn_create_client_conf(const char *conf_file,
 	int protocol_status;
 	const char *p_peer, *p_prot;
 
-	if (!config) {
+	if (secret_published_out)
+		*secret_published_out = 0;
+	if (!config || !secret_published_out) {
 		errno = EINVAL;
 		return 1;
 	}
@@ -1492,6 +1495,7 @@ openvpn_create_client_conf(const char *conf_file,
 				   secret_errno);
 			return 1;
 		}
+		*secret_published_out = 1;
 	}
 
 	fp = openvpn_config_file_open(conf_file, staged_conf,
@@ -1818,10 +1822,32 @@ openvpn_start_rollback_presence(void *context, int *scan_error)
 		context, scan_error);
 }
 
+static void
+openvpn_client_secret_remove_if_stopped(const char *phase)
+{
+	enum process_presence process_state;
+	int scan_error = 0;
+	int saved_errno = errno ? errno : EIO;
+
+	process_state = openvpn_start_rollback_presence(NULL, &scan_error);
+	if (process_state == PROCESS_PRESENCE_ABSENT) {
+		if (openvpn_client_secret_remove(CLIENT_ROOT_DIR "/secret") != 0)
+			logmessage(CLIENT_LOG_NAME,
+				   "cannot remove OpenVPN client credentials after %s failure (errno=%d)",
+				   phase ? phase : "startup", errno ? errno : EIO);
+	} else {
+		logmessage(CLIENT_LOG_NAME,
+			   "OpenVPN client credential cleanup deferred after %s failure (process state=%d scan_error=%d)",
+			   phase ? phase : "startup", process_state, scan_error);
+	}
+	errno = saved_errno;
+}
+
 static int
 openvpn_start_rollback_failed(const char *service_name, const char *ifname,
 			      int is_tun, int interface_created,
 			      const char *script_path, int script_link_created,
+			      int client_secret_created,
 			      int start_status, int start_errno)
 {
 	enum process_presence process_state;
@@ -1848,6 +1874,12 @@ openvpn_start_rollback_failed(const char *service_name, const char *ifname,
 				   "cannot remove owned OpenVPN callback link during startup rollback (errno=%d)",
 				   errno ? errno : EIO);
 	}
+	if (client_secret_created &&
+	    process_state == PROCESS_PRESENCE_ABSENT &&
+	    openvpn_client_secret_remove(CLIENT_ROOT_DIR "/secret") != 0)
+		logmessage(service_name,
+			   "cannot remove OpenVPN client credentials during startup rollback (errno=%d)",
+			   errno ? errno : EIO);
 	if (process_state != PROCESS_PRESENCE_ABSENT)
 		logmessage(service_name,
 			   "OpenVPN startup rollback deferred: process inventory state=%d scan_error=%d; retaining interface and callback link",
@@ -2388,7 +2420,7 @@ start_openvpn_server(void)
 			SERVER_LOG_NAME,
 			network.is_tun ? IFNAME_SERVER_TUN : IFNAME_SERVER_TAP,
 			network.is_tun, interface_created,
-			vpns_scr, script_link_created, interface_status, saved_errno);
+			vpns_scr, script_link_created, 0, interface_status, saved_errno);
 	}
 
 	logmessage(LOGNAME, "starting %s...", SERVER_LOG_NAME);
@@ -2414,7 +2446,7 @@ start_openvpn_server(void)
 			SERVER_LOG_NAME,
 			network.is_tun ? IFNAME_SERVER_TUN : IFNAME_SERVER_TAP,
 			network.is_tun, interface_created,
-			vpns_scr, script_link_created, launch_status, launch_errno);
+			vpns_scr, script_link_created, 0, launch_status, launch_errno);
 	}
 	return 0;
 }
@@ -2424,6 +2456,7 @@ start_openvpn_client(void)
 {
 	struct openvpn_client_config_snapshot config;
 	int interface_status, cleanup_status, config_status;
+	int secret_published = 0;
 	int script_link_created = 0, interface_created = 0;
 	int launch_status, launch_errno;
 	char vpnc_cfg[64], vpnc_scr[64];
@@ -2461,10 +2494,14 @@ start_openvpn_client(void)
 	doSystem("mkdir -p -m %s %s", "755", CLIENT_ROOT_DIR);
 
 	/* create conf file, then erase the in-memory credential snapshot. */
-	config_status = openvpn_create_client_conf(vpnc_cfg, &config);
+	config_status = openvpn_create_client_conf(vpnc_cfg, &config,
+					  &secret_published);
 	openvpn_client_config_clear_credentials(&config);
-	if (config_status)
+	if (config_status) {
+		if (secret_published)
+			openvpn_client_secret_remove_if_stopped("configuration");
 		return 1;
+	}
 
 	/* Fail closed if the callback path is missing or points somewhere else. */
 	if (openvpn_script_link_ensure(vpnc_scr, "/sbin/rc",
@@ -2474,6 +2511,8 @@ start_openvpn_client(void)
 		logmessage(CLIENT_LOG_NAME,
 			   "cannot prepare OpenVPN client callback link (errno=%d)",
 			   saved_errno);
+		if (secret_published)
+			openvpn_client_secret_remove_if_stopped("callback preparation");
 		errno = saved_errno;
 		return -1;
 	}
@@ -2494,7 +2533,7 @@ start_openvpn_client(void)
 			CLIENT_LOG_NAME,
 			config.is_tun ? IFNAME_CLIENT_TUN : IFNAME_CLIENT_TAP,
 			config.is_tun, interface_created,
-			vpnc_scr, script_link_created, interface_status, saved_errno);
+			vpnc_scr, script_link_created, secret_published, interface_status, saved_errno);
 	}
 
 	logmessage(LOGNAME, "starting %s...", CLIENT_LOG_NAME);
@@ -2520,7 +2559,7 @@ start_openvpn_client(void)
 			CLIENT_LOG_NAME,
 			config.is_tun ? IFNAME_CLIENT_TUN : IFNAME_CLIENT_TAP,
 			config.is_tun, interface_created,
-			vpnc_scr, script_link_created, launch_status, launch_errno);
+			vpnc_scr, script_link_created, secret_published, launch_status, launch_errno);
 	}
 	return 0;
 }

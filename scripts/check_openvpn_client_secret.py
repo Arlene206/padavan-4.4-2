@@ -150,6 +150,11 @@ assert client_conf.index("struct openvpn_client_secret_cleanup secret_cleanup;")
     "openvpn_client_secret_cleanup_init(&secret_cleanup)")
 
 client_conf = body(source, "static int\nopenvpn_create_client_conf")
+assert "int *secret_published_out" in client_conf
+assert "*secret_published_out = 0" in client_conf
+assert "*secret_published_out = 1" in client_conf
+assert client_conf.index("*secret_published_out = 1") < client_conf.index(
+    "openvpn_config_file_open(conf_file")
 secret_gate = "if (i_auth == 1) {"
 assert secret_gate in client_conf
 config_open = "fp = openvpn_config_file_open(conf_file"
@@ -237,6 +242,21 @@ assert "secret.tmp.G7h8J9" in test
 assert "AT_SYMLINK_NOFOLLOW" in stale_cleanup
 assert "openvpn_client_secret_cleanup_stale(CLIENT_ROOT_DIR \"/secret\")" in client_conf
 assert client_conf.index("openvpn_client_secret_cleanup_stale(") < client_conf.index("for (i=0; i<4; i++)")
+secret_cleanup_if_stopped = body(
+    source, "static void\nopenvpn_client_secret_remove_if_stopped(")
+ordered(secret_cleanup_if_stopped, [
+    "openvpn_start_rollback_presence(NULL, &scan_error)",
+    "process_state == PROCESS_PRESENCE_ABSENT",
+    "openvpn_client_secret_remove(CLIENT_ROOT_DIR \"/secret\")",
+], "OpenVPN client secret cleanup only after confirmed daemon absence")
+assert "OpenVPN client credential cleanup deferred" in secret_cleanup_if_stopped
+rollback = body(source, "static int\nopenvpn_start_rollback_failed(")
+assert "client_secret_created" in rollback
+assert "process_state == PROCESS_PRESENCE_ABSENT" in rollback
+assert "openvpn_client_secret_remove(CLIENT_ROOT_DIR \"/secret\")" in rollback
+assert "openvpn_client_secret_remove_if_stopped(\"configuration\")" in start_client
+assert "openvpn_client_secret_remove_if_stopped(\"callback preparation\")" in start_client
+
 client_stop = body(source, "int\nstop_openvpn_client(void)")
 ordered(client_stop, [
     "openvpn_stop_pidfile_process(CLIENT_PID_FILE)",
