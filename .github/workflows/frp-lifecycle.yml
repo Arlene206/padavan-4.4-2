@@ -3,6 +3,8 @@ name: FRP asynchronous startup lifecycle regression
 on:
   push:
     paths:
+      - "trunk/user/shared/scripts/process_lifecycle.sh"
+      - "trunk/user/shared/Makefile"
       - ".github/workflows/frp-lifecycle.yml"
       - "trunk/user/frp/frp.sh"
       - "trunk/user/frp/Makefile"
@@ -31,6 +33,8 @@ on:
       - "scripts/check_frp_lifecycle.py"
   pull_request:
     paths:
+      - "trunk/user/shared/scripts/process_lifecycle.sh"
+      - "trunk/user/shared/Makefile"
       - ".github/workflows/frp-lifecycle.yml"
       - "trunk/user/frp/frp.sh"
       - "trunk/user/frp/Makefile"

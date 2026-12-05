@@ -24,6 +24,9 @@ set -- __test_source__
 FRP_CRON_ROOT="$test_root/cron"
 FRP_CRONTAB_DIR="$FRP_CRON_ROOT/crontabs"
 FRP_PROC_ROOT="$test_root/proc"
+FRP_PROCESS_LIFECYCLE_LIB="$repo_root/trunk/user/shared/scripts/process_lifecycle.sh"
+PL_PROC_ROOT="$FRP_PROC_ROOT"
+export PL_PROC_ROOT
 mkdir -p "$FRP_CRONTAB_DIR" "$FRP_PROC_ROOT"
 http_username=root
 crontab="$FRP_CRONTAB_DIR/root"
@@ -49,6 +52,18 @@ tr()
 	command tr "$@"
 }
 
+frp_test_write_stat()
+{
+	frp_test_pid="$1"
+	frp_test_service="$2"
+	frp_test_start="$3"
+	awk -v pid="$frp_test_pid" -v comm="$frp_test_service" -v start="$frp_test_start" 'BEGIN {
+		printf "%s (%s) S", pid, comm
+		for (i = 0; i < 18; i++) printf " 1"
+		printf " %s\n", start
+	}' > "$FRP_PROC_ROOT/$frp_test_pid/stat"
+}
+
 add_process()
 {
 	pid="$1"
@@ -59,6 +74,7 @@ add_process()
 	printf '/usr/bin/%s\000-c\000%s\000' "$service" "$config" > "$FRP_PROC_ROOT/$pid/cmdline"
 	printf 'Name:\t%s\nUid:\t0\t%s\t0\t0\n' "$service" "$frp_effective_uid" > "$FRP_PROC_ROOT/$pid/status"
 	ln -sfn "/usr/bin/$service" "$FRP_PROC_ROOT/$pid/exe"
+	frp_test_write_stat "$pid" "$service" 100
 }
 remove_process()
 {
@@ -66,6 +82,21 @@ remove_process()
 	# explicitly in tests that model an extant process with UNKNOWN metadata.
 	rm -rf "$FRP_PROC_ROOT/$1"
 }
+READLINK_REUSE_PID=
+READLINK_REUSE_CALL=0
+READLINK_CALLS=0
+readlink()
+{
+	if [ -n "$READLINK_REUSE_PID" ] &&
+	   [ "$1" = "$FRP_PROC_ROOT/$READLINK_REUSE_PID/exe" ]; then
+		READLINK_CALLS=$((READLINK_CALLS + 1))
+		if [ "$READLINK_CALLS" -eq "$READLINK_REUSE_CALL" ]; then
+			frp_test_write_stat "$READLINK_REUSE_PID" frpc 200
+		fi
+	fi
+	command readlink "$@"
+}
+
 process_exists()
 {
 	[ -r "$FRP_PROC_ROOT/$1/cmdline" ] &&
@@ -161,6 +192,19 @@ grep -Fqx -- '-KILL:102' "$SIGNAL_LOG" || fail "FRPS was not escalated to KILL"
 expect_watchdog_removed
 expect_operator_cron_preserved
 
+# A PID reused by an identical FRP command must not receive the old PID's signal.
+setup_crontab
+clear_processes
+add_process 101 frpc /tmp/frp/myfrpc.ini
+: > "$SIGNAL_LOG"
+READLINK_REUSE_PID=101
+READLINK_REUSE_CALL=2
+READLINK_CALLS=0
+if frp_signal_all TERM; then :; else fail "PID reuse made FRP signal inventory UNKNOWN"; fi
+READLINK_REUSE_PID=
+[ ! -s "$SIGNAL_LOG" ] || fail "reused FRP PID received the stale snapshot's signal"
+frp_process_matches 101 frpc || fail "replacement FRP fixture did not remain a valid process"
+echo "FRP identical-command PID reuse is rejected before signalling: PASS"
 # A process surviving both TERM and KILL must make stop return failure.
 setup_crontab
 clear_processes

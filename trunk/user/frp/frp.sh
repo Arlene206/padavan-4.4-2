@@ -39,6 +39,7 @@ check_net()
 # Paths are fixed in production. Tests replace FRP_PROC_ROOT after sourcing.
 FRP_RUNTIME_DIR='/tmp/frp'
 FRP_PROC_ROOT='/proc'
+FRP_PROCESS_LIFECYCLE_LIB='/usr/lib/process_lifecycle.sh'
 FRP_START_WAIT_ATTEMPTS=5
 
 frp_create_private_stage_dir()
@@ -88,6 +89,8 @@ frp_process_matches()
 {
 	frp_match_pid="$1"
 	frp_match_service="$2"
+	frp_match_expected_start="${3:-}"
+	[ "$#" -le 3 ] || return 2
 	case "$frp_match_pid" in
 		''|0|1|*[!0-9]*) return 1 ;;
 	esac
@@ -213,6 +216,26 @@ frp_process_matches()
 		''|*[!0-9]*) return 2 ;;
 	esac
 	[ "$frp_match_euid" = "0" ] || return 1
+
+	# Bind executable, argv and EUID to one kernel process generation.
+	[ -r "$FRP_PROCESS_LIFECYCLE_LIB" ] || return 2
+	PL_PROC_ROOT="$FRP_PROC_ROOT"
+	export PL_PROC_ROOT
+	. "$FRP_PROCESS_LIFECYCLE_LIB" || return 2
+	if frp_match_start_time=$(pl_process_start_time "$frp_match_pid" "$frp_match_service"); then
+		:
+	else
+		frp_match_start_status=$?
+		case "$frp_match_start_status" in
+			1) return 1 ;;
+			*) return 2 ;;
+		esac
+	fi
+	case "$frp_match_expected_start" in
+		"") ;;
+		*[!0-9]*) return 2 ;;
+		*) [ "$frp_match_start_time" = "$frp_match_expected_start" ] || return 1 ;;
+	 esac
 	return 0
 }
 
@@ -227,7 +250,7 @@ frp_service_pids()
 		frp_scan_pid=$(printf '%s\n' "$frp_proc_dir" | sed 's|.*/||')
 		case "$frp_scan_pid" in ''|*[!0-9]*) continue ;; esac
 		if frp_process_matches "$frp_scan_pid" "$frp_scan_service"; then
-			printf '%s\n' "$frp_scan_pid"
+			printf '%s %s\n' "$frp_scan_pid" "$frp_match_start_time"
 		else
 			frp_scan_status=$?
 			case "$frp_scan_status" in
@@ -424,19 +447,22 @@ frp_signal_all()
 	frp_signal="$1"
 	case "$frp_signal" in TERM|KILL) ;; *) return 1 ;; esac
 	for frp_signal_service in frpc frps; do
-		frp_signal_pids=$(frp_service_pids "$frp_signal_service") || return $?
-		for frp_signal_pid in $frp_signal_pids; do
-			if frp_process_matches "$frp_signal_pid" "$frp_signal_service"; then
+		frp_signal_snapshot=$(frp_service_pids "$frp_signal_service") || return $?
+		[ -n "$frp_signal_snapshot" ] || continue
+		while IFS=' ' read -r frp_signal_pid frp_signal_start; do
+			[ -n "$frp_signal_pid" ] || continue
+			case "$frp_signal_pid" in ''|0|1|*[!0-9]*) return 2 ;; esac
+			case "$frp_signal_start" in ''|*[!0-9]*) return 2 ;; esac
+			if frp_process_matches "$frp_signal_pid" "$frp_signal_service" "$frp_signal_start"; then
 				:
 			else
 				frp_signal_match_status=$?
-				case "$frp_signal_match_status" in
-					1) continue ;;
-					*) return 2 ;;
-				esac
+				case "$frp_signal_match_status" in 1) continue ;; *) return 2 ;; esac
 			fi
 			kill "-$frp_signal" "$frp_signal_pid" >/dev/null 2>&1 || :
-		done
+		done <<EOF
+$frp_signal_snapshot
+EOF
 	done
 	return 0
 }

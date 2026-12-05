@@ -55,6 +55,9 @@ frp_refresh_nvram_state || fail "valid NVRAM state snapshot was rejected"
 
 
 FRP_PROC_ROOT="$test_root/proc"
+FRP_PROCESS_LIFECYCLE_LIB="$repo_root/trunk/user/shared/scripts/process_lifecycle.sh"
+PL_PROC_ROOT="$FRP_PROC_ROOT"
+export PL_PROC_ROOT
 mkdir -p "$FRP_PROC_ROOT"
 NETWORK_RESULT=1
 check_net() { return "$NETWORK_RESULT"; }
@@ -66,6 +69,18 @@ TEST_LAUNCH_MODE=immediate
 CLIENT_TERM=1
 SERVER_TERM=1
 
+frp_test_write_stat()
+{
+	frp_test_pid="$1"
+	frp_test_service="$2"
+	frp_test_start="$3"
+	awk -v pid="$frp_test_pid" -v comm="$frp_test_service" -v start="$frp_test_start" 'BEGIN {
+		printf "%s (%s) S", pid, comm
+		for (i = 0; i < 18; i++) printf " 1"
+		printf " %s\n", start
+	}' > "$FRP_PROC_ROOT/$frp_test_pid/stat"
+}
+
 add_process()
 {
 	pid="$1"
@@ -76,6 +91,7 @@ add_process()
 	printf '/usr/bin/%s\000-c\000%s\000' "$service" "$config" > "$FRP_PROC_ROOT/$pid/cmdline"
 	printf 'Name:\t%s\nUid:\t0\t%s\t0\t0\n' "$service" "$frp_effective_uid" > "$FRP_PROC_ROOT/$pid/status"
 	ln -sfn "/usr/bin/$service" "$FRP_PROC_ROOT/$pid/exe"
+	frp_test_write_stat "$pid" "$service" 100
 }
 remove_process()
 {

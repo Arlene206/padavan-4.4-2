@@ -25,6 +25,8 @@ def require(condition: bool, message: str) -> None:
 
 
 source = (ROOT / "trunk/user/frp/frp.sh").read_text()
+shared_helper = (ROOT / "trunk/user/shared/scripts/process_lifecycle.sh").read_text()
+shared_makefile = (ROOT / "trunk/user/shared/Makefile").read_text()
 test = (ROOT / "trunk/user/frp/tests/frp_lifecycle.sh").read_text()
 services = (ROOT / "trunk/user/rc/src/services.c").read_text()
 rc_header = (ROOT / "trunk/user/rc/src/rc.h").read_text()
@@ -320,6 +322,7 @@ for marker in (
     "Partial startup times out",
     "wrong-config process is not alive FRPC",
     "argv-matching impostor executable is not FRPC",
+    "FRP identical-command PID reuse is rejected before signalling: PASS",
 ):
     require(marker in test, f"missing asynchronous lifecycle regression: {marker}")
 
@@ -376,6 +379,8 @@ require("frp_any_running" in source and "frp_service_pids" in source and
 executable_path = function_body(source, "frp_service_executable_path()")
 require("'/usr/bin/frpc'" in executable_path and "'/usr/bin/frps'" in executable_path,
         "FRP process identity must bind each role to its installed executable path")
+require("FRP_PROCESS_LIFECYCLE_LIB='/usr/lib/process_lifecycle.sh'" in source and "process_lifecycle.sh" in shared_makefile and "pl_process_start_time" in shared_helper,
+        "FRP must use the shared installed PID-generation validator")
 process_match = function_body(source, "frp_process_matches()")
 for marker in ('frp_match_proc_dir="$FRP_PROC_ROOT/$frp_match_pid"',
                'frp_match_exe_path="$frp_match_proc_dir/exe"',
@@ -391,8 +396,17 @@ for marker in ('frp_match_proc_dir="$FRP_PROC_ROOT/$frp_match_pid"',
                '$0 != "-c"', '$0 != config', "NR == 3",
                'frp_match_status="$frp_match_proc_dir/status"',
                'frp_match_euid=$(awk', '$1 == "Uid:"', "NF != 5",
-               "print $3", '[ "$frp_match_euid" = "0" ] || return 1', "return 2"):
+               "print $3", '[ "$frp_match_euid" = "0" ] || return 1',
+               'pl_process_start_time "$frp_match_pid" "$frp_match_service"',
+               "frp_match_start_time", "frp_match_expected_start",
+               '[ "$frp_match_start_time" = "$frp_match_expected_start" ] || return 1', "return 2"):
     require(marker in process_match, f"FRP process identity check omits {marker}")
+service_pids = function_body(source, "frp_service_pids()")
+signal_body = function_body(source, "frp_signal_all()")
+require('printf \'%s %s\\n\' "$frp_scan_pid" "$frp_match_start_time"' in service_pids and
+        'frp_process_matches "$frp_signal_pid" "$frp_signal_service" "$frp_signal_start"' in signal_body and
+        "while IFS=' ' read -r frp_signal_pid frp_signal_start" in signal_body,
+        "FRP signal snapshots must carry and revalidate PID/start-time pairs")
 require("tr -cd" not in process_match and "wc -c" not in process_match and
         process_match.index('wc -l < "$frp_match_cmdline"') <
         process_match.index("LC_ALL=C tr") <
