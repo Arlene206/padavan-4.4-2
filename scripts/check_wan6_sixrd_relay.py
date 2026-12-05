@@ -51,4 +51,33 @@ require("test_reject_relay_count_above_dhcp_limit" in TEST and
         "WAN6_SIXRD_MAX_RELAY_COUNT + 1U" in TEST,
         "the first over-limit relay count must be rejected")
 
-print("WAN 6rd multi-border-relay integration regression: PASS")
+# A failed 6rd publication can be followed immediately by a newer DHCP lease.
+# Capture the exact post-compensation tuple while the original transaction is
+# held, then restore under a fresh transaction only if that tuple still matches.
+RESTORE_START = SOURCE.index("static int\nwan6_restore_6rd_values(")
+RESTORE_END = SOURCE.index("\n/*\n * Snapshot and publish all DHCP-provided 6rd fields.", RESTORE_START)
+RESTORE = SOURCE[RESTORE_START:RESTORE_END]
+require("dhcp_lease_nvram_restore_if_current(" in RESTORE and
+        "wan6_dhcp_nvram_transaction_get_value" in RESTORE and
+        "wan6_dhcp_nvram_transaction_set" in RESTORE and
+        "dhcp_lease_nvram_restore(" not in RESTORE,
+        "6rd rollback must compare the complete current tuple before restoring")
+
+PUBLISH_START = SOURCE.index("static int\nwan6_publish_6rd_snapshot(")
+PUBLISH_END = SOURCE.index("\nint\nstore_ip6rd_from_dhcp_status(", PUBLISH_START)
+PUBLISH = SOURCE[PUBLISH_START:PUBLISH_END]
+SNAPSHOT_CAPTURE = PUBLISH.index("dhcp_lease_nvram_snapshot_copy(")
+TRANSACTION_END = PUBLISH.index("nvram_transaction_end(&transaction)")
+require(SNAPSHOT_CAPTURE < TRANSACTION_END and
+        "wan6_dhcp_nvram_transaction_get_value" in PUBLISH and
+        "sizeof(current_text[0]), current_values" in PUBLISH,
+        "failed 6rd publication tuple must be captured before releasing its transaction")
+require("if (snapshot_status != 0)" in PUBLISH and
+        "values, current_values, &recovery_detail" in PUBLISH,
+        "6rd recovery must fail closed when snapshot capture fails and use exact compare-and-restore")
+
+LEASE_TEST = (ROOT / "trunk/user/rc/src/tests/dhcp_lease_policy.c").read_text()
+require("test_dhcp_lease_nvram_restore_if_current_protects_newer_writer" in LEASE_TEST,
+        "guarded NVRAM restore must retain its concurrent-newer-writer regression")
+
+print("WAN 6rd multi-border-relay and guarded rollback integration regression: PASS")

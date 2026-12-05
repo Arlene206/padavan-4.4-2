@@ -702,14 +702,44 @@ wan6_dhcp_nvram_transaction_set(void *context, const char *name,
 }
 
 static int
-wan6_restore_6rd_values(const struct dhcp_lease_nvram_value *values,
-			int *rollback_status)
+wan6_dhcp_nvram_transaction_get_value(void *context, const char *name,
+				      const char **value)
+{
+	struct nvram_transaction *transaction =
+		(struct nvram_transaction *)context;
+	char *stored_value = NULL;
+	int api_result, saved_errno;
+
+	if (!transaction || !name || !name[0] || !value)
+		return EINVAL;
+	*value = NULL;
+	errno = 0;
+	api_result = nvram_transaction_get(transaction, name, &stored_value);
+	saved_errno = errno;
+	if (api_result < 0)
+		return saved_errno > 0 ? saved_errno : EIO;
+	if (api_result == 0) {
+		*value = "";
+		return 0;
+	}
+	if (api_result != 1 || !stored_value)
+		return EIO;
+	*value = stored_value;
+	return 0;
+}
+
+static int
+wan6_restore_6rd_values(
+	const struct dhcp_lease_nvram_value *values,
+	const char *const *expected_current_values, int *rollback_status)
 {
 	struct nvram_transaction transaction;
-	int status, end_status, restore_status = 0;
+	int status, end_status, restore_attempted = 0, restore_status = 0;
 
 	if (rollback_status)
 		*rollback_status = 0;
+	if (!values || !expected_current_values)
+		return EINVAL;
 	errno = 0;
 	if (nvram_transaction_begin(&transaction) != 0) {
 		status = errno ? errno : EIO;
@@ -718,9 +748,14 @@ wan6_restore_6rd_values(const struct dhcp_lease_nvram_value *values,
 		return status;
 	}
 
-	status = dhcp_lease_nvram_restore(
-		values, WAN6_6RD_SNAPSHOT_COUNT,
-		wan6_dhcp_nvram_transaction_set, &transaction, &restore_status);
+	/* Do not overwrite a newer 6rd DHCP tuple committed after publication. */
+	status = dhcp_lease_nvram_restore_if_current(
+		values, WAN6_6RD_SNAPSHOT_COUNT, expected_current_values,
+		wan6_dhcp_nvram_transaction_get_value,
+		wan6_dhcp_nvram_transaction_set, &transaction,
+		&restore_attempted, &restore_status);
+	if (status != 0 && restore_status == 0)
+		restore_status = status;
 	errno = 0;
 	if (nvram_transaction_end(&transaction) != 0) {
 		end_status = errno ? errno : EIO;
@@ -751,13 +786,16 @@ wan6_publish_6rd_snapshot(const char *prefix, const char *addr6,
 	char names[WAN6_6RD_SNAPSHOT_COUNT][64];
 	char previous_values[WAN6_6RD_SNAPSHOT_COUNT]
 		[WAN6_6RD_SNAPSHOT_VALUE_MAX];
+	char current_text[WAN6_6RD_SNAPSHOT_COUNT]
+		[WAN6_6RD_SNAPSHOT_VALUE_MAX];
+	const char *current_values[WAN6_6RD_SNAPSHOT_COUNT];
 	struct dhcp_lease_nvram_value values[WAN6_6RD_SNAPSHOT_COUNT];
 	struct nvram_transaction transaction;
 	char *previous_value;
 	size_t i;
 	int length, read_result, saved_errno;
 	int status = 0, end_status, publish_attempted = 0;
-	int transaction_rollback_status = 0;
+	int transaction_rollback_status = 0, snapshot_status = 0;
 	int recovery_status, recovery_detail = 0;
 
 	if (rollback_status)
@@ -810,6 +848,13 @@ wan6_publish_6rd_snapshot(const char *prefix, const char *addr6,
 			wan6_dhcp_nvram_transaction_set, &transaction,
 			&transaction_rollback_status);
 	}
+	if (publish_attempted) {
+		/* Capture the exact post-compensation tuple before releasing the NVRAM lock. */
+		snapshot_status = dhcp_lease_nvram_snapshot_copy(
+			values, WAN6_6RD_SNAPSHOT_COUNT,
+			wan6_dhcp_nvram_transaction_get_value, &transaction,
+			&current_text[0][0], sizeof(current_text[0]), current_values);
+	}
 
 	errno = 0;
 	if (nvram_transaction_end(&transaction) != 0) {
@@ -821,7 +866,17 @@ wan6_publish_6rd_snapshot(const char *prefix, const char *addr6,
 	}
 
 	if (publish_attempted && status != 0) {
-		recovery_status = wan6_restore_6rd_values(values, &recovery_detail);
+		if (snapshot_status != 0) {
+			recovery_status = snapshot_status;
+			recovery_detail = transaction_rollback_status;
+			logmessage("WAN IPv6",
+				   "cannot snapshot failed 6rd NVRAM tuple for guarded recovery (status=%d)",
+				   snapshot_status);
+		} else {
+			/* Restore only if the observed post-compensation tuple is unchanged. */
+			recovery_status = wan6_restore_6rd_values(
+				values, current_values, &recovery_detail);
+		}
 		transaction_rollback_status = recovery_status != 0 ?
 			(recovery_detail != 0 ? recovery_detail : recovery_status) : 0;
 	}
