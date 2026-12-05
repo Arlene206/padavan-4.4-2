@@ -3,8 +3,10 @@
 
 #ifdef __KERNEL__
 #include <linux/errno.h>
+#include <linux/string.h>
 #else
 #include <errno.h>
+#include <string.h>
 #endif
 
 /*
@@ -25,6 +27,39 @@ raeth_lan_ip_ioctl_status(const char *value, unsigned int length)
 	}
 
 	return -EINVAL;
+}
+
+/*
+ * Copy a bounded procfs LAN address input into its fixed-width destination.
+ * procfs writes commonly include LF/CRLF; remove that terminator, reject
+ * embedded NUL/newline/control framing, and only publish after all bounds
+ * checks succeed. Allow one extra byte beyond the destination for CRLF.
+ */
+static inline int
+raeth_lan_ip_input_copy(char *destination, size_t destination_size,
+		const char *source, size_t source_length)
+{
+	size_t length = source_length;
+
+	if (!destination || !source || destination_size == 0 || source_length == 0)
+		return -EINVAL;
+	if (source_length > destination_size &&
+	    source_length - destination_size > 1)
+		return -EINVAL;
+
+	if (length > 0 && source[length - 1] == '\n')
+		--length;
+	if (length > 0 && source[length - 1] == '\r')
+		--length;
+	if (length == 0 || length >= destination_size ||
+	    memchr(source, '\0', length) ||
+	    memchr(source, '\r', length) ||
+	    memchr(source, '\n', length))
+		return -EINVAL;
+
+	memcpy(destination, source, length);
+	destination[length] = '\0';
+	return 0;
 }
 
 #endif /* RAETH_LAN_IP_IOCTL_POLICY_H */

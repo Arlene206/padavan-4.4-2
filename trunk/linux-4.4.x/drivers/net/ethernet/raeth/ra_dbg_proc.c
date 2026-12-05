@@ -13,6 +13,7 @@
  * GNU General Public License for more details.
  */
 #include "raether.h"
+#include "raeth_lan_ip_ioctl_policy.h"
 #include "ra_dbg_proc.h"
 #include "ra_ethtool.h"
 #include "raeth_lro_stats_policy.h"
@@ -1747,15 +1748,20 @@ static ssize_t set_lan_ip_write(struct file *file,
 				loff_t *data)
 {
 	struct END_DEVICE *ei_local = netdev_priv(dev_raether);
-	char ip_tmp[IP4_ADDR_LEN];
+	char ip_tmp[IP4_ADDR_LEN + 1];
+	int ret;
 
-	if (count > IP4_ADDR_LEN)
-		return -EFAULT;
+	if (count > sizeof(ip_tmp))
+		return -EINVAL;
 
 	if (copy_from_user(ip_tmp, buffer, count))
 		return -EFAULT;
 
-	strncpy(ei_local->lan_ip4_addr, ip_tmp, count);
+	ret = raeth_lan_ip_input_copy(ei_local->lan_ip4_addr,
+				      sizeof(ei_local->lan_ip4_addr),
+				      ip_tmp, count);
+	if (ret != 0)
+		return ret;
 
 	pr_info("[%s]LAN IP = %s\n", __func__, ei_local->lan_ip4_addr);
 

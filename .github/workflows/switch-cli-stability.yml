@@ -1787,6 +1787,7 @@ jobs:
 
           raeth = Path("trunk/linux-4.4.x/drivers/net/ethernet/raeth")
           driver = (raeth / "raether.c").read_text()
+          proc_driver = (raeth / "ra_dbg_proc.c").read_text()
           policy = (raeth / "raeth_private_ioctl_access_policy.h").read_text()
           test = (raeth / "tests/raeth_private_ioctl_access_policy.c").read_text()
           mdio_policy = (raeth / "raeth_mdio_ioctl_status_policy.h").read_text()
@@ -1821,6 +1822,16 @@ jobs:
           assert "raeth_mdio_ioctl_status(0U) == -EIO" in mdio_test
           assert "value[0] == '\\0'" in lan_policy
           assert "raeth_lan_ip_ioctl_status(unterminated, sizeof(unterminated)) == -EINVAL" in lan_test
+          assert "raeth_lan_ip_input_copy" in lan_policy and "destination[length] = '\\0';" in lan_policy
+          assert "proc_max_crlf" in lan_test and "proc_embedded_nul" in lan_test
+          proc_lan_writer = function_body(proc_driver, "static ssize_t set_lan_ip_write(")
+          proc_limit = proc_lan_writer.index("if (count > sizeof(ip_tmp))")
+          proc_copy = proc_lan_writer.index("copy_from_user(ip_tmp, buffer, count)")
+          proc_validate = proc_lan_writer.index("ret = raeth_lan_ip_input_copy(")
+          proc_validate_fail = proc_lan_writer.index("if (ret != 0)", proc_validate)
+          proc_publish = proc_lan_writer.index('pr_info("[%s]LAN IP = %s\\n", __func__')
+          assert proc_limit < proc_copy < proc_validate < proc_validate_fail < proc_publish
+          assert "strncpy(ei_local->lan_ip4_addr, ip_tmp, count)" not in proc_lan_writer
           assert "#define RAETH_SW_IOCTL          0x89F0" in uapi
 
           for signature, boundary in (

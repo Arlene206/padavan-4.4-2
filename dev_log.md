@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Bound the RAETH procfs LAN IP writer
+
+- The `/proc/raeth/set_lan_ip` writer copied user-controlled `count` bytes into a 16-byte stack array, allowed `count == 16`, and then passed that unterminated buffer to `strncpy` and `%s` logging. A full-width write could read beyond the stack input; shorter writes could also leave stale suffix bytes in the published address.
+- Added a shared bounded input-copy policy: accept a 15-byte address with optional LF/CRLF, reject empty/overlong input and embedded NUL/newline framing, and publish a NUL-terminated value only after validation. The proc writer now bounds the user copy and propagates policy errors before logging or LRO updates.
+- Extended the GNU89/ASan/UBSan policy test with maximum-length LF/CRLF, unterminated-length, embedded NUL/newline, empty and overlong cases. The Switch CLI inline source contract now verifies copy/validation/publication ordering and rejects the old `strncpy(..., count)` path. Exact-head Switch CLI and XY-C1 validation pending.
+
 ## 2026-12-05 UTC — Refresh handoff after Dropbear and RAETH diagnostic hardening
 
 - Main is `16fc666290ad2f673c9a3d2579b37bf680e48f30`. The handoff now records the OpenVPN peer-identity, Dropbear replaced-executable identity and RAETH RX descriptor-base fixes, exact-head host Actions, and the still-pending XY-C1/NVRAM runs. The frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
