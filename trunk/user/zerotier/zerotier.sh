@@ -1106,12 +1106,9 @@ zerotier_validate_static_route_count() {
 			return 1
 			;;
 	esac
-	# Normalize leading zeroes before using the shell's numeric test. Reject
-	# long values before arithmetic so corrupted NVRAM cannot overflow or
-	# drive an unbounded seq loop.
-	while [ "${zt_route_count#0}" != "$zt_route_count" ]; do
-		zt_route_count=${zt_route_count#0}
-	done
+	# Remove the full leading-zero run in one expansion. A per-character
+	# loop makes corrupted, heavily padded NVRAM values quadratic to process.
+	zt_route_count=${zt_route_count#"${zt_route_count%%[!0]*}"}
 	[ -n "$zt_route_count" ] || zt_route_count=0
 	[ "${#zt_route_count}" -le 2 ] || return 1
 	[ "$zt_route_count" -le "$ZT_MAX_STATIC_ROUTES" ] 2>/dev/null

@@ -434,7 +434,8 @@ require('nvram get_checked zerotier_nat' in nat_settings_body and
         'if ! zerotier_read_nat_enabled; then' in stop_body,
         "runtime NAT state must use a checked read in both firewall publication and stop preflight")
 require('ZT_MAX_STATIC_ROUTES=64' in script and
-        'while [ "${zt_route_count#0}" != "$zt_route_count" ]; do' in route_count_body and
+        'zt_route_count=${zt_route_count#"${zt_route_count%%[!0]*}"}' in route_count_body and
+        'while [ "${zt_route_count#0}" != "$zt_route_count" ]; do' not in route_count_body and
         '[ "${#zt_route_count}" -le 2 ] || return 1' in route_count_body and
         '[ "$zt_route_count" -le "$ZT_MAX_STATIC_ROUTES" ]' in route_count_body and
         'zerotier_validate_static_route_count "$zt_preflight_route_count"' in route_preflight_body and

@@ -3163,6 +3163,13 @@ for invalid_count in 65 00065 999999999999999999999999; do
 	[ ! -s "$TEST_ACTION_LOG" ] || fail "unsupported route count $invalid_count issued network commands"
 done
 
+# Large zero-padded counts remain compatible without a per-zero shell loop.
+zt_long_zero_count="$(printf '%08192d' 0)64"
+if ! zerotier_validate_static_route_count "$zt_long_zero_count"; then
+	fail "large zero-padded route count was not normalized"
+fi
+[ "$zt_route_count" -eq 64 ] || fail "large zero-padded route count normalized incorrectly"
+
 # Preserve empty/zero compatibility and allow the full UI-supported count.
 for valid_count in "" 0 00064; do
 	TEST_STATIC_ROUTE_COUNT="$valid_count"
