@@ -108,6 +108,26 @@ set -- check nolog test
 RED_SOCKS_TEST_MODE=1
 export RED_SOCKS_TEST_MODE
 . "$ROOT/trunk/user/redsocks/redsocks.sh"
+TEST_REAL_READLINK=$(type -P readlink)
+TEST_EXE_LINK_LOOKUPS="$TEST_TMP/exe-link-lookups"
+printf '0\\n' > "$TEST_EXE_LINK_LOOKUPS"
+TEST_EXE_LINK_SWITCH_AFTER_FIRST=0
+readlink() {
+  if [[ "$#" == 1 && "$1" == "$RED_SOCKS_PROC_ROOT/12345/exe" &&
+        "$TEST_EXE_LINK_SWITCH_AFTER_FIRST" == 1 ]]; then
+    local lookup_count
+    lookup_count=$(cat "$TEST_EXE_LINK_LOOKUPS") || return 1
+    lookup_count=$((lookup_count + 1))
+    printf '%s\\n' "$lookup_count" > "$TEST_EXE_LINK_LOOKUPS"
+    if [[ "$lookup_count" -gt 1 ]]; then
+      printf '%s\\n' "$TEST_TMP/replacement/redsocks"
+    else
+      printf '%s\\n' "$BINARY_PATH"
+    fi
+    return 0
+  fi
+  "$TEST_REAL_READLINK" "$@"
+}
 BINARY_NAME=redsocks
 REDSOCKS_DIR="$TEST_TMP"
 REDSOCKS_CONF="$TEST_TMP/redsocks.conf"
@@ -142,6 +162,8 @@ reset() {
   : > "$TEST_LOG"
   : > "$TEST_SAVE_LOG"
   TEST_SAVE_STATUS=0
+  TEST_EXE_LINK_SWITCH_AFTER_FIRST=0
+  printf '0\\n' > "$TEST_EXE_LINK_LOOKUPS"
   unset TEST_SLEEP_FAIL TEST_TERM_MODE TEST_KILL_MODE TEST_EXE_MODE TEST_REPLACE_AFTER_SLEEP
   TEST_LAUNCH_STATUS=0
   TEST_LAUNCH_STATE=running
@@ -208,6 +230,17 @@ export TEST_EXE_MODE
 if func_stop; then fail "same-comm foreign executable was accepted"; fi
 [[ ! -s "$TEST_SIGNALS" ]] || fail "foreign executable received a signal"
 echo "Redsocks refuses same-comm foreign executable: PASS"
+
+# execve() preserves PID start_time. A path change between the initial and
+# final executable reads must make identity UNKNOWN and block every signal.
+reset running
+TEST_EXE_LINK_SWITCH_AFTER_FIRST=1
+: > "$TEST_SIGNALS"
+if func_stop; then fail "execve during identity collection was accepted as the configured daemon"; else exec_status=$?; fi
+[[ "$exec_status" == 1 || "$exec_status" == 2 ]] || fail "execve identity change returned unexpected status $exec_status"
+[[ "$(cat "$TEST_EXE_LINK_LOOKUPS")" == 2 ]] || fail "final executable identity read did not run"
+[[ ! -s "$TEST_SIGNALS" ]] || fail "execve replacement received a signal from mixed procfs observations"
+echo "Redsocks revalidates executable path after start-time check to reject execve races: PASS"
 
 # A daemon that exits after TERM must not receive KILL.
 reset running

@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Revalidate Redsocks executable identity across execve
+
+- Redsocks already checked PID start_time before and after reading `/proc/PID/exe`, but start_time is unchanged by execve. A same-comm process could replace its executable between the first executable lookup and the final start-time read, then be published as the configured daemon and receive a later TERM/KILL signal.
+- Added a final executable-path read after the second stat-generation read and require it to equal the initially verified target. A third stat-generation read brackets that final link observation, preventing a same-binary PID reuse from inheriting an earlier identity.
+- Added a file-backed readlink fixture that holds PID/start_time constant while changing the executable path on the second `/proc/PID/exe` lookup. The stop regression must fail closed and send no signal. Exact Redsocks lifecycle Actions required.
+
 ## 2026-12-05 UTC — Align 802.1X signal helper checker with wrapped C declaration
 
 - Exact 802.1X run #47564002255 on ff65e8457d6dcca93e04e34cba1f22bbd0c6bdf8 passed GNU89/Werror ASan/UBSan compilation and the deferred-signal runtime regression, then the static checker failed to find the helper because the C declaration intentionally puts `static int` and the function name on separate lines.

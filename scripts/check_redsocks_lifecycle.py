@@ -65,9 +65,13 @@ require('[ ! -L "$marker_parent" ]' in marker_parent and
         ': > "$LOCK"' in marker_ensure and 'redsocks_set_marker_validate' in marker_ensure,
         "Redsocks set marker must be in a trusted sticky parent and be caller-owned, single-link, mode 0600 and exclusively created")
 require('stat_fields[19]' in stat_identity and 'readlink -f "$BINARY_PATH"' in identity and
-        'readlink "$RED_SOCKS_PROC_ROOT/$pid/exe"' in identity and
+        identity.count('readlink "$RED_SOCKS_PROC_ROOT/$pid/exe"') == 2 and
+        identity.count('redsocks_read_stat_identity "$pid"') == 3 and
+        identity.index('final_exe=$(readlink "$RED_SOCKS_PROC_ROOT/$pid/exe"') <
+            identity.rindex('redsocks_read_stat_identity "$pid"') and
+        '[ "$final_exe" = "$actual_exe" ] || return 2' in identity and
         'redsocks_stat_start_time' in identity and 'return 2' in identity,
-        "process identity must bind executable and procfs start_time with a second stat read")
+        "process identity must revalidate executable across execve and bracket its final read with a third stat generation check")
 require('redsocks_target_start[$pid]' in signal_snapshot and
         'kill "-$requested_signal" "$pid"' in signal_snapshot and 'killall' not in signal_snapshot,
         "signals must target only the original PID/start-time snapshot, never a process name")
@@ -156,6 +160,7 @@ for marker in ("non-sticky Redsocks marker parent", "dangling Redsocks set-marke
                "UNKNOWN startup inventory", "startup sleep failure",
                "launcher status was changed", "generated-config detached startup",
                "PID reuse between TERM and KILL", "same-comm foreign executable",
+               "Redsocks revalidates executable path after start-time check to reject execve races",
                "exclusive staging reservation rejects symlinks",
                "atomic config publication refuses destination symlink races"):
     require(marker in test, f"missing regression marker {marker}")

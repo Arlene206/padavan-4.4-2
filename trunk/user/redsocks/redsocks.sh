@@ -88,6 +88,23 @@ redsocks_read_identity()
 	[ "$redsocks_stat_comm" = "$first_comm" ] &&
 		[ "$redsocks_stat_start_time" = "$first_start" ] || return 2
 	case "$redsocks_stat_state" in Z|X|x) return 1 ;; esac
+
+	# start_time does not change across execve(). Re-read /proc/PID/exe after
+	# the generation check and require it to match the image sampled above.
+	final_exe=$(readlink "$RED_SOCKS_PROC_ROOT/$pid/exe" 2>/dev/null) || {
+		[ -d "$RED_SOCKS_PROC_ROOT/$pid" ] && return 2
+		return 1
+	}
+	[ "$final_exe" = "$actual_exe" ] || return 2
+
+	# Also bracket that last executable observation with a fresh generation
+	# read so same-binary PID reuse cannot inherit the earlier start_time.
+	redsocks_read_stat_identity "$pid"
+	status=$?
+	[ "$status" -eq 0 ] || return "$status"
+	[ "$redsocks_stat_comm" = "$first_comm" ] &&
+		[ "$redsocks_stat_start_time" = "$first_start" ] || return 2
+	case "$redsocks_stat_state" in Z|X|x) return 1 ;; esac
 	redsocks_identity_start_time="$first_start"
 	return 0
 }
