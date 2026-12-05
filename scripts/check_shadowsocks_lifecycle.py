@@ -451,11 +451,14 @@ require('if ss_pid_output=$(pidof "$ss_process_name" 2>/dev/null); then' in help
         'if ss_pattern_pid_output=$(pgrep -f "$ss_count_pattern" 2>/dev/null); then' in helper,
         "pidof/pgrep exit statuses must be captured conditionally under caller errexit")
 require("ABSENT pidof count was" in test and "ABSENT pgrep count was" in test and
-        "pidof incomplete procfs scan finds a live daemon" in test and
-         "pgrep incomplete procfs scan finds monitor" in test and
-         "malformed procfs is UNKNOWN" in test and
-         "Lua-generated ipt2socks readiness" in test,
-        "host regression must cover absent inventory and detached-child startup")
+        "pidof procfs fallback without command builtin" in test and
+        "procfs pidof fallback count was" in test and
+        "pgrep procfs fallback without command builtin" in test and
+        "procfs pgrep fallback count was" in test and
+        "pidof incomplete scan with malformed procfs is UNKNOWN" in test and
+        "pgrep incomplete scan with malformed procfs is UNKNOWN" in test and
+        "Lua-generated ipt2socks readiness" in test,
+        "host regression must cover absent, incomplete-inventory fallback and detached-child startup")
 
 
 watch_start = script[script.index("start_watchcat() {"):script.index("\n\nauto_update() {")]

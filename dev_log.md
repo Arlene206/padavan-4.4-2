@@ -1,3 +1,12 @@
+## 2026-12-05 UTC — Align Shadowsocks procfs fallback contract with test cases
+
+- Parent main SHA: `ba41c3f78571788ec15e3eeaee662e3bc8d45071`. The first checker correction removed the stale ChinaDNS label; exact-head Shadowsocks run #47484898009 progressed through shell syntax, startup, DNSMasq, process and adblock runtime suites, then exposed a second stale source assertion.
+- The checker still expected descriptive labels that were not present in the fixture. The actual test verifies both pidof and pgrep status-1 fallback without the optional `command` builtin, asserts recovered counts, and verifies malformed visible procfs entries remain UNKNOWN for each matcher. Updated the checker to pin those actual behavior labels and assertions.
+- No Shadowsocks production code or test behavior changed. Exact-head Shadowsocks re-run is required because the prior checker-only descendant failed.
+- Router proxy/procfs behavior under firmware ash and physical-router L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Reconcile Shadowsocks ChinaDNS readiness source contract
 
 - Parent main SHA: `460a8b6db4637bd09dc5698089709a57428a8519`. Exact-head Shadowsocks lifecycle run #47484620883 / job #145563267592 passed shell syntax, startup status, DNSMasq cleanup, process lifecycle and adblock publication tests, then failed only in `scripts/check_shadowsocks_lifecycle.py`.
