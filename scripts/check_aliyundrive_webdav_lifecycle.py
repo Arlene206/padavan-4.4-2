@@ -308,6 +308,11 @@ status_fixture = test.rfind('ALD_PROC_ROOT="$TEST_PROC_ROOT"')
 status_assertion = test.find("status did not report a validated running daemon")
 require(status_fixture >= 0 and status_fixture < status_assertion,
         "firmware rollback status fixture must use synthetic procfs so mocked PID identity reads stay deterministic")
+status_absence_marker = test.find("confirmed-absent status returned RUNNING")
+status_process_cleanup = test.find('rm -rf "$TEST_PROC_ROOT/12345"', status_assertion)
+require(status_absence_marker > status_assertion and
+        status_process_cleanup > status_assertion and status_process_cleanup < status_absence_marker,
+        "confirmed-absent status fixture must remove its synthetic target PID before reconciling procfs")
 
 require('while [ "$ald_wait" -lt "$ALD_STOP_WAIT_SECONDS" ]; do' in wait_stopped and
         'ald_process_state' in wait_stopped and 'sleep 1 || return 2' in wait_stopped and

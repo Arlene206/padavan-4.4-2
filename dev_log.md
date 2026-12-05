@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Remove synthetic AliyunDrive PID before asserting ABSENT
+
+- Exact lifecycle run #47558230326 on `bff6e1fa69dadabfe64a4fe8ec0591d0de62f35d` passed shell syntax, QEMU MIPSel daemon CLI compatibility and private lock provisioning, then failed at the confirmed-ABSENT status case. The previous RUNNING case deliberately left synthetic PID 12345 present with the matching executable inode; the production procfs inventory correctly found it even though the mocked `pidof` switched to ABSENT.
+- The ABSENT fixture now removes `$TEST_PROC_ROOT/12345` before calling `status_ald`. The unrelated second fixture PID remains a different executable and therefore must be ignored. Added a static contract requiring this synthetic PID cleanup to precede the ABSENT assertion.
+- Exact AliyunDrive lifecycle, Process inventory and XY-C1 firmware checks must rerun on this corrected SHA; no L3/L4 claim is made.
+
 ## 2026-12-05 UTC — Keep AliyunDrive status regression on synthetic procfs
 
 - Exact lifecycle run #47557991072 on `e4ea069b61be43750d0731fde8c75b66d736ea7d` passed launcher syntax, QEMU daemon CLI compatibility and the private-lock regression, then the status test failed because its final RUNNING/ABSENT/UNKNOWN section reset `ALD_PROC_ROOT` to the host runner's real `/proc`. The test's fixed PID 12345 and generation-counting `cat` mock are only present in its synthetic proc tree.

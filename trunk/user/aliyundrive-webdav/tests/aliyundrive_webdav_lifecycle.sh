@@ -679,6 +679,9 @@ status_ald || {
 
 TEST_RUNNING=0
 TEST_PIDOF_MODE=normal
+# The procfs inventory must no longer contain the just-finished test daemon;
+# otherwise executable-inode reconciliation correctly overrides pidof absence.
+rm -rf "$TEST_PROC_ROOT/12345"
 TEST_NVRAM_FAIL_KEY=aliyundrive_enable
 if status_ald; then
   echo "FAIL: confirmed-absent status returned RUNNING" >&2; exit 1;
