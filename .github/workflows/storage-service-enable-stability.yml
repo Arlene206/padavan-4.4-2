@@ -162,7 +162,7 @@ jobs:
           dms_runner = body(source, "run_dms_with_enable_state(int force_rescan, int service_enabled)")
           assert "storage_service_enabled_status(" not in dms_runner
           assert "if (!service_enabled)" in dms_runner
-          dms_wrapper = body(source, "int run_dms(int force_rescan)")
+          dms_wrapper = body(source, "run_dms(int force_rescan)")
           assert 'storage_service_enabled_status("apps_dms"' in "".join(dms_wrapper.split())
           assert "run_dms_with_enable_state(force_rescan, service_enabled)" in "".join(dms_wrapper.split())
 

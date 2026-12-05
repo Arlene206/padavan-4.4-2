@@ -4,23 +4,23 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main/source commit: `THIS COMMIT` (parent `f7ec87ab14eb8522cf08a812993655028ac5b2e6`).
+- Main/source commit: `THIS COMMIT` (parent `fa5abff633612367493a132a92121b9aaa53bea6`).
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
-- Production restart preflight refactors cover Transmission, Aria, Firefly, FTP, Samba and MiniDLNA. DMS checks `apps_dms` and mount inventory before stopping, then passes the checked enable snapshot to `run_dms_with_enable_state()`.
-- Exact-head host checks on parent `f7ec87ab14eb8522cf08a812993655028ac5b2e6`: storage-service-enable GNU89/ASan/UBSan PASS but source-check table arity failed; vsftpd config regression PASS but source-order checks were stale; storage hotplug focused C/shell regressions PASS but caller graph used stale helper names; share-list sanitizer tests PASS but a checker rejected a Makefile path already watched twice. These checker-only issues are corrected in THIS COMMIT.
-- Firefly config #47465924567 and Samba config #47465924494 PASS. XY-C1 #47465924449 was still building at last poll and is not evidence for the new main SHA. Hardware/router L4 remains NOT VERIFIED.
+- Production restart preflight changes cover Transmission, Aria, Firefly, FTP, Samba and MiniDLNA. DMS checks `apps_dms` + mount inventory before stop, then passes the snapshot to `run_dms_with_enable_state()`.
+- Exact-head checks for parent `fa5abff633612367493a132a92121b9aaa53bea6`: service-enable GNU89/ASan/UBSan PASS but source checker failed on its `int run_dms` signature assumption; this is corrected in THIS COMMIT. vsftpd #47466554886 PASS; share-list #47466554783 PASS; MiniDLNA config #47466554876 PASS. Other completed MiniUPnP, 802.1x, workflow-size and handoff checks PASS.
+- Storage hotplug #47466554794 remains in progress; all focused C/shell regressions to the BusyBox/ash stage had passed at last poll.
+- XY-C1 build for the production input SHA `f7ec87ab14eb8522cf08a812993655028ac5b2e6` requires checking Build, TRX validation and artifact upload. This commit contains only workflow/source-contract/docs changes; firmware sources match f7ec. Hardware/router L4 remains NOT VERIFIED.
 
 ## Active task
 
-Run exact-head Actions on THIS COMMIT. Confirm storage-enable, MiniDLNA config, vsftpd, hotplug, share-list, Samba/Firefly, NVRAM, NFS and XY-C1. Fix actual failures before starting another source slice.
+Validate the service-enable integration contract fix and finish the in-progress hotplug + XY-C1 jobs. Then inspect and fix the next concrete caller-backed defect.
 
 ## Exact next actions
 
-1. Fetch current `main` and list push-triggered Actions for its exact SHA.
-2. Require storage-service-enable GNU89/ASan/UBSan + source contract, MiniDLNA config/rescan/identity check, vsftpd publication/source contract, and hotplug caller graph all PASS.
-3. Require share-list sanitizer and caller/API checker PASS; ensure XY-C1 build path remains watched at least once.
-4. Require XY-C1 Build, TRX verification and artifact upload on the same production source SHA before claiming L3.
-5. Keep backup immutable and hardware/router L4 NOT VERIFIED until physical device testing.
+1. Inspect push-triggered Actions for THIS commit and require service-enable source contract PASS.
+2. Poll hotplug #47466554794 for the caller graph and remaining storage tests; investigate any failure logs.
+3. Check XY-C1 run for production source `f7ec87ab14eb8522cf08a812993655028ac5b2e6`; require Build, TRX and artifact upload.
+4. Keep the frozen backup immutable and hardware/router L4 NOT VERIFIED until physical device testing.
 
 
 ## Historical note

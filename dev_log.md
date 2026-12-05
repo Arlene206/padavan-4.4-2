@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Fix MiniDLNA wrapper signature in storage enable checker
+
+- Parent main SHA: `fa5abff633612367493a132a92121b9aaa53bea6`; checker correction is `THIS COMMIT`.
+- Exact-head run #47466554823 passed the GNU89/ASan/UBSan service-enable policy regression, then failed the integration checker because it searched for `int run_dms(...)` as a contiguous string. The C definition intentionally places the return type and function name on separate lines; updated the checker to match the function name/signature as stored in the source.
+- Exact-head vsftpd #47466554886 PASS; libdisk share-list #47466554783 PASS; MiniDLNA config #47466554876 PASS; other completed MiniUPnP, 802.1x, workflow-size and handoff checks passed. Storage hotplug #47466554794 remains in progress, with all focused tests through BusyBox/ash setup already PASS and later checks pending.
+- The exact-source XY-C1 build from production commit `f7ec87ab14eb8522cf08a812993655028ac5b2e6` still needs final Build/TRX/artifact result checked. This commit changes only CI contract/docs, not firmware source. Hardware/router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Reconcile snapshot-helper CI contracts after restart preflight refactor
 
 - Parent main SHA: `f7ec87ab14eb8522cf08a812993655028ac5b2e6`; checker correction is `THIS COMMIT`.
