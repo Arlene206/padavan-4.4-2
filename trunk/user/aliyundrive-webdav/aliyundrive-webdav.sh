@@ -126,6 +126,20 @@ ald_scan_proc_executable_pids() {
     esac
     [ "$ald_proc_final_uid" = "$ald_proc_actual_uid" ] || return 2
 
+    # execve() keeps the PID starttime unchanged. Re-read exe after the
+    # starttime/owner checks so a process that changed binaries mid-scan is
+    # never published as the configured daemon.
+    if ald_proc_final_exe=$(stat -L -c '%d:%i' "$ald_proc_dir/exe" 2>/dev/null); then
+      :
+    else
+      [ -d "$ald_proc_dir" ] && return 2
+      continue
+    fi
+    case "$ald_proc_final_exe" in
+      ''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
+    esac
+    [ "$ald_proc_final_exe" = "$ald_proc_actual_exe" ] || return 2
+
     ald_proc_exe_identities="${ald_proc_exe_identities}${ald_proc_exe_identities:+ }$ald_proc_pid:$ald_proc_first_starttime"
   done
 
@@ -218,6 +232,14 @@ ald_process_state() {
           ''|*[!0123456789]*) return 2 ;;
         esac
         [ "$ald_check_final_uid" = "$ald_expected_uid" ] || return 2
+        # A process may exec another image without changing PID starttime.
+        # Confirm the executable still matches after the final generation and
+        # owner checks, before adding this PID to the published snapshot.
+        ald_check_final_exe=$(stat -L -c '%d:%i' "$ALD_PROC_ROOT/$ald_check_pid/exe" 2>/dev/null) || return 2
+        case "$ald_check_final_exe" in
+          ''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
+        esac
+        [ "$ald_check_final_exe" = "$ald_check_actual_exe" ] || return 2
       done
 
       # Merge the procfs-discovered subset with pidof-visible processes.

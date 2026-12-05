@@ -164,11 +164,14 @@ TEST_SECOND_PROCESS_UID_MODE=inherit
 TEST_PROCESS_UID_READS_FILE="$TEST_DIR/proc-uid-reads"
 TEST_PRIMARY_PROCESS_UID_MODE=inherit
 TEST_PRIMARY_PROCESS_UID_READS_FILE="$TEST_DIR/proc-primary-uid-reads"
+TEST_PRIMARY_EXE_MODE=inherit
+TEST_PRIMARY_EXE_READS_FILE="$TEST_DIR/proc-primary-exe-reads"
 TEST_PROC_STAT_MODE=valid
 TEST_PROC_STAT_READS_FILE="$TEST_DIR/proc-stat-reads"
 printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
 printf '0\n' > "$TEST_PROCESS_UID_READS_FILE"
 printf '0\n' > "$TEST_PRIMARY_PROCESS_UID_READS_FILE"
+printf '0\n' > "$TEST_PRIMARY_EXE_READS_FILE"
 TEST_EXPECTED_UID=$(id -u)
 TEST_FOREIGN_UID=$((TEST_EXPECTED_UID + 1))
 export ALD_WORK_DIR TEST_UMASK_LOG
@@ -237,7 +240,27 @@ stat() {
         return 0
         ;;
       "$ALD_PROC_ROOT/12345/exe")
-        ald_test_exe_identity_mode=$TEST_EXE_IDENTITY_MODE
+        case "$TEST_PRIMARY_EXE_MODE" in
+          inherit)
+            ald_test_exe_identity_mode=$TEST_EXE_IDENTITY_MODE
+            ;;
+          impostor-after-first|impostor-after-fourth)
+            test_exe_reads=$(command cat "$TEST_PRIMARY_EXE_READS_FILE") || return 1
+            case "$test_exe_reads" in
+              ''|*[!0-9]*) return 2 ;;
+            esac
+            test_exe_reads=$((test_exe_reads + 1))
+            printf '%s\n' "$test_exe_reads" > "$TEST_PRIMARY_EXE_READS_FILE" || return 1
+            if { [ "$TEST_PRIMARY_EXE_MODE" = impostor-after-first ] && [ "$test_exe_reads" -eq 1 ]; } ||
+               { [ "$TEST_PRIMARY_EXE_MODE" = impostor-after-fourth ] && [ "$test_exe_reads" -le 4 ]; }; then
+              printf '%s\n' '8:100'
+            else
+              printf '%s\n' '8:101'
+            fi
+            return 0
+            ;;
+          *) return 2 ;;
+        esac
         ;;
       "$ALD_PROC_ROOT/23456/exe")
         ald_test_exe_identity_mode=$TEST_SECOND_EXE_IDENTITY_MODE
@@ -476,6 +499,25 @@ fi
   exit 1
 }
 
+# execve() does not change /proc/PID/stat starttime. A changed executable
+# between the two procfs observations must make this inventory UNKNOWN.
+TEST_PRIMARY_EXE_MODE=impostor-after-first
+printf '0\n' > "$TEST_PRIMARY_EXE_READS_FILE"
+if ald_process_state; then
+  echo "FAIL: procfs inventory accepted a PID that execed another binary during validation" >&2
+  exit 1
+else
+  TEST_STATE_STATUS=$?
+fi
+[ "$TEST_STATE_STATUS" -eq 2 ] &&
+[ "$(command cat "$TEST_PRIMARY_EXE_READS_FILE")" -eq 2 ] || {
+  echo "FAIL: procfs executable change was not rejected as UNKNOWN" >&2
+  exit 1
+}
+echo "AliyunDrive procfs executable-change/PID-reuse regression: PASS"
+TEST_PRIMARY_EXE_MODE=inherit
+printf '0\n' > "$TEST_PRIMARY_EXE_READS_FILE"
+
 # A successful pidof may still return only a subset of daemon instances.
 # A same-binary process whose comm was renamed must still be discovered.
 printf '%s\n' '23456 (renamed-worker) S 1 1 1 0 0 0 0 0 0 0 0 0 0 0 20 0 1 0 654321' > "$TEST_PROC_ROOT/23456/stat"
@@ -537,6 +579,26 @@ fi
 echo "AliyunDrive pidof owner-change/PID-reuse regression: PASS"
 TEST_PRIMARY_PROCESS_UID_MODE=inherit
 printf '0\n' > "$TEST_PRIMARY_PROCESS_UID_READS_FILE"
+
+# execve() keeps starttime unchanged, so successful-pidof reconciliation must
+# recheck the executable after its final starttime and UID observations too.
+# The first four observations stay on the target inode; the fifth changes.
+TEST_PRIMARY_EXE_MODE=impostor-after-fourth
+printf '0\n' > "$TEST_PRIMARY_EXE_READS_FILE"
+if ald_process_state; then
+  echo "FAIL: pidof inventory published a PID after its executable changed during final validation" >&2
+  exit 1
+else
+  TEST_STATE_STATUS=$?
+fi
+[ "$TEST_STATE_STATUS" -eq 2 ] &&
+[ "$(command cat "$TEST_PRIMARY_EXE_READS_FILE")" -eq 5 ] || {
+  echo "FAIL: final pidof executable change was not rejected as UNKNOWN" >&2
+  exit 1
+}
+echo "AliyunDrive pidof executable-change/PID-reuse regression: PASS"
+TEST_PRIMARY_EXE_MODE=inherit
+printf '0\n' > "$TEST_PRIMARY_EXE_READS_FILE"
 
 TEST_TERM_COUNT=0
 TEST_KILL_COUNT=0

@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Revalidate executable identity across PID metadata reads
+
+- Review of the owner-bracketed process inventory found a separate execve race: a process can keep the same PID and starttime while replacing its executable image. Both the procfs fallback and successful-pidof final pass previously read executable identity only once inside their generation checks, so a daemon that execed another image during a scan could still be published as the configured daemon.
+- Added a second executable-inode observation after the starttime/UID checks in both inventory paths; a changed or malformed executable now makes the snapshot UNKNOWN before it can be used for duplicate-start decisions or signaling.
+- Added file-backed synthetic stat modes that switch PID 12345 from the target inode to an impostor inode on the final observation in both the pidof-negative procfs scan and successful-pidof final validation. Static source checks pin the second executable check before publication. Exact-head lifecycle, process inventory and XY-C1 Build/TRX/artifact are required.
+
 ## 2026-12-05 UTC — Recheck PID ownership after pidof inventory generation validation
 
 - The AliyunDrive procfs fallback brackets PID-generation validation with owner reads, but review found the same PID-reuse boundary remained in the successful pidof reconciliation pass: it checked owner UID before executable identity and a second starttime read, then published the snapshot without a final UID read.
