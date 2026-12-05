@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Snapshot Ralink HT/VHT STBC from one checked selector
+
+- The legacy generator read `stbc` once but used the raw value to derive two outputs with separate bit tests: HT_STBC is enabled for raw 1 or 3; VHT_STBC is enabled for raw 2 or 3. All other values disable both.
+- Added selected-band `wl_stbc/rt_stbc` to the checked transaction with missing/empty default 0. A pure resolver now derives both normalized snapshot fields from the same raw read. The old lossy getter and `i_stbc` local are removed; both output groups use snapshot fields.
+- Added GNU89 policy tests for the full 0/1/2/3 truth table, invalid values, INT_MIN/MAX and NULL output pointers. The source checker requires exact transaction key, resolver, both output uses and no direct getter.
+- Refreshed the handoff checkpoint from parent `ef84d60...`, recording exact-head Ralink and docs PASS and the pending NVRAM/firmware runs. The cross-session mandate and historical section remain intact.
+- Source, helper, tests, checker, handoff and dev log are written in one full Git tree and atomic commit. Physical MIPS/router validation remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Snapshot Ralink HT_BAWinSize transactionally
 
 - The generator previously read `HT_BAWinSize` with a lossy getter and substituted 256 when the integer was below 1 or above 256. Empty/missing legacy integer conversion yields 0, so the checked snapshot uses missing default 0 and the policy resolver then maps it to 256; valid values 1 through 256 are unchanged.

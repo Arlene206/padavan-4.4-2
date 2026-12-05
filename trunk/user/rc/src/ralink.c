@@ -723,6 +723,8 @@ typedef struct {
 	int ht_mpdu_density;
 	int ht_auto_ba;
 	int ht_ba_win_size;
+	int ht_stbc;
+	int vht_stbc;
 	int ht_amsdu;
 	int ht_80211kv;
 	int ht_80211r;
@@ -1332,6 +1334,13 @@ ralink_config_auth_snapshot_status(int is_aband,
 			snapshot->ht_ba_win_size, &snapshot->ht_ba_win_size);
 	if (status == 0)
 		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_stbc" : "rt_stbc",
+			0, &snapshot->ht_stbc);
+	if (status == 0)
+		status = ralink_config_stbc_resolve(
+			snapshot->ht_stbc, &snapshot->ht_stbc, &snapshot->vht_stbc);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_HT_AMSDU" : "rt_HT_AMSDU",
 			0, &snapshot->ht_amsdu);
 	if (status == 0)
@@ -1537,7 +1546,7 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	char temp_path[128];
 	char list[RALINK_CONFIG_ACL_LIST_SIZE], *p_str, *c_val_mbss[2];
 	int i_pmfr, i_pmfsha256;
-	int i, i_num,  i_val, i_wmm, i_ldpc, i_stbc;
+	int i, i_num,  i_val, i_wmm, i_ldpc;
 	int i_mode_x, i_phy_mode, i_auth, i_encr, i_wep, i_wds;
 	int i_ssid_num, i_channel, i_channel_max, i_HTBW_MAX;
 	int i_stream_tx, i_stream_rx, i_mphy, i_mmcs, i_fphy[2], i_val_mbss[2];
@@ -2326,10 +2335,9 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	//HT_GI
 	fprintf(fp, "HT_GI=%d;%d\n", 1, 1);
 
-	//HT_STBC
-	i_stbc = nvram_wlan_get_int(is_aband, "stbc");
-	i_val = (i_stbc == 1 || i_stbc == 3) ? 1 : 0;
-	fprintf(fp, "HT_STBC=%d;%d\n", i_val, i_val);
+	//HT_STBC (checked snapshot; raw 1/3 enable HT STBC)
+	fprintf(fp, "HT_STBC=%d;%d\n",
+		auth_snapshot.ht_stbc, auth_snapshot.ht_stbc);
 
 	i_fphy[0] = calc_fixed_tx_mode(nvram_wlan_get_int(is_aband, "mcs_mode"), is_aband, i_phy_mode, &i_val_mbss[0]);
 	i_fphy[1] = calc_fixed_tx_mode(nvram_wlan_get_int(is_aband, "guest_mcs_mode"), is_aband, i_phy_mode, &i_val_mbss[1]);
@@ -2389,9 +2397,8 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 		i_val = (i_ldpc == 2 || i_ldpc == 3) ? 1 : 0;
 		fprintf(fp, "VHT_LDPC=%d\n", i_val);
 		
-		//VHT_STBC
-		i_val = (i_stbc == 2 || i_stbc == 3) ? 1 : 0;
-		fprintf(fp, "VHT_STBC=%d\n", i_val);
+		//VHT_STBC (same checked raw selector; raw 2/3 enable VHT STBC)
+		fprintf(fp, "VHT_STBC=%d\n", auth_snapshot.vht_stbc);
 	}
 #endif
 

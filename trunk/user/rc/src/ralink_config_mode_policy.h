@@ -367,6 +367,21 @@ ralink_config_frag_threshold_resolve(int configured_threshold, int *threshold)
  * Invalid but parseable HT MPDU density values outside [0,7] retain the
  * legacy fallback of 5. Zero is valid and remains the missing-key default.
  */
+/*
+ * The Ralink STBC selector is a two-bit flag: raw 1/3 enables HT STBC,
+ * raw 2/3 enables VHT STBC. Keep both outputs derived from one checked read.
+ */
+static inline int
+ralink_config_stbc_resolve(int configured_stbc, int *ht_enabled,
+                           int *vht_enabled)
+{
+    if (!ht_enabled || !vht_enabled)
+        return EINVAL;
+    *ht_enabled = (configured_stbc == 1 || configured_stbc == 3) ? 1 : 0;
+    *vht_enabled = (configured_stbc == 2 || configured_stbc == 3) ? 1 : 0;
+    return 0;
+}
+
 static inline int
 ralink_config_ht_ba_win_size_resolve(int configured_window, int *window_size)
 {

@@ -126,6 +126,9 @@ def main() -> None:
     assert 'nvram_wlan_get_int(is_aband,"HT_AutoBA")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"HT_MpduDensity")' not in generator_compact
     assert "auth_snapshot.ht_ba_win_size" in generator_compact
+    assert "auth_snapshot.ht_stbc" in generator_compact
+    assert "auth_snapshot.vht_stbc" in generator_compact
+    assert 'nvram_wlan_get_int(is_aband,"stbc")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"HT_BAWinSize")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"HT_RDG")' not in generator_compact
 
@@ -249,6 +252,12 @@ def main() -> None:
     assert ba_window_resolve in auth_snapshot_compact
     assert "ralink_config_ht_ba_win_size_resolve" in policy
     assert "test_ht_ba_win_size_resolve_preserves_legacy_range" in test
+    stbc_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_stbc":"rt_stbc",0,&snapshot->ht_stbc)'
+    stbc_resolve = "ralink_config_stbc_resolve(snapshot->ht_stbc,&snapshot->ht_stbc,&snapshot->vht_stbc)"
+    assert stbc_read in auth_snapshot_compact
+    assert stbc_resolve in auth_snapshot_compact
+    assert "ralink_config_stbc_resolve" in policy
+    assert "test_stbc_resolve_preserves_ht_and_vht_selector_bits" in test
     assert "ralink_config_apsd_capable_resolve" in policy
     assert "test_apsd_capable_resolve_preserves_wme_gate" in test
     pmf_required_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_pmf":"rt_pmf",0,&snapshot->pmf_required)'
