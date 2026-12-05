@@ -463,6 +463,7 @@ def run() -> int:
     for marker in (
         "test_getall_failure_wipes_the_complete_output_capacity",
         "test_getall_success_preserves_the_snapshot",
+        "test_getall_positive_status_and_error_errno_are_preserved",
         "test_getall_invalid_output_ranges_are_safe",
         "NVRAM checked-get and GETALL failure output cleanup: PASS",
     ):

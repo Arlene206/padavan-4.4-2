@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -57,12 +58,29 @@ test_getall_success_preserves_the_snapshot(void)
 }
 
 static void
+test_getall_positive_status_and_error_errno_are_preserved(void)
+{
+	char buffer[32] = "positive-result";
+
+	errno = ENOSPC;
+	assert(nvram_getall_output_status(1, buffer, sizeof(buffer)) == 1);
+	assert(strcmp(buffer, "positive-result") == 0);
+	assert(errno == ENOSPC);
+
+	memset(buffer, 'E', sizeof(buffer));
+	errno = EACCES;
+	assert(nvram_getall_output_status(-1, buffer, sizeof(buffer)) == -1);
+	assert(errno == EACCES);
+}
+
+static void
 test_getall_invalid_output_ranges_are_safe(void)
 {
 	char buffer[8] = "secret";
 
 	assert(nvram_getall_output_status(-1, 0, sizeof(buffer)) == -1);
 	assert(nvram_getall_output_status(-1, buffer, 0) == -1);
+	assert(nvram_getall_output_status(-1, buffer, -1) == -1);
 	assert(strcmp(buffer, "secret") == 0);
 }
 
@@ -74,6 +92,7 @@ main(void)
 	test_failure_discards_stale_value_pointer();
 	test_getall_failure_wipes_the_complete_output_capacity();
 	test_getall_success_preserves_the_snapshot();
+	test_getall_positive_status_and_error_errno_are_preserved();
 	test_getall_invalid_output_ranges_are_safe();
 	puts("NVRAM checked-get and GETALL failure output cleanup: PASS");
 	return 0;
