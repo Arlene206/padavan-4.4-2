@@ -11,6 +11,133 @@ struct fake_io {
 	char op[3];
 };
 
+struct fake_phy_identity_io {
+	unsigned int calls;
+	unsigned int port[2];
+	unsigned int reg[2];
+	unsigned int value[2];
+	int fail_at;
+	int fail_status;
+};
+
+static int
+fake_phy_identity_read(void *context, unsigned int port,
+		       unsigned int reg, unsigned int *value)
+{
+	struct fake_phy_identity_io *fake =
+		(struct fake_phy_identity_io *)context;
+	unsigned int n = fake->calls++;
+
+	assert(n < 2U);
+	fake->port[n] = port;
+	fake->reg[n] = reg;
+	if ((int)n == fake->fail_at)
+		return fake->fail_status;
+	*value = fake->value[n];
+	return 0;
+}
+
+static void
+test_phy_identity_selects_requested_ge_and_requires_both_ids(void)
+{
+	struct fake_phy_identity_io fake;
+	int matches = -1;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.fail_at = -1;
+	fake.value[0] = 0x0141U;
+	fake.value[1] = 0x0cc2U;
+	assert(ra_switch_mdio_match_phy_id(
+		1U, 4U, 9U, 0x0141U, 0x0cc2U,
+		fake_phy_identity_read, &fake, &matches) == 0);
+	assert(matches == 1 && fake.calls == 2U);
+	assert(fake.port[0] == 4U && fake.port[1] == 4U);
+	assert(fake.reg[0] == 2U && fake.reg[1] == 3U);
+
+	memset(&fake, 0, sizeof(fake));
+	fake.fail_at = -1;
+	fake.value[0] = 0x0141U;
+	fake.value[1] = 0x0cc2U;
+	matches = -1;
+	assert(ra_switch_mdio_match_phy_id(
+		2U, 4U, 9U, 0x0141U, 0x0cc2U,
+		fake_phy_identity_read, &fake, &matches) == 0);
+	assert(matches == 1 && fake.calls == 2U);
+	assert(fake.port[0] == 9U && fake.port[1] == 9U);
+	assert(fake.reg[0] == 2U && fake.reg[1] == 3U);
+
+	/* A successful non-matching identity is distinct from an I/O error. */
+	memset(&fake, 0, sizeof(fake));
+	fake.fail_at = -1;
+	fake.value[0] = 0x0141U;
+	fake.value[1] = 0xffffU;
+	matches = -1;
+	assert(ra_switch_mdio_match_phy_id(
+		2U, 4U, 9U, 0x0141U, 0x0cc2U,
+		fake_phy_identity_read, &fake, &matches) == 0);
+	assert(matches == 0 && fake.calls == 2U);
+	assert(fake.port[0] == 9U && fake.port[1] == 9U);
+}
+
+static void
+test_phy_identity_propagates_read_failures_without_partial_match(void)
+{
+	struct fake_phy_identity_io fake;
+	int matches = 1;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.fail_at = 0;
+	fake.fail_status = -ETIMEDOUT;
+	assert(ra_switch_mdio_match_phy_id(
+		2U, 4U, 9U, 0x0141U, 0x0cc2U,
+		fake_phy_identity_read, &fake, &matches) == -ETIMEDOUT);
+	assert(matches == 0 && fake.calls == 1U);
+	assert(fake.port[0] == 9U && fake.reg[0] == 2U);
+
+	memset(&fake, 0, sizeof(fake));
+	fake.fail_at = 1;
+	fake.fail_status = -EHOSTDOWN;
+	fake.value[0] = 0x0141U;
+	assert(ra_switch_mdio_match_phy_id(
+		1U, 4U, 9U, 0x0141U, 0x0cc2U,
+		fake_phy_identity_read, &fake, &matches) == -EHOSTDOWN);
+	assert(matches == 0 && fake.calls == 2U);
+	assert(fake.port[0] == 4U && fake.port[1] == 4U);
+	assert(fake.reg[0] == 2U && fake.reg[1] == 3U);
+
+	memset(&fake, 0, sizeof(fake));
+	fake.fail_at = 0;
+	fake.fail_status = 1;
+	assert(ra_switch_mdio_match_phy_id(
+		1U, 4U, 9U, 0x0141U, 0x0cc2U,
+		fake_phy_identity_read, &fake, &matches) == -EIO);
+	assert(matches == 0 && fake.calls == 1U);
+}
+
+static void
+test_phy_identity_rejects_invalid_ge_and_callbacks(void)
+{
+	struct fake_phy_identity_io fake;
+	int matches = 1;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.fail_at = -1;
+	assert(ra_switch_mdio_match_phy_id(
+		0U, 4U, 9U, 1U, 2U,
+		fake_phy_identity_read, &fake, &matches) == -EINVAL);
+	assert(matches == 0 && fake.calls == 0U);
+	assert(ra_switch_mdio_match_phy_id(
+		3U, 4U, 9U, 1U, 2U,
+		fake_phy_identity_read, &fake, &matches) == -EINVAL);
+	assert(fake.calls == 0U);
+	assert(ra_switch_mdio_match_phy_id(
+		1U, 4U, 9U, 1U, 2U, NULL, &fake, &matches) == -EINVAL);
+	assert(ra_switch_mdio_match_phy_id(
+		1U, 4U, 9U, 1U, 2U,
+		fake_phy_identity_read, &fake, NULL) == -EINVAL);
+	assert(fake.calls == 0U);
+}
+
 static void test_legacy_mdio_boolean_status_fails_closed(void)
 {
 	assert(ra_switch_mdio_legacy_bool_status(1U) == 0);
@@ -883,6 +1010,9 @@ test_calibration_code_step_wraps_inside_six_bit_field(void)
 int main(void)
 {
 	test_legacy_mdio_boolean_status_fails_closed();
+	test_phy_identity_selects_requested_ge_and_requires_both_ids();
+	test_phy_identity_propagates_read_failures_without_partial_match();
+	test_phy_identity_rejects_invalid_ge_and_callbacks();
 	test_calibration_cleanup_runs_only_after_setup_attempted();
 	test_calibration_code_step_wraps_inside_six_bit_field();
 	test_page_read_selects_global_and_local_bank();

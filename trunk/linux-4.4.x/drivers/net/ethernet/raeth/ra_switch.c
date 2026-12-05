@@ -5324,42 +5324,30 @@ void setup_external_gsw(void)
 
 } int is_marvell_gigaphy(int ge)
 {
-	struct END_DEVICE *ei_local = netdev_priv(dev_raether);
-	u32 phy_id0 = 0, phy_id1 = 0, phy_address;
+	int matches = 0;
+	int status;
 
-	if (ei_local->architecture & GE1_RGMII_AN)
-		phy_address = mac_to_gigaphy_mode_addr;
-	else
-		phy_address = mac_to_gigaphy_mode_addr2;
-
-	if (!ra_switch_mdio_read(NULL, phy_address, 2, &phy_id0))
-		return -EIO;
-	if (!ra_switch_mdio_read(NULL, phy_address, 3, &phy_id1))
-		return -EIO;
-
-	if ((phy_id0 == EV_MARVELL_PHY_ID0) && (phy_id1 == EV_MARVELL_PHY_ID1))
-		return 1;
-	return 0;
+	if (!dev_raether)
+		return -ENODEV;
+	status = ra_switch_mdio_match_phy_id(
+		(unsigned int)ge, mac_to_gigaphy_mode_addr,
+		mac_to_gigaphy_mode_addr2, EV_MARVELL_PHY_ID0,
+		EV_MARVELL_PHY_ID1, ra_switch_mdio_read, NULL, &matches);
+	return status != 0 ? status : matches;
 }
 
 int is_vtss_gigaphy(int ge)
 {
-	struct END_DEVICE *ei_local = netdev_priv(dev_raether);
-	u32 phy_id0 = 0, phy_id1 = 0, phy_address;
+	int matches = 0;
+	int status;
 
-	if (ei_local->architecture & GE1_RGMII_AN)
-		phy_address = mac_to_gigaphy_mode_addr;
-	else
-		phy_address = mac_to_gigaphy_mode_addr2;
-
-	if (!ra_switch_mdio_read(NULL, phy_address, 2, &phy_id0))
-		return -EIO;
-	if (!ra_switch_mdio_read(NULL, phy_address, 3, &phy_id1))
-		return -EIO;
-
-	if ((phy_id0 == EV_VTSS_PHY_ID0) && (phy_id1 == EV_VTSS_PHY_ID1))
-		return 1;
-	return 0;
+	if (!dev_raether)
+		return -ENODEV;
+	status = ra_switch_mdio_match_phy_id(
+		(unsigned int)ge, mac_to_gigaphy_mode_addr,
+		mac_to_gigaphy_mode_addr2, EV_VTSS_PHY_ID0,
+		EV_VTSS_PHY_ID1, ra_switch_mdio_read, NULL, &matches);
+	return status != 0 ? status : matches;
 }
 
 int fe_sw_preinit(struct END_DEVICE *ei_local)

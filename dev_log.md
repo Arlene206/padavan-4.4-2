@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Correct external Marvell/VTSS PHY identity detection
+
+- `ra_switch_mdio_read()` returns zero on success and `-EIO` on failure, but `is_marvell_gigaphy()` / `is_vtss_gigaphy()` used `if (!read()) return -EIO`, inverting the result: healthy reads aborted detection while I/O failures could fall through as a non-match.
+- Both detectors also ignored their `ge` argument and selected the PHY address from the GE1 AN flag alone, so GE2 could be inspected at GE1's address when both external PHY links negotiated.
+- Added a shared status-returning identity policy: GE1/GE2 maps to the corresponding DT-validated PHY address, both Clause-22 ID words are checked before publishing a match, and transport failures propagate. Added GNU89 host regressions for GE address selection, exact two-word matches, non-match, first/second read failures, positive-status normalization and invalid callbacks/GE. Added source contracts for the four existing GE1/GE2 call sites. Exact-head Switch CLI/firmware Actions pending.
+
 ## 2026-12-05 UTC — Match PHY resolver source-checker signatures to multiline C definitions
 
 - Exact-head Switch CLI #47540719056 reached the new RAETH PHY resolver contract after preceding C host regressions passed, then failed with `ValueError: substring not found`: `raeth_of_phy_address_read()` and `raeth_resolve_phy_address()` declare `static int` on a separate line from the function name, while the checker searched same-line signatures.

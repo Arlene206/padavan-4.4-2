@@ -147,6 +147,46 @@ ra_switch_mdio_read_checked(unsigned int port, unsigned int reg,
 	return 0;
 }
 
+/*
+ * Read both PHY identity registers before publishing a match result. The
+ * GE argument selects the corresponding external PHY address independently
+ * of whether the other MAC also operates in auto-negotiation mode.
+ */
+static inline int
+ra_switch_mdio_match_phy_id(unsigned int ge,
+			    unsigned int ge1_phy_address,
+			    unsigned int ge2_phy_address,
+			    unsigned int expected_id0,
+			    unsigned int expected_id1,
+			    ra_switch_mdio_read_fn read,
+			    void *context, int *matches)
+{
+	unsigned int phy_address, phy_id0, phy_id1;
+	int status;
+
+	if (!read || !matches)
+		return -EINVAL;
+	*matches = 0;
+	if (ge == 1U)
+		phy_address = ge1_phy_address;
+	else if (ge == 2U)
+		phy_address = ge2_phy_address;
+	else
+		return -EINVAL;
+
+	status = ra_switch_mdio_read_checked(
+		phy_address, 2U, read, context, &phy_id0);
+	if (status != 0)
+		return status;
+	status = ra_switch_mdio_read_checked(
+		phy_address, 3U, read, context, &phy_id1);
+	if (status != 0)
+		return status;
+
+	*matches = (phy_id0 == expected_id0 && phy_id1 == expected_id1);
+	return 0;
+}
+
 /* Publish a Clause 45 sample only after the complete MDIO transaction succeeds. */
 static inline int
 ra_switch_mdio_read_cl45_checked(unsigned int port, unsigned int dev,

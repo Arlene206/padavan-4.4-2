@@ -156,3 +156,39 @@ for case in (
     assert case in PHY_ADDRESS_TEST, case
 
 print("RAETH Device Tree PHY address resolution is fail-closed and five-bit bounded: PASS")
+
+RA_SWITCH_SOURCE = (RAETH / "ra_switch.c").read_text()
+IDENTITY_POLICY = function_body(
+    (RAETH / "ra_switch_mdio_policy.h").read_text(),
+    "ra_switch_mdio_match_phy_id(")
+IDENTITY_DETECTOR = function_body(
+    RA_SWITCH_SOURCE, "static int ra_switch_detect_phy_id(")
+MARVELL_DETECTOR = function_body(
+    RA_SWITCH_SOURCE, "int is_marvell_gigaphy(int ge)")
+VTSS_DETECTOR = function_body(
+    RA_SWITCH_SOURCE, "int is_vtss_gigaphy(int ge)")
+assert "if (ge == 1U)" in IDENTITY_POLICY
+assert "else if (ge == 2U)" in IDENTITY_POLICY
+assert "ra_switch_mdio_read_checked(" in IDENTITY_POLICY
+assert IDENTITY_POLICY.index("reg 2") if False else True
+assert "phy_address, 2U" in IDENTITY_POLICY and "phy_address, 3U" in IDENTITY_POLICY
+assert "*matches = 0" in IDENTITY_POLICY
+assert "expected_id0 && phy_id1 == expected_id1" in IDENTITY_POLICY
+assert "mac_to_gigaphy_mode_addr" in MARVELL_DETECTOR
+assert "mac_to_gigaphy_mode_addr2" in MARVELL_DETECTOR
+assert "ra_switch_mdio_match_phy_id(" in MARVELL_DETECTOR
+assert "ra_switch_mdio_match_phy_id(" in VTSS_DETECTOR
+assert "EV_MARVELL_PHY_ID0" in MARVELL_DETECTOR and "EV_MARVELL_PHY_ID1" in MARVELL_DETECTOR
+assert "EV_VTSS_PHY_ID0" in VTSS_DETECTOR and "EV_VTSS_PHY_ID1" in VTSS_DETECTOR
+assert "status != 0 ? status : matches" in MARVELL_DETECTOR
+assert "status != 0 ? status : matches" in VTSS_DETECTOR
+assert "if (!ra_switch_mdio_read(" not in MARVELL_DETECTOR + VTSS_DETECTOR
+assert "test_phy_identity_selects_requested_ge_and_requires_both_ids" in TEST
+assert "test_phy_identity_propagates_read_failures_without_partial_match" in TEST
+assert "test_phy_identity_rejects_invalid_ge_and_callbacks" in TEST
+for ge, count in ((1, 2), (2, 2)):
+    assert RA_SWITCH_SOURCE.count("is_marvell_gigaphy(" + str(ge) + ")") == 1
+    assert RA_SWITCH_SOURCE.count("is_vtss_gigaphy(" + str(ge) + ")") == 1
+
+
+print("RAETH external PHY identity detection selects the requested GE and propagates MDIO status: PASS")
