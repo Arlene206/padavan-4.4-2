@@ -4,21 +4,22 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main/source commit: `THIS COMMIT` (parent `ddf64301969d2d573632ac8d7099c030ac499f94`). This follow-up aligns the second, duplicated FTP safe-remove assertion block; no production C or firmware inputs change.
+- Main/source commit: `THIS COMMIT` (parent `83b152990b2a6c854682efe0d8b5ec33e2457d57`). This checker-only slice splits the storage restart contract into individually diagnosed requirements; production C and firmware inputs are unchanged.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
-- FTP's private `run_ftp_with_enable_state()` owns daemon inventory and launch. Both safe-remove test sections now assert that behavior there, while checking the public `run_ftp_with_start_state()` wrapper reads `enable_ftp` once and delegates.
-- Process lifecycle #47467271934 on `6a22d00958b0c313779dd1995620b1ea66fd8af6` PASS (138 steps). USB hotplug #47468173206 on parent `ddf6430` was still pending/in progress; its final safe-remove step is not yet established.
-- XY-C1 build/TRX/artifact #47465924449 PASS on unchanged production source `f7ec87ab14eb8522cf08a812993655028ac5b2e6`; hardware/router L4 remains NOT VERIFIED.
+- Both duplicated FTP assertions now target `run_ftp_with_enable_state()` and verify the checked wrapper delegates using one enable snapshot. Storage cold-start remains on public wrappers; restart functions with preflight state use internal snapshot runners.
+- Process lifecycle #47467271934 on `6a22d00958b0c313779dd1995620b1ea66fd8af6` PASS (138 steps). XY-C1 build/TRX/artifact #47465924449 PASS on unchanged production source `f7ec87ab14eb8522cf08a812993655028ac5b2e6`; physical router L4 remains NOT VERIFIED.
+- USB hotplug #47468261448 on parent `83b152990b2a6c854682efe0d8b5ec33e2457d57` reached the safe-remove integration checker only after the full hotplug caller graph, BusyBox 1.24.2 ash/Optware lifecycle tests, storage inventory, wait and swap regressions passed. The final checker failed in the combined Transmission restart assertion. That condition had several independent source markers and order checks; it is now split so the next exact-head run reports the exact missing marker/order rather than one opaque assertion.
+- No production source change is part of this checkpoint. Do not call hotplug PASS until the full final safe-remove and persistence gate passes on the exact SHA.
 
 ## Active task
 
-Validate both duplicated FTP assertions and all other safe-remove integration contracts on exact-head USB hotplug Actions.
+Run the diagnostic restart checks on the new main SHA. Address only the concrete marker or ordering discrepancy reported by the exact-head test, preserving checked enable, tri-state daemon presence, cached start snapshot and firewall UNKNOWN suppression.
 
 ## Exact next actions
 
-1. Inspect exact-head USB hotplug Actions for the full safe-remove checker result.
-2. Keep public checked wrappers distinct from snapshot-consuming private runners.
-3. Keep the backup immutable; physical router L4 remains NOT VERIFIED.
+1. Inspect new exact-head USB hotplug run and the granular restart contract output.
+2. Keep cold-start public-wrapper versus restart cached-snapshot distinction.
+3. Keep backup immutable; physical router L4 remains NOT VERIFIED.
 
 ## Historical note
 

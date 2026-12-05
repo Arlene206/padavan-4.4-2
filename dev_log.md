@@ -1,3 +1,12 @@
+## 2026-12-05 UTC — Diagnose storage restart contract markers independently
+
+- Parent main SHA: `83b152990b2a6c854682efe0d8b5ec33e2457d57`; checker/docs-only checkpoint.
+- USB hotplug #47468261448 on `83b1529` passed the broad caller graph, BusyBox/ash Optware lifecycle regression, storage eject inventory, EINTR wait, swap policy and related checks. The final safe-remove checker failed in the aggregate Transmission restart contract.
+- Split that compound assertion into named required markers plus an explicit order check. This preserves all prior semantics: pre-restart presence, checked enable/mount snapshot, stop success, helper launch, post-restart tri-state probe, UNKNOWN firewall suppression, transition predicate, and no lossy NVRAM firewall matching. The goal is precise next-run diagnostic rather than weakening assertions.
+- XY-C1 and process lifecycle historical PASS details remain tied to their exact SHAs; no production code changed. Physical router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Keep public wrappers for cold storage startup
 
 - Parent main SHA: `55acc35f051a47279a1392e2e0e897ef020c3e20`; checker-only follow-up changes `scripts/check_storage_safe_remove.py`, `SESSION_HANDOFF.md`, and `dev_log.md`.

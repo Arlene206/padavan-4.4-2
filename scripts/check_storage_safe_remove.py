@@ -1077,25 +1077,42 @@ for signature, suffix, label in (
     restart_body = body(storage, signature)
     restart_compact = "".join(restart_body.split())
     before_probe = "is_run_before=is_{}_run();".format(suffix)
+    stop_call = "stop_status=stop_{}_locked();".format(suffix)
     launch = "restart_status=run_{}_with_enable_state(&daemon_started, service_enabled);".format(suffix)
     after_probe = "is_run_after=is_{}_run();".format(suffix)
     unknown_gate = "if(is_run_after!=PROCESS_PRESENCE_ABSENT&&is_run_after!=PROCESS_PRESENCE_RUNNING)"
     reconcile = "storage_service_start_firewall_refresh_needed(is_run_before,is_run_after,daemon_started)"
-    require("enumprocess_presenceis_run_before,is_run_after;" in restart_compact and
-            "intstorage_lock,daemon_started=0;" in restart_compact and
-            before_probe in restart_compact and
-            "stop_status=stop_{}_locked();".format(suffix) in restart_compact and
-            launch in restart_compact and after_probe in restart_compact and
-            "restart_probe_errno=errno;" in restart_compact and
-            unknown_gate in restart_compact and
-            "cannot verify daemon after restart; skipping firewall/UPnP refresh" in restart_body and
-            reconcile in restart_compact and
-            restart_compact.index(before_probe) < restart_compact.index("stop_status=stop_{}_locked();".format(suffix)) <
-            restart_compact.index(launch) < restart_compact.index(after_probe) <
-            restart_compact.index(unknown_gate) < restart_compact.index(reconcile) <
-            restart_compact.index("firewall_status=restart_firewall();") and
-            'nvram_match("fw_enable_x"' not in restart_body,
-            label + " restart must use confirmed launch state and suppress firewall rebuild on UNKNOWN")
+    firewall_call = "firewall_status=restart_firewall();"
+    required_markers = {
+        "process presence declaration": "enumprocess_presenceis_run_before,is_run_after;",
+        "lock and launch state": "intstorage_lock,daemon_started=0;",
+        "pre-restart process probe": before_probe,
+        "stop helper": stop_call,
+        "snapshot-consuming launch helper": launch,
+        "post-restart process probe": after_probe,
+        "probe errno capture": "restart_probe_errno=errno;",
+        "UNKNOWN presence gate": unknown_gate,
+        "firewall transition policy": reconcile,
+        "firewall refresh call": firewall_call,
+    }
+    missing_markers = [name for name, marker in required_markers.items()
+                       if marker not in restart_compact]
+    require(not missing_markers,
+            label + " restart missing required source markers: " + ", ".join(missing_markers))
+    positions = {name: restart_compact.index(marker)
+                 for name, marker in required_markers.items()}
+    require("cannot verify daemon after restart; skipping firewall/UPnP refresh" in restart_body,
+            label + " restart must skip firewall refresh when daemon presence is UNKNOWN")
+    require(positions["pre-restart process probe"] < positions["stop helper"] <
+            positions["snapshot-consuming launch helper"] <
+            positions["post-restart process probe"] <
+            positions["UNKNOWN presence gate"] <
+            positions["firewall transition policy"] <
+            positions["firewall refresh call"],
+            label + " restart must verify daemon state before firewall reconciliation")
+    require('nvram_match("fw_enable_x"' not in restart_body,
+            label + " restart must use checked firewall configuration rather than lossy NVRAM matching")
+
 storage_stop = body(storage, "stop_stor_apps(void)")
 storage_start = body(storage, "start_stor_apps(void)")
 for function, label in ((storage_stop, "stop"), (storage_start, "start")):
