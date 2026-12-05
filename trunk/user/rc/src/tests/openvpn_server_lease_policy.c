@@ -54,8 +54,8 @@ test_openvpn_peer_name_validation(void)
 		"tun11", "10.8.0.2", "198.51.100.7", "Alice\tAdmin", 1));
 	assert(!openvpn_server_lease_callback_values_valid(
 		"tun11", "10.8.0.2\001", "198.51.100.7", "Alice", 1));
-	assert(!openvpn_server_lease_callback_values_valid(
-		"tun11", "10.8.0.2", "198.51.100.7", "Alice", 0) == 0);
+	assert(openvpn_server_lease_callback_values_valid(
+		"tun11", "10.8.0.2", "198.51.100.7", "Alice", 0));
 }
 
 static void

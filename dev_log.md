@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Clarify optional-interface disconnect assertion
+
+- Cleaned the OpenVPN callback-policy regression to assert the expected truth value directly instead of relying on a double-negation comparison. Behavior is unchanged; this test-source commit also triggers the VPN stability workflow so the latest whitespace-insensitive checker can run against the production/test slice.
+- Exact-head VPN Actions pending.
+
 ## 2026-12-05 UTC — Normalize OpenVPN callback identity contract formatting
 
 - The checker-only follow-up #47545402519 on `824c61652838dddabf38bc43df0b1c14465680bb` passed the new OpenVPN lease GNU89/ASan/UBSan regression but exposed a second formatting-sensitive source assertion: callback arguments are wrapped across lines in the C implementation. The first lease-writer call assertion had already been made whitespace-insensitive.
