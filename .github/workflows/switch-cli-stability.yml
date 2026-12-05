@@ -1877,6 +1877,7 @@ jobs:
           sw_open_rollback = sw_lro_open.index("goto fail_open;", sw_open_failure)
           sw_open_forward = sw_lro_open.index("forward_config(dev)")
           assert sw_open_call < sw_open_failure < sw_open_rollback < sw_open_forward
+          lan_handler = function_body(driver, "int ei_ioctl(struct net_device *dev, struct ifreq *ifr, int cmd)")
           lan_sw_call = lan_handler.index("ret = fe_set_sw_lro_my_ip(ip_tmp)", validate_fail)
           lan_sw_failure = lan_handler.index("if (ret != 0)", lan_sw_call)
           assert validate_fail < lan_sw_call < lan_sw_failure < bounded_copy
@@ -1965,7 +1966,6 @@ jobs:
               assert authorization < deny < denied_return < first_operation
           assert ".ndo_do_ioctl = virtualif_ioctl" in driver
           assert ".ndo_do_ioctl = ei_ioctl" in driver
-          lan_handler = function_body(driver, "int ei_ioctl(struct net_device *dev, struct ifreq *ifr, int cmd)")
           lan_case = lan_handler.index("case RAETH_SET_LAN_IP:")
           unlock = lan_handler.index("spin_unlock_irq(&ei_local->page_lock)", lan_case)
           copy_in = lan_handler.index("copy_from_user(ip_tmp, ifr->ifr_data, IP4_ADDR_LEN)", lan_case)

@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Initialize RAETH ioctl source context before SW-LRO assertion
+
+- Exact Switch CLI push run #47550589405 on `00786d9f263a128320267fd743093d39e1b3f446` passed the private-ioctl, MDIO-status and LAN-IPv4 GNU89/ASan/UBSan regressions, then failed with `NameError: name 'lan_handler' is not defined`. The source contract used the extracted `ei_ioctl()` body in the SW-LRO publication-order check before initializing that local; its initialization was located later in the same block.
+- Moved the existing `lan_handler` extraction before its first use and removed the later duplicate. All ordering/authorization assertions remain intact; no production source changed.
+- Exact-head Switch CLI rerun is required. XY-C1 firmware validation #47550589324 and NVRAM audit #47550589356 are separately running on the parent source SHA; L3 is not yet verified and hardware L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Fix SW-LRO header prototype mismatch found by XY-C1 compile
 
 - Exact XY-C1 build #47550014449 for source `ec61e6e5e9fc2a2b62d1efa4bcb10e7533dd870e` failed at kernel compilation: `raether.c` defined `int fe_set_sw_lro_my_ip(char *)`, while `raether.h:411` still declared `void`. Earlier host tests and source checks did not catch the conflicting declaration.

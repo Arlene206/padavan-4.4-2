@@ -1,41 +1,36 @@
-# Current handoff — 2026-12-05 UTC (Dropbear process identity, OpenVPN leases and RAETH RX diagnostics)
+# Current handoff — 2026-12-05 UTC (RAETH LAN parsing, LRO rollback and ioctl CI repair)
 
 ## Repository state
-- Main at handoff: `16fc666290ad2f673c9a3d2579b37bf680e48f30`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; do not update it).
-- Continue on main only. Multi-file changes were created as complete trees and single-parent commits, then main was updated with `force:false` and `expected_sha`.
-- Startup protocol was restored once in this conversation; do not repeat the startup audit.
+- Main parent for the current checker correction: `00786d9f263a128320267fd743093d39e1b3f446`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and permanently read-only.
+- Continue on `main` only. Multi-file changes are complete-tree, single-parent commits followed by non-forced `expected_sha` ref updates. Startup recovery has been completed; do not repeat it.
 
-## Completed source slices
-- OpenVPN shared lease identity: `7e229ffd3ea5ee4eaf74ac359af38def7dc009eb`, followed by checker synchronization `824c61652838dddabf38bc43df0b1c14465680bb`, `bb565349b3a7c0297b47e133084d8f935bd33a2a`, and test cleanup `8365503d7c15dc86ca68151a64d71b376f291904`. Peer Common Names now reject control bytes and edge spaces, the shared parser no longer collapses malformed whitespace, and callbacks validate before logging or user hooks. Exact VPN workflow #47545504254 passed the OpenVPN lease GNU89/ASan/UBSan regression and source contract on `bb565349...`.
-- Dropbear replaced-executable identity: `fb833dc3f0e8cd0e1a50483f087774eb18b255ad` implemented path-specific recognition of an unlinked old daemon executable; its first exact workflow #47546281375 exposed a stale final inode comparison. Follow-up `2ff3adcca8314a05df01da7fe15b247358c00843` removed that duplicate comparison and restored the two shell files' original Git mode `100644`. Exact Dropbear run #47546430667 passed, including old executable recognition/targeted stop and mismatching deleted-path rejection.
-- RAETH TX ring diagnostics: `9eba3bb4ce3a6c717b0fa77e8edce90190ed8b64` validates TX pointer/count/indices before reading DDONE; non-power-of-two, wrap, empty/full and invalid-index policy tests passed in Switch CLI #47545840912.
-- RAETH RX diagnostic pointer: `474edb52c1070d6e8de65eb80a583f10483ef7d9` adds a NULL RX-ring-base guard before DDONE access; `16fc666290ad2f673c9a3d2579b37bf680e48f30` makes the source regression explicitly inspect only the RX branch. The latter exact Switch CLI run #47546850576 passed, including the unique-definition/source-integrity checker and GNU89/ASan/UBSan RX and TX ring tests.
-- The concurrent RAETH IRQ, MIB and RX empty/full fixes summarized in the previous handoff remain in main; preserve them and avoid repeating completed audits.
+## Completed RAETH fixes to preserve
+- `af4be901b0568934a50c53143d59162af35b7333`: bounded dotted-quad LAN IPv4 parser; fixes the byte-array/word-pointer overwrite in `str_to_ip()` and rejects malformed values before LRO state or hardware writes.
+- `9caadac48bac4bbfc9ec5bafe7097e04f37515b5`: bounded `/proc/raeth/set_lan_ip` input; `dc1606042dc7b900765ff2a7d68dbcbc957bd948`: schedule procfs input bounded and parsed without NULL-result `kstrtol`.
+- `b4b13a6b131597ab89c29f579e312cdfd7a94297`: strict bounded GMAC PHY-ID procfs parser and balanced net-device references.
+- `1c43ad7dcff1fa05427704ab37414c035b33430c`: HW-LRO auto-learn validates boot LAN identity before waiting, allocation or register publication.
+- `ec61e6e5e9fc2a2b62d1efa4bcb10e7533dd870e`: SW-LRO validation status propagates to `ei_open()` rollback and ioctl publication.
+- `00786d9f263a128320267fd743093d39e1b3f446`: corrects the public `raether.h` declaration from void to int, resolving the real XY-C1 compiler prototype mismatch.
+- Preserve these changes. Do not repeat the closed parser/procfs/LRO audit without a new defect signal.
 
 ## Exact-head validation
-- Current main `16fc666290ad2f673c9a3d2579b37bf680e48f30`:
-  - Switch CLI #47546850576: **PASS**, including the updated RX NULL-base source contract, RX/TX ring policy regressions and MTK ESW MDIO checks.
-  - MiniUPnP UDP framing #47546850455, NFQUEUE framing #47546850529, select bounds #47546850563, 802.1x event-loop safety #47546850637 and AI handoff contract #47546850521: **PASS**.
-  - XY-C1 build/TRX/artifact and NVRAM audit are not triggered by the latest checker-only follow-up; see the exact production-source runs below.
-- Dropbear production source SHA `2ff3adcca8314a05df01da7fe15b247358c00843`:
-  - Dropbear lifecycle #47546430667, process inventory #47546430677, process fail-closed umbrella #47546430744 and AI handoff #47546430617: **PASS**.
-  - XY-C1 #47546430710: **PENDING** at last poll (Build running; TRX verification and artifact upload not yet started).
-- RAETH source SHA `474edb52c1070d6e8de65eb80a583f10483ef7d9`:
-  - Switch CLI #47546791027, MiniUPnP framing/bounds #47546791029/#47546791030/#47546791080, 802.1x #47546791035 and AI #47546791020: **PASS**.
-  - XY-C1 #47546791017 and NVRAM audit #47546791111: **PENDING** at last poll (Build and audit still running).
-- OpenVPN workflow #47545504254 passed on `bb565349...`; additional follow-up test cleanup `8365503d...` was validated by the then-current VPN regression. Do not claim firmware L3 from host-only policy checks.
-- Physical-router behavior remains **L4 NOT VERIFIED**. No hardware was exercised in this session.
+- Switch CLI push run #47550589405 on `00786d9f263a128320267fd743093d39e1b3f446`: **FAIL**, checker-only `NameError` because `lan_handler` was referenced before its local extraction. Private ioctl, MDIO status and LAN IPv4 host regressions passed before that failure; later steps were skipped. This correction moves the already existing extraction earlier without weakening assertions.
+- XY-C1 Firmware Validation #47550589324 and NVRAM transaction audit #47550589356 were **IN_PROGRESS** at last inspection on the exact production/header SHA `00786d9f...`. Require Build XY-C1, TRX verification and artifact upload to finish successfully on that same SHA before claiming L3; do not confuse the checker-only correction with a new firmware source baseline.
+- On `00786d9f...`, AI handoff #47550589379, workflow-size #47550589385, MiniUPnP NFQUEUE #47550589368, MiniUPnP UDP #47550589380, select bounds #47550589351 and 802.1x #47550589404 completed SUCCESS.
+- The prior `03709884...` Switch CLI run #47550353413 failed with the same undefined-local issue; the previous `da807f...` run #47550160650 had stale pre-status-return SW-LRO assertions, corrected by later checker changes. Do not treat these failed runs as product-code failures.
+- No physical router was tested; L4 remains NOT VERIFIED.
 
 ## First actions for next session
-1. Poll XY-C1 #47546791017 and NVRAM audit #47546791111 on `474edb52c1070d6e8de65eb80a583f10483ef7d9`; separately poll XY-C1 #47546430710 on Dropbear source `2ff3adcca8314a05df01da7fe15b247358c00843`. Claim firmware L3 only when Build, TRX verification and artifact upload pass for the same SHA.
-2. Continue with the next distinct, caller-backed defect. Do not repeat completed OpenVPN identity, Dropbear PID/executable-generation, RAETH IRQ/MIB/LRO or RX/TX ring-policy audits without a new failing signal.
-3. For any failed exact-SHA workflow, inspect the first failed step and logs; correct source or test assumptions without weakening behavioral checks. PENDING is not PASS.
+1. Inspect the Switch CLI run triggered by this latest correction and require the full job, including all downstream PHY/MDIO/ring tests, to pass on its exact head SHA.
+2. Recheck XY-C1 #47550589324 and NVRAM #47550589356; record Build/TRX/artifact and audit results against their exact SHA, and inspect logs for any genuine failure.
+3. Continue with the next distinct caller-backed stability defect from `REFACTOR_ROADMAP.md` in another integrated user-space module. Do not re-audit RAETH parser/procfs/LRO, OpenVPN lease identity or Dropbear process identity absent new evidence.
+4. For every failed exact-head push check, inspect the first causal log; PENDING is not PASS.
 
-## Commit and test discipline
-- Small logical commits. For multi-file slices create every blob, one complete tree and one atomic commit, then update main with `force:false` and `expected_sha`.
-- Re-fetch main immediately before each write because other contributors are actively committing.
-- Never force-push, rewrite history or touch the frozen backup. Preserve the complete historic handoff below.
+## Validation boundaries
+- The current commit repairs an inline workflow source checker and continuity records only; it does not change product source.
+- Host tests are L2 evidence. L3 requires successful MIPS firmware Build, TRX verification and artifact upload on one exact production SHA. L4 is not verified.
+
 
 ---
 
