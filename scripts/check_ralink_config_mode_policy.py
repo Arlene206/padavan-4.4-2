@@ -150,9 +150,21 @@ def main() -> None:
     assert "calc_fixed_tx_mode(auth_snapshot.mcs_mode,is_aband,i_phy_mode,&i_val_mbss[0])" in generator_compact
     assert "calc_mcast_tx_mode(auth_snapshot.mrate,is_aband,&i_mmcs)" in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"mrate")' not in generator_compact
+    assert "auth_snapshot.ht_extcha" in generator_compact
+    assert 'nvram_wlan_get_int(0,"HT_EXTCHA")' not in generator_compact
     assert "calc_fixed_tx_mode(auth_snapshot.guest_mcs_mode,is_aband,i_phy_mode,&i_val_mbss[1])" in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"mcs_mode")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"guest_mcs_mode")' not in generator_compact
+    ht_extcha_start = generator.index("// HT_EXTCHA")
+    ht_extcha_end = generator.index("//HT_BW", ht_extcha_start)
+    ht_extcha_output = generator[ht_extcha_start:ht_extcha_end]
+    ht_extcha_output_compact = "".join(ht_extcha_output.split())
+    assert "i_val=auth_snapshot.ht_extcha;" in ht_extcha_output_compact
+    assert "if((i_channel>=0)&&(i_channel<=7))" in ht_extcha_output_compact
+    assert "((i_channel_max-i_channel)<4)?0:1" in ht_extcha_output_compact
+    assert "if(i_channel>=1&&i_channel<=4)i_val=1;" in ht_extcha_output_compact
+    assert "elseifi_val>i_EXTCHA_MAXi_val=0;" not in ht_extcha_output_compact
+    assert 'nvram_wlan_get_int' not in ht_extcha_output
     txbf_output_start = generator.index("// ITxBfEn")
     txbf_output_end = generator.index("//AccessPolicy0", txbf_output_start)
     txbf_output = generator[txbf_output_start:txbf_output_end]
@@ -310,6 +322,9 @@ def main() -> None:
     assert ldpc_resolve in auth_snapshot_compact
     assert "ralink_config_ldpc_resolve" in policy
     assert "test_ldpc_resolve_preserves_ht_and_vht_selector_bits" in test
+    ht_extcha_read = 'ralink_config_snapshot_int_default(&transaction,"rt_HT_EXTCHA",0,&snapshot->ht_extcha)'
+    assert ht_extcha_read in auth_snapshot_compact
+    assert "if(status==0&&!is_aband)status=" + ht_extcha_read in auth_snapshot_compact
     mrate_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_mrate":"rt_mrate",0,&snapshot->mrate)'
     assert mrate_read in auth_snapshot_compact
     mcs_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_mcs_mode":"rt_mcs_mode",0,&snapshot->mcs_mode)'

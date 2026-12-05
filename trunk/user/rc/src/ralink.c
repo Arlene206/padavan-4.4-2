@@ -739,6 +739,7 @@ typedef struct {
 	int mcs_mode;
 	int guest_mcs_mode;
 	int mrate;
+	int ht_extcha;
 	int ht_amsdu;
 	int ht_80211kv;
 	int ht_80211r;
@@ -1412,6 +1413,9 @@ ralink_config_auth_snapshot_status(int is_aband,
 		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_mrate" : "rt_mrate",
 			0, &snapshot->mrate);
+	if (status == 0 && !is_aband)
+		status = ralink_config_snapshot_int_default(
+			&transaction, "rt_HT_EXTCHA", 0, &snapshot->ht_extcha);
 #if defined(USE_IGMP_SNOOP) || defined(USE_RT3352_MII)
 	if (status == 0)
 		status = ralink_config_snapshot_int_default(
@@ -2312,7 +2316,7 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 		else
 			i_HTBW_MAX = 0; // Ch14 force BW=20
 		
-		i_val = nvram_wlan_get_int(0, "HT_EXTCHA");
+		i_val = auth_snapshot.ht_extcha;
 		if (i_val) i_val = 1;
 		if (i_channel >= 1 && i_channel <= 4)
 			i_val = 1;

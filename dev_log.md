@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Snapshot 2.4 GHz HT extension-channel selector
+
+- Parent main SHA: `ea875d8cb65f27fbc6e0799fe78ba85bfafb0567`.
+- The HT_EXTCHA generator branch only reads the 2.4 GHz `HT_EXTCHA` selector through index-0 getter; 5 GHz derives extension direction from its separate channel whitelist. The 2.4 GHz output truth-normalizes the raw selector, forces extension for channels 1–4, clamps against the per-channel/regulatory maximum for channels 8–13, and disables HT bandwidth on channel 14.
+- Added a checked transaction read of `rt_HT_EXTCHA`, default 0, only for `!is_aband`. Replaced only the late getter with the snapshot value; all existing generator-side channel policy branches remain unchanged.
+- Extended the source checker to pin the 2.4 GHz read gate and the retained channel/regulatory boundary checks; direct getter is forbidden in the output block.
+- Previous mrate commit `ea875d8cb65f27fbc6e0799fe78ba85bfafb0567` had Actions queued at last check. Current source requires exact-head Ralink/AI/XY validation. Hardware MIPS/router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Snapshot multicast rate selector transactionally
 
 - Parent main SHA: `c3410af4281be3f067137892877cfca73d420eb3`.

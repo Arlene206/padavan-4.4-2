@@ -4,22 +4,22 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main parent before this multicast-rate snapshot slice: `c3410af4281be3f067137892877cfca73d420eb3`.
+- Main parent before this HT_EXTCHA selector snapshot: `ea875d8cb65f27fbc6e0799fe78ba85bfafb0567`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- The Ralink checked auth snapshot covers the existing security/radio fields plus 2.4 GHz turbo-QAM, WME no-ack text, IGMP snooping, 5 GHz MU-MIMO/band steering/TXBF and paired primary/guest MCS modes. This slice adds the selected-band `mrate` integer used by multicast PHY/MCS conversion.
-- Prior source SHA `b3efc060026917bcc13dffadc65f674da93a31af`: Ralink #47458796149 PASS and AI docs #47458796095 PASS; XY-C1 #47458796145 remained at ccache setup. MCS source SHA `c3410af4281be3f067137892877cfca73d420eb3` has its exact-head workflow checks queued. A new production push supersedes older XY runs; L3 only on one exact final source SHA with Build/TRX/artifact all successful.
+- Checked Ralink snapshot covers radio/security settings, 2.4 GHz turbo-QAM and HT_EXTCHA raw selectors, WME no-ack, IGMP snooping, 5 GHz MU-MIMO/band steering/TXBF, paired MCS modes and multicast rate. HT_EXTCHA captures only the 2.4 GHz `rt_HT_EXTCHA` selector; the generator's channel-range, channel-14, regulatory max and 5 GHz whitelist logic remains unchanged.
+- Previous source `b3efc060026917bcc13dffadc65f674da93a31af`: Ralink #47458796149 PASS; AI docs #47458796095 PASS; XY-C1 #47458796145 in progress. MCS source `c3410af4281be3f067137892877cfca73d420eb3` and mrate source `ea875d8cb65f27fbc6e0799fe78ba85bfafb0567` had exact-head checks queued at last query. The current production SHA requires its own exact Ralink/AI and XY-C1 validation; L3 requires same-SHA Build/TRX/artifact success.
 - Hardware/router L4 remains NOT VERIFIED.
 
 ## Active task
 
-Migrated `mrate` from a late selected-band integer getter to the checked NVRAM transaction (`wl_mrate/rt_mrate`, default 0). The generator still passes the same raw integer, selected `is_aband`, and `&i_mmcs` output pointer to `calc_mcast_tx_mode()`, so multicast PHY/MCS policy is unchanged while read/backend failures now abort checked config publication. Next inspect HT_EXTCHA's full channel-dependent selection and preserve its 2.4 GHz-only band/regulatory decisions.
+Migrated the 2.4 GHz HT extension-channel selector from an unchecked late getter to the checked transaction (`rt_HT_EXTCHA`, default 0), read only under `!is_aband`. Only the scalar input moved. The existing channel-dependent policy is left untouched: channels 0–7, channel 8–13 regulatory max calculation, channel 1–4 forced extension, channel 14 BW=20 behavior, and separate 5 GHz channel whitelist are preserved verbatim in the generator. Next continue checking for any other direct WLAN getters in the generator and verify the exact current SHA Actions.
 
 ## Exact next actions
 
-1. Verify exact-head Ralink regression and AI handoff docs for this commit.
-2. Verify the exact-source XY-C1 Build, TRX verification and artifact upload on one unchanged SHA before claiming L3.
-3. Review HT_EXTCHA in context before any migration; maintain separate band/channel rules and defer if the transaction cannot preserve them.
-4. Keep the frozen backup immutable and main writes non-force with expected-SHA; hardware/router L4 remains NOT VERIFIED.
+1. Verify exact-head Ralink regression and AI handoff Actions for this commit; diagnose any failure from job logs.
+2. Verify exact-source XY-C1 Build, TRX verification and artifact upload all pass on one identical SHA before claiming L3.
+3. Search the complete generator again for any remaining `nvram_wlan_get*` calls. Keep any discovered values checked or document source-backed reasons for deferral.
+4. Keep backup immutable, commit atomically with expected-SHA non-force ref updates, and keep hardware/router L4 NOT VERIFIED.
 
 ## Historical note
 
