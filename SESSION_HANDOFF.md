@@ -1,28 +1,29 @@
 # Current handoff — 2026-12-05 UTC (RAETH MDIO high-bit type)
 
-## Repository state
+## Current repository state
 
-- Main before this slice: `66687eeec83f4004c06ae53a573f87d7e4c5fbb9`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
-- WAN IPv6 6rd rollback race fix `7e3622170bd93a7b102d8c7b8f2b8b0921abe8ec` is host/ACTIONS verified; XY-C1 run #47538309025 on that exact production SHA completed SUCCESS including Build, TRX verification and artifact upload. This establishes firmware L3 for source SHA 7e only, not physical-router L4.
-- 6rd checker boundary correction + docs `b6dc6b876e8b64473d8384bb913e3d1d119313d1` live on main; exact 6rd #47538472969 and AI handoff #47538472967 PASS; MiniUPnP UDP/NFQUEUE/select and 802.1x #47538472946/#47538473005/#47538473047/#47538473033 PASS.
-- Samba metadata errno fix `66687eeec83f4004c06ae53a573f87d7e4c5fbb9`: Samba stability #47539011257 PASS (GNU89/ASan/UBSan), Process inventory #47539011245 PASS, NVRAM audit #47539011362 PASS, AI handoff #47539011350 PASS; MiniUPnP UDP/NFQUEUE/select and 802.1x #47539011262/#47539011354/#47539011391/#47539011277 PASS. Exact XY-C1 #47539011261 was IN_PROGRESS at last poll: firmware detector PASS, Build running, TRX verification and upload pending. Do not claim 66687 firmware L3 until all three production steps pass on that SHA.
+- Main before this docs correction: `1feb32ea54871f221a81df0fa7469db8b21d3983`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
+- WAN IPv6 6rd rollback race fix `7e3622170bd93a7b102d8c7b8f2b8b0921abe8ec` is host/ACTIONS verified; XY-C1 #47538309025 on that exact production SHA passed Build, TRX verification and artifact upload (L3 for SHA 7e only; not hardware L4).
+- 6rd checker correction `b6dc6b876e8b64473d8384bb913e3d1d119313d1`: exact 6rd #47538472969 PASS. Samba metadata errno fix `66687eeec83f4004c06ae53a573f87d7e4c5fbb9`: Samba #47539011257, Process #47539011245, NVRAM #47539011362, AI docs #47539011350 and focused MiniUPnP/802.1x runs all PASS; XY-C1 #47539011261 was IN_PROGRESS on its exact SHA with Build active at last poll.
+- RAETH MDIO high-bit fix `1feb32ea54871f221a81df0fa7469db8b21d3983`: Switch CLI #47539630586 PASS including timeout-policy GNU89/ASan/UBSan run and static MII source checker; MiniUPnP UDP #47539630575, NFQUEUE #47539630685, select #47539630536 and 802.1x #47539630693 PASS. AI handoff #47539630603 failed only because root `dev_log.md` reached 120 entries; this commit performs the mandatory 100-record archive rotation and corrects the checker regex. NVRAM #47539630584 and XY-C1 #47539630542 were IN_PROGRESS at last poll.
+- Root log rotation preserves 100 complete records oldest-first in `docs/dev-log/2026/12/part-059.md`, with exact blob SHA/byte count in the index; root keeps 20 previous newest records plus the new compaction checkpoint.
 
-## Active RAETH MDIO high-bit correction
+## Active task and verification boundary
 
-- `mii_mgr.c` used signed-int expressions `1 << 31` and `0x1 << 31` as the MDIO busy/autoneg bit-31 mask. The controller register and data are explicitly 32-bit; converting a non-representable signed shift result relies on implementation-defined behavior.
-- Replaced all 19 bit-mask sites with shared unsigned `MDIO_BUSY_BIT (1U << 31)`; added GNU89/UBSan regression proving the exact 32-bit mask and extended the existing indirect-lock source contract to reject reintroduction of signed bit-31 shifts.
-- Exact-head Switch CLI Actions for this slice have not yet been inspected. The MIPS firmware build remains pending for the prior 66687 source.
+- Last production source slice: `1feb32ea54871f221a81df0fa7469db8b21d3983` centralizes all 19 RAETH MDIO bit-31 command/autoneg masks on unsigned `MDIO_BUSY_BIT (1U << 31)`; its high-bit regression passed in Switch CLI CI. The checker now directly rejects both signed source spellings.
+- Exact-head Actions for the compaction/checker correction have not yet run. Poll its AI handoff documentation and Switch CLI checks; continue independent work while XY-C1/NVRAM remain pending.
+- Do not claim firmware L3 for 66687 or 1feb until their own exact-head XY-C1 Build, TRX verification and artifact upload all pass. Physical-router L4 remains NOT VERIFIED.
 
-## First actions for next session
+## Exact first action for the next GPT
 
-1. Verify this RAETH high-bit source/test/checker commit is live and inspect exact-head Switch CLI workflow, including the timeout-policy binary and static source contract.
-2. Poll XY-C1 #47539011261 for production SHA 66687; firmware L3 requires Build, TRX verification and artifact upload all PASS on that exact SHA.
-3. Continue from a distinct, caller-backed MTK PHY or network reliability defect. Do not re-open closed Samba/6rd audits.
+1. Fetch current main and verify this 100-record archive rotation, index blob SHA/count and exact-head AI handoff workflow result.
+2. Poll XY-C1 and NVRAM runs #47539630542/#47539630584 on source SHA 1feb; firmware L3 requires Build, TRX verification and artifact upload on the same SHA.
+3. Continue a distinct, caller-backed MTK PHY/network reliability defect. Do not repeat closed 6rd, Samba or MDIO high-bit work.
 
 ## Commit discipline
 
 - Main only; complete blobs → one tree → one commit → fast-forward with `force:false` and `expected_sha`.
-- Never rewrite history, force push, create branches/PRs, or modify the frozen backup. PENDING is not PASS. Physical-router L4 remains NOT VERIFIED.
+- Never rewrite history, force push, create branches/PRs, or modify the frozen backup. PENDING is not PASS. Preserve existing historical handoff records below.
 
 
 ---

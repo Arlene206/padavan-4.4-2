@@ -1,4 +1,5 @@
 # Development log archive index
+| `docs/dev-log/2026/12/part-059.md` | 100 | 2026-12-05 UTC — Fail closed on factory firmware-identity NVRAM publication → 2026-12-05 UTC — Require argv identity for full-width Linux comm fields | 106070 | `982b5588cc481455af2b42e13ea28950420c5eb1` |
 | `docs/dev-log/2026/12/part-058.md` | 100 | 2026-12-04 — AP migration ash compatibility validated → 2026-12-05 — Normalize firewall checked-ifname source guard | 120377 | `4a611babbd5f6a49a2a40a79d25d9396eca3fbbf` |
 | `docs/dev-log/2026/12/part-057.md` | 100 | 2026-12-04 — Repair FTP startup source-contract assertions → 2026-12-04 — Make AP migration no-command fixture POSIX-shell portable | 127759 | `422df2a5c8d1e6df61537cb99a5e92228b311306` |
 | `docs/dev-log/2026/12/part-056.md` | 100 | 2026-12-03 — Reject RTL8367 VLAN arguments before lossy ioctl packing → 2026-12-04 — Avoid FTP firewall rebuilds on unknown daemon presence | 104987 | `a1748620c9f08cb723838606d844be3e6b83b157` |

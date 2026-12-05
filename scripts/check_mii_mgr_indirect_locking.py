@@ -33,7 +33,7 @@ assert '#include "mii_mgr_indirect_policy.h"' in SOURCE
 assert "#define MDIO_BUSY_BIT" in TIMEOUT_POLICY
 assert "(1U << 31)" in TIMEOUT_POLICY
 assert SOURCE.count("MDIO_BUSY_BIT") == 19
-assert not __import__("re").search(r"\\b(?:1|0x0*1)\\s*<<\\s*31\\b", SOURCE)
+assert "1 << 31" not in SOURCE and "0x1 << 31" not in SOURCE
 assert "test_mdio_busy_bit_is_unsigned_32_bit_mask" in TIMEOUT_TEST
 assert "test_mdio_busy_bit_is_unsigned_32_bit_mask();" in TIMEOUT_TEST
 
