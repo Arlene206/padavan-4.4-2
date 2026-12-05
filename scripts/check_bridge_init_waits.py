@@ -107,7 +107,10 @@ disabled_cleanup_end = dns_start.index('status = dnsmasq_require_absent("after c
 assert disabled_branch < readiness_gate < disabled_cleanup_end
 assert "DNSMasq start refused because LAN bridge interface readiness is not confirmed" in dns_start
 assert "dnsmasq_generated_files_snapshot_restore_preserving_primary( &static_hosts_snapshot, lan_status, \"LAN interface readiness preflight\")" in dns_compact
-assert readiness_gate < dns_start.index("arpbind_clear(&previous_ethers)")
+# The disabled-service branch may clear stale ARP state without launching DNSMasq.
+# Assert the readiness gate precedes the active-start ARP mutation instead.
+active_arp_clear = dns_start.index("arp_status = arpbind_clear(&previous_ethers);", readiness_gate)
+assert readiness_gate < active_arp_clear < dns_start.index("arpbind_apply_ethers_snapshot(&current_ethers)")
 assert readiness_gate < dns_start.index('eval("/usr/sbin/dnsmasq")')
 assert '#include "bridge_init_policy.h"' in services
 for marker in (

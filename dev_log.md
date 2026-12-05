@@ -1,3 +1,12 @@
+## 2026-12-05 UTC — Restrict LAN readiness ordering assertion to active DNSMasq startup
+
+- Exact main LAN workflow #47521626132 on `17fc47f4f6822b3ed0c2f45a0d1d764f23029ee0` passed both GNU89/ASan/UBSan regressions, then exposed a second stale source-order assertion: the checker compared the readiness gate against the *first* `arpbind_clear()`, which intentionally belongs to the disabled-service cleanup branch and returns without launching DNSMasq.
+- Keep the disabled-service cleanup path valid, and assert that after the enabled-service readiness gate, the active startup ARP clear precedes static ARP apply and DNSMasq launch. This preserves the real fail-closed behavior instead of treating benign disabled cleanup as a service-start side effect. No product source changed.
+- The previous checker correction also synchronized the multiline `stop_lan()` call-order contract. Exact current-head LAN validation must pass on this new checker commit; other exact-head workflows for `17fc47f` (MiniUPnP UDP/NFQUEUE/select, 802.1x, AI handoff docs) passed.
+- The latest product-source bridge baseline remains `27e2bfd51e711c478f37ba3e2fbafec45cf05e02`; its XY-C1 #47518610154 completed Build, TRX and artifact upload successfully. Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Normalize LAN stop-lifecycle source assertion whitespace
 
 - Exact main push workflow #47520227596 on `cf2c836f6feb5bee495717992d2cd91c1b8bd69f` passed the GNU89 bridge policy and EINTR-safe wait regressions, then failed in the source checker because the `stop_lan()` call arguments span source lines while the checker expected a single-line literal. The production source was not implicated.
