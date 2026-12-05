@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Cover SCUT watchdog legacy clock fallback failure path
+
+- The corrected SCUT watchdog regression on exact SHA 79bb0df5232c73c63ace2d3bf6cb9d8d75e20623 passed shell syntax, lifecycle/restart failure tests, status-hook publication and fail-closed source contract.
+- Added coverage for the third production restart-wrapper call site: the pre-2019 clock/NTP fallback path. When the clock is below 06:00 and year is before 2019, a failed `restart nolog` must return its exact status 76 and release the watchdog PID ownership. This complements existing modern forced re-auth and normal network-failure tests.
+- Test-only follow-up; exact-head SCUT Actions rerun required.
+
 ## 2026-12-05 UTC — Fix newline encoding in SCUT auth-marker fixture
 
 - Exact SCUT run #47563632252 on 68bd6a2eac1d95874b2a6719be72eade18bb192e still failed at the forced re-auth scenario: the prior fix wrote the two-character literal `1\\n` because the test fixture printf format was over-escaped. The production marker validator correctly rejected its three-byte file (expected `1\\n` plus newline to be two bytes).

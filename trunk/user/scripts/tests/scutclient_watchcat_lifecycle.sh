@@ -466,4 +466,19 @@ run_watchcat 76
 	echo "failed forced SCUTClient re-auth was hidden or watchdog ownership was retained" >&2; exit 1;
 }
 
+# Legacy pre-2019 clock fallback also uses the checked restart wrapper.
+# A failed restart here must be surfaced exactly like modern re-auth paths.
+reset_watchcat_case
+WATCHCAT_ENABLED=1
+SCUTCLIENT_ENABLED=1
+WATCHCAT_HOUR=04
+WATCHCAT_YEAR=2018
+PING_STATUS=1
+CLIENT_RESTART_STATUS=76
+export WATCHCAT_ENABLED SCUTCLIENT_ENABLED WATCHCAT_HOUR WATCHCAT_YEAR PING_STATUS CLIENT_RESTART_STATUS
+run_watchcat 76
+[ "$(cat "$CLIENT_LOG")" = "restart nolog" ] && [ ! -e "$PIDFILE" ] || {
+	echo "failed pre-2019 SCUTClient re-auth was hidden or watchdog ownership was retained" >&2; exit 1;
+}
+
 echo "SCUT watchdog PID identity, serialized stale-PID reclaim, and checked NVRAM/link-state policy regression: PASS"
