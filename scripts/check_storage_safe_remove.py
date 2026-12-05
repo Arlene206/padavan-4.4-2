@@ -1416,6 +1416,20 @@ for name in ("scutclient", "mentohust", "ttyd", "ss", "ss_tunnel",
                     'return "$stop_status"' in ttyd_stop,
                     "ttyd stop must preserve the process-stop result")
         continue
+    if name == "sqm":
+        # SQM validates its enable flag in C, then delegates the full
+        # teardown/reapply to one shell transaction under its own lock.
+        require("int sqm_mode;" in restart_body and
+                "int config_status = service_enabled_mode_status(" in restart_body and
+                '"SQM", "sqm_enable", &sqm_mode' in restart_body and
+                "if (config_status != 0)" in restart_body and
+                "return config_status;" in restart_body and
+                "if (sqm_mode != 1)" in restart_body and
+                "return stop_sqm();" in restart_body and
+                'return eval("/usr/lib/sqm/run.sh","restart");' in restart_body and
+                "return start_sqm();" not in restart_body,
+                "SQM must validate enable state and delegate one atomic shell restart")
+        continue
     if name in mode_wrappers:
         # Other wrappers retain a validated mode snapshot before their
         # explicit C-level stop/start sequence.
