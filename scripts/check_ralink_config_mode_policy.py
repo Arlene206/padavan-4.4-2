@@ -217,7 +217,7 @@ def main() -> None:
     apcli_call = "ralink_config_snapshot_apcli_status(&transaction,is_aband,snapshot)"
     assert apcli_call in auth_snapshot_compact
     assert auth_snapshot_compact.index("snapshot->mode_x") < auth_snapshot_compact.index(apcli_call)
-    assert "if(status==0&&(snapshot->mode_x==3||snapshot->mode_x==4))" + apcli_call in auth_snapshot_compact
+    assert "if(status==0&&(snapshot->mode_x==3||snapshot->mode_x==4))status=" + apcli_call in auth_snapshot_compact
     apcli_start = generator.index("//ApCliEnable")
     apcli_end = generator.index('fprintf(fp, "ApCliDefaultKeyID', apcli_start)
     apcli_output = generator[apcli_start:apcli_end]
