@@ -1804,8 +1804,9 @@ for signature,label in (("static void\non_server_client_connect(int is_tun)","co
     ordered(callback,["lease_status = openvpn_server_lease_update(",
         "if (lease_status == -2)","check_if_file_exist(script_name)",
         "_eval(hook_argv, NULL, 0, NULL)"],f"OpenVPN {label} stale callback hook gate")
-require("openvpn_server_lease_callback_values_valid(ifname, peer_addr_l" in lease_update and
-        "common_name, is_add)" in lease_update,
+lease_update_compact = "".join(lease_update.split())
+require("openvpn_server_lease_callback_values_valid(ifname,peer_addr_l,peer_addr_r,common_name,is_add)" in
+        lease_update_compact,
         "OpenVPN lease publication must use the shared strict callback identity validator")
 for token in ("openvpn_server_lease_field_token_valid",
               "openvpn_server_lease_peer_name_span_valid",

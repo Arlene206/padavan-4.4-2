@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Match OpenVPN source contract to multiline identity validator call
+
+- Exact-head VPN server lifecycle run #47545210796 on `7e229ffd3ea5ee4eaf74ac359af38def7dc009eb` passed all GNU89/ASan/UBSan policy tests, including the new OpenVPN peer-identity regression, then failed only in the Python source checker: its assertion expected the validator arguments on one line while production intentionally wraps them across lines.
+- The checker now compacts whitespace before matching the complete validator call, retaining the same argument-order contract without depending on C formatting. Re-run the exact-head VPN workflow before claiming the checker fix is complete.
+
 ## 2026-12-05 UTC — Reject malformed OpenVPN peer identities before lease publication
 
 - OpenVPN's shared lease writer previously rejected CR/LF but accepted tabs and other control bytes, plus leading/trailing spaces in certificate Common Names. Its scanf-based reader also collapsed leading whitespace. The resulting row could not be parsed consistently by the PPP lease cleanup path, leaving stop-time firewall/route cleanup blocked by a malformed shared inventory.
