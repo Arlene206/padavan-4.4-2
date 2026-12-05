@@ -316,7 +316,8 @@ proc_read_identity(const char *process_name, pid_t pid,
 	char state = '?';
 	char verified_state = '?';
 	struct process_identity verified_identity;
-	size_t stat_length, cmdline_length;
+	size_t stat_length, cmdline_length, verified_cmdline_length;
+	char *cmdline_snapshot = NULL;
 	char *argv0, *first_end, *second, *second_end;
 	size_t argv0_length, argv1_length;
 	int path_length;
@@ -406,10 +407,64 @@ proc_read_identity(const char *process_name, pid_t pid,
 		return PROCESS_PRESENCE_ABSENT;
 
 	/*
-	 * stat and cmdline are separate procfs reads. If the PID is recycled
-	 * between them, the old comm/start time can be combined with the new
-	 * process command line. Verify the same process instance still owns the
-	 * PID before accepting a candidate match.
+	 * The process may exec a different script under the same interpreter
+	 * without changing PID, start time or comm. Preserve the exact first
+	 * cmdline bytes and require a second procfs read to match before accepting
+	 * the candidate, so argv0/argv1 hashes cannot describe a torn process image.
+	 */
+	if (cmdline_length > 0) {
+		cmdline_snapshot = (char *)ops->allocate(context, cmdline_length);
+		if (!cmdline_snapshot) {
+			*error = ENOMEM;
+			return PROCESS_PRESENCE_UNKNOWN;
+		}
+		memcpy(cmdline_snapshot, cmdline, cmdline_length);
+	}
+	path_length = snprintf(path, sizeof(path), "/proc/%ld/cmdline", (long)pid);
+	if (path_length < 0 || path_length >= (int)sizeof(path)) {
+		if (cmdline_snapshot)
+			ops->release(context, cmdline_snapshot);
+		*error = ENAMETOOLONG;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (ops->read_file(context, path, cmdline, sizeof(cmdline),
+			   &verified_cmdline_length) != 0) {
+		int cmdline_error = errno ? errno : EIO;
+		if (cmdline_snapshot)
+			ops->release(context, cmdline_snapshot);
+		if (cmdline_error == ENOENT || cmdline_error == ESRCH) {
+			path_length = snprintf(path, sizeof(path), "/proc/%ld/stat",
+					       (long)pid);
+			if (path_length >= 0 && path_length < (int)sizeof(path) &&
+			    ops->read_file(context, path, stat_buffer,
+					   sizeof(stat_buffer), &stat_length) != 0 &&
+			    (errno == ENOENT || errno == ESRCH))
+				return PROCESS_PRESENCE_ABSENT;
+		}
+		*error = cmdline_error;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (verified_cmdline_length >= sizeof(cmdline)) {
+		if (cmdline_snapshot)
+			ops->release(context, cmdline_snapshot);
+		*error = EOVERFLOW;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (verified_cmdline_length != cmdline_length ||
+	    (cmdline_length > 0 &&
+	     memcmp(cmdline_snapshot, cmdline, cmdline_length) != 0)) {
+		if (cmdline_snapshot)
+			ops->release(context, cmdline_snapshot);
+		*error = EAGAIN;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (cmdline_snapshot)
+		ops->release(context, cmdline_snapshot);
+
+	/*
+	 * The initial and verified cmdline reads are now bracketed by stat
+	 * reads. If the PID is recycled while collecting metadata, its start
+	 * time or comm will differ here.
 	 */
 	path_length = snprintf(path, sizeof(path), "/proc/%ld/stat", (long)pid);
 	if (path_length < 0 || path_length >= (int)sizeof(path)) {

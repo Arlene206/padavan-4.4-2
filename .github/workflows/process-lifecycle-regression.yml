@@ -983,8 +983,11 @@ jobs:
           for case in ("test_long_truncated_comm_requires_matching_argv1",
                        "test_long_truncated_comm_rejects_unmatched_argv1",
                        "test_exact_max_length_comm_requires_argv_identity",
-                       "test_exact_max_length_comm_matches_argv0"):
-              assert case in test, "missing comm-boundary regression: " + case
+                       "test_exact_max_length_comm_matches_argv0",
+                       "test_exec_between_cmdline_reads_is_unknown"):
+              assert case in test, "missing process-identity regression: " + case
+          assert "verified_cmdline_length != cmdline_length" in source
+          assert "memcmp(cmdline_snapshot, cmdline, cmdline_length) != 0" in source
           inventory_header = Path(
               "trunk/user/shared/src/process_inventory.h"
           ).read_text()

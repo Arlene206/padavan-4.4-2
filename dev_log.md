@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Reject torn procfs cmdline snapshots across exec
+
+- `proc_read_identity()` previously read stat → cmdline → stat. This brackets a PID generation but does not detect `execve()` of a different script under the same interpreter: PID, starttime and comm can remain unchanged while argv0/argv1 changes. The scanner could then accept a cmdline snapshot from a process image that no longer owns the PID.
+- Preserve the exact initial cmdline bytes, re-read `/proc/PID/cmdline`, and require identical length and byte content before the final stat identity check. Changed arguments return UNKNOWN/EAGAIN. If the second cmdline read reports disappearance, a stat recheck distinguishes a gone PID from unreadable metadata.
+- Added an injected regression that changes argv on the second cmdline read while keeping stat comm/starttime stable. It asserts UNKNOWN/EAGAIN and an empty partial snapshot. Updated fault-injection allocation count because the scanner now retains an exact temporary cmdline copy until verification.
+- Parent PID 1 notification queue #47536171871 was IN_PROGRESS after the dual-backend checker update. Exact Process/Inventory and XY-C1 checks for this source change are pending; older L3 remains tied only to SHA `230139b058d09540c98972d4210937a5dbe08c44`.
+
 ## 2026-12-05 UTC — Align PID 1 SSH source contract with Dropbear/OpenSSH dual inventory
 
 - Exact PID 1 notification workflow #47535597690 on `ec96288b1f03b37470b48d986419c348eb06081c` failed in its inline source checker after the dedicated SSH rollback workflow #47535597438 passed. The first stale assertion expected `process_inventory_scan()` directly inside `sshd_process_presence()`; the implementation now separates per-name scans, both-backend aggregation, and the public tri-state accessor.
