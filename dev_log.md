@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Guard the RX diagnostic against an uninitialized ring base
+
+- RAETH `get_ring_usage(mode=2)` validated descriptor count and CALC/DRX indices before reading DDONE, but unlike the TX diagnostic branch it did not validate the descriptor base pointer itself. If the RX base register is zero or the ring is not initialized while the count remains nonzero, reading `rxring[rx_drx_idx]` can dereference address zero from the diagnostic proc path.
+- Added an explicit `!rxring` guard before all RX descriptor access and a source-contract regression in `check_raeth_compile_integrity.py` that requires the guard to precede the DDONE read. This complements the existing RX index/empty/full/wrap policy tests. Exact-head Switch CLI, process inventory and XY-C1 firmware validation pending.
+
 ## 2026-12-05 UTC — Preserve the deleted-inode fallback after PID-generation revalidation
 
 - Exact Dropbear run #47546281375 for `fb833dc3f0e8cd0e1a50483f087774eb18b255ad` passed shell syntax and the existing process/PID-reuse cases, then failed the new deleted-executable regression. The fallback's path match succeeded, but a stale unconditional device/inode comparison after the second `/proc/PID/stat` read rejected the same process again.

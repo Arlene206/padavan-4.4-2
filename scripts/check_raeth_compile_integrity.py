@@ -85,6 +85,24 @@ def main() -> None:
     assert "desc_initialized = 1;" in probe
     assert "if (desc_initialized)\n\t\tfe_tx_rx_dec_release(ei_local);" in probe
 
+    # /proc/raeth registers expose the DMA RX descriptor base. A valid count
+    # and hardware index do not make a zero/uninitialized base safe to dereference.
+    proc_source = Path(
+        "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_dbg_proc.c"
+    ).read_text(encoding="utf-8")
+    ring_start = proc_source.index("int get_ring_usage(int mode, int i)")
+    ring_end = proc_source.index("void dump_reg(struct seq_file *s)", ring_start)
+    ring_usage = proc_source[ring_start:ring_end]
+    rx_branch = ring_usage.split("\\n\\tswitch (i)", 1)[0]
+    rx_pointer_guard = "if (!rxring || !num_rx_desc"
+    rx_descriptor_read = "rxring[rx_drx_idx].rxd_info2.DDONE_bit"
+    assert rx_pointer_guard in rx_branch, (
+        "RX ring diagnostics must reject a NULL/uninitialized descriptor base"
+    )
+    assert rx_branch.index(rx_pointer_guard) < rx_branch.index(rx_descriptor_read), (
+        "RX descriptor base must be validated before reading DDONE"
+    )
+
     assert '#include "raeth_irq_policy.h"' in source
     irq_helper_start = source.index("static int raeth_get_irq(")
     irq_helper_end = source.index("\n}\n", irq_helper_start) + 2

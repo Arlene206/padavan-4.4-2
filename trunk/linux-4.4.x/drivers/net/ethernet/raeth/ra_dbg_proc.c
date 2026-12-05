@@ -123,7 +123,7 @@ int get_ring_usage(int mode, int i)
 		rx_drx_idx = *(unsigned long *)RX_DRX_IDX0;
 		rxring = (struct PDMA_rxdesc *)RX_BASE_PTR0;
 
-		if (!num_rx_desc || rx_calc_idx >= num_rx_desc ||
+		if (!rxring || !num_rx_desc || rx_calc_idx >= num_rx_desc ||
 		    rx_drx_idx >= num_rx_desc) {
 			pr_debug("invalid RX ring indices: calc=%lu drx=%lu count=%u\n",
 				 rx_calc_idx, rx_drx_idx, num_rx_desc);
