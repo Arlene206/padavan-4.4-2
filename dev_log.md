@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Clear stale hardware-address results on query failure
+
+- `get_interface_hwaddr_status()` validated the interface name before clearing a valid output buffer. A NULL or empty interface therefore returned EINVAL while leaving stale MAC bytes visible. The legacy `get_interface_hwaddr()` duplicated the ioctl path and likewise left its output untouched on socket, name-copy or ioctl failures.
+- Centralized output initialization: a valid six-byte destination is zeroed before interface-name validation. The legacy API now delegates to the checked status API and restores its `-1`/`errno` convention, keeping both entry points consistent.
+- Added GNU89/Werror ASan/UBSan policy coverage for NULL, empty and valid interface arguments plus a source contract for both adapters. Added the production policy header to both XY-C1 path filters; exact firmware build/TRX/artifact remains required.
 ## 2026-12-05 UTC — Check sysinfo() before reading swap totals
 
 - `get_swap_size()` ignored the return value of `sysinfo(&info)` and immediately read `info.totalswap`. Linux leaves the output structure undefined when the call fails, so the legacy wrapper could return an uninitialized value rather than its existing zero-on-error fallback.

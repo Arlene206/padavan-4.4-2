@@ -51,6 +51,7 @@
 #include "process_io_retry_policy.h"
 #include "bridge_membership_policy.h"
 #include "net_ifstats_policy.h"
+#include "net_hwaddr_query_policy.h"
 #include "ipv6_service_type_policy.h"
 
 static int
@@ -767,27 +768,14 @@ set_interface_mtu(const char *ifname, int mtu)
 int
 get_interface_hwaddr(const char *ifname, unsigned char mac[6])
 {
-	struct ifreq ifr;
-	int sockfd, result = 0;
+	int status;
 
-	if (!mac)
-		return -1;
-	if ((sockfd = socket(AF_INET, SOCK_RAW, IPPROTO_RAW)) < 0)
-		return -1;
-
-	memset(&ifr, 0, sizeof(ifr));
-	if (copy_ifname(ifr.ifr_name, sizeof(ifr.ifr_name), ifname) < 0) {
-		close(sockfd);
+	status = get_interface_hwaddr_status(ifname, mac);
+	if (status != 0) {
+		errno = status;
 		return -1;
 	}
-	if (ioctl(sockfd, SIOCGIFHWADDR, &ifr) < 0)
-		result = -1;
-	else
-		memcpy(mac, ifr.ifr_hwaddr.sa_data, 6);
-
-	close(sockfd);
-
-	return result;
+	return 0;
 }
 
 int
@@ -796,9 +784,9 @@ get_interface_hwaddr_status(const char *ifname, unsigned char mac[6])
 	int sockfd, status = 0;
 	struct ifreq ifr;
 
-	if (!ifname || !ifname[0] || !mac)
-		return EINVAL;
-	memset(mac, 0, 6);
+	status = net_hwaddr_query_prepare(ifname, mac);
+	if (status != 0)
+		return status;
 	sockfd = socket(AF_INET, SOCK_RAW, IPPROTO_RAW);
 	if (sockfd < 0)
 		return errno ? errno : EIO;
