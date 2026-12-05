@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "trunk/user/rc/src/ralink.c"
 POLICY = ROOT / "trunk/user/rc/src/ralink_config_mode_policy.h"
 TEST = ROOT / "trunk/user/rc/src/tests/ralink_config_mode_policy.c"
+STATE_JS = ROOT / "trunk/user/www/n56u_ribbon_fixed/state.js"
 WIRELESS_TEST = ROOT / "trunk/user/rc/src/tests/wireless_radio_policy.c"
 FILE_HELPER = ROOT / "trunk/user/rc/src/ralink_config_file.h"
 FILE_TEST = ROOT / "trunk/user/rc/src/tests/ralink_config_file.c"
@@ -58,6 +59,7 @@ def main() -> None:
     source = SOURCE.read_text(encoding="utf-8")
     policy = POLICY.read_text(encoding="utf-8")
     test = TEST.read_text(encoding="utf-8")
+    state_js = STATE_JS.read_text(encoding="utf-8")
     wireless_test = WIRELESS_TEST.read_text(encoding="utf-8")
     file_helper = FILE_HELPER.read_text(encoding="utf-8")
     file_test = FILE_TEST.read_text(encoding="utf-8")
@@ -526,9 +528,14 @@ def main() -> None:
     assert "auth_snapshot.wpa_psk" in psk_output_compact
     assert "auth_snapshot.guest_wpa_psk" in psk_output_compact
     assert "nvram_wlan_get" not in psk_output
-    assert "ralink_config_wpa_psk_status(snapshot->wpa_psk)" in auth_snapshot_compact
-    assert "ralink_config_wpa_psk_status(snapshot->guest_wpa_psk)" in auth_snapshot_compact
+    assert "ralink_config_wpa_psk_auth_status" in policy
+    assert "ralink_config_wpa_psk_auth_status(snapshot->auth_mode,snapshot->wpa_psk)" in auth_snapshot_compact
+    assert "ralink_config_wpa_psk_auth_status(snapshot->guest_auth_mode,snapshot->guest_wpa_psk)" in auth_snapshot_compact
     assert "test_wpa_psk_snapshot_value_is_bounded_and_line_safe" in test
+    assert "test_wpa_psk_auth_mode_requires_ui_valid_credentials" in test
+    assert "if(psk_length < 8)" in state_js
+    assert "psk_length >= 8 && psk_length <= 63 && !validate_string(psk_obj)" in state_js
+    assert "psk_length == 64 && !validate_hex(psk_obj)" in state_js
     assert "ralink_config_ssid_status(snapshot->ssid)" in auth_snapshot_compact
     assert "ralink_config_ssid_status(snapshot->guest_ssid)" in auth_snapshot_compact
     ssid_start = generator.index('fprintf(fp, "SSID%d=%s')
@@ -572,7 +579,7 @@ def main() -> None:
     assert empty_ssid_gate in apcli_snapshot_compact
     assert apcli_snapshot_compact.index("ralink_config_ssid_status(snapshot->sta_ssid)") < apcli_snapshot_compact.index(empty_ssid_gate)
     assert apcli_snapshot_compact.index(empty_ssid_gate) < apcli_snapshot_compact.index(sta_auth_read)
-    assert "ralink_config_wpa_psk_status(snapshot->sta_wpa_psk)" in apcli_snapshot_compact
+    assert "ralink_config_wpa_psk_auth_status(snapshot->sta_auth_mode,snapshot->sta_wpa_psk)" in apcli_snapshot_compact
     assert "ralink_config_apcli_auth_selector_status(snapshot->sta_auth_mode,snapshot->sta_wpa_mode,snapshot->sta_crypto)" in apcli_snapshot_compact
     assert 'is_aband?"wl_sta_wpa_mode":"rt_sta_wpa_mode"' in apcli_snapshot_compact
     auto_snapshot = function_body(

@@ -913,7 +913,7 @@ ralink_config_snapshot_apcli_status(struct nvram_transaction *transaction,
 			transaction, is_aband ? "wl_sta_wpa_psk" : "rt_sta_wpa_psk",
 			snapshot->sta_wpa_psk, sizeof(snapshot->sta_wpa_psk));
 	if (status == 0)
-		status = ralink_config_wpa_psk_status(snapshot->sta_wpa_psk);
+		status = ralink_config_wpa_psk_auth_status(snapshot->sta_auth_mode, snapshot->sta_wpa_psk);
 
 	return status;
 }
@@ -1488,9 +1488,9 @@ ralink_config_auth_snapshot_status(int is_aband,
 			&transaction, is_aband ? "wl_guest_wpa_psk" : "rt_guest_wpa_psk",
 			snapshot->guest_wpa_psk, sizeof(snapshot->guest_wpa_psk));
 	if (status == 0)
-		status = ralink_config_wpa_psk_status(snapshot->wpa_psk);
+		status = ralink_config_wpa_psk_auth_status(snapshot->auth_mode, snapshot->wpa_psk);
 	if (status == 0)
-		status = ralink_config_wpa_psk_status(snapshot->guest_wpa_psk);
+		status = ralink_config_wpa_psk_auth_status(snapshot->guest_auth_mode, snapshot->guest_wpa_psk);
 	if (status == 0)
 		status = ralink_config_snapshot_text(
 			&transaction, is_aband ? "wl_ssid" : "rt_ssid",

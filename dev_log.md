@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Enforce WPA-Personal PSK format in Ralink snapshots
+
+- The web UI's `validate_psk()` requires 8–63 printable ASCII bytes or exactly 64 hexadecimal digits, but the Ralink backend only enforced a 64-byte limit and CR/LF exclusion. In `psk` mode it therefore accepted empty, short, non-ASCII/control and non-hex 64-byte credentials; the same gap affected AP, guest and AP-client snapshots.
+- Added an auth-mode-aware backend validator matching the UI contract, retaining optional empty/legacy key fields for OPEN and Enterprise modes. Applied it at all three snapshot callers and added regressions for the credential boundaries.
+- The Ralink CI contract now checks the actual UI validator and watches `state.js`; exact-head Ralink and XY-C1 validation are pending. Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Trigger XY-C1 builds for Ralink policy header changes
 
 - The XY-C1 firmware workflow watched ralink.c and the Ralink config-file header but omitted ralink_config_mode_policy.h, even though ralink.c includes this policy header and its static-inline logic is compiled into rc.

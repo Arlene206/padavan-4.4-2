@@ -603,6 +603,53 @@ ralink_config_wpa_psk_status(const char *value)
     return ralink_config_line_value_status(value, RALINK_CONFIG_WPA_PSK_MAX_LENGTH);
 }
 
+/*
+ * Match the administration UI's validate_psk() contract for WPA-Personal:
+ * 8-63 printable ASCII bytes (validate_string rejects a leading quote), or
+ * exactly 64 hexadecimal digits. Other auth modes do not consume a PSK.
+ */
+static inline int
+ralink_config_wpa_psk_auth_status(const char *auth_mode, const char *value)
+{
+    size_t length, i;
+    unsigned char character;
+    int status;
+
+    if (!auth_mode || !value)
+        return EINVAL;
+
+    status = ralink_config_wpa_psk_status(value);
+    if (status != 0)
+        return status;
+    if (strcmp(auth_mode, "psk") != 0)
+        return 0;
+
+    length = strlen(value);
+    if (length < 8U)
+        return EINVAL;
+
+    if (length == 64U) {
+        for (i = 0; i < length; ++i) {
+            character = (unsigned char)value[i];
+            if (!((character >= '0' && character <= '9') ||
+                  (character >= 'A' && character <= 'F') ||
+                  (character >= 'a' && character <= 'f')))
+                return EINVAL;
+        }
+        return 0;
+    }
+
+    if (length > 63U || value[0] == '"')
+        return EINVAL;
+
+    for (i = 0; i < length; ++i) {
+        character = (unsigned char)value[i];
+        if (character < ' ' || character > '~')
+            return EINVAL;
+    }
+    return 0;
+}
+
 static inline int
 ralink_config_wep_key_value_status(const char *value)
 {

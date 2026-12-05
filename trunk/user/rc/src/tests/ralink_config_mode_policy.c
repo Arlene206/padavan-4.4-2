@@ -281,6 +281,58 @@ test_wpa_psk_snapshot_value_is_bounded_and_line_safe(void)
 }
 
 static int
+test_wpa_psk_auth_mode_requires_ui_valid_credentials(void)
+{
+    char printable[64];
+    char hex_key[65];
+    char non_hex_key[65];
+    char high_bit[9];
+    char leading_quote[9];
+    char with_tab[] = "Passwor\t";
+    char with_newline[] = "pass\nword";
+    size_t i;
+
+    for (i = 0; i < 63U; ++i)
+        printable[i] = 'P';
+    printable[63] = '\0';
+
+    for (i = 0; i < 64U; ++i) {
+        hex_key[i] = "0123456789abcdef"[i % 16U];
+        non_hex_key[i] = 'G';
+    }
+    hex_key[64] = '\0';
+    non_hex_key[64] = '\0';
+
+    for (i = 0; i < 7U; ++i) {
+        high_bit[i] = 'P';
+        leading_quote[i + 1U] = 'P';
+    }
+    high_bit[7] = (char)0x80;
+    high_bit[8] = '\0';
+    leading_quote[0] = '"';
+    leading_quote[8] = '\0';
+
+    CHECK(ralink_config_wpa_psk_auth_status("psk", "password") == 0);
+    CHECK(ralink_config_wpa_psk_auth_status("psk", "        ") == 0);
+    CHECK(ralink_config_wpa_psk_auth_status("psk", printable) == 0);
+    CHECK(ralink_config_wpa_psk_auth_status("psk", hex_key) == 0);
+    CHECK(ralink_config_wpa_psk_auth_status("psk", "") == EINVAL);
+    CHECK(ralink_config_wpa_psk_auth_status("psk", "1234567") == EINVAL);
+    CHECK(ralink_config_wpa_psk_auth_status("psk", non_hex_key) == EINVAL);
+    CHECK(ralink_config_wpa_psk_auth_status("psk", high_bit) == EINVAL);
+    CHECK(ralink_config_wpa_psk_auth_status("psk", with_tab) == EINVAL);
+    CHECK(ralink_config_wpa_psk_auth_status("psk", leading_quote) == EINVAL);
+    CHECK(ralink_config_wpa_psk_auth_status("psk", with_newline) == EINVAL);
+
+    /* Empty/short legacy key fields remain harmless when PSK is not selected. */
+    CHECK(ralink_config_wpa_psk_auth_status("open", "") == 0);
+    CHECK(ralink_config_wpa_psk_auth_status("wpa", "short") == 0);
+    CHECK(ralink_config_wpa_psk_auth_status(NULL, "password") == EINVAL);
+    CHECK(ralink_config_wpa_psk_auth_status("psk", NULL) == EINVAL);
+    return 0;
+}
+
+static int
 test_wep_key_snapshot_value_is_bounded_and_line_safe(void)
 {
     char maximum[RALINK_CONFIG_WEP_KEY_MAX_LENGTH + 1U];
@@ -900,6 +952,7 @@ main(void)
     CHECK(test_acl_mac_format_rejects_non_hex_input() == 0);
     CHECK(test_acl_list_append_is_bounded_and_never_truncates() == 0);
     CHECK(test_wpa_psk_snapshot_value_is_bounded_and_line_safe() == 0);
+    CHECK(test_wpa_psk_auth_mode_requires_ui_valid_credentials() == 0);
     CHECK(test_wep_key_snapshot_value_is_bounded_and_line_safe() == 0);
     CHECK(test_ssid_snapshot_value_is_bounded_and_line_safe() == 0);
     CHECK(test_radius_port_bounds_preserve_valid_legacy_range() == 0);

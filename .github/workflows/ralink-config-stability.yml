@@ -12,6 +12,7 @@ on:
       - "trunk/user/rc/src/ralink_config_mode_policy.h"
       - "trunk/user/rc/src/tests/ralink_config_mode_policy.c"
       - "scripts/check_ralink_config_mode_policy.py"
+      - "trunk/user/www/n56u_ribbon_fixed/state.js"
   pull_request:
     branches: [main]
     paths:
@@ -23,6 +24,7 @@ on:
       - "trunk/user/rc/src/ralink_config_mode_policy.h"
       - "trunk/user/rc/src/tests/ralink_config_mode_policy.c"
       - "scripts/check_ralink_config_mode_policy.py"
+      - "trunk/user/www/n56u_ribbon_fixed/state.js"
 
 permissions:
   contents: read
