@@ -1,30 +1,28 @@
-# Current handoff — 2026-12-05 UTC (6rd DHCP rollback guard)
+# Current handoff — 2026-12-05 UTC (Samba metadata errno contract)
 
 ## Repository state
 
-- Current main source commit: `7e3622170bd93a7b102d8c7b8f2b8b0921abe8ec`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
-- Confirmed a WAN IPv6 6rd rollback race: publication failure/transaction-close failure released the original NVRAM transaction, then called unconditional `dhcp_lease_nvram_restore()` under a fresh lock. A concurrent newer DHCP lease could commit in that gap and then be overwritten with the stale previous 6rd tuple.
-- Commit 7e362 adds an exact post-compensation tuple snapshot under the original NVRAM lock, then uses `dhcp_lease_nvram_restore_if_current()` under the recovery lock. A changed tuple returns EAGAIN without writing; snapshot-read failure skips recovery rather than risking stale writes.
-- Exact 7e362 Actions: WAN DHCP callback #47538309132 PASS (includes GNU89 + ASan/UBSan `dhcp_lease_policy.c`, whose guarded-restore regression exercises newer overlapping writer protection); WAN IPv6 service-type #47538309122 PASS; DHCPv6 config durability #47538309113 PASS; WAN route #47538309178 PASS; WAN6 native route #47538309035 PASS; DHCPv6 IA #47538309169 PASS; AP/router #47538309049 PASS; WAN IPv6 static DNS #47538309005 PASS.
-- 6rd workflow #47538309034 failed only in the new source-contract checker: all C compile/run steps and SIT rollback checker passed, but the new Python checker searched for a comment delimiter that did not match the actual helper boundary. This checker-only follow-up changes the endpoint to the next function signature. No production code/test failure was reported.
-- NVRAM audit #47538309210, Process lifecycle #47538309012, HTTPD #47538309226, and XY-C1 #47538309025 were IN_PROGRESS at last poll. Firmware L3 is NOT verified until Build, TRX verification and artifact upload all pass on the same production SHA.
+- Main source fix: `7e3622170bd93a7b102d8c7b8f2b8b0921abe8ec` guards WAN IPv6 6rd DHCP rollback against overwriting a newer NVRAM tuple. Checker boundary correction + docs: `b6dc6b876e8b64473d8384bb913e3d1d119313d1`, live on main. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
+- 6rd rollback checker #47538472969 on b6dc6b8 PASS; AI handoff documentation #47538472967 PASS; MiniUPnP UDP/NFQUEUE/select and 802.1x exact-head workflows #47538472946/#47538473047/#47538473005/#47538473033 PASS.
+- Exact 7e362 WAN DHCP callback #47538309132, WAN6 service-type #47538309122, DHCPv6 durability #47538309113, WAN route #47538309178, native route #47538309035, DHCPv6 IA #47538309169, AP/router #47538309049 and static DNS #47538309005 PASS. Process #47538309012 and HTTPD #47538309226 PASS. NVRAM audit #47538309210 completed SUCCESS. XY-C1 #47538309025 remained IN_PROGRESS at last poll: all host regressions and detector PASS; Build XY-C1 still active, TRX/artifact pending. Do not claim firmware L3 yet.
+- On 7e362, 6rd run #47538309034 failed only from a source-checker extraction delimiter. The checker-only follow-up in b6dc6b8 corrected it; the exact rerun on b6 is green.
 
-## Active checker correction
+## Active Samba transaction errno correction
 
-- Re-run the 6rd workflow for the corrected exact head and verify its production integration assertions pass; the WAN DHCP callback workflow must also pass on that same head.
-- Continue polling NVRAM, Process lifecycle, HTTPD and XY-C1 runs for source SHA 7e362. The XY-C1 run requires successful Build, TRX verification and artifact upload.
-- No target router/MIPS L4 behavior is claimed.
+- Both `samba_config_transaction_lock_acquire()` and the V1/V2 `samba_config_transaction_read_state*()` readers combined `fstat()` syscall failure with successful-but-invalid inode metadata in one condition, then used ambient `errno`. POSIX does not clear errno after successful calls, so an unrelated stale value (for example EINTR) could be reported instead of an invalid-metadata error.
+- The focused fix separates syscall failure (preserve its errno, default EIO) from metadata rejection (deterministic EINVAL). Added FIFO-lock and directory-journal fixtures that preseed errno=EINTR and require EINVAL for both journal readers, plus checker coverage.
+- Samba stability workflow compiles/runs the regression with its existing GNU89/ASan/UBSan step. Exact-head Actions for this slice have not yet been checked.
 
 ## First actions for next session
 
-1. Verify this checker correction is live and inspect exact-head WAN 6rd and AI handoff Actions.
-2. Close the pending NVRAM #47538309210, Process #47538309012, HTTPD #47538309226 and XY-C1 #47538309025 runs against SHA 7e362; keep results tied to their exact head SHA.
-3. Continue a distinct, caller-backed network/storage/service lifecycle defect; do not duplicate the 6rd rollback work above.
+1. Verify this Samba metadata errno fix is live and inspect its exact-head Samba workflow, including stale-errno regressions.
+2. Poll XY-C1 #47538309025 for production source SHA 7e362; firmware L3 requires Build, TRX verification and artifact upload all PASS on that same SHA.
+3. Continue from a distinct caller-backed reliability defect; preserve the frozen backup and do not repeat the already-closed 6rd/Samba audits.
 
 ## Commit discipline
 
 - Main only; complete blobs → one tree → one commit → fast-forward with `force:false` and `expected_sha`.
-- Never rewrite history, force push, create branches/PRs, or modify the frozen backup. PENDING is not PASS.
+- Never rewrite history, force push, create branches/PRs, or modify the frozen backup. PENDING is not PASS. Physical-router L4 remains NOT VERIFIED.
 
 
 ---

@@ -49,6 +49,8 @@ assert "#define SAMBA_CONFIG_TRANSACTION_WRITE" in HEADER
 assert "test_transaction_journal_write_eintr_is_bounded" in TRANSACTION_TEST
 assert "test_transaction_journal_read_eintr_is_bounded" in TRANSACTION_TEST
 assert "test_transaction_lock_acquire_eintr_is_bounded" in TRANSACTION_TEST
+assert "test_transaction_lock_rejects_nonregular_path_with_einval" in TRANSACTION_TEST
+assert "test_transaction_journal_rejects_nonregular_state_with_einval" in TRANSACTION_TEST
 assert '#define SAMBA_CONFIG_TRANSACTION_LOCK_FILE "/tmp/samba-config.lock"' in HEADER
 assert "/var/run/samba-config.lock" not in HEADER
 assert "required_lock_file /tmp/samba-config.lock || exit 1" in DEV_INIT

@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Make Samba transaction metadata errors deterministic
+
+- The shared Samba transaction lock and both V1/V2 journal readers combined `fstat()` syscall failure with invalid file-type/owner/mode checks, then selected `errno` after the compound condition. Successful POSIX calls do not clear errno, so a caller's stale EINTR/EACCES could leak as the reported metadata error.
+- Split each branch: failed `fstat` preserves its syscall errno (or EIO if absent); successfully inspected but invalid metadata now sets EINVAL deterministically. Added FIFO lock-path and directory-valued journal-state regressions that seed EINTR first and assert EINVAL from both journal readers.
+- Added the regression names to `check_samba_transaction_durability.py`; Samba stability workflow must validate exact head. No Samba files are published if lock/journal metadata validation fails.
+
 ## 2026-12-05 UTC — Guard WAN IPv6 6rd recovery against concurrent DHCP writers
 
 - `wan6_publish_6rd_snapshot()` previously released the original transaction and then restored all previous values unconditionally under a new lock. A newer DHCP event could publish a valid 6rd tuple between those transactions, only to have the delayed failure recovery overwrite it.

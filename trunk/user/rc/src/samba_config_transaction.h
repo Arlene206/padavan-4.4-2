@@ -224,11 +224,15 @@ samba_config_transaction_lock_acquire(const char *lock_path)
 	fd = open(lock_path, flags, 0600);
 	if (fd < 0)
 		return -1;
-	if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) ||
-	    st.st_uid != geteuid()) {
-		int saved_errno = errno ? errno : EINVAL;
+	if (fstat(fd, &st) != 0) {
+		int saved_errno = errno ? errno : EIO;
 		close(fd);
 		errno = saved_errno;
+		return -1;
+	}
+	if (!S_ISREG(st.st_mode) || st.st_uid != geteuid()) {
+		close(fd);
+		errno = EINVAL;
 		return -1;
 	}
 	if (fchmod(fd, 0600) != 0 ||
@@ -427,11 +431,16 @@ samba_config_transaction_read_state(const char *directory,
 			return 0;
 		return -1;
 	}
-	if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) ||
-	    st.st_uid != geteuid() || (st.st_mode & 0077) != 0) {
-		int saved_errno = errno ? errno : EINVAL;
+	if (fstat(fd, &st) != 0) {
+		int saved_errno = errno ? errno : EIO;
 		close(fd);
 		errno = saved_errno;
+		return -1;
+	}
+	if (!S_ISREG(st.st_mode) || st.st_uid != geteuid() ||
+	    (st.st_mode & 0077) != 0) {
+		close(fd);
+		errno = EINVAL;
 		return -1;
 	}
 
@@ -830,11 +839,16 @@ samba_config_transaction_read_state_with_accounts(
 			return 0;
 		return -1;
 	}
-	if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) ||
-	    st.st_uid != geteuid() || (st.st_mode & 0077) != 0) {
-		int saved_errno = errno ? errno : EINVAL;
+	if (fstat(fd, &st) != 0) {
+		int saved_errno = errno ? errno : EIO;
 		close(fd);
 		errno = saved_errno;
+		return -1;
+	}
+	if (!S_ISREG(st.st_mode) || st.st_uid != geteuid() ||
+	    (st.st_mode & 0077) != 0) {
+		close(fd);
+		errno = EINVAL;
 		return -1;
 	}
 	offset = 0;

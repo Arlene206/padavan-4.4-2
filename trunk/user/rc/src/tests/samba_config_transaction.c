@@ -445,6 +445,56 @@ test_transaction_journal_read_eintr_is_bounded(void)
 }
 
 static void
+test_transaction_lock_rejects_nonregular_path_with_einval(void)
+{
+	char root[] = "/tmp/samba-config-lock-type.XXXXXX";
+	char lock_path[256];
+
+	assert(mkdtemp(root) != NULL);
+	make_path(lock_path, sizeof(lock_path), root, "lock.fifo");
+	assert(mkfifo(lock_path, 0600) == 0);
+
+	/* A successful open/fstat must not leak this caller-owned stale errno. */
+	errno = EINTR;
+	assert(samba_config_transaction_lock_acquire(lock_path) == -1);
+	assert(errno == EINVAL);
+
+	assert(unlink(lock_path) == 0);
+	assert(rmdir(root) == 0);
+}
+
+static void
+test_transaction_journal_rejects_nonregular_state_with_einval(void)
+{
+	char root[] = "/tmp/samba-config-state-type.XXXXXX";
+	char directory[256], state_path[256];
+	int passdb = 0, config = 0, passwd = 0, group = 0;
+	int tracks_accounts = 0, committed = 0;
+
+	assert(mkdtemp(root) != NULL);
+	make_path(directory, sizeof(directory), root, "transaction");
+	make_path(state_path, sizeof(state_path), directory, "state");
+	assert(mkdir(directory, 0700) == 0);
+	assert(mkdir(state_path, 0700) == 0);
+
+	/* Both journal readers must reject non-regular state with stable errno. */
+	errno = EINTR;
+	assert(samba_config_transaction_read_state(
+		directory, &passdb, &config, &committed) == -1);
+	assert(errno == EINVAL);
+
+	errno = EINTR;
+	assert(samba_config_transaction_read_state_with_accounts(
+		directory, &passdb, &config, &passwd, &group,
+		&tracks_accounts, &committed) == -1);
+	assert(errno == EINVAL);
+
+	assert(rmdir(state_path) == 0);
+	assert(rmdir(directory) == 0);
+	assert(rmdir(root) == 0);
+}
+
+static void
 test_transaction_lock_acquire_eintr_is_bounded(void)
 {
 	char root[] = "/tmp/samba-config-lock-eintr.XXXXXX";
@@ -719,6 +769,8 @@ main(void)
 	test_transaction_journal_write_eintr_is_bounded();
 	test_transaction_journal_read_eintr_is_bounded();
 	test_transaction_lock_acquire_eintr_is_bounded();
+	test_transaction_lock_rejects_nonregular_path_with_einval();
+	test_transaction_journal_rejects_nonregular_state_with_einval();
 	test_private_file_sync_helpers();
 	test_directory_sync_helpers();
 	test_parent_directory_permissions();
