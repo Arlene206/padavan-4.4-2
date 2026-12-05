@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Clear descriptor outputs on failed interface lookup
+
+- `get_ifname_descriptor()` left caller-provided `ifindex` and optional `wan_no` untouched when the interface name was NULL or unknown. A failed lookup could therefore leak metadata from a previous successful lookup into later routing decisions.
+- Added a small checked preparation policy that clears every non-NULL output before validating the required name/index arguments; the production adapter now invokes it before scanning the descriptor table. Existing matched-interface values and dynamic index lookup behavior are unchanged.
+- Added GNU89/Werror ASan/UBSan coverage for NULL name, missing required output, optional WAN output, and an unmatched-name query. Extended the netutils source contract and both XY-C1 shared-header path filters for the production policy.
+
 ## 2026-12-05 UTC — Clear stale MTU output before validating interface names
 
 - `get_interface_mtu_status()` returned EINVAL for a NULL or empty interface before clearing a valid `mtu` output pointer. Callers could therefore observe a stale MTU after a failed checked read, contrary to the status API's zero-on-error convention.

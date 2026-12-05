@@ -53,6 +53,7 @@
 #include "net_ifstats_policy.h"
 #include "net_hwaddr_query_policy.h"
 #include "interface_mtu_policy.h"
+#include "ifname_descriptor_policy.h"
 #include "ipv6_service_type_policy.h"
 
 static int
@@ -132,9 +133,12 @@ static const struct ifname_desc_t {
 const char*
 get_ifname_descriptor(const char* ifname, int ap_mode, int *ifindex, int *wan_no)
 {
+	int status;
+
 	struct ifname_desc_t *ifd;
 
-	if (!ifname || !ifindex)
+	status = ifname_descriptor_query_prepare(ifname, ifindex, wan_no);
+	if (status != 0)
 		return NULL;
 
 	for (ifd = (struct ifname_desc_t *)&ifname_descs[0]; ifd->ifname; ifd++) {
