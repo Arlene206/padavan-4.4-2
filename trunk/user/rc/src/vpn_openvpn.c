@@ -384,7 +384,9 @@ openvpn_server_acl_read_snapshot(struct openvpn_server_acl_entry *entries,
 	char key[32], *value = NULL;
 	uint32_t parsed_address, parsed_mask;
 	int count = 0, address_offset = 0, read_status, read_errno;
-	int status, key_length, i;
+	int status, key_length, i, username_status;
+	int active_username_count = 0;
+	const char *active_usernames[MAX_CLIENTS_NUM];
 	int result = -1, saved_errno = 0, end_status;
 
 	if (!entries || !entry_count) {
@@ -476,6 +478,14 @@ openvpn_server_acl_read_snapshot(struct openvpn_server_acl_entry *entries,
 			(address_offset > 1 && address_offset < 255) ?
 			(unsigned int)address_offset : 0U;
 		pending[i].present = 1;
+		active_usernames[active_username_count++] = pending[i].username;
+		username_status = vpn_server_acl_usernames_unique(
+			active_usernames, (size_t)active_username_count,
+			MAX_CLIENTS_NUM);
+		if (username_status != 0) {
+			errno = username_status;
+			goto finish_transaction;
+		}
 	}
 	result = 0;
 

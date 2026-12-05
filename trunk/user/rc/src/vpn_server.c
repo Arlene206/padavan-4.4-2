@@ -648,7 +648,9 @@ vpn_server_read_acl_snapshot(struct vpn_server_acl_entry *entries,
 	char *value = NULL;
 	char key[32];
 	int key_length, read_status, read_errno, parse_status;
-	int parsed_count = 0, parsed_address, i;
+	int parsed_count = 0, parsed_address, i, username_status;
+	int active_username_count = 0;
+	const char *active_usernames[MAX_CLIENTS_NUM];
 	int end_status, result = -1, saved_errno = 0;
 
 	if (!entries || !entry_count) {
@@ -696,6 +698,15 @@ vpn_server_read_acl_snapshot(struct vpn_server_acl_entry *entries,
 		/* Preserve legacy behavior: incomplete credential pairs are ignored. */
 		if (!entries[i].username[0] || !entries[i].password[0])
 			continue;
+
+		active_usernames[active_username_count++] = entries[i].username;
+		username_status = vpn_server_acl_usernames_unique(
+			active_usernames, (size_t)active_username_count,
+			MAX_CLIENTS_NUM);
+		if (username_status != 0) {
+			errno = username_status;
+			goto finish_transaction;
+		}
 
 		key_length = snprintf(key, sizeof(key), "vpns_addr_x%d", i);
 		if (key_length < 0 || (size_t)key_length >= sizeof(key)) {

@@ -528,6 +528,20 @@ ordered(acl_reader,[
     'nvram_transaction_get(&transaction, key, &value)',
     "nvram_transaction_end(&transaction)"
 ],"VPN CHAP credential transactional snapshot")
+ordered(acl_reader,[
+    "if (!entries[i].username[0] || !entries[i].password[0])",
+    "active_usernames[active_username_count++] = entries[i].username;",
+    "vpn_server_acl_usernames_unique(",
+    'snprintf(key, sizeof(key), "vpns_addr_x%d", i)'
+],"PPTP CHAP snapshot must reject duplicate active identities before address publication")
+openvpn_acl_reader=body(vpn_openvpn,"openvpn_server_acl_read_snapshot(struct openvpn_server_acl_entry *entries,")
+ordered(openvpn_acl_reader,[
+    "if (!pending[i].username[0])",
+    "if (!pending[i].remote_network[0] && !pending[i].remote_netmask[0])",
+    "pending[i].present = 1;",
+    "active_usernames[active_username_count++] = pending[i].username;",
+    "vpn_server_acl_usernames_unique("
+],"OpenVPN CCD snapshot must reject duplicate usernames before publishing route files")
 require("length >= buffer_size" in acl_copy and
         "*cursor < 0x20" in acl_copy and "*cursor == 0x7f" in acl_copy and
         "memcpy(buffer, value, length + 1)" in acl_copy,
@@ -637,6 +651,10 @@ require("vpn_ap_mode_router_service_status" in ap_mode_policy and
 require("vpn_server_config_int_status" in config_policy and
         "parsed < minimum || parsed > maximum" in config_policy,
         "VPN ACL integer policy must distinguish absent/error and enforce bounds")
+require("vpn_server_acl_usernames_unique" in config_policy and
+        "return EEXIST;" in config_policy and
+        "test_vpn_acl_usernames_are_unique" in config_policy_test,
+        "VPN ACL duplicate-username policy and unit regression missing")
 require("vpn_server_pool_parse_ipv4" in config_policy and
         "vpn_server_pool_resolve_lan" in config_policy and
         "vpn_server_pool_resolve_virtual" in config_policy and

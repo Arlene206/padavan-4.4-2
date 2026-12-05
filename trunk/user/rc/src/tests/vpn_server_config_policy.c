@@ -176,6 +176,28 @@ test_int_backend_error_fails_closed(void)
 }
 
 static void
+test_vpn_acl_usernames_are_unique(void)
+{
+        const char *distinct[] = { "alice", "bob", "charlie" };
+        const char *duplicate[] = { "alice", "bob", "alice" };
+        const char *case_distinct[] = { "Alice", "alice" };
+        const char *empty[] = { "alice", "" };
+
+        assert(vpn_server_acl_usernames_unique(
+                distinct, sizeof(distinct) / sizeof(distinct[0]), 8) == 0);
+        assert(vpn_server_acl_usernames_unique(
+                duplicate, sizeof(duplicate) / sizeof(duplicate[0]), 8) == EEXIST);
+        assert(vpn_server_acl_usernames_unique(
+                case_distinct, sizeof(case_distinct) / sizeof(case_distinct[0]), 8) == 0);
+        assert(vpn_server_acl_usernames_unique(
+                empty, sizeof(empty) / sizeof(empty[0]), 8) == EINVAL);
+        assert(vpn_server_acl_usernames_unique(NULL, 0, 0) == 0);
+        assert(vpn_server_acl_usernames_unique(NULL, 1, 8) == EINVAL);
+        assert(vpn_server_acl_usernames_unique(
+                distinct, sizeof(distinct) / sizeof(distinct[0]), 2) == EINVAL);
+}
+
+static void
 test_vpn_acl_static_addresses_are_unique(void)
 {
 	const unsigned int distinct[] = { 0, 0, 2, 3, 254 };
@@ -399,6 +421,7 @@ main(void)
 	test_int_rejects_malformed_and_out_of_range_values();
 	test_int_backend_error_fails_closed();
 	test_vpn_acl_static_addresses_are_unique();
+	test_vpn_acl_usernames_are_unique();
 	test_pool_ipv4_parser_is_strict();
 	test_pool_lan_defaults_and_client_range();
 	test_pool_lan_small_subnet_is_clamped_safely();
