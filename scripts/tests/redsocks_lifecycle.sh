@@ -110,7 +110,7 @@ export RED_SOCKS_TEST_MODE
 . "$ROOT/trunk/user/redsocks/redsocks.sh"
 TEST_REAL_READLINK=$(type -P readlink)
 TEST_EXE_LINK_LOOKUPS="$TEST_TMP/exe-link-lookups"
-printf '0\\n' > "$TEST_EXE_LINK_LOOKUPS"
+printf '0\n' > "$TEST_EXE_LINK_LOOKUPS"
 TEST_EXE_LINK_SWITCH_AFTER_FIRST=0
 readlink() {
   if [[ "$#" == 1 && "$1" == "$RED_SOCKS_PROC_ROOT/12345/exe" &&
@@ -118,11 +118,11 @@ readlink() {
     local lookup_count
     lookup_count=$(cat "$TEST_EXE_LINK_LOOKUPS") || return 1
     lookup_count=$((lookup_count + 1))
-    printf '%s\\n' "$lookup_count" > "$TEST_EXE_LINK_LOOKUPS"
+    printf '%s\n' "$lookup_count" > "$TEST_EXE_LINK_LOOKUPS"
     if [[ "$lookup_count" -gt 1 ]]; then
-      printf '%s\\n' "$TEST_TMP/replacement/redsocks"
+      printf '%s\n' "$TEST_TMP/replacement/redsocks"
     else
-      printf '%s\\n' "$BINARY_PATH"
+      printf '%s\n' "$BINARY_PATH"
     fi
     return 0
   fi
@@ -163,7 +163,7 @@ reset() {
   : > "$TEST_SAVE_LOG"
   TEST_SAVE_STATUS=0
   TEST_EXE_LINK_SWITCH_AFTER_FIRST=0
-  printf '0\\n' > "$TEST_EXE_LINK_LOOKUPS"
+  printf '0\n' > "$TEST_EXE_LINK_LOOKUPS"
   unset TEST_SLEEP_FAIL TEST_TERM_MODE TEST_KILL_MODE TEST_EXE_MODE TEST_REPLACE_AFTER_SLEEP
   TEST_LAUNCH_STATUS=0
   TEST_LAUNCH_STATE=running

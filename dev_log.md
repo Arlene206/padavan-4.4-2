@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Correct Redsocks execve fixture newline escaping
+
+- Exact Redsocks lifecycle run #47564366798 on 4489617a51575c12a9ebd3e5a8f3d76db9bdfb6f passed shell syntax and the existing procfs/PID-reuse/foreign-executable cases, then failed because the new readlink counter fixture used double-escaped printf newlines. Its counter file contained literal backslash-n bytes, so the assertion reported that the final executable lookup had not run.
+- Corrected both counter initializers, the counter write and mocked readlink outputs to use a single printf newline escape. Production Redsocks source is unchanged; exact lifecycle rerun required.
+
 ## 2026-12-05 UTC — Release retained argv snapshot on final-stat failures
 
 - Reviewing the new final cmdline recheck found that retaining the original argv snapshot through the final stat step also requires releasing it on every final-stat failure/absent return. Added cleanup for path construction, stat read/parse errors, and zombie/dead-state returns.
