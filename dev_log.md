@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Validate WAN interface identity before UDPXY/MSD Lite startup
+
+- `start_udpxy_locked()` passed its caller-supplied `wan_ifname` directly to UDPXY's `-m` argument and the MSD Lite configuration publisher. Unlike other WAN consumers in this file and DHCPv6 startup, this path did not apply the shared kernel-sized interface token validation, so empty, overlong or malformed names could reach daemon/configuration work and fail only downstream.
+- Reuse `wan_ifname_copy()` after the configured port's disabled gate, preserving legacy disabled no-op behavior. Reject invalid interface names before process inventory/config publication, then pass only the validated 16-byte copy to UDPXY and MSD Lite. The regression source contract pins this ordering and both consumers; the existing GNU89/ASan/UBSan interface-name policy regression covers accepted VLAN/PPPoE/USB names, invalid tokens and the IFNAMSIZ boundary.
+- Exact Process lifecycle, WAN interface-name and XY-C1 Actions must be checked on this commit SHA. Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Reject malformed supplied EEPROM MAC CLI arguments
 
 - Reviewed all four RC EEPROM-MAC applets (`radio2_eeprom_mac`, `radio5_eeprom_mac`, `lan_eeprom_mac`, `wan_eeprom_mac`). Their old `argc > 1 && strlen(argv[1]) == 17` test sent any missing, malformed-length, or extra-argument invocation to the "show current MAC" branch and returned that read result, so an invalid supplied write request could report success without attempting the requested write.

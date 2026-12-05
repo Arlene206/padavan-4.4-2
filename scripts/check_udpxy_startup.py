@@ -84,6 +84,29 @@ assert 'eval("/usr/sbin/udpxy"' in startup
 assert "launch_status = iptv_proxy_confirm_started(process_name, launch_status);" in startup
 assert "return launch_status;" in startup
 
+# Reject malformed or oversized caller interfaces before process inventory,
+# MSD Lite configuration publication, or either daemon launch.
+startup_compact = " ".join(startup.split())
+assert "char port_text[16], validated_wan_ifname[16];" in startup
+assert "int port = 0, port_status, port_enabled, interface_status;" in startup
+ifname_validation = startup_compact.index(
+    "interface_status = wan_ifname_copy(validated_wan_ifname, sizeof(validated_wan_ifname), wan_ifname)"
+)
+disabled_gate = startup_compact.index("if (!port_enabled)")
+process_scan = startup_compact.index("iptv_proxy_process_presence((void *)process_name, &scan_error)")
+assert disabled_gate < ifname_validation < process_scan
+assert "if (interface_status != 0)" in startup_compact
+assert "invalid WAN interface name" in startup
+assert "msd_lite_config_publish(src_conf, dst_conf, validated_wan_ifname, port)" in startup_compact
+assert '"-m", validated_wan_ifname' in startup_compact
+assert '"-m", wan_ifname' not in startup_compact
+assert '#include "wan_ifname_policy.h"' in net
+ifname_policy = (RC / "wan_ifname_policy.h").read_text()
+ifname_test = (RC / "tests/wan_ifname_policy.c").read_text()
+assert "wan_ifname_copy" in ifname_policy
+assert "test_empty_and_invalid_tokens_are_rejected" in ifname_test
+assert "test_kernel_sized_boundary_is_enforced" in ifname_test
+
 # The upstream daemon defaults to detaching when root; -T explicitly opts out.
 assert "custom_log = 0, no_daemon = 0;" in udpxy
 assert "case 'T': no_daemon = 1;" in udpxy

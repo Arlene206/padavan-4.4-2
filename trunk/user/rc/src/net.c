@@ -775,8 +775,8 @@ stop_udpxy(void)
 static int
 start_udpxy_locked(char *wan_ifname)
 {
-	char port_text[16];
-	int port = 0, port_status, port_enabled;
+	char port_text[16], validated_wan_ifname[16];
+	int port = 0, port_status, port_enabled, interface_status;
 	int launch_status, scan_error = 0, saved_errno, launch_errno;
 #if !defined (APP_MSD_LITE)
 	char udpxy_port[16], udpxy_clients[16], udpxy_renew_period[16];
@@ -814,6 +814,17 @@ start_udpxy_locked(char *wan_ifname)
 	if (!port_enabled)
 		return 0;
 
+	/* Validate the caller's interface before inventory, config writes or launch. */
+	interface_status = wan_ifname_copy(validated_wan_ifname,
+					   sizeof(validated_wan_ifname), wan_ifname);
+	if (interface_status != 0) {
+		errno = interface_status;
+		logmessage(LOGNAME,
+			   "refusing IPTV proxy startup: invalid WAN interface name (status=%d)",
+			   interface_status);
+		return interface_status;
+	}
+
 #if defined (APP_MSD_LITE)
 	process_name = "msd_lite";
 #else
@@ -844,7 +855,7 @@ start_udpxy_locked(char *wan_ifname)
 		int config_status;
 		int marker_api_result, marker_errno, marker_status;
 
-		config_status = msd_lite_config_publish(src_conf, dst_conf, wan_ifname, port);
+		config_status = msd_lite_config_publish(src_conf, dst_conf, validated_wan_ifname, port);
 		if (config_status != 0) {
 			logmessage(LOGNAME, "MSD Lite configuration publication failed (status=%d)",
 				   config_status);
@@ -893,7 +904,7 @@ start_udpxy_locked(char *wan_ifname)
 	snprintf(udpxy_port, sizeof(udpxy_port), "%d", port);
 	errno = 0;
 	launch_status = eval("/usr/sbin/udpxy",
-		"-m", wan_ifname,
+		"-m", validated_wan_ifname,
 		"-p", udpxy_port,
 		"-B", "65536",
 		"-c", udpxy_clients,
