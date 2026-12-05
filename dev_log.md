@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Restore explicit mandatory accuracy checkpoint in live handoff
+
+- Exact-head AI handoff workflow #47574508655 failed because `SESSION_HANDOFF.md` included a checkpoint heading but omitted the exact contract sentence `The checkpoint is mandatory; a document edit is conditional.`. The canonical protocol and bootstrap already require this accuracy check, so the live continuation record was incomplete relative to its governing contract.
+- Added the required sentence and an explicit accuracy/no-op rule. Recorded the exact-head bridge source-check PASS (#47574508742) and XY-C1 state PENDING (#47574508596) so the next GPT starts with the actual remaining gate.
+- This is a standalone docs-only correction allowed by the protocol's governance/validator-blocker exception; no firmware source changed.
+---
+
 ## 2026-12-05 UTC — Preserve errno across bridge membership and teardown cleanup
 
 - `br_add_del_if_internal()` did not preserve `copy_ifname()` failures across socket close for either interface name; `br_del_all_ifs()` had the same gap for bridge-name validation and initial port-inventory ioctl failure.
