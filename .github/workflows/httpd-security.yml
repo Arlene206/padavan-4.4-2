@@ -5793,7 +5793,7 @@ jobs:
           assert "errno = status;" in firewall_main and "return status;" in firewall_main
           assert "get_man_ifname(unit)" not in firewall_main
           wan_read = firewall_main.index(
-              'status = get_wan_unit_value_copy_status(\\n\\t\\tunit, "ifname_t", wan_if, sizeof(wan_if));'
+              'status = get_wan_unit_value_copy_status(\n\t\tunit, "ifname_t", wan_if, sizeof(wan_if));'
           )
           wan_read_error = firewall_main.index("if (status != 0)", wan_read)
           wan_validate = firewall_main.rindex(
