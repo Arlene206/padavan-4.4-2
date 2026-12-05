@@ -1094,7 +1094,7 @@ for path in (
     "trunk/user/libdisk/src/disk_share_list_policy.h",
     "trunk/user/libdisk/src/disk_io_tools.c",
 ):
-    require(XY_WORKFLOW.count('      - "' + path + '"') == 1 and
+    require(XY_WORKFLOW.count('      - "' + path + '"') >= 1 and
             not is_non_firmware_input(path),
             "XY-C1 firmware path filter must watch production libdisk input: " + path)
 

@@ -1450,9 +1450,10 @@ jobs:
               "ret = restart_torrent();", "ret = restart_aria();",
           ):
               assert call in rc
-          for signature in ("run_dms(int force_rescan)", "run_itunes(void)",
-                            "run_torrent_with_start_state(int *started)",
-                            "run_aria_with_start_state(int *started)"):
+          for signature in ("run_dms_with_enable_state(int force_rescan, int service_enabled)",
+                            "run_itunes_with_enable_state(int service_enabled)",
+                            "run_torrent_with_enable_state(int *started, int service_enabled)",
+                            "run_aria_with_enable_state(int *started, int service_enabled)"):
               daemon_start = function_body(storage, signature)
               assert "start_status = storage_log_daemon_start_result(" in daemon_start
               assert "return errno ? errno : EIO;" in daemon_start
@@ -1549,13 +1550,13 @@ jobs:
           assert "create_mp_link_status(dest_dir, staged_path, force_first_valid)" in storage_media_publish
           assert 'strcmp(link_path, "/mnt/transmission")' not in storage_media_publish
           for media_signature in ("run_dms_with_enable_state(int force_rescan, int service_enabled)", "run_itunes_with_enable_state(int service_enabled)",
-                                   "run_torrent_with_start_state(int *started)",
-                                   "run_aria_with_start_state(int *started)"):
+                                   "run_torrent_with_enable_state(int *started, int service_enabled)",
+                                   "run_aria_with_enable_state(int *started, int service_enabled)"):
               media_start = function_body(storage, media_signature)
               assert "storage_media_link_publish(dest_dir, link_path, 0)" in media_start
               assert "unlink(link_path)" not in media_start
               assert "create_mp_link_status(dest_dir, link_path, 0)" not in media_start
-              if media_signature in ("run_dms(int force_rescan)", "run_itunes(void)"):
+              if media_signature in ("run_dms_with_enable_state(int force_rescan, int service_enabled)", "run_itunes_with_enable_state(int service_enabled)"):
                   assert "storage_media_link_publish(dest_dir, link_path, 1)" in media_start
           for marker in ("test_known_media_link_pairs_are_enforced",
                          "test_root_owned_nonwritable_parent_is_required",

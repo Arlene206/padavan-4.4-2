@@ -63,7 +63,7 @@ jobs:
 
           snapshot = body(source, "storage_read_minidlna_config_status(")
           updater = body(source, "update_minidlna_conf(")
-          daemon_start = body(source, "int run_dms(int force_rescan)")
+          daemon_start = body(source, "run_dms_with_enable_state(int force_rescan, int service_enabled)")
           # Require one C escape for LF in each attack fixture. Two source
           # backslashes would pass literal backslash+n, not a control character.
           malicious_config_literals = (
@@ -98,23 +98,17 @@ jobs:
           assert "storage_media_link_publish(dest_dir,link_path,1)" in rescan_compact
           assert "cannot read database rescan mode; aborting daemon start" in daemon_start
           assert "if (force_rescan || db_rescan_mode == 2)" in daemon_start
-          # Service enable and server identity are also checked before side effects.
-          enable_read = 'storage_read_string_status("apps_dms",apps_enabled,sizeof(apps_enabled))'
-          enable_gate = "if(enable_status!=0)"
-          assert enable_read in rescan_compact
-          assert enable_gate in rescan_compact
-          enable_at = rescan_compact.index(enable_read)
-          enable_error_at = rescan_compact.index(enable_gate, enable_at)
-          disabled_gate_at = rescan_compact.index('if(strcmp(apps_enabled,"1")!=0)return0;', enable_error_at)
+          # The public entry point checks the NVRAM flag once before it
+          # delegates to the side-effecting helper; restarts pass a snapshot.
+          enable_wrapper = body(source, "run_dms(int force_rescan)")
+          enable_wrapper_compact = "".join(enable_wrapper.split())
+          enable_read = 'storage_service_enabled_status("apps_dms","MiniDLNA",&service_enabled)'
+          assert enable_read in enable_wrapper_compact
+          enable_error_at = enable_wrapper_compact.index("if(enable_status!=0)")
+          delegate_at = enable_wrapper_compact.index("returnrun_dms_with_enable_state(force_rescan,service_enabled)")
+          assert enable_wrapper_compact.index(enable_read) < enable_error_at < delegate_at
+          disabled_gate_at = rescan_compact.index("if(!service_enabled)")
           process_state_at = rescan_compact.index("process_state=is_dms_run();", disabled_gate_at)
-          running_gate_at = rescan_compact.index("if(process_state==PROCESS_PRESENCE_RUNNING)", process_state_at)
-          unknown_gate_at = rescan_compact.index("if(process_state!=PROCESS_PRESENCE_ABSENT)", running_gate_at)
-          support_check_at = rescan_compact.index("storage_daemon_binary_support_status(", unknown_gate_at)
-          support_error_at = rescan_compact.index("if(support_status!=0)", support_check_at)
-          binary_absent_at = rescan_compact.index("if(!binary_supported)return0;", support_error_at)
-          assert enable_at < enable_error_at < disabled_gate_at < process_state_at < running_gate_at < unknown_gate_at < support_check_at < support_error_at < binary_absent_at < link_mutation
-          assert "if(!is_dms_support())" not in rescan_compact
-          assert 'nvram_match("apps_dms","1")' not in rescan_compact
           mac_read_compact = 'storage_read_string_status("il0macaddr",mac_address,sizeof(mac_address))'
           mac_at = rescan_compact.index(mac_read_compact)
           mac_error_at = rescan_compact.index("if(mac_status!=0)", mac_at)

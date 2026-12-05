@@ -66,8 +66,7 @@ jobs:
           # their public wrappers perform the one fallible NVRAM read.
           for signature, service, process_probe, support_probe, link_mutation in (
               ("run_dms_with_enable_state(int force_rescan, int service_enabled)", "dms", "process_state=is_dms_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)"),
-              ("run_dms_with_enable_state(int force_rescan, int service_enabled)",
-                            "run_itunes_with_enable_state(int service_enabled)", "itunes", "process_state=is_itunes_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)"),
+              ("run_itunes_with_enable_state(int service_enabled)", "itunes", "process_state=is_itunes_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)"),
               ("run_torrent_with_enable_state(int *started, int service_enabled)", "torrent", "process_state=is_torrent_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)"),
               ("run_aria_with_enable_state(int *started, int service_enabled)", "aria", "process_state=is_aria_run();", "storage_daemon_binary_support_status(", "storage_media_link_publish(dest_dir,link_path,0)"),
           ):
@@ -82,6 +81,7 @@ jobs:
               assert 'nvram_match(' not in fn
           assert "strcmp(stored_value, \"1\") == 0" in policy
           for public_signature, key, delegation in (
+              ("run_dms(int force_rescan)", '"apps_dms"', "run_dms_with_enable_state(force_rescan, service_enabled)"),
               ("run_itunes(void)", '"apps_itunes"', "run_itunes_with_enable_state(service_enabled)"),
               ("run_torrent_with_start_state(int *started)", '"trmd_enable"', "run_torrent_with_enable_state(started, service_enabled)"),
               ("run_aria_with_start_state(int *started)", '"aria_enable"', "run_aria_with_enable_state(started, service_enabled)"),
@@ -91,7 +91,8 @@ jobs:
               assert "storage_service_enabled_status(" + key in compact
               assert "if(enable_status!=0)" in compact
               assert delegation.replace(" ", "") in compact
-          for signature in ("run_itunes_with_enable_state(int service_enabled)",
+          for signature in ("run_dms_with_enable_state(int force_rescan, int service_enabled)",
+                            "run_itunes_with_enable_state(int service_enabled)",
                             "run_torrent_with_enable_state(int *started, int service_enabled)",
                             "run_aria_with_enable_state(int *started, int service_enabled)"):
               media_start = body(source, signature)

@@ -1,3 +1,15 @@
+## 2026-12-05 UTC — Reconcile snapshot-helper CI contracts after restart preflight refactor
+
+- Parent main SHA: `f7ec87ab14eb8522cf08a812993655028ac5b2e6`; checker correction is `THIS COMMIT`.
+- Exact-head Actions for `f7ec87ab14eb8522cf08a812993655028ac5b2e6`:
+  - Storage service-enable run #47465924469: GNU89/ASan/UBSan policy executable PASS; source-contract step failed because the checker’s tuple table had an accidental duplicate DMS row (tuple arity mismatch).
+  - vsftpd run #47465924468: configuration publication regression PASS; source-contract step failed on obsolete post-stop mount checks and the old public `run_ftp()` call. The checker now enforces enable/mount/preflight before stop and cached-state startup.
+  - Storage hotplug run #47465924443: every focused C/shell regression PASS; caller-graph contract failed because it still inspected the old public DMS/Firefly and start-state Transmission/Aria bodies instead of the new snapshot-consuming helpers.
+  - MiniDLNA configuration checks now follow the split startup helper/public wrapper contract.
+  - Firefly config run #47465924567 PASS; Samba config run #47465924494 PASS. NFS/NFQUEUE/IPv6/firewall/USB identity and inventory checks visible in this run set passed.
+  - Share-list run #47465924394: GNU89/ASan/UBSan regressions PASS; checker falsely required the XY-C1 workflow to list the libdisk Makefile exactly once, although it is already watched by two path entries. Changed the assertion to require at least one match.
+- XY-C1 run #47465924449 on `f7ec87ab14eb8522cf08a812993655028ac5b2e6` was still building at last poll; it predates this checker-only commit and must not be used to certify the final handoff SHA. Hardware/router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Preflight MiniDLNA restart and reuse checked enable snapshot
 
 - Parent main SHA: `9dd358f1576ffd95577c946dbdb18be228285c11`; this production slice is `THIS COMMIT`.
