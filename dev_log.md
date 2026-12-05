@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Clear partial ACL output on invalid MAC digits
+
+- Exact Ralink configuration run #47498052144 on SHA 11d9976d909e7b97daa525095e7ad2a7a2487b41 compiled the policy but exposed a regression in the new malformed-MAC test: the helper stopped at an invalid nibble while leaving the already formatted prefix in the output buffer.
+- Clear the formatted output before returning the legacy empty-slot result. The regression now checks that non-hex suffixes, separators and whitespace leave both include disabled and the output empty.
+- Exact-head Ralink validation is required for this correction. Hardware/router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Reject malformed Ralink ACL MAC tokens
 
 - ACL/WDS snapshots previously treated every 12-character NVRAM value as a MAC address and inserted separators without validating hexadecimal digits. Malformed values could therefore be serialized into the vendor wireless configuration instead of being omitted as the helper contract intended.

@@ -261,8 +261,10 @@ ralink_config_acl_mac_format(const char *raw, char *formatted,
     for (source_index = 0; source_index < 12U; ++source_index) {
         digit = ralink_config_acl_mac_hex_value(
             (unsigned char)raw[source_index]);
-        if (digit < 0)
+        if (digit < 0) {
+            formatted[0] = '\0';
             return 0;
+        }
         if (source_index != 0 && source_index % 2U == 0)
             formatted[destination_index++] = ':';
         formatted[destination_index++] = hex_digits[digit];
