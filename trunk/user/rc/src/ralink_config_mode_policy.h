@@ -378,6 +378,26 @@ ralink_config_nonzero_flag_resolve(int configured_value, int *enabled)
 }
 
 /*
+ * Resolve the legacy Ralink BGProtection selector. Its only recognized values
+ * are "auto" (0) and "on" (1); missing, empty or other strings retain "off"
+ * (2). A NULL pointer is a caller error, not a missing NVRAM value.
+ */
+static inline int
+ralink_config_bg_protection_resolve(const char *configured_value,
+                                    int *resolved_value)
+{
+    if (!configured_value || !resolved_value)
+        return EINVAL;
+    if (strcmp(configured_value, "auto") == 0)
+        *resolved_value = 0;
+    else if (strcmp(configured_value, "on") == 0)
+        *resolved_value = 1;
+    else
+        *resolved_value = 2;
+    return 0;
+}
+
+/*
  * Infer the WEP key encoding only from a successful NVRAM read. An absent
  * optional key or an unrecognized legacy length preserves the existing
  * key_type; a backend error must not publish a config based on stale state.

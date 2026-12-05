@@ -112,6 +112,8 @@ def main() -> None:
     assert "auth_snapshot.pkt_aggregate" in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"TxBurst")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"PktAggregate")' not in generator_compact
+    assert "auth_snapshot.bg_protection" in generator_compact
+    assert 'nvram_wlan_get(is_aband,"gmode_protection")' not in generator_compact
 
     two_ghz_region = generator.index("//CountryRegion")
     two_ghz_branch = control_block_body(
@@ -189,6 +191,16 @@ def main() -> None:
         assert item in auth_snapshot_compact
     assert "ralink_config_nonzero_flag_resolve" in policy
     assert "test_nonzero_flag_resolve_preserves_legacy_truthiness" in test
+    bg_guard = "status==0&&!is_aband&&"
+    assert bg_guard in auth_snapshot_compact
+    assert "calc_phy_mode(snapshot->gmode,is_aband)==PHY_11BG_MIXED" in auth_snapshot_compact
+    assert "calc_phy_mode(snapshot->gmode,is_aband)==PHY_11BGN_MIXED" in auth_snapshot_compact
+    bg_read = 'ralink_config_snapshot_text(&transaction,"rt_gmode_protection",bg_protection_value,sizeof(bg_protection_value))'
+    bg_resolve = "ralink_config_bg_protection_resolve(bg_protection_value,&snapshot->bg_protection)"
+    assert bg_read in auth_snapshot_compact
+    assert bg_resolve in auth_snapshot_compact
+    assert "ralink_config_bg_protection_resolve" in policy
+    assert "test_bg_protection_resolve_preserves_legacy_mapping" in test
     pmf_required_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_pmf":"rt_pmf",0,&snapshot->pmf_required)'
     pmf_sha256_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_pmfsha256":"rt_pmfsha256",0,&snapshot->pmf_sha256)'
     ht_bw_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_HT_BW":"rt_HT_BW",0,&snapshot->ht_bw)'

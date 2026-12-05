@@ -659,6 +659,26 @@ test_nonzero_flag_resolve_preserves_legacy_truthiness(void)
     return 0;
 }
 
+static int
+test_bg_protection_resolve_preserves_legacy_mapping(void)
+{
+    int resolved = -1;
+
+    CHECK(ralink_config_bg_protection_resolve("auto", &resolved) == 0);
+    CHECK(resolved == 0);
+    CHECK(ralink_config_bg_protection_resolve("on", &resolved) == 0);
+    CHECK(resolved == 1);
+    CHECK(ralink_config_bg_protection_resolve("", &resolved) == 0);
+    CHECK(resolved == 2);
+    CHECK(ralink_config_bg_protection_resolve("off", &resolved) == 0);
+    CHECK(resolved == 2);
+    CHECK(ralink_config_bg_protection_resolve("invalid", &resolved) == 0);
+    CHECK(resolved == 2);
+    CHECK(ralink_config_bg_protection_resolve(NULL, &resolved) == EINVAL);
+    CHECK(ralink_config_bg_protection_resolve("auto", NULL) == EINVAL);
+    return 0;
+}
+
 int
 main(void)
 {
@@ -697,6 +717,7 @@ main(void)
     CHECK(test_rts_threshold_resolve_preserves_default_and_range() == 0);
     CHECK(test_frag_threshold_resolve_preserves_default_and_range() == 0);
     CHECK(test_nonzero_flag_resolve_preserves_legacy_truthiness() == 0);
+    CHECK(test_bg_protection_resolve_preserves_legacy_mapping() == 0);
     puts("Ralink checked auth, WEP and MAC ACL policy: PASS");
     return 0;
 }

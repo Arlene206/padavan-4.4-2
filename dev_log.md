@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Snapshot conditional Ralink BGProtection selector
+
+- The generator used a lossy WLAN getter for `gmode_protection`. It only consumes that selector on 2.4 GHz when the resolved PHY mode is `PHY_11BG_MIXED` or `PHY_11BGN_MIXED`; elsewhere BGProtection is always off (2).
+- The auth snapshot now defaults BGProtection to 2 and, only for those two selected 2.4 GHz modes, reads `rt_gmode_protection` through the open NVRAM transaction. "auto" maps to 0, "on" maps to 1, and empty/unknown strings map to 2, matching the legacy branch. Backend or overlong text errors abort before publication.
+- Added a pure mapping helper, GNU89 unit cases for all recognized/default paths and null arguments, plus source-contract checks for the exact conditional read and removal of the direct getter.
+- The source, policy, tests, checker, current handoff and dev log are written in a complete tree and atomically committed in THIS COMMIT. Exact-head CI must be checked before asserting PASS.
+- Hardware/router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Snapshot Ralink TxBurst and PktAggregate transactionally
 
 - `gen_ralink_config()` previously read `TxBurst` and `PktAggregate` with separate lossy NVRAM getters and converted every non-zero integer to 1. A read failure could therefore silently disable a feature and a concurrent update could mix generations with the already checked wireless selectors.

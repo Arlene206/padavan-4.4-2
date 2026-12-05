@@ -714,6 +714,7 @@ typedef struct {
 	int frag_threshold;
 	int tx_burst;
 	int pkt_aggregate;
+	int bg_protection;
 	int ht_bw;
 	int wme;
 	int ht_amsdu;
@@ -1158,10 +1159,12 @@ ralink_config_auth_snapshot_status(int is_aband,
 {
 	struct nvram_transaction transaction;
 	int status = 0, end_status = 0, wds_list_required = 0;
+	char bg_protection_value[16];
 
 	if (!snapshot || (is_aband != 0 && is_aband != 1))
 		return EINVAL;
 	memset(snapshot, 0, sizeof(*snapshot));
+	snapshot->bg_protection = 2; /* OFF unless mixed 2.4 GHz needs the selector */
 
 	errno = 0;
 	if (nvram_transaction_begin(&transaction) != 0) {
@@ -1174,6 +1177,16 @@ ralink_config_auth_snapshot_status(int is_aband,
 		0, &snapshot->gmode);
 	if (status == 0)
 		status = ralink_config_gmode_status(snapshot->gmode, is_aband);
+	if (status == 0 && !is_aband &&
+	    (calc_phy_mode(snapshot->gmode, is_aband) == PHY_11BG_MIXED ||
+	     calc_phy_mode(snapshot->gmode, is_aband) == PHY_11BGN_MIXED)) {
+		status = ralink_config_snapshot_text(
+			&transaction, "rt_gmode_protection",
+			bg_protection_value, sizeof(bg_protection_value));
+		if (status == 0)
+			status = ralink_config_bg_protection_resolve(
+				bg_protection_value, &snapshot->bg_protection);
+	}
 	if (status == 0)
 		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_channel" : "rt_channel",
@@ -1803,16 +1816,8 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	//DisableOLBC
 	fprintf(fp, "DisableOLBC=%d\n", 0);
 
-	//BGProtection (Always OFF for 5GHz)
-	i_val = 2; // off
-	if (!is_aband && (i_phy_mode == PHY_11BG_MIXED || i_phy_mode == PHY_11BGN_MIXED)) {
-		p_str = nvram_wlan_get(is_aband, "gmode_protection");
-		if (!strcmp(p_str, "auto"))
-			i_val = 0;
-		else if (!strcmp(p_str, "on"))
-			i_val = 1;
-	}
-	fprintf(fp, "BGProtection=%d\n", i_val);
+	//BGProtection (checked snapshot; always OFF for 5GHz)
+	fprintf(fp, "BGProtection=%d\n", auth_snapshot.bg_protection);
 
 	//TxPreamble (0=Long, 1=Short, checked snapshot)
 	fprintf(fp, "TxPreamble=%d\n", auth_snapshot.tx_preamble);

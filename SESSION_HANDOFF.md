@@ -4,23 +4,22 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main parent before the TxBurst/PktAggregate snapshot slice: `97b037286505f4b5dc7dc63193e1d16d76bcc575`.
+- Main parent before this BGProtection snapshot slice: `7662e2098283732ccfeb793700e80dcb7198ffe6`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Ralink configuration publication now reads PHY chains, BeaconPeriod, DTIM, TxPreamble, RTSThreshold and FragThreshold through the same checked NVRAM transaction. Numeric out-of-range values retain legacy fallbacks (Beacon 100/[20,1000], DTIM 1/[1,255], preamble 0/[0,1], RTS 2347/[1,2347], Frag 2346/[256,2346]); malformed values, backend errors and transaction-close failures abort before publication.
-- Recent main commits: `e96e88527e2ca3b3bbda0d46bcbbbb7f5b9c9904` snapshots PHY chain counts; `8c28023abe34171aad37390ffcaec468bc863733` snapshots BeaconPeriod and DTIM; `81606233392fd1513238226d8c6e9369c73820e8` snapshots TxPreamble and restored the cross-session mandate; `97b037286505f4b5dc7dc63193e1d16d76bcc575` snapshots RTS and Fragment thresholds.
-- Exact-head Actions for `97b037...` were last observed as Ralink config #47454551939 IN_PROGRESS, XY-C1 #47454551876 IN_PROGRESS, NVRAM audit #47454551952 QUEUED, Process inventory #47454551877 IN_PROGRESS, Wireless radio #47454551887 IN_PROGRESS, and process-inventory per-SHA #47454551934 IN_PROGRESS. No result from these states should be called PASS. Earlier exact-head Ralink config and Wireless radio on `8c28023...` completed SUCCESS; NVRAM and Process inventory/lifecycle runs were cancelled after a later main push. The older XY-C1 run remained IN_PROGRESS.
-- The prior TxPreamble checkpoint also recorded that Ralink #47454439873 and AI handoff docs #47454439769 on `8160623...` were IN_PROGRESS, XY-C1 #47454439922 IN_PROGRESS, NVRAM #47454439745 QUEUED, and Process inventory #47454439733 IN_PROGRESS. These are parent-only runs and may be cancelled by newer branch updates.
+- Ralink config now snapshots PHY streams, BeaconPeriod, DTIM, TxPreamble, RTS/Frag thresholds, TxBurst and PktAggregate through a single checked NVRAM transaction. Compatibility semantics are retained: numeric bounds fall back to documented defaults; TxBurst/PktAggregate serialize all successfully parsed non-zero integers as 1. Invalid numeric text, NVRAM backend errors, and transaction-close errors stop publication.
+- Parent `7662e209...` adds checked TxBurst and PktAggregate snapshots. Exact-head workflows at the latest poll were Ralink config #47454735722 IN_PROGRESS, AI handoff docs #47454735885 IN_PROGRESS, XY-C1 #47454735780 IN_PROGRESS, NVRAM audit #47454735755 IN_PROGRESS, Process inventory/lifecycle #47454735870 IN_PROGRESS, plus Wireless radio #47454735730, AP/router #47454735742, HTTPD #47454735862 and EEPROM/MTD #47454735738 in progress. Do not treat these states as PASS. Require XY-C1 Build #43, TRX #44 and artifact #45 all SUCCESS.
+- Earlier exact-head Ralink config and Wireless radio on `8c28023...` completed SUCCESS. On `97b037...`, Ralink #47454551939 was IN_PROGRESS, XY-C1 #47454551876 IN_PROGRESS, NVRAM #47454551952 QUEUED, Process inventory #47454551877 IN_PROGRESS and Wireless radio #47454551887 IN_PROGRESS at last poll. Previous-hash results are not substitutes for the current SHA.
 - Hardware/router L4 remains NOT VERIFIED. No physical-device behavior is claimed.
 
 ## Active task
 
-The TxBurst/PktAggregate snapshot is included in this commit. Next review the selected-band Ralink `BGProtection` setting and move its conditional string read into the transaction snapshot. Preserve its existing semantics (only 2.4 GHz mixed B/G PHY modes consult it; `auto` emits 0, `on` emits 1, other/missing values emit 2), while treating backend/oversized reads as publication errors.
+The conditional BGProtection snapshot is included in this commit. Next inspect the remaining direct WLAN integer getters in `gen_ralink_config()` and migrate the next simple, well-bounded selector only after verifying its exact NVRAM key, default and emitted semantics from the legacy path. Prefer a small independent slice and update this checkpoint again.
 
 ## Exact next actions
 
-1. Verify the Ralink wireless configuration and AI handoff documentation Actions on this commit's exact SHA, including compile/run of the GNU89 ASan/UBSan policy tests and source checker.
-2. Poll parent `97b037...` Ralink #47454551939, XY-C1 #47454551876, NVRAM #47454551952, Process inventory #47454551877 and Wireless #47454551887; inspect logs for any real failure. XY-C1 requires Build #43, TRX #44 and artifact #45 all SUCCESS.
-3. Continue with the conditional BGProtection checked snapshot as the next source slice. Keep the backup immutable and use a complete Git tree plus expected-SHA non-force main update.
+1. Check this commit's exact-head Ralink config and AI handoff documentation workflows; inspect the GNU89 ASan/UBSan compile/run and source-contract steps.
+2. Poll parent `7662e209...` XY-C1 #47454735780 and other relevant jobs; resolve failures by reading job steps/logs. Firmware L3 is not complete unless Build #43, TRX #44 and artifact #45 are all SUCCESS.
+3. Continue the remaining generator scalar snapshot audit with a confirmed key/default/validation map. Preserve the frozen backup and use complete-tree atomic commits plus non-force expected-SHA updates.
 4. Keep hardware/router L4 explicitly unverified.
 
 ## Historical note
