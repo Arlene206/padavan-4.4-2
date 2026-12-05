@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Guard the RT3352 MII config generator against legacy mode-read fallback."""
 
+import re
 from pathlib import Path
 
 
@@ -69,6 +70,7 @@ def main() -> None:
         "gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)",
     )
     generator_compact = "".join(generator.split())
+    assert not re.search(r"\bnvram_wlan_get(?:_int)?\s*\(", generator)
     snapshot_call = "auth_snapshot_status=ralink_config_auth_snapshot_status(is_aband,&auth_snapshot)"
     phy_mode_call = "i_phy_mode=calc_phy_mode(auth_snapshot.gmode,is_aband)"
     snapshot_failure_gate = "if(auth_snapshot_status!=0)"

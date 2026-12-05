@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Enforce zero direct WLAN getters in Ralink generator
+
+- Parent main SHA: `ed0886a795e5d8ef6eb53fe459c4189d538541ed`; firmware source SHA remains `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`.
+- The full generator scan already found zero direct `nvram_wlan_get()` / `nvram_wlan_get_int()` callsites. Existing checker coverage pinned migrated selectors individually but did not globally forbid future direct getter additions.
+- Added a generic regex assertion over the extracted `gen_ralink_config()` function body. Any later direct WLAN getter invocation now fails the Ralink source-contract check.
+- This is checker/handoff/log only and does not change firmware inputs or the in-progress XY-C1 source SHA. Prior checker SHA `7898d592a663ce9915cb9dfbf1e4648f45f79da1` had Ralink and AI PASS; this checker commit needs exact-head validation. XY-C1 #47459074551 still runs on production SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`, Build in progress with TRX/artifact pending at last inspection.
+- Hardware MIPS/router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Record exact-head Ralink/AI validation and XY-C1 state
 
 - Latest main before this docs refresh: `7898d592a663ce9915cb9dfbf1e4648f45f79da1`; production firmware source is `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`.
