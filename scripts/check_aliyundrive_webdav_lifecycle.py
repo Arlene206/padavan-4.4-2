@@ -304,6 +304,11 @@ require("TEST_PIDOF_MODE=partial-success" in test and
         "PID-reused process received a signal" in test,
         "lifecycle regression must reject spoofed executables, foreign UIDs and unstable/malformed process starttimes")
 
+status_fixture = test.rfind('ALD_PROC_ROOT="$TEST_PROC_ROOT"')
+status_assertion = test.find("status did not report a validated running daemon")
+require(status_fixture >= 0 and status_fixture < status_assertion,
+        "firmware rollback status fixture must use synthetic procfs so mocked PID identity reads stay deterministic")
+
 require('while [ "$ald_wait" -lt "$ALD_STOP_WAIT_SECONDS" ]; do' in wait_stopped and
         'ald_process_state' in wait_stopped and 'sleep 1 || return 2' in wait_stopped and
         'return 1' in wait_stopped and 'return 2' in wait_stopped,

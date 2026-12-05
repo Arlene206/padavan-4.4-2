@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Keep AliyunDrive status regression on synthetic procfs
+
+- Exact lifecycle run #47557991072 on `e4ea069b61be43750d0731fde8c75b66d736ea7d` passed launcher syntax, QEMU daemon CLI compatibility and the private-lock regression, then the status test failed because its final RUNNING/ABSENT/UNKNOWN section reset `ALD_PROC_ROOT` to the host runner's real `/proc`. The test's fixed PID 12345 and generation-counting `cat` mock are only present in its synthetic proc tree.
+- Switched that status fixture back to the existing synthetic proc root, leaving the earlier real-`/proc` fallback smoke coverage intact. Added a checker assertion that the firmware rollback status fixture uses the synthetic root before its RUNNING assertion.
+- The exact AliyunDrive lifecycle and XY-C1 workflows must rerun on the new SHA; no L3 or router L4 claim is made.
+
 ## 2026-12-05 UTC — Correct AliyunDrive renamed-comm regression fixture
 
 - Exact AliyunDrive lifecycle run #47557685708 on `5795b291989fc2ee313dcc8aa063e6456b05a84d` passed shell syntax, QEMU MIPSel capability detection and credential-environment compatibility, then failed before exercising lifecycle assertions: the per-PID executable-identity mock retained one extra `esac`.

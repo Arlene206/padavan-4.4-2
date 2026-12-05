@@ -660,7 +660,7 @@ fi
   echo "FAIL: PID-reused process received a signal or generation was not rechecked" >&2
   exit 1
 }
-ALD_PROC_ROOT=/proc
+ALD_PROC_ROOT="$TEST_PROC_ROOT"
 TEST_PROC_STAT_MODE=valid
 printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
 TEST_RUNNING=0
