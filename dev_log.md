@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Preserve interface-name errno in legacy MTU lookup
+
+- Adjacent review found the legacy `get_interface_mtu()` getter used the same lossy cleanup pattern as the IPv4 address getter: `copy_ifname()` failure was followed by `close()` and returned `INADDR_ANY` without restoring the original errno.
+- Preserve the exact interface-name error across descriptor cleanup with `netutils_errno_after_close()` and retain the legacy `INADDR_ANY` failure sentinel plus the existing 1500-byte ioctl-failure fallback.
+- Extend the production source-order checks in the existing GNU89/ASan/UBSan interface errno workflow. Exact-head CI and same-SHA XY-C1 Build/TRX/artifact validation remain required.
+
+---
+
 ## 2026-12-05 UTC — Preserve interface-name errno in IPv4 address lookup
 
 - `get_interface_addr4()` collapsed every `copy_ifname()` failure to `EINVAL` after closing its socket. Overlong names therefore lost the specific `ENAMETOOLONG` diagnostic, and descriptor cleanup was allowed to run before the primary error was saved.

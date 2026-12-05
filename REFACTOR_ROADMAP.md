@@ -1,3 +1,11 @@
+## 2026-12-05 — Preserve interface-name errno in legacy MTU lookup
+
+- The legacy `get_interface_mtu()` path also discarded `copy_ifname()` failures across `close(sockfd)`. It returned the established `INADDR_ANY` sentinel but allowed the descriptor close to mask the more useful original error.
+- Save and restore the copy error through the shared errno cleanup policy; keep the existing 1500-byte fallback for ioctl lookup failures and preserve the public return convention.
+- Add exact production save → close → restore assertions to the existing interface errno workflow. Exact-head host Actions and XY-C1 remain required.
+
+---
+
 ## 2026-12-05 — Preserve interface-name errno in IPv4 address lookup
 
 - `get_interface_addr4()` discarded the specific `copy_ifname()` error by closing its socket and then unconditionally setting `EINVAL`. In particular, an overlong interface name became indistinguishable from an invalid/empty name.

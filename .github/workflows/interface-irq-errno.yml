@@ -241,5 +241,17 @@ jobs:
           assert "return INADDR_ANY;" in addr4_body
           assert "errno = EINVAL;" not in addr4_body
           assert "CHECK(errno == ENAMETOOLONG);" in generic_test
-          print("interface IRQ/MTU/MAC/ifconfig/VLAN/bridge/IPv4 lookup errno cleanup: PASS")
+          mtu_body = function_body(source, "get_interface_mtu(const char *ifname)")
+          assert "int sockfd, saved_errno = 0;" in mtu_body
+          mtu_copy = mtu_body.index("if (copy_ifname(")
+          mtu_save = mtu_body.index(
+              "saved_errno = errno > 0 ? errno : EIO;", mtu_copy)
+          mtu_close = mtu_body.index("close(sockfd);", mtu_copy)
+          mtu_restore = mtu_body.index(
+              "errno = netutils_errno_after_close(-1, saved_errno);",
+              mtu_close)
+          assert mtu_save < mtu_close < mtu_restore
+          assert "return INADDR_ANY;" in mtu_body
+          assert "errno = EINVAL;" not in mtu_body
+          print("interface IRQ/MTU/MAC/ifconfig/VLAN/bridge/IPv4/MTU lookup errno cleanup: PASS")
           PY

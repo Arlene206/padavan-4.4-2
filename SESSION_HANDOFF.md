@@ -2,34 +2,34 @@
 
 ## Current repository state
 
-- Main parent before the IPv4 address-lookup errno slice: `d9b0cd4721f69c4d13ad7bc83afa335e4301cfbe`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched/read-only. All work stays on main: one atomic complete-tree commit per logical slice, followed by non-forced expected-parent CAS. No branches, PRs or force-push.
-- Exact push validation on parent `d9b0cd4721f69c4d13ad7bc83afa335e4301cfbe` passed: Process inventory/lifecycle #47582640084, MiniUPnP select-FD #47582640076, MiniUPnP NFQUEUE SSDP framing #47582640114, 802.1x signal/descriptor safety #47582640108, MiniUPnP UDP receive framing #47582640085, and AI handoff docs #47582640110.
-- SSHD checker/source slice is closed for host/source validation: SSHD #47582524459 passed on `95af78c`; exact Process lifecycle #47582640084 passed on `d9b0cd`. XY-C1 #47582411534 for SSHD product source `33efe93ce4835ff64a126f3cbc89ab7ce91495fd` was still IN_PROGRESS at last poll.
-- Latest confirmed XY-C1 L3 result is #47581713569 on production SHA `9588b5351d808d41b33c4413066a32102b43041e`: Build, TRX verification and artifact upload all PASS. That evidence does not cover subsequent product-source changes. Physical-router L4 remains NOT VERIFIED.
+- Main parent before the legacy MTU lookup errno slice: `cefdf09cd434c2065fd9d647128bfc18fbbd072a`. The prior IPv4 address-lookup fix is committed as `cefdf09cd434c2065fd9d647128bfc18fbbd072a`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched/read-only. All work is main-only, one complete-tree atomic commit per logical slice, non-forced expected-parent CAS; no branches, PRs or force-push.
+- On `cefdf09`, workflow-size guard #47583552374 PASS. Interface errno #47583552312 had its job running; XY-C1 #47583552232 and several independent regressions were queued/in progress at last poll. The exact-head push set contained 19 runs.
+- The older SSHD checker/source validation remains closed: SSHD #47582524459 passed on `95af78c`; Process lifecycle #47582640084 passed on `d9b0cd`. XY-C1 #47582411534 on `33efe93` was still IN_PROGRESS at last poll.
+- Latest confirmed XY-C1 L3 result remains #47581713569 on product source `9588b5351d808d41b33c4413066a32102b43041e`, with Build, TRX and artifact all PASS. It does not cover later product sources. Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-- Source defect: `get_interface_addr4()` handled `copy_ifname()` failure by closing the socket and then forcing `errno = EINVAL`. This discarded specific errors such as `ENAMETOOLONG`, and performed cleanup before preserving the primary error.
-- The implementation now saves the original errno with an `EIO` fallback, closes the socket, and restores the primary error through `netutils_errno_after_close()`. The public `INADDR_ANY` sentinel and successful behavior remain unchanged.
-- The same atomic slice extends `netutils_errno_cleanup_policy.c` with an `ENAMETOOLONG` preservation case and the interface errno workflow with production ordering assertions. Commit creation and exact-head validation are the next steps.
+- Follow-up source defect: `get_interface_mtu()` returned its legacy `INADDR_ANY` sentinel after `copy_ifname()` failure but did not preserve the specific errno across `close(sockfd)`. This allowed descriptor cleanup to overwrite the interface-name error.
+- The change saves errno (using `EIO` only if unset), closes the descriptor, then restores the saved error with `netutils_errno_after_close()`. It deliberately retains the existing 1500-byte ioctl-failure fallback and sentinel ABI.
+- The focused interface errno workflow now statically checks both the previous IPv4 address getter and this legacy MTU getter. Commit creation and exact-head Actions remain the next steps.
 
 ## Exact-head verification
 
-- The interface IRQ/errno workflow must compile and run all GNU89/ASan/UBSan policy regressions and pass the updated production source-order contract on the exact commit.
-- The XY-C1 workflow must run on the exact same product-source SHA; L3 requires its production-input detector, firmware build, TRX verification and artifact upload all to PASS.
-- Also inspect exact-head AI handoff documentation, workflow-size, Process inventory and any other affected Actions. Do not treat host-only validation as MIPS firmware proof.
+- Inspect the interface errno workflow's GNU89/ASan/UBSan runs and both production source-order assertions on the exact new SHA.
+- Inspect exact XY-C1; L3 requires production-input detection, firmware Build, TRX verification and artifact upload all PASS on that same SHA.
+- Inspect workflow-size, Process inventory, WAN route, NVRAM and other affected exact-head Actions. Pending work is not a pass; use the logs and repair concrete failures.
 
 ## Verification boundary
 
-The checked policy helper test validates errno precedence, and the source contract verifies the production save → close → restore sequence. This does not establish router runtime behavior. Preserve the existing API sentinel/ABI and do not claim hardware L4 without a physical-router test.
+The existing policy executable tests errno precedence; the source contract pins production save → close → restore ordering. This proves host policy/source invariants only, not physical router behavior. Preserve the legacy MTU return fallback and do not claim hardware L4 without device testing.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and verify the new commit SHA before interpreting any Actions.
-2. Inspect the exact-head interface errno and XY-C1 runs; if any step fails, read its job log and correct the first concrete failure without weakening the behavior contract.
-3. Confirm firmware Build, TRX and artifact states separately; retain NOT VERIFIED for any missing gate.
-4. Continue another independent P1 stability/security slice from the whole-repository ledger.
+1. Fetch live `main` and verify the exact new commit SHA.
+2. Inspect the exact-head interface errno and XY-C1 workflow runs and read logs for any failures.
+3. Confirm Build, TRX and artifact outcomes independently; retain NOT VERIFIED if any gate is missing.
+4. Continue an independent P1 stability/security task from the repository ledger.
 
 ## Cross-session execution mandate
 

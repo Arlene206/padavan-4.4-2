@@ -732,7 +732,7 @@ get_interface_irq(const char *ifname)
 int
 get_interface_mtu(const char *ifname)
 {
-	int sockfd;
+	int sockfd, saved_errno = 0;
 	struct ifreq ifr;
 	int imtu = 1500;
 
@@ -741,7 +741,9 @@ get_interface_mtu(const char *ifname)
 
 	memset(&ifr, 0, sizeof(ifr));
 	if (copy_ifname(ifr.ifr_name, sizeof(ifr.ifr_name), ifname) < 0) {
+		saved_errno = errno > 0 ? errno : EIO;
 		close(sockfd);
+		errno = netutils_errno_after_close(-1, saved_errno);
 		return INADDR_ANY;
 	}
 
