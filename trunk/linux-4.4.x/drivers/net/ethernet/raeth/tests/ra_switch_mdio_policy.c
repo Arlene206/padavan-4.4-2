@@ -130,8 +130,11 @@ test_phy_identity_rejects_invalid_ge_and_callbacks(void)
 		3U, 4U, 9U, 1U, 2U,
 		fake_phy_identity_read, &fake, &matches) == -EINVAL);
 	assert(fake.calls == 0U);
+	matches = 1;
 	assert(ra_switch_mdio_match_phy_id(
 		1U, 4U, 9U, 1U, 2U, NULL, &fake, &matches) == -EINVAL);
+	assert(matches == 0 && fake.calls == 0U);
+	matches = 1;
 	assert(ra_switch_mdio_match_phy_id(
 		1U, 4U, 9U, 1U, 2U,
 		fake_phy_identity_read, &fake, NULL) == -EINVAL);

@@ -164,9 +164,11 @@ ra_switch_mdio_match_phy_id(unsigned int ge,
 	unsigned int phy_address, phy_id0, phy_id1;
 	int status;
 
-	if (!read || !matches)
+	if (!matches)
 		return -EINVAL;
 	*matches = 0;
+	if (!read)
+		return -EINVAL;
 	if (ge == 1U)
 		phy_address = ge1_phy_address;
 	else if (ge == 2U)

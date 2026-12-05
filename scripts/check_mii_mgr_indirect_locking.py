@@ -171,6 +171,9 @@ assert "else if (ge == 2U)" in IDENTITY_POLICY
 assert "ra_switch_mdio_read_checked(" in IDENTITY_POLICY
 assert "phy_address, 2U" in IDENTITY_POLICY and "phy_address, 3U" in IDENTITY_POLICY
 assert "*matches = 0" in IDENTITY_POLICY
+assert "if (!matches)" in IDENTITY_POLICY
+assert "if (!read)" in IDENTITY_POLICY
+assert IDENTITY_POLICY.index("if (!matches)") < IDENTITY_POLICY.index("*matches = 0") < IDENTITY_POLICY.index("if (!read)")
 assert "expected_id0 && phy_id1 == expected_id1" in IDENTITY_POLICY
 assert "mac_to_gigaphy_mode_addr" in MARVELL_DETECTOR
 assert "mac_to_gigaphy_mode_addr2" in MARVELL_DETECTOR
