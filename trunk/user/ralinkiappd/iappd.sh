@@ -470,7 +470,7 @@ iappd_lifecycle_lock_acquire() {
   while [ "$attempts" -lt 2 ]; do
     attempts=$((attempts + 1))
     if mkdir "$iappd_lifecycle_lock_path" 2>/dev/null; then
-      if (umask 077; printf '%s\n' "$" > "$iappd_lifecycle_lock_path/pid"); then
+      if (umask 077; printf '%s\n' "$$" > "$iappd_lifecycle_lock_path/pid"); then
         iappd_lifecycle_lock_owned=1
         return 0
       fi
@@ -534,7 +534,7 @@ iappd_lifecycle_lock_release() {
     return 1
   fi
   if ! IFS= read -r lock_owner < "$iappd_lifecycle_lock_path/pid" ||
-     [ "$lock_owner" != "$" ]; then
+     [ "$lock_owner" != "$$" ]; then
     iappd_lifecycle_lock_owned=0
     log_iapp "lifecycle lock ownership changed before release"
     return 1

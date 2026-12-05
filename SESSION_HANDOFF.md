@@ -1,31 +1,33 @@
-# Current handoff — 2026-12-05 UTC (IAPP lock owner-token correction)
+# Current handoff — 2026-12-05 UTC (IAPP lock PID token and validation)
 
 ## Repository state
 
-- Repository Arlene206/padavan-4.4-2; main parent before this fix: 7b63584964a50371d9a012a82b150069797b0478.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807, unchanged.
-- Startup recovery is complete. No local checkout/compiler; Git trees and exact-SHA Actions are used.
+- Repository Arlene206/padavan-4.4-2; main parent before this correction: 295b706c5020c9875402e8d683566296badc1ecd.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged and read-only.
+- Startup recovery complete. No local checkout/compiler; use Git data commits and exact-SHA Actions.
 
-## Current IAPP lock work
+## IAPP lifecycle locking
 
-- 7b635849 introduced serialization of start/stop/restart and tests for active/stale/malformed locks. Its first post-commit source inspection found the lock owner writer and release comparison had a single literal dollar, not the shell PID token. THIS commit corrects both to the runtime shell PID. Re-run exact Process/IAPP lifecycle workflow; do not count 7b635849 as validated.
-- The lock is fail-closed on active, malformed, incomplete, or symlinked owners. Stale PID cleanup is allowed only when kill -0 confirms the owner is absent. Read-only test remains unlocked.
+- 7b635849 added atomic serialization for start/stop/restart and tests. Exact IAPP run #47525119076 failed only in the new stale-lock test, before later cases: it detected that the created owner file did not contain the current process PID. The optional IAPP event-log MIPS compile job #145689854991 completed SUCCESS.
+- 295b706 was intended to correct the PID token but post-commit inspection showed the replacement-string handling still collapsed it to one dollar. THIS commit corrects both owner write and release comparison to retain literal shell $$; inspect the fetched source and exact IAPP test output.
+- Lock semantics: active/malformed/incomplete/symlinked locks fail closed; stale owner reclaim is attempted only after kill -0 says its PID is absent; read-only test command is not locked. Current IAPP run has not yet passed.
 
-## Completed process errno work
+## Process errno work already validated
 
-- e373158c → e1c1ccc6 → 72b80552 → 19ed8a0 → db523e4 propagated precise procfs/PID-file identity errors through scan, revalidation, lifecycle policy and caller adapters. Exact db523e4 Process #47523986214, Inventory #47523986339 and its related NVRAM/HTTPD/AI/802.1x/MiniUPnP/AP-router/LLTD/watchdog checks passed.
-- XY-C1 #47523768141 on 19ed8a0 later completed SUCCESS. Product inputs were unchanged in db523e4, so this verifies the product tree through db523e4; current IAPP change is shell-only. Confirm a fresh exact-head XY run if it is triggered.
+- The process errno propagation chain across e373158c, e1c1ccc6, 72b80552, 19ed8a0 and db523e4 is complete.
+- Exact db523e4 Process #47523986214 and Inventory #47523986339, NVRAM #47523986392, AI #47523986211, HTTPD auth #47523986201, select #47523986289, AP/router #47523986318, NFQUEUE #47523986220, UDP #47523986217, LLTD #47523986209, 802.1x #47523986221 and watchdog #47523986247 all SUCCESS.
+- XY-C1 #47523768141 on 19ed8a0 eventually completed SUCCESS; db523e4 changes only tests/docs, so it covers the same product source through db523e4. Physical-router L4 remains NOT VERIFIED.
 
 ## Next task
 
-1. Inspect exact-head IAPP, Process, and XY Actions.
-2. Fix any test/source issue using exact job logs; pending is not PASS.
-3. Continue with one distinct caller-backed service lifecycle defect after lock is validated.
+1. Verify source contains exact shell PID token in the two lock sites.
+2. Inspect exact-head IAPP regression and XY-C1 job statuses; repair any real failure from logs.
+3. Continue service-lifecycle work only after this lock regression is PASS.
 
 ## Rules
 
-- Atomic main-only commits: full blobs → one tree → one commit → force:false + expected_sha update. No feature branches, PRs, force pushes, or backup modifications.
-- Host/Actions tests are not physical-router L4. L4 remains NOT VERIFIED.
+- Atomic main-only: complete blobs → one tree → one commit → update main with force:false and expected_sha. Never force push, PR, feature branch, or modify backup.
+- Pending is not PASS; host Actions do not prove physical-router L4.
 
 ---
 # Cross-session execution mandate

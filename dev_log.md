@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Preserve shell PID token in IAPP lock owner records
+
+- Exact IAPP lifecycle run #47525119076 on 7b635849 failed in the new stale-lock regression: the writer stored a literal dollar and the recovery test could not observe the current process PID. Post-commit source inspection found the preceding attempted correction had repeated the same replacement-token escaping issue. This commit now writes and compares the exact shell PID token; verify the new exact-head IAPP run.
+- The optional IAPP event-log MIPS compile in the same failed run succeeded; the lifecycle shell test is the failing component.
+
+---
+
 ## 2026-12-05 UTC — Correct IAPP lock owner PID expansion
 
 - Post-commit inspection of the published shell source caught a literal-expansion defect in the lock helper: the owner write and release comparison contained a single dollar rather than the shell's current PID token. This would make the lock refuse release after the action. Correct both sites to use the runtime PID, then re-run the IAPP shell regression on the new exact SHA.
