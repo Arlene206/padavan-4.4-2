@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Re-run PID 1 mdev suite on fixed firmware dependency trigger
+
+- The exact-head mdev run on `06d9420652c7cbe5063189ff50392dd0a6896047` passed its new multi-digit device regex sanitizer test, then stopped at the XY-C1 dependency trigger contract because the newly included `init_mdev_device_regex_policy.h` was absent from the firmware workflow paths.
+- Commit `50a61b60...` added that header to the XY-C1 push filter. The mdev security workflow was updated to run its mdev config publication regression with both ASan and UBSan failure checks, which also re-triggers the complete PID 1 mdev suite on the fixed trigger graph.
+- Recheck the exact-head mdev contract and XY-C1 Build/TRX/artifact. No hardware USB validation is claimed.
+
 ## 2026-12-05 UTC — Trigger XY-C1 for PID 1 mdev regex dependency
 
 - The first exact-head PID 1 mdev security run on `06d9420652c7cbe5063189ff50392dd0a6896047` passed the new POSIX-ERE GNU89/ASan/UBSan regression but failed the boot-source contract: `scripts/check_dev_init_boot.py` found that XY-C1 push paths did not include the newly added direct `init.c` dependency `init_mdev_device_regex_policy.h`.

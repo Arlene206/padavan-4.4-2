@@ -69,7 +69,7 @@ jobs:
             -fsanitize=address,undefined -fno-omit-frame-pointer \
             trunk/user/rc/src/tests/init_mdev_config_file.c \
             -o /tmp/init_mdev_config_file
-          ASAN_OPTIONS=detect_leaks=1 /tmp/init_mdev_config_file
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/init_mdev_config_file
 
       - name: Build and run multi-digit mdev device regex regression
         run: |
