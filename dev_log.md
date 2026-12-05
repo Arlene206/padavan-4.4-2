@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Reject embedded NUL in sysfs counter streams
+
+- The bounded WAN sysfs counter reader used `fgets()` and then parsed a C string. A record such as the bytes `123\\0garbage\\n` is read in full, but string parsing stops at the embedded NUL; the subsequent EOF check then sees no unread bytes and incorrectly accepts the prefix as counter 123.
+- Replaced the line read with a bounded raw-byte read, explicit embedded-NUL rejection, and a framing check that permits at most one final newline. The output remains zero on every failure; overlong records fail with `EOVERFLOW`.
+- Added binary fixtures for NUL before trailing data and NUL after the newline, plus trailing-record and capacity regressions. The GNU89/Werror ASan/UBSan host probe for the revised reader passed before commit; the WAN counter workflow source contract now requires the raw-byte and binary regression checks.
+- XY-C1 already tracks both `net_ifstats_policy.h` and its test, so the production integration build will retrigger for this change.
+
 ## 2026-12-05 UTC — Clear stale hardware-address results on query failure
 
 - `get_interface_hwaddr_status()` validated the interface name before clearing a valid output buffer. A NULL or empty interface therefore returned EINVAL while leaving stale MAC bytes visible. The legacy `get_interface_hwaddr()` duplicated the ioctl path and likewise left its output untouched on socket, name-copy or ioctl failures.

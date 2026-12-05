@@ -91,11 +91,14 @@ jobs:
           assert 'fopen(cnt_path, "r")' in netutils
           assert "net_ifstats_read_counter_stream(fp, cnt_val64)" in netutils
           assert "net_ifstats_read_counter_stream(FILE *stream, uint64_t *value)" in policy
-          assert "trailing = fgetc(stream)" in policy
+          assert "length = fread(buffer, 1, sizeof(buffer), stream)" in policy
+          assert r"memchr(buffer, '\0', length)" in policy
+          assert "newline != buffer + length - 1" in policy
           assert "net_ifstats_parse_counter(buffer, value)" in policy
+          assert "expect_counter_stream_data" in tests
           assert "test_counter_stream_framing" in tests
-          assert '"123\\n456\\n"' in tests
-          assert '"18446744073709551615           X"' in tests
+          assert "embedded_nul" in tests
+          assert "nul_after_newline" in tests
           assert "fclose(fp)" in netutils
           assert "net_ifstats_pair_result(" in netutils
           assert netutils.count('get_ifstats_counter_status(ifname, "rx_bytes"') == 2  # checked pair + legacy scalar wrapper

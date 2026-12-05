@@ -116,15 +116,17 @@ net_ifstats_parse_counter(const char *text, uint64_t *value)
 }
 
 /*
- * Read and parse exactly one sysfs counter record. fgets() alone only reads
- * through the first newline (or fills its buffer), so the parser must verify
- * that no unread bytes remain before publishing a value.
+ * Read and parse exactly one bounded sysfs counter record. Read raw bytes
+ * rather than using fgets(): an embedded NUL would otherwise truncate the
+ * C string and allow a valid numeric prefix to hide trailing data.
  */
 static inline int
 net_ifstats_read_counter_stream(FILE *stream, uint64_t *value)
 {
 	char buffer[32];
-	int status, trailing;
+	size_t length;
+	int status;
+	char *newline;
 
 	if (value == NULL)
 		return EINVAL;
@@ -133,19 +135,22 @@ net_ifstats_read_counter_stream(FILE *stream, uint64_t *value)
 		return EINVAL;
 
 	errno = 0;
-	if (fgets(buffer, sizeof(buffer), stream) == NULL)
-		return ferror(stream) ? (errno > 0 ? errno : EIO) : EIO;
+	length = fread(buffer, 1, sizeof(buffer), stream);
+	if (ferror(stream))
+		return errno > 0 ? errno : EIO;
+	if (length == 0)
+		return EIO;
+	if (memchr(buffer, '\0', length) != NULL)
+		return EINVAL;
+	if (length == sizeof(buffer))
+		return EOVERFLOW;
+
+	buffer[length] = '\0';
+	newline = memchr(buffer, '\n', length);
+	if (newline != NULL && newline != buffer + length - 1)
+		return EINVAL;
 
 	status = net_ifstats_parse_counter(buffer, value);
-	if (status != 0)
-		return status;
-
-	errno = 0;
-	trailing = fgetc(stream);
-	if (trailing != EOF)
-		status = EINVAL;
-	else if (ferror(stream))
-		status = errno > 0 ? errno : EIO;
 	if (status != 0)
 		*value = 0;
 	return status;

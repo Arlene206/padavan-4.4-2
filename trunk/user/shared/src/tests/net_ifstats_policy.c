@@ -23,17 +23,16 @@ expect_bad_counter(const char *text, int expected)
 }
 
 static void
-expect_counter_stream(const char *text, int expected_status,
-		      uint64_t expected_value)
+expect_counter_stream_data(const void *data, size_t length,
+			   int expected_status, uint64_t expected_value)
 {
 	FILE *stream;
 	uint64_t value = 99;
-	size_t length = text ? strlen(text) : 0;
 
 	stream = tmpfile();
 	assert(stream != NULL);
 	if (length != 0)
-		assert(fwrite(text, 1, length, stream) == length);
+		assert(data != NULL && fwrite(data, 1, length, stream) == length);
 	assert(fflush(stream) == 0);
 	rewind(stream);
 	assert(net_ifstats_read_counter_stream(stream, &value) == expected_status);
@@ -45,15 +44,35 @@ expect_counter_stream(const char *text, int expected_status,
 }
 
 static void
+expect_counter_stream(const char *text, int expected_status,
+		      uint64_t expected_value)
+{
+	size_t length = text ? strlen(text) : 0;
+
+	expect_counter_stream_data(text, length, expected_status, expected_value);
+}
+
+static void
 test_counter_stream_framing(void)
 {
+	static const unsigned char embedded_nul[] = {
+		'1', '2', '3', '\0', '4', '5', '6', '\n'
+	};
+	static const unsigned char nul_after_newline[] = {
+		'1', '2', '3', '\n', '\0'
+	};
+
 	expect_counter_stream("123\n", 0, 123U);
 	expect_counter_stream("123", 0, 123U);
 	expect_counter_stream("18446744073709551615\n", 0, UINT64_MAX);
-	/* A second line must not be hidden by fgets() stopping at the first. */
+	/* A second line or any bytes after the first newline are invalid. */
 	expect_counter_stream("123\n456\n", EINVAL, 0);
-	/* A full input buffer ending in whitespace must still inspect the tail. */
-	expect_counter_stream("18446744073709551615           X", EINVAL, 0);
+	expect_counter_stream("123\n ", EINVAL, 0);
+	/* Embedded NUL must not hide a valid numeric prefix from the parser. */
+	expect_counter_stream_data(embedded_nul, sizeof(embedded_nul), EINVAL, 0);
+	expect_counter_stream_data(nul_after_newline, sizeof(nul_after_newline), EINVAL, 0);
+	/* A full input buffer is rejected instead of accepting a truncated prefix. */
+	expect_counter_stream("12345678901234567890123456789012", EOVERFLOW, 0);
 	expect_counter_stream("", EIO, 0);
 }
 
