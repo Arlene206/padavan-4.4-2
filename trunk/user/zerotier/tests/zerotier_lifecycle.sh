@@ -791,7 +791,7 @@ for TEST_EXEC_MODE in executable argv executable-same-argv; do
 			[ ! -f "$TEST_TR_COUNT" ] || zt_test_tr_count=$(cat "$TEST_TR_COUNT")
 			zt_test_tr_count=$((zt_test_tr_count + 1))
 			printf '%s\n' "$zt_test_tr_count" > "$TEST_TR_COUNT"
-			if [ "$zt_test_tr_count" -eq 2 ]; then
+			if [ "$zt_test_tr_count" -eq 4 ]; then
 				ln -sfn "$TEST_TMP/reexec-process" "$ZT_PROC_ROOT/4321/exe"
 				: > "$TEST_FINAL_EXE_MUTATION"
 			fi

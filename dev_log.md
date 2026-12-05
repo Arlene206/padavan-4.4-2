@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Move ZeroTier execve mutation into second matcher; satisfy handoff contract
+
+- Exact `325fe3593d3cfbba94124ff0b0d327215698adbd`: IPv6 service-type #47580919993 PASS, Process inventory #47580919958 PASS and WAN route #47580919941 PASS. ZeroTier #47580919943 failed because the same-argv executable-only mutation occurred on NUL-to-newline translation call 2, in the first inventory, before the intended signal-time marker (the log showed the two earlier argv/executable mutation cases pass). The fixture now injects on translation call 4: second matcher, final argv snapshot, immediately before final executable recheck. No product source changed.
+- AI handoff docs #47580919987 failed because `SESSION_HANDOFF.md` omitted the exact required sentence `The checkpoint is mandatory; a document edit is conditional.`; restored it and kept the checkpoint mandatory/no-op-edit conditional.
+- Exact `325fe3` XY-C1 #47580920005 was IN_PROGRESS; no L3/L4 claim.
+- The next source task is a confirmed AliyunDrive inventory validation gap: both procfs-only and successful-pidof paths perform final executable validation after the last generation/owner observations, then publish without repeating generation+UID checks. Add post-exe checks and race fixtures for each path; preserve UNKNOWN behavior.
+---
 ## 2026-12-05 UTC — Correct IPv6 cleanup matcher and ZeroTier execve race fixture
 
 - ZeroTier lifecycle #47580448425 (`8dd74d121c36492afe8aec37a1f618d4d4fe7f79`) and #47580479118 (`d11fa45513f3cc34db42f1bf3b1f0591678be003`) failed at an over-broad executable-readlink count. When argv changes, the final cmdline comparison rejects the process before the final exe readlink (3 observations); the same-argv executable-only case reaches the final exe probe (4 observations). The fixture now asserts the correct count per mode and retains mutation-marker checks. Production shell logic is unchanged.
