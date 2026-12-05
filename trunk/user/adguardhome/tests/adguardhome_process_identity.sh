@@ -98,6 +98,8 @@ fi
 [ "$status" -eq 1 ] || fail "execve race returned $status instead of identity mismatch status 1"
 [ "$(cat "$ADG_TEST_EXE_LOOKUP_COUNT")" -eq 2 ] || fail "final executable recheck did not run"
 echo "AdGuardHome rechecks executable path after argv validation to reject execve races: PASS"
+[ "$(cat "$ADG_PROC_ROOT/123/stat" | awk '{print $NF}')" = 92 ] ||
+  fail "execve-race start_time fixture was not installed"
 ADG_TEST_EXEC_CHANGE_AFTER_FIRST=0
 write_stat 123 91
 export ADG_TEST_EXEC_CHANGE_AFTER_FIRST
@@ -130,7 +132,7 @@ adg_lifecycle_locked_action() { [ "$1" = start ]; }
   [ "$missing_flock_status" -eq 127 ] || fail "missing flock status changed to $missing_flock_status"
   if ( : >&9 ) 2>/dev/null; then fail "FD 9 leaked after missing flock"; fi
 )
-[ "$(cat "$ADG_PROC_ROOT/123/stat" | awk '{print $NF}')" = 92 ] ||
-  fail "execve-race start_time fixture was not preserved"
+[ "$(cat "$ADG_PROC_ROOT/123/stat" | awk '{print $NF}')" = 91 ] ||
+  fail "restored PID-reuse start_time fixture was not preserved"
 
 echo "AdGuardHome start_time is sampled before and after executable/argv validation: PASS"

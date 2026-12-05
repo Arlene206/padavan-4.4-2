@@ -1,7 +1,7 @@
-## 2026-12-05 UTC — Correct AdGuardHome identity race fixture assertions
+## 2026-12-05 UTC — Isolate AdGuardHome PID-reuse and execve fixture assertions
 
-- Exact run #47562591036 on source 01edd1b917e20c8566f1e7b166c9375b69ee940c passed shell syntax and the new executable recheck assertion, then failed only at the final fixture assertion: the earlier PID-reuse injection correctly wrote start_time 91, but the later independent execve-race case intentionally replaced that fixture with start_time 92.
-- Moved the 91 assertion next to the PID-reuse injection and changed the final assertion to verify the later 92 fixture. No production behavior changed; rerun the process-lifecycle/AdGuardHome regression on the resulting exact SHA.
+- On exact SHA ea822b0f36add928a606ef8f37ec5732ee0067f1, run #47562857994 passed shell syntax and the new executable-path recheck, but the final fixture check failed because a concurrent test-only commit restores PID-reuse start_time 91 after the execve case; the intended execve fixture is 92 only during that case.
+- Assert 92 immediately after the execve injection, then assert 91 after the explicit restoration at the end. Keep both race scenarios isolated; production source is unchanged. Exact rerun required.
 
 ## 2026-12-05 UTC — Restore AdGuardHome PID-reuse fixture after execve regression
 
