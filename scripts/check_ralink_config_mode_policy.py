@@ -562,7 +562,17 @@ def main() -> None:
     assert "nvram_wlan_get" not in ssid_output
     assert "test_ssid_snapshot_value_is_bounded_and_line_safe" in test
 
-    assert "ralink_config_line_value_status(snapshot->radius_ipaddr,15U)" in auth_snapshot_compact
+    assert "ralink_config_radius_ipaddr_normalize(snapshot->radius_ipaddr,sizeof(snapshot->radius_ipaddr))" in auth_snapshot_compact
+    assert "ralink_config_radius_ipaddr_normalize" in policy
+    assert "test_radius_ipaddr_normalize_matches_ui_ipv4_rules" in test
+    ipv4_parser = function_body(general_js, "function parse_ipv4_addr(")
+    ipv4_validator = function_body(general_js, "function validate_ipaddr_final(")
+    assert r"var re = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/" in ipv4_parser
+    assert "ip4[0] < 256 && ip4[1] < 256 && ip4[2] < 256 && ip4[3] < 256" in ipv4_parser
+    assert "v == 'radius_ipaddr'" in ipv4_validator
+    assert "ip4[0] == 255 || ip4[0] == 0 || ip4[0] == 224" in ipv4_validator
+    assert "validate_ipaddr_final(document.form.wl_radius_ipaddr, 'radius_ipaddr')" in radius_5g_asp
+    assert "validate_ipaddr_final(document.form.rt_radius_ipaddr, 'radius_ipaddr')" in radius_2g_asp
     assert "ralink_config_radius_port_status(snapshot->radius_port)" in auth_snapshot_compact
     assert "ralink_config_radius_key_status(snapshot->radius_key)" in auth_snapshot_compact
     assert "ralink_config_radius_key_status" in policy

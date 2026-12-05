@@ -1514,8 +1514,8 @@ ralink_config_auth_snapshot_status(int is_aband,
 			&transaction, is_aband ? "wl_radius_ipaddr" : "rt_radius_ipaddr",
 			snapshot->radius_ipaddr, sizeof(snapshot->radius_ipaddr));
 	if (status == 0)
-		status = ralink_config_line_value_status(
-			snapshot->radius_ipaddr, 15U);
+		status = ralink_config_radius_ipaddr_normalize(
+			snapshot->radius_ipaddr, sizeof(snapshot->radius_ipaddr));
 	if (status == 0)
 		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_radius_port" : "rt_radius_port",

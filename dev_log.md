@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Validate and canonicalize RADIUS server IPv4 addresses
+
+- Both security pages run `validate_ipaddr_final(..., 'radius_ipaddr')`: an empty address is allowed; otherwise the UI requires exactly four decimal octets in 0..255 and rejects first octet 0, 224 or 255. The snapshot only checked line safety and 15-byte length, allowing malformed or forbidden address strings to reach `RADIUS_Server`.
+- Added backend IPv4 parsing with the same UI restrictions and canonical decimal output, preserving valid loopback/private addresses and optional empty values while normalizing legacy leading zeroes. Added regressions for octet/range, syntax, forbidden first octets and canonicalization.
+- Extended the integration checker to pin the real JavaScript parser and both band-specific page calls. Exact-head Ralink validation is pending; hardware/router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Fix adjacent C hex escape in SSID regression
 
 - Exact Ralink run #47500020787 on `c849614aa1529b81cdab6cfa21014142f28e0f11` compiled the config-publication regression, then failed compiling the new SSID-policy test because the trailing `B` was consumed as part of the preceding `\\x80` hexadecimal escape.

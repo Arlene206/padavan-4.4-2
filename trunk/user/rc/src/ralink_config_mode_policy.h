@@ -754,6 +754,83 @@ ralink_config_radius_port_status(int port)
     return 0;
 }
 
+#define RALINK_CONFIG_IPV4_TEXT_SIZE 16U
+
+/*
+ * Mirror parse_ipv4_addr()/validate_ipaddr_final(..., "radius_ipaddr"):
+ * an empty value is allowed; otherwise four decimal octets must be in
+ * 0..255, with first octet 0, 224 and 255 rejected by the UI. The browser
+ * canonicalizes decimal octets before submit, so normalize legacy leading
+ * zeroes here before publishing RADIUS_Server.
+ */
+static inline int
+ralink_config_radius_ipaddr_normalize(char *value, size_t value_size)
+{
+    unsigned int octets[4], octet, digit;
+    size_t length, offset = 0, output = 0, i;
+    char normalized[RALINK_CONFIG_IPV4_TEXT_SIZE];
+    int status;
+
+    if (!value || value_size < RALINK_CONFIG_IPV4_TEXT_SIZE)
+        return EINVAL;
+
+    status = ralink_config_line_value_status(value, 15U);
+    if (status != 0)
+        return status;
+
+    length = strlen(value);
+    if (length == 0U)
+        return 0;
+
+    for (i = 0; i < 4U; ++i) {
+        if (offset >= length || value[offset] < '0' || value[offset] > '9')
+            return EINVAL;
+
+        octet = 0;
+        do {
+            digit = (unsigned int)(value[offset] - '0');
+            if (octet > 25U || (octet == 25U && digit > 5U))
+                return EINVAL;
+            octet = octet * 10U + digit;
+            ++offset;
+        } while (offset < length &&
+                 value[offset] >= '0' && value[offset] <= '9');
+
+        octets[i] = octet;
+        if (i != 3U) {
+            if (offset >= length || value[offset] != '.')
+                return EINVAL;
+            ++offset;
+        }
+    }
+
+    if (offset != length || octets[0] == 0U ||
+        octets[0] == 224U || octets[0] == 255U)
+        return EINVAL;
+
+    for (i = 0; i < 4U; ++i) {
+        if (i != 0U)
+            normalized[output++] = '.';
+        if (octets[i] >= 100U) {
+            normalized[output++] = (char)('0' + octets[i] / 100U);
+            octets[i] %= 100U;
+            normalized[output++] = (char)('0' + octets[i] / 10U);
+            normalized[output++] = (char)('0' + octets[i] % 10U);
+        } else if (octets[i] >= 10U) {
+            normalized[output++] = (char)('0' + octets[i] / 10U);
+            normalized[output++] = (char)('0' + octets[i] % 10U);
+        } else {
+            normalized[output++] = (char)('0' + octets[i]);
+        }
+    }
+    normalized[output] = '\0';
+
+    if (output + 1U > value_size)
+        return ENOSPC;
+    memcpy(value, normalized, output + 1U);
+    return 0;
+}
+
 /*
  * The 2.4/5 GHz RADIUS pages validate the shared secret with validate_string:
  * printable ASCII only and no leading double quote, with a 64-byte HTML limit.

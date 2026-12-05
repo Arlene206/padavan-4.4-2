@@ -441,6 +441,52 @@ test_ssid_character_policy_matches_browser_ascii_and_cjk_allowlist(void)
 }
 
 static int
+test_radius_ipaddr_normalize_matches_ui_ipv4_rules(void)
+{
+    char address[RALINK_CONFIG_IPV4_TEXT_SIZE] = "";
+    char leading_zeroes[] = "001.002.003.004";
+    char loopback[] = "127.0.0.1";
+    char all_zero[] = "0.1.2.3";
+    char first_octet_zero[] = "000.1.2.3";
+    char multicast[] = "224.0.0.1";
+    char broadcast[] = "255.255.255.255";
+    char octet_overflow[] = "192.168.1.256";
+    char missing_octet[] = "192.168.1";
+    char extra_octet[] = "192.168.1.1.1";
+    char nondigit[] = "192.168.x.1";
+    char leading_space[] = " 192.168.1.1";
+    char too_long[] = "192.168.001.0001";
+    char newline[] = "192.168.1.1\n";
+
+    CHECK(ralink_config_radius_ipaddr_normalize(NULL, sizeof(address)) == EINVAL);
+    CHECK(ralink_config_radius_ipaddr_normalize(address, sizeof(address)) == 0);
+    CHECK(address[0] == '\0');
+
+    strcpy(address, "192.168.1.1");
+    CHECK(ralink_config_radius_ipaddr_normalize(address, sizeof(address)) == 0);
+    CHECK(strcmp(address, "192.168.1.1") == 0);
+
+    CHECK(ralink_config_radius_ipaddr_normalize(loopback, sizeof(loopback)) == 0);
+    CHECK(strcmp(loopback, "127.0.0.1") == 0);
+    CHECK(ralink_config_radius_ipaddr_normalize(leading_zeroes, sizeof(leading_zeroes)) == 0);
+    CHECK(strcmp(leading_zeroes, "1.2.3.4") == 0);
+
+    CHECK(ralink_config_radius_ipaddr_normalize(all_zero, sizeof(all_zero)) == EINVAL);
+    CHECK(ralink_config_radius_ipaddr_normalize(first_octet_zero, sizeof(first_octet_zero)) == EINVAL);
+    CHECK(ralink_config_radius_ipaddr_normalize(multicast, sizeof(multicast)) == EINVAL);
+    CHECK(ralink_config_radius_ipaddr_normalize(broadcast, sizeof(broadcast)) == EINVAL);
+    CHECK(ralink_config_radius_ipaddr_normalize(octet_overflow, sizeof(octet_overflow)) == EINVAL);
+    CHECK(ralink_config_radius_ipaddr_normalize(missing_octet, sizeof(missing_octet)) == EINVAL);
+    CHECK(ralink_config_radius_ipaddr_normalize(extra_octet, sizeof(extra_octet)) == EINVAL);
+    CHECK(ralink_config_radius_ipaddr_normalize(nondigit, sizeof(nondigit)) == EINVAL);
+    CHECK(ralink_config_radius_ipaddr_normalize(leading_space, sizeof(leading_space)) == EINVAL);
+    CHECK(ralink_config_radius_ipaddr_normalize(too_long, sizeof(too_long)) == ENAMETOOLONG);
+    CHECK(ralink_config_radius_ipaddr_normalize(newline, sizeof(newline)) == EINVAL);
+    CHECK(ralink_config_radius_ipaddr_normalize(address, 8U) == EINVAL);
+    return 0;
+}
+
+static int
 test_radius_key_status_matches_ui_printable_string_rules(void)
 {
     char maximum[RALINK_CONFIG_WPA_PSK_MAX_LENGTH + 1U];
@@ -1052,6 +1098,7 @@ main(void)
     CHECK(test_wep_key_snapshot_value_is_bounded_and_line_safe() == 0);
     CHECK(test_ssid_snapshot_value_is_bounded_and_line_safe() == 0);
     CHECK(test_ssid_character_policy_matches_browser_ascii_and_cjk_allowlist() == 0);
+    CHECK(test_radius_ipaddr_normalize_matches_ui_ipv4_rules() == 0);
     CHECK(test_radius_key_status_matches_ui_printable_string_rules() == 0);
     CHECK(test_radius_port_bounds_preserve_valid_legacy_range() == 0);
     CHECK(test_wds_peer_count_is_bounded_by_web_ui_capacity() == 0);
